@@ -5,8 +5,8 @@ title: the Keccak state map: a state's 200 bytes and its 25 lanes, lane `x + 5y`
 kind: primitive
 origin: new
 req: 2, 3
-status: blocked
-needs-author: [5]
+status: draft
+needs-author: []
 updated: 2026-10-14
 ---
 
@@ -47,7 +47,7 @@ design needs from the live code is a declaration or a cited measurement.
 | E205's module, step 1 alone: `rho-walk`, `rho-off`, `RC-POLY`, `rc-step`, `rc-walk`, `rc-bit`, 61 lines, `(cat A)` with no extern | `lib/crypto/keccak-p.chiral:14`, `:25`, `:31`, `:42`, `:44`, `:51`, `:60` | ENFORCED (phase 38, M1 to M3) | phase 38's fixture. **No `St` exists yet** |
 | `St`, specced: *"25 fields of `Bits 64` named by coordinate, no index"* | E205 SPEC step 2 (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:165-167`) | DESIGNED | E205 steps 2 to 5 |
 | one gate per module | E205's phase 38 is the module's one native gate, *"K16's Shape A forbids a second gate over this module"* (E205 SPEC:134; `docs/arcs/parts/crypto-primitives-K16.md:183-186`) | settled | |
-| the lane load and store | `K67`: `load-le 64 bs off` and `store-le 64 x`, a kernel operation per order and width, the load trapping past its buffer (decisions 1, 3 and 5, `docs/arcs/parts/crypto-primitives-K67.md:189`, `:191`, `:193`). Its DESIGN audit is BLOCKED on F1 (`:429-458`), `records/author-calls.md:741`, the trap's form, which `docs/decisions/decision-bounds-trap-form.md` dissolves to (a), the bounds class's one fail routine that `E176` builds (`status: settled` after its adversarial check, `ef9661cd`; author veto open). The load now waits on that routine, and `K67`'s re-audit is owed | DESIGNED, audit blocked until re-audit | `E206`, `E244`, `E248` |
+| the lane load and store | `E250`, `K67`'s element: `(load-le 64 bs off)` and `(store-le x)`, the store's width read from its operand's type, resolved `"load-le 64"` and `"store-le 64"`, typed `(-> Bytes I64 (Bits 64))` and `(-> (Bits 64) Bytes)`, pure (`docs/elements/specs/E250-byte-order-at-every-load-SPEC.md:18-24`, `:167-183`). The load's guard is two signed compares and an out-of-line jump to the bounds class's one fail routine, `E176`'s (`:33-36`; `docs/decisions/decision-bounds-trap-form.md` §4). The stores build at its step 2, ahead of the routine, and the loads at step 3, after the routine's own commit (`:143-154`). ⚑ *Revisit 2026-10-14, CP-60: this row read `K67`'s design, `load-le 64 bs off` and `store-le 64 x`, its DESIGN audit BLOCKED on F1; `K67`'s re-audit passed (`K67.md` §8) and it minted as `E250`* | SPECCED (phase 51), SPEC audit live | `E206`, `E244`, `E248` |
 | the byte read | `bget`, unguarded: a read past the end returns the heap's byte (`K67.md:57`, probes P3 and P3b); its trap is `diagnostics/L7`'s, open | IMPLEMENTED, unguarded | every byte reader |
 | a shift count at `Bits` | a closed pure term only; a count naming a variable the def binds is refused (`docs/arcs/parts/crypto-primitives-K66.md:236`, decision 3); a run-time public count waits on `K68` (decision 4) | DESIGNED (E245) | E205 writes literal counts alone (E205 SPEC:174, `:186`) |
 | refinements | constant bounds alone, `(refine I64 (>= 0) (< 5))`; *"the prover does not carry a bound through (+ j (* 7 ir))"* (`lib/crypto/keccak-p.chiral:56-58`) | built | `rho-off`, `rc-bit` |
@@ -73,20 +73,20 @@ Every rate is a whole number of lanes: Keyak's by definition, KEYAKV2:561 *"the 
 
 | system | the map's surface | pin |
 |---|---|---|
-| XKCP, the Keccak team's reference | the state in the implementation's own representation, reached through a byte interface at a state offset and a length: `AddByte(state, byte, offset)`, `AddBytes(state, data, offset, length)`, `OverwriteBytes`, `ExtractBytes(state, data, offset, length)`, `ExtractAndAddBytes(state, input, output, offset, length)`, in the same file as the permutation; lane `x + 5y` (HXXKCP:42 *"#define index(x, y) (((x)%5)+5*((y)%5))"*). The bound is a debug assertion, HXXKCP:166-169 `assert(offset+length <= 200)` under `#if DEBUG` | HXXKCP:42, :153-187, :355-375, pinned under FD-76 |
+| XKCP, the Keccak team's reference | the state in the implementation's own representation, reached through a byte interface at a state offset and a length: `AddByte(state, byte, offset)`, `AddBytes(state, data, offset, length)`, `OverwriteBytes`, `ExtractBytes(state, data, offset, length)`, `ExtractAndAddBytes(state, input, output, offset, length)`, in the same file as the permutation; lane `x + 5y` (HXXKCP:42 *"#define index(x, y) (((x)%5)+5*((y)%5))"*). The bound is a debug assertion, HXXKCP:167-170 `assert(offset+length <= 200)` under `#if DEBUG` ⚑ *cited as `:166-169` before 2026-10-14, CP-60* | HXXKCP:42, :153-187, :355-375, pinned under FD-76 |
 | XKCP's Motorist, the Keyak reference | reaches the state through those calls alone: whole rates by `AddBytes(…, 0, Rs)` and `ExtractAndAddBytes` (KEYAKMOTOR:225-226, :244-245), lane-aligned fast paths `AddLanesAll` and `ExtractLanesAll` (:222-223), partial Crypt at an offset and length (:367-368, :396-397), Inject from `offsetInject` (:488), the frame bytes by `AddByte` at `OffsetEOM` to `OffsetInjectEnd` (:22-25, :160, :378, :474, :497), the tag by `ExtractBytes(…, 0, length)` (:630) | KEYAKMOTOR, pinned under FD-132 |
 | Go's `crypto/sha3` | the state held as 200 bytes, the 25 lanes loaded and stored around each permutation call by `byteorder.LEUint64(da[i*8:])` on a big-endian host (HXGOSHA3:48, :52) and reinterpreted in place on a little-endian one (:56) | HXGOSHA3:43-56, FD-76 |
 
 XKCP's interface is the nearest form and the one the Keyak reference is
 written against: byte positions and lengths into the state, one entry for a
-single byte, and the read beside a read-and-XOR. No FD row states the reading
-of these pins as the state map's surface or its bound handling. That reading
-is research owed (§5, decision 9).
+single byte, and the read beside a read-and-XOR. FD-139 (`records/findings.md:4508`)
+reads their bound handling, which decision 5 rests on. No FD row reads these
+pins as the state map's surface; that reading is research owed (§5, decision 9). ⚑ *Revisit 2026-10-14, CP-60: this read that no FD row states the bound handling either.*
 
 ## 3. The delta
 
 The tree holds the lane order (FIPS202:17, `keccak-p.md:85`), the lane word's
-byte order as a designed operation (`K67`), and a specced `St`. Missing:
+byte order as a specced operation (`E250`, `K67`'s element), and a specced `St`. Missing:
 
 1. the map itself, in one module: bytes into the state by XOR at a state
    position and length, a single byte into the state, and the state's bytes
@@ -94,13 +94,13 @@ byte order as a designed operation (`K67`), and a specced `St`. Missing:
 2. the partial lane, at a tail or a single byte, placed without a shift at a
    computed count, which `K66` decision 3 refuses at `Bits`;
 3. the bound: a request past the state's byte 200 or past the source's end.
-   The tree holds no trap a pure def can call, and the choice between a trap
-   and a refusal value is open (decision 5);
+   The tree holds no trap a pure def can call; decision 5 puts `K74`'s range
+   guard at each def's entry. ⚑ *Revisit 2026-10-14, CP-60: this read that the choice between a trap and a refusal value is open (decision 5);*
 4. the gate: the published state through both directions, partial and
    misaligned ranges, the XOR law, single bytes, the allocation per call, each
    with a named mutant.
 
-What is not missing: the lane load and store (`K67`, built with it), the lane
+What is not missing: the lane load and store (`E250`, built ahead of it), the lane
 order (pinned), the vectors (KECCAKIV1600:865, `:868-872`, `:1666`), the pin
 reader (`E248`), the judge floor (`E208`).
 
@@ -183,11 +183,11 @@ Two axes: what the map's entries count in, and where the module lives.
 | 3 | The home | RESOLVED: H2, `lib/crypto/keccak-state.chiral`, `(module crypto/keccak-state (cat A) (alt upper))`, importing `prelude/prelude` and `crypto/keccak-p` | §4's H1 against H2: K16's Shape A (E205 SPEC:134) and `K67.md:200`. **E205's gate:** unchanged. **Importers:** `E206`'s module and `E244`'s core import it beside `crypto/keccak-p`; the fixture imports both; the judge imports neither (`docs/arcs/parts/enforcement-N10.md:222`) |
 | 3a | `St`'s constructor under `N54` | DEFERRED(`enforcement/N54`) | H2 needs the constructor exported to this module. `N54`'s design owes the constraint: its form either keeps export-all as the default (its question 3) or lets `crypto/keccak-p` export `St` with its constructor. If E205 ever keeps it, the map moves into E205's module by a revisit, and K16's rule then puts its rows in phase 38 |
 | 4 | The partial lane | RESOLVED: in place. A lane across a range end folds its overlapping bytes by `bget` into literal shifts 0 to 56; a single byte lands by an eight-arm case on `pos mod 8`. No zero-padded copy and no computed count | `K66` decision 3 refuses a computed count at `Bits` (`K66.md:236`). Every rate is whole lanes (KEYAKV2:561, :565; 136 and 168 as 17 and 21 lanes), so the partial lane arises only at a data tail or a single byte |
-| 5 | A range past the state's byte 200, or past the source's end | **NEEDS-AUTHOR** | No access leaves the state by form: `St` has no lane 25. A request past byte 200 is truncated or ended, and the tree holds no trap a pure def reaches (§2). The source side has the same gap at the partial lane, whose `bget` is unguarded until `diagnostics/L7`. Row text below. If a trap, its ending is the one `:741` dissolved to, `E176`'s fail routine, which `K67`'s load also waits on; `:741` asked about a kernel load, and this question asks how a pure def reaches that ending at all |
+| 5 | A range past the state's byte 200, or past the source's end | RESOLVED: a range guard, `crypto-primitives/K74`, at each def's entry, under `docs/decisions/decision-state-map-range-guard.md` (`records/author-calls.md:742`, dissolved 2026-10-14, its adversarial check held at `714c0df8`; author veto open). The state range is checked against 200 in all four, `ks-xor-byte` at length 1, and the source range against `(blen src)` in `ks-xor-in` and `ks-out-xor`, the state's first. Each guard returns the length and the def uses it: the state guard's result is the source guard's length, the source guard's result the length the walk reads, and `ks-xor-byte` reads its guard's `1` into the byte's position, the form the SPEC's. A failing check ends through `E176`'s fail routine, naming the guard and the bound that failed | No access leaves the state by form: `St` has no lane 25. The note's §1: the source half is read by `E250`'s load and by `bget`, access paths in the bounds class; the state half reads no byte past a buffer, and regularity carries it, since `(ks-out st 190 20)` looks like `(bslice bs 190 20)` and `nb-bslice` checks its request before it copies a byte (`docs/arcs/parts/diagnostics-L5.md:743-747`; `docs/definitions/design-principles.md:22-23`). A refusal value, XKCP's debug-only assert, refinement, a general `Bool` guard, a dummy access, Go's reporting clamp, `=>` defs and a fail-only extern fall in its §3. The length is consumed because an unread prim is dropped (`lib/lowering/upper/optimize.chiral:170`). That this row's own partial-lane `bget` reads fall inside a checked request is a consequence and discharges nothing of `diagnostics/L7`. The guard's name and lowering are `K74`'s, after `E176`'s SPEC settles `E204` against the class's routine (note §5); its inputs are public by decision 10. ⚑ *Revisit 2026-10-14, CP-60: was NEEDS-AUTHOR, the row text below* |
 | 6 | The state parameter's quantity | RESOLVED: quantity 1 on all four; the two reads return the bytes beside the state in a record whose state field is quantity 1, `(data KsOut () (ks-o (b Bytes) (1 s St)))` | E206 SPEC:70, probe P3: a quantity-1 field binder passes only to a quantity-1 parameter, and both consumers hold the state in one (`E244` SPEC:119; E206's `Sq`). A read at quantity ω forces each caller to unpack and rebuild 25 lanes |
 | 7 | Names | RESOLVED: the `ks-` prefix, `KsOut` and `ks-o` | No `ks-` name exists in `lib/`, `prog/` or `tools/test/samples/` (§2), no `Bits` operation or `K67` name is taken (`decision-ord-verdict-names.md`), and `chacha.chiral:125`, `:137` hold `st-add` and `st-bytes`, so an `st-` prefix collides in any blob holding both modules. `I64` operations in the module and the gate are spelled `bandi`, `bori`, `shli` and the rest (`decision-bits-op-names.md` §4) |
 | 8 | Allocation per call | RESOLVED: the absorbs allocate no `Bytes` and build `St` once per call; the reads allocate their output. G9 measures both and sets the absorb's bar | requirement 5 (`docs/arcs/crypto-primitives-arc.md:139`); `E244`'s R5a and R5p (`E244` SPEC:135-140). Whether one `St` construction allocates is E205's to measure (R5p); G9 counts the map's constructions so a red R5a names its owner |
-| 9 | Prior art beyond the in-tree pins | DEFERRED(research, owed) | an FD row reading HXXKCP:153-187, :355-375 and KEYAKMOTOR:58-65, :222-245, :367-397, :474-497, :630 as the state map's surface and its bound, with XKCP's 64-bit optimized `AddBytes` partial-lane handling pinned (from memory: a partial lane assembled and XORed lane-wide; unpinned). The call rests on §2's consumer positions and R5a, and holds without it |
+| 9 | Prior art beyond the in-tree pins | DEFERRED(research, owed in part) | FD-139 (`records/findings.md:4508`) reads the bound: XKCP's asserts under `#if DEBUG` at each state-byte entry and its unbounded release loop (HXXKCP:155-157, :167-170, :172, :179-182, :357-360, :370-373), libkeccak's contract, HACL\*'s refinement, Jasmin's proof and Go's trapping slice, which decision 5 rests on. Still owed: an FD row reading HXXKCP:153-187, :355-375 and KEYAKMOTOR:58-65, :222-245, :367-397, :474-497, :630 as the state map's surface, and XKCP's 64-bit optimized `AddBytes` partial-lane handling, unpinned (FD-139 §6; from memory: a partial lane assembled and XORed lane-wide). The call rests on §2's consumer positions and R5a, and holds without it. ⚑ *Revisit 2026-10-14, CP-60: the bound was owed here too* |
 | 10 | The loaded bytes' secrecy | DEFERRED(`crypto-primitives/K68`, `KL1`) | as `K67` decision 12: every branch reads `pos`, `len`, `src-off` and a buffer's length; `KL1` holds whether a length is a sink |
 | 11 | A second representation's map | DEFERRED(`crypto-primitives/K14`, `K51`) | XKCP gives each representation its own interface (HXXKCP is one). `K51`'s byte-wide state is 200 bytes in place, where the map is the identity; each admitted representation states its map in its own admission rows |
 
@@ -195,11 +195,11 @@ Two axes: what the map's entries count in, and where the module lives.
 Inject per block make two absorbs and three single bytes, five constructions
 beside the permutation's; whether that allocates is unmeasured until E205's
 R5p. A read concatenates up to 25 cells; the order of concatenation is the
-SPEC's, and the cost is G9's to record.
+SPEC's, and the cost is G9's to record. Each def adds one or two guard calls of three signed compares each, unmeasured (`docs/decisions/decision-state-map-range-guard.md` §2).
 
-### NEEDS-AUTHOR, decision 5: row text for `records/author-calls.md`, not written by this run
+### Decision 5's row text, as the design run wrote it; now `records/author-calls.md:742`, dissolved 2026-10-14
 
-**Whether a Keccak state-map call whose byte range runs past the state's 200 bytes ends the process, or refuses as a value** · Opened 2026-10-14 from `crypto-primitives/K73`'s design, decision 5 (`docs/arcs/parts/crypto-primitives-K73.md` §5). **In plain words.** The state map XORs bytes into a Keccak state at a byte position and length, and reads them back. Its state has 200 bytes and its lanes are named fields, so nothing can be read or written outside it. A call asking for bytes 190 to 209 can only be cut short or stopped. Every consumer bounds its ranges by its own rate, so such a call is a consumer's bug. The tree has two ways to answer a bad request from a pure module and neither fits cleanly: a kernel operation that traps, which only `K67`'s load and `bslice` are, and a refusal returned as a value, which `E244`'s start and `E220` use. **Options.** (a) the call ends the process through the bounds class's one fail routine (`docs/decisions/decision-bounds-trap-form.md` (a), settled, author veto open), reached by a pure guard operation the tree does not hold: a new kernel operation, typed pure, that checks a condition and ends through that routine; the same guard checks the source range, so the partial lane's `bget` is covered before `diagnostics/L7`. (b) each of the four defs returns a sum with a refusal arm; no new surface, a case at every call site on an arm no correct consumer reaches, and a wrapper per call that `E244`'s R5a may count. (c) XKCP's form, the bound a caller's contract checked only in a debug build (HXXKCP:166-169); the result is silently short, the clamp `records/author-calls.md:97` ruled out at `nb-bslice`. (d) the positions and lengths refined by type: the checker carries constant bounds only and no bound through `+` (`lib/crypto/keccak-p.chiral:56-58`), so every computed length at a call site is refused, and both consumers compute theirs. **Recommended, for a `reconcile` run before the author.** (a), by regularity with the bounds class (`:96`; `docs/definitions/design-principles.md:22-23`): every request past a buffer ends one way. It adds one operation to the language's pure surface, owed as a roster row if ruled; its ending waits on `E176`'s fail routine as `K67`'s load does. Whether `:96`'s *"every access path traps"* reaches a request that leaves no buffer is the scope of an author quote, so the reconcile run states that reading and the author's veto stands.
+**Whether a Keccak state-map call whose byte range runs past the state's 200 bytes ends the process, or refuses as a value** · Opened 2026-10-14 from `crypto-primitives/K73`'s design, decision 5 (`docs/arcs/parts/crypto-primitives-K73.md` §5). **In plain words.** The state map XORs bytes into a Keccak state at a byte position and length, and reads them back. Its state has 200 bytes and its lanes are named fields, so nothing can be read or written outside it. A call asking for bytes 190 to 209 can only be cut short or stopped. Every consumer bounds its ranges by its own rate, so such a call is a consumer's bug. The tree has two ways to answer a bad request from a pure module and neither fits cleanly: a kernel operation that traps, which only `K67`'s load and `bslice` are, and a refusal returned as a value, which `E244`'s start and `E220` use. **Options.** (a) the call ends the process through the bounds class's one fail routine (`docs/decisions/decision-bounds-trap-form.md` (a), settled, author veto open), reached by a pure guard operation the tree does not hold: a new kernel operation, typed pure, that checks a condition and ends through that routine; the same guard checks the source range, so the partial lane's `bget` is covered before `diagnostics/L7`. (b) each of the four defs returns a sum with a refusal arm; no new surface, a case at every call site on an arm no correct consumer reaches, and a wrapper per call that `E244`'s R5a may count. (c) XKCP's form, the bound a caller's contract checked only in a debug build (HXXKCP:167-170); the result is silently short, the clamp `records/author-calls.md:97` ruled out at `nb-bslice`. (d) the positions and lengths refined by type: the checker carries constant bounds only and no bound through `+` (`lib/crypto/keccak-p.chiral:56-58`), so every computed length at a call site is refused, and both consumers compute theirs. **Recommended, for a `reconcile` run before the author.** (a), by regularity with the bounds class (`:96`; `docs/definitions/design-principles.md:22-23`): every request past a buffer ends one way. It adds one operation to the language's pure surface, owed as a roster row if ruled; its ending waits on `E176`'s fail routine as `K67`'s load does. Whether `:96`'s row text, which reads the class ENFORCED once every access path traps, reaches a request that leaves no buffer is the scope of a ruling whose words are only *"(c) Two properties"*, so the reconcile run states that reading and the author's veto stands. ⚑ *Revisit 2026-10-14, CP-60: this set "every access path traps" in quotation as `:96`'s ruling, a phrase of the row's own text, and cited XKCP's assert as HXXKCP:166-169.*
 
 ## 6. The mint packet
 
@@ -208,9 +208,9 @@ SPEC's, and the cost is G9's to record.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block (the bundle's arc
   header), so the mint takes the next free number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The Keccak state map: a Keccak-f[1600] state's 200 bytes and E205's 25 named lanes, lane x + 5y at byte 8(x + 5y), in one module.** crypto/keccak-state over crypto/keccak-p: ks-xor-in XORs len source bytes from src-off into the state from byte pos, ks-xor-byte XORs one byte at pos, ks-out returns the state's bytes [pos, pos + len), ks-out-xor returns them XORed with a source. A whole lane moves by K67's load-le 64 or store-le 64; a lane across a range end folds its bytes into literal shifts; each absorb builds St once and allocates no Bytes. The state is taken at quantity 1, and the reads return it beside their bytes in KsOut. A range past byte 200 or past the source's end is answered as decision 5 rules. Consumers: E206's byte layer and E244's core | Not built | FIPS 202 (FIPS202:17, :35-37); XKCP KeccakP-1600 reference SnP interface (HXXKCP:42, :153-187, :355-375) and Keyak Motorist (KEYAKMOTOR); KECCAKIV1600:865, :868-872, :1666 (OURS) | SH |`
+  `| E<NN> | **The Keccak state map: a Keccak-f[1600] state's 200 bytes and E205's 25 named lanes, lane x + 5y at byte 8(x + 5y), in one module.** crypto/keccak-state over crypto/keccak-p: ks-xor-in XORs len source bytes from src-off into the state from byte pos, ks-xor-byte XORs one byte at pos, ks-out returns the state's bytes [pos, pos + len), ks-out-xor returns them XORed with a source. A whole lane moves by E250's load-le 64 or store-le 64; a lane across a range end folds its bytes into literal shifts; each absorb builds St once and allocates no Bytes. The state is taken at quantity 1, and the reads return it beside their bytes in KsOut. At entry each def checks its state range against 200, and ks-xor-in and ks-out-xor their source range against its length, by K74's range guard, which ends through the bounds class's one fail routine, E176's, naming itself and the bound. Consumers: E206's byte layer and E244's core | Not built | FIPS 202 (FIPS202:17, :35-37); XKCP KeccakP-1600 reference SnP interface (HXXKCP:42, :153-187, :355-375) and Keyak Motorist (KEYAKMOTOR); KECCAKIV1600:865, :868-872, :1666 (OURS) | SH |`
 - **Ledger row:**
-  `| E<NN> | keccak-state | design | the Keccak state map over E205's St: bytes in by XOR at a position and length, one byte in, bytes out alone and XORed, K67's load-le 64 and store-le 64 at whole lanes, the partial lane at literal shifts, one St per absorb | E205, K67's element, E245, E247, E248, crypto-primitives/K73 | SH |`
+  `| E<NN> | keccak-state | design | the Keccak state map over E205's St: bytes in by XOR at a position and length, one byte in, bytes out alone and XORed, E250's load-le 64 and store-le 64 at whole lanes, the partial lane at literal shifts, one St per absorb, K74's range guard at each def's entry | E205, E250, E245, E247, E248, E176, crypto-primitives/K74, records/author-calls.md:742, docs/decisions/decision-state-map-range-guard.md, crypto-primitives/K73 | SH |`
 - **Size:** about 170 module lines in one new file,
   `lib/crypto/keccak-state.chiral`: two 25-field constructions of about 30
   lines each, the lane and byte helpers about 50, the two reads about 40, the
@@ -282,12 +282,12 @@ SPEC's, and the cost is G9's to record.
     the judge computes `:865` XOR `:1666` over each span. Mutant
     **M-OXN**, the state's bytes returned without the XOR: red at each.
     Mutant **M-OXOFF**, the source read at `pos`: red at (168, 0, 24).
-  - **G8, the bound:** `pos + len` at 201, `pos` at −1, and a 7-byte source
-    with `len` 8, each answered as decision 5 rules, and, if a trap, read in the
-    form `:741` dissolved to; at `pos + len` 200 it returns. Each row's fixture uses the
-    result, since an unused call may be dropped (`K67` decision 8). Mutant
-    **M-NOGUARD**, the check removed: red at all three. The rows wait on
-    decision 5.
+  - **G8, the bound**, decision 5. Each failing row is a run of its own, since the call ends the process, and reads the class's line and status as `E176`'s SPEC fixes them, naming `K74`'s guard and the bound that failed, and never `load-le 64`, `bget` or `bslice`. **The state range**, in `ks-xor-in`, `ks-out` and `ks-out-xor` with any source in range, at `(pos, len)` (193, 8), `pos + len` 201, the upper bound; (−1, 8), the lower bound on `pos`; and (0, −1), the lower bound on `len`, which the state guard names since it runs first. In `ks-xor-byte`, `pos` 200, the upper bound, and −1, the lower.
+    **The source range**, in `ks-xor-in` and `ks-out-xor` with the state range in bounds, at `(pos, src-off, len)`: (0, −1, 8) over 200 bytes, the lower bound on `src-off`; a short source over a whole lane, (0, 0, 8) over 7 bytes, and over a partial lane, (3, 0, 5) over 4 bytes, which `ks-xor-in`'s walk would otherwise read by `load-le 64` and by an unguarded `bget` (§2). No `K73` call reaches the source guard's own `len` compare, since it receives the length the state guard returned.
+    **In range, each returns:** `pos + len` 200 at (192, 192, 8), a source of exactly `src-off + len` bytes at (0, 0, 8) over 8 and (3, 0, 5) over 5, `len` 0 at `pos` 200, and `ks-xor-byte` at 199 (G6). Each row's fixture uses the result, since an unused call may be dropped (`K67` decision 8).
+    Mutants, one per range per def, each the guard's call removed and the raw length passed on: **M-NOGUARD-XI**, **M-NOGUARD-O**, **M-NOGUARD-OX** and **M-NOGUARD-XB**, the state guard out of `ks-xor-in`, `ks-out`, `ks-out-xor` and `ks-xor-byte`, each red at its def's state rows; **M-NOSRC-XI** and **M-NOSRC-OX**, the source guard out of `ks-xor-in` and `ks-out-xor`, each red at its def's source rows.
+    **M-SWAP**, the state guard given `len` for `pos`: red at (−1, 8) and (0, −1), the line naming the other bound. **M-LIM**, the state limit 201: red at the `pos + len` 201 rows. **M-SRCPOS**, the source guard given `pos` for `src-off`: red at (0, −1, 8). **M-DROP**, a guard's result unread and the raw length used: the call is dropped (`lib/lowering/upper/optimize.chiral:170`), red at every failing row. A mutant per compare inside the guard is `K74`'s gate, since this row's mutants edit `lib/crypto/keccak-state.chiral` alone.
+    The rows wait on `K74` built, and through it on `E176`'s routine. ⚑ *Revisit 2026-10-14, CP-60: G8 read `pos + len` 201, `pos` −1 and a 7-byte source with `len` 8, each "answered as decision 5 rules", one M-NOGUARD red at all three, and the rows waiting on decision 5.*
   - **G9, allocation:** the fixture reads `heap-allocated`
     (`lib/ports/process.port:36`) around N and 2N calls of `ks-xor-in` over a
     192-byte block and of `ks-xor-byte`, and around N and 2N bare `St`
@@ -295,10 +295,10 @@ SPEC's, and the cost is G9's to record.
     one construction's. The reads' deltas over 8, 16, 136, 168 and 200 bytes
     are printed and recorded, with no bar. Mutant **M-BCAT**, a `bcat` of the
     source block into an accumulator in `ks-xor-in`: red.
-- **Waits on:** `E205` step 2 (`St`); `K67`'s element built (the loads and
-  stores, and through it `E245`, `E247` and `E176`'s fail routine), whose
-  audit was BLOCKED on `:741`, now dissolved, with its re-audit owed; `E248` step 4 for the judge's pin reads; and
-  decision 5, ruled. G1 to G7 and G9 need no permutation, so this element
+- **Waits on:** `E205` step 2 (`St`); `E250` built, `K67`'s element, SPEC drafted at phase 51 with its audit live: its stores at its step 2 and its loads at
+  its step 3, which waits on `E176`'s fail routine's own commit (`E250` SPEC:143-154), and through it `E245` and `E247`; `crypto-primitives/K74`, the range guard (decision 5), which
+  waits on that routine's commit too; `E248` step 4 for the judge's pin reads. ⚑ *Revisit 2026-10-14, CP-60: this named `K67`'s element with its audit BLOCKED on `:741`, and decision 5, ruled, where `K74` stands.*
+  G1 to G7 and G9 need no permutation, so this element
   waits on no E205 step past 2.
 - **Owed elsewhere, none written by this run:**
   - `E206` SPEC: §2's byte-layer row (`:74`) and step 1's change (`:143`):
@@ -310,8 +310,8 @@ SPEC's, and the cost is G9's to record.
     the output on unwrap or the input on wrap, Inject is `ks-xor-in` from 0 or
     Rs, the frame bytes are `ks-xor-byte` at Ra to Ra+3, the tag is `ks-out`.
     R5a gains a sub-row beside R5p for this element's share, read from G9.
-  - `K67`'s design: its named limit on the many-word store (`K67.md:209-212`)
-    now has a row, this one.
+  - `K67`'s design and `E250`'s SPEC: the named limit on the many-word store (`K67.md:209-212`;
+    `E250` SPEC:43, a non-goal) now has a row, this one.
   - `enforcement/N54`'s design: the constraint of decision 3a.
   - E205: `St` and its constructor collide with `lib/crypto/chacha.chiral:66`'s
     `St` in any blob that holds both modules, refused as a data type
@@ -320,15 +320,15 @@ SPEC's, and the cost is G9's to record.
     Keyak in one program meets it. Owed as a problems-lens row or an E205
     revisit; this run does not decide which.
   - Research, one `FD` row: decision 9.
-  - If decision 5 rules (a): a roster row for the pure guard operation, on the
-    lane that owns the kernel's operation set.
+  - The guard's roster row is `crypto-primitives/K74`, on this arc beside its one consumer (`docs/decisions/decision-primitive-with-consumer.md`; `docs/arcs/crypto-primitives-arc.md:1446`), written.
+    ⚑ *Revisit 2026-10-14, CP-60: this read "If decision 5 rules (a): a roster row for the pure guard operation, on the lane that owns the kernel's operation set"; the note §5 seats the guard as a site that ends through the class's routine, as `E250`'s load is.*
 - **Related:** [[arcs/crypto-primitives-arc]], [[records/author-calls]],
   `docs/arcs/parts/crypto-primitives-K67.md`,
   `docs/arcs/parts/crypto-primitives-K16.md`,
   `docs/arcs/parts/crypto-primitives-K66.md`, `docs/translations/keccak-p.md`,
-  `docs/decisions/decision-bounds-trap-form.md`.
+  `docs/decisions/decision-bounds-trap-form.md`, `docs/decisions/decision-state-map-range-guard.md`.
 
-Every `E#` named here is minted: E205, E206, E208, E220, E244, E245, E247,
-E248. Every roster row named exists: `crypto-primitives/K14`, `K16`, `K51`,
-`K58`, `K66`, `K67`, `K68`, `KL1`, `enforcement/N53`, `N54`,
+Every `E#` named here is minted: E176, E204, E205, E206, E208, E220, E244, E245, E247,
+E248, E250. Every roster row named exists: `crypto-primitives/K14`, `K16`, `K51`,
+`K58`, `K66`, `K67`, `K68`, `K74`, `KL1`, `enforcement/N53`, `N54`,
 `diagnostics/L7`.
