@@ -1,0 +1,7 @@
+id: GORTPANIC
+url: https://raw.githubusercontent.com/golang/go/master/src/runtime/panic.go
+origin: raw
+pinned: 2026-10-14
+sha256: 41c3223b7cb3e9c8383b7cc7a520c301c01b899e54080cc3631ba73c1e8f01c0
+lines: 1859
+bytes: 54280

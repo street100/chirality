@@ -1,0 +1,7 @@
+id: GORTERR
+url: https://raw.githubusercontent.com/golang/go/master/src/runtime/error.go
+origin: raw
+pinned: 2026-10-14
+sha256: da287add1d9aa3db925d52fb38d669cf5f5cfc930dc3ed7f376aef158a7f8b85
+lines: 355
+bytes: 10118

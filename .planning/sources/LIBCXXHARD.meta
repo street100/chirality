@@ -1,0 +1,7 @@
+id: LIBCXXHARD
+url: https://raw.githubusercontent.com/llvm/llvm-project/main/libcxx/docs/Hardening.md
+origin: raw
+pinned: 2026-10-14
+sha256: 29c9aad560eb8ff72a9aa4b231ca96464c2accad955a5b91db5c3861fa2804e1
+lines: 563
+bytes: 20707

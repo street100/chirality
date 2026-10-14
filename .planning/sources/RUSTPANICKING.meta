@@ -1,0 +1,7 @@
+id: RUSTPANICKING
+url: https://raw.githubusercontent.com/rust-lang/rust/master/library/core/src/panicking.rs
+origin: raw
+pinned: 2026-10-14
+sha256: 7d40c515992a1f93cdefec728a2b1fcfdedb8c363588c7dbebcb0e35fc959185
+lines: 458
+bytes: 19620
