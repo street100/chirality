@@ -3,7 +3,7 @@ element: E247
 slug: bits-n-familys-lowering-width
 title: "**The Bits n family's lowering: the width carried from the kernel to the instruction, at 64 and 32, and width 32's entry in E245's admitted …"
 design: arcs/parts/crypto-primitives-K71.md
-status: draft
+status: audited
 updated: 2026-10-14
 ---
 
