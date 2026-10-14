@@ -16,9 +16,11 @@ updated: 2026-10-14
 **E244 cannot be built today.** Every step rests on E205's 12-round
 permutation, which is step 1 of six built, its steps 2 to 5 waiting on E245
 and E247 and its native gate on E248. The plan splits what is specced and
-buildable as soon as the permutation lands (the core, steps 1 and 2, and the
-census, step 6) from what waits on further elements and calls (the entries,
-the committing pair, the load-time boundary). Read at `ff206b62`. A bare
+buildable once the permutation and the lane load (`crypto-primitives/K67`) land
+(the core, steps 1 and 2) from what waits on further elements and calls (the
+entries, the committing pair, the load-time boundary) and from the census,
+step 6, which is buildable after step 1 and held for the author's answer to F2.
+Read at `ff206b62`. A bare
 `:NNN` cites the design, `docs/arcs/parts/crypto-primitives-K19.md`, unless its
 sentence or cell names another file; a `PIN:LINE` reads `.planning/sources/PIN.txt`.
 
@@ -28,13 +30,16 @@ sentence or cell names another file; a `PIN:LINE` reads `.planning/sources/PIN.t
   `(module crypto/keyak-core (cat A) (alt upper))`, holds Lake Keyak's Piston,
   Engine and Motorist over E205's `n12`, Π one named constant at 1, the
   session a linear record, and the core start taking a raw key of 0 or 16 to
-  32 B, a raw N of 0 to 150 B, a start-tag flag and a forget flag.
+  32 B, a raw N of 0 to 150 B, a tag length τ of 64 or 128 bits, a start-tag
+  flag and a forget flag.
   `lib/crypto/keyak.chiral`, `(module crypto/keyak (cat A) (alt upper))`, holds
   the entries over it: `start`, `wrap`, `unwrap`, `end`, `seal`, `open`, `tag`,
   `keystream`, `wrap-key`, `name`, `seal-committed` and `open-committed`. Phase
   48's native judge `prog/gate-keyak.chiral`, fed by the front end
-  `tools/test/keyak.sh`, runs gate rows 1 to 16 and 16a of the design and the
-  per-block row R5, and every mutant they name turns its row red.
+  `tools/test/keyak.sh`, runs gate rows 1 to 15 of the design, row 16a once
+  F2 is answered, and the per-block rows R5a and R5p, and every mutant they
+  name turns its row red. Row 16, the load-time boundary, and R5b are declared
+  and run nothing until their carriers land (§4).
 - **Chosen shape:** Shape A with P3, Axis 3 K-com, Lake alone with Π a
   structural point (`docs/arcs/parts/crypto-primitives-K19.md:233-241`), the core
   as Q4 states it (`:248`). Not re-argued here.
@@ -51,22 +56,22 @@ sentence or cell names another file; a `PIN:LINE` reads `.planning/sources/PIN.t
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | the permutation | E205's `n12` member (`:360`) | `lib/crypto/keccak-p.chiral` holds step 1 alone, `rho-off` `:31` and `rc-bit` `:60`, no state and no `keccak-p` def. Step 4 builds it, behind steps 1N, 2 and 3 (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:161`, `:164`, `:180`, `:191`) | constrains: every step here waits on E205 step 4 |
-| the byte layer | "E206's byte layer" (`:360`) | the lane load and read are E206's step 1, inside the sponge's module (`docs/elements/specs/E206-keccak-sponge-SPEC.md:74`, `:143`), and E206 is `blocked` (`:6`, `:99-104`). The load needs `bits->i64` and `i64->bits`, E245's views at 64 (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:161`) | constrains: the core imports the load from a module both elements import. That home is no roster row's (§5); a second copy in this module is two statements of one mapping |
+| the byte layer | "E206's byte layer" (`:360`) | the lane load and read are E206's step 1, inside the sponge's module (`docs/elements/specs/E206-keccak-sponge-SPEC.md:74`, `:143`), and E206 is `blocked` (`:6`, `:99-104`). The load needs `bits->i64` and `i64->bits`, E245's views at 64 (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:161`), and E245 leaves byte order at a load or store to `crypto-primitives/K67` (`:40`). `K67` is the lane load's roster row: *"First consumer"* E206's byte layer, *"then every module that absorbs bytes into the state"*, `open`, `unminted` (`docs/arcs/crypto-primitives-arc.md:1345`), placed beneath the permutation beside `K2` (`:1371-1372`) | constrains: the core imports the load and read from `K67`'s home and E244 does not rely on E206's step 1 for them; step 1 waits on `K67` designed, minted and built. Whether `K67` carries the whole state load or the lane word alone, with E205's `St` holding the lane order, is `K67`'s design to settle; a second copy in this module is two statements of one mapping |
 | the session's linearity | carrier `:675`, PRB-113 open; row 8 convicts nothing until it closes (`:336`, `:249`) | PRB-113 is FIXED by E242 (`records/lenses/problems.md:1588-1597`; `docs/elements/catalog.md:673`, phase 45 at `tools/test/run-tests.sh:400`): a data type with a quantity-1 field is linear at load | agrees, and moves row 8's ω mutant forward: it runs at step 1 |
 | the session's constructors | kept in the module (`:249`) | GAP-28 stands, rostered as `enforcement/N54` (`records/lenses/gaps.md:394`; `docs/arcs/enforcement-arc.md:608`) | constrains: a caller building a session is the tree's convention until `N54` lands; row 8's third clause waits with it |
 | the core's reach | entries and "a judge under `lib/evidence/`" (`:248`) | a native judge never imports the module it judges (`docs/arcs/parts/enforcement-N10.md:222`; `prog/gate-shamir.chiral:17`); the gate's fixture does (`tools/test/samples/e220_shamir_fixture.chiral:34-35`) | constrains: the gate's caller of the core is its fixture root under `tools/test/samples/`, and the allowed set of rows 16 and 16a reads so. FLAG 1 |
 | row 16a's census | `E219`'s form at phase 44 (`:248`, `:787-797`) | `ur-census` reads crypto extents and the arc's ports alone (`lib/evidence/user-refusal.chiral:57-58`, `:175`) against an allowed set by prefix (`:45-49`); `evidence/blob-owner` gives each symbol's owner over the whole blob (`:7-11`) | constrains: row 16a is a census of every extent, in this gate's judge over `evidence/blob-owner`. E219's module is unchanged |
 | requirement 5 | not in the row's `req` (`2, 8`) | `records/author-calls.md:715` holds every kernel a target links to zero allocation per added block under both survivors (a) and (g). The counter exists (`lib/ports/process.port:36`). The prelude holds no indexed byte write (grep for `bset`, `bput`, `bytes-set`, `bmake` over `lib/prelude/`, 2026-10-14) | constrains: R5a measures the absorb loop at an output of fixed length; R5b, the plaintext loop with the output's own bytes outside, waits on the output's form (`crypto-primitives/K57`, `K58`, from `memory-discipline/M4`) |
-| the labels | E207's `DuplexUse` with `x-seal` at `TagLen` and a `d-commit` arm (`:253`, `:366`) | E207's SPEC is `audited`, unbuilt, its step 1 waiting on nothing (`docs/elements/specs/E207-domain-separator-SPEC.md:119`); its gate is the shell form that `:698` retires (`:65`); the two arm changes are an owed revisit | constrains: steps 3 and 4 wait on E207 built with that revisit |
+| the labels | E207's `DuplexUse` with `x-seal` at `TagLen` and a `d-commit` arm (`:253`, `:366`) | E207's SPEC is `audited`, unbuilt, its step 1 waiting on nothing (`docs/elements/specs/E207-domain-separator-SPEC.md:119`); its gate is the shell form (`:64`) that `records/author-calls.md:698` retires; the two arm changes are an owed revisit | constrains: steps 3 and 4 wait on E207 built with that revisit |
 | the length and the index | E212's `TagLen` and site table, E214's `KeyIx` (`:261`) | both minted and `design` in the ledger (`docs/elements/ledger.md:483`, `:485`), with no SPEC under `docs/elements/specs/` | constrains: steps 3 and 4 wait on both built |
 | the token | `K30`'s linear token (`:254`) | `crypto-primitives/K30` is `designed`, `unminted` (`docs/arcs/crypto-primitives-arc.md:231`); `records/author-calls.md:682` and `:683` are now `ruled` | constrains: step 4 waits on K30's mint and build |
 | the duplex sites | `:696` open (Q19 at `:263`) | `records/author-calls.md:696` is `ruled` 2026-10-14: the duplex at every 8 B site, the lock seal, the vault at rest and every other 16 B site | agrees: the module is the same either way, as Q19 says |
 | the build rule | outside the compiler's closure | `chirality_blob_file "lib:prog" prog/compiler.prog \| grep -c '(module crypto/'` prints 0 (probe, `e244-spec/`, 2026-10-14) | agrees: no generations owed; each step re-runs the count |
 | the gate floor | E208's native judge (`:346`) | E205's form: front end builds, judge observes (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:130-134`); mutants by `edit` over a scratch `lib/` (`tools/test/gate-judge.sh:45-54`) under `JB_LIB` (`:96`) and `CHIRALITY_NO_CACHE=1` (`bin/chirality-resolve.sh:81`); an unchanged or empty mutant reads red (`prog/gate-shamir.chiral:641`), a survivor reads red (`:649`) | agrees |
-| the phase | none | phase 46 is the last registered (`tools/test/run-tests.sh:401`); 47 is E245's (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:293`); no SPEC, arc, record or `.planning/` file claims 48 (grep, 2026-10-14) | agrees: 48 |
-| pins | KEYAKLAKEKAT, KEYAKUNIT, KEYAKGEN, KEYAKSUPENC read at their lines | all tracked with `.meta` under `.planning/sources/`; E248's `pin-open` is unbuilt (`docs/elements/ledger.md:501`), its digest carried in each judge (`docs/arcs/parts/crypto-primitives-K24.md:216`) | constrains: rows 1 and 9 wait on E248 |
+| the phase | none | phase 45 is the last committed below 50 (`tools/test/run-tests.sh:400`); 46 is E243's, written at `:401` in the working tree and uncommitted; 47 is E245's (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:293`), 49 E247's (`docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md:148`), 50 E248's, registered by `7c3b9a76`; E248's SPEC records 48 as this SPEC's (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:62`), and no other file claims it (grep, audit 2026-10-14) | agrees: 48, its line placed between 47 and 49 |
+| pins | KEYAKLAKEKAT, KEYAKUNIT, KEYAKGEN, KEYAKSUPENC read at their lines | all tracked with `.meta` under `.planning/sources/`; E248's `pin-open` is its step 4, unbuilt (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:211`; step 1 built at `7c3b9a76`), its digest carried in each judge (`docs/arcs/parts/crypto-primitives-K24.md:216`) | constrains: rows 1 and 9 wait on E248 step 4, which E205 step 1N already waits on |
 
-- **Constraints carried into §3:** the byte layer imported from a shared home;
+- **Constraints carried into §3:** the byte layer imported from `K67`'s home;
   two modules; the gate's core caller is its fixture; row 16a a census of every
   extent in this judge; R5 split into R5a and R5b; private helpers in each
   module take a `ky-` prefix, since every def is exported (GAP-28).
@@ -87,9 +92,21 @@ The judge is a raw entry module, entry `gate-keyak-main`, importing
 `evidence/gate-judge`, `evidence/expect`, `evidence/blob-owner` and E248's pin
 reader, never `crypto/keyak-core` or `crypto/keyak`. Rows reading a pin carry
 its digest copied from the `.meta` and hand it to `pin-open` (Q12). Each mutant
-row pins its whole red set.
+row pins its whole red set: §4 names the row each mutant must turn red, the
+build measures the set and pins it whole, and a set wider than §4's row is
+pinned as measured and reported, never narrowed. A mutant that edits the
+fixture, and not `lib/`, is an `edit` of a scratch copy of the fixture, the
+form of E205 step 5 (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:208`);
+§4 marks each one. **Output size (PRB-118,
+`records/lenses/problems.md:1658`).** A judge capturing a child's large stdout
+grows past fork, so no child the judge runs prints more than a few hex lines:
+the fixture prints each row's bytes and tags, never a transcript, and row 9
+prints the one global tag. Resolved blobs reach the judge as file paths
+written by the front end, never as a child's stdout (E219's form,
+`tools/test/user-refusal.sh:62-65`); any output larger than a few lines goes
+through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
 
-### Step 1: the core. Waits on E205 step 4, on E248, and on the byte layer's home
+### Step 1: the core. Waits on E205 step 4, on E248, and on `K67`'s lane load
 - **Target:** new `lib/crypto/keyak-core.chiral`; new `tools/test/keyak.sh`,
   the fixture, `prog/gate-keyak.chiral`; one line in `tools/test/run-tests.sh`,
   `run_phase 48 "the keyed duplex, Lake Keyak (E244)"   keyak.sh`.
@@ -101,26 +118,33 @@ row pins its whole red set.
   computed from it (KEYAKV2:517-518). Motorist's phases `ready`, `riding`,
   `failed`, the session a data type holding the state in a quantity-1 field.
   The core start: lengths outside 0 or 16 to 32 B of key and 0 to 150 B of N
-  refused at start; SUV `keypack(K, 40) ‖ N` (KEYAKINIT:47-51); forget knots
+  refused at start; τ taken at start as 64 or 128 bits and refused otherwise,
+  Motorist's session constant (KEYAKV2:659), so T(0) and every tag are τ/8 B
+  and rows 1, 7 and 9 reach both lengths at the core; SUV `keypack(K, 40) ‖ N` (KEYAKINIT:47-51); forget knots
   after the SUV and before T(0) (KEYAKMOTOR:694-699); with the start-tag flag
   set, sealing returns T(0) and opening compares it and on a mismatch returns
   `failed` with no session (KEYAKMOTOR:670-674). Wrap and unwrap per message
   with the forget flag, the knot condition `(Π > 1) OR forget` (KEYAKV2:687);
   unwrap returns plaintext only on a matching tag (KEYAKV2:689).
 - **Gate rows:** 1 (KEYAKLAKEKAT:23-35 at KEYAKSUPENC:31-33 and :51's flags),
-  4 and 5 at the core, 6, 7, 11, 15, row 8's first clause, R5a. Row 8's
+  4 and 5 at the core, 7, 11, 15, row 8's first clause, R5a and R5p. Row 6
+  is step 3's: at this step no module holds a label, so its mutant would edit
+  nothing in `lib/`. Row 8's
   first clause: a fixture variant that unwraps on one session twice fails to
   load; its mutant drops the session's quantity-1 field to ω, and the variant
   loads. R5a: the fixture reads `heap-allocated` around a metadata-only wrap of
   N and of 2N blocks of 192 B and prints the delta, which the judge requires to
   be 0; a sub-row R5p reads E205's permutation alone at N and 2N calls, so a
-  red R5a names its owner. Mutants: every mutant of design rows 1, 4 to 7, 11
-  and 15 (`:329`, `:332-335`, `:339`, `:343`), and for R5a a `bcat` of each
-  block into an accumulator in the Inject loop.
+  red R5a names its owner. Mutants: every mutant of design rows 1, 4, 5, 7, 11
+  and 15 (`:329`, `:332-333`, `:335`, `:339`, `:343`), and for R5a a `bcat` of
+  each block into an accumulator in the Inject loop. R5a's 0 is unmeasured: if
+  R5p shows E205's permutation allocating per call, R5a is red on E205's
+  account, the step reports it with R5p's figure, and the expectation is not
+  moved.
 - **Size:** L, about 240 module lines and 300 gate lines.
-- **Waits on:** E205 step 4 (and through it E245, E247 and E248); E248 for row
-  1's pin; a home for the lane load and read both E206 and this module import
-  (§5, unrostered).
+- **Waits on:** E205 step 4 (and through it E245, E247 and E248); E248 step 4
+  for row 1's pin; `crypto-primitives/K67`, the lane load and read, designed,
+  minted and built (§2).
 
 ### Step 2: row 9, KEYAKUNIT's global tag. Waits on step 1
 - **Target:** the fixture and `prog/gate-keyak.chiral` only.
@@ -131,7 +155,16 @@ row pins its whole red set.
   ciphertext and tag as the metadata of an empty wrap (`:56-62`, `:429-430`),
   its tag that of one last empty wrap (`:551`). The judge compares the 16 B
   tag with KEYAKUNIT:146 read through `pin-open`.
-- **Gate rows:** 9, with every mutant of design row 9 (`:337`).
+- **Gate rows:** 9, with every mutant of design row 9 (`:337`). Row 1's
+  module mutants are not run again: each one's red set gains 9 from this step.
+  The start's forget ignored is one mutant, red at 9 and 11, run once. The
+  start tags left out of the global session edits the fixture, not `lib/`;
+  the other row 9 mutants edit `crypto/keyak-core`.
+- **Run cost.** FD-132 counts 2672 sessions and 5064 messages per pass
+  (`records/findings.md:4358`). `heap-allocated` reads a bump arena
+  (`lib/ports/process.port:20`), so before the row runs the step states R5p's
+  per-call figure times the pass's permutation count, and the fixture's
+  arena use, beside it.
 - **Size:** M, about 30 fixture lines and 90 judge lines.
 - **Waits on:** step 1. Owed before a red row 9 is read as the module's
   defect: a local XKCP build at `a41913e` under `UT_OUTPUT`, which confirms
@@ -145,10 +178,16 @@ row pins its whole red set.
   N `enc(x-name)` alone (Q7, Q8 at `:251-252`), each with no token, each
   output indexed under E214's key term and its label (Q17). The start-tag and
   forget flags passed false.
-- **Gate rows:** 10 at `tag`'s framing; 2 at these two entries. Row 2's
+- **Gate rows:** 10 at `tag`'s framing; 2 at these two entries; 6, moved
+  here from step 1. Row 6 runs at the core: the fixture builds two Ns under
+  one value and two labels through this module's framing def, starts two core
+  sessions on them, and compares their first keystream blocks; its mutant puts
+  the label into the framing's metadata and leaves N the value alone (P1), so
+  the two Ns match. Row 2's
   negative program hands `tag` a rate argument and fails to load; its positive
   twin loads; its mutant gives `tag` that parameter, and the negative program
-  loads.
+  loads. Under that mutant the base fixture's own `tag` call no longer loads,
+  so its red set is row 2 and every row the fixture prints, pinned whole.
 - **Size:** M, about 50 module lines and 90 gate lines.
 - **Waits on:** step 1; E207 built with its revisit (`x-seal` at `TagLen`,
   the `d-commit` arm); E212 and E214, each owing its SPEC and build.
@@ -181,21 +220,30 @@ row pins its whole red set.
 - **Waits on:** step 4; E206 step 5's `derive`, behind E206's refusal on GAP-28
   (`enforcement/N54`) and PRB-112 (`enforcement/N53`); E207's `d-commit` arm.
 
-### Step 6: row 16a, the census. Waits on step 1 alone
+### Step 6: row 16a, the census. Waits on step 1, and is held for F2
 - **Target:** `prog/gate-keyak.chiral` and the front end only.
 - **Change:** over each live root's resolved blob, every extent whose key is
-  outside `crypto/keyak` and the E244 fixture roots, and that references a
+  outside `crypto/keyak-core` itself, `crypto/keyak` and the E244 fixture
+  roots (the base fixture and its variants), and that references a
   symbol `evidence/blob-owner` assigns to `crypto/keyak-core`, is a refusal
   naming module, symbol and owner. The roots are the ones E219's front end
   enumerates (`tools/test/user-refusal.sh:11-13`, `:62`). **This row is the session's
   reading of the §9 audit's F2, held for the author's batch** (`:787-797`): it
   convicts the tree's own modules and stands in for no load-time refusal.
-- **Gate rows:** 16a. Mutant: a root under `tools/test/samples/e244/` whose
-  product module calls the core under a 0 B key; the census refuses it, and
-  the mutant with the census's owner test removed reads every row green and
-  is red as a survivor.
+- **Gate rows:** 16a, two halves. Its positive half: every live root passes,
+  `crypto/keyak-core`'s own extents, `crypto/keyak` and the E244 fixture roots
+  among them. Its negative half: a root under `tools/test/samples/e244/`,
+  outside E219's live globs, whose product module calls the core under a 0 B
+  key, is refused by name. Mutant M16a: the judge copied with the census's
+  owner test removed, its inputs baked and built by the front end, and run
+  whole by the base judge, the mutant-judge form of
+  `tools/test/gate-judge.sh:17-21` and `prog/gate-user-refusal.chiral:13`,
+  `:29`. It passes the negative root, so its red set is 16a alone; an empty
+  set reads red as a survivor (`prog/gate-shamir.chiral:649`).
 - **Size:** S, about 70 judge lines.
-- **Waits on:** step 1.
+- **Waits on:** step 1, and the author's answer to F2. Under the other
+  answer, waiting for the load-time refusal alone, this step is dropped and
+  row 16 stands alone.
 
 ### Step 7: row 16, the load-time boundary. Waits on N53, N54 and the importer refusal
 - **Target:** the front end and judge only.
@@ -216,28 +264,30 @@ row pins its whole red set.
 | 3, `open ∘ seal` at 0, 1, 167, 168, 169, 191, 192, 193, 400 B | 4 | a law; its mutants are rows 4 and 5 |
 | 4, a flipped bit refuses with no plaintext | 1, 4 | unwrap returning plaintext on a failed tag |
 | 5, the session sequence | 1 | a fresh session per message |
-| 6, label separation at the core | 1 | the label moved from N into metadata |
+| 6, label separation at the core, N from `crypto/keyak`'s framing | 3 | the label moved from N into metadata (P1), in `crypto/keyak`'s framing def |
 | 7, tag lengths independent | 1 | τ fixed at 128 and truncated |
 | 8, linearity | 1, 4, 7 | the session's field at ω (step 1); a token spent twice (step 4); a session built outside the module (step 7) |
-| 9, KEYAKUNIT:146 by KEYAKGEN at mode 0 | 2 | every row 1 mutant at a multi-message session; start tags left out; forget at start ignored; the knot after T(0); T(0)'s 16 B left as keystream; a 0 B key refused |
+| 9, KEYAKUNIT:146 by KEYAKGEN at mode 0 | 2 | row 1's module mutants, not rerun, their red sets gaining 9; start tags left out of the global session (a fixture mutant); the start's forget ignored (one mutant with row 11's, red at 9 and 11); the knot after T(0); T(0)'s 16 B left as keystream; a 0 B key refused |
 | 10, entry framing | 3, 4 | `v` before `enc(u)`; the keypack at 36; the label omitted |
-| 11, the knot at Π = 1 | 1 | MakeKnot a no-op; the condition `Π > 1` alone; the start's forget ignored |
+| 11, the knot at Π = 1 | 1 | MakeKnot a no-op; the condition `Π > 1` alone; the start's forget ignored (row 9's too) |
 | 12, the commitment's framing | 5 | N dropped; `enc(u)` dropped; `d-link` for `d-commit`; the block at 16 B |
 | 13, a flipped block refuses by name | 5 | the block's check skipped |
 | 14, another key refuses at the commitment | 5 | the block computed without the key |
 | 15, T(0) checked at start | 1 | the compare skipped; the compare left to the first unwrap |
 | 16, the load-time boundary | 7 | a product module calling the core loads |
-| 16a, the census (F2, the session's reading) | 6 | a product module calling the core passes the census |
+| 16a, the census (F2, the session's reading), held for F2 | 6 | M16a, the judge copy with the owner test removed, which passes a product module calling the core; red at 16a alone |
 | R5a, zero per added absorbed block | 1 | a `bcat` per block in the Inject loop |
+| R5p, E205's permutation alone at N and 2N calls | 1 | none: an attribution row naming R5a's owner, declared with no mutant and its reason stated (`records/author-calls.md:550`) |
 | R5b, zero per added plaintext block, the output's bytes outside | after the output's form | a copy of the output per block |
 
 - **Baseline:** no `lib/crypto/keyak-core.chiral`, `lib/crypto/keyak.chiral`,
   `tools/test/keyak.sh` or `prog/gate-keyak.chiral`; phase 48 unregistered.
-  Phases 31, 38 and 41 to 46 are untouched.
+  Phases 31, 38, 41 to 46 and 50 are untouched.
 - **Expected:** after each step, its rows print `ok` and each mutant it names
   is killed on its pinned red set. Rows 16 and R5b are declared and count
   toward the gate only once they run, as rows 8 and 2 did in the design
-  (`:754-759`).
+  (`:754-759`). Row 16a lands only on the author's answer to F2. No row
+  claims a load-time refusal before step 7.
 - **Named phase:** 48, "the keyed duplex, Lake Keyak (E244)", `keyak.sh`.
 - **Mutant:** each row's, built by the front end's `edit` over a scratch `lib/`
   under `JB_LIB` and `CHIRALITY_NO_CACHE=1`, run by the judge through `gj-run`;
@@ -260,18 +310,20 @@ outside the tree.
   `K14`'s independent sessions; `K44`'s snapshot; `K54`'s constant-time form;
   the once-per-call copy (`records/author-calls.md:715`); R5b until the
   output's form (`K57`, `K58`, `memory-discipline/M4`).
+- **Needed and rostered, unminted:** the Keccak lane load and read that E206
+  and this module both import, `crypto-primitives/K67`
+  (`docs/arcs/crypto-primitives-arc.md:1345`), `open`; step 1 waits on it (§2).
 - **Needed and unrostered:**
-  - a home for the Keccak lane load and read that E206 and this module both
-    import, today inside E206's blocked step 1 (§2);
   - the importer refusal for `crypto/keyak-core`, which `crypto-primitives/K72`
-    owes for `:674`'s inverse module too (`docs/arcs/crypto-primitives-arc.md:1407`);
+    owes for `records/author-calls.md:674`'s inverse module too
+    (`docs/arcs/crypto-primitives-arc.md:1407`);
   - the local XKCP build at `a41913e` behind row 9 (step 2).
 - **Owed revisits** (from the design, `:366`): E207 for `x-seal`'s `TagLen` and
   the `d-commit` arm; E212's site row; `K23` for P3; `K36` (E214) for the
   commitment's released output; `key-custody/KC14` for the lock sites; the
   catalog row at `docs/elements/catalog.md:675` (`:806-809`).
 - **Follow-on:** E205, E206, E207, E212, E214, E245, E247, E248;
-  `crypto-primitives/K30`; `enforcement/N53`, `N54`.
+  `crypto-primitives/K30`, `K67`; `enforcement/N53`, `N54`.
 - **Prior art:** Motorist's start as XKCP builds it (KEYAKMOTOR:688-703);
   SUPERCOP's flags (KEYAKSUPENC:31-33); KEYAKGEN's global tag (FD-132,
   `records/findings.md:4358`); T(0) (FD-133, `:4391`); the census form, the
@@ -282,7 +334,8 @@ outside the tree.
     `lib/evidence/`" (`:248`). The floor's judge imports no module it judges
     (`docs/arcs/parts/enforcement-N10.md:222`), and its fixture under
     `tools/test/samples/` makes the call. This SPEC reads the allowed set as
-    the fixture roots. Owed: a `revisit` of the design's Q4 wording.
+    `crypto/keyak-core` itself, `crypto/keyak` and the fixture roots. Owed: a
+    `revisit` of the design's Q4 wording.
   - **FLAG 2.** Row 16a is the session's reading of F2 (`:787-797`), specced
     as the audit read it and held for the author's batch.
 - **Related:** [[arcs/crypto-primitives-arc]], [[arcs/parts/crypto-primitives-K19]],
@@ -290,3 +343,128 @@ outside the tree.
   [[elements/specs/E206-keccak-sponge-SPEC]],
   [[elements/specs/E207-domain-separator-SPEC]],
   [[elements/specs/E219-user-naming-refusal-no-crypto-SPEC]].
+
+## 6. SPEC audit, 2026-10-14
+
+Run by `pipeline-audit` at SPEC level on the bundle
+`python3 tools/pack/pack.py E244 --audit spec`, at `c45780f0`. Verdict:
+**PASS**, no blocking FLAG. The flip, `--mark audited`, is left to the
+dispatching session. Every step but the core's waits on an element or a call;
+a step that waits is specced and held, and that is no defect at this gate.
+
+**Per step.**
+- **Step 1: PASS**, waiting on E205 step 4 and `crypto-primitives/K67`. It
+  stands apart from `records/author-calls.md:738`: the core takes both flags,
+  and only the entries' constant waits on that call. Three fixes. The lane
+  load has a roster row: `K67` (`docs/arcs/crypto-primitives-arc.md:1345`),
+  *"First consumer"* E206's byte layer, *"then every module that absorbs
+  bytes into the state"*, placed beneath the permutation (`:1371-1372`). The
+  draft called that home unrostered. So E244 does not rely on E206's blocked
+  step 1, and it builds no copy of the load. The core start now takes τ:
+  rows 1, 7 and 9 run 8 and 16 B tags at the core, and Motorist holds τ as a
+  session constant (KEYAKV2:659), but the draft's inputs had no tag length.
+  Row 6 moves to step 3: at step 1 no module holds a label, so "the label
+  moved from N into metadata" would edit nothing in `lib/`, which is check 4's
+  defect.
+- **Step 2: PASS**, waiting on step 1. Row 9's mutants: row 1's module
+  mutants are not rerun, and their red sets gain 9. "Forget at start ignored"
+  appeared under rows 9 and 11 as one edit, and now runs once, red at both.
+  "Start tags left out of the global session" edits the fixture and is marked
+  so. The rule that a red row 9 is no module defect until a local XKCP build
+  at `a41913e` under `UT_OUTPUT` stands as drafted (KEYAKGEN:456-458; FD-132
+  §6, §8). The run cost is added: `heap-allocated` reads a bump arena
+  (`lib/ports/process.port:20`), and FD-132's pass is 2672 sessions.
+- **Step 3: PASS**, waiting on E207 with its revisit, E212 and E214. Row 6
+  runs here at the core, over N built by `crypto/keyak`'s framing def. Row 2's
+  mutant changes `tag`'s arity, so the base fixture no longer loads, and its
+  red set is now stated as row 2 and every fixture row.
+- **Step 4: PASS, held** on `crypto-primitives/K30` and on
+  `records/author-calls.md:738`. The start-tag constant is written once when
+  the call rules, and option (a)'s row changes are listed, so the hold is
+  clear.
+- **Step 5: PASS, held** on step 4 and on E206 step 5's `derive`. It
+  inherits `:738` through step 4 though its own flag is false either way; the
+  token is the wait that binds it.
+- **Step 6: PASS, held for F2.** The draft said it waited on step 1 alone,
+  while its own body held it for the author's batch; the heading, the opening
+  and "Waits on" now agree. Its allowed set missed `crypto/keyak-core`'s own
+  extents, which reference core-owned names on every line, so the census as
+  drafted refused the core itself; fixed. Its mutant text read as a survivor
+  ("reads every row green and is red as a survivor"). It is now M16a, a judge
+  copy with the owner test removed, run whole by the base judge in the form
+  of `tools/test/gate-judge.sh:17-21` and `prog/gate-user-refusal.chiral:13`,
+  red at 16a alone. No row claims a load-time refusal: 16a "stands in for no
+  load-time refusal", and row 16 is step 7's, declared.
+- **Step 7: PASS, held** on `enforcement/N53`, `N54` and the importer refusal
+  no row holds.
+
+**The charter.**
+1. **Citation truth.** Checked at their lines: E205's step headings
+   (`:161`, `:164`, `:180`, `:191`) and harness (`:130-134`); E206 `:6`,
+   `:74`, `:99-104`, `:143`; E245 C8 (`:161`); PRB-113 FIXED
+   (`records/lenses/problems.md:1588-1590`); GAP-28 (`records/lenses/gaps.md:394`);
+   N53 and N54 (`docs/arcs/enforcement-arc.md:607-608`); the floor
+   (`docs/arcs/parts/enforcement-N10.md:222`, `prog/gate-shamir.chiral:17`,
+   `:641`, `:649`, `tools/test/gate-judge.sh:45-54`, `:96`,
+   `bin/chirality-resolve.sh:81`); E219's census (`lib/evidence/user-refusal.chiral:7-11`,
+   `:45-49`, `:57-58`, `:144-155`, `:175`; `tools/test/user-refusal.sh:11-13`,
+   `:62`); every KEYAKV2, KEYAKINIT, KEYAKMOTOR, KEYAKLAKEKAT, KEYAKSUPENC,
+   KEYAKUNIT and KEYAKGEN line §3 cites. Five were wrong and are fixed. E207's
+   shell gate is `:64`, not `:65`. The bare `:698` was meant as
+   `records/author-calls.md:698`, but by this SPEC's convention it read as a
+   line of E207's SPEC. The same holds for the bare `:674`, meant as
+   `records/author-calls.md:674`, which would have read as a line of the arc.
+   The phase row was stale: E248 registered 50 at `7c3b9a76`, and 46 is
+   uncommitted in the working tree. `pin-open` is E248's step 4
+   (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:211`), not the
+   element as a whole.
+2. **Code-forces honesty.** Every target cited in §2 was opened. The one
+   misreport was the byte layer's home (step 1 above). FLAG 1 is reported as
+   the floor forcing it, not re-decided: the design's Q4 names *"a judge under
+   `lib/evidence/`"* as the core's caller, and no native judge imports what
+   it judges.
+3. **Plan sizing.** Each step is one commit. Every step that touches `lib/`
+   states the closure count at 0, so no generation is owed.
+4. **Gate soundness.** Every mutant now names the row it must turn red, each
+   on a target a front end edits. Red sets are pinned whole at build, a wider
+   set pinned as measured and reported (§3 opening), in E205 step 1N's form.
+   R5p has no mutant and is declared as such (`records/author-calls.md:550`).
+   **PRB-118** (`records/lenses/problems.md:1658`): no drafted row's child
+   prints more than a few hex lines, and the census's blobs reach the judge
+   as paths, in E219's form. A sentence now holds every child to that, so
+   no row meets it. The one large-output risk would be a transcript printed
+   for row 9, and the step forbids it.
+5. **Residue.** Every `E#` named is minted (E205 to E207, E212, E214, E219,
+   E242, E245, E247, E248). `K67`, `K30`, `K72`, `N53` and `N54` are roster
+   rows.
+
+**FLAGs (author tier).** None blocking.
+- FLAG 1 stands as drafted, non-blocking: a `revisit` of the design's Q4
+  wording, the allowed set read as `crypto/keyak-core`, `crypto/keyak` and
+  the fixture roots. That revisit should also add τ to Q4's list of core
+  inputs.
+- FLAG 2 is F2 (design `:787-797`), held for the author's batch. It holds
+  step 6 alone.
+
+**Notes, not fixes.**
+- R5a's 0 is unmeasured. If E205's 25-lane `St` allocates on every call, R5a
+  is red on E205's account, and R5p names it. Step 1 then reports the red and
+  leaves the expectation where it is. E205 holds no allocation row.
+- E206 stays `blocked` on GAP-28, the same gap this SPEC builds around by
+  convention, with row 8's third clause waiting (§2). That makes it a trigger
+  for E206's owed revisit, outside this surface.
+
+**Prior art.** Motorist's start and flags as XKCP builds them (KEYAKMOTOR:688-703,
+KEYAKSUPENC:31-33), the generator's global tag (FD-132), and T(0) (FD-133). For
+the census the precedent is the tree's own E219, and for a judge-copy mutant
+E208's M-T and E219's MU rows. No external query was run: the design's pins
+cover every fork this audit met.
+
+**Owed outside this file.** A `revisit` of `docs/arcs/parts/crypto-primitives-K19.md`
+Q4 for FLAG 1 and τ. The catalog row at `docs/elements/catalog.md:675` lists
+the core's inputs without τ. `crypto-primitives/K67`'s design should name E244
+as a consumer beside E206.
+
+**Next step.** `python3 tools/pack/pack.py E244 --mark audited` by the
+dispatching session. Implementation starts at step 1 once E205 step 4 and
+`K67` land.
