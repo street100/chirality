@@ -54,9 +54,9 @@ with a `compile-main` def; the files are not in the tree.
 |---|---|---|---|
 | a little-endian 32-bit load on `I64`, `unpack-u32`, its order stated in a comment alone | extern `lib/prelude/prelude.chiral:102`; lowered to the TAL routine `nb-unpack32` (`lib/lowering/tal/erase.chiral:137`), four `ti-bget` reads folded by `* 256` (`lib/lowering/tal/bytes.chiral:225-243`); the order is the comment *"little-endian packing"* at `bytes.chiral:188` | IMPLEMENTED | ChaCha20's key and nonce words (`lib/crypto/chacha.chiral:46`), Poly1305's key and blocks (`lib/crypto/poly1305.chiral:65-68`, `:138-139`, `:174-177`), the runtime's pipe pair (`lib/lowering/tal/sys.chiral:835-837`). P1: `unpack-u32` over bytes `01 02 03 04` equals 67305985, `0x04030201`, exit 1 |
 | a little-endian 32-bit store, `pack-u32`, and 16-bit forms | `prelude.chiral:101`, `:103-104`; `nb-pack32` writes four `ti-bput` bytes by `% 256` and `/ 256` (`bytes.chiral:189-208`), commented *"non-negative domain"* | IMPLEMENTED | ChaCha20's block out (`chacha.chiral:141-146`), Poly1305's tag (`poly1305.chiral:178-179`, `:190`), the emitter's rel32 and imm32 fields (`lib/lowering/compile-emit.chiral:30`, `:63-124`). P2: `pack-u32` of −1 gives bytes 0 and 1 both 255, so the comment's domain is conservative at −1 |
-| the byte read, `bget`, inlined at erase to one `movzx` | `prelude.chiral:97`; `erase-prim` turns it into `n-bget` (`lib/lowering/tal/erase.chiral:163-166`); x64 `x-bgt`, `movzx rax, byte [rax+rcx+8]` (`lib/lowering/x64/mach.chiral:631-633`, `:703-711`). A byte cell holds its length at `[rax]` (`mach.chiral:619`) and its payload from `+8` | IMPLEMENTED, unguarded | every byte reader. P3: `(bget (str->bytes "ab") 40)` completes, exit 100; P3b: `(unpack-u32 (str->bytes "ab") 1)` reads two bytes past the end and completes, exit 100. `diagnostics/L7` and `L8` own the traps at `bget` and `nb-unpack32` (`docs/arcs/diagnostics-arc.md:281-282`), both open |
+| the byte read, `bget`, inlined at erase to one `movzx` | `prelude.chiral:97`; `erase-prim` turns it into `n-bget` (`lib/lowering/tal/erase.chiral:163-166`); x64 `x-bgt`, `movzx rax, byte [rax+rcx+8]` (`lib/lowering/x64/mach.chiral:631-633`, `:703-711`). A byte cell holds its length at `[rax]` (`mach.chiral:619`) and its payload from `+8` | IMPLEMENTED, unguarded | every byte reader. P3: `(bget (str->bytes "ab") 40)` completes, exit 100; P3b: `(unpack-u32 (str->bytes "ab") 1)` reads two bytes past the end and completes, exit 100. `diagnostics/L7` and `L8` own the traps at `bget` and `nb-unpack32` (`docs/arcs/diagnostics-arc.md:281-282`), both open. Re-run at audit, 2026-10-14: P3 exits 1 and P3b 98, so the byte read past the end is whatever the heap holds there; both complete, and a form comparing the read against a constant exits on the `false` arm in both |
 | a word built on `I64` from eight `bget` bytes | ChaCha's guarded `cc-u32` at width 32 (`chacha.chiral:41-50`); the 64-bit form is measured here only | IMPLEMENTED at 32 | P5: the eight bytes `01` to `07`, `C8` folded by `shl` and `bor` equal −4033248322675080703, `0xC807060504030201` as a signed `I64`, exit 1. P4: 10^7 such loads in a tail loop take 0.094 to 0.099 s against 0.025 to 0.032 s for the same loop with one `bget`, three runs each, so about 7 ns per 64-bit load beyond the loop |
-| the trap form | `x-trap`, `jbe +2; ud2` (`mach.chiral:461`), the arena's alarm (`:493`) | IMPLEMENTED | heap exhaustion only. No byte access traps today |
+| the trap forms | inline: `x-trap`, `jbe +2; ud2` (`mach.chiral:461`), the arena's alarm (`:493`, `:671`), and `x-trap-if-zero`, `jnz +2; ud2` (`:259`), the division guard D3 (`:173`), each a SIGILL with no line written. In a TAL routine: `nb-arena-fail`, `exit_group` of its code (`lib/lowering/tal/sys.chiral:118-122`), the file's doctrine for *"a real bounds violation"* (`:1073-1076`), which `nb-pool-read-t` takes at an offset below zero and at a read past the pool's size (`:1171`). The ruled trap at `nb-bslice` (`records/author-calls.md:97`) writes one stderr line naming the routine and the failed bound and exits under a status of its own (`docs/arcs/parts/diagnostics-L5.md:756-764`), designed and unbuilt | IMPLEMENTED (the inline forms, `nb-pool-read-t`); DESIGNED (`E176`) | heap exhaustion and a zero divisor inline; a pool read out of range. No `Bytes` access traps today. ⚑ *Audit 2026-10-14: this row read the arena alarm alone and "no byte access traps today"* |
 | `Bits n`, its views and conversions | `E245`: the operations are one kernel table, the resolved names `"<op> <w>"` generated per admitted width by one generator (C3, `docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:156`); a conversion's literal width argument is elaborated away (C5, `:158`); the views `bits->i64` and `i64->bits` at 64 alone and width 32 reached by `trunc` (C8, `:161`); an extern naming a `Bits` operation refused at load (R16, `:186`; step 3a, `:721`). Byte order is a non-goal handed to this row (`:36-40`) | DESIGNED (SPEC'd, unbuilt) | `E205`, `E248`, `E247` |
 | the lowering | `E247`: a `Bits 32` word held zero-extended in a 64-bit slot, rule R1, *"R1 holds only if every producer keeps it"* (`docs/arcs/parts/crypto-primitives-K71.md:347`, `:473`); an extern whose type names `Bits 32` is refused where its signature lowers (C9 and X1, `docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md:62`, `:81`, `:86`); `K67`'s 32-bit load left as residue (`:346`; `K71.md:560`) | DESIGNED (SPEC'd, unbuilt) | `E245`'s run rows, `E248` |
 | the bounds ruling | `records/author-calls.md:96`, ruled 2026-10-01: *no access leaves its buffer* is ENFORCED once every access path traps and a gate with a run mutant shows it, and the clamp is ruled out at `nb-bslice` | ruled | `diagnostics/L5` to `L8`, `enforcement/N20` |
@@ -85,7 +85,13 @@ was run by this stage; both are research owed (§5, decision 11).
 `Bytes` def inside the loop and took 9.9 to 11.9 s for 10^7 iterations, about
 1 µs per reference, against 0.09 s with the buffer passed as an argument. The
 reading that a top-level `Bytes` def is rebuilt at each reference is inferred
-from the timing and was not checked against the lowering.
+from the timing and was not checked against the lowering. Re-probed at audit,
+10^6 iterations of `(bget buf (% i 8))`, three runs each: `buf` a top-level
+`(bcat (bcat (str->bytes "abcd") (str->bytes "efgh")) (str->bytes "ijkl"))`
+takes 0.065 to 0.069 s, the same bytes passed as an argument 0.003 to 0.004 s,
+and a top-level `(str->bytes "abcdefgh")` 0.004 to 0.007 s. The cost follows
+the def's construction, about 60 ns a reference for two `bcat`s, which fits a
+top-level def evaluated at each reference; the lowering is still unread.
 
 ## 3. The delta
 
@@ -105,7 +111,9 @@ operation to this row by name. Missing:
    the byte-reversed load as the mutant, store over load as the identity.
 
 What is not missing: the published order (pinned), the host order (pinned),
-the vectors (pinned, and parsed by `E248`), the trap form (`mach.chiral:461`).
+the vectors (pinned, and parsed by `E248`), the trap forms (`mach.chiral:259`,
+`:461`; `lib/lowering/tal/sys.chiral:118-122`). Which form the load takes is
+FLAG F1 (§7).
 
 **Verdict:** a real delta, one element.
 
@@ -150,8 +158,11 @@ the vectors (pinned, and parsed by `E248`), the trap form (`mach.chiral:461`).
   mapped by `prim2lib` to a routine in `lib/lowering/tal/bytes.chiral`.
 - **Costs:** at width 32 it is refused by `E247`'s own rule, an extern whose
   type names `Bits 32` (C9, X1), since its return is a word no arm produced, so
-  it serves neither `E248` nor ChaCha. TAL has no trap instruction
-  (`lib/lowering/tal/ir.chiral:20-35`), so the routine cannot trap either.
+  it serves neither `E248` nor ChaCha. At 64 the routine can trap: TAL holds
+  no trap instruction (`lib/lowering/tal/ir.chiral:20-35`), but a routine ends
+  the process through `ti-call` to `nb-arena-fail`, as `nb-pool-read-t` does
+  (`lib/lowering/tal/sys.chiral:1171`). Each word costs a call. ⚑ *Audit
+  2026-10-14: this read "the routine cannot trap either".*
 - **Forbids:** at 64, as Shape A; at 32, itself.
 
 ### Shape D: the order as a type index
@@ -166,8 +177,9 @@ the vectors (pinned, and parsed by `E248`), the trap form (`mach.chiral:461`).
 ## 5. The call
 
 - **Chosen:** Shape A. The ruling needs the order named at every load and
-  store, and `:96` needs the load to trap. Only a lowered operation can trap
-  (B and C cannot), only a kernel name keeps R1 at 32 (C is refused there),
+  store, and `:96` needs the load to trap. B cannot trap, since the halting
+  externs are `=>` (`lib/ports/process.port:13-14`) and a load is pure; C can
+  trap at 64 and is refused at 32; only a kernel name keeps R1 at 32,
   and A is the form `E245` already gives every other `Bits` operation, one
   generator and one table. HACL*'s per-algorithm `uints_from_bytes_le` and
   `_be` (HACLHASHDEFS:293-294) is the published form nearest to it.
@@ -177,20 +189,22 @@ the vectors (pinned, and parsed by `E248`), the trap form (`mach.chiral:461`).
 | 1 | Where a load lives | RESOLVED: Shape A, in `E245`'s kernel table, lowered by this element at the erase seam | §4. This element edits the generator after `E245` builds it, so `E245`'s SPEC keeps its twenty-one names and its non-goal at `:36-40`; the table stays the one place a `Bits` name is declared (`E245` SPEC §2, the paragraph *"A later extern"*) |
 | 2 | One element for both widths and both orders | RESOLVED: yes. Four names per admitted width, generated with C3's names, so width 32 enters with `E247`'s admitted-set edit (C2) and needs no line of its own | C3 generates every conversion pair from `bits-widths` (`E245` SPEC:156). Consumers: 64 LE `E206`, `E244`; 32 BE `E248`; 32 LE ChaCha20 and Poly1305 after `K57`, `K58`. 64 BE has no consumer and is generated and gated with the rest, since a hole in the generator is a second rule |
 | 3 | The spelling | RESOLVED: `(load-le w bs off)`, `(load-be w bs off)` with `w` a literal; `(store-le x)`, `(store-be x)`; stored as `"load-le 64"` and the rest | the conversion's literal width (C5, `:158`) and C3's name format. The offset is a run-time `I64`; a store yields `w/8` fresh bytes |
-| 4 | How a load is refused when its order is unnamed | RESOLVED: no orderless and no host-order operation exists, so `(load 64 bs 0)` is refused at load as an unknown name, and an `(extern load-le …)` by R16's rule. Under `records/author-calls.md:739`'s (b3), dissolved 2026-10-14 and owing its adversarial check, the loader also refuses a data type, constructor or def that names a `Bits` operation, so no module declares its own `load-le`. A word folded on `I64` from `bget` bytes and entered by `i64->bits` is not refused: the view reads an `I64` and no bytes, so no type sees where the word came from | the ruling names an operation (`records/author-calls.md:626`, expansion 3), and this element supplies one per order. The `I64` route is a named limit, as HACL* leaves it (from memory, owed); the tree's consumers move onto the operations (§6, owed edits to `E248`, `E206`, `E244`), and each consumer's vectors convict a wrong order |
-| 5 | A word outside its buffer | RESOLVED: the load traps, by `x-trap`'s `ud2` (`mach.chiral:461`), when the offset is negative or the word's last byte is past the cell's length. No clamp and no zero fill | `records/author-calls.md:96`: every access path traps, the clamp ruled out. ChaCha's zero-filling `cc-u32` (`chacha.chiral:41-50`) is that consumer's own guard and stays its own. The store writes a fresh cell of its own size and needs no guard. The trap's exit status and diagnostic are `diagnostics/L6` and `L7`'s, as for `bget` |
+| 4 | How a load is refused when its order is unnamed | RESOLVED: no orderless and no host-order operation exists, so `(load 64 bs 0)` is refused at load as an unknown name, and an `(extern load-le …)` by R16's rule. **A wait, not a fact of the tree:** under `records/author-calls.md:739`'s (b3), dissolved 2026-10-14, its adversarial check holding (`9571a092`, `docs/decisions/decision-ord-verdict-names.md:11-12`, `status: settled`) and the author's veto open, the loader is to refuse a data type, constructor or def that names a `Bits` operation, reading the table (`:116`), so no module could declare its own `load-le`. That refusal is unbuilt: it rides `E245`'s step 3 as the note amends it, and until it builds a `def` of a `Bits` name shadows the prim (`E245` SPEC step 3a's order note). No def, data or constructor in `lib/`, `prog/` or `tools/` is named `load-le`, `load-be`, `store-le` or `store-be` (`grep -rn`, at audit), so the four names enter no shadowing today. A word folded on `I64` from `bget` bytes and entered by `i64->bits` is not refused: the view reads an `I64` and no bytes, so no type sees where the word came from | the ruling names an operation (`records/author-calls.md:626`, expansion 3), and this element supplies one per order. The `I64` route is a named limit, as HACL* leaves it (from memory, owed); the tree's consumers move onto the operations (§6, owed edits to `E248`, `E206`, `E244`), and each consumer's vectors convict a wrong order |
+| 5 | A word outside its buffer | RESOLVED in part: the load traps when the offset is negative or the word's last byte is past the cell's length, with no clamp and no zero fill. **The form of the trap is FLAG F1 (§7), open:** this cell read *"by `x-trap`'s `ud2` (`mach.chiral:461`)"*, which is the arena's alarm and no bounds precedent, and a `ud2` fixes the status and writes no line, against this cell's own last sentence | `records/author-calls.md:96`: every access path traps, and the clamp is ruled out at `nb-bslice`; a clamp at the load would leave the class short of ENFORCED by the same reading. ChaCha's zero-filling `cc-u32` (`chacha.chiral:41-50`) is that consumer's own guard and stays its own. The store writes a fresh cell of its own size and needs no guard. The trap's exit status and diagnostic are `diagnostics/L6` and `L7`'s, as for `bget` |
 | 6 | The lowered form on x64 | RESOLVED: the little-endian load is one `mov`, `REX.W + 8B /r` at 64 and `8B /r` at 32 (X86MOV:71-72, :78-79), whose 32-bit write zero-extends and keeps R1 (X86SDMV1:4338, FD-129). The big-endian load is that `mov` and then `bswap`, `0F C8+rd`, with REX.W at 64. Stores are `bswap` for the big-endian order, then `89 /r` into a fresh cell (X86MOV:36-37, :43-44). Before the load, two compares of the offset against 0 and against the length less `w/8`, and the trap. `movbe` is not used | the host is little-endian (X86SDMV1:1787). `movbe` needs CPUID.01H:ECX.MOVBE[22] (X86SDMV1:7078), and no target declaration states its instruction set (`crypto-primitives/K13`). **`bswap`'s 64-bit form and the `0F C8+rd` encoding are unpinned**: X86SDMV1:10417 states the 32-bit semantics alone. Owed: an `X86BSWAP` pin by `tools/xlat/xlat.sh` and its FD row; until then the gate's big-endian rows convict a wrong byte |
 | 7 | The lowered instruction | RESOLVED: an instruction of its own beside `n-bget`, `i-bget` and `ti-bget`, and no `Op` on `ti-prim` | `Op` is *"the CLOSED set of native binary machine ops"* over registers (`lib/prelude/prelude.chiral:31-35`); a load reads memory and traps. The SPEC measures its arms over the ten files of §4's census |
 | 8 | Removal of an unused load | RESOLVED: the optimizer may drop it, as it drops an unused `i-bget` (`lib/lowering/upper/optimize.chiral:172`) | `:96`'s property is about the accesses that run; a dropped load reads nothing |
-| 9 | The whole state load, or the word alone (`E244` SPEC:59) | RESOLVED: the word alone. The map from a state's bytes to its lanes, lane `x + 5y` at byte `8(x + 5y)`, is the permutation's and belongs beside `E205`'s `St`, imported by `E206` and `E244` | the map is FIPS202's state convention as the translation reads it (`docs/translations/keccak-p.md:268`) and holds no byte order of its own, and SHA-256 and ChaCha20 have no Keccak state. One statement of it serves both Keccak consumers. Its home is owed (§6): an `E205` SPEC step or a roster row |
+| 9 | The whole state load, or the word alone (`E244` SPEC:59) | RESOLVED: the word alone. The map from a state's bytes to its lanes, lane `x + 5y` at byte `8(x + 5y)`, is the permutation's and belongs beside `E205`'s `St`, imported by `E206` and `E244` | the map is FIPS202's state convention, FIPS202:17 *"A[x, y, z] = S [w(5y + x) + z]"* as the translation reads it (`docs/translations/keccak-p.md:85`; the 200-byte strings under that map at `:267`), and holds no byte order of its own, and SHA-256 and ChaCha20 have no Keccak state. One statement of it serves both Keccak consumers. `E244`'s SPEC hands this choice to this row (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:59`); `E206`'s SPEC places the byte-to-lane load and read in its own step 1 (`docs/elements/specs/E206-keccak-sponge-SPEC.md:74`, `:143`), and `E205`'s SPEC holds no byte map. Its home is captured as a new roster row (§7, owed to the arc) rather than an `E205` step, since `E205` is `audited` and the map has its own gate. ⚑ *Audit 2026-10-14: this cell cited `keccak-p.md:268`, the bit order within a lane, and left the home as "an `E205` SPEC step or a roster row"* |
 | 10 | The zero-extended 32-bit word (`K71.md:473`) | RESOLVED by decision 6: the 32-bit `mov` writes a 32-bit register | X86SDMV1:4338. Gate row G6 and mutant M-SX |
 | 11 | Prior art beyond the in-tree pins | DEFERRED(research, owed) | an FD row reading HACLHASHDEFS:287-295, JASMINEXPR:143 and HXGOSHA3:45-56 for byte order, with Rust's `from_le_bytes`, `from_be_bytes`, `from_ne_bytes` and HACL*'s `Lib.ByteSequence` pinned. The call in decision 1 does not rest on it: it rests on `:96`, C9 and C3 |
 | 12 | The loaded word's secrecy; the offset and length as public | DEFERRED(`crypto-primitives/K68`, `KL1`) | the row's security condition. A load branches on the offset and the cell's length alone, and no branch or index reads a loaded byte. Whether a length is a sink is `KL1` (`docs/arcs/crypto-primitives-arc.md:1362`); the label is `K68`'s |
 | 13 | The reference interpreter's arms for the four names | DEFERRED(`E218`) | as `E247` defers its resolved names to `E218`'s owed revisit (`docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md:345-346`) |
-| 14 | `eq` at `Bits` (`records/author-calls.md:739`) | RESOLVED: not needed | the gate compares through `bits->i64` and `=i`. `:739` dissolved 2026-10-14 to (b3), `Bits` keeping `eq` (`docs/decisions/decision-ord-verdict-names.md`, `draft`, adversarial check owed), so the gate could use `eq` once that lands; it does not wait on it |
+| 14 | `eq` at `Bits` (`records/author-calls.md:739`) | RESOLVED: not needed | the gate compares through `bits->i64` and `=i`. `:739` dissolved 2026-10-14 to (b3), `Bits` keeping `eq` (`docs/decisions/decision-ord-verdict-names.md`, `settled` after its adversarial check, `9571a092`, the author's veto open), so the gate could use `eq` once `E245`'s amended step 3 builds; it does not wait on it |
 
-No decision needs the author. Every disposition above derives from a ruling,
-a SPEC'd constraint or a pinned fact cited beside it.
+Every disposition above derives from a ruling, a SPEC'd constraint or a
+pinned fact cited beside it, except the trap's form in decision 5, which is
+FLAG F1 (§7). ⚑ *Audit 2026-10-14: this paragraph opened "No decision needs
+the author."*
 
 **Named limits.** A word folded on `I64` and entered by `i64->bits` carries
 its order in index arithmetic, unrefused (decision 4). A store yields one
@@ -207,14 +221,24 @@ cells; the cost is unmeasured and no row holds a many-word store.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block (the bundle's arc
   header), so the mint takes the next free number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **Byte order at every load and store of Bits n: load-le, load-be, store-le and store-be at each admitted width, the order in the operation's name.** Four names generated per width in E245's kernel table beside its resolved names ("load-le 64", "store-be 32"); a load takes its width as a literal, (load-le 64 bs off), a store reads it from its operand and yields w/8 fresh bytes; no orderless and no host-order load or store exists, and an extern naming one is refused at load. The load traps by ud2 when its offset is negative or its word passes the cell's end (records/author-calls.md:96), with no clamp. On x64 the little-endian load is one mov, REX.W + 8B /r at 64 and 8B /r at 32, whose 32-bit write keeps E247's zero-extended form; the big-endian load adds bswap; movbe is not used, since a target declares no CPUID feature. Consumers: E206's byte layer and E244's core at 64 little-endian, E248's SHA-256 at 32 big-endian, ChaCha20 and Poly1305 at 32 little-endian once K57 and K58 move them onto Bits 32. Its code is in lib/typing/ and lib/lowering/, held on the crypto arc as K71 is | primitive | RFC9861:1174, FIPS202 (docs/translations/keccak-sponge.md:271), RFC8439:420, FIPS 180-4 (SHA256EX:18-34); Intel SDM MOV via felixcloutier (X86MOV:71-72, :78-79), BSWAP (X86SDMV1:10417), MOVBE (X86SDMV1:7078); HACL* uints_from_bytes_le and _be (HACLHASHDEFS:293-294) | OURS | records/author-calls.md:626 expansion 3 makes byte order a named, typed operation at every load and store of Bits n; E244 step 1 and E206's byte layer wait on it | SH |`
+  `| E<NN> | **Byte order at every load and store of Bits n: load-le, load-be, store-le and store-be at each admitted width, the order in the operation's name.** Four names generated per width in E245's kernel table beside its resolved names ("load-le 64", "store-be 32"); a load takes its width as a literal, (load-le 64 bs off), a store reads it from its operand and yields w/8 fresh bytes; no orderless and no host-order load or store exists, and an extern naming one is refused at load. The load traps, in the form FLAG F1 settles, when its offset is negative or its word passes the cell's end (records/author-calls.md:96), with no clamp. On x64 the little-endian load is one mov, REX.W + 8B /r at 64 and 8B /r at 32, whose 32-bit write keeps E247's zero-extended form; the big-endian load adds bswap; movbe is not used, since a target declares no CPUID feature. Consumers: E206's byte layer and E244's core at 64 little-endian, E248's SHA-256 at 32 big-endian, ChaCha20 and Poly1305 at 32 little-endian once K57 and K58 move them onto Bits 32. Its code is in lib/typing/ and lib/lowering/, held on the crypto arc as K71 is | primitive | RFC9861:1174, FIPS202 (docs/translations/keccak-sponge.md:271), RFC8439:420, FIPS 180-4 (SHA256EX:18-34); Intel SDM MOV via felixcloutier (X86MOV:71-72, :78-79), BSWAP (X86SDMV1:10417), MOVBE (X86SDMV1:7078); HACL* uints_from_bytes_le and _be (HACLHASHDEFS:293-294) | OURS | records/author-calls.md:626 expansion 3 makes byte order a named, typed operation at every load and store of Bits n; E244 step 1 and E206's byte layer wait on it | SH |`
 - **Ledger row:**
   `| E<NN> | bits-order | design | byte order at every load and store of Bits n: load-le, load-be, store-le, store-be per admitted width in E245's table, the trapping load, mov and mov with bswap on x64, the 32-bit load in the zero-extended form | E245, E247, E248, records/author-calls.md:626, :96, crypto-primitives/K67 | SH |`
-- **Size:** about 190 `lib/` lines over twelve files, estimated, plus a gate of
+- **Size:** about 210 `lib/` lines over fourteen files, estimated, plus a gate of
   about 250 lines. `lib/typing/kernel.chiral`: the four names in the
   generator, their types and the load's literal-width arm, about 35, on
-  `E245`'s C3 to C5. `lib/lowering/tal/erase.chiral`: four arms beside `bget`'s
-  at `:163-166`, about 25. The instruction's constructor and arms in
+  `E245`'s C3 to C5; the load's class in `bits-op-class` is what step 3a's
+  extern refusal and `:739`'s declaration refusal read. `lib/surface/parse.chiral`:
+  the four names in `base-senv`'s prims (`:452`, where `E245` step 3 adds its
+  twenty-one), 1. `lib/lowering/compile-back.chiral`: the names in
+  `lowerable-prim?` (`:276-284`), whose inline arms name `"bget"` by string and
+  which `§4`'s census of `i-bget`, `ti-bget` and `n-bget` misses, and their TAL
+  signatures appended inside `prim-table` beside `E247`'s `bits-sigs`, so
+  `E247`'s agreement row B10, `bits-resolved`'s names against the signature
+  table's, stays green, about 15. `lib/lowering/tal/erase.chiral`: four arms beside `bget`'s
+  at `:163-166`, about 25. A new `Judg` arm in `lib/typing/diag.chiral`, if the
+  SPEC gives the non-literal width its own reason (G8), moves
+  `tools/test/arity.sh`'s two pins. The instruction's constructor and arms in
   `lib/lowering/tal/ir.chiral`, `ssa.chiral`, `reify.chiral`, `eval.chiral`,
   `check.chiral`, `lib/lowering/upper/optimize.chiral` (four arms),
   `lib/lowering/mach/emit-core.chiral` and `lib/typing/erased-nf.chiral`,
@@ -232,28 +256,45 @@ cells; the cost is unmeasured and no row holds a many-word store.
     read for `F1258F7940E1DDE7`.
   - **G2, 64 LE store:** the 25 lanes stored and concatenated equal `:865`.
     Mutant **M-SREV**, the store with `bswap`: red at lane 0.
-  - **G3, 32 BE:** the 64 padded bytes of `"abc"` under `load-be 32` against
-    SHA256EX:19-34, and the store back. Mutant, `load-be` without `bswap`: red
-    at W[0], `0x80636261` read for `0x61626380`.
-  - **G4, 32 LE:** RFC8439:528-529's key bytes under `load-le 32` against
-    RFC8439:542's words, and the store back. Mutant M-REV at 32: red at the
-    first word.
+  - **G3, 32 BE:** the 64 padded bytes of `"abc"`, built by the fixture under
+    FIPS 180-4's padding (the pinned side is the words), under `load-be 32`
+    against SHA256EX:19-34, and the store back. Mutant **M-BE32**, `load-be 32`
+    without `bswap`: red at W[0], `0x80636261` read for `0x61626380`. Mutant
+    **M-SBE32**, `store-be 32` without `bswap`: red at the store of W[0].
+  - **G4, 32 LE:** RFC8439:528-529's 32 key bytes under `load-le 32` against
+    the eight words at RFC8439:542-543, and the store back. Mutant **M-REV32**,
+    the 32-bit little-endian load with `bswap`: red at the first word.
   - **G5, store over load:** at each width and order, every offset of G1 to G4:
     `store(load(b, i))` equals `bslice b i (i + w/8)`, and `load(store x)`
-    equals `x`; at 64 BE, the law that `load-be 64` of a lane's bytes reversed
-    equals `load-le 64` of them, since no published vector reads 64 bits
-    big-endian.
-  - **G6, R1 at 32:** `bits->i64 (zext 32 64 w)` of `(load-le 32 b 0)` over
-    bytes `00 00 00 80` is 2147483648. Mutant **M-SX**, the 32-bit load as
-    `movsxd`: red, −2147483648.
+    equals `x`. At 64 BE, where no published vector reads 64 bits big-endian,
+    two laws: `load-be 64` of a lane's bytes reversed equals `load-le 64` of
+    them, and `store-be 64 x` equals `store-le 64 x` reversed. Mutant
+    **M-BE64**, the 64-bit `bswap` emitting nothing at both halves: the round
+    trip stays green and both laws are red. Mutant **M-BSW32AT64**, the 64-bit
+    `bswap` without REX.W, a 32-bit swap of the low half: red at the first
+    law. These two are what convict a wrong 64-bit encoding while `X86BSWAP`
+    is unpinned (decision 6).
+  - **G6, R1 at 32:** `(bits->i64 (zext 64 w))`, the stored name
+    `"zext 32 64"`, of `w = (load-le 32 b 0)` over bytes `00 00 00 80` is
+    2147483648. Mutant **M-SX**, the 32-bit load as `movsxd`: red,
+    −2147483648.
   - **G7, the trap:** `load-le 64` at offset `blen − 7`, at −1 and over a
-    7-byte buffer each ends at the trap; at `blen − 8` it returns. Mutant
-    **M-NOGUARD**, the compares removed: the three rows complete and are red.
-  - **G8, refusals at load:** `(load 64 bs 0)`; `(load-le 16 bs 0)`,
-    `jg-bits-width`; `(load-le n bs 0)` with `n` bound; `(store-le i)` at
+    7-byte buffer each ends at the trap; at `blen − 8` it returns. Each row's
+    fixture uses the loaded word in its result, since decision 8 lets the
+    optimizer drop an unused load and its trap with it. The rows read the
+    status and output F1's form gives; no gate under `tools/test/` observes a
+    `ud2` today (`grep SIGILL`, at audit). Mutant **M-NOGUARD**, the compares
+    removed: the three rows complete and are red. Mutant **M-OBO**, the upper
+    compare against the length less `w/8 − 1`: red at `blen − 7`. Mutant
+    **M-NONEG**, the lower compare removed: red at −1.
+  - **G8, refusals at load:** `(load 64 bs 0)`, `unknown name load`;
+    `(load-le 16 bs 0)`, `jg-bits-width`; `(load-le n bs 0)` with `n` bound,
+    under a reason the SPEC names (`E245` gives `(Bits n)` its own at R6 and
+    names none for a conversion's non-literal target); `(store-le i)` at
     `i : I64`, `type mismatch`; `(extern load-le (-> Bytes I64 I64))`,
-    `jg-extern-bits-op`. Mutant, the four names left out of the generator: the
-    extern row loads, red.
+    `jg-extern-bits-op`. Mutant **M-GEN**, the four names left out of the
+    generator: the extern row loads, red. Once `:739`'s declaration refusal
+    builds, a row `(def load-le …)` refused, whose mutant is `M-GEN` again.
   - Every positive row compiles a fixture whose `compile-main` calls the
     operation, so it waits on `E247`'s lowering of `Bits` types; the 32-bit rows
     wait on `E247`'s width-32 entry.
@@ -264,19 +305,29 @@ cells; the cost is unmeasured and no row holds a many-word store.
   - `E244` SPEC: §2's byte-layer row (`:59`) and step 1's wait (`:146`) read
     *"the lane load and read"* from `K67`'s home; under decision 9 the core
     imports this element's `load-le 64` and `store-le 64` and the state map
-    from its owed home beside `E205`'s `St`. The note at `:465` is discharged
+    from the new row's module beside `E205`'s `St` (§7). The note at `:465` is discharged
     by §1.
   - `E206` SPEC: the byte layer (`:74`, `:143`) waits on this element for the
     lane load and read, and on the state map's home.
-  - `E205`, or a new roster row: the state map, lane `x + 5y` at byte
+  - A new roster row, its text in §7: the state map, lane `x + 5y` at byte
     `8(x + 5y)`, two defs, absorb-by-XOR of `n` lanes from bytes at an offset
     and the read of `n` lanes to bytes, one statement for `E206` and `E244`.
+  - `E245` SPEC and `E247` SPEC: no revisit now. This element amends their
+    tables after both build (decision 1; the size line above): `bits-resolved`
+    and `bits-op-class` gain four names per width, `prim-table` their
+    signatures, `lowerable-prim?` their names, and `E247`'s B10 then reads 22
+    names at 64 on both sides.
   - `E248` SPEC: its load builds each word on `I64` from four `bget` bytes and
     enters by `i64->bits` and `trunc`, and its store cuts bytes on `I64`
     (`:162-173`); under expansion 3 both move onto `load-be 32` and
-    `store-be 32`. Either step 3 waits on this element, which waits on what
-    `E248` step 2 already waits on, or a revisit moves them after it builds.
-    The order of the two is the dispatching session's. `:290`'s *"a 32-bit load
+    `store-be 32`. The order is forced: `E248` step 4, the pin reader, waits
+    on step 3, its SHA-256, and this element's gate reads its vectors through
+    step 4, so step 3 waiting on this element is a cycle. `E248` builds on
+    `I64` as SPEC'd, this element builds, and a `revisit` of `E248` against
+    this element's build moves the load and store onto `load-be 32` and
+    `store-be 32`. ⚑ *Audit 2026-10-14: this read "Either step 3 waits on this
+    element … or a revisit moves them after it builds. The order of the two is
+    the dispatching session's."* `:290`'s *"a 32-bit load
     from bytes, which E247 defers and this element does not use"* is answered.
   - `E245` SPEC: a link in §5 that the generator gains this element's four
     names after step 4; C3's count of names at 64 then reads 22.
@@ -293,3 +344,148 @@ cells; the cost is unmeasured and no row holds a many-word store.
 Every `E#` named here is minted: E205, E206, E218, E244, E245, E247, E248.
 Every roster row named exists: `crypto-primitives/K13`, `K57`, `K58`, `K68`,
 `K71`, `KL1`, `diagnostics/L5` to `L8`.
+
+## 7. Design audit, 2026-10-14
+
+`pipeline-audit` at DESIGN level, over `python3 tools/pack/pack.py
+crypto-primitives/K67 --audit design` at `7dce6390`. **Verdict: BLOCKED** on
+FLAG F1. Nothing minted; the roster row stays `designed`.
+
+**Check 1, citation truth.** `records/author-calls.md:96` says what §2 reads:
+every access path traps, and a gate with a run mutant shows it. It rules the
+clamp out at `nb-bslice` alone, and decision 5's rationale now says so. P3 and
+P3b re-run: both complete, at exits 1 and 98, so the exit is the heap's byte
+and the claim stands. `mach.chiral:461` is `x-trap`, the arena's alarm, and the
+§2 row that said no other trap exists was wrong: the division guard traps by
+`ud2` at `:259`, and `nb-pool-read-t` ends the process through `nb-arena-fail`
+at `lib/lowering/tal/sys.chiral:1171`; the row is rewritten. Decision 9 cited
+`docs/translations/keccak-p.md:268`, the bit order in a lane; the state map is
+`:85`, FIPS202:17. Every other §1 and §2 citation opened on its claim:
+KECCAKIV1600:865 and `:868-872`, SHA256EX:19-34, RFC8439:420, `:528-529` and
+`:542`, RFC9861:1174, X86MOV:36-44 and `:71-79`, X86SDMV1:1787, `:4338`,
+`:7078` and `:10417`, HACLHASHDEFS:293-294 and JASMINEXPR:143 under FD-135
+(`records/findings.md:4449`), HXGOSHA3:45 and `:56` under FD-76 (`:3085`),
+`E245` SPEC C3, C5, C8, C12, R16 and step 3a at `:156`, `:158`, `:161`,
+`:165`, `:186` and `:721`, `E247` SPEC `:62`, `:81`, `:86` and `:346`.
+
+**Check 2, phantom feature.** None. No bank names the concept (§2), and the
+delta's four parts are absent from `lib/`: no operation between `Bytes` and
+`Bits n`, no `bswap` or `movbe` emitted, no trapping byte read.
+
+**Check 3, shape honesty.** B, C and D are distinct. Shape C's "cannot trap"
+was false, since a TAL routine traps through `nb-arena-fail`; C stays
+eliminated at 32 by `E247`'s C9 and X1, and decision 1 now rests on that.
+The trap's form had one shape listed, `ud2`, with no citation that the tree
+settles it for a bounds violation. That is F1.
+
+**Check 4, decision discipline.** Decision 5 cited the arena's alarm for a
+bounds trap and deferred the status and diagnostic to `L6` and `L7`, which a
+`ud2` has already fixed: F1. Decision 4 and decision 14 now mark `:739` as a
+wait. The note is `settled` after its adversarial check (`9571a092`), the
+author's veto is open, and the declaration refusal is unbuilt. Decision 6's
+64-bit `bswap` is owed research. It does not block the mint, because it has
+the precedent `K71` decision 14 set for the ModRM table, which `E247`'s
+audited SPEC carries (`E247` SPEC, §2's prior art): the gate rows convict a
+wrong byte, and G5 now names the two mutants that do it at 64. The bytes,
+read unpinned from felixcloutier.com's BSWAP page at audit, are `0F C8+rd`
+at 32 and `REX.W + 0F C8+rd` at 64. Decision 9's home was a choice left
+between an `E205` step and a roster row; it is captured as a row below.
+Decision 12 defers to `K68` and `KL1`, which are roster and research rows
+that exist, as `E245`'s non-goals defer to this row.
+
+**Check 5, mint packet.** The band reads `UNASSIGNED`, the arc holding none.
+The catalog row has the catalog's eight cells and the ledger row its seven,
+and `bits-order` is a fresh slug. Every `E#` the packet names is minted. One
+element holds: the generator, the erase arm and the lowered instruction
+constrain each other. Fixed in place: the size line, which missed
+`lib/surface/parse.chiral:452` and `lib/lowering/compile-back.chiral`
+(`lowerable-prim?` names `"bget"` by string at `:281`, so the `i-bget` census
+does not find it, and the signature table `E247`'s B10 compares), now
+fourteen files and about 210 lines. The gate: G3, G4 and G5 gain named
+mutants, G4 reads all eight words at `:542-543`, G5 gains the 64-bit
+big-endian store law, G6 takes the source spelling `(zext 64 w)`, G7 consumes
+its loaded word (decision 8) and gains `M-OBO` and `M-NONEG`, and G8 names
+`M-GEN` and leaves the non-literal width's reason to the SPEC. The `E248`
+order was left to the dispatching session and is forced. `E248` step 4 waits on its step 3,
+and this gate reads through step 4, so step 3 cannot wait on this element.
+
+**The fit into `E245` and `E247`.** This is a separate element that amends
+both tables after both build. It forces no revisit of either SPEC now:
+`E245`'s non-goal names this row (`E245` SPEC:36-40). Step 3's
+`bits-op-class` and step 3a's refusal read one table, so four new names
+enter the extern refusal and `:739`'s declaration refusal unedited. C12's
+fixpoint premise holds, since no compiler def applies a load. On `E247`'s
+side, `bits-parse` answers `(none)` for a word outside `bits-op-all`, so the
+load reaches its own erase arm, and B10 stays green once the signatures sit
+in `prim-table` beside `bits-sigs`. Each SPEC owes a §5 link, which is clerical.
+
+**Prior art.** It covers the order, from FD-135 and FD-76 (§2). The bounds
+rule at a published load is unpinned. From memory: Go's
+`binary.LittleEndian.Uint64` panics on a short slice, Rust's `from_le_bytes`
+takes a fixed array so the slice conversion fails first, and HACL*'s
+`uint_from_bytes_le` carries the length as a precondition. No query was run.
+This is research owed with decision 11's, and F1 does not rest on it.
+
+### FLAG F1, blocking
+
+**In plain words.** When a load runs past its buffer, the program stops. The
+question is how it stops. The tree already has two ways, and the design
+picked the one that says nothing.
+
+**The question, verbatim.** *A `Bits` load past its buffer ends the process.
+Does it end as the ruled bounds trap at `nb-bslice` does, one stderr line
+naming the operation and the failed bound and an exit status of its own
+(`records/author-calls.md:97`; `docs/arcs/parts/diagnostics-L5.md:756-764`),
+in the shape `lib/lowering/tal/sys.chiral:1073-1076` states for a bounds
+violation? Or does it end by an inline `ud2`, as the arena's alarm and the
+division guard do (`lib/lowering/x64/mach.chiral:461`, `:259`), which the
+process reports as SIGILL and no line?*
+
+**What each costs.** `ud2` is four bytes after the compare, and every
+out-of-bounds load gives one status with no word of which load failed. The
+ruled form puts a cold-path call per load site into the emitted code; the
+image's flat label namespace reaches a `sys-lib` routine from emitted code
+(`diagnostics-L5.md:332-338`). It gives the class one observable across
+`nb-bslice`, the pool, and the inline reads `diagnostics/L7` will trap. Its
+fail routine and status are `E176`'s SPEC's to pick (`diagnostics-L5.md:762-764`),
+and no `E176` SPEC exists, so under that form this element shares or waits on
+that routine.
+
+**Recommended, for a `reconcile` run before the author.** The ruled form, by
+the regularity test: one class, one observable. Under it `L7`'s inline `bget`
+trap takes the same answer. Whether `:97`'s *"with an error"* reaches past
+`nb-bslice` is the scope of an author quote, so the reconcile run states that
+reading and the author's veto stands.
+
+### Owed outside this file, as text
+
+- **Roster row, `crypto-primitives` arc, next free id (K73):** *the Keccak
+  state map: a state's 200 bytes and its 25 lanes, lane `x + 5y` at byte
+  `8(x + 5y)`. **The problem it solves**: `E206`'s byte layer and `E244`'s core
+  each need the lanes of a block absorbed from bytes and read back to bytes,
+  and two statements of FIPS202:17's map are two places to get it wrong
+  (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:59`).
+  Two defs beside `E205`'s `St`, absorb-by-XOR of `n` lanes from bytes at an
+  offset and the read of `n` lanes to bytes, over `K67`'s `load-le 64` and
+  `store-le 64`. **First consumer**: `E206`'s step 1, then `E244`'s step 1.
+  **Gate**: KECCAKIV1600:865 absorbed into the zero state equals the lanes at
+  `:868-872`, and the read gives `:865` back; mutant, lanes taken `5x + y`, red
+  at lane 1. **Waits on** `K67`.* Req 2 and 3, kind primitive, origin new.
+  `E206`'s SPEC step 1 and `E244`'s §2 row then import it.
+- **Lens row, `records/lenses/problems.md`, next free PRB:** *a top-level
+  def built by an expression is evaluated at each reference.* At audit,
+  10^6 references to a top-level `Bytes` built by two `bcat`s took 0.065 to
+  0.069 s, and 0.003 to 0.004 s with the same bytes passed as an argument;
+  the design's P4 measured about 1 µs a reference on a larger buffer. The
+  lowering was not read. Level `lowering`; owner none, `emitted-speed` the
+  likely home. A crypto constant table referenced in a round loop meets it.
+- **Research, one `FD` row:** an `X86BSWAP` pin (felixcloutier.com BSWAP) by
+  `tools/xlat/xlat.sh`, joined to decision 11's byte-order prior art and the
+  bounds rule at a published load (Go, Rust, HACL*).
+- **`E245` SPEC §5** and **`E247` SPEC §5**: one link each, as §6 lists. **`E248`
+  SPEC**: a `revisit` after this element builds, the order above. **`E206`
+  SPEC step 1** and **`E244` SPEC §2**: the state map moves to the new row.
+- **`diagnostics/L7`**: its design reads F1's answer for the inline `bget` trap.
+
+**Next step.** F1 to a `reconcile` run. Then re-audit this design and mint
+with `python3 tools/pack/pack.py crypto-primitives/K67 --mint`.
