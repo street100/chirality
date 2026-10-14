@@ -7,7 +7,7 @@ origin: new
 req: 7
 status: blocked
 needs-author: [Q1, Q2, Q3]
-updated: 2026-10-03
+updated: 2026-10-14
 ---
 
 # crypto-primitives/K48: plaintext-layer minimization
@@ -35,7 +35,7 @@ leans on either answer to it.
   (`docs/arcs/crypto-primitives-arc.md:145`), whose observable asks that "each
   primitive's wire output is a stated number checked against §12's budget
   table". The security condition reads requirement 3 (`:107`) for the round
-  trip under the differential and requirement 8 (`:162`) for an expansion under
+  trip, as laws and vectors in this row's own gate (§7), and requirement 8 (`:162`) for an expansion under
   the wrong encoding failing; requirement 5 (`:139`) prices the dictionary and
   the predictor's state.
 - **Goal:** [[goals/own-web]], condition 4 (`docs/goals/own-web.md:46`).
@@ -125,8 +125,8 @@ content.
   `(Maybe Msg)` does. `dec (enc v)` is `some v`, and every string `dec` accepts
   re-encodes to itself, so one value has one string. A range of 200 written in
   8 bits refuses 200 to 255, which is what makes it canonical; without that, two
-  strings would open to one value under one seal. The pair is `K15`'s
-  differential, the value against its encoded bytes.
+  strings would open to one value under one seal. Both are laws in this row's
+  own gate, with fixed vectors and refusal rows beside them (§7). ⚑ 2026-10-14: this read "The pair is `K15`'s differential, the value against its encoded bytes"; `K15` closed into E205 (CP-38).
 - **The lever rides in the label.** The encoding's name, the generator set and
   the predictor are a field of the use label's arm
   (`docs/arcs/parts/crypto-primitives-K23.md:205-206`), so an expansion under a
@@ -314,7 +314,7 @@ its compressed length is `K49`'s.
   CL5's; the outside view and the size class are CL8's
   (`.planning/DISPATCH-QUEUE.md:599`, `:608`). `K48` writes what goes in.
 - **`K23`.** It owns the label; `K48` supplies one field of an arm.
-- **`K15`.** It owns the differential; `K48` supplies the codec pair.
+- **`K15` and `K14`.** Neither holds the codec pair: its round trip is an inverse law with no second form, so it is `K48`'s own gate (§7). ⚑ 2026-10-14: this read "It owns the differential; `K48` supplies the codec pair"; `K15` closed into E205 (CP-38).
 - **`K5` and `K27`.** `K5` owns the name; a reference shorter than 16 B is a
   name below its floor and is `K27`'s.
 
@@ -382,6 +382,9 @@ Provisional while Q1 to Q3 are open.
   `lib/protocol/wire.chiral` (96 lines) as one hand codec each; the pass Q1
   asks for is unsized and sits outside this arc. The references, about 150 to
   250 lines on the same basis. Every figure is an estimate.
+- **Gate, the encoding:** the five row kinds of §7, each with its mutant run:
+  the round-trip law, the canonical law, the length row, fixed vectors and
+  refusal rows, held in the encoding's own gate.
 - **Waits on:** Q1 to Q3; `Bits n` (`records/author-calls.md:626`); `E207` for
   the arm's field; `K5` for the name and `mark-of`; `K49` for the fence.
 - **Related:** [[arcs/parts/crypto-primitives-K47]],
@@ -401,3 +404,103 @@ Provisional while Q1 to Q3 are open.
 - If Q1 is answered yes, a row for the deriving pass in the arc that owns the
   compiler's surface.
 - A bank for a value's wire form (§2).
+
+## 7. The round trip's gate
+
+`crypto-primitives/K15` closed into E205 on 2026-10-14 under
+`records/author-calls.md:702`: no bit-indexed second form is built, and each
+representation's comparison with the plain form is `K14`'s admission
+(`docs/arcs/crypto-primitives-arc.md:216`, record CP-38). §4 handed the codec
+pair's round trip to `K15`, and with `K15` closed nothing held it (CP-44).
+
+**The owner.** The rows sit in this row's own gate, the gate of §6's encoding
+element. `K14` admits a second encoding of E205's permutation, converted back to the
+plain state and compared after every step on the inputs of checks 1 and 7
+(`docs/arcs/crypto-primitives-arc.md:215`). A codec pair is one map and its
+inverse, with no plain form beside it to compare against, so its check is an
+inverse law, the kind E205's check 7
+(`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:207`) and `K57`'s
+inverse quarter round (`docs/decisions/decision-chacha20-second-form.md:63`) are. The
+pattern is `records/author-calls.md:702` and `:707`'s: each check a second form would have carried
+becomes a law or a fixed vector in the gate that owns the code, with its mutant
+run red. Whichever shape Q1 picks, the rows check the codec pair the encoding
+element ships, and under E1 they run at each derived type. The reference sum
+`inline T | by-name Name` is laid out by lever 1, so its codec takes the same
+rows at that type. A generator's expansion is checked against the mark's
+digest (lever 3) and a name is collision-hard inside its domain (D1), so
+neither is a codec round trip.
+
+**The measurement.** Run 2026-10-14 in session scratch (`k48-revisit/probe.chiral`,
+`k48-revisit/mut.sh`), kept out of the tree. No codec exists in `lib/`, so the
+probe models Shape E2 at byte width, as P1 did: `Msg` is a three-arm sum and a
+field `(refine I64 (>= 0) (< 200))`, one byte each. `mut.sh` changes one
+constant per mutant, refused unless the file changes, and runs
+`bin/chirality run`, whose exit code sums the red rows. The control is green on
+all five.
+
+| row | holds |
+|---|---|
+| RT | `dec (enc v)` is `some v`, over all 600 values |
+| LEN | every value encodes at 2 bytes, the type's width |
+| CAN | every 2-byte string `dec` accepts re-encodes to itself, over all 65,536 |
+| VEC | three fixed vectors, hand-derived from §4's width table |
+| REF | four refusal rows: a field byte of 200, a tag byte of 3, three bytes, one byte |
+
+| mutant | edit | red at |
+|---|---|---|
+| m1 | the tag map permuted in the encoder and the decoder alike | VEC |
+| m2 | the tag map permuted in the decoder alone | RT, CAN |
+| m3 | the decoder clamps a field byte of 200 or more to 199 | CAN, REF |
+| m4 | the decoder accepts a string longer than 2 bytes | REF |
+| m5 | the decoder reads tag 3 as the first arm | CAN, REF |
+| m6 | the field written as `n + 1` and read back less 1 | VEC, REF |
+| m7 | the field written in 2 bytes and read from 2 | LEN, VEC, REF |
+| m8 | the encoder writes the field as 0 | RT, CAN, VEC |
+
+The round-trip law alone convicts two of the eight, m2 and m8, the mutants
+where encoder and decoder disagree. The canonical law adds m3 and m5, a decoder
+that opens a string no encoder wrote. m1, m6 and m7 change the bytes and keep
+the two sides inverse, so both laws pass them, and only an expectation outside
+both legs convicts them: the vectors convict all three, and the length row
+convicts m7. m4 accepts a string of another length, outside the canonical
+law's enumeration, and a refusal row at that length alone convicts it.
+
+A fixed vector earns its row on m1, m6 and m7. The encoding's name rides in
+the label (`docs/arcs/parts/crypto-primitives-K23.md:205-206`), and its layout
+does not, so two builds whose layouts drifted under one name open each other's
+seals and decode to a different value or a refusal. The vector holds the name
+to its bytes, and the length row is requirement 7's stated number
+(`docs/arcs/crypto-primitives-arc.md:145`) checked at each type the gate
+covers. Under E2 that row also convicts the codec that writes more bits than
+its range needs, which §4 Shape E2 says the checker lets through; Q1 is
+unchanged by it.
+
+**The rows, for the gate.**
+
+- **The round-trip law**, over every value while the type's width is at most
+  16 bits, and on samples above it.
+- **The canonical law**, over every string of the type's width while it is at
+  most 16 bits; above it, at each field's out-of-range boundary, each unused
+  tag value and, at bit width, each narrower arm's pad set nonzero. The pad
+  case is derived, since `Bits n` is unbuilt (`records/author-calls.md:626`).
+- **The length row**, at each type's width from §4's table.
+- **Fixed vectors**, each type's boundary values by hand from §4's table before
+  the code runs, rank 3 (`docs/definitions/testing-floors.md:278`).
+- **Refusal rows**, at a length one short and one long, and at each boundary
+  the canonical law names.
+
+Each row names its mutant from the table above, run red at the gate
+(`docs/definitions/testing-floors.md:287`).
+
+**Prior art.** A grep of `records/findings.md` for `X.691`, `round trip`,
+`roundtrip`, `protobuf`, `codec`, `canonical encod` and `DER` finds no row on
+how a published codec checks its encoder and decoder. Owed research: how
+published codec suites pair a round-trip property with fixed encodings, and
+whether an outside unaligned PER encoder can mint vectors for the formers it
+shares with §4's table, a constrained whole number and a sequence, which would
+lift those rows to rank 2 by clause 4 (`docs/definitions/testing-floors.md:365`).
+The X.691 pin is already owed (§6).
+
+**Left open.** Q1 to Q3 (`records/author-calls.md:677`, `:678`, `:679`) and
+`K47`'s `:676` stand as they are, all `unreviewed`. Nothing in this section
+leans on an answer to any of them.
