@@ -5,8 +5,8 @@ title: the AEAD over the machine: a Farfalle or duplex mode at the keyed round c
 kind: primitive
 origin: bind
 req: 2, 8 (and through them 1, 3, 7, 9)
-status: blocked
-updated: 2026-10-04
+status: audited
+updated: 2026-10-14
 ---
 
 # crypto-primitives/K19: the AEAD over the machine: a Farfalle or duplex mode at the keyed round count, which is the bulk path and the largest throughput lever in the stack ⚑ **WIDENED 2026-10-03 against `records/author-calls.md:628`.** Batching under a duplex: many small items absorbed in one duplex session under one nonce, one tag for the batch, each item's boundary and the batch's count in the domain separator (`K23`). **Saves** each item's initialization and finalization, `unmeasured` and uncounted at `.planning/CRYPTO-OPTIMIZATION.md:216`. **Costs** the whole batch when one item is bad, and locating that item takes an intermediate tag per item, at its bytes on the wire, or a tree (`K6`). **Security condition:** one nonce per batch (`K30`); the boundaries absorbed, so a batch cannot be re-split into another valid one; and an item acted on before the batch's tag verifies is authenticated only as far as its own intermediate tag. Research owed: `KO7`. ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:639`.** The construction is settled: the 12-round duplex as published, Keyak's arrangement, is the stack's one keyed mode and carries sealing, tags, keystream and key wraps, and the masked window takes its keystream from it keyed per segment. Its margin is 3 rounds: the deepest keyed attack reaches 9 of 12, Lake Keyak at 2^137 and the full-state keyed duplex at 2^90 (`records/findings.md:1423`, `:1428`). The speed path is several streams sealed at once, where 12 rounds costs what 6-round Farfalle costs, 1.63 against 1.50 cycles per byte on AVX2 at four streams and 0.82 against 0.92 on AVX-512 at eight (pin `FARFSWPERF`, `.planning/ENCRYPTION-MAP.md:317-320`). Those streams are independent states in SIMD lanes, `K14`'s multi-stream form, and the batch above is items inside one session, a second lever. Farfalle is out and returns only as a profile's option on a measured serial need, under FD-75's limits: neither designer claim caps data per key or per input (`records/findings.md:2935`), the expansion class reads known output of one input with no chosen input (`:2910`), six rounds are a stated belief (`:3005`), and a return owes a round count per permutation as a type index, two budget counters and a floor on `pe` (`:3022-3024`). ⚑ **WIDENED 2026-10-04, CP-33.** Key commitment is a property this AEAD owes and the cell never named. `key-custody/KC14`'s lock rests on it: L6 has *"the seal itself commits to its key and binding"* and marks that unpinned (`.planning/KEY-STALL-LOCK.md:15`), and `key-custody/KC1` is the research run it waits on (`docs/arcs/key-custody-arc.md:282`, `:295`). The problem: a ciphertext and tag that open under two keys let whoever knows both hand two openers two plaintexts, and let a key-guessing attacker test many keys in one query, the partitioning oracle named and left unfetched at `records/findings.md:2808`. Candidates: the duplex tag as published, if Keyak's claim covers the key, which is `KG2`'s to pin; a commitment to the key and binding absorbed or carried beside the tag, `K60`'s check value, which assumes that value is no offline oracle; a published key-committing transform, from memory and unpinned. A key wrap, which `:639` puts on this mode, is one of its sites, and `K64` states the wrap chain that consumes it. Research owed: `KG2`
@@ -23,7 +23,10 @@ updated: 2026-10-04
   tags, keystream, key wraps and the keyed name, each separated by an `E207`
   `DuplexUse` label, each output indexed under `E214`, its nonce taken from
   `K30`'s token, its batching the published session, and its key-commitment
-  posture stated per site.
+  posture stated per site. Lake alone is built, with the piston count Π one
+  named structural point set to 1 (`records/author-calls.md:725`, ruled
+  2026-10-06), and the lock and compartment seals carry a 32 B commitment
+  through `E206`'s `derive` (`:701`, ruled 2026-10-06).
 - **Serves:** requirements 2 and 8 of [[arcs/crypto-primitives-arc]] (the row's
   `req` column, `docs/arcs/crypto-primitives-arc.md:220`), and through them 1, 3,
   7 and 9. Requirement 2's amended observable names this row outright: *"The
@@ -36,7 +39,9 @@ updated: 2026-10-04
 ## 2. What the tree holds
 
 Measured 2026-10-04 at `9f79d1d`. No probe was run: every fact below is read
-from the tree or a pin.
+from the tree or a pin. Re-read 2026-10-14 at `0374576` by the re-audit (§8),
+which brought the `lib/crypto/` listing, the call states and the speed row
+current.
 
 - **Bank:** none of the thirteen banks names a keyed mode, a duplex or an AEAD; the
   bundle's bank hits are on generic words (capability, memory, port). The
@@ -47,9 +52,11 @@ from the tree or a pin.
 | what exists | where | rung | reached by |
 |---|---|---|---|
 | the ruling: one permutation, one keyed mode, the 12-round duplex for sealing, tags, keystream and key wraps; 24 rounds for commitment and derivation | `records/author-calls.md:639` | ruled | every row below |
+| the instance: Lake Keyak alone, nothing beside it built, gated or carried as a profile option; Π and the instance parameters one named structural point in the Motorist layer, set to Π = 1 and taken by no entry, so a later instance is a new constant and a new vector; `:639`'s 1.63 and 0.82 read as Ocean and Lunar | `records/author-calls.md:725` | ruled 2026-10-06 | this row; `K14` |
+| the key commitment: lock and compartment seals carry a 32 B block H(label, key, nonce), SHAKE256 at 24 rounds through `E206`'s `derive` under a `DeriveUse` arm of its own; wire seals under link keys unchanged; `E207` gains the arm | `records/author-calls.md:701` | ruled 2026-10-06 | this row; `key-custody/KC14` |
 | Keccak-p[1600, nr], the round count a binder over `(data Nr () (n12) (n24))`, the 12-round member rounds 12 to 23 | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:196-198`; gate check 10 at `docs/arcs/crypto-primitives-arc.md:1072-1078` | SPEC audited; step 1 of 5 built (`lib/crypto/keccak-p.chiral`, 61 lines: `rho-off` `:31`, `rc-bit` `:60`) | phase 38 |
-| any duplex, Motorist or keyed-mode code in `lib/` | `grep -rni duplex lib/` → no match; `lib/crypto/` holds `chacha.chiral`, `keccak-p.chiral`, `poly1305.chiral` | absent | — |
-| the sponge, SHAKE256 at 24 rounds, its byte-to-lane layer | `docs/elements/specs/E206-keccak-sponge-SPEC.md:28-36`, `:74`, `:143` | SPEC, **blocked** on PRB-113 and GAP-28 (`:16-24`) | `E216`, `E217` |
+| any duplex, Motorist or keyed-mode code in `lib/` | `grep -rni duplex lib/` → no match; `lib/crypto/` holds `chacha.chiral`, `keccak-p.chiral`, `poly1305.chiral`, and E220's `prim.chiral`, `shamir.chiral` and `shamir-refresh.chiral` (GF(256) and Shamir, no keyed mode) | absent | — |
+| the sponge, SHAKE256 at 24 rounds, its byte-to-lane layer | `docs/elements/specs/E206-keccak-sponge-SPEC.md:28-36`, `:74`, `:143` | SPEC, **blocked** on PRB-113 and GAP-28 (`:16-24`); `records/author-calls.md:675`, ruled 2026-10-06 with `:687` and `:704` as one fork, has the sponge wait for a linear record whose constructors stay in its module, landing after PRB-112, GAP-28 and `checker-core/CK31` | `E216`, `E217` |
 | the use label: `DuplexUse` arms `x-seal` `0x80` (128), `x-tag t` `0x81` (64/128), `x-keystream` `0x82` (0), `x-wrap` `0x83` (128), `x-name` `0x84` (128) | `docs/arcs/parts/crypto-primitives-K23.md:186-189`, `:192` (amendment); `docs/elements/specs/E207-domain-separator-SPEC.md:56`, `:97-98` | E207 SPEC | this row |
 | the label's placement in the duplex left to this row: *"the opening bytes of the session's associated data, or a key per use derived ... That choice is `K19`'s"* | `docs/arcs/parts/crypto-primitives-K23.md:225-232`, Q7 at `:260` | DESIGNED | — |
 | the duplex key is 32 B: `K23:170-171` states the derivation's 32 B key, and `K30:61` carries that length to the duplex | `docs/arcs/parts/crypto-primitives-K23.md:170-171`; `docs/arcs/parts/crypto-primitives-K30.md:61` | SPEC (E207) | — |
@@ -67,10 +74,10 @@ from the tree or a pin.
 | two 16 B Lake Keyak global tags over a generated session file | KEYAKUNIT:114, :146; the generator `testKeyakv2.inc` is included at `:60` and **not pinned** | partly pinned | — |
 | the tag term `S/2^τ`, τ free, 64 admissible at `W = 64` | FD-95 (`records/findings.md:3629`); KEYAKV2:659, :1300 | pinned | `E212` |
 | a fixed nonce per key for a MAC/PRF call: outside the nominal claim, inside the misuse case and Mennink's FSKS Theorem 6, three conditions | FD-99 (`records/findings.md:3695`); DUPLEXUNDERSTAND:1602 | pinned | `E217` |
-| neither Keyak nor ChaCha20-Poly1305 commits to its key; the transfer of Xoodyak's 2^32 attack to Lake Keyak; transforms and costs | FD-101 (`records/findings.md:3737`); `records/author-calls.md:701` (`unreviewed`) | pinned; call open | `K60`, `K61`, `K64`, `key-custody/KC14` |
+| neither Keyak nor ChaCha20-Poly1305 commits to its key; the transfer of Xoodyak's 2^32 attack to Lake Keyak; transforms and costs | FD-101 (`records/findings.md:3737`); `records/author-calls.md:701` (ruled 2026-10-06, the row above) | pinned; call ruled | `K60`, `K61`, `K64`, `key-custody/KC14` |
 | the margin: 9 of 12 keyed rounds reached | FD-54 (`records/findings.md:1409`) | pinned | — |
 | which sites carry a Poly1305 tag and which a duplex tag | `records/author-calls.md:696` (`unreviewed`) | open | — |
-| the speed figures `:639` rests on, Skylake (AVX2) / SkylakeX (AVX-512), plaintext-only end of each range: **Lake** Keyak 3.82/2.80 (FARFSWPERF:362-364), **Ocean** Keyak 1.63/1.20 (FARFSWPERF:374-376), **Lunar** Keyak 1.66/0.82 (FARFSWPERF:380-382); Ocean is Π = 4 and Lunar Π = 8 inside one Motorist (KEYAKV2:991-995; FD-86 at `records/findings.md:3452`) | pinned (`FARFSWPERF`, `KEYAKV2`) | — |
+| the speed figures `:639` rests on, Skylake (AVX2) / SkylakeX (AVX-512), plaintext-only end of each range: **Lake** Keyak 3.82/2.80 (FARFSWPERF:362-364), **Ocean** Keyak 1.63/1.20 (FARFSWPERF:374-376), **Lunar** Keyak 1.66/0.82 (FARFSWPERF:380-382); Ocean is Π = 4 and Lunar Π = 8 inside one Motorist (KEYAKV2:991-995; FD-86 at `records/findings.md:3452`). Under `:725` the instance this tree builds is Lake, so its own figure is 3.82 and 2.80; the 1.63 and 0.82 belong to instances the tree does not build, and the multi-stream figure for independent Lake sessions is `K14`'s to measure before it is claimed | pinned (`FARFSWPERF`, `KEYAKV2`) | `K14` |
 
 **Read from the published object** (pin `KEYAKV2`, FD-86).
 Motorist is three layers, Piston, Engine, Motorist (KEYAKV2:276-303). At `b = 1600`,
@@ -109,14 +116,17 @@ the nonce token's design and every research row the mode needs exist. Missing:
 5. **The gate**: no row runs KEYAKLAKEKAT, and no law, separation or mutant row
    exists for the mode.
 6. **The per-key budgets** `K30` Q11 defers here.
-7. **The key-commitment shape** at the sites `:701` names, with `:701` open.
-8. **The instance**: Lake (Π = 1) is the tree's reading (`K3:233`), while the
-   speed `:639` cites is Ocean and Lunar Keyak, Π = 4 and 8 in one session
-   (FARFSWPERF:374-382; KEYAKV2:991-995), not the independent sessions the cell
-   attributes it to (`K14`). Nothing measured covers `K14`'s form.
+7. **The committing seal** at the lock and compartment sites, whose form `:701`
+   rules: the 32 B block, its input, where it rides and when it is checked.
+8. **The instance's structural point**: `:725` rules Lake alone (Π = 1, the
+   tree's reading at `K3:233`) and asks that Π and the instance parameters be
+   one named point in the Motorist layer, so Ocean or Lunar (Π = 4 and 8,
+   KEYAKV2:991-995) would be a new constant and a new vector. The speed `:639`
+   cites is those two instances (FARFSWPERF:374-382), and nothing measured
+   covers `K14`'s independent Lake sessions.
 
-**Verdict:** a real delta. One module and its gate, plus three decisions this
-design takes and two it cannot.
+**Verdict:** a real delta. One module and its gate, the decisions this design
+takes, and the two the author ruled on 2026-10-06.
 
 ## 4. The shapes
 
@@ -126,9 +136,17 @@ mathematics. Three axes vary the form, and the tree settles none of them.
 ### Axis 1: the surface
 
 **Shape A: Motorist as published, Π = 1, the session a linear state.**
-- **Form:** Piston (Crypt, Inject, Spark, GetTag) and Motorist's `ready → riding
-  → failed` phases, the Engine folded at Π = 1 (its two diversification bytes
-  `01 00` kept). Entries: `start` (key, token, label) → `Riding i u`; `wrap` and
+- **Form:** Piston (Crypt, Inject, Spark, GetTag), the Engine as published, and
+  Motorist's `ready → riding → failed` phases. Π is one named module constant,
+  the structural point `:725` rules, set to 1 and taken by no entry: the
+  Engine's per-piston loops run to it, the SUV's diversification bytes are
+  `enc8(Π) || enc8(i)` computed from it (KEYAKV2:517-518, `01 00` at Π = 1),
+  GetTag takes one length per piston, and Motorist.Wrap keeps its knot condition
+  `(Π > 1) OR forget` (KEYAKV2:687). The forget flag is Lake's own: at Π = 1 a
+  knot runs only when forgetting is requested (KEYAKV2:580-581), so MakeKnot is
+  built and reached at Π = 1, and the entries pass forget as false. Ocean or
+  Lunar is then a new Π and a new vector (KEYAKV2:991-995), with no restructure.
+  Entries: `start` (key, token, label) → `Riding i u`; `wrap` and
   `unwrap` per message, each returning a tag over the sequence so far; `end`.
   One-shot `seal`, `open`, `tag`, `keystream`, `wrap-key` and `name` are short
   compositions over the same core. Batching (`KO7`) is the published session:
@@ -183,12 +201,23 @@ mathematics. Three axes vary the form, and the tree settles none of them.
   about 2^32 calls, a transfer from Xoodyak that no pin checks (FD-101 §8).
   Forbids nothing; fails the lock's assumption that the seal commits
   (`records/author-calls.md:701`).
-- **K-com:** CommitKey: a 32 B commitment `com` from the key, and binding outside
-  the duplex state, from one SHAKE256 call at 24 rounds under a new `DeriveUse`
-  arm, carried before the cryptogram and checked before unwrap (FD-101 §6, §7
-  (iii); `:701` options (a) and (d)). 32 B per committing seal and one 24-round
-  call. Absorbing `com` into the duplex instead does not answer FD-101 §5 (§7
-  (iii)).
+- **K-com, ruled at `:701`:** a 32 B commitment block H(label, key, nonce) at the
+  lock and compartment seals alone, computed outside the duplex state by
+  `E206`'s `derive` under a `DeriveUse` arm of its own, `d-commit`, `L` = 256.
+  Its input is derive's own order (`K23:170-175`): `enc(d-commit) || K || N`,
+  where N is this session's nonce field under P3, `enc(u) || v`, so the block
+  binds the seal's label, its key and its token value. N is one context field,
+  since `enc(u)` delimits itself, so it sits last as it is. That is 4 B of
+  label and at most 29 B of context, inside derive's one-block bound of 103 B, so one
+  SHAKE256 call at 24 rounds per seal. `seal-committed` writes `com` before the
+  cryptogram; `open-committed` recomputes it under the key it holds and refuses
+  on a mismatch before any session starts, so no duplex call runs under a key
+  the block refuses, and the refusal names the commitment as its cause, apart
+  from a failed tag. Two keys opening one blob need a collision on 256 bits,
+  128-bit key commitment (FD-101 §7 (i)). The block adds no offline test a
+  stored ciphertext and tag did not already give (FD-101 §7 (ii)). It stays out
+  of the duplex, since a value absorbed before the tag does not answer FD-101 §5
+  (§7 (iii)). Wire seals under link keys take the plain entries, unchanged.
 - **K-utc:** UtC plus HtE (`:701` option (b); FD-101 §6): a committing PRF over
   the key and nonce, or a hash over key, nonce and metadata, yields the key the
   duplex runs under, one block or one short hash per seal. The core is
@@ -207,16 +236,17 @@ mathematics. Three axes vary the form, and the tree settles none of them.
   snapshot, so it adds no new dependency. B is refused as a stand-in by the same
   reasoning as `:675`; C admits unpublished arrangements. P3 is the one
   placement that separates keystream as well as tags under a shared token value,
-  keeps the label out of the key (`K36` Q2), and costs no call. Axis 3 is the
-  author's at `:701`.
+  keeps the label out of the key (`K36` Q2), and costs no call. Axis 3 is
+  K-com, ruled at `:701`, and the instance is Lake with Π a structural point,
+  ruled at `:725`.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Width, rate, capacity, rounds, tag | RESOLVED | Lake Keyak: `b = 1600`, nr 12, `c = 256`, `W = 64`, `Rs` 168 B, `Ra` 192 B, `ℓk` 40, τ from the label (64 or 128). τ = 128 is the named Lake Keyak (KEYAKV2:987); τ = 64 is the generic `Keyak[1600, 12, 1, 256, 64]` (KEYAKV2:976-979, :659), admissible but named by no instance and covered by no vector. KEYAKV2:987, :997, :561-565; `docs/arcs/parts/crypto-primitives-K3.md:233`. Each a module constant; no entry takes one (requirement 2, `:106`) |
 | 2 | The claimed bound | RESOLVED | nominal case: 128-bit confidentiality and integrity at a 32 B key and τ = 128 (KEYAKV2:1006-1007), 64-bit integrity at τ = 64 by the term `S/2^τ` (FD-95); FSKD 255 bits nonce-respecting, `267 − a` under misuse (FSKDUPLEX:230). All in the ideal-permutation model; the permutation's margin is FD-54's 3 of 12 |
-| 3 | The instance: Lake only, or also Ocean and Lunar (Π = 4, 8) | **NEEDS-AUTHOR** | N1 below, filed at `records/author-calls.md:725` |
+| 3 | The instance: Lake only, or also Ocean and Lunar (Π = 4, 8) | RESOLVED, ruled | `records/author-calls.md:725`, ruled 2026-10-06: Lake alone, nothing beside it built, gated or carried as a profile option. Π is one named constant in the Motorist layer, set to 1 and taken by no entry, and the Engine, the SUV's diversification bytes (KEYAKV2:517-518) and the knot condition (KEYAKV2:687) read it, as Shape A states. A later instance is a new constant and a new vector (KEYAKV2:991-995). The bulk speed path is `K14`'s independent Lake sessions, measured before it is claimed |
 | 4 | Surface | RESOLVED | Shape A, above |
-| 5 | The session state linear, `C12` for the duplex | RESOLVED, its carrier blocked | linear: the state after the key absorption is key material (`docs/arcs/crypto-primitives-arc.md:700`), and `:628` reads the floor as streaming. The carrier is `:675`'s three language-lane pieces, `unreviewed`; this row is one more consumer of that call and opens no new one |
+| 5 | The session state linear, `C12` for the duplex | RESOLVED, its carrier blocked | linear: the state after the key absorption is key material (`docs/arcs/crypto-primitives-arc.md:700`), and `:628` reads the floor as streaming. The carrier is `:675`'s, ruled 2026-10-06 with `:687` and `:704` as one fork: a linear record whose constructors stay in its module, landing after PRB-112, GAP-28 and `checker-core/CK31`. This row is one more consumer of that ruling and opens no new call |
 | 6 | Label placement (`K23` Q7, `K5` Q4) | RESOLVED, P3 | KEYAKV2:389 (keystream before absorb), :1001 (any N); `K36` Q2; `K23:164-167` injectivity. A `revisit` of `K23` §The duplex (`:225-232`) records the third placement; E207's bytes are unchanged |
 | 7 | `x-name`'s fixed nonce (FD-99's conditions) | RESOLVED | under P3 the name's N is `enc(x-name)` alone, so its SUV equals no encrypting session's (condition 1 by construction); the 32 B key leaves over 128 bits after the `qiv` erosion (condition 2, FD-99 §4); the published attacks reach 8 rounds with repeated nonces (KEYAKV2:1406-1407) and 9 at all (FD-54), a margin of 3 to 4 of 12 (condition 3, stated, not removable) |
 | 8 | Deterministic tag-only calls | RESOLVED for the mode; DEFERRED(`K30`) per site | an entry with no token runs only labels that emit no keystream (`x-tag`, `x-name`, and `x-cache` if `K45` mints it), the FSKS PRF use (DUPLEXUNDERSTAND:1602; FD-99 §3) at a `(q − 1)N/2^c` term; whether a given site also takes a token is `K30`'s (`docs/arcs/parts/crypto-primitives-K45.md:301`) |
@@ -224,41 +254,33 @@ mathematics. Three axes vary the form, and the tree settles none of them.
 | 10 | Nonce posture | RESOLVED | nonce-respecting by `K30`'s token (`K30` Q1, `:166`): `start` takes a token and no nonce. Not misuse-resistant; a repeat loses the in-sync prefix and the first differing block's XOR, keeps integrity and the key (KEYAKV2:1081-1096). Restart and failure cap are `:682`, `:683`, `unreviewed`, `K30`'s |
 | 11 | Unverified plaintext | RESOLVED | never released: `unwrap` returns plaintext only on a matching tag and clears otherwise (KEYAKV2:689, :1079); outside every claim (DUPLEXUNDERSTAND:2605). A batch item is acted on only after its own message's tag |
 | 12 | Per-key budgets (`K30` Q11) | RESOLVED | data: no binding budget below about 2^128 blocks at `c = 256` (KEYAKV2:1253-1254; FSKDUPLEX:249); the binding budget is failed checks, `S/2^τ`, whose cap is `:683`'s. Stated as the module's guarantee line under requirement 9 |
-| 13 | Batch item count and truncation | RESOLVED | no batch arm: boundaries are message ends (EOM, KEYAKV2:434-439), so re-splitting changes a tag; a consumer needing truncation detection puts the count in its first message's metadata. What an intermediate tag costs on the wire stays `KO7` (`docs/arcs/crypto-primitives-arc.md:776`) |
-| 14 | Key commitment at lock and compartment seals | **NEEDS-AUTHOR (existing)** | `records/author-calls.md:701`, `unreviewed`. The design holds K-com ready as a separate entry `seal-committed` over this module and E206, written only on `:701`'s answer |
+| 13 | Batch item count and truncation | RESOLVED | no batch arm: boundaries are message ends (EOM, KEYAKV2:434-439), so re-splitting changes a tag; a consumer needing truncation detection puts the count in its first message's metadata. An intermediate tag is the tag every wrap already makes: τ/8 B on the wire and at least one call per item at Lake, against one tag for a single message; the count in the first message is authenticated by tag 1, and only a receiver holding every tag against it knows the batch is whole (`KO7`, FD-127 at `records/findings.md:4249`, parts 2 and 3) |
+| 14 | Key commitment at lock and compartment seals | RESOLVED, ruled | `records/author-calls.md:701`, ruled 2026-10-06: K-com as §4 states it, the entries `seal-committed` and `open-committed` over this module and `E206`'s `derive` under `d-commit`. The commitment is the unkeyed sponge's `derive`, so `:639`'s one keyed mode stands. Which sites are lock and compartment seals is `key-custody/KC14`'s; wire seals under link keys take `seal` and `open` |
 | 15 | The keyed snapshot | DEFERRED(`K44`; `:686`) | under Shape A the published order absorbs key and SUV in one call, so the module needs no snapshot; `:686` recommends closing `K44` |
 | 16 | Keystream and key wrap | RESOLVED | `keystream`: one session, the wrap of `n` zero bytes under `x-keystream`, its ciphertext the keystream (KEYAKV2:389), the tag not taken. The core takes any key length the key pack holds, so gate row 1 runs KEYAKLAKEKAT's 16 B key; the public entries type the key at 32 B (`K23:170-171`). `wrap-key`: `seal` of a 32 B key under `x-wrap`, τ 128. Their nonces are `K30`'s and the wrap chain is `K64`'s |
 | 17 | Index and position | RESOLVED | every output `(… i u)` under E214's brand `i` and the `DuplexUse` term `u` (`K36` Q2); requirement 7 position per entry declared in the SPEC under `K33`; no public-key call reachable |
 | 18 | Constant time | DEFERRED(`K54`) | the tag compare is a named site; the permutation is constant by form |
 | 19 | Which sites carry a duplex tag and which Poly1305 | DEFERRED(`records/author-calls.md:696`) | not this row's; the mode is the same either way |
 | 20 | Wide-block mode over this duplex | DEFERRED(`K26`; `:724`) | `K26` Q5 needs this interface: Shape A's `tag` and `keystream` are its candidates for the deck's PRF |
-| 21 | Second representation for a differential | DEFERRED(`K15`; `records/author-calls.md:702`) | the anchor is the published vector, as `:702` recommends for the permutation |
+| 21 | Second representation for a differential | RESOLVED | no second form of the duplex. `docs/definitions/testing-floors.md` Rule 2 (`:115-124`) prices a differential that convicts nothing the fixed anchors miss as unworth its size, and `records/author-calls.md:702`, ruled 2026-10-06 for the permutation on that ground, closes `K15` on E205's checks. The anchors here are rank 2: KEYAKLAKEKAT (row 1) and, once pinned, KEYAKUNIT (row 9), with the laws of rows 3 to 7 and 11 |
 
 ### NEEDS-AUTHOR
 
-- **N1, filed at `records/author-calls.md:725` (`unreviewed`).**
-  *"Which Keyak instances the canonical profile carries. `:639` justifies the
-  12-round duplex's cost by 1.63 and 0.82 cycles per byte at four and eight
-  streams, and those figures are Ocean and Lunar Keyak (FARFSWPERF:374-382),
-  which run 4 and 8 pistons inside one session and produce different
-  ciphertexts from Lake Keyak. The tree's reading (`K3:233`) and this design
-  carry Lake Keyak alone, one piston, at 3.82 and 2.80 cycles per byte for one
-  stream (FARFSWPERF:362-364); its multi-stream speed would come from independent Lake
-  sessions in SIMD lanes (`K14`), which no figure measures. Options: (a) Lake
-  only, the bulk speed path `K14`'s independent sessions, measured before it is
-  claimed; (b) Lake, with Ocean and Lunar as a profile's option for one long
-  message, each a further instance and gate; (c) Ocean or Lunar as the
-  canonical instance. Recommended: (a), the published primary recommendation
-  (KEYAKV2:996), one instance, and the parallel instances returning like
-  Farfalle, on a measured need."*
-- **Carried, existing:** `records/author-calls.md:701` (key commitment, Q14) and
-  `:675` (the linear carrier, Q5). Through `K30`: `:682` and `:683`.
+- **N1, filed at `records/author-calls.md:725`, ruled 2026-10-06.** The author
+  chose (a), Lake Keyak alone, with the amendment that Lake is built so Ocean
+  or Lunar is a configuration and never a rewrite. Q3 carries it, and Shape A
+  states the structural point.
+- **`records/author-calls.md:701`, ruled 2026-10-06.** Option (d) with (a): the
+  32 B commitment at lock and compartment seals through `E206`'s `derive`. Q14
+  carries it, and §4 Axis 3 designs K-com in place. The 2026-10-04 audit's F3
+  is answered by the same ruling.
+- **`records/author-calls.md:675`, ruled 2026-10-06** (Q5's carrier).
+- **Carried, open, none gating the mint:** `:682` and `:683` through `K30` (Q10,
+  Q12), `:686` through `K44` (Q15), `:696` (Q19), `:724` through `K26` (Q20).
+  §8 tests each against the mint packet.
 
-`status: blocked` on `:725` (N1) and `:701`. The core of the module (questions
-1, 2, 4 to 13) holds under `:725` (a) and (b) and under `:701` (a), (b) and (d);
-`:725` (c) changes the canonical instance and `:701` (c) the tag (§7 of the
-audit below). No SPEC exists while the mint is blocked, so "the SPEC stages the
-core first" holds only after a mint.
+No call this design depends on for its mint text is open. No SPEC exists before
+the mint, so "the SPEC stages the core first" holds only after it.
 
 ### Research owed
 
@@ -274,31 +296,37 @@ core first" holds only after a mint.
   domain bit and drops the `q·N` term for the deterministic entries (FD-99 §5).
 - **K19-R3, new:** whether a start-of-session tag (KEYAKV2:612-623) defeats FD-101
   §5's transfer; FD-101 §8 leaves it to this design, and no pin answers it.
+  Since `:701` puts the commitment outside the duplex, the answer bears on the
+  plain wire seals alone, which claim no commitment.
 - **K19-R4, new:** pin XKCP's `tests/SUPERCOP/LakeKeyak/encrypt.c` at `a41913e`.
   KEYAKLAKEKAT calls `test_crypto_aead` and states none of Motorist's flags; the
   start and wrap flags gate row 1 must reproduce (no start tag, no forget, so no
   knot at Π = 1, KEYAKV2:687) are in that file, which no pin holds.
-- **KO7**, **KG2**'s residue (a targeted or k-way collision on Motorist, FD-101 §5),
-  and `K26` Q5's deck-PRF proof, all unchanged.
+- **KG2**'s residue (a targeted or k-way collision on Motorist, FD-101 §5) and
+  `K26` Q5's deck-PRF proof, unchanged. **KO7** landed during the 2026-10-14
+  re-audit as FD-127 (`records/findings.md:4249`, `76721a2`): Q11 is the OAE2
+  segment model inside Keyak's nominal case, and Q13's wire cost is τ/8 B per
+  item. The batch's form rests on KEYAKV2:99-100.
 
 ## 6. The mint packet
 
 - **Elements:** one. The entries, the label placement, the tag length and the
   session constrain each other through one SUV and one state, so they mint
-  together. The committing seal (Q14) is a later part of the same element on
-  `:701`'s answer, or a `revisit` if `:701` rules K-ctx.
+  together. The committing pair (Q14) is part of the same element: it reads the
+  session's N and wraps the same core, so a split would carry the SUV's framing
+  twice.
 - **Band:** `UNASSIGNED`; the arc holds no block (`docs/arcs/crypto-primitives-arc.md`,
-  bundle §0). Next free number tree-wide at the mint (E221 is the highest
-  catalogued today).
+  bundle §0). Next free number tree-wide at the mint (E243 is the highest
+  catalogued at `76721a2`).
 - **Catalog row:**
-  `| E<NN> | **The keyed duplex: Lake Keyak, Motorist over Keccak-p[1600, 12] at c = 256 and one piston, as published, the stack's one keyed mode.** A session starts from a 32 B key, a K30 token and a DuplexUse label, its SUV keypack(K, 40) ‖ enc(u) ‖ v, and is linear; wrap and unwrap per message return a tag over the session so far, τ 64 or 128 read from the label, and unwrap releases no plaintext on a failed tag. seal, open, tag, keystream, wrap-key and name compose over it; tag and name run without a token on tag-only labels. Rates 168 and 192 B, capacity and round count are constants and no entry takes one. Every output is indexed by E214's key term and its label. | primitive | SPEC | Not built | Keyak v2 (KEYAKV2), Motorist; FSKD (FSKDUPLEX); KEYAKLAKEKAT | SH |`
+  `| E<NN> | **The keyed duplex: Lake Keyak, Motorist over Keccak-p[1600, 12] at c = 256 and one piston, as published, the stack's one keyed mode.** A session starts from a 32 B key, a K30 token and a DuplexUse label, its SUV keypack(K, 40) ‖ enc(u) ‖ v, and is linear; wrap and unwrap per message return a tag over the session so far, τ 64 or 128 read from the label, and unwrap releases no plaintext on a failed tag. seal, open, tag, keystream, wrap-key and name compose over it; tag and name run without a token on tag-only labels. seal-committed and open-committed, for lock and compartment seals alone, carry a 32 B block SHAKE256(enc(d-commit) ‖ K ‖ N) from E206's derive before the cryptogram, checked before any session starts. Rates 168 and 192 B, capacity, round count and the piston count Π = 1 are constants and no entry takes one; Π is the one structural point a later instance changes. Every output is indexed by E214's key term and its label. | primitive | SPEC | Not built | Keyak v2 (KEYAKV2), Motorist; FSKD (FSKDUPLEX); KEYAKLAKEKAT | SH |`
 - **Ledger row:**
-  `| E<NN> | keyak | design | the keyed duplex: Lake Keyak's Piston and Motorist at Π = 1 over E205's n12, the session linear, the label opening N, x-seal and x-tag at TagLen, seal/open/tag/keystream/wrap-key/name, the capacity pair and the KAT; blocked on records/author-calls.md:675 for the carrier | E205, E206, E207, E212, E214, K30 | SH |`
+  `| E<NN> | keyak | design | the keyed duplex: Lake Keyak's Piston, Engine and Motorist over E205's n12, Π one named constant at 1 with the knot kept, the session linear, the label opening N, x-seal and x-tag at TagLen, seal/open/tag/keystream/wrap-key/name, the committing pair over E206's derive under d-commit, the capacity pair and the KAT; waits on the linear record records/author-calls.md:675 rules | E205, E206, E207, E212, E214, K30 | SH |`
 - **The gate** the SPEC writes, each row with its mutant:
 
 | # | check | against | mutant that must go red |
 |---|---|---|---|
-| 1 | KEYAKLAKEKAT through the core with its own 16 B key and 150 B N, raw N and no label (the label is an N this tree chooses, so conformance is tested at the core and the entries add only N's bytes, row 10) | KEYAKLAKEKAT:23-35 | `Rs` 136 (the sponge's rate) in place of 168, requirement 2's KAT half; `n24` in place of `n12`; the diversification bytes dropped; keystream read after the absorb (KEYAKV2:389); the keypack length byte wrong |
+| 1 | KEYAKLAKEKAT through the core with its own 16 B key and 150 B N, raw N and no label (the label is an N this tree chooses, so conformance is tested at the core and the entries add only N's bytes, row 10) | KEYAKLAKEKAT:23-35 | `Rs` 136 (the sponge's rate) in place of 168, requirement 2's KAT half; `n24` in place of `n12`; the diversification bytes dropped; Π set to 2 (`enc8(Π)` changes, KEYAKV2:517); keystream read after the absorb (KEYAKV2:389); the keypack length byte wrong |
 | 2 | negative compile: an entry taking a capacity, rate, round count or Π | requirement 2 (`:106`); `K4:299`'s form | an entry that takes one compiles |
 | 3 | round trip `open ∘ seal` at lengths 0, 1, 167, 168, 169, 191, 192, 193, 400, with and without metadata | the law | — (a law; its mutants are rows 4 and 5) |
 | 4 | one bit flipped in ciphertext, metadata, tag, label or token value refuses, and no plaintext leaves | KEYAKV2:689 | `unwrap` returning plaintext on a failed tag |
@@ -308,19 +336,29 @@ core first" holds only after a mint.
 | 8 | a session after `failed`, a second session from one token, and a released unverified plaintext do not construct | Shape A; carrier `:675` | the session's field at ω — convicts once PRB-113 closes, as `K4:299` |
 | 9 | (owed, K19-R1) KEYAKUNIT's two global tags over the generated sessions | KEYAKUNIT:114, :146 | every row 1 mutant at a multi-message session; runs nothing until the generator is pinned |
 | 10 | entry framing: `seal`'s SUV is `keypack(K, 40) ‖ enc(u) ‖ v` byte for byte, read through the core at one fixed key, label and value | this design's P3; `K23:164-167` | `v` before `enc(u)`; the keypack at `ℓk` 36; the label omitted |
+| 11 | the knot at Π = 1: at the core, one message wrapped with forget true and again with forget false gives two different tags | KEYAKV2:580-581, :687 | MakeKnot made a no-op; the knot condition reading `Π > 1` alone |
+| 12 | commitment framing: `seal-committed`'s block equals SHAKE256 of `enc(d-commit) ‖ K ‖ enc(u) ‖ v` read to 32 B, byte for byte, at one fixed key, label and value | `records/author-calls.md:701`; `K23:170-175`; `E206` step 5's derivation row | N dropped from the context; `enc(u)` dropped from N; `d-link` in place of `d-commit`; the block read to 16 B |
+| 13 | one bit flipped in the block refuses, and the refusal names the commitment | `:701`; FD-101 §6 | the block's check skipped |
+| 14 | a committed seal made under one key and opened under another refuses at the commitment, and the tag is never checked | `:701`; FD-101 §7 (i) | the block computed without the key, which passes it and leaves the refusal to the tag |
 
-- **Size:** one module, `lib/crypto/keyak.chiral`, about 300 lines (Piston about
-  120, Motorist about 80, entries about 80, the rest framing); one gate,
-  `tools/test/keyak.sh` or E208's native judge, about 350 lines. Basis: E206's
+- **Size:** one module, `lib/crypto/keyak.chiral`, about 340 lines (Piston about
+  120, Engine and Motorist about 100 with the knot, entries about 100 with the
+  committing pair, the rest framing); one gate, `tools/test/keyak.sh` or E208's
+  native judge, about 420 lines. Basis: E206's
   plan, about 150 module and 200 gate lines for a sponge with one rate
   (`docs/elements/specs/E206-keccak-sponge-SPEC.md:148`), here with two rates,
   four offset bytes, three phases and six entries; `K44`'s 60 to 100 lines for a
   part of this module (`docs/arcs/parts/crypto-primitives-K44.md:271`). Unmeasured.
-- **Waits on:** E205 steps 2 to 5; E206's byte layer; `:675`'s carrier; `K30`'s
-  token (blocked on `:682`, `:683`); requirement 1's `keyak.md`, behind CW13.
-- **Owed revisits** (not this run's): `K23` §The duplex for P3; `E207` and `E212`
-  for `x-seal`'s `TagLen`; the arc cell `:220` and `K14` for N1's figure
-  attribution.
+- **Waits on:** E205 steps 2 to 5; E206's byte layer and, for the committing
+  pair, its step 5 `derive`; `E207`'s `d-commit` arm; the linear record `:675`
+  rules (PRB-112, GAP-28, `checker-core/CK31`); `K30`'s token (blocked on
+  `:682`, `:683`); requirement 1's `keyak.md`, behind CW13.
+- **Owed revisits** (not this run's): `K23` §The duplex for P3; `E207` for
+  `x-seal`'s `TagLen` and the `d-commit` arm; `E212`'s site row; the arc cell
+  `:220` and `:639`'s speed sentence, which `:725` corrects; `K14`, which
+  measures independent Lake sessions before the claim; `K36` (`E214`) for the
+  commitment's released output; `key-custody/KC14`, which names the lock sites
+  that take the committing pair.
 - **Related:** [[arcs/crypto-primitives-arc]] rows `K3`, `K4` (`E206`), `K5`
   (`E217`), `K14`, `K23` (`E207`), `K24`, `K26`, `K27` (`E212`), `K30`, `K35`
   (`E216`), `K36` (`E214`), `K44`, `K45`, `K46`, `K47`, `K54`, `K60`, `K61`,
@@ -444,3 +482,152 @@ framing of a label in N beyond KEYAKV2:1523-1526.
 
 **Next step.** The author answers `:725` and `:701` (with F3). Then this design
 gets a DESIGN re-audit, and `pack.py crypto-primitives/K19 --mint` runs on PASS.
+
+## 8. Design re-audit, 2026-10-14
+
+`pipeline-audit` at DESIGN level, read at `0374576` and checked again at
+`76721a2`. The four commits between leave E205's SPEC at `:196-198` as §2 cites
+it, move no `records/author-calls.md` line this design cites, and append FD-127.
+**Verdict: PASS.** This run mints nothing: the orchestrator runs
+`pack.py crypto-primitives/K19 --mint`. The status moves from `blocked` to
+`audited`.
+
+**The two rulings, re-verified at their lines.**
+
+- `records/author-calls.md:725`, `ruled` 2026-10-06: option (a), Lake Keyak
+  alone, *"we dont do anything besides lake we just build it so configuring to
+  the other ones isnt a fight"*. The row states the amendment: Π and the instance
+  parameters one named structural point in the Motorist layer (KEYAKV2:991-995,
+  :517-518), set to Π = 1 and taken by no entry, and `:639`'s 1.63 and 0.82 read
+  as Ocean and Lunar (FARFSWPERF:374-382). Each pin line resolves:
+  KEYAKV2:992 lists Lake at `b` 1600 and Π 1, :994 Ocean at Π 4, :995 Lunar at
+  Π 8; KEYAKV2:517-518 push `enc8(Π)` and `enc8(i)` per piston; FARFSWPERF:362,
+  :374 and :380 open the Lake, Ocean and Lunar rows.
+- `records/author-calls.md:701`, `ruled` 2026-10-06: option (d) with (a),
+  *"commitment at lock and compartment seals only, 32 B, SHAKE256 through
+  E206's derive under its own label"*. The row states H(label, key, nonce) at 24
+  rounds under a `DeriveUse` arm of its own, wire seals unchanged, and that this
+  answers the 2026-10-04 audit's F3, so `:639`'s one keyed mode stands.
+
+**Found in the tree since the last audit.** FD-127, `KO7`'s row, landed at `76721a2` while this run worked (FIX 9). Ruled: `:675` (with `:687` and `:704`), the
+linear record whose constructors stay in its module, and `:702`, which closes
+`K15` on E205's checks under `docs/definitions/testing-floors.md` Rule 2. The
+design cited both as open.
+
+**The charter.**
+
+1. **Citation truth.** Every file §2 cites is unchanged since `cf7f449` except
+   `docs/arcs/crypto-primitives-arc.md` (two one-line cell edits, K17 and K59,
+   no line moved), `docs/arcs/parts/crypto-primitives-K24.md` (its `test-floor`
+   citations, `:101` and `:191` unmoved) and `records/findings.md` (rows appended
+   at its end, so FD-54, FD-86, FD-95, FD-99 and FD-101 hold their lines).
+   `lib/crypto/` now holds E220's three modules besides the three §2 listed
+   (FIX 1). The quote at KEYAKV2:1523-1526 resolves word for word. Each new pin
+   citation resolves: KEYAKV2:580-581 (a knot when Π > 1, or at Π = 1 when
+   forgetting is requested), :687 (`if (Π > 1) OR (forget = T) then
+   Motorist.MakeKnot()`), :99-100 (a session's tag over every message since its
+   start), KCABUSE:179 (CommitKey's commitment string beside an encryption key).
+2. **Phantom feature.** `grep -rli 'duplex\|keyak\|motorist' lib/ prog/`
+   returns nothing on 2026-10-14. No SPEC holds a keyed mode. No bank names one.
+3. **Shape honesty.** Axis 1 and Axis 2 stand as audited. Axis 3 lists four
+   shapes, each cited, and K-com is now the ruled one (FIX 4). The structural
+   point is no new shape: `:725` asks for it inside Shape A, and Shape A now
+   states it (FIX 3).
+4. **Decision discipline.** Q3 and Q14 were NEEDS-AUTHOR and are RESOLVED on
+   their rulings, each cited. Q5 cited `:675` as `unreviewed` (FIX 6). Q21
+   deferred to `K15`, which `:702` closes; it is RESOLVED on Rule 2 at
+   `docs/definitions/testing-floors.md:115-124`, with `:702` cited as the same
+   ground applied to the permutation and kept to its subject (FIX 7). No answer
+   to an open call was taken inside this run.
+5. **Mint packet soundness.** The band reads `UNASSIGNED`, which bundle §6
+   requires. E243 is the highest number catalogued, and every `E#` §6 names is
+   minted. Both rows are complete, with no cell holding a `|`. The one-element
+   reason holds, and the committing pair joins it, since it reads the session's
+   N and wraps the same core.
+
+**The open calls, tested against the mint text.**
+
+- `:682` (restart). Under either option the token still yields a value `v`;
+  the SUV block has `192 − 40 − 5 − 2 = 145` B for it, so no answer moves P3 or
+  row 10. The byte of `d-commit` follows `K23`'s extension rule: `0x44` if
+  `d-epoch` is left unwritten, `0x45` otherwise (`K23:192`). That byte is
+  `E207`'s, and the mint text names the arm alone.
+- `:683` (the failure cap). Q12 states the binding budget as failed checks at
+  `S/2^τ` and leaves its value to the profile. The module's form is the same
+  at either cap.
+- `:686` (the keyed snapshot). Shape A absorbs key and SUV in one call as
+  published, so the module needs no snapshot under either option. A kept
+  snapshot is `K44`'s element and reorders over this one.
+- `:696` and `:724` stay deferred as Q19 and Q20 state, and neither changes
+  this module.
+
+None gates the mint. All of them gate the build through `K30`, `K44` and
+`K26`, which §6's waits-on line already carries.
+
+**FIXes applied in place.**
+
+1. §2: `lib/crypto/` also holds `prim.chiral`, `shamir.chiral` and
+   `shamir-refresh.chiral` (E220), none a keyed mode. A re-read line dates the
+   section's refresh.
+2. §2: two rows added for `:725` and `:701` as ruled; the FD-101 row reads
+   "ruled"; the E206 row carries `:675`'s ruling; the speed row states Lake's
+   own figure, 3.82 and 2.80, puts 1.63 and 0.82 on instances the tree does not
+   build, and hands the multi-stream figure to `K14`.
+3. §1, §3 item 8, §4 Shape A, Q3: Π is one named constant at 1. The Engine's
+   loops, the SUV's diversification bytes and GetTag read it, and Motorist.Wrap
+   keeps its knot condition `(Π > 1) OR forget` as published. Shape A had
+   folded the Engine at Π = 1 with the two bytes hard-kept, which left Ocean a
+   restructure, the form `:725` refuses. Since at Π = 1 a knot runs only on
+   forget (KEYAKV2:580-581), MakeKnot is built and gated by row 11, and the
+   entries pass forget as false.
+4. §3 item 7, §4 Axis 3, Q14: K-com designed in place as `:701` rules. The block
+   is `derive` under `d-commit` over `enc(d-commit) ‖ K ‖ N`, N being P3's
+   `enc(u) ‖ v`, so H(label, key, nonce) binds the seal's label, key and token
+   value in one SHAKE256 call. `seal-committed` writes it before the cryptogram,
+   and `open-committed` checks it before any session starts and names the
+   commitment in its refusal. 32 B gives 128-bit key commitment (FD-101 §7 (i)).
+   The axis's three other shapes stay as the record of what the ruling chose
+   among.
+5. §5 NEEDS-AUTHOR: N1 and `:701` read ruled; the open calls are listed with
+   the question each reaches; the `status: blocked` paragraph is replaced.
+6. Q5: `:675` is ruled, the carrier named with its three pieces.
+7. Q21: RESOLVED on Rule 2, as check 4 above states.
+8. §6: the committing pair joins the element; E221 becomes E243; the catalog
+   row names the pair and Π; the ledger row names the Engine, the knot and the
+   pair, and reads "waits on" the ruled record in place of "blocked on" an open
+   call; row 1 gains the Π = 2 mutant; rows 11 to 14 are added; size, waits-on
+   and owed revisits are brought current.
+9. Research owed and Q13: K19-R3 now bears on the plain wire seals alone.
+   `KO7` landed mid-run as FD-127 (`records/findings.md:4249`, `76721a2`), and
+   Q13 now states its per-item cost, τ/8 B and at least one call, from parts 2
+   and 3. FD-127 agrees with Q11 and Q13 as designed and changes no gate row.
+
+**Mutant coverage of the new rows.** Row 1's Π = 2 changes `enc8(Π)` in the one
+KAT block, so the state differs and row 1 convicts it. Row 11: with MakeKnot a
+no-op, or the condition read as `Π > 1` alone, forget true and forget false give
+one tag, and the row goes red. Row 12 compares bytes against SHAKE256 of the
+stated input, so each of its four mutants changes the block. Row 13: with the
+check skipped, a flipped block under the right key opens, and the row goes red.
+Row 14: a block computed without the key matches under the second key, the
+refusal comes from the tag, and the row, which asks for the commitment as the
+cause, goes red. Rows 8 and 9 still convict nothing today, as §7 states.
+
+**FLAGs (author tier).** None blocking, and none new. The reading in FIX 3,
+that `:725`'s *"never a restructure"* keeps the published knot condition and so
+builds MakeKnot at Π = 1, is the audit's, from KEYAKV2:687, and open to the
+author's veto.
+
+**Prior art.** The ruled form is CommitKey's commitment string carried beside an
+unchanged encryption key (KCABUSE:179; FD-101 §6), its value a hash of key and
+nonce under a label of its own. FD-101 §6 records that the padding fix fails on
+a full-state duplex, and §7 (iii) that a value absorbed before the tag does not
+answer §5, which is why the block sits outside the state. No new query was run.
+`KO7` arrived mid-run as FD-127, which pins OAE2HRRV and RUPABLMMY for the
+batch: release per verified segment is the online-AE model (part 4).
+
+**Owed outside this file** (text in the run's report): the arc cell `:220` and
+`:639`'s speed sentence; `E207`'s `d-commit` arm and `x-seal`'s `TagLen`; `K36`
+for the commitment as released output; `K14`'s measurement; `K23` for P3;
+`key-custody/KC14` for the lock sites.
+
+**Next step.** `pack.py crypto-primitives/K19 --mint`, run by the orchestrator.
