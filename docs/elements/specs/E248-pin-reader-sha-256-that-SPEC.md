@@ -44,28 +44,30 @@ Measured 2026-10-14 at `743e6e3`. Design lines are cited as `K24.md:N`.
 |---|---|---|---|
 | `lib/evidence/` names | three new modules, every name prefixed `pin-` or `sha256` | `grep` for `(def pin-` and `(def sha256` over `lib/` and `prog/` returns nothing; `lib/evidence/` holds eight modules and none of the three | agrees |
 | `lib/prelude/bits.chiral` | E245's operations module under `prelude/` (`K24.md:243`, `:414`) | absent today. E245's SPEC creates it (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:57`) | constrains: steps 2 and 3 wait on it |
-| E245's steps | the operations and conversions at `Bits n` | step 2 the type former and admitted set, step 3 the operations and count rule, step 4 the conversions (`E245 SPEC:266`, `:304`, `:350`). The audit passes 1, 2 and 4 and holds step 3 BLOCKED on `records/author-calls.md:737` (`E245 SPEC:531-535`) | constrains: the hash waits on step 3 |
-| `records/author-calls.md:737` | the operation names `bxor`, `band`, `rotr`, `shr`, `add` (`K24.md:335-336`) | `unreviewed`: (a) the six names shared with the `I64` externs at `lib/prelude/prelude.chiral:67-72`, dispatched on the first operand, with an annotation price on a `let`, `case` or constructor first operand; (b) distinct names for the `Bits` forms | constrains: the hash's spelling follows the ruling; under (a) each word passed through a `let` gets its annotation |
+| E245's steps | the operations and conversions at `Bits n` | step 2 the type former and admitted set, step 3 the operations and count rule, step 4 the conversions (`E245 SPEC:266`, `:304`, `:350`). The audit passes 1, 2 and 4 and holds step 3 BLOCKED on `records/author-calls.md:737` (`E245 SPEC:531-535`). ⚑ *Audit 2026-10-14: `:737` is dissolved to (c), so step 3 is amended under (c) and re-audited, the rename of the six `I64` externs with it (`docs/decisions/decision-bits-op-names.md:124-127`)* | constrains: the hash waits on step 3 as amended |
+| `records/author-calls.md:737` | the operation names `bxor`, `band`, `rotr`, `shr`, `add` (`K24.md:335-336`) | `dissolved` 2026-10-14 to (c), in `docs/decisions/decision-bits-op-names.md` (`draft`), its check run pending and the author's veto open: the `Bits` family keeps its fifteen names, and the six colliding `I64` externs at `lib/prelude/prelude.chiral:67-72` become `bandi`, `bori`, `bxori`, `shli`, `shri`, `sari`; `mulhi` and `mulhu` keep theirs (`decision-bits-op-names.md:95-99`). No name serves two families, so no annotation price | constrains: the hash's `Bits 32` operations are spelled as the design writes them; any bitwise operation on an `I64` is spelled with the suffix once E245's amended step 3 lands the rename. Every wait on `:737` here is a wait on its check |
 | E247's steps | width 32's admitted entry and arms (`K24.md:338-339`) | step 1 the width below the kernel, step 2 the `Op` constructor and the arms at 64, step 3 width 32's entry and the conversions, steps 2 and 3 each waiting on `:737` (`docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md:123`, `:142`, `:186`) | constrains: `Bits 64` parsers wait on E247 step 2, every `Bits 32` term on step 3 |
 | the count rule | every count a literal below 32 (`K24.md:243`) | a count is a closed pure `I64` term mentioning no variable the def binds (`docs/arcs/parts/crypto-primitives-K66.md:236`) | agrees. A `rotr` helper taking `n` is refused, so each of the twelve counts is written at its call site |
 | entry and exit | `i64->bits` plus `trunc`, `zext` plus `bits->i64` | the views are admitted at 64 alone and a narrower word is reached only through `trunc` (`E245 SPEC:161`, C8) | agrees |
 | `gj-read-path` | the one crossing (`K24.md:238-239`) | `(=> Str GjReadR)`, arms `gj-read-ok (b Bytes)` and `gj-read-err (path Str) (errno I64)` (`lib/evidence/gate-judge.chiral:42-44`, `:87-95`) | agrees: `pin-unread` carries the path and the errno |
 | `pv-fixed` | the label `pin-prov` builds | `(pv-fixed (path Str) (digest Bytes))`, rank 2 (`lib/evidence/expect.chiral:25`, `:48`) | agrees |
-| `sha256` as the interface's only digest entry | `sha256 (-> Bytes Bytes)`, `sha256-k`, `sha256-h0` (`K24.md:243`) | the gate checks the worked examples round by round (`K24.md:389-391`), and a digest exposes no round. The probe that the design measured builds one 8-word product per block and none per round (the gitignored `.scratch/k24-revisit-2/lit.chiral:103-119`), which Q15 requires | constrains: the block step is a top-level def taking a round count, `sha256-block (-> H8 Bytes I64 I64 H8)` (state, padded bytes, offset, rounds), so `sha256` calls it at 64 and the trace probe at each `t`. The loop's words stay arguments and the product is built once per call |
+| `sha256` as the interface's only digest entry | `sha256 (-> Bytes Bytes)`, `sha256-k`, `sha256-h0` (`K24.md:243`) | the gate checks the worked examples round by round (`K24.md:389-391`), and a digest exposes no round. The probe that the design measured builds one 8-word product per block and none per round (the gitignored `.scratch/k24-revisit-2/lit.chiral:103-119`), which Q15 requires. The probe's round loop runs one round per word of the constant list it is handed and returns the working words, and `hadd` is applied outside it (`lit.chiral:103-107`, `hadd` at `:108-113`, the block loop at `:115-119`) | constrains: the round loop is a top-level def in the probe's form, `sha256-rounds (-> H8 W16 (List (Bits 32)) H8)` (the input state, the block's sixteen words, the round constants to run), returning the eight working words with no `hadd`. `sha256` hands it all 64 of `sha256-k` and adds the input state per block; the trace probe hands it the first `t + 1` words for row `t=` (`SHA256EX:36` is `t= 0`, one round). No def takes a round count. The loop's words stay arguments and the product is built once per call. ⚑ *Audit 2026-10-14: this read `sha256-block (-> H8 Bytes I64 I64 H8)` with a round count and `hadd` inside, which returns the input state plus the working words and so misses every `t=` row* |
 | `SHA256EX`'s rows | the trace rows carry the state | 192 `t=` rows, three blocks of 64 (`SHA256EX:36-100`, `:198-412`); 84 carry eight words and 108 carry five, A to E (`:50` is one), measured | constrains: the `t=` parser returns A to E and F to H when present; the trace rows compare A and E, which fix every round's state. The final `H[i] = a + b = c` lines (`:101`, `:413`) are a third line kind of the same parser |
 | `KATSHA256MC` | 100 checkpoints (`K24.md:52`) | the chaining procedure is `SHAVS:306-319`, three digests per message, 1000 per checkpoint, 100,000 hashes of 96 bytes. The masked-`I64` proxy run of it reproduces COUNT 0 and COUNT 99 (`KATSHA256MC:11`, `:308`) in 0.989 to 1.048 s and 289,024 KB peak over three runs | constrains: the MC row is the gate's heaviest; its deadline is written at 60 s, as `tools/test/samples/e208_floor_judge.chiral:89`'s is. The proxy is masked `I64` and the `Bits 32` cost is measured at step 3 |
 | CAVP `Len = 0` | each record a message | `Len = 0` carries `Msg = 00` (`KATSHA256S:7-9`, `KATSHAKE256:3-4`), and `KATSHAKE256` holds bit lengths with a remainder mod 8 | constrains: the record parser yields `Len` in bits and the message cut to `Len / 8` bytes, and a consumer skips a record whose `Len` leaves a remainder mod 8 |
 | the closure rows | X1 to X3 read `(end-module` keys through `chirality_blob_file` (`K24.md:397-412`) | the resolver writes one `(end-module "<key>")` per module (`bin/chirality-resolve.sh:255-258`); `prelude/prelude` imports nothing, `prelude/list` and `prelude/string` import `prelude/ord`, `ports/ports` imports ten `ports/` modules, and no module under `evidence/gate-judge`'s closure imports `crypto/` | agrees |
 | the compiler's closure | the three modules sit outside the blob (`K24.md:396`) | phase 38's C1 counts `(module crypto/` in the compiler's blob (`tools/test/keccak-p.sh:139-141`); `docs/decisions/decision-pin-digest.md:228` finds no compiler module importing `lib/evidence/` | constrains: row C0 counts the three keys there and expects 0, so no generations are owed |
-| mutants | `JB_LIB` and one `edit` (`tools/test/gate-judge.sh:45-54`, `:96`) | `judge_blob` resolves through `${JB_LIB:-$JB_REPO/lib}` (`tools/test/judge.sh:37`), and the resolve cache is per shell, stale once a tree is mutated mid-process (`bin/chirality-resolve.sh:80-82`, `:110`) | constrains: every mutant resolve runs with `CHIRALITY_NO_CACHE=1` |
+| mutants | `JB_LIB` and one `edit` (`tools/test/gate-judge.sh:45-54`, `:96`) | `judge_blob` resolves through `${JB_LIB:-$JB_REPO/lib}` (`tools/test/judge.sh:37`), and the resolve cache is per shell, stale once a tree is mutated mid-process (`bin/chirality-resolve.sh:80-82`, `:110`) | constrains: every mutant resolve runs with `CHIRALITY_NO_CACHE=1`. Phase 41's `probe` resolves a hard-coded `$REPO/lib` (`tools/test/gate-judge.sh:59`), and its mutants are built as judges through `judge_build` (`:96`), so `pin.sh`'s probe builder resolves `${JB_LIB:-$REPO/lib}` and a mutant probe reads its scratch tree |
 | the probe's inputs | baked in by the front end (`K24.md:261-263`) | a child gets no argv and an already-read stdin (`tools/test/samples/e208_floor_judge.chiral:34-38`, `:92`) | agrees: each probe source carries its pin paths as `Str` defs the front end writes |
-| phase | first free after 48 | 46 is the last registered (`tools/test/run-tests.sh:401`), 47 is E245's (`E245 SPEC:26`), 48 E244's (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:80`), 49 E247's (`E247 SPEC:22`) | phase 50 |
+| phase | first free after 48 | 45 is the last committed (`tools/test/run-tests.sh:400` at `743e6e3`) and 46 is E243's, written at `:401` in the working tree and uncommitted, 47 is E245's (`E245 SPEC:26`), 48 E244's (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:80`), 49 E247's (`E247 SPEC:22`) | phase 50 |
 
 - **Constraints carried into §3:** `pin-text`'s byte and integer parsers need
-  no `Bits` and build first; its word parsers come after E247 step 3; the
-  block step takes a round count; the `t=` parser returns A and E always; the
-  record parser cuts by `Len`; C0 joins X1 to X3; mutants resolve with
-  `CHIRALITY_NO_CACHE=1`; the hash's spelling follows `:737`.
+  no `Bits` and no `I64` bitwise extern and build first; its word parsers come
+  after E247 step 3; the round loop takes the constants it runs, returns the
+  working words and leaves `hadd` to `sha256`; the `t=` parser returns A and E
+  always; the record parser cuts by `Len`; C0 joins X1 to X3; mutants resolve
+  with `CHIRALITY_NO_CACHE=1` through a probe builder that honours `JB_LIB`;
+  the hash's spelling follows `:737` (c), pending its check.
 - **Refusals:** none.
 
 **The three routes past `pin-open`** (Q17, `K24.md:221`), stated as the audit
@@ -91,7 +93,8 @@ finds C0 above 0 stops and runs the build rule.
   `run_phase 50 "the pin reader and its SHA-256 (E248)" pin.sh`, placed after
   the highest phase line present.
 - **Change:** `PinLines`, the lines of a byte string split at LF with one
-  trailing CR stripped from each; `pin-lines (-> Bytes PinLines)`,
+  trailing CR stripped from each, a final LF ending the last line and opening
+  none (all ten pins end in LF, measured); `pin-lines (-> Bytes PinLines)`,
   `pin-line (-> PinLines I64 Str)` one-based, `pin-span (-> PinLines I64 I64
   (List Str))` inclusive, `pin-count`. `PinHexR` with `pin-hex-ok (b Bytes)`
   and `pin-hex-bad (why Str)`; `pin-hex (-> Str PinHexR)` refuses an odd
@@ -102,13 +105,18 @@ finds C0 above 0 stops and runs the build rule.
   across lines (`RFC9861:584-592`); `Len`/`Msg` records with the answer field
   named, `MD` or `Squeezed` (`KATSHA256S:7-9`, `KATSHAKE256:3-5`), cut by
   `Len`; C `\xNN` escapes (`KEYAKLAKEKAT:23-31`). Each refusal is a named arm.
+  Every value this step yields is `Bytes`, `I64` or `Str`, and its `I64` work
+  is `+`, `-`, `*`, `/`, `%` and the `i` compares, with no `band`, `bor`,
+  `bxor`, `shl`, `shr` or `sar`, so it reads no `Bits` type and `:737`'s
+  rename at E245's amended step 3 never reaches it, whichever lands first.
 - **Gate rows (judge `gate-pin`, probe imports `evidence/pin-text` and
   `evidence/gate-judge`):** T1 `pin-count` over each of the ten pins named at
   `K24.md:52-54` equals the LF count the judge takes from the bytes itself;
   T2 no line of `KATSHA256S` ends in CR; T3 `pin-hex` refuses `"abc"` and
   `"0g"` and reads `"0A"` as one byte 10; T4 to T9 one per parser, the render
   law, T4 KECCAKIV, T5 hexdump, T6 colon, T7 backtick, T8 records, T9 escapes: the probe's bytes printed as lowercase hex equal the cited span with
-  its separators removed by the judge's own normalizer, under `pv-meaning`,
+  its separators removed by the judge's own normalizer (T4's 25 `RhoOffset`
+  counts printed in decimal against the span's digits), under `pv-meaning`,
   and the count of items equals the span's (`RhoOffset` 25, `KATSHA256S` 65
   records, `KATSHA256L` 64, `KATSHAKE256` 2048).
 - **Mutants:** M-CR (strip removed), red T2 and T8; M-HEX (`a` to `f` read as
@@ -117,7 +125,7 @@ finds C0 above 0 stops and runs the build rule.
 - **Size:** M, about 150 lines in the module, 250 in the judge, 60 in the
   front end.
 
-### Step 2: `pin-text`'s word parsers. Waits on E245 steps 2 and 4 and E247 steps 2 and 3, so on `records/author-calls.md:737`
+### Step 2: `pin-text`'s word parsers. Waits on E245 steps 2 and 4 and E247 steps 2 and 3, so on `records/author-calls.md:737`'s check under (c)
 - **Target:** `lib/evidence/pin-text.chiral` gains `(import "prelude/bits")`;
   the probe and judge of step 1.
 - **Change:** the word parsers: the rest of KECCAKIV's, its five-lane lines and
@@ -136,7 +144,7 @@ finds C0 above 0 stops and runs the build rule.
   M-TROW (F to H read as zero on a five-word row), red T12.
 - **Size:** S, about 70 module lines and 80 judge lines.
 
-### Step 3: `evidence/sha256` and its gate. Waits on step 2, on E245 step 3 (BLOCKED on `:737`) and on E247 step 3
+### Step 3: `evidence/sha256` and its gate. Waits on step 2, on E245 step 3 as amended under `:737` (c), pending its check, and on E247 step 3
 - **Target:** new `lib/evidence/sha256.chiral`, importing `prelude/prelude`,
   `prelude/list`, `prelude/bits`. New `prog/gate-sha256.chiral` (entry
   `gate-sha256-main`, importing `evidence/pin-text`, `evidence/gate-judge`,
@@ -150,12 +158,21 @@ finds C0 above 0 stops and runs the build rule.
   `i64->bits` and `trunc` into `sha256-k` and `sha256-h0`. Σ0, Σ1, σ0 and σ1
   with `rotr` and `shr` at the literals 2, 13, 22; 6, 11, 25; 7, 18, `shr` 3;
   17, 19, `shr` 10 (`FIPS180:482-519`); Ch and Maj with `band`, `bxor`,
-  `bnot`; wrapping `add`, no mask. The load builds each word on `I64` from four
-  `bget` bytes. `sha256-block` runs a given number of rounds over one 64-byte
-  block, its eight working words and sixteen schedule words carried as
-  arguments, and builds the 8-word product once. Padding: `0x80`, zeros to
-  56 mod 64, the bit length as eight big-endian bytes. `sha256 (-> Bytes
-  Bytes)` stores the eight words big-endian by `zext` and `bits->i64`.
+  `bnot`; wrapping `add`, no mask. These six are `Bits` names, which `:737`
+  (c) leaves as the design writes them. The load builds each word on `I64` from
+  four `bget` bytes, and the padding's length bytes and the store's bytes are
+  cut on `I64`; a bitwise operation there is spelled `bandi`, `bori`, `shli`,
+  `shri` once the rename lands (`docs/decisions/decision-bits-op-names.md:97-99`),
+  or written with `*`, `/` and `%`, which no ruling renames. `sha256-rounds`
+  runs one round per constant word it is handed over one block's sixteen
+  words, its eight working words and sixteen schedule words carried as
+  arguments, and builds the 8-word product once, with no `hadd` (§2). Padding:
+  `0x80`, zeros to 56 mod 64, the bit length as eight big-endian bytes.
+  `sha256 (-> Bytes Bytes)` runs `sha256-rounds` over each block with all 64
+  of `sha256-k`, adds the block's input state (`hadd`), and stores the eight
+  words big-endian by `zext` and `bits->i64`. The trace probe calls
+  `sha256-rounds` with the first `t + 1` constants for each row `t=`, and with
+  64 for the `H[i] = a + b = c` lines: their `a` is the input state, `b` the working words, and `c` is `sha256`'s digest words for a message's last block and the module's `hadd` for H5's first.
 - **Gate rows:** H1 the 65 `KATSHA256S` answers; H2 the 64 `KATSHA256L`
   answers; H3 the 100 `KATSHA256MC` checkpoints by `SHAVS:306-319`, deadline
   60 s; H4 the `abc` trace, each round's A and E and the four `H[i]` sums
@@ -170,13 +187,25 @@ finds C0 above 0 stops and runs the build rule.
   for the procedure and no value is read from it.
 - **Measured here:** the cost over `KATSHAKE256` and over H3 on `Bits 32`,
   three runs each, peak by `getrusage`, beside the proxy (Q15, `K24.md:219`,
-  and §2's MC row). A peak above 600,000 KB on either is reported before the
-  step lands.
+  and §2's MC row). Q15 carries its condition to `Bits 32` because a `Bits 32`
+  word is an unboxed machine word as the masked `I64` is (`K24.md:219`), so
+  the expected figures are the proxy's, 31,744 KB and 289,024 KB. Either peak
+  above its proxy figure is reported with the round loop's form before the
+  step lands. A `KATSHAKE256` peak near the per-round-product form's 574,208 KB
+  means the loop builds a product per round, which Q15 refuses, and the step
+  stops and fixes the loop. H3's peak is per-hash allocation outside the round
+  loop and no requirement bounds it: `records/author-calls.md:715` reaches
+  kernels a target links, and no target links a `lib/evidence/` instrument.
+  Its bound is the 60 s deadline. ⚑ *Audit 2026-10-14: this read "A peak above
+  600,000 KB on either is reported", a line no authority states.*
 - **Mutants:** M-ROT (`13` in Σ0 moved to `12`), red H1 to H5 and H8; M-K
   (the cube-root step for one prime, `K[5]` off), red H6, H1 to H5, H8; M-H0
   (one square-root word off), red H7 and H1 to H5, H8; M-LEN (the length
-  field written in bytes for bits), red H1 to H3 and H8 except H1's `Len = 0`
-  record, which stays green; M-NOADD (the final `hadd` dropped), red H1 to H5.
+  field written in bytes for bits), red H1 to H5 and H8, H1's `Len = 0`
+  record agreeing inside H1 since its length is 0 either way, and H4 and H5
+  red because the trace's padded block carries the length (`SHA256EX:34`,
+  `W[15] = 00000018`); M-NOADD (`sha256`'s `hadd` dropped), red H1 to H3, H8,
+  and the last block's `H[i]` lines of H4 and H5, with every `t=` row green.
 - **Size:** M, about 110 module lines (`K24.md:384-385`), 300 judge lines.
 
 ### Step 4: `evidence/pin`, `pin-open` and the closure rows. Waits on step 3
@@ -218,7 +247,7 @@ finds C0 above 0 stops and runs the build rule.
 The gate is native in E205's form (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:135`):
 the front end `tools/test/pin.sh` builds and never judges. It builds each
 probe with `$CC` through `chirality_blob_file` (`tools/test/gate-judge.sh:56-62`),
-each mutant as that probe over a scratch `lib/` with one `edit` under `JB_LIB`
+each mutant as that probe over a scratch `lib/` with one `edit` under `JB_LIB`, through a builder that resolves `${JB_LIB:-$REPO/lib}` where `:59` hard-codes `$REPO/lib` (§2),
 and `CHIRALITY_NO_CACHE=1`, the closure blobs for C0 and X1 to X3, and the two
 judges with `judge_build` (`tools/test/judge.sh:41-48`), run last with their
 inputs as `<key> <path>` lines on stdin. It holds no `timeout`, no `2>file` and
@@ -272,13 +301,19 @@ hash's output would give the check nothing to disagree with
   [[definitions/testing-floors]], [[records/author-calls]], [[records/findings]].
 
 **FLAGs.**
-- **F1, citation drift, outside this file.** The design's Q18 and §8 cite
+- **F1, citation drift, outside this file.** The design's Q18 (`K24.md:222`), §7 (`:497`) and §8 (`:580`, `:696`) cite
   E220's digest row at `docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:485`;
   that line is M3's mutant set, and the row sits at `:613` (residue) and
   `:247` (step 3's wait).
 - **F2, phase.** Phase 50 assumes E247 keeps 49 (`E247 SPEC:22`), written in a
   SPEC still in draft. If E247's SPEC moves, E248 takes the first phase free
-  after it.
+  after it. ⚑ *Audit 2026-10-14: the chain under 50 is three drafts deep and
+  one uncommitted line. E245 holds 47 (`E245 SPEC:26`), E244 48
+  (`E244 SPEC:80`), E247 49 (`E247 SPEC:22`), and 46 is E243's, in the working
+  tree at `tools/test/run-tests.sh:401` and absent at `743e6e3`. Step 1 waits
+  on none of them and may land first, so its `run_phase 50` line is placed
+  after the highest line present.
+  Not blocking.*
 - **F3, E246's check 9.** The brief names E246's checks 8 and 9. Its design's
   gate reads a pin at check 8 alone (V0 to V2); no check 9 in
   `docs/arcs/parts/crypto-primitives-K55.md` reads one.
@@ -286,4 +321,123 @@ hash's output would give the check nothing to disagree with
   and 289,024 KB peak, against 31,744 KB for `KATSHAKE256`'s 2.7 MB. The
   growth is per-hash allocation of the 96-byte messages and digests. Step 3
   measures it on `Bits 32`; a peak that grows past the 600,000 KB line is
-  reported before landing.
+  reported before landing. ⚑ *Answered by the SPEC audit, 2026-10-14, and
+  closed: the 600,000 KB line had no authority and is gone. Step 3 reports
+  each `Bits 32` peak beside its proxy figure, which Q15's carry-over
+  predicts it meets, and stops only on the per-round-product signature at
+  `KATSHAKE256`. `records/author-calls.md:715` does not reach H3: it holds
+  kernels a target links, and the instrument is linked by none.*
+
+## 6. SPEC audit, 2026-10-14
+
+Run by `pipeline-audit` at SPEC level on the bundle
+`python3 tools/pack/pack.py E248 --audit spec`, at `1a036ba`. Verdict:
+**PASS**, no blocking FLAG. The flip, `--mark audited`, is left to the
+dispatching session.
+
+**Per step.**
+- **Step 1: PASS.** It reads no `Bits` type: `pin-text` imports
+  `prelude/prelude`, `prelude/list` and `prelude/string`, all present in
+  `lib/prelude/`, and every value it yields is `Bytes`, `I64` or `Str`. The
+  KECCAKIV lines it reads are decimal counts and spaced hex bytes
+  (`KECCAKIV1600:30`, `:59`, `:1666`), and the 64-bit lane and `RC` words are
+  step 2's. Its floor is built: `gj-read-path`, `gj-run` with `Deadline` and
+  `Grace`, `gj-row` and `gj-tally` (`lib/evidence/gate-judge.chiral:87`,
+  `:152`, `:222`, `:237`), `pv-meaning` (`lib/evidence/expect.chiral:28`), and
+  `judge_build` with `JB_LIB` (`tools/test/judge.sh:37`, `:41`). T1 counts LF
+  against lines, which agree because all ten pins end in LF; T2 and M-CR
+  have their subject, since `KATSHA256S`, `L` and `MC` carry a CR on every
+  line and the other seven on none. Two fixes made it runnable: a mutant probe
+  needs a builder that honours `JB_LIB`, since phase 41's `probe` hard-codes
+  `$REPO/lib` (`tools/test/gate-judge.sh:59`); and the step writes no `I64`
+  bitwise extern, so `:737`'s rename leaves it untouched in either order.
+- **Step 2: PASS**, waiting on E245 steps 2 and 4 and E247 steps 2 and 3.
+- **Step 3: PASS**, waiting on E245 step 3 as amended under `:737` (c) and
+  re-audited, on `:737`'s check, and on E247 step 3. Three fixes: the round
+  loop, the measurement line and two mutants' red sets, below.
+- **Step 4: PASS.** P1 to P6, C0 and X1 to X3 each name a mutant that a
+  front end runs.
+
+**The round count.** Requirement 2's last observable is that no entry point
+takes a capacity, a rate, a suffix or a round count, at each instance of the
+permutation family (`docs/arcs/crypto-primitives-arc.md:102-106`), and
+`records/author-calls.md:708` counts it met at a primitive's typed entries,
+its callable internals a named limit. The SHA-256 is no instance of the
+family and no stack primitive: it is a test instrument placed in
+`lib/evidence/` because it is no stack construction
+(`docs/decisions/decision-pin-digest.md:203-209`), and its entry is
+`sha256 (-> Bytes Bytes)`, which takes none. So the instrument reading holds
+and a counted block step would not breach the requirement. The SPEC's
+`sha256-block` had a different defect: it put `hadd` inside the block step,
+so a call at `t` rounds returned the input state plus the working words and
+missed every `t=` row of `SHA256EX`, which prints the working words. The fix
+takes the measured probe's own form (`.scratch/k24-revisit-2/lit.chiral:103-107`):
+`sha256-rounds` runs one round per constant word handed to it and returns
+the working words, `sha256` hands it all 64 and adds, and the trace probe
+hands it the first `t + 1`. No def takes a round count, and Q15's
+measurement is of this form.
+
+**H3 and the stop line.** The 600,000 KB line had no authority in the tree:
+no memory bound sits on a judge's child, and the figure was neither Q15's
+574,208 KB nor a proxy figure. `records/author-calls.md:715`, narrowed, holds
+kernels a target links to zero allocation per block; no target links a
+`lib/evidence/` instrument, and the row is `unreviewed` besides. H3's
+growth is per-hash allocation outside the round loop, which no requirement
+bounds, and its bound is the 60 s deadline. Step 3 now reports each `Bits 32`
+peak beside its proxy figure, which Q15's unboxed-word carry-over predicts it
+meets (`K24.md:219`), and stops on the one signature Q15 refuses, a
+`KATSHAKE256` peak near the per-round-product form's 574,208 KB.
+
+**`:737`.** Dissolved to (c) at `743e6e3`: the `Bits` names stand, so the
+hash's operations are spelled as the design writes them; the six `I64`
+externs take the `i` suffix at E245's amended step 3. Every wait here on
+`:737` is on its check run, and the author's veto stays open on
+`docs/decisions/decision-bits-op-names.md` (`draft`).
+
+**FIX.**
+1. §2's `:737` row: `unreviewed` with (a) and (b) to `dissolved` (c), its
+   check pending, with the suffixed names; §2's E245 row notes step 3's
+   amendment under (c).
+2. §2's block-step row and step 3: `sha256-block` with a round count and
+   `hadd` inside, to `sha256-rounds` taking its constants and returning the
+   working words, `hadd` in `sha256`, the trace probe's prefix.
+3. §2's mutant row and §4: the probe builder resolves `${JB_LIB:-$REPO/lib}`.
+4. §2's phase row: 46 is E243's and uncommitted at `743e6e3`, where the
+   draft read it as the last registered; 45 is the last committed (`:400`).
+5. Step 1: no `I64` bitwise extern; a final LF opens no line; T4's
+   `RhoOffset` counts render in decimal.
+6. Step 3: the spelling under (c) for the `Bits` operations and the `I64`
+   side; the measurement line replaced as above.
+7. Step 3's mutants: M-LEN reddens H4 and H5 as well, since the trace's padded
+   block carries the length (`SHA256EX:34`); M-NOADD reddens H1 to H3, H8 and
+   the last block's `H[i]` lines, and leaves every `t=` row green.
+8. F1 names the four design lines that cite `:485`; F2 and F4 annotated.
+
+**Citations checked.** `E220 SPEC:247`, `:485`, `:613`; `E245 SPEC:26`,
+`E244 SPEC:80`, `E247 SPEC:22`; `E205 SPEC:160-161`;
+`docs/arcs/parts/crypto-primitives-K55.md:363-376`; `K24.md:214`, `:219`,
+`:222`, `:243`, `:530-533`, `:540-545`, `:632-633`, `:661-663`;
+`tools/test/gate-judge.sh:45-62`, `:96`; `tools/test/judge.sh:37`, `:41-48`;
+`bin/chirality-resolve.sh:80-82`, `:110`;
+`tools/test/samples/e208_floor_judge.chiral:89`;
+`lib/evidence/gate-judge.chiral:42-44`, `:87-95`; `lib/prelude/prelude.chiral:67-72`.
+
+**Prior art.** As §5 states: FD-105 for the vectors and the MC procedure,
+HACL* for a public word typed at its width and for a constants table this
+element derives instead. How published harnesses authenticate their vector
+files stays owed research (`K24.md:530-533`); nothing here leans on it.
+
+**Owed elsewhere, not written here.**
+- `docs/arcs/parts/crypto-primitives-K24.md:222`, `:497`, `:580`, `:696`:
+  E220's digest row is at `:613` and `:247`, not `:485` (F1).
+- E247's SPEC is being amended for (c) in the working tree, uncommitted at
+  this audit: its steps sit at `:132`, `:153` and `:203` there, against
+  `:123`, `:142` and `:186` at `1a036ba`, and step 2 reads *"Follows `E245`'s
+  step 4"*. When it lands, §2's E247 row here is re-cited and its claim that
+  E247's steps 2 and 3 each wait on `:737` re-read, with step 2's header
+  above.
+- E245's SPEC step 3, amended under (c) and re-audited
+  (`docs/decisions/decision-bits-op-names.md:124-127`), before step 3 here.
+
+**Next step.** `--mark audited` by the dispatching session; then
+`implement` on step 1, which waits on nothing.
