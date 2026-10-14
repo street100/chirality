@@ -3,7 +3,7 @@ element: E249
 slug: keccak-p-1600-inverse-steps
 title: **The Keccak-p[1600] inverse steps, test-side and typed by the step they undo**
 design: arcs/parts/crypto-primitives-K72.md
-status: draft
+status: audited
 updated: 2026-10-14
 ---
 
