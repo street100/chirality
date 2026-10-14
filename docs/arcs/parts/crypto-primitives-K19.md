@@ -245,7 +245,7 @@ mathematics. Three axes vary the form, and the tree settles none of them.
 | 1 | Width, rate, capacity, rounds, tag | RESOLVED | Lake Keyak: `b = 1600`, nr 12, `c = 256`, `W = 64`, `Rs` 168 B, `Ra` 192 B, `ℓk` 40, τ from the label (64 or 128). τ = 128 is the named Lake Keyak (KEYAKV2:987); τ = 64 is the generic `Keyak[1600, 12, 1, 256, 64]` (KEYAKV2:976-979, :659), admissible but named by no instance and covered by no vector. KEYAKV2:987, :997, :561-565; `docs/arcs/parts/crypto-primitives-K3.md:233`. Each a module constant; no entry takes one (requirement 2, `:106`) |
 | 2 | The claimed bound | RESOLVED | nominal case: 128-bit confidentiality and integrity at a 32 B key and τ = 128 (KEYAKV2:1006-1007), 64-bit integrity at τ = 64 by the term `S/2^τ` (FD-95); FSKD 255 bits nonce-respecting, `267 − a` under misuse (FSKDUPLEX:230). All in the ideal-permutation model; the permutation's margin is FD-54's 3 of 12 |
 | 3 | The instance: Lake only, or also Ocean and Lunar (Π = 4, 8) | RESOLVED, ruled | `records/author-calls.md:725`, ruled 2026-10-06: Lake alone, nothing beside it built, gated or carried as a profile option. Π is one named constant in the Motorist layer, set to 1 and taken by no entry, and the Engine, the SUV's diversification bytes (KEYAKV2:517-518) and the knot condition (KEYAKV2:687) read it, as Shape A states. A later instance is a new constant and a new vector (KEYAKV2:991-995). The bulk speed path is `K14`'s independent Lake sessions, measured before it is claimed |
-| 4 | Surface | RESOLVED | Shape A, above. ⚑ **AMENDED 2026-10-14 against FD-132 and FD-133** (`records/findings.md:4358`, `:4391`); *read "Shape A, above" alone until this line, `start` taking key, token and label and neither flag.* **The core.** Beneath the entries sits Motorist's own start (KEYAKV2:675-680, built by XKCP at KEYAKMOTOR:688-703). It takes a raw key of 0 B or of 16 to 32 B, a raw N of 0 to 150 B, a start-tag flag and a forget flag, and builds the SUV `keypack(K, 40) ‖ N` (KEYAKINIT:47-51). The bounds are what the published vectors reach: SUPERCOP's entry runs a 16 B key and a 150 B nonce (KEYAKSUPENC:31), the generator's global session a 0 B key and nonce (KEYAKGEN:463), its sweep keys of 16 to 32 B (KEYAKGEN:466) and nonces up to the 150 B bound (KEYAKGEN:467, KEYAKH:145). 150 B is the room that keeps the SUV and its two diversification bytes in one block (KEYAKV2:1001-1002). A length outside the bounds is refused at start, so the core admits no length that no vector reaches. **Forget at start** knots right after the SUV and before T(0) (KEYAKV2:677-680; KEYAKMOTOR:694-699) at one more call (KEYAKV2:692-695), and its gain is that the state no longer yields the loaded key (KEYAKV2:255-257). **The start tag** is T(0), τ/8 B read from the state the SUV call leaves, at no call of its own (KEYAKMOTOR:659, :664; FD-133 §2). Sealing, the core returns it beside the session. Opening, the core takes it, compares it in constant time (Q18), and on a mismatch builds no session, the phase going `failed` at start (KEYAKMOTOR:670-674; KEYAKV2:248-250). With it the first fragment carries `Rs − 16` B of plaintext (KEYAKV2:799). Forget per wrap stays the core's flag, as Shape A states. **Who reaches the core.** The entries' own module and the gate's judge. A product caller holding the core would start a session without a label, leaving P3's separation to itself, without a token, leaving the nonce to itself, and under a 0 B key, whose claim is `min(c/2, |K|)`, zero (KEYAKV2:1006). UNS-55's direction puts a secret's producer only where it is declared (`records/lenses/unspoken.md:759-771`), so the core is inexpressible outside its two declared callers. **The route:** the core is its own module's export, and the loader refuses any importer of that module other than the entries' module and a judge under `lib/evidence/`. That is the refusal `K72` owes for `:674`'s inverse module (`docs/arcs/crypto-primitives-arc.md:1407`). It stands on `enforcement/N53`, a name reached only through its import (`docs/arcs/enforcement-arc.md:607`, `designed`), since blob order otherwise hands the core to every later extent, and on `N54` for the session's kept constructors (`:608`, `open`, after `N53`). No enforcement row holds the importer refusal itself. Until all three land the boundary is the tree's convention and gate row 16 convicts nothing, as row 8 waits on PRB-113. The other route, a kept def under `N54`'s open question 2, keeps the core from the judge as well and needs an exemption no row states. **The entries' flags.** Every entry passes forget false at start and on each wrap. The plain `seal` and `open` pass the start-tag flag false, as `:701` leaves the wire seals as they are (`records/author-calls.md:701`); whether they carry T(0) is the author's (§5 NEEDS-AUTHOR). `seal-committed` and `open-committed` pass it false: their block binds the key at 256 bits and is checked before any session starts (§4 Axis 3), which leaves T(0) nothing to add there |
+| 4 | Surface | RESOLVED | Shape A, above. ⚑ **AMENDED 2026-10-14 against FD-132 and FD-133** (`records/findings.md:4358`, `:4391`); *read "Shape A, above" alone until this line, `start` taking key, token and label and neither flag.* **The core.** Beneath the entries sits Motorist's own start (KEYAKV2:675-680, built by XKCP at KEYAKMOTOR:688-703). It takes a raw key of 0 B or of 16 to 32 B, a raw N of 0 to 150 B, a start-tag flag and a forget flag, and builds the SUV `keypack(K, 40) ‖ N` (KEYAKINIT:47-51). The bounds are what the published vectors reach: SUPERCOP's entry runs a 16 B key and a 150 B nonce (KEYAKSUPENC:31), the generator's global session a 0 B key and nonce (KEYAKGEN:463), its sweep keys of 16 to 32 B (KEYAKGEN:466) and nonces up to the 150 B bound (KEYAKGEN:467, KEYAKH:145). 150 B is the room that keeps the SUV and its two diversification bytes in one block (KEYAKV2:1001-1002). A length outside the bounds is refused at start, so the core admits no length that no vector reaches. **Forget at start** knots right after the SUV and before T(0) (KEYAKV2:677-680; KEYAKMOTOR:694-699) at one more call (KEYAKV2:692-695), and its gain is that the state no longer yields the loaded key (KEYAKV2:255-257). **The start tag** is T(0), τ/8 B read from the state the SUV call leaves, at no call of its own (KEYAKMOTOR:659, :664; FD-133 §2). Sealing, the core returns it beside the session. Opening, the core takes it, compares it in constant time (Q18), and on a mismatch builds no session, the phase going `failed` at start (KEYAKMOTOR:670-674; KEYAKV2:248-250). With it the first fragment carries `Rs − 16` B of plaintext (KEYAKV2:799). Forget per wrap stays the core's flag, as Shape A states. **Who reaches the core.** The entries' own module and the gate's judge. A product caller holding the core would start a session without a label, leaving P3's separation to itself, without a token, leaving the nonce to itself, and under a 0 B key, whose claim is `min(c/2, |K|)`, zero (KEYAKV2:1006). UNS-55's direction puts a secret's producer only where it is declared (`records/lenses/unspoken.md:759-771`), so the core is inexpressible outside its two declared callers. **The route:** the core is its own module's export, and the loader refuses any importer of that module other than the entries' module and a judge under `lib/evidence/`. That is the refusal `K72` owes for `:674`'s inverse module (`docs/arcs/crypto-primitives-arc.md:1407`). It stands on `enforcement/N53`, a name reached only through its import (`docs/arcs/enforcement-arc.md:607`, `designed`), since blob order otherwise hands the core to every later extent, and on `N54` for the session's kept constructors (`:608`, `open`, after `N53`). No enforcement row holds the importer refusal itself. Until all three land the boundary is the tree's convention and gate row 16 convicts nothing, as row 8 waits on PRB-113. The other route, a kept def under `N54`'s open question 2, keeps the core from the judge as well and needs an exemption no row states. ⚑ *Since the 2026-10-14 audit (§9):* the tree holds a built census of the same class, `E219`'s owner-based refusal over a resolved blob, each referenced symbol's owner read over the whole blob and refused outside an allowed set (`lib/evidence/user-refusal.chiral:7-11`, `:144-155`; phase 44, `tools/test/run-tests.sh:399`), which does not wait on blob order; its inverse, any extent outside the two declared callers referencing a core-owned name, would let row 16 go red at the suite before the load-time refusal lands. Whether row 16 takes it is §9's F2. **The entries' flags.** Every entry passes forget false at start and on each wrap. The plain `seal` and `open` pass the start-tag flag false until `records/author-calls.md:738` rules, the state `:701` leaves the wire seals in (`records/author-calls.md:701`); whether they carry T(0) is the author's at `:738` (§5 NEEDS-AUTHOR). `seal-committed` and `open-committed` pass it false: their block binds the key at 256 bits and is checked before any session starts (§4 Axis 3), which leaves T(0) nothing to add there |
 | 5 | The session state linear, `C12` for the duplex | RESOLVED, its carrier blocked | linear: the state after the key absorption is key material (`docs/arcs/crypto-primitives-arc.md:700`), and `:628` reads the floor as streaming. The carrier is `:675`'s, ruled 2026-10-06 with `:687` and `:704` as one fork: a linear record whose constructors stay in its module, landing after PRB-112, GAP-28 and `checker-core/CK31`. This row is one more consumer of that ruling and opens no new call |
 | 6 | Label placement (`K23` Q7, `K5` Q4) | RESOLVED, P3 | KEYAKV2:389 (keystream before absorb), :1001 (any N); `K36` Q2; `K23:164-167` injectivity. A `revisit` of `K23` §The duplex (`:225-232`) records the third placement; E207's bytes are unchanged |
 | 7 | `x-name`'s fixed nonce (FD-99's conditions) | RESOLVED | under P3 the name's N is `enc(x-name)` alone, so its SUV equals no encrypting session's (condition 1 by construction); the 32 B key leaves over 128 bits after the `qiv` erosion (condition 2, FD-99 §4); the published attacks reach 8 rounds with repeated nonces (KEYAKV2:1406-1407) and 9 at all (FD-54), a margin of 3 to 4 of 12 (condition 3, stated, not removable) |
@@ -276,7 +276,7 @@ mathematics. Three axes vary the form, and the tree settles none of them.
   is answered by the same ruling.
 - **`records/author-calls.md:675`, ruled 2026-10-06** (Q5's carrier).
 - **Carried, open, none gating the mint:** `:682` and `:683` through `K30` (Q10,
-  Q12), `:686` through `K44` (Q15), `:696` (Q19), `:724` through `K26` (Q20). ⚑ **Open since 2026-10-14, FD-133, gating the entries' SPEC step and not the core's:** whether the plain wire seals carry T(0) (Q4). It is the author's because `:701` leaves the wire seals as they are, and T(0) changes their bytes.
+  Q12), `:686` through `K44` (Q15), `:696` (Q19), `:724` through `K26` (Q20). ⚑ **Open since 2026-10-14, FD-133, gating the entries' SPEC step and not the core's:** whether the plain wire seals carry T(0) (Q4), filed at `records/author-calls.md:738`. It is the author's because `:701` leaves the wire seals as they are, and T(0) changes their bytes.
   §8 tests each against the mint packet.
 
 No call this design depends on for its mint text is open. No SPEC exists before
@@ -326,7 +326,7 @@ the mint, so "the SPEC stages the core first" holds only after it.
 
 | # | check | against | mutant that must go red |
 |---|---|---|---|
-| 1 | KEYAKLAKEKAT through the core with its own 16 B key and 150 B N, raw N and no label (the label is an N this tree chooses, so conformance is tested at the core and the entries add only N's bytes, row 10); ⚑ *its flags unstated until 2026-10-14:* start-tag flag false and forget false at start, forget false on its one wrap (FD-133 §5) | KEYAKLAKEKAT:23-35; KEYAKSUPENC:31-33 | `Rs` 136 (the sponge's rate) in place of 168, requirement 2's KAT half; `n24` in place of `n12`; the diversification bytes dropped; Π set to 2 (`enc8(Π)` changes, KEYAKV2:517); keystream read after the absorb (KEYAKV2:389); the keypack length byte wrong; a start tag taken with the flag false (EOM 16 in place of 255 on the SUV block, KEYAKV2:777, :798); a knot at start with forget false |
+| 1 | KEYAKLAKEKAT through the core with its own 16 B key and 150 B N, raw N and no label (the label is an N this tree chooses, so conformance is tested at the core and the entries add only N's bytes, row 10); ⚑ *its flags unstated until 2026-10-14:* start-tag flag false and forget false at start, forget false on its one wrap (FD-133 §5); the opening side the same flags with unwrap set (KEYAKSUPENC:51) | KEYAKLAKEKAT:23-35; KEYAKSUPENC:31-33, :51 | `Rs` 136 (the sponge's rate) in place of 168, requirement 2's KAT half; `n24` in place of `n12`; the diversification bytes dropped; Π set to 2 (`enc8(Π)` changes, KEYAKV2:517); keystream read after the absorb (KEYAKV2:389); the keypack length byte wrong; a start tag taken with the flag false (EOM 16 in place of 255 on the SUV block, KEYAKV2:777, :798); a knot at start with forget false |
 | 2 | negative compile: an entry taking a capacity, rate, round count or Π | requirement 2 (`:106`); `K4:299`'s form | an entry that takes one compiles |
 | 3 | round trip `open ∘ seal` at lengths 0, 1, 167, 168, 169, 191, 192, 193, 400, with and without metadata | the law | — (a law; its mutants are rows 4 and 5) |
 | 4 | one bit flipped in ciphertext, metadata, tag, label or token value refuses, and no plaintext leaves | KEYAKV2:689 | `unwrap` returning plaintext on a failed tag |
@@ -334,9 +334,9 @@ the mint, so "the SPEC stages the core first" holds only after it.
 | 6 | label separation: one key, one token value, two labels: first keystream blocks differ. Run at the core with a value the test builds, since one token cannot open two sessions (row 8) | KEYAKV2:389; this design's P3 | the label moved from N into metadata (P1) |
 | 7 | tag lengths independent at the core: one SUV, one message, a tag at ℓ = 8 is not the first 8 B of the tag at ℓ = 16. Not across two labels, where P3's distinct N passes any mutant | KEYAKV2:409-416 (ℓ coded into EOM before the call); `K23` configuration rule | τ fixed at 128 and truncated |
 | 8 | a session after `failed`, a second session from one token, and a released unverified plaintext do not construct | Shape A; carrier `:675` | the session's field at ω — convicts once PRB-113 closes, as `K4:299` |
-| 9 | KEYAKUNIT's default global tag by FD-132's generator, at the core. ⚑ *Read "(owed, K19-R1) KEYAKUNIT's two global tags", running nothing until the generator was pinned, until 2026-10-14.* The four loops at the default nonce bound (KEYAKGEN:466-548), every input byte from the driver's one function (KEYAKUNIT:31-37); the global a second core session under a 0 B key and nonce with both start flags false (KEYAKGEN:463), absorbing each start tag, ciphertext and tag as the metadata of an empty wrap (KEYAKGEN:56-62, :429-430), its tag that of one last empty wrap (KEYAKGEN:551). Mode 0 alone: KEYAKGEN:567 runs six modes against one expected tag (KEYAKGEN:557), and modes 1 to 5 are XKCP's streaming interface. The expected value is the pin's; no XKCP build has computed it (FD-132 §6), and with no transcript at `a41913e` a red row names no session (FD-132 §8). `:114` needs `NONCE_200`'s 200 B nonces, a two-block SUV outside Q4's bound, so the row leaves it out | KEYAKUNIT:146; KEYAKGEN:463-551; FD-132 §3 to §5 | every row 1 mutant at a multi-message session; the start tags left out of the global session; forget at start ignored; the start's knot placed after T(0); the start tag's 16 B left as keystream in the first fragment (KEYAKV2:799); a 0 B key refused |
+| 9 | KEYAKUNIT's default global tag by FD-132's generator, at the core. ⚑ *Read "(owed, K19-R1) KEYAKUNIT's two global tags", running nothing until the generator was pinned, until 2026-10-14.* The four loops at the default nonce bound (KEYAKGEN:466-548), every key and nonce byte and every metadata and plaintext byte of loops 2 to 4 from the driver's one function (KEYAKUNIT:31-37), loop 1's metadata and plaintext the literals `ABC` and `DEF` (KEYAKGEN:474); the global a second core session under a 0 B key and nonce with both start flags false (KEYAKGEN:463), absorbing each start tag, ciphertext and tag as the metadata of an empty wrap (KEYAKGEN:56-62, :429-430), its tag that of one last empty wrap (KEYAKGEN:551). Mode 0 alone: KEYAKGEN:567 runs six modes against one expected tag (KEYAKGEN:557), and modes 1 to 5 are XKCP's streaming interface. The expected value is the pin's; no XKCP build has computed it (FD-132 §6), and with no transcript at `a41913e` a red row names no session (FD-132 §8). As a rank-2 anchor its minting oracle is XKCP's own unit test at `a41913e`, which asserts it (KEYAKGEN:557), pinned 2026-10-14 (`docs/definitions/testing-floors.md:362-365`, criterion 4); it is 16 B, so the gate file carries it as its own digest (criterion 3). A local XKCP build at `a41913e` under `UT_OUTPUT` confirms the anchor and writes the transcript (KEYAKGEN:456-458), and is owed before a red row 9 is read as the module's defect. `:114` needs `NONCE_200`'s 200 B nonces, a two-block SUV outside Q4's bound, so the row leaves it out | KEYAKUNIT:146; KEYAKGEN:463-551; FD-132 §3 to §5 | every row 1 mutant at a multi-message session; the start tags left out of the global session; forget at start ignored; the start's knot placed after T(0); the start tag's 16 B left as keystream in the first fragment (KEYAKV2:799); a 0 B key refused |
 | 10 | entry framing: `seal`'s SUV is `keypack(K, 40) ‖ enc(u) ‖ v` byte for byte, read through the core at one fixed key, label and value | this design's P3; `K23:164-167` | `v` before `enc(u)`; the keypack at `ℓk` 36; the label omitted |
-| 11 | the knot at Π = 1: at the core, one message wrapped with forget true and again with forget false gives two different tags; ⚑ *since 2026-10-14 (FD-132 §7 (d)),* one SUV started with forget true and again with forget false gives two different T(0) | KEYAKV2:580-581, :687, :677-680; KEYAKMOTOR:696-699 | MakeKnot made a no-op; the knot condition reading `Π > 1` alone; the start's forget flag ignored |
+| 11 | the knot at Π = 1: at the core, one message wrapped with forget true and again with forget false gives two different tags; ⚑ *since 2026-10-14 (FD-132 §7 (d)),* one SUV started with forget true and again with forget false, the start-tag flag true both times, gives two different T(0) | KEYAKV2:580-581, :687, :677-680; KEYAKMOTOR:696-699 | MakeKnot made a no-op; the knot condition reading `Π > 1` alone; the start's forget flag ignored |
 | 12 | commitment framing: `seal-committed`'s block equals SHAKE256 of `enc(d-commit) ‖ K ‖ enc(u) ‖ v` read to 32 B, byte for byte, at one fixed key, label and value | `records/author-calls.md:701`; `K23:170-175`; `E206` step 5's derivation row | N dropped from the context; `enc(u)` dropped from N; `d-link` in place of `d-commit`; the block read to 16 B |
 | 13 | one bit flipped in the block refuses, and the refusal names the commitment | `:701`; FD-101 §6 | the block's check skipped |
 | 14 | a committed seal made under one key and opened under another refuses at the commitment, and the tag is never checked | `:701`; FD-101 §7 (i) | the block computed without the key, which passes it and leaves the refusal to the tag |
@@ -643,3 +643,177 @@ for the commitment as released output; `K14`'s measurement; `K23` for P3;
 `key-custody/KC14` for the lock sites.
 
 **Next step.** `pack.py crypto-primitives/K19 --mint`, run by the orchestrator.
+
+## 9. Design re-audit of CP-52, 2026-10-14
+
+`pipeline-audit` at DESIGN level, bounded to what the revisit at `fd257fe7`
+(CP-52, against FD-132 and FD-133) added: §5 Q4's core, gate rows 1, 9, 11, 15
+and 16 with their mutants, the amended catalog and ledger rows, and the call now
+at `records/author-calls.md:738`. §8 stands for everything else. **Verdict:
+PASS.** E244 is minted already, so no flip runs.
+
+**The pins, re-read at their lines.**
+
+- KEYAKMOTOR:694-699: the SUV injected (`:694`), the knot on forget
+  (`:696-698`), then `Motorist_HandleTag` (`:699`). Forget knots after the SUV
+  and before T(0), as Q4 says. `:688-703` is `Motorist_StartEngine` whole, and
+  `:700-701` set `riding` only on a true result.
+- KEYAKMOTOR:670-674: `memcmp` against the received tag; on a mismatch the
+  phase goes `failed` and the call returns false. `:659` and `:664` both call
+  `Engine_GetTags`, at length 0 and at `TagLength`, so the SUV block's last call
+  runs with or without T(0), and T(0) costs no call of its own.
+- KEYAKSUPENC:31-33: `LakeKeyak_Initialize(&instance, k, 16, npub, 150, 0, 0,
+  0, 0)`, one `LakeKeyak_Wrap` with unwrap 0 and forget 0, `clen = mlen + 16`.
+  `:51` is the opening side, the same call with unwrap 1 and both other flags 0
+  (FIX 5).
+- KEYAKGEN:463-567: the global under a 0 B key and nonce, all three flags false
+  (`:463`); the four loops (`:466-475`, `:477-501`, `:503-528`, `:530-548`),
+  keys 16 to 32 B at `:466`, nonces 0 to `MaxNoncelength` at `:467`, which
+  KEYAKH:145 sets at 150; start tags absorbed only when made (`:56-62`), each
+  ciphertext and tag after (`:429-430`); the final empty wrap (`:551`), the
+  compare (`:557`), six modes (`:567`). Loop 1 feeds the literals `ABC` and
+  `DEF` (`:474`), which row 9 read as the byte function's (FIX 3).
+- KEYAKUNIT:146: Lake's default global tag in the `#else` branch of `:104`,
+  `NONCE_200` commented out at `:29`; `:114` is that build's.
+- KEYAKINIT:41 admits a key up to `Lk − 2` = 38 B and a key and nonce together
+  up to 188 B. Q4's 0 or 16 to 32 B and 0 to 150 B are narrower, by Q4's own
+  rule that the core admits no length no vector reaches. KEYAKV2:1001-1002
+  gives 150 B as the one-block bound, and KEYAKV2:1006 the `min(c/2, |K|)`
+  claim Q4 reads as zero at a 0 B key. KEYAKV2:799 gives `Rs − 16` B of
+  plaintext in the first fragment with T(0), and KEYAKV2:777, :798 the EOM of
+  16 and of 255 that row 1's start-tag mutant changes.
+
+**The charter, over CP-52's text.**
+
+1. **Citation truth.** Every pin line above resolves. FD-132 sits at
+   `records/findings.md:4358`, FD-133 at `:4391`, and the sections Q4, Q18 and
+   rows 9 and 15 cite carry what they are cited for (FD-133 §1 the opening
+   compare, §2 the cost, §4 the `memcmp`, §5 KEYAKSUPENC). UNS-55 is
+   `records/lenses/unspoken.md:759-771`. `docs/arcs/enforcement-arc.md:607` is
+   `N53`, `designed`; `:608` is `N54`, `open`, blocked on `N53`, its open
+   question 2 the kept def. `docs/arcs/crypto-primitives-arc.md:1407` is `K72`,
+   whose owed line names the load-time refusal of any non-judge importer with
+   `N53` and `N54`. One reading was wrong (FIX 3).
+2. **Phantom feature.** `grep -rli 'duplex\|keyak\|motorist' lib/ prog/` still
+   returns nothing. The core is unbuilt. §2 missed one built neighbour of
+   Q4's route: `E219`'s owner-based census refuses a crypto extent's reference
+   to a symbol owned outside an allowed set, over a resolved blob and
+   independent of blob order (`lib/evidence/user-refusal.chiral:7-11`,
+   `:144-155`; phase 44 at `tools/test/run-tests.sh:399`; ENFORCED per
+   `docs/arcs/parts/enforcement-N53.md:55`). It builds no load-time refusal,
+   so Q4's dependency on `N53`, `N54` and an unrostered importer refusal is no
+   phantom. It does mean row 16 has a runnable form today. Q4 now names it
+   (FIX 7); whether row 16 takes it is F2.
+3. **Shape honesty.** The core is no new shape: Shape A always had a core
+   beneath its entries (§4 Axis 1), and CP-52 states its inputs. The route
+   lists two forms, the importer refusal and the kept def, each cited; the
+   census is a third, now named.
+4. **Decision discipline.** Q4 stated the plain seals' start-tag flag as false
+   while calling the choice the author's, with no pointer to the filed row. It
+   now reads false until `:738` rules, and the NEEDS-AUTHOR line names `:738`
+   (FIX 1, FIX 2). No answer to `:738` was taken. Q18 stays DEFERRED(`K54`)
+   with a second named site.
+5. **Mint packet soundness.** The catalog row at `docs/elements/catalog.md:675`
+   and the ledger row at `docs/elements/ledger.md:497` match §6's text byte for
+   byte with E244 for `E<NN>`. Two statements in the catalog row read wider
+   than Q4: *"sealing it returns the start tag T(0)"* holds only with the flag
+   set, and *"reachable from the entries' module and the gate's judge alone"*
+   is the tree's convention until the boundary's route lands, which Q4 states
+   and the row does not. Both are owed to the catalog, outside this surface.
+
+**The gate rows.**
+
+- **Row 1.** Its two new mutants change the KAT's one block: a start tag taken
+  writes EOM 16 for 255 on the SUV block, and a knot at start adds a call. Both
+  convicted. KEYAKSUPENC:51 added for the opening side (FIX 5).
+- **Row 9.** Each listed mutant reaches the global tag: dropped start tags
+  remove metadata wraps the global absorbs; an ignored start forget and a knot
+  after T(0) change every forget-true T(0) and ciphertext; a refused 0 B key
+  cannot start the global; the first fragment left at `Rs` shifts every
+  tag-true session's ciphertext. **Is the pin's expected tag sound at rank 2?**
+  Yes. Rank 2 asks for a reference outside both legs
+  (`docs/definitions/testing-floors.md:322-370`), and the tag is XKCP's
+  published expectation, which neither the module nor its judge produces. The
+  admission test holds: the pin is tracked, no build writes it, 16 B is its own
+  digest in the gate file, and the minting oracle is XKCP's own unit test at
+  `a41913e`, which asserts it at KEYAKGEN:557, pinned 2026-10-14 (criterion 4).
+  A local build is a check on the anchor and no condition of the rank. What it
+  costs to skip: a first red row cannot tell a module defect from a stale
+  anchor, and names no session (FD-132 §8). XKCP builds on CPU with the egress
+  this host has, and under `UT_OUTPUT` writes the transcript (KEYAKGEN:456-458),
+  so the row now owes that run before a red is read as the module's (FIX 6).
+  Mode 0 alone is sound: `:567` asserts one expected tag across all six modes,
+  so mode 0 must produce it.
+- **Row 11.** The T(0) clause needs the start-tag flag set to have a T(0) to
+  compare (FIX 4). Then an ignored start forget gives one T(0) and the row goes
+  red. A knot moved after T(0) passes row 11 and is row 9's to convict.
+- **Row 15.** A skipped compare starts a session on a flipped T(0), and a
+  compare left to the first unwrap starts one too; the row asks for no session,
+  so both go red. Constant time is no row's: Q18 defers the compare's form to
+  `K54`.
+- **Row 16.** It cannot go red until `N53` and an importer refusal no row holds
+  land. It belongs in the packet: the tree declares rows that wait on a carrier,
+  row 8 on PRB-113 and row 2 on an entry that takes a parameter, and counts none
+  until it runs (§7, §8). Leaving it out would leave Q4's boundary claim with no
+  row at all. Unlike row 8's carrier, a census of the class it needs is built,
+  which is F2.
+
+**`:738`, against the mint.** The catalog and ledger rows are silent on the
+plain entries' start-tag flag, and under either option the core, its two flags
+and rows 1, 9, 11 and 15 stand. Option (a) adds T(0) to the plain `seal` and
+`open`, which moves rows 3, 4 and 10 in the SPEC (a flipped T(0) refused at
+start, the first fragment at `Rs − 16`) and `E212`'s site row, which Q9 already
+owes a revisit. So `:738` gates the entries' SPEC step and that revisit, and
+not the mint, as Q4 says. One residue for the row itself: its *"16 B per
+one-shot `seal`"* holds at τ = 128; an `x-seal` at `TagLen` 64 (Q9) carries an
+8 B T(0) under FD-133's τ/8, a width no vector reaches.
+
+**FIXes applied in place.**
+
+1. Q4: the plain seals pass the start-tag flag false until `:738` rules, the
+   call named at its line.
+2. §5 NEEDS-AUTHOR: the T(0) call names `records/author-calls.md:738`.
+3. Row 9: loop 1's metadata and plaintext are the literals `ABC` and `DEF`
+   (KEYAKGEN:474); the byte function feeds every key, nonce and loops 2 to 4.
+4. Row 11: the start-forget clause runs with the start-tag flag true.
+5. Row 1: KEYAKSUPENC:51, the opening side's flags.
+6. Row 9: the anchor's minting oracle and date under criterion 4, and the local
+   XKCP build owed before a red is read as the module's.
+7. Q4: `E219`'s owner census named as the built neighbour of the route, with F2
+   holding the choice.
+
+**FLAGs (author tier).** None blocking.
+
+- F2, new, non-blocking, reaching gate row 16 at the SPEC: *"Gate row 16 can go
+  red today as a suite-time census over `evidence/blob-owner`, `E219`'s form at
+  phase 44: any extent other than the entries' module and a judge under
+  `lib/evidence/` that references a core-owned name fails the suite. `K72`'s
+  owed line asks for a load-time refusal with `N53` and `N54`, and UNS-55 asks
+  that the core be inexpressible elsewhere, which a suite run does not give
+  code outside the tree. Does row 16 take the census now beside the load-time
+  refusal it keeps waiting on, or wait for the load-time refusal alone?"*
+  The session's reading: both, the census as row 16a convicting the tree's own
+  modules from the core's first build, the load-time row unchanged. A census
+  is complete for what the suite sees and does not stand in for the refusal.
+
+**Prior art.** The designers put T(0) at session setup so no unwrap starts
+without a legitimate session (KEYAKV2:248-250, FD-133 §1), and XKCP builds it at
+KEYAKMOTOR:688-703. For the boundary the tree's own precedents are `E219`'s
+census and `K72`'s owed load-time refusal. No external query was run.
+
+**Owed outside this file.**
+
+- `docs/elements/catalog.md:675`: *"sealing it returns the start tag T(0)"*
+  read as *"with the start-tag flag set, sealing returns the start tag T(0)"*;
+  the reach clause marked as convention until `N53`, `N54` and the importer
+  refusal land.
+- FD-132 §4 (`records/findings.md:4358` block): *"Every byte comes from one
+  function"* excepts loop 1's `ABC` and `DEF` (KEYAKGEN:474).
+- `records/author-calls.md:738`: its *"16 B per one-shot `seal`"* is τ = 128's;
+  a 64-bit `x-seal` carries 8 B.
+- Queue ask 13 (the importer refusal) gains F2's census as a candidate first
+  form.
+
+**Next step.** The orchestrator relays F2 with the batched calls and the owed
+edits above; E244's next stage is `design-to-spec`, whose entries' step waits on
+`:738` and whose core step does not.
