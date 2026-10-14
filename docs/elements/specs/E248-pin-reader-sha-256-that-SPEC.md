@@ -3,7 +3,7 @@ element: E248
 slug: pin-reader-sha-256-that
 title: "**The pin reader and the SHA-256 that checks it: a crypto gate's known answer is a span of its pinned publication, read by path and line …"
 design: arcs/parts/crypto-primitives-K24.md
-status: draft
+status: audited
 updated: 2026-10-14
 ---
 
