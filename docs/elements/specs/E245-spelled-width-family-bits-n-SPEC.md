@@ -35,7 +35,7 @@ updated: 2026-10-14
   spell (`docs/arcs/parts/crypto-primitives-K71.md:344-346`).
 - **Non-goals:** the lowering of every operation, the representation of a
   `Bits 32` word and width 32's admitted-set entry (`E247`,
-  `docs/arcs/parts/crypto-primitives-K71.md:348`); the hex and binary literal
+  `docs/arcs/parts/crypto-primitives-K71.md:347-348`); the hex and binary literal
   until `surface-syntax/SY6` carries the radix and digit count in the datum
   (step 5 waits on it); byte order at a load or store (`crypto-primitives/K67`);
   the secrecy label and a public run-time count (`K68`, K66 decision 4 at
@@ -51,17 +51,17 @@ files under `.scratch/e245-spec/`, which `.gitignore:15` excludes, each with a
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| the term sum | a type former *"in the kernel's term and value sums"* (`docs/arcs/parts/crypto-primitives-K66.md:193`) | `Term` is declared in `lib/surface/syntax.chiral:18-34`, imported by the kernel (`lib/typing/kernel.chiral:19`); `Value` is the kernel's (`:24-33`). The surface's own sum `Core` is a third (`lib/surface/surface.chiral:50-66`), and closure conversion matches it exhaustively (`lib/lowering/upper/closconv.chiral:79`, `:158`, `:244`) | constrains: `t-bits` in `syntax.chiral`, `c-bits` in `surface.chiral`, `v-bits` in the kernel, and an arm at every exhaustive match: `eval-term` (`kernel.chiral:681-699`), `conv-struct` (`:717-744`), `quote-val` (`:771-784`), `infer` (`:828-846`), `sc-at` (`:1228-1246`), `core->term` (`lib/module/loader.chiral:32-50`), `term->core` (`lib/lowering/upper/closconv-driver.chiral:42-57`), `pp-free-names` and `pp-term` (`lib/surface/pretty.chiral:116-134`, `:306`), and closconv's three. A missing arm is refused at build, "non-exhaustive case" (probe p5). `ub-at` (`kernel.chiral:1203-1215`), `term->ntalty` (`lib/lowering/compile-front.chiral:100`) and the totality check (`lib/typing/totality-check.chiral:103`) end in a default arm and need none |
+| the term sum | a type former *"in the kernel's term and value sums"* (`docs/arcs/parts/crypto-primitives-K66.md:193`) | `Term` is declared in `lib/surface/syntax.chiral:18-34`, imported by the kernel (`lib/typing/kernel.chiral:19`); `Value` is the kernel's (`:24-33`). The surface's own sum `Core` is a third (`lib/surface/surface.chiral:50-66`), and closure conversion matches it exhaustively (`lib/lowering/upper/closconv.chiral:79`, `:158`, `:244`) | constrains: `t-bits` in `syntax.chiral`, `c-bits` in `surface.chiral`, `v-bits` in the kernel, and an arm at every exhaustive match: `eval-term` (`kernel.chiral:681-699`), `conv-struct` (`:717-744`), `quote-val` (`:771-784`), `infer` (`:828-846`), `sc-at` (`:1228-1246`), `core->term` (`lib/module/loader.chiral:32-50`), `term->core` (`lib/lowering/upper/closconv-driver.chiral:42-57`), `pp-free-names` and `pp-term` (`lib/surface/pretty.chiral:116-134`, `:306`), and closconv's three. A missing arm is refused at build, "non-exhaustive case" (probe p5). `ub-at` (`kernel.chiral:1203-1215`), `term->ntalty` (`lib/lowering/compile-front.chiral:100`) and the totality check (`lib/typing/totality-check.chiral:103`) end in a default arm and need none. `kval-index?` (`compile-front.chiral:70-74`) ends in one too, so a data parameter whose kind is `(Bits 64)` reads as a type argument and its def refuses to lower, the safe answer its comment gives an unknown kind (`:65-68`); no consumer declares such a parameter, and none is built here. Two test sources outside the suite also match these sums exhaustively: `tools/test/samples/e170_infer_arms.prog`'s `ia-tag` and `ia-tsame?` over `Term` (`:153`, `:573`), a Phase 12 fixture the suite names as unported (`tools/test/run-tests.sh`, the Phase 12 line of its "not ported" block) and which compiles today (`bin/chirality check`, exit 0, at audit) |
 | the type form | `(Bits n)` admitted *"beside :452"* (`K66.md:273-274`) | `(Bits 64)` parses as an application of the symbol `Bits` (`lib/surface/parse.chiral:173-192`) and elaboration resolves its head as a name (`lib/surface/surface.chiral:183-196`): today *"load: unknown name Bits"* (probe p1). `base-senv` lists atoms, which elaborate to `c-primty` (`:118-132`), and an atom takes no argument | constrains: `elab-app` reads the head `Bits` with one integer literal argument as `c-bits`, and any other argument is refused by a named message. A width is a literal by construction, so a def generic over width has no spelling, which is decision 11 |
 | the admitted set | *"an admitted set, 64 the one built"* (`K66.md:185`) | nothing holds one | agrees: one def, `bits-widths`, in the kernel; `t-bits` at a width outside it is refused at `infer` |
-| the operation names | each operation declared once in a new `lib/prelude/bits.chiral` (`K66.md:274-275`) | six of decision 6's names are bound: `bxor`, `band`, `bor`, `shl`, `shr` and `sar` are `I64` externs (`lib/prelude/prelude.chiral:67-72`), and an extern redeclared is refused, *"load: extern redeclared: bxor"* (probe p3). An `extern` binds one type (`lib/surface/parse.chiral:659-680`), passes `E204`'s honesty check against the crossing registry (`lib/module/loader.chiral:463-482`) and `compile-front`'s extern table, where `E247` refuses one naming `Bits 32` (`docs/arcs/parts/crypto-primitives-K71.md:347`) | constrains: the operations are a kernel table and no extern; their fifteen unbound names enter `base-senv`'s prims (`lib/surface/parse.chiral:452`), and no `bits.chiral` is written. The six bound names are shared: an application of one dispatches on its first operand's type (step 3). A global of the same name still shadows a prim, since `resolve` reads globals first (`lib/surface/surface.chiral:118-132`; probe p4 exits 7) |
+| the operation names | each operation declared once in a new `lib/prelude/bits.chiral` (`K66.md:274-275`) | six of decision 6's names are bound: `bxor`, `band`, `bor`, `shl`, `shr` and `sar` are `I64` externs (`lib/prelude/prelude.chiral:67-72`), and an extern redeclared is refused, *"load: extern redeclared: bxor"* (probe p3). An `extern` binds one type (`lib/surface/parse.chiral:659-680`), passes `E204`'s honesty check against the crossing registry (`lib/module/loader.chiral:463-482`) and `compile-front`'s extern table, where `E247` refuses one naming `Bits 32` (`docs/arcs/parts/crypto-primitives-K71.md:347`) | constrains: the operations are a kernel table and no extern; their fifteen unbound names enter `base-senv`'s prims (`lib/surface/parse.chiral:452`), and no `bits.chiral` is written. The six bound names are shared: an application of one dispatches on its first operand's type (step 3). A global of the same name still shadows a prim, since `resolve` reads globals first (`lib/surface/surface.chiral:118-132`; probe p4 exits 7). `load-extern` refuses a name only when `sig-prims` holds it (`lib/module/loader.chiral:474-475`), so a later `(extern rotl …)` loads; the hook therefore reads the shared set off `sig-prims` (step 3), and any Bits name an extern binds is shared by the one rule that shares the six |
 | the carrier | the kernel's typing rule *"having read the operand width, hands the application to the seam as a prim whose name carries the width"* (`docs/arcs/parts/crypto-primitives-K71.md:236-240`), and *"the kernel already reads the width to type the application"* (`:282-283`) | the judgment returns a type and a usage and no term: `(tc-ok (ty Value) (use (List Qty)))`, `(ck-ok (use (List Qty)))` (`lib/typing/kernel.chiral:411-412`). The loader stores the body it elaborated from `Core` and checks it unchanged (`lib/module/loader.chiral:389-402`, `:432-441`), and `compile-front` lowers that stored body (`lib/lowering/compile-front.chiral:145-151`) | constrains, at a cost neither design priced: the judgment returns the elaborated term, so the resolved name the check computes is the name the loader stores (step 1). Settled by principle below, FLAG F1 |
 | a bare extern | a value of its declared type (`K66.md:236`, `kernel.chiral:839`) | holds: `(ap bxor 6 3)` loads, and the def is skipped at lowering, *"extern does not lower: prim stays upper"* (probe p2) | agrees: a bare Bits-only name is refused `jg-bits-unapplied`; a bare shared name stays the `I64` value and reaches no `Bits` operand (refusal R13) |
 | the pure seat | the count checked at `seat-none` refuses a crossing (`K66.md:236`) | an erased argument `(bget (read 0 8) 0)` in a `=>` body is refused *"effectful application at a pure seat (use => not ->)"* (probe p6, `kernel.chiral:572`, `:901`) | agrees: the count is checked by `check` at `seat-none` (`:569`) |
 | the closed clause | `ub-at` over the elaborated count (`K66.md:236`) | `ub-at b depth t` is true when `t` mentions an index in `[depth, depth + b)` (`kernel.chiral:1206`); a top-level def's body is checked in the empty context (`loader.chiral:399`), so every context binder is the def's own | agrees: `(ub-at (ctx-len c) 0 k)` true is an open count |
 | an unlowered def | load rows observe acceptance with no lowering built | a def that does not lower and that `compile-main` does not reach is skipped and the compile succeeds (probe p8 exits 5); an unused extern whose type does not lower is skipped too (probe p9 exits 5), since the peel drops it with a record (`compile-front.chiral:349-351`) | agrees: every acceptance row compiles a fixture whose `Bits` defs `compile-main` does not call |
-| the compiler's closure | none of it uses `Bits` | `grep -rn Bits lib` matches no source line before this element (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:57`). The compiler blob is 904,072 bytes, and the tracked `bin/chirality-bin`, 1,544,568 bytes, compiles it to itself byte for byte in 0.845, 0.861 and 0.882 s, peak resident 428,220 kB sampled from `VmHWM` | constrains: every step's fixpoint is `C1 == C2`, since no step touches emission (`docs/definitions/working-discipline.md:35-41`); step 1 is measured against these figures |
-| the gates over these files | none | `tools/test/arity.sh:548` pins `Judg` at 38 arms and its M7 at 39 (`:571`); its needle at `:567` is `lib/typing/diag.chiral:113`'s text. `tools/test/diag.sh:286-288` pins eight `(why Reason)` containers in the kernel and loader. `tools/test/mutant.sh:282`, `:287` and `tools/test/linear-mint.sh:491`, `:500` replace a needle with a `ck-ok` of today's arity. `tools/test/membrane.sh:233`, `:239`, `:248` and `:260` edit kernel lines by exact text | constrains: the new `Judg` arms go on a line of their own after `(jg-pure-crossing)` (`diag.chiral:111`); each step moves `arity.sh`'s two pins by the arms it adds; no step adds a `(why Reason)` container; step 1 gives the four replacement strings the new field; no new line repeats a `membrane.sh` needle |
+| the compiler's closure | none of it uses `Bits` | `grep -rn Bits lib` matches one comment, `lib/crypto/keccak-p.chiral:7`, a module outside the compiler's closure; the resolved compiler blob holds no `Bits` (`grep -c`, 0, at audit). The blob is 904,072 bytes, and the tracked `bin/chirality-bin`, 1,544,568 bytes, compiles it to itself byte for byte in 0.845, 0.861 and 0.882 s, peak resident 428,220 kB sampled from `VmHWM`. The audit's five runs, wall clock with `VmHWM` polled every 10 ms, read 0.869 to 0.933 s and 432,736 to 436,576 kB: a polled `VmHWM` misses the growth after its last read, so each figure belongs to its method | constrains: every step's fixpoint is `C1 == C2`, since no step touches emission (`docs/definitions/working-discipline.md:35-41`); step 1 is measured by one method on both binaries in one session (step 1) |
+| the gates over these files | none | `tools/test/arity.sh:548-549` pins `Judg` at 38 arms and its M7 at 39 (`:571-572`); its needle at `:567` is `lib/typing/diag.chiral:113`'s text. `tools/test/diag.sh:286-288` pins eight `(why Reason)` containers in the kernel and loader. `tools/test/mutant.sh:282`, `:287` and `tools/test/linear-mint.sh:491`, `:500` replace a needle with a `ck-ok` of today's arity. `tools/test/membrane.sh:233`, `:239`, `:248` and `:260` edit kernel lines by exact text, and `tools/test/diag.sh:185` and `arity.sh:569` edit two more; no needle sits on a line holding `tc-ok`, `ck-ok`, `u-ok`, `cr-ok` or `cst` (checked at audit). `tools/test/pretty.sh:159-175` (G1) lists every `Term` former by hand, sixteen | constrains: the new `Judg` arms go on a line of their own after `(jg-pure-crossing)` (`diag.chiral:111`); each step moves `arity.sh`'s two pins, both lines of each, by the arms it adds; no step adds a `(why Reason)` container; step 1 gives the four replacement strings the new field; no step rewrites a needle's own text, and no new line repeats one; step 2 gives G1 its seventeenth former |
 
 **Probes.** p1 `(def f (-> (Bits 64) (Bits 64)) …)`. p2 `bxor` passed as a
 value. p3 a second `(extern bxor …)`. p4 a `(def band …)` after the prelude,
@@ -73,8 +73,8 @@ the form the shared dispatch leaves on today's path.
 
 ### Why the judgment returns the term
 
-Three ways put the resolved name in the stored body, and only one keeps a
-single derivation of the width.
+Four ways put the resolved name in the stored body, and only one keeps a
+single derivation of the width at the cost of one walk.
 
 1. **The judgment returns the elaborated term.** Every arm of `infer` and
    `check` returns its term beside its type, and an application of a `Bits`
@@ -87,16 +87,29 @@ single derivation of the width.
 3. **Resolution in `lower`** from each register's `tt-bits w`, which is
    `E247`'s rejected Shape C without its field (`K71.md:276-286`): a second
    derivation of the width below the kernel.
+4. **A side table** the judgment fills, each resolved name keyed by the
+   node's position, and a structural pass that writes the names into the
+   body. The table rides the same result types way 1 retypes, so it costs
+   step 1's sites, and the writing pass must address nodes in the kernel's own
+   walk order through `lam`, `let`, `case` arms and constructor fields, a second
+   copy of the order way 2 copies. It is dominated by way 1.
 
-The tree ruled this fork once. `records/author-calls.md:85`, decision 3,
-ruled 2026-09-10: *"RETYPE THE PRODUCER"*, after FD-25 found that the pure
-second walk *"has exactly one surveyed occupant and its two walks are published
-as disagreeing"* (the same row). Ways 2 and 3 are second walks, so way 1 is
-taken. Its cost is the judgment's result types and every site that builds or
-matches them, 50 in the kernel and 9 outside it (step 1), against `K71`'s
-reading that the kernel half *"saves nothing"* (`K71.md:282-283`). `K71`'s call
-stands on the ruling, since Shape C would move the width's derivation below the
-kernel, and its sentence is owed a fix (FLAG F1).
+`records/author-calls.md:85`, decision 3, ruled the same fork 2026-09-10 on
+another subject, `E184`'s lowering producers (`term->ntalty`, `term->ntalty-list`
+and `term->ncore`): *"RETYPE THE PRODUCER"*, the separate classifier refused.
+Its words do not reach the kernel. Its reasons do, and they settle this fork by
+principle: the row reads the regularity test
+(`docs/definitions/design-principles.md:25-26`) as *"two functions casing over
+one `Term` with no way to tell whether they agree"*, which is way 2 and way 4, and FD-25 found the pure second walk *"has exactly one
+surveyed occupant and its two walks are published as disagreeing"* (the same
+row). Way 3 is refused by `K71`'s audited call. So way 1 is taken. Its cost is
+the judgment's result types and every site that builds or matches them, 50 in
+the kernel and 9 outside it (step 1), against `K71`'s reading that the kernel
+half *"saves nothing"* (`K71.md:282-283`). That premise is false, since the
+kernel returns no term, and `K71`'s call still stands on its other two costs
+and on the principle above: Shape C derives the width a second time in `lower`
+and puts a field on every prim. Its sentence is owed a fix, and `K71` a
+`revisit` against this trigger (FLAG F1).
 
 The elaborated term rides as `(Maybe Term)`, `none` when the term elaborates to
 itself. No compiler def holds a `Bits` application, so every node of the
@@ -117,9 +130,16 @@ application and `case` (`kernel.chiral:958-977`, `subsume` at `:980-989`). So:
   inference (`:896-911`), giving the type, usage and mismatch `Reason` the
   `check` would give, so every `I64` verdict is unchanged and no operand is
   checked twice;
-- first operand of another form: today's path unchanged. A `Bits`-typed `let`,
-  `case` or constructor there is refused *"type mismatch"*; `(the (Bits 64) …)`
-  is a `subsume` form and passes. Row L1 pins the limit (FLAG F3).
+- first operand of another form: today's path unchanged. A `Bits`-typed `let`
+  or `case` there is refused *"type mismatch"* at its body or arm, checked
+  against `I64`; `(the (Bits 64) …)` is a `subsume` form and passes. A
+  constructor and a type application never have a `Bits` type, and a `lam` is
+  no `Bits` value, so the limit is `let` and `case`. Row L1 pins both (FLAG F3).
+
+The shared set is read off the signature: a head takes this dispatch when it names
+a `Bits` operation and `sig-prims` binds it, which is the six today. An extern
+that later binds `rotl` makes `rotl` shared by the same rule, so a bare `rotl`
+and an applied one never read two different tables (§2, the operation names).
 
 Checking such an operand twice instead, once to classify and once on the `I64`
 path, doubles the cost at each level of a nested chain, which the compiler's
@@ -133,15 +153,15 @@ Each row is a point `E247`'s SPEC meets or cites.
 |---|---|---|
 | C1 | **The type.** `(t-bits (w I64))`, appended to `Term` after `t-refine` (`lib/surface/syntax.chiral:34`); `(c-bits (w I64))` appended to `Core` (`lib/surface/surface.chiral:66`); `(v-bits (w I64))` appended to `Value` (`lib/typing/kernel.chiral:33`). `w` is the decimal width and is admitted in every type that loads. `E247`'s `term->ntalty` arm reads `(t-bits w)` (`lib/lowering/compile-front.chiral:88-100`) | step 2 |
 | C2 | **The admitted set.** `(def bits-widths (List I64) (cons 64 nil))` in `lib/typing/kernel.chiral`, its one statement. Width 32 becomes admissible when `E247`'s build edits that line to `(cons 32 (cons 64 nil))`, inside `E247`'s BUILD RULE cycle and after E245's step 4; no other E245 line changes for 32. `E247`'s `BitsW` constructors and this list agree, and `E247`'s gate holds the row that fails when they differ | step 2 |
-| C3 | **The resolved names.** For each `w` in `bits-widths`: `"<op> <w>"` for `op` in `bxor band bor bnot add sub eq ltu leu lts les shl shr sar rotl rotr`; `"bits->i64 64"` and `"i64->bits 64"` when 64 is admitted; for each admitted pair `s < t`, `"zext <s> <t>"` and `"sext <s> <t>"`, and `"trunc <t> <s>"`. Source width first, then target, so a conversion names both and a third width needs no new spelling. One space between fields, decimal widths. One generator, `bits-resolved`, produces the list from `bits-widths`; at 64 alone it holds 18 names and no conversion | steps 3, 4 |
+| C3 | **The resolved names.** For each `w` in `bits-widths`: `"<op> <w>"` for `op` in `bxor band bor bnot add sub eq ltu leu lts les shl shr sar rotl rotr`; `"bits->i64 64"` and `"i64->bits 64"` when 64 is admitted; for each ordered pair of admitted widths, source `a` and target `b`, `"zext <a> <b>"` and `"sext <a> <b>"` where `a < b`, and `"trunc <a> <b>"` where `a > b`, so `"zext 32 64"` and `"trunc 64 32"`. Source width first, then target, so a conversion names both and a third width needs no new spelling (`K66.md:195-196`). One space between fields, decimal widths. One generator, `bits-resolved`, produces the list from `bits-widths`; at 64 alone it holds 18 names and no conversion | steps 3, 4 |
 | C4 | **Their types**, every binder at quantity ω and seat pure: `bxor band bor add sub` `(-> (Bits w) (Bits w) (Bits w))`; `bnot` `(-> (Bits w) (Bits w))`; `eq ltu leu lts les` `(-> (Bits w) (Bits w) Bool)`; `shl shr sar rotl rotr` `(-> (Bits w) I64 (Bits w))`; `bits->i64 64` `(-> (Bits 64) I64)`; `i64->bits 64` `(-> I64 (Bits 64))`; `zext s t`, `sext s t`, `trunc s t` `(-> (Bits s) (Bits t))`. `Bool` is the prelude's (`lib/prelude/prelude.chiral:18`). `E247`'s generated TAL table gives each name in C3 a signature over these, and its gate holds the row that every C3 name has one | step 3 |
-| C5 | **The stored form.** The body under `sig-global-body` (`kernel.chiral:384`) holds each `Bits` application as a saturated spine `(t-app … (t-app (t-prim "<name>") a1) … an)`, `n` the arity C4 gives. A conversion's literal width argument is gone, so `(zext 64 x)` stores one operand. `term->ncore` makes the head `nc-prim "<name>"` (`compile-front.chiral:149`), and no erased position is dropped, since `emap-get` finds no entry for a resolved name (`:131`, `:159-160`). A name with a space has no source spelling (`lib/surface/sexp.chiral:74-78`) | steps 1, 3 |
+| C5 | **The stored form.** The body under `sig-global-body` (`kernel.chiral:384`) holds each `Bits` application as a saturated spine `(t-app … (t-app (t-prim "<name>") a1) … an)`, `n` the arity C4 gives. A conversion's literal width argument is gone, so `(zext 64 x)` stores one operand. `term->ncore` makes the head `nc-prim "<name>"` (`compile-front.chiral:149`), and no erased position is dropped, since `emap-get` finds no entry for a resolved name (`:131`, `:159-160`). The other readers of a stored body read a `t-prim` name as an opaque string: the totality check (`lib/typing/totality-check.chiral:91`), `build-sigv` (`lib/lowering/upper/closconv-driver.chiral:92`) and `find-con-global` (`lib/lowering/upper/specialize-singleton.chiral:90`). A name with a space has no source spelling (`lib/surface/sexp.chiral:74-78`) | steps 1, 3 |
 | C6 | **Unchanged names.** An application of a shared name to `I64` operands, and a bare shared name, reach the seam under the bare name as today. Every bare name that reaches the seam is an `I64` extern | step 3 |
 | C7 | **The count.** The second operand of a resolved shift or rotate is an `I64` term mentioning no binder of its def and checked at the pure seat. A literal count is in `[0, w)`. A closed non-literal count takes any `I64` value, negative and at or past `w` included, and its meaning is K66 decision 5's (`docs/arcs/parts/crypto-primitives-K66.md:238`), which `E247`'s decisions 7 and 9 lower (`K71.md:350`, `:352`) | step 3 |
 | C8 | **The views and the narrowing entry.** `bits->i64` and `i64->bits` are admitted at 64 alone and refused `jg-bits-conv` at any other width, so a word reaches a narrower width only through `trunc`, the entry `E247`'s R1 assumes (`K71.md:347`) | step 4 |
 | C9 | **An extern naming `Bits`.** Load admits an extern whose type names an admitted `(Bits w)`: `load-extern` requires a universe and passes the type to `E204`'s honesty check and `E159`'s linear-result rule (`lib/module/loader.chiral:464-491`), none of which reads a `Bits` type, and `t-bits` infers `Type 0`. An extern naming an unadmitted width is refused at load, `jg-bits-width`, so `Bits 32` in an extern is refused at load until C2's edit. After it, `E247` refuses that extern where its signature lowers (`lib/lowering/compile-back.chiral:140-141`, `K71.md:347`), a lowering rule in the refusal table below, owned and gated by `E247`. At 64 no refusal applies | steps 2, 3 |
 | C10 | **A view of a literal.** `(i64->bits <lit>)` stores as `(t-app (t-prim "i64->bits 64") (t-lit-i v))`, the form `E247`'s decision 12 lowers to a typed constant (`K71.md:355`) | step 3 |
-| C11 | **The run rows.** K66's run rows (`K66.md:286-292`) are `E247`'s gate's at width 64, beside its rows at 32 (`K71.md:433-447`). Three of K66's mutants are red only there: conv ignoring the width (a mixed-width row at 32), `rotl` and `rotr` swapped (offset 1), and `i64->bits` read as sign extension below 64. One more is E245's and red only there: the elaboration dropped, so a body stores its bare names (any run row) | §4 |
+| C11 | **The run rows.** K66's run rows (`K66.md:286-292`) are `E247`'s gate's at width 64, beside its rows at 32 (`K71.md:433-447`). Three of K66's mutants are red only there: conv ignoring the width (a mixed-width row at 32), `rotl` and `rotr` swapped (offset 1), and `i64->bits` read as sign extension below 64. C8's 64-only clause on the views is reachable only with a second width, so its mutant, the views admitted at any width, is red only there too, at `bits->i64` applied to a `Bits 32` refused. E245's own row on the stored name, R15, reads the skip that lowering prints today; `E247`'s lowering makes R15 compile, so `E247`'s build retires it, and its mutant ME, the elaboration dropped, is then red at any run row | §4 |
 | C12 | **The fixpoint premise.** No compiler def holds a `Bits` application or type, so no compiler def's stored body changes, which `E247`'s decision 20 rests on (`K71.md:363`) | steps 1 to 4 |
 
 ### The refusal set
@@ -158,10 +178,12 @@ Each row is a point `E247`'s SPEC meets or cites.
 | R8 | a literal count of 64 or of −1 | the `Bits` rule | `jg-bits-count-range`, "literal shift or rotate count outside [0, width)" | E245 |
 | R9 | a closed count applying a crossing, `(bget (read 0 8) 0)`, in a `=>` body | the count checked at `seat-none` | `effectful application at a pure seat (use => not ->)` (`lib/typing/diag.chiral:470`) | E245 |
 | R10 | `rotl` as a value; `(rotl x)` | `infer-prim`, both | `jg-bits-unapplied`, "a Bits operation applied to fewer operands than it takes" | E245 |
-| R11 | `(zext 64 x)` and `(sext 64 x)` at `x : (Bits 64)`; `(trunc 16 x)` | the `Bits` rule | `jg-bits-conv`, "no Bits conversion between these widths"; `jg-bits-width` for 16 | E245 |
+| R11 | `(zext 64 x)`, `(sext 64 x)` and `(trunc 64 x)` at `x : (Bits 64)`; `(trunc 16 x)` | the `Bits` rule | `jg-bits-conv`, "no Bits conversion between these widths"; `jg-bits-width` for 16 | E245 |
 | R12 | `(bits->i64 i)` at `i : I64` | the `Bits` rule | `type mismatch` | E245 |
 | R13 | `(shl b)`, a shared name partly applied to `(Bits 64)` | the `I64` path | `type mismatch` | E245 |
-| L1 | a `case` of type `(Bits 64)` as the first operand of `bxor` | the `I64` path (the shared-name limit) | `type mismatch` | E245, FLAG F3 |
+| R14 | `(rotl i 1)` and `(bnot i)` at `i : I64`, a Bits-only operation whose first operand is no `Bits` type | the `Bits` rule, the want quoted as `(Bits w0)`, `w0` the first entry of `bits-widths` | `type mismatch` | E245 |
+| R15 | `(def f (-> I64 I64) (lam (x) (bits->i64 (i64->bits x))))`, which `compile-main` calls | the compile, at lowering's skip: the blame chain names the skipped prim (measured at audit on an unlowerable extern: *"compile-main <- f: extern does not lower: zork"*) | `extern does not lower: bits->i64 64`, the stored resolved name | E245 until `E247`'s lowering, which retires it (C11) |
+| L1 | a `case` and a `let` of type `(Bits 64)`, each as the first operand of `bxor` | the `I64` path (the shared-name limit) | `type mismatch` | E245, FLAG F3 |
 | X1 | an extern whose type names `Bits 32`, once 32 is admitted | `nprims->table` (`lib/lowering/compile-back.chiral:140-141`) | `E247`'s named reason | `E247`, a lowering rule (C9) |
 
 ### Prior art
@@ -172,12 +194,12 @@ words by size alone (JASMINCCS:1320, :3858, FD-49 at `:1030`), which the
 design reads as one operation set across widths (`K66.md:218-222`). Whether a
 published language shares an operation's name between a sized word and an
 unbounded integer, F2's question, is unpinned. For the
-carrier the authority is in-tree: FD-25 and `records/author-calls.md:85`. How a
+carrier the precedent is in-tree: FD-25 and `records/author-calls.md:85`, on another subject (§2). How a
 checker records a type-directed operator resolution, an elaborated output term
 or a side table keyed by node, is unpinned: queries over `records/findings.md`
 for `operator resolution` (0), `typeck` (1, unrelated), `side table` (1,
 unrelated) and `elaborat` (6, none on resolution) found no row. It is owed
-research (§5); the step rests on the ruling and cites no outside system.
+research (§5); the step rests on the principle that ruling applied and cites no outside system.
 
 - **Constraints carried into §3:** step 1 retypes the judgment before any
   `Bits` arm lands; `t-bits`, `c-bits` and `v-bits` in three files with an arm
@@ -206,13 +228,19 @@ sizes and the first differing char. Each step's gate rows land in its commit.
   `lib/module/loader.chiral:394`, `:401`, `:422`, `:440`, `:480`, `:525`,
   `:536`; `lib/surface/parse.chiral:809`; `lib/typing/kernel-core.chiral:59`.
   The replacement strings at `tools/test/mutant.sh:282`, `:287` and
-  `tools/test/linear-mint.sh:491`, `:500`.
+  `tools/test/linear-mint.sh:491`, `:500`. Outside the suite,
+  `tools/test/samples/e170_infer_arms.prog`'s 26 lines matching `tc-ok` or
+  `ck-ok` (20 and 6), so the fixture keeps its compile outcome, as `E171`'s
+  SPEC kept it (`docs/elements/specs/E171-membrane-enforced-at-call-seam-SPEC.md:51`);
+  no gate compiles it, so the step checks it by hand once, `bin/chirality check`
+  on the new binary.
 - **Change:** `(tc-ok ty use el)` and `(ck-ok use el)`, `el : (Maybe Term)`,
   `none` when the term elaborates to itself. A node is rebuilt only where a
-  child answers `(some t)`: an application in `infer-app2` (`:896-911`), `let`
+  child answers `(some t)`: an application in `infer-app2` (`:896-911`), with
+  the head's `el` threaded in from `infer-app` (`:891-895`), `let`
   in `infer-let3` and `check-let3`, `the`, `lam` in `check-body` (`:958-963`),
-  `case` through `case-branches` (each arm's `el` threaded in `CaseSt`) and
-  `case-with-default`, and a constructor's arguments through
+  `case` through its scrutinee and `case-branches` (each arm's `el` threaded in
+  `CaseSt`) and `case-with-default`, and a constructor's arguments through
   `check-con-args`. A type position answers `none`: `infer-pi`, `check-tcon`,
   `check-refine` and an annotation's type. `strip-binder` and `close-binder`
   keep their usage role and answer `none`. `load-def` stores the elaborated
@@ -221,9 +249,16 @@ sizes and the first differing char. Each step's gate rows land in its commit.
   gains a `(why Reason)` (`tools/test/diag.sh:286-288`). The four gate
   replacements gain the field, `(ck-ok (drop-last u) none)` and its sibling,
   so each mutant still builds and is convicted.
-- **Build:** the cycle above, `C1 == C2`. The self-build of the 904,072-byte
-  blob is timed three times and its `VmHWM` sampled, against 0.845 to 0.882 s
-  and 428,220 kB (§2); a rise past 10% in either stops the step as a finding.
+- **Build:** the cycle above, `C1 == C2`. Then the cost: the tracked
+  `bin/chirality-bin` and `C1` each compile the new blob five times,
+  interleaved in one session, each run timed by wall clock with `VmHWM`
+  polled at one fixed interval; the step stops as a finding when `C1`'s median
+  exceeds the tracked binary's by more than 10% in time or in `VmHWM`. Both
+  sides read one input by one method, so the figures in §2, taken by another
+  poll, are context and are compared with nothing. The 10% is a tripwire with
+  no settled bar under it: crossing it reports the medians and decides
+  nothing. Each `tc-ok` and `ck-ok` cell gains one field, so the self-build
+  allocates no rebuilt term and a slightly larger cell per judgment.
   The suite is the gate: every phase reads as it did, since every verdict and
   every stored body is unchanged.
 - **Size:** L, about 120 lines changed, none of them adding behaviour.
@@ -236,7 +271,11 @@ sizes and the first differing char. Each step's gate rows land in its commit.
   `bits-admitted?`; `lib/typing/diag.chiral` `Judg` and `dg-judg-msg`;
   `lib/lowering/upper/closconv.chiral` beside `:79`, `:158`, `:244`;
   `lib/lowering/upper/closconv-driver.chiral` beside `:55`;
-  `lib/surface/pretty.chiral` beside `:128` and `:306`.
+  `lib/surface/pretty.chiral` beside `:128` and `:306`. Tests:
+  `tools/test/pretty.sh` G1 (`:159-175`) and its fixture
+  `tools/test/samples/e181_pretty.prog`; outside the suite,
+  `tools/test/samples/e170_infer_arms.prog`'s `ia-tag` (`:153`), `ia-tsame?`
+  (`:573`), its family and its counts of sixteen (`:300`, `:635`, `:639`).
 - **Change:** C1 and C2. `elab-app` reads head `Bits` with one `c-lit-i w`
   argument as `(c-bits w)` and refuses every other shape with R6's message.
   `(t-bits w)` evaluates to `(v-bits w)`; two `v-bits` convert iff their widths
@@ -244,8 +283,12 @@ sizes and the first differing char. Each step's gate rows land in its commit.
   `bits-admitted? w` and `jg-bits-width` otherwise; `sc-at` and `term->core`
   carry it; the printer writes `(Bits w)`, which re-elaborates to the same
   term. `jg-bits-width` goes on a new line after `(jg-pure-crossing)`
-  (`lib/typing/diag.chiral:111`). `tools/test/arity.sh:548` moves 38 to 39 and
-  `:571` 39 to 40. Phase 47 lands: `tools/test/bits.sh`, `prog/gate-bits.chiral`
+  (`lib/typing/diag.chiral:111`). `tools/test/arity.sh:548-549` moves 38 to 39
+  and `:571-572` 39 to 40. G1 gains the seventeenth former, `(t-bits 64)`
+  printing `(Bits 64)` byte-exact, and its header's "sixteen" reads seventeen.
+  The `e170` fixture's family gains `(t-bits 64)`, its two exhaustive cases an
+  arm each, and its sixteens read seventeen; the step checks it by hand once,
+  as step 1 does. Phase 47 lands: `tools/test/bits.sh`, `prog/gate-bits.chiral`
   and the fixtures under `tools/test/samples/e245/`, and the line
   `run_phase 47 "the Bits n family typed at the width (E245)"   bits.sh` after
   `tools/test/run-tests.sh:401`, which this run does not write. 47 is the first
@@ -269,16 +312,22 @@ sizes and the first differing char. Each step's gate rows land in its commit.
     type as a `Term`. `infer-prim` looks a name up in `sig-prims` first, then in
     `bits-resolved`, and refuses a bare Bits-only name `jg-bits-unapplied`
     (R10).
-  - **The spine hook.** `infer-app` reads the application's spine. A head
-    `t-prim` naming a Bits-only operation takes the `Bits` rule when the spine
-    holds its arity; a shorter spine takes today's path, where `infer-prim`
-    refuses the bare head, the one site of `jg-bits-unapplied`; operands past
-    the arity apply to the result through `infer-app2`. A head naming a shared
-    operation takes the dispatch of §2's shared names. A head naming a resolved
-    name takes the `Bits` rule at that name's width, so an elaborated body
-    checks again to itself. Every other head takes today's path, unchanged.
+  - **The spine hook.** `infer-app` walks `f` to the application's head, and
+    reads the spine only when the head is a `t-prim` this hook names. A head
+    naming a `Bits` operation that `sig-prims` does not bind takes the `Bits`
+    rule when the spine holds its arity; a shorter spine takes today's path,
+    where `infer-prim` refuses the bare head, the one site of
+    `jg-bits-unapplied`; operands past the arity apply to the result through
+    `infer-app2`. A head naming a `Bits` operation that `sig-prims` binds
+    takes the dispatch of §2's shared names, so the shared set is read off the
+    signature, the six today. A head naming a resolved name takes the `Bits`
+    rule at that name's width, so an elaborated body checks again to itself.
+    Every other head takes today's path, unchanged.
   - **The `Bits` rule.** The width is the first operand's `v-bits w`, read by
-    one `infer`, or 64 for `i64->bits`. A second `Bits` operand is checked at
+    one `infer`, or 64 for `i64->bits`, whose operand is checked against
+    `I64`. A first operand of any other type is refused `type mismatch`, its
+    want quoted as `(Bits w0)`, `w0` the first entry of `bits-widths` (R14;
+    R12 is its view case). A second `Bits` operand is checked at
     `(v-bits w)`. A shift or rotate count `k` is refused `jg-bits-open-count`
     when `(ub-at (ctx-len c) 0 k)` holds (R7), `jg-bits-count-range` when
     `unann-lit k` (`kernel.chiral:1440-1441`) gives a value outside `[0, w)`
@@ -288,10 +337,13 @@ sizes and the first differing char. Each step's gate rows land in its commit.
   - **The names.** `base-senv`'s prims list gains the fifteen Bits-only names
     (`lib/surface/parse.chiral:452`). `jg-bits-unapplied`,
     `jg-bits-open-count` and `jg-bits-count-range` join `jg-bits-width`'s line;
-    `tools/test/arity.sh:548` moves to 42 and `:571` to 43.
-- **Rows:** R3, R4, R7 to R10, R12, R13, L1, A1 to A6. **Mutants:** MO,
-  MS, MR, MP, MI, MD1, MD2.
-- **Build:** the cycle, `C1 == C2`.
+    `tools/test/arity.sh:548-549` moves to 42 and `:571-572` to 43.
+- **Rows:** R3, R4, R7 to R10, R12 to R15, L1, A1 to A6. **Mutants:** MO,
+  MS, MR, MP, MI, MD1, MD2, ME. R15 is the first row that reads the stored
+  name, so it lands here, where steps 1 and 3 together produce it.
+- **Build:** the cycle, `C1 == C2`. The head walk runs at every application,
+  so step 1's cost measurement runs again, `C1` against step 2's promoted
+  binary, with the same tripwire.
 - **Size:** L, about 130 kernel lines, 6 in `diag.chiral`, 2 in
   `parse.chiral`, and the gate's next 250.
 
@@ -299,15 +351,18 @@ sizes and the first differing char. Each step's gate rows land in its commit.
 - **Target:** `lib/typing/kernel.chiral`, the `Bits` rule and `bits-resolved`;
   `lib/typing/diag.chiral`.
 - **Change:** `(zext t x)`, `(sext t x)` and `(trunc t x)` take an integer
-  literal target `t` and a `Bits` operand at `s`. `t` outside the set is
-  refused `jg-bits-width`; `zext` and `sext` with `t <= s`, and `trunc` with
-  `t >= s`, are refused `jg-bits-conv`. The answer is `(v-bits t)` and the spine
-  rebuilt as `(t-app (t-prim "<op> <s> <t>") x)`, the literal dropped (C5).
-  `bits-resolved` generates the conversion names over admitted pairs, none at
-  64 alone, so every conversion is refused until C2's edit, decision 6's *"at
+  literal target `t` and a `Bits` operand at `s`. `t` failing
+  `bits-admitted?` is refused `jg-bits-width`; `zext` and `sext` with
+  `t <= s`, and `trunc` with `t >= s`, are refused `jg-bits-conv`. The answer
+  is `(v-bits t)` and the spine rebuilt as `(t-app (t-prim "<op> <s> <t>") x)`,
+  the literal dropped (C5); it is built from the two widths and looks nothing
+  up. `bits-resolved` generates the conversion names over admitted pairs, none
+  at 64 alone, and at 64 alone every admitted target equals its source, so the
+  direction clauses refuse every conversion until C2's edit, decision 6's *"at
   one width every instance is refused or the identity"* (`K66.md:239`). The
-  views refuse a width other than 64 `jg-bits-conv` (C8). `jg-bits-conv` joins
-  the line; `arity.sh:548` moves to 43 and `:571` to 44.
+  views refuse a width other than 64 `jg-bits-conv` (C8), a clause no row
+  reaches until a second width is admitted (C11). `jg-bits-conv` joins the
+  line; `arity.sh:548-549` moves to 43 and `:571-572` to 44.
 - **Rows:** R11. **Mutant:** MC.
 - **Build:** the cycle, `C1 == C2`.
 - **Size:** S, about 30 kernel lines.
@@ -351,40 +406,47 @@ and pins its whole red set; an empty red set reads red as a survivor
 (`prog/gate-shamir.chiral:649`). No row uses width 32, so `E247`'s C2 edit moves
 no row of this phase.
 
-**Rows.** R1 to R13 and L1 refuse as §2's table prints. Acceptance rows each
-compile with exit 0, their `Bits` defs uncalled:
+**Rows.** R1 to R15 and L1 fail as §2's table prints, R15 at the compile's
+skip and every other at load. Acceptance rows each compile with exit 0, their
+`Bits` defs uncalled:
 
 | # | accepted |
 |---|---|
 | A0 | `(def id64 (-> (Bits 64) (Bits 64)) (lam (x) x))` |
 | A1 | one def per operation at `(Bits 64)`: the sixteen of C3 with literal counts 0, 1 and 63, `i64->bits` of a literal and of a parameter, `bits->i64` |
 | A2 | `(rotl x (rho-off 1 2))`, the fixture importing `crypto/keccak-p` (`lib/crypto/keccak-p.chiral:31`): a closed pure count |
-| A3 | closed non-literal counts `(- 0 1)` and `(+ 32 32)` |
+| A3 | closed non-literal counts `(- 0 1)` and `(+ 32 32)`, each at `shl` and at `rotl` |
 | A4 | a run row: `compile-main` returns `(+ (bxor 6 3) (+ (band 12 10) (shl 1 2)))`, 17, on `I64`, so the shared names keep their `I64` path through the dispatch |
-| A5 | a `Bits` value through `let` from a global `(def K (Bits 64) (i64->bits 7))`, through a `case` on a record of two `(Bits 64)` fields, through a `lam` passed to a def of type `(-> (-> (Bits 64) (Bits 64)) (Bits 64) (Bits 64))`, and as a constructor argument |
+| A5 | a `Bits` value through `let` from a global `(def K (Bits 64) (i64->bits 7))`, through a `case` on a record of two `(Bits 64)` fields, through a `lam` passed to a def of type `(-> (-> (Bits 64) (Bits 64)) (Bits 64) (Bits 64))`, and as a constructor argument, applying no shared operation |
 | A6 | `(extern bx (-> (Bits 64) (Bits 64)))` loads, unused (C9) |
 
 **Mutants**, each a one-edit compiler:
 
-| # | the edit | convicting row |
-|---|---|---|
-| MW | `bits-admitted?` answers true | R5 |
-| MB | `elab-app` reads `Bits` with any argument as width 64 | R6 |
-| MO | the closed clause dropped | R7 |
-| MS | the count checked at the ambient seat in place of `seat-none` | R9 |
-| MR | the literal-range clause dropped | R8 |
-| MP | a `Bits` rule's second operand checked at `I64` | R4, A1 |
-| MI | `infer-prim` types a bare Bits-only name from `bits-resolved` at 64 | R10 |
-| MD1 | the shared dispatch off, every shared name on its `I64` path | A1 |
-| MD2 | the shared dispatch always takes the `Bits` rule | A4 |
-| MC | the conversion direction clauses dropped | R11 |
+| # | the edit | aimed row | the red set the gate pins, read from the rules above |
+|---|---|---|---|
+| MW | `bits-admitted?` answers true | R5 | R5; R11 from step 4 (`(trunc 16 x)` passes the width clause and is accepted) |
+| MB | `elab-app` reads `Bits` with any argument as width 64 | R6 | R5, R6 |
+| MO | the closed clause dropped | R7 | R7 |
+| MS | the count checked at the ambient seat in place of `seat-none` | R9 | R9 |
+| MR | the literal-range clause dropped | R8 | R8 |
+| MP | a `Bits` rule's second operand checked at `I64` | R4 | R4, A1 |
+| MI | `infer-prim` types a bare Bits-only name from `bits-resolved` at 64 | R10 | R10 |
+| MD1 | the shared dispatch off, every shared name on its `I64` path | A1 | A1, A3 |
+| MD2 | the shared dispatch always takes the `Bits` rule | A4 | A4, L1 (R3 stays `ok`: R14's refusal prints its needle) |
+| MC | the conversion direction clauses dropped | R11 | R11 |
+| ME | `load-def` stores `bodyt` in place of the elaborated body | R15 | R15 |
 
-Four mutants need a lowering or a second width and are `E247`'s (C11).
+A set is pinned on the step that lands its mutant and moves as later steps
+add rows. A measured set that differs from this column is a finding reported
+with both sets, and the column changes only with its reason written beside it.
+Four mutants need a lowering or a second width and are `E247`'s, and so is
+C8's views clause (C11).
 
 - **Baseline:** no `tools/test/bits.sh`; the last registered phase is 45 and
   46 is uncommitted (`tools/test/run-tests.sh:400-401`).
 - **Expected:** after step 2 phase 47 prints R1, R2, R5, R6 and A0 `ok` with MW
-  and MB red; after step 4 every row `ok` and every mutant red at its set.
+  red at R5 and MB at R5 and R6; after step 4 every row `ok` and every mutant
+  red at its set.
 - **Named phase:** 47, "the Bits n family typed at the width (E245)",
   `bits.sh`.
 - **Done when:** `prog/gate-bits.chiral`'s `gj-tally` exits 0 through
@@ -410,13 +472,19 @@ Four mutants need a lowering or a second width and are `E247`'s (C11).
     32 (`docs/arcs/parts/crypto-primitives-K24.md:334-338`) and pass R7 and R8
     once C2's edit admits 32.
   - `K71`'s sentence at `docs/arcs/parts/crypto-primitives-K71.md:282-283`
-    (FLAG F1).
+    (FLAG F1), and a `revisit` of `K71` against the trigger that the kernel
+    returns no term.
+  - `E247`'s SPEC: its resolved-name parse reads a conversion's two widths
+    (C3), so `K71`'s `(op-bits BitsOp BitsW)` (`K71.md:410`) carries a
+    conversion's second width (FLAG F4); its gate retires R15 when its
+    lowering lands and holds ME's conviction at a run row, and holds C8's
+    views clause at `Bits 32` (C11).
 - **Needed and unrostered:**
 
   | need | why | where it would sit |
   |---|---|---|
-  | how published checkers record a type-directed operator resolution, an elaborated output term as here or a side table keyed by node, and whether they share an operator's name between a sized word and an unbounded integer | §2's prior art; step 1 rests on `records/author-calls.md:85` and F2 on no outside system | `research`, an `FD` row |
-  | an author-call row for the shared names | the tree's first name serving two type families (FLAG F2) | `records/author-calls.md`, a new row at the end |
+  | how published checkers record a type-directed operator resolution, an elaborated output term as here or a side table keyed by node, and whether they share an operator's name between a sized word and an unbounded integer | §2's prior art; step 1 rests on the principle `records/author-calls.md:85` applies, and F2 on no outside system | `research`, an `FD` row |
+  | the shared names, ruled | the tree's first name serving two type families (FLAG F2); opened as `records/author-calls.md:737`, `unreviewed` | the author, or a `reconcile` run once the research row above lands |
   | `K71` decision 2 read against C3's two-width conversion names | `K71.md:345` spells one width (FLAG F4) | `E247`'s SPEC, or a `revisit` of `K71` |
 
 - **Follow-on:** `E247`, whose build follows step 4; `E205` steps 2 to 5 and
@@ -442,8 +510,8 @@ Four mutants need a lowering or a second width and are `E247`'s (C11).
   `I64` compares carry a suffix (`:64-66`). Whether published languages share
   such a name is unpinned (§5). The alternative is six distinct names, which
   changes decision 6's spelling. For the author's veto.*
-- **F3.** *Under F2, a shared operation whose first operand is a `let`, `case`
-  or constructor of `Bits` type is refused "type mismatch" until annotated (L1),
+- **F3.** *Under F2, a shared operation whose first operand is a `let` or
+  `case` of `Bits` type is refused "type mismatch" until annotated (L1),
   the price of leaving every `I64` verdict exact without checking an operand
   twice.*
 - **F4.** *A conversion's resolved name carries both widths, `"zext 32 64"`,
@@ -451,4 +519,91 @@ Four mutants need a lowering or a second width and are `E247`'s (C11).
   conversion only while two widths are admitted; with `K51`'s 8 it would not.*
 
 **Next step.** `pipeline-audit` at SPEC level on this file, then `E247`'s SPEC,
-which cites §2's carrier rows C1 to C12.
+which cites §2's carrier rows C1 to C12. ⚑ Run 2026-10-14, §6.
+
+## 6. SPEC audit, 2026-10-14
+
+`pipeline-audit` at SPEC level, read at `536f6f8`, from
+`python3 tools/pack/pack.py E245 --audit spec` and the live files it names.
+Probes and measurements ran in the session's scratch directory; no `lib/` was
+mutated, so no build ran.
+
+**Verdict, per step.** Step 1: PASS. Step 2: PASS. Step 3: BLOCKED on
+`records/author-calls.md:737`, `unreviewed`. Step 4: PASS; its text holds
+under either answer to `:737`, and it extends step 3's `Bits` rule, so its
+build follows step 3's. Step 5 waits on `surface-syntax/SY6` as written. The
+file as a whole is BLOCKED, so `--mark audited` does not run.
+
+**F1, the judgment returns the term.** `:85`'s subject is `E184`'s three
+lowering producers and its words do not reach the kernel; §2 claimed it ruled
+this fork and now says it ruled the same fork on another subject. Its reasons
+reach it: the regularity test as the row reads it, and FD-25's two published
+walks that disagree, refuse way 2. A fourth way, a side table keyed by node,
+was missing; it costs step 1's sites and adds a second copy of the walk order,
+so it is dominated. Way 3 is refused by `K71`'s audited call, whose premise
+that the kernel half "saves nothing" is false; the call stands on its two
+other costs and the same principle, and `K71` owes a `revisit` against that
+trigger, a pipeline stage and no author call. Every consumer of the result
+types was counted: the 63 kernel lines and 9 outside it that §3 names, the
+four replacement strings, which are the right lines, and one more,
+`tools/test/samples/e170_infer_arms.prog`, 26 lines, which no gate compiles;
+step 1 and step 2 now name it. No gate needle sits on a line step 1 rewrites.
+The stop line was unsound as written: three runs against figures from one
+poll, read against a build of a different blob by a different binary, and the
+audit's five runs read 0.869 to 0.933 s and 432,736 to 436,576 kB, above §2's
+`VmHWM`. It now compares medians of five, both binaries on one blob in one
+session, and the 10% decides nothing. Not blocking.
+
+**F2, the shared names.** Author-tier: decision 6's spelling is the session's
+(`:626` names the operations and spells none), and the precedent is unpinned.
+Under (b) step 3 changes: no dispatch, 21 names in `base-senv`, and R3, R13,
+L1, A4, MD1 and MD2 rewritten or gone. Steps 1, 2 and 4 read the same under
+both answers. The ruling also covers an extern that later binds a Bits name,
+such as an `I64` `rotl` from `emitted-speed/X8`: step 3 now reads the shared
+set off `sig-prims`, so under (a) such a name is shared by the same rule, and
+under (b) the ruling must say whether such an extern is refused.
+
+**F3.** The refusal is as stated for `let` and `case`, at the body or arm
+checked against `I64`, printed `type mismatch` (`lib/typing/diag.chiral:361`).
+A constructor never has a `Bits` type, so the FLAG and §2 drop it; L1 now
+holds a `let` beside its `case`. It stands with F2.
+
+**F4.** The SPEC's form is right. `K66`'s Shape B adds a width with *"no new
+operation names"* (`K66.md:195-196`), and one width names a conversion only
+while two are admitted. `E247`'s SPEC follows it: its name parse reads two
+widths for a conversion and its `(op-bits BitsOp BitsW)` carries the second.
+It is settled by `K66`, so it blocks no step.
+
+**The carrier contract.** C1 to C12 each name a line `E247`'s SPEC can cite,
+checked against `K71` §5 and §6. Fixed: C3's pair notation, which swapped its
+letters for `trunc`; C5 now names the stored body's three other readers; C11
+now holds C8's views clause, unreachable at 64 alone, and R15's retirement.
+
+**Phase 47.** Free: `run_phase` lines stop at 46, uncommitted; 34, 35, 39 and
+40 are claimed in `docs/`; nothing claims 47 or 48. The registration witness
+counts dispatch lines when it runs (`prog/gate-registration.chiral:576-578`),
+so phase 47 moves no pin there. The `arity.sh` pins move at steps 2, 3 and 4
+and are named, now on both lines of each pin.
+
+**FIXES.** §1's `K71.md:348` to `:347-348`. §2: the `grep -rn Bits lib`
+claim (one comment matches); the audit's re-measurement; `kval-index?` and
+the `e170` fixture under the term sum; `load-extern`'s redeclare test and the
+shared set read off `sig-prims`; the needles, pins and G1 under the gates row;
+way 4 and `:85`'s scope; L1's scope. §3: step 1 names the `e170` fixture, the
+head's and the scrutinee's `el`, and the two-sided cost check; step 2 names G1,
+`tools/test/samples/e181_pretty.prog` and the `e170` fixture; step 3 reads the shared set off
+`sig-prims`, refuses a non-`Bits` first operand (R14), lands R15 and ME, and
+repeats the cost check; step 4's width clause calls `bits-admitted?` and its
+answer looks nothing up, so MC convicts. §2's refusal table gains `(trunc 64 x)`
+in R11, which convicts the `trunc` clause alone, and R14, R15. §4: each mutant's
+whole red set, ME, A3's operations, A5 applying no shared operation. §5: `:737`,
+the owed `K71` revisit and the edits owed to `E247`'s SPEC.
+
+**Prior art.** No new source. The SPEC's queries stand, and its research row
+is returned as owed: how published checkers record a type-directed resolution,
+and whether a language shares an operator's name between a sized word and an
+unbounded integer. F2 cannot be settled by principle until that row lands.
+
+**Next step.** The author rules `:737`, or a `reconcile` run takes it once the
+research row lands; a re-audit of step 3 follows. Steps 1 and 2 can build
+before it if the orchestrator sequences them so.
