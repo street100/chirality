@@ -351,3 +351,12 @@ row, so the file is created by the run that needed it. The precedent is
 - evidence: `prog/gate-user-refusal.chiral` `gur-pinned`, `gur-skip`; `tools/test/user-refusal.sh`; `lib/evidence/blob-owner.chiral` header; `lib/runtime/proc.chiral:196`; suite at `0713353`: 636 passed, 0 failed, 96 roots.
 - checked:  2026-10-08
 - element:  E219, built. Each disagreement is dated ⚑ in the SPEC step it touches. Still owed: E215's port key and `key-custody/KC17`'s key in `ur-allowed` and `ur-ports`, and LIM-28 (a neutral local holder, no owner). The SPEC §5 revisits of design `:137-138` (the owner rule), `:178-179` (the segment rule) and `:88` (the shared reader) stay owed to a `revisit` run.
+
+### CP-38 E205's check 9 lost its bit-indexed half, and no module mutant was left to it
+
+- state:    FIXED
+- claim:    The E205 SPEC gave check 9's bit-indexed form to `crypto-primitives/K15` and named this module the plain form K15 compared it against (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:236`, `:291-292`).
+- measured: **2026-10-14.** The artifact moved. `records/author-calls.md:702` rules the bit-indexed form unbuilt under `docs/definitions/testing-floors.md` Rule 2 (`:115-124`) and closes K15 on checks 1 to 8 and 10. Each module mutant the arc names (`docs/arcs/crypto-primitives-arc.md:1018-1078`) is red at its own check among 1 to 8 and 10. Check 9's two (`:1070`) are representation mutants, and K15's agreement mutants (`docs/arcs/parts/crypto-primitives-K15.md:213-217`) are red at checks 1 and 4 or are mutants of the instrument or the reference. The form's one extra reach was the fixed samples (`K15.md:155-156`), which check 7 runs through test-side inverses. No survivor, so no rank-2 row is added at E205; the ruling's survivors are K56's. Nothing was run: steps 2 to 5 are unbuilt, so the mutants of checks 2 to 10 cannot run yet.
+- evidence: `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:42`, `:236`, `:291-292`, `:313-314`; `records/author-calls.md:702`, `:707`; `docs/arcs/crypto-primitives-arc.md:1018-1078`, `:216`; `docs/arcs/parts/crypto-primitives-K15.md:141-160`, `:213-217`; `docs/definitions/testing-floors.md:115-124`, `:287`, `:322-370`.
+- checked:  2026-10-14
+- element:  E205, step 1 of 5 built. K15 closes into E205. Owed: K15's design revisit (`:702`'s "Owed"); the arc's check 9, requirement 3 and K14 text; Q2 (`records/author-calls.md:674`), which check 7's sample reach waits on.

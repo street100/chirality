@@ -4,7 +4,7 @@ slug: keccak-p-1600-nr-five
 title: **Keccak-p[1600, nr] as five step primitives and the round over them**
 design: arcs/parts/crypto-primitives-K2.md
 status: audited
-updated: 2026-10-03
+updated: 2026-10-14
 ---
 
 # E205 SPEC: **Keccak-p[1600, nr] as five step primitives and the round over them**
@@ -39,7 +39,7 @@ LFSR bits, with their gate rows.
   `records/lenses/limits.md` LIM-24 names.
 - **Non-goals:** the byte-wide form (`crypto-primitives/K51`), the state updated
   in place (`K52`), a narrow-word target (`K53`), the representation registry
-  (`K14`), the differential gate and its bit-indexed form (`K15`), the law gate
+  (`K14`), a second, bit-indexed form of the permutation (unbuilt, `records/author-calls.md:702`), the law gate
   (`K16`), the vector tier as declared data (`K24`), the allocation cost the
   design measured (`K20`), a fused round (a composition owing a proof of
   equality under `records/author-calls.md:621`), the secrecy label and grades
@@ -233,7 +233,7 @@ This element runs eight of them whole and one in part.
 | 6, θ (`:1048`) | yes | 3 | one column's parity in place of two; the second column read at `z`; a constant added after θ |
 | 7, the inverse round trip (`:1054`) | yes, inverses test-side | 5 | ρ⁻¹ rotating the forward way; the constants in forward order |
 | 8, symmetry without ι (`:1060`) | yes | 4 | χ applied differently at one slice; a round differing from the next by more than ι |
-| 9, each representation (`:1066`) | no | none | the bit-indexed form is `crypto-primitives/K15`'s (`docs/arcs/crypto-primitives-arc.md:216`), and every other form is `K14`'s or `K51`'s. This module is the plain form those compare against |
+| 9, each representation (`:1066`) | no | none | each representation is `K14`'s or `K51`'s and is compared in its own gate against this module, the plain form; check 9's two mutants (`:1070`) are mutants of a representation and land there. No bit-indexed form is built (`records/author-calls.md:702`), and no module mutant is left to it: each mutant in rows 1 to 8 and 10 is red at its own row, and the agreement mutants `crypto-primitives/K15` named are red at checks 1 and 4 or are mutants of its instrument (`docs/arcs/parts/crypto-primitives-K15.md:213-217`). No survivor remains, so the gate gains no rank-2 row. ⚑ 2026-10-14, CP-38: this cell gave the bit-indexed form to `crypto-primitives/K15` (`docs/arcs/crypto-primitives-arc.md:216`); `:702` closes K15 on checks 1 to 8 and 10 |
 | 10, the 12-round member (`:1072`) | (a) and (b) | 4 | the member on rounds 0 to 11's constants; the member run as the first twelve rounds |
 
 Check 10(c) runs TurboSHAKE128's vectors, which put the member inside a sponge,
@@ -288,8 +288,8 @@ waits on it, and the module's grade placement stays owed (`docs/arcs/parts/crypt
 - The `Bits n` family, its rotate, byte order and `I64` views: owed by
   `records/author-calls.md:626`, with no roster row in any arc. Steps 2 to 5 wait
   on it.
-- Check 9: `crypto-primitives/K15` for the bit-indexed form, `K14` and `K51` for
-  their representations.
+- Check 9: `K14` and `K51` for their representations, each against this module. No bit-indexed form is built (`records/author-calls.md:702`). ⚑ 2026-10-14, CP-38: this line gave that form to `crypto-primitives/K15`, which closes on this gate.
+  That form's one reach past checks 1 to 8 and 10 was the fixed samples (`docs/arcs/parts/crypto-primitives-K15.md:155-156`). Check 7 runs the same samples through test-side inverses the module does not compute, and checks 2 to 6 fix each step on its own domain (`docs/arcs/crypto-primitives-arc.md:1024-1052`), so a mutant passing them and check 1 is right at every row value, position, unit state, constant and step order, and wrong only on some whole state, which takes a step made nonlinear or non-local. A comparison on samples meets that mutant only by hitting it, which is LIM-24's limit. Check 7 waits on Q2 (`records/author-calls.md:674`); while it is unrun the samples go unread, and no named mutant survives.
 - Check 10(c) and the four hash and XOF answer files: the sponge module
   `crypto-primitives/K4` carries hash and XOF at 24 rounds. TurboSHAKE runs the
   12-round member inside a sponge, and no roster cell names a 12-round sponge;
@@ -310,8 +310,8 @@ round count at quantity 0 with the first round derived at build, which
 `records/author-calls.md:671` replaced. What a shift by the full width ought
 to mean stays open as `C34`.
 
-**Follow-on:** the `Bits n` family's roster rows; `crypto-primitives/K15`,
-`K16`, `K24`, `K4`, `K19`.
+**Follow-on:** the `Bits n` family's roster rows; `K24`, `K4`, `K19`. `K15` and `K16` close into this gate. The judge's native rewrite on E208's floor (`docs/arcs/parts/enforcement-N10.md:215-226`) takes §4's rows 1 to 8 and 10, and adds no row for check 9 here.
+`K14`'s admission rows for a representation compare against this module's dumps, and land with the form.
 
 **Related:** [[arcs/crypto-primitives-arc]], [[arcs/parts/crypto-primitives-K2]],
 [[translations/keccak-p]], [[definitions/working-discipline]],
