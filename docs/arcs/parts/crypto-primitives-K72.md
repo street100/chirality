@@ -54,16 +54,16 @@ forward steps written from KECCAKREF (§4, *The constructions*).
 | the forward steps θ, ρ, π, χ, ι, the round and the permutation over a 25-lane `St` | E205 steps 2 to 4 | DESIGNED | waits on E245, E247, E248 |
 | the fixture prints checks 2 to 6's records to a file through `gj-write-path`, which the judge reads after each run (PRB-118's route) | E205 SPEC `:136`; `lib/evidence/gate-judge.chiral:374` | DESIGNED | E205 step 1N onward |
 | the lane type `Bits 64` and its operations, decision 6's names (`bxor`, `band`, `bnot`, `rotl`, `rotr`, `bits->i64`, `i64->bits`), a rotate count closed and pure, a literal count in `[0, 64)` | `docs/arcs/parts/crypto-primitives-K66.md:236`, `:239`; `docs/decisions/decision-bits-op-names.md` §4 | DESIGNED (E245, E247) | E205, E248 |
-| `eq` at `Bits` collides with `Ord`'s constructor | `records/author-calls.md:739` | open | E245 step 3, row A1 |
+| `eq` at `Bits` collides with `Ord`'s constructor | `records/author-calls.md:739` | open ⚑ 2026-10-14, design audit: `dissolved` to (b3) at `83d56a3f`, before this design's commit; `Bits` keeps `eq` and `Ord`'s constructors become `less`, `equal`, `greater` (`docs/decisions/decision-ord-verdict-names.md`). Row 13 is unchanged: nothing here calls `eq` | E245 step 3, row A1 |
 | a hex literal for a `Bits 64` constant | E245 step 5, waiting on `surface-syntax/SY6` (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:370`) | DESIGNED | nothing yet |
 | KECCAKIV's lane-word lines and its `RC[..][0][0] = <hex16>` lines parsed to `Bits 64` | `docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:128-133` (step 2); `lib/evidence/pin-text.chiral:14-15` | DESIGNED | E205 checks 1, 5, 10 |
 | the judge floor: `gj-read-path`, `gj-run`, `gj-row`, `gj-tally`, `gj-write-path` | `lib/evidence/gate-judge.chiral:87`, `:154`, `:222`, `:237`, `:374` | IMPLEMENTED (E208, `docs/elements/ledger.md:479`) | every native judge |
 | a mutant judge built over a scratch `lib/` with one edit, `JB_LIB` | `tools/test/gate-judge.sh:90-98` | IMPLEMENTED | phase 41 |
 | a mutant judge's lines baked into a copy, never carrying `mode full`, so it runs a reduced row set and no mutant of its own | `tools/test/samples/e208_floor_judge.chiral:34-39` | IMPLEMENTED | phase 41 |
 | a judge's import closure holds no module defining what it judges | `docs/arcs/parts/enforcement-N10.md:222` | IMPLEMENTED | E208 |
-| a refusal of any non-judge importer of a module | `enforcement/N53`, `N54` (`docs/arcs/enforcement-arc.md:607-608`) | open | none |
+| a refusal of any non-judge importer of a module | `enforcement/N53`, `N54` (`docs/arcs/enforcement-arc.md:607-608`) | open ⚑ 2026-10-14, design audit: neither cell names this refusal. `:607` refuses a name its module neither defines nor imports and `:608` keeps a type's constructors in its module; `records/author-calls.md:674` is what owes the refusal *"with `enforcement/N53` and `N54` (UNS-55)"* | none |
 | a child holding a large stdout grows its judge past fork | `records/lenses/problems.md:1658` (PRB-118) | OPEN, owner none | E205, E244, E248 route by file |
-| an erased data-term index at a concrete constructor lowers | `docs/elements/ledger.md:496` (E243, `design`; steps 1 and 2 at `aff047bc`, `e81a2950`, in the promoted binary) | IMPLEMENTED in source, its gate owed | K55's O21 and O23 (`records/lenses/gaps.md:405`) |
+| an erased data-term index at a concrete constructor lowers | `docs/elements/ledger.md:496` (E243, `design`; steps 1 and 2 at `aff047bc`, `e81a2950`, in the promoted binary) | IMPLEMENTED in source, its gate owed ⚑ 2026-10-14, design audit: the ledger's rung is `design` and governs. Steps 1 and 2 are committed; the gate (`tools/test/peel-index.sh`, `tools/test/samples/e243/`, its `run-tests.sh` line) sits uncommitted in this working tree, another lane's work in flight. Fork A1 and §6 state the wait | K55's O21 and O23 (`records/lenses/gaps.md:405`) |
 | one binder as index and value at once over a two-member sum | `records/author-calls.md:671`, precedent `lib/protocol/grid.chiral:131` | ruled | E205 step 4 |
 
 **The probes.** Each is on the promoted binary.
@@ -107,7 +107,7 @@ read, and FD-60 records its licence as undeclared (`records/findings.md:1832`).
 The files were deleted from the run's scratch, and nothing below rests on them:
 each construction in §4 is derived from KECCAKREF or the thesis and checked
 against KECCAKREF's own route or check 2's table. Whether the read needs a
-record is the author's to say (§5, row 12).
+record is the author's to say (§5, row 12). ⚑ **2026-10-14, design audit.** "Derived from KECCAKREF or the thesis" is narrower than the truth for two constructions, and the record is owed. θ⁻¹'s object is KECCAKREF:507-536; C3's evaluation of it, `p⁻¹` as seven sparse factors, is stated in no paper this tree pins and rests on the algebra Fork C writes out in full. χ⁻¹'s leap is the thesis's; D1's fixed schedule from the guess `x = y`, six leaps in place of a data-dependent seed, is this design's, and D2's vanishing argument is what shows it correct. Each of the two is complete and checkable from this file alone, and the audit re-derived both on a model of its own (§7). A `records/crypto-primitives.md` row recording the read is owed, its text in §7.
 
 ## 3. The delta
 
@@ -212,7 +212,17 @@ to five lanes.
   from KECCAKREF's own route, `(1 + t¹⁹² + t¹⁹³)⁻¹ mod (1 + t³²⁰)` by extended
   Euclid mapped back through `t = x⁻²z`; `Q` has 170 of 320 terms and no
   constant term, so `1 + ȳQ` has 851 terms, of the order of b/2 as KECCAKREF:539 states;
-  and θ⁻¹ ∘ θ is the identity on all 1600 unit states.
+  and θ⁻¹ ∘ θ is the identity on all 1600 unit states. ⚑ 2026-10-14, design
+  audit, re-derived on the audit's own model: the exponent claim holds, and `p`'s
+  order is 192 = 2⁶ · 3, the 3 from the `GF(16)*` component, where
+  `1 + α + α⁴` lies in `GF(4)*` at `α` a fifth root of unity. So `p⁻¹` is also
+  `p¹⁹¹`, whose bits are 0 to 5 and 7: the factors at `k = 8` and `k = 9`,
+  `1 + x + x⁴` and `1 + x² + x³`, multiply to 1, and the seven factors are the
+  same. The six `z` factors carry `(x-shift, rotate)` terms `(1,0)(4,1)`,
+  `(2,0)(3,2)`, `(4,0)(1,4)`, `(3,0)(2,8)`, `(1,0)(4,16)`, `(2,0)(3,32)` beside
+  1; their product with `1 + x² + x³` equals `p⁹⁵⁹`; the count is 20 `bxor`
+  for the parity, 70 and 30 `rotl` for the factors, 5 and 5 for `(x + x⁴z)`,
+  25 for the broadcast, so 120 and 35; and each factor dropped alone turns L-θ red.
 
 ### Fork D: how χ⁻¹ is evaluated
 
@@ -224,6 +234,13 @@ The thesis's leap, written for Keccak's χ (KECCAKREF:200): from
   at `i = 0, 3, 1, 4, 2, 0`, each step `i − 2` round the odd cycle. Lane-wise
   over a plane: 6 `bnot`, 6 `band` and 6 `bxor`, 90 operations per call against
   χ's 75. Sequential within a plane, as the thesis says, and no rotate.
+  ⚑ 2026-10-14, design audit: the thesis seeds at a data-dependent position
+  (its §6.6.2, a seed where `y_{i+1} = 1`); the fixed schedule from the guess is
+  this design's. It is correct because the second leap, at `i = 3`, already
+  equals D2's `x₃`: the guess's error enters `x₀` as `c₀c₂x₄` with
+  `c_j = y_{j+1} + 1`, and `c₃c₀c₂x₄` vanishes by D2's argument, so `x₃`, `x₁`,
+  `x₄`, `x₂` and the recomputed `x₀` are exact. The audit's model confirms it on
+  all 32 row values both ways, and five leaps (MI4) err on 4 of the 32.
 - **D2, the leap unrolled once round the cycle**, every term past the third
   vanishing on a factor `(y_j + 1) y_j`:
   `x_i = y_i + (y_{i+1} + 1)(y_{i+2} + (y_{i+3} + 1) y_{i+4})`, degree 3 as
@@ -270,7 +287,15 @@ so `P` and `P⁻¹` meet only as text in a file.
   (`docs/arcs/crypto-primitives-arc.md:1055`) and E205 step 5 read both
   equations as separate runs, and both owe an amendment. **Forbids:** nothing a
   sample adds: the evidence lever is the sample count, which costs one line
-  each in the fixture.
+  each in the fixture. ⚑ 2026-10-14, design audit: the algebra holds, and two
+  things keep it from replacing a run. Its premises, θ⁻¹, ρ⁻¹ and π⁻¹ linear
+  and χ⁻¹ row-local *by form*, are properties of the source that review holds
+  and no row checks, so the equivalence rests on a reading where the second
+  equation rests on a run. And the settled text is check 7's *Run* line, which
+  runs both equations (`docs/arcs/crypto-primitives-arc.md:1055`); `:674`
+  rules where the inverses live and how they are typed, and its *"then the
+  round trip"* names check 7's round trip without restating or narrowing it.
+  E4 is not chosen (§5).
 
 ## 5. The call
 
@@ -284,7 +309,13 @@ so `P` and `P⁻¹` meet only as text in a file.
   the second equation adds no evidence a sample does not, under a bijection the
   rows already establish, and every route that runs it spends a child, a run or
   a moved sample to compute a consequence. E2 is the priced fallback should the
-  audit hold check 7's text literally.
+  audit hold check 7's text literally. ⚑ **2026-10-14, design audit: E2, the
+  fallback, replaces E4.** The audit holds check 7's text: no ruling or revisit
+  narrows its *Run* line, and E4 rests on properties no row checks (Fork E).
+  E2 meets the line as written at about 60 lines, keeps E205 §3's rule that the
+  judge holds no sample copy, and leaves the fixture's output independent of
+  any file the judge writes. The bijection argument stays as what the gate's
+  *Proves* text states beside the run.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
@@ -296,14 +327,14 @@ so `P` and `P⁻¹` meet only as text in a file.
 | 6 | ι⁻¹'s constants | RESOLVED, B1 | `docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:131-132`; E205 step 1N already waits on E248 step 4. `docs/decisions/decision-pin-digest.md` governs the read |
 | 7 | θ⁻¹ | RESOLVED, C3 | KECCAKREF:507-536 is the object; the factorization is algebra, checked against KECCAKREF's route on the scratch model and pinned in the gate by θ⁻¹'s law row on the unit-state basis |
 | 8 | χ⁻¹ | RESOLVED, D1 | KECCAKREF:372-373 and the thesis §6.6.2, unpinned (row 11); checked against check 2's table on all 32 values |
-| 9 | `P(P⁻¹(s)) = s` | RESOLVED, E4 | the bijection argument in Fork E, `:674`'s *"then the round trip"*, and verification.md:95-96 (a row no mutant can turn red beyond another row adds a row and no evidence). Owed: the arc's check 7 *Run* and *Proves* lines and E205 step 5 restate it, by a `revisit` of each |
+| 9 | `P(P⁻¹(s)) = s` | RESOLVED, E4 | the bijection argument in Fork E, `:674`'s *"then the round trip"*, and verification.md:95-96 (a row no mutant can turn red beyond another row adds a row and no evidence). Owed: the arc's check 7 *Run* and *Proves* lines and E205 step 5 restate it, by a `revisit` of each. ⚑ **2026-10-14, design audit: RESOLVED, E2**, on check 7's *Run* line (`docs/arcs/crypto-primitives-arc.md:1055`), the settled text. `:674` does not narrow it, and `docs/banks/verification.md:95-96` asks that a row name a mutant that is run; it does not say a row sharing its mutants adds no evidence. The judge writes `P⁻¹(t)` for each fixture sample `t` at 24 and 12 through `gj-write-path`; an apply child importing `crypto/keccak-p`, `evidence/gate-judge` and `evidence/pin-text`, and never `evidence/keccak-inv`, writes `P` of each; the judge reads it back and compares with `t`. No revisit of the *Run* line is owed |
 | 10 | The secrecy label on each inverse's lanes | DEFERRED, `crypto-primitives/K68` | `:674` *"and secrecy label as the step it undoes"*; K68's carrier waits on `GS2` (`docs/arcs/crypto-primitives-arc.md:1346`). Every value here is a public test state |
-| 11 | χ⁻¹'s source pin | owed research | the thesis, fetched and read, unpinned. A `research` run pins it under `tools/xlat/xlat.sh` and writes the `FD` row the citation resolves into |
-| 12 | The Tier O read of KeccakTools' source | reported; it decides nothing here | §2's disclosure. Nothing here rests on it; whether a `records/` row is owed is the author's to say, and this run writes none |
+| 11 | χ⁻¹'s source pin | owed research | the thesis, fetched and read, unpinned. A `research` run pins it under `tools/xlat/xlat.sh` and writes the `FD` row the citation resolves into. ⚑ 2026-10-14, design audit: owed **before mint**. This file quotes it (§2) and the catalog row the mint writes cites it, and a stage quotes only from a pin, with an unpinned source dispatched before the artifact is accepted. D1's correctness does not rest on it (D2 and L-χ carry that), so the pin changes no shape. The audit fetched the same bytes (SHA-256 `d6b3d5f1…710c5`, matching) and found §6.6.2, *Global invertibility*, opening on p. 103, with the seed, the leap of distance 2, Proposition 6.3 on p. 104, and *"is inherently sequential"* |
+| 12 | The Tier O read of KeccakTools' source | reported; it decides nothing here | §2's disclosure. Nothing here rests on it; whether a `records/` row is owed is the author's to say, and this run writes none. ⚑ 2026-10-14, design audit: a row is owed, and writing it is clerical. A breach of a settled decision is a fact about the tree's provenance, CP-05 is the precedent for recording a reading-policy fact in `records/crypto-primitives.md`, and this draft is the only place the fact sits today. The row's text is in §7. Whether the breach changes anything is still the author's |
 | 13 | `eq` at `Bits` | RESOLVED, not used | every compare runs through `bits->i64` and `=i`, per lane, so nothing here waits on `records/author-calls.md:739` |
 | 14 | Byte order | RESOLVED, not met | the fixture's records and the pin are lanes as 64-bit hex words (the form at KECCAKIV1600:61-66), read by E248 step 2's word parser, so no state is loaded from bytes and nothing waits on `crypto-primitives/K67` |
 | 15 | The output route under PRB-118 | RESOLVED | the rows read the fixture's record file through `gj-read-path` (E205 §3, `:136`) and add no stdout capture. Each law row is one row over its whole domain whose failing reason carries the count of failures and the first failing index, never a state, so an inverse mutant judge prints about ten lines; 1600 failing states printed whole would be about 680 KB, PRB-118's size class |
-| 16 | Inverse mutants | RESOLVED, mutant judges in a reduced mode | `tools/test/gate-judge.sh:90-98` builds each over a scratch `lib/` with one edit; `e208_floor_judge.chiral:34-39` bakes its lines without `mode full`, so it runs this row's rows alone, reads the base fixture's record file and runs no fixture and no mutant. Each red set pinned whole, with the survivor guard (`prog/gate-shamir.chiral:649`) |
+| 16 | Inverse mutants | RESOLVED, mutant judges in a reduced mode | `tools/test/gate-judge.sh:90-98` builds each over a scratch `lib/` with one edit; `e208_floor_judge.chiral:34-39` bakes its lines without `mode full`, so it runs this row's rows alone, reads the base fixture's record file and runs no fixture and no mutant. Each red set pinned whole, with the survivor guard (`prog/gate-shamir.chiral:649`). ⚑ 2026-10-14, design audit: under row 9's E2 the reduced mode also runs the base apply child once, on its own `P⁻¹` output, so RT′24 and RT′12 see the mutant; it still runs no fixture and no mutant |
 | 17 | The non-judge importer refusal | DEFERRED, `enforcement/N53`, `N54` | `:674`; `docs/arcs/enforcement-arc.md:607-608`. Until they land, the refusal holds by review and by C1's kind of closure row only |
 
 ### The interface
@@ -340,7 +371,8 @@ under `pv-fixed` on the pin.
 | L-π | check 3's marker state | `π⁻¹(π(m)) = m` |
 | L-χ | check 2's states over the 32 row values | `χ⁻¹(χ(s)) = s` |
 | L-ι | check 5's state at each of the 24 rounds | `ι⁻¹(ι(s, ir), RC[ir]) = s`, the constant read from the pin |
-| RT24, RT12 | every sample the fixture prints at each count | `P⁻¹(P(s)) = s`; by Fork E it is also `P(P⁻¹(t)) = t` at `t = P(s)` |
+| RT24, RT12 | every sample the fixture prints at each count | `P⁻¹(P(s)) = s`; by Fork E it is also `P(P⁻¹(t)) = t` at `t = P(s)` ⚑ 2026-10-14, design audit: at `t = P(s)` that is `P` applied to both sides and holds with no bijection; the clause is dropped, and RT′ runs the reverse equation |
+| RT′24, RT′12 | every sample `t` the fixture prints at each count | `P(P⁻¹(t)) = t`, `P⁻¹(t)` computed in the judge and `P` applied by the apply child (row 9), read back through `gj-read-path`. Added by the design audit, 2026-10-14 |
 
 **What the rows cannot see**, Rule 1's common mode: the `Bits` lowering is
 shared by both legs, so `rotl` and `rotr` swapped together pass every law here.
@@ -351,15 +383,22 @@ and check 1's 240 dumps convict that, and nothing here claims to.
 
 Each is one edit of this module in a scratch `lib/`, a mutant judge built over
 it. The red sets were measured on the scratch model; no build exists to run them on.
+⚑ 2026-10-14, design audit: every red set below is **`unmeasured`** on the
+module. A scratch model is a third program, so its red sets are predictions.
+What the models ran: each of C3's seven factors dropped alone turns L-θ red
+(this run's and the audit's), and five leaps in place of six err on 4 of χ's 32
+row values (the audit's). No model ran MI1, MI2, MI5, MI6 or any RT or RT′ row.
+The SPEC pins each set at build. RT′24 and RT′12 join every set, since each
+mutant changes `P⁻¹` on the samples.
 
 | mutant | edit | red set |
 |---|---|---|
-| MI1 | ρ⁻¹ at lane (1, 0) rotating the forward way, `rotr` to `rotl` (check 7's first) | L-ρ, RT24, RT12 |
-| MI2 | the permutation inverse running its rounds in forward order (check 7's second) | RT24, RT12 |
-| MI3 | θ⁻¹ without its first factor | L-θ, RT24, RT12 |
-| MI4 | χ⁻¹ with five leaps in place of six | L-χ, RT24, RT12 |
-| MI5 | π⁻¹ as the forward matrix | L-π, RT24, RT12 |
-| MI6 | ι⁻¹ adding its constant to lane (1, 0) | L-ι, RT24, RT12 |
+| MI1 | ρ⁻¹ at lane (1, 0) rotating the forward way, `rotr` to `rotl` (check 7's first) | L-ρ, RT24, RT12, RT′24, RT′12, unmeasured |
+| MI2 | the permutation inverse running its rounds in forward order (check 7's second) | RT24, RT12, RT′24, RT′12, unmeasured |
+| MI3 | θ⁻¹ without its first factor | L-θ (model), RT24, RT12, RT′24, RT′12, unmeasured |
+| MI4 | χ⁻¹ with five leaps in place of six | L-χ (model), RT24, RT12, RT′24, RT′12, unmeasured |
+| MI5 | π⁻¹ as the forward matrix | L-π, RT24, RT12, RT′24, RT′12, unmeasured |
+| MI6 | ι⁻¹ adding its constant to lane (1, 0) | L-ι, RT24, RT12, RT′24, RT′12, unmeasured |
 
 MI3 to MI6 are not check 7's: they make each law row falsifiable, as
 `docs/banks/verification.md:95-96` asks of every row. Every one of the seven
@@ -389,9 +428,11 @@ do.
 - **Band:** `UNASSIGNED`. The arc holds no block, so it takes the next free
   number tree-wide at mint.
 - **Catalog row:**
-  `| E<NN> | **The Keccak-p[1600] inverse steps, test-side and typed by the step they undo.** evidence/keccak-inv, importing the preludes alone and no crypto module, under records/author-calls.md:674: a 25-lane Bits 64 state of its own, a state indexed by the step that produced it, and θ⁻¹, ρ⁻¹, π⁻¹, χ⁻¹ and ι⁻¹ each from that step's output to its predecessor's, so a misordered round inverse or a mispaired judge is refused at load; θ⁻¹ as KECCAKREF's 1 + ȳQ with (1 + x + x⁴z)⁻¹ evaluated as seven sparse factors, χ⁻¹ as Daemen's leap in six steps a plane, ρ⁻¹ at 25 literal counts, ι⁻¹ with the constants read from the pin; the round and permutation inverses at 12 and 24. Phase 38's judge runs each inverse after its forward step on that step's domain and P⁻¹ ∘ P on the samples, the reverse equation shown by the bijection, with six mutant judges | tool | OURS | Not built | KECCAKREF §2.3.2.1 and the step inverses (:507-536, :617, :676); Daemen 1995 §6.6.2 (unpinned); KECCAKIV1600 round constants | SH |`
+  `| E<NN> | **The Keccak-p[1600] inverse steps, test-side and typed by the step they undo.** evidence/keccak-inv, importing the preludes alone and no crypto module, under records/author-calls.md:674: a 25-lane Bits 64 state of its own, a state indexed by the step that produced it, and θ⁻¹, ρ⁻¹, π⁻¹, χ⁻¹ and ι⁻¹ each from that step's output to its predecessor's, so a misordered round inverse or a mispaired judge is refused at load; θ⁻¹ as KECCAKREF's 1 + ȳQ with (1 + x + x⁴z)⁻¹ evaluated as seven sparse factors, χ⁻¹ as Daemen's leap in six steps a plane, ρ⁻¹ at 25 literal counts, ι⁻¹ with the constants read from the pin; the round and permutation inverses at 12 and 24. Phase 38's judge runs each inverse after its forward step on that step's domain and P⁻¹ ∘ P on the samples, and P ∘ P⁻¹ on the same samples through an apply child that imports the permutation and not this module, with six mutant judges | tool | OURS | Not built | KECCAKREF §2.3.2.1 and the step inverses (:507-536, :617, :676); Daemen 1995 §6.6.2 (unpinned); KECCAKIV1600 round constants | SH |`
+  ⚑ 2026-10-14, design audit: the row above carries row 9's E2. *"Daemen 1995
+  §6.6.2 (unpinned)"* is replaced by the pin's key before the mint runs (row 11).
 - **Ledger row:**
-  `| E<NN> | keccak-inv | design | the Keccak-p[1600] inverse steps, test-side under :674: a step-indexed state, the five inverses each typed from its step's output to its predecessor's, the round and permutation inverses at 12 and 24, the constants from the pin, check 7's law rows and six mutant judges in phase 38 | E205, E208, E243, E245, E247, E248 | SH |`
+  `| E<NN> | keccak-inv | design | the Keccak-p[1600] inverse steps, test-side under :674: a step-indexed state, the five inverses each typed from its step's output to its predecessor's, the round and permutation inverses at 12 and 24, the constants from the pin, check 7's law rows, both round-trip equations (the reverse through an apply child) and six mutant judges in phase 38 | E205, E208, E243, E245, E247, E248 | SH |`
 - **Size:** one new module, about 250 lines: the types and helpers about 60,
   θ⁻¹ about 70 (seven factors at five lanes and the parity), ρ⁻¹ about 30 (25
   literal sites), χ⁻¹ about 25, π⁻¹ about 15, the constant table and selector
@@ -400,7 +441,12 @@ do.
   θ⁻¹ at about three times θ. Phase 38's judge gains about 150 lines for seven
   rows and six mutant rows, against step 5's estimate of about 200
   (E205 SPEC `:218`), and `tools/test/keccak-p.sh` about 20 for six mutant
-  judges and the baked reduced mode. Three files.
+  judges and the baked reduced mode. Three files. ⚑ 2026-10-14, design audit,
+  row 9's E2: four files. The apply child, a new sample under
+  `tools/test/samples/`, about 40 lines; the front end gains about 20 for its
+  `$CC` build and baked path; the judge gains RT′24 and RT′12 and one `gj-run`.
+  The apply child imports `crypto/keccak-p`, so it waits where the fixture does,
+  on E205 step 4.
 - **Waits on:** E245 (the type, the operations under decision 6's names after
   step 2c, the views), E247 step 2 (their lowering at 64), E248 steps 2 and 4
   (the word parsers and `pin-open`), E243 (its gate, so the step index's
@@ -412,5 +458,145 @@ do.
   which reads as the table the law row checks); E205 step 5's re-spec
   (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:207-219`); the
   thesis pin and its `FD` row (row 11); `enforcement/N53` and `N54` (row 17).
+  ⚑ 2026-10-14, design audit: under row 9's E2 the check 7 revisit owes no
+  *Run* line change; what remains is its *Against* line's *"χ⁻¹ check 2's
+  table"*, which D1 meets as a function, L-χ fixing it on all 32 values, and a
+  revisit may reword. The thesis pin moves before the mint. Added: the
+  `records/crypto-primitives.md` row for row 12's read (§7).
 - **Related:** [[arcs/crypto-primitives-arc]], [[records/author-calls]],
   [[banks/verification]], `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md`.
+
+## 7. Design audit, 2026-10-14
+
+`pipeline-audit` at DESIGN level, over `python3 tools/pack/pack.py
+crypto-primitives/K72 --audit design` at `ef0e604d`. **Verdict: PASS on the
+charter, with no author-tier FLAG. The mint waits on owed research,** the
+thesis pin and its `FD` row (row 11), and it did not run. The roster row stays
+`designed`. Every fix is a ⚑ appended to the line it corrects, except three
+that are edited in place: the mutant table's red sets, the E2 clause in the
+catalog and ledger rows, and the new RT′ row.
+
+**Check 1, citation truth.** Opened on their claims: KECCAKREF:151, :160,
+:167, :175, :189, :200, :201, :205, :210, :214, :372-373, :507-536, :539,
+:617, :676, :2244 and :2538; KECCAKIV1600:3, :26, :30-31, :54 and :61-66;
+`records/author-calls.md:671`, `:674` and `:739`;
+`docs/arcs/crypto-primitives-arc.md:1036-1058`, `:1346` and `:1407`;
+`docs/banks/verification.md:95-96`; `docs/definitions/testing-floors.md:108-113`;
+`lib/evidence/gate-judge.chiral:87`, `:154`, `:222`, `:237` and `:374`;
+`tools/test/gate-judge.sh:88-98`; `tools/test/samples/e208_floor_judge.chiral:34-39`;
+`docs/arcs/parts/enforcement-N10.md:222`; `docs/arcs/enforcement-arc.md:607-608`;
+`records/lenses/problems.md:1658`; `records/lenses/gaps.md:405` and `:439`;
+`records/lenses/unspoken.md:759`; `docs/elements/ledger.md:479` and `:496`;
+`lib/protocol/grid.chiral:131`; `docs/arcs/parts/crypto-primitives-K66.md:236`
+and `:239`; `docs/arcs/parts/crypto-primitives-K2.md:450`; the E245 SPEC at
+`:163` and `:370`, the E247 SPEC at `:280`, the E248 SPEC at `:128-133` and
+`:211`; `lib/evidence/pin-text.chiral:14-15`; `prog/gate-shamir.chiral:649`;
+`records/findings.md:1832`; `docs/decisions/decision-inspiration-policy.md:149`.
+Four fixes. `:739` was `dissolved` to (b3) at `83d56a3f`, before this design's
+commit, and §2 read it open. `enforcement-arc.md:607-608` do not name the
+non-judge importer refusal; `:674` owes it with them, and §2 says so now.
+E243's rung is the ledger's `design`, and §2 now says its gate is uncommitted
+in this tree. Row 9 read `verification.md:95-96` as saying that a row sharing
+its mutants adds no evidence, and the lines say only that a row names a mutant
+that is run.
+
+**Check 2, phantom feature.** None. `lib/`, `prog/` and `tools/` hold no
+`theta-inv`, `chi-inv`, `rho-inv`, `pi-inv` or `keccak-inv`. `lib/evidence/`
+holds nine modules and none computes a Keccak step. No bank names the concept.
+
+**Check 3, shape honesty.** Forks A to E list distinct shapes, and the three
+settled points each carry their citation. Three results re-derived on the
+audit's own model, a script file in the run's scratch written from KECCAKREF
+alone, removed with the scratch:
+- **θ⁻¹ as `p⁹⁵⁹`.** The unit group of
+  `GF(2)[x,z]/⟨1 + x⁵, 1 + z⁶⁴⟩ ≅ A × GF(16)[u]/(u⁶⁴)`, with `A` the local ring
+  `GF(2)[u]/(u⁶⁴)` and `u = 1 + z`, has exponent `lcm(64, 15) = 960`. `p` is a
+  unit: it is 1 at `x = z = 1`, and `1 + ω` with `ω` in `GF(4)` at `z = 1` and
+  `x` a fifth root of unity. Measured: `p · p⁹⁵⁹ = 1`; `p`'s order is 192, so
+  `p⁻¹ = p¹⁹¹` as well, the same seven factors; the factors at `k ≥ 6`
+  multiply to `1 + x² + x³`; the product of the seven equals `p⁹⁵⁹`;
+  `Q = (x + x⁴z) p⁻¹ = 1 + p⁻¹` has 170 terms and no constant, equal to `Q`
+  by KECCAKREF:532-536's route, extended Euclid mod `1 + t³²⁰` mapped back
+  through `t = x⁻²z`; the lane evaluation counts 120 `bxor` and 35 `rotl` a
+  call, as §5 states; θ⁻¹ ∘ θ is the identity on all 1600 unit states, and both
+  compositions on 200 random states; each factor dropped alone turns L-θ red.
+- **χ⁻¹ as D1.** χ is a bijection on the 32 row values, D1 inverts it on all
+  32 both ways, D2 inverts it on all 32, and five leaps err on 4 of the 32.
+  The schedule's correctness is now argued in Fork D, from D2.
+- **π⁻¹.** `M⁻¹ = [[1, 3], [1, 0]]` over GF(5) (det `M` = 3, inverse 2), and
+  the rebuild row 5 states inverts π both ways on a random state.
+
+**Check 4, decision discipline.** One defect, fixed. Row 9 was RESOLVED E4
+against the settled text it serves. Check 7's *Run* line runs
+`P⁻¹(P(s)) = s` and `P(P⁻¹(s)) = s` (`docs/arcs/crypto-primitives-arc.md:1055`).
+`:674` rules the inverses' home, their typing, a law row per step and *"then
+the round trip"*. It names check 7's round trip without restating it, and
+reading it as permission to drop half the check stretches a quote past its
+subject. Nothing else amends the line. So both equations run, and the
+design's own priced fallback, E2, is the answer. The bijection argument holds
+as algebra, and it does not replace a run, because its premises, linear and
+row-local *by form*, are properties of the source that only review checks.
+Under E2 the RT rows lose a tautological clause, RT′24 and RT′12 join the
+gate, the mutant judges' reduced mode runs the apply child once, the size is
+four files, and no revisit of the *Run* line is owed. Rows 10 and 17 defer to
+roster rows that exist, `K68` and `N53` and `N54`, as `K63` and `K64` defer
+to `K19`. Row 11 now reads as owed before the mint. Row 12 now reads as owing
+a record, which is clerical; the breach's consequences stay the author's.
+
+**Check 5, mint packet.** The band reads `UNASSIGNED`, and the arc holds none.
+The catalog row has the catalog's cells and the ledger row the ledger's.
+`keccak-inv` is a fresh slug, and every `E#` it names is minted: E205, E208,
+E243, E245, E247, E248. One element holds, since the module, its rows and its
+mutants constrain each other. The catalog and ledger rows now carry E2. The
+catalog row's *"(unpinned)"* gives way to the pin's key before the mint.
+
+**The questions put to this audit.**
+1. *The bijection argument.* Answered in check 4: E2.
+2. *θ⁻¹ as `p⁹⁵⁹`.* Holds; check 3. The order is 192, which divides 960.
+3. *χ⁻¹.* Inverts χ on all 32 row values; check 3.
+4. *The inspiration policy.* Every construction is stated by a pinned paper or
+   derived in full here: ρ⁻¹ at KECCAKREF:676, π⁻¹ at :617, θ⁻¹'s object at
+   :507-536, χ⁻¹'s leap at the thesis's §6.6.2 by way of KECCAKREF:372, and ι⁻¹
+   as an XOR. Two evaluations come from no paper: C3's seven factors and D1's
+   fixed schedule. §2's disclosure said everything came from the papers, and
+   now names both. Each is derived in full in this file, and both were
+   re-derived here without KeccakTools, which this audit did not fetch or read.
+   Whether either matches the read source is unknown, since finding out would
+   take a second read. The disclosure is adequate as a disclosure, and a
+   record is owed, because a draft design is rewritten and a record is not.
+   The text to append to `records/crypto-primitives.md` as its next CP row:
+
+   > ### CP-<next> the K72 design run read KeccakTools' implementation source, a Tier O object, before it checked the reading policy
+   >
+   > - state:    FIXED
+   > - claim:    `docs/decisions/decision-inspiration-policy.md:149` places *"any third-party implementation source"* at Tier O, run and never read, and FD-60 (`records/findings.md:1832`) records KeccakTools' licence as none declared, its survey having opened no source file.
+   > - measured: **2026-10-14.** The `element-design` run on `crypto-primitives/K72` (`ef0e604d`) fetched and read KeccakTools' `Sources/Keccak-f.h` and `Sources/Keccak-f.cpp` at commit `3473478b`, which hold an inverse of each Keccak-f step, before it checked the policy's crypto table. It deleted both from its scratch and disclosed the read in the design's §2. The design audit did not fetch or read KeccakTools. It found each chosen construction stated by a pinned paper or derived in full in the design: ρ⁻¹ at KECCAKREF:676, π⁻¹ at KECCAKREF:617, θ⁻¹'s object at KECCAKREF:507-536, χ⁻¹'s leap at Daemen 1995 §6.6.2 (cited at KECCAKREF:372), ι⁻¹ as an XOR. Two evaluations are the design's own and no paper states them, θ⁻¹'s `p⁻¹` as seven sparse factors and χ⁻¹'s fixed six-leap schedule from the guess `x = y`. The audit re-derived both on a model of its own. Whether either matches the read source is unknown, since checking would be a second read.
+   > - evidence: `docs/arcs/parts/crypto-primitives-K72.md` §2, §4 Forks C and D, §5 rows 7, 8 and 12, §7; `docs/decisions/decision-inspiration-policy.md:149`; `records/findings.md:1832`
+   > - checked:  2026-10-14
+   > - element:  `crypto-primitives/K72`, designed. The read is closed by deletion and re-derivation. Whether the two own evaluations need re-deriving by a run that never read the source is the author's.
+5. *The thesis pin.* Owed before the mint; row 11.
+6. *E243.* It is a wait, and it is stated: Fork A1's costs and §6's waits. Q1
+   and Q6 lower only on a binary carrying E243's steps 1 and 2. Those steps are
+   committed, its ledger rung is `design`, and its gate sits uncommitted in this
+   tree, in another lane. A2 is unprobed, so the module has no typed fallback if
+   E243 regresses.
+7. *E205 step 5.* Consistent with the E205 SPEC's §6. Step 5 is not
+   implement-ready, and §6 has it re-specced against this element's SPEC, the
+   round trip, the inverse mutants as mutant judges and the PRB-118 route
+   handed here (§6, *Owed outside this file*). §6 of this file keeps for E205
+   the tagged records, the input beside the output, and the samples at 24 and
+   12. E205's own text that the re-spec replaces: step 5's *Change* and *Size*
+   lines, §4's check 7 row, and step 5's route for `P(P⁻¹(s))`, the fixture
+   reading the judge's file, which E2 replaces with the apply child.
+8. *Mutant red sets.* Marked `unmeasured` on the module, with what each model
+   actually ran named.
+
+**Prior art.** No new fork was opened, and no search was run past the
+design's. The thesis was fetched once, to check §2's paraphrase and the
+digest, and it is not pinned here.
+
+**Owed outside this file.** The thesis pin and its `FD` row, before the mint;
+then `pack.py crypto-primitives/K72 --mint`. The CP row above. A wording
+revisit of check 7's *Against* line (`docs/arcs/crypto-primitives-arc.md:1056`),
+*"χ⁻¹ check 2's table"*, which D1 meets as a function. E205 step 5's re-spec
+against this element's SPEC, carrying E2's apply child.
