@@ -1682,3 +1682,17 @@
 - checked:  2026-10-14
 - owner:    none; the surface reader's row on string escapes.
 - from:     none
+
+### PRB-120 a top-level def built by an expression is evaluated at each reference
+
+- state:    OPEN
+- author:   unreviewed
+- note:     Measured 2026-10-14 by `crypto-primitives/K67`'s design and its audit.
+- level:    lowering
+- about:    top-level defs whose body is an expression (a `Bytes` built by `bcat`)
+- claim:    A top-level def names one value, computed once.
+- measured: **2026-10-14.** 10^6 references to a top-level `Bytes` built with two `bcat`s took 0.065-0.069 s, against 0.003-0.004 s with the same bytes passed as an argument; a top-level `str->bytes` literal took 0.004-0.007 s. The cost follows how the def is built, about 60 ns a reference at audit and about 1 µs in the design's probe, which fits evaluation at each reference. The lowering was not read.
+- evidence: `docs/arcs/parts/crypto-primitives-K67.md` §7
+- checked:  2026-10-14
+- owner:    none; `emitted-speed` is the likely home.
+- from:     none
