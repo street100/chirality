@@ -746,7 +746,7 @@
 
 - state:    open
 - author:   unreviewed
-- note:     Raised by the author 2026-10-14 in session, on the typed inverse: a secret's bit can cascade in ways the tree has not noted.
+- note:     Opened 2026-10-14 on the session's reading of the author's "secret's bit can cascade", which the author corrected the same day: their point is where a secret may be produced, UNS-55. The leakage census here is the session's own and stands as a gap of its own.
 - level:    arc
 - about:    crypto-primitives/K54, the `Bits n` family's secrecy label (`records/author-calls.md:626`, `:668`)
 - claim:    `docs/arcs/parts/crypto-primitives-K54.md` Shape A names three sinks in ct-verif's order (a branch, a memory index, a variable-time operation) and propagation through `let` and application. No document lists the other routes a secret bit takes to an observable, or says which of them a rung covers.
@@ -755,3 +755,17 @@
 - checked:  2026-10-14
 - owner:    `crypto-primitives/K54` once a `research` run pins the channel census and a `revisit` of K54's design takes it.
 - from:     none
+
+### UNS-55 nothing states which guarantees no profile may lower, or where a secret may be produced
+
+- state:    open
+- author:   unreviewed
+- note:     The author, 2026-10-14, in session, on the typed inverse: a secret should be producible only where it is declared able to be, the raw inverse inexpressible outside its declared place, and no move to another chirality instance whose crypto types omit the rule a way around it. The author's framing: enforcing semantic gates better.
+- level:    arc
+- about:    `docs/arcs/crypto-primitives-arc.md` requirement 9 (`:1150-1196`); `crypto-primitives/K17` (E219); `enforcement/N53`, `N54`; E214
+- claim:    Requirement 9 sets every guarantee's minimum by profile, the canonical profile strictest and a lower one a written line, and composition taking the weaker so a strict consumer refuses a lower-grade value by type. No document names a guarantee that no profile may lower, and no document declares, per secret type, the modules that may produce it.
+- measured: 2026-10-14, read in the tree. Built: E219 refuses a crypto module naming a type from above custody; E214 indexes a keyed output by its key and label. Unbuilt: `N53` (scope by import) and `N54` (kept constructors), the floor a declared-producer rule stands on. The session's reading, owed a check: a type rule binds code inside an instance, and Keccak-p's inverse is public mathematics anyone can write elsewhere, so across instances the load-bearing property is the secret state's confinement (a leaked keyed-duplex state inverts to its key), with the inverse's inexpressibility its in-instance half; and a value arriving from an instance under a lower profile carries that profile's grade, which requirement 9's composition already refuses at a strict consumer.
+- evidence: `docs/arcs/crypto-primitives-arc.md:1150-1196`; `docs/arcs/parts/crypto-primitives-K17.md`; `docs/arcs/enforcement-arc.md:607-608`; `PRINCIPLES.md` §4 (frozen base, named profiles)
+- checked:  2026-10-14
+- owner:    none. A `revisit` of requirement 9 owes the profile-invariant class; a design row owes the declared-producer table over `N53` and `N54`.
+- from:     UNS-54
