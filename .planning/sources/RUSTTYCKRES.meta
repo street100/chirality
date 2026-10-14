@@ -1,0 +1,7 @@
+id: RUSTTYCKRES
+url: https://raw.githubusercontent.com/rust-lang/rust/master/compiler/rustc_middle/src/ty/typeck_results.rs
+origin: raw
+pinned: 2026-10-14
+sha256: 3a286ea9035d74e38d513a8ffd76998d73bbc342b69635b2fcb7b784c3e2e75c
+lines: 943
+bytes: 36742

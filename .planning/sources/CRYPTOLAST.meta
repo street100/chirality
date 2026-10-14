@@ -1,0 +1,7 @@
+id: CRYPTOLAST
+url: https://raw.githubusercontent.com/GaloisInc/cryptol/master/src/Cryptol/TypeCheck/AST.hs
+origin: raw
+pinned: 2026-10-14
+sha256: 61aa39b3097770b046083b27f0e8cca393e0d36dac77821d4da7b1cb50c00e8e
+lines: 607
+bytes: 21548

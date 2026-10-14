@@ -1,0 +1,7 @@
+id: GHCBITS
+url: https://raw.githubusercontent.com/ghc/ghc/master/libraries/ghc-internal/src/GHC/Internal/Bits.hs
+origin: raw
+pinned: 2026-10-14
+sha256: 116426875baa112966339290653c2dd8be337279e9c2f149a756f01aabfb7c4d
+lines: 741
+bytes: 25253
