@@ -78,7 +78,7 @@ it. The design gives three grounds (`:306-320`).
    `:228`). It says nothing about the word type, and `records/author-calls.md:674`,
    ruled today, types a `lib/evidence/` instrument over the family's `Bits 64`, whose values
    are the Keccak lanes of the steps they undo. So the directory admits the
-   family, and the hash's own case is decided below, not by `:674`.
+   family, and the hash's own case is decided below, on its own grounds.
 3. **Waiting holds every native port that reads a pin.** That is an open
    precondition of the proper answer, which `.planning/protocol/reconcile.md`
    §Proper or not at all calls queued work and *"never a reason to recommend
