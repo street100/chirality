@@ -1654,3 +1654,31 @@
 - checked:  2026-10-14
 - owner:    E220, SPEC step 7 (the output cells written in place), which waits on memory-discipline/M8 and its blocking M9. Step 6 pins Z2 now with target 0 (E220 SPEC §4); revisited 2026-10-14, CP-49.
 - from:     none
+
+### PRB-118 a judge capturing a child's stdout grows its resident memory far past the output's size, and the fourth child fails to fork
+
+- state:    OPEN
+- author:   unreviewed
+- note:     Measured 2026-10-14 by E248 step 1's build (`7c3b9a76`).
+- level:    source
+- about:    lib/runtime/proc.chiral `raw-proc-spawn` (`:168`); lib/evidence/gate-judge `gj-run`
+- claim:    A native judge runs each child through `gj-run` and reads its stdout as an observation (`.planning/DISPATCH-QUEUE.md`, the 2026-10-07 native-form block).
+- measured: **2026-10-14.** The E248 judge's RSS read 49,296 KB after loading its pins, 1,224,348 KB after one probe run whose stdout is 3.1 MB, and 3,552,964 KB after the base run and two mutant runs; the fourth child then failed to fork with `se-nomem`. Growth is far beyond linear in the captured bytes; the capture sits in the runtime extern `raw-proc-spawn`, whose source was not read, so the cause is unconfirmed. Worked around by writing the large output to a file through `gj-write-path`.
+- evidence: `tools/test/pin.sh`; `prog/gate-pin.chiral`; `tools/test/samples/e248_text_probe.chiral`; `lib/runtime/proc.chiral:168`
+- checked:  2026-10-14
+- owner:    none. E248 step 3's H1 to H3 and the KATSHAKE256 cost run print large outputs and will meet it; `enforcement/E241`'s spawn path (the bounded run) is the likely home.
+- from:     none
+
+### PRB-119 a `"\r"` string literal matches no carriage return
+
+- state:    OPEN
+- author:   unreviewed
+- note:     Measured 2026-10-14 by E248 step 1's build.
+- level:    source
+- about:    lib/surface (the string-literal reader)
+- claim:    A string literal's backslash escapes denote control characters as in the surface's other escapes.
+- measured: **2026-10-14.** On `KATSHA256S`, whose 267 lines all end in CR, comparing a line's last character with `"\r"` matched none, in the probe and in the judge; T2 first passed vacuously. Comparing the byte with 13 matches. The literal appears not to be read as an escape.
+- evidence: `tools/test/samples/e248_text_probe.chiral`; `prog/gate-pin.chiral` (T2)
+- checked:  2026-10-14
+- owner:    none; the surface reader's row on string escapes.
+- from:     none
