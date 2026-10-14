@@ -2,11 +2,13 @@
 node: decision-crypto-inner-loop-zero
 layer: decision
 related: [crypto-primitives-arc, crypto-primitives-K20, crypto-primitives-K56, crypto-primitives-K57, crypto-primitives-K58, crypto-primitives-K59, memory-discipline-arc, benchmarks-crypto-kernel-allocation, author-calls]
-status: draft
+status: superseded
 updated: 2026-10-14
 ---
 
 # Decision: requirement 5's zero binds every kernel this arc covers, the built pair and Shamir included
+
+⚑ **Superseded 2026-10-14 by its adversarial check, which narrowed the call: `records/author-calls.md:715`.** An unlisted option (g) survives, that a copy made once per call whose length grows with the message is resident cost under requirement 5's second clause rather than inside the per-block zero. The per-block zero for every kernel a target links holds under both survivors. The text below is kept as the derivation's record; the row carries the corrections.
 
 Dissolves `records/author-calls.md:715` by the reconcile stage
 (`.planning/protocol/reconcile.md`), on 2026-10-14. It reads `draft` until its
