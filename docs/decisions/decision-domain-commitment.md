@@ -2,15 +2,15 @@
 node: decision-domain-commitment
 layer: decision
 related: [records/author-calls, records/findings, arcs/crypto-primitives-arc, goals/own-web, goals/key-custody, goals/password-manager]
-status: draft
+status: settled
 updated: 2026-10-14
 ---
 
 # Decision: a value one member publishes to another inside a domain carries the 64-byte commitment, indexed by its keyed name
 
 Derived 2026-10-14 under `.planning/protocol/reconcile.md`, verdict `DISSOLVED`.
-It is `draft` until the check run that follows every dissolution has tried to
-revive an eliminated option, and the author keeps a veto
+The check run that follows every dissolution ran 2026-10-14 and held, with
+grounds re-cited and the cost scale estimated; the author keeps a veto
 ([[records/author-calls]] `:685`, the row this note is cited from).
 
 ## 0. The fork
@@ -50,16 +50,20 @@ covers seam-named values only.
 
 ## 2. Eliminated
 
-**(e), at step 1, as an improper split.** It ships a key lifetime in place of
-the collision guard `:638` assigns to the commitment, and a lifetime is a
-number that sets a bar, which is the author's. It also defeats the name: a keyed
+**(e), by `:638`.** It puts a key lifetime where `:638` puts the commitment: the
+author's *"I want collision concern and everything else to be separated"* moves
+collision off the name, and a name, short-lived or not, *"does not check in its
+place"*. A lifetime short enough to beat the work would be a number that sets a
+bar (`.planning/protocol/reconcile.md:44`), so were (e) the survivor the verdict
+would be `STANDS`. It also defeats the name: a keyed
 name is a function of its content under the domain key, run under *"one fixed
 nonce per domain key"* (`docs/arcs/parts/crypto-primitives-K5.md:199`), so a new
-key renames every value, and every stored use in §3 below breaks at each
-rotation.
+key renames every value, and every stored use under (a')'s *Use* leg below breaks
+at each rotation.
 
 **(d), by `:638`.** The ruled length inside a domain is 16 bytes; `K50.md:292-293`
-already sets it aside.
+already sets it aside, and `:638`'s *"I want collision concern and everything
+else to be separated"* forbids putting collision back into the name.
 
 **(a'), by measurement of the tree, 2026-10-14.** The hypothesis has two legs and
 the lifetime leg fails.
@@ -80,14 +84,16 @@ the lifetime leg fails.
   its domain key, and that is unbounded today.
 - *The work.* A collision on a 128-bit keyed name is a generic birthday search
   at about 2^64 calls, offline, by a member who holds the key, seen by no
-  co-member. For scale, the first chosen-prefix collision on SHA-1 reports
-  identical-prefix collisions at 2^61.2 for about 11k US$ of rented GPUs, and
-  the actual attack *"required two months of computations using 900 Nvidia GTX
-  1060 GPUs"* at 75k US$ (`SHAMBLES:90`, pinned 2026-10-14, origin transcribed
-  from the IACR ePrint abstract). One SHA-1 compression and one 12-round
-  Keccak-p[1600] call differ in cost by a factor this note does not measure, so
-  the figure is scale: months and a modest budget, against a key that does not
-  expire.
+  co-member. For scale, the first chosen-prefix collision on SHA-1, at
+  2^63.4, *"required two months of computations using 900 Nvidia GTX 1060
+  GPUs"* at 75k US$ (`SHAMBLES:90`, pinned 2026-10-14, origin transcribed from
+  the IACR ePrint abstract). One 12-round Keccak-p[1600] call costs about 0.9x to
+  2.5x a SHA-1 compression on a CPU (K12PAPER Tables 1 and 2,
+  `.planning/sources/K12PAPER.txt:609-610`, `:620-625`, `:786-797`; FD-49,
+  `records/findings.md:1036-1046`); the GPU ratio is unpinned. A key holder
+  precomputes the key and nonce prefix, so 2^64 is one call per candidate, about
+  1.4x to 3.8x that run: 3 to 8 months on the same fleet, or about 100k to 290k
+  US$ at 2019 prices, against a key that does not expire.
 - *Use.* Keyed names outlive any window that could be drawn. A domain-side index
   maps `(KName i)` to the `SeamName` a sealed value is stored under
   (`docs/arcs/parts/crypto-primitives-K22.md:125-127`). A chunked value's name is
@@ -127,11 +133,17 @@ the lifetime leg fails.
   name and nothing compares them. Under (b) each member records the commitment
   on first sight, which is `K50`'s witness rule run inside the domain.
 - Where a domain has one publisher and no other party takes its values, (b) owes
-  nothing, by `:664`'s ground that *"the only publisher is the owner, so the name
-  alone suffices and no commitment is owed"*. So (a) is never better than (b),
+  nothing, by `:638`'s sizing: no other party exists to be shown two contents.
+  `:664`, `unreviewed`, reasons the same, *"the only publisher is the owner, so
+  the name alone suffices and no commitment is owed"*. So (a) is never better than (b),
   and is worse wherever a second member reads.
 
-**(c), by the same two grounds.** It is (a) with code carved out. A document, a
+**(c), by the same two grounds.** It is (a) with code carved out. The principle
+it would lean on reads *"floor the rest on purpose"* (`PRINCIPLES.md:197-198`),
+but `:638` binds *"per published value"* and names no class of content, so a
+floor by content class leaves a function that needs binding over a document or
+vault entry with nothing to take; (b) already floors where binding carries no
+load, at values only their builder takes. A document, a
 record or a vault entry one member publishes to another is left collidable at
 2^64 where no resource forces it (`PRINCIPLES.md:193-198`), and `:638` binds
 every published value, with no class of content named. Under (b) `:713` lapses,
@@ -171,10 +183,21 @@ time, reading"* (`records/findings.md:1306`) is met by the members.
 ## 4. Sources
 
 `SHAMBLES` (`.planning/sources/SHAMBLES.txt`, new pin). `GITHASHTRANS`, through
-`records/findings.md` FD-52. No other outside fact is leaned on; *"about
+`records/findings.md` FD-52. `K12PAPER` and FD-49, for the per-call cost ratio. No other outside fact is leaned on; *"about
 2^64"* is `:685`'s and `K50.md:283`'s own.
 
 ## 5. What it leaves open
+
+- **What a member is.** This note reads a member as any holder of the domain
+  key, a device as much as a person, so "a party other than its builder" counts
+  a second device of one owner. No row in `K5`, `K42`, `K50` or the arc defines
+  it; it owes a home, a `K42` item or an arc requirement.
+- **Domain key rotation.** No row gives a domain key a rotation, an epoch or a
+  revocation (`docs/arcs/parts/crypto-primitives-K42.md:134-135`;
+  `docs/goals/key-custody.md:195-200`). Under (b) a rotation renames every keyed
+  name, so whatever row opens it owes a pass re-indexing `K22`'s
+  `(KName i)` to `SeamName` index, the keyed roots under `:692` (c), and the
+  in-domain commitment's index, and a re-commit if that commitment is keyed.
 
 - **Whether a domain ever has more than one member who reads another's
   publication.** No ruling states it. (b) is correct either way, so this note
