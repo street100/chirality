@@ -3,9 +3,9 @@ row: crypto-primitives/K24
 arc: crypto-primitives
 title: the vector tier: the published constants as declared data rather than 403 lines of shell, which is `.planning/CRYPTO-MODEL.md` `C7` ⚑ **RESCOPED 2026-09-30 onto rung 3 of requirement 3's ladder, and onto every rung's published numbers.** It declares the four XKCP intermediate-value files, `KECCAKIV200` to `KECCAKIV1600`, as data: round constants, ρ offsets and the 840 per-step state dumps. It also holds each rung's published numbers as declared rows, each carrying its `PIN:LINE`, so a gate cites a number from one place. XKCP publishes no such file at `b = 25`, `50` or `100`, FD-54 section 7 ⚑ **WIDENED 2026-10-03 against `records/author-calls.md:628` and `:118`.** Every constant `K2` computes at build is checked against its declared vector wherever one is published, so the derivation is the source and the vector its check, which holds under every option of `.planning/CRYPTO-OPTIMIZATION.md` Q1 at `:367-386`, unruled. **Saves** nothing at run time, and it is what lets a derived constant ship. **Costs** one comparison per constant at build. **Security condition:** a derived constant that disagrees with its vector fails the build. ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:621` and `:639`.** The declared vectors are the anchors': `KECCAKIV800` and `KECCAKIV1600`, 460 dumps, and each rung's numbers at `b = 800` and `1600`. `KECCAKIV200` and `KECCAKIV400` stay declared only if `T7` keeps their widths as instruments. The ladder cites no published vector for the permutation at 12 rounds or for the duplex, and both are owed here, pinned, before `K19` is gated. ⚑ **2026-10-03, against `records/author-calls.md:78`.** The declared vectors are `KECCAKIV1600` alone, 240 dumps, and each rung's numbers at `b = 1600`. `KECCAKIV800` is set aside with its width, and `KECCAKIV200` and `KECCAKIV400` were `records/author-calls.md:661`'s. ⚑ **2026-10-03, against `records/author-calls.md:661`.** The small members do not exist, and no row reads `KECCAKIV200`, `KECCAKIV400` or `KECCAKIV800`; the pins stay. The declared vectors are `KECCAKIV1600`'s 24 round constants, 25 ρ offsets and 240 dumps (checks 1, 4 and 5 of §The gate at Keccak-f[1600]), and the 12-round vectors check 10 names. A published vector for the duplex at 12 rounds stays owed here, pinned, before `K19` is gated. ⚑ **WIDENED 2026-10-04, CP-32.** The 403 lines of shell `C7` named are `tools/test/crypto.sh`, which gates the built pair on RFC 8439's vectors, and the row declared only Keccak's. RFC 8439's vectors for ChaCha20, Poly1305 and the AEAD are declared data here too, each carrying its `RFC8439:LINE`, for `K56`, `K57` and `K58`.
 kind: tool
-origin: new
+origin: pair
 req: 3
-status: draft
+status: blocked
 updated: 2026-10-14
 ---
 
@@ -44,7 +44,7 @@ Measured 2026-10-04 at `eb46ae3`.
 | what exists | where | rung | reached by |
 |---|---|---|---|
 | `ExProv`, the provenance sum; `pv-fixed (path Str) (digest Bytes)` is rank 2 | `lib/evidence/expect.chiral:20-25`, rank at `:44-48` | IMPLEMENTED | the test floor, E168 |
-| `or-fixed`, which opens the path and compares the digest against the **whole file's bytes**: *"The digest IS the bytes and no hash is invented"*. Before that, *"a rank-2 anchor was a path plus an argument nothing consulted"* | `lib/evidence/test-floor.chiral:242-260` | IMPLEMENTED | `tools/test/samples/e168_rank_floor.prog` |
+| `or-fixed`, which opens the path and compares the digest against the **whole file's bytes**: *"The digest IS the bytes and no hash is invented"*. Before that, *"a rank-2 anchor was a path plus an argument nothing consulted"* | `lib/evidence/test-floor.chiral:294-312`, the quotes at `:296-298` | IMPLEMENTED | `tools/test/samples/e168_rank_floor.prog` |
 | the anchor admission test. Clause 3: the digest is carried in chirality source, and an anchor small enough to sit in the gate *"is its own digest"*. Clause 5: the anchor is *"small enough to review"* | `docs/definitions/testing-floors.md:353-371` | ruled | every `pv-fixed` anchor |
 | a hash in `lib/` | `grep -rl sha256 lib/` returns 0 files. The only digest is FNV-1a-64 at `lib/protocol/apc.chiral:43`. Re-measured 2026-10-14 at `7f0d537`, `grep -rliE 'sha-?256\|sha2' lib`: 0 files | **absent** | — |
 | the pins: 1378 `.meta` files, each carrying a `sha256` and a line count. `xlat.sh verify` recomputes every one. ⚑ *Said 1378 on 2026-10-04 at `eb46ae3`. Measured 2026-10-14 at `7f0d537`: 1534 `.meta` files, all 1534 with a `^sha256: [0-9a-f]{64}$` line and no other digest kind.* | `.planning/sources/`; `tools/xlat/xlat.sh:105-118` | built, shell tool | `ledger-lint` check AL, by hand |
@@ -59,16 +59,18 @@ Measured 2026-10-04 at `eb46ae3`.
 | E207's SPEC reads `left_encode` from `AUSP800185:458-469` | `docs/elements/specs/E207-domain-separator-SPEC.md:54-55`, `:65` | SPEC audited | — |
 | **the built pair's only gate holds RFC 8439's numbers in bash**: `V232`, `V242`, `V252`, `V282CT`, `V282TAG`, `PT282` | `tools/test/crypto.sh:250-340`, 403 lines; phase 31 at `tools/test/run-tests.sh:367` | ENFORCED | the suite |
 | those five transcriptions, compared with the pin 2026-10-04: all equal, byte for byte, the pin's rows at `RFC8439:577` (64 B), `:746` (114 B), `:973` (16 B), `:1325` (114 B) and `:1367` (16 B) | measured in this run | — | — |
-| the duplex vector the arc says is owed: **already pinned**. *"KEYAKLAKEKAT is that vector, one input with no intermediate states"* | `records/findings.md:3461` (FD-86); `.planning/sources/KEYAKLAKEKAT.txt:20-35` | pinned | no gate. Keyak's standing waits on queue CW13, *"the author's word"* (`.planning/DISPATCH-QUEUE.md:618`) |
-| the judge floor: a judge gets `gj-read-path`, an `openat` plus a 64K read loop. *"Constants under `ExProv` live in the judge source that compares against them, or in a `.chiral` data module beside it. A constant derived outside the compiler is plain bytes with a `pv-fixed` label (path and digest)"* | `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:44-47`, `:125-128` | SPEC `draft`, ledger `design` (`docs/elements/ledger.md:479`) ⚑ *Measured 2026-10-14: ledger `built` (`docs/elements/ledger.md:479`). `gj-read-path` is at `lib/evidence/gate-judge.chiral:87-95`; a judge is built by `judge_build` (`tools/test/judge.sh:41-48`); the worked judge imports `evidence/expect` and `evidence/gate-judge` and declares no `extern` and no `porttype` (`tools/test/samples/e208_floor_judge.chiral:41-48`). A child gets no argv and inherits a stdin already read, so a probe's inputs are baked in by the front end (`:34-38`, `:92`)* | — |
-| the shell gates port, `keccak-p.sh` and `crypto.sh` among them | `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:450-460`; `enforcement/N39`, `docs/arcs/enforcement-arc.md:593` | open | — |
+| the duplex vector the arc says is owed: **already pinned**. *"KEYAKLAKEKAT is that vector, one input with no intermediate states"* | `records/findings.md:3461` (FD-86); `.planning/sources/KEYAKLAKEKAT.txt:20-35` | pinned | no gate. Whether it counts waits on queue row CW13 (`docs/arcs/crypto-primitives-arc.md:1078`) |
+| the judge floor: a judge gets `gj-read-path`, an `openat` plus a 64K read loop. *"Constants under `ExProv` live in the judge source that compares against them, or in a `.chiral` data module beside it. A constant derived outside the compiler is plain bytes with a `pv-fixed` label (path and digest)"* | `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:53-56`, `:183-186` | SPEC `draft`, ledger `design` (`docs/elements/ledger.md:479`) ⚑ *Measured 2026-10-14: ledger `built` (`docs/elements/ledger.md:479`). `gj-read-path` is at `lib/evidence/gate-judge.chiral:87-95`; a judge is built by `judge_build` (`tools/test/judge.sh:41-48`); the worked judge imports `evidence/expect` and `evidence/gate-judge` and declares no `extern` and no `porttype` (`tools/test/samples/e208_floor_judge.chiral:41-48`). A child gets no argv and inherits a stdin already read, so a probe's inputs are baked in by the front end (`:34-38`, `:92`)* | — |
+| the shell gates port, `keccak-p.sh` and `crypto.sh` among them | `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:790-800`; `enforcement/N39`, `docs/arcs/enforcement-arc.md:593` | open | — |
 | rulings: no new gate in shell (`records/author-calls.md:546`); a judge is raw `.chiral` plus `.port`, no `.prog` (`:698`); every comparator ports, and an outside derivation sits behind a constant file under an `ExProv` label (`:547`, read at `docs/arcs/parts/enforcement-N10.md:278`); who computes build-time constants is `:629`, `unreviewed` | `records/author-calls.md` | ruled / open | — |
-| the file kinds: `.manifest` is *"pure data"* (`MAP.md:13`), 2 tracked files. A judge writes *"`.chiral`, `.port`, `.profile`, or plain bytes"* in phase 1 (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:91-95`) | `MAP.md:7-13` | `.manifest` outside phase 1 | — |
+| the file kinds: `.manifest` is *"pure data"* (`MAP.md:13`), 2 tracked files. A judge writes *"`.chiral`, `.port`, `.profile`, or plain bytes"* in phase 1 (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:135-138`) | `MAP.md:7-13` | `.manifest` outside phase 1 | — |
 | text parts a reader would compose: `hex-val` (`lib/protocol/json.chiral:149`), `str-split` (`lib/prelude/string.chiral:47`). A hex literal does not lex (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:67`) | — | IMPLEMENTED | — |
 
 **The publication formats the gates must read**, each measured at its pin:
 KECCAKIV1600 holds `RC[..][0][0] = <hex16>`, `RhoOffset[x][y] = n` and five
-`<hex16>` lanes per line (`:3`, `:30`, `:70-75`). RFC8439 holds hexdump rows,
+`<hex16>` lanes per line (`:3`, `:30`, `:70-75`), and each example's input
+and output as one line of 200 spaced bytes (`:59`, `:1666`), which check 10(a)
+reads at `:1666`. RFC8439 holds hexdump rows,
 `  000  hh x16  ascii` (`:577`), and colon runs (`:973`). RFC9861 holds
 backtick-quoted spaced hex across lines (`:584-592`). KATSHAKE256 holds
 `Len =`, `Msg =` and `Squeezed =` (`:3-5`). KEYAKLAKEKAT holds C `\xNN` escapes
@@ -78,7 +80,7 @@ backtick-quoted spaced hex across lines (`:584-592`). KATSHAKE256 holds
 *"`K24` (`:225`) owns the published numbers as declared data, and checks 4 and 5
 read the 25 offsets and 24 constants it declares. This row transcribes no
 vector."* Its Shape A labels values read from KECCAKIV1600 *"`pv-fixed` with the
-pin's path and digest"* (`:144-146`).
+pin's path and digest"* (`:174-175`).
 
 **Prior art.** From memory and unpinned: Wycheproof ships vectors as JSON files
 that each harness parses; NIST CAVP ships `.rsp` files; XKCP's
@@ -110,13 +112,19 @@ What no row, SPEC or element holds:
 
 1. **Native reading of a pin.** Every crypto gate will be a native judge
    (`records/author-calls.md:546`), and phase 38's P1 check and `sed` extraction
-   are shell that ports. No chirality code finds a line of a pin or parses any of
+   are shell that ports. No shared chirality code finds a line of a pin or parses any of
    its six formats into bytes or lanes. Each of E205's, E206's and E207's ported
    judges, `crypto.sh`'s port with `K56` to `K58`'s wider vectors, and `K19`'s
-   gate would write this alone.
+   gate would write this alone. ⚑ *Measured 2026-10-14 by the DESIGN audit: one
+  native judge reads pins already. E220's `prog/gate-shamir.chiral` splits
+  `TSSDRAFT` and `FIPS197` into lines (`:114`) and reads their hex with a
+  reader of its own (`:116-140`), which its header calls *"the judge's own
+  until K24's pin reader lands"* (`:27`). Its T1 checks line and byte counts
+  and leaves integrity unestablished (`:24-27`). That reader serves one judge
+  and checks no digest, so the delta stands. E220 is a consumer (§5 Q18).*
 2. **Native authentication of a pin.** Under `pv-fixed` the digest has to be
    checked, since a digest nothing consults has lost *"the whole rank's meaning"*
-   (`lib/evidence/test-floor.chiral:243-245`). Today the only native check
+   (`lib/evidence/test-floor.chiral:296-297`). Today the only native check
    compares whole bytes, and `lib/` holds no hash. Embedding the whole file as
    its digest means 53,683 to 2,685,438 bytes inside judge source, which fails
    clause 5 (`docs/definitions/testing-floors.md:368-370`). Phase 38's sha256
@@ -149,7 +157,7 @@ are already declared, once each, in their pins.
   `pin-`, outside the compiler's closure and importing no crypto module, so any
   crypto judge may import it (`docs/arcs/parts/enforcement-N10.md:222`). It gives
   `pin-open ID`, which reads `.planning/sources/<ID>.txt` and authenticates it
-  against the `.meta`'s digest; `pin-line`; one parser per format (lanes, `RC`
+  against the digest the judge carries from the `.meta` (Q12); `pin-line`; one parser per format (lanes, `RC`
   and `RhoOffset`, hexdump rows, colon runs, backtick runs, `Len/Msg/Squeezed`,
   `\xNN`); and `pin-expect ID FROM TO FORMAT`, an `Expect` labelled
   `pv-fixed path digest`. A judge's expected value is then a span of a pin
@@ -162,12 +170,12 @@ are already declared, once each, in their pins.
   the hash, about 110 lines (§2), and the reader splits into a parser module
   that imports no hash and `pin-open` beside it (§5, the interface).*
 - **Forbids:** any copy of a published number in gate source, `.chiral` or
-  shell. That is the C7 defect (`.planning/CRYPTO-MODEL.md:494`) refused by form.
+  shell. That is the C7 defect the row cell names (`docs/arcs/crypto-primitives-arc.md:225`), refused by form.
 
 ### Shape C: a `.chiral` data module of constants per primitive
 - **Form:** a data tool extracts each pin's spans into literal defs, one row per
   vector carrying `PIN:LINE`, imported by the judge. This is E208's *"`.chiral`
-  data module beside it"* (`:125-126`) and N10 Q7's constant file.
+  data module beside it"* (`:183-184`) and N10 Q7's constant file.
 - **Costs:** 6,000 lanes for KECCAKIV1600 alone. A hex literal does not lex, so
   lanes go in as strings or nibble lists. Every number exists a second time, and
   the copy has to be kept in step with its pin by a check, which is itself a
@@ -176,20 +184,20 @@ are already declared, once each, in their pins.
   Its one gain is that each anchor is small and is its own digest under clause 3.
 
 ### Shape D: `.manifest`
-Outside phase 1 (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:92-95`).
+Outside phase 1 (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:135-138`).
 It holds pure data and no reader, so a judge would still need B's reader. It is
 listed and set aside.
 
 The tree does not settle among A, B and C. E208's SPEC admits both the in-source
-constant and the `.chiral` data module (`:125-128`). Phase 38, the only
+constant and the `.chiral` data module (`:183-186`). Phase 38, the only
 precedent, reads the pin directly.
 
 ## 5. The call
 
 - **Chosen:** Shape B. The tree's only precedent declares data as the pin read in
   place (`tools/test/keccak-p.sh:8-11`). K16's design already labels such values
-  `pv-fixed` with path and digest (`docs/arcs/parts/crypto-primitives-K16.md:144-146`).
-  One reader serves five judges and six formats. C copies the very numbers the
+  `pv-fixed` with path and digest (`docs/arcs/parts/crypto-primitives-K16.md:174-175`).
+  One reader serves every judge that reads a pin, six with E220's (Q18). C copies the very numbers the
   row exists to stop copying.
 
 | # | Question | Disposition | Rationale / owner |
@@ -205,18 +213,21 @@ precedent, reads the pin directly.
 | 9 | RFC 8439's vectors for `K56` to `K58` | DEFERRED(`enforcement/N39`; `K56`, `K57`, `K58`) | the port of `crypto.sh` reads `RFC8439` through B. Which further vectors each row adds is that row's design |
 | 10 | How Wycheproof, CAVP and XKCP authenticate their vector files | owed research, unpinned | §2's prior art. One query 2026-10-14 (*"Wycheproof test vectors loader verify file checksum sha256 harness"*) returned Go's loader at `go.googlesource.com/go/+/HEAD/src/crypto/internal/cryptotest/wycheproof/wycheproof.go`, which reads a local checkout by file name with no digest step in what the result showed, and the Ethereum execution-specs tests, which cite the upstream file in a comment. Both unpinned, and nothing here leans on them. The fork does not wait on it (`docs/decisions/decision-pin-digest.md:126-134`) |
 | 11 | How the element divides into modules | RESOLVED: three. The hash imports no parser; the parsers import no hash; `pin-open` imports both | `docs/decisions/decision-pin-digest.md:160-166`, `:227`. The hash's own judge may not import `pin-open` (`records/author-calls.md:545`) and needs the parsers |
-| 12 | Where clause 3's digest lives: read from the `.meta` at run time, or carried in each judge | RECOMMENDED: carried in each judge, as the second argument of `pin-open`. The DESIGN audit picks | `docs/decisions/decision-pin-digest.md:167-170` hands the pick to the audit. Below |
-| 13 | Whether the hash runs on `I64` words masked to 32 bits for good, or waits on `Bits 32` | the design's call: `I64`, final. **FLAG** for the author's veto, since it reads `records/author-calls.md:626`'s reach | `docs/decisions/decision-pin-digest.md:235-248`. Below |
+| 12 | Where clause 3's digest lives: read from the `.meta` at run time, or carried in each judge | RESOLVED by the DESIGN audit, 2026-10-14: carried in each judge, as the second argument of `pin-open` | `docs/decisions/decision-pin-digest.md:167-170` hands the pick to the audit, at the words of `docs/definitions/testing-floors.md:361-364`. Below, and §7 |
+| 13 | Whether the hash runs on `I64` words masked to 32 bits for good, or waits on `Bits 32` | NEEDS-AUTHOR: `records/author-calls.md:734`, `unreviewed`. The design recommends (a), `I64` final ⚑ *read as the design's call with a FLAG for veto until the DESIGN audit, 2026-10-14, which found the answer moves the packet (§7)* | `docs/decisions/decision-pin-digest.md:235-248`; `records/author-calls.md:626`, `:668`. Below |
 | 14 | The hash's 64 round constants and 8 initial words: transcribed or derived | RESOLVED: derived from their formula, each checked against `FIPS180` by the hash's own gate | `docs/arcs/crypto-primitives-arc.md:203`'s rule for `K2`, applied to the instrument, and this row's own clause, the derivation the source and the vector its check. `docs/decisions/decision-pin-digest.md:249-257` left it here. The probe derives all 72 in `I64` (§2) |
 | 15 | The cost of hashing 2.7 MB natively | RESOLVED: measured, 0.23 s and 31,744 KB peak, on one condition: the round loop carries its working words as arguments and builds no product per round. The product-per-round form peaks at 574,208 KB | §2, the probe |
-| 16 | How the hash's own gate authenticates its five pins (`KATSHA256S`, `L`, `MC`, `SHA256EX`, `FIPS180`) | RESOLVED: the probe under test hashes each and the judge compares the result with the pin's digest. A wrong hash reddens the gate and never greens it | `docs/decisions/decision-pin-digest.md:160-166`, which names the three KAT pins. The constants check (Q14) and the traces add `FIPS180` and `SHA256EX` |
-| 17 | Whether a judge can build a `Pin` without `pin-open` | DEFERRED(`enforcement/N54`) | the constructor is kept to its module only once a module can export a type and keep its constructors, `N54`, `open` (`.planning/DISPATCH-QUEUE.md:816`). Until then the one read path is the checked one by convention |
+| 16 | How the hash's own gate authenticates its five pins (`KATSHA256S`, `L`, `MC`, `SHA256EX`, `FIPS180`) | RESOLVED: the probe under test hashes each and the judge compares the result with the digest it carries, copied from the pin's `.meta` (Q12). A wrong hash reddens the gate and never greens it | `docs/decisions/decision-pin-digest.md:160-166`, which names the three KAT pins. The constants check (Q14) and the traces add `FIPS180` and `SHA256EX` |
+| 17 | Whether a judge can build a `Pin` without `pin-open` | DEFERRED(`enforcement/N54`), a roster row (`docs/definitions/working-discipline.md:76-84`). Neither the mint nor the build waits on it | the constructor is kept to its module only once a module can export a type and keep its constructors, `N54`, `open` (`docs/arcs/enforcement-arc.md:608`). Until then a judge can build a `Pin` over bytes it never checked. ⚑ *Corrected by the DESIGN audit, 2026-10-14: that is one of three routes past `pin-open`, and `N54` closes only it. A judge can also read a pin through `gj-read-path` and parse it with `pin-text`, which the hash's own judge must do, and it can build `pv-fixed` from `evidence/expect` directly (`lib/evidence/expect.chiral:25`). No packet claim rests on a kept constructor: the decision's P4 is that `pin-open` offers no unchecked read (`docs/decisions/decision-pin-digest.md:79`), which holds without `N54`. The SPEC states the three routes, and `N54`'s consumers gain K24* |
+| 18 | Whether K24's reader replaces E220's own | DEFERRED(E220) | yes. E220's T1 waits on this element for its digest row D (`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:485`), and its hex reader is its own until this one lands (`prog/gate-shamir.chiral:27`). The swap is a step on E220: `pin-open` for row D, `pin-line` and `pin-hex` for `gsh-lines` and `gsh-hex*`. Its formats, `0x..,` byte lists and decimal lists in `TSSDRAFT` (`:290`, `:340`) and `{hh}` products in `FIPS197` (`:453`), join `evidence/pin-text` in that step, under Q9's rule that a consumer adds the formats its own pins need |
 
 ⚑ *Until 2026-10-04 this section put Q1 to the author verbatim and set
 `status: blocked`. The question is registered at `records/author-calls.md:700`,
 which reconcile dissolved into [[decisions/decision-pin-digest]] (`settled`),
 option (a), the recommendation here. No question here needs the author before
-the DESIGN audit. Q13 carries one FLAG, open to veto.*
+the DESIGN audit. Q13 carries one FLAG, open to veto.* ⚑ *2026-10-14, the
+DESIGN audit: Q13 is registered at `records/author-calls.md:734` and holds the
+mint (§7). Q12 is picked.*
 
 ### The interface a judge calls
 
@@ -230,7 +241,7 @@ is. The only crossing is the read, through `gj-read-path`
 | module | imports | gives |
 |---|---|---|
 | `evidence/sha256` | `prelude/prelude`, `prelude/list`. No crypto module, no compiler module, no parser | `sha256 (-> Bytes Bytes)`, the 32-byte digest. `sha256-k` and `sha256-h0`, the 64 and 8 derived words, for the hash's own gate (Q14). The round loop carries its working words as arguments (Q15) |
-| `evidence/pin-text` | `prelude/prelude`, `prelude/list`, `prelude/string`. No hash | the line index with CR stripped (the CAVP files are CRLF), `pin-line`, `pin-span`, `pin-hex (-> Str HexR)`, which refuses an odd length or a non-hex digit and is the tree's one hex-text reader for judges (`.planning/DISPATCH-QUEUE.md:803`), and one parser per format: KECCAKIV lanes and its `RC` and `RhoOffset` lines, RFC hexdump rows, colon runs, RFC 9861 backtick runs, `Len`/`Msg` records with the answer's field named (`MD` in CAVP, `Squeezed` in `KATSHAKE256`), C `\xNN` escapes, and FIPS 180-4's spaced hex words and `H = ` lines. That is seven formats |
+| `evidence/pin-text` | `prelude/prelude`, `prelude/list`, `prelude/string`. No hash | the line index with CR stripped (the CAVP files are CRLF), `pin-line`, `pin-span`, `pin-hex (-> Str HexR)`, which refuses an odd length or a non-hex digit and is the tree's one hex-text reader for judges (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:995-1002`), and one parser per format: KECCAKIV lanes, its `RC` and `RhoOffset` lines and its 200-byte input and output lines, RFC hexdump rows, colon runs, RFC 9861 backtick runs, `Len`/`Msg` records with the answer's field named (`MD` in CAVP, `Squeezed` in `KATSHAKE256`), C `\xNN` escapes, FIPS 180-4's spaced hex words and `H = ` lines, and `SHA256EX`'s `H[i] = ` and `W[i] = ` lines and `t=` round rows (`SHA256EX:9`, `:19`, `:36`). That is eight formats. ⚑ *Seven until the DESIGN audit, 2026-10-14: the hash's gate reads both worked examples round by round, and no parser named read them* |
 | `evidence/pin` | `evidence/gate-judge`, `evidence/expect`, `evidence/sha256`, `evidence/pin-text` | `Pin`, the pin's path, digest and bytes; `pin-open (=> Str Str PinR)`, the pin's path as the front end hands it (a `<key> <path>` stdin line) and the digest the judge carries (Q12); `pin-prov (-> Pin ExProv)`, which is `pv-fixed` with the path and the digest (`lib/evidence/expect.chiral:20-25`); `pin-expect`, an `Expect` labelled by `pin-prov`; `pin-refusal-show` |
 
 `PinR` has one arm that carries a `Pin`, `pin-ok`, and three refusals:
@@ -256,7 +267,7 @@ stdin (`tools/test/samples/e208_floor_judge.chiral:34-38`).
 Clause 3 asks for the anchor's digest *"carried in chirality source"*
 (`docs/definitions/testing-floors.md:361-364`). Two forms meet the decision.
 
-- **Carried in the judge** (recommended): `pin-open PATH DIGEST`, 64 hex
+- **Carried in the judge** (picked by the DESIGN audit): `pin-open PATH DIGEST`, 64 hex
   characters per pin in each judge that reads it. It meets the clause at its
   words. It also ties a judge's line citations to the bytes they were read
   against. A pin re-taken from a new publication gets a new `.meta` line, and
@@ -274,6 +285,18 @@ Clause 3 asks for the anchor's digest *"carried in chirality source"*
 audit. Either way the interface keeps the same shape, and only `pin-open` loses
 its second argument.
 
+**Picked 2026-10-14 by the DESIGN audit: carried in the judge.** The decision
+asks for the pick at the clause's words (`:170`), and clause 3 names the
+`(digest Bytes)` argument of `pv-fixed` *"filled with the artifact's real
+digest"* (`docs/definitions/testing-floors.md:361-362`). A digest read from the
+`.meta` at run time is filled from a file outside chirality source. The carried
+digest is also the one that binds a judge's `PIN:LINE` spans to the bytes they
+were read against. `pin-open` keeps its
+signature, `(=> Str Str PinR)`. It reads no `.meta`. Agreement between a pin
+and its `.meta` stays `tools/xlat/xlat.sh verify`'s (`:105-118`), and clause
+4's oracle and date are the `.meta`'s `url`, `origin` and `pinned` lines
+(`tools/xlat/xlat.sh:94-96`).
+
 ### Q13: the word, `I64` final
 
 `docs/decisions/decision-pin-digest.md:235-248` puts it plainly: the hash
@@ -290,7 +313,9 @@ final. The design's call is that it is final.
   places it in `lib/evidence/` because it is no stack construction, and
   `chacha.chiral`'s 32-bit words stay in use in this same form (`:248`).
 - Waiting would hold every native port that reads a pin on rows that do not
-  exist yet (`.planning/DISPATCH-QUEUE.md:555`, CI3). That includes the port of
+  exist yet (`records/author-calls.md:668`, the family's rows). ⚑ *2026-10-14:
+  rostered since as `crypto-primitives/K66`, `open`
+  (`docs/arcs/crypto-primitives-arc.md:1344`).* That includes the port of
   `keccak-p.sh`'s P1 and G1 to G3 for what E205 has built, and the port of
   `crypto.sh`.
 
@@ -304,7 +329,14 @@ masked to 32 bits, as `lib/crypto/chacha.chiral:22-29` does. If it does reach
 it, the hash waits on CI3, and so does every native gate that reads a pin.*
 Either answer leaves the shape, the interface and the packet unchanged. The
 FLAG moves only the date the build can start, so it does not hold the DESIGN
-audit.
+audit. ⚑ *Registered 2026-10-14 at `records/author-calls.md:734`. The DESIGN
+audit tested the last two sentences and they fail at the packet. Under (b) the
+catalog row's word clause changes, the ledger row's dependency gains
+`crypto-primitives/K66`, and §6's size and cost, measured on `I64` alone, are
+unmeasured. The types of `sha256-k`, `sha256-h0` and the FIPS 180-4 word parser
+change with them. The shape and the signatures `sha256 (-> Bytes Bytes)` and
+`pin-open (=> Str Str PinR)` hold under both answers. The FLAG holds the mint
+(§7).*
 
 
 **Drift reported, not written here.**
@@ -314,6 +346,19 @@ audit.
   `tools/test/run-tests.sh:367` registers it as phase 31.
 - `records/author-calls.md:629` calls the vectors that check derived constants
   `K24`'s. Per §3 they are read by E205's gate, and `K24` supplies the reader.
+- ⚑ *2026-10-14, the DESIGN audit.* The first item is spent: CP-34 marks the
+  vector pinned at `docs/arcs/crypto-primitives-arc.md:1078` and in the cell
+  at `:225`. Both cite this file at `:99-101` for CW13, and that text now sits
+  in §3's third bullet. Five more, all outside this file:
+  `records/author-calls.md:734` says either answer leaves the packet unchanged,
+  which §7 finds false; `docs/decisions/decision-pin-digest.md:148` cites
+  `or-fixed` at `lib/evidence/test-floor.chiral:251-260`, now `:303-312`;
+  `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:999` cites
+  Shape B here at `:138-146`; the step 1N text of
+  `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:162` checks P1's
+  digest against its `.meta`, where under Q12 the judge carries the digest
+  copied from the `.meta`; and the cell at `:225` still says origin `new`,
+  where §6 mints a `pair`.
 
 ## 6. The mint packet
 
@@ -333,12 +378,12 @@ audit.
   number tree-wide at mint (E218 is the last minted, `docs/elements/ledger.md:489`).
   ⚑ *Measured 2026-10-14: E244 is the last minted (`docs/elements/ledger.md:497`).*
 - **Catalog row:**
-  `| E<NN> | **The pin reader and the SHA-256 that checks it: a crypto gate's known answer is a span of its pinned publication, read by path and line, refused unless its SHA-256 equals the digest the judge carries (Q12), and transcribed nowhere.** evidence/sha256: SHA-256 on I64 words masked to 32 bits, its 64 round constants and 8 initial words derived from their formula, importing no crypto, compiler or parser module. evidence/pin-text: the CR-stripped line index, pin-hex, and seven format parsers (KECCAKIV lanes and RC/RhoOffset lines, RFC hexdump rows, colon runs, RFC 9861 backtick runs, Len/Msg records with MD or Squeezed, C \xNN escapes, FIPS 180-4 hex words), importing no hash. evidence/pin: pin-open (path, carried digest) returns a Pin or one of three refusals, pin-prov labels pv-fixed with path and digest, pin-expect. No extern, no porttype; every crypto judge may import evidence/pin, and the hash's own judge imports evidence/pin-text and never evidence/pin | tool | OURS | Not built | FIPS 180-4; NIST CAVP SHA-256 byte-oriented response files and the FIPS 180-4 worked examples (FD-105); XKCP KeccakF-1600-IntermediateValues; RFC 8439 §2 and Appendix A; RFC 9861 §5; Keccak team ShortMsgKAT; testing-floors.md rank 2 and the anchor admission test | SH |`
+  `| E<NN> | **The pin reader and the SHA-256 that checks it: a crypto gate's known answer is a span of its pinned publication, read by path and line, refused unless its SHA-256 equals the digest the judge carries (Q12), and transcribed nowhere.** evidence/sha256: SHA-256 on I64 words masked to 32 bits, its 64 round constants and 8 initial words derived from their formula, importing no crypto, compiler or parser module. evidence/pin-text: the CR-stripped line index, pin-hex, and eight format parsers (KECCAKIV lanes, RC/RhoOffset lines and 200-byte state lines, RFC hexdump rows, colon runs, RFC 9861 backtick runs, Len/Msg records with MD or Squeezed, C \xNN escapes, FIPS 180-4 hex words, the SHA256EX round traces), importing no hash. evidence/pin: pin-open (path, carried digest) returns a Pin or one of three refusals, pin-prov labels pv-fixed with path and digest, pin-expect. No extern, no porttype; every crypto judge may import evidence/pin, and the hash's own judge imports evidence/pin-text and never evidence/pin; the gate holds each module's import closure to its imports column | tool | OURS | Not built | FIPS 180-4; NIST CAVP SHA-256 byte-oriented response files and the FIPS 180-4 worked examples (FD-105); XKCP KeccakF-1600-IntermediateValues; RFC 8439 §2 and Appendix A; RFC 9861 §5; Keccak team ShortMsgKAT; testing-floors.md rank 2 and the anchor admission test | SH |`
 - **Ledger row:**
-  `| E<NN> | pin | design | the pin reader and its SHA-256 (pair): a known answer read from its pin by path and line, the pin refused unless its SHA-256 equals the carried digest, seven format parsers apart from the hash, pv-fixed expectations, no transcription | E208 | SH |`
+  `| E<NN> | pin | design | the pin reader and its SHA-256 (pair): a known answer read from its pin by path and line, the pin refused unless its SHA-256 equals the carried digest, eight format parsers apart from the hash, pv-fixed expectations, no transcription | E208 | SH |`
 - **Size:** 3 new modules and 2 gates. The hash is about 110 lines, measured
-  in the §2 probe, 35 of them the derivation. The parsers are about 200 lines:
-  seven at 15 to 30 lines each, on the size of `hex-val`
+  in the §2 probe, 35 of them the derivation. The parsers are about 220 lines:
+  eight at 15 to 30 lines each, on the size of `hex-val`
   (`lib/protocol/json.chiral:149`) and phase 38's two-line extraction
   (`tools/test/keccak-p.sh:137`), plus the line index and `pin-hex`.
   `pin-open` and the label are about 40. The hash's gate checks 229 CAVP
@@ -348,7 +393,25 @@ audit.
   padding's length field. The reader's gate has one mutant per parser, an
   edited pin that `pin-open` must refuse, and a carried digest one bit off.
   Each gate runs under `judge_build`. Neither waits on anything but E208,
-  which is built. A veto of the FLAG at Q13 adds CI3.
+  which is built. A veto of the FLAG at Q13 adds CI3. ⚑ *Added by the DESIGN
+  audit, 2026-10-14: the closure rows `docs/decisions/decision-pin-digest.md:228`
+  owes. The front end resolves each module's closure with
+  `chirality_blob_file`, as phase 38's C1 resolves the compiler's
+  (`tools/test/keccak-p.sh:140`), and the judge reads the blob's `(end-module`
+  keys, one per module (`bin/chirality-resolve.sh:255-258`). A key is a path,
+  so a module with no `(module` header, `lib/module/resolve.chiral` among
+  them, is still counted.
+  X1: `evidence/sha256`'s closure holds no module outside itself and
+  `prelude/`, so no crypto, compiler or parser module. X2:
+  `evidence/pin-text`'s holds none outside itself and `prelude/`, so no hash.
+  X3: `evidence/pin`'s holds no key under `crypto/`, which is what lets E205's
+  and E206's judges import it under `records/author-calls.md:545`. Mutants:
+  `(import "module/resolve")` added to `evidence/sha256`, red at X1 alone;
+  `(import "crypto/chacha")` added to it, red at X1 and X3;
+  `(import "evidence/sha256")` added to `evidence/pin-text`, red at X2 alone;
+  `(import "crypto/keccak-p")` added to `evidence/pin`, red at X3 alone. Under
+  answer (b) at `records/author-calls.md:734`, X1 admits the family's module if
+  it has one, and the hash waits on `crypto-primitives/K66`.*
 - **Cost a consumer pays:** reading and checking `KATSHAKE256` is 0.23 s and
   31,744 KB peak per run (§2). The SPEC holds the round loop to arguments,
   since the product-per-round form peaks at 574,208 KB on that pin.
@@ -361,4 +424,136 @@ audit.
 Every `E#` named here is minted. Consumers: E205, E206, E207 through their
 ported judges; `enforcement/N39` for `crypto.sh` and `keccak-p.sh`;
 `crypto-primitives/K19`, `K56`, `K57`, `K58`. A judge that reads a pin waits on
-this element (`.planning/DISPATCH-QUEUE.md:803`).
+this element (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:990-994`).
+⚑ *Added by the DESIGN audit, 2026-10-14: E220, whose judge's row D and hex
+reader wait on this element (§5 Q18).*
+
+## 7. Design audit, 2026-10-14
+
+`pipeline-audit` at DESIGN level, at `0d90e15`. **Verdict: BLOCKED.** Nothing
+was minted. The status is `blocked` while `records/author-calls.md:734` is
+`unreviewed`.
+
+**What holds.**
+- *Citations.* Every §2 row was opened. The counts were re-measured at
+  `0d90e15`: 1534 `.meta` files, all 1534 with a `sha256:` line; 240 `^After `
+  lines and 1667 lines in `KECCAKIV1600`; 2579 lines and 22 `Test Vector #`
+  headers in `RFC8439`; 16 and 15 TurboSHAKE vectors in `RFC9861`; 2048 `Len`
+  records in `KATSHAKE256`; no file in `lib/` naming SHA-256. RFC 8439's five
+  rows sit at the lines §2 gives. The moved lines are FIXes below.
+- *Phantom.* No bank row and no element builds a shared pin reader or a hash.
+  The one native pin reading is E220's, private to its judge and checking no
+  digest (§3, FIX), so the delta stands.
+- *Shapes.* A, B and C differ in where the reader and the data sit. D is set
+  aside on `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:135-138`.
+- *Decisions.* Q1 rests on [[decisions/decision-pin-digest]] (`settled`).
+  Q2 to Q4, Q11, Q14 and Q16 cite ruled rows or a settled decision. The
+  deferrals name minted elements (E205, E220) or roster rows (`K19`, `N39`,
+  `K56` to `K58`, `N54`), which `docs/definitions/working-discipline.md:76-84`
+  admits.
+- *Packet.* `UNASSIGNED` matches an arc with no block. The `pair` reason holds
+  on `docs/decisions/decision-pin-digest.md:227`. Every `E#` it names is
+  minted, and E208 is `built` (`docs/elements/ledger.md:479`).
+
+**Q12, picked: the digest is carried in each judge.** Clause 3 at its words
+names the `pv-fixed` argument *"filled with the artifact's real digest"*
+(`docs/definitions/testing-floors.md:361-362`), and the decision asks for the
+pick at those words (`docs/decisions/decision-pin-digest.md:170`). The carried
+digest also binds a judge's line spans to the bytes they were read against.
+Read from the `.meta`, a re-pin that moves lines passes the check. `pin-open`
+keeps `(=> Str Str PinR)` and the catalog row stands. Prior art: GNU
+`sha256sum` reads the recorded digests from a file at run time,
+SHA256SUM:17 "-c, --check" and
+SHA256SUM:18 "read checksums from the FILEs and check them",
+which is the `.meta` form. The pick departs from it on the
+clause and on the line binding, and a checksum file binds no line citation.
+
+**Q13 tested: the claim fails, and the FLAG holds the mint.** §5 said either
+answer to `:734` leaves the shape, the interface and the packet unchanged. The
+shape holds, and so do the signatures `sha256 (-> Bytes Bytes)` and `pin-open
+(=> Str Str PinR)`. The packet does not. Under (b) the catalog row's *"SHA-256
+on I64 words masked to 32 bits"* changes. The ledger row's dependency gains
+`crypto-primitives/K66`, rostered `open` since the design
+(`docs/arcs/crypto-primitives-arc.md:1344`). §6's size and cost were measured
+on `I64` alone. The types of `sha256-k`, `sha256-h0` and the FIPS 180-4 word
+parser change with the word. A packet minted now would carry answer (a), and
+that would decide `:734` inside the audit.
+
+**Q17 tested: neither the mint nor the build needs `N54`.** A kept `Pin`
+constructor closes one route past `pin-open`. Two stay open after `N54`: a
+judge reading through `gj-read-path` and `pin-text`, and one building
+`pv-fixed` directly (`lib/evidence/expect.chiral:25`). The decision's P4 is
+that `pin-open` offers no unchecked read (`docs/decisions/decision-pin-digest.md:79`),
+which holds today, and no packet claim rests on a kept constructor. The SPEC
+states the three routes.
+
+**The import rule's closure row.** The gate carried none for
+`docs/decisions/decision-pin-digest.md:228`. §6 now carries X1 to X3, one per
+module, on the `(end-module` keys of a resolved blob, with four mutants.
+
+**E220's reader.** K24's reader replaces it: `pin-open` gives E220 its digest
+row D, and `pin-line` and `pin-hex` replace `gsh-lines` and the `gsh-hex`
+family. The step is E220's, named in its SPEC's residue
+(`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:485`), and E220's
+three formats join `evidence/pin-text` there (Q18).
+
+**FIXes made here.**
+- `or-fixed` moved: `lib/evidence/test-floor.chiral:242-260` to `:294-312`,
+  and §3's quote from `:243-245` to `:296-297`.
+- E208's SPEC moved: `:44-47` to `:53-56`, `:125-128` to `:183-186`, `:91-95`
+  and `:92-95` to `:135-138`, `:450-460` to `:790-800`.
+- K16's Shape A quote moved from `:144-146` to `:174-175`, in §2 and §5.
+- Five agent-tier citations replaced with human-tier ones: CW13 by
+  `docs/arcs/crypto-primitives-arc.md:1078`, `C7` by the cell at `:225`, CI3
+  by `records/author-calls.md:668` and `crypto-primitives/K66`, `N54` by
+  `docs/arcs/enforcement-arc.md:608`, and the hex home and the wait on this
+  element by E208's SPEC at `:995-1002` and `:990-994`.
+- §3 delta 1 names E220's judge-private reader.
+- The formats: KECCAKIV1600's 200-byte input and output lines (`:59`, `:1666`,
+  read by check 10(a)) and `SHA256EX`'s trace lines were missing. Eight
+  formats, in the interface, the catalog row, the ledger row and §6's size.
+- Q12 resolved, with Shape B's form, Q16 and the Q12 section brought to it.
+- Q13 set NEEDS-AUTHOR on `:734`, and its section's last claim corrected.
+- Q17's rationale names the three routes. Q18 added for E220.
+- §6 gains the closure rows X1 to X3 and E220 as a consumer.
+- Frontmatter: `status: blocked`, and `origin: pair` to match §6.
+
+**FLAGs.**
+- **F1, blocking.** `records/author-calls.md:734`, verbatim from §5: *"Does
+  the `Bits n` family ruled at `records/author-calls.md:626` reach a test
+  instrument in `lib/evidence/`? The design reads it as not, so the SHA-256
+  that checks pins stays on `I64` words masked to 32 bits, as
+  `lib/crypto/chacha.chiral:22-29` does. If it does reach it, the hash waits
+  on CI3, and so does every native gate that reads a pin."* Since the call was
+  opened, the family has a row, `crypto-primitives/K66`. Under (b) the packet
+  changes as tested above.
+- **F2, owed research, non-blocking.** Q10, and Q12's prior art beyond GNU's
+  tools. How Wycheproof, CAVP, XKCP and Go's `go.sum` record and check the
+  digests of their vector files is unpinned. It goes to a `research` row. The
+  author has nothing to decide in it.
+
+**For the SPEC.** `SHA256EX` is a transcription, and 108 of its 192 `t=` rows
+carry five words where the table prints eight, since a page break puts F to H
+elsewhere. Every row carries A and E, which fix the round's state. The trace
+check reads those two, or the SPEC measures where the rest went.
+
+**Needed and unrostered.** A check that a judge reading a pin under
+`.planning/sources/` imports `evidence/pin`, with the hash's own judge exempt by
+name. It closes Q17's second route, a ported judge that reads its pin through
+`gj-read-path` with no digest, which is option N
+(`docs/decisions/decision-pin-digest.md:63`). Its home would be `enforcement`,
+beside `N54`.
+
+**Owed outside this file.** The drift list in §5, and the citations into this
+file that its revisits moved: `docs/arcs/crypto-primitives-arc.md:1078` and
+`:225` cite `:99-101` for CW13, now `:104-106`;
+`docs/decisions/decision-pin-digest.md:64` cites `:138-141`, now `:156-158`;
+`:67` cites `:155-164`, now `:175-183`; `:105` cites `:234-235`, now
+`:247-251`; `:107` cites `:186`, now `:206`; `:132` and `:262` cite `:194`, now
+`:214`; `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:999`
+cites `:138-146`, now `:155-165`. `enforcement/N54`'s consumers gain K24.
+
+**Next step.** The author answers `records/author-calls.md:734`. Under (a) a
+re-audit confirms §6 as written and mints. Under (b) a `revisit` of this design
+moves the word to `Bits 32`, adds `K66` to the ledger row, and re-measures size
+and cost, and then the re-audit runs.
