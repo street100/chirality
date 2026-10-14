@@ -135,18 +135,18 @@ finds C0 above 0 stops and runs the build rule.
   `W[i] = `, `H[i] = a + b = c` and `t=` rows to `Bits 32`, a `t=` row as A to
   E with F to H when printed (`SHA256EX:9`, `:19`, `:36`, `:50`, `:101`). Each
   word's digits are read on `I64` and enter by `i64->bits`, and a 32-bit word
-  then by `trunc`. The probe prints a word by `zext` (at 32) and `bits->i64`.
+  then by `trunc`. The probe prints a word by `zext` (at 32) and `bits->i64`. The one-word reader is exported by name, `pin-word64 (-> Str PinWord64R)`, with arms `pin-word64-ok (wv (Bits 64))` and `pin-word64-bad (wwhy Str)`: it reads one word of exactly 16 hex digits, case-blind through `pt-hexv` (`lib/evidence/pin-text.chiral:124-128`), its digits combined on `I64` by `*` and `+`, and refuses another length or a non-hex digit. KECCAKIV's five-lane parser and its `RC` parser call it on each word, so the parser's line split is theirs and the word read is its alone. It takes a `Str` and no span because a fixture's record line is no pin line: E249's judge and E205's read their record words through it (`docs/elements/specs/E249-keccak-p-1600-inverse-steps-SPEC.md` §6, *Owed outside this file*). Steps 2 to 4 build after E245 step 2c (its order, `E245 SPEC:214`), so an `I64` bitwise operation they write is `bandi`, `bori`, `bxori`, `shli`, `shri` or `sari`. ⚑ *2026-10-14, revisit CP-59: this step named no one-word reader, and every parser it named took a pin span.*
 - **Gate rows:** T10 to T12, the render law per parser, with counts: 24 `RC`
   words, 64 `K` words across the two runs, 8 `H` words, 192 `t=` rows of
-  which 84 carry eight words and 108 five.
+  which 84 carry eight words and 108 five. T13, `pin-word64` by name: the word `0000130010018C89`, second on `KECCAKIV1600:137`, read as printed and as lowered by the judge's own normalizer, is one value both times, printed against the span's digits under `pv-meaning` as T4 to T12 are; a 15-digit word, a 17-digit word and a word holding `g` are each `pin-word64-bad`.
 - **Mutants:** M-W64 (a lane's low 32 bits dropped), red T10; M-W32 (`trunc`
   replaced by a view and mask that keeps bit 32 of a 9-digit token), red T11;
-  M-TROW (F to H read as zero on a five-word row), red T12.
-- **Size:** S, about 70 module lines and 80 judge lines.
+  M-TROW (F to H read as zero on a five-word row), red T12. M-W64 is written in `pin-word64`, so it reddens T13 as well as T10; M-W32's mask is `bandi`. M-WLEN (`pin-word64`'s length check dropped, a 17-digit word read as its low 64 bits), red T13 alone.
+- **Size:** S, about 80 module lines and 95 judge lines. ⚑ *2026-10-14, revisit CP-59: T13, M-WLEN and M-W64's second red row are new with `pin-word64`; this read about 70 and 80 lines.*
 
 ### Step 3: `evidence/sha256` and its gate. Waits on step 2, on E245 step 3 as amended under `:737` (c), pending its check, and on E247 step 3
 - **Target:** new `lib/evidence/sha256.chiral`, importing `prelude/prelude`,
-  `prelude/list`, `prelude/bits`. New `prog/gate-sha256.chiral` (entry
+  `prelude/list`; the `Bits` operations are kernel prims needing no import (`E245 SPEC:57`; ⚑ *2026-10-14, revisit CP-59: this read "`prelude/list`, `prelude/bits`", a module E245 writes no file for, `:46`*). New `prog/gate-sha256.chiral` (entry
   `gate-sha256-main`, importing `evidence/pin-text`, `evidence/gate-judge`,
   `evidence/expect`, never `evidence/pin` or `evidence/sha256`,
   `records/author-calls.md:545`), `tools/test/samples/e248_sha256_probe.chiral`
@@ -162,7 +162,7 @@ finds C0 above 0 stops and runs the build rule.
   (c) leaves as the design writes them. The load builds each word on `I64` from
   four `bget` bytes, and the padding's length bytes and the store's bytes are
   cut on `I64`; a bitwise operation there is spelled `bandi`, `bori`, `shli`,
-  `shri` once the rename lands (`docs/decisions/decision-bits-op-names.md:97-99`),
+  `shri`, since this step builds after E245 step 2c drops the plain spelling (`E245 SPEC:214`; ⚑ *2026-10-14, revisit CP-59: this read "once the rename lands"*) (`docs/decisions/decision-bits-op-names.md:97-99`),
   or written with `*`, `/` and `%`, which no ruling renames. `sha256-rounds`
   runs one round per constant word it is handed over one block's sixteen
   words, its eight working words and sixteen schedule words carried as
@@ -260,7 +260,7 @@ hash's output would give the check nothing to disagree with
 (`docs/decisions/decision-pin-digest.md:80`).
 
 - **Baseline:** no phase 50; `lib/` holds no hash and no pin reader.
-- **Expected:** phase 50 green: T1 to T12, H1 to H9, P1 to P6, C0, X1 to X3,
+- **Expected:** phase 50 green: T1 to T13 (⚑ *2026-10-14, revisit CP-59: this read T1 to T12*), H1 to H9, P1 to P6, C0, X1 to X3,
   and every mutant red at the rows each step names and green elsewhere.
 - **Named phase:** 50, `the pin reader and its SHA-256 (E248)`, front end
   `pin.sh`, judges `gate-pin` and `gate-sha256`.
@@ -295,7 +295,7 @@ hash's output would give the check nothing to disagree with
   E244's pin rows (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:67`, `:86-89`);
   E246's check 8, rows V0 to V2 (`docs/arcs/parts/crypto-primitives-K55.md:363-376`);
   roster rows `enforcement/N39`, `crypto-primitives/K19`, `K56`, `K57`, `K58`.
-- **Follow-on:** E245, E247 (the waits); `enforcement/N54`.
+- **Follow-on:** E245, E247 (the waits); `enforcement/N54`. E250 (`docs/elements/specs/E250-byte-order-at-every-load-SPEC.md`) moves step 3's load and store onto `load-be 32` and `store-be 32` (its §5; `docs/arcs/parts/crypto-primitives-K67.md:320-328`). The order is forced: step 4 waits on step 3 and E250's gate reads its vectors through step 4, so step 3 waiting on E250 is a cycle. Step 3 builds on `I64` as written, from four `bget` bytes and the store cut on `I64`; E250 builds; then a `revisit` of this SPEC against E250's build takes the move. Steps 2 to 4 stay as written for it.
 - **Related:** [[arcs/parts/crypto-primitives-K24]],
   [[decisions/decision-pin-digest]], [[decisions/decision-instrument-word-width]],
   [[definitions/testing-floors]], [[records/author-calls]], [[records/findings]].
@@ -441,3 +441,40 @@ files stays owed research (`K24.md:530-533`); nothing here leans on it.
 
 **Next step.** `--mark audited` by the dispatching session; then
 `implement` on step 1, which waits on nothing.
+
+## 7. Revisit, 2026-10-14: E249's SPEC audit
+
+Trigger: `docs/elements/specs/E249-keccak-p-1600-inverse-steps-SPEC.md` §6,
+*Owed outside this file*, and its record grammar in §3. E249's judge splits a
+fixture record line on spaces and reads each word, lower case as E205's
+printer writes it, as `Bits 64`; E205's judge reads its own records the same
+way. Step 2's parsers each took a pin span, and a record line is no pin line.
+**Verdict: AMEND**, record CP-59. The shape holds: step 2's word parsers were
+already built from a one-word read on `I64` entering by `i64->bits`. The
+detail was that the read had no name.
+
+**In place, each marked ⚑, every cited line kept at its number.**
+- Step 2's change (`:138`): `pin-word64 (-> Str PinWord64R)` exported by
+  name, case-blind through `pt-hexv`, refusing another length or a non-hex
+  digit; the five-lane and `RC` parsers call it; the `I64` bitwise spelling
+  for steps 2 to 4, all built after E245 step 2c.
+- Step 2's gate rows (`:141`): T13 on `pin-word64` alone. Its mutants
+  (`:144`): M-W64 written in `pin-word64`, red at T13 too; M-W32's mask
+  spelled `bandi`; M-WLEN new. Its size (`:145`).
+- Step 3's target (`:149`): no `prelude/bits` import, kernel prims.
+- Step 3's change (`:164-165`): the `I64` spelling made definite, since the
+  step builds after E245 step 2c.
+- §4's *Expected* (`:263`): T1 to T13.
+- §5's *Follow-on* (`:298`): E250's move of step 3's load and store, after
+  E250 builds, by a revisit.
+
+**Prior art.** No new fork: exporting a token reader beside the line
+parsers built from it is a naming detail and settles no design question.
+`records/findings.md` was searched for a pinned single-token hex reader
+(`from_str_radix`, `strtoull`, `from_hex`, `unhexlify`); none is pinned and
+nothing here leans on one, so no research is owed.
+
+**Re-audit owed.** SPEC level, bounded to step 2 as amended (`:131-145`) and
+§4's *Expected*: T13 and M-WLEN's red sets, and that M-W64 written in
+`pin-word64` reddens T10 and T13 and nothing else. Steps 1, 3 and 4 are
+untouched in shape.
