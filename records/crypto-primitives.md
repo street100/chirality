@@ -369,3 +369,12 @@ row, so the file is created by the run that needed it. The precedent is
 - evidence: `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:20-22`, `:28-29`, `:65`, `:134-136`, `:159-162`, `:164`, `:178`, `:203`, `:208`, `:224`, `:243`, `:247`, `:250-254`, `:297`, `:313`; `records/author-calls.md:546`, `:547`, `:698`; `docs/decisions/decision-pin-digest.md:63`; `docs/arcs/parts/crypto-primitives-K16.md:183-186`, `:208`, `:217`; `docs/arcs/parts/crypto-primitives-K38.md:260-263`; `tools/test/gate-judge.sh:45-62`, `:88-98`, `:128-132`; `tools/test/keccak-p.sh:13-28`, `:122-131`, `:211-216`; `prog/gate-shamir.chiral:641`, `:649`; `.planning/DISPATCH-QUEUE.md:793-807`.
 - checked:  2026-10-14
 - element:  E205, step 1 of 6 built. Step 1N waits on K24; steps 2 to 5 wait on step 1N and on the `Bits n` family. Owed: a SPEC-level `pipeline-audit` before step 1N or step 2 builds; `enforcement/N39`'s cell to count `keccak-p.sh` as ported by step 1N.
+
+### CP-40 K24's pin reader waited on its Q1, and `:700` answered it
+
+- state:    FIXED
+- claim:    `docs/arcs/parts/crypto-primitives-K24.md` chose Shape B, a pin reader whose authentication waited on its Q1, put to the author, `status: blocked`.
+- measured: **2026-10-14.** AMEND. `records/author-calls.md:700` was dissolved into `docs/decisions/decision-pin-digest.md` (settled), option (a). Shape B and the call hold and Q1 is resolved. The design gains the hash as delta 3, a three-module interface (`evidence/sha256`, `evidence/pin-text`, `evidence/pin`), Q11 to Q17, and a one-element mint packet of origin `pair`. A probe at `7f0d537`, a SHA-256 on `I64` words with derived constants, reproduces the `.meta` digests of `KATSHA256S`, `KECCAKIV1600` and `KATSHAKE256`; on `KATSHAKE256` it costs 0.23 s and 31,744 KB peak with the working words as arguments, and 574,208 KB peak with a product per round. One FLAG (Q13). Status `draft`.
+- evidence: `records/author-calls.md:700`; `docs/decisions/decision-pin-digest.md:28-34`, `:155-178`, `:227-228`, `:235-257`; `docs/arcs/parts/crypto-primitives-K24.md` §2, §3, §5, §6; `tools/test/judge.sh:41-48`; `.planning/sources/FIPS180.txt:558-565`, `:586-593`, `:767-788`; `records/findings.md:3815`
+- checked:  2026-10-14
+- element:  `crypto-primitives/K24`, unminted. Next: its DESIGN audit. Owed: the arc cell's origin `new` to `pair`; K24 added as a consumer of `enforcement/N54` (Q17); a closure row in K24's gate for "the hash imports no crypto or compiler module".
