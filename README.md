@@ -5,7 +5,7 @@ This project is 3 broad things:
 2. An upper and lower level programming language
 3. And a methodology + set of tools to reflect the intended use of the previous
 
-This problem is a production of my anger at many things, but namely:
+This problem is a production of my dissapointment with many things, but namely:
 
 How is anything considered secure when being secure generally means a variety of
 languages meant to cover where the rest lack?
@@ -13,18 +13,20 @@ languages meant to cover where the rest lack?
 Why do programming languages let you do unsafe things, and why do the
 languages that don't, not help you deal with the extra mechanics?
 
-And most importantly: **Why does nothing recognize how required a trait composability is?**
+And most importantly: **Why does nothing recognize how required composability and extensibility is?**
 
 For me, the dissapointing but exciting thing here is that we have already done
-more than enough in programming to know that these complaints can be solved.
+more than enough in programming to know that these complaints can be handled properly.
 
 Some examples of the lense I see this through:
 
-**Pre-solve non-logical bugs?** Non-logical bugs are mechanical solve guaranteed.
+**Pre-solve non-logical bugs?** Non-logical bugs are mechanical solves.
 The bit here is that if something mechanical is wrong, it must be able to be
-expressed uniquely from the correct version. This is because in chirality,
+expressed uniquely from the correct version. In chirality,
 the goal is that everything is a type carried from upper to lower before translation
 to machine code, against a dependently typed, QTT lineage, refinement carrying judgment core.
+This makes us able to very thoroughly express specific types to handle bugs before they happen, 
+or fail compile and provide total detail about what bug is present and where without a lot extra mechanics. 
 [→ enforcement](docs/goals/enforcement.md), [→ bug-classes](docs/definitions/bug-classes.md)
 
 **Why is the checker something you get instead of something you write?** Every
@@ -51,7 +53,7 @@ as reaching out too.
 [→ enforcement](docs/goals/enforcement.md), [→ ownership-and-trust](docs/goals/ownership-and-trust.md)
 
 **Can you have proof without giving up speed?** Checking runs at compile time and
-is erased before emission. Nothing about it survives into the binary.
+is erased before emission. Nothing about it survives into the binary. (In-language proof not true verfication in this case)
 [→ enforcement](docs/goals/enforcement.md)
 
 **How much do you have to trust to trust an entire language?** For chirality,
@@ -75,7 +77,7 @@ through lowering, and a trusted core and lowering modular enough that someone
 can take both and build any product of the language on them. Next is the
 ownership and user security core, which makes identity another layer of the
 model instead of a thing bolted on top. Two gaps sit between those focuses. Text
-tools and file types need straightening up, and there is no crypto yet.
+tools and file types need straightening up, and crypto is still unbuilt.
 
 Much of what follows is a goal rather than a shipped thing.
 [Claims, state and limits](#claims-state-and-limits) is the table that separates
@@ -105,8 +107,8 @@ Four subcommands: `compile`, `run`, `check`, `test`.
 ```
 # the suite: one command, zero Python
 $ chirality test
-  → assertions: 321 passed, 0 failed
-  → compile-only: 87 roots built, 0 failed
+  → assertions: 657 passed, 0 failed
+  → compile-only: 96 roots built, 0 failed
   → chirality test: gate PASSED
 
 # source to a native ELF, compiled and run
@@ -115,9 +117,10 @@ $ chirality run hello.chiral --entry main
   → exit code 42
 ```
 
-The suite figures are the last measured run, 2026-09-01, recorded in
-[status-ledger](docs/definitions/status-ledger.md). Two compiler changes are
-built with verified fixpoints and unpromoted, so a run today may differ.
+The suite figures are a full run at `e81a295` on 2026-10-13, which took 8m46s.
+The same day the tracked `bin/chirality-bin`, 1,544,568 bytes, rebuilt itself
+byte for byte from that commit's sources.
+[status-ledger](docs/definitions/status-ledger.md) holds the build state.
 
 `chirality check` is the compiler's own front end with the ELF thrown away. One
 front end, so there is no second checker to drift. Each demo is a file of one to
@@ -227,7 +230,7 @@ lane: the re-bootstrap climb, DDC, the secure datum model, the register root, th
 cascade. [decision-scope](docs/decisions/decision-scope.md) draws the line.
 
 ⚑ **Honest limits.** External judgment is cut: the Rocq leg, the CompCert leg,
-the Python oracle. What replaces them is three semantically distinct judgment
+the Python oracle. What replaces them is N semantically distinct judgment
 cores that must agree, and that is unbuilt. So every rung in the ledger is
 enforcement against error, and an adversary who controls the source is outside
 all of it.
@@ -309,8 +312,8 @@ Euclidean strength reduction. See [TRAIT-OPTS](docs/benchmarks/TRAIT-OPTS.md).
 
 ## About this repository
 
-This is the public mirror of a private working repo, and some older commits
-reference paths that are missing here. That is a history filter at work.
+Some older commits reference paths missing here, because early history passed
+through a filter.
 
 ## License
 
