@@ -1,0 +1,7 @@
+id: SODIUMCHACHA20
+url: https://raw.githubusercontent.com/jedisct1/libsodium/fbd637d8db5689e7a98a6a6a2e43b35a61e2025c/test/default/chacha20.c
+origin: raw
+pinned: 2026-10-14
+sha256: 5e0ae0969f18b474d36c5b241b754012b28cbffcd0e0133f044473b7f66e22ba
+lines: 186
+bytes: 7813
