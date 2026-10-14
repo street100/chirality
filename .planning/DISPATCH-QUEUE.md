@@ -825,3 +825,12 @@ The reverse of the 2026-10-07 note above. Each ask names the enforcement-side ro
 Not enforcement's, for the record: GAP-31 (custody's `Secret` lowering) is `key-custody/KC17`'s and holds `K55`'s `otk-draw`; the grade carrier is queue row `GS2` and holds `K45`, `K46` and `K49`.
 
 **Crypto-direct, rostered on the crypto arc instead** (by an arc `revisit`, owed now): `Shamir`'s public precomputation, Lagrange weights fixed per factor set (`docs/arcs/crypto-primitives-arc.md:825-833`); size-class padding on the message path for `K49` (`:815-820`); the XKCP Keyak unit-test pin, `K19-R1` (`docs/arcs/parts/crypto-primitives-K19.md:269`); `K15` closed into `E205` and `K14`'s admission widened (CP-38); and the `Bits n` spelled-width family with its 64-bit rotate, once `records/author-calls.md:668` is ruled (a), since `K2` is its only consumer. The `.planning/CRYPTO-OPTIMIZATION.md` Q1 to Q5 (`:367-451`) are registered as author calls, not rows.
+
+**Added 2026-10-14, later, to the enforcement asks above.**
+
+| # | ask | row, state | crypto it holds | crypto needs |
+|---|---|---|---|---|
+| 10 | a judge that reads a pin under `.planning/sources/` imports `evidence/pin`, the hash's own judge exempt by name | needed and unrostered (`docs/arcs/parts/crypto-primitives-K24.md` §7); home beside `enforcement/N54` | without it a ported judge reads its pin through `gj-read-path` with no digest, which `docs/decisions/decision-pin-digest.md:63` eliminates | a load-time check |
+| 11 | `emitted-speed/X8` revisited against `records/author-calls.md:668` | X8 designs `rotl`/`rotr` as `I64` ops (`docs/arcs/parts/emitted-speed-X8.md:274`) | `:668` gives the rotate to the `Bits n` family (`crypto-primitives/K66`), so X8's `I64` externs would be a second surface for one instruction | X8's constructors read as the family's lowering |
+
+**Crypto-direct, rostered on the crypto arc instead:** the `Bits n` family's lowering (the width carried to erase, `Op` constructors and encoders for `rotl`, `rotr`, `ltu`, `leu`, `bnot` as `xor` with imm32 −1 at `lib/lowering/tal/mach.chiral:855`, masking below 64), from `docs/arcs/parts/crypto-primitives-K66.md`'s needed-and-unrostered table; its only consumer is `K66`. A bank for machine words is owed in `docs/banks/`.
