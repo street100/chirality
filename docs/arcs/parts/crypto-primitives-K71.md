@@ -5,7 +5,7 @@ title: the `Bits n` family's lowering. **The problem it solves**: `E245` types a
 kind: primitive
 origin: new
 req: 2, 5
-status: draft
+status: audited
 updated: 2026-10-14
 ---
 
@@ -29,9 +29,11 @@ updated: 2026-10-14
   `bxor`, `band`, `bnot`, `rotr`, `shr` and wrapping `add`, each count a
   literal below 32 (`docs/arcs/parts/crypto-primitives-K24.md:334-338`): ROTR
   by 2, 13, 22, 6, 11 and 25, and σ's rotates by 7, 18, 17 and 19 with SHR by
-  3 and 10. K24's revisit (CP-46, `records/crypto-primitives.md:427`) plans
-  its loads as `i64->bits` then `trunc` and its stores as `zext` then
-  `bits->i64`, as relayed to this run. So K24 reaches the imm8 arms at 32, the
+  3 and 10 (`:243`). K24's revisit (CP-46, `records/crypto-primitives.md:427`)
+  plans its loads as a word built on `I64` from four `bget` bytes, then
+  `i64->bits` and `trunc`, and its stores as `zext` then `bits->i64`
+  (`docs/arcs/parts/crypto-primitives-K24.md:243`), and its derived constants
+  enter the same way (`:218`). So K24 reaches the imm8 arms at 32, the
   32-bit `add`, `bnot` at 32, and the `trunc` and `zext` arms, and no register
   count.
 - **Serves:** requirement 2 of [[arcs/crypto-primitives-arc]], *"The
@@ -49,9 +51,8 @@ Measured 2026-10-14 at `40a0f02`.
 - **Bank:** none. `grep -rln 'rotl\|op-rot\|(Bits' docs/banks/` matches no
   file. `K66` and `emitted-speed/X8` record the same absence
   (`docs/arcs/parts/crypto-primitives-K66.md:40-44`,
-  `docs/arcs/parts/emitted-speed-X8.md:40-45`), and the queue's 2026-10-14 block
-  names a bank for machine words as owed (`.planning/DISPATCH-QUEUE.md:836`).
-  This run builds none, since its write surface is this file; the bank is
+  `docs/arcs/parts/emitted-speed-X8.md:40-45`), and K66 leaves the bank owed
+  (`docs/arcs/parts/crypto-primitives-K66.md:245`). This run builds none, since its write surface is this file; the bank is
   residue (§6).
 
 ### The rulings and settled designs this row executes
@@ -132,7 +133,8 @@ runs through C, which this tree does not have.
 
 ### Measured here: the rotate and the 32-bit forms
 
-Probes under `.scratch/k71-design/probes/`, each a 200,000,000-iteration
+Probes under `.scratch/k71-design/probes/`, which `.gitignore` excludes, so
+each is stated below by its step; each is a 200,000,000-iteration
 tail-recursive loop whose step is the only difference, timed three times with
 bash `time`, on 2026-10-14. Every probe exits 111, the expected
 `0x0123456789ABCDEF & 127` (a rotate by 13, 200M times, is the identity at 64
@@ -262,7 +264,14 @@ below 64, then the shape of the `Op` constructors.
   view becomes a real TAL instruction where Shape A drops it, so a view on a
   non-literal costs a load, a store and nothing between.
 - **Forbids:** a width confusion between the kernel and erase passing the TAL
-  check, which is the fault Shape A admits.
+  check, which is the fault Shape A admits. Two limits. A value that crosses a
+  `tt-word` position, an erased type variable or an arrow, matches any
+  `tt-bits` there (`lib/lowering/tal/check.chiral:69-70`), so a confusion
+  carried through one passes. And the TAL check sits outside the compiler's
+  closure by the author's ruling of 2026-09-08 (PRB-70,
+  `lib/lowering/compile-back.chiral:232-242`): no compile runs it, and it
+  convicts only where a gate runs `ck-fn` over the lowered functions, as
+  `tools/test/opt-census.sh` does for the compiler's own blob.
 
 ### Shape C: one name per operation, the width read at erase from the instruction
 
@@ -319,9 +328,12 @@ below 64, then the shape of the `Op` constructors.
   without a restructure"*
   (`docs/arcs/parts/crypto-primitives-K66.md:4`). Shape A's saving is
   four small arms, and its cost is a wrong answer the TAL check passes. Shape C
-  charges every `Instr` consumer for one family.
+  charges every `Instr` consumer for one family. The TAL check runs from
+  outside the compiler's closure (Shape B's limits), so B's advantage is
+  realized by the gate row that runs `ck-fn` over every function the gate's
+  fixtures lower (§6), and by no compile.
 
-**What the call costs, stated.** About 335 lines over ten `lib/` files inside
+**What the call costs, stated.** About 340 lines over ten `lib/` files inside
 the compiler's blob, so one BUILD RULE cycle (§6). One ISA fact under R1 that
 no pin holds today, carried by a gate row until it is pinned. A unary
 operation reads its operand twice (decision 10), one redundant load each,
@@ -330,15 +342,15 @@ unmeasured.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | The carrier | RESOLVED, Shape B | The paragraph above. `K66` §5 says the carrier is constrained by both rows (`docs/arcs/parts/crypto-primitives-K66.md:228-230`); the contract `E245`'s SPEC implements on its side is decisions 2 and 3 here |
-| 2 | How a resolved name is spelled | RESOLVED: the operation's name, one space, the decimal width, such as `"rotl 64"` | A space is a reader delimiter (`lib/surface/sexp.chiral:74-78`), so no source symbol is a resolved name and no `extern` can bind one. The names are distinct from every `I64` prim, so `fold-prim` and `fold-cmp`, which fold by name (`lib/lowering/upper/optimize.chiral:61-73`), leave every one unfolded: a missed fold, which cannot fold a 32-bit add at 64 |
-| 3 | Where the resolved names get their TAL signatures | RESOLVED: a table generated in `compile-back` from the `BitsOp` and `BitsW` lists, appended beside `prim-table` (`lib/lowering/compile-back.chiral:61-64`, `:330`) | No source declares them, by decision 2. One generator over two closed lists repeats nothing per width, which `K66` decision 1 refused in Shape A's per-width extern blocks (`docs/arcs/parts/crypto-primitives-K66.md:175-178`) |
-| 4 | The representation below 64 | RESOLVED, R1: a `Bits 32` word is held zero-extended in a 64-bit slot | §2's `r32` against `m32`, and the observed zero upper half. Each producer of a `Bits 32` value keeps it: every arm in decision 6's table ends with the upper half zero, a literal is in `[0, 2^32)`, and `K67`'s load of a 32-bit word must deliver the same form (§6 residue) |
+| 2 | How a resolved name is spelled | RESOLVED: the operation's name, one space, the decimal width, such as `"rotl 64"` | A space is a reader delimiter (`lib/surface/sexp.chiral:74-78`), so no source symbol is a resolved name and no `extern` can bind one. Every route a name takes passes that reader: `def`, `declare`, `extern` and `porttype` refuse any name but a symbol (`lib/surface/parse.chiral:563`, `:624`, `:679`, `:709`); elaboration turns only a symbol into a prim (`lib/surface/surface.chiral:130-131`); the module bundler joins sources as text and reads them once (`lib/module/resolve.chiral:352-361`); the reader has no quoted-symbol form, and a string literal reads as `s-str`, a value (`lib/surface/sexp.chiral:12-16`). Only hand-built TAL, a datum that never passes the kernel, can spell one, which is what the gate's TAL-check row does. The names are distinct from every `I64` prim, so `fold-prim` and `fold-cmp`, which fold by name (`lib/lowering/upper/optimize.chiral:61-73`), leave every one unfolded: a missed fold, which cannot fold a 32-bit add at 64. `fold` also records a constant only at `tt-i64` (`:98`), so a `tt-bits` constant from decision 12 is never an operand it folds. The resolved-name parse is `op-parse`'s final arm, where `(none)` stands today, so `lowerable-prim?`, which calls `op-parse` (`lib/lowering/compile-back.chiral:276-284`), reads it as erase does |
+| 3 | Where the resolved names get their TAL signatures | RESOLVED: a table generated in `compile-back` from the `BitsOp` and `BitsW` lists, appended beside `prim-table` (`lib/lowering/compile-back.chiral:61-64`, `:330`), into the one list `lower-defs` receives | No source declares them, by decision 2. That list becomes the `CEnv`'s prims, where `lower` looks each prim up and skips the def on a miss (`lib/lowering/upper/lower.chiral:277-278`), so a table held anywhere else would skip every def that uses a resolved name. One generator over two closed lists repeats nothing per width, which `K66` decision 1 refused in Shape A's per-width extern blocks (`docs/arcs/parts/crypto-primitives-K66.md:175-178`) |
+| 4 | The representation below 64 | RESOLVED, R1: a `Bits 32` word is held zero-extended in a 64-bit slot | §2's `r32` against `m32`, and the observed zero upper half. Each producer of a `Bits 32` value keeps it. *The arms:* every arm at 32 in decision 6's table ends with the upper half zero: the bitwise forms combine two zero halves, the 32-bit `add`, `sub`, shifts, rotates, `bnot`, `sar`'s clamp and `trunc` write a 32-bit register, the shift fixup's `and` takes a 64-bit mask over a zero half, and `xor eax, eax` writes zero. *Entry from `I64`:* `i64->bits` is admitted at 64 alone, so a word reaches 32 only through `trunc`, which is `mov eax, eax`. *A literal:* a value in `[0, 2^32)`. *Moves:* a slot store, a load, an argument, a return and a constructor field each move 64 bits, the slot forms carrying REX.W (`x-load-rax`, `x-store-rax`, `x-load-rcx`, `lib/lowering/x64/mach.chiral:87-108`), so none touches the upper half. *A load from bytes:* `K67`'s load of a 32-bit word must deliver the same form (§6 residue); K24 builds its words on `I64` and enters by `trunc`. *An extern:* a crossing's return is a word the arms did not produce, so an extern whose type names `Bits 32` is refused with a named reason where its signature is lowered (`nprims->table`, `lib/lowering/compile-back.chiral:140-141`); no consumer needs one. At `Bits 64` no invariant holds, so no refusal applies. The compares produce `Bool`, and no other form produces a `Bits 32` |
 | 5 | Whether width 32 is in this element | RESOLVED: both widths | `docs/decisions/decision-instrument-word-width.md:38-42` puts K24's hash on `Bits 32`, and `:279-282` names this row's arms below 64 as what K24 waits on. The note is `settled`; its check held (`:11-13`), and the author keeps a veto in the next batch. Were the veto to restore (a), width 32 would have no consumer and the mint would drop the `bw32` constructor and its arms, about a third of §6's size, with nothing else moving. **Width 32's entry in `E245`'s admitted set is this element's.** `K66` prices a new width as *"one entry in the admitted set plus that width's lowering arms"* (`docs/arcs/parts/crypto-primitives-K66.md:195-196`); `E245` builds 64 alone and its audit handed 32's entry to K24's revisit (`:441-442`), which places it here, CP-46, since the entry is a kernel line inside the compiler's blob and landing it with the arms keeps both in one BUILD RULE cycle. Under `K66` decision 2 a width enters with its consumer row (`:235`), and K24 is that consumer, so the entry is built here for K24. It edits `E245`'s admitted set once `E245` has built it, so this element's build follows `E245`'s |
 | 6 | Each operation's sequence | RESOLVED, the table below | Pinned bytes for the rotates (§2); the shift group's bytes on disk (`lib/lowering/x64/mach.chiral:325-343`); the remaining 32-bit forms are each 64-bit form with REX.W dropped, which the SPEC confirms against a pin or a gate row per decision 14 |
-| 7 | A count held in a register | RESOLVED. A rotate needs no fixup at either width. `shl` and `shr` end in `cmp rcx, w`, `sbb rcx, rcx`, `and rax, rcx`. `sar` begins `mov edx, w−1`, `cmp rcx, w`, `cmovae ecx, edx` | The rotate: X86ROL:481 masks the count to five bits at 32 and six at 64, and the low five or six bits of a two's-complement count are its least non-negative residue (`docs/arcs/parts/emitted-speed-X8.md:307`). The shifts: one unsigned compare of the full 64-bit count against `w` reads a negative count as past the width, which is decision 5 as the `K66` audit gave it (`docs/arcs/parts/crypto-primitives-K66.md:238`). `sbb` leaves `rcx` all ones below `w` and zero at or past it, so the `and` zeroes the result with `rcx` alone; `sar` needs the count clamped before the shift, so it takes `rdx`, keyed in `x64-clobbers` beside `mulhu` (`lib/lowering/x64/mach.chiral:1458`). Every sequence is straight-line |
+| 7 | A count held in a register | RESOLVED. A rotate needs no fixup at either width. `shl` and `shr` end in `cmp rcx, w`, `sbb rcx, rcx`, `and rax, rcx`. `sar` begins `mov edx, w−1`, `cmp rcx, w`, `cmovae ecx, edx` | The rotate: X86ROL:481 masks the count to five bits at 32 and six at 64, and the low five or six bits of a two's-complement count are its least non-negative residue (`docs/arcs/parts/emitted-speed-X8.md:307`). The shifts: one unsigned compare of the full 64-bit count against `w` reads a negative count as past the width, which is decision 5 as the `K66` audit gave it (`docs/arcs/parts/crypto-primitives-K66.md:238`). `sbb` leaves `rcx` all ones below `w` and zero at or past it, so the `and` zeroes the result with `rcx` alone; `sar` needs the count clamped before the shift, so it takes `rdx`, keyed in `x64-clobbers` beside `mulhu` (`lib/lowering/x64/mach.chiral:1458`). Every sequence is straight-line. Read at the counts decision 5 fixes, for `shl` and `shr`: `w` and `w + 1` are at or past `w` unsigned and give zero; −1 reads as `2^64 − 1` and 2^63 as itself, both past `w`, and give zero; for `sar` each of the four clamps to `w − 1` and gives the sign. Below `w` the count is unchanged, and the 32-bit `cmovae` that zeroes `rcx`'s upper half when it does not move leaves such a count as it was. The compare is the 64-bit `cmp` at both widths: at 32 bits it would read 2^32 and 2^63 as 0, below `w`, and pass the unshifted word. The clobber keys are `bin:` and the resolved name, such as `"bin:sar 32"`, so no `I64` key gains a register |
 | 8 | Whether a closed count lowers to an immediate without `enforcement/N32` | RESOLVED: only a literal, or a count `fold` already reduces; `(rho-off x y)` stays a register count | The emitter's constant env holds `ti-const` facts within one function (`lib/lowering/mach/emit-core.chiral:18-23`), `fold` reduces arithmetic on literals (`lib/lowering/upper/optimize.chiral:61-67`), and nothing inlines (`lib/lowering/compile-back.chiral:243-247`), so a call stays a call. Evaluating a closed count here would be a second compile-time evaluator beside the one `enforcement/N32` puts under the totality verdict (`docs/arcs/enforcement-arc.md:586`), so this row builds none. With a native rotate the register path costs one call and one instruction, measured at `xorn`'s time (§2); ρ's 25 counts take it until `N32` lands, as `K66`'s audit recorded (`docs/arcs/parts/crypto-primitives-K66.md:436-440`) |
-| 9 | A count known at compile time | RESOLVED. Inside `[0, w)`, the imm8 form. A rotate outside it takes the count's least non-negative residue mod `w` as its imm8. `shl` and `shr` outside it emit `xor eax, eax`, and `sar` emits its imm8 form at `w − 1` | A literal outside `[0, n)` is refused at load (`K66` decision 3), so this arm is reached by a folded count, such as `(+ 32 32)`, and gives decision 5's result with no run-time cost. The `I64` arms' fallback to the masked `cl` form (`lib/lowering/x64/mach.chiral:1025-1027`) is the behaviour this replaces for `Bits` |
-| 10 | The unary operations | RESOLVED: the TAL instruction stays unary and its signature has one argument; erase builds the binary node with the operand repeated, and the arm reads `rax` alone | `erase-prim` builds a native node only from two operands (`lib/lowering/tal/erase.chiral:158-162`), and erase allocates no register, so a constant operand cannot be introduced there. The repeated operand is correct at every value and costs one `mov rcx` per unary operation. A unary prim form is `B6` in `docs/benchmarks/OPT-CANDIDATES-2026-09.md:275`, which no roster row holds; when one lands these arms move onto it and TAL does not change |
+| 9 | A count known at compile time | RESOLVED. Inside `[0, w)`, the imm8 form. A rotate outside it takes the count's least non-negative residue mod `w` as its imm8. `shl` and `shr` outside it emit `xor eax, eax`, and `sar` emits its imm8 form at `w − 1` | A literal outside `[0, n)` is refused at load (`K66` decision 3), so this arm is reached by a folded count, such as `(+ 32 32)` or `(- 0 1)`, and gives decision 5's result with no run-time cost. At `(- 0 1)` a rotate's imm8 is `w − 1` and a shift's result is zero. The `I64` arms' fallback to the masked `cl` form (`lib/lowering/x64/mach.chiral:1025-1027`) is the behaviour this replaces for `Bits` |
+| 10 | The unary operations | RESOLVED: the TAL instruction stays unary and its signature has one argument; erase builds the binary node with the operand repeated, and the arm reads `rax` alone | `erase-prim` builds a native node only from two operands (`lib/lowering/tal/erase.chiral:158-162`), and erase allocates no register, so a constant operand cannot be introduced there. The repeated operand is correct at every value and costs one `mov rcx` per unary operation. Where the operand is a known constant, the emitter takes the `bini` form, since the second operand is that constant too (`lib/lowering/mach/emit-core.chiral:152-161`), so each unary operation's `bits-bini` arm emits its `bits-bytes` arm and ignores the immediate; `rax` holds the operand in both forms. A unary prim form is `B6` in `docs/benchmarks/OPT-CANDIDATES-2026-09.md:275`, which no roster row holds; when one lands these arms move onto it and TAL does not change |
 | 11 | `bnot` | RESOLVED: a unary `op-bits` arm, `xor rax, imm32 −1` at 64 and `xor eax, imm32 −1` at 32 | `x-imm-xor` at `lib/lowering/x64/mach.chiral:855`, the form the `K66` table named. At 32 the 64-bit form would set the upper half, which R1 forbids, so the 32-bit form drops REX.W |
 | 12 | The views and `zext` | RESOLVED: an identity arm, nothing emitted between the load and the store; a view applied to a literal lowers in `lower.chiral` to an `i-const` at the target type | Under B the view is a TAL instruction, so it is typed and costs its load and store. Lowering the literal case to a typed constant keeps the value in the emitter's constant env, so E205's constants, which enter through `i64->bits` (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:67`), still reach the `bini` forms |
 | 13 | A `Bits` compare feeding a branch | RESOLVED: `op-cmp?` stays `false` for `op-bits`, so no fused compare-branch | `op-cmp?` defaults to `false` (`lib/prelude/prelude.chiral:54-55`) and `fjc-cc` is reached only through it (`docs/arcs/parts/emitted-speed-X8.md:73-76`). A branch on a lane compare is the route `K68`'s label exists to refuse for a secret; a compare result reaches a branch through `setcc` and a `case`, correct and unfused |
@@ -346,9 +358,9 @@ unmeasured.
 | 15 | The `I64` shifts | RESOLVED: untouched | `C34` keeps `I64`'s masked count open (`docs/arcs/parts/emitted-speed-X8.md:308`). The `Bits` shifts are `op-bits` arms, so no `I64` byte changes |
 | 16 | The reference interpreter's arms for the resolved names | DEFERRED to `E218` | `E218` designs `eval-prim` over the 40 lowerable names it lists (`docs/elements/catalog.md:667`), and the resolved names are outside that list; its revisit is owed (§6 residue). The native gate is this element's |
 | 17 | The security condition | RESOLVED for the arms, DEFERRED to `crypto-primitives/KL1` for transformations | Every sequence in decision 6's table is straight-line and indexes no memory by an operand; a count is public under `K66` decision 3. Whether a later emitter transformation breaks that is `KL1` (c), rostered at `docs/arcs/crypto-primitives-arc.md:1362` |
-| 18 | How the work divides with `emitted-speed/X8` | RESOLVED for this row; X8's own surface DEFERRED to X8's revisit | This row builds the rotate's constructors and encoders as `Bits` operations at 64 and 32, and adds no `I64` rotate extern. It takes X8 decisions 1, 3 and 6 at `Bits` (`docs/arcs/parts/emitted-speed-X8.md:305`, `:307`, `:310`) and pins the digit X8 left owed (`:101-104`). X8 decision 2 kept the width at 64 because `TalTy` had nowhere to hold one (`:306`); `tt-bits` is that place. What stays X8's is whether `I64` keeps a rotate extern beside the family and how its arc's requirement 6 reads `C1`, `C2` and `C35` once the family names the rotate, which is the queue's addendum row 11 (`.planning/DISPATCH-QUEUE.md:834`). ChaCha20's rotate is reached by moving it onto `Bits 32`, owed by `K56` and `K57`'s revisit (`docs/decisions/decision-instrument-word-width.md:265-269`) |
+| 18 | How the work divides with `emitted-speed/X8` | RESOLVED for this row; X8's own surface DEFERRED to X8's revisit | This row builds the rotate's constructors and encoders as `Bits` operations at 64 and 32, and adds no `I64` rotate extern. It takes X8 decisions 1, 3 and 6 at `Bits` (`docs/arcs/parts/emitted-speed-X8.md:305`, `:307`, `:310`) and pins the digit X8 left owed (`:101-104`). X8 decision 2 kept the width at 64 because `TalTy` had nowhere to hold one (`:306`); `tt-bits` is that place. What stays X8's is whether `I64` keeps a rotate extern beside the family and how its arc's requirement 6 reads `C1`, `C2` and `C35` once the family names the rotate, which is X8's revisit against `records/author-calls.md:668` (§6, needed and unrostered). ChaCha20's rotate is reached by moving it onto `Bits 32`, owed by `K56` and `K57`'s revisit (`docs/decisions/decision-instrument-word-width.md:265-269`) |
 | 19 | The bank | RESOLVED for this run; owed | §2 measures none, on `K66` decision 12's precedent (`docs/arcs/parts/crypto-primitives-K66.md:245`) |
-| 20 | The fixpoint | RESOLVED: expected at `C1 == C2` | The compiler's own blob uses no `Bits` operation and no `I64` arm changes (decision 15), so the change leaves the emission of every compiler site alone, which is the case `docs/definitions/working-discipline.md:35-41` converges at `C1 == C2`. A differing `C2` is a finding against this row |
+| 20 | The fixpoint | RESOLVED: expected at `C1 == C2` | The compiler's own blob uses no `Bits` operation and no `I64` arm changes (decision 15), so the change leaves the emission of every compiler site alone, which is the case `docs/definitions/working-discipline.md:35-41` converges at `C1 == C2`. The family's own code enters the blob, the admitted-set line included, so `C1` differs from the tracked binary as after any source change; the expectation is about `C1` against `C2`, the same blob emitted by the old and the new code generator, which agree on a blob holding no `Bits` site. A differing `C2` is a finding against this row |
 
 ### Decision 6: each operation's sequence
 
@@ -395,20 +407,20 @@ should test hardest: the carrier is shared with `E245`'s SPEC, and R1 makes
 - **Band:** `UNASSIGNED`. The arc holds no reserved block (the bundle's arc
   header), so the mint takes the next free number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The Bits n family's lowering: the width carried from the kernel to the instruction, at 64 and 32, and width 32's entry in E245's admitted set.** E245 hands each Bits operation to the seam as a resolved name, the operation and its width ("rotl 64"), which no source symbol can spell; a Bits type lowers to nt-bits w and tt-bits w, so the TAL check types each operation at its width from a generated signature table. op-parse reads the name into one Op constructor, (op-bits BitsOp BitsW), over two closed sums, so a width is one constructor and its arms. A Bits 32 word is held zero-extended in a 64-bit slot: the bitwise ops, eq, ltu and leu run as 64-bit instructions, add, sub, lts, les, the shifts, the rotates and bnot at the 32-bit operand size, zext is the identity, trunc is mov eax,eax and sext movsxd. rotl and rotr are rol and ror at both widths, digits /0 and /1 (X86ROL), with no count fixup since the machine reduces the count mod the width; shl and shr at a register count end in cmp, sbb and and, sar clamps its count with cmovae, and a known count outside [0, w) emits the result K66 decision 5 fixes. Every arm is straight-line. No I64 operation changes. A closed count that is not a literal stays a register count until enforcement/N32. Consumers: E245's run rows, E205 steps 2 to 5, and K24's SHA-256 at Bits 32 | primitive | Intel SDM ROL/ROR via felixcloutier (X86ROL:322, :427, :481, :485); emitted-speed/X8 decisions 1, 3, 6; records/author-calls.md:626, :668 | OURS | records/author-calls.md:626 gives the family's lowering to lowering-and-emit and :668 the rotate to the family; E245's gate and E205 steps 2 to 5 wait on it, and K24 at width 32 under records/author-calls.md:734 | SH |`
+  `| E<NN> | **The Bits n family's lowering: the width carried from the kernel to the instruction, at 64 and 32, and width 32's entry in E245's admitted set.** E245 hands each Bits operation to the seam as a resolved name, the operation and its width ("rotl 64"), which no source symbol can spell; a Bits type lowers to nt-bits w and tt-bits w, so the TAL check, which runs outside the compiler's closure and which the gate runs over the lowered fixtures, types each operation at its width from a generated signature table. op-parse reads the name into one Op constructor, (op-bits BitsOp BitsW), over two closed sums, so a width is one constructor and its arms. A Bits 32 word is held zero-extended in a 64-bit slot: the bitwise ops, eq, ltu and leu run as 64-bit instructions, add, sub, lts, les, the shifts, the rotates and bnot at the 32-bit operand size, zext is the identity, trunc is mov eax,eax and sext movsxd; an extern whose type names Bits 32 is refused at lowering, since its return is a word no arm produced. rotl and rotr are rol and ror at both widths, digits /0 and /1 (X86ROL), with no count fixup since the machine reduces the count mod the width; shl and shr at a register count end in cmp, sbb and and, sar clamps its count with cmovae, and a known count outside [0, w) emits the result K66 decision 5 fixes. Every arm is straight-line. No I64 operation changes. A closed count that is not a literal stays a register count until enforcement/N32. Consumers: E245's run rows, E205 steps 2 to 5, and K24's SHA-256 at Bits 32 | primitive | Intel SDM ROL/ROR via felixcloutier (X86ROL:322, :427, :481, :485); emitted-speed/X8 decisions 1, 3, 6; records/author-calls.md:626, :668 | OURS | records/author-calls.md:626 gives the family's lowering to lowering-and-emit and :668 the rotate to the family; E245's gate and E205 steps 2 to 5 wait on it, and K24 at width 32 under records/author-calls.md:734 | SH |`
 - **Ledger row:**
   `| E<NN> | bits-lower | design | the Bits n lowering and width 32's admitted-set entry: resolved names, nt-bits and tt-bits, (op-bits BitsOp BitsW), the arms at 64 and 32 under the zero-extended form, rol and ror, the shift fixups | E245, records/author-calls.md:626, :668, :734, crypto-primitives/K71 | SH |`
-- **Size:** about 335 lines over ten `lib/` files, estimated, plus the gate. `lib/typing/kernel.chiral` gains width 32's entry in `E245`'s admitted set, a line or a few, once `E245` has built the set.
+- **Size:** about 340 lines over ten `lib/` files, estimated, plus the gate. `lib/typing/kernel.chiral` gains width 32's entry in `E245`'s admitted set, a line or a few, once `E245` has built the set.
   `lib/prelude/prelude.chiral` gains `BitsW`, `BitsOp` (about eighteen
   constructors), `op-bits` and its `op-name` arm with the two name functions,
   about 35 lines. `lib/lowering/lowspec.chiral` and `lib/lowering/tal/ssa.chiral`
   one constructor each. `lib/lowering/compile-front.chiral` the `Bits` arm in
   `term->ntalty`, about 3, reading `E245`'s term constructor.
-  `lib/lowering/compile-back.chiral` the `nt-bits` arm and the generated
-  signature table, about 35. `lib/lowering/upper/lower.chiral` the `ttype` arm
+  `lib/lowering/compile-back.chiral` the `nt-bits` arm, the generated
+  signature table and the extern refusal at 32, about 40. `lib/lowering/upper/lower.chiral` the `ttype` arm
   and the view-on-literal rule, about 12. `lib/lowering/tal/check.chiral` the
   `tal-ty=?` arm, about 3. `lib/lowering/tal/erase.chiral` the resolved-name
-  parse after `op-parse`'s chain and the unary arms in `erase-prim`, about 45.
+  parse as `op-parse`'s final arm and the unary arms in `erase-prim`, about 45.
   `lib/lowering/x64/mach.chiral` about 190: some twenty encoder definitions,
   `bits-bytes` and `bits-bini` over decision 6's table, one arm each in
   `op-bytes` and `bini-body`, and the `sar` clobber keys. The basis is X8's
@@ -422,16 +434,25 @@ should test hardest: the carrier is shared with `E245`'s SPEC, and R1 makes
   `E245`'s typing: every operation against the same computation on masked
   `I64` over fixed samples; `rotl` and `rotr` at every literal offset, 0 to 63
   and 0 to 31; each shift and rotate at a register count of `w`, `w + 1` and
-  `−1`, the count produced by a closed call; each shift at a folded count of
-  `w`; `rotl x 1` against `rotr x 1` on a word with one bit set, which
+  `−1`, and 2^63, the count produced by a closed call; each shift at a folded
+  count of `w` and of −1; `trunc` of a constant word whose upper half is set,
+  which takes the `bini` form (decision 10); `ck-fn` over every function the
+  gate's fixtures lower, each answering `chk-ok` or refused only in the one
+  class `tools/test/opt-census.sh` pins, a call to the function's own outlined
+  `$0` block; an extern whose type names
+  `Bits 32`, refused at lowering by name (decision 4); `rotl x 1` against `rotr x 1` on a word with one bit set, which
   convicts the digit; `ltu` and `leu` where the top bit separates them from
   `lts` and `les`, at bit 63 and at bit 31; a zero-extension row that takes
   every 32-bit operation's result through `zext` and `bits->i64` and finds the
   upper half zero; `sext` and `trunc` at a negative low word; the view round
   trip. Mutants: the rotate digits swapped, red at the offset-1 row; REX.W
   dropped from the 64-bit rotate, red at the offsets from 32; the shift fixup
-  dropped, red at the count-`w` row; the `sar` clamp at 0 in place of
-  `w − 1`; the 32-bit `add` emitted at 64, red at the zero-extension row on a
+  dropped, red at the count-`w` row; the fixup's `cmp` at the 32-bit operand
+  size, red at the count-2^63 row, which the −1 row does not convict; the
+  `sar` clamp at 0 in place of `w − 1`, red at `sar`'s count-`w` row; a
+  unary `bits-bini` arm that drops its bytes, red at the constant `trunc` row;
+  `ttype` lowering every width to `tt-bits 64`, red at the `ck-fn` row; the
+  extern refusal dropped, red at its row; the 32-bit `add` emitted at 64, red at the zero-extension row on a
   carry; `lts` at 32 compiled as the 64-bit compare, red at bit 31; `ltu`
   emitted signed, red at the top bit; `op-parse` reading every width as 64,
   red at the 32-bit rotate rows; `bnot` at 32 with REX.W, red at the
@@ -447,13 +468,184 @@ should test hardest: the carrier is shared with `E245`'s SPEC, and R1 makes
 | need | why this design needs it | where it would sit |
 |---|---|---|
 | the `records/findings.md` row for the `X86ROL` pin | §2 quotes the pin; the research skill writes a row per pin, and this run's write surface excludes `records/` | `records/findings.md`, an `FD` row, by the orchestrator or a `research` run |
-| a pin of the Intel SDM Volume 1 statement that a 32-bit operation zero-extends its result in 64-bit mode, and of the REX.W-less `add`, `sub`, `cmp`, shift, `xor`, `movsxd` and `mov` entries | R1 rests on the first, and decision 6's bytes at 32 on the rest; the gate convicts a wrong byte meanwhile (decision 14) | `research`, owed by this row before its SPEC closes |
+| a pin of the Intel SDM Volume 1 statement that a 32-bit operation zero-extends its result in 64-bit mode, and of the REX.W-less `add`, `sub`, `cmp`, shift, `xor`, `movsxd` and `mov` entries | R1 rests on the first, and decision 6's bytes at 32 on the rest; the gate convicts a wrong byte meanwhile (decision 14) | `research`, owed by this row before its SPEC closes. The mint does not wait on it: R1 is chosen on the fact observed in §2, re-run by the DESIGN audit, and X8 decision 6 lets an observing gate carry an ISA fact (`docs/arcs/parts/emitted-speed-X8.md:310`) |
 | `E218` re-read against the resolved names | `eval-prim`'s table lists 40 names and none of this row's (decision 16) | `enforcement`, a `revisit` of `E218`'s design |
 | `K67`'s load of a 32-bit word producing the zero-extended form | R1 holds only if every producer keeps it (decision 4) | `crypto-primitives/K67`'s design, which is `open` |
-| `emitted-speed/X8` re-read against `records/author-calls.md:668` and this design | decision 18 divides the work; X8's `I64` surface is X8's | `emitted-speed`, a `revisit` of X8, queue addendum row 11 |
+| `emitted-speed/X8` re-read against `records/author-calls.md:668` and this design | decision 18 divides the work; X8's `I64` surface is X8's | `emitted-speed`, a `revisit` of X8 |
 | a bank for words and the machine operation set | no bank holds the concept (§2) | `docs/banks/`, a bank-building run |
 | a unary prim form | decision 10 repeats the operand; `B6` holds the form and no roster row holds `B6` | `emitted-speed`, a roster row, if the redundant load is measured to matter |
 
 Every `E#` named here is minted: E205, E218, E245. Every roster row named
 exists: `crypto-primitives/K24`, `K56`, `K57`, `K66`, `K67`, `K68`, `KL1`,
 `emitted-speed/X8`, `enforcement/N32`.
+
+## 7. Design audit, 2026-10-14
+
+`pipeline-audit` at DESIGN level, read at `31f82cd` and checked again at
+`5108a7c`. The commits between append to `records/author-calls.md`,
+`records/findings.md` and `records/crypto-primitives.md` and move no line this
+design cites. **Verdict: PASS.** This run mints nothing: the orchestrator runs
+`pack.py crypto-primitives/K71 --mint`. The status moves from `draft` to
+`audited`.
+
+**The charter.**
+
+1. *Citation truth.* Every `file:line` in §1 to §6 was opened. One claim had
+   no source: §1 gave K24's load and store path *"as relayed to this run"*. It
+   is at `docs/arcs/parts/crypto-primitives-K24.md:243`, and the counts are
+   there too; both are now cited. Two citations sat in the agent tier, the bank
+   and X8's revisit at `.planning/DISPATCH-QUEUE.md:836` and `:834`; they now
+   cite K66's decision 12 and this file's own needed-and-unrostered row. The
+   probe directory is gitignored, and §2 now says so. The roster row's title,
+   copied into this file's frontmatter, still cites the queue; that text is the
+   arc's.
+2. *Phantom feature.* No bank holds the concept. Nothing in §3 is built: no
+   rotate, unsigned compare or 32-bit operand form is in `mach.chiral`, and the
+   one `movsxd` there is a memory form inside the jump-table encoder
+   (`lib/lowering/x64/mach.chiral:1133-1141`). `x-setcc` takes a condition
+   code, so `setae` and `seta` are two codes for a built encoder.
+3. *Shape honesty.* Three carriers, distinct in where the width lives; two
+   representations; three constructor shapes. Shape B's forbids overstated what
+   it buys, and two limits are now stated below.
+4. *Decision discipline.* Decision 16 defers to `E218`, minted. Decision 17
+   defers to `KL1` and decision 18 to X8, both roster rows, which the deferral
+   rule allows (`docs/definitions/working-discipline.md:74-84`). No decision is
+   NEEDS-AUTHOR, and none answers an open call.
+5. *Mint packet.* `UNASSIGNED` matches the bundle. The catalog row has seven
+   cells and the ledger row six, as E245's do (`docs/elements/catalog.md:676`,
+   `docs/elements/ledger.md:498`). One element, for the reason §6 gives. Every
+   `E#` named is minted.
+
+**Decision 1 tested hardest: is a name with a space unspellable?** Yes, from
+source. The reader ends an atom at a space (`lib/surface/sexp.chiral:74-78`)
+and has no quoted-symbol form. `def`, `declare`, `extern` and `porttype` each
+refuse a non-symbol name, elaboration builds a prim only from a symbol, and
+the module bundler hands every module to the same reader as text. A string
+literal stays a value. Hand-built TAL can spell one, and is meant to, since the
+gate's TAL row builds its instruction by hand. *Can a pass see or fold it?*
+`fold-prim` and `fold-cmp` match by name and miss; `fold` records a constant at
+`tt-i64` alone. Two passes must see it, and decisions 2 and 3 now say so:
+`lowerable-prim?` reads names through `op-parse`, so the parse sits in its
+final arm; and `lower` skips a def whose prim has no signature, so the
+generated table goes into the one list `lower-defs` receives. `prune-fix`
+reads calls alone, so it never sees a prim. *What the carrier buys.* The TAL
+check that Shape B feeds is outside the compiler's closure by PRB-70, and only
+`opt-census.sh` runs it, over the compiler's own blob, which holds no `Bits`
+site. Under B as drafted no instrument would ever have type-checked a `Bits`
+function. The gate now runs `ck-fn` over every function its fixtures lower,
+with a mutant at `ttype` it must convict. A value carried through `tt-word`
+still escapes the check, and Shape B says so. The call stands: B is still the
+only shape a second checker can convict a width confusion in, and the gate is
+now where it does.
+
+**Decision 4 tested hardest: does every producer of a `Bits 32` keep the
+upper half zero?** Each arm at 32 in the table was read byte by byte. The
+32-bit `add`, `sub`, `bnot`, shifts, rotates, `sar`'s `cmovae` and `trunc`
+write a 32-bit register, which zero-extends; the bitwise arms run at 64 over
+two zero halves, and their imm32 form is taken only under `imm32?`, so no
+sign-extended immediate sets the upper half; `xor eax, eax` writes zero.
+`i64->bits` is admitted at 64 alone, so `trunc` is the one entry from `I64`.
+Slots, arguments, returns and fields move 64 bits under REX.W. Two producers
+were missing. *A constant operand to a unary operation:* decision 10's repeated
+operand makes the second operand a known constant whenever the first is, and
+the emitter then takes the `bini` form
+(`lib/lowering/mach/emit-core.chiral:152-161`), which the design never gave a
+unary arm; a `trunc` of decision 12's constant would have reached it. Decision
+10 now gives every unary `bits-bini` arm its `bits-bytes` bytes, with a gate row
+and mutant. *An extern:* a crossing's return is a word no arm produced, and an
+ABI leaves its upper bits to the callee's convention,
+LLVMLANGREF:1333 "kind of extension used is target-specific."
+and LLVMLANGREF:1340 "value should be zero-extended to the extent required by the target's" (the pin FD-19 reads).
+Decision 4 now refuses an extern whose type names `Bits 32` where its
+signature lowers, with a row and a mutant; no consumer declares one. `K67`'s
+load stays residue, and K24 enters by `trunc`.
+
+**The count fixups, at w, w + 1, −1 and 2^63.** The rotate's pin quote
+resolves at X86ROL:481, and the masked count is the count's low five or six
+bits read as an unsigned register value, which is its least non-negative
+residue: 0, 1, `w − 1` and 0 at the four counts, each `K66` decision 5's mod
+`n`. `cmp rcx, w`, `sbb rcx, rcx`, `and rax, rcx` gives zero at all four, since
+the 64-bit compare reads −1 and 2^63 as past `w`; `sar`'s clamp gives `w − 1`,
+the sign. Every byte in decision 6's table was decoded against its ModRM: the
+`cmp` is `83 /7`, `sbb` is `19 /r`, `cmovae` is `0F 43 /r` with `ecx` as the
+destination, and the shift digits are `/4`, `/5` and `/7`. One mutant the gate
+did not convict: the fixup's `cmp` at the 32-bit operand size, the natural
+slip under decision 6's rule that a 32-bit form is the 64-bit one less REX.W,
+passes at −1 and fails at 2^63. The gate gains the 2^63 count and that mutant,
+and decision 7 states the compare's width. Decision 9's out-of-range literal
+arm is reached at −1 by `(- 0 1)`, now named.
+
+**The fixpoint.** `C1 == C2` compares the same new blob emitted by the old and
+the new code generator, and `C1` differs from the tracked binary as after any
+source change, the family's own code and the admitted-set line included. The
+blob holds no `Bits` site, no `I64` arm moves, and each new clobber key carries
+a resolved name, so no `I64` key gains a register. Decision 20 now says this.
+
+**Width 32's admitted-set entry.** K24's revisit hands it here,
+`docs/arcs/parts/crypto-primitives-K24.md:396` and CP-46's owed line
+(`records/crypto-primitives.md:434`), on `K66`'s pricing at
+`docs/arcs/parts/crypto-primitives-K66.md:195-196` and the handoff at
+`:441-442`. E245's catalog row reads *"64 built"*
+(`docs/elements/catalog.md:676`), and this packet's row adds 32's entry after
+it, so the two agree. E245's row still says no row holds its lowering, which
+this row now does (owed below).
+
+**The pin.** `X86ROL` matches its recorded `sha256`. ROL `/0` and ROR `/1`
+resolve at X86ROL:322 and X86ROL:427, beside X86ROL:323 and X86ROL:428; the
+imm8 forms at X86ROL:336 and X86ROL:441; the count at X86ROL:481 and
+X86ROL:485. `tools/xlat/xlat.sh check` resolves all eleven quotes in this file
+(11 resolved, 0 moved).
+
+**The zero-extension pin: the SPEC needs it, the mint does not.** R1 was chosen
+on the fact as observed, and this run re-ran the observation from the design's
+binaries: `p-z32` exits 3 under the 32-bit rotate and the stock `shl` 102, and
+`p-digit` exits 3 under `gen1-rot` and 0 stock. X8 decision 6 lets an observing
+gate carry an ISA fact (`docs/arcs/parts/emitted-speed-X8.md:310`), and §6's
+zero-extension row is that gate. The needed-and-unrostered row now says the
+mint does not wait on it.
+
+**Measurements.** R1 leans on `r32` against `m32`, so both were re-run from the
+design's binaries in `.scratch/k71-audit/`, three times each: `r32` 0.210,
+0.234, 0.209 s and `m32` 0.330, 0.332, 0.327 s, each exiting 111. That is
+36% to 37% less, inside the design's "a third". `od` finds `c1 c0 0d` preceded
+by `ff`, so no REX.W. The 64-bit rotate figures carry no decision and stand as
+measured.
+
+**Prior art.** Jasmin's sized words and HACL\*'s `uint_t U32` are pinned as §2
+cites them. Queries over `records/findings.md`: `zext` 0, `movsxd` 0,
+`32-bit operand` 0, `upper half` 1 (an unrelated `I64` line). The ABI's rule
+for a narrow return is in `LLVMLANGREF`, which FD-19 pins, quoted above. How a
+compiler holds a 32-bit value in a 64-bit register, LLVM's or Go's x86-64
+backend, is unpinned; the SPEC owes it only if it cites one.
+
+**FIXes made here.** §1's K24 citation and the relayed claim; the two agent-tier
+citations; the probe directory's status; Shape B's two limits and the call's
+paragraph on where B's check runs; decision 2's routes and the two passes that
+read a name; decision 3's list; decision 4's producers, the extern refusal and
+its prior art; decision 7's four counts, the compare's width and the clobber
+keys; decision 9's −1 case; decision 10's `bini` arm; decision 20's reading of
+`C1`; the catalog row's TAL clause and extern refusal; the size at about 340
+lines; the gate's 2^63 count, folded −1, constant `trunc`, `ck-fn` and extern
+rows, and five mutants; the zero-extension pin's row. Frontmatter:
+`status: audited`.
+
+**FLAGs.** None.
+
+**Owed outside this file.**
+
+- The arc's K71 roster row (`docs/arcs/crypto-primitives-arc.md`): its text
+  says *"K66 is its only consumer"*, and K24 consumes width 32; it cites
+  `.planning/DISPATCH-QUEUE.md:834`, an agent-tier line, for X8's revisit.
+- E245's catalog row (`docs/elements/catalog.md:676`): *"Lowering is
+  lowering-and-emit's under :626, and no row there holds it yet"* now has a
+  holder, `crypto-primitives/K71`, on the crypto arc.
+- E245's SPEC: it implements decisions 2 and 3's side of the carrier, the
+  resolved name on the kernel's application, and it receives the extern refusal
+  at `Bits 32` as a lowering rule beside its own refusals at load.
+- `records/findings.md`: the `FD` row for the `X86ROL` pin, and the research
+  row for the zero-extension pin before the SPEC closes (§6).
+- `docs/benchmarks/OPT-CANDIDATES-2026-09.md:275` cites `erase-prim` at
+  `lib/lowering/tal/erase.chiral:153-157`; it sits at `:158-162`.
+
+**Next step.** Mint: `pack.py crypto-primitives/K71 --mint`. Its SPEC and
+E245's read each other at the carrier (`docs/arcs/parts/crypto-primitives-K66.md:228-230`).
