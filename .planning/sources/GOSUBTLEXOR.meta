@@ -1,0 +1,7 @@
+id: GOSUBTLEXOR
+url: https://raw.githubusercontent.com/golang/go/master/src/crypto/internal/fips140/subtle/xor.go
+origin: raw
+pinned: 2026-10-14
+sha256: 7ee3aa840d46884e788f1fa42fc9d276dd8272fc44f9df3f57bf6467291f13c0
+lines: 30
+bytes: 880
