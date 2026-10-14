@@ -1640,3 +1640,17 @@
 - checked:  2026-10-04
 - owner:    none. ⚑ 2026-10-14, from the `crypto-primitives/K58` revisit: the likely home is the trap `records/author-calls.md:97` rules (`diagnostics/L5`, E176), whose design covers an index below zero (`docs/arcs/parts/diagnostics-L5.md:602`); K58's m14, a 32-byte slice of an empty block, is the past-the-end case of the same trap.
 - from:     none
+
+### PRB-117 E220's per-byte loops allocate on every byte, against requirement 5's no allocation in an inner loop
+
+- state:    OPEN
+- author:   unreviewed
+- note:     Surfaced 2026-10-14 by the `crypto-primitives/K69` revisit (CP-47), outside its trigger.
+- level:    source
+- about:    lib/crypto/shamir.chiral `sh-bytes`, `sh-ys`; E220
+- claim:    `docs/arcs/crypto-primitives-arc.md:139-140`, requirement 5's observable, rules out an allocation in an inner loop of a crypto module.
+- measured: **2026-10-14, read in the tree.** `sh-bytes` runs `bcat acc (pm-b1 ...)` once per byte position (`lib/crypto/shamir.chiral:172-177`), and `sh-ys` does the same in split (`:66-71`), so each byte of a join or a split allocates. Unmeasured as a cost; `records/author-calls.md:715` asks whether requirement 5 holds the built ChaCha20, Poly1305 and AEAD to zero and is `unreviewed`.
+- evidence: `lib/crypto/shamir.chiral:66-71`, `:172-177`; `docs/arcs/crypto-primitives-arc.md:139-140`; `records/author-calls.md:715`
+- checked:  2026-10-14
+- owner:    E220, by a `revisit` of its SPEC against requirement 5, read with `:715`.
+- from:     none
