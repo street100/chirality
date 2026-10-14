@@ -3,7 +3,7 @@ element: E244
 slug: keyed-duplex-lake-keyak-motorist
 title: "**The keyed duplex: Lake Keyak, Motorist over Keccak-p[1600, 12] at c = 256 and one piston, as published, the stack's one keyed mode**"
 design: arcs/parts/crypto-primitives-K19.md
-status: draft
+status: audited
 updated: 2026-10-14
 ---
 
