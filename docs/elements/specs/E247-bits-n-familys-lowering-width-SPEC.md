@@ -344,7 +344,7 @@ and `C1 == C2` says it emits each of them as the old one did.
 
 - **Deliberately unbuilt:** the reference interpreter's arms for the resolved
   names, `E218` through its owed revisit (`K71.md:472`); `K67`'s load of a
-  32-bit word in the zero-extended form (`K71.md:473`); `emitted-speed/X8`'s
+  32-bit word in the zero-extended form (`K71.md:473`; ⚑ 2026-10-14, discharged by E250's G6, `docs/elements/specs/E250-byte-order-at-every-load-SPEC.md`, which adds eight memory signatures to `bits-sigs` in the names' commit, B10 reading 45 names, 22 at 64, and the `"bld"` clobber key in `clb-rdx-rcx`; nothing here moves); `emitted-speed/X8`'s
   `I64` surface, its revisit against `records/author-calls.md:668`
   (`K71.md:474`); a bank for words (`K71.md:475`); a unary prim form, `B6`
   (`K71.md:476`); compile-time evaluation of a closed count,
