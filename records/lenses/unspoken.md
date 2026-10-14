@@ -741,3 +741,17 @@
 - checked:  2026-10-01
 - owner:    none. ⚑ 2026-10-01: the ownership-and-trust revisit `e728d62` homed eight `OT` elements and left `E52` on [[records/homing-triage]] question G, now a register row in [[records/author-calls]].
 - from:     none
+
+### UNS-54 the ways a secret bit reaches something an observer sees are not enumerated anywhere
+
+- state:    open
+- author:   unreviewed
+- note:     Raised by the author 2026-10-14 in session, on the typed inverse: a secret's bit can cascade in ways the tree has not noted.
+- level:    arc
+- about:    crypto-primitives/K54, the `Bits n` family's secrecy label (`records/author-calls.md:626`, `:668`)
+- claim:    `docs/arcs/parts/crypto-primitives-K54.md` Shape A names three sinks in ct-verif's order (a branch, a memory index, a variable-time operation) and propagation through `let` and application. No document lists the other routes a secret bit takes to an observable, or says which of them a rung covers.
+- measured: 2026-10-14. Routes no file in `docs/` or `records/` enumerates as sinks, from the session's reading, each owed a check against a pinned source: a shift or rotate count; a length, an allocation size or a loop trip count; an early return or a refusal value whose arm depends on a secret; diagnostic or log text; a spill of a register-held key to RAM, swap or a core dump (against `key-custody/KC62`'s register-only rule); frequency scaling under data-dependent power; speculative execution past a bounds check; and an emitter transformation that turns a select into a branch (LIM-29 is one built case).
+- evidence: `docs/arcs/parts/crypto-primitives-K54.md:125-165`, `:56`, `:69-71`; `records/lenses/limits.md:397` (LIM-29); `records/lenses/unspoken.md:263` (E59, taint, no arc)
+- checked:  2026-10-14
+- owner:    `crypto-primitives/K54` once a `research` run pins the channel census and a `revisit` of K54's design takes it.
+- from:     none
