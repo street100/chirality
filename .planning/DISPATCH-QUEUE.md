@@ -805,3 +805,23 @@ Supersedes §Crypto track, resume here of 2026-10-04 (second session) for what m
 **Known, not blocking.** A mutant judge killed by its outer deadline leaves an empty cgroup pair under `/sys/fs/cgroup` (the inner run's directory is never removed, so the outer `rmdir` reads `EBUSY`); a fix in `E241`'s spawn path is owed, beside GAP-33. `ledger-lint` check P reads `judge.sh` not consulting `CHIRALITY_COMPILE` as a finding, which is the builder rule working; the check owes an exemption.
 
 `E208` steps 4 to 8 (the dispatch-table reader, the witness switched native, closure rows, reach census, the dead orchestrator deleted) continue on the enforcement lane and change nothing in this form.
+
+## To the enforcement lane: what the crypto lane waits on (appended 2026-10-14)
+
+The reverse of the 2026-10-07 note above. Each ask names the enforcement-side row, its state today, the crypto work it holds, and what crypto needs from it. The crypto lane builds none of these. An ask whose only consumer is crypto is not here; it is rostered in `docs/arcs/crypto-primitives-arc.md` instead (the list at the end).
+
+| # | ask | row, state 2026-10-14 | crypto it holds | crypto needs |
+|---|---|---|---|---|
+| 1 | a name its module neither defines nor imports is refused | `enforcement/N53` (PRB-112), `designed`, blocked on `records/author-calls.md:732` (whether an import carries names onward) | the three linear records with kept constructors ruled at `:675`/`:687`/`:704`: `E206` the sponge (`K4`), `K55` the one-time key, `K44` the keyed snapshot. `E207` waits on `E206` | a crypto module's names and constructors unreachable by blob order |
+| 2 | a module exports a type and keeps its constructors | `enforcement/N54` (GAP-28), `open`, no design | the same three; and `E214`'s refusal holds over provenance only once constructors are kept (`docs/arcs/parts/crypto-primitives-K36.md:240`) | an importer names the type; only the defining module builds or cases it |
+| 3 | a def at a concrete type index lowers | `lowering-and-emit/LE34` (GAP-29), building as `E243` | `K55`'s 32-byte consumer (`docs/arcs/parts/crypto-primitives-K55.md:103`, O9), `E212`'s Q7 (`docs/arcs/parts/crypto-primitives-K27.md:251`), `K57`'s typed key and nonce | the O9 case `K55` adds: the def lowers when called directly, as it already does when passed as an argument |
+| 4 | a mutant judge killed by its outer deadline leaves no cgroup | `E241`'s spawn path, GAP-33, owed (this queue, 2026-10-07 block) | `E207`'s 8-byte-stop mutant, pinned on `gj-timed-out`; every hanging crypto mutant leaves a cgroup pair per run | the inner run's directory removed before the outer `rmdir` |
+| 5 | `ledger-lint` check P exempts `tools/test/judge.sh` | owed (this queue, 2026-10-07 block) | every native crypto gate's front end reads as a finding | the exemption |
+| 6 | a mutation profile for a module with no refusal sum, outside the compiler's closure | needed and unrostered at `docs/arcs/parts/enforcement-N49.md:409` | `E205`'s gate tops out at its named mutants under enforcement requirement 6 (`docs/arcs/parts/crypto-primitives-K38.md:176-182`) | a roster row on `enforcement` |
+| 7 | early evaluation on a totality verdict | `enforcement/N32` (`docs/arcs/enforcement-arc.md:586`); `records/author-calls.md:629` unreviewed | `K2`'s widening; `E205` evaluates its constants at run time until it lands. Not blocking | `N32` naming a crypto module's derivation as a consumer |
+| 8 | the verdict cache | unrostered; home `enforcement` or `independent-judgment` (`docs/arcs/crypto-primitives-arc.md:784-791`) | `K45` Q13 | a roster row in one of the two |
+| 9 | `bslice` with a negative start traps | PRB-116, `OPEN`, no roster home | measured by `K58`'s design; every crypto slice over a computed offset | a home, `enforcement` or `lowering-and-emit` |
+
+Not enforcement's, for the record: GAP-31 (custody's `Secret` lowering) is `key-custody/KC17`'s and holds `K55`'s `otk-draw`; the grade carrier is queue row `GS2` and holds `K45`, `K46` and `K49`.
+
+**Crypto-direct, rostered on the crypto arc instead** (by an arc `revisit`, owed now): `Shamir`'s public precomputation, Lagrange weights fixed per factor set (`docs/arcs/crypto-primitives-arc.md:820-826`); size-class padding on the message path for `K49` (`:808-813`); the XKCP Keyak unit-test pin, `K19-R1` (`docs/arcs/parts/crypto-primitives-K19.md:269`); `K15` closed into `E205` and `K14`'s admission widened (CP-38); and the `Bits n` spelled-width family with its 64-bit rotate, once `records/author-calls.md:668` is ruled (a), since `K2` is its only consumer. The `.planning/CRYPTO-OPTIMIZATION.md` Q1 to Q5 (`:367-451`) are registered as author calls, not rows.
