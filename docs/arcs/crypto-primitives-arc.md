@@ -1421,3 +1421,18 @@ generator, the MAC on the counter-0 block alone, the AEAD's entries under
 `:715` and `:733` open), `K38`, `K47`, `K48` and `K51` (`K15` closed into
 E205), `K56` (`:707`'s survivors) and `K57` (its second form at `:733`). The
 note that held the inverses pending `:674` carries a ⚑ line.
+
+## Roster, row added 2026-10-14, the Keccak state map
+
+`K67`'s DESIGN audit (`docs/arcs/parts/crypto-primitives-K67.md` §7) finds a
+second statement of FIPS202:17's byte-to-lane map owed by two elements: `E206`'s
+step 1 holds a load, and `E244`'s SPEC leaves the choice to `K67`
+(`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:59`). Two
+statements of one map are two places to get it wrong, so the map takes a row.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `crypto-primitives/K73` | the Keccak state map: a state's 200 bytes and its 25 lanes, lane `x + 5y` at byte `8(x + 5y)` (FIPS202:17; `docs/translations/keccak-p.md:85`). **The problem it solves**: `E206`'s byte layer and `E244`'s core each need the map, and each would state it. **Shape**: two defs beside `E205`'s `St`, absorb-by-XOR of `n` lanes from bytes at an offset and the read of `n` lanes back to bytes, over `K67`'s `load-le 64` and `store-le 64`. **First consumer**: `E206` step 1, then `E244` step 1. **Gate**: KECCAKIV1600:865 absorbed into the zero state equals `:868-872`, and the read gives `:865` back; the mutant takes lanes as `5x + y`, red at lane 1. Waits on `K67` | permutation | primitive | new | 2, 3 | open | `unminted` |
+
+Requirement 2 and 3 gain `K73`. In §Core and stranger seam it sits in the
+core beneath the permutation, beside `K67`.
