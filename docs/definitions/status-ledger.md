@@ -112,6 +112,16 @@ updated: 2026-10-01
 > pre-change binary from history the clone lacks. Supplied with one, each phase
 > reads `11 ok, 0 FAIL` and runs the five mutants it otherwise skips.
 >
+> **The suite at `e81a295`, measured 2026-10-13 in a worktree with full history:
+> 707 passed, 0 failed, 96 roots built, `gate PASSED`, 8m46s.** The headline
+> prints `657 passed, 0 failed`. The 50 it leaves out are the five phases whose
+> `ok, FAIL` grammar `run_phase` at `tools/test/run-tests.sh:133-137` does not
+> parse: `apply-word.sh` 11, `capture-fields.sh` 9, `defunc-blame.sh` 11,
+> `apply-spine.sh` 11 and `crypto.sh` 8, each `0 FAIL`. The run prints 707 `ok`
+> lines. With history present, R6 in Phases 25, 27 and 28 reads `ok`. The same
+> day `bin/chirality-bin`, 1,544,568 bytes, equals `C1` and `C2` built from
+> `e81a295`'s blob, so no compiler change sits unpromoted.
+>
 > ⚑ **Requirement 2 stays open.** Nothing on the shipping path calls `ck-prog`,
 > and four `$apply` dispatchers still reject across the ground-versus-data
 > boundary, where the repair shape is an author call. Row by row in

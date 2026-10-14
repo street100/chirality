@@ -118,9 +118,10 @@ $ chirality run hello.chiral --entry main
 ```
 
 The suite figures are a full run at `e81a295` on 2026-10-13, which took 8m46s.
-The same day the tracked `bin/chirality-bin`, 1,544,568 bytes, rebuilt itself
-byte for byte from that commit's sources.
-[status-ledger](docs/definitions/status-ledger.md) holds the build state.
+The headline leaves out five phases that print their own tally, so the full
+count is 707 passed, 0 failed. The same day the tracked `bin/chirality-bin`,
+1,544,568 bytes, rebuilt itself byte for byte from that commit's sources.
+[status-ledger](docs/definitions/status-ledger.md) records the run.
 
 `chirality check` is the compiler's own front end with the ELF thrown away. One
 front end, so there is no second checker to drift. Each demo is a file of one to
