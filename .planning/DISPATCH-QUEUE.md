@@ -834,3 +834,25 @@ Not enforcement's, for the record: GAP-31 (custody's `Secret` lowering) is `key-
 | 11 | `emitted-speed/X8` revisited against `records/author-calls.md:668` | X8 designs `rotl`/`rotr` as `I64` ops (`docs/arcs/parts/emitted-speed-X8.md:274`) | `:668` gives the rotate to the `Bits n` family (`crypto-primitives/K66`), so X8's `I64` externs would be a second surface for one instruction | X8's constructors read as the family's lowering |
 
 **Crypto-direct, rostered on the crypto arc instead:** the `Bits n` family's lowering (the width carried to erase, `Op` constructors and encoders for `rotl`, `rotr`, `ltu`, `leu`, `bnot` as `xor` with imm32 −1 at `lib/lowering/tal/mach.chiral:855`, masking below 64), from `docs/arcs/parts/crypto-primitives-K66.md`'s needed-and-unrostered table; its only consumer is `K66`. A bank for machine words is owed in `docs/banks/`.
+
+## Crypto track, resume here (written 2026-10-14)
+
+Supersedes §Crypto track, resume here of 2026-10-04 (third session) for what moved; its rules stand. Cadence: three agents live, one stage of one unit each, horizontal waves, implement last and one at a time.
+
+**Landed 2026-10-14.** E205 SPEC revisited twice (CP-38, CP-39): no survivor at check 9, the gate native, step 1N ports phase 38 and waits on K24, steps 2 to 5 on K66. K19 minted as E244 (`01b562b`). K24 revisited (CP-40) and audited BLOCKED on `records/author-calls.md:734`. Arc revisit CP-41: K66 to K70 rostered, K15 closed into E205. K66 designed (`c9b396f`). K55 revisited (CP-42). FD-127 (KO7). Calls ruled: `:629`, `:668`, `:683`, `:684`, `:696`, `:732`; `:697` dissolved and checked (`docs/decisions/decision-poly1305-key-generator.md`); `:735` the author's direction on access. Opened: `:733`, `:734`, UNS-54, UNS-55. The asks to enforcement are this queue's 2026-10-14 block and its addendum.
+
+**Live at writing:** K66 DESIGN audit, K58 revisit against `:714`, K55 DESIGN audit.
+
+**Next, in order, as slots free:**
+1. `:734` reconcile with research, the author's *"Research im not sure. No shortcuts"*: whether the `Bits n` family reaches test instruments. K24's mint and so E205's path wait on it.
+2. `:685` check against the author's hypothesis: that the planned handling leaves only a short-lived chance of reproducing and using a 16-byte keyed name, by where it is placed.
+3. A lineup review of K55 to K58 together, after K58 returns: the cells that still read `K15` live or a second Poly1305 form, `:733` (ChaCha20's second form), and the owed K55 cell edits (CP-42).
+4. Research on nonce handling: the author's question whether the nonce wants *"an axis easy for the permitted to track but hard for an attacker to mimic"*; nonce-misuse-resistant modes over a duplex, derived nonces at rest, and the split between the sender's uniqueness and the receiver's replay check. `:682` waits on it.
+5. K69 revisit: the author's *"needs a goal of the row re-eval right?"*; state the row's goal, then keep or close it on a measurement.
+6. The `Bits n` lowering row, crypto-direct, rostered once K66's audit says whether the mint needs it.
+7. Research KO3, KO6, KS6, KL1, KL2, K19-R1, serial.
+8. Last: UNS-55's frozen class, a large research run against what the tree holds (author, 2026-10-14).
+
+**Implement wave, last, one at a time:** K24 (after `:734`), E205 step 1N, K66, E205 steps 2 to 5.
+
+**Author calls still open for the crypto lane:** `:674` (typed inverse module), `:682` (nonce, after item 4), `:733`, `:734`, `:692`/`:693`, `:685`, `:657`/`:659`. Held for the author's veto, not to be called until the above clears: K19's knot at one piston, `:697`'s dissolution, `:735`'s four constraints.
