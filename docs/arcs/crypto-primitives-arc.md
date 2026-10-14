@@ -1436,3 +1436,13 @@ statements of one map are two places to get it wrong, so the map takes a row.
 
 Requirement 2 and 3 gain `K73`. In §Core and stranger seam it sits in the
 core beneath the permutation, beside `K67`.
+
+## Roster, row added 2026-10-14, the range guard
+
+`records/author-calls.md:742` dissolved (`docs/decisions/decision-state-map-range-guard.md`, checked `714c0df8`, author veto open) to a guard at each of `K73`'s defs. The row sits on this arc by `docs/decisions/decision-primitive-with-consumer.md`: `K73` is its one consumer, and `:95` puts the class's routine in diagnostics and the judgment in enforcement, neither the guard.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `crypto-primitives/K74` | the range guard: a pure operation over `I64` taking a limit, a position and a length. It returns the length when `0 ≤ pos`, `0 ≤ len` and `len ≤ lim − pos`, the subtraction taken after the first compare, and otherwise ends through the bounds class's one fail routine, naming itself and the bound that failed. **The problem it solves**: `K73`'s four state-map defs take a byte position and length into a 25-lane state and a source, and a `(cat A)` module has no trap to call (`lib/ports/process.port:13-14`), so a request past byte 200 or past its source's end is cut short or dropped with no signal. The note puts the guard at each def's entry: the state range against 200, the source range against `(blen src)`. **Shape**: a prelude `extern` typed `->`, as `bget` and `bslice` (`lib/prelude/prelude.chiral:97-98`); its lowering is a `native-lib` call through `prim2lib-table` or an inline compare and out-of-line jump as `n-bget`'s (`lib/lowering/tal/erase.chiral:163-165`), chosen after `E176`'s SPEC settles `E204`'s closed library against the class's routine (`lib/lowering/compile-emit.chiral:309-315`). It returns the length so the optimizer's drop of an unused prim (`lib/lowering/upper/optimize.chiral:170`) cannot remove it. It reads positions and lengths alone, public by `K73` decision 10. **First consumer**: `K73`. **Gate**: the in-range edges return their length (`pos + len` = `lim`, `len` 0, `pos` 0); `pos` −1, `len` −1 and `pos + len` = `lim + 1` each end with the class's line and status, naming the guard and the bound; a mutant per compare, red at its row; a row showing it survives the optimizer inside a def whose result is used. Waits on `E176`'s fail routine's own commit, as `K67`'s load does (`docs/decisions/decision-bounds-trap-form.md:141-149`) | permutation | primitive | new | 3, 5 | open | `unminted` |
+
+Requirements 3 and 5 gain `K74`. In §Core and stranger seam it sits in the core beside `K73`.
