@@ -272,7 +272,7 @@ build.
 ## 5. The call
 
 - **Chosen: Shape B**, `rotl` and `rotr` as two 64-bit constructors and two
-  externs.
+  externs. ⚑ *2026-10-14, `records/author-calls.md:737` (c), `docs/decisions/decision-bits-op-names.md` §4: `load-extern` refuses an extern naming a `Bits` operation (E245 step 3a), so the two externs are spelled `rotli` and `rotri`; the constructors' names follow at this row's revisit.*
 
 Three reasons, in order of weight. The goal's test is taken per operation and the
 machine offers two instructions, so Shape A leaves one of them emitting behind a

@@ -50,7 +50,7 @@ All seven are proper in the sense of the protocol: each is a complete answer.
   set is read off `sig-prims` (`:139-142`, step 3 at `:312-322`), and checking
   an operand twice is priced as doubling per level of a nested chain
   (`:143-145`). The audit at `:557-569`: steps 1, 2 and 4 read the same under
-  any answer.
+  any answer. ⚑ *These line cites read the E245 SPEC before its revisit (`379e3702`); its §7 removed the shared dispatch they describe.*
 - **The later extern.** `load-extern` refuses a name only when `sig-prims`
   holds it (`lib/module/loader.chiral:474-475`); the `Bits` table lives outside
   `sig-prims`, and `infer-prim` reads `sig-prims` first (SPEC `:312`).
@@ -111,7 +111,7 @@ All seven are proper in the sense of the protocol: each is a complete answer.
 - **The later extern.** `load-extern` refuses an extern whose name the `Bits`
   operation table holds, beside its `sig-prims` refusal at `loader.chiral:474-475`,
   with a named reason. A `(extern rotl …)` is refused at load, and X8's `I64`
-  rotate is spelled `rotli`. The `Bits` operations then have one declared
+  rotates are spelled `rotli` and `rotri`. The `Bits` operations then have one declared
   place, the kernel table, and no extern produces one (UNS-55's direction).
 
 **Measured, 2026-10-14.** `grep -row` over `lib`, `prog` and `tools` for the six
@@ -135,7 +135,7 @@ concision goes to regularity (`docs/definitions/design-principles.md:111-112`).
   `base-senv`, R3, R13, L1, A4, MD1 and MD2 rewritten or gone (audit `:557-561`),
   plus the rename with its order across the binary and the load refusal with its
   red row. Step 3's re-audit follows.
-- `emitted-speed/X8` owes `rotli` for its `I64` rotate, by its own revisit.
+- `emitted-speed/X8` owes `rotli` and `rotri` for its `I64` rotates, by its own revisit.
 - The suffix's exact spelling is the session's, derived from `:64-66`, and sits
   under the author's veto with the rest of this note. One reading it invites:
   `mulhi` and `mulhu` sit beside `Bits`' `ltu` and `lts`, so `shri` and `sari`
