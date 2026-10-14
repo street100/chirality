@@ -14,7 +14,7 @@ held, with corrections applied; the author keeps a veto.
 
 ## 0. The fork
 
-E245 adds fifteen operations at `Bits n` under the names `K66` decision 6 gives
+E245 adds sixteen operations, twenty-one names with the views and conversions, at `Bits n` under the names `K66` decision 6 gives
 them (`docs/arcs/parts/crypto-primitives-K66.md:239`). Six of those names,
 `bxor`, `band`, `bor`, `shl`, `shr` and `sar`, are already `I64` externs
 (`lib/prelude/prelude.chiral:67-72`). What does a name mean when both families
@@ -30,8 +30,8 @@ Options, with the ones no document wrote down:
 | (e) | shared names with complete resolution: a `let` or `case` first operand is inferred, and the `I64` path re-checks it when inference fails |
 | (e') | the three bitwise names shared, as (a) or (e); the three shifts distinct |
 | (b) | six distinct names for the colliding `Bits` forms, the `I64` externs unchanged (the row's (b)) |
-| (b') | every `Bits` operation carries a mark, all fifteen; every `I64` name stays plain |
-| (c) | the `Bits` family keeps decision 6's fifteen names; each `I64` extern whose name the `Bits` table holds takes the `i` suffix, as the compares at `prelude.chiral:64-66` already do; `load-extern` refuses an extern naming any `Bits` operation |
+| (b') | every `Bits` operation carries a mark, all sixteen; every `I64` name stays plain |
+| (c) | the `Bits` family keeps decision 6's twenty-one names; each `I64` extern whose name the `Bits` table holds takes the `i` suffix, as the compares at `prelude.chiral:64-66` already do; `load-extern` refuses an extern naming any `Bits` operation |
 
 All seven are proper in the sense of the protocol: each is a complete answer.
 
@@ -92,11 +92,11 @@ All seven are proper in the sense of the protocol: each is a complete answer.
 | (e) | Removes F3, and falls on shift regularity. The shifts still look alike and behave differently under decision 3, the regularity test's `==` disease (`design-principles.md:22-27`; `readable-surface.md:22-24`, with `:50` as direction, since condition 4 is observed on file kinds, syntax and the error vocabulary only), and the precedent behind sharing does not transfer for them, since each sharing language's shift carries one rule per instance. Its `I64` fallback re-checks a `let` or `case` first operand, the second check the SPEC prices at `:144-146` |
 | (e') | Two naming rules where (c) has one (`design-principles.md:115-117`, a reader generalizes a surface form from one example): a reader must know which three are shared to know whether a name serves one family. The bitwise three behave differently too: width (`Bits 32` against `I64`) and `records/author-calls.md:626`'s expansion 4, the secrecy label on `Bits`, set them apart from the `I64` forms. The three shared names keep (a)'s F3 or (e)'s re-check, for nothing (c) lacks |
 | (b) | **The later extern.** The next collision is `rotl`: X8's `I64` rotate against the `Bits` `rotl` that E205 reads (`K66.md:239`, SPEC audit `:562`). Renaming the `Bits` side again moves a name E205's SPEC is written against; renaming the `I64` side makes the rule depend on which family named first. Either way the naming rule stops being one rule (`design-principles.md:115-117`, a reader generalizes from one example; `readable-surface.md:50` as direction, condition 4 being observed on file kinds, syntax and the error vocabulary only) |
-| (b') | Regular, and inverts **P4's predicate**, read by its own spelling-level example (`PRINCIPLES.md:144-147`): the mark goes on the risky case, and the default stays downhill. The risky shape here is `I64` bit operations, outside decision 3's reach (`crypto-primitives-K66.md:236`), while `records/author-calls.md:626`'s expansion 4 puts the secrecy label on `Bits`. (b') marks all fifteen `Bits` operations at every use and leaves the plain spelling to `I64` bit-pattern code, the shape `:626` replaced. (c) reuses the one family mark an `I64` extern carries today (`lib/prelude/prelude.chiral:64-66`, three of sixteen); (b') coins one. FD-135 items 1 and 2, where Cryptol and Jasmin give the bitwise names to words, are supporting only |
+| (b') | Regular, and inverts **P4's predicate**, read by its own spelling-level example (`PRINCIPLES.md:144-147`): the mark goes on the risky case, and the default stays downhill. The risky shape here is `I64` bit operations, outside decision 3's reach (`crypto-primitives-K66.md:236`), while `records/author-calls.md:626`'s expansion 4 puts the secrecy label on `Bits`. (b') marks all sixteen `Bits` operations at every use and leaves the plain spelling to `I64` bit-pattern code, the shape `:626` replaced. (c) reuses the one family mark an `I64` extern carries today (`lib/prelude/prelude.chiral:64-66`, three of sixteen); (b') coins one. FD-135 items 1 and 2, where Cryptol and Jasmin give the bitwise names to words, are supporting only |
 
 ## 4. The surviving option, (c)
 
-- The `Bits` family keeps decision 6's fifteen names. `K66`, E205's SPEC and
+- The `Bits` family keeps decision 6's twenty-one names. `K66`, E205's SPEC and
   E245's steps 1, 2 and 4 stand unchanged.
 - The six colliding `I64` externs take the `i` suffix of `=i`, `<i` and `<=i`:
   `bandi`, `bori`, `bxori`, `shli`, `shri`, `sari`. `mulhi` and `mulhu` have no
@@ -131,7 +131,7 @@ concision goes to regularity (`docs/definitions/design-principles.md:111-112`).
 
 ## 5. What it leaves open
 
-- The E245 SPEC is amended at step 3: no shared dispatch, fifteen names in
+- The E245 SPEC is amended at step 3: no shared dispatch, twenty-one names in
   `base-senv`, R3, R13, L1, A4, MD1 and MD2 rewritten or gone (audit `:557-561`),
   plus the rename with its order across the binary and the load refusal with its
   red row. Step 3's re-audit follows.

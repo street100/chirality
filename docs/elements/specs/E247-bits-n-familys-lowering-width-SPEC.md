@@ -123,7 +123,7 @@ the author keeping a veto: the `Bits` operations keep decision 6's names, so
 the six `I64` externs `band`, `bor`, `bxor`, `shl`, `shr`, `sar` become
 `bandi`, `bori`, `bxori`, `shli`, `shri`, `sari`, so each run fixture's `I64`
 reference computation spells those six with the suffix. Steps 2 and 3 follow
-`E245`'s amended step 3 and its step 4, which carry the rename; they no
+`E245`'s steps 2a to 2c, which carry the rename (`op-parse` moves at 2a and 2c), then its amended step 3 and its step 4; they no
 longer wait on a call. Were the veto to choose (a), only the fixtures' `I64`
 spellings would revert; were it to choose (b), the six `Bits` names would
 change and with them `bits-op-word`, every fixture's spelling and the clobber
@@ -366,7 +366,7 @@ and `C1 == C2` says it emits each of them as the old one did.
     the lines this file cites (`:154-165`, `:185`, `:187`, `:437`), which the
     next stage re-reads.
   - `docs/decisions/decision-bits-op-names.md:17`, `:33-34`, `:99`, `:134` count the
-    `Bits` operations as fifteen; `K66` decision 6 lists sixteen
+    `Bits` operations as fifteen (corrected 2026-10-14 to sixteen operations, twenty-one names); `K66` decision 6 lists sixteen
     (`docs/arcs/parts/crypto-primitives-K66.md:239`), as `E245`'s C3 and step
     2 here do.
 - **Follow-on:** `E205` steps 2 to 5; `E248`, K24's SHA-256 at `Bits 32`;
