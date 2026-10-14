@@ -1,0 +1,1882 @@
+How to Securely Release Unverified Plaintext
+in Authenticated Encryption
+1,2 3 1,2 1,2 1,2
+Elena Andreeva , Andrey Bogdanov , Atul Luykx , Bart Mennink , Nicky Mouha , and
+1,4
+Kan Yasuda
+1
+Department of Electrical Engineering, ESAT/COSIC, KU Leuven, Belgium.
+elean@dtu.dk,atul@luykx.be,b.mennink@cs.ru.nl,nicky@mouha.be
+2
+iMinds, Belgium.
+3
+Department of Mathematics, Technical University of Denmark, Denmark.
+andrey@cyber-crypt.com
+4
+NTT Secure Platform Laboratories, Japan.
+yasuda.kan@lab.ntt.co.jp
+Abstract. Scenarios in which authenticated encryption schemes output decrypted plaintext before
+successful verification raise many security issues. These situations are sometimes unavoidable in
+practice, such as when devices have insufficient memory to store an entire plaintext, or when a
+decrypted plaintext needs early processing due to real-time requirements. We introduce the first
+formalization of the releasing unverified plaintext (RUP) setting. To achieve privacy, we propose
+using plaintext awareness (PA) along with IND-CPA. An authenticated encryption scheme is PA
+if it has a plaintext extractor, which tries to fool adversaries by mimicking the decryption oracle
+without the secret key. Releasing unverified plaintext to the attacker then becomes harmless as
+it is infeasible to distinguish the decryption oracle from the plaintext extractor. We introduce
+two notions of plaintext awareness in the symmetric-key setting, PA1 and PA2, and show that
+they expose a new layer of security between IND-CPA and IND-CCA. To achieve integrity of
+ciphertexts, INT-CTXT in the RUP setting is required, which we refer to as INT-RUP. These new
+security notions are used to make a classification of symmetric-key schemes in the RUP setting.
+Furthermore, we re-analyze existing authenticated encryption schemes, and provide solutions to fix
+insecure schemes.
+Keywords. Symmetric-key Cryptography, Authenticated Encryption, Releasing Unverified Plain-
+text, Plaintext Awareness, Plaintext Extractor, CAESAR Competition.
+1 Introduction
+The goal of authenticated encryption (AE) is to simultaneously provide data privacy and in-
+tegrity. AE decryption conventionally consists of two phases: plaintext computation and veri-
+fication. As reflected in classical security models, plaintext coming from decryption is output
+only upon successful verification.
+Nevertheless, there are settings where releasing plaintext before verification is desirable.
+For example, it is necessary if there is not enough memory to store the entire plaintext [25] or
+because real-time requirements would otherwise not be met [18,47]. Even beyond these settings,
+using dedicated schemes secure against the release of unverified plaintext can increase efficiency.
+For instance, to avoid releasing unverified plaintext into a device with insecure memory [46],
+the two-pass Encrypt-then-MAC composition can be used: a first pass to verify the MAC, and
+a second to decrypt the ciphertext. However, a single pass AE scheme suffices if it is secure
+against the release of unverified plaintext.
+If the attacker cannot observe the unverified plaintext directly, it may be possible to de-
+termine properties of the plaintext through a side channel. This occurs, for example, in the
+padding oracle attacks introduced by Vaudenay [48], where an error message or the lack of
+an acknowledgment indicates whether the unverified plaintext was correctly padded. Canvel et
+al. [21] showed how to mount a padding oracle attack on the then-current version of OpenSSL
+by exploiting timing differences in the decryption processing of TLS. As shown by Paterson and
+
+AlFardan [1, 37] for TLS and DTLS, it is very difficult to prevent an attacker from learning the
+cause of decryption failures.
+The issue of releasing unverified plaintext has also been acknowledged and explicitly dis-
+cussed in the upcoming CAESAR competition [16]: “Beware that security questions are raised
+by any authenticated cipher that handles a long ciphertext in one pass without using a large
+buffer: releasing unverified plaintext to applications often means releasing it to attackers and
+also requires an analysis of how the applications will react.”
+For several AE schemes, including OCB [33], AEGIS [50], ALE [18], and FIDES [18], the
+designers explicitly stress that unverified plaintext cannot be released. Although the issue of re-
+leasing unverified plaintext (RUP) in AE is frequently discussed in the literature, it has remained
+unaddressed even in recent AE proposals, likely due to a lack of comprehensive study.
+We mention explicitly that we do not recommend omitting verification, which remains es-
+sential to preventing incorrect plaintexts from being accepted. To ensure maximal security,
+unverified plaintext must be kept hidden from adversaries. However, our scenario assumes that
+the attacker can see the unverified plaintext, or any information relating to it, before verification
+is complete. Furthermore, issues related to the behavior of applications which process unverified
+plaintext are beyond the scope of this paper; careful analysis is necessary in such situations.
+1.1 Security Under Release of Unverified Plaintext
+AE security is typically examined using indistinguishability under chosen plaintext attack
+(IND-CPA) for privacy and integrity of ciphertexts (INT-CTXT) for integrity, and a scheme
+which achieves both is indistinguishable under chosen ciphertext attack (IND-CCA), as shown
+by Bellare and Namprempre [10] and Katz and Yung [32]. However, in the RUP situation adver-
+saries can also observe unverified plaintext, which the conventional definitions do not take into
+account. To address this gap we introduce two definitions: integrity under releasing unverified
+plaintext (INT-RUP) and plaintext awareness (PA). For integrity we propose using INT-RUP
+and for privacy both IND-CPA and PA. Sect. 8 discusses how the combination of INT-RUP,
+IND-CPA, and PA measures the impact of releasing unverified plaintext on security.
+INT-RUP. The goal of an adversary under INT-CTXT is to produce new ciphertexts which
+pass verification, with only access to the encryption oracle. We translate INT-CTXT into the
+RUP setting, called INT-RUP, by allowing the adversary to observe unverified plaintexts. We
+formalize this by separating plaintext computation from verification, and giving the adversary
+access to a plaintext-computing oracle.
+Plaintext Awareness (PA). We introduce PA as a new symmetric-key notion to achieve
+security in the RUP setting. Informally, we define a scheme to be PA if the adversary cannot
+gain any additional knowledge about the plaintext from decryption queries besides what it can
+derive from encryption queries.
+Our PA notion only involves encryption and decryption, and can thus be defined both for
+encryption schemes as well as for AE schemes that release unverified plaintext.
+At the heart of our new PA notion is the plaintext extractor, shown in Fig. 1. We say that an
+encryption scheme is PA if it has an efficient plaintext extractor, which is a stateful algorithm
+that mimicks the decryption oracle in order to fool the adversary. It cannot make encryption
+nor decryption queries, and does not know the secret key. We define two notions of plaintext
+awareness: PA1 and PA2. The extractor is given access to the history of queries made to the
+encryption oracle in PA1, but not in PA2. Hence PA1 is used to model RUP scenarios in which
+the goal of the adversary is to gain knowledge beyond what it knows from the query history. For
+situations in which the goal of the adversary is to decrypt one of the ciphertexts in the query
+history, we require PA2.
+2
+
+E K DK E K E
+D
+Fig. 1. The two plaintext aware settings (PA1 and PA2) used in the paper, where D is an adversary. Not shown
+in the figure is the type of IV used by the E K oracle (cf. Sect. 3.2). Left: Real world, with encryption oracle E K
+and decryption oracle DK . Right: Simulated world, with encryption oracle E K and plaintext extractor E. The
+plaintext extractor E is a stateful algorithm without knowledge of the secret key K, nor access to the encryption
+oracle E K . The dotted line indicates that E has access to the encryption queries made by adversary D, which
+only holds in the PA1 setting.
+Relations Among Notions. PA for public-key encryption was introduced by Bellare and
+Rogaway [12], and later defined without random oracles by Bellare and Palacio [11]. In the
+symmetric-key setting, our definition of PA is somewhat similar, however there are important
+technical differences which make the public-key results inapplicable to the symmetric-key set-
+ting.
+Relations among the PA and conventional security definitions for encryption (see Sect. 3.3)
+are summarized in Fig. 2. We consider three IV assumptions: random IV, nonce IV (non-
+repeating value), and arbitrary IV (value that can be reused), as explained in Sect. 3.2. The
+statements of the theorems and proofs can be found in Sect. 5.
+The motivation for having two separate notions, PA1 and PA2, is as follows. As we prove
+in this work, if the plaintext extractor has access to the query history (PA1), then there are no
+implications between IND-CPA+PA1 and IND-CCA. However, if we modify plaintext awareness
+so that the plaintext extractor no longer has access to the query history (PA2), then we can prove
+′ ′
+that IND-CPA+PA2 implies IND-CCA . IND-CCA is a strengthened version of IND-CCA,
+where we allow the adversary to re-encrypt the outputs of the decryption oracle. Note that such
+a re-encryption is always allowed in the public-key setting, but not in the symmetric-key setting
+where the key required for encryption is secret.
+Furthermore, we also prove that PA2 is equivalent to the notion of decryption independence
+(DI). DI captures the fact that encryption and decryption under the same key are only related
+to each other as much as encryption and decryption under different keys.
+Finally, although INT-RUP clearly implies INT-CTXT, the opposite is not necessarily true.
+Motivating Examples. To get an intuition for PA1 (shown in Fig. 1) and how it relates to the
+RUP setting, we provide two motivating examples with CTR mode. For simplicity, we define
+the encryption function of CTR mode as E K (IV, M ) = EK (IV) ⊕ M , where the message M and
+the initialization value IV consist of one block each, and EK is a block cipher with a secret key
+K. The corresponding decryption function is DK (IV, C) = EK (IV) ⊕ C. As shown in [14], CTR
+mode is IND-CPA but not IND-CCA, a result that holds for nonce IVs (unique non-repeating
+values) as well as for random IVs.
+1. Nonce IV CTR mode is not PA1. Following Rogaway [38], we assume that an adversary is
+free to specify the IV for encryption and decryption queries, as long as it does not make
+two encryption queries with the same nonce IV. In the attack, an adversary first makes
+a decryption query (N, C) with nonce N and one-block ciphertext C to obtain a message
+3
+
+M . The correct decryption of M is EK (N ) ⊕ C as output by the decryption oracle. The
+′
+adversary then computes the keystream κ := M ⊕ C. Now in a second query (N, M ), this
+′ ′ ′
+time to the encryption oracle, the adversary obtains C where C = M ⊕ κ.
+The scheme fails to be plaintext aware as it is infeasible for any plaintext extractor to be
+consistent with subsequent encryption queries. Specifically, the plaintext extractor cannot
+compute κ at the time of the first decryption query for the following reasons: it does not
+know the secret key K, it is not allowed to do encryption queries, and an encryption query
+with N has not yet been recorded in the query history.
+2. Random IV CTR mode is PA1. In this setting, the IV used in encryption is chosen randomly
+by the environment, and therefore out of the attacker’s control. However, the adversary can
+still freely choose the IV for its decryption queries. In this random IV setting, the attack
+in the nonce IV example does not apply. To see this, consider an adversary which queries
+the decryption of (IV 1 , C) with a one-block ciphertext C. It can compute the keystream
+associated to IV1 , but does not control when IV1 is used in encryption. Thus, a plaintext
+extractor can be defined as outputting a random plaintext M in response to the (IV1 , C)
+query.
+But what if an adversary makes additional decryption queries with the same IV? Suppose
+the adversary makes decryption query (IV 1 , C ⊕∆). Since the plaintext extractor is a stateful
+algorithm, it can simply output M ⊕ ∆ to provide consistency. Furthermore, if an adversary
+makes encryption queries, these will be seen by the PA1 plaintext extractor. Therefore,
+the plaintext extractor can calculate the keystream from these queries, and respond to any
+decryption queries in a consistent way. A proof that random IV CTR mode is PA1 is provided
+in Prop. 2.
+AE schemes such as GCM [34] and CCM [49] reduce to CTR mode in the RUP setting. This is
+because the adversary does not need to forge a ciphertext in order to obtain information about
+the corresponding (unverified) plaintext. By requiring that the underlying encryption scheme
+of an AE scheme is PA1, we ensure that the adversary does not gain any information from
+decryption queries, meaning no decryption query can be used to find an inconsistency with any
+past or future queries to the encryption or decryption oracles.
+1.2 Analysis of Authenticated Encryption Schemes
+Given the formalization of AE in the RUP setting, we categorize existing AE schemes based on
+the type of IV used by the encryption function: random IV, nonce IV, and arbitrary IV. Then,
+we re-analyze the security of several recently proposed AE schemes as well as more established
+AE schemes. In order to do so, we split the decryption algorithms into two parts, plaintext
+computation and verification, as described in Sect. 3.1.
+For integrity, we show that OCB [40] and COPA [3] succumb to attacks by using unverified
+plaintext to construct forgeries. For privacy an overview of our results can be seen in Table 1,
+where we also include the encryption-only modes CTR and CBC as random IV examples. We
+draw a distinction between the schemes that are online and the schemes that are not, where an
+online scheme is one that is able to produce ciphertext blocks as it receives plaintext blocks.
+Most of the schemes in Table 1 fail to achieve PA1. As a result, we demonstrate techniques
+to restore PA1 for nonce IV and arbitrary IV schemes. For the former, we introduce the nonce
+decoy technique, and for the latter the PRF-to-IV method, which converts a random IV PA1
+scheme into an arbitrary IV PA1 scheme. For online arbitrary IV schemes, we demonstrate that
+PA1 security can be achieved only if the ciphertext is substantially longer than the plaintext, or
+the decryption is offline. We show that McOE-G [24] achieves PA1 if the plaintext is padded so
+that the ciphertext becomes twice as long. We also prove that APE [2], an online deterministic
+AE scheme with offline decryption, achieves PA1.
+4
+
+Table 1. PA1 and PA2 security of deterministic and non-deterministic schemes, separated as described in
+Sect. 3.1. In the columns for PA1 and PA2, ✓ means secure (there exists an extractor), and ✗ means insecure
+(there exists an attack). Proofs for the security results in this table can be found in Sect. 6.
+IV type Online Scheme PA1 PA2 Remark
+random ✓ CTR, CBC [36] ✓ ✗
+nonce ✓ OCB [40] ✗ ✗
+✓ GCM [34], SpongeWrap [17] ✗ ✗
+✗ CCM [49] ✗ ✗ not online [42]
+arbitrary ✓ COPA [3] ✗ ✗ privacy up to prefix
+✓ McOE-G [24] ✗ ✗ ′′
+✓ APE [2] ✓ ✗ ′′, backwards decryption
+✗ SIV [41], BTM [28], HBS [29] ✓ ✗ privacy up to repetition
+✗ Encode-then-Encipher [13] ✓ ✓ ′′, VIL SPRP, padding
+Finally we show that the nonce decoy preserves INT-RUP, and the PRF-to-IV method turns
+any random IV scheme into an INT-RUP arbitrary IV scheme.
+1.3 Background and Related Work
+The definition of encryption and AE has been extended and generalized in different ways. In
+2004, Rogaway [39] introduced nonce IV encryption schemes, in contrast with prior encryption
+modes that used a random IV, as in the CBC mode standardized by NIST in 1980 [36].
+Rogaway and Shrimpton [41] formalized deterministic AE (DAE), where an IV input is
+optional and can therefore take arbitrary values. Secure DAE differs from secure nonce IV AE
+schemes in that DAE privacy is possible only up to message repetition, namely an adversary
+can detect repeated encryptions. Unfortunately, DAE schemes cannot be online. To resolve this
+issue, Fleischmann et al. [24] explored online DAE schemes, where privacy holds only up to
+repetitions of messages with identical prefixes or up to the longest common prefix.
+Tsang et al. [47] gave syntax and security definitions of AE for streaming data. Bellare
+and Keelveedhi [7] considered a stronger security model where data may be key-dependent.
+Boldyreva et al. reformulated AE requirements and properties to handle ciphertext fragmenta-
+tion in [19], and enhanced the syntax and security definitions so that the verification oracle is
+allowed to handle multiple failure events in [20]. Our formalization can be viewed as a special
+case of the work in [20], yet the emphasis and results differ, except for one overlapping result
+as we will explain in Sect. 5.2.
+2 Preliminaries
+∗
+Symbols. Given two strings A and B in {0, 1} , we use A�B and AB interchangeably to
+denote the concatenation of A and B. The symbol ⊕ denotes the bitwise XOR operation of two
+n
+strings. Addition modulo 2 is denoted by +, where n usually is the bit length of a block. For
+example, in the CTR mode of operation of a block cipher, we increment the IV value by addition
+n n
+IV + i (mod 2 ), where n is the block size, the n-bit string IV = IVn−1 · · · IV1 IV0 ∈ {0, 1}
+n−1 n
+is converted to an integer 2 IVn−1 + · · · + 2IV1 + IV0 ∈ {0, 1, . . . , 2 − 1}, and the result
+R
+of addition is converted to an n-bit string in the reverse way. By K ← K we mean that K is
+chosen uniformly at random from the set K. All algorithms and adversaries are considered to
+be “efficient”. Throughout the paper all reductions are efficient in the sense that they increase
+computational time by a constant factor.
+5
+
+Adversaries and Advantages. An adversary is an oracle Turing machine. Let D be some
+class of computationally bounded adversaries; a class D can consist of a single adversary D, i.e.
+D = {D}, in which case we simply write D instead of D. For convenience, we use the notation
+� �
+� f g �
+Δ(f ; g) := sup �Pr[D = 1] − Pr[D = 1]�
+D D∈D
+to denote the supremum of the distinguishing advantages over all adversaries distinguishing
+O
+oracles f and g, where the notation D indicates the value output by D after interacting with
+oracle O. The probabilities are defined over the random coins used in the oracles and the random
+coins of the adversary, if any. Multiple oracles are separated by a comma, e.g. Δ(f 1 , f 2 ; g1 , g2 )
+denotes distinguishing the combination of f 1 and f 2 from the combination of g1 and g2 .
+If D is distinguishing (f 1 , f 2 , . . . , f k ) from (g1 , g2 , . . . , gk ), then by Oi we mean the ith oracle
+that D has access to, i.e. either f i or gi depending upon which oracles it is interacting with.
+By Oi →֒ O j we describe a set of actions that D can perform: first D queries Oi , and then at
+some point in the future D queries Oj with the output of Oi , assuming the output of Oi can
+be used directly as the input for Oj . If the oracles Oi and Oj represent a family of algorithms
+N,A N,A
+indexed by inputs, then the indices must match. For example, say that E and D are
+K K
+families indexed by (N, A). Then EK →֒ D K describes a set of actions, which includes querying
+N,A N,A
+E (M ) to receive C, and then at some point in the future querying D (C), where K, N ,
+K K
+A, and C are reused.
+Our security definitions follow [10] and are given in terms of adversary advantages. A scheme
+is said to be secure with respect to some definition if it is negligible with respect to all adversaries
+with time complexity polynomial in the security parameter. As in [10], positive results are given
+as explicit bounds, whereas negative results, i.e. separations, are given in asymptotic terms,
+which can easily be converted into concrete bounds.
+k n m
+Pseudo-Random Function (PRF). Let G : {0, 1} ×{0, 1} → {0, 1} be a function and let
+D be an adversary accessing one oracle. The PRF advantage of D with respect to G is defined
+as
+PRFG (D) := Δ(GK ; Φ) ,
+D
+n m R k
+where Φ : {0, 1} → {0, 1} is a uniform random function and K ← {0, 1} . We call G
+a PRF if the PRF advantage over all D is “small”. For a variable-input-length (VIL) PRF
+k ∗ m
+G : {0, 1} × {0, 1} → {0, 1} the PRF advantage is defined analogously.
+k n n
+Strong Pseudo-Random Permutation (SPRP). Let E : {0, 1} × {0, 1} → {0, 1} be a
+block cipher and let D be an adversary accessing one oracle. The SPRP advantage of D with
+respect to E is defined as
+−1
+SPRPE (D) := Δ(EK , DK ; Φ, Φ ) ,
+D
+n n R k
+where Φ : {0, 1} → {0, 1} is a uniform random permutation and K ← {0, 1} . We call E an
+SPRP if the SPRP advantage over all D is “small”.
+Online Functions. A function f : M → C is said to be n-online if there exist functions
+′
+i c i ′ i c
+f i : {0, 1} → {0, 1} and f : {0, 1} → {0, 1} i such that ci > 0, and for all M ∈ M we have
+i
+′
+f (M ) = f n (M1 ) f 2n (M1 M2 ) · · · f jn (M1 M2 · · · Mj ) f (M ) ,
+|M |
+where j = ⌊(|M | − 1)/n⌋ and Mi is the ith n-bit block of M . Often we just say f is online if
+the value n is clear from context.
+6
+
+3 AE Schemes: Syntax, Types, and Security
+3.1 New AE Syntax
+A conventional AE scheme Π = (E, D) consists of an encryption algorithm E and a decryption
+algorithm D:
+IV,A
+(C, T ) ← E (M ) ,
+K
+IV,A
+M/⊥ ← D (C, T ) ,
+K
+where K ∈ K is a key, IV ∈ IV an initialization value, A ∈ A associated data, M ∈ M a message,
+∗
+C ∈ C the ciphertext, T ∈ T the tag, and each of these sets is a subset of {0, 1} . The correctness
+IV,A IV,A
+condition states that for all K, IV , A, and M , D (E (M )) = M . A secure AE scheme
+K K
+should return ⊥ when it does not receive a valid (C, T ) tuple.
+In order to consider what happens when unverified plaintext is released, we disconnect the
+decryption algorithm from the verification algorithm so that the decryption algorithm always
+releases plaintext. A separated AE scheme is a triplet Π = (E, D, V) of keyed algorithms —
+encryption E, decryption D, and verification V — such that
+IV,A
+(C, T ) ← E (M ) ,
+K
+IV,A
+M ← D (C, T ) ,
+K
+IV,A
+⊤/⊥ ← V (C, T ) ,
+K
+where K, IV, A, M, C, and T are defined as above. Note that in some deterministic schemes IV
+may be absent, in which case we can expand the interface of such schemes to receive IV input
+with which it does nothing. Furthermore, for simplicity we might omit A if there is no associated
+data. The special symbols ⊤ and ⊥ indicate the success and failure of the verification process,
+respectively.
+As in the conventional setting we impose a correctness condition: for all K, IV , A, and M
+IV,A IV,A IV,A
+such that E (M ) = (C, T ), we require D (C, T ) = M and V (C, T ) = ⊤.
+K K K
+Relation to Conventional Syntax. Given a separated AE scheme Π = (E, D, V), we can
+easily convert it into a conventional AE scheme Π = (E, D). Remember that the conventional
+IV,A IV,A IV,A
+decryption oracle D (C, T ) outputs M where M = D (C, T ) if V (C, T ) = ⊤, and ⊥
+K K K
+otherwise.
+The conversion in the other direction is not immediate. While the verification algorithm
+V can be easily “extracted” from D (i.e., one can easily construct V using D — just replace
+M with ⊤), it is not clear if one can always “naturally” extract the decryption algorithm D
+from D. However, all practical AE schemes that we are aware of can be constructed from a
+triplet (E, D, V) as above, and hence their decryption algorithms D are all separable into D
+and V.
+3.2 Types of AE Schemes
+Classification Based on IVs. In order to achieve semantic security [26], AE schemes must be
+probabilistic or stateful [5]. Usually the randomness or state is focused into an IV [39]. How the
+IV is used restricts the scheme’s syntax and the types of adversaries considered in the security
+notions:
+1. Random IV. The environment chooses a random IV for each encryption, thus an adversary
+has no control over the choice of IV for each encryption. The generated IV must be sent
+along with the ciphertext so that the receiver can decrypt.
+7
+
+Table 2. The type of random oracle needed depending upon the class of AE scheme considered.
+type of encryption
+IV type
+online offline
+random random oracle random oracle
+nonce random oracle random oracle
+arbitrary random-up-to-prefix oracle random-up-to-repetition oracle
+2. Nonce IV. A distinct IV must be used for each encryption, thus an adversary can choose
+but does not repeat nonce IV values in its encryption queries. How the parties synchronize
+the nonce is typically left implicit.
+3. Arbitrary IV. No restrictions on the IV are imposed, thus an adversary may choose any
+IV for encryption. Often a deterministic AE scheme does not even have an IV input, in
+which case an IV can be embedded into the associated data A, which gets authenticated
+along with the plaintext M but does not get encrypted; A is sent in the clear.
+In all IV cases the adversary can arbitrarily choose the IV input values to the decryption oracle.
+In some real-world protocols the decryption algorithm can be stateful [8], but such schemes are
+out of the scope of this paper, and schemes designed to be secure with deterministic decryption
+algorithms will be secure in those settings as well.
+While random and nonce IV schemes can achieve semantic security, arbitrary IV schemes
+cannot, and therefore reduce to deterministic security. In the latter case, the most common
+notions are “privacy up to repetition” which is used for DAE [41] and “privacy up to prefix”
+which is used for authenticated online encryption [24]. In any case, we write $ to indicate the
+ideal oracle from which an adversary tries to distinguish the real encryption oracle EK , regardless
+of the IV type. This means that the ideal $ oracle should be either the random oracle, random-
+up-to-repetition oracle, or random-up-to-prefix oracle, depending upon the IV. Each of the cases
+with their respective random oracles are listed in Table 2. In order to avoid redundancy in the
+wording of the definitions, whenever we write Δ(E K , . . . ; $, . . .), it is understood that the $
+oracle is the one appropriate for the AE scheme consisting of E.
+Online Encryption/Decryption Algorithms. A further distinction is made between online
+schemes and the others. An AE scheme with online encryption is one in which the ciphertext can
+be output as the plaintext is received, namely we require that for each (K, IV, A) the resulting
+encryption function is online as a function of the plaintext M .
+Although decryption in AE schemes can never be online due to the fact that the message
+needs to be verified before it is output, we still consider schemes which can compute the plaintext
+as the ciphertext is received. In particular, a scheme with online decryption is one in which this
+plaintext-computing algorithm, viewed as a function of the ciphertext and tag input, is online.
+Note that in some schemes the tag could be received before the ciphertext, in which case we
+still consider D to be online (even though our new syntax implies that the tag is always received
+after the ciphertext).
+3.3 Conventional Security Definitions under the New Syntax
+Let Π = (E, D, V) denote an AE scheme as a family of algorithms indexed by the key, IV,
+and associated data. With the new separated syntax we reformulate the conventional security
+definitions, IND-CPA, IND-CCA, and INT-CTXT. As mentioned above, the security notions
+are defined in terms of an unspecified $, where the exact nature of $ depends on the type of
+IV allowed (cf. Table 2). In the definitions the only fixed input to the algorithms is the key,
+indicated by writing E K and DK ; all other inputs, such as the IV and associated data, can be
+entered by the adversary.
+8
+
+Definition 1 (IND-CPA Advantage). Let D be a computationally bounded adversary with
+access to one oracle O. Then the IND-CPA advantage of D relative to Π is given by
+CPA Π (D) := Δ(E K ; $) ,
+D
+R
+where K ← K.
+Definition 2 (IND-CCA Advantage). Let D be a computationally bounded adversary with
+access to two oracles O1 and O2 , such that D never queries O1 →֒ O 2 nor O2 →֒ O 1 . Then the
+IND-CCA advantage of D relative to Π is given by
+CCA Π (D) := Δ(E K , DK ; $, DK ) ,
+D
+R
+where K ← K.
+Note that IND-CCA as defined above does not apply to the random IV setting. When a random
+IV is used, the adversary is not prohibited from querying O2 →֒ O 1 . We introduce a version of
+IND-CCA below, which can be applied to all IV settings.
+′
+Definition 3 (IND-CCA Advantage). Let D be an adversary as in Def. 2, except D may
+′
+now query O2 →֒ O 1 . Then the IND-CCA advantage of D relative to Π is given by
+′
+CCA Π (D) := Δ(E K , DK ; $, DK ) ,
+D
+R
+where K ← K.
+Definition 4 (INT-CTXT Advantage). Let F be a computationally bounded adversary with
+access to two oracles EK and V K , such that F never queries E K →֒ V K . Then the INT-CTXT
+advantage of F relative to Π is given by
+� �
+EK , V K
+CTXT Π (F) := Pr F forges ,
+where the probability is defined over the random key K and random coins of F. Here, “forges”
+means that V K returns ⊤ to the adversary.
+4 Security Under Release of Unverified Plaintext
+4.1 Security of Encryption
+We introduce the notion of plaintext-aware encryption of symmetric-key encryption schemes.
+An analysis of existing plaintext-aware schemes can be found in Sect. 6. The formalization is
+similar to the one in the public-key setting [11]. Let Π = (E, D) denote an encryption scheme.
+Definition 5 (PA1 Advantage). Let D be an adversary with access to two oracles O1 and
+O2 . Let E be an algorithm with access to the history of queries made to O1 by D, called a PA1-
+extractor. We allow E to maintain state across invocations. The PA1 advantage of D relative
+to E and Π is
+E
+PA1 (D) := Δ(E K , DK ; E K , E) ,
+Π
+D
+R
+where K ← K, and the probability is defined over the key K, the random coins of D, and the
+random coins of E.
+9
+
+The adversary D tries to distinguish the case in which its second oracle O2 is given by DK
+versus the case in which O2 is given by E. The task of E is to mimic the outputs of DK given
+only the history of queries made to E K by D (the key is not given to E). Note that D is allowed
+to make queries of the form E K →֒ E; these can easily be answered by E via the query history.
+PA2 is a strengthening of PA1 where the extractor no longer has access to the query history
+of E K ; the extractor becomes a simulator for the decryption algorithm. Note that in order for
+this to work, we cannot allow the adversaries to make queries of the form EK →֒ E.
+Definition 6 (PA2 Advantage). Let D be an adversary as in Def. 5, with the added re-
+striction that it may not ask queries of the form O1 →֒ O 2 . Let E be an algorithm, called a
+PA2-extractor. We allow E to maintain state across invocations. The PA2 advantage of D
+relative to E and Π is
+E
+PA2 (D) := Δ(E K , DK ; E K , E) ,
+Π
+D
+R
+where K ← K, and the probability is defined over the key K, the random coins of D, and the
+random coins of E.
+An equivalent way of describing PA2 is via decryption independence (DI), which means that
+the adversary cannot distinguish between encryption and decryption under the same key and
+under different keys.
+Definition 7 (Decryption Independence). Let D be a distinguisher accepting two oracles
+not making queries of the form O1 →֒ O 2 , then the DI advantage of D relative to Π is
+DIΠ (D) := Δ(E K , DK ; E K , DL ) ,
+D
+R
+where K, L ← K are independent.
+Thm. 7 and Thm. 8 prove the equivalence between PA2 and DI.
+4.2 Security of Verification
+Integrity when releasing unverified plaintext is a modification of INT-CTXT (Def. 4) to include
+the decryption oracle as a means to obtain unverified plaintext. Let Π = (E, D, V) be an AE
+scheme with separate decryption and verification.
+Definition 8 (INT-RUP Advantage). Let F be a computationally bounded adversary with
+access to three oracles E K , DK , and V K , such that F never queries E K →֒ V K . Then the INT-
+RUP advantage of F relative to Π is given by
+� �
+EK , D K , V K
+INT-RUP Π (F) := Pr F forges ,
+where the probability is defined over the key K and random coins of F. Here, “forges” means
+the event of the oracle V K returning ⊤ to the adversary.
+5 Relations Among Notions
+In this section we study the relations among the plaintext awareness notions and the conven-
+tional security notions for encryption (see Sect. 3.3). The results are separated in the security
+of encryption (Sect. 5.1) and the security of verification (Sect. 5.2).
+10
+
+IND-CPA + PA1
+Thm. 1
+DI
+INT-RUP
+Thm. 6
+Thm. 7+8
+Thm. 4 Thm. 5
+IND-CPA IND-CPA + PA2 Thm. 9
+Thm. 2+3
+INT-CTXT
+′
+IND-CCA
+Thm. 1+4
+[6, 23]
+IND-CCA
+RIV nonce + arbitrary all
+Fig. 2. Implications and separations between the IND-CPA, IND-CPA+PA1, IND-CPA+PA2, IND-CCA,
+′
+IND-CCA , PA2, and DI security notions (left) and INT-CTXT and INT-RUP (right). Dashed lines refer to
+relations that hold if the IV is random and thin solid lines in case of nonce or arbitrary IV. We use a thick solid
+line if the relation holds under all IV cases.
+5.1 Security of Encryption
+We start off with a theorem justifying the naming of the PA notions.
+Theorem 1 (PA2 ⇒ PA1). Let Π be an encryption scheme of any IV type with PA2-extractor
+E 2 . Then there exists a PA1-extractor E 1 for Π such that for every adversary D1 there exists
+an adversary D2 where
+E1 E2
+PA1 (D1 ) ≤ PA2 (D2 ) .
+Π Π
+Proof. We define the PA1-extractor E 1 as follows. Let C be the input given to E 1 , then E 1
+checks to see if C is in the query history of EK .
+1. If C is in the query history, that is, there exists M such that EK maps M to C, then E 1
+returns M .
+2. If C is not in the query history, then E 1 returns E 2 (C).
+Let D1 be a PA1 adversary for E 1 . We construct a PA2 adversary D2 as follows: D2 runs D1
+and forwards D1 ’s oracle queries to its own oracles. Then, in response to D1 ’s queries, D2 does
+what E 1 does.
+The PA1 game is perfectly simulated by D2 , hence
+E1 E2
+PA1 (D1 ) ≤ PA2 (D2 ) .
+Π Π
+⊓⊔
+′
+As in the public-key setting, PA2 along with IND-CPA implies IND-CCA .
+′
+Theorem 2 (IND-CPA + PA2 ⇒ IND-CCA ). Let Π be an encryption scheme of any IV
+′
+type with PA2-extractor E. Then for any IND-CCA adversary D, there exists a PA2 adversary
+D1 and an IND-CPA adversary D2 such that
+′ E E
+CCA Π (D) ≤ PA2 (D) + PA2 (D1 ) + CPA Π (D2 ) .
+Π Π
+Proof. By the triangle inequality,
+′
+CCA Π (D) = Δ(E K , DK ; $, DK )
+D
+≤ Δ(E K , DK ; E K , E) + Δ(E K , E ; $, E) + Δ($, E ; $, DK ) . (1)
+D D D
+11
+
+Extractor E is independent of $, hence
+Δ($, E ; $, DK ) ≤ Δ(E ; DK ) ,
+D D1
+where D1 simulates D’s $-queries. Note that D1 can be viewed as a PA2-adversary, hence
+E
+Δ(E ; DK ) ≤ PA2 Π (D1 ) .
+D1
+Furthermore, since E is independent of E K ,
+Δ(E K , E ; $, E) ≤ CPA Π (D2 ) ,
+D
+E
+for some D2 which simulates E. Since the first term in (1) is just PA2 Π (D), we get
+′ E E
+CCA Π (D) ≤ PA2 (D) + PA2 (D1 ) + CPA Π (D2 ) .
+Π Π
+⊓⊔
+Yet the similarities between public-key and symmetric-key stop there. We have that PA2 +
+′
+IND-CPA is in fact equivalent to IND-CCA .
+′
+Theorem 3 (IND-CCA ⇒ PA2). Let Π be an encryption scheme of any IV type. Then
+′
+there exists an extractor E such that for all IND-CCA adversaries D, there exists an IND-CPA
+adversary D1 such that
+E ′
+PA2 Π (D) ≤ CCA Π (D) + CPA Π (D1 ) .
+′ R
+Proof. Let E := DK ′ for some key K ← K independent of K. By the triangle inequality,
+E
+PA2 (D) = Δ(E K , DK ; E K , DK ′ ) ,
+Π
+D
+≤ Δ(E K , DK ; $, DK ) + Δ($, DK ; E K , DK ′ ) .
+D D
+′
+The first term is CCA (D). Furthermore, note that
+Π
+Δ($, DK ; E K , DK ′ ) ≤ CPA Π (D1 ) ,
+D
+for some adversary D1 , as D1 can just simulate DK ′ . Therefore:
+E ′
+PA2 (D) ≤ CCA Π (D) + CPA Π (D1 ) .
+Π
+⊓⊔
+Note that the above theorems all hold under each IV situation (random, nonce, arbitrary).
+The relation between plaintext awareness and IND-CCA only makes sense for the nonce and
+arbitrary IV schemes due to the fact that IND-CCA security is not defined for random IV. Here
+we have a separation both ways:
+Theorem 4 (IND-CCA  �⇒ IND-CPA + PA1). Assume there exists a nonce or arbitrary IV
+IND-CCA-secure encryption scheme. Then there exists an IND-CCA-secure encryption scheme
+that is not PA1 secure.
+12
+
+Proof. Let Π = (E, D) denote a nonce or arbitrary IV symmetric encryption scheme that is
+IND-CCA.
+N 0 �
+Let N0 be some fixed IV and C0 some fixed ciphertext with D (C 0 ) = MK . Define Π =
+K
+� �
+(E , D) as
+�
+C 0 if M = MK and N = N0 ,
+�N
+E K (M ) =
+N
+E (M ) otherwise ,
+K
+�N N
+D (C) = D (C) .
+K K
+�N 0 N 0
+Note that E (MK ) does not necessarily equal E (MK ).
+K K
+Claim. There exists an adversary D such that for every extractor E, D succeeds in breaking
+�
+the PA1 security of Π with a high probability.
+N 0 N 0
+The adversary D queries O (O (C 0 )):
+1 2
+� �N 0 �N 0
+1. If O2 = DK , D queries E (D  (C 0 )), which always equals C0 .
+K K
+�N 0 N 0
+2. If O2 = E, D queries E (E (C 0 )). This will only equal C 0 if E finds MK such that
+K
+N 0
+E (MK ) = C 0 . This probability can be upper bounded by the CPA advantage of Π via
+K
+N 0 N 0
+an adversary A which checks to see if O (E (C 0 )) = C 0 (if the equality holds A guesses
+that its oracle is E K ).
+�
+Claim. Let A be an IND-CCA adversary of Π. Then there exist IND-CCA adversaries B and
+C of Π with the same or smaller running time than A, such that
+CCA �(A) ≤ CCA Π (B) + CCA Π (C) .
+Π
+We construct B as follows: B runs A and answers A’s E� K query with E K and A’s D�K queries
+with DK (or with the corresponding $ oracle). Note that B’s simulation of A’s IND-CCA game
+N 0 N 0
+is perfect unless A induces B to make the query E (D (C 0 )). Since A cannot ask queries of
+K K
+�N �N
+the form E (D  (C)), A must find (N1 , C 1 ) such that
+K K
+N 1 N 0
+D (C 1 ) = D (C 0 ) ,
+K K
+which in turn allows us to create another IND-CCA adversary C for Π. ⊓⊔
+Theorem 5 (IND-CPA + PA1  �⇒ IND-CCA). Assume there exists a nonce or arbitrary
+IV PA1 secure and IND-CPA secure encryption scheme. Then there exists a PA1 secure and
+IND-CPA secure encryption scheme that is not IND-CCA secure.
+Proof. Let Π = (E, D) be a nonce IV encryption scheme that is IND-CPA and PA1 secure with
+N ⊕K
+extractor E. Define bK (N, M ) to be the first bit of E (M ). If N and K are not the same
+K
+length, then the leftmost |N | bits of K are used in N ⊕ K; if |K| < |N | , then K is padded with
+zeros to be of the same length. Let Π� be defined as follows:
+�N N
+E (M ) = bK (N, M ) � E (M ) ,
+K K
+�N ′
+DK  (b � C) = M ,
+′ N � �N ′
+where M is D (C). Then Π is IND-CPA and PA1 with extractor E (b � C) outputting M
+K
+′ N
+where M is E (C).
+� N
+Furthermore, Π is not IND-CCA because an IND-CCA adversary can query O (M ) = b �
+1
+�N
+C, and then query D (b � C) to get a distinguishing event.
+K
+⊓⊔
+13
+
+Finally, although we can deduce separations between IND-CPA and PA1 via the above
+theorems for the nonce and arbitrary IV cases, we need to separately prove the separations for
+the random IV case.
+Theorem 6 (IND-CPA  �⇒ PA1). Assume there exists a random IV IND-CPA-secure en-
+cryption scheme. Then there exists an IND-CPA-secure encryption scheme that is not PA1
+secure.
+Proof. Let Π = (E, D) denote a random IV encryption scheme that is IND-CPA. Let H 0 be
+H 0
+some constant from the space of IVs of Π. Say that E (K) = C K is the encryption of K when
+K
+H 0
+the IV is H 0 , and that D (C 0 ) = MK is the decryption of some constant C0 under K and H 0 .
+K
+� � �
+Define Π = (E , D) as
+
+C K if H = H 0 and M = MK ,
+
+�H
+E K (M ) = C 0 if H = H 0 and M = K ,
+
+
+H
+E (M ) otherwise ,
+K
+
+K if H = H 0 and C = C 0 ,
+
+D� H(C) =
+K MK if H = H 0 and C = C K ,
+
+ H
+D (C) otherwise .
+K
+E
+Claim. There exists an adversary D such that for every extractor E, PA1 (D) is non-negligible.
+Π�
+H 0
+The adversary queries O (C 0 ):
+2
+H 0
+1. If O2 = D�K , then D� (C 0 ) always equals K.
+K
+2. If O2 = E, then E must somehow output K. The probability of E doing this is upper
+bounded by the CPA security of Π.
+�
+Claim. Let A be an IND-CPA adversary for Π. Then there exists an IND-CPA adversary B
+for Π such that
+q
+CPA � (A) ≤ CPA Π (B) + ,
+Π
+m
+where m is the size of the set of IVs from which the random IV is chosen and q is the number
+of queries that A makes to the encryption oracle.
+Adversary B forwards A’s oracle queries to its own oracles. The simulation of IND-CPA for A
+is perfect unless A queries K or MK under H 0 . The probability of H 0 being used as an IV is
+1/m. ⊓⊔
+Then we also have the equivalence between PA2 and DI.
+Theorem 7 (PA2 ⇒ DI). Let Π be an encryption scheme of any IV type with PA2-extractor
+E. Let D be a DI-adversary, then there exists a PA2-adversary D1 such that
+E E
+DIΠ (D) ≤ PA2Π (D) + PA2 Π (D1 ) .
+Proof. By the triangle inequality,
+DIΠ (D) = Δ(E K , DK ; E K , DL ) ,
+D
+≤ Δ(E K , DK ; E K , E) + Δ(E K , E ; E K , DL ) .
+D D
+14
+
+E
+The first term is PA2Π (D). Furthermore, note that extractor E and DL are independent of E K ,
+hence
+Δ(E K , E ; E K , DL ) ≤ Δ(E ; DL ) ,
+D D1
+where D1 simulates D’s E K -queries using some random key K. Note that D1 can be viewed as
+a PA2-adversary, hence
+E
+Δ(E ; DL ) ≤ PA2 Π (D1 ) .
+D1
+Therefore
+E E
+DIΠ (D) ≤ PA2 (D) + PA2 (D1 ) .
+Π Π
+⊓⊔
+Theorem 8 (DI ⇒ PA2). Let Π be an encryption scheme of any IV type. Then there exists
+a PA2-extractor such that for any PA2-adversary D, we have
+E
+PA2 (D) = DIΠ (D) .
+Π
+Proof. Let Π be an encryption scheme that is DI (the proof holds for any type of IV). Let
+E := DL for some random key L. Let D be an adversary as in Def. 6.
+E
+PA2 (D) = Δ(E K , DK ; E K , DL ) = DIΠ (D) .
+Π
+D
+⊓⊔
+5.2 Security of Verification
+INT-RUP clearly implies INT-CTXT. The opposite is, however, not necessarily true. This re-
+sult was already proved in [20], where our INT-CTXT corresponds to their INT-CTXT*, and
+INT-RUP corresponds to their INT-CTXT. For completeness we include a proof in our syntax.
+Theorem 9 (INT-CTXT  �⇒ INT-RUP). Assume there exists an INT-CTXT secure encryp-
+tion scheme. Then there exists an INT-CTXT secure encryption scheme that is not INT-RUP
+secure.
+Proof. Let Π = (E, D, V) be an authenticated encryption scheme that is INT-CTXT secure
+(the proof holds for any type of IV). Let (N0 , M0 ) be some IV and plaintext pair, and let
+N 0
+(N 1 , C 1 , T1 ) and (N2 , C 2 , T2 ) be some IV, ciphertext, and tag tuples. Let E (M0 ) = (C 0 , T0 ),
+K
+and let Π� = (E �, D�, V�) be defined as follows:
+�N N
+E K (M ) = E K (M )
+
+C 0 if (N, C, T ) = (N 1 , C 1 , T1 ) ,
+
+�N
+D (C, T ) = T0 if (N, C, T ) = (N 2 , C 2 , T2 ) ,
+K
+
+
+N
+D (C, T ) otherwise ,
+K
+�N N
+V (C, T ) = V (C, T ) .
+K K
+� �
+The correctness condition is still satisfied by Π. Clearly, Π is INT-CTXT. However, it is not
+�N 1 �N 2
+INT-RUP secure: a forger queries D (C 1 , T1 ) = C 0 and D (C 2 , T2 ) = T0 and uses these tuples
+K K
+N 0 �
+to query V (C 0 , T0 ) so as to forge Π. ⊓⊔
+K
+15
+
+6 Achieving Plaintext Awareness
+6.1 Why Existing Schemes Do Not Achieve PA1
+In conventional AE schemes such as OCB, GCM, SpongeWrap, CCM, COPA, and McOE-G,
+a ciphertext is computed using some bijective function, and then a tag is appended to the
+ciphertext. The schemes achieve AE because the tag prevents all ciphertexts from being valid.
+But if the tag is no longer checked, then we cannot achieve PA1, as explained below.
+Let Π = (E K , DK ) be a nonce or arbitrary IV encryption scheme, then we can describe Π
+as follows,
+IV,A IV,A IV,A
+E (M ) = E (M ) � F (M ) ,
+K K K
+IV,A IV,A
+where EK is length-preserving, i.e. |E (M )| = |M |. One can view F (M ) as the tag-
+K K
+producing function from a scheme such as GCM. In the following proposition we prove that if
+Π is IND-CPA and PA1, then EK cannot be bijective for each (IV, A), assuming either a nonce
+or arbitrary IV. Note that the proposition only holds if Π is a nonce or arbitrary IV scheme.
+Proposition 1. Say that EK is bijective for all (IV, A), then there exists an adversary D such
+that for all extractors E, there exists an adversary D1 such that
+E
+1 − CPA Π (D1 ) ≤ PA1 (D) ,
+Π
+where D makes one O1 query, one O2 query, and D1 is as efficient as D plus one query to E.
+Proof. Since EK is bijective, we know that for all (K, IV, A, C),
+IV,A IV,A ′
+E (D (C)) = C ,
+K K
+′ IV,A
+where C is a prefix for C of length |D (C)|. Define D as follows. It generates C uniformly at
+K
+n IV,A
+random from {0, 1} and queries O (C), where IV and A are arbitrary constants, receiving
+2
+IV,A ′
+M as output. Then D queries O (M ) to receive C . The adversary D outputs 1 if the first
+1
+′
+|M | bits of C equals C, and 0 otherwise.
+Let E be an extractor for Π. The probability that D outputs 1 when O2 = E is equal to the
+IV,A
+probability that E can output a message M such that E (M ) = C without E ever having
+K
+been queried. This in turn is upper bounded by the probability that D1 wins the CPA Π game,
+where D1 is an IND-CPA adversary which runs D, answers D’s O2 queries using E, and outputs
+1 if E outputs the correct message M . ⊓⊔
+We conclude that in order for a nonce or arbitrary IV scheme to be PA1 and IND-CPA, EK
+must either not be bijective, or not be length-preserving.
+6.2 PA1 Random IV Schemes
+We illustrate Def. 5 and the idea of an extractor by considering the CTR mode with a random
+IV. An extractor for CBC mode is described in App. A.
+k n n
+Example 1 (RIV-CTR Extractor). Let F : {0, 1} × {0, 1} → {0, 1} be a PRF. For Mi ∈
+n
+{0, 1} , 1 ≤ i ≤ ℓ, define RIV-CTR encryption as
+C0
+E (M1 · · · Mℓ ) = FK (C 0 + 1) ⊕ M1 � · · · � FK (C 0 + ℓ) ⊕ Mℓ ,
+K
+n
+where C 0 is selected uniformly at random from {0, 1} for each encryption, and decryption as
+C0
+D (C 1 · · · C ℓ ) = FK (C 0 + 1) ⊕ C 1 � · · · � FK (C 0 + ℓ) ⊕ C ℓ .
+K
+We can define an extractor E for RIV-CTR as follows. Initially, E generates a random key
+′
+K which it will use via FK ′ . Let (C 0 , C 1 · · · C ℓ ) denote an input to E. Using C0 , the extractor
+searches its history for a ciphertext with C 0 as IV.
+16
+
+′ ′ ′ ′
+1. If such a ciphertext exists, we let (C · · · C m , M · · · Mm  ) denote the longest corresponding
+1 1
+′ ′
+E K query-response pair. Define κi := C ⊕ M for 1 ≤ i ≤ min{ℓ, m}. Notice that κi
+i i
+corresponds to the keystream generated by FK for 1 ≤ i ≤ ℓ. For m < i ≤ ℓ we generate κi
+by FK ′ (C 0 + i).
+2. If there is no such ciphertext, then we generate κi as FK ′ (C 0 + i) for 1 ≤ i ≤ ℓ.
+Then we set
+C0
+E (C 1 · · · C ℓ ) = (C 1 ⊕ κ1 , C 2 ⊕ κ2 � · · · � C ℓ ⊕ κℓ ) .
+Proposition 2. Let D be a PA1 adversary for RIV-CTR or RIV-CBC making queries whose
+lengths in number of blocks sum up to σ, then
+2
+σ
+E
+PA1 (D) ≤ Δ(FK , FK ; FK , FK ′ ) + ,
+RIV-CTR n
+D1 2
+where D1 is an adversary which may not make the same query to both of its oracles, and makes
+a total of σ queries with the same running time as D.
+The proof of this proposition can be found in App. A, along with CBC mode.
+From Thm. 6 we know that IND-CPA does not imply PA1, but the example used in the proof
+is pathological since the decryption algorithm leaks the key when queried with the appropriate
+query. We do not know of a non-pathological example of a random IV scheme which does not
+achieve PA1.
+In the following subsections we discuss ways of achieving PA1 assuming a nonce and arbitrary
+IV. Our basic building block will be a random IV PA1 scheme.
+6.3 PA1 Nonce IV Schemes
+Nonce IV schemes are not necessarily PA1 in general. For example, CTR mode with a nonce
+IV is not PA1 and Thm. 6 shows that IND-CPA is distinct from PA1. Furthermore, coming up
+with a generic technique which transforms nonce IV schemes into PA1 schemes in an efficient
+manner is most likely not possible.
+If we assume that the nonce IV scheme, when used as a random IV scheme, is PA1, then
+there is an efficient way of making the nonce IV scheme PA1. Note that we already have an
+example of a scheme satisfying our assumption: nonce IV CTR mode is not PA1, but RIV-CTR
+is.
+Nonce Decoy. The nonce decoy method creates a random-looking IV from the nonce IV and
+forces the decryption algorithm to use the newly generated IV. Note that we are not only
+transforming the nonce into a random nonce: the solution depends entirely on the fact that the
+decryption algorithm does not recompute the newly generated IV from the nonce IV.
+n
+Let Π = (E, D, V) be a nonce-IV-based AE scheme. For simplicity assume IV := {0, 1} , so
+that IVs are of a fixed length n. We prepare a pseudo-random function GK ′ : IV → IV with an
+′
+independent key K . We then construct an AE scheme Π� = (E �, D�, V�) as follows.
+IV,A IV,A IV,A
+� D� (C, T � ): � �
+E ′ (M ): ′ V ′ (C, T  ):
+K,K K,K K,K
+∗
+� ′ � � �
+IV ← GK (IV ) IV �C ← C IV ← GK ′ (IV )
+IV ,A� � � IV ,A�
+� �
+(C, T ) ← E M M ← D (C, T ) IV �C ← C
+K K
+IV ,A�
+� � return M b ← V (C, T )
+C ← IV �C
+K
+∗
+�
+return (C, T  ) return (IV � = IV� and b = ⊤)?⊤ :
+⊥
+17
+
+� ′
+Note that the decryption algorithm D does not make use of K or IV . If the decryption algorithm
+� ′ � �
+recomputes IV using K and IV , then Π will not be PA1. Furthermore, one can combine D
+�
+and V in order to create a scheme which rejects ciphertexts when the IV it receives does not
+come from an encryption query.
+�
+First we show that Π with random IVs must be PA1 in order for Π to be PA1 (assuming
+G is a PRF).
+� �
+Proposition 3 (If Π is PA1, then Π with random IVs is PA1). Let E be a PA1-extractor
+�
+for Π with nonce IV. Then there exists an extractor E for Π with random IV such that for all
+adversaries D there exist D1 and D2 such that
+E E�
+PA1 (D) ≤ PA1 (D1 ) + PRF G (D2 ) ,
+Π Π�
+�
+where D1 and D2 are as efficient as D, and E is as efficient as E.
+IV,A
+Proof. Define E as follows. First E transforms its query history so that a query E (M ) =
+K
+i,A
+(C, T ) is turned into E� ′ (M ) = (IV �C, T ), where i is a counter which is incremented for each
+K,K
+�IV,A �
+encryption query. Then on input (IV, A, C, T ), E responds with E (IV �C, T ), where E is
+given E’s transformed query history.
+We denote D’s oracles by O1 and O2 , and D1 ’s oracles by O�1 and O�2 . The adversary D1
+runs D and maintains a counter i which is incremented for each query that D makes to O1 .
+IV,A i,A
+The oracle queries O (M ) made by D are answered with (C, T ) := O�1 (M ) where the
+1
+first n bits are removed from C (so as to remove the IV� value). The decryption oracle queries
+IV,A IV,A
+O (C, T ) are answered with O�2 (IV �C, T ).
+2
+If D can distinguish GK ′ (i) from uniformly distributed random bits, then we can construct
+an adversary D2 attacking the PRF advantage of G. Otherwise D1 simulates the PA1 game for
+D perfectly. ⊓⊔
+�
+Finally we show that Π being PA1 is sufficient in order to prove that Π is PA1 (again, assuming
+G is a PRF).
+Proposition 4 (If Π with random IVs is PA1, then Π� with nonce IV is PA1). Let E
+� �
+be a PA1-extractor for Π with random IV. Then there exists an extractor E for Π with nonce
+IV such that for all adversaries D there exist D1 and D2 such that
+E� E
+PA1 (D) ≤ PA1 (D1 ) + PRF G (D2 ) ,
+Π� Π
+where D1 and D2 are as efficient as D, and E� is as efficient as E.
+IV,A
+Proof. Define E� as follows. First E� transforms its history so that a query E� ′ (M ) = (C, T � ) gets
+K,K
+IV ,A�
+� � �
+turned into E (M ) = (C, T ), where C = IV �C and |IV  | = n. Then on input (IV, A, C, T ),
+K
+�
+E� responds with E IV ,A (C ′ , T ), where C = IV C� ′ and |IV � | = n, and E is run on the transformed
+query history.
+� �
+Let O1 and O2 denote the oracles given to D, and O1 and O2 the oracles given to D1 .
+IV,A
+�
+The adversary D1 runs D and answers a query O1 (M ) with (IV �C, T ), where (C, T ) =
+�
+IV,A IV,A IV ,A ′ ′
+� � � �
+O (M ). A query O2 (C, T ) is answered with O2 (C , T ) where C = IV C and |IV  | =
+1
+n.
+Again, D1 perfectly simulates the PA1 game for D as long as G is a PRF. ⊓⊔
+In Sect. 7.2 we discuss what the nonce decoy does for INT-RUP.
+18
+
+6.4 PA1 Arbitrary IV Schemes
+PRF-to-IV. Using a technique similar to MAC-then-Encrypt [10], we can turn a random IV
+PA1 scheme into an arbitrary IV PA1 scheme.
+The idea behind the PRF-to-IV method is to evaluate a VIL PRF over the input to the
+scheme and then to use the resulting output as an IV for the random IV encryption scheme.
+n k
+Let Π = (E, D, V) be a random IV PA1 scheme taking IVs from {0, 1} , and let G : {0, 1} ×
+∗ n
+{0, 1} → {0, 1} be a VIL PRF.
+IV,A IV,A IV,A
+E� (M ): D� (C, IV� �T ): V� (C, IV� �T ):
+K,K ′ K,K ′ K,K ′
+IV,A
+� ′ IV ,A� � �
+IV ← GK (IV �A�M ) M ← D (C, T ) M ← D ′ (C, IV �T )
+K K,K
+IV ,A� � � ∗
+IV ← G ′ (IV �A�M )
+(C, T ) ← E M return M K
+K
+IV ,A�
+return (C, IV� �T ) b ← V K (C, T )
+� ∗
+return (IV  = IV and b =
+⊤)?⊤ : ⊥
+The PRF-to-IV method is more robust than the nonce decoy since D� really only can use IV� to
+decrypt properly.
+�
+First we show that Π with random IV must be PA1 in order for Π to be PA1.
+� �
+Proposition 5 (If Π is PA1, then Π with random IVs is PA1). Let E be a PA1-extractor
+�
+for Π with arbitrary IV. Then there exists an extractor E for Π with random IV such that for
+all adversaries D there exist D1 and D2 such that
+E E�
+PA1Π (D) ≤ PA1 (D1 ) + PRF G (D2 ) ,
+Π�
+�
+where D1 and D2 are as efficient as D, and E is as efficient as E.
+Proof. We define E as follows. On input (IV, A, C, T ), E first transforms its query history by
+IV,A i,A
+�
+mapping E (M ) = (C, T ) to E (M ) = (C, IV �T ), where i is a counter which is incremented
+K K
+�
+for each encryption query. Then it passes the transformed query history to E. Finally E returns
+E� IV,A (C, IV �T ).
+� �
+Let O1 and O2 denote the oracles given to D, and O1 and O2 the oracles given to D1 .
+IV,A
+The adversary D1 runs D. On a query O (M ) made by D, D1 responds with (C, T ), where
+1
+i,A
+�
+(C, IV �T ) = O (M ), where i is a counter which D1 maintains and increments for each query
+1
+IV,A IV,A
+to O1 . On a query O (C, T ) made by D, D1 responds with O (C, IV �T � ).
+2 2
+Note that unless D distinguishes G from a uniform random function, D1 perfectly simulates
+the PRF game for D. ⊓⊔
+Finally, we show that Π being PA1 is sufficient as well.
+�
+Proposition 6 (If Π is PA1, then Π with arbitrary IVs is PA1). Let E be a PA1-
+extractor for Π with random IV. Then there exists an extractor E� for Π� with arbitrary IV such
+that for all adversaries D there exist D1 and D2 such that
+E� E
+PA1 (D) ≤ PA1 (D1 ) + PRF G (D2 ) ,
+Π� Π
+∗
+where D1 and D2 are as efficient as D, and E is as efficient as E.
+IV,A
+� � �
+Proof. Define E as follows. First E transforms its query history by mapping E ′ (M ) = (C, T )
+K,K
+IV ,A�
+� � � � �
+to E (M ) = (C, T ), where T = IV T and |IV  | = n. Then on input (IV, A, C, T ), E returns
+K
+IV ,A�
+E (C, T� ), where again T = IV� T� and |IV � | = n.
+The remainder of the proof is similar to the proof of Prop. 5. ⊓⊔
+Note that the PRF-to-IV method is the basic structure behind SIV, BTM, and HBS. We
+show that the PRF-to-IV method is INT-RUP in Sect.7.2.
+19
+
+Online Encryption. Since the PRF needs to be computed over the entire message before the
+message is encrypted again, the PRF-to-IV method does not allow for online encryption. Recall
+that an encryption scheme has online encryption if for all (K, IV, A), the resulting function is
+online. Examples of such schemes include COPA and McOE-G.
+If we want encryption and decryption to both be online in the arbitrary IV setting, then a
+large amount of ciphertext expansion is necessary, otherwise a distinguisher similar to the one
+used in the proof of Prop. 1 can be created.
+′
+An encryption scheme Π = (E, D) is online if for some n there exist functions f i and f such
+i
+that
+′
+E K (M ) = f n (M1 ) f 2n (M1 M2 ) · · · f jn (M1 M2 · · · Mj ) f (M ) ,
+|M |
+where j = ⌊(|M | − 1)/n⌋ and Mi is the ith n-bit block of M . If the encryption scheme has
+online decryption as well, then the decryption algorithm can start decrypting each “block” of
+ciphertext, or
+DK (f n (M1 ) f 2n (M1 M2 ) · · · f in (M1 M2 · · · Mi )) = M1 M2 · · · Mi ,
+for all i ≤ j.
+Proposition 7. Let Π = (E, D) be an encryption scheme where E is n-online for all K, IV ,
+and A, and D is online as well, then there exists a PA1-adversary D such that for all extractors
+E there exists an IND-CPA adversary D1 such that
+E
+1 − CPA Π (D1 ) ≤ PA1 (D) ,
+Π
+where D makes one O1 query, one O2 query, and D1 is as efficient as D plus one query to E.
+Proof. Following Def. 2, we write
+′
+E K (M ) = f n (M1 ) f 2n (M1 M2 ) · · · f jn (M1 M2 · · · Mj ) f (M ) .
+|M |
+Since decryption is online as well, each f in must be an injective function of Mi . Say that the ith
+m
+block does not contain any length-expansion, i.e. for all M ∈ {0, 1} , |f in (M1 · · · Mi )| = |Mi |.
+Then f in is bijective.
+Let C := f n (M1 ) f 2n (M1 M2 ) · · · f (i−1)n (M1 · · · Mi−1 ), then for all K, C i in the range of f in ,
+′
+and C we have
+′ ′
+DK (CC i C ) = M1 · · · Mi−1 Mi M ,
+and so
+′ ′′
+E K (M1 · · · Mi−1 Mi M ) = f n (M1 ) · · · f (i−1)n (M1 · · · Mi−1 )f in (Mi )C
+′′
+= CC i C
+or
+′ ′′
+E K (DK (CC i C )) = CC i C . (2)
+Equation (2) always holds in the real world, but is difficult to simulate by the plaintext extractor.
+Therefore we define the adversary D as follows. The adversary picks Ci uniformly at random
+from the range of f in . It queries O1 (M ) for some message M of length (i − 1)n and receives C0
+from which it chops off bits from the end to create a string C of length (i − 1)n. Then D queries
+′ ′ ′ ′
+O2 (CC i ) = M and finally O1 (M ) = C . If C has CC i as a prefix then D outputs 1, otherwise
+it outputs 0.
+As in the proof of Prop. 1, any extractor which successfully finds an Mi such that CC i is a
+prefix for E K (M Mi ) has broken the IND-CPA game for Π. ⊓⊔
+20
+
+Example 2. In certain scenarios, padding the plaintext is sufficient for PA1. Doing so makes
+schemes such as McOE-G secure in the sense of PA1, while keeping encryption and decryption
+online. The cost is a substantial expansion of the ciphertext. For the case of McOE-G, the length
+of the ciphertext becomes roughly twice the size of its plaintext.
+It is important to note that McOE-G is based on an n-bit block cipher, and each n-bit
+message block is encrypted (after it is XORed with some state values) via the block cipher call.
+Since the underlying block cipher is assumed to be a strong pseudo-random function (SPRP),
+� �
+n/2 � n/2 �
+we can pad a message M = M1 M2 · · · Mℓ (each Mi is an n/2-bit string) as 0 M1 0 M2
+�
+� n/2
+· · · 0 Mℓ and then encrypt this padded message using McOE-G. So each block cipher
+n/2
+call processes 0 Mi for some i. This “encode-then-encipher” scheme [13] is PA1 as shown in
+App. B.
+Example 3. If we do not require the decryption to be online, then we can achieve PA1 without
+significant ciphertext expansion. An example of a scheme that falls into this category is the
+recently-introduced APE mode [2], whose decryption is backward (and hence not online). See
+App. C for a statement and proof.
+6.5 PA2 Schemes
+Most AE schemes are proven to be IND-CPA and INT-CTXT, which allows one to achieve
+IND-CCA [10] assuming verification works correctly. In order to be as efficient as possible,
+the underlying encryption schemes in the AE schemes are designed to only achieve IND-CPA
+and not IND-CCA, since achieving IND-CCA for encryption usually requires significantly more
+operations. For example, GCM, SIV, BTM, and HBS all use CTR mode for encryption, yet
+′
+CTR mode is not IND-CCA. Since IND-CPA+PA2 is equivalent to IND-CCA , none of these
+schemes achieve PA2.
+′
+A scheme such as APE also cannot achieve IND-CCA because its decryption is online “in
+reverse”. If (E K , DK ) denotes APE, then an adversary can query EK (M1 M2 ) = C 1 C 2 and then
+′ ′
+DK (C C 2 ), which equals M M2 . But if an adversary interacts with ($, DK ) (see Def. 3), then
+1 1
+′ ′
+DK (C 1 C 2 ) will most likely not output M1  M2 .
+′
+Existing designs which do achieve PA2 include those which are designed to be IND-CCA ,
+such as the solutions presented by Bellare and Rogaway [13], Desai [22], and Shrimpton and
+Terashima [45]. These solutions cannot be online, and they are usually at least “two-pass”,
+meaning the input is processed at least twice.
+7 Integrity in the INT-RUP Setting
+7.1 INT-RUP Attack
+Several AE schemes become insecure if unverified plaintext is released. In Proposition 8, we
+explain that OCB [40] and COPA [3] are not secure in the RUP setting.
+The strategy of our attack is similar to that of Bellare and Micciancio on the XHASH hash
+function [9]. However, our attack is an improved version that solves a system of linear equations
+in GF (2) with only half the number of equations and variables. Our attack is also related to
+the attack by Saarinen [43] on the FSB [4] hash function, and the attack on the hash function
+Maraca [30] by Indesteege and Preneel [27].
+The attack works by first querying the encryption oracle under nonce N to get a valid
+ciphertext and tag pair. Then, two decryption queries are made under the same nonce N . Using
+the resulting plaintexts a system of linear equations is set up, which when solved will give the
+a forgery with high probability.
+21
+
+Proposition 8. For OCB and COPA, for all ℓ ≥ n there exists an adversary A such that
+n−ℓ
+INT-RUP Π (A) ≥ 1 − 2 ,
+where A makes one encryption query and two decryption queries, each consisting of ℓ blocks of
+n bits. Then, the adversary solves a system of linear equations in GF (2) with n equations and
+ℓ unknowns.
+Proof. We start by describing OCB for messages which have a length which is a multiple of the
+block size. For our purposes it suffices to describe OCB in terms of families of ideal permutations,
+as the attack works when the block cipher is replaced by a random permutation (a random
+permutation is a permutation chosen uniformly from a finite set of permutations).
+N N N
+Let Π = (E, D, V) denote OCB operating only on full message blocks. Let {α , β , γ } be
+i i i
+n n
+independent random permutations with domain {0, 1} and range {0, 1} , then
+E K (N, M1 M2 · · · Mℓ ) = (N, C 1 C 2 · · · C ℓ , T ) ,
+where
+N
+C i = α (Mi ) for 1 ≤ i < ℓ ,
+i
+N
+C ℓ = β (len(n)) ⊕ Mℓ ,
+ℓ
+� �
+N
+T = γ ℓ M1 ⊕ · · · ⊕ Mℓ ,
+and len(n) is the number n represented as an n-bit string.
+Given a valid plaintext-ciphertext pair, our attack makes two queries to the decryption
+oracle, and then solves a system of linear equations in GF (2) in order to obtain a forgery.
+Let ℓ ≥ n. Firstly, the adversary queries EK (N, M ) = (N, C, T ) where M = M1 M2 · · · Mℓ
+consists of ℓ blocks of n bits, and N is some fixed value. Let C = C1 C 2 · · · C ℓ and let Z =
+M1 ⊕ · · · ⊕ Mℓ .
+′
+If the adversary can create another plaintext M with the same checksum Z by changing
+the message blocks M1 , M2 , ..., Mℓ , it has constructed a forgery because the checksum Z and
+therefore the tag T will be the same. The adversary is not allowed to query two encryptions
+under the same nonce N . However, we now show that it is possible to construct a forgery
+by querying the decryption oracle twice with the same nonce N and observing the unverified
+plaintext.
+0 0 0 0 0 1 1 1 1 1
+The adversary now chooses C = C C · · · C T and C = C C · · · C T uniformly at
+1 2 ℓ 1 2 ℓ
+0 1
+random such that for each i, C , C , C i are all distinct. The corresponding unverified plain-
+i i
+0 0 0 0 0 1 1 1 1 1
+texts are DK (N, C , T ) = M M · · · M and DK (N, C , T ) = M M · · · M . To construct
+1 2 ℓ 1 2 ℓ
+′ x 1 x 2 x ℓ
+a plaintext M = M M · · · M with the same checksum as M , the adversary has to find
+1 2 ℓ
+x 1 , x 2 , · · · , x ℓ ∈ GF(2) such that
+� �
+ℓ 0 1
+Z = ⊕ M x i ⊕ M (x i ⊕ 1) ,
+i=1 i i
+0 1
+where x i = 1 corresponds to selecting M , and x i = 0 to selecting M as the ith message block
+i i
+′
+of M . This expression can be converted into n equations, one for every bit j:
+� �
+ℓ 0 1
+Z[j] = ⊕ M [j]xi ⊕ M [j](x i ⊕ 1) for j = 0, 1, . . . , n − 1 ,
+i=1 i i
+where X[j] selects jth bit of X, with j = 0 corresponding to the least significant bit.
+This is a system of linear equations in GF (2) with n equations and ℓ unknowns, for which a
+solution can be found using Gaussian elimination. The probability that this system of equations
+n−ℓ ′ ′ ′
+has a solution, is at least 1 − 2 [9, App. A]. Because E K (N, M ) = (N, C , T ) with C =
+x 1 x 2 x ℓ ′  ′
+C C · · · C and C �= C, the adversary can output (N, C , T ) as a forgery.
+1 2 ℓ
+Observe that for COPA [3], the tag is also generated as the XOR of the message blocks.
+Therefore, the same attack strategy that we described for OCB in the INT-RUP setting also
+applies to COPA. ⊓⊔
+22
+
+7.2 Nonce Decoy and PRF-to-IV
+In Sect. 6 we introduced a way of turning a random IV PA1 scheme into a nonce IV PA1
+scheme, the nonce decoy, and a way of turning a random IV PA1 scheme into an arbitrary IV
+PA1 scheme, the PRF-to-IV method. Here we consider what happens to INT-RUP when the
+two methods are applied.
+The nonce decoy adds some integrity to the underlying random IV PA1 scheme. Using the
+�
+notation from Sect. 6.3, Π needs to be a slightly lighter form of INT-RUP in order for Π to be
+INT-RUP. Concretely, Π only needs to be INT-RUP against adversaries which use IVs which
+are the result of an encryption query. Furthermore, this requirement on Π is sufficient to prove
+�
+that Π is INT-RUP.
+Proposition 9. Let D be an adversary which only makes queries to V K with an IV which is
+the result of an E K query. Then there exist adversaries D1 and D2 such that
+INT-RUPΠ (D) ≤ INT-RUP �(D1 ) + PRFG (D2 ) ,
+Π
+where D1 and D2 are as efficient as D.
+Proof. The adversary D1 runs D and answers D’s oracle queries as follows. The EK and DK
+IV,A
+oracle queries are dealt with like in the proof of Prop. 3. On a V (C, T ) query, D1 responds
+K
+′
+�i,A �i,A ′ ′ ′
+with V ′ (IV �C, T ), where i equals the counter value where E ′ (M ) = (C , T ). ⊓⊔
+K,K K,K
+�
+Naturally if Π is INT-RUP, then Π is INT-RUP as well. In fact, if Π is INT-RUP against
+�
+adversaries which use IVs which are the result of an encryption query, then Π is INT-RUP.
+�
+Proposition 10. Let D be an INT-RUP adversary for Π with random IV. Then there exists an
+INT-RUP adversary D1 for Π which only uses IVs from encryption queries, and an adversary
+D2 such that
+INT-RUP � (D) ≤ INT-RUPΠ (D1 ) + PRFG (D2 ) ,
+Π
+where D1 and D2 are as efficient as D.
+Proof. We transform D’s queries into the appropriate way as in the previous proofs, and notice
+that if D uses an IV which is not the output of an encryption query and successfully forges,
+then D has an attack on G. ⊓⊔
+The PRF-to-IV method is a much stronger transform than the nonce decoy. Following the
+notation from Sect. 6.4, we do not need to assume anything about the underlying random IV
+�
+scheme Π in order to prove that Π is INT-RUP.
+Proposition 11. Let D be an INT-RUP adversary for Π� making at most v queries to V�. Then
+there exists an adversary D1 such that
+v
+INT-RUP �(D) ≤ PRF G (D1 ) + ,
+Π n
+2
+where D1 is as efficient as D.
+� �
+Proof. The adversary D1 runs D, generates a random key K, and simulates E K,K ′ , DK,K ′ , and
+�
+V K,K ′ using K and its own oracle. Then D wins its INT-RUP game by either distinguishing G
+from random, which is bounded above by the probability that D1 wins its PRF game, or by
+� n
+making V return ⊤, which D can do with probability at most v/2 when G is replaced by an
+ideal PRF. ⊓⊔
+23
+
+8 Another Look at the Privacy and Integrity Notions
+To capture AE security under RUP we proposed IND-CPA+PA1 or IND-CPA+PA2 for privacy,
+and INT-RUP for integrity. Overall, the security target for an AE scheme in our extended RUP
+model becomes the fusion of these three notions IND-CPA + PA1/PA2 + INT-RUP.
+We introduce AE-RUP1 as a measure of the gap between conventional and RUP security:
+AE-RUP1Π (D) := Δ(E K , DK , V K ; E K , E, V K ) ,
+D
+where E is the extractor used in the PA1 definition. Note that an extractor is necessary in order
+to have a meaningful definition, as otherwise the adversary’s interfaces would not be the same
+in both worlds. Similar results can be obtained for AE-RUP2, where the extractor of the PA2
+definition is used instead and adversaries’ queries are restricted appropriately. In the case of
+PA2 the extractor can be replaced with a specific algorithm, which we have shown by proving
+its equivalence with DI.
+To understand why AE-RUP1 is the exact measure of the security gap that occurs be-
+tween the conventional and RUP settings, we need to examine the impact of AE-RUP1 in its
+combination with the integrity INT-CTXT notion.
+– INT-CTXT + AE-RUP1 ⇒ INT-RUP + PA1.
+We recall that INT-CTXT is defined as Δ D (E K , ∅, V K ; E K , ∅, ⊥). Next, INT-RUP can be
+defined as Δ D (E K , DK , V K ; E K , DK , ⊥). Because INT-CTXT + AE-RUP1 ⇒ INT-RUP and
+AE-RUP1 ⇒ PA1 are direct results from the definition of AE-RUP1, the statement follows.
+– INT-CTXT + AE-RUP1 ⇐ INT-RUP + PA1.
+It is straightforward that INT-RUP ⇒ INT-CTXT. Also, INT-RUP+PA1 ⇒ AE-RUP1 is
+a direct result from the respective definitions. The statement then follows.
+As a result we get IND-CPA + INT-CTXT + AE-RUP1 ⇔ IND-CPA + PA1 + INT-RUP,
+where IND-CPA + INT-CTXT is the conventional measure. Using the same proof strategy, but
+changing the definition of the extractor, we have that IND-CPA + INT-CTXT + AE-RUP2 ⇔
+IND-CPA + PA2 + INT-RUP.
+9 Conclusions
+In many practical applications, it is desirable that an AE scheme can securely output plaintext
+before verification. We formalized security under the release of unverified plaintext (RUP) to
+adversaries by separating decryption and verification.
+Two notions of plaintext awareness (PA1 and PA2) were introduced to symmetric cryp-
+tosystems. In the RUP setting, privacy is achieved as a combination of IND-CPA and PA1 or
+PA2. For integrity, we introduced the INT-RUP notion as an extension of INT-CTXT, where a
+forger may abuse unverified plaintext. We connected our notions of privacy and integrity in the
+RUP setting to existing security notions, and saw that the relations and separations depended
+on the IV type.
+While the CTR and CBC modes with a random IV achieve IND-CPA+PA1, this turns out
+to be non-trivial for nonce-based or deterministic encryption schemes. Our results showed that
+many AE schemes such as GCM, CCM, COPA, and McOE-G are not secure in the RUP setting.
+We provided remedies for both nonce-based and deterministic AE schemes. For the former case,
+we introduced the nonce decoy technique, which allowed to transform a nonce to a random-
+looking IV. The PRF-to-IV method converts random IV PA1 schemes into arbitrary IV PA1
+schemes. We showed that deterministic AE schemes cannot be PA1, unless the decryption is
+offline (as in APE) or there is significant ciphertext expansion.
+24
+
+Future Work. Given that our PRF-to-IV method is rather inefficient, we leave it as an open
+problem to efficiently modify any encryption-only scheme into an AE scheme that is INT-RUP.
+A related problem is to fix OCB and COPA to be INT-RUP in an efficient way. The PA1
+solutions we provide all start with the assumption that the nonce IV or arbitrary IV scheme is
+PA1 when a random IV is used instead. An interesting problem is to find alternative solutions
+to constructing nonce IV and arbitrary IV PA1 schemes. A problem of theoretical interest is to
+find a non-pathological random IV encryption scheme that is not PA1. In some applications,
+formalizing security in the RUP setting as IND-CPA+PA1 and INT-RUP may be sufficient.
+It is interesting to investigate how well this formalization reflects the problems encountered
+in real-world implementations, to see where PA2 may also be necessary, and how blockwise
+adaptive adversaries [31] play a role in the RUP setting. Finally, our paper does not address the
+behavior of applications which use unverified plaintext. A further understanding of the security
+risks involved in using unverified plaintext in applications is necessary.
+Acknowledgments. The authors would like to thank Martijn Stam and the reviewers for their
+valuable comments. This work was supported in part by the Research Council KU Leuven: GOA
+TENSE (GOA/11/007) and OT/13/071. Elena Andreeva, Bart Mennink, and Nicky Mouha are
+Postdoctoral Fellows of the Research Foundation – Flanders (FWO). Atul Luykx is supported
+by a Ph.D. Fellowship from the Institute for the Promotion of Innovation through Science
+and Technology in Flanders (IWT-Vlaanderen). Thanks to the Romulus team (Tetsu Iwata,
+Mustafa Khairallah, Kazuhiko Minematsu, and Thomas Peyrin) for pointing out a missing
+term in Prop. 11.
+References
+1. AlFardan, N.J., Paterson, K.G.: Lucky Thirteen: Breaking the TLS and DTLS Record Protocols. In: IEEE
+Symposium on Security and Privacy. pp. 526–540. IEEE Computer Society (2013)
+2. Andreeva, E., Bilgin, B., Bogdanov, A., Luykx, A., Mennink, B., Mouha, N., Yasuda, K.: APE: Authenticated
+Permutation-Based Encryption for Lightweight Cryptography. In: Cid, S., Rechberger, C. (eds.) FSE 2014.
+Lecture Notes in Computer Science, Springer (2014), Available at: http://eprint.iacr.org/2013/791
+3. Andreeva, E., Bogdanov, A., Luykx, A., Mennink, B., Tischhauser, E., Yasuda, K.: Parallelizable and Au-
+thenticated Online Ciphers. In: Sako and Sarkar [44], pp. 424–443
+4. Augot, D., Finiasz, M., Sendrier, N.: A Family of Fast Syndrome Based Cryptographic Hash Functions. In:
+Dawson, E., Vaudenay, S. (eds.) Mycrypt. Lecture Notes in Computer Science, vol. 3715, pp. 64–83. Springer
+(2005)
+5. Bellare, M., Desai, A., Jokipii, E., Rogaway, P.: A Concrete Security Treatment of Symmetric Encryption.
+In: FOCS. pp. 394–403. IEEE Computer Society (1997)
+6. Bellare, M., Desai, A., Pointcheval, D., Rogaway, P.: Relations Among Notions of Security for Public-Key
+Encryption Schemes. In: Krawczyk, H. (ed.) CRYPTO. Lecture Notes in Computer Science, vol. 1462, pp.
+26–45. Springer (1998)
+7. Bellare, M., Keelveedhi, S.: Authenticated and Misuse-Resistant Encryption of Key-Dependent Data. In:
+Rogaway, P. (ed.) CRYPTO 2011. Lecture Notes in Computer Science, vol. 6841, pp. 610–629. Springer
+(2011)
+8. Bellare, M., Kohno, T., Namprempre, C.: Breaking and provably repairing the SSH authenticated encryption
+scheme: A case study of the encode-then-encrypt-and-mac paradigm. ACM Trans. Inf. Syst. Secur. 7(2), 206–
+241 (2004), http://doi.acm.org/10.1145/996943.996945
+9. Bellare, M., Micciancio, D.: A New Paradigm for Collision-Free Hashing: Incrementality at Reduced Cost. In:
+Fumy, W. (ed.) EUROCRYPT. Lecture Notes in Computer Science, vol. 1233, pp. 163–192. Springer (1997)
+10. Bellare, M., Namprempre, C.: Authenticated Encryption: Relations among Notions and Analysis of the
+Generic Composition Paradigm. In: Okamoto, T. (ed.) ASIACRYPT 2000. Lecture Notes in Computer Sci-
+ence, vol. 1976, pp. 531–545. Springer (2000)
+11. Bellare, M., Palacio, A.: Towards Plaintext-Aware Public-Key Encryption Without Random Oracles. In: Lee,
+P.J. (ed.) ASIACRYPT. Lecture Notes in Computer Science, vol. 3329, pp. 48–62. Springer (2004)
+12. Bellare, M., Rogaway, P.: Optimal Asymmetric Encryption. In: Santis, A.D. (ed.) EUROCRYPT. Lecture
+Notes in Computer Science, vol. 950, pp. 92–111. Springer (1994)
+13. Bellare, M., Rogaway, P.: Encode-Then-Encipher Encryption: How to Exploit Nonces or Redundancy in
+Plaintexts for Efficient Cryptography. In: Okamoto, T. (ed.) ASIACRYPT. Lecture Notes in Computer
+Science, vol. 1976, pp. 317–330. Springer (2000)
+25
+
+14. Bellare, M., Rogaway, P.: Introduction to modern cryptography. In: UCSD CSE 207 Course Notes (September
+2005)
+15. Bellare, M., Rogaway, P.: The security of triple encryption and a framework for code-based game-playing
+proofs. In: Vaudenay, S. (ed.) EUROCRYPT. Lecture Notes in Computer Science, vol. 4004, pp. 409–426.
+Springer (2006)
+16. Bernstein, D.J.: Features of various secret-key primitives (January 2014), http://competitions.cr.yp.to/
+features.html
+17. Bertoni, G., Daemen, J., Peeters, M., Assche, G.V.: Duplexing the Sponge: Single-Pass Authenticated En-
+cryption and Other Applications. In: Miri, A., Vaudenay, S. (eds.) Selected Areas in Cryptography 2011.
+Lecture Notes in Computer Science, vol. 7118, pp. 320–337. Springer (2012)
+18. Bogdanov, A., Mendel, F., Regazzoni, F., Rijmen, V., Tischhauser, E.: ALE: AES-Based Lightweight Au-
+thenticated Encryption. In: Moriai [35], pp. 447–466, http://dx.doi.org/10.1007/978-3-662-43933-3_23
+19. Boldyreva, A., Degabriele, J.P., Paterson, K.G., Stam, M.: Security of Symmetric Encryption in the Presence
+of Ciphertext Fragmentation. In: Pointcheval, D., Johansson, T. (eds.) EUROCRYPT 2012. Lecture Notes
+in Computer Science, vol. 7237, pp. 682–699. Springer (2012)
+20. Boldyreva, A., Degabriele, J.P., Paterson, K.G., Stam, M.: On Symmetric Encryption with Distinguishable
+Decryption Failures. In: Moriai [35], pp. 367–390, http://dx.doi.org/10.1007/978-3-662-43933-3_19
+21. Canvel, B., Hiltgen, A.P., Vaudenay, S., Vuagnoux, M.: Password Interception in a SSL/TLS Channel. In:
+Boneh, D. (ed.) CRYPTO. Lecture Notes in Computer Science, vol. 2729, pp. 583–599. Springer (2003)
+22. Desai, A.: New Paradigms for Constructing Symmetric Encryption Schemes Secure against Chosen-
+Ciphertext Attack. In: Bellare, M. (ed.) CRYPTO. Lecture Notes in Computer Science, vol. 1880, pp. 394–412.
+Springer (2000)
+23. Dolev, D., Dwork, C., Naor, M.: Nonmalleable Cryptography. SIAM J. Comput. 30(2), 391–437 (2000)
+24. Fleischmann, E., Forler, C., Lucks, S.: McOE: A Family of Almost Foolproof On-Line Authenticated En-
+cryption Schemes. In: Canteaut, A. (ed.) FSE. Lecture Notes in Computer Science, vol. 7549, pp. 196–215.
+Springer (2012)
+25. Fouque, P.A., Joux, A., Martinet, G., Valette, F.: Authenticated On-Line Encryption. In: Matsui, M., Zuc-
+cherato, R.J. (eds.) Selected Areas in Cryptography. Lecture Notes in Computer Science, vol. 3006, pp.
+145–159. Springer (2003)
+26. Goldwasser, S., Micali, S.: Probabilistic Encryption and How to Play Mental Poker Keeping Secret All
+Partial Information. In: Lewis, H.R., Simons, B.B., Burkhard, W.A., Landweber, L.H. (eds.) STOC 1982.
+pp. 365–377. ACM (1982)
+27. Indesteege, S., Preneel, B.: Practical Preimages for Maraca. In: Proceedings of the 30th Symposium on
+Information Theory in the Benelux. pp. 119–126 (2009)
+28. Iwata, T., Yasuda, K.: BTM: A Single-Key, Inverse-Cipher-Free Mode for Deterministic Authenticated En-
+cryption. In: Jr., M.J.J., Rijmen, V., Safavi-Naini, R. (eds.) Selected Areas in Cryptography. Lecture Notes
+in Computer Science, vol. 5867, pp. 313–330. Springer (2009)
+29. Iwata, T., Yasuda, K.: HBS: A Single-Key Mode of Operation for Deterministic Authenticated Encryption.
+In: Dunkelman, O. (ed.) FSE. Lecture Notes in Computer Science, vol. 5665, pp. 394–415. Springer (2009)
+30. Jenkins, Jr., R.J.: Algorithm Specification. Submission to NIST (2008), http://burtleburtle.net/bob/
+crypto/maraca/nist/Supporting_Documentation/specification.pdf
+31. Joux, A., Martinet, G., Valette, F.: Blockwise-Adaptive Attackers: Revisiting the (In)Security of Some Prov-
+ably Secure Encryption Models: CBC, GEM, IACBC. In: Yung, M. (ed.) CRYPTO. Lecture Notes in Com-
+puter Science, vol. 2442, pp. 17–30. Springer (2002)
+32. Katz, J., Yung, M.: Complete characterization of security notions for probabilistic private-key encryption.
+In: Yao, F.F., Luks, E.M. (eds.) STOC. pp. 245–254. ACM (2000)
+33. Krovetz, T., Rogaway, P.: The OCB Authenticated-Encryption Algorithm. http://datatracker.ietf.org/
+doc/draft-irtf-cfrg-ocb (June 2013)
+34. McGrew, D.A., Viega, J.: The Security and Performance of the Galois/Counter Mode (GCM) of Operation.
+In: Canteaut, A., Viswanathan, K. (eds.) INDOCRYPT. Lecture Notes in Computer Science, vol. 3348, pp.
+343–355. Springer (2004)
+35. Moriai, S. (ed.): Fast Software Encryption - 20th International Workshop, FSE 2013, Singapore, March 11-
+13, 2013. Revised Selected Papers, Lecture Notes in Computer Science, vol. 8424. Springer (2013), http:
+//dx.doi.org/10.1007/978-3-662-43933-3
+36. National Institute of Standards and Technology: DES Modes of Operation. FIPS 81 (December 1980)
+37. Paterson, K.G., AlFardan, N.J.: Plaintext-Recovery Attacks Against Datagram TLS. In: NDSS. The Internet
+Society (2012)
+38. Rogaway, P.: Authenticated-encryption with associated-data. In: Atluri, V. (ed.) ACM Conference on Com-
+puter and Communications Security 2002. pp. 98–107. ACM (2002)
+39. Rogaway, P.: Nonce-Based Symmetric Encryption. In: Roy, B.K., Meier, W. (eds.) FSE 2004. Lecture Notes
+in Computer Science, vol. 3017, pp. 348–359. Springer (2004)
+40. Rogaway, P., Bellare, M., Black, J.: OCB: A Block-Cipher Mode of Operation for Efficient Authenticated
+Encryption. ACM Trans. Inf. Syst. Secur. 6(3), 365–403 (2003)
+26
+
+41. Rogaway, P., Shrimpton, T.: A Provable-Security Treatment of the Key-Wrap Problem. In: Vaudenay, S.
+(ed.) EUROCRYPT 2006. Lecture Notes in Computer Science, vol. 4004, pp. 373–390. Springer (2006)
+42. Rogaway, P., Wagner, D.: A Critique of CCM. Cryptology ePrint Archive, Report 2003/070 (2003)
+43. Saarinen, M.J.O.: Linearization Attacks Against Syndrome Based Hashes. In: Srinathan, K., Rangan, C.P.,
+Yung, M. (eds.) INDOCRYPT. Lecture Notes in Computer Science, vol. 4859, pp. 1–9. Springer (2007)
+44. Sako, K., Sarkar, P. (eds.): Advances in Cryptology - ASIACRYPT 2013 - 19th International Conference on
+the Theory and Application of Cryptology and Information Security, Bengaluru, India, December 1-5, 2013,
+Proceedings, Part I, Lecture Notes in Computer Science, vol. 8269. Springer (2013)
+45. Shrimpton, T., Terashima, R.S.: A modular framework for building variable-input-length tweakable ciphers.
+In: Sako and Sarkar [44], pp. 405–423
+46. Tsang, P.P., Smith, S.W.: Secure cryptographic precomputation with insecure memory. In: Chen, L., Mu, Y.,
+Susilo, W. (eds.) ISPEC 2008. Lecture Notes in Computer Science, vol. 4991, pp. 146–160. Springer (2008)
+47. Tsang, P.P., Solomakhin, R.V., Smith, S.W.: Authenticated streamwise on-line encryption. Dartmouth Com-
+puter Science Technical Report TR2009-640 (2009)
+48. Vaudenay, S.: Security Flaws Induced by CBC Padding - Applications to SSL, IPSEC, WTLS ... In: Knudsen,
+L.R. (ed.) EUROCRYPT. Lecture Notes in Computer Science, vol. 2332, pp. 534–546. Springer (2002)
+49. Whiting, D., Housley, R., Ferguson, N.: Counter with CBC-MAC (CCM). Request For Comments 3610 (2003)
+50. Wu, H., Preneel, B.: AEGIS: A Fast Authenticated Encryption Algorithm. In: Lange, T., Lauter, K.E.,
+Lisonek, P. (eds.) SAC. Lecture Notes in Computer Science, vol. 8282, pp. 185–201. Springer (2013)
+A Random IV CTR and CBC Modes
+k n n n
+CBC Mode Description. Let E : {0, 1} × {0, 1} → {0, 1} be an SPRP. For Mi ∈ {0, 1} ,
+1 ≤ i ≤ ℓ, define RIV-CBC encryption as EK (M1 · · · Mℓ ) = C 1 · · · C ℓ , where C 0 is selected
+n
+uniformly at random from {0, 1} for each encryption, and
+C i = EK (C i−1 ⊕ Mi ) for 1 ≤ i ≤ ℓ .
+Note that we have suppressed the explicit IV input to EK and use C 0 instead. Decryption is
+similarly defined as DK (C 0 , C 1 · · · C ℓ ) = M1 · · · Mℓ , where
+−1
+Mi = E (C i ) ⊕ C i−1 for 1 ≤ i ≤ ℓ .
+K
+We can define an extractor E for RIV-CBC as follows. Initially, E generates a random key
+′
+K which it will use via FK ′ . Let (C 0 , C 1 · · · C ℓ ) denote an input to E. For all 1 ≤ i ≤ ℓ,
+the extractor operates as follows: it searches its history for two adjacent ciphertext blocks
+′ ′ ′
+(C , C ) = (C i−1 , C i ). If such couple exists, it defines Mi to be the corresponding M . Other-
+i−1 i i
+−1
+wise, it generates Mi = E ′ (C i ) ⊕ C i−1 .
+K
+Proposition 12. Let D be a PA1 adversary for RIV-CTR or RIV-CBC making queries whose
+lengths in number of blocks sum up to σ, then
+2
+σ
+E
+PA1 (D) ≤ Δ(FK , FK ; FK , FK ′ ) + ,
+RIV-CTR n
+D1 2
+or
+2
+σ
+E −1 −1
+PA1 (D) ≤ Δ(EK , E ; EK , E ′ ) + ,
+RIV-CBC K K n
+D1 2 − σ
+where D1 is an adversary which may not make the same query to both of its oracles, and makes
+a total of σ queries with the same running time as D.
+Proof. We start with the proof for RIV-CTR. First we note that E behaves exactly the same
+as DK unless it receives a query C0 · · · C m where
+1. C 0 has been returned as an IV by a previous query to EK and m is larger than the number
+of blocks in all such queries, or
+2. C 0 has never been returned as an IV by a previous query to EK .
+27
+
+In both cases E must make queries to FK ′ in order to generate randomness.
+We construct adversary D1 which copies E K exactly with its first oracle and mimics E with
+a combination of its first and its second oracle. Observe that E behaves exactly like DK if
+′
+K = K . As a result, we almost get a perfect simulation of PA1. The only problem is when D
+induces D1 to make the same query on both its oracles; then we violate the definition of D1
+(and D1 would be able to trivially win its game). The only time in which FK ′ is called is in
+the cases listed above. Hence the probability that FK and FK ′ are queried on the same input
+is upper bounded by the probability that the sequences of strings generated starting from the
+IVs collide with each other: each EK query leads to a sequence of FK queries starting from the
+IV, and each DK could lead to a sequence of FK ′ queries starting from C0 . Since the IVs are
+2 n
+generated independently and uniformly at random, this probability is upper bounded by σ /2 ,
+′
+where σ is the sum of the number of blocks of all the F -queries made by D .
+Now, for RIV-CBC we consider an SPRP EK and the response to every invocation is drawn
+n n
+from a set of size at least 2 − σ instead of 2 . The remainder of the proof is in essence the
+same, and we skip the details. ⊓⊔
+B Adjusted McOE-G is PA1
+Proposition 13. Let D be a PA1 adversary for the adjusted McOE-G (called aMcOE-G) mak-
+ing queries whose lengths in number of blocks sum up to σ, then
+2
+σ σ
+E
+PA1 (D) ≤ + .
+aMcOE-G n/2 n+1
+2 2
+Fig. 3. The encryption part of the McOE Scheme with the zero padding calling an ideal tweakable cipher E.
+Proof. We consider the McOE scheme using n-bit ideal tweakable ciphers Et with tweaks t,
+n/2 n/2 n/2
+applying the zero-padding 0 M1 �0 M2 � · · · �0 Mw to a message M (so it is divided into
+n/2-bit message blocks) as shown in Fig. 3:
+E(IV , M ):
+τ ← E0 (IV )
+t 1 ← IV ⊕ τ
+for i = 1 to w do
+n/2
+C i ← Et (0 Mi )
+i
+n/2
+t i+1 ← 0 Mi ⊕ C i
+end for
+To show that this scheme is PA1, we can construct a plaintext extractor E as follows. The
+extractor E receives a ciphertext C1 C 2 · · · C w and a tag from adversary D. The extractor E then
+checks in the query history Q and its own history S for the longest common prefix. Say E has
+found the prefix C 1 C 2 · · · C j . Then E returns the corresponding plaintext blocks M1 M2 · · · Mj
+plus randomly generated suffix Mj+1 · · · Mw .
+28
+
+Fig. 4. APE: processing of associated data (top) and APE encryption mode (bottom). Here, p is an (r + c)-bit
+r
+permutation. If A = ∅, set IV = 0 K.
+There are only two kinds of events, E1 and E2, when the extractor fails to mimic the
+decryption oracle. The event E1 is when the adversary D makes a query containing a new block
+C i (new relative to the tweak determined by the prefix) whose decrypted block happens to be of
+n/2 n/2
+the form 0 �∗. The probability of this event happening is at most σ/2 , where σ is the query
+complexity (in blocks) of the adversary. The other event E2 is when a collision of tweak values
+occurs via the decryption oracle. Note that the extractor E does not take into account such an
+� �
+σ n 2 n
+event. The probability of the event E2 is at most /2 ≤ 0.5σ /2 . Overall, the advantage
+2
+can be bounded as
+2
+σ 0.5σ
+E
+PA1 (D) ≤ + .
+E n/2 n
+2 2
+⊓⊔
+C APE is PA1
+Proposition 14. Let D be a PA1 adversary for APE making queries whose lengths in number
+of blocks sum up to σ, then
+2
+σ 2σ(σ + 1)
+E
+PA1 (D) ≤ + .
+APE r+c c
+2 2
+Proof. Let Π = (E, D, V) denote the APE authenticated encryption scheme. E for integral
+associated data and message blocks is given in Fig. 4; we refer to [2] for a formal specification.
+The extractor E for Π operates as follows. Let (A, C1 · · · C ℓ , T ) denote an input of E. For
+′ ′ ′ ′
+the tag T , let (C · · · C C j · · · C ℓ ′ , M , · · · M ′ ) denote the query-response pair (to either EK
+1 j−1 1 ℓ
+′
+or E) with the largest overlapping suffix in C. E sets Mi = M ′ for i = ℓ, . . . , j + 1
+ℓ −ℓ+i
+′ ′ ′
+and Mj = M ′ ⊕ C ′ ⊕ C j−1 (where C 0 = C = IV r by definition), and generates
+ℓ −ℓ+j ℓ −ℓ+j−1 0
+R
+Mj−1 , . . . , M1 ← R.
+We focus on information-theoretic adversaries D with additional forward and inverse access
+−1
+to the underlying primitives p, p . The proof borrows ideas from APE’s original privacy and
+authenticity proof [2]. Particularly, we again perform a PRP-PRF switch to replace the permu-
+−1
+tation by random functions (f, f ), which provide a random answer from R × C to every new
+29
+
+query, and abort if this leads to a collision. We find:
+2
+σ
+E −1 −1 −1 −1
+PA1 Π (D) = Δ(E K , DK , p, p ; E K , E, p, p ) ≤ + Δ(E K , DK , f, f ; E K , E, f, f ) ,
+r+c
+D 2 D
+where we recall that D makes queries whose lengths in number of blocks sum up to σ.
+−1
+If f is called by D then we call this a direct f -query, and similar for direct f -queries.
+A call of f by E K or DK (as a result of D calling them) is called an indirect f -query, and
+−1
+similar for indirect f -queries (via DK ). Every indirect f -query has a sequence of associated
+data blocks and/or message blocks leading up to it (from the EK - or DK -query calling it);
+we call this sequence the message chain associated to the indirect f -query. Likewise, every
+−1
+indirect f -query has a tag and a sequence of ciphertext blocks leading to it, and we refer
+to it as the ciphertext chain. Let Qi denote the set of all prefixes of all queries made by D
+−1
+to its E K -oracle before the ith (f, f )-query, where an E K -query (A, M ) results in prefixes
+{A1 , A1 A2 , . . . , AM }. In this set, we also include {A1 , . . . , A} for a DK -query (A, C, T ) (queries
+−1
+to E do not add to Qi ). Let Q denote the set of all suffixes of all queries made by D to its
+i
+E K - or DK /E-oracle before the ith query, where a query tuple (A, M, C, T ) results in suffixes
+dir
+{C ℓ T, C ℓ−1 C ℓ T, . . . , CT }. Regarding all direct queries before the ith query, we denote by X
+i
+−1 dir
+the set of all capacity values input to f -queries or output of f -queries, and by Y the set of all
+i
+−1
+capacity values input to f -queries or output of f -queries. For example, a direct forward query
+dir dir −1
+f (x) → y adds [x]c to X and [y]c to Y , and a direct inverse query f (y) → x adds [x]c to
+i i
+dir dir ind ind dir ind
+X and [y]c to Y . The sets X and Y are defined similarly. We write Xi = X ∪ X
+i i i i i i
+dir ind ind ind
+and Y i = Y ∪ Y , and initialize X = Y = {K}.
+i i 0 0
+For this ith query to f , we define the following auxiliary events:
+dir-X −1 ind ind
+E : direct f (x) → y or f (y) → x satisfies [x]c ∈ X ∪ X ⊕ 1 ,
+i i i
+ind-X
+E : indirect f (x) with message chain (A, M ) ∈/ Qi satisfies
+i
+[f (x)]c ∈ Xi ∪ Xi ⊕ 1 ,
+dir-Y −1 ind ind
+E : direct f (x) → y or f (y) → x satisfies [y]c ∈ Y ∪ Y ⊕ 1 ,
+i i i
+ind-Y −1 −1
+E : indirect f (y) with ciphertext chain (C, T ) ∈/ Q satisfies
+i i
+−1 dir
+[f (y)]c ∈ Y i ∪ Y i ⊕ 1 or [y]c ∈ Y ⊕ K .
+i
+dir-X ind-X dir-Y ind-Y
+We set Ei = E ∪ E ∪ E ∪ E , and furthermore define
+i i i i
+� �
+ˆ i−1 σ ˆ
+Ei := Ei ∩ Ej , and E := Ei ,
+j=1 i=1
+−1
+where Ej is the complement of Ej . In Lem. 1, we prove that (EK , DK , f, f ) and (E K , E,
+−1
+f, f ) are indistinguishable as long as E does not occur. Following the analysis of [2], in the
+2σ(σ + 1)
+E ,D ,f,f −1
+real world we have Pr[D K K sets E] ≤ . The proof is now completed via the
+c
+2
+fundamental lemma of game playing [15].
+−1 −1
+Lemma 1. Given that E does not occur, (EK , DK , f, f ) and (E K , E, f, f ) are indistinguish-
+able.
+−1
+Proof. Clearly, direct queries to f or f , or indirect queries to f via EK , appear indistinguish-
+able to D as long as they do not coincide with any queries coming from DK . This, indeed, never
+dir-X dir-Y ind-X
+happens due to E , E , and E , respectively. It suffices to focus on decryption queries
+(to DK or E). Let (A, C, T ) be a query made by D. Denote by ℓ the number of blocks of C.
+−1
+Firstly, consider the case (Cj · · · C ℓ , T ) ∈ Q for some j ∈ {1, . . . , ℓ + 1} and assume j is
+i
+−1 ′ ′ ′ ′
+minimal (we will come back to the case of (∗, T )  �∈ Q later in the proof). Let (A , M , C , T ) be
+i
+′ ′ ′
+the corresponding earlier query and denote its block length by ℓ , so C j · · · C ℓ = C ′ · · · C ′ .
+ℓ −ℓ+j ℓ
+30
+
+′ ′
+This tuple could have been defined via an encryption query (hence the adversary queried (A , M )
+′ ′ ′
+to E K ) or via a decryption query (hence the adversary queried (A , C , T ) to DK /E).
+′
+By construction, if D is conversing with E, we have Mi = M ′ for i = ℓ, . . . , j + 1,
+ℓ −ℓ+i
+′ ′
+Mj = M ′ ⊕ C ′ ⊕ C j−1 , and Mi uniformly at random for i = 1, . . . , j − 1. We will
+ℓ −ℓ+j ℓ −ℓ+j−1
+consider how these values are distributed for the real decryption algorithm DK . The values Mi
+for i = ℓ, . . . , j + 1 are as before (this follows clearly from the specification of DK ), and we focus
+on the remaining values. We distinguish between j > 1 and j = 1.
+−1
+– j > 1. Write the indirect query corresponding to the computation of Mj as f (y). By
+−1 ′ ′ ′ ′
+construction, f (y) is no new query: it has been queried in the evaluation of (A , M , C , T ),
+−1 ′ ′
+and particularly satisfies [f (y)]c = M ′ ⊕ C ′ . In the current case, DK sets
+ℓ −ℓ+j ℓ −ℓ+j−1
+−1
+Mj = [f (y)]c ⊕ C j−1 by construction, hence following the same distribution as E.
+−1 ′ ′ −1 r
+The next query in the evaluation, write f (y ) where y = f (y)⊕C j−1 �0 , is new. Indeed,
+suppose it was already made before. This could have happened in an indirect or direct query.
+−1 −1 dir
+For the former case, then [f (y)]c , as range value input to f , is in Y . This would imply
+−1 ind-Y
+that the query f (y) once hit a direct query (impossible by E ) or vice versa (impossible
+dir-Y ind-X ind-Y −1
+by E ). For the latter case, by E and E , this would imply (C j−1 · · · C ℓ , T ) ∈ Q ,
+i
+contradicting minimality of j. Consequently, the response and thus also Mj−1 are randomly
+drawn, and so forth until M1 . Here, we rely that the last indirect query never matches a
+ind-Y
+direct query ⊕K (by E ).
+i
+– j = 1. Denote the state coming from hash-data0,K (A) by IV (if A = ∅, IV = (0, K)).
+′ ′ ′
+Essentially the same reasoning implies that M1 = M ′ ⊕ C ′ ⊕ IV r (note that ℓ ≥ ℓ
+ℓ −ℓ+1 ℓ −ℓ
+as j = 1).
+Finally, if (∗, T )  �∈ Qi , hence this is the first time a query for this particular tag T is made, the
+above reasoning carries over for j = ℓ. ⊓⊔
+⊓⊔
+31
+
