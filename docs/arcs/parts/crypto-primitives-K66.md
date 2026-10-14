@@ -437,7 +437,7 @@ roster list. Frontmatter: `status: audited`.
   `enforcement/N32` would evaluate early once built
   (`docs/arcs/enforcement-arc.md:586`). Until a fold lands, ρ's 25 counts take
   the computed-count path, measured at about 2.8 ns per rotate over one
-  operation, plus a `rho-walk` per call.
+  operation, plus a `rho-walk` per call. ⚑ *2026-10-14, E205 SPEC §6: the 2.8 ns was measured on the two-shift form; E247 lowers a computed count to `x-rol-cl`, so the cost there is unmeasured.*
 - `records/author-calls.md:734`: under (b), K24's revisit carries width 32's
   entry, and E205 steps 2 to 5 wait on width 32 through step 1N.
 
