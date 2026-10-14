@@ -105,7 +105,7 @@ K-X1 below, and expects both green.
   word's digits read on `I64`, entering by `i64->bits`). E248's parsers take a
   pin span, `(-> PinLines I64 I64 …)` (`lib/evidence/pin-text.chiral:274-486`),
   and a record line is no pin line, so the one-word reader has to be exported
-  by name. E248 step 2 names none today; the edit is owed (§5).
+  by name. ⚑ *2026-10-14, `93cb6527` (CP-59): E248 step 2 exports it as `pin-word64` (E248 SPEC `:138`); this read "E248 step 2 names none today; the edit is owed (§5)".*
   ⚑ *2026-10-14, SPEC audit: this read "16 lowercase hex digits, the lane-word
   form at `:61-66`", and that E248 step 2's lane-word parser reads a record.*
 
@@ -413,9 +413,9 @@ the fixture records:
 - ⚑ *2026-10-14, SPEC audit: struck.* It read: *"E248's step 2 target still
   reading `(import "prelude/bits")` (`:129`) against its own §2 (`:46`):
   E248's next revisit."* `44ee51db` fixed step 2. Step 3's target still lists
-  `prelude/bits` (E248 SPEC `:148-149`), which E249 does not read.
+  `prelude/bits` (E248 SPEC `:148-149`), which E249 does not read. ⚑ *Struck at `93cb6527`.*
 - E248 step 2's one-word reader, exported by name (§3, the record grammar).
-  E249 step 1 waits on that edit to E248's SPEC as well as on the build.
+  E249 step 1 waits on that edit to E248's SPEC as well as on the build. ⚑ *The SPEC edit landed at `93cb6527` as `pin-word64`; the wait on its build stands.*
 - A bijection over every state: LIM-24.
 
 **Prior art.** KECCAKREF states four inverses and points away for χ⁻¹:
