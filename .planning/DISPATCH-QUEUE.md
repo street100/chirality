@@ -856,3 +856,5 @@ Supersedes §Crypto track, resume here of 2026-10-04 (third session) for what mo
 **Implement wave, last, one at a time:** K24 (after `:734`), E205 step 1N, K66, E205 steps 2 to 5.
 
 **Author calls still open for the crypto lane:** `:674` (typed inverse module), `:682` (nonce, after item 4), `:733`, `:734`, `:692`/`:693`, `:685`, `:657`/`:659`. Held for the author's veto, not to be called until the above clears: K19's knot at one piston, `:697`'s dissolution, `:735`'s four constraints.
+
+**Added to the 2026-10-14 resume block, after `381a5e8`.** `:674` ruled (a) refined, `:692` ruled (c), `:682` given as a provisional direction. Owed from them: the typed inverse module rostered on the crypto arc (held until now, CP-41) with the next arc revisit, beside the `Bits n` lowering row; E205's SPEC re-audit reads check 7 against `:674` as ruled; K6's and K29's designs revisited against `:692` (c); item 4's nonce research confirms `:682`'s derived nonce at rest.
