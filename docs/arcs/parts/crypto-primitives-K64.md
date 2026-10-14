@@ -86,7 +86,7 @@ Measured 2026-10-04 against the working tree.
 | the derivation tree, with a `d-epoch` arm whose context is 16 B; a wrapped key opens as a root of its own and is no edge | `docs/elements/ledger.md:487` (E216); `docs/arcs/parts/crypto-primitives-K35.md:250-258` | design | — |
 | a serial edge, each step erasing its parent | `records/author-calls.md:684` | `unreviewed`, no recommendation | `K63` |
 | the nonce discipline: a counter cell, an epoch per open, the restart rule open | `docs/arcs/parts/crypto-primitives-K30.md:264-269`, `:286-288`; `records/author-calls.md:682-683` | design, `status: blocked` | — |
-| the tree mode, keyed at root or at every node | `docs/arcs/parts/crypto-primitives-K6.md`; `records/author-calls.md:692-693` | design, `status: blocked` | — |
+| the tree mode, keyed by layer (`:692` ruled (c) 2026-10-14, CP-51) | `docs/arcs/parts/crypto-primitives-K6.md`; `records/author-calls.md:692-693` | design, `status: blocked` on `:693` alone | — |
 | the wide-block payload cipher, construction open | `docs/arcs/crypto-primitives-arc.md:227` (`K26`) | `open` | — |
 | the precomputed keyed state, 200 B per live key | `docs/arcs/crypto-primitives-arc.md:700` (`K44`) | design, `status: blocked` | — |
 | neither built AEAD nor the Keyak duplex commits to its key; the lock and compartment seals are the recommended sites for a commitment | `records/findings.md:3737` (FD-101); `records/author-calls.md:701` | OPEN; call `unreviewed` | `K19`, `K58` |
@@ -293,7 +293,7 @@ document chooses among them.
 | 9 | Key commitment at the compartment seal | DEFERRED(`crypto-primitives/K19`, `K58`) | FD-101; `records/author-calls.md:701` recommends commitment at lock and compartment seals and is `unreviewed`. This run does not answer it |
 | 10 | A compartment sealed under a guessable key is an oracle | DEFERRED(`crypto-primitives/K60`) | FD-107; `records/author-calls.md:710-711`, `unreviewed`. The law takes its key from the chain and judges no factor |
 | 11 | The block's nonce as its place and version | DEFERRED(`crypto-primitives/K30`) | `K30`'s site table owes a stored-block row. The arrangement owes its evidence under `:621` |
-| 12 | The digest held while open: flat over the table, or `K6`'s tree | DEFERRED(`crypto-primitives/K6`) | `K6` is blocked on `:692-693`; a flat digest serves until it lands, at a cost linear in the table |
+| 12 | The digest held while open: flat over the table, or `K6`'s tree | DEFERRED(`crypto-primitives/K6`) | `K6` is blocked on `:693` alone (`:692` ruled, CP-51); a flat digest serves until it lands, at a cost linear in the table |
 | 13 | Where the epoch key and digest live while open | DEFERRED(`key-custody/KC62`, `KC89`) | register custody is rung 2 (`docs/definitions/trust-boundary.md:127-129`); the vault is `:662`, `unreviewed` |
 | 14 | A whole-device restore with the unlocker's state | DEFERRED(`key-custody/KC47`) | `:591`, a named limit at rung 1 |
 | 15 | A nonce repeated after a restore of the unlocker's table | DEFERRED(`crypto-primitives/K30`) | the same restore leaves a place and version reused under one epoch key: `K30`'s Q6 limit (`docs/arcs/parts/crypto-primitives-K30.md`, §5) |

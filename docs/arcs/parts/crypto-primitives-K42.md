@@ -66,7 +66,7 @@ Measured 2026-10-04 at `dfe8bad`.
 | one machine | 24 rounds for the unkeyed name and commitment | `:639` |
 | the rung is a grade | composition takes the weaker rung, and a tagged answer does not meet a requirement that names a signature | `:616` |
 | no authority | reach has no global namespace and no authority | `docs/goals/own-web.md:43-44` |
-| open, unanswered here | a domain-named value's commitment `:685`; the keyed tree `:692`; the chaining length `:693` | `records/author-calls.md:685`, `:692`, `:693` |
+| open, unanswered here | a domain-named value's commitment `:685`; the keyed tree `:692` (ruled (c) 2026-10-14, CP-51; a public log sits in the seam regime, so `:263` and `:295` stand); the chaining length `:693` | `records/author-calls.md:685`, `:692`, `:693` |
 
 ### The shards
 

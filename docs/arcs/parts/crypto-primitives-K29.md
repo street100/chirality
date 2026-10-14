@@ -56,7 +56,7 @@ Measured 2026-10-04 at `0338e4c`.
 | the tree: binary, left subtree full holding the largest power of two below the count; leaf, node and root under `g-leaf` `0x02`, `g-node` `0x03`, `g-root` `0x04`; the root absorbs `size` and `n` | `docs/arcs/parts/crypto-primitives-K6.md:244-285` | DESIGNED, row `designed`, `status: blocked` | this row consumes it whole |
 | the per-parcel check and the path builder, gated by `K6`'s checks 3 and 5 | `docs/arcs/parts/crypto-primitives-K6.md:337-363` | DESIGNED | this row wraps the check |
 | `K6` defers the proof's encoding and the cache to this row | `docs/arcs/parts/crypto-primitives-K6.md:113-114`, `:309` | DESIGNED | this row |
-| the keyed regime's tree, K-root or K-all | `records/author-calls.md:692` | `unreviewed` | the top step under a domain key |
+| the keyed regime's tree, K-root or K-all | `records/author-calls.md:692` | `ruled` 2026-10-14 (c), keyed by layer: a band keyed from a site-declared floor up, K-root and K-all its two ends (CP-51) | the keyed steps are 16 B E244 tag-only calls, typed `(High i)`, the unkeyed `Low`; Q3 and Q7 owe this file's revisit |
 | the chaining value's length, 64 B recommended | `records/author-calls.md:693` | `unreviewed` | every path's byte length |
 | a lone parcel's path at 4 KiB parcels in 1 GiB: 1,152 B at 64, 864 B at 48 and 576 B at 32 | `docs/arcs/parts/crypto-primitives-K6.md:329-330`, table at `:166-173` | computed by `K6`, unmeasured on this backend | §4's pricing |
 | the use label, prefix-free, `DigestUse` in `0x00` to `0x3F` | `docs/arcs/parts/crypto-primitives-K23.md:153-166` | DESIGNED (`E207`, `docs/elements/ledger.md:478`) | the separation |

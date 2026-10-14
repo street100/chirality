@@ -83,7 +83,7 @@ Measured 2026-10-04 against the working tree.
 | the key-and-context index | `docs/elements/ledger.md:485` (E214) | design | — |
 | the derivation tree: parallel edges; a node derives, and a leaf never derives | `docs/elements/catalog.md:665` (E216) | design | — |
 | whether any edge of that tree is serial, each step erasing its parent (FARFREKEY:78, :174) | `records/author-calls.md:684`; `docs/arcs/parts/crypto-primitives-K35.md:170-194` (Shape C) | `unreviewed`, recommendation none | — |
-| the tree mode, which would carry a Merkle log | `docs/arcs/parts/crypto-primitives-K6.md` | `status: blocked` on `records/author-calls.md:692-693` | — |
+| the tree mode, which would carry a Merkle log | `docs/arcs/parts/crypto-primitives-K6.md` | `status: blocked` on `records/author-calls.md:693` alone, `:692` ruled (c) 2026-10-14 (CP-51) | — |
 | a witnessed append-only log over `K6`, named as a row owed and not opened | `docs/arcs/parts/crypto-primitives-K42.md:364-367` (§6) | design, `status: blocked` | — |
 | a whole-device restore undoes state at rung 1: a named limit | `records/author-calls.md:591` | ruled | `KC47` |
 | freshness held only by the piece that unlocks, with each version's key derived and the last one shredded | `records/author-calls.md:619` | ruled | `KC47` |
@@ -245,7 +245,7 @@ and what a captor can do.
   An outside holder of an earlier head asks for a consistency proof of
   ceil(log2 n) + 1 nodes (RFC9162:529).
 - **Costs:** about log2 n hashes per append, plus proof traffic. It needs
-  `K6`, which is blocked on `:692-693`, and auditors with gossip
+  `K6`, which is blocked on `:693` alone (`:692` ruled, CP-51), and auditors with gossip
   (RFC9162:215-216).
 - **Forbids:** an undetected fork or rollback, for any holder of an earlier
   head, at proof size logarithmic in n where a chain needs a replay of n − m
@@ -296,7 +296,7 @@ evolving key is exactly the open call at `:684`.
 | 12 | The nonce under a key used once | DEFERRED (`crypto-primitives/K30`) | each `K_i` and `M_i` keys one call, so the nonce is fixed per key; `K30`'s design holds the site |
 | 13 | The head and the step secret as linear values with a kept constructor | DEFERRED (E206) | the same carriers E206's SPEC waits on through `:675`: PRB-113, GAP-28, PRB-112 |
 | 14 | Erasure on storage, and a restored device image | DEFERRED (`key-custody/KC47`) | `:591`, a named limit at rung 1; `:682`, no sync crossing |
-| 15 | Log-size consistency proofs among remote holders | DEFERRED (`crypto-primitives/K6`) | blocked on `:692-693`. `K42`'s owed witnessed-log row is the consumer, and that row is not opened |
+| 15 | Log-size consistency proofs among remote holders | DEFERRED (`crypto-primitives/K6`) | blocked on `:693` alone, `:692` ruled (c) (CP-51). `K42`'s owed witnessed-log row is the consumer, and that row is not opened |
 | 16 | The ratcheted session, Shape C | not chosen | unpinned. Research owed below |
 
 ### NEEDS-AUTHOR
