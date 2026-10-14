@@ -1649,8 +1649,8 @@
 - level:    source
 - about:    lib/crypto/shamir.chiral `sh-bytes`, `sh-ys`; E220
 - claim:    `docs/arcs/crypto-primitives-arc.md:139-140`, requirement 5's observable, rules out an allocation in an inner loop of a crypto module.
-- measured: **2026-10-14, read in the tree.** `sh-bytes` runs `bcat acc (pm-b1 ...)` once per byte position (`lib/crypto/shamir.chiral:172-177`), and `sh-ys` does the same in split (`:66-71`), so each byte of a join or a split allocates. Unmeasured as a cost; `records/author-calls.md:715` asks whether requirement 5 holds the built ChaCha20, Poly1305 and AEAD to zero and is `unreviewed`.
+- measured: **2026-10-14, read in the tree.** `sh-bytes` runs `bcat acc (pm-b1 ...)` once per byte position (`lib/crypto/shamir.chiral:172-177`), and `sh-ys` does the same in split (`:66-71`), so each byte of a join or a split allocates. Measured 2026-10-14 by the E220 SPEC revisit (CP-49), t = 3, n = 3, three runs each, identical: `sh-join` allocates exactly L²/2 + 44L + 208 B and `sh-split` 3L²/2 + 132L + 240 B at L bytes of secret, quadratic; the per-byte arithmetic alone allocates 0 B, so the whole cost is the output assembly. `records/author-calls.md:715`, narrowed, holds Shamir to a zero per added block under both its survivors.
 - evidence: `lib/crypto/shamir.chiral:66-71`, `:172-177`; `docs/arcs/crypto-primitives-arc.md:139-140`; `records/author-calls.md:715`
 - checked:  2026-10-14
-- owner:    E220, by a `revisit` of its SPEC against requirement 5, read with `:715`.
+- owner:    E220, SPEC step 7 (the output cells written in place), which waits on memory-discipline/M8 and its blocking M9. Step 6 pins Z2 now with target 0 (E220 SPEC §4); revisited 2026-10-14, CP-49.
 - from:     none

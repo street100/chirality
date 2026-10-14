@@ -4,7 +4,7 @@ slug: shamir-over-gf-256-held
 title: "**Shamir over GF(256), held to requirement 3: split and join by Lagrange at zero under 0x11B, coefficients as an argument, x = 0, duplicate …"
 design: arcs/parts/crypto-primitives-K59.md
 status: implemented
-updated: 2026-10-08
+updated: 2026-10-14
 ---
 
 # E220 SPEC: **Shamir over GF(256), held to requirement 3: split and join by Lagrange at zero under 0x11B, coefficients as an argument, x = 0, duplicate …
@@ -20,6 +20,19 @@ field and the kernel, which wait on nothing. Steps 3 to 5 are the native gate.
 Each of them waits on E208's floor, because every gate is chirality
 (`records/author-calls.md:546`) and E208 is the floor a judge is written on.
 Until step 3 lands, the module is `built` and not `enforced`.
+
+⚑ **2026-10-14: requirement 5 reaches this module, and steps 6 and 7 carry
+it.** This SPEC held the module to requirement 3 alone.
+`records/author-calls.md:715`, narrowed, holds every kernel a target links,
+Shamir included, to zero allocation in its per-block loop, counted as `K20`'s
+`heap-allocated` delta between N and 2N blocks with the returned output's own
+bytes outside it (`docs/arcs/parts/crypto-primitives-K20.md:204`). Measured
+(§2, probe Z): the per-byte arithmetic allocates 0 B per added byte, and
+assembling the output costs L²/2 + 44L + 208 B per join at t = 3 and
+3L²/2 + 132L + 240 B per split at n = 3, quadratic in the secret's length L.
+Step 6 pins those figures with 0 as the target and is buildable now. Step 7
+removes the assembly's allocation and waits on `memory-discipline/M8`, the
+in-place indexed write, which no element builds.
 
 - **After this runs:**
   - `lib/crypto/prim.chiral` holds GF(256) under 0x11B as a masked multiply
@@ -151,6 +164,58 @@ lookup table is 65,536 bytes, so it holds clipped products and L4 by lookup
 stays green as well. Only rows that read the unclipped `mul` section, T3, F1
 and F2, convict M3.
 
+**Probe Z, allocation per byte (2026-10-14, at `545984e`).** Scratch probes in
+a session scratch directory, `e220-revisit/`, none in the tree,
+each a `.prog` with a `compile-main` def run by `bin/chirality run`, read
+`heap-allocated` (`ports/process`) around one call. The secret, the
+coefficients and the join's shares are bound before the window. t = 3 and
+n = 3, and the join is offered the three shares. Three runs each, every figure
+identical. Bytes allocated per call:
+
+| secret L | `sh-join` | `sh-split` | arithmetic alone, join | arithmetic alone, split | one L-byte cell |
+|---|---|---|---|---|---|
+| 32 | 2,128 | 6,000 | 160 | 0 | 56 |
+| 64 | 5,072 | 14,832 | 160 | 0 | 88 |
+| 1,024 | 569,552 | 1,708,272 | 160 | 0 | 1,048 |
+| 2,048 | 2,187,472 | 6,562,032 | 160 | 0 | 2,072 |
+
+- The join fits L²/2 + 44L + 208 B and the split 3L²/2 + 132L + 240 B,
+  exactly at all four lengths. Per added byte, with the output's own bytes
+  outside the count, the join allocates 91 B between 32 and 64 and 1,579 B
+  between 1,024 and 2,048. The split allocates 273 B and 4,737 B per added
+  secret byte. The growth is quadratic.
+- "Arithmetic alone" folds `sh-at0` (with `sh-take` and `sh-ws` inside the
+  window) or `sh-eval1` at x = 1, 2 and 3 over every position into one `I64`,
+  and builds no output. Its figure is constant: 160 B of weights and taken list
+  for the join, 0 B for the split. The per-byte arithmetic allocates 0 B per
+  added byte. Its lanes are parameters already, the shape of the no-product
+  quarter rounds `:715` measured at 0 B.
+- The whole per-byte cost is the assembly. `sh-ys` and `sh-bytes` run
+  `bcat acc (pm-b1 …)` once per position (`lib/crypto/shamir.chiral:66-71`,
+  `:172-177`), so position p copies p bytes.
+- Neither call makes a once-per-call copy that grows with the message:
+  `sh-take` conses the share records and copies no `Bytes`. What `:715` leaves
+  open between (a) and (g) has no site in this module.
+- **What the zero needs, and what the tree has.** One output cell sized up
+  front and written in place, the form Vault takes (below, §5 prior art).
+  `lib/prelude/prelude.chiral:96-101` offers `blen`, `bget`, `bslice`, `bcat`,
+  `brepeat` and `pack-u32`, and none writes in place. `lib/runtime/` holds no
+  byte write. `bput-u8` (`lib/lowering/tal/bytes.chiral:610-619`) returns a
+  fresh cell built from a prefix, the byte and a suffix, so L writes into a
+  preallocated L-byte cell copy about L² bytes, the same quadratic. The
+  in-place indexed write is `memory-discipline/M8`
+  (`docs/arcs/memory-discipline-arc.md:107`), `open` and `unminted`, blocked on
+  `M9`'s seal (`:108`), which waits on `E39`'s effect-row seat. The author ruled
+  that write built properly at `records/author-calls.md:534`. `M4` (`:103`)
+  writes its emit buffer through `M8`.
+- **Refused today.** A balanced concatenation: its L log L total still grows
+  per byte, and `:715` eliminates a nonzero ceiling against the text. Four
+  bytes per `pack-u32`: a quarter of the copies, still quadratic. A native TAL
+  routine per kernel in the shape of `bover` (`lib/prelude/prelude.chiral:130`):
+  no row holds it, and it moves the byte loop out of the source form `K54`
+  judges (§4). `K20`'s Q4 homes the `Bytes` path on `M4` and `M8`
+  (`docs/arcs/parts/crypto-primitives-K20.md:206`).
+
 - **Constraints carried into §3:**
   - `R283` is decimal, and the multiply reads all of it.
   - The fixture prints products unclipped, in hex text by nibble, and asserts
@@ -162,6 +227,8 @@ and F2, convict M3.
   - The pin digest waits on `:700`.
   - The gate steps wait on E208 and on the bounded child run `gj-run` needs
     (`records/author-calls.md:703`, its row unseated).
+  - The allocation figures are pinned now with 0 as the target, and the zero
+    waits on `M8` (probe Z).
 - **Refusals:** none. The live code admits Shape A. Choosing the masked form
   that reads bit 8 is within the catalog row's mutant clause and does not
   re-decide the design.
@@ -183,6 +250,9 @@ blob stops the step, and from then on the step owes the full recipe of
 - `:704`, the one-use carrier. No step waits on it: the coefficients stay
   `Bytes` (design Q10).
 - `:660` and `:672`, the constant-time judgment, which is `K54`'s and comes last.
+- `:715`, narrowed: the per-block zero holds this module, through steps 6 and
+  7. What it leaves open, a once-per-call copy that grows with the message,
+  has no site here (probe Z).
 
 **NEEDS-AUTHOR: none.** Every call this SPEC takes rests on a measurement in §2
 or on a document that hands the call to this SPEC.
@@ -420,6 +490,58 @@ or on a document that hands the call to this SPEC.
 
   M3 leaves V1, V2 and R1 green, as the SPEC stated.
 
+### Step 6: the allocation rows, pinned at today's figure. Waits on nothing. Buildable now
+- **Target:** the fixture (a new section) and `prog/gate-shamir.chiral`.
+- **Change:**
+  - **The fixture's `alloc` section** prints, in decimal, the
+    `heap-allocated` delta around one call, for `sh-join 3` over three shares
+    and `sh-split` at t = 3 and n = 3, at secret lengths 32, 64, 1,024 and
+    2,048. Inputs and shares are bound before each window, as in probe Z. Beside
+    each it prints the arithmetic-alone figure: `sh-at0`, and `sh-eval1` at
+    x = 1, 2 and 3, folded over every position into one `I64`.
+  - **The judge's rows:**
+    - **Z1, the per-byte arithmetic.** The arithmetic-alone delta between L
+      and 2L is 0 B at both pairs, for the join and the split. Target 0,
+      measured 0.
+    - **Z2, the assembly.** The excess per added length,
+      `(A(2L) − A(L)) − o·L` with `o` the output's own bytes per secret byte (1
+      for the join, n = 3 for the split), equals its pin exactly. Target 0. The
+      pins are probe Z's: join 2,912 B (32 to 64) and 1,616,896 B (1,024 to
+      2,048), split 8,736 B and 4,850,688 B. The row prints the figure beside
+      the target, and a figure that moves either way is red until it is
+      re-pinned (`K20` Q3, `docs/arcs/parts/crypto-primitives-K20.md:205`).
+    - Labels `pv-meaning`, citing requirement 5
+      (`docs/arcs/crypto-primitives-arc.md:139-140`) and `K20`'s instrument
+      (`docs/arcs/parts/crypto-primitives-K20.md:204`).
+- **Mutant:** **M-ALLOC**, `gf-mul` returns its product read back through a
+  fresh cell, `(pm-at (pm-b1 …) 0)`, a one-site edit in `lib/crypto/prim.chiral`.
+  Z1 goes red; its red set is measured and pinned whole, as step 5's are.
+- **Check:** the fixture's figures equal probe Z's. A compiled ELF that counts
+  differently from `bin/chirality run` is pinned at its own figure, and the
+  difference is recorded in this step's ⚑ line.
+- **Size:** S, about 40 fixture lines and 60 judge lines.
+
+### Step 7: the per-byte zero. **Waits on `memory-discipline/M8`**, and through it on `M9`'s seal
+- **Target:** `lib/crypto/shamir.chiral`, and the pins of Z2.
+- **Change:**
+  - `sh-join` allocates one cell of `len` bytes before the position loop, and
+    `sh-bytes` writes position p into it in place through `M8`'s indexed
+    write. `sh-split` allocates its n cells of `blen secret` bytes before its
+    loop, and `sh-ys` writes each position in place.
+  - The per-position arithmetic, `sh-at0` and `sh-eval1`, is unchanged; Z1
+    reads 0 today.
+  - The buffers are frozen under `M9`'s seal before the result is built, so
+    `sh-split` and `sh-join` stay `->` and the module stays category A.
+  - Z2's four pins become 0.
+  - The names and forms of the write wait on `M8`'s design, which re-runs over
+    a region-indexed handle (`docs/arcs/memory-discipline-arc.md:153`).
+- **Mutant:** **M-CAT**, `sh-bytes` restores `bcat acc (pm-b1 …)`. Z2 goes
+  red at the join's pins.
+- **Prior art:** Vault allocates each share once (VAULTSHAMIR:166) and writes
+  each byte in place (`:186`). Its combine allocates the secret once (`:214`)
+  and writes each byte in place (`:243`).
+- **Size:** S, about 30 module lines changed.
+
 ### Owed alongside, by the implement run
 - The E220 row in `docs/elements/ledger.md` and its rung in
   `docs/definitions/status-ledger.md` are set at each step. The rung is `built`
@@ -448,6 +570,8 @@ or on a document that hands the call to this SPEC.
 | V2 | TSS §9 split, a1 read back | 5 | pv-fixed, the tree's reading | M-11D, M-101. M3 stays green (probe V) |
 | R1 | round trips, x in 1..n | 5 | pv-meaning | M-X0, M-K1 |
 | R2 | each refusal as its constructor | 5 | pv-meaning | M-DUP |
+| Z1 | the per-byte arithmetic allocates 0 B per added byte, join and split. Target 0, measured 0 (probe Z) | 6 | pv-meaning | M-ALLOC |
+| Z2 | PRB-117: the assembly's excess per added length, the output's own bytes outside. Target 0. Measured and pinned: join 2,912 B (32 to 64) and 1,616,896 B (1,024 to 2,048), split 8,736 B and 4,850,688 B (probe Z). 0 after step 7 | 6, pinned at 0 by 7 | pv-meaning | any moved figure; M-CAT once at 0 |
 
 - **Baseline:** neither `lib/crypto/prim.chiral` nor `lib/crypto/shamir.chiral`
   exists, and there is no fixture, no judge and no phase. Phase 31 (`crypto.sh`)
@@ -460,12 +584,15 @@ or on a document that hands the call to this SPEC.
   - M-11D's green on L1 to L5, and M3's on L1 to L5, V1, V2 and R1, are
     printed as the expected reading and not as a failure. M3's only kills are
     T3, F1 and F2, all on the unclipped `mul` section.
+  - After step 6, Z1 prints 0 against target 0, and Z2 prints its four pinned
+    figures against target 0. After step 7, Z2 prints 0.
 - **Named phase:** "Shamir over GF(256) (E220)", `shamir.sh`, at the first free
   number when step 3 lands.
 - **Mutant:** six run module mutants, each a one-site `sed` in a scratch
   `lib/` (one token for the three polynomials and M-X0), built by `$CC` and run by the judge: M-11D, M-101, M3, M-X0, M-K1 and
   M-DUP. The judge refuses a mutant whose source equals the base. The catalog
-  row's six mutants map one to one.
+  row's six mutants map one to one. Step 6 adds M-ALLOC and step 7 adds M-CAT,
+  each a one-site edit, outside the catalog row's six.
 - **Done when:** `tools/test/run-tests.sh` shows the E220 phase green. To get
   there, the native judge, built by `judge_build`, must print every row above
   `ok` and every mutant killed. The closure check must count `(module crypto/`
@@ -478,6 +605,7 @@ or on a document that hands the call to this SPEC.
 - Constant time is `K54`'s judgment: the absence of a data branch is a property
   of the source form, and no row measures it.
 - Coefficient reuse is untested here (design Q10).
+- Until step 7 lands, Z2 holds the figure and does not meet requirement 5.
 
 ## 5. Residue and links
 
@@ -495,6 +623,8 @@ or on a document that hands the call to this SPEC.
   `native-protocol/N6`.
 - A share format, the TSS identifier and serialization: `native-protocol/N8`.
 - A raw `FIPS197` pin beside the transcription (translation §9).
+- The in-place write step 7 needs: `memory-discipline/M8`, blocked on `M9`
+  (`docs/arcs/memory-discipline-arc.md:107-108`).
 
 **Prior art.**
 - FD-106 (`records/findings.md:3834`) pins the four forms published systems
@@ -508,6 +638,13 @@ or on a document that hands the call to this SPEC.
   masking to the byte, so the polynomial's ninth bit is load-bearing and its
   mutant is visible. No pin publishes that observation. It rests on probe W.
 - FD-107 (`:3853`) is `K61`'s and bears on no row here.
+- The output's form, for steps 6 and 7. Vault's split allocates each share
+  once (VAULTSHAMIR:166) and writes `out[i][idx] = y` per byte (`:186`); its
+  combine allocates the secret once (`:214`) and writes `secret[idx] = val`
+  (`:243`). libsodium's reference ChaCha20 loop holds its words as locals and
+  writes into the caller's buffer (pin `SODIUMCHACHA20REF:84-89`, `:217-219`).
+  Vault's pin is FD-106's. The libsodium pin is cited at
+  `records/author-calls.md:715`, and no `FD` row holds it.
 - No further research is owed by this run.
 
 **Revisits this run turned up, none blocking.**
@@ -540,5 +677,6 @@ this field and index are `K61`, `K62` / E221 and `key-custody/KC39`.
 [[arcs/native-protocol-arc]], [[translations/shamir-gf256]],
 [[elements/specs/E208-gate-judge-floor-adopted-native-SPEC]],
 [[elements/specs/E205-keccak-p-1600-nr-five-SPEC]], [[working-discipline]],
-[[records/author-calls]] `:546`, `:698`, `:700`, `:703`, `:704`,
+[[arcs/memory-discipline-arc]], [[arcs/parts/crypto-primitives-K20]],
+[[records/author-calls]] `:534`, `:546`, `:698`, `:700`, `:703`, `:704`, `:715`,
 [[records/findings]] FD-106, FD-107, `docs/examples/N07-shamir-gf256.md`.
