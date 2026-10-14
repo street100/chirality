@@ -5,9 +5,9 @@ title: Poly1305 as the one-time MAC. **The problem it solves**: a 16-byte tag wh
 kind: tool
 origin: bind
 req: 1, 3, 7, 8
-status: blocked
-needs-author: [Q1]
-updated: 2026-10-04
+status: draft
+needs-author: []
+updated: 2026-10-14
 ---
 
 # crypto-primitives/K56: Poly1305 as the one-time MAC. **The problem it solves**: a 16-byte tag whose forgery bound rests on no computational assumption once its key is uniform and used once, which is why a quantum adversary leaves it *"untouched"* (`.planning/CRYPTO-MODEL.md:48`). RFC8439:1411-1414 states the bound, rejection with probability 1-(n/(2^102)) for a 16n-byte message after 2^64 legitimate ones; that the bound is unconditional given a uniform key is the tree's reading, and its pin is `KP1`. The duplex tag solves a different problem on a different assumption, the term S/2^τ under an ideal Keccak-p[1600, 12] (FD-95, `records/findings.md:3629`). The row holds the built MAC to this arc's requirements. **Its key** is `K55`'s. **Its field arithmetic** mod 2^130-5 selects its result with a branch on a secret carry (`lib/crypto/poly1305.chiral:108-131`), the hazard RFC8439:1450-1466 names; it is a named site of `K54` and a limit until `K54` lands. **Requirement 3** in the form `K15`, `K16`, `K24` and `K38` fix at f[1600]: the five-limb form against a form written from RFC 8439 §2.5, the field's laws at the prime on samples, the RFC vectors as declared data under `K24`, and mutants that must go red, a dropped clamp on `r`, `s` added mod 2^130 in place of 2^128, and the final select inverted. The only gate today is RFC 8439's vectors in shell (phase 31). **Requirement 8**: its tag indexed by its key's binding under `K36` (E214). Requirement 1 by `docs/translations/aead-chacha20-poly1305.md`; requirement 7's position is its design's to declare. No tag is truncated, RFC8439:1483-1484. Build ownership is unchanged: `N1` built it and keeps it
@@ -48,13 +48,13 @@ sum of shards, each in its own home, usually mostly built.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| Poly1305 over five 26-bit limbs: load, clamp, add, mul, final reduction, the tag | `lib/crypto/poly1305.chiral:46-185` | IMPLEMENTED | `aead-seal` `:213-216`, `aead-open` `:234-245`; no other importer in `lib/` or `prog/` (grep for `crypto/poly1305` and `poly1305-mac`) |
+| Poly1305 over five 26-bit limbs: load, clamp, add, mul, final reduction, the tag | `lib/crypto/poly1305.chiral:46-185` | IMPLEMENTED | `aead-seal` `:217-225`, `aead-open` `:245-259`; no other importer in `lib/` or `prog/` (grep for `crypto/poly1305` and `poly1305-mac`). ⚑ 2026-10-14: the entries read `:213-216` and `:234-245` before PRB-115's fix (`2e20161`) |
 | the key's length and single use, a stated contract and no type | `:3-9`; `poly1305-mac` takes `Bytes` `:183` | contract only | every caller |
 | the limb-bound argument, prose | `:11-14`; LIM-21 at `records/lenses/limits.md:285-294` | comment only | nothing checks it |
-| the final select, a branch on the secret carry `g4` | `:130-133` | IMPLEMENTED, not constant time | `f-final` `:111`. Named in the arc's cells (`docs/arcs/crypto-primitives-arc.md:1205`, `:1221`) and recorded as LIM-29 (`records/lenses/limits.md:397`), owner `K54` |
+| the final select, a branch on the secret carry `g4` | `:130-133` | IMPLEMENTED, not constant time | `f-final` `:111`. Named in the arc's cells (`docs/arcs/crypto-primitives-arc.md:1205`, `:1221`) and recorded as LIM-29 (`records/lenses/limits.md:397`), about `K56` and `K54` (`:403`). ⚑ 2026-10-14: this read "owner `K54`"; LIM-29's owner field reads none (`:408`) |
 | the tag: h mod 2^128 plus s, carried across four u32 words | `:164-179` | IMPLEMENTED | `poly1305-mac` |
 | the one-time key from ChaCha20's counter-0 block | `pl-otk` `:209-210` | IMPLEMENTED | both AEAD entries |
-| the tag compare, folded over 16 bytes | `te-fold` `:223-230` | IMPLEMENTED | `aead-open`; K58's and K54's |
+| the tag compare, folded over 16 bytes | `te-fold` `:232-239` | IMPLEMENTED | `aead-open`; K58's and K54's. ⚑ 2026-10-14: this read `:223-230` before `2e20161` |
 
 **The gate, phase 31** (`tools/test/run-tests.sh:367`, `tools/test/crypto.sh`, 403
 lines, shell).
@@ -78,7 +78,7 @@ overflowing 2^128 (`:2168`), a result at exactly 2^130 − 5 and − 6
 (`:2205`, `:2219`), and the 5*H+L reduction (`:2247`, `:2262`).
 
 **Measured 2026-10-04, this run.** Probes in
-`/root/.claude/hermes/cache/scratch/k56/`, run by `bin/chirality run`.
+`/root/.claude/hermes/cache/scratch/k56/`, run by `bin/chirality run`. ⚑ 2026-10-14: these probes are gone, and the table below is the model's. §7 re-measures the set natively on the live module at `2e20161`, 26 mutants with one edit each, and finds one survivor of every RFC row, the second reduction pass's carry.
 
 - The built kernel reproduces **all eleven A.3 tags** (`a3f.prog` returns
   `2047 − Σ 2^(n−1)·match_n` and exits 0) and **all three A.4 one-time keys**
@@ -108,7 +108,7 @@ overflowing 2^128 (`:2168`), a result at exactly 2^130 − 5 and − 6
 | M2, the top fold dropped | §2.5.2, §2.8.2, A.3 #3, #4, #7, #8, #10, #11 | red | associativity, 300 of 300 |
 | the 2^128 pad bit dropped from full blocks (native, `pad.prog`) | A.3 #3, #4, #5, #7, #8, #10, #11 | red | — |
 | the `01` length marker dropped from the short block (native, `pad.prog`) | A.3 #3, #4 | G3 red, G4 green | — |
-| `pl-otk` at counter 1, or bytes 32 to 63 | all three A.4 rows | not reached | — |
+| `pl-otk` at counter 1, or bytes 32 to 63 | all three A.4 rows | G3 green, G4 red (§7, p13 and p14). ⚑ 2026-10-14: this cell read "not reached" | — |
 | the tag cut to 8 bytes | every row, by length | red | — |
 | control, not a mutant: the select rewritten masked, the form `K54` would read | none, and no law breaks, so the gate would hold that rewrite | green | — |
 
@@ -131,18 +131,18 @@ overflowing 2^128 (`:2168`), a result at exactly 2^130 − 5 and − 6
 
 | route | owner | state |
 |---|---|---|
-| the key, typed and used once | `K55` (`docs/arcs/crypto-primitives-arc.md:1220`) | designed, `status: blocked` on `records/author-calls.md:704` |
+| the key, typed and used once | `K55` (`docs/arcs/crypto-primitives-arc.md:1220`) | minted as E246 (`37a815c`, `docs/elements/catalog.md:677`), design. ⚑ 2026-10-14: this read designed and blocked on `records/author-calls.md:704`, since ruled |
 | the tag's key-and-context index | `E214` (catalog `docs/elements/catalog.md:663`); the arc widened it to Poly1305's tag at `K36`'s cell | minted, design |
-| the branch at `:130` | `K54` (`:1205`), last in the arc by `records/author-calls.md:672` | open |
-| the vectors read in place from the pin | `K24`, Shape B (`docs/arcs/parts/crypto-primitives-K24.md:177`); its Q9 hands RFC 8439's vectors to `K56` to `K58` (`:193`) | designed, `status: blocked` on `records/author-calls.md:700` |
-| the native judge floor | `E208` (`docs/elements/catalog.md:657`); a judge is raw `.chiral` plus `.port` (`records/author-calls.md:698`) | minted, design |
+| the branch at `:130` | `K54` (`:1205`), last in the arc by `records/author-calls.md:672` | designed. ⚑ 2026-10-14: this read open |
+| the vectors read in place from the pin | `K24`, Shape B (`docs/arcs/parts/crypto-primitives-K24.md:177`); its Q9 hands RFC 8439's vectors to `K56` to `K58` (`:193`) | designed, `status: draft`, unminted. ⚑ 2026-10-14: this read blocked on `records/author-calls.md:700`, dissolved into `docs/decisions/decision-pin-digest.md`; `:734` is dissolved too |
+| the native judge floor | `E208` (`docs/elements/catalog.md:657`); a judge is raw `.chiral` plus `.port` (`records/author-calls.md:698`) | built (`docs/elements/ledger.md:479`). ⚑ 2026-10-14: this read minted, design |
 | porting phase 31's own rows | `enforcement/N39` (`docs/arcs/enforcement-arc.md:593`), which keeps the phase number | open |
 | the pattern: a native gate in the element's own SPEC | E205 SPEC §4 (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:221-237`), into which `K16` and `K38` closed | audited |
-| a second form from the published definition | `K15` Shape A (`docs/arcs/parts/crypto-primitives-K15.md:172`) | `status: blocked` on `records/author-calls.md:702` |
+| a second form from the published definition | `K15` Shape A (`docs/arcs/parts/crypto-primitives-K15.md:172`) | none built: `records/author-calls.md:702` and `:707` ruled 2026-10-06, and `K15` closed on E205's checks (CP-38). ⚑ 2026-10-14: this read blocked on `:702` |
 | the translation | `docs/translations/aead-chacha20-poly1305.md`, `status: draft`, known-gaps UNRUN (`:22`) | owed by `K58` (`:1223`) |
 | the bound | FD-102 (`records/findings.md:3760`), answering `KP1` | OPEN |
 | key commitment | FD-101 (`records/findings.md:3737`); `records/author-calls.md:701` | open |
-| which sites take a Poly1305 tag, and whether a duplex squeeze may key it | `records/author-calls.md:696`, `:697` | unreviewed |
+| which sites take a Poly1305 tag, and whether a duplex squeeze may key it | `records/author-calls.md:696`, `:697` | `:696` ruled (a) 2026-10-14: Poly1305 sits only inside `K58`, at a parcel's payload sealed end to end. `:697` dissolved: no squeeze keys it (`docs/decisions/decision-poly1305-key-generator.md:30-36`). ⚑ 2026-10-14: this read unreviewed |
 
 **Prior art.** FD-102 pins the bound: Bernstein's 8⌈L/16⌉/2^106 per forgery
 attempt holds for the bare hash under a uniform key alone. Under a ChaCha20
@@ -170,7 +170,7 @@ is missing is the gate, and four routed items whose owners already exist.
    the select-boundary mutant (`<` read as `<=` at `:130`) leaves G3 and G4
    green and only A.3 #5 convicts it. A carry dropped between s words survives
    G3 at word 1 and G4 at word 3. A.3 #6 convicts both, and it is the vector
-   aimed at that add (`RFC8439.txt:2168`).
+   aimed at that add (`RFC8439.txt:2168`). ⚑ 2026-10-14: the gate's own rows are now §2.5.2 and A.3 #1 to #11, twelve. A.4 tests `pl-otk`, which E246 replaces with its generator, and §2.8.2 is the composition's: both leave this row (§7 Q21).
 2. **No law runs.** The laws need no second form. They are the ring's
    structure, commutativity and associativity of `f-mul` read through
    `f-final` and the identity, plus the facts that fix the modulus at
@@ -193,14 +193,14 @@ is missing is the gate, and four routed items whose owners already exist.
    the five-limb module *is* the tree's multi-precision code. Such a form would
    be about the size of the field code it checks (`:46-185`). On the mutants
    measured it convicts nothing that items 1 and 2 miss. This is `K15`'s Q11
-   (`records/author-calls.md:702`) at Poly1305, and §5 Q1 carries it.
+   (`records/author-calls.md:702`) at Poly1305, and §5 Q1 carries it. ⚑ 2026-10-14: `records/author-calls.md:707` ruled 2026-10-06 that no second Poly1305 is built, under `docs/definitions/testing-floors.md` Rule 2 (`:115-124`), and that each survivor takes a fixed vector or a law with its mutant run red. The item closes.
 
 Routed, and not this row's delta: the key's type (`K55`), the tag's index
 (`E214`), the select's constant time (`K54`, after `:672`), the translation
 and its known-gaps slot (`K58`), phase 31's AEAD rows and M1 (`enforcement/N39`),
 the position check (`K33`), and the bound (FD-102, OPEN).
 
-**Verdict:** a real delta, one gate: items 1 to 4, with item 5 the author's.
+**Verdict:** a real delta, one gate: items 1 to 4, with item 5 the author's. ⚑ 2026-10-14: item 5 is ruled out (`records/author-calls.md:707`), and the delta gains one item, measured on the live module (§7). The carry out of limb 0 in `f-final`'s second pass (`lib/crypto/poly1305.chiral:120-121`) fires only when the accumulator reaches `f-final` at or above 2^130 with its low limb within 5 of 2^26. No RFC row reaches it, and neither the select edge vector nor 2^130 ≡ 5 convicts its mutant. A 16-byte message reaches it (§7, `xq2`), and an edge fact at that input convicts it.
 
 ## 4. The shapes
 
@@ -214,28 +214,28 @@ than adopted.
 ### Shape A: one element, the gate holding vectors, laws and mutants, with no second form
 - **Form:** a native judge on `E208`'s floor, raw `.chiral` plus `.port`. Three
   check groups, each with its mutants:
-  1. **Vectors**, read in place from `RFC8439` through `K24`'s reader: §2.5.2,
-     A.3 #1 to #11 and A.4 #1 to #3, fifteen rows, each compared on all 16 or
-     32 bytes.
-  2. **Laws** over the module's own defs on fixed samples declared in the judge
-     (the E205 precedent, SPEC `:215`): the ring structure, commutativity and
-     associativity of `f-mul` read through `f-final` and the identity; the
-     boundary facts at p, 2^130 ≡ 5 (2^65 · 2^65 reads 5), `f-final(p) = 0` and
-     `f-final(p − 1) = p − 1`; and samples at the limb maxima LIM-21 argues
-     about. The ring laws hold under any uniform fold weight, so the modulus is
-     pinned by 2^130 ≡ 5 and the vectors, not by them.
+  1. **Vectors**, read in place from `RFC8439` through `K24`'s reader: §2.5.2
+     and A.3 #1 to #11, twelve rows, each compared on all 16 bytes. A.3 #5
+     (`RFC8439.txt:2155`) is the select edge vector `:707` names. ⚑ 2026-10-14: this read fifteen rows with A.4 #1 to #3, which move to E246 (§7 Q21).
+  2. **Laws and edge facts** over the module's own defs on fixed samples
+     declared in the judge (the E205 precedent, SPEC `:215`): the ring
+     structure, commutativity and associativity of `f-mul` read through
+     `f-final` and the identity; 2^130 ≡ 5 (2^65 · 2^65 reads 5), the law `:707`
+     names; and `f-final` at two edges, `f-final(p) = 0` beside A.3 #5, and
+     `f-final(2^130 + 2^26 − 1) = 2^26 + 4`, the row the second-pass carry takes (§7). The ring laws hold under any uniform fold weight, so the modulus is
+     pinned by 2^130 ≡ 5 and the vectors. ⚑ 2026-10-14: this group read `f-final(p − 1) = p − 1` and samples at the limb maxima; §7 measures neither convicting a mutant the rest miss.
   3. **Mutants**, each built and run, each with the row measured to convict it
-     (§2): the clamp dropped; the carry from s word 0 dropped; the select
-     inverted; the select boundary `<` read as `<=`; one fold weight 5 read as
-     4; every fold weight read as 4; M2; the 2^128 pad bit dropped from full
-     blocks; the `01` length marker dropped; `pl-otk` at counter 1; `pl-otk`
-     reading bytes 32 to 63; the tag cut to 8 bytes.
-- **Costs:** one judge and its fixture. It waits on `E208`'s floor and on
-  `K24`'s reader, which is blocked on `records/author-calls.md:700`.
+     (§7's table, the rows marked `K56`): the clamp dropped; each carry between
+     s words dropped; the select inverted; its boundary `<` read as `<=`; one
+     fold weight 5 read as 4; every fold weight read as 4; M2; the 2^128 pad bit
+     dropped; the `01` marker dropped; the tag cut to 8 bytes; and the reduction-path mutants q1 to q6, q10 and q11. ⚑ 2026-10-14: `pl-otk` at counter 1 and
+     `pl-otk` reading bytes 32 to 63 leave this list for E246's vector check (§7 Q21).
+- **Costs:** one judge and its fixture. It waits on `K24`'s reader. ⚑ 2026-10-14: this read `E208`'s floor, now built, and the reader
+  blocked on `records/author-calls.md:700`, now dissolved; after E246 builds, the judge also needs a reach into the kept kernel (§7 Q19).
 - **Forbids:** an expected side computed by a second program. Every expected
   byte is the RFC's, `pv-fixed` in Shard 7's ranking. A sampled input with no
-  published answer is checked only by a law. That is wanted under Rule 2
-  unless Q1 rules otherwise.
+  published answer is checked only by a law. That is wanted under Rule 2,
+  and `records/author-calls.md:707` ruled it. ⚑ 2026-10-14: this read "unless Q1 rules otherwise".
 
 ### Shape B: Shape A plus a second form written from RFC 8439 §2.5
 - **Form:** Shape A, plus Poly1305 as §2.5 states it (accumulate, add the block
@@ -248,7 +248,7 @@ than adopted.
   the measured mutants it convicts nothing that groups 1 and 2 miss.
 - **Forbids:** nothing new. It buys reach on random samples that no published
   number covers. That is `records/author-calls.md:702`'s question at Keccak,
-  unreviewed.
+  unreviewed. ⚑ 2026-10-14: `:702` and `:707` were ruled together on 2026-10-06, and neither second form is built. Shape B is out. On the live module no output-changing mutant needs it (§7).
 
 ### Shape C: no element; the rows join `enforcement/N39`'s port of phase 31
 - **Form:** `K56` closes as routed. When `N39` ports `crypto.sh`, the port
@@ -267,7 +267,7 @@ than adopted.
 - **Costs:** it takes work owned elsewhere: the key is `K55`'s, blocked on
   `records/author-calls.md:704`; the index is `E214`'s, minted; the select is
   `K54`'s, last in the arc by `:672`. The element would inherit all three
-  blocks.
+  blocks. ⚑ 2026-10-14: the key is E246, minted, and its build waits on `enforcement/N53` and `N54` (`docs/arcs/parts/crypto-primitives-K55.md:387-390`), so D still inherits two waits.
 - **Forbids:** a gate before the carriers land, which today means no gate at all.
 
 ## 5. The call
@@ -283,28 +283,28 @@ than adopted.
   design, and leaves requirement 3's laws with no owner. E205 SPEC §4 is the
   form, and a native judge is required (`:546`, `:698`). B's extra reach is the
   open question `:702` asks at Keccak, and this run measures the same answer
-  here: none on the mutants measured, at a ratio near 1:1.
+  here: none on the mutants measured, at a ratio near 1:1. ⚑ 2026-10-14: Shape B is out under `records/author-calls.md:707`. Shape A holds, with the twelve vectors, the laws and edge facts and the mutant set in §4 and §7.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Is the second form from RFC 8439 §2.5 built, when it convicts no measured mutant the vectors and laws miss and its ratio is near 1:1? | **NEEDS-AUTHOR** | requirement 3 (`docs/arcs/crypto-primitives-arc.md:107`) names a differential, and Rule 2 (`docs/definitions/testing-floors.md:115-124`) scores this one ✗. It is the question `records/author-calls.md:702` asks at Keccak. Verbatim below |
+| 1 | Is the second form from RFC 8439 §2.5 built, when it convicts no measured mutant the vectors and laws miss and its ratio is near 1:1? | RESOLVED: no. `records/author-calls.md:707`, ruled 2026-10-06 with `:702`: *"drop both second forms under testing-floors Rule 2. Each survivor gets a rank-2 fixed vector or law, with the mutant run red: the Poly1305 select edge vector and the 2^130 ≡ 5 law"* | requirement 3 (`docs/arcs/crypto-primitives-arc.md:107`) names a differential, and Rule 2 (`docs/definitions/testing-floors.md:115-124`) scores this one ✗. The arc records the answer at `:107` (CP-38). The survivors and their rows are §7's. ⚑ 2026-10-14: this read **NEEDS-AUTHOR** |
 | 2 | The cell's mutant `s` added mod 2^130 in place of 2^128 | RESOLVED: replaced by the carry dropped from s word 0 into word 1 | it is equivalent: the tag keeps the low 128 bits, which agree under both moduli (§2; 0 of 20,000 differ). Requirement 3 (`:107`) records a mutant no check can convict as a finding. A.3 #6 convicts the replacement and G3 does not. Drift in the cell, below |
-| 3 | Which vectors, and how they are read | RESOLVED: §2.5.2, A.3 #1 to #11 and A.4 #1 to #3, read in place from `RFC8439` | `K24` Shape B and its Q9 (`docs/arcs/parts/crypto-primitives-K24.md:177`, `:193`). The reader waits on `records/author-calls.md:700`, which this row cites and does not answer |
+| 3 | Which vectors, and how they are read | RESOLVED: §2.5.2 and A.3 #1 to #11, read in place from `RFC8439` | `K24` Shape B and its Q9 (`docs/arcs/parts/crypto-primitives-K24.md:177`, `:193`). ⚑ 2026-10-14: this read A.4 #1 to #3 too, and the reader waiting on `records/author-calls.md:700`. `:700` is dissolved and `K24` is designed and unminted; A.4 leaves this row (§7 Q21) |
 | 4 | The judge's floor and file kind | DEFERRED(`E208`) | raw `.chiral` plus `.port`, `records/author-calls.md:698`. Mutants are built by the shell front end as `crypto.sh:368-398` builds M2, and judged natively |
 | 5 | Phase 31's AEAD rows G4 to G6 and ChaCha20's M1 | DEFERRED(`enforcement/N39`; `K57`, `K58`) | `N39` ports phase 31 under its own number (`docs/arcs/enforcement-arc.md:593`). `K56`'s gate is a new phase beside it. G3 stays in both until `N39` lands, since a port keeps its rows |
-| 6 | The key's length and single use | DEFERRED(`crypto-primitives/K55`) | blocked on `records/author-calls.md:704`. The gate keeps `Bytes` keys until `K55`'s carrier lands, and K55's gate holds the reuse and length checks |
+| 6 | The key's length and single use | DEFERRED(`E246`) | ⚑ 2026-10-14: this read DEFERRED(`K55`), blocked on `records/author-calls.md:704`. `K55` minted as E246 (`37a815c`), and its gate holds the reuse and length checks. The MAC takes the counter-0 class alone, and the `Bytes`-keyed kernel is reachable only through the record (`docs/elements/catalog.md:677`), so this gate's reach into it after E246 builds is §7 Q19 |
 | 7 | The tag indexed by its key's binding (requirement 8) | DEFERRED(`E214`) | the arc widened `K36` to Poly1305's tag. No `K56` row is owed |
-| 8 | The branch on the secret carry at `:130` | DEFERRED(`crypto-primitives/K54`) | recorded as LIM-29 (`records/lenses/limits.md:397`), owner `K54`, last in the arc by `records/author-calls.md:672`. The gate's laws and vectors pass the masked select, measured in §2, so `K54`'s rewrite lands under this gate unchanged |
+| 8 | The branch on the secret carry at `:130` | DEFERRED(`crypto-primitives/K54`) | recorded as LIM-29 (`records/lenses/limits.md:397`), about `K56` and `K54`, with `K54` last in the arc by `records/author-calls.md:672`. The gate's laws and vectors pass the masked select, measured in §2, so `K54`'s rewrite lands under this gate unchanged. ⚑ 2026-10-14: measured natively on the live module (§7, `k54`, green on every row). This gate carries LIM-29 as a named limit and judges no timing. Its select rows, A.3 #5 and `f-final(p) = 0`, are the rows a masked rewrite that gets the boundary wrong turns red. The constant-time judge is `K54`'s |
 | 9 | The limb bound, LIM-21 | RESOLVED: stays a named limit | the cell does not name it. The law group's samples at the limb maxima are evidence and prove nothing. A bound held in a type waits on GAP-23 (`records/lenses/gaps.md:313`) |
 | 10 | Requirement 1, the translation and its known-gaps slot | DEFERRED(`crypto-primitives/K58`) | the artifact covers the whole AEAD and `K58`'s cell owes the slot and the TRANSLATE audit. FD-101 (`records/findings.md:3737`) is the slot's first content |
-| 11 | Requirement 7, the position | RESOLVED: per parcel, inside the AEAD, 16 B on the wire | requirement 7 (`docs/arcs/crypto-primitives-arc.md:145`) takes the position classes and the wire budget from REACH-MODEL §11 and §12 as its authority, and those place the AEAD per parcel with a 16 B tag (`.planning/REACH-MODEL.md:513`, `:519`, agent tier). Poly1305 makes no public-key call. The gate row showing that is `K33`'s. A standalone Poly1305 site is `records/author-calls.md:696`'s, unanswered |
+| 11 | Requirement 7, the position | RESOLVED: per parcel, inside the AEAD, 16 B on the wire | requirement 7 (`docs/arcs/crypto-primitives-arc.md:145`) takes the position classes and the wire budget from REACH-MODEL §11 and §12 as its authority, and those place the AEAD per parcel with a 16 B tag (`.planning/REACH-MODEL.md:513`, `:519`, agent tier). Poly1305 makes no public-key call. The gate row showing that is `K33`'s. A standalone Poly1305 site is `records/author-calls.md:696`'s, unanswered. ⚑ 2026-10-14: `:696` ruled (a), and Poly1305 appears only inside `K58`, at a parcel's payload sealed end to end, so no standalone site exists. This gate tests the kernel and no site |
 | 12 | The bound the cell states | RESOLVED: no gate row; the number is FD-102's | a forgery bound is not testable. FD-102 (`records/findings.md:3760`) holds it unconditional for the bare hash under a uniform key alone, and the RFC's 2^102 against 2^103 unexplained. Drift in the cell, below |
-| 13 | Whether a duplex squeeze may key Poly1305, and which sites take its tag | not this row's | `records/author-calls.md:697`, `:696`, cited and unanswered. The gate tests the MAC under any 32-byte key |
+| 13 | Whether a duplex squeeze may key Poly1305, and which sites take its tag | RESOLVED at `:697` and `:696`, outside this row | `:697` dissolved into `docs/decisions/decision-poly1305-key-generator.md`, and `:696` ruled (a). The gate tests the kernel under the RFC's raw 32-byte keys. ⚑ 2026-10-14: this read "cited and unanswered" |
 | 14 | Key commitment | not this row's | FD-101, `records/author-calls.md:701`, the lock seal's. Poly1305 alone makes no commitment claim |
 | 15 | The pad-bit mutants: the 2^128 bit dropped from full blocks, the `01` marker dropped | RESOLVED: both join the mutant group | measured natively against the built kernel by the DESIGN audit (§2, `pad.prog`): the pad bit dropped is convicted by A.3 #3, #4, #5, #7, #8, #10, #11, G3 and G4; the marker dropped by A.3 #3, #4 and G3. Requirement 3 (`docs/arcs/crypto-primitives-arc.md:107`) asks each mutant to turn a row red, and both do |
-| 16 | Project Wycheproof's Poly1305 and AEAD edge cases | owed research, unpinned | §2's prior-art queries. No `FD` row and no pin |
+| 16 | Project Wycheproof's Poly1305 and AEAD edge cases | owed research | §2's prior-art queries. No `FD` row. ⚑ 2026-10-14: Wycheproof's AEAD set is now pinned (`WYCHEPROOFCCP`, `docs/decisions/decision-chacha20-second-form.md:170`), and no FD row cites it. Whether it or libsodium's Poly1305 test reaches the second-pass carry is owed (§7) |
 
-**NEEDS-AUTHOR, Q1, verbatim:**
+**NEEDS-AUTHOR, Q1, verbatim:** ⚑ 2026-10-14: answered at `records/author-calls.md:707`, ruled 2026-10-06 with `:702`, option (b). The question stays as it was put.
 
 > **Is a second Poly1305, written straight from RFC 8439 §2.5, built and
 > compared with the shipped five-limb one, when the vectors and laws already
@@ -324,7 +324,7 @@ than adopted.
 > Keccak, decide both. **The session's lean:** (c), reading toward (b), since
 > the two cases differ only in which module sits under test.
 
-**Drift, reported and not edited** (the arc file is outside this run's surface):
+**Drift, reported and not edited** (the arc file is outside this run's surface): ⚑ 2026-10-14: all six landed in the arc cell at `docs/arcs/crypto-primitives-arc.md:1221`, the first five under CP-34 and the sixth under CP-44.
 
 - `docs/arcs/crypto-primitives-arc.md:1221` names the mutant *"`s` added mod
   2^130 in place of 2^128"*. It is equivalent and no check can convict it. The
@@ -349,9 +349,9 @@ NEEDS-AUTHOR sets `status: blocked` and earns a row in [[records/author-calls]].
 
 ## 6. The mint packet
 
-Held until Q1 is answered. The packet below is Shape A's. Under Q1's option
+The packet below is Shape A's. ⚑ 2026-10-14: this read "Held until Q1 is answered. Under Q1's option
 (a) it gains the §2.5 form and its comparison group, and the size grows by
-the second form's lines.
+the second form's lines." Q1 is answered (b) at `records/author-calls.md:707`, and Shape B is out.
 
 - **Elements:** one. The vectors, laws and mutants constrain each other: each
   mutant is listed with the row that convicts it, and a law earns its place by
@@ -361,25 +361,149 @@ the second form's lines.
   (`docs/arcs/crypto-primitives-arc.md:14`), so the mint takes the next free
   number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **Poly1305 held to requirement 3: a native judge reproduces RFC 8439's fifteen Poly1305 rows read in place from the pin, checks the ring's laws and the boundary facts at p = 2^130 − 5 on declared samples, and turns red under every named mutant.** Rows: §2.5.2, A.3 #1 to #11 and A.4 #1 to #3. Laws: f-mul commutative and associative through f-final, the identity, 2^130 ≡ 5 (2^65 · 2^65 reads 5), f-final(p) = 0 and f-final(p − 1) = p − 1. Mutants: the clamp dropped, the carry from s word 0 dropped, the select inverted, its boundary read as <=, one fold weight 5 read as 4, every fold weight read as 4, the top fold dropped, the 2^128 pad bit dropped, the 01 marker dropped, pl-otk at counter 1 or past byte 32, the tag cut to 8 bytes | tool | RFC 8439 §2.5, A.3, A.4 (RFC8439:1977, :2276) | SPEC | Phase 31 runs one of the fifteen rows, and the select-boundary mutant survives it, convicted by A.3 #5 alone. The cell's s-mod-2^130 mutant is equivalent and is replaced. A second form from §2.5 waits on Q1 and records/author-calls.md:702 | SH |`
+  `| E<NN> | **Poly1305 held to requirement 3 by vectors and laws, with no second form: a native judge reproduces RFC 8439's twelve Poly1305 MAC rows read in place from the pin, checks the ring's laws, 2^130 ≡ 5 and f-final at two edges on declared samples, and turns red under every named mutant.** Rows: §2.5.2 and A.3 #1 to #11, A.3 #5 the select edge vector. Laws: f-mul commutative and associative through f-final, the identity, 2^130 ≡ 5 (2^65 · 2^65 reads 5), f-final(p) = 0, and f-final(2^130 + 2^26 − 1) = 2^26 + 4. Mutants: the clamp dropped, each carry between s words dropped, the select inverted, its boundary read as <=, one fold weight 5 read as 4, every fold weight read as 4, the top fold dropped, the 2^128 pad bit dropped, the 01 marker dropped, the tag cut to 8 bytes, and eight on the reduction path, each with its red set | tool | RFC 8439 §2.5 and A.3 (RFC8439:903, :1977); records/author-calls.md:707 | SPEC | Phase 31 runs one of the twelve rows, and the select-boundary mutant survives it, convicted by A.3 #5 and f-final(p) = 0. The second reduction pass's carry survives every RFC row and is convicted by the 2^130 + 2^26 − 1 edge alone. The cell's s-mod-2^130 mutant is equivalent and is replaced. No second form, by records/author-calls.md:707 | SH |`
+  ⚑ 2026-10-14: this row read fifteen RFC rows with A.4, `f-final(p − 1) = p − 1`, the `pl-otk` mutants, and a second form waiting on Q1.
 - **Ledger row:**
-  `| E<NN> | poly1305-gate | design | Poly1305's native gate: fifteen RFC rows read in place, the ring's laws and the boundary facts at p on declared samples, twelve named mutants each with its convicting row; the key's type is K55's, the index E214's, the select's constant time K54's | E205, E208, E214, K24, K54, K55 | SH |`
+  `| E<NN> | poly1305-gate | design | Poly1305's native gate: twelve RFC rows read in place, the ring's laws, 2^130 ≡ 5 and two f-final edges on declared samples, twenty-one named mutants each with its convicting row, no second form (records/author-calls.md:707); the key is E246's, the index E214's, the select's constant time K54's | E205, E208, E214, E246, K24, K54 | SH |`
+  ⚑ 2026-10-14: this row read fifteen RFC rows, twelve mutants and `K55` for the key.
 - **Size:** one judge module and a fixture, with mutants built by the front
   end. About 250 to 350 lines: E205's estimate for one check group, its
   inverse round trip on fixed samples (SPEC `:218`, about 200 gate lines), phase 31's slice-2
   fixture and M2 block (`crypto.sh:142-221`, `:368-398`, about 110 lines for one
-  row and one mutant), and the probes here (`a3f.prog`, 11 rows in 38 lines as
-  literals; read in place under `K24` the data costs nothing). Measured on
-  nothing yet. The SPEC stage sizes it.
-- **Waits on:** `E208`'s floor; `K24`'s reader (`records/author-calls.md:700`);
-  Q1 for Shape B.
-- **Owed outside this file:** the arc cell's drift (§5). Q1's row stands at
-  `records/author-calls.md:707`, and the select's limit is LIM-29
-  (`records/lenses/limits.md:397`). None is written here, since this run's write surface is this
-  artifact alone.
+  row and one mutant), and §7's probe (26 rows in 39 generated lines, its
+  main def one long line, the RFC rows as hex literals; read in place under `K24` the data costs
+  nothing). The SPEC stage sizes it.
+- **What blocks the mint:** this design's DESIGN audit, and
+  `records/author-calls.md:715`, `unreviewed`, whose options (a) and (c) move
+  the packet (§7 Q18). ⚑ 2026-10-14: this list read `E208`'s floor, `K24`'s
+  reader on `:700` and Q1.
+- **What blocks the build:** `K24`'s reader, designed and unminted, for the rows
+  read in place. If E246 builds before this gate, the judge's reach into the
+  kept kernel (§7 Q19), which `enforcement/N54`, `open`, answers. `E208` is
+  built. The words at `Bits 32` wait on `K71` and hold no build (§7 Q17).
+- **Owed outside this file:** the arc cell (`docs/arcs/crypto-primitives-arc.md:1221`)
+  names two survivors and gains the second-pass carry with its edge fact, A.4
+  leaving this row, and `:715` open on it. E246's vector check gains p14 beside
+  its counter-1 mutant (§7 Q21). `enforcement/N54`'s row gains this gate as a
+  consumer of a gate's reach into a kept def (§7 Q19). LIM-29
+  (`records/lenses/limits.md:397`) takes the native masked control and a fresh
+  `checked:`. Q1's row stands ruled at `records/author-calls.md:707`. None is
+  written here, since this run's write surface is this artifact alone.
 - **Related:** [[arcs/crypto-primitives-arc]], `docs/arcs/parts/crypto-primitives-K15.md`,
   `docs/arcs/parts/crypto-primitives-K24.md`, `docs/arcs/parts/crypto-primitives-K55.md`,
+  `docs/decisions/decision-chacha20-second-form.md`, `docs/decisions/decision-poly1305-key-generator.md`,
   [[banks/verification]], [[records/findings]] FD-101, FD-102.
 
 Every `E#` named here is already minted. Where one is owed, this names a roster
 row instead.
+
+## 7. The survivors, measured on the live module
+
+`records/author-calls.md:707` drops the second Poly1305 and gives each survivor
+a fixed vector or a law, with its mutant run red. The method is
+`docs/decisions/decision-chacha20-second-form.md` §The measurement (`:49-58`),
+applied here to `lib/crypto/poly1305.chiral` at `2e20161`.
+
+**The harness**, in session scratch `k56-revisit/`. `pin.py` reads §2.5.2,
+A.3 #1 to #11, A.4 #1 to #3 and §2.8.2 from `RFC8439` by heading and line, and
+each of the twelve MAC tags it reads matches OpenSSL 3.0.20's `POLY1305` mac on
+the same key and message. `gen.sh` writes a probe that calls the live defs
+with no copy, through a `compile-main` def. `mut.sh` is the `reconcile-733`
+harness at this module: it copies `bin/`, `lib/` and `prog/` to a scratch root,
+applies one edit per mutant (a needle refused unless it matches once, the
+uniform-weight mutants alone replacing every match), and runs
+`bin/chirality run probe.chiral` under `CHIRALITY_NO_CACHE=1`
+(`bin/chirality-resolve.sh:81`). The control is green on all 26 rows.
+
+**The rows.** The RFC rows: §2.5.2 (G3's), A.3 #1 to #11, A.4 #1 to #3 through
+`pl-otk`, and §2.8.2's tag through `aead-seal` (G4's). The edge facts, each an
+arithmetic fact at p = 2^130 − 5 that needs no anchor: `lp`, `f-final(p) = 0`;
+`lp1`, `f-final(p − 1) = p − 1`; `lp4`, `f-final(2^130 − 1) = 4`; `l2e130`,
+`f-final(2^130) = 5`; `l2e130b`, `f-final(2^130 + 2^26 − 1) = 2^26 + 4`, given
+as the limbs `f-mul` leaves (limb 1 at 2^26). The laws: `l130`, 2^130 ≡ 5;
+commutativity, associativity and the identity on four fixed samples, one at
+every limb's maximum. And `xq2`, a constructed row below.
+
+| mutant | edit, at the live line | red at an RFC row | red at an edge row or law | `K56` |
+|---|---|---|---|---|
+| p1 | the clamp dropped from all four `r` words (`:65-68`) | §2.5.2, A.3 #3, #4, §2.8.2 | none | yes |
+| p2 | the carry from s word 0 into word 1 dropped (`:175`) | A.3 #4, #6, §2.8.2 | none | yes |
+| p3 | the carry into s word 2 dropped (`:176`) | §2.5.2, A.3 #6, §2.8.2 | none | yes |
+| p4 | the carry into s word 3 dropped (`:177`) | §2.5.2, A.3 #4, #6 | none | yes |
+| p5 | the select inverted (`:130`) | every MAC row | every edge row, 2^130 ≡ 5 | yes |
+| p6 | the select boundary `<` read as `<=` (`:130`) | **A.3 #5 alone** | `lp`, `lp4` | yes |
+| p7 | one fold weight 5 read as 4, `h1 r4` in `t0` (`:87`) | §2.5.2, A.3 #3, #4, §2.8.2 | commutativity, associativity | yes |
+| p8 | every fold weight in `f-mul` read as 4 (`:87-95`, `:102`) | §2.5.2, A.3 #3, #4, #7, #8, #10, #11, §2.8.2 | 2^130 ≡ 5 alone; the ring laws hold | yes |
+| p8b | p8, and `f-final`'s weights read as 4 too (`:119`, `:125`) | p8's, and A.3 #5 | 2^130 ≡ 5, `lp`, `lp4`, `l2e130`, `l2e130b` | yes |
+| p9 | M2, the top fold dropped (`:102`) | §2.5.2, A.3 #3, #4, #7, #8, #10, #11, §2.8.2 | 2^130 ≡ 5, associativity | yes |
+| p10 | the 2^128 pad bit dropped from full blocks (`:159`) | §2.5.2, A.3 #3, #4, #5, #7, #8, #10, #11, §2.8.2 | none | yes |
+| p11 | the `01` marker dropped from the short block (`:147`) | §2.5.2, A.3 #3, #4 | none | yes |
+| p12 | the tag cut to 8 bytes (`:185`) | every MAC row | none | yes |
+| p13 | `pl-otk` at counter 1 (`:210`) | A.4 #1 to #3, §2.8.2 | none | E246 |
+| p14 | `pl-otk` reading bytes 32 to 63 (`:210`) | A.4 #1 to #3, §2.8.2 | none | E246 |
+| q1 | `f-final`'s weight-5 fold of the bit-130 carry dropped (`:119`) | A.3 #11 | `l2e130`, `l2e130b` | yes |
+| q2 | **the second pass's carry out of limb 0 dropped (`:121`)** | **none** | **`l2e130b` alone**, and `xq2` | yes |
+| q3 | the `g` chain's first carry dropped (`:126`) | A.3 #5 | `lp`, `lp4` | yes |
+| q4 | `g0` as `e0 + 4` (`:125`) | A.3 #5 | `lp`, `lp4` | yes |
+| q5 | `f-mul`'s last carry into limb 1 dropped (`:104`) | §2.5.2, A.3 #3, #4, #8, #10, #11, §2.8.2 | associativity | yes |
+| q6 | `f-final`'s first-pass carry into limb 2 dropped (`:116`) | A.3 #8, #10, #11 | `l2e130`, `l2e130b` | yes |
+| q10 | `g4` without its carry `k3` (`:129`) | A.3 #5 | `lp`, `lp4` | yes |
+| q11 | the bit-130 carry read at shift 27 (`:118`) | A.3 #11 | `l2e130`, `l2e130b` | yes |
+| q7 | the band on `g4` dropped (`:133`) | none | `lp`, `lp4`, which read limbs | no: equivalent at the tag |
+| q8 | the first pass's carry out of limb 0 dropped (`:115`) | none | none | no: equivalent |
+| q9 | the second pass's carry into limb 4 dropped (`:124`) | none | none | no: equivalent |
+| `k54` | control: the select rewritten masked, no branch on `g4` | none | none | the form `K54` would read |
+
+**The survivors of every RFC row are q2, q7, q8 and q9, and only q2 changes a
+tag.** p6 survives phase 31 (G3 and G4) and every A.3 row but #5.
+
+- **q7 is equivalent at the tag.** Bit 26 of limb 4 is bit 130, and `pl-tag`
+  keeps bits 0 to 127 (`:173`). It is red at `lp` and `lp4` only because those
+  rows read `f-final`'s limbs, whose output its comment states reduced below p (`:107-109`).
+- **q8 is equivalent on every input `pl-loop` gives `f-final`.** That input is
+  `f5 0 0 0 0 0` or an `f-mul` output, whose limb 0 is banded under 2^26
+  (`:104`), so the carry it drops is always 0.
+- **q9 is equivalent on the same inputs.** An `f-mul` output exceeds 2^130 by
+  under 2^35, by LIM-21's bound (`:11-14`): limb 1 holds at most 2^26 plus a
+  9-bit carry. So when the bit-130 carry is 1, limbs 2 and 3 are 0 after the
+  first pass, the second pass stops at limb 1, and the carry into limb 4 is
+  always 0.
+- **q2 is live.** Its path fires when `f-final`'s input is at least 2^130 and
+  its low limb is within 5 of 2^26. `xq2` reaches it with one 16-byte block:
+  key `ffffff03` then 28 zero bytes (r = 2^26 − 1, s = 0), message
+  `01000005000014000050000040010000`, tag `04000004` then twelve zero bytes,
+  matched by OpenSSL 3.0.20. Under q2 the tag reads `04` then fifteen zero
+  bytes. `reach.py` constructs it, with r in one limb so that `f-mul`'s sum is
+  r times the block exactly, and the f-mul output is
+  `67108863 67108864 67108863 67108863 67108863`, the input `l2e130b` names. `xq2` is also red under p5, p8, p8b, p9, p10, p12, q1, q5, q6 and q11.
+
+**Do the select edge vector and the 2^130 ≡ 5 law convict them?** A.3 #5
+convicts p6, and with it q3, q4 and q10, the three other faults at the select's
+boundary; `lp` and `lp4` convict the same four. 2^130 ≡ 5 convicts p5, p8, p8b
+and p9, each also red at a vector. Its own reach is p8 against the ring laws,
+which hold under a uniform fold weight, so it is the law that pins the prime.
+**Neither convicts q2.** q2 takes `l2e130b`, an edge fact that needs no anchor,
+with its mutant run red. `xq2` is the evidence that q2 is no equivalent mutant.
+It enters the gate only as a minted vector under the precedent of
+`docs/decisions/decision-chacha20-second-form.md:188`, which goes to the
+author's batch, and the law alone convicts q2, so the gate carries the law.
+`lp1` and the limb-maximum samples convict nothing the other rows miss and
+leave the gate.
+
+**Prior art.** The method is the one `docs/decisions/decision-chacha20-second-form.md`
+settled at ChaCha20: libsodium and Wycheproof test by fixed expected outputs
+and keep no second reference (`:162-172`), and HACL\*'s specification is a
+second form whose value is the equivalence proof, which this tree has no tier
+for (`:173-177`, `records/findings.md:1074`). RFC 8439's own A.3 #5 to #11 are
+the published edge set for the reduction and the add of s, and none of them
+reaches q2's path. Owed research: whether Wycheproof's pinned AEAD set
+(`WYCHEPROOFCCP`) or libsodium's Poly1305 test, unpinned, holds a published row
+that reaches it.
+
+| # | Question | Disposition | Rationale / owner |
+|---|----------|-------------|-------------------|
+| 17 | The words: Poly1305 runs on masked `I64`, `M32` named ten times, nine in code | DEFERRED(a revisit of this design against `K66`, after `crypto-primitives/K71`) | `docs/decisions/decision-instrument-word-width.md:109-113` and E245 (`docs/elements/catalog.md:676`) put a fixed-width word at `Bits n` at its width. The tag's four u32 words (`:170-179`) move to `Bits 32` once `K71` lowers width 32; `le-u64` (`:190`) is the composition's, `K58`'s. The five limbs are bounded integers under LIM-21, with products near 2^53, and E245 holds no multiply, so they stay `I64`. No expected side here changes under the move; the needles of p2 to p4 do. This row owes that revisit, as `K57`'s cell owes its own (`docs/arcs/crypto-primitives-arc.md:1222`) |
+| 18 | Requirement 5, allocation, at Poly1305 | open: `records/author-calls.md:715`, `unreviewed`, gates the mint | measured 168 B per 16-byte block (`:715`). Under its recommended (a) this row gains requirement 5 and a row pinning the MAC's figure at target 0, which the kernel does not meet, so the kernel enters a delta no row holds. Under (c) the tag writes to a caller-supplied buffer. Either moves the packet, as `K58`'s Q21 reads the same call (`docs/arcs/parts/crypto-primitives-K58.md:557`). Under (b) the figure is a measured limit and nothing here moves |
+| 19 | The judge's reach into the kept kernel | DEFERRED(`enforcement/N54`, question (2)) | the judge calls `poly1305-mac` on A.3's raw keys and `f-mul` and `f-final` directly. E246 makes the `Bytes`-keyed kernel reachable only through the record (`docs/elements/catalog.md:677`), and its `Kb` route keeps `Kb`'s constructor, so the judge builds neither. Either the gate builds before E246 and E246's build keeps it reachable, or `N54` states how a registered gate reaches a kept def. `docs/arcs/parts/crypto-primitives-K55.md:412-414` owes that line on `N54`'s row for G3 and this gate |
+| 20 | The survivors and their rows | RESOLVED | this section's table. p6 takes A.3 #5 and `lp`; q2 takes `l2e130b`; the uniform weight takes 2^130 ≡ 5. Every other output-changing mutant is red at an RFC row |
+| 21 | A.4 and the `pl-otk` mutants | DEFERRED(`E246`) | E246's generator replaces `pl-otk`, and its vector check reads §2.8.2 through the receiver's entry, with counter 1 as its mutant (`docs/arcs/parts/crypto-primitives-K55.md:363-371`). p13 and p14 are both red at §2.8.2's tag, and the receiver's compare reads all 16 bytes (`lib/crypto/poly1305.chiral:232-239`), so that check convicts both; p14 is owed a line in its list. A.4's three rows convict nothing §2.8.2's tag misses, and reading a key's bytes is what E246 forbids outside its module, so A.4 has no owed home |
