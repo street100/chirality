@@ -1666,7 +1666,7 @@
 - measured: **2026-10-14.** The E248 judge's RSS read 49,296 KB after loading its pins, 1,224,348 KB after one probe run whose stdout is 3.1 MB, and 3,552,964 KB after the base run and two mutant runs; the fourth child then failed to fork with `se-nomem`. Growth is far beyond linear in the captured bytes; the capture sits in the runtime extern `raw-proc-spawn`, whose source was not read, so the cause is unconfirmed. Worked around by writing the large output to a file through `gj-write-path`.
 - evidence: `tools/test/pin.sh`; `prog/gate-pin.chiral`; `tools/test/samples/e248_text_probe.chiral`; `lib/runtime/proc.chiral:168`
 - checked:  2026-10-14
-- owner:    none. E248 step 3's H1 to H3 and the KATSHAKE256 cost run print large outputs and will meet it; `enforcement/E241`'s spawn path (the bounded run) is the likely home.
+- owner:    none. E248 step 3's H1 to H3 and the KATSHAKE256 cost run print large outputs and will meet it; `enforcement/E241`'s spawn path (the bounded run) is the likely home. ⚑ *2026-10-14: E205's checks 4 and 6 (about 680 KB each) and E244's row 9 meet it too; both SPECs route large records through `gj-write-path` to a file, E248's form, and `crypto-primitives/K72`'s design carries the route. The defect stays owned by none until the enforcement lane takes it (cross-lane ask).*
 - from:     none
 
 ### PRB-119 a `"\r"` string literal matches no carriage return
