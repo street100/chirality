@@ -126,7 +126,7 @@ finds C0 above 0 stops and runs the build rule.
   front end.
 
 ### Step 2: `pin-text`'s word parsers. Waits on E245 steps 2 and 4 and E247 steps 2 and 3, so on `records/author-calls.md:737`'s check under (c)
-- **Target:** `lib/evidence/pin-text.chiral` gains the `Bits` operations, kernel prims needing no import (⚑ 2026-10-14: this read *"gains `(import \"prelude/bits\")`"*; E245 writes no `bits` module, `:46`);
+- **Target:** `lib/evidence/pin-text.chiral` gains the `Bits` operations, kernel prims needing no import (⚑ 2026-10-14: this read *"gains `(import "prelude/bits")`"*; E245 writes no `bits` module, `:46`);
   the probe and judge of step 1.
 - **Change:** the word parsers: the rest of KECCAKIV's, its five-lane lines and
   `RC[..][0][0] = <hex16>` lines to `Bits 64` (`KECCAKIV1600:3`, `:70-75`);
