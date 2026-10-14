@@ -833,7 +833,7 @@ Not enforcement's, for the record: GAP-31 (custody's `Secret` lowering) is `key-
 | 10 | a judge that reads a pin under `.planning/sources/` imports `evidence/pin`, the hash's own judge exempt by name | needed and unrostered (`docs/arcs/parts/crypto-primitives-K24.md` §7); home beside `enforcement/N54` | without it a ported judge reads its pin through `gj-read-path` with no digest, which `docs/decisions/decision-pin-digest.md:63` eliminates | a load-time check |
 | 11 | `emitted-speed/X8` revisited against `records/author-calls.md:668` | X8 designs `rotl`/`rotr` as `I64` ops (`docs/arcs/parts/emitted-speed-X8.md:274`) | `:668` gives the rotate to the `Bits n` family (`crypto-primitives/K66`), so X8's `I64` externs would be a second surface for one instruction | X8's constructors read as the family's lowering |
 
-**Crypto-direct, rostered on the crypto arc instead:** the `Bits n` family's lowering (the width carried to erase, `Op` constructors and encoders for `rotl`, `rotr`, `ltu`, `leu`, `bnot` as `xor` with imm32 −1 at `lib/lowering/tal/mach.chiral:855`, masking below 64), from `docs/arcs/parts/crypto-primitives-K66.md`'s needed-and-unrostered table; its only consumer is `K66`. A bank for machine words is owed in `docs/banks/`.
+**Crypto-direct, rostered on the crypto arc instead:** the `Bits n` family's lowering (the width carried to erase, `Op` constructors and encoders for `rotl`, `rotr`, `ltu`, `leu`, `bnot` as `xor` with imm32 −1 at `lib/lowering/x64/mach.chiral:855`, masking below 64), from `docs/arcs/parts/crypto-primitives-K66.md`'s needed-and-unrostered table; its only consumer is `K66`. A bank for machine words is owed in `docs/banks/`.
 
 ## Crypto track, resume here (written 2026-10-14)
 
