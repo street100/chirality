@@ -878,3 +878,22 @@ Supersedes §Crypto track, resume here of 2026-10-04 (third session) for what mo
 **Added after FD-132.** E244's SPEC owes, for its gate row 9 to reproduce XKCP's global tag (KEYAKUNIT:146): a core entry admitting a 0 B key and nonce and raw keys of 16 to 32 B with nonces of 0 to 150 B (the public entries' 32 B key cannot run it); the start tag made and checked, which waits on research K19-R3; forget at start (KEYAKMOTOR:696-698), a design amendment to `docs/arcs/parts/crypto-primitives-K19.md`'s Shape A; τ 128 only. The tag has not been computed from an XKCP build; the session counts are FD-132's own loop count. Research owed: K19-R3 (whether a start tag is acceptable), K19-R4 (SUPERCOP's LakeKeyak `encrypt.c`).
 
 **Added to the cross-lane asks, after CP-52.** Row 13: a load-time importer refusal, a module importable only by a named module and by judges under `lib/evidence/`. Two crypto consumers rest on it with nothing holding it: E244's gate-only core (`docs/arcs/parts/crypto-primitives-K19.md` §5 Q4) and K72's typed inverse module (`records/author-calls.md:674`). It stands on `enforcement/N53` and `N54` and is the in-instance half of UNS-55. Home: `enforcement`, beside N53.
+
+## Crypto track, resume here (written 2026-10-14, late)
+
+Supersedes the 2026-10-14 resume block above for what moved; its rules and the asks blocks stand.
+
+**Minted today:** E244 (K19, duplex), E245 (K66, `Bits n`), E246 (K55, one-time key), E247 (K71, lowering), E248 (K24, pin checker). **Closed:** K15 (into E205), K69 (CP-47). **Rostered:** K66-K72. **SPECs:** E245 drafted (`adbb013`), audit live. **Decisions settled by derivation, each checked:** poly1305-key-generator (`:697`), domain-commitment (`:685`), instrument-word-width (`:734`), chacha20-second-form (`:733`); inner-loop-zero superseded (`:715` narrowed). **Research landed:** FD-127 to FD-133.
+
+**Live at writing:** E245 SPEC audit; `:693` reconcile (K6's last blocker).
+
+**Next, in order:**
+1. E244 bounded DESIGN re-audit (Q4; gate rows 1, 9, 11, 15, 16), then its SPEC.
+2. E245 SPEC: apply audit; `--mark audited` on PASS. Then E247's SPEC against E245's C1-C12, then E248's, then E205 SPEC re-audit.
+3. K6 DESIGN audit after `:693`. K29 revisit against `:692` (c) and K6's step types.
+4. K57 revisit against E245 (words at `Bits 32`); K56 the same; K57/K58/K56 DESIGN audits once `:715` is ruled (K58, K56 wait on it).
+5. Research: KO3, KO6, KS6; the DAE and Deck-SANSE proofs for `:736`; published shared-name practice for `:737`; Wycheproof/codec PER for K48.
+6. Clerical: K29, K42, K45, K63, K64 cells and arc `:207` (CP-51); K21-K45 `0x85` contest; GAP-34 owner KC62 revisit (key-custody lane).
+7. Implement wave, last, one at a time: E245 steps 1-4, E247, E248, E205 step 1N then 2-5; E220 step 6.
+
+**For the author, end of run:** `:715` (a)/(g), `:736`, `:737`, `:738`, `:657`/`:659`, the frozen class (UNS-55, set last); veto items: K19's knot at Π = 1, K66's closed-count rule, `:735`'s four constraints, `:697`/`:685`/`:734`/`:733` dissolutions, K6's F1 (keying is no compute cost), the five OpenSSL-minted ChaCha20 blocks.
