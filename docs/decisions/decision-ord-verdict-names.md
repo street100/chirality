@@ -160,7 +160,7 @@ declaration named for a `Bits` operation (`grep`, 2026-10-14).
 
 - **The E245 SPEC** closes F5 at step 3: the `Ord` rename over the seven files
   above, with the comments that name a verdict (`lib/prelude/list.chiral:115-166`,
-  `lib/prelude/set.chiral:35`); the loader refusal at its five sites, with a red
+  `lib/prelude/set.chiral:35`; ⚑ the E245 SPEC's §9 measures 16 comment lines in 7 files); the loader refusal at its five sites, with a red
   row for each declaration kind; A1's fixture free to import `prelude/ord`; and
   F5's counts corrected to the table above. Step 3a's order note, that a def of
   a `Bits` name still shadows the prim
