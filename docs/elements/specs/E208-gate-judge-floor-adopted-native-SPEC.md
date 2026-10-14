@@ -997,7 +997,7 @@ step 7 are where they bind.
     8439's hexdump rows, `KATSHAKE256`'s hex (`tools/test/keccak-p.sh:136`,
     `tools/test/crypto.sh:248-250`,
     `docs/elements/specs/E206-keccak-sponge-SPEC.md:77`). `K24`'s Shape B
-    gives one parser per pin format (`docs/arcs/parts/crypto-primitives-K24.md:138-146`),
+    gives one parser per pin format (`docs/arcs/parts/crypto-primitives-K24.md:155-165`),
     and [[decisions/decision-pin-digest]] `:164-166` puts the reader's
     parsers in a module that imports no hash. So E208 builds no hex parser.
     `lib/prelude/string` would be the wrong home: `prelude/*` is inside the

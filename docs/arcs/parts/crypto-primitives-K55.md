@@ -368,7 +368,7 @@ and `EphemeralSecret` on 2026-10-14 found no pin for either; the one `smart cons
      tag's last byte changed returns the mismatch. The tag compare reads all
      16 bytes (`lib/crypto/poly1305.chiral:232-239`), so V1's match is the
      tag reproduced byte for byte. Mutant M-1, counter 1 in place of 0 in the
-     block call both entries share, red V1. The pin rows read through `K24`'s
+     block call both entries share, red V1. M-2, the generator's slice read at bytes 32 to 63, red V1 (measured red at §2.8.2's tag, `docs/arcs/parts/crypto-primitives-K56.md:443`, §7 p14). The pin rows read through `K24`'s
      `pin-open` and pin reader under `pv-fixed`, as E205's do
      (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:135`), so V0 to
      V2 wait on `crypto-primitives/K24`, `blocked` on
@@ -400,9 +400,9 @@ and `EphemeralSecret` on 2026-10-14 found no pin for either; the one `smart cons
   the record and its inner record, `Src`, four generators, the receiver entry and two consumers. O8's
   head was 6 lines for one generator and one consumer. About 10 lines change in
   `lib/crypto/poly1305.chiral` where `K58` rewires it. The gate is a native judge
-  of about 250 lines over about 20 fixtures of about 15 lines each and eleven
+  of about 250 lines over about 20 fixtures of about 15 lines each and twelve
   mutants, sized by E242's judge, 253 lines over 13 fixture files and five
-  mutant compilers (`prog/gate-linear-record.chiral:23-26`). ⚑ 2026-10-14, DESIGN audit: this read 150 lines and eleven fixtures, sized by E214's gate.
+  mutant compilers (`prog/gate-linear-record.chiral:23-26`). ⚑ 2026-10-14, DESIGN audit: this read 150 lines and eleven fixtures, sized by E214's gate. ⚑ 2026-10-14: the mutants were eleven until M-2 joined check 8 (`docs/arcs/parts/crypto-primitives-K56.md:509`).
 - **Rows this run would add, and did not:**
   - a GAP-29 note: a def whose own domain names a concrete index, with a body
     that calls only generic defs, lowers when passed as a callback argument and

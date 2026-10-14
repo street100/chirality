@@ -402,8 +402,8 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - level:    arc
 - about:    `lib/crypto/poly1305.chiral:130-133`, `crypto-primitives/K56`, `K54`
 - claim:    The tag of the built Poly1305 is computed with no secret-dependent branch.
-- measured: **2026-10-04, K56 design.** The final reduction picks between the reduced and unreduced limbs with `(case (<i g4 67108864) ...)` at `:130`, a branch on a value derived from the key and message, the hazard RFC8439:1450-1466 names. It stays a named limit until the constant-time primitive `K54` lands last in the arc (`records/author-calls.md:672`); the K56 design measured that a masked select passes every vector, law and mutant of the planned gate, so the rewrite lands under that gate unchanged.
+- measured: **2026-10-04, K56 design.** The final reduction picks between the reduced and unreduced limbs with `(case (<i g4 67108864) ...)` at `:130`, a branch on a value derived from the key and message, the hazard RFC8439:1450-1466 names. It stays a named limit until the constant-time primitive `K54` lands last in the arc (`records/author-calls.md:672`); the K56 design measured that a masked select passes every vector, law and mutant of the planned gate, so the rewrite lands under that gate unchanged. **2026-10-14, K56 revisit (`106ec37`).** The masked select, run natively on the live module (`2e20161`), is green on all 26 rows; the rows that convict a boundary fault in any rewrite are A.3 #5 and f-final(p) = 0 (`docs/arcs/parts/crypto-primitives-K56.md:416`, `:434`, `:455`).
 - evidence: `lib/crypto/poly1305.chiral:130-133`; `docs/arcs/parts/crypto-primitives-K56.md` §2, §5; `.planning/sources/RFC8439.txt:1450-1466`.
-- checked:  2026-10-04
+- checked:  2026-10-14
 - owner:    none
 - from:     none

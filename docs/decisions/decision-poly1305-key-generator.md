@@ -33,7 +33,7 @@ No generator turns a duplex squeeze into a Poly1305 key: the MAC's accepted set
 holds no squeeze-class key. `otk-squeeze` is absent from `K55`'s generators of a
 MAC key (`docs/arcs/parts/crypto-primitives-K55.md:238`), and `s-prf`, which the
 MAC takes, loses its squeeze member (`:244`). The one Poly1305 key the tree
-makes is ChaCha20's counter-0 block inside `K58`.
+makes is ChaCha20's counter-0 block inside `K58`. ⚑ 2026-10-14: `K55`'s revisit (CP-42, E246) went further: `s-prf` holds the derivation alone (`:244`), and the MAC takes `s-chacha0` alone (`:245`).
 
 ## The ground it stands on
 
@@ -84,10 +84,10 @@ which reads `unreviewed`, and lean on it.
 
 | test | (a) no squeeze | (b) squeeze allowed |
 |---|---|---|
-| P1, `PRINCIPLES.md:23-32` | expressible; the design holds under both (`K55.md:276`) | expressible |
+| P1, `PRINCIPLES.md:23-32` | expressible; the design holds under both (`K55.md:276`). ⚑ 2026-10-14: `:276` read so before `K55`'s revisit; Q2 there now resolves by this note | expressible |
 | P2, `PRINCIPLES.md:51-64` | no cost difference in the type | no cost difference in the type |
 | P3, `PRINCIPLES.md:76-83` | no port moves | no port moves |
-| P4, `PRINCIPLES.md:123-132` | the squeeze leaves `s-prf`; the derivation still shares it, left open below | a squeeze key and a ChaCha20 key share `s-prf` (`K55.md:244`), so the wrong key at the pair's site type-checks |
+| P4, `PRINCIPLES.md:123-132` | the squeeze leaves `s-prf`; the derivation still shares it, left open below | a squeeze key and a ChaCha20 key share `s-prf` (`K55.md:244`), so the wrong key at the pair's site type-checks. ⚑ 2026-10-14: `:244` read so before `K55`'s revisit; ChaCha20's key is `s-chacha0` now (`K55.md:243`) |
 | P5, `PRINCIPLES.md:191-197` | two writers at the end-to-end site | one writer for both checks; P5 removes it only where a requirement names an independence rung, and none does; `K58`'s *"none of Keccak's"* removes it |
 | own-web condition 4, `docs/goals/own-web.md:46-47` | holds | adds nothing; see below |
 | password-manager condition 2, `docs/goals/password-manager.md:71-73` | the vault seal is `K19` or `K26`, the duplex; untouched | untouched |
@@ -119,13 +119,13 @@ tree uses it.
 
 ## What this does not decide
 
-- **Whether the drawn key and the derivation reach the MAC.** `K55`'s rule 3 lets
-  the MAC take `s-drawn` or `s-prf` (`K55.md:245`), and `s-prf` holds the
+- **Whether the drawn key and the derivation reach the MAC.** `K55`'s rule 3 let
+  the MAC take `s-drawn` or `s-prf` (the pre-revisit text, quoted at `K55.md:245`), and `s-prf` holds the
   derivation, a SHAKE256 call. No site in `:696`'s table carries a bare
   Poly1305 tag, and the one caller takes `otk-chacha0`. Whether the MAC's
   accepted set narrows to that one generator is `K55`'s revisit to answer, owed
   already by `:704`. `otk-draw` stays in the set for pads, KC31's masks and
-  `K59`'s coefficients.
+  `K59`'s coefficients. ⚑ 2026-10-14: answered at `K55`'s rule 3 as revised (CP-42, E246): the MAC takes `s-chacha0` alone (`docs/arcs/parts/crypto-primitives-K55.md:245`), and the pad XOR takes all four classes (`:246`).
 - **How far the pair's independence reaches.** The parcel's key comes from a KDF
   over a link secret, *"riding whichever hash is chosen"*
   (`.planning/REACH-MODEL.md:520`), which is E216's SHAKE256. So the end-to-end
@@ -138,14 +138,14 @@ tree uses it.
   only. Whether `K55` keeps a squeeze-class generator that the MAC refuses and
   the pad XOR takes (`K55.md:246`) is `K55`'s revisit, read against `:639`'s
   masked window (`docs/arcs/crypto-primitives-arc.md:905`; `key-custody/KC89`,
-  `records/author-calls.md:662`).
+  `records/author-calls.md:662`). ⚑ 2026-10-14: answered at `K55`'s rule 1 as revised: no squeeze generator (`docs/arcs/parts/crypto-primitives-K55.md:238`), and whether the masked window's mask is a pad is `key-custody/KC89`'s design.
 
 ## Gates and residues
 
 - `K55`: Q2 at `docs/arcs/parts/crypto-primitives-K55.md:276` resolves; the
   bullet at `:138-139`, the entry at `:238` and the squeeze in `s-prf` at `:244`
   drop from the MAC's classes at its revisit, the pad side left to the same
-  revisit.
+  revisit. ⚑ 2026-10-14: done at that revisit (CP-42, E246); each of `:139`, `:238` and `:245` now carries its old reading under a ⚑, and the MAC takes `s-chacha0` alone.
 - `K57`: ChaCha20's counter-0 block stays the only PRF generator of a Poly1305
   key, so PRB-115's wrap to block 0 (`docs/arcs/crypto-primitives-arc.md:1222`)
   stays load-bearing for `K58`.

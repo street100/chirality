@@ -482,7 +482,7 @@ or on a document that hands the call to this SPEC.
 ## 5. Residue and links
 
 **Deliberately unbuilt, with the home that owns it.**
-- The pin digest row: `crypto-primitives/K24`, on `records/author-calls.md:700`.
+- The pin digest row: E248 (from `crypto-primitives/K24`), and through it E245 and E247. ⚑ 2026-10-14: this read *"`crypto-primitives/K24`, on `records/author-calls.md:700`"*; `:700` is dissolved into `docs/decisions/decision-pin-digest.md`, and K24 minted as E248 (`0e58ae1`) on `Bits 32`.
 - One-use coefficients: `crypto-primitives/K55`, on `:704`. The draw is E215.
 - The share's split brand: E214, whose lowering waits on GAP-29
   (`records/lenses/gaps.md:397`). E221 carries a run-time check meanwhile.

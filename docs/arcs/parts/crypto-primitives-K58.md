@@ -255,7 +255,7 @@ carry in their type, so under the rewire each has no spelling.
 | `pl-otk`'s two mutants, counter 1 and bytes past 32 | `K56`'s mutant group (`K56.md:231`), convicted by A.4. Under the rewire the counter-0 block is `otk-chacha0`'s, and `K55`'s gate check 9 runs the counter-1 mutant on it (`docs/arcs/parts/crypto-primitives-K55.md` §6) | designed |
 | the key and nonce typed at 32 and 12 bytes | `K57` Shape A part 1 (`K57.md:240-247`); RFC8439:1210, `:1218` | designed, `:708` ruled (a); unbuilt, since the PRB-115 fix checks lengths at run time |
 | moving `aead-seal` and `aead-open` onto the record and the types | this row, `records/author-calls.md:714` | ruled (a) 2026-10-06; lands after `K55` and `K57` |
-| the vectors read in place from the pin | `K24` Shape B, whose Q9 hands RFC 8439's vectors to `K56` to `K58` (`docs/arcs/parts/crypto-primitives-K24.md:193`) | `status: blocked` on `records/author-calls.md:700` |
+| the vectors read in place from the pin | `K24` Shape B, whose Q9 hands RFC 8439's vectors to `K56` to `K58` (`docs/arcs/parts/crypto-primitives-K24.md:213`) | `status: blocked` on `records/author-calls.md:700` |
 | the native judge floor, raw `.chiral` plus `.port` | `E208`; `records/author-calls.md:698` | minted; ruled |
 | new gates written in chirality | `records/author-calls.md:546` | ruled |
 | the nonce as a linear token from a counter cell | `K30` Shape C (`docs/arcs/parts/crypto-primitives-K30.md:161-180`); its site table (`:264-269`) has no row for this AEAD, the CP-32 drift its cell names | designed, blocked on `:682`, `:683` |
@@ -445,7 +445,7 @@ sibling's, and whether the AEAD's entry itself refuses an over-long message.
        seal calls it in place of `poly1305-mac (pl-otk …)`; the open reaches
        the MAC only inside `otk-chacha0-open` (A3). Which module
        holds the record, and so whether the AEAD's two defs sit beside it, is
-       K55's SPEC's (Shape B);
+       K55's SPEC's (Shape B). ⚑ 2026-10-14: this item holds under E246's rule 2 (`docs/arcs/parts/crypto-primitives-K55.md:239`), as that design's audit owes it (`docs/arcs/parts/crypto-primitives-K55.md:537-538`): only the seal calls the MAC consumer, and the open hands `otk-chacha0-open` its inputs;
      - A3: `otk-chacha0-open` takes the received nonce, the MAC input and the
        received tag and returns the verdict, with the key spent inside it
        (K55's rule 2, as its DESIGN audit amended it on 2026-10-14). The
@@ -534,7 +534,7 @@ sibling's, and whether the AEAD's entry itself refuses an over-long message.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Which vectors, and how they are read | RESOLVED: §2.8.2 and A.5, each opened at its nonce, read in place from `RFC8439`. ⚑ 2026-10-14: read *"seal and open each"* until the seal stopped naming a nonce (Q20) | `K24` Shape B and Q9 (`docs/arcs/parts/crypto-primitives-K24.md:193`). ⚑ 2026-10-14: `:700` is dissolved into `docs/decisions/decision-pin-digest.md`, and `K24`'s DESIGN audit is blocked on `records/author-calls.md:734` (`af54845`), so P1, V1 and V2 wait on `K24` and the four mutants red at V2 alone wait with them |
+| 1 | Which vectors, and how they are read | RESOLVED: §2.8.2 and A.5, each opened at its nonce, read in place from `RFC8439`. ⚑ 2026-10-14: read *"seal and open each"* until the seal stopped naming a nonce (Q20) | `K24` Shape B and Q9 (`docs/arcs/parts/crypto-primitives-K24.md:213`). ⚑ 2026-10-14: `:700` is dissolved into `docs/decisions/decision-pin-digest.md`, and `K24`'s DESIGN audit is blocked on `records/author-calls.md:734` (`af54845`), so P1, V1 and V2 wait on `K24` and the four mutants red at V2 alone wait with them |
 | 2 | The mutant set | RESOLVED: the ten in §4 Shape A part 3, each with its convicting row; the dropped length guard recorded as a survivor | Measured in §2. Requirement 3 (`docs/arcs/crypto-primitives-arc.md:107`) records a mutant no check convicts as a finding. `pl-otk`'s two mutants stay in `K56`'s group (`K56.md:231`), where A.4 convicts them, and are not duplicated |
 | 3 | The compare over 8 bytes surviving G6 | RESOLVED: the gate holds a flip of the tag's last byte | RFC8439:1483-1484 forbids truncation. The row is r5, measured |
 | 4 | The length guard at `:236` | RESOLVED: kept, named as the one survivor, and the slice it prevents reported | `sl.prog`: `bslice` at start −1 returns 16 bytes from a 15-byte buffer. The prelude's range behaviour is not this row's: `records/author-calls.md:97` rules a trap at `nb-bslice`, which covers `i < 0` (`docs/arcs/parts/diagnostics-L5.md:602`) and would convict m10 by r7 once built. The lens row is owed (§6) |
@@ -602,7 +602,7 @@ module are outside this run's surface):
   `poly1305.chiral:209-216`"*. Shape A changes no line there, and `K57`'s own
   costs (`:263-265`) count the three caller edits. Added by the DESIGN audit.
   ⚑ 2026-10-14: under `records/author-calls.md:714` Q5's sentence holds, and
-  `K57`'s costs still count the three caller edits that part 5 now makes.
+  `K57`'s costs (`docs/arcs/parts/crypto-primitives-K57.md:264`) give the three caller edits to this row's part 5 under `:714`.
 - `K55` Q9 (`docs/arcs/parts/crypto-primitives-K55.md:283`) defers the
   rewiring to this row, and Q10 here defers it back (FLAG). Added by the DESIGN
   audit. ⚑ 2026-10-14: closed. `:714` ruled, `K55` Q9 now reads
