@@ -1,0 +1,7 @@
+id: GHCCLASSES
+url: https://raw.githubusercontent.com/ghc/ghc/master/libraries/ghc-internal/src/GHC/Internal/Classes.hs
+origin: raw
+pinned: 2026-10-14
+sha256: 84463d75f0103d401633d539e77cb907e88e4b5f3f282b0cbfd94f31c2d8dcee
+lines: 1601
+bytes: 77780

@@ -1,0 +1,7 @@
+id: RUSTCMP
+url: https://raw.githubusercontent.com/rust-lang/rust/master/library/core/src/cmp.rs
+origin: raw
+pinned: 2026-10-14
+sha256: 437c8518b75c076da2437f913d95a07ff8c2bbfe8ae1dcce2571db1dcb9e7980
+lines: 2624
+bytes: 85845

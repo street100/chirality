@@ -1,0 +1,7 @@
+id: GHCTYPESORD
+url: https://raw.githubusercontent.com/ghc/ghc/master/libraries/ghc-internal/src/GHC/Internal/Types.hs
+origin: raw
+pinned: 2026-10-14
+sha256: 0e19eb40a1ceb55eea68ebbf033fff73e5d9d8b9c3c8d56aa04b1b74a341512c
+lines: 4058
+bytes: 338394
