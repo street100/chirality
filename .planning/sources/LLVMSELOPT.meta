@@ -1,0 +1,7 @@
+id: LLVMSELOPT
+url: https://raw.githubusercontent.com/llvm/llvm-project/main/llvm/lib/CodeGen/SelectOptimize.cpp
+origin: raw
+pinned: 2026-10-14
+sha256: f65d37b04a0f1cfac7be1a79e147d545839f4053ab5a93870b4ece6b27ad2e1e
+lines: 1469
+bytes: 60138

@@ -1,0 +1,3621 @@
+B INSEC /R EL: Efficient Relational Symbolic
+Execution for Constant-Time at Binary-Level
+Lesly-Ann Daniel∗ , Sébastien Bardin∗ , Tamara Rezk†
+∗ CEA, List, Université Paris-Saclay, France
+† INRIA Sophia-Antipolis, INDES Project, France
+
+arXiv:1912.08788v2 [cs.CR] 11 Jul 2020
+
+lesly-ann.daniel@cea.fr, sebastien.bardin@cea.fr, tamara.rezk@inria.fr
+
+Abstract—The constant-time programming discipline (CT) is
+an efficient countermeasure against timing side-channel attacks,
+requiring the control flow and the memory accesses to be
+independent from the secrets. Yet, writing CT code is challenging
+as it demands to reason about pairs of execution traces (2hypersafety property) and it is generally not preserved by the
+compiler, requiring binary-level analysis. Unfortunately, current
+verification tools for CT either reason at higher level (C or
+LLVM), or sacrifice bug-finding or bounded-verification, or do
+not scale. We tackle the problem of designing an efficient
+binary-level verification tool for CT providing both bug-finding
+and bounded-verification. The technique builds on relational
+symbolic execution enhanced with new optimizations dedicated
+to information flow and binary-level analysis, yielding a dramatic
+improvement over prior work based on symbolic execution. We
+implement a prototype, B INSEC /R EL, and perform extensive
+experiments on a set of 338 cryptographic implementations,
+demonstrating the benefits of our approach in both bug-finding
+and bounded-verification. Using B INSEC /R EL, we also automate
+a previous manual study of CT preservation by compilers.
+Interestingly, we discovered that gcc -O0 and backend passes
+of clang introduce violations of CT in implementations that
+were previously deemed secure by a state-of-the-art CT verification tool operating at LLVM level, showing the importance of
+reasoning at binary-level.
+
+I. I NTRODUCTION
+Timing channels occur when timing variations in a sequence
+of events depends on secret data. They can be exploited by
+an attacker to recover secret information such as plaintext
+data or secret keys. Timing attacks, unlike other side-channel
+attacks (e.g based on power-analysis, electromagnetic radiation
+or acoustic emanations) do not require special equipment and
+can be performed remotely [1], [2]. First timing attacks exploited secret-dependent control flow with measurable timing
+differences to recover secret keys [3] from cryptosystems. With
+the increase of shared architectures (e.g. infrastructure as a
+service) arise more powerful attacks where an attacker can
+monitor the cache of the victim and recover information on
+secret-dependent memory accesses [4]–[6].
+Therefore, it is of paramount importance to implement
+adequate countermeasures to protect cryptographic implementations from these attacks. Simple countermeasures consisting
+in adding noise or dummy computations can reduce timing
+variations and make attacks more complex. Yet, these miti-
+
+gations eventually become vulnerable to new generations of
+attacks and provide only pseudo security [7].
+The constant-time programming discipline (CT) [8],
+a.k.a. constant-time policy, is a software-based countermeasure
+to timing attacks which requires the control flow and the
+memory accesses of the program to be independent from the
+secret input1 . Constant-time has been proven to protect against
+cache-based timing attacks [8], making it the most effective
+countermeasure against timing attacks, already widely used
+to secure cryptographic implementations (e.g. BearSSL [9],
+NaCL [10], HACL* [11], etc).
+Problem. Writing constant-time code is complex as it requires
+low-level operations deviating from traditional programming
+behaviors. Moreover, this effort is brittle as it is generally
+not preserved by compilers [12], [13]. For example, reasoning
+about CT requires to know whether the code c=(x<y)-1
+will be compiled to branchless code, but this depends on
+the compiler version and optimization [12]. As shown in
+the attack on a “constant-time” implementation of elliptic
+curve Curve25519 [13], writing constant-time code is error
+prone [7], [12], [13].
+Several CT-analysis tools have been proposed to analyze
+source code [14], [15], or LLVM code [16], [17], but leave
+the gap opened for violations introduced in the executable code
+either by the compiler [12] or by closed-source libraries [13].
+Binary-level tools for CT using dynamic aproaches [18]–
+[21] can find bugs but miss vulnerabilities in unexplored
+portions of the code, making them incomplete; while static
+approaches [22]–[24] cannot report precise counterexamples
+– making them of minor interest when the implementation
+cannot be proven secure. Aside from a posteriori analysis,
+correct-by-design approaches [11], [25]–[27] require to reimplement cryptographic primitives from scratch, and OS-based
+countermeasures [28]–[31] incur runtime overhead and require
+specific OS- or hardware-support.
+Challenges. Two main challenges arise in the verification of
+constant-time:
+• First, common verification methods do not directly apply
+because information flow properties like CT are not
+1 Some versions of CT also require that the size of operands of variable-time
+instructions (e.g. integer division) is independent from secrets.
+
+regular safety properties but 2-hypersafety properties [32]
+(i.e. relating two execution traces), and their standard
+reduction to safety on a transformed program, selfcomposition [33], is inefficient [34];
+• Second, it is notoriously difficult to adapt formal methods
+to binary-level because of the lack of structure information (data & control) and the explicit representation of
+the memory as a single large array of bytes [35], [36].
+A technique that scales well on binary code and that naturally
+comes into play for bug-finding and bounded-verification is
+symbolic execution (SE) [37], [38]. While it has proven very
+successful for standard safety properties [39], its direct adaptation to CT and other 2-hypersafety properties through (variants
+of) self-composition suffers from a scalability issue [40]–[42].
+Some recent approaches achieve better scaling, but at the cost
+of sacrificing either bounded-verification [20], [43] (underapproximation) or bug-finding [17] (over-approximations).
+The idea of analyzing pairs of executions for the verification of 2-hypersafety is not new (e.g. relational Hoare
+logic [44], self-composition [33], product programs [45],
+multiple facets [46], [47]). In the context of symbolic execution, it has first been coined as ShadowSE [48] for backto-back testing, and later as relational symbolic execution
+(RelSE) [49]. However, a direct adaptation of this technique
+does not scale in the context of binary-level analysis because
+of the representation of the memory as a single large array
+which prevents sharing between executions, sending a high
+number of queries to the constraint solver which could have
+been simplified beforehand with a better information flow
+tracking.
+Proposal. We tackle the problem of designing an efficient
+symbolic verification tool for constant-time at binary-level
+that leverages the full power of symbolic execution without
+sacrificing correct bug-finding nor bounded-verification. We
+present B INSEC /R EL, the first efficient binary-level automatic
+tool for bug-finding and bounded-verification of constant-time
+at binary-level. It is compiler-agnostic, targets x86 and ARM
+architectures and does not require source code.
+The technique is based on relational symbolic execution [48], [49]. It models two execution traces following
+the same path in the same symbolic execution instance and
+maximizes sharing between them. We show via experiments
+(Section VII-B) that RelSE (and ShadowSE) alone does not
+scale at binary-level to analyze CT on real cryptographic
+implementations.
+Our key technical insights are (1) to use this sharing to
+track secret-dependencies and reduce the number of queries
+sent to the solver, and (2) to complement it with dedicated
+optimizations offering a fine-grained information flow tracking
+in the memory for efficient binary analysis.
+B INSEC /R EL can analyze about 23 million instructions in
+98 min, (i.e. 3860 instructions per second), outperforming
+similar state of the art binary-level verification tools based on
+symbolic execution [20], [43] (cf. Table VIII, page 13), while
+being still correct and complete for CT.
+
+Contributions. Our contributions are the following:
+• We design dedicated optimizations for information flow
+analysis at binary-level. First, we complement relational
+symbolic execution with a new on-the-fly simplification
+for binary-level analysis, to track secret-dependencies and
+maximize sharing in the memory (Section V-A1). Second,
+we design new simplifications for information flow analysis: untainting (Section V-A2) and fault-packing (Section V-A3). Moreover, we formally prove that our analysis
+is correct for bug-finding and bounded-verification of CT
+(Section V-B).
+• We propose a verification tool named B INSEC /R EL for
+CT analysis (Section VI). Extensive experimental evaluation (338 samples) against standard approaches based on
+self-composition and RelSE (Section VII-B) shows that
+it can find bugs in real-world cryptographic implementations much faster than these techniques (×700 speedup)
+and can achieve bounded-verification when they timeout,
+with performances close to standard SE (×1.8 overhead).
+• In order to prove the effectiveness of B INSEC /R EL , we
+perform an extensive analysis of CT at binary-level. In
+particular, we analyze 296 cryptographic implementations
+previously verified at a higher-level (incl. codes from
+HACL* [11], BearSSL [9], NaCL [10]), we replay known
+bugs in 42 samples (incl. Lucky13 [50]) and automatically generate counterexamples (Section VII-A).
+• Simon et al. [12] have demonstrated that clang’s optimizations break constant-timeness of code. We extend
+this work in four directions – from 192 in [12] to
+408 configurations (Section VII-A): (1) we automatically
+analyze the code that was manually checked in [12],
+(2) we add new implementations, (3) we add the gcc
+compiler and a more recent version of clang, (4) we
+add ARM binaries. Interestingly, we discovered that gcc
+-O0 and backend passes of clang with -O3 -m32
+-march=i386 introduce violations of CT that cannot
+be detected by LLVM verification tools like ct-verif [16].
+Our technique is shown to be highly efficient on bug-finding
+and bounded-verification compared to alternative approaches,
+paving the way to a systematic binary-level analysis of CT on
+cryptographic implementations, while our experiments demonstrate the importance of developing CT-verification tools reasoning at binary-level. Besides CT, the technique can be
+readily adapted to other hyperproperties of interest in security
+(e.g., cache-side channels, secret-erasure), as long as they are
+restricted to pairs of traces following the same path.
+II. BACKGROUND
+In this section, we present the basics of contant-time and
+symbolic execution. Small examples of CT and standard
+adaptations of symbolic execution are presented in Section III,
+while a formal definition of CT is given in Section IV.
+A. Constant-Time
+Information flow policies regulate the transfer of information between public and secret domains. To reason about infor-
+
+mation flow, we partition the program input into two disjoint
+sets: low (i.e. public) and high (i.e. secret). Typical information
+flow properties require that the observable output of a program
+does not depend on the high input (non-interference). CT is a
+special case requiring both the program control flow and the
+memory accesses to be independent from high input.
+Contrary to a standard safety property which states that
+nothing bad can happen along one execution trace, information
+flow properties relate two execution traces – they are 2hypersafety properties [32]. Unfortunately, the vast majority of symbolic execution tools [37], [51]–[55] is designed
+for safety verification and cannot directly be applied to 2hypersafety properties. In principle, 2-hypersafety properties
+can be reduced to standard safety properties of a self-composed
+program [33] but this reduction alone does not scale [34].
+B. Symbolic Execution
+Symbolic Execution (SE) [37], [38], [56] consists in executing a program on symbolic inputs instead of concrete
+input values. Variables and expressions of the program are
+represented as terms over symbolic inputs and the current path
+is modeled by a path predicate (a logical formula), which is
+the conjunction of conditional expressions encountered along
+the execution.
+SE is built upon two main steps. (1) Path search: at
+each conditional statement the symbolic execution forks, the
+expression of the condition is added to the first branch and
+its negation to the second branch, then the symbolic execution
+continues along satisfiable branches; (2) Constraint solving:
+the path predicate can be solved with an off-the-shelf automated constraint solver, typically SMT [57], to generate a
+concrete input exercising the path.
+Combining these two steps, SE can explore many different
+program paths and generate test inputs exercising these paths.
+It can also check local assertions in order to find bugs or
+perform bounded-verification (i.e., verification up to a certain
+depth). Dramatic progresses in program analysis and constraint
+solving over the last two decades have made SE a tool of
+choice for intensive testing [38], [39], vulnerability analysis [52], [58], [59] and other security-related analysis [60],
+[61].
+C. Binary-Level Symbolic Execution
+Low-level code operates on a set of registers and a single
+(large) untyped memory. During the execution, a call stack
+contains information about the active functions such as their
+arguments and local variables. A special register esp (stack
+pointer) indicates the top address of the call stack and local
+variables of a function can be referenced as offsets from the
+initial esp2 .
+Binary-level symbolic execution. Binary-level code analysis
+is notoriously more challenging than source code analysis [35],
+[36]. First, evaluation and assignments of source code variables become memory load and store operations, requiring
+2 esp is specific to x86, but this is generalizable, e.g. sp for ARMv7.
+
+to reason explicitely about the memory in a very precise
+way. Second, the high level control flow structure (e.g. for
+loops) is not preserved, and there are dynamic jumps to handle
+(e.g. instruction of the form jmp eax).
+Fortunately, it turns out that SE is less difficult to adapt
+from source code to binary code than other semantic analysis
+– due to both the efficiency of SMT solvers and concretization
+(i.e., simplifying a formula by constraining some variables
+to be equal to their observed runtime values). Hence, strong
+binary-level SE tools do exist and have yielded several highly
+promising case studies [37], [52]–[55], [61], [62].
+Logical notations. Binary-level SE relies on the theory of
+bitvectors and arrays, QF_ABV [63]. Values (e.g. registers,
+memory addresses, memory content) are modeled with fixedsize bitvectors [64]. We will use the type Bvm , where m is a
+constant number, to represent symbolic bitvector expressions.
+The memory is modeled with a logical array [65], [66] of type
+(Array Bv32 Bv8 ) (assuming a 32 bit architecture). A logical
+array is a function (Array I V) that maps each index i ∈ I
+to a value v ∈ V. Operations over arrays are:
+• select : (Array I V) × I → V takes an array a and an
+index i and returns the value v stored at index i in a,
+• store : (Array I V) × I × V → (Array I V) takes an
+array a, an index i, and a value v, and returns the array
+a in which i maps to v.
+These functions satisfy the following constraints for all
+a ∈ (Array I V), i ∈ I, j ∈ I, v ∈ V:
+• select (store a i v) i = v
+• i 6= j =⇒ select (store a i v) j = select a j
+III. M OTIVATING E XAMPLE
+Let us consider the toy program in Listing 1. The value of
+the conditional at line 3 and the memory access at line 4 are
+leaked. We say that a leak is insecure if it depends on the
+secret input. Conversely, a leak is secure if it does not depend
+on the secret input. CT holds for a program if there is no
+insecure leak.
+1
+2
+3
+4
+
+x := private_input();
+y := public_input();
+if y then return 0; // leak y = 0
+else return tab[x]; // leak x
+Listing 1: Toy program with one control-flow leak and
+one memory leak.
+
+Let us take two executions of this program with the same
+public input: (x, y) and (x0 , y 0 ) where y = y 0 . Intuitively, we
+can see that the leakages produced at line 3, y = 0 and y 0 = 0,
+are necessarily equal in both executions because y = y 0 ; hence
+this leak does not depend on the secret input and is secure.
+On the contrary, we can see that the leakages x and x0 at line
+4 can differ in both executions (e.g. take x := 0 and x0 := 1);
+hence this leak depends on the secret input and is insecure.
+The goal of an automatic analysis is to prove that the leak
+at line 3 is secure and to return concrete input showing that
+the leak at line 4 is insecure.
+
+Symbolic Execution & Self-Composition (SC). Symbolic
+execution can be adapted to the case of CT following the selfcomposition principle. Instead of self-composing the program,
+we rather self-compose the formula with a renamed version of
+itself plus a precondition stating that the low inputs are equal.
+Basically, this amounts to model two different executions
+following the same path and sharing the same low input in
+a single formula. At each conditional statement, exploration
+queries are sent to the solver to determine satisfiable branches
+– followed by both executions (similar to standard SE exploration). Moreover, additional insecurity queries specific to
+CT are sent before each conditional statement and memory
+access to determine if they depend on the secret or not – if an
+insecurity query is satisfiable then a CT violation is found.
+As an illustration, let us consider the program in Listing 1.
+First, we assign symbolic values to x and y and use symbolic
+execution to generate a formula of the program until the first
+conditional (line 3), resulting in the formula: x = β ∧ y =
+λ ∧ c = (λ > 0). Second, self-composition is applied on the
+formula with precondition λ = λ0 to constraint the low inputs
+to be equal in both executions. Finally, a postcondition c 6= c0
+asks whether the value of the conditional can differ, resulting
+in the following insecurity query:
+!
+x = β ∧ y = λ ∧ c = (λ > 0) ∧
+0
+λ=λ ∧
+∧ c 6= c0
+x0 = β 0 ∧ y 0 = λ0 ∧ c0 = (λ0 > 0)
+This formula is sent to a SMT-solver. If the solver returns
+UNSAT , meaning that the query is not satisfiable, then the
+conditional does not differ in both executions and thus is
+secure. Otherwise, it means that the outcome of the conditional
+depends on the secret and the solver will return a counterexample satisfying the insecurity query. Here, z3 answers that the
+query is UNSAT and we can conclude that the leak is secure.
+With the same method, the analysis finds that the leak at line 4
+is insecure, and returns two inputs (0,0) and (1,0), respectively
+leaking 0 and 1, as a counterexample showing the violation.
+Limits. Basic self-composition suffer from two weaknesses:
+• It generates lots of insecurity queries – at each conditional statement and memory access. Yet, in the previous
+example it is clear that the conditional does not depend
+on secrets and could be spared with better information
+flow tracking.
+1
+• The whole original formula is duplicated so the size of 2
+the self-composed formula is twice the size of the original 3
+formula. Yet, because the parts of the program that only 4
+depend on public inputs are equal in both executions, the 5
+self-composed formula contains redundancies that are not
+exploited.
+Relational Symbolic Execution (RelSE). We can improve SC
+by maximizing sharing between the pairs of executions [48],
+[49]. As previously, RelSE models two executions of a program P in the same symbolic execution instance, let us call
+them p and p0 . But in RelSE, variables of P are mapped to
+relational expressions which are either pairs of expressions
+or simple expressions. The variables that must be equal in p
+
+and p0 (typically, the low inputs) are represented as simple
+expressions while those that may be different are represented
+as pairs of expressions. First, this enables to share redundant
+parts of p and p0 , reducing the size of the self-composed
+formula. Second, variables mapping to simple expressions
+cannot depend on the secret input, allowing to easily spare
+some insecurity queries.
+As an example, let us perform RelSE of the toy program
+in Listing 1. Variable x is assigned a pair of expressions
+hβ | β 0 i and y is assigned a simple expression hλi. Note that
+the precondition that public variables are equal is now implicit
+since we use the same symbolic variable in both executions. At
+line 3, the conditional expression is evaluated to c = hλ > 0i
+and we need to check that the leakage of c is secure. Since c
+maps to a simple expression, we know by definition that it does
+not depend on the secret, hence we can spare the insecurity
+query.
+RelSE maximizes sharing between both executions and
+tracks secret-dependencies enabling to spare insecurity
+queries and reduce the size of the formula.
+Challenge of binary-level analysis. Recall that, in binarylevel SE, the memory is represented as a special variable of
+type (Array Bv32 Bv8 ). We cannot directly store relational
+expressions in it, so in order to store high inputs at the
+beginning of the execution, we have to duplicate it. In other
+words the memory is always duplicated. Consequently, every
+select operation will evaluate to a duplicated expression,
+preventing to spare queries in many situations.
+As an illustration, consider the compiled version of the
+previous program, given in Listing 2. The steps of RelSE on
+this program are given in Fig. 1. Note that when the secret
+input is stored in memory at line (1), the array representing the
+memory is duplicated. This propagates to the load expression
+in eax at line (3) and to the conditional expression at line (4).
+Intuitively, at line (4), eax should be equal to the simple expression hλi in which case we could spare the insecurity query
+like in the previous example. However, because dependencies
+cannot be tracked in the array representing the memory, eax
+evaluates to a pair of select expression and we have to send
+the insecurity query to the solver.
+@[ebp-8] := hβ | β 0 i; // store high input
+@[ebp-4] := hλi;
+// store low input
+eax := @[ebp-4];
+// assign hλi to eax
+ite eax ? l1 : l2 ; // leak hλi
+[...]
+Listing 2: Compiled version of the conditional in Listing 1,
+where x := hβ | β 0 i (resp. x := hλi) denotes that x is
+assigned a high (resp. low) input.
+Practical impact. We report in Table I the performances
+of CT-analysis on an implementation of elliptic curve
+Curve25519-donna [67]. Both SC and RelSE fail to prove the
+program secure in less than 1h. RelSE does reduce the number
+of queries w.r.t. SC, but it is not sufficient.
+
+(init)
+(1)
+(2)
+(3)
+(4)
+
+mem := hµ0 i and ebp := hebpi
+mem := hµ1 | µ01 i where µ1 , store(µ0 , ebp − 8, β)
+and µ01 , store(µ0 , ebp − 8, β 0 )
+0
+mem := hµ2 | µ2 i where µ2 , store(µ1 , ebp − 4, λ)
+and µ02 , store(µ01 , ebp − 4, λ)
+0
+eax := hα | α i where α , select(µ2 , ebp − 4)
+and α0 , select(µ02 , ebp − 4)
+0
+leak hα 6= 0 | α 6= 0i
+
+Figure 1: RelSE of program in Listing 2 where mem is the
+memory variable, ebp and eax are registers, µ0 , µ1 , µ01 , µ2 , µ02
+are symbolic array variables, and ebp, β, β 0 , λ, α, α0 are symbolic bitvector variables
+Version
+SC (e.g. [43])
+RelSE (e.g. [49])
+B INSEC /R EL
+
+#I
+11k
+13k
+10M
+
+#Q
+9051
+5486
+0
+
+T
+TO
+TO
+1166
+
+#I/s
+3
+4
+8576
+
+S
+
+3
+
+Table I: Performances of CT-analysis of donna compiled with
+gcc-5.4 -O0, in terms of number of explored unrolled
+instructions (#I), number of queries (#Q), execution time in
+seconds (T), instructions explored per second (#I/s), and status
+(S) set to secure (3) or timeout ( ) set to 3600s.
+
+Our solution. To mitigate this issue, we propose dedicated
+simplifications for binary-level relational symbolic execution
+that allow a precise tracking of secret-dependencies in the
+memory (details in Section V-A). In the particular example
+of Table I, our prototype B INSEC /R EL does prove that the code
+is secure in less than 20 minutes. Our simplifications simplify
+all the queries, resulting in a ×2000 speedup compared to
+standard RelSE and SC in terms of number of instructions
+treated per second.
+
+l ∈ Loc is the current location, and P.l returns the current
+instruction,
+• r : V ar → BVn is a register map that maps variables to
+their bitvector value,
+• m : BV32 → BV8 is the memory, mapping 32-bit
+addresses to bytes and is accessed by the operator @ (read
+in an expression and write in a left value).
+•
+
+The initial configuration is given by c0 , (l0 , r0 , m0 ) with l0
+the address of the entrypoint of the program, r0 an arbitrary
+register map, and m0 an arbitrary memory.
+Leakage model. The behavior of the program is modeled
+with an instrumented operational semantics taken from [69]
+in which each transition is labeled with an explicit notion of
+leakage. A transition from a configuration c to a configuration
+c0 produces a leakage t, denoted c →
+− c0 . Analogously, the
+t
+evaluation of an expression e in a configuration (l, r, m),
+denoted (l, r, m) e `t bv, produces a leakage t. The leakage
+of a multistep execution is the concatenation of leakages
+produced by individual steps. We use →
+− k with k a natural
+t
+number to denote k steps in the concrete semantics.
+An excerpt of the concrete semantics is given in Fig. 3
+where leakage by memory accesses occur during execution of
+load and store instructions and control flow leakages during
+execution of dynamic jumps and conditionals. The full set of
+rules is given in Appendix A1.
+
+LOAD
+
+(l, r, m) e `t bv
+(l, r, m) @ e `t·[bv] m bv
+
+D _ JUMP
+
+P.l = goto e
+
+(l, r, m) e `t bv
+l0 , to_loc(bv)
+0
+(l, r, m) −−−→
+(l , r, m)
+0
+t·[l ]
+
+IV. C ONCRETE S EMANTICS & FAULT M ODEL
+Dynamic Bitvectors Automatas (DBA) [68] is used by
+B INSEC[55] as an Intermediate Representation to model lowlevel programs and perform its analysis. The syntax of DBA
+programs is presented in Fig. 2.
+prog ::= ε | stmt prog
+lval ::= v | @ expr
+stmt ::= < l, inst >
+expr ::= v | bv | @ expr
+inst ::= lval := expr
+| u expr
+| ite expr? l1 :l2
+| expr b expr
+| goto expr | goto l
+u ::= ¬ | −
+| halt
+b ::= + | × | ≤ | . . .
+Figure 2: The syntax of DBA programs, where l, l1 , l2 are
+program locations, v is a variable and bv is a value.
+Let Inst denote the set of instructions and Loc the set of
+(program) locations. A program P : Loc → Inst is a map
+from locations to instructions. Values bv and variables v range
+n
+over the set of fixed-size bitvectors BVn := {0, 1} (set of nbit words). A concrete configuration is a tuple (l, r, m) where:
+
+T- ITE
+
+P.l = ite e ? l1 : l2
+(l, r, m) e `t bv
+(l, r, m) −−−→ (l1 , r, m)
+
+bv 6= 0
+
+t·[l1 ]
+
+P.l = @e := e0
+(l, r, m) e `t bv
+(l, r, m) e0 `t0 bv0
+STORE
+(l, r, m) −−
+−−−→ (l + 1, r, m[bv 7→ bv’])
+0
+t ·t·[bv]
+
+Figure 3: Concrete evaluation of DBA instructions and expressions (excerpt), where · is the concatenation of leakages and
+to_loc : BV32 → Loc converts a bitvector to a location.
+Secure program. Let Hv ⊆ V ar be the set of high (secret)
+variables and Lv := V ar \ Hv be the set of low (public)
+variables. Analogously, we define H@ ⊆ BV32 (resp. L@ :=
+BV32 \ H@ ) as the addresses containing high (resp. low) input
+in the initial memory.
+The low-equivalence relation over concrete configurations
+c and c0 , denoted c 'L c0 , is defined as the equality of
+low variables and low parts of the memory. Formally, two
+
+configurations c , (l, r, m) and c0 , (l0 , r0 , m0 ) are lowequivalent iff,
+∀v ∈ Lv . r v = r0 v
+∀a ∈ L@ . m a = m0 a
+Definition 1 (Constant-time up to k). A program is constanttime (CT) up to k iff for all low-equivalent initial configurations c0 and c00 , that evaluate in k steps to ck and c0k producing
+leakages t and t0 ,
+c0 'L c00
+
+k 0
+∧ c0 →
+− k ck ∧ c00 −
+→
+ck =⇒ t = t0
+0
+t
+
+V
+
+t
+
+V. B INARY- LEVEL R ELATIONAL S YMBOLIC E XECUTION
+Our symbolic execution relies on the QF_ABV [63] firstorder logic. We let β, β 0 , λ, ϕ, i, j range over the set of
+formulas Φ in the QF_ABV logic. A relational formula ϕ
+is either a QF_ABV formula hϕi or a pair hϕl | ϕr i of two
+QF_ABV formulas. We denote ϕ|l (resp. ϕ|r ), the projection
+on the left (resp. right) value of ϕ. If ϕ = hϕi, then ϕ|l and
+ϕ|r are both defined as ϕ. We let Φ be the set of relational
+formulas and Bvn be the set of relational symbolic bitvectors
+of size n.
+
+V
+
+V
+
+V
+
+V
+
+V
+
+Notice that a simple expression hϕi does not depend on
+secrets and can be leaked securely. Thus it spares an insecurity
+query to the solver. On the other hand, a duplicated expression
+hϕl | ϕr i may depend on secrets. Hence an insecurity query
+must be sent to the solver to ensure that the leak is secure.
+Detailed explanations of the symbolic evaluation rules follow:
+LOAD is the evaluation of a load expression. The rule returns
+a pair of logical select formulas from the pair of symbolic
+memories µ (the box in the hypotheses should be ignored
+for now, it will be explained in Section V-A). Note that the
+returned expression is always duplicated as the select must
+be performed in the left and right memories independently.
+D _ JUMP is the evaluation of a dynamic jump. The rule
+finds a concrete value l0 for the jump target, and updates
+the path predicate and the location. Note that this rule is
+nondeterministic as l0 can be any concrete value satisfying the
+constraint. In practice, we call the solver to enumerate jump
+targets up to a given bound and continue the execution along
+the valid targets (which jump to an executable section).
+ITE - TRUE is the evaluation of a conditional jump when
+the expression evaluates to true (the false case is analogous).
+The rule updates the path predicate and the next location
+accordingly.
+STORE is the evaluation of a store instruction. The rule
+evaluates the index and value of the store and updates the
+symbolic memories and the path predicate with a logical store
+operation.
+
+V
+
+V
+
+Symbolic configuration. Since we restrict our analysis to pairs
+of traces following the same path – which is sufficient for
+constant-time – the symbolic configuration only considers a
+single program location l ∈ Loc at any point of the execution.
+
+A symbolic configuration is of the form l, ρ, µ, π where:
+• l ∈ Loc is the current program point,
+• ρ : V ar → Φ is a symbolic register map, mapping
+variables from a set V ar to their symbolic representation
+as a relational formula in Φ,
+• µ : (Array Bv32 Bv8 ) × (Array Bv32 Bv8 ) is the
+symbolic memory – a pair of arrays of values in Bv8
+indexed by addresses in Bv32 ,
+• π ∈ Φ is the path predicate – a conjunction of conditional
+statements and assignments encountered along a path.
+V
+
+LOAD
+^
+
+
+ρ, µ e ` φ
+^
+
+V
+
+Symbolic evaluation of instructions, denoted s
+s0 where s
+0
+and s are symbolic configurations, is given in Figure 4 – the
+complete set of rules is given in Appendix
+A2. The evaluation
+
+of an expression in a state ρ, µ to a relational formula ϕ,
+is given by (l, ρ, µ) expr ` ϕ. A model M assigns concrete
+values to symbolic variables. The satisfiability of a formula π
+with a model M is denoted M  π. Whenever the model is
+not needed for our purposes, we leave it implicit and simply
+write  π for satisfiability. In the implementation, we use an
+SMT -solver to determine satisfiability of a formula.
+For the security evaluation of the symbolic leakage we
+define a function secLeak which verifies that a relational
+formula in the symbolic leakage does not differ in its right
+and left components,
+i.e. that the symbolic leakage is secure:
+
+
+true
+if ϕ = hϕi
+
+
+secLeak (ϕ)= true if ϕ = hϕl | ϕr i∧ 2 π ∧ (ϕl 6= ϕr
+
+
+f alse otherwise
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+^
+
+^
+
+^
+
+ϕ , hselect(µ|l , φ|l ) | select(µ|r , φ|r )i
+
+ρ, µ @e ` ϕ
+
+^
+
+^
+
+^
+
+^
+
+secLeak (φ)
+
+^
+
+D _ JUMP
+
+P.l = goto e
+M  π0
+
+
+ρ, µ e ` ϕ
+π 0 , π ∧ (ϕ|l = ϕ|r )
+l0 , M (ϕ|l )
+secLeak (ϕ)
+
+
+l0 , ρ, µ, π 0
+l, ρ, µ, π
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+ITE - TRUE
+
+P.l = ite e ? ltrue: lf alse
+l0 , ltrue
+ρ, µ e ` ϕ
+0
+π , π ∧ (true = ϕ|l = ϕ|r )
+ π0
+secLeak (ϕ)
+
+
+0
+0
+l, ρ, µ, π
+l , ρ, µ, π
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+STORE
+
+P.l = @e := e0
+
+
+l =l+1
+ρ, µ e ` ϕ
+ρ, µ e0 ` φ
+0
+µ , hstore(µ|l , ϕ|l , φ|l ) | store(µ|r , ϕ|r , φ|r )i
+0
+0
+0
+π , π ∧ µ|l = store(µ|l , ϕ|l , φ|l ) ∧ µ|r = store(µ|r , ϕ|r , φ|r )
+secLeak (ϕ)
+
+
+0
+l, ρ, µ, π
+l0 , ρ, µ , π 0
+^
+
+0
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+V
+
+Figure 4: Symbolic evaluation of DBA instructions and expressions (excerpt).
+
+Specification of high and low input. By default, the content
+of the memory and registers is low so we have to specify
+addresses that initially contain secret inputs. The addresses of
+high variables can be specified as offsets from the initial stack
+pointer esp. A pair hβ | β 0 i ∈ Bv8 of fresh symbolic variables
+is stored at each given offset h and modifies the symbolic configuration just as a store instruction @[esp + h] := hβ | β 0 i
+would. Similarly, offsets containing low inputs can be set to
+simple symbolic expressions hλi – although it is not necessary
+since the initial memory is equal in both executions.
+Bug-Finding. A vulnerability is found when the function
+secLeak (ϕ) evaluates to false. In this case, the insecurity
+query is satisfiable and there exists a model M such that
+M  π ∧ (ϕ|l 6= ϕ|r ). The model M assigns concrete
+values to variables that satisfy the insecurity query. Therefore
+it can be returned as a concrete counterexample which triggers
+the vulnerability, along with the current location l of the
+vulnerability.
+V
+
+V
+
+Lookup. The symbolic memory can be seen as the history
+of the successive store operations beginning with the initial
+memory µ0 . Therefore, a memory select can be resolved by
+going back up the history and comparing the index to load,
+with indexes previously stored. Our optimization consists in
+replacing selection in the memory (Figure 4, LOAD rule, boxed
+hypothesis) by a new function lookup : ((Array Bv32 Bv8 )×
+(Array Bv32 Bv8 )) × Bv32 → Bv8 which takes a relational
+memory and an index, and returns the relational value stored
+at that index. The lookup function can be lifted to relational
+indexes but for simplicity we only define it for simple indexes
+and assume that relational store operations happen to the same
+index in both sides – note that for constant-time analysis, this
+hypothesis holds. The function returns a relational bitvector
+formula, and is defined as follows:
+lookup (µ0 , i) = hselect(µ0|l , i) | select(µ0|r , i)i
+V
+
+V
+
+V
+
+lookup (µn , i) =
+
+
+hϕl i
+
+hϕ | ϕ i
+l
+r
+lookup (µn−1 , i)
+
+
+
+φ
+
+A. Optimizations for binary-level SE
+
+V
+
+V
+
+Relational symbolic execution does not scale in the context
+of binary-level analysis (see RelSE in Table V). In order
+to achieve better scalability, we enrich our analysis with
+an optimization, called on-the-fly-read-over-write (FlyRow in
+Table VI), based on read-over-write [66]. This optimization
+simplifies expressions and resolves load operations ahead of
+the solver, often avoiding to resort to the duplicated memory
+and allowing to spare insecurity queries. We also enrich our
+analysis with two further optimizations, called untainting and
+fault-packing (Unt and fp in Table VI), specifically targeting
+SE for information flow analysis.
+1) On-the-Fly Read-Over-Write: Solver calls are the main
+bottleneck of symbolic execution, and reasoning about store
+and select operations in arrays is particularly challenging [66].
+Read-over-write (Row) [66] is a simplification for the theory
+of arrays that efficiently resolves select operations. This
+simplification is particularly efficient in the context of binarylevel analysis because the memory is represented as an array
+and formulas contain many store and select operations.
+The standard read-over-write optimization [66] has been
+implemented as a solver-pre-processing, simplifying a formula
+before sending it to the solver. While it has proven to be
+very efficient to simplify individual formulas of a single
+execution [66], we show in Section VII-B that it does not scale
+in the context of relational reasoning, where formulas model
+two executions and a lot of queries are sent to the solver.
+Thereby, we introduce on-the-fly read-over-write (FlyRow)
+to track secret-dependencies in the memory and spare insecurity queries in the context of information flow analysis.
+By keeping track of relational store expressions along the
+symbolic execution, it can resolve select operations – often
+avoiding to resort to the duplicated memory – and drastically
+reduces the number of queries sent to the solver, improving
+the performances of the analysis.
+
+V
+
+if eq # (i, j) ∧ eq # (ϕl , ϕr )
+if eq # (i, j) ∧ ¬eq # (ϕl , ϕr )
+if ¬eq # (i, j)
+if eq # (i, j) = ⊥
+
+where
+V
+
+V
+
+V
+
+µn , hstore(µn−1 |l , j, ϕl ) | store(µn−1 |r , j, ϕr )i
+
+V
+V
+
+V
+
+φ , hselect(µn|l , i) | select(µn|r , i)i
+where eq # (i, j) is a comparison function relying on syntactic
+term equality, which returns true (resp. false) only if i and j
+are equal (resp. different) in any interpretation. If the terms
+are not comparable, it is undefined, denoted ⊥.
+Example 1 (Lookup). Let us consider the memory:
+V
+
+µ =
+
+ebp − 8 hβ | β 0 i
+
+ebp − 4 hλi
+
+esp hebpi
+
+[]
+
+V
+
+A call to lookup (µ, ebp − 4) returns λ.
+• A call to lookup (µ, ebp − 8) first compares the indexes
+[ebp−4] and [ebp−8]. Because it can determine that these
+indexes are syntactically distinct, the function moves to
+the second element, determines the syntactic equality of
+indexes and returns hβ | β 0 i.
+• A call to lookup (µ, esp) tries to compare the indexes
+[ebp−4] and [esp]. Without further information, the equality or disequality of ebp and esp cannot be determined,
+therefore the lookup is aborted and the select operation
+cannot be simplified.
+•
+
+V
+
+V
+
+Term rewriting. To improve the conclusiveness of this syntactic comparison, the terms are assumed to be in normalized
+form β + o where β is a base (i.e. an expression on symbolic
+variables) and o is a constant offset. In order to apply FlyRow,
+we normalize all the formulas created during the symbolic
+execution (details of our normalization function are ommited
+for space reasons). The comparison of two terms β + o and
+β 0 + o0 in normalized form can be efficiently computed as
+
+V
+
+V
+
+untaint(ρ, µ, hvl | vr i) = (ρ[vr \vl ], µ[vr \vl ])
+
+untaint(ρ, µ, h¬tl | ¬tr i)
+
+
+
+
+
+untaint(ρ, µ, h−tl | − tr i)
+
+
+untaint(ρ, µ, htl + k | tr + ki) = untaint(ρ, µ, htl | tr i)
+
+
+untaint(ρ, µ, htl − k | tr − ki)
+
+
+
+
+untaint(ρ, µ, htl :: k | tr :: ki)
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+Figure 5: Untainting rules where vl , vr are bitvector variables
+and tl , tr , k are arbitrary bitvector terms, and f [vr \vl ] indicates that the variable vr is substituted with vl in f .
+follows: if the bases β and β 0 are syntactically equal, then
+return o = o0 , otherwise the terms are not comparable.
+In order to increase the conclusiveness of FlyRow, we also
+need variable inlining. However, inlining all variables is not
+a viable option as it would lead to an exponential term size
+growth. Instead, we define a canonical form v + o where v
+is a bitvector variable, and o is a constant bitvector offset,
+and we only inline formulas that are in canonical form. It
+enables rewriting of most of the memory accesses on the stack
+which are of the form ebp + bv while avoiding term-size
+explosion.
+2) Untainting: After the evaluation of a rule with the predicate secLeak for a duplicated expression hϕl | ϕr i, we know
+that the equality ϕl = ϕr holds in the current configuration.
+From this equality, we can deduce useful information about
+variables that must be equal in both executions. We can then
+propagate this information to the register map and memory in
+order to spare subsequent insecurity queries concerning these
+variables. For instance, consider the leak of the duplicated
+expression hvl + 1 | vr + 1i, where vl and vr are symbolic
+variables. If the leak is secure, we can deduce that vl = vr and
+replace all occurrences of vr by vl in the rest of the symbolic
+execution.
+We define a function untaint (ρ, µ, ϕ) that takes a register
+map ρ, a memory µ, and a duplicated expression ϕ; it applies
+the rules defined in Fig. 5 which deduce variable equalities
+from ϕ, propagate them in ρ and µ, and return a pair of updated
+0
+register map and memory (ρ0 , µ ). Intuitively, if the equality
+of variables vl and vr can be deduced from secLeak (ϕ),
+the untaint function replaces occurences of vr by vl in
+the memory and the register map. As a result, a duplicated
+expression hvl | vr i would be replaced by the simple expression
+hvl i in the rest of the execution3 .
+3) Fault-Packing: For CT, the number of insecurity checks
+generated along the symbolic execution is substantial. The
+fault-packing (fp) optimization gathers these insecurity checks
+along a path and postpones their resolution to the end of the
+basic block.
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+Example 2 (Fault-packing). For example, let us consider a
+basic-block with a path predicated π. If there are two memory
+3 We implement untainting with a cache of "untainted variables" that are
+substituted in the program copy when relational expressions are built.
+
+accesses along the basic block that evaluate to hϕ | ϕ0 i
+and hφ | φ0 i, we would normally generate two insecurity
+queries (π ∧ ϕ 6= ϕ0 ) and (π ∧ φ 6= φ0 ) – one for each
+memory access. fp regroupsthese checks into a single query
+π ∧ ((ϕ 6= ϕ0 ) ∨ (φ 6= φ0 )) sent to the solver at the end of
+the basic block.
+This optimization reduces the number of insecurity queries
+sent to the solver and thus helps improving performance.
+However it degrades the precision of the counterexample:
+while checking each instruction individually precisely points
+to vulnerable instructions, fault-packing reduces accuracy to
+vulnerable basic blocks only. Note that even though disjunctive
+constraints are usually harder to solve than pure conjunctive
+constraints, those introduced by fp are very limited (no nesting)
+and thus do not add much complexity. Accordingly, they never
+end up in a performance degradation (see Table VI).
+B. Theorems
+In order to define properties of our symbolic execution,
+we use →
+− k (resp. k ), with k a natural number, to denote k
+steps in the concrete (resp. symbolic) evaluation.
+M
+M
+∼
+∼
+Definition 2 ( ∼
+∼p ). We define a concretization relation ∼
+∼p
+between concrete and symbolic configurations, where M is a
+model and p ∈ {l, r} is a projection on the left or right side
+M
+∼
+of a symbolic configuration. Intuitively, the relation c ∼
+∼p s is
+the concretization of the p-side of the symbolic state s with the
+model M . Let c , (l1 , r, m) and s , l2 , ρ, µ, π . Formally
+M
+∼
+c ∼
+∼p s holds iff M  π, l1 = l2 and for all expression e,
+either the symbolic evaluation of e gets stuck or we have
+
+ρ, µ e ` ϕ ∧ (M (ϕ|p ) = bv ⇐⇒ c e ` bv)
+Notice that because both executions represented in the iniM
+0 ∼M
+∼
+tial configuration s0 are low-equivalent, c0 ∼
+∼l s0 ∧ c0 ∼
+∼r
+0
+s0 implies that c0 'L c0 .
+V
+
+V
+
+V
+
+V
+
+Through this section, we assume that the program P is defined on all locations computed during the symbolic execution.
+Under this hypothesis, the symbolic execution can only get
+stuck when an expression ϕ is leaked such that ¬secLeak (ϕ).
+In this case, a vulnerability is detected and there exists a model
+M such that M  π ∧ (ϕ|l 6= ϕ|r ).
+V
+
+V
+
+V
+
+V
+
+The following theorem claims the completeness of our
+symbolic execution relatively to an initial symbolic state. If
+the program is constant-time up to k, then for each pair of
+concrete executions up to k, there exists a corresponding
+symbolic execution (no under-approximation). A proof is
+given in Appendix B1.
+Theorem 1 (Relative Completeness of RelSE). Let P be a
+program constant-time up to k and s0 be a symbolic initial
+configuration for P . For every concrete states c0 , ck , c00 , c0k ,
+M
+0 ∼M
+∼
+and model M such that c0 ∼
+−k
+∼l s0 ∧ c0 ∼
+∼r s0 , if c0 →
+t
+
+k 0
+ck and c00 −
+→
+ck with t = t0 then there exists a symbolic
+t0
+configuration sk and a model M 0 such that:
+M0
+0 ∼M 0
+∼
+s0 k sk ∧ ck ∼
+∼l sk ∧ ck ∼
+∼r sk
+
+The following theorem claims the correctness of our symbolic execution, stating that for each symbolic execution and
+model M satisfying the path predicate, the concretization
+of the symbolic execution with M corresponds to a valid
+concrete execution (no over-approximation). A proof is given
+in Appendix B2.
+Theorem 2 (Correctness of RelSE). For every symbolic configurations s0 , sk such that s0 k sk and for every concrete
+M
+∼
+configurations c0 , ck and model M , such that c0 ∼
+∼p s0 and
+M
+k
+∼
+ck ∼
+− ck .
+∼p sk , there exists a concrete execution c0 →
+The following is our main result. If the symbolic execution
+does not get stuck due to a satisfiable insecurity query, then the
+program is constant-time. The proof is given in Appendix B3.
+Theorem 3 (Bounded-Verification for CT). Let s0 be a
+symbolic initial configuration for a program P . If the symbolic
+evaluation does not get stuck, then P is constant-time w.r.t.
+k
+s0 . Formally, if for all k, s0
+sk then for all initial
+M
+0
+∼
+configurations c0 and c0 and model M such that c0 ∼
+∼l s0 ,
+M
+0 ∼
+and c0 ∼
+∼r s0 ,
+c0 'L c00
+
+k 0
+∧ c0 →
+− k ck ∧ c00 −
+→
+ck =⇒ t = t0
+0
+t
+
+t
+
+Additionally, if s0 is fully symbolic, then P is constant-time.
+The following theorem expresses that when the symbolic
+execution gets stuck, then there is a concrete path that violates
+constant-time. The proof is given in Appendix B4.
+Theorem 4 (Bug-Finding for CT). Let s0 be an initial symbolic configuration for a program P . If the symbolic evaluation
+gets stuck in a configuration sk then P is not constant-time.
+Formally, if there exists k st. s0 k sk and sk is stuck, then
+M
+∼
+there exists a model M and concrete configurations c0 ∼
+∼l s0 ,
+M
+M
+M
+0 ∼
+0
+∼
+∼
+c0 ∼
+∼r s0 , ck ∼
+∼l sk and ck ∼
+∼r sk such that,
+k
+c0 'L c00 ∧ c0 →
+− k ck ∧ c00 −
+→
+c0k ∧ t 6= t0
+0
+t
+
+t
+
+VI. I MPLEMENTATION
+We implemented our relational symbolic execution, B IN SEC /R EL, on top of the binary-level analyzer B INSEC [55].
+B INSEC /R EL takes as input a x86 or ARM executable, a specification of high inputs and an initial memory configuration
+(possibly fully symbolic). It performs bounded exploration of
+the program under analysis (up to a user-given depth), and
+reports the identified CT violations together with counterexemples (i.e., initial configurations leading to the vulnerabilities).
+In case no violation is reported, if the initial configuration is
+fully symbolic and the program has been explored exhaustively
+then the program is proven secure.
+B INSEC /R EL is composed of a relational symbolic exploration module and an insecurity analysis module. The
+symbolic exploration module chooses the path to explore,
+updates the symbolic configuration, builds the path predicate
+and ensure that it is satisfiable. The insecurity analysis module
+builds insecurity queries and check that they are not satisfiable.
+
+Figure 6: B INSEC architecture with B INSEC /R EL plugin.
+
+We explore the program in a depth-first search manner and
+we rely on the Boolector SMT-solver [70], currently the best
+on theory QF_ABV [66], [71].
+Overall architecture is illustrated in Fig. 6. The D ISASM
+module loads the executable and lifts the machine code to
+the DBA intermediate representation [68]. Then, the analysis
+is performed by the R EL module on the DBA code. The
+F ORMULA module is in charge of building and simplifying
+formulas, and sending the queries to the SMT-solver. The
+queries are exported to the SMTLib [63] standard which
+permits to interface with many off-the-shelf SMT-solvers. The
+R EL plugin represents ≈3.5k lines of Ocaml.
+Usability. Binary-level semantic analyzers tend to be harder
+to use than their source-level counterparts as inputs are more
+difficult to specify and results more difficult to interpret.
+In order to mitigate this point, we propose a vizualisation
+mechanism (based on IDA, which highlight coverage and violations) and easy input specification (using dummy functions,
+cf. Appendix C) when source-level information is available.
+VII. E XPERIMENTAL R ESULTS
+We answer the following research questions:
+RQ1: Effectiveness Is B INSEC /R EL able to perform
+constant-time analysis on real cryptographic binaries, for
+both bug finding and bounded-verification?
+RQ2: Genericity Is B INSEC /R EL generic enough to encompass several architectures and compilers?
+RQ3: Comparison vs. Standard Approaches How
+does
+B INSEC /R EL scale compared to traditional approaches
+based on standard SC and RelSE?
+RQ4: Impact of simplifications What are the respective impacts of our different simplifications?
+RQ5: Comparison vs. SE What is the overhead of B IN SEC /R EL compared to standard SE, and can our simplifications be useful for standard SE?
+Experiments were performed on a laptop with an Intel(R)
+Core(TM) i5-2520M CPU @ 2.50GHz processor and 32GB
+of RAM, running Linux Mint 18.3 Sylvia. Similarly to related
+work (e.g. [23]), esp is initialized to a concrete value, we
+
+start the analysis from the beginning of the main function,
+we statically allocate data structures and the length of keys
+and buffers is fixed (e.g. for Curve25519-donna [67], three
+256-bit buffers are used to store the input, the output and the
+secret key). When not stated otherwise, programs are compiled
+for x86 (32bit) with their default compiler setup.
+
+utility
+
+tea
+donna
+
+A. Effectiveness (RQ1,RQ2)
+We carry out three experiments to assess the effectiveness
+of our technique: (1) bounded-verification of secure cryptographic primitives previously verified at source- or LLVMlevel [11], [15], [16], (2) automatic replay of known bug
+studies [12], [16], [50], (3) automatic study of CT preservation
+by compilers extending prior work [12]. Overall, our study
+encompasses 338 representative code samples for a total of
+70k machine instructions and 22M unrolled instructions (i.e.,
+instructions explored by B INSEC /R EL).
+Bounded-Verification (RQ1). We analyze a large range of
+secure constant-time cryptographic primitives (296 samples,
+64k instructions), comprising: (1) several basic constant-time
+utility functions such as selection functions [12], sort functions [72] and utility functions from HACL*4 and OpenSSL5 ;
+(2) a set of representative constant-time cryptographic primitives already studied in the literature on source code [15]
+or LLVM [16], including implementations of TEA [73],
+Curve25519-donna [67], aes and des encryption functions
+taken from BearSSL [9], cryptographic primitives from libsodium [10] and the constant-time padding remove function
+tls-cbc-remove-padding from OpenSSL [16]; (3) a set
+of functions from the HACL* library [11].
+Results are reported in Table II. For each program, B IN SEC /R EL is able to perform an exhaustive exploration without
+finding any violations of constant-time in less than 20 minutes. Note that exhaustive exploration is possible because in
+cryptographic programs, bounding the input size bounds loops.
+These results show that B INSEC /R EL can perform boundedverification of real-world cryptographic implementations at
+binary-level in a reasonable time, which was impractical with
+previous approaches based on self-composition or standard
+RelSE (see Section VII-B).
+This is the first automatic CT-analysis of these cryptographic libraries at the binary-level.
+Bug-Finding (RQ1). We take three known bug studies from
+the literature [12], [50], [72] and replay them automatically at
+binary-level (42 samples, 6k instructions), including: (1) binaries compiled from constant-time sources of a selection function [12] and sort functions [72], (2) non-constant-time versions of aes and des from BearSSL [9], (3) the non-constanttime version of OpenSSL’s tls-cbc-remove-padding6
+responsible for the famous Lucky13 attack [50].
+4 https://github.com/project-everest/hacl-star/blob/master/snapshots/hacl-c/
+Hacl_Policies.c and https://github.com/project-everest/hacl-star/blob/master/
+snapshots/hacl-c/kremlib_base.h
+5 https://github.com/xbmc/openssl/blob/master/crypto/constant_time_locl.h
+6 https://github.com/openssl/openssl/blob/OpenSSL_1_0_1/ssl/d1_enc.c
+
+libsodium
+
+Hacl*
+
+BearSSL
+OpenSSL
+Total
+
+ct-select
+ct-sort
+Hacl*
+OpenSSL
+-O0
+-O3
+-O0
+-O3
+salsa20
+chacha20
+sha256
+sha512
+chacha20
+curve25519
+sha256
+sha512
+aes_ct
+des_ct
+tls-rempad-patch
+
+≈ #I
+1015
+2400
+3850
+4550
+290
+250
+7083
+4643
+1627
+2717
+4879
+16312
+1221
+8522
+1279
+2013
+357
+682
+424
+64114
+
+#Iu
+1507
+1782
+90953
+5113
+953
+804
+10.2M
+2.7M
+6.5k
+30.0k
+38.7k
+62.1k
+5.0k
+9.4M
+16.8k
+31.8k
+3.5k
+38.5k
+35.7k
+22.7M
+
+T
+.21
+.24
+9.34
+.75
+.12
+.12
+1166
+401
+.7
+5.0
+4.5
+7.1
+1.0
+1110
+2.8
+4.3
+.6
+33.9
+406
+3154
+
+S
+29 × 3
+12 × 3
+110 × 3
+130 × 3
+3
+3
+3
+3
+3
+3
+3
+3
+3
+3
+3
+3
+3
+3
+3
+296 × 3
+
+Table II: Bounded verification of constant-time cryptographic
+implementations where #I (resp. #Iu ) is the number of static
+(resp. unrolled) instructions, T is the execution time in seconds, and S is the status ( for timeout or 3 for exhaustive
+exploration).
+Results are reported in Table III with fault-packing disabled
+to report vulnerabilities at the instruction level. All bugs have
+been found within the timeout. Interestingly, we found 3
+unexpected binary-level vulnerabilities (from secure source
+codes) that slipped through previous analysis:
+• function ct_select_v1 [12] was deemed secured
+through binary-level manual inspection, still we confirm
+that any version of clang with -O3 introduces a secretdependent conditional jump which violates constant-time;
+• functions ct_sort and ct_sort_mult, verified by
+ct-verif [16] (LLVM bytecode compiled with clang),
+are vulnerable when compiled with gcc -O0 or clang
+-O3 -m32 -march=i386.
+A few more details on these vulnerabilities are provided
+in the next study. Finally, we describe the application of
+B INSEC /R EL to the Lucky13 attack in Appendix D.
+CT
+S
+Comment
+src
+ct-select 735 767 .29 Y 21×7 21 1 new 7
+utility
+ct-sort 3600 7513 13.3 Y 18×7 44 2 new 7
+aes_big 375 873 1574 N
+7
+32
+BearSSL
+des_tab 365 10421 9.4 N
+7
+8
+OpenSSL tls-rempad-luk13 950 11372 2574 N
+7
+5
+Total
+6025 30946 4172 - 42×7 110
+≈ #I #Iu
+
+T
+
+Table III: Bug-finding of constant-time in cryptographic implementations where #I (resp. #Iu ) is the number of static (resp.
+unrolled) instructions, T is the execution time in seconds, CT
+src means that the source is constant-time, S is the status (7
+for insecure program), and is the number of bugs.
+Effects of compiler optimizations on CT (RQ1, RQ2).
+Simon et al. [12] manually analyse whether clang optimizations break the constant-time property, for 5 different versions
+
+of a selection function. We reproduce their analysis in an
+automatic manner and extend it significantly, adding: 29 new
+functions, a newer version of clang, the ARM architecture,
+the gcc compiler and arm-linux-gnueabi-gcc version
+5.4.0 for ARM – for a total of 408 executables (192 in the
+initial study). Results are presented in Table IV.
+cl-3.0 cl-3.9 cl-7.1
+O0 O3 O0 O3 O0 O3
+ct_select_v1
+3 7 3 7 3 7
+ct_select_v2
+3 7 3 7 3 7
+ct_select_v3
+3 3 3 7 3 7
+ct_select_v4
+3 7 3 7 3 7
+select_naive (insecure) 7 7 7 7 7 7
+ct_sort
+3 7 3 7 3 3
+ct_sort_mult
+3 7 3 7 3 3
+sort_naive (insecure)
+7 7 7 7 7 7
+hacl_utility (×11)
+3 3 3 3 3 3
+openssl_utility (×13) 3 3 3 3 3 3
+tea_encrypt
+3 3 3 3 3 3
+tea_decrypt
+3 3 3 3 3 3
+
+gcc-5.4 gcc-8.3
+O0 O3 O0 O3
+3 3 3 3
+3 3 3 3
+3 3 3 3
+3 3 3 3
+7 7 7 7
+7 3 7 3
+7 3 7 3
+7 7 7 7
+3 3 3 3
+3 3 3 3
+3 3 3 3
+3 3 3 3
+
+arm-gcc
+O0 O3
+3 3
+3 3
+3 3
+3 3
+7 3
+7 3
+7 3
+7 3
+3 3
+3 3
+3 3
+3 3
+
+Table IV: Constant-time analysis of several functions compiled
+with gcc or clang (cl) and optimization levels O0 or 03. 3
+indicate that the program is secure and 7 that it is insecure.
+Bold programs and compilers are extensions of [12] and 7
+indicates a different result than [12].
+We confirm the main conclusion of Simon et al. [12] that
+clang is more likely to optimize away CT protections as
+the optimization level increases. Yet, contrary to their work,
+our experiments show that newer versions of clang are
+not necessarily more likely than older ones to break CT
+(e.g. ct_sort is compiled to a non-constant-time code with
+clang-3.9 but not with clang-7.1).
+Surprisingly, in contrast with clang, gcc optimizations
+tend to remove branches and thus, are less likely to introduce
+vulnerabilities in constant-time code. Especially, gcc for ARM
+produces secure binaries from the insecure source codes 7
+sort_naive and select_naive.
+Although [12] reports that the ct_select_v1 function
+is secure in all their settings, we find the opposite. Manual
+inspection confirms that clang with -O3 introduces a secretdependent conditional jump violating constant-time.
+Finally, as previously discussed, we found that the
+ct_sort and ct_sort_mult functions, taken from the
+benchmark of the ct-verif [16] tool, can be compiled
+to insecure binaries. Those vulnerabilities are out of reach
+of ct-verif because it targets LLVM code compiled with
+clang, while the vulnerabilities are either introduced by
+gcc or by backend passes of clang – we did confirm
+that ct-verif with the setting -clang-options="-O3
+-m32 -march=i386" does not report the vulnerability.
+Conclusion (RQ1, RQ2). We perform an extensive analysis
+over 338 samples of representative cryptographic primitive
+studied in the literature [11], [15], [16], compiled with different versions and options of clang and gcc, over x86 and
+7 The compiler takes advantage of the many ARM conditional instructions
+to remove conditional jumps.
+
+ARM. Overall, it demonstrates that B INSEC /R EL does scale
+to realistic applications for both bug-finding and boundedverification (RQ1), and that the technology is generic (RQ2).
+We also get the following interesting side results:
+• We proved CT-secure 296 binaries of interest;
+• We found 3 new vulnerabilities that slipped through previous analysis – manual on binary code [12] or automated
+on LLVM [16];
+• We significantly extend and automate a previous study on
+effects of compilers on CT [12];
+• We found that gcc optimizations tend to help enforcing
+CT – on ARM, gcc even sometimes produces secure
+binaries from insecure sources.
+B. Comparisons (RQ3,RQ4,RQ5)
+We compare B INSEC /R EL with standard approaches based
+on self-composition (SC) and relational symbolic execution
+(RelSE) (RQ3), then we analyze the performances of our
+different simplifications (RQ4), and finally we investigate
+the overhead of B INSEC /R EL compared to standard SE, and
+whether our simplifications are useful for SE (RQ5).
+Experiments are performed on the programs introduced in
+Section VII-A for bug-finding and bounded-verification (338
+samples, 70k instructions). We report the following metrics:
+total number of unrolled instruction #I, number of instruction
+explored per seconds (#I/s), total number of queries sent
+to the solver (#Q), number of exploration (resp. insecurity)
+queries (#Qe ), (resp. #Qi ), total execution time (T), timeouts
+( ), programs proven secure (3), programs proven insecure
+(7), unknown status (∼). Timeout is set to 3600 seconds.
+Comparison vs. Standard Approaches (RQ3). We evaluate
+B INSEC /R EL against SC and RelSE. Since no implementation
+of these methods fit our particular use-cases, we implement
+them directly in B INSEC. RelSE is obtained by disabling
+B INSEC /R EL optimizations (Section V-A), while SC is implemented on top of RelSE by duplicating low inputs instead of
+sharing them and adding the adequate preconditions. Results
+are given in Table V.
+#I
+#I/s #Q #Qe #Qi
+T
+3 7 ∼
+SC
+252k
+3.9 170k 16k 154k 65473 15 282 41 15
+RelSE
+320k
+5.4 97k 19k 78k 59316 14 283 42 13
+B INSEC /R EL 22.8M 3861 3.9k 2.7k 1.3k 5895 0 296 42 0
+
+Table V: B INSEC /R EL vs. standard approaches
+While RelSE performs slightly better than SC (×1.38
+speedup) thanks to a noticeable reduction of the number of
+queries (≈50%), both techniques are not efficient enough on
+binary code: RelSE times out in 14 cases and achieves an
+analysis speed of only 5.4 instructions per second while SC
+is worse. B INSEC /R EL completely outperforms both previous
+approaches, especially its simplifications drastically reduce
+the number of queries sent to the solver (×60 less insecurity
+queries than RelSE):
+• B INSEC /R EL reports no timeout, it is 715 times faster
+than RelSE and 1000 times faster than SC;
+
+#Qe
+#Qi
+Version
+#I
+#I/s #Q
+T
+3 7 ∼
+Standard RelSE with Unt and fp
+RelSE
+320k 5.4 96919 19058 77861 59316 14 283 42 13
++ Unt
+373k 8.4 48071 20929 27142 44195 8 288 42 8
++ fp
+391k 10.5 33929 21649 12280 37372 7 289 42 7
+B INSEC /R EL (RelSE + FlyRow + Unt + fp)
+RelSE+FlyRow 22.8M 3075 4018 2688 1330 7402 0 296 42 0
++ Unt
+22.8M 3078 4018 2688 1330 7395 0 296 42 0
++ fp
+22.8M 3861 3980 2688 1292 5895 0 296 42 0
+
+Table VI: Performances of B INSEC /R EL simplifications.
+•
+
+B INSEC /R EL performs bounded-verification of large programs (e.g. donna, des_ct, chacha20, etc.) that were
+out of reach of standard methods.
+
+Performances of Simplifications (RQ4). We consider onthe-fly read-over-write (FlyRow), untainting (Unt) and faultpacking (fp). Results are reported in Table VI:
+• FlyRow is the major source of improvement in B IN SEC /R EL, drastically reducing the number of queries sent
+to the solver and allowing a ×569 speedup w.r.t. RelSE;
+• Untainting and fault-packing do have a positive impact on
+RelSE (untainting alone reduces the number of queries by
+50%, the two optimizations together yield a ×2 speedup);
+• Yet, their impact is more modest once FlyRow is activated: untainting leads to a very slight speedup, while
+fault-packing still achieves a ×1.25 speedup.
+Still, fp can be interesting on some particular programs, when
+the precision of the bug report is not the priority. Consider for
+instance the non-constant-time version of aes in BearSSL (i.e.
+aes_big): B INSEC /R EL without fp reports 32 vulnerable
+instructions in 1580 seconds, while B INSEC /R EL with fp
+reports 2 vulnerable basic blocks (covering the 32 vulnerable
+instructions) in only 146 seconds.
+Comparison vs. Standard SE (RQ5). Standard SE is directly
+implemented in the R EL module and models a single execution
+of the program with exploration queries but without insecurity
+queries. We also consider a recent implementation of readover-write [66] implemented as a formula pre-processing,
+posterior to SE (PostRow). Results are presented in Table VII.
+SE
+SE+PostRow[66]
+SE+FlyRow
+RelSE
+RelSE+PostRow
+B INSEC /R EL
+
+#I
+440k
+509k
+22.8M
+320k
+254k
+22.8M
+
+#I/s
+15.1
+18.5
+6804
+5.4
+4.0
+3861
+
+#Q
+23453
+27252
+2688
+96919
+75043
+3980
+
+T
+29122
+27587
+3346
+59316
+63693
+5895
+
+7
+7
+0
+14
+16
+0
+
+Table VII: Performances of relational symbolic execution
+compared to standard symbolic execution with/without binary
+level simplifications.
+•
+
+The overhead of B INSEC /R EL compared to our best
+setting for SE (SE+FlyRow), in terms of speed (#I/s),
+is only ×1.8. Hence CT comes almost for free on top
+of standard SE. This is consistent with the fact that
+our simplifications discard most insecurity queries, letting
+only the exploration queries which are also part of SE.
+
+FlyRow completely outperforms PostRow. First, PostRow
+is not designed for relational verification and must reason
+about pairs of memory. Second, PostRow simplifications are not propagated along the execution and must
+be recomputed for every query, producing a significant
+simplification-time overhead. On the contrary, FlyRow
+models a single memory containing relational values and
+propagates along the symbolic execution.
+• FlyRow also improves the performance of standard SE
+by a factor 450, performing much better than PostRow in
+our experiments.
+
+•
+
+Conclusion (RQ3, RQ4, RQ5). B INSEC /R EL performs significantly better than previous approaches to relational symbolic
+execution (×715 speedup vs. RelSE). The very main source
+of improvement is the FlyRow on-the-fly simplification (×569
+speedup vs. RelSE, ×60 less insecurity queries). Note that,
+in our context, FlyRow completely outperforms state-of-theart binary-level simplifications, as they are not designed to
+efficiently cope with relational properties and introduce a significant simplification-overhead at every query. Fault-packing
+and untainting, while effective over RelSE, have a much
+slighter impact once FlyRow is activated; fault-packing can
+still be useful when report precision is not the main concern.
+Finally, in our experiments, FlyRow significantly improves the
+performance of standard SE (×450 speedup).
+VIII. D ISCUSSION
+Implementation limitations. Our implementation shows three
+main limitations commonly found in research prototypes: it
+does not support dynamic libraries – executable must be
+statically linked or stubs must be provided for external function
+calls, it does not implement predefined syscall stubs, and it
+does not support floating point instructions. These problems
+are orthogonal to the core contribution of this paper and the
+two first ones are essentially engineering tasks. Moreover, the
+prototype is already efficient on real-world case studies.
+Threats to validity in experimental evaluation. We assessed
+the effectiveness of our tool on several known secure and
+insecure real-world cryptographic binaries, many of them
+taken from prior studies. All results have been crosschecked
+with the expected output, and manually reviewed in case of
+deviation.
+Our prototype is implemented as part of B INSEC [55],
+whose efficiency and robustness have been demonstrated in
+prior large scale studies on both adversarial code and managed
+code [61], [74]–[76]. The IR lifting part has been positively
+evaluated in external studies [53], [77] and the symbolic
+engine features aggressive formula optimizations [66]. All our
+experiments use the same search heuristics (depth-first) and,
+for bounded-verification, smarter heuristics do not change the
+performances. Also, we tried Z3 and confirmed the better
+performance of Boolector.
+Finally, we compare our tool to our own versions of SC
+and RelSE, primarily because none of the existing tools can
+
+be easily adapted for our setting, and also because this allows
+comparing very close implementations.
+IX. R ELATED W ORK
+Related work has already been lengthly discussed along the
+paper. We add here only a few additional discussions, as well
+as an overview of existing SE-based tools for information flow
+(Table VIII) and an overview of (other) existing automatic
+analyzers for CT (Table IX), partly taken from [16].
+Tool
+Target NI
+Technique
+P/BV/BF/C ≈XP max Iu /s
+RelSym [49]
+imp-for 3
+RelSE
+3/3/3/3
+10 loc NA
+IF-exploit[41]
+Java 3
+SC
+3/3/3/3
+20 loc NA
+Type-SC-SE[42]
+C
+3 type-based SC 7/7/3/3
+20 loc NA
+Casym [17]
+LLVM 3 SC+over-approx 3/3/7/7
+200 (C) NA
+IF-low-level [40] binary 3 SC + invariants 3/3/7/7
+250 Is NA
+IF-firmware[43] binary 7 SC + concretize 7/7/3/3
+500k Iu 260
+CacheD [20]
+binary 7 concret+tainting 7/7/3/3
+31M Iu 2010
+B INSEC /R EL
+binary 7 RelSE + simpl. 7/3/3/3
+10M Iu 3861
+
+Table VIII: SE-based tools for Information Flow. NI indicates whether the technique handles general non-interference
+(diverging paths) or not (CT-like properties), P: proof, BV:
+bounded-verification, BF: bug-finding, C: counterexample. Is :
+static instr., Iu : unrolled instr., NA: non-applicable.
+Self-compositon and SE has first been used by Milushev et
+al. [42]. They use type-directed self-composition and dynamic
+symbolic execution to find bugs of noninterference but they do
+not address scalability and their experiments are limited to toy
+examples. The main issues here are the quadratic explosion of
+the search space (due to the necessity of considering diverging
+paths) and the complexity of the underlying formulas. Later
+works [40], [41] suffer from the same problems.
+Instead of considering the general case of noninterference,
+we focus on CT, and we show that it remains tractable for SE
+with adequate optimizations.
+Relational symbolic execution. Shadow Symbolic Execution [48], [78] aims at efficiently testing evolving softwares
+by focusing on the new behaviors introduced by a patch.
+The paper introduces the idea of sharing formulas across
+two executions in the same SE instance. The term relational
+symbolic execution has been coined more recently [49] but
+this work is limited to a simple toy imperative language and
+do not address scalability.
+We maximize sharing between pairs of executions, as ShadowSE does, but we also develop specific optimizations tailored
+to the case of binary-level CT. Experiments show that our
+optimizations are crucial in this context.
+Symbolic execution for CT. Only three previous works in
+this category achieve scalability, yet at the cost of either
+precision or soundness. Wang et al. [20] and Subramanyan
+et al. [43] sacrifice soundness for scalability (no boundedverification). The former performs symbolic execution on fully
+concrete traces and only symbolize the secrets. The latter
+concretizes memory accesses. In both cases, they may miss
+feasible paths as well as vulnerabilities. Brotzman et al. [17]
+
+Tool
+Target Analysis
+Technique
+P/BV/BF/C
+ct-ai [15]
+C
+static
+abstract-interpretation
+3/3/7/7
+FlowTracker [81] LLVM static
+type-system
+3/3/7/7
+ct-verif [16]
+LLVM static logical, product-programs 3/3/7∗ / 7
+Casym [17]‡
+LLVM static
+over-approx. SE
+3/3/7/7
+VirtualCert† [8]
+x86
+static
+type-system
+3/3/7/7
+ctgrind [18]
+binary dynamic
+Valgrind
+7/7/7/3
+CacheAudit [24]‡ binary static
+abstract-interpretation
+3/3/7/7
+CacheD [20]‡
+binary dynamic
+DSE
+7/7/3/3
+B INSEC /R EL
+binary
+SE
+RelSE + simpl.
+7/3/3/3
+
+Table IX: Automatic analysis tools for CT-like properties
+(see [16]). ∗ ct-verif can be incomplete because of invariant
+inference. † As part of CompCert, cannot be used on arbitrary
+executables. ‡ Also implements a cache model.
+
+take the opposite side and sacrifice precision for scalability
+(no bug-finding). Their analysis scales by over-approximating
+loops and resetting the symbolic state at chosen code locations.
+We adopt a different approach and scale by heavy formula
+optimizations, allowing us to keep both correct bug-finding
+(BF) and correct bounded-verification (BV). Interestingly, our
+method is faster than these approximated ones. We propose
+the first technique for CT-verification at binary-level that is
+correct for BF and BV and scales on real world cryptographic
+examples. Moreover, our technique is compatible with the
+previous approximations for extra-scaling.
+Other Methods for CT Analysis. Static approaches based
+on sound static analysis [8], [14]–[16], [22]–[24], [79]–[81]
+give formal guarantees that a program is free from time
+side-channels but they cannot find bugs when a program is
+rejected. Some works also propose program transformations
+to make a program secure [17], [79], [80], [82], [83] but
+they consider less capable attackers and target higher-level
+code. Dynamic approaches for constant-time are precise (they
+find real violations) but limited to a subset of the execution
+traces, hence they are not complete. These techniques include
+statistical analysis [84], dynamic binary instrumentation [18],
+[21], and dynamic symbolic execution (DSE) [19].
+X. C ONCLUSION
+We tackle the problem of designing an automatic and
+efficient binary-level analyzer for constant-time, enabling both
+bug-finding and bounded-verification on real-world cryptographic implementations. Our approach is based on relational
+symbolic execution together with original dedicated optimizations reducing the overhead of relational reasoning and allowing for a significant speedup. Our prototype, B INSEC /R EL,
+is shown to be highly efficient compared to alternative approaches. We used it to perform extensive binary-level CT
+analysis for a wide range of cryptographic implementations
+and to automate and extend a previous study of CT preservation by compilers. We found three vulnerabilities that slipped
+through previous manual and automated analyses, and we
+discovered that gcc -O0 and backend passes of clang
+introduce violations of CT out of reach of state-of-the-art CT
+verification tools at LLVM or source level.
+
+R EFERENCES
+[1]
+[2]
+[3]
+
+[4]
+[5]
+
+[6]
+[7]
+
+[8]
+
+[9]
+[10]
+
+[11]
+
+[12]
+
+[13]
+
+[14]
+
+[15]
+
+[16]
+
+[17]
+
+[18]
+
+[19]
+
+D. Brumley and D. Boneh, “Remote timing attacks are
+practical”, Computer Networks, vol. 48, no. 5, 2005.
+B. B. Brumley and N. Tuveri, “Remote timing attacks
+are still practical”, in ESORICS, 2011.
+P. C. Kocher, “Timing attacks on implementations of
+Diffie-Hellman, RSA, DSS, and other systems”, in
+Annual International Cryptology Conference, 1996.
+D. J. Bernstein, “Cache-timing attacks on AES”, 2005.
+D. A. Osvik, A. Shamir, and E. Tromer, “Cache attacks
+and countermeasures: The case of AES”, in CT-RSA,
+2006.
+C. Percival, “Cache missing for fun and profit”, 2009.
+E. Ronen, K. G. Paterson, and A. Shamir, “Pseudo
+constant time implementations of TLS are only pseudo
+secure”, in CCS, 2018.
+G. Barthe, G. Betarte, J. D. Campo, C. D. Luna, and D.
+Pichardie, “System-level non-interference for constanttime cryptography”, in CCS, 2014.
+T. Pornin, BearSSL. [Online]. Available: https://www.
+bearssl.org/ (visited on 05/23/2019).
+D. J. Bernstein, T. Lange, and P. Schwabe, “The security
+impact of a new cryptographic library”, in LATINCRYPT, 2012.
+J. K. Zinzindohoué, K. Bhargavan, J. Protzenko, and B.
+Beurdouche, “Hacl*: A verified modern cryptographic
+library”, in CCS, 2017.
+L. Simon, D. Chisnall, and R. J. Anderson, “What you
+get is what you C: controlling side effects in mainstream
+C compilers”, in EuroS&P, 2018.
+T. Kaufmann, H. Pelletier, S. Vaudenay, and K. Villegas, “When constant-time source yields variable-time
+binary: Exploiting curve25519-donna built with MSVC
+2015”, in CANS, 2016.
+J. B. Almeida, M. Barbosa, J. S. Pinto, and B.
+Vieira, “Formal verification of side-channel countermeasures using self-composition”, Sci. Comput. Program., vol. 78, no. 7, 2013.
+S. Blazy, D. Pichardie, and A. Trieu, “Verifying
+constant-time implementations by abstract interpretation”, in ESORICS, 2017.
+J. B. Almeida, M. Barbosa, G. Barthe, F. Dupressoir,
+and M. Emmi, “Verifying Constant-Time Implementations.”, in USENIX, 2016.
+R. Brotzman, S. Liu, D. Zhang, G. Tan, and M. Kandemir, “CaSym: Cache aware symbolic execution for
+side channel detection and mitigation”, in S&P, 2019.
+A. Langley, ImperialViolet - Checking that functions are
+constant time with Valgrind, 2010. [Online]. Available:
+https : / / www. imperialviolet . org / 2010 / 04 / 01 / ctgrind .
+html.
+S. Chattopadhyay, M. Beck, A. Rezine, and A. Zeller,
+“Quantifying the information leak in cache attacks via
+symbolic execution”, in MEMOCODE, 2017.
+
+[20]
+
+[21]
+
+[22]
+[23]
+
+[24]
+
+[25]
+
+[26]
+
+[27]
+
+[28]
+
+[29]
+
+[30]
+
+[31]
+
+[32]
+[33]
+[34]
+[35]
+
+[36]
+
+[37]
+
+S. Wang, P. Wang, X. Liu, D. Zhang, and D. Wu,
+“Cached: Identifying cache-based timing channels in
+production software”, in USENIX, 2017.
+J. Wichelmann, A. Moghimi, T. Eisenbarth, and B.
+Sunar, “Microwalk: A framework for finding side channels in binaries”, in ACSAC, 2018.
+B. Köpf, L. Mauborgne, and M. Ochoa, “Automatic
+Quantification of Cache Side-Channels”, in CAV, 2012.
+G. Doychev, B. Köpf, L. Mauborgne, and J. Reineke,
+“CacheAudit: A Tool for the Static Analysis of Cache
+Side Channels”, ACM Transactions on Information and
+System Security, vol. 18, no. 1, 2015.
+G. Doychev and B. Köpf, “Rigorous analysis of software countermeasures against cache attacks”, in PLDI,
+2017.
+J. B. Almeida, M. Barbosa, G. Barthe, A. Blot, B. Grégoire, V. Laporte, T. Oliveira, H. Pacheco, B. Schmidt,
+and P. Strub, “Jasmin: High-assurance and high-speed
+cryptography”, in CCS, 2017.
+B. Bond, C. Hawblitzel, M. Kapritsos, K. R. M. Leino,
+J. R. Lorch, B. Parno, A. Rane, S. T. V. Setty, and
+L. Thompson, “Vale: Verifying high-performance cryptographic assembly code”, in USENIX, 2017.
+S. Cauligi, G. Soeller, F. Brown, B. Johannesmeyer,
+Y. Huang, R. Jhala, and D. Stefan, “Fact: A flexible, constant-time programming language”, in SecDev,
+2017.
+Z. Zhou, M. K. Reiter, and Y. Zhang, “A software approach to defeating side channels in last-level caches”,
+in CCS, 2016.
+F. Liu, Q. Ge, Y. Yarom, F. McKeen, C. V. Rozas,
+G. Heiser, and R. B. Lee, “Catalyst: Defeating lastlevel cache side channel attacks in cloud computing”,
+in HPCA, 2016.
+Q. Ge, Y. Yarom, T. Chothia, and G. Heiser, “Time
+protection: The missing OS abstraction”, in EuroSys,
+2019.
+D. Gruss, J. Lettner, F. Schuster, O. Ohrimenko, I.
+Haller, and M. Costa, “Strong and efficient cache sidechannel protection using hardware transactional memory”, in USENIX, 2017.
+M. R. Clarkson and F. B. Schneider, “Hyperproperties”,
+Journal of Computer Security, vol. 18, no. 6, 2010.
+G. Barthe, P. R. D’Argenio, and T. Rezk, “Secure
+information flow by self-composition”, in CSFW, 2004.
+T. Terauchi and A. Aiken, “Secure information flow as
+a safety problem”, in SAS, 2005.
+G. Balakrishnan and T. W. Reps, “WYSINWYX: what
+you see is not what you execute”, ACM Trans. Program.
+Lang. Syst., vol. 32, no. 6, 2010.
+A. Djoudi, S. Bardin, and É. Goubault, “Recovering
+high-level conditions from binary programs”, in FM,
+2016.
+P. Godefroid, M. Y. Levin, and D. Molnar, “SAGE:
+Whitebox fuzzing for security testing”, Communications of the ACM, vol. 55, no. 3, 2012.
+
+[38]
+
+[39]
+
+[40]
+
+[41]
+
+[42]
+
+[43]
+
+[44]
+
+[45]
+[46]
+[47]
+
+[48]
+
+[49]
+[50]
+
+[51]
+
+[52]
+
+[53]
+
+[54]
+
+[55]
+
+C. Cadar and K. Sen, “Symbolic execution for software
+testing: Three decades later”, Communications of the
+ACM, vol. 56, no. 2, 2013.
+E. Bounimova, P. Godefroid, and D. A. Molnar, “Billions and billions of constraints: Whitebox fuzz testing
+in production”, in ICSE, 2013.
+M. Balliu, M. Dam, and R. Guanciale, “Automating
+information flow analysis of low level code”, in CCS,
+2014.
+Q. H. Do, R. Bubel, and R. Hähnle, “Exploit generation
+for information flow leaks in object-oriented programs”,
+in SEC, 2015.
+D. Milushev, W. Beck, and D. Clarke, “Noninterference
+via symbolic execution”, in Formal Techniques for
+Distributed Systems, 2012.
+P. Subramanyan, S. Malik, H. Khattri, A. Maiti, and
+J. M. Fung, “Verifying information flow properties of
+firmware using symbolic execution”, in DATE, 2016.
+N. Benton, “Simple relational correctness proofs for
+static analyses and program transformations”, in POPL,
+2004.
+G. Barthe, J. M. Crespo, and C. Kunz, “Relational
+verification using product programs”, in FM, 2011.
+T. H. Austin and C. Flanagan, “Multiple facets for
+dynamic information flow”, in POPL, 2012.
+M. Ngo, N. Bielova, C. Flanagan, T. Rezk, A. Russo,
+and T. Schmitz, “A better facet of dynamic information
+flow control”, in WWW (Companion Volume), 2018.
+H. Palikareva, T. Kuchta, and C. Cadar, “Shadow of a
+doubt: Testing for divergences between software versions”, in ICSE, 2016.
+G. P. Farina, S. Chong, and M. Gaboardi, “Relational
+symbolic execution”, in PPDP, 2019.
+N. J. AlFardan and K. G. Paterson, “Lucky thirteen:
+Breaking the TLS and DTLS record protocols”, in S&P,
+2013.
+C. Cadar, D. Dunbar, and D. R. Engler, “KLEE: Unassisted and Automatic Generation of High-Coverage
+Tests for Complex Systems Programs.”, in OSDI, 2008.
+T. Avgerinos, D. Brumley, J. Davis, R. Goulden, T.
+Nighswander, A. Rebert, and N. Williamson, “The
+mayhem cyber reasoning system”, IEEE Security &
+Privacy, vol. 16, no. 2, 2018.
+V. Chipounov, V. Kuznetsov, and G. Candea, “The S2E
+platform: Design, implementation, and applications”,
+ACM Trans. Comput. Syst., vol. 30, no. 1, 2012.
+Y. Shoshitaishvili, R. Wang, C. Salls, N. Stephens,
+M. Polino, A. Dutcher, J. Grosen, S. Feng, C. Hauser,
+C. Kruegel, and G. Vigna, “SOK: (State of) The Art
+of War: Offensive Techniques in Binary Analysis”, in
+S&P, 2016.
+R. David, S. Bardin, T. D. Ta, L. Mounier, J. Feist,
+M. Potet, and J. Marion, “BINSEC/SE: A dynamic
+symbolic execution toolkit for binary-level analysis”, in
+SANER, 2016.
+
+[56]
+[57]
+[58]
+[59]
+[60]
+
+[61]
+
+[62]
+
+[63]
+
+[64]
+
+[65]
+
+[66]
+
+[67]
+[68]
+
+[69]
+
+[70]
+
+[71]
+[72]
+
+[73]
+[74]
+
+[75]
+
+[76]
+
+J. C. King, “Symbolic execution and program testing”,
+Commun. ACM, vol. 19, no. 7, 1976.
+J. Vanegue and S. Heelan, “SMT solvers in software
+security”, in WOOT, 2012.
+T. Avgerinos, S. K. Cha, B. L. T. Hao, and D. Brumley,
+“AEG: automatic exploit generation”, in NDSS, 2011.
+E. J. Schwartz, T. Avgerinos, and D. Brumley, “Q:
+exploit hardening made easy”, in USENIX, 2011.
+B. Yadegari, B. Johannesmeyer, B. Whitely, and S. Debray, “A generic approach to automatic deobfuscation
+of executable code”, in S&P, 2015.
+S. Bardin, R. David, and J. Marion, “Backward-bounded
+DSE: targeting infeasibility questions on obfuscated
+codes”, in S&P, 2017.
+J. Salwan, S. Bardin, and M. Potet, “Symbolic deobfuscation: From virtualized code back to the original”, in
+DIMVA, 2018.
+C. Barrett, P. Fontaine, and C. Tinelli, “The SMTLIB Standard: Version 2.6”, Department of Computer
+Science, The University of Iowa, Tech. Rep., 2017.
+FixedSizeBitVectors Theory, SMT-LIB. [Online]. Available: http : / / smtlib . cs . uiowa . edu / theories FixedSizeBitVectors.shtml (visited on 04/02/2019).
+ArraysEx Theory, SMT-LIB. [Online]. Available: http:
+//smtlib.cs.uiowa.edu/theories-ArraysEx.shtml (visited
+on 04/02/2019).
+B. Farinier, R. David, S. Bardin, and M. Lemerre, “Arrays made simpler: An efficient, scalable and thorough
+preprocessing”, in LPAR, 2018.
+D. J. Bernstein, “Curve25519: New diffie-hellman speed
+records”, in Public Key Cryptography, 2006.
+S. Bardin, P. Herrmann, J. Leroux, O. Ly, R. Tabary,
+and A. Vincent, “The BINCOA framework for binary
+code analysis”, in CAV, 2011.
+G. Barthe, B. Grégoire, and V. Laporte, “Secure compilation of side-channel countermeasures: The case of
+cryptographic "constant-time"”, in CSF, 2018.
+A. Niemetz, M. Preiner, and A. Biere, “Boolector 2.0
+system description”, Journal on Satisfiability, Boolean
+Modeling and Computation, vol. 9, 2014.
+SMT-COMP. [Online]. Available: https : / / smt - comp .
+github.io/2019/results.html (visited on 10/11/2019).
+Imdea-software/verifying-constant-time.
+[Online].
+Available: https://github.com/imdea-software/verifyingconstant-time (visited on 10/13/2019).
+D. J. Wheeler and R. M. Needham, “Tea, a tiny
+encryption algorithm”, in FSE, 1994.
+F. Recoules, S. Bardin, R. B. Bonichon, L. Mounier,
+and M.-L. Potet, “Get rid of inline assembly through
+verification-oriented lifting”, in ASE, 2019.
+B. Farinier, S. Bardin, R. Bonichon, and M. Potet,
+“Model generation for quantified formulas: A taintbased approach”, in CAV (2), 2018.
+R. David, S. Bardin, J. Feist, L. Mounier, M. Potet,
+T. D. Ta, and J. Marion, “Specification of concretization
+
+[77]
+
+[78]
+
+[79]
+[80]
+
+[81]
+
+[82]
+
+[83]
+
+[84]
+
+and symbolization policies in symbolic execution”, in
+ISSTA, 2016.
+M. Jung, S. Kim, H. Han, J. Choi, and S. K. Cha, “B2r2:
+Building an efficient front-end for binary analysis”, in
+The BAR Workshop, Internet Society, 2019.
+C. Cadar and H. Palikareva, “Shadow symbolic execution for better testing of evolving software”, in ICSE,
+2014.
+J. Agat, “Transforming out timing leaks”, in POPL,
+2000.
+D. Molnar, M. Piotrowski, D. Schultz, and D. A. Wagner, “The program counter security model: Automatic
+detection and removal of control-flow side channel
+attacks”, in ICISC, 2005.
+B. Rodrigues, F. M. Q. Pereira, and D. F. Aranha,
+“Sparse representation of implicit flows with applications to side-channel detection”, in CC, 2016.
+S. Chattopadhyay and A. Roychoudhury, “Symbolic
+verification of cache side-channel freedom”, IEEE
+Trans. on CAD of Integrated Circuits and Systems,
+vol. 37, no. 11, 2018.
+M. Wu, S. Guo, P. Schaumont, and C. Wang, “Eliminating timing side-channel leaks using program repair”,
+in ISSTA, 2018.
+O. Reparaz, J. Balasch, and I. Verbauwhede, “Dude, is
+my code constant time?”, in DATE, 2017.
+
+CST
+
+Expr
+
+VAR
+
+UNOP
+
+(l, r, m) v ` r v
+BINOP
+
+(l, r, m) bv ` bv
+(l, r, m) e ` bv
+(l, r, m) u e ` u bv
+
+(l, r, m) e1 ` bv1
+(l, r, m) e2 ` bv2
+(l, r, m) e1 b e2 ` bv1 b bv2
+LOAD
+
+(l, r, m) e `t bv
+(l, r, m) @e `t·[bv] m bv
+P.l = goto l0
+(l, r, m) −→ (l0 , r, m)
+
+S _ JUMP
+
+Instr
+
+[l]
+
+D _ JUMP
+
+P.l = goto e
+
+(l, r, m) e `t bv
+l0 , to_loc(bv)
+0
+(l, r, m) −−−→ (l , r, m)
+t·[l0 ]
+
+ITE - TRUE
+
+P.l = ite e ? l1 : l2
+(l, r, m) e `t bv
+(l, r, m) −−−→ (l1 , r, m)
+
+bv 6= 0
+
+t·[l1 ]
+
+ITE - FALSE
+
+P.l = ite e ? l1 : l2
+(l, r, m) e `t bv
+(l, r, m) −−−→ (l2 , r, m)
+
+bv = 0
+
+t·[l2 ]
+
+ASSIGN
+
+P.l = v := e
+(l, r, m)e `t bv
+(l, r, m) −
+→ (l + 1, r[v 7→ bv], m)
+t
+
+A PPENDIX
+
+STORE
+
+P.l = @e := e0
+(l, r, m) e `t bv
+(l, r, m) e0 `t0 bv0
+(l, r, m) −−−−−→ (l + 1, r, m[bv 7→ bv’])
+
+A. Full Set of rules
+1) Concrete Evaluation: The full set of rules for the
+concrete evaluation is reported in Figure 7.
+2) Symbolic Evaluation: The full set of rules for the
+symbolic evaluation is reported in Figure 8.
+
+t0 ·t·[bv]
+
+Figure 7: Concrete evaluation of DBA instructions and expressions, where · is the concatenation of leakages and to_loc :
+BV32 → Loc converts a bitvector to a location.
+
+B. Proofs
+We recall essential elements that we will use in the proofs.
+Proposition 1. Concrete semantics is deterministic, c.f. rules
+of the concrete semantics in Fig. 7.
+Proposition 2. If a program P is constant-time up to k then
+then for all j ≤ k, P is constant-time up to j.
+Hypothesis 1. Symbolic execution does not get stuck unless
+secLeak evaluates to false. In particular, this implies that
+P is defined on all locations computed during the symbolic
+execution.
+1) Proof of Relative Completeness of RelSE (Theorem 1):
+Theorem 1 (Relative Completeness of RelSE). Let P be a
+program constant-time up to k and s0 be a symbolic initial
+configuration for P . For every concrete states c0 , ck , c00 , c0k ,
+M
+0 ∼M
+∼
+and model M such that c0 ∼
+−k
+∼l s0 ∧ c0 ∼
+∼r s0 , if c0 →
+t
+
+k 0
+ck and c00 −
+→
+ck with t = t0 then there exists a symbolic
+t0
+configuration sk and a model M 0 such that:
+M0
+0 ∼M 0
+∼
+s0 k sk ∧ ck ∼
+∼l sk ∧ ck ∼
+∼r sk
+
+Proof. (Induction on k). Case k = 0 is trivial.
+Let ck and c0k be concrete configurations and sk a symbolic
+configuration for which the inductive hypothesis holds up to
+k − 1. We need to show that Theorem 1 still holds at step k,
+meaning that if P is constant-time up to step k, then for each
+concrete steps ck−1 →
+− ck and c0k−1 −
+→
+c0k such that t = t0 ,
+t
+t0
+we need to show that we can perform a step in the symbolic
+M
+0 ∼M
+∼
+execution sk−1
+sk and that ck ∼
+∼l sk ∧ ck ∼
+∼r sk holds.
+We can proceed case by case on the concrete evaluation of
+ck−1 and c0k−1 .
+Case STORE: In the concrete execution, the instruction
+@eidx := eval is evaluated and leaks the index eidx of the
+store. By Proposition 1, concrete semantics of the STORE rule,
+and because t = t0 , we have:
+ck−1 eidx ` bvi and c0k−1 eidx ` bvi
+(1)
+First, we show that there exists a step from sk−1 ,
+l, ρ, µ, π in the symbolic execution. We have to consider
+the case where the symbolic evaluation of expressions is not
+stuck and the case where the evaluation of an expression gets
+
+
+V
+
+CST
+
+Expr
+
+VAR
+
+
+ρ, µ bv ` hbvi
+^
+
+d0k−1 also evaluate the instruction @eidx := eval , and that
+dk−1 eidx ` M 0 (ι|l ) and d0k−1 eidx ` M 0 (ι|r )
+k 0
+Therefore, we have d0 −−−−→k dk and d00 −−
+−−→
+dk with
+0
+0
+
+
+ρ, µ v ` ρ v
+^
+
+^
+
+V
+
+^
+
+
+ϕ , u φ
+ρ, µ e ` φ
+
+UNOP
+ρ, µ u e ` ϕ
+^
+
+^
+
+^
+
+^
+
+BINOP
+
+^
+
+
+ρ, µ e2 ` ψ
+
+ρ, µ e1 b e2 ` ϕ
+
+^
+
+^
+
+^
+
+t ·[bvi ]
+
+t·[bvi ]
+
+^
+
+^
+
+
+ρ, µ e1 ` φ
+
+V
+
+^
+
+^
+
+ϕ , φ b ψ
+
+bv 6= bv0i , meaning that P is not constant-time at step k.
+This contradicts the hypothesis that P is constant-time up to
+k, hence 2 π ∧ ι|l 6= ι|r and secLeak holds. Therefore, there
+exists a step sk−1
+sk in the symbolic execution.
+Case ρ, µ eidx is stuck. From Hypothesis 1, secLeak
+evaluates to false in the evaluation of the expression. With the
+same reasoning as in the previous case, this implies that P is
+not constant-time at step k, which contradicts the hypothesis
+of Theorem 1. Hence the symbolic evaluation of eidx cannot
+be stuck.
+
+Case ρ, µ eval is stuck is analogous.
+V
+
+^
+
+V
+
+V
+
+^
+
+
+ρ, µ e ` φ
+ϕ , hselect(µ|l , φ|l ) | select(µ|r , φ|r )i
+
+LOAD
+ρ, µ @e ` ϕ
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+S _ JUMP
+
+Instr
+
+^
+
+secLeak (φ)
+
+^
+
+P.l = goto l0
+
+
+l0 , ρ, µ, π
+l, ρ, µ, π
+^
+
+^
+
+V
+
+D _ JUMP
+
+
+π 0 , π ∧ (ϕ|l = ϕ|r )
+ρ, µ e ` ϕ
+0
+l , M (ϕ|l )
+secLeak (ϕ)
+
+
+l0 , ρ, µ, π 0
+l, ρ, µ, π
+^
+
+P.l = goto e
+M  π0
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+ITE - TRUE
+
+
+ρ, µ e ` ϕ
+P.l = ite e ? ltrue : lf alse
+l0 , ltrue
+0
+0
+π
+secLeak (ϕ)
+π , π ∧ (true = ϕ|l = ϕ|r )
+
+
+l, ρ, µ, π
+l0 , ρ, µ, π 0
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+
+ϕ0 , canonical (ϕ)
+ρ, µ e ` ϕ
+0
+π , π ∧ (ϕ0|l = ϕ|l ) ∧ (ϕ0|r = ϕ|r )
+
+
+l, ρ, µ, π
+l + 1, ρ0 , µ, π 0
+^
+
+P.l = v := e
+ρ0 , ρ[v 7→ ϕ0 ]
+
+^
+
+^
+
+ASSIGN
+
+
+ρ, µ e ` ϕ
+secLeak (ϕ)
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+V
+
+V
+
+ITE - FALSE
+
+^
+
+^
+
+^
+
+STORE
+
+V
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+^
+
+V
+
+V
+
+V
+
+
+P.l = @e := e0
+l0 = l + 1
+ρ, µ e ` ϕ
+ 0
+0
+ρ, µ e ` φ
+µ , hstore(µ|l , ϕ|l , φ|l ) | store(µ|r , ϕ|r , φ|r )i
+π 0 , π ∧ µ0|l = store(µ|l , ϕ|l , φ|l ) ∧ µ0|r = store(µ|r , ϕ|r , φ|r )
+secLeak (ϕ)
+
+
+l, ρ, µ, π
+l0 , ρ, µ0 , π 0
+^
+
+such that
+
+Recall that the program location in sk−1 evaluates to a store
+index and
+instruction @eidx := eval and let ι be the symbolic
+
+ν be the symbolic value, meaning that  ρ, µ eidx ` ι and
+ρ, µ eval ` ν . Let sk , lk , ρk , µk , π k .
+First we need to show that the location in configurations ck ,
+c0k and sk are identical. Because concrete and symbolic STORE
+rules increment the program location by 1 and because the
+program locations are identical in ck−1 , c0k−1 and sk−1 (from
+induction hypothesis), the program locations are still identical
+in ck , c0k and sk .
+Second, we have to show that there exists M 0 such that
+M 0  π k and that for all expression e, either the symbolic
+evaluation gets stuck on e, or ρk , µk e ` ϕ and
+M 0 (ϕ|l ) = bv ⇐⇒ ck e ` bv ∧
+(2)
+M 0 (ϕ|r ) = bv ⇐⇒ c0k e ` bv
+We can build the new model M 0 as
+
+V
+
+^
+
+P.l = ite e ? ltrue : lf alse
+l0 , lf alse
+π 0 , π ∧ (f alse = ϕ|l = ϕ|r )
+ π0
+
+
+0
+l, ρ, µ, π
+l , ρ, µ, π 0
+
+0
+
+V
+
+^
+
+^
+
+ Now, we need to show that there is a model M
+0
+0
+∼M
+∼M
+ck ∼
+sk ∧ c0k ∼
+sk holds.
+∼
+∼
+r
+l
+
+V
+
+V
+
+V
+
+M 0 , M [µk 7→ hml | mr i]
+V
+
+Figure 8: Symbolic evaluation of DBA instructions and expressions where canonical (ϕ) returns ϕ if it is in canonical
+form or a temporary variable otherwise; and u (resp. b ) is
+the logical counterpart of the concrete operator u (resp. b ).
+V
+
+V
+
+V
+
+V
+
+where ml , M (µ|l )[M (ι|l ) 7→ M (ν |l )]
+
+V
+
+V
+
+V
+
+V
+
+and mr , M (µ|r )[M (ι|r ) 7→ M (ν |r )]
+Intuitively, M 0 is equal to the old model M in which we add
+the new symbolic memory µk , mapping to the concrete value
+of the old memory M (µ) where the index M (ι) maps to the
+value M (ν ). Notice that M 0  π k .
+Case of the left projection (right case is analogous). We
+can prove by induction on the structure of expressions that for
+any expression, if sk does not get stuck then Eq. (2) holds for
+the model M 0 . Note that only the memory is updated from
+step k − 1 to step k, meaning that ck , sk , and M 0 only differ
+from ck−1 , sk−1 and M on expressions involving the memory.
+Thus, we only need to consider the rule LOAD, as the proof
+for other rules directly follows from the induction hypothesis
+and the definition of M 0 .
+Assume an expression
+@e such that sk does
+not get
+
+
+0
+stuck and let ρk , µk e ` ι end ρk , µk @e ` ν 0 .
+We show that if Eq. (2) holds for the expression e,
+then it holds for the expression @e. Formally, we must
+V
+
+V
+
+V
+
+V
+
+stuck.
+Case evaluation of expressions
+ is not stuck. Let ι be the
+symbolic index such that ρ, µ eidx ` ι. To apply the rule
+STORE , we must ensure that secLeak (ι) holds. If ι = hιi then
+secLeak is true, otherwise we must show 2 π ∧ ι|l 6= ι|r . We
+show that by contradiction.
+Assume that there exists M 0 such that M 0  π∧ι|l 6= ι|r and
+let M 0 (ι|l ) = bvi and M 0 (ι|r ) = bv0i . Notice that bvi 6= bv0i .
+Let d0 , d00 , dk−1 , d0k−1 be concrete configurations such
+M0
+M0
+M0
+∼
+∼
+∼
+that d0 ∼
+s0 , d00 ∼
+s0 , dk−1 ∼
+sk−1 , and
+∼0l
+∼r
+∼l
+M
+0
+∼
+dk−1 ∼
+s
+.
+From
+Theorem
+2,
+there
+are
+concrete
+∼r
+k−1
+k−1
+0
+executions d0 →
+− k−1 dk−1 and d00 −
+→
+d
+.
+k−1 Because
+t
+t0
+0
+0
+M
+M
+0
+∼
+∼
+∼
+dk ∼
+∼ sk−1 and d
+∼ sk−1 , we know that dk−1 and
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+l
+
+V
+
+k−1
+
+r
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+show that if M 0 (ι0 |l ) = bvidx
+⇐⇒
+0 0
+M (ν |l ) = bvval ⇐⇒ ck @e ` bvval .
+First, we can simplify M 0 (ν 0 |l ) as
+
+ck e ` bvidx then
+
+V
+
+V
+
+V
+
+V
+
+M 0 (ν 0 |l ) = M 0 (select(µk|l , ι0 |l )) by symbolic rule LOAD
+V
+
+V
+
+= M (µ|l )[M (ι|l ) 7→ M (ν |l )][M 0 (ι0 |l )] by def. of M 0
+V
+
+V
+
+V
+
+From this point, there are two cases:
+- The address of the load is the same as the address
+of the previous store: M 0 (ι0 |l ) = M (ι|l ), therefore
+M 0 (ν 0 |l ) = M (ν |l ).
+From the induction hypothesis, the concrete index of the
+load evaluates to M 0 (ι0 |l ), i.e. ck e ` M 0 (ι0 |l ) which can
+be rewritten as ck e ` M (ι|l ). From concrete rule STORE
+M
+∼
+and ck−1 ∼
+∼l sk−1 , we know that the concrete memory
+from ck−1 to ck is updated at index M (ι|l ) to map to
+the value M (ν |l ), which leads to ck @e ` M (ν |l ) and, by
+rewriting, to ck @e ` M 0 (ν 0 |l ). Therefore we have shown
+that M 0 (ν 0 |l ) = bvval ⇐⇒ ck @e ` bvval
+- The address of the load is different from the address
+of the previous store: M 0 (ι0 |l ) 6= M (ι|l ), therefore
+M 0 (ν 0 |l ) = M (µ|l )[M 0 (ι0 |l )].
+From the induction hypothesis, the concrete index of
+the load evaluates to M 0 (ι0 |l ), i.e. ck e ` M 0 (ι0 |l ).
+From concrete rule STORE, we know that the concrete
+memory from ck−1 to ck is only updated at address
+M (ι|l ) and untouched at address M 0 (ι0 |l ). Plus, we know
+∼M
+from ck−1 ∼
+sk−1 that address M 0 (ι0 |l ) maps to
+∼
+l
+0 0
+M (µ|l )[M (ι |l )] in ck−1 . Therefore, in configuration
+ck , index M 0 (ι0 |l ) maps to M (µ|l )[M 0 (ι0 |l )] which, by
+rewriting, leads to ck @e ` M 0 (ν 0 |l ). Therefore we have
+shown that M 0 (ν 0 |l ) = bvval ⇐⇒ ck @e ` bvval .
+V
+
+V
+
+Let π 0 be the new path predicate in configuration sk . Note
+that because π is a sub-formula of π 0 , we also have M 0  π.
+M0
+∼
+Therefore, there exists ck−1 such that ck−1 ∼
+∼p sk−1 , and
+M0
+∼
+because ∼
+∼p is a tight relation, ck−1 is unique. Additionally,
+from the induction hypothesis for all concrete configuration c0
+M0
+∼
+such that c0 ∼
+− k−1 ck−1 .
+∼p s0 , we have c0 →
+Finally, because the symbolic execution is updated without
+over-approximation, we also have ck−1 →
+− ck . Therefore, for
+M0
+∼
+each model M 0 and configuration c0 and ck such that c0 ∼
+∼p
+0
+M
+∼
+s0 and ck ∼
+− k ck .
+∼p sk , we have c0 →
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+3) Proof of CT Security (Theorem 3):
+Theorem 3 (Bounded-Verification for CT). Let s0 be a
+symbolic initial configuration for a program P . If the symbolic
+evaluation does not get stuck, then P is constant-time w.r.t.
+k
+s0 . Formally, if for all k, s0
+sk then for all initial
+M
+0
+∼
+configurations c0 and c0 and model M such that c0 ∼
+∼l s0 ,
+M
+0 ∼
+and c0 ∼
+∼r s0 ,
+c0 'L c00
+
+k 0
+∧ c0 →
+− k ck ∧ c00 −
+→
+ck =⇒ t = t0
+0
+t
+
+t
+
+Additionally, if s0 is fully symbolic, then P is constant-time.
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+Other cases: The reasoning is analogous. For the nondeterministic rules ITE - TRUE, ITE - FALSE, and D - JUMP, because the leakages t and t0 determine the control flow of the
+program, there exist a unique symbolic rule that can be applied
+to match the execution of both ck−1 and c0k−1 .
+2) Proof of Correctness of RelSE (Theorem 2):
+Theorem 2 (Correctness of RelSE). For every symbolic configurations s0 , sk such that s0 k sk and for every concrete
+M
+∼
+configurations c0 , ck and model M , such that c0 ∼
+∼p s0 and
+M
+∼
+ck ∼
+− k ck .
+∼p sk , there exists a concrete execution c0 →
+Proof. (Induction on k). Case k = 0 is trivial.
+
+Let us consider a symbolic configuration sk−1 , l, ρ, µ, π
+for which the induction hypothesis holds. Formally, for each
+M
+∼
+model M and configurations c0 , ck−1 such that c0 ∼
+∼p s0 and
+M
+∼
+ck−1 ∼
+− k−1 ck−1 . We need to show for
+∼p sk−1 , we have c0 →
+each symbolic step sk−1
+sk , that for each model M 0 and
+M0
+M0
+∼
+∼
+configurations c0 and ck such that c0 ∼
+∼p s0 and ck ∼
+∼p sk ,
+we have c0 →
+− k ck .
+V
+
+Proof. (Induction on k). Let s0 be an initial symbolic configuration for which the symbolic evaluation never gets stuck. Let
+M
+∼
+us consider a model M and concrete configurations c0 ∼
+∼l s0 ,
+M
+0 ∼
+c0 ∼
+∼r s0 , for which the induction hypothesis holds at step
+k, meaning that for all ck , (l, r, m) and ck0 , (l0 , r0 , m0 )
+k 0
+such that c0 →
+− k ck , c00 −
+→
+ck , then t = t0 . We show that
+t
+t0
+Theorem 3 still holds at step k + 1.
+
+From Theorem 1, there exists sk , ls , ρ, µ, π such that:
+M
+0 ∼M
+∼
+s0 k sk ∧ ck ∼
+(3)
+∼l sk ∧ ck ∼
+∼r sk
+Note that from Eq. (3) and Definition 2, we have ls = l = l0 ,
+therefore the same instructions and expression are evaluated
+in configurations ck , c0k , and sk .
+Because the symbolic execution does not get stuck, there
+exists sk+1 such that sk
+sk+1 . We show by contradiction
+that the leakages bv and bv0 produced by ck −→ ck+1 and
+bv
+c0k+1 are necessarily equal.
+c0k −−→
+0
+V
+
+bv
+
+Suppose that ck and c0k produce distinct leakages. This can
+happen during the evaluation of a rule LOAD, D _ JUMP, ITE,
+STORE .
+Case LOAD: The evaluation of the expression @e in configurations ck and c0k produces leakages bv and bv0 and, assuming
+the load is insecure, we have bv 6= bv0 .
+of the leakage in the symbolic
+Let ϕ be the evaluation
+
+configuration: ρ, µ, e ` ϕ. From Eq. (3), Definition 2 and
+because symbolic execution does not get stuck, there exists M
+s.t. M  π, bv = M (ϕ|l ) and bv0 = M (ϕ|r ).
+Because we assumed bv 6= bv0 , then M (ϕ|l ) 6= M (ϕ|r ).
+Therefore, we have M  π∧ϕ|l 6= ϕ|r , meaning that secLeak
+evaluates to false and the symbolic execution is stuck. However, because sk is non-blocking we have a contradiction.
+Therefore bv = bv0 .
+Cases D _ JUMP, ITE, STORE: The reasoning is analogous.
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+We have shown that the hypothesis holds for k + 1. If
+k+1
+s0
+sk+1 , then for all model M and low-equivalent
+M
+0 ∼M
+∼
+initial configurations c0 ∼
+∼l s0 and c0 ∼
+∼r s0 such that
+k
+0
+k 0
+0
+0
+c0 →
+− ck −→ ck+1 and c0 −
+→
+c
+−
+−
+→
+c
+k
+k+1 where t = t ,
+t
+bv
+t0
+bv0
+then t · [bv] = t0 · [bv0 ].
+4) Proof of Bug-Finding for CT (Theorem 4):
+Theorem 4 (Bug-Finding for CT). Let s0 be an initial symbolic configuration for a program P . If the symbolic evaluation
+gets stuck in a configuration sk then P is not constant-time.
+Formally, if there exists k st. s0 k sk and sk is stuck, then
+M
+∼
+there exists a model M and concrete configurations c0 ∼
+∼l s0 ,
+M
+M
+M
+0 ∼
+∼
+∼
+c00 ∼
+∼r s0 , ck ∼
+∼l sk and ck ∼
+∼r sk such that,
+
+A call to a function high_input_n(addr), where n is
+a constant value, specifies that the memory must be initialized
+with n secret bytes, starting at address addr.
+Example 3 (Stub for specifying high locations). A user can
+write a wrapper around a function foo to mark its arguments
+as low or high as shown in Listing 3. The function foo can be
+defined in an external library which must be statically linked
+with the wrapper program.
+uint8_t secret[4]; uint8_t public[4];
+high_input_4(secret); //4 bytes high input
+low_input_4(public); //4 bytes low input
+return foo(secret, public);
+
+Listing 3: Wrapper around external function foo
+
+k
+c0 'L c00 ∧ c0 →
+− k ck ∧ c00 −
+→
+c0k ∧ t 6= t0
+0
+t
+
+t
+
+Proof. Let us consider symbolic configurations s0 and sk such
+that s0 k sk and sk is stuck. This can happen during the
+evaluation of a rule LOAD, D _ JUMP, ITE, STORE.
+Case LOAD: where an expression @e in the configuration
+
+sk , ls , ρ, µ, π produces a leakage ϕ st. ρ, µ, e ` ϕ.
+This evaluation blocks iff ¬secLeak (ϕ), meaning that there
+exists a model M such that
+M  π ∧ (ϕ|l 6= ϕ|r )
+(4)
+Let us consider the concrete configurations c0 , c00 ,
+ck , (l, r, m), and ck0 , (l0 , r0 , m0 ) such that:
+M
+0 ∼M
+M
+0 ∼M
+∼
+∼
+c0 ∼
+∼l s0 , c0 ∼
+∼r s0 , ck ∼
+∼l sk and ck ∼
+∼r sk
+k
+0
+It follows by Theorem 2, that c0 →
+− ck and c0 →
+− k c0k .
+M
+M
+0
+∼
+∼
+From Definition 2, because c0 ∼
+∼l s0 and c0 ∼
+∼r s0 we
+M
+M
+0
+0
+∼
+∼
+have c0 'L c0 and because ck ∼
+∼l sk and ck ∼
+∼r sk , we
+have ls = l = l0 .
+Therefore the evaluation of ck and c0k also contains the
+expression @e, producing leakages bv and bv0 st. ck @e ` bv
+and c0k @e ` bv0 .
+From Definition 2 we have bv = M (ϕ|l ) and bv0 =
+M (ϕ|r ), and from Eq. (4), we can deduce bv 6= bv0 .
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+V
+
+Therefore, we have a model M and concrete configurations
+M
+M
+0 ∼M
+0 ∼M
+∼
+∼
+c0 ∼
+∼l s0 , c0 ∼
+∼r s0 , ck ∼
+∼l sk and ck ∼
+∼r sk such that,
+c0 'L c00 ∧ c0 →
+− k ck −→ ck+1 ∧ c00 →
+− k c0k −−→
+c0k+1
+0
+t
+
+bv
+
+t
+
+bv
+
+∧ t · [bv] 6= t0 · [bv0 ]
+which shows that the program is insecure.
+Cases D _ JUMP, ITE, STORE: The reasoning is analogous.
+C. Usability: Stubs for Input Specification
+We enable the specification of high and low variables in
+C source code using dummy functions that are stubbed in
+the symbolic execution (cf. Example 3). Note that this is at
+the cost of portability (it can only be used around C static
+libraries or when in possession of the C source code). If
+portability is required, the user can still refer to the binarylevel specification method (Section V) which relies on manual
+reverse-engineering to find the offsets of secrets relatively to
+the initial esp.
+
+During
+the
+symbolic
+execution,
+the
+function
+high_input_4(secret) is encountered, it is stubbed as:
+@[secret+0] := hβ0 | β00 i
+@[secret+1] := hβ1 | β10 i
+@[secret+2] := hβ2 | β20 i
+@[secret+3] := hβ3 | β30 i
+0
+where βi , βi are fresh 8-bit bitvector variables.
+D. Zoom on the Lucky13 Attack
+Lucky 13 [50] is a famous attack exploiting timing variations in TLS CBC-mode decryption to build a Vaudenay’s
+padding oracle attack and enable plaintext recovery [7], [50].
+We do not actually mount an attack but show how to find
+violations of constant-time that could potentially be exploited
+to mount such attack.
+We focus on the function tls-cbc-remove-padding
+which checks and removes the padding of the decrypted
+record. We extract the vulnerable version from OpenSSL1.0.16 and its patch from [16]. Finally, we check that no
+information is leaked during the padding check by specifying
+the record data as private.
+On the insecure version, B INSEC /R EL accurately reports
+5 violations, and for each violation, returns the address of
+the faulty instruction, the execution trace which can be visualized with IDA, and an input triggering the violation.
+For instance, on the portion of code in Listing 4, three
+violation are reported: two conditional statement depending
+on the padding length at lines 3 and 4, and a memory
+access depending on the padding length at line 4. For the
+conditional at line 3, when the length LEN of the record data
+is set to 63, B INSEC /R EL returns in 0.11s the counterexample “data_l[62]=0; data_r[62]=16”, meaning that
+an execution with a padding length set to 0 will take a different
+path that an execution with a padding length set to 16.
+1
+2
+3
+4
+5
+
+pad_len = rec->data[LEN-1]; // Get padding length
+[...]
+for (i = LEN - pad_len; i < LEN; i++)
+if (rec->data[i] != pad_len)
+return -1; // Incorrect padding
+
+Listing 4: Padding check in OpenSSL-1.0.1
+
+On the secure version, when the length LEN of the record
+data is set to 63, B INSEC /R EL explores all the paths in 400s
+and reports no vulnerability.
+
+

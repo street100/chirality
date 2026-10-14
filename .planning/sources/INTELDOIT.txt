@@ -1,0 +1,5781 @@
+Data Operand Independent Timing Instructions
+Skip To Main Content
+var isTargetEnabled =false;
+var cq_tms = {
+wa_emtcontenttype: "emtcontenttype:designanddevelopmentreference/programmingreference",
+wa_rsoftware: "rsoftware:developmenttools2000000144/softwarequality2000000227",
+wa_emtsubject: "emtsubject:intelsecurity",
+wa_industry_type: "",
+wa_subject: "",
+wa_emt_org: "",
+wa_emt_intel: "",
+wa_programidentifier: "ude",
+wa_location: "us",
+wa_language: "en",
+wa_english_title: "Data Operand Independent Timing Instructions",
+wa_content_type: "programmingreference",
+wa_intel_platform: "",
+wa_applications: "",
+wa_local: "en_US",
+wa_intel_technology: "",
+wa_system_type: "",
+wa_product_name: "",
+wa_audience: "",
+wa_life_cycle: "",
+wa_cq_url: "/content/www/us/en/developer/articles/technical/software-security-guidance/resources/data-operand-independent-timing-instructions.html",
+wa_page_type_micro: "mf-article-long",
+wa_env: "prd",
+wa_cq_pub_env: "publish",
+wa_transl_status: "",
+wa_product_id: "2000000227",
+wa_software: "rsoftware:developmenttools2000000144/softwarequality2000000227",
+wa_reference_design: "",
+wa_codename: "",
+wa_created_date: "1677621600000",
+wa_modified_date: "1708714845515",
+wa_off_time: "1924992000000",
+wa_ownedby: "",
+wa_managedby: "",
+wa_idz_nid : "",
+wa_event_type: "",
+wa_idz_custom_tags: "",
+wa_programming_language: "",
+wa_skill_level: "",
+wa_solution: "",
+wa_product_formFactor: "",
+wa_operating_system: "",
+wa_marketing_products: "",
+wa_ssg_third_party_prod_sys_sol: "",
+wa_upeNamespace: "",
+wa_doc_id:"",
+wa_doc_version:"",
+wa_doc_publishdate:"",
+eloqua_disabled:"false",
+wa_uam_secondary_id: "",
+wa_secondary_content_type: ""
+};
+cq_tms.wa_tms_sync_load = "async";
+var chatContextObj = {};
+chatContextObj["locale"] = 'en-US';
+chatContextObj["app"] = 'SATG';
+chatContextObj["supportProductMap"] = 'NA';
+var chatConfigObj = {};
+var cq_tms = cq_tms || {};
+chatConfigObj["virtualAssistantName"] = '';
+chatConfigObj["virtualAssistantUid"] = '';
+chatConfigObj["virtualAssistantDomain"] = 'https://c0.avaamo.com';
+if (chatConfigObj["virtualAssistantName"] !== '') {
+cq_tms.wa_avaamo_project = "Avaamo-" + chatConfigObj.virtualAssistantName.replaceAll("Virtual Assistant", "").trim();
+}
+var isLoggedin = (document.cookie.indexOf('IGHFLoggedIn') != -1);
+var currentURL = window.location.href;
+if (currentURL.startsWith("https://isvc--isvcqa24.sandbox.my.site.com")) {
+isLoggedin = true;
+if (currentURL.includes("/onlinecasemgmt/warrantyinfo")) {
+isLoggedin = false;
+}
+}
+<button type="button"
+data-wap="{&quot;linktype&quot;:&quot;level1&quot;}"
+class="mega-hamburger nav-link-icon nav-link-icon-toggle collapsed"
+data-bs-target="#primary-nav" aria-expanded="false" aria-controls="primary-nav"
+data-mega-control="hamburger">
+Toggle Navigation
+<button type="button" title="Sign In"
+class="nav-link-icon nav-link-icon-toggle collapsed"
+data-wap="{&quot;linktype&quot;:&quot;level1&quot;}"
+aria-expanded="false" aria-controls="panel-signin"
+onclick="intel.mytools.unifiedLogin();"
+data-mega-control="signin">
+Sign In
+var intel = intel || {};
+intel.signinsimplifyConfig = {
+authorizationUrl: '/content/dam/intel/authorization/authorization.html',
+locale: '',
+messages: {
+InvalidCredential: 'The username or password you entered was invalid.',
+InvalidField: 'The username or password you entered was invalid.',
+AccountDisabled: 'For security reasons, your account has been disabled. For help, 
+contact us
+.',
+AccountLocked: 'Your account has been locked. For help, please read the 
+Sign In FAQ
+.',
+UserNotFound: 'The username or password you entered was invalid.',
+Unknown: 'An unexpected error occurred. Try it again. For help, use the contact or support options below.',
+PasswordExpired: 'Your password is expired. Please change your password.',
+LoginAssistLink: 'https://signin.intel.com/ContactUs.aspx',
+faqsLink: '/content/www/us/en/my-intel/sign-in-help.html'
+},
+nameField: 'Username',
+passField: 'Password',
+isPopup: true,
+responseHref: 'https://www.intel.com/content/www/us/en/developer/articles/technical/software-security-guidance/resources/data-operand-independent-timing-instructions.html' + window.location.search + window.location.hash, 
+sslDomainUrl: 'www.intel.com',
+loginUrl: 'https://welcome.intel.com/login.aspx?appid=258&qlogin=true',
+ssoUri: '',
+logoutUrl: 'https://welcome.intel.com/logout.aspx',
+logoutHref: 'https://signin.intel.com/Logout?RedirectURL=https://www.intel.com/content/www/us/en/developer/articles/technical/software-security-guidance/resources/data-operand-independent-timing-instructions.html',
+logoutIGHFHref: 'https://signin.intel.com/Logout?RedirectURL=',
+loginErrorID: '#login-error',
+usernameID: '#username',
+remembermeId: '#cbRememberMe',
+formID: '#igm-form-signin',
+unameErrorID: '#uname-error',
+passID: '#password',
+passError: '#pwd-error',
+changePasswordUrl: '/content/www/us/en/my-intel/change-password.html',
+emailVerificationUrl: '/content/www/us/en/my-intel/email-verification.external.html',
+aboutToExpireEmailUrl: '/content/www/us/en/my-intel/email-verification.html',
+renewalUrl: '/content/www/us/en/secure/technology-provider/forms/renew-technology-provider-membership.html',
+limitedUrl: '/content/www/us/en/resellers/limited-status-secondary.html',
+isaPRMDashBoardURL: '/content/www/us/en/secure/partner/solutions-alliance/overview.html',
+itpPRMDashBoardURL: '/content/www/us/en/secure/partner/technology-provider/iot/overview.html',
+itpisaPRMDashBoardURL: '/content/www/us/en/secure/partner/iot-itp-isa/overview.html',
+isaRenewalURL: '/content/www/us/en/secure/partner/forms/solutions-alliance-renewal.html',
+primaryPostLaunchURL: 'https://partner.intel.com/s/post-launch-primary',
+nonPrimaryPostLaunchURL: 'https://partner.intel.com/s/post-launch-non-primary',
+idpUrl: 'https://consumer.intel.com/intelcorpb2c.onmicrosoft.com/B2C_1A_UnifiedLogin_SISU_CML_SAML/generic/login?entityId=www.intel.com',
+headerSignInIdpUrl: 'https://consumer.intel.com/intelcorpb2c.onmicrosoft.com/B2C_1A_UnifiedLogin_SISU_CML_SAML/generic/login?entityId=www.intel.com&ui_locales=en',
+headerSignOutIdpUrlB2B:'https://login.microsoftonline.com/common/oauth2/v2.0/logout?post_logout_redirect_uri=https://www.intel.com/content/www/us/en/developer/articles/technical/software-security-guidance/resources/data-operand-independent-timing-instructions.html' + window.location.search + window.location.hash,
+headerSignOutIdpIGHFUrlB2B:'https://login.microsoftonline.com/common/oauth2/v2.0/logout?post_logout_redirect_uri=',
+headerSignOutIdpUrlB2C:'https://consumer.intel.com/intelcorpb2c.onmicrosoft.com/B2C_1A_UNIFIEDLOGIN_SISU_STD_OIDC/oauth2/v2.0/logout?id_token_hint=$TOKEN$%26post_logout_redirect_uri=https://www.intel.com/apps/intel/services/unifiedlogout.json',
+sessionAuthorizeUrlB2C:'https://consumer.intel.com/intelcorpb2c.onmicrosoft.com/B2C_1A_UNIFIEDLOGIN_SISU_STD_OIDC/oauth2/v2.0/authorize?client_id=8b32f2f3-7a32-4902-8821-1df682b7043b%26scope=profile%20offline_access%208b32f2f3-7a32-4902-8821-1df682b7043b%20openid%26response_mode=fragment%26response_type=token%26prompt=none%26redirect_uri=',
+sessionAuthorizeUrlB2B:'https://login.microsoftonline.com/46c98d88-e344-4ed4-8496-4ed7712e255d/oauth2/v2.0/authorize?client_id=cb0ec60b-608b-4e76-9d69-1e5e0afb3456%26scope=openid%20profile%20offline_access%26response_mode=fragment%26response_type=token%26prompt=none%26redirect_uri=',
+sessionInitUrl:'https://www.intel.com/content/www/us/en/secure/my-intel/dashboard.html',
+azureLocaleCode:'en',
+allowedPathRegx:'^(.*intel.com.*$)|^(/content/.*$)',
+signOutTokenGenB2C:'https://consumer.intel.com/intelcorpb2c.onmicrosoft.com/B2C_1A_UNIFIEDLOGIN_SISU_STD_OIDC/oauth2/v2.0/authorize?client_id=8b32f2f3-7a32-4902-8821-1df682b7043b%26scope=profile offline_access+8b32f2f3-7a32-4902-8821-1df682b7043b+openid%26response_type=id_token%26prompt=none%26redirect_uri=',
+validTargetURL:'https://www.intel.com/content/www/us/en/developer/articles/technical/software-security-guidance/resources/data-operand-independent-timing-instructions.html' + window.location.search + window.location.hash
+};
+function clearB2CIFrame(interval, iFrame) {
+clearInterval(interval);
+iFrame.parentNode.removeChild(iFrame);
+}
+function clearIFrame(interval, iFrame) {
+clearInterval(interval);
+iFrame.parentNode.removeChild(iFrame);
+}
+function createB2CIFrame(id, src) {
+var authIFrame = document.createElement("iframe");
+authIFrame.id = "sso-b2c-" + id;
+authIFrame.hidden = "hidden";
+authIFrame.src = src;
+document.body.appendChild(authIFrame);
+return authIFrame;
+}
+function createIFrame(id, src) {
+var authIFrame = document.createElement("iframe");
+authIFrame.id = "sso-" + id;
+authIFrame.hidden = "hidden";
+authIFrame.src = src;
+document.body.appendChild(authIFrame);
+return authIFrame;
+}
+function animateHumanoidIcon() {
+$("#not-logged-in-scenario").css("cursor", "not-allowed");
+$("#not-logged-in-scenario button").css("pointer-events", "none");
+$("#not-logged-in-scenario button span.icon-toggle-off").addClass('iia-beat-fade');
+}
+function resetHumanoidIcon() {
+$("#not-logged-in-scenario").css("cursor", "");
+$("#not-logged-in-scenario button").css("pointer-events", "");
+$("#not-logged-in-scenario button span.icon-toggle-off").removeClass('iia-beat-fade');
+}
+function initiateB2CLogoutToken(type) {
+return new Promise(function (resolve, reject) {
+function authIFrameB2CIntervalWrapper(authIFrame) {
+var authIFrameInterval = setInterval(function () {
+var authIFrameWindow = authIFrame.contentWindow;
+if (authIFrameWindow) {
+try {
+var authIFrameURL = authIFrameWindow.location.href;
+if (authIFrameURL) {
+if (authIFrameURL.includes("#id_token=")) {
+clearB2CIFrame(authIFrameInterval, authIFrame);
+return resolve({
+id: authIFrame.id,
+msg: "SUCCESS!" + "--" + authIFrame.id,
+code: "SUCCESS",
+id_token_hint:authIFrameURL.split("#id_token=")[1]
+});
+} else if (authIFrameURL.includes("#error=")) {
+clearB2CIFrame(authIFrameInterval, authIFrame);
+return reject({
+id: authIFrame.id,
+msg: "FAILURE!" + "--" + authIFrame.id,
+code: "FAILURE",
+});
+} else {
+authIFrameAttempts++;
+if (
+authIFrameAttempts ===
+AUTH_IFRAME_MAX_ATTEMPTS
+) {
+clearB2CIFrame(authIFrameInterval, authIFrame);
+return reject({
+id: authIFrame.id,
+msg:
+"ERROR - MAX (TIMING)!" +
+"--" +
+authIFrame.id,
+code: "ERROR",
+});
+}
+}
+} else {
+clearB2CIFrame(authIFrameInterval, authIFrame);
+return reject({
+id: authIFrame.id,
+msg: "ERROR - URL!" + "--" + authIFrame.id,
+code: "ERROR",
+});
+}
+} catch (err) {
+if (authIFrameAttempts === AUTH_IFRAME_MAX_ATTEMPTS) {
+clearB2CIFrame(authIFrameInterval, authIFrame);
+return reject({
+id: authIFrame.id,
+msg:
+"ERROR - MAX (CORS)!" +
+"--" +
+authIFrame.id,
+code: "ERROR",
+});
+}
+authIFrameAttempts++;
+}
+} else {
+clearB2CIFrame(authIFrameInterval, authIFrame);
+return reject({
+id: authIFrame.id,
+msg: "ERROR - DOM!" + "--" + authIFrame.id,
+code: "ERROR",
+});
+}
+}, 500);
+}
+var AUTH_IFRAME_MAX_ATTEMPTS = 80;
+var authIFrameAttempts = 0;
+var currentOrigin = encodeURIComponent(window.location.origin + ((intel.isIGHFCall === false && !/mark.intel.com/.test(window.location.hostname)) ? "/content/www/us/en/homepage.html" : "/"));
+var redirectURI = currentOrigin;
+var matchedSite =
+window.INTELNAV &&
+window.INTELNAV.CIDAAS &&
+window.INTELNAV.CIDAAS.customRedirectSites.find((site) =>
+site.host.includes(window.location.host)
+);
+if (matchedSite) {
+redirectURI += matchedSite.redirectURI;
+}
+var authURL = decodeURIComponent(intel.signinsimplifyConfig.signOutTokenGenB2C + redirectURI);
+var authIFrame = createB2CIFrame(type, authURL);
+authIFrameB2CIntervalWrapper(authIFrame);
+});
+}
+function initiateAuth(type) {
+return new Promise(function (resolve, reject) {
+function authIFrameIntervalWrapper(authIFrame) {
+let authIFrameInterval = setInterval(function () {
+let authIFrameWindow = authIFrame.contentWindow;
+if (authIFrameWindow) {
+try {
+let authIFrameURL = authIFrameWindow.location.href;
+if (authIFrameURL) {
+if (authIFrameURL.includes("#access_token=")) {
+clearIFrame(authIFrameInterval, authIFrame);
+return resolve({
+id: authIFrame.id,
+msg: "SUCCESS!" + "--" + authIFrame.id,
+code: "SUCCESS",
+});
+} else if (authIFrameURL.includes("#error=")) {
+clearIFrame(authIFrameInterval, authIFrame);
+return reject({
+id: authIFrame.id,
+msg: "FAILURE!" + "--" + authIFrame.id,
+code: "FAILURE",
+});
+} else {
+authIFrameAttempts++;
+if (
+authIFrameAttempts ===
+AUTH_IFRAME_MAX_ATTEMPTS
+) {
+clearIFrame(authIFrameInterval, authIFrame);
+return reject({
+id: authIFrame.id,
+msg:
+"ERROR - MAX (TIMING)!" +
+"--" +
+authIFrame.id,
+code: "ERROR",
+});
+}
+}
+} else {
+clearIFrame(authIFrameInterval, authIFrame);
+return reject({
+id: authIFrame.id,
+msg: "ERROR - URL!" + "--" + authIFrame.id,
+code: "ERROR",
+});
+}
+} catch (err) {
+if (authIFrameAttempts === AUTH_IFRAME_MAX_ATTEMPTS) {
+clearIFrame(authIFrameInterval, authIFrame);
+return reject({
+id: authIFrame.id,
+msg:
+"ERROR - MAX (CORS)!" +
+"--" +
+authIFrame.id,
+code: "ERROR",
+});
+}
+authIFrameAttempts++;
+}
+} else {
+clearIFrame(authIFrameInterval, authIFrame);
+return reject({
+id: authIFrame.id,
+msg: "ERROR - DOM!" + "--" + authIFrame.id,
+code: "ERROR",
+});
+}
+}, 500);
+}
+var AUTH_IFRAME_MAX_ATTEMPTS = 40;
+var authIFrameAttempts = 0;
+var authURL;
+let tempIsIGHFCall = document.querySelectorAll('#recode50header').length > 0;
+var currentOrigin =  encodeURIComponent(window.location.origin + ((!tempIsIGHFCall && !/mark.intel.com/.test(window.location.hostname)) ? intel.signinsimplifyConfig.authorizationUrl : "/"));
+var redirectURI = currentOrigin;
+var matchedSite =
+window.INTELNAV &&
+window.INTELNAV.CIDAAS &&
+window.INTELNAV.CIDAAS.customRedirectSites.find((site) =>
+site.host.includes(window.location.host)
+);
+if (matchedSite) {
+redirectURI += matchedSite.redirectURI;
+}
+if (type === "b2c") {
+authURL = decodeURIComponent(
+intel.signinsimplifyConfig.sessionAuthorizeUrlB2C + redirectURI
+);
+} else {
+authURL = decodeURIComponent(
+intel.signinsimplifyConfig.sessionAuthorizeUrlB2B + redirectURI
+);
+}
+let authIFrame = createIFrame(type, authURL);
+authIFrameIntervalWrapper(authIFrame);
+});
+}
+function initiateIntelAuth() {
+return new Promise(function (resolve, reject) {
+function authIntelIFrameIntervalWrapper(authIntelIFrame) {
+let authIntelIFrameInterval = setInterval(function () {
+let authIntelIFrameWindow = authIntelIFrame.contentWindow;
+if (authIntelIFrameWindow) {
+try {
+let authIntelIFrameURL = authIntelIFrameWindow.location.href;
+if (authIntelIFrameURL) {
+if (
+authIntelIFrameURL.includes(
+window.location.href
+)
+) {
+clearIFrame(
+authIntelIFrameInterval,
+authIntelIFrame
+);
+return resolve({
+id: authIntelIFrame.id,
+msg: "SUCCESS!" + "--" + authIntelIFrame.id,
+code: "SUCCESS",
+});
+} else {
+authIntelIFrameAttempts++;
+if (
+authIntelIFrameAttempts ===
+AUTH_INTEL_IFRAME_MAX_ATTEMPTS
+) {
+clearIFrame(
+authIntelIFrameInterval,
+authIntelIFrame
+);
+return reject({
+id: authIntelIFrame.id,
+msg:
+"ERROR - MAX (TIMING)!" +
+"--" +
+authIntelIFrame.id,
+code: "ERROR",
+});
+}
+}
+} else {
+clearIFrame(
+authIntelIFrameInterval,
+authIntelIFrame
+);
+return reject({
+id: authIntelIFrame.id,
+msg: "ERROR - URL!" + "--" + authIntelIFrame.id,
+code: "ERROR",
+});
+}
+} catch (err) {
+if (
+authIntelIFrameAttempts ===
+AUTH_INTEL_IFRAME_MAX_ATTEMPTS
+) {
+clearIFrame(
+authIntelIFrameInterval,
+authIntelIFrame
+);
+return reject({
+id: authIntelIFrame.id,
+msg:
+"ERROR - MAX (CORS)!" +
+"--" +
+authIntelIFrame.id,
+code: "ERROR",
+});
+}
+authIntelIFrameAttempts++;
+}
+} else {
+clearIFrame(authIntelIFrameInterval, authIntelIFrame);
+return reject({
+id: authIntelIFrame.id,
+msg: "ERROR - DOM!" + "--" + authIntelIFrame.id,
+code: "ERROR",
+});
+}
+}, 500);
+}
+let AUTH_INTEL_IFRAME_MAX_ATTEMPTS = 80;
+let authIntelIFrameAttempts = 0;
+let authIntelIFrame = createIFrame(
+"sso-intel-b2c",
+intel.signinsimplifyConfig.sessionInitUrl
+);
+authIntelIFrameIntervalWrapper(authIntelIFrame);
+});
+}
+function getAuthenticationStatus() {
+return new Promise(function (resolve, reject) {
+initiateAuth("b2c")
+.then(function (b2cSuccessRes) {
+return resolve(b2cSuccessRes);
+})
+.catch(function (b2cFailureRes) {
+var isB2BSite =
+window.INTELNAV &&
+window.INTELNAV.CIDAAS &&
+window.INTELNAV.CIDAAS.B2BSites.some((site) =>
+site.includes(window.location.host)
+);
+if (isB2BSite) {
+initiateAuth("b2b")
+.then(function (b2bSuccessRes) {
+return resolve(b2bSuccessRes);
+})
+.catch(function (b2bFailureRes) {
+return reject(b2bFailureRes);
+});
+} else {
+return reject(b2cFailureRes);
+}
+});
+});
+}
+function checkAEMSession(){
+let isSessionExist = false;
+if(!tempIsIGHF){
+$.ajax({
+url: "/libs/apps/intel/myintel/agsroles.json?validateAEMSession=Y",
+async: false,
+success: function (data) {
+if (data && data["isValidAEMSession"]) {
+document.cookie = "IGHFLoggedIn=true;domain=.intel.com;path=/";
+isLoggedin = true;
+isSessionExist = true;
+}
+}
+});
+}
+return isSessionExist;
+}
+if (
+!isLoggedin &&
+((document.domain.indexOf("thailand") == -1 &&
+document.domain.endsWith(".intel.com")) ||
+document.getElementById("recode50header") != null) &&
+navigator != null &&
+navigator.userAgent.indexOf("CloudManagerTest") == -1
+) {
+var tempIsIGHF = document.getElementById("recode50header");
+if (tempIsIGHF) animateHumanoidIcon();
+getAuthenticationStatus()
+.then(function (res) {
+let isSessionExist = checkAEMSession();
+if(isSessionExist){
+intel.signinHeaderSimplify.initialize();
+}else {
+var currentUrl = window.location.href;
+if (currentUrl.indexOf("service-maintenance-notice") === -1) {
+if (res.id === "sso-b2c") {
+var cookiename = "IGHFtarget";
+var samlcookieValue =
+cookiename +
+"=" +
+encodeURIComponent(currentUrl) +
+";secure;path=/;domain=.intel.com";
+document.cookie = samlcookieValue;
+if (intel.isIGHFCall) {
+initiateIntelAuth().then(() => {
+isLoggedin = true;
+intel.signinHeaderSimplify.initialize();
+}).catch(() => {
+window.location.href = intel.signinsimplifyConfig.sessionInitUrl;
+});
+} else {
+window.location.href = intel.signinsimplifyConfig.sessionInitUrl;
+}
+} else {
+document.cookie = "IGHFLoggedIn=true;domain=.intel.com;path=/";
+if (intel.isIGHFCall) {
+isLoggedin = true;
+intel.signinHeaderSimplify.initialize();
+} else {
+window.location.reload();
+}
+}
+}
+}
+})
+.catch(()=>{
+if (tempIsIGHF) resetHumanoidIcon();
+});
+}
+<section class="myintel-tools-content" role="region"
+aria-label="My Intel">
+<button type="button" class="icon close float-end" data-igm-search-toggle="" aria-label="Close"
+tabindex="0" data-wap="" data-wap_ref="myintel-navmenu-closing">
+Click here to access the My Intel Dashboard from any Intel.com page. From here you can also access your Subscriptions page, as well as your personalized list of tools.
+'>
+My Intel<span
+class="fa fa-user">
+{{#each myintelpagelinks}}
+<li data-agsrole="{{{agsrole}}}"
+data-blacklistedagsrole="{{{blacklistedagsgroupname}}}"
+data-isinternal="{{{displayOnlyInternal}}}"
+data-isexternal="{{{displayOnlyExternal}}}"
+class="{{{class}}}">
+<a target="{{{target}}}"
+href="{{{href}}}" tabindex="0">{{{label}}}
+{{/each}}
+My Tools
+{{#each mytoollinks}}
+<li class="myintellink"
+data-isinternal="{{{displayOnlyInternal}}}"
+data-isexternal="{{{displayOnlyExternal}}}">
+{{{agsgroupname}}}
+{{{blacklistedagsgroupname}}}
+{{{linktext}}}
+{{#if tooltip}}
+<a class="fa fa-help-circled" tabindex="0" data-bs-toggle="tooltip" data-html="true"
+data-title="{{tooltip}}" data-placement="bottom" data-wap_ref="tooltip:{{{linktext}}}">
+{{tooltip}}
+{{/if}}
+{{/each}}
+<button type="button" title="My Intel"
+data-wap="{&quot;linktype&quot;:&quot;level1&quot;}"
+class="nav-link-icon nav-link-icon-toggle collapsed" data-bs-target="#panel-signedin" aria-expanded="false"
+aria-controls="panel-signedin" data-mega-control="signedin">
+My Intel
+My Tools
+<!--
+Note: right now this panel (myTools) has only one column/ul
+if more columns are needed, remove below's 'w-auto' class
+-->
+<button class="btn-tooltip-trigger d-none" data-bs-toggle="tooltip" data-placement="bottom"
+title="">
+?
+<button type="button" class="btn btn-primary"
+data-sso-uri=''
+data-logout-uri="" data-wap="{&quot;linktype&quot;:&quot;logout&quot;}"
+onclick="intel.signinsimplify.signOut()">Sign Out
+<button type="button" title="Language Selector"
+data-wap="{&quot;linktype&quot;:&quot;level1&quot;}"
+class="nav-link-icon nav-link-icon-toggle collapsed"
+data-bs-target="#panel-language-selector" aria-label="English"
+aria-expanded="false" aria-controls="panel-language-selector"
+data-mega-control="language-selector">
+English
+<div class="mega-panel panel-layout-language collapse" id="panel-language-selector"
+aria-expanded="false" aria-selected="false">
+Select Your Language
+Bahasa Indonesia
+Deutsch
+English
+Español
+Français
+Português
+Tiếng Việt
+ไทย
+한국어
+日本語
+简体中文
+繁體中文
+var newLangSelector = true;
+<button type="button" title="Search intel.com" class="nav-link-icon toggle-search collapsed"
+data-bs-target="#simplify-search" aria-expanded="false"
+aria-controls="simplify-search" data-mega-control="global-search">
+Toggle Search
+<div class="mega-panel mega-search-panel collapse" id="simplify-search"
+document-height="true">
+<div class="search-component search-component"
+data-igm-search-content="">
+<button type="submit" class="btn-mega-search icon"
+aria-label="Search" tabindex="-1">
+Search
+<input data-tabindex="1" class="form-control" data-search-input
+id="mobile-search" name="keyword" type="text"
+data-igm-search-input title="Search" autocomplete="off"
+data-target-result="#igm-search-result" aria-controls="mega-results-overlay" aria-label="Search Intel.com" placeholder="Search Intel.com">
+Close Search Panel
+Advanced Search
+<!-- 
+'hidden' class is conditionally removed on load @ intel.search-dropdown.js
+-->
+<div class="results-overlay mega-results-overlay search-quick-links "  aria-live="off"
+id="mega-results-overlay" data-component="wa_skip_track">
+close
+<div class="results-typeahead collapse" id="igm-search-result"
+data-igm-search-results="">
+Top Results 
+-->
+Sign In
+to access restricted content
+Using Intel.com Search
+You can easily search the entire Intel.com site in several ways.
+Brand Name:
+Core i9
+Document Number:
+123456
+Code Name:
+Emerald Rapids
+Special Operators:
+“Ice Lake”, Ice AND Lake, Ice OR Lake, Ice*
+Quick Links
+You can also try the quick links below to see results for most popular searches.
+Product Information
+Support
+Drivers & Software
+<div class="results-overlay results-recent results component content-search-block content-recent" data-component="wa_skip_track"
+data-component-id="1">
+Recent Searches
+Sign In
+to access restricted content
+Advanced Search
+All of these terms
+Any of these terms
+Exact term only
+Find results with
+All Results
+Product Information
+Support
+Drivers & Software
+Documentation & Resources
+Solutions
+-->
+Partners
+Communities
+Corporate
+Show results from
+<h3 
+>Only search in
+Title
+Description
+Content ID
+Search
+Sign in
+to access
+restricted content.
+var global_config = {
+"icsUrl": "https://supporttickets.intel.com/services/oauth2/authorize?response_type=token&client_id=3MVG9QDx8IX8nP5Rh0X3B7gohGtUh8sjFQ8Tw_U8sS9_PoVrupDFwZ_nwLcze2n64lGBbGchyUb7_9W8n8pAV&redirect_uri=https%3A%2F%2Fwww.intel.com%2Fcontent%2Fwww%2Fus%2Fen%2Fsecure%2Fmy-intel%2Ftoken.html",
+"ipsUrl": "https://premiersupport.intel.com/IPS/services/oauth2/authorize?response_type=token&client_id=3MVG9xOCXq4ID1uEa5F2lCYAp6mmKvTMlKbMIrsMKShY2oOqs1ETvPRjwmhoPivHd9_U53EzmiyYxn3nVpA9J&redirect_uri=https%3A%2F%2Fwww.intel.com%2Fcontent%2Fwww%2Fus%2Fen%2Fsecure%2Fmy-intel%2Ftoken.html"
+};
+function inputSearch() {
+if (globalSearch.advancedSearchFlag == 'true') {
+var findResults = $("#find-results").val();
+var showResults = $("#show-results-from").val();
+var titleIsChecked = $("#search_title").is(":checked");
+var descriptionIsChecked = $("#search_description").is(":checked");
+var idIsChecked = $("#search_id").is(":checked");
+var searchInputValue = $("#mobile-search").val();
+if (findResults != 'All of these terms' || showResults != "allResults" || titleIsChecked || descriptionIsChecked || idIsChecked) {
+if (searchInputValue) {
+return advancedSearch();
+}
+else {
+return INTEL_TYPE_AHEAD.onSubmitHps('Search', '/content/www/us/en', 'en_US');
+}
+}
+else {
+return INTEL_TYPE_AHEAD.onSubmitHps('Search', '/content/www/us/en', 'en_US');
+}
+}
+return INTEL_TYPE_AHEAD.onSubmitHps('Search', '/content/www/us/en', 'en_US');
+}
+var globalSearch = globalSearch || {};
+globalSearch = {
+searchProvider: 'coveo',
+baseSearchQuery: 'localecode:"en_US" NOT generic1:"false" ',
+langRootPath: '/content/www/us/en',
+headingTxt: 'Best Match',
+locale: 'en_US',
+typeAheadUrl: 'http://search.intel.com/SearchLookup/DataProvider.ashx',
+bestMatchUrl: 'https://intelcorporationproductione78n25s6.org.coveo.com/rest/search/v2/querySuggest',
+searchRealm: 'Default',
+bestMatchQ1: 'NAR',
+bestMatchQ2: 'en',
+bestMatchQ11: 'sptitle,description,url,thumbnailurl,reimaginerootlevel',
+progId: 'ude',
+useEMTTags: true,
+defaultPage: 'search.html',
+ighfToken: 'xx6e698e8b-65ad-446c-9030-666d0ec92d15',
+searchHub: 'entepriseSearch',
+newNavRedesign: true,
+advancedSearchFlag :'true',
+gtvLabels: {
+suggested: "",
+products: "Product Information",
+support: "Support",
+developers: "Developers",
+drivers: "Drivers",
+forums: "Forums",
+specifications: "Specifications",
+download: "",
+searchesRelatedTo: "",
+search: "Search Intel.com",
+inLabel: "in",
+searchSupport: "Search Intel® Support",
+intelcom: "",
+forLabel: "for",
+allResults: "All Results",
+show: "Show",
+results: "Results"
+},
+mobileResults: "5",
+laptopResults: "10",
+EDCProgramIdentifier: "false"
+};
+<div id="secondary-nav-1" class="component secondary-nav" data-component="subnavigation-breadcrumb"
+data-component-id="1">
+intel = intel || {};
+intel.utils = intel.utils || {};
+intel.utils.breadcrumbSource = "";
+intel.utils.isDefaultSecondaryNavNeeded = "false";
+intel.utils.displayTitle = "Data Operand Independent Timing Instructions";
+intel.utils.template = "/apps/intel/commons/templates/mobileFirst/mf-article-long";
+var globalHeader = globalHeader || {};
+globalHeader = {
+currentPath: "https://www.intel.com/content/www/us/en/developer/articles/technical/software-security-guidance/resources/data-operand-independent-timing-instructions.html",
+lanloc: "/us/en",
+lanLoc: "US/en",
+helpformurl: "",
+intelHeaderFooterVersion: "menu3",
+megaMenuPath: "/content/data/globalelements/US/en/globalnav4",
+subMenuPath: "/content/data/globalelements/US/en/sub-navigation/idz/developer-sub-navigation-breadcrumb",
+isCHF:false,
+secureRedirectURL: "",
+excludeGlobalNav4: "false",
+allowSubNavigationBreadcrumb: "true",
+breadcrumbParentPagePath: "/content/www/us/en/developer/topic-technology/software-security-guidance/resources",
+myintelHeaderLinkAgs: "RDC Basic View,RDC Privileged Full,RDC Privileged Entitlement-AZAD,Intel Registration Center Access~RDC Privileged Full,Sales-PRM-External-Customers Employee-User~RDC Basic View,RDC Privileged Full",
+}
+The browser version you are using is not recommended for this site.
+Please consider upgrading to the latest version of your browser by clicking one of the following links.
+Safari
+Chrome
+Edge
+Firefox
+<div class="masthead-component article-marquee-component intel-brand-ux component"
+data-component="articleHero" id="articleHero-1" data-component-id="1">
+Data Operand Independent Timing Instructions
+ID 
+768547
+Updated 
+2/28/2023
+Version 
+Latest
+Public
+<article class="article article-long component developer-article" data-component-id="1"
+data-component="articletemplate">
+By
+<!-- NEW Download PDF link - migrated from .article-intro byline
+Hide this link if no PDF configured for this article
+-->
+<button id="linkToPrintArticle"
+class="article-action linkToPrintArticle fa fa-print"
+data-bs-toogle="tooltip" data-bs-placement="bottom"
+title="Print"
+data-content-element="#primary-content-main"
+data-print-modal-name="PRINT"
+data-print-modal-style="height=400,width=800,scrollbars=yes"
+data-print-modal-title="Data Operand Independent Timing Instructions"
+data-include-page-title="true"
+onclick="printArticle('#linkToPrintArticle');"
+aria-label="Print Article">
+<button id="linkToEmailArticle"
+class="article-action linkToEmailArticlefa fa-mail-1"
+data-bs-toogle="tooltip" data-bs-placement="bottom"
+title="Email"
+data-modal-title="Data Operand Independent Timing Instructions"
+data-modal-subject="Link to the Intel Article"
+data-modal-body="Intel Article Link"
+onclick="emailArticle('#linkToEmailArticle');"
+aria-label="Email Article">
+<!--
+This will be for a future project
+-->
+<div id="articleparagraph-1" class="component" data-component="articleparagraph"
+data-component-id="1">
+<button type="button" class="close icon" data-bs-dismiss="modal"
+aria-label="Close">
+The table below lists instructions that have data-independent timing. These instructions can be used in conjunction with 
+Data Operand Independent Timing Instruction Set Architecture Guidelines
+to help mitigate timing side channels.&nbsp;Note that these data operand independent timing instructions may have variable latency for reasons unrelated to the data values (for example, loading data from memory or the encoding of the instruction). Furthermore, an instruction being included on this list does not mean that its usage is resistant to power, thermal, or frequency-based side channels. Guidance to avoid these specific types of side channels will be provided separately in the future.
+
+
+&nbsp;
+
+
+&nbsp;
+
+
+
+
+
+Table 1: Documented Data Operand Independent Timing Instructions&nbsp;
+
+
+
+Mnemonic
+
+&nbsp;Opcode
+
+
+
+
+
+ADC
+
+&nbsp;0x10
+
+
+
+ADC
+
+&nbsp;0x11
+
+
+
+ADC
+
+&nbsp;0x12
+
+
+
+ADC
+
+&nbsp;0x13
+
+
+
+ADC
+
+&nbsp;0x14
+
+
+
+ADC
+
+&nbsp;0x15
+
+
+
+ADC
+
+&nbsp;0x80
+
+
+
+ADC
+
+&nbsp;0x81
+
+
+
+ADC
+
+&nbsp;0x82
+
+
+
+ADC
+
+&nbsp;0x83
+
+
+
+ADCX
+
+&nbsp;0xf6
+
+
+
+ADD
+
+&nbsp;0x0
+
+
+
+ADD
+
+&nbsp;0x1
+
+
+
+ADD
+
+&nbsp;0x2
+
+
+
+ADD
+
+&nbsp;0x3
+
+
+
+ADD
+
+&nbsp;0x4
+
+
+
+ADD
+
+&nbsp;0x5
+
+
+
+ADD
+
+&nbsp;0x80
+
+
+
+ADD
+
+&nbsp;0x81
+
+
+
+ADD
+
+&nbsp;0x82
+
+
+
+ADD
+
+&nbsp;0x83
+
+
+
+ADOX
+
+&nbsp;0xf6
+
+
+
+AESDEC
+
+&nbsp;0xde
+
+
+
+AESDECLAST
+
+&nbsp;0xdf
+
+
+
+AESENC
+
+&nbsp;0xdc
+
+
+
+AESENCLAST
+
+&nbsp;0xdd
+
+
+
+AESIMC
+
+&nbsp;0xdb
+
+
+
+AESKEYGENASSIST
+
+&nbsp;0xdf
+
+
+
+AND
+
+&nbsp;0x20
+
+
+
+AND
+
+&nbsp;0x21
+
+
+
+AND
+
+&nbsp;0x22
+
+
+
+AND
+
+&nbsp;0x23
+
+
+
+AND
+
+&nbsp;0x24
+
+
+
+AND
+
+&nbsp;0x25
+
+
+
+AND
+
+&nbsp;0x80
+
+
+
+AND
+
+&nbsp;0x81
+
+
+
+AND
+
+&nbsp;0x82
+
+
+
+AND
+
+&nbsp;0x83
+
+
+
+ANDN
+
+&nbsp;0xf2
+
+
+
+BT
+
+&nbsp;0xa3
+
+
+
+BT
+
+&nbsp;0xba
+
+
+
+BTC
+
+&nbsp;0xba
+
+
+
+BTC
+
+&nbsp;0xbb
+
+
+
+BTR
+
+&nbsp;0xb3
+
+
+
+BTR
+
+&nbsp;0xba
+
+
+
+BTS
+
+&nbsp;0xab
+
+
+
+BTS
+
+&nbsp;0xba
+
+
+
+CMOVB
+
+&nbsp;0x42
+
+
+
+CMOVBE
+
+&nbsp;0x46
+
+
+
+CMOVL
+
+&nbsp;0x4c
+
+
+
+CMOVLE
+
+&nbsp;0x4e
+
+
+
+CMOVNB
+
+&nbsp;0x43
+
+
+
+CMOVNBE
+
+&nbsp;0x47
+
+
+
+CMOVNL
+
+&nbsp;0x4d
+
+
+
+CMOVNLE
+
+&nbsp;0x4f
+
+
+
+CMOVNO
+
+&nbsp;0x41
+
+
+
+CMOVNP
+
+&nbsp;0x4b
+
+
+
+CMOVNS
+
+&nbsp;0x49
+
+
+
+CMOVNZ
+
+&nbsp;0x45
+
+
+
+CMOVO
+
+&nbsp;0x40
+
+
+
+CMOVP
+
+&nbsp;0x4a
+
+
+
+CMOVS
+
+&nbsp;0x48
+
+
+
+CMOVZ
+
+&nbsp;0x44
+
+
+
+CMP
+
+&nbsp;0x38
+
+
+
+CMP
+
+&nbsp;0x39
+
+
+
+CMP
+
+&nbsp;0x3a
+
+
+
+CMP
+
+&nbsp;0x3b
+
+
+
+CMP
+
+&nbsp;0x3c
+
+
+
+CMP
+
+&nbsp;0x3d
+
+
+
+CMP
+
+&nbsp;0x80
+
+
+
+CMP
+
+&nbsp;0x81
+
+
+
+CMP
+
+&nbsp;0x82
+
+
+
+CMP
+
+&nbsp;0x83
+
+
+
+DEC
+
+&nbsp;0x48
+
+
+
+DEC
+
+&nbsp;0x49
+
+
+
+DEC
+
+&nbsp;0x4a
+
+
+
+DEC
+
+&nbsp;0x4b
+
+
+
+DEC
+
+&nbsp;0x4c
+
+
+
+DEC
+
+&nbsp;0x4d
+
+
+
+DEC
+
+&nbsp;0x4e
+
+
+
+DEC
+
+&nbsp;0x4f
+
+
+
+DEC
+
+&nbsp;0xfe
+
+
+
+DEC
+
+&nbsp;0xff
+
+
+
+GF2P8AFFINEINVQB
+
+&nbsp;0xcf
+
+
+
+GF2P8AFFINEQB
+
+&nbsp;0xce
+
+
+
+GF2P8MULB
+
+&nbsp;0xcf
+
+
+
+IMUL
+
+&nbsp;0x69
+
+
+
+IMUL
+
+&nbsp;0x6b
+
+
+
+IMUL
+
+&nbsp;0xaf
+
+
+
+IMUL
+
+&nbsp;0xf6
+
+
+
+IMUL
+
+&nbsp;0xf7
+
+
+
+INC
+
+&nbsp;0x40
+
+
+
+INC
+
+&nbsp;0x41
+
+
+
+INC
+
+&nbsp;0x42
+
+
+
+INC
+
+&nbsp;0x43
+
+
+
+INC
+
+&nbsp;0x44
+
+
+
+INC
+
+&nbsp;0x45
+
+
+
+INC
+
+&nbsp;0x46
+
+
+
+INC
+
+&nbsp;0x47
+
+
+
+INC
+
+&nbsp;0xfe
+
+
+
+INC
+
+&nbsp;0xff
+
+
+
+KADDB
+
+&nbsp;0x4a
+
+
+
+KADDD
+
+&nbsp;0x4a
+
+
+
+KADDQ
+
+&nbsp;0x4a
+
+
+
+KADDW
+
+&nbsp;0x4a
+
+
+
+KANDB
+
+&nbsp;0x41
+
+
+
+KANDD
+
+&nbsp;0x41
+
+
+
+KANDNB
+
+&nbsp;0x42
+
+
+
+KANDND
+
+&nbsp;0x42
+
+
+
+KANDNQ
+
+&nbsp;0x42
+
+
+
+KANDNW
+
+&nbsp;0x42
+
+
+
+KANDQ
+
+&nbsp;0x41
+
+
+
+KANDW
+
+&nbsp;0x41
+
+
+
+KMOVB
+
+&nbsp;0x90
+
+
+
+KMOVB
+
+&nbsp;0x91
+
+
+
+KMOVB
+
+&nbsp;0x92
+
+
+
+KMOVB
+
+&nbsp;0x93
+
+
+
+KMOVD
+
+&nbsp;0x90
+
+
+
+KMOVD
+
+&nbsp;0x91
+
+
+
+KMOVD
+
+&nbsp;0x92
+
+
+
+KMOVD
+
+&nbsp;0x93
+
+
+
+KMOVQ
+
+&nbsp;0x90
+
+
+
+KMOVQ
+
+&nbsp;0x91
+
+
+
+KMOVQ
+
+&nbsp;0x92
+
+
+
+KMOVQ
+
+&nbsp;0x93
+
+
+
+KMOVW
+
+&nbsp;0x90
+
+
+
+KMOVW
+
+&nbsp;0x91
+
+
+
+KMOVW
+
+&nbsp;0x92
+
+
+
+KMOVW
+
+&nbsp;0x93
+
+
+
+KNOTB
+
+&nbsp;0x44
+
+
+
+KNOTD
+
+&nbsp;0x44
+
+
+
+KNOTQ
+
+&nbsp;0x44
+
+
+
+KNOTW
+
+&nbsp;0x44
+
+
+
+KORB
+
+&nbsp;0x45
+
+
+
+KORD
+
+&nbsp;0x45
+
+
+
+KORQ
+
+&nbsp;0x45
+
+
+
+KORTESTB
+
+&nbsp;0x98
+
+
+
+KORTESTD
+
+&nbsp;0x98
+
+
+
+KORTESTQ
+
+&nbsp;0x98
+
+
+
+KORTESTW
+
+&nbsp;0x98
+
+
+
+KORW
+
+&nbsp;0x45
+
+
+
+KSHIFTLB
+
+&nbsp;0x32
+
+
+
+KSHIFTLD
+
+&nbsp;0x33
+
+
+
+KSHIFTLQ
+
+&nbsp;0x33
+
+
+
+KSHIFTLW
+
+&nbsp;0x32
+
+
+
+KSHIFTRB
+
+&nbsp;0x30
+
+
+
+KSHIFTRD
+
+&nbsp;0x31
+
+
+
+KSHIFTRQ
+
+&nbsp;0x31
+
+
+
+KSHIFTRW
+
+&nbsp;0x30
+
+
+
+KTESTB
+
+&nbsp;0x99
+
+
+
+KTESTD
+
+&nbsp;0x99
+
+
+
+KTESTQ
+
+&nbsp;0x99
+
+
+
+KTESTW
+
+&nbsp;0x99
+
+
+
+KUNPCKBW
+
+&nbsp;0x4b
+
+
+
+KUNPCKDQ
+
+&nbsp;0x4b
+
+
+
+KUNPCKWD
+
+&nbsp;0x4b
+
+
+
+KXNORB
+
+&nbsp;0x46
+
+
+
+KXNORD
+
+&nbsp;0x46
+
+
+
+KXNORQ
+
+&nbsp;0x46
+
+
+
+KXNORW
+
+&nbsp;0x46
+
+
+
+KXORB
+
+&nbsp;0x47
+
+
+
+KXORD
+
+&nbsp;0x47
+
+
+
+KXORQ
+
+&nbsp;0x47
+
+
+
+KXORW
+
+&nbsp;0x47
+
+
+
+LDDQU
+
+&nbsp;0xf0
+
+
+
+LEA
+
+&nbsp;0x8d
+
+
+
+MOV
+
+&nbsp;0x88
+
+
+
+MOV
+
+&nbsp;0x89
+
+
+
+MOV
+
+&nbsp;0x8a
+
+
+
+MOV
+
+&nbsp;0x8b
+
+
+
+MOV
+
+&nbsp;0xa0
+
+
+
+MOV
+
+&nbsp;0xa1
+
+
+
+MOV
+
+&nbsp;0xa2
+
+
+
+MOV
+
+&nbsp;0xa3
+
+
+
+MOV
+
+&nbsp;0xb0
+
+
+
+MOV
+
+&nbsp;0xb1
+
+
+
+MOV
+
+&nbsp;0xb2
+
+
+
+MOV
+
+&nbsp;0xb3
+
+
+
+MOV
+
+&nbsp;0xb4
+
+
+
+MOV
+
+&nbsp;0xb5
+
+
+
+MOV
+
+&nbsp;0xb6
+
+
+
+MOV
+
+&nbsp;0xb7
+
+
+
+MOV
+
+&nbsp;0xb8
+
+
+
+MOV
+
+&nbsp;0xb9
+
+
+
+MOV
+
+&nbsp;0xba
+
+
+
+MOV
+
+&nbsp;0xbb
+
+
+
+MOV
+
+&nbsp;0xbc
+
+
+
+MOV
+
+&nbsp;0xbd
+
+
+
+MOV
+
+&nbsp;0xbe
+
+
+
+MOV
+
+&nbsp;0xbf
+
+
+
+MOV
+
+&nbsp;0xc6
+
+
+
+MOV
+
+&nbsp;0xc7
+
+
+
+MOVD
+
+&nbsp;0x6e
+
+
+
+MOVD
+
+&nbsp;0x7e
+
+
+
+MOVDDUP
+
+&nbsp;0x12
+
+
+
+MOVDQ2Q
+
+&nbsp;0xd6
+
+
+
+MOVDQA
+
+&nbsp;0x6f
+
+
+
+MOVDQA
+
+&nbsp;0x7f
+
+
+
+MOVDQU
+
+&nbsp;0x6f
+
+
+
+MOVDQU
+
+&nbsp;0x7f
+
+
+
+MOVNTDQ
+
+&nbsp;0xe7
+
+
+
+MOVNTDQA
+
+&nbsp;0x2a
+
+
+
+MOVQ
+
+&nbsp;0x6e
+
+
+
+MOVQ
+
+&nbsp;0x7e
+
+
+
+MOVQ
+
+&nbsp;0xd6
+
+
+
+MOVSB
+
+&nbsp;0xa4
+
+
+
+MOVSD
+
+&nbsp;0xa5
+
+
+
+MOVSHDUP
+
+&nbsp;0x16
+
+
+
+MOVSLDUP
+
+&nbsp;0x12
+
+
+
+MOVSQ
+
+&nbsp;0xa5
+
+
+
+MOVSW
+
+&nbsp;0xa5
+
+
+
+MOVSX
+
+&nbsp;0xbe
+
+
+
+MOVSX
+
+&nbsp;0xbf
+
+
+
+MOVSXD
+
+&nbsp;0x63
+
+
+
+MOVZX
+
+&nbsp;0xb6
+
+
+
+MOVZX
+
+&nbsp;0xb7
+
+
+
+MPSADBW
+
+&nbsp;0x42
+
+
+
+MUL
+
+&nbsp;0xf6
+
+
+
+MUL
+
+&nbsp;0xf7
+
+
+
+MULX
+
+&nbsp;0xf6
+
+
+
+NEG
+
+&nbsp;0xf6
+
+
+
+NEG
+
+&nbsp;0xf7
+
+
+
+NOT
+
+&nbsp;0xf6
+
+
+
+NOT
+
+&nbsp;0xf7
+
+
+
+OR
+
+&nbsp;0x8
+
+
+
+OR
+
+&nbsp;0x80
+
+
+
+OR
+
+&nbsp;0x81
+
+
+
+OR
+
+&nbsp;0x82
+
+
+
+OR
+
+&nbsp;0x83
+
+
+
+OR
+
+&nbsp;0x9
+
+
+
+OR
+
+&nbsp;0xa
+
+
+
+OR
+
+&nbsp;0xb
+
+
+
+OR
+
+&nbsp;0xc
+
+
+
+OR
+
+&nbsp;0xd
+
+
+
+PABSB
+
+&nbsp;0x1c
+
+
+
+PABSD
+
+&nbsp;0x1e
+
+
+
+PABSW
+
+&nbsp;0x1d
+
+
+
+PACKSSDW
+
+&nbsp;0x6b
+
+
+
+PACKSSWB
+
+&nbsp;0x63
+
+
+
+PACKUSDW
+
+&nbsp;0x2b
+
+
+
+PACKUSWB
+
+&nbsp;0x67
+
+
+
+PADDB
+
+&nbsp;0xfc
+
+
+
+PADDD
+
+&nbsp;0xfe
+
+
+
+PADDQ
+
+&nbsp;0xd4
+
+
+
+PADDSB
+
+&nbsp;0xec
+
+
+
+PADDSW
+
+&nbsp;0xed
+
+
+
+PADDUSB
+
+&nbsp;0xdc
+
+
+
+PADDUSW
+
+&nbsp;0xdd
+
+
+
+PADDW
+
+&nbsp;0xfd
+
+
+
+PALIGNR
+
+&nbsp;0xf
+
+
+
+PAND
+
+&nbsp;0xdb
+
+
+
+PANDN
+
+&nbsp;0xdf
+
+
+
+PAVGB
+
+&nbsp;0xe0
+
+
+
+PAVGW
+
+&nbsp;0xe3
+
+
+
+PBLENDVB
+
+&nbsp;0x10
+
+
+
+PBLENDW
+
+&nbsp;0xe
+
+
+
+PCLMULQDQ
+
+&nbsp;0x44
+
+
+
+PCMPEQB
+
+&nbsp;0x74
+
+
+
+PCMPEQD
+
+&nbsp;0x76
+
+
+
+PCMPEQQ
+
+&nbsp;0x29
+
+
+
+PCMPEQW
+
+&nbsp;0x75
+
+
+
+PCMPGTB
+
+&nbsp;0x64
+
+
+
+PCMPGTD
+
+&nbsp;0x66
+
+
+
+PCMPGTQ
+
+&nbsp;0x37
+
+
+
+PCMPGTW
+
+&nbsp;0x65
+
+
+
+PEXTRB
+
+&nbsp;0x14
+
+
+
+PEXTRD
+
+&nbsp;0x16
+
+
+
+PEXTRQ
+
+&nbsp;0x16
+
+
+
+PEXTRW
+
+&nbsp;0x15
+
+
+
+PEXTRW
+
+&nbsp;0xc5
+
+
+
+PHADDD
+
+&nbsp;0x2
+
+
+
+PHADDSW
+
+&nbsp;0x3
+
+
+
+PHADDW
+
+&nbsp;0x1
+
+
+
+PHMINPOSUW
+
+&nbsp;0x41
+
+
+
+PHSUBD
+
+&nbsp;0x6
+
+
+
+PHSUBSW
+
+&nbsp;0x7
+
+
+
+PHSUBW
+
+&nbsp;0x5
+
+
+
+PINSRB
+
+&nbsp;0x20
+
+
+
+PINSRD
+
+&nbsp;0x22
+
+
+
+PINSRQ
+
+&nbsp;0x22
+
+
+
+PINSRW
+
+&nbsp;0xc4
+
+
+
+PMADDUBSW
+
+&nbsp;0x4
+
+
+
+PMADDWD
+
+&nbsp;0xf5
+
+
+
+PMAXSB
+
+&nbsp;0x3c
+
+
+
+PMAXSW
+
+&nbsp;0xee
+
+
+
+PMAXUB
+
+&nbsp;0xde
+
+
+
+PMAXUD
+
+&nbsp;0x3f
+
+
+
+PMAXUW
+
+&nbsp;0x3e
+
+
+
+PMINSB
+
+&nbsp;0x38
+
+
+
+PMINSW
+
+&nbsp;0xea
+
+
+
+PMINUB
+
+&nbsp;0xda
+
+
+
+PMINUD
+
+&nbsp;0x3b
+
+
+
+PMINUW
+
+&nbsp;0x3a
+
+
+
+PMOVMSKB
+
+&nbsp;0xd7
+
+
+
+PMOVSXBD
+
+&nbsp;0x21
+
+
+
+PMOVSXBQ
+
+&nbsp;0x22
+
+
+
+PMOVSXBW
+
+&nbsp;0x20
+
+
+
+PMOVSXDQ
+
+&nbsp;0x25
+
+
+
+PMOVSXWD
+
+&nbsp;0x23
+
+
+
+PMOVSXWQ
+
+&nbsp;0x24
+
+
+
+PMOVZXBD
+
+&nbsp;0x31
+
+
+
+PMOVZXBQ
+
+&nbsp;0x32
+
+
+
+PMOVZXBW
+
+&nbsp;0x30
+
+
+
+PMOVZXDQ
+
+&nbsp;0x35
+
+
+
+PMOVZXWD
+
+&nbsp;0x33
+
+
+
+PMOVZXWQ
+
+&nbsp;0x34
+
+
+
+PMULDQ
+
+&nbsp;0x28
+
+
+
+PMULHRSW
+
+&nbsp;0xb
+
+
+
+PMULHUW
+
+&nbsp;0xe4
+
+
+
+PMULHW
+
+&nbsp;0xe5
+
+
+
+PMULLD
+
+&nbsp;0x40
+
+
+
+PMULLW
+
+&nbsp;0xd5
+
+
+
+PMULUDQ
+
+&nbsp;0xf4
+
+
+
+POP
+
+&nbsp;0x58
+
+
+
+POP
+
+&nbsp;0x59
+
+
+
+POP
+
+&nbsp;0x5a
+
+
+
+POP
+
+&nbsp;0x5b
+
+
+
+POP
+
+&nbsp;0x5c
+
+
+
+POP
+
+&nbsp;0x5d
+
+
+
+POP
+
+&nbsp;0x5e
+
+
+
+POP
+
+&nbsp;0x5f
+
+
+
+POP
+
+&nbsp;0x8f
+
+
+
+POR
+
+&nbsp;0xeb
+
+
+
+PSADBW
+
+&nbsp;0xf6
+
+
+
+PSHUFB
+
+&nbsp;0x0
+
+
+
+PSHUFD
+
+&nbsp;0x70
+
+
+
+PSHUFHW
+
+&nbsp;0x70
+
+
+
+PSHUFLW
+
+&nbsp;0x70
+
+
+
+PSIGNB
+
+&nbsp;0x8
+
+
+
+PSIGND
+
+&nbsp;0xa
+
+
+
+PSIGNW
+
+&nbsp;0x9
+
+
+
+PSLLD
+
+&nbsp;0x72
+
+
+
+PSLLD
+
+&nbsp;0xf2
+
+
+
+PSLLDQ
+
+&nbsp;0x73
+
+
+
+PSLLQ
+
+&nbsp;0x73
+
+
+
+PSLLQ
+
+&nbsp;0xf3
+
+
+
+PSLLW
+
+&nbsp;0x71
+
+
+
+PSLLW
+
+&nbsp;0xf1
+
+
+
+PSRAD
+
+&nbsp;0x72
+
+
+
+PSRAD
+
+&nbsp;0xe2
+
+
+
+PSRAW
+
+&nbsp;0x71
+
+
+
+PSRAW
+
+&nbsp;0xe1
+
+
+
+PSRLD
+
+&nbsp;0x72
+
+
+
+PSRLD
+
+&nbsp;0xd2
+
+
+
+PSRLDQ
+
+&nbsp;0x73
+
+
+
+PSRLQ
+
+&nbsp;0x73
+
+
+
+PSRLQ
+
+&nbsp;0xd3
+
+
+
+PSRLW
+
+&nbsp;0x71
+
+
+
+PSRLW
+
+&nbsp;0xd1
+
+
+
+PSUBB
+
+&nbsp;0xf8
+
+
+
+PSUBD
+
+&nbsp;0xfa
+
+
+
+PSUBQ
+
+&nbsp;0xfb
+
+
+
+PSUBSB
+
+&nbsp;0xe8
+
+
+
+PSUBSW
+
+&nbsp;0xe9
+
+
+
+PSUBUSB
+
+&nbsp;0xd8
+
+
+
+PSUBUSW
+
+&nbsp;0xd9
+
+
+
+PSUBW
+
+&nbsp;0xf9
+
+
+
+PTEST
+
+&nbsp;0x17
+
+
+
+PUNPCKHBW
+
+&nbsp;0x68
+
+
+
+PUNPCKHDQ
+
+&nbsp;0x6a
+
+
+
+PUNPCKHQDQ
+
+&nbsp;0x6d
+
+
+
+PUNPCKHWD
+
+&nbsp;0x69
+
+
+
+PUNPCKLBW
+
+&nbsp;0x60
+
+
+
+PUNPCKLDQ
+
+&nbsp;0x62
+
+
+
+PUNPCKLQDQ
+
+&nbsp;0x6c
+
+
+
+PUNPCKLWD
+
+&nbsp;0x61
+
+
+
+PUSH
+
+&nbsp;0x50
+
+
+
+PUSH
+
+&nbsp;0x51
+
+
+
+PUSH
+
+&nbsp;0x52
+
+
+
+PUSH
+
+&nbsp;0x53
+
+
+
+PUSH
+
+&nbsp;0x54
+
+
+
+PUSH
+
+&nbsp;0x55
+
+
+
+PUSH
+
+&nbsp;0x56
+
+
+
+PUSH
+
+&nbsp;0x57
+
+
+
+PUSH
+
+&nbsp;0x68
+
+
+
+PUSH
+
+&nbsp;0x6a
+
+
+
+PUSH
+
+&nbsp;0xff
+
+
+
+PXOR
+
+&nbsp;0xef
+
+
+
+REP_MOVSB
+1
+
+&nbsp;0xa4
+
+
+
+REP_MOVSD
+1
+
+&nbsp;0xa5
+
+
+
+REP_MOVSW
+1
+
+&nbsp;0xa5
+
+
+
+REP_STOSB
+1
+
+&nbsp;0xaa
+
+
+
+REP_STOSD
+1
+
+&nbsp;0xab
+
+
+
+REP_STOSW
+1
+
+&nbsp;0xab
+
+
+
+SAR
+
+&nbsp;0xc0
+
+
+
+SAR
+
+&nbsp;0xc1
+
+
+
+SAR
+
+&nbsp;0xd0
+
+
+
+SAR
+
+&nbsp;0xd1
+
+
+
+SAR
+
+&nbsp;0xd2
+
+
+
+SAR
+
+&nbsp;0xd3
+
+
+
+SBB
+
+&nbsp;0x18
+
+
+
+SBB
+
+&nbsp;0x19
+
+
+
+SBB
+
+&nbsp;0x1a
+
+
+
+SBB
+
+&nbsp;0x1b
+
+
+
+SBB
+
+&nbsp;0x1c
+
+
+
+SBB
+
+&nbsp;0x1d
+
+
+
+SBB
+
+&nbsp;0x80
+
+
+
+SBB
+
+&nbsp;0x81
+
+
+
+SBB
+
+&nbsp;0x82
+
+
+
+SBB
+
+&nbsp;0x83
+
+
+
+SETB
+
+&nbsp;0x92
+
+
+
+SETBE
+
+&nbsp;0x96
+
+
+
+SETL
+
+&nbsp;0x9c
+
+
+
+SETLE
+
+&nbsp;0x9e
+
+
+
+SETNB
+
+&nbsp;0x93
+
+
+
+SETNBE
+
+&nbsp;0x97
+
+
+
+SETNL
+
+&nbsp;0x9d
+
+
+
+SETNLE
+
+&nbsp;0x9f
+
+
+
+SETNO
+
+&nbsp;0x91
+
+
+
+SETNP
+
+&nbsp;0x9b
+
+
+
+SETNS
+
+&nbsp;0x99
+
+
+
+SETNZ
+
+&nbsp;0x95
+
+
+
+SETO
+
+&nbsp;0x90
+
+
+
+SETP
+
+&nbsp;0x9a
+
+
+
+SETS
+
+&nbsp;0x98
+
+
+
+SETZ
+
+&nbsp;0x94
+
+
+
+SHA1MSG1
+
+&nbsp;0xc9
+
+
+
+SHA1MSG2
+
+&nbsp;0xca
+
+
+
+SHA1NEXTE
+
+&nbsp;0xc8
+
+
+
+SHA1RNDS4
+
+&nbsp;0xcc
+
+
+
+SHA256MSG1
+
+&nbsp;0xcc
+
+
+
+SHA256MSG2
+
+&nbsp;0xcd
+
+
+
+SHA256RNDS2
+
+&nbsp;0xcb
+
+
+
+SHL
+
+&nbsp;0xc0
+
+
+
+SHL
+
+&nbsp;0xc1
+
+
+
+SHL
+
+&nbsp;0xd0
+
+
+
+SHL
+
+&nbsp;0xd1
+
+
+
+SHL
+
+&nbsp;0xd2
+
+
+
+SHL
+
+&nbsp;0xd3
+
+
+
+SHLX
+
+&nbsp;0xf7
+
+
+
+SHR
+
+&nbsp;0xc0
+
+
+
+SHR
+
+&nbsp;0xc1
+
+
+
+SHR
+
+&nbsp;0xd0
+
+
+
+SHR
+
+&nbsp;0xd1
+
+
+
+SHR
+
+&nbsp;0xd2
+
+
+
+SHR
+
+&nbsp;0xd3
+
+
+
+SHRX
+
+&nbsp;0xf7
+
+
+
+SUB
+
+&nbsp;0x28
+
+
+
+SUB
+
+&nbsp;0x29
+
+
+
+SUB
+
+&nbsp;0x2a
+
+
+
+SUB
+
+&nbsp;0x2b
+
+
+
+SUB
+
+&nbsp;0x2c
+
+
+
+SUB
+
+&nbsp;0x2d
+
+
+
+SUB
+
+&nbsp;0x80
+
+
+
+SUB
+
+&nbsp;0x81
+
+
+
+SUB
+
+&nbsp;0x82
+
+
+
+SUB
+
+&nbsp;0x83
+
+
+
+TEST
+
+&nbsp;0x84
+
+
+
+TEST
+
+&nbsp;0x85
+
+
+
+TEST
+
+&nbsp;0xa8
+
+
+
+TEST
+
+&nbsp;0xa9
+
+
+
+TEST
+
+&nbsp;0xf6
+
+
+
+TEST
+
+&nbsp;0xf7
+
+
+
+VAESDEC
+
+&nbsp;0xde
+
+
+
+VAESDECLAST
+
+&nbsp;0xdf
+
+
+
+VAESENC
+
+&nbsp;0xdc
+
+
+
+VAESENCLAST
+
+&nbsp;0xdd
+
+
+
+VAESIMC
+
+&nbsp;0xdb
+
+
+
+VAESKEYGENASSIST
+
+&nbsp;0xdf
+
+
+
+VALIGND
+
+&nbsp;0x3
+
+
+
+VALIGNQ
+
+&nbsp;0x3
+
+
+
+VBLENDMPD
+
+&nbsp;0x65
+
+
+
+VBLENDMPS
+
+&nbsp;0x65
+
+
+
+VBROADCASTF128
+
+&nbsp;0x1a
+
+
+
+VBROADCASTF32X2
+
+&nbsp;0x19
+
+
+
+VBROADCASTF32X4
+
+&nbsp;0x1a
+
+
+
+VBROADCASTF32X8
+
+&nbsp;0x1b
+
+
+
+VBROADCASTF64X2
+
+&nbsp;0x1a
+
+
+
+VBROADCASTF64X4
+
+&nbsp;0x1b
+
+
+
+VBROADCASTI128
+
+&nbsp;0x5a
+
+
+
+VBROADCASTI32X2
+
+&nbsp;0x59
+
+
+
+VBROADCASTI32X4
+
+&nbsp;0x5a
+
+
+
+VBROADCASTI32X8
+
+&nbsp;0x5b
+
+
+
+VBROADCASTI64X2
+
+&nbsp;0x5a
+
+
+
+VBROADCASTI64X4
+
+&nbsp;0x5b
+
+
+
+VBROADCASTSD
+
+&nbsp;0x19
+
+
+
+VBROADCASTSS
+
+&nbsp;0x18
+
+
+
+VCOMPRESSPD
+
+&nbsp;0x8a
+
+
+
+VCOMPRESSPS
+
+&nbsp;0x8a
+
+
+
+VDBPSADBW
+
+&nbsp;0x42
+
+
+
+VEXPANDPD
+
+&nbsp;0x88
+
+
+
+VEXPANDPS
+
+&nbsp;0x88
+
+
+
+VEXTRACTF128
+
+&nbsp;0x19
+
+
+
+VEXTRACTF32X4
+
+&nbsp;0x19
+
+
+
+VEXTRACTF32X8
+
+&nbsp;0x1b
+
+
+
+VEXTRACTF64X2
+
+&nbsp;0x19
+
+
+
+VEXTRACTF64X4
+
+&nbsp;0x1b
+
+
+
+VEXTRACTI128
+
+&nbsp;0x39
+
+
+
+VEXTRACTI32X4
+
+&nbsp;0x39
+
+
+
+VEXTRACTI32X8
+
+&nbsp;0x3b
+
+
+
+VEXTRACTI64X2
+
+&nbsp;0x39
+
+
+
+VEXTRACTI64X4
+
+&nbsp;0x3b
+
+
+
+VGF2P8AFFINEINVQB
+
+&nbsp;0xcf
+
+
+
+VGF2P8AFFINEQB
+
+&nbsp;0xce
+
+
+
+VGF2P8MULB
+
+&nbsp;0xcf
+
+
+
+VINSERTF128
+
+&nbsp;0x18
+
+
+
+VINSERTF32X4
+
+&nbsp;0x18
+
+
+
+VINSERTF32X8
+
+&nbsp;0x1a
+
+
+
+VINSERTF64X2
+
+&nbsp;0x18
+
+
+
+VINSERTF64X4
+
+&nbsp;0x1a
+
+
+
+VINSERTI128
+
+&nbsp;0x38
+
+
+
+VINSERTI32X4
+
+&nbsp;0x38
+
+
+
+VINSERTI32X8
+
+&nbsp;0x3a
+
+
+
+VINSERTI64X2
+
+&nbsp;0x38
+
+
+
+VINSERTI64X4
+
+&nbsp;0x3a
+
+
+
+VLDDQU
+
+&nbsp;0xf0
+
+
+
+VMOVD
+
+&nbsp;0x6e
+
+
+
+VMOVD
+
+&nbsp;0x7e
+
+
+
+VMOVDDUP
+
+&nbsp;0x12
+
+
+
+VMOVDQA
+
+&nbsp;0x6f
+
+
+
+VMOVDQA
+
+&nbsp;0x7f
+
+
+
+VMOVDQA32
+
+&nbsp;0x6f
+
+
+
+VMOVDQA32
+
+&nbsp;0x7f
+
+
+
+VMOVDQA64
+
+&nbsp;0x6f
+
+
+
+VMOVDQA64
+
+&nbsp;0x7f
+
+
+
+VMOVDQU
+
+&nbsp;0x6f
+
+
+
+VMOVDQU
+
+&nbsp;0x7f
+
+
+
+VMOVDQU16
+
+&nbsp;0x6f
+
+
+
+VMOVDQU16
+
+&nbsp;0x7f
+
+
+
+VMOVDQU32
+
+&nbsp;0x6f
+
+
+
+VMOVDQU32
+
+&nbsp;0x7f
+
+
+
+VMOVDQU64
+
+&nbsp;0x6f
+
+
+
+VMOVDQU64
+
+&nbsp;0x7f
+
+
+
+VMOVDQU8
+
+&nbsp;0x6f
+
+
+
+VMOVDQU8
+
+&nbsp;0x7f
+
+
+
+VMOVNTDQ
+
+&nbsp;0xe7
+
+
+
+VMOVNTDQA
+
+&nbsp;0x2a
+
+
+
+VMOVQ
+
+&nbsp;0x6e
+
+
+
+VMOVQ
+
+&nbsp;0x7e
+
+
+
+VMOVQ
+
+&nbsp;0xd6
+
+
+
+VMOVSD
+
+&nbsp;0x10
+
+
+
+VMOVSD
+
+&nbsp;0x11
+
+
+
+VMOVSHDUP
+
+&nbsp;0x16
+
+
+
+VMOVSLDUP
+
+&nbsp;0x12
+
+
+
+VMPSADBW
+
+&nbsp;0x42
+
+
+
+VPABSB
+
+&nbsp;0x1c
+
+
+
+VPABSD
+
+&nbsp;0x1e
+
+
+
+VPABSQ
+
+&nbsp;0x1f
+
+
+
+VPABSW
+
+&nbsp;0x1d
+
+
+
+VPACKSSDW
+
+&nbsp;0x6b
+
+
+
+VPACKSSWB
+
+&nbsp;0x63
+
+
+
+VPACKUSDW
+
+&nbsp;0x2b
+
+
+
+VPACKUSWB
+
+&nbsp;0x67
+
+
+
+VPADDB
+
+&nbsp;0xfc
+
+
+
+VPADDD
+
+&nbsp;0xfe
+
+
+
+VPADDQ
+
+&nbsp;0xd4
+
+
+
+VPADDSB
+
+&nbsp;0xec
+
+
+
+VPADDSW
+
+&nbsp;0xed
+
+
+
+VPADDUSB
+
+&nbsp;0xdc
+
+
+
+VPADDUSW
+
+&nbsp;0xdd
+
+
+
+VPADDW
+
+&nbsp;0xfd
+
+
+
+VPALIGNR
+
+&nbsp;0xf
+
+
+
+VPAND
+
+&nbsp;0xdb
+
+
+
+VPANDD
+
+&nbsp;0xdb
+
+
+
+VPANDN
+
+&nbsp;0xdf
+
+
+
+VPANDND
+
+&nbsp;0xdf
+
+
+
+VPANDNQ
+
+&nbsp;0xdf
+
+
+
+VPANDQ
+
+&nbsp;0xdb
+
+
+
+VPAVGB
+
+&nbsp;0xe0
+
+
+
+VPAVGW
+
+&nbsp;0xe3
+
+
+
+VPBLENDD
+
+&nbsp;0x2
+
+
+
+VPBLENDMB
+
+&nbsp;0x66
+
+
+
+VPBLENDMD
+
+&nbsp;0x64
+
+
+
+VPBLENDMQ
+
+&nbsp;0x64
+
+
+
+VPBLENDMW
+
+&nbsp;0x66
+
+
+
+VPBLENDVB
+
+&nbsp;0x4c
+
+
+
+VPBLENDW
+
+&nbsp;0xe
+
+
+
+VPBROADCASTB
+
+&nbsp;0x78
+
+
+
+VPBROADCASTB
+
+&nbsp;0x7a
+
+
+
+VPBROADCASTD
+
+&nbsp;0x58
+
+
+
+VPBROADCASTD
+
+&nbsp;0x7c
+
+
+
+VPBROADCASTMB2Q
+
+&nbsp;0x2a
+
+
+
+VPBROADCASTMW2D
+
+&nbsp;0x3a
+
+
+
+VPBROADCASTQ
+
+&nbsp;0x59
+
+
+
+VPBROADCASTQ
+
+&nbsp;0x7c
+
+
+
+VPBROADCASTW
+
+&nbsp;0x79
+
+
+
+VPBROADCASTW
+
+&nbsp;0x7b
+
+
+
+VPCLMULQDQ
+
+&nbsp;0x44
+
+
+
+VPCMPB
+
+&nbsp;0x3f
+
+
+
+VPCMPEQB
+
+&nbsp;0x74
+
+
+
+VPCMPEQD
+
+&nbsp;0x76
+
+
+
+VPCMPEQQ
+
+&nbsp;0x29
+
+
+
+VPCMPEQW
+
+&nbsp;0x75
+
+
+
+VPCMPGTB
+
+&nbsp;0x64
+
+
+
+VPCMPGTD
+
+&nbsp;0x66
+
+
+
+VPCMPGTQ
+
+&nbsp;0x37
+
+
+
+VPCMPGTW
+
+&nbsp;0x65
+
+
+
+VPCMPQ
+
+&nbsp;0x1f
+
+
+
+VPCMPUB
+
+&nbsp;0x3e
+
+
+
+VPCMPUD
+
+&nbsp;0x1e
+
+
+
+VPCMPUQ
+
+&nbsp;0x1e
+
+
+
+VPCMPUW
+
+&nbsp;0x3e
+
+
+
+VPCMPW
+
+&nbsp;0x3f
+
+
+
+VPERM2F128
+
+&nbsp;0x6
+
+
+
+VPERM2I128
+
+&nbsp;0x46
+
+
+
+VPERMD
+
+&nbsp;0x36
+
+
+
+VPERMI2D
+
+&nbsp;0x76
+
+
+
+VPERMI2PD
+
+&nbsp;0x77
+
+
+
+VPERMI2PS
+
+&nbsp;0x77
+
+
+
+VPERMI2Q
+
+&nbsp;0x76
+
+
+
+VPERMI2W
+
+&nbsp;0x75
+
+
+
+VPERMILPD
+
+&nbsp;0x5
+
+
+
+VPERMILPD
+
+&nbsp;0xd
+
+
+
+VPERMILPS
+
+&nbsp;0x4
+
+
+
+VPERMILPS
+
+&nbsp;0xc
+
+
+
+VPERMPD
+
+&nbsp;0x1
+
+
+
+VPERMPD
+
+&nbsp;0x16
+
+
+
+VPERMPS
+
+&nbsp;0x16
+
+
+
+VPERMQ
+
+&nbsp;0x0
+
+
+
+VPERMQ
+
+&nbsp;0x36
+
+
+
+VPERMT2D
+
+&nbsp;0x7e
+
+
+
+VPERMT2PD
+
+&nbsp;0x7f
+
+
+
+VPERMT2PS
+
+&nbsp;0x7f
+
+
+
+VPERMT2Q
+
+&nbsp;0x7e
+
+
+
+VPERMT2W
+
+&nbsp;0x7d
+
+
+
+VPERMW
+
+&nbsp;0x8d
+
+
+
+VPEXTRB
+
+&nbsp;0x14
+
+
+
+VPEXTRD
+
+&nbsp;0x16
+
+
+
+VPEXTRQ
+
+&nbsp;0x16
+
+
+
+VPEXTRW
+
+&nbsp;0x15
+
+
+
+VPEXTRW
+
+&nbsp;0xc5
+
+
+
+VPHADDD
+
+&nbsp;0x2
+
+
+
+VPHADDSW
+
+&nbsp;0x3
+
+
+
+VPHADDW
+
+&nbsp;0x1
+
+
+
+VPHMINPOSUW
+
+&nbsp;0x41
+
+
+
+VPHSUBD
+
+&nbsp;0x6
+
+
+
+VPHSUBSW
+
+&nbsp;0x7
+
+
+
+VPHSUBW
+
+&nbsp;0x5
+
+
+
+VPINSRB
+
+&nbsp;0x20
+
+
+
+VPINSRD
+
+&nbsp;0x22
+
+
+
+VPINSRQ
+
+&nbsp;0x22
+
+
+
+VPINSRW
+
+&nbsp;0xc4
+
+
+
+VPLZCNTD
+
+&nbsp;0x44
+
+
+
+VPLZCNTQ
+
+&nbsp;0x44
+
+
+
+VPMADD52HUQ
+
+&nbsp;0xb5
+
+
+
+VPMADD52LUQ
+
+&nbsp;0xb4
+
+
+
+VPMADDUBSW
+
+&nbsp;0x4
+
+
+
+VPMADDWD
+
+&nbsp;0xf5
+
+
+
+VPMAXSB
+
+&nbsp;0x3c
+
+
+
+VPMAXSQ
+
+&nbsp;0x3d
+
+
+
+VPMAXSW
+
+&nbsp;0xee
+
+
+
+VPMAXUB
+
+&nbsp;0xde
+
+
+
+VPMAXUD
+
+&nbsp;0x3f
+
+
+
+VPMAXUQ
+
+&nbsp;0x3f
+
+
+
+VPMAXUW
+
+&nbsp;0x3e
+
+
+
+VPMINSB
+
+&nbsp;0x38
+
+
+
+VPMINSQ
+
+&nbsp;0x39
+
+
+
+VPMINSW
+
+&nbsp;0xea
+
+
+
+VPMINUB
+
+&nbsp;0xda
+
+
+
+VPMINUD
+
+&nbsp;0x3b
+
+
+
+VPMINUQ
+
+&nbsp;0x3b
+
+
+
+VPMINUW
+
+&nbsp;0x3a
+
+
+
+VPMOVB2M
+
+&nbsp;0x29
+
+
+
+VPMOVD2M
+
+&nbsp;0x39
+
+
+
+VPMOVDB
+
+&nbsp;0x31
+
+
+
+VPMOVDW
+
+&nbsp;0x33
+
+
+
+VPMOVM2B
+
+&nbsp;0x28
+
+
+
+VPMOVM2D
+
+&nbsp;0x38
+
+
+
+VPMOVM2Q
+
+&nbsp;0x38
+
+
+
+VPMOVM2W
+
+&nbsp;0x28
+
+
+
+VPMOVMSKB
+
+&nbsp;0xd7
+
+
+
+VPMOVQ2M
+
+&nbsp;0x39
+
+
+
+VPMOVQB
+
+&nbsp;0x32
+
+
+
+VPMOVQD
+
+&nbsp;0x35
+
+
+
+VPMOVQW
+
+&nbsp;0x34
+
+
+
+VPMOVSDB
+
+&nbsp;0x21
+
+
+
+VPMOVSDW
+
+&nbsp;0x23
+
+
+
+VPMOVSQB
+
+&nbsp;0x22
+
+
+
+VPMOVSQD
+
+&nbsp;0x25
+
+
+
+VPMOVSQW
+
+&nbsp;0x24
+
+
+
+VPMOVSWB
+
+&nbsp;0x20
+
+
+
+VPMOVSXBD
+
+&nbsp;0x21
+
+
+
+VPMOVSXBQ
+
+&nbsp;0x22
+
+
+
+VPMOVSXBW
+
+&nbsp;0x20
+
+
+
+VPMOVSXDQ
+
+&nbsp;0x25
+
+
+
+VPMOVSXWD
+
+&nbsp;0x23
+
+
+
+VPMOVSXWQ
+
+&nbsp;0x24
+
+
+
+VPMOVUSDB
+
+&nbsp;0x11
+
+
+
+VPMOVUSDW
+
+&nbsp;0x13
+
+
+
+VPMOVUSQB
+
+&nbsp;0x12
+
+
+
+VPMOVUSQD
+
+&nbsp;0x15
+
+
+
+VPMOVUSQW
+
+&nbsp;0x14
+
+
+
+VPMOVUSWB
+
+&nbsp;0x10
+
+
+
+VPMOVW2M
+
+&nbsp;0x29
+
+
+
+VPMOVWB
+
+&nbsp;0x30
+
+
+
+VPMOVZXBD
+
+&nbsp;0x31
+
+
+
+VPMOVZXBQ
+
+&nbsp;0x32
+
+
+
+VPMOVZXBW
+
+&nbsp;0x30
+
+
+
+VPMOVZXDQ
+
+&nbsp;0x35
+
+
+
+VPMOVZXWD
+
+&nbsp;0x33
+
+
+
+VPMOVZXWQ
+
+&nbsp;0x34
+
+
+
+VPMULDQ
+
+&nbsp;0x28
+
+
+
+VPMULHRSW
+
+&nbsp;0xb
+
+
+
+VPMULHUW
+
+&nbsp;0xe4
+
+
+
+VPMULHW
+
+&nbsp;0xe5
+
+
+
+VPMULLD
+
+&nbsp;0x40
+
+
+
+VPMULLQ
+
+&nbsp;0x40
+
+
+
+VPMULLW
+
+&nbsp;0xd5
+
+
+
+VPMULUDQ
+
+&nbsp;0xf4
+
+
+
+VPOR
+
+&nbsp;0xeb
+
+
+
+VPORD
+
+&nbsp;0xeb
+
+
+
+VPORQ
+
+&nbsp;0xeb
+
+
+
+VPROLD
+
+&nbsp;0x72
+
+
+
+VPROLQ
+
+&nbsp;0x72
+
+
+
+VPROLVD
+
+&nbsp;0x15
+
+
+
+VPROLVQ
+
+&nbsp;0x15
+
+
+
+VPRORD
+
+&nbsp;0x72
+
+
+
+VPRORQ
+
+&nbsp;0x72
+
+
+
+VPRORVD
+
+&nbsp;0x14
+
+
+
+VPRORVQ
+
+&nbsp;0x14
+
+
+
+VPSADBW
+
+&nbsp;0xf6
+
+
+
+VPSHLDD
+
+&nbsp;0x71
+
+
+
+VPSHLDQ
+
+&nbsp;0x71
+
+
+
+VPSHLDVD
+
+&nbsp;0x71
+
+
+
+VPSHLDVQ
+
+&nbsp;0x71
+
+
+
+VPSHLDVW
+
+&nbsp;0x70
+
+
+
+VPSHLDW
+
+&nbsp;0x70
+
+
+
+VPSHRDD
+
+&nbsp;0x73
+
+
+
+VPSHRDQ
+
+&nbsp;0x73
+
+
+
+VPSHRDVD
+
+&nbsp;0x73
+
+
+
+VPSHRDVQ
+
+&nbsp;0x73
+
+
+
+VPSHRDVW
+
+&nbsp;0x72
+
+
+
+VPSHRDW
+
+&nbsp;0x72
+
+
+
+VPSHUFB
+
+&nbsp;0x0
+
+
+
+VPSHUFD
+
+&nbsp;0x70
+
+
+
+VPSHUFHW
+
+&nbsp;0x70
+
+
+
+VPSHUFLW
+
+&nbsp;0x70
+
+
+
+VPSIGNB
+
+&nbsp;0x8
+
+
+
+VPSIGND
+
+&nbsp;0xa
+
+
+
+VPSIGNW
+
+&nbsp;0x9
+
+
+
+VPSLLD
+
+&nbsp;0x72
+
+
+
+VPSLLD
+
+&nbsp;0xf2
+
+
+
+VPSLLDQ
+
+&nbsp;0x73
+
+
+
+VPSLLQ
+
+&nbsp;0x73
+
+
+
+VPSLLQ
+
+&nbsp;0xf3
+
+
+
+VPSLLVD
+
+&nbsp;0x47
+
+
+
+VPSLLVQ
+
+&nbsp;0x47
+
+
+
+VPSLLVW
+
+&nbsp;0x12
+
+
+
+VPSLLW
+
+&nbsp;0x71
+
+
+
+VPSLLW
+
+&nbsp;0xf1
+
+
+
+VPSRAD
+
+&nbsp;0x72
+
+
+
+VPSRAD
+
+&nbsp;0xe2
+
+
+
+VPSRAQ
+
+&nbsp;0x72
+
+
+
+VPSRAQ
+
+&nbsp;0xe2
+
+
+
+VPSRAVD
+
+&nbsp;0x46
+
+
+
+VPSRAVQ
+
+&nbsp;0x46
+
+
+
+VPSRAVW
+
+&nbsp;0x11
+
+
+
+VPSRAW
+
+&nbsp;0x71
+
+
+
+VPSRAW
+
+&nbsp;0xe1
+
+
+
+VPSRLD
+
+&nbsp;0x72
+
+
+
+VPSRLD
+
+&nbsp;0xd2
+
+
+
+VPSRLDQ
+
+&nbsp;0x73
+
+
+
+VPSRLQ
+
+&nbsp;0x73
+
+
+
+VPSRLQ
+
+&nbsp;0xd3
+
+
+
+VPSRLVD
+
+&nbsp;0x45
+
+
+
+VPSRLVQ
+
+&nbsp;0x45
+
+
+
+VPSRLVW
+
+&nbsp;0x10
+
+
+
+VPSRLW
+
+&nbsp;0x71
+
+
+
+VPSRLW
+
+&nbsp;0xd1
+
+
+
+VPSUBB
+
+&nbsp;0xf8
+
+
+
+VPSUBD
+
+&nbsp;0xfa
+
+
+
+VPSUBQ
+
+&nbsp;0xfb
+
+
+
+VPSUBSB
+
+&nbsp;0xe8
+
+
+
+VPSUBSW
+
+&nbsp;0xe9
+
+
+
+VPSUBUSB
+
+&nbsp;0xd8
+
+
+
+VPSUBUSW
+
+&nbsp;0xd9
+
+
+
+VPSUBW
+
+&nbsp;0xf9
+
+
+
+VPTERNLOGD
+
+&nbsp;0x25
+
+
+
+VPTERNLOGQ
+
+&nbsp;0x25
+
+
+
+VPTEST
+
+&nbsp;0x17
+
+
+
+VPTESTMB
+
+&nbsp;0x26
+
+
+
+VPTESTMD
+
+&nbsp;0x27
+
+
+
+VPTESTMQ
+
+&nbsp;0x27
+
+
+
+VPTESTMW
+
+&nbsp;0x26
+
+
+
+VPTESTNMB
+
+&nbsp;0x26
+
+
+
+VPTESTNMD
+
+&nbsp;0x27
+
+
+
+VPTESTNMQ
+
+&nbsp;0x27
+
+
+
+VPTESTNMW
+
+&nbsp;0x26
+
+
+
+VPUNPCKHBW
+
+&nbsp;0x68
+
+
+
+VPUNPCKHDQ
+
+&nbsp;0x6a
+
+
+
+VPUNPCKHQDQ
+
+&nbsp;0x6d
+
+
+
+VPUNPCKHWD
+
+&nbsp;0x69
+
+
+
+VPUNPCKLBW
+
+&nbsp;0x60
+
+
+
+VPUNPCKLDQ
+
+&nbsp;0x62
+
+
+
+VPUNPCKLQDQ
+
+&nbsp;0x6c
+
+
+
+VPUNPCKLWD
+
+&nbsp;0x61
+
+
+
+VPXOR
+
+&nbsp;0xef
+
+
+
+VPXORD
+
+&nbsp;0xef
+
+
+
+VPXORQ
+
+&nbsp;0xef
+
+
+
+VSHUFF32X4
+
+&nbsp;0x23
+
+
+
+VSHUFF64X2
+
+&nbsp;0x23
+
+
+
+VSHUFI32X4
+
+&nbsp;0x43
+
+
+
+VSHUFI64X2
+
+&nbsp;0x43
+
+
+
+VZEROALL
+
+&nbsp;0x77
+
+
+
+VZEROUPPER
+
+&nbsp;0x77
+
+
+
+XOR
+
+&nbsp;0x30
+
+
+
+XOR
+
+&nbsp;0x31
+
+
+
+XOR
+
+&nbsp;0x32
+
+
+
+XOR
+
+&nbsp;0x33
+
+
+
+XOR
+
+&nbsp;0x34
+
+
+
+XOR
+
+&nbsp;0x35
+
+
+
+XOR
+
+&nbsp;0x80
+
+
+
+XOR
+
+&nbsp;0x81
+
+
+
+XOR
+
+&nbsp;0x82
+
+
+
+XOR
+
+&nbsp;0x83
+
+
+
+
+
+&nbsp;
+
+
+Footnotes
+
+
+
+These REP_ instructions&#39; latency varies based on the loop count (*CX).
+
+
+1
+.has-jumplinks:not(.left-side) .jumplinksContainer {
+min-height: 60px;
+width: 100%;
+height: auto
+}
+Product and Performance Information
+1
+Performance varies by use, configuration and other factors. Learn more at&nbsp;
+www.Intel.com/PerformanceIndex
+.
+
+<div id="getHelpComponent-1" class="component get-help-module" data-component="getHelpComponent"
+data-component-id="1">
+<button class="navbar-toggler btn btn-primary collapsed justify-content-between"
+type="button" data-bs-toggle="collapse" data-target="#gethelp-accordion"
+aria-controls="gethelp-accordion" aria-expanded="false"
+aria-label="Get Help Dialog" data-btn-ref="get-help" data-wap="" data-wap_ref="get-help-collapsed">
+<span class="navbar-toggler-icon-gethelp  chat-icon icon align-icons fa-user-headset" aria-hidden="true"
+title="">
+Get Help
+<span class="navbar-toggler-icon-close icon align-icons fa-cancel-thin" aria-hidden="true"
+title="Close Get Help Dialog">
+<ul id="gethelp-accordion" class="accordion panel-group collapse" data-allow-toggle=""
+aria-label="Accordion">
+<footer class="global blade solid brand-lighter-gray theme-light-2 component" data-component-id="1"
+data-component="footer" role="contentinfo" data-wap_type="wa_skip_track" id="skip-footer">
+Company Overview
+Contact Intel
+Newsroom
+Investors
+Careers
+Corporate Responsibility
+Inclusion
+Public Policy
+© Intel Corporation
+Terms of Use
+*Trademarks
+Cookies
+Privacy
+Supply Chain Transparency 
+Site Map
+Recycling
+Your Privacy Choices
+California Consumer Privacy Act (CCPA) Opt-Out Icon
+.st0{fill-rule:evenodd;clip-rule:evenodd;fill:#FFFFFF;}.st1{fill-rule:evenodd;clip-rule:evenodd;fill:#0066FF;}.st2{fill:#FFFFFF;}.st3{fill:#0066FF;}
+Notice at Collection
+Intel technologies may require enabled hardware, software or service activation. // No product or component can be absolutely secure. // Your costs and results may vary. // Performance varies by use, configuration, and other factors. Learn more at 
+intel.com/performanceindex
+. // See our complete legal 
+Notices and Disclaimers
+. // Intel is committed to respecting human rights and avoiding causing or contributing to adverse impacts on human rights. See Intel’s 
+Global Human Rights Principles
+. Intel’s products and software are intended only to be used in applications that do not cause or contribute to adverse impacts on human rights.
+
+!function(){var e=setInterval(function(){"undefined"!=typeof $CQ&&($CQ(function(){CQ_Analytics.SegmentMgr.loadSegments("/etc/segmentation"),CQ_Analytics.ClientContextUtils.init("/etc/clientcontext/intel",window.location.pathname.substr(0,window.location.pathname.indexOf(".")))}),clearInterval(e))},100)}();
