@@ -219,7 +219,7 @@ precedent, reads the pin directly.
 | 15 | The cost of hashing 2.7 MB natively | RESOLVED: measured, 0.23 s and 31,744 KB peak, on one condition: the round loop carries its working words as arguments and builds no product per round. The product-per-round form peaks at 574,208 KB ⚑ *Measured on `I64`. On `Bits 32` the cost is unmeasured until E247 is built. The proxy, re-run 2026-10-14 at `1ff010d` over `KATSHAKE256`, three runs each, every one reproducing the `.meta` digest: the §2 probe as kept, 0.234 to 0.236 s; with every rotate written at its call site at a literal count, the form E245's count rule forces, 0.180 to 0.192 s; that form with a mask after every bitwise operation as well, 0.224 to 0.241 s; 31,744 KB peak in all three. It is a proxy because E247 is designed and unbuilt, and its arms at 32 are neither form measured: a `Bits 32` word sits zero-extended in a 64-bit slot, the bitwise operations run unmasked at 64, and `add`, the shifts and the rotates at the 32-bit operand size, `ror` one instruction (`docs/arcs/parts/crypto-primitives-K71.md:290-296`, `:379-383`). No decision here reads the proxy as a figure for `Bits 32`. What Q15 decides, the round loop's words carried as arguments, carries over by the same design: a slot store, a load, an argument, a return and a constructor field each move the word's 64 bits (`:347`), so a `Bits 32` word is an unboxed machine word as the masked `I64` is, and Shape C's per-value allocation does not arise (`docs/arcs/parts/crypto-primitives-K66.md:110-134`)* | §2, the probe; the re-run, a scratch copy with the four round functions rewritten, peak by `getrusage` |
 | 16 | How the hash's own gate authenticates its five pins (`KATSHA256S`, `L`, `MC`, `SHA256EX`, `FIPS180`) | RESOLVED: the probe under test hashes each and the judge compares the result with the digest it carries, copied from the pin's `.meta` (Q12). A wrong hash reddens the gate and never greens it | `docs/decisions/decision-pin-digest.md:160-166`, which names the three KAT pins. The constants check (Q14) and the traces add `FIPS180` and `SHA256EX` |
 | 17 | Whether a judge can build a `Pin` without `pin-open` | DEFERRED(`enforcement/N54`), a roster row (`docs/definitions/working-discipline.md:76-84`). Neither the mint nor the build waits on it | the constructor is kept to its module only once a module can export a type and keep its constructors, `N54`, `open` (`docs/arcs/enforcement-arc.md:608`). Until then a judge can build a `Pin` over bytes it never checked. ⚑ *Corrected by the DESIGN audit, 2026-10-14: that is one of three routes past `pin-open`, and `N54` closes only it. A judge can also read a pin through `gj-read-path` and parse it with `pin-text`, which the hash's own judge must do, and it can build `pv-fixed` from `evidence/expect` directly (`lib/evidence/expect.chiral:25`). No packet claim rests on a kept constructor: the decision's P4 is that `pin-open` offers no unchecked read (`docs/decisions/decision-pin-digest.md:79`), which holds without `N54`. The SPEC states the three routes, and `N54`'s consumers gain K24* |
-| 18 | Whether K24's reader replaces E220's own | DEFERRED(E220) | yes. E220's T1 waits on this element for its digest row D (`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:485`), and its hex reader is its own until this one lands (`prog/gate-shamir.chiral:27`). The swap is a step on E220: `pin-open` for row D, `pin-line` and `pin-hex` for `gsh-lines` and `gsh-hex*`. Its formats, `0x..,` byte lists and decimal lists in `TSSDRAFT` (`:290`, `:340`) and `{hh}` products in `FIPS197` (`:453`), join `evidence/pin-text` in that step, under Q9's rule that a consumer adds the formats its own pins need |
+| 18 | Whether K24's reader replaces E220's own | DEFERRED(E220) | yes. E220's T1 waits on this element for its digest row D (`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:613`), and its hex reader is its own until this one lands (`prog/gate-shamir.chiral:27`). The swap is a step on E220: `pin-open` for row D, `pin-line` and `pin-hex` for `gsh-lines` and `gsh-hex*`. Its formats, `0x..,` byte lists and decimal lists in `TSSDRAFT` (`:290`, `:340`) and `{hh}` products in `FIPS197` (`:453`), join `evidence/pin-text` in that step, under Q9's rule that a consumer adds the formats its own pins need |
 
 ⚑ *Until 2026-10-04 this section put Q1 to the author verbatim and set
 `status: blocked`. The question is registered at `records/author-calls.md:700`,
@@ -494,7 +494,7 @@ module, on the `(end-module` keys of a resolved blob, with four mutants.
 **E220's reader.** K24's reader replaces it: `pin-open` gives E220 its digest
 row D, and `pin-line` and `pin-hex` replace `gsh-lines` and the `gsh-hex`
 family. The step is E220's, named in its SPEC's residue
-(`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:485`), and E220's
+(`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:613`), and E220's
 three formats join `evidence/pin-text` there (Q18).
 
 **FIXes made here.**
@@ -577,7 +577,7 @@ author.
    `docs/decisions/decision-pin-digest.md:79`, `:167-170`, `:227-228`;
    `bin/chirality-resolve.sh:255-258`; `tools/test/keccak-p.sh:140`;
    `lib/evidence/expect.chiral:20-25`;
-   `docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:485`;
+   `docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:613`;
    `prog/gate-shamir.chiral:27`; `enforcement/N54` `open` at
    `docs/arcs/enforcement-arc.md:608`). Three were wrong and are fixed: the
    counts' `FIPS180:512-519` holds eight of the twelve, and the transcription
@@ -693,7 +693,7 @@ under `.planning/sources/` imports `evidence/pin` stays unrostered.
   cites Shape B at `:138-146`, now `:155-165`; §7 placed it at `:999`.
 - `docs/arcs/parts/crypto-primitives-K66.md:235` says this design's SHA-256
   plans masked `I64`; under (b) it is a width-32 consumer through E247.
-- E205's SPEC step 1N and `docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:485`
+- E205's SPEC step 1N and `docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:613`
   gain the wait through this element on E245 and E247 (CP-46's owed line).
 - The arc's cell at `docs/arcs/crypto-primitives-arc.md:225` says origin `new`,
   where §6 mints a `pair` (§7).
