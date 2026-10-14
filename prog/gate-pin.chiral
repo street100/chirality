@@ -1,0 +1,475 @@
+; gate-pin.chiral -- E248's native judge for evidence/pin-text
+; (docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md §3 step 1, §4). A
+; raw entry module (records/author-calls.md:698), its entry `gate-pin-main`,
+; built by tools/test/judge.sh's `judge_build` with the promoted binary and run
+; last by tools/test/pin.sh, which hands it its inputs on stdin as
+; `<key> <value>` lines:
+;
+;   probe <elf>    tools/test/samples/e248_text_probe.chiral, built with $CC
+;                  against lib/ and its pin directory written in
+;   src <dir>      .planning/sources, the pins read here in place
+;   mut <label> <elf> <base-src> <mut-src>   a module mutant: the probe built
+;                  over a scratch lib/ with one edit, and the file it edited
+;   mode full      run the mutant rows
+;
+; The judge imports no part of evidence/pin-text. Every expected value is its
+; own reading of a pin's bytes: it splits them at LF by its own scan, counts LF
+; itself, and normalizes each cited span by removing its separators. No
+; published value is copied here; the counts the SPEC states are the only
+; literals (RhoOffset 25, the 200-byte state line, 65, 64 and 2048 records).
+;
+;   T0  the probe ran to exit 0, stderr empty, its record file written whole
+;       (`recs-file 0`), `end` last. The record lines are read from
+;       `<elf>.recs`, the probe's e248-out, because 3.1 MB of child stdout
+;       held 1.2 GB of this judge's RSS, and the fourth child then failed to
+;       fork (the probe's header)
+;   T1  pin-count of each of the ten pins (K24.md:52-54) equals its LF count
+;   T2  no line of KATSHA256S ends in CR, whose raw lines all do   [M-CR]
+;   T3  pin-hex refuses "abc" and "0g", reads "0A" as one byte 10  [M-HEX]
+;   T4  KECCAKIV1600: the 25 RhoOffset counts of :30-54 in decimal, and the
+;       200-byte state lines :59 and :1666                       [M-HEX M-KIV]
+;   T5  RFC8439:577-580's hexdump rows                           [M-HEX M-DUMP]
+;   T6  RFC8439:973's colon run                                  [M-HEX M-COLON]
+;   T7  RFC9861:584-592's backtick runs                          [M-HEX M-TICK]
+;   T8  every Len/Msg record of KATSHA256S (65), KATSHA256L (64) and
+;       KATSHAKE256 (2048), the message cut to Len / 8      [M-CR M-HEX M-REC]
+;   T9  KEYAKLAKEKAT:23-31's \xNN strings                        [M-HEX M-ESC]
+;   M0  the eight mutants are each handed in once
+;   M-CR M-HEX M-KIV M-DUMP M-COLON M-TICK M-REC M-ESC  each a mutant probe run
+;       through gj-run, its source asserted to differ from the base, its whole
+;       red set pinned.
+;
+; A mutant probe's rows are the same functions over its output, so a mutant's
+; red set is exactly what the base rows would print on it.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gp-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gp-get key r)))))))
+
+; every value of `<key> <value>` lines, in order
+(def gp-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gp-all key r)))
+          (false (gp-all key r)))))))
+
+(def gp-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gp-nth (-> I64 (List Str) Str))
+(def gp-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gp-nth (- i 1) r)))))))
+
+(def gp-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- the judge's own reading of a pin --------------------------------------
+; its lines by one scan for LF, each as the raw bytes between two LF; a final
+; LF opens no line. str-split copies the rest of the text at each cut, so it is
+; not used on a pin.
+
+(declare gp-lines-go (-> Bytes I64 I64 (List Str) (List Str)))
+(def gp-lines-go
+  (lam (b i s acc)
+    (case (<i i (blen b))
+      (true
+        (case (=i (bget b i) 10)
+          (true (gp-lines-go b (+ i 1) (+ i 1) (cons (bytes->str (bslice b s i)) acc)))
+          (false (gp-lines-go b (+ i 1) s acc))))
+      (false
+        (reverse Str (case (<i s i) (true (cons (bytes->str (bslice b s i)) acc)) (false acc)))))))
+
+(def gp-lines (-> Bytes (List Str)) (lam (b) (gp-lines-go b 0 0 (the (List Str) nil))))
+
+(declare gp-lf (-> Bytes I64 I64 I64))
+(def gp-lf
+  (lam (b i n) (case (<i i (blen b)) (true (gp-lf b (+ i 1) (+ n (case (=i (bget b i) 10) (true 1) (false 0))))) (false n))))
+
+(def gp-ends-cr (-> Str Bool)
+  (lam (l)
+    (let (n (str-len l))
+      (case (<i 0 n) (true (=i (bget (str->bytes l) (- n 1)) 13)) (false false)))))
+
+(def gp-uncr (-> Str Str)
+  (lam (l) (case (gp-ends-cr l) (true (str-sub l 0 (- (str-len l) 1))) (false l))))
+
+(def gp-line (-> (List Str) I64 Str) (lam (ls n) (gp-nth (- n 1) ls)))
+
+(declare gp-range (-> (List Str) I64 I64 (List Str)))
+(def gp-range
+  (lam (ls lo hi)
+    (case (<i hi lo) (true (the (List Str) nil)) (false (cons (gp-line ls lo) (gp-range ls (+ lo 1) hi))))))
+
+(def gp-drop-char (-> Str Str Str) (lam (c s) (str-join "" (str-split c s))))
+
+(def gp-after-eq (-> Str Str)
+  (lam (l) (let (i (str-find l "=")) (case (<i i 0) (true "") (false (str-trim (str-sub l (+ i 1) (str-len l))))))))
+
+(def gp-join-sp (-> (List Str) Str) (lam (xs) (str-join " " xs)))
+
+; a case-blind comparison of two hex texts, byte by byte
+(declare gp-ieq-go (-> Bytes Bytes I64 Bool))
+(def gp-ieq-go
+  (lam (a b i)
+    (case (<i i (blen a))
+      (true
+        (let (x (bget a i))
+          (let (y (bget b i))
+            (let (xl (case (and (<=i 65 x) (<=i x 90)) (true (+ x 32)) (false x)))
+              (let (yl (case (and (<=i 65 y) (<=i y 90)) (true (+ y 32)) (false y)))
+                (case (=i xl yl) (true (gp-ieq-go a b (+ i 1))) (false false)))))))
+      (false true))))
+
+(def gp-ieq (-> Str Str Bool)
+  (lam (s t)
+    (let (a (str->bytes s))
+      (let (b (str->bytes t))
+        (case (=i (blen a) (blen b)) (true (gp-ieq-go a b 0)) (false false))))))
+
+(declare gp-dec-go (-> Bytes I64 I64 I64))
+(def gp-dec-go
+  (lam (b i acc)
+    (case (<i i (blen b))
+      (true
+        (let (c (bget b i))
+          (case (and (<=i 48 c) (<=i c 57))
+            (true (gp-dec-go b (+ i 1) (+ (* acc 10) (- c 48))))
+            (false (- 0 1)))))
+      (false acc))))
+
+(def gp-dec (-> Str I64)
+  (lam (s) (case (=i (str-len s) 0) (true (- 0 1)) (false (gp-dec-go (str->bytes s) 0 0)))))
+
+; ---- the span readings ------------------------------------------------------
+
+; T4: the digits after each RhoOffset `=`
+(def gp-rho (-> (List Str) (List Str)) (lam (ls) (map-list Str Str gp-after-eq ls)))
+
+; a spaced state line with its spaces removed
+(def gp-state (-> Str Str) (lam (l) (str-lower (gp-drop-char " " l))))
+
+; T5: a hexdump row is offset, bytes and ASCII, apart by two spaces
+(def gp-dump-row (-> Str Str)
+  (lam (l) (gp-drop-char " " (gp-nth 1 (str-split "  " (str-trim l))))))
+
+; T6: the text after `Tag: `, colons removed
+(def gp-colon (-> Str Str)
+  (lam (l) (let (i (str-find l ": ")) (case (<i i 0) (true "") (false (gp-drop-char ":" (str-trim (str-sub l (+ i 2) (str-len l)))))))))
+
+; T7: the odd pieces between backticks, whitespace removed
+(declare gp-odd (-> (List Str) I64 (List Str)))
+(def gp-odd
+  (lam (ps i)
+    (case ps
+      (nil (the (List Str) nil))
+      ((cons p r)
+        (case (=i (% i 2) 1)
+          (true (cons (str-lower (gp-drop-char " " p)) (gp-odd r (+ i 1))))
+          (false (gp-odd r (+ i 1))))))))
+
+; T9: the text between a line's first two quotes, `\x` removed
+(declare gp-esc (-> (List Str) (List Str)))
+(def gp-esc
+  (lam (ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (let (ps (str-split "\"" l))
+          (case (<i 2 (length Str ps))
+            (true (cons (str-lower (gp-drop-char "\\x" (gp-nth 1 ps))) (gp-esc r)))
+            (false (gp-esc r))))))))
+
+; T8: a record as the judge reads it: Len's digits, the message's first
+; 2 * (Len / 8) digits ("-" when none), the answer's digits
+(data GpRec () (gp-rec (glen Str) (gmsg Str) (gans Str)))
+
+(def gp-cut (-> Str Str Str)
+  (lam (len msg)
+    (let (n (gp-dec len))
+      (case (<i n 8) (true "-") (false (str-sub msg 0 (* 2 (/ n 8))))))))
+
+(declare gp-recs (-> (List Str) (List GpRec)))
+(def gp-recs
+  (lam (ls)
+    (case ls
+      (nil (the (List GpRec) nil))
+      ((cons l r)
+        (case (str-starts-with "Len =" l)
+          (true
+            (let (len (gp-after-eq l))
+              (cons (gp-rec len (gp-cut len (gp-after-eq (gp-nth 0 r))) (gp-after-eq (gp-nth 1 r)))
+                    (gp-recs r))))
+          (false (gp-recs r)))))))
+
+; ---- the pins, read once ---------------------------------------------------
+
+(def gp-ten Str "KATSHA256S KATSHA256L KATSHA256MC SHA256EX FIPS180 KECCAKIV1600 RFC8439 RFC9861 KATSHAKE256 KEYAKLAKEKAT")
+
+(data GpPins () (gp-pins (lfs Str) (crs I64) (kiv (List Str)) (r84 (List Str)) (r98 (List Str)) (lake (List Str))
+                         (rs (List GpRec)) (rl (List GpRec)) (rk (List GpRec))))
+
+(def gp-path (-> Str Str Str) (lam (dir name) (str-cat dir (str-cat "/" (str-cat name ".txt")))))
+
+(declare gp-lf-all (=> Str (List Str) Str))
+(def gp-lf-all
+  (lam (dir names)
+    (case names
+      (nil "")
+      ((cons n r) (str-cat n (str-cat " " (str-cat (i64->str (gp-lf (gp-read (gp-path dir n)) 0 0)) (str-cat "; " (gp-lf-all dir r)))))))))
+
+(def gp-uncr-all (-> (List Str) (List Str)) (lam (ls) (map-list Str Str gp-uncr ls)))
+
+(def gp-pins-read (=> Str GpPins)
+  (lam (dir)
+    (let (s (gp-lines (gp-read (gp-path dir "KATSHA256S"))))
+      (gp-pins (gp-lf-all dir (gp-words gp-ten))
+               (length Str (filter Str gp-ends-cr s))
+               (gp-lines (gp-read (gp-path dir "KECCAKIV1600")))
+               (gp-lines (gp-read (gp-path dir "RFC8439")))
+               (gp-lines (gp-read (gp-path dir "RFC9861")))
+               (gp-lines (gp-read (gp-path dir "KEYAKLAKEKAT")))
+               (gp-recs (gp-uncr-all s))
+               (gp-recs (gp-uncr-all (gp-lines (gp-read (gp-path dir "KATSHA256L")))))
+               (gp-recs (gp-lines (gp-read (gp-path dir "KATSHAKE256"))))))))
+
+; ---- rows ------------------------------------------------------------------
+
+(data GpRow () (gp-row (label Str) (e Expect) (got Obs)))
+
+(def gp-fixed (-> Str ExProv) (lam (where) (pv-fixed where (str->bytes ""))))
+
+(def gp-str-row (-> Str ExProv Str Str GpRow)
+  (lam (label src want got) (gp-row label (ex (obk-given label) (ob-bytes (str->bytes want)) src) (ob-bytes (str->bytes got)))))
+
+; a count the SPEC states, against the judge's own count of the span: the want
+; carries the judge's count too when they differ, so the row cannot pass
+(def gp-items (-> I64 I64 Str)
+  (lam (lit mine)
+    (case (=i lit mine)
+      (true (i64->str lit))
+      (false (str-cat (i64->str lit) (str-cat " (the judge read " (str-cat (i64->str mine) ")")))))))
+
+(def gp-tagged (-> Str (List Str) Str) (lam (tag ls) (str-cat tag (str-cat " " (gp-get tag ls)))))
+
+; the probe's r lines for one pin against the judge's records: the index of the
+; first that differs, or -1
+(declare gp-rec-diff (-> (List Str) (List GpRec) I64 I64))
+(def gp-rec-diff
+  (lam (ps js i)
+    (case ps
+      (nil (case js (nil (- 0 1)) (_ i)))
+      ((cons p pr)
+        (case js
+          (nil i)
+          ((cons j jr)
+            (case j
+              ((gp-rec len msg ans)
+                (let (w (gp-words p))
+                  (case (and (str-eq (gp-nth 0 w) len) (and (gp-ieq (gp-nth 1 w) msg) (gp-ieq (gp-nth 2 w) ans)))
+                    (true (gp-rec-diff pr jr (+ i 1)))
+                    (false i)))))))))))
+
+(def gp-t8-want (-> Str I64 (List GpRec) Str)
+  (lam (name lit js) (str-cat name (str-cat " items " (str-cat (gp-items lit (length GpRec js)) " differ none; ")))))
+
+(def gp-t8-got (-> Str (List Str) (List Str) (List GpRec) Str)
+  (lam (name out recs js)
+    (let (n (gp-get (str-cat "recs " name) out))
+      (let (d (gp-rec-diff (gp-all (str-cat "r " name) recs) js 0))
+        (str-cat name (str-cat " items " (str-cat n (str-cat " differ "
+          (str-cat (case (<i d 0) (true "none") (false (str-cat "at record " (i64->str d)))) "; ")))))))))
+
+(def gp-meaning (-> Str ExProv) (lam (law) (pv-meaning law)))
+
+(def gp-ran (-> GjRunR Bytes)
+  (lam (r) (case r ((gj-ran x out err) (case out ((ob-stdout b) b) (_ (str->bytes "")))) (_ (str->bytes "")))))
+
+(def gp-rows (-> GpPins GjRunR (List Str) (List GpRow))
+  (lam (pins r recs)
+    (case pins
+      ((gp-pins lfs crs kiv r84 r98 lake rs rl rk)
+        (let (out (gp-lines (gp-ran r)))
+          (let (rho (gp-rho (gp-range kiv 30 54)))
+            (let (s59 (gp-state (gp-line kiv 59)))
+              (let (s1666 (gp-state (gp-line kiv 1666)))
+                (let (dump (str-lower (str-join "" (map-list Str Str gp-dump-row (gp-range r84 577 580)))))
+                  (let (colon (str-lower (gp-colon (gp-line r84 973))))
+                    (let (ticks (gp-odd (str-split "`" (gp-join-sp (gp-range r98 584 592))) 0))
+                      (let (esc (gp-esc (gp-range lake 23 31)))
+          (cons (gp-str-row "T0 the probe ran to exit 0 with stderr empty, its record file written whole, and `end` last"
+                  (gp-meaning "tools/test/samples/e248_text_probe.chiral's header: it prints and asserts nothing")
+                  "ran exit 0, stderr 0, recs-file 0, end true"
+                  (case r
+                    ((gj-ran x o err)
+                      (str-cat "ran " (str-cat (obs-show x) (str-cat ", stderr " (str-cat (i64->str (str-len (gj-obs-text err)))
+                        (str-cat ", " (str-cat (gp-tagged "recs-file" out) (str-cat ", end " (case (str-eq (gp-nth (- (length Str out) 1) out) "end") (true "true") (false "false"))))))))))
+                    (_ (gj-run-show r))))
+          (cons (gp-str-row "T1 pin-count of each of the ten pins equals the LF count the judge takes from its bytes"
+                  (gp-fixed "K24.md:52-54's ten pins, each ending in LF") lfs
+                  (str-join "" (map-list Str Str (lam (n) (str-cat n (str-cat " " (str-cat (gp-get (str-cat "count " n) out) "; ")))) (gp-words gp-ten))))
+          (cons (gp-str-row "T2 no line of KATSHA256S ends in CR, though every raw line of the pin does"
+                  (gp-fixed "KATSHA256S.txt, CRLF") "cr 0, subject present"
+                  (str-cat (gp-tagged "cr" out) (case (<i 0 crs) (true ", subject present") (false ", subject absent"))))
+          (cons (gp-str-row "T3 pin-hex refuses abc (odd) and 0g (no digit), and reads 0A as one byte 10"
+                  (gp-meaning "SPEC §3 step 1, T3")
+                  "hex abc pin-hex-bad; hex 0g pin-hex-bad; hex 0A pin-hex-ok 1 10"
+                  (str-cat (gp-tagged "hex abc" out) (str-cat "; " (str-cat (gp-tagged "hex 0g" out) (str-cat "; " (gp-tagged "hex 0A" out))))))
+          (cons (gp-str-row "T4 KECCAKIV1600's 25 RhoOffset counts (:30-54) in decimal and its 200-byte state lines :59 and :1666"
+                  (gp-fixed "KECCAKIV1600.txt:30-54, :59, :1666")
+                  (str-cat "rho " (str-cat (gp-items 25 (length Str rho)) (str-cat " " (str-cat (gp-join-sp rho)
+                    (str-cat "; state 59 " (str-cat (gp-items 200 (/ (str-len s59) 2)) (str-cat " " (str-cat s59
+                    (str-cat "; state 1666 " (str-cat (gp-items 200 (/ (str-len s1666) 2)) (str-cat " " s1666)))))))))))
+                  (str-cat (gp-tagged "rho" out) (str-cat "; " (str-cat (gp-tagged "state 59" out) (str-cat "; " (gp-tagged "state 1666" out))))))
+          (cons (gp-str-row "T5 RFC8439:577-580's hexdump rows, offset and ASCII columns left off"
+                  (gp-fixed "RFC8439.txt:577-580")
+                  (str-cat "dump " (str-cat (i64->str (/ (str-len dump) 2)) (str-cat " " dump))) (gp-tagged "dump" out))
+          (cons (gp-str-row "T6 RFC8439:973's colon run"
+                  (gp-fixed "RFC8439.txt:973")
+                  (str-cat "colon " (str-cat (i64->str (/ (str-len colon) 2)) (str-cat " " colon))) (gp-tagged "colon" out))
+          (cons (gp-str-row "T7 RFC9861:584-592's backtick runs, one crossing lines"
+                  (gp-fixed "RFC9861.txt:584-592")
+                  (str-cat "tick " (str-cat (i64->str (length Str ticks)) (str-cat " " (gp-join-sp ticks)))) (gp-tagged "tick" out))
+          (cons (gp-str-row "T8 every Len/Msg record of KATSHA256S, KATSHA256L and KATSHAKE256, the message cut to Len / 8"
+                  (gp-fixed "KATSHA256S.txt, KATSHA256L.txt, KATSHAKE256.txt, whole")
+                  (str-cat (gp-t8-want "KATSHA256S" 65 rs) (str-cat (gp-t8-want "KATSHA256L" 64 rl) (gp-t8-want "KATSHAKE256" 2048 rk)))
+                  (str-cat (gp-t8-got "KATSHA256S" out recs rs) (str-cat (gp-t8-got "KATSHA256L" out recs rl) (gp-t8-got "KATSHAKE256" out recs rk))))
+          (cons (gp-str-row "T9 KEYAKLAKEKAT:23-31's \\xNN strings"
+                  (gp-fixed "KEYAKLAKEKAT.txt:23-31")
+                  (str-cat "esc " (str-cat (i64->str (length Str esc)) (str-cat " " (gp-join-sp esc)))) (gp-tagged "esc" out))
+                (the (List GpRow) nil)))))))))))))))))))))))
+
+(def gp-run-deadline Deadline (dl-ms 60000))
+
+; the record lines a probe wrote to `<elf>.recs` (its e248-out), read after
+; it ran; an absent file reads as no lines
+(def gp-recs-of (=> Str (List Str)) (lam (elf) (gp-lines (gp-read (str-cat elf ".recs")))))
+
+(def gp-pass? (-> GpRow Bool)
+  (lam (r) (case r ((gp-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gp-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gp-reds (-> (List GpRow) Str))
+(def gp-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gp-pass? r)
+          (true (gp-reds q))
+          (false (case r ((gp-row l e g) (str-cat (gp-first-word l) (str-cat " " (gp-reds q)))))))))))
+
+(declare gp-print (=> GjCount (List GpRow) GjCount))
+(def gp-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gp-row l e g) (gp-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, the SPEC's §3 step 1 column: M-CR red T2
+; and T8, M-HEX red T3 to T9, and one off-by-one per parser in its separator
+; skip, red at its own row alone.
+
+(def gp-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M-CR")    "T2 T8 ")
+          ((str-eq label "M-HEX")   "T3 T4 T5 T6 T7 T8 T9 ")
+          ((str-eq label "M-KIV")   "T4 ")
+          ((str-eq label "M-DUMP")  "T5 ")
+          ((str-eq label "M-COLON") "T6 ")
+          ((str-eq label "M-TICK")  "T7 ")
+          ((str-eq label "M-REC")   "T8 ")
+          ((str-eq label "M-ESC")   "T9 ")
+          (else "?"))))
+
+(def gp-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M-CR")    "pt-cut strips no CR")
+          ((str-eq label "M-HEX")   "pt-hexv reads a to f as 0 to 5")
+          ((str-eq label "M-KIV")   "pin-state's stride 3 -> 4")
+          ((str-eq label "M-DUMP")  "pin-dump's first byte column 5 -> 6")
+          ((str-eq label "M-COLON") "pin-colon's stride 3 -> 2")
+          ((str-eq label "M-TICK")  "pin-ticks opens a run one column past the backtick")
+          ((str-eq label "M-REC")   "pin-records reads Msg from column 7, not 6")
+          ((str-eq label "M-ESC")   "pin-escapes' stride 4 -> 5")
+          (else "an unknown mutant"))))
+
+(def gp-mut-row (=> GjCount GpPins Str GjCount)
+  (lam (c pins line)
+    (let (w (gp-words line))
+      (let (label (gp-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gp-what label))))
+          (let (base (gp-read (gp-nth 2 w)))
+            (let (mut (gp-read (gp-nth 3 w)))
+              (case (or (=i (blen base) 0) (bytes=? base mut))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (str-len (gp-nth 1 w)) 0)
+                    (true (gj-fail c lab "no mutant probe was built; an unbuilt mutant measures nothing"))
+                    (false
+                      (let (r (gj-run (gp-nth 1 w) gp-run-deadline gr-none))
+                        (case (case r ((gj-ran x o e) false) (_ true))
+                          (true (gj-fail c lab (str-cat "the mutant probe did not run to an exit: " (gj-run-show r))))
+                          (false
+                        (let (reds (gp-reds (gp-rows pins r (gp-recs-of (gp-nth 1 w)))))
+                          (case (=i (str-len reds) 0)
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gp-pinned label))
+                                (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gp-pinned label) "]"))))))))))))))))))))))))
+
+(declare gp-muts (=> GjCount GpPins (List Str) GjCount))
+(def gp-muts
+  (lam (c pins ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gp-muts (gp-mut-row c pins m) pins r)))))
+
+(def gp-mut-names Str "M-CR M-HEX M-KIV M-DUMP M-COLON M-TICK M-REC M-ESC ")
+
+(declare gp-labels (-> (List Str) Str))
+(def gp-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gp-nth 0 (gp-words m)) (str-cat " " (gp-labels r)))))))
+
+(def gate-pin-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (pins (gp-pins-read (gp-get "src" ls)))
+        (let (r (gj-run (gp-get "probe" ls) gp-run-deadline gr-none))
+          (let (c1 (gp-print gj-zero (gp-rows pins r (gp-recs-of (gp-get "probe" ls)))))
+            (let (c2 (case (str-eq (gp-get "mode" ls) "full")
+                       (true
+                         (let (ms (gp-all "mut" ls))
+                           (gp-muts
+                             (gj-row c1 "M0 the eight mutants of SPEC §3 step 1 are each handed in once"
+                               (ex (obk-given "M0") (ob-bytes (str->bytes gp-mut-names)) (pv-meaning "SPEC §3 step 1, Mutants"))
+                               (ob-bytes (str->bytes (gp-labels ms))))
+                             pins ms)))
+                       (false c1)))
+              (gj-tally "pin" c2))))))))

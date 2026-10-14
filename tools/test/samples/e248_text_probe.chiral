@@ -1,0 +1,176 @@
+; e248_text_probe.chiral -- E248 step 1's probe
+; (docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md §3 step 1). It
+; imports evidence/pin-text, reads ten pins through gj-read-path, PRINTS what
+; the module reads from them, and asserts nothing. prog/gate-pin.chiral runs
+; it through gj-run and judges every line against its own reading of the pins.
+;
+; not-a-phase: a probe, built with $CC by tools/test/pin.sh (and over a scratch lib/ for each mutant) and run as a child of prog/gate-pin.chiral; it prints and judges nothing
+;
+; A child gets no argv and an already-read stdin
+; (tools/test/samples/e208_floor_judge.chiral:34-38), so the pin directory is
+; the Str def `e248-src` and the record file `e248-out`, both of which
+; tools/test/pin.sh writes into a scratch copy. The record lines, 3.1 MB with
+; KATSHAKE256's, go to that file through gj-write-path and not to stdout: a
+; judge holding that stdout measured 1,224,348 KB RSS after one run against
+; 49,296 KB without it, and its fourth child failed to fork (se-nomem),
+; 2026-10-14.
+;
+; Output, one record per line, bytes as lowercase hex, an empty value as `-`:
+;   count <PIN> <n>             pin-count, for each of the ten pins (T1)
+;   cr <k>                      KATSHA256S's lines that still end in CR (T2)
+;   hex <text> <arm> [<n> <b0>] pin-hex on abc, 0g, 0A (T3)
+;   rho <n> <v> ...             pin-rho, KECCAKIV1600:30-54 (T4)
+;   state <line> <n> <hex>      pin-state, KECCAKIV1600:59 and :1666 (T4)
+;   dump <n> <hex>              pin-dump, RFC8439:577-580 (T5)
+;   colon <n> <hex>             pin-colon, RFC8439:973 (T6)
+;   tick <n> <hex> ...          pin-ticks, RFC9861:584-592 (T7)
+;   recs <PIN> <n>              pin-records over the whole pin (T8)
+;   recs-file <rc>              gj-write-path's result for e248-out, which
+;                               holds `r <PIN> <len> <msg> <ans>`, one per record
+;   esc <n> <hex> ...           pin-escapes, KEYAKLAKEKAT:23-31 (T9)
+;   end
+; A parser that refuses prints `<tag> refused <why>` in place of its values.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "evidence/gate-judge")
+(import "evidence/pin-text")
+
+(def e248-src Str "")
+(def e248-out Str "")
+
+(def pr-line (=> Str Unit) (lam (s) (put (str-cat s "\n"))))
+
+(def pr-nib (-> I64 Str) (lam (v) (str-sub "0123456789abcdef" v (+ v 1))))
+
+(declare pr-hex-go (-> Bytes I64 I64 Str))
+(def pr-hex-go
+  (lam (b lo hi)
+    (case (<i (- hi lo) 2)
+      (true (case (=i hi lo) (true "")
+              (false (let (v (bget b lo)) (str-cat (pr-nib (/ v 16)) (pr-nib (% v 16)))))))
+      (false (let (mid (/ (+ lo hi) 2)) (str-cat (pr-hex-go b lo mid) (pr-hex-go b mid hi)))))))
+
+(def pr-hex (-> Bytes Str)
+  (lam (b) (case (=i (blen b) 0) (true "-") (false (pr-hex-go b 0 (blen b))))))
+
+(def pr-read (=> Str PinLines)
+  (lam (name)
+    (case (gj-read-path (str-cat e248-src (str-cat "/" (str-cat name ".txt"))))
+      ((gj-read-ok b) (pin-lines b))
+      ((gj-read-err q n) (pin-lines (str->bytes ""))))))
+
+(def pr-count (=> Str PinLines Unit)
+  (lam (name p) (pr-line (str-cat "count " (str-cat name (str-cat " " (i64->str (pin-count p))))))))
+
+(def pr-ends-cr (-> Str I64)
+  (lam (l)
+    (let (n (str-len l))
+      (case (<i 0 n)
+        (true (case (=i (bget (str->bytes l) (- n 1)) 13) (true 1) (false 0)))
+        (false 0)))))
+
+(declare pr-cr (-> (List Str) I64 I64))
+(def pr-cr
+  (lam (ls k) (case ls (nil k) ((cons l r) (pr-cr r (+ k (pr-ends-cr l)))))))
+
+(def pr-hexr (=> Str Unit)
+  (lam (s)
+    (pr-line (str-cat "hex " (str-cat s
+      (case (pin-hex s)
+        ((pin-hex-bad y) " pin-hex-bad")
+        ((pin-hex-ok b) (str-cat " pin-hex-ok " (str-cat (i64->str (blen b))
+                          (case (<i 0 (blen b)) (true (str-cat " " (i64->str (bget b 0)))) (false "")))))))))))
+
+(declare pr-ints (-> (List I64) Str))
+(def pr-ints
+  (lam (vs) (case vs (nil "") ((cons v r) (str-cat " " (str-cat (i64->str v) (pr-ints r)))))))
+
+(declare pr-runs (-> (List Bytes) Str))
+(def pr-runs
+  (lam (vs) (case vs (nil "") ((cons v r) (str-cat " " (str-cat (pr-hex v) (pr-runs r)))))))
+
+(def pr-refused (=> Str PinWhy Unit)
+  (lam (tag w) (pr-line (str-cat tag (str-cat " refused " (pin-why-show w))))))
+
+(def pr-bytes (=> Str PinBytesR Unit)
+  (lam (tag r)
+    (case r
+      ((pin-bytes-no w) (pr-refused tag w))
+      ((pin-bytes b) (pr-line (str-cat tag (str-cat " " (str-cat (i64->str (blen b)) (str-cat " " (pr-hex b))))))))))
+
+(def pr-runsr (=> Str PinRunsR Unit)
+  (lam (tag r)
+    (case r
+      ((pin-runs-no w) (pr-refused tag w))
+      ((pin-runs vs) (pr-line (str-cat tag (str-cat " " (str-cat (i64->str (length Bytes vs)) (pr-runs vs)))))))))
+
+(declare pr-recs-go (=> Str (List PinRec) Unit))
+(declare pr-cat-pairs (-> (List Str) (List Str)))
+(def pr-cat-pairs
+  (lam (xs)
+    (case xs
+      (nil (the (List Str) nil))
+      ((cons a r) (case r (nil (cons a (the (List Str) nil))) ((cons b r2) (cons (str-cat a b) (pr-cat-pairs r2))))))))
+
+; balanced concatenation, so the record text costs n log n
+(declare pr-cat-all (-> (List Str) Str))
+(def pr-cat-all
+  (lam (xs) (case xs (nil "") ((cons a r) (case r (nil a) (_ (pr-cat-all (pr-cat-pairs xs))))))))
+
+(def pr-rec-line (-> Str PinRec Str)
+  (lam (name x)
+    (case x
+      ((pin-rec n m a)
+        (str-cat "r " (str-cat name (str-cat " " (str-cat (i64->str n)
+          (str-cat " " (str-cat (pr-hex m) (str-cat " " (str-cat (pr-hex a) "\n"))))))))))))
+
+; prints the `recs` line and gives the record lines, which go to e248-out
+(def pr-recs (=> Str PinLines Str Str)
+  (lam (name p field)
+    (case (pin-records p 1 (pin-count p) field)
+      ((pin-recs-no w) (do (pr-refused (str-cat "recs " name) w) ""))
+      ((pin-recs rs)
+        (do (pr-line (str-cat "recs " (str-cat name (str-cat " " (i64->str (length PinRec rs))))))
+            (pr-cat-all (map-list PinRec Str (lam (x) (pr-rec-line name x)) rs)))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (s256 (pr-read "KATSHA256S"))
+    (let (l256 (pr-read "KATSHA256L"))
+    (let (shk (pr-read "KATSHAKE256"))
+    (let (kiv (pr-read "KECCAKIV1600"))
+    (let (r8439 (pr-read "RFC8439"))
+    (let (r9861 (pr-read "RFC9861"))
+    (let (lake (pr-read "KEYAKLAKEKAT"))
+      (do (pr-count "KATSHA256S" s256)
+          (pr-count "KATSHA256L" l256)
+          (pr-count "KATSHA256MC" (pr-read "KATSHA256MC"))
+          (pr-count "SHA256EX" (pr-read "SHA256EX"))
+          (pr-count "FIPS180" (pr-read "FIPS180"))
+          (pr-count "KECCAKIV1600" kiv)
+          (pr-count "RFC8439" r8439)
+          (pr-count "RFC9861" r9861)
+          (pr-count "KATSHAKE256" shk)
+          (pr-count "KEYAKLAKEKAT" lake)
+          (pr-line (str-cat "cr " (i64->str (pr-cr (pin-span s256 1 (pin-count s256)) 0))))
+          (pr-hexr "abc")
+          (pr-hexr "0g")
+          (pr-hexr "0A")
+          (case (pin-rho kiv 30 54)
+            ((pin-ints-no w) (pr-refused "rho" w))
+            ((pin-ints vs) (pr-line (str-cat "rho " (str-cat (i64->str (length I64 vs)) (pr-ints vs))))))
+          (pr-bytes "state 59" (pin-state kiv 59))
+          (pr-bytes "state 1666" (pin-state kiv 1666))
+          (pr-bytes "dump" (pin-dump r8439 577 580))
+          (pr-bytes "colon" (pin-colon r8439 973 973))
+          (pr-runsr "tick" (pin-ticks r9861 584 592))
+          (let (ra (pr-recs "KATSHA256S" s256 "MD"))
+            (let (rb (pr-recs "KATSHA256L" l256 "MD"))
+              (let (rc (pr-recs "KATSHAKE256" shk "Squeezed"))
+                (pr-line (str-cat "recs-file " (i64->str (gj-write-path e248-out (str-cat ra (str-cat rb rc)))))))))
+          (pr-runsr "esc" (pin-escapes lake 23 31))
+          (pr-line "end")
+          0))))))))))

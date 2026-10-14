@@ -398,6 +398,7 @@ run_phase 42 "Shamir over GF(256) (E220)"   shamir.sh
 run_phase 43 "Shares refreshed and re-issued over E220 (E221)"   shamir-refresh.sh
 run_phase 44 "the user-naming refusal (E219)"   user-refusal.sh
 run_phase 45 "a data type with a q1 field is linear (E242)"   linear-record.sh
+run_phase 50 "the pin reader and its SHA-256 (E248)"   pin.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.
