@@ -6,6 +6,8 @@ other file. Every citation below was opened at the line given on 2026-10-03.
 Tags in §2: **S** stated in the tree, **R** implied by a ruling, **P** proposed
 here and unruled.
 
+⚑ **2026-10-14:** the author's direction on how access is configured (one user model, a manifest view over these algebras, tags declared by modules and granted from the user model) is `records/author-calls.md:735`. A2, A5, A8 and A9 below take the manifest as their authoring form.
+
 ## 1. The direction
 
 The author, 2026-10-03, verbatim:
