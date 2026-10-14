@@ -3,7 +3,7 @@ element: E250
 slug: byte-order-at-every-load
 title: "**Byte order at every load and store of Bits n: load-le, load-be, store-le and store-be at each admitted width, the order in the …"
 design: arcs/parts/crypto-primitives-K67.md
-status: draft
+status: audited
 updated: 2026-10-14
 ---
 
