@@ -2,15 +2,15 @@
 node: decision-chacha20-second-form
 layer: decision
 related: [crypto-primitives-arc, crypto-primitives-K57, crypto-primitives-K58, testing-floors, author-calls]
-status: draft
+status: settled
 updated: 2026-10-14
 ---
 
 # Decision: no second form at ChaCha20 or at the RFC 8439 composition
 
 Dissolves `records/author-calls.md:733` by the reconcile stage
-(`.planning/protocol/reconcile.md`), on 2026-10-14. It stays `draft` until its
-adversarial check runs, and the author keeps a veto in the next batch.
+(`.planning/protocol/reconcile.md`), on 2026-10-14. The adversarial check ran
+2026-10-14 and held, with corrections applied; the author keeps a veto.
 
 ## The fork
 
@@ -26,8 +26,8 @@ the AEAD composition with a second form written from §2.8.1
 - (c) Split: one built and the other not.
 - (d) OpenSSL or libsodium run as a live comparator at test time, in place of a
   second form written here.
-- (e) A second form restricted to the counter's high bits, the one region the
-  measurement below finds the RFC rows leave open.
+- (e) A second form restricted to the counter word, the region the RFC rows
+  leave open: every counter bit above bit 5.
 
 ## The ground
 
@@ -78,59 +78,83 @@ that each of the counter's 32 bits changes the block.
 | c4 | nonce word 2 read as 0 | A.1 #5, A.2 #2, A.2 #3 | every sample |
 | c5 | the stream's counter step wrapped at 8 bits (`:187`) | **none** | the 65-byte refusal row, the libsodium vector, two samples |
 | c8 | `add32` unmasked | every row | every sample |
-| c3, c6, c7 | the mask at `:121` dropped; `cc-u32`'s full read narrowed; `sar` for `shr` | none | none: equivalent, since the refusal bounds the counter, the guarded read computes the same word, and every lane is non-negative |
+| c3, c6, c7 | the mask at `:121` dropped; `cc-u32`'s full read narrowed; `sar` for `shr` | none | none: equivalent at every input, past the vectors' too: c3 because `cc-args-ok` bounds the counter to [0, M32], c6 because the guarded read equals `unpack-u32` in range, c7 because every lane is non-negative |
+| x1 | nonce words 0 and 1 swapped (`:122`), check run | §2.3.2, §2.4.2 | the 2^32 − 1 block, the libsodium vector, every sample |
+| x2 | counter bits 6 and 7 swapped (`:121`), check run | **none** | a block at counter 64 and the minted block at 0xAAAAAAAA; green at the libsodium vector, the counter law and all five samples |
+| x3 | the counter word sign-extended from bit 31 (`:121`), check run | **none** | the libsodium vector, the 2^32 − 1 block, the samples at 2^31, 0x9abcdef0 and 0xfffffff0; green at the counter law |
 
 K57's eleventh mutant, an entry taking a round count, is a load refusal under
 the typed entry and no output a second form compares.
 
-**Survivors of every RFC 8439 vector and K57's inverse law: c1 and c2**, the
-counter word losing its high bits. c5 survives the vectors too and is red at
+The adversarial check ran 2026-10-14 in session scratch (`reconcile-733/check-733/`)
+on the same harness and added x1 to x3. It also minted five blocks with OpenSSL
+3.0.20 at key `00..1f`, nonce `000000090000004a00000000`, and counters
+0xAAAAAAAA, 0xCCCCCCCC, 0xF0F0F0F0, 0xFF00FF00 and 0xFFFF0000. The RFC rows run
+at counters 0, 1, 2 and 42 only, so the counter word is open above bit 5, and
+not only in its high bits.
+
+**Survivors of every RFC 8439 vector and K57's inverse law: c1, c2, x2 and
+x3**, each the counter word wrong above bit 5. c5 survives the vectors too and is red at
 K57's 65-byte refusal row. K57's 64-byte row at 2^32 − 1 asserts a 64-byte
-block, since no RFC row gives its bytes, so c1 and c2 also pass K57's gate as
+block, since no RFC row gives its bytes, so the four also pass K57's gate as
 designed (`docs/arcs/parts/crypto-primitives-K57.md:262`). Every other
 output-changing mutant is red at an RFC row or a refusal row.
 
 At the composition, `docs/arcs/parts/crypto-primitives-K58.md:197-245` measured
 m1 to m14: each output-changing mutant is red at a vector or law row. m10 and
-m12 to m14 survive with the module's own outputs, so a second form comparing
-outputs convicts none of them; m10's read before the buffer is PRB-116's trap,
-and m12 to m14 test lengths K57's types carry. The composition's long streams
+m12 to m14 survive the probe's inputs only. At a 31-byte key and an
+empty plaintext, m12's seal returns a 16-byte tag where the module returns
+empty, and m14's open accepts that blob as `op-ok` (check run, 2026-10-14).
+m12 and m14 each fall to a fixed refusal row on an empty message and have no
+spelling under K57's typed key, which lands first
+(`docs/arcs/parts/crypto-primitives-K57.md:263-264`). m13 changes output only
+past P_MAX, and m10's read before the buffer is PRB-116's trap. The composition's long streams
 run on K57's counter, which K57's gate holds.
 
 ## The principle test
 
-- **P5** (`PRINCIPLES.md:149-214`). A second form is T1, N copies compared, and
-  T1's catch at `:172` is that its writers must be independent as well as its
-  copies, since one writer updating all N gets agreement that is all wrong. Shape B has this tree's writer on both sides, the case §0 of the
-  self-verification note refuses. The published vectors and libsodium's vector
-  are written by others, the independent writer T1 asks for. P5 removes (b) and
-  (e) and keeps (a).
+- **P5** (`PRINCIPLES.md:149-214`) concerns held state in compared copies, and
+  T1's catch at `:172` does not reach a gate on a pure function; the `:697`
+  check found the same overreach. The ground in its place is
+  `docs/decisions/decision-self-verification.md:24-26`, as
+  `records/author-calls.md:702` and `:707` cite it, and a measured dominance.
+  Shape B compares on declared samples, and a fixed vector minted by an outside
+  oracle at the same inputs convicts whatever the comparison convicts. x2 is
+  green at all five samples and red at 0xAAAAAAAA. P5 separates no option.
 - **P2** (`PRINCIPLES.md:51`). n9, n10 and the round-count entry are type
-  refusals under K57's typed entry, and m12 to m14 are lengths the type carries.
+  refusals under K57's typed entry, and m12 and m14 have no spelling under its
+  typed key.
   A second form reaches none of them. P2 places those checks in the type and
   separates no option.
-- **P4** (`PRINCIPLES.md:123`). The cheap path is the row. One 160-byte vector
-  and one 32-iteration law cost a few lines of gate; Shape B costs about 110
+- **P4** (`PRINCIPLES.md:123`). The cheap path is the row. One 160-byte vector,
+  five minted blocks and one 32-iteration law cost a few lines of gate; Shape B costs about 110
   lines at K57 and about 55 to 70 at K58, each a body that can itself be wrong.
 - **P1 and P3** say nothing about how a gate checks a pure function.
 
 ## The standing constraints
 
-- Rule 2 (`docs/definitions/testing-floors.md:115-124`). K57's Shape B is about
-  110 lines over a kernel of 138 (`lib/crypto/chacha.chiral:18-155`), about 1:1.25.
+- Rule 2 (`docs/definitions/testing-floors.md:115-124`) is a judgement, *much
+  smaller* (`:115`), with no threshold. Its table scores 1:3.3 ✓ and 1:1.3 ✗,
+  and its subject is a translator; `records/author-calls.md:702` and `:707`
+  carried it to second forms. K57's Shape B is about 110 lines over the kernel's
+  138 raw, 93 of code (`lib/crypto/chacha.chiral:18-155`), beside the ✗ row.
   K58's is about 55 to 70 lines over the composition's 55 to 70
-  (`docs/arcs/parts/crypto-primitives-K58.md:483-484`, `:553`), about 1:1. Both
-  score ✗. (b) is out, and (c) is out at either half, since each half scores ✗
+  (`docs/arcs/parts/crypto-primitives-K58.md:483-484`, `:553`), about 1:1. (b)
+  is out, and (c) is out at either half, since each half sits beside the ✗ row
   alone and neither half has a survivor the other lacks.
 - Rank 2 (`:275-277`, `:356-370`). The libsodium vector is a fixed artifact
-  outside both legs: pinned (clause 1), written by no build (clause 2), its digest
-  in its `.meta` (clause 3), minted by libsodium's test at commit `fbd637d8` and
-  matched by OpenSSL 3.0.20 on 2026-10-14 (clause 4), and 160 bytes (clause 5).
-  The counter law needs no anchor.
+  outside both legs: pinned (clause 1), written by no build (clause 2), minted
+  by libsodium's test at commit `fbd637d8` and matched by OpenSSL 3.0.20 on
+  2026-10-14 (clause 4), and 160 bytes (clause 5). Clause 3 is owed at the gate:
+  the digest is carried by the `pv-fixed` row through `K24`'s `pin-open`
+  (`docs/definitions/testing-floors.md:362-365`), and the `.meta`'s sha256 does
+  not satisfy it. The five blocks are rank 2 by clause 4: OpenSSL 3.0.20 minted
+  them on 2026-10-14, and no publication carries them. The counter law needs no
+  anchor.
 - `records/author-calls.md:546` and `:547`: every gate is chirality, and every
   comparator ports. A live OpenSSL or libsodium leg is out, so (d) is out.
-- (e) is a second form whose only reach is c1 and c2. The fixed vector and the
-  law reach both at a few lines, so (e) fails Rule 2 by the same ratio at a
+- (e) is a second form whose only reach is the counter word above bit 5. The
+  three rows reach c1, c2, x2 and x3 at a few lines, so (e) fails Rule 2 by the same ratio at a
   smaller size, and its expected values are still this tree's.
 
 ## The inspiration test
@@ -139,10 +163,13 @@ run on K57's counter, which K57's gate holds.
   counter 0xfeffffff over 160 bytes, three blocks across the carry out of bit 24
   (`SODIUMCHACHA20:106-108`, `:125`; `SODIUMCHACHA20EXP:38`), and checks each
   shorter length against the full output (`SODIUMCHACHA20:129-134`). It keeps no
-  second reference implementation in the test.
+  second reference implementation in the test. Its counter is a `uint32_t`, so
+  its width comes from the type. Here it is a mask on `I64` lanes at `:121`, an
+  assumption the tree refuses until `Bits 32`. The counter law covers the
+  difference.
 - Wycheproof tests the AEAD by 325 fixed vectors (`WYCHEPROOFCCP:2-4`) and runs no
   reference. Its longest message, measured, is about 513 bytes, so every vector
-  sits at counters below 10 and none reaches the counter's high bits.
+  sits at counters below 10 and none reaches the counter word above bit 5.
 - HACL\* and EverCrypt check an implementation against a specification derived
   from the standard, by proof (`records/findings.md:1074`). The specification is
   a second form, and what it buys is the equivalence proof. This tree has no
@@ -156,24 +183,30 @@ survivors and their rows:
 
 | survivor | row in K57's gate | mutant run red |
 |---|---|---|
-| c1, c2 | libsodium's vector: key `00..1f`, nonce `000000090000004a00000000`, counter 0xfeffffff, 160 bytes, expected `SODIUMCHACHA20EXP:38`, read through `K24`'s `pin-open` | both, measured |
+| c1, c2, x3 | libsodium's vector: key `00..1f`, nonce `000000090000004a00000000`, counter 0xfeffffff, 160 bytes, expected `SODIUMCHACHA20EXP:38`, read through `K24`'s `pin-open` | all three, measured |
 | c1, c2 | the counter law: for j from 0 to 31, the block at counter 2^j differs from the block at counter 0 | both, measured |
+| c1, c2, x2, x3 | five blocks minted by OpenSSL 3.0.20 on 2026-10-14: key `00..1f`, nonce `000000090000004a00000000`, counters 0xAAAAAAAA, 0xCCCCCCCC, 0xF0F0F0F0, 0xFF00FF00 and 0xFFFF0000, read the same way | all four, measured |
 
-The vector also convicts c5. The law convicts no high-bit permutation that keeps
-counter 1; the vector convicts one that moves bit 24. K58's gate gains no row.
+The vector also convicts c5. Every pair of the 32 counter bits differs in at
+least one of the five blocks, so together they convict every counter-bit
+permutation, and every dropped bit above bit 0, which the RFC rows hold at
+counter 1. The law convicts no permutation, and x2 is green at it. K58's gate
+gains no row, since K58 lands after K57's typed key.
 
 ## What it leaves open
 
 - Requirement 3 still asks for a differential beside the vectors
   (`docs/arcs/crypto-primitives-arc.md:107`). The arc's revisit records this note
   at `:110` beside CP-38's, and amends the cells at `:1222` and `:1223`.
-- c1 and c2 enter K57's mutant list; its Q2 (`docs/arcs/parts/crypto-primitives-K57.md:315`)
+- c1, c2, x2 and x3 enter K57's mutant list; its Q2 (`docs/arcs/parts/crypto-primitives-K57.md:315`)
   and packet (`:384`) read eleven today.
 - Under `Bits 32` the mask at `:121` goes and a counter cut stays spellable, so
-  the two rows hold after K57's revisit against K66.
+  the three rows hold after K57's revisit against K66.
 - No FD row cites the three pins yet. A `research` run writes it.
+- For the author's batch: the five blocks are minted here, and no publication
+  carries them.
 
 ## What it unblocks
 
 K57's DESIGN audit, with Shape A chosen and Q7 closed, and K58's, with Q17
-closed. Neither mint moves on this note beyond the two rows above.
+closed. Neither mint moves on this note beyond the three rows above.
