@@ -2,16 +2,15 @@
 node: decision-instrument-word-width
 layer: decision
 related: [records/author-calls, arcs/crypto-primitives-arc, arcs/parts/crypto-primitives-K24, arcs/parts/crypto-primitives-K66, decisions/decision-pin-digest, decisions/decision-numeric-width-pluggable, decisions/decision-self-verification, records/lenses/unspoken, index]
-status: draft
+status: settled
 updated: 2026-10-14
 ---
 
 # Decision: a test instrument's fixed-width words are `Bits n` at their width, so the pin hash runs on `Bits 32`
 
 Dissolves `records/author-calls.md:734` by the reconcile stage
-(`.planning/protocol/reconcile.md`), on 2026-10-14. It stays `draft` until the
-check run that follows every dissolution has tried to revive an eliminated
-option. The author keeps a veto in the next batch. The author asked for this
+(`.planning/protocol/reconcile.md`), on 2026-10-14. The check run that follows
+every dissolution ran 2026-10-14 and held; its corrections are applied. The author keeps a veto in the next batch. The author asked for this
 call, 2026-10-14: *"Research im not sure. No shortcuts"*. So the sources were
 pinned before the options were weighed.
 
@@ -34,6 +33,7 @@ words are that type, or `I64` values masked to 32 bits as
 | f | unlisted. By contact: the family where an instrument's values share a type with a crypto step, as `:674`'s inverses do, and masked `I64` where they share none, as the hash's do | enters as final |
 | g | unlisted. The hash on `Bits 64` masked to 32, so width 32 need not be built | enters as final |
 | h | unlisted. No native hash | not at all |
+| i | unlisted. An opaque 32-bit word type in `lib/evidence/` over `I64` | interim, or a second width carrier |
 
 **The answer.** Option (b), read at this call's subject. A test instrument in
 `lib/evidence/` that computes on fixed-width bit patterns types them as
@@ -51,6 +51,10 @@ outside this call and stays open (below).
 - **(d)** is (c) at each unbuilt width. At a width the family has not built, it
   is either the same interim or a claim that masked `I64` is final there, which
   is (a) at that width and is tested as (a).
+- **(i)** is a width carrier beside the ruled family. Replaced when width 32
+  lands, it is (c). Final, it contradicts `:626`'s one family and K66 decision 2
+  (`docs/arcs/parts/crypto-primitives-K66.md:235`), and its operations are
+  masked `I64`.
 
 ## Is (a) a stand-in
 
@@ -72,24 +76,28 @@ it. The design gives three grounds (`:306-320`).
 2. **The hash is outside the stack.** That places the module in `lib/evidence/`
    and keeps it from importing crypto (`docs/decisions/decision-pin-digest.md:203-209`,
    `:228`). It says nothing about the word type, and `records/author-calls.md:674`,
-   ruled today, types a `lib/evidence/` instrument over the family's `Bits 64`.
+   ruled today, types a `lib/evidence/` instrument over the family's `Bits 64`, whose values
+   are the Keccak lanes of the steps they undo. So the directory admits the
+   family, and the hash's own case is decided below, not by `:674`.
 3. **Waiting holds every native port that reads a pin.** That is an open
    precondition of the proper answer, which `.planning/protocol/reconcile.md`
    §Proper or not at all calls queued work and *"never a reason to recommend
    less"*.
 
 So the one ground that bears on the width is the schedule. On that ground (a)
-is the interim the protocol refuses, written as final. It is tested below as
+is *"a narrower claim adopted because the full one is hard"*
+(`.planning/protocol/reconcile.md:122`), which §Proper refuses whether or not a
+later move is owed. It is tested below as
 the design states it, and it falls there too.
 
 ## Eliminations
 
 | option | removed by |
 |---|---|
-| a | `records/author-calls.md:674`: the family already reaches a test instrument in `lib/evidence/` by ruling, so *"stops at `lib/crypto`"* is false as written. In its narrowest form it is (f) |
-| f | P5's floor clause, P1 and P4 (below). Its line is the one `:674` drew for the inverses, and `:674`'s reason there is pairing an inverse with its step. Applied the other way, it leaves every word outside that pairing untyped as to width, with no reason given beyond the schedule |
-| g | `:626`: the word would be typed at a width it does not have, so a 32-bit mismatch stays untyped, and masking is still held at each site by hand. K66 decision 2 admits a width *"with the consumer row that moves onto it"* (`docs/arcs/parts/crypto-primitives-K66.md:235`), so width 32's cost is owed with its consumer and is no reason to type a word wrongly |
-| e | P5's T1 catch, `PRINCIPLES.md:172`: *"One writer updating all N gets agreement that is all wrong."* The `I64` copy would come from the same writer as the typed one. The independent writers already exist: NIST's known answers and GNU `sha256sum`'s digests in each `.meta` (`docs/arcs/parts/crypto-primitives-K24.md:220`, `:255`). The copy adds no integrity and keeps the masked form in the tree |
+| a | `records/author-calls.md:674`: the family already reaches a test instrument in `lib/evidence/` by ruling, so *"stops at `lib/crypto`"* is false as written. In its narrowest form it is (f); `docs/decisions/decision-numeric-width-pluggable.md:10-11` as well: the masked form is right only while `I64` holds a 33-bit sum, which builds code that silently re-hardcodes 64-bit. |
+| f | P5's floor clause and P4 (below). Its line is the one `:674` drew for the inverses, and `:674`'s reason there is pairing an inverse with its step. Applied the other way, it leaves every word outside that pairing untyped as to width, with no reason given beyond the schedule; `docs/decisions/decision-numeric-width-pluggable.md:10-11` as well: the masked form is right only while `I64` holds a 33-bit sum, which builds code that silently re-hardcodes 64-bit. |
+| g | `:626` and `:668`: the word would be typed at a width it does not have, the family's rotate is at 64 so a 32-bit rotate stays the two-shift form, and an eight-digit FIPS constant is `Bits 32` by `:626`, so a 32-bit mismatch stays untyped, and masking is still held at each site by hand. K66 decision 2 admits a width *"with the consumer row that moves onto it"* (`docs/arcs/parts/crypto-primitives-K66.md:235`), so width 32's cost is owed with its consumer and is no reason to type a word wrongly |
+| e | P5's T1 catch, `PRINCIPLES.md:172`: *"One writer updating all N gets agreement that is all wrong."* The `I64` copy would come from the same writer as the typed one. The independent writers already exist: NIST's known answers and GNU `sha256sum`'s digests in each `.meta` (`docs/arcs/parts/crypto-primitives-K24.md:220`, `:255`). The copy differs only in word semantics, so the one fault it could catch, the family's lowering, is already caught by the known answers. The copy adds no integrity and keeps the masked form in the tree |
 | h | [[decisions/decision-pin-digest]], `settled`: a native judge checks a pin with a SHA-256 in chirality |
 
 ## The principles, option by option
@@ -103,7 +111,10 @@ The survivors of step 1 against the error are (a), its narrow form (f), and
   cannot see. Measured 2026-10-14 in the form the hash would copy:
   `lib/crypto/chacha.chiral` masks at `:24`, `:29`, `:59` and `:121`, and
   `lib/crypto/poly1305.chiral` names `M32` ten times. Under (b) the width is in
-  the type and the fault cannot be written. P1 separates the options.
+  the type and the fault cannot be written. P1 makes the width expressible
+  under every option and does not say a module must use it; the interior is
+  P3's (`:84-86`), so P1 does not separate them, and the mask count is read
+  under P4 and P5.
 - **P2, `PRINCIPLES.md:55-58`.** The predicate is effect typing with no exempt
   category. `sha256 (-> Bytes Bytes)` has the same type and the same empty
   effect row under every option (`docs/arcs/parts/crypto-primitives-K24.md:243`).
@@ -114,7 +125,9 @@ The survivors of step 1 against the error are (a), its narrow form (f), and
   from typing: the interior is free of mediation, and the type checker still
   reads it.
 - **P4, `PRINCIPLES.md:126-127`.** *"Enforce it by making the well-behaved shape
-  (typed, bounded, terminating) the easy, default, low-ceremony thing"*. Under
+  (typed, bounded, terminating) the easy, default, low-ceremony thing"*, *"and
+  the risky shape the one you opt into loudly"* (`:128`). (a) and (f) admit the
+  masked form with no marker. Under
   (a) and (f) the untyped word is the default in a directory, and the typed one
   is opted into. Once the family is built, (b) is also the lower ceremony
   form, since each mask disappears. P4 separates the options.
@@ -126,8 +139,11 @@ The survivors of step 1 against the error are (a), its narrow form (f), and
   force a lower rung"*, and then *"the shortfall is a visible fact in the type,
   not a silent hole"* (`:193-195`). The resource here is the schedule, which
   §Proper refuses as a reason, and a masked `I64` shows nothing in the type.
-  Even a deliberate floor would need a type that names it. P5 removes (a) and
-  (f).
+  Even a deliberate floor would need a type that names it. The rung clause also
+  says *"Spend the strong rungs where they are load-bearing"* (`:197`); the
+  verdict does not separate the options, since a mask fault, like a family
+  fault, can only redden a pin, and the strong rung costs nothing once width 32
+  is built, so flooring saves only the schedule. P5 removes (a) and (f).
 - **The honest limits.** P4's, that the gradient holds only as far as the
   checker accepts safe code without ceremony (`:138-142`): the family's
   operations are typed at the operands' width with no annotation beyond the
@@ -179,7 +195,9 @@ The survivors of step 1 against the error are (a), its narrow form (f), and
   reading (`:185-187`) puts coincident failure in shared writing. The shared
   word type creates no common mode with the anchor, whose writers are outside
   chirality. A family fault makes the hash disagree with the carried digest,
-  which reddens a pin. It cannot green one.
+  which reddens a pin. It cannot green one. The same holds of a missed mask
+  under (a), so verdict integrity does not separate the options; the width is
+  decided by prevention at writing (P4, P5).
 - [[goals/self-hosting]]: its five conditions concern the compiler's
   fixpoint and its rows. The hash is no compiler element. Not touched.
 
@@ -202,8 +220,13 @@ layer, and is a reference that shares the code's word type a weakness.
   against published vectors:
   HACLSTAR:489 "have been run against multiple test vectors taken from the".
   What it bakes in: a word type with width and a secrecy index throughout. Chirality's
-  family is that type, so the answer transfers.
-- **Cryptol.** A literal's type is its width, HXCRYPTOL:337 "bit sequences of a fixed length (i.e., they have type ``[n]`` for",
+  family is that type, so the answer transfers. The paper admits unbounded
+  integers in a spec, HACLSTAR:364 "infinite precision integers ( int ) and natural numbers ( nat ) without",
+  HACLSTAR:365 "worrying about how they would be implemented on 32-bit or 64-bit",
+  and its own example types a field element over `int` (HACLSTAR:405, :409), so
+  the word type at SHA-2 is a choice, by the algorithm's mathematics.
+- **Cryptol.** Cryptol has unbounded integers, HXCRYPTOL:31 "len : {n, a} (fin n) => [n]a -> Integer",
+  and still a literal's type is its width, HXCRYPTOL:337 "bit sequences of a fixed length (i.e., they have type ``[n]`` for",
   and the SHA-2 specification is written over a width parameter,
   CRYPTOLSHA2:34 "type w : #", constrained to the two widths,
   CRYPTOLSHA2:35 "type constraint (w % 32 == 0, 32 <= w, 64 >= w)",
@@ -255,7 +278,10 @@ owed again on `Bits 32`.
   runs (`docs/arcs/parts/crypto-primitives-K24.md:556-559`).
 - **E205 step 1N.** It waits on K24, and K24 now waits on K66 at width 32 and
   on the family's lowering below 64, which K66 lists as needed and unrostered
-  (`docs/arcs/parts/crypto-primitives-K66.md:304`). E205 steps 2 to 5 wait on
+  (`docs/arcs/parts/crypto-primitives-K66.md:304`), now rostered as
+  `crypto-primitives/K71` with masking below 64 in its scope. Keccak's own steps
+  2 to 5 wait through 1N on a width Keccak does not use; that is a precondition,
+  which §Proper calls queued work. E205 steps 2 to 5 wait on
   width 32 through step 1N, as K66's audit recorded
   (`docs/arcs/parts/crypto-primitives-K66.md:441-442`).
 - **K66.** Its packet holds under this answer (`:378-385`). Width 32 enters
