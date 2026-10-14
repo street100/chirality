@@ -360,7 +360,7 @@ unmeasured.
 | 17 | The security condition | RESOLVED for the arms, DEFERRED to `crypto-primitives/KL1` for transformations | Every sequence in decision 6's table is straight-line and indexes no memory by an operand; a count is public under `K66` decision 3. Whether a later emitter transformation breaks that is `KL1` (c), rostered at `docs/arcs/crypto-primitives-arc.md:1362` |
 | 18 | How the work divides with `emitted-speed/X8` | RESOLVED for this row; X8's own surface DEFERRED to X8's revisit | This row builds the rotate's constructors and encoders as `Bits` operations at 64 and 32, and adds no `I64` rotate extern. It takes X8 decisions 1, 3 and 6 at `Bits` (`docs/arcs/parts/emitted-speed-X8.md:305`, `:307`, `:310`) and pins the digit X8 left owed (`:101-104`). X8 decision 2 kept the width at 64 because `TalTy` had nowhere to hold one (`:306`); `tt-bits` is that place. What stays X8's is whether `I64` keeps a rotate extern beside the family and how its arc's requirement 6 reads `C1`, `C2` and `C35` once the family names the rotate, which is X8's revisit against `records/author-calls.md:668` (§6, needed and unrostered). ChaCha20's rotate is reached by moving it onto `Bits 32`, owed by `K56` and `K57`'s revisit (`docs/decisions/decision-instrument-word-width.md:265-269`) |
 | 19 | The bank | RESOLVED for this run; owed | §2 measures none, on `K66` decision 12's precedent (`docs/arcs/parts/crypto-primitives-K66.md:245`) |
-| 20 | The fixpoint | RESOLVED: expected at `C1 == C2` | The compiler's own blob uses no `Bits` operation and no `I64` arm changes (decision 15), so the change leaves the emission of every compiler site alone, which is the case `docs/definitions/working-discipline.md:35-41` converges at `C1 == C2`. The family's own code enters the blob, the admitted-set line included, so `C1` differs from the tracked binary as after any source change; the expectation is about `C1` against `C2`, the same blob emitted by the old and the new code generator, which agree on a blob holding no `Bits` site. A differing `C2` is a finding against this row |
+| 20 | The fixpoint | RESOLVED: expected at `C1 == C2` | The compiler's own blob uses no `Bits` operation and no `I64` arm changes (decision 15), so the change leaves the emission of every compiler site alone, which is the case `docs/definitions/working-discipline.md:35-41` converges at `C1 == C2`. The family's own code enters the blob, the admitted-set line included, so `C1` differs from the tracked binary as after any source change; the expectation is about `C1` against `C2`, the same blob emitted by the old and the new code generator, which agree on a blob holding no `Bits` site. A differing `C2` is a finding against this row. ⚑ *2026-10-14, E247 SPEC F1: `op-bits` carries two fields, so `Op` becomes a boxed sum and `C1` differs from the tracked binary at every `Op` site, not only at the family's own code; `C1 == C2` still holds, both generators reading the new declaration (priced under 1%, E247 SPEC §6)* |
 
 ### Decision 6: each operation's sequence
 
@@ -417,7 +417,7 @@ should test hardest: the carrier is shared with `E245`'s SPEC, and R1 makes
   one constructor each. `lib/lowering/compile-front.chiral` the `Bits` arm in
   `term->ntalty`, about 3, reading `E245`'s term constructor.
   `lib/lowering/compile-back.chiral` the `nt-bits` arm, the generated
-  signature table and the extern refusal at 32, about 40. `lib/lowering/upper/lower.chiral` the `ttype` arm
+  signature table and the extern refusal at 32, about 40. `lib/lowering/upper/lower.chiral` the `ttype` arm (⚑ *2026-10-14, E247 SPEC F3: the arm goes in `ntalty->talty`, `lib/lowering/compile-back.chiral:26-30`; `ttype` reads `UT`, which nothing outside `lower.chiral` builds*)
   and the view-on-literal rule, about 12. `lib/lowering/tal/check.chiral` the
   `tal-ty=?` arm, about 3. `lib/lowering/tal/erase.chiral` the resolved-name
   parse as `op-parse`'s final arm and the unary arms in `erase-prim`, about 45.
@@ -451,7 +451,7 @@ should test hardest: the carrier is shared with `E245`'s SPEC, and R1 makes
   size, red at the count-2^63 row, which the −1 row does not convict; the
   `sar` clamp at 0 in place of `w − 1`, red at `sar`'s count-`w` row; a
   unary `bits-bini` arm that drops its bytes, red at the constant `trunc` row;
-  `ttype` lowering every width to `tt-bits 64`, red at the `ck-fn` row; the
+  `ttype` lowering every width to `tt-bits 64` (⚑ *moved to `ntalty->talty` as M-NTW, E247 SPEC F3*), red at the `ck-fn` row; the
   extern refusal dropped, red at its row; the 32-bit `add` emitted at 64, red at the zero-extension row on a
   carry; `lts` at 32 compiled as the 64-bit compare, red at bit 31; `ltu`
   emitted signed, red at the top bit; `op-parse` reading every width as 64,
