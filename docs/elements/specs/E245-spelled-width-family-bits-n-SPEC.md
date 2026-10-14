@@ -3,7 +3,7 @@ element: E245
 slug: spelled-width-family-bits-n
 title: "**The spelled-width family: (Bits n) as one kernel type former over an admitted literal width, 64 built**"
 design: arcs/parts/crypto-primitives-K66.md
-status: draft
+status: audited
 updated: 2026-10-14
 ---
 
