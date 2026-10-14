@@ -1696,3 +1696,17 @@
 - checked:  2026-10-14
 - owner:    none; `emitted-speed` is the likely home.
 - from:     none
+
+### PRB-121 two crypto modules both declare a data type `St`, so no program can hold both
+
+- state:    OPEN
+- author:   unreviewed
+- note:     Found 2026-10-14 by `crypto-primitives/K73`'s design.
+- level:    source
+- about:    `lib/crypto/chacha.chiral:66` `St`; E205's specced `St` (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:165-167`)
+- claim:    Each crypto module's types are its own, so a stack may import any set of them.
+- measured: **2026-10-14.** `chacha.chiral:66` declares `St`, and E205's SPEC declares the Keccak state `St` for `lib/crypto/keccak-p.chiral`. A second declaration of a data type is refused at load (`lib/module/loader.chiral:586`, data type redeclared), so a program importing both, as a stack carrying Keyak and ChaCha20-Poly1305 (`K58`) would, fails to load once E205 step 2 lands.
+- evidence: `lib/crypto/chacha.chiral:66`; `lib/module/loader.chiral:586`; `docs/arcs/parts/crypto-primitives-K73.md`
+- checked:  2026-10-14
+- owner:    none; an E205 SPEC revisit (rename before step 2 builds) or the namespace question at `records/author-calls.md:740`.
+- from:     none
