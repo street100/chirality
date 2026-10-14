@@ -24,7 +24,7 @@ updated: 2026-10-14
   expected and the reverse, an open, impure or out-of-range shift or rotate
   count, an operation applied to fewer operands than it takes, and an extern
   or any other declaration naming a `Bits` operation are each refused at load by a named reason,
-  the six colliding `I64` externs read `bandi` to `sari`, and `Ord`'s verdicts read `less`, `equal` and `greater`. Phase 47 shows all.
+  the six colliding `I64` externs read `bandi` to `sari`, and `Ord`'s verdicts read `less`, `equal` and `greater`, so `eq` is the compare beside `prelude/ord` (A1). Phase 47 shows all.
 - **Chosen shape:** Shape B, the design's call (`docs/arcs/parts/crypto-primitives-K66.md:218-225`):
   one type former over a literal width from an admitted set, 64 the one built,
   each operation declared once and typed at its operands' width (`:184-191`).
@@ -291,7 +291,7 @@ with the sizes and first differing char. Each step's gate rows land in its commi
   as step 1 does. Phase 47 lands: `tools/test/bits.sh`, `prog/gate-bits.chiral`
   and the fixtures under `tools/test/samples/e245/`, and the line
   `run_phase 47 "the Bits n family typed at the width (E245)"   bits.sh` after
-  `tools/test/run-tests.sh:401`, which this run does not write. 47 is the first
+  `tools/test/run-tests.sh:401`, phase 46's line, and before E248's phase 50 at `:402`; this run writes neither. 47 is the first
   number free in `run-tests.sh`, `.planning/`, `docs/` and `records/`: 46 is
   `peel-index.sh`'s, uncommitted in another lane, and 39 and 40 are claimed by
   `docs/elements/specs/E206-keccak-sponge-SPEC.md:133` and
@@ -431,7 +431,7 @@ skip and every other at load. Acceptance rows each compile with exit 0, their
 | MR | the literal-range clause dropped | R8 | R8 |
 | MP | a `Bits` rule's second operand checked at `I64` | R4 | R4, A1, A5 (its `bxor` takes a second `Bits` operand) |
 | MI | `infer-prim` types a bare Bits-only name from `bits-resolved` at 64 | R10 | R10, R13 (no `sig-prims` entry holds `bxor` or `shl` after step 2b) |
-| MD1 | the six names step 2b freed left out of `bits-op-class` | A1 | A1, A3 (its `shl` defs), A5, R4, R13, R14 at `(bxor i i)`; R8 and R9 are written at `rotl`, so they stay out |
+| MD1 | the six names step 2b freed left out of `bits-op-class` | A1 | A1, A3 (its `shl` defs), A5, R4, R13, R14 at `(bxor i i)`; R8 and R9 are written at `rotl`, so they stay out; R16 at `(extern bxor …)` from step 3a and R20 at `band` from step 3b, whose refusals read the same table |
 | MD2 | the `Bits` rule reads its first operand's width only from a `subsume` form, a `let` or `case` refused (F3's limit back) | A5 | A5 |
 | MC | the conversion direction clauses dropped | R11 | R11 |
 | ME | `load-def` stores `bodyt` in place of the elaborated body | R15 | R15 |
@@ -442,8 +442,8 @@ with both sets, and the column changes only with its reason written beside it.
 Four mutants need a lowering or a second width and are `E247`'s, and so is
 C8's views clause (C11). Step 3a's mutant ML is in §7, with R16 its red set, and step 3b's MN in §9, with R17 to R21.
 
-- **Baseline:** no `tools/test/bits.sh`; the last registered phase is 45 and
-  46 is uncommitted (`tools/test/run-tests.sh:400-401`).
+- **Baseline:** no `tools/test/bits.sh`; the committed phases end at 45 and 50 (E248,
+  `7c3b9a76`), and 46 is uncommitted (`tools/test/run-tests.sh:400-402`).
 - **Expected:** after step 2 phase 47 prints R1, R2, R5, R6 and A0 `ok` with MW
   red at R5 and MB at R5 and R6; after step 4 every row `ok` and every mutant
   red at its set.
@@ -1058,3 +1058,144 @@ precedent is in-tree, the loader's taken-name refusals
 language treats a top-level declaration named for a built-in operator
 (`grep -n shadow records/findings.md` finds none); that research belongs to
 `:740`'s reconcile.
+
+## 10. SPEC re-audit, 2026-10-14: steps 2d, 3 with A1, 3b, and step 4's pins
+
+`pipeline-audit` at SPEC level, read at `82301d09`, from
+`python3 tools/pack/pack.py E245 --audit spec` and the live files it names. The
+scope is §9's. Steps 1, 2, 2a to 2c and 3a stand PASS and were read only where
+2d or 3b moves their ground. No `lib/` was mutated and no build ran. Probes ran
+as `bin/chirality check` on scratch files outside the tree.
+
+**Verdict, per step.** Step 2d: PASS. Step 3 with A1: PASS. Step 3b: PASS after
+one fix to §4. Step 4: PASS, its pins measured. Step 5 waits on
+`surface-syntax/SY6` as written. No FLAG blocks, so `--mark audited` is right
+for the file.
+
+**2d under the build rule.** The resolved compiler blob, 904,072 bytes at
+`82301d09`, holds `prelude/ord`, `list`, `map` and `string`, and none of `set`,
+`row-infer`, `ty-cmp` or `matcher`. No string literal spells a verdict, and the
+compiler reads its own constructors as tags in declaration order, which the
+rename keeps. So the tracked binary compiles the renamed blob, its `C1`
+computes what the old compiler computes, and `C1 == C2` holds with no
+binary-first order. §9's scan, re-run at this commit, prints its recorded output
+unchanged: 107 uses in 7 files, `eq` 45, `lt` 31, `gt` 31, 29 in the blob. The
+script sits in a session's scratch directory outside the tree, so §9's table is
+the record a reader re-derives. The probe re-ran on the tracked binary over
+`(data Ord () (less) (equal) (greater))`. A case arm `((eq) 2)` and an arm
+`(eq 2)` are each refused *"load: branch names a non-constructor"*, and so is a
+missed `(gt)` beside a default arm. A value `lt` is *"load: unknown name lt"*,
+and a value `(eq)` before step 3 is *"load: unknown name eq"*. A `lam` binder
+`eq` and a `let` binder `lt` load. `lib/typing/ty-cmp.chiral` and
+`tools/test/samples/e151_string_stdlib.prog` each pass `bin/chirality check`
+today. Phase 44 resolves the `e151` sample into a blob and reads it as text
+(`tools/test/user-refusal.sh:62`) and compiles it nowhere, so §9's claim that no
+gate compiles it holds.
+
+**The sixteen comment lines.** No script under `tools/` names `set.chiral`,
+`list.chiral`, `map.chiral`, `row-infer.chiral`, `ty-cmp.chiral` or either
+sample, and none holds `(eq)`, `(lt)`, `(gt)`, `lt/eq/gt`, `non-eq` or `on eq`
+(`grep`). `matcher.sh`'s needles (`tools/test/matcher.sh:313-435`) hold no
+verdict, and `ord-then` and `i64-cmp`, the names two of them carry, keep their
+spelling. Ledger-lint's check L counts `^\(data Ord \(\)` against its baseline
+(`tools/ledger-lint/ledger-lint.py:789`), and the renamed declaration still
+matches it once. No check-U quote attributes a verdict to a step-2d file. The
+comments break no needle.
+
+**The order.** `:214-215` reads 1, 2, 2a, 2b, 2c, 2d, 3, 3a, 3b, 4, 5, and every
+order clause in the file agrees: 2d before 3 and 3b (`:963-966`), step 3's names
+after 2d (`:338`), 3a after 3 and 2c (`:732-733`), 3b after 3, 2d and 3a
+(`:1005-1007`), step 4's pins after 3b's (`:365`). 2d may build before 2a, which
+is another order under the same constraints.
+
+**The refusal sites.** `resolve`'s lists grow at five adders and nowhere else
+(`lib/surface/parse.chiral:454-465`). Globals grow at `handle-def4` and
+`handle-declare` (`:574`, `:621`), each of which calls `load-def` or
+`load-declare` before its step returns. Atoms grow at `handle-porttype` (`:697`)
+after `load-atom`. Data names grow at an indexed porttype (`:708`) after
+`load-data`, and at `senv-add-datanames` (`:1442`,
+`lib/module/load-batch.chiral:108`). Constructors grow at `add-all-ctors`
+(`parse.chiral:1460`, `load-batch.chiral:122`). Both data paths then pass
+`load-data-group`, whose first act is `grp-add`
+(`lib/module/loader.chiral:621-623`), and a refusal there stops the load before
+the linear pass reads a def. Prims grow at `handle-extern` (`parse.chiral:676`)
+after `load-extern`, step 3a's site. `load-finish` and the `target`, `profile`,
+`module` and `end-module` heads return the `SEnv` they were given (`:598`,
+`:847`, `:983-986`, `:1219`, `:1253`), and `import` returns its state
+(`:1303`). `load-items` reaches `load-data` with constructors, but nothing calls
+it or `load-unit` (`grep`) and it builds no `SEnv`. A data type's parameters and
+an indexed porttype's indices enter the field context through `build-params`
+(`parse.chiral:479`), as binders, admitted as A7's are. The five sites cover
+every path. An s-expression scan of the 504 `.chiral`, `.port` and `.prog` files
+under `lib`, `prog` and `tools`, and a pattern scan of every `.sh` under
+`tools`, find no declaration named for any of the twenty-one past the seven §9
+names, so no gate fixture and no embedded program loses its load at 3b.
+
+**R17 to R21, A7, MN.** Each refusal row loads today and is refused by 3b alone,
+at its own site: R17 at `load-atom` and at `load-data`, R18 at `grp-add` on the
+data name `sub`, R19 at `grp-add` on the constructor `eq`, the first of `V`'s the
+table holds, R20 at `load-def`, R21 at `load-declare`. Under MN each loads and
+compiles, its needle absent, so each is red. A7's binders resolve at
+`ctx-find` before any list (`lib/surface/surface.chiral:119-120`), and an
+applied binder is a `c-var`, which step 3's head walk does not read, so A7 is
+green under every mutant and goes red only if a refusal reaches binders. No
+other row declares a `Bits` name, so MN's red set is R17 to R21 exactly. ML
+drops 3a's clause, which reads `bits-op-class` directly, and 3b's sites never
+see an extern, so ML's set stays R16 and the two are disjoint. The needles are
+disjoint too: "extern names a Bits operation" and "declaration names a Bits
+operation: " share no substring that either row reads. `dg-judg-msg` binds the
+subject's name before its case (`lib/typing/diag.chiral:431-433`), so 3b's
+`str-cat` has its `n`.
+
+**MD1, fixed.** MD1 leaves the six names 2b freed out of `bits-op-class`, the
+table 3a and 3b both read. `(extern bxor …)` then passes 3a and loads, so R16 is
+red, and `(def band …)` passes 3b and loads, so R20 is red. §4's MD1 set gains
+R16 from step 3a and R20 from step 3b, each pinned on the step that adds its
+row. No other mutant reads the table at a declaration.
+
+**Step 4's pins.** Measured at `82301d09`: `tools/test/arity.sh:548-549` read 38
+and `:571-572` read 39, on both lines of each. Step 2 adds one arm, step 3
+three, 3a one, 3b one and step 4 one, so the pins read 39 and 40, 42 and 43, 43
+and 44, 44 and 45, 45 and 46, as the steps say. M7's needle (`:567`) is
+`lib/typing/diag.chiral:113`, and every new arm goes on the line after
+`(jg-pure-crossing)` (`:111`), so the needle keeps its one match.
+
+**Citations.** C1 to C12 sit at `:154-165`. Every line the tree cites in this
+file still lands: `:18-27`, `:25-27`, `:26`, `:57`, `:79`, `:154-165`, `:156`,
+`:161`, `:162`, `:163`, `:223-264`, `:252-261`, `:266`, `:293`, `:370`,
+`:388-407`, `:437`, `:450-451`, `:507-519`, `:531-535`, `:733-735`, `:818-830`.
+The fixes below edit lines in place, and this section is appended. The loader,
+parser, diag and `arity.sh` lines §9 and step 3 cite carry what they are cited
+for.
+
+**FIXES.** §1: the rename's evidence in phase 47 is A1, which reads `eq` as the
+compare beside `prelude/ord`; the line now says so. Step 2: phase 50 is
+registered (`7c3b9a76`, E248), so the phase-47 line goes after phase 46's
+`:401` and before phase 50's `:402`. §4: the baseline now reads the committed
+phases 45 and 50 and the uncommitted 46 (`tools/test/run-tests.sh:400-402`), and
+MD1's set gains R16 and R20.
+
+**Not blocking.** `records/author-calls.md:740`, open, asks whether a
+declaration may shadow any other prim. Either answer leaves 3b standing: a rule
+over every prim contains the `Bits` set, and a `Bits`-only rule is 3b.
+
+**Owed outside this file, as of `82301d09`.** `82301d09` discharged §9's count
+words in the note and in `records/author-calls.md:739`, and `E248`'s E245 row;
+`K66` decision 6 carries both ⚑ (`K66.md:239`). Still owed:
+- `docs/decisions/decision-ord-verdict-names.md:162-163`: its comment list names
+  `list.chiral:115-166` and `set.chiral:35`, where §9 measures sixteen lines in
+  seven files.
+- The doc audit §9 lists, of the built-element prose quoting `Ord`'s old shape.
+- `X8`'s revisit for `rotli` and `rotri` (§8).
+
+**Prior art.** FD-135 (`records/findings.md:4431`) and FD-136 (`:4453`) pin the
+names. The refusal's precedent is in-tree, the loader's taken-name refusals.
+How a published language treats a top-level declaration named for a built-in
+operator is unpinned: `grep -in shadow records/findings.md` finds ten lines and
+none on the question. It is owed to `:740`'s reconcile and blocks nothing here,
+since `:739` ruled the refusal for the `Bits` set.
+
+**Next step.** `python3 tools/pack/pack.py E245 --mark audited`. Step 5 holds no
+named target and cannot build until `SY6` mints; when it does, a `revisit` of
+step 5 against `SY6`'s SPEC names the targets and a SPEC-level audit of that
+step follows before it builds. Steps 1 to 4 can build in `:214-215`'s order.
