@@ -463,3 +463,17 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - checked:  2026-10-06
 - owner:    none. Suggested: the arc that next owns `lib/runtime/proc.chiral`, as a sweep of dead-pid `chirality-run-*` directories.
 - from:     none
+
+### GAP-34 register custody's atomic section leaves the NMI, the SMI and a crash dump open, and no rule keeps a key word out of a general-purpose register
+
+- state:    open
+- author:   unreviewed
+- note:     Surfaced 2026-10-14 by research `KL2` (FD-131).
+- level:    design
+- about:    key-custody/KC62; crypto-primitives/K54, K68; UNS-54
+- claim:    `key-custody/KC62` holds the first key of one unlock and the permutation state in registers only, inside an atomic section with interrupts off, overwritten at once (`docs/arcs/key-custody-arc.md`, the KC62 row).
+- measured: **2026-10-14, from pinned sources.** The atomic section closes the context switch, the maskable-interrupt frame and preemption, and swap does not reach kernel memory; suspend loses the key rather than leaking it. It leaves open: the NMI, which IF does not mask (NISDM3:12465) and which a stock Linux kernel raises every `watchdog_thresh` seconds, 10 by default (KLLXLOCKUP:42); the crash NMI, by which kdump stops every other core and copies its saved register frame into the crash notes (KLLXCRASH:55, :57; KLLXCRCORE:438, :448); the SMI, nonmaskable, saving state into SMRAM (NISDM3:70097); a hypervisor reading guest registers (NITRESOR:616); other kernel code reading DR0 to DR3 (NITRESOR:594); and speculative register-file reads (FD-91). Published closures: Loop-Amnesia's scrubbing NMI handler (KLAMNESIA:544), which cannot support suspend (:515-516); Mimosa's aborting transaction (CSMIMOSA:796, :799). FD-131's reading, owed a check: a rule that no key word sits in a general-purpose register at any instant would leave the NMI frame nothing to carry, and is checkable on the emitted section by `key-custody/KC63`.
+- evidence: `records/findings.md:4340` (FD-131); FD-87, FD-88, FD-91
+- checked:  2026-10-14
+- owner:    `key-custody/KC62`, by a `revisit` against FD-131.
+- from:     none

@@ -1,0 +1,1371 @@
+                                  Goldilocks and the Three P-States:
+                        Mitigating Hertzbleed with Formal Leakage Guarantees
+
+                    Inwhan Chun∗                                Christine Guo∗                        Riccardo Paccagnella
+             Carnegie Mellon University                       Princeton University†                 Carnegie Mellon University
+             inwhanc@andrew.cmu.edu                          cg4302@princeton.edu                     rpaccagn@cs.cmu.edu
+
+
+
+Abstract—Hertzbleed is an emerging class of remote timing                  and power consumption (and hence CPU frequency) during
+attacks that can leak secrets previously considered beyond                 execution [7]–[11]. In research papers, blog posts, and mail-
+the reach of timing analysis. The attack exploits how, when a              ing lists, researchers have advocated lowering the highest
+processor exceeds power or thermal limits and starts throttling,           allowed CPU frequency (e.g., to the base frequency) to
+CPU frequency—and thus, program runtime—becomes depen-                     reduce the likelihood of frequency throttling, which is the
+dent on power consumption. In response to Hertzbleed, several              root cause of Hertzbleed [1], [4], [5], [12]–[14].
+software-level mitigations have been proposed, including mask-                  Yet, these mitigations have limited practicality. Masking
+ing, key refresh, noise injection, and disabling frequency boost.          is algorithm-specific, incurs high overhead (e.g., due to its
+However, none of these mitigations achieves general software               reliance on fresh randomness), and may still leak in prac-
+applicability, low overhead, and provable security.                        tice [15]–[23]. Frequent key refreshes are not always viable,
+    In this work, we introduce Goldilocks, a practical miti-               especially in applications that rely on long-term secrets [8],
+gation against Hertzbleed. Goldilocks treats Hertzbleed as an              [14], [24]. Random noise can be averaged out by collecting
+information-theoretic channel and limits how much informa-                 additional samples, since the baseline power consumption
+tion the channel can carry by constraining when and how                    remains secret dependent [25]–[28]. Finally, fixing the high-
+throttling can occur. It can be deployed on existing processors            est allowed CPU frequency in a way that both prevents
+with no changes to application software, maintains a CPU
+                                                                           throttling and preserves performance is nontrivial, since the
+frequency level that is “just right” for each machine and
+                                                                           level that achieves this balance varies across machines and
+                                                                           workloads, forcing a trade-off between performance and
+workload, and provides formal leakage bounds that reduce
+                                                                           security: setting it too high may not prevent leakage, while
+worst-case leakage growth from linear in execution time to
+                                                                           setting it too low may significantly degrade performance.1
+as little as logarithmic. Our evaluation across a variety of
+                                                                           As a result, no existing mitigation achieves general software
+processors and workloads shows that Goldilocks effectively
+                                                                           applicability, low overhead, and provable security.
+mitigates Hertzbleed attacks and incurs low overhead.
+                                                                                In this work, we introduce Goldilocks, a practical mit-
+                                                                           igation against Hertzbleed. Goldilocks treats Hertzbleed as
+1. Introduction                                                            an information-theoretic channel and limits how much in-
+                                                                           formation the channel can carry by constraining when and
+    Hertzbleed is a recently uncovered class of attacks that               how throttling can occur. The approach can be deployed on
+turns power side-channel attacks into remote timing at-                    existing processors with no changes to application software.
+tacks [1]–[5]. The attack exploits how, when modern pro-                   It incurs low overhead by maintaining a CPU frequency level
+cessors exceed power or thermal limits and start throttling,               that is “just right” for each machine and workload—neither
+their dynamic frequency scaling feature becomes dependent                  too low (degrading performance) nor too high (causing
+on power consumption. This directly translates to data-                    throttling). And it provides provable security by limiting
+dependent execution time differences, which are remotely                   how much information the Hertzbleed side channel can leak
+observable. Hertzbleed undermines established mitigations                  over time, reducing worst-case leakage growth from linear
+against both power side channels and timing attacks. For                   in execution time to as little as logarithmic.
+example, it enables remote key extraction attacks even from                     Inspired by prior work on modeling side channels [29]–
+constant-time cryptographic code [1]–[3], [5], [6].                        [34], we first model Hertzbleed as an information-theoretic
+    In response to Hertzbleed, several software-level miti-                channel from secrets to P-state (i.e., frequency) sequences.
+gations have been proposed. In security advisories, hard-                  In this view, leakage is governed by how many distinct P-
+ware vendors have recommended software-based masking,                      state sequences can arise during an execution. We prove that
+frequent key refreshes, and random noise injection, all of
+which aim to reduce the correlation between secret data                       1. Fully preventing throttling may require fixing the CPU frequency to
+                                                                           its minimum allowed value, as done by some [14]. This is because, as
+∗ These authors contributed equally to this work.                          we show in Section 8, data-dependent throttling may occur even when the
+† Work partially done while at Carnegie Mellon University.                 highest allowed CPU frequency is set to the base frequency.
+
+
+
+                                                                       1
+in the unmitigated case, throttling can induce many such             2. Background
+sequences, yielding worst-case leakage that grows linearly
+with execution time t (i.e., O(t)). However, if one could            2.1. Processor power management
+constrain the total amount of throttling during an execution,
+worst-case leakage would grow only logarithmically with t.               Modern processors control CPU frequency at the gran-
+                                                                     ularity of P-states, where each P-state corresponds to a
+    To enforce such constraints in practice, Goldilocks di-          discrete frequency level. For example, modern Intel CPUs
+vides time into epochs, each governed by a P-state schedule          adjust frequency in 100 MHz steps [35], while AMD CPUs
+chosen at the start of the epoch. While the processor does           use 25 MHz steps [36]. Like prior work [1], [3]–[5], we
+not throttle, an epoch follows its P-state schedule. When            adopt Linux’s P-state naming convention, where higher P-
+throttling occurs, Goldilocks ends the current epoch, en-            states correspond to higher frequencies [37]. Each CPU
+forces a cooldown period to stop throttling, and starts a            has a base frequency (called the nominal frequency on
+new epoch with an updated (typically more conservative)              AMD CPUs [38]), which is the frequency it should be
+P-state schedule. Over time, this adaptive control loop lets         able to sustain under normal operating conditions without
+Goldilocks converge to a P-state schedule that is “just right”       exceeding its Thermal Design Power (TDP) [39]. The Linux
+for the machine and workload. At the same time, by limiting          CPUFreq subsystem enables restricting the range of usable
+how many epochs can occur and how long throttling can                P-states (e.g., by reducing the highest allowed P-state) [40].
+last within each epoch, Goldilocks constrains the number of              To stay within safe power and thermal limits, modern
+realizable P-state sequences (and thus leakage).                     processors dynamically adjust their P-states at runtime. In-
+                                                                     ternally, a power management algorithm periodically evalu-
+    We show that Goldilocks yields strong, configurable              ates whether any reactive limits (e.g., power or temperature
+bounds on Hertzbleed leakage. Specifically, with Goldilocks,         thresholds) are exceeded based on running averages of elec-
+worst-case leakage grows as O(N log t) (as opposed to O(t)           trical and thermal parameters [2]. We refer to the fixed time
+in the unmitigated case), where N is the maximum number              interval at which this control loop can update the P-state
+of epochs that could have occurred up to t. When Goldilocks          as a time quantum. When no reactive limit is exceeded,
+is configured to never reuse P-states that have been observed        the CPU may run at the highest P-state permitted by the
+to cause throttling, N is a constant, and leakage grows only         operating system. When a limit is reached, the processor
+logarithmically with t. When Goldilocks is configured to             starts throttling: the hardware reactively reduces the P-state
+periodically revisit P-states previously observed to cause           so that operation remains within predefined safe operating
+throttling (to recover performance), N can grow with t, but          conditions. Many modern processors can deliver an interrupt
+the defender controls how fast it grows by choosing how              to the operating system when throttling starts.
+often revisits occur. Our analysis also provides a way to
+enforce arbitrary bounds on leakage: given machine and con-          2.2. Hertzbleed attacks
+figuration parameters, Goldilocks can conservatively track
+worst-case leakage during execution and switch to a fallback             As discussed above, once a processor exceeds reactive
+safe mode once the target leakage budget is reached.                 limits and starts throttling, the hardware lowers the CPU P-
+                                                                     state to stay within a safe power and thermal budget. This
+    We implement a prototype of Goldilocks as a Linux                budget depends on the processor’s recent power consump-
+kernel module for Intel and AMD processors and evalu-                tion, making the P-states during throttling a function of that
+ate it across a range of client and server processors and            power consumption [1], [2]. Thus, if a victim’s computation
+cryptographic workloads. The prototype monitors throttling           consumes different amounts of power for different secret
+and enforces P-state schedules using existing processor              values, those secrets can result in different CPU P-states dur-
+interfaces and includes several simple strategies for con-           ing the victim’s execution. An adversary who can observe
+verging to a “just right” P-state schedule, along with op-           these P-states—either directly (by monitoring frequency)
+tional mechanisms to revisit higher P-states over time. Our          or indirectly (via execution time, since runtime depends
+experiments demonstrate that, once converged, Goldilocks             on frequency)—can therefore learn information about the
+incurs low overhead relative to an unmitigated baseline,             secret. Prior work on Hertzbleed has shown that this data-
+while outperforming naive frequency-capping approaches               dependent throttling can undermine established mitigations
+(such as fixing the CPU at its base or minimum frequency).           against both power side channels and timing attacks [1]–
+Moreover, Goldilocks can, in some cases, even improve                [3]. For example, it can be used to leak keys from constant-
+energy efficiency relative to an unmitigated baseline. When          time cryptographic code [1]–[3], [5], revive pixel stealing
+cryptographic workloads run alongside other workloads or             attacks [3]–[5], fingerprint websites [4], break KASLR [1],
+power headroom changes over time, we show that overhead              and mount Meltdown- and MDS-style attacks [41].
+can increase temporarily, but the revisit mechanisms help
+recover performance. Finally, we reproduce published proof-          2.3. Entropy and information theory
+of-concept Hertzbleed attacks against SIKE, ECDSA, and
+Classic McEliece and show that Goldilocks eliminates the                Shannon entropy quantifies the uncertainty associated
+secret-dependent frequency signal that they exploit.                 with the outcome of a random variable. Suppose X is a
+
+
+                                                                 2
+discrete random variable that takes values in X , where each                      4. Motivation: Quantifying Hertzbleed leakage
+outcome x ∈ X occurs with probability p(x). The Shannon
+entropy of X , representing the number of possible bits of                            In this section, we model Hertzbleed as an information-
+information encoded by the outcomes of X , is:2                                   theoretic channel and quantify how much information it can
+                                                                                  carry in the absence of a mitigation. This model serves as
+                                                                                  the baseline for the analysis of Goldilocks in Section 6.
+                           X
+              H(X) = −          p(x) log p(x).
+                                 x∈X
+                                                                                  Notation. Let P be the finite set of P-states supported by
+The entropy of X is bounded by:                                                   the CPU and |P | denote its size. The P-states the CPU runs
+                                                                                  at during the victim’s execution can be represented as a
+                         H(X) ≤ log(|X |),                             (1)        sequence of P-states (p1 , p2 , . . . , pt ), where pi ∈ P for each
+                                                                                  i is the P-state that the CPU runs at during time quantum i.5
+where |X | is the number of distinct outcomes of X . This
+shows that while the information capacity of a channel                            Leakage analysis. As described in Section 2.3, to quan-
+depends on the distribution of X over X , its maximum                             tify worst-case information leakage we must determine the
+is achieved when X is uniformly distributed. Equation 1                           number of distinct sequences (p1 , . . . , pt ) that are realizable
+is widely used to quantify worst-case information leakage                         during the victim’s execution. For the counting argument
+via side channels, as it provides an upper bound on how                           below, we make one simplifying assumption: the P-state
+many bits an attacker could encode in or extract through                          behavior while the processor does not throttle is fixed.6
+the channel in the worst case [29]–[34].                                          The number of realizable sequences therefore depends on
+                                                                                  how often throttling occurs during the victim’s execution.
+                                                                                  If throttling never occurs, only one sequence is possible.
+Information-theoretic bits vs. secret bits. In this paper, we                     If throttling occurs during i out of the    t time quanta, the
+measure leakage in information-theoretic “bits,” i.e., using                      number of realizable sequences is ti (|P | − 1)i , because
+the entropy of an observable distribution. These bits quantify                    there are ti ways to choose which time quanta throttle and
+statistical information: they upper bound how much informa-                       each throttling quantum may take any of |P |−1 throttling P-
+tion an adversary could encode in and transmit through the                        states. To model the worst case, we allow each time quantum
+channel in the worst case. They do not directly correspond                        to throttle independently—that is, each time quantum may
+to the number of secret bits an attacker can necessarily                          independently take any P-state. Thus, the number of time
+recover in a concrete attack, since practical recovery also                       quanta during which the processor throttles can be anywhere
+depends on how secrets are encoded into the channel and                           between 0 (no throttling) and t (always throttling), and the
+on measurement noise. Consequently, our entropy-based                             number of realizable P-state sequences of length t is:
+formulas should be interpreted as conservative (worst-case)
+                                                                                           t  
+upper bounds on channel capacity.                                                         X     t
+                                                                                                  (|P | − 1)i = (1 + (|P | − 1))t = |P |t ,
+                                                                                          i=0
+                                                                                                i
+3. Assumptions and threat model                                                   where the first equality follows directly from the binomial
+                                                                                  theorem. By Equation 1, the maximum leakage L is the
+    We consider an adversary whose goal is to recover secret                      logarithm of the number of distinct realizable sequences:
+data processed by a victim program. We assume that the                                             L = log |P |t = t log |P |.
+                                                                                                                 
+                                                                                                                                          (2)
+victim’s computations on secret data affect the processor’s
+power consumption and that, due to Hertzbleed, power con-                         This shows that, in the absence of any mitigation, the
+sumption in turn affects the CPU’s P-states. We assume that                       maximum information that can be extracted through a P-
+the CPU’s P-states depend on secret data only through power                       state sequence grows linearly with execution time t.
+consumption3 and that the adversary can observe all P-states
+the CPU runs at during the victim’s execution. We make no                         Reducing leakage by limiting throttling. The O(t) linear
+further assumptions about the adversary’s strategy or the                         growth above arises from two degrees of freedom: the num-
+nature of the victim’s computations. This threat model also                       ber of distinct P-states a (throttling) time quantum can take
+captures a weaker remote-timing scenario, where the adver-                        and the number of time quanta during which the processor
+sary observes CPU frequency variations indirectly through                         can throttle. We now analyze the effect of limiting the latter
+timing,4 and a strong covert-channel scenario, where the                          through a hypothetical constraint that restricts throttling to
+victim (sender) and the adversary (receiver) collude to max-                      at most k ≪ t time quanta during the victim’s execution.
+imize the amount of information encoded into the channel.                         With this constraint, the number of realizable sequences is:
+                                                                                                         k  
+                                                                                                        X     t
+   2. All logarithms in this paper are base 2.                                                                   (|P | − 1)i .
+   3. On some processors, P-state selection may also depend on factors                                  i=0
+                                                                                                              i
+such as the number of active cores [35], [42]. These factors are orthogonal
+to Hertzbleed’s power-to-frequency mechanism, so we condition on them               5. Without loss of generality, the time quanta are positive integers.
+and analyze leakage only from Hertzbleed-induced P-state variations.                6. This does not affect the leakage counted here, because in our model
+   4. In Section 9, we discuss how timing channels instantiate this model.        no secret-dependent variation occurs before throttling begins.
+
+
+
+                                                                              3
+Using the fact that 1 ≤ ti ≤ ti ≤ tk for i ≤ k 7 and the
+                           
+                                                                                   Software-based masking is algorithm-specific and incurs
+properties of finite geometric series with first term 1 and                        high overhead, violating G2 and G3. Frequent key refreshes
+common ratio |P | − 1, we can write (assuming |P | ≥ 3):                           are not viable in all applications (e.g., in applications that
+     k                    k
+                                                                                   rely on long-term secrets), violating G2. Random noise can
+    X      t               X                                                       be averaged out by collecting additional samples, violating
+             (|P | − 1)i ≥     (|P | − 1)i ≥ (|P | − 1)k ;
+           i                                                                       G1. Finally, fixing the highest allowed CPU frequency in a
+    i=0                    i=0
+                                                                                   way that both prevents throttling and preserves performance
+k  
+X  t
+                             k
+                             X                             k
+                                                           X                       is nontrivial, since the level that achieves this balance varies
+                        i          k             i     k
+             (|P | − 1) ≤          t (|P | − 1) = t              (|P | − 1)i       across machines and workloads, forcing a trade-off between
+i=0
+         i                   i=0                           i=0                     performance and security: setting it too high may not prevent
+                                           k+1                                     leakage (violating G1), while setting it too low (e.g., to
+                            k (|P | − 1)    −1
+                        =t                     ≤ tk (|P | − 1)k+1 .                the minimum frequency, as discussed in Footnote 1) may
+                                (|P | − 1) − 1
+                                                                                   significantly degrade performance (violating G3).
+Taking logarithms (as per Equation 1) yields:
+       k log(|P | − 1) ≤ L ≤ (k + 1) log(|P | − 1) + k log t.                      5.2. Goldilocks mechanism
+This shows that, if one can limit the number of throttling                             Goldilocks resolves the trade-off between performance
+time quanta to at most k , leakage grows linearly in k and                         and security faced by prior Hertzbleed mitigations by finding
+only at most logarithmically in t. The takeaway is that con-                       a P-state value that is “just right” for each machine and
+straining how often throttling can occur reduces the effective                     workload—neither too low (degrading performance) nor too
+channel capacity, slowing the growth of information leakage.                       high (exceeding reactive limits and causing throttling).
+    We emphasize that the above constraint is just an illustra-                        Its core mechanism is an adaptive frequency control loop
+tive abstraction. Later, in Section 6, we analyze the concrete                     that divides time into epochs, each governed by a P-state
+mechanisms by which Goldilocks enforces constraints of a                           schedule. When frequency throttling occurs, Goldilocks de-
+similar nature (on how many times throttling can occur and                         tects it, terminates the current epoch, and starts a new
+on how long throttling can last), and we use a refined model                       one with an updated (typically more conservative) P-state
+to quantify the resulting asymptotic leakage.                                      schedule. Epochs enable Goldilocks to find the highest P-
+                                                                                   state a workload can sustain without throttling and back
+5. Design of Goldilocks                                                            off whenever throttling reveals that the current setting is
+                                                                                   too aggressive. By repeatedly adjusting P-state schedules in
+    In this section, we introduce Goldilocks, a practical                          response to frequency throttling, Goldilocks can converge
+mitigation against Hertzbleed. At a high level, Goldilocks’                        to a P-state schedule that is “just right” for the machine
+security goal is to constrain how often and for how long fre-                      and workload, achieving G3. At the same time, by limiting
+quency throttling can occur, thereby reducing the number of                        how many epochs can occur and how long frequency throt-
+realizable P-state sequences and the corresponding leakage.                        tling can last within each epoch, Goldilocks constrains the
+                                                                                   number of realizable P-state sequences, achieving G1.
+5.1. Design goals                                                                      We define an epoch as a contiguous interval of time
+                                                                                   quanta governed by a P-state schedule chosen by Goldilocks
+    More concretely, our goal is to design a mitigation                            at the beginning of the epoch. This schedule may be as
+against Hertzbleed that satisfies the following properties:                        simple as a constant value or vary over time (e.g., gradually
+                                                                                   increasing or decreasing the P-state), as long as the changes
+ G1 Provable security. The mitigation must be able to
+                                                                                   are predetermined.8 Within an epoch, while the processor
+     measure and provably limit the worst-case information
+                                                                                   does not throttle, the P-states follow the chosen schedule
+     leakage from a P-state sequence. Moreover, it must
+                                                                                   exactly. If the processor exceeds its reactive limits, however,
+     allow users to configure a target leakage budget and
+                                                                                   the hardware may override the schedule and start throttling.
+     enforce that the resulting sequence does not exceed it.
+                                                                                   When this occurs, Goldilocks initiates an epoch transition.
+ G2 General applicability. The mitigation must protect ar-
+                                                                                       Figure 1 illustrates an example of an epoch transition.
+     bitrary applications without requiring application-level
+                                                                                   Suppose Goldilocks starts an epoch with a constant P-state
+     changes, and it must be deployable on existing off-the-
+                                                                                   schedule set to the maximum supported P-state (⃝        1 ). The
+     shelf processors without hardware modifications.
+                                                                                   processor follows this schedule for some time. Eventually,
+ G3 Low overheads. The mitigation must incur low over-
+                                                                                   the processor starts throttling (⃝  2 ). While the processor
+     head: for reasonable leakage budgets, it should not
+                                                                                   throttles, the hardware may select lower P-states for a brief
+     substantially degrade performance or increase energy
+                                                                                   period. Goldilocks detects this throttling, enforces a fixed
+     consumption compared to an unmitigated system.
+                                                                                   cooldown period (⃝    3 ), and starts a new epoch with an
+    As discussed in Section 1, no existing Hertzbleed                              updated, more conservative P-state schedule (⃝    4 ).
+mitigation satisfies these three properties simultaneously.
+                                                                                     8. For example, a schedule that varies the P-state over time based on the
+        t   t(t−1)···(t−i+1)
+  7.    i
+           =         i!
+                              ≤ t(t − 1) · · · (t − i + 1) ≤ ti .                  processor temperature would be invalid, because it is not predetermined.
+
+
+
+                                                                               4
+                                                                                  their P-state schedules. In other words, the policy maintains
+      ①           ②
+                             ④                                                    a strictly decreasing upper bound on which P-states may
+                                                                                  appear in future P-state schedules, and each epoch transition
+                                                                                  eliminates at least one P-state from future consideration. For
+                                                                                  example, a policy where each epoch uses a single P-state in
+                       𝜏                                                          its schedule may decrease that P-state by one at each epoch
+                                                                                  transition (as seen in Figure 1). As we show in Section 6,
+                       ③                                                          static policies yield worst-case leakage that grows at most
+                                                                                  logarithmically with execution time.
+Figure 1. Example of an epoch transition. The system follows a prede-
+termined P-state schedule until throttling is detected (⃝
+                                                        1 ). The hardware
+                                                                                  Adaptive policies. In an adaptive policy, Goldilocks may
+may then select lower P-states for up to τ time quanta (⃝  2 ), after which       revisit P-states that previously caused throttling. Specifically,
+Goldilocks enforces a fixed cooldown period (⃝  3 ) and starts a new epoch        when selecting the P-state schedule for a new epoch, it
+with an updated (more conservative) P-state schedule (⃝ 4 ).                      may choose a schedule that—after a policy-defined interval
+                                                                                  without throttling—steps to a P-state above the current upper
+                                                                                  bound (i.e., the highest P-state that has not been observed
+    In practice (as seen in Figure 1), Goldilocks may not                         to cause throttling). This can improve performance if a P-
+be able to react to throttling instantaneously: there may                         state that previously caused throttling no longer does so
+be a delay between the moment throttling starts, the mo-                          under the current conditions. However, if throttling occurs
+ment Goldilocks detects it, and the moment the new P-                             again, it triggers an additional epoch transition after which
+state schedule is enforced. We denote by τ a conservative                         Goldilocks must revert to the previous upper bound.
+upper bound on the number of time quanta during which                                  Because throttling can occur more than once per P-state,
+the hardware may select throttling P-states after throttling                      adaptive policies can introduce additional epoch transitions
+starts and before Goldilocks reacts. τ is a processor-specific                    (and thus leakage) compared to static policies. Nevertheless,
+constant that we determine empirically in Section 7.                              the policy controls when P-state schedules include revisits,
+    Moreover, to avoid starting new epochs while the pro-                         allowing users to tune the trade-off between performance
+cessor is still above its reactive limits, Goldilocks inserts                     and leakage. For example, a P-state schedule may include
+a cooldown period between epochs. During cooldown,                                a revisit after each hour without throttling or at exponen-
+Goldilocks enforces a predetermined low-power P-state that                        tially increasing times (e.g., after 1, 2, 4, 8, . . . hours without
+allows the processor to return within safe limits before                          throttling). As we discuss in Section 6, different revisit
+the next epoch begins: for example, Goldilocks may force                          patterns trade off performance recovery against leakage.
+the P-state to the minimum supported P-state for a fixed                               In addition to controlling when a P-state schedule in-
+number of time quanta. Because the cooldown behavior is                           cludes revisits, an adaptive policy also controls which higher
+deterministic, it does not increase the number of realizable                      P-state to try (e.g., stepping up by one or restoring an earlier
+P-state sequences and does not affect leakage.                                    upper bound). A policy may condition these choices on non-
+    The Goldilocks mechanism described above serves two                           secret information available before the epoch begins (e.g.,
+purposes. First, it constrains information leakage: as we                         which types of workloads are co-scheduled with the victim).
+prove in Section 6, limiting the number of epochs and the                         Importantly, the choice of which higher P-state to try does
+throttling duration per epoch reduces worst-case leakage                          not change leakage accounting, which upper-bounds leakage
+growth from O(t) in the unmitigated case to O(N log t)                            by conservatively assuming every revisit causes throttling.
+under Goldilocks, where t is the execution time and N is
+the maximum number of epochs that could have occurred                             Leakage budget. Policies also specify what happens when
+so far. Second, it enables a simple mechanism to track                            a leakage budget is reached. For example, a policy can
+and bound leakage online, since leakage depends only on                           instruct Goldilocks to switch to a fallback safe mode (e.g.,
+four quantities: the current execution time t, the maximum                        setting the P-state to the minimum supported one) once the
+number of epochs N , the number of P-states |P |, and the                         online leakage calculation exceeds a configured threshold.
+maximum number of throttling time quanta per epoch τ .                            We describe how such budgets are evaluated in Section 6.
+                                                                                      We emphasize that Goldilocks’ leakage tracking mech-
+5.3. Goldilocks policy                                                            anism is agnostic to the policy. Regardless of how P-state
+                                                                                  schedules are chosen, leakage depends solely on t, N , |P |,
+   A Goldilocks policy specifies how to choose the P-state                        and τ . This makes it easy for Goldilocks to track leakage
+schedule for each epoch and what happens when a leakage                           for arbitrary policies and to enforce target leakage budgets.
+budget is reached. Policies can be static or adaptive.
+                                                                                  5.4. System requirements
+Static policies. In a static policy, Goldilocks never reuses a
+P-state that has been observed to cause throttling: whenever                          We now discuss what Goldilocks requires from the
+throttling is observed at some P-state k , all subsequent                         underlying hardware and operating system (OS), and why
+epochs are restricted to use only P-states strictly below k in                    these requirements are satisfied by commodity platforms.
+
+
+                                                                              5
+    At a high level, Goldilocks needs two capabilities: (i) a                      Recall that in each epoch, Goldilocks follows a deter-
+way to detect when the processor throttles, and (ii) a way to                  ministic P-state schedule until the processor starts throttling,
+enforce the P-state choices dictated by the current schedule.                  after which it can take any of the throttling P-state values
+These capabilities are already available in modern platforms.                  for the remaining time quanta. Let i be the number of time
+    On the detection side, many modern processors can                          quanta during which the processor throttles in a given epoch
+deliver an interrupt to the OS when throttling occurs. On                      k of length tk . With Goldilocks, i can be anywhere between
+platforms without such an interrupt, throttling can be in-                     0 and min(tk −1, τ ). Each throttling time quantum may take
+ferred by monitoring the P-state over time and detecting                       at most |P | − 1 values, and thus the number of possible
+drops relative to the configured maximum. Goldilocks can                       values such an epoch can take is bounded by:
+use either mechanism as the trigger for epoch transitions.
+    On the control side, modern processors support inter-                                                   τ
+                                                                                                            X
+faces to constrain the P-states that may be used during                                                           (|P | − 1)i .
+execution. On Linux, these interfaces are exposed via the                                                   i=0
+CPUFreq subsystem. Goldilocks uses them to (i) enforce a
+fixed cooldown period between epochs and (ii) realize the
+                                                                                                                                n  Pn
+P-state schedules dictated by the policy.                                          If we let T [t, n] = {(t1 , . . . , tn ) ∈ Z+ |   k=1 tk =
+    As a result, Goldilocks can be implemented purely in                       t} denote the set of all possible epoch lengths for a sequence
+software, e.g., as a kernel module. No changes to application                  composed of n epochs, the number of distinct realizable
+code or hardware are required, satisfying G2.                                  sequences composed of at most N epochs is bounded by:
+
+6. Security analysis                                                                      N
+                                                                                          X            X            n
+                                                                                                                    Y        τ
+                                                                                                                             X
+                                                                                                                                                     !
+                                                                                                                                                 i
+                                                                                                                                    (|P | − 1)           ,   (3)
+    In this section, we derive an upper bound on the                                      n=1 (t1 ,...,tn )∈T [t,n] k=1       i=0
+information-theoretic leakage that can be extracted through
+Hertzbleed in the presence of Goldilocks. Our analysis
+demonstrates that Goldilocks significantly reduces informa-                    where the outer sum is over the possible number of epochs
+tion leakage compared to the unmitigated case (Section 4).                     n, the inner sum is over the ways to partition t into n epoch
+                                                                               lengths t1 , . . . , tn , and the product gives the number of
+Notation. We use the same notation as Section 4. Addition-                     possible values for a sequence composed of those n epochs.
+ally, we let τ denote the maximum number of time quanta                            To reason about the asymptotic growth of Equation 3
+during which the processor may continue to select throttling                   more easily, we now compute an upper bound on it. First,
+P-states after throttling starts and before Goldilocks reacts,                 the properties of finite geometric series with first term 1 and
+as introduced in Section 5.2. We let N denote the maximum                      common ratio |P | − 1 yield (assuming |P | ≥ 3):
+number of epochs that could have occurred up to time t; for
+static policies, N is a constant, while for adaptive policies                      τ
+                                                                                   X                      (|P | − 1)τ +1 − 1
+N may itself be a function of t. We emphasize that our                                   (|P | − 1)i =                       ≤ (|P | − 1)τ +1 .
+analysis holds regardless of the values of τ and |P |, which                       i=0
+                                                                                                            (|P | − 1) − 1
+are machine specific, and N , which depends on the policy.
+                                                                                                                            Pn
+Leakage analysis. Like in Section 4, to quantify worst-case                    Second, using the above inequality, andsince k=1 tk = t
+                                                                                                                   t−1 9
+information leakage we must determine the number of dis-                       and, by combinatorics, |T [t, n]| = n−1 , we can write:
+tinct P-state sequences that are realizable during the victim’s
+execution. In the presence of Goldilocks, it is convenient to                              N
+                                                                                           X            X            n
+                                                                                                                     Y        τ
+                                                                                                                              X
+                                                                                                                                                         !
+abstract away the deterministic cooldown segments (which                                                                            (|P | − 1)       i
+always enforce the same P-state and do not increase the                                    n=1 (t1 ,...,tn )∈T [t,n] k=1      i=0
+number of realizable sequences) and focus only on the                                          N                           n
+remaining parts of the sequence. The resulting sequence                                        X           X               Y
+                                                                                           ≤                                   (|P | − 1)τ +1
+can be modeled as a concatenation of    Pnn subsequences of                                    n=1 (t1 ,...,tn )∈T [t,n] k=1
+lengths t1 , . . . , tn ∈ Z+ satisfying    k=1 tk = t, where
+                                                                                               N
+each subsequence corresponds to a single epoch:                                                X           X
+                                                                                           =                               (|P | − 1)(τ +1)n
+    (p1 , . . . , pt ) = (p1 , . . . , pt1 )                                                   n=1 (t1 ,...,tn )∈T [t,n]
+                          ||(pt1 +1 , . . . , pt1 +t2 )                                        N      
+                                                                                               X   t−1
+                          || . . . ||(pPn−1 tk +1 , . . . , pPnk=1 tk ).                   =                    (|P | − 1)(τ +1)n .
+                                       k=1
+                                                                                               n=1
+                                                                                                      n−1
+   To determine the number of distinct realizable sequences
+(and thus worst-case leakage), we need to quantify the
+number of possible values and lengths for each epoch.                            9. This can be derived using the stars and bars theorem.
+
+
+
+                                                                           6
+                                                                                                                          1K 2K 3K
+Third, again using the properties of finite geometric series                                     Unmitigated
+                                                                                                 Static ( =3)
+with first term and common ratio (|P |−1)τ +1 , we can write:
+
+
+
+
+                                                                            Leakage (bits)
+                                                                                                 Static ( =5)
+
+
+
+
+                                                                                                                        Leakage (bits)
+                                                                          0 200M 400M
+                                                                                                 Adaptive ( =3)
+                                                                                                 Adaptive ( =5)
+                                                                                                                                                        Unmitigated
+N                                                                                                                                                       Static ( =3)
+X
+                 (τ +1)n     (|P | − 1)τ +1 ((|P | − 1)(τ +1)N − 1)                                                                                     Static ( =5)
+    (|P | − 1)             =                                                                                                                            Adaptive ( =3)
+n=1
+                                       (|P | − 1)τ +1 − 1                                                                                               Adaptive ( =5)
+
+
+
+
+                                                                                                                             0
+                                                                                             0   20M 40M 60M 80M 100M                    0   20M 40M 60M 80M 100M
+                             (|P | − 1)τ +1 (|P | − 1)(τ +1)N                                       Time quanta (t)                             Time quanta (t)
+                           ≤
+                                     (|P | − 1)τ +1 − 1                                      (a) Information leakage        (b) Information leakage (zoomed)
+                             (|P | − 1)(τ +1)(N +1)
+                           =                                              Figure 2. Information leakage bounds versus execution time t computed
+                               (|P | − 1)τ +1 − 1                         using Equations 2 (without Goldilocks) and 5 (with Goldilocks). We set
+                           ≤ (|P | − 1)(τ +1)(N +1) .                     |P | = 38 (the number of P-states supported by our i9-9900 processor) and
+                                                                          consider both τ = 3 (the value we observe on our i9-9900) and τ = 5
+                                                    t−1
+                                                                         (the largest value we observe across our processors; see Section 8). For
+Using the above three equations and the fact that n−1     ≤               the static policy, we assume that each epoch transition eliminates exactly
+  n−1    N −1                                                             one P-state from future consideration (thus, N = |P |). For the adaptive
+t     ≤ t      for n ≤ N , it therefore holds that the total
+                                                                          policy, we additionally assume that the P-state schedules include revisits
+number of distinct realizable sequences composed of at most               each 107 time quanta without throttling; since each revisit can (in the
+N epochs (Equation 3) is bounded by:                                      worst case) induce one additional epoch transition, we conservatively use
+                                                                          N = |P | + ⌊t/107 ⌋. The second plot is a zoomed-in version of the first.
+                   N      
+                   X   t−1
+                                    (|P | − 1)(τ +1)n
+                   n=1
+                           n−1                                            adds one additional epoch transition.10 For example, given
+                       N
+                       X                                                  a policy in which P-state schedules include revisits each
+                   ≤         tN −1 (|P | − 1)(τ +1)n                      107 time quanta (roughly 3 h assuming 1 ms per quantum)
+                       n=1
+                                                                (4)       without throttling, it holds that N = |P | + ⌊t/107 ⌋: there
+                              N
+                              X                                           are at most |P | epoch transitions that monotonically lower
+                   = tN −1        (|P | − 1)(τ +1)n                       the upper bound, plus at most ⌊t/107 ⌋ transitions caused
+                              n=1                                         by revisits. The resulting leakage still grows significantly
+                   ≤ tN −1 (|P | − 1)(τ +1)(N +1) .                       slower than the unmitigated O(t) growth in practice (Fig-
+                                                                          ure 2). Alternatively, consider a policy in which the interval
+    We can now proceed with the calculation of the worst-                 without throttling required before a revisit doubles after
+case leakage. By Equation 1, the maximum leakage L is                     each revisit occurs. For example, the policy may allow a
+the logarithm of the number of distinct realizable sequences.             revisit after 1 hour without throttling, then after 2 additional
+Taking the logarithm of Equation 4 yields:                                hours without throttling, then after 4, 8, and so on. Then
+                                                                          N = O(|P | + log t), yielding a tighter O(log2 t) leakage
+   L ≤ (N − 1) log t + (τ + 1)(N + 1) log(|P | − 1).            (5)       bound. Other revisit patterns are also possible.
+
+This shows that, with Goldilocks, the information that can be             Budget enforcement. Independently of the chosen policy,
+extracted through a P-state sequence grows at most linearly               Goldilocks can enforce a user-specified leakage budget.
+with the maximum number of epochs N and logarithmically                   Given a target budget L∗ (in bits), Goldilocks uses Equa-
+with execution time t, with |P | and τ as machine-specific                tion 5 to conservatively estimate the worst-case leakage L
+constants. Hence, Goldilocks reduces worst-case informa-                  online as a function of t, N , τ , and |P |. If L reaches L∗ ,
+tion leakage growth from O(t) (unmitigated) to O(N log t).                Goldilocks enters a fallback safe mode that prevents further
+                                                                          throttling by, for example, fixing the P-state to its minimum
+Static vs adaptive policies. The O(N log t) bound above                   allowed value for the remainder of the victim’s execution.
+shows that leakage grows linearly with the maximum num-                   Thus, leakage growth saturates once the budget is reached.
+ber of epochs N , which in turn is determined by the
+Goldilocks policy (Section 5.3). In a static policy, once                 7. Implementation
+Goldilocks observes throttling at a P-state k , all subsequent
+epochs are restricted to use only P-states strictly below k .                We implement a prototype of Goldilocks as a Linux
+Because this upper bound decreases monotonically across                   kernel module. Once loaded, Goldilocks enforces the P-state
+epochs, each epoch transition eliminates at least one P-state             schedule of each epoch as specified by the selected policy.
+from future consideration. Therefore, N ≤ |P | and, since
+|P | is a constant, worst-case leakage grows at most loga-                Throttling detection. The Intel processors in our exper-
+rithmically with execution time t, as visualized in Figure 2.             imental setup expose a hardware interrupt to notify the
+    In adaptive policies, Goldilocks may occasionally revisit             operating system when throttling starts [35], [43]. We hook
+higher P-states. In this case, N can grow with t. How fast                  10. Importantly, N does not depend on which higher P-state is chosen at
+N grows depends on how often P-state schedules include                    each revisit: while the choice of P-state affects whether throttling actually
+revisits: in the worst case, each revisit causes throttling and           occurs, our analysis conservatively assumes that it always does.
+
+
+
+                                                                      7
+into the corresponding interrupt handler so that Goldilocks                             caused throttling) and the lowest P-state known to cause
+can detect when the processor has started throttling.                                   throttling and chooses the next candidate P-state as the
+    The AMD processors in our setup do not expose an anal-                              midpoint between them. After a fixed interval without
+ogous interrupt.11 For these processors, Goldilocks detects                             throttling (45 seconds), it marks the current P-state as
+throttling heuristically by monitoring the CPU frequency.                               safe and moves to the next midpoint (if any).
+We poll the frequency once every millisecond by reading the
+scaling_cur_freq interface. When the CPU frequency                                 Adaptive policies. Our prototype also implements a few
+stays below the maximum allowed frequency for five con-                            optional adaptive policies. Recall from Section 5.3 that these
+secutive samples while the CPU is active, we consider the                          policies are configured using two parameters: (1) when revis-
+processor to be throttling. On AMD processors, we addition-                        its occur and (2) which higher P-state is chosen at a revisit.
+ally set the governor to performance so that the active                            For when revisits occur, our prototype includes revisits in
+CPU cores always attempt to run at the highest allowed                             P-state schedules after fixed intervals of 30 minutes or 3
+P-state when not throttling, making it easier to distinguish                       hours without throttling. For which P-state to revisit, we
+throttling from power-unrelated frequency scaling behavior.                        evaluate stepping one P-state above the current upper bound
+    In practice, we observe negligible differences between                         and restoring a previously recorded upper bound (potentially
+polling and interrupt-driven throttling detection. To evaluate                     skipping multiple P-states). The resulting policies are:
+this, we fix the CPU frequency to a value that does not                               • (30min, +1): P-state schedules include revisits each 30
+throttle, measure the runtime of a fixed-size workload (e.g.,                            minutes without throttling. At each revisit, the schedule
+SIKE), and compare the results when Goldilocks is loaded                                 steps to one P-state above the current upper bound.
+(monitoring for any throttling) versus when it is not. Across                         • (3h, +1): P-state schedules include revisits each 3 hours
+both platforms, Goldilocks incurs less than 0.1% runtime                                 without throttling. At each revisit, the schedule steps to
+overhead regardless of the detection mechanism.                                          one P-state above the current upper bound.
+                                                                                      • (3h, restore): P-state schedules include revisits each 3
+Epoch transition. When throttling is detected, Goldilocks                                hours without throttling. At each revisit, the schedule
+performs an epoch transition as illustrated in Figure 1: it                              restores a previously recorded upper bound if the cur-
+terminates the current epoch, enforces a cooldown phase,                                 rent upper bound is below it; otherwise, it steps to one
+and then starts a new epoch under a new P-state schedule.                                P-state above the current upper bound.
+We implement cooldown by temporarily forcing all CPU                                   In all cases, if throttling occurs after a revisit, the re-
+cores to run at their minimum supported frequency fmin                             sulting epoch transition restores the upper bound that was
+(using the scaling_max_freq interface) for 4 seconds,                              in effect before the revisit.
+which we empirically found to ensure the processor operates
+within safe power and thermal limits at the start of a new                         Heterogeneous processors. For heterogeneous processors
+epoch. After cooldown, Goldilocks adjusts the P-state limits                       (e.g., our Intel i9-13900), where P-cores support more P-
+as needed to enforce the schedule chosen for the next epoch.                       states than E-cores, our prototype updates the scheduled P-
+                                                                                   state of the P-cores and E-cores by the same number of
+Static policies. Our prototype implements three simple                             P-state steps if possible. If, during convergence, the E-core
+static policies to search for the “just right” frequency, which                    P-state has already reached its minimum or maximum sup-
+we denote by p∗ . Across all these policies, once a P-state                        ported value, our implementation continues adjusting only
+has been observed to cause throttling in some epoch, future                        the P-core P-state. Other implementations are also possible.
+epochs never use that P-state or any higher one (Section 5.3).
+All policies start at the highest supported P-state and differ
+only in how they move through the remaining P-states:                              8. Evaluation
+   • Linear. Each epoch runs at a single P-state. Upon
+                                                                                   Experimental setup. For most experiments, we focus on
+      throttling, the next epoch runs at the next lower P-state.
+                                                                                   four representative machines: two with client-class proces-
+   • Doubling. On each epoch transition, this policy de-
+                                                                                   sors (Intel Core i9-9900 and AMD Ryzen 7 8700G) and two
+      creases the P-state by a variable step size. The step
+                                                                                   with server-class processors (Intel Xeon Gold 6548Y+ and
+      size starts at 1 and doubles at each epoch transition
+                                                                                   AMD EPYC 7763). We also run a subset of our experiments
+      (1, 2, 4, . . . ), allowing the policy to skip multiple P-
+                                                                                   on additional machines. All machines except for the two
+      states quickly. After a fixed interval without throttling
+                                                                                   representative client-class ones are part of Chameleon’s and
+      (45 seconds in our prototype), the policy increases the
+                                                                                   CloudLab’s cloud infrastructures [45], [46]. All machines
+      P-state by one step at a time, but never above the lowest
+                                                                                   run Ubuntu 24.04 LTS. We use the default configuration on
+      P-state that has been observed to cause throttling.
+                                                                                   all machines except for the i9-9900 one, where we disable
+   • Binary. This policy keeps track of the highest P-state
+                                                                                   Hyper-Threading to more closely resemble the setup used in
+      known to be safe (i.e., the highest P-state that has not
+                                                                                   the original Hertzbleed paper [1]. On each machine, we get
+   11. Some recent AMD processors support a similar interrupt via the
+                                                                                   the minimum supported P-state fmin using cpuinfo_min
+AMD HFI driver, but, at the time of writing, this driver is not available on       _freq and empirically determine the maximum supported
+the machines of our experimental setup [44].                                       P-state fmax when all cores are active. |P | is equal to the
+
+
+                                                                               8
+       TABLE 1. M ACHINE SPECIFICATIONS AND MEASURED τ AND p∗SIKE                                                     8.1. Performance evaluation
+     FOR EACH PROCESSOR IN OUR EXPERIMENTAL SETUP. fmin AND fmax
+           DENOTE THE MINIMUM AND MAXIMUM SUPPORTED CORE
+      FREQUENCIES , |P | IS THE NUMBER OF DISCRETE P- STATES BETWEEN                                                     We start by evaluating the performance and energy over-
+       fmin AND fmax , τ IS THE MAXIMUM THROTTLING REACTION TIME                                                      head of Goldilocks both before and after it converges to p∗ .
+        OBSERVED IN OUR MEASUREMENTS , AND p∗   SIKE IS THE P- STATE
+         G OLDILOCKS CONVERGES TO FOR SIKE ON EACH MACHINE .
+                                                                                                                      8.1.1. Convergence phase. We first compare how differ-
+                                                  fmin                      fmax                 p∗
+                                                                                                  SIKE                ent Goldilocks policies behave before converging to p∗ .
+                    Processor                     (GHz)                     (GHz)    |P |   τ     (GHz)               Figure 4 shows example frequency traces on our Intel i9-
+                    Intel Core i9-9900             0.8                         4.5    38    3      3.8                9900 running SIKE’s decapsulation under four scenarios: no
+                    Intel Xeon Gold 6548Y+         0.8                         3.5    28    4      3.0                mitigation, linear policy, doubling policy, and binary policy
+                    AMD Ryzen 7 8700G              0.4                       5.075   188    5     4.775
+                    AMD EPYC 7763                  0.4                        3.25   115    5     2.875               (all static). All three Goldilocks policies eventually converge
+                    Intel Xeon Gold 6126           1.0                         3.3    24    4      3.0                to the same p∗ , but differ in how many epoch transitions they
+                    Intel Xeon Gold 6242           1.2                         3.5    24    4      3.1
+                    Intel Xeon Gold 6240R          1.0                         3.1    22    2      2.9
+                                                                                                                      incur and in how they explore P-states within each epoch.
+                    Intel Xeon Platinum 8380       0.8                         3.0    23    1      2.8                     For each policy, we measure the number of epochs
+                    Intel Core i9-1390012          0.8                        5.3    46     3      3.0                required to reach p∗ and the average CPU frequency during
+                    Intel Xeon CPU Max 9462        0.8                         3.1    24    4      2.4
+                                                                                                                      the first 1000 seconds of execution. This duration was em-
+                                                                                                                      pirically chosen to accommodate slower-converging policies
+                  5.0                                                       5.0                                       (e.g., binary) while allowing a fair comparison with faster-
+                  4.5                                                       4.5
+Frequency (GHz)
+
+
+
+
+                                                          Frequency (GHz)
+
+
+
+
+                  4.0                                                       4.0                                       converging policies that spend more time running at lower
+                  3.5                                                       3.5
+                  3.0                                                       3.0                                       frequencies due to more frequent epoch transitions. For
+                  2.5                                                       2.5                                       example, the linear policy incurs the most epoch transitions
+                  2.0                                                       2.0
+                  1.5                                                       1.5                                       and therefore spends more time at low frequencies during
+                  1.0                                                       1.0
+                  0.5                                                       0.5                                       convergence (i.e., at fmin during cooldown periods). How-
+                   8.467        8.472     8.477   8.482                      8.485   8.490     8.495      8.500       ever, because it converges faster, it spends more time at the
+                                    Time (s)                                             Time (s)
+                                                                                                                      converged frequency p∗ during the initial 1000 seconds.
+                   (a) Unmitigated Intel i9-9900                (b) Mitigated Intel i9-9900 (τ = 3)                        Figure 5 shows that the binary policy typically achieves
+    Figure 3. Zoomed-in frequency traces after throttling is detected (dashed
+                                                                                                                      the lowest average frequency during the convergence win-
+    vertical line) in Figures 4a and 4b. The shaded orange region indicates                                           dow, as it spends extended time exploring P-states below
+    when the machine is throttling. For each machine in Table 1, τ is empiri-                                         p∗ before moving back up. In contrast, the doubling policy
+    cally measured as the maximum observed time (across 100 measurements                                              generally results in the highest average frequency, as it
+    while running SIKE) between when throttling is first detected and when                                            can efficiently skip over multiple non-optimal P-states. The
+    Goldilocks lowers the P-state to fmin for cooldown.
+                                                                                                                      only exception is the AMD server machine, where binary
+                                                                                                                      converges quickly because p∗ happens to coincide with one
+                                                                                                                      of the earliest midpoints of the safe P-state range.
+    number of P-states between fmin and fmax . We empirically
+                                                                                                                           These experiments also highlight that p∗ is highly ma-
+    measure the machine-dependent τ (visualized in Figure 3) as
+                                                                                                                      chine dependent. Table 1 lists p∗SIKE across the ten processors
+    the time between when throttling is first detected and when
+                                                                                                                      we evaluate, and the values vary widely. This underscores
+    Goldilocks lowers the P-state to fmin for cooldown. For
+                                                                                                                      the importance of letting Goldilocks dynamically determine
+    each machine, we report the maximum observed τ across
+                                                                                                                      a “just right” P-state online, rather than relying on static,
+    100 measurements (while running SIKE). The cooldown
+                                                                                                                      hand-tuned settings.
+    period is fixed to 4 seconds, which we observe is sufficient
+    to start a new epoch without throttling. The characteristics
+    of each machine are summarized in Table 1.                                                                        A note on throttling and base frequency. While analyzing
+                                                                                                                      Table 1, we observe an effect that impacts how p∗ should
+        For evaluation, we choose five different cryptographic
+                                                                                                                      be interpreted on several Intel server processors (Xeon Gold
+    workloads: three of which are known to be vulnerable to
+                                                                                                                      6548Y+, Xeon Gold 6126, and Xeon CPU Max 9462). On
+    Hertzbleed attacks (SIKE, ECDSA, Classic McEliece [1],
+                                                                                                                      these machines, p∗SIKE lies below the lowest core P-state we
+    [3]), and two standard cryptographic workloads (AES, RSA)
+                                                                                                                      observe in our unmitigated SIKE runs. For example, on the
+    from OpenSSL. For each experiment, unless otherwise
+                                                                                                                      Xeon Gold 6548Y+, p∗SIKE = 3.0 GHz, while the lowest core
+    stated, we set the number of workload threads to 5× the
+                                                                                                                      P-state we observe in unmitigated SIKE is 3.1 GHz.
+    number of logical cores, so that all cores are fully utilized.
+                                                                                                                          Investigating these cases, we find that after the core P-
+        To sample the CPU frequency during experiments, we                                                            state reaches a certain value (e.g., 3.1 GHz on the Xeon
+    read scaling_cur_freq from the CPUFreq subsystem.                                                                 Gold 6548Y+), the processor handles further throttling by
+    To measure energy consumption, we use the Running Av-                                                             lowering the uncore frequency (governing the interconnect
+    erage Power Limit (RAPL) interface.                                                                               and last-level cache) instead of (or before) lowering the
+                                                                                                                      core P-state further. We validate this interpretation by fixing
+      12. The reported values in this row correspond to P-cores. The respective                                       the uncore frequency to its minimum value and re-running
+    values for E-cores are 0.8, 4.2, 35, 3, and 1.9.                                                                  SIKE unmitigated and under Goldilocks; in both cases, the
+
+
+                                                                                                                  9
+                    5.0                                                                    5.0                                                      5.0                                             5.0
+                    4.5                                                                    4.5                                                      4.5                                             4.5
+  Frequency (GHz)
+
+
+
+
+                                                                         Frequency (GHz)
+
+
+
+
+                                                                                                                                  Frequency (GHz)
+
+
+
+
+                                                                                                                                                                                  Frequency (GHz)
+                    4.0                                                                    4.0                                                      4.0                                             4.0
+                    3.5                                                                    3.5                                                      3.5                                             3.5
+                    3.0                                                                    3.0                                                      3.0                                             3.0
+                    2.5                                                                    2.5                                                      2.5                                             2.5
+                    2.0                                                                    2.0                                                      2.0                                             2.0
+                    1.5                                                                    1.5                                                      1.5                                             1.5
+                    1.0                                                                    1.0                                                      1.0                                             1.0
+                    0.5                                                                    0.5                                                      0.5                                             0.5
+                          0            200        400                                             0       200        400                                  0      200        400                           0     200        400
+                                         Time (s)                                                           Time (s)                                               Time (s)                                       Time (s)
+                              (a) No mitigation                                                         (b) Linear                                            (c) Doubling                                    (d) Binary
+
+   Figure 4. Frequency traces for unmitigated execution and three static Goldilocks policies (linear, doubling, binary) on an Intel Core i9-9900 running SIKE
+   decapsulation. All policies begin at fmax and eventually converge to the same p∗ , but differ in how they traverse P-states during convergence and in the
+   number of epoch transitions (and cooldown intervals at fmin ) they incur, leading to different average frequencies during the convergence phase.
+
+
+               20                                                                    5                                                           4) Goldilocks warm: Goldilocks with linear policy;
+                                   Linear
+                                                                 Average Frequency
+
+
+
+
+               15                  Doubling                                          4                                                               Goldilocks already converged to p∗ ; previously idle.
+Epoch Count
+
+
+
+
+                                   Binary                                            3                                                           5) Minimum frequency: the max P-state is fixed to fmin ,
+               10
+                                                                                     2                                                               as per prior recommendations [12], [14].
+                    5                                                                1                                                           6) Base frequency: the max P-state is fixed to base fre-
+                    0                                                                0                                                               quency, as per prior recommendations [1], [4], [5], [13]
+                          Intel       Intel   AMD        AMD                                 Intel      Intel   AMD       AMD
+                          Client     Server   Client    Server                               Client    Server   Client   Server                For each machine and workload, we choose the workload
+                          (a) Number of epochs                                                   (b) Average frequency                         size so that it takes approximately 150 seconds to complete
+                                                                                                                                               in the unmitigated configuration, simplifying comparison.
+   Figure 5. Number of epochs to reach p∗ and average CPU frequency                                                                                Table 2 shows the average runtime and energy consump-
+   during convergence for different static policies. Intel client, Intel server,                                                               tion overheads across different machines and cryptographic
+   AMD client, and AMD server correspond to Intel Core i9-9900, Intel Xeon
+   Gold 6548Y+, AMD Ryzen 7 8700G, and AMD EPYC 7763, respectively.
+                                                                                                                                               workloads. Runtime and energy values are averaged over
+   Both measurements are computed over the first 1000 seconds of execution.                                                                    five runs and normalized to the unmitigated cold configura-
+   Typically, the binary policy results in the fewest epoch transitions but                                                                    tion for the corresponding machine and workload.
+   achieves the lowest average frequency, while the doubling policy results in
+   the highest average frequency during convergence.
+                                                                                                                                               Runtime overhead. Overall, Goldilocks warm (after con-
+                                                                                                                                               vergence to p∗ ) incurs low performance overhead compared
+   core frequency drops to the same lowest P-state. Impor-                                                                                     to the unmitigated baseline and clearly outperforms the
+   tantly, we find that uncore frequency still exhibits secret-                                                                                fixed-frequency configurations. Across the four main ma-
+   dependent leakage, making it exploitable under Hertzbleed                                                                                   chines and five cryptographic workloads, the average slow-
+   (Appendix B). Because the throttling interrupt we monitor is                                                                                down is 2.75% relative to the unmitigated cold configuration
+   raised in these cases as well, on these machines Goldilocks                                                                                 and 2.04% relative to the unmitigated warm configuration.
+   converges to a core p∗ that avoids secret-dependent throttling                                                                              At the same time, the average speed-ups are 21.85 and
+   expressed through both core and uncore frequency changes.                                                                                   495 percentage points relative to the base and minimum
+       Separately, on some Intel server processors and work-                                                                                   frequency configurations, respectively. Intuitively, this is
+   loads (e.g., SIKE and some of the mixed workloads below),                                                                                   because the cryptographic workloads tend to oscillate among
+   we observe that Goldilocks converges to a p∗ that is lower                                                                                  only a few adjacent P-states during unmitigated throttling,
+   than base frequency. For example, on the Intel Xeon CPU                                                                                     and the p∗ identified by Goldilocks typically corresponds
+   Max 9462, p∗SIKE = 2.4 GHz, which is below that processor’s                                                                                 to the lowest P-state seen in the unmitigated trace. As
+   base frequency of 2.7 GHz. This demonstrates that fixing                                                                                    a result, Goldilocks runs near the maximum sustainable
+   the core frequency to base frequency does not guarantee                                                                                     frequency rather than imposing an overly conservative cap.
+   security: even when the highest allowed P-state is set to the                                                                               Moreover, in cases where the workload never throttles even
+   base frequency, throttling can still occur and leak (in this                                                                                without mitigation (for example, AES on the Intel server
+   case via the uncore). We did not observe analogous behavior                                                                                 machine), Goldilocks imposes zero runtime overhead, since
+   on our AMD machines with our current instrumentation.                                                                                       no frequency restriction is needed to prevent throttling.
+                                                                                                                                                   In the Goldilocks cold configuration, the runtime over-
+   8.1.2. Cryptographic workloads. We now evaluate the                                                                                         head is generally higher. Here, the system briefly runs at
+   runtime and energy overheads of Goldilocks on crypto-                                                                                       higher frequencies, triggers throttling, and then spends 4
+   graphic workloads. We compare six different configurations:                                                                                 seconds per epoch at fmin (for the cooldown period). This
+     1) Unmitigated cold: unmitigated; previously idle.                                                                                        effect is especially pronounced on AMD machines across all
+     2) Unmitigated warm: unmitigated; the same workload                                                                                       workloads due to their finer-grained P-state transitions. That
+        has already warmed up the machine, causing throttling.                                                                                 said, this early-phase behavior only matters for short work-
+     3) Goldilocks cold: Goldilocks with linear policy; before                                                                                 loads; for longer-running workloads, the amortized overhead
+        convergence; previously idle.                                                                                                          approaches that of the Goldilocks warm configuration.
+
+
+                                                                                                                                  10
+ TABLE 2. AVERAGE RUNTIME AND ENERGY OVERHEADS FOR CRYPTOGRAPHIC WORKLOADS ACROSS PROCESSORS AND CONFIGURATIONS . A LL
+   NUMBERS ARE RELATIVE TO THE UNMITIGATED COLD CONFIGURATION FOR THE CORRESPONDING MACHINE AND WORKLOAD . OVERALL ,
+      G OLDILOCKS WARM STAYS CLOSE TO THE UNMITIGATED BASELINE WHILE OUTPERFORMING THE FIXED - FREQUENCY BASELINES .
+
+                                           SIKE             Classic McEliece             ECDSA                RSA-2048              AES-256
+ Processor     Configuration
+                                  Runtime      Energy     Runtime     Energy       Runtime     Energy    Runtime     Energy    Runtime     Energy
+                                  Overhead    Overhead    Overhead   Overhead      Overhead   Overhead   Overhead   Overhead   Overhead   Overhead
+               Unmitigated Cold      -               -       -            -           -             -       -           -         -           -
+               Unmitigated Warm     +1%            -1%      +1%         -2%          +1%          -1%      +2%        -1%        +2%       +1%
+ Intel Core    Goldilocks Cold     +12%            0%      +16%          0%         +11%          -1%     +16%       +1%        +12%        -1%
+  i9-9900      Goldilocks Warm      +3%           -10%      +3%         -7%          +2%          -5%      +4%        -5%        +4%        -4%
+               Base Frequency      +28%           -30%     +20%        -23%         +25%         -28%     +24%       -26%       +45%       -34%
+               Min. Frequency      +398%          -59%     +370%       -58%         +385%        -62%     +381%      -60%       +397%      -68%
+               Unmitigated Cold      -              -         -           -           -           -         -          -           -          -
+               Unmitigated Warm     +1%            +1%      +1%        +5%           0%          0%        0%         0%         +1%        +1%
+  Intel Xeon   Goldilocks Cold     +14%            +6%      +7%        +2%          +13%        -1%       +22%       +8%         +1%        -2%
+ Gold 6548Y+   Goldilocks Warm      +4%            +6%       0%         -3%          +4%        -2%        +5%       +7%          0%        +1%
+               Base Frequency      +26%           +10%      +3%         -1%         +25%       +2%         +9%       +10%       +59%       +26%
+               Min. Frequency      +295%          +105%    +209%       +64%         +293%      +92%       +244%      +84%       +478%      +241%
+               Unmitigated Cold      -               -       -            -           -             -        -          -         -           -
+               Unmitigated Warm     +1%            -1%      +1%         -2%          +1%          -3%       0%       +1%         0%         -2%
+ AMD Ryzen     Goldilocks Cold     +22%            -1%     +49%         -5%         +25%         +1%      +58%        -2%        +2%        -1%
+  7 8700G      Goldilocks Warm      +3%           -12%      +2%         -7%          +2%         -11%      +3%       -11%        +1%        -6%
+               Base Frequency      +14%           -37%     +10%        -29%         +14%         -36%      +7%       -20%       +19%       -41%
+               Min. Frequency      +771%           -4%     +744%        -9%         +774%         -4%     +722%       -9%       +815%      +58%
+               Unmitigated Cold       -              -        -          -             -           -        -            -        -          -
+               Unmitigated Warm      0%             0%       0%         0%            0%          0%       0%          0%        +1%        +1%
+ AMD EPYC      Goldilocks Cold     +38%            +7%      +1%        +1%          +35%        +3%       +32%        +7%        +2%        +1%
+   7763        Goldilocks Warm      +6%            +2%       0%        +1%           +3%         -2%       +6%         -1%       +1%        +1%
+               Base Frequency      +25%            -11%    +18%        -17%         +21%        -11%      +26%        -11%      +31%        +4%
+               Min. Frequency      +673%          +152%    +388%       +96%         +652%      +125%      +680%      +135%      +639%      +252%
+
+
+
+Energy overhead. In terms of energy overhead, we ob-                           half runs one SPECrate benchmark per logical core. We use
+serve that Goldilocks (both warm and cold) can sometimes                       the same SIKE workload size as in Section 8.1.2, resulting
+improve energy efficiency relative to the unmitigated base-                    in a similar 150-second execution time (for SIKE) in the
+line. On client-class machines, Goldilocks warm achieves                       unmitigated configuration across all machines. We test each
+an average 7.3% reduction in total energy consumption,                         SPECrate benchmark individually using the reference input
+with reductions ranging from 4-12%. This occurs because                        size, producing 23 scenarios where SIKE runs alongside
+the lower power consumption at the reduced frequency                           a different background workload. This setup reflects noisy
+more than compensates for the slightly longer runtime. On                      system conditions where cryptographic operations execute
+server-class machines, the picture is more mixed: Goldilocks                   concurrently with processes that vary in power consumption.
+warm introduces an average energy overhead of 0.7%, with                       The different thread counts between SIKE and SPECrate are
+some workloads seeing modest savings and others modest                         due to SPECrate’s substantial memory requirements, which
+overhead. In fact, in our experiments, minimum frequency                       limit how many SPEC copies can run at once.
+consistently consumes the most energy on server machines.                          We focus on the following configurations: unmitigated
+This reflects differences in processor design: server proces-                  cold, Goldilocks cold, Goldilocks warm, and base frequency.
+sors are optimized for energy efficiency, so the energy cost                   For all Goldilocks configurations, we use the linear static
+of running longer at a reduced frequency may outweigh any                      policy. Based on Section 8.1.2, we exclude unmitigated
+power savings. Client machines, which typically prioritize                     warm because it performs similarly to unmitigated cold,
+performance, on average, save energy when running slower.                      with at most a 1% runtime overhead. We also exclude
+                                                                               the minimum frequency configuration because its substan-
+                                                                               tial overhead is impractical despite guaranteeing security.
+8.1.3. Mixed workloads. Having evaluated cryptographic
+                                                                               Runtime and energy consumption values are measured by
+workloads in isolation, we now measure the overhead of
+                                                                               running SIKE for a fixed number of iterations, while SPEC
+Goldilocks for cryptographic workloads running simultane-
+                                                                               executes on other cores. The SPEC workload is terminated
+ously with other workloads. Specifically, we measure the
+                                                                               once SIKE completes. Overheads are computed for each of
+performance of SIKE under Goldilocks while workloads
+                                                                               the 23 SIKE+SPECrate mixes relative to the unmitigated
+from the SPEC benchmark suite execute in the background.
+                                                                               cold baseline and then averaged across all mixes.
+We chose SIKE as our representative cryptographic work-
+load because it is vulnerable to Hertzbleed and is compute-
+intensive like other cryptosystems. The machine’s physical                     Runtime and energy overheads. Across all machines,
+cores are split evenly: one half runs SIKE decapsulation                       Goldilocks warm incurs higher overhead on SIKE in the
+with 2.5× the logical core count in threads, and the other                     presence of background workloads than when SIKE runs in
+
+
+                                                                       11
+ TABLE 3. AVERAGE RUNTIME AND ENERGY OVERHEADS FOR MIXED              TABLE 4. OVERHEADS FOR CHANGING WORKLOADS ( LONG - RUNNING
+    WORKLOADS (SIKE CO - RUNNING WITH SPEC RATE ) ACROSS                SIKE WITH A TRANSIENT SPEC RATE BACKGROUND WORKLOAD )
+PROCESSORS AND CONFIGURATIONS . A LL NUMBERS ARE RELATIVE TO            ACROSS PROCESSORS AND CONFIGURATIONS . A LL NUMBERS ARE
+THE UNMITIGATED COLD CONFIGURATION FOR THE CORRESPONDING                RELATIVE TO THE UNMITIGATED COLD CONFIGURATION FOR THE
+  MACHINE . OVERALL , G OLDILOCKS WARM REMAINS FASTER THAN             CORRESPONDING MACHINE . A DAPTIVE REVISIT PATTERNS REDUCE
+FIXED - FREQUENCY BASELINES BUT INCURS HIGHER OVERHEAD THAN           RUNTIME OVERHEAD RELATIVE TO A STATIC POLICY, AT THE COST OF
+                 WHEN SIKE RUNS IN ISOLATION .                                       ADDITIONAL EPOCH TRANSITIONS .
+
+
+                                        Runtime     Energy                             Goldilocks             Runtime     Energy    Epoch
+       Processor     Configuration      Overhead   Overhead              Processor      Policy                Overhead   Overhead   Count
+                     Unmitigated Cold      -           -                               Unmitigated               -           -        -
+       Intel Core    Goldilocks Cold     +13%        -9%                 Intel Core    Static                   +5%       -10%        9
+        i9-9900      Goldilocks Warm     +9%        -23%                  i9-9900      Adapt. (30min, +1)       +1%        -1%       45
+                     Base Frequency      +25%       -34%                               Adapt. (3h, +1)          +3%        -6%       14
+                                                                                       Adapt. (3h, restore)     +2%        -5%       15
+                     Unmitigated Cold      -           -
+        Intel Xeon   Goldilocks Cold     +24%       +11%                               Unmitigated               -          -         -
+       Gold 6548Y+   Goldilocks Warm     +15%       +6%                   Intel Xeon   Static                  +16%        +5%        9
+                     Base Frequency      +22%        -6%                 Gold 6548Y+   Adapt. (30min, +1)      +8%         +5%       45
+                                                                                       Adapt. (3h, +1)         +10%        +4%       13
+                     Unmitigated Cold      -           -                               Adapt. (3h, restore)    +9%         +5%       14
+       AMD Ryzen     Goldilocks Cold     +30%        -2%
+        7 8700G      Goldilocks Warm     +3%        -12%                               Unmitigated               -           -        -
+                     Base Frequency      +13%       -32%                 AMD Ryzen     Static                   +7%       -23%       29
+                                                                          7 8700G      Adapt. (30min, +1)       +1%        -2%       51
+                     Unmitigated Cold      -           -                               Adapt. (3h, +1)          +6%       -20%       32
+       AMD EPYC      Goldilocks Cold     +40%        +8%                               Adapt. (3h, restore)     +1%        -2%       35
+         7763        Goldilocks Warm     +9%         +5%
+                     Base Frequency      +22%        -6%                               Unmitigated               -           -        -
+                                                                         AMD EPYC      Static                  +10%        -5%       24
+                                                                           7763        Adapt. (30min, +1)      +3%         -1%       52
+                                                                                       Adapt. (3h, +1)         +9%         -5%       26
+isolation. For example, relative to the unmitigated cold base-                         Adapt. (3h, restore)    +3%         -1%       29
+
+line, SIKE experiences an average overhead of 9.01% under
+Goldilocks warm with SPEC running in the background
+(Table 3), compared to 4.5% when running alone (Table 2).             can temporarily reduce available power headroom, causing
+Under mixed workloads, Goldilocks warm continues to pro-              Goldilocks to converge to a lower P-state and remain “stuck”
+vide a performance improvement over the base frequency                below the frequency the cryptographic workload could sus-
+configuration; however, this improvement is smaller than              tain in isolation after the background workload ends. In this
+when SIKE runs in isolation, resulting in an average 11.69            setting, we also evaluate the performance-security trade-off
+percentage point difference across all machines. This is              introduced by adaptive policies that recover performance by
+likely due to the increased variability in power consumption          revisiting P-states that previously caused throttling.
+introduced by SPEC. Without a background workload, the                    We run SIKE with 5× the logical core count in threads
+lowest P-state observed in the unmitigated SIKE execution             and choose the workload size so that it takes approximately
+is close to the average P-state, reflecting SIKE’s uniform            20 hours to complete in the unmitigated configuration. After
+power consumption. With SPEC, the lowest P-state observed             the initial 10 minutes, we launch a SPECrate benchmark
+can be much lower than the average P-state because SPEC               with half the logical core count copies, unpinned, and let it
+exhibits more variable power consumption than SIKE. Ac-               run to completion. For each machine, we select a SPECrate
+cordingly, Goldilocks must choose a p∗ that avoids throttling         benchmark that forces Goldilocks to converge to a lower
+even during peak background activity (and on the Xeon Gold            p∗ than what SIKE could sustain in isolation. We measure
+6548Y+, this includes avoiding uncore-frequency throttling;           SIKE’s runtime and energy overheads, as well as the number
+see the note in Section 8.1.1), resulting in higher overhead.         of additional epoch transitions induced by adaptive revisits.
+    Similarly, Table 3 shows Goldilocks cold incurs higher                We evaluate Goldilocks cold under a static linear policy
+overhead under mixed workloads (26.75% on average) than               (no revisits) and the adaptive policies described in Section 7.
+under isolated workloads due to the increased time spent at           For the (3h, restore) policy, each revisit restores the upper
+fmin during cooldown. Energy efficiency follows the same              bound to a value recorded from an isolated SIKE run (before
+trend as in the prior section: Goldilocks warm achieves               launching the transient workload). All configurations start
+17.2% average savings on client machines but incurs 5.5%              from a previously idle state and apply a linear static policy at
+overhead on server machines relative to unmitigated cold.             epoch transitions that are not induced by revisits. The results
+                                                                      in this section are normalized to an unmitigated baseline
+8.1.4. Changing workloads. The previous sections eval-                running the same 20h SIKE + transient SPECrate workloads.
+uated Goldilocks under stable conditions with a constant
+workload. We now consider a changing-headroom scenario                Performance recovery vs. additional epoch transitions.
+in which a transient, power-hungry workload starts and                Table 4 shows that adaptive policies recover performance
+completes in the background during the execution of a long-           relative to a static policy after the transient workload ends,
+running cryptographic workload. This transient workload               at the cost of additional epoch transitions induced by revisits.
+
+
+                                                                 12
+                 1.0                                                                                                                                                  1.0
+                        High Power                                                              3.8090                                                                                                         High power
+
+
+
+
+                                                                      Average Frequency (GHz)
+                        Low Power                                                                                                                                     0.8                                      Low power
+                 0.8                                                                            3.8075
+                                                                                                3.8060
+
+
+
+
+                                                                                                                                                        Probability
+                                                                                                                                                                      0.6
+  Probability
+
+
+
+                 0.6
+                                                                                                3.8045
+                 0.4                                                                                                                                                  0.4
+                                                                                                3.8030
+                 0.2                                                                            3.8015                                                                0.2
+                 0.0                                                                            3.8000                                                                0.0
+                            3.8                        3.9                                                   0      5          10          15      20                             3.6       3.7         3.8       3.9
+                                     Frequency (GHz)                                                              Number of Leading 0s in Nonce                                             Frequency (GHz)
+                       (a) SIKE without Goldilocks                                                       (b) ECDSA without Goldilocks                                    (c) Classic McEliece without Goldilocks
+
+                 1.0                                                                                                                                                     1.0
+                                                         High Power                                 3.8090                                                                                                     High power
+
+
+
+
+                                                                          Average Frequency (GHz)
+                                                         Low Power                                                                                                       0.8                                   Low power
+                 0.8                                                                                3.8075
+                                                                                                    3.8060
+
+
+
+
+                                                                                                                                                           Probability
+                                                                                                                                                                         0.6
+   Probability
+
+
+
+
+                 0.6
+                                                                                                    3.8045
+                 0.4                                                                                                                                                     0.4
+                                                                                                    3.8030
+                 0.2                                                                                3.8015                                                               0.2
+                 0.0                                                                                3.8000                                                               0.0
+                            3.8                        3.9                                                   0       5          10          15     20                              3.6       3.7         3.8       3.9
+                                     Frequency (GHz)                                                               Number of Leading 0s in Nonce                                             Frequency (GHz)
+                        (d) SIKE with Goldilocks                                                             (e) ECDSA with Goldilocks                                         (f) Classic McEliece with Goldilocks
+
+Figure 6. Frequency distributions observed while reproducing published proof-of-concept attacks against SIKE, ECDSA, and Classic McEliece on our
+Intel Core i9-9900. Without Goldilocks (Figures 6a-6c), CPU frequency is correlated with the secret (e.g., the number of leading zeros in the ECDSA
+nonce). With Goldilocks cold (Figures 6d-6f), the distributions do not exhibit a secret-dependent separation in our experiments.
+
+
+     Across all machines, among adaptive policies varying                                                                      ducing previously published attacks. We focus on the proof-
+only in revisit interval, shorter intervals yield lower over-                                                                  of-concept attacks against SIKE, Classic McEliece, and
+head: the (30min, +1) policy averages 3.39% runtime over-                                                                      ECDSA from prior work [1], [3], modeling a local adversary
+head, while the (3h, +1) policy averages 7.15% relative to                                                                     who can observe the current CPU frequency every 1 ms (i.e.,
+the unmitigated baseline. These are 5.14 and 2.66 percentage                                                                   once per time quantum on our processors). We refer to the
+points lower than the static policy, respectively. However,                                                                    original papers for details on the cryptanalysis.
+this comes at the cost of additional epoch transitions: when
+averaged across the four machines, the (30min, +1) and (3h,                                                                    Attack setup. We consider the following three config-
++1) policies incur 31 and 4 more epoch transitions, respec-                                                                    urations: unmitigated warm, Goldilocks cold (with the
+tively, than the static policy, which performs no revisits.                                                                    linear static policy), and Goldilocks warm. Unmitigated
+     The impact of revisit intervals differs between Intel and                                                                 warm demonstrates the workload’s baseline vulnerability.
+AMD processors due to AMD’s smaller P-state step size (25                                                                      Goldilocks cold and warm evaluate how well Goldilocks
+MHz vs. 100 MHz on Intel), even though the gap between                                                                         mitigates the attacks before and after convergence to p∗ .
+p∗SIKE and the lowest P-state scheduled by Goldilocks is                                                                           Each attack follows the setup of its original work. For
+similar on both platforms. AMD processors benefit more                                                                         SIKE, we adopt the Cloudflare CIRCL attack setup [1].
+from shorter revisit intervals, achieving a larger reduction in                                                                We spawn 300 concurrent threads that continuously issue
+runtime overhead (5.68 vs. 1.85 percentage points on Intel)                                                                    decapsulation requests that induce key bit-dependent power
+when moving from the (3h, +1) to the (30min, +1) policy.                                                                       consumption for 200 seconds. We repeat this for 10 ran-
+     The choice of which higher P-state to revisit also affects                                                                domly generated keys, attacking 4 of the 378 key bits. For
+the performance-security trade-off. With the same 3-hour                                                                       Classic McEliece, we use the round-4 NIST submission and
+revisit interval, the (3h, restore) policy reduces average                                                                     exploit the decoding-failure vulnerability described in prior
+runtime overhead to 4.02%, improving over (3h, +1) by                                                                          work [3], which causes secret-dependent power consump-
+3.13 percentage points while introducing a similar num-                                                                        tion. We run the decapsulation routine on all cores for 100
+ber of additional epoch transitions. Compared to (30min,                                                                       seconds for each of the 9 input ciphertexts. For ECDSA,
++1), (3h, restore) achieves comparable runtime overhead                                                                        we reproduce the BearSSL attack where power consumption
+with substantially fewer additional epoch transitions. These                                                                   varies with the number of leading zero bits in the nonce [3].
+results show that “restore”-style revisits can improve the                                                                     We execute repeated signing requests on all cores for 120
+performance-security trade-off by recovering performance                                                                       seconds and, for each configuration, test multiple nonces
+more quickly without increasing the frequency of revisits.                                                                     with the same number of leading zeros. In all experiments,
+                                                                                                                               we sample the CPU frequency every 1 ms. For each target,
+8.2. Security evaluation                                                                                                       we run Goldilocks continuously for the entire experiment:
+                                                                                                                               the Goldilocks cold configuration starts unconverged only at
+   We now evaluate the security of Goldilocks against                                                                          the beginning of that target’s experiment; after it converges
+Hertzbleed-vulnerable cryptographic workloads by repro-                                                                        to p∗ , all subsequent invocations execute in the warm state.
+
+
+                                                                                                                          13
+Attack results. In the unmitigated warm configuration,                  showing that, for any fixed window length tk , the number of
+the published proof-of-concept attacks succeed (Figures 6a-             distinct average-frequency observations is at most the num-
+6c), confirming that these workloads exhibit an exploitable             ber of distinct P-state sequences of length tk , and the same
+secret-dependent CPU frequency signal under our setup.                  holds when the observations are end-to-end response times.
+     In the Goldilocks cold configuration, throttling-induced           Thus, any adversary that infers frequency only through
+frequency variations occur during the convergence phase,                coarse-grained measurements or remote timings can leak no
+before Goldilocks reaches p∗ . However, in our experiments,             more information than the worst-case adversary we analyze.
+these variations are too short: convergence always completes
+within 30 epoch transitions, and the cumulative throttling              Beyond core P-states. Although we present Goldilocks in
+time is never greater than 150 ms (in the worst case,                   terms of CPU core P-states, the underlying analysis should
+observed on our AMD EPYC 7763 processor). As a re-                      apply broadly to settings where power management mech-
+sult, the published proof-of-concept attacks fail to recover            anisms produce an observable trace and the defender can
+meaningful secret information (e.g., see Figures 6d-6f for              restrict which traces are realizable. Our evaluation touches
+the results on our i9-9900 processor). That said, we do not             one such case: on some Intel server processors, throttling
+claim that Goldilocks cold eliminates leakage entirely: an              is sometimes manifested through changes in the uncore
+optimal adversary could, in principle, attempt to exploit this          frequency domain, and Goldilocks still converges to a core
+finite number of epoch transitions to leak secret information.          P-state that avoids secret-dependent throttling behavior. Fu-
+Section 6 provides a conservative worst-case bound on what              ture work could extend Goldilocks to also control uncore
+can be inferred from the resulting P-state sequences.                   frequency, potentially improving performance on such pro-
+     In the Goldilocks warm configuration, the proof-of-                cessors. More generally, “P-state” in our analysis can be
+concept attacks also fail. Empirically, the attacker observes           interpreted as a vector of power management decisions, not
+no secret-dependent frequency variations in the warm state.             just a scalar CPU frequency. For example, mechanisms that
+That is, once Goldilocks has converged to p∗ , the observed             schedule work across cores based on power consumption [5]
+P-state sequence remains constant in our experiments. In                can leak information via which cores are active in addition
+summary, in our experiments Goldilocks removes the secret-              to their frequencies. Extending Goldilocks to treat the com-
+dependent frequency signal exploited by these published                 bination of per-core frequency and core-activity patterns as
+Hertzbleed proof-of-concept attacks.                                    the state space would expand the policy design space while
+                                                                        preserving the same style of leakage accounting.
+Implications for adaptive policies. Adaptive policies war-
+rant separate discussion because revisits can induce ad-                Performance degradation attacks. Goldilocks bounds
+ditional epoch transitions beyond those needed for con-                 leakage under an adversary who can observe all P-states
+vergence, and over long executions, the number of such                  the CPU runs at during the victim’s execution (Section 3).
+transitions may be unbounded. Specifically, whenever a P-               If co-located with the victim, such an adversary may also be
+state schedule includes a revisit above the current upper               able to influence the system’s power consumption by run-
+bound, the victim’s power consumption can again influence               ning workloads in parallel with the victim. This may force
+whether throttling occurs during that revisit. In practice, this        Goldilocks to adopt more conservative P-state schedules and
+means adaptive policies should use revisit patterns that are            remain “stuck” at low P-states for the remainder of the vic-
+sufficiently sparse on the timescale of the expected attack             tim’s execution (or until a revisit), degrading performance.
+horizon, so that only a few additional epoch transitions                That said, an attacker who can run arbitrary concurrent code
+(and thus leakage) arise. We discuss concrete configuration             can degrade a victim’s performance even without any help
+guidance for adaptive policies in Section 9.                            from Goldilocks, for example via resource contention or
+                                                                        scheduler behaviors [5], [47]–[49]. Thus, while mitigating
+9. Discussion                                                           performance degradation attacks is an important problem,
+                                                                        addressing it is orthogonal to the aims of this work.
+Adversary observability. Our leakage analysis assumes
+a worst-case adversary who can observe the CPU P-state                  Responsiveness under changing conditions. Goldilocks
+at every time quantum during the victim’s execution. In                 works best when the victim runs under relatively stable
+practice, attackers often have weaker observability: they may           power headroom, in which case it can converge to a “just
+only see coarse-grained frequency information (e.g., average            right” P-state that avoids throttling while preserving per-
+frequency over a time window) or end-to-end response                    formance. In some deployments, however, available power
+times from remote requests. From an information-theoretic               headroom may change over time (e.g., due to ambient
+perspective, such coarsening of observations can only reduce            conditions or co-scheduled workloads), and p∗ may increase
+the channel capacity. Intuitively, mapping a length-t P-state           or decrease accordingly. A key limitation of Goldilocks is
+sequence to a smaller set of aggregate statistics (such as              responsiveness to such changes. As Section 8.1.4 shows,
+average frequency over tk time quanta) merges multiple                  in these cases, static policies can leave performance on the
+distinct P-state sequences into the same observed value                 table after converging to a conservative p∗ , whereas adaptive
+and therefore cannot increase the number of distinguishable             policies can recover performance by revisiting higher P-
+outcomes. In Appendix A, we formalize this intuition by                 states. This recovery induces an inherent trade-off: making
+
+
+                                                                   14
+revisits frequent improves responsiveness but also creates                          can be deployed alongside these techniques, with its leakage
+more opportunities for leakage, whereas making revisits                             bounds interpreted as applying to a channel whose per-
+sparse limits leakage but reduces responsiveness.                                   sample leakage has already been reduced. In this way,
+     One interesting direction for improving responsive-                            Goldilocks can serve as a conservative upper bound on leak-
+ness under changing headroom may be to allow secret-                                age, on top of which defenders can layer more specialized
+independent system signals to influence P-state choices                             mitigations to meet application-specific goals.
+within an epoch. For example, Goldilocks could conserva-
+tively lower P-states when resource-intensive background                            10. Related work
+workloads start and restore them when those workloads
+end, aiming to avoid throttling altogether. Realizing this                              This work builds on a rich line of research that uses
+extension would require new monitoring mechanisms and                               quantitative information flow to model and bound leakage
+additional analysis beyond Section 6, but it could substan-                         through side channels [29]–[34]. In this framework, a side
+tially improve responsiveness in dynamic environments.                              channel is modeled as a channel from secrets to observa-
+                                                                                    tions, and information-theoretic notions (such as Shannon
+Choosing the policy. Deploying Goldilocks requires choos-                           entropy) are used to derive worst-case leakage bounds and
+ing a policy that governs P-state schedules. In Section 8,                          to guide the design of mitigations. These ideas have been
+we evaluate a few representative choices (both static and                           applied to timing channels [32]–[34] and microarchitectural
+adaptive). However, more aggressive adaptive policies (with                         side channels [30], [31]. Closest in spirit to our work are
+more frequent revisits) are also possible. One practical way                        approaches that enforce quantitative bounds by monitoring
+to configure such policies is to start from a time win-                             executions and dynamically shaping observable behavior,
+dow T that reflects the attack duration the operator cares                          such as Askarov et al.’s predictive mitigation of timing
+to defend against and then choose policy parameters so                              channels [32]. Goldilocks applies this quantitative perspec-
+that the maximum number of epoch transitions within T                               tive to a different kind of channel: the Hertzbleed side
+stays below what known Hertzbleed receivers (against the                            channel induced by CPU throttling. Instead of padding time
+target cryptosystem) require under comparable conditions.                           directly, Goldilocks monitors throttling, restricts which P-
+For example, consider a SIKE-like victim where a key bit-                           state sequences can arise, and uses an information-theoretic
+dependent power difference could shift the highest non-                             model of those sequences to derive an O(N log t) worst-case
+throttling P-state by a single step (cf. Figure 6a). In an                          leakage bound. To our knowledge, this is the first system that
+idealized model, it may be possible to construct a receiver                         combines a practical, OS-level mitigation for Hertzbleed-
+that leaks (in expectation) 2 key bits per revisit by probing                       style attacks with a formal, asymptotic leakage guarantee.
+key bits one at a time and observing whether throttling (and
+the associated epoch transition) occurs again.13 Thus, an                           11. Conclusion
+operator who wants to limit how many key bits leak over
+T should allow only a correspondingly small number of                                   In this paper, we modeled Hertzbleed as an information-
+revisits within T . Note that this guidance complements Sec-                        theoretic channel and introduced Goldilocks, a framework
+tion 6: the leakage bounds we derive there are cryptosystem-                        that lets defenders constrain how much information the
+and receiver-agnostic, while this framing lets operators tune                       channel can carry. We demonstrated that Goldilocks can
+policies using known receivers for a specific cryptosystem.                         be implemented using existing processor interfaces without
+                                                                                    changes to application software, provides formal leakage
+Composability with other mitigations. Goldilocks pro-                               bounds, and keeps performance close to an unmitigated
+vides an information-theoretic upper bound on the amount                            system. The net result is a practical Hertzbleed mitigation
+of information that Hertzbleed can leak through frequency                           that substantially improves on prior approaches.
+throttling as a function of execution time and policy pa-
+rameters. This makes it complementary to other mitiga-                              Acknowledgment
+tions. For example, hardware vendors have recommended
+                                                                                        We thank the reviewers for their helpful feedback. We
+frequent key refreshes as a way to limit long-term leakage
+                                                                                    also thank the authors of the original Hertzbleed paper [1]
+of cryptographic keys via Hertzbleed [8], [9]. Given a target
+                                                                                    for many helpful conversations and Timothy Sherwood for
+leakage budget L∗ and machine-specific parameters, our
+                                                                                    his insightful questions about Hertzbleed that helped spark
+analysis can inform how often keys must be refreshed so that
+                                                                                    this work. This work was supported by ARL grant W911NF-
+the maximum leakage per key stays below L∗ . Similarly,
+                                                                                    25-1-0179, a CyLab Seed grant, a Pennsylvania Infrastruc-
+masking and other implementation-level countermeasures
+                                                                                    ture Technology Alliance grant, a Korea Foundation for
+reduce the amount of secret-dependent power variation per
+                                                                                    Advanced Studies fellowship, and NSF grant 2150217.
+operation, and rate-limiting mechanisms reduce the number
+of observations available to a remote attacker. Goldilocks
+                                                                                    References
+   13. If each tested bit independently triggers throttling with probability
+1/2 and the revisit ends at the first such bit (because throttling triggers         [1]   Y. Wang, R. Paccagnella, E. He, H. Shacham, C. W. Fletcher, and
+an epoch transition), then the expected number of tested bits per revisit                 D. Kohlbrenner, “Hertzbleed: Turning power side-channel attacks into
+follows a geometric distribution with mean 2.                                             timing attacks on x86,” in USENIX Security, 2022.
+
+
+
+                                                                               15
+[2]   C. Liu, A. Chakraborty, N. Chawla, and N. Roggel, “Frequency                  [25] S. Mangard, E. Oswald, and T. Popp, Power Analysis Attacks: Re-
+      throttling side-channel attack,” in CCS, 2022.                                     vealing the Secrets of Smart Cards. Springer Science & Business
+                                                                                         Media, 2008, vol. 31.
+[3]   Y. Wang, R. Paccagnella, A. Wandke, Z. Gang, G. Garrett-Grossman,
+      C. W. Fletcher, D. Kohlbrenner, and H. Shacham, “DVFS frequently              [26] L. Wu and S. Picek, “Remove some noise: On pre-processing of
+      leaks secrets: Hertzbleed attacks beyond SIKE, cryptography, and                   side-channel measurements with autoencoders,” TCHES, 2020.
+      CPU-only data,” in S&P, 2023.                                                 [27] M. Randolph and W. Diehl, “Power side-channel attack analysis: A
+[4]   H. Taneja, J. Kim, J. J. Xu, S. van Schaik, D. Genkin, and Y. Yarom,               review of 20 years of study for the layman,” Cryptography, vol. 4,
+      “Hot pixels: Frequency, power, and temperature attacks on GPUs and                 no. 2, 2020.
+      ARM SoCs,” in USENIX Security, 2023.                                          [28] O. Bronchain and F.-X. Standaert, “Side-channel countermeasures’
+[5]   I. Chun, I. Siu, and R. Paccagnella, “Scheduled disclosure: Turning                dissection and the limits of closed source security evaluations,”
+      power into timing without frequency scaling,” in S&P, 2025.                        TCHES, 2020.
+[6]   T. Yu, C. Cheng, Z. Yang, Y. Wang, Y. Pan, and J. Weng, “Hints from           [29] M. Backes, B. Köpf, and A. Rybalchenko, “Automatic discovery and
+      hertz: Dynamic frequency scaling side-channel analysis of number                   quantification of information leaks,” in S&P, 2009.
+      theoretic transform in lattice-based KEMs,” CHES, vol. 2024, 2024.            [30] Y. Yuan, Z. Liu, and S. Wang, “CacheQL: Quantifying and local-
+[7]   Intel, “INTEL-SA-00698,” https://www.intel.com/content/www/us/e                    izing cache Side-Channel vulnerabilities in production software,” in
+      n/security-center/advisory/intel-sa-00698.html, 2022, accessed on                  USENIX Security, 2023.
+      Sep 7, 2025.                                                                  [31] Z. N. Zhao, A. Morrison, C. W. Fletcher, and J. Torrellas, “Untangle:
+[8]   ——, “Frequency throttling side channel software guidance for cryp-                 A principled framework to design low-leakage, high-performance
+      tography implementations,” https://www.intel.com/content/www/us/e                  dynamic partitioning schemes,” in ASPLOS, 2023.
+      n/developer/articles/technical/software-security-guidance/best-practic        [32] A. Askarov, D. Zhang, and A. C. Myers, “Predictive black-box
+      es/frequency-throttling-side-channel-guidance.html, 2022, accessed                 mitigation of timing channels,” in CCS, 2010.
+      on Sep 7, 2025.
+                                                                                    [33] D. Zhang, A. Askarov, and A. C. Myers, “Predictive mitigation of
+[9]   AMD, “Frequency scaling timing power side-channels,” https://www.                  timing channels in interactive systems,” in CCS, 2011.
+      amd.com/en/resources/product-security/bulletin/amd-sb-1038.html,
+      2022, accessed on Sep 7, 2025.                                                [34] B. Köpf and D. Basin, “An information-theoretic model for adaptive
+                                                                                         side-channel attacks,” in CCS, 2007.
+[10] Arm, “Arm CPU security update: Power-management throttling side-
+                                                                                    [35] Intel, Intel 64 and IA-32 Architectures Software Developer’s Manual,
+     channel,” https://developer.arm.com/documentation/110396/1-1,
+                                                                                         August 2025.
+     2022, accessed on Nov 13, 2025.
+                                                                                    [36] AMD, AMD Ryzen Master Overclocking User’s Guide for AMD
+[11] Ampere, “Hertzbleed - bulletin AMP-SB-0005,” https://amperecomp
+                                                                                         Ryzen and Ryzen Threadripper Processors, February 2018.
+     uting.com/products/security-bulletins/hertzbleed, 2022, accessed on
+     Nov 13, 2025.                                                                  [37] R. J. Wysocki, “intel_pstate CPU performance scaling driver,”
+                                                                                         https://docs.kernel.org/admin-guide/pm/intel pstate.html, accessed
+[12] PQC Email List, “HertzBleed : power side channel attacks on SIKE,”
+                                                                                         on Nov 13, 2025.
+     https://groups.google.com/a/list.nist.gov/g/pqc-forum/c/jAj 8Hreqc0,
+     2022, accessed on Nov 13, 2025.                                                [38] H. Rui, “amd-pstate CPU performance scaling driver,” https://do
+                                                                                         cs.kernel.org/admin-guide/pm/amd-pstate.html, accessed on Oct 23,
+[13] D. J. Bernstein, “Timing attacks: Overclocking FAQ,” https://timing                 2025.
+     .attacks.cr.yp.to/overclocking.html, 2022, accessed on Nov 13, 2025.
+                                                                                    [39] Intel, “What is clock speed?” https://www.intel.com/content/www/
+[14] ——, “cr.yp.to: 2023.06.09: Turbo Boost,” https://blog.cr.yp.to/2023                 us/en/gaming/resources/cpu-clock-speed.html, accessed on Oct 23,
+     0609-turboboost.html, 2023, accessed on Nov 13, 2025.                               2025.
+[15] S. Mangard, N. Pramstaller, and E. Oswald, “Successfully attacking             [40] R. J. Wysocki, “Cpu performance scaling,” https://docs.kernel.org/ad
+     masked AES hardware implementations,” in CHES, 2005.                                min-guide/pm/cpufreq.html, accessed on Oct 23, 2025.
+[16] S. Bauer, “Attacking exponent blinding in RSA without CRT,” in                 [41] A. Kogler, J. Juffinger, L. Giner, L. Gerlach, M. Schwarzl,
+     COSADE, 2012.                                                                       M. Schwarz, D. Gruss, and S. Mangard, “Collide+Power: Leaking in-
+[17] W. Schindler and A. Wiemers, “Power attacks in the presence of                      accessible data with software-based power side channels,” in USENIX
+     exponent blinding,” J. Cryptogr. Eng., vol. 4, no. 4, 2014.                         Security, 2023.
+[18] J. Balasch, B. Gierlichs, V. Grosso, O. Reparaz, and F.-X. Standaert,          [42] M. Kalmbach, M. Gottschlag, T. Schmidt, and F. Bellosa, “TurboCC:
+     “On the cost of lazy engineering for masked software implementa-                    A practical frequency-based covert channel with Intel Turbo Boost,”
+     tions,” in CARDIS, 2014.                                                            2020, preprint, arXiv:2007.07046 [cs.CR].
+[19] W. Schindler and A. Wiemers, “Generic power attacks on RSA with                [43] “Hardware-feedback interface for scheduling on intel hardware,” http
+     CRT and exponent blinding: new results,” J. Cryptogr. Eng., vol. 7,                 s://docs.kernel.org/arch/x86/intel-hfi.html, accessed on Oct 23, 2025.
+     no. 4, 2017.                                                                   [44] P. Yuan and M. Limonciello, “Hardware feedback interface for hetero
+[20] K. Papagiannopoulos and N. Veshchikov, “Mind the gap: Towards                       core scheduling on AMD platform,” https://docs.kernel.org/arch/x86
+     secure 1st-order masking in software,” in COSADE, 2017.                             /amd-hfi.html, accessed on Nov 13, 2025.
+
+[21] S. Gao, B. Marshall, D. Page, and E. Oswald, “Share-slicing: Friend            [45] K. Keahey, J. Anderson, Z. Zhen, P. Riteau, P. Ruth, D. Stanzione,
+     or foe?” TCHES, 2020.                                                               M. Cevik, J. Colleran, H. S. Gunawi, C. Hammock, J. Mambretti,
+                                                                                         A. Barnes, F. Halbach, A. Rocha, and J. Stubbs, “Lessons learned
+[22] K. Ngo, E. Dubrova, Q. Guo, and T. Johansson, “A side-channel                       from the Chameleon testbed,” in ATC, 2020.
+     attack on a masked IND-CCA secure saber KEM,” TCHES, 2021.
+                                                                                    [46] D. Duplyakin, R. Ricci, A. Maricq, G. Wong, J. Duerig, E. Eide,
+[23] A. Beckers, L. Wouters, B. Gierlichs, B. Preneel, and I. Verbauwhede,               L. Stoller, M. Hibler, D. Johnson, K. Webb, A. Akella, K. Wang,
+     “Provable secure software masking in the real-world,” in COSADE,                    G. Ricart, L. Landweber, C. Elliott, M. Zink, E. Cecchet, S. Kar, and
+     2022.                                                                               P. Mishra, “The design and operation of CloudLab,” in ATC, 2019.
+[24] E. Barker, “NIST special publication 800-57 part 1 rev. 5, recom-              [47] D. Gullasch, E. Bangerter, and S. Krenn, “Cache games - bringing
+     mendation for key management,” 2020.                                                access-based cache attacks on AES to practice,” in S&P, 2011.
+
+
+
+                                                                               16
+[48] T. Allan, B. B. Brumley, K. Falkner, J. Van de Pol, and Y. Yarom,                                   1.0
+     “Amplifying side channels through performance degradation,” in                                                                                      High Power
+     CCS, 2016.                                                                                          0.8                                             Low Power
+
+
+
+
+                                                                                           Probability
+[49] Y. Zhu, B. Chen, Z. N. Zhao, and C. W. Fletcher, “Controlled preemp-                                0.6
+     tion: Amplifying side-channel attacks from userspace,” in ASPLOS,
+     2025.                                                                                               0.4
+                                                                                                         0.2
+Appendix A.
+                                                                                                         0.0
+Adversary observability                                                                                                 2.1                            2.2
+                                                                                                                              Uncore Frequency (GHz)
+     We now discuss the worst-case information leakage con-                          Figure 7. Uncore frequency observed while reproducing the published
+sidering an attacker who can either measure CPU frequency                            proof-of-concept attack against SIKE (see Section 8.2) on an unmitigated
+at a coarse granularity or use remote timing analysis to infer                       Intel Xeon Gold 6548Y+, demonstrating secret-dependent leakage.
+the CPU frequency. We assume these attackers can measure
+the average frequency of tk time quanta for some tk ∈ Z+ ,
+instead of observing the entire P-state sequence.                                        This shows that an attacker who measures CPU fre-
+     Let f1 , f2 , . . . , f|P | be the possible CPU frequencies                     quency at a coarse granularity leaks information no greater
+corresponding to the |P | P-states. Then, the average fre-                           than an attacker who observes the entire P-state sequence.
+                                                       P|P |                             Next, we consider an attacker who sends n requests and
+quency of a single measurement is a value i=1 xi fi /tk
+                                                                                     measures the response times to infer the CPU frequency
+where xi is a non-negative integer representing the number
+                                                                                     via remote timing analysis. Let t1 , t2 , . . . , tn ∈ Z+ be the
+of  time quanta within tk spent in frequency fi such that
+P|P   |                                                                              response
+                                                                                            Ptimes    in time quanta for each of the n requests,
+   i=1 xi = tk . The number of observable average frequen-                                     n
+cies in tk is limited by the number of different combinations
+                                                                                     where     i=1 i = t. We conservatively assume that the
+                                                                                                   t
+                                                                                     attacker can infer the average frequency within t1 , t2 , . . . , tn
+of x1 , x2 , . . . , x|P | , and thus the number of different observ-                for each request. The worst-case information leakage that an
+                                               +|P |−1
+able average frequencies is at most tk|P
+                                                       
+                                                  |−1
+                                                         .                           attacker using remote timing analysis leaks is bounded by:
+                               |
+    Using the fact that |P i|P
+                           |+i−1 ≥ 1 for any i ∈ Z ,
+                                                    + 14
+                                                         we                                                  n                !
+                                                                                                            Y    ti + |P | − 1
+show that thenumber of observable average frequencies in                                             log                             .
+       +|P |−1
+tk , tk|P      , is no greater than the number of realizable                                                i=1
+                                                                                                                    |P | − 1
+          |−1
+P-state sequences within tk , |P |tk :                                                   Using Equation 6, we compare the worst-case informa-
+        |P |tk              tk
+                        |P | (|P | − 1)!tk !                                         tion leakage from this attacker to that of an attacker who
+      tk +|P |−1
+                 =                                                                  observes the entire P-state sequence for all t time quanta:
+                         (tk + |P | − 1)!
+        |P |−1                                                                                          n                !
+                                   tk                                    (6)                  t
+                                                                                                      Y     ti + |P | − 1
+              |P |tk tk !          Y       i|P |                                      log |P | − log
+     =                           =                 ≥ 1.                                               i=1
+                                                                                                               |P | − 1
+       (tk + |P | − 1) · · · |P | i=1 |P | + i − 1                                                               !                         !
+                                                                                                                        n
+                                                                                                     |P |t            X            |P |ti
+    We first consider an attacker who can measure the                                  = log Qn t +|P |−1 =
+                                                                                                       i
+                                                                                                                          log   ti +|P |−1
+                                                                                                                                           ≥ 0.
+average CPU frequency at a coarse granularity, once every                                                      i=1   |P |−1            i=1               |P |−1
+tk time quanta. In time t = ntk , where the attacker can                                This shows that an attacker who uses remote timing
+collect n samples of the average frequency each tk time                              analysis leaks information no greater than an attacker who
+quanta, the worst-case information leakage is bounded by:                            observes the entire P-state sequence.
+                          n                     t
+             tk + |P | − 1            tk + |P | − 1 tk
+       log
+                |P | − 1
+                              = log
+                                         |P | − 1
+                                                       .                             Appendix B.
+                                                                                     Uncore frequency leakage
+    Using Equation 6, we compare the worst-case informa-
+tion leakage from this attacker to that of an attacker who                               Recall from Section 8.1.1 that on several Intel server
+observes the entire P-state sequence for all t time quanta:                          processors, once the core P-state reaches a certain value,
+                                   t                                               the processor handles further throttling by lowering the
+                      tk + |P | − 1 tk                                               uncore frequency instead of (or before) lowering the core P-
+   log |P |t − log
+                         |P | − 1                                                    state further. Notably, the uncore frequency remains secret-
+                             
+                       t                        tk
+                                                     !                               dependent under Hertzbleed-vulnerable workloads. Figure 7
+                  |P  |             t       |P |                                     illustrates this effect for SIKE on the Intel Xeon Gold
+   = log                t
+                              =      log tk +|P |−1
+                                                     ≥ 0.
+              tk +|P |−1 tk        tk                                                6548Y+ processor: under the unmitigated warm configura-
+                   |P |−1                             |P |−1
+                                                                                     tion, the workload produces a secret-dependent uncore fre-
+  14. i|P | ≥ |P |+i−1 since i|P |−(|P |+i−1) = (|P |−1)(i−1) ≥ 0.                   quency signal. This confirms that uncore frequency provides
+   i|P |
+          ≥ 1 by dividing both sides by |P | + i − 1, since |P | + i − 1 > 0.        an exploitable side channel on these platforms.
+|P |+i−1
+
+
+
+
+                                                                                17
+

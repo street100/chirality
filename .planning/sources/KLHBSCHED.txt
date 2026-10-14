@@ -1,0 +1,1554 @@
+    Scheduled Disclosure: Turning Power Into Timing Without Frequency Scaling
+
+                                    Inwhan Chun, Isabella Siu, Riccardo Paccagnella
+                                                  Carnegie Mellon University
+
+
+Abstract—Power side-channel attacks are seeing a resur-               method—dubbed Hertzbleed—indirectly measures the pro-
+gence of interest in computer security research. An emerg-            cessor’s power consumption by monitoring power-dependent
+ing class of these attacks exploits remote methods to mon-            CPU frequency variations that occur when the processor
+itor power consumption—most notably by observing power-               exceeds power or thermal limits [9], [10], [11], [16].
+dependent CPU frequency variations. However, existing meth-               However, the effectiveness of the Hertzbleed method
+ods have only been demonstrated on (older) x86 CPU archi-             has only been demonstrated on older x86 CPU architec-
+tectures where frequency scaling is the primary—if not only—          tures, where frequency scaling is the primary—if not only—
+mechanism utilized to keep the system within safe operating           mechanism utilized to keep the system within safe power
+conditions. It remains unclear whether remote power side-             and thermal limits. In contrast, many modern x86 processors
+channel attacks are still feasible on modern x86 CPU archi-           use multiple, more sophisticated such mechanisms, where,
+tectures with additional, more sophisticated such mechanisms.         as we show in Section 4.2, frequency scaling is sometimes
+    We demonstrate that not only do remote power-side chan-           only used as a last resort. It remains unclear whether remote
+nel attacks remain feasible on modern x86 CPU architectures,          power side-channel attacks are still feasible on these sys-
+but that they are also more effective and work even in the            tems and whether power-management mechanisms beyond
+absence of frequency side-channel leakage. Our attacks take           frequency scaling introduce new leakage channels.
+advantage of Thread Director, a hardware optimization that
+                                                                          In this paper, we demonstrate that not only do remote
+provides scheduling “hints” to enhance performance and en-
+                                                                      power-side channel attacks remain feasible on modern x86
+                                                                      CPU architectures, but that they are also more effective
+ergy efficiency on modern Intel processors. We demonstrate
+                                                                      and work even in the absence of frequency side-channel
+that these hints depend on the processor’s power consumption,
+                                                                      leakage. Our discovery takes advantage of Thread Director,
+leading to power-dependent scheduling behaviors—such as
+                                                                      a hardware optimization that helps the operating system
+variations in the number of active cores—that can be observed
+                                                                      (OS) schedule threads to the “most appropriate core” (e.g.,
+purely from software and even via remote-timing analysis. We
+                                                                      P-core or E-core) on recent Intel processors [20], [21].
+show the efficacy of our attacks by leaking keys from constant-       We demonstrate that, under certain circumstances, Thread
+time cryptographic code (5× faster than prior attacks on older        Director’s scheduling “hints” depend on the processor’s
+x86 CPUs) and mounting cross-origin pixel stealing attacks.           power consumption. Moreover, these hints result in power-
+                                                                      dependent scheduling behaviors—such as variations in the
+1. Introduction                                                       number of active cores—which can be observed purely from
+                                                                      software and even via remote-timing analysis.
+    Power side-channel attacks are seeing a resurgence of                 We start by reverse engineering, for the first time, the
+interest in computer security research. Traditionally, these          Thread Director optimization on a modern Intel Meteor
+attacks required access to power measurement equipment                Lake processor. First, we find that Thread Director assigns
+(e.g., oscilloscopes) located in physical proximity to the vic-       one of four class IDs to each running thread based on the
+tim device [1], [2], [3], [4], [5]. In the past few years, how-       instruction mix it is running at the granularity of microsec-
+ever, researchers have demonstrated new classes of power              onds. Second, we show that when the processor is power
+side-channel attacks where attackers infer power consump-             constrained and the CPU cores are unable to run above
+tion remotely, without any physical access. These remote              certain frequencies, Thread Director gives idling hints to the
+attacks have been used to leak cryptographic keys [6], [7],           OS, recommending to use a reduced set of cores rather than
+[8], [9], [10], [11], revive pixel stealing attacks [11], [12],       further lowering the CPU frequency. These hints depend on
+fingerprint websites [12], [13], [14], break KASLR [9], [14],         the power consumption of the whole processor, including the
+[15], and mount Meltdown- and MDS-style attacks [16].                 CPU and the integrated GPU. Finally, we find that Thread
+    To date, two methods have been shown to enable re-                Director’s hints depend on the CPU and GPU active states.
+mote power side-channel attacks on x86 CPUs. The first                    We then analyze how the Windows scheduler acts on
+method abuses the Running Average Power Limit (RAPL)                  Thread Director’s hints. First, we show that Windows gives
+interface [7], [8], [13], [15], [16], [17]. This method al-           threads with different class IDs different priorities on the P-
+lows directly measuring the processor’s power consumption             cores. Interestingly, this mechanism deviates from Windows’
+from software but has been mitigated by restricting and               stated goal of treating same-scheduling priority threads as
+adding noise to RAPL measurements [18], [19]. The second              equal [22]. Second, we show that Windows does not sched-
+
+
+                                                                  1
+ule threads on cores with idling hints. This behavior results              schedules threads
+                                                                                               Operating system scheduler
+in the average number of active cores varying depending
+on the processor’s power consumption. Notably, this occurs                                            Class IDs ∈ { 0, 1, 2, 3 }
+                                                                          P0 ··· Pn
+even when the CPU frequency of all active cores is constant
+                                                                                                                 Thread Director table
+and thus independent of power consumption. Moreover, this                 E0 ··· Em
+                                                                                                              Class 0         ···           Class 3
+behavior is observable via remote timing, since differences
+in core usage lead to execution time differences.                        LP0 ··· LPl            P0    Perf Cap       EE Cap   ···   Perf Cap      EE Cap
+
+                                                                                                        ···             ···   ···     ···             ···
+
+
+
+
+                                                                                                ···
+    We demonstrate the security implications of our findings
+                                                                          Processor             LPl   Perf Cap       EE Cap   ···   Perf Cap      EE Cap
+by mounting covert and side-channel attacks. Our covert
+channel attack exploits the observation that a process can
+“game” the Windows scheduler into making different de-                 Figure 1. Thread Director assigns a class ID to each running thread and
+                                                                       provides guidance on the placement of threads to different CPU cores via
+cisions solely as a function of its class ID. For exam-                the Thread Director table. On Meteor Lake, this table has one row for each
+ple, a receiver thread executing scalar instructions may be            CPU core and two columns indicating the performance capabilities (Perf
+scheduled on an E-core when a sender process runs vector               Cap) and energy efficiency capabilities (EE Cap) for each class ID. The
+instructions; however, if the sender runs busy spin loops, the         scheduler can use this information to guide scheduling decisions.
+same receiver thread may instead be scheduled on a P-core.
+We demonstrate that this mechanism can be abused to mount              Disclosure. We disclosed our findings to Intel, Microsoft,
+a reliable covert channel with a channel capacity of up to             and Google in November 2024. Intel assessed the vulner-
+16.62 bits per second. Despite its low channel capacity, this          ability as a variant of Hertzbleed (aka CVE-2022-24436).
+covert channel does not rely on the sharing (and probing) of           Microsoft assessed the vulnerability as “moderate severity,”
+any microarchitectural structure nor the use of a timer; the           but—as of April 2025—was still deciding whether and how
+only requirement is a way for the receiver to identify the             to mitigate. Google (in reference to the pixel stealing attack)
+core type it is running on, which can be done via Windows’             stated that they “don’t have a comprehensive solution for
+GetCurrentProcessorNumber API.                                         this bug yet, and won’t for a while”. They later resolved our
+    Finally, we demonstrate two examples of side-channel               and other closely related pixel stealing attacks as “WONT-
+attacks that exploit power-dependent scheduling. Our first             FIX” [23]. None of the vendors requested an embargo.
+side-channel attack targets cryptographic code running on
+the CPU. Specifically, we reproduce the attack demonstrated
+by Wang et al. [9] on a constant-time implementation of                2. Background
+SIKE. The attack leverages the fact that, when provided with
+specially-crafted inputs, the power consumption of SIKE’s              2.1. Heterogeneous CPU architectures
+decapsulation depends on individual key bits. The original
+attack inferred key bits by monitoring CPU frequency vari-                 Heterogeneous CPU Architectures, also known as hybrid
+ations, which in turn produced observable remote timing                architectures, are architectures featuring multiple types of
+differences. Our attack infers key bits by monitoring vari-            cores with different microarchitectural characteristics that
+ations in scheduling behavior, which also produce remote               cause them to run workloads with different performance
+timing differences. Under default system settings, our attack          and energy-efficiency profiles. Despite having been com-
+recovers the full key via remote timing in 7 hours, which              mon in mobile systems-on-a-chip for over a decade [24],
+is 5× faster than the time reported by Wang et al. [9] on              heterogeneous CPU architectures have only recently been
+older x86 CPUs. Moreover, the attack remains effective even            introduced to mainstream PC processors from Apple [25],
+when the frequency of all active cores is constant.                    Intel [26], [27] and AMD [28]. In this work, we study the
+    Our second side-channel attack targets browser code                Intel Meteor Lake heterogeneous CPU architecture [29],
+running on the GPU. Specifically, we demonstrate a cross-              which was introduced in late 2023 and uses a combina-
+origin pixel stealing attack on the latest version of Google           tion of performance-optimized cores (P-cores), efficiency-
+Chrome (as of April 2025). Similarly to prior work from                optimized cores (E-cores, organized in clusters of 4), and
+Wang et. al [11] and Taneja et al. [12], our attack exploits           low-power efficiency-optimized cores (LP E-cores). We use
+the pixel color-dependent power consumption of the GPU                 Pn to indicate the n’th P-core and Pn-m to indicate P-cores
+when applying SVG filters on top of iframes. Unlike prior              n to m. We use a similar notation to indicate E-cores (En )
+work, our attack does not rely on measuring differences in             and LP E-cores (LPn ). When Hyper-threading is enabled,
+the CPU frequency or the GPU rendering time. Instead, it               we use Piht0 and Piht1 to indicate the two hyperthreads of
+leverages the fact that when the GPU consumes more power,              a P-core Pi . We count cores starting from index n = 0.
+Thread Director gives more aggressive idling hints, causing
+CPU threads to be scheduled on a limited set of cores                  2.2. Intel Thread Director
+earlier; an attacker can observe this behavior indirectly from
+Javascript, since running the same operations on different                 Thread Director is an optimization designed to improve
+sets of cores takes different amounts of time. The attack              task scheduling on Intel’s heterogeneous CPU architec-
+takes 7.1 s per pixel, which is on par with prior pixel stealing       tures [21]. Specifically, Thread Director gives “hints” to the
+attacks exploiting remote power side channels [11], [12].              operating system (OS) to help schedule “the right task to the
+
+
+                                                                   2
+right core type” [20]. Thread Director was first introduced           enabled, a core’s highest available P-state corresponds to its
+in 2021 with the Alder Lake microarchitecture and has been            max turbo frequency. On Meteor Lake, P-states are managed
+used on most desktop and mobile Intel processors since                entirely by the hardware based on workload demands and
+then [30]. Thread Director consists of two components: (i)            thermal and power constraints [33], and each core can have
+a runtime characterization of threads into classes and (ii) a         its P-state adjusted independently from one another [30].
+hardware feedback interface table (Thread Director table).
+                                                                      Throttling. Modern Intel processors use power manage-
+Workload classification. Thread Director’s first component            ment algorithms to ensure safe operating conditions after
+monitors the instruction mix of software threads and assigns          the processor meets certain reactive limits (e.g., thermal or
+a class ID to each thread [31]. On Meteor Lake CPUs, this             power limits) [10], [34]. In this paper, we define throttling
+class ID can take values between 0 and 3 and represents               as the state a processor enters after reaching these reactive
+the performance difference between running that thread                limits. Prior work shows that when the processor throttles
+on different core types [30]. Class 0 denotes workloads               (i.e., after it meets reactive limits), the hardware dynamically
+that perform similarly on P-cores and E-cores (e.g., scalar           adjusts the CPU frequency based on the processor’s power
+instructions). Classes 1 and 2 denote workloads that perform          consumption [9], [10]. The root cause is that Intel processors
+better on P-cores than on E-cores (e.g., vector, AI, and accel-       always try to run at the highest possible CPU frequency
+erated instructions). Class 3 denotes spin loops that do not          given the available power budget, and the available power
+scale with higher performance. The OS can read the class              budget depends on the processor’s power consumption.1
+ID of a running thread from its core’s IA32_THREAD_-
+FEEDBACK_CHAR model-specific register (MSR) [21].                     PP0 and PP1. Modern x86 processors support the Running
+                                                                      Average Power Limit (RAPL) interface that can be used to
+Thread Director table. Thread Director’s second compo-                measure an estimate of the energy consumption of various
+nent is the Thread Director table (also called the EHFI               components of the processor [21], [35]. The RAPL interface
+table [21]), which provides guidance to the OS scheduler on           of most modern Intel processors includes the PP0, PP1 and
+the placement of threads among CPU cores. Figure 1 shows              PKG power domains: PP0 refers to the CPU cores; PP1
+what the Thread Director table looks like on a Meteor Lake            refers to the integrated GPU; PKG refers to the entire socket.
+processor with n P-cores, m E-cores, and l LP E-cores.
+The table has one row for each CPU core and two columns               2.4. Pixel stealing attacks
+for each class ID. The two columns contain a performance
+capability and an energy-efficiency capability for running a
+                                                                      Same-origin policy. The same-origin policy is a browser
+thread with that class ID on each core. These capabilities
+                                                                      security policy that isolates web pages with different origins,
+are numeric values ranging from 0 to 255, where a higher
+                                                                      where a page’s origin is the combination of its scheme (e.g.,
+value indicates a higher capability. When it is time for the
+                                                                      HTTP or HTTPS), host and port number. This policy helps
+OS scheduler to schedule a thread, the scheduler can use that
+                                                                      prevent malicious websites on the internet from interacting
+thread’s class ID and the Thread Director table to dynami-
+                                                                      with or reading from other websites that the user may visit
+cally determine which cores are more performant and which
+                                                                      (e.g., an email provider or company intranet). For example,
+cores are more energy efficient for that thread [21]. The
+                                                                      if a framing web page embeds a cross-origin web page
+Thread Director table is stored in memory, at the physical
+                                                                      within an iframe, the same-origin policy prevents the fram-
+address indicated in the IA32_HW_FEEDBACK_PTR MSR.
+                                                                      ing web page from accessing the contents of that iframe.
+The hardware can dynamically update the Thread Director
+table capabilities at runtime and notify the OS via interrupts.
+                                                                      SVG filters. While a framing web page may not access the
+                                                                      contents of cross-origin iframes, web standards allow the
+2.3. Processor power management                                       framing web page to apply graphical transformations on top
+                                                                      of iframes (and other HTML elements). These transforma-
+P-states. Intel CPUs adjust their frequency at the granularity        tions can be defined via the <filter> CSS element and
+of P-states, where each P-state corresponds to a different            include dozens of visual effects, from blur and color shift to
+frequency level in 100 MHz increments [21]. The range                 more complex ones such as 3D lighting. Most of these filters
+of P-states varies depending on the processor model and               are borrowed from the structured vector graphics (SVG)
+CPU core type. Each CPU core has a base frequency and                 standard and are commonly referred to as SVG filters [36].
+a max turbo frequency [32]. The base frequency indicates
+the frequency a CPU core should be able to sustain under
+                                                                      Pixel stealing attacks. A pixel stealing attack occurs when a
+normal operating conditions without exceeding its Thermal
+                                                                      web page uses side channels to learn information about pix-
+Design Power (TDP). The max turbo frequency indicates the
+                                                                      els it does not have access to programmatically. This type of
+maximum single-core frequency a CPU core can achieve.
+                                                                      attack was first presented by Stone [37] (and, concurrently,
+We use the same P-state naming convention as Linux, where
+                                                                      Kotcher et al. [38]) in 2013. Stone’s work demonstrated
+a higher P-state indicates a higher frequency [33]. When
+Turbo Boost is disabled, a core’s highest available P-state              1. Specifically, the power budget is computed as the difference between
+corresponds to its base frequency. When Turbo Boost is                the reactive limit values and the average power consumption [10]
+
+
+
+                                                                  3
+that a framing web page could leak, pixel-by-pixel, a black              Table 1. CPU S TESTED IN OUR EXPERIMENTAL SETUPS . B OTH
+and white representation of the content rendered within a             MACHINES ALSO HAVE TWO LP E- CORES ( NOT SHOWN ON THE TABLE ).
+                                                                                F REQUENCY NUMBERS ARE REPORTED IN GH Z .
+cross-origin iframe, in violation of the same-origin policy.
+The attack leveraged a pixel-color-dependent fast path in the                     Cores    Base Freq.   Max Freq.    GPU (Xe )     GPU
+Firefox implementation of the feMorphology SVG filter.                   Model
+                                                                                  P   E     P     E     P      E      Cores      Max Freq.
+Specifically, it used an SVG filter stack to isolate, binarize,          125H     4    8   1.2    0.7   4.5    3.6       7           2.2
+expand, and apply feMorphology on each target pixel,                     155H     6    8   1.4    0.9   4.8    3.8       8          2.25
+which resulted in a different rendering time depending on
+whether the pixel was black or white. The framing web
+page could measure this rendering time difference using               due to microarchitectural resource contention, we run this
+the requestAnimationFrame API (invoked when page                      section’s experiments with Hyper-threading disabled.2 To
+rendering completes). Subsequent work demonstrated pixel              read MSRs, we use the WinRing0 driver [51]. To sam-
+stealing attacks on Firefox, Chrome, and Safari that used             ple the processor power consumption, we use the MSR_-
+a similar framework but exploited pixel-color-dependent               {PKG,PP0,PP1}_ENERGY_STATUS MSRs. We sample
+timing variations in floating-point instructions [39], [40].          the P-state of a core by reading the IA32_PERF_STATUS
+     To mitigate these attacks, browsers adapted their SVG            MSR from that core. To read the Thread Director Table from
+filter implementations to run in constant time [41], [42],            physical memory, we use the inpoutx64 driver [51].
+[43], [44]. In 2022, Firefox further deployed Total Cookie
+Protection [45], [46], which partitions cookie storage by the
+                                                                      3.1. Workload classification
+top-level domain being visited. In 2020, Chrome [47] (and,
+temporarily, Firefox [48]) changed the default value of the
+SameSite attribute for cookies to Lax, which prevents                     We start by characterizing the workload classification
+cookies from being sent for cross-origin frame requests               component of Thread Director. Recall from Section 2.2 that
+unless SameSite was explicitly set to None. Moreover,                 this component assigns a class ID (from 0 to 3) to each
+many modern web sites that contain sensitive data disallow            running thread depending on that thread’s instruction mix.
+cross-origin framing via the X-Frame-Options HTTP header              Intel indicates, roughly, the types of instructions that fall
+and the frame-ancestors Content-Security-Policy directive.            within each class ID [31]. Additionally, Intel provides one
+     Recent work which is closely related to ours “revived”           example workload for each class ID [30].
+pixel stealing attacks by exploiting pixel-color-dependent
+power consumption [11], [12] and data compressibility dif-            Methodology. Using Intel’s examples as a guide, we con-
+ferences [49] in Chrome’s constant-time SVG filter imple-             struct three workloads. Class ID 0’s workload consists of
+mentations. Additionally, recent work from O’Connell et al.           a loop of register-to-register scalar ALU instructions (xor,
+shows that on unsupported system configurations, such as              add, and inc). Class ID 1’s workload consists of a loop of
+devices using outdated or buggy drivers, Chrome resorts to            register-to-register Advanced Vector Extensions (AVX) in-
+non-constant-time SVG filter implementations that enable              structions (vfmaddsub132ps, vfmaddsub213ps, and
+pixel stealing attacks via the cache side channel [50]. At the        vfmaddsub231ps). Class ID 3’s workload consists of a
+time of writing, all these attacks still work against websites        loop of pause instructions. We do not construct a workload
+that explicitly set SameSite=None and are not protected               for class ID 2 but note that class 2 instructions are just
+via the X-Frame-Options header or the frame-ancestors di-             higher-priority AVX instructions with similar core-to-core
+rective. These include, for example, Wikipedia [49].                  IPC ratios to class 1 instructions [31], [52].
+                                                                          We confirm that each workload classifies to the intended
+3. Reverse engineering Thread Director                                class as follows. First, we reset the Thread Director history
+                                                                      using the hreset instruction [21], which also causes the
+     In this section, we reverse engineer the Thread Director         IA32_THREAD_FEEDBACK_CHAR (class ID) MSR to be
+optimization on a modern Intel Meteor Lake processor, re-             marked as invalid. Then, we execute the target workload
+vealing the precise conditions influencing Thread Director’s          until the class ID MSR is marked as valid. Once valid,
+hints to the OS. Section 3.1 focuses on the workload clas-            we verify the reported class ID against the intended one.
+sification component, used to determine a running thread’s            Following this approach, we verify that Thread Director
+class ID. Section 3.2 focuses on the Thread Director table            consistently classifies our workloads as intended on both
+component, used to determine the performance and energy-              P-cores and E-cores. Additionally, we observe that the class
+efficiency capabilities of different processor cores.                 ID is updated within 6 to 21 µs of execution in all cases.
+                                                                      This is consistent with Intel’s claim that Thread Director
+Experimental setup. We run our experiments on two AS-                 communicates with the OS on a microsecond level [52].
+Rock NUCS BOX mini PCs with the Meteor Lake pro-
+cessors listed in Table 1. Both machines run Windows 11                1. Thread Director communicates the class ID of running
+(version 24H2) which, at the time of writing, is the only OS           threads to the OS on a microsecond level.
+with Thread Director support. We use the default Windows
+configuration (“Balanced” power plan). To avoid side effects            2. We verify that our findings also apply with Hyper-threading enabled.
+
+
+
+                                                                  4
+Table 2. CPU POWER CONSUMPTION (PP0) WHEN RUNNING EACH CPU                       Table 4. T HREAD D IRECTOR TABLE ’ S DEFAULT CAPABILITIES ON OUR
+STRESSOR ON ALL P- CORES AND E- CORES ( OF OUR 155H PROCESSOR )                 155H PROCESSOR , REPORTED WHEN THE CPU CORES ARE ACTIVE AND
+     AND WITH ALL CORES RUNNING AT THEIR BASE FREQUENCY.                         THE PROCESSOR IS NOT THROTTLING . “C n ” STANDS FOR “ CLASS n ”.
+
+
+               Instruction       imul       and    xorl      xorh                                    Performance (Perf)       Energy Efficiency (EE)
+                                                                                       Core
+                                                                                                C0       C1     C2      C3   C0     C1      C2    C3
+             PP0 power (W)       7.75       9.02   9.42      10.41
+                                                                                        P0-1    67      105    168     43     33    44    51      21
+                                                                                        P3-5    63       98    157     40     35    46    54      22
+ Table 3. GPU POWER CONSUMPTION (PP1) WHEN RUNNING EACH                                 E0-3    41       41     41     38    124   101    77     113
+                                                                                        E4-7    41       41     41     38    115    94    71     105
+GPU STRESSOR ON OUR 155H PROCESSOR , WITH THE GPU RUNNING                              LP0-1     0        0      0      0      0     0     0       0
+ AT ITS MAX FREQUENCY. F M U L MAKES PARTIAL USE OF THE GPU.
+
+
+                   Instruction      fmul       fmal       fmah
+                                                                                throttling [9]; in the second, we leave Turbo Boost enabled.
+                 PP1 power (W)      11.83      21.75      27.05
+                                                                                We sample each core’s P-state every 10 ms and the Thread
+                                                                                Director table every 50 ms.5 We collect 30,000 P-state and
+                                                                                6,000 Thread Director table samples and use their averages
+3.2. Thread Director table
+                                                                                for our analyses. For simplicity, we use the Core Ultra 155H
+                                                                                machine (with 6 P-cores) for our discussion, but analogous
+   We now analyze the table component of Thread Director.
+                                                                                findings apply to all machines in our experimental setup.
+Recall from Section 2.2 and Figure 1 that this component
+consists of a table storing performance and energy efficiency
+                                                                                CPU-only workloads. We start by measuring how the
+capabilities for each CPU core. Intel reports that these
+                                                                                Thread Director table capabilities change as a function of the
+capabilities are dynamically updated based on the TDP,
+                                                                                number of active CPU cores and the CPU power consump-
+operating conditions, and power settings without any user
+                                                                                tion. To this end, we run each CPU stressor from Table 2
+input [31]. Our goal in this section is to analyze how these
+                                                                                with a variable number of threads n (with 1 ≤ n ≤ N ,
+capabilities depend on the processor’s power consumption.
+                                                                                where N is the total number of cores) while pinning threads
+                                                                                in the order of P-cores, E-cores, and LP E-cores.
+Methodology. We use a series of CPU and GPU stres-
+                                                                                    When we run the above experiment with Turbo Boost
+sor programs. The CPU stressors consist of n threads,
+                                                                                disabled, the processor does not throttle and the capabilities
+each executing an infinite loop of ALU instructions (all
+                                                                                in the Thread Director table are always the same regardless
+class 0). We vary the specific ALU instructions running
+                                                                                of the stressor and the number of threads. We call these
+inside the loop between imul, and, and xor—which we
+                                                                                capabilities, reported in Table 4, the default capabilities. For
+select because they result in different power consumptions
+                                                                                all class IDs in this configuration, P-cores consistently have
+in our experimental setup (cf. Table 2). We additionally
+                                                                                higher performance capabilities than E-cores and E-cores
+create two variants of the xor CPU stressor: a high-power
+                                                                                consistently have higher energy-efficiency capabilities than
+xorh , whose execution has a high Hamming distance and
+                                                                                P-cores. For each P-core, the class capabilities are ranked
+Hamming weight, and low-power xorl , whose execution
+                                                                                such that C2 > C1 > C0 > C3 for both performance and
+has a low Hamming distance and Hamming weight.3
+                                                                                energy efficiency. For each E-core, the class capabilities are
+    The GPU stressors consist of OpenCL workloads with                          ranked such that C2 = C1 = C0 > C3 for performance,
+kernels executing loops of either floating-point multiplica-                    and C2 < C1 < C3 < C0 for energy efficiency. Further,
+tion and addition (fma) or only floating-point multiplication                   the default capabilities of LP E-cores are always set to
+operations (fmul) for approximately 1 minute. In the first                      zero. These observations are consistent with Intel’s official
+stressor, fmah , the kernel performs multiplication and addi-                   description of Thread Director [31] and with their claim that
+tion operations on random numbers, the work-group size is                       the LP E-cores are intended for “low-utilization, parasitic
+CL_DEVICE_MAX_WORK_GROUP_SIZE, and the number                                   background tasks” [53], [54]. As we do not experiment with
+of work-groups is CL_DEVICE_MAX_COMPUTE_UNITS.                                  low-utilization tasks, we exclude the LP E-core capabilities
+The second stressor, fmal , is a variant of fmah that operates                  from our analyses in the remainder of this paper.
+on zero values instead of random values. In the third stressor,
+fmul, the kernel performs only multiplications on zero                            2. When running CPU-only workloads and the proces-
+values and the number of work-groups is only 4, resulting                         sor does not throttle, the Thread Director table always
+in a lower power consumption (cf. Table 3).                                       reports the default capabilities regardless of the power
+    To avoid side effects due to scheduling, we pin each                          consumption and the number of threads.
+thread of this section’s CPU stressors to a unique CPU core.4
+We run each stressor in two setups: in the first, we disable
+Turbo Boost, reducing the likelihood that the processor starts                      Next, we run our experiments with Turbo Boost enabled.
+                                                                                Here, we observe that the Thread Director table starts with
+   3. The power consumption on Intel CPUs depends on the Hamming                the default capabilities but dynamically updates them after
+distance and Hamming weight of the data being processed [9].
+   4. We verify that when a thread is pinned to a single core, it runs on         5. We empirically observe that the Thread Director table updates at a
+that core regardless of Thread Director’s hints.                                coarse granularity, on the order of hundreds of milliseconds.
+
+
+
+                                                                            5
+          50                                                                       imul
+                                                                                                                80                                               imul
+                                                                                                                                                                                            40
+                                                                                   and                                                                           and
+                                                                                   xorl                                                                          xorl
+          40                                                                                                    60                                                                          30
+
+
+
+
+                                                                                          Capabilities (Perf)
+                                                                                   xorh                                                                          xorh
+
+
+
+
+                                                                                                                                                                        Capabilities (EE)
+                                                                                                                40                                                                          20
+P-state
+
+
+
+
+          30
+                                                                                                                20                                                                          10       imul
+          20                                                                                                                                                                                         and
+                                                                                                                                                                                                     xorl
+                                                                                                                0                                                                            0       xorh
+          10
+               0       2         4     6     8      10 12                 14       16                                0   2    4      6     8      10 12     14   16                              0    2     4     6     8      10 12     14   16
+                                     Number of pinned cores                                                                        Number of pinned cores                                                       Number of pinned cores
+                   (a) P-state vs Number of active cores                                                 (b) Perf capabilities vs Number of active cores                                    (c) EE capabilities vs Number of active cores
+
+ Figure 2. Average P-state, performance capabilities, and energy-efficiency capabilities of the active P-cores when running the ALU-only CPU stressors
+ with a variable number of threads (with each thread pinned to a unique CPU core in the order of P-cores, E-cores, and LP E-cores).
+
+
+          50                                                             70                                                                  hence, power consumption [9]). We observe the same be-
+                                                                                                                                  Perf
+                                                                         60                                                       EE         havior in the E-cores: the only difference is that the E-core
+          40
+                                                          Capabilities
+
+
+
+
+                                                                         50
+P-state
+
+
+
+
+                                                                                                                                             energy-efficiency capabilities also shift by a fixed amount
+          30                                                             40                                                                  depending on the active states of the two E-core clusters.
+          20                                                             30
+                                                                         20                                                                    3. When running CPU-only workloads and the proces-
+                   0        10          20    30     40                        0          10                       20    30         40
+                                     Time (s)                                                                   Time (s)                       sor throttles, the Thread Director table reports dynamic
+                           (a) P0 P-state                                          (b) P0 capabilities                                         capabilities which reflect changes to the CPU power
+                                                                                                                                               consumption and P-states. A higher power consumption
+ Figure 3. P-state and class 0 capabilities of P0 when running 6 and                                                                           results in lower performance capabilities and higher
+ CPU stressors on the P-cores of our 155H processor. The P-state and                                                                           energy-efficiency capabilities on all cores.
+ performance capabilities drop, while the energy efficiency capabilities grow
+ shortly after the processor starts throttling.
+                                                                                                                                                 Having established that the Thread Director table is
+                                                                                                                                             dynamically updated when the processor throttles, we now
+ the processor begins throttling. Consider, for example, the                                                                                 investigate whether the dynamically updated capabilities
+ case when we run the and CPU stressor with n = 6                                                                                            result in changes to the class or core type rankings com-
+ threads pinned to cores P0-5 . Figure 3a shows the P-state                                                                                  pared to the default capabilities.6 To this end, we analyze
+ of core P0 during one run of the experiment. The P-state                                                                                    all the Thread Director table samples collected during the
+ starts at 46, corresponding to a 4.6 GHz frequency. This P-                                                                                 experiments of Figure 2. We make two observations. First,
+ state is sustained for about 20 s, during which the Thread                                                                                  for each CPU core, the class capabilities are always ranked
+ Director table reports the default capabilities. Then, the                                                                                  the same way as in the default capabilities. For example,
+ processor begins throttling, reducing the P-state to remain                                                                                 for any given P-core, the dynamic class capabilities are still
+ below safe power and thermal limits. Figure 3b shows                                                                                        ranked such that C2 > C1 > C0 > C3 for both performance
+ the performance and energy-efficiency capabilities of P0                                                                                    and energy efficiency. Second, when running CPU stressors
+ during the same time period. Here, the capabilities start at                                                                                with n threads, the core types of the most performant and
+ their default values. However, after the P-state drops, the                                                                                 most efficient n cores do not change between default and
+ performance capability decreases and the energy-efficiency                                                                                  dynamic capabilities. For example, when running n = 4
+ capability increases. That is, after the processor begins throt-                                                                            stressor threads, the 4 cores with the highest performance
+ tling, the reported capabilities change to reflect variations in                                                                            capabilities are still all P-cores and the 4 cores with the
+ the P-state, which in turn are influenced by the processor’s                                                                                highest energy-efficiency capabilities are still all E-cores.
+ power consumption [9]. This behavior is consistent across
+ cores and is supported by Intel manuals, which state that                                                                                     4. When running an n-thread CPU workload, the core
+ Thread Director’s feedback is “dynamic” and “based on                                                                                         types of the most performant and most efficient n cores
+ power/thermal limits” [30]. We refer to the capabilities in                                                                                   are the same between the default and the dynamic capa-
+ this configuration as dynamic capabilities.                                                                                                   bilities. Also, the ranking between each core’s class IDs
+                                                                                                                                               is always the same as in the default capabilities.
+     Figure 2 shows the results for other stressors and num-
+ bers of threads. In particular, Figure 2a reports the average
+ P-state of all active P-cores, and Figures 2b and 2c report the                                                                                Intel manuals mention that Thread Director’s feedback
+ average P-core capabilities during each experiment. Here,                                                                                   can also come in the form of “idling hints”, when “power
+ we observe that the performance capabilities are lower and
+                                                                                                                                                6. Recall from Section 2.2 that when it is time for the OS to schedule
+ the energy-efficiency capabilities are higher when the P-state                                                                              a thread, the scheduler can use the Thread Director table to determine the
+ is lower, confirming that these capabilities are dynamically                                                                                most performant and efficient cores for that thread. These cores depend on
+ updated to reflect differences in the processor’s P-state (and,                                                                             the ranking of capabilities of the thread’s class between different cores.
+
+
+
+                                                                                                                                         6
+          50                                                  imul
+                                                                                           80                                                       imul
+                                                                                                                                                                               40
+                                                              and                                                                                   and
+                                                              xorl                                                                                  xorl
+          40                                                                               60                                                                                  30
+
+
+
+
+                                                                     Capabilities (Perf)
+                                                              xorh                                                                                  xorh
+
+
+
+
+                                                                                                                                                           Capabilities (EE)
+                                                              str                                                                                   str
+                                                                                           40                                                                                  20
+P-state
+
+
+
+
+          30
+                                                                                                                                                                                         imul
+                                                                                           20                                                                                  10        and
+          20                                                                                                                                                                             xorl
+                                                                                                                                                                                         xorh
+                                                                                           0                                                                                    0        str
+          10
+               0      2     4     6     8      10 12     14   16                                0    2      4     6     8      10 12          14     16                             0      2                   4            6     8      10 12     14   16
+                                Number of pinned cores                                                          Number of pinned cores                                                                                    Number of pinned cores
+                   (a) P-state vs Number of active cores                            (b) Perf capabilities vs Number of active cores                                            (c) EE capabilities vs Number of active cores
+
+ Figure 4. Average P-state, performance capabilities, and energy-efficiency capabilities of the active P-cores when running the memory-intensive CPU
+ stressors with a variable number of threads (with each thread pinned to a unique CPU core in the order of P-cores, E-cores, and LP E-cores).
+
+
+                                                                                                                                    50                                                                                   15
+
+
+
+
+                                                                                                                                                                                                Number of idling hints
+     Table 5. CPU POWER CONSUMPTION (PP0) WHEN RUNNING THE                                                                                                                      Pmin     Emin
+    MEMORY- INTENSIVE CPU STRESSORS ON ALL P- AND E- CORES ( OF                                                                     40
+                                                                                                                                                                                                                         10
+   OUR 155H PROCESSOR ), WITH CORES RUNNING AT BASE FREQUENCY.                                                                      30
+
+
+
+
+                                                                                                                          P-state
+                                                                                                                                    20                                                                                   5
+                       Instruction      imul      and     xorl             xorh                     str
+                                                                                                                                    10
+                     PP0 power (W)      12.70    13.18    13.49            14.14                    15.21                            0                                                                                   0
+                                                                                                                                         0   10    20 30                            40    50                                  0   10   20 30       40   50
+                                                                                                                                                    Time (s)                                                                            Time (s)
+                                                                                                                               (a) P-states when running xorl                                          (b) Idling hints when running xorl
+                                                                                                                                    50                                                                                   15
+
+
+
+
+                                                                                                                                                                                                Number of idling hints
+ and thermal are constrained” [30]. We hypothesize that these                                                                                                                   Pmin     Emin
+ hints correspond to setting certain cores’ capabilities to zero,                                                                   40
+                                                                                                                                                                                                                         10
+                                                                                                                                    30
+                                                                                                                          P-state
+
+
+
+ indicating “a recommendation to the OS to not schedule any
+ software threads” on those cores [21]. However, we do not                                                                          20                                                                                   5
+ observe any such cases in Figure 2’s experiments. Below,                                                                           10
+                                                                                                                                     0                                                                                   0
+ we investigate two methods to trigger said idling hints.                                                                                0   10    20 30                            40    50                                  0   10   20 30       40   50
+                                                                                                                                                    Time (s)                                                                            Time (s)
+     First, we repeat the experiments of Figure 2, but this time
+ we increase the power consumption of our CPU stressors by                                                                     (c) P-states when running xorh                                          (d) Idling hints when running xorh
+ introducing high memory utilization. Specifically, we mod-                                                               Figure 5. P-states and number of cores with idling hints when running the
+ ify each thread to allocate a 256 KB array and execute loads                                                             memory-intensive xorl or xorh CPU stressors with n = 12 threads,
+ from this array in addition to the stressor’s ALU instructions.                                                          each thread pinned to a unique CPU core. After the processor starts
+ We also include an additional str CPU stressor, which                                                                    throttling, idling hints occur only in the xorh stressor (Figure 5d), where
+                                                                                                                          the minimum P-core P-state (Pmin ) or the minimum E-core P-state (Emin )
+ performs memory stores to a 4 MB array in addition to                                                                    fall below (yellow regions) and remain at or below 15 and 12, respectively.
+ the loads. Table 5 shows the power consumption of these
+ memory-intensive CPU stressors, and Figure 4 shows the re-
+ sults. The initial behavior is similar to that of Figure 2: as the                                                       these values.7 When the processor throttles and the P-state of
+ power consumption increases, the core capabilities become                                                                at least one core falls below these values, idling hints begin
+ dynamic, reflecting changes to the P-states. However, as the                                                             to appear starting from P0 and progressing core by core until
+ power consumption continues to grow (e.g., when running                                                                  reaching E5 . Conversely, when the processor stops throttling
+ the memory-intensive xorh stressor with n ≥ 11 threads),                                                                 or the P-state of all cores goes above these values, idling
+ the P-core capabilities start dropping more drastically until                                                            hints begin to disappear in the reverse order—starting from
+ they are all set to zero. We observe the same behavior in                                                                E5 and progressing core by core until reaching P0 . When
+ the E-cores, with the exception of the last two cores (E6-7 ),                                                           the processor throttles and the P-states of at least one core
+ whose capabilities remain non-zero even when all other core                                                              is exactly at these values, idling hints do not change.
+ capabilities are zero. Following Intel’s terminology [30], we                                                                For example, Figure 5 shows the P-states and the number
+ refer to zero core capabilities as “idling hints”.                                                                       of cores with idling hints during one run of the xorl and
+                                                                                                                          xorh stressors with n = 12 threads. Before the processor
+     We then analyze the samples collected during Figure 4’s
+                                                                                                                          starts throttling, no cores have idling hints. After the pro-
+ experiments. Here, we observe that idling hints consistently
+                                                                                                                          cessor starts throttling, idling hints occur only in the xorh
+ appear whenever the following two conditions are met: (i)
+                                                                                                                          stressor, where the P-state of at least one core falls below
+ the processor is throttling and (ii) the P-state of at least one
+                                                                                                                          the aforementioned values (yellow regions) and remains at
+ core falls below a certain value. On our 155H processor,
+                                                                                                                          or below these values for the duration of the experiment.
+ this value appears to be 15 for P-cores and 12 for E-cores,
+ respectively, and the P-states of P1 and E4-7 are consistently                                                             7. Each core can have its P-state adjusted independently (cf. Section 2.3),
+ the first ones to drop below (and last ones to return above)                                                             but the 4 cores in each E-core cluster always run at the same P-state.
+
+
+
+                                                                                                                      7
+    To corroborate our findings, we run additional experi-                     50                                                               15
+
+
+
+
+                                                                                                                       Number of idling hints
+                                                                                                         Pmin   Emin
+ments designed to satisfy the above conditions and trigger                     40
+                                                                                                                                                10
+                                                                               30
+
+
+
+
+                                                                     P-state
+idling hints. To satisfy the first condition (P-states below
+certain values), we manually lower the maximum P-state                         20                                                               5
+of P-cores to 9 and E-cores to 8. To satisfy the second                        10
+                                                                                0                                                               0
+condition (processor throttling) while operating at reduced                         0   10   20 30         40    50                                  0   10   20 30       40   50
+frequency levels, we run our workloads with a reduced                                         Time (s)                                                         Time (s)
+processor’s power limit (manually configured via the MSR_-                (a) P-states when running fmul                      (b) Idling hints when running fmul
+PKG_POWER_LIMIT MSR). In this setup, we observe that
+                                                                               50                                                               15
+
+
+
+
+                                                                                                                       Number of idling hints
+idling hints always occur whenever the processor throttles.                                              Pmin   Emin
+                                                                               40
+    These experiments are consistent with Intel’s claim that                                                                                    10
+                                                                               30
+
+
+
+
+                                                                     P-state
+when the power budget is constrained, “an E-core may
+                                                                               20                                                               5
+become the most performant core or operating on a limited
+                                                                               10
+set of cores may provide best system performance” [55].                                                                                         0
+                                                                                0
+                                                                                    0   10   20 30         40    50                                  0   10   20 30       40   50
+ 5. When running CPU-only workloads, the processor                                            Time (s)                                                         Time (s)
+ throttles, and the P-state of at least one core falls below              (c) P-states when running fmal                      (d) Idling hints when running fmal
+ a certain value, the Thread Director table gives idling                       50                                                               15
+
+
+
+
+                                                                                                                       Number of idling hints
+                                                                                                         Pmin   Emin
+ hints, which consist of cores with zero capabilities.                         40
+ When these conditions are met, idling hints gradually                                                                                          10
+                                                                               30
+
+
+                                                                     P-state
+ appear in core order on all cores except for E6-7 . When                      20                                                               5
+ some cores have idling hints, the ranking of performance                      10
+ capabilities between P-cores and E-cores changes com-                                                                                          0
+                                                                                0
+ pared to the default capabilities.                                                 0   10   20 30         40    50                                  0   10   20 30       40   50
+                                                                                              Time (s)                                                         Time (s)
+                                                                          (e) P-states when running fmah                      (f) Idling hints when running fmah
+Activating the GPU. We now investigate a second method
+to trigger idling hints by running stressors on the integrated       Figure 6. P-states and number of idling hints when the GPU runs the fmul,
+                                                                     fmal , and fmah GPU stressors and the CPU runs the xorh CPU stressor
+GPU. By doing so, we aim to reduce the available power               with n = 8 threads (pinned to P0-5 , E0 , and E4 ). In all cases, before the
+budget of the CPU and induce idling hints without the need           processor throttles, there are 2 idling hints (due to the GPU being active
+for high memory utilization or reduced power limits.                 and n ≤ 8). After the processor starts throttling, idling hints appear on all
+    To study how the Thread Director table changes when              cores (except for E7 ). These idling hints are due to the minimum P-core
+                                                                     P-state (Pmin ) or the minimum E-core P-state (Emin ) falling below (yellow
+both CPU and GPU are active, we repeat the experiments               regions) and remaining at or below 17 and 14, respectively. This occurs
+from Figure 2 while simultaneously running the GPU stres-            consistently when running the fmah /fmal stressors, and only temporarily
+sors from Table 3. We make the following observations.               when running the lower-power fmul stressor.
+First, the first two P-cores (P0-1 ) always show idling hints
+when the GPU is active and the number of CPU stressor
+threads is n ≤ 8, regardless of the processor’s power                    For example, Figure 6 shows the P-states and the number
+consumption. Intel patents and videos suggests that this             idling hints when the GPU runs the fmul, fmal , and fmah
+behavior may be intended to redirect the CPU power budget            GPU stressors and the CPU runs the xorh stressor with
+to the GPU to boost GPU performance [55], [56], [57].                n = 8 threads pinned to P0-5 , E0 , and E4 . In all cases,
+                                                                     before the processor starts throttling, only P0-1 have idling
+ 6. When the GPU is active and the number of active CPU              hints; these are due to the GPU being active and n ≤ 8. After
+ cores is n ≤ 8, Thread Director always gives idling hints           the processor starts throttling, idling hints start occurring on
+ on the first two P-cores P0-1 .                                     other cores too (except for E7 ); these are due to the P-
+                                                                     state of at least one core falling below the aforementioned
+                                                                     values (yellow regions) and subsequently remaining at or
+    Second, when the GPU is active, the processor throttles,
+                                                                     below these values This occurs consistently when running
+and the P-state of at least one core falls below a certain
+                                                                     the fmah and fmal stressors, and temporarily when running
+value, idling hints begin to appear on other cores too. On
+                                                                     the lower-power fmul stressor. The only difference between
+our 155H processor, this value appears to be 17 for P-cores
+                                                                     the fmah and fmal stressors is that idling hints occur earlier
+and 14 for E-cores, respectively. When n ≤ 8, these idling
+                                                                     when running fmah due to its higher power consumption.
+hints start from P2 and progress core by core until reaching
+                                                                     We observe analogous results with other CPU stressors.
+E6 . When n > 8, they start from P0 and progress until
+                                                                     Moreover, when we manually lower the maximum P-state
+reaching E5 . Once the processor stops throttling or the P-
+                                                                     of P-cores to 9 and E-cores to 8, we observe that idling
+state of all cores goes above these values, idling hints begin
+                                                                     hints always occur whenever the processor throttles.8
+to disappear in the reverse order. Finally, when the processor
+throttles and the P-states of at least one core is exactly at           8. In this case, the GPU power consumption is high enough to induce
+these values, idling hints do not change.                            throttling (and thus idling hints) despite the reduced frequency levels.
+
+
+
+                                                                 8
+ 7. When the GPU is active, the processor throttles, and               runs multiple threads, each executing a loop of instructions
+ the P-state of at least one core falls below a certain                of a specified class ID and sampling the core where it runs
+ value, Thread Director gives idling hints for all cores               every 10 ms. We run each pairwise combination of receivers
+ except for E7 (when the number of active CPU cores                    simultaneously and vary the number of threads of each
+ is n ≤ 8) or E6-7 (when n > 8). The higher the GPU                    receiver. For all combinations of receivers and thread counts,
+ power consumption, the earlier the processor throttles                we calculate the total percentage of time during which each
+ and Thread Director gives these idling hints.                         receiver runs on P-cores (across all its threads). To isolate
+                                                                       the class ID-dependent scheduling behavior and avoid side
+                                                                       effects due to throttling (analyzed in Section 4.2), we disable
+Summary. Putting all this together, the Thread Director                Turbo Boost. Figure 7 shows the results. We discuss the
+table can show three types of capabilities:                            results for our Core Ultra 155H machine, but the results
+  1) Default capabilities: These are fixed (cf. Table 4),              apply to both our machines.
+      appear when the processor does not throttle, and do
+      not depend on the processor’s power consumption.                 Observations. First, when the total number of threads across
+  2) Dynamic capabilities: These appear when the proces-               both receivers is equal to or lower than the number of
+      sor throttles; they depend on the processor’s power              P-cores, all threads run on the P-cores. This is consistent
+      consumption but do not affect the P-core to E-core               with our observation from Section 3.2: since P-cores con-
+      capability ranking compared to the default capabilities.         sistently have higher performance capabilities than E-cores,
+  3) Idling hints: These occur in two cases:                           the scheduler prioritizes them for threads of all class IDs.
+     a) Consistently on P0-1 when the GPU is active and                    Second, when two receivers with the same class ID
+         there are n ≤ 8 active CPU cores.                             run simultaneously, the scheduler gives their threads equal
+    b) Core-by-core on all cores except for E6-7 or E7                 priority on the P-cores, as shown in the top-left to bottom-
+         (depending on the CPU and GPU active states) when             right diagonal of Figure 7. In this case, if the number of
+         the processor throttles and the P-state of at least one       threads is greater than the number of P-cores, the scheduler
+         core falls below a certain value.                             uses its default round-robin scheduling policy, where each
+      In case (b), idling hints depend on the processor’s              thread gets equal time slices on the P-cores [22].
+      power consumption. In both case (a) and case (b),                    Third, when two receivers with different class IDs run
+      idling hints change the P-core to E-core capability              simultaneously, the scheduler gives priority on P-cores to
+      ranking compared to the default capabilities.                    the receiver whose class ID has higher P-core performance
+                                                                       capabilities. Thus, a class 1 receiver always gets priority
+                                                                       on the P-cores over a class 0 or 3 receiver, and a class 0
+4. Analyzing the impact of Thread Director on                          receiver always gets priority on the P-cores over a class 3 re-
+the Windows scheduler                                                  ceiver. This ranking matches that of the default performance
+                                                                       capabilities, where C1 > C0 > C3 (cf. Section 3.2).
+    In this section, we analyze how the Windows OS sched-
+uler uses Thread Director’s hints. Section 4.1 analyzes how             8. When threads with different class IDs run simulta-
+scheduling varies as a function of Thread Director’s class              neously, Windows prioritizes those with higher P-core
+IDs. Section 4.2 analyzes how scheduling varies as a func-              performance capabilities on P-cores.
+tion of the capabilities stored in the Thread Director table.
+
+Experimental setup. We use the same experimental setup as              Security implications. The above mechanism deviates from
+Section 3. Additionally, we sample the core where a thread             Windows’ [22] (and other commonly used schedulers’ [58],
+is running on by calling the GetCurrentProcessor-                      [59]) stated goal of treating same-scheduling priority threads
+Number Windows API from said thread.                                   as equal. This observation comes with several security im-
+                                                                       plications. First, by monitoring its P-core usage, a thread
+4.1. Workload classification                                           may be able to infer the class ID of other threads running
+                                                                       on the system, even when those threads never share a core.
+    We now analyze how scheduling on Windows varies as                 For example, a class 0 thread that never gets scheduled on
+a function of class IDs. In particular, we demonstrate that            the P-cores may infer that other threads are executing class 1
+a process can “game” the Windows scheduler into making                 instructions. In Section 5, we exploit this behavior to mount
+different decisions solely as a function of its threads’ class         a covert channel. Second, although we do not explore these
+IDs. As we show in Section 5, this behavior can be exploited           scenarios in this paper, a malicious program may attempt
+to build a reliable cross-core covert channel.                         to get priority on P-cores by adding class 1 instructions to
+                                                                       its own threads. This may be exploited, for example, by
+Methodology. We aim to understand whether Windows                      certain types of software (e.g., videogames, cryptojacking
+gives different priorities on P-cores to threads based on their        malware) to boost their performance at the cost of other
+class IDs. To this end, we use the workloads from Sec-                 programs or by a VM [60], [61] to bias scheduling decisions
+tion 3.1 to construct three receiver programs. Each receiver           at the cost of other VMs. Finally, the ability to manipulate
+
+
+                                                                   9
+                                         class1                                               class0                                               class3
+                             0 1 2 3 4 5 6 7 8 9 10 11 12 13                      0 1 2 3 4 5 6 7 8 9 10 11 12 13                      0 1 2 3 4 5 6 7 8 9 10 11 12 13
+                         1                                                    1                                                    1
+                         2                                               X    2                                               X    2                                               X
+                         3                                           X   X    3                                           X   X    3                                           X   X
+                         4                                       X   X   X    4                                       X   X   X    4                                       X   X   X
+                         5                                   X   X   X   X    5                                   X   X   X   X    5                                   X   X   X   X
+                         6                               X   X   X   X   X    6                               X   X   X   X   X    6                               X   X   X   X   X
+                         7                           X   X   X   X   X   X    7                           X   X   X   X   X   X    7                           X   X   X   X   X   X
+               class1
+
+
+
+
+                         8                       X   X   X   X   X   X   X    8                       X   X   X   X   X   X   X    8                       X   X   X   X   X   X   X
+                         9                   X   X   X   X   X   X   X   X    9                   X   X   X   X   X   X   X   X    9                   X   X   X   X   X   X   X   X
+                        10               X   X   X   X   X   X   X   X   X   10               X   X   X   X   X   X   X   X   X   10               X   X   X   X   X   X   X   X   X
+                        11           X   X   X   X   X   X   X   X   X   X   11           X   X   X   X   X   X   X   X   X   X   11           X   X   X   X   X   X   X   X   X   X
+                        12         X X   X   X   X   X   X   X   X   X   X   12         X X   X   X   X   X   X   X   X   X   X   12         X X   X   X   X   X   X   X   X   X   X
+                        13       X X X   X   X   X   X   X   X   X   X   X   13       X X X   X   X   X   X   X   X   X   X   X   13       X X X   X   X   X   X   X   X   X   X   X
+                        14     X X X X   X   X   X   X   X   X   X   X   X   14     X X X X   X   X   X   X   X   X   X   X   X   14     X X X X   X   X   X   X   X   X   X   X   X
+                             0 1 2 3 4 5 6 7 8 9 10 11 12 13                      0 1 2 3 4 5 6 7 8 9 10 11 12 13                      0 1 2 3 4 5 6 7 8 9 10 11 12 13
+                         1                                                    1                                                    1
+                         2                                               X    2                                               X    2                                               X
+                         3                                           X   X    3                                           X   X    3                                           X   X
+                         4                                       X   X   X    4                                       X   X   X    4                                       X   X   X
+                         5                                   X   X   X   X    5                                   X   X   X   X    5                                   X   X   X   X
+                         6                               X   X   X   X   X    6                               X   X   X   X   X    6                               X   X   X   X   X
+                         7                           X   X   X   X   X   X    7                           X   X   X   X   X   X    7                           X   X   X   X   X   X
+               class0
+
+
+
+
+                         8                       X   X   X   X   X   X   X    8                       X   X   X   X   X   X   X    8                       X   X   X   X   X   X   X
+                         9                   X   X   X   X   X   X   X   X    9                   X   X   X   X   X   X   X   X    9                   X   X   X   X   X   X   X   X
+                        10               X   X   X   X   X   X   X   X   X   10               X   X   X   X   X   X   X   X   X   10               X   X   X   X   X   X   X   X   X
+                        11           X   X   X   X   X   X   X   X   X   X   11           X   X   X   X   X   X   X   X   X   X   11           X   X   X   X   X   X   X   X   X   X
+                        12         X X   X   X   X   X   X   X   X   X   X   12         X X   X   X   X   X   X   X   X   X   X   12         X X   X   X   X   X   X   X   X   X   X
+                        13       X X X   X   X   X   X   X   X   X   X   X   13       X X X   X   X   X   X   X   X   X   X   X   13       X X X   X   X   X   X   X   X   X   X   X
+                        14     X X X X   X   X   X   X   X   X   X   X   X   14     X X X X   X   X   X   X   X   X   X   X   X   14     X X X X   X   X   X   X   X   X   X   X   X
+                             0 1 2 3 4 5 6 7 8 9 10 11 12 13                      0 1 2 3 4 5 6 7 8 9 10 11 12 13                      0 1 2 3 4 5 6 7 8 9 10 11 12 13
+                         1                                                    1                                                    1
+                         2                                               X    2                                               X    2                                               X
+                         3                                           X   X    3                                           X   X    3                                           X   X
+                         4                                       X   X   X    4                                       X   X   X    4                                       X   X   X
+                         5                                   X   X   X   X    5                                   X   X   X   X    5                                   X   X   X   X
+                         6                               X   X   X   X   X    6                               X   X   X   X   X    6                               X   X   X   X   X
+                         7                           X   X   X   X   X   X    7                           X   X   X   X   X   X    7                           X   X   X   X   X   X
+               class3
+
+
+
+
+                         8                       X   X   X   X   X   X   X    8                       X   X   X   X   X   X   X    8                       X   X   X   X   X   X   X
+                         9                   X   X   X   X   X   X   X   X    9                   X   X   X   X   X   X   X   X    9                   X   X   X   X   X   X   X   X
+                        10               X   X   X   X   X   X   X   X   X   10               X   X   X   X   X   X   X   X   X   10               X   X   X   X   X   X   X   X   X
+                        11           X   X   X   X   X   X   X   X   X   X   11           X   X   X   X   X   X   X   X   X   X   11           X   X   X   X   X   X   X   X   X   X
+                        12         X X   X   X   X   X   X   X   X   X   X   12         X X   X   X   X   X   X   X   X   X   X   12         X X   X   X   X   X   X   X   X   X   X
+                        13       X X X   X   X   X   X   X   X   X   X   X   13       X X X   X   X   X   X   X   X   X   X   X   13       X X X   X   X   X   X   X   X   X   X   X
+                        14     X X X X   X   X   X   X   X   X   X   X   X   14     X X X X   X   X   X   X   X   X   X   X   X   14     X X X X   X   X   X   X   X   X   X   X   X
+
+
+
+
+Figure 7. Class scheduling heatmap on our 155H machine (with 6 P-cores). The y-axis label represents the class ID of the receiver whose P-core usage we
+report in that row. The x-axis label indicates the class ID of the receiver running simultaneously with the y-axis receiver. Tick marks within each subplot
+indicate the number of threads of the respective receiver. Cells marked with an “×” indicate invalid configurations exceeding the number of cores. Darker
+cells indicate higher P-core usage, meaning that the y-axis receiver threads spent more time running on P-cores in that configuration: a black cell means
+that the y-axis receiver spent 100% of its time on P-cores, whereas a white cell means that the y-axis receiver spent 0% of its time on P-cores.
+
+
+the scheduler and could be abused to facilitate co-location                                           depending on the processor’s power consumption. This ob-
+between programs and slow down other programs. These                                                  servation undergirds both side-channel attacks of Section 6.
+capabilities have been shown to facilitate microarchitectural
+side-channel attacks [62], [63], [64].                                                                Methodology. In this section, we rely on a new core sam-
+                                                                                                      pling CPU stressor. This stressor consists of n threads, each
+                                                                                                      executing a loop of instructions from Section 3.2’s CPU
+4.2. Thread Director table                                                                            stressors and sampling the current core where it is running
+                                                                                                      every 5 ms. Unlike in Section 3.2, we do not pin the threads
+    We now analyze how scheduling on Windows 11 varies                                                of this section’s CPU stressors to any specific core, allowing
+as a function of varying Thread Director table capabilities.                                          the scheduler to place threads wherever it sees fit.
+In particular, we demonstrate that when Thread Director
+gives idling hints on specific cores, the Windows scheduler                                           Dynamic capabilities. We start by analyzing whether the
+does not schedule any threads on those cores. As we show,                                             scheduling behavior changes when the Thread Director table
+this results in a power consumption-dependent scheduling                                              reports dynamic capabilities compared to the default capa-
+behavior where the average number of active cores varies                                              bilities. Recall from Section 3.2 that dynamic capabilities
+
+
+                                                                                              10
+appear when the processor throttles. To understand if dy-                                            6                                                     6
+
+
+
+
+                                                                                   Zeroed P-cores
+namic capabilities affect scheduling, we run the ALU-only
+
+
+
+
+                                                                                                                                            Used P-cores
+                                                                                                     4                                                     4
+core sampling CPU stressors with a variable number of
+threads n (with 1 ≤ n ≤ N , where N is the number of                                                 2                                                     2
+cores).9 For each experiment, we measure the percentage of                                           0                                                     0
+samples the CPU stressor’s threads spend on P-cores (i.e.,                                                 5    15    25      35      45                            5     15    25      35   45
+the P-core usage). In all cases, we observe no statistically                                                      Time (s)                                                  Time (s)
+significant difference in the P-core usage when the table                                           (a) P-core idling hints (xorl ).                             (b) P-core usage (xorl ).
+reports the default capabilities (the processor does not throt-
+tle) and when it reports dynamic capabilities (the processor                                         6                                                     6
+
+
+
+
+                                                                                   Zeroed P-cores
+
+
+
+
+                                                                                                                                            Used P-cores
+throttles). This is consistent with our observation from Sec-                                        4                                                     4
+tion 3.2 that the core types of the n most performant and
+most efficient cores when running an n-thread workload are                                           2                                                     2
+the same between the default and the dynamic capabilities.                                           0                                                     0
+                                                                                                           5    15    25      35      45                            5     15    25      35   45
+  9. The P-core usage of unpinned CPU-only workloads                                                              Time (s)                                                  Time (s)
+  is the same whether the Thread Director table reports                                        (c) P-cores idling hints (xorh ).                                 (d) P-core usage (xorh ).
+  dynamic capabilities or the default capabilities.
+                                                                                                     6                                                       6
+
+
+
+
+                                                                                    Zeroed P-cores
+
+
+
+
+                                                                                                                                              Used P-cores
+                                                                                                     4                                                       4
+Idling hints. We now analyze whether the scheduling be-
+                                                                                                     2                                                       2
+havior changes when the Thread Director table gives idling
+hints. Recall from Section 3.2 that idling hints occur either                                        0                                                       0
+(i) when the GPU is active and there are n ≤ 8 active CPU                                                  5     15    25     35       45                            5     15    25     35   45
+                                                                                                                   Time (s)                                                  Time (s)
+cores, or (ii) when the processor is throttling and the P-state
+of at least one core falls below a certain value.                                                    (e) P-core idling hints (str).                               (f) P-core usage (str).
+    We start by investigating how the idling hints caused
+                                                                                     Figure 8. Number of idling hints on P-cores and P-core usage when running
+by our memory-intensive CPU stressors affect scheduling.                             the memory-intensive xorl , xorh , and str core sampling CPU stressors
+To this end, we run the memory-intensive core sampling                               with n = 14. When the number of idling hints is higher, the P-core usage
+CPU stressors with a variable number of threads n while                              is lower, confirming that Windows does not schedule threads on cores with
+monitoring the Thread Director table and P-states. As in                             idling hints. Additionally, the number of idling hints (and, hence, idle cores)
+                                                                                     varies depending on the processor’s power consumption.
+Section 3.2, we observe that idling hints begin to appear as
+soon as the processor throttles and the P-state of at least
+one core falls below 15 (for P-cores) or 12 (for E-cores).                           processor throttles, the minimum P-core P-state oscillates
+However, unlike in Section 3.2, idling hints never reach E5 .                        between 12, 15, and 18 and the minimum E-core P-state
+This is because, as soon as idling hints start appearing, the                        oscillates between 10, 12, and 14. This results in the number
+OS stops scheduling threads on the affected cores, causing                           of idling hints oscillating between 0 and 1 in the xorh case
+them to go idle. These idle cores reduce the processor’s                             or 1 and 2 (in the str case). This is directly reflected in the
+power consumption, allowing the P-states to rise. As a result,                       number of active P-cores, which oscillates between 5 and 6
+the idling hints begin to disappear, and the idle cores begin                        or between 4 and 5, respectively.
+to wake up. This, in turn, causes the power consumption to                               The above result demonstrates that the average number
+grow and the P-states to drop again, triggering new idling                           of active P-cores decreases when the processor’s power
+hints. As this cycle repeats, the number of active cores                             consumption grows. To corroborate this finding, we re-run
+oscillates and depends on the power consumption.                                     Figure 8’s experiments with two additional stressor threads
+                                                                                     pinned to the LP E-cores (LP0-1 ), which are otherwise
+  10. When Thread Director gives an idling hint on a core                            unused. Here, we observe results similar to Figure 8 but with
+  (and no threads are pinned exclusively to that core),                              a larger number of idle cores during throttling. Specifically,
+  Windows 11 does not schedule threads on that core.                                 the number of active P-cores oscillates mostly between 1
+                                                                                     and 2 when running the xorl and the xorh stressors, and
+    Figure 8 shows example runs of the xorl , xorh , and                             between 2 and 3 when running the str stressor.
+str memory-intensive core sampling CPU stressors with
+n = 14 threads. When running xorl and the processor                                            11. When running unpinned CPU-only workloads, the
+throttles, the P-states never fall below the aforementioned                                    processor throttles, and the P-state of at least one core
+values. As a result, no idling hints occur, and all cores                                      falls below a certain value, the number of active cores
+remain active. However, when running xorh or str and the                                       varies as a function of the processor’s power consump-
+                                                                                               tion. Specifically, a higher processor’s power consump-
+  9. We confirm that when running these stressors, the P-states are high                       tion results in a lower number of active cores.
+enough for idling hints not to occur, similarly to what we see in Figure 2.
+
+
+
+                                                                              11
+                28
+                26
+                24
+                22
+                20
+      P-state
+
+
+
+                18        xorl
+                16        xorh
+                14        str
+                12        xorl+LP
+                10        xorh+LP
+                 8        str+LP
+                 6
+                               P0         P1          P2               P3                 P4              P5              E0 3            E4 7
+                                                                               CPU core
+
+  Figure 9. Distribution of P-states when running the memory-intensive CPU stressors with n = 14 threads on our 155H processor. The plot includes the
+  results when running each stressor with two additional threads pinned to LP0-1 . Circle size represents how frequently each core (x-axis) runs at each
+  P-state (y-axis). For example, E4-7 has a bigger circle at P-state 12 because, most of the time, it runs at P-state 12. The mean P-states for each workload
+  are marked with an “×”. With higher-power workloads (e.g., str), some cores have smaller (or no) circles due to power-dependent idling hints. However,
+  the P-states of the active cores consistently oscillate between the same values, regardless of the processor’s power consumption.
+
+
+          11                                                                        the power consumption. This demonstrates that the number
+          10                                                                        of active cores can depend on the power consumption even
+           9                                                                        when the CPU frequency is constant.10
+           8
+P-state
+
+
+
+
+                     xorl
+           7         xorh
+                     str                                                              12. Meteor Lake’s power management algorithm prefers
+           6         xorl+LP
+                     xorh+LP                                                          reducing the number of active cores over lowering the
+           5         str+LP                                                           CPU frequency below certain values. Once the CPU
+           4
+                     P0        P1   P2   P3     P4   P5    E0 3    E4 7               cores reach these values, the number of active cores can
+                                          CPU core                                    depend on the processor’s power consumption even in
+                                                                                      the absence of frequency side-channel leakage.
+  Figure 10. Same as Figure 9, but with the maximum P-state capped at 9
+  for P-cores and 8 for E-cores and a reduced processor power limit of 20 W.
+                                                                                        Finally, we investigate how the idling hints caused by our
+                                                                                    GPU stressors affect scheduling. To this end, we execute
+      Figure 9 shows P-state samples collected during the                           the CPU core sampling stressors (with n threads) while
+  above experiments. Interestingly, we observe that when                            simultaneously running the GPU stressors from Section 3.2
+  idling hints occur, the P-states of the active cores consis-                      and monitoring the Thread Director table and P-states. As
+  tently oscillate between the same values, regardless of the                       in Section 3.2, we observe that the first two P-cores (P0-1 )
+  processor’s power consumption. For example, the P-state                           always show idling hints when the GPU is active and
+  of P1 oscillates between 12, 15, and 18, spending most                            n ≤ 8, regardless of the processor’s power consumption.
+  of the time at 15. Similarly, the P-state of E4-7 oscillates                      This results in 2 P-cores always being idle. Moreover, when
+  between 10, 12, and 14, spending most of the time at 12.                          the processor starts throttling and the P-state of at least
+  This behavior suggests that when the processor is throttling                      one core falls below 17 (for P-cores) or 14 (for E-cores),
+  and at least one CPU core is unable to run at or above                            idling hints start occurring on other cores too, except for
+  certain P-states (in our case, 15 for P-cores and 12 for E-                       E7 (when n ≤ 8) or E6-7 (when n > 8). As in the CPU-
+  cores), Meteor Lake’s power management algorithm prefers                          only experiments, when idling hints appear, the OS stops
+  reducing the number of active cores over further lowering                         scheduling threads on the affected cores, causing them to
+  the P-states. In these cases, adjusting the number of active                      go idle. However, due to the high GPU power consumption,
+  cores—not frequency scaling—appears to be the primary                             idling some CPU cores does not help reduce the processor’s
+  mechanism used to maintain safe operating conditions. As                          power consumption enough for the P-states to return above
+  a result, the number of active cores depends on the power                         the aforementioned values. Hence, in our experiments, idling
+  consumption despite the absence of frequency side-channel                         hints always reach E6 (when n ≤ 8) or E5 (when n > 8).11
+  leakage. The P-states are only further reduced if we force                            Figure 11 shows the results when the GPU stressors run
+  the OS to ignore idling hints by manually pinning threads to                      alongside n = 6 xorh core sampling threads. In all cases,
+  enough cores (as we do in Figure 4), or if the power budget                       before the processor starts throttling, P0-1 are idle and the
+  becomes so constrained that core idling alone is insufficient.                    other P-cores are active. This is due to the GPU being active
+      To corroborate this finding, we re-run Figure 8’s ex-                         and n ≤ 8. After the processor starts throttling, all cores
+  periments while manually setting the maximum P-states of
+  P-cores to 9 and E-cores to 8 and reducing the processor                            10. If we reduce the power limit too much (e.g., to 15 W), reducing the
+  power limit to 20 W. In this setup, we still observe that                         number of active cores is not enough and frequency scaling is used too.
+                                                                                      11. We hypothesize that, for lower-power GPU stressors, the number
+  the average number of idle cores is higher when the power                         of active cores may also depend on the processor’s power consumption.
+  consumption is higher. However, as shown in Figure 10, the                        However, even with many idle cores, the GPU stressors we use are too
+  P-states of the active cores remain constant regardless of                        power-hungry for the P-states to return above the aforementioned values.
+
+
+
+                                                                               12
+                  6                                                     6                                                                       2.0
+
+
+
+
+                                                                                                                     P-core cycles (billions)
+Zeroed P-cores
+
+
+                                                                                                                                                1.5
+
+
+
+
+                                                         Used P-cores
+                  4                                                     4
+                                                                                                                                                1.0
+                  2                                                     2
+                                                                                                                                                0.5
+                  0                                                     0
+                                                                                                                                                0.0        1   0    1    0     1    0   1    0   1   0    1     0   1   0    1   0   1    0   1   0
+                        5     15    25     35    45                               5    15    25      35    45
+                                Time (s)                                                 Time (s)                                                          0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19
+                                                                                                                                                                                                     Interval
+             (a) P-core idling hints (fmul).                                  (b) P-core usage (fmul).
+                                                                                                                             Figure 12. Total time the receiver threads spend on P-cores when the
+                  6                                                     6                                                    receiver runs class 0 instructions, the sender transmits a sequence of ‘0’s
+Zeroed P-cores
+
+
+
+
+                                                                                                                             and ‘1’s by alternating class 1 and class 3 instructions, both receiver and
+                                                         Used P-cores
+                  4                                                     4                                                    sender use 6 threads, and the transmission interval is 375 M cycles. When
+                                                                                                                             the sender transmits a ‘1’, the receiver threads spend significantly more
+                  2                                                     2                                                    time on the P-cores than when the sender transmits a ‘0’.
+                  0                                                     0
+                        5     15    25     35    45                               5    15    25      35    45                                   15.0       Capacity
+                                                                                                                                                           Error probability                                                                          0.3
+                                Time (s)                                                 Time (s)                                               12.5
+
+
+
+
+                                                                                                                      Capacity (bps)
+
+
+
+
+                                                                                                                                                                                                                                                        Error Rate
+                                                                                                                                                10.0                                                                                                  0.2
+                 (c) P-core idling hints (fmal ).                             (d) P-core usage (fmal ).
+                                                                                                                                                 7.5
+                                                                                                                                                 5.0                                                                                                  0.1
+                  6                                                       6
+                                                                                                                                                 2.5
+ Zeroed P-cores
+
+
+
+
+                                                           Used P-cores
+
+
+
+
+                                                                                                                                                                                                                                                      0.0
+                  4                                                       4                                                                            0           5               10           15           20             25           30
+                                                                                                                                                                                            Raw bandwidth (bps)
+                  2                                                       2
+                                                                                                                             Figure 13. Raw bandwidth, error rate, and channel capacity using Fig-
+                  0                                                       0                                                  ure 12’s configuration with a variable transmission interval.
+                         5    15    25     35       45                            5     15    25     35    45
+                                Time (s)                                                  Time (s)
+                  (e) P-core idling hints (fmah ).                             (f) P-core usage (fmah ).                     receivers used in Section 4.1. The sender is a variant of
+                                                                                                                             the receiver that can execute instructions of different class
+  Figure 11. Number of idling hints on P-cores and P-core usage when
+  running the fmul, fmal , and fmah GPU stressors and the xorh core
+                                                                                                                             IDs depending on the value of the bit being transmitted.
+  sampling CPU stressor with n = 6. All CPU threads are scheduled to E7                                                      For simplicity, we build our sender to only transmit one bit
+  and the P-core usage goes to zero as soon as the package starts throttling,                                                at a time. To transmit a ‘0’, the sender executes a loop of
+  which happens earlier for GPU stressors using higher power. When running                                                   instructions whose class ID has equal or higher priority on
+  fmul, idling hints oscillate since the scheduler listens to the idling hints,
+  causing the processor to periodically (and temporarily) stop throttling.
+                                                                                                                             P-cores compared to the receiver’s instructions. To transmit
+                                                                                                                             a ‘1’, the sender executes a loop of instructions whose class
+                                                                                                                             ID has lower or equal priority on P-cores compared to the
+  except for E7 become idle. This is due to the P-states falling                                                             receiver’s instructions. The receiver infers each bit’s value
+  below the aforementioned values, which occurs consistently                                                                 based on its threads’ P-core usage during each interval.
+  in the fmah and fmal case (except for a brief peak around
+  second 35 in the trace) and periodically in the fmul case.                                                                 Evaluation. We create a proof-of-concept (POC) imple-
+  As in Section 3.2, the only difference between the fmah and                                                                mentation of our covert channel, where the sender and the
+  fmal stressors is that, due to its higher power consumption,                                                               receiver agree on a fixed bit transmission interval and syn-
+  fmah causes all P-cores to become idle earlier.                                                                            chronize using the timestamp counter. Consider an example
+                                                                                                                             where the receiver runs 6 threads of instructions with class
+            13. When the GPU is active, the processor throttles, and                                                         ID 0, and the sender runs 6 threads of instructions with class
+            the P-state of at least one core falls below a certain value,                                                    ID 1 or 3 to transmit a ‘0’ or ‘1’ bit, respectively. Figure 12
+            all cores become idle except for E7 (when the number                                                             shows the P-core usage measured by the receiver when the
+            of active CPU cores is n ≤ 8) or E6-7 (when n > 8).                                                              sender transmits an alternating sequence of bits with an
+                                                                                                                             interval of 375 M cycles (equivalent to a raw bandwidth
+                                                                                                                             of 8 bps). Every other interval contains high P-core usage
+  5. Covert channel                                                                                                          measurements, which occur when the sender executes class
+                                                                                                                             3 instructions. These intervals are decoded as ‘1’ bits.
+      We now demonstrate how to use the findings from                                                                            We evaluate the above (unoptimized) POC with varying
+  Section 4.1 to mount a reliable cross-core covert channel                                                                  interval durations and while transmitting 1 KB of data on
+  which does not require the sharing of any microarchitectural                                                               our machine with a Core Ultra 155H processor. Figure 13
+  structure nor the use of any (explicit or implicit) timer.                                                                 shows the results, achieving a maximum channel capacity
+                                                                                                                             of 16.62 bits per second. While this channel capacity is
+  Channel setup. Like prior work, our covert channel makes                                                                   relatively low, it is in the same order of magnitude as that of
+  use of a receiver and a sender. The receiver supports three                                                                prior covert channels that do not rely on monitoring shared
+  configurations (one per class ID) corresponding to the three                                                               microarchitectural structures or using timers [8], [9], [15].
+
+
+                                                                                                                13
+          30                                                                                                               mi = mi 1             Threat model. As in the original attacks [9], [68], we
+          26
+                                               mi = mi 1
+                                               mi mi 1
+                                                                             80                                            mi mi 1
+
+
+
+
+                                                           Idling hint (%)
+          22                                                                 60                                                                  assume a chosen-ciphertext attack model, where the adver-
+P-state
+
+
+
+
+          18                                                                                                                                     sary can send ciphertexts to the victim, which always tries
+                                                                             40
+          14                                                                                                                                     to decapsulate them using its static secret key and replies
+                                                                             20
+          10                                                                                                                                     with an acknowledgement indicating the establishment of a
+           6                                                                  0                                                                  shared secret (but no other information). The attacker does
+               P0   P1     P2    P3   P4   P5 E0 3 E4 7                              P0ht0     P0ht1    P1ht0    P1ht1    P2ht0    P2ht1
+                                CPU core                                                                CPU core                                 not have any access to the victim’s machine and can only
+                         (a) P-states                                                         (b) Idling hints                                   remotely measure the time it takes to get replies from the
+                                                                                                                                                 victim. The goal of the attacker is to recover the secret key.
+          12                                   mi = mi 1                                                                     mi = mi 1
+          11                                   mi mi 1        Idling hint (%)                                                mi mi 1
+          10                                                                    40
+                                                                                                                                                 Experimental setup. We consider two system setups. In the
+P-state
+
+
+
+
+           9                                                                                                                                     first setup, we use the default system configuration. In the
+           8                                                                    20
+                                                                                                                                                 second setup, we limit the maximum P-states of P-cores and
+           7
+           6                                                                    0                                                                E-cores to 9 and 8, respectively, and reduce the power limit
+               P0   P1     P2    P3   P4   P5 E0 3 E4 7                               P0ht0     P0ht1    P1ht0    P1ht1    P2ht0    P2ht1        to 16 W (as opposed to the default of 28 W). We confirm that
+                                CPU core                                                                 CPU core
+                                                                                                                                                 in this second setup, the P-states of all active P-cores and
+          (c) P-states (fixed frequency)                                (d) Idling hints (fixed frequency)                                       E-cores remain at 9 and 8, respectively, throughout the du-
+                                                                                                                                                 ration of the attack (as we show in Figure 14c)—preventing
+ Figure 14. Distribution of P-states and number of idling hints while
+ processing 300 concurrent SIKE decapsulation requests for mi ̸= mi−1                                                                            frequency side-channel leakage via Hertzbleed [9].
+ (low power) or mi = mi−1 (high power) cases. Figures 14a and 14b                                                                                     We target Cloudflare’s constant-time implementation of
+ show the results under the default system configuration, and Figures 14c                                                                        SIKE [69] and the SIKE-751 parameter selection, which has
+ and 14d show the results under the setup with the reduced P-states (“fixed                                                                      378-bit long secret keys. For the remote timing attack, we
+ frequency”). Under both setups, the number of idling hints is power-
+ dependent even though the P-states are power-independent.                                                                                       use the same setup as Hertzbleed. Specifically, we configure
+                                                                                                                                                 the server to accept decapsulation requests over HTTP and
+                                                                                                                                                 spawn a new thread to handle each request. The victim’s and
+ 6. Side-channel attacks                                                                                                                         the attacker’s machines are connected to the same network
+                                                                                                                                                 and the average round-trip time between them is 2.3 ms.
+     We now demonstrate that Thread Director enables a                                                                                           The victim’s machine uses our 155H processor.
+ new class of remote power side-channel attacks where an
+ adversary infers the power consumption of a victim solely
+ by observing differences in the OS scheduling behavior.                                                                                         Secret-dependent idling hints. We start by verifying that
+ To this end, we present two end-to-end attacks. The first                                                                                       Thread Director gives fewer number of idling hints when the
+ (Section 6.1) is a remote key extraction attack on a constant-                                                                                  decapsulation function operates on a large number of zero
+ time implementation of the SIKE cryptosystem. The second                                                                                        values—resulting in lower power consumption—than when
+ (Section 6.2) is a cross-origin pixel stealing attack leverag-                                                                                  it does not. To this end, we use Section 3.2’s methodology
+ ing SVG filters in Google Chrome. Unless otherwise stated,                                                                                      to sample the Thread Director table and the P-states of the
+ we run all attacks in the default system configuration, with                                                                                    active cores while processing 300 concurrent decapsulation
+ both Hyper-threading and Turbo Boost enabled.                                                                                                   requests to the SIKE server. We run this experiment 1,000
+                                                                                                                                                 times using challenge ciphertexts that induce zero values,
+                                                                                                                                                 and another 1,000 times using ciphertexts that do not. Since
+ 6.1. Remote timing attack on SIKE
+                                                                                                                                                 we run the experiment with Hyper-threading enabled, we
+     Our first attack targets a constant-time implementation of                                                                                  report idling hints at the granularity of each hyperthread.
+ the Supersingular Isogeny Key Encapsulation (SIKE) cryp-                                                                                            Figures 14a and 14b show the results under the default
+ tosystem, which is a postquantum key encapsulation mecha-                                                                                       system configuration. The results show that the mean P-state
+ nism based on the Supersingular Isogeny Diffie-Hellman key                                                                                      is the same but the average number of idling hints is lower
+ exchange protocol. While SIKE was recently deprecated due                                                                                       when the decapsulation function operates on many zero
+ to unrelated security concerns [65], [66], [67], we choose                                                                                      values (mi ̸= mi−1 ) than when it does not (mi = mi−1 ).
+ it as a target because it serves as a good benchmark to                                                                                         As a result, the P-core usage of the SIKE is also lower under
+ compare our attack against previous remote power side-                                                                                          these conditions. We observe a similar power-dependent
+ channel attacks [9]. The attack exploits a power side-channel                                                                                   number of idling hints when running the experiments in the
+ vulnerability that was discovered by Wang et. al [9] and,                                                                                       setup with the reduced P-states (Figure 14d) even though the
+ concurrently, De Feo et al. [68]. Through this vulnerability,                                                                                   P-states of the active cores is constant (Figure 14c). Neither
+ an adversary with knowledge of the i least significant bits                                                                                     setup shows frequency side-channel leakage.
+ (mi−1 ,...,m0 ) of a secret key m can construct a challenge
+ ciphertext such that SIKE’s decapsulation function operates                                                                                     Remote key recovery. We now demonstrate that the secret-
+ on a large number of zero values (resulting in a lower power                                                                                    dependent number of idling hints observed above translates
+ consumption) if and only if mi ̸= mi−1 . We refer to the                                                                                        to a timing difference that is observable remotely despite
+ original papers [9], [68] for details on the cryptanalysis.                                                                                     the absence of frequency side-channel leakage.
+
+
+                                                                                                                                            14
+              0.15                         mi = mi 1                                            mi = mi 1
+                                                                     0.100
+                                           mi mi 1                                              mi mi 1
+Probability
+
+
+
+
+                                                       Probability
+              0.10                                                   0.075
+                                                                     0.050
+              0.05
+                                                                     0.025
+              0.00                                                   0.000
+                     750   775     800 825       850                         1700      1800        1900
+                                 Time (ms)                                          Time (ms)
+                                                                                                                              (a) original                 (b) recovered
+                       (a) Response time                      (b) Response time (limited freq.)
+                                                                                                                 Figure 16. Result of our pixel stealing POC on Google Chrome, which
+Figure 15. Distribution of the timings measured by the attacker during
+                                                                                                                 retrieves the checkerboard residing in a cross-origin iframe.
+the remote key extraction attack, grouped based on whether they triggered
+a large number of zero values (mi ̸= mi−1 ) or not (mi = mi−1 ).
+Each sample represents the time required to complete 300 concurrent SIKE
+decapsulation requests (all using the same challenge ciphertext).                                                Attack setup. Our POC design is similar to the one used
+                                                                                                                 in prior work [11], [12], [37], [38], [39], [40], [49]. To steal
+                                                                                                                 a pixel, we first scale a cross-origin 1x1 target pixel into
+    As in the original attack [9], we set up the SIKE server                                                     a 3000x3000 iframe. We also apply feColorMatrix
+with a randomly generated key m, and we configure the                                                            and feComponentTransfer in this process to binarize a
+attacker to recover the first 364 bits of this key via an                                                        pixel of any color to black or white. We use feComposite
+adaptive chosen ciphertext attack and the last 14 bits by                                                        to compose a random image and the target iframe. We then
+brute-force search. Having recovered the first i bits of m,                                                      apply a chain of feGaussianBlur filters which applies
+the attacker sends 300 concurrent decapsulation requests to                                                      a two-dimensional Gaussian function on this composed
+the server with a challenge ciphertext that should trigger                                                       iframe. To continuously repeat this application of SVG fil-
+a large number of zero values if and only if mi ̸= mi−1 .                                                        ters, we loop through requestAnimationFrame calls.
+The attacker measures the time to receive responses for all                                                      We make the GPU idle for 2.1 s between each pixel for
+300 requests and repeats this measurement 70 times. If the                                                       the processor to stop throttling. Based on whether the 1x1
+average of the observed times is shorter than a baseline                                                         target pixel was black or white, applying the above stack
+(experimentally established through profiling), the adversary                                                    of SVG filters results in a large difference in GPU power
+concludes that mi ̸= mi−1 ; otherwise, they conclude that                                                        consumption, changing when the processor throttles again.
+mi = mi−1 . The attacker then proceeds to the next bit. If
+20 consecutive bit positions show no timing reduction, we                                                        Inferring the GPU power consumption via core usage.
+assume a bit was recovered incorrectly and backtrack.                                                            Shortly after activating the GPU with the above filter stack,
+                                                                                                                 the processor begins throttling. After this point, Thread
+    Figures 15a (default system configuration) and 15b (re-
+                                                                                                                 Director gives idling hints on all cores except for the last
+duced P-states configuration) show the distribution of the
+                                                                                                                 one or two E-cores. As we discuss in Sections 3.2 and
+300-connection timing samples collected during the attack,
+                                                                                                                 4.2, the time when these idling hints appear depends on
+grouped according to whether the challenge ciphertext trig-
+                                                                                                                 the GPU power consumption. In our framework specifi-
+gered a large number of zero values (mi ̸= mi−1 ) or
+                                                                                                                 cally, we observe that only white pixels cause the processor
+not (mi = mi−1 ). These results demonstrate that secret-
+                                                                                                                 to throttle (and thus exhibit idling hints) within 3.3 s of
+dependent differences in the number of active cores are
+                                                                                                                 launching the filter stack. Thus, an attacker can infer the
+remotely observable even in the absence of frequency side-
+                                                                                                                 target pixel color by checking for the presence of idling
+channel leakage. In the default system configuration, the
+                                                                                                                 hints in the 3.1-3.3 s window after the SVG filter stack
+attack successfully recovered the full secret key in 7 h and
+                                                                                                                 begins. This can be observed even from Javascript, since
+8 min after needing to backtrack twice. In the configuration
+                                                                                                                 the idling hints cause a large reduction in the performance
+with reduced P-states, the attack successfully recovered the
+                                                                                                                 of CPU workloads. Specifically, we infer the presence of
+full secret key in 38 h and 21 min after needing to back-
+                                                                                                                 idling hints by spawning 20 Javascript threads, matching the
+track 5 times. In contrast, the remote key extraction attack
+                                                                                                                 number of hyperthreads on our processor, and measuring the
+demonstrated in the original Hertzbleed paper required 36 h
+                                                                                                                 cumulative number of increments they can do in the above
+to leak the full cryptographic key (on an older x86 processor
+                                                                                                                 200 ms window. Using this setup, the number of increments
+under the default system configuration) [9].
+                                                                                                                 is 2.4× larger when the target pixel is black pixels (no idling
+                                                                                                                 hints) than when it is white (idling hints).
+6.2. Pixel stealing attack                                                                                            To evaluate our attack, we embed a checkerboard in a
+                                                                                                                 cross-origin iframe and demonstrate that an attacker can re-
+                                                                                                                 cover it in Figure 16. Our attack achieves a 96.3% accuracy
+     Our second POC demonstrates a cross-origin pixel steal-                                                     and takes 7.1 s to leak each pixel, which is faster than the
+ing attack on Google Chrome version 135 (the latest at                                                           one reported by Taneja et al. [12] on Intel GPUs (22.6 s per
+the time of writing). The attack is similar to the cross-                                                        pixel) and slightly slower than the one reported by Wang et
+component Hertzbleed attack demonstrated by Wang et                                                              al. [11] on Intel GPUs (1-3 s per pixel). We expect that this
+al. [11] but is the first to leak due to OS scheduling behavior.                                                 time could be reduced with careful optimization.
+
+
+                                                                                                            15
+7. Discussion and future work                                         this approach incurs high performance overheads and may
+                                                                      not prevent attacks when the CPU power budget is severely
+Other system-on-a-chip components. While this work only               constrained (e.g., due to high-power GPU workloads or
+considers CPU and GPU workloads, an outstanding question              custom power limits, as we show in Section 6).
+is whether our attack can be generalized to leak secrets from              In use cases where doing so is possible, performing
+other system on a chip (SoC) components. For example,                 frequent key refreshes (as recommended by prior work [10])
+Intel mentions that Thread Director hints may also depend             would also mitigate our attack, since remote power side-
+on the power consumption of the Neural Processing Unit                channel attacks require the ability to repeatedly initiate
+(NPU), which is used by AI workloads [70]. Investigating              operations with the same secret key.
+the feasibility of our attack on the NPU (and potentially                  In the long term, research is needed to develop gen-
+other on-chip accelerators) requires future work. However,            eral, practical mechanisms to mitigate remote power side-
+the techniques we use to build our cross-component attacks            channel attacks purely from software. Physical power side-
+should be applicable to components beyond the GPU.                    channel defenses such as masking [77], [78] would prevent
+                                                                      our attacks, but masking is program-specific and incurs
+Other microarchitectures and OSs. Intel claims that, while            significant performance overheads. As prior work notes, a
+the way Thread Director exposes information to the OS                 more practical approach could involve taking advantage of
+has remained consistent across all Intel processors since             the lower resolution of remote power side-channel attacks
+Alder Lake, the internal power management algorithms de-              compared to physical ones [9], [11]. For example, ensuring
+termining what information Thread Director provides have              that average power usage in a given time period (e.g., 1 ms)
+changed with Meteor Lake [54], [70]. Indeed, we were                  is independent of secret data might be a sufficient mitigation.
+unable to replicate our attacks and trigger idling hints on an        However, how to apply this approach to arbitrary programs
+Intel Core i9-13900 Raptor Lake processor. We hypothesize             remains an open research question.
+it should be possible to port our attacks to Intel microarchi-             Finally, our pixel stealing attack can be mitigated by
+tectures released after Meteor Lake (e.g., Lunar Lake and             restricting sensitive data from being displayed inside cross-
+Arrow Lake), but doing so may require additional tuning.              origin iframes (cf. Section 2.4).
+    Two open questions are whether our attacks can be
+generalized to other OSs and to non-Intel processors. We              8. Related work
+believe that the answer is primarily “yes”. First, Intel is
+working to add Thread Director support to other OSs, such                  Hertzbleed [9] was the first work to demonstrate that—
+as Linux [71]. Second, other vendors are starting to offer            when the processor hits certain thermal or power limits and
+architectures with Thread Director-like optimizations. For            starts throttling—the processor’s CPU frequency becomes
+example, AMD recently submitted for review a series of                dependent on the CPU (and GPU [11]) power consumption.
+patches implementing an AMD Hardware Feedback Inter-                  Our attack similarly relies on the processor throttling but
+face driver designed to provide “behavioral classification and        exploits differences in the CPU scheduling behavior rather
+a dynamically updated ranking table for the scheduler to use          than frequency scaling. Specifically, we show that when the
+when choosing cores for tasks” [72]. Similarly, comments              active cores are unable to run above certain frequencies, Me-
+in the open-sourced macOS kernel code suggest that the                teor Lake’s power management algorithm prefers reducing
+scheduler may use “signals like thermal levels for optimal            the number of active cores rather than further lowering the
+power/perf tradeoffs for a platform” [73] and that some cores         CPU frequency. This can lead to power-dependent schedul-
+may be “derecommended due to thermals” [74]. We leave a               ing leakage even in the absence of frequency leakage.
+detailed investigation of these optimizations to future work.              Our work is also related to the work from Taneja et
+                                                                      al., who demonstrated that when the processor throttles, the
+Mitigations. One possible mitigation to our attacks is to             GPU frequency depends on the GPU power consumption,
+disable Thread Director via the IA32_HW_FEEDBACK_                     enabling pixel stealing attacks on Intel and other GPUs [12].
+CONFIG and IA32_HW_FEEDBACK_THREAD_CONFIG                             Our pixel stealing attacks also rely on the GPU downclock-
+MSRs [21]. We verified that writing 0 to these MSRs effec-            ing its frequency, but do not require the ability to measure
+tively prevents Thread Director table and class ID updates,           the GPU rendering time. Additionally, our pixel stealing
+respectively. However, this approach requires privileged ac-          attack is faster on Intel GPUs, where Taneja et al.’s attack
+cess, applies system-wide, may result in suboptimal perfor-           leaked 1 pixel every 22.6 s (with 77% accuracy).
+mance (according to Intel—some workloads enjoy 14% per-                    Finally, our work is related to the rich literature on pixel
+formance improvement with Thread Director enabled [61]),              stealing attacks, which we covered in Section 2.4, and to
+and leaves the system still vulnerable to Hertzbleed.                 recent research on remote power side-channel attacks, which
+    Since both our attack and Hertzbleed rely on the proces-          we covered in Section 1. Concurrent work from Oberhuber
+sor throttling, a more general system-level mitigation against        et al. demonstrates that both these attacks can be performed
+both attacks is to reduce the likelihood that the processor           by exploiting unprivileged APIs provided by the Android
+throttles. One way to achieve this is to lower the maximum            sensor framework [79]. Our work is the first to demonstrate
+allowed CPU P-state, as recommended by prior work and                 that both these attacks can be performed just by monitoring
+the cryptographic community [9], [12], [75], [76]. However,           differences in the OS scheduling behavior.
+
+
+                                                                 16
+9. Conclusion                                                                     [14] Y. Cohen, K. S. Tharayil, A. Haenel, D. Genkin, A. D. Keromytis,
+                                                                                       Y. Oren, and Y. Yarom, “HammerScope: Observing DRAM power
+                                                                                       consumption using Rowhammer,” in CCS, 2022.
+    We demonstrated that the power management algorithms
+of modern Intel architectures enable a new class of remote                        [15] M. Lipp, D. Gruss, and M. Schwarz, “AMD prefetch attacks through
+                                                                                       power and time,” in USENIX Security, 2022.
+power side-channel attacks that work even in the absence
+of frequency side-channel leakage. The root cause of these                        [16] A. Kogler, J. Juffinger, L. Giner, L. Gerlach, M. Schwarzl,
+                                                                                       M. Schwarz, D. Gruss, and S. Mangard, “Collide+Power: Leaking in-
+attacks is hardware-guided scheduling due to Intel Thread                              accessible data with software-based power side channels,” in USENIX
+Director. We showed that this optimization depends on the                              Security, 2023.
+processor’s power consumption and leads to behaviors—                             [17] M. Botvinnik, T. Laor, T. Rokicki, C. Maurice, and Y. Oren, “The
+such as variations in the number of active cores—that can be                           finger in the power: How to fingerprint PCs by monitoring their power
+observed via remote-timing analysis. Our attacks are up to                             consumption,” in DIMVA, 2023.
+5× faster than those previously demonstrated on older x86                         [18] Intel, “Running average power limit energy reporting / cve-2020-8694
+processors and remain effective even when the frequency                                , cve-2020-8695 / intel-sa-00389,” https://www.intel.com/content/ww
+of the active CPU cores is constant. Thus, future mitiga-                              w/us/en/developer/articles/technical/software-security-guidance/advi
+                                                                                       sory-guidance/running-average-power-limit-energy-reporting.html,
+tions should not just focus on frequency leakage and must                              accessed on Oct 28, 2024.
+consider all sources of remote power side-channel leakage.
+                                                                                  [19] L. Brown, “powercap: restrict energy meter to root access,” https:
+                                                                                       //git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?i
+Acknowledgment                                                                         d=949dd0104c496fa7c14991a23c03c62e44637e71, 2020, accessed
+                                                                                       on Oct 28, 2024.
+   We thank the reviewers for their feedback and Intel                            [20] E. Rotem, A. Yoaz, L. Rappoport, S. J. Robinson, J. Y. Mandelblat,
+PSIRT for their collaboration during the disclosure process.                           A. Gihon, E. Weissmann, R. Chabukswar, V. Basin, R. Fenger et al.,
+                                                                                       “Intel Alder Lake CPU architectures,” IEEE Micro, vol. 42, no. 3,
+This work was supported in part by a CyLab Seed grant and                              2022.
+a Korea Foundation for Advanced Studies fellowship.
+                                                                                  [21] Intel, Intel 64 and IA-32 Architectures Software Developer’s Manual,
+                                                                                       October 2024.
+References                                                                        [22] Microsoft, “Scheduling priorities - Win32 apps — Microsoft Learn,”
+                                                                                       https://learn.microsoft.com/en-us/windows/win32/procthread/schedul
+[1]   S. Mangard, E. Oswald, and T. Popp, Power Analysis Attacks: Re-                  ing-priorities, accessed on Oct 28, 2024.
+      vealing the Secrets of Smart Cards. Springer Science & Business             [23] “SVG and CSS filters can leak cross-origin data via iframes,” https:
+      Media, 2008, vol. 31.                                                            //issues.chromium.org/issues/401081629, 2025, accessed on Apr 1
+[2]   S. Mangard, “A simple power-analysis (SPA) attack on implementa-                 2025.
+      tions of the AES key expansion,” in ICISC, 2002.                            [24] H. Chung, M. Kang, and H.-D. Cho, “Heterogeneous multi-
+[3]   T. Messerges, “Using second-order power analysis to attack DPA                   processing solution of Exynos 5 Octa with ARM big.LITTLE tech-
+      resistant software,” in CHES, 2000.                                              nology,” Samsung, White Paper, 2012.
+
+[4]   T. Messerges, E. Dabbish, and R. Sloan, “Investigations of power            [25] Apple, “Apple unleashes M1,” https://www.apple.com/newsroom/2
+      analysis attacks on smartcards,” in USENIX Smartcard, 1999.                      020/11/apple-unleashes-m1/, 2020, accessed on May 2 2024.
+
+[5]   P. Kocher, J. Jaffe, and B. Jun, “Differential power analysis,” in          [26] Intel, “Lakefield: Hybrid CPU with Foveros technology,” https://ww
+      CRYPTO, 1999.                                                                    w.intel.com/content/www/us/en/newsroom/resources/lakefield.html,
+                                                                                       2020, accessed on May 2 2024.
+[6]   M. Zhao and E. Suh, “FPGA-based remote power side-channel at-
+      tacks,” in S&P, 2018.                                                       [27] ——, “Intel unveils 12th Gen Intel Core, launches world’s best
+                                                                                       gaming processor, i9-12900K,” https://www.intel.com/content/ww
+[7]   H. Mantel, J. Schickel, A. Weber, and F. Weber, “How secure is green             w/us/en/newsroom/news/12th- gen- core- processors.html, 2021,
+      IT? the case of software-based energy side channels,” in ESORICS,                accessed on May 2 2024.
+      2018.
+                                                                                  [28] AMD, “AMD unveils Ryzen 8000G series processors: Zen 4 APUs
+[8]   M. Lipp, A. Kogler, D. Oswald, M. Schwarz, C. Easdon, C. Canella,                for desktop with Ryzen AI,” https://www.anandtech.com/show/212
+      and D. Gruss, “PLATYPUS: Software-based power side-channel at-                   08/amd-unveils-ryzen-8000g-series-processors-zen-4-apus-for-deskt
+      tacks on x86,” in S&P, 2021.                                                     op-with-ryzen-ai, 2024, accessed on May 2 2024.
+[9]   Y. Wang, R. Paccagnella, E. He, H. Shacham, C. W. Fletcher, and             [29] Intel, “Meteor Lake architecture overview,” https://www.intel.com/co
+      D. Kohlbrenner, “Hertzbleed: Turning power side-channel attacks into             ntent/www/us/en/content-details/788851/meteor-lake-architecture-o
+      timing attacks on x86,” in USENIX Security, 2022.                                verview.html, 2023, accessed on May 2 2024.
+[10] C. Liu, A. Chakraborty, N. Chawla, and N. Roggel, “Frequency                 [30] ——, Intel 64 and IA-32 Architectures Optimization Reference Man-
+     throttling side-channel attack,” in CCS, 2022.                                    ual, April 2024.
+[11] Y. Wang, R. Paccagnella, A. Wandke, Z. Gang, G. Garrett-Grossman,            [31] N. Rukmabhatla, R. Chabukswar, S. Gohad, and M. Chynoweth,
+     C. W. Fletcher, D. Kohlbrenner, and H. Shacham, “DVFS frequently                  “Intel performance hybrid architecture & software optimizations,”
+     leaks secrets: Hertzbleed attacks beyond SIKE, cryptography, and                  Intel, Tech. Rep., 2021.
+     CPU-only data,” in S&P, 2023.
+                                                                                  [32] Intel, “What is clock speed?” https://www.intel.com/content/www/
+[12] H. Taneja, J. Kim, J. J. Xu, S. van Schaik, D. Genkin, and Y. Yarom,              us/en/gaming/resources/cpu-clock-speed.html, accessed on Nov 7,
+     “Hot pixels: Frequency, power, and temperature attacks on GPUs and                2024.
+     ARM SoCs,” in USENIX Security, 2023.
+                                                                                  [33] R. J. Wysocki, “intel_pstate CPU performance scaling driver,”
+[13] Z. Zhang, S. Liang, F. Yao, and X. Gao, “Red alert for power leakage:             https://docs.kernel.org/admin-guide/pm/intel pstate.html, accessed
+     Exploiting Intel RAPL-induced side channels,” in ASIACCS, 2021.                   on Nov 7, 2024.
+
+
+
+                                                                             17
+[34] Intel, “Frequency throttling side channel software guidance for cryp-         [56] D. R. Subbareddy, G. N. Srinivasa, E. Gorbatov, S. D. Hahn, D. A.
+     tography implementations,” https://www.intel.com/content/www/us/e                  Koufaty, P. Brett, and A. Prabhakaran, “Apparatus and method for
+     n/developer/articles/technical/software-security-guidance/best-practic             intelligently powering heterogeneous processor components,” Patent
+     es/frequency-throttling-side-channel-guidance.html, 2022, accessed                 US9672046B2, 2012.
+     on Nov 7, 2024.                                                               [57] S. Jahagirdar, A. Koker, Y. Harel, K. Brand, C. Gurram, E. Finley,
+[35] Linux, “rapl.c,” https://github.com/torvalds/linux/blob/master/arch                B. Borole, and C. N. Rodriguez, “Resource load balancing based on
+     /x86/events/rapl.c, accessed on Oct 29, 2024.                                      usage and power limits,” Patent US10983581B2, 2017.
+[36] “W3C scalable vector graphics (SVG) 1.1 (second edition),” https:             [58] “EEVDF scheduler,” https://docs.kernel.org/scheduler/sched-eevdf.h
+     //www.w3.org/TR/SVG11/, 2011, accessed on May 2 2024.                              tml, accessed on Oct 28, 2024.
+[37] P. Stone, “Pixel perfect timing attacks with HTML5,” Context Infor-           [59] “CFS scheduler,” https://docs.kernel.org/scheduler/sched-design-CFS
+     mation Security, White Paper, 2013.                                                .html, accessed on Oct 28, 2024.
+[38] R. Kotcher, Y. Pei, P. Jumde, and C. Jackson, “Cross-origin pixel             [60] F. Zhou, M. Goel, P. Desnoyers, and R. Sundaram, “Scheduler
+     stealing: Timing attacks using CSS filters,” in CCS, 2013.                         vulnerabilities and attacks in cloud computing,” Journal of Computer
+                                                                                        Security, vol. 21, no. 4, 2013.
+[39] M. Andrysco, D. Kohlbrenner, K. Mowery, R. Jhala, S. Lerner, and
+                                                                                   [61] Z. Liu, “[RFC 00/26] Intel Thread Director virtualization,” https:
+     H. Shacham, “On subnormal floating point and abnormal timing,” in
+                                                                                        //lwn.net/Articles/960772/, 2024, accessed on Nov 7, 2024.
+     S&P, 2015.
+                                                                                   [62] D. Gullasch, E. Bangerter, and S. Krenn, “Cache games - bringing
+[40] D. Kohlbrenner and H. Shacham, “On the effectiveness of mitigations
+                                                                                        access-based cache attacks on AES to practice,” in S&P, 2011.
+     against floating-point timing channels,” in USENIX Security, 2017.
+                                                                                   [63] T. Allan, B. B. Brumley, K. Falkner, J. Van de Pol, and Y. Yarom,
+[41] “Canvas composite operations and CSS blend modes leak cross-origin                 “Amplifying side channels through performance degradation,” in
+     data via timing attacks,” https://issues.chromium.org/issues/4008698               CCS, 2016.
+     4, 2017, accessed on May 2 2024.
+                                                                                   [64] Y. Zhu, B. Chen, Z. N. Zhao, and C. W. Fletcher, “Controlled preemp-
+[42] “Cross-origin pixel reading and history sniffing via SVG filter timing             tion: Amplifying side-channel attacks from userspace,” in ASPLOS,
+     attack,” https://issues.chromium.org/issues/40086661, 2017, accessed               2025.
+     on May 2 2024.
+                                                                                   [65] W. Castryck and T. Decru, “An efficient key recovery attack on
+[43] “SVG filter timing attack,” https://bugzilla.mozilla.org/show bug.cgi              SIDH,” in EUROCRYPT, 2023.
+     ?id=711043, 2011, accessed on May 2 2024.
+                                                                                   [66] D. Robert, “Breaking SIDH in polynomial time,” in EUROCRYPT,
+[44] “W3C filter effects module level 1,” https://www.w3.org/TR/filter-e                2023.
+     ffects-1/#priv-sec, 2018, accessed on May 2 2024.
+                                                                                   [67] L. Maino, C. Martindale, L. Panny, G. Pope, and B. Wesolowski, “A
+[45] Mozilla, “Firefox rolls out Total Cookie Protection by default to more             direct key recovery on SIDH,” in EUROCRYPT, 2023.
+     users worldwide,” https://blog.mozilla.org/en/products/firefox/firefox        [68] L. De Feo, N. El Mrabet, A. Genêt, N. Kaluderović, N. L.
+     -rolls-out-total-cookie-protection-by-default-to-all-users-worldwide               de Guertechin, S. Pontié, and É. Tasso, “SIKE channels: Zero-value
+     /, 2022, accessed on Apr 1 2025.                                                   side-channel attacks on SIKE,” TCHES, vol. 2022, 2022.
+[46] J. Hofmann and T. Huang, “Introducing state partitioning,” https:             [69] A. Faz-Hernández and K. Kwiatkowski, Introducing CIRCL: An
+     //hacks.mozilla.org/2021/02/introducing-state-partitioning/, 2021,                 Advanced Cryptographic Library, Cloudflare, 2019, https://github
+     accessed on Apr 1 2025.                                                            .com/cloudflare/circl. Accessed on Nov 7, 2024.
+[47] “Feature: Cookies default to SameSite=Lax,” https://chromestatus.c            [70] R. Chabukswar, “Intel Thread Director: Lunar Lake optimizations
+     om/feature/5088147346030592, 2020, accessed on Apr 1 2025.                         explained — talking tech — Intel technology,” https://www.youtube.
+[48] “[meta] enable sameSite=lax by default,” https://bugzilla.mozilla.org              com/watch?v=agJwHsShFd8, accessed on Nov 7, 2024.
+     /show bug.cgi?id=1617609, 2020, accessed on Apr 1 2025.                       [71] R. Neri, “[PATCH v4 00/24] sched: Introduce classes of tasks for
+[49] Y. Wang, R. Paccagnella, Z. Gang, W. R. Vasquez, D. Kohlbrenner,                   load balance,” https://lkml.org/lkml/2023/6/13/8, accessed on Oct 28,
+     H. Shacham, and C. W. Fletcher, “GPU.zip: On the side-channel                      2024.
+     implications of hardware-based graphical data compression,” in S&P,           [72] M. Larabel, “AMD hardware feedback interface ”HFI” driver updated
+     2024.                                                                              for heterogeneous CPUs,” https://www.phoronix.com/news/AMD-H
+                                                                                        FI-Linux-Driver-v2, 2024, accessed on Nov 7, 2024.
+[50] S. O’Connell, L. A. Sour, R. Magen, D. Genkin, Y. Oren, H. Shacham,
+     and Y. Yarom, “Pixel thief: Exploiting SVG filter leakage in Firefox          [73] Apple, “xnu/osfmk/kern/sched prim.c,” https://github.com/apple-oss
+     and Chrome,” 2024.                                                                 -distributions/xnu/blob/xnu-11215.1.10/osfmk/kern/sched prim.c,
+                                                                                        2024, accessed on Nov 7, 2024.
+[51] PhyxionNL, “LibreHardwareMonitor,” https://github.com/LibreHa
+     rdwareMonitor/LibreHardwareMonitor, 2024, accessed on Oct 29,                 [74] ——, “xnu/tests/sched/all cores running.c,” https://github.com/apple
+     2024.                                                                              -oss-distributions/xnu/blob/xnu-11215.1.10/tests/sched/all cores run
+                                                                                        ning.c, 2024, accessed on Nov 7, 2024.
+[52] I. Cutress, “Intel 12th gen Core Alder Lake for desktops: Top SKUs
+     only, coming November 4th,” https://www.anandtech.com/show/169                [75] PQC Email List, “HertzBleed : power side channel attacks on SIKE,”
+     59/intel-innovation-alder-lake-november-4th/3, 2021, accessed on                   https://groups.google.com/a/list.nist.gov/g/pqc-forum/c/jAj 8Hreqc0,
+     Nov 7, 2024.                                                                       2022, accessed on Oct 28, 2024.
+[53] Intel, “Intel Core Ultra processors,” https://download.intel.com/new          [76] D. J. Bernstein, “Timing attacks: Overclocking FAQ,” https://timing
+     sroom/2023/ai/ai-everywhere-2023/Intel-Core-Ultra-Processors-Med                   .attacks.cr.yp.to/overclocking.html, 2022, accessed on Oct 28, 2024.
+     ia-Presentation.pdf, 2023, accessed on Nov 7, 2024.                           [77] S. Chari, C. S. Jutla, J. R. Rao, and P. Rohatgi, “Towards sound
+                                                                                        approaches to counteract power-analysis attacks,” in CRYPTO, 1999.
+[54] L. Waldock, “How does Thread Director manage Intel Meteor Lake?”
+     https://www.kitguru.net/components/cpu/leo-waldock/how-does-thr               [78] L. Goubin and J. Patarin, “DES and differential power analysis the
+     ead-director-manage-intel-meteor-lake/, accessed on Nov 7, 2024.                   “duplication” method,” in CHES, 1999.
+[55] M. Gupta, “Optimizing software on Lunar Lake processor hybrid                 [79] M. Oberhuber, M. Unterguggenberger, L. Maar, A. Kogler, and
+     architecture — tech talk — innovation selects,” https://www.yout                   S. Mangard, “Power-related side-channel attacks using the Android
+     ube.com/watch?v=1ULS LLHTnc, accessed on Nov 7, 2024.                              sensor framework,” in NDSS, 2025.
+
+
+
+
+                                                                              18
+

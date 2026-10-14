@@ -1,0 +1,7 @@
+id: KLLXCRASH
+url: https://raw.githubusercontent.com/torvalds/linux/v6.12/arch/x86/kernel/crash.c
+origin: raw
+pinned: 2026-10-14
+sha256: 88dc8e4055236eecd753efdb53c453f4278aed0deed39a637c2eecece0590cc7
+lines: 518
+bytes: 13012

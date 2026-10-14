@@ -1,0 +1,1143 @@
+                         DVFS Frequently Leaks Secrets: Hertzbleed Attacks
+                          Beyond SIKE, Cryptography, and CPU-Only Data
+
+        Yingchen Wang∗ , Riccardo Paccagnella† , Alan Wandke† , Zhao Gang∗ , Grant Garrett-Grossman† ,
+                     Christopher W. Fletcher† , David Kohlbrenner‡ , Hovav Shacham∗
+           ∗ University of Texas at Austin, † University of Illinois Urbana-Champaign, ‡ University of Washington
+
+
+
+Abstract—The recent Hertzbleed disclosure demonstrates how                   In this paper, we initiate the study of Hertzbleed
+remote-timing analysis can reveal secret information previously          after SIKE. Through three case studies, we show that
+only accessible to local-power analysis. At worst, this consti-          Hertzbleed’s effects extend beyond SIKE to other cryptosys-
+tutes a fundamental break in the constant-time programming               tems; beyond cryptography to other software that handles
+principles and the many deployed programs that rely on them.             secret data; and beyond the CPU cores to data processed
+But all hope is not lost. Hertzbleed relies on a coarse-grained,         elsewhere on a system-on-chip (SoC).
+noisy channel that is difficult to exploit. Indeed, the Hertzbleed           Our first two case studies concern cryptography. In both,
+paper required a bespoke cryptanalysis to attack a specific              we show that Hertzbleed gives a new way to reveal compro-
+cryptosystem (SIKE). Thus, it remains unclear if Hertzbleed              mising information also targeted in previous side-channel
+represents a threat to the broader security ecosystem.                   attacks: for ECDSA, the number of leading 0 bits in the
+    In this paper, we demonstrate that Hertzbleed’s effects are          nonce (cf. [5]–[11]); for Classic McEliece, whether the num-
+wide ranging, not only affecting cryptosystems beyond SIKE,              ber of errors exceeds the correction bound (cf. [12]–[14]).
+but also programs beyond cryptography, and even computa-                 The implementations we study (BearSSL for ECDSA, the
+tions occurring outside the CPU cores. First, we demonstrate             optimized reference implementation for Classic McEliece)
+how latent gadgets in other cryptosystem implementations—                are hardened against timing side channels, yet we identify
+specifically “constant-time” ECDSA and Classic McEliece—
+                                                                         novel ways in which they are vulnerable to Hertzbleed.
+                                                                             Our attack against BearSSL’s ECDSA implementation is
+can be combined with existing cryptanalysis to bootstrap
+                                                                         on the edge of practicality, and notable mostly for breaking
+Hertzbleed attacks on those cryptosystems. Second, we demon-
+                                                                         an extremely carefully written implementation of a stan-
+strate how power consumption on the integrated GPU influ-
+                                                                         dardized and well-studied cryptosystem. By contrast, our
+ences frequency on the CPU—and how this can be used to
+                                                                         second attack, against Classic McEliece, is practical, and
+perform the first cross-origin pixel stealing attacks leveraging
+                                                                         we demonstrate full plaintext recovery via 17.5 days of
+“constant-time” SVG filters on Google Chrome.
+                                                                         interaction with the server across a LAN.
+                                                                             One limitation of both case studies is that ECDSA
+1. Introduction                                                          signing and Classic McEliece decapsulation are too fast to
+                                                                         saturate the CPU (to reach thermal limits) with a request-
+    Hertzbleed is a recently-discovered class of timing at-              per-TCP-connection server. For the sake of demonstration,
+tacks that can leak secrets even from correctly implemented              we sidestep this limitation with a server that multiplexes
+constant-time code [1]. Unlike traditional timing attacks,               multiple requests in a single TCP connection; we discuss
+which are only able to leak “digital features” (e.g., instruc-           this design decision further below.
+tion count) related to a program’s execution, Hertzbleed can                 In our third case study, we show that Hertzbleed can be
+turn power side channels into timing attacks. As a result,               used to violate the same-origin policy in the latest version of
+Hertzbleed can leak “analog features” (e.g., features of                 Google Chrome due to data-dependent power consumption
+instruction operands) that could not be previously leaked via            in the integrated GPU (iGPU) when applying SVG filters to
+timing attacks. This finding, made possible by the ubiquitous            graphical data. This attack is completely practical, recover-
+dynamic voltage and frequency scaling feature of modern                  ing pixel values cross origin at between 1 and 3 pixels per
+hardware, has challenged decades of research on mitigating               second across half a dozen Intel and AMD machines we
+both power side-channel attacks and timing attacks.                      tested. Along the way we demonstrate, for the first time,
+    Fortunately, despite its significance, Hertzbleed has only           that iGPUs exhibit data-dependent power consumption, and
+been demonstrated on one specific cryptographic primitive,               that variable power draw in one SoC component (the iGPU)
+SIKE. That attack crucially took advantage of SIKE’s inner               can cause frequency throttling in another (the CPU cores).
+workings to construct ciphertexts that trigger a sustained               Notably, ours is the first demonstrated pixel stealing attack
+low-power state in the CPU depending on a secret bit.                    in which the SVG filter rendering code runs in the iGPU
+With SIKE now deprecated due to unrelated security con-                  and where the filter’s running time is the same regardless of
+cerns [2]–[4], Hertzbleed’s security implications are unclear.           leaked pixel color.
+
+
+                                                                     1
+   Our core contributions are:                                         Table 1: CPUs used in Section 3’s experimental setup.
+  • We demonstrate that there exist cryptographic imple-                                                               Base        Max
+                                                                                  CPU Model                 Cores
+    mentations beyond SIKE vulnerable to Hertzbleed.                                                                Frequency   Frequency
+  • We demonstrate that Hertzbleed can be induced by                    AMD Ryzen 7 4800U (Zen 2)            8      1.80 GHz    4.20 GHz
+    computations occurring outside the CPU cores.                       Intel Core i7-8700 (Coffee Lake)      6     3.20 GHz    4.60 GHz
+                                                                        Intel Core i7-12700K (Alder Lake)    12     3.60 GHz    4.80 GHz
+  • We demonstrate how to leverage this cross-component
+    Hertzbleed effect to perform cross-origin pixel stealing
+    in Google Chrome, entirely from JavaScript.
+                                                                     3.1. Experimental Setup
+Disclosure. We disclosed our findings to Intel, AMD,
+Google, BearSSL and the Classic McEliece team. BearSSL                    We run our experiments on three machines, one with
+acknowledged our findings. The Classic McEliece team did             an AMD processor and two with an Intel processor, whose
+not respond. As of April 2023, the Chrome developers were            details are shown in Table 1. All machines run Ubuntu 22.04
+still deciding whether and how to patch.                             with Linux 5.15 and the latest microcode patches installed.
+                                                                     To monitor CPU frequency and package domain power
+2. Background: Hertzbleed                                            consumption, we use the same approach as Wang et al. [1].
+                                                                     For the CPU frequency, we use the MSR_IA32_MPERF and
+    Modern processors dynamically adjust their CPU fre-              MSR_IA32_APERF registers. For the power consumption,
+quency to reduce power consumption (during low CPU load)             we use the running average power limit (RAPL) inter-
+or to ensure that thermal parameters remain below safe               face [15, §15.10]. When monitoring CPU frequency, we use
+limits (during high CPU load). This feature is commonly              the default system configuration. Our i7-12700K implements
+known as dynamic voltage and frequency scaling (DVFS).               Intel’s recently introduced data operand independent timing
+Hertzbleed attacks leverage the discovery that, during high          (DOIT) mechanism [16]. On this machine, we run CPU
+CPU loads, DVFS-induced frequency adjustments depend                 frequency experiments twice, once with DOIT disabled and
+on the data being computed on. This is because these adjust-         again with DOIT enabled. When monitoring CPU power
+ments depend on the CPU power consumption, which is data             consumption (package domain), we disable frequency boost
+dependent. Moreover, data-dependent frequency changes di-            so that the CPU runs at the base frequency. When reporting
+rectly translate to execution time differences (as 1 hertz = 1       average CPU frequency, power, or execution time, we first
+cycle/second), which are remotely observable. Specifically,          filter out the outliers and then compute the average.
+Wang et al. demonstrated that computing on data with high                 Some of our experiments rely on separate client and
+Hamming Weight (HW) or Hamming Distance (HD) causes                  server processes. The primitives we study in this section are
+the CPU to run at a lower frequency than computing on                too fast for a simple TCP-connection-per-request server to
+data with low HW or HD [1]. They exploited this obser-               saturate our CPUs, unlike SIKE’s decapsulation. We consid-
+vation to perform a remote key extraction on constant-time           ered carefully tuning the network stack a la Shenango [17],
+implementations of SIKE, a post-quantum key encapsulation            but settled instead on a simple connection-multiplexing
+mechanism. They concluded that “current cryptographic en-            server. The client establishes multiple TCP connection to
+gineering practices for how to write constant-time code are          the server, opens multiple logical streams within each con-
+no longer sufficient to guarantee constant time execution            nection (using the Go Yamux library), and sends multiple
+of software”. Despite its significance, however, this claim          requests sequentially within each stream. We do not claim
+has only been shown to hold against SIKE. Moreover,                  that any deployed server uses this configuration, but we do
+Hertzbleed was only ever applied to leak secrets in the CPU.         expect that other server configurations in which the client
+                                                                     can saturate the CPU would show similar results.
+3. Beyond SIKE: The Possibility of Triggering                             The target server and the attacker are both connected to
+Hertzbleed in Other Cryptosystems                                    the same network, and we measure an average round-trip
+                                                                     time of 600 µs between the two machines.
+    We now demonstrate, for the first time, that the implica-
+tions of Hertzbleed to constant-time cryptography extend             3.2. Case Study on ECDSA
+beyond SIKE. To this end, we show that the constant-
+time implementations of two other prominent cryptosystems                ECDSA is a popular signature scheme with an unfor-
+are also affected by Hertzbleed. The first is the Elliptic           tunate vulnerability: A leak of the nonce—the ephemeral
+Curve Digital Signature Algorithm (ECDSA), a widely-                 randomness—used in generating a signature reveals the
+used classical public key cryptosystem. The second is Clas-          long-term signing key. To compensate for this vulnerability,
+sic McEliece, an emerging post-quantum cryptosystem that             implementations of the ECDSA signing operation must be
+recently advanced to the Fourth Round of NIST’s Post-                carefully written to avoid leaking information about the
+Quantum Cryptography (PQC) competition. Without taking               nonce over a side channel. In this section, we show that
+Hertzbleed into account on modern CPUs, cryptographic im-            the implementation of ECDSA signing in an especially
+plementations following current constant-time programming            conservative cryptographic library, BearSSL, leaks infor-
+principles can fail to achieve true constant-time execution.         mation about the nonce through Hertzbleed. Ironically, the
+
+
+                                                                 2
+programming tricks used to make the signing code constant-                   in BearSSL’s latest development version.2 For concreteness,
+time are the source of the power difference that makes the                   we describe BearSSL’s “m64” implementation (the default
+Hertzbleed attack possible.                                                  on 64-bit platforms) of arithmetic on the NIST P-256 curve.
+                                                                                  On this curve, BearSSL implements scalar multiplica-
+Background. ECDSA is an elliptic curve signature scheme,                     tion using a fixed 4-bit window left-to-right double-and-
+and inherits the following global parameters from the curve                  add algorithm, shown in Listing 1, which is extracted
+over which it is defined:                                                    (and rewrapped) from ec_p256_m64.c. The function
+   • E(Fq ): An elliptic curve E over a finite field Fq .                    point_mul_inner can be used to compute [k]P for any
+   • n: A large prime that divides the order of E(Fq ).                      scalar k and any point P in constant time. Its argument W
+   • G: An element of E(Fq ) that has order n.                               holds the 4-bit window lookup table [1]P, [2]P, . . . [15]P ;
+    An ECDSA keypair consists of a secret signing key d ∈                    when P is the public curve generator G, as is the case for
+Z/nZ and a public verification key Q = [d]G.                                 ECDSA signing, this table is precomputed.
+    Given a nonce k and a message to sign whose hash                              The loop maintains an accumulator point Q. An iteration
+is h (both quantities in Z/nZ), the signing algorithm first                  of the main loop (listing lines 15–64) computes Q ← [16]Q +
+computes U ← [k]G. It then sets r ← (U )x mod n, where                       [bits]P , where bits is a four-bit nibble extracted from
+the notation (·)x means the x coordinate of the argument.                    the scalar k (line 28).
+Finally, it computes s ← k −1 (h + dr) mod n. The ECDSA                           The code uses a series of clever tricks to implement this
+signature is (r, s).                                                         in constant time while accounting for edge cases.
+                                                                                  First, in a naive implementation, we would start the loop
+Extracting the secret key with a known nonce. Crucially,                     at the most significant nonzero nibble of k and, in that
+knowledge of the nonce k used to generate a signature (r, s)                 iteration, set Q ← [bits]P . This would, of course, not be
+would allow an attacker to reconstruct the signing key d as                  constant time. Instead, point_mul_inner tracks whether
+(sk −h)/r mod n. This means that even a temporary failure                    Q is uninitialized using the flag qz. So long as the flag
+of a system’s random number generator could compromise                       qz is set, Q holds the all-0 bitpattern. (The projective point
+its long-term secret.1                                                       doubling function, p256_double, is written in such a way
+     One approach for hardening ECDSA against randomness                     that doubling an all-0 input produces an all-0 output.)
+failures is to derandomize it: To generate the nonce by                           Second, to extract [bits]P from the array W without
+applying a cryptographic pseudorandom function (PRF) to                      using a secret value as an array index, the function iterates
+the message. RFC 6979 specifies a concrete instantiation of                  through every entry of W, using bitwise masks to extract
+this hardening measure, with HMAC as the PRF [19].                           only the entry W[n] for which n +1 = bits (lines 36–47).
+     A consequence of derandomizing ECDSA that is impor-                     When bits = 0, the mask condition is never satisfied, and
+tant for our attack is that the signer will use the same nonce               T is never updated from the all-0 bitpattern with which it was
+every time it signs a given message.                                         initialized. The all-0 bitpattern is not the bit representation
+                                                                             of any affine point on the curve, so in the case bits = 0
+Extracting the secret key with known nonce bits. The                         the p256_add_mixed operation that takes T as an input
+leak of even partial information about nonces can undermine                  (line 50) does not produce meaningful output.
+ECDSA security. A line of beautiful cryptanalytic results                         Third, masking logic using the qz and bnz flags ensures
+shows how an attacker who obtains a handful of signatures                    that, at the bottom of the loop, the accumulator Q is set to
+whose nonces all have their most significant few bits equal                  the right value:
+to 0 can recover the secret key. For 256-bit curves, just
+                                                                              1) If Q holds a meaningful value (qz is unset) and T holds
+64 signatures with nonces whose top 4 bits are 0, or just
+                                                                                 a meaningful value (bnz is set), then the conditional
+32 signatures with nonces whose top 8 bits are 0, suffice
+                                                                                 copy at line 61 will overwrite Q with U, which holds
+for recovering the signing key [5]. (Other leakage patterns
+                                                                                 the sum of Q and T.
+are also dangerous; see Heninger [20].)
+                                                                              2) If Q holds a meaningful value (qz is unset) but T does
+    A naive implementation of scalar multiplication leaks the
+                                                                                 not (bnz is unset), then the conditional copy will not
+length of the scalar multiplier (i.e., the number of leading
+                                                                                 overwrite Q, leaving it at 16 times its value in the
+0 bits) via a timing side channel. That leak makes such an
+                                                                                 previous loop iteration due to the four p256_double
+implementation unsuitable for computing [k]G as part of
+                                                                                 invocations (lines 24–27).
+ECDSA signing. ECDSA implementations use a variety of
+                                                                              3) If Q does not yet hold a meaningful value (qz is set)
+mitigations to close this potential side channel, for example
+                                                                                 but T does (bnz is set), then the mask m is set to all-1
+padding k by adding multiples of n until it is a fixed length;
+                                                                                 (line 55), causing Q’s x and y coordinates to be copied
+see Weiser et al. [21] for a survey.
+                                                                                 from T (lines 57–58) and its z coordinate to be set to
+                                                                                 (the Montgomery representation of) 1 (line 59). In this
+Scalar multiplication in BearSSL’s ECDSA implemen-
+                                                                                 case the flag qz is cleared (line 62).
+tation. Below, we examine the implementation of ECDSA
+  1. Indeed, the PlayStation 3’s signing key was recovered because its         2. Commit 46f7dddce75227f2e40ab94d66ceb9f19ee6b1b0,
+ECDSA implementation used predictable nonces [18].                           8 June 2022.
+
+
+
+                                                                         3
+ 1   static void point_mul_inner(p256_jacobian *R,               4) Finally, if Q does not yet hold a meaningful value (qz
+ 2     const p256_affine *W,                                        is set) and T also does not (bnz is unset), none of the
+ 3     const unsigned char *k, size_t klen)                         masking operations changes the value of Q.
+ 4   {
+ 5     p256_jacobian Q;
+                                                                   In ECDSA signing, the point_mul_inner function
+ 6     uint32_t qz;                                            is always called with a 32-byte (256-bit) k; the above tricks
+ 7                                                             ensure that its running time is the same regardless of how
+ 8       memset(&Q, 0, sizeof Q);                              many leading all-0 nibbles k has, under a traditional Kocher-
+ 9       qz = 1;
+10       while (klen -- > 0) {
+                                                               style analysis that rules out secret-dependent branching,
+11         int i;                                              indexing, and variable-time instructions [22].
+12         unsigned bk;
+13                                                             BearSSL ECDSA under power analysis. However, the
+14         bk = *k ++;
+15         for (i = 0; i < 2; i ++) {
+                                                               power usage of the point_mul_inner function varies
+16           uint32_t bits;                                    depending on how many leading all-0 nibbles k has.
+17           uint32_t bnz;                                         The variable Q is initialized to the all-0 bitpattern, and
+18           p256_affine T;                                    holds that value until a non-zero nibble is encountered. The
+19           p256_jacobian U;                                  point T extracted from the window also holds the all-0
+20           uint32_t n;
+21           int j;                                            bitpattern in every loop iteration where bits = 0.
+22           uint64_t m;                                           As a result, each additional leading all-0 nibble in k
+23                                                             induces four additional p256_double calls whose input
+24           p256_double(&Q);                                  is all-0, an extra p256_add_mixed call both of whose
+25           p256_double(&Q);
+26           p256_double(&Q);                                  inputs are all-0, and some additional bitwise operations
+27           p256_double(&Q);                                  with all-0 inputs in the point_mul_inner loop. Every
+28           bits = (bk >> 4) & 0x0F;                          intermediate value produced in these subroutine calls is also
+29           bnz = NEQ(bits, 0);                               all-0. The result is that leading all-0 nibbles trigger ALU
+30
+31           /* Lookup point in window. If the bits            dataflows with low HW/HD: The more leading all-0 nibbles
+32            * are 0, we get something invalid,               k has, the lower the power consumption.
+33            * which is not a problem because we                  Because scalar multiplication is by far the most com-
+34            * will use it only if the bits are               putationally intensive step in ECDSA signing, a significant
+35            * non-zero. */                                   power difference in scalar multiplication induces a signifi-
+36           memset(&T, 0, sizeof T);
+37           for (n = 0; n < 15; n ++) {                       cant power difference for the signing operation as a whole.
+38             m = -(uint64_t)EQ(bits, n + 1);
+39             T.x[0] |= m & W[n].x[0];                        BearSSL ECDSA under Hertzbleed. Crucially, BearSSL’s
+40             T.x[1] |= m & W[n].x[1];
+41             T.x[2] |= m & W[n].x[2];
+                                                               ECDSA signing is derandomized using RFC 6979. As a
+42             T.x[3] |= m & W[n].x[3];                        result, every time a given message is signed, the same
+43             T.y[0] |= m & W[n].y[0];                        nonce is chosen. If we repeatedly request signatures from a
+44             T.y[1] |= m & W[n].y[1];                        multithreaded signing server for a message that happens to
+45             T.y[2] |= m & W[n].y[2];
+46             T.y[3] |= m & W[n].y[3];
+                                                               be associated with a nonce with many top all-0 nibbles,
+47           }                                                 all the signing operations will have low power draw. If
+48                                                             we repeatedly request signatures for a message associated
+49           U = Q;                                            with a nonce whose top nibble is nonzero, all the signing
+50           p256_add_mixed(&U, &T);
+51
+                                                               operations will have high power draw.
+52           /* If qz is still 1, then Q was                       As we show below, this accumulated power difference
+53            * all-zeros, and this is conserved               is significant enough to induce timing variability under
+54            * through p256_double(). */                      Hertzbleed. As a result, BearSSL’s ECDSA signing routine
+55           m = -(uint64_t)(bnz & qz);                        is not constant time in practice despite following the Kocher
+56           for (j = 0; j < 4; j ++) {
+57             Q.x[j] |= m & T.x[j];                           principles for constant-time programming.
+58             Q.y[j] |= m & T.y[j];
+59             Q.z[j] |= m & F256_R[j];                        Experimental validation. We use the setup of Section 3.1
+60           }                                                 to locally monitor CPU frequency and power consumption
+61           CCOPY(bnz & ˜qz, &Q, &U, sizeof Q);
+62           qz &= ˜bnz;                                       when BearSSL ECDSA generates signatures with nonces
+63           bk <<= 4;                                         containing 1 to 20 leading 0s. We sample power/frequency
+64         }                                                   every 1 ms and collect 1,000,000 data points per experiment.
+65       }                                                         Our Proof-of-Concept (PoC) has a randomly generated
+66       *R = Q;                                               secret key d. For each count i of leading 0 bits, we create
+67   }
+                                                               3 random messages {mi,0 , mi,1 , mi,2 } whose RFC 6979
+Listing 1: BearSSL P-256 scalar multiplication implemen-       nonces have exactly i leading 0 bits.
+tation, m64 variant.                                               We launch a multithreaded BearSSL signing server. The
+                                                               server spawns pthreads on all CPU cores. Each thread
+
+
+                                                           4
+                                                                           3.8540                                                           4.0265
+
+
+
+
+                                                         Frequency (GHz)
+Power (Watts)
+
+
+                42.02                                                      3.8535
+                                                                                                                                            4.0260
+
+
+
+
+                                                                                                                                 Time (s)
+                                                                           3.8530
+                42.00
+                                                                           3.8525                                                           4.0255
+                41.98
+                                                                           3.8520
+                        0     5      10      15     20                              0     5      10     15      20                          4.0250
+                        Number of leading 0s in nonce                               Number of leading 0s in nonce                                      5         10         15       20
+    (a) CPU power consumption vs (b) CPU frequency vs number                                                                                         Number of leading 0s in nonce
+    number of leading 0s in k    of leading 0s in k                                                                      Figure 2: Remote timing vs number of leading 0s in the
+Figure 1: Average CPU power consumption and frequency                                                                    nonce k using BearSSL ECDSA on our i7-8700 CPU.
+on our i7-8700 CPU while BearSSL ECDSA signs messages
+that generate nonces k with different numbers of leading 0s.
+                                                                                                                         3.3. Case Study on Classic McEliece
+
+                                                                                                                             Classic McEliece is a round-4 submission to NIST’s
+handles the signing request with mi,j , s as input and runs in                                                           Post-Quantum Cryptography Standardization Project that is
+an infinite loop for the duration of the experiment. Figure 1                                                            related, but not identical, to the (1978) McEliece cryptosys-
+shows the results on our i7-8700 CPU, grouped according                                                                  tem [23]. It builds a key encapsulation mechanism (KEM)
+to the number of leading 0s in k .                                                                                       from the Niederreiter cryptosystem, which is a dual version
+     First, our results demonstrate that the CPU power con-                                                              of the original McEliece cryptosystem and is specified to be
+sumption during BearSSL ECDSA’s signature generation                                                                     implemented using binary Goppa codes [24].
+depends on the number of leading 0s in k . In Figure 1a,                                                                     The original McEliece system is vulnerable to an adap-
+we confirm that the CPU power consumption decreases as                                                                   tive chosen-ciphertext attack (CCA) called Sloppy Al-
+the number of leading 0s in k increases.                                                                                 ice [12], which relies on a decoding failure oracle to recover
+     Second, our results demonstrate that the above power                                                                the plaintext. Classic McEliece claims to be not vulnerable
+leakage translates to a frequency leakage under Hertzbleed.                                                              to this attack due to the implicit rejection in the KEM that
+In Figure 1b, we confirm the CPU frequency increases as the                                                              checks plaintext re-encryption against the ciphertext [24].
+number of leading 0s in k increases. We observe consistent                                                                   We show the specific implementation choice of the Clas-
+results across all our tested processors and regardless of                                                               sic McEliece’s NIST submission contains a decoding failure
+DOIT mode status.                                                                                                        oracle under power analysis, which can be turned into timing
+     Next, we show that the frequency signal is also visible                                                             analysis under Hertzbleed. As a result, there exists timing
+remotely as a timing difference. We set up server and                                                                    leakage in Classic McEliece even though its implementation
+client following Section 3.1 with the i7-8700 as our server.                                                             follows the current constant-time programming principles.
+Our server is embedded with a long-term signing secret
+key. The server reads in the message, performs the signing                                                               Background. The computational objects on which Classic
+computation, and sends the signature back to the client.                                                                 McEliece is built are error-correcting codes. (By contrast,
+     The client targets 1, . . . , 20 leading 0s of k using the                                                          ECDSA is built on elliptic curves.)
+messages generated above. For each message mi,j , the client                                                                 Specifically, Classic McEliece uses binary Goppa codes.
+spawns 12 TCP concurrent connections. Each TCP connec-                                                                   A binary Goppa code is an (n, k) linear code C over a finite
+tion starts 200 logical streams, and each logical stream sends                                                           field F2m and is a k -dimensional (k = n − mt) subspace of
+out 100 signing requests in a loop. The client times how long                                                            the vector space Fn2m ; here t is a crucial parameter described
+it takes the server to finish 12×100×200 = 120,000 signing                                                               next. For any pair of codewords (x, y) in C , the distance
+requests and collects 500 samples. The client interleaves all                                                            between them, dist(x, y), is the Hamming distance. The
+mi,j to even out unusual behavior on the server.                                                                         weight of x ∈ Fn2m , wt(x), is its Hamming weight.3
+     Figure 2 shows the results grouped according to the                                                                     A binary Goppa code C as above has error-correction
+number of leading 0s. These results demonstrate that non-                                                                capacity t, which means that a receiver can recover a
+constant-time signal is remotely observable. The signing                                                                 codeword that has been corrupted in up to t positions, but
+time decreases when the number of leading 0 bits in k                                                                    not in t + 1 or more. More precisely, given a codeword c
+increases because the server CPU frequency increases.                                                                    and an arbitrary vector e, if wt(e) ≤ t, there is an efficient
+                                                                                                                         decoding algorithm A that always recovers c from c ⊕ e,
+                                                                                                                         but if wt(e) > t, it fails to recover c [25].
+Discussion. While the timing differences shown above are                                                                     A binary Goppa code C has an (n − k) × n parity check
+clear, they are small in absolute terms and compared to                                                                  matrix H such that HcT = 0 for any c in C . For an arbitrary
+measurement noise. As a result, we do not claim that remote                                                              vector c′ ∈ Fn2 , the syndrome of c′ is Hc′T ∈ F2n−k .
+key extraction is practical, even with a server that can be                                                                  A Classic McEliece private key comprises a binary
+induced to perform ECDSA signing on all hardware threads.                                                                Goppa code C and a random string s used when the re-
+Our implementation would take over 200 days to collect
+enough messages with 8 leading 0 bits to recover the key.                                                                  3. Details about binary Goppa codes can be found in Appendix A.
+
+
+
+                                                                                                                     5
+                                                                      1   // If decode succeeds, roots of locator are
+ Algorithm 1: Classic McEliece adaptive CCA                           2   // positions of 1s in plaintext e'; otherwise,
+ given a decoding failure oracle.                                     3   // locator is a random polynomial.
+                                                                      4   bm(locator, s_priv);
+   Input: C , H , Decoding failure Oracle                             5   fft(eval, locator);
+   Output: Plaintext e                                                6
+ 1 e = {}                                                             7   // re-encryption and weight check
+ 2 for i ← 0 to n do                                                  8   // If decoding succeeds, error256 contains
+                                                                          // wt(e') nonzero entries; otherwise,
+ 3    C ′ ← C ⊕ H[i]                                                  9
+                                                                     10   // error256 contains very few nonzero entries.
+ 4    if Oracle(C ′ ) ̸= Failure then                                11   allone = vec256_set1_16b(0xFFFF);
+ 5        e ← e ∪ {i}                                                12   for (i = 0; i < 16; i++)
+                                                                     13   {
+ 6   return e                                                        14     error256[i] = vec256_or_reduce(eval[i]);
+                                                                     15     error256[i] = vec256_xor(error256[i],
+                                                                            ,→  allone);
+                                                                     16   }
+encryption check fails. After reducing the parity-check ma-          17   // Expand error256 to scaled for bitslicing,
+trix H of C to the systematic form [In−k |T ], the public            18   // which amplifies the difference in the
+                                                                     19   // number of non-zero entries.
+key is T , a matrix of size (n − k) × k . (Here In−k is the          20   scaling_inv(scaled, inv, error256);
+(n − k) × (n − k) identity matrix.)                                  21   // Input scaled to transposed FFT to compute
+    Encapsulation picks a random vector e ∈ Fn2 with                 22   // H*error256, which further amplifies the
+wt(e) = t. Then it recovers H as [In−k |T ] from the public          23   // difference in HW/HD.
+                                                                          fft_tr(s_priv_cmp, scaled);
+key T and generates the ciphertext C = He ∈ Fn−k     2   ; the       24
+                                                                     25
+session key K is the hash of e as described below.                   26   // Check the validity of re-encryption, but it
+    Decapsulation takes in the secret key and a ciphertext C         27   // is too late, because the Hertzbleed signal
+and outputs the session key K as follows:                            28   // is already generated.
+                                                                     29   check_synd = synd_cmp(s_priv, s_priv_cmp);
+  1) Extend C to v = (C, 0, . . . , 0) ∈ Fn2 by appending k
+     zeros.                                                          Listing 2: Classic McEliece re-encryption code, annotated.
+  2) If v is within the error-correction capacity of the de-
+     coding algorithm A, A recovers e′ as v ⊕ c where c is
+     a unique codeword such that dist(c, v) ≤ t.4 Otherwise               A decoding failure oracle is some way (for example,
+     A recovers e′ as failure ⊥.                                     through a side channel) for the adversary to learn whether
+  3) Check wt(e′ ) = t and that re-encrypting e′ outputs C .         or not A outputs ⊥ given input C of the adversary’s choice.
+  4) If the checks fail, compute K = Hash(0, s, C). Other-           If the adversary has access to a decoding failure oracle, they
+     wise, compute K = Hash(1, e′ , C).                              can extract e bit by bit as follows. The key observation is
+    For the attacks we describe, it is important to remember         that, if C is a ciphertext corresponding to an error vector e,
+that ciphertexts generated by the encapsulation algorithm            then C ′ = C ⊕ H[i] is a ciphertext corresponding to the
+have error vector e with weight exactly t and the decoding           error vector e′ that agrees with e in all positions except i;
+subroutine A invoked in step 2 of the decapsulation has a            here H[i] is the ith column of the parity-check matrix H ,
+sharp transition in behavior: It will recover a codeword (and        which the adversary can reconstruct given the public key. If
+error vector) with at most t errors but will fail to recover         e[i] = 1, then e′ [i] = 0, so C ′ = C ⊕ H[i] has t − 1 errors.
+any codeword with t + 1 or more errors. For more details             By contrast, if e[i] = 0, then e′ [i] = 1, so C ′ = C ⊕ H[i]
+on Classic McEliece, we refer to its NIST submission [24].           has t + 1 errors. Given C ′ , a decoding failure oracle will
+                                                                     distinguish these two cases, and reveal whether e[i] is 0 or
+An Adaptive CCA on Classic McEliece with a decoding                  1. We provide details about this CCA in Appendix B.
+failure oracle. Classic McEliece is vulnerable to an adaptive             A naive plaintext recovery attack based on the above
+CCA if given a decoding failure oracle [13]. With such an            observation is shown in Algorithm 1 and can be optimized
+oracle, an adversary who knows a ciphertext can recover the          by almost a factor of 10 as shown in prior work [13].
+plaintext. The underlying idea originates from the Sloppy
+Alice attack on the original McEliece cryptosystem [12].
+    Suppose the adversary knows a ciphertext C = He and              Classic McEliece decapsulation under power analysis.
+wishes to recover the corresponding weight-t error vector e          The Classic McEliece NIST submission implementations are
+and thus the plaintext. If the adversary can manipulate C to         meant to keep the adversary from obtaining a decoding fail-
+C ′ by adding or removing an error, they can induce the sharp        ure oracle by a timing side channel. However, we show that
+transition of behavior in the decoding subroutine described          three of its four implementations—avx, sse, and vec—
+above. If C ′ has t − 1 errors, the decoding subroutine will         nevertheless allow the adversary to infer decoding fail-
+output e′ with wt(e′ ) = t − 1. By contrast, if C ′ has t +          ure through Hertzbleed. A specific implementation choice
+1 errors the decoding subroutine will fail (and output ⊥)            shared by these implementations but not the unvectorized
+because t + 1 exceeds the error-correction capacity of A.            implementation ref—the use of bitslicing—causes step 3
+                                                                     of decapsulation (the re-encryption check) to run with high
+  4. Since v = c ⊕ e′ , e′ = v ⊕ c.                                  HW/HD data if the decoding succeeds, but low HW/HD data
+
+
+                                                                 6
+if the decoding fails. When the same ciphertext is repeatedly                                 0.20              Hit on error                        0.6   Hit on error
+                                                                                                                Do not hit on error                       Do not hit on error
+decapsulated, the different power draw between these data                                     0.15
+
+
+
+
+                                                                                                                                      Probability
+                                                                                                                                                    0.4
+
+
+
+
+                                                                                Probability
+patterns triggers different processor frequency profiles and                                  0.10
+therefore different decapsulation timings.                                                                                                          0.2
+                                                                                              0.05
+     Listing 2 shows the re-encryption checks in the avx
+                                                                                              0.00                                                  0.0
+implementation of the mceliece348864 parameter set                                                   46 47 48 49 50 51                                    3.4        3.5    3.6   3.7
+(which has n = 3488, t = 64, and m = 12). The code                                                        Power (Watts)                                           Frequency (GHz)
+shown is excerpted from the decrypt function, with com-                                        (a) CPU power vs H[i]                            (b) CPU frequency vs H[i]
+ments added for annotation. We confirmed that we can also
+trigger similar timing leakage in the other two optimized                       Figure 3: Power consumption and frequency on our i7-8700
+(sse and vec) implementations for this parameter set.                           CPU while running Classic McEliece’s decapsulation on
+                                                                                C ′ = C ⊕ H[i] with H[i] hitting or not on hitting an error.
+     Classic McEliece uses the constant-time Berlekamp-
+Massey (BM) algorithm for decoding [26]. Given a cipher-
+text C = He′ , the BM algorithm returns an error-locator
+                                                                                Experimental validation. We use the setup of Section 3.1
+polynomial locator (listing line 4). The algorithm pro-
+                                                                                to locally monitor CPU frequency and power consumption
+ceeds to check the validity of locator via re-encryption.
+                                                                                while running Classic McEliece’s decapsulation with differ-
+     When decoding succeeds, the roots of locator iden-                         ent input ciphertexts. We sample power/frequency every 1
+tify the positions of 1s in e′ . When decoding fails, locator                   ms and collect 2, 000, 000 data points per experiment.
+is a random polynomial, which most likely has a few roots
+                                                                                    We launch a multithreaded Classic McEliece decapsu-
+over F2m . The locator polynomial is evaluated on all
+                                                                                lation server with a static secret key. The server spawns
+field elements using a fast Fourier Transform (FFT) (line 5).
+                                                                                pthreads on all CPU cores. Each thread handles a decapsula-
+The entries of eval are scanned to identify those that are 0
+                                                                                tion request with a ciphertext and the secret key as input and
+(i.e., are roots of locator) and the results are saved into
+                                                                                runs in an infinite loop for the duration of the experiment.
+the boolean array error256 (lines 11–16). If wt(e′ ) ≤ t,
+the decoding succeeds, and error256 has wt(e′ ) non-zero                            Starting from a valid ciphertext C = He (known to the
+entries. If wt(e′ ) > t, the decoding fails, and error256                       adversary), we construct 2 groups of malformed ciphertexts:
+has a few non-zero entries.5                                                          1) G1 reflects our naive CCA in Algorithm 1. G1 consists
+     Then, at line 20, error256 is converted to scaled,                                  of ten different ciphertexts C ′ = C ⊕H[i]. Five of them
+a 2d array bitsliced representation of elements in F2m [28].                             have H[i] that hits on an entry of e. They do not trigger
+Bitslicing is a data orthogonalization technique that stores a                           the decoding failure because the number of errors that
+x-bit data into x variables by spreading each bit of data                                C ′ contains is 1 below the error-correction capacity t.
+into the i-th bit of each x variables. Bitsliced representations                         The other five have H[i] that does not hit on an entry of
+are suitable for constant-time implementations because they                              e. They trigger the decoding failure because the number
+decompose complicated operations into a series of bitwise                                of errors that C ′ contains is 1 above t.
+operations. However, bitslicing creates a significant power                           2) G2 reflects the optimized CCA as shown by Lahr et al.
+leakage here because it amplifies the HW/HD difference in                                that queries the decoding failure oracle on malformed
+error256 into a bigger one. Compared to a successful                                     ciphertexts C ′ containing as many as x errors below
+decoding, a decoding failure creates on average t − 2 fewer                              or above the capacity t [13]. (For the parameter set we
+non-zero entries in error256. However, in scaled the                                     target, x = 10.) G2 contains eighteen different C ′ such
+difference is amplified to around m(t−2)/2 because bitslic-                              that nine of them contain t−10 to t−2 errors (inducing
+ing spreads one data element into multiple machine words.                                a decoding failure) and the other nine contain t + 2 to
+     Even worse, at line 24, scaled is passed to a trans-                                t + 10 errors (not inducing a decoding failure).
+posed FFT, fft_tr, whose butterfly subroutine recursively                           Figure 3 shows the results for G1 , grouped according
+combines the results of lower-level butterflies into higher-                    to whether or not H[i] hits on an error. When H[i] does
+level butterflies. Any HW/HD difference in the fft_tr                           not hit on an error, the decoding failure is triggered, and
+input will be further amplified as the butterfly expands [28].                  the decapsulation produces a data flow with lower HW/HD
+     As a result, the re-encryption subroutine exhibits a                       (due to the bitslicing in re-encryption) compared to when
+meaningful power leakage that reveals whether the decoding                      H[i] hits on an error. As a result, the power consumption
+failed. With such a decoding failure oracle we can extract                      decreases and the CPU frequency increases.
+the plaintext following Algorithm 1.                                                Figure 4 shows the results for G2 . Again, when C ′
+     Finally, at line 29, the algorithm checks the validity of                  introduces 2 to 10 extra errors, the decapsulation consumes
+re-encryption, but this does not mitigate the power leakage                     less power and runs at a higher CPU frequency compared to
+because it comes in too late.                                                   when C ′ removes 2 to 10 existing errors. The gap between
+                                                                                the two cases in both the power consumption and CPU
+  5. Experimentally we find error256 in this case contains at most 2–3
+                                                                                frequency suggests that the power/frequency leakage due to
+non-zero entries. A random polynomial over a finite field has one root in       triggering decoding failure can be distinguished regardless
+expectation [27].                                                               of the extra number of errors being introduced or removed
+
+
+                                                                            7
+                47.90                                                                                                                                           Hit on error
+                                                                           3.694                                                                                Do not hit on error               3.454
+
+
+
+
+                                                         Frequency (GHz)
+                47.85                                                                                                                 0.2
+Power (Watts)
+
+
+
+
+                                                                                                                        Probability
+                                                                                                                                                                                                  3.452
+
+
+
+
+                                                                                                                                                                                       Time (s)
+                47.80                                                      3.692
+                                                                                                                                      0.1                                                         3.450
+                47.75                                                      3.690
+                47.70                                                      3.688                                                                                                                  3.448
+                                                                                                                                      0.0
+                        10      5     0       5     10                             10      5     0       5     10                           3.42   3.44     3.46 3.48           3.50                      10      5     0       5     10
+                             Number of extra errors                                     Number of extra errors                                            Time (s)                                             Number of extra errors
+    (a) CPU power vs Number of (b) CPU frequency vs Number                                                                 (a) G1 : Remote timing leakage (b) G2 : Remote timing leakage
+    extra errors               of extra errors                                                                             vs H[i]                        vs Number of extra errors in C ′
+Figure 4: Average power consumption and frequency on our                                                                Figure 5: Remote timing for the naive CCA (simulated by
+i7-8700 CPU while running Classic McEliece’s decapsula-                                                                 G1 ) and the optimized CCA by Lahr et al. [13] (simulated
+tion on C ′ such that C ′ contains -2 to -10 or 2 to 10 extra                                                           by G2 ), using Classic McEliece on our i7-8700 CPU.
+errors compared to C .
+
+                                                                                                                        4. Beyond Cryptography and CPU Core Data:
+by C ′ . We observe consistent results across all our tested                                                            Leaking Web Browser Secrets from the iGPU
+processors and regardless of DOIT mode status.
+                                                                                                                            We introduce the first Hertzbleed attack where data-
+                                                                                                                        dependent CPU frequency differences are induced by com-
+Classic McEliece decapsulation under Hertzbleed. We
+                                                                                                                        putations occurring outside the CPU core Specifically, we
+demonstrate that the above frequency leakage is even visible
+                                                                                                                        demonstrate, for the first time, that CPU frequency adjust-
+remotely. We set up a server and a client following section
+                                                                                                                        ments are affected by the integrated GPU (iGPU) power
+3.1 with the server running on our i7-8700 CPU. The server
+                                                                                                                        consumption. Additionally, the iGPU power consumption
+is embedded with a long-term secret key. The server reads in
+                                                                                                                        depends on the data values being computed on in the iGPU.
+the malformed ciphertext C ′ and performs the decapsulation,
+                                                                                                                        As a result, CPU frequency adjustments depend on the data
+after which it sends an acknowledgment back to the client.
+                                                                                                                        values being processed in the iGPU. We use this observation
+    The client uses the same G1 and G2 groups of C ′ as                                                                 to construct a pixel stealing attack on the latest version of
+above. For each C ′ , the client spawns 12 TCP concurrent                                                               Google Chrome that allows attackers to recover content in a
+connections. Each connection starts 500 logical streams, and                                                            cross-origin iframe due to iGPU power differences created
+each logical stream sends out 100 decapsulation requests in                                                             by SVG filters. Ours is the first cross-origin pixel stealing
+a loop. The client times how long it takes the server to                                                                attack after Chrome offloaded all SVG filter rendering to the
+finish 12 × 500 × 100 = 600,000 decapsulation requests and                                                              GPU, and where the SVG filter stack itself does not exhibit
+collects 500 data points. The client interleaves all C ′ to even                                                        any timing variance based on input values.
+out unusual behavior on the server machine.                                                                                 In independent and concurrent work, Taneja et al. show
+    Figure 5 shows the results grouped by C ′ . In Figure 5a,                                                           that (integrated and discrete) GPU power consumption can
+we show that there is a remote timing leakage for our naive                                                             trigger GPU frequency changes [29] in integrated and dis-
+CCA in Algorithm 1. When the number of errors in C ′ is                                                                 crete GPUs from multiple vendors. Like us, Taneja et al.
+one above the capacity t (H[i] does not hit on an error),                                                               construct a pixel stealing attack against Chrome. Our attack
+the decoding failure is triggered and the decapsulation time                                                            and Taneja et al.’s attack both induce pixel-color–dependent
+decreases because the server CPU frequency increases. In                                                                power consumption in the GPU, but differ in how the
+Figure 5b, we show that there is a remote timing leakage                                                                attacker measures the power consumption difference. In our
+for the optimized CCA of Lahr et al. [13]. In terms of                                                                  attack, CPU frequency varies, so the attacker measures the
+decapsulation time, the gap between C ′ removing x number                                                               running time of a synthetic JavaScript workload running
+of errors, and C ′ introducing x number of errors suggests                                                              on the CPU (see Section 4.5); in Taneja et al.’s attack, the
+that the timing leakage due to decoding failure is robust.                                                              GPU frequency varies and so, therefore, does GPU workload
+                                                                                                                        running time, so the attacker can directly query filter running
+Plaintext recovery. We validate the apparent leakage by                                                                 time (using requestAnimationFrame).
+performing a full plaintext recovery on the optimized avx
+implementation of Classic McEliece with the parameter set                                                               4.1. Background: Pixel Stealing Attacks
+mceliece348864 and following a similar approach to
+Lahr et al. We profile the server and determine a timing                                                                    A Web browser manages secrets on behalf of its user
+threshold for decoding failures using the original ciphertext                                                           with each of many sites the user visits. Some (but not all)
+that triggers 64 errors and a malformed ciphertext that                                                                 of these secrets influence the visible content of site pages
+does not trigger any error. We collect 300 data points per                                                              rendered by the browser. For example, the main Gmail page
+query and re-run a query when the result is inconclusive.                                                               shows the contents of a logged-in user’s inbox.
+After 17.5 days we had recovered 62 error positions in the                                                                  The web sites a user visits are mutually distrusting. The
+plaintext and got the remaining two by brute-force search.                                                              browser must maintain the isolation of each site even while
+
+
+                                                                                                                    8
+                                Table 2: CPUs and iGPUs used in Section 4.3’s experimental setup.
+                                                       iGPU     CPU     CPU Base    CPU Max     iGPU Base    iGPU Max    Package
+                           CPU Model
+                                                       Model    Cores   Frequency   Frequency    Frequency   Frequency    TDP
+                Intel i7-8700 (Coffee Lake)           UHD 630    6      3.20 GHz    4.60 GHz    350 MHz      1.20 GHz     65 W
+                Intel i7-9700 (Coffee Lake Refresh)   UHD 630    8      3.00 GHz    4.70 GHz    350 MHz      1.20 GHz     65 W
+                Intel i7-10510U (Comet Lake)          UHD 620    4      1.80 GHz    4.90 GHz    300 MHz      1.15 GHz     15 W
+
+
+
+executing JavaScript programs provided by one site that                      runtime depends on their operand values. They used Stone’s
+invoke APIs implemented by browser components that have                      attack framework to mount pixel-stealing attacks on these
+access to other sites’ secrets. The same-origin policy defines               browsers, again relying on requestAnimationFrame
+the ways in which sites can interact and the ways in which                   to distinguish slow target pixels from fast.
+they must be isolated [30].                                                       Browser vendors have attempted to patch these vulnera-
+    One example of an allowed interaction is framing. A                      bilities by rewriting their SVG filter implementations to run
+page on one site can incorporate a page on another site using                in constant time, using techniques originally developed for
+an iframe, even though the same-origin policy prevents it                    implementing cryptographic routines [22]. These techniques
+from reading the other page’s contents. The browser renders                  are discussed in the W3C Filter Effect specification [31] and
+the enclosing page and enclosed page and composites them.                    the numerous bug reports on pixel stealing via non-constant-
+Using cascading stylesheets (CSS), the enclosing page can                    time SVG filters or CSS operations [32], [37], [38].
+ask the browser to apply complex graphical transformations
+to the enclosed page. Some available transformations are                     4.2. Experimental Setup
+defined as part of the CSS specification; others are incorpo-
+rated by reference from the structured vector graphics (SVG)                     We run our experiments on three machines with differ-
+specification.                                                               ent Intel processors, the details of which are presented in
+    A cross-origin leak is a vulnerability that allows one                   Table 2. All our machines run Ubuntu 20.04 or 22.04 with
+site’s JavaScript program to obtain another site’s secret in                 kernel 5.4 or 5.15, the latest microcode patches and the latest
+violation of the same-origin policy. Pixel stealing is a cross-              Google Chrome version (107 64-bit) installed. Our display
+origin leak in which the secret revealed is the visual content               resolution is 1920 × 1080. To monitor CPU frequency,
+of a target site page. Pixel stealing, and cross-origin leaks                we use the methodology from Section 3.1. To monitor
+generally, may arise either from a browser implementation                    iGPU power consumption, we do perf_event_open
+bug or from a side channel [31]–[36].                                        system calls to the PMU events power/energy-gpu.
+    In 2013, Stone [33] (and, concurrently, Kotcher                          To monitor iGPU frequency, we use perf_event_open
+et al. [34]) showed how to use side channels in browser                      system calls to the PMU events from the Intel i915
+rendering code for pixel stealing. Stone observed that the                   driver, as done in Linux [39]. We sample CPU/iGPU fre-
+Firefox implementation of the feMorphology SVG filter                        quency and iGPU power consumption every 5 ms. To
+included a pixel-value–dependent branch, and showed that                     lock the CPU frequency (when we explicitly mention do-
+this branch could be used as a timing side channel for pixel                 ing so), we set max_perf_pct and min_perf_pct in
+stealing. In Stone’s attack, the enclosing page uses a stack                 /sys/devices/system/cpu/intel_pstate to the
+of CSS filters that ask the browser’s rendering engine to                    same value, following the intel pstate driver [40].
+extract a single pixel from the enclosed iframe, duplicate it
+onto a larger surface, composite the duplicated-pixel surface                4.3. iGPU-CPU Frequency Leakage Channel
+with another attacker-supplied image, and then apply the
+vulnerable feMorphology filter to the composited sur-                            We now show that, on modern Intel processors, the
+face. The attacker-supplied image is chosen so that, when                    distribution of a CPU’s frequency values leaks information
+the target pixel is white, Firefox’s feMorphology filter                     about the workloads being executed on the iGPU as well as
+implementation takes one branch, and, when the target pixel                  the data being computed on in the iGPU.
+is black, it takes the other (faster) branch. The duplicated-
+pixel surface serves to amplify the timing difference; it is                 GPU workloads from OpenCL. A GPU has clusters of
+sized so that processing the filter stack takes more than                    cores containing processing elements. OpenCL allows the
+17 ms when the input is a white pixel, but less than 16 ms                   application to specify a kernel, which is an algorithm ex-
+when the input is a black pixel. The attack page uses the                    pression for how a single work-item will be executed on a
+browser’s requestAnimationFrame API to register a                            single processing element. Each work-item, identified by a
+function to be called when page rendering completes; by                      global ID, is a thread with respect to its control flow and its
+observing when this callback is invoked, the attacker site                   memory model [41]. Multiple work-items can be grouped
+can deduce whether the target pixel was white or black.                      together to a work-group to be scheduled to execute on a
+    Andrysco et al. [35] and Kohlbrenner and Shacham [36]                    core. OpenCL exposes the maximum number of work-items
+showed that some SVG filter implementations in Firefox,                      that a work-group is capable of executing on a core via
+Chrome, and Safari used floating-point instructions whose                    CL_DEVICE_MAX_WORK_GROUP_SIZE.
+
+
+                                                                         9
+              0.4
+                              Integer                                  Float                                                 f..f * 1                                        1*1
+              0.3             Float                          0.4       Integer                                      0.4      1*1                                    0.4      f..f * 1
+
+
+
+
+                                               Probability
+
+
+
+
+                                                                                                      Probability
+
+
+
+
+                                                                                                                                                      Probability
+Probability
+
+
+
+              0.2
+                                                             0.2                                                    0.2                                             0.2
+              0.1
+              0.0                                            0.0                                                    0.0                                             0.0
+                    12      14       16   18                       3.1 3.2 3.3 3.4 3.5 3.6 3.7                              11          12       13                       3.3 3.4 3.5 3.6 3.7 3.8
+                         Power (Watts)                                    Frequency (GHz)                                        Power (Watts)                                  Frequency (GHz)
+        (a) iGPU power vs iGPU workload            (b) CPU frequency vs iGPU workload                                (a) iGPU power vs iGPU data                    (b) CPU frequency vs iGPU data
+Figure 6: Dependency between iGPU workload, iGPU                                                      Figure 7: Dependency between data being processed in the
+power, and CPU frequency on our i7-8700. When the CPU                                                 iGPU, iGPU power, and CPU frequency on our i7-8700.
+workload is fixed, the iGPU workload (Integer) that con-                                              Computing on data with a lower HW consumes less power
+sumes less power causes a higher CPU frequency compared                                               on the iGPU, which translates to a higher CPU frequency
+to the iGPU workload (Float) that consumes more power.                                                than computing on data with a higher HW.
+
+    We construct two different 1-dimensional OpenCL                                                   in the iGPU impacts the power consumption of the iGPU.
+workloads, one called Integer with a kernel of inte-                                                  The 1 × 1 case, with a lower HW, consumes less power
+ger instructions and the other one called Float with a                                                compared to the 0xffffffffffffffff × 1 case, with
+kernel of floating-point instructions. To utilize the GPU’s                                           a higher HW. Figure 7b shows the CPU frequency (with a
+parallel processing architecture, we partition the global                                             CPU workload of matrixprod) during the same exper-
+work of both workloads into work-groups of size equal to                                              iment varying iGPU input values to the Integer kernel.
+CL_DEVICE_MAX_WORK_GROUP_SIZE.                                                                        As expected, when the iGPU power consumption is lower
+                                                                                                      the CPU runs at a higher frequency, and vice versa. We
+CPU frequency is iGPU workload-dependent. To start,                                                   believe that this result is purely due to the data-dependent
+we set out to understand if and how running different                                                 power consumption of the iGPU. First, we constructed our
+iGPU workloads affects the CPU frequency values when                                                  workloads in a way that the interaction between the CPU
+the CPU is under high load. To this end, we run the                                                   and the iGPU is identical regardless of the input. Second, we
+above two OpenCL workloads while concurrently running                                                 also monitored the iGPU frequency during each experiment,
+matrixprod from the stress-ng benchmark suite [42]                                                    and observed that it did not vary based on the input.
+on all CPU cores. This setup ensures that the CPU is
+under a high load (and therefore leaks via Hertzbleed) while                                          4.4. SVG Filters and CPU Frequency
+the iGPU workload is running. We collect 600, 000 iGPU
+power consumption, iGPU frequency and CPU frequency                                                       We saw that the data being computed on in the iGPU can
+data points during the execution of each experiment.                                                  lead to differences in CPU frequency. We now demonstrate
+    Figure 6a shows the iGPU power consumption when                                                   how this behavior can be leveraged by a web attacker by
+running both workloads on our i7-8700 processor. Not                                                  constructing an SVG-filter pixel-stealing attack [33] that
+surprisingly, the iGPU power consumption depends on the                                               measures CPU frequency differences arising from iGPU data
+iGPU workload. The Integer iGPU workload consumes                                                     differences. Broadly, the attacker selects a cross-origin pixel
+less power compared to the Float one. What is interesting                                             from an iframe, fills another iframe with the pixel’s color
+from our perspective is that this difference in iGPU power                                            value and executes an SVG filter stack that can cause CPU
+consumption influences CPU frequency. This effect is vis-                                             frequency differences depending on the pixel’s color.
+ible in Figure 6b, which shows the CPU frequency when
+the CPU workload was fixed to matrixprod and only                                                     SVG filter stack framework. An SVG filter stack is a series
+the iGPU workload varied. When the iGPU consumes less                                                 of graphical computations that can be applied to elements
+power, the CPU runs at a higher frequency, and vice versa.                                            of a web page (including cross-origin elements, see 4.1) to
+                                                                                                      create visual effects. Chrome runs these computations on the
+CPU frequency is iGPU data-dependent. Similarly, we                                                   GPU by default (i.e., with hardware acceleration enabled).
+find that CPU frequency depends on the specific values                                                There are more than a dozen available SVG filters in Google
+being computed on in the iGPU with a fixed kernel.                                                    Chrome including Gaussian blurs, color transforms, image
+    We use the same Integer iGPU workload as above                                                    compositions and generalized convolutions. An important
+and only change the data values being computed on, keeping                                            stepping stone toward end-to-end pixel stealing is to find an
+the rest of the experiment setup used for Figure 6 the same.                                          SVG filter stack which, when rendering on an iframe filled
+In the first case, the OpenCL kernel repeatedly computes                                              with an attacker-selected cross-origin pixel, creates iGPU
+1 × 1 whereas in the second case the OpenCL kernel                                                    power consumption differences that depend on the pixel’s
+repeatedly computes 0xffffffffffffffff × 1.                                                           color. As we showed in the previous section, these iGPU
+    Figure 7a shows the iGPU power consumption when                                                   power differences can trigger CPU frequency differences.
+running Integer with both inputs on our i7-8700 pro-                                                  Using our method described in Section 4.5, an attacker can
+cessor. We immediately see that the data being processed                                              then observe these differences to infer the pixel’s color.
+
+
+                                                                                                 10
+                                                                                        0.4
+                                                                                                white                                   0.4       black
+                                                                                        0.3     black                                             white
+
+
+
+
+                                                                                                                          Probability
+                                                                          Probability
+                                                                                                                                        0.3
+                                                                                        0.2                                             0.2
+                                                                                        0.1                                             0.1
+                                                                                        0.0                                             0.0
+ (a) black: 0.01 × random         (b) white: 0.99 × random                                      16          18       20                       3.6 3.7 3.8 3.9 4.0 4.1 4.2
+                                                                                                     Power (Watts)                                   Frequency (GHz)
+Figure 8: Compositions of iframe and random with                             (a) iGPU power vs target pixel (b) CPU frequency vs target
+feComposite when the target pixel is black and white.                        being black or white           pixel being black or white
+                                                                          Figure 9: Dependency between target pixel color, iGPU
+    To analyze our proposed SVG filter stack, we build a                  power, and CPU frequency on our i7-8700 (Chrome 107).
+framework that consists of multiple web pages and native                  Our FilterStack creates a substantial iGPU power dif-
+CPU frequency and iGPU power sampling. On the main                        ference, which translates to a CPU frequency difference,
+web page, we embed a cross-origin web page with only one                  when the isolated target pixel is black versus white.
+black or white pixel into an iframe.6 To isolate and expand
+this target pixel within the iframe, we perform the following                  1          let prev = Date.now();
+operations (handled by the GPU):                                               2          while (true) {
+                                                                               3              curr = Date.now();
+  1) We use the CSS property clip-path to create a 1×1                         4              if (prev != curr) {
+      clipping region for the target pixel.                                    5                  frequency_array.push(inc);
+  2) We use the scale function in the CSS property                             6                  inc = 0;
+                                                                               7                  prev = curr;
+      transform to expand the 1 × 1 region into a 2000 ×                       8              }
+      2000 iframe, which is either all black or all white.                     9              inc += 1;
+    Next, we construct our proposed SVG filter stack                        10            }
+FilterStack to be applied onto the above iframe.
+                                                                                              Listing 1: Browser CPU frequency sampler.
+Specifically, FilterStack generates a meaningful iGPU
+power difference depending on the target pixel being black
+or white. FilterStack works as follows:                                   worker thread per CPU core that infinitely does integer
+  1) We generate an image with random colors of size 20 ×                 multiplication in the browser. This setup ensures that the
+      20. Then we scale it to 2000 × 2000, the same size as               CPU is under a high load while the iGPU FilterStack
+      the target iframe. We use this scaled image random                  renders. We collect 200, 000 iGPU power consumption and
+      as our source of randomness.                                        CPU frequency data points during each experiment.
+  2) We use feComposite to compose random and                                 Figure 9a shows the iGPU power consumption on our
+      the target iframe. We choose the operation                          i7-8700 (Chrome 107) when the target pixel is black versus
+      arithmetic which computes each resulting pixel                      white. Since our FilterStack creates a source image
+      using the following formula: k1 i1 i2 + k2 i1 + k3 i2 + k4 ,        with high (target pixel: white) versus low (target pixel:
+      where i1 indicates the pixel channel of iframe and                  black) HW/HD, and keeps stressing the iGPU to amplify
+      i2 indicates the pixel channel of random. We set                    such a difference, we observe substantial iGPU power dif-
+      k1 = 0.98, k2 = 0, k3 = 0.01, and k4 = 0.                           ference depending on the pixel color. This result shows that
+      The composed image, shown in Figure 8, is 0.01 ×                    our FilterStack is effective at creating iGPU power
+      random (almost all-black with low HW/HD) if the                     consumption differences that depend on the cross-origin
+      target pixel is black and 0.99 × random (random                     pixel color. Figure 9b demonstrates that, as with previous
+      noise with high HW/HD) if the target pixel is white.                experiments, CPU frequency indirectly reflects the color of
+  3) Now with the above composed image as our source, we                  the pixel targeted by the FilterStack.
+      finish our FilterStack by appending GPU heavy
+      filter feGaussianBlur in a chain with standard
+      deviation set to 0.999. This works as an amplifier of
+                                                                          4.5. Measuring CPU Frequency from JavaScript
+      the HW/HD difference in our composed images, and
+      its iGPU power consumption should be very distinct                      In a typical web attacker threat model, the attacker does
+      depending on the target pixel being black or white.                 not have access to native interfaces to monitor the CPU
+                                                                          frequency. Thus, the last step for constructing an end-to-
+                                                                          end pixel stealing attack is to find a method to indirectly
+Experimental result. We apply our FilterStack repeat-
+                                                                          measure CPU frequency from the browser. We solve this
+edly on the iframe targeting either a white or a black pixel
+                                                                          challenge by constructing a frequency sampler that reliably
+in an infinite loop of requestAnimationFrame. Simul-
+                                                                          measures CPU frequency.
+taneously, we stress the CPU by launching one JavaScript
+  6. An arbitrary color can be binarized to black and white using         Browser CPU frequency sampler. To construct our fre-
+feColorMatrix and feComponentTransfer.                                    quency sampler, we re-use the framework of Section 4.4.
+
+
+                                                                     11
+                                                                                                                                        Target pixel is white
+                                                                                                                     0 0 7
+                                                                                                                                           0 7 6
+
+
+                                                                                                                                           1 2 3
+           iframe with embedded                                                                                                         Target pixel is black
+           webpage                              Color binarization      SVG filterstack render           Frequency sampler   Decision
+
+                              1.                        2.                       3.                             4.              5.
+
+                                                       Figure 10: Pixel stealing Proof-of-Concept steps.
+
+
+                                   black
+                                   white                                                                       Original
+                     0.04
+       Probability
+
+
+
+
+                     0.02
+                                                                                                      Reconstruction
+                     0.00
+                            12400 12600 12800 13000 13200 13400 13600
+                                             Counts
+                                                                                           Figure 12: Pixel stealing PoC result: Original vs Reconstruc-
+Figure 11: Frequency sampler readings on our i7-8700,                                      tion on our i7-8700 processor.
+when stressing the CPU cores and alternately rendering
+FilterStack on black and white pixels every 1 second.
+                                                                                           4.6. Pixel stealing Proof-of-Concept
+
+However, instead of using native code to monitor the CPU                                       In the above sections, we established all the components
+frequency directly, we leverage the fact that CPU frequency                                needed to induce a frequency leakage channel for pixel color
+affects the number of JavaScript operations that can be                                    differences and measure it from JavaScript. We now present
+completed within a fixed time interval.                                                    an end-to-end pixel stealing attack.7
+                                                                                               First, we profile the CPU frequency while rendering
+    In our frequency sampler, shown in Listing 1, we in-                                   FilterStack on two known cross-origin all white and all
+crement a counter in a loop until the clock reading updates                                black web pages to establish thresholds. Then, our Proof-of-
+(similarly to prior work [43]). Once the clock reading up-                                 Concept attack on Chrome follows the steps of Figure 10:
+dates, we save the current counter to an array, reset the
+                                                                                             1) We embed the target page into a region of size 48×48.
+counter to zero and repeat. This way, we get an array of
+                                                                                                We scroll a 1 × 1 div over the region pixel by pixel.
+counters after a run, with each counter representing the rel-
+                                                                                             2) For each target pixel, div binarizes its color
+ative CPU frequency between two clock edges. We run our
+                                                                                                to black or white with feColorMatrix and
+frequency sampler in a separate JavaScript worker thread.
+                                                                                                feComponentTransfer, and then expands it to a
+    Surprisingly, instantiating Listing 1 with the nominally                                    2000 × 2000 iframe following Section 4.4.
+higher-resolution performance.now clock in place of                                          3) Then, while stressing all CPU cores from the browser,
+Date.now yields a less effective frequency sampler in                                           we render the FilterStack for x seconds on top of
+Chrome. We explain why in Appendix C.                                                           the second iframe to create substantial iGPU power
+                                                                                                difference depending on the target pixel color.
+Browser frequency sampler and FilterStack. Now                                               4) In another thread, our frequency sampler monitors the
+we confirm that the frequency sampler works as expected                                         CPU frequency between Date.now updates. (Approx-
+when FilterStack renders.                                                                       imately every 1 ms).
+    We use the framework from Section 4.4, stressing our                                     5) After x seconds, we collect our CPU frequency data
+CPU cores from the browser, rendering FilterStack                                               and compare to our derived thresholds.
+and alternating the targeted pixel between black and white
+every 1 second for 2000 times. We simultaneously run our                                   Proof-of-Concept result. Using this PoC we successfully
+Date.now frequency sampler in another JavaScript worker.                                   reconstruct visual information belonging to a cross-origin
+                                                                                           domain. We demonstrate synthetic (checkerboard) and text
+    In Figure 11, we observe that our sampler captures the
+                                                                                           examples in Figure 12. We use this checkerboard pattern
+CPU frequency difference induced by the pixel-dependent
+                                                                                           because it has long stabilization periods and abrupt transi-
+iGPU power consumption of FilterStack.
+                                                                                           tions which demonstrates rapid detection of transitions. On
+    To confirm our findings, we checked that applying                                      our i7-8700, we set the PoC to render the FilterStack
+FilterStack on black or white pixels caused no mean-                                       on each pixel for 0.8 seconds. As shown in Figure 12,
+ingful difference in direct rendering time (approximately
+61.2ms for both) and no difference in iGPU frequency.                                        7. We will open source our PoC after Chrome deploys a patch.
+
+
+
+                                                                                      12
+  Table 3: Details of the devices where we tested the pixel stealing PoC of Section 4.6 and results of running the PoC.
+                                                                                                         Monitor           PoC               PoC
+           CPU Model               iGPU Model         Device Model             Operating System
+                                                                                                        Resolution      Throughput        Error Rate
+   Intel i7-8700 (Coffee Lake)    UHD 630         Dell XPS 8930           Ubuntu 22.04 (kernel 5.15)   1920 × 1080   0.86 seconds/pixel    0.65%
+   Intel i7-8700 (Coffee Lake)    UHD 630         Dell XPS 8930           Windows 10 Enterprise        1920 × 1080   2.59 seconds/pixel    4.68%
+   AMD Ryzen 7 4800U (Zen 2)      Radeon Vega 8   SimplyNUC Ruby R8       Ubuntu 22.04 (kernel 5.15)   1920 × 1080   2.88 seconds/pixel    1.95%
+   Intel i7-10510U (Comet Lake)   UHD 620         CTL Chromebox CBx2-7    ChromeOS 107                 3840 × 2160   2.50 seconds/pixel    9.46%
+   Intel i7-9750H (Coffee Lake)   UHD 630         Dell XPS 15 7590        Windows 11 Home              1920 × 1080   3.07 seconds/pixel    3.56%
+   Intel i7-10850H (Comet Lake)   UHD 630         Dell Latitude 5511      Windows 10 Pro               1920 × 1080   2.96 seconds/pixel    2.43%
+   Intel i7-10510U (Comet Lake)   UHD 620         Lenovo ThinkPad X1      Ubuntu 22.04 (kernel 5.15)   1920 × 1080   1.46 seconds/pixel    2.47%
+
+
+
+our PoC reconstructs the checkerboard with a throughput                       disable cross-origin iframe access to sensitive information
+of 0.86 seconds per pixel and an error rate of 0.06%, and                     such as cookies, restrict or remove the application of graph-
+reconstructs the “S&P” from an iframe of the IEEE S&P                         ical transforms on cross-origin information, or re-implement
+2023 website with a throughput of 1.13 seconds per pixel.                     the SVG filters to be resilient against power leakage.
+    We also test our PoC targeting the checkerboard on a                          In the long term, research is needed to discover generic
+variety of machines all with Chrome version 107 (64-bit)                      Kocher-like principles that software can apply to mitigate
+and detail our results in Table 3. This does require tweak-                   Hertzbleed, in addition to avoiding secret-dependent branch-
+ing the parameters on different machines (e.g., div size,                     ing, indexing, or variable-time instructions.
+number of layers of FilterStack). In general, our PoC
+works across operating systems and hardware vendors with                      6. Conclusion
+an error rate under 10% and throughput of 1-3 seconds/pixel
+(full time extraction 0.5 hour to 1.5 hours).                                     Like speculative execution, DVFS will not be going
+    We find that the difference in performance depends                        away any time soon. We are then presented with a problem:
+on the amount of DVFS oscillation. Intuitively, thermally                     power usage is dependent on data, frequency is increasingly
+constrained devices are more affected by Hertzbleed. On                       dependent on power, and frequency is relatively easy for ad-
+some of our 15W-TDP laptops DVFS oscillates between a                         versaries to measure. To make things worse, the well-known
+large range of P-states, increasing measurement variance.                     compromise of trading timing attack resistance for power
+                                                                              leakage collapses in the presence of frequency attacks. Time
+Full color extraction. Like previous pixel-stealing attacks,                  is power under the right circumstances.
+ours uses the feColorMatrix to transform an input                                 In this paper, we demonstrated that Hertzbleed’s effects
+pixel’s RGB values to the scalar xR + yG + zB + c for                         are wide ranging, extending beyond SIKE, beyond cryp-
+binarization. The attack as evaluated above sets x = 0.21,                    tography and beyond CPU-only secrets. Our cryptographic
+y = 0.72, z = 0.07, and c = 0.0 to extract (roughly)                          attacks on ECDSA and Classic McEliece typify how a
+luminance. Alternative coefficient settings allow us to isolate               small power channel can transform into timing channel
+a single-color channel (for example to isolate red by setting                 on well-written code that runs in a constant number of
+x = 1.0 and y = z = 0.0), and to extract that color channel’s                 CPU cycles. Our SVG-filter pixel-stealing attack on web
+exact value by repeated measurements while scaling that                       browsers demonstrates not only a similar leakage against
+color’s coefficient and adjusting the constant c.                             classically constant-time code, but also how to indirectly
+    We have confirmed that this technique allows us to                        measure frequency outside of the target code path. Critically,
+perform a binary search to recover a chosen color channel                     this demonstrates that a defensive approach cannot rely on
+of a given cross-origin pixel.                                                blinding the timing of the target operations alone, and must
+                                                                              consider all sources of frequency leakage.
+5. Mitigations                                                                    A common aspect of our attacks worth considering is the
+                                                                              large multiplicative factor they rely on; to induce a mean-
+    Our ECDSA attack takes advantage of the derandom-                         ingful Hertzbleed signal we must repeat target operations
+izing nature of BearSSL’s ECDSA implementation: given a                       a significant number of times, often in parallel. While this
+message, the nonce is deterministically generated. To protect                 is currently a challenge for the attacker, as DVFS grows
+against such an attack, one can either use a randomized                       more fine-grained and reactive these limitations will fade.
+ECDSA implementation or employ a constant-time imple-                         Hertzbleed attacks will get better with each new generation
+mentation strategy that doesn’t suffer from power leakages.                   of hardware and power-saving techniques.
+    Our Classic McEliece attack leverages a commonly                              Our results suggest that, similarly to Spectre attacks [44],
+known power leakage in the code-based cryptography com-                       Hertzbleed may continue to haunt us for some time to come.
+munity, which is the decoding failure oracle. We are not
+aware of an efficient mitigation of this attack for this im-                  Acknowledgment
+plementation style. Replacing the bitslicing technique in re-
+encryption with an alternative is likely required.                                We thank our anonymous reviewers for their valuable
+    To prevent our pixel stealing attack, browsers are the                    feedback. This work was funded by NSF grants 1942888 and
+best positioned to make changes. There are several options:                   1954521 and gifts from Google, Mozilla, and Qualcomm.
+
+
+                                                                         13
+References                                                                        [21] S. Weiser, D. Schrammel, L. Bodner, and R. Spreitzer, “Big
+                                                                                       numbers—big troubles: Systematically analyzing nonce leakage in
+                                                                                       (EC)DSA implementations,” in USENIX Security, 2020.
+[1]   Y. Wang, R. Paccagnella, E. He, H. Shacham, C. W. Fletcher, and
+      D. Kohlbrenner, “Hertzbleed: Turning power side-channel attacks into        [22] P. Kocher, “Timing attacks on implementations of Diffie-Hellman,
+      timing attacks on x86,” in USENIX Security, 2022.                                RSA, DSS, and other systems,” in CRYPTO, 1996.
+[2]   W. Castryck and T. Decru, “An efficient key recovery attack on              [23] R. J. McEliece, “A public key cryptosystem based on algebraic coding
+      SIDH,” in EUROCRYPT, 2023.                                                       theory,” Deep Space Network Progress Report, vol. 4244, pp. 114–
+                                                                                       116, 1978.
+[3]   D. Robert, “Breaking SIDH in polynomial time,” in EUROCRYPT,
+      2023.                                                                       [24] M. Albrecht, D. Bernstein, T. Chou, C. Cid, J. Gilcher, T. Lange,
+                                                                                       V. Maram, I. von Maurich, R. Misoczki, R. Niederhagen, K. Paterson,
+[4]   L. Maino, C. Martindale, L. Panny, G. Pope, and B. Wesolowski, “A
+                                                                                       E. Persichetti, C. Peters, P. Schwabe, N. Sendrier, J. Szefer, C. J.
+      direct key recovery on SIDH,” in EUROCRYPT, 2023.
+                                                                                       Tjhai, M. Tomlinson, and W. Wang, “Classic McEliece: conservative
+[5]   M. R. Albrecht and N. Heninger, “On bounded distance decoding                    code-based cryptography,” National Institute of Standards and Tech-
+      with predicate: Breaking the “lattice barrier” for the Hidden Number             nology, Tech. Rep., 2022.
+      Problem,” in EUROCRYPT, 2021.
+                                                                                  [25] D. J. Bernstein, “Understanding binary-Goppa decoding,” Cryptology
+[6]   D. F. Aranha, F. R. Novaes, A. Takahashi, M. Tibouchi, and Y. Yarom,             ePrint Archive, Report 2022/473, 2022.
+      “LadderLeak: Breaking ECDSA with less than one bit of nonce
+      leakage,” in CCS, 2020.                                                     [26] E. R. Berlekamp, Algebraic coding theory (revised edition).    World
+                                                                                       Scientific, 2015.
+[7]   J. Jancar, V. Sedlacek, P. Svenda, and M. Sys, “Minerva: The curse
+      of ECDSA nonces: Systematic analysis of lattice attacks on noisy            [27] V. K. Leont’ev, “Roots of random polynomials over a finite field,”
+      leakage of bit-length of ECDSA nonces,” in CHES, 2020.                           Mathematical Notes, vol. 80, no. 1, pp. 300–04, 2006.
+
+[8]   D. F. Aranha, P.-A. Fouque, B. Gérard, J.-G. Kammerer, M. Tibouchi,        [28] T. Chou, “McBits revisited,” in CHES, 2017.
+      and J.-C. Zapalowicz, “GLV/GLS decomposition, power analysis,               [29] H. Taneja, J. Kim, J. J. Xu, S. van Schaik, D. Genkin, and Y. Yarom,
+      and attacks on ECDSA signatures with single-bit nonce bias,” in                  “Hot pixels: Frequency, power, and temperature attacks on GPUs and
+      ASIACRYPT, 2014.                                                                 ARM SoCs,” 2023, preprint, arXiv:2305.12784 [cs.CR].
+[9]   J. Breitner and N. Heninger, “Biased nonce sense: Lattice attacks           [30] M. Zalewski, The Tangled Web: A Guide to Securing Modern Web
+      against weak ECDSA signatures in cryptocurrencies,” in FC, 2019.                 Applications. No Starch, Nov. 2011.
+[10] E. D. Mulder, M. Hutter, M. E. Marson, and P. Pearson, “Using                [31] “W3c filter effects module level 1,” https://www.w3.org/TR/filter-e
+     Bleichenbacher’s solution to the Hidden Number Problem to attack                  ffects-1/#priv-sec, accessed on Dec 2, 2022.
+     nonce leaks in 384-bit ECDSA,” in CHES, 2013.
+                                                                                  [32] “Canvas composite operations and CSS blend modes leak cross-origin
+[11] D. Genkin, L. Pachmanov, I. Pipman, E. Tromer, and Y. Yarom,                      data via timing attacks,” https://bugs.chromium.org/p/chromium/iss
+     “ECDSA key extraction from mobile devices via nonintrusive phys-                  ues/detail?id=699028, accessed on Dec 2, 2022.
+     ical side channels,” in CCS, 2016.
+                                                                                  [33] P. Stone, “Pixel perfect timing attacks with HTML5,” Context Infor-
+[12] E. R. Verheul, J. M. Doumen, and H. C. van Tilborg, “Sloppy                       mation Security, White Paper, 2013.
+     Alice attacks! Adaptive chosen ciphertext attacks on the McEliece
+     public-key cryptosystem,” in Information, coding and mathematics.            [34] R. Kotcher, Y. Pei, P. Jumde, and C. Jackson, “Cross-origin pixel
+     Springer, Heidelberg, Germany, 2002, pp. 99–119.                                  stealing: Timing attacks using CSS filters,” in CCS, 2013.
+[13] N. Lahr, R. Niederhagen, R. Petri, and S. Samardjiska, “Side channel         [35] M. Andrysco, D. Kohlbrenner, K. Mowery, R. Jhala, S. Lerner, and
+     information set decoding using iterative chunking,” in ASIACRYPT,                 H. Shacham, “On subnormal floating point and abnormal timing,” in
+     2020.                                                                             S&P, 2015.
+[14] A. Shoufan, F. Strenzke, H. G. Molter, and M. Stöttinger, “A timing         [36] D. Kohlbrenner and H. Shacham, “On the effectiveness of mitigations
+     attack against Patterson algorithm in the McEliece PKC,” in ICISC,                against floating-point timing channels,” in USENIX Security, 2017.
+     2009.                                                                        [37] “SVG filter timing attack,” https://bugzilla.mozilla.org/show bug.cgi
+[15] Intel 64 and IA-32 Architectures Software Developer’s Manual: Vol-                ?id=711043, accessed on Dec 2, 2022.
+     ume 3B: System Programming Guide, Part 2, Mar. 2023.                         [38] “Pixelstealing and history-stealing through floating-point timing side
+[16] “Data operand independent timing instruction set architecture (ISA)               channel,” https://bugzilla.mozilla.org/show bug.cgi?id=1131288,
+     guidance,” Online: https://www.intel.com/content/www/us/en/deve                   accessed on Dec 2, 2022.
+     loper/articles/technical/software-security-guidance/best-practices           [39] Linux, “i915_pmu.c,” https://git.kernel.org/pub/scm/linux/kernel/
+     /data-operand-independent-timing-isa-guidance.html, Feb. 2023,                    git/torvalds/linux.git/tree/drivers/gpu/drm/i915/i915 pmu.c, accessed
+     accessed on Apr 6, 2023.                                                          on Nov 1, 2022.
+[17] A. Ousterhout, J. Fried, J. Behrens, A. Belay, and H. Balakrishnan,          [40] “Intel P-State driver,” https://www.kernel.org/doc/Documentation/c
+     “Shenango: Achieving high CPU efficiency for latency-sensitive dat-               pu-freq/intel-pstate.txt, accessed on Nov 21, 2022.
+     acenter workloads,” in NSDI, 2019.
+                                                                                  [41] Khronos OpenCL Working Group, The OpenCL Specification, Version
+[18] fail0verflow, “Console hacking 2010: Ps3 epic fail,” Presented at                 v3.0.13, Feb. 2023, online: https://registry.khronos.org/OpenCL/spec
+     27C3. Online: https://media.ccc.de/v/27c3- 4087- en- console hac                  s/3.0-unified/pdf/OpenCL API.pdf.
+     king 2010, Dec. 2010.
+                                                                                  [42] C. I. King, “stress-ng,” https://github.com/ColinIanKing/stress-ng,
+[19] T. Pornin, “Deterministic usage of the Digital Signature Algorithm
+                                                                                       2022, accessed on Jun 7, 2022.
+     (DSA) and Elliptic Curve Digital Signature Algorithm (ECDSA),”
+     RFC 6979, Aug. 2013.                                                         [43] D. Kohlbrenner and H. Shacham, “Trusted browsers for uncertain
+                                                                                       times,” in USENIX Security, 2016.
+[20] N. Heninger, “RSA, DH and DSA in the wild,” in Computational
+     Cryptography: Algorithmic Aspects of Cryptology, ser. London Math-           [44] P. Kocher, J. Horn, A. Fogh, D. Genkin, D. Gruss, W. Haas, M. Ham-
+     ematical Society Lecture Note Series. Cambridge University Press,                 burg, M. Lipp, S. Mangard, T. Prescher, M. Schwarz, and Y. Yarom,
+     Feb. 2022, vol. 469, ch. 6, pp. 140–81.                                           “Spectre attacks: Exploiting speculative execution,” in S&P, 2019.
+
+
+
+                                                                             14
+Appendix A.                                                                         0.100                                              0.020
+                                                                                               88                                                    88
+                                                                                    0.075      90                                      0.015         90
+Binary Goppa Codes
+
+
+
+
+                                                                      Probability
+
+
+
+
+                                                                                                                         Probability
+                                                                                    0.050                                              0.010
+    A binary Goppa code Γ(L, g(x)), parameterized by an                             0.025                                              0.005
+irreducible binary Goppa polynomial of degree t over F2m                            0.000                                              0.000
+and a finite subset L of Fn2m , is a linear code often used in                                13200      13600   14000                         100        200 300    400
+                                                                                                      Counts                                                Counts
+McEliece-like cryptosystems.
+    An irreducible binary Goppa polynomial is simply a                                      (a) Date.now                               (b) performance.now
+degree t irreducible polynomial over F2m (m and t as                  Figure 13: Counter values of our frequency samplers when
+positive integers):                                                   locking our i7-8700 CPU frequency to 88% versus 90%.
+                          t
+                          X
+                 g(x) =         gi xi ∈ F2m [x]            (1)
+                          i=0                                         Appendix C.
+   We define L as a finite subset of Fn2m , so that                   CPU Frequency Sampling from JavaScript
+
+                  L = {α1 , ...αn } ⊆ Fn2m                 (2)            The best frequency sampler for our attack should give
+and g(αi ) ̸= 0.                                                      us distinct counters when the CPU runs at different fre-
+                                                                      quencies. In order to accurately detect the CPU frequency
+    Now, we can define a binary Goppa code, Γ(L, g(x)),
+                                                                      during a short interval, the sampler needs to have high
+parameterized over L and the g(x): Γ(L, g(x)) consists of
+                                                                      resolution and low overhead for each reading. In terms
+all code vectors c ∈ Fn2 such that:
+                                                                      of resolution, Date.now has a resolution of 1 ms and
+               n                                                      performance.now has a resolution of 0.1 ms on Chrome
+               X      ci
+                              ≡0      mod g(x)             (3)        107 (64-bit). Compared to Date.now, we can collect
+                   (x −  αi )
+               i=1                                                    more data points from performance.now during a fixed
+                                                                      amount of time. However, this advantage is outweighed
+   The syndrome of an arbitrary vector w is defined as:
+                                                                      by the fact that between two clock edges we can call
+                  n                                                   Date.now about 5 times more than performance.now.
+                 X    wi g(x) − g(αi )
+    Sw (x) = −                                mod g(x)     (4)            We experimentally confirm the best frequency sampler
+                     g(αi)  x − αi
+                 i=1                                                  between the two by locking the CPU frequency to 88% or
+    Γ(L, g(x)) is a (n, k, d)-code. It can be shown that for          90% of the maximum frequency to emulate the difference
+Γ(L, g(x)), the dimension k ≥ n − mt and the minimum                  generated by FilterStack and then collecting 200 sec-
+distance d ≥ 2t + 1.                                                  onds of measurements from each sampler.
+                                                                          As Figure 13 shows, the frequency sampler from
+                                                                      Date.now gives a significant counter difference when the
+Appendix B.                                                           CPU is locked to 88% versus 90% (Figure 13a), whereas the
+Details of Classic McEliece CCA                                       frequency sampler from performance.now only gives
+                                                                      minor counter difference (Figure 13b).
+    Recall that the ciphertext C is the syndrome of the error             To understand the root cause of this difference, we traced
+e. For a v in the same coset of C with e, C = He =                    the optimized assembly code of the two timers produced
+H(e+c) = Hv ∈ Fn−k    2    (c as an arbitrary codeword). Since        by the JavaScript JIT in Chrome, which is how our timers
+H is of the systematic form [In−k |T ], v can be recovered            are run most of the time after the initial JIT warmup of
+from C by appending k zeroes to C : v = (C, 0, ...0) ∈ Fn2            a few thousand iterations. Calling a Date.now turns out
+because Hv = C = H(e + c).                                            to be compiled into a single call into a V8 builtin which
+    Assume the adversary attempts to probe entry i of e.              then directly calls into Runtime_DateCurrentTime in
+They can create a vector e′ such that it is all 0 except at           V8 internally. In comparison, when a performance.now
+position i. They compute the new syndrome C ′ as H(v⊕e′ ),            gets called, it needs to call LoadGlobalICTrampoline
+which is essentially C ⊕ H[i] (H[i] as the i-th column of             and CallFunctionTemplate, both doing complicated
+H ). They send C ′ to the decoding algorithm A. Observe that          type checks by calling into CheckObjectType many
+C ′ = H(v ⊕ e′ ) = H(e ⊕ e′ ) contains t − 1 errors if e[i] =         times, before the NowOperationCallback Blink bind-
+1, and t + 1 errors otherwise. Due to the error-correction            ing eventually gets called which then reads the timer. We
+capacity of A, if C ′ contained t + 1 errors, it would trigger        observe that eventually Runtime_DateCurrentTime
+decoding failure and A would generate ⊥, which implies                calls gettimeofday and NowOperationCallBack
+that e[i] = 0. On the other hand, if C ′ contained t − 1              calls clock_gettime on the Linux platform. Since there
+errors A would generate e ⊕ e′ , which implies e[i] = 1.              is only about a 5% difference between these two timers
+Therefore, if the adversary has access to such a decoding             on our i7-8700, the performance difference in the browser
+failure oracle, they can extract e bit by bit.                        comes from the complexity in the generated code path.
+
+
+                                                                 15
+    We note that Chrome makes the output of both
+Date.now and performance.now fuzzy as Spec-
+tre mitigation. The MurmurHash invocation used in
+timer fuzzing entails significant performance overhead for
+JavaScript that calls a timer in a tight loop, as ours does.
+The Chrome developers are now working to reduce the per-
+formance overhead of timer fuzzing,8 which may improve
+the effectiveness of our frequency sampler.
+
+
+
+
+ 8. See https://crbug.com/1414615.
+
+
+
+                                                               16
+

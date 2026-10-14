@@ -1,0 +1,7 @@
+id: KLLXCRCORE
+url: https://raw.githubusercontent.com/torvalds/linux/v6.12/kernel/crash_core.c
+origin: raw
+pinned: 2026-10-14
+sha256: 640686b3a4629a3402946212050d138354656eb72f48e4a00d11dee459fda473
+lines: 670
+bytes: 18139

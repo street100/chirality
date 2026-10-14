@@ -1,0 +1,839 @@
+                                            Security Through Amnesia: A Software-Based Solution to the Cold Boot
+                                                                Attack on Disk Encryption
+
+                                                                                       Patrick Simmons
+                                                                         University of Illinois at Urbana-Champaign
+arXiv:1104.4843v1 [cs.CR] 26 Apr 2011
+
+
+
+
+                                                               Abstract                                   safeguard all kinds of sensitive and private information.
+                                                                                                          Hard drive thefts in the past have put information such
+                                        Disk encryption has become an important security mea-
+                                                                                                          as medical data [5], Social Security and passport num-
+                                        sure for a multitude of clients, including governments,
+                                                                                                          bers [19], and the access codes for a financial service
+                                        corporations, activists, security-conscious professionals,
+                                                                                                          corporation’s private Intranet [3]1 at risk.
+                                        and privacy-conscious individuals. Unfortunately, recent
+                                                                                                             Because of the significant potential for harm such
+                                        research has discovered an effective side channel attack
+                                                                                                          breaches represent, disk encryption, in which an entire
+                                        against any disk mounted by a running machine [23].
+                                                                                                          filesystem is stored on nonvolatile storage in encrypted
+                                        This attack, known as the cold boot attack, is effective
+                                                                                                          form, has become a standard and often mandatory se-
+                                        against any mounted volume using state-of-the-art disk
+                                                                                                          curity technique in many environments [9]. Most major
+                                        encryption, is relatively simple to perform for an attacker
+                                                                                                          commercial operating systems now offer some form of
+                                        with even rudimentary technical knowledge and training,
+                                                                                                          kernel-based disk encryption [32] [29] [12], and third-
+                                        and is applicable to exactly the scenario against which
+                                                                                                          party tools supporting disk encryption, such as True-
+                                        disk encryption is primarily supposed to defend: an ad-
+                                                                                                          Crypt [2], are freely available for many architectures and
+                                        versary with physical access. To our knowledge, no ef-
+                                                                                                          operating systems. This software has proven effective
+                                        fective software-based countermeasure to this attack sup-
+                                                                                                          against determined adversaries wishing to defeat its pro-
+                                        porting multiple encryption keys has yet been articulated
+                                                                                                          tection [14].
+                                        in the literature. Moreover, since no proposed solution
+                                                                                                             However, recent work [23] by Halderman et al. has
+                                        has been implemented in publicly available software, all
+                                                                                                          uncovered a flaw common to all commercially avail-
+                                        general-purpose machines using disk encryption remain
+                                                                                                          able disk encryption packages. These researchers ob-
+                                        vulnerable. We present Loop-Amnesia, a kernel-based
+                                                                                                          served that, as long as an encrypted volume is mounted,
+                                        disk encryption mechanism implementing a novel tech-
+                                                                                                          a disk encryption package will store the encryption key
+                                        nique to eliminate vulnerability to the cold boot attack.
+                                                                                                          in RAM. They further discovered that, contrary to pop-
+                                        We offer theoretical justification of Loop-Amnesia’s in-
+                                                                                                          ular belief, DRAM does not lose its contents for several
+                                        vulnerability to the attack, verify that our implementation
+                                                                                                          minutes after a loss of power. Thus, Halderman et al.
+                                        is not vulnerable in practice, and present measurements
+                                                                                                          put forth the following attack on all disk encryption: cut
+                                        showing our impact on I/O accesses to the encrypted disk
+                                                                                                          power to the target machine, pull out the RAM, put the
+                                        is limited to a slowdown of approximately 2x. Loop-
+                                                                                                          RAM in a new machine2 , and boot this machine with an
+                                        Amnesia is written for x86-64, but our technique is appli-
+                                                                                                          attack program of their creation which overwrites a min-
+                                        cable to other register-based architectures. We base our
+                                                                                                          imal amount of RAM with its own code and dumps the
+                                        work on loop-AES, a state-of-the-art open source disk
+                                                                                                          original contents of RAM to nonvolatile storage. At this
+                                        encryption package for Linux.
+                                                                                                          point, an attacker can search the contents of RAM for the
+                                                                                                          encryption key or simply try every key-length string of
+                                        1   Introduction                                                  bits present in the RAM of the original machine as a po-
+                                                                                                          tential key. This attack, called the “cold-boot attack” by
+                                        The theft of sensitive data from computers owned by               Halderman et al., is simple to perform, routinely effec-
+                                        governments, corporations, and legal and medical pro-                 1 In this case, the hard drive appears to have been sold and purchased
+                                        fessionals has escalated to a problem of paramount im-            legitimately but was not adequately wiped prior to the sale.
+                                        portance as computers are now used to store, modify, and              2 Variants of the attack eliminate the need for a separate machine.
+
+
+
+
+                                                                                                      1
+tive, and broadly applicable against the existing universe          not have access. We assume an attacker will not be able
+of disk encryption software packages.                               to gain access to the encryption keys through vulnera-
+   It is difficult to overstate the significance of the cold-       bilities in the operating system; other work (SVA [13],
+boot attack. The protection afforded by disk encryption             SECVisor [35], and HyperSafe [38]) can protect the ker-
+against any adversary with access to the running target             nel from exploitation.
+machine is now effectively skewered. Many users for
+whom disk encryption previously offered protection are
+                                                                    3     Background
+now at risk of having their data stolen when their ma-
+chines are stolen or lost. One may argue that these users
+                                                                    3.1      Aspects of AES Relevant to Loop-
+should physically secure their machines, but, as disk en-
+cryption is specifically intended to protect against an at-                  Amnesia
+tacker who has physical access to the disk, that argument           AES, or the Advanced Encryption Standard, is an effi-
+rings hollow.                                                       cient block cipher algorithm. Originally published as Ri-
+   In this paper, we describe the novel implementation              jndael [15], the algorithm became the AES standard in
+approach we used in Loop-Amnesia, the first disk en-                2001. It has proven quite resistant to cryptanalysis [8]
+cryption software package not vulnerable to the cold-               [20] since its standardization.
+boot attack. We contribute a method of permanently stor-
+ing an encryption key inside CPU registers rather than              3.1.1     Rounds
+in RAM, an approach of capitalizing on this ability to
+allow the masking of arbitrarily many encryption keys               AES encryption proceeds in multiple rounds. In a round-
+from disclosure under a cold-boot attack, an implemen-              based encryption process, plaintext is first encoded to ci-
+tation strategy for the AES encryption algorithm which              phertext by applying the main body of the encryption al-
+ensures that no data related to encryption keys is ever             gorithm. The resulting ciphertext is then encrypted again
+leaked to RAM, a prototype implementation of our ap-                using the same algorithm in a second round of encryp-
+proach, and performance measurements validating our                 tion. This process is repeated a number of times: in the
+technique’s usability in practice.                                  case of 128-bit AES, our algorithm of concern, the num-
+   Section 2 describes the attack model used by our pa-             ber of rounds is 10.
+per. Section 3 provides an overview of AES and the
+loop-AES software package we enhanced to thwart the                 3.1.2     Key Schedule
+cold-boot attack. Section 4 describes the design of Loop-
+Amnesia. Section 5 describes our implementation. Sec-               In order to increase the algorithm’s resistance to crypt-
+tion 6 describes our justification that Loop-Amnesia is             analysis, AES and other block ciphers employ a concept
+in fact immune to the cold-boot attack and describes our            called a key schedule, in which a different key is used
+correctness testing. Section 7 details our performance              for each round of encryption. In AES, the original key is
+benchmarking of Loop-Amnesia. Section 8 details the                 used for the first round, and subsequent rounds use keys
+limitations of our approach to this problem. Section 9 de-          obtained by permuting the contents of the previous round
+scribes related work. Section 10 describes future work.             key. This permutation is reversible. In most AES imple-
+Section 11 concludes the paper.                                     mentations, all 10 keys of the key schedule are precom-
+                                                                    puted and stored to RAM for performance purposes.3
+                                                                    Since there are different but related key schedules for en-
+2   Attack Model                                                    cryption and decryption, a total of 20 128-bit quantities
+                                                                    from which the original key can be derived are stored to
+We assume our attacker has full physical access to the              RAM when using unmodified loop-AES or a similar disk
+target machine. The attacker is assumed to possess any              encryption package.
+commonly available equipment necessary or useful for
+performing the cold-boot attack, such as his own com-               3.2      Organization of loop-AES
+puter or other device capable of reading RAM after he
+has removed it from the target machine.                             Loop-AES [30] is a kernel plugin for Linux providing
+   In the event our attacker has access to an account on            an encrypted loopback device to the user. An encrypted
+the target machine, such as with stolen login credentials           loopback device binds to a normal block device, such as a
+or due to the fact that the machine was stolen with a user          disk partition or file, and provides a view of its data after
+logged in, we seek to prevent the attacker from gaining             having been decrypted with a key. If data is written to
+unauthorized access to the disk volume key or to parts of               3 For reasons discussed in later sections, this performance optimiza-
+
+the encrypted disk to which the account he is using does            tion is foreclosed to Loop-Amnesia.
+
+
+                                                                2
+the loopback device, it is encrypted before being stored                      Of course, on any platform, disabling and repurposing
+on the device to which the loopback device is bound.                          the hardware performance counter infrastructure in this
+   The internal structure of loop-AES is both clean and                       manner has the side effect of foreclosing the use of any
+modular. All encryption, decryption, and key-setting                          hardware-assisted performance profilers. Since we ex-
+work is performed by the three methods aes encrypt,                           pect protection against cold-boot attacks to be most im-
+aes decrypt, and aes set key. Key data is stored                              portant for production machines, which do not typically
+inside the aes context structure, which is treated as                         use hardware-assisted performance profilers, we do not
+opaque by all of loop-AES outside of the three routines                       consider this a serious deficiency of our approach.
+mentioned above. IV computation, CBC chaining, and                               Since storing the disk volume key in the MSRs di-
+other functions necessary to a full disk encryption sys-                      rectly would prevent the mounting of more than one en-
+tem are handled independently of the implementation of                        crypted volume simultaneously6 , we instead store a ran-
+these functions and, indeed, independently of the cryp-                       domly generated number in the MSRs, then use this mas-
+tographic algorithm used. Loop-Amnesia’s changes to                           ter key to encrypt the disk volume key for each mounted
+loop-AES are confined to these three subroutines.                             volume. Because we assume an attacker may later have
+   Of particular concern to us is how loop-AES stores                         access to all RAM, we require a random number gener-
+cryptographic keys. Keys are stored only inside the                           ator (RNG) which guarantees that previously output ran-
+aforementioned opaque aes context structures; loop-                           dom numbers cannot be calculated from its subsequent
+AES conscientiously deletes them from other locations                         internal state.7
+in memory after initializing the aes context struc-
+tures with aes set key. Because the keys are stored                           5     Implementation
+in memory by aes set key, however, loop-AES, like
+other prior disk encryption software, is fully vulnerable                     5.1     Constraints
+to the cold-boot attack.
+                                                                              To validate our design, we built a cold-boot immune 128-
+                                                                              bit AES implementation as a drop-in replacement for the
+4    The Design of Loop-Amnesia                                               128-bit AES implementation already present in the loop-
+                                                                              AES disk encryption package. In order to satisfy our pri-
+The basic insight of Loop-Amnesia’s design is that, be-                       mary design criterion of cold-boot immunity, we must
+cause of the ubiquity of model-specific registers, or                         take care in our implementations of aes encrypt and
+MSRs, in CPU architectures today, it is possible to store                     aes decrypt that no key data is ever stored to RAM.
+data inside the CPU, rather than in RAM, thus making                          This places a number of constraints on our implementa-
+that data unreadable to a perpetrator of the cold-boot at-                    tion.
+tack. The challenging aspect of this approach is find-                           First, in order to ensure no register containing key data
+ing model-specific registers that can practicably be used                     could ever be spilled to RAM, we needed a degree of
+for this task: if an MSR is repurposed as storage space                       control over the register allocation process not available
+for an encryption key, it is unavailable for its intended                     to the programmer in any high-level language, including
+use. Model-specific registers are used for a diverse vari-                    C. For this reason, our implementation of Loop-Amnesia
+ety of system tasks; some, like the control for the CPU                       uses x86-64 assembly language exclusively.
+fan, must not be tampered with lightly lest the safe oper-                       Second, though most AES implementations, in or-
+ation of the hardware be threatened.                                          der to improve performance, precompute the AES key
+   On our target platform, x86-64, we disabled perfor-                        schedule and cache it to RAM, our repurposed MSR
+mance counting and therefore were able to use the per-                        space is far too limited to store even one full AES key
+formance counter registers to hold a single 128-bit AES                       schedule. We instead compute the key schedule on-the-
+key.4 To evaluate the generality of our approach, we                          fly during encryption and decryption as discussed in §5.2.
+examined the CPU system programming manual for a
+PowerPC chip [34]. We were also able to find perfor-                          execute arbitrary user-level code on PowerPC unless we found other re-
+                                                                              purposable MSRs. On x86-64, the ability of unprivileged code to read
+mance counter MSRs on PowerPC that would appear                               performance counters is configurable by the operating system, and we
+to be repurposable for key storage on that architecture.5                     disable this ability.
+                                                                                  6 Another motivation for supporting multiple simultaneous encryp-
+    4 On Intel [11] processors, we use MSRs 0xC1, 0xC2, 0x309,                tion keys is to support a mode of loop-AES which uses 64 different
+and 0x30A. On AMD [16] CPUs, we use MSRs 0xC0010004,                          encryption keys to protect against watermark attacks [30]
+0xC0010005, 0xC0010006, and 0xC0010007.                                           7 In our implementation, we use the Linux kernel random num-
+    5 However, the manual also states that the performance counters are       ber generator, which is specifically designed to provide this guarantee.
+readable from user mode, and it does not appear that the instruction          There has been some cryptanalysis of the Linux RNG with respect to
+to read them can be disabled by the operating system. Thus, our ap-           its ability to provide this guarantee [22], but the implementation is still
+proach may not provide security against an attacker with the ability to       considered safe in practice [18].
+
+
+                                                                          3
+     aes_encrypt(context,plaintext_buffer,                        aes_decrypt(context,ciphertext_buffer,
+             ciphertext_buffer):                                          plaintext_buffer):
+     - Disable interrupts.                                        - Disable interrupts.
+     - Read master key from MSRs to registers.                    - Read master key from MSRs to registers.
+     - Read encrypted volume key from memory                      - Read encrypted volume key from memory
+        to registers.                                                to registers.
+     - Decrypt volume key without storing                         - Decrypt volume key without storing any
+        any temporary data in RAM.                                   temporary data in RAM.
+     - Read plaintext_buffer from RAM to                          - Read ciphertext_buffer from RAM to
+        registers.                                                   registers.
+     - Encrypt plaintext using volume key                         - Decrypt ciphertext using volume key
+        without storing any temporary                                without storing any temporary
+        data in RAM.                                                 data in RAM.
+     - Write ciphertext to ciphertext_buffer.                     - Write plaintext to plaintext_buffer.
+     - Zero all registers containing key data.                    - Zero all registers containing key data.
+     - Enable Interrupts.                                         - Enable Interrupts.
+     - Return                                                     - Return
+
+                     aes_set_key(context,key_bytes):
+                     - if this is the first call to aes_set_key:
+                          master_key = gen_random_bytes(); msr_store(master_key)
+                     - master_key = msr_load()
+                     - first_round_key = internal_decrypt(master_key,key_bytes)
+                     - context->first_round_key = first_round_key
+                     - last_round_key = lastround(key_bytes)
+                     - last_round_key = internal_decrypt(master_key,last_round_key)
+                     - context->last_round_key = last_round_key
+
+
+                                Figure 1: Pseudocode Description of Loop-Amnesia
+
+
+   Finally, as MSRs are per-CPU (or per-core), the need         day do not provide useful hardware support for our goal.
+to copy our master key to all CPUs that may run the             While it might at first appear that we could secure the
+Loop-Amnesia subroutines presents a logistical prob-            key inside of such a cryptographic coprocessor and use it
+lem. Our prototype implementation currently handles             to perform all encryption and decryption of the disk, the
+this problem by compiling the Linux kernel in single-           current TPM standard only supports the public-key RSA
+CPU mode, forcing all software to execute on only one           algorithm, which is inappropriate for disk encryption.
+CPU or CPU core. While the prototype implementa-
+                                                                   However, even though TPMs are not useful for per-
+tion of loop-AES therefore currently limits a machine
+                                                                forming the actual disk encryption, they could be used
+to a single core, there is nothing in the design of Loop-
+                                                                as an alternative method of encrypting the disk volume
+Amnesia requiring this limitation. In a production imple-
+                                                                keys: instead of using an AES key hidden in an MSR
+mentation of Loop-Amnesia, we would suggest storing
+                                                                on the main processor for the master key, we could use a
+the master key to RAM after its generation, forcing all
+                                                                public RSA key generated by the TPM. When we wanted
+CPUs to read it and store it to their MSRs, and subse-
+                                                                to perform disk encryption or decryption, we could ask
+quently scrubbing the key from RAM.
+                                                                the TPM to use the corresponding private RSA key to
+                                                                decrypt the values we stored in RAM, reading the de-
+The TPM Alternative                                             crypted disk volume key directly from the TPM to regis-
+                                                                ters over the serial bus.
+Many of these design constraints could be lifted if hard-
+ware support were available. However, the Trusted Pro-            Unfortunately, this is an inferior alternative to our ap-
+tection Modules [37] present on so many computers to-           proach from both security and performance standpoints.
+
+
+                                                            4
+From a security standpoint, the disk volume keys would                      aes set key is the routine to initialize an AES con-
+frequently be transferred unencrypted over a bus from                    text structure with a given key. Our implementation gen-
+the TPM to the system CPU. An adversary able to tap                      erates the master key, if necessary, and initializes the
+this bus would be able to obtain the disk volume keys.                   AES context structure in RAM with the first and last
+From a performance standpoint, the master key would                      round keys, first encrypting each with the master key.
+be decrypted by a relatively slower algorithm on a rela-
+tively slower processor, and we would in addition incur
+                                                                         6     Verification of Cold-Boot Immunity
+the latency of two transmissions over the TPM-CPU bus
+for every volume key decryption.8 For these reasons, we
+                                                                         6.1      Justification
+chose not to utilize a TPM for our implementation.
+                                                                         A system will be immune to a cold-boot attack if, when
+                                                                         the system is running normally (i.e., not including di-
+5.2    Implementation Outline
+                                                                         rectly after the input of a key to the system), no key data
+The aes encrypt and aes decrypt functions take                           is ever stored to RAM. From the perspective of the x86-
+an AES context structure, a buffer containing the plain-                 64 assembler programmer, key data could only be stored
+text or ciphertext, and a buffer to which the encrypted                  to RAM due to one of the following occurrences:
+ciphertext or decrypted plaintext must be stored. Each
+                                                                             1. An explicit store, including a stack push instruction.
+of these functions must use the master key to decrypt the
+volume key stored in the AES context structure, use this                     2. A taken interrupt causing registers with key data to
+decrypted key to encrypt the plaintext buffer or decrypt                        be stored to the interrupt stack.
+the ciphertext buffer, and must finally write the fully en-
+crypted ciphertext or fully decrypted plaintext to the out-                 A review of the code in aes encrypt and
+put buffer. Programming these cryptographic routines in                  aes decrypt easily shows that no register containing
+assembly language, on an architecture with 16 registers,                 part of any master key, volume key, or round key is ever
+and under the constraint that RAM not be used for work-                  stored to RAM. Moreover, interrupts are disabled before
+ing storage proved, predictably, to be a significant engi-               the master key is read out of the MSRs and only enabled
+neering challenge.                                                       after registers containing key data have all been zeroed,
+   aes encrypt and aes decrypt work similarly as                         so it is theoretically impossible for Loop-Amnesia to be
+the encryption and decryption operations are nearly sym-                 vulnerable to the cold-boot attack given its structure.9
+metric. There are 16 registers available for use on x86-                    While perhaps not strictly necessary for immunity to
+64. Of these, RSP is the stack pointer and must always                   the cold-boot attack, it is also not desirable that partially
+point to the stack, so it is not available for our use. We               encrypted ciphertext (such as after one round of encryp-
+use RBP to point to the encryption or decryption func-                   tion) be stored to RAM as an attacker may be able to use
+tion, depending on which operation we wish to perform.                   cryptanalysis against such a degenerate version of AES
+The 16 bytes of partially encrypted plaintext or partially               to recover the volume key. Loop-Amnesia only stores
+decrypted ciphertext are moved from EAX, ECX, R10D,                      fully encrypted ciphertext or fully decrypted plaintext to
+and R11D to EBX, EDX, R14D, and R15D during the per-                     RAM, thwarting such an attack.
+formance of a single round of encryption or decryption.
+The routine performing a single round of encryption or                   6.2      Correctness Testing
+decryption uses R8, R13, RDI, and RSI as temporary
+                                                                         We performed correctness testing on an AMD Athlon64
+registers. The round key is stored in R9 and R12 while
+                                                                         X2 Dual Core Processor 3800+10 . For convenience, we
+each round is performed. See Figure 2 for an illustration
+                                                                         used the Linux /dev/mem device to inspect the physical
+of Loop-Amnesia’s register usage.
+                                                                         RAM of this machine, rather than actually replicating
+   Thus, every general-purpose integer register available
+                                                                         the cold-boot attack ourselves. Using this methodology,
+in the x86-64 instruction set is in use during the encryp-
+                                                                         we were able to extract the secret key from loop-AES.
+tion and decryption subroutines. Since the 32-bit x86 ar-
+                                                                         When using Loop-Amnesia, we found neither the master
+chitecture has only 8 integer registers available, adapting
+                                                                         key nor volume key present in RAM. We did, however,
+this technique to 32-bit x86 would likely require the use
+                                                                         find data equivalent to the volume key encrypted with the
+of the MMX or SSE registers. Adopting the technique
+                                                                         master key present in RAM, as we expected.
+to a RISC architecture with an abundance of general-
+                                                                            9 Non-maskable interrupts, or NMIs, cannot be disabled by soft-
+purpose registers, however, would be straightforward.
+                                                                         ware, and it is therefore theoretically possible for key data to leak to
+   8 Performance problems due to bus latency and TPM processor           RAM if NMIs must be considered. We further discuss the problem of
+speed would plague even a hypothetical TPM implementation support-       non-maskable interrupts in §8.3.
+ing AES or another symmetric encryption algorithm.                         10 using only one core, for the reasons mentioned in §5
+
+
+
+
+                                                                     5
+                      RAX      RBX RCX RDX R R R R R R9 R10 R11 R R R14                                          R15
+                                           B D S S 8            1 1
+                                           P I I P              2 3
+      ksc4            C0       K0/     C0       K0/     R T T R J J               C0      C0     J J K0/         K0/
+                               K1               K1                                                   K1          K1
+      backup_key C0            K1      C0       K1      R J       J R J K1 C0             C0     K J K1          K1
+                                                                                                 1
+      fwd_rnd         C0/J     K1/     C0/J K1/         R T T R T K1 C0/                  C0/    K T K1/         K1/
+                               C1           C1                       J                    J      1   C1          C1
+      restore_key     K1       C1      K1       C1      R J       J R J J         K1      K1     J J C1          C1
+
+      ksc4            K1/      C1      K1/      C1      R T T R J J               K1/     K1/    J J C1          C1
+                      K2               K2                                         K2      K2
+      backup_key K2            C1      K2       C1      R J       J R J K2 K2             K2     K J C1          C1
+                                                                                                 2
+      fwd_rnd         K2/      C1/J K2/         C1/J R T T R T K2 K2/                     K2/    K T C1/J C1/J
+                      C2            C2                            C2                      C2     2
+      ksc4: generate next encryption round key from current
+      backup_key: copy entire 128-bit key into 2 64-bit registers                          C#: ciphertext round #
+                   (n.b.: code uses 32-bit registers elsewhere                             K#: # round key
+                          to take advantage of superscalar archs)                          R: reserved
+      fwd_rnd: performs one round of encryption                                            T: temporary usage
+      restore_key: copy 128-bit key to 4 32-bit regs (from 2 64-bit)                       J: junk data
+
+
+
+                         Figure 2: Register Usage of Loop-Amnesia (2 rounds of 10 shown)
+
+
+7     Performance                                                of the same algorithm. “Naked” refers to a simple loop-
+                                                                 back mount with no encryption whatsoever. We use this
+7.1    Benchmarking                                              as our baseline in order to eliminate from consideration
+                                                                 the overhead of a loopback device.
+We compare Loop-Amnesia against three other disk en-
+cryption methods. Our results are shown in Figure                   The benchmarks are small, disk-intensive shell op-
+3. “Xornesia” refers to a modified version of Loop-              erations. dd writes a 900MB file consisting entirely
+Amnesia which encrypts the disk volume keys in RAM               of zeroes to disk. xz untars the Linux kernel from an
+by XORing them with the master key instead of perform-           xz-format archive. The “find” benchmark searches the
+ing full AES. Xornesia continues to use full AES when            Linux kernel source tree for instances of a particular
+using the disk volume keys to do encryption and decryp-          word. “noatime” is the same as “find” but done on a
+tion of user data. We use Xornesia to isolate the over-          filesystem mounted with an option to disable the record-
+head caused by repeated calculation of the key sched-            ing of the time of last access. “Cold” benchmarks are
+ule, which is still present in Xornesia, from the overhead       done with the disk cache cleared; “warm” benchmarks
+caused by the need to repeatedly decrypt the disk volume         are done after the disk cache has been primed by per-
+keys, which is not. “AES” refers to the loop-AES 128-bit         forming the same benchmark immediately before the
+AES implementation, with which we are fully compati-             test. We do not report numbers for warm xz as the CPU
+ble. We use this to measure the overhead of our Loop-            component of decompression made this test a poor mea-
+Amnesia implementation relative to state-of-the-art disk         sure of disk performance. We formatted the encrypted
+encryption software using an optimized implementation            loopback device with the ext2 filesystem for all tests and
+
+
+                                                             6
+                90
+
+
+
+                80
+
+
+
+                70
+
+
+
+                60
+
+
+
+                50
+      seconds
+
+
+
+
+                40
+
+
+
+                30
+
+
+
+                20
+
+
+
+                10
+
+
+
+                 0
+                               Warm dd                      Cold find                     Cold noatime
+                     Cold dd                 Cold xz                        Warm find                     Warm noatime
+
+                                          Amnesia      Xornesia       AES       Naked
+
+
+
+
+                                         Figure 3: Loop-Amnesia Performance
+
+
+used a single-core laptop with an Intel Celeron 540 at          tive to Loop-AES was found to be 3.77x.
+1.8GHz with 1GB of RAM for benchmarking. The disk,
+a Hitachi HTS54258 (5400 RPM), experimentally per-
+forms reads at 725MB/s from the disk cache (on CPU)             7.2     Analysis
+and at 44MB/s from the disk buffer (on disk micro-              While we would have preferred Loop-Amnesia to have
+controller). Our results show that, on average, Loop-           less of a performance impact, we believe that this over-
+Amnesia introduces a slowdown of approximately 2.04x            head is acceptable given the unique benefit we provide. It
+relative to Loop-AES and 2.23x relative to an unen-             is also worth noting that, while we designed these bench-
+crypted disk.                                                   marks to stress the disk subsystem, disk access speed
+                                                                does not play a major role in overall performance for
+   We also ran a simple unit test pitting Loop-Amnesia,         many computing applications. The author has been us-
+Xornesia, and Loop-AES against each other, graphed in           ing Loop-Amnesia for several months on both the laptop
+Figure 4. Since this is a CPU test, not a test of perfor-       used for conducting the benchmarks and on another ma-
+mance in practice, this provides a measure of the the-          chine and has not noticed an appreciable decline in per-
+oretical worst potential overhead Loop-Amnesia could            formance on either machine for interactive desktop use.11
+cause, which would occur if disk accesses were free and            Our overhead comes from two sources. First, we must
+performance of an encrypted filesystem was therefore            perform two cryptographic operations for each single
+bound entirely by CPU speed. The times given are for            cryptographic operation we are called on to perform by
+10 million encryption and decryption operations. The
+theoretical worst-case slowdown of Loop-Amnesia rela-             11 The machines did not previously use any form of disk encryption.
+
+
+
+
+                                                            7
+                                                                                even an attacker with user-level access to the machine.
+             10
+
+
+
+              9                                                                 8     Limitations
+              8                                                                 In this section, we discuss some limitations and potential
+                                                                                vulnerabilities of both our approach and of the current
+              7                                                                 implementation of Loop-Amnesia.
+
+              6
+
+                                                                                8.1    Architecture Dependence
+   seconds
+
+
+
+
+              5
+                                                                                Our approach is inherently architecture-dependent and
+              4
+                                                                                limited to encryption systems with a kernel-mode imple-
+                                                                                mentation. An assembly-language implementation must
+              3
+                                                                                be completed for every combination of CPU architecture
+                                                                                and encryption algorithm needing support.
+              2
+                                                                                   However, we nevertheless feel our approach is appli-
+                                                                                cable to a wide variety of use cases. Encryption algo-
+              1                                                                 rithms are small, self-contained pieces of code which
+                                                                                only need be written once. Our implementation already
+              0                                                                 supports a secure and widely used algorithm for the most
+                  Amnesia        Xornesia             AES
+                                                                                common desktop and server CPU architecture. We ex-
+                                                                                pect that vendors will have the resources to adapt their
+                                                                                existing encryption algorithm implementations – which,
+       Figure 4: Amnesia, Xornesia, and AES CPU time                            as in the case of loop-AES, may have already been imple-
+                                                                                mented in assembly langauge for performance purposes
+                                                                                – to use the Loop-Amnesia method for countering cold-
+the loop-AES framework. Specifically, we must decrypt                           boot attacks if there is even moderate institutional de-
+the device key with the master key, then use this de-                           mand.
+crypted key to perform the cryptographic operation orig-
+inally requested (either encryption or decryption of a 16-
+byte block of data). Xornesia stores device keys XORed                          8.2    Functionality Limitations
+with the secret key rather than performing AES to en-
+crypt the device keys, therefore cutting out the overhead                       As the CPU registers, including the MSRs, are cleared
+of two cryptographic operations for every single act of                         when a computer is suspended to RAM, we cannot sup-
+encryption or decryption. Our second source of over-                            port suspension to RAM. It would be possible for an im-
+head is the necessity of generating round keys on-the-fly;                      plementation of our technique to copy the master key
+loop-AES pregenerates these and keeps them within the                           to RAM before allowing the computer to suspend, but
+AES context structure.                                                          this would be ill-advised: in such an implementation, the
+   Though Xornesia has significantly lower overhead, we                         contents of the master key would be at risk of discovery
+do not recommend the use of Xornesia instead of our                             by a cold-boot attack if the attacker gained access to the
+original algorithm as doing so would weaken our security                        suspended computer.
+guarantee. An adversary able to choose the device key
+for an encrypted loopback device on the system would be                         8.3    Potential Effectiveness Issues
+able to derive the master key by performing the cold-boot
+attack and examining the encrypted device key.12 From                           Espionage An attacker able to install a keystroke log-
+this, the attacker could discover the keys for encrypted                        ger or otherwise tamper with the victim computer may
+loopback devices he did not configure. We felt that our                         be able to deduce the key through espionage. While we
+method of defeating the cold boot attack should thwart                          do not protect against a keystroke logger, the use of two-
+                                                                                factor authentication, supported by loop-AES and Loop-
+   12 It may also be possible to find the secret key by performing crypt-
+                                                                                Amnesia, could reduce its effectiveness, and a trusted
+analysis on the first and last round keys in RAM, but we could negate
+                                                                                path [37] execution framework could be used to prevent
+this vulnerability by storing only the last round key in RAM and com-
+puting the first round key from the last whenever encryption is required.       an attacker from tampering with unencrypted binaries
+This would still be faster than performing full AES.                            used to mount the encrypted disk.
+
+
+                                                                            8
+Key Information in Userspace According to the de-                 pendence on extreme luck in timing. However, if this at-
+veloper of loop-AES, the userspace portions of the cryp-          tack does prove to be a concern, modifying the operating
+tographic system of which Loop-Amnesia is a part will             system’s interrupt handler to scrub the general-purpose
+overwrite userspace key material with zeroes after trans-         registers from RAM after receiving a non-maskable in-
+mitting it to the kernel [31]. However, since key material        terrupt would be sufficient to protect against it. This
+is transmitted through a UNIX pipe, it may still be avail-        would have no deleterious side effects as the hardware
+able in the buffer unless the pipe is zeroed by the kernel        will have faulted, so the CPU will never resume normal
+after use; this is currently not done.                            execution.13
+
+Cached Data Large amounts of decrypted data may be
+cached to RAM by the operating system, and our ap-                9     Related Work
+proach does not protect this data against a cold boot at-
+tack. However, it is possible for a user to manually clear        9.1    Lest We Remember: Cold-Boot At-
+the Linux disk cache by writing to a special file [4]. Pe-               tacks on Encryption Keys
+riodically writing to this file from userspace, therefore,
+could mitigate the effectiveness of this attack at the ex-        Halderman et al. discussed some forms of mitigation
+pense of performance if the Linux kernel clears pages             in [23], including deleting keys from memory when an
+when they are freed (instead of when they are allocated).         encrypted drive is unmounted14 , obfuscation techniques,
+We have not checked whether the Linux kernel does in              and hardware modifications such as intrusion-detection
+fact clear freed pages, but it would be simple to modify          sensors and epoxy-encased RAM. Halderman et al. ad-
+the operating system to do so.                                    mit that they do not present a full solution applicable to
+                                                                  general-purpose hardware.
+JTAG Many processors implement a standardized de-                    While special-purpose hardware modifications may be
+bugging infrastructure called the Joint Test Action               effective, such hardware adds cost and may not be avail-
+Group, or JTAG. By sending signals to a CPU over                  able to many users of disk encryption; a solution for com-
+JTAG, a hardware developer is able to test the CPU’s              modity hardware is required. As the cold-boot attacker
+functioning. JTAG is commonly used in verifying that              is given a copy of all RAM, including the program text
+a particular CPU is not defective before releasing it for         used to perform encryption and decryption, we doubt that
+purchase. Because it is possible to use JTAG to dump              obfuscation would prove effective.
+the internal registers of a CPU, an attacker able to ac-
+cess the JTAG debug port may be able to read the Loop-
+Amnesia master key from the CPU’s MSRs. Fortunately,              9.2    AESSE
+it is rare for the JTAG debug port to be wired out for
+x86 processors [7]. In the rare case that a JTAG port             A paper at Eurosec 2010 [26] discussed a potential solu-
+is available on an x86 machine, we would recommend                tion to the cold boot attack, in which a single encryption
+that a user concerned about this remove or destroy the            key was stored in the MMX registers of the CPU and
+JTAG port and/or blow the JTAG security fuse. Either of           MMX register access was disabled for user-level code.
+these actions would disable an attacker’s ability to access       Encryption can then be performed by using MMX or
+JTAG [24].                                                        SSE instructions in kernel mode to perform AES encryp-
+                                                                  tion or decryption. The method proposed causes an al-
+                                                                  gorithmic performance slowdown of approximately 6x.
+Non-Maskable Interrupts We take care to disable
+                                                                  In addition to having worse performance characteristics
+interrupts before reading the master key into general-
+                                                                  than Loop-Amnesia, AESSE also does not support mul-
+purpose registers and to reenable them only after the key
+                                                                  tiple disk encryption keys, since only one encryption key
+has once again been erased from all general-purpose reg-
+                                                                  schedule may be stored inside the MMX registers. Dis-
+isters. However, some interrupts, called non-maskable
+                                                                  abling access to the MMX registers also causes com-
+interrupts (NMIs), cannot be disabled. These interrupts
+                                                                  patibility problems with userland software that requires
+are usually caused only by hardware faults. Since the
+                                                                  MMX and performance slowdowns for userland software
+general-purpose registers are stored to RAM when an in-
+                                                                  that would make use of MMX if available but cannot be-
+terrupt is taken, an attacker able to introduce a hardware
+                                                                  cause of AESSE.
+fault during the brief time periods when key material is
+in the general-purpose registers would be able to read              13 Our prototype implementation does not modify the OS interrupt
+the master key. We consider such an attack unlikely to            handlers.
+prove practical, primarily due to its complexity and de-            14 this is already done in loop-AES according to [31]
+
+
+
+
+                                                              9
+9.3    Braving the Cold Black Hat Talk                             due to side channel attacks. Most of this work has fo-
+                                                                   cused on the design of new ciphers with properties miti-
+A talk [25] at Black Hat in 2008 discussed various meth-           gating the impact of partial key leakage.
+ods of mitigating the effects of the cold boot attack. Most           Unfortunately, we do not believe that protecting
+of these mitigation strategies are discussed elsewhere;            against partial key leakage is a sufficient defense against
+however, one contribution of this talk is a suggestion that        the cold boot attack. According to Halderman et al., it
+motherboard temperature sensors be used to detect at-              is possible to perform the cold-boot attack in such a way
+tempts to cool RAM and take protective measures, such              that over 99.9% of memory remains uncorrupted an en-
+as scrubbing the keys.                                             tire minute after power is cut. Any countermeasure to the
+   This talk also proposed a potential solution to the cold        cold-boot attack must account for its potential to fully
+boot attack. The researchers suggested that the key could          leak any encryption keys stored to RAM.
+be stored in RAM only as the product of the hash of
+a large block of bits. The hope is that at least one of
+these bits will flip during the performance of the cold            9.7      TCG Platform Reset Attack Mitigation
+boot attack, preventing its success. This strategy, if im-                  Specification
+plemented, would likely suffer from severe performance
+problems as a large hash would need to be calculated ev-           The Trusted Computing Group has published a standard
+ery time an encryption key needed to be accessed. The              [21] which purports to mitigate the vulnerability of com-
+talk also discussed “caching” the encryption key inside            pliant systems to the cold-boot attack. This specification
+the MMX registers, but it was unclear from the talk how            states that a compliant BIOS must zero out all RAM be-
+such a caching system would operate.                               fore giving control to the operating system. While this
+                                                                   prevents the attack from being performed using only the
+                                                                   victim’s computer15 , the attacker can still easily perform
+9.4    Frozen Cache                                                the attack by moving the RAM from the victim’s ma-
+Jürgen Pabel has posted a website [28], dormant since             chine to a machine under his own control, then booting
+early 2009, detailing his plans to provide a software-             using a BIOS not following the TCG specification. Thus,
+based solution to the cold-boot attack. His approach is            the TCG specification cannot be considered a sufficient
+to memory-map the L1 cache of the CPU and use this                 countermeasure.
+space to store the AES key schedule. Because this ap-
+proach would prevent the CPU cache from serving its
+normal role, every memory access on the machine would
+                                                                   9.8      Forenscope: A Framework for Live
+result in a cache miss. Disabling the CPU cache in this                     Forensics
+manner results in a slowdown of perhaps 200x [1] felt
+                                                                   The RAM of a computer may contain sensitive mate-
+by all software, not just software accessing files on the
+                                                                   rial other than the encryption keys to the hard disk. The
+encrypted disk. Because our solution avoids the nega-
+                                                                   Forenscope rootkit [10] takes advantage of the cold-boot
+tive system performance side effects of Pabel’s design,
+                                                                   attack to gain access to active network sessions as well;
+we believe it to be more practical.
+                                                                   the session keys’ presence in memory could allow an at-
+                                                                   tacker to masquerade as the victim to any website, SSH
+9.5    Linux-Crypto Mailing List Brain-                            server, or other remote system to which the user was con-
+                                                                   nected at the time of the attack.
+       storming
+                                                                      Loop-Amnesia will protect against a Forenscope-
+Shortly after Halderman et al. published their attack, a           using attacker’s gaining access to the encrypted disk: the
+mailing list discussion on Linux-Crypto discussed possi-           attack tool uses the exact same strategy as Halderman et
+ble mitigation strategies. The general approach of keep-           al. to attempt recovery of the key. Unfortunately, SSH
+ing key information in CPU registers was brought up                and SSL session keys will likely remain in RAM, so
+[39], but the ideas given were too vague to suggest how            an attacker with Forenscope could still conceivably keep
+this might specifically be accomplished and do not ap-             the victim’s network connections alive, sniff the session
+pear to have been pursued further.                                 keys, and masquerade as the victim to connected ma-
+                                                                   chines. See §10 for a discussion on how Loop-Amnesia
+                                                                   may be extended to assist in preventing Forenscope at-
+9.6    Leakage-Resistant Algorithms                                tacks.
+There has been considerable work [6] [17] [27] [36] in               15 A BIOS password would also necessitate the use of a separate ma-
+
+designing cryptosystems resilient to partial key leakage           chine.
+
+
+                                                              10
+10    Future Work                                                    12    Acknowledgements
+
+A ripe area for future research is the applicability of our          We thank Andrew Lenharth of the University of Texas
+approach to algorithms outside of the AES cipher fam-                at Austin for his invaluable inspiration and advice in the
+ily. Some algorithms, such as Blowfish [33], use key-                early stages of this work. We also thank Jari Ruusu for
+dependent S-boxes; proving whether these S-boxes can                 providing loop-AES to the free and open source soft-
+be safely stored to RAM would require careful analysis.              ware community: being able to use such well-designed
+We believe that our approach should work well for all                software as the base for our implementation signifi-
+algorithms without key-dependent S-boxes and with key                cantly aided us in evaluating the concepts behind Loop-
+schedules that are computationally inexpensive to com-               Amnesia.
+pute, but its effectiveness outside this class of ciphers re-
+mains to be analyzed.                                                References
+   The ability of Loop-Amnesia to assist in neutraliz-
+ing Forenscope’s other attack capabilities also merits ex-            [1] Cachegrind: a cache-miss profiler. http:
+amination. For instance, an operating system attempt-                     //wwwcdf.pd.infn.it/valgrind/cg_
+ing to harden itself against Forenscope could use Loop-                   main.html.
+Amnesia to encrypt various pieces of data inside the ker-
+nel TCP stack. As the master key will have been erased                [2] Truecrypt: Free open-source on-the-fly encryption.
+by the reboot preceding Forenscope’s installation, Foren-                 http://www.truecrypt.org/.
+scope will have no way of recovering the network con-
+                                                                      [3] Hard drive secrets sold cheaply. http:
+nections. By the time the attacker has had time to down-
+                                                                          //news.bbc.co.uk/2/hi/technology/
+load and analyze the SSH/SSL session keys from RAM,
+                                                                          3788395.stm, June 2004.
+any active TCP sessions will likely have expired.
+   Finally, our work exposes a limitation in current sys-             [4] drop caches. http://www.linuxinsight.
+tem programming languages: the inability to insist to a                   com/proc_sys_vm_drop_caches.html,
+compiler that particular values never be spilled to RAM.                  May 2006.
+While we recognize that our needs are uncommon and do
+not by themselves merit the redesign of system program-               [5] Privacy at risk after burglary at doctor’s office.
+ming languages, we speculate that programming lan-                        http://www.cbc.ca/health/story/
+guage designers may one day wish to allow users more                      2011/01/21/nb-privacy-warning.
+control over the register allocation process for perfor-                  html, January 2011.
+mance reasons. We would encourage the designers of                    [6] Adi Akavia, Shafi Goldwasser, and Vinod Vaikun-
+such languages or language extensions to include func-                    tanathan. Simultaneous hardcore bits and cryptog-
+tionality allowing the user to express the needs we faced                 raphy against memory attacks. In Theory of Cryp-
+when implementing Loop-Amnesia. User control over                         tography Conference, pages 474–495, 2009.
+the register allocation process may provide useful bene-
+fits for both security and performance.                               [7] Mike Anderson. Using a JTAG in linux driver
+                                                                          debugging.   In CE Embedded Linux Confer-
+                                                                          ence, 2008. http://elinux.org/images/
+11    Conclusion                                                          4/4e/CELF_JTAG_Anderson.ppt.
+
+In this paper, we present the first practical solution to the         [8] Alex Biryukov and Dmitry Khovratovich. Related-
+cold-boot attack applicable to general-purpose hardware.                  key cryptanalysis of the full AES-192 and AES-
+For a performance cost likely to be very moderate un-                     256. Cryptology ePrint Archive, Report 2009/317,
+der most workloads, our solution provides protection for                  2009. http://eprint.iacr.org/.
+general-purpose hardware against a significant practical              [9] Bob Brown.    How to roll out full disk en-
+attack affecting all previous state-of-the-art disk encryp-               cryption on your pcs and laptops.   http:
+tion systems. We present a design strategy applicable to                  //www.networkworld.com/news/2010/
+all operating system-based disk encryption systems and a                  081610-encryption.html, August 2010.
+usable open-source implementation which validates our
+design. After the publication of this paper, we intend to            [10] E. Chan, S. Venkataraman, F. David, A. Chaugule,
+work with the Linux kernel community to integrate our                     and R. Campbell. Forenscope: A framework for
+approach, and possibly code, into the standard Linux ker-                 live forensics. In Annual Computer Security Appli-
+nel distribution.                                                         cations Conference, November 2010.
+
+
+                                                                11
+[11] Intel Corporation. IA-32 architectural MSRs.                  resources/pc_client_work_group_
+     Intel 64 and IA-32 Architectures Software De-                 platform_reset_attack_mitigation_
+     veloper’s Manual, 3B:681–722, January 2011.                   specification_version_10/, 2008.
+     http://www.intel.com/Assets/PDF/
+     manual/253669.pdf.                                       [22] Zvi Gutterman, Tzachy Reinman, and Benny
+                                                                   Pinkas. Analysis of the linux random number gen-
+[12] Microsoft Corporation. Bitlocker drive encryp-                erator. In IEEE Symposium on Security and Pri-
+     tion technical overview.    Microsoft Technet,                vacy, 2006.
+     2010. http://technet.microsoft.com/
+     en-us/library/cc732774%28WS.10%                          [23] J. Alex Halderman, Seth D. Schoen, Na-
+     29.aspx.                                                      dia Heninger, William Clarkson, William Paul,
+                                                                   Joseph A. Calandrino, Ariel J. Feldman, Jacob Ap-
+[13] John Criswell, Andrew Lenharth, Dinakar Dhurjati,             pelbaum, and Edward W. Felten. Lest we remem-
+     and Vikram Adve. Secure virtual architecture: a               ber: Cold boot attacks on encryption keys. In
+     safe execution environment for commodity operat-              Paul C. van Oorschot, editor, USENIX Security
+     ing systems. In Proceedings of Twenty-First ACM               Symposium, pages 45–60. USENIX Association,
+     SIGOPS Symposium on Operating Systems Princi-                 2008.
+     ples, SOSP ’07, pages 351–366, New York, NY,
+     USA, 2007. ACM.                                          [24] Zack Albus Markus Koesler, Franz Graf. Pro-
+                                                                   gramming a flash-based msp430 using a JTAG
+[14] John Curran.           Encrypted laptop poses                 interface. http://www.softbaugh.com/
+     5th amendment dilemma.                USA To-                 downloads/slaa149.pdf, December 2002.
+     day, February 2008.             http://www.
+     usatoday.com/tech/news/techpolicy/                [25] Patrick McGregor, Tim Hollebeek, Alex Volynkin,
+     2008-02-07-encrypted-laptop-child-porn_ and Matthew White. Braving the cold: New meth-
+     N.htm.                                                 ods for preventing cold boot attacks on encryption
+                                                            keys, 2008.
+[15] Joan Daemen and Vincent Rijmen. The Design of
+     Rijndael. Springer-Verlag New York, Inc., Secau-  [26] Tilo Müller, Andreas Dewald, and Felix C. Freiling.
+     cus, NJ, USA, 2002.                                    Aesse: a cold-boot resistant implementation of aes.
+                                                            In Proceedings of the Third European Workshop
+[16] Advanced Micro Devices.          MSRs of the           on System Security, EUROSEC ’10, pages 42–47,
+     AMD64 architecture.           AMD64 Architec-          New York, NY, USA, 2010. ACM.
+     ture Programmer’s Manual, 2:469–472, June
+     2010.       http://support.amd.com/us/            [27] Moni Naor and Gil Segev. Public-key cryptosys-
+     Processor_TechDocs/24593.pdf.                          tems resilient to key leakage. In Proceedings of the
+                                                            29th Annual International Cryptology Conference
+[17] Stefan Dziembowski and Krzysztof Pietrzak.             on Advances in Cryptology, pages 18–35, Berlin,
+     Leakage-resilient cryptography. In FOCS, pages         Heidelberg, 2009. Springer-Verlag.
+     293–302, 2008.
+                                                       [28] Jürgen Pabel.          http://frozencache.
+[18] Jake Edge. Holes in the linux random number            blogspot.com, 2009.
+     generator? Linux Weekly News, 2006. http:
+     //lwn.net/Articles/184925/.                       [29] OpenSolaris Project.       ZFS on-disk encryption
+                                                            support.          http://hub.opensolaris.
+[19] David W. Foley.         http://doj.nh.gov/             org/bin/view/Project+zfs-crypto/
+     consumer/pdf/wackenhut.pdf, December                   WebHome.
+     2010.
+                                                       [30] Jari    Ruusu.              http://loop-aes.
+[20] Henri Gilbert and Thomas Peyrin. Super-sbox            sourceforge.net/.
+     cryptanalysis: Improved attacks for aes-like per-
+     mutations. Cryptology ePrint Archive, Report      [31] Jari Ruusu. http://mail.nl.linux.org/
+     2009/531, 2009.       http://eprint.iacr.              linux-crypto/2008-06/msg00002.
+     org/.                                                  html, June 2008.
+[21] Trusted Computing Group.          TCG platform           [32] Christophe Sauot. dm-crypt: A device-mapper
+     reset attack mitigation specification. http:                  crypto target.    http://www.saout.de/
+     //www.trustedcomputinggroup.org/                              misc/dm-crypt/.
+
+
+                                                         12
+[33] Bruce Schneier. Description of a new variable-
+     length key, 64-bit block cipher (blowfish). In Fast
+     Software Encryption, Cambridge Security Work-
+     shop, pages 191–204, London, UK, 1994. Springer-
+     Verlag.
+
+[34] Freescale Semiconductor. Performance monitor
+     counter registers. MPC750 RISC Processor Family
+     User’s Manual, pages 378–382, December 2001.
+     http://www.freescale.com/files/
+     32bit/doc/ref_manual/MPC750UM.pdf.
+
+[35] Arvind Seshadri, Mark Luk, Ning Qu, and Adrian
+     Perrig. SecVisor: a tiny hypervisor to provide life-
+     time kernel code integrity for commodity OSes.
+     SIGOPS Oper. Syst. Rev., 41:335–350, October
+     2007.
+
+[36] Francois-Xavier Standaert, Olivier Pereira, Yu Yu,
+     Jean-Jacques Quisquater, Moti Yung, and Elisabeth
+     Oswald. Leakage resilient cryptography in prac-
+     tice. In David Basin, Ueli Maurer, Ahmad-Reza
+     Sadeghi, and David Naccache, editors, Towards
+     Hardware-Intrinsic Security, Information Security
+     and Cryptography, pages 99–134. Springer Berlin
+     Heidelberg, 2010.
+
+[37] Allan Tomlinson. Introduction to the TPM.
+     http://courses.cs.vt.edu/cs5204/
+     fall10-kafura-BB/Papers/TPM/
+     Intro-TPM-2.pdf.
+
+[38] Zhi Wang and Xuxian Jiang. Hypersafe: A
+     lightweight approach to provide lifetime hypervi-
+     sor control-flow integrity. In IEEE Symposium on
+     Security and Privacy, pages 380–395, 2010.
+
+[39] Richard Zidlicky. http://www.spinics.
+     net/lists/crypto/msg04668.html,
+     2008.
+
+
+
+
+                                                            13
+

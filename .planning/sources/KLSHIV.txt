@@ -1,0 +1,1264 @@
+                          Typing High-Speed Cryptography against Spectre v1
+
+                             Basavesh Ammanaghatta Shivakumar , Gilles Barthe
+                           Benjamin Grégoire       , Vincent Laporte , Tiago Oliveira
+                         Swarn Priya     , Peter Schwabe       , Lucas Tabary-Maujean
+
+                                                 MPI-SP, Bochum, Germany
+                                          IMDEA Software Institute, Madrid, Spain
+                                                 Inria, Sophia Antipolis, France
+                            Université de Lorraine, CNRS, Inria, LORIA, F-54000 Nancy, France
+                                           ENS Paris-Saclay, Gif-sur-Yvette, France
+                                      Radboud University, Nijmegen, The Netherlands
+
+Abstract—The current gold standard of cryptographic software           libraries. High-assurance cryptography [1] is an emerging
+is to write efficient libraries with systematic protections against    approach that emphasizes foundational approaches to cryp-
+timing attacks. In order to meet this goal, cryptographic              tographic engineering. To date, high-assurance cryptography
+engineers increasingly use high-assurance cryptography tools.          has successfully delivered methods and tools for building
+These tools guide programmers and provide rigorous guarantees          efficient implementations with strong guarantees of functional
+that can be verified independently by library users. However,          correctness, provable security, and protection against cache-
+high-assurance tools reason about overly simple execution              based timing attacks. In turn, these methods and tools have
+models that elide micro-architectural leakage. Thus, implemen-         been used to develop high-assurance cryptographic software
+tations validated by high-assurance cryptography tools remain          which has been deployed widely in mainstream software [2],
+potentially vulnerable to micro-architectural attacks such as          [3].
+Spectre or Meltdown. Moreover, proposed countermeasures are                 These successes show the benefits of high-assurance
+not used in practice due to performance overhead.                      cryptography at this point of time. However, new standards
+     We propose, analyze, implement and evaluate an approach           emerge, and attacks only get better, which requires to broaden
+for writing efficient cryptographic implementations that are           the scope and the standards of high-assurance cryptography.
+protected against Spectre v1 attacks. Our approach ensures             In this paper, we consider two major developments:
+speculative constant-time, an information flow property which            •   micro-architectural attacks: Spectre [4] and Melt-
+guarantees that programs are protected against Spectre v1.                   down [5] demonstrated that micro-architectural side-
+Speculative constant-time is enforced by means of a (value-                  channels can have devastating effects;
+dependent) information flow type system. The type system tracks          •   post-quantum cryptography: the NIST Post-Quantum
+security levels depending on whether execution is misspeculating.            Competition [6] recently selected four cryptographic
+We implement our approach in the Jasmin framework for                        algorithms to protect against quantum computers.
+high-assurance cryptography, and use it for protecting all
+                                                                       Motivated by these developments, we consider the problem
+implementations of an experimental cryptographic library
+                                                                       of helping cryptographic engineers write efficient, Spectre-
+that includes highly optimized implementations of symmetric            protected, implementations of post-quantum algorithms se-
+primitives, of elliptic-curve cryptography, and of Kyber, a lattice-   lected by NIST, so that migration to these new primitives
+based KEM recently selected by NIST for standardization. The           also comes with a higher level of protection against imple-
+performance impact of our protections is very low; for example,        mentation attacks. In this work, we focus specifically on
+less than 1% for Kyber and essentially zero for X25519.                protecting implementations against Spectre v1 attacks. These
+                                                                       attacks are an instance of Spectre attacks that exploit branch
+1. Introduction                                                        prediction. In contrast to other forms of Spectre attacks,
+                                                                       it is commonly agreed that critical software must deploy
+    Modern applications use cryptographic libraries exten-             countermeasures to mitigate against Spectre v1. However,
+sively, generally under the expectation that these libraries           writing cryptographic implementations that are protected
+incur minimal performance overhead and provide strong                  against Spectre v1 and achieve similar performance is far
+correctness and security guarantees. While these expectations          from immediate. On the one hand, protections based on
+are fully reasonable, cryptographic engineering is intrinsically       fences incur a significant performance overhead. On the
+hard, and principled approaches are required to build better           other hand, more efficient protections based on (value or
+address) hardening, including all forms of Speculative Load              primitives, and is achieved through a combination of
+Hardening [7], are difficult to apply. The main reason for               code refactoring, primarily instruction scheduling and
+this is that high-speed implementations typically use the                spilling, and ad hoc techniques, notably the use of
+available resources as much as possible. This means that                 mmx registers to keep public values out of the stack.
+register usage (and registers are available on a limited supply)   Limitations. Protecting cryptographic code against Spectre
+is maximized as much as possible to avoid as many loads            v1 is necessary, but not sufficient to eliminate leakage of
+and stores from memory as possible. Using as many registers        cryptographic secrets through speculative execution. One
+as possible directly correlates with speed, and it can also be     reason is that cryptographic libraries typically live in the
+related to reducing the code size under certain circumstances,     same address space as application code, which means that
+considering that fewer instructions are needed. However, in        Spectre gadgets in that code can also leak secrets. One way
+order to be compatible with protections based on hardening,        to address this issue is to also protect the application code
+the implementations might need to be rewritten to free one         against speculative attacks. Another option is to isolate the
+register for the misspeculation flag, which is used to ensure      cryptographic code, for example, by running it in a separate
+that masking is only applied to speculated values.                 “crypto-agent” process.
+Problem statement and contributions. The main high-level                Furthermore, Spectre v1 is not the only micro-
+contribution of this paper is an approach that provably            architectural attack vector beyond traditional timing attacks.
+protects cryptographic implementations against Spectre v1          Some of these additional attack vectors—most notably
+attacks with minimal performance overhead. For example, the        Meltdown, aka Spectre v3 [5]—are enabled by hardware
+cost of protecting a highly-optimized AVX2 implementation          or microcode bugs and eliminated by those bugs being
+of Kyber768 against Spectre v1 is less than 1%.                    fixed. Others, like Spectre v2, v4, and speculative attacks
+    To achieve this goal, we make the following technical          related to function returns [16], [17] are due to CPU features
+contributions:                                                     and will require dedicated mitigations. We note that most
+                                                                   cryptographic software, including all code presented in this
+  •   We define core primitives that support fine-grained          paper, does not use any indirect branches. This inherently
+      protection against Spectre v1 attacks. Our primitives        protects against Spectre v2. For Spectre v4, the cheapest
+      provide an interface to update and use misspeculation        mitigation for Intel CPUs that we are aware of is to disable
+      flags. These flags can be used by programmers to track       speculative store bypass [18].
+      whether program execution is normal, or misspeculat-
+      ing. We demonstrate how our primitives can encode            Supplementary material. Our implementation of the type
+      both compiler-level mitigations, including Speculative       system and modified libraries are available at https://
+      Load Hardening [7] and Selective Speculative Load            artifacts.formosa-crypto.org/data/selslh.tar.bz2.
+      Hardening [8], and algorithm-specific mitigations.
+  •   We define a type system to track that primitives are cor-    2. Preliminaries
+      rectly used. Technically, our type system uses a value-
+      dependent information flow analysis, where security          Constant-time programming. The constant-time (CT) policy
+      levels depend on the misspeculation flag. In order to        is an information-flow policy to protect against cache-based
+      enforce this dependency, our type system additionally        timing attacks. The policy mandates that control-flow and
+      maintains a misspeculation typestate, which tracks how       memory accesses be independent of secret data, and can
+      the misspeculation flag is stored in registers. We show      be enforced by means of an information flow type system.
+      that our type system is sound: typable programs are          However, the CT policy only provides guarantees if programs
+      speculative constant-time, which generalizes constant-       are executed in simple microprocessors without speculation.
+      time to the speculative setting [9]. We also show            Spectre v1 attacks. Modern microprocessors aggressively
+      that our type system is expressive: programs obtained        use branch, address and value predictions to proceed with
+      by compiler-based mitigations are accepted by our            execution without awaiting for the result of prior compu-
+      type system. In addition, we also consider a more            tations. After some time, the real value must have been
+      precise type system which uses an external checker to        computed and must be checked against the guessed value.
+      distinguish between safe and unsafe memory accesses.         In case of an incorrect guess, the results of erroneous
+  •   We use our approach to protect with minimal per-             computations are simply discarded and execution is rolled
+      formance overhead reference and hand-optimized               back to continue with the correct value. However, the effects
+      vectorized implementations of several cryptographic          of the speculative execution on the micro-architectural state
+      algorithms, including symmetric primitives like              remain after rollback.
+      ChaCha20 [10] and Poly1305 [11]; the X25519 elliptic-            Spectre [4] is a class of cache-based timing attacks which
+      curve key exchange [12]; and Kyber [13]. Concretely,         exploit this persistent effect to retrieve secret data from
+      we implement our approach in the Jasmin framework            program execution. An essential aspect of a practical Spectre
+      for high-assurance cryptography [14], [15], and modify       attack is to train the predictor so that it achieves a desired
+      existing implementations so that they can be type-           behavior. However, for the purpose of this work, it suffices
+      checked by our system. As previously explained,              to consider a conservative threat model where attackers have
+      this modification goes beyond inserting protection           control over the predictor.
+        p[10]       s[5]                 s[5]       p[10]             while loops or if statements). Using the misspeculation flag,
+                                                                      SLH masks speculatively loaded values by a default value.
+1 if i < 10 {                    1    if i < 5 {
+2   x = p[i];                    2      s[i] = sec;                   SLH is often (but not always) more efficient than inserting
+3 }                              3    }                               fences. However, one can further minimize overhead by only
+4 w[x] = 0;          leaks x     4    x = p[0];                       masking transient values that are assigned to public registers.
+                                 5    w[x] = 0;             leaks x   To our best knowledge, this optimization, called Selective
+ (a) v1-read (where i = 10)          (b) v1-write (where i = 5)
+                                                                      Speculative Load Hardening [8], has not been implemented
+                                                                      before.
+Figure 1: Spectre v1 gadgets. Array p and register x are
+public and array s and value sec are secret.                          3. Programming hardened implementations
+
+     In this paper, we focus on Spectre v1 attacks, which are         3.1. Threat model and security notion
+based on branch prediction. Figure 1a presents a Spectre
+gadget that leaks secret data speculatively via branch mis-               Our threat model assumes that the attacker can observe
+prediction. Suppose that the initial value of i is 10. Under          branching decisions and addresses (not values of) memory
+standard execution, the branch will not be taken, and therefore       accesses and fully controls the branch predictor, the targets
+the program does not leak. However, the branch may be                 of all unsafe reads and the values of all unsafe writes. Our
+taken under speculative execution, if the branch predictor            threat model errs on the conservative side; as a result, it may
+incorrectly guesses that i < 10 evaluates to true. In this case,      not always be obvious to mount practical attacks against
+execution will read past the end of the array p: the secret           programs that are insecure in our model. However, we are
+value contained at position s[0] is loaded into variable x at         concerned with protecting programs, therefore strong threat
+line 2; in other words, x becomes transient, i.e., speculatively      models are to be preferred, as long as they do not overly
+depends on a secret. The instruction at line 4 accesses array w       affect performance of protected programs.
+at address x and leaks s[0].                                              The security notion attached to our threat model is spec-
+     Figure 1b presents another Spectre gadget that leaks se-         ulative constant-time. Informally, a program is speculative
+cret data speculatively via branch misprediction. Suppose that        constant time if its leakage does not depend on secrets,
+the initial value of i is 5. In this case, branch misprediction       for every attacker’s choice of branch decisions and unsafe
+will cause execution to write past the end of array p: sec will       memory accesses.
+be speculatively stored at position p[0] (line 1). Then the
+load at line 4 will load sec into x, and the store instruction        3.2. Language
+at line 5 will leak sec.
+     Note that both programs are constant-time and that in                Figure 2 presents a core language with instructions for
+both cases, the processor will eventually detect that the wrong       assignments, loads, stores, conditionals, and loops. The
+branch was taken and will backtrack. Still, it is too late: the       language additionally features three primitives:
+leak has occurred, concretely, the state of the cache depends
+                                                                        •   ms = init_msf () sets the misspeculation flag ms to 0.
+on secret data.
+                                                                            This primitive is typically used at the beginning of a
+Countermeasures. There are many ways to protect CT                          program;
+programs against Spectre v1 attacks. One simple counter-                •   ms = set_msf (e, ms) updates the misspeculation flag.
+measure is to insert a fence instruction immediately after                  This primitive may be used immediately after a
+each branching instruction. However, this countermeasure                    branching instruction conditioned on e. However, it is
+incurs a significant overhead. A more efficient alternative is              sometimes possible to postpone updating the flag, or
+to insert enough fence instructions so that there is always                 even not to update it, without compromising security;
+a fence between the moment when a register becomes                      •   x = protect (x, ms) conditionally masks the register x
+transient and the moment when it leaks via control-flow                     depending on the value of ms. Specifically, the value
+or memory accesses [19]. This still ensures that programs                   of x remains unchanged in a correct execution and is
+are speculative constant-time, but with a lower performance                 set to −1 in a misspeculated execution.
+overhead. However, it is generally better to minimize the
+use of fences. The LLVM compiler implements one such                  Semantics. The behavior of programs is traditionally modeled
+alternative, called Speculative Load Hardening (SLH) [7].             using a labeled transition relation of the form c, s →− c0 , s0 ,
+                                                                                     0                     0
+The key idea of SLH is to mask speculatively loaded                   where c and c are programs, s and s are states. This relation
+values with a constant. This masking is conditioned on                states that one step of execution of the program c starting
+a misspeculation flag which indicates whether or not the              from state s leads to state s0 , with continuation c0 . This
+program’s execution is being misspeculated. The flag is               relation is adequate to reason about functional correctness of
+initialized at the beginning of the program’s execution               programs under a sequential semantics, but is not appropriate
+alongside a lfence instruction to ensure that the program is          to reason about leakage of programs under a speculative
+initially executed non-speculatively. In addition, the flag is        semantics. For this purpose, we enrich the classic transition
+                                                                                                                                   o
+updated on each branch’s entry and exit points (for instance,         relation and consider judgments of the form c, hs, bi −     →
+                                                                                                                                    d
+                                                                              1   ms = init_msf();            1   ms = init_msf();
+       e := x | o(~x)                                                         2   b = i < 10;                 2   b = i < 5;
+       i := x = e | x = a[e] | a[e] = x                                       3   if b {                      3   if b {
+          | if e then c1 else c2 | while e do c                               4     ms = set_msf(b, ms);      4     ms = set_msf(b, ms);
+          | ms = init_msf() | ms = set_msf(e, ms)                             5     x = p[i];                 5     s[i] = secret;
+                                                                              6     x = protect(x, ms);       6   } else {
+          | x1 = protect(x2 , ms)
+                                                                              7   } else {                    7     ms = set_msf(! b, ms);
+       c :=  | i; c                                                          8     ms = set_msf(! b, ms);    8   }
+                                                                              9   }                           9   x = p[0];
+Figure 2: Core language with protection primitives. x ranges                 10   w[x] = 0;                  10   x = protect(x, ms);
+                                                                             11                              11   w[x] = 0;
+over registers and a ranges over arrays.
+                                                                                   (a) Protected v1-read          (b) Protected v1-write
+
+c0 , hs0 , b0 i where o is an observation, d is a directive, and b                       Figure 3: Protected v1 Spectre gadgets
+and b0 represent the value of the misspeculation flag.
+      The misspeculation flag tracks whether execution is
+                                                                                 Speculative constant-time implies constant-time. The
+misspeculating. By convention, the flag is set to true when
+                                                                             latter corresponds to the case where D contains no force
+execution is misspeculating, and false otherwise.
+                                                                             directive.
+      The directive d represents the attacker’s decision be-
+fore the instruction is executed, whereas the observation o
+represents the knowledge gained by the attacker after the                    3.3. Examples
+instruction is executed. Formally, the sets of directives and
+observations are defined by the grammars:                                       We now illustrate how our primitives can be used to im-
+                                                                             plement countermeasures and algorithm-specific protections
+       d ∈ Dir ::= step | force | load a, i | store a, i                     which guarantee speculative constant-time.
+      o ∈ Obs ::= • | read a, v | write a, v | branch b                      Speculative Load Hardening. Figure 3a illustrates how to use
+                                                                             the aforementioned primitives to implement Speculative Load
+The directive step is used by the attacker to let execution
+                                                                             Hardening of the program of Figure 1a. The initialization
+proceed normally. When such a directive is issued on a
+                                                                             instruction at line 1 ensures that the code is entered in normal
+branching instruction, the guard is evaluated w.r.t. the current
+                                                                             execution mode, and with the misspeculation flag ms set to
+state, and the program enters in the correct branch. The
+                                                                             0. The flag-updating set_msf instructions at lines 4 and 8
+directive force is issued by the attacker to force execution to
+                                                                             ensure that the ms register is maintained up-to-date after
+enter into a misspeculated branch. The force directive is the
+                                                                             entering the branches. Finally the protect instruction at line 6
+only directive that modifies the misspeculation flag. Finally,
+                                                                             ensures that the value of x is speculatively masked. Together
+the directives load a, i and store a, i allow the attacker to
+                                                                             the inserted instructions ensure that the program produces
+read from and write to addresses of its choice in case of a
+                                                                             the expected result under normal execution and do not leak
+(speculatively) unsafe memory read or write.
+                                                                             secret values under speculative execution, since x is set to −1
+    The observation • leaks no information. The observation
+                                                                             if execution is misspeculated. Similarly, Figure 3b protects
+read a, v and write a, v leak the address of memory accesses.
+                                                                             Figure 1b.
+Finally, the observation branch b leaks the value of the guard
+when executing a branching statement.                                        Selective Speculative Load Hardening. Consider the one-time-
+    The formal definition of states and execution coincides                  pad program Figure 4a, which performs secret loads from
+with [8] and is given in Appendix B. For the purpose of this                 msg and key. Figure 4b and Figure 4c show implementations
+section, it suffices to state the formal definition of speculative           protected by SLH and selSLH respectively. SLH protects
+                                                    O                        all the loads and selSLH does not protect as they are secret
+constant-time in our setting. We write c, hs, bi −→  → c0 , hs0 , b0 i
+                                                    D                        loads. However, both maintain the misspeculation flag by
+for the reflexive-transitive closure of one-step execution.                  updating ms for future use.
+Definition 1 (Speculative constant-time). Let φ be an                        Algorithm-specific protections. Figure 5a accumulates the
+equivalence relation on states. A program c is specula-                      ten first elements of a public array p and stores the result in
+tive constant-time with respect to φ (or φ-SCT), iff for                     a register s, using a local variable t. Note that speculative
+every set of directives D, every pair of initial states s1                   execution may cause the load instruction in line 3 to write
+and s2 such that s1 φ s2 , and every pair of executions                      secret values into t, and hence the result s is transient,
+             O1                                     O2
+              → c01 , hs01 , b01 i and c, hs2 , ⊥i −−→
+c, hs1 , ⊥i −−→                                      → c02 , hs02 , b02 i,   i.e., it may speculatively depend on secrets. The remaining
+             D                                      D                        programs in Figure 5 are different protected versions which
+we have O1 = O2 .
+                                                                             allow to make s public at the end of the program.
+    Our definition only requires equality of observations—                        Figure 5b is the protected version obtained by applying
+which in itself suffices to ensure absence of leakage. However,              selSLH, i.e., systematically updating the misspeculation flag
+our proofs use a stronger notion that additionally enforce                   and masking public loaded values. Therefore the register ms
+that output configurations are related by a suitable relation.               is updated according to the control flow (lines 4 and 10) and
+1 i = 0;                                 1   ms = init_ms();                                         1   ms = init_ms();
+2 while (i < 8) {                        2   i = 0;                                                  2   i = 0;
+3   t1 = msg[i];                         3   while (i < 8) {                                         3   while (i < 8) {
+4   t2 = key[i];                         4     ms = set_msf(i < 8, ms);                              4     ms = set_msf(i < 8, ms);
+5   t1 ^= t2;                            5     t1 = msg[i];                                          5     t1 = msg[i];
+6   msg[i] = t2;                         6     t1 = protect(t1, ms);                                 6     t2 = key[i];
+7   i += 1;                              7     t2 = key[i];                                          7     t1 ^= t2;
+8 }                                      8     t2 = protect(t2, ms);                                 8     msg[i] = t2;
+                                         9     t1 ^= t2;                                             9     i += 1;
+      (a) unprotected                   10     msg[i] = t2;                                         10   }
+                                        11     i += 1;                                              11   ms = set_msf(i >= 8, ms);
+                                        12   }
+                                        13   ms = set_msf(i >= 8, ms);                                              (c) selSLH
+                                                            (b) SLH
+                                                    Figure 4: Protected one-time pad
+
+1 s = 0; i = 0;           1   ms = init_ms();                      1   ms = init_ms();                       1   ms = init_ms();
+2 while (i < 10) {        2   s = 0; i = 0;                        2   s = 0; i = 0;                         2   s = 0; i = 0;
+3   t = p[i];             3   while (i < 10) {                     3   while (i < 10) {                      3   while (i < 10) {
+4   s += t;               4     ms = set_msf(i < 10, ms);          4     ms = set_msf(i < 10, ms);           4     t = p[i];
+5   i += 1;               5     t = p[i];                          5     t = p[i];                           5     s += t;
+6 }                       6     t = protect(t, ms);                6     s += t;                             6     i += 1;
+                          7     s += t;                            7     i += 1;                             7   }
+    (a) Unprotected       8     i += 1;                            8   }                                     8   ms = set_msf(i == 10, ms);
+                          9   }                                    9   ms = set_msf(i >= 10, ms);            9   s = protect(s, ms);
+                         10   ms = set_msf(i >= 10, ms);          10   s = protect(s, ms);
+                                                                                                                  (d) Single update of msf
+                               (b) Protect each iteration                 (c) Protect final value
+                                                        Figure 5: Protected Sum
+
+
+1   ms = init_ms();                 1   ms = init_ms();                    the execution. The programs are memory-safe in normal
+2   if b {                          2   if b {                             execution.
+3     ms = set_msf(b, ms);          3     ms = set_msf(b, ms);                 Consider the program from Figure 6a. Although specula-
+4     s[i] = pub_v;                 4     s[3] = sec_v;
+5   } else {                        5   } else {
+                                                                           tive execution of the branch at line 4 may result in storing
+6     ms = set_msf(!b, ms);         6     ms = set_msf(!b, ms);            the value pub_v out-of-bounds, we still know that the value
+7   }                               7   }                                  x at line 8 will be public (it is either the normal value p[5]
+8   x = p[5];                       8   x = p[5];                          or the speculative value pub_v). Moreover the value stored
+                                                                           does not depend on any secret. Hence, x does not need to
+      (a) write public data          (b) speculatively safe write
+                                                                           be protected.
+            Figure 6: SLH protection not needed                                Now consider the program from Figure 6b. Speculative
+                                                                           execution of the store instruction at line 4 is safe, as the
+                                                                           size of s is assumed to be greater than 3 and this store will
+loaded values are protected (line 6) and only public values                not be speculated as the index is constant. Thus the address
+flow into s.                                                               p[5] is unaffected, and the assignment at line 8 does not leak
+    Figure 5c is a protected version that uses a single protect.           secret. Hence, x does not need to be protected.
+In this case, s remains transient during execution of the loop.
+However, s is never used, so it suffices to protect it at the              4. Type System
+end of the function. Note that the ms variable is still updated
+at each iteration.                                                             In this section, we introduce a constraint-based type
+    Figure 5d is a protected version that updates the mis-                 system which enforces speculative constant-time. We first
+speculation flag only once at line 8 with the condition i                  present the type system and the typing rules, and state
+== 10. This tests suffices to detect misspeculation: since the             the soundness. Formal proofs are deferred to the appendix.
+loop body does not have control-flow, the only form of                     Finally, we informally argue about the expressiveness of the
+misspeculation is to iterate the while loop for i times, with              type system.
+i 6= 10.
+No protection. Figure 6 shows two programs that do not                     4.1. Security types
+need protection. For both programs, we assume that array
+p and value pub_v are public, while array s and value sec_v                   We consider the two-element security lattice {H, L}, with
+are secret, and we require that x be public at the end of                  order L ≤ H; as usual, we use the high-security level (H)
+                                                               Γ ` x1 : τ1 | C1        Γ ` x2 : τ2 | C 2   τ fresh
+                                               VAR                                                                 OP
+                          Γ ` x : Γ(x) | ∅                      Γ ` o(x1 , x2 ) : τ | C1 ∪ C2 ∪ {τ1 ≤ τ, τ2 ≤ τ }
+
+               Γ0 (ms) = L      ∀x 6= ms, Γ0 (x) = Γn (x)
+                                                          INIT                                                                  SET
+                   Σ, Γ ` ms = init_msf() : ms, Γ0 | ∅                         ms|e , Γ ` ms = set_msf(e, ms) : ms, Γ | ∅
+
+                     Γ0 = Γ{y ← (Γn (x), Γn (x))}                                              Γ`e:τ |C
+                                                                    PROTECT                                                   ASSIGN
+                                                      |y   0
+               ms, Γ ` y = protect(x, ms) : ms , Γ | ∅                             Σ, Γ ` x = e : Σ|x , Γ{x ← τ } | C
+
+                                                                Σ, Γ ` i : Σi , Γi | Ci      Σi , Γi ` c : Σc , Γc | Cc
+                                            EMPTY                                                                       SEQ
+                      Σ, Γ `  : Σ, Γ | ∅                                  Σ, Γ ` i; c : Σc , Γc | Ci ∪ Cc
+                    Γ ` b : σ | Cb       Σ|b , Γ ` c1 : Σ1 , Γ1 | C1            Σ|!b , Γ ` c2 : Σ2 , Γ2 | C2       Γ0 fresh
+                                                                                                                                  IF
+                 Σ, Γ ` if b then c1 else c2 : Σ1 ∩ Σ2 , Γ0 | Cb ∪ C1 ∪ C2 ∪ {σ ≤ L} ∪ {Γ1 ≤ Γ0 } ∪ {Γ2 ≤ Γ0 }
+                   Γ0 ` b : σ | Cb       Σ0 |b , Γ0 ` c : Σ0 , Γ0 | C          Γ0 fresh       Σ0 ⊆ Σ           Σ 0 ⊆ Σ0
+                                                                                                                          WHILE
+                        Σ, Γ ` while b do c : Σ |!b , Γ | Cb ∪ C ∪ {σ ≤ L} ∪ {Γ ≤ Γ } ∪ {Γ0 ≤ Γ0 }
+                                                  0         0                                   0
+
+
+                                                       Γ ` i : σ | Ci          τ fresh
+                                                                                                                  LOAD
+                                                 |x
+                            Σ, Γ ` x = a[i] : Σ , Γ{x ← τ } | Ci ∪ {σ ≤ L, Γn (a) ≤ τn , H ≤ τs }
+                                                 Γ ` i : σ | Ci             τ fresh
+                                                                                                           SAFE-LOAD
+                                                            |x
+                           Σ, Γ ` ssafe x = a[i] : Σ , Γ{x ← τ } | Ci ∪ {σ ≤ L, Γ(a) ≤ τ }
+                                      Γ ` i : σ | Ci   Γ ` e : τ | Ce    Γ0 fresh
+                                                                                                                  STORE
+          Σ, Γ ` a[i] = e : Σ, Γ | Ci ∪ Ce ∪ {Γ ≤ Γ } ∪ {σ ≤ L, τ ≤ Γ (a)} ∪ { τs ≤ Γ0s (a0 ) | a0 ∈ A, a0 6= a }
+                                 0                   0                0
+
+
+                                   Γ ` i : σ | Ci      Γ ` e : τ | Ce     Γ0 fresh
+                                                                                                SAFE-STORE
+                      Σ, Γ ` ssafe a[i] = e : Σ, Γ0 | Ci ∪ Ce ∪ {Γ ≤ Γ0 } ∪ {σ ≤ L, τ ≤ Γ0 (a)}
+                                                           Figure 7: Typing rules
+
+
+for secret data and the low-security level (L) for public data.            4.2. Constraint sets
+Other choices of lattices are possible, but not considered
+in this work. Formally, security levels are defined by the                     A constraint set is a set of inequalities of the form `1 ≤ `2
+following grammar:                                                         where `1 and `2 are security levels.
+                                                                               The closure C of a constraint set C is the smallest set of
+                        τ := ` | H | L                                     constraints that contains C and is closed under transitivity. A
+                                                                           constraint set C is consistent if (H ≤ L) ∈    / C . A constraint
+where ` ranges over level (or type) variables.                             set is consistent iff there exists a valuation θ mapping level
+    A security type is a pair τ = (τn , τs ) of security levels.           variables to {L, H} such that for every constraint (`1 ≤ `2 ) ∈
+Intuitively, τn represents the security level under normal                 C , θ(L1 ) = θ(L2 ) or θ(L1 ) = L and θ(L2 ) = H.
+executions and τs represents the security level under all
+executions, including misspeculated ones. Throughout this                  4.3. Misspecultion type (MSF-type)
+paper, we require that the inequality τn ≤ τs hold, which
+justifies the following terminology:                                           Our type system assigns different types depending on
+                                                                           whether execution is misspeculating or not. In order to
+  •    (L, L) denotes public data;                                         capture this (specialized) form of value sensitivity, our type
+  •    (H, H) denotes secret data;                                         system uses MSF-type. The set of MSF-type is defined by
+  •    (L, H) denotes transient data, i.e. data that is public             the following grammar:
+       under sequential execution but may depend on secrets
+       under speculative execution.                                                           Σ = unknown | ms | ms|e
+In the remainder of the paper, we adopt the following                      The informal meaning of MSF-type is as follows:
+conventions: we let τn and τs represent the first and second                 •   the type unknown states that we do not know if we are
+components respectively of a pair τ of security levels. Finally,                 misspeculating or not, more precisely, that no register
+we write τ ≤ τ 0 as shorthand for {τn ≤ τn0 , τs ≤ τs0 }.                       variable is expected to contain this information;
+  •   the type ms states that if execution is misspeculating,     result MSF-type, and that the output security environment is
+      then the register ms is set to −1. The type ms is used      the maximum of Γ1 and Γ2 . This is done by introducing a
+      to make sure that values are correctly masked;              fresh security environment Γ0 and adding constraints Γ1 ≤ Γ0
+  •   the type ms|e states that if execution is misspeculating,   and Γ2 ≤ Γ0 . The rule WHILE follows the same idea; notice
+      and the boolean expression e evaluates to true, then        that the constraints on Γ0 ensure that Γ0 is a fixed point.
+      the register ms is set to −1. The type ms|e is used by          The rule LOAD ensures that the array is accessed with
+      the type system to postpone the update of ms after a        an index of type L, L and assigns to the target register
+      branching instruction.                                      x a fresh output type τ . τ is subject to the constraint
+In the remainder of the paper, we use the following notation:     that Γn (a) ≤ τn to prevent direct flows under sequential
+                                                                  execution, and that H ≤ τs to prevent direct flows under
+      Σ1 ⊆ Σ 2   := Σ1 = unknown ∨ Σ1 = Σ2                        speculative execution, where the instruction is potentially
+      Σ1 ∩ Σ 2   := if Σ1 = Σ2 then Σ1 else unknown               unsafe. The rule SAFE-LOAD considers the specific case
+      Σ|x        := if x ∈ fv(Σ) then unknown else Σ              where the load is speculatively safe, as instructed by the
+      Σ|b        := if Σ = ms then ms|b else unknown              ssafe annotation, which needs to be checked independently.
+                                                                  In this case the constraint H ≤ τs can be replaced by
+4.4. Typing rules                                                 Γs (a) ≤ τs .
+                                                                      The rule STORE ensures that the array is accessed with
+      The type system manipulates judgments of the form           an index of type L, L and that the stored expression e has
+                    Σ, Γ ` c : Σ0 , Γ0 | C                        type τ . Because the store can potentially be performed at an
+                                                                  arbitrary address, the type system creates a fresh environment
+where Γ and Γ0 are security environments, Σ and Σ0 are            Γ0 and adds some constraints. Γ ≤ Γ0 ensures that types in
+MSF-type, and C is a set of constraints.                          Γ0 are at least the ones in Γ1 . τ ≤ Γ0 (a) ensures that the
+     Figure 7 provides the typing rules for the language          new type associated with a is the least level of the stored
+introduced in Section 3. We use the following conventions:        expression. Finally the constraint τs ≤ Γ0s (a0 ) captures the
+if Γ(x) = (τn , τs ), we often write Γn (x) (resp. Γs (x)) for    fact that the speculative type of all other arrays should be
+τn (resp. τs ). Moreover we write L for the pair (L, L).          at least the speculative type τs of the stored value due to
+     The typing rules VAR and OP are used for typing expres-      a speculatively unsafe store. The rule SAFE-STORE relaxes
+sions. They use a simpler auxiliary judgment Γ ` e : τ | C        these constraints, assuming that the store is speculatively
+which does not mention MSF-type. The rule VAR inspects the        safe. In this case, it is not required to lift the speculative
+type from the context and does not generate any constraint.       type of all other arrays.
+The rule OP for binary operators collects constraints from the
+first and second arguments and generates a new constraint         4.5. Soundness
+that forces the security level of o(x1 , x2 ) to be the maximum
+of the security levels of x1 and x2 .                                 The type system is sound, i.e. it only accepts speculative
+     The typing rules INIT and SET are used to type the           constant-time programs. In this section, we give an informal
+init_msf and set_msf primitives. The rule INIT ensures that       statement of soundness. Details, including missing definitions
+the MSF-type is set to ms after initialization. Moreover the      and proof sketches, are found in Appendix B.
+security level of ms is set to (L, L)—since it contains the           For soundness, we show that if p is safe and
+value 0—and the security level of all remaining variables is
+set to (Γn (x), Γn (x))—since transient values are committed                             Σ, Γ ` p : Σ0 , Γ0 | C
+upon initialization. The rule SET requires that the MSF-type      then p is =Σ  Γ,C -SCT. Informally, the partial equivalence
+before the update is ms|e , and ensures that the MSF-type
+                                                                  relation =ΣΓ,C is defined as setting in relation states which
+after the update is ms.
+                                                                  coincide on their public parts, as defined by necessity from
+     The rule PROTECT requires that the MSF-type be ms,
+                                                                  C and Γ, and are furthermore compatible with the MSF
+and ensures that the output type of y is (Γn (x), Γn (x)). This
+                                                                  type Σ.
+reflects the fact that sequential execution will copy the value
+                                                                      The first step of the proof is to show that for every two
+of x to y , and a misspeculated execution will set y to a
+                                                                  executions
+default value—we do not set the speculative type of y to L
+                                                                                                   o
+because we require that τn ≤ τs . Note that in case ms = y ,                                       1
+                                                                                            p, s1 −→ p1 , s01
+                                                                                                   d
+the output MSF-type is set to unknown.                                                             o
+     The rule ASSIGN enforces absence of direct flows. In case
+                                                                                                   2
+                                                                                            p, s2 −→ p2 , s02
+                                                                                                    d
+x = ms or x occurs in b the rule also sets the result MSF-
+type to unknown. Rules EMPTY and SEQ are straightforward;         such that   s1 =Σs2 , we have o1 = o2 and p1 = p2 .
+                                                                                  Γ,C
+notice that SEQ accumulates the constraints.                      Moreover, we show that there exist Σ0 , Γ0 , C0 such that
+     The rule IF checks that the guard has security type (L, L)
+                                                                    1. Creating fresh environments is not necessary to prove the soundness
+and that both branches can be typed with MSF-type Σ|b and         of the system. It is, however, the expected behavior in practice, as not
+Σ|!b respectively. The rule (Σ1 ∩ Σ2 ) ensures that the result    doing so would have negative implications: assigning a variable that was
+MSF-type is unknown if both branches disagree on their            previously required to be public with a secret value would fail.
+Σ0 , Γ0 ` p1 : Σ0 , Γ0 | C0 and s01 =Σ       0
+                                     Γ0 ,C0 s2 . Using the latter,
+                                      0
+                                                                     combined with the previous ones, so reg ptr means that the
+we can prove by induction on the length of the executions            variable is a pointer stored in a register while stack ptr is a
+that executions started in related states yield equal leakage,       pointer stored on the stack.
+as required.                                                             Another recent extension is first-class functions. Previ-
+                                                                     ously, functions were automatically inlined. However such
+4.6. Expressiveness                                                  inlining is not appropriate for implementations with a non-
+                                                                     trivial call-graph. It is worth noting that function calls
+    Our type system is expressive and can type all the               commonly use reg ptr as arguments.
+examples of the previous section, to the exception of the                Finally, the Jasmin language was extended with a system
+program in Figure 5d, which requires ad hoc reasoning. Note          call randombytes. Previously, randomness was simply passed
+that the rules SAFE-LOAD and SAFE-STORE are required for             as a parameter. However, this is not viable for implemen-
+typing the programs from Figure 6a and Figure 6b.                    tations that may need an arbitrary amount of randomness
+    A more general expressiveness claim would be to estab-           or to implement widely used cryptographic APIs. A call to
+lish that (Selective) Speculative Load Hardening transform           randombytes takes a reg ptr as argument (a pointer to an
+programs that are typable by a constant-time type system             array of fixed length), and fills the array with random bytes.
+into programs that are typable by our type system. Assuming          We assume that randombytes is safe.
+that the constant-time type system manipulates judgments
+of the form                                                          5.2. Implementation details
+                        Γ ` c : Γ0 | C
+we could prove that if Γ ` c : Γ0 | C then there exists Γ0 , Γ00        We have enriched the Jasmin framework with an intra-
+and C00 such that ms, Γ0 ` c0 : ms, Γ00 | C00 , where c0 is the      procedural analysis that implements our type system. Below
+result of applying (Selective) Speculative Load Hardening            we briefly mention some of the key aspects.
+to c. Details are omitted.                                           Functions. In order to enable intra-procedural analysis, our
+                                                                     implementation infers the security levels for function’s inputs
+5. Implementation in Jasmin                                          and outputs together with a security effect `. This level is an
+                                                                     upper bound for the speculative stores potentially performed
+    We have implemented our approach on top of the latest            by the function outside its expected memory scope. The
+(public) version of the Jasmin [14], [15] framework for high-        security effect is used in the rule for function calls to update
+assurance cryptography. Since this version contains several          the speculative type of the local variables of the caller, in a
+unpublished extensions that must be addressed by the type            similar fashion to what is done by the STORE rule. This is
+system, we start with a brief description of the framework           similar to the handling of effectful functions in information-
+and of these recent extensions.                                      flow type systems.
+                                                                         For efficiency and readability reasons, our implementa-
+5.1. The Jasmin framework                                            tion performs a simplification phase after inferring the type
+                                                                     and constraint set of a function. For a very simple example
+    The Jasmin framework consists of three main compo-               (without security effects), the universally quantified type and
+nents: the Jasmin language, which provides cryptographic             security constraint τx × τy → τz | {τx ≤ τz , τy ≤ τz } is
+engineers maximal expressivity and control through a com-            replaced by the equivalent but more readable universally
+bination of high-level constructs and low-level idioms; the          quantified type and constraint set τ × τ → τ | ∅.
+(formally verified) Jasmin compiler which generates efficient        Pointer variables. The implementation associates two types,
+assembly that respects programmers’ intentions; and formal           i.e. two pairs of security levels, to ptr variables. The first
+verification tools for safety, correctness, provable security,       type is for the pointer while the second type is for the pointed
+and side-channel protection. For our purposes, only the              data. The use of two types can be exploited by programmers
+Jasmin language is relevant, so we focus on the language             when spilling pointers into stack memory. Again, having two
+and its recent extensions.                                           security types for pointers is common in information-flow
+    The Jasmin language supports “assembly in the head”, a           type systems for pointer languages.
+verification-friendly programming style that mixes structured
+control flow and (sugared) assembly-level instructions. In           System calls. The type system requires that the pointer and
+order to provide programmers with maximal control over               the length argument of randombytes be public L, and considers
+the generated code, the Jasmin language requires that every          that the output is secret H. The type system assumes that the
+variable declaration come with an attribute reg or stack             stack effect of the system call is high, which has the effect of
+that determine if the variable will be stored in a register          setting to secret H the speculative types of all arrays—similar
+or on the stack, in which case they will be accessed using           to a speculatively unsafe store.
+load and store instructions. Stack variables can have type           Declassification. The type system implements a declassify
+word or array. A recent extension allows array variables             construct that can be used by the programmer to declare
+to have another optional attribute: ptr, which indicates that        intended leakage. Although our guarantees only hold for
+the variable contains a pointer to an array. This attribute is       programs without declassification, we are confident that the
+techniques of [8] apply to this setting and yield a proof of       “secretbox” operation built from XSalsa20 [21] and Poly1305,
+relative non-interference for typable programs.                    the X25519 elliptic-curve Diffie-Hellman key exchange [12]
+Constraint generation. Recall that a constraint is an inequality   and finally the lattice-based key-encapsulation mechanism
+l1 ≤ l2 between security levels. So a set of constraints can       Kyber [13]. Protecting these primitives was part of a bigger
+be represented with a directed graph where there is an edge        effort of protecting a whole cryptographic library; we report
+between l1 and l2 iff l1 ≤ l2 .                                    more on the effort of protecting the full library in Section 7.
+    Constraint generation can be implemented efficiently
+using a union-find data structure. Each time a constraint is       6.1. Protecting ChaCha20
+added, the constraint generation algorithm checks if it creates
+a cycle. If a cycle is found, either it contains L and H and            The internal state of the ChaCha20 stream cipher is
+an error is immediately reported (providing a relatively good      a 4 × 4 matrix of 32-bit values (64 bytes in total) that
+location error); or all the variables of the cycle are merged,     contains the secret key (32 bytes), the nonce (8 bytes or 12
+allowing us to reduce the size of the graph.                       bytes), a counter (8 or 4 bytes), and a 16-byte constant. The
+                                                                   encryption of an input message m implementation goes as
+                                                                   follows: 1) the internal state s is initialized with the secret
+5.3. Integration in Jasmin
+                                                                   key, nonce, counter, and public constant; 2) a copy of the
+                                                                   state, k , is initialized; 3) k is transformed 10 times (while
+     We have extended the Jasmin language with our primi-
+                                                                   loop) by a DoubleRound function (2 rounds each, 20 rounds
+tives, and security annotations to tag variables and arrays with
+                                                                   in total); 4) each element of k is added (modulo 232 ) to the
+security levels. Once written, programs are checked for safety
+                                                                   corresponding element of s; 5) the first 64 bytes of m are
+using the Jasmin safety checker to guarantee that programs
+                                                                   xor-ed with k . For subsequent blocks of m, the counter is
+are safe. We could similarly extend the speculative safety
+                                                                   incremented by one, and the described process starts over
+checker from [20] to verify speculative safety annotations.
+                                                                   (while loops over the message length). If the length of m
+However, our current implementation uses a naive (but
+                                                                   is not a multiple of 64, then k is computed as usual, and
+generally sufficient) heuristics: all array accesses of the form
+                                                                   only the necessary keystream bytes from k are consumed.
+a[n] where n is a constant within the bounds of the array
+                                                                   DoubleRound consists of a sequence of additions (modulo
+are considered annotated as speculatively safe.
+                                                                   232 ), xors, and rotations, and it does require any temporary
+     Our implementation of the type system is typically used
+                                                                   values (registers).
+for checking speculative constant-time before compiling
+                                                                        To implement Chacha20 in Jasmin for AMD64 using
+programs. Typing source programs generally simplifies anal-
+                                                                   standard instructions and registers, first, we need to consider
+ysis, but may occasionally cause a loss of precision due to
+                                                                   that we only have 15 registers available – the stack pointer
+the inability to verify side-conditions such as speculative
+                                                                   is reserved for the Jasmin compiler. Given that most of the
+safety or variable conditions on MSF-type. This is easily
+                                                                   CPU-time is spent on DoubleRound (which is called 10
+compensated by using compilation passes such as inlining,
+                                                                   times for every 64 bytes of keystream data) and that fully
+loop unrolling and constant propagation to reveal which
+                                                                   unrolling the loop is not viable as it would significantly
+array accesses have constant indices and can be marked
+                                                                   increase the resulting machine-code size, this loop must be
+as speculatively safe, or to make sure that information on
+                                                                   preserved as a loop in assembly, and there should be one
+MSF-type is not lost.
+                                                                   free register at the time the loop’s comparison execution to
+     We also extend the lowering pass of the compiler to emit
+                                                                   load the rounds counter. Considering this, DoubleRound
+valid assembly code:
+                                                                   expects 14 values of k to be in registers at the entry and exit
+   •   ms = init_msf () is compiled into lfence; ms=0;             of this function (k[14] and k[15] are in the stack). Internally,
+   •   ms = set_msf (e, ms) into a branchless conditional          DoubleRound can use 1 more. The state s is in the stack.
+       move ms = -1 if !e, where !e is the negation of e, and      Ciphertext and plaintext pointers are also in the stack, along
+       thus is not subject to speculation on x86 architectures;    with the message length (used on an outer loop). These are
+   •   x = protect (x, ms) is compiled into x |= ms, where x       loaded when needed, and, sometimes, it is necessary to store
+       is updated with bitwise OR operation between x and          elements of k in the stack to make up space for these values.
+       ms.                                                         Since the pointers and the message length are public and
+                                                                   copied into the stack for performance reasons, they might
+6. Application to crypto software                                  need to be protected when loaded.
+                                                                        The remaining of the section describes different imple-
+    In this section we explain how we use the type sys-            mentations of ChaCha20 starting from a reference implemen-
+tem described in Section 5 to protect high-performance             tation and how a developer can protect against Spectre v1
+implementations of cryptographic primitives. We start with         using the three primitives introduced in Section 3. Figure 8
+a detailed description of how we protect different imple-          presents percentage overhead timing of the different versions
+mentations of the ChaCha20 [10] stream cipher to explain           compared to the reference implementation, the original
+different techniques and performance trade-offs. We then           libjade code, where all the available registers are used and
+briefly explain how we protect optimized implementations           spills are minimized for maximum performance. Table 1
+of Poly1305 [11], authenticated encryption using NaCl’s            provides some metadata over the different implementations.
+     TABLE 1: Hardening ChaCha20 implementations                             flag, and it will be alive during the entire program. This
+       Version       SCT       A       I    L     F    P    U     M
+                                                                             implementation corresponds to the version one free register,
+                                                                             Figure 8 shows an almost constant overhead (close to 2.8 %)
+     Ref               ×      3.40   435   103    0                          compared to reference. This can be easily explained as the
+     Ref one           ×      3.47   457   114    0
+     SLH                     3.86   551   114    1   75   12     0          implementation needs to perform more spilling. Table 1
+     Selective               3.51   482   114    1    6   12     0          shows that the reference and one free register are not SCT.
+     MMX/stack               3.43   436    96    1    0    0    13               SLH version corresponds to an implementation where
+     MMX/MMX                 3.56   436    84    1    0    0    37          SLH has been systematically applied: the code starts by
+     Reordered               3.40   438   104    1    0    0     0
+                                                                             initializing the misspeculation flag using init_msf, updates
+For each variant, this shows whether it is secure (SCT), the asymptotic      it after each branching instructions (the loop) using set_msf,
+per-byte cost of the primitive (A; in CPU cycles), the numbers of assembly   and every load is protected using protect. Notice that the
+instructions (I), loads (L), fences (F), protect (P), set_msf (U), and MMX
+operations (M).                                                              role of initial init_msf is not only to initialize the MSF,
+                                                                             it also guarantees that initially plain, output and len do
+                                                                             not speculatively depends on secret (H) data. While this
+                                                                             version is accepted by the type checker and is secure, the
+                                                                             overhead is important (25 % for small messages, 18 % for
+                                                                             large ones). This is not acceptable for implementations that
+                                                                             have been designed for high performance. As for all the
+                                                                             other protected versions, the highest performance overhead
+                                                                             for small messages come from the initial lfence. Figure 9
+                                                                             highlights that for small messages, although the relative
+                                                                             overhead seems important (between 10 % and 25 %), the
+                                                                             absolute overhead is of the order of a dozen of cycles, which
+                                                                             is arguably little.
+                                                                                  Selective SLH is the version where SLH has been applied
+                                                                             selectively. The MSF is initialized and maintained as in the
+                                                                             previous version, but only loaded data that leak are protected.
+                                                                             This implementation can be driven by the type checker. An
+                                                                             easy method to follow is to run the type-checker iteratively
+Figure 8: Run-time overhead for various implementations of
+                                                                             and fix the issues it complains, continue the process till it
+ChaCha20
+                                                                             stops complaining. This time the overhead is more acceptable,
+                                                                             less than 5 %, but we can do better.
+                                                                                  Our first idea is based on the use of mmx registers, those
+Measurements have been performed on an Intel Core i7-                        registers was introduced 1997 by Intel for single instruction,
+8665U running NixOS 22.05 (Linux 5.15.58). Relative                          multiple data (SIMD) instruction set architecture. In the
+overhead is computed as the base-two logarithm of the                        reference implementation, there are three public variables that
+ratio between execution times; the base of the logarithm                     need to be spilled on the stack: plain, output, and len. k[15]
+is arbitrary and chosen so that a 100 % overhead means that                  and k[14] are also moved into and from the stack frequently.
+execution time is twice as long.                                             The first three contain public data (L) while k[15] and k[14]
+    The first thing to do to be able to protect a reference                  contain secret (H) data. The idea is to move them into mmx
+implementation using SLH is to free a register. The freed                    register instead of spilling them into the stack. Thus they will
+register will be dedicated to allocate the misspeculation                    not be subject to out-of-bound misspeculative store. The main
+                                                                             advantage of doing that is that no load (unspilling) need to
+                                                                             be protected and so the MSF is not needed anymore, this free
+                                                                             a register compared to the one free register and no set_msf
+                                                                             instruction is needed. Since k variables are H they can remain
+                                                                             on the stack. This leads to two new implementations. The
+                                                                             first is mmx/mmx where the public variables and k variables
+                                                                             are spilled into mmx registers, the second mmx/stack where
+                                                                             only the public variables are. The overhead for mmx/stack
+                                                                             version is good (1 % for large messages) which is better
+                                                                             than what we obtain for the selective SLH version. For
+                                                                             mmx/mmx the overhead is more important, less efficient
+                                                                             than selective SLH version. This can be explained by the
+                                                                             fact that k[15] and k[14] are intensively spilled/unspilled
+                                                                             during the loop body. Moving a register to an mmx register
+Figure 9: Performance of ChaCha20 implementations on                         and vise versa is typically more expensive than moving
+small messages                                                               data between a register and the stack. The reason is that
+instructions moving data between integer and mmx registers        are done over secret data (k ) and, as such, maintaining the
+are issued to execution units in the CPU rather than load/store   misspeculation flag is unnecessary if mmx registers are used.
+units. As cryptographic code is typically bottlenecked by         One init_msf on each implementation is needed to protect
+arithmetic rather than memory access, additional instructions     the encryption in XSalsa20Poly1305, which produces a tag
+going to execution units are more expensive than load/store       and the corresponding ciphertext. Briefly, the decryption
+instructions.                                                     occurs as follows: the authentication tag of the ciphertext is
+     Finally, we provide a last protected version: reordered.     computed and compared with the tag given as an argument. If
+The key idea of this version is to remark that the public         the computed and received tags are equal, then the decryption
+variables need to be protected after unspilling because some      happens; otherwise, it does not, and the return value is set ac-
+potentially speculatively unsafe store are done while the         cordingly. Hence, the control flow depends on secret data: the
+variables are spilled on the stack (store performed when          result of verifying if the tag is valid or not. For this reason, the
+writing the output ciphertext). So the idea was to reorder the    verification results must be declassified using declassify, and
+instruction to unspill the public variables before writing the    then, to prevent misspeculation on this value, one init_msf is
+output. This is not always possible to do, but it is possible     used. The alternative would be to update the misspeculation
+for the ChaCha20 reference version. The resulting overhead        flag and use protect. All XSalsa20Poly1305 implementations
+is now negligible (< 0.3% for large messages). There is           then require two init_msf and one declassify.
+still an overhead for small messages due to the initial lfence
+performed at the beginning of the function. In fact it is         6.4. Protecting X25519
+slightly better for large message, this can be explained by
+reordering of the instructions.                                        X25519 is, in its core, elliptic-curve scalar multiplication.
+                                                                  It takes two inputs: a 32-byte scalar s and the x-coordinate
+6.2. Protecting Poly1305                                          of a point P on an elliptic curve, also encoded as a 32-
+                                                                  byte string. Constant-time implementations use a fixed
+    Three Jasmin implementations of Poly1305, a message           sequence of instructions to compute the x-coordinate of
+authentication code, are available: the reference implementa-     sP . This sequence of instructions is free of input-dependent
+tion that uses standard AMD64 instructions and vectorized         memory access and free of input-dependent branches. As a
+implementations, AVX, and AVX2. These implementations             consequence, the only modification required to add Spectre v1
+of libjade define two functions: 1) given a message m, the        protection is the fence (i.e., init_msf) right after entering the
+corresponding length mlen, and a 32-byte key k , a 16-byte        function.
+authentication tag t is computed; 2) a function to allow the           While X25519 may not look like a very interesting case, it
+verification, in constant-time, of a given tag t for a given      illustrates how the type system avoids enforcing unnecessary
+m, mlen, and the corresponding key k . Informally, and as         protect operations: Essentially all X25519 implementations,
+an intuition, Poly1305 performs a series of multiplications       including ours, employ a fixed-length loop over the scalar
+(modulo 2130 − 5) between the first half of k and each            bits to keep code-size within reasonable limits. The local
+16 bytes of m, while accumulating the result to be later          loop-counter variable has to be public, so one might expect
+added to the second half of k . Let k = (r, s). In the context    that spilling it to the stack requires a protect and that
+of the reference implementation, and considering that the         consequently we would need to add an set_msf to the
+accumulator has 130 bits and r has 128 bits, these can be         branch. As state-of-the-art X25519 implementations targeting
+represented using just three and two 64-bits registers. For       modern Intel CPUs typically do not use vector instructions,
+this reason, this implementation does not need to perform         but work with standard 64-bit integer registers, register
+any spill for either public or private data, given that it is     pressure is high and spilling the loop counter is very common
+possible to keep all variables on registers at all times. All     practice. However, as the loop counter is spilled and retrieved
+15 available registers are used. One init_msf instruction is      without any branch in between, we can be sure that even
+enough to achieve Spectre v1 protection. AVX and AVX2             in speculative execution we retrieve the (public) value we
+implementations use the reference implementation for small        spilled before and that no protect is required.
+messages (faster) and can also be protected with just one
+init_msf.                                                         6.5. Protecting Kyber
+
+6.3. Protecting secretbox                                             The high-speed implementation of Kyber is the most
+                                                                  complex primitive in libjade in terms of lines of code and
+    The secretbox operation provides an interface for au-         required protections. One reason is that Kyber uses multiple
+thenticated encryption. In this context, we protected three       functions from the Keccak family [22] as subroutines. While
+implementations of XSalsa20Poly1305: reference, AVX, and          the core of Kyber does not make heavy use of integer
+AVX2. XSalsa20 is similar to the previously discussed             registers, the Keccak permutation does. This means that
+ChaCha20 motivating example. The main difference that             before calling into these routines we need spills of input
+is most relevant for the context of this discussion is that       and output pointers to free those registers. Retrieving those
+more spills are required because one temporary variable is        pointers later requires a protect and we need to use set_msf
+needed during the rounds computation. These additional spills     at each branch in between to update the misspeculation flag.
+    Another reason is that during key generation, encap-                   Primitive    Impl.   Op.              CT     SCT    overhead [%]
+sulation, and decapsulation, Kyber expands a public seed                                avx2    32 B             314     352          12.10
+through SHAKE-128 and runs rejection sampling on the                                    avx2    32 B xor         314     352          12.10
+output to sample values that are uniform modulo q = 3329.                               avx2    128 B            330     370          12.12
+                                                                                        avx2    128 B xor        338     374          10.65
+In encapsulation the seed is provided as part of the public                ChaCha20
+                                                                                        avx2    1 KiB           1190    1234           3.70
+key and in decapsulation as part of the secret key. As values                           avx2    1 KiB xor       1198    1242           3.67
+loaded from external memory (i.e., not jasmin-managed                                   avx2    1 KiB          18872   18912           0.21
+stack space) are considered secret, this requires declassifying                         avx2    16 KiB xor     18970   18994           0.13
+the seed. Furthermore, the rejection-sampling loop requires                             avx2    32 B              46      78          69.57
+set_msf and the actual rejection decision requires a protect.                           avx2    32 B verif        48      84          75.00
+                                                                                        avx2    128 B            136     172          26.47
+                                                                                        avx2    128 B verif      140     170          21.43
+                                                                           Poly1305
+7. Benchmarking and results                                                             avx2    1 KiB            656     686           4.57
+                                                                                        avx2    1 KiB verif      654     686           4.89
+                                                                                        avx2    16 KiB          8420    8450           0.36
+     In this section we evaluate the cost of protecting cryp-                           avx2    16 KiB verif    8416    8466           0.59
+tographic software against Spectre v1. We first evaluate
+cost in terms of developer effort, then consider the cost                               avx2    32 B            1104    1138           3.08
+                                                                                        avx2    32 B open       1862    1950           4.73
+of type-checking Jasmin software with our protections, and                              avx2    128 B           1198    1234           3.01
+finally measure cost in terms of computational overhead. As                             avx2    128 B open      1960    2044           4.29
+                                                                           secretbox
+a starting point for all these cost metrics we consider code                            avx2    1 KiB           3066    3110           1.44
+written in Jasmin that is already protected against traditional                         avx2    1 KiB open      3886    3950           1.65
+                                                                                        avx2    16 KiB         31298   31376           0.25
+timing attacks.                                                                         avx2    16 KiB open    32146   32208           0.19
+     More specifically, we target libjade, a cryptographic
+                                                                                        mulx    smult          98352   98256         -0.098
+library that is currently in development and that is written               X25519
+                                                                                        mulx    base           98354   98262         -0.094
+entirely in Jasmin. It implements multiple symmetric prim-
+itives (hash functions, stream ciphers, and authenticators);                            avx2    keypair        25694   25912          0.848
+                                                                           Kyber512     avx2    enc            35186   35464          0.790
+elliptic-curve scalar multiplication using X25519 [12]; and                             avx2    dec            27684   27976          1.055
+lattice-based key encapsulation using Kyber [13].
+                                                                                        avx2    keypair        42768   42888          0.281
+     The original libjade library2 consists of about 16 k lines of         Kyber768     avx2    enc            54518   54818          0.550
+Jasmin code and provides 72 entry points. For most primitives                           avx2    dec            43824   44152          0.748
+it has multiple implementations, including reference imple-
+mentations and optimized implementations using different                  TABLE 2: Benchmark results of the fastest implementations
+instruction-set extensions (e.g., the AVX2 vector-instruction             of select primitives in libjade without Spectre v1 protections
+extension). At the moment, Jasmin only supports AMD64                     (“constant-time”, CT) and with Spectre v1 protections (“spec-
+as target architecture, so all implementations are targeting              ulative constant-time”, SCT) on an Intel Core i7-10700K
+this architecture.                                                        (Comet Lake) CPU
+
+7.1. Developer effort                                                     in Jasmin. Without the help of this type system, insertion
+                                                                          of protections would be much more cumbersome and, more
+    We have adapted the complete library so that each                     importantly, error-prone.
+entry point is protected against Spectre v1. In total this
+required inserting 79 init_msf, 74 set_msf, and 73 protect
+primitives. Insertion of init_msf is rather straight-forward:
+                                                                          7.2. Performance of the type-checker
+we need one such primitive for each entry point before
+                                                                              Type-checking for SCT all implementations from the
+performing any leaking operation (e.g., a load, store or
+                                                                          whole libjade library takes a total of a few seconds on a
+branch) on any data. Additionally we need one init_msf
+                                                                          developer’s laptop. For reference, the complete compilation
+after each call to randombytes; libjade has a total of 4 such
+                                                                          of libjade from Jasmin to assembly takes a couple of minutes
+calls, all in the implementations of Kyber. The remaining
+                                                                          on the same laptop.
+3 init_msf primitives are in 3 different implementations of
+secretbox; as explained in Section 6 we choose to not track
+the misspeculation flag up to the declassification, but place an          7.3. Computational overhead
+init_msf right after declassify instead. Insertion of set_msf
+                                                                              To assess the run-time impact of our Spectre v1 pro-
+and protect is not quite as straight-forward, but guided by
+                                                                          tections added to libjade, we have measured the execution
+the type system and corresponding compiler errors. Overall
+                                                                          time of each primitive; for primitives with variable-length
+the developer effort is remarkably low. We emphasize that
+                                                                          input we consider a sample of representative message sizes.
+this efficiency is made possible by the enhanced type system
+                                                                          All measurements were performed on a single core of a
+   2. Publicly available on the web: https://github.com/formosa-crypto/   machine featuring an Intel Core i7-10700K (Comet Lake)
+libjade/tree/ece99a3bbd8ebd831f285da0c909daba1ce2972d.                    CPU with hyperthreading and TurboBoost turned off. Each
+reported cycle count is the median of 8192 runs for primitives    However, BinSecRel does not support all the language
+with fixed input length and of 1024 runs for each input           features required for high-speed cryptography.
+length for primitives with variable input length. We followed         Blade [19] is an automated tool that enforces SCT using
+the standard practice of carrying out the benchmarks on an        fence and index masking—the latter can be more efficient
+otherwise idle machine. While this helps to reduce variance in    than fencing, but requires that the size of arrays is known
+cycle counts, it also means that the cost of fence instructions   statically, which excludes algorithms that take arbitrary-
+is measured on the optimistic side and may be larger on           length inputs as parameters. Blade is sound, i.e. it transforms
+systems under full load.                                          every program that is typable with a constant-time system is
+    Table 2 reports the measurements for the fastest imple-       transformed into a speculative constant-time program. The
+mentation of each of the primitives we considered also in         salient feature of Blade is that it carefully minimizes the
+Section 6. We focus on the fastest implementation of each         number of protections. Precisely, Blade constructs a data-flow
+primitive here because this is the most relevant number for       graph where nodes can be annotated as sources, i.e. they
+performance-critical applications. More extensive benchmark       create a transient value, or sinks, i.e. they use a transient
+results (i.e., covering more primitives and more implementa-      value in a leaking instruction. Blade then uses a classic min-
+tions of the same primitives) are generated by the artifact       cut algorithm to ensure that every path from sources to sinks
+included with this submission.                                    is protected. However, the protected programs obtained by
+    The first thing we notice in these benchmark results is       Blade are less efficient than programs based on Selective
+that the relative overhead for symmetric primitives decreases     Speculative Load Hardening.
+dramatically with increasing message length. As explained             [20] defines an information-flow type system to protect
+already in Section 6.1, the reason is the constant overhead       Jasmin programs against Spectre attacks. Their type system
+caused by the initial init_msf. We comment that this cost is      enforces a stronger form of SCT that covers against v1 and
+more due to the call from unprotected C code into Jasmin          a very limited form of v4 attacks. However, their approach
+code than from the actual application of selective SLH.           is based on fences, which imposes a high performance
+It would in principle be possible to eliminate this cost          overhead, and requires programs to be speculatively safe,
+by compiling the calling code with SLH protection and             which also incurs some performance overhead. In contrast,
+forwarding the misspeculation flag to Jasmin. However, this       our type system is significantly more elaborate and accepts
+would require an extension to the C function-call ABI to          programs that are protected using (Selective) Speculative
+standardize how this flag is passed across function calls.        Load Hardening. Finally, our type system is implemented
+    The central result though is that for sufficiently long       for the latest version of Jasmin, which includes many new
+cryptographic computations in Jasmin (i.e., when the constant     challenging features.
+overhead of the init_msf becomes negligible), the perfor-             [8] formalizes Selective Speculative Load Hardening.
+mance impact is extremely low; typically less than 1%. The        They also define a constant-time type system for a core
+benchmark numbers that require explanation is the slightly        language with fences and a declassify construct, and show
+negative overhead for X25519. We started investigating the        that selSLH transforms typable programs into programs that
+reasons for these numbers and preliminary results suggest that    satisfy RCT—it also follows from their results that typable
+they are due to different code alignment. We will continue        programs without declassify are transformed into programs
+to look into this.                                                that satisfy SCT. In contrast, we offer mechanisms that can
+                                                                  implement but are not limited to selSLH, and we prove that
+                                                                  typable programs satisfy SCT. We do not consider declassifi-
+8. Related work                                                   cation, but are confident that our analysis can be extended to
+                                                                  prove RCT for a language with declassification. In addition,
+    There is a large body of work on enforcing and mitigating     [8] uses Pitchfork to estimate the performance benefits of
+Spectre attacks. Following [23], this work can be classified      Selective Speculative Load Hardening on three examples:
+according to its target policy. Typically, the target policy      ChaCha, donna and Ed25519. Our implementations are better
+is some variant of speculative constant-time (SCT) [9],           than their predicted overhead.
+or relative constant-time (RCT) [24], a weaker property
+which ensures that speculative execution does not leak more
+than sequential execution—note that RCT is also called            9. Conclusion
+speculative non-interference in the literature.
+    Spectector [24] and Pitchfork [9] use symbolic execu-             We have designed an approach for protecting crypto-
+tion to enforce RCT and SCT for programs with fences.             graphic software against Spectre v1 attacks at extremely
+Their symbolic semantics over-approximates the behavior of        low cost both in terms of developer time and computational
+programs and cannot be used to verify programs that use           overhead. We have used our approach for protecting multi-
+Speculative Load Hardening. BinsecRel [25] uses relational        ple cryptographic primitives, including a highly optimized
+symbolic execution to enforce SCT for programs with fences        implementation of Kyber. We hope that our work will be
+and index masking. In principle, the relational symbolic          a starting point to upgrade the gold standard of constant-
+execution of BinsecRel is sufficiently precise to verify          time cryptography, and will help deliver new post-quantum
+programs that are protected by Speculative Load Hardening.        implementations that are not only protected against attacks
+by future large quantum computers, but also against the most                     [13] J. W. Bos, L. Ducas, E. Kiltz, T. Lepoint, V. Lyubashevsky, J. M.
+common classes of speculative attacks.                                                Schanck, P. Schwabe, G. Seiler, and D. Stehlé, “CRYSTALS – Kyber:
+                                                                                      A CCA-secure module-lattice-based KEM,” in IEEE EuroS&P, 2018,
+    On a more foundational side, it would be interesting to                           pp. 353–367.
+prove that the Jasmin compiler preserves our protections, i.e.
+                                                                                 [14] J. B. Almeida, M. Barbosa, G. Barthe, A. Blot, B. Grégoire, V. Laporte,
+that typable programs are compiled to speculative constant-                           T. Oliveira, H. Pacheco, B. Schmidt, and P. Strub, “Jasmin: High-
+time assembly code. We hope that recent techniques for                                assurance and high-speed cryptography,” in CCS, 2017, pp. 1807–1823.
+proving preservation of constant-time [26], [27], [28] can                       [15] J. B. Almeida, M. Barbosa, G. Barthe, B. Grégoire, A. Koutsos,
+serve as a starting point to achieve this goal.                                       V. Laporte, T. Oliveira, and P.-Y. Strub, “The last mile: High-assurance
+                                                                                      and high-speed cryptographic implementations,” in IEEE S&P, 2020,
+                                                                                      pp. 965–982.
+Acknowledgments
+                                                                                 [16] G. Maisuradze and C. Rossow, “ret2spec: Speculative Execution Using
+                                                                                      Return Stack Buffers,” in ACM CCS, 2018, pp. 2109–2122.
+    This research was supported by Deutsche Forschungs-
+gemeinschaft (DFG, German research Foundation) as part                           [17] E. M. Koruyeh, K. N. Khasawneh, C. Song, and N. Abu-Ghazaleh,
+                                                                                      “Spectre returns! speculation attacks using the return stack buffer,” in
+of the Excellence Strategy of the German Federal and State                            WOOT, 2018.
+Governments – EXC 2092 CASA - 390781972; by the
+                                                                                 [18] Intel, “Speculative store bypass / CVE-2018-3639 / INTEL-SA-00115,”
+European Commission through the ERC Starting Grant                                    2018, https://www.intel.com/content/www/us/en/developer/articles/
+805031 (EPOQUE); and by the Agence Nationale de la                                    technical/software-security-guidance/advisory-guidance/speculative-
+Recherche (French National Research Agency) as part of the                            store-bypass.html.
+France 2030 programme – ANR-22-PECY-0006;                                        [19] M. Vassena, C. Disselkoen, K. v. Gleissenthall, S. Cauligi, R. G.
+                                                                                      Kıcı, R. Jhala, D. Tullsen, and D. Stefan, “Automatically eliminating
+                                                                                      speculative leaks from cryptographic code with Blade,” in POPL,
+References                                                                            2021.
+                                                                                 [20] G. Barthe, S. Cauligi, B. Grégoire, A. Koutsos, K. Liao, T. Oliveira,
+[1]   M. Barbosa, G. Barthe, K. Bhargavan, B. Blanchet, C. Cremers,                   S. Priya, T. Rezk, and P. Schwabe, “High-assurance cryptography in
+      K. Liao, and B. Parno, “Sok: Computer-aided cryptography,” in IEEE              the Spectre era,” in IEEE S&P, 2021, pp. 1884–1901.
+      S&P, 2021, pp. 777–795.
+                                                                                 [21] D. J. Bernstein, “Extending the Salsa20 nonce,” in Workshop record
+[2]   J. K. Zinzindohoué, K. Bhargavan, J. Protzenko, and B. Beurdouche,              of Symmetric Key Encryption Workshop, 2011, https://cr.yp.to/snuffle/
+      “HACL*: A verified modern cryptographic library,” in ACM CCS,                   xsalsa-20081128.pdf.
+      2017, pp. 1789–1806.
+                                                                                 [22] M. J. Dworkin, SHA-3 Standard: Permutation-Based Hash and
+[3]   A. Erbsen, J. Philipoom, J. Gross, R. Sloan, and A. Chlipala, “Simple           Extendable-Output Functions, NIST Std. FIPS PUB 202, 2015.
+      high-level code for cryptographic arithmetic - with proofs, without
+      compromises,” in IEEE S&P, 2019, pp. 1202–1219.                            [23] S. Cauligi, C. Disselkoen, D. Moghimi, G. Barthe, and D. Stefan,
+                                                                                      “SoK: Practical foundations for Spectre defenses,” 2022.
+[4]   P. Kocher, J. Horn, A. Fogh, D. Genkin, D. Gruss, W. Haas, M. Ham-
+      burg, M. Lipp, S. Mangard, T. Prescher, M. Schwarz, and Y. Yarom,          [24] M. Guarnieri, B. Köpf, J. F. Morales, J. Reineke, and A. Sánchez,
+      “Spectre attacks: Exploiting speculative execution,” in IEEE S&P,               “Spectector: Principled detection of speculative information flows,” in
+      2019, pp. 1–19.                                                                 IEEE S&P, 2020, pp. 1–19.
+[5]   M. Lipp, M. Schwarz, D. Gruss, T. Prescher, W. Haas, A. Fogh,              [25] L. Daniel, S. Bardin, and T. Rezk, “Hunting the haunter – efficient
+      J. Horn, S. Mangard, P. Kocher, D. Genkin, Y. Yarom, and M. Hamburg,            relational symbolic execution for Spectre with haunted RelSE,” in
+      “Meltdown: Reading kernel memory from user space,” in USENIX                    NDSS, 2021.
+      Security, 2018, pp. 973–990.                                               [26] G. Barthe, B. Grégoire, and V. Laporte, “Secure compilation of side-
+[6]   G. Alagic, D. Apon, D. Cooper, Q. Dang, T. Dang, J. Kelsey,                     channel countermeasures: The case of cryptographic "constant-time",”
+      J. Lichtinger, C. Miller, D. Moody, R. Peralta, R. Perlner, A. Robinson,        in CSF, 2018, pp. 328–343.
+      D. Smith-Tone, and Y.-K. Liu, “Status report on the third round of         [27] G. Barthe, S. Blazy, B. Grégoire, R. Hutin, V. Laporte, D. Pichardie,
+      the NIST post-quantum cryptography standardization process,” NIST,              and A. Trieu, “Formal verification of a constant-time preserving C
+      Tech. Rep. NISTIR 8413, 2022.                                                   compiler,” Proc. ACM Program. Lang., vol. 4, no. POPL, pp. 7:1–7:30,
+[7]   C. Carruth, “Speculative load hardening – a Spectre variant #1                  2020.
+      mitigation technique,” LLVM documentation, https://llvm.org/docs/          [28] G. Barthe, B. Grégoire, V. Laporte, and S. Priya, “Structured leakage
+      SpeculativeLoadHardening.html.                                                  and applications to cryptographic constant-time and cost,” in ACM
+[8]   B. A. Shivakumar, J. Barnes, G. Barthe, S. Cauligi, C. Chuengsatiansup,         CCS, 2021, pp. 462–476.
+      D. Genkin, S. O’Connell, P. Schwabe, R. Q. Sim, and Y. Yarom,
+      “Spectre declassified: Reading from the right place at the wrong time,”
+      in IEEE S&P, 2023 (to appear).                                             Appendix
+[9]   S. Cauligi, C. Disselkoen, K. von Gleissenthall, D. M. Tullsen,
+      D. Stefan, T. Rezk, and G. Barthe, “Constant-time foundations for          1. Semantics
+      the new Spectre era,” in PLDI, 2020, pp. 913–926.
+[10] D. J. Bernstein, “ChaCha, a variant of Salsa20,” in Workshop record             Thus far, we have used s, b to represent the state of
+     of SASC, 2008, https://cr.yp.to/chacha/chacha-20080120.pdf.                 a program, without making the register map and memory
+[11] ——, “The Poly1305-AES message-authentication code,” in FSE,                 explicit. From now on, we make these explicit and consider a
+     2005, pp. 32–49.                                                            state s as a triplet hρ, µ, bi where the register map ρ assigns
+[12] ——, “Curve25519: new Diffie-Hellman speed records,” in PKC, 2006,           values to registers, and the memory map µ assigns values to
+     pp. 207–228.                                                                valid addresses, i.e. pairs of array names and indices such
+that the index lies in the range of the array, and b is the          values coincide. In order to make this intuition formal, we
+                                                         o
+misspeculation flag. Judgments are of the form p, s −   → p0 , s0    parameterize the definition of state indistinguishability by
+                                                         d
+and state that a single step of execution of the program             a typing environment Γ which associates type variables to
+p, under the directive d, updates the state s to a state s0          variables, and a valuation θ which associates a security level
+producing the observation o, with a remaining program p0 .           to each variable `, and a speculative type Σ. The latter is
+The rules are given in Figure 10. The rules are taken from           used to determine if the misspeculation flag is set to true or
+[8], [20].                                                           not. Naturally, we need to restrict state indistinguishability
+    The ASSIGN rule is standard. Our language only manipu-           w.r.t. Σ to pairs of states that are compatible with Σ, and in
+lates computations on registers, which implies no leakage            particular have their misspeculation flag to the same value.
+may occur. The same applies for the SET and INIT rules,              Definition 3 (Indistinguishability relationship). For every
+which use an assign instruction at their core, with specific         Γ, θ, Σ and every ρ1 , ρ2 , µ1 , µ2 , b1 , b2 , the binary relation-
+values assigned: SET updates the value ms based on the               ship =Σ θΓ is defined by:
+evaluation of the boolean expression e; INIT sets ms to 0                                                  
+and only works for non-speculative executions (it acts like a                                              b1 = b2
+                                                                                                           
+fence operator), as indicated by the MSF set to ⊥.                                                         
+                                                                                                           
+                                                                                                           
+                                                                                                            ρ1 =θΓs ρ2
+    The PROTECT is similar to an ASSIGN one, with the                                                      
+                                                                                                           ¬b1 =⇒ ρ1 =θΓn ρ2
+                                                                                                           
+                                                                                                           
+difference that it works by OR-masking the operand with                                Σ
+                                                                      hρ1 , µ1 , b1 i =θΓ hρ2 , µ2 , b2 i ≡ µ1 =θΓs µ2
+ms. Here this masking operation is simplified to an equality                                               
+test to −1 for the mask, which is the absorbing element for                                                ¬b1 =⇒ µ1 =θΓn µ2
+                                                                                                           
+                                                                                                           
+                                                                                                           
+the OR operator.                                                                                            ρ ,b  Σ
+                                                                                                           
+                                                                                                            1 1
+                                                                                                           
+                                                                                                           
+                                                                                                           
+    The LOAD and STORE rules have safe and unsafe versions.                                                 ρ2 , b2  Σ
+Note that in all four cases, the address is leaked. The behavior
+of the unsafe versions remains more controlled than in other         where:
+approaches [20], as they are not considered to leak the whole
+                                                                         x =τ y ≡ τ = L =⇒ x = y
+stack memory µ. Because of the assumption that all given
+programs are safe, these unsafe executions can only happen               ρ =f σ ≡ ∀x ∈ dom(ρ), ρ(x) =f (x) σ(x)
+under speculative execution (b = >). This also means that                µ =f ν ≡ ∀(a, n) ∈ dom(µ), µ(a, n) =f (a) ν(a, n)
+speculatively-unsafe programs can be executed, and that these
+programs are not prevented to be speculative constant-time.
+In both unsafe rules, the attacker is also given the initiative      and the MSF state correspondence is defined as follows:
+to access any desired memory location.
+                                                                              ρ, b  ⊥ is always valid
+    Finally, the flow-control rules COND and WHILE have
+                                                                              ρ, b  ms ≡ b ⇐⇒ JmsKρ = −1
+different behaviors based on the directive used. As a result,                                                      .
+                                                                              ρ, >  ms|e ≡ JeKρ = > =⇒ JmsKρ = −1
+these rules are the only ones where the MSF is subject to
+                                                                              ρ, ⊥  ms|e ≡ JeKρ = > ∧ JmsKρ 6= −1
+change, which depends on whether the directive is force.
+The leakage consists of the executed branch.                            Given Σ, Γ, C , we let =Σ,Γ,C denote the union of =Σ
+                                                                                                                           θΓ
+    Our proof of soundness assumes that all annotations of           over all θ such that θ |= C .
+speculative safety are correct.
+                                                                        We establish several simple lemmas which we use in the
+Definition 2 (Speculative safety). A load or store instruction       soundness proofs.
+of the form c(a, e) = x := a[e] or c(a, e) = a[e] := x is
+speculatively safe in a program-state configuration p, s if:         Lemma 1. ∀ f ≤ g ∧ ρ =f σ =⇒ ρ =g σ , where ρ and
+                                                                     σ are register memory functions or stack memory functions.
+           `
+ ∀          → ssafe c(a, e); p0 , hρ, µ, bi =⇒ JeKρ ∈ |a| .
+      p, s −→
+           D                                                         Proof. There are only three possibilities for the function
+    All ssafe c annotations in the input program are assumed         argument, and all of them yield the result trivially.
+to verify this property.                                                 The lemma entails that two indistinguishable states with
+                                                                     respect to a certain level of privacy remain indistinguishable
+2. Soundness                                                         with respect to a level of privacy where more variables are
+                                                                     considered high:
+    We first introduce state indistinguishability. Recall that in
+                                                                     Lemma 2 (Lifting lemma).
+a classic information-flow setting, two states are indistinguish-
+                                                                                                                             0
+able if they coincide their public variables. In our setting, the         ∀   f ≤ g ∧ Σ0 ⊆ Σ ∧ s1 =Σ           Σ
+                                                                                                   f s2 =⇒ s1 =g s2 ,
+definition of state indistinguishability depends on the mis-
+speculation flag. Informally, if the misspeculation flag is set      where s1 and s2 are program states and f and g functions
+to false, then two states are indistinguishable if their public      returning pairs of types.
+variables coincide. In contrast, if the misspeculation flag is set
+                                                                         We now turn to soundness.
+to true, then two states are indistinguishable if their transient
+                                            o                    O
+                                          → S0
+                                         S−                   S 0 −→
+                                                                   → S 00
+                                            d                    D
+                          0-STEP                                            S-STEP                                                                          ASSIGN
+                                                      o::O                                                               •
+                 S→
+                  −
+                  →S                                   → S 00
+                                                  S −−−→                                   x := e; c, hρ, µ, bi −−→ c, hρ{x ← JeKρ }, µ, bi
+                                                      d::D                                                              step
+               JeKρ = n ∈ |a|          µ(a, n) = v                                                            JeKρ = n ∈ |a|
+                                                                     LOAD                                                                                      STORE
+                            addr(n)                                                                            addr(n)
+    x := a[e]; c, hρ, µ, bi −−−−→ c, hρ{x ← v}, µ, bi                          a[e] := e0 ; c, hρ, µ, bi −−−−→ c, hρ, µ{(a, n) ← Je0 Kρ }, bi
+                                step                                                                             step
+
+     JeKρ = n 6∈ |a|       m ∈ |α| , µ(α, m) = v                                                       JeKρ = n 6∈ |a|              α ∈ A, m ∈ |α|
+                                                                     U-LOAD                                                                                            U-ST
+                         addr(n)                                                                                     addr(n)
+x := a[e]; c, hρ, µ, >i −−−−−−→ c, hρ{x ← v}, µ, >i                              a[e] := e0 ; c, hρ, µ, >i −−−−−−→ c, hρ, µ{(α, m) ← Je0 Kρ }, >i
+                        load(α,m)                                                                                 store(α,m)
+
+                  m = if (JeKρ = >) then JmsKρ else −1                                                               ρ0 = ρ{ms ← 0}
+                                                 •
+                                                                                     SET                                                   •
+                                                                                                                                                               INIT
+      ms = set_msf(e, ms); c, hρ, µ, bi −−→ c, hρ{ms ← m}, µ, bi                                  ms = init_msf(); c, hρ, µ, ⊥i −−→ c, hρ0 , µ, ⊥i
+                                                step                                                                                      step
+
+
+                                                         v = if (JmsKρ = −1) then −1 else JxKρ
+                                                                                           •
+                                                                                                                                 PROTECT
+                                             y = protect(x, ms); c, hρ, µ, bi −−→ c, hρ{y ← v}, µ, bi
+                                                                                          step
+
+                                                          e = if (d = force) then ¬JtKρ else JtKρ
+                                                                                                                                       COND
+                                                                                branch(e)
+                                       if t then c> else c⊥ ; c, hρ, µ, bi −−−−−→ ce ; c, hρ, µ, b ∨ d = forcei
+                                                                                      d
+
+                            e = if (d = force) then ¬JtKρ else JtKρ                       c> = c0 ; while t do c0 ; c                c⊥ = c
+                                                                                                                                                   WHILE
+                                                                              branch(e)
+                                           while t do c0 ; c, hρ, µ, bi −−−−−→ ce , hρ, µ, b ∨ d = forcei
+                                                                                 d
+
+                                                              Figure 10: Operational semantics
+
+
+    Theorem 1 (Soundness). If p is safe and Σ, Γ ` p : Σ0 , Γ0 |                     Theorem 2 (One-step soundness).
+    C , then for all valuations θ such that θ  C , p is =Σ
+                                                          θΓ -SCT.                                                   o                         o
+                                                                                                       ∀           1
+                                                                                                            p, s1 −→ p1 , s01 ∧ p, s2 −→
+                                                                                                                                       2
+                                                                                                                                         p2 , s02 ∧
+                                                                                                                     d                         d
+        The remaining of this section is devoted to a proof of                                                   ∗        ∗
+    the theorem. Note that for convenience of reasoning, notably                                   Σ, Γ ` p : Σ , Γ | C ∧ θ  C ∧ s1 =Σ   θΓ s2
+    for dealing with conditionals and loops, we consider an                                                           =⇒ o1 = o2 ∧ p1 = p2
+    augmented type system with a WEAK rule:                                                        ∧ (∃Σ0 , Γ0 , C0 Σ0 , Γ0 ` p1 : Σ∗ , Γ∗ | C0
+                                                                                                                                ∧ s01 =Σ    0
+                                                                                                                                       θΓ0 s2 ∧ θ  C0 )
+                                                                                                                                        0
+
+
+
+        Σ0 , Γ0 ` c : Σ00 , Γ00 | C Σ0 ⊆ Σ, Σ0 ⊆ Σ00                                 Proof. Let p, Γ, Γ∗ , s1 , s2 , . . . be all variables universally
+                                                       WEAK                          bound in the expression, satisfying the hypotheses. More
+        Σ, Γ ` c : Σ , Γ | C ∪ {Γ ≤ Γ0 } ∪ {Γ00 ≤ Γ0 }
+                      0   0
+                                                                                     precisely, si = hρi , µi , bi and s0i = hρ0i , µ0i , b0 i (for i = 1, 2).
+    We first prove soundness for expressions.                                        Because the program p has a one-step execution, it cannot
+                                                                                     be . It is thus of the form p = i; p0 . This means the typing
+    Lemma 3 (Soundness for expressions).                                             derivation either ends with a WEAK or a SEQ. In the first
+                                                                                     case, we shall proceed by induction on the typing judgment.
+           ∀    Γ ` e : (τn , τs ) | C ∧ θ  C ∧ ρ1 =θΓi ρ2                          It is of the form
+               =⇒ JeKρ1 =θ(τi ) JeKρ2 , wherei = n ∨ i = s.                               Σ0 , Γ0 ` p : Σ∗ 0 , Γ∗ 0 | C 00            Σ0 ⊆ Σ, Σ∗ ⊆ Σ∗ 0
+                                                                                                                                                             WEAK
+                                                                                          Σ, Γ ` p : Σ∗ , Γ∗ | C 00 ∪ {Γ∗ 0 ≤ Γ∗ } ∪ {Γ ≤ Γ0 }
+    Proof. By induction on the expression e.                                         However, by assumption, θ  {Γ ≤ Γ0 }, which entails
+                                                                                     θΓ ≤ θΓ0 . This    implies, in addition to Σ0 ⊆ Σ via Lemma 2,
+                                                                                                  Σ0
+                                                                                     that s1 =θΓ0 s2 . Besides, θ  C 00 . One can now apply
+        Next, we prove prove soundness for one-step execution.                       the induction hypothesis and obtain corresponding values
+    Note that our proof establishes additional conclusions, which                    Σ0 , Γ0 , C0 , with θ  C0 . This allows us to write:
+    correspond to premises which will fit appropriately in a proof
+    by induction for multi-step executions.                                                      Σ0 , Γ0 ` p1 : Σ∗ 0 , Γ∗ 0 | C0           Σ∗ ⊆ Σ ∗ 0
+                                                                                                                                                           WEAK
+                                                                                                  Σ0 , Γ0 ` p1 : Σ∗ , Γ∗ | C0 ∪ {Γ∗ 0 ≤ Γ∗ }
+with θ  C0 ∪ {Γ∗ 0 ≤ Γ∗ } by assumption. The rest of the                 U-LOAD  i = x := a[i], d = load(α, m). The typing rule
+conclusions follow, which finishes the case.                           can only correspond to a LOAD, for we assume all ssafe c
+   Else, the last rule is a SEQ:                                       annotations are correct (and an unsafe load would contradict
+                                                                       this). As before, n = JiKρ1 = JiKρ2 and o1 = o2 . Just
+   Σ, Γ ` i : Σ0 , Γ0 | C 0     Σ0 , Γ0 ` p0 : Σ∗ , Γ∗ | Cp            like in the previous case, for y 6= x, ρ01 (y) =θΓ0s (y) ρ02 (y).
+                                                            SEQ
+              Σ, Γ ` i; p : Σ , Γ∗ | C 0 ∪ Cp
+                            0 ∗
+                                                                       Besides, θΓ0s (x) = H, thus ρ01 (x) =θΓ0s (x) ρ02 (x). Hence,
+and c is an instruction. We now proceed by induction on the            ρ01 =θΓ0s ρ02 . Finally, there is no need to check for Γn , since
+typing derivation of i. This induction only has one inductive          necessarily b = >. Indeed, one could otherwise derive from
+case, that of the WEAK rule. In that case, we have:                    this execution a non-speculative execution with an out-of-
+                                                                       bound addressing, which contradicts the assumption that all
+    Σi , Γi ` i : Σ0i , Γ0i | Ci0  Σi ⊆ Σ, Σ0 ⊆ Σ0i                    programs are safe. MSF works the same as before. Thus
+                                                       WEAK            s01 =θΓ0 s02 .
+    Σ, Γ ` i : Σ0 , Γ0 | Ci0 ∪ {Γ ≤ Γi } ∪ {Γ0i ≤ Γ0 }
+                                                                          STORE  i = a[i] := e. The typing rule is either STORE or
+     which can then be used to produce a new, shorter, typing          SAFE-STORE. This case only uses constraints that are parts of
+derivation for i; p0 , as shown in Figure 11. It is now necessary      both. Let τ be the type of e. As before, n = JiKρ1 = JiKρ2
+to verify the other premises of the induction hypothesis, in           and o1 = o2 . The constraints and the assumptions allow
+order to apply it. We know that θ  Ci0 ∪ Cp ∪ {Γ0i ≤ Γ0 }.            the use of lemma 1, which entails ρ01 = ρ1 =θΓ0s ρ2 =
+Besides θ  {Γ ≤ Γi }, which entails θΓ ≤ θΓi . Hence,                                                                              .
+                                                                       ρ02 (and the same holds for Γ0n if needed) and µ1 =θΓ0s
+Lemma 2 ensures that, also knowing that Σi ⊆ Σ, s1 =Σ             i
+                                                                θΓi    µ2 . As for the proof that µ01 =θΓ0s µ02 , the result is also
+s2 , and we now apply the induction hypothesis with a shorter          straightforward: For any array b 6= a, and any index j ∈ |b|,
+typing derivation for i, which finishes the case.                      µ01 (b, j) = µ1 (b, j) =θΓ0s µ2 (b, j) = µ02 (b, j). As for a, if
+     The remaining base cases will be discussed based on               θΓ0s (a) = L, then θ(τs ) = L by constraint. Which means
+the semantic rules being applied (this rule is the same for            µ01 (a, n) = JeKρ1 = JeKρ2 = µ02 (a, n). Hence for every
+both executions), which effectively filters which typing rule          j ∈ |a|, µ01 (a, n) =θΓ0s µ02 (a, n). Finally, µ01 =θΓs µ02 . The
+can be used with it. In all these cases but the last two, it           proof of µ01 =θΓ0s µ02 is similar.
+is observed that p0i = p0 . Thus, the sought-after existential         The MSF predicates remain unchanged: Σ0 = Σ, and so
+variables can be set to Σ0 = Σ0 , Γ0 = Γ0 and C0 = C 0 .0 And          do the register memories, which easily entails ρ0i , b  Σ0
+these cases will only consist in showing that s01 =Σ              0
+                                                            θΓ0 s2 ,   (i = 1, 2). This concludes this case: s01 =Σ
+                                                                                                                       0
+                                                                                                                           0
+                                                                                                                      θΓ0 s2 .
+and o1 = o2 . It is easy to prove that misspeculation flags               U-STORE  i = a[i] := e, d = store (b, j). This case has the
+remain identical through both executions, and it will not be           same structure as the one before, using a different array
+detailed further in the rest of the proof.                             name. It is worth noting that the set of additional constraints
+     Unless stated otherwise, each case uses the same nota-            { τs ≤ Γ0s (a0 ) | a0 ∈ A, a0 6= a } contains the adequate con-
+tions as the ones in the definition of the type system. Let us         straint for b, but only its speculative type. Indeed, there is
+start the case discussion:                                             no need to prove µ01 =θΓ0n µ02 because, as in the case of
+   ASSIGN i = x := e. The typing rule is necessarily ASSIGN.           U-LOAD, the speculative state is set (b = >).
+For y 6= x, Γ0s (y) = Γs (y), and, for i = 1, 2, ρ0i (y) =                INIT i = ms = init_msf(), b = ⊥. Assumption gives ρ01 =
+ρi {x ← JeKρi }(y) = ρi (y), but ρ1 (y) =θ(Γs (y)) ρ2 (y) by           ρ1 =θΓn ρ2 = ρ02 then ρ01 =θΓ0s ρ02 , and so on for all four
+assumption; thus ρ01 (y) =θΓ0s (y) ρ02 (y). As for x, Γ0s (x) = τ      equality. This first equality has to be further justified by
+and ρ01 (y) = JeKρ1 =τ JeKρ2 = ρ02 (y), by lemma 3.                    the fact that, knowing that θΓ0s (ms) = L: 0 = JmsKρ01 =L
+Consequently, ρ01 =θ,Γ0s ρ02 . The same applies for Γ0n , if           JmsKρ02 = 0. The same applies to the register maps. The
+b = ⊥. Stack memory remains unchanged.                                 MSF predicate is as straightforward to verify. This finishes
+As for MSF, if y ∈ fv(Σ), then Σ0 = ⊥ and the condition                the case, s01 =θΓ0 s02 .
+is trivial. Else, it is easy to substitute ρi by ρ0i (i = 1, 2) in        SET i = ms = set_msf(e, ms). Throughout the paragraph,
+the MSF predicate, as0 all memory evaluations in it remain             j = 1, 2. We know ρj , b  Σ. If JeKρj = >, then, ρ0j (ms) =
+identical. Thus s01 =Σ        0
+                         θΓ0 s2 . Leakage is trivially identical.      ρj (ms). Then, either b = >, in which case the value of
+   LOAD i = x := a[i], d = step. The typing rule can                   ms remains -1, which validates ρ0j , >  ms. Or b = ⊥, and
+correspond to either a LOAD or a SAFE-LOAD rule; this proof            because of ρj , ⊥  ms|e , ms remains different from -1, which
+only uses constraints that are parts of both. Let σ be the             also validates the predicate. Else, JeKρj = ⊥, in which case,
+type attributed to i. First, θ(σs ) = L thus n = JiKρ1 = JiKρ2         b must be set. The semantics indicates that JmsKρ0j = −1,
+by lemma 3, which entails o1 = o2 . Just like in the previous          which validates the predicate as well.
+case, for y 6= x, ρ01 (y) =θΓ0s (y) ρ02 (y). If θΓ0s (x) = L,          Either ms is changed identically in both executions or left
+then θΓs (a) = L by constraint, however by assumption                  as it was. This easily leads to ρ01 =θΓ0s ρ02 , and ρ01 =θΓ0n ρ02
+µ1 =θΓs µ2 ; together with the previous type equality, this            when it is required. Finally, s01 =ms      0
+                                                                                                             θΓ0 s2 .
+entails: ∀n ∈ |a| , µ1 (a, n) = µ2 (a, n). Thus ρ01 (x) = ρ02 (x).        PROTECT   i = y = protect(x, ms). The only type which
+Consequently ρ01 (x) =θΓ0s (x) ρ02 (x), and ρ01 =θΓ0s ρ02 . The        differs is Γ(y), and it will be the only one to be examined.
+same applies for Γ0n if b = ⊥.                                         If Γn (x) = H, the result is trivial. Else, if b is set, then
+Regarding MSF, the   0
+                         reasoning is the same as in the previous      because of ρ1 , b  ms, we have JmsKρ1 = −1, which implies
+case. Thus s01 =Σ  θΓ  0 s0
+                          2.                                           that ρ01 (y) = −1 = ρ02 (y) and further ensures ρ1 =θΓ0s ρ2 .
+                                                             Σ0 , Γ0 ` p0 : Σ∗ , Γ∗ | Cp        Σ0 ⊆ Σ0i
+                                                                                                          WEAK
+                             Σi , Γi ` i : Σ0i , Γ0i | Ci0    Σ0i , Γ0i ` p0 : Σ∗ , Γ∗ | Cp ∪ {Γ0i ≤ Γ0 }
+                                                                                                          SEQ
+                                         Σi , Γi ` i; p0 : Σ∗ , Γ∗ | Ci0 ∪ Cp ∪ {Γ0i ≤ Γ0 }
+                                 Figure 11: Shorter typing derivation for i; p0 in the WEAK case.
+
+
+Else b is unset, hence ρ1 (ms) 6= −1, and ρ01 (y) = ρ1 (x).           Theorem 3 (Multi-step soundness).
+But because Γn (x) = L, it means that ρ1 (x) = ρ2 (x) and                                   O1                   O
+                                                                                                                 2
+thus ρ01 (y) = ρ02 (y). This leads to ρ01 =θΓ0n ρ02 . The equality               ∀   p, s1 −−→
+                                                                                             → p1 , q1 ∧ p, s2 −−→
+                                                                                                                 → p2 , q2 ∧
+                                                                                            D                    D
+ρ01 =θΓ0s ρ02 also follows. The case of MSF is treated as in
+                                                                               Σ, Γ ` p : Σ , Γ∗ | C ∧ θ  C ∧ s1 =Σ
+                                                                                            ∗
+                                                                                                                       θΓ s2
+the ASSIGN rule. This finishes the case.
+   COND i = if b then c1 else c2 . Let i also denote the                                         =⇒ O1 = O2 ∧ p1 = p2
+chosen branch, and ci be the chosen command. Let also                          ∧ (∃Σ0 , Γ0 , C 0 Σ0 , Γ0 ` p1 : Σ∗ , Γ∗ | C 0
+bi = if i = 1 then b else ¬b. This case requires a different                                         ∧ s01 =Σ    0        0
+                                                                                                            θΓ0 s2 ∧ θ  C )
+                                                                                                             0
+
+proof. We shall prove that Γ0 = Γ, C0 = Ci ∪Cp ∪{Γi ≤ Γ0 }
+and Σ0 = Σ|bi are satisfactory choices.                               Proof. The proof is by induction on the size |D| of the list
+First, θ(σs ) = L and thus JbKρ1 = JbKρ2 , which implies              of directives (which is also the number of step of executions).
+the equality of leakage (after having discussed whether the           If |D| = 0, only the 0-STEP rule is possible, which yields
+directive is force or not). We have p0j = ci ; p0 , for j = 1, 2.     the result trivially, with Γ0 = Γ, Σ0 = Σ, C0 = C .
+The typing predicate is found as follows. The constraints                 Else, we write:
+ensure Γi ≤ Γ0 . Besides, a small case discussion leads to                                      o         O0
+the following fact: for j = 1, 2, Σ1 ∩ Σ2 ⊆ Σj . This allows
+                                                                                               1
+                                                                                        p, s1 −→ p01 , s01 −−→
+                                                                                                             →
+                                                                                                             0
+                                                                                                               p1 , q1
+                                                                                                d         D
+to use a WEAK rule in order to type ci ; p0 directly, which is                                  o2          O0
+not shown here.                                                                         p, s2 −→ p02 , s02 −−→
+                                                                                                             → p2 , q2
+                                                                                               d            D0
+As for state equivalence, the predicates on memory are                and we apply theorem 2 to the two one-step executions thus
+trivially verified, since the memory is left unchanged. MSF           exhibited. The corresponding Γ0 , Σ0 , C0 can now serve in the
+predicates are also easy: if Σ 6= ms, then Σ0 = ⊥ and the             premises of the induction hypothesis on the two remaining
+result is trivial. Else, Σ = ms for some register ms, and             executions. This yields the result and finishes the proof.
+Σ0 = ms|bi . Then, let’s do the case d = force, and the
+other case is similar. This implies b0j = >. Regardless the
+value of i, it is easy to notice that in that case Jbi Kρj = >.
+Then, ρ0j , >  ms|bi is verified. This ensures s01 =Σ           0
+                                                           θΓ0 s2 ,
+                                                            0
+
+and finishes the case.
+   WHILE  i = while t do c0 . By Lemma 2, because s1 =θΓ s2
+and Γ ≤ Γ0 , we have s1 =Σ   θΓ0 s2 . Consequently, by lemma 3,
+JtKρ1 = JtKρ2 . Equality of leakage follows from this. Besides,
+                           0
+this also provides s01 =Σ      0
+                          θΓ0 s2 since, as in COND, there is no
+change in the memory, and also, Σ0 ⊆ Σ. MSF predicates
+are verified just as in the previous case.
+There are two cases two consider, based on whether execution
+leaves the loop or not (depends on the value of e, as described
+in the semantics):
+  •   the execution is leaving the loop (e = ⊥): p0i = p0 .
+                                               Σ
+      This, together with the fact that s01 =θΓ|!t0 s02 yields the
+      result (as in the first cases), that is, Γ0 = Γ0 , C0 =
+      Cp , Σ0 = Σ|!t is satisfactory.
+  •   the body of the loop is executed (e = >): The idea
+      is now to type c0 ; while t do c0 ; p0 . This requires to
+      choose other values, namely: Γ0 = Γ, Σ0 = ms|t
+      and C0 = C = C ∪ C 0 ∪ {Γ0 ≤ Γ0 }. The typing
+      derivation itself is not shown here; please note that
+      typing it requires building a new typing derivation for
+      the while-loop itself.
+
