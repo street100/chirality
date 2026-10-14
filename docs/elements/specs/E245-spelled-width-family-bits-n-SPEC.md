@@ -54,7 +54,7 @@ files under `.scratch/e245-spec/`, which `.gitignore:15` excludes, each with a
 | the term sum | a type former *"in the kernel's term and value sums"* (`docs/arcs/parts/crypto-primitives-K66.md:193`) | `Term` is declared in `lib/surface/syntax.chiral:18-34`, imported by the kernel (`lib/typing/kernel.chiral:19`); `Value` is the kernel's (`:24-33`). The surface's own sum `Core` is a third (`lib/surface/surface.chiral:50-66`), and closure conversion matches it exhaustively (`lib/lowering/upper/closconv.chiral:79`, `:158`, `:244`) | constrains: `t-bits` in `syntax.chiral`, `c-bits` in `surface.chiral`, `v-bits` in the kernel, and an arm at every exhaustive match: `eval-term` (`kernel.chiral:681-699`), `conv-struct` (`:717-744`), `quote-val` (`:771-784`), `infer` (`:828-846`), `sc-at` (`:1228-1246`), `core->term` (`lib/module/loader.chiral:32-50`), `term->core` (`lib/lowering/upper/closconv-driver.chiral:42-57`), `pp-free-names` and `pp-term` (`lib/surface/pretty.chiral:116-134`, `:306`), and closconv's three. A missing arm is refused at build, "non-exhaustive case" (probe p5). `ub-at` (`kernel.chiral:1203-1215`), `term->ntalty` (`lib/lowering/compile-front.chiral:100`) and the totality check (`lib/typing/totality-check.chiral:103`) end in a default arm and need none. `kval-index?` (`compile-front.chiral:70-74`) ends in one too, so a data parameter whose kind is `(Bits 64)` reads as a type argument and its def refuses to lower, the safe answer its comment gives an unknown kind (`:65-68`); no consumer declares such a parameter, and none is built here. Two test sources outside the suite also match these sums exhaustively: `tools/test/samples/e170_infer_arms.prog`'s `ia-tag` and `ia-tsame?` over `Term` (`:153`, `:573`), a Phase 12 fixture the suite names as unported (`tools/test/run-tests.sh`, the Phase 12 line of its "not ported" block) and which compiles today (`bin/chirality check`, exit 0, at audit) |
 | the type form | `(Bits n)` admitted *"beside :452"* (`K66.md:273-274`) | `(Bits 64)` parses as an application of the symbol `Bits` (`lib/surface/parse.chiral:173-192`) and elaboration resolves its head as a name (`lib/surface/surface.chiral:183-196`): today *"load: unknown name Bits"* (probe p1). `base-senv` lists atoms, which elaborate to `c-primty` (`:118-132`), and an atom takes no argument | constrains: `elab-app` reads the head `Bits` with one integer literal argument as `c-bits`, and any other argument is refused by a named message. A width is a literal by construction, so a def generic over width has no spelling, which is decision 11 |
 | the admitted set | *"an admitted set, 64 the one built"* (`K66.md:185`) | nothing holds one | agrees: one def, `bits-widths`, in the kernel; `t-bits` at a width outside it is refused at `infer` |
-| the operation names | each operation declared once in a new `lib/prelude/bits.chiral` (`K66.md:274-275`) | six of decision 6's names are bound: `bxor`, `band`, `bor`, `shl`, `shr` and `sar` are `I64` externs (`lib/prelude/prelude.chiral:67-72`), and an extern redeclared is refused, *"load: extern redeclared: bxor"* (probe p3). An `extern` binds one type (`lib/surface/parse.chiral:659-680`), passes `E204`'s honesty check against the crossing registry (`lib/module/loader.chiral:463-482`) and `compile-front`'s extern table, where `E247` refuses one naming `Bits 32` (`docs/arcs/parts/crypto-primitives-K71.md:347`) | constrains: the operations are a kernel table and no extern; all twenty-one names of decision 6 enter `base-senv`'s prims (`lib/surface/parse.chiral:452`), and no `bits.chiral` is written. The six bound names leave the `I64` externs: by `records/author-calls.md:737`'s (c) they become `bandi`, `bori`, `bxori`, `shli`, `shri` and `sari` (steps 2a to 2c), so no name serves two families. A global of the same name still shadows a prim, since `resolve` reads globals first (`lib/surface/surface.chiral:118-132`; probe p4 exits 7). `load-extern` refuses a name only when `sig-prims` holds it (`lib/module/loader.chiral:474-475`), so a later `(extern rotl …)` loads today; step 3a refuses an extern naming any `Bits` operation (R16). ⚑ *Until 2026-10-14 this cell shared the six, an application dispatching on its first operand's type, the shared set read off `sig-prims`* |
+| the operation names | each operation declared once in a new `lib/prelude/bits.chiral` (`K66.md:274-275`) | six of decision 6's names are bound: `bxor`, `band`, `bor`, `shl`, `shr` and `sar` are `I64` externs (`lib/prelude/prelude.chiral:67-72`), and an extern redeclared is refused, *"load: extern redeclared: bxor"* (probe p3). An `extern` binds one type (`lib/surface/parse.chiral:659-680`), passes `E204`'s honesty check against the crossing registry (`lib/module/loader.chiral:463-482`) and `compile-front`'s extern table, where `E247` refuses one naming `Bits 32` (`docs/arcs/parts/crypto-primitives-K71.md:347`) | constrains: the operations are a kernel table and no extern; all twenty-one names of decision 6 enter `base-senv`'s prims (`lib/surface/parse.chiral:452`), and no `bits.chiral` is written. The six bound names leave the `I64` externs: by `records/author-calls.md:737`'s (c) they become `bandi`, `bori`, `bxori`, `shli`, `shri` and `sari` (steps 2a to 2c), so no name serves two families. A constructor or a global of the same name still shadows a prim, since `resolve` reads constructors, then globals, before prims (`lib/surface/surface.chiral:118-132`; probe p4 exits 7). `Ord`'s constructor `eq` (`lib/prelude/ord.chiral:14`) is one, so the `Bits` `eq` is unreachable in every module whose blob holds `prelude/ord` (FLAG F5, §8). `load-extern` refuses a name only when `sig-prims` holds it (`lib/module/loader.chiral:474-475`), so a later `(extern rotl …)` loads today; step 3a refuses an extern naming any `Bits` operation (R16). ⚑ *Until 2026-10-14 this cell shared the six, an application dispatching on its first operand's type, the shared set read off `sig-prims`* |
 | the carrier | the kernel's typing rule *"having read the operand width, hands the application to the seam as a prim whose name carries the width"* (`docs/arcs/parts/crypto-primitives-K71.md:236-240`), and *"the kernel already reads the width to type the application"* (`:282-283`) | the judgment returns a type and a usage and no term: `(tc-ok (ty Value) (use (List Qty)))`, `(ck-ok (use (List Qty)))` (`lib/typing/kernel.chiral:411-412`). The loader stores the body it elaborated from `Core` and checks it unchanged (`lib/module/loader.chiral:389-402`, `:432-441`), and `compile-front` lowers that stored body (`lib/lowering/compile-front.chiral:145-151`) | constrains, at a cost neither design priced: the judgment returns the elaborated term, so the resolved name the check computes is the name the loader stores (step 1). Settled by principle below, FLAG F1 |
 | a bare extern | a value of its declared type (`K66.md:236`, `kernel.chiral:839`) | holds: `(ap bxor 6 3)` loads, and the def is skipped at lowering, *"extern does not lower: prim stays upper"* (probe p2) | agrees: a bare `Bits` name is refused `jg-bits-unapplied` (R10, R13); a bare `I64` extern, `bxori` among them, stays the `I64` value as today |
 | the pure seat | the count checked at `seat-none` refuses a crossing (`K66.md:236`) | an erased argument `(bget (read 0 8) 0)` in a `=>` body is refused *"effectful application at a pure seat (use => not ->)"* (probe p6, `kernel.chiral:572`, `:901`) | agrees: the count is checked by `check` at `seat-none` (`:569`) |
@@ -125,8 +125,8 @@ views and three conversions (`K66.md:239`), and every one enters `base-senv`.
 The six `I64` externs holding six of them take the suffix the `I64` compares
 carry (`lib/prelude/prelude.chiral:64-66`): `bandi`, `bori`, `bxori`, `shli`,
 `shri`, `sari`. `mulhi` and `mulhu` keep theirs and the `Op` constructors
-stay; the strings at `prelude.chiral:43-51`, `:67-72` and
-`lib/lowering/tal/erase.chiral:95-110` move with their callers (steps 2a to 2c).
+stay; the strings at `prelude.chiral:44-51`, `:67-72` and
+`lib/lowering/tal/erase.chiral:90-108` move with their callers (steps 2a to 2c).
 No name serves two families, so no application dispatches on its operand. A
 `let` or `case` of `Bits` type is an ordinary first operand, read by one
 `infer` (`kernel.chiral:836`, `:845`), and A5 accepts both. `(bxor i i)` at
@@ -175,8 +175,8 @@ Each row is a point `E247`'s SPEC meets or cites.
 | R5 | `(Bits 3)`, `(Bits 128)`, `(Bits 0)`, `(Bits 16)` | `infer`'s `t-bits` arm | `jg-bits-width`, "Bits width outside the admitted set" | E245 |
 | R6 | `(Bits n)` with `n` bound, `(Bits)` and `(Bits 64 64)` | `elab-app` | "(Bits w) takes one integer literal width" | E245 |
 | R7 | a count mentioning a binder of its def, `(rotl x k)` with `k` a parameter | the `Bits` rule | `jg-bits-open-count`, "shift or rotate count mentions a bound variable" | E245 |
-| R8 | a literal count of 64 or of −1 | the `Bits` rule | `jg-bits-count-range`, "literal shift or rotate count outside [0, width)" | E245 |
-| R9 | a closed count applying a crossing, `(bget (read 0 8) 0)`, in a `=>` body | the count checked at `seat-none` | `effectful application at a pure seat (use => not ->)` (`lib/typing/diag.chiral:470`) | E245 |
+| R8 | a literal count of 64 or of −1, at `rotl` | the `Bits` rule | `jg-bits-count-range`, "literal shift or rotate count outside [0, width)" | E245 |
+| R9 | a closed count applying a crossing, `(rotl x (bget (read 0 8) 0))`, in a `=>` body | the count checked at `seat-none` | `effectful application at a pure seat (use => not ->)` (`lib/typing/diag.chiral:470`) | E245 |
 | R10 | `rotl` as a value; `(rotl x)` | `infer-prim`, both | `jg-bits-unapplied`, "a Bits operation applied to fewer operands than it takes" | E245 |
 | R11 | `(zext 64 x)`, `(sext 64 x)` and `(trunc 64 x)` at `x : (Bits 64)`; `(trunc 16 x)` | the `Bits` rule | `jg-bits-conv`, "no Bits conversion between these widths"; `jg-bits-width` for 16 | E245 |
 | R12 | `(bits->i64 i)` at `i : I64` | the `Bits` rule | `type mismatch` | E245 |
@@ -193,13 +193,13 @@ Pinned and already read by the design: Cryptol's `[n]` with its rotates
 words by size alone (JASMINCCS:1320, :3858, FD-49 at `:1030`), which the
 design reads as one operation set across widths (`K66.md:218-222`). Whether a
 published language shares an operation's name between a sized word and an
-unbounded integer, F2's question, is unpinned. For the
+unbounded integer, F2's question, is FD-135's (`records/findings.md:4431`). For the
 carrier the precedent is in-tree: FD-25 and `records/author-calls.md:85`, on another subject (§2). How a
 checker records a type-directed operator resolution, an elaborated output term
-or a side table keyed by node, is unpinned: queries over `records/findings.md`
-for `operator resolution` (0), `typeck` (1, unrelated), `side table` (1,
-unrelated) and `elaborat` (6, none on resolution) found no row. It is owed
-research (§5); the step rests on the principle that ruling applied and cites no outside system.
+or a side table keyed by node, is FD-135's too: each surveyed language records
+it in the elaborated program, as a dictionary, a type argument, a width tag on
+the operator node or a resolved definition in a side table. The queries this
+SPEC first ran found no row; FD-135 landed after them (§5), and step 1 rests on the principle that ruling applied.
 
 - **Constraints carried into §3:** step 1 retypes the judgment before any
   `Bits` arm lands; `t-bits`, `c-bits` and `v-bits` in three files with an arm
@@ -429,9 +429,9 @@ skip and every other at load. Acceptance rows each compile with exit 0, their
 | MO | the closed clause dropped | R7 | R7 |
 | MS | the count checked at the ambient seat in place of `seat-none` | R9 | R9 |
 | MR | the literal-range clause dropped | R8 | R8 |
-| MP | a `Bits` rule's second operand checked at `I64` | R4 | R4, A1 |
-| MI | `infer-prim` types a bare Bits-only name from `bits-resolved` at 64 | R10 | R10 |
-| MD1 | the six names step 2b freed left out of `bits-op-class` | A1 | A1, A5, R4, R13, R14 at `(bxor i i)` |
+| MP | a `Bits` rule's second operand checked at `I64` | R4 | R4, A1, A5 (its `bxor` takes a second `Bits` operand) |
+| MI | `infer-prim` types a bare Bits-only name from `bits-resolved` at 64 | R10 | R10, R13 (no `sig-prims` entry holds `bxor` or `shl` after step 2b) |
+| MD1 | the six names step 2b freed left out of `bits-op-class` | A1 | A1, A3 (its `shl` defs), A5, R4, R13, R14 at `(bxor i i)`; R8 and R9 are written at `rotl`, so they stay out |
 | MD2 | the `Bits` rule reads its first operand's width only from a `subsume` form, a `let` or `case` refused (F3's limit back) | A5 | A5 |
 | MC | the conversion direction clauses dropped | R11 | R11 |
 | ME | `load-def` stores `bodyt` in place of the elaborated body | R15 | R15 |
@@ -635,10 +635,14 @@ the only string literals. By file: `lib/crypto/poly1305.chiral` 84,
 `lib/crypto/shamir.chiral` and `lib/crypto/keccak-p.chiral`, 3 in
 `lib/protocol/apc.chiral`, 2 in `lib/crypto/shamir-refresh.chiral`, one each in
 `tools/test/samples/e121_fcntl.prog` and `prog/scriba/key-parser.chiral`. The
-`.sh` side is 64 applications in five files: `tools/test/span-over.sh`,
-`face.sh`, `crypto.sh`, `mul-widen.sh` and `tools/bench/crypto-kernel.sh`,
-among them two needles, `tools/test/crypto.sh:293` with its `sed` at `:298`, and
-`tools/test/face.sh:450`, anchored on `lib/protocol/render.chiral:375`. No
+`.sh` side is 57 applications in five files: 36 in `tools/test/span-over.sh`,
+12 in `tools/bench/crypto-kernel.sh`, 4 in `crypto.sh`, 4 in `mul-widen.sh` and
+1 in `face.sh`. Among them are two needles, `tools/test/crypto.sh:293` with its
+`sed` at `:298`, and `tools/test/face.sh:450`, anchored on
+`lib/protocol/render.chiral:375`, which is `face.sh`'s one application. A raw
+`(band ` match reads 64, and the other seven are not applications. Six are
+calls of `face.sh`'s own shell function `band` (`:229`), and one is a comment
+(`mul-widen.sh:16`). The rename leaves all seven alone. No
 extern, `def` or `declare` in the tree binds any other of decision 6's
 twenty-one names. The resolved compiler blob, 904,072 bytes, holds each of the
 six three times, its extern, its `op-name` string and its `op-parse` string,
@@ -653,13 +657,17 @@ native judge with the promoted `bin/chirality-bin`, not the candidate, and
 (`tools/test/shamir.sh:90`, `tools/test/shamir-refresh.sh:119`). Renamed, they
 compile only under a promoted binary whose `op-parse` knows the suffixed
 strings. So the binary learns both spellings and is promoted, the source is
-renamed and promoted, and the old spelling is dropped. The three base binaries
+renamed and promoted, and the old spelling is dropped. Only the first promotion
+is forced. Once step 2b drops the plain externs, the plain arms are dead,
+because an `op-parse` arm is reached only by a prim an extern declares. So 2c
+could ride in 2b's commit. It is kept apart so that 2b's diff is the rename
+alone. The three base binaries
 fetched by `tools/test/apply-word.sh:147`, `apply-spine.sh:122` and
 `defunc-blame.sh:152` compile fixtures that apply none of the six; they read
 the renamed externs as unused, which step 2b's suite run confirms.
 
 ### Step 2a: `op-parse` learns the suffixed spellings
-- **Target:** `lib/lowering/tal/erase.chiral`, `op-parse` (`:95-110`).
+- **Target:** `lib/lowering/tal/erase.chiral`, `op-parse` (`:90-108`).
 - **Change:** six arms, `"bandi"`, `"bori"`, `"bxori"`, `"shli"`, `"shri"`,
   `"sari"`, each to the `Op` its plain spelling gives. Nothing else moves; no
   source spells the new names yet, so no compiled site reaches the arms.
@@ -671,9 +679,17 @@ the renamed externs as unused, which step 2b's suite run confirms.
 ### Step 2b: the rename
 - **Target:** `lib/prelude/prelude.chiral:67-72`, the six externs, and
   `op-name`'s six strings at `:49-51`; every application in the files the
-  measurement above lists; the five `.sh` files' embedded programs; the needles
+  measurement above lists; the embedded programs of `span-over.sh`,
+  `crypto.sh`, `mul-widen.sh` and `tools/bench/crypto-kernel.sh`; the needles
   `tools/test/crypto.sh:293` and `:298`, and `tools/test/face.sh:450`, renamed
   with the line each matches, so each mutation still matches once.
+  `face.sh`'s shell function `band` (`:229`) is no application and keeps its
+  name. `op-name`'s strings also feed the emit key `"bin:<op>"`
+  (`lib/lowering/mach/emit-core.chiral:156-161`) and the listing
+  (`lib/lowering/listing/mach.chiral:63`). The clobber table matches none of
+  the six and gives each `clb-rcx` (`lib/lowering/x64/mach.chiral:1440-1462`),
+  so the emitted bytes do not move, and the listing prints the suffixed
+  spelling.
 - **Change:** `band` to `bandi`, `bor` to `bori`, `bxor` to `bxori`, `shl` to
   `shli`, `shr` to `shri`, `sar` to `sari`, as applications and externs only;
   comments and prose that name the operation keep their words. The `Op`
@@ -686,13 +702,15 @@ the renamed externs as unused, which step 2b's suite run confirms.
 - **Build:** the cycle from step 2a's promoted binary, `C1 == C2`: the blob's
   externs and `op-name` strings change and no compiled site applies one. Then
   promote.
-- **Size:** M, about 300 lines changed across 25 files, none adding behaviour.
+- **Size:** M, about 300 lines changed across 26 files (the 20 above, the
+  prelude, five `.sh`), none adding behaviour.
 
 ### Step 2c: the plain spelling dropped
 - **Target:** `lib/lowering/tal/erase.chiral`, `op-parse`.
 - **Change:** the six plain arms removed, so `op-parse` again holds sixteen,
-  each `I64` operation under one spelling. After it a plain `band` is an
-  unknown name until step 3, and from step 3 a `Bits` operation (R14).
+  each `I64` operation under one spelling. A plain `band` is already an
+  unknown name from step 2b until step 3, and from step 3 a `Bits` operation
+  (R14).
 - **Rows:** none can see a spelling no source declares, so the step's check is
   once, by hand: no `"band"`, `"bor"`, `"bxor"`, `"shl"`, `"shr"` or `"sar"`
   literal left in `lib/` (`grep -c`, 0). From step 3a, R16 refuses the extern
@@ -736,3 +754,116 @@ note as `draft` (`:48`). `K66` decision 6 (`K66.md:239`) and its file row
 naming `bits.chiral` (`:274-275`). `emitted-speed/X8` chose `rotl` and `rotr`
 as `I64` externs (`docs/arcs/parts/emitted-speed-X8.md:274`), so it owes
 `rotli` and `rotri`; the note names `rotli` alone.
+
+## 8. SPEC re-audit, 2026-10-14: steps 2a to 2c, 3 as amended, 3a
+
+`pipeline-audit` at SPEC level, read at `c45780f0`, from
+`python3 tools/pack/pack.py E245 --audit spec` and the live files it names.
+The scope is §7's: step 3 as amended and steps 2a, 2b, 2c and 3a. Steps 1, 2
+and 4 were not re-audited. No `lib/` was mutated and no build ran. Probes ran
+as `bin/chirality check` and `run` under `.scratch/e245-reaudit/`.
+
+**Verdict, per step.** Step 2a: PASS. Step 2b: PASS after fixes. Step 2c:
+PASS. Step 3: BLOCKED on F5. Step 3a: PASS. The file is BLOCKED, so
+`--mark audited` does not run. Steps 2a to 2c do not depend on F5 and can
+build before it is ruled. Step 3a reads step 3's table, so it follows step 3.
+
+**The bootstrap order.** `op-parse` (`lib/lowering/tal/erase.chiral:90-108`)
+holds sixteen arms. The resolved compiler blob is 904,072 bytes, and each of
+the six names occurs in it three times: its extern, its `op-name` string and
+its `op-parse` string. It applies none of them; the shift matches past those
+three are comments on byte encoders. So each step's `C1` is built by the binary
+the step before it promoted and compiles no site of the six, and `C1 == C2`
+holds at 2a, 2b and 2c. The suite builds judges with the promoted binary
+(`tools/test/judge.sh:44`), and each phase script compiles with
+`CHIRALITY_COMPILE`, else the promoted binary (`tools/test/crypto.sh:70-71`). At 2b both binaries know both spellings.
+At 2c the candidate knows the suffixed spelling alone, the promoted binary
+knows both, and every source is suffixed. No alias survives 2c. Only the first
+promotion is forced: once 2b drops the plain externs, the plain arms are dead.
+§7 now says so and keeps 2c apart so that 2b's diff is the rename alone. `op-name`
+also keys the emitter's clobber lookup. `x64-clobbers` names none of the six
+and answers `clb-rcx` for each (`lib/lowering/x64/mach.chiral:1440-1462`),
+so no emitted byte moves. The three pinned base binaries (`apply-word.sh:147`,
+`apply-spine.sh:122`, `defunc-blame.sh:152`) compile scripts that apply none
+of the six.
+
+**The reach, re-measured.** The `.chiral`, `.port` and `.prog` files under
+`lib`, `prog` and `tools` hold 274 applications in 20 files, with comments and
+strings blanked. Every use is a head, so no bare value use is hidden. The
+per-file counts match §7's, and the untracked files in the tree add none. The
+extern declarations are the six at `prelude.chiral:67-72`. The `.sh` side was
+wrong. A raw `(band ` match reads 64, but six of those are calls of
+`face.sh`'s shell function `band` (`:229`) and one is a comment
+(`mul-widen.sh:16`). The true count is 57: span-over 36, crypto-kernel 12,
+crypto 4, mul-widen 4, face 1, the last being the needle at `:450`. The needles
+at `crypto.sh:293`, `:298` and `face.sh:450` land on `chacha.chiral:76` and
+`render.chiral:375`. No file outside these extensions applies the six. `docs/`
+holds them only in prose, and no gate compiles prose.
+
+**3a.** `load-extern`'s first test is `sig-prim-ty` (`lib/module/loader.chiral:474-475`).
+The new test sits in its `none` arm, before `infer`, so the name alone decides
+the refusal. Two externs are refused at R16. `(extern rotl …)` is the `X8`
+case. `(extern bxor …)` is the plain spelling, which after 2b no `sig-prims`
+entry holds. ML drops the clause, both load, and R16 goes red. No other row
+declares an extern with a `Bits` name, so ML's red set is R16 alone.
+
+**R3, R13, L1, A4, MD1, MD2.** R3 now reads the renamed extern's own spine.
+R13 reads `infer-prim`. L1 is gone, and its line holds R16. A4's sums check
+out: 5 + 8 + 4 = 17, and 3 + 4 − 4 = 3. MD2 convicts the limit coming back. No
+live text still assumes shared dispatch. The surviving mentions are the ⚑
+history notes and §6. C1 to C12 still sit at `:154-165`, along with every line
+the tree cites in this file (`:18-27`, `:57`, `:79`, `:223-264`, `:293`,
+`:437`, `:507-516`).
+
+**F5, `eq` is shadowed by `Ord`.** `resolve` reads constructors before prims
+(`lib/surface/surface.chiral:124-131`). `(data Ord () (lt) (eq) (gt))`
+(`lib/prelude/ord.chiral:14`) is in the compiler's own blob, and
+`prelude/list`, `prelude/string` and `prelude/map` import it. A probe
+importing `prelude/list` and applying `(eq a b)` is refused *"load: eq checked
+against a non-data type"*. So decision 6's `eq` would enter `base-senv` and be
+unreachable from almost every real module. A1 would pass only when its fixture
+leaves `ord` out, a row aimed at a guess. Resolving prims first breaks the
+compiler's own 9 `(eq)` sites. That leaves a rename on one side. Renaming
+`Ord`'s `eq` means about 56 symbol uses in 9 files, `lib/typing/ty-cmp.chiral`
+and `lib/text/matcher.chiral` among them, and some of those are local binders.
+Renaming the `Bits` compare departs from the note's twenty-one names, and the
+author holds the veto on those names. `eq` has no consumer today: E205, E248
+and ChaCha compare no words. The regularity test the note rests on refuses the
+shadowing outright, but it does not say which side to rename. Author-tier.
+
+**FIXES.** §2: the `erase.chiral` and `op-name` ranges at `:129`. The prior art
+paragraph now cites FD-135 (`records/findings.md:4431`), which landed after it
+said the question was unpinned. The operation-names cell now notes that a
+constructor shadows a prim, and that `Ord`'s `eq` is one. §4: MP's red set
+gains A5, whose `bxor` takes a second `Bits` operand. MI's gains R13, since no
+`sig-prims` entry holds `bxor` or `shl` after 2b. MD1's gains A3, its `shl`
+defs. R8 and R9 are now written at `rotl`, which pins them outside MD1's set.
+§7: the `.sh` count, 57 applications. Step 2b's target now names the four
+embedded programs and the `face.sh` function the rename skips, along with the
+emit key and the listing that `op-name` feeds. Its size is now 26 files. Step
+2a's range is `:90-108`. Step 2c now says the plain name is unknown from 2b
+on. The three-promotion paragraph now says which promotion is forced.
+
+**Owed outside this file, as of `c45780f0`.** The `E247` SPEC at `:126` and the
+`E248` SPEC at `:46` already read the rename. The note's "fifteen" is gone,
+and the note now names `rotli` and `rotri` (`decision-bits-op-names.md:114`,
+`:138`). Still owed:
+- `E248`'s E245 row, which says step 3 is BLOCKED on `:737`. It is now
+  BLOCKED on F5.
+- A ⚑ on `K66` decision 6 (`K66.md:239`) for the six suffixed `I64` externs.
+- `X8`'s own revisit for `rotli` and `rotri` (`emitted-speed-X8.md:274`).
+- `E247`'s rows at `eq`, whichever way F5 is ruled.
+
+**Prior art.** FD-135 is the outside precedent for the name and the carrier.
+For a constructor shadowing a type-directed operator, the tree holds no row,
+and none is owed: F5 is a collision inside this tree.
+
+**Next step.** The author rules F5. After that, step 3 and A1 get a one-cell
+re-audit, and `--mark audited` runs. Steps 2a, 2b and 2c can build first if
+the orchestrator sequences them so. Step 3a waits for step 3, since it reads step 3's table.
+
+**F5.** *Plain question. The `Bits` compare `eq` is shadowed by `Ord`'s
+constructor `eq` in every module that imports the list, string or map prelude.
+Should the `Bits` compare be spelled differently, or should `Ord`'s
+constructors be renamed? Renaming them touches about 56 uses in 9 files,
+inside the compiler.*
