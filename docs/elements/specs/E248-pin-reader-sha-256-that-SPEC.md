@@ -125,9 +125,9 @@ finds C0 above 0 stops and runs the build rule.
 - **Size:** M, about 150 lines in the module, 250 in the judge, 60 in the
   front end.
 
-### Step 2: `pin-text`'s word parsers. Waits on E245 steps 2 and 4 and E247 steps 2 and 3, so on `records/author-calls.md:737`'s check under (c)
+### Step 2: `pin-text`'s word parsers. Waits on E245 steps 2 and 4 and E247 steps 2 and 3, and through them on `records/author-calls.md:737` (c), whose check held (`:48`)
 - **Target:** `lib/evidence/pin-text.chiral` gains the `Bits` operations, kernel prims needing no import (⚑ 2026-10-14: this read *"gains `(import "prelude/bits")`"*; E245 writes no `bits` module, `:46`);
-  the probe and judge of step 1.
+  the probe, judge and front end `tools/test/pin.sh` of step 1, the last for the mutants.
 - **Change:** the word parsers: the rest of KECCAKIV's, its five-lane lines and
   `RC[..][0][0] = <hex16>` lines to `Bits 64` (`KECCAKIV1600:3`, `:70-75`);
   FIPS 180-4's spaced hex words and `H = ` lines to `Bits 32`
@@ -135,14 +135,14 @@ finds C0 above 0 stops and runs the build rule.
   `W[i] = `, `H[i] = a + b = c` and `t=` rows to `Bits 32`, a `t=` row as A to
   E with F to H when printed (`SHA256EX:9`, `:19`, `:36`, `:50`, `:101`). Each
   word's digits are read on `I64` and enter by `i64->bits`, and a 32-bit word
-  then by `trunc`. The probe prints a word by `zext` (at 32) and `bits->i64`. The one-word reader is exported by name, `pin-word64 (-> Str PinWord64R)`, with arms `pin-word64-ok (wv (Bits 64))` and `pin-word64-bad (wwhy Str)`: it reads one word of exactly 16 hex digits, case-blind through `pt-hexv` (`lib/evidence/pin-text.chiral:124-128`), its digits combined on `I64` by `*` and `+`, and refuses another length or a non-hex digit. KECCAKIV's five-lane parser and its `RC` parser call it on each word, so the parser's line split is theirs and the word read is its alone. It takes a `Str` and no span because a fixture's record line is no pin line: E249's judge and E205's read their record words through it (`docs/elements/specs/E249-keccak-p-1600-inverse-steps-SPEC.md` §6, *Owed outside this file*). Steps 2 to 4 build after E245 step 2c (its order, `E245 SPEC:214`), so an `I64` bitwise operation they write is `bandi`, `bori`, `bxori`, `shli`, `shri` or `sari`. ⚑ *2026-10-14, revisit CP-59: this step named no one-word reader, and every parser it named took a pin span.*
-- **Gate rows:** T10 to T12, the render law per parser, with counts: 24 `RC`
-  words, 64 `K` words across the two runs, 8 `H` words, 192 `t=` rows of
-  which 84 carry eight words and 108 five. T13, `pin-word64` by name: the word `0000130010018C89`, second on `KECCAKIV1600:137`, read as printed and as lowered by the judge's own normalizer, is one value both times, printed against the span's digits under `pv-meaning` as T4 to T12 are; a 15-digit word, a 17-digit word and a word holding `g` are each `pin-word64-bad`.
-- **Mutants:** M-W64 (a lane's low 32 bits dropped), red T10; M-W32 (`trunc`
-  replaced by a view and mask that keeps bit 32 of a 9-digit token), red T11;
-  M-TROW (F to H read as zero on a five-word row), red T12. M-W64 is written in `pin-word64`, so it reddens T13 as well as T10; M-W32's mask is `bandi`. M-WLEN (`pin-word64`'s length check dropped, a 17-digit word read as its low 64 bits), red T13 alone.
-- **Size:** S, about 80 module lines and 95 judge lines. ⚑ *2026-10-14, revisit CP-59: T13, M-WLEN and M-W64's second red row are new with `pin-word64`; this read about 70 and 80 lines.*
+  then by `trunc`. The probe prints a word by `zext` (at 32) and `bits->i64`. The one-word reader is exported by name, `pin-word64 (-> Str PinWord64R)`, with arms `pin-word64-ok (wv (Bits 64))` and `pin-word64-bad (wwhy Str)`: it reads one word of exactly 16 hex digits, case-blind through `pt-hexv` (`lib/evidence/pin-text.chiral:124-129`), its digits combined on `I64` by `*` and `+`, and refuses another length or a non-hex digit. The fold wraps on `I64` and `i64->bits` at 64 keeps every bit, so the read is exact on the top bit (re-audit, §8). The 32-bit parsers read each word through one 8-digit reader of the same form, entering by `i64->bits` then `trunc`. KECCAKIV's five-lane parser and its `RC` parser call it on each word, so the parser's line split is theirs and the word read is its alone. It takes a `Str` and no span because a fixture's record line is no pin line: E249's judge and E205's read their record words through it (`docs/elements/specs/E249-keccak-p-1600-inverse-steps-SPEC.md` §6, *Owed outside this file*). Steps 2 to 4 build after E245 step 2c (its order, `E245 SPEC:214`), so an `I64` bitwise operation they write is `bandi`, `bori`, `bxori`, `shli`, `shri` or `sari`. ⚑ *2026-10-14, revisit CP-59: this step named no one-word reader, and every parser it named took a pin span.*
+- **Gate rows:** T10 to T12, the render law per parser, with counts: T10 the 24 `RC`
+  words and the 25 lane words of `KECCAKIV1600:137-141`; T11 the 64 `K` words across the two runs and the 8 `H` words; T12 `SHA256EX`'s 16 `H[i] = ` words, 48 `W[i] = ` words, 24 `H[i] = a + b = c` lines and 192 `t=` rows, of
+  which 84 carry eight words and 108 five (⚑ *re-audit 2026-10-14: this named no row or count for the five-lane, `H[i] = `, `W[i] = ` and sum parsers*). T13, `pin-word64` by name: the word `0000130010018C89`, second on `KECCAKIV1600:137`, read as printed and as lowered by the judge's own normalizer, is one value both times (the lowered copy a `Str` in the probe, which the judge checks equals its normalizer's lowering of the span word), printed against the span's digits under `pv-meaning` as T4 to T12 are; a 15-digit word, a 17-digit word and a word holding `g` are each `pin-word64-bad`.
+- **Mutants:** M-W64 (a lane's low 32 bits dropped), red T10; M-W32 (`v` read as `(bandi v 2147483647)`
+  in the 8-digit reader before `i64->bits`, so bit 31 is dropped), red T11 and T12 (⚑ *re-audit 2026-10-14: this read "`trunc` replaced by a view and mask that keeps bit 32 of a 9-digit token", red T11*);
+  M-TROW (F to H read as zero on a five-word row), red T12. M-W64 is written in `pin-word64`, so it reddens T13 as well as T10; M-W32's mask is `bandi`, written in the 8-digit reader and nowhere else. M-WLEN (`pin-word64`'s length check dropped, a 17-digit word read as its low 64 bits), red T13 alone.
+- **Size:** M, about 190 module lines and 130 judge lines, step 1's measured ratio applied: it was sized at about 150 and 250 and built 348 and 339 non-comment lines (`lib/evidence/pin-text.chiral`, `prog/gate-pin.chiral` at `7c3b9a76`). One commit. ⚑ *Re-audit 2026-10-14: this read S, about 80 and 95.* ⚑ *2026-10-14, revisit CP-59: T13, M-WLEN and M-W64's second red row are new with `pin-word64`; this read about 70 and 80 lines.*
 
 ### Step 3: `evidence/sha256` and its gate. Waits on step 2, on E245 step 3 as amended under `:737` (c), pending its check, and on E247 step 3
 - **Target:** new `lib/evidence/sha256.chiral`, importing `prelude/prelude`,
@@ -478,3 +478,87 @@ nothing here leans on one, so no research is owed.
 §4's *Expected*: T13 and M-WLEN's red sets, and that M-W64 written in
 `pin-word64` reddens T10 and T13 and nothing else. Steps 1, 3 and 4 are
 untouched in shape.
+
+## 8. SPEC re-audit, 2026-10-14: step 2 as amended (CP-59)
+
+Run by `pipeline-audit` at SPEC level on the bundle
+`python3 tools/pack/pack.py E248 --audit spec`, at `d07db973` (E247 re-read at `aa03e4b6`), bounded to step
+2 (`:128-145`) and §4's *Expected* (`:263`). Steps 1, 3 and 4 were read only
+where step 2 reaches them. Verdict: **PASS** after fixes, no blocking FLAG.
+The `audited` status stands.
+
+**`(Bits 64)` as a field.** E245 step 2 admits it. A field's type elaborates
+through the same `elab` as a def's (`lib/surface/parse.chiral:517`) and
+crosses by `core->term`, both given their `Bits` arms at step 2
+(`E245 SPEC:267-273`); the kernel evaluates it in `ctor-field-types`
+(`lib/typing/kernel.chiral:1034`), whose `is-linear` ends in a default arm
+(`:331`), and `infer` types `(t-bits 64)` at `Type 0`. Closconv's three
+matches (`lib/lowering/upper/closconv.chiral:79`, `:158`, `:244`) are over
+`Core` and take `c-bits` at step 2. A data type whose field does not lower is
+dropped whole (`lib/lowering/compile-front.chiral:355-356`) until E247 step 1's
+`term->ntalty` arm (`E247 SPEC:54`, `:136`), and step 2 waits on E247's steps 2
+and 3, after it. E245's row with two `(Bits 64)` fields and a constructor
+argument is A5 (`E245 SPEC:420`), at its step 3. `wwhy` repeats `pw-hex`'s
+field (`lib/evidence/pin-text.chiral:172`); a probe with one field name in two
+data types built and ran, so the name is legal.
+
+**The read is exact on the top bit.** Probed on the tracked
+`bin/chirality-bin` with `I64` alone: 16 digits through `pt-hexv`, folded by
+`(+ (* acc 16) d)`. `FFFFFFFFFFFFFFFF` reads `-1`, `8000000000000000` reads
+`I64`'s minimum, `800000000000808A` reads that plus 32906, and
+`0000130010018C89` and `0000130010018c89` both read 20890989464713; a
+15-digit, a 17-digit and a `g`-holding word fail the length-and-digit check.
+Exit 0; a control with two expectations moved exited 10, the two bits. The
+multiply wraps mod 2^64, so the fold is the word's two's-complement pattern,
+and `i64->bits` at 64 keeps every bit (its sign-extension mutant is red only
+below 64, `E245 SPEC:164`). The probe sits in the scratch directory and is
+not tracked.
+
+**T13.** `0000130010018C89` is the second word of `KECCAKIV1600:137` and
+occurs once in the pin. It holds `C`, so the lowered read tests case. The
+refusals are decidable.
+
+**Red sets.** Each mutant runs over the text probe, whose rows are T1 to
+T13. M-W64 at `pin-word64`'s result reddens T10 (`RC[01]` is `8082`) and T13
+(low word `10018C89`); the 32-bit readers and step 1's parsers do not call
+`pin-word64`, so nothing else is red. M-WLEN reddens T13 alone, since every
+`RC` and lane word in T10 is 16 digits (`KECCAKIV1600:3-26`, `:137-141`).
+M-TROW stays at T12. The needles are not yet written; `pin.sh`'s `edit`
+refuses one that matches other than once (`tools/test/pin.sh:48-55`), and
+`pin-word64-ok` and the `bandi` mask each sit on a line no other parser
+shares.
+
+**FIX.**
+1. M-W32 had no runnable form. `i64->bits` is admitted at 64 alone and a
+   narrower word is reached only through `trunc` (`E245 SPEC:161`), so
+   "`trunc` replaced by a view and mask" yields no `Bits 32` and the probe
+   does not build. A mask kept under `trunc` is equivalent, and no 9-digit
+   hex token occurs in `FIPS180` or `SHA256EX`, measured. M-W32 is now bit 31
+   dropped by `(bandi v 2147483647)` in the one 8-digit reader, red T11 (K's
+   third word `b5c0fbcf`) and T12 (`t= 0`'s `FA2A4622`). `:138` names that
+   reader.
+2. T10 to T12 gave counts for three of eight parsers. They are now
+   per row: T10 adds the 25 lane words of `KECCAKIV1600:137-141`; T12 adds
+   `SHA256EX`'s 16 `H[i] = `, 48 `W[i] = ` and 24 sum lines, measured. The 84
+   and 108 split was re-measured.
+3. `pt-hexv` is `lib/evidence/pin-text.chiral:124-129`, not `:124-128`.
+4. Step 2's header waited on `:737`'s check, which held (`:48`).
+5. The target names `tools/test/pin.sh`, where the mutants live.
+6. T13's lowered copy is a `Str` in the probe that the judge checks against its
+   own normalizer, since a child takes no input (`:61`).
+7. Size: step 1 built 348 and 339 non-comment lines against about 150 and
+   250. Step 2 scaled by that ratio is M, about 190 and 130, and still one
+   commit.
+
+**Citations checked.** `KECCAKIV1600:3`, `:70-75`, `:137`; `FIPS180:558-565`,
+`:586-593`, `:767-788`; `SHA256EX:9`, `:19`, `:36`, `:50`, `:101`;
+`lib/evidence/pin-text.chiral:124-129`, `:172`; `E245 SPEC:57`, `:161`,
+`:164`, `:214`, `:267-273`, `:420`; `E247 SPEC:54`, `:136`;
+`docs/elements/specs/E249-keccak-p-1600-inverse-steps-SPEC.md` §6 (*Owed
+outside this file*, `:575-577`); `records/author-calls.md:737`; this file's
+`:46`, `:48`, `:61`.
+
+**Prior art.** No new fork; §7's search stands.
+
+**Next step.** `implement` on step 2 once E245 steps 2 and 4 and E247 steps 2
+and 3 are built.
