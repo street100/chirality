@@ -190,8 +190,8 @@ class's fail routine, `E176`'s and unbuilt (`docs/decisions/decision-bounds-trap
 | 2 | One element for both widths and both orders | RESOLVED: yes. Four names per admitted width, generated with C3's names, so width 32 enters with `E247`'s admitted-set edit (C2) and needs no line of its own | C3 generates every conversion pair from `bits-widths` (`E245` SPEC:156). Consumers: 64 LE `E206`, `E244`; 32 BE `E248`; 32 LE ChaCha20 and Poly1305 after `K57`, `K58`. 64 BE has no consumer and is generated and gated with the rest, since a hole in the generator is a second rule |
 | 3 | The spelling | RESOLVED: `(load-le w bs off)`, `(load-be w bs off)` with `w` a literal; `(store-le x)`, `(store-be x)`; stored as `"load-le 64"` and the rest | the conversion's literal width (C5, `:158`) and C3's name format. The offset is a run-time `I64`; a store yields `w/8` fresh bytes |
 | 4 | How a load is refused when its order is unnamed | RESOLVED: no orderless and no host-order operation exists, so `(load 64 bs 0)` is refused at load as an unknown name, and an `(extern load-le …)` by R16's rule. **A wait, not a fact of the tree:** under `records/author-calls.md:739`'s (b3), dissolved 2026-10-14, its adversarial check holding (`9571a092`, `docs/decisions/decision-ord-verdict-names.md:11-12`, `status: settled`) and the author's veto open, the loader is to refuse a data type, constructor or def that names a `Bits` operation, reading the table (`:116`), so no module could declare its own `load-le`. That refusal is unbuilt: it rides `E245`'s step 3 as the note amends it, and until it builds a `def` of a `Bits` name shadows the prim (`E245` SPEC step 3a's order note). No def, data or constructor in `lib/`, `prog/` or `tools/` is named `load-le`, `load-be`, `store-le` or `store-be` (`grep -rn`, at audit), so the four names enter no shadowing today. A word folded on `I64` from `bget` bytes and entered by `i64->bits` is not refused: the view reads an `I64` and no bytes, so no type sees where the word came from | the ruling names an operation (`records/author-calls.md:626`, expansion 3), and this element supplies one per order. The `I64` route is a named limit, as HACL* leaves it (from memory, owed); the tree's consumers move onto the operations (§6, owed edits to `E248`, `E206`, `E244`), and each consumer's vectors convict a wrong order |
-| 5 | A word outside its buffer | RESOLVED: the load traps when the offset is negative or the word's last byte is past the cell's length, with no clamp and no zero fill. Its guard jumps out of line to the bounds class's one fail routine, the routine `E176` builds for `nb-bslice`, so a load past its buffer ends as a slice past its buffer does: one stderr line naming the operation and the failed bound, under the class's own exit status. The load builds after that routine's own commit (§6, Waits on). Left to the SPEC: the jump's encoding, this element's; and how the site names its operation and bound, which `E176`'s SPEC fixes once for the class, among three: an entry per operation and bound, the jump's target naming both, 6 B a bound for a rel32 `jcc` or 7 B for `jbe` and a `call`; an argument set at the site, 12 B in the `call` form; or one entry reading a per-site table at the return address, Go's amd64 form, which needs a table this image lacks. `ud2` costs 4 B. ⚑ *Revisit 2026-10-14: this cell read "RESOLVED in part … The form of the trap is FLAG F1 (§7), open", F1 since closed by `docs/decisions/decision-bounds-trap-form.md`* | `docs/decisions/decision-bounds-trap-form.md` (`status: settled`, the author's veto open), dissolving `records/author-calls.md:741` to (a): `:96` makes the load an access path of one class, and regularity gives one class one ending; `ud2`, a fail of the load's own and a SIGILL handler are eliminated there (§3), the byte counts at §2 (`lib/lowering/x64/mach.chiral:397`, `:399`), the three naming forms at §5 (GORTPANIC:208, :211-213; FD-137, `records/findings.md:4473`). The clamp is ruled out at `nb-bslice`, and a clamp at the load would leave the class short of ENFORCED by `:96`'s reading. ChaCha's zero-filling `cc-u32` (`chacha.chiral:41-50`) is that consumer's own guard and stays its own. The store writes a fresh cell of its own size and needs no guard. The line is `L5`'s design and the routine and status `E176`'s SPEC's (`docs/arcs/parts/diagnostics-L5.md:756-764`); the load follows whatever they fix. ⚑ *Revisit 2026-10-14: this read "The trap's exit status and diagnostic are `diagnostics/L6` and `L7`'s, as for `bget`"* |
-| 6 | The lowered form on x64 | RESOLVED: the little-endian load is one `mov`, `REX.W + 8B /r` at 64 and `8B /r` at 32 (X86MOV:71-72, :78-79), whose 32-bit write zero-extends and keeps R1 (X86SDMV1:4338, FD-129). The big-endian load is that `mov` and then `bswap`, `0F C8+rd`, with REX.W at 64. Stores are `bswap` for the big-endian order, then `89 /r` into a fresh cell (X86MOV:36-37, :43-44). Before the load, two compares of the offset against 0 and against the length less `w/8`, each with a conditional jump out of line to the class's fail routine (decision 5). `movbe` is not used | the host is little-endian (X86SDMV1:1787). `movbe` needs CPUID.01H:ECX.MOVBE[22] (X86SDMV1:7078), and no target declaration states its instruction set (`crypto-primitives/K13`). **`bswap`'s 64-bit form and the `0F C8+rd` encoding are unpinned**: X86SDMV1:10417 states the 32-bit semantics alone. Owed: an `X86BSWAP` pin by `tools/xlat/xlat.sh` and its FD row; until then the gate's big-endian rows convict a wrong byte |
+| 5 | A word outside its buffer | RESOLVED: the load traps when the offset is negative or the word's last byte is past the cell's length, with no clamp and no zero fill. Its guard jumps out of line to the bounds class's one fail routine, the routine `E176` builds for `nb-bslice`, so a load past its buffer ends as a slice past its buffer does: one stderr line naming the operation and the failed bound, as `L5` designs it, under the class's own exit status. The load builds after that routine's own commit (§6, Waits on). Left to the SPEC: the jump's encoding, this element's; and how the site names its operation and bound, which `E176`'s SPEC fixes once for the class, among three: an entry per operation and bound, the jump's target naming both, 6 B a bound for a rel32 `jcc` or 7 B for `jbe` and a `call`; an argument set at the site, 12 B in the `call` form; or one entry reading a per-site table at the return address, Go's amd64 form, which needs a table this image lacks. The eliminated `jbe +2; ud2` costs 4 B a bound (`mach.chiral:461`). ⚑ *Revisit 2026-10-14: this cell read "RESOLVED in part … The form of the trap is FLAG F1 (§7), open", F1 since closed by `docs/decisions/decision-bounds-trap-form.md`* | `docs/decisions/decision-bounds-trap-form.md` (`status: settled`, the author's veto open), dissolving `records/author-calls.md:741` to (a): `:96` makes the load an access path of one class, and regularity gives one class one ending; `ud2`, a fail of the load's own and a SIGILL handler are eliminated there (§3), the byte counts at §2 (`lib/lowering/x64/mach.chiral:397`, `:399`), the three naming forms at §5 (GORTPANIC:208, :211-213; FD-137, `records/findings.md:4473`). The clamp is ruled out at `nb-bslice`, and a clamp at the load would leave the class short of ENFORCED by `:96`'s reading. ChaCha's zero-filling `cc-u32` (`chacha.chiral:41-50`) is that consumer's own guard and stays its own. The store writes a fresh cell of its own size and needs no guard. What the line names is `L5`'s design, and the routine, the status and the line's format are `E176`'s SPEC's (`docs/arcs/parts/diagnostics-L5.md:756-764`, `:786-787`; the note §5); the load follows whatever they fix. ⚑ *Revisit 2026-10-14: this read "The trap's exit status and diagnostic are `diagnostics/L6` and `L7`'s, as for `bget`"* |
+| 6 | The lowered form on x64 | RESOLVED: the little-endian load is one `mov`, `REX.W + 8B /r` at 64 and `8B /r` at 32 (X86MOV:71-72, :78-79), whose 32-bit write zero-extends and keeps R1 (X86SDMV1:4338, FD-129). The big-endian load is that `mov` and then `bswap`, `0F C8+rd`, with REX.W at 64. Stores are `bswap` for the big-endian order, then `89 /r` into a fresh cell (X86MOV:36-37, :43-44). Before the load, two signed compares of the offset against 0 and against the length less `w/8`, each with a conditional jump out of line to the class's fail routine (decision 5). Both are signed: over a buffer shorter than the word the length less `w/8` is negative, which an unsigned compare reads as a large bound and passes, and an unsigned upper compare would also take every negative offset, so the lower compare could be removed unseen. `movbe` is not used | the host is little-endian (X86SDMV1:1787). `movbe` needs CPUID.01H:ECX.MOVBE[22] (X86SDMV1:7078), and no target declaration states its instruction set (`crypto-primitives/K13`). **`bswap`'s 64-bit form and the `0F C8+rd` encoding are unpinned**: X86SDMV1:10417 states the 32-bit semantics alone. Owed: an `X86BSWAP` pin by `tools/xlat/xlat.sh` and its FD row; until then the gate's big-endian rows convict a wrong byte |
 | 7 | The lowered instruction | RESOLVED: an instruction of its own beside `n-bget`, `i-bget` and `ti-bget`, and no `Op` on `ti-prim` | `Op` is *"the CLOSED set of native binary machine ops"* over registers (`lib/prelude/prelude.chiral:31-35`); a load reads memory and traps. The SPEC measures its arms over the ten files of §4's census |
 | 8 | Removal of an unused load | RESOLVED: the optimizer may drop it, as it drops an unused `i-bget` (`lib/lowering/upper/optimize.chiral:172`) | `:96`'s property is about the accesses that run; a dropped load reads nothing |
 | 9 | The whole state load, or the word alone (`E244` SPEC:59) | RESOLVED: the word alone. The map from a state's bytes to its lanes, lane `x + 5y` at byte `8(x + 5y)`, is the permutation's and belongs beside `E205`'s `St`, imported by `E206` and `E244` | the map is FIPS202's state convention, FIPS202:17 *"A[x, y, z] = S [w(5y + x) + z]"* as the translation reads it (`docs/translations/keccak-p.md:85`; the 200-byte strings under that map at `:267`), and holds no byte order of its own, and SHA-256 and ChaCha20 have no Keccak state. One statement of it serves both Keccak consumers. `E244`'s SPEC hands this choice to this row (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:59`); `E206`'s SPEC places the byte-to-lane load and read in its own step 1 (`docs/elements/specs/E206-keccak-sponge-SPEC.md:74`, `:143`), and `E205`'s SPEC holds no byte map. Its home is captured as a new roster row (§7, owed to the arc) rather than an `E205` step, since `E205` is `audited` and the map has its own gate. ⚑ *Audit 2026-10-14: this cell cited `keccak-p.md:268`, the bit order within a lane, and left the home as "an `E205` SPEC step or a roster row"* |
@@ -202,8 +202,8 @@ class's fail routine, `E176`'s and unbuilt (`docs/decisions/decision-bounds-trap
 | 14 | `eq` at `Bits` (`records/author-calls.md:739`) | RESOLVED: not needed | the gate compares through `bits->i64` and `=i`. `:739` dissolved 2026-10-14 to (b3), `Bits` keeping `eq` (`docs/decisions/decision-ord-verdict-names.md`, `settled` after its adversarial check, `9571a092`, the author's veto open), so the gate could use `eq` once `E245`'s amended step 3 builds; it does not wait on it |
 
 Every disposition above derives from a ruling, a SPEC'd constraint, a settled
-decision note or a pinned fact cited beside it; decision 5's note keeps the
-author's veto open. ⚑ *Audit 2026-10-14: this paragraph opened "No decision needs
+decision note or a pinned fact cited beside it; the notes decisions 4, 5 and 14
+cite each keep the author's veto open. ⚑ *Audit 2026-10-14: this paragraph opened "No decision needs
 the author."* ⚑ *Revisit 2026-10-14: it excepted decision 5's form as FLAG F1.*
 
 **Named limits.** A word folded on `I64` and entered by `i64->bits` carries
@@ -221,7 +221,7 @@ cells; the cost is unmeasured and no row holds a many-word store.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block (the bundle's arc
   header), so the mint takes the next free number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **Byte order at every load and store of Bits n: load-le, load-be, store-le and store-be at each admitted width, the order in the operation's name.** Four names generated per width in E245's kernel table beside its resolved names ("load-le 64", "store-be 32"); a load takes its width as a literal, (load-le 64 bs off), a store reads it from its operand and yields w/8 fresh bytes; no orderless and no host-order load or store exists, and an extern naming one is refused at load. The load traps when its offset is negative or its word passes the cell's end (records/author-calls.md:96), with no clamp: its guard jumps out of line to the bounds class's one fail routine, E176's, so it ends as a slice past its buffer does, one stderr line naming the operation and the failed bound under the class's status (docs/decisions/decision-bounds-trap-form.md). On x64 the little-endian load is one mov, REX.W + 8B /r at 64 and 8B /r at 32, whose 32-bit write keeps E247's zero-extended form; the big-endian load adds bswap; movbe is not used, since a target declares no CPUID feature. Consumers: E206's byte layer and E244's core at 64 little-endian, E248's SHA-256 at 32 big-endian, ChaCha20 and Poly1305 at 32 little-endian once K57 and K58 move them onto Bits 32. Its code is in lib/typing/ and lib/lowering/, held on the crypto arc as K71 is | primitive | RFC9861:1174, FIPS202 (docs/translations/keccak-sponge.md:271), RFC8439:420, FIPS 180-4 (SHA256EX:18-34); Intel SDM MOV via felixcloutier (X86MOV:71-72, :78-79), BSWAP (X86SDMV1:10417), MOVBE (X86SDMV1:7078); HACL* uints_from_bytes_le and _be (HACLHASHDEFS:293-294) | OURS | records/author-calls.md:626 expansion 3 makes byte order a named, typed operation at every load and store of Bits n; E244 step 1 and E206's byte layer wait on it | SH |`
+  `| E<NN> | **Byte order at every load and store of Bits n: load-le, load-be, store-le and store-be at each admitted width, the order in the operation's name.** Four names generated per width in E245's kernel table beside its resolved names ("load-le 64", "store-be 32"); a load takes its width as a literal, (load-le 64 bs off), a store reads it from its operand and yields w/8 fresh bytes; no orderless and no host-order load or store exists, and an extern naming one is refused at load. The load traps when its offset is negative or its word passes the cell's end (records/author-calls.md:96), with no clamp: its guard jumps out of line to the bounds class's one fail routine, E176's, so it ends as a slice past its buffer does, one stderr line naming the operation and the failed bound under the class's status, as diagnostics/L5 designs it and E176's SPEC fixes it (docs/decisions/decision-bounds-trap-form.md). On x64 the little-endian load is one mov, REX.W + 8B /r at 64 and 8B /r at 32, whose 32-bit write keeps E247's zero-extended form; the big-endian load adds bswap; movbe is not used, since a target declares no CPUID feature. Consumers: E206's byte layer and E244's core at 64 little-endian, E248's SHA-256 at 32 big-endian, ChaCha20 and Poly1305 at 32 little-endian once K57 and K58 move them onto Bits 32. Its code is in lib/typing/ and lib/lowering/, held on the crypto arc as K71 is | primitive | RFC9861:1174, FIPS202 (docs/translations/keccak-sponge.md:271), RFC8439:420, FIPS 180-4 (SHA256EX:18-34); Intel SDM MOV via felixcloutier (X86MOV:71-72, :78-79), BSWAP (X86SDMV1:10417), MOVBE (X86SDMV1:7078); HACL* uints_from_bytes_le and _be (HACLHASHDEFS:293-294) | OURS | records/author-calls.md:626 expansion 3 makes byte order a named, typed operation at every load and store of Bits n; E244 step 1 and E206's byte layer wait on it | SH |`
 - **Ledger row:**
   `| E<NN> | bits-order | design | byte order at every load and store of Bits n: load-le, load-be, store-le, store-be per admitted width in E245's table, the trapping load, mov and mov with bswap on x64, the 32-bit load in the zero-extended form | E245, E247, E248, E176, records/author-calls.md:626, :96, docs/decisions/decision-bounds-trap-form.md, crypto-primitives/K67 | SH |`
 - **Size:** about 210 `lib/` lines over fourteen files, estimated, plus a gate of
@@ -278,14 +278,14 @@ cells; the cost is unmeasured and no row holds a many-word store.
     `"zext 32 64"`, of `w = (load-le 32 b 0)` over bytes `00 00 00 80` is
     2147483648. Mutant **M-SX**, the 32-bit load as `movsxd`: red,
     −2147483648.
-  - **G7, the trap:** `load-le 64` at offset `blen − 7`, at −1 and over a
-    7-byte buffer each ends through the class's fail routine (decision 5): the
-    class's exit status, and one stderr line naming `load-le 64` with the upper
-    bound at `blen − 7` and over 7 bytes, the lower bound at −1; at `blen − 8` it
+  - **G7, the trap:** each of the four loads at each admitted width, at offset `blen − w/8 + 1`, at −1, and at 0 over a
+    buffer of `w/8 − 1` bytes, each ends through the class's fail routine (decision 5): the
+    class's exit status, and one stderr line naming the load, `load-le 64` and the rest, with the upper
+    bound at `blen − w/8 + 1` and over `w/8 − 1` bytes, the lower bound at −1; at `blen − w/8` it
     returns. The status and the line's text are read from `E176`'s SPEC. Each fixture uses its loaded word (decision 8 drops an unused load).
     Mutants: **M-NOGUARD**, the compares removed, the three rows complete, red;
-    **M-OBO**, the upper compare against the length less `w/8 − 1`, red at `blen − 7`;
-    **M-NONEG**, the lower compare removed, red at −1; **M-BOUND**, the two bounds' names swapped at the site, red on the line at both bounds;
+    **M-OBO**, the upper compare against the length less `w/8 − 1`, red at `blen − w/8 + 1` and over `w/8 − 1` bytes, at each load, since each width and order lowers a guard of its own;
+    **M-NONEG**, the lower compare removed, red at −1, the upper compare being signed (decision 6); **M-BOUND**, the two bounds' names swapped at the site, red on the line at both bounds;
     **M-UD2**, `ud2` in place of the jump, red at all three on SIGILL and no line. ⚑ *Revisit 2026-10-14: the rows read "the status and output F1's form gives".*
   - **G8, refusals at load:** `(load 64 bs 0)`, `unknown name load`;
     `(load-le 16 bs 0)`, `jg-bits-width`; `(load-le n bs 0)` with `n` bound,
@@ -300,7 +300,7 @@ cells; the cost is unmeasured and no row holds a many-word store.
     wait on `E247`'s width-32 entry.
 - **Waits on:** `E245` (the table, the conversions' literal width, step 3a),
   `E247` (the `Bits` types lowered, width 32 admitted), `E248` step 4 (the pin
-  reader for the gate), and `E176`'s fail routine for the bounds class, as a commit of its own complete with its gate rows, which can land ahead of the trap commit at `nb-bslice` that `L6`'s audit gates (`docs/decisions/decision-bounds-trap-form.md` §4; `docs/arcs/parts/diagnostics-L5.md:788`). `E176` is `design` with no SPEC, and its SPEC waits on `L5`'s `status: blocked`, held by question 7 alone (`:795`). The order of the builds is the dispatching session's. ⚑ *Revisit 2026-10-14: this named no wait on `E176`.*
+  reader for the gate), and `E176`'s fail routine for the bounds class, as a commit of its own complete with its gate rows, which can land ahead of the trap commit at `nb-bslice` that `L6`'s audit gates (`docs/decisions/decision-bounds-trap-form.md` §4; `docs/arcs/parts/diagnostics-L5.md:788`). `E176` is `design` with no SPEC, and its SPEC waits on `L5`'s `status: blocked`, held by question 7 alone (`:795`). The order of the builds is the dispatching session's. Owed to `E176`'s SPEC, which does not yet exist: the routine and its gate rows planned as a step and commit of their own, and a way for a site outside `nb-bslice` to name its operation and bound; without that step this wait falls back to the trap commit behind `L6`. ⚑ *Revisit 2026-10-14: this named no wait on `E176`.*
 - **Owed elsewhere, none written by this run:**
   - `E244` SPEC: §2's byte-layer row (`:59`) and step 1's wait (`:146`) read
     *"the lane load and read"* from `K67`'s home; under decision 9 the core
@@ -500,3 +500,96 @@ and no ruling, and `sys.chiral:1073-1076` states a code with no line, option
 reaches (§2's trap row, §3, decisions 6 and 12), G7, and §6's catalog row,
 ledger row and wait, then the mint with `python3 tools/pack/pack.py crypto-primitives/K67 --mint`.
 ⚑ *Revisit 2026-10-14: this read "F1 to a `reconcile` run" first.*
+
+## 8. Design re-audit, 2026-10-14
+
+`pipeline-audit` at DESIGN level, bounded to the lines the revisit at
+`8e84c516` changed: decision 5 and what it reaches (§2's trap row, §3,
+decisions 6 and 12, the paragraph after the table), G7, §6's catalog row,
+ledger row and wait, and F1's close. Ground:
+`docs/decisions/decision-bounds-trap-form.md`, `settled` at `ef9661cd`. What
+§7 passed and these edits leave alone was not re-read. **Verdict: PASS.** No
+FLAG. The mint is `python3 tools/pack/pack.py crypto-primitives/K67 --mint`.
+
+**Check 1, citation truth.** Each cited line opened on its claim:
+`records/author-calls.md:97`, *"E: trap"*; `:741`, dissolved to (a);
+`diagnostics-L5.md:756-764`, the line naming `nb-bslice` and the bound and the
+SPEC picking routine and status; `:788`, `L6` before the trap commit; `:795`,
+question 7 alone holding `blocked`; `mach.chiral:173`, `:259`, `:397`
+(`enc-jne`, 6 B), `:399` (`enc-call`), `:461` (`jbe +2; ud2`, 4 B), `:493`,
+`:671`; `sys.chiral:118-122`, `:1073-1076`, `:1171` (both bounds to
+`nb-arena-fail` at −22); GORTPANIC:106, :208, :211-213; FD-137 at
+`records/findings.md:4473`. One cell misread its source. Decision 5 said
+"`ud2` costs 4 B". `ud2` is two bytes, and the 4 B is `jbe +2; ud2`, a bound's
+sequence (`mach.chiral:461`, the note §2). Fixed.
+
+**Check 4, decision discipline.** Decision 5 now says what the note says. The
+ending is the class's routine, `E176`'s, and the load follows it. The line's
+content is `L5`'s design, and the routine, the status and the line's format
+are `E176`'s SPEC's. The note §5 and `diagnostics-L5.md:786-787` give that SPEC
+the message too, and the cell had left the message out. Fixed. The cell now
+also states the line as `L5`'s design, not as a fact of the tree. The naming
+is left among the note's three forms, with its byte counts. The paragraph
+after the table said decision 5's note alone keeps the author's veto open.
+Decisions 4 and 14 rest on `decision-ord-verdict-names.md`, whose veto is
+open too. Fixed. Decision 12 reads the note §4 on secrecy exactly.
+
+**The gate, G7.** The rows read the status and the line's text from `E176`'s
+SPEC (`:285`), so they can be written now. Two defects:
+
+- *The guard's signedness was unstated, and M-NONEG depended on it.* Under an
+  unsigned upper compare, −1 fails the upper bound. Removing the lower compare
+  then changes nothing, so M-NONEG survives every row, and the line at −1
+  names the upper bound. The short-buffer row needs the signed reading anyway,
+  since the length less `w/8` is −1 over 7 bytes. Decision 6 now fixes both
+  compares as signed and gives the reason. M-NONEG cites it.
+- *G7 tested `load-le 64` alone.* Each width and order lowers a guard of its
+  own (decision 6), so an off-by-one at `load-be 32` or `load-be 64` survived
+  every row. G3 at offset 60 of 64 bytes kills a 32-bit guard copied from
+  width 64, but nothing kills the other direction. G7 now runs each load at
+  `blen − w/8 + 1`, at −1 and at 0 over `w/8 − 1` bytes, and returns at
+  `blen − w/8`. M-OBO said "red at `blen − 7`" alone. Over 7 bytes the
+  mutant's bound is 0, so offset 0 returns there too. Now it reads red at both
+  upper rows.
+
+Killing rows, under signed compares: M-NOGUARD, all three rows complete
+(each reads at most one byte outside the payload, inside the cell's header or
+the heap, as P3b measured). M-OBO, both upper rows. M-NONEG, −1. M-BOUND,
+all three, on the line. M-UD2, all three, SIGILL and no line. The lower
+off-by-one and the upper too-strict compare are killed by the positive rows,
+which load each order and width at 0 and at `blen − w/8`: G1 at 192 of 200
+bytes, G3 and G4 at the last word, G5's 64-bit big-endian law over one lane.
+
+**Check 5, mint packet.** The catalog row has seven cells in the order
+`E245` and `E247` take (`docs/elements/catalog.md:676`, `:678`). The ledger
+row has six (`docs/elements/ledger.md:501`, `E248`'s shape). §7 called that
+"seven", counting pipes. Its dependency cell holds E245, E247, E248 and E176,
+all minted (E176 `design`, `ledger.md:318`), and citations beside them, as
+`E245`'s and `E247`'s rows hold (`ledger.md:498`, `:500`). The band is
+`UNASSIGNED` and the arc holds none. `bits-order` is used nowhere else in
+`docs/` or `lib/`. Exactly two lines in the file open `| E<NN>`, the two
+`--mint` reads. The roster row reads `designed`. The catalog row stated the
+line as built fact. It now says `L5` designs the line and `E176`'s SPEC fixes it.
+
+**The wait.** §6 states it as the routine's own commit, complete with its gate
+rows, ahead of the trap commit `L6` gates (`diagnostics-L5.md:788`), behind
+`L5`'s question 7 (`:795`). That is the note §4's reading. Nothing owed that
+commit split to `E176`'s SPEC, and `L5`'s list of what that SPEC needs
+(`:783-791`) holds no such step. So the wait now names it as owed, with
+the fallback: without the step, the load waits on the trap commit behind
+`L6`.
+
+**F1's close** (`:460-467`) reads the note correctly: (a), `:97`'s words
+*"E: trap"*, the line `L5`'s, and `sys.chiral:1073-1076` as option (c).
+
+**Prior art.** FD-137 now pins the bounds failure at Go, Rust, Swift, libc++,
+HACL\* and Jasmin. Part of §7's "bounds rule at a published load is unpinned"
+is discharged: Go and Rust at the routine, HACL\* at DCHACLBS:135. Rust's
+`from_le_bytes` and the byte-order reading stay owed with decision 11.
+
+**Outside this file, for the dispatching session, none written.**
+`records/author-calls.md:741`'s Owed has `E176`'s SPEC fix the line "with the
+operation's name as an argument". The note leaves that among three forms
+(§5). The register row is narrower than its note. §6's owed list still reads
+"a new roster row, its text in §7", and that row exists as
+`crypto-primitives/K73` (`docs/arcs/crypto-primitives-arc.md:1435`).
