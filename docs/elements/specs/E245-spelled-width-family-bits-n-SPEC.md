@@ -4,7 +4,7 @@ slug: spelled-width-family-bits-n
 title: "**The spelled-width family: (Bits n) as one kernel type former over an admitted literal width, 64 built**"
 design: arcs/parts/crypto-primitives-K66.md
 status: audited
-updated: 2026-10-14
+updated: 2026-10-15
 ---
 
 # E245 SPEC: **The spelled-width family: (Bits n) as one kernel type former over an admitted literal width, 64 built**
@@ -20,7 +20,7 @@ updated: 2026-10-14
   Each application is typed at its operands' width, and the def body the
   loader stores carries every such application under a resolved name, the
   operation and its width (`"rotl 64"`), which `E247`'s lowering reads. A
-  width outside the admitted set, a mixed width, an `I64` where `Bits` is
+  width outside the admitted set, a conversion's non-literal target, a mixed width, an `I64` where `Bits` is
   expected and the reverse, an open, impure or out-of-range shift or rotate
   count, an operation applied to fewer operands than it takes, and an extern
   or any other declaration naming a `Bits` operation are each refused at load by a named reason,
@@ -348,11 +348,11 @@ with the sizes and first differing char. Each step's gate rows land in its commi
   `parse.chiral`, and the gate's next 250.
 
 ### Step 4: the conversions and the views' width
-- **Target:** `lib/typing/kernel.chiral`, the `Bits` rule and `bits-resolved`;
-  `lib/typing/diag.chiral`.
+- **Target:** `lib/typing/kernel.chiral`, the `Bits` rule, `bits-resolved`, new `WdR` and `bits-lit-width`;
+  `lib/typing/diag.chiral`, `Judg` and `dg-judg-msg`; `tools/test/arity.sh:548-549` and `:571-572`.
 - **Change:** `(zext t x)`, `(sext t x)` and `(trunc t x)` take an integer
-  literal target `t` and a `Bits` operand at `s`. `t` failing
-  `bits-admitted?` is refused `jg-bits-width`; `zext` and `sext` with
+  literal target `t` and a `Bits` operand at `s`. The target passes `bits-lit-width` before the operand's `infer` (§11): a `t` that `unann-lit` (`kernel.chiral:1440-1441`) reads as no literal is refused `jg-bits-width-arg`, "a Bits width argument is an integer literal" (R22), and a literal `t` failing
+  `bits-admitted?` is refused `jg-bits-width`, both inside the helper, the one literal-width reader `E250`'s load calls; `zext` and `sext` with
   `t <= s`, and `trunc` with `t >= s`, are refused `jg-bits-conv`. The answer
   is `(v-bits t)` and the spine rebuilt as `(t-app (t-prim "<op> <s> <t>") x)`,
   the literal dropped (C5); it is built from the two widths and looks nothing
@@ -361,11 +361,11 @@ with the sizes and first differing char. Each step's gate rows land in its commi
   direction clauses refuse every conversion until C2's edit, decision 6's *"at
   one width every instance is refused or the identity"* (`K66.md:239`). The
   views refuse a width other than 64 `jg-bits-conv` (C8), a clause no row
-  reaches until a second width is admitted (C11). `jg-bits-conv` joins the
-  line; `arity.sh:548-549` moves to 45 and `:571-572` to 46, after step 3b's. ⚑ *Until 2026-10-14 this read 44 and 45, after step 3a's; step 3b (§9) adds an arm before it*
-- **Rows:** R11. **Mutant:** MC.
+  reaches until a second width is admitted (C11). `jg-bits-conv` and `jg-bits-width-arg` join the
+  line; `arity.sh:548-549` moves to 46 and `:571-572` to 47, after step 3b's. ⚑ *Until 2026-10-14 this read 44 and 45, after step 3a's; step 3b (§9) adds an arm before it.* ⚑ *Until 2026-10-15 this read 45 and 46, `jg-bits-conv` the step's one arm, and the step named no refusal for a non-literal target (§11)*
+- **Rows:** R11, R22 (§11). **Mutants:** MC, MT (§11).
 - **Build:** the cycle, `C1 == C2`.
-- **Size:** S, about 30 kernel lines.
+- **Size:** S, about 40 kernel lines and 2 in `diag.chiral`. ⚑ *Until 2026-10-15: about 30 kernel lines, before the helper (§11)*
 
 ### Step 5: the hex and binary literal. Waits on `surface-syntax/SY6`
 - **Target and change:** where `SY6` refuses a radix-prefixed literal at
@@ -406,7 +406,7 @@ and pins its whole red set; an empty red set reads red as a survivor
 (`prog/gate-shamir.chiral:649`). No row uses width 32, so `E247`'s C2 edit moves
 no row of this phase.
 
-**Rows.** R1 to R16 fail as §2's table prints and R17 to R21 as §9's, R15 at the compile's
+**Rows.** R1 to R16 fail as §2's table prints and R17 to R21 as §9's and R22 as §11's, R15 at the compile's
 skip and every other at load. Acceptance rows each compile with exit 0, their
 `Bits` defs uncalled:
 
@@ -440,7 +440,7 @@ A set is pinned on the step that lands its mutant and moves as later steps
 add rows. A measured set that differs from this column is a finding reported
 with both sets, and the column changes only with its reason written beside it.
 Four mutants need a lowering or a second width and are `E247`'s, and so is
-C8's views clause (C11). Step 3a's mutant ML is in §7, with R16 its red set, and step 3b's MN in §9, with R17 to R21.
+C8's views clause (C11). Step 3a's mutant ML is in §7, with R16 its red set, step 3b's MN in §9, with R17 to R21, and step 4's MT in §11, with R22.
 
 - **Baseline:** no `tools/test/bits.sh`; the committed phases end at 45 and 50 (E248,
   `7c3b9a76`), and 46 is uncommitted (`tools/test/run-tests.sh:400-402`).
@@ -488,7 +488,7 @@ C8's views clause (C11). Step 3a's mutant ML is in §7, with R16 its red set, an
   | `K71` decision 2 read against C3's two-width conversion names | `K71.md:345` spells one width (FLAG F4) | `E247`'s SPEC, or a `revisit` of `K71` |
 
 - **Follow-on:** `E247`, whose build follows step 4; `E205` steps 2 to 5 and
-  `E248`, through `E247`.
+  `E248`, through `E247`; `E250`, whose step 1 adds four names per width to `bits-op-class`, `bits-resolved`, C4 and `base-senv` after step 4 builds, so C3's count at 64 reads 22 once `E250` builds, and whose load reads its width through step 4's `bits-lit-width` (`docs/elements/specs/E250-byte-order-at-every-load-SPEC.md` §5).
 - **Related:** [[arcs/crypto-primitives-arc]],
   [[arcs/parts/crypto-primitives-K66]], [[arcs/parts/crypto-primitives-K71]],
   [[definitions/working-discipline]], [[records/author-calls]],
@@ -1156,7 +1156,7 @@ row. No other mutant reads the table at a declaration.
 **Step 4's pins.** Measured at `82301d09`: `tools/test/arity.sh:548-549` read 38
 and `:571-572` read 39, on both lines of each. Step 2 adds one arm, step 3
 three, 3a one, 3b one and step 4 one, so the pins read 39 and 40, 42 and 43, 43
-and 44, 44 and 45, 45 and 46, as the steps say. M7's needle (`:567`) is
+and 44, 44 and 45, 45 and 46, as the steps say (⚑ *2026-10-15, §11: step 4 adds `jg-bits-width-arg` beside `jg-bits-conv`, so its pins read 46 and 47*). M7's needle (`:567`) is
 `lib/typing/diag.chiral:113`, and every new arm goes on the line after
 `(jg-pure-crossing)` (`:111`), so the needle keeps its one match.
 
@@ -1199,3 +1199,83 @@ since `:739` ruled the refusal for the `Bits` set.
 named target and cannot build until `SY6` mints; when it does, a `revisit` of
 step 5 against `SY6`'s SPEC names the targets and a SPEC-level audit of that
 step follows before it builds. Steps 1 to 4 can build in `:214-215`'s order.
+
+## 11. Revisit against `E250`'s SPEC audit F1, 2026-10-15: a conversion's non-literal target refused by name
+
+**Trigger.** `docs/elements/specs/E250-byte-order-at-every-load-SPEC.md` §5, F1,
+settled at that SPEC's audit (§6, marked audited 2026-10-14). Step 4 took *"an
+integer literal target `t`"* (`:353-358`) and named no refusal for any other
+target, and the refusal set (`:169-187`) held no row for it; R6 refuses a
+non-literal width at the type former alone. The owner column names `E245` for
+every conversion row, so the refusal is `E245`'s, and an `E245` built with it
+unnamed would ship a contract `E250` relabels later.
+**Verdict: AMEND.** Step 4's shape stands: the conversion clause, the direction
+clauses, the views' width and the stored name read as audited. It gains one
+helper, one reason, one row, one mutant, and its `arity.sh` pins move by one.
+Steps 1 to 3b and 5 are untouched.
+
+**Measured, 2026-10-15, at `4daef47e`.** `tools/test/arity.sh:548-549` read 38
+on both lines and `:571-572` read 39 on both, as §10 measured at `82301d09`.
+`Judg` holds 38 arms (`lib/typing/diag.chiral:101-113`). Step 2 adds one arm,
+step 3 three, 3a one, 3b one, and step 4 two, `jg-bits-conv` and
+`jg-bits-width-arg`, so the pins read 39 and 40, 42 and 43, 43 and 44, 44 and
+45, then 46 and 47. Both new arms go on the line after `(jg-pure-crossing)`
+(`:111`), so M7's needle at `:113` keeps its one match.
+
+**The helper.** `(data WdR () (wd-ok (w I64)) (wd-err (why Reason)))` beside
+`EscR` (`lib/typing/kernel.chiral:419`), the kernel's form for a result that is
+a value or a refusal. `bits-lit-width (-> Term WdR)` reads its term through
+`unann-lit` (`:1440-1441`): `none` answers
+`(wd-err (r-judged (subj-none) (jg-bits-width-arg)))`; `(some w)` answers
+`(wd-ok w)` when `bits-admitted? w` holds and `jg-bits-width` otherwise. The
+`Bits` rule's conversion clause calls it on the first operand before it infers
+the second, so a non-literal target is refused whatever the operand. It is the
+one reader of a literal width argument in the rule; `E250`'s load calls it for
+its first operand (`E250` SPEC step 1). `dg-judg-msg` prints
+`((jg-bits-width-arg) "a Bits width argument is an integer literal")`.
+
+| # | refused | where | reason, as printed | owner |
+|---|---|---|---|---|
+| R22 | `(def f (-> I64 (Bits 64) (Bits 64)) (lam (n x) (zext n x)))`, a conversion's target a parameter | the `Bits` rule, `bits-lit-width` | `jg-bits-width-arg`, "a Bits width argument is an integer literal" | E245, step 4 |
+
+| # | the edit | aimed row | the red set the gate pins |
+|---|---|---|---|
+| MT | `bits-lit-width` reads a non-literal as width 64 | R22 | R22 |
+
+Under MT, R22 reaches the direction clause at `s = t = 64` and is refused
+`jg-bits-conv`, so its needle is absent. No other row of phase 47 applies a
+conversion to a non-literal target, and R11's targets are literals, so MT's set
+is R22 alone. Every other set holds: MW leaves the non-literal clause in place,
+MC drops clauses that run after it, and no other mutant reads the helper or a
+conversion at a non-literal. MT is the edit `E250`'s M-LIT makes, pinned here at
+the conversion and there at the load.
+
+**Prior art.** The rule is the tree's own: a width is a literal from the
+admitted set (C2), and R6 already refuses any other width at the type former.
+§2's precedents, Jasmin's sized words (FD-49, `records/findings.md:1030`) and
+Cryptol's `[n]` (FD-76, `:3045`), bear on one operation set across widths and
+are not read here for how a width is written. No published fork is chosen. `grep -n -i "non-literal\|literal width\|width argument"
+records/findings.md` finds no row on the question; none is owed.
+
+**Citations.** Every line edited sits where it stood, and this section is
+appended. C1 to C12 at `:154-165` and every line the tree cites here
+(`:18-27`, `:25-27`, `:26`, `:36-40`, `:57`, `:79`, `:156`, `:161`, `:162`,
+`:163`, `:164`, `:185`, `:214-215`, `:223-264`, `:252-261`, `:266`,
+`:267-273`, `:293`, `:353-358`, `:365`, `:370`, `:388-407`, `:420`, `:437`,
+`:450-451`, `:507-519`, `:531-535`, `:546-547`, `:611-738`, `:708-719`,
+`:721`, `:733-735`, `:818-830`, `:870-1060`, `:977-996`, `:1156-1159`) land on
+their lines. `:353-358` and `:365` carry the corrected step 4, its ⚑ at `:365`
+and `:368`, and §10's pin line at `:1159` carries a ⚑. §1 (`:23`), §4 (`:409`,
+`:443`) and §5 (`:491`) were extended in place.
+
+**Re-audit.** A SPEC-level `pipeline-audit` bounded to step 4 as amended and
+this section's R22, MT and pin sequence, before step 4 builds.
+
+**Owed outside this file.** `E250` SPEC: step 1's wait on this revisit
+(`:155-158`) clears once the re-audit passes, and §5's owed line (`:392-401`)
+is discharged, its parenthesis reading this file's `:365` and `:1156-1159` at
+45 and 46, which now read 46 and 47; its §5 link to C3's 22 (`:402-404`) is
+written here at `:491`.
+
+**Next step.** The bounded re-audit above. Steps 1 to 3b can build in
+`:214-215`'s order meanwhile; step 4 builds after it.
