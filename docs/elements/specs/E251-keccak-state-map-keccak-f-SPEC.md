@@ -3,7 +3,7 @@ element: E251
 slug: keccak-state-map-keccak-f
 title: "**The Keccak state map: a Keccak-f[1600] state's 200 bytes and E205's 25 named lanes, lane x + 5y at byte 8(x + 5y), in one module**"
 design: arcs/parts/crypto-primitives-K73.md
-status: draft
+status: audited
 updated: 2026-10-15
 ---
 
