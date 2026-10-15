@@ -1710,3 +1710,17 @@
 - checked:  2026-10-14
 - owner:    E205's step 2 (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:165-174`): ⚑ 2026-10-15, CP-62, the state is specced `KeccakSt`, constructor `keccak-st`; the row closes when step 2 builds as specced. Docs spelling E205's state `St` move by revisit or doc audit (CP-62's owed list). The general question stays at `records/author-calls.md:740` (c).
 - from:     none
+
+### PRB-122 E17's `dead` would drop an unread prim that can end the process
+
+- state:    OPEN
+- author:   unreviewed
+- note:     Found 2026-10-15 by `crypto-primitives/K74`'s design (probes P1, P2).
+- level:    lowering
+- about:    `lib/lowering/upper/optimize.chiral:166-174` (`dead`, `droppable?` at `:170`)
+- claim:    An optimization pass keeps every observable of the program it rewrites.
+- measured: **2026-10-15.** `dead` drops every unread `i-prim` (`optimize.chiral:166-174`), including those that can end the process: `bslice` past the arena ceiling (exit 1) and `bget` at an index of 2^40 (SIGSEGV) today, and `range-guard` (`K74`) and `E250`'s loads once built. The shipping path runs `fold` alone (`lib/lowering/compile-back.chiral:243-247`) and excludes `dead` by measurement (`:222-230`; ledger E17, EN-24), so nothing drops them now: an unread `bget` at 2^40 still exits 139 and an unread `bslice` to 2^40 still exits 1 on the tracked binary. Wiring `dead` as written would change an unread call's observable.
+- evidence: `docs/arcs/parts/crypto-primitives-K74.md` §2, probes P1, P2; `lib/lowering/upper/optimize.chiral:82-84`, `:166-174`; `lib/lowering/compile-back.chiral:222-230`, `:243-247`
+- checked:  2026-10-15
+- owner:    `E17` / EN-24, whose repair keeps any prim that can end through the bounds class's routine.
+- from:     none
