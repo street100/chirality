@@ -4,7 +4,7 @@ slug: byte-order-at-every-load
 title: "**Byte order at every load and store of Bits n: load-le, load-be, store-le and store-be at each admitted width, the order in the …"
 design: arcs/parts/crypto-primitives-K67.md
 status: audited
-updated: 2026-10-14
+updated: 2026-10-15
 ---
 
 # E250 SPEC: **Byte order at every load and store of Bits n: load-le, load-be, store-le and store-be at each admitted width, the order in the …
@@ -355,7 +355,7 @@ differs is a finding reported with both.
 | M-SX | the 32-bit read as `movsxd`, `48 63 44 08 08` | G6's LE row, −2147483648 |
 | M-W32LD | the 32-bit read with REX.W | G4 at the first word, its upper half `07060504` |
 | M-NOGUARD | both compares and jumps removed | G7, all three failing rows complete, and the unread rows exit 7 ⚑ *2026-10-15, PRB-122: the unread rows added to this set and to M-OBO's, M-BOUND's and M-UD2's* |
-| M-OBO | `sub rdx, w/8 − 1` | G7 at `16 − w/8 + 1` and over `w/8 − 1` bytes, at each load, read and unread |
+| M-OBO | `sub rdx, w/8 − 1` | G7 at `16 − w/8 + 1`, read and unread, and over `w/8 − 1` bytes, at each load ⚑ *re-audit 2026-10-15: read "at `16 − w/8 + 1` and over `w/8 − 1` bytes, at each load, read and unread"; the short buffer has no unread row* |
 | M-NONEG | the lower compare and its jump removed | G7 at −1 |
 | M-BOUND | the two labels swapped | G7 at all three and the unread rows, on the line |
 | M-UD2 | each jump replaced by `jge +2; ud2` and `jle +2; ud2` | G7 at all three and the unread rows, SIGILL and no line |
@@ -592,3 +592,73 @@ research, unchanged: the `X86BSWAP` pin and its FD row with the `Jcc` page
 and Vol. 2's ModRM and SIB table, and decision 11's Rust `from_le_bytes`. ⚑ *2026-10-15: pinned, FD-140 (`records/findings.md:4529`; X86SDMV2:11682-11683, X86BSWAP:15, :22, :61-68; X86SDMV2:29413, :29419; ModRM/SIB X86SDMV2:2055, :2059, :2081, :2106) and FD-141 (`:4553`; RUSTU64:1240, :1251, :1262); every byte confirmed.*
 
 **Next.** The `E245` revisit, then `--mark audited` by the dispatching session.
+
+## 7. Re-audit, PRB-122
+
+`pipeline-audit`, SPEC level, 2026-10-15 at `fb941122`, bounded to the
+CP-63 revision: §2's lowered-sites row (`:64`), step 3's mutant list
+(`:275`), G7's unread rows (`:330`), the red sets at `:357-361` and
+`:367`, the residue line at `:390`, and `K67` decision 8
+(`crypto-primitives-K67.md:196`) and G7 (`:285`).
+
+**Verdict.** PASS. `audited` stands. No author-tier FLAG.
+
+**Citations.** Opened on their claims: `compile-back.chiral:222-230`, the
+comment excluding `dead`, and `:243-247`, `opt-tfns` applying `fold`, the
+needle `(fold t)` matching once at `:247`; `optimize.chiral:61-66`,
+`:166-174`, `:170` (`droppable?`'s `i-prim` arm), `:263` (`optimize` is
+`dead (fold fn)`); `crypto-primitives-K74.md:68-69` (P1, P2), `:218`
+(decision 3), `:244` (G7), `:271` (M-DCE); `records/lenses/problems.md:1714`
+(PRB-122, owner `E17` / EN-24); `docs/decisions/decision-bounds-trap-form.md:95`;
+`records/author-calls.md:98`. The pins: LLVMLANGREF:2526, `willreturn`'s
+*"either exhibit undefined behavior or comes back"*; LLVMLANGREF:3802-3804,
+the pointer-aliasing sentence `K67` quotes; GOSPEC:3924-3925, the run-time
+panic for an out-of-range index of a slice; GOSPEC:6244, *"_ = x // evaluate
+x but ignore it"*. Fixed in `K67.md:196`: the bare `:98` read as
+`problems.md`, the last file the row names; it is `records/author-calls.md:98`,
+whose ruling D carries *"a site sheds its check only where the language proves
+the index in range"*.
+
+**M-NOGUARD on the unread rows.** A cell is its 8-byte length then its data,
+and the read is `[rax+rcx+8]` (§2). The unread offset `16 − w/8 + 1` reads one
+byte past the data, and −1 reads the length's top byte. Probed on the tracked
+`bin/chirality-bin` under `CHIRALITY_NO_CACHE=1`, `bget` being the bare
+`movzx` today (`records/author-calls.md:98`), over a 16-byte `bslice` cell:
+index 16 read returns 0, index −1 returns 0, index 15 returns 102, index 16
+unread exits 7, and a 7-byte cell read unread at 7 exits 7; a `str->bytes`
+cell at 16 unread exits 7. The probe files are outside the tree. So the
+unguarded word completes and the unread rows exit 7 as `:357` reads.
+
+**M-DCE, traced.** Above erase a load is `i-prim dst "load-le 64" (bs off)`
+(§2, `:64`). `uses-block` collects the sources of every instruction and the
+return register; the load's `dst` is in neither, so `droppable?`'s `i-prim`
+arm drops it, and `dead-fix` iterates until the length holds. The def then
+returns its constant and exits 7: red, as `:367` reads. A used row's `dst` is
+read, so its load and guard stay. By reading `dead` also drops every unread
+`i-prim` whatever its effect, every unread `i-const`, `i-blen` and `i-bget`,
+and every nullary `i-con`, and keeps `i-call`, `i-bnew` and `i-bput`.
+`gj-write-path` reads `write-fd`'s count and closes by a def, so the record
+path survives by reading. EN-24's nine reds are unattributed, so which other
+rows a fixture's library code turns red is a measurement; the SPEC records
+them beside the set as `dead`'s defect, and the conviction is the unread rows
+exiting 7.
+
+**The proven-in-range clause.** The SPEC states no drop for a proven load.
+`K67` decision 8 named the case without an owner in its disposition; it now
+reads that the proof is `enforcement/N18` to `N22`'s and the drop `E17`'s
+repaired `dead`, and that this element builds neither.
+
+**Red sets.** Re-derived against the unread rows: M-OBO's upper bound passes
+`16 − w/8 + 1`, read or unread; M-BOUND names the lower bound on the unread
+line; M-UD2 ends it on SIGILL; M-NONEG, M-JA, M-LOSTRICT and M-HISTRICT leave
+it green, each correctly absent. Fixed: M-OBO's cell attached "read and
+unread" to the short buffer, which has no unread row.
+
+**Owed outside the write surface.** `crypto-primitives-K74.md:218` still reads
+*"`K67` decision 8 lets the optimizer drop an unused load"*, stale since
+CP-63; `K74`'s own `:342` records the agreement. Research, unchanged: no `FD`
+row reads LLVMLANGREF:2524-2530, :3802-3804 or GOSPEC:3924-3925, :6244 for
+this question (`grep -n -i willreturn records/findings.md`, no line), and
+`encoding/binary`'s `_ = b[7]` is unpinned.
+
+**Next.** No stage owed by this re-audit. `E250` waits as §3 states.
