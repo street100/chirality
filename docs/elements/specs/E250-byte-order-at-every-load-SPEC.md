@@ -414,7 +414,7 @@ differs is a finding reported with both. Each edit names its file, its needle an
     where `E204`'s closed library admits it, outside `native-lib` (§2).
   - `E248` SPEC: a `revisit` after step 3 builds, its load and store moved
     onto `load-be 32` and `store-be 32` (`K67.md:320-331`).
-  - `crypto-primitives/K57`, `K58`: ChaCha20's and Poly1305's word reads and
+  - `crypto-primitives/K57`, `K56` (⚑ 2026-10-15, CP-74: this read `K58`; Poly1305's word reads are K56's): ChaCha20's and Poly1305's word reads and
     writes become `load-le 32` and `store-le 32` when they move onto `Bits 32`.
   - `E206` SPEC step 1 and `E244` SPEC §2: the lane load from this element
     and the state map from `K73` (`K67.md:305-314`).
