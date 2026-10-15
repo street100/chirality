@@ -262,7 +262,7 @@ commit.
   after `op-parse`'s `(none)`, before the `"bget"` test; `lowerable-prim?`;
   `emit-core`'s three matches; `Mach` field `(bld (-> I64 I64 I64 BitsW BitsEnd (List Asm)))`,
   appended after `bwr`, or after `rgd` if `E252` step 2 lands between this element's steps 2 and 3, a binder on each accessor, 38 reading 39, or 39 reading 40 with `rgd`; `mach-bld`; `x64`: `x-ld-rdx-cell`, `x-sub-rdx-imm8`, `x-cmp-rcx-rdx` (unless `E252` step 2 wrote it), `x-ld64-idx`, `x-ld32-idx` (§2's table), `bld-bnd`, `bld-chk`, `bld-rd`, `x-bld`,
-  the label names per §2's naming form, `"bld"` in
+  the label helper, which takes an operation's printed name and a bound and answers the label in `E176`'s form, shared with `E252` step 2 (unless it wrote it), and the label names per §2's naming form ⚑ *re-audit 2026-10-15: `E252` SPEC §2 and step 2 share the helper with this step, and this step did not name it*, `"bld"` in
   `x64-clobbers`' `clb-rdx-rcx` disjunction (`mach.chiral:1455-1458`); under
   form (ii), the sixteen stubs in `x-fin`; the listing entry.
 - **Change:** `erase-prim` reads a `bm-load` from `bits-mem-parse` over two
@@ -334,20 +334,20 @@ status and the line a failing load ends with are read from `E176`'s SPEC.
 
 **Mutants**, each a one-edit compiler. The red set is the rows' reading;
 each is measured on the step that lands it and pinned there, and a set that
-differs is a finding reported with both. Each edit names its file, its needle and its replacement; every needle sits on one line of the §3 layout and matches once in its file, each in the guard holding its encoder name, its `cc` and its label, so none matches the division guard's `x-test-rcx` (`x64/mach.chiral:257`, `:287`) or `E252`'s `rgd-chk`, and every replacement leaves the form balanced. ⚑ *2026-10-15, `E252` SPEC §6: the edits named no needle, and M-GEN, M-NOGUARD, M-NONEG, M-BOUND, M-UD2, M-BE64 and M-BSW32AT64 each spanned two lines or two defs; no red set moved*
+differs is a finding reported with both. Each edit names its file, its needle and its replacement; every needle sits on one line of the §3 layout and matches once in its file, and the replacement is the needle's span with the change the cell names. Each compare's needle in the guard holds its encoder name, its `cc` and its label binder, `lo` or `hi`, which `bld-chk` alone binds (`E252`'s labels are its `pos`, `len` and `end`), and M-OBO's holds `x-sub-rdx-imm8`, so none matches the division guard's `x-test-rcx` (`x64/mach.chiral:257`, `:287`) or `E252`'s `rgd-chk`, and every replacement leaves the form balanced. ⚑ *2026-10-15, `E252` SPEC §6: the edits named no needle, and M-GEN, M-NOGUARD, M-NONEG, M-BOUND, M-UD2, M-BE64 and M-BSW32AT64 each spanned two lines or two defs; no red set moved* ⚑ *re-audit 2026-10-15: read "each in the guard holding its encoder name, its `cc` and its label", which M-OBO's needle does not; the replacement rule and the binders are stated*
 
 | # | the edit | red at |
 |---|---|---|
 | M-GEN | the four names left out of `bits-op-class`: `lib/typing/kernel.chiral`, the table's memory line (step 1), the span from `load-le` through `store-be`'s class, each name given a prefix no program writes. `bits-resolved` is left as it is, since a resolved name has no source spelling (`E245` C5) and no G8 row reaches one; `E245`'s MD1 has this form ⚑ *2026-10-15: read "left out of `bits-op-class` and `bits-resolved`", two edits* | every G8 row naming one of the four: the extern and def rows load, and the rest, the acceptance row among them, fail at load on `infer-prim`'s *"unknown prim"* (`lib/typing/kernel.chiral:858`, `lib/typing/diag.chiral:415`), `base-senv` still holding the names; the two orderless rows stay green; once later steps land, every run row |
 | M-LIT | `E245`'s `bits-lit-width` reads a non-literal as 64: `lib/typing/kernel.chiral`, the helper's line answering `jg-bits-width-arg`, the reason's one site in the kernel, its answer made the width 64 | G8's non-literal load row; the conversion's row is `E245`'s, pinned in phase 47 under its own mutant |
 | M-SREV | `store-le 64` with `bswap rcx`: `x64/mach.chiral`, `bwr-wr`'s 64 line, from `end-le` through `x-st64-cell`, the encoder made `(bcat (x-bswap-q 1) x-st64-cell)` | G2 at lane 0; G5's 64 LE round trip; the 64 store law |
-| M-SBE32 | `store-be 32` without `bswap ecx`: `bwr-wr`'s 32 line, from `end-be` through `x-st32-cell`, `(x-bswap-d 1)` dropped | G3's store at W[0]; G5's 32 BE round trip; the 32 store law |
-| M-SBE64 | `store-be 64`'s `bswap` emits nothing: `bwr-wr`'s 64 line, from `end-be` through `x-st64-cell`, `(x-bswap-q 1)` dropped | G5's 64 store law; from step 3, G5's 64 BE round trips |
+| M-SBE32 | `store-be 32` without `bswap ecx`: `bwr-wr`'s 32 line, the span `(bcat (x-bswap-d 1) x-st32-cell)`, made `x-st32-cell` ⚑ *re-audit 2026-10-15: read "from `end-be` through `x-st32-cell`, `(x-bswap-d 1)` dropped", which ends inside the `bcat` and leaves `(bcat x-st32-cell)`, one argument to a binary extern (`lib/prelude/prelude.chiral:99`), a mutant that does not type* | G3's store at W[0]; G5's 32 BE round trip; the 32 store law |
+| M-SBE64 | `store-be 64`'s `bswap` emits nothing: `bwr-wr`'s 64 line, the span `(bcat (x-bswap-q 1) x-st64-cell)`, made `x-st64-cell` ⚑ *re-audit 2026-10-15: M-SBE32's defect* | G5's 64 store law; from step 3, G5's 64 BE round trips |
 | M-SBSW32AT64 | `store-be 64`'s `bswap` without REX.W: the same needle, `x-bswap-q` made `x-bswap-d` | G5's 64 store law; from step 3, G5's 64 BE round trips, the upper half zeroed |
 | M-SLEN | the store's length 8 at every width: `lib/lowering/tal/erase.chiral`, the store arm's line, from `(n-const dst` through its `w/8` count, the count made 8; `:190-191`'s `(n-const dst val)` do not match it | G3's and G4's store halves, on length; G5's 32 store law, the two 8-byte cells unequal reversed; from step 3, G5's 32-bit store over load |
 | M-SSIG | the store's signature takes `(tt-i64)`: `lib/lowering/compile-back.chiral`, the store signature's line, from `bm-store` through its argument `(tt-bits w)`, made `(tt-i64)` | G10 |
 | M-REV | `load-le 64` with `bswap rax`: `x64/mach.chiral`, `bld-rd`'s 64 line, from `end-le` through `x-ld64-idx`, the encoder made `(bcat x-ld64-idx (x-bswap-q 0))` | G1 at lane 0, `E7DDE140798F25F1` read for `F1258F7940E1DDE7`; G5's 64 LE round trip and load law |
-| M-BE32 | `load-be 32` without `bswap eax`: `bld-rd`'s 32 line, from `end-be` through `(x-bswap-d 0)`, the swap dropped | G3 at W[0], `0x80636261` read for `0x61626380`; G5 |
+| M-BE32 | `load-be 32` without `bswap eax`: `bld-rd`'s 32 line, the span `(bcat x-ld32-idx (x-bswap-d 0))`, made `x-ld32-idx` ⚑ *re-audit 2026-10-15: read "from `end-be` through `(x-bswap-d 0)`, the swap dropped", M-SBE32's defect* | G3 at W[0], `0x80636261` read for `0x61626380`; G5 |
 | M-REV32 | `load-le 32` with `bswap eax`: `bld-rd`'s 32 line, from `end-le` through `x-ld32-idx`, the encoder made `(bcat x-ld32-idx (x-bswap-d 0))` | G4 at the first word; G5; G6's LE row |
 | M-BE64 | the 64-bit `bswap` emits nothing at both halves: `x-bswap-q`'s line, from its name through its bytes, the bytes made the empty `(bslice (b4 0) 0 0)`; the load and the store read the one def (§2) | G5's two 64 laws; the round trip stays green |
 | M-BSW32AT64 | the 64-bit `bswap` without REX.W at both halves: the same needle, the bytes made `x-bswap-d`'s, `0F C8+r` | G5's two 64 laws, and its 64 BE round trips, the upper half lost |
@@ -660,5 +660,81 @@ CP-63; `K74`'s own `:342` records the agreement. Research, unchanged: no `FD`
 row reads LLVMLANGREF:2524-2530, :3802-3804 or GOSPEC:3924-3925, :6244 for
 this question (`grep -n -i willreturn records/findings.md`, no line), and
 `encoding/binary`'s `_ = b[7]` is unpinned.
+
+**Next.** No stage owed by this re-audit. `E250` waits as §3 states.
+
+## 8. Re-audit, CP-69
+
+`pipeline-audit`, SPEC level, 2026-10-15 at `7711e204`, bounded to the
+CP-69 revision (`records/crypto-primitives.md:625`): §2 `:114-117`; §3 `:186`,
+`:213`, `:237`, `:250`, `:264`, `:271`; §4 `:301`, `:337` and the needle cells
+of `:341-367`. Red sets were not re-derived.
+
+**Verdict.** PASS. `audited` stands. No author-tier FLAG.
+
+**The needles, counted.** The stated layout was written out in scratch and
+appended to copies of the live `lib/lowering/x64/mach.chiral`,
+`compile-back.chiral`, `tal/erase.chiral` and `typing/kernel.chiral`: §3's
+`x-bswap-q`, `x-bswap-d`, `x-st64-cell`, `x-st32-cell`, `bwr-wr`, `x-bwr`
+(step 2); `x-ld-rdx-cell`, `x-sub-rdx-imm8`, `x-cmp-rcx-rdx`, `x-ld64-idx`,
+`x-ld32-idx`, a label helper, `bld-bnd`, `bld-chk`, `bld-rd`, `x-bld` and the
+`"bld"` key (step 3); the two memory signatures, the store arm, the memory
+line of `bits-op-class` and `E245`'s `bits-lit-width` (§11). Three x64 files
+were counted: after step 2, after step 3, and after step 3 with `E252`'s
+encoders and `rgd-chk` on its three lines, once with its own `a-rel` jumps and
+once over `bld-bnd`. Each needle was counted by `grep -cF` and applied by
+`tools/test/gate-judge.sh:46-51`'s `awk`, and the parentheses of the file
+compared before and after. Every needle matches once in every file that holds
+its step, the division guard's `x-test-rcx` (`:257`, `:287`) included, and
+every replacement leaves the file balanced. `E252`'s `rgd-chk` binds its own labels, never `lo`
+or `hi`, so no `E252` line holds `x-test-rcx 140 lo` or
+`x-cmp-rcx-rdx 143 hi`. M-DCE's `(fold t)` matches once in the live
+`compile-back.chiral` (`:247`).
+
+**Fixed.** M-SBE32, M-SBE64 and M-BE32 named a span ending inside the `bcat`
+that holds the swap, then dropped the swap, which leaves `(bcat x)`, one
+argument to `bcat : (-> Bytes Bytes Bytes)` (`lib/prelude/prelude.chiral:99`).
+The mutant compiler would not type, and no row would read it. Each needle is
+now the `bcat` form whole, replaced by the bare encoder. M-SBSW32AT64 and
+M-BSW64AT32 read those needles and keep the swap, so their replacements type.
+Step 3's target now names the label helper, shared with `E252` step 2 and
+written by whichever lands first, as `E252` states (§2, step 2) and this file
+did not. `:337` said each guard needle holds a `cc` and a label, and M-OBO's
+holds neither. It now states the replacement rule, the binders `lo` and `hi`,
+and M-OBO's encoder name.
+
+**The condition codes.** `bld-chk`'s second line passes 140 and 143 to
+`e-jcc`, the second opcode byte as `x-fjc`'s `fjc-cc` passes it
+(`x64/mach.chiral:1201-1225`). 140 is `8C`, X86SDMV2:29419 "0F 8C cd
+JL rel32", and 143 is `8F`, X86SDMV2:29413 "0F 8F cd JG rel32", FD-140 §2.
+The mutants decode as their cells say: M-LOSTRICT's 142 is `8E`, JLE at
+X86SDMV2:29422; M-JA's 135 is `87`, JA at :29386; M-HISTRICT's 141 is `8D`, JGE
+at :29416. M-UD2's `7D 02` and `7E 02` are `jge` and `jle` rel8 ahead of
+`0F 0B`, in `x-trap-if-zero`'s form (`:259`).
+
+**The accessor counts.** `Mach` holds 37 fields, the last `gbnw`
+(`lib/lowering/mach/mach.chiral:62`), and 37 one-line accessors of 37
+binders. With `E250` first, step 2's `bwr` makes 38 and step 3's `bld` 39. With
+`E252` step 2 first, 39 and 40. With `E252` step 2 between steps 2 and 3, `bwr`
+makes 38 and `bld` after `rgd` 40. `:237` and `:264` say each, and `E252`'s
+38, 39 or 40 (`E252` SPEC §2) agrees.
+
+**The encoders and the shared names.** §2's bytes agree with FD-140's table
+and with `E252`'s `48 39 D1` for `x-cmp-rcx-rdx`. `x-cmp-rcx-rdx` and the label
+helper are the two shared names. Every other helper (`x-bswap-q`, `x-bswap-d`,
+`bld-bnd`, `bld-chk`, `bld-rd`, `bwr-wr`) is this element's, and `E252` names
+none of them.
+
+**Citations.** Opened on their claims: `gate-judge.sh:46-51`;
+`judge.sh:35-39`, `judge_blob` reading `JB_LIB`; `x64/mach.chiral:87`, `:107`,
+`:257`, `:259`, `:287`, `:1415`, `:1455-1458`; `mach.chiral:62`;
+`erase.chiral:163-166`, `:190-191`, `:218-232`; `compile-back.chiral:16`,
+`:243-247`; `optimize.chiral:263`; `kernel.chiral:858`; `diag.chiral:415`;
+`prelude.chiral:99`; X86SDMV2:29386, :29413, :29416, :29419, :29422; and the
+`E252` SPEC lines this file names.
+
+**Owed outside the write surface.** `E252` SPEC `:460-462` still reads
+"`E250` steps 2 and 3 say 'after `gbnw`' and '37 accessors'", which this
+file's `:237` and `:264` no longer say.
 
 **Next.** No stage owed by this re-audit. `E250` waits as §3 states.
