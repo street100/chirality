@@ -397,7 +397,7 @@ differs is a finding reported with both.
     reason `jg-bits-width-arg`, printed "a Bits width argument is an integer
     literal", a row (`(zext n x)`, `n` a parameter) with its mutant, and the
     step 4 pins at `tools/test/arity.sh:548-549` and `:571-572` reading 46 and
-    47 (`E245 SPEC:365` and `:1156-1159` now read 45 and 46). Nothing else in
+    47 (`E245 SPEC:365` and `:1156-1159` read 46 and 47 since CP-61; ⚑ this read "now read 45 and 46"). Nothing else in
     `E245` moves.
   - `E245` SPEC §5: a link. After step 4 this element's step 1 adds four
     names per width to `bits-op-class`, `bits-resolved`, C4 and `base-senv`,
