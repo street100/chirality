@@ -3,7 +3,7 @@ element: E254
 slug: poly1305-held-requirement-3-by
 title: **Poly1305 held to requirement 3 by vectors and laws, with no second form, its byte reads load-le 32 and its tag words store-le 32, each …
 design: arcs/parts/crypto-primitives-K56.md
-status: draft
+status: audited
 updated: 2026-10-15
 ---
 
