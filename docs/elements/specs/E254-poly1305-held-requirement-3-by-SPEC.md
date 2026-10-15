@@ -44,9 +44,9 @@ copy). Bare `:N` cites in this file are into `lib/crypto/poly1305.chiral`.
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | the gate's form | E205 §4's native judge on E208's floor (`K56.md:207-209`) | phase 42 is the built instance: a front end that builds a fixture over `lib/` and one over a scratch `lib/` per mutant, refusing a needle that does not match once, and a judge run last that pins each mutant's whole red set (`tools/test/shamir.sh:40-84`; `prog/gate-shamir.chiral:22-53`) | agrees |
-| the mutant edit | each mutant one edit on one line, its needle matching once (`tools/test/gate-judge.sh:46-51`) | 21 of the 24 are. p1 drops the clamp from four words on four lines (`:65-68`). p8 reweights ten folds over `:87-94` and `:102`; p8b adds `:119` and `:125`. The design's harness wrote p8's ten as one replace-all (`k56-revisit/mut.sh`, `ALL:`). Each of the ten is a distinct needle matching once, measured by `grep -cF` at `ef59df9a`, so the three become chains of needle-once edits on one scratch copy: 4, 11 and 13 edits | constrains |
-| the rows read in place | `K24`'s reader, now `E248`'s `pin-open`, step 4 (`K56.md:137`, `:383`) | `pin-text` is built (step 1, `7c3b9a76`). Its hexdump reader reads A.3 #1 to #4 (`RFC8439:1990-2153`). Its colon reader reads §2.5.2's tag (`:973`) and the key's two halves (`:916` r, `:912` s), each one line. The key material at `:908-909` breaks a byte across the line end (`01:0` then `3:80`), so the halves are read in its place. A.3 #5 to #11 (`:2159-2274`) are bare spaced rows: no offset column, which `pt-dump-go` refuses (`lib/evidence/pin-text.chiral:308-310`), and many words, of which `pin-colon` reads the last (`:326-330`). No reader of the six parses them. `testing-floors.md:361-364` clause 3 has a `pv-fixed` anchor carry its real digest, and a judge that reads a pin waits on `E248` (`docs/arcs/parts/crypto-primitives-K24.md:426`) | constrains: a seventh step-1 reader, `pin-rows`, lands with its consumer (`docs/decisions/decision-primitive-with-consumer.md`), and the RFC rows wait on `pin-open` |
-| how the fixture takes a row | not stated | `gj-run` passes no argument and inherits the judge's stdin, already read (`lib/evidence/gate-judge.chiral:135-137`). `gj-run-argv` under `/bin/sh -c 'exec "$0" <"$1"'` hands a child a file as stdin (`prog/gate-linear-record.chiral:80`), and `gj-write-path` writes it (`gate-judge.chiral:374-375`) | constrains: the judge writes each row's input file from the pin and runs the fixture once per row |
+| the mutant edit | each mutant one edit on one line, its needle matching once (`tools/test/gate-judge.sh:46-51`) | 21 of the 24 are. p1 drops the clamp from four words on four lines (`:65-68`). p8 reweights ten folds over `:87-94` and `:102`; p8b adds `:119` and `:125`. The design's harness wrote p8's ten as one replace-all (`k56-revisit/mut.sh`, `ALL:`). Each of the ten is a distinct needle matching once, measured by `grep -cF` at `ef59df9a`, so the three become chains of needle-once edits on one scratch copy: 4, 11 and 13 edits | constrains. ⚑ *Audit 2026-10-15: `E250` and `E252` reach one edit per mutant by laying out new code (`E250 SPEC:137`, `E252 SPEC:471-476`). This module is live and step 1 changes no kernel line, so p1, p8 and p8b cannot be one edit without a kernel edit. The chain is `edit` called once per link, each link refused unless its needle matches once and the file changes (`gate-judge.sh:46-51`); a refused link hands in the base source whole (§3). The 26 needles of steps 1 and 2 written in today's spelling (p1's four in `band`) each count 1 by `grep -cF` on the live module; p2 to p4 are written suffixed and read once `E245` step 2b lands. The ten fold needles are distinct, two on each of `:87`, `:88`, `:90` and `:92`, which `edit`'s first-occurrence `awk` meets one needle at a time* |
+| the rows read in place | `K24`'s reader, now `E248`'s `pin-open`, step 4 (`K56.md:137`, `:383`) | `pin-text` is built (step 1, `7c3b9a76`). Its hexdump reader reads A.3 #1 to #4 (`RFC8439:1990-2153`). Its colon reader reads §2.5.2's tag (`:973`) and the key's two halves (`:916` r, `:912` s), each one line. The key material at `:908-909` breaks a byte across the line end (`01:0` then `3:80`), so the halves are read in its place. A.3 #5 to #11 (`:2159-2274`) are bare spaced rows: no offset column, which `pt-dump-go` refuses (`lib/evidence/pin-text.chiral:308-310`), and many words, of which `pin-colon` reads the last (`:326-330`). No reader of the seven parses them. `testing-floors.md:361-364` clause 3 has a `pv-fixed` anchor carry its real digest, and a judge that reads a pin waits on `E248` (`docs/arcs/parts/crypto-primitives-K24.md:426`) | constrains: an eighth reader, `pin-rows`, lands with its consumer (`docs/decisions/decision-primitive-with-consumer.md`), and the RFC rows wait on `pin-open`. ⚑ *Audit 2026-10-15: read "no reader of the six" and "a seventh step-1 reader"; step 1 built seven, `pin-rho` to `pin-escapes` (`lib/evidence/pin-text.chiral:22-30`, `7c3b9a76`). The reader is this element's to write: `E248` builds no format a consumer's pin alone needs (`E248 SPEC:37`) and leaves E220's three to E220 (`:285-286`). It writes `E248`'s module after `E248` step 4, `E248`'s last, so one writer holds the file at a time* |
+| how the fixture takes a row | not stated | `gj-run` passes no argument and inherits the judge's stdin, already read (`lib/evidence/gate-judge.chiral:135-137`). `gj-run-argv` under `/bin/sh -c 'exec "$0" <"$1"'` hands a child a file as stdin (`prog/gate-linear-record.chiral:80`), and `gj-write-path` writes it (`gate-judge.chiral:374-375`) | constrains: the judge writes each row's input file from the pin and runs the fixture once per row. ⚑ *Audit 2026-10-15: the precedent's script is `exec "$0" <"$1" >/dev/null`; this judge reads the fixture's stdout, so its script drops `>/dev/null`* |
 | the laws' samples | the limb-maximum samples leave (`K56.md:490-491`) | §7's four samples were `sx`, `sy` (every limb at 2^26 − 1), `sz` and `sw` (`k56-revisit/gen.sh`). This run dropped `sy`, read commutativity over (`sx`,`sz`), (`sz`,`sw`), (`sx`,`sw`), (`sw`,`sx`) and associativity over (`sx`,`sz`,`sw`), (`sw`,`sx`,`sz`), and re-ran all 29 edits of `mut.sh` on the live module (scratch `e254-spec/meas`, control green): every red set equals §7's (`K56.md:429-455`) | agrees, measured |
 | the reach into the kernel | the fixture calls `poly1305-mac`, `f-mul`, `f-final` and the `f5` constructor (Q19, `K56.md:507`) | every def and constructor leaves its module today (`lib/module/loader.chiral:198-212`, GAP-28) | agrees until `enforcement/N54` keeps them; then `E246`'s build or `N54` keeps this gate's reach (§5) |
 | `pl-le32`, `(-> Bytes I64 I64)` | `(bits->i64 (zext 64 (load-le 32 bs off)))` (`K56.md:529-534`) | `load-le 32` is `(-> Bytes I64 (Bits 32))` (`docs/elements/specs/E250-byte-order-at-every-load-SPEC.md:186-189`); `zext` takes a literal target above its source (`E245 SPEC:353-362`); the views apply at 64 alone (C8, `:363-364`) | agrees |
@@ -58,7 +58,7 @@ copy). Bare `:N` cites in this file are into `lib/crypto/poly1305.chiral`.
 | the shared files | not stated | `E253` §2 R1: retyping ChaCha20's entries breaks the AEAD's three calls in `poly1305.chiral` (`:209-210`, `:217-225`, `:245-259`), which are `K58`'s, landing after `E253` and `E246` (`docs/arcs/parts/crypto-primitives-K57.md:264`). This element's edits sit at `:3-9`, `:63-69`, `:135-161` and `:164-179`, and no step here assumes those sites move. `M32` stays in `chacha.chiral` (`K57.md:386-387`). `E253` step 2 also edits `crypto.sh`, at slice 1's lines (`:26-33`, `:94-138`, `:248-311`), apart from step 2's here | constrains: one writer at a time on `poly1305.chiral` and on `crypto.sh`. This gate builds only while `poly1305.chiral` compiles, so an `E253` retype landing before `K58`'s edit reddens phases 31 and 55 alike; R1's revisit settles it, outside this element |
 
 - **Constraints carried into §3:** the chained edits for p1, p8 and p8b; `pin-rows` in step 2; one fixture run per row through a stdin file; the three-sample laws; the blob check in place of generations; q11's needle under the rename; G3 and M2 retired at step 2; one writer on `poly1305.chiral` and on `crypto.sh`; no step on the AEAD's call sites.
-- **Refusals:** none.
+- **Refusals:** Q5's *"G3 stays in both until `N39` lands"* (`K56.md:294`), refused under `K16`'s one-gate rule (the phase 31 row above). ⚑ *Audit 2026-10-15: read "none". A settled design call that a SPEC overrides is a refusal; Q5's re-reading is a `revisit` of `K56` against that rule, owed (§5), and step 2's `crypto.sh` edit waits on it (§3).*
 - **Prior art.**
   - The method is `docs/decisions/decision-chacha20-second-form.md`'s: libsodium and Wycheproof test by fixed expected outputs and keep no second reference (`:162-172`). HACL\*'s second form earns its place by an equivalence proof, a tier this tree lacks (`:173-177`, FD-49, `records/findings.md:1074`).
   - The read in place is libsodium's: `LOAD32_LE(m + k)` over full blocks, a short block copied into a zeroed buffer first (`SODIUMCHACHA20REF:113-120`, `:165-180`). Bernstein's reference walks the message in place (`POLY1305AES:224-229`). The order is named at every conversion as in HACL\* (FD-141, `records/findings.md:4553`).
@@ -82,11 +82,12 @@ copy). Bare `:N` cites in this file are into `lib/crypto/poly1305.chiral`.
 - Each mutant's fixture blob is `judge_blob` over the mutant's scratch `lib/` as `JB_LIB` (`tools/test/judge.sh:35-39`), compiled by `$CC`.
 - Each edit is `gate-judge.sh`'s `edit`, refused unless its needle matches once and the file changed.
 - A refused edit hands in the base source as the mutant's, which the judge reads red (`shamir.sh:66-83`).
+- A chained mutant (p1, p8, p8b) applies its links in the order its row lists them, on one scratch copy. Any refused link hands in the base source whole, never a partly edited copy.
 
 ### Step 1: the law gate. Waits on nothing
 - **Target:** the three new files; `tools/test/run-tests.sh`, the line
   `run_phase 55 "Poly1305's vectors, laws and mutants (E254)"   poly1305.sh`
-  after the highest phase line present (`run_phase 50`, `:402`, at `ef59df9a`).
+  after the highest phase line present (`run_phase 50`, `:401`, at `ef59df9a`; ⚑ *audit 2026-10-15: read `:402`*).
   The registration witness reads the line (`run-tests.sh:404-440`), as E248
   step 1 landed with no table row (`7c3b9a76`).
 - **Change:**
@@ -143,7 +144,7 @@ copy). Bare `:N` cites in this file are into `lib/crypto/poly1305.chiral`.
   - `lib/evidence/pin-text.chiral`: `pin-rows (-> PinLines I64 I64 PinBytesR)`, after `pin-colon`.
   - `prog/gate-pin.chiral` and `tools/test/pin.sh`: its row and mutant, in phase 50's step-1 form (`E248 SPEC:116-126`).
   - The three files of step 1.
-  - `tools/test/crypto.sh`: G3 and M2, after `E253` step 2's edit to the same file or before it, never beside it.
+  - `tools/test/crypto.sh`: G3 and M2, after `E253` step 2's edit to the same file or before it, never beside it, and after the `K56` Q5 revisit (§5). If the revisit holds Q5, G3 and M2 stay, step 2 touches no `crypto.sh` line, and phase 31's expected rows after step 2 are today's.
 - **Change:**
   - **`pin-rows`** reads a span of bare spaced rows, `   02 00 … 00`. Each trimmed line is up to sixteen pairs at stride 3 apart by spaces, through `pt-strided` at start 0, as `pt-dump-go` reads its own after the offset. A line with no pair is `pw-width`, and a span with none `pw-none`, the arms `pin-dump` returns.
   - **The judge** opens `RFC8439` by `pin-open` with the `.meta`'s `sha256` line (`25bef70f…324c`, `.planning/sources/RFC8439.meta:5`). It reads each row's key, message and tag, writes `mac <label> <key hex> <message hex>` to a stdin file, and runs the fixture once per row. Each expected tag is `pin-expect` under `pin-prov`, rank 2.
@@ -151,9 +152,11 @@ copy). Bare `:N` cites in this file are into `lib/crypto/poly1305.chiral`.
   - **The front end** hands in `rfc` and `rfc-meta`, the pin lines as `rfc-line <label> <part> <lo> <hi>`, and step 2's nine mutants. Step 1's fourteen run against the twelve rows as well.
   - **`crypto.sh`** drops G3 and M2 in the same commit:
     - their header lines (`:43-44`, `:50-53`);
-    - the slice-2 fixture's `t252` line and the defs only it reads (`:212`);
-    - §2.5.2's transcribed vector and `WANT252` (`:319-335`);
-    - G3's row (`:351-357`) and M2's block (`:368-398`).
+    - the slice-2 fixture's `t252` line and the defs only it reads (`:212`), with one closing paren of its `let` chain;
+    - §2.5.2's transcribed vector (`:319-320`) and `WANT252` (`:335`);
+    - G3's capture (`:351`), its row (`:356-357`) and M2's block (`:368-398`).
+
+    ⚑ *Audit 2026-10-15: read `:319-335` and `:351-357`, spans that hold §2.8.2's `V282CT`, `V282TAG` and `WANT282` (`:322-333`, `:336`) and G4 to G6's captures (`:352-354`), which stay.*
 
     It keeps G4 to G6 and their vectors. The `run_phase 31` line keeps its number, and its title names the AEAD alone, after `E253` step 2's rename to Poly1305 and the AEAD (`E253 SPEC` step 2).
 - **Rows**, every tag compared on all 16 bytes, the reader named per part:
@@ -190,7 +193,7 @@ copy). Bare `:N` cites in this file are into `lib/crypto/poly1305.chiral`.
     | p4 | `(x3 (+ (+ w3 (unpack-u32 key 28)) (shri x2 32)))` to `(x3 (+ w3 (unpack-u32 key 28)))` | V0 V4 V6 |
     | p10 | `16777216)) r)` to `0)) r)` | V0 V3 V4 V5 V7 V8 V10 V11 |
     | p11 | `(bcat (pl-b1 1) (pl-zeros` to `(bcat (pl-b1 0) (pl-zeros` | V0 V3 V4 |
-    | p12 | `poly1305-mac`'s body cut to `(bslice … 0 8)` | V0 to V11 |
+    | p12 | `(pl-tag (f-final (pl-loop (f5 0 0 0 0 0) (clamp-r key) msg 0)) key)))` to `(bslice (pl-tag (f-final (pl-loop (f5 0 0 0 0 0) (clamp-r key) msg 0)) key) 0 8)))` (`:185`; ⚑ *audit 2026-10-15: the row named no needle*) | V0 to V11 |
     | r1 | `(unpack-u32 blk 12)` to `(unpack-u32 blk 8)` | V0 V3 V4 V10 V11 |
     | r4 | `(f-block (bslice msg base (+ base 16))` to `(f-block (bslice msg (+ base 4) (+ base 20))` | V0 V3 to V11 |
 
@@ -251,13 +254,26 @@ copy). Bare `:N` cites in this file are into `lib/crypto/poly1305.chiral`.
 > [[working-discipline]]: build-new, test, promote, generations from the same
 > blob until two consecutive agree, a non-empty check before every `cmp`, a stop
 > at `C4`. A comment-only edit counts.
+>
+> ⚑ *Audit 2026-10-15: the rule's generations run "when the compiler's own
+> sources changed" (`docs/definitions/working-discipline.md:23`). This element's
+> `lib/` and `prog/` files sit outside `prog/compiler.prog`'s import closure,
+> re-walked from `lowering/compile-all` at `db7619ed` with no module under
+> `crypto/` or `evidence/`, so each step reads the rule as §2 states it: the
+> blob `cmp`, each side non-empty, and the suite on the promoted binary, the
+> form `E208` took (`E208 SPEC:956`). A step that finds the closure changed
+> owes the full rule.*
 
 ## 4. Conformance gate
 
 - **Baseline:** phase 31 runs G3, §2.5.2's tag, and M2 alone on Poly1305
   (`tools/test/crypto.sh:356-357`, `:368-398`). Under p6 and q2 the module's
   tags change and phase 31 stays green (`K56.md:434`, `:445`). Phase 55 does
-  not exist.
+  not exist. ⚑ *Audit 2026-10-15: by §7's sets (`K56.md:429-455`), eight of
+  step 1's fourteen are red at no row phase 31 runs, §2.5.2 and §2.8.2: p6,
+  q2, q3, q4 and q10 (A.3 #5 or an edge row alone), and q1, q6 and q11 (A.3
+  #8, #10, #11). Step 1 ships those eight convicted, and changes no line of
+  `lib/`.*
 - **Expected:**
   - After step 1: phase 55 green on T0, L1 to L3 and E1 to E3, its fourteen mutants each red at exactly its pinned set.
   - After step 2: P0 and V0 to V11 join, and twenty-three mutants are pinned; phase 50 gains T10 and M-ROWS; phase 31 green on G4 to G6 alone, G3 and M2 gone from `crypto.sh`.
@@ -295,11 +311,11 @@ copy). Bare `:N` cites in this file are into `lib/crypto/poly1305.chiral`.
     - `:253` and `:258` read `K56` and `K24` blocked on `:707` and `:700`. `K56` is `E254`, specced, and `K24` is `E248`.
     - `K58` holds §2.8.2's tag, which left this row (`K56.md:173`).
     - The queue's owed `K58` revisit (`le-u64` to `store-le 64`) stands beside these.
-  - `docs/arcs/parts/crypto-primitives-K56.md:294`, Q5: *"G3 stays in both until `N39` lands"* reads G3 and M2 retired from phase 31 at this element's step 2, under the one-gate rule (§2). `E253`'s §5 names the same text.
+  - `docs/arcs/parts/crypto-primitives-K56.md:294`, Q5: *"G3 stays in both until `N39` lands"*, a `revisit` of `K56` against `K16`'s one-gate rule (`K16.md:183-186`) as `E253` R13 reads it, the trigger. Its verdict settles step 2's `crypto.sh` edit (§3). It also owes the rule's grain: at module grain phase 31's G4 to G6 sit over `crypto/poly1305` too (the AEAD line below). `E253`'s §5 names the same text. ⚑ *Audit 2026-10-15: read as a text edit*
   - `enforcement/N39` (`docs/arcs/enforcement-arc.md:593`): after this step 2 and `E253`'s, phase 31 holds G4 to G6 alone.
   - `docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:680-685`, step 2b's target: `tools/test/poly1305.sh`'s q11 needle, if step 1 lands first.
   - `docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md`:
-    - §1 and step 1's parser list, and the catalog row's "eight format parsers": `pin-rows`, the bare spaced rows of `RFC8439:2159-2274`, landing at this element's step 2 with T10 and M-ROWS in phase 50;
+    - §5's deliberately-unbuilt line (`:285-286`): `pin-rows`, the bare spaced rows of `RFC8439:2159-2274`, beside E220's three formats, as this element's, landing at its step 2 with T10 and M-ROWS in phase 50. ⚑ *Audit 2026-10-15: read "§1 and step 1's parser list, and the catalog row's eight format parsers"; those list `E248`'s deliverable, and `E248` builds no format one consumer's pin alone needs (`:37`)*;
     - §5's consumer list (`:297`) names `K56` for `E254`.
   - `enforcement/N54`'s consumers (`docs/arcs/enforcement-arc.md:608`): this gate's reach into `poly1305-mac`, `f-mul`, `f-final` and `f5` (Q19).
   - `E246`'s build: the same reach, if it lands first.
@@ -312,3 +328,65 @@ copy). Bare `:N` cites in this file are into `lib/crypto/poly1305.chiral`.
   [[definitions/testing-floors]], [[records/findings]] FD-49, FD-102, FD-141.
 
 Every `E#` named here is minted.
+
+## 6. SPEC audit, 2026-10-15
+
+Read against the bundle (`tools/pack/pack.py E254 --audit spec`) and the tree at
+`db7619ed`, whose `lib/crypto/poly1305.chiral`, `lib/evidence/pin-text.chiral`,
+`lib/evidence/gate-judge.chiral` and `tools/test/crypto.sh` are unchanged since
+`ef59df9a`.
+
+**Verdict per step.**
+- **Step 1: PASS.** It adds three files and one `run_phase` line and edits no
+  line of `lib/`. Eight of its fourteen mutants are convicted nowhere phase 31
+  reaches (§4's baseline note), so the law gate earns its keep alone. Every
+  red set in its table equals `K56.md:429-455` read through the row map
+  (`lp` to E2, `l2e130b` to E3, `l130` to E1).
+- **Step 2: PASS, with a wait added.** The twelve rows' line numbers open on
+  `RFC8439.txt` as the table states, the message lengths sum as stated, and
+  `.meta:5` carries the digest. §2.5.2's key reads from `:916` (r) and `:912`
+  (s), each a colon run that is its line's last word; `:908-909` split a byte
+  at the line end, as §2 says. The A.3 #5 to #11 rows are upper-case hex,
+  which `pt-hexv`'s fold already reads (`pin-text.chiral:126`). Its `crypto.sh`
+  edit waits on the `K56` Q5 revisit.
+- **Step 3: PASS.** Its waits and its K1 reasoning hold: with 31 bytes,
+  `pl-tag`'s read at 24 ends at byte 27 and the read at 28 is the first past
+  the end. K1's expected line is `E176`'s to fix, named as a wait.
+
+**FIX (applied in place, each marked ⚑ above).**
+1. §2, the rows read in place: "the six" and "a seventh step-1 reader" read
+   against seven built (`pin-text.chiral:22-30`); ownership cited to
+   `E248 SPEC:37`, `:285-286`.
+2. §2, the mutant edit: the chain's departure from one edit per mutant stated
+   with its ground, and the needle counts recorded.
+3. §2, the fixture's stdin: the precedent's `>/dev/null`, dropped here.
+4. §2, Refusals: Q5's override recorded as a refusal, where it read "none".
+5. §3, step 1: `run_phase 50` is `:401`, not `:402`.
+6. §3, the mutant builds: a refused link in a chain hands in the base whole.
+7. §3, step 2: `crypto.sh`'s spans narrowed to G3's and M2's lines;
+   `:319-335` and `:351-357` held §2.8.2's vectors and G4 to G6's captures.
+8. §3, step 2: p12 had no needle; it has `:185`'s.
+9. §3, the build rule: the blockquote's generations reconciled with the steps'
+   blob `cmp`, by `working-discipline.md:23` and `E208 SPEC:956`.
+10. §4, baseline: the eight step-1 mutants phase 31 misses.
+11. §5: the `E248` owed text moved from its deliverable lists to its
+    deliberately-unbuilt line; the Q5 text edit restated as a `revisit`.
+
+**The G3 and M2 retirement.** The SPEC is right that a constraint forces it
+only if `K16`'s rule binds at this grain. `K16.md:183-186` forbids a second
+gate over one module, and phase 31's G4 to G6 also sit over
+`crypto/poly1305`, so a module-grain reading retires them too, and a
+def-grain reading is not what `K16` wrote. That is a reading of a settled
+design call, which belongs to `revisit` of `K56` Q5, not to this SPEC. It is
+not author-tier on its face: the revisit settles it by `K16` and `E253` R13 or
+hands the grain to the author. The SPEC now carries both outcomes, so the
+revisit gates one edit in step 2 and nothing in steps 1 or 3.
+
+**Not re-measured here.** The blob's size (904,072 B) and module count (58):
+the closure was re-walked from `lowering/compile-all`'s imports and holds no
+module under `crypto/` or `evidence/`, and no blob was built. §7's red sets
+over three samples (`e254-spec/meas`): taken as the SPEC run's measurement.
+
+**Prior art.** No new fork: the method, the read in place and the
+order-at-every-conversion are the SPEC's cited rows (FD-49, FD-141). The owed
+research in §2 stands as the design left it.
