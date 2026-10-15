@@ -4,7 +4,7 @@ slug: keccak-p-1600-nr-five
 title: **Keccak-p[1600, nr] as five step primitives and the round over them**
 design: arcs/parts/crypto-primitives-K2.md
 status: audited
-updated: 2026-10-14
+updated: 2026-10-15
 ---
 
 # E205 SPEC: **Keccak-p[1600, nr] as five step primitives and the round over them**
@@ -132,8 +132,8 @@ closure (§2), so `docs/definitions/working-discipline.md`'s generations clause
 does not reach it: no compiler is rebuilt and none is promoted. Each commit
 re-runs the closure check of §2 and expects 0. Each commit's gate rows land with
 it, in phase 38's one native gate: K16's Shape A forbids a second gate over this module (`docs/arcs/parts/crypto-primitives-K16.md:183-186`). The front end `tools/test/keccak-p.sh` builds and never judges. It builds the fixture `tools/test/samples/e205_keccak_p_fixture.chiral` with `$CC` through `chirality_blob_file` (`tools/test/gate-judge.sh:56-62`), each module mutant as that fixture over a scratch `lib/` with one `edit` (`:45-54`, `:88-98`), the compiler's closure blob for C1, and the judge `prog/gate-keccak-p.chiral` with `judge_build` (`tools/test/judge.sh:41-48`), which it runs last with its inputs as `<key> <path>` lines on stdin (`tools/test/gate-judge.sh:128-132`). It holds no `timeout`, no `2>file` and no `sha256sum`.
-The judge is a raw entry module (`records/author-calls.md:698`), entry `gate-keccak-p-main`, importing `evidence/gate-judge` and `evidence/expect` and never `crypto/keccak-p` (`docs/arcs/parts/enforcement-N10.md:222`), with no `extern` and no `porttype`. Each child runs through `gj-run` under a written `Deadline` with its four arms kept apart, rows are `gj-row` or `ex-has`, and the module ends in `gj-tally` (`tools/test/samples/e208_floor_judge.chiral:46-47`, `:86-89`, `:538`). K16's law rows, checks 2 to 8 (`docs/arcs/parts/crypto-primitives-K16.md:208`), compute each expected side in the judge from its KECCAKREF formula under `pv-meaning` and read the module only through the fixture's output (`docs/arcs/parts/crypto-primitives-K16.md:217`). A row that reads a pin reads it through K24's `pin-open` and pin reader under `pv-fixed`, so it waits on `crypto-primitives/K24` (`docs/decisions/decision-pin-digest.md:63`): step 1N's P1, G1 and G3, and checks 1, 10(a) and 10(b) at step 4. ⚑ 2026-10-14, re-audit: K24 is E248, and `pin-open` with its reader lands at E248 step 4 (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:211`).
-Fixed sample states are `Bits 64` constants written once in the fixture source, so a run is reproducible and the fixture holds no RNG. The judge reads each sample back from the fixture's output and holds no copy, since a child runs with no argument to receive one (`lib/evidence/gate-judge.chiral:135-136`). No pin holds them, so no sample row waits on K24. ⚑ 2026-10-14, CP-39: this ran each mutant by `sed` in `tools/test/crypto.sh:55-61`'s scratch `lib/` and drew the samples from bash, `sha256sum` over a counter; `records/author-calls.md:546`, `:547` and `:698` make every gate native, and E208's floor is live (`638e264`). ⚑ 2026-10-14, re-audit, PRB-118 (`records/lenses/problems.md:1658`): a judge holding a child's stdout grew to 1,224,348 KB after one 3.1 MB capture and failed its fourth fork. Printed as whole states, checks 4 and 6 over the 1600 unit states are about 680 KB each and check 1's dumps about 100 KB, and each module mutant re-runs the whole fixture. So the fixture writes its record lines through `gj-write-path` (`lib/evidence/gate-judge.chiral:374-375`) to a path the front end writes into each built source, its stdout carrying only the write's result, and the judge reads the file through `gj-read-path` after each run, E248's form (`tools/test/samples/e248_text_probe.chiral:12-16`).
+The judge is a raw entry module (`records/author-calls.md:698`), entry `gate-keccak-p-main`, importing `evidence/gate-judge` and `evidence/expect` and never `crypto/keccak-p` (`docs/arcs/parts/enforcement-N10.md:222`), with no `extern` and no `porttype`. Each child runs through `gj-run` under a written `Deadline` with its four arms kept apart, rows are `gj-row` or `ex-has`, and the module ends in `gj-tally` (`tools/test/samples/e208_floor_judge.chiral:46-47`, `:86-89`, `:538`). K16's law rows, checks 2 to 8 (`docs/arcs/parts/crypto-primitives-K16.md:208`), compute each expected side in the judge from its KECCAKREF formula under `pv-meaning` and read the module only through the fixture's output (`docs/arcs/parts/crypto-primitives-K16.md:217`). A row that reads a pin reads it through K24's `pin-open` and pin reader under `pv-fixed`, so it waits on `crypto-primitives/K24` (`docs/decisions/decision-pin-digest.md:63`): step 1N's P1, G1 and G3, and checks 1, 10(a) and 10(b) at step 4. ⚑ 2026-10-14, re-audit: K24 is E248, and `pin-open` with its reader lands at E248 step 4 (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:211`). ⚑ *2026-10-15, revisit CP-62: the imports read `evidence/gate-judge` and `evidence/expect` alone. They are those, `evidence/pin` for `pin-open` (E248 step 4's module, E248 SPEC `:211-213`), `evidence/pin-text` for E248 step 2's `RC` and lane parsers and for `pin-word64`, through which the judge reads every record word (E248 SPEC `:138`, CP-59), and `evidence/keccak-inv` from E249 step 1 (E249 SPEC `:157`), and still never `crypto/keccak-p`.*
+Fixed sample states are `Bits 64` constants written once in the fixture source, so a run is reproducible and the fixture holds no RNG. The judge reads each sample back from the fixture's output and holds no copy, since a child runs with no argument to receive one (`lib/evidence/gate-judge.chiral:135-136`). No pin holds them, so no sample row waits on K24. ⚑ 2026-10-14, CP-39: this ran each mutant by `sed` in `tools/test/crypto.sh:55-61`'s scratch `lib/` and drew the samples from bash, `sha256sum` over a counter; `records/author-calls.md:546`, `:547` and `:698` make every gate native, and E208's floor is live (`638e264`). ⚑ 2026-10-14, re-audit, PRB-118 (`records/lenses/problems.md:1658`): a judge holding a child's stdout grew to 1,224,348 KB after one 3.1 MB capture and failed its fourth fork. Printed as whole states, checks 4 and 6 over the 1600 unit states are about 680 KB each and check 1's dumps about 100 KB, and each module mutant re-runs the whole fixture. So the fixture writes its record lines through `gj-write-path` (`lib/evidence/gate-judge.chiral:374-375`) to a path the front end writes into each built source, its stdout carrying only the write's result, and the judge reads the file through `gj-read-path` after each run, E248's form (`tools/test/samples/e248_text_probe.chiral:12-16`). ⚑ *2026-10-15, revisit CP-62, the records' form, which this left unnamed:* the records checks 2 to 6 read, and step 5's samples, are written in E249 §3's grammar (`docs/elements/specs/E249-keccak-p-1600-inverse-steps-SPEC.md:85-121`), `<step> <set> <index> <25 in words> <25 out words>`, by the step that lands each check, so E205's rows and E249's read one file. Step 2 fixes the `chi law` record count, which E249's L-χ pins (E249 SPEC `:306`).
 
 ### Step 1: the public-constant generators. Waits on nothing. Built, `82f6ce0`
 - **Target:** new `lib/crypto/keccak-p.chiral`, `(module crypto/keccak-p (cat A) (alt upper))`
@@ -162,16 +162,16 @@ Fixed sample states are `Bits 64` constants written once in the fixture source, 
 - **Target, change, size and wait.** `tools/test/keccak-p.sh` rewritten as the front end this section's opening gives, its heredoc fixture moved to `tools/test/samples/e205_keccak_p_fixture.chiral`, and new `prog/gate-keccak-p.chiral`. The `run_phase 38` line (`tools/test/run-tests.sh:395`) stays as it is, since `enforcement/N39` keeps a ported gate's phase number (`docs/arcs/enforcement-arc.md:593`), and the module is untouched. Step 1's rows become judge rows with the same names and reach. P1 checks the pin's digest against its `.meta` through K24's `pin-open`, and its 24 `RC` and 25 `RhoOffset` lines. C1 checks that the compiler's closure blob, which the front end resolves, holds no `(module crypto/` (§2's harness row). G1 and G3 compare against the pin lines step 1 quotes, read through K24's reader under `pv-fixed`. G2, distinctness, is `pv-meaning` on check 4's citation (`docs/arcs/crypto-primitives-arc.md:1038`). M1 to M3 keep their edits (`tools/test/keccak-p.sh:211-216`), and each is a mutant fixture handed in with its base and edited source, its whole red set pinned. Size S, about 40 front-end lines and 200 judge lines. It waits on K24's SHA-256 and pin reader, one element under `docs/decisions/decision-pin-digest.md`. A port that drops P1 is option N, eliminated because this gate checks the digest today (`:63`). A native gate beside the shell one is the second gate K16's Shape A forbids, so the rows of steps 2 to 5 wait on this step. It is a step of its own: step 1 is built and its module does not change, and the wait on K24 is this step's alone. ⚑ 2026-10-14: the heading read *"Waits on `crypto-primitives/K24`"*; K24 minted as E248 (`0e58ae1`), its SHA-256 on `Bits 32`. P1's digest is carried in the judge, copied from the `.meta`, and handed to `pin-open` as its second argument (E248's Q12, `docs/arcs/parts/crypto-primitives-K24.md:216`); P1 reads no `.meta` at run time. ⚑ 2026-10-14, re-audit: so "against its `.meta`" above reads as the digest copied from it, and "K24's" as E248's. The waits, in order: E248 step 4 (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:211`), after its step 3 on E245 step 3 as amended under `records/author-calls.md:737` (c), whose re-audit is owed with steps 2a to 2c and 3a (CP-54; `docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md` §7, its closing *Re-audit* paragraph, cited by section since that file is moving in the working tree), and on E247 step 3, and after its step 2 on E245 steps 2 and 4 and E247 step 2 (E248 SPEC `:128`, `:147`). The fixture and judge are written after E245 step 2c, so an `I64` operation is spelled `bandi`, `bori`, `bxori`, `shli`, `shri`, `sari`. G3 places each constant's seven bits at 0, 1, 3, 7, 15, 31 and 63 written out, at `Bits 64` against E248's `Bits 64` RC reader (CP-46), or by `shli` and `bori` on `I64` then `i64->bits`; the walked `2^j − 1` of `tools/test/keccak-p.sh:165` is an open count at `Bits 64` and is refused (`docs/arcs/parts/crypto-primitives-K66.md:236`).
 
 ### Step 2: the state, π, χ and ι. Waits on the `Bits n` family's row and on step 1N
-- **Target:** `lib/crypto/keccak-p.chiral`, new `St` and defs `pi`, `chi`,
+- **Target:** `lib/crypto/keccak-p.chiral`, new `KeccakSt` and defs `pi`, `chi`,
   `iota`; the gate.
-- **Change:** `St`, 25 fields of `Bits 64` named by coordinate, no index. `pi`
-  rebuilds `St` reading each field from the lane the matrix of check 3 names
+- **Change:** `KeccakSt`, constructor `keccak-st`, 25 fields of `Bits 64` named by coordinate, no index. `pi`
+  rebuilds `KeccakSt` reading each field from the lane the matrix of check 3 names
   (`docs/arcs/crypto-primitives-arc.md:1030`), with no operation. `chi` applies
   check 2's row formula lane-wise with XOR, AND and complement. `iota` takes
-  `St` and a round index typed `(refine I64 (>= 0) (< 24))`, assembles that
+  `KeccakSt` and a round index typed `(refine I64 (>= 0) (< 24))`, assembles that
   round's constant from `rc-bit` at the positions step 1 checked, and XORs it
   into lane `(0, 0)`. Gate rows: checks 2, 3 and 5 as the arc runs them, with
-  their mutants. ⚑ 2026-10-14, E245's DESIGN audit (`docs/arcs/parts/crypto-primitives-K66.md:431-435`): `iota` writes `rc-bit`'s seven bit positions as literals, 0, 1, 3, 7, 15, 31 and 63, since a walked position is an open count. ⚑ 2026-10-14, re-audit, the cost: each `rc-bit` call runs `rc-walk` for `j + 7 ir` steps (`lib/crypto/keccak-p.chiral:51-61`), so round `ir` takes `21 + 49 ir` calls of `rc-step`, 14,028 over 24 rounds and 10,542 over 12, at run time and with no fold to reach them (§2). Unmeasured; the step records check 5's wall time beside the rows and sets no bar.
+  their mutants. ⚑ 2026-10-14, E245's DESIGN audit (`docs/arcs/parts/crypto-primitives-K66.md:431-435`): `iota` writes `rc-bit`'s seven bit positions as literals, 0, 1, 3, 7, 15, 31 and 63, since a walked position is an open count. ⚑ 2026-10-14, re-audit, the cost: each `rc-bit` call runs `rc-walk` for `j + 7 ir` steps (`lib/crypto/keccak-p.chiral:51-61`), so round `ir` takes `21 + 49 ir` calls of `rc-step`, 14,028 over 24 rounds and 10,542 over 12, at run time and with no fold to reach them (§2). Unmeasured; the step records check 5's wall time beside the rows and sets no bar. ⚑ *2026-10-15, revisit CP-62, PRB-121 (`records/lenses/problems.md:1700-1711`): this step named the state `St`, with no constructor named. `lib/crypto/chacha.chiral:66` declares `(data St () (st …))`, a second data type of one name is refused at load (`lib/module/loader.chiral:586`), and `resolve` looks a constructor up by `assoc` in one list across the blob (`lib/surface/surface.chiral:124`), so a program holding Keyak and ChaCha20-Poly1305 (`crypto-primitives/K58`) would fail to load, and a second `st` would meet ChaCha's, refused or shadowed, unmeasured. The two states also differ in width, field count and lane type under one spelling, which the regularity test refuses (`docs/definitions/design-principles.md:20-26`). Step 2 is unbuilt, so the name moves here, `KeccakSt` and `keccak-st`, which nothing under `lib/`, `prog/` or `tools/` declares. The general question, whether two modules' declarations may share a name in one blob, stays at `records/author-calls.md:740` option (c) and `enforcement/N53`; this rename asks nothing of either.*
 - **Size:** M, about 110 module lines and 150 gate lines.
 - **Waits on:** `Bits 64` with XOR, AND and complement at the width, a shift at
   the width to place a constant's bits, and the fixture's literal or view (§2).
@@ -204,24 +204,24 @@ Fixed sample states are `Bits 64` constants written once in the fixture source, 
 - **Size:** M, about 40 module lines and 160 gate lines.
 - **Waits on:** step 3 alone. Q1 is ruled, so the window needs no build-time pass.
 
-### Step 5: check 7, the round trip through the inverses. Waits on step 4 and on `crypto-primitives/K72`
-- **Target:** the fixture and `prog/gate-keccak-p.chiral` only. Each inverse mutant is an `edit` of a scratch copy of the fixture, which the front end builds. ⚑ 2026-10-14, CP-39: this read `tools/test/keccak-p.sh` and its fixture. ⚑ 2026-10-14, re-audit: superseded by `records/author-calls.md:674`, ruled (a) refined, and the heading read *"on Q2"*. The inverses live in their own module under `lib/evidence/`, row `crypto-primitives/K72` (`docs/arcs/crypto-primitives-arc.md:1407`), open and unminted, importing no crypto module, never in `lib/crypto/`, the fixture or the judge's own source. The judge imports it, and a non-judge importer is refused once `enforcement/N53` and `N54` land. An inverse mutant is a mutant of that module, so it is a judge built over a scratch `lib/` with one `edit` (`tools/test/gate-judge.sh:88-98`) and run by the judge through `gj-run`, as E208's floor runs a mutant judge (`tools/test/samples/e208_floor_judge.chiral:507-516`). Each inverse is typed over `Bits 64` and indexed by its step; its secrecy label waits on `K68`.
-- **Change:** the five inverses, test-side, each from the published inverse
-  check 7 cites (`docs/arcs/crypto-primitives-arc.md:1054-1058`): θ⁻¹ by
-  check 6's polynomial, ρ⁻¹ by the offsets turned the other way, π⁻¹ by the
-  inverse matrix, χ⁻¹ by check 2's 32-entry table, ι as its own inverse. Each
-  inverse is first composed with its forward step on that step's own domain, the
-  32 row values, the 25 markers and the 1600 unit states, so a wrong inverse
-  turns a row red before the round trip runs. Then `P⁻¹(P(s)) = s` and
-  `P(P⁻¹(s)) = s` on the fixed samples at 24 and at 12 rounds. Mutants: ρ⁻¹
-  rotating the forward way; the inverse adding the constants in forward order.
-- **Size:** M to L, about 200 gate lines, θ⁻¹ the largest.
-- **Waits on:** Q2 (§5), which places the inverses in this gate. ⚑ 2026-10-14, re-audit: Q2 is ruled, and the step waits on K72's element, through its design and SPEC, and is re-specced against that SPEC before it builds. Two facts it must meet. The per-step law `:674` keeps is the inverse after the forward step, which the judge computes on the fixture's printed outputs. `P(P⁻¹(s)) = s`, which check 7 also runs (`docs/arcs/crypto-primitives-arc.md:1055`), applies the module after the inverse, and neither side can do it alone: the judge imports no `crypto/` module (`docs/arcs/parts/enforcement-N10.md:222`), and the fixture may not import K72's module. The floor's one route is the judge writing `P⁻¹(s)` through `gj-write-path` to a path the fixture reads through `gj-read-path`; K72's SPEC settles it.
+### Step 5: check 7's records, the fixed samples at 24 and at 12. Waits on step 4 ⚑ *2026-10-15, revisit CP-62: the heading read "check 7, the round trip through the inverses. Waits on step 4 and on `crypto-primitives/K72`". K72 minted as E249, whose SPEC is audited (`docs/elements/specs/E249-keccak-p-1600-inverse-steps-SPEC.md` §6) and builds the inverses and the round trip; this step keeps the records they read.*
+- **Target:** the fixture `tools/test/samples/e205_keccak_p_fixture.chiral` alone. ⚑ *2026-10-15, revisit CP-62: this read "the fixture and `prog/gate-keccak-p.chiral` only", each inverse mutant an `edit` of a scratch copy of the fixture, and at the re-audit an inverse mutant a judge over a scratch `lib/` holding K72's module (text at `d3871eb6`). The module is E249's `lib/evidence/keccak-inv.chiral`, imported by the judge alone, and its mutants MI1 to MI6, MX1 and MX2 are E249's (E249 SPEC §4), so neither the judge nor the front end changes at this step.*
+- **Change:** the fixture writes the records of E249 §3's grammar (E249 SPEC `:85-121`) through `gj-write-path` to the record file of §3's opening, one record a line:
+  `<step> <set> <index> <25 in words> <25 out words>`, each word 16 lowercase hex digits by §2's nibble printer, the lanes in KECCAKIV's `x + 5y` word order (`KECCAKIV1600:61-66`). This step adds the `iota p24` and `iota p12` records: each fixed sample state `s` of §3's opening, at least two, beside `(keccak-p n24 s)` in one record and beside `(keccak-p n12 s)` in another, `index` its sequence number.
+  Checks 2 to 6's law records, each input beside its output and tagged by step, are written in the same grammar by the step that lands each check (§3's opening): `chi law`, `pi law` and `iota law` at step 2, `rho law` and `theta law` at step 3. E205's own rows and E249's read the one record file, and this step rewrites none of them.
+  The rows that read these records are E249's (E249 SPEC §4), which composes each
+  inverse with its forward step first, on that step's own domain, the
+  32 row values, the 25 markers and the 1600 unit states, rows L-θ to L-ι, so a wrong inverse
+  turns a row red before the round trip runs. Then RT24 and RT12 run `P⁻¹(P(s)) = s` and RT′24 and RT′12 run
+  `P(P⁻¹(t)) = t` on this step's samples at 24 and at 12 rounds, `P` applied by E249's apply child, which imports this module and never the inverses (E249 SPEC step 4). Mutants: none of this step's own. ρ⁻¹
+  rotating the forward way and the constants in forward order are E249's MI1 and MI2, beside MI3 to MI6. E205's module-mutant red sets stay pinned over E205's own rows, and E249's rows read the base fixture's records. ⚑ *2026-10-15, revisit CP-62: the change read "the five inverses, test-side": θ⁻¹ by check 6's polynomial, ρ⁻¹ by the offsets turned the other way, π⁻¹ by the inverse matrix, χ⁻¹ by check 2's 32-entry table, ι as its own inverse, written in this gate, with the two mutants as this step's. E249's module supersedes the inverses, D1's leap schedule supersedes χ⁻¹ by table, and its E2 apply child supersedes the route by which the fixture read `P⁻¹(s)` from the judge's file (E249 SPEC `:378-401`).*
+- **Size:** S, about 30 fixture lines. ⚑ *2026-10-15, revisit CP-62: this read "M to L, about 200 gate lines, θ⁻¹ the largest".*
+- **Waits on:** step 4 alone, for `keccak-p` at `n24` and `n12`. ⚑ *2026-10-15, revisit CP-62: this read "Q2 (§5)", and at the re-audit K72's element, its SPEC, and a re-spec against it; this is the re-spec. It also read that the per-step law is computed by the judge on the fixture's printed outputs and that `P(P⁻¹(s))` takes the judge writing `P⁻¹(s)` to a path the fixture reads. Both are E249's: its L rows read this file's records, and its apply child runs `P` on a file E249's judge writes, the fixture reading no file (E249 SPEC `:63-64`, step 4). E249 step 1 waits on this step, so check 7's rows land at E249 steps 1 to 4, after it (§4).*
 
 ## 4. Conformance gate
 
 The gate is the arc's ten checks at `docs/arcs/crypto-primitives-arc.md:1016-1078`.
-This element runs eight of them whole and one in part. Checks 2 to 8 are `crypto-primitives/K16`'s law rows, closed into this gate (`docs/arcs/parts/crypto-primitives-K16.md:208`, `:216-217`), check 7's inverses test-side pending `records/author-calls.md:674`, and the table's last column is `K38`'s mutant set (`docs/arcs/crypto-primitives-arc.md:239`). Every row is a row of phase 38's native judge (§3). The column *lands at step* is unchanged, and a row that reads a pin lands no earlier than K24 (§3, step 1N). ⚑ 2026-10-14, re-audit: `:674` is ruled, the inverses are `crypto-primitives/K72`'s module (§3 step 5), and K24 is E248.
+This element runs eight of them whole and one in part. Checks 2 to 8 are `crypto-primitives/K16`'s law rows, closed into this gate (`docs/arcs/parts/crypto-primitives-K16.md:208`, `:216-217`), check 7's inverses test-side pending `records/author-calls.md:674`, and the table's last column is `K38`'s mutant set (`docs/arcs/crypto-primitives-arc.md:239`). Every row is a row of phase 38's native judge (§3). The column *lands at step* is unchanged, and a row that reads a pin lands no earlier than K24 (§3, step 1N). ⚑ 2026-10-14, re-audit: `:674` is ruled, the inverses are `crypto-primitives/K72`'s module (§3 step 5), and K24 is E248. ⚑ *2026-10-15, revisit CP-62: K72 minted as E249, its SPEC audited; check 7's row lands at E249 steps 1 to 4, over step 5's records.*
 
 | check | runs in this gate | lands at step | mutants run, each from the arc |
 |---|---|---|---|
@@ -231,7 +231,7 @@ This element runs eight of them whole and one in part. Checks 2 to 8 are `crypto
 | 4, ρ's offsets (`:1036`) | yes | 1 and 3 | one offset changed; every rotation the other way; two offsets equal |
 | 5, ι's constants (`:1042`) | yes | 1 and 2 | a constant from the wrong round; the LFSR index shifted by one; a constant added to another lane |
 | 6, θ (`:1048`) | yes | 3 | one column's parity in place of two; the second column read at `z`; a constant added after θ |
-| 7, the inverse round trip (`:1054`) | yes, inverses test-side, `K72`'s module under `lib/evidence/` (`records/author-calls.md:674`) | 5 | ρ⁻¹ rotating the forward way; the constants in forward order |
+| 7, the inverse round trip (`:1054`) | yes, inverses test-side, `K72`'s module under `lib/evidence/` (`records/author-calls.md:674`), E249's `lib/evidence/keccak-inv.chiral` and rows L-θ to L-ι, RT24, RT12, RT′24, RT′12, K-X1 and K-X2 (E249 SPEC §4) | 5 for the records; the rows at E249 steps 1 to 4 ⚑ *2026-10-15, revisit CP-62: this read "5"* | ρ⁻¹ rotating the forward way; the constants in forward order: E249's MI1 and MI2, beside MI3 to MI6, MX1 and MX2, each red set E249's |
 | 8, symmetry without ι (`:1060`) | yes | 4 | χ applied differently at one slice; a round differing from the next by more than ι |
 | 9, each representation (`:1066`) | no | none | each representation is `K14`'s or `K51`'s and is compared in its own gate against this module, the plain form; check 9's two mutants (`:1070`) are mutants of a representation and land there. No bit-indexed form is built (`records/author-calls.md:702`), and no module mutant is left to it: each mutant in rows 1 to 8 and 10 is red at its own row, and the agreement mutants `crypto-primitives/K15` named are red at checks 1 and 4 or are mutants of its instrument (`docs/arcs/parts/crypto-primitives-K15.md:213-217`). No survivor remains, so the gate gains no rank-2 row. ⚑ 2026-10-14, CP-38: this cell gave the bit-indexed form to `crypto-primitives/K15` (`docs/arcs/crypto-primitives-arc.md:216`); `:702` closes K15 on checks 1 to 8 and 10 |
 | 10, the 12-round member (`:1072`) | (a) and (b) | 4 | the member on rounds 0 to 11's constants; the member run as the first twelve rounds |
@@ -245,12 +245,12 @@ modes. None is a check on the permutation, and §5 names their homes.
   (`tools/test/run-tests.sh:367`) and is untouched.
 - **Expected:** after step 1, the new phase prints its offset and LFSR rows `ok`
   and three mutants red. After step 1N, the judge's tally holds the same rows and mutants, each mutant killed with its pinned red set. After step 5, every row of checks 1 to 8 and 10(a)(b)
-  prints `ok` and every mutant in the table turns at least one row red.
+  prints `ok` and every mutant in the table turns at least one row red. ⚑ *2026-10-15, revisit CP-62: check 7's rows are E249's and print `ok` after E249 step 4 (E249 SPEC §4, *Expected*), which waits on this step's records. After step 5 alone, the rows of checks 1 to 6, 8 and 10(a)(b) print `ok` and their mutants are red; check 7 is green once E249 step 4 lands.*
 - **Named phase:** "the Keccak-p[1600, nr] permutation (E205)", `keccak-p.sh`,
   at the number step 1 registers, 38 (`tools/test/run-tests.sh:395`), which step 1N keeps.
 - **Mutant:** each row of the table, built by the front end's `edit` in a scratch `lib/` copy for
   a module mutant and in a scratch copy of the fixture for an inverse mutant, and run by the judge through `gj-run`. An edit whose needle does not match once, or that changes nothing, is refused (`tools/test/gate-judge.sh:45-54`), and the judge reads a mutant source equal to its base as red (`prog/gate-shamir.chiral:641`).
-  Each mutant row pins its whole red set, and a mutant whose red set is empty reads red as a survivor (`prog/gate-shamir.chiral:649`), the guard `K38` owes this rule (`docs/arcs/parts/crypto-primitives-K38.md:260-263`). A mutant that hangs is pinned on `gj-timed-out` (`tools/test/samples/e208_floor_judge.chiral:507-516`). ⚑ 2026-10-14, CP-39: this ran each mutant by `sed`, refused when it changed nothing, as `tools/test/crypto.sh:55-61` does. ⚑ 2026-10-14, re-audit: an inverse mutant is no longer a fixture edit; it is an edit of K72's module and a judge built over it (§3 step 5).
+  Each mutant row pins its whole red set, and a mutant whose red set is empty reads red as a survivor (`prog/gate-shamir.chiral:649`), the guard `K38` owes this rule (`docs/arcs/parts/crypto-primitives-K38.md:260-263`). A mutant that hangs is pinned on `gj-timed-out` (`tools/test/samples/e208_floor_judge.chiral:507-516`). ⚑ 2026-10-14, CP-39: this ran each mutant by `sed`, refused when it changed nothing, as `tools/test/crypto.sh:55-61` does. ⚑ 2026-10-14, re-audit: an inverse mutant is no longer a fixture edit; it is an edit of K72's module and a judge built over it (§3 step 5). ⚑ *2026-10-15, revisit CP-62: K72 is E249, and its MI1 to MI6 are those judges, built and pinned by E249 (E249 SPEC §4); no inverse mutant is E205's.*
 - **Done when:** `prog/gate-keccak-p.chiral`'s `gj-tally` exits 0 through the front end `tools/test/keccak-p.sh` with every listed row `ok` and
   every listed mutant red, and `tools/test/run-tests.sh` shows its phase green.
 
@@ -289,7 +289,7 @@ waits on it, and the module's grade placement stays owed (`docs/arcs/parts/crypt
   `records/author-calls.md:626`, with no roster row in any arc. Steps 2 to 5 wait
   on it. ⚑ 2026-10-14, re-audit: minted as E245 and E247; byte order is `K67` and the secrecy label `K68`.
 - Check 9: `K14` and `K51` for their representations, each against this module. No bit-indexed form is built (`records/author-calls.md:702`). ⚑ 2026-10-14, CP-38: this line gave that form to `crypto-primitives/K15`, which closes on this gate.
-  That form's one reach past checks 1 to 8 and 10 was the fixed samples (`docs/arcs/parts/crypto-primitives-K15.md:155-156`). Check 7 runs the same samples through test-side inverses the module does not compute, and checks 2 to 6 fix each step on its own domain (`docs/arcs/crypto-primitives-arc.md:1024-1052`), so a mutant passing them and check 1 is right at every row value, position, unit state, constant and step order, and wrong only on some whole state, which takes a step made nonlinear or non-local. A comparison on samples meets that mutant only by hitting it, which is LIM-24's limit. Check 7 waits on Q2 (`records/author-calls.md:674`); while it is unrun the samples go unread, and no named mutant survives. ⚑ 2026-10-14, re-audit: Q2 is ruled, and check 7 waits on `K72`.
+  That form's one reach past checks 1 to 8 and 10 was the fixed samples (`docs/arcs/parts/crypto-primitives-K15.md:155-156`). Check 7 runs the same samples through test-side inverses the module does not compute, and checks 2 to 6 fix each step on its own domain (`docs/arcs/crypto-primitives-arc.md:1024-1052`), so a mutant passing them and check 1 is right at every row value, position, unit state, constant and step order, and wrong only on some whole state, which takes a step made nonlinear or non-local. A comparison on samples meets that mutant only by hitting it, which is LIM-24's limit. Check 7 waits on Q2 (`records/author-calls.md:674`); while it is unrun the samples go unread, and no named mutant survives. ⚑ 2026-10-14, re-audit: Q2 is ruled, and check 7 waits on `K72`. ⚑ *2026-10-15, revisit CP-62: K72 is E249; check 7 reads the samples at E249 steps 3 and 4, after step 5 writes them.*
 - Check 10(c) and the four hash and XOF answer files: the sponge module
   `crypto-primitives/K4` carries hash and XOF at 24 rounds. TurboSHAKE runs the
   12-round member inside a sponge, and no roster cell names a 12-round sponge;
@@ -389,10 +389,10 @@ K72's module.
 - Step 5: not implement-ready. It waits on `crypto-primitives/K72`, which is
   open and unminted. Its target, rows and mutants are re-specced against K72's
   SPEC, which also settles how `P(P⁻¹(s))` runs. That is a dependency and not
-  an author call.
+  an author call. ⚑ *2026-10-15, revisit CP-62: re-specced against E249's audited SPEC, §3 step 5 and §7.*
 
 No author-tier FLAG. `status: audited` stands for steps 1 to 4, and step 5
-is gated again by the revisit that follows K72's SPEC.
+is gated again by the revisit that follows K72's SPEC. ⚑ *That revisit is §7.*
 
 **Prior art.** None of these fixes takes a new fork. Each applies a ruling:
 `:674`, `:668`, `:629` and `:737`. A search of `records/findings.md` for
@@ -412,6 +412,68 @@ measurement this tree owes, and steps 2 and 3 take it.
   computed count on the two-shift form, and E247 lowers it to `x-rol-cl`.
 - `K72`'s design, which must take: the round trip `P(P⁻¹(s))`, which neither
   the judge nor the fixture can compose alone; inverse mutants as mutant
-  judges; and the PRB-118 output route.
+  judges; and the PRB-118 output route. ⚑ *2026-10-15, revisit CP-62: taken by E249, its apply child (step 4), MI1 to MI6 (§4) and the record file (§3).*
 - PRB-118's owner, which is none (`records/lenses/problems.md:1658`). This
   gate meets the problem at steps 3 and 4.
+
+## 7. Revisit, 2026-10-15: step 5 against E249's SPEC
+
+**Trigger.** E249, minted from `crypto-primitives/K72`, SPEC audited
+(`docs/elements/specs/E249-keccak-p-1600-inverse-steps-SPEC.md` §6). Its §5
+names the edit step 5 owes (`:378-401`), its audit adds the judge's import list
+and §4's *Expected* (`:396-400`, §6 question 10), and E248 step 2 now exports
+`pin-word64` (E248 SPEC `:138`, CP-59). **Verdict: AMEND.** Step 5's shape
+holds as a step of this element's gate. Its content moves to E249, and the
+step keeps the fixture's records. Every correction is on its own line and
+marked ⚑; no line from 1 to 417 moved.
+
+**What moved, each on its line.**
+1. Step 5 (`:207-219`): the fixture alone, writing the `iota p24` and
+   `iota p12` sample records in E249 §3's grammar, size S, waiting on step 4
+   alone. The inverses, χ⁻¹ by table, the two inverse mutants and the
+   judge-to-fixture route are E249's module, D1, MI1 to MI6 and the E2 apply
+   child. Lines 213 and 214 still name the three domains the law rows run on.
+2. The record form (`:136`). E249 offers two branches (`:383-385`): step 5
+   writes checks 2 to 6's records, or steps 2 and 3 already write them in the
+   grammar and step 5 adds the samples. E249's L-χ reads *"the record count
+   E205 step 2 fixes"* (`:306`), and steps 2 and 3 are unbuilt. So the second
+   branch is taken: steps 2 and 3 write their checks' records once, in the one
+   form both elements' rows read, and no step rewrites another's writer.
+3. The judge's imports (`:135`): `evidence/pin` and `evidence/pin-text` beside
+   `evidence/gate-judge` and `evidence/expect`, and `evidence/keccak-inv` from
+   E249 step 1. `evidence/pin` was missing before this trigger, though step 1N
+   already reads `pin-open` through it (E248 SPEC `:211-213`). It is added on
+   the same line because the list is the one E249's audit names.
+4. §4: check 7's row (`:234`) lands at E249 steps 1 to 4 with E249's mutants,
+   *Expected* (`:247-248`) reads check 7 green after E249 step 4, and the
+   *Mutant* line (`:253`) puts every inverse mutant in E249.
+5. PRB-121 (`:165`, `:167-168`, `:171`, `:174`): the state is `KeccakSt`,
+   constructor `keccak-st`. The rename is taken on its own grounds and waits
+   on no author call. `:740` asks whether a declaration may shadow a prim,
+   and reaches two modules' data types only through its option (c), a
+   namespace. Under (a) or (b), PRB-121 stands whatever `:740` rules. Data
+   type redeclaration is refused at load today (`lib/module/loader.chiral:586`),
+   with no open call against it, and step 2 is the last point where the rename
+   costs no code. Regularity refuses one spelling for ChaCha's sixteen `I64`
+   words and Keccak's twenty-five `Bits 64` lanes
+   (`docs/definitions/design-principles.md:20-26`). The name is spelled out
+   because E249 holds `KStep` and `KiSt` (E249 SPEC `:56`), and `KSt` beside
+   them reads as one of theirs. Prior art names the type for the permutation
+   and its width: XKCP's `KeccakP1600_state` (XKCPAVR8C:301, quoted at
+   `records/findings.md:3383`, FD-83).
+
+**Still holding.** Steps 1 to 4 keep their verdicts. The rename and the
+record form are details of steps 2 and 3. No shape or wait moves, and E205's
+module-mutant red sets stay pinned over its own rows. No author-tier FLAG.
+
+**Owed.** A SPEC-level `pipeline-audit` bounded to step 5 (`:207-219`), the
+record-form sentence at `:136`, the import line at `:135`, and §4's check 7
+row, *Expected* and *Mutant* lines. Step 5 is implement-ready once it passes.
+
+**Prior art.** No new fork in the inverse half: E249's run searched
+`records/findings.md` for where a test suite keeps a permutation's inverse and
+found none (E249 SPEC `:428-432`). For the name, a search of `records/findings.md`
+headings for `namespace`, `qualified` and `name collision` found no row on how
+module systems keep two modules' type names apart. The XKCP spelling above is
+the one pinned source. No research is owed for this AMEND. The class question
+belongs to `:740` (c) and `enforcement/N53`.
