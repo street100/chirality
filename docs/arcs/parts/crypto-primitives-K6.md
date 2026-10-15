@@ -7,7 +7,7 @@ origin: new
 req: 2; read with 1, 7, 8 and 9
 status: blocked
 blocked-on: NEEDS-AUTHOR 6, the chaining value's length
-updated: 2026-10-14
+updated: 2026-10-15
 ---
 
 # crypto-primitives/K6: the tree mode for chunked marks
@@ -322,8 +322,8 @@ author's veto, as `:637`'s was:
 
 A floor between the two exists only where a give splits a path, the steps
 inside a block sealed with the parcel and the steps above it readable outside.
-No design holds such a give, and `K29`'s encoding is where one would be
-decided; the re-key column is what an intermediate floor buys. The profile
+No design holds such a give: `K29`'s order makes a split one offset, and no
+site or envelope carries one (§7); the re-key column is what it buys. The profile
 declares the band per kind of site, as it declares a tag's length (`:637`):
 the band sits beside `TagLen` in `E212`'s site table and changes only by
 `K27`'s legitimate means. Neither the asker nor the holder names it per fetch.
@@ -344,11 +344,11 @@ the band sits beside `TagLen` in `E212`'s site table and changes only by
   two `(High i)`. The module has no function for an unkeyed node over a keyed
   child.
 - **The position is the module's.** The node functions are private. The
-  module exports a build and a check that take the band as an erased index
-  `(0 b Band)` and compute each node's kind from its position, so no entry
-  takes "keyed" as an argument and no caller keys a level. A path is
-  `(Path i b)`, its `Low` steps below its `(High i)` steps, and under `b-open`
-  it holds no `Low` step.
+  module exports a build, a check over position-cut segments that returns the
+  path's typed nodes on `held`, and a serializer typed for the asker's slice
+  (§7), each taking the band as an erased index `(0 b Band)` and computing each
+  node's kind from its position, so no caller keys a level. A path is `(Path i
+  b)`, its `Low` steps below its `(High i)` steps, none `Low` under `b-open`.
 - **A `Low` step is expressible only in the asker's slice** of a give, `§10`'s
   envelope and `K29`'s encoding. This is UNS-55's direction read for the tree,
   that what may not be seen outside is inexpressible outside its declared
@@ -563,7 +563,123 @@ settles none of its options.
   - **Revisits the ruling owes elsewhere:** `E207` for the three `DuplexUse`
     arms; `E244`'s tag-only label list (`docs/arcs/parts/crypto-primitives-K19.md:252`)
     for `x-leaf`, `x-node` and `x-root b`; `E212`'s site table for the band
-    column; `E217` for `(DomMark i b)` on a chunked mark; `K29` for the step
-    types in its encoding and a `Low` step held to the asker's slice.
+    column; `E217` for `(DomMark i b)` on a chunked mark. `K29`'s, for the step
+    types and the asker's slice, is recorded at CP-65 and hands this row §7.
 - **Related:** [[arcs/crypto-primitives-arc]] rows `K5`, `K13`, `K19`, `K23`,
   `K27`, `K29`, `K30`, `K42`, `K45`; elements `E212`, `E244`; [[translations/keccak-sponge]].
+
+## 7. The exports `K29` consumes
+
+`K29`'s Question 7 (`docs/arcs/parts/crypto-primitives-K29.md:301-335`;
+`records/crypto-primitives.md` CP-65) leans on two exports §4 did not state.
+Under `enforcement/N54` only this module builds or opens a `Low` or `(High i)`
+step (`docs/arcs/enforcement-arc.md:608`), so `K29`'s parse builds no step and
+its store admits only what the check returns. Beside the build, the module
+exports two types and two functions.
+
+| export | is | constructors |
+|---|---|---|
+| `Seg` | an unchecked segment: `seg-low` or `seg-high`, each over bytes | exported. A segment claims nothing, so anyone builds one, `K29`'s parse among them |
+| `(HeldNode i b)` | a node a check authenticated: the mark's root, its leaf range `[a, b)`, and its value typed `Low` or `(High i)` | kept. The check alone builds one |
+| the check | over segments, below | none |
+| the serializer | over a `(Path i b)`, below | none |
+
+**The check over position-cut segments.**
+
+- **Takes** the mark's root, `size` and `n`; the index `i`; the band as
+  `(0 b Band)`; the parcel's bytes; the segments bottom-up as `K29`'s parse
+  cut them (`docs/arcs/parts/crypto-primitives-K29.md:225-227`); and a
+  terminus, the mark's root or one `HeldNode` of this mark.
+- **Recomputes the layout and reads no mark it is handed.** From `i`,
+  `N = ceil(size / n)` and the band's floor it derives `d(i', s)` `Low` steps
+  of `ℓ` B then `d(j, M)` `(High i)` steps of 16 B, and refuses, before a hash
+  runs, a segment whose arm or length disagrees with its position.
+- **Climbs** with the private node functions in the order `i` fixes. At the
+  root terminus it calls `g-root` or `x-root b` and compares with the mark's
+  root. At a `HeldNode` terminus it stops at the computed node whose range is
+  the terminus's and compares there, so a segment list cut short at that range
+  checks. This is `K29`'s climb that ends at the first kept node it reproduces
+  (`docs/arcs/parts/crypto-primitives-K29.md:24-27`, `:170-175`). A terminus
+  of another mark is refused: a range names one node within one mark's tree
+  (`:172-175`), and two values under one key can hold equal bytes at one
+  range, so a climb stopped at another mark's node proves nothing of this
+  mark's root.
+- **Returns** `held` with the path's nodes, the leaf, every sibling supplied
+  and every node computed, each a `HeldNode`; or `mismatch` and no node. So
+  `K29`'s admission rule (Q2) holds by type: its store holds no value this
+  check did not return.
+
+**The serializer typed for the asker's slice.**
+
+- **Takes** a `(Path i b)` and writes its steps bottom-up, with no index,
+  count or length prefix (`docs/arcs/parts/crypto-primitives-K29.md:144-158`),
+  typed `(PathBytes b)`. Writing a step opens it, so the serializer is this
+  module's.
+- **`(PathBytes b-sealed)` holds `Low` steps** and is content for the asker's
+  slice alone, the slice `§10`'s envelope gives (`.planning/REACH-MODEL.md:486-499`).
+  `(PathBytes b-open)` holds none and rides in any slice (`:320-321`).
+- **The slice has no holder.** No element holds `§10`'s envelope, and the
+  kept constructors stand on `enforcement/N53` and `N54`, unbuilt. Until they
+  land the slice rule is the tree's convention, as the step types are
+  (`:352-358`).
+
+**No give splits a path.** `K29`'s reading holds (`:323-326`). Every `Low`
+step sits below every `(High i)` step, so a split give is one offset,
+`d(i', s) · ℓ` B. It lacks a site that serves the upper steps outside the
+asker's slice, a row of `E212`'s site table, and an envelope that carries one
+path across two slices. Neither has a row, so `b-at k` stays unoccupied. G-short
+(`docs/arcs/parts/crypto-primitives-K29.md:334-335`) cuts the tail and sends it
+nowhere, so it splits nothing.
+
+**Precedent.** RFC 9162's verifier takes the path as raw hashes and returns
+pass or fail, keeping nothing (RFC9162:446-470). Bao's decoder verifies each
+node's chaining value as it is read and may return a chunk's contents only
+once it is valid (BAOSPEC:84-88), the nearest pinned form of nodes released on
+`held`. Neither types a node by its reader. A type exported with its
+constructors kept is Haskell 2010's export form, unpinned, owed by `N54`
+(`docs/arcs/enforcement-arc.md:608`). No query was run for a proof serializer
+typed by audience; that search is owed with KR2's re-query (§6).
+
+**What `E207` and `E244` owe the keyed half.**
+
+- **`E207`, six arms.** Its SPEC builds `DuplexUse` with four arms
+  (`docs/elements/specs/E207-domain-separator-SPEC.md:96-98`). The three
+  `DigestUse` arms (`:413-415`) and the three `DuplexUse` arms (`:430-432`)
+  enter by its extension rule, `x-root` with a field of the closed sum `Band`
+  as `x-tag` carries `TagLen` (E207 SPEC `:57`), `Band`'s arms the site table's
+  (`:327-328`). Tags are taken at mint, `0x85` contested with `K45`.
+- **`E244`, an entry.** Step 3 builds two tokenless entries, `tag` and `name`
+  (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:174-179`),
+  and `K19`'s Q8 lists `x-tag`, `x-name` and `x-cache` as the labels that run
+  with no token (`docs/arcs/parts/crypto-primitives-K19.md:252`). `x-leaf`,
+  `x-node` and `x-root b` run on `name`'s framing: N is `enc(u)` alone, 4 B
+  for `x-root b` with its band byte, the content absorbed, a 16 B tag read, no
+  token, both flags false, the output indexed under `E214`'s key term and its
+  label (E244 SPEC `:177-179`). `E244` owes them a tokenless entry, a third one
+  or `name`'s widened over a closed set of tag-only labels, which is `E244`'s
+  choice, and Q8's list gains the three. Its call count over a 4 KiB `x-leaf`
+  input confirms or corrects `:277-280`'s estimate. Step 3 waits on `E207`, so
+  `E207`'s arms land first.
+
+**Size and gate.** The two types and the two functions add about 40 lines to
+§6's estimate on the same basis, unmeasured. The gate gains three checks after
+check 9:
+
+10. at every `N` from 0 to 300 and floors 0 to 3, a segment list whose arm or
+    length disagrees with its position is refused before a hash runs; mutant:
+    the check taking the segment's arm in place of the recomputed one;
+11. serialize, cut at `K29`'s positions and check returns `held` with the
+    build's nodes, at every `i` of those trees under both bands, and no
+    `(PathBytes b-open)` holds a `Low` step; mutant: the serializer writing
+    top-down;
+12. a `HeldNode` of another mark at the same range, handed as terminus, is
+    refused, and one of this mark ends the climb at `held`; mutant: the
+    terminus's mark comparison dropped.
+
+⚑ *2026-10-15: `:346-351` said the module exports a build and a check over a
+typed `(Path i b)`. `K29`'s parse builds no step (CP-65), so the check takes
+position-cut segments and returns `HeldNode`s, and a serializer typed for the
+asker's slice is added. `:325-326` said `K29`'s encoding was where a split
+give would be decided; its order makes a split one offset, and it holds no
+such give. `:566-567` owed `K29` a revisit for the step types; CP-65 records
+it.*
