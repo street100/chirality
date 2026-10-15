@@ -81,7 +81,7 @@ Measured 2026-10-04 at `867cc7d`.
   rests on three conditions on the mode and none on the inner function:
   tree-decodable, message-complete, final-node separable (SAKURA:384-395,
   restated in `records/findings.md` FD-61 at `:1896`). The theorem itself is
-  [6]'s, which SAKURA:424 cites and no pin holds (FD-61 at `:1957`). The
+  [6]'s, which SAKURA:424 cites, pinned as SOUNDTREE (SOUNDTREE:20-21, :852; FD-134 at `:4410`). The
   coding puts frame bits at the end of every node (SAKURA:246-252), and the
   chaining value is the capacity, 64 B at `c = 512` (SAKURA:267-272,
   :611-612). SHAKE256 is Sakura's single final message node: FIPS202:30
@@ -158,7 +158,7 @@ fourth is the author's.
   each label from `E207`'s encoding.
 - **Costs:** three tags of `DigestUse`'s 64. The soundness argument is this
   tree's: it meets Sakura's three conditions by labels in place of frame bits,
-  and the theorem it leans on, [6]'s, is unpinned (research row KR1 in §6).
+  and the theorem it leans on, [6]'s, is SOUNDTREE's Theorem 1 (FD-134; KR1 in §6).
 - **Forbids:** what Shape A forbids, by `E207`'s prefix-free labels; and a
   tree node equal to any other use's input, since every input opens with its
   tag (`docs/arcs/parts/crypto-primitives-K23.md:164-166`).
@@ -173,22 +173,22 @@ internal nodes and spends fewer permutation calls on them.
 Computed 2026-10-04 by a scratch script over the formulas below, nothing run on
 this backend. SHAKE256's rate is 136 B and its padding takes at least one byte,
 so an input of `x` bytes costs `floor(x / 136) + 1` calls. A leaf label is 4 B,
-so a 4096 B parcel costs 31 calls; a binary node at 64 B chaining values is
-`4 + 128 = 132` B, one call. 1 GiB value, 64 B chaining values:
+so a 4096 B parcel costs 31 calls; a binary node is `4 + 128 = 132` B at 64 B
+chaining values and `4 + 96 = 100` B at 48 B, one call either way. 1 GiB value, at 64 B and at 48 B:
 
-| parcel `n` | `N` | fanout | proof per parcel | proof / `n` | internal-node calls / leaf calls | stored chaining values / size |
-|---|---|---|---|---|---|---|
-| 256 B | 4,194,304 | 2 | 1,408 B | 550% | 50% | 25.0% |
-| 1 KiB | 1,048,576 | 2 | 1,280 B | 125% | 12.5% | 6.25% |
-| 4 KiB | 262,144 | 2 | 1,152 B | 28.1% | 3.2% | 1.56% |
-| 4 KiB | 262,144 | 4 | 1,728 B | 42.2% | 2.2% | 0.52% |
-| 4 KiB | 262,144 | 16 | 4,800 B | 117% | 1.7% | 0.10% |
-| 64 KiB | 16,384 | 2 | 896 B | 1.4% | 0.2% | 0.10% |
+| parcel `n` | `N` | fanout | proof per parcel, 64 B | 48 B | proof / `n`, 64 B | 48 B | internal-node calls / leaf calls, 64 B | 48 B | stored chaining values / size, 64 B | 48 B |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 256 B | 4,194,304 | 2 | 1,408 B | 1,056 B | 550% | 413% | 50% | 50% | 25.0% | 18.8% |
+| 1 KiB | 1,048,576 | 2 | 1,280 B | 960 B | 125% | 93.8% | 12.5% | 12.5% | 6.25% | 4.69% |
+| 4 KiB | 262,144 | 2 | 1,152 B | 864 B | 28.1% | 21.1% | 3.2% | 3.2% | 1.56% | 1.17% |
+| 4 KiB | 262,144 | 4 | 1,728 B | 1,296 B | 42.2% | 31.6% | 2.2% | 2.2% | 0.52% | 0.39% |
+| 4 KiB | 262,144 | 16 | 4,800 B | 3,600 B | 117% | 87.9% | 1.7% | 1.3% | 0.10% | 0.08% |
+| 64 KiB | 16,384 | 2 | 896 B | 672 B | 1.4% | 1.0% | 0.2% | 0.2% | 0.10% | 0.07% |
 
 The parcel size moves every column more than the fanout does. A full fetch
 whose asker keeps verified nodes (`K29`'s cache) is sent each chaining value
-about once, so the stored column is also its wire overhead, near `64 / n`. A
-lone parcel carries the full path. At 64 B a path over more than 16 parcels
+about once, so the stored column is also its wire overhead, near `ℓ / n`. A
+lone parcel carries the full path. A path over more than 16 parcels at 64 B, or 32 at 48 B,
 exceeds radio's 256 B payload (`.planning/REACH-MODEL.md:632`), so there a
 parcel spans packets or the path is shortened by `K29`'s cache; the parcel's
 relation to the payload is `R4` (`:754`).
@@ -207,7 +207,7 @@ relation to the payload is `R4` (`:754`).
   `size` and `n`, so a false `size` fails at the first parcel checked, in any
   order. It costs at most 18 B in the root's input and nothing on the wire,
   since the mark already carries both; at 1 GiB and 4 KiB parcels the root's
-  input is 139 B, two calls in place of one, once per parcel check.
+  input is 139 B at 64 B, two calls in place of one, and 107 B at 48 B, one call, once per parcel check.
 
 `.planning/REACH-MODEL.md:79-82` keeps the count from disagreeing with `size`
 and `chunk`, and `:74-77` has one parcel prove membership with no other
@@ -255,7 +255,7 @@ option, keyed by layer (`records/author-calls.md:692`).
     of `2^k` in index order, the last one shorter, and Q2's split holds each
     block as one subtree: it peels powers of two of at least `2^k` until the
     remainder is the last block. Nodes inside a block are Shape B's, unkeyed
-    at 24 rounds, 64 B. A block's top and every node above it are keyed, 16 B,
+    at 24 rounds, `ℓ` B. A block's top and every node above it are keyed, 16 B,
     `E244`'s tag-only call under the domain key: `x-leaf` over the parcel
     where a block holds one parcel, `x-node` over two children otherwise. The
     root is `x-root b` over `left_encode(size) || left_encode(n) || C`, the
@@ -269,8 +269,8 @@ option, keyed by layer (`records/author-calls.md:692`).
     leaving the nodes above them unkeyed closes the same guess test, since
     every node above depends on a keyed value. Those nodes are tied to the
     domain either way, a keyed node over two 16 B values costs about what an
-    unkeyed node over two 64 B values does, and each step above the floor then
-    carries 16 B in place of 64. The ruling's "a node keyed at the levels seen
+    unkeyed node over two `ℓ` B values does, and each step above the floor then
+    carries 16 B in place of `ℓ`. The ruling's "a node keyed at the levels seen
     outside" is the band.
   - **Costs,** computed 2026-10-14 by a scratch script over the formulas, nothing
     run on this backend. A 24-round call counts 1 and a 12-round call 0.5.
@@ -278,16 +278,16 @@ option, keyed by layer (`records/author-calls.md:692`).
     `x` bytes is taken as `1 + ceil(x / 192)` 12-round calls, the SUV's call
     and one per absorbing block at `Ra` = 192 B (`docs/arcs/parts/crypto-primitives-K19.md:84-86`), an
     estimate within one call that `E244`'s SPEC confirms against the Engine.
-    1 GiB in 4 KiB parcels, `N` = 262,144, height 18, 64 B unkeyed values:
+    1 GiB in 4 KiB parcels, `N` = 262,144, height 18, unkeyed values of 64 B and of 48 B:
 
-    | band | build, per parcel | one parcel's check | a lone parcel's path | of which inside the asker's slice | a domain-key re-key |
-    |---|---|---|---|---|---|
-    | seam regime | 32.0 | 50 | 1,152 B | none | none |
-    | K-root, `k >= 18` | 32.0 | 49 | 1,152 B | 1,152 B | 1 call |
-    | `k = 12` | 32.0 | 49 | 864 B | 768 B | 127 calls |
-    | `k = 8` | 32.0 | 49 | 672 B | 512 B | 2,047 calls |
-    | `k = 4` | 32.0 | 49 | 480 B | 256 B | 32,767 calls |
-    | K-all, `k = 0` | 12.5 | 29.5 | 288 B | none | 3,276,799 calls, every byte re-read |
+    | band | build, per parcel | one parcel's check, 64 B | 48 B | a lone parcel's path, 64 B | 48 B | of which inside the asker's slice, 64 B | 48 B | a domain-key re-key |
+    |---|---|---|---|---|---|---|---|---|
+    | seam regime | 32.0 | 50 | 49 | 1,152 B | 864 B | none | none | none |
+    | K-root, `k >= 18` | 32.0 | 49 | 49 | 1,152 B | 864 B | 1,152 B | 864 B | 1 call |
+    | `k = 12` | 32.0 | 49 | 49 | 864 B | 672 B | 768 B | 576 B | 127 calls |
+    | `k = 8` | 32.0 | 49 | 49 | 672 B | 544 B | 512 B | 384 B | 2,047 calls |
+    | `k = 4` | 32.0 | 49 | 49 | 480 B | 416 B | 256 B | 192 B | 32,767 calls |
+    | K-all, `k = 0` | 12.5 | 29.5 | 29.5 | 288 B | 288 B | none | none | 3,276,799 calls, every byte re-read |
 
     Compute does not price keying: a keyed 4 KiB leaf is about 11.5 against the
     unkeyed leaf's 31, and a keyed node about 1 against 1. What a keyed layer
@@ -336,7 +336,7 @@ the band sits beside `TagLen` in `E212`'s site table and changes only by
   its arm, so a `b-sealed` name where `b-open` is required fails to load, as a
   `(Tag t64)` does at a `t128` site (`docs/arcs/parts/crypto-primitives-K27.md:94`). A split-give site adds an
   arm `b-at k` by the extension rule.
-- **A step's kind is its type.** `Low` is a 64 B value from `E206` under
+- **A step's kind is its type.** `Low` is an `ℓ` B value from `E206` under
   `g-leaf` or `g-node`; `(High i)` is a 16 B value from `E244` under key `i`,
   indexed by `E214`'s key term. The node functions are typed so that the
   wrong composition has no term: `g-node` takes two `Low`; the block top takes
@@ -370,13 +370,13 @@ the band sits beside `TagLen` in `E212`'s site table and changes only by
     values sit at fixed offsets after a self-delimiting label and fields;
   - *message-complete:* the leaves in index order are the value;
   - *final-node separable:* `g-root` differs from `g-leaf` and `g-node` in its
-    tag and in `L`, 192 against 512.
-  The bound those conditions buy is [6]'s, unpinned, and pinning it is KR1.
+    tag and in `L`, 192 against 512 at 64 B or 384 at 48 B.
+  The bound those conditions buy is [6]'s, `q²/2^(n+1)` (SOUNDTREE:20-21), pinned by FD-134.
 - **Q2, chosen: binary,** the left subtree full and holding the largest
   power of two below the count (BLAKE3SPEC:104-112), which is Sakura's pairing
   from index 0 (SAKURA:566-574). The wire is a ruled budget
   (`records/author-calls.md:628`), and binary carries the fewest bytes per
-  parcel at every `N` and every chaining length. At 64 B a binary node is one
+  parcel at every `N` and every chaining length. At 64 B and at 48 B a binary node is one
   call, so the interior adds about one call per parcel against a leaf's
   `floor((n + 4) / 136) + 1`.
 - **Q3, chosen: direct.** Reasons in §4.
@@ -391,8 +391,8 @@ one shorter.
 
 | node | input | output |
 |---|---|---|
-| leaf `i` | `enc(g-leaf) \|\| P_i` | 64 B |
-| internal | `enc(g-node) \|\| CV_l \|\| CV_r` | 64 B |
+| leaf `i` | `enc(g-leaf) \|\| P_i` | `ℓ` B |
+| internal | `enc(g-node) \|\| CV_l \|\| CV_r` | `ℓ` B |
 | root, seam | `enc(g-root) \|\| left_encode(size) \|\| left_encode(n) \|\| C` | 24 B |
 | block top of one parcel, keyed | `E244` tag-only under the domain key and `x-leaf`, over `P_i` | 16 B |
 | block top or node above it, keyed | `E244` tag-only under the domain key and `x-node`, over `CV_l \|\| CV_r` | 16 B |
@@ -410,8 +410,8 @@ under `b-open` every node is keyed.
 
 | sum | arm | T | L, bits | F | encoded |
 |---|---|---|---|---|---|
-| `DigestUse` | `g-leaf` | `0x02` | 512 | none | `02 02 02 00` |
-| `DigestUse` | `g-node` | `0x03` | 512 | none | `03 02 02 00` |
+| `DigestUse` | `g-leaf` | `0x02` | 512 at 64 B; 384 at 48 B | none | `02 02 02 00`; `02 02 01 80` at 48 B |
+| `DigestUse` | `g-node` | `0x03` | 512 at 64 B; 384 at 48 B | none | `03 02 02 00`; `03 02 01 80` at 48 B |
 | `DigestUse` | `g-root` | `0x04` | 192 | none | `04 01 C0` |
 
 Each tag sits in `DigestUse`'s quarter and no other arm holds it, so no new
@@ -457,7 +457,7 @@ Sakura's, and no translation holds it; a row is owed (§6).
 | 3 | How the root binds the count | RESOLVED | direct, `size` and `n` absorbed by the root; `.planning/REACH-MODEL.md:74-82`, BAOSPEC:90-93 |
 | 4 | The parcel size | RESOLVED | free per mark, `E217`'s refinement; the medium's bound is `R4`, the floor target's is `K13` (`docs/arcs/crypto-primitives-arc.md:214`) |
 | 5 | The keyed regime's chunked name, K-root or K-all | RESOLVED | keyed by layer, ruled at `records/author-calls.md:692`: the root keyed, and a band keyed from the floor a site declares up; `b-sealed` is K-root and `b-open` K-all; the site table beside `TagLen` in `E212` (`records/author-calls.md:637`); the type and costs in Q4 |
-| 6 | The chaining value's length | NEEDS-AUTHOR | two rulings pull apart; recommended 64 B, below |
+| 6 | The chaining value's length, the unkeyed steps alone | NEEDS-AUTHOR | `records/author-calls.md:693`, `unreviewed`; recommended (b), 48 B for value trees and each log at its head's grade, on the bound FD-134 pins (`records/findings.md:4410`), for the author's veto; below |
 | 7 | The inclusion proof's encoding and the verified-subtree cache | DEFERRED(`K29`) | `docs/arcs/crypto-primitives-arc.md:230` |
 | 8 | The nonce under `x-leaf`, `x-node` and `x-root b` | RESOLVED for the mode; DEFERRED(`K30`) per site | `E244`: a tag-only label's N is its `enc(u)` alone, and the call takes no token (`docs/arcs/parts/crypto-primitives-K19.md:251-252`); whether a site also takes one is `K30`'s |
 | 9 | The keyed node's and root's duplex call | RESOLVED | `E244`'s tag-only entry (`docs/elements/ledger.md:497`); its tag-only label list gains the three arms, owed to `E244` (§6) |
@@ -476,16 +476,16 @@ runs from its floor to the root, and the two sites the tree holds today are
 `b-sealed` and `b-open`, with an intermediate floor waiting on a give that
 splits a path (Q4).
 
-**NEEDS-AUTHOR 6, in plain words.** Each step of a parcel's proof is one
-chaining value. The published size at this capacity is 64 B (SAKURA:271,
-:611-612; KT256 at RFC9861:517-520). Shorter values save wire bytes but lower
-the proof: Sakura's bound gives half the length in bits, so 48 B is the
-shortest that still covers the seam name's 192 bits against substitution
-(`:638`), and 32 B covers 128. At 4 KiB parcels in 1 GiB a lone parcel's
-proof is 1,152 B at 64, 864 B at 48 and 576 B at 32. **Recommended:** 64 B.
-`:621` keeps arrangements as published, and a shorter value owes its own
-evidence; the wire saving per full fetch is under 1% of the value at 4 KiB
-parcels. Under `:692`'s ruling every keyed step is 16 B, since `E244`'s
+**NEEDS-AUTHOR 6, in plain words.** Each unkeyed step of a parcel's proof is
+one chaining value, `ℓ` B. The published size at this capacity is 64 B (SAKURA:271,
+:611-612; KT256 at RFC9861:517-520), where the root is the whole hash and its only collision guard. A value's name
+has the 64-byte commitment for that (`docs/arcs/parts/crypto-primitives-K50.md:205-209`), so a value tree owes the name's own substitution, 192 bits
+(`:638`). The one bound proved for a tree with chaining values cut to n bits holds substitution near n/2 bits (SOUNDTREE:20-21; FD-134), so 48 B is the
+shortest that covers 192 bits, and 32 B covers 128. At 4 KiB parcels in 1 GiB a lone parcel's
+proof is 1,152 B at 64, 864 B at 48 and 576 B at 32. **Recommended,** as `records/author-calls.md:693` reads:
+(b), 48 B for value trees, with FD-134 as the evidence `:621` asks of a shorter length, and each log at the length its head's grade owes, under its own arms (`K42`, `K63`); a full fetch saves 0.39% of the value against 64 B (Q2).
+32 B, (c), rests on a step no source publishes: the authors withdrew second-preimage preservation (SOUNDTREE:1346-1347), and the multi-target bound is proved only for keyed, masked nodes (HRSMT:1315). Both stand for the author's veto.
+Under `:692`'s ruling every keyed step is 16 B, since `E244`'s
 tag-only outputs stop at 128 bits (`docs/arcs/parts/crypto-primitives-K19.md:245`)
 and no `E244` arm squeezes a longer keyed value without a token. This
 question then reaches the unkeyed steps alone: every step of the seam tree,
@@ -500,9 +500,9 @@ settles none of its options.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block (bundle header);
   the mint takes the next free number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The chunk tree: a chunked mark's root over its parcels, binary, every node SHAKE256 under its own label, the root binding size and parcel size.** A leaf is SHAKE256 of g-leaf and one parcel read to 64 bytes, an internal node SHAKE256 of g-node and its two children's 64-byte values, and the root SHAKE256 of g-root, left_encode(size), left_encode(n) and the top split's children, read to the seam name's 24 bytes. The left subtree is full and holds the largest power of two below the count. One parcel and its sibling path check against the mark's root, size and n alone, so a false size fails at the first parcel checked. g-leaf, g-node and g-root enter E207's DigestUse at 0x02, 0x03 and 0x04. In a keyed domain the tree is keyed by layer: the root is the keyed duplex under x-root b at 16 bytes, b the band a site declares beside its tag length; every node from the band's floor up is a 16-byte tag-only keyed call under x-leaf or x-node, and every node below it is the unkeyed leaf or node named first; b-sealed keys the root alone and b-open every node. A step's kind is its type, Low or High i, and no entry takes whether a node is keyed. The chaining length waits on an author call. | primitive | OURS | Not built | SHAKE256, FIPS 202 §6.2; Sakura (BDPV 2013) §5.4 and its three soundness conditions; BLAKE3's tree rule; KangarooTwelve's count in the final node, RFC 9861 §3.2; BLAKE3's keyed_hash keyed at every node | SH |`
+  `| E<NN> | **The chunk tree: a chunked mark's root over its parcels, binary, every node SHAKE256 under its own label, the root binding size and parcel size.** A leaf is SHAKE256 of g-leaf and one parcel read to the chaining length ℓ, an internal node SHAKE256 of g-node and its two children's ℓ-byte values, and the root SHAKE256 of g-root, left_encode(size), left_encode(n) and the top split's children, read to the seam name's 24 bytes. The left subtree is full and holds the largest power of two below the count. One parcel and its sibling path check against the mark's root, size and n alone, so a false size fails at the first parcel checked. g-leaf, g-node and g-root enter E207's DigestUse at 0x02, 0x03 and 0x04. In a keyed domain the tree is keyed by layer: the root is the keyed duplex under x-root b at 16 bytes, b the band a site declares beside its tag length; every node from the band's floor up is a 16-byte tag-only keyed call under x-leaf or x-node, and every node below it is the unkeyed leaf or node named first; b-sealed keys the root alone and b-open every node. A step's kind is its type, Low or High i, and no entry takes whether a node is keyed. The chaining length ℓ waits on an author call, 48 bytes recommended for value trees. | primitive | OURS | Not built | SHAKE256, FIPS 202 §6.2; Sakura (BDPV 2013) §5.4 and its three soundness conditions; BLAKE3's tree rule; KangarooTwelve's count in the final node, RFC 9861 §3.2; BLAKE3's keyed_hash keyed at every node | SH |`
 - **Ledger row:**
-  `| E<NN> | chunk-tree | design | the chunk tree: binary over parcels of n bytes, g-leaf and g-node at 64-byte values, the root under g-root binding size and n at 24 bytes, the shape rule, the per-parcel check; keyed by layer, x-leaf, x-node and x-root b at 16 bytes over the site's band, the Low and High i step types | E206, E207, E217, E208, E212, E214, E244 | SH |`
+  `| E<NN> | chunk-tree | design | the chunk tree: binary over parcels of n bytes, g-leaf and g-node at ℓ-byte values, ℓ on an author call, the root under g-root binding size and n at 24 bytes, the shape rule, the per-parcel check; keyed by layer, x-leaf, x-node and x-root b at 16 bytes over the site's band, the Low and High i step types | E206, E207, E217, E208, E212, E214, E244 | SH |`
 - **Size:** one new module in `lib/crypto/`, about 150 lines: three node
   functions, the split rule, the path builder and the check; the keyed band
   adds three node functions, the block rule and the two step types, about 60
@@ -522,7 +522,7 @@ settles none of its options.
      path that drops its top sibling;
   4. a mark stating `size − 1` and `size + 1`, at an `N` that does and one that
      does not change, fails at parcel 0; mutant: a root that omits `size`;
-  5. at `n = 128`, two children's values presented as a parcel one level up
+  5. at `n = 2ℓ`, 128 at 64 B or 96 at 48 B, two children's values presented as a parcel one level up
      fail; mutant: `g-leaf` and `g-node` on one tag;
   6. a root differs from the seam name of its own input bytes; mutant: the
      root under `g-seam-name`;
@@ -540,7 +540,7 @@ settles none of its options.
   rank than a published number; each single call is checked by `E206`'s
   known answers, and each keyed call by `E244`'s.
 - **Waits on:** `E206`, `blocked` on `records/author-calls.md:675`. Either
-  answer serves the tree: every input but a leaf is at most 149 B, and under
+  answer serves the tree: every input but a leaf is at most 149 B at 64 B and 117 B at 48 B, and under
   one-shot entries a leaf holds its whole parcel, which acceptance holds
   anyway where a target buffers it in RAM. `E207`'s revisit to enter the
   six arms. `E208` for the gate. NEEDS-AUTHOR 6. The keyed half also waits
@@ -548,10 +548,10 @@ settles none of its options.
   band, on `E217` for the band index on a chunked keyed mark, and on
   `enforcement/N53` and `N54` for the module privacy the step types stand on.
 - **Rows owed, none added here:**
-  - **KR1, research.** Pin Bertoni, Daemen, Peeters and Van Assche,
-    "Sufficient conditions for sound tree and sequential hashing modes",
-    [6] at SAKURA:669, the theorem Shape B's argument leans on; FD-61 left it
-    unfetched (`records/findings.md:1957`).
+  - **KR1, research, served in part by FD-134.** Bertoni, Daemen, Peeters and
+    Van Assche, "Sufficient conditions for sound tree and sequential hashing modes",
+    [6] at SAKURA:669, is pinned as SOUNDTREE and read for second preimage only
+    (`records/findings.md:4410`); Theorem 1 read against Shape B's labels stays owed, with the translation row below.
   - **A translation row for the tree mode**, requirement 1: Sakura's three
     conditions and its bound rendered into this tree's forms, with Shape B's
     labels as the carrier for each condition. No roster row holds it;
@@ -683,3 +683,18 @@ asker's slice is added. `:325-326` said `K29`'s encoding was where a split
 give would be decided; its order makes a split one offset, and it holds no
 such give. `:566-567` owed `K29` a revisit for the step types; CP-65 records
 it.*
+
+⚑ *2026-10-15, against FD-134 (`records/findings.md:4410`) and
+`records/author-calls.md:693` as narrowed: `:460` and `:479-487` recommended
+64 B, on `:621`'s burden and a saving under 1%. `:693` now recommends (b), 48 B
+for value trees and each log at its head's grade, for the author's veto, and
+FD-134 is the evidence `:621` asks: the one bound proved for truncated chaining
+values holds substitution near n/2 bits (SOUNDTREE:20-21), and none carries
+(c) at 32 B (SOUNDTREE:1346-1347; HRSMT:1315). Every figure that read 64 B
+alone now gives 64 B and 48 B: Q2's table (`:176-186`), the radio line
+(`:191`), the root's input (`:210`), the band table (`:281-290`), `L` and the
+labels (`:373`, `:413-414`), the gate's check 5 (`:525`), the largest
+non-leaf input (`:543`); an unkeyed value is written `ℓ` B where it read
+64 B (`:258`, `:271-273`, `:339`, `:394-395`, `:503`, `:505`). `:84`,
+`:161`, `:374` and `:551-554` said [6] was unpinned; FD-134 pins it as
+SOUNDTREE.*
