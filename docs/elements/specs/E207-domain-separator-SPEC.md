@@ -147,7 +147,7 @@ asserts.
 |---|---|---|
 | P1 | AUSP800185's sha256 equals its `.meta`, and `:469` reads `yield 10000000 00000000` | none; a pin row |
 | C1 | `chirality_blob_file "lib:prog" prog/compiler.prog \| grep -c '(module crypto/'` prints 0 | none; a measurement |
-| G1 | each of the fourteen blocks equals the bytes bash builds from the design table's `T`, `L` and `F` columns (`:181-189`), and for `d-epoch` and `x-name` the note's (`:192`), with its own `left_encode` | M1, M2, M4, M5, M9, M10 |
+| G1 | each of the fourteen blocks equals the bytes bash builds from the design table's `T`, `L` and `F` columns (`:181-189`), and for `d-epoch` and `x-name` the note's (`:192`), with its own `left_encode` | M1 to M6, M9, M10 |
 | G2 | `left-encode 0` equals P1's line read bit 0 first (AUSP800185:408-409), `01 00`; 256, 65536, 2^56 and 2^63 − 1 equal the literals `2 1 0`, `3 1 0 0`, `8 1 0 0 0 0 0 0 0` and `8 127 255 255 255 255 255 255 255`, read from the definition at AUSP800185:461-466, which fix the digit order and the top width apart from bash's own `left_encode`; all twelve values equal bash's `left_encode` | M3 |
 | G3 | fourteen blocks, and no block equals or begins another, over all 182 ordered pairs | M1, M2, M9 |
 | G4 | `DigestUse` tags in 0 to 63, `DeriveUse` in 64 to 127, `DuplexUse` in 128 to 191, none in 192 to 255 | M4 |
@@ -267,8 +267,8 @@ encoder case, and every count the gate holds, G1's blocks, G3's pairs, G4's
 quarters and N2's total, rerun over the larger set. §3 is unchanged and no step
 waits on `K6`.
 
-⚑ **AMENDED 2026-10-15 against CP-28 (`records/crypto-primitives.md`), the
-three arms the design's table note adds (`docs/arcs/parts/crypto-primitives-K23.md:192`).**
+⚑ **AMENDED 2026-10-15 against CP-28 (`records/crypto-primitives.md`), recorded as CP-72,
+the three arms the design's table note adds (`docs/arcs/parts/crypto-primitives-K23.md:192`).**
 §1, §3, §4 and §5 held nine arms and twelve strings, G3 over 132 ordered
 pairs, N2 at 12 and eight mutants, and named none of `x-name`, `d-epoch` or
 `d-stage s`. Two land in step 1 and one is held, read 2026-10-15:
