@@ -4,7 +4,7 @@ slug: keyed-duplex-lake-keyak-motorist
 title: "**The keyed duplex: Lake Keyak, Motorist over Keccak-p[1600, 12] at c = 256 and one piston, as published, the stack's one keyed mode**"
 design: arcs/parts/crypto-primitives-K19.md
 status: audited
-updated: 2026-10-14
+updated: 2026-10-15
 ---
 
 # E244 SPEC: **The keyed duplex: Lake Keyak, Motorist over Keccak-p[1600, 12] at c = 256 and one piston, as published, the stack's one keyed mode**
@@ -16,7 +16,7 @@ updated: 2026-10-14
 **E244 cannot be built today.** Every step rests on E205's 12-round
 permutation, which is step 1 of six built, its steps 2 to 5 waiting on E245
 and E247 and its native gate on E248. The plan splits what is specced and
-buildable once the permutation and the lane load (`crypto-primitives/K67`) land
+buildable once the permutation and the state map (`E251`, from `crypto-primitives/K73`) land (⚑ *read "the lane load (`crypto-primitives/K67`)" until 2026-10-15, §7*)
 (the core, steps 1 and 2) from what waits on further elements and calls (the
 entries, the committing pair, the load-time boundary) and from the census,
 step 6, which is buildable after step 1 and held for the author's answer to F2.
@@ -37,7 +37,7 @@ sentence or cell names another file; a `PIN:LINE` reads `.planning/sources/PIN.t
   `keystream`, `wrap-key`, `name`, `seal-committed` and `open-committed`. Phase
   48's native judge `prog/gate-keyak.chiral`, fed by the front end
   `tools/test/keyak.sh`, runs gate rows 1 to 15 of the design, row 16a once
-  F2 is answered, and the per-block rows R5a and R5p, and every mutant they
+  F2 is answered, and the per-block rows R5a, R5p and R5a-map, and every mutant they
   name turns its row red. Row 16, the load-time boundary, and R5b are declared
   and run nothing until their carriers land (§4).
 - **Chosen shape:** Shape A with P3, Axis 3 K-com, Lake alone with Π a
@@ -55,13 +55,13 @@ sentence or cell names another file; a `PIN:LINE` reads `.planning/sources/PIN.t
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| the permutation | E205's `n12` member (`:360`) | `lib/crypto/keccak-p.chiral` holds step 1 alone, `rho-off` `:31` and `rc-bit` `:60`, no state and no `keccak-p` def. Step 4 builds it, behind steps 1N, 2 and 3 (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:161`, `:164`, `:180`, `:191`) | constrains: every step here waits on E205 step 4 |
-| the byte layer | "E206's byte layer" (`:360`) | the lane load and read are E206's step 1, inside the sponge's module (`docs/elements/specs/E206-keccak-sponge-SPEC.md:74`, `:143`), and E206 is `blocked` (`:6`, `:99-104`). The load needs `bits->i64` and `i64->bits`, E245's views at 64 (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:161`), and E245 leaves byte order at a load or store to `crypto-primitives/K67` (`:40`). `K67` is the lane load's roster row: *"First consumer"* E206's byte layer, *"then every module that absorbs bytes into the state"*, `open`, `unminted` (`docs/arcs/crypto-primitives-arc.md:1345`), placed beneath the permutation beside `K2` (`:1371-1372`) | constrains: the core imports the load and read from `K67`'s home and E244 does not rely on E206's step 1 for them; step 1 waits on `K67` designed, minted and built. Whether `K67` carries the whole state load or the lane word alone, with E205's `St` holding the lane order, is `K67`'s design to settle; a second copy in this module is two statements of one mapping ⚑ *2026-10-14, CP-57: the map from the state's 200 bytes to its 25 lanes is roster row `crypto-primitives/K73` (`docs/arcs/crypto-primitives-arc.md:1435`, `open`), over `K67`'s `load-le 64` and `store-le 64`; steps 1 and 2 wait on it beside `K67`* |
+| the permutation | E205's `n12` member (`:360`) | `lib/crypto/keccak-p.chiral` holds step 1 alone, `rho-off` `:31` and `rc-bit` `:60`, no state and no `keccak-p` def. Step 4 builds it, behind steps 1N, 2 and 3 (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:161`, `:164`, `:180`, `:191`) | constrains: every step here waits on E205 step 4. ⚑ *2026-10-15, CP-64: E205 step 2 declares the state `KeccakSt`, constructor `keccak-st` (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:165-174`, CP-62); the session's quantity-1 field holds a `KeccakSt` (§7)* |
+| the byte layer | "E206's byte layer" (`:360`) | the lane load and read are E206's step 1, inside the sponge's module (`docs/elements/specs/E206-keccak-sponge-SPEC.md:74`, `:143`), and E206 is `blocked` (`:6`, `:99-104`). The load needs `bits->i64` and `i64->bits`, E245's views at 64 (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:161`), and E245 leaves byte order at a load or store to `crypto-primitives/K67` (`:40`). `K67` is the lane load's roster row: *"First consumer"* E206's byte layer, *"then every module that absorbs bytes into the state"*, `open`, `unminted` (`docs/arcs/crypto-primitives-arc.md:1345`), placed beneath the permutation beside `K2` (`:1371-1372`) | constrains: the core imports the load and read from `K67`'s home and E244 does not rely on E206's step 1 for them; step 1 waits on `K67` designed, minted and built. Whether `K67` carries the whole state load or the lane word alone, with E205's `St` holding the lane order, is `K67`'s design to settle; a second copy in this module is two statements of one mapping ⚑ *2026-10-14, CP-57: the map from the state's 200 bytes to its 25 lanes is roster row `crypto-primitives/K73` (`docs/arcs/crypto-primitives-arc.md:1435`, `open`), over `K67`'s `load-le 64` and `store-le 64`; steps 1 and 2 wait on it beside `K67`* ⚑ *2026-10-15, CP-64: `K73` is minted `E251` and its SPEC audited (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:18`); `K67` is `E250`, `K74` is `E252`. The core imports `crypto/keccak-state` and reaches its `KeccakSt` through `E251`'s four defs alone, `ks-xor-in`, `ks-xor-byte`, `ks-out` and `ks-out-xor`, each entering through `E252`'s `range-guard`; it calls no `load-le` or `store-le` of its own and cases no lane. §7 maps each Piston operation onto them. Step 1 waits on `E251` in place of `K67`'s lane load* |
 | the session's linearity | carrier `:675`, PRB-113 open; row 8 convicts nothing until it closes (`:336`, `:249`) | PRB-113 is FIXED by E242 (`records/lenses/problems.md:1588-1597`; `docs/elements/catalog.md:673`, phase 45 at `tools/test/run-tests.sh:400`): a data type with a quantity-1 field is linear at load | agrees, and moves row 8's ω mutant forward: it runs at step 1 |
 | the session's constructors | kept in the module (`:249`) | GAP-28 stands, rostered as `enforcement/N54` (`records/lenses/gaps.md:394`; `docs/arcs/enforcement-arc.md:608`) | constrains: a caller building a session is the tree's convention until `N54` lands; row 8's third clause waits with it |
 | the core's reach | entries and "a judge under `lib/evidence/`" (`:248`) | a native judge never imports the module it judges (`docs/arcs/parts/enforcement-N10.md:222`; `prog/gate-shamir.chiral:17`); the gate's fixture does (`tools/test/samples/e220_shamir_fixture.chiral:34-35`) | constrains: the gate's caller of the core is its fixture root under `tools/test/samples/`, and the allowed set of rows 16 and 16a reads so. FLAG 1 |
 | row 16a's census | `E219`'s form at phase 44 (`:248`, `:787-797`) | `ur-census` reads crypto extents and the arc's ports alone (`lib/evidence/user-refusal.chiral:57-58`, `:175`) against an allowed set by prefix (`:45-49`); `evidence/blob-owner` gives each symbol's owner over the whole blob (`:7-11`) | constrains: row 16a is a census of every extent, in this gate's judge over `evidence/blob-owner`. E219's module is unchanged |
-| requirement 5 | not in the row's `req` (`2, 8`) | `records/author-calls.md:715` holds every kernel a target links to zero allocation per added block under both survivors (a) and (g). The counter exists (`lib/ports/process.port:36`). The prelude holds no indexed byte write (grep for `bset`, `bput`, `bytes-set`, `bmake` over `lib/prelude/`, 2026-10-14) | constrains: R5a measures the absorb loop at an output of fixed length; R5b, the plaintext loop with the output's own bytes outside, waits on the output's form (`crypto-primitives/K57`, `K58`, from `memory-discipline/M4`) |
+| requirement 5 | not in the row's `req` (`2, 8`) | `records/author-calls.md:715` holds every kernel a target links to zero allocation per added block under both survivors (a) and (g). The counter exists (`lib/ports/process.port:36`). The prelude holds no indexed byte write (grep for `bset`, `bput`, `bytes-set`, `bmake` over `lib/prelude/`, 2026-10-14) | constrains: R5a measures the absorb loop at an output of fixed length; R5b, the plaintext loop with the output's own bytes outside, waits on the output's form (`crypto-primitives/K57`, `K58`, from `memory-discipline/M4`). ⚑ *2026-10-15, CP-64: R5a's 0 has two accounts beside the core's, E205's permutation and `E251`'s constructions, 208 B a `KeccakSt` (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:30`, `:125`); the zero is `crypto-primitives/K20`'s (§7)* |
 | the labels | E207's `DuplexUse` with `x-seal` at `TagLen` and a `d-commit` arm (`:253`, `:366`) | E207's SPEC is `audited`, unbuilt, its step 1 waiting on nothing (`docs/elements/specs/E207-domain-separator-SPEC.md:119`); its gate is the shell form (`:64`) that `records/author-calls.md:698` retires; the two arm changes are an owed revisit | constrains: steps 3 and 4 wait on E207 built with that revisit |
 | the length and the index | E212's `TagLen` and site table, E214's `KeyIx` (`:261`) | both minted and `design` in the ledger (`docs/elements/ledger.md:483`, `:485`), with no SPEC under `docs/elements/specs/` | constrains: steps 3 and 4 wait on both built |
 | the token | `K30`'s linear token (`:254`) | `crypto-primitives/K30` is `designed`, `unminted` (`docs/arcs/crypto-primitives-arc.md:231`); `records/author-calls.md:682` and `:683` are now `ruled` | constrains: step 4 waits on K30's mint and build |
@@ -71,7 +71,7 @@ sentence or cell names another file; a `PIN:LINE` reads `.planning/sources/PIN.t
 | the phase | none | phase 45 is the last committed below 50 (`tools/test/run-tests.sh:400`); 46 is E243's, written at `:401` in the working tree and uncommitted; 47 is E245's (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:293`), 49 E247's (`docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md:148`), 50 E248's, registered by `7c3b9a76`; E248's SPEC records 48 as this SPEC's (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:62`), and no other file claims it (grep, audit 2026-10-14) | agrees: 48, its line placed between 47 and 49 |
 | pins | KEYAKLAKEKAT, KEYAKUNIT, KEYAKGEN, KEYAKSUPENC read at their lines | all tracked with `.meta` under `.planning/sources/`; E248's `pin-open` is its step 4, unbuilt (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:211`; step 1 built at `7c3b9a76`), its digest carried in each judge (`docs/arcs/parts/crypto-primitives-K24.md:216`) | constrains: rows 1 and 9 wait on E248 step 4, which E205 step 1N already waits on |
 
-- **Constraints carried into §3:** the byte layer imported from `K67`'s home;
+- **Constraints carried into §3:** the byte layer imported from `crypto/keccak-state` (`E251`, ⚑ *read `K67`'s home until 2026-10-15*);
   two modules; the gate's core caller is its fixture; row 16a a census of every
   extent in this judge; R5 split into R5a and R5b; private helpers in each
   module take a `ky-` prefix, since every def is exported (GAP-28).
@@ -106,17 +106,17 @@ written by the front end, never as a child's stdout (E219's form,
 `tools/test/user-refusal.sh:62-65`); any output larger than a few lines goes
 through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
 
-### Step 1: the core. Waits on E205 step 4, on E248, and on `K67`'s lane load
+### Step 1: the core. Waits on E205 step 4, on E248, and on `E251`'s state map
 - **Target:** new `lib/crypto/keyak-core.chiral`; new `tools/test/keyak.sh`,
   the fixture, `prog/gate-keyak.chiral`; one line in `tools/test/run-tests.sh`,
   `run_phase 48 "the keyed duplex, Lake Keyak (E244)"   keyak.sh`.
 - **Change:** the constants `ky-rs` 168, `ky-ra` 192, `ky-c` 256, `ky-lk` 40,
   `ky-pi` 1, the round count `n12` (KEYAKV2:987, :561-565, :981). Piston
   `Crypt` (keystream read before the absorb, KEYAKV2:389), `Inject`, `Spark`,
-  `GetTag` with its length coded into EOM (KEYAKV2:409-416). The Engine's
+  `GetTag` with its length coded into EOM (KEYAKV2:409-416), each over `E251`'s four defs as §7 maps them. The Engine's
   loops run to `ky-pi`, the SUV's diversification bytes `enc8(Π) ‖ enc8(i)`
   computed from it (KEYAKV2:517-518). Motorist's phases `ready`, `riding`,
-  `failed`, the session a data type holding the state in a quantity-1 field.
+  `failed`, the session a data type holding the state, a `KeccakSt`, in a quantity-1 field.
   The core start: lengths outside 0 or 16 to 32 B of key and 0 to 150 B of N
   refused at start; τ taken at start as 64 or 128 bits and refused otherwise,
   Motorist's session constant (KEYAKV2:659), so T(0) and every tag are τ/8 B
@@ -127,24 +127,24 @@ through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
   with the forget flag, the knot condition `(Π > 1) OR forget` (KEYAKV2:687);
   unwrap returns plaintext only on a matching tag (KEYAKV2:689).
 - **Gate rows:** 1 (KEYAKLAKEKAT:23-35 at KEYAKSUPENC:31-33 and :51's flags),
-  4 and 5 at the core, 7, 11, 15, row 8's first clause, R5a and R5p. Row 6
+  4 and 5 at the core, 7, 11, 15, row 8's first clause, R5a, R5p and R5a-map. Row 6
   is step 3's: at this step no module holds a label, so its mutant would edit
   nothing in `lib/`. Row 8's
   first clause: a fixture variant that unwraps on one session twice fails to
   load; its mutant drops the session's quantity-1 field to ω, and the variant
   loads. R5a: the fixture reads `heap-allocated` around a metadata-only wrap of
   N and of 2N blocks of 192 B and prints the delta, which the judge requires to
-  be 0; a sub-row R5p reads E205's permutation alone at N and 2N calls, so a
-  red R5a names its owner. Mutants: every mutant of design rows 1, 4, 5, 7, 11
+  be 0; sub-rows R5p, E205's permutation alone at N and 2N calls, and R5a-map, `E251`'s state calls alone at N and 2N blocks (§7),
+  so a red R5a names its owner. Mutants: every mutant of design rows 1, 4, 5, 7, 11
   and 15 (`:329`, `:332-333`, `:335`, `:339`, `:343`), and for R5a a `bcat` of
-  each block into an accumulator in the Inject loop. R5a's 0 is unmeasured: if
-  R5p shows E205's permutation allocating per call, R5a is red on E205's
-  account, the step reports it with R5p's figure, and the expectation is not
-  moved.
+  each block into an accumulator in the Inject loop. R5a is red at first build on two accounts beside the
+  core's: E205's permutation, R5p's figure, and `E251`'s constructions, 208 B a `KeccakSt`, three a metadata-only block (§7). The step
+  reports R5a red with R5p's and R5a-map's figures and the residue, R5a's delta less both, which is the core's own and gates at 0; the
+  expectation stays 0, `crypto-primitives/K20`'s. ⚑ *Read "R5a's 0 is unmeasured: if R5p shows E205's permutation allocating per call, R5a is red on E205's account, the step reports it with R5p's figure" until 2026-10-15, CP-64.*
 - **Size:** L, about 240 module lines and 300 gate lines.
-- **Waits on:** E205 step 4 (and through it E245, E247 and E248); E248 step 4
-  for row 1's pin; `crypto-primitives/K67`, the lane load and read, designed,
-  minted and built (§2).
+- **Waits on:** `E251` steps 1 and 2 built, and through them `E250` steps 1 to 3 and `E252`'s `range-guard` (§7);
+  E205 steps 2 to 4, `KeccakSt` and `n12` (and through them E245, E247 and E248); E248 step 4
+  for row 1's pin. ⚑ *Read "`crypto-primitives/K67`, the lane load and read, designed, minted and built" in place of `E251` until 2026-10-15, CP-64.*
 
 ### Step 2: row 9, KEYAKUNIT's global tag. Waits on step 1
 - **Target:** the fixture and `prog/gate-keyak.chiral` only.
@@ -276,17 +276,17 @@ through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
 | 15, T(0) checked at start | 1 | the compare skipped; the compare left to the first unwrap |
 | 16, the load-time boundary | 7 | a product module calling the core loads |
 | 16a, the census (F2, the session's reading), held for F2 | 6 | M16a, the judge copy with the owner test removed, which passes a product module calling the core; red at 16a alone |
-| R5a, zero per added absorbed block | 1 | a `bcat` per block in the Inject loop |
+| R5a, zero per added absorbed block; red until `K20` on E205's and `E251`'s accounts, its residue, the core's own, gating at 0 (§7). ⚑ *Read "zero per added absorbed block" alone until 2026-10-15, CP-64* | 1 | a `bcat` per block in the Inject loop, red at the residue |
 | R5p, E205's permutation alone at N and 2N calls | 1 | none: an attribution row naming R5a's owner, declared with no mutant and its reason stated (`records/author-calls.md:550`) |
+| R5a-map, `E251`'s state calls alone at N and 2N blocks, in the core's order for a metadata-only block (§7) | 1 | none: an attribution row as R5p is, its figure by form three `KeccakSt` constructions a block, 624 B, at `E251`'s G9 bar (A-XI, A-XB at A-ST) |
 | R5b, zero per added plaintext block, the output's bytes outside | after the output's form | a copy of the output per block |
 
-- **Baseline:** no `lib/crypto/keyak-core.chiral`, `lib/crypto/keyak.chiral`,
-  `tools/test/keyak.sh` or `prog/gate-keyak.chiral`; phase 48 unregistered.
-  Phases 31, 38, 41 to 46 and 50 are untouched.
+- **Baseline:** no `lib/crypto/keyak-core.chiral`, `lib/crypto/keyak.chiral`, `tools/test/keyak.sh`
+  or `prog/gate-keyak.chiral`; phase 48 unregistered. Phases 31, 38, 41 to 46 and 50 are untouched.
 - **Expected:** after each step, its rows print `ok` and each mutant it names
   is killed on its pinned red set. Rows 16 and R5b are declared and count
   toward the gate only once they run, as rows 8 and 2 did in the design
-  (`:754-759`). Row 16a lands only on the author's answer to F2. No row
+  (`:754-759`); R5a runs from step 1 and its zero counts once `K20` lands, its residue gating until then (§7). Row 16a lands only on the author's answer to F2. No row
   claims a load-time refusal before step 7.
 - **Named phase:** 48, "the keyed duplex, Lake Keyak (E244)", `keyak.sh`.
 - **Mutant:** each row's, built by the front end's `edit` over a scratch `lib/`
@@ -295,7 +295,7 @@ through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
   (`tools/test/gate-judge.sh:45-54`), and a mutant whose red set is empty reads
   red as a survivor (`prog/gate-shamir.chiral:649`).
 - **Done when:** `prog/gate-keyak.chiral`'s `gj-tally` exits 0 through
-  `tools/test/keyak.sh` with every row of the steps built `ok` and every named
+  `tools/test/keyak.sh` with every row of the steps built `ok`, R5a as Expected reads it, and every named
   mutant red, and `tools/test/run-tests.sh` shows phase 48 green.
 
 **What the gate does not prove:** the claims are in the ideal-permutation model
@@ -309,10 +309,10 @@ outside the tree.
 - **Deliberately unbuilt:** Ocean and Lunar (`records/author-calls.md:725`);
   `K14`'s independent sessions; `K44`'s snapshot; `K54`'s constant-time form;
   the once-per-call copy (`records/author-calls.md:715`); R5b until the
-  output's form (`K57`, `K58`, `memory-discipline/M4`).
-- **Needed and rostered, unminted:** the Keccak lane load and read that E206
-  and this module both import, `crypto-primitives/K67`
-  (`docs/arcs/crypto-primitives-arc.md:1345`), `open`; step 1 waits on it (§2).
+  output's form (`K57`, `K58`, `memory-discipline/M4`); R5a's zero until `crypto-primitives/K20` (§7).
+- **Needed and minted, unbuilt:** the Keccak state map that E206 and this module both import, `E251` (`crypto-primitives/K73`, SPEC audited),
+  over `E250` (`K67`, SPEC audited) and `E252` (`K74`, SPEC drafted); step 1 waits on them (§2, §7). ⚑ *Read "Needed and rostered, unminted: the Keccak lane load
+  and read ..., `crypto-primitives/K67` (`docs/arcs/crypto-primitives-arc.md:1345`), `open`" until 2026-10-15, CP-64.*
 - **Needed and unrostered:**
   - the importer refusal for `crypto/keyak-core`, which `crypto-primitives/K72`
     owes for `records/author-calls.md:674`'s inverse module too
@@ -322,8 +322,8 @@ outside the tree.
   the `d-commit` arm; E212's site row; `K23` for P3; `K36` (E214) for the
   commitment's released output; `key-custody/KC14` for the lock sites; the
   catalog row at `docs/elements/catalog.md:675` (`:806-809`).
-- **Follow-on:** E205, E206, E207, E212, E214, E245, E247, E248;
-  `crypto-primitives/K30`, `K67`; `enforcement/N53`, `N54`.
+- **Follow-on:** E205, E206, E207, E212, E214, E245, E247, E248, E250, E251, E252;
+  `crypto-primitives/K20`, `K30`; `enforcement/N53`, `N54`. ⚑ *Read "`K67`" for E250 to E252 until 2026-10-15.*
 - **Prior art:** Motorist's start as XKCP builds it (KEYAKMOTOR:688-703);
   SUPERCOP's flags (KEYAKSUPENC:31-33); KEYAKGEN's global tag (FD-132,
   `records/findings.md:4358`); T(0) (FD-133, `:4391`); the census form, the
@@ -342,7 +342,7 @@ outside the tree.
   [[elements/specs/E205-keccak-p-1600-nr-five-SPEC]],
   [[elements/specs/E206-keccak-sponge-SPEC]],
   [[elements/specs/E207-domain-separator-SPEC]],
-  [[elements/specs/E219-user-naming-refusal-no-crypto-SPEC]].
+  [[elements/specs/E219-user-naming-refusal-no-crypto-SPEC]], [[elements/specs/E251-keccak-state-map-keccak-f-SPEC]].
 
 ## 6. SPEC audit, 2026-10-14
 
@@ -449,7 +449,7 @@ a step that waits is specced and held, and that is no defect at this gate.
 **Notes, not fixes.**
 - R5a's 0 is unmeasured. If E205's 25-lane `St` allocates on every call, R5a
   is red on E205's account, and R5p names it. Step 1 then reports the red and
-  leaves the expectation where it is. E205 holds no allocation row.
+  leaves the expectation where it is. E205 holds no allocation row. ⚑ *2026-10-15, CP-64: measured by form, a `KeccakSt` construction allocates 208 B (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:202-206`), so R5a is red on E205's account and on `E251`'s; §7 states the report.*
 - E206 stays `blocked` on GAP-28, the same gap this SPEC builds around by
   convention, with row 8's third clause waiting (§2). That makes it a trigger
   for E206's owed revisit, outside this surface.
@@ -467,4 +467,102 @@ as a consumer beside E206.
 
 **Next step.** `python3 tools/pack/pack.py E244 --mark audited` by the
 dispatching session. Implementation starts at step 1 once E205 step 4 and
-`K67` land.
+`K67` land. ⚑ *`K67`'s place in that wait is `E251`'s since 2026-10-15 (§7).*
+
+## 7. The core over the state map
+
+`E251`'s SPEC is audited (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:18`,
+`:182-190`). `crypto/keyak-core` imports `prelude/prelude`, `crypto/keccak-p` and
+`crypto/keccak-state`. Its state is E205's `KeccakSt`, held in the session's
+quantity-1 field, and every access to it is one of `E251`'s four defs or E205's
+`keccak-p` at `n12`. The core builds the zero state once at start, `keccak-st`
+over 25 zero lanes, and otherwise neither builds nor cases a `KeccakSt`, so it
+states no byte position of the map. A read's `KsOut` is cased for its bytes and
+its state.
+
+**The map.** Π is 1, Rs 168 and Ra 192, so EOM, Crypt End, Inject Start and
+Inject End are bytes 192 to 195 (KEYAKV2:383; KEYAKMOTOR:18). ωC is 0 or the
+last tag's ℓ (KEYAKV2:416; KEYAKMOTOR:351), ωI is 0 or Rs (KEYAKV2:396;
+KEYAKMOTOR:464-472), and `io` and `ao` are the core's offsets into the input and
+the metadata.
+
+| Piston step | KEYAKV2 | XKCP's Motorist | the core's call |
+|---|---|---|---|
+| Crypt, wrap | `O ← s[ωC] ⊕ x`, `s[ωC] ← s[ωC] ⊕ x` (`:389`, `:393`) | `AddBytes` then `ExtractBytes` (KEYAKMOTOR:367-368) | `(ks-out-xor s I io ωC n)` for the ciphertext, then `(ks-xor-in s I io ωC n)` of the input, `n` `min(Rs − ωC, left)`. XKCP's order, absorb then read, gives the same bytes and state (`E251` SPEC:82) |
+| Crypt, unwrap | `O ← s[ωC] ⊕ x`, `s[ωC] ← x` (`:389`, `:391`) | `ExtractAndAddBytes` then `AddBytes` of `O` (KEYAKMOTOR:396-397) | `(ks-out-xor s I io ωC n)` for the plaintext, then `(ks-xor-in s O 0 ωC n)` of the output: `s ⊕ O` is `x`, the overwrite written as an XOR |
+| Crypt End | `s[Crypt End] ⊕= enc8(ωC)` (`:395`) | `AddByte` at `OffsetCryptEnd` (KEYAKMOTOR:378, :407, :432) | `(ks-xor-byte s 193 ωC)` |
+| Inject Start | `s[Inject Start] ⊕= enc8(ωI)` (`:399`) | `AddByte` at `OffsetInjectStart`, at ωI = Rs alone (KEYAKMOTOR:464-475) | `(ks-xor-byte s 194 ωI)`, at either ωI |
+| Inject | `s[ωI] ⊕= X` while ωI < Ra (`:400-402`) | `AddBytes` at `offsetInject` (KEYAKMOTOR:488) | `(ks-xor-in s A ao ωI m)`, `m` `min(Ra − ωI, left)` |
+| Inject End | `s[Inject End] ⊕= enc8(ωI)` (`:403`) | `AddByte` at `OffsetInjectEnd`, skipped at ωI = 0 (KEYAKMOTOR:497, :516-520) | `(ks-xor-byte s 195 ωI)` |
+| Spark | `s ← f(s)` (`:406-407`) | `State_Permute` (KEYAKMOTOR:176) | E205's `keccak-p` at `n12`; no `E251` call |
+| GetTag, EOM | `s[EOM] ⊕= enc8(ℓ)`, 255 at ℓ = 0 (`:410-413`) | `AddByte` at `OffsetEOM`, `0xFF` at 0 (KEYAKMOTOR:158-160) | `(ks-xor-byte s 192 e)`, `e` ℓ or 255, then Spark |
+| GetTag, read | `T ← s[0, ℓ)` (`:415`) | `ExtractBytes` from 0 (KEYAKMOTOR:630) | `(ks-out s 0 ℓ)`: τ/8 B for a tag and T(0), c′/8 = 32 B for a knot (KEYAKV2:694) |
+
+The SUV and a knot's chaining value enter by InjectCollective
+(KEYAKV2:511-522, :694-695), whose Piston step is the Inject row with Spark
+between blocks, so start and every knot reach the state through the same calls.
+
+**The frame bytes at every value.** XKCP writes Inject Start only at ωI = Rs
+and skips an Inject End of 0 (KEYAKMOTOR:464-475, :516, *"Optimization: don't xor
+zeroes"*), since `enc8(0)` XORs nothing. The core writes each frame byte as
+KEYAKV2:395-403 writes it, at every value. The bytes and the state agree either
+way, and the elision would put a branch on ωI to save one construction, a cost
+`crypto-primitives/K20` removes for every call. R5a-map counts the calls as made.
+
+**The bounds.** Each call enters through `E252`'s `range-guard`, on the state
+range against 200 and, in `ks-xor-in` and `ks-out-xor`, on the source range
+against `(blen src)` (`E251` SPEC:18). The core's ranges sit inside both: Crypt
+`[ωC, ωC + n)` within `[0, Rs)`, Inject `[ωI, ωI + m)` within `[0, Ra)`, the
+frame bytes at 192 to 195, a read `[0, ℓ)` with ℓ at most 32, and each source
+range the core's own walk over its input, `io + n` and `ao + m` at most its
+length. Every frame value is below 256 (KEYAKV2:378, Ra < 248), so
+`ks-xor-byte`'s low-byte mask changes none. A guard that ends inside the core is
+the core's defect, ending through `E176`'s routine. The guard's edges are
+`E251`'s G8 and `E252`'s gate, and no row here repeats them.
+
+**R5a's accounts.** R5a's block is 192 B of metadata alone, so it runs Inject
+and no Crypt (KEYAKV2:501-504, Crypt only while the input has more), then Spark:
+three `E251` calls, Inject Start, the absorb from 0 for 192 and Inject End, and
+one permutation. Each `E251` call that returns a state builds one `KeccakSt`,
+208 B by form (`lib/lowering/x64/mach.chiral:517`; `E251` SPEC:30, `:125`,
+`:202-206`). The block loop threads the `KeccakSt` and its offsets as arguments
+and rebuilds the session once per message, so no construction of the core's own
+lands per block. R5a's delta per added block then splits three ways:
+
+- **R5p**, E205's permutation, one call a block, its figure per call;
+- **R5a-map**, `E251`'s share. The fixture reads `heap-allocated` around N and
+  2N repetitions of one metadata-only block's three calls in the core's order,
+  on a state no permutation touches. By form it is 3 × 208 = 624 B, each call at
+  `E251`'s G9 bar, A-XI and A-XB at A-ST (`E251` SPEC:121, `:125`);
+- **the residue**, R5a's delta less R5p's and R5a-map's, the core's own,
+  expected 0.
+
+A block that carries plaintext adds the Crypt pair and Crypt End: six
+constructions and the Crypt read's 24 B `KsOut`, about 1,272 B (`E251`
+SPEC:205-206), beside the read's own output bytes. That block is R5b's, whose
+output form waits (§2).
+
+**What step 1 reports.** At first build R5a is red. The step reports R5a's delta
+per block, R5p's figure per call, R5a-map's per block, and the residue. The
+residue gates: at 0 the core holds its share of requirement 5, and R5a's mutant,
+a `bcat` per block, is red there. A residue above 0 is this element's defect and
+fails the step. An R5a-map above 624 B is an allocation inside `E251`, a `Bytes`
+that element's and a `Bits 64` value `E247`'s (`E251` SPEC:125). R5a's
+expectation stays 0. The zero for E205's and `E251`'s shares is
+`crypto-primitives/K20`'s, unminted (`docs/arcs/crypto-primitives-arc.md:221`),
+the backend's unboxing, and R5a counts toward the gate once `K20` lands (§4).
+
+**The waits.** Step 1 waits on `E251` steps 1 and 2 (`ks-xor-byte` and `ks-out`
+at its step 1, `ks-xor-in` and `ks-out-xor` at its step 2, `E251` SPEC:61-85),
+and through them on `E250` steps 1 to 3 and on `E252`, with `E176`'s routine
+commit behind both (`E251` SPEC:59); on E205 steps 2 to 4, `KeccakSt`, the
+steps and `n12`; and on E248 step 4 for row 1's pin. `E251`'s own waits, E245
+steps 1 to 4, E247 steps 1 to 3 and E248 steps 2 and 4 (`E251` SPEC:62), come
+with it.
+
+**Prior art.** XKCP's Motorist reaches its state through the SnP calls alone
+(KEYAKMOTOR:57-62, :113-122; FD-132, `records/findings.md:4358`), and the table
+above reads each of its calls against KEYAKV2's Piston. One fork is this
+tree's: XKCP's zero-XOR elision, which the core does not take. No external query
+ran. The FD row `E251`'s decision 9 owes, HXXKCP's SnP surface and the
+Motorist's calls read as the state map's surface, stays owed.
