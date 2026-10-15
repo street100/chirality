@@ -339,7 +339,7 @@ unpinned), and an `FD` row reading LLVMLANGREF:2524-2530 (`willreturn`,
     holds by the `i-prim` arm"* holds of `dead`, which the shipping path
     excludes, so an unused load runs today (P1's kind). PRB-122's owner line
     keeps any prim that can end through the class's routine, which reaches
-    the load and contradicts decision 8. One of the two moves when `E17`'s
+    the load and contradicts decision 8 (⚑ 2026-10-15, CP-63: decision 8 moved, an unread load kept while its offset can fail a bound; the readings agree). One of the two moves when `E17`'s
     repair is designed; a `revisit` of `K67` decision 8 against PRB-122.
   - The note's §4 and the roster row: *"the subtraction taken after the first
     compare so no sum overflows"* does not keep `lim − pos` from wrapping at
