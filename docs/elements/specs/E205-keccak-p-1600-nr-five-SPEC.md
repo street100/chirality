@@ -44,7 +44,7 @@ LFSR bits, with their gate rows, in shell until step 1N ports them to the native
   design measured (`K20`), a fused round (a composition owing a proof of
   equality under `records/author-calls.md:621`), the secrecy label and grades
   (`records/author-calls.md:626` expansion 4, `:660`), and every mode over the
-  permutation (`K4`, `K19`). No inverse step ships in the module.
+  permutation (`K4`, `K19`). No inverse step ships in the module. ⚑ *2026-10-15, revisit (§9): the remedy for that cost stays a non-goal, `emitted-speed/X1` to `X3` under `K20`'s law. The permutation's figure is this element's, and step 4 pins it (`docs/arcs/parts/crypto-primitives-K20.md:209`).*
 
 ## 2. What the code forces
 
@@ -171,7 +171,7 @@ Fixed sample states are `Bits 64` constants written once in the fixture source, 
   `KeccakSt` and a round index typed `(refine I64 (>= 0) (< 24))`, assembles that
   round's constant from `rc-bit` at the positions step 1 checked, and XORs it
   into lane `(0, 0)`. Gate rows: checks 2, 3 and 5 as the arc runs them, with
-  their mutants. ⚑ 2026-10-14, E245's DESIGN audit (`docs/arcs/parts/crypto-primitives-K66.md:431-435`): `iota` writes `rc-bit`'s seven bit positions as literals, 0, 1, 3, 7, 15, 31 and 63, since a walked position is an open count. ⚑ 2026-10-14, re-audit, the cost: each `rc-bit` call runs `rc-walk` for `j + 7 ir` steps (`lib/crypto/keccak-p.chiral:51-61`), so round `ir` takes `21 + 49 ir` calls of `rc-step`, 14,028 over 24 rounds and 10,542 over 12, at run time and with no fold to reach them (§2). Unmeasured; the step records check 5's wall time beside the rows and sets no bar. ⚑ *2026-10-15, revisit CP-62, PRB-121 (`records/lenses/problems.md:1700-1711`): this step named the state `St`, with no constructor named. `lib/crypto/chacha.chiral:66` declares `(data St () (st …))`, a second data type of one name is refused at load (`lib/module/loader.chiral:586`), and `resolve` looks a constructor up by `assoc` in one list across the blob (`lib/surface/surface.chiral:124`), so a program holding Keyak and ChaCha20-Poly1305 (`crypto-primitives/K58`) would fail to load, and a second `st` would meet ChaCha's, refused or shadowed, unmeasured. The two states also differ in width, field count and lane type under one spelling, which the regularity test refuses (`docs/definitions/design-principles.md:20-26`). Step 2 is unbuilt, so the name moves here, `KeccakSt` and `keccak-st`, which nothing under `lib/`, `prog/` or `tools/` declares. The general question, whether two modules' declarations may share a name in one blob, stays at `records/author-calls.md:740` option (c) and `enforcement/N53`; this rename asks nothing of either.* ⚑ *2026-10-15, re-audit (§8), the records this step writes, in E249 §3's grammar (§3's opening): `chi law`, one record a state of check 2's run, `index` its sequence number; `pi law 0`, check 3's marker state; and `iota law 0` to `23`, check 5's state at round `ir`, `index` the round. The `chi law` count is the number of states that place each of the 32 row values at each of the 320 rows, at least 32. The step writes it in the fixture and states it beside check 2's row, and L-χ's guard reads it (E249 SPEC `:306`). Since the fixture holds no RNG, a state's other rows are fixed, and check 2's neighbouring-row mutant, red on its pinned set, is what shows they vary enough.*
+  their mutants. ⚑ 2026-10-14, E245's DESIGN audit (`docs/arcs/parts/crypto-primitives-K66.md:431-435`): `iota` writes `rc-bit`'s seven bit positions as literals, 0, 1, 3, 7, 15, 31 and 63, since a walked position is an open count. ⚑ 2026-10-14, re-audit, the cost: each `rc-bit` call runs `rc-walk` for `j + 7 ir` steps (`lib/crypto/keccak-p.chiral:51-61`), so round `ir` takes `21 + 49 ir` calls of `rc-step`, 14,028 over 24 rounds and 10,542 over 12, at run time and with no fold to reach them (§2). Unmeasured; the step records check 5's wall time beside the rows and sets no bar. ⚑ *2026-10-15, revisit CP-62, PRB-121 (`records/lenses/problems.md:1700-1711`): this step named the state `St`, with no constructor named. `lib/crypto/chacha.chiral:66` declares `(data St () (st …))`, a second data type of one name is refused at load (`lib/module/loader.chiral:586`), and `resolve` looks a constructor up by `assoc` in one list across the blob (`lib/surface/surface.chiral:124`), so a program holding Keyak and ChaCha20-Poly1305 (`crypto-primitives/K58`) would fail to load, and a second `st` would meet ChaCha's, refused or shadowed, unmeasured. The two states also differ in width, field count and lane type under one spelling, which the regularity test refuses (`docs/definitions/design-principles.md:20-26`). Step 2 is unbuilt, so the name moves here, `KeccakSt` and `keccak-st`, which nothing under `lib/`, `prog/` or `tools/` declares. The general question, whether two modules' declarations may share a name in one blob, stays at `records/author-calls.md:740` option (c) and `enforcement/N53`; this rename asks nothing of either.* ⚑ *2026-10-15, re-audit (§8), the records this step writes, in E249 §3's grammar (§3's opening): `chi law`, one record a state of check 2's run, `index` its sequence number; `pi law 0`, check 3's marker state; and `iota law 0` to `23`, check 5's state at round `ir`, `index` the round. The `chi law` count is the number of states that place each of the 32 row values at each of the 320 rows, at least 32. The step writes it in the fixture and states it beside check 2's row, and L-χ's guard reads it (E249 SPEC `:306`). Since the fixture holds no RNG, a state's other rows are fixed, and check 2's neighbouring-row mutant, red on its pinned set, is what shows they vary enough.* ⚑ *2026-10-15, revisit (§9): `pi`, `chi` and `iota` each take the state at quantity 1, `(1 s KeccakSt)`. `round` passes each the state it holds at quantity 1, and a quantity-1 binder handed to a quantity-ω parameter is refused (§9, Q8). Each def cases the state once and rebuilds it once, so its body reads the lanes freely.*
 - **Size:** M, about 110 module lines and 150 gate lines.
 - **Waits on:** `Bits 64` with XOR, AND and complement at the width, a shift at
   the width to place a constant's bits, and the fixture's literal or view (§2).
@@ -183,7 +183,7 @@ Fixed sample states are `Bits 64` constants written once in the fixture source, 
   `docs/arcs/crypto-primitives-arc.md:1048`), the column read at `z − 1` a
   rotation by one. `rho` rotates each named lane by `rho-off` of its
   coordinates. Gate rows: check 4 on the 1600 unit states and check 6, with
-  their mutants. ⚑ 2026-10-14, E245's DESIGN audit (`docs/arcs/parts/crypto-primitives-K66.md:431-435`): each ρ rotate is written at its lane with literal coordinates, `(rho-off x y)` a closed pure count (`docs/arcs/parts/crypto-primitives-K66.md:236`), through no helper that takes them. ⚑ *2026-10-15, re-audit (§8), the records this step writes, in E249 §3's grammar (§3's opening): `rho law` and `theta law` over the 1600 unit states, `index` the state's number `i`, the bit set at lane `⌊i/64⌋` in `x + 5y` order and bit `i mod 64` (E249 SPEC `:114-115`). Check 6's other states, its linearity pairs, kernel and odd-parity samples and the zero state, go under a set word of their own and never under `law`, so L-θ's guard of 1600 `theta law` records (E249 SPEC `:303`) counts the unit states alone.*
+  their mutants. ⚑ 2026-10-14, E245's DESIGN audit (`docs/arcs/parts/crypto-primitives-K66.md:431-435`): each ρ rotate is written at its lane with literal coordinates, `(rho-off x y)` a closed pure count (`docs/arcs/parts/crypto-primitives-K66.md:236`), through no helper that takes them. ⚑ *2026-10-15, re-audit (§8), the records this step writes, in E249 §3's grammar (§3's opening): `rho law` and `theta law` over the 1600 unit states, `index` the state's number `i`, the bit set at lane `⌊i/64⌋` in `x + 5y` order and bit `i mod 64` (E249 SPEC `:114-115`). Check 6's other states, its linearity pairs, kernel and odd-parity samples and the zero state, go under a set word of their own and never under `law`, so L-θ's guard of 1600 `theta law` records (E249 SPEC `:303`) counts the unit states alone.* ⚑ *2026-10-15, revisit (§9): `theta` and `rho` take the state at quantity 1, `(1 s KeccakSt)`, as step 2's defs do.*
 - **Size:** M, about 70 module lines and 120 gate lines.
 - **Waits on:** a rotate at `Bits 64`, whose owner is open at `:668` between the
   family, `emitted-speed/X8`, and two shifts and an OR. ⚑ 2026-10-14, re-audit: `:668` ruled (a), so the rotate is E245's `rotl` lowered by E247 step 2 (§2), held by step 1N's wait; the heading's wait on `:668` is met. **The cost, until `enforcement/N32` folds a closed pure count:** each `(rho-off x y)` runs at run time, a `rho-walk` of `t + 1` frames for the lane reached at step `t` (`lib/crypto/keccak-p.chiral:25-35`), 300 frames a round, 7,200 over 24 rounds and 3,600 over 12, and each rotate takes the computed-count form `x-rol-cl`. K66 measured a computed count at about 2.8 ns over one bitwise operation on the two-shift form (`docs/arcs/parts/crypto-primitives-K66.md:126-128`, `:436-440`); on `x-rol-cl` and with the walks the cost is unmeasured. The step records check 4's wall time over the 1600 unit states beside the rows, and step 4 check 1's, each setting no bar.
@@ -197,11 +197,11 @@ Fixed sample states are `Bits 64` constants written once in the fixture source, 
   `docs/translations/keccak-p.md:273` states, so the 12-round member starts at
   round 12. The count is one binder `(w k Nr)` over `(data Nr () (n12) (n24))`,
   index and value at once (`records/author-calls.md:671`), and the window is a
-  two-arm case on it: `n12` starts at round 12 and `n24` at round 0.
+  two-arm case on it: `n12` starts at round 12 and `n24` at round 0. ⚑ *2026-10-15, revisit (§9): the state's quantity was unstated (`docs/elements/specs/E206-keccak-sponge-SPEC.md:71`). `keccak-p` is `(-> (w k Nr) (-> (1 s KeccakSt) KeccakSt))`, and `round` takes the state at quantity 1 beside the round index, as every `E251` def takes it (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:57`). At quantity 1 the permutation accepts a session's quantity-1 field, a quantity-1 parameter, an `E251` result over either, and a state bound at ω, which it may take again. At ω it refuses the first three (§9, Q2, Q4b, Q4c). The quantity is erased, and both forms allocate the same bytes a call (Q9).*
   Gate rows: check 1 on both published examples, the second chained from the
   first; check 8, whose round without ι is composed in the fixture from the four
-  exported steps; check 10(a) and (b). Every mutant those checks name. Checks 1, 10(a) and 10(b) read their pins through K24's reader (this section's opening). ⚑ 2026-10-14, re-audit: E248 step 4's.
-- **Size:** M, about 40 module lines and 160 gate lines.
+  exported steps; check 10(a) and (b). Every mutant those checks name. Checks 1, 10(a) and 10(b) read their pins through K24's reader (this section's opening). ⚑ 2026-10-14, re-audit: E248 step 4's. ⚑ *2026-10-15, revisit (§9), the permutation's allocation, which `crypto-primitives/K20` decision 7 sends here (`docs/arcs/parts/crypto-primitives-K20.md:209`): rows A24 and A12. The fixture reads `heap-allocated` (`lib/ports/process.port:36`) around N and 2N chained calls of `keccak-p`, at `n24` and at `n12`, on a state bound at ω, with no other call between. The figure is the delta per added call, the reading E244's R5p takes (E244 SPEC `:137`). Each figure is pinned exact at build with 0 as the stated target, `K20`'s form (`K20.md:205`): a figure other than its pin is red, either sign, and the commit that moves it re-pins it. The zero belongs to `emitted-speed/X1` to `X3` under `K20`'s law (`docs/arcs/emitted-speed-arc.md:326-328`), and no row here sets it. By form each step returns one `KeccakSt`, 208 B (`lib/lowering/x64/mach.chiral:517`), so the prediction is 1,040 B a round: 24,960 B at `n24`, `K20`'s figure, and 12,480 B at `n12`, unmeasured. Mutant M-A: `round` cases its result and rebuilds it, one more construction a round, red at A24 and A12 alone, by 4,992 B and 2,496 B.*
+- **Size:** M, about 40 module lines and 160 gate lines. ⚑ *2026-10-15, revisit (§9): A24, A12 and M-A add about 25 fixture and judge lines.*
 - **Waits on:** step 3 alone. Q1 is ruled, so the window needs no build-time pass.
 
 ### Step 5: check 7's records, the fixed samples at 24 and at 12. Waits on step 4 ⚑ *2026-10-15, revisit CP-62: the heading read "check 7, the round trip through the inverses. Waits on step 4 and on `crypto-primitives/K72`". K72 minted as E249, whose SPEC is audited (`docs/elements/specs/E249-keccak-p-1600-inverse-steps-SPEC.md` §6) and builds the inverses and the round trip; this step keeps the records they read.*
@@ -245,7 +245,7 @@ modes. None is a check on the permutation, and §5 names their homes.
   (`tools/test/run-tests.sh:367`) and is untouched.
 - **Expected:** after step 1, the new phase prints its offset and LFSR rows `ok`
   and three mutants red. After step 1N, the judge's tally holds the same rows and mutants, each mutant killed with its pinned red set. After step 5, every row of checks 1 to 8 and 10(a)(b)
-  prints `ok` and every mutant in the table turns at least one row red. ⚑ *2026-10-15, revisit CP-62: check 7's rows are E249's and print `ok` after E249 step 4 (E249 SPEC §4, *Expected*), which waits on this step's records. After step 5 alone, the rows of checks 1 to 6, 8 and 10(a)(b) print `ok` and their mutants are red; check 7 is green once E249 step 4 lands.*
+  prints `ok` and every mutant in the table turns at least one row red. ⚑ *2026-10-15, revisit CP-62: check 7's rows are E249's and print `ok` after E249 step 4 (E249 SPEC §4, *Expected*), which waits on this step's records. After step 5 alone, the rows of checks 1 to 6, 8 and 10(a)(b) print `ok` and their mutants are red; check 7 is green once E249 step 4 lands.* ⚑ *2026-10-15, revisit (§9): after step 4, A24 and A12 read their pinned figures and M-A is red at both.*
 - **Named phase:** "the Keccak-p[1600, nr] permutation (E205)", `keccak-p.sh`,
   at the number step 1 registers, 38 (`tools/test/run-tests.sh:395`), which step 1N keeps.
 - **Mutant:** each row of the table, built by the front end's `edit` in a scratch `lib/` copy for
@@ -297,7 +297,7 @@ waits on it, and the module's grade placement stays owed (`docs/arcs/parts/crypt
 - The published vectors as declared data, and the SHA-256 `pin-open` and pin reader that step 1N and checks 1 and 10 wait on: `crypto-primitives/K24` (`docs/decisions/decision-pin-digest.md`). ⚑ 2026-10-14, re-audit: minted as E248; its step 1 is built (`7c3b9a76`) and steps 2 to 4 are pending.
 - The law gate over the steps: `crypto-primitives/K16`.
 - Allocation per step: `crypto-primitives/K20`. The state in place: `K52`. A
-  narrow-word target: `K53`.
+  narrow-word target: `K53`. ⚑ *2026-10-15, revisit (§9): `K20` holds the law and the gate. The permutation's figure is pinned here, step 4's A24 and A12, and its zero is `emitted-speed/X1` to `X3`'s.*
 - `i64->str` on the minimum `I64`: PRB-78, owner none.
 
 **Drift found.** `docs/translations/keccak-p.md:194` says a shift of 64 has never
@@ -591,3 +591,102 @@ to 5, and step 1 is built. Step 5 is implement-ready behind step 4.
 
 **Prior art.** No new fork. Every fix applies E249's audited grammar or the
 arc's checks, and §7's search covers the name.
+
+## 9. Revisit, 2026-10-15: the state's quantity and the permutation's allocation
+
+**Trigger.** E244's SPEC re-audit,
+`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:604-611`
+(fix 5) and `:671-673` (owed). Step 4 stated no quantity for `keccak-p`'s
+state, which E206 had already found (E206 SPEC `:71`). E205 held no allocation
+row, and `crypto-primitives/K20` decision 7 sends that pin here
+(`docs/arcs/parts/crypto-primitives-K20.md:209`). **Verdict: AMEND.** The
+shape holds and two details were missing. Every correction is appended to the
+line it corrects, `:47`, `:174`, `:186`, `:200`, `:203`, `:204`, `:248` and
+`:300`, so no line from 1 to 593 moved.
+
+**Probes.** Fifteen scratch files ran on the tracked `bin/chirality-bin` at
+`ef2ff228` through `bin/chirality compile`, outside the tree. `St` is a
+two-field `I64` record standing for `KeccakSt`, `Sq` a session holding it in a
+quantity-1 field `(sq (1 s St))`, `kp` the permutation at quantity 1 and `kw`
+the same body at ω. Each body is a two-arm case on `(w k Nr)` into a round loop
+guarded `(<i i 24)`, and each round composes two steps.
+
+| probe | the call | result |
+|---|---|---|
+| Q1 | the session's field binder to `kp`, E244's Spark | loads, exit 21 |
+| Q2 | the same binder to `kw` | refused, "field binder usage mismatch" |
+| Q3 | the binder's lanes rebuilt, then `kw` | loads, exit 21 |
+| Q4a | `(kp n12 (s2 5 s))`, a quantity-1 step's result over the field binder | loads |
+| Q4b | the same through `kw` | refused, "field binder usage mismatch" |
+| Q4c | `(kw n12 (s2 5 s))` with `s` a quantity-1 parameter | refused, "linear binder usage mismatch" |
+| Q4d | the same through `kp` | loads |
+| Q4e, Q4f | `s` an ω parameter, through `kw` and through `kp` | both load |
+| Q5 | one ω-bound state read, then passed to `kp` at `n24` and at `n12`, step 5's samples | loads, and equals `kw` |
+| Q6 | one field binder passed to `kp` twice | refused, "field binder usage mismatch" |
+| Q7 | a `kp` whose body uses its `s` twice | refused, "linear binder usage mismatch" |
+| Q8 | a `kp` at quantity 1 calling ω steps on `s` | refused, "linear binder usage mismatch" |
+| Q9 | `heap-allocated` across 1,000 and 2,000 calls | per call: `kp` on the field binder 592 B; rebuild and `kw` 616 B; ω-held, `kp` and `kw` each 576 B |
+
+Q9 reads as follows. 576 B is the 24 step constructions of 24 B, `8(1 + 2)`
+(`lib/lowering/x64/mach.chiral:517`). 16 B is the session's rebuild. The
+rebuild that ω forces costs one more construction a call, 24 B here and 208 B
+for `KeccakSt`. The quantity itself costs nothing.
+
+**The call.** Quantity 1, on three grounds.
+1. *The callers' forms.* Quantity 1 admits every shape probed: a session's
+   field (Q1), a quantity-1 parameter (Q4d), an `E251` result over either
+   (Q4a), and an ω-bound state, taken again (Q4f, Q5). At ω the first three
+   are refused (Q2, Q4b, Q4c). Q4b and Q4c also narrow E244's condition at
+   `:530`: at ω, Spark on an `E251` result loads only if that call's own state
+   is ω-bound, which E244's block loop provides (Q4e). The only route around
+   the refusal is Q3's rebuild, 208 B a call.
+2. *`E251`'s quantity 1.* Every def over the state map takes `(1 s KeccakSt)`
+   (`E251` SPEC `:57`), so the map and the permutation share one signature
+   over one state.
+3. *The secret-bearing state's linearity.* E244's session and E206's entries
+   hold the state at quantity 1 (E206 SPEC `:70`). A permutation at ω cannot
+   take that state without a copy of its 25 lanes. At quantity 1 the chain
+   holds through the permutation, and a second use is refused (Q6, Q7). The
+   quantity binds the body and asks nothing of a caller holding ω, so the
+   fixture, check 8's composition and E249's apply child, all ω-held, are
+   unchanged.
+
+Q8 carries the call down the module. A quantity-1 `keccak-p` cannot hand its
+state to an ω `round` or step, so `round`, θ, ρ, π, χ and ι take the state at
+quantity 1 (`:174`, `:186`, `:200`). Each cases the state once and rebuilds it
+once, the forms Q1's steps took. A lane binder is unrestricted, so θ's
+parities read each lane as often as they need. The mutants of §4 edit lanes,
+constants and maps, and none of them reaches the state binder.
+
+**The allocation row.** Step 4 holds A24 and A12 (`:203`). They are read as
+E244's R5p reads the permutation (E244 SPEC `:137`), each pinned exact at
+build with 0 as the stated target. The zero belongs to `emitted-speed/X1` to
+`X3` under `K20`'s law. The prediction is 1,040 B a round, five constructions,
+which gives `K20`'s 24,960 B at `n24`. The figure is unmeasured. M-A, one
+extra construction a round, shows the rows read the delta. The rows land at
+step 4 because step 5 adds no module code.
+
+**Prior art.** The three published permutations pinned in this tree each take
+the caller's one state and give it back, with no copy. XKCP updates it in
+place through `KeccakP1600_plain8_state *` (HXXKCP:208, :223, :228, the pin
+under FD-76). Jasmin rebinds the one name, `state = __keccakf1600_ref(state);`
+(JADEKECCAKREF:101). HACL*'s spec maps value to value,
+`let state_permute (s:state) : Tot state` (HACLSPECSHA3:89). Both of those are
+pins under FD-139. None of them types a quantity, and quantity 1 is that shape
+written in this tree's form. No `FD` row covers a linear or affine typing of a
+permutation's state (a `grep` of `records/findings.md` for `linear type`,
+`affine`, `uniqueness` and `&mut` found none). No source is leaned on past the
+three pins, so no research is owed.
+
+**Owed outside this file.**
+- E206 SPEC `:71`: the permutation-call row's "unless `E205` step 4 declares
+  its state parameter at quantity 1" is met (`:200`), so no permutation call
+  rebuilds the 25 lanes.
+- E244 SPEC `:530`: with `keccak-p` at quantity 1, Spark loads on a
+  quantity-1 binder and on an `E251` result over one (Q1, Q4a, Q4d). Neither of
+  the two conditions is needed, and no rebuild of the 25 lanes is on that
+  path. Q4b and Q4c narrow that line's ω reading as above. R5p's per-call
+  figure at `n12` is E205's A12 pin.
+- `docs/arcs/parts/crypto-primitives-K20.md:209`: decision 7's pin is E205
+  step 4's A24 and A12, and the prediction it carries is A24's.
+- `E251`: nothing. Its defs are already at quantity 1.
