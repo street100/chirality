@@ -63,7 +63,7 @@ and no `Bits` operation is built for a probe to call.
 | a child's input | the apply child reads the judge's lines (design row 9) | a child runs with no argument (`lib/evidence/gate-judge.chiral:135-136`); a path is baked into a scratch copy of the source by the front end (`tools/test/pin.sh:61`, `:69`) | constrains: the apply child carries `(def e249-in Str "")` and `(def e249-out Str "")`, which the front end's `edit` fills |
 | large records | PRB-118's route (design row 15, `:336`) | `gj-write-path` writes a whole file (`lib/evidence/gate-judge.chiral:374-375`); `gj-read-path` reads one (`:87`) | agrees: the judge reads the fixture's record file, writes `P⁻¹(t)` to `e249-in`, and the child writes `P` of each to `e249-out`. No row prints a state |
 | wall time | each row's wall time recorded beside it (`:416-418`) | no clock is reachable from `lib/evidence/` or `runtime/proc` | constrains: the time is measured outside the judge, §4 *Cost* |
-| PRB-121 | `KiSt` avoids `St` (design row 2) | `lib/crypto/chacha.chiral:66` declares `St`, E205 step 2 declares a second, and a program importing both fails at load (`records/lenses/problems.md:1700-1711`). The apply child imports `crypto/keccak-p`, `evidence/gate-judge` and `evidence/pin-text`; none imports `crypto/chacha`, and `St` is declared under `lib/` only at `lib/crypto/chacha.chiral:66` and `lib/lowering/upper/lower.chiral:124`, outside that closure | agrees: the apply child holds one `St` and does not reach PRB-121. It spells E205's state constructor as E205 step 2 lands it, so a rename that settles PRB-121 before step 2 moves only that spelling |
+| PRB-121 | `KiSt` avoids `St` (design row 2) | `lib/crypto/chacha.chiral:66` declares `St`, E205 step 2 declared a second until CP-62 renamed it `KeccakSt`, constructor `keccak-st` (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:165-174`), and a program importing both failed at load (`records/lenses/problems.md:1700-1711`). The apply child imports `crypto/keccak-p`, `evidence/gate-judge` and `evidence/pin-text`; none imports `crypto/chacha`, and `St` is declared under `lib/` only at `lib/crypto/chacha.chiral:66` and `lib/lowering/upper/lower.chiral:124`, outside that closure | agrees: the apply child holds no `St` and does not reach PRB-121. It spells E205's state `KeccakSt` and its constructor `keccak-st`, as E205 step 2 now declares them. ⚑ *2026-10-15, CP-62: this read "E205 step 2 declares a second", "the apply child holds one `St`" and "a rename that settles PRB-121 before step 2 moves only that spelling"* |
 
 - **Constraints carried into §3:** the imports; one def per θ⁻¹ factor; the
   constructor names `ki-state`, `ki-rcs`, `ki-five`; the both-sided guard on
@@ -553,7 +553,7 @@ The questions put to this audit.
    is π's forward read, MI6's lane is the second field in `x + 5y` order.
 9. *PRB-118 and PRB-121.* As the SPEC says: rows print counts and an index,
    the child's stdout carries the write's result, and the large records go
-   by file. The apply child's closure holds one `St`.
+   by file. The apply child's closure holds one `KeccakSt` and no `St`. ⚑ *2026-10-15, CP-62: this read "holds one `St`".*
 10. *E205 step 5's owed edit.* Named in §5 and consistent with E205's §6
     (`:357-359`, `:389-395`). Two lines outside step 5 added: the judge's
     import list at `:135` and §4's *Expected*.
