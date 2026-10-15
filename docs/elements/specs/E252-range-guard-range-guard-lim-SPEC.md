@@ -3,7 +3,7 @@ element: E252
 slug: range-guard-range-guard-lim
 title: "**The range guard: (range-guard lim pos len) returns len when 0 ≤ pos, 0 ≤ len and pos + len ≤ lim, and otherwise ends through the bounds …"
 design: arcs/parts/crypto-primitives-K74.md
-status: draft
+status: audited
 updated: 2026-10-15
 ---
 
