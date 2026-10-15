@@ -59,7 +59,7 @@ Measured 2026-10-04 at `867cc7d`.
 | `DigestUse` holds `g-commit` `0x00` and `g-seam-name` `0x01`; twelve arms in all | `docs/arcs/parts/crypto-primitives-K23.md:181-182`, `:192`; `records/crypto-primitives.md` CP-28 at `:265` | DESIGNED | this row adds arms |
 | the configuration rule: a parameter rides in the label when two of its values run over one input under one construction and one key | `docs/arcs/parts/crypto-primitives-K23.md:196` | DESIGNED | the root's arm |
 | the tree's leaf and internal node as two `DigestUse` arms, unless the tree uses Sakura's own coding | `docs/arcs/parts/crypto-primitives-K23.md:217-219`, deferred at `:261` | DESIGNED | this row's choice |
-| the sponge: SHAKE256 over Keccak-p[1600, 24], a label absorbed first | `docs/elements/ledger.md:477` | DESIGNED (`E206`), `blocked` on `records/author-calls.md:675` | every node call |
+| the sponge: SHAKE256 over Keccak-p[1600, 24], a label absorbed first | `docs/elements/ledger.md:477` | DESIGNED (`E206`), `blocked`; `records/author-calls.md:675` ruled (L), the sponge waits for its linear record | every node call |
 | no entry takes a capacity, a rate, a suffix or a round count | `docs/arcs/crypto-primitives-arc.md:106`; checks 1 and 7 at `docs/arcs/parts/crypto-primitives-K4.md:293`, `:299` | DESIGNED | Shape choice in §4 |
 | the commitment is exactly SHAKE256, suffix included, the use label inside the message | `records/author-calls.md:673` | ruled | every node call |
 | every unkeyed hash at 24 rounds; one keyed mode, the 12-round duplex | `records/author-calls.md:639` | ruled | every node call; the keyed root |
@@ -69,7 +69,7 @@ Measured 2026-10-04 at `867cc7d`.
 | a value one member hands another carries the 64-byte commitment; no row gives a domain key a rotation, and one would re-index the keyed roots | `records/author-calls.md:685`; `docs/decisions/decision-domain-commitment.md:195-200` | dissolved | Q4's collision and re-key lines |
 | the arrangement varies, the formulas stay as published, every new arrangement owes its own evidence | `records/author-calls.md:621` | ruled | the CV length, Q3 |
 | the floor is 4 KB of RAM; the wire is the second budget | `records/author-calls.md:628` | ruled | fanout, parcel size |
-| every new gate is chirality, on `E208`'s judge floor | `records/author-calls.md:546` | ruled; `E208` at `design` (`docs/elements/ledger.md:479`) | the gate |
+| every new gate is chirality, on `E208`'s judge floor | `records/author-calls.md:546` | ruled; `E208` built (`docs/elements/ledger.md:479`) | the gate |
 | chunk size moves flat-list overhead 16x; binary nearly doubles node count, fanout 16 adds ~7% | `.planning/CRYPTO-TRANSLATION.md:455-459`, `T14` at `:595` | DESIGNED | §4's pricing |
 | the sponge translation passes the Sakura reading to this row | `docs/translations/keccak-sponge.md:432` | translated | this row |
 
@@ -124,7 +124,7 @@ no per-parcel proof.
 
 **Verdict:** a real delta. One element: the tree's node functions, its shape,
 its root, the per-parcel check, and six `E207` arms, three of them the keyed band's (Q4). The inclusion proof's
-wire encoding and its verified-subtree cache stay `K29`'s (`:230`).
+wire encoding and its verified-subtree cache stay `K29`'s (`docs/arcs/crypto-primitives-arc.md:230`).
 
 ## 4. The shapes
 
@@ -261,9 +261,9 @@ option, keyed by layer (`records/author-calls.md:692`).
     root is `x-root b` over `left_encode(size) || left_encode(n) || C`, the
     band `b` in the label's field, since two bands run over one value under
     one key (the configuration rule, `docs/arcs/parts/crypto-primitives-K23.md:196`).
-  - **K-root and K-all are its two ends.** A floor at or above the root's
+  - **K-root and K-all are its two ends.** At `N >= 2` a floor at or above the root's
     height leaves one block, the root over two unkeyed children, which is
-    K-root. A floor of 0 makes every parcel a block and every node keyed, which
+    K-root; at `N = 1` every floor's one block is leaf 0, keyed under `x-leaf`, so a floor gives `b-open`'s tree and `b-sealed` is K-root by its own row (`docs/arcs/parts/crypto-primitives-K6.md:320`). A floor of 0 makes every parcel a block and every node keyed, which
     is K-all.
   - **Why the band covers every level above its floor.** Keying the block tops and
     leaving the nodes above them unkeyed closes the same guess test, since
@@ -289,7 +289,7 @@ option, keyed by layer (`records/author-calls.md:692`).
     | `k = 4` | 32.0 | 49 | 49 | 480 B | 416 B | 256 B | 192 B | 32,767 calls |
     | K-all, `k = 0` | 12.5 | 29.5 | 29.5 | 288 B | 288 B | none | none | 3,276,799 calls, every byte re-read |
 
-    Compute does not price keying: a keyed 4 KiB leaf is about 11.5 against the
+    Compute does not price keying, on the estimate above and unconfirmed against the Engine; that reading is the session's, for the author's veto (`records/crypto-primitives.md` CP-51, F1): a keyed 4 KiB leaf is about 11.5 against the
     unkeyed leaf's 31, and a keyed node about 1 against 1. What a keyed layer
     costs is four things. **Re-keying:** a domain-key rotation, which has no
     row (`records/author-calls.md:685`), recomputes every keyed node, about
@@ -313,7 +313,7 @@ and the length, a holder which value is wanted, and the asker the value
 (`.planning/REACH-MODEL.md:488-499`). A path in the asker's slice is read by
 members alone. So the floor is the lowest step that a reader outside the
 domain holds, in a give or in a store. The session's application, for the
-author's veto, as `:637`'s was:
+author's veto, as `records/author-calls.md:637`'s was:
 
 | band | the site | floor |
 |---|---|---|
@@ -324,7 +324,7 @@ A floor between the two exists only where a give splits a path, the steps
 inside a block sealed with the parcel and the steps above it readable outside.
 No design holds such a give: `K29`'s order makes a split one offset, and no
 site or envelope carries one (§7); the re-key column is what it buys. The profile
-declares the band per kind of site, as it declares a tag's length (`:637`):
+declares the band per kind of site, as it declares a tag's length (`records/author-calls.md:637`):
 the band sits beside `TagLen` in `E212`'s site table and changes only by
 `K27`'s legitimate means. Neither the asker nor the holder names it per fetch.
 
@@ -418,7 +418,7 @@ Each tag sits in `DigestUse`'s quarter and no other arm holds it, so no new
 string equals or begins another, which the gate's exhaustive check reruns.
 The root needs its own arm because a whole value whose bytes equal a root's
 input would otherwise share its seam name, the configuration rule's case
-(`:196`). `L` carries the chaining length, so NEEDS-AUTHOR 6 changes these bytes
+(`docs/arcs/parts/crypto-primitives-K23.md:196`). `L` carries the chaining length, so NEEDS-AUTHOR 6 changes these bytes
 if it changes the length.
 
 The keyed regime adds three `DuplexUse` arms, each tag-only, at the next free
@@ -477,14 +477,14 @@ runs from its floor to the root, and the two sites the tree holds today are
 splits a path (Q4).
 
 **NEEDS-AUTHOR 6, in plain words.** Each unkeyed step of a parcel's proof is
-one chaining value, `ℓ` B. The published size at this capacity is 64 B (SAKURA:271,
+one chaining value, `ℓ` B. The published size at this capacity is 64 B, option (a) for every tree (SAKURA:271,
 :611-612; KT256 at RFC9861:517-520), where the root is the whole hash and its only collision guard. A value's name
 has the 64-byte commitment for that (`docs/arcs/parts/crypto-primitives-K50.md:205-209`), so a value tree owes the name's own substitution, 192 bits
-(`:638`). The one bound proved for a tree with chaining values cut to n bits holds substitution near n/2 bits (SOUNDTREE:20-21; FD-134), so 48 B is the
+(`records/author-calls.md:638`). The one bound proved for a tree with chaining values cut to n bits holds substitution near n/2 bits (SOUNDTREE:20-21; FD-134), so 48 B is the
 shortest that covers 192 bits, and 32 B covers 128. At 4 KiB parcels in 1 GiB a lone parcel's
 proof is 1,152 B at 64, 864 B at 48 and 576 B at 32. **Recommended,** as `records/author-calls.md:693` reads:
 (b), 48 B for value trees, with FD-134 as the evidence `:621` asks of a shorter length, and each log at the length its head's grade owes, under its own arms (`K42`, `K63`); a full fetch saves 0.39% of the value against 64 B (Q2).
-32 B, (c), rests on a step no source publishes: the authors withdrew second-preimage preservation (SOUNDTREE:1346-1347), and the multi-target bound is proved only for keyed, masked nodes (HRSMT:1315). Both stand for the author's veto.
+32 B, (c), rests on a step no source publishes: the authors withdrew second-preimage preservation (SOUNDTREE:1346-1347), and the multi-target bound is proved only for keyed, masked nodes (HRSMT:1315); its logs are as in (b). The three options, (a), (b) and (c), are `:693`'s as narrowed, the opening's (c) per profile removed there; all three stand for the author's veto.
 Under `:692`'s ruling every keyed step is 16 B, since `E244`'s
 tag-only outputs stop at 128 bits (`docs/arcs/parts/crypto-primitives-K19.md:245`)
 and no `E244` arm squeezes a longer keyed value without a token. This
@@ -512,8 +512,8 @@ settles none of its options.
   The basis is a count of functions against `lib/crypto/chacha.chiral`'s 163
   lines (bundle §3), unmeasured.
 - **The gate,** native on `E208`'s floor (`records/author-calls.md:546`):
-  1. the three label strings byte for byte, and `E207`'s prefix-freeness check
-     rerun over the larger set; mutant: two arms on one tag;
+  1. the six label strings byte for byte, the three `DigestUse` and the three `DuplexUse`, and `E207`'s prefix-freeness check
+     rerun over the larger set; mutant: two arms on one tag, `x-leaf` and `x-node` among them;
   2. a differential: the split rule against Sakura's pairing from index 0
      (SAKURA:566-574), roots equal at every `N` from 0 to 300 and on sampled
      sizes; mutant: the split at the largest power of two at or below the
@@ -528,10 +528,10 @@ settles none of its options.
      root under `g-seam-name`;
   7. the keyed band: at every `N` from 0 to 300 and floors 0 to 3 and above
      the height, the tree equals a second builder that forms the blocks first
-     and the tree over their tops, and the floor at or above the height equals
-     K-root's construction; mutant: the floor one height low;
-  8. one value's `b-sealed` and `b-open` roots differ, and a mark checked under
-     the other band fails at parcel 0; mutant: `x-root` without its `b` field;
+     and the tree over their tops, and at `N >= 2` the floor at or above the height equals
+     K-root's construction, at `N = 1` every floor `b-open`'s; mutant: the floor one height low;
+  8. at `N = 0`, where both bands' root inputs are one string and `b` alone parts them, one value's `b-sealed` and `b-open` roots differ, and at every `N >= 1` a mark checked under
+     the other band fails at parcel 0; mutant: `x-root` without its `b` field, which only the `N = 0` row convicts, since at `N >= 1` the children's widths part the inputs;
   9. under `b-open` no path holds a `Low` step, under `b-sealed` no `High`
      step, and a 32 B parcel under `x-leaf` differs from two keyed children
      under `x-node`; mutant: `g-node` in place of `x-node` above the floor.
@@ -539,11 +539,11 @@ settles none of its options.
   SHAKE256 outside the tree, declared as data with that provenance, a lower
   rank than a published number; each single call is checked by `E206`'s
   known answers, and each keyed call by `E244`'s.
-- **Waits on:** `E206`, `blocked` on `records/author-calls.md:675`. Either
-  answer serves the tree: every input but a leaf is at most 149 B at 64 B and 117 B at 48 B, and under
-  one-shot entries a leaf holds its whole parcel, which acceptance holds
+- **Waits on:** `E206`, `blocked`, which waits for its linear record under `records/author-calls.md:675`, ruled (L). That
+  answer serves the tree: every input but a leaf is at most 149 B at 64 B and 117 B at 48 B, and the
+  streaming state absorbs a leaf of any parcel size; the one-shot entries the ruling refused would have held a whole parcel, which acceptance holds
   anyway where a target buffers it in RAM. `E207`'s revisit to enter the
-  six arms. `E208` for the gate. NEEDS-AUTHOR 6. The keyed half also waits
+  six arms. `E208` is built (`docs/elements/ledger.md:479`). NEEDS-AUTHOR 6. The keyed half also waits
   on `E244` (`docs/elements/ledger.md:497`), on `E212`'s site table for the
   band, on `E217` for the band index on a chunked keyed mark, and on
   `enforcement/N53` and `N54` for the module privacy the step types stand on.
@@ -575,38 +575,38 @@ settles none of its options.
 Under `enforcement/N54` only this module builds or opens a `Low` or `(High i)`
 step (`docs/arcs/enforcement-arc.md:608`), so `K29`'s parse builds no step and
 its store admits only what the check returns. Beside the build, the module
-exports two types and two functions.
+exports two types and two functions. At the seam they carry no key or band index and every step is `Low`, by §5's requirement-9 row ("type indices: none").
 
 | export | is | constructors |
 |---|---|---|
 | `Seg` | an unchecked segment: `seg-low` or `seg-high`, each over bytes | exported. A segment claims nothing, so anyone builds one, `K29`'s parse among them |
-| `(HeldNode i b)` | a node a check authenticated: the mark's root, its leaf range `[a, b)`, and its value typed `Low` or `(High i)` | kept. The check alone builds one |
+| `(HeldNode i b)` | a node a check authenticated: the mark's root, its leaf range `[lo, hi)`, and its value typed `Low` or `(High i)` | kept once `enforcement/N54` lands, and then the check alone builds one. Until then any importer builds and cases one: measured 2026-10-15 on the tracked `bin/chirality-bin`, a second module built and opened a first module's record, exit 35 (the DESIGN audit below) |
 | the check | over segments, below | none |
 | the serializer | over a `(Path i b)`, below | none |
 
 **The check over position-cut segments.**
 
-- **Takes** the mark's root, `size` and `n`; the index `i`; the band as
+- **Takes** the mark's root, `size` and `n`; the parcel's index `i`, in `K29`'s notation, where the `i` of `(High i)` is the key's; the band as
   `(0 b Band)`; the parcel's bytes; the segments bottom-up as `K29`'s parse
   cut them (`docs/arcs/parts/crypto-primitives-K29.md:225-227`); and a
   terminus, the mark's root or one `HeldNode` of this mark.
-- **Recomputes the layout and reads no mark it is handed.** From `i`,
-  `N = ceil(size / n)` and the band's floor it derives `d(i', s)` `Low` steps
+- **Recomputes the layout and reads no arm a segment carries.** From `i`,
+  `N = ceil(size / n)` and the band's floor it derives, in `K29`'s terms (`docs/arcs/parts/crypto-primitives-K29.md:225`), `d(i', s)` `Low` steps
   of `ℓ` B then `d(j, M)` `(High i)` steps of 16 B, and refuses, before a hash
   runs, a segment whose arm or length disagrees with its position.
 - **Climbs** with the private node functions in the order `i` fixes. At the
   root terminus it calls `g-root` or `x-root b` and compares with the mark's
   root. At a `HeldNode` terminus it stops at the computed node whose range is
   the terminus's and compares there, so a segment list cut short at that range
-  checks. This is `K29`'s climb that ends at the first kept node it reproduces
+  checks; a terminus whose range is not on parcel `i`'s path, or a segment list that stops short of it or runs past it, is refused with the layout, before a hash runs. This is `K29`'s climb that ends at the first kept node it reproduces
   (`docs/arcs/parts/crypto-primitives-K29.md:24-27`, `:170-175`). A terminus
   of another mark is refused: a range names one node within one mark's tree
   (`:172-175`), and two values under one key can hold equal bytes at one
   range, so a climb stopped at another mark's node proves nothing of this
   mark's root.
 - **Returns** `held` with the path's nodes, the leaf, every sibling supplied
-  and every node computed, each a `HeldNode`; or `mismatch` and no node. So
-  `K29`'s admission rule (Q2) holds by type: its store holds no value this
+  and every node computed, each a `HeldNode`; `refused`, before any hash, where the layout or the terminus disagrees; or `mismatch` and no node. So
+  `K29`'s admission rule (Q2) holds by type once `N54` keeps `HeldNode`'s constructor, and by the tree's convention until then: its store holds no value this
   check did not return.
 
 **The serializer typed for the asker's slice.**
@@ -617,13 +617,13 @@ exports two types and two functions.
   module's.
 - **`(PathBytes b-sealed)` holds `Low` steps** and is content for the asker's
   slice alone, the slice `§10`'s envelope gives (`.planning/REACH-MODEL.md:486-499`).
-  `(PathBytes b-open)` holds none and rides in any slice (`:320-321`).
+  `(PathBytes b-open)` holds none and rides in any slice (`docs/arcs/parts/crypto-primitives-K6.md:320-321`).
 - **The slice has no holder.** No element holds `§10`'s envelope, and the
   kept constructors stand on `enforcement/N53` and `N54`, unbuilt. Until they
   land the slice rule is the tree's convention, as the step types are
   (`:352-358`).
 
-**No give splits a path.** `K29`'s reading holds (`:323-326`). Every `Low`
+**No give splits a path.** `K29`'s reading (`docs/arcs/parts/crypto-primitives-K29.md:327-335`) holds, and so does this design's (`docs/arcs/parts/crypto-primitives-K6.md:323-326`). Every `Low`
 step sits below every `(High i)` step, so a split give is one offset,
 `d(i', s) · ℓ` B. It lacks a site that serves the upper steps outside the
 asker's slice, a row of `E212`'s site table, and an envelope that carries one
@@ -644,10 +644,10 @@ typed by audience; that search is owed with KR2's re-query (§6).
 
 - **`E207`, six arms.** Its SPEC builds `DuplexUse` with four arms
   (`docs/elements/specs/E207-domain-separator-SPEC.md:96-98`). The three
-  `DigestUse` arms (`:413-415`) and the three `DuplexUse` arms (`:430-432`)
+  `DigestUse` arms (`docs/arcs/parts/crypto-primitives-K6.md:413-415`) and the three `DuplexUse` arms (`:430-432`)
   enter by its extension rule, `x-root` with a field of the closed sum `Band`
-  as `x-tag` carries `TagLen` (E207 SPEC `:57`), `Band`'s arms the site table's
-  (`:327-328`). Tags are taken at mint, `0x85` contested with `K45`.
+  as `x-tag` carries `TagLen` (`docs/elements/specs/E207-domain-separator-SPEC.md:57`), `Band`'s arms the site table's
+  (`docs/arcs/parts/crypto-primitives-K6.md:327-328`). Tags are taken at mint; `K45` reads no contest over `0x85` left (`docs/arcs/parts/crypto-primitives-K45.md:307`).
 - **`E244`, an entry.** Step 3 builds two tokenless entries, `tag` and `name`
   (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:174-179`),
   and `K19`'s Q8 lists `x-tag`, `x-name` and `x-cache` as the labels that run
@@ -655,10 +655,10 @@ typed by audience; that search is owed with KR2's re-query (§6).
   `x-node` and `x-root b` run on `name`'s framing: N is `enc(u)` alone, 4 B
   for `x-root b` with its band byte, the content absorbed, a 16 B tag read, no
   token, both flags false, the output indexed under `E214`'s key term and its
-  label (E244 SPEC `:177-179`). `E244` owes them a tokenless entry, a third one
+  label (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:177-179`). `E244` owes them a tokenless entry, a third one
   or `name`'s widened over a closed set of tag-only labels, which is `E244`'s
   choice, and Q8's list gains the three. Its call count over a 4 KiB `x-leaf`
-  input confirms or corrects `:277-280`'s estimate. Step 3 waits on `E207`, so
+  input confirms or corrects `docs/arcs/parts/crypto-primitives-K6.md:277-280`'s estimate. Step 3 waits on `E207`, so
   `E207`'s arms land first.
 
 **Size and gate.** The two types and the two functions add about 40 lines to
@@ -666,15 +666,15 @@ typed by audience; that search is owed with KR2's re-query (§6).
 check 9:
 
 10. at every `N` from 0 to 300 and floors 0 to 3, a segment list whose arm or
-    length disagrees with its position is refused before a hash runs; mutant:
-    the check taking the segment's arm in place of the recomputed one;
+    length disagrees with its position returns `refused` with no hash run, among them a 16 B `seg-high` at a `Low` position; mutant:
+    the check taking the segment's arm in place of the recomputed one, which climbs and returns `mismatch`;
 11. serialize, cut at `K29`'s positions and check returns `held` with the
     build's nodes, at every `i` of those trees under both bands, and no
     `(PathBytes b-open)` holds a `Low` step; mutant: the serializer writing
     top-down;
-12. a `HeldNode` of another mark at the same range, handed as terminus, is
+12. a `HeldNode` of another mark at the same range and with equal bytes there, two values sharing those parcels under one key, handed as terminus, is
     refused, and one of this mark ends the climb at `held`; mutant: the
-    terminus's mark comparison dropped.
+    terminus's mark comparison dropped, which returns `held` for the other mark.
 
 ⚑ *2026-10-15: `:346-351` said the module exports a build and a check over a
 typed `(Path i b)`. `K29`'s parse builds no step (CP-65), so the check takes
@@ -685,16 +685,167 @@ such give. `:566-567` owed `K29` a revisit for the step types; CP-65 records
 it.*
 
 ⚑ *2026-10-15, against FD-134 (`records/findings.md:4410`) and
-`records/author-calls.md:693` as narrowed: `:460` and `:479-487` recommended
-64 B, on `:621`'s burden and a saving under 1%. `:693` now recommends (b), 48 B
+`records/author-calls.md:693` as narrowed: this design's `docs/arcs/parts/crypto-primitives-K6.md:460` and `:479-487` recommended
+64 B, on `records/author-calls.md:621`'s burden and a saving under 1%. `:693` now recommends (b), 48 B
 for value trees and each log at its head's grade, for the author's veto, and
 FD-134 is the evidence `:621` asks: the one bound proved for truncated chaining
 values holds substitution near n/2 bits (SOUNDTREE:20-21), and none carries
 (c) at 32 B (SOUNDTREE:1346-1347; HRSMT:1315). Every figure that read 64 B
-alone now gives 64 B and 48 B: Q2's table (`:176-186`), the radio line
+alone now gives 64 B and 48 B: Q2's table (`docs/arcs/parts/crypto-primitives-K6.md:176-186`), the radio line
 (`:191`), the root's input (`:210`), the band table (`:281-290`), `L` and the
 labels (`:373`, `:413-414`), the gate's check 5 (`:525`), the largest
 non-leaf input (`:543`); an unkeyed value is written `ℓ` B where it read
 64 B (`:258`, `:271-273`, `:339`, `:394-395`, `:503`, `:505`). `:84`,
 `:161`, `:374` and `:551-554` said [6] was unpinned; FD-134 pins it as
 SOUNDTREE.*
+
+## 8. Design audit, 2026-10-15
+
+`pipeline-audit` at DESIGN level, at `f46a06c1`, on the bundle
+`python3 tools/pack/pack.py crypto-primitives/K6 --audit design`. **Verdict:
+BLOCKED** on NEEDS-AUTHOR 6 alone (`records/author-calls.md:693`,
+`unreviewed`). Nothing was minted. The status stays `blocked`. Every edit
+below kept its line, so every citation into lines 1 to 700 holds.
+
+**What holds.**
+
+- **The band's arithmetic, at both widths.** A scratch script over the
+  design's own formulas, run 2026-10-15 under `python3 -I`, nothing run on
+  this backend, reproduces every cell of `:283-290` at 64 B and at 48 B:
+  build 32.0 per parcel at every floor but 0 and 12.5 at 0; check 50 and 49
+  at the seam, 49 at every floor from K-root down to 4, 29.5 at 0; paths
+  1,152 / 864 / 672 / 480 / 288 B and 864 / 672 / 544 / 416 / 288 B; slices
+  768 / 512 / 256 B and 576 / 384 / 192 B; re-key 1, 127, 2,047, 32,767 and
+  3,276,799 calls, the exact count `2M − 1` over `M` blocks. Q2's table
+  (`:179-186`), the radio line (`:191`, 16 and 32 parcels), the root's input
+  (`:210`, 139 B in two calls and 107 B in one), the largest non-leaf input
+  (`:543`, 149 and 117 B) and the 0.39% saving (`:486`) reproduce too.
+
+- **The split and the blocks.** For `N` from 1 to 300 the BLAKE3 split
+  equals Sakura's pairing from index 0 at every `N`; at floors 0 to 9 and one
+  above the height every block is one subtree, every path is `d(i', s)` `Low`
+  steps then `d(j, M)` `(High i)` steps, and the sum is `d(i, N)`: zero
+  mismatches, as `K29`'s CP-65 run found. Check 2's mutant differs at every
+  power of two.
+
+- **The labels.** `left_encode` gives `02 02 02 00` and `02 02 01 80` for
+  `g-leaf`, `03 02 02 00` and `03 02 01 80` for `g-node`, `04 01 C0` for
+  `g-root`, and `01 80` behind each `DuplexUse` tag (`:413-415`,
+  `:430-432`). `x-root` carries `Band` as `x-tag` carries `TagLen`
+  (`docs/elements/specs/E207-domain-separator-SPEC.md:57`).
+
+- **`E207`'s four `DuplexUse` arms** (`docs/elements/specs/E207-domain-separator-SPEC.md:96-98`)
+  are a wait on `E207`'s revisit, which §6 names. They are no defect here.
+
+- **Every pin opens** and says what the design says: SOUNDTREE:20-21, :852,
+  :1346-1347; HRSMT:1315; BLAKE3SPEC:104-112, :641-648; RFC9162:446-470;
+  BAOSPEC:84-93, :142-150; KEYAKV2:565, :666-668 through
+  `docs/arcs/parts/crypto-primitives-K19.md:84-86`; SAKURA, FIPS202:30 and
+  RFC9861 at every line cited. Every `file:line` into `docs/` and `records/`
+  was opened; the FIXes below are the ones that did not hold.
+
+- **Phantom feature.** No banks name a hash tree, and `lib/` and `prog/`
+  hold no chaining value, node function or sibling path (grep 2026-10-15).
+  The delta is real.
+
+- **Decision discipline.** Rows 1 to 5 and 9 cite ruled or settled docs; rows
+  7 and 8 defer to rostered rows `K29` and `K30`. NEEDS-AUTHOR 6 stays open:
+  the design recommends (b) and answers nothing. Q6's options now read as
+  `records/author-calls.md:693` holds them, (a) 64 B for every tree, (b) value trees at 48 B,
+  (c) value trees at 32 B, logs at their heads' grade under (b) and (c).
+
+- **The mint packet.** The band is `UNASSIGNED`, as the bundle requires; both
+  rows carry the catalog's and the ledger's column counts; every `E#` named
+  is minted.
+
+- **The kept constructor, probed.** Two modules in a scratch root resolved
+  by `bin/chirality-resolve.sh` beside `lib/` and compiled by the tracked
+  `bin/chirality-bin`: `k6p/tree` declares a `HeldNode` record and a check
+  that builds one; `k6p/forger` imports it, builds one with its constructor
+  and cases another open. The program compiles and exits 35, both reads
+  through. So `HeldNode` is buildable today as a plain record, and its
+  kept constructor is the tree's convention until `enforcement/N54`, as this design's
+  `docs/arcs/parts/crypto-primitives-K6.md:352-358` and `:621-624` say. `:583` and `:609-610` claimed it held by
+  type; both now say when (`docs/arcs/enforcement-arc.md:608`).
+
+**FIXes made here.**
+
+- `:62` read `E206` as blocked on an open call, `:72` read `E208` at
+  `design`, and §6's waits (`:542-546`) carried both. Each is restated:
+  `records/author-calls.md:675` is ruled (L), and `E208` is built
+  (`docs/elements/ledger.md:479`).
+
+- `:264-266` and gate check 7: "a floor at or above the root's height is
+  K-root" fails at `N = 1`, where every floor's one block is leaf 0, keyed
+  under `x-leaf`, and `b-sealed` keeps `g-leaf`. Both now hold at `N >= 2`,
+  and check 7 expects `b-open`'s tree at `N = 1`.
+
+- `:292` stated "compute does not price keying" flat. It is CP-51's F1 and
+  rests on an estimate `E244`'s SPEC confirms, so it now reads as the
+  session's, for the author's veto.
+
+- `:480-487` named (b) and (c) and left 64 B unlabelled; (a) is named and
+  the three options are `records/author-calls.md:693`'s as narrowed.
+
+- Gate check 1 read three label strings; §7 hands `E207` six, and the
+  `x-leaf`/`x-node` tag mutant had no named killer. Check 1 now covers six.
+
+- Gate check 8's mutant, `x-root` without `b`, survives at every `N >= 1`,
+  where the two bands' children differ in width and so part the root inputs.
+  Only `N = 0` convicts it, and the check now names that row.
+
+- §7's check returned `held` or `mismatch`, so the refusal before a hash
+  had no outcome, and check 10's mutant, which climbs and mismatches, read
+  the same as the refusal. The check now returns `refused`, and check 10
+  expects it.
+
+- Check 12's other-mark terminus at "the same range" convicts the dropped
+  comparison only where the bytes there are equal. It now names two values
+  sharing those parcels.
+
+- §7 left a terminus off parcel `i`'s path undefined; it is refused with the
+  layout.
+
+- §7 typed only the keyed regime; the seam's exports carry no index, by §5's
+  requirement-9 row.
+
+- `(HeldNode i b)`'s range read `[a, b)` beside the band `b`; it reads
+  `[lo, hi)`. "Reads no mark it is handed" read against "takes the mark's
+  root"; it reads "no arm a segment carries". `d(i', s)` and the parcel's
+  `i` now cite `K29`'s notation.
+
+- Bare citations that resolved into the wrong file under `ledger-lint`'s
+  paragraph rule: `:127` (`:230`), `:316` and `:327` (`:637`), `:421`
+  (`:196`), `:483` (`:638`), `:620`, `:626`, `:646-650`, `:658`, `:661`,
+  `:688` and `:694`. Each is written in full. `:626` cited this design's
+  `:323-326` as `K29`'s reading, which sits at `K29.md:327-335`.
+
+- `:650` read `0x85` contested; `K45`'s question 14 reads no contest left
+  (`docs/arcs/parts/crypto-primitives-K45.md:307`).
+
+**Findings reported, outside this write surface.**
+
+- **Tier.** The design cites `.planning/REACH-MODEL.md` eleven times and
+  `.planning/CRYPTO-TRANSLATION.md` twice, the reach model as the row's own
+  authority (§1, §2, Q3, Q4's site rule, §7). Every cited line says what the
+  design says. The reach model's §3, §7, §10, §11 and §12 have no human-tier
+  home, so this is an arc-wide placement owed, which no run on one design
+  can close.
+
+- `K29` and `K6` both write the parcel index and the key index as `i`, in
+  one sentence at `docs/arcs/parts/crypto-primitives-K29.md:225`.
+
+**FLAG, blocking.**
+
+- **NEEDS-AUTHOR 6** (`records/author-calls.md:693`): *the length of an
+  unkeyed chaining value: (a) 64 B for every tree; (b) value trees at 48 B,
+  each log at its head's grade; or (c) value trees at 32 B, logs as in (b).*
+  Recommended (b), on FD-134 (`records/findings.md:4410`).
+
+**The re-audit after the ruling** is bounded to what `ℓ` reaches: `L` and the
+two label strings (`:413-414`, `:373`, `:421`), Q2's call counts, table and radio line
+(`:174-194`) and Q2's call (`:379-381`), the root's input (`:210`), the band table's 64 B and 48 B
+columns (`:283-290`), NEEDS-AUTHOR 6 and row 6 (`:460`, `:479-493`), gate
+check 5 (`:525`), the largest input (`:543`), and the catalog and ledger
+rows' `ℓ` (`:503`, `:505`), each struck to the ruled width. Keying, the band,
+§7's exports and gate checks 1 to 4 and 6 to 12 hold at either width.
