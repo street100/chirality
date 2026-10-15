@@ -7,7 +7,7 @@ origin: bind
 req: 1, 3, 4, 7, 8
 status: blocked
 needs-author: [Q17]
-updated: 2026-10-14
+updated: 2026-10-15
 ---
 
 # crypto-primitives/K58: the ChaCha20-Poly1305 AEAD of RFC 8439 §2.8. **The problem it solves**: one seal that hides and authenticates under a 256-bit key and a 96-bit nonce, on the pair's two assumptions and none of Keccak's. Its one-time key is ChaCha20's counter-0 block (`lib/crypto/poly1305.chiral:209-210`), so the composed tag's bound is Poly1305's with ChaCha20 standing in as a PRF: AEADLIMITS:486-498 gives the integrity advantage v(L+1)/2^103 as a reduction to Poly1305, and the composition analysis it rests on (AEADLIMITS:942-944) holds no pin, `KP1`. The row holds the built composition to this arc's requirements. **The nonce** comes from `K30`'s cell: RFC8439:996-999 makes it unique under one key and never random, RFC8439:1430-1433 states what a repeat loses, and today the seal takes it from its caller (`lib/crypto/poly1305.chiral:213`). **The key** is under `K36`'s index (E214), its ciphertext and tag indexed by the key's binding and the domain. **The limits** are stated numbers: the cap on failed verifications from AEADLIMITS:500, set against `K30`'s question 3 on forgery per key, and P_MAX at RFC8439:1212-1213. **The tag check** is constant time, RFC8439:1477-1479, which `te-fold` shapes (`lib/crypto/poly1305.chiral:223-230`) and `K54` checks. **Requirement 1**: the translation `docs/translations/aead-chacha20-poly1305.md` is `draft` with its known-gaps slot UNRUN (`:22`), and it owes that slot and `pipeline-audit` at TRANSLATE level. **Requirement 3**: RFC 8439 §2.8.2 and Appendix A.5 as declared data under `K24`. Build ownership is unchanged: `N1` built it and keeps it ⚑ **WIDENED 2026-10-04, CP-33.** This AEAD does not commit to its key: a ciphertext and tag that verify under two chosen keys can be built, from memory and unpinned, the partitioning-oracle literature `records/findings.md:2808` lists unfetched. So no lock that `key-custody/KC14` makes rests on this AEAD alone, and where one does, `K19`'s key-commitment candidates apply here. Research owed: `KG2`
@@ -231,9 +231,9 @@ expected side scores 124 (r1 and r2 red). The mutants, at the live lines:
 | m9 | ciphertext not padded (`:205`) | 252 | r1, r2 |
 | m10 | the `< 16` guard dropped (`:247`) | 255 | none |
 | m11 | the aad length field dropped (`:206`) | 252 | r1, r2 |
-| m12 | the seal's `cc-args-ok` test dropped (`:219`) | 255 | none |
-| m13 | the seal's short-stream test dropped (`:223`) | 255 | none |
-| m14 | the open's `cc-args-ok` test dropped (`:247`) | 255 | none |
+| m12 | the seal's `cc-args-ok` test dropped (`:219`) | 255 | none ⚑ *2026-10-15: leaves with `E253` step 1, which replaces the test by the two parses (`docs/arcs/parts/crypto-primitives-K57.md:264`, CP-76)* |
+| m13 | the seal's short-stream test dropped (`:223`) | 255 | none ⚑ *2026-10-15: under `E253` step 1 the seal cases `cx-ok` and `cx-wrap` where it compared lengths (`K57.md:264`), and a dropped test has no spelling, since the case names both arms and `cx-wrap` carries no output. The successor is the `cx-wrap` arm's refusal edited, reached only past P_MAX at counter 1, so no row convicts it, as none convicts m13; §7* |
+| m14 | the open's `cc-args-ok` test dropped (`:247`) | 255 | none ⚑ *2026-10-15: leaves with `E253` step 1, as m12 does* |
 
 Three readings follow. The audit's reading of 2026-10-04 holds as measured: a
 tamper law on the module's own seal convicts m7 by its aad flip, and m2, m3, m9
@@ -243,19 +243,19 @@ the guards repeat one another: `chacha-block`'s own refusal reaches the seal
 through `:223`, and under m14 a short key gives `pl-otk` an empty block to slice
 32 bytes from (`:210`), the `j > len` case of `records/author-calls.md:97`,
 whose tag then fails. All three test lengths that `K57`'s typed key and nonce
-carry in their type, so under the rewire each has no spelling.
+carry in their type, so under the rewire each has no spelling. ⚑ *2026-10-15: m12 and m14 test the key and nonce lengths; m13 tests the stream's refusal, which `E253` types as `cx-wrap`, and its successor keeps a spelling (§7).*
 
 **The routes the row names, and their state.**
 
 | route | owner | state |
 |---|---|---|
 | the pattern: a native gate in the element's own SPEC | E205 SPEC §4 (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:221-237`) | audited |
-| the two siblings that took the pattern for RFC 8439 | `K56` (`docs/arcs/parts/crypto-primitives-K56.md:214-238`), `K57` (`docs/arcs/parts/crypto-primitives-K57.md:238-273`) | designed; both still read `status: blocked` on `records/author-calls.md:707` and `:708`, each ruled 2026-10-06, and each owes a revisit stating its ruling |
+| the two siblings that took the pattern for RFC 8439 | `K56` (`docs/arcs/parts/crypto-primitives-K56.md:214-238`), `K57` (`docs/arcs/parts/crypto-primitives-K57.md:238-273`) | designed; both still read `status: blocked` on `records/author-calls.md:707` and `:708`, each ruled 2026-10-06, and each owes a revisit stating its ruling ⚑ *2026-10-15: both minted. `K56` is `E254`, its SPEC `draft`; `K57` is `E253`, its SPEC `blocked` on its §2 R1, which CP-76 settles (§7)* |
 | the counter wrap and P_MAX | `K57` Q5 (`K57.md:318`): `chacha-xor` refuses `ctr + ⌈len/64⌉ > 2^32`, which at counter 1 admits exactly P_MAX; `K58` states P_MAX as that instance | built as a run-time refusal, empty Bytes, by the PRB-115 fix (`2e20161`; `lib/crypto/chacha.chiral:182-189`); `K57`'s result sum designed, `:708` ruled (a) |
-| `pl-otk`'s two mutants, counter 1 and bytes past 32 | `K56`'s mutant group (`K56.md:231`), convicted by A.4. Under the rewire the counter-0 block is `otk-chacha0`'s, and `K55`'s gate check 9 runs the counter-1 mutant on it (`docs/arcs/parts/crypto-primitives-K55.md` §6) | designed |
+| `pl-otk`'s two mutants, counter 1 and bytes past 32 | `K56`'s mutant group (`K56.md:231`), convicted by A.4. Under the rewire the counter-0 block is `otk-chacha0`'s, and `K55`'s gate check 9 runs the counter-1 mutant on it (`docs/arcs/parts/crypto-primitives-K55.md` §6) | designed ⚑ *2026-10-15: they are `E246`'s, p13 and p14, convicted at §2.8.2's tag through the receiver's entry, p14 owed a line in its list (`docs/arcs/parts/crypto-primitives-K56.md:509`); this read "`K56`'s mutant group"* |
 | the key and nonce typed at 32 and 12 bytes | `K57` Shape A part 1 (`K57.md:240-247`); RFC8439:1210, `:1218` | designed, `:708` ruled (a); unbuilt, since the PRB-115 fix checks lengths at run time |
 | moving `aead-seal` and `aead-open` onto the record and the types | this row, `records/author-calls.md:714` | ruled (a) 2026-10-06; lands after `K55` and `K57` |
-| the vectors read in place from the pin | `K24` Shape B, whose Q9 hands RFC 8439's vectors to `K56` to `K58` (`docs/arcs/parts/crypto-primitives-K24.md:213`) | `status: blocked` on `records/author-calls.md:700` |
+| the vectors read in place from the pin | `K24` Shape B, whose Q9 hands RFC 8439's vectors to `K56` to `K58` (`docs/arcs/parts/crypto-primitives-K24.md:213`) | `status: blocked` on `records/author-calls.md:700` ⚑ *2026-10-15: `K24` is `E248`, SPEC `audited`; `pin-text` is built at its step 1 (`7c3b9a76`) and `pin-open` lands at its step 4 (`docs/elements/specs/E254-poly1305-held-requirement-3-by-SPEC.md:48`)* |
 | the native judge floor, raw `.chiral` plus `.port` | `E208`; `records/author-calls.md:698` | minted; ruled |
 | new gates written in chirality | `records/author-calls.md:546` | ruled |
 | the nonce as a linear token from a counter cell | `K30` Shape C (`docs/arcs/parts/crypto-primitives-K30.md:161-180`); its site table (`:264-269`) has no row for this AEAD, the CP-32 drift its cell names | designed, blocked on `:682`, `:683` |
@@ -431,7 +431,7 @@ sibling's, and whether the AEAD's entry itself refuses an over-long message.
      - the stream's refusal reaches the seal as `K57`'s result sum, and the
        seal returns a sum of its own in place of empty Bytes;
      - `cc-args-ok` leaves both entries, since the types carry the lengths
-       (m12 to m14);
+       (m12 to m14); ⚑ *2026-10-15: `E253` step 1 replaces it by the two parses (`K57.md:264`, CP-76), so the parses leave both entries here, and m12 and m14 have left already (§7);*
      - the callers follow: phase 31's fixture (`tools/test/crypto.sh:211`,
        `:215`), the only ones (§2).
 
@@ -465,7 +465,7 @@ sibling's, and whether the AEAD's entry itself refuses an over-long message.
      sum as its Shape A part 1 gives them (`K57.md:240-247`).
 - **Costs:** one judge and its fixture, and part 5's edit, about 25 to 35 of
   the 43 lines at `lib/crypto/poly1305.chiral:217-259`, unmeasured; the SPEC
-  sizes it. P1, V1 and V2 wait on `K24`'s reader. The law, refusal and mutant
+  sizes it. ⚑ *2026-10-15: `E253` step 1 takes about 20 of those lines (`K57.md:264`); part 5 keeps the signatures, the one-time key and the result sums, and the module move (§7).* P1, V1 and V2 wait on `K24`'s reader. The law, refusal and mutant
   rows need `E208`'s floor, which is live, and after part 5 they also need
   `K55`'s generators, `K57`'s types and `K30`'s token, so the element lands
   after all three (`:714`). ⚑ 2026-10-14: this read *"This element changes
@@ -521,7 +521,7 @@ sibling's, and whether the AEAD's entry itself refuses an over-long message.
 - **Chosen:** Shape A. B is held on Q17, and D fell when
   `records/author-calls.md:708` ruled `K57`'s option (a) on 2026-10-06. ⚑
   2026-10-14: this read *"B is held on `records/author-calls.md:702` and `:707`,
-  and D is taken only if `:708` rules `K57`'s option (b)."*
+  and D is taken only if `:708` rules `K57`'s option (b)."* ⚑ *2026-10-15: Shape A gains part 6, the AEAD's defs in a module of their own, by the one-gate rule (§7).*
   - A over C: each RFC 8439 row carries its own gate, `K56` and `K57` each set
     one up, and C reopens a blocked design.
   - A over E: for the reasons `K56` and `K57` give.
@@ -535,17 +535,17 @@ sibling's, and whether the AEAD's entry itself refuses an over-long message.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Which vectors, and how they are read | RESOLVED: §2.8.2 and A.5, each opened at its nonce, read in place from `RFC8439`. ⚑ 2026-10-14: read *"seal and open each"* until the seal stopped naming a nonce (Q20) | `K24` Shape B and Q9 (`docs/arcs/parts/crypto-primitives-K24.md:213`). ⚑ 2026-10-14: `:700` is dissolved into `docs/decisions/decision-pin-digest.md`, and `K24`'s DESIGN audit is blocked on `records/author-calls.md:734` (`af54845`), so P1, V1 and V2 wait on `K24` and the four mutants red at V2 alone wait with them |
-| 2 | The mutant set | RESOLVED: the ten in §4 Shape A part 3, each with its convicting row; the dropped length guard recorded as a survivor | Measured in §2. Requirement 3 (`docs/arcs/crypto-primitives-arc.md:107`) records a mutant no check convicts as a finding. `pl-otk`'s two mutants stay in `K56`'s group (`K56.md:231`), where A.4 convicts them, and are not duplicated |
+| 2 | The mutant set | RESOLVED: the ten in §4 Shape A part 3, each with its convicting row; the dropped length guard recorded as a survivor | Measured in §2. Requirement 3 (`docs/arcs/crypto-primitives-arc.md:107`) records a mutant no check convicts as a finding. `pl-otk`'s two mutants stay in `K56`'s group (`K56.md:231`), where A.4 convicts them, and are not duplicated ⚑ *2026-10-15: they are `E246`'s, p13 and p14, convicted at §2.8.2's tag through the receiver (`K56.md:509`). m12 and m14 leave with `E253` step 1, and m13 is re-read against `cx-wrap` (§7)* |
 | 3 | The compare over 8 bytes surviving G6 | RESOLVED: the gate holds a flip of the tag's last byte | RFC8439:1483-1484 forbids truncation. The row is r5, measured |
 | 4 | The length guard at `:236` | RESOLVED: kept, named as the one survivor, and the slice it prevents reported | `sl.prog`: `bslice` at start −1 returns 16 bytes from a 15-byte buffer. The prelude's range behaviour is not this row's: `records/author-calls.md:97` rules a trap at `nb-bslice`, which covers `i < 0` (`docs/arcs/parts/diagnostics-L5.md:602`) and would convict m10 by r7 once built. The lens row is owed (§6) |
 | 5 | The judge's floor and file kind | DEFERRED(`E208`) | Raw `.chiral` plus `.port`, `records/author-calls.md:698`. Mutants are built by the front end, as `crypto.sh:368-398` builds M2 |
 | 6 | P_MAX and the wrap | RESOLVED: Shape A, P_MAX the stream's refusal at counter 1, passed on by the seal. `records/author-calls.md:708` ruled (a) on 2026-10-06. ⚑ 2026-10-14: read NEEDS-AUTHOR on `:708`; ⚑ read DEFERRED(`crypto-primitives/K57`) until the DESIGN audit of 2026-10-04: `K57` is `status: blocked` on `:708`, whose option (b) holds the typed entry and its wrap refusal, and under (b) this row's chosen shape becomes D | `K57` Q5 (`K57.md:318`): the stream refuses `ctr + ⌈len/64⌉ > 2^32`, which at counter 1 is P_MAX, `RFC8439:1212-1213`. `K58` states it in its SPEC. Built at run time by the PRB-115 fix (`lib/crypto/chacha.chiral:182-189`), the seal returning empty at `lib/crypto/poly1305.chiral:223-225`; `K57`'s result sum replaces the empty value under part 5 |
-| 7 | The key and nonce types at the AEAD's entry | The types DEFERRED(`crypto-primitives/K57`); the edit at the AEAD's entries this row's, by `records/author-calls.md:714` | K_LEN 32 and N_MIN = N_MAX = 12 (`RFC8439:1210`, `:1218`). `:708` ruled (a), so the AEAD's entries take `K57`'s key and nonce types, at the three chacha calls now at `lib/crypto/poly1305.chiral:210`, `:222` and `:255` and the signatures at `:217` and `:245` (Shape A part 5, A6). ⚑ 2026-10-14: read *"counted in `K57`'s costs (`K57.md:263-265`). Under (b) they stay `Bytes`"*, at `:210`, `:215` and `:244` |
+| 7 | The key and nonce types at the AEAD's entry | The types DEFERRED(`crypto-primitives/K57`); the edit at the AEAD's entries this row's, by `records/author-calls.md:714` | K_LEN 32 and N_MIN = N_MAX = 12 (`RFC8439:1210`, `:1218`). `:708` ruled (a), so the AEAD's entries take `K57`'s key and nonce types, at the three chacha calls now at `lib/crypto/poly1305.chiral:210`, `:222` and `:255` and the signatures at `:217` and `:245` (Shape A part 5, A6). ⚑ 2026-10-14: read *"counted in `K57`'s costs (`K57.md:263-265`). Under (b) they stay `Bytes`"*, at `:210`, `:215` and `:244`. ⚑ *2026-10-15, CP-76 (`K57.md:264` amended, `E253` §2 R1 option (ii)): `E253` step 1 edits the three call sites to keep the module loading, `pl-otk` taking the two records and both entries keeping `Bytes` and parsing the key and nonce where `cc-args-ok` stood. Part 5 starts there: the signatures at `:217` and `:245` and the move onto `E246`'s record stay this row's under `:714`* |
 | 8 | The cap on failed verifications | DEFERRED(`crypto-primitives/K30`) | The formula is AEADLIMITS:500, v ≤ p·2^103/(L+1). At `K30`'s recommended p = 2^-50 and L = 63 blocks (1,008 bytes of aad plus plaintext), the cap is 2^47 failures per key. At p = 2^-32 it is 2^65, past any 64-bit count. `p` is `records/author-calls.md:683`'s to set. The count lives with the receiver's state, in `K30` and in `K55`'s `otk-chacha0-open` (`K55.md:239-242`). `:683` is a profile value here: it sets `p` in a stated formula and moves no shape or packet line of this row |
 | 9 | The nonce from a token (requirement 4) | DEFERRED(`crypto-primitives/K30`) for the token; the seal's taking it is this row's (Shape A part 5) | `K30` Shape C. Its site table owes the AEAD's row (CP-32 drift), and A5 names the nonce's form. The seal keeps its caller's nonce until part 5 lands. `K30` waits on `records/author-calls.md:682` and `:683`; neither changes the token's type, so each gates `K30`'s design and this row's build, through `K55`, and neither gates this row's mint |
 | 10 | The one-time key (requirement 4) | RESOLVED: this row moves the AEAD onto `otk-chacha0` and `otk-chacha0-open`, `records/author-calls.md:714`, ruled (a) 2026-10-06 | Shape A part 5, A1 to A4. `:704` ruled (B), the linear record. The gate's open vectors and laws hold across the move, and the seal's vector rows leave (Q20). ⚑ 2026-10-14: read DEFERRED(`crypto-primitives/K55`), with the DESIGN audit's FLAG: `K55` Q9 deferred the rewiring to this row and this row back, and the rewiring had no owner |
 | 11 | The index (requirement 8) | DEFERRED(`E214`) | `K36`'s cell names this AEAD's ciphertext and tag. Lowering at a concrete index waits on GAP-29 |
-| 12 | Constant time | DEFERRED(`crypto-primitives/K54`) | RFC8439:1477-1480. `te-fold` reads all sixteen pairs before one test (`:232-236`, ⚑ `:223-227` before `2e20161`), and its branches read the index and buffer lengths, which are public. A compare that exits early gives the same output, so no functional row convicts it. It is `K54`'s to check by form. Under part 5 the compare runs inside `K55`'s receiver entry (A3), so the site `K54` reads moves with it |
+| 12 | Constant time | DEFERRED(`crypto-primitives/K54`) | RFC8439:1477-1480. `te-fold` reads all sixteen pairs before one test (`:232-236`, ⚑ `:223-227` before `2e20161`), and its branches read the index and buffer lengths, which are public. A compare that exits early gives the same output, so no functional row convicts it. It is `K54`'s to check by form. Under part 5 the compare runs inside `K55`'s receiver entry (A3), so the site `K54` reads moves with it. ⚑ *2026-10-15: under `E250` the sixteen `pl-at` reads can be two `load-le 64` a side and one test, an option for this row's SPEC and `K54`'s check (§7)* |
 | 13 | Key commitment | RESOLVED: stated as absent, a property of the object | FD-101 (`records/findings.md:3737`) pins it, and no lock rests on this AEAD alone. Which transform a lock takes is `records/author-calls.md:701`, cited and unanswered |
 | 14 | Requirement 1, the translation | RESOLVED: a precondition of the SPEC, carried in §6 *Waits on*; requirement 1 (`docs/arcs/crypto-primitives-arc.md:98`) names the two runs, a `translate` run on `docs/translations/aead-chacha20-poly1305.md` and then `pipeline-audit` at TRANSLATE. ⚑ Read DEFERRED to that document until the DESIGN audit of 2026-10-04; a translation is neither an `E#` nor a roster row | The known-gaps slot now has its content pinned: FD-101 for commitment, FD-102 for the bound. Requirement 1 puts the translation first, so both runs are owed before the SPEC. Not this element's code |
 | 15 | Requirement 7, the position | RESOLVED: per parcel, with a 16 B tag and a 12 B nonce on the wire | `.planning/REACH-MODEL.md:513`, `:519`, agent tier, cited because requirement 7 names it the authority (`docs/arcs/crypto-primitives-arc.md:145`). The AEAD makes no public-key call. The gate row that shows it is `K33`'s |
@@ -554,7 +554,7 @@ sibling's, and whether the AEAD's entry itself refuses an over-long message.
 | 18 | Which sites take this tag, and whether a duplex squeeze keys Poly1305 | not this row's | `records/author-calls.md:696`, `:697`. ⚑ 2026-10-14: read *"cited and unanswered"*. `:697` is dissolved (`docs/decisions/decision-poly1305-key-generator.md`, `feb73c8`): the one Poly1305 key the tree makes is this row's counter-0 block. `:696` is narrowed and `unreviewed` (`6d0abca`): under both survivors this row's canonical site is a parcel's payload sealed end to end, 16 B, and the duplex (`E244`) takes the lock seal and every other site. Neither moves Shape A, and under both no lock seal takes this AEAD, so `:701` reaches this row only where a profile moves a class to it |
 | 19 | Project Wycheproof's AEAD edge cases | owed research, unpinned | §2 prior art |
 | 20 | The seal's vector rows once the seal names no nonce | RESOLVED: dropped; V1 and V2 open the RFC's blobs at their nonces, and L1 holds the seal | Measured 2026-10-14 (§2): every mutant red at the seal's vector row is red at V2 or L1. At a sample, an open that is correct and the round trip together fix the seal's output: the ciphertext must be the plaintext XOR the open's stream, and the tag the open's MAC over it. Eliminated: a test entry that seals at a named nonce, and a `K30` cell opened at a chosen value. Each is a seal under a value a caller names, which `K30` Shape C forbids (`docs/arcs/parts/crypto-primitives-K30.md:173-176`), and the first stays reachable by every importer until `enforcement/N54` keeps a def |
-| 21 | Which open calls touch this row | `:682`: `K30`'s, gates this row's build through `K55`. `:683`: a profile value (Q8). `:733`: `K57`'s, gates neither this row's mint nor its build, since ChaCha20's second form lives in `K57`'s gate; its form is Q17's. `:715` (requirement 5, allocation), `unreviewed`: under its recommended (a) this row gains requirement 5 and a row pinning the AEAD's allocation figure, and under (c) part 5's entries write to a caller-supplied buffer. Either moves the packet, as `:734` moves `K24`'s, so `:715` gates the mint | None is settled here |
+| 21 | Which open calls touch this row | `:682`: `K30`'s, gates this row's build through `K55`. `:683`: a profile value (Q8). `:733`: `K57`'s, gates neither this row's mint nor its build, since ChaCha20's second form lives in `K57`'s gate; its form is Q17's. `:715` (requirement 5, allocation), `unreviewed`: under its recommended (a) this row gains requirement 5 and a row pinning the AEAD's allocation figure, and under (c) part 5's entries write to a caller-supplied buffer. Either moves the packet, as `:734` moves `K24`'s, so `:715` gates the mint. ⚑ *2026-10-15: `:715` is narrowed and still `unreviewed`; (b) and (c) are eliminated. Its survivors differ at this row's sites alone (`lib/crypto/poly1305.chiral:202-206`, `:224`): under (a) the MAC reads aad and ciphertext in place with a third tail form, and the seal appends no tag by copy; under (g) nothing new. Under both, requirement 5 reaches this row, as `K56`'s Q18 reads it, and the `req` cell takes 5 when `:715` is ruled. It still gates the mint (§7)* | None is settled here |
 
 **NEEDS-AUTHOR:** none new. The row waits on existing calls `:683`, `:700`,
 `:701`, `:702`, `:704`, `:707` and `:708`. Each is cited above, and none is
@@ -602,7 +602,7 @@ module are outside this run's surface):
   `poly1305.chiral:209-216`"*. Shape A changes no line there, and `K57`'s own
   costs (`:263-265`) count the three caller edits. Added by the DESIGN audit.
   ⚑ 2026-10-14: under `records/author-calls.md:714` Q5's sentence holds, and
-  `K57`'s costs (`docs/arcs/parts/crypto-primitives-K57.md:264`) give the three caller edits to this row's part 5 under `:714`.
+  `K57`'s costs (`docs/arcs/parts/crypto-primitives-K57.md:264`) give the three caller edits to this row's part 5 under `:714`. ⚑ *2026-10-15: `K57.md:264` as amended by CP-76 gives `E253` step 1 the bodies' follow at `:209-210`, `:217-225` and `:245-259`, which keeps the module loading, and leaves the signatures and the move onto `E246`'s record to this row.*
 - `K55` Q9 (`docs/arcs/parts/crypto-primitives-K55.md:283`) defers the
   rewiring to this row, and Q10 here defers it back (FLAG). Added by the DESIGN
   audit. ⚑ 2026-10-14: closed. `:714` ruled, `K55` Q9 now reads
@@ -636,7 +636,7 @@ NEEDS-AUTHOR sets `status: blocked` and earns a row in [[records/author-calls]].
   (`docs/arcs/crypto-primitives-arc.md:14`), so the mint takes the next free
   number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The ChaCha20-Poly1305 AEAD held to requirement 3, with its entries on the one-time key and the typed key and nonce: the seal spends K30's token through K55's otk-chacha0 and names no nonce, the open takes otk-chacha0-open, both take K57's key and nonce, and a native judge opens RFC 8439's two AEAD rows read in place, checks the round trip and the tamper refusals on the module's own seal, and turns red under every named mutant; its SPEC states P_MAX, C_MAX, A_MAX, the failed-verification cap and the absence of key commitment.** Rows: §2.8.2 and A.5, each opened at its nonce. Laws: open(seal(p)) = p at nine lengths under empty and non-empty aad; a flip in the ciphertext, the aad, the tag's first byte or its last byte, and a 15-byte blob, each op-bad; a seal handed a nonce fails to load. Mutants: seal or open at counter 0, length fields swapped, aad or ciphertext unpadded, aad emptied in the MAC, aad length dropped, MAC over the plaintext, compare always true, compare over 8 bytes, the seal's nonce typed ChaNonce. The dropped length guard survives every row and is a finding, PRB-116 | tool | RFC 8439 §2.8, §2.8.2, A.5 (RFC8439:1093, :1258, :2331); AEADLIMITS:486-500 | SPEC | Phase 31 runs §2.8.2 alone; A.5 never ran, and it matches. A compare over 8 bytes survives phase 31. No mutant is red at a seal vector row alone. P_MAX is K57's refusal at counter 1; the cap's probability is records/author-calls.md:683's; FD-101 pins the absence of key commitment. The entries move by records/author-calls.md:714. A second form waits on Q17's call | SH |`
+  `| E<NN> | **The ChaCha20-Poly1305 AEAD held to requirement 3, in a module of its own, with its entries on the one-time key and the typed key and nonce: the seal spends K30's token through K55's otk-chacha0 and names no nonce, the open takes otk-chacha0-open, both take K57's key and nonce, and a native judge opens RFC 8439's two AEAD rows read in place, checks the round trip and the tamper refusals on the module's own seal, and turns red under every named mutant; its SPEC states P_MAX, C_MAX, A_MAX, the failed-verification cap and the absence of key commitment.** Rows: §2.8.2 and A.5, each opened at its nonce. Laws: open(seal(p)) = p at nine lengths under empty and non-empty aad; a flip in the ciphertext, the aad, the tag's first byte or its last byte, and a 15-byte blob, each op-bad; a seal handed a nonce fails to load. Mutants: seal or open at counter 0, length fields swapped, aad or ciphertext unpadded, aad emptied in the MAC, aad length dropped, MAC over the plaintext, compare always true, compare over 8 bytes, the seal's nonce typed ChaNonce. The dropped length guard survives every row and is a finding, PRB-116 | tool | RFC 8439 §2.8, §2.8.2, A.5 (RFC8439:1093, :1258, :2331); AEADLIMITS:486-500 | SPEC | Phase 31 runs §2.8.2 alone; A.5 never ran, and it matches. A compare over 8 bytes survives phase 31. No mutant is red at a seal vector row alone. P_MAX is K57's refusal at counter 1; the cap's probability is records/author-calls.md:683's; FD-101 pins the absence of key commitment. The entries move by records/author-calls.md:714. A second form waits on Q17's call | SH |` ⚑ *2026-10-15: "in a module of its own" added (§7).*
 - **Ledger row:**
   `| E<NN> | aead-gate | design | ChaCha20-Poly1305's entries moved onto K55's one-time key and K57's types, and its native gate: §2.8.2 and A.5 opened in place, the round-trip and tamper laws on its own seal, eleven named mutants each with its convicting row, one survivor recorded; P_MAX, C_MAX, A_MAX, the failure cap and the absence of commitment stated; the nonce token is K30's, the key K55's, the types K57's, the index E214's, constant time K54's | E205, E208, E214, K24, K30, K54, K55, K57 | SH |`
 - **Size:** one judge module and a fixture, with mutants built by the front
@@ -647,7 +647,7 @@ NEEDS-AUTHOR sets `status: blocked` and earns a row in [[records/author-calls]].
   costs nothing. The mutant block, on `crypto.sh:368-398`'s model, is about 30
   lines for one mutant, shared across eleven. Nothing in part 5 is measured;
   the SPEC sizes it. ⚑ 2026-10-14: this read *"No line of
-  `lib/crypto/poly1305.chiral` changes under Shape A."*
+  `lib/crypto/poly1305.chiral` changes under Shape A."* ⚑ *2026-10-15: part 5 is about 15 to 25 lines once `E253` step 1 has taken its 20 (`K57.md:264`), by form; the module move relocates `:187-259` whole; under `:715` (a) `:189-206` leave for the segment walk (§7).*
 - **Waits on:** before the mint, Q17's call and `records/author-calls.md:715`
   (§5 Q21). Before the SPEC, the translation's known-gaps run and its
   TRANSLATE audit (§5 Q14), and `K55`'s design settled on A1 to A4, which part
@@ -671,3 +671,106 @@ NEEDS-AUTHOR sets `status: blocked` and earns a row in [[records/author-calls]].
 
 Every `E#` named here is already minted. Where one is owed, this names a roster
 row instead.
+
+## 7. The AEAD at `Bits 32`, the segment MAC and the one-gate rule
+
+Placed 2026-10-15 against E250 (`docs/elements/specs/E250-byte-order-at-every-load-SPEC.md`,
+`audited`) with `K57` and `K56` on `Bits 32` as `E253` and `E254` (CP-70,
+CP-74), `E253` §2 R1 as CP-76 settles it (`docs/arcs/parts/crypto-primitives-K57.md:264`),
+and `E254`'s SPEC §5 (`docs/elements/specs/E254-poly1305-held-requirement-3-by-SPEC.md:289-297`).
+Shape A holds; four details move and one part is added.
+
+**`le-u64`** (`lib/crypto/poly1305.chiral:189-190`). Under `records/author-calls.md:715`
+(g), it becomes `(lam (n) (store-le (i64->bits n)))`: one fresh cell of 8 bytes
+(E250 SPEC:20-21), in place of two `pack-u32` cells and a `bcat`, and `M32`
+leaves it. `pl-mac-data`'s `bcat` of the two stays (`:206`). A needle at
+`store-be 64` is red at V1 and V2, whose aad is 12 bytes; m2 and m11 keep
+their sites. Under (a) `le-u64`, `pad16` and `pl-mac-data` (`:189-206`) leave:
+the length block enters the accumulator as four words,
+`(band a M32)`, `(shr a 32)`, `(band c M32)`, `(shr c 32)`, through `f-load4`
+(`:52`) at the 2^128 bit, with no `Bytes`. A length is a `blen`, below 2^63,
+so `shr` gives the high word. Neither form is measured.
+
+**The segment MAC under `:715` (a).** §2.8's MAC input is aad, its pad, the
+ciphertext, its pad and the two lengths (`RFC8439:1241-1244`, `:1251-1254`),
+so every block is 16 bytes and carries the 2^128 bit (`RFC8439:849-853`), and
+`pl-last`'s `01` marker never fires on it. Read in place, each segment walks
+as `pl-loop`'s in-place form does under `E254` (CP-74: `f-block` reads `msg` at
+`base`). A segment's short tail of n bytes, 1 to 15, is zero-padded to 16 and
+read as a full block with the 2^128 bit: the number m + 2^128, where `pl-last`
+reads m + 2^(8n) with none. That is a third tail form. Its tail is a 16-byte
+copy, since a read in place traps at `base + 12` for every n (CP-74): at most
+two per seal, the same in every call, so outside `K20`'s N-to-2N delta
+(`docs/arcs/parts/crypto-primitives-K20.md:204`). The tag append (`:224`) grows
+with the message too, so the seal returns ciphertext and tag apart, as
+`RFC8439:1256` returns them, in the record part 5 already gives it with the
+nonce. The open's `bslice`s (`:251-252`) do not grow. Whether one walk takes the
+tail form as a parameter or two walks are written is the SPEC's.
+- **Where it runs.** The walk multiplies by `r`, so it runs where the key is
+  opened. Under `E246` that is the record's module, whose file is `E246`'s SPEC's
+  (`docs/arcs/parts/crypto-primitives-K55.md:183`). Under (a), A2's consumer and
+  A3's `otk-chacha0-open` take the two segments in place of one MAC input, and
+  `E246`'s SPEC owes that.
+- **Its mutants**, by reading, unmeasured: the tail read with `pl-last`'s
+  marker; the tail's 2^128 bit dropped; the ciphertext's tail read past its
+  segment. Seal and open share the walk, so L1 stays green, and V1 and V2 convict
+  each (§2.8.2's 114 and A.5's 265 bytes leave tails of 2 and 9, each aad 12).
+  They wait with V1 and V2 on `E248`'s `pin-open`.
+- Under (g), nothing new.
+
+**`te-fold`** (`:232-236`). Under E250 the compare can be one expression:
+`(=i (bits->i64 (bor (bxor (load-le 64 a 0) (load-le 64 b 0)) (bxor (load-le 64 a 8) (load-le 64 b 8)))) 0)`.
+That is four guarded loads, 29 B a site by E250 §2's table as CP-70 reads it, no
+recursion and no branch on the bytes, in place of sixteen `pl-at` reads each
+under its own test. Both tags are 16 bytes by construction (`:252` and the MAC's
+output), so no guard ends. m6 becomes the second word dropped, and L2's flip of
+the last byte still convicts it; m5 holds. Under A3 the compare moves to
+`E246`'s module, so the option goes to whichever SPEC writes it there, with
+`K54` reading constant time by form on the lowered code. It is an option, and
+nothing here takes it.
+
+**The call sites under CP-76.** `E253` step 1 edits `:209-210`, `:217-225` and
+`:245-259` so the module keeps loading: `pl-otk` takes the two records, the
+entries keep `Bytes` and parse key and nonce where `cc-args-ok` stood, and read
+`cx-ok` and `cx-wrap` where they compared lengths, each refusal as today
+(`K57.md:264`). Part 5 starts there and keeps the signatures and the move onto
+`E246`'s record (`records/author-calls.md:714`). m12 and m14 leave with step 1.
+m13's dropped test has no spelling under a case over `ChaXorR`; its successor,
+the `cx-wrap` arm's refusal edited, is reached only past P_MAX at counter 1
+(274,877,906,880 bytes) and is recorded beside m10 as a survivor, the stream's
+refusal itself convicted in `E253`'s gate. Under part 5 the arm becomes the
+seal's own refusal and the reach is the same.
+
+**Part 6: the one-gate rule at `crypto/poly1305`.** `crypto-primitives/K16`
+Shape A forbids a second gate over one module and its mutants split across two
+phases (`docs/arcs/parts/crypto-primitives-K16.md:183-186`). `E254`'s phase 55
+is `crypto/poly1305`'s gate, and the AEAD's defs share that module
+(`:187-259`, `lib/crypto/poly1305.chiral:22`; `E254` SPEC:290). Three readings:
+- the AEAD's defs move to a module of their own, its name the SPEC's, importing
+  `crypto/chacha` and `crypto/poly1305`, and this row's gate is the one gate
+  over it. **Chosen**, by the rule's text. Phase 31's fixture is the only
+  importer (`tools/test/crypto.sh:211`, `:215`);
+- this row's rows join phase 55: Shape C over `E254`, which widens a drafted
+  SPEC that §2.8.2 has left (`docs/arcs/parts/crypto-primitives-K56.md:173`).
+  Eliminated, as Shape C was;
+- the rule read at def grain: against *"the same module"*. Eliminated.
+
+If `E246`'s SPEC puts its record in `crypto/poly1305`, it meets the same rule;
+that is `E246`'s to read. Prior art: libsodium keeps its ChaCha20-Poly1305 AEAD
+apart from its Poly1305 one-time authenticator, and feeds the MAC by segments
+with a zero pad; both from memory, unpinned, owed research.
+
+**This row holds §2.8.2.** Its tag left `K56` (`K56.md:173`), and V1 opens
+§2.8.2 at its nonce with the tag checked. After `E253` step 2 and `E254` step 2,
+phase 31 runs G4 to G6 and no mutant (`E254` SPEC:289). This gate owns them: G4,
+the seal at §2.8.2's nonce, has no spelling once part 5 lands (Q20); G5 is L1;
+G6 is L2's ciphertext flip. G4 to G6 leave `crypto.sh` at the step that lands
+this gate, as `E253` retires slice 1 at its step 2 (`E253` SPEC §2 R13). Phase
+31 then holds nothing, and `enforcement/N39` ports nothing of it
+(`docs/arcs/enforcement-arc.md:593`), owed to that row.
+
+**Owed outside this file:** `E246`'s SPEC, the consumer's inputs under `:715`
+(a) and its module under the one-gate rule; `enforcement/N39`, phase 31 emptied; the packet's `K24`,
+`K55` and `K57` read `E248`, `E246` and `E253` at mint; Q17 against
+`records/author-calls.md:733`, dissolved 2026-10-14 to (a) and naming this
+composition, a revisit of its own; a pin of libsodium's AEAD source.
