@@ -61,7 +61,7 @@ sentence or cell names another file; a `PIN:LINE` reads `.planning/sources/PIN.t
 | the session's constructors | kept in the module (`:249`) | GAP-28 stands, rostered as `enforcement/N54` (`records/lenses/gaps.md:394`; `docs/arcs/enforcement-arc.md:608`) | constrains: a caller building a session is the tree's convention until `N54` lands; row 8's third clause waits with it |
 | the core's reach | entries and "a judge under `lib/evidence/`" (`:248`) | a native judge never imports the module it judges (`docs/arcs/parts/enforcement-N10.md:222`; `prog/gate-shamir.chiral:17`); the gate's fixture does (`tools/test/samples/e220_shamir_fixture.chiral:34-35`) | constrains: the gate's caller of the core is its fixture root under `tools/test/samples/`, and the allowed set of rows 16 and 16a reads so. FLAG 1 |
 | row 16a's census | `E219`'s form at phase 44 (`:248`, `:787-797`) | `ur-census` reads crypto extents and the arc's ports alone (`lib/evidence/user-refusal.chiral:57-58`, `:175`) against an allowed set by prefix (`:45-49`); `evidence/blob-owner` gives each symbol's owner over the whole blob (`:7-11`) | constrains: row 16a is a census of every extent, in this gate's judge over `evidence/blob-owner`. E219's module is unchanged |
-| requirement 5 | not in the row's `req` (`2, 8`) | `records/author-calls.md:715` holds every kernel a target links to zero allocation per added block under both survivors (a) and (g). The counter exists (`lib/ports/process.port:36`). The prelude holds no indexed byte write (grep for `bset`, `bput`, `bytes-set`, `bmake` over `lib/prelude/`, 2026-10-14) | constrains: R5a measures the absorb loop at an output of fixed length; R5b, the plaintext loop with the output's own bytes outside, waits on the output's form (`crypto-primitives/K57`, `K58`, from `memory-discipline/M4`). ⚑ *2026-10-15, CP-64: R5a's 0 has two accounts beside the core's, E205's permutation and `E251`'s constructions, 208 B a `KeccakSt` (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:30`, `:125`); the zero is `crypto-primitives/K20`'s (§7)* |
+| requirement 5 | not in the row's `req` (`2, 8`) | `records/author-calls.md:715` holds every kernel a target links to zero allocation per added block under both survivors (a) and (g). The counter exists (`lib/ports/process.port:36`). The prelude holds no indexed byte write (grep for `bset`, `bput`, `bytes-set`, `bmake` over `lib/prelude/`, 2026-10-14) | constrains: R5a measures the absorb loop at an output of fixed length; R5b, the plaintext loop with the output's own bytes outside, waits on the output's form (`crypto-primitives/K57`, `K58`, from `memory-discipline/M4`). ⚑ *2026-10-15, CP-64: R5a's 0 has two accounts beside the core's, E205's permutation and `E251`'s constructions, 208 B a `KeccakSt` (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:30`, `:125`); the zero is the cell remedy's, `emitted-speed/X1` to `X3`, under `crypto-primitives/K20`'s law (§7, §8; read "`crypto-primitives/K20`'s" until the re-audit)* |
 | the labels | E207's `DuplexUse` with `x-seal` at `TagLen` and a `d-commit` arm (`:253`, `:366`) | E207's SPEC is `audited`, unbuilt, its step 1 waiting on nothing (`docs/elements/specs/E207-domain-separator-SPEC.md:119`); its gate is the shell form (`:64`) that `records/author-calls.md:698` retires; the two arm changes are an owed revisit | constrains: steps 3 and 4 wait on E207 built with that revisit |
 | the length and the index | E212's `TagLen` and site table, E214's `KeyIx` (`:261`) | both minted and `design` in the ledger (`docs/elements/ledger.md:483`, `:485`), with no SPEC under `docs/elements/specs/` | constrains: steps 3 and 4 wait on both built |
 | the token | `K30`'s linear token (`:254`) | `crypto-primitives/K30` is `designed`, `unminted` (`docs/arcs/crypto-primitives-arc.md:231`); `records/author-calls.md:682` and `:683` are now `ruled` | constrains: step 4 waits on K30's mint and build |
@@ -137,10 +137,10 @@ through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
   be 0; sub-rows R5p, E205's permutation alone at N and 2N calls, and R5a-map, `E251`'s state calls alone at N and 2N blocks (§7),
   so a red R5a names its owner. Mutants: every mutant of design rows 1, 4, 5, 7, 11
   and 15 (`:329`, `:332-333`, `:335`, `:339`, `:343`), and for R5a a `bcat` of
-  each block into an accumulator in the Inject loop. R5a is red at first build on two accounts beside the
+  each block into an accumulator in the Inject loop, and for R5a-map M-R5MAP, a fixture mutant (§4, added at the re-audit, §8). R5a is red at first build on two accounts beside the
   core's: E205's permutation, R5p's figure, and `E251`'s constructions, 208 B a `KeccakSt`, three a metadata-only block (§7). The step
-  reports R5a red with R5p's and R5a-map's figures and the residue, R5a's delta less both, which is the core's own and gates at 0; the
-  expectation stays 0, `crypto-primitives/K20`'s. ⚑ *Read "R5a's 0 is unmeasured: if R5p shows E205's permutation allocating per call, R5a is red on E205's account, the step reports it with R5p's figure" until 2026-10-15, CP-64.*
+  reports R5a red with R5p's and R5a-map's figures and the residue, R5a's delta less both, which is the core's own and gates at exactly 0, either sign red (§7), with M-R5MAP its attribution mutant (§4); the
+  expectation stays 0, `crypto-primitives/K20`'s law, reached by `emitted-speed/X1` to `X3` (§8; read "gates at 0" and "`crypto-primitives/K20`'s" until the re-audit). ⚑ *Read "R5a's 0 is unmeasured: if R5p shows E205's permutation allocating per call, R5a is red on E205's account, the step reports it with R5p's figure" until 2026-10-15, CP-64.*
 - **Size:** L, about 240 module lines and 300 gate lines.
 - **Waits on:** `E251` steps 1 and 2 built, and through them `E250` steps 1 to 3 and `E252`'s `range-guard` (§7);
   E205 steps 2 to 4, `KeccakSt` and `n12` (and through them E245, E247 and E248); E248 step 4
@@ -276,9 +276,9 @@ through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
 | 15, T(0) checked at start | 1 | the compare skipped; the compare left to the first unwrap |
 | 16, the load-time boundary | 7 | a product module calling the core loads |
 | 16a, the census (F2, the session's reading), held for F2 | 6 | M16a, the judge copy with the owner test removed, which passes a product module calling the core; red at 16a alone |
-| R5a, zero per added absorbed block; red until `K20` on E205's and `E251`'s accounts, its residue, the core's own, gating at 0 (§7). ⚑ *Read "zero per added absorbed block" alone until 2026-10-15, CP-64* | 1 | a `bcat` per block in the Inject loop, red at the residue |
+| R5a, zero per added absorbed block; red on E205's and `E251`'s accounts until `emitted-speed/X1` to `X3`, counted in `K20`'s form once `K20` lands, its residue, the core's own, gating at exactly 0 (§7). ⚑ *Read "zero per added absorbed block" alone until 2026-10-15, CP-64; read "red until `K20`" and "gating at 0" until the re-audit (§8)* | 1 | a `bcat` per block in the Inject loop, red at the residue |
 | R5p, E205's permutation alone at N and 2N calls | 1 | none: an attribution row naming R5a's owner, declared with no mutant and its reason stated (`records/author-calls.md:550`) |
-| R5a-map, `E251`'s state calls alone at N and 2N blocks, in the core's order for a metadata-only block (§7) | 1 | none: an attribution row as R5p is, its figure by form three `KeccakSt` constructions a block, 624 B, at `E251`'s G9 bar (A-XI, A-XB at A-ST) |
+| R5a-map, `E251`'s state calls alone at N and 2N blocks, in the core's order for a metadata-only block (§7) | 1 | M-R5MAP, a fixture mutant in E205 step 5's form (§3's opening): the replay makes a fourth call, a second Inject End, so R5a-map reads 832 B and the residue −208 B, red at R5a's residue; the figure by form three `KeccakSt` constructions a block, 624 B, at `E251`'s G9 bar (A-XI, A-XB at A-ST). ⚑ *Read "none: an attribution row as R5p is" until the re-audit (§8)* |
 | R5b, zero per added plaintext block, the output's bytes outside | after the output's form | a copy of the output per block |
 
 - **Baseline:** no `lib/crypto/keyak-core.chiral`, `lib/crypto/keyak.chiral`, `tools/test/keyak.sh`
@@ -286,7 +286,7 @@ through `gj-write-path` (`lib/evidence/gate-judge.chiral:375`).
 - **Expected:** after each step, its rows print `ok` and each mutant it names
   is killed on its pinned red set. Rows 16 and R5b are declared and count
   toward the gate only once they run, as rows 8 and 2 did in the design
-  (`:754-759`); R5a runs from step 1 and its zero counts once `K20` lands, its residue gating until then (§7). Row 16a lands only on the author's answer to F2. No row
+  (`:754-759`); R5a runs from step 1 and counts once `K20` lands, in `K20`'s form, the figure pinned exact with 0 the stated target (`docs/arcs/parts/crypto-primitives-K20.md:205`), its residue gating until then (§7; read "its zero counts once `K20` lands" until the re-audit, §8). Row 16a lands only on the author's answer to F2. No row
   claims a load-time refusal before step 7.
 - **Named phase:** 48, "the keyed duplex, Lake Keyak (E244)", `keyak.sh`.
 - **Mutant:** each row's, built by the front end's `edit` over a scratch `lib/`
@@ -309,7 +309,7 @@ outside the tree.
 - **Deliberately unbuilt:** Ocean and Lunar (`records/author-calls.md:725`);
   `K14`'s independent sessions; `K44`'s snapshot; `K54`'s constant-time form;
   the once-per-call copy (`records/author-calls.md:715`); R5b until the
-  output's form (`K57`, `K58`, `memory-discipline/M4`); R5a's zero until `crypto-primitives/K20` (§7).
+  output's form (`K57`, `K58`, `memory-discipline/M4`); R5a's zero until `emitted-speed/X1` to `X3`, under `crypto-primitives/K20`'s law (§7; read "until `crypto-primitives/K20`" until the re-audit, §8).
 - **Needed and minted, unbuilt:** the Keccak state map that E206 and this module both import, `E251` (`crypto-primitives/K73`, SPEC audited),
   over `E250` (`K67`, SPEC audited) and `E252` (`K74`, SPEC drafted); step 1 waits on them (§2, §7). ⚑ *Read "Needed and rostered, unminted: the Keccak lane load
   and read ..., `crypto-primitives/K67` (`docs/arcs/crypto-primitives-arc.md:1345`), `open`" until 2026-10-15, CP-64.*
@@ -323,7 +323,7 @@ outside the tree.
   commitment's released output; `key-custody/KC14` for the lock sites; the
   catalog row at `docs/elements/catalog.md:675` (`:806-809`).
 - **Follow-on:** E205, E206, E207, E212, E214, E245, E247, E248, E250, E251, E252;
-  `crypto-primitives/K20`, `K30`; `enforcement/N53`, `N54`. ⚑ *Read "`K67`" for E250 to E252 until 2026-10-15.*
+  `crypto-primitives/K20`, `K30`; `emitted-speed/X1` to `X3`; `enforcement/N53`, `N54`. ⚑ *Read "`K67`" for E250 to E252 until 2026-10-15; `emitted-speed/X1` to `X3` added at the re-audit (§8).*
 - **Prior art:** Motorist's start as XKCP builds it (KEYAKMOTOR:688-703);
   SUPERCOP's flags (KEYAKSUPENC:31-33); KEYAKGEN's global tag (FD-132,
   `records/findings.md:4358`); T(0) (FD-133, `:4391`); the census form, the
@@ -481,7 +481,7 @@ states no byte position of the map. A read's `KsOut` is cased for its bytes and
 its state.
 
 **The map.** Π is 1, Rs 168 and Ra 192, so EOM, Crypt End, Inject Start and
-Inject End are bytes 192 to 195 (KEYAKV2:383; KEYAKMOTOR:18). ωC is 0 or the
+Inject End are bytes 192 to 195 (KEYAKV2:383; KEYAKMOTOR:18, :22-25). ωC is 0 or the
 last tag's ℓ (KEYAKV2:416; KEYAKMOTOR:351), ωI is 0 or Rs (KEYAKV2:396;
 KEYAKMOTOR:464-472), and `io` and `ao` are the core's offsets into the input and
 the metadata.
@@ -496,7 +496,7 @@ the metadata.
 | Inject End | `s[Inject End] ⊕= enc8(ωI)` (`:403`) | `AddByte` at `OffsetInjectEnd`, skipped at ωI = 0 (KEYAKMOTOR:497, :516-520) | `(ks-xor-byte s 195 ωI)` |
 | Spark | `s ← f(s)` (`:406-407`) | `State_Permute` (KEYAKMOTOR:176) | E205's `keccak-p` at `n12`; no `E251` call |
 | GetTag, EOM | `s[EOM] ⊕= enc8(ℓ)`, 255 at ℓ = 0 (`:410-413`) | `AddByte` at `OffsetEOM`, `0xFF` at 0 (KEYAKMOTOR:158-160) | `(ks-xor-byte s 192 e)`, `e` ℓ or 255, then Spark |
-| GetTag, read | `T ← s[0, ℓ)` (`:415`) | `ExtractBytes` from 0 (KEYAKMOTOR:630) | `(ks-out s 0 ℓ)`: τ/8 B for a tag and T(0), c′/8 = 32 B for a knot (KEYAKV2:694) |
+| GetTag, read | `T ← s[0, ℓ)` (`:415`) | `ExtractBytes` from 0 (KEYAKMOTOR:630) | `(ks-out s 0 ℓ)`: τ/8 B for a tag and T(0), c′/8 = 32 B for a knot (KEYAKV2:694), 0 at a start with the start-tag flag false (KEYAKV2:699-700; KEYAKMOTOR:657-660), a read of nothing the core may skip |
 
 The SUV and a knot's chaining value enter by InjectCollective
 (KEYAKV2:511-522, :694-695), whose Piston step is the Inject row with Spark
@@ -507,7 +507,7 @@ and skips an Inject End of 0 (KEYAKMOTOR:464-475, :516, *"Optimization: don't xo
 zeroes"*), since `enc8(0)` XORs nothing. The core writes each frame byte as
 KEYAKV2:395-403 writes it, at every value. The bytes and the state agree either
 way, and the elision would put a branch on ωI to save one construction, a cost
-`crypto-primitives/K20` removes for every call. R5a-map counts the calls as made.
+`emitted-speed/X1` to `X3` remove for every call. R5a-map counts the calls as made. ⚑ *Re-audit (§8): no output byte or tag can show the choice, since XOR with 0 is the identity, and ωI is public, set by whether the message carries plaintext; it shows in R5a-map alone, whose metadata-only block's Inject Start at ωI = 0 is the one call elided, 208 B of its 624, and in an empty Inject, where XKCP elides both frame bytes. Read "`crypto-primitives/K20` removes" until the re-audit.*
 
 **The bounds.** Each call enters through `E252`'s `range-guard`, on the state
 range against 200 and, in `ks-xor-in` and `ks-out-xor`, on the source range
@@ -515,19 +515,19 @@ against `(blen src)` (`E251` SPEC:18). The core's ranges sit inside both: Crypt
 `[ωC, ωC + n)` within `[0, Rs)`, Inject `[ωI, ωI + m)` within `[0, Ra)`, the
 frame bytes at 192 to 195, a read `[0, ℓ)` with ℓ at most 32, and each source
 range the core's own walk over its input, `io + n` and `ao + m` at most its
-length. Every frame value is below 256 (KEYAKV2:378, Ra < 248), so
+length. ⚑ *Re-audit (§8), the edges: Crypt ends at most at Rs, 168, and runs only while the input has more, so `n` is at least 1; Inject ends at most at Ra, 192, from 168 after a Crypt; the knot's read is `[0, 32)`; an Inject with no metadata left calls `ks-xor-in` at `m` 0 from `ao` = `(blen A)`, and a start without its tag reads at ℓ 0, both inside `E252`'s `0 ≤ len`, `pos + len ≤ lim` (`E252` SPEC:10) and `E251`'s G8i at `len` 0 (`E251` SPEC:120); the unwrap's source `O` is the read's own `n` bytes from 0.* Every frame value is below 256 (KEYAKV2:378, Ra < 248), so
 `ks-xor-byte`'s low-byte mask changes none. A guard that ends inside the core is
 the core's defect, ending through `E176`'s routine. The guard's edges are
 `E251`'s G8 and `E252`'s gate, and no row here repeats them.
 
 **R5a's accounts.** R5a's block is 192 B of metadata alone, so it runs Inject
-and no Crypt (KEYAKV2:501-504, Crypt only while the input has more), then Spark:
+and no Crypt (KEYAKV2:501-506, Crypt only while the input has more, Spark while either has more), then Spark:
 three `E251` calls, Inject Start, the absorb from 0 for 192 and Inject End, and
 one permutation. Each `E251` call that returns a state builds one `KeccakSt`,
 208 B by form (`lib/lowering/x64/mach.chiral:517`; `E251` SPEC:30, `:125`,
 `:202-206`). The block loop threads the `KeccakSt` and its offsets as arguments
 and rebuilds the session once per message, so no construction of the core's own
-lands per block. R5a's delta per added block then splits three ways:
+lands per block. ⚑ *Re-audit (§8): this holds on two conditions the core keeps. Spark's argument is always the `KeccakSt` the `E251` call before it returns, Inject End's or EOM's, never a quantity-1 binder, and the block loop takes its state at quantity ω; E205 step 4 states no quantity for `keccak-p`'s state (`docs/elements/specs/E206-keccak-sponge-SPEC.md:71`), and a quantity-1 field binder handed to a quantity-ω parameter is refused (`:70`), so a quantity-1 binder at Spark would cost a rebuild of the 25 lanes a block, the core's own, and the residue would read 208 B. R5p calls `keccak-p` as Spark does, on a state bound at quantity ω, and no `E251` call.* R5a's delta per added block then splits three ways:
 
 - **R5p**, E205's permutation, one call a block, its figure per call;
 - **R5a-map**, `E251`'s share. The fixture reads `heap-allocated` around N and
@@ -545,12 +545,12 @@ output form waits (§2).
 **What step 1 reports.** At first build R5a is red. The step reports R5a's delta
 per block, R5p's figure per call, R5a-map's per block, and the residue. The
 residue gates: at 0 the core holds its share of requirement 5, and R5a's mutant,
-a `bcat` per block, is red there. A residue above 0 is this element's defect and
-fails the step. An R5a-map above 624 B is an allocation inside `E251`, a `Bytes`
+a `bcat` per block, is red there. A residue other than 0 fails the step: above 0 it is this element's allocation,
+below 0 an attribution row counting more than the core makes, which M-R5MAP shows the gate reads (§4) (⚑ *read "A residue above 0 is this element's defect and fails the step" until the re-audit, §8*). An R5a-map above 624 B is an allocation inside `E251`, a `Bytes`
 that element's and a `Bits 64` value `E247`'s (`E251` SPEC:125). R5a's
 expectation stays 0. The zero for E205's and `E251`'s shares is
-`crypto-primitives/K20`'s, unminted (`docs/arcs/crypto-primitives-arc.md:221`),
-the backend's unboxing, and R5a counts toward the gate once `K20` lands (§4).
+the cell remedy's, `emitted-speed/X1` to `X3` (`docs/arcs/emitted-speed-arc.md:326-328`; `docs/arcs/parts/crypto-primitives-K20.md:206`), under `crypto-primitives/K20`'s law, unminted (`docs/arcs/crypto-primitives-arc.md:221`),
+and R5a counts toward the gate once `K20` lands, in its form, the figure pinned exact with 0 the stated target (`K20.md:205`, §4). ⚑ *Read "`crypto-primitives/K20`'s, unminted (...), the backend's unboxing" until the re-audit (§8).*
 
 **The waits.** Step 1 waits on `E251` steps 1 and 2 (`ks-xor-byte` and `ks-out`
 at its step 1, `ks-xor-in` and `ks-out-xor` at its step 2, `E251` SPEC:61-85),
@@ -566,3 +566,114 @@ above reads each of its calls against KEYAKV2's Piston. One fork is this
 tree's: XKCP's zero-XOR elision, which the core does not take. No external query
 ran. The FD row `E251`'s decision 9 owes, HXXKCP's SnP surface and the
 Motorist's calls read as the state map's surface, stays owed.
+
+## 8. SPEC re-audit, 2026-10-15
+
+`pipeline-audit` at SPEC level, bounded to the CP-64 revision onto `E251`:
+`:40`, `:58-59`, `:64`, `:109-147`, `:279-298`, `:312-326`, `:452` and §7.
+Bundle: `python3 tools/pack/pack.py E244 --audit spec`, read at `36137788`.
+No probe ran. **Verdict: PASS**, every finding a FIX made in place, no FLAG.
+No line moved: each fix rewrote text inside its own lines, and this section
+is appended.
+
+**§7's table against the Piston.** Every row holds at its cited lines.
+Wrap: KEYAKV2:389, :393 give `O = s ⊕ x` and `s' = s ⊕ x = O`, so
+`ks-out-xor` then `ks-xor-in` of the input is right, and XKCP's order
+(KEYAKMOTOR:367-368) agrees. Unwrap: KEYAKV2:391 sets `s' = x`; with
+`O = s ⊕ x`, `s ⊕ O = s ⊕ s ⊕ x = x`, so `ks-xor-in` of the output on the
+state `ks-out-xor` returned unchanged is the overwrite, which is what XKCP
+does (KEYAKMOTOR:396-397, `AddBytes` of `O`, not `OverwriteBytes`). Inject
+starts at ωI 0 or Rs (KEYAKV2:384, :396, :404). Rs 168 and Ra 192 follow
+from KEYAKV2:664, :668 at b 1600, W 64, c 256, and XKCP's `Ra` and `Rs`
+(KEYAKMOTOR:18-19) agree, so the frame bytes are 192 to 195. The tag is
+`ks-out` from 0 at 8 or 16 B, 32 B at a knot (c′, KEYAKV2:671, :694), all
+within ℓ ≤ Rs (KEYAKV2:409; KEYAKMOTOR:621).
+
+**Fixes.**
+1. `:484`: the offsets are KEYAKMOTOR:22-25; `:18` gives `Ra` alone.
+2. `:499`: GetTag's read also runs at ℓ 0, at a start without its tag
+   (KEYAKV2:699-700; KEYAKMOTOR:657-660). The row named only 8, 16 and 32.
+3. `:518`: the bounds' edges named. `m` reaches 0 at an Inject with no
+   metadata left, and ℓ reaches 0 as in fix 2. Both pass `E252`'s guard, since
+   `len` 0 with `pos + len ≤ lim` returns, and `E251`'s G8i runs `len` 0 at
+   `pos` 200. Crypt's `n` is at least 1. The rest sit inside: Crypt at most
+   to 168, Inject at most to 192, the knot `[0, 32)`, each source walk its own
+   length.
+4. `:524`: KEYAKV2:501-504 carries no Spark. The block's Spark is `:505-506`,
+   so the cite is `:501-506`.
+5. `:530`: the claim "no construction of the core's own lands per block"
+   needed Spark's argument to be a returned state and not a quantity-1
+   binder. E205 step 4 states no quantity for `keccak-p`'s state, which E206
+   already found (`docs/elements/specs/E206-keccak-sponge-SPEC.md:71`). A
+   quantity-1 field binder at a quantity-ω parameter is refused (`:70`), and
+   the rebuild that gets around it would put 208 B a block into the residue
+   and fail the step on E205's signature. The core keeps both conditions,
+   and R5p calls `keccak-p` the way Spark does.
+6. `:64`, `:143`, `:279`, `:289`, `:312`, `:326`, `:510`, `:552-553`: the zero
+   for the constructions was attributed to `K20` as "the backend's unboxing".
+   `K20`'s design gives `K20` the law and the gate, and sends the removal of
+   cells from products to `emitted-speed/X1` to `X3`
+   (`docs/arcs/parts/crypto-primitives-K20.md:206`; `docs/arcs/emitted-speed-arc.md:326-328`).
+   Those rows now carry the zero, under `K20`'s law, and they join §5's
+   follow-ons. R5a's count toward the gate after `K20` lands now reads in
+   `K20`'s resolved form, the figure pinned exact with 0 as the stated target
+   (`K20.md:205`).
+7. `:142`, `:548-549`: the residue gated only one sign. A replay that counts
+   more than the core makes drives the residue below 0, and under "above 0
+   fails" it could cancel up to that much of the core's own allocation. The
+   residue now gates at exactly 0, and a negative residue is an attribution
+   defect.
+8. `:140`, `:281`: R5a-map takes a mutant, M-R5MAP. It is a fixture edit in
+   E205 step 5's form that adds a fourth call to the replay, and it is red at
+   the residue at −208 B. A pure attribution row may go without a mutant
+   under `records/author-calls.md:550`. R5a-map is not pure: the residue
+   subtracts it, so a wrong replay passes silently unless some mutant shows
+   the gate reads it. R5p is also subtracted. Fix 7's exact gate covers R5p
+   over-counting, and R5p stays declared, with its stated reason.
+
+**The zero-XOR elision.** This is not an author call. No output can show it:
+XOR with `enc8(0)` is the identity, so the state and every later byte and
+tag agree. ωI is public, fixed by whether the message carries plaintext, so a
+branch on it leaks nothing. The choice shows only in allocation. A
+metadata-only block's Inject Start at ωI 0 is the one call XKCP drops, which
+is 208 B of R5a-map's 624 B. An empty Inject drops two. The core follows
+KEYAKV2:395-403, the element's "as published", and the cost goes to
+`emitted-speed/X1` to `X3`. `:510` now says so.
+
+**R5a.** 624 B is right. With an empty input, KEYAKV2:502-504 runs no Crypt
+and one Inject, and `:505-506` sparks while metadata remains. That gives
+three `E251` calls a block (Inject Start, the 192 B absorb and Inject End),
+each one 208 B `KeccakSt` (`E251` SPEC:30, :121, :125), plus one permutation.
+The 1,272 B plaintext block checks too: six constructions, counting the
+Inject absorb at `m` 0, plus a 24 B `KsOut`. The residue gate is an honest
+gate and does not hide a pass. The `bcat` mutant shows it convicts the core's
+own allocation, it now reads both signs, M-R5MAP shows it reads the
+subtraction, and R5a itself is reported red and not counted until `K20`.
+One share is gated nowhere: E205's permutation figure. `K20` decision 7 sends
+the pin to E205 once steps 2 to 5 are built (`K20.md:209`), and E205 holds no
+allocation row (`:450`).
+
+**The waits.** These are the waits `E251` gives. Step 1 waits on E250
+steps 1 and 2, and step 2 on E250 step 3 (`E251` SPEC:62, :75). `E252` and
+E176's routine commit come in at `:59`. E205 steps 2 to 4 are the state, the
+steps and `n12`. E248 step 4 is `pin-open` (E248 SPEC:211). `:145-147`
+and §7's list agree with them.
+
+**Citations.** Every cite in scope opens and carries its claim, apart from
+fixes 1 and 4.
+
+**Prior art.** XKCP's Motorist is the published contrast for the elision
+(KEYAKMOTOR:464-476, :513-529). The pinned allocation figure follows `K20`'s
+resolved decision 3 and phase 33's pinned figure, which it names. No external
+query ran, since the pins in the tree settled every fork this audit met.
+
+**Owed outside this file.**
+- E205 step 4: give `keccak-p`'s state parameter a quantity, since E206 SPEC:71
+  already asks, and add the permutation's allocation row that `K20.md:209`
+  sends to E205.
+- `E251` SPEC:125: "by unboxing under `crypto-primitives/K20`" should name
+  `emitted-speed/X1` to `X3` under `K20`'s law.
+- `docs/arcs/parts/crypto-primitives-K73.md:67`: E244's Crypt starts at ωC,
+  the last tag's ℓ (KEYAKV2:416; KEYAKMOTOR:351), not at byte 0.
+- `K20`'s design: name E244's R5a, R5p and R5a-map, and `E251`'s G9, as
+  consumers of its law.
