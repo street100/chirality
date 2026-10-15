@@ -20,7 +20,7 @@ updated: 2026-10-15
   and `len ≤ lim − pos`, and otherwise ends through `E176`'s fail routine at
   the label for (range-guard, pos), (range-guard, len) or (range-guard, end).
   It is lowered inline on x64 as four signed compares, each failing one a
-  6-byte rel32 `jcc`, about 67 bytes a site, with no call and no allocation. It
+  6-byte rel32 `jcc`, 67 bytes a site, with no call and no allocation. It
   runs whether its result is read or not on the shipping path, and phase 53
   shows each bound, each compare's mutant and a wired `dead` dropping an unread
   one.
@@ -48,7 +48,7 @@ probes are its §2 and §7.
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | the extern (`lib/prelude/prelude.chiral:96-98`) | one line after `bslice` (decision 1) | `bslice` at `:98`, `bcat` at `:99`; the name matches nothing under `lib`, `prog` or `tools` (`grep -rlw`, 2026-10-15) | agrees |
-| the extern's signature at lowering | none named | a prelude extern whose kept domains and codomain lower is carried as an `NPrim` (`lib/lowering/compile-front.chiral:444-459`) into the program's prim table beside `prim-table` (`lib/lowering/compile-back.chiral:136-141`, `:330`); `expr-app` finds it there (`lib/lowering/upper/lower.chiral:276-278`) and the TAL check types the `i-prim` by it (`lib/lowering/tal/check.chiral:206`) | agrees: no `prim-table` row. With the extern alone, a def applying it lowers to `i-prim "range-guard"`, `erase-prim` answers `prim not in native subset` (`lib/lowering/tal/erase.chiral:173`), and `filter-erasable` records a named skip of class `extern` naming `range-guard` (`compile-back.chiral:181-190`, `lib/lowering/skip-diag.chiral:15`). That is a state step 1 can ship (§3) |
+| the extern's signature at lowering | none named | a prelude extern whose kept domains and codomain lower is carried as an `NPrim` (`lib/lowering/compile-front.chiral:444-459`) into the program's prim table beside `prim-table` (`lib/lowering/compile-back.chiral:136-141`, `:330`); `expr-app` finds it there (`lib/lowering/upper/lower.chiral:276-278`) and the TAL check types the `i-prim` by it (`lib/lowering/tal/check.chiral:206`) | agrees: no `prim-table` row. With the extern alone, a def applying it lowers to `i-prim "range-guard"`, `erase-prim` answers `prim not in native subset` (`lib/lowering/tal/erase.chiral:173`), and `filter-erasable` records a named skip of class `extern` naming `range-guard` (`compile-back.chiral:181-190`, `lib/lowering/skip-diag.chiral:15`). That is a state step 1 can ship (§3). ⚑ *Audit 2026-10-15, probed on the tracked binary: an entry reaching such a def fails at compile, exit 1, `no emitted label for entry compile-main \| skip chain for compile-main: compile-main <- rg-case: extern does not lower: range-guard`; a def no entry reaches is dropped, and the ELF is byte-identical to the program without it or the extern, the rule for every unlowered extern (`lib/lowering/compile-all.chiral:42-44`)* |
 | `erase-prim` (`erase.chiral:158-174`) | an arm after `op-parse`'s `(none)` and before the `"bget"` test (`K74.md:141-145`) | `two-srcs` and `one-src` exist (`:150-156`); no three-operand helper | constrains: one helper, `three-srcs`, beside them, and any other operand count refused by name, `"range-guard needs 3 operands"`, as `bget`'s arm refuses (`:166`) |
 | `lowerable-prim?` (`compile-back.chiral:275-284`) | one arm | `"bget"`, `"blen"`, `"str-len"` by string after `op-parse` and `prim2lib` (`:281-283`) | agrees: a `"range-guard"` test at `:281`, in step 2 alone |
 | `NInstr` and `TInstr` (`lib/typing/erased-nf.chiral:26-36`, `lib/lowering/tal/ir.chiral:19-34`) | `n-rguard` and `ti-rguard` | `n-blen` closes `NInstr` at `:36`; `ti-blen` sits at `:29` ahead of the sys face | agrees: `(n-rguard (dst I64) (lim I64) (pos I64) (len I64))` after `n-blen`, `ti-rguard`, the same fields, after `ti-blen`. The constructors are matched in `reify` and `emit-core` alone (`grep` for `ti-blen` and `n-blen`: `bytes.chiral` and `sys.chiral` construct, and match nothing) |
@@ -58,16 +58,15 @@ probes are its §2 and §7.
 | the encoders (`x64/mach.chiral:87-108`, `:257`, `:635`) | Shape B's site (`K74.md:146-150`) | `x-load-rax`, `x-load-rcx`, `x-load-rdx`, `x-test-rcx` and `x-store-rax` exist. No encoder holds `test rax, rax`, `cmp rax, rdx`, `sub rdx, rax`, `cmp rcx, rdx` or a store of `rcx` | constrains: five one-line encoders, below. `cmp rcx, rdx` is also `E250` step 3's (`E250` SPEC:114), so whichever lands first writes it and the other reads it. "`len` to `dst`" is `x-store-rcx`, `mov [rbp+d], rcx`, since `len` is in `rcx` |
 | the jump | a rel32 `jcc` to a label (`K74.md:146-149`) | `enc-jcc` writes `0F cc rel32` (`:1215-1216`), `x-fjc` wraps it as `(a-rel 6 (e-jcc cc) label)` (`:1221-1225`) | agrees: each failing compare is `(a-rel 6 (e-jcc cc) label)`, `cc` 140 for `jl`, 143 for `jg` |
 | the clobber table (`x64-clobbers`, `:1443-1462`) | a "clobbers entry" (`K74.md:299`) | the default key answers `clb-rcx`, `{3}`; `x-rgd` writes `rax`, `rcx` and `rdx`; `clb-rdx-rcx` is `{2, 3}` (`:1415`), joined by `"bpt"` at `:1456`. A wrong key miscompiles only under `emit-param`, which `tools/test/mul-widen.sh:87-101` grades by `x64-clobbers`' own answer | constrains: `"rgd"` joins the `clb-rdx-rcx` disjunction at `:1456`, and the gate gains a row reading it (G8, F1). The routine never returns, so no key names a register written on the failing path |
-| the mutant needles | one edit to `x-rgd` per mutant (`K74.md:246-248`) | the two `jl` and the two `jg` encode alike | constrains: `x-rgd` puts each compare and its jump on a line of its own, so each needle matches once (§4) |
-| `M-DROPRG` (`K74.md:269-270`) | the `erase-prim` arm emitting `len`'s move alone | `erase-prim` answers one `NInstr` (`erase.chiral:158`) and `NInstr` holds no move | constrains: the mutant edits `x-rgd` to `x-load-rcx len` and `x-store-rcx dst` alone. The red set is the design's (F3) |
-| the optimizer (`compile-back.chiral:222-230`, `:243-247`; `lib/lowering/upper/optimize.chiral:166-174`, `:263`) | `fold` alone on the shipping path; `optimize` is `dead (fold fn)` | `opt-tfns` applies `fold` alone; `compile-back.chiral:15` imports the optimizer module, so `optimize` is in scope for `M-DCE` | agrees |
+| the mutant needles | one edit to `x-rgd` per mutant (`K74.md:246-248`) | the two `jl` and the two `jg` encode alike. ⚑ *Audit 2026-10-15: `edit` is line-scoped, `grep -cF` counting lines and `awk` replacing the first occurrence within one (`tools/test/gate-judge.sh:46-51`), so no needle spans a line* | constrains: the chain is a def of its own, `rgd-chk lim pos len`, on three lines: `pos`'s load, `test` and `jl`; `len`'s load, `test` and `jl`; `lim`'s load, then the third compare and its `jg`, then `sub`, the fourth compare and its `jg`, one line, so `M-SUM` is one edit. `x-rgd` is one line, `rgd-chk`'s list then `x-store-rcx dst`. Each needle runs from its compare's encoder name through its jump's label, so it matches once in the file even where `x-test-rcx` and `x-cmp-rcx-rdx` also sit in `E250`'s guard (§4) |
+| `M-DROPRG` (`K74.md:269-270`) | the `erase-prim` arm emitting `len`'s move alone | `erase-prim` answers one `NInstr` (`erase.chiral:158`) and `NInstr` holds no move | constrains: the mutant edits `x-rgd`'s one line, `rgd-chk`'s call replaced by `len`'s load alone, so `x-load-rcx len` and `x-store-rcx dst` remain. The red set is the design's (F3) |
+| the optimizer (`compile-back.chiral:222-230`, `:243-247`; `lib/lowering/upper/optimize.chiral:166-174`, `:263`) | `fold` alone on the shipping path; `optimize` is `dead (fold fn)` | `opt-tfns` applies `fold` alone; `compile-back.chiral:16` imports the optimizer module, so `optimize` is in scope for `M-DCE` | agrees |
 | the gate's operands | `(lim pos len)` written into a def (`K74.md:229-231`) | `fold` folds a two-source prim with two constant sources (`optimize.chiral:76`, `:82-93`) and passes a three-source one through | constrains: the fixture applies the guard to a def's parameters, `rg-case lim pos len`, and the entry calls it with the row's literals, so no row reads `fold`'s present reach over constants |
 | `E204`'s closed library (`lib/lowering/compile-emit.chiral:309-316`, `:338-342`, `:350-351`) | below `TInstr`, unread (`K74.md:205-212`) | `pure-lib-offender` walks `native-lib`'s `TIFn`s and `prim2lib-table`'s targets alone | agrees: the jumps sit in the object program's code |
 | the compiler's closure | no compiler def applies the guard | true of every def under `lib/` (`grep`, above) | agrees: step 1 expects `C1 == C2`, step 2 as §3 states |
 
 **The fail routine's naming form.** `E176` is `design` with no SPEC
-(`docs/elements/ledger.md:318`), cross-lane ask 15
-(`.planning/DISPATCH-QUEUE.md:917`). The site is the same 6-byte `jcc` under
+(`docs/elements/ledger.md:318`). The site is the same 6-byte `jcc` under
 `E250`'s forms (i) and (ii) (`E250` SPEC:72-92). Under (i) the three labels are
 `E176`'s entries for this element's pairs. Under (ii) they are three cold
 stubs in `x-fin` (`x64/mach.chiral:543`), `mov edi, imm32` naming the pair and
@@ -84,6 +83,17 @@ X86SDMV2:29419, :29413, signed at :29512). `sub` and `cmp` are FD-129's
 (`:4285`, by FD-140 §4). The `test` page (`85 /r`) is unpinned (FD-140 §4).
 The ModRM bytes are this SPEC's arithmetic, `K71` decision 14's precedent as
 `E250` carries it (`E250` SPEC:106-110), and a gate row convicts each.
+⚑ *Audit 2026-10-15: every opcode and ModRM byte below reads off the pinned
+SDM transcription, which FD-140 §4's "not pinned" means no `FD` row reads:
+X86SDMV2:67366 "REX.W + 85 /r          TEST r/m64, r64", with OF and CF
+cleared at :67403 "The OF and CF flags are set to 0."; X86SDMV2:14085
+"REX.W + 39 /r              CMP r/m64,r64"; X86SDMV2:65748
+"REX.W + 29 /r              SUB r/m64, r64"; X86SDMV2:34472
+"REX.W + 89 /r              MOV r/m64, r64". Table 2-2 gives `C0` and `D0`
+in the `EAX` row (:2071), `D1` in the `ECX` row (:2072), `C2` in the `EDX`
+row (:2073) and `8D` in the `[EBP]+disp32` row under reg `ECX` (:2068). The
+mutant jumps: JGE :29416, JLE :29422, JA :29386 (FD-140 §2), and JB
+X86SDMV2:29398 "0F 82 cd                      JB rel32". All confirmed.*
 
 | piece | bytes |
 |---|---|
@@ -109,8 +119,8 @@ an unread bounds check stands owed (`K74.md:276-280`); no step rests on it.
 - **Constraints carried into §3:** the extern in a step of its own ahead of
   the routine; `three-srcs`; five encoders, `x-cmp-rcx-rdx` shared with `E250`
   step 3; `x-store-rcx` for the result; the field after whatever is last; the
-  `"rgd"` clobber key and its row; each compare on its own line; `M-DROPRG` at
-  `x-rgd`; operands through a def's parameters; the label helper shared with
+  `"rgd"` clobber key and its row; the chain in `rgd-chk` on three lines,
+  the last two compares on one; `M-DROPRG` at `x-rgd`'s one line; operands through a def's parameters; the label helper shared with
   `E250` step 3.
 - **Refusals:** none. The live code admits Shape B.
 
@@ -179,8 +189,10 @@ commit.
 - **Change:** `erase-prim` reads `"range-guard"` over three operands as
   `(n-rguard dst lim pos len)` and refuses any other count by name.
   `ti-rguard` defines `dst` and kills its fact. `x-rgd` is §2's byte table, in
-  order, each compare and its jump on a line of its own, the `end` label shared
-  by the last two jumps.
+  order, laid out as §2's needle row fixes: `rgd-chk` on three lines, the
+  `end` label shared by the last two jumps, and `x-rgd` one line. `"rgd"`
+  joins the class comment above `clb-none` (`x64/mach.chiral:1388-1390`) at
+  `{2,3}`.
 - **Gate rows:** G1 to G8; G0a retires (its fixture now returns, read by G1),
   G0b stays. **Mutants:** M-POS, M-LEN, M-PLIM, M-END, M-GE, M-GE3, M-LE0,
   M-UNS, M-UNS3, M-SUM, M-LBL, M-RET, M-DROPRG, M-DCE, M-CLB; M-EXT and M-ESIG
@@ -209,7 +221,11 @@ The front end `tools/test/range-guard.sh` builds and never judges, and hands
 the judge `<key> <path>` lines on stdin. Each compiler mutant is
 `prog/compiler.prog` resolved over a scratch `lib/` with one edit, named by
 `JB_LIB` under `CHIRALITY_NO_CACHE=1` (`tools/test/judge.sh:27-37`), and every
-fixture is rebuilt by it; a needle matching other than once, or an edit that
+fixture is rebuilt by it, its blob resolved over the same `JB_LIB`
+(`judge_blob`, `:35-39`). ⚑ *Audit 2026-10-15: M-EXT and M-ESIG edit the
+prelude, which no compiler def applies, so their compiler is byte-identical
+to the base and they reach a row only through the fixture's blob; resolved
+over the tracked `lib/`, both survive.* A needle matching other than once, or an edit that
 changes nothing, is refused. Each mutant runs over every row and pins its whole
 red set, and an empty red set reads red as a survivor
 (`prog/gate-shamir.chiral:649`).
@@ -234,7 +250,7 @@ fixture `tools/test/samples/e252_range_guard_clobber.chiral` imports
 
 | # | row | step |
 |---|---|---|
-| G0a | the fixture at (200, 192, 8) is refused at compile, its refusal naming `range-guard` under the skip class `extern` (§2); the exact line is measured when step 1 builds and pinned there | 1 only |
+| G0a | the fixture at (200, 192, 8) is refused at compile, exit 1, the line holding `rg-case: extern does not lower: range-guard`, the skip class `extern` (§2). ⚑ *Audit 2026-10-15: measured on the tracked binary with the extern declared in the probe, the full line in §2* | 1 only |
 | G0b | `e252_range_guard_refuse.chiral`, `(range-guard 200 0 b)` with `b : Bytes`, is refused at load, `type mismatch` | 1, 2 |
 | G1 | in range, each prints `len`: (200, 192, 8) → 8, `pos + len = lim`; (200, 0, 0) → 0; (200, 200, 0) → 0; (200, 0, 200) → 200; (0, 0, 0) → 0 | 2 |
 | G2 | (200, −1, 8) ends naming `pos` | 2 |
@@ -246,7 +262,7 @@ fixture `tools/test/samples/e252_range_guard_clobber.chiral` imports
 | G8 | `(x64-clobbers "rgd")` answers `{2, 3}`, read from the module under test, `tools/test/mul-widen.sh`'s rung 3 | 2 |
 
 **Mutants**, each a one-edit compiler. The red set is the rows' reading,
-recounted from the design's (`K74.md:246-274`, `:440-449`) with G0b and G8
+recounted from the design's (`K74.md:246-274`, `:428-437`) with G0b and G8
 added; each is measured on the step that lands it and pinned there, and a set
 that differs is a finding reported with both.
 
@@ -263,12 +279,31 @@ that differs is a finding reported with both.
 | M-LE0 | `pos`'s `jl` as `jle`, `0F 8E` | G1's three `pos` 0 rows, G3, and G6's first row, which name `pos` |
 | M-UNS | `pos`'s `jl` as `jb`, `0F 82` | G2 alone; `test` clears the carry, so M-POS's set by another edit |
 | M-UNS3 | the `pos ≤ lim` `jg` as `ja`, `0F 87` | G5 alone. The fourth compare's `ja` is equivalent and not run (`K74.md:261-263`) |
-| M-SUM | the third and fourth compares replaced by `add rax, rcx`, `cmp rax, rdx`, `jg end` | G6's second row alone, whose sum wraps to −2^63 and prints 1 |
+| M-SUM | the third and fourth compares replaced by `add rax, rcx` (`x-add`, `48 01 C8`, `x64/mach.chiral:143`), `cmp rax, rdx`, `jg end`, one edit on `rgd-chk`'s third line | G6's second row alone, whose sum wraps to −2^63 and prints 1 |
 | M-LBL | `pos`'s jump to `len`'s label | G2 alone, on the line |
 | M-RET | the result stored from `rax`, `pos` | G1's (200, 192, 8), (200, 200, 0) and (200, 0, 200), and G7's in-range row |
-| M-DROPRG | `x-rgd` reduced to `x-load-rcx len` and `x-store-rcx dst` | G2 to G6, and G7's two failing rows |
+| M-DROPRG | `x-rgd` reduced to `x-load-rcx len` and `x-store-rcx dst`, `rgd-chk`'s call replaced | G2 to G6, and G7's two failing rows |
 | M-DCE | `opt-tfns` applying `optimize`, `dead` after `fold`, in place of `fold` (`compile-back.chiral:243-247`) | G7's `rg-unread` row, which exits 7. Any further red is `dead`'s own defect (EN-24, `docs/elements/ledger.md:135`) and is recorded beside the set |
 | M-CLB | `"rgd"` left at the default key | G8 alone |
+
+**Needles**, fixed at audit 2026-10-15 so each is one line-scoped `edit`
+(§2). M-EXT and M-ESIG: the extern's line in `lib/prelude/prelude.chiral`,
+the whole line removed, or its `(-> I64 I64 I64 I64))` given `Bytes` third.
+M-POS, M-LE0, M-UNS, M-LBL: `rgd-chk`'s first line, from `x-test-rax`
+through the `pos` label; the edit removes the span, or sets `cc` 142 (`jle`)
+or 130 (`jb`), or names the `len` label. M-LEN: the second line, from
+`x-test-rcx` through the `len` label, removed. M-PLIM, M-GE3, M-UNS3: the
+third line, from `x-cmp-rax-rdx` through the first `end` label, removed or
+`cc` 141 (`jge`) or 135 (`ja`). M-END and M-GE: the same line, from
+`x-sub-rdx-rax`, or from `x-cmp-rcx-rdx`, through the second `end` label,
+removed or `cc` 141. M-SUM: the same line, from `x-cmp-rax-rdx` through the
+second `end` label, replaced by `x-add`, `x-cmp-rax-rdx` and one `jg` to
+`end`. M-DROPRG and M-RET: `x-rgd`'s line, `rgd-chk`'s call replaced by
+`len`'s load alone, or `x-store-rcx` by `x-store-rax`. M-DCE: `(fold t)` at
+`compile-back.chiral:247`, which matches once, made `(optimize t)`. M-CLB:
+`(str-eq k "rgd")` in `x64-clobbers`, made a key no emit builds. Each needle
+holds its compare's encoder name and its label, so it matches once in the
+file beside `E250`'s guard and the division guard's `x-test-rcx`.
 
 - **Baseline:** no `tools/test/range-guard.sh` and no `range-guard` under
   `lib/`, `prog/` or `tools/`. `run_phase` lines read 42 to 46 and 50
@@ -310,8 +345,9 @@ that differs is a finding reported with both.
     row at `docs/arcs/crypto-primitives-arc.md:1446`, `K67` decision 8 against
     PRB-122, `E218`'s op table.
   - Research: the design's owed row (`K74.md:276-280`), LLVMLANGREF:2524-2530
-    `willreturn` beside Go's `_ = b[7]`; and the `test` page (`85 /r`), which
-    FD-140 §4 leaves unpinned. No step rests on either.
+    `willreturn` beside Go's `_ = b[7]`; and an `FD` row reading the `test`,
+    `cmp`, `sub` and store cells this SPEC's bytes take from X86SDMV2 (§2),
+    which FD-140 §4 leaves unread. No step rests on either.
 - **FLAGs, for the audit.**
   - **F1.** *G8 and M-CLB are not in the design's gate. `x-rgd` writes `rdx`,
     so its key joins `clb-rdx-rcx`, and a key left at the default is a
@@ -339,3 +375,136 @@ E247, E250, E251. Every roster row named exists: `crypto-primitives/K67`,
 
 **Next step.** `pipeline-audit` at SPEC level on this file. Step 1 builds once
 audited; step 2 waits on `E176`'s SPEC and its routine commit.
+
+## 6. SPEC audit, 2026-10-15
+
+`pipeline-audit` at SPEC level. Bundle:
+`python3 tools/pack/pack.py E252 --audit spec`, at `79b512a5`, the tracked
+`bin/chirality-bin` unchanged (sha256 `40100795d95c5d91…`). Eight probes ran
+on it through `bin/chirality` under `CHIRALITY_NO_CACHE=1`, files outside the
+tree. **Verdict: PASS, both steps.** No FLAG blocks. Every fix is in place,
+marked ⚑ where it changed a claim.
+
+**Step 1 as a shippable state, probed.** With the extern declared:
+
+| # | program | measured |
+|---|---|---|
+| Q1 | the entry calls `rg-case`, which applies the guard | exit 1, `no emitted label for entry compile-main \| skip chain for compile-main: compile-main <- rg-case: extern does not lower: range-guard` |
+| Q2 | `rg-case` defined, the entry returns 7 and never reaches it | exit 7; the ELF is byte-identical to Q0's |
+| Q3 | the entry calls `rg-unread` | exit 1, the same chain naming `rg-unread` |
+| Q4 | the extern declared and applied by nothing | the ELF is byte-identical to Q0's |
+| Q5 | `(range-guard 200 0 b)` with `b : Bytes` | exit 1, `load: type mismatch` |
+| Q6 | Q1 with the extern removed | exit 1, `load: unknown name range-guard` |
+| Q7 | Q1 with the extern typed `(-> I64 I64 Bytes I64)` | exit 1, `load: type mismatch` |
+
+Q0 is the control, an entry returning 7. So a def applying the guard is
+refused where an entry reaches it, by name, with status 1, through
+`compile-all`'s skip chain (`lib/lowering/compile-all.chiral:42-44`). A def
+nothing reaches is dropped and leaves no byte in the image, the rule for every
+unlowered extern, with no run-time observable to hide. The refusal is one the
+gate observes, and G0a now pins its line and status. The extern is not a
+stand-in: step 2 replaces nothing it lands and adds the lowering beside it.
+`E250` step 1's state is the same kind, names typed at load and lowering
+refused by name until a later step (`E250` SPEC:214-215). One difference is
+reported, not flagged: `E250` step 1 carries its own typing rules, and this
+step carries one line under the generic extern rule. It unblocks no consumer,
+since `E251` waits on this element built (`E251` SPEC:59, :62). §3 already
+lets the two steps land as one commit when `E176`'s routine is in.
+
+**Check 1, citation truth.** Opened on their claims: `prelude.chiral:96-99`;
+`compile-front.chiral:444-459`; `compile-back.chiral:136-141`, `:181-190`,
+`:222-230`, `:243-247`, `:275-284`, `:330`; `lower.chiral:276-278`;
+`check.chiral:206`; `erase.chiral:150-156`, `:158-174`, `:166`, `:173`;
+`skip-diag.chiral:15`; `erased-nf.chiral:26-36`; `ir.chiral:19-34`;
+`reify.chiral:24-35`; `emit-core.chiral:46`, `:57`, `:111`, `:122`, `:146`,
+`:166`, `:484`; `mach/mach.chiral:26-62`, `:64-137`, 37 fields;
+`x64/mach.chiral:87-108`, `:143`, `:145`, `:149`, `:257`, `:543`, `:635`,
+`:1201-1225`, `:1415`, `:1443-1462`, `:1456`, `:1680-1766`;
+`listing/mach.chiral:51-136`; `optimize.chiral:76`, `:82-93`, `:166-174`,
+`:263`; `compile-emit.chiral:309-316`, `:338-342`, `:350-351`;
+`mul-widen.sh:87-101`; `judge.sh:27-39`; `gate-judge.sh:46-51`;
+`gate-shamir.chiral:649`; `gate-linear-record.chiral:105`; ledger `:135`,
+`:318`, `:479`; `findings.md:638`, `:4285`, `:4473`, `:4529`;
+`problems.md:1714`; `decision-bounds-trap-form.md:106-111`; the `E250` SPEC
+lines; the `K74` lines. Three fixes: `compile-back.chiral:15` read `:16`, the
+optimizer's import; the design's mutant recount is `K74.md:428-437`, the file
+ending at 442; and §2 cited `.planning/DISPATCH-QUEUE.md:917`, the agent tier,
+in a human-tier SPEC, removed beside the ledger cite it repeated.
+
+**The bytes.** Each of the five new encodings reads off the pinned SDM
+transcription, now cited in §2: `48 85 C0` (`85 /r`, ModRM `C0`), `48 39 D0`
+(`39 /r`, `D0`, `cmp rax, rdx`), `48 29 C2` (`29 /r`, `C2`, `sub rdx, rax`),
+`48 39 D1` (`D1`, `cmp rcx, rdx`, `E250`'s byte), `48 89 8D d32` (`89 /r`,
+mod 10 reg `rcx` r/m `rbp`). The existing four agree with their defs:
+`x-load-rax` `48 8B 85`, `x-load-rcx` `48 8B 8D`, `x-load-rdx` `48 8B 95`,
+`x-test-rcx` `48 85 C9`; `enc-jcc` writes `0F cc rel32`, 140 `jl` and 143
+`jg`. The site is 7 + 3 + 6, 7 + 3 + 6, 7 + 3 + 6, 3 + 3 + 6 and 7: 67
+bytes, so §1's "about" is dropped. FD-140 §4's unpinned `test` page is the
+pinned transcription unread by any row: owed as one `FD` row (§5), and no
+byte waits on it.
+
+**The four compares.** `x-rgd`'s order is `K74`'s proof (`K74.md:396-405`):
+`pos ≥ 0` jumps `jl` to `pos`, `len ≥ 0` `jl` to `len`, `pos ≤ lim` `jg` to
+`end` with `pos` in `rax` and `lim` in `rdx`, then `rdx := lim − pos`, which
+lies in `[0, lim]`, and `len ≤ lim − pos` `jg` to `end`. `test` clears OF and
+CF (X86SDMV2:67403), so `jl` after it reads the sign and `jb` never jumps,
+M-UNS's ground.
+
+**The clobber key.** `x-rgd` writes `rax`, `rcx` and `rdx`; `"rgd"` in the
+disjunction at `:1456` answers `clb-rdx-rcx`, `{2, 3}`, as `"bpt"` does. G8
+reads it from a fixture importing `lowering/x64/mach`, `mul-widen.sh`'s rung
+3. F1 holds: the key is forced by the encoding, and `E250`'s G9 is the
+precedent. Step 2 also gains the class comment's line.
+
+**The `Mach` field.** After the last field present when step 2 lands:
+`gbnw` today (`:62`), so 38 binders; 39 or 40 after `E250`'s `bwr` and
+`bld`. `E250` steps 2 and 3 say "after `gbnw`" and "37 accessors"; §5's
+owed link covers the order.
+
+**Gate soundness, two defects fixed.**
+- M-EXT and M-ESIG edit the prelude, which no compiler def applies, so their
+  compiler is byte-identical to the base (Q4's ELF is Q0's). They reach a row
+  only through the fixture's blob, which §4 had resolved over the tracked
+  `lib/` for every fixture but G8's. As written both survived at both steps.
+  §4 now resolves every fixture's blob over the mutant's `JB_LIB`
+  (`judge_blob`, `judge.sh:35-39`). Q6 and Q7 measure the step-1 reds.
+- `gate-judge.sh`'s `edit` is line-scoped, so no needle spans a line. "Each
+  compare and its jump on a line of its own" made M-SUM, the third and fourth
+  compares replaced together, two edits, and M-DROPRG, the whole chain gone,
+  a span of four lines. §2 and §3 now fix the layout: the chain in
+  `rgd-chk` on three lines, the last two compares sharing one, and `x-rgd` one
+  line. §4 gains the needle per mutant, each holding its compare's encoder
+  name and label, so each matches once in a file where `x-test-rcx` already
+  sits in the division guard (`:257` and its use) and `x-cmp-rcx-rdx` will
+  sit in `E250`'s guard. M-SUM uses `x-add`, `48 01 C8` (`:143`), `add rax,
+  rcx`, so it needs no encoder. F3 holds.
+
+**Red sets, recounted against G0 to G8.** Each set is exact: M-POS and M-UNS
+G2; M-LEN G3 (prints −1); M-PLIM and M-UNS3 G5 (prints 0); M-END G4, G6's
+first row and G7's two rows at (200, 193, 8); M-GE every G1 row but (200, 0, 0)
+and G7's in-range row; M-GE3 G1's (200, 200, 0) and (0, 0, 0); M-LE0 G1's
+three `pos` 0 rows, G3 and G6's first row; M-SUM G6's second row (the sum
+wraps to −2^63); M-LBL G2; M-RET G1's (200, 192, 8), (200, 200, 0),
+(200, 0, 200) and G7's in-range row; M-DROPRG G2 to G6 and G7's two failing
+rows; M-DCE G7's unread row; M-CLB G8. G0b and G8 are untouched by every
+`x-rgd` mutant, and G6's second row ends at the third compare under every
+mutant but M-SUM. M-EXT and M-ESIG at step 2: G0b (unknown name, or a blob
+that loads) and G1 to G7, and G8 stays green, since `lowering/x64/mach`
+applies no guard. Every row has a killer.
+
+**M-DCE.** `(fold t)` matches once, at `compile-back.chiral:247`, and
+`optimize` is `dead (fold fn)` (`optimize.chiral:263`), in scope by the import
+at `:16`. The mutant compiler is built by the tracked binary, so it is sound
+itself and applies `dead` to the fixtures alone.
+
+**Sizing and phase.** Step 1 is one line and its gate. Step 2 is one commit,
+about 95 `lib/` lines over nine files, `E250` step 3's scale. Both owe the
+build rule, stated. Phase 53 matches nothing; `run_phase` lines read 42 to 46
+and 50 (`run-tests.sh:397-402`).
+
+**Residue.** Every `E#` named is minted; every roster row exists. F1 to F4
+are settled by the code and the design, none an author's call.
+
+**Prior art.** FD-137 and FD-40, as §2 states, and FD-140 for the jumps. The
+owed rows stand: the drop question (`K74.md:276-280`) and an `FD` row reading
+the SDM cells §2 now cites.
