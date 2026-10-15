@@ -197,10 +197,10 @@ Fixed sample states are `Bits 64` constants written once in the fixture source, 
   `docs/translations/keccak-p.md:273` states, so the 12-round member starts at
   round 12. The count is one binder `(w k Nr)` over `(data Nr () (n12) (n24))`,
   index and value at once (`records/author-calls.md:671`), and the window is a
-  two-arm case on it: `n12` starts at round 12 and `n24` at round 0. ⚑ *2026-10-15, revisit (§9): the state's quantity was unstated (`docs/elements/specs/E206-keccak-sponge-SPEC.md:71`). `keccak-p` is `(-> (w k Nr) (-> (1 s KeccakSt) KeccakSt))`, and `round` takes the state at quantity 1 beside the round index, as every `E251` def takes it (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:57`). At quantity 1 the permutation accepts a session's quantity-1 field, a quantity-1 parameter, an `E251` result over either, and a state bound at ω, which it may take again. At ω it refuses the first three (§9, Q2, Q4b, Q4c). The quantity is erased, and both forms allocate the same bytes a call (Q9).*
+  two-arm case on it: `n12` starts at round 12 and `n24` at round 0. ⚑ *2026-10-15, revisit (§9): the state's quantity was unstated (`docs/elements/specs/E206-keccak-sponge-SPEC.md:71`). `keccak-p` is `(-> (w k Nr) (-> (1 s KeccakSt) KeccakSt))`, and `round` takes the state at quantity 1 beside the round index, as every `E251` def takes it (`docs/elements/specs/E251-keccak-state-map-keccak-f-SPEC.md:57`). At quantity 1 the permutation accepts a session's quantity-1 field, a quantity-1 parameter, an `E251` result over either, and a state bound at ω, which it may take again. At ω it refuses the first three (§9, Q2, Q4b, Q4c). The quantity is erased, and both forms allocate the same bytes a call (Q9).* ⚑ *2026-10-15, re-audit (§10): the def that runs rounds `24 − nr` to 23, which `keccak-p`'s two arms call, takes the state at quantity 1 as well, for Q8's reason; the probes' `rounds` did.*
   Gate rows: check 1 on both published examples, the second chained from the
   first; check 8, whose round without ι is composed in the fixture from the four
-  exported steps; check 10(a) and (b). Every mutant those checks name. Checks 1, 10(a) and 10(b) read their pins through K24's reader (this section's opening). ⚑ 2026-10-14, re-audit: E248 step 4's. ⚑ *2026-10-15, revisit (§9), the permutation's allocation, which `crypto-primitives/K20` decision 7 sends here (`docs/arcs/parts/crypto-primitives-K20.md:209`): rows A24 and A12. The fixture reads `heap-allocated` (`lib/ports/process.port:36`) around N and 2N chained calls of `keccak-p`, at `n24` and at `n12`, on a state bound at ω, with no other call between. The figure is the delta per added call, the reading E244's R5p takes (E244 SPEC `:137`). Each figure is pinned exact at build with 0 as the stated target, `K20`'s form (`K20.md:205`): a figure other than its pin is red, either sign, and the commit that moves it re-pins it. The zero belongs to `emitted-speed/X1` to `X3` under `K20`'s law (`docs/arcs/emitted-speed-arc.md:326-328`), and no row here sets it. By form each step returns one `KeccakSt`, 208 B (`lib/lowering/x64/mach.chiral:517`), so the prediction is 1,040 B a round: 24,960 B at `n24`, `K20`'s figure, and 12,480 B at `n12`, unmeasured. Mutant M-A: `round` cases its result and rebuilds it, one more construction a round, red at A24 and A12 alone, by 4,992 B and 2,496 B.*
+  exported steps; check 10(a) and (b). Every mutant those checks name. Checks 1, 10(a) and 10(b) read their pins through K24's reader (this section's opening). ⚑ 2026-10-14, re-audit: E248 step 4's. ⚑ *2026-10-15, revisit (§9), the permutation's allocation, which `crypto-primitives/K20` decision 7 sends here (`docs/arcs/parts/crypto-primitives-K20.md:209`): rows A24 and A12. The fixture reads `heap-allocated` (`lib/ports/process.port:36`) around N and 2N chained calls of `keccak-p`, at `n24` and at `n12`, on a state bound at ω, with no other call between. The figure is the delta per added call, the reading E244's R5p takes (E244 SPEC `:137`). Each figure is pinned exact at build with 0 as the stated target, `K20`'s form (`K20.md:205`): a figure other than its pin is red, either sign, and the commit that moves it re-pins it. The zero belongs to `emitted-speed/X1` to `X3` under `K20`'s law (`docs/arcs/emitted-speed-arc.md:326-328`), and no row here sets it. By form each step returns one `KeccakSt`, 208 B (`lib/lowering/x64/mach.chiral:517`), so the prediction is 1,040 B a round: 24,960 B at `n24`, `K20`'s figure, and 12,480 B at `n12`, unmeasured. Mutant M-A: `round` cases its result and rebuilds it, one more construction a round, red at A24 and A12 alone, by 4,992 B and 2,496 B.* ⚑ *2026-10-15, re-audit (§10): the judge compares the reading at 2N less the reading at N against N times the pin, so a remainder is red and no division hides it. The prediction counts the five state constructions alone, so it holds while θ keeps its ten parity words in binders and χ works lane-wise (step 2); a parity carried across a call as a five-word product, as E249's `ki-th-par` returns `KiFive` (E249 SPEC `:185`), adds 48 B a round. A 25-lane `I64` stand-in of steps 2 to 4 read 24,960 B and 12,480 B a call, and its M-A 4,992 B and 2,496 B more (§10).*
 - **Size:** M, about 40 module lines and 160 gate lines. ⚑ *2026-10-15, revisit (§9): A24, A12 and M-A add about 25 fixture and judge lines.*
 - **Waits on:** step 3 alone. Q1 is ruled, so the window needs no build-time pass.
 
@@ -630,7 +630,7 @@ guarded `(<i i 24)`, and each round composes two steps.
 Q9 reads as follows. 576 B is the 24 step constructions of 24 B, `8(1 + 2)`
 (`lib/lowering/x64/mach.chiral:517`). 16 B is the session's rebuild. The
 rebuild that ω forces costs one more construction a call, 24 B here and 208 B
-for `KeccakSt`. The quantity itself costs nothing.
+for `KeccakSt`. The quantity itself costs nothing. ⚑ *2026-10-15, re-audit (§10): Q9 ran at `n12`, twelve rounds of two steps, so 576 B is 24 constructions; the ω-held figures are one 1,000-call reading each.*
 
 **The call.** Quantity 1, on three grounds.
 1. *The callers' forms.* Quantity 1 admits every shape probed: a session's
@@ -690,3 +690,74 @@ three pins, so no research is owed.
 - `docs/arcs/parts/crypto-primitives-K20.md:209`: decision 7's pin is E205
   step 4's A24 and A12, and the prediction it carries is A24's.
 - `E251`: nothing. Its defs are already at quantity 1.
+
+## 10. SPEC re-audit, 2026-10-15: §9's quantity and allocation rows
+
+**Scope.** `:174`, `:186`, `:200`, `:203-204`, `:248` and §9. **Verdict: PASS.**
+Three fixes are appended to the lines they correct, `:200`, `:203` and `:633`,
+so no line from 1 to 692 moved.
+
+**Probes.** Six scratch files ran on the tracked `bin/chirality-bin`, last
+changed at `e81a2950` and so the binary §9 used, through `bin/chirality
+compile`, outside the tree. Each is written fresh: `KSt` is a 25-field `I64`
+record standing for `KeccakSt`, `Sq` a session holding it at quantity 1, and five
+steps each `(-> (1 s KSt) KSt)`, ι's beside a round index. Each step cases the
+state once and rebuilds it once. The θ stand-in binds five column parities and
+reads every lane twice, the ρ stand-in calls `rho-off` at literal coordinates,
+and the ι stand-in places seven `rc-walk` bits at 0, 1, 3, 7, 15, 31 and 63, both
+imported from `crypto/keccak-p`. `round`, the round loop and `kp` are all at
+quantity 1.
+
+| probe | the call | result |
+|---|---|---|
+| Q1′ | a session's field binder to `kp` at `n24`, the binder's lanes read inline | loads, exit 104 |
+| Q5′ | one ω-bound state passed to `kp` at `n24` and at `n12` and then read | loads, two distinct outputs |
+| Q8′ | a quantity-1 `kp` handing `s` to an ω step | refused, "linear binder usage mismatch" |
+| QC | check 1's and check 8's fixture forms: a step's result let-bound and read twice, then θ, ρ, π and χ composed on an ω state and ι applied | loads, exit 0 |
+| QA | `heap-allocated` around 100 and 200 chained `kp` calls on an ω state, at `n24` and at `n12` | 2,496,000 and 4,992,000 B at `n24`, 1,248,000 and 2,496,000 B at `n12`: 24,960 B and 12,480 B a call, with no fixed residue |
+| QM | QA with `round` casing its result and rebuilding it, M-A | 29,952 B and 14,976 B a call, the outputs equal to QA's |
+
+**The quantity-1 signature.** Q1′, Q5′ and Q8′ reproduce §9's Q1, Q5 and Q8.
+QC shows check 1's per-step reads, check 8's four-step composition and step 5's
+samples load with every step at quantity 1, since a step's `KeccakSt` result is
+unrestricted. E249's apply child builds each state from words it parses and
+passes it to `keccak-p`, the ω-held form of Q5′ (E249 SPEC step 4); E249's own
+module never calls E205's steps, since its inverses run on `KiSt`. E251's defs
+take and return the state at quantity 1 and do not call `keccak-p`; a caller
+handing `keccak-p` an E251 result or a `KsOut` field is §9's Q4a or Q1. A
+lane binder under a quantity-1 case is unrestricted, as θ's stand-in needs.
+Fix 1: the round loop is a def of its own, and Q8 forces it to quantity 1;
+`:200` now says so.
+
+**A24 and A12.** The method holds: `heap-allocated` is `heapptr − heapbase`
+(`lib/lowering/x64/mach.chiral:565-579`), `arena-grow` commits more of the reserved arena (`lib/lowering/tal/sys.chiral:166`)
+and moves neither, and the bump pointer only advances, so the difference of two
+readings is the bytes allocated between them. Chaining from an ω state leaves
+nothing per run outside the calls, and QA's readings at N are exact multiples
+of N. The prediction holds by form: each step allocates one `KeccakSt`, 208 B
+(`mach.chiral:517`), θ's parities and ι's constant are words in registers, and
+`rho-walk` and `rc-walk` recurse without a construction, so a round is 1,040 B.
+Fix 2: the prediction assumes θ binds its parities and χ works lane-wise, and
+`:203` names the 48 B a round a five-word parity product would add. Fix 3: a
+per-call figure got by division hides a remainder, so `:203` has the judge
+compare the difference against N times the pin. The pin form is `K20`'s
+(`docs/arcs/parts/crypto-primitives-K20.md:205`), exact, with 0 the stated
+target and either sign red. M-A changes no output, so its red set is A24 and
+A12 alone; QM's deltas are 4,992 B and 2,496 B, 24 and 12 times 208 B.
+
+**The mutant needles.** `edit` refuses a needle that does not match exactly one
+line (`tools/test/gate-judge.sh:46-51`). Quantity 1 adds the text `(1 s
+KeccakSt)` to each signature. Those lines carry their def's name, and no
+mutant of steps 2 and 3 edits a signature or the state binder, so the change
+leaves every needle's count as it was. The one case pattern each def opens
+with is the same text in all five, and it was the same at ω; no mutant edits
+it.
+
+**Citations.** Every citation in scope opens on what it is cited for:
+`lib/ports/process.port:36`, `mach.chiral:517`, E244 SPEC `:137`, `:530`,
+`:604-611` and `:671-673`, E206 SPEC `:70-71`, E251 SPEC `:57`, `K20.md:205`
+and `:209`, `docs/arcs/emitted-speed-arc.md:326-328`, HXXKCP:208, :223 and :228,
+JADEKECCAKREF:101 and HACLSPECSHA3:89, the last three pinned under FD-139
+(`records/findings.md:4525`).
+
+**Prior art.** No new fork; §9's search stands.
