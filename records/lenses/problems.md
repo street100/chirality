@@ -1705,7 +1705,7 @@
 - level:    source
 - about:    `lib/crypto/chacha.chiral:66` `St`; E205's specced `St` (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:165-167`)
 - claim:    Each crypto module's types are its own, so a stack may import any set of them.
-- measured: **2026-10-14.** `chacha.chiral:66` declares `St`, and E205's SPEC declares the Keccak state `St` for `lib/crypto/keccak-p.chiral`. A second declaration of a data type is refused at load (`lib/module/loader.chiral:586`, data type redeclared), so a program importing both, as a stack carrying Keyak and ChaCha20-Poly1305 (`K58`) would, fails to load once E205 step 2 lands.
+- measured: **2026-10-14.** `chacha.chiral:66` declares `St`, and E205's SPEC declares the Keccak state `St` for `lib/crypto/keccak-p.chiral`. A second declaration of a data type is refused at load (`lib/module/loader.chiral:586`, data type redeclared), so a program importing both, as a stack carrying Keyak and ChaCha20-Poly1305 (`K58`) would, fails to load once E205 step 2 lands. **2026-10-15, `crypto-primitives/K73`'s DESIGN audit:** the constructor collides as well; a constructor `st` of another type beside `crypto/chacha` is refused `load: st checked against a different data type`, and `prog/demo/tomodachi.chiral:47` and `lib/lowering/upper/lower.chiral:124` each declare `St` with constructor `st`. K73 (E251) is the first module outside E205 to build and case `St`, so a rename lands before its SPEC.
 - evidence: `lib/crypto/chacha.chiral:66`; `lib/module/loader.chiral:586`; `docs/arcs/parts/crypto-primitives-K73.md`
 - checked:  2026-10-14
 - owner:    none; an E205 SPEC revisit (rename before step 2 builds) or the namespace question at `records/author-calls.md:740`.

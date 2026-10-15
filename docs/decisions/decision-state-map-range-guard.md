@@ -61,7 +61,7 @@ be such a split if it grounded anything, and §4 takes it as no ground.
     `nb-bslice-t`, the row's title, so it does not reach the map either.
 - **Regularity** (`docs/definitions/design-principles.md:22-23`): things that
   look the same behave the same, and things that behave differently look
-  different. `(ks-out st 190 20)` and `(bslice bs 190 20)` over a 200-byte `bs`
+  different. `(ks-out st 190 20)` and `(bslice bs 190 210)` over a 200-byte `bs`
   look alike: a byte sequence of fixed length, a position, a length, bytes
   back. `nb-bslice` as `L5` designs it tests the request before it copies a
   byte, and a failing test ends the process (`docs/arcs/parts/diagnostics-L5.md:743-747`).
