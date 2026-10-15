@@ -458,7 +458,7 @@ precedent. Step 2 also gains the class comment's line.
 
 **The `Mach` field.** After the last field present when step 2 lands:
 `gbnw` today (`:62`), so 38 binders; 39 or 40 after `E250`'s `bwr` and
-`bld`. `E250` steps 2 and 3 say "after `gbnw`" and "37 accessors"; §5's
+`bld`. `E250` steps 2 and 3 state both landing orders since CP-69 (⚑ 2026-10-15: this read they say "after `gbnw`" and "37 accessors"); §5's
 owed link covers the order.
 
 **Gate soundness, two defects fixed.**
