@@ -111,10 +111,10 @@ unpinned (`K67.md:388-391`). The gate's rows convict a wrong byte. M-SX's ⚑ *2
 
 | piece | 64 | 32 |
 |---|---|---|
-| guard, before the read | `mov rax, [rbp+ptr]`; `mov rcx, [rbp+off]` (`x-load-rax`, `x-load-rcx`); `mov rdx, [rax]` `48 8B 10`; `sub rdx, 8` `48 83 EA 08`; `test rcx, rcx` `48 85 C9` (`x-test-rcx`, `mach.chiral:257`); `jl lower` `0F 8C rel32`; `cmp rcx, rdx` `48 39 D1`; `jg upper` `0F 8F rel32` | the same, `sub rdx, 4` `48 83 EA 04` |
-| the read | `mov rax, [rax+rcx+8]` `48 8B 44 08 08` | `mov eax, [rax+rcx+8]` `8B 44 08 08` |
-| big-endian load | then `bswap rax` `48 0F C8` | then `bswap eax` `0F C8` |
-| the store's write | `mov rax, [rbp+ptr]`; `mov rcx, [rbp+src]`; for big-endian `bswap rcx` `48 0F C9`; `mov [rax+8], rcx` `48 89 48 08` | `bswap ecx` `0F C9`; `mov [rax+8], ecx` `89 48 08` |
+| guard, before the read | `mov rax, [rbp+ptr]`; `mov rcx, [rbp+off]` (`x-load-rax`, `x-load-rcx`); `mov rdx, [rax]` `48 8B 10` (new `x-ld-rdx-cell`); `sub rdx, 8` `48 83 EA 08` (new `x-sub-rdx-imm8 k`); `test rcx, rcx` `48 85 C9` (`x-test-rcx`, `mach.chiral:257`); `jl lower` `0F 8C rel32`; `cmp rcx, rdx` `48 39 D1` (`x-cmp-rcx-rdx`, written by this step or `E252` step 2, whichever lands first); `jg upper` `0F 8F rel32` | the same, `sub rdx, 4` `48 83 EA 04` |
+| the read | `mov rax, [rax+rcx+8]` `48 8B 44 08 08` (new `x-ld64-idx`) | `mov eax, [rax+rcx+8]` `8B 44 08 08` (new `x-ld32-idx`) |
+| big-endian load | then `bswap rax` `48 0F C8` (`x-bswap-q 0`) | then `bswap eax` `0F C8` (`x-bswap-d 0`) |
+| the store's write | `mov rax, [rbp+ptr]`; `mov rcx, [rbp+src]`; for big-endian `bswap rcx` `48 0F C9` (`x-bswap-q 1`); `mov [rax+8], rcx` `48 89 48 08` (new `x-st64-cell`) | `bswap ecx` `0F C9` (`x-bswap-d 1`); `mov [rax+8], ecx` `89 48 08` (new `x-st32-cell`). Each encoder is one line; `x-bswap-q r` and `x-bswap-d r` write `C8+r`, one def per width shared by load and store. ⚑ *2026-10-15, `E252` SPEC §6: this table named no encoder, and step 2 and 3 named four `bswap` encoders by register; a mutant needle names its encoder, and M-BE64 edits one def that both halves read* |
 
 Both compares are signed (decision 6): over a buffer shorter than the word,
 `rdx` is negative and `jg` takes every offset; an unsigned `ja` would read it
@@ -134,7 +134,7 @@ No step rests on either; G5's laws convict a wrong 64-bit `bswap`. ⚑ *2026-10-
 
 - **Constraints carried into §3:** the kernel names and the signatures in one
   commit; the literal-width helper and its reason read from `E245` step 4 (F1); the operations ride
-  `i-prim` to erase; two `Mach` fields across 37 accessors and two instances;
+  `i-prim` to erase; two `Mach` fields across 37 accessors (38 if `E252`'s `rgd` lands first) and two instances; every mutant one edit on one line, matching once (§3, §4);
   the store's length in its own `dst` slot; the load's clobber key; the guard's
   bytes independent of naming forms (i) and (ii).
 - **Refusals:** none. The live code admits Shape A.
@@ -183,7 +183,7 @@ commit.
   `tools/test/arity.sh:548-549`, `:571-572`; F1 moved them to `E245` step 4.*
 - **Change:**
   - `bits-op-class` gains `load-le` and `load-be` under class `load`,
-    `store-le` and `store-be` under class `store`. `bits-resolved` generates
+    `store-le` and `store-be` under class `store`, the four on one line of their own, so M-GEN is one edit and MD1's line is untouched. `bits-resolved` generates
     `"load-le <w>"`, `"load-be <w>"`, `"store-le <w>"` and `"store-be <w>"`
     for each `w` in `bits-widths`, typed `(-> Bytes I64 (Bits w))` and
     `(-> (Bits w) Bytes)` at quantity ω and seat pure.
@@ -210,7 +210,7 @@ commit.
     `TalSig` per `bits-mem-all` value: a load `(tt-bytes) (tt-i64)` to
     `(tt-bits w)`, a store `(tt-bits w)` to `(tt-bytes)`, in the order
     `bits-resolved` generates the same names, so B10 holds whether its fixture
-    compares the two name lists as lists or as sets.
+    compares the two name lists as lists or as sets. The load's signature and the store's are one line each, holding `bm-load` or `bm-store` and its types, so M-LSIG and M-SSIG are one edit each.
   - `lowerable-prim?` is not touched here, so a def applying a name is
     skipped at lowering by name until steps 2 and 3, the state R15 read.
 - **Gate:** phase 51 lands: `tools/test/bits-order.sh`,
@@ -234,8 +234,8 @@ commit.
   `lowerable-prim?` (`:281`). `lib/lowering/mach/emit-core.chiral`
   `cenv-step`, `res-def-kill`, `emit-instr`. `lib/lowering/mach/mach.chiral`:
   the field `(bwr (-> I64 I64 BitsW BitsEnd (List Asm)))` appended after
-  `gbnw`, a binder on each of the 37 accessors, `mach-bwr`.
-  `lib/lowering/x64/mach.chiral`: `x-bswap-rcx`, `x-bswap-ecx`, `x-bwr`, the
+  the last field present when this step lands, `gbnw` (`mach.chiral:62`) with 37 accessors gaining a binder to read 38, or `rgd` if `E252` step 2 lands first, 38 reading 39; `mach-bwr`. ⚑ *2026-10-15, `E252` SPEC §6: this read "after `gbnw`, a binder on each of the 37 accessors", true only if this step lands first*
+  `lib/lowering/x64/mach.chiral`: `x-bswap-q`, `x-bswap-d`, `x-st64-cell`, `x-st32-cell` (§2's table), `bwr-wr`, `x-bwr`, the
   `x64` entry. `lib/lowering/listing/mach.chiral`: the entry.
 - **Change:** `erase-instr-onto` reads an `i-prim` whose name
   `bits-mem-parse` answers `bm-store` and lays `(n-const dst k)`,
@@ -247,7 +247,7 @@ commit.
   `dst`'s stale fact at `ti-bnew`. `lowerable-prim?` answers true for a
   `bm-store`. `emit-instr` maps `ti-bwr` to `(mach-bwr m)` under key `"bwr"`;
   `cenv-step` keeps `c`, `res-def-kill` keeps `res`, as `ti-bput` does (it
-  defines no register). `x-bwr` is §2's store row. The listing prints
+  defines no register). `x-bwr` is §2's store row: `x-load-rax ptr`, `x-load-rcx src`, then `(bwr-wr w e)`, the write by width and order, one line per width holding both orders, 64 reading `end-le` to `x-st64-cell` and `end-be` to `(bcat (x-bswap-q 1) x-st64-cell)`, 32 the same over `x-bswap-d` and `x-st32-cell`. The store's arm in `erase-instr-onto` lays its three nodes on one line, the `n-const` count written there as `w/8`. Each step-2 mutant is then one edit on one line (§4). The listing prints
   `ptr[0..w/8) := store-<e> src`.
 - **Gate rows:** G2, G3's and G4's store halves, G5's store laws, G10 over
   the step's fixtures. **Mutants:** M-SREV, M-SBE32, M-SBE64, M-SBSW32AT64,
@@ -261,14 +261,14 @@ commit.
   `TInstr` `ti-bld`; `reify`; `erase-prim` (`erase.chiral:158-175`), an arm
   after `op-parse`'s `(none)`, before the `"bget"` test; `lowerable-prim?`;
   `emit-core`'s three matches; `Mach` field `(bld (-> I64 I64 I64 BitsW BitsEnd (List Asm)))`,
-  a second binder on each accessor, `mach-bld`; `x64`: `x-bld`, `x-bswap-rax`,
-  `x-bswap-eax`, the guard, the label names per §2's naming form, `"bld"` in
+  appended after `bwr`, or after `rgd` if `E252` step 2 lands between this element's steps 2 and 3, a binder on each accessor, 38 reading 39, or 39 reading 40 with `rgd`; `mach-bld`; `x64`: `x-ld-rdx-cell`, `x-sub-rdx-imm8`, `x-cmp-rcx-rdx` (unless `E252` step 2 wrote it), `x-ld64-idx`, `x-ld32-idx` (§2's table), `bld-bnd`, `bld-chk`, `bld-rd`, `x-bld`,
+  the label names per §2's naming form, `"bld"` in
   `x64-clobbers`' `clb-rdx-rcx` disjunction (`mach.chiral:1455-1458`); under
   form (ii), the sixteen stubs in `x-fin`; the listing entry.
 - **Change:** `erase-prim` reads a `bm-load` from `bits-mem-parse` over two
   operands as `(n-bld dst p i w e)` and refuses any other count by name, as
   `bget`'s arm does. `x-bld` is §2's guard, read and big-endian rows, then
-  `x-store-rax dst`, under key `"bld"`. `ti-bld` defines `dst`.
+  `x-store-rax dst`, under key `"bld"`. `ti-bld` defines `dst`. The layout fixes each mutant to one line: `bld-bnd c cc l tl`, one line, is a compare's bytes, `(a-rel 6 (e-jcc cc) l)`, then `tl`; `bld-chk ptr off k lo hi tl` is two lines, the first `x-load-rax ptr`, `x-load-rcx off`, `x-ld-rdx-cell` and `(x-sub-rdx-imm8 k)` in one `a-bytes`, the second `(bld-bnd x-test-rcx 140 lo (bld-bnd x-cmp-rcx-rdx 143 hi tl))`; `bld-rd w e` is one line per width holding both orders, 64 reading `end-le` to `x-ld64-idx` and `end-be` to `(bcat x-ld64-idx (x-bswap-q 0))`, 32 the same over `x-ld32-idx` and `(x-bswap-d 0)`; `x-bld` is one line, `bld-chk` over `w/8` and the pair's two labels with tail `(one-b (bcat (bld-rd w e) (x-store-rax dst)))`. `E252`'s `rgd-chk` is the precedent (`E252` SPEC §2, §6). ⚑ *2026-10-15, `E252` SPEC §6: the guard had no fixed layout, so M-NOGUARD, M-NONEG, M-BOUND and M-UD2 spanned lines (`tools/test/gate-judge.sh:46-51`)*
 - **Gate rows:** G1, G3's and G4's load halves, G5's round trips and load
   law, G6, G7, G9, G10. **Mutants:** M-REV, M-BE32, M-REV32, M-BE64,
   M-BSW32AT64, M-BSW64AT32, M-SX, M-W32LD, M-NOGUARD, M-OBO, M-NONEG, M-BOUND,
@@ -298,7 +298,7 @@ stdin. Each compiler mutant is `prog/compiler.prog` resolved over a scratch
 `lib/` with one edit, named by `JB_LIB` under `CHIRALITY_NO_CACHE=1`
 (`bin/chirality-resolve.sh:81`), and every fixture is rebuilt by it; a needle
 matching other than once, or an edit changing nothing, is refused. G9's
-fixture imports `lowering/x64/mach` and is resolved over the same `JB_LIB`.
+fixture imports `lowering/x64/mach` and is resolved over the same `JB_LIB`, and so is every fixture's blob (`judge_blob`, `tools/test/judge.sh:35-39`), `E252`'s form. ⚑ *2026-10-15, `E252` SPEC §6: this named `JB_LIB` for G9's blob alone. Every other mutant here edits a def the compiler applies to the fixtures, and M-CLB is read through G9's blob, already resolved so; no red set moves. M-EXT and M-ESIG, prelude lines no compiler def applies, were `E252`'s case.* Each mutant is one `edit`, line-scoped (`tools/test/gate-judge.sh:46-51`), its needle in the table below.
 Each mutant runs over every row and pins its whole red set, and an empty red
 set reads red as a survivor (`prog/gate-shamir.chiral:649`).
 
@@ -334,37 +334,37 @@ status and the line a failing load ends with are read from `E176`'s SPEC.
 
 **Mutants**, each a one-edit compiler. The red set is the rows' reading;
 each is measured on the step that lands it and pinned there, and a set that
-differs is a finding reported with both.
+differs is a finding reported with both. Each edit names its file, its needle and its replacement; every needle sits on one line of the §3 layout and matches once in its file, each in the guard holding its encoder name, its `cc` and its label, so none matches the division guard's `x-test-rcx` (`x64/mach.chiral:257`, `:287`) or `E252`'s `rgd-chk`, and every replacement leaves the form balanced. ⚑ *2026-10-15, `E252` SPEC §6: the edits named no needle, and M-GEN, M-NOGUARD, M-NONEG, M-BOUND, M-UD2, M-BE64 and M-BSW32AT64 each spanned two lines or two defs; no red set moved*
 
 | # | the edit | red at |
 |---|---|---|
-| M-GEN | the four names left out of `bits-op-class` and `bits-resolved` | every G8 row naming one of the four: the extern and def rows load, and the rest, the acceptance row among them, fail at load on `infer-prim`'s *"unknown prim"* (`lib/typing/kernel.chiral:858`, `lib/typing/diag.chiral:415`), `base-senv` still holding the names; the two orderless rows stay green; once later steps land, every run row |
-| M-LIT | `E245`'s `bits-lit-width` reads a non-literal as 64 | G8's non-literal load row; the conversion's row is `E245`'s, pinned in phase 47 under its own mutant |
-| M-SREV | `store-le 64` with `bswap rcx` | G2 at lane 0; G5's 64 LE round trip; the 64 store law |
-| M-SBE32 | `store-be 32` without `bswap ecx` | G3's store at W[0]; G5's 32 BE round trip; the 32 store law |
-| M-SBE64 | `store-be 64`'s `bswap` emits nothing | G5's 64 store law; from step 3, G5's 64 BE round trips |
-| M-SBSW32AT64 | `store-be 64`'s `bswap` without REX.W | G5's 64 store law; from step 3, G5's 64 BE round trips, the upper half zeroed |
-| M-SLEN | the store's length 8 at every width | G3's and G4's store halves, on length; G5's 32 store law, the two 8-byte cells unequal reversed; from step 3, G5's 32-bit store over load |
-| M-SSIG | the store's signature takes `(tt-i64)` | G10 |
-| M-REV | `load-le 64` with `bswap rax` | G1 at lane 0, `E7DDE140798F25F1` read for `F1258F7940E1DDE7`; G5's 64 LE round trip and load law |
-| M-BE32 | `load-be 32` without `bswap eax` | G3 at W[0], `0x80636261` read for `0x61626380`; G5 |
-| M-REV32 | `load-le 32` with `bswap eax` | G4 at the first word; G5; G6's LE row |
-| M-BE64 | the 64-bit `bswap` emits nothing at both halves | G5's two 64 laws; the round trip stays green |
-| M-BSW32AT64 | the 64-bit `bswap` without REX.W at both halves | G5's two 64 laws, and its 64 BE round trips, the upper half lost |
-| M-BSW64AT32 | `load-be 32`'s `bswap` with REX.W | G3 at W[0]; G5's 32 BE rows; G6's BE row, the word in the upper half and `zext 32 64` emitting nothing (`E247 SPEC:219`) |
-| M-SX | the 32-bit read as `movsxd`, `48 63 44 08 08` | G6's LE row, −2147483648 |
-| M-W32LD | the 32-bit read with REX.W | G4 at the first word, its upper half `07060504` |
-| M-NOGUARD | both compares and jumps removed | G7, all three failing rows complete, and the unread rows exit 7 ⚑ *2026-10-15, PRB-122: the unread rows added to this set and to M-OBO's, M-BOUND's and M-UD2's* |
-| M-OBO | `sub rdx, w/8 − 1` | G7 at `16 − w/8 + 1`, read and unread, and over `w/8 − 1` bytes, at each load ⚑ *re-audit 2026-10-15: read "at `16 − w/8 + 1` and over `w/8 − 1` bytes, at each load, read and unread"; the short buffer has no unread row* |
-| M-NONEG | the lower compare and its jump removed | G7 at −1 |
-| M-BOUND | the two labels swapped | G7 at all three and the unread rows, on the line |
-| M-UD2 | each jump replaced by `jge +2; ud2` and `jle +2; ud2` | G7 at all three and the unread rows, SIGILL and no line |
-| M-JA | the upper jump as `ja`, `0F 87` | G7 over `w/8 − 1` bytes, at each load, which completes. At −1 the lower compare runs first and fails, so that row stays green |
-| M-LOSTRICT | the lower jump as `jle`, `0F 8E` | G1, G3, G4 and G6 at offset 0, and G5 at offset 0; G7 over `w/8 − 1` bytes, whose line names the lower bound. G7's returning row, at a positive offset, stays green |
-| M-HISTRICT | the upper jump as `jge`, `0F 8D` | G1 at 192, G3 at 60, G4 at 28; G6, its 4-byte buffer read at offset 0, the bound; G5 at those offsets; G7's returning row |
-| M-CLB | `"bld"` left at the default key | G9 |
-| M-LSIG | the load's signature returns `(tt-i64)` | G10 |
-| M-DCE | `opt-tfns` applying `optimize`, `dead` after `fold`, in place of `fold` (`compile-back.chiral:243-247`, `optimize.chiral:263`), `K74`'s mutant | G7's unread rows, each exiting 7. Any further red is `dead`'s own defect (EN-24), recorded beside the set ⚑ *2026-10-15, PRB-122: added* |
+| M-GEN | the four names left out of `bits-op-class`: `lib/typing/kernel.chiral`, the table's memory line (step 1), the span from `load-le` through `store-be`'s class, each name given a prefix no program writes. `bits-resolved` is left as it is, since a resolved name has no source spelling (`E245` C5) and no G8 row reaches one; `E245`'s MD1 has this form ⚑ *2026-10-15: read "left out of `bits-op-class` and `bits-resolved`", two edits* | every G8 row naming one of the four: the extern and def rows load, and the rest, the acceptance row among them, fail at load on `infer-prim`'s *"unknown prim"* (`lib/typing/kernel.chiral:858`, `lib/typing/diag.chiral:415`), `base-senv` still holding the names; the two orderless rows stay green; once later steps land, every run row |
+| M-LIT | `E245`'s `bits-lit-width` reads a non-literal as 64: `lib/typing/kernel.chiral`, the helper's line answering `jg-bits-width-arg`, the reason's one site in the kernel, its answer made the width 64 | G8's non-literal load row; the conversion's row is `E245`'s, pinned in phase 47 under its own mutant |
+| M-SREV | `store-le 64` with `bswap rcx`: `x64/mach.chiral`, `bwr-wr`'s 64 line, from `end-le` through `x-st64-cell`, the encoder made `(bcat (x-bswap-q 1) x-st64-cell)` | G2 at lane 0; G5's 64 LE round trip; the 64 store law |
+| M-SBE32 | `store-be 32` without `bswap ecx`: `bwr-wr`'s 32 line, from `end-be` through `x-st32-cell`, `(x-bswap-d 1)` dropped | G3's store at W[0]; G5's 32 BE round trip; the 32 store law |
+| M-SBE64 | `store-be 64`'s `bswap` emits nothing: `bwr-wr`'s 64 line, from `end-be` through `x-st64-cell`, `(x-bswap-q 1)` dropped | G5's 64 store law; from step 3, G5's 64 BE round trips |
+| M-SBSW32AT64 | `store-be 64`'s `bswap` without REX.W: the same needle, `x-bswap-q` made `x-bswap-d` | G5's 64 store law; from step 3, G5's 64 BE round trips, the upper half zeroed |
+| M-SLEN | the store's length 8 at every width: `lib/lowering/tal/erase.chiral`, the store arm's line, from `(n-const dst` through its `w/8` count, the count made 8; `:190-191`'s `(n-const dst val)` do not match it | G3's and G4's store halves, on length; G5's 32 store law, the two 8-byte cells unequal reversed; from step 3, G5's 32-bit store over load |
+| M-SSIG | the store's signature takes `(tt-i64)`: `lib/lowering/compile-back.chiral`, the store signature's line, from `bm-store` through its argument `(tt-bits w)`, made `(tt-i64)` | G10 |
+| M-REV | `load-le 64` with `bswap rax`: `x64/mach.chiral`, `bld-rd`'s 64 line, from `end-le` through `x-ld64-idx`, the encoder made `(bcat x-ld64-idx (x-bswap-q 0))` | G1 at lane 0, `E7DDE140798F25F1` read for `F1258F7940E1DDE7`; G5's 64 LE round trip and load law |
+| M-BE32 | `load-be 32` without `bswap eax`: `bld-rd`'s 32 line, from `end-be` through `(x-bswap-d 0)`, the swap dropped | G3 at W[0], `0x80636261` read for `0x61626380`; G5 |
+| M-REV32 | `load-le 32` with `bswap eax`: `bld-rd`'s 32 line, from `end-le` through `x-ld32-idx`, the encoder made `(bcat x-ld32-idx (x-bswap-d 0))` | G4 at the first word; G5; G6's LE row |
+| M-BE64 | the 64-bit `bswap` emits nothing at both halves: `x-bswap-q`'s line, from its name through its bytes, the bytes made the empty `(bslice (b4 0) 0 0)`; the load and the store read the one def (§2) | G5's two 64 laws; the round trip stays green |
+| M-BSW32AT64 | the 64-bit `bswap` without REX.W at both halves: the same needle, the bytes made `x-bswap-d`'s, `0F C8+r` | G5's two 64 laws, and its 64 BE round trips, the upper half lost |
+| M-BSW64AT32 | `load-be 32`'s `bswap` with REX.W: M-BE32's needle, `x-bswap-d` made `x-bswap-q` | G3 at W[0]; G5's 32 BE rows; G6's BE row, the word in the upper half and `zext 32 64` emitting nothing (`E247 SPEC:219`) |
+| M-SX | the 32-bit read as `movsxd`, `48 63 44 08 08`: `x-ld32-idx`'s line, from its name through its bytes, the bytes made those five | G6's LE row, −2147483648 |
+| M-W32LD | the 32-bit read with REX.W: the same needle, the bytes made `48 8B 44 08 08`, at both orders; `load-be 32` stays right, since `bswap eax` zero-extends (FD-129) | G4 at the first word, its upper half `07060504` |
+| M-NOGUARD | both compares and jumps removed: `bld-chk`'s second line, the span `(bld-bnd x-test-rcx 140 lo (bld-bnd x-cmp-rcx-rdx 143 hi tl))`, made `tl`; the loads and the `sub` stay | G7, all three failing rows complete, and the unread rows exit 7 ⚑ *2026-10-15, PRB-122: the unread rows added to this set and to M-OBO's, M-BOUND's and M-UD2's* |
+| M-OBO | `sub rdx, w/8 − 1`: `bld-chk`'s first line, `(x-sub-rdx-imm8 k)` made `(x-sub-rdx-imm8 (- k 1))` | G7 at `16 − w/8 + 1`, read and unread, and over `w/8 − 1` bytes, at each load ⚑ *re-audit 2026-10-15: read "at `16 − w/8 + 1` and over `w/8 − 1` bytes, at each load, read and unread"; the short buffer has no unread row* |
+| M-NONEG | the lower compare and its jump removed: M-NOGUARD's span, made `(bld-bnd x-cmp-rcx-rdx 143 hi tl)` | G7 at −1 |
+| M-BOUND | the two labels swapped: from `x-test-rcx 140 lo` through `x-cmp-rcx-rdx 143 hi`, `lo` and `hi` exchanged | G7 at all three and the unread rows, on the line |
+| M-UD2 | each jump replaced by `jge +2; ud2` and `jle +2; ud2`: M-NOGUARD's span, made the two compares each followed in its `a-bytes` by `7D 02 0F 0B` and `7E 02 0F 0B` (`x-trap-if-zero`'s form, `x64/mach.chiral:259`), then `tl` | G7 at all three and the unread rows, SIGILL and no line |
+| M-JA | the upper jump as `ja`, `0F 87`: `x-cmp-rcx-rdx 143 hi` made `x-cmp-rcx-rdx 135 hi` | G7 over `w/8 − 1` bytes, at each load, which completes. At −1 the lower compare runs first and fails, so that row stays green |
+| M-LOSTRICT | the lower jump as `jle`, `0F 8E`: `x-test-rcx 140 lo` made `x-test-rcx 142 lo` | G1, G3, G4 and G6 at offset 0, and G5 at offset 0; G7 over `w/8 − 1` bytes, whose line names the lower bound. G7's returning row, at a positive offset, stays green |
+| M-HISTRICT | the upper jump as `jge`, `0F 8D`: `x-cmp-rcx-rdx 143 hi` made `x-cmp-rcx-rdx 141 hi` | G1 at 192, G3 at 60, G4 at 28; G6, its 4-byte buffer read at offset 0, the bound; G5 at those offsets; G7's returning row |
+| M-CLB | `"bld"` left at the default key: `(str-eq k "bld")` in `x64-clobbers`' disjunction made a key no emit builds | G9 |
+| M-LSIG | the load's signature returns `(tt-i64)`: `compile-back.chiral`, the load signature's line, from `bm-load` through its result `(tt-bits w)`, made `(tt-i64)` | G10 |
+| M-DCE | `opt-tfns` applying `optimize`, `dead` after `fold`, in place of `fold` (`compile-back.chiral:243-247`, `optimize.chiral:263`), `K74`'s mutant: `(fold t)`, once, at `:247`, made `(optimize t)`, in scope by the import at `:16` | G7's unread rows, each exiting 7. Any further red is `dead`'s own defect (EN-24), recorded beside the set ⚑ *2026-10-15, PRB-122: added* |
 - **Baseline:** no `tools/test/bits-order.sh`. `run_phase` lines stop at 45
   and 50 committed, with 46 uncommitted (`tools/test/run-tests.sh:400-402`);
   47 to 49 are claimed by `E245`, `E244` and `E247` and unregistered. `E249`

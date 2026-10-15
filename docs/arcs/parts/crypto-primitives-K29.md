@@ -58,7 +58,7 @@ Measured 2026-10-04 at `0338e4c`.
 | `K6` defers the proof's encoding and the cache to this row | `docs/arcs/parts/crypto-primitives-K6.md:126-127`, `:461` | DESIGNED | this row |
 | the keyed regime's tree, K-root or K-all | `records/author-calls.md:692`; `docs/arcs/parts/crypto-primitives-K6.md:250-358` | `ruled` 2026-10-14 (c), keyed by layer: a band keyed from a site-declared floor up, K-root and K-all its two ends (CP-51) | the keyed steps are 16 B E244 tag-only calls, typed `(High i)`, the unkeyed `Low`; Q3 and Q7, amended 2026-10-15 (§5, Question 7) |
 | the unkeyed chaining value's length; narrowed 2026-10-14 to the unkeyed steps, every keyed step 16 B; FD-134 recommends 48 B for value trees | `records/author-calls.md:693`; `records/findings.md:4410` | `unreviewed` | every `Low` step's byte length |
-| a lone parcel's path at 4 KiB parcels in 1 GiB: 1,152 B at 64, 864 B at 48 and 576 B at 32; under the band 1,152 B at `b-sealed` and 288 B at `b-open`, `ℓ = 64` | `docs/arcs/parts/crypto-primitives-K6.md:484-485`, table at `:179-186`; band table at `:283-290` | computed by `K6`, unmeasured on this backend | §4's pricing |
+| a lone parcel's path at 4 KiB parcels in 1 GiB: 1,152 B at 64, 864 B at 48 and 576 B at 32; under the band 1,152 B at `b-sealed` (864 B at 48, CP-67) and 288 B at `b-open`, `ℓ = 64` | `docs/arcs/parts/crypto-primitives-K6.md:484-485`, table at `:179-186`; band table at `:283-290` | computed by `K6`, unmeasured on this backend | §4's pricing |
 | the use label, prefix-free, `DigestUse` in `0x00` to `0x3F` | `docs/arcs/parts/crypto-primitives-K23.md:153-166` | DESIGNED (`E207`, `docs/elements/ledger.md:478`) | the separation |
 | SHAKE256 over Keccak-p[1600, 24], the label absorbed first | `docs/elements/ledger.md:477`; `records/author-calls.md:670`, `:673` | DESIGNED (`E206`) | every node call |
 | the cache law: a cached fact is a tag under its owner's key over the object's identity, the verifier, the epoch and the use label | `docs/arcs/crypto-primitives-arc.md:701` | row `open`, `unminted` | the cache's tag |
@@ -189,7 +189,7 @@ the same range has proved the rest of its path without climbing it.
   when the session ends, and so with the mark.
 - **Costs:** resident `ℓ` B plus a 16 B range key per entry. At 1 GiB in
   4 KiB parcels, `N = 2^18`, that is at most 18 entries: 1,440 B at
-  `ℓ = 64`, 1,152 B at 48, and 576 B under `b-open`, whose entries are all 16 B (Q3). At the floor the 1,440 B is about a third of 4 KB, which
+  `ℓ = 64`, 1,152 B at 48, and 576 B under `b-open`, whose entries are all 16 B (Q3). At the floor the 1,440 B is about a third of 4 KB (1,152 B, about 28%, at 48; CP-67), which
   is why the bound is the target's to declare. **Saves** in an in-order full
   fetch: each internal node is computed about once over the whole fetch rather
   than once per parcel above it. Per parcel at those numbers, `K6`'s count gives
@@ -237,10 +237,10 @@ cut too depends on the ask.
 - **G-full: every give carries the whole path.** The store saves hashes only.
   The holder learns nothing beyond the ask. At 1 GiB in 4 KiB parcels an
   in-order full fetch carries 1,152 B of path per 4,096 B parcel, about 28%,
-  at `ℓ = 64` at the seam and under `b-sealed` (`docs/arcs/parts/crypto-primitives-K6.md:183`), and 288 B, about 7%, under `b-open` (`:283-290`).
+  at `ℓ = 64` at the seam and under `b-sealed` (864 B, about 21%, at 48; CP-67) (`docs/arcs/parts/crypto-primitives-K6.md:183`), and 288 B, about 7%, under `b-open` (`:283-290`).
 - **G-short: the ask names the depth at which the asker holds an entry, and
   the give carries only the path below it.** The same fetch carries each node
-  about once, near `ℓ / n`, about 1.6% (`docs/arcs/parts/crypto-primitives-K6.md:183`, `:188-191`), and near `16 / n`, about 0.4%, under `b-open`.
+  about once, near `ℓ / n`, about 1.6% (about 1.2% at 48; CP-67) (`docs/arcs/parts/crypto-primitives-K6.md:183`, `:188-191`), and near `16 / n`, about 0.4%, under `b-open`.
   The ask then tells the holder what the asker has verified. Across one fetch's
   asks, the named depths follow the fetch's order, so a holder, or one that
   pools what several holders saw, can link per-parcel asks into one fetch.
@@ -342,7 +342,7 @@ at the seam.
 piece arrives with a short proof that it belongs. Once some pieces have checked,
 the fetcher already holds the top of the next piece's proof. It could ask the
 sender to leave that part out, which cuts the proof bytes on a whole fetch
-from about 28% of the data to under 2% (1 GiB in 4 KiB pieces). To do it, each
+from about 28% of the data (about 21% at a 48 B chaining value) to under 2% (1 GiB in 4 KiB pieces). To do it, each
 ask has to say how much the fetcher already holds. That tells the sender what
 the fetcher has, and lets anyone who sees the asks string them together into
 one fetch. Should the asks say it? **Options.** (a) never: every proof is sent
