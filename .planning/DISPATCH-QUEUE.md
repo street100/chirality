@@ -923,3 +923,19 @@ Supersedes the 2026-10-14 resume block above for what moved; its rules and the a
 **Added after `3463995d`, to the cross-lane asks (row 16).** E204 (built `491936ed`) refuses to emit when a native-lib routine holds a `ti-sys` or calls outside native-lib (`lib/lowering/compile-emit.chiral:292-297`, `:310-315`, `:350-351`; its mutant E1 is `nb-id` calling `nb-arena-fail`, E204 SPEC:245). That is the call `nb-bslice`'s trap needs, so E176's routine, L8's five routines and any guard lowered through `prim2lib` meet it; `diagnostics-L5.md:333-339`'s "constructible today" predates E204. E176's SPEC settles it once for the class; a revisit trigger for L5. It does not bind E250's inline load or an inline guard.
 
 **Also landed.** E249 (K72) minted and SPEC'd (`6c500ed6`), its SPEC audit live; E250 (K67) minted (`d43a2255`), SPEC live. `:742` dissolved to a range guard (`docs/decisions/decision-state-map-range-guard.md`, FD-139), adversarial check live; owed after it: the guard's roster row, K73's revisit (decision 5, G8, M-NOGUARD per range, Waits on, `:202` attribution), `:741`'s Owed line narrower than its note (E176 names the form among three).
+
+## Crypto track, resume here (written 2026-10-15)
+
+Supersedes the 2026-10-14 (late) block for what moved; its rules, the asks blocks and the "Added after" lists stand. Cadence: three agents live, one stage of one unit each, implement last and one at a time.
+
+**Minted since:** E249 (K72, inverses), E250 (K67, byte order), E251 (K73, state map), E252 (K74, range guard). **Rostered:** K73, K74. **Calls dissolved and checked:** `:739` (Ord's verdicts renamed), `:741` (bounds trap form), `:742` (state-map range guard); `:740` open (declaration shadowing, reconcile after E245 step 3 builds). **Lens:** PRB-120 (top-level def evaluated per reference), PRB-121 (`St` collision, owned by E205 step 2 as `KeccakSt`), PRB-122 (`dead` would drop a trapping prim). **Research:** FD-136 to FD-141. **Records:** CP-55 to CP-63.
+
+**SPEC status.** Audited: E205 (all five steps), E244, E245 (steps 1-4 with 2a-2d, 3a, 3b; step 5 waits on SY6), E247, E248 (step 1 built), E249, E250 (re-audit against PRB-122 live). Drafted: E251 (audit live), E252 (SPEC live).
+
+**Build order (implement wave, one at a time, when called):** E245 steps 1, 2, 2a, 2b, 2c, 2d, 3, 3a, 3b, 4 → E247 steps 1-3 → E248 steps 2-4 → E205 steps 1N, 2-5 → E249 → E250 steps 1-2 (step 3 waits on E176's routine, cross-lane ask 15) → E252 (waits on E176) → E251 → E244 (waits on E205 step 4, E250, E251) → E220 step 6. E206 and E207 stay blocked on N53/N54.
+
+**Cross-lane asks added:** 14 (PRB-118 to E241's spawn path), 15 (E176's fail routine as its own commit, for E250/E252), 16 (E204's closed library against E176's routine).
+
+**Owed, non-implement:** E251 audit → mark; E252 SPEC → audit → mark; E250 re-audit → stands; K29 revisit against `:692` (c); K57/K56 revisits against E245 (`Bits 32` words) and E250 (`load-le 32`); K6 DESIGN audit (blocked on `:693`); E206 SPEC `:74`/`:143` and E244 SPEC `:59`/`:146` onto E251's defs (E244 gains an R5a-map sub-row); research: XKCP SnP surface FD row (K73 decision 9), LLVM/Go unread-access FD row (CP-63), KO3, KO6, KS6, DAE/Deck-SANSE for `:736`, K48 codec PER; doc audit of E27/E151/E173 prose quoting `Ord`'s old constructors; `diagnostics-L5.md:756` attribution.
+
+**For the author, end of run:** rulings `:715` (a)/(g), `:736`, `:738`, `:693` (48 vs 32), `:657`/`:659`, the frozen class (UNS-55); vetoes on the dissolutions `:685`, `:697`, `:733`, `:734`, `:737`, `:739`, `:741`, `:742`; K19's knot at Π = 1, K66's closed-count rule, `:735`'s constraints, K6's F1, the five OpenSSL-minted ChaCha20 blocks, E244's row 16a (F2); CP-55's question (re-derive K72's two own evaluations by a run that never read KeccakTools).
