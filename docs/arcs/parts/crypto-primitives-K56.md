@@ -134,7 +134,7 @@ overflowing 2^128 (`:2168`), a result at exactly 2^130 − 5 and − 6
 | the key, typed and used once | `K55` (`docs/arcs/crypto-primitives-arc.md:1220`) | minted as E246 (`37a815c`, `docs/elements/catalog.md:677`), design. ⚑ 2026-10-14: this read designed and blocked on `records/author-calls.md:704`, since ruled |
 | the tag's key-and-context index | `E214` (catalog `docs/elements/catalog.md:663`); the arc widened it to Poly1305's tag at `K36`'s cell | minted, design |
 | the branch at `:130` | `K54` (`:1205`), last in the arc by `records/author-calls.md:672` | designed. ⚑ 2026-10-14: this read open |
-| the vectors read in place from the pin | `K24`, Shape B (`docs/arcs/parts/crypto-primitives-K24.md:155-171`, its call `:197`); its Q9 hands RFC 8439's vectors to `K56` to `K58` (`:213`) | designed, `status: draft`, unminted. ⚑ 2026-10-14: this read blocked on `records/author-calls.md:700`, dissolved into `docs/decisions/decision-pin-digest.md`; `:734` is dissolved too |
+| the vectors read in place from the pin | `K24`, Shape B (`docs/arcs/parts/crypto-primitives-K24.md:155-171`, its call `:197`); its Q9 hands RFC 8439's vectors to `K56` to `K58` (`:213`) | designed, `status: draft`, unminted. ⚑ 2026-10-14: this read blocked on `records/author-calls.md:700`, dissolved into `docs/decisions/decision-pin-digest.md`; `:734` is dissolved too. ⚑ *DESIGN audit 2026-10-15: minted as E248, specced and audited; the rows read through its `pin-open`, step 4 (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:211`)* |
 | the native judge floor | `E208` (`docs/elements/catalog.md:657`); a judge is raw `.chiral` plus `.port` (`records/author-calls.md:698`) | built (`docs/elements/ledger.md:479`). ⚑ 2026-10-14: this read minted, design |
 | porting phase 31's own rows | `enforcement/N39` (`docs/arcs/enforcement-arc.md:593`), which keeps the phase number | open |
 | the pattern: a native gate in the element's own SPEC | E205 SPEC §4 (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:221-237`), into which `K16` and `K38` closed | audited |
@@ -223,13 +223,13 @@ than adopted.
      `f-final` and the identity; 2^130 ≡ 5 (2^65 · 2^65 reads 5), the law `:707`
      names; and `f-final` at two edges, `f-final(p) = 0` beside A.3 #5, and
      `f-final(2^130 + 2^26 − 1) = 2^26 + 4`, the row the second-pass carry takes (§7). The ring laws hold under any uniform fold weight, so the modulus is
-     pinned by 2^130 ≡ 5 and the vectors. ⚑ 2026-10-14: this group read `f-final(p − 1) = p − 1` and samples at the limb maxima; §7 measures neither convicting a mutant the rest miss.
+     pinned by 2^130 ≡ 5 and the vectors. ⚑ 2026-10-14: this group read `f-final(p − 1) = p − 1` and samples at the limb maxima; §7 measures neither convicting a mutant the rest miss. ⚑ *DESIGN audit 2026-10-15: and one run row, `poly1305-mac` on a 31-byte key ending through `E176`'s routine at `pl-tag`'s read at 28 (§8, A short key; §9).*
   3. **Mutants**, each built and run, each with the row measured to convict it
      (§7's table, the rows marked `K56`): the clamp dropped; each carry between
      s words dropped; the select inverted; its boundary `<` read as `<=`; one
      fold weight 5 read as 4; every fold weight read as 4; M2; the 2^128 pad bit
      dropped; the `01` marker dropped; the tag cut to 8 bytes; and the reduction-path mutants q1 to q6, q10 and q11. ⚑ 2026-10-14: `pl-otk` at counter 1 and
-     `pl-otk` reading bytes 32 to 63 leave this list for E246's vector check (§7 Q21).
+     `pl-otk` reading bytes 32 to 63 leave this list for E246's vector check (§7 Q21). ⚑ *DESIGN audit 2026-10-15: and r1 and r4, the offset at `f-block` (§8 Q23), and r5, `pl-tag`'s read at 28 kept on `unpack-u32`, red at the short-key row (§9).*
 - **Costs:** one judge and its fixture. It waits on `K24`'s reader. ⚑ 2026-10-14: this read `E208`'s floor, now built, and the reader
   blocked on `records/author-calls.md:700`, now dissolved; after E246 builds, the judge also needs a reach into the kept kernel (§7 Q19).
 - **Forbids:** an expected side computed by a second program. Every expected
@@ -289,7 +289,7 @@ than adopted.
 |---|----------|-------------|-------------------|
 | 1 | Is the second form from RFC 8439 §2.5 built, when it convicts no measured mutant the vectors and laws miss and its ratio is near 1:1? | RESOLVED: no. `records/author-calls.md:707`, ruled 2026-10-06 with `:702`: *"drop both second forms under testing-floors Rule 2. Each survivor gets a rank-2 fixed vector or law, with the mutant run red: the Poly1305 select edge vector and the 2^130 ≡ 5 law"* | requirement 3 (`docs/arcs/crypto-primitives-arc.md:107`) names a differential, and Rule 2 (`docs/definitions/testing-floors.md:115-124`) scores this one ✗. The arc records the answer at `:107` (CP-38). The survivors and their rows are §7's. ⚑ 2026-10-14: this read **NEEDS-AUTHOR** |
 | 2 | The cell's mutant `s` added mod 2^130 in place of 2^128 | RESOLVED: replaced by the carry dropped from s word 0 into word 1 | it is equivalent: the tag keeps the low 128 bits, which agree under both moduli (§2; 0 of 20,000 differ). Requirement 3 (`:107`) records a mutant no check can convict as a finding. A.3 #6 convicts the replacement and G3 does not. Drift in the cell, below |
-| 3 | Which vectors, and how they are read | RESOLVED: §2.5.2 and A.3 #1 to #11, read in place from `RFC8439` | `K24` Shape B and its Q9 (`docs/arcs/parts/crypto-primitives-K24.md:155-171`, its call `:197`, Q9 `:213`). ⚑ 2026-10-14: this read A.4 #1 to #3 too, and the reader waiting on `records/author-calls.md:700`. `:700` is dissolved and `K24` is designed and unminted; A.4 leaves this row (§7 Q21) |
+| 3 | Which vectors, and how they are read | RESOLVED: §2.5.2 and A.3 #1 to #11, read in place from `RFC8439` | `K24` Shape B and its Q9 (`docs/arcs/parts/crypto-primitives-K24.md:155-171`, its call `:197`, Q9 `:213`). ⚑ 2026-10-14: this read A.4 #1 to #3 too, and the reader waiting on `records/author-calls.md:700`. `:700` is dissolved and `K24` is designed and unminted; A.4 leaves this row (§7 Q21). ⚑ *DESIGN audit 2026-10-15: `K24` is E248, specced (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:211`)* |
 | 4 | The judge's floor and file kind | DEFERRED(`E208`) | raw `.chiral` plus `.port`, `records/author-calls.md:698`. Mutants are built by the shell front end as `crypto.sh:368-398` builds M2, and judged natively |
 | 5 | Phase 31's AEAD rows G4 to G6 and ChaCha20's M1 | DEFERRED(`enforcement/N39`; `K57`, `K58`) | `N39` ports phase 31 under its own number (`docs/arcs/enforcement-arc.md:593`). `K56`'s gate is a new phase beside it. G3 stays in both until `N39` lands, since a port keeps its rows |
 | 6 | The key's length and single use | DEFERRED(`E246`) | ⚑ 2026-10-14: this read DEFERRED(`K55`), blocked on `records/author-calls.md:704`. `K55` minted as E246 (`37a815c`), and its gate holds the reuse and length checks. The MAC takes the counter-0 class alone, and the `Bytes`-keyed kernel is reachable only through the record (`docs/elements/catalog.md:677`), so this gate's reach into it after E246 builds is §7 Q19 |
@@ -361,11 +361,11 @@ the second form's lines." Q1 is answered (b) at `records/author-calls.md:707`, a
   (`docs/arcs/crypto-primitives-arc.md:14`), so the mint takes the next free
   number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **Poly1305 held to requirement 3 by vectors and laws, with no second form, its byte reads load-le 32 and its tag words store-le 32, each full block read in place: a native judge reproduces RFC 8439's twelve Poly1305 MAC rows read in place from the pin, checks the ring's laws, 2^130 ≡ 5 and f-final at two edges on declared samples, and turns red under every named mutant.** Rows: §2.5.2 and A.3 #1 to #11, A.3 #5 the select edge vector. Laws: f-mul commutative and associative through f-final, the identity, 2^130 ≡ 5 (2^65 · 2^65 reads 5), f-final(p) = 0, and f-final(2^130 + 2^26 − 1) = 2^26 + 4. Mutants: the clamp dropped, each carry between s words dropped, the select inverted, its boundary read as <=, one fold weight 5 read as 4, every fold weight read as 4, the top fold dropped, the 2^128 pad bit dropped, the 01 marker dropped, the tag cut to 8 bytes, and eight on the reduction path, each with its red set | tool | RFC 8439 §2.5 and A.3 (RFC8439:903, :1977); records/author-calls.md:707 | SPEC | Phase 31 runs one of the twelve rows, and the select-boundary mutant survives it, convicted by A.3 #5 and f-final(p) = 0. The second reduction pass's carry survives every RFC row and is convicted by the 2^130 + 2^26 − 1 edge alone. The cell's s-mod-2^130 mutant is equivalent and is replaced. No second form, by records/author-calls.md:707. The limbs stay I64, since E245 holds no multiply, and the tag's carry chain stays I64 under its store; the per-block figure falls from 168 B to 144 B, three F cells, emitted-speed/X1 to X3's | SH |`
-  ⚑ 2026-10-14: this row read fifteen RFC rows with A.4, `f-final(p − 1) = p − 1`, the `pl-otk` mutants, and a second form waiting on Q1. ⚑ 2026-10-15: the words clause, the read in place and the per-block figure added (§8).
+  `| E<NN> | **Poly1305 held to requirement 3 by vectors and laws, with no second form, its byte reads load-le 32 and its tag words store-le 32, each full block read in place: a native judge reproduces RFC 8439's twelve Poly1305 MAC rows read in place from the pin, checks the ring's laws, 2^130 ≡ 5 and f-final at two edges on declared samples, and turns red under every named mutant.** Rows: §2.5.2 and A.3 #1 to #11, A.3 #5 the select edge vector. Laws: f-mul commutative and associative through f-final, the identity, 2^130 ≡ 5 (2^65 · 2^65 reads 5), f-final(p) = 0, and f-final(2^130 + 2^26 − 1) = 2^26 + 4. A 31-byte key ends through E176's routine. Mutants: the clamp dropped, each carry between s words dropped, the select inverted, its boundary read as <=, one fold weight 5 read as 4, every fold weight read as 4, the top fold dropped, the 2^128 pad bit dropped, the 01 marker dropped, the tag cut to 8 bytes, eight on the reduction path, two at f-block's offset, a word read 4 bytes early and the block read from base + 4, and the s word at 28 kept on unpack-u32, each with its red set | tool | RFC 8439 §2.5 and A.3 (RFC8439:755, :903, :1977); records/author-calls.md:707 | SPEC | Phase 31 runs one of the twelve rows, and the select-boundary mutant survives it, convicted by A.3 #5 and f-final(p) = 0. The second reduction pass's carry survives every RFC row and is convicted by the 2^130 + 2^26 − 1 edge alone. The cell's s-mod-2^130 mutant is equivalent and is replaced. No second form, by records/author-calls.md:707. The limbs stay I64, since E245 holds no multiply, and the tag's carry chain stays I64 under its store; the per-block figure falls from 168 B to 144 B, three F cells, emitted-speed/X1 to X3's | SH |`
+  ⚑ 2026-10-14: this row read fifteen RFC rows with A.4, `f-final(p − 1) = p − 1`, the `pl-otk` mutants, and a second form waiting on Q1. ⚑ 2026-10-15: the words clause, the read in place and the per-block figure added (§8). ⚑ *DESIGN audit 2026-10-15: the short-key row and three mutants added, the two offsets and the unguarded s read (§9).*
 - **Ledger row:**
-  `| E<NN> | poly1305-gate | design | Poly1305's native gate: twelve RFC rows read in place, the ring's laws, 2^130 ≡ 5 and two f-final edges on declared samples, twenty-one named mutants each with its convicting row, no second form (records/author-calls.md:707); the byte reads by load-le 32 and the tag by store-le 32, the limbs I64, each full block read in place; the key is E246's, the index E214's, the select's constant time K54's | E176, E205, E208, E214, E245, E246, E247, E250, K24, K54 | SH |`
-  ⚑ 2026-10-14: this row read fifteen RFC rows, twelve mutants and `K55` for the key. ⚑ 2026-10-15: the words clause and E176, E245, E247 and E250 added (§8).
+  `| E<NN> | poly1305-gate | design | Poly1305's native gate: twelve RFC rows read in place, the ring's laws, 2^130 ≡ 5 and two f-final edges on declared samples, a 31-byte key ending through E176's routine, twenty-four named mutants each with its convicting row, no second form (records/author-calls.md:707); the byte reads by load-le 32 and the tag by store-le 32, the limbs I64, each full block read in place; the key is E246's, the index E214's, the select's constant time K54's | E176, E205, E208, E214, E245, E246, E247, E248, E250, crypto-primitives/K54 | SH |`
+  ⚑ 2026-10-14: this row read fifteen RFC rows, twelve mutants and `K55` for the key. ⚑ 2026-10-15: the words clause and E176, E245, E247 and E250 added (§8). ⚑ *DESIGN audit 2026-10-15: read "twenty-one" with no short-key row, and `K24` and `K54` for `E248` and `crypto-primitives/K54`: `K24` is E248, specced, whose `pin-open` the rows read and whose step 4 E250's store waits on.*
 - **Size:** one judge module and a fixture, with mutants built by the front
   end. About 250 to 350 lines: E205's estimate for one check group, its
   inverse round trip on fixed samples (SPEC `:218`, about 200 gate lines), phase 31's slice-2
@@ -380,7 +380,7 @@ the second form's lines." Q1 is answered (b) at `records/author-calls.md:707`, a
 - **What blocks the build:** `K24`'s reader, designed and unminted, for the rows
   read in place. If E246 builds before this gate, the judge's reach into the
   kept kernel (§7 Q19), which `enforcement/N54`, `open`, answers. `E208` is
-  built. The words at `Bits 32` wait on `K71` and hold no build (§7 Q17). ⚑ 2026-10-15: the words ride in this element and wait on E245 steps 1 to 4, E247 steps 1 to 3 and E250 steps 1 to 3, with `E248` step 4 before E250's store and `E176`'s routine commit before its load (§8); the gate's rows wait on none of these.
+  built. The words at `Bits 32` wait on `K71` and hold no build (§7 Q17). ⚑ 2026-10-15: the words ride in this element and wait on E245 steps 1 to 4, E247 steps 1 to 3 and E250 steps 1 to 3, with `E248` step 4 before E250's store and `E176`'s routine commit before its load (§8); the gate's rows wait on none of these. ⚑ *DESIGN audit 2026-10-15: the reader is E248's `pin-open`, its step 4; the short-key row waits on E250 step 3 and `E176`'s SPEC, as the move does.*
 - **Owed outside this file:** the arc cell (`docs/arcs/crypto-primitives-arc.md:1221`)
   names two survivors and gains the second-pass carry with its edge fact, A.4
   leaving this row, and `:715` open on it. E246's vector check gains p14 beside
@@ -388,7 +388,7 @@ the second form's lines." Q1 is answered (b) at `records/author-calls.md:707`, a
   consumer of a gate's reach into a kept def (§7 Q19). LIM-29
   (`records/lenses/limits.md:397`) takes the native masked control and a fresh
   `checked:`. Q1's row stands ruled at `records/author-calls.md:707`. None is
-  written here, since this run's write surface is this artifact alone. ⚑ 2026-10-15, owed besides: the arc cell names neither the words at `Bits 32` nor requirement 5; E250's SPEC (`docs/elements/specs/E250-byte-order-at-every-load-SPEC.md:417-418`) and catalog row (`docs/elements/catalog.md:681`) give Poly1305's word reads to `K58`, and they are this row's, `K58` holding `le-u64` and the composition (§8); `K20`'s Poly1305 figure (`docs/arcs/parts/crypto-primitives-K20.md:55`) reads 144 B once the read in place lands; an FD row for the read form's pins, SODIUMCHACHA20REF:113-120, :165-180 and POLY1305AES:224-229.
+  written here, since this run's write surface is this artifact alone. ⚑ 2026-10-15, owed besides: the arc cell names neither the words at `Bits 32` nor requirement 5; E250's SPEC (`docs/elements/specs/E250-byte-order-at-every-load-SPEC.md:417-418`) and catalog row (`docs/elements/catalog.md:681`) give Poly1305's word reads to `K58`, and they are this row's, `K58` holding `le-u64` and the composition (§8); `K20`'s Poly1305 figure (`docs/arcs/parts/crypto-primitives-K20.md:55`) reads 144 B once the read in place lands; an FD row for the read form's pins, SODIUMCHACHA20REF:113-120, :165-180 and POLY1305AES:224-229. ⚑ *DESIGN audit 2026-10-15: the arc cell's CP-74 note, `E250 SPEC:417` and the catalog row landed in `38a79d24`. Still owed: the roster row's `req` column reads `1, 3, 7, 8` where this design's reads `1, 3, 5, 7, 8`; `K20`'s figure; the FD row; a pin for poly1305-donna (§9); `N54`'s consumers, which name `K55` and not this gate.*
 - **Related:** [[arcs/crypto-primitives-arc]], `docs/arcs/parts/crypto-primitives-K15.md`,
   `docs/arcs/parts/crypto-primitives-K24.md`, `docs/arcs/parts/crypto-primitives-K55.md`,
   `docs/decisions/decision-chacha20-second-form.md`, `docs/decisions/decision-poly1305-key-generator.md`,
@@ -502,8 +502,8 @@ that reaches it.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 17 | The words: Poly1305 runs on masked `I64`, `M32` named ten times, nine in code | RESOLVED: the move rides in this element, §8. ⚑ 2026-10-15: read DEFERRED(a revisit of this design against `K66`, after `crypto-primitives/K71`) | `docs/decisions/decision-instrument-word-width.md:109-113` and E245 (`docs/elements/catalog.md:676`) put a fixed-width word at `Bits n` at its width. The tag's four u32 words (`:170-179`) move to `Bits 32` once `K71` lowers width 32; `le-u64` (`:190`) is the composition's, `K58`'s. The five limbs are bounded integers under LIM-21, with products near 2^53, and E245 holds no multiply, so they stay `I64`. No expected side here changes under the move; the needles of p2 to p4 do. This row owes that revisit, as `K57`'s cell owes its own (`docs/arcs/crypto-primitives-arc.md:1222`). ⚑ 2026-10-15: the tag's four words stay `I64`. Each sum carries past 2^32 into the next word, E245's `add` wraps, and a compare's `Bool` reaches a word only through a branch (`docs/arcs/parts/crypto-primitives-K71.md:347`). The four stores move, `(store-le (trunc 32 (i64->bits x)))`; `:178-179`'s four masks go and `:170-173`'s four stay. p1's needle changes with the move, and p2 to p4's with E245 step 2b's rename (§8) |
-| 18 | Requirement 5, allocation, at Poly1305 | RESOLVED by `records/author-calls.md:715` narrowed: requirement 5 joins `req`, the per-block loop at zero under both survivors; the read in place is this element's, the cells `emitted-speed/X1` to `X3`'s (§8). ⚑ 2026-10-15: read "open: `records/author-calls.md:715`, `unreviewed`, gates the mint" | measured 168 B per 16-byte block (`:715`). Under its recommended (a) this row gains requirement 5 and a row pinning the MAC's figure at target 0, which the kernel does not meet, so the kernel enters a delta no row holds. Under (c) the tag writes to a caller-supplied buffer. Either moves the packet, as `K58`'s Q21 reads the same call (`docs/arcs/parts/crypto-primitives-K58.md:557`). Under (b) the figure is a measured limit and nothing here moves. ⚑ 2026-10-15: `:715` narrowed eliminates (b) and (c). Its survivors, (a) and (g), differ at the AEAD's MAC input and tag append (`lib/crypto/poly1305.chiral:202-206`, `:224`), `K58`'s sites, and hold the bare MAC alike. 168 B is one `bslice` and three `F` cells (`docs/arcs/parts/crypto-primitives-K20.md:55`); the read in place removes the 24 B, and the 144 B left are `X1` to `X3`'s under `K20`'s law (`:206`). The pinned figure is `K20`'s gate's |
+| 17 | The words: Poly1305 runs on masked `I64`, `M32` named ten times, nine in code | RESOLVED: the move rides in this element, §8. ⚑ 2026-10-15: read DEFERRED(a revisit of this design against `K66`, after `crypto-primitives/K71`) | `docs/decisions/decision-instrument-word-width.md:109-113` and E245 (`docs/elements/catalog.md:676`) put a fixed-width word at `Bits n` at its width. The tag's four u32 words (`:170-179`) move to `Bits 32` once `K71` lowers width 32; `le-u64` (`:190`) is the composition's, `K58`'s. The five limbs are bounded integers under LIM-21, with products near 2^53, and E245 holds no multiply, so they stay `I64`. No expected side here changes under the move; the needles of p2 to p4 do. This row owes that revisit, as `K57`'s cell owes its own (`docs/arcs/crypto-primitives-arc.md:1222`). ⚑ 2026-10-15: the tag's four words stay `I64`. Each sum carries past 2^32 into the next word, E245's `add` wraps, and a compare's `Bool` reaches a word only through a branch (`docs/arcs/parts/crypto-primitives-K71.md:347`). The four stores move, `(store-le (trunc 32 (i64->bits x)))`; `:178-179`'s four masks go and `:170-173`'s four stay. p1 to p4's needles change with the move, since each names `unpack-u32`, and those, q7's, q11's and the `k54` control's with E245 step 2b's rename (§8). ⚑ *DESIGN audit 2026-10-15: read "p1's needle changes with the move, and p2 to p4's with E245 step 2b's rename"; the set is the needles of `k56-revisit/mut.sh` (§9)* |
+| 18 | Requirement 5, allocation, at Poly1305 | RESOLVED by `records/author-calls.md:715` narrowed: requirement 5 joins `req`, the per-block loop at zero under both survivors; the read in place is this element's, the cells `emitted-speed/X1` to `X3`'s (§8). ⚑ 2026-10-15: read "open: `records/author-calls.md:715`, `unreviewed`, gates the mint" | measured 168 B per 16-byte block (`:715`). Under its recommended (a) this row gains requirement 5 and a row pinning the MAC's figure at target 0, which the kernel does not meet, so the kernel enters a delta no row holds. Under (c) the tag writes to a caller-supplied buffer. Either moves the packet, as `K58`'s Q21 reads the same call (`docs/arcs/parts/crypto-primitives-K58.md:557`). Under (b) the figure is a measured limit and nothing here moves. ⚑ 2026-10-15: `:715` narrowed eliminates (b) and (c). Its survivors, (a) and (g), differ at the AEAD's MAC input and tag append (`lib/crypto/poly1305.chiral:202-206`, `:224`), `K58`'s sites, and hold the bare MAC alike. 168 B is one `bslice` and three `F` cells (`docs/arcs/parts/crypto-primitives-K20.md:55`); the read in place removes the 24 B, and the 144 B left are `X1` to `X3`'s under `K20`'s law (`:206`). The pinned figure is `K20`'s gate's. ⚑ *DESIGN audit 2026-10-15: `:715` stays `unreviewed`; the zero both survivors share is requirement 5's text (`docs/arcs/crypto-primitives-arc.md:139-140`), read as `K20` decision 2 measures it (`docs/arcs/parts/crypto-primitives-K20.md:204`), and those settle this RESOLVED* |
 | 19 | The judge's reach into the kept kernel | DEFERRED(`enforcement/N54`, question (2)) | the judge calls `poly1305-mac` on A.3's raw keys and `f-mul` and `f-final` directly. E246 makes the `Bytes`-keyed kernel reachable only through the record (`docs/elements/catalog.md:677`), and its `Kb` route keeps `Kb`'s constructor, so the judge builds neither. Either the gate builds before E246 and E246's build keeps it reachable, or `N54` states how a registered gate reaches a kept def. `docs/arcs/parts/crypto-primitives-K55.md:412-414` owes that line on `N54`'s row for G3 and this gate |
 | 20 | The survivors and their rows | RESOLVED | this section's table. p6 takes A.3 #5 and `lp`; q2 takes `l2e130b`; the uniform weight takes 2^130 ≡ 5. Every other output-changing mutant is red at an RFC row |
 | 21 | A.4 and the `pl-otk` mutants | DEFERRED(`E246`) | E246's generator replaces `pl-otk`, and its vector check reads §2.8.2 through the receiver's entry, with counter 1 as its mutant (`docs/arcs/parts/crypto-primitives-K55.md:363-371`). p13 and p14 are both red at §2.8.2's tag, and the receiver's compare reads all 16 bytes (`lib/crypto/poly1305.chiral:232-239`), so that check convicts both; p14 is owed a line in its list. A.4's three rows convict nothing §2.8.2's tag misses, and reading a key's bytes is what E246 forbids outside its module, so A.4 has no owed home |
@@ -525,7 +525,7 @@ same function at every well-formed input, so no expected side in §7 moves.
   and its §5 give Poly1305's word reads to `K58`
   (`docs/elements/catalog.md:681`, `E250 SPEC:417-418`); the reads sit in the
   MAC's defs, which are this row's, and `K58` holds `le-u64`
-  (`lib/crypto/poly1305.chiral:189-190`) and the composition.
+  (`lib/crypto/poly1305.chiral:189-190`) and the composition. ⚑ *DESIGN audit 2026-10-15: both now name `K56`, `38a79d24`.*
 - **The byte reads.** Twelve sites, each `(load-le 32 bs off)` widened into the
   limbs by `(bits->i64 (zext 64 w))`, through one def, `pl-le32`, of type
   `(-> Bytes I64 I64)`. `zext` from 32 to 64 and both views emit nothing
@@ -567,7 +567,7 @@ same function at every well-formed input, so no expected side in §7 moves.
   (`records/lenses/problems.md:1616`), and gives a tag with no signal, as the
   module's header states (`:7-9`). Under E250 its first word past the end ends
   the program through `E176`'s routine. The header's cost line changes with
-  the move.
+  the move. ⚑ *DESIGN audit 2026-10-15: no row showed it, and a read left on `unpack-u32` passed the gate; the short-key row and r5 join (§9).*
 - **The allocation.** 168 B per 16-byte block is one `bslice` of 24 B and three
   `F` cells of 48 B, from `f-block`, `f-add` and `f-mul`
   (`docs/arcs/parts/crypto-primitives-K20.md:55`;
@@ -589,13 +589,13 @@ same function at every well-formed input, so no expected side in §7 moves.
   byte reads, three multiplies and six adds beside the call
   (`bytes.chiral:225-243`). By form; nothing built is measured.
 - **Mutants under the type.** None joins or leaves §7's list. The four store
-  masks have no site under `trunc`, and none was a mutant. p1's needle reads
-  the moved clamp lines. Every needle naming one of the six `I64` operations
+  masks have no site under `trunc`, and none was a mutant. p1 to p4's needles
+  name `unpack-u32` and read the moved lines. Every needle naming one of the six `I64` operations
   E245 step 2b renames, `bandi`, `bori`, `bxori`, `shli`, `shri` and `sari`
-  (`E245 SPEC:125-127`), takes the new name; the module holds 84 applications
-  (`:627`). The read in place opens one fault class, the offset at `f-block`,
+  (`E245 SPEC:125-127`), takes the new name, p1 to p4, q7, q11 and the `k54` control; the module holds 84 applications
+  (`E245 SPEC:627`). The read in place opens one fault class, the offset at `f-block`,
   whose red set is unmeasured (Q23). The lowering's mutants are E247's and
-  E250's.
+  E250's. ⚑ *DESIGN audit 2026-10-15: read "None joins"; r1 and r4 join, and p1 to p4's needles read "p1's needle" (§9).*
 - **Prior art.** RFC 8439 reads each block of the message in place as a
   little-endian number, `msg[((i-1)*16)..(i*16)]` (RFC8439:850, :883), and
   serializes the low 128 bits little-endian (:870-871, :888). Bernstein's
@@ -609,7 +609,7 @@ same function at every well-formed input, so no expected side in §7 moves.
   grep -i -E 'poly|sodium|donna'` lists no Poly1305 implementation pin, so
   poly1305-donna's 64-bit carry across 32-bit tag words, the form `pl-tag`
   keeps, is from memory, unpinned and owed research. No FD row cites the code
-  lines of POLY1305AES or SODIUMCHACHA20REF.
+  lines of POLY1305AES or SODIUMCHACHA20REF. ⚑ *DESIGN audit 2026-10-15: the query lists POLY1305AES, whose reference reads bytes into a gmp integer, and no limb implementation. The audit read poly1305-donna-32 unpinned: its tag form is `pl-tag`'s, and its reads are five overlapping words where the kernel's are four (§9).*
 - **What the move waits on.** E245 steps 1 to 4, step 2b's rename among them;
   E247 steps 1 to 3, width 32 with `zext 32 64` and `trunc 64 32`; E250 step 1,
   the names; step 2, `store-le 32`, after `E248` step 4 (`E250 SPEC:159-160`);
@@ -617,14 +617,127 @@ same function at every well-formed input, so no expected side in §7 moves.
   naming form its SPEC fixes (`:72-93`, `:259`). No load lowers before its
   guard, so the move lands whole after E250 step 3, with no interim read. The
   gate's rows wait on none of these; a gate built first holds the move, and
-  the move's commit re-points p1's needle.
+  the move's commit re-points p1 to p4's needles. ⚑ *DESIGN audit 2026-10-15: read "p1's needle".*
 - **Size.** About 25 kernel lines rewritten: the header's cost lines
   (`:5-9`), `clamp-r`'s four, `f-block`'s def and body, `pl-loop`'s full-block
-  arm, `pl-tag`'s six. One def of two lines joins, `pl-le32`. None goes:
+  arm and its tail arm (`:161`), whose call gains offset 0, `pl-tag`'s six. One def of two lines joins, `pl-le32`. None goes:
   `unpack-u32` and `pack-u32` stay prelude externs, `pack-u32` still serving
   `pl-b1` (`:34`) and `le-u64`.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 22 | The short final block under a guarded load | RESOLVED: read from `pl-last`'s padded copy at offset 0; full blocks in place | A load in place at the tail ends through `E176`'s routine for every n below 16. The copy is per call with a fixed bound, outside `K20`'s per-block delta under both of `:715`'s survivors, and it is libsodium's form (SODIUMCHACHA20REF:113-120). Bernstein's byte loop (POLY1305AES:224-229) removes the copy through sixteen guarded `pl-at` reads and the 1 added at byte n; requirement 5 does not reach a per-call copy, and the loop adds a word assembly the gate would have to convict |
-| 23 | The offset fault the read in place opens | DEFERRED(the SPEC) | an offset off at `f-block` changes every full block's words, so a row with a full block should convict it; that is unmeasured, and the SPEC lists the mutant with its red set, as §7 did for every other edit |
+| 23 | The offset fault the read in place opens | RESOLVED at the DESIGN audit: two mutants join, r1 and r4, each red at the gate's own rows on the live module's analogue; the moved form's red sets are the SPEC's to re-measure | an offset off at `f-block` changes every full block's words, so a row with a full block should convict it. ⚑ *DESIGN audit 2026-10-15: this read DEFERRED(the SPEC), "unmeasured". r1, a word read 4 bytes early (`(unpack-u32 blk 12)` as `8` at `:139`, the moved form's `(+ base 12)` as `(+ base 8)`), is red at §2.5.2, A.3 #3, #4, #10 and #11. r4, the block read from base + 4 (`:158`'s slice at `(+ base 4)`, the moved form's arm passing `(+ base 4)`), is red at §2.5.2 and A.3 #3 to #11. Both are measured in §9* |
+
+## 9. Design audit, 2026-10-15
+
+`pipeline-audit` at DESIGN level, at `f564afb9`, Shape A after CP-48 and CP-74.
+**Verdict: PASS.** No FLAG blocks. The flip is
+`python3 tools/pack/pack.py crypto-primitives/K56 --mint`, which this run did
+not execute.
+
+**What holds.**
+- *Citations.* Every explicit `file:line` resolves, 137 by the existence check,
+  and §8's were read at their lines, as were the bare `:N` cites into
+  `lib/crypto/poly1305.chiral`. One was ambiguous: `:627`, the 84 applications,
+  is `E245 SPEC:627`.
+- *Phantom.* `Bits` and the guarded load are unbuilt (E245, E247 and E250 are
+  `design` in the ledger), so the move is delta. The kernel computes the same
+  function, and the gate is unbuilt (§2).
+- *Shapes and decisions.* A stands alone: B out under `records/author-calls.md:707`,
+  C and D as §5 tested them. Q18's RESOLVED rested on `:715`, `unreviewed`; the
+  zero both survivors share is requirement 5's text
+  (`docs/arcs/crypto-primitives-arc.md:139-140`), measured as `K20` decision 2
+  reads it (`docs/arcs/parts/crypto-primitives-K20.md:204`), and the survivors
+  differ only at `K58`'s sites (`lib/crypto/poly1305.chiral:202-206`, `:224`).
+  Q19 defers to a roster row, which `docs/definitions/working-discipline.md:76-84`
+  admits.
+- *The limb split.* `f-load4` (`:52-58`) cuts four words at 0, 4, 8 and 12 into
+  limb j = bits 26j to 26j + 25, RFC 8439's number in five 26-bit limbs. The
+  clamp lands on the words before the split (`:65-68`): RFC8439:875's mask word
+  by word, `0x0fffffff` and then `0x0ffffffc` three times. poly1305-donna-32,
+  read unpinned at `floodyberry/poly1305-donna` commit `e6ad6e0`,
+  `poly1305-donna-32.h` (sha256 `85bc63c1…bcb6`), reads five overlapping words
+  at 0, 3, 6, 9 and 12 and clamps each limb (`0x3ffffff`, `0x3ffff03`,
+  `0x3ffc0ff`, `0x3f03fff`, `0x00fffff`), the same mask moved into the limbs.
+  Its tag is `pl-tag`'s: h cut to four words under `0xffffffff`, a 64-bit sum
+  carried at `f >> 32`, the low 32 bits stored. So twelve sites is the
+  kernel's four-word form; donna's would be fifteen. A word from `pl-le32` is
+  held zero-extended (`docs/arcs/parts/crypto-primitives-K71.md:347`), so limb
+  4's unmasked `(shr w3 8)` (`:58`) stays under 2^24 as it does today.
+- *The read in place.* `tail.chiral`, run by `bin/chirality run` at `f564afb9`
+  on `I64` analogues: at base 0, 16 and 352 and n = blen − base from 1 to 15
+  the full-block arm (`:156`) is not taken, and the load at base + 12 passes
+  the end at every n, with 4 − ⌊n/4⌋ of the four loads past it. From n = 16 the
+  arm is taken and no load passes. Q22 holds. E250's guard is `sub rdx, 4`
+  then `jg` on the offset (`E250 SPEC:114`), the same bound.
+- *The tag's words.* A sum reaches 2^33, so a word at `Bits 32` would lose the
+  carry under E245's wrapping `add`. `trunc 32` of the 64-bit view keeps what
+  `(band x M32)` keeps. `:170-173`'s masks stay: `(shl h1 26)` and its
+  neighbours reach past bit 31 and would enter the carry.
+- *168 to 144 B.* `docs/arcs/parts/crypto-primitives-K20.md:55` gives one 24 B `bslice` and three 48 B `F` cells;
+  the read in place removes the first, and `:206` gives the cells to `X1` to
+  `X3`. The guard's 29 B is `E250 SPEC:114`'s 7 + 9 + 9 + 4.
+- *Mutants.* §7's table matches `k56-revisit/results.txt` row for row. The
+  module holds 84 applications of the six renamed names on its code lines
+  (37 `band`, 9 `bor`, 1 `bxor`, 7 `shl`, 30 `shr`), as `E245 SPEC:627`
+  counts. In `k56-revisit/mut.sh` the needles of p1 to p4 name `unpack-u32`,
+  and those of p1 to p4, q7, q11 and the `k54` control name a renamed
+  operation. Phase 31's M2 needle, `(x0 (+ u0 w5))` (`tools/test/crypto.sh:376`),
+  holds neither. The CP-48 survivors keep their rows: p6 A.3 #5 and `lp`, q2
+  `l2e130b` alone, p8 2^130 ≡ 5.
+- *The packet.* No band (`docs/arcs/crypto-primitives-arc.md:14`); every `E#` in
+  it is minted; the roster row is `designed`; §6 carries both `| E<NN> |` rows.
+
+**Q23, measured.** `k56-audit/mut23.sh`, the `k56-revisit` probe and needle
+rule on the live module, control green:
+
+| mutant | edit | red |
+|---|---|---|
+| r1 | `f-block`'s fourth word at 8, `(unpack-u32 blk 12)` as `8` (`:139`) | §2.5.2, A.3 #3, #4, #10, #11, §2.8.2, `xq2` |
+| r2 | the first word at 4 (`:138`) | §2.5.2, A.3 #3, #4, #6 to #11, §2.8.2, `xq2` |
+| r3 | the second word at 0 (`:138`) | as r2 |
+| r4 | the full block sliced from base + 4 (`:158`) | §2.5.2, A.3 #3 to #11, §2.8.2, `xq2` |
+
+A.3 #1 and #2 hold r = 0, so no message mutant reaches them. r1 and r4 join
+the list, the moved form's `(+ base 12)` read as `(+ base 8)` and the arm
+passing `(+ base 4)`. Under the guarded load r4 also ends the program on a row
+whose last full block ends the message, A.3 #1's 64 bytes among them, so its
+red set grows; the SPEC re-measures both on the moved form.
+
+**The short key.** §8 states that under E250 a key under 32 bytes ends through
+`E176`'s routine, and no row showed it: every vector runs at 32 bytes, and a
+read left on `unpack-u32` passed the gate. One run row joins, `poly1305-mac` on
+a 31-byte key ending at `pl-tag`'s read at 28, and r5, that read kept on
+`unpack-u32`, red there alone, as `K57`'s audit added at `block-init`
+(`docs/arcs/parts/crypto-primitives-K57.md:620-628`). The row calls the
+`Bytes`-keyed kernel directly, so it shares Q19's reach.
+
+**FIXes made here.** `:627` to `E245 SPEC:627`. The needle sets in Q17 and §8
+(p1 to p4 move with the read; p1 to p4, q7, q11 and `k54` with the rename).
+Size gains `pl-loop`'s tail arm (`:161`). Q18 cites its settled text. Q23
+RESOLVED with r1 and r4. The short-key row and r5. Shape A group 3, the
+catalog row (RFC8439:755 added for §2.5) and the ledger row, twenty-four
+mutants, its deps `E248` for `K24` and `crypto-primitives/K54`. The `K24`
+states at §2 and Q3 and the build blocks read E248, specced. §8's and §6's
+`K58` attribution and owed items marked landed in `38a79d24`. §8's prior-art
+query names POLY1305AES.
+
+**Findings, not blocking.**
+- *Tier.* The title quotes the roster cell's `.planning/CRYPTO-MODEL.md:48`,
+  and Q11 rests on `.planning/REACH-MODEL.md:513` and `:519`, as `K57`'s audit
+  found for its own row.
+- *`:715`.* Should the author restore (c), eliminated, the tag writes to a
+  caller's buffer and `pl-tag`'s stores move; (a) and (g) move nothing here.
+- *Prior art.* RFC 8439 A.3 #5 to #11 are the published edge set and reach
+  neither q2 nor the offsets. Owed research: a pin and an FD row for
+  poly1305-donna-32 and for the code lines of POLY1305AES and
+  SODIUMCHACHA20REF; whether Wycheproof's `WYCHEPROOFCCP` or libsodium's
+  Poly1305 test reaches q2's path.
+
+**Owed elsewhere, as text.**
+- `docs/arcs/crypto-primitives-arc.md:1221`: the roster row's `req` reads
+  `1, 3, 7, 8`; this design serves 5 too.
+- `enforcement/N54`'s consumers: this gate's reach into the kept kernel (Q19).
+- `docs/arcs/parts/crypto-primitives-K20.md:55`: 144 B once the read in place
+  is built.
