@@ -199,7 +199,7 @@ gains no row, since K58 lands after K57's typed key.
   (`docs/arcs/crypto-primitives-arc.md:107`). The arc's revisit records this note
   at `:110` beside CP-38's, and amends the cells at `:1222` and `:1223`.
 - c1, c2, x2 and x3 enter K57's mutant list; its Q2 (`docs/arcs/parts/crypto-primitives-K57.md:315`)
-  and packet (`:384`) read eleven today.
+  and packet (`:384`; ⚑ 2026-10-15, CP-73: the count now sits in the ledger row at `:480`, fifteen with this note's four) read eleven today.
 - Under `Bits 32` the mask at `:121` goes and a counter cut stays spellable, so
   the three rows hold after K57's revisit against K66.
 - No FD row cites the three pins yet. A `research` run writes it.
