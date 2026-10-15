@@ -79,7 +79,7 @@ exists for, a host-order read whose correctness rests on the host. No FD row
 states the byte-order reading of these pins, and Rust's
 `from_le_bytes`/`from_be_bytes`/`from_ne_bytes` and HACL*'s
 `Lib.ByteSequence` signatures are from memory and unpinned. No external query
-was run by this stage; both are research owed (§5, decision 11).
+was run by this stage; both are research owed (§5, decision 11). ⚑ *2026-10-15: pinned, FD-140 (`records/findings.md:4529`; X86SDMV2:11682-11683, X86BSWAP:15, :22, :61-68; X86SDMV2:29413, :29419; ModRM/SIB X86SDMV2:2055, :2059, :2081, :2106) and FD-141 (`:4553`; RUSTU64:1240, :1251, :1262); every byte confirmed.*
 
 **Side measurement.** P4's first form referenced the buffer as a top-level
 `Bytes` def inside the loop and took 9.9 to 11.9 s for 10^7 iterations, about
@@ -196,7 +196,7 @@ class's fail routine, `E176`'s and unbuilt (`docs/decisions/decision-bounds-trap
 | 8 | Removal of an unused load | RESOLVED: the optimizer may drop it, as it drops an unused `i-bget` (`lib/lowering/upper/optimize.chiral:172`) | `:96`'s property is about the accesses that run; a dropped load reads nothing |
 | 9 | The whole state load, or the word alone (`E244` SPEC:59) | RESOLVED: the word alone. The map from a state's bytes to its lanes, lane `x + 5y` at byte `8(x + 5y)`, is the permutation's and belongs beside `E205`'s `St`, imported by `E206` and `E244` | the map is FIPS202's state convention, FIPS202:17 *"A[x, y, z] = S [w(5y + x) + z]"* as the translation reads it (`docs/translations/keccak-p.md:85`; the 200-byte strings under that map at `:267`), and holds no byte order of its own, and SHA-256 and ChaCha20 have no Keccak state. One statement of it serves both Keccak consumers. `E244`'s SPEC hands this choice to this row (`docs/elements/specs/E244-keyed-duplex-lake-keyak-motorist-SPEC.md:59`); `E206`'s SPEC places the byte-to-lane load and read in its own step 1 (`docs/elements/specs/E206-keccak-sponge-SPEC.md:74`, `:143`), and `E205`'s SPEC holds no byte map. Its home is captured as a new roster row (§7, owed to the arc) rather than an `E205` step, since `E205` is `audited` and the map has its own gate. ⚑ *Audit 2026-10-14: this cell cited `keccak-p.md:268`, the bit order within a lane, and left the home as "an `E205` SPEC step or a roster row"* |
 | 10 | The zero-extended 32-bit word (`K71.md:473`) | RESOLVED by decision 6: the 32-bit `mov` writes a 32-bit register | X86SDMV1:4338. Gate row G6 and mutant M-SX |
-| 11 | Prior art beyond the in-tree pins | DEFERRED(research, owed) | an FD row reading HACLHASHDEFS:287-295, JASMINEXPR:143 and HXGOSHA3:45-56 for byte order, with Rust's `from_le_bytes`, `from_be_bytes`, `from_ne_bytes` and HACL*'s `Lib.ByteSequence` pinned. The call in decision 1 does not rest on it: it rests on `:96`, C9 and C3 |
+| 11 | Prior art beyond the in-tree pins | RESOLVED 2026-10-15, FD-141 (`records/findings.md:4553`) ⚑ *was DEFERRED(research, owed)* | an FD row reading HACLHASHDEFS:287-295, JASMINEXPR:143 and HXGOSHA3:45-56 for byte order, with Rust's `from_le_bytes`, `from_be_bytes`, `from_ne_bytes` and HACL*'s `Lib.ByteSequence` pinned. The call in decision 1 does not rest on it: it rests on `:96`, C9 and C3 |
 | 12 | The loaded word's secrecy; the offset and length as public | DEFERRED(`crypto-primitives/K68`, `KL1`) | the row's security condition. A load branches on the offset and the cell's length alone, and no branch or index reads a loaded byte; the class's line names the operation and the failed bound and no operand value (`docs/decisions/decision-bounds-trap-form.md` §4). Whether a length is a sink is `KL1` (`docs/arcs/crypto-primitives-arc.md:1362`); the label is `K68`'s |
 | 13 | The reference interpreter's arms for the four names | DEFERRED(`E218`) | as `E247` defers its resolved names to `E218`'s owed revisit (`docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md:345-346`) |
 | 14 | `eq` at `Bits` (`records/author-calls.md:739`) | RESOLVED: not needed | the gate compares through `bits->i64` and `=i`. `:739` dissolved 2026-10-14 to (b3), `Bits` keeping `eq` (`docs/decisions/decision-ord-verdict-names.md`, `settled` after its adversarial check, `9571a092`, the author's veto open), so the gate could use `eq` once `E245`'s amended step 3 builds; it does not wait on it |
@@ -273,7 +273,7 @@ cells; the cost is unmeasured and no row holds a many-word store.
     trip stays green and both laws are red. Mutant **M-BSW32AT64**, the 64-bit
     `bswap` without REX.W, a 32-bit swap of the low half: red at the first
     law. These two are what convict a wrong 64-bit encoding while `X86BSWAP`
-    is unpinned (decision 6).
+    is unpinned (decision 6). ⚑ *2026-10-15: pinned, FD-140 (`records/findings.md:4529`; X86SDMV2:11682-11683, X86BSWAP:15, :22, :61-68; X86SDMV2:29413, :29419; ModRM/SIB X86SDMV2:2055, :2059, :2081, :2106) and FD-141 (`:4553`; RUSTU64:1240, :1251, :1262); every byte confirmed.*
   - **G6, R1 at 32:** `(bits->i64 (zext 64 w))`, the stored name
     `"zext 32 64"`, of `w = (load-le 32 b 0)` over bytes `00 00 00 80` is
     2147483648. Mutant **M-SX**, the 32-bit load as `movsxd`: red,
@@ -388,7 +388,7 @@ the precedent `K71` decision 14 set for the ModRM table, which `E247`'s
 audited SPEC carries (`E247` SPEC, §2's prior art): the gate rows convict a
 wrong byte, and G5 now names the two mutants that do it at 64. The bytes,
 read unpinned from felixcloutier.com's BSWAP page at audit, are `0F C8+rd`
-at 32 and `REX.W + 0F C8+rd` at 64. Decision 9's home was a choice left
+at 32 and `REX.W + 0F C8+rd` at 64. Decision 9's home was a choice left ⚑ *2026-10-15: pinned, FD-140 (`records/findings.md:4529`; X86SDMV2:11682-11683, X86BSWAP:15, :22, :61-68; X86SDMV2:29413, :29419; ModRM/SIB X86SDMV2:2055, :2059, :2081, :2106) and FD-141 (`:4553`; RUSTU64:1240, :1251, :1262); every byte confirmed.*
 between an `E205` step and a roster row; it is captured as a row below.
 Decision 12 defers to `K68` and `KL1`, which are roster and research rows
 that exist, as `E245`'s non-goals defer to this row.
@@ -490,7 +490,7 @@ and no ruling, and `sys.chiral:1073-1076` states a code with no line, option
   likely home. A crypto constant table referenced in a round loop meets it.
 - **Research, one `FD` row:** an `X86BSWAP` pin (felixcloutier.com BSWAP) by
   `tools/xlat/xlat.sh`, joined to decision 11's byte-order prior art and the
-  bounds rule at a published load (Go, Rust, HACL*).
+  bounds rule at a published load (Go, Rust, HACL*). ⚑ *2026-10-15: pinned, FD-140 (`records/findings.md:4529`; X86SDMV2:11682-11683, X86BSWAP:15, :22, :61-68; X86SDMV2:29413, :29419; ModRM/SIB X86SDMV2:2055, :2059, :2081, :2106) and FD-141 (`:4553`; RUSTU64:1240, :1251, :1262); every byte confirmed.*
 - **`E245` SPEC §5** and **`E247` SPEC §5**: one link each, as §6 lists. **`E248`
   SPEC**: a `revisit` after this element builds, the order above. **`E206`
   SPEC step 1** and **`E244` SPEC §2**: the state map moves to the new row.
@@ -585,7 +585,7 @@ the fallback: without the step, the load waits on the trap commit behind
 **Prior art.** FD-137 now pins the bounds failure at Go, Rust, Swift, libc++,
 HACL\* and Jasmin. Part of §7's "bounds rule at a published load is unpinned"
 is discharged: Go and Rust at the routine, HACL\* at DCHACLBS:135. Rust's
-`from_le_bytes` and the byte-order reading stay owed with decision 11.
+`from_le_bytes` and the byte-order reading stay owed with decision 11. ⚑ *2026-10-15: pinned, FD-140 (`records/findings.md:4529`; X86SDMV2:11682-11683, X86BSWAP:15, :22, :61-68; X86SDMV2:29413, :29419; ModRM/SIB X86SDMV2:2055, :2059, :2081, :2106) and FD-141 (`:4553`; RUSTU64:1240, :1251, :1262); every byte confirmed.*
 
 **Outside this file, for the dispatching session, none written.**
 `records/author-calls.md:741`'s Owed has `E176`'s SPEC fix the line "with the

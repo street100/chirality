@@ -106,7 +106,7 @@ and its wait do not move.
 **The bytes.** `mov`'s cells are pinned (X86MOV:71-72, :78-79, :36-37,
 :43-44). The ModRM, SIB and `jcc` bytes below are this SPEC's arithmetic,
 `K71` decision 14's precedent (`E247 SPEC:88-92`), and `bswap`'s are read
-unpinned (`K67.md:388-391`). The gate's rows convict a wrong byte. M-SX's
+unpinned (`K67.md:388-391`). The gate's rows convict a wrong byte. M-SX's ⚑ *2026-10-15: pinned, FD-140 (`records/findings.md:4529`; X86SDMV2:11682-11683, X86BSWAP:15, :22, :61-68; X86SDMV2:29413, :29419; ModRM/SIB X86SDMV2:2055, :2059, :2081, :2106) and FD-141 (`:4553`; RUSTU64:1240, :1251, :1262); every byte confirmed.*
 `movsxd` cell is pinned, X86MOVSXD:65 "REX.W + 63 /r".
 
 | piece | 64 | 32 |
@@ -130,7 +130,7 @@ records/findings.md` finds one line, FD-137 §6 (`:4489`), which places
 `bswap`'s page outside that row; no `X86BSWAP` pin exists under
 `.planning/sources/`. Owed research, unchanged from the design: the
 `X86BSWAP` pin and its FD row, and decision 11's Rust `from_le_bytes` reading.
-No step rests on either; G5's laws convict a wrong 64-bit `bswap`.
+No step rests on either; G5's laws convict a wrong 64-bit `bswap`. ⚑ *2026-10-15: pinned, FD-140 (`records/findings.md:4529`; X86SDMV2:11682-11683, X86BSWAP:15, :22, :61-68; X86SDMV2:29413, :29419; ModRM/SIB X86SDMV2:2055, :2059, :2081, :2106) and FD-141 (`:4553`; RUSTU64:1240, :1251, :1262); every byte confirmed.*
 
 - **Constraints carried into §3:** the kernel names and the signatures in one
   commit; the literal-width helper and its reason read from `E245` step 4 (F1); the operations ride
@@ -420,7 +420,7 @@ differs is a finding reported with both.
     and the state map from `K73` (`K67.md:305-314`).
   - Research, one `FD` row: the `X86BSWAP` pin by `tools/xlat/xlat.sh`,
     beside Vol. 2's ModRM and SIB table for `[rax+rcx+8]` and the `Jcc` page
-    for `8C` and `8F`, joined to decision 11's Rust `from_le_bytes`.
+    for `8C` and `8F`, joined to decision 11's Rust `from_le_bytes`. ⚑ *2026-10-15: pinned, FD-140 (`records/findings.md:4529`; X86SDMV2:11682-11683, X86BSWAP:15, :22, :61-68; X86SDMV2:29413, :29419; ModRM/SIB X86SDMV2:2055, :2059, :2081, :2106) and FD-141 (`:4553`; RUSTU64:1240, :1251, :1262); every byte confirmed.*
   - Phase 51: if `E249` later claims a number, it takes 52; were it to take
     51, this element's line moves to 52, a clerical edit.
 - **FLAGs, for the audit.**
@@ -508,7 +508,7 @@ and M-NONEG; the SIB by G1, G3 and G4; `bswap` at each width by G5's laws;
 the store's ModRM by G2. That is `K71` decision 14's precedent as `E247`
 carries it, and it suffices for the encodings. The 64-bit `bswap`'s
 semantics, which no pin states, rest on G5's laws alone, and the `X86BSWAP`
-pin stays owed. Signedness: `test` clears OF, so `jl` reads SF; `jg` after
+pin stays owed. Signedness: `test` clears OF, so `jl` reads SF; `jg` after ⚑ *2026-10-15: pinned, FD-140 (`records/findings.md:4529`; X86SDMV2:11682-11683, X86BSWAP:15, :22, :61-68; X86SDMV2:29413, :29419; ModRM/SIB X86SDMV2:2055, :2059, :2081, :2106) and FD-141 (`:4553`; RUSTU64:1240, :1251, :1262); every byte confirmed.*
 `cmp` is the signed order across overflow, so an offset near 2^63 against a
 negative bound still fails the upper bound.
 
@@ -589,6 +589,6 @@ routine, FD-129 for R1. Queried at audit: `grep -n -i bswap
 records/findings.md`, one line, FD-137 §6; `.planning/sources/` holds no
 `X86BSWAP`, `Jcc` or ModRM page, and holds `X86MOVSXD`, now cited. Owed
 research, unchanged: the `X86BSWAP` pin and its FD row with the `Jcc` page
-and Vol. 2's ModRM and SIB table, and decision 11's Rust `from_le_bytes`.
+and Vol. 2's ModRM and SIB table, and decision 11's Rust `from_le_bytes`. ⚑ *2026-10-15: pinned, FD-140 (`records/findings.md:4529`; X86SDMV2:11682-11683, X86BSWAP:15, :22, :61-68; X86SDMV2:29413, :29419; ModRM/SIB X86SDMV2:2055, :2059, :2081, :2106) and FD-141 (`:4553`; RUSTU64:1240, :1251, :1262); every byte confirmed.*
 
 **Next.** The `E245` revisit, then `--mark audited` by the dispatching session.
