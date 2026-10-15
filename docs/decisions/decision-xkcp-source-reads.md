@@ -2,18 +2,17 @@
 node: decision-xkcp-source-reads
 layer: decision
 related: [decision-inspiration-policy, records/author-calls, records/findings, records/crypto-primitives, crypto-primitives-K73, crypto-primitives-K19, decision-state-map-range-guard]
-status: draft
+status: settled
 updated: 2026-10-15
 ---
 
-# Decision: the reads of XKCP's reference implementation and Motorist source are Tier O breaches, and every fact the tree took from them is restated from documentation, the Keyak specification or a Tier O run
+# Decision: the reads of XKCP's reference implementation and Motorist source are Tier O breaches, and every fact the tree took from them is restated from documentation, the Keyak specification or a Tier O run, or withdrawn
 
 Derived 2026-10-15 under `.planning/protocol/reconcile.md`, verdict `DISSOLVED`,
-for `records/author-calls.md:743`. It is `draft` until the check run that
-follows every dissolution has tried to revive an eliminated option, and the
-author keeps a veto. Read at `e6d60657`. This run did not open `HXXKCP` or
-`KEYAKMOTOR`: every fact attributed to them below is the citing line's own
-statement.
+for `records/author-calls.md:743`. The adversarial check ran 2026-10-15 and
+held, with corrections applied; the author keeps a veto. Read at `e6d60657`.
+Neither the reconcile run nor the check opened `HXXKCP` or `KEYAKMOTOR`:
+every fact attributed to them below is the citing line's own statement.
 
 ## 0. The fork
 
@@ -46,7 +45,11 @@ policy, and no ruled row of `records/author-calls.md` rules on a tier. The one
 ruled row on this policy, `:116`, is on the blocked-egress premise at `:95` and
 `:167`; its quoted words are the author's standing instruction on claims that
 rest on "no network", and their subject is the VERIFY caveats. They reach no
-tier.
+tier. So `:149` is session text under no ruling, as `:145` is; `:145` flags
+itself and `:149` does not, and neither binds by authorship. Each binds by
+place: `.planning/PERSONA.md:27-28` closes everything under `docs/decisions/`
+unless the author reopens it, the rule `:116`'s row applies to this policy.
+A session may read `:149`'s text and may not change it.
 
 **The tiers.** Tier R holds interface contracts and our own code, with musl
 admitted as *"SPEC-adjacent"* on *"permissive license, mechanical content, no
@@ -64,7 +67,18 @@ reads, whole:
 > any third-party implementation source: XKCP, libsodium, BoringSSL, a reference C drop | **O** | the rule of thumb's right half survives here intact, *"a kernel from a repo is a structure we build ourselves"*, and running one to generate a differential corpus without reading it is Tier O entire. Independent of the fork
 
 It names XKCP by name and a reference C drop by kind, and it states that the
-byte-identity fork (`:130-139`) does not move it.
+byte-identity fork (`:130-139`) does not move it. Both pins were fetched from
+XKCP's repository (`.planning/sources/HXXKCP.meta`, `KEYAKMOTOR.meta`), so
+neither turns on what *"a reference C drop"* covers. The phrase is the
+field's term for the plain portable C a library ships beside its optimized
+code (HACLSTAR:179-180), released as a package, and nothing in it limits it to
+code vendored into this tree. The designers do not make such code the
+specification. KECCAKSUM:160 sends the reader *"For a more formal
+description"* to the reference specifications or FIPS 202, and offers
+implementations *"As a complement"* (KECCAKSUM:161). KEYAKV2:1098-1100 names
+Keyak's reference implementation as KeccakTools (`:1598-1599`), whose read
+CP-55 already recorded as a breach, and XKCP's code as *"optimized
+implementations"*. ⚑ *The check added this paragraph's reading.*
 
 **What the stated criteria do not decide (`:152-162`).** Four objects wait on
 the byte-identity fork: FIPS 202's named instantiations, the post-quantum
@@ -87,16 +101,22 @@ identity-bearing the way the checker is, against
 | P2, P3, P4 | the type is the cost; ports; the safe path cheap | do not bear on a reading policy | | | | |
 
 P5's row is read by analogy, and the limit is stated here. P5 governs truths
-the language holds. E244's gate is P5-shaped: chirality's core and XKCP's are
-two writers whose outputs must agree, and the expectation is XKCP's own, gate
-row 1 runs KEYAKLAKEKAT, XKCP's SUPERCOP `selftest.c` (E244 SPEC `:129`). Tier
-O's value is that our writer did not read theirs (`:47-48`, *"the single most
-valuable move in the policy"*). The designers wrote the specification and the
-code both, so spec and oracle were never independent; what a read costs is the
-independence of our implementation choices from XKCP's, and §5's
-implementation-only facts are exactly those choices. P5 does not remove (a) or
-(c) alone, since a reading policy may trade that independence for a stated
-gain. §5 measures the gain.
+the substrate cannot prove (`PRINCIPLES.md:151-156`), and a reading policy is
+not one. E244's gate is T1-shaped: chirality's core and XKCP's are two writers
+whose outputs must agree, and the expectation is XKCP's own, gate row 1 runs
+KEYAKLAKEKAT, XKCP's SUPERCOP `selftest.c` (E244 SPEC `:129`). The designers
+wrote the specification and the code both, so spec and oracle were never
+independent. T1's catch reaches the facts that fix an output byte: a writer
+that took an offset or a length from XKCP's code agrees with XKCP's vectors
+for that reason alone. Those are §5's first class, each stated in `KEYAKV2`,
+`FIPS202` or `XKCPSNPDOC`, where (b) grounds them. §5's implementation-only
+facts are call shapes behind the state interface and change no output byte,
+so T1 does not price them. What they cost is provenance, Tier O's own value
+(`:47-48`, *"without taking on their provenance"*), and `:69-70`'s *"a kernel
+from a repo is a structure we build ourselves"*. P5 removes no option alone,
+and §6 rests on it nowhere. ⚑ *The check corrected this paragraph, which read
+`:47-48` as valuing writer independence and put the implementation-only
+facts under T1's catch.*
 
 (d) is out on P1.
 
@@ -106,7 +126,10 @@ gain. §5 measures the gain.
   reference C drop are Tier O. (a) reads XKCP's source under Tier R's ground,
   and (c) moves a reference C drop to Tier R. Each contradicts the row and each
   is a reopening of a settled note, which `.planning/protocol/reconcile.md`'s
-  table of the author's answers reserves to the author.
+  table of the author's answers reserves to the author, as
+  `.planning/PERSONA.md:27-28` closes every note under `docs/decisions/`. The
+  row being session text (§1) does not move this. (c) does not revive as a
+  reading of the row either, since `:149` names XKCP itself (§1).
 - `decision-inspiration-policy.md:147` makes a known-answer test set readable
   on *"we consume behavior, not structure"*, and names its objects: *"an RFC's
   vectors, `FIPS202` Appendix A, a validation-program file"*. An implementation
@@ -133,7 +156,13 @@ functions are not actually implemented. Their"* (FD-142, `records/findings.md:45
 and the reference itself defers to it, HXXKCP:19 as FD-142 quotes it,
 *"Please refer to SnP-documentation.h for more details."* (`:4588`). The
 designers' own arrangement places the contract in documentation and the
-implementation behind it. No FD row pins a published clean-room practice, and
+implementation behind it, and for Keyak their reference implementation is
+KeccakTools, XKCP's code the optimized implementations (§1,
+KEYAKV2:1098-1100). The two documentation files are interface contracts
+that implement nothing, so they sit at Tier R by `:22-23`, *"Interface
+contracts and our own code"*, and outside `:149`'s *"implementation
+source"*. That is a reading of the policy's own nouns, stated here, and no
+ruling. No FD row pins a published clean-room practice, and
 no verdict here rests on one: (a) and (c) fall on §3's text and §5's
 measurement. A source on clean-room practice would bear on an amendment, which
 is the author's (§7).
@@ -146,11 +175,29 @@ strongest class, and each fact's restatement was found at the line cited.
 
 | class | lines | where the fact is restated |
 |---|---|---|
-| a documentation pin, `KEYAKV2` or a spec states the same fact | **45** | below |
-| an implementation-only fact: no documentation pin, `KEYAKV2` or spec states it | **27** | below |
+| a documentation pin, `KEYAKV2` or a spec states the same fact | **42** | below |
+| an implementation-only fact: no documentation pin, `KEYAKV2` or spec states it | **30** | below |
 | provenance: a pin list, a record of the read, an owed note | **20** | none needed |
 
-**The 45, by fact.**
+⚑ *The check re-classed all 92 lines by the same rule and moved three into the
+implementation-only class: `records/author-calls.md:742`, whose option (c)
+states fact 1 as `decision-state-map-range-guard.md:29` does;
+`records/crypto-primitives.md:557`, CP-60's record of the read, which states
+fact 1; and `K73.md:353`, a citation check that states fact 3 as `:352`
+states fact 1. The run had counted 45 and 27 and listed no line of the first
+or third class, so the lines follow.* The 42: `K19.md:248`, `:339`, `:343`,
+`:657`, `:801`; `K73.md:67`, `:173`, `:181`, `:192`, `:211`; `catalog.md:682`;
+E205 SPEC `:671`; E244 SPEC `:124`, `:126`, `:327`, `:457`, `:484`-`:486`,
+`:493`, `:495`, `:497`-`:499`, `:564`, `:588`, `:590`, `:593`, `:595`,
+`:677`; E251 SPEC `:34`, `:51`, `:292`; `records/crypto-primitives.md:485`,
+`:593`, `:638`; `records/findings.md:4380`-`:4382`, `:4397`, `:4403`, `:4408`.
+The 20: `K3.md:104`; `decision-state-map-range-guard.md:226`; E205 SPEC
+`:759`; E244 SPEC `:411`, `:567`; E251 SPEC `:175`, `:289`;
+`records/author-calls.md:743`; `records/crypto-primitives.md:486`, `:556`,
+`:558`, `:594`, `:639`; `records/findings.md:3085`, `:4387`, `:4406`, `:4525`,
+`:4588`, `:4590`, `:4592`.
+
+**The 42, by fact.**
 
 | fact | cited at | restated at |
 |---|---|---|
@@ -169,19 +216,19 @@ strongest class, and each fact's restatement was found at the line cited.
 | a wrong T(0) ends the session `failed` | KEYAKMOTOR:670-674 | KEYAKV2:248-250, :705-706; XKCPMOTORDOC:200-202 |
 | the knot at Π = 1 is the forget test | KEYAKMOTOR:891-895 | KEYAKV2:687, at Π = 1 |
 
-**The 27, by fact.** Seven facts, each about how XKCP's code is written.
+**The 30, by fact.** Seven facts, each about how XKCP's code is written.
 
 | fact | lines | its use | a Tier O route |
 |---|---|---|---|
-| `AddBytes` and its siblings assert their bound under `#if DEBUG` alone and a release build writes past the state | `decision-state-map-range-guard.md:29`, `:76`, `:126`, `:182`; `K73.md:76`, `:202`, `:352`; FD-139 `records/findings.md:4512`, `:4519`; `K73.md:190` | option (c) of `:742`, eliminated; *"Precedent that does not transfer"* | run a release build of the reference on an out-of-range call; the caller's contract alone is XKCPSNPDOC:104-105's `@pre` |
+| `AddBytes` and its siblings assert their bound under `#if DEBUG` alone and a release build writes past the state | `decision-state-map-range-guard.md:29`, `:76`, `:126`, `:182`; `K73.md:76`, `:202`, `:352`; FD-139 `records/findings.md:4512`, `:4519`; `K73.md:190`; `records/author-calls.md:742`; CP-60 `records/crypto-primitives.md:557` | option (c) of `:742`, eliminated; *"Precedent that does not transfer"* | run a release build of the reference on an out-of-range call; the caller's contract alone is XKCPSNPDOC:104-105's `@pre` |
 | wrap absorbs then reads | E244 SPEC `:491`, `:582`; `K73.md:438` | *"an equal order"*, the core's order derived from KEYAKV2:389, :393 | a tracing SnP written from XKCPSNPDOC, linked under the Motorist |
-| unwrap is `AddBytes` of O, and `OverwriteBytes` is called nowhere | E244 SPEC `:492`, `:585`; `K73.md:182`; FD-142 `:4585` | corroboration; the ground is `s ⊕ O = x`, E244 SPEC `:582-585` | the tracing SnP |
+| unwrap is `AddBytes` of O, and `OverwriteBytes` is called nowhere | E244 SPEC `:492`, `:585`; `K73.md:182`, `:353`; FD-142 `:4585` | corroboration; the ground is `s ⊕ O = x`, E244 SPEC `:582-585` | the tracing SnP |
 | Inject Start written at ωI = Rs alone, Inject End of 0 skipped | E244 SPEC `:494`, `:496`, `:506`, `:666` | the contrast E244 does not take | the tracing SnP |
 | the tag compare is `memcmp` | `K19.md:262`, `:661`; FD-133 `records/findings.md:4395`, `:4401` | a remark; the constant-time compare is owed on its own (`K19.md:262`, DEFERRED to `K54`) | none; withdraw |
 | the fast paths and lane entries at Π > 1 | `K73.md:77`; FD-142 `:4585` | description; Lake runs Π = 1 | none needed at Π = 1; withdraw |
 | codebases spell the round constants in an unsigned 64-bit type | FD-76 `records/findings.md:3065` | a spelling survey for `surface-syntax/SY6` | the published spelling is KECCAKSUM:360 and KECCAKIMPL:1033 |
 
-**No decision rests on any of the 27.** Each is prior art, a contrast, an
+**No decision rests on any of the 30.** Each is prior art, a contrast, an
 eliminated option or corroboration of a derivation the tree holds from
 `KEYAKV2` or `XKCPSNPDOC`. So neither read was required for conformance, the
 governing question's test for reading source (`decision-inspiration-policy.md:13-16`).
@@ -191,7 +238,7 @@ governing question's test for reading source (`decision-inspiration-policy.md:13
 | option | removed by |
 |---|---|
 | (a) | §3: contradicts `:149`'s *"XKCP"*, a settled row with no ⚑. §5: its ground, conformance, is measured absent; every fact conformance needs is in `KEYAKV2`, `FIPS202` or `XKCPSNPDOC` |
-| (c) | §3: contradicts `:149`'s *"a reference C drop"*, and its musl ground waits on CP-05's identity fork. §5: musl was admitted for documenting the ABI *"more legibly than the man pages in places"* (`:32`); XKCP's documentation states every interface fact the tree took from the reference |
+| (c) | §3: contradicts `:149`'s *"XKCP"* and *"a reference C drop"*, and its musl ground waits on CP-05's identity fork. §1: the designers name KeccakTools as Keyak's reference implementation and XKCP's code as optimized (KEYAKV2:1098-1100), so the split would leave KEYAKMOTOR at Tier O. §5: musl was admitted for documenting the ABI *"more legibly than the man pages in places"* (`:32`); XKCP's documentation states every interface fact the tree took from the reference |
 | (d) | §2: P1. §3: CP-55's precedent |
 | (e) | §3: extends `:147` past its named objects. §5: each published value taken is published in a documentation pin (KECCAKSUM:360) |
 
@@ -204,16 +251,43 @@ The reads of `HXXKCP` and `KEYAKMOTOR` are Tier O breaches under
 1. **A CP row** in `records/crypto-primitives.md`, as CP-55: FD-76, FD-139,
    FD-132, FD-133, FD-142 and the designs and SPECs that cite the two pins read
    XKCP implementation source under Tier O, with §5's measurement.
-2. **The 45 lines re-pointed** at the restatements in §5's first table, each
+2. **The 42 lines re-pointed** at the restatements in §5's first table, each
    owner's file by its own run (`revisit` or `doc-audit`), cited lines kept in
    place. `docs/elements/catalog.md:682` and `K73.md:211`'s mint-packet copy of
    it name XKCPSNPDOC and XKCPMOTORDOC.
-3. **The 27 lines**: the four facts with a Tier O route are re-derived by one
+3. **The 30 lines**: the four facts with a Tier O route are re-derived by one
    run that builds XKCP and observes it, a tracing SnP and a release-build
    overrun, without opening its source; the three without one are withdrawn.
    `decision-state-map-range-guard.md`'s option (c) restates XKCP's caller
    contract from XKCPSNPDOC:104-105, a revisit of that note, its verdict
-   unmoved since the option was eliminated on other grounds.
+   unmoved since the option was eliminated on other grounds, and
+   `records/author-calls.md:742`'s option (c) takes the same correction as a
+   ⚑ inside its line. ⚑ *The check set four conditions on the run:*
+   - **The build is driven from documentation and listings.** XKCPREAD's
+     targets (`XKCPREAD:148-164`) name no reference target. The run reaches
+     `ref-64bits` only through a target `make` lists (`XKCPREAD:176`) or a
+     custom target made by `doc/HOWTO-customize.build` (`XKCPREAD:195`),
+     pinned first as documentation. Reading `Makefile.build` or a `.build`
+     fragment is reading source. If neither selects the reference, fact 1
+     is observed on the target that is built, and says which.
+   - **The tracing SnP is this tree's code, written from XKCPSNPDOC:34-41**,
+     which states what a replacement SnP provides: each function or macro,
+     and a `KeccakP-1600-SnP.h` defining the state's size and alignment. It
+     stands where the documentation says an implementation stands, so it
+     reads nothing.
+   - **No output that quotes source is read.** GCC prints the offending
+     source line under a diagnostic by default, and a failed `assert`
+     prints its expression. The run builds with
+     `-fno-diagnostics-show-caret`, records pass or fail and the calls
+     observed, and does not debug a failing build from its messages. A
+     build only a source read could fix ends the route, and its fact is
+     withdrawn.
+   - **A claim is bounded by the corpus run.** A trace shows the calls made
+     on the inputs given. Fact 3's *"called nowhere"* and fact 4's *"alone"*
+     become *"on the corpus run"*. Fact 1 becomes a release build, called
+     past XKCPSNPDOC:104-105's precondition, writing past the state; its
+     `#if DEBUG` half names a macro only the read supplied, and is
+     withdrawn.
 4. **The `findings.md` rows** carry the correction as ⚑ inside their own lines,
    by a `research` or `revisit` run; their line numbers are cited and do not
    move.
