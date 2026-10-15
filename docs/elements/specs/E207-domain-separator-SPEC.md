@@ -4,7 +4,7 @@ slug: domain-separator
 title: "**The use label: every input to the sponge and the duplex opens with a label from a closed set, SHAKE256's suffix left as published**"
 design: arcs/parts/crypto-primitives-K23.md
 status: audited
-updated: 2026-10-03
+updated: 2026-10-15
 ---
 
 # E207 SPEC: **The use label: every input to the sponge and the duplex opens with a label from a closed set, SHAKE256's suffix left as published**
@@ -203,7 +203,7 @@ Mutants, each a `sed` over the scratch copy, refused when it changes nothing:
   - the duplex's placement of the label: `K19` (`:225-234`), which receives
     `DuplexUse` as built;
   - each arm's final length: `K27` (`:259`);
-  - the tree's node labels: `K6` (`:261`);
+  - the tree's node labels: `K6` (`:261`), six arms and the field sum `Band`, each landing at `K6`'s mint (⚑ below);
   - a derivation context's fields and their framing past one field, `encode_string`
     on all but the last (`:173-175`): `K35` (`:262`);
   - a label as an erased index on keyed output: `K36` (`:263`), with the limit
@@ -226,3 +226,43 @@ Mutants, each a `sed` over the scratch copy, refused when it changes nothing:
 - **Related:** [[arcs/parts/crypto-primitives-K23]], [[arcs/crypto-primitives-arc]],
   [[translations/keccak-sponge]], [[elements/specs/E206-keccak-sponge-SPEC]],
   [[elements/specs/E205-keccak-p-1600-nr-five-SPEC]].
+
+⚑ **AMENDED 2026-10-15 against `records/author-calls.md:692`, ruled (c), keyed
+by layer.** `:206` named `K6`'s labels in one residue line, as `DigestUse`
+arms. Under (c) `crypto-primitives/K6` claims six arms by the extension rule
+(`docs/arcs/parts/crypto-primitives-K23.md:211-214`): `DigestUse` `g-leaf`
+`0x02`, `g-node` `0x03`, and `g-root` `0x04` at 192 bits, `04 01 C0`
+(`docs/arcs/parts/crypto-primitives-K6.md:413-415`); `DuplexUse` `x-leaf` and
+`x-node` at 128 bits, `T 01 80`, and `x-root b`, `T 01 80 b` (`:430-432`).
+`x-root`'s field is the closed sum `Band`, arms `b-sealed` and `b-open`
+(`:333-338`), typed as `x-tag`'s `TagLen` is (`:57` here) and encoded as
+`d-slice`'s `Aud` is, one `F` byte (§3 step 1). This SPEC builds none of the
+six before `K6` mints, on four facts read 2026-10-15:
+
+- `K6` is designed, unminted and blocked on `records/author-calls.md:693`,
+  `unreviewed`. `g-leaf`'s and `g-node`'s `L` is 512 at a 64 B chaining value
+  or 384 at 48 B, so their bytes are `02 02 02 00` or `02 02 01 80` and
+  `03 02 02 00` or `03 02 01 80` (`docs/arcs/parts/crypto-primitives-K6.md:413-414`),
+  and which pair is written waits on that call.
+- `Band` has no code per arm: `docs/arcs/parts/crypto-primitives-K6.md:432`
+  gives `b` one byte and assigns neither arm a value. Its value per kind of site
+  is a column of `E212`'s site table, which holds none
+  (`docs/arcs/parts/crypto-primitives-K27.md:139-154`). When built, `Band` is
+  declared in this module beside `TagLen`, since `crypto/domain` imports
+  `prelude/prelude` alone and the encoder cases over it.
+- The three `DuplexUse` tags are unassigned until mint. `x-name` holds `0x84`
+  in the design (`docs/arcs/parts/crypto-primitives-K23.md:192`), and
+  `crypto-primitives/K45`'s `x-cache` and `crypto-primitives/K26`'s peel arm
+  each claim a `DuplexUse` tag too
+  (`docs/arcs/parts/crypto-primitives-K45.md:307`;
+  `docs/arcs/parts/crypto-primitives-K26.md:225`). Each takes the next free tag
+  past `0x84` in the order the rows mint, so this SPEC assigns none.
+- The deferral rule binds an `E#` and admits a roster row
+  (`docs/definitions/working-discipline.md:76-83`), so `K6`, `K45` and `K26`
+  are named here as rows.
+
+The arms land by a revisit of this SPEC at `K6`'s mint: three `DigestUse` and
+three `DuplexUse` arms, `Band` with a code per arm, each length function and
+encoder case, and every count the gate holds, G1's blocks, G3's pairs, G4's
+quarters and N2's total, rerun over the larger set. §3 is unchanged and no step
+waits on `K6`.

@@ -207,7 +207,7 @@ takes its own label.
 ### Shape B: Shape A under a cache arm of its own
 
 - **Form:** Shape A's record, absorbed under a new `DuplexUse` arm, `x-cache`
-  at the next free tag, `0x85`, with 128 bits fixed and no field. The cache key
+  at the next free tag at mint (⚑ 2026-10-15, CP-71: this read "`0x85`"; `K6`'s three tags and `K26`'s peel arm also claim tags past `0x84`, each taking the next free in mint order), with 128 bits fixed and no field. The cache key
   is a `Key` leaf of `E216` under a new `DeriveUse` edge that names the cache's
   owner, so no other use runs under it.
 - **Costs:** Shape A's costs, plus one `E207` arm and one `E216` edge, each by
