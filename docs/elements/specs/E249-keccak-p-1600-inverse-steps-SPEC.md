@@ -91,14 +91,14 @@ K-X1 below, and expects both green.
 
 - `<step>` is `theta`, `rho`, `pi`, `chi` or `iota`, the last step `out` went
   through. A permutation's output ends in ι, so a sample is tagged `iota`.
-- `<set>` is `law`, `p24` or `p12`.
+- `<set>` is `law`, `p24` or `p12`; the judge's reader passes over a line under any other set word, which E205's own checks write into the same file (⚑ 2026-10-15, E205 SPEC §8).
 - `<index>` is decimal: the unit-state number for `theta` and `rho`, the round
   `ir` for `iota law`, a sequence number otherwise.
 - a word is 16 hex digits, lowercase as E205's nibble printer writes them
   (E205 SPEC `:66`), the lane-word form at `KECCAKIV1600:61-66`, lanes in the
   order those lines print them, `x + 5y`. The pin itself prints upper case
   (`KECCAKIV1600:137`), and the digit read is case-blind
-  (`lib/evidence/pin-text.chiral:122-128`).
+  (`lib/evidence/pin-text.chiral:124-129`).
 - the judge splits a record line on single spaces and reads each word with the
   one-word reader E248 step 2's lane-line parser is built from
   (`docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md:128-138`: each
