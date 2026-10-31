@@ -446,7 +446,7 @@ data layer to a compositor.
     `lib/protocol/http.chiral:437` over `sock-connect-in`, `sock-send`,
     `sock-recv` and `sock-close`. `parse-url` accepts only `http://host:port/path`
     with a dotted-quad host (`:74-78`, `:101-126`); the path carries no seal.
-    `chat-open`, `chat-read` and `chat-close` are at `:773`, `:680` and `:695`.
+    `chat-open` is at `lib/protocol/http.chiral:773`, `chat-read` at `:680` and `chat-close` at `:695`.
     The client crossings are lowered (`lib/lowering/tal/crossing-wraps.chiral:37-43`).
     The server half is declared and unlowered: `sock-listen` and `sock-accept`
     sit at `lib/ports/sock.port:64-65` with no crossing row, and no `bind`

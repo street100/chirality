@@ -191,7 +191,7 @@ RAM, and the floor.
   mismatch at it, and lowering a concrete index is unbuilt, GAP-29
   (`docs/arcs/crypto-primitives-arc.md:180`). The one built seal is the pair's
   `aead-seal` (`lib/crypto/poly1305.chiral:217`), its key and nonce untyped, and
-  `:696` gives it one site, a parcel's payload sealed end to end.
+  `records/author-calls.md:696` gives it one site, a parcel's payload sealed end to end.
 
 ### Shard 3: navigation under a register-held key · **BUILD**
 - **What.** Where a compartment sits and how it is found is derived under a
