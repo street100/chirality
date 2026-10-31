@@ -3,7 +3,7 @@ node: banks/INDEX
 layer: bank
 tier: depth
 related: [module-map, glossary, vocabulary, index, status-ledger]
-updated: 2026-09-04
+updated: 2026-10-30
 ---
 
 # Banks — the depth tier
@@ -35,6 +35,9 @@ exist to end it.
 | [[banks/erasure]] | three independent droppings at three levels: quantity, representation, annotation | type erasure / "the compiler drops types before codegen" |
 | [[banks/render]] | a typed value, a total function to one surface's own form, and the style resolved on the way | the renderer / the style engine / the display list / the terminal emulator |
 | [[banks/unit]] | a value bound to a capability slot, plus the process that resolves and fires it | the agent / the model call / the neuron / the actor / the microservice / the LLM chain |
+| [[banks/ceremony]] | the one handling every recombination, grant, dedication and instance change runs, and what each use asks | the login flow / sudo / the HSM ceremony / the admin console / the key-release runbook |
+| [[banks/custody]] | what is sealed under which layer key, bound to which context, split at which rung, and how it is shared and revoked | full-disk encryption / the vault / the keychain / the secrets manager / ACL-on-data |
+| [[banks/wire]] | reaching another instance: routes, hops, parcels, the position of each primitive, and the byte budget | TCP/TLS / the VPN / the onion network / the message bus / the RPC framework |
 
 ## The schema
 
