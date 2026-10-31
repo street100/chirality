@@ -15,8 +15,9 @@ Regularity is the bridge: "the safe path is the cheap path" (P4) and "make the
 language behave as it looks" are the same commitment from the writer's side here
 and the reader's side there.
 
-Draft. Five, ordered foundation-first. Add to it, argue with it, date the big
-changes.
+Draft. Six, ordered foundation-first: five on what the language governs, and a
+sixth, added 2026-10-30, on how the language is built. Add to it, argue with it,
+date the big changes.
 
 ---
 
@@ -209,6 +210,79 @@ a capability the tree has.
 Example: a three-tier lock (cold, soft, hard, distinct passphrases) and quorum
 key-release are tiered truth done by hand in Rust today. The principle is that
 chirality expresses them directly, instead of each tool re-implementing the ceremony.
+
+## 6. Build the language by its own principles: the Harlan methodology
+
+Added 2026-10-30 at the author's direction. The five principles above say what
+the language governs. This one says the work that produces the language is held
+to the same five, so that anyone reading the tree, a person or a model, a
+stranger or the author, can see at every point what is claimed, what is built,
+what is ruled, what is a session's reading, and what is open, without asking
+anyone. The name is the author's: for Harlan, the author's late grandfather,
+highly structured and never over the top. That is the standard the structure
+here is held to as well: every rule, tool and check must earn its keep, and one
+that does not is cut (`docs/definitions/design-principles.md`, regularity).
+
+The five, turned on the work:
+
+- **Express everything (§1).** Every unit of work has a name and a home before
+  it has a line of code: a goal, an arc, a roster row cited `<arc>/<id>`, an
+  element, a record row, an author-call row. A gap is written down the moment it
+  is found and scheduled with the thing that uses it. Work that exists only in a
+  session, a chat or a head is the ungoverned path.
+  `docs/definitions/working-discipline.md`, `docs/decisions/decision-work-ids.md`,
+  `docs/decisions/decision-primitive-with-consumer.md`,
+  `.planning/protocol/placement.md`.
+- **The type is the whole cost (§2).** Every claim carries its state. Build
+  state sits on four rungs; a claim stands beside its measurement; design prose
+  is tagged so present tense never implies built; a session's reading is marked
+  apart from the author's ruling; a citation names the file and the line a
+  reader can open. A sentence with no state is the exemption §2 forbids.
+  `docs/definitions/status-ledger.md`, `records/`, `.planning/protocol/tone.md`.
+- **Govern the ports (§3).** The work has a membrane, and it is the stage
+  boundary: design, audit, mint, spec, audit, implement, with revisit reaching
+  any of them. One agent crosses one stage of one unit and writes one artifact.
+  The check at the boundary is a tool that runs, never a promise.
+  `docs/decisions/decision-design-before-mint.md`,
+  `docs/decisions/decision-dispatch-cadence.md`, `.planning/protocol/workflow.md`,
+  `tools/ledger-lint/`, `tools/test/run-tests.sh`.
+- **The safe path is the cheap path (§4).** The disciplined move is the
+  scaffolded default: the bundle is built by a tool, the bank by a tool, the run
+  by a skill, and a lint check fails until the row exists. A stand-in with the
+  proper thing deferred is refused; a smaller piece is taken only when it is
+  complete and correct on its own. `.planning/protocol/reconcile.md` §Proper or
+  not at all, the tool table in `CLAUDE.md`.
+- **Split the truth and require agreement (§5).** No claim rests on one witness.
+  A gate names the mutant that falsifies it and the mutant is run; an
+  expectation names its provenance; a fixpoint shows stability and says nothing
+  about correctness; the author's words are quoted verbatim with their subject
+  named, and a ruling is never merged with a session's reading; the lenses hold
+  the problems, gaps, limits and unspoken territory beside the claims they
+  qualify. `docs/definitions/testing-floors.md`,
+  `docs/decisions/decision-census-gates.md`, `records/lenses/README.md`,
+  `records/author-calls.md`.
+
+The two tiers are part of it. What is written for a person and what is written
+for a session are both tracked and both say which they are
+(`docs/decisions/decision-ai-tier.md`), and a session resumes from an arc file
+with nothing at the root to read first. A reader who cannot tell where
+something stands has found a defect in the tree, not in themselves.
+
+Honest limit: the methodology is enforced by lint checks and the suite where it
+is mechanical, and by review where it is not. The port placement rule in
+`MAP.md` and the altitude invariant are prose today. On 2026-10-30 ledger-lint
+reports 778 advisory violations, 110 author calls owed and 203 lens rulings
+owed, so the tree does not yet meet the standard this principle sets, and says
+so. This section is the start the author asked for; the fuller statement, with
+its own cases and the built-versus-planned marking the banks carry, is owed and
+has no home yet.
+
+Example: `E188` repaired wrong code that had ridden into the compiler under a
+green suite and a holding fixpoint, so a run that stopped at the fixpoint would
+have reported a correct build. The methodology's answer is §5 applied to the
+work: the fixpoint is one witness, the mutant run against the gate is a second,
+and the record of what each saw is kept beside the claim
+(`docs/definitions/working-discipline.md`, the build rule).
 
 ---
 
