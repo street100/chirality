@@ -1766,3 +1766,17 @@
 - checked:  2026-10-31
 - owner:    `E208`, the judge floor
 - from:     none
+
+### PRB-126 a killed mutant judge leaves a cgroup behind, and a later process with its pid fails a phase for a host reason
+
+- state:    OPEN
+- author:   unreviewed
+- note:     Found 2026-10-31 by a diagnosis dispatched after two full suite runs read reds that passed alone. Read against the live directories by the orchestrator, whose own `rmdir` on the five then present failed with `Device or resource busy`.
+- level:    gate
+- about:    `lib/lowering/tal/sys.chiral:1982`; `E241` (`docs/elements/ledger.md:494`)
+- claim:    A run's cgroup is removed on every path, and a phase reads red only for a fault in what it tests.
+- measured: **2026-10-31.** Phase 41's M-T row kills the mutant judge at its outer 3000 ms `cgroup.kill` while its unbounded F6 run is live, so nothing removes the inner directory, the outer `rmdir` is EBUSY, and its result is discarded. Each stale directory holds one child with `populated 0`. Phase 41 alone reproduced one pair, and 42 to 46 left none. `pid_max` is 12288 at about 206 forks a second, so pids wrap in about 60 s and a later spawn takes errno 17, EEXIST, on `chirality-run-<pid>`. With a stale name forced at each spawn's pid, `peel-index` ML and `shamir` T0's 22 reds reproduce identically, and `linear-record`'s extra `A3` reproduces its exact red set. Only `peel-index` printed its reason in the real run, so the other two instances are inferred. Six directories stood at the end of the run that read green, so the green is partly luck.
+- evidence: `/sys/fs/cgroup/chirality-run-*`; GAP-33 in `records/lenses/gaps.md`; the repair's shape, not yet designed: remove the subtree depth first on every path and check `rmdir`, which needs `getdents64` and is not in the manifest; on EEXIST take a bounded next name; make `se-nocgroup` a third verdict, not run for a host reason, that is never ok, never green and voids a mutant's red-set comparison
+- checked:  2026-10-31
+- owner:    `E241`'s SPEC holds only "crashed runner" and its R8 checks one level. GAP-33 has no owner, so this needs a home
+- from:     none
