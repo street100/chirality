@@ -1776,3 +1776,16 @@
 - checked:  2026-10-31
 - owner:    `E241`'s SPEC holds only "crashed runner" and its R8 checks one level. GAP-33 has no owner, so this needs a home
 - from:     none
+
+### PRB-127 a fresh linear value passed at an unrestricted type parameter is used twice, and it checks
+
+- state:    OPEN
+- author:   unreviewed
+- level:    element
+- about:    the kernel's quantity check at an unrestricted `A` binder; `lib/typing/kernel.chiral`
+- claim:    A value of a linear type is consumed exactly once.
+- measured: **2026-10-31**, compiler sha256 `6bdc4d38…`, found by the DESIGN audit of `memory-discipline/M3` as its probe L11 and reproduced by the orchestrator. With `(data Sp () (sp (1 st I64)))`, `un` taking `(1 y Sp)`, and `(def twice (-> (0 A (type 0)) (-> (1 y A) I64) A I64) (lam (A f x) (+ (f x) (f x))))`, the root `(twice Sp un (sp 21))` compiles and runs to exit 42. The audit also reads `(twice Backend backend-close (backend-open "http://h:1"))` as checking, which closes one handle twice. A variable bound at 1 and passed at the same parameter is refused, so the hole is a fresh value at an instantiated binder. Which binders and how many tracked roots reach it was not measured. `docs/arcs/parts/checker-core-CK31.md:264-269` argues per-name registration suffices from a field's case, and this is not a field.
+- evidence: `docs/arcs/parts/memory-discipline-M3.md:122`, `:132`, `:287`, `:315`
+- checked:  2026-10-31
+- owner:    none. [[arcs/checker-core-arc]] is the candidate, beside `CK20` and `CK31`
+- from:     none
