@@ -770,7 +770,7 @@
 ; op-lti result is a Bool, so it is not an operand of a multiply here. The two
 ; arms differ only in which slot carries n.
 ;
-; ti-bnew does not zero its payload (x-bnw bumps and stores the length only), so
+; ti-bnew does not zero its payload (x-bnw and x-gbnw bump and store the length only), so
 ; the bytes at and beyond 4n are NOT left alone by default -- nb-copy writes them
 ; through from the destination, which is what makes the call length-preserving
 ; when the mask is shorter than the span.

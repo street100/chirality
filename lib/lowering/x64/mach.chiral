@@ -646,13 +646,13 @@
 
 
 
-; a fresh cell's payload is zero-initialized: the arena is a zero-mapped
+; a fresh byte cell reads zero in every byte nobody wrote, to the start of the next
 
-; region (the loader mmaps it fresh) and cells are bump-allocated without
+; cell, padding included. x-bnw and x-gbnw bump and store the length only, over fresh
 
-; reuse, so unwritten bytes read as 0 -- matching the reference floor's
+; anonymous pages no cell reuses, so an Alloc policy that hands back used bytes owes
 
-; bytearray(n). A contract, not an accident (test_native pins it).
+; the zeros itself. Phase 56, tools/test/zero-contract.sh, reddens when one does not.
 
 (def x-bnw (-> I64 I64 (List Asm))
 

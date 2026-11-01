@@ -717,12 +717,12 @@ already minted. Mint one in the change that closes the edge.
     zero-importer module is exactly what a cleanup pass deletes as dead code, and
     the reason it is kept lives nowhere the deleter would look.
 
-    **What is genuinely open, as distinct from the record above:** no gate compiles
-    it any more. It left the compile-only root set with the C-leg blob (roots went
-    88 to 87), so nothing catches it rotting against `Alloc`'s five accessors. The
-    edge is whether the fixed allocator gets a root of its own, an
-    interface-conformance check like the one the 37-field `Mach` gets from having
-    two instances, or a stated acceptance that it rots until someone needs it.
+    **What is genuinely open, as distinct from the record above:** a program still
+    does not import it. It left the compile-only root set with the C-leg blob (roots
+    went 88 to 87). Phase 56 (`tools/test/zero-contract.sh`, `E255`) compiles it as
+    an overlay and runs it, so rot against `Alloc`'s five accessors reddens there:
+    the conformance check the 37-field `Mach` gets from having two instances. The
+    edge is whether a program selects it, which `E85` carries.
 
 ## Sequencing questions, not yet committed
 

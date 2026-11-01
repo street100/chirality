@@ -66,8 +66,8 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - level:    doc
 - about:    docs/definitions/open-edges.md
 - claim:    already recorded as open edge 22. Cross-referenced here rather than restated.
-- measured: RE-MEASURED 2026-09-06: unchanged. `grep -rl 'memory/alloc-fixed' lib prog tools` returns **0** importers. Kept on purpose so a future program can take it or `alloc-growing`, and no gate compiles it. `memory-discipline/M6` is the row that would reach it or move it to SEEDED with a reason.
-- evidence: re-runnable: `grep -rl 'memory/alloc-fixed' lib prog tools | wc -l` returns 0. `lib/memory/alloc-fixed.chiral`, `docs/arcs/memory-discipline-arc.md`
+- measured: RE-MEASURED 2026-09-06: unchanged. `grep -rl '(import "memory/alloc-fixed' lib prog tools` returns **0** importers. Kept on purpose so a future program can take it or `alloc-growing`, and phase 56 compiles it as an overlay (`tools/test/zero-contract.sh`, `E255`). `memory-discipline/M6` is the row that would reach it or move it to SEEDED with a reason.
+- evidence: re-runnable: `grep -rl '(import "memory/alloc-fixed' lib prog tools | wc -l` returns 0. `lib/memory/alloc-fixed.chiral`, `docs/arcs/memory-discipline-arc.md`
 - checked:  2026-09-06
 - owner:    none
 - from:     BA-15

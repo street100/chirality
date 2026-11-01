@@ -451,7 +451,7 @@ suite, not a number, and not the fixpoint.
   mistake**. The invariant is the module graph, not a check over it.
   ⚑ **2026-09-01: that blob is gone, and it was `alloc-fixed`'s only importer.**
   The module stays on purpose, as the choice a future program makes against
-  `alloc-growing`, and no gate compiles it any more. [[open-edges]] records it so
+  `alloc-growing`, and phase 56 compiles it as an overlay. [[open-edges]] records it so
   a cleanup pass does not read zero importers as dead code.
 - **⚑ The mistake worth keeping.** E166's SPEC first proposed indexing `Alloc` by
   a `MemCat` tag so `emit-c` could *demand* a provable allocator — a type error

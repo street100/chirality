@@ -3,7 +3,7 @@
 ; split mach.chiral / mach-x64.chiral / mach-listing.chiral already has (E166
 ; Step 0). The instances live beside it: alloc-growing.chiral (canonical) and
 ; alloc-fixed.chiral, the static-arena one. alloc-fixed was built for the C leg,
-; which was dropped 2026-09-01, so it has ZERO importers and no gate compiles it.
+; which was dropped 2026-09-01, so it has ZERO importers; phase 56 compiles it as an overlay.
 ; It stays on purpose: a program picks the discipline it needs, and that is the
 ; whole reason the seam is a record. See docs/definitions/open-edges.md.
 ; Deliberately no instance here, and no import

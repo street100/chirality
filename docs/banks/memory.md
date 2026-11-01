@@ -86,7 +86,7 @@ chirality each has its own principled home and its own honest build-state.
 
 ### Shard 1 — the arena (mmap'd anonymous span as a bump region) · **BUILT / CONFORMS (E21, E25)**
 - **What.** A raw span acquired from the substrate and consumed by advancing a
-  cursor; frees as a unit.
+  cursor; frees as a unit. A fresh byte cell reads zero by the statement at `lib/lowering/x64/mach.chiral:649-655`, and phase 56 (`tools/test/zero-contract.sh`) reddens when a policy breaks it.
 - **Home.** the native execution substrate / sys-face crossings.
   `lib/memory/arena.chiral` *sets up* (`init-heap` at `:27` takes the span,
   `arena-grow` at `:37` doubles it); the **chirality side bumps** the cursor.

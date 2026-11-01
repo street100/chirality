@@ -1,0 +1,107 @@
+; zero-subject -- E255's generator: emits an ELF of hand-written TAL under whatever
+; lib/memory/alloc-growing.chiral the blob resolved. A raw entry module with three
+; entries, each named as compile-main by tools/test/judge.sh's judge_blob. Each
+; writes one ELF to stdout. The subject's exit status is a bitset below 128.
+(import "lowering/compile-emit")
+(import "ports/stdio")
+
+(def zs-a2 (-> I64 I64 (List I64)) (lam (a b) (cons a (cons b nil))))
+(def zs-a3 (-> I64 I64 I64 (List I64)) (lam (a b c) (cons a (zs-a2 b c))))
+(def zs-a4 (-> I64 I64 I64 I64 (List I64)) (lam (a b c d) (cons a (zs-a3 b c d))))
+
+; zs-scan(cell, i, end, acc) -> acc OR'd with bytes [i, end) of cell
+(def zs-scan TIFn (ti-fn "zs-scan" 4 10
+  (t-seq (ti-prim 4 (op-lti) 1 2)
+    (ti-tcase 4 false
+      (cons (pair (pair 0 nil)
+        (t-seq (ti-bget 5 0 1) (t-seq (ti-prim 6 (op-bor) 3 5) (t-seq (ti-const 7 1) (t-seq (ti-prim 8 (op-add) 1 7)
+        (t-seq (ti-call 9 "zs-scan" (zs-a4 0 8 2 6)) (ti-ret 9)))))))
+      (cons (pair (pair 1 nil) (ti-ret 3)) nil)) none))))
+
+; zs-dirty(cell, i, end) -> cell, bytes [i, end) written 0xA5
+(def zs-dirty TIFn (ti-fn "zs-dirty" 3 8
+  (t-seq (ti-prim 3 (op-lti) 1 2)
+    (ti-tcase 3 false
+      (cons (pair (pair 0 nil)
+        (t-seq (ti-const 4 165) (t-seq (ti-bput 0 1 4) (t-seq (ti-const 5 1) (t-seq (ti-prim 6 (op-add) 1 5)
+        (t-seq (ti-call 7 "zs-dirty" (zs-a3 0 6 2)) (ti-ret 7)))))))
+      (cons (pair (pair 1 nil) (ti-ret 0)) nil)) none))))
+
+; zs-nz(v, bit) -> 0 when v is 0, else bit
+(def zs-nz TIFn (ti-fn "zs-nz" 2 5
+  (t-seq (ti-const 2 0) (t-seq (ti-prim 3 (op-eqi) 0 2)
+    (ti-tcase 3 false
+      (cons (pair (pair 0 nil) (ti-ret 2))
+      (cons (pair (pair 1 nil) (ti-ret 1)) nil)) none)))))
+
+; zs-many(k, one) -> the last of k fresh 4,096-byte cells
+(def zs-many TIFn (ti-fn "zs-many" 2 8
+  (t-seq (ti-const 2 4096) (t-seq (ti-bnew 3 2) (t-seq (ti-const 4 1) (t-seq (ti-prim 5 (op-lei) 0 4)
+    (ti-tcase 5 false
+      (cons (pair (pair 0 nil) (ti-ret 3))
+      (cons (pair (pair 1 nil) (t-seq (ti-prim 6 (op-sub) 0 4) (t-seq (ti-call 7 "zs-many" (zs-a2 6 1)) (ti-ret 7)))) nil)) none)))))))
+
+; Z1 bit 1, Z2 bit 2, Z3 bit 4, Z7 bit 64, then k. r1 holds 1, r6 r13 r25 r56 the bits.
+(def zs-inside (-> TCode TCode) (lam (k)
+  (t-seq (ti-const 1 1)
+  ; Z1: a 4,096-byte cell, every byte
+  (t-seq (ti-const 40 4096) (t-seq (ti-bnew 3 40) (t-seq (ti-const 2 0) (t-seq (ti-call 4 "zs-scan" (zs-a4 3 2 40 2))
+  (t-seq (ti-call 6 "zs-nz" (zs-a2 4 1))
+  ; Z2: bytes 1 to 7 of a 1-byte cell whose byte 0 holds 255
+  (t-seq (ti-const 7 1) (t-seq (ti-bnew 8 7) (t-seq (ti-const 9 255) (t-seq (ti-bput 8 2 9) (t-seq (ti-const 10 8)
+  (t-seq (ti-call 11 "zs-scan" (zs-a4 8 7 10 2)) (t-seq (ti-const 12 2) (t-seq (ti-call 13 "zs-nz" (zs-a2 11 12))
+  ; Z3: a 64-byte cell after a 64-byte cell written 0xA5
+  (t-seq (ti-const 19 64) (t-seq (ti-bnew 20 19) (t-seq (ti-call 21 "zs-dirty" (zs-a3 20 2 19))
+  (t-seq (ti-bnew 22 19) (t-seq (ti-call 23 "zs-scan" (zs-a4 22 2 19 2)) (t-seq (ti-const 24 4) (t-seq (ti-call 25 "zs-nz" (zs-a2 23 24))
+  ; Z7: Z2's reads, the cell allocated after a 64-byte cell written 0xA5
+  (t-seq (ti-bnew 51 19) (t-seq (ti-call 52 "zs-dirty" (zs-a3 51 2 19))
+  (t-seq (ti-bnew 53 7) (t-seq (ti-bput 53 2 9) (t-seq (ti-call 54 "zs-scan" (zs-a4 53 7 10 2)) (t-seq (ti-const 55 64) (t-seq (ti-call 56 "zs-nz" (zs-a2 54 55))
+  k))))))))))))))))))))))))))))))
+
+; Z4 bit 8, Z5 bit 16, Z6 bit 32, then k. r45 r18 r50 hold the bits.
+(def zs-growth (-> TCode TCode) (lam (k)
+  ; Z4: the last of 80 cells of 4,096 bytes, past the commit, the doubling arm
+  (t-seq (ti-const 41 80) (t-seq (ti-call 42 "zs-many" (zs-a2 41 1)) (t-seq (ti-call 43 "zs-scan" (zs-a4 42 2 40 2))
+  (t-seq (ti-const 44 8) (t-seq (ti-call 45 "zs-nz" (zs-a2 43 44))
+  ; Z5: a 4 MiB cell, the need arm
+  (t-seq (ti-const 14 4194304) (t-seq (ti-bnew 15 14) (t-seq (ti-call 16 "zs-scan" (zs-a4 15 2 14 2))
+  (t-seq (ti-const 17 16) (t-seq (ti-call 18 "zs-nz" (zs-a2 16 17))
+  ; Z6: an 8 MiB cell, the growth from the end the need arm published
+  (t-seq (ti-const 46 8388608) (t-seq (ti-bnew 47 46) (t-seq (ti-call 48 "zs-scan" (zs-a4 47 2 46 2))
+  (t-seq (ti-const 49 32) (t-seq (ti-call 50 "zs-nz" (zs-a2 48 49))
+  k)))))))))))))))))
+
+(def zs-bits-inside TCode
+  (t-seq (ti-prim 26 (op-bor) 6 13) (t-seq (ti-prim 27 (op-bor) 26 25) (t-seq (ti-prim 28 (op-bor) 27 56) (ti-ret 28)))))
+(def zs-bits-full TCode
+  (t-seq (ti-prim 26 (op-bor) 6 13) (t-seq (ti-prim 27 (op-bor) 26 25) (t-seq (ti-prim 28 (op-bor) 27 56)
+  (t-seq (ti-prim 29 (op-bor) 28 45) (t-seq (ti-prim 30 (op-bor) 29 18) (t-seq (ti-prim 31 (op-bor) 30 50) (ti-ret 31))))))))
+
+(def zs-entry-full TIFn (ti-fn "zs-entry" 1 60 (zs-inside (zs-growth zs-bits-full))))
+(def zs-entry-inside TIFn (ti-fn "zs-entry" 1 60 (zs-inside zs-bits-inside)))
+
+; the consumer cells: bit 1 nb-sa-un-pack's high family byte and trailing NUL, bit 2
+; bytes 5 and 13 of nb-pollfd-fill, bit 4 bytes 5, 13 and 21 of nb-pollfd3-fill
+(def zs-entry-cons TIFn (ti-fn "zs-entry" 1 40
+  (t-seq (ti-const 1 1) (t-seq (ti-bnew 2 1) (t-seq (ti-const 3 97) (t-seq (ti-const 4 0) (t-seq (ti-bput 2 4 3)
+  (t-seq (ti-call 5 "nb-sa-un-pack" (cons 2 nil))
+  (t-seq (ti-bget 6 5 1) (t-seq (ti-const 7 3) (t-seq (ti-bget 8 5 7) (t-seq (ti-prim 9 (op-bor) 6 8)
+  (t-seq (ti-call 10 "nb-pollfd-fill" (zs-a2 4 4))
+  (t-seq (ti-const 11 5) (t-seq (ti-bget 12 10 11) (t-seq (ti-const 13 13) (t-seq (ti-bget 14 10 13) (t-seq (ti-prim 15 (op-bor) 12 14)
+  (t-seq (ti-call 16 "nb-pollfd3-fill" (zs-a3 4 4 4))
+  (t-seq (ti-bget 17 16 11) (t-seq (ti-bget 18 16 13) (t-seq (ti-const 19 21) (t-seq (ti-bget 20 16 19) (t-seq (ti-prim 21 (op-bor) 17 18) (t-seq (ti-prim 22 (op-bor) 21 20)
+  (t-seq (ti-call 23 "zs-nz" (zs-a2 9 1)) (t-seq (ti-const 24 2) (t-seq (ti-call 25 "zs-nz" (zs-a2 15 24)) (t-seq (ti-const 26 4) (t-seq (ti-call 27 "zs-nz" (zs-a2 22 26))
+  (t-seq (ti-prim 28 (op-bor) 23 25) (t-seq (ti-prim 29 (op-bor) 28 27) (ti-ret 29)))))))))))))))))))))))))))))))))
+
+(def zs-off (-> (Maybe I64) I64) (lam (m) (case m ((some v) v) (none 0))))
+(def zs-elf (=> (List TIFn) I64)
+  (lam (fns)
+    (case (emit (app-tfn fns (app-tfn native-lib link-lib)) nil)
+      ((pair code offs)
+        (do (put (bytes->str (assemble-elf code (zs-off (offs-lookup offs "zs-entry")) (zs-off (offs-lookup offs "heapptr"))
+              (zs-off (offs-lookup offs "heapbase")) (zs-off (offs-lookup offs "heapend")) (zs-off (offs-lookup offs "heapreserve"))))) 0)))))
+
+(def zs-helpers (List TIFn) (cons zs-scan (cons zs-dirty (cons zs-nz (cons zs-many nil)))))
+(def zero-subject-full (=> I64 I64) (lam (n) (zs-elf (cons zs-entry-full zs-helpers))))
+(def zero-subject-inside (=> I64 I64) (lam (n) (zs-elf (cons zs-entry-inside zs-helpers))))
+(def zero-subject-cons (=> I64 I64) (lam (n) (zs-elf (cons zs-entry-cons (cons zs-nz nil)))))

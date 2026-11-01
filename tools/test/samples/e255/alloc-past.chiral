@@ -1,0 +1,23 @@
+; M-PAST: the fill, past the first 256 KiB only. Reddens the growth rows and nothing inside the commit.
+(import "memory/alloc")
+(import "lowering/mach/mach")
+(import "lowering/x64/mach")
+(import "prelude/list")
+(def zm-app (-> (List Asm) (List Asm) (List Asm)) (lam (a b) (case a (nil b) ((cons h t) (cons h (zm-app t b))))))
+(def zm-fill (List Asm)
+  (cons (a-bytes (b1 87))                                       ; push rdi
+  (cons (a-rel 7 e-ldrdi "heapbase")                            ; rdi = *heapbase
+  (cons (a-bytes (bcat (bc3 (b1 72) (b1 129) (b1 199)) (b4 262144))) ; add rdi, 0x40000
+  (cons (a-bytes (bc3 (b1 72) (b1 57) (b1 248)))                ; cmp rax, rdi
+  (cons (a-bytes (b1 95))                                       ; pop rdi
+  (cons (a-bytes (bcat (b1 114) (b1 17)))                       ; jb +17, over the fill
+  (cons (a-bytes (bc3 (b1 87) (b1 81) (b1 80)))                 ; push rdi; push rcx; push rax
+  (cons (a-bytes (bcat (bc3 (b1 72) (b1 141) (b1 120)) (b1 8))) ; lea rdi, [rax+8]
+  (cons (a-bytes (bc3 (b1 72) (b1 41) (b1 249)))                ; sub rcx, rdi
+  (cons (a-bytes (bcat (bcat (b1 176) (b1 165)) (bcat (b1 243) (b1 170)))) ; mov al, 0xA5; rep stosb
+  (cons (a-bytes (bc3 (b1 88) (b1 89) (b1 95)))                 ; pop rax; pop rcx; pop rdi
+  (the (List Asm) nil)))))))))))))
+(def zm-bytes (-> Mach (-> I64 I64 (List Asm)))
+  (lam (m) (lam (dst len) (zm-app ((mach-gbnw m) dst len) zm-fill))))
+(def alloc-growing Alloc
+  (alloc mach-galo zm-bytes (lam (m slot) (the (List Asm) nil)) (lam (m slot) (the (List Asm) nil)) (lam (m src) (the (List Asm) nil))))

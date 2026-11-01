@@ -1,0 +1,206 @@
+; gate-zero-contract.chiral -- E255's native judge
+; (docs/elements/specs/E255-zero-contract-pinned-SPEC.md §3 step 1, §4). A raw
+; entry module (records/author-calls.md:698), its entry
+; `gate-zero-contract-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/zero-contract.sh, which hands
+; it its inputs on stdin as lines:
+;
+;   full <elf>           zero-subject-full over lib/
+;   cons <elf>           zero-subject-cons over lib/
+;   fixed-inside <elf>   zero-subject-inside under the alloc-fixed overlay
+;   fixed-full <elf>     zero-subject-full under the alloc-fixed overlay
+;   mut <label> <base-src> <mut-src> <first-elf> <second-elf>   one per mutant
+;
+; The rows, 20. A subject's rows are the bits of its one exit status.
+;
+;   Z1 to Z7  a bit of `full`, want 0, rank 3
+;   C1 to C3  a bit of `cons`, want 0, rank 3
+;   F1        `fixed-inside` reads ran, exit 0, rank 3
+;   F2        `fixed-full` reads killed by signal 4, the ud2 of x-trap, rank 3
+;   M0        the seven labels arrive in the table's order, rank 3
+;   M-FILL M-PAST M-REWIND M-REWIND-ZERO M-UNROUND M-FIXED-FILL M-FIXED-GROW
+;             each a source pair, then a pair of subjects, its text pinned
+;
+; RANK 4, LABELLED: the mutant rows' pins were read from this gate's own run on
+; the promoted compiler. They are a regression net, and say nothing a first
+; reading could not have got wrong.
+;
+; A failing Z or C row prints the whole status. 1 and 2 are also nb-arena-fail's
+; statuses (lib/lowering/tal/sys.chiral:139, :151), so a failed growth reads as
+; the bit of Z1 or Z2. M-UNROUND's pin reads [Z2] for that reason: its exit 2 is
+; the allocation of Z6 dying, by §2 of the SPEC. A status at or above the
+; subject's top fails every row of it, since no bit names it and a read of the
+; named bits alone would pass.
+;
+; The base rows and a mutant's bracketed red set read one table of label and
+; bit, so a mutant's set is what the base rows would print on it.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gz-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gz-get key r)))))))
+(def gz-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gz-all key r)))
+          (false (gz-all key r)))))))
+(def gz-nth (-> I64 (List Str) Str)
+  (lam (k ls) (case ls (nil "") ((cons h t) (case (=i k 0) (true h) (false (gz-nth (- k 1) t)))))))
+(def gz-read (=> Str Bytes) (lam (p) (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))
+
+(def gz-deadline Deadline (dl-ms 60000))
+(def gz-run (=> Str GjRunR) (lam (p) (gj-run p gz-deadline gr-none)))
+
+; ---- provenance ------------------------------------------------------------
+
+(def gz-law ExProv (pv-meaning "a byte nobody wrote reads zero, lib/lowering/x64/mach.chiral:649-655"))
+(def gz-trap ExProv (pv-meaning "alloc-fixed never grows and traps, x-trap at lib/lowering/x64/mach.chiral:461"))
+(def gz-table ExProv (pv-meaning "the seven mutants of the SPEC's table, §3 step 1"))
+(def gz-pinned ExProv (pv-derived "pinned from this gate's run on the promoted compiler, a regression net"))
+
+; ---- the table -------------------------------------------------------------
+
+(data GzRow () (gz-row (id Str) (what Str) (bit I64)))
+
+(def gz-zrows (List GzRow)
+  (cons (gz-row "Z1" "inside the commit: a 4,096-byte cell, every byte" 1)
+  (cons (gz-row "Z2" "padding: bytes 1 to 7 of a 1-byte cell" 2)
+  (cons (gz-row "Z3" "a 64-byte cell after a dirtied neighbour" 4)
+  (cons (gz-row "Z4" "the doubling arm: the last of 80 cells of 4,096 bytes" 8)
+  (cons (gz-row "Z5" "the need arm: a 4 MiB cell" 16)
+  (cons (gz-row "Z6" "the growth after it: an 8 MiB cell" 32)
+  (cons (gz-row "Z7" "padding over used bytes" 64) nil))))))))
+(def gz-crows (List GzRow)
+  (cons (gz-row "C1" "nb-sa-un-pack: the high family byte and the trailing NUL" 1)
+  (cons (gz-row "C2" "nb-pollfd-fill: bytes 5 and 13" 2)
+  (cons (gz-row "C3" "nb-pollfd3-fill: bytes 5, 13 and 21" 4) nil))))
+
+; the first status no bit of the table names
+(declare gz-sum (-> (List GzRow) I64))
+(def gz-sum
+  (lam (rows)
+    (case rows
+      (nil 0)
+      ((cons w t) (case w ((gz-row i s bit) (+ bit (gz-sum t))))))))
+(def gz-top (-> (List GzRow) I64) (lam (rows) (+ (gz-sum rows) 1)))
+
+(def gz-bit-of (-> I64 I64 I64) (lam (code bit) (% (/ code bit) 2)))
+
+; ---- the base rows ---------------------------------------------------------
+
+(def gz-bit (=> GjCount GzRow GjRunR I64 GjCount)
+  (lam (c w r top)
+    (case w
+      ((gz-row i s bit)
+        (let (label (str-cat i (str-cat " " s)))
+          (case r
+            ((gj-ran x o e)
+              (case x
+                ((ob-exit code)
+                  (case (<i code top)
+                    (false (gj-fail c label (str-cat "no bit names " (obs-show x))))
+                    (true
+                      (let (b (gz-bit-of code bit))
+                        (case (=i b 0)
+                          (true (gj-row c label (ex (obk-given i) (ob-int 0) gz-law) (ob-int b)))
+                          (false (gj-fail c label (str-cat "bit set, " (obs-show x)))))))))
+                (_ (gj-fail c label (gj-run-show r)))))
+            (_ (gj-fail c label (gj-run-show r)))))))))
+(declare gz-bits (=> GjCount (List GzRow) GjRunR I64 GjCount))
+(def gz-bits
+  (lam (c rows r top)
+    (case rows
+      (nil c)
+      ((cons w t) (gz-bits (gz-bit c w r top) t r top)))))
+
+; a row over a whole text, its failure printing both sides
+(def gz-text (=> GjCount Str Str ExProv Str Str GjCount)
+  (lam (c ok-label id src want got)
+    (case (str-eq got want)
+      (true (gj-row c ok-label (ex (obk-given id) (ob-bytes (str->bytes want)) src) (ob-bytes (str->bytes got))))
+      (false (gj-fail c id (str-cat "got " (str-cat got (str-cat ", want " want))))))))
+
+(def gz-exit (-> I64 Str) (lam (n) (str-cat "ran, " (obs-show (ob-exit n)))))
+
+; ---- the mutants -----------------------------------------------------------
+
+(declare gz-reds (-> (List GzRow) I64 Str))
+(def gz-reds
+  (lam (rows code)
+    (case rows
+      (nil "")
+      ((cons w r)
+        (case w
+          ((gz-row i s bit)
+            (case (=i (gz-bit-of code bit) 0)
+              (true (gz-reds r code))
+              (false (let (t (gz-reds r code)) (case (=i (str-len t) 0) (true i) (false (str-cat i (str-cat " " t)))))))))))))
+(def gz-read-set (-> (List GzRow) GjRunR Str)
+  (lam (rows r)
+    (case r
+      ((gj-ran x o e)
+        (case x
+          ((ob-exit code) (str-cat (obs-show x) (str-cat " [" (str-cat (gz-reds rows code) "]"))))
+          (_ (gj-run-show r))))
+      (_ (gj-run-show r)))))
+(def gz-pin (-> Str Str)
+  (lam (m)
+    (case (str-eq m "M-FILL") (true "exit 127 [Z1 Z2 Z3 Z4 Z5 Z6 Z7]; exit 7 [C1 C2 C3]") (false
+    (case (str-eq m "M-PAST") (true "exit 56 [Z4 Z5 Z6]; exit 0 []") (false
+    (case (str-eq m "M-REWIND") (true "exit 76 [Z3 Z4 Z7]; exit 0 []") (false
+    (case (str-eq m "M-REWIND-ZERO") (true "exit 64 [Z7]; exit 0 []") (false
+    (case (str-eq m "M-UNROUND") (true "exit 2 [Z2]; exit 0 []") (false
+    (case (str-eq m "M-FIXED-FILL") (true "ran, exit 71; killed by signal 4") (false
+    (case (str-eq m "M-FIXED-GROW") (true "ran, exit 0; ran, exit 0") (false "unpinned"))))))))))))))))
+(def gz-fixed? (-> Str Bool) (lam (m) (str-starts-with "M-FIXED" m)))
+(def gz-mut (=> GjCount Str GjCount)
+  (lam (c m)
+    (let (w (str-split " " m))
+      (let (l (gz-nth 0 w))
+        (let (base (gz-read (gz-nth 1 w)))
+          (let (mut (gz-read (gz-nth 2 w)))
+            (case (or (or (=i (blen base) 0) (=i (blen mut) 0)) (bytes=? base mut))
+              (true (gj-fail c l "the mutant source is empty or equal to the base"))
+              (false
+                (let (ra (gz-run (gz-nth 3 w)))
+                  (let (rb (gz-run (gz-nth 4 w)))
+                    (let (got (case (gz-fixed? l)
+                                (true (str-cat (gj-run-show ra) (str-cat "; " (gj-run-show rb))))
+                                (false (str-cat (gz-read-set gz-zrows ra) (str-cat "; " (gz-read-set gz-crows rb))))))
+                      (gz-text c (str-cat l (str-cat ": RUN, killed, " got)) l gz-pinned (gz-pin l) got))))))))))))
+(declare gz-muts (=> GjCount (List Str) GjCount))
+(def gz-muts (lam (c ms) (case ms (nil c) ((cons m r) (gz-muts (gz-mut c m) r)))))
+(declare gz-labels (-> (List Str) Str))
+(def gz-labels (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gz-nth 0 (str-split " " m)) (str-cat " " (gz-labels r)))))))
+
+; ---- entry -----------------------------------------------------------------
+
+(def gate-zero-contract-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (rf (gz-run (gz-get "full" ls)))
+        (let (rc (gz-run (gz-get "cons" ls)))
+          (let (c0 (gz-bits gj-zero gz-zrows rf (gz-top gz-zrows)))
+          (let (c1 (gz-bits c0 gz-crows rc (gz-top gz-crows)))
+          (let (c2 (gz-text c1 "F1 alloc-fixed holds Z1, Z2, Z3 and Z7" "F1" gz-law (gz-exit 0) (gj-run-show (gz-run (gz-get "fixed-inside" ls)))))
+          (let (c3 (gz-text c2 "F2 alloc-fixed traps at the first growth row" "F2" gz-trap "killed by signal 4" (gj-run-show (gz-run (gz-get "fixed-full" ls)))))
+          (let (ms (gz-all "mut" ls))
+            (let (c4 (gz-text c3 "M0 the seven mutants are handed in, in the table's order" "M0" gz-table "M-FILL M-PAST M-REWIND M-REWIND-ZERO M-UNROUND M-FIXED-FILL M-FIXED-GROW " (gz-labels ms)))
+              (gj-tally "zero-contract" (gz-muts c4 ms)))))))))))))

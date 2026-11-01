@@ -1,0 +1,30 @@
+; M-REWIND-ZERO: M-REWIND, then zero the cell's len bytes and leave its padding. Z7 alone convicts.
+(import "memory/alloc")
+(import "lowering/mach/mach")
+(import "lowering/x64/mach")
+(import "prelude/list")
+(def zm-app (-> (List Asm) (List Asm) (List Asm)) (lam (a b) (case a (nil b) ((cons h t) (cons h (zm-app t b))))))
+(def zm-rewind (-> I64 (List Asm))
+  (lam (len)
+    (cons (a-bytes (b1 87))                                     ; push rdi
+    (cons (a-rel 7 e-ldheap "heapptr")                          ; rax = *heapptr
+    (cons (a-rel 7 e-ldrdi "heapbase")                          ; rdi = *heapbase
+    (cons (a-bytes (bc3 (x-load-rcx len) x-add-rcx-15 x-and-rcx-align)) ; rcx = the cell's size
+    (cons (a-bytes (bc3 (b1 72) (b1 41) (b1 200)))              ; sub rax, rcx
+    (cons (a-bytes (bc3 (b1 72) (b1 137) (b1 193)))             ; mov rcx, rax
+    (cons (a-bytes (bc3 (b1 72) (b1 57) (b1 249)))              ; cmp rcx, rdi
+    (cons (a-bytes (bcat (b1 114) (b1 7)))                      ; jb +7, over the store
+    (cons (a-rel 7 e-stheap "heapptr")                          ; *heapptr = rcx
+    (cons (a-bytes (b1 95))                                     ; pop rdi
+    (the (List Asm) nil)))))))))))))
+(def zm-zero (List Asm)
+  (cons (a-bytes (bc3 (b1 87) (b1 81) (b1 80)))                 ; push rdi; push rcx; push rax
+  (cons (a-bytes (bcat (bc3 (b1 72) (b1 141) (b1 120)) (b1 8))) ; lea rdi, [rax+8]
+  (cons (a-bytes (bc3 (b1 72) (b1 139) (b1 8)))                 ; mov rcx, [rax], the length word
+  (cons (a-bytes (bcat (bcat (b1 49) (b1 192)) (bcat (b1 243) (b1 170)))) ; xor eax, eax; rep stosb
+  (cons (a-bytes (bc3 (b1 88) (b1 89) (b1 95)))                 ; pop rax; pop rcx; pop rdi
+  (the (List Asm) nil)))))))
+(def zm-bytes (-> Mach (-> I64 I64 (List Asm)))
+  (lam (m) (lam (dst len) (zm-app (zm-rewind len) (zm-app ((mach-gbnw m) dst len) zm-zero)))))
+(def alloc-growing Alloc
+  (alloc mach-galo zm-bytes (lam (m slot) (the (List Asm) nil)) (lam (m slot) (the (List Asm) nil)) (lam (m src) (the (List Asm) nil))))
