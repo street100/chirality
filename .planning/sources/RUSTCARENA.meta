@@ -1,0 +1,7 @@
+id: RUSTCARENA
+url: https://raw.githubusercontent.com/rust-lang/rust/master/compiler/rustc_arena/src/lib.rs
+origin: raw
+pinned: 2026-11-01
+sha256: 532e4d16028452e923135d831c0adabb656f40e5be2e22d0eaa6f1528ecb5727
+lines: 751
+bytes: 27910

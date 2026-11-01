@@ -1,0 +1,7 @@
+id: ZIGALLOC
+url: https://raw.githubusercontent.com/ziglang/zig/0.14.1/lib/std/mem/Allocator.zig
+origin: raw
+pinned: 2026-11-01
+sha256: 2abc46d48236f1914c5cb9f1a8d526210c1159613bdf19bb57dda054c4f408b5
+lines: 434
+bytes: 17506

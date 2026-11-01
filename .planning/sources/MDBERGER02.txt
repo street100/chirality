@@ -1,0 +1,1413 @@
+                        Reconsidering Custom Memory Allocation
+
+                    Emery D. Berger                                  Benjamin G. Zorn                           Kathryn S. McKinley
+                Dept. of Computer Science                               Microsoft Research                     Dept. of Computer Sciences
+                University of Massachusetts                             One Microsoft Way                    The University of Texas at Austin
+                   Amherst, MA 01002                                   Redmond, WA 98052                            Austin, TX 78712
+                 emery@cs.umass.edu                                 zorn@microsoft.com                        mckinley@cs.utexas.edu
+
+
+
+ABSTRACT                                                                                 cators aim to take advantage of application-specific allocation pat-
+Programmers hoping to achieve performance improvements often                             terns to manage memory more efficiently than a general-purpose
+use custom memory allocators. This in-depth study examines eight                         memory allocator. For instance, 197.parser (from the SPECint2000
+applications that use custom allocators. Surprisingly, for six of                        benchmark suite) runs over 60% faster with its custom allocator
+these applications, a state-of-the-art general-purpose allocator (the                    than with the Windows XP allocator [4]. Numerous books and ar-
+Lea allocator) performs as well as or better than the custom allo-                       ticles recommend custom allocators as an optimization technique
+cators. The two exceptions use regions, which deliver higher per-                        [7, 25, 26]. The use of custom memory allocators is widespread,
+formance (improvements of up to 44%). Regions also reduce pro-                           including the Apache web server [1], the GCC compiler [13], three
+grammer burden and eliminate a source of memory leaks. How-                              of the SPECint2000 benchmarks [34], and the C++ Standard Tem-
+ever, we show that the inability of programmers to free individual                       plate Library [11, 32], all of which we examine here. The C++
+objects within regions can lead to a substantial increase in memory                      language itself provides language constructs that directly support
+consumption. Worse, this limitation precludes the use of regions                         custom memory allocation (by overloading operator new and
+for common programming idioms, reducing their usefulness.                                delete) [10].
+   We present a generalization of general-purpose and region-based                          The key contributions of this work are the following. We per-
+allocators that we call reaps. Reaps are a combination of regions                        form a comprehensive evaluation of custom allocation. We survey
+and heaps, providing a full range of region semantics with the ad-                       a variety of applications that use a wide range of custom alloca-
+dition of individual object deletion. We show that our implemen-                         tors. We compare their performance and memory consumption to
+tation of reaps provides high performance, outperforming other al-                       general-purpose allocators. We were surprised to find that, contrary
+locators with region-like semantics. We then use a case study to                         to conventional wisdom, custom allocation generally does not im-
+demonstrate the space advantages and software engineering ben-                           prove performance, and in one case, actually leads to a performance
+efits of reaps in practice. Our results indicate that programmers                        degradation. A state-of-the-art general-purpose allocator (the Lea
+needing fast regions should use reaps, and that most programmers                         allocator [23]) yields performance equivalent to custom memory al-
+considering custom allocators should instead use the Lea allocator.                      locators for six of our eight benchmarks. These results suggest that
+                                                                                         most programmers seeking faster memory allocation should use the
+Categories and Subject Descriptors                                                       Lea allocator rather than writing their own custom allocator.
+D.3.3 [Programming Languages]: Dynamic storage management                                   The custom allocators that do provide higher performance both
+                                                                                         use regions. Regions provide high-performance but force the pro-
+General Terms
+                                                                                         grammer to retain all memory associated with a region until the last
+Algorithms, Experimentation, Performance, Reliability                                    object in the region dies [14, 15, 17, 19, 30, 39]. We show that the
+1. Introduction                                                                          performance gains of regions (up to 44%) can come at the expense
+Programmers seeking to improve performance often incorporate                             of excessive memory retention (up to 230%). More importantly,
+custom memory allocators into their applications. Custom allo-                           the inability to free individual objects within regions greatly com-
+                                                                                         plicates the programming of server applications like Apache which
+  This work is supported by NSF ITR grant CCR-0085792 and Darpa grant                    rely on regions to avoid resource leaks. Many programs cannot use
+F33615-01-C-1892. This work was done while Emery Berger was a re-                        regions because of their memory allocation patterns. If programs
+search intern at Microsoft Research and a doctoral student at the University             with intensive memory reuse, producer-consumer allocation pat-
+of Texas. Emery Berger was also supported by a Microsoft Research Fel-
+lowship. Any opinions, findings and conclusions or recommendations ex-
+                                                                                         terns, or dynamic arrays were to use regions, they could consume
+pressed in this material are the authors’ and do not necessarily reflect those           very large or even unbounded amounts of memory.
+of the sponsors.                                                                            We present a generalization of regions and heaps we call reaps.
+                                                                                         Our implementation of reaps provides the performance and seman-
+                                                                                         tics of regions while allowing programmers to delete individual ob-
+                                                                                         jects. We show that reaps nearly match the speed of regions when
+Permission to make digital or hard copies of all or part of this work for                used in the same way, and provide additional semantics and gener-
+personal or classroom use is granted without fee provided that copies are                ality. Reaps provide a reusable library solution for region allocation
+not made or distributed for profit or commercial advantage and that copies               with competitive performance, the potential for reduced memory
+bear this notice and the full citation on the first page. To copy otherwise, to          consumption, and greater memory management flexibility than re-
+republish, to post on servers or to redistribute to lists, requires prior specific
+permission and/or a fee.
+                                                                                         gions. We demonstrate individual object deletion using reaps with
+OOPSLA’02, November 4-8, 2002, Seattle, Washington, USA.                                 a case study in which we add a new module to Apache. The orig-
+Copyright 2002 ACM 1-58113-417-1/02/0011 ..$5.00
+
+
+                                                                                     1
+inal version of this program uses malloc/free. We show that                   by performing periodic object reachability scanning in the context
+by modifying only a few lines to use the reap interface, we can get           of Java, a garbage-collected language [33].
+region semantics with individual object deletion and thus reduce                 The literature on general-purpose memory allocators is extensive
+memory consumption significantly.                                             (see Wilson’s survey for a comprehensive description [43]). Here
+   The remainder of this paper is organized as follows. We discuss            we describe the Windows XP and Lea allocators [23, 28], which we
+related work in Section 2. We describe our benchmarks in Sec-                 use in this study because of their widespread use (the Lea allocator
+tion 3. In Section 4, we analyze the structure of custom memory               forms the basis of the Linux memory allocator [16]). The Windows
+allocators used by our benchmark applications and explain why re-             allocator is a best-fit allocator with 127 exact-size quicklists (one
+gions do not provide sufficient support for many applications, in             linked list of freed objects for each multiple of 8 bytes), which
+particular server applications like Apache. In Section 5, we de-              optimize for the case when many requests are for small same-sized
+scribe reaps and present our implementation in detail. We describe            objects. Objects larger than 1024 bytes are obtained from a sorted
+our experimental infrastructure and methodology in Section 6. In              linked list, sacrificing speed for a good fit. The Lea allocator is
+Section 7, we present experimental results, including a comparison            an approximate best-fit allocator with different behavior based on
+to previous allocators with region-like semantics, and present our            object size. Small objects (less than 64 bytes) are allocated using
+case study. We discuss our results in Section 8, explaining why we            exact-size quicklists. Requests for a medium-sized object (less than
+believe programmers used custom memory allocators despite the                 128K) and certain other events trigger the Lea allocator to coalesce
+fact that these do not provide the performance they promise, and              the objects in these quicklists (combining adjacent free objects) in
+we conclude in Section 9.                                                     the hope that this reclaimed space can be reused for the medium-
+2. Related Work                                                               sized object. For medium-sized objects, the Lea allocator performs
+                                                                              immediate coalescing and splitting (breaking objects into smaller
+Numerous articles and books have appeared in the trade press pre-
+                                                                              ones) and approximates best-fit. Large objects are allocated and
+senting custom memory allocators as an optimization technique.
+                                                                              freed using mmap. The Lea allocator is the best overall allocator
+Bulka and Mayhew devote two entire chapters to the development
+                                                                              (in terms of the combination of speed and memory usage) of which
+of a number of custom memory allocators [7]. Meyers describes in
+                                                                              we are aware [22].
+detail the use of a freelist-based per-class custom allocator in “Ef-
+                                                                                 In addition to the standard malloc/free interface, Windows
+fective C++” [24] and returns to the topic of custom allocators in
+                                                                              also provides a Windows-specific memory allocation interface that
+the sequel [25]. Milewski also discusses per-class allocators as an
+                                                                              we refer to as Windows Heaps (all function calls begin with Heap).
+optimization technique [26]. Hanson devotes a chapter to an im-
+                                                                              The Windows Heaps interface is exceptionally rich, including mul-
+plementation of regions (“arenas”), citing both the speed and soft-
+                                                                              tiple heaps and some region semantics (but not nested regions)
+ware engineering benefits of regions as motivation [20]. Ellis and
+                                                                              along with individual object deletion [28]. Vmalloc, a memory al-
+Stroustrup describe the syntactic facilities that allow overloading
+                                                                              location infrastructure, also provides (non-nested) regions that per-
+operator new, simplifying the use of custom allocators in C++
+                                                                              mit individual object deletion [41]. We show in Section 7.3 that
+[10], and Stroustrup describes per-class allocators that use these fa-
+                                                                              neither of these implementations match the performance of regions
+cilities [37]. In all but Hanson’s work, the authors present custom
+                                                                              or reaps, and reaps capture the same semantics.
+memory allocation as a widely effective optimization, while our
+                                                                                 The only previous work evaluating the impact of custom memory
+results suggest that only regions yield performance improvements.
+                                                                              allocators is by Zorn (one of the authors). Zorn compared custom
+We present a generalization of custom allocators (reaps) and show
+                                                                              (“domain-specific”) allocators to general-purpose memory alloca-
+that reaps capture the high performance of region allocators.
+                                                                              tors [44]. He analyzed the performance of four benchmarks (cfrac,
+   Region allocation, variously known as arenas, groups, and zones
+                                                                              gawk, Ghostscript, and Perl) and found that the applications’ cus-
+[19, 30] has recently attracted attention as an alternative to garbage
+                                                                              tom allocators only slightly improved performance (from 2% to
+collection. Following the definitions in the literature, programmers
+                                                                              7%) except for Ghostscript, whose custom allocator was outper-
+allocate objects within a region and can delete all objects in a region
+                                                                              formed by most of the general-purpose allocators he tested. Zorn
+at once but cannot delete individual objects [14, 15, 17, 19, 30, 39].
+                                                                              also found that custom allocators generally had little impact on
+Tofte and Talpin present a system that provides automatic region-
+                                                                              memory consumption. His study differs from ours in a number
+based memory management for ML [39]. Gay and Aiken describe
+                                                                              of ways. Ours is a more comprehensive study of custom alloca-
+safe regions which raise an error when a programmer deletes a re-
+                                                                              tion, including a benchmark suite covering a wide range of custom
+gion containing live objects and introduce the RC language, an ex-
+                                                                              memory allocators, while Zorn’s benchmarks include essentially
+tension to C that further reduces the overhead of safe region man-
+                                                                              only one variety.1 We also address custom allocators whose se-
+agement [14, 15]. While these authors present only the benefits of
+                                                                              mantics differ from those of general-purpose allocators (e.g., re-
+regions, we investigate the hidden memory consumption cost and
+                                                                              gions), while Zorn’s benchmarks use only semantically equivalent
+limitations of regions and present an alternative that avoids these
+                                                                              custom allocators. Our findings therefore differ from Zorn’s, in
+drawbacks and combines individual object deletion with the bene-
+                                                                              that we find that certain custom allocators (especially regions) con-
+fits of regions.
+                                                                              sistently yield performance improvements over existing general-
+   To compute the memory cost of region allocation, we measure
+                                                                              purpose memory allocators, despite the fact that the general-purpose
+the memory consumed using regions and when objects are freed
+                                                                              allocators are much faster now.
+immediately after their last reference. We use binary instrumenta-
+                                                                                 While previous work has either held that custom memory alloca-
+tion to determine when objects are last referenced and post-process
+                                                                              tors are a good idea (articles in the trade press), or a waste of time
+a combined allocation-reference trace to obtain peak memory con-
+                                                                              (Zorn), we find that both are true. Most custom allocators have
+sumption and object drag, the elapsed time between last use and
+                                                                              no impact on performance, but regions in particular have both high
+reclamation of an object. Our definition of drag differs slightly
+                                                                              performance and some software engineering benefits. We show that
+from the original use of the term by Runciman and Rojemo [31]. In
+                                                                              the inability of programmers to delete objects within regions may
+their work, drag is the time between last use and unreachability of
+an object, which in a garbage-collected environment defines avail-            1
+                                                                                These allocators are all variants of what we call per-class allocators in
+ability for reclamation. Shaham, Kolodner and Sagiv measure drag              Section 4.2.
+
+
+                                                                          2
+                             Benchmarks                                           Table 1 except for Apache. To drive Apache, we follow Gay and
+                           custom allocation                                      Aiken and run on the same computer a program that fetches a large
+ 197.parser      English parser [34]                test.in                       number of static web pages. While this test is unrealistic, it serves
+ boxed-sim       Balls-in-box simulator [8]         -n 3 -s 1                     two purposes. First, it isolates performance from the usual network
+ C-Breeze        C-to-C optimizing compiler [18]    espresso.c                    and disk I/O bottlenecks, magnifying the performance impact of
+ 175.vpr         FPGA placement & routing [34]      test placement                custom allocation. Second, using the same benchmark as Gay and
+ 176.gcc         Optimizing C compiler [34]         scilab.i                      Aiken facilitates comparison with their work.
+ apache          Web server [1]                     see Section 3
+ lcc             Retargetable C compiler [12]       scilab.i                      3.1 Emulating Custom Semantics
+ mudlle          MUD compiler/interpreter [14]      time.mud
+                                                                                  Custom memory allocators often support semantics that differ from
+                      general-purpose allocation                                  the C memory allocation interface. In order to replace these custom
+ 164.gzip        GNU zip data compressor [34]       test/input.compressed 2       allocators with malloc and free, we must emulate their seman-
+ 181.mcf         Vehicle scheduler [34]             test-input.in                 tics on top of the standard allocation calls. We wrote and tuned a
+ 186.crafty      Chess program [34]                 test-input.in                 region emulator to provide the full range of region semantics used
+ 252.eon         Ray tracer [34]                    test/chair.control.cook       by our benchmark applications, including nesting and obstacks (see
+ 253.perlbmk     Perl interpreter [34]              perfect.pl b 3                Section 4.2). The region emulator uses the general-purpose alloca-
+ 254.gap         Groups language interpreter [34]   test.in                       tor for each allocated object, but records a pointer for each object
+ 255.vortex      Object-oriented DBM [34]           test/lendian.raw              so that when the application deletes a region, the region emula-
+ 300.twolf       CAD placement & routing [34]       test.net                      tor can call free on each allocated object. We record the pointer
+ espresso        Optimizer for PLAs [35]            test2                         information for allocated objects in an out-of-band dynamic array
+ lindsay         Hypercube simulator [43]           script.mine                   associated with each region, rather than within the allocated ob-
+                                                                                  jects. This method ensures that the last access to any allocated
+Table 1: Benchmarks and inputs. We include the general-                           object is by the client program and not by our region emulator. Us-
+purpose benchmarks for comparison with custom allocation in                       ing this technique means that our region emulator has no impact
+Section 7.3. All programs are written in C except C-Breeze and                    on object drag, the elapsed time between last use and reclamation
+252.eon, which are written in C++.                                                of an object, which we measure in Section 7.3. However, region
+                                                                                  emulation has an impact on space. Every allocated object requires
+                                                                                  4 bytes of memory (for its record in the dynamic array) in addition
+lead to a substantial increase in memory consumption and limits
+                                                                                  to per-object overhead (4–8 bytes). Eliminating this overhead is
+their applicability. We develop a generalized memory allocator that
+                                                                                  an advantage of regions, but the inability to free individual objects
+preserves the high performance of regions while providing greater
+                                                                                  may have a much greater impact on space, which we explore in
+flexibility and a potential reduction in memory consumption.
+                                                                                  Section 6.1.
+   Regions have also been incorporated into Real-Time Java to al-
+low real-time guarantees that cannot be provided by any existing
+                                                                                  4. Custom Allocators
+garbage collector algorithm or implementation [5]. These regions,
+                                                                                  In this section, we explain exactly what we mean by custom mem-
+while somewhat different from traditional region-based allocators
+                                                                                  ory allocators. We discuss the reasons why programmers use them
+in that they are associated with one or more computations [2], suffer
+                                                                                  and survey a wide range of custom memory allocators, describing
+from the same problems as traditional regions. In particular, threads
+                                                                                  briefly what they do and how they work.
+in a producer-consumer relationship cannot use region allocation
+                                                                                     We use the term custom memory allocation in a proscribed way
+without causing unbounded memory consumption. We believe that
+                                                                                  to denote any memory allocation mechanism that differs from general-
+adapting reaps to the setting of Real-Time Java is a fruitful topic
+                                                                                  purpose allocation in at least one of two ways. First, a custom allo-
+for future research.
+                                                                                  cator may provide more than one object for every allocated chunk
+3. Benchmarks                                                                     of memory. Second, it may not immediately return objects to the
+We list the benchmarks we use in this paper in Table 1, including                 system or to the general-purpose allocator. For instance, a custom
+general-purpose allocation benchmarks that we use for comparison                  allocator may obtain large chunks of memory from the general-
+with custom allocation in Section 7.3. Most of our benchmarks                     purpose allocator which it carves up into a number of objects. A
+come from the SPECint2000 benchmark suite [34]. For the custom                    custom allocator might also defer object deallocation, returning ob-
+allocation benchmarks, we include a number of programs used in                    jects to the system long after the object is last used or becomes
+prior work on memory allocation. These programs include those                     unreachable.
+used by Gay and Aiken (Apache, lcc, and mudlle) [14, 15], and                        Our definition of custom memory allocators excludes wrappers
+boxed-sim, used by Chilimbi [8]. We also use the C-Breeze com-                    that perform certain tests (e.g., for null return values) before re-
+piler infrastructure [18]. C-Breeze makes intensive use of the C++                turning objects obtained from the general-purpose memory man-
+Standard Template Library (STL), and most implementations of the                  ager. We also exclude from consideration memory allocators that
+STL use custom allocators, including the one we use in this study                 serve primarily as infrastructures for implementing object layout
+(STLport, officially recommended by IBM) [11, 32].                                optimizations [9, 40].
+   We use the largest inputs available to us for most of the cus-
+tom allocation benchmarks, except for 175.vpr and 197.parser. For                 4.1 Why Programmers Use Custom Allocators
+these and the general-purpose benchmarks from SPEC2000, we                        There are a variety of reasons why programmers use custom mem-
+used the test inputs. The overhead imposed by our binary instru-                  ory allocators. The principal reason cited by programmers and
+mentation made runtimes for the reference inputs and the resul-                   authors of books on programming is runtime performance [7, 20,
+tant trace files intractable. We excluded just one SPEC benchmark,                24, 25, 26, 37]. Because the per-operation cost of most general-
+256.bzip2, because we could not process even its test inputs.                     purpose memory allocators is an order of magnitude higher than
+   We describe all of the inputs we used to drive our benchmarks in               that of custom allocators, programs that make intensive use of the
+
+
+                                                                              3
+                         Time Spent in Memory Operations                                                             Space - Custom Allocator Benchmarks
+                              Memory Operations   Other
+                                                                                                                30                                                91
+                   100                                                                                 5
+
+                    80                                                                                 4
+    % of runtime
+
+
+
+
+                                                                                        Space (MB)
+                    60
+                                                                                                       3
+
+                    40
+                                                                                                       2
+
+                    20
+                                                                                                       1
+                     0
+                                                                                                       0
+
+
+
+
+                                                                         e
+                               m
+
+
+
+
+                                r
+
+
+
+
+                                                              lle
+                                                        c
+                              er
+
+
+
+
+                             ze
+
+
+
+
+                               c
+
+                             he
+                            vp
+
+
+
+
+                                                      lc
+                           gc
+
+
+
+
+                                                                      ag
+                            si
+
+
+
+
+                                                                                                                                         ze
+
+
+
+
+                                                                                                                                                                                   c
+                                                                                                               er
+
+
+
+
+                                                                                                                                                      r
+
+
+
+                                                                                                                                                                  c
+
+
+
+                                                                                                                                                                            he
+
+
+
+
+                                                                                                                                                                                          lle
+                                                                                                                             m
+                           rs
+
+
+
+
+                                                            ud
+                          ee
+
+
+
+
+                                                                                                                                                    vp
+                          ac
+
+
+
+
+                                                                                                                                                                                 lc
+                                                                                                                                                                gc
+                         5.
+
+
+
+
+                                                                                                                           si
+                         d-
+
+
+
+
+                                                                                                             rs
+                         6.
+
+
+
+
+                                                                                                                                                                                       ud
+                                                                    er
+
+
+
+
+                                                                                                                                      ee
+
+
+
+
+                                                                                                                                                                          ac
+                        pa
+
+
+
+
+                                                                                                                                                 5.
+                                                                                                                         d-
+
+
+
+
+                                                                                                                                                             6.
+                                                            m
+                      ap
+                       br
+
+                      17
+
+
+
+
+                                                                                                           pa
+                      17
+                      xe
+
+
+
+
+                                                                                                                                                                                       m
+                                                                 Av
+
+
+
+
+                                                                                                                                   br
+
+
+
+
+                                                                                                                                                                       ap
+                                                                                                                                              17
+
+
+
+                                                                                                                                                          17
+                                                                                                                       xe
+                     7.
+
+
+
+
+                     c-
+
+
+
+
+                                                                                                        7.
+
+
+
+
+                                                                                                                                 c-
+                   bo
+
+
+
+
+                                                                                                                    bo
+                   19
+
+
+
+
+                                                                                                     19
+(a) Time spent in memory management operations for eight custom                      (b) Memory consumption for eight custom allocation benchmarks,
+allocation benchmarks, with their allocators replaced by the Windows                 including only memory allocated by the custom allocators. Most of
+allocator (see Section 3.1). Memory management operations account                    these consume relatively small amounts of memory on modern hard-
+for up to 40% of program runtime (on average, 16%), indicating a                     ware, suggesting little opportunity for reducing memory consump-
+substantial opportunity for optimization.                                            tion.
+
+
+                                 Figure 1: Runtime and space consumption for eight custom allocation benchmarks.
+
+
+allocator may see performance improvements by using custom al-                      consumption. One of our benchmarks, 175.vpr, uses custom allo-
+locators.                                                                           cation exclusively to reduce memory consumption, stating that its
+                                                                                    custom allocator “should be used for allocating fairly small data
+Improving performance                                                               structures where memory-efficiency is crucial.”4 The use of ob-
+Figure 1(a) shows the amount of time spent in memory manage-                        stacks in 176.gcc might also be partially motivated by space consid-
+ment operations on eight applications using a wide range of custom                  erations. While the source documentation is silent on the subject,
+memory allocators, with the custom memory allocator replaced by                     the documentation for obstacks in the GNU C library suggests it as
+the Windows allocator. We use the region emulator from Sec-                         a benefit.5 Figure 1(b) shows the amount of memory consumed by
+tion 3.1 for 176.gcc, Apache, lcc, and mudlle. Many of these ap-                    custom allocators in our benchmark applications. Only 197.parser
+plications spend a large percentage of their runtime in the memory                  and 176.gcc consume significant amounts of memory on modern
+allocator (16% on average), demonstrating an opportunity to im-                     hardware (30MB and 91MB, respectively). However, recall that
+prove performance by optimizing memory allocation.                                  we use small input sizes in order to be able to process the trace
+   Nearly all of our benchmarks use custom allocators to improve                    files.
+performance. This goal is often explicitly stated in the documen-
+tation or source code. For instance, the Apache API (application-                   Improving software engineering
+programmer interface) documentation claims that its custom allo-                    Writing custom code to replace the general-purpose allocator is
+cator ap palloc “is generally faster than malloc.” The STLport                      generally not a good software engineering practice. Memory al-
+implementation of STL (used in our runs of C-Breeze) refers to                      located via a custom allocator cannot be managed by another al-
+its custom allocator as an “optimized node allocator engine,” while                 locator, including the general-purpose memory manager. Inadver-
+197.parser’s allocator is described as working “best for ’stack-like’               tently calling free on a custom-allocated object can corrupt the
+operations.” Allocation with obstacks (used by 176.gcc) “is usu-                    heap and lead to a segmentation violation. The result is a signifi-
+ally very fast as long as the objects are usually small”2 and mudlle’s              cant bookkeeping burden on the programmer to ensure that objects
+region-based allocator is “fast and easy.” Because Hanson cites per-                are freed by the correct allocator. Custom allocators also can make
+formance benefits for regions in his book [20], we assume that they                 it difficult to understand the sources of memory consumption in a
+intended the same benefit. Lcc also includes a per-class custom al-                 program. Using custom allocators often precludes the use of mem-
+locator, intended to improve performance, which had no observable                   ory leak detection tools like Purify [21]. Use of custom allocators
+performance impact.3 The per-class freelist-based custom allocator                  also precludes the option of later substituting a parallel allocator to
+for boxed-sim also appears intended to improve performance.                         provide SMP scalability [3], a garbage collector to protect against
+                                                                                    memory leaks [29], or a shared multi-language heap [42].
+Reducing memory consumption                                                            However, custom memory allocators can provide some impor-
+While programmers primarily use custom allocators to improve                        tant software engineering benefits. The use of region-based cus-
+performance, they also occasionally use them to reduce memory                       tom allocators in parsers and compilers (e.g., 176.gcc, lcc, and
+                                                                                    mudlle) simplifies memory management [20]. Regions provide
+2                                                                                   separate memory areas that a single call deletes in their entirety.
+  From the documentation on obstacks in the GNU C library.
+3
+  Hanson, in a private communication, indicated that the only intent of the         4
+per-class allocator was performance. In the results presented here, we dis-          See the comment for my chunk malloc in util.c.
+                                                                                    5
+abled this custom allocator to isolate the impact of its region-based alloca-        “And the only space overhead per object is the padding needed to start
+tors.                                                                               each object on a suitable boundary. ”
+
+
+                                                                                4
+                                            Motivation                                     Policy                               Mechanism
+                                  performance   space     software      same API   region-        nested    multiple   chunks     stack     same-type
+ Benchmark      Allocator                                engineering               Delete       lifetimes    areas              optimized   optimized
+ 197.parser     custom pattern        X                                      X                                          X          X
+ boxed-sim      per-class             X                                      X                                X                                X
+ C-Breeze       per-class (STL)       X                                      X                                X                                X
+ 175.vpr        region                           X                                     X                      X         X
+ 176.gcc        obstack region        X          X           X                         X                      X         X          X
+ apache         nested region         X                      X                         X            X         X         X
+ lcc            region                X                      X                         X                      X         X
+ mudlle         region                X                      X                         X                      X         X
+                reaps                 X                      X               X         X            X         X         X
+Table 2: Characteristics of the custom allocators in our benchmarks, including reaps. Performance motivates all but one of the
+custom allocators, while only two were (possibly) motivated by space concerns (see Section 4.1). “Same API” means that the allocator
+allows individual object allocation and deallocation, and “chunks” means the custom allocator obtains large blocks of memory from
+the general-purpose allocator for its own use (see Section 4.2).
+
+
+Multithreaded server applications use regions to isolate the mem-
+ory spaces of separate threads (sandboxing), reducing the likeli-
+hood that one thread will accidentally or maliciously overwrite an-
+other thread’s data. Server applications like the Apache web server
+also use regions to prevent memory leaks. When a connection is
+terminated or fails, the server tears down all memory associated
+with the connection simply by freeing the associated region. How-
+ever, regions do not allow individual object deletion, so an entire
+region must be retained as long as just one object within it remains
+live. This policy can lead to excessive memory consumption and
+prevents the use of regions for certain usage patterns, as we explore
+in Section 4.3.
+4.2 A Taxonomy of Custom Allocators                                          Figure 2: An example of region-based memory allocation. Re-
+In order to outperform the general-purpose memory allocator, pro-            gions allocate memory by incrementing a pointer into succes-
+grammers apply knowledge they have about some set of objects.                sive chunks of memory. Region deletion reclaims all allocated
+For instance, programmers use regions to manage objects that are             objects en masse by freeing these chunks.
+known to be dead at the same time. Programmers also write cus-
+tom allocators to take advantage of object sizes or other allocation
+                                                                                   Two of the custom allocators in this survey are variants of re-
+patterns.
+                                                                                   gions: nested regions and obstacks. Nested regions support
+   We break down the allocators from our custom allocation bench-
+                                                                                   nested object lifetimes. Apache uses these to provide regions
+marks in terms of several characteristics in Table 2. We divide these
+                                                                                   on a per-connection basis, with sub-regions for execution of
+into three categories: the motivation behind the programmer’s use
+                                                                                   user-provided code. Tearing down all memory associated
+of a custom allocator, the policies implemented by the allocators,
+                                                                                   with a connection requires just one regionDelete call on
+and the mechanisms used to implement these policies. Notice that
+                                                                                   the memory region.
+in all but one case (175.vpr), performance was a motivating factor.
+We explain the meaning of each characteristic in the descriptions                  An obstack is an extended version of a region allocator that
+of the custom allocators below.                                                    adds deletion of every object allocated after a certain object
+                                                                                   [43]. This extension supports object allocation that follows a
+Per-class allocators. Per-class allocators optimize for allocation                 stack discipline (hence the name, which comes from “object
+      of the same type (or size) of object by eliding size checks                  stack”).
+      and keeping a freelist with objects only of the specific type.
+      They implement the same API as malloc and free, i.e.,                  Custom patterns. This catch-all category refers to what is essen-
+      they provide individual object allocation and deletion, but                 tially a general-purpose memory allocator optimized for a
+      optimize only for one size or type.                                         particular pattern of object behavior. For instance, 197.parser
+                                                                                  uses a fixed-size region of memory (in this case, 30MB) and
+Regions. Regions allocate objects by incrementing a pointer into                  allocates after the last block that is still in use by bumping a
+     large chunks of memory. Programmers can only delete re-                      pointer. Freeing a block marks it as free, and if it is the last
+     gions in their entirety. Allocation and freeing are thus as fast             block, the allocator resets the pointer back to the new last
+     as possible. A region allocator includes a freeAll func-                     block in use. This allocator is fast for 197.parser’s stack-like
+     tion that deletes all memory in one operation and includes                   use of memory, but if object lifetimes do not follow a stack-
+     support for multiple allocation areas that may be managed                    like discipline, it exhibits unbounded memory consumption.
+     independently. Regions reduce bookkeeping burden on the
+     programmer and reduce memory leaks, but do not allow in-                4.3 Problems with Regions
+     dividual objects to be deleted.                                         As the above description shows, many custom allocators are based
+
+
+                                                                         5
+                                                                                 Sbrk
+
+
+
+
+                                                                                 R   e           g        i o        n         H               e           a        p
+
+
+
+
+                                                                                 C   o       a            l e            s c               e           a           bl e           H           e       a   p               L   e   a   H   e   a   p
+
+
+
+
+                                                                                 C   l e              a         rO                 p           t i m                        i z       e   d       H           e   a   p
+
+
+
+
+                                                                             N           e           s t e               d             H           e           a        p
+
+
+
+
+(a) A lattice of APIs, showing how reaps combine the            (b) A diagram of the heap layers that comprise our implementa-
+semantics of regions and heaps.                                 tion of reaps. Reaps adapt to their use, acting either like regions
+                                                                or heaps (see Section 5). The CoalesceableHeap layer adds per-
+                                                                object metadata that enable a heap to subsequently manage mem-
+                                                                ory obtained from a region.
+
+                                     Figure 3: A description of the API and implementation of reaps.
+
+
+on regions. Regions can have both performance and software en-
+gineering advantages over general-purpose memory allocation, but
+can considerably increase memory consumption. More importantly,
+regions cannot be used for many allocation patterns. In particu-
+lar, regions cannot be used when implementing unbounded buffers,
+dynamic arrays, or producer-consumer patterns. Because program-
+mers cannot reclaim individual objects within regions, programs
+using any of these allocation patterns would consume unbounded
+amounts of memory. These limitations are a practical problem. For
+instance, the Apache API manages memory with regions (“pools”)
+to prevent resource leaks. Programmers add functionality to Apache
+by writing modules compiled into the Apache server. Regions con-
+strain the way programmers write modules and prevent them from
+using natural allocation patterns like producer-consumer. In gen-
+eral, programmers must rewrite applications that were written using
+general-purpose allocation. This restriction is an unintended con-
+sequence of the use of regions to satisfy Apache’s need for heap
+teardown and high performance.                                               Figure 4: An example of reap allocation and deallocation.
+   Ideally, we would like to combine general-purpose allocation              Reaps add metadata to objects so that they can be freed onto a
+with region semantics, allowing for multiple allocation areas that           heap.
+can be cheaply deleted en masse. This extension of region seman-
+tics with individual object deletion would satisfy the needs of appli-
+cations like Apache while increasing their allocation pattern cov-           allocation, including operations for reap creation and destruction,
+erage. This interface comprises all of the semantics provided by             clearing (freeing of every object in a reap without destroying the
+the custom allocators we surveyed, excluding obstack deletion. A             reap data structure), and individual object allocation and dealloca-
+high-performance implementation would reduce the need for con-               tion:
+ventional regions and many other custom allocators. These are the
+goals of the allocator that we describe in the next section.                 void reapCreate (void ** reap, void ** parent);
+                                                                             void reapDestroy (void ** reap);
+5. Reaps: Generalizing Regions and Heaps                                     void reapFreeAll (void ** reap); // clear
+We have designed and implemented a generalization of regions                 void * reapMalloc (void ** reap, size_t size);
+and general-purpose memory allocators (heaps) that we call reaps.            void reapFree (void ** reap, void * object);
+Reaps provide a full range of region semantics, including nested
+regions, but also include individual object deletion. Figure 3(a)
+depicts a lattice of API’s, showing how reaps combine the seman-               We built our implementation of reaps using Heap Layers [4]. The
+tics of regions and heaps. We provide a C-based interface to reap            Heap Layers infrastructure allows programmers to compose allo-
+
+
+                                                                         6
+cator “layers” to build high-performance memory allocators much              cate many small objects. This kind of allocation behavior stresses
+more easily than by modifying the code of an existing memory al-             the memory allocator, and demonstrates that programmers using
+locator. These layers are C++ implementations of mixins [6], using           custom memory allocators were generally correct in pinpointing
+classes whose superclass is a template argument. With mixins, the            the memory manager as a significant factor in the performance of
+programmer creates allocators from composable layers that a com-             their applications.
+piler implements efficiently.
+                                                                             6.1 Evaluating Regions
+5.1 Design and Implementation                                                While we have identified four custom memory management poli-
+Our implementation of reaps includes both a region-like alloca-              cies (same API, regions, nesting, and multiple areas), regions are
+tor and support for nested reaps. Reaps adapt to their use, be-              unique in requiring the programmer to tailor their program to their
+having either like regions or like heaps. Initially, reaps behave            choice of allocation policy.6 By using regions, programmers give
+like regions. They allocate memory by bumping a pointer through              up the ability to delete individual objects. When all objects in a
+geometrically-increasing large chunks of memory (initially 8K),              region die at the same time, this restriction does not affect mem-
+which they thread onto a doubly-linked list. Unlike regions, how-            ory consumption. However, the presence of just one live object ties
+ever, reaps add object headers to every allocated object. These              down an entire region, potentially leading to a considerable amount
+headers (“boundary tags”) contain metadata that allow the object to          of wasted memory. We explore the impact on memory consump-
+be subsequently managed by a heap. Reaps act in this region mode             tion of this inability to reclaim dead objects in Section 7.3.
+until a call to reapFree deletes an individual object. Reaps place              We measure the impact of using regions by using a binary in-
+freed objects onto an associated heap. Subsequent allocations from           strumentation tool we wrote using the Vulcan binary instrumenta-
+that reap use memory from the heap until it is exhausted, at which           tion system [38]. We link each program with our region emulator
+point it reverts to region mode. An example of reap allocation ap-           and instrument them using our tool to track both allocations and
+pears in Figure 4.                                                           accesses to every heap object. When an object is actually deleted
+   Figure 3(b) depicts the design of reaps in graphical form, using          (explicitly by a free or by a region deletion), the tool outputs a
+Heap Layers. Memory requests (malloc and free) come in from                  record indicating when the object was last touched, in allocation
+below and proceed upwards through the class hierarchy. We adapt              time. We post-process the trace to compute the amount of mem-
+LeaHeap, a heap layer that approximates the behavior of the Lea              ory the program would use if it had freed each individual object
+allocator, in order to take advantage of its high speed and low frag-        as soon as possible. This highly-aggressive freeing may be rea-
+mentation. In addition, we wrote three new layers: NestedHeap,               sonable, as we show below with measurements of programs using
+ClearOptimizedHeap, and RegionHeap.                                          general-purpose memory allocators.
+   The first layer, NestedHeap, provides support for nesting of heaps.
+The second layer, ClearOptimizedHeap, optimizes for the case when            7. Results
+no memory has yet been freed by allocating memory very quickly               This section compares execution times of different memory allo-
+by bumping a pointer and adding necessary metadata. ClearOpti-               cation policies on a number of programs; it compares the origi-
+mizedHeap takes two heaps as arguments and maintains a boolean               nal custom allocators with general purpose allocation and reaps.
+flag, nothingOnHeap, which is initially true. While this flag                We find that only region allocators consistently outperform the Lea
+is true, ClearOptimizedHeap allocates memory from its first heap,            general-purpose allocator. We also compare the space consumption
+bumping a pointer and adding per-object metadata as a side effect            of these options, and find that regions may unnecessarily consume
+of allocating through CoalesceableHeap. We require this header               additional space. A few other systems provide similar semantics
+information so that we can subsequently free this memory onto a              to reaps, and we show that our implementation of reaps is faster.
+heap. Bypassing the LeaHeap for this case has little impact on               Finally, we present a case study that shows that by combining ob-
+general-purpose memory allocation, speeding up only the initial              ject deletion and region semantics, reaps can yield reduced memory
+allocation of heap items, but it dramatically improves the perfor-           consumption while maintaining the software engineering and pro-
+mance of region allocation. When an object is freed, it is placed on         tection benefits of regions.
+the heap and the nothingOnHeap flag is set to false. ClearOpti-                 All runtimes are the best of three runs at real-time priority after
+mizedHeap then allocates memory from its second heap. When the               one warm-up run; variation was less than one percent. All pro-
+heap is empty, or when the region is deleted, the nothingOnHeap              grams were compiled with Visual C++ 6.0 and run on a 600 MHz
+flag is reset to true.                                                       Pentium III system with 320MB of RAM, a unified 256K L2 cache,
+   The last layer, RegionHeap, maintains a linked list of allocated          and 16K L1 data and instruction caches, under Windows XP. We
+objects and provides a region deletion operation (clear()) that              compare the custom allocators to the Windows XP memory alloca-
+iterates through this list and frees the objects. We use the Region-         tor, which we refer to in the graphs as “Win32”, to version 2.7.0
+Heap layer to manage memory in geometrically-increasing chunks               of Doug Lea’s allocator, which we refer to as “DLmalloc”, and to
+of at least 8K, making reapFreeAll efficient.                                our implementation of reaps. For the non-region applications and
+                                                                             176.gcc, we use reaps as a substitute for malloc and free (with
+6. Evaluating Custom Memory Allocators                                       region emulation for 176.gcc). For the remaining benchmarks, we
+We provide allocation statistics for our benchmarks in Table 3.              use reaps as a direct replacement for regions.
+Many of the general-purpose allocation benchmarks are not allocation-
+intensive, but we include them for completeness. In particular,              7.1 Runtime Performance
+181.mcf, 186.crafty, 252.eon and 254.gap allocate only a few ob-             To compare runtime performance of custom allocation to general-
+jects over their entire lifetime, including one or more very large           purpose allocation, we simply reroute custom allocator calls to the
+objects. Certain trends appear from the data. In general, programs           general-purpose allocator or reaps, using region emulation when
+using general-purpose allocators spend relatively little time in the         needed. For this study, we compare custom allocators to the Win-
+memory allocator (on average, around 3%), while programs using
+custom allocators spend on average 16% of their time in memory               6
+                                                                               Nesting also requires a different programming style, but in our
+operations. Programs that use custom allocators also tend to allo-           experience, nesting only occurs in conjunction with regions.
+
+
+                                                                         7
+                                                          Benchmark Statistics
+    Benchmark      Total objects    Max objects    Average object size Total memory            Max in use     Total/max     Mem mgmt. ops.
+                                         in use             (in bytes)     (in bytes)           (in bytes)                   (% of runtime)
+    custom allocation
+    197.parser      9,334,022           230,919                      38      351,772,626        3,207,529          109.7                41.8%
+    boxed-sim          52,203             4,865                      15          777,913          301,987            2.6                 0.2%
+    C-Breeze        5,090,805         2,177,173                      23      118,996,917       60,053,789            1.9                17.4%
+    175.vpr             3,897             3,813                      44          172,967          124,636            1.4                 0.1%
+    176.gcc         9,065,285         2,538,005                      54      487,711,209      112,753,774            4.3                 6.7%
+    apache            149,275             3,749                     208       30,999,123          754,492             41                 0.1%
+    lcc             1,465,416            92,696                      57       83,217,416        3,875,780           21.5                24.2%
+    mudlle          1,687,079            38,645                      29       48,699,895          662,964           73.5                33.7%
+    general-purpose allocation
+    espresso        4,483,621             4,885                    249      1,116,708,854         373,348         2991.1                10.8%
+    lindsay           108,861               297                     64          6,981,030       1,509,088            4.6                 2.8%
+    164.gzip            1,307                72                  6108           7,983,304       6,615,288            1.2                 0.1%
+    181.mcf                54                52              1,789,028         96,607,514      96,601,049            1.0                 1.5%
+    186.crafty             87                86                 10,206            887,944         885,520            1.0                 0.0%
+    252.eon             1,647               803                     31             51,563          33,200            1.6                 0.4%
+    253.perlbmk     8,888,870             5,813                     16        144,514,214         284,029          508.8                12.6%
+    254.gap                50                48              1,343,614         67,180,715      67,113,782            1.0                 0.0%
+    255.vortex        186,483            53,087                    357         66,617,881      17,784,239            3.7                 1.9%
+    300.twolf           9,458             1,725                     56            532,177          66,891            8.0                 0.9%
+
+Table 3: Statistics for our benchmarks, replacing custom memory allocation by general-purpose allocation. We compute the runtime
+percentage of memory management operations with the default Windows allocator.
+
+
+dows XP memory allocator, version 2.7.0 of the Lea allocator, and           of the Lea allocator. We modify the sbrk and mmap emulation
+our implementation of reaps.                                                routines to keep track of the high water mark of memory consump-
+   In Figure 5(a), the second bar shows that the Windows allocator          tion. We do not include the Windows XP allocator in this study be-
+degrades performance considerably for most programs. In particu-            cause it does not provide an equivalent way to keep track of mem-
+lar, 197.parser and mudlle run more than 60% slower when using              ory consumption. In these experiments, the reap versions do not
+the Windows allocator than when using the original custom allo-             use individual object deletion but rather each reap acts as a region.
+cator. Only boxed-sim, 175.vpr, and Apache run less than 10%                Modifying all the programs to use deletion requires application-
+slower when using the Windows allocator. These results, taken on            specific information and is very labor-intensive. Section 7.5 shows
+their own, would more than justify the use of custom allocators for         a case study for reaps that uses individual object deletion thus re-
+most of these programs.                                                     ducing the memory requirement for a new Apache module.
+   However, the picture changes when we look at the third bar,                 Figure 5(b) shows our results for memory consumption, which
+showing the results of replacing the custom allocators with the Lea         are quite mixed. Neither custom allocators, the Lea allocator, nor
+allocator (DLmalloc). For six of the eight applications, the Lea            reaps consistently yield a space advantage. 176.gcc allocates many
+allocator provides nearly the same performance as the original cus-         small objects, so the per-object overhead of both reaps and the Lea
+tom allocators (less than 2% slower on average). The Lea alloca-            allocator (8 bytes) leads to increased memory consumption. De-
+tor actually slightly improved performance for C-Breeze when we             spite their overhead, reaps and the Lea allocator often reduce mem-
+turned off STL’s internal custom allocators. Only two of the bench-         ory consumption, as in 197.parser, C-Breeze and Apache. The cus-
+marks, lcc and mudlle, still run much faster with their region-based        tom memory allocator in 197.parser allocates from a fixed-sized
+custom allocators than with the Lea allocator. This result shows            chunk of memory (a compile-time constant, set at 30MB), while
+that a state-of-the-art general-purpose allocator eliminates most of        the Lea allocator and reaps use just 15% of this memory. Worse,
+the performance advantages of custom allocators.                            this custom allocator is brittle; requests beyond the fixed limit result
+   The fourth bar in Figure 5(a) shows the results for reaps. The           in program termination. Apache’s region allocator is less space-
+results show that even when reaps are used for general-purpose al-          efficient than reaps or our region emulator, accounting for the dif-
+location, which is not their intended role, they perform quite well,        ference in space consumption. On the other hand, our use of in-
+nearly matching the Lea allocator for all but 197.parser and C-             creasing chunk sizes in reaps causes increased memory consump-
+Breeze. However, for the two remaining benchmarks (lcc and mudlle),         tion for mudlle.
+reaps nearly match the performance of the original custom alloca-              Of the two allocators implicitly or explicitly intended to reduce
+tors, running under 8% slower (as compared with the Lea allocator,          memory consumption, 176.gcc’s obstacks achieves its goal, sav-
+which runs 21–47% slower). These results show that reaps achieve            ing 32% of memory compared to the Lea allocator, while 175.vpr’s
+performance comparable to region-based allocators while provid-             provides only an 8% savings. Custom allocation does not necessar-
+ing the flexibility of individual object deletion.                          ily provide space advantages over the Lea allocator or reaps, which
+                                                                            is consistent with our observation that programmers generally do
+7.2 Memory Consumption
+                                                                            not use custom allocation to reduce memory consumption.
+We measure the memory consumed by the various memory allo-                     Our results show that most custom allocators achieve neither per-
+cators by running the benchmarks, with custom allocation, the Lea           formance nor space advantages. However, region-based allocators
+allocator and with reaps, all linked with a slightly modified version
+
+
+                                                                        8
+                                  Runtime - Custom Allocation Benchmarks                                                                                Space - Custom Allocator Benchmarks
+
+                                                     Original    Win32       DLmalloc          Reaps                                                                   Original   DLmalloc        Reaps
+
+                         1.75                                                                                                                  2
+                                        non-regions                regions                             averages                                          non-regions                regions                       averages
+  Normalized runtime
+
+
+
+
+                          1.5
+
+
+
+
+                                                                                                                         Normalized Space
+                         1.25                                                                                                                1.5
+
+                              1
+                                                                                                                                               1
+                         0.75
+                          0.5                                                                                                                0.5
+                         0.25
+                              0                                                                                                                0
+
+
+
+
+                                                                                                                                                                                                              ns
+                                                                                                                                                                    r
+                                                                                                                                                                  im
+                                                                                                                                                   r
+
+
+
+
+                                                                                                                                                                  ze
+
+
+
+
+                                                                                                                                                                                                      le
+                                                                                                                                                                   c
+
+
+
+
+                                                                                                                                                                                                                      ns
+                                                                                                                                                                  he
+
+
+                                                                                                                                                                                              c
+                                                                                                    ns
+                                                   r
+                                                 im
+                                   r
+
+
+
+
+                                                 ze
+
+
+
+
+                                                                                           le
+                                                  c
+
+
+
+
+                                                                                                           ns
+                                                 he
+
+
+                                                                                  c
+
+
+
+
+                                                                                                                                                                 vp
+                                                                                                                                                    e
+                                                vp
+                                    e
+
+
+
+
+                                                                                                                                                                gc
+
+
+
+
+                                                                                                                                                                                          lc
+                                               gc
+
+
+
+
+                                                                                 lc
+
+
+
+
+                                                                                                                                                                                                     l
+                                                                                          l
+
+
+
+
+                                                                                                                                                 rs
+                                 rs
+
+
+
+
+                                                                                                                                                                                                  ud
+                                                                                                                                                            s
+
+
+
+
+                                                                                                                                                                                                              o
+                                                                                                                                                               ee
+
+
+
+
+                                                                                                                                                                                                                     io
+                                                                                       ud
+
+
+
+
+                                                                                                                                                              ac
+                                           s
+
+
+
+
+                                                                                                   o
+                                              ee
+
+
+
+
+                                                                                                           io
+                                             ac
+
+
+
+
+                                                                                                                                                              5.
+                                             5.
+
+
+
+
+                                                                                                                                                         d-
+
+
+
+
+                                                                                                                                                             6.
+
+
+
+
+                                                                                                                                                                                                           gi
+                                        d-
+
+
+
+
+                                            6.
+
+
+
+
+                                                                                                gi
+
+
+
+
+                                                                                                                                              pa
+                              pa
+
+
+
+
+                                                                                                                                                                                                                   eg
+                                                                                                         eg
+
+
+
+
+                                                                                                                                                                                                  m
+                                                                                                                                                            br
+
+
+
+
+                                                                                                                                                           ap
+                                                                                                                                                           17
+                                                                                       m
+                                           br
+
+
+
+
+                                          ap
+                                          17
+
+
+
+
+                                                                                                                                                                                                        -re
+                                                                                                                                                           17
+                                                                                                                                                     xe
+                                                                                             -re
+                                          17
+                                    xe
+
+
+
+
+                                                                                                                                              7.
+                          7.
+
+
+
+
+                                                                                                                                                                                                                  R
+                                                                                                       R
+
+
+
+
+                                                                                                                                                                c-
+                                               c-
+
+
+
+
+                                                                                                                                                   bo
+                                  bo
+
+
+
+
+                                                                                                                                                                                                      on
+                                                                                                                                            19
+                                                                                           on
+                        19
+
+
+
+
+                                                                                                                                                                                                      N
+                                                                                           N
+(a) Normalized runtimes (smaller is better). Custom allocators often                                                   (b) Normalized space (smaller is better). We omit the Windows al-
+outperform the Windows allocator, but the Lea allocator is as fast as                                                  locator because we cannot directly measure its space consumption.
+or faster than most of the custom allocators. For the region-based                                                     Custom allocators provide little space benefit and occasionally con-
+benchmarks, reaps come close to matching the performance of the                                                        sume much more memory than either general-purpose allocators or
+custom allocators.                                                                                                     reaps.
+
+
+Figure 5: Normalized runtime and memory consumption for our custom allocation benchmarks, comparing the original allocators
+to the Windows and Lea allocators and reaps.
+
+
+                                               Runtime - Region-Based Benchmarks                                      immediate object deallocation. A program that immediately frees
+                                                                                                                      every dead object thus has the minimum possible total drag of 1.
+                                                     Original   WinHeap      Vmalloc   Reaps                          Intuitively, the higher the drag, the further the program’s memory
+                                                          4.3                                                         consumption is from ideal.
+                        2.5
+                                                                                                                         Figure 7(a) shows drag statistics for a wide range of benchmarks,
+                                                                                                                      including programs using general-purpose memory allocators. Pro-
+                         2
+                                                                                                                      grams using non-region custom allocators have minimal drag, as do
+   Normalized Runtime
+
+
+
+
+                                                                                                                      the bulk of the programs using general-purpose allocation, indicat-
+                        1.5
+                                                                                                                      ing that programmers tend to be aggressive about reclaiming mem-
+                                                                                                                      ory. The drag results for 255.vortex show either that some program-
+                         1                                                                                            mers are not so careful, or that some programming practices may
+                                                                                                                      preclude aggressive reclamation. The programs with regions con-
+                        0.5                                                                                           sistently exhibit more drag, including 176.gcc (1.16), and mudlle
+                                                                                                                      (1.23), and lcc has very high drag (3.34). This drag corresponds to
+                         0                                                                                            an average of three times more memory consumed than required.
+                                                    lcc                                    mudlle                        In many cases, programmers are more concerned with the peak
+                                                                                                                      memory (footprint) consumed by an application rather than the av-
+                                                                                                                      erage amount of memory over time. Table 4 shows the footprint
+Figure 6: Normalized runtimes (smaller is better). Reaps are                                                          when using regions compared to immediately freeing objects af-
+almost as fast as the original custom allocators and much faster                                                      ter their last reference. The increase in peak caused by using re-
+than previous allocators with similar semantics.                                                                      gions ranges from 6% for 175.vpr to 63% for lcc, for an average of
+                                                                                                                      23%. Figure 7(b) shows the memory requirement profile for lcc,
+                                                                                                                      demonstrating how regions influence memory consumption over
+can provide both advantages (see lcc and mudlle). These space ad-                                                     time. These measurements confirm the hypothesis that regions can
+vantages are somewhat misleading. While the Lea allocator and                                                         lead to substantially increased memory consumption. While pro-
+reaps add a fixed overhead to each object, regions can tie down ar-                                                   grammers may be willing to give up this additional space in ex-
+bitrarily large amounts of memory because programmers must wait                                                       change for programming convenience, we believe that they should
+until all objects are dead to free their region. In the next section,                                                 not be forced to do so.
+we measure this hidden space cost of using the region interface.
+                                                                                                                      7.4 Experimental Comparison to Previous Work
+7.3 Evaluating Region Allocation                                                                                      In Figure 6, we present results comparing the previous allocators
+Using the binary instrumentation tool we describe in Section 6.1,                                                     that provide semantics similar to those provided by reaps (see Sec-
+we obtained two curves over allocation time [22] for each of our                                                      tion 2). Windows Heaps are a Windows-specific interface provid-
+benchmarks: memory consumed by the region allocator, and mem-                                                         ing multiple (but non-nested) heaps, and Vmalloc is a custom al-
+ory required when dead objects are freed immediately after their                                                      location infrastructure that provides the same functionality. We
+last access. Dividing the areas under these curves gives us total                                                     present results for lcc and mudlle, which are the most allocation
+drag, a measure of the average ratio of heap sizes with and without                                                   intensive of our region benchmarks. Using Windows Heaps in
+
+
+                                                                                                                  9
+                                                                                                                                                                                                                                                Memory Requirement Profile: lcc
+                                                                         Total Drag                                                                                                                                                                                              Regions
+                                                                                                                                                                                                                          1e+006                                         Free immediately
+                                                                         3.34
+ 1.5
+         non-regions                                    regions                                                  general-purpose
+
+ 1.4
+                                                                                                                                                                                                                          800000
+
+
+
+
+                                                                                                                                                                                                        Bytes allocated
+ 1.3
+                                                                                                                                                                                                                          600000
+
+ 1.2
+
+                                                                                                                                                                                                                          400000
+ 1.1
+
+
+  1                                                                                                                                                                                                                       200000
+
+
+
+
+                                                                                                                                                    255.vortex
+                     boxed-sim
+
+
+                                            175.vpr
+
+
+
+
+                                                                                                              186.crafty
+
+
+
+
+                                                                                                                                                                 300.twolf
+
+
+                                                                                                                                                                                        lindsay
+                                                                                                    181.mcf
+                                 c-breeze
+
+
+
+
+                                                                apache
+
+
+                                                                                mudlle
+                                                                                         164.gzip
+
+
+
+
+                                                                                                                           252.eon
+
+
+
+
+                                                                                                                                                                             espresso
+        197.parser
+
+
+
+
+                                                      176.gcc
+
+
+                                                                         lcc
+
+
+
+
+                                                                                                                                     253.perlbmk
+                                                                                                                                                                                                                               0
+                                                                                                                                                                                                                                   0   2e+006      4e+006       6e+006            8e+006    1e+007
+                                                                                                                                                                                                                                                       Allocation time
+(a) Drag statistics for applications using general-purpose memory al-                                                                                                                                   (b) Memory requirement profile for lcc. The top curve shows mem-
+location (average 1.1), non-regions (average 1.0) and region custom                                                                                                                                     ory required when using regions, while the bottom curve shows mem-
+allocators (average 1.6, 1.1 excluding lcc).                                                                                                                                                            ory required when individual objects are freed immediately.
+
+
+Figure 7: The effect on memory consumption of not immediately freeing objects. Programs that use region allocators are especially
+draggy. Lcc in particular consumes up to 3 times as much memory over time as required and 63% more at peak.
+
+
+                         Peak memory                                                                                                                                                                      Using preprocessor directives, we redefined the calls to malloc
+       Benchmark With regions Immediate free                                                                                                       % Increase                                          and free in bc to ap palloc and ap pfree. This modification
+       175.vpr       131,274        123,823                                                                                                               6%                                           affected just 20 lines out of 8,000 lines total in bc. We then incorpo-
+       176.gcc    67,117,548     56,944,950                                                                                                              18%                                           rated bc into a module called mod bc. Using this module, clients
+       apache        564,440        527,770                                                                                                               7%                                           can execute bc programs directly within Apache, while benefiting
+       lcc         4,717,603      2,886,903                                                                                                              63%                                           from the usual memory leak protection provided by pools. We then
+       mudlle        662,964        551,060                                                                                                              20%                                           compared memory consumption with and without ap pfree on a
+                                                                                                                                                                                                       few test cases. For example, computing the 1000th prime consumes
+Table 4: Peak memory (footprint) for region-based applica-                                                                                                                                             7.4 megabytes of memory without ap pfree. With ap pfree,
+tions, in bytes. Using regions leads to an increase in footprint                                                                                                                                       this calculation consumes only 240 kilobytes.
+from 6% to 63% (average 23%).                                                                                                                                                                             This experiment shows that we can have the best of both ap-
+                                                                                                                                                                                                       proaches. The reap functionality prevents memory leaks and offers
+                                                                                                                                                                                                       module protection, as does the region interface currently in Apache,
+place of regions makes lcc take twice as long, and makes mudlle                                                                                                                                        and furthermore, reaps enable a much richer range of application
+take almost 68% longer to run. Using Vmalloc slows execution                                                                                                                                           memory usage paradigms. Reaps make it practical to use standard
+for lcc by four times and slows mudlle by 43%. However, reaps                                                                                                                                          malloc/free programs within Apache modules with only minor
+slow execution by just under 8%, showing that reaps are the best                                                                                                                                       modifications.
+implementation of this functionality of which we are aware.
+   For six of our eight benchmarks, replacing the custom alloca-                                                                                                                                       8. Discussion
+tor with the Lea allocator yields comparable performance. Using                                                                                                                                        We have shown that performance frequently motivates the use of
+reaps imposes a runtime penalty from 0% to 8% compared to the                                                                                                                                          custom memory allocators and that they do not provide the perfor-
+original region-based allocators. In addition, reaps provide a more                                                                                                                                    mance they promise. Below we offer some explanations of why
+flexible interface than regions that permits programmers to reclaim                                                                                                                                    programmers used custom allocators to no effect.
+unused memory. We believe that, for most applications, the greater                                                                                                                                     Recommended practice
+flexibility of reaps justifies their small overhead.
+                                                                                                                                                                                                       One reason that we believe programmers use custom allocators to
+7.5 Reaps in Apache                                                                                                                                                                                    improve performance is because it is recommended by so many
+As a case study, we built a new Apache module to demonstrate the                                                                                                                                       influential practitioners and because of the perceived inadequacies
+space consumption advantages provided by allowing individual ob-                                                                                                                                       of system-provided memory allocators. Examples of this use of
+ject deletion within a region allocation framework. Using Apache’s                                                                                                                                     allocators are the per-class allocators used by boxed-sim and lcc.
+module API [36], we incorporated bc, an arbitrary-precision cal-                                                                                                                                       Premature optimization
+culator language [27] that uses malloc/free. Apache implements
+                                                                                                                                                                                                       During software development, programmers often discover that cus-
+its own pool (region) API, including pool allocation, creation, and
+                                                                                                                                                                                                       tom allocation outperforms general-purpose allocation in micro-
+destruction. We reroute these calls to use reap (reapMalloc,
+                                                                                                                                                                                                       benchmarks. Based on this observation, they may put custom al-
+reapCreate, and reapDestroy) and add a ap pfree call
+                                                                                                                                                                                                       locators in place, but allocation may eventually account for a tiny
+routed to reapFree, thus enabling Apache modules to utilize the
+                                                                                                                                                                                                       percentage of application runtime.
+full range of reap functionality. In this way, all existing Apache
+modules use reap, but naturally do not yet take advantage of indi-
+vidual object deletion.
+
+
+                                                                                                                                                                                                  10
+Drift                                                                         [2] William S. Beebee and Martin C. Rinard. An implementation
+In at least one case, we suspect that programmers initially made                  of scoped memory for Real-Time Java. In EMSOFT, pages
+the right decision in choosing to use custom allocation for perfor-               289–305, 2001.
+mance, but that their software evolved and the custom allocator no            [3] Emery D. Berger, Kathryn S. McKinley, Robert D. Blumofe,
+longer has a performance impact. The obstack allocator used by                    and Paul R. Wilson. Hoard: A scalable memory allocator for
+176.gcc performs fast object reallocation, and we believe that this               multithreaded applications. In International Conference on
+made a difference when parsing dominated runtime, but optimiza-                   Architectural Support for Programming Languages and
+tion passes now dominate 176.gcc’s runtime.                                       Operating Systems (ASPLOS-IX), pages 117–128,
+                                                                                  Cambridge, MA, November 2000.
+Improved competition                                                          [4] Emery D. Berger, Benjamin G. Zorn, and Kathryn S.
+Finally, the performance of general-purpose allocators has contin-                McKinley. Composing high-performance memory allocators.
+ued to improve over time. Both the Windows and Lea allocators                     In Proceedings of the 2001 ACM SIGPLAN Conference on
+are optimized for good performance for a number of programs and                   Programming Language Design and Implementation (PLDI),
+therefore work well for a wide range of allocation behaviors. For                 pages 114–124, Snowbird, Utah, June 2001.
+instance, these memory allocators perform quite well when there               [5] Greg Bollella, James Gosling, Benjamin Brosgol, Peter
+are many requests for objects of the same size, rendering per-class               Dibble, Steve Furr, and Mark Turnbull. The Real-Time
+custom allocators superfluous (including those used by the Stan-                  Specification for Java. Addison-Wesley, 2000.
+dard Template Library). While there certainly will be programs                [6] Gilad Bracha and William Cook. Mixin-based inheritance. In
+with unusual allocation patterns that might lead these allocators                 Norman Meyrowitz, editor, Proceedings of the Conference
+to perform poorly, we suspect that such programs are increasingly                 on Object-Oriented Programming: Systems, Languages, and
+rare. We feel that programmers who find their system allocator to                 Applications (OOPSLA) / Proceedings of the European
+be inadequate should try using reaps or the Lea allocator rather than             Conference on Object-Oriented Programming (ECOOP),
+writing a custom allocator.                                                       pages 303–311, Ottawa, Canada, 1990. ACM Press.
+                                                                              [7] Dov Bulka and David Mayhew. Efficient C++.
+9. Conclusions
+                                                                                  Addison-Wesley, 2001.
+Despite the widespread belief that custom allocators improve per-
+                                                                              [8] Trishul Chilimbi. Efficient representations and abstractions
+formance, we come to a different conclusion. In this paper, we
+                                                                                  for quantifying and exploiting data reference locality. In
+examine eight benchmarks using custom memory allocators, in-
+                                                                                  Proceedings of the 2001 ACM SIGPLAN Conference on
+cluding the Apache web server and several applications from the
+                                                                                  Programming Language Design and Implementation (PLDI),
+SPECint2000 benchmark suite. We find that the Lea allocator is
+                                                                                  pages 191–202, Snowbird, Utah, June 2001.
+as fast as or even faster than most custom allocators. The excep-
+tions are region-based allocators, which often outperform general-            [9] Trishul M. Chilimbi, Mark D. Hill, and James R. Larus.
+purpose allocation.                                                               Cache-conscious structure layout. In Proceedings of the 1999
+   We show that regions can come at an increased cost in mem-                     ACM SIGPLAN Conference on Programming Language
+ory consumption and do not support common programming id-                         Design and Implementation (PLDI), pages 1–12, Atlanta,
+ioms. We present reaps, a generalization of general-purpose and                   GA, May 1999.
+region-based allocators. Reaps are a combination of regions and              [10] Margaret A. Ellis and Bjarne Stroustrop. The Annotated
+heaps, providing a full range of region semantics with the addition               C++ Reference Manual. Addison-Wesley, 1990.
+of individual object deletion. We demonstrate that reaps combine             [11] Boris Fomitchev. STLport. http://www.stlport.org/.
+increased flexibility with high performance, outperforming other             [12] Christopher W. Fraser and David R. Hanson. A Retargetable
+allocators with region-like semantics. We show that using reaps                   C Compiler: Design and Implementation. Addison-Wesley,
+can yield significant reductions in memory consumption.                           1995.
+   We plan to build on this work in several ways. Because reaps are          [13] Free Software Foundation. GCC Home Page.
+currently limited to single-threaded use, we plan to integrate reaps              http://gcc.gnu.org/.
+with our Hoard scalable memory allocator [3]. We believe that such           [14] David Gay and Alex Aiken. Memory management with
+an extended and scalable memory allocator would eliminate the                     explicit regions. In Proceedings of the 1998 ACM SIGPLAN
+need for most custom memory allocators. We are also investigating                 Conference on Programming Language Design and
+the integration of reaps into a garbage-collected setting.                        Implementation (PLDI), pages 313 – 323, Montreal, Canada,
+                                                                                  June 1998.
+10. Acknowledgements
+                                                                             [15] David Gay and Alex Aiken. Language support for regions. In
+Thanks to Stephen Chenney for making the boxed-sim benchmark
+                                                                                  Proceedings of the 2001 ACM SIGPLAN Conference on
+available to us, to both Sam Guyer and Daniel A. Jiménez for pro-
+                                                                                  Programming Language Design and Implementation (PLDI),
+viding access to and guidance in using their C-Breeze compiler
+                                                                                  pages 70 – 80, Snowbird, Utah, June 2001.
+infrastructure, and to David Gay for making available his region
+                                                                             [16] Wolfram Gloger. Dynamic memory allocator
+benchmarks. Thanks also to Dave Hanson, Martin Hirzel, Doug
+                                                                                  implementations in Linux system libraries.
+Lea, Ken Pierce, and Ran Shaham for helpful discussions, and to
+                                                                                  http://www.dent.med.uni-muenchen.de/˜ wmglo/malloc-slides.html.
+Andy Edwards and the rest of the Vulcan team.
+   The software and benchmarks described in this paper may be                [17] Dan Grossman, Greg Morrisett, Trevor Jim, Michael Hicks,
+downloaded from http://www.cs.umass.edu/˜emery.                                   Yanling Wang, and James Cheney. Region-based memory
+                                                                                  management in cyclone. In Proceedings of the 2002 ACM
+11. References                                                                    SIGPLAN Conference on Programming Language Design
+                                                                                  and Implementation (PLDI), pages 282–293, Berlin,
+ [1] Apache Foundation. Apache Web server.                                        Germany, June 2002.
+     http://www.apache.org.
+
+
+                                                                        11
+[18] Sam Guyer, Daniel A. Jiménez, and Calvin Lin. The                         October 1998.
+     C-Breeze compiler infrastructure. Technical Report                    [41] Kiem-Phong Vo. Vmalloc: A general and efficient memory
+     UTCS-TR01-43, The University of Texas at Austin,                           allocator. In Software Practice & Experience, number 26,
+     November 2001.                                                             pages 1–18. Wiley, 1996.
+[19] David R. Hanson. Fast allocation and deallocation of                  [42] Mark Weiser, Alan Demers, and Carl Hauser. The Portable
+     memory based on object lifetimes. In Software Practice &                   Common Runtime approach to interoperability. In Twelfth
+     Experience, number 20(1), pages 5–12. Wiley, January 1990.                 ACM Symposium on Operating Systems Principles, pages
+[20] David R. Hanson. C Interfaces and Implementation.                          114–122, December 1989.
+     Addison-Wesley, 1997.                                                 [43] P. R. Wilson, M. S. Johnstone, M. Neely, and D. Boles.
+[21] Reed Hastings and Bob Joyce. Purify: Fast detection of                     Dynamic storage allocation: A survey and critical review.
+     memory leaks and access errors. In Proceedings of the Winter               Lecture Notes in Computer Science, 986, 1995.
+     USENIX 1992 Conference, pages 125–136, December 1992.                 [44] Benjamin G. Zorn. The measured cost of conservative
+[22] Mark S. Johnstone and Paul R. Wilson. The memory                           garbage collection. Software Practice and Experience,
+     fragmentation problem: Solved? In International Symposium                  23(7):733–756, 1993.
+     on Memory Management, pages 26–36, Vancouver, B.C.,
+     Canada, 1998.
+[23] Doug Lea. A memory allocator.
+     http://g.oswego.edu/dl/html/malloc.html.
+[24] Scott Meyers. Effective C++. Addison-Wesley, 1996.
+[25] Scott Meyers. More Effective C++. Addison-Wesley, 1997.
+[26] Bartosz Milewski. C++ In Action: Industrial-Strength
+     Programming Techniques. Addison-Wesley, 2001.
+[27] Philip A. Nelson. bc - An arbitrary precision calculator
+     language. http://www.gnu.org/software/bc/bc.html.
+[28] Jeffrey Richter. Advanced Windows: the developer’s guide to
+     the Win32 API for Windows NT 3.5 and Windows 95.
+     Microsoft Press.
+[29] Gustavo Rodriguez-Rivera, Mike Spertus, and Charles
+     Fiterman. Conservative garbage collection for general
+     memory allocators. In International Symposium on Memory
+     Management, Minneapolis, Minnesota, 2000.
+[30] D. T. Ross. The AED free storage package. Communications
+     of the ACM, 10(8):481–492, 1967.
+[31] Colin Runciman and Niklas Rojemo. Lag, drag and
+     postmortem heap profiling. In Implementation of Functional
+     Languages Workshop, Bastad, Sweden, September 1995.
+[32] SGI. The Standard Template Library for C++: Allocators.
+     http://www.sgi.com/tech/stl/Allocators.html.
+[33] Ran Shaham, Elliot K. Kolodner, and Mooly Sagiv. Heap
+     profiling for space-efficient Java. In Proceedings of the 2001
+     ACM SIGPLAN Conference on Programming Language
+     Design and Implementation (PLDI), pages 104–113,
+     Snowbird, Utah, June 2001.
+[34] Standard Performance Evaluation Corporation. SPEC2000.
+     http://www.spec.org.
+[35] Standard Performance Evaluation Corporation. SPEC95.
+     http://www.spec.org.
+[36] Lincoln Stein, Doug MacEachern, and Linda Mui. Writing
+     Apache Modules with Perl and C. O’Reilly & Associates,
+     1999.
+[37] Bjarne Stroustrup. The C++ Programming Language,
+     Second Edition. (Addison-Wesley), 1991.
+[38] Suzanne Pierce. PPRC: Microsoft’s Tool Box.
+     http://research.microsoft.com/research/pprc/mstoolbox.asp.
+[39] Mads Tofte and Jean-Pierre Talpin. Region-based memory
+     management. Information and Computation,
+     132(2):109–176, 1997.
+[40] Dan N. Truong, François Bodin, and André Seznec.
+     Improving cache behavior of dynamically allocated data
+     structures. In International Conference on Parallel
+     Architectures and Compilation Techniques, pages 322–329,
+
+
+                                                                      12
+

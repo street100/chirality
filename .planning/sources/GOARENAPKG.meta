@@ -1,0 +1,7 @@
+id: GOARENAPKG
+url: https://raw.githubusercontent.com/golang/go/master/src/arena/arena.go
+origin: raw
+pinned: 2026-11-01
+sha256: 98fe5bcd896144b72b6d19d7da5f45e7311c07ab1dae2085451698092f38aefb
+lines: 108
+bytes: 4363

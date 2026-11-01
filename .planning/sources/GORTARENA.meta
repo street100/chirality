@@ -1,0 +1,7 @@
+id: GORTARENA
+url: https://raw.githubusercontent.com/golang/go/master/src/runtime/arena.go
+origin: raw
+pinned: 2026-11-01
+sha256: 6853cba54c24b766409f3523774a537bc2b562d5083638d3d86d8de4938badd8
+lines: 1130
+bytes: 39249

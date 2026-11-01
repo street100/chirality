@@ -1,0 +1,7 @@
+id: ZIGSEMAHEAD
+url: https://raw.githubusercontent.com/ziglang/zig/0.14.1/src/Sema.zig
+origin: partial
+pinned: 2026-11-01
+sha256: 178984bc8794e8a73206dda42dd43aaacf76ec78d2b9ff6d122c0312bdba8800
+lines: 60
+bytes: 3155

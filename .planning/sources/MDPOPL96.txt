@@ -1,0 +1,888 @@
+    From Region Inference to von Neumann Machines via Region Representation
+                                    Inference
+            Lars Birkedal, Carnegie Mellon University∗                  Mads Tofte, University of Copenhagen†
+                                              Magnus Vejlstrup, NKT Elektronik‡
+
+
+
+
+Abstract                                                                1. Region inference reclaims memory very eagerly and
+                                                                           could hence lead to a (much desired) reduction in space
+Region Inference is a technique for implementing program-                  requirements;
+ming languages that are based on typed call-by-value lambda
+calculus, such as Standard ML. The mathematical runtime                 2. The region information inferred by the region infer-
+model of region inference uses a stack of regions, each of                 ence algorithm might be useful to programmers who
+which can contain an unbounded number of values. This                      are interested in obtaining guarantees about maximal
+paper is concerned with mapping the mathematical model                     storage use and maximal lifetimes of data, as is the
+onto real machines. This is done by composing region infer-                case with embedded systems;
+ence with Region Representation Inference, which gradually
+refines region information till it is directly implementable on         3. If region inference is used without garbage collection
+conventional von Neumann machines. The performance of                      (as we have done so far) it eliminates hidden time costs:
+a new region-based ML compiler is compared to the perfor-                  all memory management operations are inserted by the
+mance of Standard ML of New Jersey, a state-of-the-art ML                  compiler and are constant-time operations. This could
+compiler.                                                                  be important for real-time programming.
+                                                                      The purpose of this paper is to report the results of ongoing
+1    Introduction                                                     efforts to study whether and how this potential can be re-
+                                                                      alised. Based on experience with developing a new Standard
+It has been suggested that programming languages which                ML compiler which uses regions for memory management,
+are based on typed call-by-value lambda calculus can be im-           we propose a way to map the conceptual regions of region in-
+plemented using regions for memory management[17]. At                 ference onto real machines. With the techniques we present
+runtime, the store consists of a stack of regions. All values,        below, we have found that
+including function closures, are put into regions. Region               1. Region inference can result in significant space savings
+inference, a refinement of Milner’s polymorphic type disci-                on non-trivial programs, in comparison with a state-
+pline, is used for inferring where regions can be allocated                of-the-art system which uses garbage collection;
+and where they can be deallocated. For each expression
+which directly produces a value (such as a constant, a tuple            2. Region-based evaluation of ML programs can compete
+expression or a lambda abstraction), region inference also                 on speed with the garbage-collection-based execution
+infers a region in which the value should be put. Experi-                  of a state-of-the-art ML system;
+ments with a proto-type implementation of region inference
+and an instrumented interpreter have suggested that often               3. In practice, a high percentage of all memory alloca-
+it is possible to achieve very economical use of memory re-                tions can take place on a traditional runtime stack
+sources, even without garbage collection[17].
+                                                                      On the downside, it has to be said that region inference
+    The potential benefits of region inference are:
+                                                                      occasionally does not predict lifetimes with sufficient accu-
+   ∗
+     Work done while at University of Copenhagen. Current address:    racy and that tail recursive calls tend to require special pro-
+School of Computer Science, Carnegie Mellon University, 5000 Forbes   grammer attention. Thus we had to make minor changes to
+Avenue, Pittsburgh, PA 15213, USA; email: birkedal@cs.cmu.edu.
+   †                                                                  programs to make them run well with regions.
+     Address: Department of Computer Science (DIKU), University
+of Copenhagen, Universitetsparken 1, DK-2100 Copenhagen Ø, Den-            We are currently building an ML compiler to explore
+mark; email: tofte@diku.dk.                                           region inference; it is called the ML Kit with Regions, since
+   ‡
+     Work done while at University of Copenhagen.            email:   it is built on top of Version 1 of the ML Kit[4].1 The purpose
+MGV at NKT ELEKTRONIK@dscc.dk.                                        of this paper is not to describe the Kit, but to describe
+                                                                      solutions to key problems which presented themselves, when
+                                                                      we tried to compile with regions. These solutions are in
+                                                                      the form of additional type-based analyses which refine the
+                                                                      information gained with region inference in ways which are
+                                                                        1
+                                                                            For brevity, we shall refer to it as simply “the Kit”, from now on.
+essential when the target machine has a conventional linear        2     Source Language
+address space of fixed size words and a number of registers.
+    The operational region-based semantics presented in [17]       Let Var be a denumerably infinite set of program variables,
+treats all values and regions uniformly: all values are put        ranged over by x and f . The language of source expressions,
+into regions and all regions have a potentially unbounded          e, is defined by:
+size. However, we have found that a key factor in achieving
+                                                                       e ::= true | false | x | λx.e | e1 e2
+good results with region inference is making more careful
+                                                                         | if e then e else e
+distinctions between different kinds of regions according to
+                                                                         | let x = e in e end
+how they should be represented and accessed. The following
+                                                                         | letrec f (x) = e in e end
+three kinds of regions fit naturally with common machine
+architectures:                                                     Although source expressions appear untyped, region infer-
+                                                                   ence is only possible for expressions that are well-typed ac-
+  1. Regions that are used for holding values of a type            cording to Milner’s type discipline[13,5].
+     which fits naturally in a register or a machine word;            We shall use the following program as a running example:
+     such regions are not needed at runtime and can hence
+     be eliminated. This situation arises for regions that         letrec f (x ) =
+     hold integers and booleans, for example.                        letrec facacc(p) =
+                                                                       let n = fst p in let acc = snd p
+  2. Regions for which one can infer a finite maximum size             in if n=0 then p
+     at compile time; such regions are conveniently placed                   else facacc(n-1,n*acc)
+     on the runtime stack. This situation often applies to             end end
+     regions that hold a tuple or a closure.                         in (λy.facacc y, facacc(x +3,1))
+  3. Regions for which it is not possible to infer a size stati-     end
+     cally. Such a region can be represented by a linked list      in (fst(f 7))(8,1)
+     of fixed size pages. This situation typically arises when     end
+     a region contains a list, a tree or some other value of
+     a recursive datatype.                                            Here we have taken the liberty to extend the skeletal
+The first analysis we propose is multiplicity inference, which     language with pairs, projections (fst and snd), integer con-
+infers for each region an upper bound on how many times a          stants, and infix binary operations on integers (+, =, -, *).
+value is put into that region. A boxing analysis then elimi-       Also, we use parentheses for grouping. The above expression
+nates regions as described above. Next, storage mode analy-        evaluates to the pair (0, 8!) = (0, 40320).
+sis infers for each value allocation whether the value should
+be put at the top of the region (the normal case) or whether       3     Region-Annotated Terms
+it is possible to store the value at the bottom, thereby over-
+writing any value which the region may already contain.            Tofte and Talpin[17] describe a type-based translation from
+The storage mode analysis involves a region aliasing analy-        source expressions to region-annotated terms (called “target
+sis. The storage mode analysis is essential for handling tail      terms” in [17]). These region-annotated terms contain only
+recursion.                                                         that type information which is needed for the evaluation
+     Multiplicity information and representation information       of such expressions, namely region annotations. However,
+can then be used in physical size inference which calculates       in this paper we use the region-annotated expressions as
+an upper bound on the physical size of every region.               source expressions for further type-based transformations,
+     A key difference between different kinds of regions (be-      so it is useful also to have an explicitly typed version of
+sides their sizes) is the way in which they are allocated and      the language. We therefore present both, together with an
+accessed. This plays a central rôle in all the analyses. We use   erase function from explicitly typed to untyped expressions.
+the term Region Representation Inference for the analyses          When convenient, we shall present both an untyped and an
+starting with multiplicity inference and ending with physi-        explicitly typed version of our intermediate languages; the
+cal size inference.                                                untyped version contains only the information which is used
+     The Kit has an Abstract Machine (called the KAM)              in the dynamic semantics of the language, while the explic-
+which models a RISC architecture except that it has in-            itly typed expression contains information which is used for
+finitely many registers. After Region Representation Infer-        further translation.
+ence, compilation into the KAM is straightforward. Els-
+man and Hallenberg[6] have recently completed a backend
+from KAM to HP PA-RISC assembly language using proven              3.1     Untyped Region-Annotated Terms
+techniques such as intraprocedural register allocation based
+                                                                   Let RegVar be a denumerably infinite set of region variables,
+on graph colouring. A backend generating ANSI C is also
+                                                                   ranged over by ρ. For any syntactic class, c, let ~c denote the
+available. The ML Kit currently compiles all of Core ML
+                                                                   syntactic class defined by
+(including recursive datatypes, references, exceptions and
+higher-order functions); an implementation of Modules is               ~c ::=            empty
+under consideration.                                                      | c
+     In the rest of the paper we describe the new region-                 | c1 ,···,cn   (n ≥ 2)
+specific program analyses, from multiplicity inference to KAM
+code generation. Sections 2 and 3 consist mainly of a review           We now introduce syntactic classes of allocation direc-
+of previous work. We start out by presenting the language          tives, a, region binders, b, and expressions, e, by
+of region-annotated terms.                                             a ::= at ρ     b ::= ρ
+   e ::= true a | false a | x | (λx.e) a | e1 e2                          letregion ρ6 in
+     | if e then e else e                                                  letrec f [ρ0 ,ρ7 ,ρ8 ,ρ9 ,ρ10 ,ρ11 ,
+     | let x = e in e end                                                                ρ12 ,ρ13 ,ρ14 ,ρ15 ](x ) at ρ6 =
+     | letregion b in e end                                                 letrec facacc[ρ16 ,ρ17 ,ρ18 ](p) at ρ7 =
+                                                                               let n= fst p in let acc= snd p in
+     | letrec f [~b](x) a = e in e end
+                                                                                letregion ρ19 in
+     | f [~a ] a
+                                                                                 if letregion ρ21 in
+    This language of expressions will be used as our untyped                         (n = 0 at ρ21 ) at ρ19
+language throughout, but we shall gradually refine the defi-                         end then p
+nitions of allocation directives and region binders to provide                   else facacc[ρ16 ,ρ17 ,ρ18 ]
+more information.                                                                         (letregion ρ24 in
+    Let us briefly review the evaluation of region-annotated                                 (n - 1 at ρ24 ) at ρ18
+terms. (Details and an operational semantics are found                                     end,(n*acc)at ρ17 )at ρ16
+in [17].) An expression letregion ρ in e end is evaluated                       end end end
+thus: first a region is allocated and bound to ρ; then e                    in
+is evaluated (probably using the region for storing and re-                   ((λy.facacc[ρ13 ,ρ14 ,ρ15 ]y)at ρ12 ,
+trieving values) and then, when end is reached, the region is                  facacc[ρ9 ,ρ10 ,ρ11 ]
+deallocated. An annotation of the form at ρ indicates that                         (letregion ρ27 in
+the value of the expression preceding the annotation should                          (x + 3 at ρ27 ) at ρ11
+be put into the region bound to ρ. Writing a value into a                           end, 1 at ρ10 ) at ρ9 ) at ρ8
+region adds the value at the one end (referred to as the top)               end
+of the region, increasing the number of values held in that                in letregion ρ28 ,ρ29 ,ρ30 ,ρ31 ,ρ32 in
+region by one.                                                                   (letregion ρ33 ,ρ34 ,ρ35 ,ρ36 in
+    A function f bound by letrec is region-polymorphic: it                          fst(letregion ρ37 in
+has a (perhaps empty) list of formal region parameters and                                 f [ρ37 ,ρ31 ,ρ33 ,ρ34 ,ρ35 ,ρ36 ,
+may be applied to different actual regions at different call                                  ρ32 ,ρ28 ,ρ29 ,ρ30 ] 7 at ρ37
+sites. An expression f [~a ]atρ creates a function closure in                            end)
+region ρ, in which the formals of f have been bound to the                         end) (8 at ρ30 , 1 at ρ29 ) at ρ28
+actual regions ~a.                                                             end
+    We write letregion ρ     ~ in e end for                                end
+                                                                          end
+    letregion ρ1
+    in ··· letregion ρk in e end ···                                               Figure 1: A Region-annotated Expression
+    end
+when ρ~ = ρ1 , . . . , ρk . Further, f [ρ1 , . . . , ρk ] a abbreviates
+f [atρ1 , . . . , atρk ] a. Expressions of the form                       type schemes, σ, and compound type schemes, π, take the
+                                                                          form:
+         letregion ρ in f [ρ1 , . . . , ρk ]at ρ (e) end                                                              ǫ.ϕ
+                                                                                        τ    ::=   bool | α | µ −−−→ µ
+(where ρ ∈ / {ρ1 , . . . , ρk } and ρ does not occur free in e) are                     µ    ::=   (τ, ρ)
+so common that we abbreviate them to just f [ρ1 , . . . , ρk ] e.                       σ    ::=   τ | ∀α.σ | ∀ǫ.σ
+    A region-annotated expression corresponding to the source
+expression in Section 2 is shown in Figure 1.                                           π    ::=   τ | ∀α.π | ∀ǫ.π | ∀ρ.π
+    Aiken, Fähndrich and Levien[1] have developed an analy-
+sis which seeks to do the actual region allocation in letregion               An object of the form ǫ.ϕ (formally a pair (ǫ, ϕ)) on a
+                                                                                               ǫ.ϕ
+ρ in e end as late as possible after the letregion and which              function arrow µ −−   −→ µ′ is called an arrow effect. Here ϕ
+seeks to do the region de-allocation as early as possible be-             is the effect of evaluating the body of the function.
+fore the end. In some cases they achieve asymptotic memory                    A finite map is a map with finite domain. The domain
+savings over plain region inference (where allocation is done             and range of a finite map f are denoted Dom(f ) and Rng(f ),
+at letregion and de-allocation is done at end), and the re-               respectively. When f and g are finite maps, f +g is the finite
+sult can never be worse than without their analysis.                      map whose domain is Dom(f ) ∪ Dom(g) and whose value is
+                                                                          g(x), if x ∈ Dom(g), and f (x) otherwise. f ↓ A means the
+                                                                          restriction of f to A, and f \\ A means f restricted to the
+3.2     Typed Region-Annotated Terms                                      complement of A.
+The type system presented in this section is essentially the                  A type environment, TE, is a finite map from program
+one of [17]. The system has its roots in work on effect in-               variables to pairs of the form (σ, ρ) or (π, ρ).
+ference [9,11,12,16], which is also used in connection with                   A substitution S is a triple (S r , S t , S e ), where S r is a
+concurrency[14].                                                          finite map from region variables to region variables, S t is a
+    For the region type system, we assume a denumerably                   finite map from type variables to types and S e is a finite map
+infinite set TyVar of type variables, ranged over by α, and a             from effect variables to arrow effects. Its effect is to carry out
+denumerably infinite set EffectVar of effect variables, ranged            the three substitutions simultaneously on the three kinds of
+over by ǫ.                                                                variables.
+    An effect, ϕ, is a finite set of atomic effects. An atomic                For any compound type scheme
+effect, η, is either a token of the form get(ρ) or put(ρ), or
+it is an effect variable. Types, τ , types and places, µ, simple                            π = ∀ρ1 ···ρk α1 ···αn ǫ1 ···ǫm .τ
+and type τ ′ , we say that τ ′ is an instance of π (via S),                                                   TE(f ) = (π, ρ′ )
+written π ≥ τ ′ , if there exists a substitution                                                    π ≥ τ via S ϕ = {get(ρ′ ), put(ρ)}
+                                                                                                                                                     (9)
+                                                                                                        TE ⊢ fil (S) at ρ : (τ, ρ), ϕ
+          S=(         {ρ1 7→ ρ′1 , . . . , ρk 7→ ρ′k },
+                      {α1 7→ τ1 , . . . , αn 7→ τn },                                             TE ⊢ e : µ, ϕ fv(ϕ′ ) ∩ fv(TE, µ) = ∅
+                      {ǫ1 7→ ǫ′1 .ϕ1 , . . . , ǫm 7→ ǫ′m .ϕm })                                                                                     (10)
+                                                                                                 TE ⊢ letregion ϕ′ in e′ end : µ, ϕ \ ϕ′
+such that S(τ ) = τ ′ . Similarly for simple type schemes. The
+instance list of S, written il(S), is the triple                                           For any semantic object A, frv(A) denotes the set of
+                                                                                       region variables that occur free in A, ftv(A) denotes the set
+        ([ρ′1 , . . . , ρ′k ], [τ1 , . . . , τn ], [ǫ′1 .ϕ1 , . . . ǫ′m .ϕm ])         of type variables that occur free in A, fev(A) denotes the
+                                                                                       set of effect variables that occur free in A and fv(A) denotes
+More generally, we refer to triples of above form as instance                          the union of all of the above.
+lists and use il to range over them. Instance lists decorate                               The erasure of an explicitly typed region-annotated ex-
+applied (i.e., non-binding) occurrences of program variables.                          pression e, written er (e), is an untyped, region-annotated
+    We now present a type system for explicitly typed region-                          expression obtained by erasing type and effect information.
+annotated terms. It allows one to infer sentences of the form                          We show a couple of the defining equations:
+TE ⊢ e : µ, ϕ. Formally, an explicitly typed region-annotated
+term is a term e, for which there exist µ and ϕ such that                               er (letregion ϕ in e end) =
+TE ⊢ e : µ, ϕ. For given TE and e there is at most one such                                letregion frv ϕ in er (e) end
+µ and ϕ (and at most one derivation proving TE ⊢ e : µ, ϕ).                             er (letrec f : (∀~       ρ~ǫα
+                                                                                                                    ~ .τ, ρ) (x) =e1 in e2 end) =
+The type system is essentially the same as the one in [17],                                letrec f [~     ρ ]atρ=er (e1 ) in er (e2 ) end
+except that we have dropped the source expressions and                                  er (f( ,[ρ1 ,...,ρk ], ) at ρ) = f [ρ1 ,. . .,ρk ] at ρ
+added type, region and effect annotations on terms.
+
+Region-Annotated Terms                                            TE ⊢ e : µ, ϕ        4     Multiplicity Inference
+
+                                                                                 (1)   Multiplicity Inference is concerned with inferring for each
+              TE ⊢ true at ρ : (bool, ρ), {put(ρ)}                                     region, how many times a value is put into that region. We
+                                                                                       introduce a syntactic class of multiplicities, ranged over by
+                                                                                       m:
+                                                                                 (2)
+             TE ⊢ false at ρ : (bool, ρ), {put(ρ)}
+                                                                                           m ::= 0 | 1 | ∞
+                     TE(x) = (σ, ρ) σ ≥ τ via S                                        Addition of multiplicities is defined by:
+                                                                                 (3)
+                        TE ⊢ xil (S) : (τ, ρ), ∅                                                         0      if m1 = m2 = 0;
+                                                                                           m1 ⊕ m2 =       1     if m1 = 0 ∧ m2 = 1 or vice versa
+                                                                      ′
+          TE + {x 7→ µ1 } ⊢ e : µ2 , ϕ                      ϕ⊆ϕ                                            ∞     otherwise
+                                                                                 (4)
+            ǫ.ϕ′                                 ǫ.ϕ′
+  TE ⊢ (λ          x : µ1 .e) at ρ : (µ1 −−−→ µ2 , ρ), {put(ρ)}                        The maximum of m1 and m2 , written max (m1 , m2 ), and
+                                                                                       the product of m1 and m2 , written m1 ⊗ m2 , are defined
+                 TE ⊢ e1 : (µ′ −−−−
+                                           ǫ.ϕ
+                                  → µ, ρ), ϕ1
+                                  0                                                    similarly.
+                       TE ⊢ e2 : µ′ , ϕ2
+              ϕ = ϕ0 ∪ ϕ1 ∪ ϕ2 ∪ {ǫ} ∪ {get(ρ)}                                        4.1    Untyped Multiplicity-Annotated Terms
+                                                                                 (5)
+                      TE ⊢ e1 e2 : µ, ϕ
+                                                                                       We modify the class of region binders to become:
+ TE ⊢ e1 : (bool, ρ), ϕ1 TE ⊢ e2 : µ, ϕ2 TE ⊢ e3 : µ, ϕ3                                   b ::= ρ : m
+           TE ⊢ if e1 then e2 else e3                                                      Let us assume that every region variable ρ is only bound
+                   : µ, {get(ρ)} ∪ ϕ1 ∪ ϕ1 ∪ ϕ3                                        once in any given expression. We then define the multiplicity
+                                                       (6)                             of ρ, written mul(ρ), to be the multiplicity which occurs in
+                                                                                       the binder which binds ρ, and ∞ otherwise (i.e., if ρ is free).
+                 TE ⊢ e1 : (τ1 , ρ1 ), ϕ1                                                  Evaluation of multiplicity-annotated expressions can be
+       σ1 = ∀~
+             α ~ǫ .τ1 fv(~ α, ~ǫ) ∩ fv(TE, ϕ1 ) = ∅                                    defined using an operational semantics which has two region
+          TE + {x 7→ (σ1 , ρ1 )} ⊢ e2 : µ, ϕ2                                          stacks, namely a stack of regions each of which can accept at
+                                                                                 (7)   most one write and a stack of regions each of which can ac-
+  TE ⊢ let x : (σ1 , ρ1 ) = e1 in e2 end : µ, ϕ1 ∪ ϕ2                                  cept an unbounded number of writes. (The dynamic seman-
+                                                                                       tics for region annotated terms in [17] has only the second
+        ρ ~ǫ.τ π ′ = ∀~
+   π = ∀~             α.π fv(~       ~, ~ǫ ) ∩ fv(TE, ϕ1 ) = ∅
+                                  α, ρ                                                 kind of region stack.)
+                            ′   ′
+   TE + {f 7→ (π, ρ)} ⊢ (λǫ .ϕ x : µx .e1 ) at ρ : (τ, ρ), ϕ1                              In an expression of the form
+              TE + {f 7→ (π ′ , ρ)} ⊢ e2 : µ, ϕ2
+                                                                                                         letregion ρ : m in e end
+ TE ⊢ letrec f : (π ′ , ρ)(x) = e1 in e2 end : µ, ϕ1 ∪ ϕ2
+                                                                                 (8)   the multiplicity m is an upper bound on the number of times
+                                                                                       a value is put into the region which will be bound to ρ at
+runtime. Thus, if m = ∞ we allocate a region on the stack of             Multiplicity-Annotated Terms TE ⊢ e : µ, ψ
+unbounded regions and otherwise on the stack of write-once
+regions.                                                                                                                                 (11)
+   In an expression                                                                 TE ⊢ true at ρ : (bool, ρ), {put(ρ) 7→ 1}
+
+         letrec f [. . .,ρ:m,. . .](x) a = e1 in e2
+                                                                                                                                         (12)
+                                                                                   TE ⊢ false at ρ : (bool, ρ), {put(ρ) 7→ 1}
+the multiplicity m is an upper bound on how many times
+the evaluation of the body of f (i.e., e1 ) puts a value into ρ
+— including calls that f may make to other functions or to                                 TE(x) = (σ, ρ) σ ≥ τ via S
+                                                                                                                                         (13)
+itself. Consider a reference to f (in e1 or in e2 )                                          TE ⊢ xil (S) : (τ, ρ), {}
+                      ··· f [. . .,ρ′ ,. . .] ···
+                                                                                  TE + {x 7→ µ1 } ⊢ e : µ2 , ψ         ψ ⊕ ψ ′′ = ψ ′
+It is possible to have mul(ρ) < ∞ and mul(ρ′ ) = ∞, signi-                                                     ǫ.ψ ′
+fying that f contributes a finite number of allocations to an             TE ⊢ (λǫ.ψ′ x : µ1 .e) at ρ : (µ1 −−−→ µ2 , ρ), {put(ρ) 7→ 1}
+unbounded region. Also, f is polymorphic in multiplicities,                                                                         (14)
+in the sense that if we have some other call of f :
+                      ··· f [. . .,ρ′′ ,. . .] ···                                                       ǫ.ψ
+                                                                                      TE ⊢ e1 : (µ′ −−−−0→ µ, ρ), ψ1
+                                                                                            TE ⊢ e2 : µ′ , ψ2
+we need not have mul (ρ′′ ) = mul(ρ′ ). This flexibility was
+                                                                               ψ = ψ0 ⊕ ψ1 ⊕ ψ2 ⊕ {ǫ 7→ 1} ⊕ {get(ρ) 7→ 1}
+found to be important in practice — without it, too many re-                                                                             (15)
+gions were ascribed multiplicity ∞. However, it means that                                  TE ⊢ e1 e2 : µ, ψ
+the dynamic region environment has to map region variables
+to pairs of the form (r, m), where r is a region name (iden-               TE ⊢ e1 : (bool, ρ), ψ1 TE ⊢ e2 : µ, ψ2 TE ⊢ e3 : µ, ψ3
+tifying the region) and m is the multiplicity of the region.                   TE ⊢ if e1 then e2 else e3
+At runtime, the multiplicity of a region is determined by                              : µ, {get(ρ) 7→ 1} ⊕ ψ1 ⊕ max (ψ2 , ψ3 )
+the letregion expression which generates it and it never                                                                        (16)
+changes, so (r, m) can be regarded as a region name r with
+a multiplicity attribute m.
+    When storing a value into a letrec-bound ρ it is now nec-                             TE ⊢ e1 : (τ1 , ρ1 ), ψ1
+essary to test at runtime to see what kind of store operation                  σ1 = ∀~
+                                                                                     α ~ǫ .τ1 fv(~ α, ~ǫ ) ∩ fv(TE, ψ1 ) = ∅
+should be performed. Allocation in the two kinds of regions                        TE + {x 7→ (σ1 , ρ1 )} ⊢ e2 : µ, ψ2
+                                                                                                                                         (17)
+is done differently; for unbounded regions we first have to               TE ⊢ let x : (σ1 , ρ1 ) = e1 in e2 end : µ, ψ1 ⊕ ψ2
+allocate new space within the region, but for write-once re-
+gions, we can write directly knowing that there will be space                    ρ ~ǫ.τ π ′ = ∀~
+                                                                            π = ∀~             α.π fv(~       ~, ~ǫ ) ∩ fv(TE, ψ1 ) = ∅
+                                                                                                           α, ρ
+for one write.                                                                                       ′   ′
+                                                                            TE + {f 7→ (π, ρ)} ⊢ (λǫ .ψ x : µx .e1 ) at ρ : (τ, ρ), ψ1
+                                                                                       TE + {f 7→ (π ′ , ρ)} ⊢ e2 : µ, ψ2
+4.2     Typed Multiplicity-Annotated Terms                                TE ⊢ letrec f : (π ′ , ρ)(x) = e1 in e2 end : µ, ψ1 ⊕ ψ2
+A multiplicity effect is a finite map from atomic effects to                                                                           (18)
+multiplicities; we use ψ to range over multiplicity effects.
+The extension of ψ to a total map which is 0 outside the                                    TE(f ) = (π, ρ′ )
+domain of ψ is denoted ψ + . Let ψ1 and ψ2 be multiplicity                    π ≥ τ via S ψ = {get(ρ′ ) 7→ 1, put(ρ) 7→ 1}
+effects. The sum of ψ1 and ψ2 , written ψ1 ⊕ ψ2 , is the                                                                                 (19)
+                                                                                       TE ⊢ fil (S) at ρ : (τ, ρ), ψ
+multiplicity effect which has domain Dom(ψ1 ) ∪ Dom(ψ2 )
+and values
+                                                                                 TE ⊢ e : µ, ψ fv(ψ ′ ) ∩ fv(TE, µ) = ∅
+                (ψ1 ⊕ ψ2 )(η) = ψ1+ (η) ⊕ ψ2+ (η)                                                                                        (20)
+                                                                                TE ⊢ letregion ψ ′ in e′ end : µ, ψ \\ |ψ ′ |
+Similarly, the maximum of ψ1 and ψ2 , written max (ψ1 , ψ2 ),
+is defined by                                                                                TE ⊢ e : µ, ψ    ψ′ ≥ ψ
+                                                                                                                                         (21)
+           (max (ψ1 , ψ2 ))(η) = max (ψ1+ (η), ψ2+ (η))                                          TE ⊢ e : µ, ψ ′
+Finally, when ψ is a multiplicity effect and m is a multiplic-
+ity, the scalar product, m ⊗ ψ, is the multiplicity effect with              Note that union of effects has turned into sum of mul-
+the same domain as ψ and values (m ⊗ ψ)(η) = m ⊗ (ψ(η)).                 tiplicity effects, except at the conditional, where maximum
+    The semantic objects of typed multiplicity-annotated terms           is used. A more substantial change is in the definition of
+are as those for typed region-annotated terms, except that               what it means to apply substitutions (rules 13 and 19 rely
+effects are replaced by multiplicity effects everywhere. We              on this)
+shall also use τ , S etc. to range over semantic objects with                A (multiplicity) substitution is a triple S = (S r , S t , S e ),
+multiplicities, and then use vertical bars (|τ |, |S|, . . .) to refer   where S t is a map from type variables to types, S r is a
+to the semantic objects obtained by replacing every multi-               map from region variables to region variables and S e is a
+plicity effect with its domain, which is an effect. We write             map from effect variables to multiplicity arrow effects (ǫ.ψ).
+ψ ′ ≥ ψ to mean |ψ ′ | = |ψ| and ψ ′ (η) ≥ ψ(η), for all                 Each of these finite maps extend to total maps — in the case
+η ∈ Dom(ψ).                                                              of S e by mapping each effect variable ǫ outside the domain
+    The typing rules for multiplicity-annotated terms are:               of S e to the multiplicity arrow effect ǫ.{}.
+   We define                                                         where {ρ1 , . . . , ρk } = frv(ψ) and
+              M
+S r (ψ) =          {put(S r (ρ)) 7→ ψ(put(ρ)) | put(ρ) ∈ |ψ|}                               bi = ρi : ψ + (put(ρi ))
+              M
+          ⊕        {get(S r (ρ)) 7→ ψ(get(ρ)) | get(ρ) ∈ |ψ|}        for i = 1 . . . k.
+          ⊕   ψ ↓ EffectVar                                           er (letrec f : (π ′ , ρ)(x) = e1 in e2 end) =
+                                                                         letrec f [b1 ,. . .,bk ]atρ=er (e1 ) in er (e2 ) end
+
+        S e (ψ) =     ψ \\ EffectVar ⊕                               where      π′      =                          ~ ~ǫ.(µ1 −−
+                                                                                                  ∀ρ1 , . . . , ρk α         ǫ.ψ
+                                                                                                                              −→ µ2 )     and
+                      M                   ′              ′           bi = ρi : ψ + (put(ρi )), i = 1 . . . k.
+                           {ψ(ǫ) ⊗ ({ǫ 7→ 1} ⊕ ψ ) |
+                            ǫ ∈ Dom(ψ) ∧ ǫ′ .ψ ′ = S e (ǫ)}          4.3      Removal of get-regions
+Moreover, define                                                     Consider a declaration of the form
+
+                   S e (ǫ.ψ) = ǫ′ .(ψ ′ ⊕ S e (ψ))                                   letrec f [~b](x) a = e in e end
+
+where ǫ′ .ψ ′ = S e (ǫ). Finally, we define                          Write ~b in the form ρ1 : m1 , . . . , ρk : mk . If ρ ∈ {ρ1 , . . . , ρk }
+                                                                     is such that there is no put(ρ) anywhere in the type of f ,
+               (S r , S t , S e )(A) = S t (S e (S r (A)))           then f does not really need ρ: putting a value into a region
+                                                                     requires region information, but reading a value does not.
+where A can be an arrow effect, a type or a type and place.          Such region variables are called get-regions (of f ). They
+Substitutions can also be applied to type schemes, after re-         can be eliminated from the list of region formals, provided
+naming of bound variables to avoid capture, when necessary.          the corresponding actual arguments in calls of f are removed
+Finally, a substitution can be applied to a type environment         too.
+TE by applying it to every pair (σ, ρ) or (π, ρ) in the range
+of TE.                                                               letregion ρ6 :1 in
+    We say that a multiplicity-annotated expression e is well-        letrec f [ρ7 :1,ρ8 :1,ρ9 :∞, ρ10 :∞,ρ11 :∞,
+annotated in TE if there exists a µ and a ψ such that TE ⊢                       ρ12 :1,ρ13 :0,ρ14 :0,ρ15 :0](x ) at ρ6 =
+e : µ, ψ. For given TE and e, there exists at most one such            letrec facacc[ρ16 :∞,ρ17 :∞,ρ18 :∞](p) at ρ7 =
+µ and ψ.                                                                  let n = fst p in let acc = snd p in
+    Multiplicity Inference is the following problem: given                 letregion ρ19 :1 in
+TE, e, µ and ϕ with TE ⊢ e : µ : ϕ according to rules                       if letregion ρ21 :1 in
+(1)–(10) and given a multiplicity type environment TE ′ with                    (n = 0 at ρ21 ) at ρ19
+|TE ′ | = TE, find a multiplicity-annotated term e′ which is                    end then p
+well-annotated in TE ′ and satisfies |e′ | = e.                             else facacc[ρ16 ,ρ17 ,ρ18 ]
+    When e is closed, there is a trivial solution to the Multi-                      (letregion ρ24 :1 in
+plicity Inference Problem: choose all multiplicities to be ∞.                          (n - 1 at ρ24 ) at ρ18
+The object is of course to choose multiplicities as small as                          end, (n * acc) at ρ17 ) at ρ16
+possible.                                                                  end end end
+    Vejlstrup’s M.Sc. thesis[18] contains a multiplicity infer-        in
+ence algorithm and a proof that it is correct and always ter-            ((λ y.facacc[ρ13 ,ρ14 ,ρ15 ]y) at ρ12 ,(*1*)
+minates. The algorithm does not always find minimal mul-                  facacc[ρ9 ,ρ10 ,ρ11 ]
+tiplicities. One problem is that substitution and maximum                     (letregion ρ27 :1
+do not commute; in general one only has S e (max (ψ1 , ψ2 )) ≥                  (x + 3 at ρ27 ) at ρ11
+max (S e (ψ1 ), S e (ψ2 )). In particular, if a lambda-bound vari-             end, 1 at ρ10 ) at ρ9 ) at ρ8
+able, f , occurs in two different conditionals, unification on         end
+the type of of f during the multiplicity inference of the sec-        in letregion ρ28 :∞,ρ29 :∞,ρ30 :∞,ρ31 :1,ρ32 :1
+ond conditional can increase the effect of the first condi-               in (letregion ρ33 :1,ρ34 :∞,ρ35 :∞,ρ36 :∞
+tional:                                                                        in fst (letregion ρ37 :1 in
+                   ǫ .{put(ρ2 )}
+                                                                                          f [ρ31 ,ρ33 ,ρ34 ,ρ35 ,ρ36 ,
+λ f : ((int, ρ1 ) −−1−−−−−−− −→(int, ρ2 ), ρ3 ).                                             ρ32 ,ρ28 ,ρ29 ,ρ30 ] 7 at ρ37
+   let x = if true then 1 at ρ2 else f (1 at ρ1 )                                        end)
+   in if true then (λy.1 at ρ2 ) at ρ3 else f                                  end) (8 at ρ30 , 1 at ρ29 ) at ρ28
+                                                                          end
+Here the effect of evaluating x will end up having two put            end
+effects on ρ2 , although one would be sound.                         end
+    Judging from experience, however, the algorithm is usu-
+ally good at detecting finite regions (see Section 9).               Figure 2: After Multiplicity Inference and elimination of
+    Erasure of a typed multiplicity-annotated term gives an          get-regions
+untyped multiplicity-annotated term. We show some of the
+defining equations:
+                                                                        In what follows, we always use the more aggressive erase
+ er (letregion ψ in e end) =                                         operations which removes both type information and get-
+    letregion b1 ···bk in er (e) end                                 regions. The erasure of a typed multiplicity-annotated ex-
+pression which corresponds to the region annotated exam-          letregion ρ6 :1 in
+ple in Figure 1 is shown in Figure 2. Notice that most re-         letrec f [ρ7 :1,ρ8 :1,ρ9 :∞,
+gion binders have been given finite multiplicity and that f                        ρ12 :1,ρ13 :0](x ) at ρ6 =
+has had the get-region ρ0 removed. The λy.facacc y in line          letrec facacc[ρ16 :∞](p) at ρ7 =
+(*1*) is put into a write-once region (ρ32 ), which eventually        let n= fst p in let acc= snd p in
+is stack-allocated, even though the closure “escapes”.                  if n = 0 then p
+                                                                        else facacc[ρ16 ]((n-1,n*acc)at ρ16 )
+                                                                      end end
+5     Unboxed Values                                                in
+                                                                      ((λy.facacc[ρ13 ]y) at ρ12 ,
+In the plain region inference scheme[17], every value is repre-        facacc[ρ9 ]((x + 3, 1)at ρ9 ))at ρ8
+sented “boxed”, i.e., by a pointer to the actual value, which       end
+resides in a region. However, it is not necessary to box val-      in letregion ρ28 :∞,ρ31 :1,ρ32 :1 in
+ues whose natural size is not bigger than what a register                (letregion ρ33 :1,ρ34 :∞ in
+can hold. Let us refer to such values as word-sized. In the                 fst(f [ρ31 ,ρ33 ,ρ34 ,ρ32 ,ρ28 ] 7)
+ML Kit, the word-sized values are conservatively defined to                end)((8,1)at ρ28 )
+be precisely the integers and the booleans. Storing a word-            end
+sized value allocates no space in memory; it just stores the       end
+value in a register.                                              end
+    Let r be a region at runtime. If all put operations on r
+are putting word-sized values, then no values at all are put
+into r, and r could be eliminated altogether. This holds,               Figure 3: After elimination of word-typed regions
+even if there are multiple put operations to the region. For
+every storage operation v at ρ in the program, enough of the
+type of v is known statically to decide the appropriate repre-    the program. (Get-regions of region-polymorphic functions
+sentation (boxed/unboxed). This relies on the fact that v is      have region type ⊥, if they are not removed.)
+a syntactic value. Detecting whether all storage operations           The type system of region types is monomorphic in that
+to ρ store word-sized values requires a simple region flow        every region variable is assigned a ground region type.
+analysis, which we describe in this section. If ρ is a formal         The analysis which assigns region types to region binders
+parameter of some letrec-bound function, f , and all stores       is a simple constraint-based
+                                                                                       ·        analysis.
+                                                                                                ·         A constraint takes one
+to ρ are stores of word-sized values, then ρ is removed from      of the two forms r ⊒rt or r ⊒r ′ . A finite set of constraints
+the list of formal parameters of f , and all the corresponding    has a minimal solution (with respect to ⊑). It can be shown
+actuals in applications of f are removed too. This is true        that this solution can be found in time which is linear in the
+even if the multiplicity in the binder of ρ is not finite. This   number of constraints in the set.
+removes many region parameters in practice.                           Constraints are generated as follows: every binder ρ : m
+    In ML, all functions take one argument; “multiple” ar-        is associated with a fresh region type variable, written r(ρ).
+guments are represented by a tuple which in the Kit always        For every subexpression true·   at ρ or false at ρ of e, we
+is a boxed tuple. This is simple but inefficient. No doubt,       generate a constraint
+                                                                                   ·     r(ρ)⊒word. For all other at ρ in e we
+careful data representation analysis[10,15,8] would be very       generate a r(ρ)⊒⊤ constraint. Furthermore, if f is declared
+useful with regions. This has not yet been explored, how-         by
+ever.
+                                                                      letrec f [ρ′1 : m1 , . . . , ρ′k : mk ] (x) at ρ = e1 in e2
+
+5.1    Modified Syntax                                            then for every reference to f :
+
+We extend allocation directives to become                                               f [ρ1 , . . . , ρk ] at ρ
+                                                                                                              ·
+    a ::= at ρ | ignore                                           we generate the k constraints r(ρi )⊒r(ρ′i ), 1 ≤ i ≤ k.
+                                                                      Once the minimal solution has been found, every region
+In examples, we abbreviate v ignore to v.                         binder ρ : m which has been assigned region type word or
+    In the dynamic semantics, evaluating v ignore just re-        less is removed from the program, thus reducing the num-
+sults in v without performing any allocation in any region.       ber of letregions and the number of parameters to region-
+                                                                  polymorphic functions. Furthermore, all allocation direc-
+5.2    Boxity Constraints                                         tives at ρ (for the ρ in question) are changed into ignore.
+                                                                  When a formal region parameter is removed, all correspond-
+Let RegionTyVar be a denumerably infinite set of region           ing actuals must of course be removed too.
+type variables, ranged over by r. We introduce region types           The result of removing word regions from Figure 2 is
+rt:                                                               shown in Figure 3. Notice that by now, all letregion-bound
+                   rt ::=⊥ | word | ⊤ | r                         region variables with infinite multiplicity, except ρ28 and
+                                                                  ρ34 , have been eliminated. At runtime, there will be just
+Ground region types are ordered by ⊥⊑ word ⊑ ⊤. In-
+                                                                  two infinite regions.
+tuitively, a region can be given type word if all the values
+stored in it are word-sized. (The region need not have finite
+multiplicity.) Top (⊤) stands for all types that are not of       6     Storage Mode Analysis
+word size, e.g., record types and function types. Bottom (⊥)
+is the type of region variables ρ for which no atρ occurs in      The purpose of storage mode analysis was explained in the
+                                                                  Introduction. It operates with the following allocation di-
+rectives and binders                                             there is an edge from ρi to ρ′i and from ǫj to ǫ′j . Similarly
+                                                                 for let-bound variables. Finally, for every effect ǫ.ϕ occur-
+         a   ::=   at ρ | attop ρ | atbot ρ | sat ρ              ring anywhere in the program, there is an edge from ǫ to
+         b   ::=   ρ:m                                           every region and effect variable which occurs free in ϕ. In
+                                                                 the graph that arises thus, letregion bound variables are
+In the input expression, all allocation directives take the      always leaf nodes and region variables only lead to region
+form atρ; in the output, every at has been turned into           variables. For every node n in G, let hni denote the set of
+attop, atbot or sat. The idea is that one can transform          variables that are reachable in G starting from n, including
+at ρ into atbot ρ at some program point p, if and only if,       n itself.
+whenever p is reached during evaluation, the rest of the eval-       Let ρ be a region variable and let e be a region annotated
+uation does not use a value which has already been stored        expression which first binds ρ and then refers to ρ. The stor-
+into the region to which ρ is bound. Storage mode attop          age mode analysis depends on a distinction between whether
+should be used when it is certain that the region will contain   there is a λ between the binder of ρ and the use of ρ, or not.
+live values; sat (“somewhere at”) should be used when the        To be able to make this distinction precise, we introduce
+decision about storage mode should be delayed till runtime       three kinds of contexts. Two of these are local, meaning
+(typically when ρ is letrec-bound).                              that they do not allow going under lambda (or letrec). A
+    Storage Mode Analysis is based on statically inferred        local expression context, L, takes the form
+liveness properties. Liveness analysis has to take tempo-
+rary values into account. Inspired by the A-Normal Form                       L       ::=      []
+of Flanagan et al [7], we shall therefore assume that the in-                           |      if xil then L else e3
+put expression to the storage mode analysis conforms to the                             |      if xil then e2 else L
+following grammar of region annotated K-Normal Form ex-
+pressions:                                                                              |      let x : (σ, ρ) = L in e2
+                                                                                        |      let x : (σ, ρ) = e1 in L
+        e ::=      xil | v a | xil xil | fil [~a ] a0 xil
+                                                                                       |       letrec f : (π, ρ0 )[~b ] (x) a0 = e1
+            |      if xil then e else e
+                                                                                               in L end
+            |      let x : (σ, ρ) = e in e
+                                                                                       |       letregion b in L end
+              |    letrec f : (π, ρ0 )[~b ] (x) a0 = e
+                   in e end                                      Next, local allocation contexts, R, are given by
+               |   letregion b in e end                               R       ::=          L[v [ ]]
+        v    ::=   true | false | λx : µ.e                                      |          L[fil [a1 , . . . , ai−1 , [ ], ai+1 , . . . , ak ] a0 xil ]
+                                                                                |          L[fil [~a ] [ ] xil ]
+The key idea is that every intermediate result of the com-                        |        L[letrec f : (π, ρ0 )[~b ] (x) [ ] = e1
+putation is bound to a variable. The type information (σ,π                                    in e2 end]
+and µ) in K-Normal Forms is provided by region inference.
+Transformation into K-Normal Form can be done in linear          The last of the three kinds of context is a (global) expression
+time and does not affect the runtime behaviour of the ex-        context, which allows one to single out an arbitrary subex-
+pression. (Unlike Flanagan et al we do not linearise let         pression:
+bindings, as this would affect region inference in a negative
+way.)                                                             E   ::=             L
+    To enable region polymorphic functions to be applied in             |             L[let x : (σ, ρ) = (λx : µ.E) a in e end]
+contexts that allow different degrees of region overwriting,
+we pass the storage mode itself along with the region at                  |           L[letrec f : (π, ρ)[~b] (x) a0 = E in e2 end]
+runtime. Thus we have not only multiplicity polymorphism
+(Section 4) but also storage mode polymorphism (since we
+found that not having it made too many regions too big).             Given a local context L we say that a program variable
+    At runtime, a region may be accessible via more than         x is live at the hole of the context if it is a member of the
+one region variable, if it is passed as actual argument to a     set LV(L), defined by:
+region polymorphic function. This is called region aliasing.
+Storage Mode Analysis must take region aliasing into ac-         LV([ ]) = ∅
+count. We propose the following global, higher-order region      LV(if xil then L else e3 ) = LV(L)
+flow analysis. A directed graph G is built. There is one         LV(if xil then e2 else L) = LV(L)
+node in G for every region variable and every effect variable    LV(let x : (σ, ρ) = L in e2 end) =
+which occurs in the (K-normalised) program. (Thus, we can            LV(L) ∪ (FV(e2 ) \ {x})
+identify variables with nodes.) Whenever the program has         LV(let x : (σ, ρ) = e1 in L end) = LV(L)
+a letrec-bound program variable f with type scheme               LV(letrec f : (π, ρ0 )[~b ] (x) a0 = e1
+                                                                   in L end) = LV(L)
+                    π = ∀···ρi ···, α
+                                    ~ , ···ǫj ···.τ              LV(letregion b in L end) = LV(L)
+
+and whenever there is an applied occurrence of f :               Here FV(e) means the set of program variables that occur
+                                                                 free in e.
+                    f([···ρ′ ···],[~τ ],[···ǫ′ .ϕ′ ···])
+                            i               j    j
+   The definition is extended to local allocation contexts,                    letregion ρ6 :1 in
+R, as follows:                                                                  letrec f [ρ7 :1,ρ8 :1,ρ9 :∞,
+                                                                                            ρ12 :1,ρ13 :0](x ) atbot ρ6 =
+                  LV(L[v [ ]]) = FV(v) ∪ LV(L)                        (22)       letrec facacc[ρ16 :∞](p) sat ρ7 =
+                                                                                    let n= fst p in let acc= snd p in
+  LV(L[fil [a1 , . . . , ai−1 , [ ], ai+1 , . . . , ak ] a0 xil ]) = LV(L)              if n = 0 then p
+                                                                        (23)            else facacc[sat ρ16 ]
+           LV(L[fil [~a] [ ] xil ]) = {f, x} ∪ LV(L)                    (24)                     ((n-1,n*acc) sat ρ16 )
+                                                                                    end end
+LV(L[letrec f : (π, ρ0 )[~b ](x) [ ] =e1 in e2 end]) =                           in
+  (FV(e1 ) \ {f, x}) ∪ (FV(e2 ) \ {f }) ∪ LV(L)                                (*1*) ((λy.facacc[attop ρ13 ]y)sat ρ12 ,
+                                                                               (*2*) facacc[sat ρ9 ]((x + 3, 1)sat ρ9 )
+Intuitively, a variable is live at a hole in a local context, if                      ) at ρ8
+the variable is in scope at the hole and is used by the compu-                   end
+tation up to end of the context. In (22), v can be a lambda                     in letregion ρ28 :∞,ρ31 :1,ρ32 :1 in
+abstraction; the free variables of v are considered live at the                       (letregion ρ33 :1,ρ34 :∞ in
+allocation point, since they must be put into the closure for                            fst (f [atbot ρ31 ,atbot ρ33 ,
+v after memory for the closure has been allocated. In (23),                    (*3*)               atbot ρ34 ,atbot ρ32 ,
+the set of live variables is just LV(L), since the storage mode                                    atbot ρ28 ] 7)
+which is passed to f indicates whether the region contains                     (*4*) end)((8,1) attop ρ28 )
+values that are used after f returns. In (24), however, f                           end
+is considered live at the allocation point: at runtime, first                   end
+space for the closure is allocated and then the closure is cre-                end
+ated by appling f to the actual regions.) Similarly, in the
+case for letrec, f is not considered live at the hole, since
+the space for the region closure representing f is allocated                              Figure 4: After storage mode analysis
+before the closure is created.
+     Let e be an expression in K-normal form. For simplic-
+ity, we assume that e has no free program variables, that                                      ρ bound non-locally in E[R]
+all bound program variables are distinct and that every                                                                                  (29)
+                                                                                               E[R[at ρ]] ⇒ E[R[attop ρ]]
+region-polymorphic function has at precisely one region pa-
+rameter. (The generalisation to many region parameters is                      For brevity, we have shortened f : (π, ρ0 ) to f in (27) and
+straightforward.) Let x be a program variable which oc-                        (28). In (25), atbot is justified by the fact that no value
+curs in e. Let (T, ρ) be the type annotation of the binding                    which is used up to the point where the region is de-allocated
+occurrence of x, where T takes one of the forms τ , σ or π, de-                resides in ρ. (Here it is essential that R is a local context.)
+pending on how x is bound (see the definition of K-normal                      In (27), sat is justified by the fact that neither ρ nor any
+forms). We define the live region variables of x, written                      region with which it may be aliased contains a value which
+lrv (x), to be the set {hρi | ρ ∈ frv(T, ρ)} ∪ {hǫi ∩ RegVar |                 is needed by the rest of the body of f . Finally, in (29), we
+ǫ ∈ fev(T )}. Next, when X S       is a set of variables occur-                conservatively use attop, if ρ is bound outside the closest
+ring in e we define lrv (X) = {lrv (x) | x ∈ X}. Let C                         surrounding function.
+be an allocation context of the form E[R]. We say that                             Rules 25–29 have been implemented and tested in the
+a region variable ρ is bound non-locally in C, if C cannot                     Kit, but not proved correct.
+be written in the form E ′ [letregion ρ : m in R′ end] or                          Figure 4 shows the result of applying storage mode anal-
+E ′ [letrec f : (π, ρ0 )[ρ : m](x)a=R′ in e2 end] for any E ′                  ysis to the expression in Figure 3. At line (*1*) notice
+and R′ . (In other words, ρ is bound non-locally in C, if there                that we get attop ρ13 , by (29). Thus pairs will pile up in
+is an incomplete λ or letrec between the binder of ρ and                       ρ28 during the evaluation of the application in line (*4*).
+the hole of the context.) The following rules make it possi-                   By contrast, we get sat ρ9 in line (*2*), by (27). In line
+ble to change every atρ occurring in e into attop ρ, atbot ρ                   (*3*), ρ34 is passed as region actual corresponding to ρ9 .
+or sat ρ.                                                                      This happens with mode atbot, using (25), so that this “in-
+                                                                               finite” region ρ34 will only ever hold one pair.
+                   ρ 6∈ lrv (LV(R))
+                                                                      (25)
+        E[letregion ρ : m in R[at ρ] end] ⇒
+        E[letregion ρ : m in R[atbot ρ] end]                                   7   Physical Size Inference
+                                                                               At every value allocation v@ρ (where @ ∈ {attop, atbot, sat}),
+                   ρ ∈ lrv (LV(R))
+                                                                      (26)     the size of the value can be computed statically. (Every
+        E[letregion ρ : m in R[at ρ] end] ⇒                                    function is represented by a “flat” closure which contains
+        E[letregion ρ : m in R[attop ρ] end]                                   the values of the free variables of the function.) Also, the
+               lrv (LV(R)) ∩ hρi = ∅                                           multiplicity of the region is known. In case the multiplicity
+                                                                      (27)     is finite, the physical size of the region is to be the maxi-
+   E[letrec f [ρ : m](x)a=R[at ρ] in e2 end] ⇒
+                                                                               mum size of values that may be stored at ρ or at any region
+    E[letrec f [ρ : m](x)a=R[sat ρ] in e2 end]
+                                                                               variable with which ρ can be aliased. This maximum can be
+                lrv (LV(R)) ∩ hρi 6= ∅                                         found using the graph G computed in Section 6.
+                                                                      (28)
+   E[letrec f [ρ : m](x)a=R[at ρ] in e2 end] ⇒
+   E[letrec f [ρ : m](x)a=R[attop ρ] in e2 end]
+                                                                                                            s∗100%
+8     The Kit Abstract Machine                                                       Kit, s   NJ93, s93       s93
+                                                                    life                376       1,952       24%
+The KAM has a runtime stack, an infinite number of reg-             mandelbrot          352         852       41%
+isters and a region heap. The operations of the KAM are             knuth-bendix      4,000       2,300      174%
+similar to those of Appel[2], extended with operations for          simple            2,100       2,200       95%
+allocating and deallocating regions and for allocating mem-         fib                  92       1,000        9%
+ory in regions. Region names (Section 4.1) are represented          reynolds2            96       1,212        8%
+as 32 bit words, with the two low order bits being used for         reynolds3        40,000       1,204     3322%
+storing the region size (finite/infinite) and the storage mode      dangle              224      45,000      0.5%
+(attop/atbot). The KAM has operations for setting and               tailloop             96         880      11 %
+testing these bits. The region operations are implemented
+by a runtime system written in C.                                  Figure 5: Comparison of space between the ML Kit and
+    A region of unbounded size is represented by a linked          SML/NJ version 93. All numbers are in kilobytes and indi-
+list of fixed-size blocks of contiguous memory in the region       cate maximum resident memory used.
+heap. Regions with finite size are implemented on the run-
+time stack. That is, upon evaluating letregion ρ : k in e                            Kit, t   NJ93, t93      t∗100%
+                                                                                                               t93
+end, where k is a finite physical size, the variable ρ is bound
+                                                                    life              14.2        12.3      115.4 %
+to the current stack pointer which is then increased with k
+                                                                    mandelbrot        43.4        24.9      174.3 %
+words. Then e is evaluated and the stack pointer decreased
+                                                                    knuth-bendix      32.4        27.8      116.5 %
+by k words.
+                                                                    simple            62.2        17.4      357.5 %
+                                                                    fib               10.8        27.9       38.7 %
+9     Experimental Results                                          reynolds2         16.7        29.2        57.2%
+                                                                    reynolds3         23.8        27.7        85.9%
+The purposes of the experiments were (a) to assess the feasi-       dangle            1.56        14.4        10.8%
+bility of region-based execution by comparing the time and          tailloop          4.79        1.96        244 %
+space requirements of object programs produced by the Kit
+to time and space requirements of object programs produced            Figure 6: Comparison of running times (in seconds)
+by a first-rate ML compiler, namely Standard ML of New
+Jersey, and (b) to assess the importance of multiplicity in-
+ference and storage mode analysis.                                 sive use of floating point numbers, which are implemented
+    The benchmarks fall into two categories: (1) small pro-        very inefficiently in the Kit.
+grams designed to exhibit extreme behaviour (fib, reynolds2,           Considering that the Kit compiles programs very naı̈vely,
+reynolds3, dangle and tailloop); and (2) non-trivial pro-          apart from everything that has to do with regions, it ap-
+grams based on the Standard ML of New Jersey distribution          pears that neither the extra cost associated with allocating
+benchmarks (life, mandelbrot, knuth-bendix and simple);            into multiple regions nor the overhead of runtime region pa-
+the largest benchmark is simple (approx. 1150 lines of             rameters are prohibitive in practice.
+SML). The smallest benchmarks are shown in Section 9.3.
+In tables, we separate small benchmarks from other bench-
+marks by a horisontal line.                                        9.2    Region Representation Inference
+    All benchmarks were executed as stand-alone programs           Figure 7 summarises the static results of region representa-
+under the ML Kit (using the PA-RISC code generator) and            tion inference. In all the benchmarks, except tailloop, at
+Standard ML of New Jersey[3], version 93 on an HP PA-              least three out of four region variables were found not to
+RISC 9000s700 computer. All running times are in seconds           belong on the region heap.
+(user time, measured by the UNIX time program). Space
+is maximum resident memory in kilobytes (measured by the                             letregions    word     stack     heap
+UNIX top program).                                                  life                    469     23%      56 %      20%
+                                                                    mandelbrot              112     27%      58 %      14%
+9.1    Comparison with Standard ML of New                           knuth bendix           1014     17%      66 %      16%
+                                                                    simple                 2648     21%      66 %      11%
+       Jersey                                                       fib                      14     72%       28%       0%
+The numbers presented here must be read with caution,               reynolds2                85     21%      58 %      20%
+since the two compilers are very different. However, the            reynolds3                85     20%      57 %      22%
+numbers do give a rough indication of the feasibility of region-    dangle                   13     38%      46 %      15%
+based execution.                                                    tailloop                  9      0%       66%      33%
+    Figure 5 shows a comparison of space usage. There can
+be dramatic differences between using region inference and         Figure 7: For each program, the table shows how many le-
+using a (reference tracing) garbage collector. These differ-       tregion binders the region-annotated program contains, and
+ences will be explained in Section 9.3.                            the partitioning of these according to how they will be allo-
+                                                                   cated at runtime.
+    Figure 6 shows running times in seconds, still on the HP
+PA-RISC 9000s700. The numbers are Unix “user time”.
+                                                                       Figure 8 shows the distribution of allocations amongst
+The relatively poor performance of the Kit on simple is
+                                                                   stack and heap at runtime. In all cases, except dangle, at
+probably due to the fact that this benchmark makes inten-
+                                                                   least 85% of allocations were stack allocations. Remarkably,
+                                                                   the largest of the programs, simple, had more than 99% of
+all allocations happen on the stack. The difference between                         Space,    s∞ ∗100%   Time,     t∞ ∗100%
+the        number        of     heap       allocations      for                     s∞            s      t∞            t
+
+reynolds2 and reynolds3 shows that the static frequency of         life                548       138%      50.4       355%
+infinite letregions is not necessarily a good indication of dy-    mandelbrot        9,988     2,837%       223       514%
+namic behaviour (compare Figure 7). Notice that although           knuth-bendix      6,612       165%      77.9       240%
+reynolds3 “space leaks” in the Kit, the space leak is on the       simple            3,860       184%       296       476%
+heap and the vast majority of allocations are still stack al-      fib                 116       129%      32.4       300%
+locations and cause no space problems. This fits with our          reynolds2           120       125%      50.4       301%
+general experience that space leaks with region inference          reynolds3        40,000       100%      86.8       365%
+tend to stem from few isolated spots in the program. (This         dangle            1,732       687%      4.83       310%
+experience is based on the fact that we have built a region        tailloop             96       100%      10.2       208%
+profiler which can trace region sizes.)
+    To assess the importance of multiplicity inference, the       Figure 9: Space and time used in the Kit when all multi-
+benchmarks were also compiled and run on a version of the         plicities are set to ∞. The numbers are compared with the
+Kit in which all multiplicities were set to infinity (while all   results from Figures 5 and 6.
+other analyses were left enabled), see Figure 9. For all the
+benchmarks, multiplicity inference gives speedups of more                           Space,    s⊤ ∗100%   Time,     t⊤ ∗100%
+
+than 200%: allocation into a region of finite multiplicity is                       s⊤            s      t⊤            t
+
+cheaper than allocation into a region of unbounded multi-          life                768       204%       14.8     104%
+plicity. Multiplicty inference does not always yield big space     mandelbrot          352       100%       45.9     106%
+savings; it depends on whether many regions exist at the           knuth-bendix      4,620       116%       38.3     118%
+same time.                                                         simple            2,112       101%       76.2     123%
+    To assess the importance of storage mode analysis, the         fib                  92       100%       11.4     105%
+benchmarks were then compiled and run on a version of the          reynolds2            96       100%       18.5     111%
+Kit in which all storage modes were selected to attop (while       reynolds3        40,000       100%       25.2     106%
+all other analyses were left enabled), see Figure 10. With         dangle              240       107%       1.70     109%
+storage mode analysis enabled, tailloop runs in constant           tailloop              -           -         -         -
+space, but without storage mode analysis, a memory over-
+flow occurs. For life, the storage mode analysis ensures          Figure 10: Space and time used in the Kit when all storage
+that at most two generations of the game are alive at the         modes are set to attop. The numbers are compared with
+same time. (Without storage mode analysis, all generations        the results from Figures 5 and 6. tailloop crashes with
+pile up in the same regions.) That there are many cases           memory overflow.
+where storage mode analysis does not bring down the max-
+imal space usage is not surprising: maximal space usage is
+not necessarily reached by the kind of iterative computations     most obvious candidate is to allow more than one function
+for which storage mode analysis is intended.                      argument register and more than one function result reg-
+    Multiplicity inference appears to give significant time       ister. Also, the Kit (quite unnecessarily) represents every
+savings, across all benchmarks. Storage mode analysis is          function by a closure, even when all the call sites are known.
+more erratic: it serves an important purpose for some “iter-      Finally, improved in-lining might help. The Kit evaluates a
+ative” computations, but these do not necessarily dominate        comparison like i=0 by building a tagged tuple, passing it to
+overall space usage.                                              the equality function of the prelude, which takes apart the
+    Judging from the very high proportion of allocations that     tuple, calls the polymorphic equality function in the runtime
+happen on the stack in the Kit, optimisations that move           system, which eventually returns an integer, which is then
+stackable regions into registers could be very important. The     compared against an integer, resulting in a branch and store
+                                                                  in a register. We believe that this could be improved.
+
+                    stack al-     heap al-
+                    loca-         loca-           S∗100%          9.3    Discussion of extreme behaviour
+                                                   H+S
+                    tions, S      tions, H                        In this section we analyse some of the small benchmarks,
+ life               28,269,922     2,184,329        93%           which were designed to exhibit extreme behaviour. Here is
+ mandelbrot        158,376,021           340    > 99.9%           reynolds2:
+ knuth bendix       51,962,334     8,684,852        86%
+ simple             96,903,575       728,713      99.2%           datatype ’a tree =
+ fib                         1             0       100%               Lf
+ reynolds2          25,165,846            91    > 99.9%             | Br of ’a * ’a tree * ’a tree
+ reynolds3          42,991,640     4,194,393        91%
+ dangle              2,002,002     4,007,008        33%           fun mk_tree 0 = Lf
+ tailloop            4,004,004     4,004,006        50%             | mk_tree n = let val t = mk_tree(n-1)
+                                                                                  in Br(n,t,t)
+Figure 8: For each program, the table shows how many                              end
+allocations of objects were done in total at runtime (not
+including objects of runtime type word) and the partitioning      fun search p Lf = false
+of these according to whether they were done on the stack           | search p (Br(x,t1,t2)) =
+or the heap.                                                            if p x then true
+                                                                        else search (fn y => y=x orelse p y) t1
+             orelse                                                                  "\ndone\n")
+             search (fn y => y=x orelse p y) t2                  in
+                                                                   output(std_out,
+val it = search (fn _ => false) (mk_tree 20)                              "\nlooping...\n");
+                                                                   output(std_out,
+The program reynolds3 is obtained by replacing the search                 loop’(maxint,maxint))
+function of reynolds2 by:                                        end;
+fun member(x,[]) = false                                         Integers themselves are unboxed, but without storage mode
+  | member(x,x’::rest) =                                         analysis, the integer pairs fill up the memory.
+      x=x’ orelse member(x, rest)
+
+fun search p Lf = false                                          10    Conclusion
+  | search p (Br(x,t1,t2)) =
+      if member(x,p) then true                                   We have presented a series of region-based analyses for map-
+      else search (x::p) t1 orelse                               ping an abstract stack of regions onto real machines. All of
+           search (x::p) t2                                      these analyses were devised to solve needs which became ev-
+                                                                 ident from practical experiments. The combination of anal-
+Irrespective of whether region inference or garbage collection   yses presented here often works well in practice, but we have
+is used, the running time is exponential in n, where n is        also shown examples which suggest that it might be useful to
+the argument to mk_tree. (n is 20 in the example.) In            provide garbage collection as a supplement to region infer-
+reynolds2, the polymorphic recursion of region inference         ence, to handle those cases where the various static analyses
+separates the lifetimes of p and (fn y => y=x orelse p y).       cannot cope. (Such cases will always exist, for undecidablity
+In reynolds3, however, p and x::p are put in the same            reasons.) It is noteworthy, however, that all the benchmarks
+region, for region inference does not distinguish between a      we tried from the SML/NJ test suite could be made to run
+list and its tail. With region inference, space consumption      relatively well, even without garbage collection and without
+is linear in running time with reynolds3 and logarithmic in      many of the optimisations one expects to find in a mature
+running time with reynolds2. With garbage collection, it         compiler.
+is logarithmic in both cases.
+     Here is dangle:
+                                                                 Acknowledgements
+fun mklist 0 = []
+  | mklist n = n :: mklist(n-1)                                  We wish to thank Martin Elsman and Niels Hallenberg for
+                                                                 their work on the Kit, Raph Levien for finding mistakes
+fun cycle(p as (m,f)) =                                          in earlier versions of the storage mode analysis and Greg
+  if m=0 then p                                                  Morrisett for good advice on code generation. This work
+  else cycle(m-1,                                                is funded by the Danish National Research Council, in the
+         let val x = [(m, mklist 2000)]                          form of a Ph.D. scolarship for the first author and the DART
+         in fn () => #1(hd x) + f()                              grant for the second author.
+         end)
+
+val r = cycle(1000, fn() => 0);                                  References
+Region inference ensures that the list l produced by mklist       [1] Alexander Aiken, Manuel Fähndrich, and Raph Levien.
+2000 is discarded immediately after the closure for fn ()             Better static memory management: Improving region-
+=> #1(hd x) + f() is produced; note that the function will            based analysis of higher-order languages. In Proc. of
+not access l — in fact the closure will contain a dangling            the ACM SIGPLAN ’95 Conference on Programming
+pointer[17]. In garbage collected systems which do not allow          Languages and Implementation (PLDI), pages 174–185,
+dangling pointers, the space usage is O(m×n), where m and             La Jolla, CA, June 1995. ACM Press.
+n are the arguments to cycle and mklist, respectively (here
+m = 1000 and n = 2000). With region inference, the space          [2] Andrew W. Appel. Compiling with Continuations.
+usage is just O(m).                                                   Cambridge University Press, 1992.
+   Finally, here is tailloop:                                     [3] Andrew W. Appel and David B. MacQueen. A Stan-
+val x =                                                               dard ML compiler. In Gilles Kahn, editor, Functional
+let                                                                   Programming Languages and Computer Architecture.
+  val maxint = 2000                                                   ACM, Springer-Verlag, Sept 1987.
+  val zero = (0,0)                                                [4] Lars Birkedal, Nick Rothwell, Mads Tofte, and
+  fun is_zero(0,0) = true                                             David N. Turner. The ML Kit (Version 1). Technical
+    | is_zero _ = false                                               Report DIKU-report 93/14, Department of Computer
+  fun sub (m,n) =                                                     Science, University of Copenhagen, Universitetsparken
+      if n=0 then (m-1, maxint)                                       1, DK-2100 Copenhagen, 1993.
+      else (m, n-1)
+  fun loop (x as (m,n)) =                                         [5] L. Damas and R. Milner. Principal type schemes for
+      if is_zero x then x                                             functional programs. In Proc. 9th Annual ACM Symp.
+      else loop(sub x)                                                on Principles of Programming Languages, pages 207–
+  fun loop’ p = (loop p;                                              212, Jan. 1982.
+ [6] Martin Elsman and Niels Hallenberg. An optimizing
+     backend for the ML Kit using a stack of regions. Stu-
+     dent Project, Department of Computer Science, Uni-
+     versity of Copenhagen (DIKU), July 5 1995.
+ [7] Cormac Flanagan, Amr Sabry, Bruce F. Duba, and
+     Matthias Felleisen. The essence of compiling with con-
+     tinuations. In Proc. of the ACM SIGPLAN ’93 Confer-
+     ence on Programming Language Design and Implemen-
+     tation (PLDI), June 1993.
+ [8] Fritz Henglein and Jesper Jørgensen. Formally opti-
+     mal boxing. In Conference Record of POPL’94: 21st
+     ACM SIGPLAN-SIGACT Symposium on Principles of
+     Programming Languages, pages 213–226. ACM Press,
+     January 1994.
+ [9] P. Jouvelot and D.K. Gifford. Algebraic reconstruction
+     of types and effects. In Proceedings of the 18th ACM
+     Symposium on Principles of Programming Languages
+     (POPL), 1991.
+[10] Xavier Leroy. Unboxed objects and polymorphic typ-
+     ing. In Conference Record of the Nineteenth Annual
+     ACM SIGPLAN-SIGACT Symposium on Principles of
+     Programming Languages (POPL), pages 177–188. ACM
+     Press, January 1992.
+[11] J. M. Lucassen. Types and Effects, towards the integra-
+     tion of functional and imperative programming. PhD
+     thesis, MIT Laboratory for Computer Science, 1987.
+     MIT/LCS/TR-408.
+[12] J.M. Lucassen and D.K. Gifford. Polymorphic effect
+     systems. In Proceedings of the 1988 ACM Conference
+     on Principles of Programming Languages, 1988.
+[13] R. Milner. A theory of type polymorphism in program-
+     ming. J. Computer and System Sciences, 17:348–375,
+     1978.
+[14] Hanne Riis Nielson and Flemming Nielson. Higher-
+     order concurrent programs with finite communication
+     topology. In Conference Record of POPL’94: 21st ACM
+     SIGPLAN-SIGACT Symposium on Principles of Pro-
+     gramming Languages, pages 84–97. ACM Press, Jan-
+     uary 1994.
+[15] Zhong Shao. Compiling Standard ML for Efficient Ex-
+     ecution on Modern Machines. PhD thesis, Princeton
+     University, 1994. (Also available as Research Report
+     CS-TR-475-94).
+[16] Jean-Pierre Talpin and Pierre Jouvelot. Polymorphic
+     type, region and effect inference. Journal of Functional
+     Programming, 2(3), 1992.
+[17] Mads Tofte and Jean-Pierre Talpin. Implementing the
+     call-by-value lambda-calculus using a stack of regions.
+     In Proceedings of the 21st ACM SIGPLAN-SIGACT
+     Symposium on Principles of Programming Languages,
+     pages 188–201. ACM Press, January 1994.
+[18] Magnus Vejlstrup. Multiplicity inference. Master’s the-
+     sis, Dept. of Computer Science, Univ. of Copenhagen,
+     September 1994.
+

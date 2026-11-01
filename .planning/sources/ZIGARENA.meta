@@ -1,0 +1,7 @@
+id: ZIGARENA
+url: https://raw.githubusercontent.com/ziglang/zig/0.14.1/lib/std/heap/arena_allocator.zig
+origin: raw
+pinned: 2026-11-01
+sha256: ff7655ce77411b6ac81ad362c2d94fc15ac78702b742b96a35a0767c1f1731c6
+lines: 296
+bytes: 12968

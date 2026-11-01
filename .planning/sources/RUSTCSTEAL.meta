@@ -1,0 +1,7 @@
+id: RUSTCSTEAL
+url: https://raw.githubusercontent.com/rust-lang/rust/master/compiler/rustc_data_structures/src/steal.rs
+origin: raw
+pinned: 2026-11-01
+sha256: abad2548a7ffa300fa007461db0f0b36312e3ffd66c8ace441aa883991cf2072
+lines: 78
+bytes: 3270

@@ -1,0 +1,838 @@
+      Destination-Passing Style for Efficient Memory Management
+                           Amir Shaikhha∗                                                   Andrew Fitzgibbon
+                           EPFL, Switzerland                                               Microsoft HoloLens, UK
+                          amir.shaikhha@epfl.ch                                              awf@microsoft.com
+
+                        Simon Peyton Jones                                                  Dimitrios Vytiniotis
+                        Microsoft Research, UK                                             Microsoft Research, UK
+                        simonpj@microsoft.com                                              dimitris@microsoft.com
+
+Abstract                                                                   essential to eliminate intermediate arrays, and are well es-
+We show how to compile high-level functional array-processing              tablished. But fusion leaves behind an irreducible core of
+programs, drawn from image processing and machine learn-                   intermediate arrays that must exist to accommodate multi-
+ing, into C code that runs as fast as hand-written C. The key              ple or random-access consumers.
+idea is to transform the program to destination-passing style,                The key idea behind DPS is that every function is given
+which in turn enables a highly-efficient stack-like memory                 the storage in which to store its result. The caller of the
+allocation discipline.                                                     function is responsible for allocating the destination storage,
+                                                                           and deallocating it as soon as it is no longer needed. This
+CCS Concepts • Software and its engineering → Memory                       incurs a burden at the call site of computing the size of the
+management; Functional languages;                                          callee result, but we will show how a surprisingly rich input
+Keywords Destination-Passing Style, Array Programming                      language can nevertheless allow these computations to be
+                                                                           done statically, or in negligible time. Our contributions are:
+ACM Reference Format:
+                                                                           ∙ We propose a new destination-passing style intermediate
+Amir Shaikhha, Andrew Fitzgibbon, Simon Peyton Jones, and Dim-
+                                                                             representation that captures a stack-like memory manage-
+itrios Vytiniotis. 2017. Destination-Passing Style for Efficient Mem-
+ory Management. In Proceedings of 6th ACM SIGPLAN Inter-                     ment discipline and ensures there are no leaks (Section 3).
+national Workshop on Functional High-Performance Computing,                  This is a good compiler intermediate language because we
+Oxford, UK, September 7, 2017 (FHPC’17), 12 pages.                           can perform transformations on it and reason about how
+https://doi.org/10.1145/3122948.3122949                                      much memory a program will take. It also allows efficient
+                                                                             C code generation with bump-allocation. Although it is
+                                                                             folklore to compile functions in this style when the result
+1    Introduction                                                            size is known, we have not seen DPS used as an actual
+Applications in computer vision, robotics, and machine learn-                compiler intermediate language, despite the fact that DPS
+ing [32, 35] may need to run in memory-constrained envi-                     has been used for other purposes (c.f. Section 6).
+ronments with strict latency requirements, and have high                   ∙ DPS requires to know at the call site how much memory a
+turnover of small-to-medium-sized arrays. For these appli-                   function will need. We design a carefully-restricted higher-
+cations the overhead of most general-purpose memory man-                     order functional language, F  ̃︀ (Section 2) which is a subset
+agement, for example malloc/free, or of a garbage collector,                 of F#, and a compositional shape translation (Section 3.3)
+is unacceptable, so programmers often implement custom
+                                                                             that guarantees to compute the result size of any F      ̃︀ ex-
+memory management directly in C.
+                                                                             pression, either statically or at runtime, with no allocation,
+   In this paper we propose a technique that automates a
+                                                                             and a run-time cost independent of the data or its size
+common custom memory-management technique, which we
+                                                                             (Section 3.6). Other languages with similar properties [17]
+call destination passing style [20, 21] (DPS), as used in effi-
+                                                                             expose shape concerns intrusively at the language level,
+cient C and Fortran libraries such as BLAS. We allow the
+                                                                             while F̃︀ programs are just F#.
+programmer to code in a high-level functional style, while
+                                                                           ∙ We present the implementation of of the technique (Sec-
+guaranteeing efficient stack allocation of all intermediate ar-
+                                                                             tion 4) and evaluate the runtime and memory performance
+rays. Fusion techniques for such languages are absolutely
+                                                                             of both micro-benchmarks and real-life computer vision and
+∗
+This work was done while the author was doing an internship at               machine-learning workloads written in our high-level lan-
+Microsoft Research, Cambridge.                                               guage and compiled to C via DPS (as shown in Section 5).
+                                                                             We show that our approach gives performance comparable
+Permission to make digital or hard copies of all or part of this work
+for personal or classroom use is granted without fee provided that           to, and sometimes better than, idiomatic C++.
+copies are not made or distributed for profit or commercial advantage
+and that copies bear this notice and the full citation on the first
+page. Copyrights for components of this work owned by others than
+                                                                           2   F
+                                                                               ̃︀
+ACM must be honored. Abstracting with credit is permitted. To copy         F
+                                                                           ̃︀ (we pronounce it F smooth) is a subset of F#, an ML-like
+otherwise, or republish, to post on servers or to redistribute to lists,
+requires prior specific permission and/or a fee. Request permissions       functional programming language (the syntax in this paper
+from permissions@acm.org.                                                  is slightly different from F# for presentation reasons). It is
+FHPC’17, September 7, 2017, Oxford, UK                                     designed to be expressive enough to make it easy to write
+© 2017 Association for Computing Machinery.
+ACM ISBN 978-1-4503-5181-2/17/09. . . $15.00
+                                                                           array-processing workloads, while simultaneously being re-
+https://doi.org/10.1145/3122948.3122949                                    stricted enough to allow it to be compiled to code that is as
+FHPC’17, September 7, 2017, Oxford, UK           Amir Shaikhha, Andrew Fitzgibbon, Simon Peyton Jones, and Dimitrios Vytiniotis
+
+       e   ::=   ee                          – Application                    e1 : Bool   e2 : M    e3 : M              x:T∈Γ
+             |   𝜆x.e                        – Abstraction           (T-If)                                   (T-Var)
+                                                                            if e1 then e2 else e3 : M                 Γ⊢x:T
+             |   x                      – Variable Access                   e0 : T ⇒ M      e:T                Γ∪x:T⊢e:M
+             |   n                          – Scalar Value          (T-App)                         (T-Abs)
+             |   i                           – Index Value                        e0 e : M                    Γ ⊢ 𝜆x.e : T ⇒ M
+             |   N                    – Cardinality Value                          Γ ⊢ e1 : T1     Γ, x : T1 ⊢ e2 : T2
+                                                                           (T-Let)
+             |   c                – Constants (see below)                               Γ ⊢ let x = e1 in e2 : T2
+             |   let x = e in e – (Non-Rec.) Let Binding
+                                                                                    Figure 2. The type system of F
+                                                                                                                 ̃︀
+             |   if e then e else e          – Conditional
+      T    ::=   M                          – Matrix Type             Although F ̃︀ is a higher-order functional language, it is
+             |   T ⇒ M – Function Types (No Currying)              carefully restricted in order to make it efficiently compilable:
+             |   Card                 – Cardinality Type           ∙ F
+                                                                     ̃︀ does not support arbitrary recursion, hence is not Tur-
+             |   Bool                     – Boolean Type             ing Complete. Instead one can use build and ifold for
+      M    ::=   Num                      – Numeric Type             producing and iterating over arrays.
+             |   Array<M>       – Vector, Matrix, ... Type         ∙ The type system is monomorphic. The only polymorphic
+ Num       ::=   Double | Index – Scalar and Index Type              functions are the built-in functions of the language, such
+                                                                     as build and ifold, which are best thought of as language
+Scalar Function Constants:                                           constructs rather than first-class functions.
+ +|-|*|/                :       Num, Num ⇒ Num
+                                                                   ∙ An array, of type Array<M>, is one-dimensional but can
+ %                      :       Index, Index ⇒ Index
+                                                                     be nested. If arrays are nested they are expected to be
+ > | < | ==             :       Num, Num ⇒ Bool
+                                                                     rectangular, which is enforced by defining the specific Card
+ && | ||                :       Bool, Bool ⇒ Bool
+                                                                     type for dimension of arrays, which is used as the type of
+ !                      :       Bool ⇒ Bool
+                                                                     the first parameter of the build function.
+ +𝑐 | −𝑐 | *𝑐 | /𝑐 | %𝑐 :       Card, Card ⇒ Card
+                                                                   ∙ No partial application is allowed as an expression in this
+Vector Function Constants:                                           language. Additionally, an abstraction cannot return a
+ build 𝑛 𝑓       : Card , (Index ⇒ M ) ⇒ Array<M>                    function value. These two restrictions are enforced by (T-
+ ifold 𝑓 𝑚0 𝑛 : ( M , Index ⇒ M ) , M , Card ⇒ M                     App) and (T-Abs) typing rules, respectively (c.f. Figure 2).
+ get 𝑎 𝑖         : Array<M> , Index ⇒ M
+                                                                      As an example, Figure 3 shows a linear algebra library
+ length 𝑎        : Array<M> ⇒ Card
+                                                                   defined using F.
+                                                                                  ̃︀ First, there are vector mapping operations
+Syntactic Sugar:                                                   (vectorMap and vectorMap2) which build vectors using the
+ e0 [e1 ] = get e0 e1                                              size of the input vectors. The 𝑖𝑡ℎ element (using a zero-based
+ e1 𝑏𝑜𝑝 e2 = 𝑏𝑜𝑝 e1 e2             – For binary operators 𝑏𝑜𝑝      indexing system) of the output vector is the result of the
+      Figure 1. The core F
+                         ̃︀ syntax and function constants.         application of the given function to the 𝑖𝑡ℎ element of the
+                                                                   input vectors. Using the vector mapping operations, one can
+efficient as hand-written C, with very simple and efficient        define vector addition, vector element-wise multiplication,
+memory management. We are willing to sacrifice some expres-        and vector-scalar multiplication. Then, there are several vec-
+siveness to achieve higher performance. As presented here, F ̃︀    tor operations which consume a given vector by folding over
+strictly imposes its language restrictions, rejecting programs     its elements. For example, vectorSum computes the sum of
+for which shape inference is not efficient. Of course it would     the elements of the given vector, which is used by the vec-
+also be possible to emit compilation warnings for inefficient      torDot and vectorNorm operations. Similarly, several matrix
+constructs, and defer shape calculation to runtime, and also       operations are defined using these vector operations. More
+to add heap allocation using F#’s explicit "new".                  specifically, matrix-matrix multiplication is defined in terms
+                                                                   of vector dot product and matrix transpose. Finally, vector
+2.1    Syntax and Types of F
+                           ̃︀                                      outer product is defined in terms of matrix multiplication of
+In addition to the usual 𝜆-calculus constructs (abstraction,       the matrix form of the two input vectors.
+application, and variable access), F
+                                   ̃︀ supports let binding and
+                                                                   2.2   Fusion
+conditionals. The syntax and several built-in functions are
+shown in Figure 1, while the type system is shown in Figure 2.     Fusion is essential for array programs, without it they cannot
+Note that Figure 1 shows an abstract syntax and parentheses        be efficient. However fusion is also extremely well studied
+can be used as necessary. Also, x and e denote one or more         [6, 10, 29, 38], and we simply take it for granted in this paper.
+variables and expressions, respectively, which are separated       Let us work through one example which illustrates how fusion
+by spaces, whereas, T represents one or more types which           can be applied to an F  ̃︀ program.
+are separated by commas.                                              Consider this function, which returns the norm of the vec-
+   In support of array programming, the language has several       tor resulting from the addition of its two input vectors.
+built-in functions defined: build for producing arrays; ifold
+                                                                   f = 𝜆 vec1 vec2. vectorNorm (vectorAdd vec1 vec2)
+for iteration for a particular number of times (from 0 to n-1)
+while maintaining a state across iterations; length to get the     Executing this program, as is, involves constructing two vec-
+size of an array; and get to index an array.                       tors in total: one intermediate vector which is the result of
+Destination-Passing Style for Efficient Memory Management                                  FHPC’17, September 7, 2017, Oxford, UK
+
+ let vectorRange = 𝜆 n. build n (𝜆 i. i)                             let matrixMap = 𝜆 m f. build (length m) (𝜆 i. f m[i])
+ let vectorMap = 𝜆 v f.                                              let matrixMap2 = 𝜆 m1 m2 f.
+   build (length v) (𝜆 i. f v[i])                                    build (length m1) (𝜆 i. f m1[i] m2[i])
+ let vectorMap2 = 𝜆 v1 v2 f.                                         let matrixAdd = 𝜆 m1 m2. matrixMap2 m1 m2 vectorAdd
+   build (length v1) (𝜆 i. f v1[i] v2[i])                            let matrixTranspose = 𝜆 m.
+ let vectorAdd = 𝜆 v1 v2. vectorMap2 v1 v2 (+)                         build (matrixCols m) (𝜆 i.
+ let vectorEMul = 𝜆 v1 v2. vectorMap2 v1 v2 (×)                           build (matrixRows m) (𝜆 j. m[j][i]) )
+ let vectorSMul = 𝜆 v s. vectorMap v (𝜆 a. a × s)                    let matrixMul = 𝜆 m1 m2.
+ let vectorSum = 𝜆 v.                                                  let m2T = matrixTranspose m2
+   ifold (𝜆 sum idx. sum + v[idx]) 0 (length v)                        build (matrixRows m1) (𝜆 i.
+ let vectorDot = 𝜆 v1 v2.                                                 build (matrixCols m2) (𝜆 j.
+   vectorSum (vectorEMul v1 v2)                                             vectorDot (m1[i]) (m2T[j]) ) )
+ let vectorNorm = 𝜆 v. sqrt (vectorDot v v)                          let vectorOutProd = 𝜆 v1 v2.
+ let vectorSlice = 𝜆 v s e.                                            let m1 = build 1 (𝜆 i. v1)
+   build (e −𝑐 s +𝑐 1) (𝜆 i. v[i + s])                                 let m2 = build 1 (𝜆 i. v2)
+ let matrixRows = 𝜆 m. length m                                        let m2T = matrixTranspose m2
+ let matrixCols = 𝜆 m. length m[0]                                     matrixMul m1 m2T
+
+                              Figure 3. Several Linear Algebra and Matrix operations defined in F.
+                                                                                                ̃︀
+
+             (build e0 e1 )[e2 ]       {     e1 e2                             t   ::=   t t | 𝜆 x. t | n | i | x | c | let x = t in t
+             length (build e0 e1 )     {      e0                                     |   P                              – Shape Value
+                                                                                     |   r                         – Reference Access
+                 Figure 4. Fusion rules of F.
+                                           ̃︀                                        |   ∙              – Empty Memory Location
+                                                                                     |   if t then t else t              – Conditional
+                                                                                     |   alloc t (𝜆 r. t) – Memory Allocation
+adding the two vectors vec1 and vec2, and another in-                         P    ::=   ∘                         – Zero Cardinality
+termediate vector which is used in the implementation of                             |   N                        – Cardinality Value
+vectorNorm (vectorNorm invokes vectorDot, which invokes                              |   N, P                  – Vector Shape Value
+vectorEMul in order to perform the element-wise multiplica-                   c    ::=   [See Figure 6]
+tion between two vectors). After using the rules presented in                 D    ::=   M | D ⇒ M | Bool
+Figure 4, the fused function is as follows:                                          |   Shp                            – Shape Type
+                                                                                     |   Ref                       – Machine Address
+f = 𝜆 vec1 vec2.
+                                                                              M    ::=   Num | Array<M>
+   ifold (𝜆 sum idx.
+                                                                            Num    ::=   Double | Index
+      let tmp = vec1[idx]+vec2[idx] in
+                                                                             Shp   ::=   Card                     – Cardinality Type
+        sum + tmp * tmp
+                                                                                     |   (Card * Shp)           – Vector Shape Type
+   ) 0 (length vec1)
+
+This is better because it does not construct the intermediate                       Figure 5. The core DPS-F
+                                                                                                           ̃︀ syntax.
+vectors. Instead, the elements of the intermediate vectors are
+consumed as they are produced.
+   However, our focus is on efficient allocation and de-allocation    allocates the storage needed for its result; instead the respon-
+of the arrays that fusion cannot remove. For example: the             sibility of allocating and deallocating the output storage of a
+array might be passed to a foreign library function; or it            function is given to the caller of that function. Similarly, all
+might be passed to a library function that is too big to inline;      the storage allocated inside a function can be deallocated as
+or it might be consumed by multiple consumers, or by a                soon as the function returns its result.
+consumer with a random (non-sequential) access pattern. In               Destination passing style is a standard programming id-
+these cases there are good reasons to build an intermediate           iom in C. For example, the C standard library procedures
+array, but we want to allocate, fill, use, and de-allocate it         that return a string (e.g. strcpy) expect the caller to pro-
+extremely efficiently. In particular, we do not want to rely          vide storage for the result. This gives the programmer full
+on a garbage collector.                                               control over memory management for string values. Other
+                                                                      languages have exploited destination-passing style during
+3   Destination-Passing Style                                         compilation [14, 15].
+Thus motivated, we define a new intermediate language,
+DPS-F,̃︀ in which memory allocation and deallocation is               3.1    The DPS-F
+                                                                                     ̃︀ Language
+explicit. DPS-F
+              ̃︀ uses destination-passing style: every array-         The syntax of DPS-F  ̃︀ is shown in Figure 5, while its type
+returning function receives as its first parameter a pointer          system is in Figure 6. The main additional construct in
+to memory in which to store the result array. No function             this language is the one for allocating a particular amount
+FHPC’17, September 7, 2017, Oxford, UK                Amir Shaikhha, Andrew Fitzgibbon, Simon Peyton Jones, and Dimitrios Vytiniotis
+
+Typing Rules:
+                                                 Γ ⊢ t0 : Card      Γ, r : Ref ⊢ t1 : M
+                                     (T-Alloc)
+                                                         alloc t0 (𝜆 r. t1 ): M
+
+Vector Function Constants:                                               Scalar Function Constants:
+build : Ref, Card, (Ref, Index ⇒ M ),                                     DPS version of F   ̃︀ Scalar Constants (See Figure 1).
+                Card, (Card ⇒ Shp )                                       stgOff : Ref, Shp ⇒ Ref
+                       ⇒ Array<M>                                         vecShp : Card, Shp ⇒ (Card * Shp)
+ifold : Ref, (Ref, M, Index ⇒ M ), M, Card,                               fst         : (Card * Shp) ⇒ Card
+                (Shp, Card ⇒ Shp ), Shp, Card                             snd         : (Card * Shp) ⇒ Shp
+                          ⇒M                                              bytes       : Shp ⇒ Card
+get     : Ref, Array<M>, Index,                                          Syntactic Sugar:
+                Shp, Card ⇒ M                                            t0 .[t1 ]{r} = get r t0 t1 length t = length ∙ t
+length : Ref, Array<M>, Shp ⇒ Card                                       t0 , t1 = vecShp t0 t1
+copy : Ref, Array<M> ⇒ Array<M>                                          for all binary ops 𝑏𝑜𝑝: e1 𝑏𝑜𝑝 e2 = 𝑏𝑜𝑝 ∙ e1 e2
+
+                                      Figure 6. The type system and built-in constants of DPS-F
+                                                                                              ̃︀
+of storage space alloc t1 (𝜆 r. t2). In this construct t1 is               a good place to start. It uses alloc to allocate enough space
+an expression that evaluates to the size (in bytes) that is                for the value of e1 , the right hand side of the let — but how
+required for storing the result of evaluating t2. This storage             much space is that? We use an auxiliary translation 𝒮 ⟦e1 ⟧ to
+is available in the lexical scope of the lambda parameter, and             translate e1 to an expression that computes e1 ’s shape rather
+is deallocated outside this scope. The previous example can                than its value. The shape of an array expression specifies
+be written in the following way in DPS-F:   ̃︀                             the cardinality of each dimension. We will discuss why we
+                                                                           need shape (what goes wrong with just using bytes) and the
+f = 𝜆 r1 vec1 vec2. alloc (vecBytes vec1) (𝜆 r2 .                          shape translation in Section 3.3. This shape is bound to x𝑠ℎ𝑝 ,
+     vectorNorm_dps ∙ (vectorAdd_dps r2 vec1 vec2) )                       and used in the argument to alloc. The freshly-allocated
+                                                                           storage r2 is used as the destination for translating the right
+   Each lambda abstraction typically takes an additional                   hand side e1 , while the original destination r is used as the
+parameter which specifies the storage space that is used for               destination for the body e2 .
+its result. Furthermore, every application should be applied to               In general, every variable 𝑥 in F
+                                                                                                              ̃︀ becomes a pair of variables
+an additional parameter which specifies the memory location                x (for 𝑥’s value) and x𝑠ℎ𝑝 (for 𝑥’s shape) in DPS-F.     ̃︀ You
+of the return value in the case of an array-returning function.            can see this same phenomenon in rules (D-App) and (D-
+However, a scalar-returning function is applied to a dummy                 Abs), which deal with lambdas and application: we turn each
+empty memory location, specified by ∙. In this example, the                lambda-bound argument 𝑥 into two arguments x and x𝑠ℎ𝑝 .
+memory location r1 can be ignored, whereas the number of                      Finally, in rule (D-App) the context destination memory r
+bytes allocated for the memory location r2 is specified by the             is passed on to the function being called, as its additional first
+expression (vecBytes vec1) which computes the number of                    argument; and in (D-Abs) each lambda gets an additional
+bytes of the array vec1.                                                   argument, which is used as the destination when translating
+                                                                           the body of the lambda. Figure 7 also gives a translation of
+3.2   Translation from F
+                       ̃︀ to DPS-F
+                                 ̃︀                                        an F̃︀ type T to the corresponding DPS-F   ̃︀ type D.
+We now turn present the translation from F ̃︀ to DPS-F.
+                                                     ̃︀ Before                For variables there are two cases. In rule (D-VarScalar)
+translating F̃︀ expressions to their DPS form, the expressions             a scalar variable is translated to itself, while in rule (D-
+should be transformed into a normal form similar to ANF [7].               VarVector) we must copy the array into the designated result
+In this representation, each subexpression of an application               storage using the copy function. The copy function copies
+is either a constant value or a variable. This greatly simpli-             the array elements as well as the header information (the
+fies the translation rules, specially the (D-App) rule.1 The               second argument) into the given storage (the first argument).
+representation of our working example in ANF is as follows:
+                                                                           3.3    Shape Translation
+f = 𝜆 vec1 vec2.                                                           As we have seen, rule (D-Let) relies on the shape translation
+   let tmp = vectorAdd vec1 vec2 in                                        of the right hand side. This translation is given in Figure 8. If
+   vectorNorm tmp                                                          e has type T, then 𝒮 ⟦e⟧ is an expression of type 𝒮𝒯 ⟦T⟧ that
+                                                                           gives the shape of e. This expression can always be evaluated
+  Figure 7 shows the translation from F   ̃︀ to DPS-F,
+                                                     ̃︀ where              without allocation.
+𝒟⟦e⟧r is the translation of a F ̃︀ expression e into a DPS-F̃︀                A shape is an expression of type Shp (Figure 5), whose
+expression that stores e’s value in memory r. Rule (D-Let) is              values are given by P in that figure. There are three cases to
+1
+                                                                           consider. First, a scalar value has shape ∘ (rules (S-ExpNum),
+ In a true ANF, every subexpression is a constant value or a variable,     (S-ExpBool)). Second, when e is an array, 𝒮 ⟦e⟧ gives the
+whereas in our case, we only care about the subexpressions of an
+application. Hence, our representation is almost ANF.                      shape of the array as a nested tuple, such as 3, 4, ∘ for a
+Destination-Passing Style for Efficient Memory Management                                  FHPC’17, September 7, 2017, Oxford, UK
+
+                                             𝒟⟦e⟧r     =   t
+
+      (D-App)                    𝒟⟦e0 x1 ... x𝑘 ⟧r     =   (𝒟⟦e0 ⟧∙) r x1 ... x𝑘 x1 𝑠ℎ𝑝 ... x𝑘 𝑠ℎ𝑝
+      (D-Abs)                  𝒟⟦𝜆 x1 ... x𝑘 . e1 ⟧∙   =   𝜆 r2 x1 ... x𝑘 x1 𝑠ℎ𝑝 ... x𝑘 𝑠ℎ𝑝 . 𝒟⟦e1 ⟧r2
+      (D-VarScalar)                         𝒟⟦x⟧∙      =   x
+      (D-VarVector)                         𝒟⟦x⟧r      =   copy r x
+      (D-Let)                𝒟⟦let x = e1 in e2 ⟧r     =   let x𝑠ℎ𝑝 = 𝒮 ⟦e1 ⟧ in
+                                                           alloc (bytes x𝑠ℎ𝑝 ) (𝜆 r2 .
+                                                              let x = 𝒟⟦e1 ⟧r2 in 𝒟⟦e2 ⟧r)
+      (D-If)           𝒟⟦if e1 then e2 else e3 ⟧r      =   if 𝒟⟦e1 ⟧∙ then 𝒟⟦e2 ⟧r else 𝒟⟦e3 ⟧r
+
+                                            𝒟𝒯 ⟦T⟧     =   D
+
+      (DT-Fun)              𝒟𝒯 ⟦T1 , ..., T𝑘 ⇒ M ⟧     =   Ref, 𝒟𝒯 ⟦T1 ⟧, ..., 𝒟𝒯 ⟦T𝑘 ⟧, 𝒮𝒯 ⟦T1 ⟧, ..., 𝒮𝒯 ⟦T𝑘 ⟧ ⇒ 𝒟𝒯 ⟦M⟧
+      (DT-Mat)                              𝒟𝒯 ⟦M⟧     =   M
+      (DT-Bool)                           𝒟𝒯 ⟦Bool⟧    =   Bool
+      (DT-Card)                           𝒟𝒯 ⟦Card⟧    =   Card
+
+                                             Figure 7. Translation from F
+                                                                        ̃︀ to DPS-F
+                                                                                  ̃︀
+
+3-vector of 4-vectors. So the “shape” of an array specifies the     f = 𝜆 r0 vec1 vec2 vec1𝑠ℎ𝑝 vec2𝑠ℎ𝑝 .
+cardinality of each dimension. Finally, when e is a function,          let tmp𝑠ℎ𝑝 = vectorAdd𝑠ℎ𝑝 vec1𝑠ℎ𝑝 vec2𝑠ℎ𝑝 in
+𝒮 ⟦e⟧ is a function that takes the shapes of its arguments and         alloc (bytes tmp𝑠ℎ𝑝 ) (𝜆 r1 .
+returns the shape of its result. You can see this directly in            let tmp =
+rule (S-App): to compute the shape of (the result of) a call,               vectorAdd r1 vec1 vec2 vec1𝑠ℎ𝑝 vec2𝑠ℎ𝑝 in
+apply the shape-translation of the function to the shapes of             vectorNorm r0 tmp tmp𝑠ℎ𝑝
+the arguments. This is possible because F   ̃︀ programs do not         )
+allow the programmer to write a function whose result size
+depends on the contents of its input array.
+   What is the shape-translation of a function f? Remem-              The shape translations of some F
+                                                                                                     ̃︀ functions from Figure 3
+bering that every in-scope variable f has become a pair of          are as follows:
+variables—one for the value and one for the shape—we can
+simply use the latter, f𝑠ℎ𝑝 , as we see in rule (S-Var).            let vectorRange𝑠ℎ𝑝 = 𝜆 n𝑠ℎ𝑝 . n𝑠ℎ𝑝 , (𝜆 i𝑠ℎ𝑝 . ∘) ∘
+   For arrays, could the shape be simply the number of bytes        let vectorMap2𝑠ℎ𝑝 = 𝜆 v1𝑠ℎ𝑝 v2𝑠ℎ𝑝 f𝑠ℎ𝑝 .
+required for the array, rather than a nested tuple? No. Con-          fst v1𝑠ℎ𝑝 , (𝜆 i𝑠ℎ𝑝 . ∘) ∘
+sider the following function, which returns the first row of        let vectorAdd𝑠ℎ𝑝 = 𝜆 v1𝑠ℎ𝑝 v2𝑠ℎ𝑝 .
+its argument matrix:                                                  vectorMap2𝑠ℎ𝑝 v1𝑠ℎ𝑝 v2𝑠ℎ𝑝 (𝜆 a𝑠ℎ𝑝 b𝑠ℎ𝑝 . ∘)
+   firstRow = 𝜆 m: Array<Array<Double>>. m[0]
+                                                                    let vectorNorm𝑠ℎ𝑝 = 𝜆 v𝑠ℎ𝑝 . ∘
+   The shape translation of firstRow, namely firstRow𝑠ℎ𝑝 , is
+given the shape of m, and must produce the shape of m’s
+first row. It cannot do that given only the number of bytes         3.5   Simplification
+in m; it must know how many rows and columns it has. But            As is apparent from the examples in the previous section,
+by defining shapes as a nested tuple, it becomes easy: see          code generated by the translation has many optimisation op-
+rule (S-Get).                                                       portunities. This optimisation, or simplification, is applied in
+   The shape of the result of the iteration construct (ifold)       three stages: 1) F
+                                                                                     ̃︀ expressions, 2) translated Shape-F  ̃︀ expres-
+requires the shape of the state expression to remain the same       sions, and 3) translated DPS-F ̃︀ expressions. In the first stage,
+across iterations, which is by checking the beta equivalence of     F
+                                                                    ̃︀ expressions are simplified to exploit fusion opportunities
+the initial shape and the shape of each iteration. Otherwise        that remove intermediate arrays entirely. Furthermore, other
+the compiler produces an error, as shown in rule (S-Ifold).         compiler transformations such as constant folding, dead-code
+   The other rules are straightforward. The key point is that       elimination, and common-subexpression elimination are also
+by translating every in-scope variable, including functions,        applied at this stage.
+into a pair of variables, we can give a compositional account
+                                                                       In the second stage, the Shape-F   ̃︀ expressions are simpli-
+of shape translation, even in a higher order language.
+                                                                    fied. The simplification process for these expressions mainly
+                                                                    involves partial evaluation. By inlining all shape functions,
+3.4   An Example                                                    and performing 𝛽-reduction and constant folding, shapes can
+                                                                    often be computed at compile time, or at least can be greatly
+Using this translation, the running example at the beginning
+                                                                    simplified. For example, the shape translations presented in
+of Section 3.2 is translated as follows:
+                                                                    Section 3.3 after performing simplification are as follows:
+FHPC’17, September 7, 2017, Oxford, UK             Amir Shaikhha, Andrew Fitzgibbon, Simon Peyton Jones, and Dimitrios Vytiniotis
+
+                                                         𝒮 ⟦e⟧     =   s
+
+               (S-App)                      𝒮 ⟦e0 e1 ... e𝑘 ⟧      =   𝒮 ⟦e0 ⟧ 𝒮 ⟦e1 ⟧ ... 𝒮 ⟦e𝑘 ⟧
+               (S-Abs)         𝒮 ⟦𝜆 𝑥1 : 𝑇1 , ..., 𝑥𝑘 : 𝑇𝑘 . e ⟧   =   𝜆 𝑥1 𝑠ℎ𝑝 : 𝒮𝒯 ⟦𝑇1 ⟧, ..., 𝑥𝑘 𝑠ℎ𝑝 : 𝒮𝒯 ⟦𝑇𝑘 ⟧. 𝒮 ⟦e⟧
+               (S-Var)                                   𝒮 ⟦x⟧     =   x𝑠ℎ𝑝
+               (S-Let)               𝒮 ⟦let x = e1 in e2 ⟧         =   let x𝑠ℎ𝑝 = 𝒮 ⟦e1 ⟧ in 𝒮 ⟦e2 ⟧
+                                                                       {︂
+                                                                          𝒮 ⟦e2 ⟧                            𝒮 ⟦e2 ⟧𝒮 ⟦e3 ⟧
+               (S-If)           𝒮 ⟦if e1 then e2 else e3 ⟧         =
+                                                                          Compilation Error!                 𝒮 ⟦e2 ⟧≇𝒮 ⟦e3 ⟧
+               (S-ExpNum)                   e: Num ⊢ 𝒮 ⟦e⟧         =   ∘
+               (S-ExpBool)                  e: Bool ⊢ 𝒮 ⟦e⟧        =   ∘
+               (S-ValCard)                             𝒮 ⟦N⟧       =   N
+               (S-AddCard)                      𝒮 ⟦e0 +𝑐 e1 ⟧      =   𝒮 ⟦e0 ⟧ +𝑐 𝒮 ⟦e1 ⟧
+               (S-MulCard)                      𝒮 ⟦e0 *𝑐 e1 ⟧      =   𝒮 ⟦e0 ⟧ *𝑐 𝒮 ⟦e1 ⟧
+               (S-Build)                    𝒮 ⟦build e0 e1 ⟧       =   𝒮 ⟦e0 ⟧, 𝒮 ⟦e1 ⟧ ∘
+               (S-Get)                             𝒮 ⟦e0 [e1 ]⟧    =   snd 𝒮 ⟦e0 ⟧
+               (S-Length)                     𝒮 ⟦length e0 ⟧       =   fst 𝒮 ⟦e0 ⟧
+                                                                       {︂
+                                                                          𝒮 ⟦e2 ⟧                    ∀𝑛.𝒮 ⟦e1 e2 n⟧𝒮 ⟦e2 ⟧
+               (S-Ifold)              𝒮 ⟦ ifold e1 e2 e3 ⟧         =
+                                                                          Compilation Error!                 otherwise
+
+                                                       𝒮𝒯 ⟦T⟧      =   S
+
+               (ST-Fun)        𝒮𝒯 ⟦T1 , T2 , ..., T𝑘 ⇒ M ⟧         =   𝒮𝒯 ⟦T1 ⟧, 𝒮𝒯 ⟦T2 ⟧, ..., 𝒮𝒯 ⟦T𝑘 ⟧ ⇒ 𝒮𝒯 ⟦M⟧
+               (ST-Num)                           𝒮𝒯 ⟦Num⟧         =   Card
+               (ST-Bool)                          𝒮𝒯 ⟦Bool⟧        =   Card
+               (ST-Card)                          𝒮𝒯 ⟦Card⟧        =   Card
+               (ST-Vector)                𝒮𝒯 ⟦Array<M>⟧            =   (Card * 𝒮𝒯 ⟦M⟧)
+
+                                                   Figure 8. Shape Translation of F
+                                                                                  ̃︀
+
+
+let vectorRange𝑠ℎ𝑝 = 𝜆 n𝑠ℎ𝑝 . n𝑠ℎ𝑝 , ∘                                     Empty Allocation:
+let vectorMap2𝑠ℎ𝑝 = 𝜆 v1𝑠ℎ𝑝 v2𝑠ℎ𝑝 f𝑠ℎ𝑝 . v1𝑠ℎ𝑝                             alloc ∘ (𝜆 r. t1 )      { t1 [r ↦→ ∙]
+let vectorAdd𝑠ℎ𝑝 = 𝜆 v1𝑠ℎ𝑝 v2𝑠ℎ𝑝 . v1𝑠ℎ𝑝                                   Allocation Merging:
+let vectorNorm𝑠ℎ𝑝 = 𝜆 v𝑠ℎ𝑝 . ∘                                             alloc t1 (𝜆 r1 .        { alloc (t1 +𝑐 t2 ) (𝜆 r1 .
+                                                                             alloc t2 (𝜆 r2 .          let r2 = stgOff r1 t1 in
+   The final stage involves both partially evaluating the shape                t3 ))                   t3 )
+expressions in DPS-F  ̃︀ and simplifying the storage accesses in           Dead Allocation:
+the DPS-F expressions. Figure 9 demonstrates simplification
+          ̃︀                                                               alloc t1 (𝜆 r. t2 )     { t2                       if r < 𝐹 𝑉 t2
+rules for storage accesses. The first two rules remove empty               Allocation Hoisting:
+allocations and merge consecutive allocations, respectively.               𝜆𝑥. alloc t1 (𝜆 r. t2 ) { alloc t1 (𝜆 r. 𝜆𝑥. t2 ) if 𝑥 < 𝐹 𝑉 t1
+The third rule removes a dead allocation, i.e. an allocation               Cardinality Simpl.:
+for which its storage is never used. The fourth rule hoists                bytes ∘                 { ∘
+an allocation outside an abstraction whenever possible. The                bytes ∘, ∘              { ∘
+benefit of this rule is amplified more in the case that the                bytes N, ∘              { NUM_BYTES *𝑐 N +𝑐 HDR_BYTES
+storage is allocated inside a loop (build or ifold). Note that             bytes N, s              { (bytes s) *𝑐 N +𝑐 HDR_BYTES
+none of these transformation rules are available in F,̃︀ due to
+the lack of explicit storage facilities.                                              Figure 9. Simplification rules of DPS-F
+                                                                                                                            ̃︀
+   After applying the presented simplification process, our
+working example is translated to the following program:
+                                                                           3.6   Properties of Shape Translation
+f = 𝜆 r0 vec1 vec2 vec1𝑠ℎ𝑝 vec2𝑠ℎ𝑝 .                                       The target language of shape translation is a subset of DPS-F ̃︀
+   alloc (bytes vec1𝑠ℎ𝑝 ) (𝜆 r1 .                                          called Shape-F.
+                                                                                         ̃︀ The syntax of the subset is given in Figure 10.
+     let tmp = vectorAdd r1 vec1 vec2                                      It includes nested pairs, of statically-known depth, to repre-
+             vec1𝑠ℎ𝑝 vec2𝑠ℎ𝑝 in                                            sent shapes, but it does not include vectors. That provides
+     vectorNorm r0 tmp vec1𝑠ℎ𝑝                                             an important property for Shape-F   ̃︀ as follows:
+   )
+                                                                           Theorem 1. All expressions resulting from shape translation,
+In this program, there is no shape computation at runtime.                 do not require any heap memory allocation.
+Destination-Passing Style for Efficient Memory Management                               FHPC’17, September 7, 2017, Oxford, UK
+
+       s    ::=   s s | 𝜆 x. s | x | P | c | let x = s in s       ensured their shape can be computed without any need for
+       P    ::=   ∘ | N | N, P                                    recursion.
+       c    ::=   vecShp | fst | snd | +𝑐 | *𝑐                       Finally, we believe that our translation is correct based
+       S    ::=   S ⇒ Shp | Shp                                   on our successful implementation. However, we leave a for-
+     Shp    ::=   Card | (Card * Shp)                             mal semantics definition and the proof of correctness of the
+                                                                  transformation as future work.
+Figure 10. Shape-F
+                 ̃︀ syntax, which is a subset of the syntax
+of DPS-F presented in Figure 5.
+        ̃︀                                                        3.7   Discussion
+                                                                  One possible question is whether the DPS technique can
+                                                                  go beyond the F   ̃︀ language. In other words, is it possible to
+   Proof. All the non-shape expressions have either scalar or     support programs which require an arbitrary recursion, such
+function type. As shown in Figure 8 all scalar type expres-       as filtering an array, changing the size while recursing, or
+sions are translated into zero cardinality (∘), which can be      computing a Fibonacci-size array?
+stack-allocated. On the other hand, the function type expres-        The answer is yes; instead of producing compilation errors
+sions can also be stack allocated. This is because functions      (c.f. Figure 8), the compiler produces warnings and postpones
+are not allowed to return functions. Hence, the captured          the shape computation until the run time. However, this can
+environment in a closure does not escape its scope. Hence,        cause a massive run time overhead, as it is no longer possible
+the closure environment can be stack allocated. Finally, the      to benefit from the performance guarantees mentioned in
+last case consists of expressions which are the result of shape   Section 3.6. More specifically, the shape computation could
+translation for vector expressions. As we know the number of      be as time consuming as the original array expressions [16],
+dimensions of the original vector expressions, the translated     which can cause massive computation and space overheads.
+expressions are tuples with a known-depth, which can be           As an example, the(︀computation        complexity      )︀of a Fibonacci-
+                                                                  size array will be 𝑂 2.7𝑛 instead of 𝑂 1.6𝑛 (the former is
+                                                                                                )︀              (︀
+easily allocated on stack.
+   Next, we show the properties of our translation algorithm.     the closed form of 𝑓 𝑛 = 2𝑓 𝑛 − 1 + 2𝑓 𝑛 − 2 , while the
+                                                                                          (︀ )︀     (︀     )︀      (︀         )︀
+First, let us investigate the impact of shape translation on
+                                                                  latter is the closed form of 𝑓 𝑛 = 𝑓 𝑛 − 1 + 𝑓 𝑛 − 2 ).
+                                                                                                   (︀ )︀     (︀       )︀      (︀    )︀
+F
+̃︀ types. For array types, we need to represent the shape
+in terms of the shape of each element of the array, and the
+cardinality of the array. We encode this information as a
+                                                                  4     Implementation
+tuple. For scalar type and cardinality type expressions, the      4.1   F
+                                                                        ̃︀ Language
+shape is a cardinality expression. This is captured in the        We implemented F    ̃︀ as a subset of F#. Hence F
+                                                                                                                  ̃︀ programs are
+following theorem:                                                normal F# programs. Furthermore, the built-in constants
+                                                                  (presented in Figure 2) are defined as a library in F# and
+Theorem 2. If the expression e in F
+                                  ̃︀ has the type T, then
+                                                                  all library functions (presented in Figure 3) are implemented
+𝒮 ⟦e⟧ has type 𝒮𝒯 ⟦T⟧.
+                                                                  using these built-in constants. If a given expression is in the
+   Proof. Can be proved by induction on the translation rules     subset supported by F,   ̃︀ the compiler accepts it.
+from F̃︀ to Shape-F.
+                  ̃︀                                                 For implementing the transformations presented in the
+   In order to have a simpler shape translation algorithm as      previous sections, instead of modifying the F# compiler, we
+well as better guarantees about the expressions resulting from    use F# quotations [31]. Note that there is no need for the
+shape translation, two important restrictions are applied on      user to use F# quotations in order to implement a F  ̃︀ program.
+F
+̃︀ programs.                                                      The F# quotations are only used by the compiler developer
+1. The accumulating function used in the ifold operator           in order to implement transformation passes.
+   should preserve the shape of the initial value. Otherwise,        Although F  ̃︀ expressions are F# expressions, it is not pos-
+   converting the result shape into a closed-form polynomial      sible to express memory management constructs used by
+   expression requires solving a recurrence relation.             DPS-F  ̃︀ expressions using the F# runtime. Hence, after trans-
+2. The shape of both branches of a conditional should be the      lating F ̃︀ expressions to DPS-F,̃︀ we compile down the result
+   same.                                                          program into a programming language which provides mem-
+These two restrictions simplify the shape translation as is       ory management facilities, such as C. The generated C code
+shown in Figure 8.                                                can either be used as kernels by other C programs, or in-
+                                                                  voked in F# as a native function using inter-operatorability
+Theorem 3. All expressions resulting from shape translation
+                                                                  facilities provided by Common Language Runtime (CLR).
+require linear computation time with respect to the size of
+                                                                     Next, we discuss why we choose C and how the C code
+terms in the original F
+                      ̃︀ program.
+                                                                  generation works.
+    Proof. This can be proved in two steps. First, translating
+aF ̃︀ expression into its shape expression, leads to an expres-   4.2   C Code Generation
+sion with smaller size. This can be proved by induction on        There are many programming languages which provide man-
+translation rules. Second, the run time of a shape expression     ual memory management. Among them we are interested
+is linear in terms of its size. An important case is the ifold    in the ones which give us full control on the runtime envi-
+construct, which by applying the mentioned restrictions, we       ronment, while still being easy to debug. Hence, low-level
+FHPC’17, September 7, 2017, Oxford, UK             Amir Shaikhha, Andrew Fitzgibbon, Simon Peyton Jones, and Dimitrios Vytiniotis
+
+
+imperative languages such as C and C++ are better candi-              We use our own implementation of malloc and free for
+dates than LLVM mainly because of debugging purposes.                 bump allocation.
+   One of the main advantages of DPS-F       ̃︀ is that we can
+generate idiomatic C from it. More specifically, the generated        5      Experimental Results
+C code is similar to a handwritten C program as we can                For the experimental evaluation, we use an iMac machine
+manage the memory in a stack fashion. The translation from            equipped with an Intel Core i5 CPU running at 2.7GHz,
+DPS-F ̃︀ programs into C code is quite straightforward.               32GB of DDR3 RAM at 1333Mhz. The operating system is
+   As our DPS encoded programs are using the memory in                OS X 10.10.5. We use Mono 4.6.1 as the runtime system for
+a stack fashion, the memory could be managed more effi-               F# programs and CLang 700.1.81 for compiling the C++
+ciently. More specifically, we first allocate a specific amount       code and generated C.2
+of buffer in the beginning. Then, instead of using the stan-              Throughout this section, we compare the performance and
+dard malloc function, we bump-allocate from our already               memory consumption of the following alternatives:
+allocated buffer. Hence, in most cases allocating memory is           ∙ F#: Using the array operations (e.g. map) provided in the
+only a pointer arithmetic operation to advance the pointer               standard library of F# to implement vector operations.
+to the last allocated element of the buffer. In the cases that        ∙ CL: Leaky C code, which is the generated C code from F,        ̃︀
+the user needs more than the amount which is allocated in                using malloc to allocate vectors, never calling free.
+the buffer, we need to double the size of the buffer. Fur-            ∙ CG: C code using Boehm GC, which is the generated C
+thermore, memory deallocation is also very efficient in this             code from F, ̃︀ using GC_malloc of Boehm GC to allocate
+scheme. Instead of invoking the free function, we need to                vectors.
+only decrement the pointer to the last allocated storage.             ∙ CLF: CL + Fused Loops, performs deforestation and loop
+   We compile lambdas by performing closure conversion. As               fusion before CL.
+functions in DPS-F ̃︀ do not return functions, the environment        ∙ D: DPS C code using system-provided malloc/free, trans-
+captured by a closure can be stack allocated.                            lates F̃︀ programs into DPS-F  ̃︀ before generating C code.
+   As mentioned in Section 2, polymorphism is not allowed ex-            Hence, the generated C code frees all allocated vectors.
+cept for some built-in constructs in the language (e.g. build            In this variant, the malloc and free functions are used for
+and ifold). Hence, all the usages of these constructs are                memory management.
+monomorphic, and the C code generator knows exactly which             ∙ DF: D + Fused Loops, which is similar to the previous one,
+code to generate for them. Furthermore, the C code genera-
+                                                                         but performs deforestation before translating to DPS-F.    ̃︀
+tor does not need to perform the closure conversion for the
+                                                                      ∙ DFB: DF + Buffer Optimizations, which performs the buffer
+lambdas passed to the built-in constructs. Instead, it can
+                                                                         optimizations described in Section 3.5 (such as allocation
+generate an efficient for-loop in place. As an example, the
+                                                                         hoisting and merging) on DPS-F     ̃︀ expressions.
+generated C code for a running sum function of F  ̃︀ is as follows:
+                                                                      ∙ DFBS: DFB using stack allocator, same as DFB, but using
+    double vector_sum(vector v) {                                        bump allocation for memory management, as previously
+      double sum = 0;                                                    discussed in Section 4.2. This is the best C code we generate
+      for (index idx = 0; idx < v->length; idx++) {                      from F.̃︀
+        sum = sum + v->elements[idx];                                 ∙ C++: Idiomatic C++, which uses an handwritten C++
+      }                                                                  vector library, depending on C++14 move construction
+      return sum;                                                        and copy elision for performance, with explict programmer
+    }                                                                    indication of fixed-size (known at compile time) vectors,
+   Finally, for the alloc construct in DPS-F,
+                                            ̃︀ the generated             permitting stack allocation.
+C code consists of three parts. First, a memory allocation            ∙ E++: Eigen C++, which uses the Eigen [12] library which
+statement is generated which allocates the given amount                  is implemented using C++ expression templates to effect
+of storage. Second, the corresponding body of code which                 loop fusion and copy elision. Also uses explicit sizing for
+uses the allocated storage is generated. Finally, a memory               fixed-size vectors.
+deallocation statement is generated which frees the allocated             First, we investigate the behavior of several variants of gen-
+storage. The generated C code for our working example is as           erated C code for two micro benchmarks. More specifically we
+follows:                                                              see how DPS improves both run-time performance and mem-
+    double f(storage r0, vector vec1, vector vec2,
+                                                                      ory consumption (by measuring the maximum resident set
+               vec_shape vec1_shp, vec_shape vec2_shp) {              size) in comparison with an F# version. The behavior of the
+      storage r1 = malloc(vector_bytes(vec1_shp));                    generated DPS code is very similar to manually handwritten
+      vector tmp = vector_add_dps(r1, vec1, vec2,                     C++ code and the Eigen library.
+           vec1_shp, vec2_shp);                                           Then, we demonstrate the benefit of using DPS for some
+      double result = vector_norm_dps(r0,tmp,vec1_shp);               real-life computer vision and machine learning workloads
+      free(r1);                                                       motivated in [27]. Based on the results for these workloads,
+      return result;                                                  we argue that using DPS is a great choice for generating
+    }                                                                 C code for numerical workloads, such as computer vision
+
+                                                                      2
+                                                                          All code and outputs are available at http://github.com/awf/Coconut.
+Destination-Passing Style for Efficient Memory Management                                FHPC’17, September 7, 2017, Oxford, UK
+
+
+
+
+(a) Runtime performance comparison of different ap-    (b) Memory consumption comparison of different approaches on adding three
+proaches on adding three vectors of 100 elements for   vectors of 100 elements by varying the number of iterations. All the invisible
+one million times.                                     lines are hidden under the bottom line.
+
+
+
+
+(c) Runtime performance comparison of different ap-    (d) Memory consumption comparison of different approaches on cross product
+proaches on cross product of two vectors of three      of two vectors of three elements by varying the number of iterations. All the
+elements for one million times.                        invisible lines are hidden under the bottom line.
+
+                                      Figure 11. Experimental Results for Micro Benchmarks
+
+algorithms, running on embedded devices with a limited               is performed by running this program by varying number of
+amount of memory available.                                          iterations. Both axes use logarithmic scales to better demon-
+                                                                     strate the memory consumption difference. As expected, F#
+5.1   Micro Benchmarks                                               uses almost the same amount of memory over the time, due to
+Figure 11 shows the experimental results for micro bench-            GC. However, the runtime system sets the initial amount to
+marks, one adding three vectors, the second cross product of         15MB by default. Also unsurprisingly, leaky C uses memory
+two vectors.                                                         linear in the number of iterations, albeit from a lower base.
+                                                                     The fused version of leaky C (CLF) decreases the consumed
+add3 : vectorAdd(vectorAdd(vec1, vec2), vec3)                        memory by a constant factor. Finally, DPS C, and C++ use
+in which all the vectors contain 100 elements. This program          a constant amount of space which is one order of magnitude
+is run one million times in a loop, and timing results are           less than the one used by the F# program, and half the
+shown in Figure 11a. In order to highlight the performance           amount used by the generated C code using Boehm GC.
+differences, the figure uses a logarithmic scale on its Y-axis.
+Based on these results we make the following observations.           cross : vectorCross(vec1, vec2)
+First, we see that all C and C++ programs are outperforming          This micro-benchmark is 1 million runs in which the two
+the F# program, except the one which uses the Boehm GC.              vectors contain 3 elements. Timing results are in Figure 11c.
+This shows the overhead of garbage collection in the F#              We see that the F# program is faster than the generated
+runtime environment and Boehm GC. Second, loop fusion                leaky C code, perhaps because garbage collection is invoked
+has a positive impact on performance. This is because this           less frequently than in add3. Overall, in both cases, the
+program involves creating an intermediate vector (the one            performance of F# program and generated leaky C code
+resulting from addition of vec1 and vec2). Third, the gener-         is very similar. In this example, loop fusion does not have
+ated DPS C code which uses buffer optimizations (DFB) is             any impact on performance, as the program contains only
+faster than the one without this optimization (DF). This is          one operator. As in the previous benchmark, all variants
+mainly because the result vector is allocated only once for          of generated DPS C code have a similar performance and
+DFB whereas it is allocated once per iteration in DF. Finally,       outperform the generated leaky C code and the one using
+there is no clear advantage for C++ versions. This is mainly         Boehm GC, for the same reasons. Finally, both handwritten
+due to the fact that the vectors have sizes not known at com-        and Eigen C++ programs have a similar performance to our
+pile time, hence the elements are not stack allocated. The           generated C programs. For the case of this program, both
+Eigen version partially compensates this limitation by using         C++ libraries provide fixed-sized vectors, which results in
+vectorized operations, making the performance comparable             stack allocating the elements of the two vectors. This has
+to our best generated DPS C code.                                    a positive impact on performance. Furthermore, as there is
+   The peak memory consumption of this program for differ-           no SIMD version of the cross operator, we do not observe a
+ent approaches is shown in Figure 11b. This measurement              visible advantage for Eigen.
+FHPC’17, September 7, 2017, Oxford, UK         Amir Shaikhha, Andrew Fitzgibbon, Simon Peyton Jones, and Dimitrios Vytiniotis
+
+
+
+
+        (a) Runtimes: Bundle Adjustment                            (b) Memory consumption: Bundle Adjustment
+
+
+
+
+              (c) Runtimes: GMM                                          (d) Memory consumption: GMM
+
+
+
+
+          (e) Runtimes: Hand Tracking                                 (f) Memory consumption: Hand Tracking
+
+                  Figure 12. Experimental Results for Computer Vision and Machine Learning Workloads
+
+
+   Finally, we discuss the memory consumption experiments        let radialDistort = 𝜆 (radical: Vector) (proj: Vector).
+of the second program, which is shown in Figure 11d. This          let rsq = vectorNorm proj
+experiment leads to the same observation as the one for            let L = 1.0 + radical.[0] * rsq + radical.[1] * rsq * rsq
+the first program. However, as the second program does not         vectorSMul proj L
+involve creating any intermediate vector, loop fusion does       let rodriguesRotate = 𝜆 (rotation: Vector) (x: Vector).
+not improve the peak memory consumption.                           (* Implementation omitted *)
+   The presented micro benchmarks show that our DPS gen-         let project = 𝜆 (cam: Vector) (x: Vector).
+erated C code improves both performance and memory con-            let Xcam = rodriguesRotate (vectorSlice cam 0 2) (
+sumption by an order of magnitude in comparison with an               vectorSub x (vectorSlice cam 3 5) )
+equivalent F# program. Also, the generated DPS C code              let distorted = radialDistort (vectorSlice cam 9 10) (
+promptly deallocates memory which makes the peak memory                 vectorSMul (vectorSlice Xcam 0 1) (1.0/Xcam.[2]) )
+consumption constant over the time, as opposed to a linear         vectorAdd (vectorSlice cam 7 8) (
+increase of memory consumption of the generated leaky C               vectorSMul distorted cam.[6] )
+code. In addition, by using bump allocators the generated
+                                                                        Figure 13. Bundle Adjustment functions in F.
+                                                                                                                  ̃︀
+DPS C code can improve performance as well. Finally, we
+see that the generated DPS C code behaves very similarly to      by minimizing an objective function representing the repro-
+both handwritten and Eigen C++ programs.                         jection error. This objective function is passed to a nonlinear
+                                                                 minimizer as a function handle, and is typically called many
+5.2   Computer Vision and Machine Learning Workloads             times during the minimization.
+                                                                    One of the core parts of this objective function is the
+In this section, we investigate the performance and memory
+                                                                 project function which is responsible for finding the projected
+consumption of real-life workloads.
+                                                                 coordinates of a 3D point by a camera, including a model of
+                                                                 the radial distortion of the lens. The F  ̃︀ implementation of
+Bundle Adjustment [35] is a computer vision problem which        this method is partially in Figure 13.
+has many applications. In this problem, the goal is to opti-        Figure 12a shows the runtime of different approaches after
+mize several parameters in order to have an accurate estimate    running project ten million times. First, the F# program
+of the projection of a 3D point by a camera. This is achieved    performs similarly to the leaky generated C code and the C
+Destination-Passing Style for Efficient Memory Management                              FHPC’17, September 7, 2017, Oxford, UK
+
+
+code using Boehm GC. Second, loop fusion improves speed           languages (dating back to Lisp in around 1959) use garbage
+fivefold. Third, the generated DPS C code is slower than          collection for managing memory.
+the generated leaky C code, mainly due to costs associated           Region-based memory management was first introduced
+with intermediate deallocations. However, this overhead is        in ML [34] and then in an extended version of C, called
+reduced by using bump allocation and performing loop fusion       Cyclone [11], as an alternative or complementary technique
+and buffer optimizations. Finally, we observe that the best       to in order to remove the need for runtime garbage collection.
+version of our generated DPS C code marginally outperforms        This is achieved by allocating memory regions based on the
+both C++ versions.                                                liveness of objects. This approach improves both performance
+   The peak memory consumption of different approaches            and memory consumption in many cases. However, in many
+for Bundle Adjustment is shown in Figure 12b. First, the          cases the size of the regions is not known, whereas in our
+F# program uses three orders of magnitude less memory in          approach the size of each storage location is computed using
+comparison with the generated leaky C code, which remains         the shape expressions. Also, in practice there are cases in
+linear in the number of calls. This improvement is four orders    which one needs to combine this technique with garbage
+of magnitude in the case of the generated C code using Boehm      collection [13], as well as cases in which the performance is
+GC. Second, loop fusion improves the memory consumption           still not satisfying [3, 33]. Furthermore, the complexity of
+of the leaky C code by an order of magnitude, due to removing     region inference hinders the maintenance of the compiler, in
+several intermediate vectors. Finally, all generated DPS C        addition to the overhead it causes for compilation time.
+variants as well as C++ versions consume the same amount             Safe [22, 23] suggests a simpler region inference algorithm
+of memory. The peak memory consumption of is an order of          by restricting the language to a first-order functional language.
+magnitude better than the F# baseline.                            Also, linear regions [8] relax the stack discipline restriction
+                                                                  on region-based memory management, due to certain use-
+The Gaussian Mixture Model is a workhorse machine learn-          cases which use recursion and need an unbounded amount
+ing tool, used for computer vision applications such as image     of memory. A Haskell implementation of this approach is
+background modelling and image denoising, as well as semi-        given in [19]. The situation is similar for the linear types
+supervised learning.                                              employed in Rust; due to loops it is not possible to enforce
+   In GMM, loop fusion can successfully remove all interme-
+                                                                  stack discipline for memory management. However, F        ̃︀ offers
+diate vectors. Hence, there is no difference between CL and
+                                                                  a restricted form of recursion, which always enforces a stack
+CLF, or between DS and DSF, in terms of both performance
+                                                                  discipline for memory management.
+and peak memory consumption as can be observed in Fig-
+ure 12c and Figure 12d. Both C++ libraries behave three
+orders of magnitude worse than our fused and DPS generated        6.2   Array Languages and Push-Arrays
+code, due to the lack of support for fusion needed for GMM.       There is a close connection between so-called push arrays [1,
+   Due to the cost for performing memory allocation (and          5, 30] and destination passing style. A push-array is repre-
+deallocation for DPS) at each iteration, the F# program, the      sented by an effectful function that, given an index and a
+leaky C code, and the generated DPS C code exhibit a worse        value, will write the value into the array. This function closure
+performance than the fused and stack allocated versions.          captures the destination, so a program using push arrays
+Furthermore, as the leaky C code does not deallocate the          is also using a form of destination passing style. There are
+intermediate vectors, the consumed memory is increasing.          many differences, however. Our functions are transformed to
+                                                                  destination passing style, rather than our arrays. Our trans-
+Hand tracking is a computer vision/computer graphics work-        formation is not array-specific, and can apply to any large
+load [32] that includes matrix-matrix multiplies, and numer-      object. Even though our basic array primitives are based on
+ous combinations of fixed- and variable-sized vectors and         explicit indices, they are referentially transparent and may be
+matrices. Figure 12e shows performance results of running         read purely functionally. Our focus is on efficient allocation
+one of the main functions of hand-tracking for 1 million times.   and freeing of array memory, which is not mentioned in the
+As in the cross micro-benchmark we see no advantage for           push-array literature. It may not be clear when the memory
+loop fusion, because in this function the intermediate vectors    backing a push-array can be freed, whereas it is clear by
+have multiple consumers. As above, generating DPS C code          construction in our work, and we guarantee to run without a
+improves runtime performance, which is improved even more         garbage collector. Unsurprisingly, this guarantee comes with
+by using bump allocation and performing loop fusion and           a limitation on expressiveness: we cannot handle operations
+buffer optimizations. However, in this case the idiomatic C++     such as filter, whose result size is data-dependent (c.f. Sec-
+version outperforms the generated DPS C code. Figure 12f          tion 3.7). Happily a large class of important applications can
+shows that DPS generated programs consume an order of             be expressed in our language, and enjoy its benefits.
+magnitude less memory than the F# baseline, equal to the             There are many domain-specific languages (DSLs) for nu-
+C++ versions.                                                     merical workloads such as Halide [25], Diderot [4], and Op-
+                                                                  tiML [28]. All these DSLs generate parallel code from their
+6     Related Work                                                high-level programs. Furthermore, Halide [25] exploits the
+6.1   Programming Languages without GC                            memory hierarchy by making tiling and scheduling decisions,
+Functional programming languages without garbage collec-          similar to Spiral [24] and LGen [26]. Although both paral-
+tion dates back to Linear Lisp [2]. However, most functional      lelism and improving the usage of a memory hierarchy are
+FHPC’17, September 7, 2017, Oxford, UK                 Amir Shaikhha, Andrew Fitzgibbon, Simon Peyton Jones, and Dimitrios Vytiniotis
+
+
+orthogonal concepts to translation into DPS, they are still               [13] Niels Hallenberg, Martin Elsman, and Mads Tofte. 2002. Combin-
+                                                                               ing Region Inference and Garbage Collection (PLDI ’02). ACM,
+interesting directions for F.
+                           ̃︀
+                                                                               NY, USA, 141–152.
+                                                                          [14] Troels Henriksen, Martin Elsman, and Cosmin E. Oancea. 2014.
+6.3   Estimation of Memory Consumption                                         Size Slicing: A Hybrid Approach to Size Inference in Futhark
+                                                                               (FHPC ’14). ACM, New York, NY, USA, 31–42.
+One can use type systems for estimating memory consump-                   [15] Troels Henriksen and Cosmin E. Oancea. 2014. Bounds Checking:
+tion. Hofmann and Jost [16] enrich the type system with                        An Instance of Hybrid Analysis (ARRAY ’14). ACM, NY, USA.
+                                                                          [16] Martin Hofmann and Steffen Jost. 2003. Static Prediction of Heap
+certain annotations and uses linear programming for the                        Space Usage for First-order Functional Programs (POPL ’03).
+heap consumption inference. Another approach is to use                         ACM, New York, NY, USA, 185–197.
+sized types [36] for the same purpose.                                    [17] C Barry Jay. 1999. Programming in FISh. International Journal
+                                                                               on Software Tools for Technology Transfer 2, 3 (1999), 307–315.
+   Size slicing [14] uses a technique similar to ours for inferring       [18] C. Barry Jay and Milan Sekanina. 1997. Shape Checking of Array
+the shape of arrays in the Futhark programming language.                       Programs. Technical Report. In Computing: the Australasian
+                                                                               Theory Seminar, Proceedings.
+However, in F ̃︀ we guarantee that shape inference is simplified
+                                                                          [19] Oleg Kiselyov and Chung-chieh Shan. 2008. Lightweight monadic
+and is based only on size computation, whereas in their case,                  regions. In ACM Sigplan Notices, Vol. 44. ACM, 1–12.
+they rely on compiler optimizations for its simplification and            [20] James R Larus. 1989. Restructuring symbolic programs for
+                                                                               concurrent execution on multiprocessors. Ph.D. Dissertation.
+in some cases it can fall back to inefficient approaches which in         [21] Yasuhiko Minamide. 1998. A Functional Representation of Data
+the worst case could be as expensive as evaluating the original                Structures with a Hole (POPL ’98). 75–84.
+                                                                          [22] Manuel Montenegro, Ricardo Peña, and Clara Segura. 2008. A
+expression [16]. The FISh programming language [17] also                       type system for safe memory management and its proof of cor-
+makes shape information explicit in programs, and resolves                     rectness (PPDP ’08). ACM, 152–162.
+the shapes at compilation time by using partial evaluation,               [23] Manuel Montenegro, Ricardo Peña, and Clara Segura. 2009. A
+                                                                               simple region inference algorithm for a first-order functional lan-
+which can also be used for checking shape-related errors [18].                 guage. In International Workshop on Functional and Constraint
+Our shape translation (Section 3.3) is very similar to their                   Logic Programming. Springer, 145–161.
+shape analysis, but their purposes differ: theirs is an analysis,         [24] Markus Puschel, José MF Moura, Jeremy R Johnson, David
+                                                                               Padua, Manuela M Veloso, Bryan W Singer, Jianxin Xiong, Franz
+while ours generates for every function 𝑓 a companion shape                    Franchetti, Aca Gacic, Yevgen Voronenko, and others. 2005. SPI-
+function that (without itself allocating) computes 𝑓 ’s space                  RAL: Code generation for DSP transforms. Proc. IEEE 93, 2
+                                                                               (2005), 232–275.
+needs; these companion functions are called at runtime to                 [25] Jonathan Ragan-Kelley, Connelly Barnes, Andrew Adams, Sylvain
+compute memory needs.                                                          Paris, Frédo Durand, and Saman Amarasinghe. 2013. Halide: A
+                                                                               Language and Compiler for Optimizing Parallelism, Locality, and
+                                                                               Recomputation in Image Processing Pipelines (PLDI ’13).
+6.4   Optimizing Tail Calls                                               [26] Daniele G Spampinato and Markus Püschel. A basic linear algebra
+Destination-passing style was originally introduced in [20],                   compiler for structured matrices. In CGO ’16. ACM.
+                                                                          [27] Filip Srajer, Zuzana Kukelova, and Andrew Fitzgibbon. 2016. A
+then was encoded functionally in [21] by using linear types [39].              Benchmark of Selected Algorithmic Differentiation Tools on Some
+Walker and Morrisett [40] use extensions to linear type sys-                   Problems in Machine Learning and Computer Vision. (2016).
+tems to support aliasing which is avoided in vanilla linear               [28] Arvind Sujeeth, HyoukJoong Lee, Kevin Brown, Tiark Rompf,
+                                                                               Hassan Chafi, Michael Wu, Anand Atreya, Martin Odersky, and
+type systems. The idea of destination-passing style has many                   Kunle Olukotun. 2011. OptiML: An Implicitly Parallel Domain-
+similarities to tail-recursion modulo cons [9, 37].                            Specific Language for Machine Learning (ICML ’11). 609–616.
+                                                                          [29] Josef Svenningsson. 2002. Shortcut Fusion for Accumulating
+                                                                               Parameters & Zip-like Functions (ICFP ’02). ACM, 124–132.
+References                                                                [30] Bo Joel Svensson and Josef Svenningsson. 2014. Defunctionalizing
+ [1] Johan Anker and Josef Svenningsson. 2013. An EDSL approach                Push Arrays (FHPC ’14). ACM, NY, USA, 43–52.
+     to high performance Haskell programming. In ACM Haskell Sym-         [31] Don Syme. 2006. Leveraging .NET Meta-programming Compo-
+     posium. 1–12.                                                             nents from F#: Integrated Queries and Interoperable Heteroge-
+ [2] Henry G Baker. 1992. Lively linear lisp: ‘look ma, no garbage!’.          neous Execution (ML ’06). ACM, 43–54.
+     ACM Sigplan notices 27, 8 (1992), 89–98.                             [32] Jonathan Taylor, Richard Stebbing, Varun Ramakrishna, Cem
+ [3] Lars Birkedal, Mads Tofte, and Magnus Vejlstrup. 1996. From               Keskin, Jamie Shotton, Shahram Izadi, Aaron Hertzmann, and
+     Region Inference to Von Neumann Machines via Region Repre-                Andrew Fitzgibbon. 2014. User-specific hand modeling from
+     sentation Inference (POPL ’96). ACM, NY, USA, 171–183.                    monocular depth sequences (CVPR ’14). 644–651.
+ [4] Charisee Chiw, Gordon Kindlmann, John Reppy, Lamont Samuels,         [33] Mads Tofte, Lars Birkedal, Martin Elsman, and Niels Hallenberg.
+     and Nick Seltzer. 2012. Diderot: A Parallel DSL for Image Analysis        2004. A Retrospective on Region-Based Memory Management.
+     and Visualization (PLDI ’12). ACM, 111–120.                               Higher Order Symbol. Comput. 17, 3 (Sept. 2004), 245–265.
+ [5] Koen Claessen, Mary Sheeran, and Bo Joel Svensson. 2012. Expres-     [34] Mads Tofte and Jean-Pierre Talpin. 1997. Region-Based Memory
+     sive Array Constructs in an Embedded GPU Kernel Programming               Management. Information and Computation 132, 2 (1997).
+     Language (DAMP ’12). ACM, NY, USA, 21–30.                            [35] Bill Triggs, Philip F McLauchlan, Richard I Hartley, and An-
+ [6] Duncan Coutts, Roman Leshchinskiy, and Don Stewart. Stream                drew W Fitzgibbon. 1999. Bundle adjustment—a modern synthe-
+     Fusion. From Lists to Streams to Nothing at All (ICFP ’07).               sis. In Inter. workshop on vision algorithms. Springer, 298–372.
+ [7] Cormac Flanagan, Amr Sabry, Bruce F Duba, and Matthias               [36] Pedro B Vasconcelos. 2008. Space cost analysis using sized types.
+     Felleisen. 1993. The essence of compiling with continuations. In          Ph.D. Dissertation. University of St Andrews.
+     ACM Sigplan Notices, Vol. 28. ACM, 237–247.                          [37] Philip Wadler. 1984. Listlessness is better than laziness: Lazy
+ [8] Matthew Fluet, Greg Morrisett, and Amal Ahmed. 2006. Linear               evaluation and garbage collection at compile-time. In Proc. of
+     regions are all you need (ESOP ’06). Springer, 7–21.                      ACM Symp. on LISP and functional programming. 45–52.
+ [9] D Friedman and S Wise. 1975. Unwinding stylized recursions into      [38] Philip Wadler. 1988. Deforestation: Transforming programs to
+     iterations. Comput. Sci. Dep., Indiana University, Bloomington,           eliminate trees. In ESOP’88. Springer, 344–358.
+     IN, Tech. Rep 19 (1975).                                             [39] Philip Wadler. 1990. Linear types can change the world. In IFIP
+[10] Andrew Gill, John Launchbury, and Simon L Peyton Jones. 1993.             TC, Vol. 2. Citeseer, 347–359.
+     A short cut to deforestation (FPCA). ACM, 223–232.                   [40] David Walker and Greg Morrisett. 2000. Alias types for recursive
+[11] Dan Grossman, Greg Morrisett, Trevor Jim, Michael Hicks, Yan-             data structures. In Inter. Workshop on Types in Compilation.
+     ling Wang, and James Cheney. 2002. Region-based Memory                    Springer, 177–206.
+     Management in Cyclone (PLDI ’02). ACM, NY, USA, 282–293.
+[12] Gaël Guennebaud, Benoit Jacob, and others. 2010. Eigen. URl:
+     http://eigen. tuxfamily. org (2010).
+
