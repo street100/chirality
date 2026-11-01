@@ -34,6 +34,11 @@ Consolidated speed/scale measurements for chirality. Five docs live here:
   against an arena that reclaims nothing, and `norm` and `pd-cat` are both
   refuted as the cost. Names four repairs and mints no element.
 
+- **[neuron-loop-allocation.md](neuron-loop-allocation.md)**: one neuron update on
+  2026-10-31, 56 B and 43x `gcc -O2` through `Pool`, about 2x faster than CPython,
+  3.3x on a one-load read. Maps every cost to the ask that covers it, and flags
+  seven gaps with worked examples. Sets no bar.
+
 ## Shared conventions
 
 These conventions apply to every figure in all four docs; they exist because this

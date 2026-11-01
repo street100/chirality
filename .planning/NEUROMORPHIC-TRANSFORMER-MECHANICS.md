@@ -676,7 +676,7 @@ reserves `E184-E189` and `E190-E195` and nothing else; author call B in
 | owed | why it is first | UNASSIGNED |
 |---|---|---|
 | an integer RNG (KISS64 or xorshift) | 10 integer ops, no new primitive, unblocks stochastic rounding, reservoirs, dropout, and token sampling | yes |
-| a mutable integer vector, or a measured verdict on `Pool` per-element writes | every state-vector mechanic depends on it | yes |
+| a mutable integer vector, or a measured verdict on `Pool` per-element writes. ⚑ Verdict 2026-10-31: not affordable, 56 B and 43x gcc per update, `docs/benchmarks/neuron-loop-allocation.md`. `memory-discipline/M8` is the vector | every state-vector mechanic depends on it | yes |
 | the Q-format tower: `qmul`, `qdiv`, saturating add, the dyadic rescale | the base every other mechanic sits on | yes |
 | integer `exp` by the i-exp decomposition | softmax, LIF decay, eligibility traces | yes |
 | integer `sqrt` by bounded Newton | LayerNorm, RMSNorm | yes |

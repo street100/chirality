@@ -11,6 +11,7 @@ was emptied to close.
 
 | what you came for | where it is |
 |---|---|
+| the language itself, read before writing or designing any chirality code: categories A (typed), B (untyped), C (bridge), and the cut between them | `docs/definitions/axis-typeability.md`, `docs/definitions/splitting-law.md`, `docs/decisions/decision-b-in-type.md` |
 | the build rule, the deferral rule, commits, reporting | `docs/definitions/working-discipline.md` |
 | the tree contract: extensions, module key, doc roles | `MAP.md` |
 | the tier split: what is written for a person, what for a session | `docs/decisions/decision-ai-tier.md` |

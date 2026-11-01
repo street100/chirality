@@ -563,3 +563,5 @@ static count is 35 ops per byte and the measured per-byte time is what 110 to
 [[benchmarks/language-performance]]**, which measured
 `scaffold/chirality/native.py` on 2026-08-02 and belongs to a backend absent
 from this tree.
+
+⚑ **2026-10-31: a neuron loop against `gcc -O2` and CPython, on `bin/chirality-bin`.** [[benchmarks/neuron-loop-allocation]] reads `arith` 2.0x and a one-load read 3.3x, and neither figure compares to the retired ~1.4x and 5 to 8x bands. It is candidate evidence for `X5`, with its inputs as constants on the chirality side (A4). It flags that a register allocator holds candidate `A88` and no row here (G4), and that AVX2 buys this loop 1.76x, against `B17` (A3).

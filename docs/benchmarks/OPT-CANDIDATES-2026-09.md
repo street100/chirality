@@ -223,7 +223,7 @@ Count: 15.
 
 | # | cat | candidate | what it does | source | status here | touches | doubtful |
 |---|---|---|---|---|---|---|---|
-| A88 | A | register allocation | assigns values to physical registers with spills where they do not fit | `GOSSA:507` regalloc, `GCCPASSES:518` pass_ira | wants `B3`. The header at `lib/lowering/x64/mach.chiral:7-9` still describes the shipping emitter | IR, backend | |
+| A88 | A | register allocation | assigns values to physical registers with spills where they do not fit | `GOSSA:507` regalloc, `GCCPASSES:518` pass_ira | wants `B3`. The header at `lib/lowering/x64/mach.chiral:7-9` still describes the shipping emitter | IR, backend | ⚑ 2026-10-31: no roster row; `arith` reads 2.0x gcc with nothing else in the loop, [[benchmarks/neuron-loop-allocation]] G4 |
 | A89 | A | register coalescing | removes a move by giving both ends the same register | `GOSSA:459` copyelim | wants `B3` | IR, backend | |
 | A90 | A | rematerialization | recomputes a cheap value instead of spilling it | `GOSSA:501` phi tighten | wants `B3` | IR, backend | |
 | A91 | A | live-range splitting and spill placement | breaks a long range so the pressure peak is local | LLVM and GCC allocators both | wants `B3` | IR, backend | |
@@ -283,7 +283,7 @@ IR.
 | B14 | C | a timing gate inside the test suite | makes a regression fail rather than print | inventory §4: no wall-clock or instruction-count instrument runs inside `tools/test/run-tests.sh` | absent | tooling | |
 | B15 | A | a multi-value return form | lets a function return more than one slot | bucket 1, from A63 and A75 | absent. `ti-ret` at `lib/lowering/tal/ir.chiral:43` carries one `src` and `TalSig` at `lib/lowering/tal/ssa.chiral:44` carries one `ret`. Wanted by A63, A74, A75, C38 | IR | |
 | B16 | A | an allocation group form | lets several constructions in one straight-line run share one bump check | bucket 4, from the sixteen-instruction `Q4` site | absent. Each `ti-cona` emits its own compare against `heapend` | IR, backend | |
-| B17 | A | a vector type and vector operations | adds a wide register class and its ops | bucket 1, A53 | absent | IR, type system, backend | ? a permutation-shaped workload may reach further with narrower changes |
+| B17 | A | a vector type and vector operations | adds a wide register class and its ops | bucket 1, A53 | absent | IR, type system, backend | ? a permutation-shaped workload may reach further with narrower changes. ⚑ 2026-10-31: an array-shaped neuron loop gains 1.76x under AVX2, [[benchmarks/neuron-loop-allocation]] |
 | B18 | A | a flat indexed array form | adds a value that holds n words with an index operation | bucket 5, and the erased-index rows | absent. A `Bytes` payload is the only indexable storage, reached one byte at a time | IR, surface, type system | |
 | B19 | A | a placement certificate format | lets an untrusted allocator propose and a small checker verify | `docs/implementation/rd-packed-cert.md`, ratified 2026-08-02 | designed, zero code. `docs/benchmarks/OPTIMIZATIONS-TODO.md:8-10` states it. Depends on B3 | optimizer, backend | |
 | B20 | A | a pass driver with an ordering and a fixpoint | runs passes to convergence instead of once | every catalogue: `GCCPASSES` and `GOSSA` both schedule repeats | absent. `opt-tfns` at `lib/lowering/compile-back.chiral:244` applies `fold` once per `TFn` | optimizer | |

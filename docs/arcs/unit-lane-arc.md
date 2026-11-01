@@ -238,3 +238,5 @@ owned by neither this arc nor `native-protocol`). That was the census's one
 catch, and it was taken before this arc opened; the sweep run on 2026-09-05
 caught nothing further, so the cheap way out of the table is spent and every
 remaining row is work.
+
+⚑ **2026-10-31: what this lane asks of the memory and speed arcs is measured.** [[benchmarks/neuron-loop-allocation]] holds the example. The first neuron loop waits on `E39`, then `memory-discipline/M9`, then `M8` (G7). `N22`'s pure `->` step needs testing against an effectful buffer that outlives a seal (G2). `.planning/LANGUAGE-LOBES-SYSTEM.md` holds the larger plan and nothing there is rostered yet.

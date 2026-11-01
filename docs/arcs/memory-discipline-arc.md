@@ -164,3 +164,5 @@ The projection this arc exists to close: **~6.3 GB at the default scope against
 3.85 GB with no swap**, after `9f46c6c` already cut peak 58.0%.
 [[benchmarks/text-matcher-allocation]] holds the measurement, taken 2026-09-02
 at `c23947e`.
+
+⚑ **2026-10-31: the unit lane's neuron loop is a named consumer, with a worked example.** [[benchmarks/neuron-loop-allocation]] measures one update through `Pool` at exactly 56 B and 43x `gcc -O2`, and maps each cost to its row. It leaves four things for this arc: `M8`'s design disagrees with its row (A1, a `revisit` owed before the mint); no slot width below a word (G1); state that outlives `M9`'s seal, with no thaw (G2); a region handle reached from two threads (G3). Its section 6 gives `M8` an exact check: `rmw` at 0 B per update.
