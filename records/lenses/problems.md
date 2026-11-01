@@ -1738,3 +1738,17 @@
 - checked:  2026-10-31
 - owner:    none. It needs a home on [[arcs/checker-core-arc]] or [[arcs/enforcement-arc]]
 - from:     none
+
+### PRB-124 a closure reached through a polymorphic codomain runs the wrong function, with no refusal
+
+- state:    OPEN
+- author:   unreviewed
+- note:     Found 2026-10-31 by the `reconcile` of `records/author-calls.md:746`, reproduced by the orchestrator on the promoted compiler the same day. No row, effect or crossing is involved, so dropping the crossing bit from the family key does not reach it.
+- level:    lowering
+- about:    `lib/lowering/upper/closconv.chiral:366-377`
+- claim:    A compiled program calls the function its source applies, or the compiler refuses it.
+- measured: **2026-10-31**, compiler sha256 `6bdc4d38…`. With `inc` adding 1 and `other` tripling, `(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))` and `(def via-var (-> (-> I64 I64) I64) (lam (f) (app I64 f 41)))`, the root `(+ (via-var inc) (app I64 other 1))` compiles and exits 126 where 45 is right: `via-var inc` runs `other`. A closure with a ground-codomain tag reaches a variable-codomain family and keeps its old tag. How many tracked roots can reach this flow was not measured.
+- evidence: `docs/decisions/decision-closure-family-key.md:129-135`
+- checked:  2026-10-31
+- owner:    none. It needs a home; [[arcs/checker-core-arc]] and [[arcs/lowering-and-emit-arc]] are the candidates
+- from:     none
