@@ -161,7 +161,7 @@ and no such source is pinned. No OCaml source is relied on.
 
 - **Form:** a generator root builds an image of hand-written `TIFn`s plus
   `native-lib` and `link-lib`, calls `emit` (`lib/lowering/x64/emit.chiral:11-12`)
-  and `assemble-elf` (`lib/lowering/compile-emit.chiral:144`), and writes the ELF.
+  and `assemble-elf` (`lib/lowering/compile-emit.chiral:143`), and writes the ELF.
   The subject's exit status is a bitset, one bit per row, kept below 128 so a row can
   never read as a trap's 132. A policy or mutant is an
   overlaid `lib/memory/alloc-growing.chiral` in a scratch `lib/`, so nothing under

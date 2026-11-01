@@ -1729,11 +1729,10 @@
 
 - state:    OPEN
 - author:   unreviewed
-- note:     Found 2026-10-31 by the `revisit` of `memory-discipline/M8` (MD-05), reproduced by the orchestrator on the promoted compiler the same day.
-- level:    kernel
+- level:    element
 - about:    `(extern bget (-> I64 I64 I64))` in a root with no prelude import
 - claim:    A primitive's type is fixed by the tree, so a program cannot obtain a primitive at a type the primitive does not have.
-- measured: **2026-10-31.** A root reading `(extern bget (-> I64 I64 I64))` and `(def compile-main (lam (arg) (bget 7 0)))` with no import compiles, and the binary exits 139, SIGSEGV. The compiler sha256 is `6bdc4d38…`. So a primitive's name gives it a lowering whatever type the declaration states, and an integer reaches a load as a pointer. `M8`'s design fixes the types of its own names (`docs/arcs/parts/memory-discipline-M8.md` §7), and that does not reach this general case. Whether a second extern type check exists at another path was not measured.
+- measured: Found 2026-10-31 by the `revisit` of `memory-discipline/M8` (MD-05), reproduced by the orchestrator on the promoted compiler the same day. **2026-10-31.** A root reading `(extern bget (-> I64 I64 I64))` and `(def compile-main (lam (arg) (bget 7 0)))` with no import compiles, and the binary exits 139, SIGSEGV. The compiler sha256 is `6bdc4d38…`. So a primitive's name gives it a lowering whatever type the declaration states, and an integer reaches a load as a pointer. `M8`'s design fixes the types of its own names (`docs/arcs/parts/memory-discipline-M8.md` §7), and that does not reach this general case. Whether a second extern type check exists at another path was not measured.
 - evidence: `docs/arcs/parts/memory-discipline-M8.md` §7; `records/memory-discipline.md` MD-05; `lib/lowering/tal/erase.chiral:157-172` routes a primitive by name
 - checked:  2026-10-31
 - owner:    none. It needs a home on [[arcs/checker-core-arc]] or [[arcs/enforcement-arc]]
@@ -1743,11 +1742,10 @@
 
 - state:    OPEN
 - author:   unreviewed
-- note:     Found 2026-10-31 by the `reconcile` of `records/author-calls.md:746`, reproduced by the orchestrator on the promoted compiler the same day. No row, effect or crossing is involved, so dropping the crossing bit from the family key does not reach it.
-- level:    lowering
+- level:    element
 - about:    `lib/lowering/upper/closconv.chiral:366-377`
 - claim:    A compiled program calls the function its source applies, or the compiler refuses it.
-- measured: **2026-10-31**, compiler sha256 `6bdc4d38…`. With `inc` adding 1 and `other` tripling, `(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))` and `(def via-var (-> (-> I64 I64) I64) (lam (f) (app I64 f 41)))`, the root `(+ (via-var inc) (app I64 other 1))` compiles and exits 126 where 45 is right: `via-var inc` runs `other`. A closure with a ground-codomain tag reaches a variable-codomain family and keeps its old tag. No tracked root reaches a visible flow, by the adversarial check of 2026-10-31 (`docs/decisions/decision-closure-family-key.md` §5). A curried closure through `(-> I64 B)` at `B := (-> I64 I64)` gives 21 where 66 is right and stays wrong under every option measured there, and hidden in a `List` it has no measured repair.
+- measured: Found 2026-10-31 by the `reconcile` of `records/author-calls.md:746`, reproduced by the orchestrator on the promoted compiler the same day. No row, effect or crossing is involved, so dropping the crossing bit from the family key does not reach it. **2026-10-31**, compiler sha256 `6bdc4d38…`. With `inc` adding 1 and `other` tripling, `(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))` and `(def via-var (-> (-> I64 I64) I64) (lam (f) (app I64 f 41)))`, the root `(+ (via-var inc) (app I64 other 1))` compiles and exits 126 where 45 is right: `via-var inc` runs `other`. A closure with a ground-codomain tag reaches a variable-codomain family and keeps its old tag. No tracked root reaches a visible flow, by the adversarial check of 2026-10-31 (`docs/decisions/decision-closure-family-key.md` §5). A curried closure through `(-> I64 B)` at `B := (-> I64 I64)` gives 21 where 66 is right and stays wrong under every option measured there, and hidden in a `List` it has no measured repair.
 - evidence: `docs/decisions/decision-closure-family-key.md:129-135`
 - checked:  2026-10-31
 - owner:    none. It needs a home; [[arcs/checker-core-arc]] and [[arcs/lowering-and-emit-arc]] are the candidates
@@ -1757,11 +1755,10 @@
 
 - state:    OPEN
 - author:   unreviewed
-- note:     Found 2026-10-31 by the SPEC audit of `E255`, read and confirmed by the orchestrator. `E255`'s own judge closes the hole for itself and this one stays.
-- level:    gate
+- level:    element
 - about:    `prog/gate-pin.chiral:429-430`
 - claim:    A mutant whose edit changed nothing, including one that produced an empty source, is refused as unbuilt.
-- measured: **2026-10-31.** The guard is `(or (=i (blen base) 0) (bytes=? base mut))`. It tests the base's length and never the mutant's, and its message says "the mutant source is empty". A refused edit leaving `mut` empty against a non-empty base passes this guard. How many phases can reach the case was not measured.
+- measured: Found 2026-10-31 by the SPEC audit of `E255`, read and confirmed by the orchestrator. `E255`'s own judge closes the hole for itself and this one stays. **2026-10-31.** The guard is `(or (=i (blen base) 0) (bytes=? base mut))`. It tests the base's length and never the mutant's, and its message says "the mutant source is empty". A refused edit leaving `mut` empty against a non-empty base passes this guard. How many phases can reach the case was not measured.
 - evidence: `prog/gate-pin.chiral:429-430`; `docs/elements/specs/E255-zero-contract-pinned-SPEC.md`
 - checked:  2026-10-31
 - owner:    `E208`, the judge floor
@@ -1771,11 +1768,10 @@
 
 - state:    OPEN
 - author:   unreviewed
-- note:     Found 2026-10-31 by a diagnosis dispatched after two full suite runs read reds that passed alone. Read against the live directories by the orchestrator, whose own `rmdir` on the five then present failed with `Device or resource busy`.
-- level:    gate
+- level:    element
 - about:    `lib/lowering/tal/sys.chiral:1982`; `E241` (`docs/elements/ledger.md:494`)
 - claim:    A run's cgroup is removed on every path, and a phase reads red only for a fault in what it tests.
-- measured: **2026-10-31.** Phase 41's M-T row kills the mutant judge at its outer 3000 ms `cgroup.kill` while its unbounded F6 run is live, so nothing removes the inner directory, the outer `rmdir` is EBUSY, and its result is discarded. Each stale directory holds one child with `populated 0`. Phase 41 alone reproduced one pair, and 42 to 46 left none. `pid_max` is 12288 at about 206 forks a second, so pids wrap in about 60 s and a later spawn takes errno 17, EEXIST, on `chirality-run-<pid>`. With a stale name forced at each spawn's pid, `peel-index` ML and `shamir` T0's 22 reds reproduce identically, and `linear-record`'s extra `A3` reproduces its exact red set. Only `peel-index` printed its reason in the real run, so the other two instances are inferred. Six directories stood at the end of the run that read green, so the green is partly luck.
+- measured: Found 2026-10-31 by a diagnosis dispatched after two full suite runs read reds that passed alone. Read against the live directories by the orchestrator, whose own `rmdir` on the five then present failed with `Device or resource busy`. **2026-10-31.** Phase 41's M-T row kills the mutant judge at its outer 3000 ms `cgroup.kill` while its unbounded F6 run is live, so nothing removes the inner directory, the outer `rmdir` is EBUSY, and its result is discarded. Each stale directory holds one child with `populated 0`. Phase 41 alone reproduced one pair, and 42 to 46 left none. `pid_max` is 12288 at about 206 forks a second, so pids wrap in about 60 s and a later spawn takes errno 17, EEXIST, on `chirality-run-<pid>`. With a stale name forced at each spawn's pid, `peel-index` ML and `shamir` T0's 22 reds reproduce identically, and `linear-record`'s extra `A3` reproduces its exact red set. Only `peel-index` printed its reason in the real run, so the other two instances are inferred. Six directories stood at the end of the run that read green, so the green is partly luck.
 - evidence: `/sys/fs/cgroup/chirality-run-*`; GAP-33 in `records/lenses/gaps.md`; the repair's shape, not yet designed: remove the subtree depth first on every path and check `rmdir`, which needs `getdents64` and is not in the manifest; on EEXIST take a bounded next name; make `se-nocgroup` a third verdict, not run for a host reason, that is never ok, never green and voids a mutant's red-set comparison
 - checked:  2026-10-31
 - owner:    `E241`'s SPEC holds only "crashed runner" and its R8 checks one level. GAP-33 has no owner, so this needs a home
