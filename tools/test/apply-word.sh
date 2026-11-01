@@ -37,12 +37,12 @@
 #
 # ─── R6 NEEDS A BASELINE BINARY ─────────────────────────────────────────────
 # `bin/chirality-bin` is tracked, so the last promoted compiler is recoverable
-# from git.  E185_BASE_REV names the revision and defaults to `34af25c`, E241
-# step 3's promotion.  It defaulted to `ccff8e8`, the last commit before E185's
-# own promotion, until E200 moved every root's bytes, then to `30b288b`,
-# E200's promotion, until E241 step 1 moved them, then to `e299c0e`, E241 step
-# 1's promotion, until E241 step 2 moved them, then to `526cab9`, E241 step
-# 2's promotion, until E241 step 3 moved them.  E185_BASE_CC overrides it
+# from git.  E185_BASE_REV names the revision and defaults to `e8607b9a`, M11's
+# promotion (the note at this file's end).  It was `ccff8e8`, the last commit
+# before E185's own promotion, until E200 moved every root's bytes, then
+# `30b288b`, E200's promotion, until E241 step 1 moved them, then `e299c0e` until
+# step 2, `526cab9` until step 3, and `34af25c`, step 3's promotion, until M11
+# moved them, each the promotion of the change before.  E185_BASE_CC overrides it
 # with a path.  With neither, R6 scores `nobase` and this script exits 1: an
 # unscored control is not a passing one.
 #
@@ -144,7 +144,7 @@ bad() { echo "  FAIL  $1"; fail=$((fail+1)); }
 
 # ─── the baseline compiler for R6 ───────────────────────────────────────────
 BASE_CC="${E185_BASE_CC:-}"
-BASE_REV="${E185_BASE_REV:-34af25c}"
+BASE_REV="${E185_BASE_REV:-e8607b9a}"
 if [ -z "$BASE_CC" ] && [ -n "$BASE_REV" ]; then
   BASE_CC="$TMP/base-cc"
   if ! ( cd "$REPO" && git show "$BASE_REV:bin/chirality-bin" ) >"$BASE_CC" 2>/dev/null || [ ! -s "$BASE_CC" ]; then
@@ -323,3 +323,13 @@ echo
 echo "  apply-word.sh: $pass ok, $fail FAIL, $((SECONDS - T0))s wall (records, sets no bar)"
 [ "$fail" -eq 0 ] || exit 1
 exit 0
+
+# ⚑ memory-discipline/M11 IS THE FIFTH SUCH CHANGE, AND THE PIN MOVED AGAIN.
+# `nb-arena-grow`'s need arm rounds its target to a page, four instructions in
+# `native-lib`, the compiler grew from 1,544,568 to 1,548,664 bytes, and the
+# fixture's image moved without growing: 57,720 bytes under both, differing from
+# char 275.  Measured 2026-10-31 before the move: `34af25c`'s binary and the one
+# M11 replaced emit the fixture byte for byte, so R6 was green up to this change
+# and red only for it.  The default moves from `34af25c` to `e8607b9a`, the commit
+# holding the promoted binary.  This note sits below the last command because
+# the lines above it are cited by number.
