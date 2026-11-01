@@ -1752,3 +1752,17 @@
 - checked:  2026-10-31
 - owner:    none. It needs a home; [[arcs/checker-core-arc]] and [[arcs/lowering-and-emit-arc]] are the candidates
 - from:     none
+
+### PRB-125 the mutant judge in `gate-pin` misses an empty mutant source
+
+- state:    OPEN
+- author:   unreviewed
+- note:     Found 2026-10-31 by the SPEC audit of `E255`, read and confirmed by the orchestrator. `E255`'s own judge closes the hole for itself and this one stays.
+- level:    gate
+- about:    `prog/gate-pin.chiral:429-430`
+- claim:    A mutant whose edit changed nothing, including one that produced an empty source, is refused as unbuilt.
+- measured: **2026-10-31.** The guard is `(or (=i (blen base) 0) (bytes=? base mut))`. It tests the base's length and never the mutant's, and its message says "the mutant source is empty". A refused edit leaving `mut` empty against a non-empty base passes this guard. How many phases can reach the case was not measured.
+- evidence: `prog/gate-pin.chiral:429-430`; `docs/elements/specs/E255-zero-contract-pinned-SPEC.md`
+- checked:  2026-10-31
+- owner:    `E208`, the judge floor
+- from:     none
