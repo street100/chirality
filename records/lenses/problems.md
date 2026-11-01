@@ -1724,3 +1724,17 @@
 - checked:  2026-10-15
 - owner:    `E17` / EN-24, whose repair keeps any prim that can end through the bounds class's routine. ⚑ *2026-10-15, CP-63: E250's decision 8 now agrees; the repair's `droppable?` keeps every unread `i-prim` that can end (`bget`, `bslice`, `range-guard`, the eight `load-le`/`load-be` names at 32 and 64), dropping one only where its offset is proven in range, with unread rows in its own gate. E252's and E250's G7 unread rows and M-DCE convict a `dead` wired as written.*
 - from:     none
+
+### PRB-123 a program can redeclare a compiler-known extern at a false type, and it compiles and crashes
+
+- state:    OPEN
+- author:   unreviewed
+- note:     Found 2026-10-31 by the `revisit` of `memory-discipline/M8` (MD-05), reproduced by the orchestrator on the promoted compiler the same day.
+- level:    kernel
+- about:    `(extern bget (-> I64 I64 I64))` in a root with no prelude import
+- claim:    A primitive's type is fixed by the tree, so a program cannot obtain a primitive at a type the primitive does not have.
+- measured: **2026-10-31.** A root reading `(extern bget (-> I64 I64 I64))` and `(def compile-main (lam (arg) (bget 7 0)))` with no import compiles, and the binary exits 139, SIGSEGV. The compiler sha256 is `6bdc4d38…`. So a primitive's name gives it a lowering whatever type the declaration states, and an integer reaches a load as a pointer. `M8`'s design fixes the types of its own names (`docs/arcs/parts/memory-discipline-M8.md` §7), and that does not reach this general case. Whether a second extern type check exists at another path was not measured.
+- evidence: `docs/arcs/parts/memory-discipline-M8.md` §7; `records/memory-discipline.md` MD-05; `lib/lowering/tal/erase.chiral:157-172` routes a primitive by name
+- checked:  2026-10-31
+- owner:    none. It needs a home on [[arcs/checker-core-arc]] or [[arcs/enforcement-arc]]
+- from:     none

@@ -117,7 +117,7 @@ Every cost the kernel shows, and the ask that holds it.
 | 2 | 16 B `Bytes` cell per read | `M8` delta 4 | yes | agrees |
 | 3 | 16 B `Bytes` source per write | `M8` delta 3 | yes | agrees |
 | 4 | word access composed from byte loads inside `nb-pool-read` | `M8` delta 2, the word face | yes | agrees |
-| 5 | nothing reclaimed | `M2`, `M3`, `M8`'s `buf-drop` | yes | a hot loop on `M8` allocates nothing, so it does not wait on `M2` |
+| 5 | nothing reclaimed | `M2`, `M3`; `M8`'s `buf-drop` left the design at MD-05 | yes | a hot loop on `M8` allocates nothing, so it does not wait on `M2` |
 | 6 | a syscall triple per buffer at `pool-create` | `M8` delta 1 | yes | agrees |
 | 7 | arithmetic at 2.0x gcc, every value in a stack slot | `A88`, `B3`; `docs/arcs/emitted-speed-arc.md:145` states the fact | ⚑ no roster row, G4 | see A2 |
 | 8 | no back-edge, so no hoisting | `B2`, `A41` to `A54` | yes | agrees |
