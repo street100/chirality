@@ -67,13 +67,55 @@ list appends is unmeasured.
 
 ### Is there a quadratic
 
-**Emit holds none.** 14 of the tree's program roots from 57,720 B to 1,606,008 B of ELF, 27.8x,
+**Over the output, across this tree's programs, emit holds none.** 14 of the tree's program roots from 57,720 B to 1,606,008 B of ELF, 27.8x,
 allocate 88.5 to 100.3 B per ELF byte in emit, 1.13x. `bcat-all` alone rises from 15.9 to
 21.5 B per byte. That rise is `N log M`, one round of the output's size per doubling of the chunk
 count. `emit-program` stays at 45.3 to 53.5. The row's reading of
-`docs/elements/catalog.md:334` as stale holds.
+`docs/elements/catalog.md:334` as stale holds. All 38 roots that compile read 88.5 to 100.3, and the
+line holds past the tree's largest output:
 
-**One quadratic exists, in `nb-bcat`, on the input.** `read-fd-go` at
+| subject | ELF, B | emit, B | B per ELF byte |
+|---|---|---|---|
+| self-compile | 1,548,664 | 155,276,880 | 100.3 |
+| its defs twice | 3,015,032 | 306,816,392 | 101.8 |
+| four times | 5,951,864 | 614,959,104 | 103.3 |
+| eight times | 11,821,432 | 1,239,082,472 | 104.8 |
+
+**Inside one function, emit holds two, and `nb-bcat` is in neither.** Both sit in `emit-program`. The
+phases after it stay linear in these subjects. One generated function at a time:
+
+| one function | source, B | ELF, B | emit, B | B per ELF byte | peak, KiB |
+|---|---|---|---|---|---|
+| `case` nested 100 deep | 12,159 | 61,816 | 7,989,976 | 129.3 | 13,072 |
+| 1,000 deep | 45,459 | 131,448 | 253,306,288 | 1,927 | 300,176 |
+| 2,000 deep | 84,459 | 205,176 | 982,269,528 | 4,787 | 1,131,536 |
+| 4,000 deep | 162,459 | 360,824 | 3,880,993,232 | 10,756 | 4,412,304 |
+| the same 4,000 arms, balanced | 162,426 | 360,824 | 61,773,320 | 171 | 122,896 |
+| `let` chain of 1,000 | 34,357 | 90,488 | 31,024,184 | 343 | 311,184 |
+| 2,000 | 63,357 | 127,352 | 105,376,608 | 827 | 1,200,912 |
+| 4,000 | 121,357 | 201,080 | 397,972,424 | 1,979 | 4,738,832 |
+
+The nest is `cat2` copying each arm's whole `body` once per level, at
+`lib/lowering/mach/emit-core.chiral:221` and `:515`. With `cenv-step` stubbed, 2,000 deep still
+allocates 886,603,208 B. The chain is the constant environment, `cenv-del` at `:26-33`, walked per
+instruction: the same stub takes 4,000 to 14,796,368 B, 66.8 B per byte. A buffer at `materialize`
+reaches neither. The tree's deepest `case` nest is 21, in `vim-normal-op` and `vim-command-run` at
+`prog/scriba/command-loop.chiral`, so no root feels this. No roster row names either site.
+
+**`nb-bcat`'s quadratic stands wherever a caller accumulates.** `bcat-all` removed emit's site alone:
+
+| site | what grows it | allocated, B |
+|---|---|---|
+| `scan-str-go`, `lib/protocol/json.chiral:202-239`, once per byte, reached from `json-parse` at `prog/prapanca/backend.chiral:128` and `prog/shilpa/turn.chiral:429` | a JSON string's length | 16,002: 128,704,080. 32,002: 513,408,080. 64,002: 2,050,816,080. 128,002: killed by the box |
+| `scan-str`, `lib/surface/sexp.chiral:200-206`, once per byte, in `compile-front` | one string literal | 16,000: 129,199,944. 64,000: 2,051,311,944. 128,000: compiler killed at 7,581,256 KiB, on 136,706 B of source |
+| `cx-blocks`, `lib/crypto/chacha.chiral:187-188`, once per block | the message | 131,072: 156,139,968, `docs/benchmarks/crypto-kernel-allocation.md:268` reproduced |
+| `recv-all`, `lib/protocol/http.chiral:405`, per 4,096 B | a response body, to `MAX-BODY`, 67,108,864 | read, unrun |
+| `read-fd-go`, below, and its copies `prog/scriba/file-io.chiral:47`, `prog/shilpa/tools-fs.chiral:42`, `prog/optimizer-census.prog:63`, `slurp-fd` at `lib/module/resolve.chiral:74` | the file, and a pipe's write size | the table below |
+
+A model's reply reaches `json-parse` whole, so a 64 KB string in one costs 2 GB, under the goal this
+arc serves.
+
+**`read-fd-go`, on the input.** `read-fd-go` at
 `lib/lowering/compile-all.chiral:47-52` runs `(bcat acc chunk)` over 64 KiB reads, ahead of
 `compile-front`. On today's self-compile input it allocates **8,756,208 B**.
 
@@ -87,8 +129,13 @@ count. `emit-program` stays at 45.3 to 53.5. The row's reading of
 | 17,681,736 | 2,433,070,064 |
 
 Input grows 19.5x and allocation 278x. A list of chunks through `bcat-all` takes the first row
-to 5,388,608 B, a scratch change of 7 lines. No roster row holds it, and no input in this tree
-is large enough to feel it. §5 question 3.
+to 5,388,608 B, a scratch change of 7 lines. Short reads raise it: 904,756 B through a pipe written
+512 B at a time allocates 69,401,768 B against 8,756,688 B. It runs on every `chirality compile`
+(`prog/compiler.prog:17`), per file in `prog/prose-lint.prog:236`, `prog/paren-audit.prog:217`,
+`prog/shape-census.prog:600` and `prog/wield.prog:41`. The tree's largest file,
+`records/findings.md` at 2,660,459 B, costs 61,813,960 B. No roster row holds the cost.
+`binary-split/B1` (`docs/arcs/binary-split-arc.md:111`) holds the reader's home, and it is the seat a
+fix lands on. §5 question 3.
 
 ### Size pass or growth
 
@@ -166,7 +213,7 @@ a scope around the whole of emit and does not reach one around `emit-program`.
 **Requirement 1's own subject emits nothing.** `prog/prose-lint.prog` reaches 678 MB under `M2` alone
 (`docs/arcs/parts/memory-discipline-M2.md:69`), with no emit phase in it. The self-compile fits
 `MemTotal` 8,153,320 kB at 224 MB (`:56`, `:73`). At 100 B per byte, today's emit alone meets that
-memory at about 80 MB of ELF, and the largest output in this tree is 1,606,008 B.
+memory at about 80 MB of ELF on a function shaped like this tree's, and the largest output in this tree is 1,606,008 B. The nest above reaches 4,412,304 KiB on 360,824 B of ELF.
 
 ## 3. The delta
 
@@ -175,9 +222,9 @@ Subtracting §2:
 | the row asks | measured |
 |---|---|
 | `nb-bcat`'s emit quadratic gone | gone, at `lib/lowering/mach/asm-reloc.chiral:138-154` |
-| emit's allocation linear in the output | holds, 88.5 to 100.3 B per ELF byte over 27.8x |
+| emit's allocation linear in the output | holds across this tree, 88.5 to 100.3 B per ELF byte over 27.8x, and 104.8 at 11.8 MB. Fails inside one function: nested `case` and a long `let` chain are quadratic in `emit-program`. Tree's depth 21, onset near 100. The buffer reaches neither |
 | a stated constant below today's | not built. Reachable at 68.3 to 74.4 B per byte, 25.8% of emit's total |
-| that constant bearing on requirement 1 | zero on its subject, and zero on self-compile beyond a third scope |
+| that constant bearing on requirement 1 | zero on its subject. On self-compile, zero beyond a third scope if `M2` builds one. Without `M2`, 37,764 KiB, 8.6% |
 
 The constant is the row's whole remaining content. It buys no peak beyond what one more scope in
 `M2`'s own row buys, on a compile that under `M2` fits the box 37x over. The remainder is also no
@@ -185,15 +232,22 @@ discipline: a `materialize` rewrite changes no `Alloc` field and no profile clau
 nothing to compose. What it leaves standing is 53.3% of emit, in codegen, where the output's
 size is unknown and FD-145 §4's limit does bite.
 
-**Verdict:** `closed`. The shards that cover it: `bcat-all` for the quadratic, `M2` for the peak.
+**Verdict:** `closed` proposed, for the buffer alone, held by §7's FLAG. The shards that cover it: `bcat-all` for emit's chunk quadratic, `M2` for the peak.
+
+**The closure is conditional on `M2`.** The third scope exists only as a stand-in. `M2`'s audit is
+BLOCKED at `records/author-calls.md:750`, `E82` has not moved past `design`, and `M2`'s §5 question 2
+reads *"No third"* at `docs/arcs/parts/memory-discipline-M2.md:233`. Should `M2` fall or refuse the
+scope, the buffer's reach is 439,900 KiB to 402,136 KiB, on a compile fitting the box 18.5x over,
+and requirement 1's subject still emits nothing. The closure stands on those two facts then, at a
+named cost of 37,764 KiB, with `revisit` the route.
 
 **State at build, if this row reopens as written: blocked.** The shape sits behind `M8`, which sits
 behind `M9`, which sits behind `E39`'s seat at `enforcement/N25` and the unreviewed author calls at
 `records/author-calls.md:745` and `:747`. `docs/arcs/parts/memory-discipline-M8.md:508` adds that one
 fall of `:745` lowers every seal arm to a copy, so this buffer would pay a second one.
 
-**Reopen trigger, for `revisit`.** A program whose emit phase sets the compile's peak with the third
-scope in place, measured. Today emit's high cursor stands 32 MB under the 149.6 MB that `back-program`'s
+**Reopen trigger, for `revisit`.** `M2` falling or refusing the third scope, or a program whose `materialize` and ELF steps set the compile's peak with the third
+scope in place, measured. A nest 2,000 deep already sets it from `emit-program`: 958,628 KiB with the scope and 964,516 KiB with the buffer, so that case is the two rows of §5 question 6 and reopens nothing here. On the self-compile, today emit's high cursor stands 32 MB under the 149.6 MB that `back-program`'s
 span reaches by addition (8.76 MB, 3.29 MB, 134.2 MB, its 3.31 MB copy). A shape already known: two passes, from `place`,
 with `Bbuf` once built, or the live `Pool` today.
 
@@ -208,22 +262,48 @@ Closed by §3.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | `M8`'s `Bbuf` with growth, or two passes? | RESOLVED: two passes, were the row to reopen | §2: `place` already holds the size, growth costs 4,141,416 B more, and G2 refuses it at the seal |
-| 2 | Does a third scope belong in `emit-with-peep`? | DEFERRED(`memory-discipline/M2`) | §2's table. Its §5 question 2 owns the list of scopes, and it is under audit |
-| 3 | `read-fd-go`'s quadratic | owed row, carried out of this run | No roster row holds it. Its shape is forced, a list of chunks through a balanced join, so the row is `direct`. `lib/evidence/test-floor.chiral:308` and `:561` read through it too. Opening the row is outside this run's surface |
-| 4 | Does `M8` keep `buf-grow` and `bbuf-used`? | DEFERRED(`memory-discipline/M8`) | Growth's one named consumer at `docs/arcs/parts/memory-discipline-M8.md:110` and `:175-176` is this row, and no other consumer's text names either operation. `M8`'s DESIGN audit is next |
-| 5 | Does `M8` stand without this consumer? | RESOLVED: yes | The ruling at `records/author-calls.md:534` is on the write and on `LE25`. P2, P3, P5 and `LE25` remain, and the unit lane holds weights in `Bbuf` (`docs/arcs/parts/memory-discipline-M8.md:178`, `docs/benchmarks/neuron-loop-allocation.md:159`). `docs/arcs/parts/memory-discipline-M8.md:26-27` and Shape C's bill at `:143-145` lean on this row and owe a rewording. `records/memory-discipline.md:23` still cites that ruling at `:533` |
+| 2 | Does a third scope belong in `emit-with-peep`? | DEFERRED(`memory-discipline/M2`) | §2's table. Its §5 question 2 owns the list of scopes, reads *"No third"* at `docs/arcs/parts/memory-discipline-M2.md:233`, and its audit is BLOCKED at `records/author-calls.md:750`. §3 states the closure's condition |
+| 3 | `nb-bcat`'s accumulators: `read-fd-go`, `scan-str`, `scan-str-go`, `recv-all`, `cx-blocks` | owed rows, carried out of this run | No roster row holds the cost. `binary-split/B1` holds the reader's home. `read-fd-go`'s shape is forced, a list of chunks through a balanced join, so the row is `direct`. `lib/evidence/test-floor.chiral:308` and `:561` read through it too. Opening the row is outside this run's surface |
+| 4 | Does `M8` keep `buf-grow` and `bbuf-used`? | DEFERRED(`memory-discipline/M8`) | Growth's one named consumer at `docs/arcs/parts/memory-discipline-M8.md:110` and `:175-176` is this row, and no other consumer's text names either operation. `M8`'s DESIGN audit is next. It weighs §5 question 3 too: `read-fd-go` and `recv-all` have no final length until EOF, and `Bbuf` keeps one named consumer, row 5 |
+| 5 | Does `M8` stand without this consumer? | RESOLVED: yes, for `Buf`. `Bbuf` goes to `M8`'s audit, row 4 | The ruling at `records/author-calls.md:534` is on the write and on `LE25`. P2, P3, P5 and `LE25` remain, on word slots (`docs/arcs/parts/memory-discipline-M8.md:175-178`). `Bbuf`'s one remaining named consumer is the unit lane's weights (`:178`), whose signed reads `docs/benchmarks/neuron-loop-allocation.md:159` says break the one-load promise. `crypto-primitives/K20` routes the Bytes path to `M8` at `docs/arcs/parts/crypto-primitives-K20.md:206` without naming the carrier. `docs/arcs/parts/memory-discipline-M8.md:26-27` and Shape C's bill at `:143-145` lean on this row and owe a rewording. `records/memory-discipline.md:24` still cites that ruling at `:533` |
+| 6 | Who owns `emit-program`'s two function-local quadratics? | owed rows, carried out of this run | `cat2` at `lib/lowering/mach/emit-core.chiral:221`, `:515` and `cenv-del` at `:26-33`. Their shape is an emit-side fix, and the buffer reaches neither. `lowering-and-emit`'s G7 (`docs/arcs/lowering-and-emit-arc.md:156`) is the nearest and names neither |
 
 ## 6. The mint packet
 
 - **Elements:** none. `E84` is minted and closes, so the mint step does not run.
 - **Band:** none drawn. `E81-E85` stands advisory.
-- **Catalog row:** `docs/elements/catalog.md:334` keeps its number and gains: `⚑ **Closed 2026-10-31, memory-discipline/M4.** Emit's quadratic left at asm-reloc's balanced join before the 2026-08-30 migration, and a third E82 scope reaches the peak this element's buffer does. docs/arcs/parts/memory-discipline-M4.md §2.`
-- **Ledger row:** `docs/elements/ledger.md:175` reads `| E84 | alloc-dps | superseded | `alloc-dps` (destination-passing), reshaped into E82's scopes (`memory-discipline/M2`). | | SH |`. The ledger's `superseded` keeps the row (`docs/elements/ledger.md:30-32`).
+- **Catalog row, on §7's FLAG:** `docs/elements/catalog.md:334` keeps its number and gains: `⚑ **Closed 2026-10-31, memory-discipline/M4.** Emit's chunk quadratic left at asm-reloc's balanced join before the 2026-08-30 migration, and a third E82 scope, if M2 takes it, reaches the peak this element's buffer does. nb-bcat's quadratic in callers stays open with no owner. docs/arcs/parts/memory-discipline-M4.md §2.`
+- **Ledger row, on §7's FLAG, unsound as drawn:** `docs/elements/ledger.md:175` reads `| E84 | alloc-dps | superseded | `alloc-dps` (destination-passing), reshaped into E82's scopes (`memory-discipline/M2`). | | SH |`. The ledger's `superseded` keeps the row (`docs/elements/ledger.md:30-32`).
 - **Size:** 0 lines under `lib/`. The two-pass stand-in was about 35 lines across two files, the basis for any reopening.
 - **Writes this closure owes outside this file, each for the arc's owner:**
   - the roster row's state, `docs/arcs/memory-discipline-arc.md:103`, and the coverage at `:114-115`;
   - requirement 5's naming of `M4` as its byte consumer at `:82`;
   - `.planning/MEMORY-DISCIPLINE-ARC.md:94`, and `E85`'s *"dps emit"* at `docs/elements/catalog.md:335`, which `M5` reads;
   - three claims that `M4` owns a caller's span-join quadratic: `docs/arcs/display-calculus-arc.md:266-267`, `:297` and `docs/definitions/status-ledger.md:201`. That workload is real and it is no emit buffer, so it needs `M8` or a row of its own;
-  - `docs/arcs/lowering-and-emit-arc.md:405`, and `docs/arcs/emitted-speed-arc.md:88`, on the same line.
+  - `docs/arcs/lowering-and-emit-arc.md:405`, and `docs/arcs/emitted-speed-arc.md:88`, on the same line;
+  - `crypto-primitives/K20`'s routing of `bcat`'s quadratic to this row at `docs/arcs/parts/crypto-primitives-K20.md:70`, `:104`, `:115`, `:132` and `:206`. `K57` and `K58` take their output's form from it through `K20`;
+  - `M8`'s other readings of this row at `docs/arcs/parts/memory-discipline-M8.md:29`, `:175`, `:318`, `:342`, `:344`, and `docs/arcs/parts/memory-discipline-M9.md:29`.
 - **Related:** [[arcs/parts/memory-discipline-M2]], [[arcs/parts/memory-discipline-M8]], [[arcs/parts/memory-discipline-M9]], [[records/memory-discipline]], [[banks/memory]].
+
+## 7. What the DESIGN audit ran, and what it adds
+
+Scratch copy at compiler `6bdc4d38…`, `HEAD` `26849d02`. Phase marks by `heap-allocated`. Peaks by `wait4`, runs of 3.
+
+| claim | re-run | result |
+|---|---|---|
+| emit, self-compile | marks at `lib/lowering/compile-all.chiral:20-34` | 155,276,880 B, 100.3 B per ELF byte, against 155,383,752 on a blob 236 B shorter. Holds |
+| 88.5 to 100.3 | every root under `prog/` outside `samples/` | 38 compile, 88.5 to 100.3. Holds |
+| the line at scale | the blob with its defs renamed and appended, `x64` and `alloc-growing` kept single | §2's first table. Holds to 11.8 MB, up 1.5 B per doubling |
+| *"Emit holds none"* | one generated function | §2's second table. Refuted inside one function. Fixed in §2 and §3 |
+| *"One quadratic exists"* | `json-parse`, a literal, `chacha-xor`, `read-fd-all` | §2's third table. Refuted. Fixed |
+| `read-fd-go` | `read-fd-all` on 904,756 B to 7,238,048 B | 8,756,688, 30,292,864, 111,900,400, 421,916,088. 3.7x per doubling. Holds |
+| the stand-ins' peaks | the design run's compilers, unchanged | 219,292 to 219,312, 199,724, 199,724, 199,988, and 439,900, 402,136, 406,172, 406,488 KiB. Holds |
+| third scope equals buffer, at scale | the same four on 3,015,032 B and 5,951,864 B of ELF | 390,444 and 390,444 KiB; 789,164 and 789,164 KiB. P5 alone 429,104 and 869,680. Holds |
+| G1 to G3 | `bin/chirality check` on the design run's three blocks | OK, `load: type mismatch`, OK. Holds |
+| `place` holds the size | `lib/lowering/mach/asm-reloc.chiral:50-61` | It tracks the offset and returns `acc` alone, so the size is computed and discarded. `mat-chunks` at `:119-132` advances the same offsets. A one-field return or a second walk reads it. Holds as §2 states it |
+| the stream path, `tools/bench/neuron-loop.sh` | both drivers, scratch copy | `cx-blocks` 156,139,968 B at 131,072. `rmw` 56 B per update, flat, no `bcat`. Neither is this row by its name, the emit buffer. `cx-blocks` is `K20`'s routing, §6. `neuron-loop` reads `M8`, `M2` and `M3` at `docs/benchmarks/neuron-loop-allocation.md:200-212` and names no `M4` remedy |
+| citation | `records/memory-discipline.md:23` | The `:533` cite is at `:24`. Fixed |
+
+**Prior art.** Unchanged from §2, FD-145 §4. Queries `difference list`, `dlist`, `string builder`, `StringBuilder` over `records/findings.md` find nothing, and `append` with `quadratic` finds only a line-breaking row at `:546`. How published compilers append code lists and how a language keeps a byte accumulator linear stays unpinned, and it is owed to whichever row takes §5 questions 3 and 6.
+
+**FLAG, author-tier.** Retiring a minted element. `docs/elements/ledger.md:30-32` defines `superseded` as work reshaped into a different element named in the Title cell, and §6 names `E82`. `E82` takes the peak reach alone, on a scope its design refuses. `E84`'s catalog subject is `nb-bcat`'s quadratic, and none of that moved to any element. `E166`'s row at `docs/elements/ledger.md:314` records the same gap as an author call. **Does `E84` close as `superseded` by `E82`, stay at `design` rescoped to `nb-bcat`'s accumulators, or stop with no successor, a state the ledger has no name for?**
