@@ -222,7 +222,7 @@ Named for a `research` run. None was run here.
   classes here and widened none of them; this arc edits none of them.
 - **The sealed region.** `memory-discipline/M9` seals a region inside one
   process and stays that arc's. Its items 9 and 10
-  (`docs/arcs/memory-discipline-arc.md:140-141`) sent races and ordering here.
+  (`docs/arcs/memory-discipline-arc.md:141-142`) sent races and ordering here.
 - **The fd-passing lowering.** `native-window/W5` (E199) owns it. `CC4` is the
   law the lowered crossing must meet.
 - **The registry.** `syscall-custody/SC1` owns the permitted set's rows. `CC1`

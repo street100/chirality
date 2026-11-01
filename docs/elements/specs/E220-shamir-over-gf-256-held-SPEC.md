@@ -534,7 +534,7 @@ or on a document that hands the call to this SPEC.
     `sh-split` and `sh-join` stay `->` and the module stays category A.
   - Z2's four pins become 0.
   - The names and forms of the write wait on `M8`'s design, which re-runs over
-    a region-indexed handle (`docs/arcs/memory-discipline-arc.md:153`).
+    a region-indexed handle (`docs/arcs/memory-discipline-arc.md:154`).
 - **Mutant:** **M-CAT**, `sh-bytes` restores `bcat acc (pm-b1 …)`. Z2 goes
   red at the join's pins.
 - **Prior art:** Vault allocates each share once (VAULTSHAMIR:166) and writes

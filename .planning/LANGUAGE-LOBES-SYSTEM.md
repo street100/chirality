@@ -185,9 +185,10 @@ memory and speed asks against this workload, with their gaps, are in
 
 The new-row count is a first pass and will grow, since designs reveal elements.
 
-**Numbers.** The note in this session that the unit-lane band had room was wrong.
-`E198` to `E221` went to other work, so `E222` to `E239` is 18 free, and `E255` to
-`E259` is 5 in the next band. Seventy rows need a new block.
+**Numbers.** A band says where to look first and owns nothing: an arc with no band or
+a full one mints the next number free tree-wide (`tools/pack/pack.py`, `mint_mode`). So
+numbering blocks nothing. An earlier note here that seventy rows needed a new block was
+wrong.
 
 **Time.** Measured rates, from dates in `docs/elements/catalog.md` and commit
 close-outs: about 7 elements a week across August and September, some under an
