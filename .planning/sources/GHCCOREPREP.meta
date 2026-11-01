@@ -1,0 +1,7 @@
+id: GHCCOREPREP
+url: https://raw.githubusercontent.com/ghc/ghc/341223c0be3eed72a5ff41593aa11e5051ea10df/compiler/GHC/CoreToStg/Prep.hs
+origin: raw
+pinned: 2026-11-01
+sha256: 184e9208e8087570a6c467c5849f70879e420f23fc375e2fff826e1889dfe3d9
+lines: 2946
+bytes: 119928

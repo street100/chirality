@@ -1,0 +1,7 @@
+id: GHCSTHS
+url: https://raw.githubusercontent.com/ghc/ghc/341223c0be3eed72a5ff41593aa11e5051ea10df/libraries/ghc-internal/src/GHC/Internal/ST.hs
+origin: raw
+pinned: 2026-11-01
+sha256: 98eb1fe66419a0a5e3b153feb26481a484d0fe2a5a2de13841690fb10b65f30d
+lines: 134
+bytes: 4452
