@@ -1,0 +1,7 @@
+id: KEMMKCONFIG
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/mm/Kconfig?h=v6.12.109
+origin: raw
+pinned: 2026-11-01
+sha256: ef5bc5d836d27925d4449997ef9f10abf6314e95aa0f1258a6749d39cc1a642b
+lines: 1304
+bytes: 41363

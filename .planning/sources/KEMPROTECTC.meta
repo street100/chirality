@@ -1,0 +1,7 @@
+id: KEMPROTECTC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/mm/mprotect.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-01
+sha256: 9eb26139150f33634aba4a90e23d214bdd56b4e43caff3f635e03fe973481252
+lines: 915
+bytes: 23491

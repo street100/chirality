@@ -1,0 +1,7 @@
+id: KEMADVISEC
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/mm/madvise.c?h=v6.12.109
+origin: raw
+pinned: 2026-11-01
+sha256: d553d123dbf7d4ecadec7d281e9f58bc51eb5f0ada2df5452edfe3da7c28d933
+lines: 1558
+bytes: 41108

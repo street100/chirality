@@ -1,0 +1,7 @@
+id: KEOVERCOMMIT
+url: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/Documentation/mm/overcommit-accounting.rst?h=v6.12.109
+origin: raw
+pinned: 2026-11-01
+sha256: 767ab88153c4494e54fcf2db4e5bd01921d6bd8350f1596ada508cb5e4b4927f
+lines: 85
+bytes: 2647
