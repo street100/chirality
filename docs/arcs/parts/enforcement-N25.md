@@ -6,7 +6,7 @@ kind: primitive
 origin: new
 req: 1
 status: blocked
-updated: 2026-10-31
+updated: 2026-11-01
 ---
 
 # enforcement/N25: the effect row on the Pi
@@ -46,7 +46,7 @@ Measured 2026-09-30 at `12e2fba` plus the working tree. ⚑ *Citations re-verifi
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| the carrier: `(q, row, grades, totality-mark, dom, cod)` with the seat count frozen and a row-variable seat reserved, a trusted-core edit | `docs/decisions/decision-effect-facets.md:77-86` | DESIGNED | nothing |
+| the carrier: `(q, row, grades, totality-mark, dom, cod)` with the seat count frozen and a row-variable seat reserved, a trusted-core edit ⚑ *The freeze at `:82` is superseded by `records/author-calls.md:603`, §8* | `docs/decisions/decision-effect-facets.md:77-86` | DESIGNED | nothing |
 | rows inferred by elaboration from transitive crossings; declared bounds at module and profile boundaries; `->` is the empty row | `docs/decisions/decision-effect-facets.md:34-38` | DESIGNED | nothing |
 | row variables for higher-order code, the ceremony on boundary signatures | `docs/decisions/decision-effect-facets.md:115-119` | DESIGNED | nothing |
 | the seat: one bit | `(data Seat () (s-pure) (s-proc))`, `lib/surface/syntax.chiral:12` | IMPLEMENTED | every arrow |
@@ -131,7 +131,7 @@ files under `prog/demo/`. ⚑ *Re-measured 2026-10-31 by the same walk: 822 `(=>
 
 ### Shape B: rows as kernel terms of kind `Row`, variables as erased binders
 - **Form:** `Term` gains `(t-row (ents (List REnt)) (vars (List Term)))` and
-  `(t-row-top)`, with `(data REnt () (rent (label Str) (args (List Term))))`.
+  `(t-row-top)`, with `(data REnt () (rent (label Str) (args (List Term))))`. ⚑ *Read §8 K2 to K4: top is a field of `t-row`, an entry carries a kind, a label resolves.*
   The kind is `(t-primty "Row")`. A row variable is an ordinary binder
   `(0 e Row)`. `Value` gains the normal form `v-row`, whose `vars` hold only
   neutrals: eval merges a variable bound to a row into the entries.
@@ -170,7 +170,7 @@ files under `prog/demo/`. ⚑ *Re-measured 2026-10-31 by the same walk: 822 `(=>
 **The algebra, over `v-row` and `v-row-top`, in the kernel.**
 
 1. **Join:** union of entries and of variables, deduplicated by `conv`; top
-   absorbs.
+   absorbs. ⚑ *The capability part alone, `records/author-calls.md:745`, §8 K2.*
 2. **Subsumption** `r1 ⊆ r2`: true if `r2` is top; false if `r1` is top and
    `r2` is not; else every entry of `r1` is `conv`-equal to an entry of `r2`
    and every variable of `r1` is `conv`-equal to a variable of `r2`. Each
@@ -181,7 +181,7 @@ files under `prog/demo/`. ⚑ *Re-measured 2026-10-31 by the same walk: 822 `(=>
 4. **Removal** `row-remove r l args`: drop every entry with label `l` whose
    arguments are `conv`-equal; variables stay; top stays top. The result bounds
    the effect from above whatever a variable holds. When a removal is sound is
-   the consumer's rule: `M9`'s seal, `E26`'s handler.
+   the consumer's rule: `M9`'s seal, `E26`'s handler. ⚑ *`M9`'s Shape C calls no removal (`docs/arcs/parts/memory-discipline-M9.md:158-159`), §8 question 2.*
 5. **Projection** `row-crosses`: false only on a row with no entry and no
    variable. `seat-crosses` and every lowering reader go through it.
 
@@ -217,14 +217,14 @@ files under `prog/demo/`. ⚑ *Re-measured 2026-10-31 by the same walk: 822 `(=>
   (`KOKAROWS14:169-171`). This kernel has no unifier, and a set gives a handler
   a sound upper bound: handling `exn` in `⟨exn | μ⟩` leaves `μ`, which may still
   hold `exn`.
-- **The lowered shadow.** An entry with no argument is a crossing name, which
+- **The lowered shadow.** ⚑ *What an entry names is open, §8 question 1.* An entry with no argument is a crossing name, which
   is what `eff-lower.chiral`'s `(List Str)` holds. Entries with arguments and
   variables erase at lowering. `N9` owns the shadow.
 - **CK20.** The two share the Pi and do not interact. The `v-pi` arm above is
   written once for both: `m` by equality, the row by subsumption. Whichever
   builds second adds its field to the other's arm. `Seat` is a record so the
   frozen seat count (`decision-effect-facets.md:79-81`) lands on its fields
-  and `t-pi` keeps four fields. Whether `m` lands as a `Seat` field, which
+  and `t-pi` keeps four fields. ⚑ *That freeze is superseded (`records/author-calls.md:603`), and the record stands on §8 K1.* Whether `m` lands as a `Seat` field, which
   spares `CK20` its 40 pattern sites, or on `t-pi` as `CK20` designed, is
   `CK20`'s SPEC's call. ⚑ The surface is ruled for both, 2026-10-01
   (`records/author-calls.md:538`): the multiplicity on the arrow head and the
@@ -234,7 +234,7 @@ files under `prog/demo/`. ⚑ *Re-measured 2026-10-31 by the same walk: 822 `(=>
 |---|----------|-------------|-------------------|
 | 1 | What a bare `=>` means | ⚑ **RULED 2026-10-01: (a), the top row** | `records/author-calls.md:539`, `ruled`. The author's words: *"(a) Top row: any effect"*. Below |
 | 2 | How a row and a row binder are written | ⚑ **RULED 2026-10-01: (a), a leading `(row ...)` item** | `records/author-calls.md:538`, `ruled` with `CK20`'s arrow. The author's words: *"(a) Leading (row ...) item"*. Below |
-| 3 | Entries: names only, or labels with arguments | RESOLVED: labels with arguments | `M9` names `s` (`docs/arcs/memory-discipline-arc.md:108`); FD-62 item 5(a) |
+| 3 | Entries: names only, or labels with arguments | RESOLVED: labels with arguments | `M9` names `s` (`docs/arcs/memory-discipline-arc.md:108`); FD-62 item 5(a). ⚑ A label resolves against one table, §8 K4 |
 | 4 | One tail variable or a set | RESOLVED: a set | no unifier in the kernel; `TOFTETALPIN97:701-703` |
 | 5 | Duplicate labels | RESOLVED: none, rows are sets | FD-62 item 2; `KOKAROWS14:169-171` |
 | 6 | Subsumption in `conv` or `subtype` | RESOLVED: `subtype`, `conv` keeps equality | `docs/banks/effect-and-alarm.md:433-435`; `lib/typing/kernel.chiral:15-16` |
@@ -474,7 +474,7 @@ keys by slot (`lib/lowering/upper/closconv.chiral:899`), and that is the fixture
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 12 | Where the authority factor sits on the Pi | DEFERRED(`enforcement/N30`) | `docs/decisions/decision-grade-factors.md:202-205` leaves it to this row and `N30`, ruled after this design read the carrier. This row writes the row seat and no grade seat, and `Seat` as a record keeps both readings open. `E38` is minted (`docs/elements/ledger.md:115`) |
+| 12 | Where the authority factor sits on the Pi | DEFERRED(`enforcement/N30`, ⚑ with `enforcement/N56`, §8) | `docs/decisions/decision-grade-factors.md:202-205` leaves it to this row and `N30`, ruled after this design read the carrier. This row writes the row seat and no grade seat, and `Seat` as a record keeps both readings open. `E38` is minted (`docs/elements/ledger.md:115`) |
 
 ### Owed and outside this file
 
@@ -488,3 +488,141 @@ keys by slot (`lib/lowering/upper/closconv.chiral:899`), and that is the fixture
 - **`docs/banks/effect-and-alarm.md:123`, `:434`** lag `E171` and the kernel's lines.
 - **`E242`** moved `lib/surface/data.chiral` by one line at this row's two sites
   and touches neither the Pi nor the seat. `CK20` is unbuilt, so `m` is still absent.
+
+## 8. The revisit, 2026-11-01
+
+**Trigger:** `records/author-calls.md:603`, option (a), supersede, read with `docs/decisions/decision-grade-factors.md:11-27`, `.planning/SEMIRING-MODELS-DISCUSSION.md`, `.planning/CAPABILITY-USER-MODEL.md:121`, `:124`, `:376-377`, and rows `N56` to `N61` (`docs/arcs/enforcement-arc.md:610-615`). **Verdict: AMEND,** [[records/enforcement-arc]] EN-61. Shape B stands. The carrier takes three details, K2 to K4 below, and the freeze leaves as a reason. `E39` stays at `design`, and this file stays `blocked` on `records/author-calls.md:745`, `:746` and `:747`. A DESIGN re-audit follows those three.
+
+**The ground model.** A row is `(top, caps, regions, vars)`. The order: `y.top`, or `x.top` false and `x.caps ⊆ y.caps`; then `regions` and `vars` by inclusion. Join is pointwise. Run in scratch over 2 capabilities, 2 regions and 2 variables, 128 rows, with no compiler involved. K7's gate owes it to the tree.
+
+| test | result |
+|---|---|
+| join is a least upper bound | 0 violations |
+| the order holds under every instantiation of a variable | 0 unsound of 1,849 sampled pairs |
+| the order misses no pair that holds under every instantiation | 96 misses, all at `y` top holding every region of the finite universe. A real program can always bind one region more, so these are the model's size |
+| the bit into the row, `0 ↦ {}`, `1 ↦ top` | preserves join, preserves and reflects the order, and `row-crosses` retracts it |
+| removal of `st s` | monotone |
+| a new capability label in the universe | 0 old verdicts change |
+| A2's unit, `x · top = x`, with `·` pointwise intersection | holds on 8 of 8 rows of capabilities alone, fails on 120 of 128 with regions and variables |
+| closed rows holding a region, covered by an absolute top | 24 of 32 |
+| a nested block `(row (st s) e)` at `e := {st t}` | fits under one row, refused with the variable in a capability seat alone |
+
+### Question 1: can `E39` be built before `GS2`?
+
+**Yes, as the set in question 2.** `:603` names `N30` alone as waiting. The queue row serves `N30` (`.planning/DISPATCH-QUEUE.md:444`), EN-42 reads `N25` as reached by part 3 only (`records/enforcement-arc.md:480`), and `.planning/CAPABILITY-USER-MODEL.md:376-377` lists the two as separate pieces with no edge. `.planning/CAPABILITY-USER-MODEL.md:124` moves the seat count, and this design leans on that count at one sentence, `docs/arcs/parts/enforcement-N25.md:225-227`.
+
+| piece | what `GS2` could move it | what a change costs later |
+|---|---|---|
+| `(=> (row …) …)` | Nothing in the four outcomes. The head and position are `records/author-calls.md:538`, and a grade is written on a binder or the head. `records/author-calls.md:747` owns the argument form | 0 |
+| what a crossing entry names | A2 reads an entry as a capability (`.planning/CAPABILITY-USER-MODEL.md:75`), `docs/arcs/parts/enforcement-N25.md:220` reads a crossing name, and `docs/decisions/decision-effect-facets.md:159-160` left it open. **This one can move** | a rename of every written crossing entry. The first set writes none |
+| `t-row`, `v-row` | D0's signature (`.planning/SEMIRING-MODELS-DISCUSSION.md:34`). Indexed bounds put terms inside grade values (`:66`), so `GS2` could pick one generic element form | 2 `Term` arms, 1 `Value` arm and the nine walker sites of `docs/arcs/parts/enforcement-N25.md:331-332`, renamed. Written programs stay as they are |
+| `Seat` as a record | the seat count, and question 12 at `docs/arcs/parts/enforcement-N25.md:477` | a field: its constructor sites, and the walkers when the field is scoped. 8 `s-pure` and `s-proc` sites today, and 28 named-operation sites in 4 files stay |
+| `conv` | Nothing. Mutual inclusion is this algebra's equality | 0 |
+| `subtype`'s `v-pi` arm | the lax map: `qfits` may replace "quantities equal" (EN-42) | one clause, widening. The row's clause stays |
+| join | Nothing. It is A2's `+` (`docs/decisions/decision-effect-facets.md:207`) | 0 |
+| removal | Nothing, since A2 holds no removal. It also has no caller, question 2 | additive |
+| top | `docs/decisions/decision-effect-facets.md:209-210` reads top as A2's `1`. The table above finds that false on the row with a region. The kernel uses no `·`, so `GS2` owes the statement and no code moves | a line in the decision |
+| the projection | the refinement rule (`.planning/SEMIRING-MODELS-DISCUSSION.md:94-99`). The bit's map is an exact homomorphism, stronger than usage's lax map | 0 |
+| the Term to Core erasure | the witness rule (`.planning/SEMIRING-MODELS-DISCUSSION.md:114-118`). A2's witness sits at the crossing (`.planning/CAPABILITY-USER-MODEL.md:75`), and `M9` substitutes `s` by `Unit` (`docs/arcs/parts/memory-discipline-M9.md:163`) | additive, in `N9`'s shadow |
+| the kernel edit | D2's interpreter must take the row as a built-in with stated laws (`.planning/SEMIRING-MODELS-DISCUSSION.md:36`). Waiting costs more: once the floor stages, this edit is a certified succession (`.planning/SEMIRING-MODELS-DISCUSSION.md:21`), and the floor `E45` is unbuilt (`.planning/CAPABILITY-USER-MODEL.md:106`) | K7's law list, handed over |
+| the membrane's check, `seat-sub` | a rule reading several factors lives in interpretation (`.planning/GRADE-ARCHITECTURE.md:266-270`), and a crossing's rule reads several (`.planning/SEMIRING-MODELS-DISCUSSION.md:88-90`) | additive: that rule calls the order, and the order stays |
+
+**Worst case:** `GS2` picks one generic element form. The renames above follow, and every program of `N61`'s corpus keeps its text.
+
+### Question 2: the set that is safe now
+
+**The first set:** the row form, `top`, region entries, row variables, the order, join, the `subtype` arm, the membrane's widening (rule 5), and the projection. This is what `M9` and `M8` read (`docs/arcs/parts/memory-discipline-M9.md:153`, `:335`, `:356`). A bare `=>` is top, `->` is empty, and `(st s)` is the one label.
+
+**Left out, stated:** crossing entries, and removal.
+
+**Why the full scope cannot be taken now.** A crossing entry has nothing to check against: 42 `=>` externs in `lib/` (`.planning/CALLS-RESEARCH-2026-11-01.md:83`) and 0 files under `lib/ports`, `lib/prelude` or `lib/capability` writing `(row `, so a `(=> (row put) …)` body calling any of them is refused by algebra 2 and only a pure body inhabits it. What it names is open, question 1. No consumer writes one, against `docs/decisions/decision-primitive-with-consumer.md`. Removal has no caller either: `M9`'s Shape C states it in the seal's type (`docs/arcs/parts/memory-discipline-M9.md:117-118`, `:158-159`), which leaves `E26`'s typed alarm, and that is unbuilt (`docs/elements/ledger.md:470`).
+
+**Why this is proper and smaller under `.planning/protocol/reconcile.md:117`.** Nothing in it stands in for anything. `top` stays, `st` stays, the variables stay. Crossing entries add a table row, with 0 old verdicts moved.
+
+| keeps it open | the shape | what it leaves free |
+|---|---|---|
+| K1 | `Seat` a one-field record, read through its accessor | `N56` and `N30` adding a seat or none. This is now the record's reason, with the freeze gone |
+| K2 | `(t-row (top Bool) (ents …) (vars …))` and `v-row` alike, with no `t-row-top` | both options at `records/author-calls.md:745`, which reads top as a field already |
+| K3 | `(rent (kind EKind) (label Str) (args …))`, `EKind` a closed kernel enum with a crossing arm and a region arm. The kernel reads the kind and never compares a label | `N57` either way. Top's coverage is one read of the kind |
+| K4 | a label resolves at elaboration against one table and an unknown label is refused by name, closing `(row prnt)` (`.planning/CALLS-RESEARCH-2026-11-01.md:108-111`). The first table holds `st` | `N29` and `N57` add rows, and acceptance only grows |
+| K5 | the algebra is one block of named operations, its atoms compared by a passed equality. Outside it only the walkers and the printer read a row's fields. The precedent is `lib/typing/qtt.chiral:7-10`, and the SPEC picks the file | D0's signature with no edit at the call sites |
+| K6 | `vars` hold `Term` at kind `Row`, merged by eval | `N58`'s def at kind `Row`, untested until built, and the argument at `records/author-calls.md:747` |
+| K7 | `N61`'s corpus and the laws of the table above, in the same gate | D2's law check, and every later landing's rerun |
+
+| closes it | why |
+|---|---|
+| a `t-row-top` constructor with top absorbing | both options at `records/author-calls.md:745` |
+| a kernel rule comparing `"st"` | `N57`'s table would then have to reach trusted code |
+| undeclared labels accepted | `(row prnt)` accepted now and refused later, the shrink `N61` exists to catch |
+| crossing entries written before `N56` and `N29` | a rename across everything written meanwhile |
+| a single tail, or `vars` as indices | join turns partial (`docs/arcs/parts/enforcement-N25.md:127-128`), and `N58` loses its route |
+| a family key that reads a row | `records/author-calls.md:746`. `N61`'s byte baseline is recorded after that landing, whichever option the author takes |
+
+### Question 3: does the separate region seat revive?
+
+**No. The freeze fell as a reason, and the option fails on its merits.** `records/author-calls.md:745` gave the freeze alone.
+
+| test | result |
+|---|---|
+| what it buys | Top cannot absorb a region. K2 holds that already, by fields of one form |
+| the variable | A nested seal needs `e` to hold an outer `st t` (`docs/arcs/parts/memory-discipline-M9.md:268-269`). A variable in the capability seat alone refuses it, measured above. A second binder `(0 r Regions)` then goes on every higher-order def carrying a closure over a buffer, `docs/arcs/parts/memory-discipline-M9.md:335` among them, with a kernel that infers nothing. One variable in both seats is one row stored twice |
+| the cost | a second scoped `Term` at the nine walker sites, in `conv`, and in the `subtype` arm |
+| the other reasons on `records/author-calls.md:745` | none is stated, and the laundering rule (`AUGHACKAVAIL:139`) holds under either form |
+
+Region and capability parts do differ as algebras, measured above, and the product inside one row carries that. One route stays outside this test: locality as a mode on a value, apart from effects (OxCaml, `.planning/CALLS-RESEARCH-2026-11-01.md:14`, unpinned). That is a binder grade, the scope axis of `.planning/SEMIRING-MODELS-DISCUSSION.md:85`, on `GS1`'s list (`.planning/DISPATCH-QUEUE.md:443`). It takes `N30`'s carrier and is `N56`'s to weigh, and the region entry stays complete beside it.
+
+### Question 4: does a definition per effect beat a plain row with one exception?
+
+**For the kernel and the memory chain, no.** The two are one structure in the kernel: the exception is one arm of K3's enum. They differ in who fills K4's table, the compiler or a program. `M9` then `M8` need `st`, one row of it, with no user and no permission (`docs/arcs/parts/memory-discipline-M9.md:356`).
+
+| `N57`'s field | where it sits without a definition form |
+|---|---|
+| its name | K4's table |
+| its kind | K3 |
+| what must be held | the porttype, by signature (`docs/decisions/decision-effect-facets.md:41-43`) |
+| whether a bare `=>` includes it | decided by kind. A per-effect choice is `N59`'s |
+| what discharges it | decided by kind: the seal for a region, a handler for an alarm, and a porttype names its discharge crossing (`docs/decisions/decision-effect-facets.md:68-69`) |
+
+So a crossing effect's definition is its porttype (`lib/ports/fd.port:16`), and a program declaring a new one contradicts `docs/decisions/decision-profiles.md:26-28`. A declared form earns its place at two kinds alone: `E26`'s typed alarm, where a handler is the discharge, and `N60`'s tag. Koka declares its effects (`KOKABOOK:2483 "effect fun emit(msg : string) : ()"`), and there `KOKABOOK:1925 "the handler discharges"` the effect. A form with neither consumer adds module-scoped label identity and constrains nothing. `N57` stays open for those two. Its multi-shot question answers for regions now: a handler discharges no region-kind entry, and the rest stays with `E26` (`docs/arcs/parts/memory-discipline-M2.md:246`).
+
+### Question 5: the order, a proposal under `.planning/protocol/dispatch.md`
+
+**`N25` + `N61` → `M9` → `M8`.** `E82` is free. **`N56` → `N30`** runs beside them. **`N56` → `N29` → crossing entries and `N57` → `N58` → `N59`**, with `N60` after `N57`.
+
+| edge | reason |
+|---|---|
+| `records/author-calls.md:745`, `:746`, `:747` → `N25` | they block the mint and the spelling (`records/author-calls.md:745-747`) |
+| `records/author-calls.md:746`'s landing → `N61`'s baseline | a byte baseline is meaningless across a key change |
+| `N25` with `N61` | `N61`'s row (`docs/arcs/enforcement-arc.md:615`), K7 |
+| `N25` → `M9` → `M8` | `docs/arcs/parts/memory-discipline-M9.md:100`, `docs/arcs/memory-discipline-arc.md:115` |
+| no edge at `E82` | `scope` is a bare `=>` and only `seal` waits on `E39` (`docs/arcs/parts/memory-discipline-M2.md:336`). They share one pass, and the first to build writes the walk. `records/author-calls.md:750` holds `E82`'s own fork |
+| no edge `N56` → `N25` | question 1. `N56` reads the built carrier and owes the statements in question 1's table |
+| `GS1` → `N56` → `N30` | `.planning/DISPATCH-QUEUE.md:443-444`, `records/author-calls.md:603` |
+| `N56` → `N29`, a reading edge | A9's words land in `GS2` (`.planning/CAPABILITY-USER-MODEL.md:147`) |
+| `N56`, `N29` → crossing entries | what an entry names, and externs that write rows. This is `N25`'s second landing |
+| `N25`, `N56` → `N57` | K3 exists to read, and `N57`'s row places it after `N56` (`docs/arcs/enforcement-arc.md:611`) |
+| `N25`, `N57` → `N58` | K6, and one namespace for labels and bundles (`docs/arcs/enforcement-arc.md:612`) |
+| `N29`, `N57`, `N58` → `N59` | its row, `docs/arcs/enforcement-arc.md:613`. It moves only the elaborator's map of a bare `=>` |
+| `N56`, `N57` → `N60` | its row, `docs/arcs/enforcement-arc.md:614` |
+| `N61` reruns | at `N56`, `N29`, crossing entries, `N57`, `N58` and `N59` |
+
+### Questions for the author
+
+**1. What does the first build of the effect row hold?** In plain words: the row can carry "any effect", "touches this region" and "whatever this variable stands for" now. Naming ordinary effects such as `put` cannot mean anything yet, because no extern declares one.
+- (a) Those three now. Named crossing effects come after the grade decision and `N29`, and removal comes with the typed alarm.
+- (b) The whole of Shape B now, entries named after crossings and resolved against declared externs. It has no consumer, and it renames if the grade decision names capabilities.
+- (c) Build nothing until the grade decision lands, which holds `M9`, `M8` and `M4` behind `GS1` and `GS2`.
+
+Recommendation: (a). If taken, `N25`'s roster row moves its boundary, and that is one `RESCOPE`.
+
+**2. May a program define its own effect?** In plain words: an ordinary effect is already defined by its port type, and a region is the compiler's. A program-defined effect means something only when a handler answers it, or as an access tag.
+- (a) No new form until `E26`'s typed alarm or `N60` needs one, with `N57` left open for those.
+- (b) Design the form now over a closed set of kinds, ahead of a consumer.
+
+Recommendation: (a).
+
+**Carried to `N56`, for its own run:** does an entry name a crossing or a capability? Is the region part outside the authority factor, so `docs/decisions/decision-effect-facets.md:209-210` holds of the capability part alone?
+
+### Prior art
+
+A region and effect variables in one set: `TOFTETALPIN97:701-703 "An atomic effect is a term of the form"`, Koka's `st<h>` (FD-62, `records/findings.md:1964`), and Flix, `FLIXREGDOC:53`. The escape is refused at scope: `FLIXREGDOC:77 "The region variable 'rc' escapes its scope."` A name for a set: `KOKABOOK:2806 "alias pure = <div,exn>"`. The seal as a trusted primitive: FD-143, `records/findings.md:4594`. Authority as a set grade: FD-65, `records/findings.md:2114`, which holds no region. Declared effects in Flix and Unison (`.planning/CALLS-RESEARCH-2026-11-01.md:89`), OxCaml's modes and Yarrow's multi-shot result (`:14`) were read in part and stay unpinned. **Owed research:** those pins, and an effect row beside a graded kernel, FD-62 item 5(e), which `GS1` should take. None of them moves this verdict.
