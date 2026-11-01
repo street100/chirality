@@ -167,6 +167,8 @@
 ; Grow the committed prefix of a PROT_NONE reservation. Reads current committed_end
 ; from heapend_cell (via nb-get-u64), computes target = committed_end + max(current_size, need),
 ; then calls nb-arena-commit to mprotect the new chunk and publish the result.
+; The target is page-aligned on both arms, because the next growth hands heapend to
+; mprotect as its address. Doubling keeps the alignment; the need arm rounds up.
 ;   base         reg0 -- reservation base (E89), for the doubling measure
 ;   reserve_end  reg1 -- reservation ceiling (E89)
 ;   need         reg2 -- bytes required beyond current committed_end
@@ -186,8 +188,12 @@
       (ti-tcase 7 false
         (cons (pair (pair 0 nil)                               ; tag0=true: need dominates
           (t-seq (ti-prim 8 (op-add) 5 2)
-          (t-seq (ti-call 9 "nb-arena-commit" (cons 5 (cons 8 (cons 1 (cons 3 nil)))))
-            (ti-ret 9))))
+          (t-seq (ti-const 10 4095)
+          (t-seq (ti-prim 11 (op-add) 8 10)
+          (t-seq (ti-const 12 -4096)
+          (t-seq (ti-prim 13 (op-band) 11 12)                  ; target up to a page
+          (t-seq (ti-call 9 "nb-arena-commit" (cons 5 (cons 13 (cons 1 (cons 3 nil)))))
+            (ti-ret 9))))))))
         (cons (pair (pair 1 nil)                               ; tag1=false: doubling dominates
           (t-seq (ti-prim 8 (op-add) 5 6)
           (t-seq (ti-call 9 "nb-arena-commit" (cons 5 (cons 8 (cons 1 (cons 3 nil)))))
