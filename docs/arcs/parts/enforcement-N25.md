@@ -5,8 +5,8 @@ title: the effect row on the Pi, its row variables, and the algebra over them
 kind: primitive
 origin: new
 req: 1
-status: draft
-updated: 2026-10-01
+status: blocked
+updated: 2026-10-31
 ---
 
 # enforcement/N25: the effect row on the Pi
@@ -35,11 +35,11 @@ updated: 2026-10-01
 
 ## 2. What the tree holds
 
-Measured 2026-09-30 at `12e2fba` plus the working tree.
+Measured 2026-09-30 at `12e2fba` plus the working tree. ⚑ *Citations re-verified 2026-10-31 at `f40b4a5`; §7 carries the audit.*
 
 - **Bank:** [[banks/effect-and-alarm]]. Shard 1 is the bit, carried and refused
   nowhere (`docs/banks/effect-and-alarm.md:105-121`). Shard 2 is the three
-  membrane rules, reached by nothing (`:123`), which are `E171`'s. Shard 5,
+  membrane rules, reached by nothing (`:123`, ⚑ *the bank's header lags: `E171` is built, `docs/elements/ledger.md:121`*), which are `E171`'s. Shard 5,
   recoverable against fatal, rides this row (`:195`). §5a is the resolved
   mechanism this row carries out (`:375`). [[banks/memory]] names the region
   consumer through `memory-discipline/M9`.
@@ -51,11 +51,11 @@ Measured 2026-09-30 at `12e2fba` plus the working tree.
 | row variables for higher-order code, the ceremony on boundary signatures | `docs/decisions/decision-effect-facets.md:115-119` | DESIGNED | nothing |
 | the seat: one bit | `(data Seat () (s-pure) (s-proc))`, `lib/surface/syntax.chiral:12` | IMPLEMENTED | every arrow |
 | the Pi carrying it | `(t-pi (q Qty) (s Seat) (dom Term) (cod Term))`, `lib/surface/syntax.chiral:21`; `v-pi`, `lib/typing/kernel.chiral:26` | IMPLEMENTED | every arrow |
-| the seat compared by equality | `seat=`, `lib/typing/kernel.chiral:559-563`, read by `conv-struct` at `:712-716` | IMPLEMENTED | `conv` |
-| `subtype` has no `v-pi` arm; an arrow falls through to `conv` | `lib/typing/kernel.chiral:799-811` | IMPLEMENTED | `subsume` |
-| the bit read as "does this type cross" | `seat-crosses`, `ty-crosses`, `lib/typing/kernel.chiral:313-319` | IMPLEMENTED | the fn/proc export split, `lib/module/loader.chiral:474`, `lib/surface/parse.chiral:917`, `lib/typing/kernel.chiral:389`, `:397` |
+| the seat compared by equality | `seat=`, `lib/typing/kernel.chiral:560-564`, read by `conv-struct` at `:721-725` | IMPLEMENTED | `conv` |
+| `subtype` has no `v-pi` arm; an arrow falls through to `conv` | `lib/typing/kernel.chiral:808-820` | IMPLEMENTED | `subsume` |
+| the bit read as "does this type cross" | `seat-crosses`, `ty-crosses`, `lib/typing/kernel.chiral:313-319` | IMPLEMENTED | the fn/proc export split, `lib/module/loader.chiral:466`, `:489`, `lib/surface/parse.chiral:917`, `lib/typing/kernel.chiral:390`, `:398`; ⚑ *and since `E171` the membrane: the ambient `amb` threaded through the judgment, `seat-none`, `seat-sub`, `seat-at` (`:569-572`), the refusal in `infer-app2` (`:896-905`), the ambient taken from the Pi in `check-body` (`:960-963`)* |
 | the elaborator's Pi: `eff` an `I64`, set on the innermost binder only | `lib/surface/surface.chiral:55`, `build-pis` at `:101-106` | IMPLEMENTED | the loader |
-| Core to Term and back | `eff->seat`, `lib/module/loader.chiral:20`, `:38`; `dseat->i`, `lib/lowering/upper/closconv-driver.chiral:31`, `:48` | IMPLEMENTED | the compiler |
+| Core to Term and back | `eff->seat`, `lib/module/loader.chiral:20`, `:39`; `dseat->i`, `lib/lowering/upper/closconv-driver.chiral:31`, `:48` | IMPLEMENTED | the compiler |
 | lowering reads the bit: defunctionalization families key on the per-arrow `eff` vector | `pi-effs`, `lib/lowering/upper/closconv.chiral:324-329`; `shape-eq` `:343-351`; `arrow-key-eq` `:381-386`; `mk-pi` `:1157-1164` | IMPLEMENTED | every `$apply` family |
 | the printer | `lib/surface/pretty.chiral:228` | IMPLEMENTED | diagnostics |
 | a row model over closed names: `row-empty`, `row-sub`, `row-join`, `row-pure?`; entries without arguments, and neither variables nor removal | `lib/typing/effects.chiral:10-30` | SEEDED | `lib/typing/row-infer.chiral` and `lib/lowering/upper/eff-lower.chiral`, neither in the blob (`docs/elements/ledger.md:113`) |
@@ -70,17 +70,17 @@ Measured 2026-09-30 at `12e2fba` plus the working tree.
 
 - `memory-discipline/M9` needs a region entry naming a binder `s`, a row
   variable so the seal keeps the block's other effects, and removal of the `s`
-  entries only (`docs/arcs/memory-discipline-arc.md:102`). [[records/findings]]
+  entries only (`docs/arcs/memory-discipline-arc.md:108`). [[records/findings]]
   FD-62 gives the side condition, `s` free in neither the context, the result
   nor the remaining row, and reads Koka's `run` as transferring whole once the
   seat holds region entries and a row variable.
-- `enforcement/N26` (`E171`) needs the empty-or-nonempty projection and
+- `enforcement/N26` (`E171`, ⚑ *built 2026-09-30*) needs the empty-or-nonempty projection and
   subsumption against the empty row (`docs/arcs/enforcement-arc.md`, the `N26`
   row).
 - `E26`'s handler discharges crossing entries under its own rule
   (`docs/elements/ledger.md:114`, gated on `E39`).
 - `enforcement/N9` (`E70`) lowers the row to the tal shadow of crossing names
-  (`docs/arcs/enforcement-arc.md:547`).
+  (`docs/arcs/enforcement-arc.md:563`).
 - `checker-core/CK20` puts a multiplicity `m` on the same Pi, compared by
   equality (`docs/arcs/parts/checker-core-CK20.md:110-126`, `:174-183`).
 
@@ -91,7 +91,7 @@ sites in 10 files: 4 parameter domains (`prog/prapanca/backend.chiral:145`,
 `:155`; `prog/prapanca/pipeline/runner.chiral:115`, `:147`), 5 data fields
 (`lib/lowering/mach/mach.chiral:29-30`, `:55`, `:57`;
 `prog/scriba/cmd-types.chiral:11`), and 8 profile requirement arrows over six
-files under `prog/demo/`. Pattern sites over the live Pi: 40 `(t-pi ` and
+files under `prog/demo/`. ⚑ *Re-measured 2026-10-31 by the same walk: 822 `(=> `, 4,027 `(-> `, 43 `(t-pi ` and `(v-pi ` in 11 files, 20 `(c-pi ` in 4; `backend.chiral:145`, `:155` read `:147`, `:157`.* Pattern sites over the live Pi: 40 `(t-pi ` and
 `(v-pi ` in 10 files, and 19 `(c-pi ` in 5.
 
 ## 3. The delta
@@ -99,14 +99,14 @@ files under `prog/demo/`. Pattern sites over the live Pi: 40 `(t-pi ` and
 1. **A row value.** Nothing in the kernel holds more than one bit. The model at
    `lib/typing/effects.chiral:10-30` has closed names, no argument on an entry
    and no variable, so it cannot say `s`.
-2. **Row variables.** Reserved at `decision-effect-facets.md:82` and absent.
+2. **Row variables.** Reserved at `decision-effect-facets.md:83` and absent.
    The kernel has no unifier, so a variable must be a thing the checker can
    compare and substitute without solving.
 3. **Scope.** An entry naming `s` must be walked by eval, quote, shift and the
    free-variable check. Today the seat is opaque to all of them
-   (`lib/typing/kernel.chiral:677`, `:766`, `:1193`, `:1219`).
+   (`lib/typing/kernel.chiral:686`, `:775`, `:1207`, `:1233`).
 4. **Subsumption.** `subtype` has no Pi arm, so a pure arrow is refused where an
-   effectful one is wanted.
+   effectful one is wanted. ⚑ *And `seat-sub` (`lib/typing/kernel.chiral:570-571`) reads the bit, built by `N26` for this row to widen (`docs/arcs/parts/enforcement-N26.md:193-198`).*
 5. **Removal.** No operation removes an entry from anything.
 6. **The projection for lowering.** Families key on the bit
    (`closconv.chiral:381-386`). Unless every lowering reader goes through one
@@ -143,7 +143,7 @@ files under `prog/demo/`. Pattern sites over the live Pi: 40 `(t-pi ` and
 - **Forbids:** a row outside `Term`. Wanted: substitution, scoping and the
   free-variable check come from the walkers the kernel already has.
 - **Precedent:** Tofte and Talpin's effects are sets whose atoms include
-  effect variables, `TOFTETALPIN97:703-705 "An atomic effect is a term of the
+  effect variables, `TOFTETALPIN97:701-703 "An atomic effect is a term of the
   form"` … `"An effect is a finite set of atomic effects."`, the atoms being
   `put(ρ)`, `get(ρ)` and effect variables. A set of variables is what makes join
   total without a unifier.
@@ -190,28 +190,28 @@ files under `prog/demo/`. Pattern sites over the live Pi: 40 `(t-pi ` and
 1. `subtype` gains a `v-pi` arm: quantities equal, `m` equal once `CK20`
    lands, rows by subsumption, domains contravariant, codomains covariant at a
    fresh variable. `conv` keeps equality, because it compares domains and
-   arguments where a direction is wrong (`E39-effect-row-SPEC.md:154-170`
+   arguments where a direction is wrong (the DEAD `E39-effect-row-SPEC.md:154-170`, history and no authority,
    measured that trap).
 2. `infer-pi` checks the row against `Row` in the binder's scope; `t-row`
    infers each entry argument and checks each variable against `Row`.
 3. A binder of type `Row` is admitted only at quantity 0. A row has no runtime
    form.
-4. Eval, quote, `ub-at` and `sc-at` walk the row at the codomain's depth.
+4. Eval, quote, `ub-at` and `sc-at` walk the row at the codomain's depth, so `v-pi` holds its row as a `Clos`, beside `cod`. ⚑ *5, added at audit 2026-10-31 from `docs/arcs/parts/enforcement-N26.md:193-198`: `seat-sub`'s body becomes subsumption; `check-body` passes the row at the lambda's fresh variable as the ambient; `infer-app2` reads the callee's row at the argument, so its refusal moves after the argument's check; `seat-none` is the empty row.*
 
 **What changes on the far side.**
 
-- **Emitted bytes: none.** Core's `c-pi` carries the row and `pi-effs` answers
+- **Emitted bytes: none.** ⚑ *True of today's programs; a program this row newly accepts is §7 FLAG 2.* Core's `c-pi` carries the row and `pi-effs` answers
   `row-crosses`, so `shape-eq` and `arrow-key-eq` key every existing family as
   today. Row binders are quantity 0 and `ty-kept-doms` drops them
-  (`lib/lowering/compile-front.chiral:162`). The gate is `C1 == C2` and a
+  (`lib/lowering/compile-front.chiral:198`). The gate is `C1 == C2` and a
   byte-identical blob against the pre-change compiler.
 - **What stops checking.** None: `->` maps to the empty row and a bare `=>`
-  to top, so `conv` answers as `seat=` does on all 4,281 arrows. ⚑ This read
+  to top, so `conv` answers as `seat=` does on all 4,849 arrows (4,281 when measured). ⚑ This read
   "under the recommendation of NEEDS-AUTHOR 1" until the author ruled it
   2026-10-01 (`records/author-calls.md:539`). What newly checks: a `->` value where a `=>`
   is wanted, profile requirements met by a purer provider, and refinement
   subtyping under an arrow, which falls to `conv` today
-  (`lib/typing/kernel.chiral:809-811`). The E42 sample stays refused.
+  (`lib/typing/kernel.chiral:818-820`). The E42 sample stays refused.
 - **Duplicate labels: none.** Rows are sets. Koka's duplicates buy principal
   unification and precise types for elimination forms
   (`KOKAROWS14:169-171`). This kernel has no unifier, and a set gives a handler
@@ -234,14 +234,14 @@ files under `prog/demo/`. Pattern sites over the live Pi: 40 `(t-pi ` and
 |---|----------|-------------|-------------------|
 | 1 | What a bare `=>` means | ⚑ **RULED 2026-10-01: (a), the top row** | `records/author-calls.md:539`, `ruled`. The author's words: *"(a) Top row: any effect"*. Below |
 | 2 | How a row and a row binder are written | ⚑ **RULED 2026-10-01: (a), a leading `(row ...)` item** | `records/author-calls.md:538`, `ruled` with `CK20`'s arrow. The author's words: *"(a) Leading (row ...) item"*. Below |
-| 3 | Entries: names only, or labels with arguments | RESOLVED: labels with arguments | `M9` names `s` (`docs/arcs/memory-discipline-arc.md:102`); FD-62 item 5(a) |
-| 4 | One tail variable or a set | RESOLVED: a set | no unifier in the kernel; `TOFTETALPIN97:703-705` |
+| 3 | Entries: names only, or labels with arguments | RESOLVED: labels with arguments | `M9` names `s` (`docs/arcs/memory-discipline-arc.md:108`); FD-62 item 5(a) |
+| 4 | One tail variable or a set | RESOLVED: a set | no unifier in the kernel; `TOFTETALPIN97:701-703` |
 | 5 | Duplicate labels | RESOLVED: none, rows are sets | FD-62 item 2; `KOKAROWS14:169-171` |
-| 6 | Subsumption in `conv` or `subtype` | RESOLVED: `subtype`, `conv` keeps equality | `docs/banks/effect-and-alarm.md` §5a; `E39-effect-row-SPEC.md:154-170` |
+| 6 | Subsumption in `conv` or `subtype` | RESOLVED: `subtype`, `conv` keeps equality | `docs/banks/effect-and-alarm.md:433-435`; `lib/typing/kernel.chiral:15-16` |
 | 7 | Where removal's soundness lives | RESOLVED: in each consumer | the roster row, "each consumer keeps the rule saying when a removal is sound" |
-| 8 | The membrane rules over the row | DEFERRED(`enforcement/N26`) | `E171` |
-| 9 | Row inference, a producer | DEFERRED(`enforcement/N26`) | `N26`'s row names inferring against annotating as its design stage's |
-| 10 | Declared bounds at module and profile boundaries | DEFERRED(`E51`) | `E39-effect-row-SPEC.md:107`; a profile requirement is a type, and a written row is legal in it from this row |
+| 8 | The membrane rules over the row | ⚑ RESOLVED at audit 2026-10-31: here, kernel rule 5. Read DEFERRED(`enforcement/N26`) | `N26` built on the bit and hands the widening back (`docs/arcs/parts/enforcement-N26.md:193-198`, `docs/elements/catalog.md:491`, `lib/typing/kernel.chiral:15-16`) |
+| 9 | Row inference, a producer | ⚑ DEFERRED(`enforcement/N9`), re-pointed at audit 2026-10-31. Read `N26` | `N26` took the written arrow and built no producer (`docs/arcs/parts/enforcement-N26.md:223`); `E70`'s seeded `check-def-row` is the reader left (`docs/elements/ledger.md:119`) |
+| 10 | Declared bounds at module and profile boundaries | ⚑ RESOLVED at audit 2026-10-31: no second form. Read DEFERRED(`E51`) on the DEAD SPEC, and `E51` is built (`docs/elements/ledger.md:198`) | a bound is a written row on the boundary's own type (`docs/decisions/decision-effect-facets.md:37`), checked by this row's `subtype` arm |
 | 11 | The tal shadow of the row | DEFERRED(`enforcement/N9`) | `E70` |
 
 ### Ruled 1: what a bare `=>` means
@@ -274,7 +274,7 @@ inferred rows are a per-def fact that `N26` and `N9` check against the bound.
 (b) stamping: the Pi carries the inferred row; the 17 sites take written rows
 or variables.
 
-**Recommendation, taken:** (a). It is complete on its own: the kernel checks what is
+⚑ *§7 FLAG 1 asks what this ruling covers.* **Recommendation, taken:** (a). It is complete on its own: the kernel checks what is
 written, and inference stays an untrusted producer checked against it, which is
 `decision-effect-facets.md`'s P5 reading (`:152-154`). Nothing in it is replaced
 later.
@@ -328,12 +328,12 @@ untouched. Settle it with `CK20`'s spelling, since both write on the same head.
 - **Size:** about 14 files and 420 lines. Kernel: two `Term` arms and one
   `Value` arm in `lib/surface/syntax.chiral` and `lib/typing/kernel.chiral`,
   the algebra at about 90 lines, the `subtype` arm and `infer-pi` and `t-row`
-  rules at about 50, and nine walker sites (`lib/typing/kernel.chiral:677`,
-  `:712`, `:766`, `:1193`, `:1219`; `lib/surface/data.chiral:208`, `:267`;
+  rules at about 50, and nine walker sites (`lib/typing/kernel.chiral:686`,
+  `:721`, `:775`, `:1207`, `:1233`; `lib/surface/data.chiral:209`, `:268`;
   `lib/lowering/upper/specialize-singleton.chiral:138`;
-  `lib/surface/pretty.chiral:121`). `t-pi` keeps its arity, so the other 31
-  Pi pattern sites are untouched. Core: `c-pi`'s `eff` becomes a row term over
-  19 sites in 5 files, one line each, plus `row-crosses` at `pi-effs`. A
+  `lib/surface/pretty.chiral:121`). `t-pi` keeps its arity, so the other 34
+  Pi pattern sites are untouched, and `v-pi`'s seat field changes type at its 7. Core: `c-pi`'s `eff` becomes a row term over
+  20 sites in 4 files, one line each, plus `row-crosses` at `pi-effs`. A
   `Reason` arm for the quantity-0 rule at about 8 lines over the tables in
   `lib/typing/diag.chiral`; the spelling at about 30 lines in `parse-arrow` and
   `build-pis`; the printer at about 15; a gate script at about 90. Basis: the
@@ -348,6 +348,143 @@ untouched. Settle it with `CK20`'s spelling, since both write on the same head.
 |---|---|---|
 | two [[records/author-calls]] rows, NEEDS-AUTHOR 1 and 2 | the run was barred from writing that file | ⚑ held: registered and ruled 2026-10-01 at `records/author-calls.md:539` and `:538` |
 | a pinned source for Pi subtyping with effect subsumption under QTT grades | the `subtype` arm is a trusted-core edit; FD-62 item 5(e) finds no pin covering a graded kernel | a `research` run, an `FD` row |
-| `memory-discipline/M9`'s row still reads `E39` as "homed by nobody" | `docs/arcs/memory-discipline-arc.md:102` predates `1b9961e` | a `revisit` of that row |
+| `memory-discipline/M9`'s row still reads `E39` as "homed by nobody" | ⚑ discharged: `docs/arcs/memory-discipline-arc.md:108` reads it homed on this row | nothing owed |
 | `CK20`'s question 3 rests on the seat's equality | `docs/arcs/parts/checker-core-CK20.md:209` cites `conv-struct`'s seat check, which this row moves to subsumption in `subtype` | a `revisit` of `checker-core/CK20` |
 | FD-62 reads Koka's duplicates as serving inference alone | `KOKAROWS14:170-171` names precise types for elimination forms as the second use, which bears on `E26` | a `revisit` of FD-62 |
+
+## 7. The audit, 2026-10-31
+
+`pipeline-audit`, DESIGN level, at `f40b4a5`. **BLOCKED on the two questions
+below.** `E39` stays at `design` and nothing is flipped. Lines above §7 keep
+their numbers: every fix was made in place.
+
+**What the seat gives `memory-discipline/M9`, read off this design's algebra.**
+
+| `M9` needs | this design | holds |
+|---|---|---|
+| an entry naming `s` | `(rent "st" (s))`, scoped like the codomain; `build-pis` puts the row on the innermost binder, under every binder of the arrow | yes |
+| a row variable for the block's other effects | `(0 e Row)`, a set, so join is total | yes. `M9`'s rule binds `e` outside `s`: a variable bound inside `s`'s scope can hold an `s` entry no free-variable check sees |
+| removal of the `s` entries and no others | `row-remove` by label and `conv`-equal arguments, variables kept. An entry naming `s` any other way stays, and FD-62's remaining-row condition refuses it | yes |
+| S3 refused, a block calling an unrelated `=>` extern | top is not within `{st s, e}` (algebra 2), once rule 5 widens `seat-sub` | yes |
+| S2 refused, a result naming `s` | scoping, unchanged | yes |
+| S4 and S15 refused, a closure over the handle | its type must name `s` (FD-62 item 5(a)). A closure declared bare `=>` does not | **no: FLAG 1** |
+
+**The workload.** `docs/benchmarks/neuron-loop-allocation.md` G2 and G7. A
+training run as one sealed block with `(row (st s) e)` at the loop and a `->`
+scalar step inside fits this seat. A checkpoint from inside the block calls a
+bare `=>` extern, so `e` is top; today's join then absorbs `st s` into top, and
+the seal leaves a top row, which is honest for a block that crosses. G7's chain,
+`E39`, then `M9`, then `M8`, stands, and FLAG 1 sits on its first link. A pure
+step reaching a `=>` slot through a variable is FLAG 2's case.
+
+### ⚑ FLAG 1, NEEDS-AUTHOR 3: does the top row cover a region entry?
+
+**The question.** Does the ruled top row (`records/author-calls.md:539`, *"(a)
+Top row: any effect"*) cover an entry naming a region variable, and a row
+variable?
+
+**In plain words.** A closure over a buffer handle can be declared plain `=>`.
+That means any effect, so its body may touch the region, its type does not
+mention the region, the seal sees nothing, and the closure outlives the seal and
+reads a dead region. This is `M8`'s S4 and S15
+(`docs/arcs/parts/memory-discipline-M8.md:228`), the leak `M9` exists to close,
+and FD-62 item 5(a) says the region entry is what closes it.
+
+**Measurement.** Algebra 2 answers true whenever `r2` is top, and
+`docs/arcs/parts/enforcement-N26.md:203-205` records that every program the bit
+accepts stays accepted. Probed 2026-10-31 on the promoted compiler:
+`(def mk (-> (0 s (type 0)) (Buf s) (=> I64 I64)) (lam (s h) (lam (n) (buf-get s h))))`
+over a `=>` read of `(Buf s)` compiles and runs, exit 7. `mk` is a library def
+outside any block, so question 7's consumer rule cannot reach it: a block just
+calls it. A walk of the result type misses the same closure in a data field or
+an outer buffer, and `(-> (0 e Row) (=> (row e) I64 I64) (=> I64 I64))` launders
+it through a variable at `e := {st s}`. The check has to sit in subsumption,
+which is this row's.
+
+**Options.**
+- (a) Top is one atom, ⊤, in the row beside entries and variables. ⊤ covers every
+  entry with no neutral argument. An entry naming a neutral and a row variable
+  need a literal match. Join keeps them beside ⊤, and removal takes `st s` and
+  leaves ⊤, so the checkpointing block above still seals. `->` and a bare `=>`
+  answer as today and 0 sites change, which keeps the ruling's measured reason.
+  A closure touching a region writes its row, and a higher-order def passing a
+  row-polymorphic arrow writes the variable.
+- (b) Top stays absolute, and `M9` refuses a result type holding any arrow,
+  through data fields. It closes the returned closure and leaves the outer
+  buffer.
+- (c) Top stays absolute and the closure guarantee covers declared rows alone.
+  S4 and S15 stay open, against `M9`'s row.
+
+**Recommendation:** (a). `docs/decisions/decision-effect-facets.md:210` reads top
+as every capability and `:216` mints authority only from what the profile hands
+down, so a block's own region was never one of them. Prior art agrees. FD-62's
+three seals have no top, and its "transfers whole" predates `:539`. FD-65
+finds the embedding languages fix a permissive constant, and Hack's is bounded:
+`AUGHACKAVAIL:138 "Note that the capability set of `defaults` is not the universal set of capabilities."`
+`AUGHACKAVAIL:139 "A function with an unknown and unbounded (polymorphic) context cannot be called from an only `[defaults]` context."`
+Scala refuses the same escape:
+`AUGSCCBASICS:365 " - That capture set cannot include the capability `f` since `f` is locally bound."`
+
+### ⚑ FLAG 2, NEEDS-AUTHOR 4: what keeps a family key stable under a row?
+
+**The question.** May `E39` change emitted bytes once, by dropping the crossing
+bit from the defunctionalization key, or must the byte-identical gate hold and a
+`->` value stay refused at a `=>` seat?
+
+**In plain words.** The compiler groups closures into families by arrow shape,
+the crossing bit included, and a family's `$apply` dispatches on a tag. This
+design lets a `->` value sit where a `=>` is wanted and reads the bit off the
+row. A `->` value reaching a `=>` slot through a variable keeps its old family's
+tag, and the new family's dispatcher runs whichever member holds that tag: the
+wrong function, with no refusal. §5's "Emitted bytes: none" holds for today's
+programs and misses these.
+
+**Measurement**, 2026-10-31, on a scratch compiler with `seat=` dropped from
+`conv-struct` as a stand-in for the `subtype` arm. With
+`(def hof (=> (=> I64 I64) I64) (lam (f) (f 41)))` and
+`(def via-var (=> (-> I64 I64) I64) (lam (f) (hof f)))`,
+`(+ (via-var inc) (* 1000 (hof other)))` over `inc` adding 1 and `other` doubling
+exits **162**, which is 82082 mod 256: `via-var inc` ran `other`. The right
+answer is 82042, exit 122. A `->` parameter stored in a `=>` data field exits 162
+too. A global written directly at the slot exits a correct 42, because `fv-site`
+keys by slot (`lib/lowering/upper/closconv.chiral:899`), and that is the fixture
+§6's ledger row would pick. With no other member the family refuses by name,
+`higher-order application`. A row variable has the same shape, by reading:
+`(=> (row e) …)` projects to crossing in its def and to empty in a caller at
+`e := {}`. `M9`'s block is not hit, since its row holds an entry either way.
+
+**Options.**
+- (a) Drop the bit from the family key, `shape-eq` and `arrow-key-eq`. Measured
+  on the scratch tree: both programs exit 122 and the fixpoint holds, with
+  405,491 bytes moved against the unmerged build. A row then never decides a
+  family, for subsumption and for variables alike. It gives up §6's byte-identical
+  gate for one promotion, and the catalog row's last clause. The suite was not run
+  on it.
+- (b) Keep the bit, and the `subtype` arm demands equal bits, so `->` at `=>` stays
+  refused with eta as the written coercion, as
+  `docs/arcs/parts/checker-core-CK20.md:209` rules for its own mark. Bytes hold.
+  §5's newly checking cases go, and `e := {}` needs a further refusal.
+- (c) Keep the bit, and lowering wraps at every flow whose bits differ. Only
+  `subsume` sees those flows and Core does not record them, so this adds a channel
+  from the kernel to lowering. Bytes hold for today's programs.
+
+**Recommendation:** (a), the one complete at the key.
+
+### Decisions added by the audit
+
+| # | Question | Disposition | Rationale / owner |
+|---|----------|-------------|-------------------|
+| 12 | Where the authority factor sits on the Pi | DEFERRED(`enforcement/N30`) | `docs/decisions/decision-grade-factors.md:202-205` leaves it to this row and `N30`, ruled after this design read the carrier. This row writes the row seat and no grade seat, and `Seat` as a record keeps both readings open. `E38` is minted (`docs/elements/ledger.md:115`) |
+
+### Owed and outside this file
+
+- **Research, owed to `M9`:** the seal's soundness over a graded kernel, FD-62 item
+  5(e). A seal-specific run is live. Neither flag waits on it.
+- **`docs/arcs/enforcement-arc.md:922-926`, this row's items.** 51 is ruled. 52,
+  54 and 55 stand. 53 is discharged at `docs/arcs/memory-discipline-arc.md:108`.
+  Their `N25:329` to `:333` read `:349` to `:353`.
+- **`records/author-calls.md:539`** names `N26` as checking an inferred row, and
+  `N26` built no producer. Question 9 now points at `N9` alone.
+- **`docs/banks/effect-and-alarm.md:123`, `:434`** lag `E171` and the kernel's lines.
+- **`E242`** moved `lib/surface/data.chiral` by one line at this row's two sites
+  and touches neither the Pi nor the seat. `CK20` is unbuilt, so `m` is still absent.
