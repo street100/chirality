@@ -3,7 +3,7 @@ element: E255
 slug: zero-contract-pinned
 title: **The zero contract pinned**
 design: arcs/parts/memory-discipline-M10.md
-status: draft
+status: audited
 updated: 2026-10-31
 ---
 
@@ -41,13 +41,13 @@ Read against the tree at `bfdac7d0`, whose `bin/chirality-bin` is `M11`'s promot
 |---|---|---|---|
 | `lib/lowering/tal/sys.chiral:190-196`, the need arm | the repair lands first, and Z6 reads exit 2 until it does (`docs/arcs/parts/memory-discipline-M10.md:218`, `:260-261`) | landed as `M11`. The arm rounds at `:191-194` and hands `r13` to `nb-arena-commit` at `:195`. The design's "today's tree, exit 2" row names a tree that is gone | constrains: mutant M-UNROUND rebuilds that tree, step 1 |
 | `M11`'s surface form for Z6 | Z6 is a hand-TAL 8 MiB cell | `brepeat (pack-u32 2) 2048` after `(brepeat (pack-u32 1) 150000)` gives 192, and 2 on the prior compiler. With the doubling arm rewritten to exit 99, it exits 99, so it does reach a second growth, on that arm. The 8-cell form exits 224 under that rewrite, so it does not. M-UNROUND's compiler gives 2 on both | agrees with the design: Z6 stays hand-TAL. The surface form reads `blen` alone, so it says nothing of unwritten bytes, and M-UNROUND convicts Z6 at the same exit 2 |
-| Z5 and Z6 in the subject | the need arm, then the growth after it | the subject exits 88 when the need arm is rewritten to exit 88, and 99 when the doubling arm is rewritten to exit 99, so Z4 reaches one arm and Z5 the other. By the test at `sys.chiral:187`, Z6's need of about 8 MiB beats a commit of about 4.5 MiB, so Z6 takes the need arm again. That is a reading: the rewrite stops at Z5 | agrees |
+| Z5 and Z6 in the subject | the need arm, then the growth after it | the subject exits 88 when the need arm is rewritten to exit 88, and 99 when the doubling arm is rewritten to exit 99, so Z4 reaches one arm and Z5 the other. Z6 takes the need arm again, by the test at `sys.chiral:187` and measured: with the doubling arm's ceiling lowered to 1.5 MiB past the base, the subject exits 0, and exits 1 when Z6 asks 1 MiB, which that arm serves. Under M-UNROUND the subject exits 0 when Z6 allocates nothing, so Z6's cell is the allocation that dies | agrees |
 | `lib/lowering/x64/mach.chiral:649-655`, `:691` | the comment sits on `x-bnw` and is restated to cover `x-gbnw` | so it reads. The file is double-spaced there, and the text of step 2 holds seven lines, so `:657`, `:691` and every citation below them stay | agrees |
-| `lib/memory/alloc.chiral:6-8` | not named by the mint packet | `:7` reads "no gate compiles it", which this gate makes false | constrains: a third comment edit, step 2 |
+| `lib/memory/alloc.chiral:6-8` | not named by the mint packet | `:6` reads "no gate compiles it", which this gate makes false | constrains: a third comment edit, step 2 |
 | `lib/lowering/x64/emit.chiral:9-15` | an overlay of `memory/alloc-growing` selects the policy | all three entries name `alloc-growing`, so an overlay's `def` keeps that name. The real `alloc-fixed` needs its `def` renamed, by the phase | agrees |
 | `tools/test/judge.sh:35-39` | "a generator root" holding both subjects | three subjects and one `compile-main` per blob. `judge_blob` already appends the alias naming an entry, under `JB_LIB`. So `prog/zero-subject.chiral` is a raw entry module with three entries and no `(def compile-main`, `tools/test/run-tests.sh:175` does not sweep it, and the compile-only count stays 96 | constrains: three named entries |
 | `lib/evidence/gate-judge.chiral:143-144`, `:182` | `alloc-fixed` over all rows reads 132 | 132 is a shell's reading. Under `gj-run` the arm is `gj-signaled 4`, shown "killed by signal 4", from the `ud2` in `x-trap` at `mach.chiral:461` | constrains: row F2 |
-| `lib/lowering/tal/sys.chiral:139`, `:151` | exits below 128 cannot read as a trap (`docs/arcs/parts/memory-discipline-M10.md:165`) | `nb-arena-fail` exits 1 and 2, which are Z1's and Z2's bits. A failed growth still reddens the phase, under a misleading name | constrains: step 1's judge prints the whole status on a failing row, and M-UNROUND's pin reads `[Z2]` beside a header line saying why |
+| `lib/lowering/tal/sys.chiral:139`, `:151` | exits below 128 cannot read as a trap (`docs/arcs/parts/memory-discipline-M10.md:165`) | `nb-arena-fail` exits 1 and 2, which are Z1's and Z2's bits. A failed growth still reddens the phase, under a misleading name. A status above the bitset is the other way round: a subject exiting 128 with `cons` exiting 8 printed all ten rows `ok`, because `(% (/ code bit) 2)` reads each named bit clear | constrains: step 1's judge prints the whole status on a failing row and fails every row on a status no bit names, and M-UNROUND's pin reads `[Z2]` beside a header line saying why |
 | `docs/definitions/testing-floors.md:289` | four mutants prove the gate (`docs/arcs/parts/memory-discipline-M10.md:243`) | they touch only `alloc-growing`'s overlay, so nothing falsifies F1 or F2 | constrains: M-FIXED-FILL and M-FIXED-GROW, step 1 |
 | `prog/gate-registration.chiral:851-853` | "a phase script" | `rg-seed` refuses a shell entry outside it, so the script must be a judge front end, one holding a `judge_build` call | agrees: `tools/test/registration.sh` on a scratch tree carrying these files and the line printed 25 passed, 0 failed |
 | the subject's stack | `ulimit -s unlimited`, by the tree's habit | `zs-scan` over 8 MiB exits 0 under an 8 MiB stack limit, in 0.03 s, and the largest peak among the subjects run is 12,544 KiB | agrees: the subject needs no limit. The builds keep theirs |
@@ -82,7 +82,11 @@ survey: FD-90 at `records/findings.md:3520` pins in-place reuse and says nothing
 reused cell's unwritten bytes. A grep of `records/findings.md` at this stage for
 `mprotect(2)`, `mmap(2)`, `zero-fill`, `zero-init`, `needzero`, `MALLOC_PERTURB`, `junk
 fill` and `anonymous mapping` finds none. `MAP_ANONYMOUS` has one hit, `:3671`, a vDSO's
-allocation flags on the fork question, which pins nothing here.
+allocation flags on the fork question, which pins nothing here. FD-145, landed after this
+read, holds the one `zero-fill` hit, `:4799`: its section 7 at `:4786` finds no fixed-arity
+reuse handing back an unwritten field, and Go the one reset keeping a zero contract, through
+the kernel. That is `M2`'s and `M3`'s precedent. It pins `MADV_DONTNEED`, so it pays none of the
+pins below.
 
 **Owed, and what rests on it.** A research run is queued for Linux `mmap(2)` and
 `mprotect(2)`. Nothing was fetched here. No step waits on it, because every row is a
@@ -109,9 +113,11 @@ measurement and no want is read from a man page.
   line at `:401` is another lane's and uncommitted, so a pathspec commit of this file
   carries it. The orchestrator settles that order.
 - **Change:** the text below. Nothing here touches `lib/`, so step 1 owes no generation.
-- **Size:** L. 107, 17, 23, 23 and 30 lines for the texts below, 121 for the judge and 94
-  for the front end in the scratch build, 415 in all against the mint packet's estimate of
-  280 (`docs/arcs/parts/memory-discipline-M10.md:267`). The two M-FIXED mutants and the fuller generator are the difference.
+- **Size:** L. 107, 17, 23, 23 and 30 lines for the texts below, 131 for the judge and 94
+  for the front end in the scratch build, 425 in all against the mint packet's estimate of
+  280 (`docs/arcs/parts/memory-discipline-M10.md:267`). The judge, at about 60 there, is 71 of
+  the difference, the overlays 53 against 7 to 11 lines each, and the generator 17. The two
+  M-FIXED mutants cost about 20 lines of it, and they add no overlay.
 
 **The generator, `prog/zero-subject.chiral`.** Run as written.
 
@@ -344,7 +350,10 @@ measurement and no want is read from a man page.
 ```
 
 **The mutants**, each a scratch copy of `lib/`. An edit is refused unless its needle
-occurs once and the file changed, by `edit` as at `tools/test/peel-index.sh:48-56`.
+occurs once and the file changed, by `edit` as at `tools/test/peel-index.sh:48-56`. A refused
+edit empties that mutant's source file, so its row fails at the source check. M-FIXED-FILL
+needs this: its second edit changes the value arm, the subject allocates no value cell, and
+with that edit refused the row still read its pin.
 
 | mutant | built by | subjects, first then second | pinned |
 |---|---|---|---|
@@ -409,15 +418,18 @@ tally name is `zero-contract`. Its rows, 20:
 - A row that did not run to an exit fails with `gj-run-show`. A failing Z or C row prints the
   whole status, with a line in the judge's header stating that 1 and 2 are also
   `nb-arena-fail`'s statuses (`sys.chiral:139`, `:151`).
+- A Z row whose status is 128 or above, or a C row whose status is 8 or above, fails printing
+  that status. No bit names it, and a read of the named bits alone would pass.
 - The base rows and a mutant's bracketed red set come from one table of label and bit, so
   a mutant's set is what the base rows would print, as `prog/gate-pin.chiral:39-43` holds.
-- A mutant row fails when its source is empty or equal to its base, as `:430`.
+- A mutant row fails when its base or its source is empty, or the two are equal. `:430`
+  tests the base's length alone, so copying it misses an empty source.
 
 The Z and C rows are the bits of one exit status each, so each subject runs once.
 
 ### Step 2: the statement, on both arms
 - **Target:** `lib/lowering/x64/mach.chiral:649-655`, `lib/lowering/tal/bytes.chiral:773`,
-  `lib/memory/alloc.chiral:7`.
+  `lib/memory/alloc.chiral:6`.
 - **Change:** the three comments, each holding its line count, so no citation below them
   moves. `mach.chiral`, blank lines kept between the four:
 
@@ -434,7 +446,7 @@ The Z and C rows are the bits of one exit status each, so each subject runs once
   `bytes.chiral:773`:
   `; ti-bnew does not zero its payload (x-bnw and x-gbnw bump and store the length only), so`
 
-  `alloc.chiral:7`:
+  `alloc.chiral:6`:
   `; which was dropped 2026-09-01, so it has ZERO importers; phase 56 compiles it as an overlay.`
 - **Size:** S.
 - **Build rule.** These are compiler source, so [[working-discipline]] applies: `C1` from the
@@ -451,11 +463,13 @@ The Z and C rows are the bits of one exit status each, so each subject runs once
     `alloc-fixed` as an overlay and a program still does not import it.
   - `records/lenses/limits.md:69`: LIM-05's "no gate compiles it" gets the same correction,
     with zero importers still true by its re-runnable grep at `:70`.
+  - `docs/banks/verification.md:454`: "no gate compiles it any more" reads that phase 56 compiles
+    it as an overlay.
   - `docs/banks/memory.md`, Shard 1 (`:87`): one sentence pointing at the statement and the phase.
   - `docs/elements/catalog.md:686`: "four mutant `Alloc` instances" becomes "seven mutants",
     and the row's pin column stays owed. `docs/elements/ledger.md:508`: the state moves.
-  - `docs/arcs/memory-discipline-arc.md`: `M10`'s row and resume note. Its row's
-    `test_native` clause goes.
+  - `docs/arcs/memory-discipline-arc.md`: `M10`'s row and resume note. The `test_native` clauses
+    in its row and at `:133` and `:148` go, since step 2 removes that name.
 - **Size:** S. No `lib/` or `prog/`.
 
 ## 4. Conformance gate
@@ -495,8 +509,17 @@ The Z and C rows are the bits of one exit status each, so each subject runs once
 
   The rows fire on `lib/` itself as well as through the pins: on a scratch tree whose real
   `lib/memory/alloc-growing.chiral` held M-PAST, the phase printed `Z4`, `Z5` and `Z6` as
-  `got int 8`, `16` and `32` against `want int 0`, plus the M-PAST row refusing a source equal to its base, 16
+  `bit set, exit 56`, plus the M-PAST row refusing a source equal to its base, 16
   passed, 4 failed. The implement run repeats that once and records it.
+- **Under load.** The phase shares one thing with other runs: `gj-run` makes
+  `/sys/fs/cgroup/chirality-run-<pid>` for each of its 18 spawns. Its files sit under `mktemp -d`, and
+  `CHIRALITY_NO_CACHE=1` holds the resolver's cache off. Live runs differ in pid, so concurrent
+  agents do not collide with each other: four copies at once, twice, each read 20 passed. A
+  directory a killed runner left (`records/lenses/gaps.md`, GAP-33) meets a reused pid as errno
+  17, `se-nocgroup`. With every name taken in a private cgroup, 19 rows failed naming that errno, and M0,
+  which spawns nothing, stayed green. So a collision reads red and never green, and a re-run clears it.
+  At the 4 stale directories and `pid_max` of 12,288 read today, that is about 0.6% of runs. GAP-33
+  owns the sweep. This element adds none.
 - **Done when:** `tools/test/run-tests.sh` shows phase 56 green at 20 rows with every other phase as
   before, `C1` equals `bin/chirality-bin`, and `git status` shows `bin/chirality-bin` unchanged.
 
