@@ -9,9 +9,9 @@ updated: 2026-10-31
 # Decision: a closure family's key reads no effect, and `E39` moves emitted bytes once to make it so
 
 Derived 2026-10-31 under `.planning/protocol/reconcile.md`, verdict `DISSOLVED`,
-for `records/author-calls.md:746`. It is `draft` until the check run that follows
-every dissolution has tried to revive an eliminated option, and the author keeps a
-veto.
+for `records/author-calls.md:746`. Its check run, §5, turned that to `NARROWED`: an
+unlisted option survives beside (a). §§0-4 stand as the derivation before the check,
+the call is the author's, and this note stays `draft`.
 
 ## 0. The fork
 
@@ -143,3 +143,103 @@ tag-dispatched families. `lib/` and `prog/` write no row today, so (b)'s cost in
 on code not yet written, and `M9` avoids it on purpose
 (`docs/arcs/parts/memory-discipline-M9.md:355`). That is this elimination's weakest
 point. The `seat=` stand-in admits more than `E39`'s `subtype` arm will.
+
+## 5. The check, 2026-10-31: `NARROWED`
+
+Run under `.planning/protocol/reconcile.md:146-151`, on a scratch copy of `bin/`, `lib/` and
+`prog/` at `bfdac7d0`, whose rebuilt compiler is byte-identical to `bin/chirality-bin`. The
+suite and `tools/test/apply-word.sh` were not run. Four compilers:
+
+| name | change |
+|---|---|
+| base | none |
+| (a) | the three reads of §3 |
+| (g), unlisted | `arrow-key-eq` (`lib/lowering/upper/closconv.chiral:382-386`) compares domain counts alone, and `apply-ty` (`:1183-1185`) states its codomain as the erased word, spelled `(c-var 0)` for `lib/lowering/compile-front.chiral:98`. A word scrutinee recovers its data from its first arm (`lib/lowering/upper/lower.chiral:183-191`) |
+| (r), unlisted | `fv-site` (`closconv.chiral:899`) poisons the slot's family when a variable's own key differs from the slot's |
+
+Every fixture uses `inc`, `other` and `app` from §4, and the right answer is the first number.
+
+| route | right | base | (a) | (g) | (r) |
+|---|---|---|---|---|---|
+| `PRB-124`: `(app I64 f 41)` over a parameter | 45 | 126 | 126 | 45 | refused |
+| the same over a variable bound from `(box f)` | 45 | 126 | 126 | 45 | refused |
+| hidden: `(cons h r)` from `(List (-> I64 I64))`, then `(app I64 h 41)` | 45 | 126 | 126 | 45 | 126 |
+| hidden: `(pair f x)` from `(Pair (-> I64 B) I64)` | 45 | 126 | 126 | 45 | 126 |
+| a domain: `(-> (-> I64 I64) I64)` through `(-> A I64)` | 45 | 4 | 4 | refused | refused |
+| a return: `(-> I64 I64)` through `(-> I64 B)` and out to a ground slot | 165 | 123 | 123 | refused | refused |
+| FLAG 2 by variable and by field, `seat=` dropped | 122 | 162 | 122 | 122 | unbuilt |
+| curried: `(-> I64 I64 I64)` through `(-> I64 B)` at `B := (-> I64 I64)` | 66 | 21 | 21 | 62 | refused |
+| curried and hidden in a `List` | 66 | 21 | 21 | 62 | 21 |
+| curried, with the ground family holding no member of its own | 56 | refused | refused | 15 | refused |
+
+| cost | (a) | (g) | (r) |
+|---|---|---|---|
+| roots moved of 107, against base | 6 | 53 | 0 |
+| new refusals among the 107 | 0 | 0 | 0 |
+| fixpoint | `C2 == C3`, 1,544,568 B | `C2 == C3`, 1,548,664 B | `C1 == C2 == C3`, 1,548,664 B |
+| image bytes over the 96 roots that compile | -4,096 | +249,856, 0.82% | 0 |
+| 145 sample and test roots, compiled and the 110 that compile on base run, exit and stdout | unchanged | `e170_qtt_semiring` newly refuses, the rest unchanged | unchanged |
+
+`e170` refuses at `$apply2 <- mach-gbnw`, `body is not a lambda chain`: the merged family reaches
+a member the old family left unreached, and the refusal is family-wide (`closconv.chiral:716`).
+(r)'s zero says no tracked root reaches a visible flow, which answers the count
+`records/lenses/problems.md:1750` left open, for that form of the flow.
+
+**The option set was wrong.** (g) answers FLAG 2 and `PRB-124` with one repair. It contains (a),
+since all three reads go, and it removes §3's fourth read, since `cod-key-eq` and with it
+`free-indices` no longer decide a family. The reason `closconv.chiral:360-365` gives for a
+concrete codomain holds for a member's concrete type: erasing the key alone leaves `C2` refusing
+`m-lookup` with `branch not a ctor`. It stops holding once the return is stated as the word, a
+statement that moves 0 of 107 roots by itself, so the merge carries all 53. A global function id
+was not built. By reading, a tag from a family with no arm for it faults at run time, which meets
+neither half of the claim at `records/lenses/problems.md:1749`, and merging the arms to give it
+one is (g).
+
+**The title and §3's order hold for (a) alone.** Under (g) the repair has a consumer today in
+`PRB-124`, so it lands as its own lowering promotion with no wait on `E39`'s mint. `E39` then moves
+no bytes and `docs/arcs/parts/enforcement-N25.md:206-207` stands as written. "Today's programs have
+no hazard" at §3 is true of the bit and false of the family key. (a) followed by (g) moves bytes
+twice.
+
+**(r) is out as the repair.** It misses both hidden rows, where a field's type reaches `closconv`
+as a variable. It stays available beside (g) for the curried rows it refuses.
+
+**(b) stays out, on other grounds than §2's.**
+
+- `PRINCIPLES.md:62` is a sentence about the weight of a type, and a pure def composing with a pure
+  def survives (b). It reaches FLAG 2's second clause alone. That clause is avoidable: read the bit
+  off the written head and leave `e := {}` admitted, and a literal or global at the slot still keys
+  by the declared domain (`closconv.chiral:899`). A pure caller then has `{}` to pick, so §2's
+  dilemma is not forced. An absent Effekt reason removes a precedent and leaves the option standing.
+- What removes it: its coercion does not lower. `(hof (lam (x) (f x)))` over a parameter `f` refuses
+  on all four compilers with `lambda stays upper`, because `captys-ok` refuses an arrow capture
+  (`closconv.chiral:737-742`). So "eta as the written coercion" fails at the variable flow, the one
+  flow the refusal exists for, and `docs/arcs/parts/checker-core-CK20.md:209` does not supply it.
+- Its one written reason is the bytes, which hold only while `PRB-124` stays open or takes (r)'s
+  partial repair. It also refuses the case `PRINCIPLES.md:55` states, a function as a process with
+  no effects, and the head-read form adds a distinction between `->` and `=> (row)` that only the
+  lowering key reads.
+
+**(c) stays out, and §2's channel objection is half wrong.** (r) reads both keys at the spine with
+no kernel channel, so `docs/arcs/parts/enforcement-N25.md:467-469` overstates what `subsume` alone
+sees. The wrap falls on the measured hidden rows and on the same `captys-ok` refusal. (d), (e) and
+(f) are unchanged.
+
+**The join's strike holds, with a stronger control.** §1's control mutates the codomain, so it
+shows the comparison sees the chain and leaves the effect field unvaried. A planted reader of the
+field, turning the codomain to `Bool` when any flag is set, moves 0 of 107 roots under all pure, 6
+under one member and 16 under all crossing, against (a). The four-way test can fail, and it fails
+on a reader. Unplanted, all pure and all crossing again move 0.
+
+**The source question moves nothing.** No Koka source pin carries a line of §§0-4 beyond the bullet
+that names them, and every row of this section is behaviour measured here. Flix, Effekt and MLton
+pins stay in §2, and `records/author-calls.md:744` and `:748` hold whether they stand.
+
+**`records/author-calls.md:745` does not decide the order.** No read of (a) or (g) consults a row,
+so neither outcome changes either repair. Its being open holds (a) only through §3's choice to land
+after the mint, and it holds (g) not at all.
+
+**Survivors: (a) and (g).** The call is the author's. **Limits.** (g)'s suite run, its `e170`
+refusal and the `apply-word` rows that read the codomain (`closconv.chiral:1176`) are unexamined,
+and word returns give `ck-prog` less to check (`lib/lowering/tal/check.chiral:65-70`). The curried
+rows stay wrong under every option, and the curried-and-hidden row has no measured repair.
