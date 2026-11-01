@@ -1,0 +1,984 @@
+                                   Efﬁcient Communication and Collection
+                                        with Compact Normal Forms
+                    Edward Z. Yang1                     Giovanni Campagna1    Ömer S. Ağacan2 Ahmed El-Hassany2
+                                                           Abhishek Kulkarni2   Ryan R. Newton2
+                                              Stanford University (USA)1 , Indiana University (USA)2
+                             {ezyang, gcampagn}@cs.stanford.edu {oagacan, ahassany, adkulkar, rrnewton}@indiana.edu
+
+
+
+
+Abstract                                                                                           buffer that is then sent over the network. This serialization process
+In distributed applications, the transmission of non-contiguous data                               is a source of overhead and can be the limiting factor when an ap-
+structures is greatly slowed down by the need to serialize them into                               plication runs over a fast network.
+a buffer before sending. We describe Compact Normal Forms, an                                          In response to this problem, there have been several attempts
+API that allows programmers to explicitly place immutable heap                                     to engineer runtime support enabling high-level languages to send
+objects into regions, which can both be accessed like ordinary data                                heap representations directly over the network: e.g. in Java [9], or
+as well as efﬁciently transmitted over the network. The process of                                 even in distributed Haskell implementations [19]. However, these
+placing objects into compact regions (essentially a copy) is faster                                approaches rarely manage to achieve zero-copy data transmission,
+than any serializer and can be amortized over a series of functional                               and complications abound with mutable and higher order data.
+updates to the data structure in question. We implement this scheme                                    In this paper, we propose a new point in the design space: we
+in the Glasgow Haskell Compiler and show that even with the                                        argue it’s worth adopting the same network representation as the
+space expansion attendant with memory-oriented data structure                                      native in-memory representation, despite the cost in portability and
+representations, we achieve between ×2 and ×4 speedups on fast                                     message size. We show that even when message size increases by a
+local networks with sufﬁciently large data structures.                                             factor of four, on a fast local network—like those found in data
+                                                                                                   centers or supercomputers—end-to-end performance can still be
+Categories and Subject Descriptors D.3.2 [Programming Lan-                                         improved by a factor of two.
+guages]: Language Classiﬁcations – Concurrent, Distributed, and                                        In effect, the problem of fast network transfer reduces to the
+Parallel Languages                                                                                 problem of arranging for heap data to live in contiguous regions.
+                                                                                                   While region type systems [2, 12, 30] could address this problem,
+Keywords         Serialization, Message Passing, Regions                                           we implement a simpler solution which requires no changes to the
+                                                                                                   type system of Haskell: let programmers explicitly place immutable
+1.     Introduction                                                                                data into compact regions or compact normal form (CNF). Objects
+In networked and distributed applications it is important to quickly                               in these regions are laid out in the same way as ordinary objects:
+transmit data structures from one node to another. However, this                                   they can be accessed in the same way from ordinary Haskell code
+desire is often in tension with the usual properties of high-level                                 and updated in the standard manner of purely functional data struc-
+languages:                                                                                         tures (the new nodes appended to the compact region). Further-
+                                                                                                   more, as the data in question is immutable and has no outgoing
+  • Memory-safe languages such as Haskell or Java support rich, ir-                                pointers, we side step the normal memory management problems
+     regular data structures occupying any number of non-contiguous                                associated with subdividing the heap (as in generational and dis-
+     heap locations.                                                                               tributed collectors). Finally, given any heap object we can quickly
+  • In contrast, network interface cards (NICs) perform best when
+                                                                                                   test for membership in a compact region, from which we can also
+                                                                                                   deduce whether it is fully evaluated, a question which is often asked
+     the data to be sent resides in a single contiguous memory region,
+                                                                                                   in a lazy language like Haskell.
+     ideally pinned to physical memory for direct memory access
+                                                                                                       Adding CNF to Haskell also solves two other, seemingly unre-
+     (DMA).
+                                                                                                   lated problems:
+    Thus, while efﬁciently sending byte arrays does not pose a prob-
+lem for high-level languages, more complex data structures require
+a serialization step which translates the structure into a contiguous                               • Permanent data residency. In long-running programs, there may
+                                                                                                      be some large data structures which never become garbage.
+                                                                                                      With a standard generational garbage collector, these data struc-
+                                                                                                      tures must still be fully traversed upon a major GC, adding ma-
+                                                                                                      jor overhead. In these cases, it is useful to promote such data to
+                                                                                                      an immortal generation which is never traced.
+This is the author’s version of the work. It is posted here for your personal use. Not for          • Repeated deepseq. Even setting aside serialization, there are
+redistribution. The definitive version was published in the following publication:                    other reasons to fully evaluate data, even in a lazy language.
+ICFP’15, August 31 – September 2, 2015, Vancouver, BC, Canada                                         For example, in parallel computation settings, it is important
+ACM. 978-1-4503-3669-7/15/08...                                                                       to ensure that computational work is not accidentally ofﬂoaded
+http://dx.doi.org/10.1145/2784731.2784735                                                             onto the wrong thread by transmission of a thunk.
+
+
+                                                                                             362
+      This hyperstrict programming in Haskell is done with the                    4. An untrusted endpoint across the network.
+      NFData type class, which permits a function to deeply evalu-
+      ate a structure to normal form. However, deepseq (deepseq x)                    Most serialization and networking libraries are designed for the
+      demonstrates a problem with the approach. The second deepseq                worst case—scenario 4—and thus miss out on substantial opportu-
+      should cost O(1), as the data is already in normal form. How-               nities in cases 2 and 3. In Haskell, for example, the best option to-
+      ever, as there is no tracking of normal forms either in the type            day is to use a binary serialization library such as binary or cereal.
+      system or the runtime, Haskell’s NFData methods must perform                These libraries are very efﬁcient examples of their kind, but by their
+      repeated traversals of data, which can easily lead to accidental            nature they spend substantial time packing structures into an array
+      increases in the asymptotic complexity of an algorithm.                     of bytes and then unpacking them again on the other side.
+                                                                                      Why should we care about scenarios 2 and 3? While scenario 4
+Once data is compacted in a CNF, repeated deepseq becomes O(1),                   covers general applications interacting with the Internet, these mid-
+and the garbage collector likewise never needs to trace the data                  dle scenarios represent applications running inside of supercomput-
+again. More generally, we make the following contributions:                       ers and data-centers composed of many nodes. In scenario 2, and
+                                                                                  possibly scenario 3, we can consider sending a representation that
+ • We propose a basic API for CNFs, specify what invariants it
+                                                                                  can be used immediately on the other side, without deserialization.
+      enforces and formally describe some of its sharing properties.              High-performance networking hardware that provides remote di-
+      Our default API does not preserve sharing when copying data                 rect memory access (RDMA), makes this scenario even more ap-
+      structures into a compact region; however, at the cost of a factor          pealing, as it can directly place objects in remote heaps for later
+      of two, sharing can be preserved by tracking copied nodes in an             consumption without the involvement of remote processors. Thus,
+      auxiliary data structure (e.g., a hash table).                              we have this principle:
+ • We implement CNFs by modifying the Glasgow Haskell Com-
+      piler (GHC) and runtime and compare CNF to accepted, high-                  P RINCIPLE 1. To minimize serialization time, in-memory repre-
+      performance serialization approaches for Haskell. We demon-                 sentation and network representation should be the same.
+      strate while that Haskell serialization is competitive with well-              Even if we are willing to accept this principle, however, there
+      optimized alternatives (e.g. the Oracle Java virtual machine),              are still some difﬁculties.
+      the CNF approach is radically faster. Further, we quantify how
+      this serialization advantage translates into faster message pass-           2.1     Problem 1: Contiguous In-Memory Representation
+      ing or remote procedure calls (Section 5.7), including when
+      used in conjunction with remote direct memory access.                       By default, data allocated to the heap in a garbage collected lan-
+                                                                                  guage will not be in a contiguous region: it will be interspersed with
+ • We show that CNF can also improve garbage collection: both                     various other temporary data. One direct solution to this problem
+      in reducing GC time and scaling to large heaps (Section 5.5).               might be to replace (serialize (buildTree x)) from the earlier
+      CNFs offer a middle ground that enables some application                    example code with an alternate version designed to produce a con-
+      control of heap storage without compromising type safety or                 tiguous version of the tree, which could be immediately consumed
+      requiring major type-system changes.                                        by sendBytes:
+While the speciﬁc low-level techniques applied in this paper are not                sendBytes chan (buildTreeToRegion x)
+novel, we hope to show that with this work, distributed functional
+programming can become much more efﬁcient than it has been.                             The ﬁrst problem with this approach is that its anti-modular if
+                                                                                  buildTree must be changed to yield buildTreeToRegion. The pro-
+This is especially apt, as in recent years there has been extensive
+work on distributed Haskell frameworks [10, 20], which depend on                  ducer code may be produced by a library not under the control of
+slow serialization passes to send data.                                           the programmer invoking sendBytes—thus it is unreasonable to ex-
+                                                                                  pect that the producer code be modiﬁed to suit the consumer. Nor
+                                                                                  is it reasonable to expect a program analysis to identify buildTree
+2.     Motivation: Serialization and its Discontents                              as producing network-bound data, because it is impossible to de-
+Consider the simple problem of building and then sending a tree                   termine, in general (at all allocation sites) what the ultimate desti-
+value to another process:                                                         nation of each value will be. Besides, most high-level languages do
+     sendBytes sock (serialize (buildTree x))
+                                                                                  not have the capability to region-allocate, even if we were willing
+                                                                                  to change the producer code.
+In general, serializing the tree, that is, translating it into some well-             A region-based type system with sufﬁcient polymorphism could
+deﬁned format for network communication, is unavoidable, since                    solve the modularity problem: a function identiﬁes what region
+the receiving process may be written in a completely different                    the returned value should be allocated into. But, while there have
+language, by a completely different set of people, in which case                  been languages that have this capability and expose it to users [12],
+a portable interchange format is necessitated.                                    widely used functional and object oriented languages do not. In
+    However, there are some situations where endpoints may be                     fact, even MLKit [30]—which implements SML using regions and
+more closely related. If we are sending the tree to another thread in             region-inference—does not expose region variables and letregion
+the same process, no serialization is necessary at all: just send the             to the programmer. Thus they cannot write buildTreeToRegion and
+reference! Even in a distributed computation setting, it is relatively            cannot guarantee that the result of builtTree ends up as the sole
+common for every process on the network to be running the same                    occupant of a distinct region.
+binary. We can summarize the possible situations by considering                       Due to these drawbacks, we instead propose much simpler
+who we are sending to:                                                            scheme: to simply copy the relevant data into the contiguous re-
+                                                                                  gion. The key principle:
+1. Another thread in the same process;
+2. Another process in the network, trusted to be running the same                 P RINCIPLE 2. Copying is acceptable, as long as the copy is amor-
+   binary;                                                                        tized across all sends of the same data.
+3. A trusted endpoint in the network, which may not run the same                     In fact, when a copying garbage collector would be used, live
+   binary; or perhaps                                                             data structures would have been copied anyway. We can do the copy
+
+
+                                                                            363
+once, and then avoid any further copies (by the garbage collector or            x :: [Int]            c :: Compact [Int]
+otherwise.)
+
+2.2    Problem 2: Safety                                                               2              1              0
+Once your data is in a contiguous, compact region, one would hope
+that it would simply be possible to send the entire region (without                                                  1
+any checking) when attempting to send a pointer to an object in the
+                                                                                                                                      Compact
+region.                                                                                                              2
+    However, such an operation is only safe if the region, in fact,                                                                     Region
+contains all of the reachable objects from a pointer. If this has been
+guaranteed (e.g., because a copy operates transitively on reachable              appendCompact x c :: Compact [Int]
+objects), there is yet another hazard: if mutation is permitted on
+objects in the compact region, then a pointer could be mutated to               Figure 1: Appending a list of (unboxed) integers into a compact
+point out of the region.                                                        region. The white boxes are the newly allocated objects in the
+    In fact, an analogous hazard presents itself with garbage col-              region after the append which share a tail with the original list.
+lection: if a compact region has outbound regions, it is necessary
+to trace it in order to determine if it is keeping any other objects
+alive. However, if there are no outgoing pointers and the data is im-           the evaluation/copying process if a subgraph is already in the tar-
+mutable, then it is impossible for a compact region to keep objects             get compact region. (The actual heap object Compact b points to is
+outside of it alive, and it is not necessary to trace its contents. To          otherwise ignored.) Figure 1 gives an example of appending some
+summarize:                                                                      cells of a list to a compact region; in this example, both a and b are
+                                                                                the same type—however, this need not necessarily be the case.
+P RINCIPLE 3. Immutable data with no-outgoing pointers is highly                    While one could quibble with the particular interface provided
+desirable, from both a network transmission and a garbage collec-               (perhaps compact regions should be distinguished from compact
+tion standpoint.                                                                pointers), the above interface is sufﬁcient for all compactions.
+                                                                                However, beyond this core interface, one will need to provide sup-
+                                                                                port for sending Compact a values over the network, e.g.:
+3.     Compact Normal Form
+                                                                                  sendCompact :: Socket → Compact a → IO ()
+Our goal with CNFs is to organize heap objects into regions, which
+can then be transmitted over the network or skipped during garbage              as in this example:
+collection. Concretely, we do this by representing a pointer to an                     do c ← newCompact (buildTree x)
+object in a compact region with the abstract type Compact a. Given                        sendCompact sock c
+a Compact a, a pointer to the actual object can be extracted using
+getCompact:                                                                     (Un)observable sharing Interestingly, you cannot observe shar-
+     newtype Compact a
+                                                                                ing of Haskell values with just mkCompact and appendCompact. In
+     getCompact :: Compact a → a                                                particular, if we ignore performance, we could implement observ-
+                                                                                ably equivalent pure versions of these functions in the following
+   How do we create a Compact a? Based on the properties of                     way (where deepseq is a method in NFData which evaluates its ﬁrst
+compact regions we have described so far, any such operation                    argument to normal form when the second argument is forced):
+would need to take a value, fully evaluate it, and copy the result into           newtype Compact a = Compact a
+a contiguous region. We represent the types which can be evaluated                mkCompact = Compact ()
+and copied in this way using a type class Compactable, similar                    appendCompact x _ = deepseq x (Compact x)
+to an existing Haskell type class NFData which indicates that a
+type can be evaluated to normal form. Unlike NFData, Compactable                    Of course, the (useful) function which tests if an arbitrary value
+expresses the added capability to send some data over the network.              lives in a compact region does permit observing the presence of
+Most common types are compactable, e.g. Bool or Maybe a (if a is                sharing:
+Compactable), but mutable types such as IORef a are not.                          isCompact :: a → IO (Maybe (Compact a))
+     class NFData a ⇒ Compactable a
+                                                                                3.1     Region Invariants
+We might then deﬁne a function with this type:                                  The Compactable type class enforces some important safety invari-
+     newCompact :: Compactable a ⇒ a → IO (Compact a)                           ants on the data which lives in a compact region:
+                                                                                 • No outgoing pointers. Objects are copied completely into the
+This function creates a new region and copies the fully evaluated
+a into it. However, if we want to apply a functional update to this                   compact region, so there are never any outgoing pointers. This
+tree, we may want to specify the already existing compact region                      is useful when transmitting a region over the network, as we
+so we can reuse any already compacted shared data. To do this, we                     know that if we send an entire region, it is self-contained. We
+can decompose newCompact into two functions:                                          will also rely on this invariant in garbage collection (described
+                                                                                      in more detail in Section 4): this invariant means it is not
+     mkCompact     :: IO (Compact ())                                                 necessary to trace the inside of a region to determine liveness
+     appendCompact :: Compactable a                                                   of other objects on the heap. Compacted objects are essentially
+                   ⇒ a → Compact b → IO (Compact a)                                   a single array-of-bits heap object.
+mkCompact simply creates a new region and returns a dummy                        • Immutability. No mutable objects are permitted to be put in a
+pointer Compact () to identify the region. appendCompact, like                        compact region. This helps enforce the invariant of no outgoing
+newCompact, fully evaluates a; however, it copies the result into the                 pointers, and also means that data in a region can be copied with
+same compact region as Compact b. Additionally, it short-circuits                     impunity.
+
+
+                                                                          364
+ • No thunks. Thunks are evaluated prior to being copied into a                   e        ::=
+      region; this means the CNF will not change layout, be mutated,                                  lit                                  Literal
+      or expand as a result of accessing its contents, and that we do                       |         f ai i                               Application
+      not attempt to send closures over the network.                                        |         x                                    Variable
+                                                                                            |         K ai i                               Constructor
+Haskell has especially good support for immutable data, which                                                             i
+makes these restrictions reasonable for compact regions. While                              |         case e of Ki a → ei                  Pattern match
+many languages now host libraries of purely functional, persistent                          |         let x = rhs in e                     Let binding
+data structures, in Haskell these are used heavily in virtually every                       |         mkCompact
+program, and we can reasonably expect most structures will be                               |         appendCompact x y
+Compactable.
+                                                                                  rhs           ::=                     Right-hand sides
+3.2     Sharing
+                                                                                                        λ xi i .e          Function
+Because every compact region represents a contiguous region of                                   |      �e�                Thunk
+objects, any given object can only belong to at most one compact                                 |      K ai i             Constructor
+region. This constraint has implications on the sharing behavior
+of this interface. Here are three examples which highlight this
+situation:
+                                                                                                     Figure 2: Syntax for simpliﬁed STG
+Sharing already compact subgraphs         Consider this program:
+  do c ← mkCompact
+     r1 ← appendCompact [3,2,1] c                                                be copied to the new compact region. Additionally, if t had already
+     r2 ← appendCompact (4:getCompact r1) c                                      been fully evaluated, it’s not possible to “modify” the result to point
+     -- Are ’tail r2’ and r1 shared?                                             to the version in the new compact region. Thus, to make sharing
+                                                                                 behavior more predictable and indifferent to evaluation order, we
+In the second appendCompact, we are adding the list [4,3,2,1].                   decided t should never be updated to point to the version of the
+However, the sublist [3,2,1] is already in the same compact re-                  data structure in the compact.
+gion: thus, it can be shared.
+   However, suppose r1 is in a different compact, as here:                       Semantics We can be completely precise about the sharing prop-
+  do c1 ← mkCompact
+                                                                                 erties of this interface by describing a big-step semantics for our
+     r1 ← appendCompact [3,2,1] c1                                               combinators in the style of Launchbury’s natural semantics [18].
+     c2 ← mkCompact                                                              To keep things concrete, we work with the speciﬁc intermediate
+     r2 ← appendCompact (4:getCompact r1) c2                                     language used by GHC called STG [15], which also supports data
+     -- Are ’tail r2’ and r1 shared?                                             constructors. The syntax STG plus our combinators is described
+                                                                                 in Figure 2, with metavariables f and x representing variables, K
+In this case, sharing would violate the compact region invariant.                representing constructors, and a representing either a literal or vari-
+Instead, we must recopy r1 into the new compact region. The                      able. STG is an untyped lambda calculus which has the same re-
+copying behavior here makes it clear why, semantically, it doesn’t               striction as Launchbury natural semantics that all arguments a to
+make sense to allow mutable data in compact regions.                             function (and constructor) applications must either be a literal or
+Sharing non-compact subgraphs We stated that if if a subgraph                    a variable. This makes it easy to model the heap as a graph (with
+is already compact, it can be shared. What if the subgraph is not                variables representing pointers); thus, sharing behavior can be de-
+compact?                                                                         scribed.
+                                                                                     The basic transition in a big-step semantics is Γ : e ⇓ Γ� : a:
+  do let s = [2,1]                                                               an expression e with heap Γ reduces to a value or literal with
+         d = (3:s, 4:s)
+                                                                                 new heap Γ� . The semantics for the standard constructs in STG
+     c ← mkCompact
+     r ← appendCompact d                                                         are completely standard, so we omit them; however, there is one
+     -- Are ’tail (fst r)’ and ’tail (snd r)’ shared?                            important difference about Γ: a heap may also contain labelled
+                                                                                              c
+                                                                                 bindings x �→ v, indicating the value in question lives in a compact
+    In an ideal world, the sharing present in d would be preserved               region c. (Values in the normal heap implicitly have a special label
+in the compact region. However, for reasons we will describe in                  �). With this addition, the rules for the two combinators are then
+Section 4.3, we can more efﬁciently implement copying if we don’t                quite simple:
+preserve sharing. Thus, by default, we do not preserve sharing
+of non-compact subgraphs; however, a user may optionally use a
+slower API to preserve sharing.                                                                             c fresh       x fresh
+                                                                                                                                 c
+                                                                                                     Γ : mkCompact ⇓ Γ[x �→ ()] : x
+Sharing after append Consider the following program, where t
+is a thunk whose type is compactable:                                                 Γ : x ⇓ Δ : x�
+                                                                                                                    c
+                                                                                                      x � �→ rhs in Δ Δ : y ⇓rnf
+                                                                                                                              c  Θ : y�
+do c ← mkCompact                                                                              Γ : appendCompact x y ⇓ Θ : y �
+   r ← appendCompact t c
+   -- Are t and r shared?
+                                                                                     The rule for appendCompact hides some complexity, as it needs
+The process of appending t to c caused it to be fully evaluated;                 to recursively evaluate a data structure to normal form. We can
+furthermore, r refers to the fully evaluated version of this data                express this process with a specialized evaluation rule Γ : e ⇓rnf
+                                                                                                                                                  c
+structure which lives in the compact region. Is t updated to also                Γ� : a, which indicates e should be fully evaluated and the result
+point to this data structure?                                                    copied into the compact region c, where a points to the root of the
+    In some cases, it is not possible to achieve this sharing: if t is a         copied result. The “reduce to normal form” operation (rnf) has only
+reference to a fully evaluated structure in different compact, it must           three rules:
+
+
+                                                                           365
+                                                                                      holds also the actual executable code, while for ADTs it contains an
+             Γ:e ⇓ Γ :z�       �        �   �
+                                      Γ : z ⇓rnf      ��
+                                                     Γ :z      ��                     identiﬁer for the constructor which is used to discriminate different
+                                                 c
+                                                                      E VAL           objects in case expressions.
+                    Γ:e            ⇓c Γ�� : z ��
+                                    rnf
+                                                                                         It is important to note that info tables are stored along side
+                               c                                                      the machine code in the executable and never change or move for
+                       x �→ v in Γ                                                    the lifetime of the process. Moreover, in case of static linking, or
+                                                S HORT C UT
+                     Γ : x ⇓rnf
+                             c  Γ:x                                                   dynamic linking without address space layout randomization, they
+                                                                                      are also consistent between different runs of the same binary. This
+        c�                                                 i
+     x �→ K yi i in Γ0             Γi : yi ⇓rnf
+                                            c Γi+1 : zi                               means that no adjustment to info pointers is necessary when the
+                           c                                        C ON R ECURSE     same binary is used.
+      Γ0 : x ⇓rnf
+              c   Γn [z �→ K zi i ] : z         (z fresh)
+                                                                                      4.2   Compact Regions
+    First, if data pointed to by x is not fully evaluated, we evaluate
+it ﬁrst using the standard reduction rules (E VAL). Otherwise, if we                  Conceptually, a compact region is a mutable object in which other
+are attempting to rnf a variable into c (S HORT C UT), but it already                 objects can be added using the appendCompact operation. Opera-
+lives in that region, then nothing more is to be done. Otherwise,                     tionally, a region is represented as a chain of blocks (hopefully one
+x already points to a constructor in weak head normal form but                        block long!) Each block of a compact region has a metadata header
+in a different region c� (C ON R ECURSE), so we recursively rnf the                   (in addition to the block descriptor associated with the block),
+arguments to the constructor, and then allocate the constructor into                  which contains a pointer to the next and to the ﬁrst block in the
+the compact region c.                                                                 chain. Additionally, the ﬁrst block of a compact region contains a
+    It is easy to show by induction that compact region invariant is                  tag which identiﬁes the machine from which the data originated
+preserved by these evaluation rules:                                                  (the purpose of which is explained later in the section).
+                                                                                          It is interesting to observe therefore that a compact region can be
+I NVARIANT 1 (Compact region invariant). For any heap binding                         thought of as a heap object in itself: it can be treated as a linked list
+   c
+x �→ v in Γ where c is not �, v is a constructor K ai i such that for                 of opaque bytestrings which do not have to be traced. At the same
+                                   c
+each non-literal variable ai , ai �→ vi is in Γ.                                      time, the compact region internally contains other objects which
+                                                                                      can be directly addressed from outside.
+T HEOREM 1 (Preservation). If the compact invariant holds on Γ,
+and Γ : e ⇓ Γ� : z � , then the compact invariant holds on Γ� .                       Garbage collection Usually in a garbage collected language, it is
+                                                                                      unsafe to address component parts of an object known to the GC,
+4.      Implementation                                                                because there is no way for the GC to identify the container of the
+                                                                                      component and mark it as reachable as well.
+4.1     The GHC Runtime System                                                            Nevertheless, for compacts this property is achievable: given
+We ﬁrst review some details of GHC runtime system. Readers                            an arbitrary address in the heap, we can ﬁnd the associated block
+already familiar with GHC’s internals can safely skip to the next                     descriptor and use the information stored there to verify in constant
+subsection.                                                                           time if the pointer refers to an object in a compact storage. If it
+                                                                                      does, we mark the entirety of the compact region as alive, and don’t
+Block-structured heap In GHC, the heap is divided in blocks of                        bother tracing its contents. This test can be used by user code to
+contiguous memory in multiples of 4KB. [21] The smallest block                        check if an object is already a member of a compact, or even if it is
+size is 4KB, but larger blocks can be allocated to hold objects                       just in normal form (so a deepseq can be omitted).
+which are larger than 4KB. Blocks are chained together in order                           Skipping tracing of the insides of compact regions has one im-
+to form regions of the heap, e.g. the generations associated with                     plication: if a single object in a compact region is live, all objects in
+generational garbage collection.                                                      a compact region are live. This approximation can result in wasted
+    In memory, blocks are part of aligned megablocks of one                           space, as objects which become dead cannot be reclaimed. How-
+megabyte in size. These megablocks are the unit of allocation from                    ever, there a few major beneﬁts to this approximation. First, long-
+the OS, and the ﬁrst few blocks in each megablock are reserved for                    lived data structures can be placed in a compact region to exclude
+the block descriptors, ﬁxed size structures containing metadata for                   them from garbage collection. Second, the avoidance of garbage
+one block in the same megablock. Because of this organization it                      collection means that, even in a system with copying garbage col-
+is possible to switch between a block and a block descriptor using                    lection, the heap addresses of objects in the region are stable and
+simple pointer arithmetic. Block descriptors contain information                      do not change. Thus, compact regions serve as an alternate way of
+such as how large a block is (in case it holds an object larger than                  providing FFI access to Haskell objects. Finally, a “garbage col-
+four kilobytes) and what portion of the block is in use.                              lection” can be requested simply by copying the data into a new
+    This block structure gives the GHC runtime system the property                    compact region, in the same manner a copying garbage collector
+that given an arbitrary pointer into the heap, it is possible in some                 proceeds.
+cases to verify in constant time in what object it lives, and that
+property is exploited by our implementation to efﬁciently test if an                  4.3   Appending Data to a Compact Region
+object already lives in a compact region.
+                                                                                      As we’ve described, the process of appending data to a compact
+Layout of objects in the heap Since the in-memory representa-                         region is essentially a copy, short-circuiting when we encounter
+tion of objects is what will be transmitted on the network, it is                     data which already lives in the compact region. However, we can
+worth explaining how GHC lays out objects in memory. Objects                          avoid needing to perform this copy recursively by applying the
+are represented by a machine size info pointer followed by the pay-                   same trick as in Cheney copying collection: the compact region
+load of the object (numeric data and pointers to other object, in an                  also serves as the queue of pending objects which must be scanned
+order which depends on the object type).                                              and copied.
+    The info pointer points to an info table, a static piece of data and                  If copying would cause the block to overﬂow, a new block is
+code that uniquely identiﬁes the representation of the object and the                 allocated and appended to the chain, and copying then proceeds
+GC layout. In case of functions, thunks and stack continuations, it                   in the next block. The size of the appended block is a tunable
+
+
+                                                                                366
+parameter; in our current implementation, it is the same size as the               importCompact :: SerializedCompact a
+previous block.                                                                                  → (Ptr b → Word → IO ())
+                                                                                                 → IO (Compact a)
+Preserving sharing while copying Suppose that we are copying
+a list into a compact region, where every element of the list points                 The two functions operate in pair: withCompactPtrs accepts a
+to the same object: the elements are all shared. In a normal copying             function SerializedCompact a →IO b that should write the data
+garbage collector, the ﬁrst time the object is copied to the new                 described by the SerializedCompact to the communication chan-
+region, the original location would be replaced with a forwarding                nel. Conversely, importCompact takes care of reserving space in the
+pointer, which indicates that the object had already been copied to              heap for the compact region using the SerializedCompact (trans-
+some location.                                                                   mitted out of band as simple address/size pairs), then calls the pro-
+    However, in our case, we can’t apply this trick, because there               vided function Ptr b →Word → IO () for each piece of reserved
+may be other threads of execution running with access to the orig-               space: this function receives the data and places it at this address.
+inal object. Initially, we attempted to preserve sharing in this situ-               One property of this design is that the SerializedCompact,
+ation by using a hash table, tracking the association of old objects             containing the addresses of blocks on the originating machine, must
+and their copies in the compact region. Unfortunately, this incurred             be sent in full through an out of band channel. This is to give a
+a signiﬁcant slow-down (between ×1.5 and ×2).                                    chance to the runtime system to allocate the blocks on the receiving
+    Thus, our default implementation does not preserve sharing for               machine at the right addresses from the start, which is necessary to
+objects which are not already in a compact region. (Indeed, this                 allow full zero-copy transfer in a RDMA scenario.
+fact is implied by the semantics we have given.) Thanks to the fact
+that only immutable data is copied in this way, this duplication is              Pointer adjustment If the data associated with a compact region
+semantically invisible to the application code, although memory                  is not loaded into the same address as its original address, it is
+requirements can in the worst case become exponential, and struc-                necessary to offset all of the internal pointers so that they point
+tures containing cycles cannot be handled by this API.                           to the new address of the data in question. This procedure can be
+    While it may seem like this is a major problem, we can still pre-            skipped if the sender is trusted and the compact region is loaded to
+serve sharing for data structures whose shared components already                its original address.
+live in a compact region. In this case, when we take a data structure                To ensure that we will be able to load compact regions into
+already in a compact region, apply some functional update to it,                 the correct address space, we observe the address space in a 64-
+and append the result to it, the shared components of the new data               bit architecture (or even a 48 bit one like x86 64) is fairly large,
+structure continue to be shared. We believe internal sharing which               more than the application will need. Therefore, our approach is to
+does not arise from this process is less common, especially in data              divide it into n chunks (in our case, 256 chunks of 128 GiB each)
+which is to be sent over the network.                                            and assign each chunk to a speciﬁc machine/process combination.
+                                                                                     Memory in these chunks is separated by the normal heap and
+Trusted Compactable instances The Compactable type class
+                                                                                 is used only for compact storage, which means that every machine
+serves two purposes: ﬁrst, it describes how to evaluate data to nor-
+                                                                                 can have an approximate view of the contents of its assigned chunk
+mal form while short-circuiting data which is already in normal
+                                                                                 in all other machines. This is enough to greatly reduce the number
+form (the existing type class NFData always traverses the entirety
+                                                                                 of collisions when attempting a directed allocation.
+of an object), and second, it enforces the safety invariant that no
+                                                                                     Unfortunately, this scheme is not guaranteed to work, as mem-
+mutable objects be placed in a compact region.
+                                                                                 ory can be reused on the sender before it is reclaimed also on the
+    Unfortunately, because Compactable type classes are user de-
+                                                                                 receiver, triggering a collision and a linear pointer adjustment. An
+ﬁnable, a bad instance could lead in the type checker accepting a
+                                                                                 alternate design is to never reuse address space, simply unmapping
+copy of an impermissible type. Currently, our implementation ad-
+                                                                                 the address for old compacts when they become no longer reach-
+ditionally does a runtime check to ensure the object fulﬁlls the in-
+                                                                                 able.
+variants. Ideally, however, a Compactable would only be furnished
+via trusted instances provided by GHC, in a similar fashion to the
+                                                                                 Interoperation with different binaries As mentioned above, info
+existing Typeable. [17]
+                                                                                 tables for each object in a compact region are static and well-
+4.4   Network Communication                                                      deﬁned for a given binary. This allows us to ignore the info pointers
+                                                                                 inside the compact data, provided that the data originates from
+Once your data is in a compact region, you can use any standard                  another instance of the same executable on a compatible machine.
+techniques for sending buffers over the network. However, there are              We verify this with an MD5 checksum of the binary and all loaded
+some complications, especially regarding pointers which are in the               shared libraries, which is included in the payload of every compact
+compact region, so for the sake of explicitness (and to help explain             sent on the wire and veriﬁed upon importing.
+the experimental setups in the next section), we describe the details                If this veriﬁcation fails, the import code has to adjust the info
+here.                                                                            pointers of all objects contained in the imported storage. One option
+Serialization A compact region is simply a list of blocks: thus,                 to reconstruct the info pointers would be to send the info tables
+the serialization of a compact region is each block (and its length),            together with the data. Unfortunately, the info tables are fairly large
+as well as a pointer to the root of the data structure that is the root.         objects, due to alignment and the presence of executable code,
+The API we provide is agnostic to the particular network transport               which makes this option not viable in practice. Additionally, the
+to be used:                                                                      executable code can potentially make references to other pieces of
+                                                                                 code in the runtime system.
+  data SerializedCompact a = S {                                                     Instead, we observed that every info table is identiﬁed by a
+    blockList :: [(Ptr a, Word)],                                                dynamic linker symbol which is accessible to the runtime. Thus,
+    root :: Ptr a
+  }                                                                              we extended the compact storage format to contain a map from all
+                                                                                 info table addresses to the symbol names, to be sent on the wire
+  withCompactPtrs :: Compact a                                                   with the data. This map is employed to obtain symbol names for
+                  → (SerializedCompact a → IO b)                                 the transmitted info table pointers, which can then be linked against
+                  → IO b                                                         their true locations in the new binary.
+
+
+                                                                           367
+-- Pointer-heavy data with more pointers than scalars.
+-- Representative of boxed, linked datatype in Haskell,
+
+
+
+
+                                                                           Factor slow down relative to CNF
+-- such as lists.                                                                                             16
+data BinTree = Tree BinTree BinTree
+             | Leaf {-# UNPACK #-} !Int                                                                        8
+-- Small-struct data, increasing to a handful of scalars.
+-- Representative of custom datatypes for numeric                                                              4
+-- and computationally intensive problems.
+data PointTree                                                                                                 2
+    = PTree PointTree PointTree                                                                                                                             Java
+    | PLeaf { x :: {-# UNPACK #-} !Int64
+            , y :: {-# UNPACK #-} !Int64                                                                       1                                            Cereal
+            , z :: {-# UNPACK #-} !Int64                                                                                                                    Binary
+            , mass :: {-# UNPACK #-} !Int64
+                                                                                                              1/2                                           Compact/Share
+            }
+
+-- Small-array data, with small, unboxed strings.
+data TweetMetaData =                                                                                                20          25         210        215            220
+     TweetMetaData { hashtags :: ![Text]                                                                                                Number of leaves
+                   , user_id :: {-# UNPACK #-} !Int64
+                   , urls     :: ![Text]                                                                      Figure 4: Relative improvement for serializing a bintree of size
+                   }                                                                                          2N with CNFs versus other methods. Both x and y scales are
+                                                                                                              logarithmic; bigger is better for CNF (and worse for the serializer
+Figure 3: Our three representative data types for studying data                                               being compared.) Compact/Share refers to the implementation of
+transfer and storage. We do not cover large unboxed array data,                                               compact regions which preserves internal sharing, showing the
+because these types are already handled well by existing memory                                               overhead of the hash table.
+management and network transfer strategies.
+                                                                                                                 Our experiments were done on a 16-node Dell PowerEdge
+                                                                                                              R720 cluster. Each node is equipped with two 2.6GHz Intel Xeon
+    Because this mapping incurs some overhead, we allow program-                                              E5-2670 processors with 8-cores each (16 cores in total), and
+mers to chose whether or not to pay this cost for more safety. On                                             32GB memory each. For the network benchmarks over sockets,
+the other hand, we can cache the mapping on the receiver side, so                                             we used the 10G Ethernet network connected to a Dell PowerCon-
+if the types and data constructors of the values sent do not change,                                          nect 8024F switch. Nodes run Ubuntu Linux 12.04.5 with kernel
+the setup cost needs to be paid only for the ﬁrst message sent.                                               version 3.2.0.
+                                                                                                              5.1   Serialization Costs
+5.    Evaluation                                                                                              Our ﬁrst evaluation compares the cost of serializing data into a re-
+In this section, we characterize the performance of compact normal                                            gion, as well as the resulting space usage of the serialized versions.
+forms by looking both at serialization and memory footprint costs,                                            We don’t include deserialization in this benchmark, because de-
+as well as end-to-end numbers involving network transmission,                                                 serialization costs can often be pipelined with network transmis-
+garbage collections and a key-value store case-study. The details                                             sion, making serialization a more representative quantity to mea-
+of the experiments are in the upcoming subsections, but we ﬁrst                                               sure. However, deserialization does add some overhead, which will
+spend some time to describe our experimental setup.                                                           be measured in the end-to-end latency benchmarks in the next sec-
+    We compare against the latest versions of the Haskell binary                                              tion.
+(which operates on lazy bytestring streams) and cereal (which op-                                                 In Figure 4, we see a plot comparing serialization times for
+erates on fully evaluated bytestrings). We also compared against the                                          binary trees which store an integer at each node; some absolute
+builtin Java serialization engine (java.io.Serializable) shipped                                              values are also shown in Table ??. We can see that for sizes up
+with Java HotSpot version 1.8.0 31, as a sanity check to ensure                                               to 26 , constant factors dominate the creation of compact normal
+Haskell has reasonable performance to start with—we are not                                                   forms (it takes about 1.5ns to create a compact region); however,
+merely making slow programs less slow, nor are we addressing                                                  at larger sizes copying is four times faster than serializing. Beyond
+a Haskell speciﬁc problem.                                                                                    212 leaves, binary and cereal slow down a factor of four due to
+    There are a variety of different types which we could serialize                                           garbage collection overhead; by increasing the amount of memory
+and deserialize. In our experiments, we used two variants of bal-                                             available to GHC, this slowdown can be reduced but not eliminated.
+anced binary trees with different pointer/total size ratios, varying                                              The graph for pointtree was comparable, and for Twitter the
+sizes in power of two. In particular:                                                                         serialization overhead was consistently ×5 for binary and between
+                                                                                                              ×4 and ×9 for Java.
+ • bintree is a binary tree with a single unboxed integer in leaves.
+     This variant has high pointer/total size ratio, and thus represents                                      5.2   Memory Overhead
+     a worst case scenario for transmitting compact normal forms.                                             In Table 2, we report the sizes of the various serialized representa-
+ • pointtree is a binary tree with four unboxed integers in leaves,                                           tions of large versions of our data types; these ratios are represen-
+     increasing the data density.                                                                             tative of the asymptotic difference.
+                                                                                                                  We see that in the worst case, the native in-memory represen-
+   Additionally, we also analyzed a third data type, composed of                                              tation can represent a ×4 space blow-up. This is because a seri-
+URLs, hashtags and user IDs for all posts in Twitter in the month                                             alization usually elides pointers by inlining data into the stream;
+of November 2012 [22, 23].                                                                                    furthermore tags for values are encoded in bytes rather than words.
+
+
+                                                                           368
+Table 1: Median latency for serialization with CNFs versus serial-                                     Table 3: Median end-to-end latency for socket communication with
+ization with Haskell binary and Java, for the bintree data structure.                                  CNFs versus serialization by Haskell binary and Java, for the dif-
+                                                                                                       ferent data structures bintree and pointtree.
+                                             Size       Compact      Binary          Java
+                                          223 leaves     0.322 s     6.929 s       12.72 s                    Type          Size      Compact       Binary        Java
+                                          220 leaves    38.18 ms     0.837 s       1.222 s                   bintree      23
+                                                                                                                         2 leaves      3.180 s       6.98 s     9.595 s
+                                          217 leaves    4.460 ms    104.1 ms       109 ms                                220 leaves   382.4 ms      982 ms      837 ms
+                                          214 leaves     570 ns      8.38 ms       9.28 ms                               217 leaves   59.93 ms      100 ms       90 ms
+                                          211 leaves     72.4 ns      255 ns       1.13 ms                               214 leaves   8.380 ms     10.54 ms      11 ms
+                                                                                                                         211 leaves   1.833 ms     1.238 ms       2 ms
+                                                                                                             pointtree   223 leaves    4.978 s      23.58 s     15.71 s
+Table 2: Serialized sizes of the selected datatypes using different                                                      220 leaves   624.0 ms       2.64 s     1.461 s
+methods.                                                                                                                 217 leaves   81.31 ms      321 ms      141 ms
+                                                                                                                         214 leaves    13.3 ms     37.1 ms       35 ms
+                                       Method      Type        Value Size   MBytes       Ratio
+                                                                                                                         211 leaves    2.6 ms      4.33 ms        3 ms
+                                       Compact    bintree      223 leaves     320        1.00
+                                        Binary                                 80        0.25
+                                        Cereal                                 80        0.25
+                                         Java                                 160        0.50
+                                       Compact   pointtree     223 leaves   512.01       1.00          heap object from one heap to another is improved by use of a com-
+                                        Binary                                272        0.53          pact normal form. With a fast network, we expect to have some
+                                        Cereal                                272        0.53          slack: on a 1 Gbit connection, an extra 240 megabytes for a 223
+                                         Java                                 400        0.78          size binary tree costs us an extra 2.01 seconds; if serializing takes
+                                       Compact    twitter       1024MB      3527.97      1.00          6.92 seconds, we can easily make up for the slack (and things are
+                                        Binary                              897.25       0.25          better as more bandwidth is available).
+                                        Cereal                              897.25       0.25              Figure 5 shows the relative improvement for the end-to-end
+                                         Java                               978.15       0.28          latency compact normal forms achieve relative to existing solutions
+                                                                                                       for binary and Java. (We don’t test cereal, as it does not support
+                                                                                                       pipelining deserialization.) We see that for low tree sizes, constant
+                                                                                                       factors and the overall round trip time of the network dominate;
+                                                              bintree (Binary)                         however, as data gets larger serialization cost dominates and our
+Factor slow down relative to CNF
+
+
+
+
+                                                              bintree (Java)                           network performance improves.
+                                   4
+                                                              pointtree (Binary)
+                                                              pointtree (Java)                         5.4    Persistence: Memory-Mapped Files
+                                                                                                       While communicating messages between machines is the main use
+                                   2                                                                   case we’ve discussed, it’s also important to send messages through
+                                                                                                       time, rather than space, by writing them to disk. In particular, not
+                                                                                                       all on-disk storage is meant for archival purposes—sometimes it
+                                                                                                       is transient, for caching purposes or communicating data between
+                                   1                                                                   phases of an application. In Map-Reduce jobs, data is written out
+                                                                                                       between rounds. Or in rendering pipelines used by movie studies,
+                                                                                                       all geometry and character data is generated and written to disk
+                                                                                                       from an earlier phase of the pipeline, and then repeatedly shaded in
+                                                                                                       a later stage of the pipeline. For these use cases, storing in Compact
+                                         20        25          210         215          220            format directly on disk is a feasible alternative.
+                                                             Number of leaves                              Here we consider a scenario where we want to process the
+                                                                                                       twitter data set discussed previously. The original data-set is stored
+Figure 5: Relative improvement for median end-to-end latency for                                       on-disk in JSON format, so the natural way to process it would be to
+socket communication with CNFs versus serialization by Haskell                                         read that JSON. For this purpose, the standard approach in Haskell
+binary and Java, for two different data structures bintree and point-                                  would use the efﬁcient Aeson library1 . We use Data.Aeson.TH to
+tree. Both x and y scales are logarithmic; bigger is better for CNF                                    derive instances which parse the on-disk format to the in-memory
+(and worse for the serializer being compared.) At small sizes, con-                                    format shown in Figure 3.
+stant factors of CNFs dominate.                                                                            The ﬁrst scenario we consider requires reading full dataset
+                                                                                                       through memory, in particular we count how many occurrences
+                                                                                                       of the “cat” hashtag occur in the dataset, while we vary the size
+However, as the raw data increases, our ratios do get better. Inter-                                   of the dataset read from 1MB to 1024MB. “Aeson/all” in Figure 6
+estingly, the Twitter data achieves a relatively poor ratio: this is in                                shows the result. Reading the full gigabyte takes substantial time—
+part because most of the strings in this data are quite small.                                         55 seconds. “Compact/all” shows an alternative strategy. We cache
+    The difference in memory size sets the stage for the next set of                                   a Compact representation on disk, using a format where each block
+experiments on network transfer latency.                                                               is a separate ﬁle. We can then mmap these blocks directly into
+                                                                                                       RAM upon loading, and allow the OS to perform demand paging
+5.3                                    Heap-to-Heap Network Transfer
+Given that the size of data to be transmitted increases, the real ques-
+tion is whether or not the end-to-end performance of transmitting a                                    1 https://hackage.haskell.org/package/aeson
+
+
+
+
+                                                                                                 369
+                               100                                                                                     3.5
+                                                                                                                                             Compact/ListVector
+                                                                                                                           3                       Compact/List
+
+
+
+
+                                                                                                  Mediantime in seconds
+                                                                                                                                        Normal Haskell/ListVector
+                                10
+Mediantime in seconds (log)
+
+
+
+
+                                                                                                                       2.5                   Normal Haskell/List
+                                                                                                                                                         Java/List
+                                                                                                                           2
+                                 1
+                                                                                                                       1.5
+
+                                                                                                                           1
+                                0.1
+                                                                                                                       0.5
+
+                                                                                                                           0
+                               0.01                                                                                             0   5       10       15     20      25     30     35        40   45   50
+                                                                   Aeson/one
+                                                                    Aeson/all                                                                 Total number of insertions (in millions)
+                                                                 Compact/one
+                              0.001                               Compact/all
+                                                                                                                           Figure 7: Median time for 16 threads to complete each N/16
+                                       1              10             100           1000
+                                                                                                                           insertions in 16 lists, where the lists are owned by the threads
+                                                  Megabytes of JSON data                                                   separately or are referenced by a shared Vector (IORef [a]). We
+                                                                                                                           can see that in normal Haskell times are inﬂuenced by GC pauses,
+Figure 6: Time spent to load N megabytes of Twitter metadata                                                               which are greatly reduced for Compacts, despite the need to copy
+to access respectively one item at random or process all items                                                             upfront. Java is included as a comparison, to show that Compact
+sequentially, when loading the JSON directly with Aeson compared                                                           can improve performance even against a well tuned fast parallel
+to loading a preprocessed Compact ﬁle from disk.                                                                           GC.
+
+
+whenever we access the data. At the full 1GB size, this approach is                                                       100
+21.3× faster than using Aeson to load the data.2                                                                                             Compact/ListVector
+                                                                                                                                                   Compact/List
+    Finally, we also consider a sparse data access strategy. What if                                                      80            Normal Haskell/ListVector
+                                                                                                 Productivity (in %)
+
+
+
+
+we want to read a speciﬁc tweet from the middle of the data set?                                                                             Normal Haskell/List
+This scenario measured in the “/one” variants of Figure 6. Here, we                                                       60
+still map the entire Compact into memory. But the OS only needs
+to load data for the speciﬁc segments we access, no matter where                                                          40
+
+they fall. As a result Compact/one still increases linearly (time for
+system calls to map O(N ) blocks), but the gap widens substantially                                                       20
+
+between it and Aeson/one. The traditional parsing approach must
+                                                                                                                           0
+parse half of the data set to reach the middle, resulting in 26.6                                                               0   5       10       15      20     25     30     35        40   45   50
+seconds to access a tweet in the middle of the 1GB dataset, rather
+                                                                                                                                                 Total number of insertions (in millions)
+than 0.26 seconds for Compact.
+                                                                                                                           Figure 8: Percentage of CPU time spent in the mutator (as opposed
+5.5                              Garbage Collection Performance
+                                                                                                                           to GC) for 16 threads to complete each N/16 insertions in 16 lists,
+One of the stated beneﬁts of compact normal forms is that objects in                                                       showing the increasing effect of tracing long lived data. Despite us-
+a compact region do not have to be traced. Unfortunately, we cannot                                                        ing a generational algorithm, the effect of major GCs is so promi-
+in general give an expected wall clock improvement, since the                                                              nent in normal Haskell that only a small fraction of time is spent in
+speciﬁc beneﬁt in an application depends on what data is converted                                                         the real computation.
+to live in a compact region. Additionally, not all data is suitable
+for placement in a compact region: if a data structure is rapidly
+changing compact regions will waste a lot of memory storing dead                                                               In all of these experiments, the data allocated by each thread
+data.                                                                                                                      is kept live until the end of the test run, simulating immortal data
+    To give a sense of what kinds of improvements you might                                                                which is allocated but never freed.
+see, we constructed a few synthetic benchmarks based on patterns                                                               In Figure 7 we can see the improvement in median running
+we’ve seen in workloads where garbage collector performance is                                                             time for these two experiments when the operations happen for a
+inﬂuential:                                                                                                                list that lives in a compact region as opposed to the normal heap,
+                                                                                                                           while in Figure 8 we can observe the inﬂuence of GC in the overall
+                • p threads concurrently allocate a list of elements into a compact                                        time, which is greatly reduced in the compact case, allowing a more
+                               region. This is a baseline showing the best-case improvement,                               efﬁcient use of resources.
+                               since no elements become dead when a new cell is consed onto                                    One observation from these experiments is that it is important
+                               a list.                                                                                     that the most or all of the existing compact data structure is reused
+                • p threads concurrently allocate a list of elements, but rooted in                                        by the mutator — otherwise, the excessive copies into the compact
+                               a single vector. This is meant to illustrate an example where                               region of soon to be unused data become predominant in the total
+                               adding a compact region could help a lot, since GHC’s existing                              cost.
+                               parallel garbage collector scales poorly when the initial roots                                 Additionally, because copying into Compact counts as alloca-
+                               are not distributed across threads.                                                         tion, this double allocation factor introduces memory pressure that
+                                                                                                                           triggers more garbage collections: while GC is faster in presence of
+2 We were not able to disable disk-caching on the evaluation platform                                                      compact regions, minor collections have to trace the new temporary
+(requiring root access), but we report the median result of 5 trials for all                                               objects that are allocated prior to copying into the compact region,
+data points.                                                                                                               and that is an added cost if the objects are short lived.
+
+
+                                                                                                 370
+    One way to overcome this limitation is to copy the data into                                                100
+a new compact region after a certain number of updates, just like                                                          Zero-copy/Binary
+                                                                                                                         Zero-copy/Compact
+a copying GC would do, such that the amount of unused values
+
+
+
+
+                                                                                 Mediantime in seconds (log)
+                                                                                                                 10                  Binary
+is always limited. In our current implementation this is a manual                                                                  Compact
+process and relies on the programmer to know the space complexity
+                                                                                                                  1
+of the data structure being updated as well as the access patterns
+from the application (possibly with the help of proﬁling), but future
+work could explore efﬁcient heuristics to automate this.                                                         0.1
+
+    Conversely, it may be interesting to observe that because the
+GC does not trace the internals of compacts, the GC pauses are                                                  0.01
+
+less dependent on the layout of the data in memory and how it was
+computed, making them not only shorter but also more predictable                                               0.001
+for environments with latency constraints.                                                                        2^10      2^12    2^14   2^16 2^18 2^202^222^24
+
+                                                                                                                                   Number of leaves
+5.6   Zero-copy Network Transfer using RDMA
+High-performance computing environments—as well as large data                 Figure 10: Median time it takes to send a bintree of varying tree
+centers—typically are comprised of tightly-coupled machines net-              depths from a client to the server using RDMA. At depth=26, it
+worked using low-latency, high-throughput, switched fabrics such              takes 48s to serialize, send and deserialize a 640MB Binary tree
+as Inﬁniband or high-speed Ethernet. Remote Direct Memory Ac-                 (for a throughput of 13MB/s), whereas it takes 16s for a 2.5GB
+cess (RDMA) enables a source machine to remotely access a desti-              Compact tree (for a throughput of 160MB/s).
+nation machine’s memory without any active participation from the
+latter. In essence, RDMA decouples data movement from synchro-
+nization in communication between hosts. RDMA-enabled net-                    CNF. The client puts into remote memory and notiﬁes the server
+work hardware is set up to access a remote processor’s memory                 of completion. All of the protocol messages are exchanged over
+without involving the operating system on either end. This elim-              a control channel also implemented on top of RDMA using eager
+inates synchronization overheads and multiple redundant copies,               ring buffers. Finally, the server deserializes the received structure
+achieving the lowest possible latency for data movement.                      incurring an extra copy and the penalty of ﬁxing up internal point-
+    The promise of fast, low-latency RDMA communication, how-                 ers if the structure is in CNF.
+ever, is often thwarted by pragmatic issues such as explicit buffer               In the rendezvous (pull-based) zero-copy case shown in Figure
+management and synchronization, and the fact that RDMA APIs                   9b, both client and server applications use the striped allocation
+are low-level and verbose to program with. In contemporary                    scheme described earlier. The client has a ﬁxed symmetric memory
+RDMA networking hardware, a host application is required to pin               region (stripe) corresponding to the client in it’s virtual address
+the memory that it wants to expose for transfers. The operating sys-          space. The client sends the metadata of the structure (pointer to
+tem populates page table entries (PTE) associated with this pinned            all of the blocks) that it wants to send to the server. In the normal
+buffer such that all subsequent accesses to memory bypass the OS              case, this would mean pinning each node in the tree and sending
+(the Network Interface Card (NIC) can directly DMA to or from                 its address to the server. Fortunately, for us, a Compact is internally
+the locked memory). Further, a source machine requires a handle               represented as a list of large blocks, and thus incurs signiﬁcantly
+to the remote memory that it wants to access. Thus, there is often            lower metadata exchange overhead. The server ﬁnally gets all of
+a rendezvous required between peers before they can communicate               the blocks directly into the right addresses eliminating the need for
+with each other.                                                              any extraneous copies. Essentially, with this scheme, we turn all of
+    Modern high-performance communication libraries offer sev-                the RDMA puts into gets, and eliminate an additional round-trip
+eral features built on top of the raw RDMA API to ease mes-                   between the client and server.
+sage passing over the network. Each peer reserves pre-pinned ring                 The RDMA benchmarks were run over the 40Gbps QDR In-
+buffers for every other peer, which are used for transferring small           ﬁniband interconnect through a Mellanox ConnectX-3 EN HCA.
+messages. A peer maintains an approximate pointer into a eager                For these experiments, we used the Common Communication In-
+ring buffer which is used as an index into remote memory. When a              terface (CCI)3 RDMA library over Inﬁniband. We varied the depth
+peer suspects that it might overﬂow the remote buffer, it reclaims            of the tree and its data type as in the previous sections. Both pro-
+space by synchronizing with the remote peer. Large messages are               tocols discussed above were implemented and the median time of
+sent by sending a handle to the memory, and requesting the tar-               each phase: tree generation, serialization, communication, deserial-
+get to get the memory associated with the handle. In addition to              ization was measured. At higher tree depths, the metadata for each
+raw remote memory access (RMA), message passing libraries also                tree is several MBs, which bogs down the ring-buffer based control
+provide a RPC mechanism for invoking handlers on the transferred              channel. We implemented the metadata exchange through a pre-
+remote data.                                                                  pinned metadata segment (as discussed in the Eager scheme) for
+    We have already discussed the interaction of CNFs with net-               both protocols.
+work communication, and demonstrated the claimed performance                      As shown in Figure 10, we see up to 5x speedup with Compact
+improvements in Section 5.3. Here we consider true zero-copy                  over Binary due entirely to the elimination of serialization over-
+transfer of heap objects between two networked machines. The two              head even when Compact has to transfer up to 5 times more data.
+cases that we evaluated are shown in Figures 9a and 9b.                       However, we found that the time for deserialization of Binary was
+    Consider a case where a client wants to send a pointer-based              lower than the time required to ﬁxup pointers for Compact.
+data structure to the server. With RDMA, the client needs to know                 The volume of data transfer is more in the zero-copy case as
+where to put the data in the server’s memory. In the approach                 clients need to exchange metadata with the server. Furthermore,
+demonstrated in Figure 9a that we refer to as the eager (push-                the size of each message is restricted by the maximum block size
+based) protocol, the server sends a handle to a pinned region in its          in the Compact. However at larger message sizes, we still expect to
+memory per a client’s request. The client has to serialize the data
+structure into a contiguous memory region if the structure is not in          3 http://cci-forum.com/
+
+
+
+
+                                                                        371
+                                       ������                                      ������                              ������                                 ������
+                                                      ������������������
+                                                   ����������������������                                          ��������                               ��������
+                                                                                                                                 ������� ��������������                        �� �����������
+                                                                                               ����������������
+                                                                                                                                                                                ��� �������
+            ����������������                                                                    ����������
+                                                                     �                                                                                                          ����������
+             ����������                                         ����
+                                                             ��                                                                   ����
+                                                         ����                                                                          ��
+                                                                                                                   ��������       ���� ������             ��������
+                                                                                                                                       ����    �����
+                                                           �� ������������ ���                                                              ��       ��
+                                                                                                                                       ��� ��������
+                                                           ���� ����������� ��                                                               �
+                                                                 ���
+                                    �������                                          �������                        �������                                          �������
+                                    �������                                          �������                        �������                                          �������
+
+
+
+                  (a) Eager (push-based) RDMA protocol. Here the client wants to send                  (b) Rendezvous (pull-based) RDMA protocol. This is the zero-copy
+                  a tree data structure to the server. This approach eliminates the initial            case where the client sends metadata of the tree to the server. The
+                  rendezvous before communication at the expense of copying into a                     server pulls data using remote read into a stripe that it has reserved for
+                  pre-pinned region on the server.                                                     the client so that no pointer ﬁxups are required.
+
+                                 Figure 9: The two RDMA data transfer schemes that were used for sending a tree from a client to the server.
+
+
+                    2
+                                                                                                       quests upon the server to fetch the value at a given key. One pos-
+                                     bintree/compact                                                   sible implementation might store the table in a of map from Key
+                  1.8          intpointtree/compact                                                    ByteString, where the ByteString represents the serialized pay-
+                                       bintree/binary                                                  load which should be sent in response. However, this is only work-
+                  1.6
+ Factor speedup
+
+
+
+
+                                  intpointtree/binary
+                                                                                                       able if the server will only service fetch requests—the original val-
+                  1.4
+                                                                                                       ues would be gone from memory, and could only be retrieved by
+                  1.2                                                                                  deserializing the ByteString values. Of course, this deserialization
+                    1
+                                                                                                       is costly and doesn’t support small, incremental updates to the val-
+                                                                                                       ues in question.
+                  0.8
+                                                                                                           Alternatively, the implementor could choose to store Map Key Val
+                  0.6                                                                                  directly, and opt to serialize on every fetch request. Leveraging
+                                                                                                       lazy evaluation, it would be an elegant optimization to instead store
+                    2^10   2^12    2^14    2^16   2^18    2^20     2^22    2^24    2^26
+                                                                                                       Map Key (Val,ByteString), where the ByteString ﬁeld is a thunk
+                                           Number of leaves                                            and is computed (and memoized) only if it is fetched by a client.
+                                                                                                       Yet this option has its own drawbacks. The ByteString still needs
+Figure 11: Factor speedup relative to the Eager (push-based) pro-                                      to be recomputed in whole for any small modiﬁcation of Val, and,
+tocol discussed in Figure 9a that incurs a copy and/or pointer ﬁxup                                    further, the entire in-memory store now uses up to twice as much
+overhead. Up to 20% speedup was observed for zero-copy ren-                                            resident memory!
+dezvous transfers with Compact trees.                                                                      Using Compacts can improve both these problems, while keep-
+                                                                                                       ing GC pressure low. If we store a Map Key (Compact Val) then (1)
+                                                                                                       the value is ready to send at any point, (2) we are able to incremen-
+Table 4: Requests handled by server for varying database sizes. The                                    tally add to the compact without recreating it, and (3) the values
+size corresponds to the space used by values in the Haskell heap.                                      are always in a “live” state where they support random access at
+                                                                                                       any point within the Compact.
+                            Keys          DB size        Binary          Compact                           To test this approach, we built a TCP based server running
+                            100           6.56 MB        17,081           69,570                       on our evaluation platform. We evaluate this server in terms of
+                           1,000          65.6 MB        15,771           63,285                       client requests per second, using ﬁxed-size values on each request
+                           10,000         656 MB         15,295           57,008                       (pointtree of depth 10, size 65.6KB). We use 16 client processes,
+                                                                                                       each launching requests in a sequential loop, to saturate the server
+                                                                                                       with as many requests as the 10G Ethernet network supports. In
+see performance improvements for zero-copy over the push variant                                       Table 4, we show how varying the size of the in-memory database
+for two reasons: ﬁrst, an extra copy is eliminated and secondly, for                                   changes request handling throughput, by changing the behavior of
+large messages the cost of deserialization trumps the cost of addi-                                    the memory system. Here we compare our Compact-based server
+tional data transfer. Figure 11 conﬁrms our hypothesis. For Binary,                                    against the Map Key Val solution, again using the Binary package
+we mostly see a slowdown except for tree depths above 25 as the                                        for serializing Val, showing an increased throughput across a range
+cost of deserialization is never amortized by the additional com-                                      of in-memory key-value store sizes.
+munication penalty, whereas we see Compact do better at modest
+sizes as it avoids both copying and deserialization overheads. The
+communication throughput can further reduced for the zero-copy
+protocol by utilizing scatter/gather features available in modern In-                                  6.         Related Work
+ﬁniband network hardware that provides vectorized data transfer                                        The idea of reusing an in-memory representation for network and
+between hosts.                                                                                         disk communication originates from the very beginning of comput-
+                                                                                                       ing. It was common for old ﬁle formats to involve direct copies of
+5.7                 Case Study: In-Memory Key-Value Store                                              in-memory data structures [24, 25, 29], in order to avoid spending
+We implemented a simple in-memory key-value store in Haskell,                                          CPU cycles serializing and deserializing in a resource constrained
+using compact regions to store values. Remote clients make re-                                         environment. More recently, libraries like Cap’n Proto [31] advo-
+
+
+                                                                                               372
+cate in-memory representations as a general purpose binary net-                a compact region is much simpler than that of a general purpose
+work interchange format.                                                       heap.
+    These applications and libraries are almost universally imple-                 The idea of collecting related data into regions of the heap has
+mented in languages with manual memory management. How-                        been explored in various systems, usually in order to improve data
+ever, there are some shared implementation considerations between              locality. [1, 8, 11] At the static end of the spectrum, region sys-
+these applications and compact normal forms. The literature on                 tems [12, 30] seek to organize dynamically allocated data into re-
+pointer swizzling [16, 32], for example, considers how pointers                gions which can be freed based on static information, eliminating
+should be represented on disk. The idea of guaranteeing a struc-               the need for a tracing garbage collector. MLKit [13] combines re-
+ture is mapped to the same address occurs in many other sys-                   gion inference with tracing garbage collection; their garbage col-
+tems. [5, 6, 28]                                                               lection algorithm for regions bears some similarities to ours; how-
+    On the other hand, it is far less common to see this technique             ever, since we don’t trace data living in a region, our algorithm is
+applied in garbage collected languages. One common mode of                     simpler at the cost of space wastage for objects in a compact region
+operation was to save the entire heap to disk in an image, so that it          which become dead—a tradeoff which is also familiar to region
+could be reloaded quickly; schemes like this were implemented in               systems.
+Chez Scheme and Smalltalk. Our goal was to allow manipulating
+subsets of the heap in question.                                               7.   Conclusions
+    The one system we are aware of which organizes heap objects
+into regions in the same way is Expresso [9] for Java. Like our                In programming languages, abstraction is naturally sometimes at
+system, Expresso allocates heap objects into contiguous chunks of              odds with performance, especially with regards to garbage collec-
+memory which can then be transmitted to other nodes. However,                  tion versus manual memory management. In this paper, we have
+while there are similarities in the underlying implementations, our            tried to show how compact regions can be a semantically simple
+API is substantially safer: Expresso is implemented in a language              primitive that still brings good performance beneﬁts to the table.
+which supports mutation on all objects, which means that there is              We believe this sort of region management may prove to be a prac-
+no invariant guaranteeing that all pointers are internal to a compact          tical compromise for managing heap layout, just as semi-explicit
+block. Compact Normal Forms do have this invariant, which means                parallelism annotations have proven a useful compromise.
+we can optimize garbage collection and avoid dangling pointers.
+Other systems [7] send the literal format but don’t try to maintain a          Acknowledgments
+contiguous representation; thus a traversal is still necessary as part         Edward Z. Yang is supported by the DoD through the NDSEG.
+of the serialization step.                                                     Support for this work was also provided by NSF grant CCF-
+                                                                               1218375 and CCF-1453508.
+Message passing in distributed computation There is a lot of
+prior work in systems for distributed computation. The Message
+Passing Interface (MPI) is the standard for message communication              References
+in many languages, and emphasizes avoiding copying data struc-                  [1] E. D. Berger, B. G. Zorn, and K. S. McKinley. Reconsidering custom
+tures. However, MPI assumes that data lives in a contiguous buffer                  memory allocation. ACM SIGPLAN Notices, 37:1, 2002.
+prior to sending: it is up to the high-level language to arrange for            [2] R. L. Bocchino Jr, V. S. Adve, D. Dig, S. V. Adve, S. Heumann,
+this to be the case.                                                                R. Komuravelli, J. Overbey, P. Simmons, H. Sung, and M. Vakilian.
+    Message passing implementations in high-level languages like                    A type and effect system for deterministic parallel Java. ACM Sigplan
+Java and Haskell are more likely to have a serialization step. Ac-                  Notices, 44(10):97–116, 2009.
+cordingly, there has been some investigation on how to make this                [3] S. Breitinger, U. Klusik, and R. Loogen. From (sequential) Haskell
+serialization fast: Java RMI [27], for example, improved serializa-                 to (parallel) Eden: An Implementation Point of View. Symposium
+tion overhead by optimizing the serialization format in question;                   on Programming Language Implementation and Logic Programming
+                                                                                    - PLILP, pages 318–334, 1998.
+Scala Pickler [26] approaches the problem by statically generating
+code to serialize each data structure in question. However, except              [4] L. Cardelli. The Functional Abstract Machine. Technical Report TR-
+in the cases mentioned in the previous section, most serialization in               107, AT&T Bell Laboratories, 1983.
+these languages doesn’t manage to achieve zero-copy.                            [5] J. Chase, F. Amador, E. Lazowska, H. Levy, and R. Littleﬁeld. The
+    It is worth comparing our API to existing message passing APIs                  Amber system: parallel programming on a network of multipro-
+in distributed Haskell systems. Our approach is more in keeping                     cessors. ACM SIGOPS Operating Systems Review, 23(December
+                                                                                    1989):147–158, 1989.
+with previous systems like Eden [3], where the system offers built-
+in support for serializing fully evaluated, non-closure data. Cloud             [6] J. S. Chase, H. M. Levy, E. D. Lazowska, and M. Baker-Harvey.
+                                                                                    Lightweight shared objects in a 64-bit operating system. In ACM
+Haskell [10], on the other hand attempts to support the transmis-
+                                                                                    SIGPLAN Notices, volume 27, pages 397–413, 1992.
+sion of higher-level functions with a combination of extra language
+techniques. Like Cloud Haskell, our system works best if identical              [7] S. Chaumette, P. Grange, B. Métrot, and P. Vignéras. Implementing a
+                                                                                    High Performance Object Transfer Mechanism over JikesRVM. 2004.
+Haskell code is distributed to all nodes, although we can accommo-
+date (with performance loss) differing executables.                             [8] T. M. Chilimbi and J. R. Larus. Using generational garbage collection
+                                                                                    to implement cache-conscious data placement. In ACM SIGPLAN
+Regions and garbage collection It is folklore [4] that in the ab-                   Notices, volume 34, pages 37–48, 1999.
+sence of mutable data, generational garbage collection is very sim-             [9] L. Courtrai, Y. Maheo, and F. Raimbault. Expresso: a Library for Fast
+ple, as no mutable set must be maintained in order that a back-                     Java Objects Transfer. In Myrinet User Group Conference (MUG),
+wards pointer from the old generation to the new generation is                      2000.
+handled properly. In this sense, a compact region is simply a gen-             [10] J. Epstein, A. P. Black, and S. Peyton-Jones. Towards Haskell in the
+eralization of generational garbage collection to have arbitrarily                  cloud. ACM SIGPLAN Notices, 46(Section 4):118, 2012.
+many tenured generations which are completely self-contained.                  [11] T. D. S. Gene Novark. Custom Object Layout for Garbage-Collected
+This scheme bears similarity to distributed heaps such as that in                   Languages. Techreport, 2006.
+Singularity [14], where each process has a local heap that can be              [12] D. Grossman, G. Morrisett, T. Jim, M. Hicks, Y. Wang, and J. Cheney.
+garbage collected individually. Of course, the behavior of data in                  Region-based memory management in Cyclone. In PLDI, 2002.
+
+
+
+                                                                         373
+[13] N. Hallenberg, M. Elsman, and M. Tofte. Combining region inference                   ported Cooperative Work and Social Computing Companion (CSCW),
+     and garbage collection. In PLDI, volume 37, page 141, May 2002.                      2013.
+[14] G. C. Hunt and J. R. Larus. Singularity: rethinking the software stack.         [24] Microsoft Corporation. Word (. doc) Binary File Format.
+     SIGOPS OSR, 2007.                                                                    https://msdn.microsoft.com/en-us/library/office/
+[15] S. L. P. Jones. Implementing lazy functional languages on stock                      cc313153(v=office.12).aspx, 2014.
+     hardware: the Spineless Tagless G-machine. Journal of Functional                [25] Microsoft Corporation. Bitmap Storage. https://msdn.
+     Programming, 2:127–202, 1992.                                                        microsoft.com/en-us/library/dd183391.aspx, 2015.
+[16] A. Kemper and D. Kossmann. Adaptable pointer swizzling strategies               [26] H. Miller, P. Haller, E. Burmako, and M. Odersky. Instant pickles:
+     in object bases: design, realization, and quantitative analysis. The                 Generating object-oriented pickler combinators for fast and extensi-
+     VLDB Journal, 4:519–566, 1995.                                                       ble serialization. In Proceedings of the 2013 ACM SIGPLAN Inter-
+[17] R. Lämmel and S. P. Jones. Scrap your boilerplate with class: Exten-                national Conference on Object Oriented Programming Systems Lan-
+     sible generic functions. SIGPLAN Not., 40(9):204–215, Sept. 2005.                    guages &#38; Applications, OOPSLA ’13, pages 183–202, New York,
+[18] J. Launchbury. A natural semantics for lazy evaluation. In Proceed-                  NY, USA, 2013. ACM.
+     ings of the 20th ACM SIGPLAN-SIGACT symposium on Principles of                  [27] C. Nester, M. Philippsen, and B. Haumacher. A more efﬁcient RMI
+     programming languages, pages 144–154. ACM Press, 1993.                               for Java. In Proceedings of the ACM 1999 conference on Java Grande,
+[19] R. Loogen, Y. Ortega-mallén, and R. Peña marı́. Parallel func-                     pages 152–159. ACM, 1999.
+     tional programming in Eden. Journal of Functional Programming,                  [28] E. Shekita and M. Zwilling. Cricket: A Mapped, Persistent Object
+     15(3):431–475, May 2005.                                                             Store. Center for Parallel Optimization, Computer Sciences Depart-
+[20] P. Maier and P. Trinder. Implementing a high-level distributed-                      ment, University of Wisconsin, 1996.
+     memory parallel haskell in haskell. In Implementation and Application           [29] TIS Committee. Tool Interface Standard (TIS) Executable and Linking
+     of Functional Languages, pages 35–50. Springer, 2012.                                Format (ELF) Speciﬁcation (Version 1.2). Technical Report May,
+[21] S. Marlow, T. Harris, R. P. James, and S. Peyton Jones. Parallel                     1995.
+     generational-copying garbage collection with a block-structured heap.
+     In Proceedings of the 7th international symposium on Memory man-                [30] M. Tofte, L. Birkedal, M. Elsman, and N. Hallenberg. A retrospective
+     agement, ISMM ’08, pages 11–20, New York, NY, USA, 2008. ACM.                        on region-based memory management. Higher-Order and Symbolic
+                                                                                          Computation, 17(3):245–265, 2004.
+[22] K. McKelvey and F. Menczer. Design and prototyping of a social me-
+     dia observatory. In Proceedings of the 22nd international conference            [31] K. Varda. Cap’n Proto. https://capnproto.org/, 2015.
+     on World Wide Web companion, WWW ’13 Companion, pages 1351–                     [32] P. Wilson and S. Kakkad. Pointer swizzling at page fault time: ef-
+     1358, 2013.                                                                          ﬁciently and compatibly supporting huge address spaces on standard
+[23] K. McKelvey and F. Menczer. Truthy: Enabling the Study of Online                     hardware. [1992] Proceedings of the Second International Workshop
+     Social Networks. In Proc. 16th ACM Conference on Computer Sup-                       on Object Orientation in Operating Systems, 1992.
+
+
+
+
+                                                                               374
+

@@ -1,0 +1,69 @@
+Short C o m m u n i c a t i o n s
+
+
+
+
+Programming                           Techniques
+                                                                          cell. If in this process o f "pulling in the non-item chain,"
+A Note on                                                                 the second cell is f o u n d to be pointing to the first cell,
+                                                                          the content of the second cell is set to nil and a list
+Cheney's Nonrecursive                                                     pointer to the second cell is put in the first cell. W h e n -
+                                                                          ever POINTER no longer points to a cell containing a non-
+List-Compacting Algorithm                                                 item pointing to a non-item, the rest of step 1 or 9 is
+                                                                          executed.
+D a v i d C. W a l d e n *
+A / S Norsk Data-Elektronikk                                              Received June 1971
+Oslo, Norway
+                                                                          References
+
+    Key Words and Phrases: list compacting, garbage                       1. Cheney, C. J. A nonrecursive list-compacting algorithm.
+                                                                          Comm. ACM 13, 11 (Nov. 1970), 677-678.
+collection
+    CR Categories: 4.19, 4.49
+
+       Cheney's list-compacting algorithm [1] goes into an
+infinite loop when it traces a circular list consisting ex-
+clusively of non-items. While it m a y be reasonable to
+say that such lists should not exist, it would be very diffi-
+cult to legislate out of existence programs which illegally
+create such lists because o f bugs, and it would not do for
+the garbage collector to break down in this instance.
+      Actually, I feel there is a meaning for such lists which
+is consistent with this type o f list structure. I propose
+t h a t the list
+
+                     I -+ . . . . . . .
+
+                t . . . . . . . . .    J
+
+
+
+
+means
+
+"°ad-'lAI             I          I.....            Head~[ A I   I B [/~
+
+              []
+
+
+    COPYLIST steps 1 and 9 can be modified so that as
+long as POINTER points to a cell containing a non-item
+pointing to a non-item, the content of the cell containing
+the first non-item is replaced by the content o f the cell
+containing the second non-item after a check is first
+made that the second non-item doesn't point at the first
+     Copyright @ 1972, Association for Computing Machinery, Inc.
+     General permission to republish, but not for profit, all or part
+of this material is granted, provided that reference is made to this
+publication, to its date of issue, and to the fact that reprinting
+privileges were granted by permission of the Association for Com-
+puting Machinery.
+    *Present address: Bolt Beranek and Newman Inc., 50 Moul-
+ton Street, Cambridge, MA 02138.
+
+
+
+275                                                                       Communications                  April 1972
+                                                                          of                              Volume 15
+                                                                          the ACM                         Number 4
+

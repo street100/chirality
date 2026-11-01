@@ -1,0 +1,973 @@
+                                                Type-Preserving Garbage Collectors
+                                                  Daniel C. Wang               Andrew W. Appel
+
+                                                           Department of Computer Science
+                                                                Princeton University
+                                                              Princeton, NJ 08544 USA
+
+
+
+
+Abstract                                                                                  Traditional               Our Approach
+
+By combining existing type systems with standard type-                              Verified Code               Verified Code
+based compilation techniques, we describe how to write
+strongly typed programs that include a function that acts
+as a tracing garbage collector for the program. Since the
+
+
+
+
+                                                                                                    Collector
+
+
+
+
+                                                                                                                                Collector
+                                                                                          Mutator
+
+
+
+
+                                                                                                                      Mutator
+garbage collector is an explicit function, we do not need to
+provide a trusted garbage collector as a runtime service to
+manage memory.
+    Since our language is strongly typed, the standard
+type soundness guarantee “Well typed programs do not go                                Primitives                 Primitives
+wrong” is extended to include the collector. Our type safety
+guarantee is non-trivial since not only does it guarantee the
+                                                                                           Trusted                     Trusted
+type safety of the garbage collector, but it guarantees that
+the collector preservers the type safety of the program be-                             Computing Base              Computing Base
+ing garbage collected. We describe the technique in detail
+and report performance measurements for a few microbench-                             Figure 1: Reduced Trusted Computing Base
+marks as well as sketch the proofs of type soundness for our
+system.
+                                                                              Garbage collection is no longer a primitive runtime service,
+                                                                              uses no unsafe primitives, and is part of our model of the
+1    Introduction
+                                                                              programming language. Since the collector and mutator are
+We outline an approach, based on ideas from existing type                     both well typed, we appeal to the fact that “Well typed pro-
+systems, to build a type-preserving garbage collector. We                     grams do not go wrong.” Our language uses a region based
+can guarantee that the collector preserves the types of the                   type system [27] for safe primitive memory management.
+mutator’s data-structures. Traditionally a collector is prim-                 The collector is built on top of these safe region primitives.
+itive runtime service outside the model of the programming                    Regions are used to implement the semi-spaces of a tradi-
+language, the type safety of running programs depends on                      tional copying collector. The region type system allows us
+the assumption that the collector does not violate any typ-                   to verify that it is safe for the collector to deallocate a semi-
+ing invariants. However, no realistic system provides a proof                 space that contains only garbage.
+of this assumption. Our primary contribution is to demon-
+strate how to construct tracing garbage collectors so that                    Comparison to region inference. Our collector dynami-
+one can formally and mechanically verify, through static                      cally traces values at runtime, allowing for more fine-grain
+type checking, that the collector does not violate any typing                 and efficient memory management than systems that use re-
+invariants of the mutator.                                                    gion inference, which may take asymptotically more space
+    Our approach is simple: make the collector a well typed                   than a simple tracing garbage collector. From a different
+function written in the same typed intermediate language                      perspective, our collector is merely a particular way of writ-
+used by the compiler of the mutator’s source language.                        ing programs in a language that uses regions as the primary
+                                                                              memory management mechanism; with this perspective our
+                                                                              work is simply a more efficient way of utilizing existing safe
+This research was supported in part by DARPA award                            region-based memory management primitives, similar to the
+F30602-99-1-0519 and by the IBM University Partnership
+Program.                                                                      “double copying” technique used to make certain region pro-
+To appear in the 28th Annual ACM SIGPLAN - SIGACT                             grams more efficient [26]. Our approach suggests how to
+Symposium on Principles of Programming Languages                              cleanly integrate compile-time memory management tech-
+(POPL ’01), January 2001.                                                     niques with traditional runtime techniques to gain the bene-
+°2001,
+ c       Association for Computing Machinery, Inc. Permission to make
+digital or hard copies of part or all of this work for personal or class-     fits of both approaches. We consider this to be an important
+room use is granted without fee provided that copies are not made or
+distributed for profit or commercial advantage and that copies bear this      secondary contribution.
+notice and the full citation on the first page. Copyrights for components
+of this work owned by others than ACM must be honored. Abstract-
+ing with credit is permitted. To copy otherwise, to republish, to post
+on servers, or to redistribute to lists, requires prior specific permission
+and/or a fee.
+Comparison to proof-carrying code. Safety architectures                      new roots (roots’) should live in the to-space. The collec-
+such as Java byte-code verification and proof-carrying code                  tor can now safely free the old from-space and resume the
+statically verify safety properties of code provided by an un-               program with the new allocation space and new live roots.
+trusted code producer [21, 13]. These systems rely on a                      Traditionally this operation is called a “flip” because once
+trusted garbage collector to safely handle memory deallo-                    the from-space is deallocated its storage can immediately be
+cation. Our approach allows us to verify the safety of the                   reused as the next to-space, so the roles of the from-space
+mutator and collector, placing the collector outside of the                  and to-space are reversed.
+trusted computing base (TCB). Our type-preserving collec-                       In order to guarantee that the from-space can be safely
+tor relies on a few new low-level runtime primitives, but the                deallocated, we must be certain that “the rest of the pro-
+total size of the TCB is smaller1 (see Figure 1). Since our                  gram” never accesses values allocated in the from-space. If
+TCB is smaller we are able to provide a stronger guarantee                   our program is written in continuation passing style, we can
+of safety. Although we verify programs through static type                   easily enforce this invariant by assigning a static type to k
+checking, existing proof-carrying code systems can adapt our                 so that it cannot access values in the from-space. We can
+techniques to reduce the TCB in the same way.                                easily formalize this intuition into a relatively simple type
+    Even if we are willing to trust that a particular garbage                system.
+collector is correctly implemented, formalizing the invariants
+needed to properly interface a mutator with the collector will               Technical challenges. Building a type-preserving collector
+complicate the safety policy in a proof-carrying code system.                does not rely on a single key technical advance, but results
+Also we must trust that the more complex safety policy                       from the combination of several advances in typed compila-
+is sufficient to guarantee safety. Even conservative garbage                 tion. The key issues that need to be addressed are:
+collectors, which have simpler interfaces by conservatively
+inferring needed type information at runtime, require the                      1. Copying
+compiler to preserve subtle invariants [8].
+                                                                               2. Source language abstractions
+Formal treatment of collector interfaces. Another impor-                       3. Deallocation
+tant contribution of our work is the ability to think about
+garbage collector interfaces in a statically checkable way. We                 4. Pointer sharing
+can check that the mutator uses the interface properly, and
+more importantly that the interface is sufficient for the col-                   If the static type of every object is known at compile
+lector to preserve the type safety of the mutator. Many of                   time, it is easy to write a well typed function that produces
+the bit-level details of garbage collector interfaces can be de-             a copy of the object with the same type. However, when the
+scribed in a high-level and type-safe way, using simple and                  type is not known at compile time, because of polymorphism
+standard typing constructs. In particular we describe one                    or issues of separate compilation, this task becomes more
+way to implement “stack walking” [11] without an explicit                    challenging. Fortunately work in the area of intensional type
+table that maps the return address of a function to a stack                  analysis [14, 10] and other forms of ad-hoc polymorphism
+frame layout. We are able to do this by encoding the table                   that use dictionary passing [30] provide clean solutions to
+implicitly and in a checkable way.                                           this problem.
+    Statically catching these bugs makes the system more                         Traditional collectors violate data-abstraction guaran-
+secure, easier to debug, more flexible, and potentially more                 tees that are present in the source language. The “private”
+efficient. We can catch interface bugs, such as the failure                  fields of an object in Java or “private” environment of a
+to include a live value in the root set or providing incorrect               closure in ML cannot remain private to the garbage collec-
+type information, at compile time. Since the collector is not                tor. We must decided if we wish to preserve these abstrac-
+a fixed trusted piece of the system, individual programs can                 tion guarantees or violate data-abstraction when performing
+provide a specialized collector which may improve program                    garbage collection.
+performance.                                                                     For example there are several well known techniques for
+                                                                             type-preserving closure conversion. [16, 20, 28] Many of the
+                                                                             schemes provide strong guarantees that they preserve source
+A traditional copying collector. Figure 2 illustrates a sim-                 level abstractions. In practice many compilers still must
+ple two-space stop-and-copy collector. When the collector                    provide extra type information that describes the layout of
+is invoked it is passed three variables from, k, and roots,                  “abstract” objects for the garbage collector, so claims of ab-
+which are the current allocation space, the current contin-                  straction preservation break down at the level of the garbage
+uation, and the set of live roots respectively. Heap values                  collector. Other closure conversion techniques for first-order
+are allocated in the current allocation space. The current                   target languages [28] provide much weaker abstraction-
+continuation represents the “rest of the program” and takes                  preservation guarantees and make the layout of closures ex-
+as arguments an allocation space and the live roots which                    plicit during translation. Intensional type analysis formal-
+point to all the currently reachable heap data the program                   izes the passing of extra type information (typically pro-
+may wish to use. All the data reachable from the live roots                  vided by the compiler for the garbage collector) in a fully
+is allocated in the current allocation space.                                type-safe way [10]. We touch on some of the tradeoffs of
+    The collector uses some heuristic to determine whether a                 these approaches in Section 2.
+garbage collection should occur. If so, the collector creates                    Collectors must use some primitive memory management
+a fresh allocation space (to) then makes a deep copy of the                  service to allocate and deallocate the from-space and the to-
+live roots into the to-space. All the data reachable from the                space. We must verify that the service used by the collector
+   1
+     The primitives in our prototype system are implemented in ap-           is safe. The work on type and effect systems done by Tofte
+proximately 200 lines of C code while a realistic garbage collector is       and Talpin and refined by others, provides type-safe explicit
+in the range of 3000 lines of C.
+
+
+
+                                                                         2
+                                                                           from    to
+          fun gc(from, k, roots) =
+                                                                                         initial
+           if(need_gc(from)) then
+             let to = new_space() in
+             let roots’ = copy(from, to, roots)                                           copy
+             in free_space(from) ; k(to, roots’)
+           else k(from, roots)                                                            flip
+
+
+                                             Figure 2: Traditional Garbage Collector
+
+
+memory management [27, 1, 9, 7]. We can use the mem-                   dangling pointers. All of these features are included in the
+ory management primitives provided by a region system to               original Tofte-Talpin region calculus [27].
+guarantee that it is safe to deallocate the from-space after               However, one feature that our region calculus must sup-
+the garbage collector has copied all the live data into the            port, but is not provided by the original Tofte-Taplin sys-
+to-space.                                                              tem, is early deallocation. The region system of Crary,
+    Pointer sharing is preserved by the use of forwarding              Walker, et al [9] supports early deallocation. It is sufficient
+pointers which provide an efficient way to implement a map             for our purposes but is still more complex then needed be-
+from pointers in the from-space to pointers in the to-space.           cause of their static approach to handling issues of region
+This map is needed to copy an arbitrary graph of heap ob-              aliasing. A simple region type system suitable for our pur-
+jects from one space to the other. Any map, such as a hash             poses that supports early deallocation and handles region
+table, can be used in place of forwarding pointers. Deal-              aliasing through a simple runtime check is described in [32].
+ing with forwarding pointers complicates reasoning about               We will use this system in the description of our work, be-
+safety, but we outline one approach for dealing with for-              cause of its simplicity.
+warding pointers in a safe way. Or approach requires some
+inelegant ad-hoc reasoning, but our technique is as efficient          Violations of Abstraction. The first-order restriction forces
+as current unsafe techniques and can be formally proven                us to turn higher-order objects such as closures, which are
+sound.                                                                 normally abstract, into concrete values with an explicit rep-
+    In Section 2 we informally describe the language we will           resentation. This has the advantage that our collector can
+use to build our type-preserving collector. In Section 3 we            now check if two closures have the same “pointer address,”
+demonstrate our technique applied on a simple program.                 and perform other operations that would typically violate
+In Section 4 we discuss how to provide forwarding pointers             abstractions in higher-order languages.
+in a type-safe way. Finally we present some preliminary                    While these abstraction violations are troubling, they
+performance numbers for a few microbenchmarks in Section               merely reflect the fact that existing garbage collection tech-
+5.                                                                     niques tend to violate abstraction. However, we believe this
+                                                                       violation of abstraction is not fundamental and that one can
+2   A Language for Type-Preserving Garbage Collectors                  easily develop techniques that are not only type-preserving
+                                                                       but also-abstraction preserving. However, it is not clear if
+Each technical challenge can be solved with several different          these abstraction preserving techniques are as efficient as
+techniques. To simplify our presentation we will choose the            the current known techniques that violate abstraction, and
+simplest solution for each challenge, and discuss more com-            efficiency is an important concern when developing garbage
+plex alternatives. We only consider a first-order language             collectors.
+where all types are known at compile time. There exist                     In the next section, to make these issues concrete, we
+whole-program compilers for ML and Scheme that trans-                  describe how to apply our technique to a simple program, it-
+late higher-order languages into a first-order language, so            erative list reverse, written in our calculus using a explicitly
+this restriction does not restrict the generality of our ap-           typed first-order ML-like language with regions and early
+proach [17, 23]. Under these assumptions we can generate               deallocation. The type system is not particularly novel so
+a copy function for each type of object. We could avoid the            we will discuss it only informally.
+need for a first-order compilation approach and also support
+separate compilation better if we used the technically more            3    Example: itrev
+sophisticated techniques of intensional type analysis. These
+assumptions allow us to focus more of our attention on the             Source program. Figure 3 contains a program that reverses
+underlying approach and some of the more problematic is-               a list of integers. The function itrev takes two arguments
+sues such as forwarding pointers.                                      l and acc both of type lst and returns a value of type lst.
+                                                                       The argument l holds the list to be reversed while acc holds
+A Simple Region Type System. The first-order assumption                the intermediate results. The recursive call to itrev is a tail
+simplifies the region system by allowing us to ignore latent           call, so we do not need to allocate a new stack frame for this
+effects. For our purposes the region type system need not              call. Note when the program first calls itrev the call is not
+be particularly advanced. We do not need to separate read              a tail call, so we must allocate a trivial stack frame for this
+and write effects, support effect polymorphism, account for            call. As the function recursively descends l the previous list
+latent effects (since our language is first order), or allow for       cells, contained in the dotted box in the figure, are garbage
+
+
+
+                                                                   3
+               type lst = Nil | Cons (int, lst)
+                                                                                            l    1      2     3      4
+               fun itrev(l:lst, acc:lst):lst =
+                                                                                         acc
+                case l of Nil ⇒ acc
+                | Cons(hd,tl) ⇒
+                  let acc’ = Cons(hd, acc)                                                  l    1      2     3      4
+                  in itrev(tl, Cons(hd, acc’)                                            acc     1
+
+
+               let l = Cons(1, Cons(2, ... )) in                                            l    1      2     3      4
+               let rl = itrev(l, Nil) (* non-tail call *)                                acc     2      1
+               in rl
+                                                  Figure 3: Iterative List Reverse
+
+
+and can be reclaimed. The function therefore, need only                 formation we have performed allows us to perform a similar
+retain a constant amount of live data in addition to the list           operation. The tag of each data-constructor acts as the re-
+itself. This simple reasoning cannot be applied in systems              turn address, the type of the data-constructor describes the
+that use region inference to manage memory.                             stack layout, which is empty in this case. So we can replace
+    Region inference would not allow us to immediately free             a low-level table of bitmaps with a set of high-level type
+each list cell in l after we have traversed it. A region system         declarations.
+would force us to hold onto all the cells of l until the function          The chief disadvantage of first-order closure conversion is
+returns acc. Type systems based on linear logic may give us             that it makes separate compilation more difficult.2 However,
+more fine-grain control over allocation and deallocation and            providing true separate compilation using standard higher-
+allow us to capture our reasoning for this particular instance,         order techniques that preserve abstraction and have better
+but they are fragile in the presence of aliasing [4, 6, 24, 31].        separate compilations properties is not as simple as it may
+    We will convert the program in Figure 3 into an equiv-              seem. Even these techniques must have a method of merg-
+alent program that includes a function to garbage-collect               ing type information at link time or force all objects to be
+dead values and is still well typed. We will need to per-               uniformly tagged, which is often undesirable.
+form CPS and closure conversion to the program, to make
+our informal reasoning about the stack and live values ex-              Region annotated. We have been informally arguing about
+plicit. Afterwards, we perform a simple region annotation               where and when objects are allocated. Figure 6 shows our
+to the resulting program to make precise what values live               program with explicit region annotations. Notice that the
+on the heap and when they are allocated. Finally, with this             type lst in figure 5 becomes a type constructor lst[ρ] pa-
+CPS-converted, closure-converted, region-explicit program               rameterized by a region in which the list lives. Since we
+we can synthesize a function that acts as a garbage collector           can represent both the empty list and return continuation
+for the program.                                                        as single machine words we do not need to allocate space
+                                                                        for them. We need to allocate space only when constructing
+CPS and closure conversion. If we CPS convert our source                list cells with the Cons data-constructor; this is reflected in
+program, reasoning about the control flow of the program                the type Cons(int, lst[ρ]) at ρ.
+becomes easier. However, since our language is first-order                  Both the itrev and apply functions each take a single
+we cannot use a standard CPS conversion algorithm, which                region parameter (ρalloc ), which corresponds to the alloca-
+requires higher-order functions. Instead we adapt a first-              tion pointer in a normal untyped system. When we allocate
+order closure conversion technique outlined by Tolmach with             a new list cell we use the notation lst[ρheap ].Cons(1,...)
+a standard CPS conversion. Figure 4 illustrates Tolmach’s               which instantiate the region parameter (ρ) of the type con-
+closure conversion technique. Notice that the types of any              structor lst to ρheap and indicates that the new list cell will
+free variables are captured in the type of the closure [28].            be allocated in the region ρheap . We have assigned regions to
+    Figure 5 is the result of applying these both the CPS and           types so that values are allocated in one global region, which
+closure conversion transformations on our example. Notice               acts like a traditional heap. When we call itrev we instan-
+the new type cont which is the type of return continuations             tiate its region parameter ρalloc to ρheap . We could apply a
+for the function itrev. All functions have a return type of             more refined region local analysis to avoid heap-allocating
+Ans, which means they do not return. This type contains                 an object when the lifetime of the object is locally obvious.
+one data constructor Ret rl which is needed for our one                     If the return continuation captured some live variables we
+non-tail call in the original program. In general each call             would heap-allocate the continuation. This approach sim-
+site of itrev will require one new data constructor to rep-             plifies the compilation of advanced control features such as
+resent each distinct return continuation. Also note that we             exceptions and first class continuations as well as simplify-
+implicitly assume we have access to the whole program at                ing the reasoning of safety. However, heap-allocating return
+this point.                                                             continuations could impact performance in an undesirable
+    Tagless garbage collection algorithms examine the return            way. A system extended with linear types, along with a
+address of a function stored in the stack frame in order to                2
+                                                                             Tolmach outlines a separate compilation technique that requires
+determine the layout of the stack frames [11]. The trans-               special support from the linker.
+
+
+
+                                                                    4
+                            Higher-Order                              First-Order
+
+                 let y = 1 in                             type clos = C1 | C2(int)
+                 let f = if e then (λx:int.x)             fun apply (f, x) =
+                         else (λx:int.x + y)                case f of C1 ⇒ x
+                 in f 1                                      | C2(y) ⇒ x + y
+                                                          let y = 1 in
+                                                          let f = if e then C1
+                                                                   else C2(y)
+                                                          in apply (f, 1)
+
+                                   Figure 4: First-order Closure Conversion
+
+ type lst = Nil | Cons(int, lst)
+ type cont = Ret_rl
+
+ fun itrev(k:cont, l:lst, acc:lst):Ans = (* B *)                              A
+  case l of Nil ⇒ apply(k, acc) (* B1 *)
+   | Cons(hd, tl) ⇒ (* B2 *)
+      let acc’ = Cons(hd, acc)                                                B
+      in itrev(k, tl, acc’)
+ and apply(k:cont, v:lst):Ans = (* C *)
+   case k of Ret_rl ⇒ (* C1 *)                                          B1          B2
+   let rl = v (* bind return value rl *)
+   in rl ; halt() (* exit program *)
+                                                                         C
+ let l = Cons(1, ...) in (* A *)
+ let k = Ret_rl
+ in itrev(k, l, Nil)                                                    C1
+                           Figure 5: CPS-Converted and Closure-Converted Program
+
+type lst[ρ] = Nil (* unboxed *)
+             | Cons(int, lst[ρ]) at ρ (* boxed *)
+type cont[ρ] = Ret_rl (* unboxed *)
+
+fun itrev[ρalloc ](k:cont[ρalloc ], l:lst[ρalloc ], acc:lst[ρalloc ]):Ans =
+ case l of Nil ⇒ apply(k, acc)
+  | Cons(hd, tl) ⇒
+     let acc’ = lst[ρalloc ].Cons(hd, acc)
+     in itrev(k, tl, acc’)
+and apply[ρalloc ](k:cont[ρalloc ], v:lst[ρalloc ]):Ans = ...
+
+letr ρheap in (* initial program heap *)
+let l = lst[ρheap ].Cons(1, ...) in (* heap allocate list *)
+let k = cont[ρheap ].Ret_rl (* create return continuation *)
+in itrev[ρheap ](k, l, lst[ρheap ].Nil)
+                               Figure 6: Program itrev after Region Annotation
+
+
+
+                                                      5
+set of simple syntactic restriction would allow us to stack             if e then f[ρ1 , ρ2 ](put[ρ1 ](1))
+allocate return continuations.                                          else f[ρ1 , ρ1 ](put[ρ1 ](1))
+GC safe points. Part of the interface between a garbage                The expression put[ρ](1) stores the integer into the region ρ1
+collector and the compiler is a description of “safe points”.          and returns a reference to the integer. The term get[ρb ](x)
+These are locations during the execution of the mutator                reads an integer from the region ρb . Notice that if the pro-
+where it is safe to invoke the garbage collector. At these             gram executes the first branch of the conditional then f
+safe points the compiler usually emits type information de-            behaves as expected. However, if we execute the second
+scribing which values are live at the safe point. Compilers            branch then at runtime the region variables ρa and ρb are
+that do optimizations must also be careful not to perform              both bound to the same region and the program will attempt
+certain optimizations across safe points. It is complicated to         to access a region which we have erroneously deallocated. To
+characterize precisely which optimizations are and are not             handle this situation correctly we can simply prevent pro-
+allowed [11]. It requires that the compiler understand the             grams from aliasing region variables through various typing
+special semantics of what happens at a garbage-collection              disciplines [9]. The static approaches do not incur any run-
+safe point.                                                            time overhead, but are relatively complex systems and would
+    In our framework all these issues are handled straightfor-         disallow us from writing the program above.
+wardly: since the garbage collector is just a normal function,             Using our dynamic approach we write f as
+the compiler does not need to be modified to be aware of any
+special semantics. A garbage collector is just a function that         fun f[ρa , ρb ](x:int at ρb ):Ans =
+takes some data value. Figure 7 shows such a “safe point”
+in our program. Depending on some heuristic the code ei-
+                                                                         only ρb in (get[ρb ](x) ; halt())
+ther continues executing or packages the set of current live           At runtime we can determine what regions are actually
+roots into a return continuation for the garbage collector,            bound to ρa and ρb . If ρa and ρb are bound to the same
+described by the type gc cont.                                         region we will deallocate nothing. If ρa and ρb are bound
+    With region types we are able to statically verify that            to distinct regions then we know that it is safe to deallo-
+the data value is actually the set of live roots for the entire        cate the region associated with ρa since we do not need it to
+program. If a buggy compiler or optimizer did not include              evaluate the rest of the computation. It is not hard to im-
+all possible roots we would catch this error at compile time,          plement such a system in practice. In our prototype system
+since not including a root would result in a scoping error or          all of the region primitives are less than 200 lines of C. We
+a violation of the region type system. More importantly, we            also believe that we can integrate the explicit deallocation
+would be able to easily where the error was by examining the           techniques that use static typing to prevent region aliasing
+code statically, which makes debugging significantly easier.           with our implicit approach to give us the benefits of both ap-
+Debugging these sorts of problems in a traditional unsafe              proaches, so that we resort to this dynamic approach when
+system is considerably more difficult, because being able to           we are unable statically determine aliasing relationships.
+isolate a bug of this sort in a large program is a serious                 This dynamic approach to region deallocation is similar
+challenge.                                                             to the work of Aiken and Gay [12]. However, they use a
+                                                                       relatively weak region type system and a more expensive
+Early deallocation and the only term. Figure 8 contains                reference counting approach that requires updating a ref-
+the code for the garbage collector. It copies the roots into a         erence count for each interregion store. Because our type
+new region (ρto ) then it implicitly deallocates the old region        system provides more guarantees we can safely deallocate
+(ρf rom ) and resumes the program with the new roots and               regions without needing to maintain any reference counts.
+new region. The term only ρto in ... is a static assertion
+that the body of the expression does not return, i.e. has              GC copy function. Figure 9 sketches the code for a naive
+type Ans, and can be safely evaluated using only the region            copy function. The type of the copy function guarantees
+dynamically bound to ρto .                                             that the function performs a deep copy. The copy function
+    In general the only expression takes an arbitrary set of           is not written in continuation-passing style so it uses a stack
+region variables. At runtime we simply note what regions are           while traversing the list. We could write the copy function in
+dynamically bound to the region variables passed to the only           continuation-passing style and heap-allocate all its tempo-
+expression and safely deallocate any other regions, since they         rary space in a third region which we could reclaim after we
+are not needed to evaluate the rest of the program. The cost           are done. Alternatively if we extend our type system with
+of this deallocation operation is at worst linearly related to         enough technical machinery so that we can recycle the space
+the number of live regions. Our safe garbage collector needs           used by the continuations we could implement what would
+at most two live regions at any time, so in practice the cost of       amount to the Deutsch-Schorr-Waite pointer reversal algo-
+this dynamic approach is negligible. This dynamic approach             rithm [22, 29, 25, 31]. Note that the function copy cont per-
+to early deallocation of regions is a novel approach which is          forms an operation equivalent to “walking the stack”. Since
+simpler than current static approaches to early deallocation           we have CPS converted our program the continuation, k,
+and more expressive.                                                   represents the current stack frame. It may be the case that
+    Consider the program                                               we can adapt the higher-order techniques to provide true
+                                                                       abstraction and separate compilation in the presence of a
+fun f[ρa , ρb ](x:int at ρb ):Ans =                                    garbage collector by requiring each abstract object to pro-
+ free region ρa in (get[ρb ](x) ; halt())                              vide a method3 to copy or trace the object. It is not clear
+                                                                       what the software engineering and performance issues are
+letr ρ1 , ρ2 in                                                          3
+                                                                           A closure can be thought of a an object with a single “apply”
+                                                                       method.
+
+
+
+                                                                   6
+type lst[ρ] = Nil | Cons(int, lst[ρ]) at ρ
+type cont[ρ] = Ret_rl
+type gc_cont[ρ] = Ret_itrev(cont[ρ], lst[ρ], lst[ρ]) at ρ
+
+fun itrev[ρalloc ](k:cont[ρalloc ], l:lst[ρalloc ], acc:lst[ρalloc ]):Ans =
+ if need_gc[ρalloc ]() then (*** safe point ***)
+   let roots = gc_cont[ρalloc ].Ret_itrev(k, l, acc)
+   in gc[ρalloc ](roots)
+ else ... (* body of original itrev *)
+and apply[ρalloc ](k:cont[ρalloc ], v:lst[ρalloc ]):Ans = ...
+and gc[ρf rom ](roots:gc_cont[ρf rom ]):Ans = ...
+...
+                               Figure 7: Program itrev with Safe Point Inserted
+
+
+type lst[ρ] = Nil | Cons(int, lst[ρ]) at ρ
+type cont[ρ] = Ret_rl
+type gc_cont[ρ] = Ret_itrev(cont[ρ], lst[ρ], lst[ρ]) at ρ
+
+fun itrev[ρalloc ](...):Ans = ... and apply[ρalloc ](...):Ans = ...
+and gc[ρf rom ](roots:gc_cont[ρf rom ]):Ans =
+ letr ρto in
+   let roots’ = copy_gc_cont[ρf rom ][ρto ](roots) in
+     only ρto in (* deallocate ρf rom *)
+      case roots’ of
+       Ret_itrev(k, l, acc) ⇒ itrev[ρto ](k, l, acc)
+and copy_gc_cont[ρf rom , ρto ](x:gc_cont[ρf rom ]):gc_cont[ρto ] = ...
+...
+                                   Figure 8: “Flipping” from and to space
+
+
+type lst[ρ] = Nil | Cons(int, lst[ρ]) at ρ
+type cont[ρ] = Ret_rl
+type gc_cont[ρ] = Ret_itrev(cont[ρ], lst[ρ], lst[ρ]) at ρ
+
+fun itrev[ρalloc ](...):Ans = ... and apply[ρalloc ](...):Ans = ...
+and gc[ρf rom ](...):Ans = ...
+and copy_gc_cont[ρf rom , ρto ](x:gc_cont[ρf rom ]):gc_cont[ρto ] =
+ case x of Ret_itrev(k, l, acc) ⇒
+  let k’ = copy_cont[ρf rom , ρto ](k) in (* walk the "stack" *)
+  let l’ = copy_lst[ρf rom , ρto ](l) in
+  let acc’ = copy_lst[ρf rom , ρto ](acc)
+  in gc_cont[ρto ].Ret_itrev(k’, l’, acc’)
+and copy_lst[ρf rom , ρto ](x:lst[ρf rom ):lst[ρto ] = ...
+and copy_cont[ρf rom , ρto ](x:cont[ρf rom ]):cont[ρto ] = ...
+...
+                                           Figure 9: Copying roots
+
+
+
+                                                      7
+              Shared                   Unshared                       garbage collector will mutate is captured by the use of the
+                                                                      ref constructor.
+                                                                          The function share copy lst takes objects of type
+                                                                      gc lst and makes a copy of type lst which preserves the
+                                                                      underlying pointer sharing in the original gc lst. This code
+                                                                      handles only acyclic lists but can be extended to handle the
+                                                                      cyclic case. At first glance this would seem to be a complete
+                                                                      solution; unfortunately there is one thorny problem. If the
+                                                                      mutator operates on objects of type lst how did we get an
+                                                                      object of type gc lst in the first place?
+                                                                          Ideally, we would like to argue that there is a natural
+                                                                      subtyping relationship that allows us to coerce objects of
+                                                                      type lst into objects of type gc lst. For this to work we
+          Figure 10: Shared vs. Unshared values                       need the ref constructor to be covariant. However, it is well
+                                                                      known that covariant references are unsound. However, Java
+                                                                      adopts this rule for arrays4 and achieves safety by requiring
+for this technique so we consider it to be future work. A             an extra runtime check for every array update. We cannot
+more serious problem with our copy function is that it does           adopt the approach used by Java. This runtime check would
+not preserve pointer sharing.                                         prevent our garbage collector from setting any forwarding
+                                                                      pointer to a non-null value.
+                                                                          However, rather than disallowing unsafe updates to an
+Preserving Sharing. Consider the datastructure in the first           object we can disallow unsafe dereferences, more impor-
+half of Figure 10. If we were to apply our garbage collection         tantly we can disallow unsafe dereferences in a way that
+technique with a naive copy function it would convert the             does not require a runtime check for every access. Given a
+originally shared list of lists into an unshared version which        value of type lst, if after casting it to a value of type gc lst
+uses more space. In the presence of cyclic data structures            our program never accesses any value of type lst this cast
+our naive copy function would not terminate. Traditional              is safe.
+garbage collectors use forwarding pointers to preserve shar-              If our program is written in continuation-passing style,
+ing. However, forwarding pointers are not the only mecha-             we can enforce this guarantee by making sure that after
+nism by which to do this.                                             casting the value of type lst to a value of type gc lst we
+    Figure 11 outlines a copy function that uses an aux-              pass the newly cast value immediately to a continuation that
+iliary hash table augmented with one primitive to return              never accesses any value of type lst. One way to guarantee
+the unique pointer address of an object. This approach,               this condition statically is to type the continuation that re-
+while inefficient, demonstrates that the underlying algo-             ceives the cast value in a typing context where the type lst
+rithm needed to preserve sharing is not inherently difficult          is not bound.
+to type. In the next section we will outline how to encode                Denying access to values of type lst after the program
+forwarding pointers in a safe way.                                    has performed a cast, is too restrictive to be useful. How-
+                                                                      ever, since both the lst and gc lst are region annotated
+4   Forwarding Pointers                                               types, we can achieve a similar sort of guarantee and still
+                                                                      write useful programs by revoking the right to the access
+The easiest way to understand how to encode forwarding                the region where the type lst is allocated, using a similar
+pointers is to start by encoding as many of the garbage col-          scoping trick. We can do this because after our garbage
+lector invariants as possible within the type system. We will         collector casts a lst value to a gc lst value it never needs
+discover that the type system outlined so far can capture             to examine the original value as a value of type lst. After
+many important invariants, but is not sufficiently expres-            our garbage collector runs, the original lst value is garbage,
+sive to capture them all precisely. However, if we examine            so the mutator never needs to access the region where the
+our partial solution we will gain enough insight to come up           lst value was allocated. However, if we deny access to the
+with a full solution by extending our system with a single            type lst by denying access to the region it lives in, where is
+primitive.                                                            the value of type gc lst allocated? We solve this problem
+    Figure 12 sketches one approach to forwarding pointers.           by introducing a new “fake” region which is equivalent for
+Some garbage collectors may overwrite a field of the ob-              the purposes of subtyping to the region we denied access to
+ject, but to simplify our presentation we assume every heap           but for all practical purposes appears to be a distinct fresh
+allocated object contains an extra word to hold a forward-            region.
+ing pointer which is either NULL or a pointer to an object                To do this we must introduce a nonstandard and ad-hoc
+of the appropriate type in the to-space. Notice that we               form of subtyping on references. This allows for safe covari-
+have two different list types. The gc lst type describes the          ant references by using region variables to control access to
+garbage collector’s view of lists. From the garbage collec-           potentially unsafe pointer aliases. Given two types A and
+tor’s standpoint, lists are allocated in a from-space contain-        B where A is a subtype of B and a region ρ the type ref[ρ,
+ing forwarding pointers into objects in a to-space. It must           A] is a subtype of ref[ρ0 , B] (where ρ0 is a new “fake” re-
+be the case that that lists allocated in the to-space have for-       gion variable) provided that the rest of the program does
+warding pointers which are always set to NULL. The lst type           not access any values in region ρ. This rule is admittedly
+describes lists that the mutator operates on, and maintains           ad-hoc, but it is the only ad-hoc rule in our entire system.
+the invariant that the forwarding pointer is set to NULL. The         Our approach is based on the observation of Crary, Walker,
+fact that the forwarding pointer is a mutable field which the           4
+                                                                            A ref cell can be thought of as a one element array.
+
+
+
+
+                                                                  8
+prim objId : [α] α → int
+tycon tbl :: Rgn → Typ → Typ → Typ = ...
+fun newTbl[ρtbl , α, β](sz:int):tbl[ρtbl , α, β] = ...
+fun inTbl[ρtbl , α, β](t:tbl[ρtbl , α, β], key:α):bool = ...
+fun getTbl[ρtbl , α, β](t:tbl[ρtbl , α, β], key:α):β = ...
+fun addTbl[ρtbl , α, β](t:tbl[ρtbl , α, β], key:α, val:β):unit = ...
+
+type lst[ρ] = Nil | Cons(int, lst[ρ]) at ρ
+type cont[ρ] = Ret_rl
+type gc_cont[ρ] = Ret_itrev(cont[ρ], lst[ρ], lst[ρ]) at ρ
+
+fun itrev[ρalloc ](...):Ans = ...
+...
+and share_copy_lst[ρtbl , ρf rom , ρto ]
+  (t:tbl[ρtbl , lst[ρf rom ], lst[ρto ]],x:lst[ρf rom ]):lst[ρto ] =
+ case x of Nil ⇒ lst[ρto ].Nil
+ | Cons(hd, tl) ⇒
+     if inTbl[ρtbl , lst[ρf rom ], lst[ρto ]](x) then (* is forwarded? *)
+       getTbl[ρtbl , lst[ρf rom ], lst[ρto ]](x)
+       else let hd’ = hd in
+        let tl’ = share_copy_lst[ρtbl , ρf rom , ρto ](t,tl) in
+        let x’ = lst[ρto ].Cons(hd’,tl’)
+        in addTbl[ρtbl , lst[ρf rom ], lst[ρto ]](x,x’) ; (* set forwaded *)
+            x’
+...
+                               Figure 11: Preserving Sharing with a Hash-Table
+
+
+tycon ref :: Rgn → Typ → Typ
+type gc_lst[ρf rom , ρto ] = Nil
+ | Cons(ref[ρf rom ,fwd_ptr[ρto ]], int, gc_lst[ρf rom , ρto ]) at ρf rom
+and fwd_ptr[ρto ] = NULL | PTR(lst[ρto ])
+and lst[ρto ] = Nil
+ | Cons(ref[ρto , fwd_null], int, lst[ρto ]) at ρto
+and fwd_null = NULL
+fun itrev[ρalloc ](...):Ans = ...
+...
+and share_copy_lst[ρf rom , ρto ](x:gc_lst[ρf rom , ρto ]):lst[ρto ] =
+ case x of Nil ⇒ lst[ρto ].Nil
+   | Cons(f, hd, tl) ⇒
+     (case deref[ρf rom ](f) of NULL ⇒
+       let hd’ = hd in
+       let tl’ = share_copy_lst[ρf rom , ρto ] in
+       let l = lst[ρto ].Cons(mkref[ρto ](fwd_null.NULL), hd’ , tl’)
+       in f := l; l
+      PTR(l) ⇒ l)
+                                  Figure 12: Encoding Forwading Pointers
+
+
+
+                                                     9
+et al [9] that region variables act like “capabilities”. We use
+this observation to revoke all old references to the object and
+                                                                                                      Normalized Program Runtime
+allow access to the object only through references of the ob-                                        2.00
+ject’s supertype. See [32] which sketches the soundness of                                           1.75
+
+
+
+
+                                                                             Normalized CPU Cycles
+the approach for a simpler core calculus. It is important                                            1.50
+to note that we still must at run time check that ρ is not
+aliased by any other region variable, so that the new region                                         1.25
+                                                                                                                                                                                                        orig
+variable ρ0 refers to a unique region. This extra alias check                                        1.00
+                                                                                                                                                                                                        cps
+is need for this approach to be completely sound, but all our                                        0.75                                                                                               gc− fwd
+alias checks would be unnecessary in the system of Crary,
+                                                                                                     0.50                                                                                               gc− tbl
+Walker, et al.
+                                                                                                     0.25
+5   Preliminary Performance Evaluation                                                               0.00
+
+
+
+
+                                                                                                                                                                                    share− copy
+                                                                                                            itrev
+
+
+
+
+                                                                                                                                                                        quicksort
+                                                                                                                                                                 hsum
+
+
+
+                                                                                                                                                                                                  sum
+                                                                                                                    appel1
+                                                                                                                             inline
+                                                                                                                                      appel2
+                                                                                                                                               ackermann
+                                                                                                                                                           fib
+The approach we have outlined is asymptotically competi-
+tive with existing garbage collection algorithms. However we
+cannot neglect constant factors and other important prag-
+matic issues, if we wish to build a practical system. One is-
+sue is code size. Since we are generating a new copy function                                        Figure 13: Relative Runtime Performance
+for every unique type, code explosion is a serious concern.
+We can adapt the δ − main encoding technique [11] and
+other approaches to encourage sharing in our copy function             Compiler. We have modified the back end of the MLton [17]
+to mitigate the code explosion problem. In order to address            to accept source programs that include a safe garbage collec-
+this issue we intend to do a detailed study of the number              tor. The MLton compiler emits C code that is then processed
+of unique copy functions needed for real programs. If these            by the system C compiler to produce a runnable program.
+techniques are not sufficient we can adopt the techniques              MLton has a straightforward unsafe depth-first-search two-
+such as intensional type analysis [14] to avoid having a dis-          space precise copying collector. The compiler also stack-
+tinct copy function for every unique type. For our prelim-             allocates activation records.
+inary evaluation we will ignore the issues of code size and                For each source programs we collect data for the follow-
+just examine efficiency of the currently described system.             ing variants:
+                                                                       orig Original program passed directly to MLton
+Input programs. For comparison we have chosen several
+programs seen in the previous literature on region based               cps Program run through CPS transform and first-order
+memory management. They are as follows:                                    closure conversion, run with MLton’s unsafe collector
+itrev Iterative list reverse (n = 10,000)                              gc-fwd Same as cps using safe collector and forwarding
+                                                                           pointers which require an extra word of space for each
+appel1 Program designed to demonstrate issues of space
+                                                                           object
+    complexity (n = 1000) [27]
+                                                                       gc-tbl Same as cps using safe collector with hash table to
+inline Inline variant of appel1 (n = 1000) [27]                            preserve sharing
+appel2 Program designed to demonstrate issues of space                     To better understand the impact of CPS conversion, we
+    complexity (n = 1000) [27]                                         measure the runtime of programs using the unsafe collector
+ackermann Ackermann’s function evaluated (n = 3, m =                   before (orig) and after CPS conversion (cps). We finally
+    6) [27]                                                            measure the performance of two different safe collectors,
+                                                                       which differ only in their approach to sharing preservation;
+fib Recursive Fibonacci (n = 33)                                       one uses forwarding pointers (gc-fwd), the other a hash-
+                                                                       table (gc-tbl).
+hsum Sum the value in a heap allocated list (n = 1000) [27]                In a production system we would synthesize a safe collec-
+                                                                       tor after high-level optimizations, but because of the struc-
+quicksort Quicksort      randomly    generated    list   (n   =
+                                                                       ture of MLton it was more convenient to synthesize a collector
+    1000) [27]
+                                                                       before many high-level optimizations. However, this exper-
+share-copy Reverse shared list of list (n = 10,000)                    imental artifact demonstrates that compiler backends can
+                                                                       safely optimize our program after a garbage collector has
+sum Recursive sum of the first n integers (n = 1000) [27]              been synthesized without understanding any special seman-
+                                                                       tics. In this case there are two different optimizing com-
+    These programs are not a representative workload. How-             pilers: MLton, which is performing high-level optimizations
+ever, they are sufficient for a preliminary evaluation. It             such as inlining, record flattening, and unboxing; and the
+is important to note that our safe collector for appel1,               system C compiler (gcc).
+appel2, and inline uses asymptotically less space than a
+region-based approach. Our safe collector is also more ro-
+bust in that both appel1 and inline have similar space                 Effect of CPS Conversion. Figure 13 shows the total wall-
+characteristics which is not the case in the original Tofte-           clock run time for each program and variant normalized
+Talpin system.                                                         by the performance of the unoptimized CPS-converted pro-
+                                                                       gram. Immediately, one can see that the CPS conversion
+
+
+                                                                  10
+                                     Normalized Word Allocated                                                                                                                              Cycle Costs
+                                   2.25                                                                                                                                      200
+
+
+
+
+       Normalized Word Allocated
+                                   2.00                                                                                                                                      175
+                                   1.75
+                                                                                                                                                                             150
+                                   1.50
+
+
+
+
+                                                                                                                                                                CPU Cycles
+                                   1.25                                                                                                  orig                                125
+
+                                   1.00                                                                                                  cps                                 100                                    obj
+                                                                                                                                         gc− fwd                                                                    bytes
+                                   0.75                                                                                                                                      75
+                                                                                                                                         gc− tbl
+                                   0.50
+                                                                                                                                                                             50
+                                   0.25
+                                   0.00                                                                                                                                      25
+
+
+
+
+                                                                                                                     share− copy
+                                          itrev
+
+
+
+
+                                                                                                       quicksort
+                                                                                               hsum
+
+
+
+                                                                                                                                   sum
+                                                  appel1
+                                                           inline
+                                                                    appel2
+                                                                             ackermann
+                                                                                         fib
+                                                                                                                                                                               0
+
+
+
+
+                                                                                                                                                                                                          gc− tbl
+                                                                                                                                                                                   unsafe
+
+
+
+
+                                                                                                                                                                                                gc− fwd
+      Figure 14: Relative Number of Words Allocated                                                                                                            Figure 16: Per-word and per-object cycle costs
+
+
+                                   Normalized Words Collected                                                                                               Unfortunately, synthesizing a garbage collector before
+                                                                                                                                                        optimizing prevents certain space-saving optimizations, but
+                                   2.00
+                                                                                                                                                        this is simply an artifact of our current experimental setup.
+                                   1.75                                                                                                                 After we region-annotate our program, we make our alloca-
+        Normalized Words
+
+
+
+
+                                   1.50                                                                                                                 tion semantics explicit. MLton will not unbox objects which
+                                                                                                                                                        we have decided to box. This artifact most notably shows
+                                   1.25                                                                                                                 up in the increased allocation of share-copy.
+                                                                                                                                         orig
+                                   1.00
+                                                                                                                                         cps
+                                                                                                                                                            If we compare the performance of programs using our
+                                   0.75
+                                                                                                                                                        safe collector with the those using the standard unsafe col-
+                                                                                                                                         gc− fwd
+                                                                                                                                                        lector, we see that in some instances programs using our
+                                   0.50                                                                                                  gc− tbl
+                                                                                                                                                        safe collector seem to outperform the same programs us-
+                                   0.25                                                                                                                 ing an unsafe collector even when the unsafe version of the
+                                                                                                                                                        program is stack-allocating activation records. This naive
+                                   0.00
+                                                                                                                                                        comparison is misleading, because the various programs al-
+                                                                                                                   share− copy
+                                          itrev
+
+
+
+
+                                                                                                      quicksort
+                                                                                               hsum
+
+
+
+                                                                                                                                   sum
+                                                  appel1
+                                                           inline
+                                                                    appel2
+                                                                             ackermann
+                                                                                         fib
+
+
+
+
+                                                                                                                                                        locate different amounts of data at different times. Because
+                                                                                                                                                        each program’s allocation behavior is different, the number
+                                                                                                                                                        of words actually garbage-collected varies. Figure 15 shows
+                                                                                                                                                        the relative amount of data actually garbage-collected for
+                                                                                                                                                        each program.
+ Figure 15: Relative Number of Words Garbage Collected                                                                                                      This explains why in the case of itrev our safe collector,
+                                                                                                                                                        which uses a more costly hash table to preserve sharing,
+                                                                                                                                                        seems to outperform both the safe collector using forwarding
+can cause more than a factor of two performance degra-                                                                                                  pointers and the unsafe collector. Since each heap object is
+dation when compared to the original program, which is                                                                                                  smaller when we are using a hash table to preserve sharing,
+stack allocating activation records. We are using a sim-                                                                                                our collector will be invoked less frequently.7 In this case
+ple flat-closure representation; more advanced closure rep-                                                                                             the program using the safe collector with a hash table seems
+resentation techniques can significantly reduce the amount                                                                                              faster because it is just doing less work. We could perform an
+of allocation.[2, 3] Figure 14 shows that our CPS converted                                                                                             experiment where we control for this and force collections to
+programs are allocating significantly more heap data5 , which                                                                                           occur at precisely the same time for identical programs, but
+accounts for the performance difference. Also note that pro-                                                                                            this would obscure the fact that a garbage collection scheme
+grams using a safe collector with a hash table are allocating                                                                                           which may be less efficient when comparing performance in
+less data than programs using a safe collector with forward-                                                                                            terms of strict copying costs may in practice be more efficient
+ing pointers. This is because although our safe collectors are                                                                                          because of secondary effects, such as reducing the object size
+tagless, we are reserving an extra word to store a forwarding                                                                                           overheads for the mutator.
+pointer for each object. The unsafe collectors are paying a
+similar overhead for an extra tag word. The collector using
+                                                                                                                                                        Quantitative Measurements. With the caveat that raw
+a hash table is not incurring this extra space overhead for
+                                                                                                                                                        copying performance is not an accurate measure of the per-
+tagging or forwarding, but uses more auxiliary space during
+                                                                                                                                                        formance impact of a garbage collection scheme, we report
+garbage collection.6
+                                                                                                                                                        the raw copying performance of our collector, by assuming
+   5
+     Notice that some programs did not allocate any heap data origi-                                                                                       7
+                                                                                                                                                             In the case of share-copy, which is allocating more data, because
+nally.
+   6                                                                                                                                                    of our dynamic heap resizing policy it is being invoked at different
+     The extra auxiliary space need for garbage collection is not ac-
+                                                                                                                                                        times when there is less live data to be collected.
+counted for in the figure.
+
+
+
+
+                                                                                                                                                   11
+the following:                                                         the more sophisticated techniques of intensional type anal-
+                                                                       ysis, and outlines an approach for encoding a generational
+    gc time = c1 · objects collected + c2 · words collected            collector as well as presenting an alternative approach to
+                                                                       forwading pointers.
+This assumes that total garbage collection time is simply the              Garbage collectors are typically written in low-level un-
+sum of time spent collecting each object and that the time             safe languages such as C. Most garbage collector algorithms
+spent collecting each object is simply some constant factor            discuss details in terms of low-level bit and pointer manip-
+plus the cost collecting each word of the object. We have              ulation operations. Morrisett, Felleisen et al [19] present
+estimated the per-word and per-object costs by artificially            a high-level semantics for garbage collection algorithms,
+varying both the object size and number of objects collected           and prove the correctness of various well known algorithms.
+for our set of programs and then performing a least squares            However, in their semantics garbage collection is still viewed
+fit over the data. Figure 16 summarizes our results in terms           as an abstract operation that lies outside of the underly-
+of absolute machine cycles. We omit numbers for the orig               ing language being garbage collected. This approach allows
+case since it is using exactly the same unsafe collector as            them to discuss the purely algorithmic issues without reveal-
+cps. Since the unsafe collector is interpreting type tags at           ing the underlying implementation details. Our semantics is
+runtime it has a significantly higher per-object cost. How-            sufficiently detailed that one can use it as guide to directly
+ever, it is using a system-optimized memcpy which allows it            implement a reasonably efficient garbage collector on realis-
+to have a much smaller per-word cost. Our tagless scheme               tic hardware. It also has the property that we establish the
+allows us to avoid any tag-interpretation overhead. Our safe           safety of our garbage collection algorithm by simply relying
+collector is copying objects with a series of naive loads and          on type soundness.
+stores. For small objects, however, our safe collector us-                 Ideally we would like to have a spectrum of static and
+ing forwarding pointers is significantly more efficient than           dynamic memory management techniques so one can mix
+the unsafe collector. We must add a caveat that with such              techniques in a clean, efficient, and safe way. We would like
+small programs we are ignoring important caching effects in            to investigate in more detail the abstraction related issues we
+our analysis.                                                          have mentioned. Although our technique is type-preserving
+    Our experiments suggest that if we modify our frame-               it is still not abstraction-preserving. We believe research in
+work so that we can stack allocate return continuations, and           this direction may lead to more modular memory manage-
+if caching-related effects can be addressed our safe collector         ment techniques.
+should be competitive with traditional unsafe techniques.
+                                                                       References
+6   Conclusions and Future Work
+                                                                        [1] Alexander Aiken, Manuel Fähndrich, and Raph Levien.
+Although our approach as presented is not practical for                     Better static memory management: Improving region-
+general-purpose systems, we believe practical systems can                   based analysis of higher-order languages. In Proceed-
+be built by extending our current work. The most impor-                     ings of SIGPLAN’95 Conference on Programming Lan-
+tant insights are that a general-purpose collector can be built             guages Design and Implementation, volume 30 of ACM
+on top of a set of much simpler primitives, and that when                   SIGPLAN Notices, pages 174–185, La Jolla, CA, June
+standard type systems are too weak, we can rely on run-                     1995. ACM Press.
+time checking or simply add “the right lemma” and encode
+what amounts to a small proof sublanguage to establish im-              [2] Andrew W. Appel and Zhong Shao. Empirical and ana-
+portant preconditions needed for any ad-hoc reasoning that                  lytic study of stack versus heap cost for languages with
+does not fit into a standard framework.                                     closures. Journal of Functional Programming, 6(1):47–
+    At a high-level, garbage collection algorithms move ob-                 74, January 1996.
+jects from one abstract set to another. Particular garbage
+collection algorithms differ in how these abstract sets of ob-          [3] Andrew W. Appel and Zhong Shao. Efficent and safe-
+jects are implemented. In our type-preserving collector each                for-space closure conversion. ACM Transactions on
+abstract set of objects corresponds to a region. Our tech-                  Programming Languages and Systems, 22(1):129–161,
+nique is not dependent on any particular implementation of                  January 2000.
+the region primitives.                                                  [4] Henry G. Baker. Lively linear Lisp — ‘Look Ma, no
+    In the past region have been implemented as contiguous                  garbage!’. ACM SIGPLAN Notices, 27(9):89–98, Au-
+allocation arenas. If we implement regions as doubly-linked                 gust 1992.
+list of objects rather than contiguous allocation arenas, we
+can build a “fake copying” collector [33]. The “fake copying”           [5] Henry G. Baker. The Treadmill, real-time garbage col-
+scheme forms the basis for incremental techniques such as                   lection without motion sickness. ACM SIGPLAN No-
+Bakers’s Treadmill [5]. We maybe be able to use this obser-                 tices, 27(3):66–70, March 1992.
+vation as the basis for building safe incremental collectors.
+The mark bits used in mark-sweep and mark-compact col-                  [6] Henry G. Baker. The boyer benchmark meets linear
+lectors can also be seen as a simple set membership bit. We                 logic. Lisp Pointers, 6(4):3–10, October 1993.
+believe that with an appropriate implementation of the un-
+                                                                        [7] Anindya Banerjee, Nevin Heintze, and Jon G. Riecke.
+derlying region primitives, mark-sweep and mark-compact
+                                                                            Region analysis and the polymorphic lambda calculus.
+collection schemes could be implemented.
+                                                                            In Proceedings, Fourteenth Annual IEEE Symposium
+    We would like to investigate how to integrate purely
+                                                                            on Logic in Computer Science, pages 88–97, Trento,
+static memory management techniques [24, 31] with our sys-
+                                                                            Italy, 2–5 July 1999. IEEE Computer Society Press.
+tem. [18] takes our basic approach and extends it to use
+
+
+
+                                                                  12
+ [8] Hans-Juergen Boehm. Simple garbage-collector safety.           [21] George Necula. Proof-carrying code. In Conference
+     In Proceedings of SIGPLAN’96 Conference on Pro-                     Record of the Twenty-fourth Annual ACM Symposium
+     gramming Languages Design and Implementation,                       on Principles of Programming Languages, ACM SIG-
+     ACM SIGPLAN Notices, pages 89–98. ACM Press,                        PLAN Notices, pages 106–119. ACM Press, 1997.
+     1996.
+                                                                    [22] H. Schorr and W. Waite. An efficient machine inde-
+ [9] Karl Crary, David Walker, and Greg Morrisett. Typed                 pendent procedure for garbage collection in various list
+     memory management in a calculus of capabilities. In                 structures. Communications of the ACM, 10(8):501–
+     Conference Record of the Twenty-sixth Annual ACM                    506, August 1967.
+     Symposium on Principles of Programming Languages,
+     ACM SIGPLAN Notices, pages 262–275. ACM Press,                 [23] Jeffrey Mark Siskind. Flow-directed lightweight clo-
+     1999.                                                               sure conversion. Technical Report TR99–190R, NEC
+                                                                         Reseaarch Institute, Inc., December 1999. in prepara-
+[10] Karl Crary, Stephanie Weirich, and Greg Morrisett. In-              tion.
+     tensional polymorphism in type-erasure semantics. In
+     ICFP [15], pages 301–312.                                      [24] Frederick Smith, David Walker, and Greg Morrisett.
+                                                                         Alias types. In Gert Smolka, editor, Ninth European
+[11] Amer Diwan, J. Eliot B. Moss, and Richard L. Hud-                   Symposium on Programming, volume 1782 of Lecture
+     son. Compiler support for garbage collection in a stat-             Notes in Computer Science, pages 366–381, Berlin,
+     ically typed language. In Proceedings of SIGPLAN’92                 April 2000. Springer-Verlag.
+     Conference on Programming Languages Design and Im-
+     plementation, volume 27 of ACM SIGPLAN Notices,                [25] Jonathan Sobel and Daniel P. Friedman. Recycling con-
+     pages 273–282, San Francisco, CA, June 1992. ACM                    tinuations. In ICFP [15], pages 251–270.
+     Press.
+                                                                    [26] Mads Tofte, Lars Birkedal, Martin Elsman, Neils Hal-
+[12] David Gay and Alex Aiken. Memory management with                    lenberg, Tommy Højfeld Olesen, Peter Sestoft, and Pe-
+     explicit regions. In Proceedings of SIGPLAN’98 Con-                 ter Bertelsen. Programming with reigons in the ML
+     ference on Programming Languages Design and Imple-                  Kit (for version 3). Technical Report DIKU-TR-98/25,
+     mentation, ACM SIGPLAN Notices, pages 313–323,                      University of Copenhagen, December 1998.
+     Montreal, June 1998. ACM Press.
+                                                                    [27] Mads Tofte and Jean-Pierre Talpin. Implementation of
+[13] J. Gosling. Java intermediate bytecodes. ACM SIG-                   the typed call-by-value λ-calculus using a stack of re-
+     PLAN Notices, 30(3):111–118, March 1995.                            gions. In Conference Record of the Twenty-first Annual
+                                                                         ACM Symposium on Principles of Programming Lan-
+[14] Robert Harper and Greg Morrisett. Compiling poly-                   guages, ACM SIGPLAN Notices, pages 188–201. ACM
+     morphism using intensional type analysis. In Confer-                Press, January 1994.
+     ence Record of the Twenty-second Annual ACM Sympo-
+     sium on Principles of Programming Languages, ACM               [28] Andrew Tolmach and Dino P. Oliva.            From ML
+     SIGPLAN Notices, pages 130–141. ACM Press, Jan-                     to Ada: Strongly-typed language interoperability via
+     uary 1995.                                                          source translation. Journal of Functional Programming,
+                                                                         8(4):367–412, July 1998.
+[15] Proceedings of Second International Conference on
+     Functional Programming, Baltimore, MA, September               [29] G. Veillon. Transformations de programmes recursifs.
+     1998.                                                               R.A.I.R.O. Informatique, 10(9):7–20, September 1976.
+[16] Yasuhiko Minamide, Greg Morrisett, and Robert                  [30] Philip Wadler and Stephen Blott. How to make ad-
+     Harper. Typed closure conversion. In Conference                     hoc polymorphism less ad-hoc. In Conference Record
+     Record of the Twenty-third Annual ACM Symposium                     of the Sixteenth Annual ACM Symposium on Principles
+     on Principles of Programming Languages, ACM SIG-                    of Programming Languages, ACM SIGPLAN Notices,
+     PLAN Notices, pages 271–283. ACM Press, 1996.                       pages 60–76. ACM Press, January 1989.
+[17] MLton, a whole program optimizing compiler for Stan-           [31] David Walker and Greg Morrisett. Alias types for re-
+     dard ML. http://www.neci.nj.nec.com/PLS/MLton/.                     cursive data structures (extended version). Technical
+                                                                         Report TR2000-1787, Cornell University, March 2000.
+[18] Stefan Monnier, Bratin Saha, and Zhong Shao. Prin-
+     cipled scavenging. Technical Report Yale/DCS/1205,             [32] Daniel C. Wang and Andrew W. Appel.             Type-
+     Yale University, 2000.                                              preserving garbage collectors (extend version). Tech-
+[19] Greg Morrisett, Matthias Felleisen, and Robert Harper.              nical Report TR-624-00, Princeton University, 2000.
+     Abstract models of memory management. In Func-                 [33] Thomas Wang. The MM garbage collector for C++.
+     tional Programming and Computer Architecture, San                   Master’s thesis, California State Polytechnic Univer-
+     Diego, 1995.                                                        sity, October 1989.
+[20] Greg Morrisett, David Walker, Karl Crary, and Neal
+     Glew. From System F to typed assembly language.
+     In Conference Record of the Twenty-fifth Annual ACM
+     Symposium on Principles of Programming Languages,
+     ACM SIGPLAN Notices, pages 85–97. ACM Press,
+     1998.
+
+
+                                                               13
+

@@ -1,0 +1,712 @@
+     On Preserving Term Sharing in the Erlang Virtual Machine
+
+                                                  Nikolaos Papaspyrou 1                     Konstantinos Sagonas 2,1
+                           1
+                               School of Electrical and Computer Engineering, National Technical University of Athens, Greece
+                                           2
+                                             Department of Information Technology, Uppsala University, Sweden
+                                                         nickie@softlab.ntua.gr    kostis@it.uu.se
+
+
+
+
+Abstract                                                                                     correctly on Dialyzer’s regression test suite, Stavros was finally at
+In programming language implementations, one of the most im-                                 the point where he was about to make a bold step: add a spawn on
+portant design decisions concerns the underlying representation of                           a key line of the code and try out (some limited form of) parallel
+terms. In functional languages with immutable terms, the runtime                             analysis for the first time. Excitement was building up, both for
+system can choose to preserve sharing of subterms or destroy shar-                           Stavros and his advisor!
+ing and expand terms to their flattened representation during certain                            Unfortunately, the introduction of the spawn turned our excite-
+key operations. Both options have pros and cons. The implementa-                             ment into despair: on some tests the parallel version of the analysis
+tion of Erlang in the Erlang/OTP system from Ericsson has so far                             worked well while on some others it appeared to be running into
+opted for an implementation where sharing of subterms is not pre-                            what looked like an infinite loop (i.e., these tests were finishing in
+served when terms are copied (e.g., when sent from one process to                            a few seconds in the sequential version and were not finishing after
+another or when used as arguments in spawns).                                                many minutes in the parallel). Was there some error in some of the
+    In this paper we describe our experiences and argue through ex-                          1, 000+ lines that Stavros changed? Did the parallelization trigger
+amples why flattening terms during copying is not a good idea for                            a fixpoint computation bug that Dialyzer had all along but laid hid-
+a language like Erlang. More importantly, we propose a sharing-                              den in its sequential version? Were we unlucky to hit a concurrency
+preserving copying mechanism for Erlang/OTP and describe a pub-                              error in the SMP implementation of Erlang/OTP? We had no clue.
+licly available complete implementation of this mechanism. Perfor-                               We decided to debug this by checking whether the analysis in
+mance results show that, even in extreme cases where no subterms                             the sequential version of Dialyzer in vanilla Erlang/OTP R15B
+are shared, this implementation has a reasonable overhead which                              produced the same information as the one in the parallel ver-
+is negligible in practice. In cases where shared subterms do exist,                          sion or whether they differed. To determine this, we modified file
+perhaps accidentally, the performance savings can be substantial.                            lib/dialyzer/src/dialyzer typesig.erl by inserting a sin-
+                                                                                             gle io:format call to its code; the one shown below:
+Categories and Subject Descriptors D.3.2 [Programming Lan-
+guages]: Language Classifications—Concurrent, distributed and                                162   ...
+parallel languages; Applicative (functional) languages; D.3.3                                163   State2 = traverse_scc(SCC, DefSet, State1),
+[Programming Languages]: Language Constructs and Features—                                   164   io:format("State2 = ~p\n", [State2]),
+Dynamic storage management; D.3.4 [Programming Languages]:                                   165   State3 = state__finalize(State2),
+Processors—Run-time environments; D.1.3 [Software]: Concur-                                  166   ...
+rent Programming—Parallel programming; D.1.1 [Software]: Ap-
+plicative (functional) Programming                                                           We were expecting that this action would shed some light. Instead,
+General Terms Algorithms, Languages, Performance                                             it thickened the plot. The analysis with the print statement printed
+                                                                                             some states and then also went into what appeared to be an infinite
+Keywords Virtual machines, message passing, marshalling, Erlang                              loop. In contrast, the version with the io:format commented
+                                                                                             out was finishing more or less immediately. (This happened when
+1.     A motivating experience                                                               running Dialyzer on e.g. the erl scan module of the standard
+                                                                                             library or erl bif types. We stress again that this part of the story
+In February 2012, Stavros Aronis, a Ph.D. student of the second                              concerns the vanilla Dialyzer of Erlang/OTP R15B.)
+author of this paper, had just completed a large portion of a major                              At this point we had enough reasons to report our experiences to
+refactoring of the code base of the Dialyzer static analysis tool that                       Björn Gustavsson, a member of the Erlang/OTP team at Ericsson.
+was needed for its parallelization. The rewrite took about a month.                          His first reaction was to tell us to substitute the io:format call
+The changes consisted of a bit more than a thousand lines of code                            on line 164 with an erlang:display(State2) call. With this
+in total, scattered in several of Dialyzer’s files [1]. After testing                        change, which bypasses the io subsystem using a low-level routine,
+that the sequential version of the refactored code base still worked                         all the analysis states were printed more or less immediately. This
+                                                                                             action also made it clear that Dialyzer’s analysis was not really
+                                                                                             going into an infinite loop. Instead, what was happening is that the
+                                                                                             states were occasionally very big and the I/O server had serious
+Permission to make digital or hard copies of all or part of this work for personal or        trouble with them. Let us note at this point that the io module
+classroom use is granted without fee provided that copies are not made or distributed
+for profit or commercial advantage and that copies bear this notice and the full citation
+                                                                                             in Erlang/OTP R15B is implemented using a separate I/O server:
+on the first page. To copy otherwise, to republish, to post on servers or to redistribute    io:format/2 sends both its arguments to the process that controls
+to lists, requires prior specific permission and/or a fee.                                   this server so that the term to be printed gets formatted there. Since
+Erlang’12, September 14, 2012, Copenhagen, Denmark.                                          in Erlang/OTP the send operation is implemented by copying,
+Copyright c 2012 ACM 978-1-4503-1575-3/12/09. . . $10.00                                     its cost is proportional to the size of the term which is sent. In
+1617 ...                                                                   1617 ...
+1618 ArgV = ?mk_fun_var(ArgFun, [Dst]),                                    1618 ArgV = ?mk_fun_var(ArgFun, [Dst]),
+1619 DstFun = fun (Map) ->                                                 1619 Opaques = State#state.opaques,
+1620            ArgType = lookup_type(Arg, Map),                           1620 DstFun = fun (Map) ->
+1621            case t_is_none(t_inf(ArgType, Type)) of                    1621            ArgType = lookup_type(Arg, Map),
+1622              true ->                                                  1622            case t_is_none(t_inf(ArgType, Type)) of
+1623                case lists:member(ArgType, State#state.opaques) of     1623              true ->
+1624                  true ->                                              1624                case lists:member(ArgType, Opaques) of
+1625   % the State variable is not used anywhere else in the fun ...       1625                  true ->
+                                                                           1626 ...
+
+
+
+Figure 1. Change in the code of lib/dialyzer/src/dialyzer typesig.erl to avoid passing a term with shared subterms to a closure.
+
+
+fact, as we will soon see, in the current implementation its cost              One could try to argue that perhaps Erlang/OTP was never
+is proportional to the size of the flattened form of the term.             meant to be supporting io:format-based debugging in an effi-
+    However, this only explained one of the problems, namely why           cient and robust way. We would of course disagree with such an
+it was impossible to use io:format-based debugging to compare              argument, but arguing about I/O fails to attack the problem in its
+the intermediate states of the analyses in the sequential and parallel     root. The problem is actually deeper: We hold that a language in
+version. It did not explain at all why parallelization by adding a         which concurrency is based on message passing cannot come with
+spawn in some place also exploded in time.                                 an implementation of message passing that explodes when terms
+    The spawn mystery was solved when Björn send us the follow-           contain shared subterms. What the io:format part of the story
+ing mail:                                                                  shows is that, in Erlang/OTP, the send operation can become ex-
+                                                                           tremely slow if term sharing is involved. Moreover, even for very
+       It is not a bug of the run-time system, but the [State2] term
+                                                                           experienced programmers, it is unclear when term sharing occurs
+       contains shared subterms, making the flattened size huge.
+                                                                           and to which extent this happens.
+       I attach a patch that fixes the problem.
+                                                                               The spawn story corroborates our argument. After we realized
+The complete effect of Björn’s patch can be seen in Figure 1. The         that the State variables in that file contain terms with lots of shar-
+code on the left part of the figure is taken verbatim from Dialyzer’s      ing, the reason for experiencing the parallelization “infinite loop”
+code in R15B. The code on the right is after Björn’s rewrite. Note        also became clear. In Erlang, the spawn builtin creates a new pro-
+that the two code excerpts are semantically identical. Where they          cess which will start the execution of the function (closure) in the
+differ is that the original code passes the entire #state{} in the         spawn argument. For the function to execute, its arguments must
+environment of the closure, while the rewritten code passes only           be copied to the heap of the newly created process. In other words,
+the part of this record that the fun needs: in this case the term in its   the cost of process spawning is proportional to the size of the ar-
+opaques field.                                                             guments that spawn has to copy. In effect, what this means is that
+    One may wonder: “How big is this State record anyway?” We              Erlang/OTP implementation has opted to have as its basic paral-
+were wondering this too and performed the following experiment.            lelization primitive a language construct whose cost is proportional
+On a desktop with an i7-2600 CPU @ 3.40GHz we run the vanilla              to the size instead of the number of arguments the spawned function
+version of Dialyzer in Erlang/OTP R15B first with the io:format            has. So, there exists a possibility that parallelization of an otherwise
+call commented out:                                                        reasonable program may not only fail in achieving some speedup
+       $ time dialyzer --build_plt lib/stdlib/ebin/erl_scan.beam           but instead introduce an unbounded slowdown to a program!
+         Creating PLT /home/kostis/.dialyzer_plt ...                           By now, we hope that we have managed to convince our read-
+         ... MORE OUTPUT FROM DIALYZER ...                                 ers that the problems we describe are not only possible to occur
+       done (passed successfully)                                          but also important to properly address in the implementation of a
+                                                                           programming language like Erlang. For a number of years now,
+       real    0m3.553s                                                    the Erlang/OTP implementors at Ericsson have been aware of the
+       user    0m3.500s                                                    possibility of these problems, but they have prioritized them quite
+       sys     0m0.084s
+                                                                           low on their (long) TODO list, partly due to other priorities and
+and then we uncommented it:                                                partly due to the perceived high overhead that a sharing-preserving
+                                                                           copying implementation may incur to “typical” Erlang applications
+       $ time dialyzer --build_plt lib/stdlib/ebin/erl_scan.beam
+         Creating PLT /home/kostis/.dialyzer_plt ...
+                                                                           which presumably do not have enough sharing to make such an im-
+         ... LOTS OF PRINTOUTS ... THE LAST ONE IS:                        plementation worthwhile.
+                 [{c,var,4207,unknown}]}                                       In this paper, we propose a mechanism for a sharing-preserving
+       HUGE size (178528018324307)                                         copying algorithm of Erlang/OTP and describe in detail its publicly
+       Aborted                                                             available implementation (Section 4). We quantify its overhead
+                                                                           in extreme cases where no sharing is involved and in a variety
+       real    5386m22.363s                                                of benchmark programs and show that the implementation has a
+       user    5355m20.917s                                                reasonable overhead which is negligible in practice (Section 5).
+       sys     0m31.486s
+                                                                           In the next two sections we describe how term sharing is created
+In other words, adding a single call to io:format turns an Erlang          in Erlang/OTP (Section 2) and the tagging scheme that the virtual
+program which completes its execution normally in less than four           machine of Erlang/OTP currently uses (Section 3).
+seconds into a program that crashes Erlang/OTP after running for               But before we begin, let us complete our story. Since we wanted
+almost 90 hours! The slogan of the crash gives an indication of the        to include the parallel version of Dialyzer even in Erlang/OTP re-
+size of the message heap that the io subsystem tries to allocate for       leases that do not come with a sharing preserving copying imple-
+sending the State2 term in a message to the I/O process. Björn            mentation, such as the one we propose in this paper, we adopted the
+was right: flattening makes this term huge. (In contrast, the size of      rewrite shown in Figure 1. In fact, Dialyzer’s code contained more
+the term with shared subterms is quite small.)                             occurrences of this code pattern and these we also cleaned up.
+2.    Term sharing in Erlang/OTP                                          To see this in practice, consider the following function that creates
+Erlang/OTP’s erts_debug module for low-level debugging sup-               a list with a shared subterm and sends it to a child process.
+port, which is undocumented, provides two functions, size/1 and              show_send_destroys_sharing() ->
+flat_size/1, that return the size of a given term in actual heap               L1 = lists:seq(1, 10),
+words. The difference between the two is that the latter performs a            L2 = [L1, L1, L1, L1, L1],
+simple traversal of the term, treating it like a tree, while the former        show_sizes(L2),
+treats the term like a directed graph and counts shared subterms               Pid = spawn(fun () ->
+                                                                                             receive M -> show_sizes(M) end
+only once. Let us make the difference of the two functions clear
+                                                                                           end),
+with a simple example:                                                         Pid ! L2,
+     show_sizes(Term) ->                                                       ok.
+       Real = erts_debug:size(Term),                                      By calling the function, we notice that the real size of the list
+       Flat = erts_debug:flat_size(Term),
+       io:format("real = ~w, flat = ~w~n", [Real, Flat]).
+                                                                          increases when it is received as a message by the child process.
+                                                                             5> demo:show_send_destroys_sharing().
+This function shows both sizes (flat and real) of the term that is           real = 30, flat = 110
+passed as a parameter. If we try it on a simple list of four integers        real = 110, flat = 110
+we see that the two sizes are equal:                                         ok
+     1> L = [1, 2, 3, 4].                                                 Of course the original list has not been flattened. What happened
+     [1,2,3,4]                                                            here is that, when the list was sent as a message, the child process
+     2> demo:show_sizes(L).                                               received a flat copy of the list. Loss of sharing resulted from the
+     real = 8, flat = 8
+                                                                          copying algorithm that was used.
+     ok
+                                                                             The same happens when a new process is spawned. Consider
+The size is 8 because the list is stored in four cons cells and each      the following two functions:
+of them consists of two words (head and tail). On the other hand, if         show_spawn_destroys_sharing_in_arguments() ->
+we give to show_sizes a term that contains this list as a subterm              L1 = lists:seq(1, 10),
+multiple times, the two sizes are now different:                               L2 = [L1, L1, L1, L1, L1],
+                                                                               show_sizes(L2),
+     3> L3 = [L, L, L].                                                        spawn(?MODULE, show_sizes, [L2]),
+     [[1,2,3,4],[1,2,3,4],[1,2,3,4]]                                           ok.
+     4> demo:show_sizes(L3).
+     real = 14, flat = 30                                                    show_spawn_destroys_sharing_in_closure() ->
+     ok                                                                        L1 = lists:seq(1, 10),
+                                                                               L2 = [L1, L1, L1, L1, L1],
+Now, what we really have is three more cons cells, each containing             show_sizes(L2),
+a reference to L at its head, and therefore six more words. On the             spawn(fun () -> show_sizes(L2) end),
+other hand, if we treat this term like a tree, it is identical to the          ok.
+term [[1,2,3,4], [1,2,3,4], [1,2,3,4]] which has size 30
+(3 × 8 + 6, i.e., the three L’s and three more cons cells). Figure 2      Both functions print the size of L and then spawn a new process that
+shows how L really is (left) and how flat_size thinks it is (right).      prints the size again. They differ in that the fist function spawns
+                                                                          directly a call to show_sizes, passing it the list as an argument,
+                                                                          whereas the second spawns a function closure that refers to the list.
+                                                                          Their behaviour, however, is identical and reveals that a flat copy
+                                                                          of the list is again created:
+                                                                             6> demo:show_spawn_destroys_sharing_in_arguments().
+                                                                             real = 30, flat = 110
+                                                                             real = 110, flat = 110
+                                                                             ok
+                                                                             7> demo:show_spawn_destroys_sharing_in_closure().
+                                                                             real = 30, flat = 110
+                                                                             real = 110, flat = 110
+                                                                             ok
+
+                                                                              The documentation has warned us that, when terms are copied
+        Figure 2. List L3, with sharing (left) and flat (right).          from one process to another, sharing is not preserved. It has been
+                                                                          explained that this is so for reasons of efficiency. What happens,
+    The flat version of L in this example does not really exist; it       however, when we use the code in Figure 3 is not obvious, even to
+just corresponds to the way flat_size sees L. In some cases,              somebody who has carefully read the above warning. The function
+however, the implementation of Erlang explicitly flattens terms.          calls F for various different values of N, ranging from 10 to 30.
+The efficiency guide included in Erlang’s documentation warns us:         Each time, a list L is constructed, which contains a lot of shared
+                                                                          subterms; indeed, the real size of L is linear in N (exactly 4 × N
+     Loss of sharing                                                      words) whereas its flat size is exponential (2N+2 − 4 words). After
+     Shared sub-terms are not preserved when a term is sent to            constructing the list, function F calculates and prints its real size.
+     another process, passed as the initial process arguments             Then, in line 7 which we will discuss extensively, it prints the list
+     in the spawn call, or stored in an ETS table. That is an             itself; however, as the printing of terms is by nature a flattening
+     optimization. Most applications do not send messages with            process, the "~P" format is used with a depth parameter of 2 —
+     shared sub-terms.                                                    this means that only the upper two levels of (the flat version of) L
+1  show_printing_may_be_bad() ->
+                                                                          lated to process creation and message passing. The following func-
+ 2   F = fun (N) ->                                                       tion manifests a loss of sharing that is related to code generation
+ 3         T = now(),                                                     and the constant pool (again an intended optimization).
+ 4         L = mklist(N),                                                      show_optim_destroys_sharing() ->
+ 5         S = erts_debug:size(L),                                               L1 = lists:seq(1, 10),
+ 6         io:format("mklist(~w), size ~w, ", [N, S]),                           L2 = [L1, L1, L1, L1, L1],
+ 7         io:format("is ~P, ", [L, 2]),   %%% BAD !!!                           show_sizes(L2),
+ 8         D = timer:now_diff(now(), T),                                         L3 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+ 9         io:format("in ~.3f sec.~n", [D/1000000])                              L4 = [L3, L3, L3, L3, L3],
+10       end,                                                                    show_sizes(L4).
+11   lists:foreach(F, [10, 20, 22, 24, 26, 28, 30]).
+12                                                                        Lists L1 and L3 are obviously equal, and so are L2 and L4. But their
+13 mklist(0) -> 0;                                                        sizes reveal that L2 has shared subterms, whereas L4 is flat.
+14 mklist(M) -> X = mklist(M-1), [X, X].
+                                                                               10> demo:show_optim_destroys_sharing().
+Figure 3. A program that prints terms with many shared subterms.               real = 30, flat = 110
+                                                                               real = 110, flat = 110
+                                                                               ok
+will be printed. Also, F keeps track of the time spent in calculating     One may think, how big can a constant get? Usually not too big.
+and printing. Let us first execute the function without line 7.           But (now that we know about it) let’s try to compile the following
+     8> demo:show_printing_may_be_bad().                                  function:
+     mklist(10), size 40, in 0.000 sec.
+                                                                               show_compiler_crashes() ->
+     mklist(20), size 80, in 0.000 sec.
+                                                                                 L0 = [0],
+     mklist(22), size 88, in 0.000 sec.
+                                                                                 L1 = [L0, L0, L0, L0, L0, L0, L0, L0, L0, L0],
+     mklist(24), size 96, in 0.000 sec.
+                                                                                 L2 = [L1, L1, L1, L1, L1, L1, L1, L1, L1, L1],
+     mklist(26), size 104, in 0.000 sec.
+                                                                                 L3 = [L2, L2, L2, L2, L2, L2, L2, L2, L2, L2],
+     mklist(28), size 112, in 0.001 sec.
+                                                                                 L4 = [L3, L3, L3, L3, L3, L3, L3, L3, L3, L3],
+     mklist(30), size 120, in 0.001 sec.
+                                                                                 L5 = [L4, L4, L4, L4, L4, L4, L4, L4, L4, L4],
+     ok
+                                                                                 L6 = [L5, L5, L5, L5, L5, L5, L5, L5, L5, L5],
+Nothing extraordinary here. But when we add line 7:                              L7 = [L6, L6, L6, L6, L6, L6, L6, L6, L6, L6],
+                                                                                 L8 = [L7, L7, L7, L7, L7, L7, L7, L7, L7, L7],
+     9> demo:show_printing_may_be_bad().                                         L9 = [L8, L8, L8, L8, L8, L8, L8, L8, L8, L8],
+     mklist(10), size 40, is [[...]|...], in 0.000 sec.                          L = [L9, L9, L9, L9, L9, L9, L9, L9, L9, L9],
+     mklist(20), size 80, is [[...]|...], in 0.084 sec.                          L.
+     mklist(22), size 88, is [[...]|...], in 0.292 sec.
+     mklist(24), size 96, is [[...]|...], in 1.165 sec.                   After a bit more of 45 minutes of struggling, the compiler tries to
+     mklist(26), size 104,                                                allocate 3.7 GB of memory and gives up:
+     Crash dump was written to: erl_crash.dump
+                                                                               $ erlc demo.erl
+     eheap_alloc: Cannot allocate 1781763260 bytes of
+                                                                               Crash dump was written to: erl_crash.dump
+          memory (of type "heap").
+                                                                               eheap_alloc: Cannot allocate 3716993744 bytes of
+     Abort
+                                                                                    memory (of type "heap_frag").
+The first thing we notice is that it takes a significant amount of time        Abort
+to print the eleven characters (the dots and brackets) that represent       We quote again from the efficiency guide included in the docu-
+the first two levels of L. Furthermore, this amount of time seems to      mentation of Erlang/OTP R15B01:
+increase exponentially with N. On top of everything, when N = 26,
+after thinking for a few seconds, the virtual machine tries to allocate        In a future release of Erlang/OTP, we might implement a
+1.7 GB of memory and dies in the process.                                      way to (optionally) preserve sharing. We have no plans to
+    The problem is caused by the same loss of sharing that we wit-             make preserving of sharing the default behaviour, since that
+nessed before; it is however not as obvious, unless one understands            would penalize the vast majority of Erlang applications.
+the way in which I/O works. In Erlang/OTP, all I/O is performed           Partly doubting the last part of this statement and, more impor-
+by communicating with I/O servers, which are processes handling           tantly, not being very happy with the current implementation, in the
+I/O requests. When io:format is invoked, it sends a message to            rest of the paper we propose a sharing-preserving copying mecha-
+the I/O server process with what needs to be printed and the server       nism for Erlang/OTP, which has been fully implemented and is pub-
+takes care of the rest. Although only the first two levels of L need to   licly available from git@github.com:nickie/otp.git (branch
+be printed, the whole of L is included in the message and, of course,     preserve-sharing). We also investigate the runtime overhead
+message passing makes flat copies. When trying to print the first         it imposes and how much it really penalizes the vast majority of
+few elements of a data structure that really occupies 4 × 26 = 104        Erlang applications.
+bytes of memory, the virtual machine tries to build a flat copy of
+this structure whose size would be 226+2 − 4 words, or 1.07 GB in
+a 32 bit machine (the 1.7 GB mentioned in the post-mortem mes-            3.    Erlang/OTP’s tagging scheme
+sage is the smallest quantum of heap space that could fit such a          This section describes how terms are represented in Erlang/OTP’s
+structure, according to the heap-resizing algorithm that is used).        run-time system (ERTS). In this description, we only go to as
+    So, it is no news that the implementation of Erlang/OTP does          much detail as necessary for making the paper self-contained. A
+not try to preserve sharing when copying terms to other processes.        detailed description of the staged tagging scheme that is used by
+Unfortunately, this indirectly affects I/O too. But it can be argued      ERTS, although a bit outdated, is given in a technical report by
+that the preservation of sharing in general is not a high priority for    Pettersson [9], who also provides a brief rationale and shows the
+the implementation of Erlang/OTP; loss of sharing is not only re-         historical evolution of the tagging scheme.
+                                                                                Notice that the primary tag of an Erlang term cannot be 00; this tag
+                                                                                is only used in the header word of boxed objects.2 Notice also that
+                                                                                there is a special header word, called THE_NON_VALUE, which is
+                                                                                not used as a header in boxed objects and has one more interesting
+                                                                                property: it does not represent a legal pointer to a memory location.
+                                                                                    The representation of boxed objects is probably the most com-
+                                                                                plicated part of term representation in Erlang/OTP. The next four
+                                                                                least significant bits, after the primary tag of 00, form a secondary
+                                                                                tag in the header word which reveals the nature of the boxed ob-
+                                                                                ject. The remaining bits are used to represent the boxed object’s
+                                                                                size,3 which is a natural number n. The secondary tag is used in the
+                                                                                following way:
+                                                                                 • If the secondary tag is 0000, the object is a tuple of size n. Its
+                                                                                      elements are Erlang terms and are stored in n words, following
+                                                                                      the header.
+(*) The representation of binaries is more complicated and not accurately        • If the secondary tag is 0101, the object is a function closure.
+   depicted in “Anything else”.                                                       The next n words contain information about the function to
+                                                                                      be called (e.g., the address of its code in memory). They also
+           Figure 4. The representation of Erlang terms.                              contain one word that represents the number m of free variables
+                                                                                      used by the function closure. The next m + 1 words contain: in
+                                                                                      the first word an Erlang term that is the process identifier of
+                                                                                      the process that created the function closure, and in the next
+   An Erlang term is represented by ERTS as a word.1 The two                          m words Erlang terms that contain the values of the m free
+least significant bits of this word are the term’s primary tag. They                  variables of the closure.
+are used in the following way (see Figure 4):                                    • The other values of the secondary tag correspond to boxed
+                                                                                      objects that do not contain Erlang subterms in them. In most
+ • If the primary tag is 11, the term is an immediate value. The                      cases (a notable exception is binaries, whose representation is
+    remaining bits of the term provide the value itself, using a                      quite complicated) the size of the boxed object is n + 1.
+    secondary tag (and possibly a tertiary one). The most common
+    immediate values are:
+                                                                                4.     Copying and term sharing
+    − small integer numbers,
+                                                                                When copying a term, Erlang/OTP traverses the term twice. Dur-
+    − atoms,                                                                    ing the first traversal, the flat size of the term is calculated (func-
+    − process identifiers,                                                      tion size_object in erts/emulator/beam/copy.c). Then, the
+    − port identifiers, and                                                     space necessary for holding the copy is allocated (e.g., on the heap
+                                                                                of the recipient process, on the heap of a newly spawned process or
+    − the empty list [].                                                        in a temporary message buffer). Finally, a second traversal creates a
+ • If the primary tag is 01, the term is a cons cell (a list element).          flat copy of the term in the allocated space (function copy_struct
+    The remaining bits of the term (after clearing the primary tag)             in erts/emulator/beam/copy.c).4
+    provide a pointer to the memory location where the cons cell                    In this section we will show how to create a sharing-preserving
+    is stored. The size of the cons cell is two words, in which two             copy of a term using again two traversals, in the same spirit —
+    terms are stored: the head and the tail of the list. Notice that            to be precise, using two traversals that visit each shared subterm
+    the tail need not be a list: Erlang supports improper lists, e.g.,          only once, in contrast to flat traversals. In our implementation, the
+    [1|2] makes a cons cell that contains 1 and 2 in its two words.             first one is implemented by function copy_shared_calculate
+                                                                                and the second by function copy_shared_perform.
+ • If the primary tag is 10, the term is a boxed object. The remain-
+    ing bits of the term (after clearing the primary tag) provide a             4.1     Design issues
+    pointer to the memory location where the boxed object is stored.
+    The contents of this memory depend on what the boxed object                 For creating a sharing-preserving copy, we need to know which
+    really is but the first word always contains the object’s header.           subterms are shared. This can be accomplished by keeping track of
+    Boxed objects are used for representing the following:                      visited subterms, when traversing, and using “forwarding pointers”
+                                                                                instead of copying anew when a subterm is revisited. The idea is
+    − tuples,                                                                   obviously not new: copying garbage collectors work in a similar
+    − big integer numbers and floating-point numbers,
+                                                                                2 Strictly speaking, a primary tag of 00 has some more uses in words that
+    − binaries,
+                                                                                are not Erlang terms (e.g., various pointers in stack frames) and is also used
+    − external process identifiers, ports and references, and                   during garbage collection.
+                                                                                3 The Erlang/OTP code calls arity what we prefer to call size here.
+    − function closures.
+                                                                                4 In principle, one traversal suffices for creating a flat copy of a term.
+                                                                                However, such an implementation would have to allocate the necessary
+1 This is not entirely accurate. The so called “halfword” virtual machine       space incrementally, during the traversal, checking all the time whether
+uses only half a word (32 bits) for term representation in 64 bit computer      there is enough space. Whenever space does not suffice, the implementation
+architectures, to provide faster execution [6]. However, this is a technical    needs to ensure that the garbage collector never sees partially copied terms.
+issue which does not affect the results we present in this paper, although it   The Erlang/OTP implementors have opted for the simpler (and arguably
+complicates the implementation slightly.                                        more efficient) strategy that uses two traversals.
+ way [3], as well as the implementations of marshalling/serialization
+ routines for data structures [2, 4, 5, 7, 8, 10, 11].
+     During traversal, two pieces of information must be kept for
+ each subterm: (a) whether the subterm has been visited or not, and
+ (b) the forwarding pointer that will be used for avoiding multiple
+ copies. A major design issue in the copying algorithm is where this
+ information will be stored. One option is to store it in a separate
+ lookup table, e.g., a hash map. This option unfortunately requires               Figure 5. State transition diagram for heap objects.
+ extra memory proportional to the size of the original term and
+ imposes a (probably non-negligible) run-time overhead.
+     Another option is to store (parts of) the information inside          are really shared, not to store forwarding pointers for every copied
+ the subterms, if term representation permits; this is what copying        subterm.
+ garbage collectors usually do. By storing information inside the             At any given time during the two traversals, each heap object
+ subterms when copying, however, we are altering the original term         (cons cell or boxed object) can be in one of four different states at
+ and this causes two problems:                                             any given time:
+ 1. We obviously have to restore the term, after the copying takes          • original: the first traversal has not yet visited the object for the
+    place, and therefore a second traversal is unavoidable. (Copying          first time;
+    garbage collectors do not have this problem, as the original term       • visited: the first traversal has visited the object exactly once;
+    is discarded, after being copied.)
+                                                                            • shared, unprocessed: the first traversal has visited the object at
+ 2. We have to make sure that no part of the original term will
+                                                                              least twice but the second traversal has not yet visited the object;
+    be accessed during the time that we copy it (e.g., by another
+    process running simultaneously or by the garbage collector).            • shared, processed: the first traversal has visited the object at
+                                                                              least twice and the second traversal at least once.
+    We can easily deal with the first problem, as we will be travers-
+ ing the term twice anyway. During the first traversal, we count the       The state of a heap object can change during the copying according
+ term’s size and at the same time we flag subterms as visited and          to the transition diagram shown in Figure 5. Each transition is
+ store sharing information in them. During the second traversal, we        labeled by the traversal during which it may occur. Between the
+ copy the term and at the same time restore the original contents.         two traversals, all objects corresponding to local subterms will be
+    The second problem is much harder to deal with in a highly             either visited or shared and unprocessed. After the second traversal,
+ concurrent language like Erlang, at least in a general way. Let           all objects will have been restored to the original state.
+ us identify a set of facts and assumptions that currently hold for            For each local object, we need to distinguish between these
+ Erlang/OTP, which are important for the validity of our approach.         four states and we would be happy to store these (two bits of)
+ Let P be the process that copies the term t, e.g., the one sending t      information inside the object itself; if we achieve this, then only
+ as message to another process.                                            the forwarding pointers of shared and processed objects will have
+                                                                           to be stored in the sharing table, during the second traversal. We
+A1. All tagged pointers contained in t and all of its subterms will        will refer to this squeezing of two bits of information inside a heap
+    point either to objects in P ’s heap, or to objects outside P ’s       object as “mangling”.
+    heap that are globally accessible and do not need to be copied,            Mangling boxed objects is relatively easy, as the object header
+    e.g., constants in the module’s constant pool.                         is bound to have a primary tag of 00, in the original state. We can
+A2. The heap of process P cannot be accessed by any other process,         use the other three combinations of the the primary tag’s two bits
+    running concurrently.                                                  to denote the other three states, as shown in Figure 6. For visited
+                                                                           objects, the remaining part of the header will be left unchanged.
+A3. Copying takes place atomically per scheduler, i.e., when P             However, when a shared object is found, we can allocate a new
+    starts copying a term t it cannot be stopped before the copying        entry for it in the sharing table and replace the remaining contents
+    finishes. Also, during the copying, the heap of P cannot be            of the header with a pointer to this entry. Of course, we must store
+    garbage collected.                                                     the original contents of the header in the entry itself, so as to be
+ Based on these assumptions, it is possible to devise a copying            able to restore it later.
+ algorithm that only alters subterms located in P ’s heap (we will call        The situation is much more complicated for cons cells, which
+ these subterms and the objects that they point to “local”) and avoids     are simply too small for easily squeezing in them the extra two
+ copying subterms that are outside of it — for all such non-local          bits of information. We only need to be able to distinguish between
+ subterms, only pointers are copied. In this way, a better sharing         original, visited and shared; once a cons cell becomes shared, we
+ of subterms is achieved: constants can be shared between different        can allocate an entry in the sharing table and then we can have
+ copied terms.                                                             all the space we need. With a first look, there is no room for
+                                                                           this information. Looking closer, however, we see that neither of
+                                                                           the two terms in the cons cell (the head or the tail) can have a
+ 4.2   Term mangling                                                       primary tag of 00. This observation gives us the mangling scheme
+ After making sure that altering the original term cannot do harm to       in Figure 6. Cons cells whose tail is a list or an immediate value
+ program execution, we are faced with the problem of how exactly to        should be the most common (the cells of all proper lists are like
+ alter the original term, in order to incorporate sharing information.     this). We can encode the visited state for such cells by replacing
+ It is clear that, given Erlang/OTP’s representation of terms, it is not   the primary tag of the CAR or that of the CDR with 00, without
+ possible to find room for storing forwarding pointers inside heap         losing information. This leaves us with only one option for visited
+ objects and then to be able to restore their original contents. We        cells with a boxed tail: to replace the primary tags of both the
+ will instead have to store forwarding pointers in an external lookup      CAR and the CDR with 00. In this way, we lose two bits of
+ table (we will call it the sharing table) but, for efficiency reasons,    information: when we restore a visited cell, we won’t know the
+ we would like to use space in that table only for subterms that           original primary tag of the CAR. We must again store these two bits
+Boxed objects                                                                  Algorithm 1. Size calculation and mangling.
+                                              shared          shared           Input: A term t
+     original           visited
+                                            unprocessed      processed         Output: The real size (in words) of t, contained in variable size
+     header             header                header          header           Output: The bit store B
+      x | 00             x | 01                e | 10          e | 11          Output: The sharing table T
+                                                                                 B := an empty bit store
+Cons cells                                                                       T := an empty sharing table
+                                             shared          shared              Q := an empty queue of terms
+     original           visited                                                  size := 0
+                                           unprocessed      processed
+                                                                                 obj := t
+ CAR       CDR       CAR        CDR        CAR CDR         CAR CDR
+ x | 01    y | 01    x | 01     y | 00                                           loop
+ x | 11    y | 01    x | 11     y | 00                                              switch (primary tag of obj )
+ x | 10    y | 01    x | 10     y | 00                                              case 01: {cons cell}
+ x | 01    y | 11    x | 00     y | 01                                                if the pointer of obj is local then
+ x | 11    y | 11    x | 00     y | 11     e | 00   NONV   e | 01    NONV                 if the object is visited then
+ x | 10    y | 11    x | 00     y | 10                                                        add an entry e for it in T
+ x | 01    y | 10    x | 00*    y | 00                                                        make the object shared and unprocessed (Fig. 6)
+ x | 11    y | 10    x | 00*    y | 00                                                    else if the object is original then
+                                                                                              make the object visited: may add to B (Fig. 6)
+ x | 10    y | 10    x | 00*    y | 00
+                                                                                              size := size + 2
+                                                                                              add the head of the list to Q
+Entries in the sharing table                                                                  obj := the tail of the list
+                                                    forwarding      reverse                   continue {with the next iteration of the loop}
+object kind             first            second
+                                                      pointer       pointer               end if
+cons cells             x | Tx            y | Ty        ptr?           ptr             end if
+boxed objects          x | Tx            NONV          ptr?           ptr           case 10: {boxed object}
+                                                                                      if the pointer of obj is local then
+Memorandum                                                                                if the object is visited then
+Primary tags in original objects:                                                             add an entry e for it in T
+       00 (header), 01 (cons cell), 10 (boxed object), 11 (immediate value).                  make the object shared and unprocessed (Fig. 6)
+NONV The special THE_NON_VALUE term, tagged with 00.                                      else if the object is original then
+*    The primary tag of the CAR is placed in the bit store data structure.                    make the object visited (Fig. 6)
+e    The corresponding entry in the shared subterms table.                                    n := the size of the object stored in the header
+                                                                                              size := size + 1 + n
+                Figure 6. Mangling of heap objects.                                           switch (secondary tag of the header)
+                                                                                              case 0000: {tuple}
+                                                                                                 add the n elements of the tuple to Q
+of information externally. However, we do not really need a table                             case 0101: {function closure}
+for this purpose; a stored sequence of bits is just enough as long as                            m := the number of free variables
+we make sure that, during the second traversal, the order in which                               size := size + 1 + m
+we visit subterms is the same as in the first traversal. We call this                            add the process creator of the closure to Q
+sequence of bits the “bit store” and we notice that its size should                              add the m free variables of the closure to Q
+normally be very small: just two bits for each subterm that happens                           end switch
+to be a list with a boxed tail, e.g., something like [1|{ok,2}] or                        end if
+[3|<<4>>] in Erlang syntax.                                                           end if
+    Using the bit store, we are now able to distinguish between
+original and visited cons cells. To encode the shared ones, we can                  end switch
+use the special term THE_NON_VALUE in the CDR, as we know it                       if Q is empty then
+cannot appear there in any other way, mangled or not. (Remember                       return
+that this term is tagged with 00 and does not correspond to a valid                else
+pointer.) A shared cell corresponds to an entry in the sharing table;                 remove a term from Q and store it in obj
+we can store a pointer to this entry in the CAR and use its primary                end if
+tag for encoding if it has been processed or not. This gives us the              end loop
+complete picture for mangling cons cells.
+    For each entry in the sharing table, four words are necessary.
+The first two hold the information that we had to erase in the
+original object (both the CAR and the CDR in the case of cons                  4.3   The copying algorithm
+cells). The second word will be THE_NON_VALUE if and only if the               Algorithms 1 and 2 describe the two traversals that implement
+entry corresponds to a boxed object. The third word will contain               the copying of a term, preserving the sharing of subterms. Algo-
+the forwarding pointer, once the shared object is processed. The               rithm 1 corresponds to function copy_shared_calculate in our
+fourth word will contain a reverse pointer to the original shared              implementation. It is responsible for efficiently calculating the real
+heap object; it will be required for restoring the original state of           size of a term and for identifying the shared subterms; in the pro-
+shared objects.                                                                cess, it mangles the term. Algorithm 2 corresponds to function
+copy_shared_perform in our implementation. It is responsible                                                    Without With Overhead
+for creating the actual copy and, at the same time, for unmangling       Benchmark                Iter × Size
+                                                                                                                sharing sharing (%)
+the original term. Notice that the two algorithms, as presented here,
+do not handle the case of binaries, as this would make the presen-       mklist(25)            1 × 134M            4.146     6.457    55.76
+tation much longer and more complicated; our implementation, of          mktuple(25)           1 × 101M            2.742     3.840    40.02
+course, supports the copying of binaries.                                mkfunny(47)           1 × 101M            2.754     3.896    41.44
+    The two algorithms communicate by means of the bit store B           mkimfunny1(52)        1 × 130M            4.421     7.610    72.12
+and the sharing table T . The bit store is created by Algorithm 1,       mkimfunny2(32)        1 × 109M            3.204     4.436    38.42
+which fills it with the missing two bits of information for all sub-     mkimfunny3(23)        1 × 112M            3.976     5.963    49.97
+terms that are improper lists with a boxed tail, as explained in the     mkimfunny4(60M)       1 × 120M            2.412     2.974    23.31
+previous section. It is then used by Algorithm 2, which reads the
+missing bits in order to restore the original term. The sharing ta-      mkimfunny5(72)        1 × 120M            4.472     6.103    36.47
+ble is created by Algorithm 1, which stores there information that       mkcls(53)             1 × 131M            4.790     7.386    54.21
+has been removed from the term (CAR and CDR for cons cells,              42                     10M × 0            3.470     2.649   −23.66
+the header for boxed objects) and also the reverse pointer. It is then   []                     10M × 0            3.866     2.674   −30.82
+used by Algorithm 2, which stores and uses the forwarding pointer        ok                     10M × 0            4.142     2.600   −37.21
+for each shared subterm and, before finishing, restores the shared
+subterms to their original state.                                        [42]                   10M × 2            3.323     2.894   −12.90
+                                                                         {42}                   10M × 2            3.376     2.849   −15.62
+    Both algorithms use a queue of terms Q to implement a breadth-
+                                                                         <<>>                   10M × 2            3.300     2.830   −14.24
+first traversal of the original term. (Lists are treated as a special
+case for reasons of efficiency; as a result, the tail of an improper     <<42>>                 10M × 3            3.415     2.850   −16.54
+list is visited before the list’s elements.) The maximum size of Q is    <<17, 42>>             10M × 3            3.414     2.816   −17.53
+proportional to the height of the term to be copied; in the worst case   list:seq(1, 20)       10M × 40            5.736     7.775    35.57
+this will be equal to the size of the term, however, in most cases it    mklist(5)             5M × 124            6.755     9.147    35.41
+will be much smaller. In our implementation, the memory allocated
+                                                                         mktuple(5)             5M × 93            7.163     8.567    19.60
+for the Q of Algorithm 1 is then reused for the Q of Algorithm 2
+(which requires exactly the same size).                                  mkcls(3)            2.5M × 220            6.685     8.230    23.11
+                                                                         list:seq(1, 250)      1M × 500            2.964     5.036    69.91
+   There are some non-trivial issues in Algorithm 2 that are worth
+explaining. The variable obj contains the current subterm of the         mklist(8)         0.5M × 1020             4.691     6.617    41.06
+original term that is being processed. On the other hand, the vari-      mktuple(8)          0.5M × 765            4.764     6.045    26.88
+able addr contains the address of the term variable where the copy       mkcls(6)         0.25M × 1640             4.493     6.465    43.88
+of obj has to be placed. Initially, obj is equal to the term t which
+must be copied and addr points to a term variable t0 which will                 Figure 7. The results of the “stress test” benchmarks.
+hold the final result.
+    As the outer loop iterates, heap objects (i.e., cons cells and       5.    Performance evaluation
+boxed objects) are copied to the preallocated memory space that
+                                                                         It is obviously very easy to come up with benchmarks showing that
+is pointed to by hp and the pointer hp advances. The copies of
+                                                                         an implementation which preserves the sharing of subterms when
+these objects are placed in the terms pointed to by addr ; it is
+                                                                         copying is arbitrarily faster than one that does not. The motivating
+therefore necessary each time to find the next target of addr .
+                                                                         examples of the first sections are proof enough. In this section, we
+To accomplish this, we use variables scan and remaining and a
+                                                                         intend to study the performance of “average” Erlang applications
+special value HOLE that does not correspond to a valid Erlang term
+                                                                         which are not expected to exchange messages with a lot of sharing
+(in our implementation, we are using a NULL pointer tagged as a list
+                                                                         very often. We classify our benchmarks in two categories:
+with 01). Initially, scan = hp and remaining = 0. The algorithm
+maintains the following invariants:                                       • “Stress tests” for the copying algorithm: a set of simple pro-
+                                                                              grams that create Erlang terms of various sizes that do not share
+1. it is always scan ≤ hp;                                                    any subterms and copy them around.
+2. scan + remaining is either equal to hp or points to the start of       • “Shootout benchmarks”, that come from “The Computer Lan-
+   a heap object;                                                             guage Benchmarks Game”.5 These are programs created to
+                                                                              compare performance across a variety of programming lan-
+3. addr points either to the result term (initially) or to a term that
+                                                                              guages and implementations.
+   contains a HOLE and is part of a heap object located before scan;
+4. the heap objects that are located in addresses before scan do            Figures 7 and 8 summarize the results of executing the bench-
+   not contain HOLE terms, with the only possible exception of the       mark programs in the working “master” branch of vanilla Er-
+   term pointed to by addr ; and                                         lang/OTP (to become R16B), as well as in our version (derived
+                                                                         from the same branch) that implements the sharing-preserving
+5. the heap objects that are located in addresses between scan and       copying of terms. The experiments were performed on a machine
+   hp contain exactly as many HOLE terms as the size of Q.               with four Intel Xeon E7340 CPUs (2.40 GHz), having a total
+                                                                         of 16 cores and 16 GB of RAM, running Linux 2.6.32-5-amd64
+    During the copying, visited objects are unmangled. Shared ob-        and GCC 4.4.5. (Similar results, not reported here, were obtained
+jects are unmangled too when they are first processed, only this         by running the same benchmarks on a quad-core 2.5GHz Intel
+unmangling takes place inside the entry of T that corresponds to         (Q8300), with 4GB of RAM and 2x2MB of L2 cache, running
+them; the reason is that shared objects must continue to be distin-      a Linux 2.6.26-2-686 kernel.) All times are in seconds and were
+guishable from unshared ones. The final loop finalizes the unman-
+gling of shared terms by restoring their original contents.              5 Available from http://shootout.alioth.debian.org/.
+Algorithm 2. Copying and unmangling.
+Input: A term t                                                                     store HOLE to the process creator of hp
+Input: The bit store B                                                              for i := 1 to m do
+Input: The sharing table T                                                             add the i-th free variable to Q
+Input: A pointer hp to the memory where t must be copied                               store HOLE to the i-th free variable of hp
+Output: A term t0 that is a copy of t                                               end for
+                                                                                    hp := hp + 2 + n + m
+  Q := an empty queue of terms
+  obj := t                                                                       default: {anything else}
+  addr := the address of the result term t0                                         copy n words to their place in hp
+  scan := hp                                                                        hp := hp + 1 + n
+  remaining := 0                                                                 end switch
+                                                                              end if
+  loop {the actual copying}                                                else
+     switch (primary tag of obj )                                             the term pointed to by addr := obj
+     case 01: {cons cell}                                                  end if
+       if the pointer of obj is local then                               case 11: {immediate value}
+           if the object is shared and processed then                      the term pointed to by addr := obj
+               fwd := the forwarding pointer from the entry in T
+               the term pointed to by addr := fwd | 01                   end switch
+           else                                                          if Q is empty then
+               if the object is shared and unprocessed then                 break {exit the copying loop}
+                   find the head and tail of the list from T             else
+                   store hp as the forwarding pointer in T                  remove a term from Q and store it in obj
+               end if                                                       loop {find the next addr }
+               make the object (or its copy in T ) original:                   if remaining = 0 then
+                  may use B (Fig. 6)                                               if scan points to a word containing a HOLE then
+               add the head of the list to Q                                           {this is the CAR of a cons cell}
+               store HOLE to the CAR of hp                                             addr := scan
+               obj := the tail of the list                                             scan := scan + 2
+               the term pointed to by addr := hp | 01                                  break {exit the loop, addr found}
+               addr := the address of the CDR of hp                                else
+               hp := hp + 2                                                            {this is the header a boxed cell}
+               continue {next iteration of the loop}                                   n := the size stored in the header
+           end if                                                                      switch (secondary tag of the header)
+       else
+                                                                                       case 0000: {tuple}
+           the term pointed to by addr := obj
+                                                                                          remaining := n
+       end if
+                                                                                          scan := scan + 1
+     case 10: {boxed object}                                                           case 0101: {function closure}
+       if the pointer of obj is local then
+                                                                                          remaining := 1+ the number of free variables
+           if the object is shared and processed then                                     scan := scan + 1 + n
+               fwd := the forwarding pointer from the entry in T
+               the term pointed to by addr := fwd | 10                                 default: {anything else}
+           else                                                                           scan := scan + 1 + n
+               if the object is shared and unprocessed then                            end switch
+                   find the header of the boxed object from T                      end if
+                   store hp as the forwarding pointer in T                     else if scan points to a word containing a HOLE then
+               end if                                                              addr := scan
+               make the object (or its copy in T ) original (Fig. 6)               scan := scan + 1
+               n := the size of the object stored in the header                    remaining := remaining − 1
+               the term pointed to by addr := hp | 10                              break {exit the loop, addr found}
+               store the header in hp                                          else
+               switch (secondary tag of the header)                                scan := scan + 1
+               case 0000: {tuple}                                                  remaining := remaining − 1
+                   for i := 1 to n do                                          end if
+                      add the i-th element of the tuple to Q                end loop
+                      store HOLE to the i-th element of hp               end if
+                   end for                                             end loop
+                   hp := hp + 1 + n                                    loop {unmangle shared subterms}
+               case 0101: {function closure}                              for all e in T do
+                   m := the number of free variables                         unmangle the object corresponding to e (Fig. 6)
+                   add the process creator of the closure to Q            end for
+                   copy n words to their place in hp                   end loop
+                              Without         With        Overhead        because sharing is involved but because only very small terms are
+Benchmark                                                                 copied and, therefore, for the same reasons as explained before.
+                              sharing        sharing        (%)
+binary-trees                      48.774        44.892          −7.96
+                                                                          6.    Concluding remarks
+chameneos-redux                   75.810        73.154          −3.50
+                                                                          This paper proposed a mechanism for preserving sharing when
+fannkuch-redux                     8.972         9.552           6.46
+                                                                          copying Erlang terms. It also described in detail a publicly available
+k-nucleotide                     149.152       151.870           1.82     implementation of this mechanism. As shown by the performance
+mandelbrot                         5.273         5.074          −3.77     evaluation, preserving term sharing when copying comes with only
+pidigits                           5.296         5.330           0.64     a small cost, which is negligible in practice, while it can have
+regex-dna                         24.169        22.633          −6.36     significant benefits both when sharing is involved but also when
+                                                                          copying constant terms. We think that it is possible to rewrite
+reverse-complement                13.229        13.476           1.87
+                                                                          Algorithm 2 without an explicit queue Q, using the target heap to
+spectral-norm                     12.908        11.675          −9.55     traverse the term. Low-level optimizations can also be performed
+threadring                         4.124         3.986          −3.35     on both algorithms to further improve their performance. Both
+                                                                          modifications are rather technical in nature and are left for the
+       Figure 8. The results of the “shootout” benchmarks.
+                                                                          implementation that will be included in Erlang/OTP. A sharing
+                                                                          preserving external term format appropriate for message passing
+                                                                          across Erlang nodes will also be investigated as future research.
+taken by executing the benchmark program 15 times and taking the
+                                                                              We feel that our mechanism fixes a shortcoming in the current
+median value.
+                                                                          implementation of the Erlang/OTP system, whose time has come
+5.1   Stress tests                                                        to do something about. We are looking forward to seeing our
+                                                                          implementation included in a future version of Erlang/OTP.
+The code of the benchmarks that were used as stress tests can be
+found in our repository (git@github.com:nickie/otp.git, in                Acknowledgments
+stress.erl). These benchmarks are worst-case scenaria for our
+implementation which tries to locate shared subterms in terms of          This work has been partially supported by the European Union
+various sizes that are bound to contain none; on the other hand the       grant IST-2011-287510 “RELEASE: A High-Level Paradigm for
+vanilla implementation of Erlang/OTP takes this for granted and           Reliable Large-scale Server Software”.
+uses a far more efficient traversal.                                         We thank Björn Gustavsson for his help with solving the spawn
+    The stress tests are classified in three categories: (a) those that   mystery which motivated this work and Kenneth Lundin, Patrik
+copy a single very large term once, (b) those that copy an extremely      Nyblom, Rickard Green and Sverker Eriksson for clarifications
+small term 10 million times, and (c) those that copy small (but non-      about the current implementation of term copying in Erlang/OTP.
+trivial) terms many times. (Copying a term is done by sending it to       We also thank Richard Carlsson and the anonymous reviewers for
+another waiting process.) In Figure 7 the first column describes the      comments that have improved the presentation of our work.
+term that is copied and the second column contains the number of
+iterations and the term’s size in words.                                  References
+    For the first category of tests, we notice that there is an average    [1] S. Aronis and K. Sagonas. On using Erlang for parallelization: Expe-
+overhead of 45.75% (ranging from 23.31% to 72.12%), which is                   rience from parallelizing dialyzer. In draft proceedings of the Sympo-
+due to the more costly checks that our implementation performs, as             sium on Trends in Functional Programming, June 2012.
+well as the mangling and unmangling of terms. A smaller average            [2] Boost Framework.         The serialization library, release 1.50.0,
+overhead of 36.93% (ranging from 19.60% to 69.91%) is observed                 2008. URL http://www.boost.org/doc/libs/1_50_0/libs/
+for the third category of tests, for the same reasons.                         serialization/doc/.
+    In the case of the second category, however, we had a sur-             [3] C. J. Cheney. A nonrecursive list compacting algorithm. Commun.
+prising result. Our implementation turned out to be on the aver-               ACM, 13(11):677–678, 1970.
+age 21.06% faster (ranging from 12.90% to 37,21%). The biggest             [4] HackageDB. The binary package, version 0.5.1, 2012. URL http:
+gain was when copying terms of zero size (i.e., immediate values               //hackage.haskell.org/package/binary.
+like 42, [] and ok). Of course, this has nothing to do with the            [5] HackageDB. The cereal package, version 0.3.5.2, 2012. URL http:
+identification of shared subterms, as with this kind of terms there            //hackage.haskell.org/package/cereal.
+is no traversal to be done; it seems that our implementation, un-          [6] P. Nyblom.       The “halfword” virtual machine.            Talk given
+like the code of vanilla Erlang/OTP R15B01, takes a shortcut in                at the Erlang User Conference, Nov. 2011.                     Available
+erts_alloc_message_heap_state and does not try to allocate                     from           http://www.erlang-factory.com/conference/
+heap space of size zero. On the other hand, when copying a term                ErlangUserConference2011/speakers/PatrikNyblom.
+such as [42] of non-zero size, the difference that is observed is          [7] OCaml Standard Library.         The Marshal module, version 3.12,
+due to the fact that the vanilla implementation always copies this             2011. URL http://caml.inria.fr/pub/docs/manual-ocaml/
+term (to a new cons cell on the heap), whereas our implementation              libref/Marshal.html.
+avoids copying it when the compiler has identified this term as a          [8] Oracle. Java object serialization specification, version 1.7.0.5,, 2012.
+constant and put it in the constant pool, outside the process heap.            URL http://docs.oracle.com/javase/7/docs/platform/
+                                                                               serialization/spec/serialTOC.html.
+5.2   Shootout benchmarks                                                  [9] M. Pettersson. A staged tag scheme for Erlang. Technical Report
+The code of the shootout benchmarks that we used can also be                   2000-029, Department of Information Technology, Uppsala Univer-
+found in our repository, in the directory shootout. We only con-               sity, Nov. 2000.
+sidered benchmarks that spawn processes and use message passing.          [10] Python Standard Library. The pickle module, version 2.7.3,, 2012.
+From Figure 8, we immediately observe that these applications are              URL http://docs.python.org/library/pickle.html.
+not penalized by the sharing-preserving implementation of copy-           [11] Ruby Standard Library. The Marshal package, version 1.9.3, 2012.
+ing. In fact, performance is slightly better in some of them, not              URL http://www.ruby-doc.org/core-1.9.3/Marshal.html.
+

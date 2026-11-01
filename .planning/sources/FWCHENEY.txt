@@ -1,0 +1,144 @@
+Thus even if hl is not already reduced modulo n, a sub-                    RECEIVED JUNE, 1970
+traction of n (rather than a more expensive division b y n)
+will make it so. Since even this subtraction is needed only                                           REFERENCES
+about Q/n of the time, a small Q (as in the last paragraph)                1. MORRIS, R. Scatter storage techniques. Comm. A C M 11, 1
+saves subtract time.                                                            (Jan. 1968), 35-38.
+                                                                           2. MAURER, W . D . An improved hash code for scatter storage.
+6.  Conclusion
+                                                                               Comm. ACM 11, 1 (Jan. 1968), 38--44.
+   We have presented a new algorithm for hash coding. I t                  3. BELL, J. R. The quadratic quotient method: A hash code
+has been shown to possess certain attributes that are de-                      eliminating secondary clustering. Comm. ACM 13, 2 (Feb.
+sired in such algorithms. Specifically it is simple, efficient,                1970), 107-109.
+exhaustive, needs little time per probe, and uses few probes               4. RADKE, E . E . The use of quadratic residue research. Comm.
+per lookup.                                                                    ACM 13, 2 (Feb. 1970), 103-105.
+
+
+
+
+A Nonrecursive List Compacting                                             The structure is accessed via the pointer HEAD. This
+                                                                           structure has two lists, the first consisting of three atoms
+Algorithm                                                                  A, B, C and a list pointer to the second list which consists
+                                                                           solely of a list pointer to the atom A of the first list. Lists
+
+C. J. CI-IENEY
+University Mathematical Laboratory, Cambridge, England
+                                                                                    +o
+
+A simple nonrecursive list structure compacting scheme or
+garbage collector suitable for both compact and LISP-like
+                                                                                                                      (a)
+list structures is presented. The algorithm avoids the need for
+recursion by using the partial structure as it is built up to keep                                                                            old
+track of those lists that have been copied.                                                                                                   list
+                                                                                                                                             area
+KEY WORDS AND PHRASES:      list compacting, garbage collection, compacl
+llst, LISP                                                                                                                                    new
+CR CATEGORIES: 4.19, 4.49                                                           HEAD                   I q/q                              list
+                                                                                                                                              area
+                                                                                         SCAN't             NEXT~
+                                                                                                                      (b)
+
+   Hansen [1] and Fenichel and Yochelson [2] have pre-
+sented two algorithms for compacting list structures. One
+feature of both algorithms is that, on finding a list pointer,
+recursion is needed to collect the sublist. The authors of
+the second paper suggest that a nonrecursive but complex                            HEAD     :: i i
+                                                                                            ,+AIBI¢I
+                                                                                                                               ....
+                                                                                                                             I/1
+                                                                                                                                      :
+
+scheme should be possible using the algorithm of Deutsch,
+                                                                                                  SCANT                 NEXTT
+Schorr, and Waite [3]. However a much simpler algorithm                                                               (c)
+is possible.
+   This algorithm uses a function C O P Y L I S T to copy a
+list in the C D R direction from the original list area (the                                 I
+                                                                                                  II I,. . . . .       '.---5....,_.,,
+old area) to a new list area. List pointers are copied with-                                 ,    I ,            .~             Itl/l
+                                                                                             I    I    I    Is
+                                                                                                  I
+out transformation. A linear scan of the new list area                                       I    I
+                                                                                                      +I
+
+applying C O P Y L I S T to any list pointers found will                            HEAD dAiSlCi ~,iA i,i/, 1
+copy any sublists into the new area.                                                                         TNEXT
+   To demonstrate the algorithm, consider the structure                                                       SCAN
+                                                                                                                       (d)
+in Figure l(a). The cells shown with a pointer from them,
+drawn with a broken line, serve only to connect the list in                FIG. 1. Compacting a structure without looped lists: (a) initial
+the C D R direction--these cells will be called "nonitems."                structure; (b) and (c) during processing; (d) final structure.
+
+V o l u m e 13 / N u m b e r 11 / November, 1970                                                  Communications                      o f t h e ACM   677
+are terminated by N I L cells. The algorithm with some               A version has been written in assembly language in-
+modification can be applied to LISP-type structures.               volving the execution of between 30 and 40 orders on an
+   To compact the structure, the list pointed to by H E A D        Atlas computer for each item of the structure transferred
+is copied by C O P Y L I S T into the new area--the contents       to the new area.
+of each item (not nonitems) are placed in consecutive cells          The algorithm is presented below in two p a r t s - - t h e
+in the new area, and the cells in the old area are changed         "main program" first, and then the function COPYLIST.
+to nonitems pointing to their equivalent cells in the new          Step 1. Initialize the pointers SCAN a n d N E X T to p o i n t to the
+area. C O P Y L I S T returns as a result the address of the           beginning of the new list area.
+first cell of the list in the new area. This value is used to      Step 2. Apply the function C O P Y L I S T - - d e s c r i b e d b e l o w - - t o
+update H E A D . A pointer N E X T is kept pointing to the             the pointer t h a t points to the whole s t r u c t u r e a n d assign
+next free cell in the new area. This intermediate structure            the result of C O P Y L I S T to t h a t pointer.
+is shown in Figure 1 (b).                                          Step 3. If SCAN points to a list-pointer, t h e n apply C O P Y L I S T
+   A further pointer SCAN now scans the new area from                  to t h a t list pointer, the result of C O P Y L I S T replaces the
+the beginning. If SCAN points to a N I L or an atom, it is             c o n t e n t s of the cell pointed at b y SCAN.
+moved on to the next cell. If SCAN points to a list pointer,       Step 4. I n c r e m e n t SCAN, unless SCAN now points to the same
+C O P Y L I S T is entered with this list pointer as its param-        cell pointed at b y N E X T , go to step 3 above. Otherwise the
+eter. The sublist is therefore copied, updating N E X T ,              compacting is complete.
+and the value returned is used to make the list pointer               The function C O P Y L I S T takes one parameter,
+pointed at by SCAN point to the copied list in the new             P O I N T E R , called by value; the function does the follow-
+area. The structure resulting when SCAN has processed              ing:
+the first list pointer is shown in Figure 1 (c). Note that, in
+                                                                   Step 1. If P O I N T E R points to a cell t h a t is a n o n i t e m , make
+copying, C O P Y L I S T omits the nonitems of the original            P O I N T E R p o i n t to the cell pointed a t by the n o n i t e m . Re-
+structure.                                                             peat this step while P O I N T E R points to a n o n i t e m .
+   SCAN continues its traverse of the new area and will            Step 2. If P O I N T E R is pointing to a cell in the new area, r e t u r n
+pass over the N I L to the second list to reach another list           w i t h the value of P O I N T E R as the result.
+pointer. C O P Y L I S T is again applied, but this time it
+                                                                   Step 3. Save the c u r r e n t value of N E X T in a v a r i a b l e V.
+finds the first item is already in the new area (e.g. by com-
+                                                                   Step 4. If P O I N T E R is pointing to a cell in the new area, make
+paring core addresses), and the function returns with the              the cell pointed at b y N E X T into a n o n i t e m pointing to the
+address of this cell in the new area, which is used to update          cell t h a t is pointed a t b y P O I N T E R , a n d go to step 11 below.
+the list pointer, but without recopying the list.                  Step 5. Copy the c o n t e n t s of the cell pointed at by P O I N T E R to
+   The compact structure is complete when SCAN reaches                 the cell pointed a t b y N E X T .
+the cell pointed to by N E X T . The procedure is capable of       Step 6. If P O I N T E R is pointing to a N I L , t h e n go to step 11 below.
+dealing with looped lists as C O P Y L I S T will place a non-
+                                                                   Step 7. Make the cell pointed at by P O I N T E R into a n o n i t e m
+item in the new area when necessary (see Figure 2).                    t h a t points to the cell pointed at b y N E X T , i.e. the corre-
+                                                                       s p o n d i n g cell in the new area.
+                                                                   Step 8. I n c r e m e n t N E X T , i n c r e m e n t P O I N T E R .
+                                                                   Step 9. If P O I N T E R points to a nonitem, make P O I N T E R p o i n t
+                                                                       to the cell pointed at b y the n o n i t e m , repeat this step while
+                                                                       P O I N T E R is pointing to a n o n i t e m .
+                                                                   Step 10. Go to step 4 of the function C O P Y L I S T .
+                                             (o)
+                                                                   Step 11. I n c r e m e n t N E X T a n d r e t u r n w i t h the v a l u e of V as the
+                                                                       result.
+                                                           o,0
+                  HEAD                                     list
+                                                           orgc]
+                             i                     i               Acknowledgments. The author is particularly grateful
+                             I       i
+                             i       I                     fleW    for many discussions with N. E. Wiseman and for the
+                           ~-]-~-N                         list
+                                                           oreG    criticisms of the draft of this note from M. V. Wilkes.
+                 POINTE                           EXT              RECmVED MARCH, 1970; REVISED JUNE, 1970
+                                            (b)
+                                                                                                    REFERENCES
+                                                                   1. HANSEN, W. J. C o m p a c t list r e p r e s e n t a t i o n : definition, gar-
+                                                                       bage collection and s y s t e m i m p l e m e n t a t i o n . Comm. ACM 12,
+                                 I        .....        I               9 (Sept. 1969), 499-507.
+                                      I
+                                 I    I                            2. FENICHEL, R. R., AND YOCHELSON, J. C. A L I S P garbage-
+                             4.,g-~---I
+                  HEAD .~AiBi~i                                         collector for v i r t u a l m e m o r y c o m p u t e r symstems. Comm.
+                                                                       ACM 1P, 11 (Nov. 1969), 611-612.
+                             (c}'rNEXT                             3. KNUTH, D. E. The Art of Computer Programming Vol. 1 Fun-
+                                                                        damental Algorithms. Addison-Wesley, Reading, Mass.,
+               FIG. 2. C o m p a c t i n g a looped list                1968, pp. 417-419.
+
+678      Communications              o f t h e ACM                                            V o l u m e 13 / N u m b e r 11 / N o v e m b e r , 1970
+
