@@ -3,7 +3,7 @@ element: E256
 slug: closure-dispatch-one-closure-sum
 title: "**Closure dispatch: one closure sum for the program, a dispatcher per application arity, and arity adaptation**"
 design: arcs/parts/enforcement-N63.md
-status: draft
+status: audited
 updated: 2026-11-06
 ---
 
@@ -242,9 +242,14 @@ under both is run with stdin empty, and its exit status and stdout are compared.
     arms and its map entry, so a global naming it stays a value and a literal stays
     upper. An entry at `n > 1` names a site's exact arm and takes that arm alone out
     of `$applyn<n>`; the default carries the constructor through `$applyn1` to the
-    same value, which is `compose`'s case in R14, whose `$applyn1` arm lowers with
-    (g)'s typed binders while its exact arm reads every argument unknown. That case
-    is a prediction: `A2` lacks (g), so g9 refuses there, naming `compose`.
+    same value. That is `compose`'s case in R27, whose `$applyn1` arm lowers with
+    (g)'s typed binders while its exact arm in `$applyn3` reads every argument
+    unknown. R14 does not reach it: g9 applies a variable at one and two arguments
+    only, the defaults call `$applyn1` alone (`u-onebyone`), so `$applyn3` is
+    unreached, the prune drops it and the program emits in round one. R27 adds
+    `ap3f`, which applies `compose` at three. Both are predictions: `A2` lacks (g),
+    so g9 and R27's fixture refuse there, naming `compose`, with `$k1_0@3` and
+    `$p1_0_2@1` both named in round one.
     Constructor names are stable across rounds, since `collect` does not read the
     list. `back-program-x` is `back-program` that also answers the failing arms:
     when no `$applyn<n>` carries a skip record it answers nil after one scan of the
@@ -256,14 +261,19 @@ under both is run with stdin empty, and its exit status and stdout are compared.
     lower: ` and the lowering's reason; one the prune drops states `its arm calls `
     and the callee the prune names, `, which does not lower`. Taking the dispatcher
     names as present is what makes the reading exact: an arm is blamed for what it
-    does, or for a callee that fails with every dispatcher present. A dispatcher
+    does, or for a callee that fails with every dispatcher present. The callee named
+    is the probe's first missing direct callee, which may itself be missing for a
+    deeper one: an arm calling `mid`, which calls `sh`, reads `its arm calls mid,
+    which does not lower`, where `C0`'s chain reads `mid <- sh`. A dispatcher
     another arm broke blames nothing (h6, R25). `compile-all` re-runs the closure pass
     while the round's program does not emit and the probe names an arm not yet
     excluded; when the program emits, or nothing new is named, that round's result
     stands, refusal and all. Each round adds an arm, so the rounds stop within the
     arm count; `A2` takes one round on every root and at most three on the fixtures.
     When the rounds run out, the admitted arms are the greatest set that lower
-    together, on one property:
+    together, on one property, measured on `A2` by a three-round cascade through a
+    callee, which runs right, and a sum every site leaves, which refuses naming the
+    site and its callee:
     taking an arm out never makes another def lower, because a global left without
     a constructor and a literal left upper only refuse more. Synthesis appends
     `(mk-skrec g (sk-defunc g why))` once per global for each cs-g site out at
@@ -326,7 +336,8 @@ under both is run with stdin empty, and its exit status and stdout are compared.
   inside `A2`'s 216 lines added and 59 removed over `P2`, step 1's split among them; about 150 lines across the four gates and three probes.
 - **Gate:** the build rule, first agreement at `C2 == C3`, stop at `C4`. Then the
   census: 53 of 107 roots move and 43 keep their bytes, the three probes among the
-  movers since their blobs hold the pass; 0 new refusals; every root that reaches
+  43, since their blobs are the ones cut at `10d87db5` and their rewritten sources
+  are read by their own gates; 0 new refusals; every root that reaches
   the closure pass takes one round, read from a scratch build that traces each round; of the 98 samples present
   at step 1, 72 compile, `e188_slot_break` newly; 71 runs match `C0`'s exit and stdout. A mover outside the
   design's 53, or a census line that differs, is stated with the root and its cause
@@ -470,6 +481,11 @@ and the run copies them in verbatim.
 (def hk (-> I64 I64) (lam (x) (+ x (app I64 other 1))))
 (def compile-main (-> I64 I64) (lam (n) (app I64 hk 1)))
 
+; e256_exact_out, exit 25: g9's defs, and compose applied at three
+(def ap3f (-> (-> (-> I64 I64) (-> I64 I64) I64 I64) I64) (lam (h) (h inc dbl 5)))
+(def compile-main (-> I64 I64) (lam (n)
+  (+ (at5 (foldl (-> I64 I64) (-> I64 I64) compose idf (cons inc (cons dbl (cons inc nil))))) (ap3f compose))))
+
 ; e256_shared (h7), exit 45: h3's defs but its compile-main
 (def via-var (-> (-> I64 I64) I64) (lam (f) (app I64 f 41)))
 (def compile-main (-> I64 I64) (lam (n) (+ (via-var inc) (app I64 other 1))))
@@ -506,6 +522,7 @@ for it.
 | R24 | h3b | 3: an arm calling a def that does not lower stays out, and `$applyn1` lowers |
 | R25 | h6 | 4: an arm whose callee fails only through the dispatcher stays in |
 | R26 | h7 | 45: a closure dispatched beside an arm that does not lower keeps its arm |
+| R27 | `e256_exact_out` | 25: an exact arm out of `$applyn3` leaves its site in the sum, and the default reaches `$applyn1` for `compose inc dbl 5`, 12 |
 
 The cause segment is cut as `defunc-blame.sh` cuts it: the text after the first
 `defunctionalization refused: `, empty when absent.
@@ -518,18 +535,18 @@ line.
 | mutant | substitution | breaks |
 |---|---|---|
 | M1 | the exact arm, `r = n`, reads its supplied arguments in reverse | R11 |
-| M2 | the `r > n` arm stores the new arguments and drops the old stored ones | R14, R23: only a constructor with `t > 0` and `r > 1` reaches it, and the curried rows build from `t = 0` |
-| M3 | the `n > 1` default applies its arguments last first | R11, R23; R8's `add2` commutes |
-| M4 | the default applies one argument and returns | R8, R11, R23 |
+| M2 | the `r > n` arm stores the new arguments and drops the old stored ones | R14, R23, R27: only a constructor with `t > 0` and `r > 1` reaches it, and the curried rows build from `t = 0` |
+| M3 | the `n > 1` default applies its arguments last first | R11, R23, R27; R8's `add2` commutes |
+| M4 | the default applies one argument and returns | R8, R11, R23, R27 |
 | M5 | `rw-app-disp`'s variable route back to `=i`, collect left at `<=i` | R9 |
-| M6 | `compile-all` never re-runs the closure pass, the exclusion count compared as equal | R15, R16, R22, R24, R25, R26, measured on `A2`: each refuses through `$applyn1`, and d4's cause segment is empty. R17 holds, since f5's cause is synthesis's |
+| M6 | `compile-all` never re-runs the closure pass, the exclusion count compared as equal | R15, R16, R22, R24, R25, R26, measured on `A2`, and R27, predicted: each refuses through `$applyn1`, and d4's cause segment is empty. R17 holds, since f5's cause is synthesis's |
 | M7 | the per-site record is built `(sk-defunc why why)` | R16, R17, measured on `A2` |
 | M8 | a stored field spelled `(t-var 0)`, the prototype's | R20 |
-| M9 | `arrow-key-eq` compares the codomains with `core-eq` beside the counts | every row that makes a closure reads refused, R1 to R15, R22 to R26: `gcon-try`'s and `lam-con`'s `ka-find` meet a dispatcher key whose codomain is not the value's |
-| M10 | `$applyn1` holds only the constructors with `t = 0` | R4 to R7, R11: a partial application reaching `$applyn1` finds no arm |
+| M9 | `arrow-key-eq` compares the codomains with `core-eq` beside the counts | every row that makes a closure reads refused, R1 to R15, R22 to R27: `gcon-try`'s and `lam-con`'s `ka-find` meet a dispatcher key whose codomain is not the value's |
+| M10 | `$applyn1` holds only the constructors with `t = 0` | R4 to R7, R11, R14, R27: a partial application reaching `$applyn1` finds no arm |
 | M11 | the probe's prune takes no `$applyn<n>` name as present | R25, the one row of the fourteen run on `A2` that moves: `hk` is blamed for calling `app` |
 | M12 | a probe that lowers is blamed as well | R15, R22, R24, R25, R26, measured on `A2`: `other`, `inc` and `hk` are blamed with the arm that fails |
-| M13 | an entry at `n > 1` takes its whole site out | R14: `compose` leaves the sum |
+| M13 | an entry at `n > 1` takes its whole site out | R27: `compose` leaves the sum. Not R14, which never names an entry at `n > 1` once (g) is in |
 
 The "breaks" column is the prediction. The script carries the measured line, and
 a mutant whose measured line differs from the prediction is stated at its pin.
@@ -621,3 +638,30 @@ and (a) is the one that makes §1's sentence true.
 ⚑ *2026-11-06: FLAG 1 is settled as (a) by principle, EN-65, and §3 step 3(f)
 carries it, measured on `A2`. The SPEC stays unmarked; 3(f), R24 to R26 and
 M11 to M13 are new since this audit and owe a SPEC-level re-audit.*
+
+## Re-audit, SPEC level, 2026-11-06
+
+**Verdict: PASS.** Run on `C0`, `P2`, `A2` and `AX`, `A2` with its exclusions
+traced. Probes are under
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e256-audit2/fx/`.
+
+**Measured.** The census holds: against `C0`, 53 roots move, 43 keep their bytes and
+11 refuse under both with the same message; 72 samples compile, `e188_slot_break`
+newly, and 71 runs match. `A2`'s 205 records equal `P2`'s, size, sha256 and
+refusal, and the tracing build takes one round on 179 and none on the 26 that
+refuse at load. Rounds stop and admission only shrinks on three probes: a cascade
+in which `use41` leaves, then a def naming it, then an arm calling that def, runs
+right in three rounds, 3; a sum every site leaves refuses, naming `bad` and `sh`;
+an arm whose callee fails two calls down stays out while the program that does not
+use it runs, 3.
+
+**Fixes.** M13's pin was R14, and nothing in g9 reaches an entry at `n > 1` once
+(g) is in: g9 applies a variable at one and two, the defaults call `$applyn1`
+alone, so the failing exact arm sits in an unreached `$applyn3` and the program
+emits in round one. R27 adds `ap3f`, `compose` applied at three, and M13, M2, M3,
+M4, M6, M9 and M10 name it. The three probes keep their bytes in the census, since
+their blobs are cut at `10d87db5`; step 3's gate said they move. 3(f) states which
+callee a pruned probe names, the first missing one, measured.
+
+**Ready to build.** R14, R27 and M13 are predictions until (g) is built.
+
