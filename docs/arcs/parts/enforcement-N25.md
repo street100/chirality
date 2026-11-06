@@ -194,7 +194,7 @@ files under `prog/demo/`. ⚑ *Re-measured 2026-10-31 by the same walk: 822 `(=>
    measured that trap).
 2. `infer-pi` checks the row against `Row` in the binder's scope; `t-row`
    infers each entry argument and checks each variable against `Row`.
-3. A binder of type `Row` is admitted only at quantity 0. A row has no runtime ⚑ *A binder of kind `Region` takes the same rule, owed as design text, §9 finding 1.*
+3. A binder of type `Row` is admitted only at quantity 0. A row has no runtime ⚑ *A binder of kind `Region` takes the same rule, §10.2.*
    form.
 4. Eval, quote, `ub-at` and `sc-at` walk the row at the codomain's depth, so `v-pi` holds its row as a `Clos`, beside `cod`. ⚑ *5, added at audit 2026-10-31 from `docs/arcs/parts/enforcement-N26.md:193-198`: `seat-sub`'s body becomes subsumption; `check-body` passes the row at the lambda's fresh variable as the ambient; `infer-app2` reads the callee's row at the argument, so its refusal moves after the argument's check; `seat-none` is the empty row.*
 
@@ -206,7 +206,7 @@ files under `prog/demo/`. ⚑ *Re-measured 2026-10-31 by the same walk: 822 `(=>
   (`lib/lowering/compile-front.chiral:198`). The gate is `C1 == C2` and a
   byte-identical blob against the pre-change compiler.
 - **What stops checking.** None: `->` maps to the empty row and a bare `=>`
-  to top, so `conv` answers as `seat=` does on all 4,849 arrows (4,281 when measured). ⚑ This read ⚑ *Under `records/author-calls.md:745` (d) a bare `=>` is top plus every region its row can name. No binder has kind `Region` today, so the count holds; the mechanism is §9 finding 1.*
+  to top, so `conv` answers as `seat=` does on all 4,849 arrows (4,281 when measured). ⚑ This read ⚑ *Under `records/author-calls.md:745` (d) a bare `=>` is top plus every region its row can name. No binder has kind `Region` today, so the count holds; the mechanism is §10.1.*
   "under the recommendation of NEEDS-AUTHOR 1" until the author ruled it
   2026-10-01 (`records/author-calls.md:539`). What newly checks: a `->` value where a `=>`
   is wanted, profile requirements met by a purer provider, and refinement
@@ -325,7 +325,7 @@ untouched. Settle it with `CK20`'s spelling, since both write on the same head. 
 - **SPEC:** `docs/elements/specs/E39-effect-row-SPEC.md` is DEAD
   (`:13-17`) and targets the evicted Python oracle. `design-to-spec` writes its
   replacement from this file.
-- **Size:** about 14 files and 420 lines. Kernel: two `Term` arms and one ⚑ *This estimate predates the rescope: removal leaves, and the `Region` kind, the eleventh head and the `prose-lint` rename come in. It is restated with §9 finding 1's design.*
+- **Size:** about 14 files and 420 lines. Kernel: two `Term` arms and one ⚑ *This estimate predates the rescope: removal leaves, and the `Region` kind, the eleventh head and the `prose-lint` rename come in. It is restated at §10.4.*
   `Value` arm in `lib/surface/syntax.chiral` and `lib/typing/kernel.chiral`,
   the algebra at about 90 lines, the `subtype` arm and `infer-pi` and `t-row`
   rules at about 50, and nine walker sites (`lib/typing/kernel.chiral:686`,
@@ -643,16 +643,16 @@ A region and effect variables in one set: `TOFTETALPIN97:701-703 "An atomic effe
 | 4 | decision discipline | FIX: the stale "top absorbs" and "true if `r2` is top" (§5 algebra 1 and 2), `row` "only as an arrow's first item" (§5 question 2, Ruled 2), the open headers of §7's two flags, §8's blocked line and its order edges, and K3 against `N62`'s row. §8 question 2 is `N57`'s and gates nothing here |
 | 5 | mint packet | FIX: the catalog and ledger rows of §6 rewritten to the rescoped set, with no crossing entry and no removal, the ledger check carrying `N61`'s corpus and naming `N63`'s landing as the byte baseline. The size line is stale and is restated with finding 1 |
 
-### Finding 1, blocking: the region rule for a bare `=>` has a meaning and no mechanism
+### Finding 1, blocking: the region rule for a bare `=>` has a meaning and no mechanism ⚑ *designed 2026-11-06, §10.1*
 
 `records/author-calls.md:745` says what a bare `=>` and `(row top)` mean: top over capabilities and crossings, plus every region in scope where the row is written. This file never says where that set is computed, and the tree does not settle it.
 
 - The elaborator's scope holds names alone. `resolve` searches a `(List Str)` (`lib/surface/surface.chiral:111-116`), and `c-lam` carries a name with no type (`:56`). A bare `=>` written in a body under `(lam (s h) …)` cannot be expanded there, because nothing tells the elaborator that `s` is a region. `build-pis` does see a Pi binder's elaborated type (`:101-106`), so an arrow's own binders are visible to it and enclosing lambdas are not.
-- The kernel has the types, `ctx-bind qp dom c` (`lib/typing/kernel.chiral:961`), and `check` returns a term (`:962-963`). But `conv` and `subtype` compare values, and a top flag read against the context at comparison time changes meaning under weakening and substitution.
+- The kernel has the types, `ctx-bind qp dom c` (`lib/typing/kernel.chiral:961`), and `check` returns a usage alone, `(ck-ok (use (List Qty)))` (`:412`) ⚑ *read at the re-audit as returning a term (`:962-963`); measured 2026-11-06 at `5a0fd9d2`, the judgment returns no term, §10.1*. But `conv` and `subtype` compare values, and a top flag read against the context at comparison time changes meaning under weakening and substitution.
 
 **Owed:** the site, either the elaborator carrying kinds in its scope or the kernel rewriting the row where it checks it; the statement that the expansion happens once, where the row is written, and leaves an ordinary row; and which binders count. On the last, option (d) as answered reads "any effect the arrow's scope can name", and Shape B scopes the row like the codomain, so the arrow's own binders count. Without them, `(=> (0 s Region) (Buf s) I64)` declared bare could not touch `s`. If the design run finds those words leave the question open, it goes to the author.
 
-### Finding 2, blocking: the `Region` kind has no design text
+### Finding 2, blocking: the `Region` kind has no design text ⚑ *designed 2026-11-06, §10.2*
 
 The roster row carries the kind (`docs/arcs/enforcement-arc.md:579`) and this file never names it. **Owed:**
 
@@ -664,7 +664,7 @@ The roster row carries the kind (`docs/arcs/enforcement-arc.md:579`) and this fi
 
 **Outside this file:** `docs/arcs/parts/memory-discipline-M9.md` writes `(0 s (type 0))` at 4 sites and `docs/arcs/parts/memory-discipline-M8.md` at 6. Each owes a `revisit` against `:745`.
 
-### Finding 3, blocking: `row` as a term head everywhere has no design text
+### Finding 3, blocking: `row` as a term head everywhere has no design text ⚑ *designed 2026-11-06, §10.3*
 
 `records/author-calls.md:747` makes `(row …)` an eleventh head beside the ten at `lib/surface/parse.chiral:181-190`. **Owed:**
 
@@ -704,3 +704,160 @@ Koka gives a heap variable its own kind beside the effect row's, `KOKATYPESKK:34
 Nothing. Findings 1 to 3 are design work. One reading in finding 1, whether the arrow's own binders count, goes to you only if the design run finds the ruling's words leave it open. §8 question 2 has no `records/author-calls.md` row and belongs to `N57`.
 
 **Next:** a `revisit` of this file against EN-62 writes findings 1 to 3 as design text, then a DESIGN re-audit, after `N63`'s audit returns.
+
+## 10. The revisit, 2026-11-06
+
+**Trigger:** [[records/enforcement-arc]] EN-62, the rulings at `records/author-calls.md:745` and `:747`, read with §9's findings 1 to 3. **Verdict: AMEND,** [[records/enforcement-arc]] EN-63. Shape B stands, and the three findings are design text in §10.1 to §10.3. §9's findings 4 and 5 stand as written, and §10.5 hands finding 5 the cases this section adds. `E39` stays at `design`, and the DESIGN re-audit follows `enforcement/N63`'s audit.
+
+**The probes**, at `5a0fd9d2`, each a root compiled through `bin/chirality compile`. "Scratch" is a compiler built from a copy of the tree with `"Region"` added to the two atom lists of §10.2, and nothing under `lib/` or `prog/` changed.
+
+| | root | compiler | result |
+|---|---|---|---|
+| P0 | §7's `mk` over `(0 s (type 0))`, `(buf 7)` read through the closure | committed | exit 7, as §7 measured |
+| P1 | the same over `(0 s Region)`, `Buf` indexed by `Region` | scratch | compiles. No root can apply `mk`, since no term makes a region |
+| P2 | `(data Buf ((s Region)) (buf (v I64)))` | committed | `load: data-group: unknown name Region` |
+| P3 | `(def g (-> Region I64) (lam (s) 7))` | scratch | compiles, the binder at quantity ω |
+| P4 | a root importing `memory/mem-region`, then the same with `(def mk (-> (0 s Region) I64) …)` | committed; scratch; scratch with the arena renamed | compiles and `load: Region wrong number of type parameters (expected 1, actual 0)`; `load: cannot apply a non-function` for both; both compile |
+| P5 | P1 with the inner arrow under `(the (=> I64 I64) …)` in the body | scratch | compiles |
+| P6 | `(lam (row) (row 1))` applied to `(lam (k) (+ k 6))`; `(row n)` with no local | committed | exit 7; `load: unknown name row` |
+| P7 | `(extern seal0 (=> (=> (0 s Region) Unit I64) I64))` and `(seal0 (lam (s v) (buf-get s (buf 7))))` | scratch | compiles: the block's `s` is typed by `seal0`'s declared type alone |
+| P8 | `prog/prose-lint.prog` with `row` renamed `tsv-row` at its 9 lines | committed | ELF byte-identical to the original's, output identical on one fixture |
+
+### 10.1 The region set of a top row
+
+**The rule.** A `top` written in a row stands for top over capabilities and crossings plus one entry `(st x)` for each binder `x` of kind `Region` in scope where the row is written. A bare `=>` is `(row top)` in the arrow's seat and takes the same rule (`records/author-calls.md:745`).
+
+**Which binders count.** The ruled words settle the set: *"every region in scope where the arrow is written"*, and `(row top)` *"follows the same rule, everything the arrow's scope can name"* (`:745`). A row sits in its arrow's seat scoped like the codomain (Shape B, `:138-139`), so the arrow's own binders are names that scope holds.
+
+| binder | counts | case |
+|---|---|---|
+| a Pi binder of the type enclosing the arrow | yes | `mk`'s `s`: the inner `(=> I64 I64)` sits under `(0 s Region)` |
+| the arrow's own binders | yes | a bare `(=> (0 s Region) (Buf s) I64)` holds `st s` on its innermost Pi, where `build-pis` puts the row (`lib/surface/surface.chiral:101-106`) |
+| a lambda, `let` or case binder around the row | yes | the block's `s` in `(lam (s u) …)`, for a bare `=>` written in the block |
+| a data parameter, for a field's type | yes | `(data H ((s Region)) (h (f (=> I64 I64))))` gives `f` the row `top`, `st s` |
+| a shadowed binder | yes | entries are written by position, so a region hidden by a later `s` keeps its entry |
+| a binder inside an argument written beside the row | no | `(seal Unit (row top) blk)`: `blk` binds its own `s` |
+| a binder whose kind is a variable later instantiated at `Region` | no | the kind is read where the row is written, §10.2 |
+
+Nothing in this table goes to the author.
+
+**Where the set is computed: the elaborator.** The ruled option says it, *"the elaborator writes the entry"* (`:745`, option (d)). The kernel has no route to it: its judgment returns a type and a usage, `(tc-ok (ty Value) (use (List Qty)))` and `(ck-ok (use (List Qty)))` (`lib/typing/kernel.chiral:411-412`), so nothing it learns at a binder reaches a stored term. Two kernel sites were weighed and refused. A top flag read against the context at comparison time moves under substitution (§9 finding 1). A judgment returning the expanded term changes every arm of `infer` and `check` and moves elaboration into the trusted core, where `docs/decisions/decision-effect-facets.md:109-110` keeps one trusted-core change, the carrier, and names the elaborating producers untrusted.
+
+**What carries the kind.** The scope is a list of names today (`ctx-find`, `lib/surface/surface.chiral:113-116`). Each entry gains a kind shape, the binder skeleton of a written type, read with no evaluation:
+
+```
+(data KShape () (ks-other) (ks-region) (ks-fn (doms (List KShape)) (cod KShape)))
+(data SEnt   () (sent (name Str) (shape KShape)))
+```
+
+A written `Region` is `ks-region`, a written arrow is `ks-fn` over its binders and codomain, and every other type is `ks-other`. A lambda's parameters take the domains of the shape it is elaborated against, and that shape comes from:
+
+| a lambda elaborated as | takes its shape from |
+|---|---|
+| a def's body | the def's declared type, which the driver elaborates first (`lib/surface/parse.chiral:568-579`) |
+| `e` in `(the T e)` | `T` |
+| argument `k` of an application | the head's `k`th domain, when the head is a global, an extern, a constructor, or a local of known shape. The seal's block is this case, P7 |
+| a lambda's body | the shape's codomain |
+| a `let` body or a case arm | the shape the whole form is elaborated against |
+
+A case pattern variable takes its constructor's field shape, and a `let` binder takes its value's shape when the value is a variable, an application of known shape, or a `the`. `SEnv`'s globals, externs and constructors carry their shapes, written as each is installed; those tables hold names today (`lib/surface/surface.chiral:75-80`). A global whose declared type ends in a universe also carries its body's shape, so an alias of an arrow type unfolds once.
+
+**One expansion, where the row is written.** The elaborator writes the entries as ordinary terms. `(row top)` under `s` becomes a `t-row` with its top field set and the entry `(rent region "st" ((t-var i)))`, `i` being `s`'s index there. No bare marker reaches Core, `Term` or `Value`. Under substitution each entry moves with its variable and none is added or dropped: `mk` applied at a region `t` holds `st t`, and a later scope never widens it. The kernel compares rows as they were written.
+
+**The kernel's check.** Kernel rule 2 gains one clause. A `t-row` with its top field set, inferred at context `c`, holds an `st` entry over every entry of `c` whose type is `(v-primty "Region")`, and a row missing one is refused by a named reason, `jg-top-misses-region`. Each `st` argument is checked at `Region` (§10.2). An elaborator that misses a region is refused at the row and one that adds a non-region is refused at the entry, so the ruled meaning is held by the judgment and the elaborator stays an untrusted producer under P5 (`docs/decisions/decision-effect-facets.md:153`). Each written row is inferred once in its own scope: an arrow's row in `infer-pi2` after the binder is bound (`lib/typing/kernel.chiral:879-887`), a `the`'s type in `infer-ann` (`:933-944`), and a type argument where it is checked against its domain.
+
+**What it leaves.** A region binder whose kind no written text gives without evaluation: a lambda checked against a Pi that a type-level `case` computes, or against a type variable instantiated at an arrow. The elaborator gives that binder `ks-other`, a top row written under it misses `st s`, and the kernel refuses the row by name. `(row top (st s))` written out is accepted there and means what the ruling gives the bare form. The gap fails closed, it is a §10.5 corpus row, and a SPEC that widens the elaborator's reading only grows acceptance. No binder has kind `Region` today, so the clause refuses nothing in `lib/` or `prog/` (§5, `:209`).
+
+**The escape.** Scoping is unchanged, and a type written outside `s`'s scope cannot name `s`, so its top row holds no `st s`. Algebra 2 compares region entries by inclusion, top or not (`:174-178`). A closure whose type was written inside the scope holds `st s`, and `{top, st s} ⊆ {top}` is false, so the closure is refused where a type written outside receives it: the seal's result `A`, instantiated at the seal's call outside the block; a data field declared at top level; an outer buffer's element type. A laundering variable meets the same wall, since `(row e)` matches `e` literally and `e` is bound outside `s` (`:366`). Scala refuses at the same place, `AUGSCCBASICS:379 "the capture set of the mutable variable `loophole` cannot refer to variable `f`, which is not visible"`. A closure built inside the block and checked against `A` with no annotation holds no `st s` and leaves. A closure annotated bare inside the block cannot leave even when its body never reads `s`, and `->` or a type written outside is its spelling. That is the cost `:745` priced as one spelling with two meanings by position.
+
+**`mk` under this design.** `(def mk (-> (0 s Region) (Buf s) (=> I64 I64)) (lam (s h) (lam (n) (buf-get s h))))`. The inner `=>` is written under `s` and its own binder, so it elaborates to `(=> (row top (st s)) I64 I64)`. The inner lambda runs at that row, and `buf-get`'s bare row, top with `st` over its own binder, meets it at `s`. `mk` compiles with `st s` in its type, as ruled. A block `(seal (=> I64 I64) (row) (lam (s u) …))` whose body returns `(mk s h)` is refused at its result, since `A` was written at the call.
+
+### 10.2 The `Region` kind
+
+| piece | design |
+|---|---|
+| the kind | `(t-primty "Region")`, an atom beside `Row`, typed `(type 0)` by `infer`'s arm for every atom (`lib/typing/kernel.chiral:840`) |
+| the atom lists | `Region` and `Row` join `base-senv` (`lib/surface/parse.chiral:452`) and `atom-taken?` (`lib/module/loader.chiral:499`). `Row` is absent from both today |
+| quantity | a binder whose type is `(v-primty "Region")` is admitted at quantity 0 alone: at Pi formation beside `linear-binder-bad` (`infer-pi-lin`, `lib/typing/kernel.chiral:874-878`), at `let` (`infer-let2`, `:918`), and at a data field. This is rule 3's twin, and one `Reason` arm names the kind for both |
+| `(st x)` | the region arm of K3's enum takes one argument, checked at `Region`. K4's table maps the label `st` to that arm at arity 1, and the kernel reads the arm and never the label (K3) |
+| values | a region is a neutral variable. No term constructs one, the block's `s` is a fresh variable when the kernel checks the lambda (`lib/typing/kernel.chiral:960-963`), and `Value` gains no form |
+| erasure | a quantity-0 domain, which `ty-kept-doms` drops (`lib/lowering/compile-front.chiral:198-200`). No byte |
+| the sort | `Region` sits at `(type 0)`, so `(0 A (type 0))` may be instantiated at it. A binder `(0 x A)` then has kind `A` where it is written: it adds no entry (§10.1), and `(st x)` is refused, since `x`'s type is `A`. Koka gives heaps a kind of their own, `KOKATYPESKK:344 "pub type hdiv<h::H,a::V,e::E>"`. A separate sort here would forbid that instantiation and add a universe arm to `infer-pi`, and the write-site reading already leaves the instantiation harmless |
+
+**Measured.** P2: at `5a0fd9d2`, `(data Buf ((s Region)) (buf (v I64)))` answers `load: data-group: unknown name Region`. On the scratch compiler, `mk` over `(0 s Region)` with a bare `buf-get` compiles (P1), and so does the body with its inner arrow under `(the (=> I64 I64) …)` (P5). `(def g (-> Region I64) (lam (s) 7))` compiles there at quantity ω (P3), so the quantity rule is new work.
+
+**The name.** The kind keeps `Region`, the name the ruled text writes, `(0 s Region)` (`:745`). The arena at `lib/memory/mem-region.chiral:23` is renamed `BumpArena`, 12 occurrences in that one file, one of them in a comment, and the rename is a step of `E39`'s build.
+
+- Nothing imports the file. A grep of `lib/`, `prog/` and `tools/test/` finds no `mem-region` import, and the profile clause `(memory region)` is a name checked against a two-item list (`lib/surface/parse.chiral:949-951`) that loads no file.
+- `Arena` is taken (`lib/memory/arena.chiral:17`), and the file's header calls its type a bump-allocated arena (`lib/memory/mem-region.chiral:1`). `BumpArena` is bound nowhere under `lib/`, `prog/`, `docs/` or `records/`.
+- The file name and the `(memory region)` discipline keep theirs, since neither names a type.
+
+P4: at `5a0fd9d2` a root importing the file compiles, and `(0 s Region)` beside the import answers `load: Region wrong number of type parameters (expected 1, actual 0)`. On the scratch compiler the same root answers `load: cannot apply a non-function`, the atom shadowing `(Region n)`, since `resolve` tries atoms before data names (`lib/surface/surface.chiral:118-125`). With the rename both compile. Four examples write `Region` on 26 lines, the arena's old name among them (`docs/examples/E22-regions.md`, `docs/examples/E41-region-types.md`, `docs/examples/E111-cell-store.md`, `docs/examples/E113-pool-read.md`), and each owes a `doc-audit` after the build.
+
+**Sites that owe a `revisit` against `:745`, left unedited.**
+
+| file | lines | what moves |
+|---|---|---|
+| `docs/arcs/parts/memory-discipline-M9.md` | `:79`, `:86`, `:153`, `:335` | `(0 s (type 0))` becomes `(0 s Region)` |
+| `docs/arcs/parts/memory-discipline-M9.md` | `:163` | the lowering pass substitutes `s` by `Unit`, a type outside `Region`. It runs after the kernel on an erased position, and the revisit owes that line |
+| `docs/arcs/parts/memory-discipline-M8.md` | `:181`, `:215`, `:218`, `:342`, `:373` | the same binder. `:507` records the change already |
+| `docs/arcs/memory-discipline-arc.md` | `:108` | the `M9` roster row writes the block the same way |
+| `docs/arcs/parts/enforcement-N26.md` | `:207` | the same block |
+
+In this file `:130` and `:139` quote `M9`'s text as it stands, and `:396` is the probe as run.
+
+### 10.3 `row` as a term head
+
+**Parse.** `row` is the eleventh head beside the ten at `lib/surface/parse.chiral:181-190`, read with no binding consulted, as those ten are. `Surf` gains `(s-row (items (List RItem)))`, with `(data RItem () (ri-top) (ri-sym (name Str)) (ri-ent (label Str) (args (List Surf))))`. The symbol `top` is `ri-top`, any other symbol is `ri-sym`, a list headed by a symbol is `ri-ent`, and parse refuses any other item, `row item: …`. Parse still holds no scope (`:161`).
+
+**What an item may be**, at elaboration:
+
+| item | reads as | refused |
+|---|---|---|
+| `top` | the top field, by position, whatever a local `top` is bound to | never |
+| `(l a …)` | the entry K4's table names for `l`, its arity checked and its arguments elaborated as terms | `unknown effect label l`, and a wrong argument count |
+| a symbol `x` | a local binder: a row variable, which the kernel checks at `Row` (rule 2) | every other name, as `unknown row item x`. `(row prnt)` is refused by name, and a misspelt variable cannot become a label, the drift `:747` handed this row |
+
+A zero-arity label of K4's table reads before a local. The first table holds none, so in the first build a symbol is a variable or is refused. A global at kind `Row` is refused in the first build, and `N58`'s bundle opens it with acceptance growing (K6). A repeated item is one entry, since rows are sets (§5 question 5).
+
+**The arrow's first item.** `parse-arrow-go` (`lib/surface/parse.chiral:425-435`) reads a first item headed `row` as the arrow's row: the same `s-row`, elaborated the same way. `s-arr` carries it beside `proc`, `build-pis` puts it on the innermost Pi, and the other Pis of a curried arrow take `(row)` where they take the pure bit today (`lib/surface/surface.chiral:101-106`). A bare `=>` is `(row top)` in that place. Parse refuses `(-> (row …) …)`: `->` is the empty row and keeps one spelling.
+
+**An argument.** `(row top)` written as an argument expands by §10.1 in the argument's own scope. `(seal Unit (row top) blk)` written outside `blk` holds no `st s`, and `(ticks s (row top) b n)` written inside the block holds `st s` (`docs/arcs/parts/memory-discipline-M9.md:335`).
+
+**A local named `row`.** At a head the keyword reads first, as `let` does. `:747` measured 8 such applications, all at `prog/prose-lint.prog:215-222`. P6: `(def f (-> (-> I64 I64) I64) (lam (row) (row 1)))` compiles at `5a0fd9d2` and the root exits 7, and under `E39` parse refuses it, `row item: 1`. A `row` binder used as a value keeps its meaning, which covers the 39 locals `:747` counted. P6's other half: `(row n)` with no local answers `load: unknown name row` today.
+
+**The `prose-lint` rename.** The def at `prog/prose-lint.prog:164` and its eight calls at `:215-222` become `tsv-row`, a name bound nowhere under `lib/` or `prog/`; the def's body calls `tsv3` (`:168`). P8 renamed a scratch copy and compiled both texts with the committed compiler. The two ELFs are byte-identical, 1,585,528 bytes with 0 differing, and their output on one fixture is the same. So the byte gate keeps comparing that root, and its exception is the input: the one root whose source the build edits, compiled from its old text by the old compiler and from its new text by the new one. Phase 19's differential (`tools/test/matcher.sh`) is its behavioural check.
+
+### 10.4 The size, restated
+
+About 17 files and 560 lines, in place of §6's line (`:328`), an estimate with nothing built. Kernel, in `lib/surface/syntax.chiral`, `lib/typing/kernel.chiral` and `lib/typing/diag.chiral`: one `Term` arm with its entry type, one `Value` arm, the algebra at about 90 lines, the `subtype` arm and rule 2 with its top clause at about 60, the quantity rule for `Row` and `Region` at about 10, two `Reason` arms at about 12, and §6's nine walker sites. Core: `c-pi`'s `eff` becomes a row term over 20 sites in 4 files, with `c-row` and its `core->term` arm. Elaborator, `lib/surface/surface.chiral`: the kind shapes and their reading at about 70 lines, and the scope's entry type with the expected shape threaded through its 16 scope-taking functions at about 50. Parse, `lib/surface/parse.chiral`: the head and `parse-row` at about 30, the arrow's row item at about 10, the shape tables at its six `senv-add-*` helpers and eight `elab` calls, and the two atom lists with `lib/module/loader.chiral:499`. The printer at about 15. The renames: 12 occurrences in `lib/memory/mem-region.chiral` and 9 lines of `prog/prose-lint.prog`. A gate script at about 90, carrying `N61`'s corpus. Basis: §6's counts, and the sites this section cites.
+
+### 10.5 Corpus rows this section adds, for `N61`
+
+| form | verdict |
+|---|---|
+| `mk` over `(0 s Region)`, inner bare `=>` | compiles, its type printing `(=> (row top (st s)) I64 I64)` |
+| the same with the inner arrow under `the` in the body | compiles, the same type |
+| a block returning `(mk s h)` through the seal's `A` | refused at the block's result |
+| a closure in the block that reads no `s`, checked against `A` with no annotation | compiles |
+| the same closure annotated bare inside the block | refused at the block's result |
+| `(seal Unit (row top) blk)` and `(ticks s (row top) b n)` inside the block | the first holds no `st s`, the second holds it |
+| a field `(f (=> I64 I64))` under `(data H ((s Region)) …)` | holds `st s` |
+| `(0 x A)` at `A := Region`, then `(st x)` | refused at the entry |
+| a `Region` binder at quantity 1 or ω | refused by the quantity rule |
+| a lambda checked against a type variable instantiated at a region arrow, a bare `=>` in its body | refused, `jg-top-misses-region`; with `(row top (st s))` written out it compiles |
+| `(row prnt)`, `(row (prnt))`, `(row (st))` | `unknown row item prnt`, `unknown effect label prnt`, a wrong argument count |
+| `(row 1)`, and `(lam (row) (row 1))` | refused at parse, `row item: 1` |
+| `(-> (row) I64 I64)` | refused at parse |
+| a root importing `memory/mem-region` | compiles after the rename |
+| `prog/prose-lint.prog` | its ELF byte-identical, Phase 19 green |
+
+### 10.6 Prior art
+
+Scala writes the impure arrow as the top capture set, `AUGSCCBASICS:166 "The impure function type `A => B` is treated as an alias for `A ->{any} B`."`, and refuses a closure where a type written outside its capability's scope receives it (`:379`), the escape §10.1 adopts. Flix introduces a region by a construct of its own, `FLIXREGDOC:8 "We introduce a new region scope with the region construct:"`, so its binder's kind is in the text at the binder, and refuses the escape at scope (`FLIXREGDOC:77`). Koka writes a heap's kind on the binder (`KOKATYPESKK:344`). This tree's block binder is a lambda parameter whose kind comes from the seal's type, which is why the elaborator reads expected shapes. An untrusted producer re-checked by the judgment is this tree's own rule (`docs/decisions/decision-effect-facets.md:153`). **Queried with nothing found:** `infer` over the pinned `AUGSCCBASICS`, 0 hits, so no pin says where Scala computes a capture set. **Owed research, none of it blocking:** that site in Scala's checker, and a soundness result for a scoped top, which §9 already carries.
+
+### 10.7 For the author
+
+Nothing. The binder set is read from the ruled words, and the site, the kind's name and the head's grammar are design.
+
+**Next:** the DESIGN re-audit of this file, after `enforcement/N63`'s audit returns.
