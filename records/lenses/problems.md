@@ -1789,3 +1789,16 @@
 - checked:  2026-10-31
 - owner:    none. [[arcs/checker-core-arc]] is the candidate, beside `CK20` and `CK31`
 - from:     none
+
+### PRB-128 `pack.py --spec --start` cannot re-spec an element whose old example still exists, so the stage's writes are done by hand
+
+- state:    OPEN
+- author:   unreviewed
+- level:    tool
+- about:    `tools/pack/pack.py:260-282`, the example-wins source choice, and `:293-306`, the SPEC filename taken from the first `E<n>-*-SPEC.md` found
+- claim:    The scaffolder starts every pipeline stage it is given, from the artifact that stage is meant to read.
+- measured: **2026-11-06**, at `b8053669`. `E39` was re-minted from the design `docs/arcs/parts/enforcement-N25.md`, and its old SPEC was DEAD, built for the evicted Python oracle. `pack.py E39 --spec --start` bundled the retired example `docs/examples/E39-effect-row.md` as the stage's input, left the dead SPEC in place, left the INDEX row in place, and did not move the roster cell. The `design-to-spec` run overwrote the dead SPEC in place and moved the cell with pack's own `set_roster_state`. A second SPEC file would make every later stage bundle the dead one. The run reports 15 other DEAD SPECs with an example beside them, uncounted here.
+- evidence: `docs/elements/specs/E39-effect-row-SPEC.md` at `b8053669`; the dead text at `f8018eef`
+- checked:  2026-11-06
+- owner:    none. The pipeline tooling, beside `tools/pack/pack.py`'s mint mode
+- from:     `E39`'s `design-to-spec` run
