@@ -1,0 +1,7 @@
+id: GHCGENAPPLY
+url: https://raw.githubusercontent.com/ghc/ghc/37ad47105079d55e0da68f3c660f9bbd2e18047a/utils/genapply/Main.hs
+origin: raw
+pinned: 2026-11-06
+sha256: 768ed3b2c2f52181d6a6ff3e6480041e437ce2f12038d570f8ee6e2f95133963
+lines: 1399
+bytes: 49653
