@@ -586,7 +586,7 @@ on `LE34`, after PRB-112's row on `enforcement`, GAP-28's after it and
 
 **Rescoped 2026-10-01 against queue FE2 (`.planning/DISPATCH-QUEUE.md:114`) and
 [[arcs/enforcement-arc]]'s disposition of the same day (`c150aa6`,
-`docs/arcs/enforcement-arc.md:687-707`).** [[records/lowering-and-emit]] `LE-04`
+`docs/arcs/enforcement-arc.md:688-708`).** [[records/lowering-and-emit]] `LE-04`
 records the move. Thirty-three rows, seven requirements, no requirement text
 changed. Two rows widen in place and three are drawn:
 

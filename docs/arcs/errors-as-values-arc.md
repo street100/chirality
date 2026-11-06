@@ -261,7 +261,7 @@ still orders them after `EV4`.
 | `tck-err`, the floor checker's text verdict | `docs/definitions/bug-classes.md:86`, `:134` | a | `EV7`. The gates are `enforcement/N8`, `N12` |
 | an error result dropped unhandled | `docs/definitions/bug-classes.md:424`, `:442` | a | `EV13` |
 | the `CK21` seam | `checker-core-arc.md:219` | b | `EV18` carries the value; `CK21` the arm |
-| `shape-census.sh`'s mutants reach a run | `enforcement-arc.md:698` | a′, d | `EV12`, held on the census-pin register row; its threshold on `EV3` |
+| `shape-census.sh`'s mutants reach a run | `enforcement-arc.md:699` | a′, d | `EV12`, held on the census-pin register row; its threshold on `EV3` |
 | the flattening in PRB-104 | `records/lenses/problems.md:1462` | a, c | `EV15`. Def-level names, places and missing arms: [[arcs/diagnostics-arc]], as PRB-104 suggests |
 
 **Next is unchanged.** `EV3` is the author's. `EV1` and `EV12` are specced. The
