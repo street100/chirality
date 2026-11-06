@@ -1,0 +1,10 @@
+; e256_map_fns.prog -- E256 Phase 57, row R12, the audit's g10b: map-list producing functions, exit 29
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(import "prelude/list")
+(def add2 (-> I64 I64 I64) (lam (x y) (+ x y)))
+(def mul2 (-> I64 I64 I64) (lam (x y) (* x y)))
+(def use1 (-> (-> I64 I64) I64) (lam (g) (g 10)))
+(def sumat (-> (List (-> I64 I64)) I64) (lam (fs) (case fs (nil 0) ((cons f r) (+ (use1 f) (sumat r))))))
+(def ground (-> (-> I64 I64 I64) I64) (lam (f) (f 2 3)))
+(def compile-main (-> I64 I64) (lam (n) (+ (sumat (map-list I64 (-> I64 I64) add2 (cons 1 (cons 2 nil)))) (ground mul2))))

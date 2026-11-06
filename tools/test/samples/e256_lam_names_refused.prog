@@ -1,0 +1,12 @@
+; e256_lam_names_refused.prog -- E256 Phase 57, row R22, the SPEC audit's h3c: a lambda literal whose arm names use41, exit 3
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def other (-> I64 I64) (lam (x) (* x 3)))
+(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))
+(def appa (-> (0 A (type 0)) (-> A I64) A I64) (lam (A f a) (f a)))
+(def use41 (-> (-> I64 I64) I64) (lam (g) (g 41)))
+(def via (-> (-> (-> I64 I64) I64) I64) (lam (h) (appa (-> I64 I64) h inc)))
+(def ground (-> (-> I64 I64 I64) I64) (lam (f) (f 2 3)))
+(def unused (-> I64 I64) (lam (n) (ground (the (-> I64 I64 I64) (lam (x y) (+ x (via use41)))))))
+(def compile-main (-> I64 I64) (lam (n) (app I64 other 1)))

@@ -1,0 +1,10 @@
+; e256_triple.prog -- E256 Phase 57, row R23, the audit's g12: add3 one argument at a time and short through the default, exit 46
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def add3 (-> I64 I64 I64 I64) (lam (x y z) (+ (* 100 x) (+ (* 10 y) z))))
+(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))
+(def use1 (-> (-> I64 I64) I64) (lam (g) (g 3)))
+(def use2 (-> (-> I64 I64 I64) I64) (lam (g) (g 2 3)))
+(def k1 (-> (-> I64 I64 I64 I64) I64) (lam (f) (use1 (app (-> I64 I64) (app (-> I64 I64 I64) f 1) 2))))
+(def k2 (-> (-> I64 I64 I64 I64) I64) (lam (f) (use2 (app (-> I64 I64 I64) f 1))))
+(def compile-main (-> I64 I64) (lam (n) (- (+ (k1 add3) (k2 add3)) 200)))

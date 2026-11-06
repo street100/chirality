@@ -1,0 +1,9 @@
+; e256_field.prog -- E256 Phase 57, row R3, the design's f7: a closure held in a data field, exit 45
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def other (-> I64 I64) (lam (x) (* x 3)))
+(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))
+(data Box ((B (type 0))) (box (f (-> I64 B))))
+(def unbox (-> (0 B (type 0)) (Box B) I64 B) (lam (B b x) (case b ((box f) (f x)))))
+(def compile-main (-> I64 I64) (lam (n) (+ (unbox I64 (box inc) 41) (app I64 other 1))))

@@ -1,0 +1,8 @@
+; e256_prb124.prog -- E256 Phase 57, row R1, the design's f1 (PRB-124): a closure applied through a variable beside a direct one, exit 45
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def other (-> I64 I64) (lam (x) (* x 3)))
+(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))
+(def via-var (-> (-> I64 I64) I64) (lam (f) (app I64 f 41)))
+(def compile-main (-> I64 I64) (lam (n) (+ (via-var inc) (app I64 other 1))))

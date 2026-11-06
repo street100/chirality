@@ -1,0 +1,80 @@
+; e256-closure-dispatch.prog -- the E256 probe, read by Phase 57's row R20
+; (docs/elements/specs/E256-closure-dispatch-one-closure-sum-SPEC.md §4).
+;
+; It reads a fixture's blob on stdin, runs `load-source-batched ->
+; specialize-singletons -> closconv-sig`, the path `prog/e186-capture-fields.prog`
+; runs, and prints what `datas->n` made of the one `$clo` sum's partial
+; applications: one line, `==E256== $p` and then, for each constructor whose name
+; starts `$p`, its lowered field list in parentheses, in the sum's order.
+;
+; A partial application of a site holding `t` stored arguments is
+; `$p<i>_<j>_<t>` (closconv's `gctor-name`). Its fields are the site's kept
+; captures, then the stored arguments typed at the site's domains `0..t-1`
+; (SPEC §3 step 3(e)). The fixture `tools/test/samples/e256_stored_fields.prog`
+; holds one such constructor, `add2` applied at one through `$applyn1`, with no
+; capture, so the judge reads `==E256== $p (nt-i64)`: `add2`'s first domain.
+;
+; The constructor is named by its prefix, not its indices: `i` and `j` follow
+; the order `collect` meets the sites in, which any fixture edit moves.
+;
+; It asserts nothing and always exits 0. The verdict is the judge's,
+; `prog/gate-closure-dispatch.chiral`, over these bytes. It imports nothing
+; under `lowering/tal/`, as e186's probe does not.
+(import "prelude/prelude")
+(import "lowering/compile-front")
+(import "ports/stdio")
+(import "ports/fd")
+
+(def e256-read-go (=> I64 Bytes Bytes)
+  (lam (fd acc)
+    (let (chunk (read fd 65536))
+      (case (=i (blen chunk) 0)
+        (true acc)
+        (false (e256-read-go fd (bcat acc chunk)))))))
+
+(declare e256-nt->s  (-> NTalTy Str))
+(declare e256-nts->s (-> (List NTalTy) Str))
+(def e256-nt->s (lam (t)
+  (case t
+    ((nt-i64)   "nt-i64")
+    ((nt-str)   "nt-str")
+    ((nt-bytes) "nt-bytes")
+    ((nt-word)  "nt-word")
+    ((nt-data dn as) (str-cat "(nt-data " (str-cat dn (str-cat " [" (str-cat (e256-nts->s as) "])"))))))))
+(def e256-nts->s (lam (ts)
+  (case ts
+    (nil "")
+    ((cons x r) (case r
+      (nil (e256-nt->s x))
+      (_   (str-cat (e256-nt->s x) (str-cat " " (e256-nts->s r)))))))))
+
+(declare e256-find-nd (-> (List NData) Str (Maybe NData)))
+(def e256-find-nd (lam (ds n)
+  (case ds
+    (nil (none))
+    ((cons d r) (case d ((ndata dn cs)
+      (case (str-eq dn n) (true (some d)) (false (e256-find-nd r n)))))))))
+
+; every `$p` constructor's fields, each in parentheses, after a space
+(declare e256-partials (-> (List NDCtor) Str))
+(def e256-partials (lam (cs)
+  (case cs
+    (nil "")
+    ((cons c r) (case c ((ndctor cn ftys)
+      (case (str-starts-with "$p" cn)
+        (true (str-cat " (" (str-cat (e256-nts->s ftys) (str-cat ")" (e256-partials r)))))
+        (false (e256-partials r)))))))))
+
+(def e256-say (=> Str I64) (lam (s) (do (put (str-cat "==E256== " (str-cat s "\n"))) 0)))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (src (bytes->str (e256-read-go 0 (str->bytes ""))))
+      (case (load-source-batched src)
+        ((ld-err m) (e256-say (str-cat "absent load: " (dg-msg m))))
+        ((ld-ok sig)
+          (case (closconv-sig (specialize-singletons sig))
+            ((ccout sig2 stated dsk2)
+              (case (e256-find-nd (datas->n (sig-datas sig2)) "$clo")
+                ((none) (e256-say "absent: no $clo in datas->n's output"))
+                ((some nd) (case nd ((ndata dn cs) (e256-say (str-cat "$p" (e256-partials cs))))))))))))))

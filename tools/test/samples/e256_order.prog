@@ -1,0 +1,8 @@
+; e256_order.prog -- E256 Phase 57, row R11, the SPEC's h5: sub2 exact, curried and over-applied, exit 45
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def sub2 (-> I64 I64 I64) (lam (x y) (- x y)))
+(def use1 (-> (-> I64 I64) I64) (lam (g) (g 20)))
+(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))
+(def ground (-> (-> I64 I64 I64) I64) (lam (f) (f 9 4)))
+(def compile-main (-> I64 I64) (lam (n) (+ (ground sub2) (+ (use1 (app (-> I64 I64) sub2 50)) (* 2 (ground (app (-> I64 I64) sub2)))))))

@@ -1,0 +1,13 @@
+; e256_curried_list.prog -- E256 Phase 57, row R5, the design's f4: a 2-ary closure from a List applied at one, exit 131
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def use1 (-> (-> I64 I64) I64) (lam (g) (g 20)))
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def other (-> I64 I64) (lam (x) (* x 3)))
+(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))
+(data L ((A (type 0))) (lnil) (lcons (h A) (t (L A))))
+(def add2 (-> I64 I64 I64) (lam (x y) (+ x y)))
+(def mul2 (-> I64 I64 I64) (lam (x y) (* x y)))
+(def via-curl (-> (L (-> I64 I64 I64)) I64) (lam (xs) (case xs ((lnil) 0) ((lcons h r) (use1 (app (-> I64 I64) h 40))))))
+(def ground (-> (-> I64 I64 I64) I64) (lam (f) (f 2 3)))
+(def compile-main (-> I64 I64) (lam (n) (+ (app I64 inc 4) (+ (use1 other) (+ (via-curl (lcons add2 lnil)) (ground mul2))))))

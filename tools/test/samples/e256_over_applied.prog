@@ -1,0 +1,9 @@
+; e256_over_applied.prog -- E256 Phase 57, row R8, the design's f9: a 1-ary partial application applied at two, exit 16
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def add2 (-> I64 I64 I64) (lam (x y) (+ x y)))
+(def mul2 (-> I64 I64 I64) (lam (x y) (* x y)))
+(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))
+(def ground (-> (-> I64 I64 I64) I64) (lam (f) (f 2 3)))
+(def compile-main (-> I64 I64) (lam (n) (+ (app I64 inc 4) (+ (ground (app (-> I64 I64) add2)) (ground mul2)))))

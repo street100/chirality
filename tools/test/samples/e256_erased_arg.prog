@@ -1,0 +1,6 @@
+; e256_erased_arg.prog -- E256 Phase 57, row R19, the SPEC's h2: a closure applied to an erased argument, refused
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def idp (-> I64 (0 A (type 0)) A A) (lam (k A x) x))
+(def usep (-> (-> (0 A (type 0)) A A) I64) (lam (f) (f I64 7)))
+(def compile-main (-> I64 I64) (lam (n) (usep (idp 1))))

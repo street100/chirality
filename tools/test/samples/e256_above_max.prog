@@ -1,0 +1,7 @@
+; e256_above_max.prog -- E256 Phase 57, row R18, the SPEC's h1: applied at an arity above every constructor's, refused
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def k1 (-> (0 B (type 0)) B I64 B) (lam (B b x) b))
+(def ground (-> (-> I64 I64 I64) I64) (lam (f) (f 2 3)))
+(def compile-main (-> I64 I64) (lam (n) (ground (k1 (-> I64 I64) inc))))

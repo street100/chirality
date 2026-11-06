@@ -1,0 +1,9 @@
+; e256_erased_unused.prog -- E256 Phase 57, the step 3 build's x1: a closure with an erased stored domain, held unused, exit 21
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def idp (-> (0 A (type 0)) A A) (lam (A x) x))
+(def usep (-> (-> (0 A (type 0)) A A) I64) (lam (g) (g I64 7)))
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def use1 (-> (-> I64 I64) I64) (lam (g) (g 20)))
+(def unused (-> I64 I64) (lam (n) (usep idp)))
+(def compile-main (-> I64 I64) (lam (n) (use1 inc)))

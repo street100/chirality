@@ -1,0 +1,10 @@
+; e256_effect.prog -- E256 Phase 57, row R10, the audit's g11: the effect route, stdout s y s, exit 45
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(import "ports/stdio")
+(def say (=> I64 I64) (lam (x) (let ((_ (put "s\n"))) (* x 10))))
+(def yell (=> I64 I64) (lam (x) (let ((_ (put "y\n"))) (+ x 1))))
+(def appe (=> (0 B (type 0)) (=> I64 B) I64 B) (lam (B f x) (f x)))
+(def twice (=> (=> I64 I64) I64) (lam (f) (f 3)))
+(def via (=> (=> I64 I64) I64) (lam (f) (appe I64 f 4)))
+(def compile-main (=> I64 I64) (lam (n) (+ (twice say) (+ (via yell) (appe I64 say 1)))))

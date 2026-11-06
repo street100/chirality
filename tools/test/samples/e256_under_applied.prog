@@ -1,0 +1,9 @@
+; e256_under_applied.prog -- E256 Phase 57, row R9, the design's f10: a 2-ary variable applied at one, exit 33
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def add2 (-> I64 I64 I64) (lam (x y) (+ x y)))
+(def mul2 (-> I64 I64 I64) (lam (x y) (* x y)))
+(def use1 (-> (-> I64 I64) I64) (lam (g) (g 20)))
+(def part (-> (-> I64 I64 I64) I64) (lam (f) (use1 (f 7))))
+(def ground (-> (-> I64 I64 I64) I64) (lam (f) (f 2 3)))
+(def compile-main (-> I64 I64) (lam (n) (+ (part add2) (ground mul2))))

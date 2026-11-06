@@ -1,0 +1,11 @@
+; e256_exact_out.prog -- E256 Phase 57, row R27: g9's defs with compose applied at three, exit 25
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(import "prelude/list")
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def dbl (-> I64 I64) (lam (x) (* x 2)))
+(def idf (-> I64 I64) (lam (x) x))
+(def compose (-> (-> I64 I64) (-> I64 I64) I64 I64) (lam (f g x) (g (f x))))
+(def at5 (-> (-> I64 I64) I64) (lam (g) (g 5)))
+(def ap3f (-> (-> (-> I64 I64) (-> I64 I64) I64 I64) I64) (lam (h) (h inc dbl 5)))
+(def compile-main (-> I64 I64) (lam (n) (+ (at5 (foldl (-> I64 I64) (-> I64 I64) compose idf (cons inc (cons dbl (cons inc nil))))) (ap3f compose))))

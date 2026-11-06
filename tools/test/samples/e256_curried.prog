@@ -1,0 +1,12 @@
+; e256_curried.prog -- E256 Phase 57, row R4, the design's f3: a 2-ary closure applied at one, exit 131
+; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
+(import "prelude/prelude")
+(def use1 (-> (-> I64 I64) I64) (lam (g) (g 20)))
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def other (-> I64 I64) (lam (x) (* x 3)))
+(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))
+(def add2 (-> I64 I64 I64) (lam (x y) (+ x y)))
+(def mul2 (-> I64 I64 I64) (lam (x y) (* x y)))
+(def via-cur (-> (-> I64 I64 I64) I64) (lam (f) (use1 (app (-> I64 I64) f 40))))
+(def ground (-> (-> I64 I64 I64) I64) (lam (f) (f 2 3)))
+(def compile-main (-> I64 I64) (lam (n) (+ (app I64 inc 4) (+ (use1 other) (+ (via-cur add2) (ground mul2))))))
