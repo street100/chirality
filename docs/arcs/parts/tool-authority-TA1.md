@@ -103,7 +103,7 @@ opens under any uid.
 
 | convention | where |
 |---|---|
-| every `.port` crossing is a named extern with a fixed type; no registry takes a mode or flag word as an argument | `lib/ports/*.port`, 51 externs (`docs/arcs/enforcement-arc.md:734`) |
+| every `.port` crossing is a named extern with a fixed type; no registry takes a mode or flag word as an argument | `lib/ports/*.port`, 51 externs (`docs/arcs/enforcement-arc.md:736`) |
 | a registry buys a naming boundary, what a module may name, at zero bytes | `lib/ports/fd.port:9-12`, `lib/ports/ports.chiral:26-29` |
 | the narrowing is structural because the refinement language is integer intervals and cannot express "this flag word lacks `O_RDWR`" | `docs/decisions/decision-tool-capability.md` §3 (`:67`), `lib/typing/refine.chiral:13-18` |
 | the registry boundary is a convention: a module reaches naming authority by writing one `extern` line | `docs/decisions/decision-tool-capability.md` §5 (`:132-150`) |

@@ -480,7 +480,7 @@ keys by slot (`lib/lowering/upper/closconv.chiral:899`), and that is the fixture
 
 - **Research, owed to `M9`:** the seal's soundness over a graded kernel, FD-62 item
   5(e). A seal-specific run is live. Neither flag waits on it.
-- **`docs/arcs/enforcement-arc.md:930-934`, this row's items.** 51 is ruled. 52,
+- **`docs/arcs/enforcement-arc.md:932-936`, this row's items.** 51 is ruled. 52,
   54 and 55 stand. 53 is discharged at `docs/arcs/memory-discipline-arc.md:108`.
   Their `N25:329` to `:333` read `:349` to `:353`.
 - **`records/author-calls.md:539`** names `N26` as checking an inferred row, and
@@ -626,3 +626,5 @@ Recommendation: (a).
 ### Prior art
 
 A region and effect variables in one set: `TOFTETALPIN97:701-703 "An atomic effect is a term of the form"`, Koka's `st<h>` (FD-62, `records/findings.md:1964`), and Flix, `FLIXREGDOC:53`. The escape is refused at scope: `FLIXREGDOC:77 "The region variable 'rc' escapes its scope."` A name for a set: `KOKABOOK:2806 "alias pure = <div,exn>"`. The seal as a trusted primitive: FD-143, `records/findings.md:4594`. Authority as a set grade: FD-65, `records/findings.md:2114`, which holds no region. Declared effects in Flix and Unison (`.planning/CALLS-RESEARCH-2026-11-01.md:89`), OxCaml's modes and Yarrow's multi-shot result (`:14`) were read in part and stay unpinned. **Owed research:** those pins, and an effect row beside a graded kernel, FD-62 item 5(e), which `GS1` should take. None of them moves this verdict.
+
+**The author on question 1, 2026-11-06:** the full controls for defining effect typing placed on the roadmap, and *"the cut down version that is ready to flesh out later, but actually be built and functional short term"*. Read as option (a). `N25`'s roster row owes the `RESCOPE`, and the parts left out get a placed row of their own.

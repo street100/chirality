@@ -83,7 +83,7 @@ installing a change runs an instance ceremony that creates and homes keys),
    `:541`), `tool-authority-TA14` (the ceremony ruling), `checker-core-CK27`
    (`!=`), `enforcement-N11` (Q6 ruled), `checker-core/CK26` against `N49`,
    and the three texts spelling `ft-created` as a fifth arm
-   (`enforcement-arc.md:1145`, `decision-def-partition` §1, the `E184` SPEC).
+   (`enforcement-arc.md:1147`, `decision-def-partition` §1, the `E184` SPEC).
 3. The rest of wave 1's designs: the reader rows `SY5`, `SY7` to `SY12`;
    `diagnostics/L6` to `L8`; `memory-discipline/M10`; `syscall-custody/SC6`;
    `independent-judgment/J9`; `concurrency/CC1`; `enforcement/N42`.
