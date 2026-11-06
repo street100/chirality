@@ -41,8 +41,27 @@ does; §2 states what the live files require of the build.
 | h1, applied at an arity above every constructor's | 4 | refused, `ground: higher-order application` | the same |
 | h2, a closure applied to an erased argument | 7 | refused, `usep does not lower: body: I64` | the same |
 | **h3, d4's closure made in a def `compile-main` never reaches** | **3** | **3** | **refused, `$applyn1: higher-order application`** |
+| h3b, h3's route with an arm that calls `sh`, a def that does not lower | 3 | 3 | refused, `$applyn1 <- sh: extern does not lower: body is not a lambda chain` |
+| h3c, a lambda literal whose arm names `use41` | 3 | 3 | refused, `$applyn1: higher-order application` |
+| h6, an arm whose callee fails only through the dispatcher | 4 | 4 | refused, `$applyn1: higher-order application` |
+| h7, f1's route beside h3's unreached arm | 45 | 126 | refused, `$applyn1: higher-order application` |
 
 h3 is new information. §2 carries it.
+
+`A2` is F with admission read from the lowering, §3 step 3(f): `P2`'s diff plus
+216 lines added and 59 removed across `closconv.chiral`, `closconv-driver.chiral`,
+`compile-front.chiral`, `compile-back.chiral` and `compile-all.chiral`, 1,610,104 B
+at its `C2 == C3` fixpoint, sha256 `c39c51a2…`. It runs h3, h3b, h3c, h6 and h7
+right: 3, 3, 3, 4 and 45. On every other fixture it computes `P2`'s value or
+refuses where `P2` refuses, and a refusal that went through `$applyn1` now names
+the site: d4 `use41: its arm does not lower: higher-order application`, g9
+`compose`, the same, f5 `pick: lambda chain shorter than its type`. Over the 107
+roots and 98 samples its output is byte-identical to `P2`'s, size, sha256 and
+refusal; every root that reaches the closure pass takes one round of it; compile
+time over the 107 roots is the same, -0.29% on the sum of per-root minima of three
+runs. Fixtures that iterate take two rounds, h3c three. Its diff and the h6 and h7
+sources are under
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e256-rev/`.
 
 ## 1. Deliverable
 
@@ -53,10 +72,12 @@ h3 is new information. §2 carries it.
   in a data field, curried, curried in a `List`, curried from a partial application
   or a capturing lambda, over-applied, under-applied through a variable, and the
   effect route g11. Where F cannot produce the value it refuses by name: f5 names
-  `pick`, d4 names `use41`. A closure whose dispatch arm fails one of §3 step 3(f)'s
-  checks stays out of the sum and refuses only the programs that use it. ⚑ *Audit
-  2026-11-06: an arm that passes them and calls a def that does not lower still
-  refuses every program that dispatches a closure (h3b, the audit note after §5).*
+  `pick`, d4 names `use41`. A closure whose dispatch arm does not lower, as the lowering itself measures it,
+  stays out of the sum and refuses only the programs that use it, by name: the
+  closure pass re-runs on what the lowering measured (§3 step 3(f)). ⚑ *Corrected
+  2026-11-06: this read "fails one of §3 step 3(f)'s checks", a predicate computed
+  in `closconv` that cannot see whether a callee lowers, so h3b refused every
+  program that dispatched a closure; `A2` runs h3b right (EN-65).*
 - **Chosen shape:** F, one sum, exact arms per arity, one argument at a time through
   `$applyn1` (`docs/arcs/parts/enforcement-N63.md:201-222`, the call at `:268-287`).
   Its eleven dispositions are carried as written. The return is the word stated at
@@ -98,7 +119,8 @@ element's step 7 measures in this tree. One `research` run covers both.
 | `st-add-gsite`, `closconv.chiral:720-726` | its mismatch cannot arise once a global keys by its own type | `cwalk-app-head` keys by `ty-of` of the partial application (`closconv.chiral:874-886`), and `ty-of` peels without substituting (`closconv.chiral:536-548`, `peel-n-pi` `closconv.chiral:524-533`), so `ar == k + d` holds at both callers. The `no declared type` arm is unreachable too: `arity` and `ty-of` read the same `sv-type` (`closconv.chiral:491-495`, `closconv.chiral:540`) | agrees, and both arms retire. Five gate mutants aim at it (§3 step 3) |
 | the variable route, `cwalk-app-head` `closconv.chiral:869-871` and `rw-app-disp` `closconv.chiral:1352-1358` | `=i` becomes `<=i`, dispatching to `$applyn<n>` by the supplied count | both read the same comparison; `rw-app-disp` looks the dispatcher up by the arity key | agrees. The over-applied arm (`closconv.chiral:871`, `false`) cannot type-check, since `peel-pi-doms` counts every domain; it stays as it is |
 | `st-pois-defunc`, `closconv.chiral:692-698`, as the channel for a site left out of the sum | the refusal names the global through E187's channel | `st-pois-defunc` poisons the family. Under an arity key a family is every closure of that arity, so `keep-fams` (`closconv-driver.chiral:97-106`) would drop them all for one shallow global | **constrains:** a per-site cause record beside it, appended to `dsk` with `pois` untouched |
-| one `$clo` for the program (`synth-ent`, `closconv-driver.chiral:183-191`) | a site with no arm that lowers stays out, for the one cause of design row 6 | `$applyn1` holds every constructor, so one arm that fails to lower refuses every program that dispatches a closure. h3 measures it: `C0` exits 3, `P2` refuses through `$applyn1`, and the failing arm belongs to a def `compile-main` never reaches. The design's claim that F adds no refusal (`:218-219`) held on the 107 roots and fails on h3 | **constrains:** one admission predicate over every cs-g site, §3 step 3(f), with a cause per refused site |
+| one `$clo` for the program (`synth-ent`, `closconv-driver.chiral:183-191`) | a site with no arm that lowers stays out, for the one cause of design row 6 | `$applyn1` holds every constructor, so one arm that fails to lower refuses every program that dispatches a closure. h3 measures it: `C0` exits 3, `P2` refuses through `$applyn1`, and the failing arm belongs to a def `compile-main` never reaches. The design's claim that F adds no refusal (`:218-219`) held on the 107 roots and fails on h3. A predicate computed in `closconv` cannot close it: h3b's arm passes every check the pass can make and calls `sh`, whose body the back half refuses (`lib/lowering/upper/lower.chiral:417`) | **constrains:** admission is read from the lowering, §3 step 3(f), with a cause per refused site |
+| the seam between the pass and the lowering: `compile-front` (`lib/lowering/compile-front.chiral:487-494`), `lower-defs` and `back-program` (`lib/lowering/compile-back.chiral:249-267`, `lib/lowering/compile-back.chiral:327-331`), `compile-all` (`lib/lowering/compile-all.chiral:18-44`) | none; the design names no reading back | the front and back are separate images that meet only in `compile-all`, which co-loads both (`lib/lowering/compile-back.chiral:11-12`). The back's unit is a def: `lower-defs` records a def `compile-fn` refuses, and `prune-fix` (`lib/lowering/compile-back.chiral:211-216`) drops a caller of a missing name and records its first missing callee, so a dispatcher with one bad arm fails whole and its record does not say which arm. `compile-front` has three readers outside the compiler, `prog/e185-apply-word.prog:117`, `prog/e188-apply-spine.prog:59`, `prog/optimizer-census.prog:207` | **constrains:** the front splits at `closconv-sig` and `compile-all` drives the rounds; the back keeps its pre-prune pool and lowers each arm of a dispatcher that did not survive as a one-arm def of its own. `compile-front` stays as it is, round one, for its three readers, whose fixtures' dispatchers lower |
 | `reg-lam`, `closconv.chiral:774-789` | a lambda literal joins the sum | it registers only a first-order inner body (`fob`, `closconv.chiral:779`). That is the admission rule for cs-lam sites already, and a refused lambda is named by its owner in the skip chain (`lambda stays upper`) | agrees; cs-lam sites get no cause record, since `Csite`'s `cs-lam` carries no owner name |
 | `Csite`, `closconv.chiral:613-615` | `cs-lam` gains its arrow's domains | the readers are `csite-key-eq` `closconv.chiral:630-635`, `site-m` `closconv.chiral:1193-1194`, `arm-body` `closconv.chiral:1145-1146`, `reg-lam` `closconv.chiral:785-789`, and `site-fields` and `site-ckey`, `closconv-driver.chiral:147-150` | constrains: six match sites. And the cs-lam key, `csite-key-eq` and `ckey-lam` (`closconv.chiral:1224-1236`), compares the inner body and captures only. One sum then merges two literals with one body and different domain types, and a stored field takes whichever site registered first. The domains join both keys |
 | stored field types for a cs-g site | the site's own telescope | `g-param-specs` (`closconv.chiral:507-510`) reads g's declared telescope; positions `k` to `k + t - 1` are the stored arguments | agrees |
@@ -120,14 +142,15 @@ element's step 7 measures in this tree. One `research` run covers both.
 2. Every `ApplyEnt` carries `$clo` and the whole constructor map, so `gcon-try`'s
    slot-first lookup (`closconv.chiral:1386-1400`) and `lam-con` (`closconv.chiral:1299-1316`) find the right
    constructor whatever arity the slot names.
-3. A site is admitted to the sum when its arm lowers. The predicate is computed at
-   synthesis, where the complete map exists, and iterated: refusing a site can leave
-   another arm naming that global as a value, which then fails to lower. The set
-   only shrinks, so the iteration stops within the site count. A cs-lam site's arm
-   can name a refused global as well, so the iteration reads cs-lam sites too
-   (§3 step 3(f)). ⚑ *Audit 2026-11-06: the predicate reads two causes and cannot
-   read a third, an arm calling a def that does not lower; see the audit note
-   after §5.*
+3. A site is admitted to the sum when its arm lowers, and the lowering is the
+   judge: the back half lowers each arm of a dispatcher that did not survive on its
+   own, and the closure pass re-runs without the arms that failed. Refusing a site
+   can leave another arm naming that global as a value, which fails in the next
+   round, cs-lam arms among them. The excluded set only grows and its candidates are
+   fixed by `collect`, which does not read it, so the rounds stop within the arm
+   count (§3 step 3(f)). ⚑ *Corrected 2026-11-06: this read "the predicate is
+   computed at synthesis"; a predicate there reads two causes and cannot read an
+   arm calling a def that does not lower, h3b (EN-65).*
 4. The return statement comes first in `peel-def`, and the step that adds it moves
    no byte.
 
@@ -148,18 +171,25 @@ only when emission moves. The record is its
 size, its sha256 and a refusal's first 300 characters. Every sample that compiled
 under both is run with stdin empty, and its exit status and stdout are compared.
 
-### Step 1: the stated channel carries a return
+### Step 1: the stated channel carries a return, and the seam splits
 - **Target:** `lib/lowering/upper/closconv-driver.chiral` at `SynA` (`:136-137`),
   `CCOut` (`:145`) and `synth-apply` (`:204-212`); `lib/lowering/compile-front.chiral`
   at `sp-get` (`:239-243`), `peel-def` (`:249-262`), `peel-why` (`:330-341`),
-  `peel-globals` (`:344-355`) and `bridge-sig` (`:465-485`).
+  `peel-globals` (`:344-355`), `bridge-sig` (`:465-485`) and `compile-front`
+  (`:487-494`); `lib/lowering/compile-back.chiral` at `lower-defs` (`:249-267`);
+  `lib/lowering/compile-all.chiral` at `compile-all` (`:18-44`).
 - **Change:** a stated entry becomes a name, its parameter types and a
   `(Maybe NTalTy)` return. `peel-def` consults the statement first; a stated
   `(some r)` is the return and `ty-cod` goes unread, and `(none)` keeps today's
   read. `synth-apply` states `(none)`, so every dispatcher peels as today. Re-needle
   `apply-word.sh` M1, M4 and M5 (`:298`, `:313`, `:318`) onto the new text, with
-  their pins unchanged.
-- **Size:** S, about 30 lines.
+  their pins unchanged. The seam: `compile-front` splits into `front-load`, the
+  load, `tot-gate` and `specialize-singletons`, and `front-round`, the closure pass
+  and `bridge-sig`, and `compile-front` becomes the one composed with the other.
+  `lower-defs` splits into `lower-pool`, its loop up to and including
+  `filter-erasable`, and the prune, so a caller can keep the pool. `compile-all`
+  calls `front-load` once and then `front-round` and the back. Nothing re-runs yet.
+- **Size:** S, about 55 lines.
 - **Gate:** emission is untouched, so the fixpoint is `C1 == C2`. All 106 roots
   other than `prog/compiler.prog` and all 98 samples are byte-identical to the
   committed binary's. Phases 25 to 28 read as before.
@@ -178,7 +208,8 @@ under both is run with stdin empty, and its exit status and stdout are compared.
 
 ### Step 3: shape F, its promotion, and the gates it changes
 - **Target:** `closconv.chiral`, `closconv-driver.chiral`, `compile-front.chiral`
-  (the comment at `:244-247`, which names `cod-key-eq`); the comments in
+  (the comment at `:244-247`, which names `cod-key-eq`, and step 1's `front-round`),
+  `compile-back.chiral` and `compile-all.chiral` (step 1's seam); the comments in
   `lib/prelude/prelude.chiral:90`, `:138` and `lib/lowering/compile-emit.chiral:281-282`;
   `tools/test/apply-word.sh`, `apply-spine.sh`, `defunc-blame.sh`,
   `capture-fields.sh`; `prog/e185-apply-word.prog`, `prog/e188-apply-spine.prog`,
@@ -200,22 +231,45 @@ under both is run with stdin empty, and its exit status and stdout are compared.
     captures only; a stored domain is an argument the site was applied to. h2
     shows a closure applied to an erased argument refused before this pass, so no
     measured route stores an erased domain, and R19 holds that.
-  - (f) admission: a cs-g site is admitted when `peel-lams` of its arity succeeds on
-    its body (design row 6) and its rewritten arm is first-order by `fob` (`closconv.chiral:433-445`)
-    with no value-position arrow global left outside the constructor map. Iterate
-    until the admitted set is stable. Each refused site appends
-    `(mk-skrec g (sk-defunc g why))` to `dsk`, once per global, with `pois`
-    untouched. `why` is `lambda chain shorter than its type` for the first cause and
-    `its arm applies an arrow it receives` for the second. A site refused for
-    naming a refused global states the second. The arm this reads is the site's
-    `$applyn1` arm, `t = m - 1`, the only arm of `$applyn1` that runs the body. A
-    site's exact arm in `$applyn<n>`, `n > 1`, reads every argument unknown, so
-    `compose`'s fails where its `$applyn1` arm lowers (R14); such an arm is left
-    out of `$applyn<n>`, and the default carries that constructor through
-    `$applyn1` to the same value. A cs-lam site is admitted under the third clause
-    alone, since `reg-lam`'s `fob` already reads the other two; a refused cs-lam
-    site leaves its literal upper, so its owner refuses by `lambda stays upper`,
-    the existing channel, and appends no record (R22).
+  - (f) admission, read from the lowering. One cause is structural and stays in
+    synthesis: a cs-g site whose body `peel-lams` of its arity does not take (design
+    row 6) has no arm to build, stays out, and appends
+    `(mk-skrec g (sk-defunc g "lambda chain shorter than its type"))` to `dsk`.
+    Every other admission is the back half's measurement, in rounds.
+    `closconv-sig-x` takes an exclusion list of `(ctor, n, why)`, nil in round one,
+    and `closconv-sig` is it at nil. An entry at `n = 1` names one of a site's
+    `$applyn1` constructors and takes the site out of the sum: its constructors, its
+    arms and its map entry, so a global naming it stays a value and a literal stays
+    upper. An entry at `n > 1` names a site's exact arm and takes that arm alone out
+    of `$applyn<n>`; the default carries the constructor through `$applyn1` to the
+    same value, which is `compose`'s case in R14, whose `$applyn1` arm lowers with
+    (g)'s typed binders while its exact arm reads every argument unknown. That case
+    is a prediction: `A2` lacks (g), so g9 refuses there, naming `compose`.
+    Constructor names are stable across rounds, since `collect` does not read the
+    list. `back-program-x` is `back-program` that also answers the failing arms:
+    when no `$applyn<n>` carries a skip record it answers nil after one scan of the
+    skip list. Otherwise each arm of such a dispatcher becomes a probe def under the
+    dispatcher's own parameters, its body a one-arm case and no default, lowered
+    through `compile-fn`, `fold` and `filter-erasable` as any def is, then pruned
+    with the step 1 pool less the dispatchers' own functions, every `$applyn<n>`
+    name taken as present. A probe `compile-fn` refuses states `its arm does not
+    lower: ` and the lowering's reason; one the prune drops states `its arm calls `
+    and the callee the prune names, `, which does not lower`. Taking the dispatcher
+    names as present is what makes the reading exact: an arm is blamed for what it
+    does, or for a callee that fails with every dispatcher present. A dispatcher
+    another arm broke blames nothing (h6, R25). `compile-all` re-runs the closure pass
+    while the round's program does not emit and the probe names an arm not yet
+    excluded; when the program emits, or nothing new is named, that round's result
+    stands, refusal and all. Each round adds an arm, so the rounds stop within the
+    arm count; `A2` takes one round on every root and at most three on the fixtures.
+    When the rounds run out, the admitted arms are the greatest set that lower
+    together, on one property:
+    taking an arm out never makes another def lower, because a global left without
+    a constructor and a literal left upper only refuse more. Synthesis appends
+    `(mk-skrec g (sk-defunc g why))` once per global for each cs-g site out at
+    `n = 1`, with `pois` untouched. A cs-lam site out appends no record, since
+    `Csite`'s `cs-lam` carries no owner name, and its owner refuses by `lambda stays
+    upper` (R22). The probe defs live only in the probe and never reach emission.
   - (g) the arm, per constructor `(s, t)` with `r = m - t` remaining, at dispatcher
     `n`: `r = n` runs the body with stored and supplied arguments substituted; `r > n`
     builds `(s, t + n)`. `r < n` does not arise under (h): `$applyn1` has `n = 1 <= r`
@@ -231,7 +285,7 @@ under both is run with stdin empty, and its exit status and stdout are compared.
     more; every word position is `(c-type 0)`; the leading arrow is pure and the
     `n` that follow are crossing. Its statement is `(nt-data "$clo" nil)` then `n`
     `nt-word`, and `(some (nt-word))` as the return.
-  - (j) `closconv-sig` joins collect's `dsk` and synthesis's causes in `CCOut`.
+  - (j) `closconv-sig-x` joins collect's `dsk` and synthesis's causes in `CCOut`.
 - **Change, in the gates.** Every pin below is a prediction. A pin is evidence only
   after its mutant runs, and the run records the measured line.
   - `apply-word.sh`: the probe reads `$applyn1` and `(nt-data "$clo" nil)`. R4
@@ -254,13 +308,13 @@ under both is run with stdin empty, and its exit status and stdout are compared.
   - `defunc-blame.sh`: the subject moves from `e188_slot_break.prog` to
     `e256_short_chain.prog`, f5's source. R1 refused; R2 a cause clause; R3 the
     cause segment names `pick`; R4 it reads `lambda chain shorter than its type` and
-    not the second `why`; R5 the symptom clause verbatim, today
+    not `its arm`; R5 the symptom clause verbatim, today
     `compile-main: extern does not lower: partial application`; R6 the pre-change
     binary's cause names `add2` with `family arity disagrees with the global's`
     (measured on `C0`), so `E187_BASE_REV`'s default (`tools/test/defunc-blame.sh:152`,
     today `21e1b28`, a binary that states no cause) moves to the commit before this
     step's. Its mutants become: the per-site record goes unappended; the
-    two `why` strings swapped; the record built `(sk-defunc why why)`; M4 unchanged
+    short-chain `why` spelled `its arm does not lower: `; the record built `(sk-defunc why why)`; M4 unchanged
     (`lib/lowering/skip-diag.chiral`); the short-chain site admitted, so every
     dispatcher refuses and R5 reddens.
   - `capture-fields.sh` and its probe read `$clo`. The fixture's four sites are all
@@ -268,11 +322,12 @@ under both is run with stdin empty, and its exit status and stdout are compared.
     stand.
   - `e188_slot_break.prog`'s header states it as F's value fixture, `v: 105`.
 - **Size:** L. About 250 lines added and 120 removed in the pass, the design's
-  estimate (`docs/arcs/parts/enforcement-N63.md:329-337`), with steps 1 and 2 already in; about 150 lines across the
-  four gates and three probes.
+  estimate (`docs/arcs/parts/enforcement-N63.md:329-337`), with steps 1 and 2 already in, and (f)'s rounds and probe,
+  inside `A2`'s 216 lines added and 59 removed over `P2`, step 1's split among them; about 150 lines across the four gates and three probes.
 - **Gate:** the build rule, first agreement at `C2 == C3`, stop at `C4`. Then the
   census: 53 of 107 roots move and 43 keep their bytes, the three probes among the
-  movers since their blobs hold the pass; 0 new refusals; of the 98 samples present
+  movers since their blobs hold the pass; 0 new refusals; every root that reaches
+  the closure pass takes one round, read from a scratch build that traces each round; of the 98 samples present
   at step 1, 72 compile, `e188_slot_break` newly; 71 runs match `C0`'s exit and stdout. A mover outside the
   design's 53, or a census line that differs, is stated with the root and its cause
   before promotion. Phases 25 to 28 green, Phase 25 with `E185_BASE_CC` as above.
@@ -280,7 +335,8 @@ under both is run with stdin empty, and its exit status and stdout are compared.
   together: Phases 25 to 28 read the per-family names and the retired guard, so a
   promotion without the rewrites reddens them, and rewrites without the
   promotion read a binary that still emits `$apply0`. Steps 1 and 2 take out every
-  part that moves no byte. Only R6's revision, above, cannot ride in it.
+  part that moves no byte. (f)'s probe reads the `$applyn<n>` names this step
+  introduces, so it rides here too. Only R6's revision, above, cannot ride in it.
 
 ### Step 4: the gate, Phase 57
 - **Target:** `tools/test/closure-dispatch.sh`, new; `tools/test/samples/e256_*.prog`,
@@ -403,13 +459,29 @@ and the run copies them in verbatim.
 ; e256_lam_names_refused (h3c), exit 3: d4's defs but its compile-main, plus ground
 (def unused (-> I64 I64) (lam (n) (ground (the (-> I64 I64 I64) (lam (x y) (+ x (via use41)))))))
 (def compile-main (-> I64 I64) (lam (n) (app I64 other 1)))
+
+; e256_callee_fails (h3b), exit 3: other, app, add2, and ground as h3c's
+(def sh (-> I64 I64 I64) add2)
+(def hh (-> I64 I64 I64) (lam (x y) (+ x (sh y 1))))
+(def unused (-> I64 I64) (lam (n) (ground hh)))
+(def compile-main (-> I64 I64) (lam (n) (app I64 other 1)))
+
+; e256_through_disp (h6), exit 4: h3's defs but its compile-main
+(def hk (-> I64 I64) (lam (x) (+ x (app I64 other 1))))
+(def compile-main (-> I64 I64) (lam (n) (app I64 hk 1)))
+
+; e256_shared (h7), exit 45: h3's defs but its compile-main
+(def via-var (-> (-> I64 I64) I64) (lam (f) (app I64 f 41)))
+(def compile-main (-> I64 I64) (lam (n) (+ (via-var inc) (app I64 other 1))))
 ```
 
 g10b, g3 and g12 are the audit's, at
 `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/n63-audit/fx/`.
 h3c's complete source is the SPEC audit's, at
 `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e256-audit/fx/h3c_lam.chiral`;
-it exits 3 under `C0`.
+it exits 3 under `C0`. h3b is the SPEC audit's `h3b_callee.chiral` in the same
+directory. h6 and h7 are this SPEC's revisit's, at
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e256-rev/fx/h6_through.chiral` and `h7_shared.chiral`.
 `e256_stored_fields` holds `add2` reaching `$applyn1` once, so `$p<i>_<j>_1` exists
 for it.
 
@@ -423,14 +495,17 @@ for it.
 | R10 | g11 | 45, and stdout is `s\ny\ns\n` |
 | R11 | h5 | 45; a swapped operand anywhere gives another value |
 | R12, R13, R14 | g10b, g3, g9 | 29, 60, 13 |
-| R15 | h3 | 3: a closure whose arm fails a named check refuses only what uses it |
-| R16 | d4 | no ELF; the cause segment names `use41` and reads `its arm applies an arrow it receives` |
+| R15 | h3 | 3: a closure whose arm does not lower refuses only what uses it |
+| R16 | d4 | no ELF; the cause segment names `use41` and reads `its arm does not lower: higher-order application` |
 | R17 | f5 | no ELF; the cause segment names `pick` and reads `lambda chain shorter than its type` |
 | R18, R19 | h1, h2 | no ELF; h1's chain names `ground` with `higher-order application`, h2's names `usep` |
 | R20 | the probe over `e256_stored_fields` | the partial application's one stored field is `nt-i64`, `add2`'s first domain |
-| R21 | the pre-change binary, `E256_BASE_REV` the commit before step 3's | f1 126, f3 72, g11 80 with stdout `s\ns\ns\n`, d4 4, h3 3, h3c 3: each fixture reaches the defect, and h3 and h3c are programs `C0` runs right |
+| R21 | the pre-change binary, `E256_BASE_REV` the commit before step 3's | f1 126, f3 72, g11 80 with stdout `s\ns\ns\n`, d4 4, h7 126, h3 3, h3b 3, h3c 3, h6 4: each fixture reaches the defect, and h3, h3b, h3c and h6 are programs `C0` runs right |
 | R22 | h3c | 3: a lambda literal whose arm names a refused global stays upper with its owner, and `$applyn1` lowers |
 | R23 | g12, `add3` applied one argument at a time and short through `$applyn2`'s default | 46 |
+| R24 | h3b | 3: an arm calling a def that does not lower stays out, and `$applyn1` lowers |
+| R25 | h6 | 4: an arm whose callee fails only through the dispatcher stays in |
+| R26 | h7 | 45: a closure dispatched beside an arm that does not lower keeps its arm |
 
 The cause segment is cut as `defunc-blame.sh` cuts it: the text after the first
 `defunctionalization refused: `, empty when absent.
@@ -447,18 +522,22 @@ line.
 | M3 | the `n > 1` default applies its arguments last first | R11, R23; R8's `add2` commutes |
 | M4 | the default applies one argument and returns | R8, R11, R23 |
 | M5 | `rw-app-disp`'s variable route back to `=i`, collect left at `<=i` | R9 |
-| M6 | the admission predicate admits every site | R15, R16, R17, R22 |
-| M7 | the per-site record is built `(sk-defunc why why)` | R16, R17 |
+| M6 | `compile-all` never re-runs the closure pass, the exclusion count compared as equal | R15, R16, R22, R24, R25, R26, measured on `A2`: each refuses through `$applyn1`, and d4's cause segment is empty. R17 holds, since f5's cause is synthesis's |
+| M7 | the per-site record is built `(sk-defunc why why)` | R16, R17, measured on `A2` |
 | M8 | a stored field spelled `(t-var 0)`, the prototype's | R20 |
-| M9 | `arrow-key-eq` compares the codomains with `core-eq` beside the counts | every row that makes a closure reads refused, R1 to R15, R22, R23: `gcon-try`'s and `lam-con`'s `ka-find` meet a dispatcher key whose codomain is not the value's |
+| M9 | `arrow-key-eq` compares the codomains with `core-eq` beside the counts | every row that makes a closure reads refused, R1 to R15, R22 to R26: `gcon-try`'s and `lam-con`'s `ka-find` meet a dispatcher key whose codomain is not the value's |
 | M10 | `$applyn1` holds only the constructors with `t = 0` | R4 to R7, R11: a partial application reaching `$applyn1` finds no arm |
+| M11 | the probe's prune takes no `$applyn<n>` name as present | R25, the one row of the fourteen run on `A2` that moves: `hk` is blamed for calling `app` |
+| M12 | a probe that lowers is blamed as well | R15, R22, R24, R25, R26, measured on `A2`: `other`, `inc` and `hk` are blamed with the arm that fails |
+| M13 | an entry at `n > 1` takes its whole site out | R14: `compose` leaves the sum |
 
 The "breaks" column is the prediction. The script carries the measured line, and
 a mutant whose measured line differs from the prediction is stated at its pin.
 
 - **Done when:** `tools/test/closure-dispatch.sh` prints every row `ok` and every
   mutant at its measured pin, Phases 25 to 28 are green, and step 3's census reads
-  53 movers, 0 new refusals and 71 matching runs, or names each difference.
+  53 movers, 0 new refusals, one round per root and 71 matching runs, or names each
+  difference.
 
 ## 5. Residue and links
 
@@ -477,12 +556,16 @@ a mutant whose measured line differs from the prediction is stated at its pin.
   `enforcement/N61` records its baseline after step 5. `records/author-calls.md:750`
   option (c) waits on `PRB-124`'s repair, which is this element.
 - **Revisit:** the design's claim that F adds no refusal
-  (`docs/arcs/parts/enforcement-N63.md:218-219`) is false for the prototype on h3 and
-  holds under §3 step 3(f) for h3 and h3c. It is false under 3(f) on h3b, the audit
-  note below. The shape and the call stand; the sentence wants the measurements
-  beside it.
+  (`docs/arcs/parts/enforcement-N63.md:218-219`) is false for the prototype `P2` on
+  h3, h3b, h3c, h6 and h7, and holds for all five under §3 step 3(f), measured on
+  `A2`. The shape and the call stand; the sentence wants the measurements beside it.
 - **Owed research:** one `FD` row for `OCAMLCMMH` and `GHCGENAPPLY`, and a pin of
-  "Making a fast curry" for step 7's comparison.
+  "Making a fast curry" for step 7's comparison. A pin of Hovgaard, Henriksen and
+  Elsman, "High-Performance Defunctionalisation in Futhark" (TFP 2018), which meets
+  step 3(f)'s fork with type restrictions that forbid the functions it cannot
+  defunctionalize: shape B's route, ruled out at
+  `docs/arcs/parts/enforcement-N63.md:163-167`. Unpinned; read from the abstract
+  and the 0.4.0 release notes only.
 - **Related:** [[arcs/parts/enforcement-N63]], [[arcs/enforcement-arc]],
   [[banks/erasure]], [[decisions/decision-closure-family-key]],
   [[decisions/decision-erased-word-level]], [[E185]], [[E186]], [[E187]], [[E188]],
@@ -534,3 +617,7 @@ applied; **(c)** accept it, with h3b pinned refused as a row and a roster row
 opened for the repair. The audit leans to (a), since the design ruled out shape B
 for refusing what F runs right (`docs/arcs/parts/enforcement-N63.md:163-167`),
 and (a) is the one that makes §1's sentence true.
+
+⚑ *2026-11-06: FLAG 1 is settled as (a) by principle, EN-65, and §3 step 3(f)
+carries it, measured on `A2`. The SPEC stays unmarked; 3(f), R24 to R26 and
+M11 to M13 are new since this audit and owe a SPEC-level re-audit.*
