@@ -65,7 +65,7 @@ Every `file:line` below was opened this run. ⚑ Audit 2026-10-04: re-opened at 
 `grep -oE '[0-9]+ passed, [0-9]+ failed'` and adds nothing when the grep finds
 nothing, with no `else` (`tools/test/run-tests.sh:134-138`). Five dispatched
 phases print `N ok, M FAIL` instead: `apply-word.sh:290`,
-`capture-fields.sh:257`, `defunc-blame.sh:395`, `apply-spine.sh:376`,
+`capture-fields.sh:257`, `defunc-blame.sh:364`, `apply-spine.sh:358`,
 `crypto.sh:401`. Their 11 + 9 + 11 + 11 + 8 = 50 rows run and gate by exit
 code, and the assertion count omits them. The log holds **491** `ok` lines
 against the reported 441, and the 19 tallies that do parse sum to exactly 441.
@@ -306,7 +306,7 @@ class fold (`enforcement/N21`), the gate ports (N10's residue).
 
 | needed | evidence | arc it belongs to |
 |---|---|---|
-| the suite's tally reads the five phases that print `N ok, M FAIL`, or refuses a phase log with no tally. Absorbed by this design's first commit if the element mints as sized; a row only if it should land sooner | `tools/test/run-tests.sh:134-138`; `apply-word.sh:290`, `capture-fields.sh:257`, `defunc-blame.sh:395`, `apply-spine.sh:376`, `crypto.sh:401`; 441 reported against 491 run | enforcement, requirement 6 |
+| the suite's tally reads the five phases that print `N ok, M FAIL`, or refuses a phase log with no tally. Absorbed by this design's first commit if the element mints as sized; a row only if it should land sooner | `tools/test/run-tests.sh:134-138`; `apply-word.sh:290`, `capture-fields.sh:257`, `defunc-blame.sh:364`, `apply-spine.sh:358`, `crypto.sh:401`; 441 reported against 491 run | enforcement, requirement 6 |
 | `mutant.sh`'s matrix under a phase or under the witness's route | PRB-55, `OPEN`, `owner: none` (`records/lenses/problems.md:770`) | enforcement, requirement 6 |
 | a falsifier for each of `profile-target.sh`'s eleven uncovered rows; Q6 is ruled, cost exempts none and picks the tier (`records/author-calls.md:549`) | PRB-56, `OPEN` (`records/lenses/problems.md:784`); Reading 2 | enforcement, requirement 6 |
 | a falsifier for `linear-mint.sh`'s 22 uncovered rows; GA-07 reads `FIXED` over ten of 32 | `records/gate-audit.md:174`; Reading 2 | enforcement, requirement 6 |

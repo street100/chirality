@@ -129,7 +129,7 @@ element's step 7 measures in this tree. One `research` run covers both.
 | the dispatcher's `Core` type, `apply-ty` `closconv.chiral:1183-1185` | the prototype's `(c-var 0)` is replaced | `(c-var 0)` lowers through `term->ntalty`'s type-variable arm to `nt-word` (`compile-front.chiral:98`), so a stated return of `nt-word` is unfalsifiable over it: drop the statement and the dispatcher reads the same. `(t-type 0)` lowers to nothing (`compile-front.chiral:100`), and the loader already stores it as a placeholder no reader reads (`lib/module/loader.chiral:412`, `:424`) | constrains: every word position of the dispatcher's `Core` type is spelled `(c-type 0)`, and the statement is then the only source of its lowering types |
 | `keep-fams`, `closconv-driver.chiral:97-106` | dispatchers `1..M` for `M` the largest family arity (`docs/arcs/parts/enforcement-N63.md:229`) | memberless families are dropped first, so `M` is the largest kept arity; a variable applied above it finds no entry and stays higher-order. h1 measures the refusal | agrees |
 | `case-sty`, `lib/lowering/upper/lower.chiral:183-191` | a word scrutinee takes its data from its first arm | every dispatcher result is now the word | agrees; the 71 sample runs match `C0` (`docs/arcs/parts/enforcement-N63.md:253-261`) |
-| the gates keyed on the per-family names | `apply-word.sh` R4, `defunc-blame.sh`, `apply-spine.sh` (`docs/arcs/parts/enforcement-N63.md:285`) | `apply-word.sh` R1 to R5 read `$apply0` and `$clo0` (`tools/test/apply-word.sh:227-231`), and all five of its mutants aim at code this element rewrites (`tools/test/apply-word.sh:298-319`). `apply-spine.sh` R4 reads `$apply0` (`tools/test/apply-spine.sh:251`), and its R5 reads the slot-break refusal (`tools/test/apply-spine.sh:107`, `tools/test/apply-spine.sh:208-215`). `capture-fields.sh`, a fourth gate, reads `$clo0` (`tools/test/capture-fields.sh:152-155`). Three probes are Phase 7 roots naming them: `prog/e185-apply-word.prog:75`, `prog/e185-apply-word.prog:121`, `prog/e188-apply-spine.prog:64`, `prog/e186-capture-fields.prog:288-292` | constrains: four gates and three probes in step 3's commit |
+| the gates keyed on the per-family names | `apply-word.sh` R4, `defunc-blame.sh`, `apply-spine.sh` (`docs/arcs/parts/enforcement-N63.md:285`) | `apply-word.sh` R1 to R5 read `$apply0` and `$clo0` (`tools/test/apply-word.sh:227-231`), and all five of its mutants aim at code this element rewrites (`tools/test/apply-word.sh:298-328`). `apply-spine.sh` R4 reads `$apply0` (`tools/test/apply-spine.sh:251`), and its R5 reads the slot-break refusal (`tools/test/apply-spine.sh:107`, `tools/test/apply-spine.sh:208-215`). `capture-fields.sh`, a fourth gate, reads `$clo0` (`tools/test/capture-fields.sh:152-155`). Three probes are Phase 7 roots naming them: `prog/e185-apply-word.prog:75`, `prog/e185-apply-word.prog:121`, `prog/e188-apply-spine.prog:64`, `prog/e186-capture-fields.prog:288-292` | constrains: four gates and three probes in step 3's commit |
 | the gate's form, `records/author-calls.md:546`, `prog/gate-registration.chiral:850-852`, `:1285` | a gate script, `tools/test/closure-dispatch.sh` | ruled 2026-10-03: every new gate is chirality, its judgment native on the judge floor. The registration witness refuses a `tools/test/*.sh` outside its seed that holds no `judge_build` call, even with a reasoned residue entry (M16, `:1285`). `E255` is the precedent for the split, `tools/test/zero-contract.sh` the front end and `prog/gate-zero-contract.chiral` the judge (`tools/test/zero-contract.sh:1-25`, `:122-124`), and `E39`'s Phase 58 follows it. A gj-run child inherits the judge's stdin already read to EOF, so a judge reads a compile's refusal by running the compiler under `/bin/sh`, `E242`'s form (`prog/gate-linear-record.chiral:19-21`, `:80`) | constrains: Phase 57's verdicts are rows of `prog/gate-closure-dispatch.chiral`, built through `tools/test/judge.sh`'s `judge_build`; `tools/test/closure-dispatch.sh` builds the compilers and blobs and hands the judge its lines |
 | comments naming `$apply0` | none | `lib/prelude/prelude.chiral:90`, `:138`; `lib/lowering/compile-emit.chiral:281-282`; the E185 note at `apply-ty` (`closconv.chiral:1166-1182`) and the E188 note at `st-add-gsite` (`closconv.chiral:697-719`) | constrains: comment edits, which owe the build rule |
 
@@ -321,12 +321,12 @@ under both is run with stdin empty, and its exit status and stdout are compared.
     `E185_BASE_REV`'s, and this step moves that image, so R6's default has to name
     the commit holding this step's binary. A commit cannot name its own hash, so
     the move is a one-line commit straight after this one, with the note appended
-    after the file's last line (`tools/test/apply-word.sh:327-335` is cited by
+    after the file's last line (`tools/test/apply-word.sh:336-344` is cited by
     number), as `fe9b6984` moved it to `e8607b9a`. This step's own Phase 25 run sets
     `E185_BASE_CC` to the promoted binary and says so.
   - `apply-spine.sh`: R4 reads `$applyn3`, which `e188-use` calls. R5 becomes "the
     slot-break fixture prints `v: 105`". M2 and M3 aimed at the retired guard
-    (`tools/test/apply-spine.sh:328-346`); M2 becomes "`fv-site` keys by the callee slot again", which
+    (`tools/test/apply-spine.sh:314-328`); M2 becomes "`fv-site` keys by the callee slot again", which
     reddens R5, and M3 is struck with a line saying why. M1, M4 and M5 keep their
     needles in `arm-body`.
   - `defunc-blame.sh`: the subject moves from `e188_slot_break.prog` to
@@ -750,3 +750,13 @@ callee a pruned probe names, the first missing one, measured.
 
 **Ready to build.** R14, R27 and M13 are predictions until (g) is built.
 
+
+## Build notes, step 3, 2026-11-06
+
+Built at `3a2d7a16`. Drift from the plan, measured by the implement run:
+
+- **3(e) corrected toward §1.** A stored field typed at the site's domain dropped the whole `$clo` when that domain was an erased type argument (`(type 0)` lowers to nothing), so a program holding such a closure unused refused, against §1's promise. Stored domains now go through `field-erased?`, the capture rule, and the stored binders are re-addressed after E100's `cap-subst`. `x1_erased_unused` exits 21 under `C0`, `A2` and the build. Its row and mutant (`u-stfields`'s `(field-erased? p)` read as `false`) go to step 4's judge as `e256_erased_unused`.
+- **The R6 follow-up is not owed.** The E185 fixture's image stays 57,720 B under `e8607b9a`, `1a1734eb` and the build.
+- **Pins that moved from the plan:** `apply-word` M1 now reads `bad absent absent absent absent bad`; `apply-spine` M5 also reddens R5; `defunc-blame` M5 reads `ok ok ok bad ok ok`, so R1, R5 and R6 there have no falsifier, stated in the file; `E187_BASE_REV` moves to `1a1734eb`.
+- **A name clash:** the helpers `ex-has`, `ex-new` and `ex-count` collided with `lib/evidence/expect.chiral`'s constructor and are `exn-has`, `exn-new` and `exn-count`.
+- **Census:** 53 of 107 roots move, 43 keep their bytes, 11 refuse alike, 0 new refusals, 71 sample runs match, all 205 records identical to `A2`'s. The +2.03% was not re-measured.

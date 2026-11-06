@@ -304,7 +304,7 @@ compare equal, so the non-empty guard runs before every `cmp`.
 ### Step 4: `closconv.chiral` builds `DefWhy`
 
 - **Target:** `lib/lowering/upper/closconv.chiral:692-698`, `:723`, `:726`;
-  `tools/test/defunc-blame.sh:340-341` and `:349`.
+  `tools/test/defunc-blame.sh:340-341` and `:349`. ⚑ *E256 step 3 (`3a2d7a16`) removed M2's `st-pois-defunc` needles at `:340-341`; the line read at `:349` is now `:340`, its `mutate` target `closconv-driver.chiral`.*
 - **Change:** `st-pois-defunc` takes a `DefWhy`, the two literals become
   `(dw-no-declared-type)` and `(dw-family-arity)`, and `skwhy-detail`
   (`skip-diag.chiral:37-38`) renders through `defwhy-text` so `defunc-lines` keeps
@@ -317,7 +317,7 @@ compare equal, so the non-empty guard runs before every `cmp`.
 - **Target:** `lib/lowering/skip-diag.chiral:15`, `:25-38`, `:92-106`, `:119-121`;
   `lib/lowering/compile-back.chiral:191`, `:211`, `:271`;
   `lib/typing/diag.chiral:749-751`; `tools/test/samples/e158_doc.prog:154`;
-  `tools/test/defunc-blame.sh:358`; `tools/test/row.sh:674`,
+  `tools/test/defunc-blame.sh:349`; `tools/test/row.sh:674`,
   `tools/test/face.sh:545`, `tools/test/pretty.sh:481`, and the two carriers
   `render-doc.sh:492-495` and `pretty.sh:475-482`.
 - **Change:** `SkRoot` gets five arms (`skr-body (site SkLow)`,

@@ -382,7 +382,7 @@ the step that introduced it.
 - **Targets:** `tools/test/defunc-blame.sh` (new),
   `tools/test/apply-spine.sh`. Outside the blob, so no rebuild is owed.
 - **Change:** §5's script, with its `# not-a-phase:` declaration and a non-blank
-  reason. And ⚑ **`apply-spine.sh:336`'s M3 needle
+  reason. And ⚑ **`apply-spine.sh:336`'s M3 needle (⚑ removed at E256 step 3, `3a2d7a16`: M3 is struck, note at `apply-spine.sh:324-328`)
   `(false (st-add-pois st key))` goes stale at Step 2**: `mutate` enforces the
   occurrence count at exactly 1 and would grade `bad`, taking that gate from
   `11 ok, 0 FAIL` to `10 ok, 1 FAIL`. Repoint it to the new
