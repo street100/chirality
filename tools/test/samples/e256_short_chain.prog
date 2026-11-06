@@ -1,0 +1,25 @@
+; e256_short_chain.prog -- the E256 REFUSAL fixture, the design's f5: a
+; function-value global whose body is shallower than its type.
+;
+; `pick`'s type takes a type, an arrow and the arrow's own argument, three
+; domains, and its body is two lambdas deep, returning `f` itself.  Closure
+; dispatch builds no arm for it: there is no lambda chain of its arity to
+; substitute into (design row 6), so the site stays out of the one sum, the
+; pass states the cause `lambda chain shorter than its type` naming `pick`,
+; and the program refuses rather than computing a value.  Lowering a def at
+; its lambda depth is not built (the E256 SPEC's non-goals).
+;
+; `tools/test/defunc-blame.sh` reads the refusal: R3 the cause names `pick`,
+; R4 it reads the structural cause and not an arm's.  Measured on the
+; pre-E256 binary the same program refuses with the cause `add2: family arity
+; disagrees with the global's`, which is R6.
+;
+; HOME: tools/test/samples/, not prog/.  Phase 7 discovers roots with
+; `grep -rl '^(def compile-main' lib prog`, and this file needs a
+; `compile-main`, so under prog/ it would move the root census.
+(import "prelude/prelude")
+(def add2 (-> I64 I64 I64) (lam (x y) (+ x y)))
+(def mul2 (-> I64 I64 I64) (lam (x y) (* x y)))
+(def pick (-> (0 B (type 0)) (-> I64 B) (-> I64 B)) (lam (B f) f))
+(def ground (-> (-> I64 I64 I64) I64) (lam (f) (f 2 3)))
+(def compile-main (-> I64 I64) (lam (n) (+ (ground (pick (-> I64 I64) add2)) (ground mul2))))

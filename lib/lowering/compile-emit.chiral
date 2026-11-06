@@ -278,8 +278,8 @@
 ;
 ; H8's own bound, stated because it is a real one and the retired gate is no
 ; longer here to state its neighbour. The scan is over the object program's
-; REIFIED fns (`obj`) -- closure conversion's lifted globals (`$clo<n>` /
-; `$apply<n>` / `$k<i>_<j>`, closconv.chiral) included, since by this point they
+; REIFIED fns (`obj`) -- closure conversion's lifted globals (`$clo` /
+; `$applyn<n>` / `$k<i>_<j>` / `$p<i>_<j>_<t>`, closconv.chiral) included, since by this point they
 ; are ordinary object fns -- but NOT the byte runtime and NOT the linked wrapper
 ; bodies. A crossing the substrate itself reaches (nb-arena-grow ->
 ; nb-sys-mprotect) is not charged to the composition, because it is not a port

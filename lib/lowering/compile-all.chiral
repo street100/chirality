@@ -16,36 +16,57 @@
 
 (data CAllR () (ca-ok (elf Bytes)) (ca-err (msg Str)))
 ; E256: the front is loaded once, then the closure pass and the bridge run as
-; one round (`front-round`).  One round is all there is yet.
+; a round (`front-round`) and the back lowers it.  Step 3(f): the closure pass
+; re-runs while the round's program does not emit and the lowering names a
+; dispatcher arm that does not lower and is not yet excluded; when the program
+; emits, or nothing new is named, that round's result stands, refusal and all.
+; The excluded set only grows and its candidates are fixed by `collect`, which
+; does not read it, so the rounds stop within the arm count.
+(declare exn-has (-> (List (Pair Str (Pair I64 Str))) Str I64 Bool))
+(def exn-has (lam (ex cn n) (case ex (nil false) ((cons e r) (case e ((pair c kw) (case kw ((pair k w)
+  (case (and (str-eq c cn) (=i k n)) (true true) (false (exn-has r cn n)))))))))))
+(declare exn-new (-> (List (Pair Str (Pair I64 Str))) (List (Pair Str (Pair I64 Str))) (List (Pair Str (Pair I64 Str)))))
+(def exn-new (lam (fs ex) (case fs (nil ex) ((cons f r) (case f ((pair c kw) (case kw ((pair k w)
+  (case (exn-has ex c k) (true (exn-new r ex)) (false (exn-new r (cons f ex))))))))))))
+(declare exn-count (-> (List (Pair Str (Pair I64 Str))) I64))
+(def exn-count (lam (ex) (case ex (nil 0) ((cons e r) (+ 1 (exn-count r))))))
+(declare ca-round (=> Sig Str (List (Pair Str (Pair I64 Str))) CAllR))
+(def ca-round
+  (lam (sig entry ex)
+    (case (front-round sig entry ex)
+      ((fr-err m) (ca-err m))
+      ((fr-ok defs datas prims ports dsk)
+        (case (back-program-x defs datas prims dsk) ((pair br fails)
+          (case br
+            ((br-err m) (ca-err m))
+            ((br-ok fns lits skips)
+              ; H8: the declared port manifest rides through to the emit gate --
+              ; emit-elf-m REFUSES a program that calls a crossing the profile
+              ; froze out. `ports` is (none) when the source declares no profile.
+              ; E160's module coordinates USED to ride the same seam, so the emit
+              ; gate could decide their (pure)/(crosses) claim. E161 retired that
+              ; claim: the port-set axis is derived on each module's datasheet at
+              ; LOAD, from what the module binds, so nothing about a module needs
+              ; carrying to the back half any more.
+              (case (emit-elf-m fns lits entry ports)
+                ((elf-ok b) (ca-ok b))
+                ; E187: the SYMPTOM stays byte-identical and the CAUSE is a second
+                ; clause after it.  format-causes answers "" when the skip list
+                ; holds no sk-defunc record; blame-chain is not touched, because
+                ; its extern arm is a leaf and a chain that leafs first never
+                ; walks to the refused family at all.
+                ((elf-err m)
+                  (let (ex2 (exn-new fails ex))
+                  (case (=i (exn-count ex2) (exn-count ex))
+                    (false (ca-round sig entry ex2))
+                    (true (case skips
+                      (nil (ca-err m))
+                      ((cons s r) (ca-err (str-cat m (str-cat " | " (str-cat (format-blame entry skips) (format-causes skips))))))))))))))))))))
 (def compile-all (=> Str Str CAllR)
   (lam (src entry)
     (case (front-load src)
       ((fl-err m) (ca-err m))
-      ((fl-ok sig) (case (front-round sig entry)
-      ((fr-err m) (ca-err m))
-      ((fr-ok defs datas prims ports dsk)
-        (case (back-program defs datas prims dsk)
-          ((br-err m) (ca-err m))
-          ((br-ok fns lits skips)
-            ; H8: the declared port manifest rides through to the emit gate --
-            ; emit-elf-m REFUSES a program that calls a crossing the profile
-            ; froze out. `ports` is (none) when the source declares no profile.
-            ; E160's module coordinates USED to ride the same seam, so the emit
-            ; gate could decide their (pure)/(crosses) claim. E161 retired that
-            ; claim: the port-set axis is derived on each module's datasheet at
-            ; LOAD, from what the module binds, so nothing about a module needs
-            ; carrying to the back half any more.
-            (case (emit-elf-m fns lits entry ports)
-              ((elf-ok b) (ca-ok b))
-              ; E187: the SYMPTOM stays byte-identical and the CAUSE is a second
-              ; clause after it.  format-causes answers "" when the skip list
-              ; holds no sk-defunc record, which is every message this tree
-              ; produces today; blame-chain is not touched, because its extern
-              ; arm is a leaf and a chain that leafs first never walks to the
-              ; refused family at all.
-              ((elf-err m) (case skips
-                (nil (ca-err m))
-                ((cons s r) (ca-err (str-cat m (str-cat " | " (str-cat (format-blame entry skips) (format-causes skips)))))))))))))))))
+      ((fl-ok sig) (ca-round sig entry nil)))))
 
 ; read ALL of fd into one Bytes: 64K chunks until a read returns empty (EOF).
 (def read-fd-go (=> I64 Bytes Bytes)

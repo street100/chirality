@@ -26,11 +26,11 @@
 #   R1  `direct` prints 30 -- the same global called directly
 #   R2  `apply` AGREES WITH `direct`                            <- the deliverable
 #   R3  the honestly-shaped sibling still prints -10 -- the `some` path unchanged
-#   R4  the family is BUILT and its dispatcher is CALLED: $apply0 is in
-#       compile-front's NDef list and e188-use is too
-#   R5  the slot-break fixture is refused with a named skip at the source def,
-#       the blame NAMES the global at the refused site, and it does not read
-#       `$apply<i>: .. unbound var`
+#   R4  the dispatcher is BUILT and CALLED: $applyn3, which e188-use calls, is
+#       in compile-front's NDef list and e188-use is too
+#   R5  the slot-break fixture COMPILES and prints `v: 105` (E256): its global
+#       keys by its own arity, so the curried route computes the value E188's
+#       guard refused
 #   R6  the PRE-CHANGE binary prints 0 on the `apply` line and this one prints 30
 #
 # The line carries a seventh field, `apply=<v>`, which is not a row.  It is the
@@ -70,7 +70,7 @@
 # stale pin is repaired by a fresh E188_BASE_REV, never by widening the
 # comparison.
 #
-# ─── THE MUTANTS, AND ALL FIVE ARE SUBSTITUTIONS ────────────────────────────
+# ─── THE MUTANTS, AND ALL FOUR ARE SUBSTITUTIONS ────────────────────────────
 # `records/gate-audit.md` GA-19: deleting an arm makes the module non-exhaustive,
 # the compiler refuses the mutated tree, and the row is graded on a compile
 # refusal instead of on the property it names.  Nothing below removes an arm or
@@ -205,13 +205,13 @@ measure() {
     r4=bad
   fi
 
-  if blame_of "$cc" "$bb" "$b"; then
-    r5=ok
-    grep -q 'skip chain for compile-main'      "$b" || r5=bad
-    grep -q 'e188-plus'                        "$b" || r5=bad
-    grep -Eq '\$apply[0-9]*:.*unbound var'     "$b" && r5=bad
-  else
-    r5=bad   # the breaker EMITTED an ELF: it was not refused at all
+  # R5 (E256): the slot-break fixture compiles and prints `v: 105`.  Under
+  # E188 its global keyed by a slot that peels one domain and the guard
+  # refused it; under closure dispatch the global keys by its own arity, the
+  # partial application stores 100, and `$applyn1` applies it to 5.
+  if fixture_out "$cc" "$bb" "$b"; then
+    [ "$(field v "$b")" = "105" ] && r5=ok || r5=bad
+  else r5=bad   # refused, or no `v:` line printed
   fi
 
   # R6: the pre-change binary answers 0 on the apply line and this one answers 30.
@@ -248,8 +248,8 @@ row() { local got; got="$(r "$1")"
 row 1 "direct prints 30"                                        ok
 row 2 "apply AGREES with direct"                                ok
 row 3 "the sibling still prints -10"                            ok
-row 4 "\$apply0 is built and e188-use calls it"                 ok
-row 5 "the slot break is refused, naming e188-plus"             ok
+row 4 "\$applyn3 is built and e188-use calls it"                ok
+row 5 "the slot break prints v: 105"                            ok
 row 6 "the pre-change binary prints 0 and this one prints 30"   ok
 
 ALLOK="ok ok ok ok ok ok apply=30"
@@ -311,41 +311,21 @@ if mutate M1 "lowering/upper/closconv.chiral" \
   run_mutant M1 "ok bad ok ok ok bad apply=0" "the arm is the literal 0 again"
 fi
 
-# M2: step 3's guard always refuses, so every cs-g family is poisoned and the
-# dispatcher is never built.  R4's falsifier, and the reason R2 cannot be bought
-# by deleting the second term.
-# ⚑ MEASURED DIVERGENCE FROM THE SPEC'S TABLE.  §5 pins M2 at
-# `absent absent absent bad ok bad`, on the reading that R5 goes green on the
-# family drop alone.  It does under the REAL guard, where only the mismatching
-# family is dropped: `e188-drive` still lowers, so the refusal lands on
-# `compile-main` naming `e188-plus`, the global at the refused site.  Under M2
-# the `(-> I64 I64)` family is poisoned too, `e188-drive` is refused first on
-# `higher-order application`, and the skip chain stops there -- the blame no
-# longer names the site that broke.  Measured: `compile-main <- e188-drive:
-# extern does not lower: higher-order application`.  So R5 measures `bad`, and
-# that is a real signal rather than a defect in the row: a guard that refuses
-# everything cannot attribute anything.
+# M2: `fv-site` keys a function-value global by the callee SLOT again, the
+# keying E188 guarded and E256 retired (step 3(b)).  R5's falsifier:
+# `e188-plus` is registered at `e188-ap1`'s slot `(-> A B)`, one domain, against
+# its own two, and its arm addresses a parameter the dispatcher does not pass.
 if mutate M2 "lowering/upper/closconv.chiral" \
-   '(=i ar (+ k (cc-llen(peel-pi-doms key))))' '(=i ar (+ k (+ 1 (cc-llen(peel-pi-doms key)))))'; then
-  run_mutant M2 "absent absent absent bad bad bad apply=absent" "the guard refuses every site"
+   '((c-global g) (fv-own sig st ctx g a))' \
+   '((c-global g) (case slot ((some d) (case (is-arrow d) (true (st-add-site st d (cs-g g 0 nil))) (false (fv-own sig st ctx g a)))) ((none) (fv-own sig st ctx g a))))'; then
+  run_mutant M2 "ok ok ok ok bad ok apply=30" "fv-site keys by the callee slot again"
 fi
 
-# M3: step 3's guard never fires on a mismatch.  R5's falsifier: without it R5
-# would be a row no mutant reddens, which is GA-22's shape.
-# ⚑ REPOINTED BY E187.  The mismatch arm now calls `st-pois-defunc`, which
-# poisons through `st-add-pois` and STATES why, so `(false (st-add-pois st key))`
-# matched zero times and `mutate` graded this row `bad` on a stale pattern.  The
-# substitution and M3's pin are unmoved: the arm still registers the mismatch
-# instead of poisoning it.  ⚑ THE NEEDLE IS DOUBLE-QUOTED because the pinned
-# discriminant carries an apostrophe in `global's`; a single-quoted argument
-# cannot hold it, and a needle cut short of it leaves the tail behind, `sed`
-# writes a tree that does not compile, and the row is graded on a build failure
-# (GA-19 through a different door).
-if mutate M3 "lowering/upper/closconv.chiral" \
-   "(false (st-pois-defunc st key g \"family arity disagrees with the global's\"))" \
-   '(false (st-add-site st key (cs-g g k fields)))'; then
-  run_mutant M3 "ok ok ok ok bad ok apply=30" "the mismatch is registered instead of poisoned"
-fi
+# M3: STRUCK by E256.  It made E188's guard register a mismatching site
+# instead of poisoning it, and E256 step 3(c) retired the guard with both its
+# arms: a cs-g site keys by its global's own type after k arguments, so its
+# arity is k + d by construction and no mismatch is left to register.  A needle
+# aimed at the retired text would match zero times and grade a stale pattern.
 
 # M4: ARITY-PRESERVING, VALUE-CHANGING.  spine-args' supplied index reads the
 # binders in the opposite order; the argument count stays (+ k d), the fixture
@@ -367,9 +347,11 @@ fi
 # `ok ok bad ok ok bad`.  R6 reads the APPLY line, which is the `none` path and
 # is untouched by a mutation of g-subst-go, so R6 measures `ok`.  The pin below
 # is the measurement; the SPEC's sixth cell was derived and is wrong.
+# ⚑ E256, MEASURED 2026-11-06: R5 reddens too.  The slot-break fixture now runs,
+# and `e188-plus` has a lam chain, so its arm takes the `some` path.
 if mutate M5 "lowering/upper/closconv.chiral" \
    '(pair src (- (- (+ m d) 1) (- p k)))' '(pair src (- (+ m d) (- p k)))'; then
-  run_mutant M5 "ok ok bad ok ok ok apply=30" "the some path's supplied index is off by one"
+  run_mutant M5 "ok ok bad ok bad ok apply=30" "the some path's supplied index is off by one"
 fi
 
 echo

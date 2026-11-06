@@ -30,7 +30,7 @@
 # is then invisible.  M1 is exactly that case here -- it is pinned at R2 and it
 # reddens R3 as well.
 #
-#   R1  $clo0 reaches datas->n's output with four ctors, arities 0/1/2/3
+#   R1  $clo reaches datas->n's output with four ctors, arities 0/1/2/3
 #   R2  the two-field ctor's fields are nt-i64 then (nt-data "List" ((nt-str))),
 #       and neither is nt-word                                   <- THE RULING
 #   R3  the one-field ctor's field is nt-word and its source Term is t-pi --
@@ -149,10 +149,10 @@ row() { # row N NAME WANT
   local got; got="$(r "$1")"
   if [ "$got" = "$3" ]; then ok "R$1 $2"; else bad "R$1 $2 -- got '$got', want '$3'"; fi
 }
-row 1 "\$clo0 has four ctors, arities 0/1/2/3"                    ok
+row 1 "\$clo has four ctors, arities 0/1/2/3"                    ok
 row 2 "the two-field ctor is nt-i64 then (nt-data List (nt-str))" ok
 row 3 "the one-field ctor is nt-word and its source is t-pi"      ok
-row 4 "ctor-honest? holds over every \$clo0 ctor"                 ok
+row 4 "ctor-honest? holds over every \$clo ctor"                 ok
 
 ALLOK="ok ok ok ok"
 if [ "$VERDICT" != "$ALLOK" ]; then
@@ -236,11 +236,11 @@ if mutate M3 "lowering/compile-front.chiral" \
 fi
 
 # M4: `field-tys->n` fails on the (List Str) field, `ctors->n` returns none for
-# the whole DataDecl, `datas->n` drops $clo0, and the subject never arrives.
+# the whole DataDecl, `datas->n` drops $clo, and the subject never arrives.
 if mutate M4 "lowering/compile-front.chiral" \
     '((t-tcon dn args) (case (term->ntalty-targs km (kmap-get km dn) args) ((some ts) (some (nt-data dn ts))) (none (none))))' \
     '((t-tcon dn args) (none))'; then
-  run_mutant M4 "bad absent absent absent" "the applied-data arm stops lowering, \$clo0 is dropped"
+  run_mutant M4 "bad absent absent absent" "the applied-data arm stops lowering, \$clo is dropped"
 fi
 
 # M5: R4's own falsifier.  The three-field site's `Bytes` capture lowers to the
@@ -257,3 +257,9 @@ echo
 echo "  capture-fields.sh: $pass ok, $fail FAIL, $((SECONDS - T0))s wall (records, sets no bar)"
 [ "$fail" -eq 0 ] || exit 1
 exit 0
+
+# ⚑ E256: the sum is one `$clo` for the program, no longer `$clo0` per family,
+# and R1, R4, M4 and the probe read it by that name.  The fixture's four sites
+# are all of arity 1, so no partial application joins the sum and R1's four
+# constructors stand.  This note sits below the last command because the lines
+# above it are cited by number.

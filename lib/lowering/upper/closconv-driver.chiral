@@ -224,12 +224,94 @@
       ((cons f r) (case f ((family key sites)
         (synth-applies sv ka r (+ i 1) (synth-apply sv ka key sites i acc))))))))
 
-(declare synth-fams (-> SigV (List Family) I64 SynR SynR))
+; ---- E256: one $clo, a dispatcher per application arity 1..M ---------------
+; `ex` is what the previous round's lowering measured, (ctor, dispatcher arity,
+; why), nil in round one (closconv-sig-x).  Constructor names (i, j, t) are
+; stable across rounds, because collect does not read `ex`.
+(declare gapp (-> (List GCtor) (List GCtor) (List GCtor)))
+(def gapp (lam (xs ys) (case xs (nil ys) ((cons x r) (cons x (gapp r ys))))))
+(declare u-gctors-site (-> Csite I64 I64 I64 I64 (List GCtor)))
+(def u-gctors-site (lam (s m i j t) (case (<i t m) (false nil) (true (cons (gctor s m i j t) (u-gctors-site s m i j (+ t 1)))))))
+; the structural cause, design row 6: a cs-g site whose body is shallower than
+; its type has no arm to build
+(def u-site-ok (-> SigV Csite Bool) (lam (sv s) (case s
+  ((cs-g g k f) (case (sv-def sv g) (none false) ((some body) (case (arity sv g) (none false)
+    ((some ar) (case (peel-lams ar body) ((some b) true) (none false)))))))
+  (_ true))))
+; every other cause is the lowering's: a site with one of its `$applyn1`
+; constructors in `ex` is out of the sum
+(declare ex-site (-> (List (Pair Str (Pair I64 Str))) I64 I64 I64 I64 (Maybe Str)))
+(def ex-site (lam (ex i j t m) (case (<i t m) (false none)
+  (true (case (ex-find ex (gctor-name i j t) 1) ((some w) (some w)) ((none) (ex-site ex i j (+ t 1) m)))))))
+(def u-site-why (-> SigV (List (Pair Str (Pair I64 Str))) Csite I64 I64 I64 (Maybe Str))
+  (lam (sv ex s m i j) (case (u-site-ok sv s)
+    (false (some "lambda chain shorter than its type"))
+    (true (ex-site ex i j 0 m)))))
+(declare u-gctors-fam (-> SigV (List (Pair Str (Pair I64 Str))) (List Csite) I64 I64 I64 (List GCtor)))
+(def u-gctors-fam (lam (sv ex ss m i j) (case ss (nil nil) ((cons s r) (case (u-site-why sv ex s m i j)
+  ((none) (gapp (u-gctors-site s m i j 0) (u-gctors-fam sv ex r m i (+ j 1))))
+  ((some w) (u-gctors-fam sv ex r m i (+ j 1))))))))
+(declare u-gctors (-> SigV (List (Pair Str (Pair I64 Str))) (List Family) I64 (List GCtor)))
+(def u-gctors (lam (sv ex fs i) (case fs (nil nil) ((cons f r) (case f ((family key ss) (gapp (u-gctors-fam sv ex ss (cc-llen (peel-pi-doms key)) i 0) (u-gctors sv ex r (+ i 1)))))))))
+; step 3(f): one cause per refused cs-g site, once per global, with `pois`
+; untouched.  A cs-lam site has no owner name and its literal stays upper, so
+; its owner refuses by `lambda stays upper`.
+(declare u-dsk-fam (-> SigV (List (Pair Str (Pair I64 Str))) (List Csite) I64 I64 I64 (List SkRec) (List SkRec)))
+(def u-dsk-fam (lam (sv ex ss m i j acc) (case ss (nil acc) ((cons s r) (case (u-site-why sv ex s m i j)
+  ((none) (u-dsk-fam sv ex r m i (+ j 1) acc))
+  ((some why) (case s
+    ((cs-g g k f) (case (find-skip acc g)
+      ((none) (u-dsk-fam sv ex r m i (+ j 1) (cons (mk-skrec g (sk-defunc g why)) acc)))
+      ((some x) (u-dsk-fam sv ex r m i (+ j 1) acc))))
+    (_ (u-dsk-fam sv ex r m i (+ j 1) acc)))))))))
+(declare u-dsk (-> SigV (List (Pair Str (Pair I64 Str))) (List Family) I64 (List SkRec) (List SkRec)))
+(def u-dsk (lam (sv ex fs i acc) (case fs (nil acc) ((cons f r) (case f ((family key ss)
+  (u-dsk sv ex r (+ i 1) (u-dsk-fam sv ex ss (cc-llen (peel-pi-doms key)) i 0 acc))))))))
+(declare cof-app (-> (List (Pair Ckey Str)) (List (Pair Ckey Str)) (List (Pair Ckey Str))))
+(def cof-app (lam (xs ys) (case xs (nil ys) ((cons x r) (cons x (cof-app r ys))))))
+(declare u-cof-fam (-> SigV (List (Pair Str (Pair I64 Str))) (List Csite) I64 I64 I64 (List (Pair Ckey Str))))
+(def u-cof-fam (lam (sv ex ss m i j) (case ss (nil nil) ((cons s r) (case (u-site-why sv ex s m i j)
+  ((none) (cons (pair (site-ckey s) (ctor-name i j)) (u-cof-fam sv ex r m i (+ j 1))))
+  ((some w) (u-cof-fam sv ex r m i (+ j 1))))))))
+(declare u-cof (-> SigV (List (Pair Str (Pair I64 Str))) (List Family) I64 (List (Pair Ckey Str))))
+(def u-cof (lam (sv ex fs i) (case fs (nil nil) ((cons f r) (case f ((family key ss) (cof-app (u-cof-fam sv ex ss (cc-llen (peel-pi-doms key)) i 0) (u-cof sv ex r (+ i 1)))))))))
+; step 3(e): a partial application's stored fields, after the kept captures,
+; typed at the site's domains 0..t-1.  A domain `field-erased?` reads as erased
+; -- q0, or type-kinded -- is stored nowhere, by the rule a capture follows; a
+; field lowered from `(t-type 0)` would drop the whole `$clo` (datas->n-k).
+(declare u-stfields (-> I64 (List (Pair I64 Core)) I64 (List Field)))
+(def u-stfields (lam (n ds t) (case (<=i t 0) (true nil) (false (case ds
+  (nil nil)
+  ((cons p r) (case (field-erased? p)
+    (true (u-stfields n r (- t 1)))
+    (false (case p ((pair q d) (cons (field 2 (str-cat "cap" (i64->str n)) (core->term d)) (u-stfields (+ n 1) r (- t 1)))))))))))))
+(declare fapp (-> (List Field) (List Field) (List Field)))
+(def fapp (lam (xs ys) (case xs (nil ys) ((cons x r) (cons x (fapp r ys))))))
+(declare u-ctors (-> SigV (List GCtor) (List Ctor)))
+(def u-ctors (lam (sv gs) (case gs (nil nil) ((cons g r) (case g ((gctor s m i j t)
+  (cons (ctor (gctor-name i j t) (fapp (site-fields->term 0 (site-fields s)) (u-stfields (kept-count (site-fields s)) (site-dspecs sv s m) t))) (u-ctors sv r))))))))
+(declare u-maxar (-> (List Family) I64 I64))
+(def u-maxar (lam (fs acc) (case fs (nil acc) ((cons f r) (case f ((family key ss)
+  (u-maxar r (case (<i acc (cc-llen (peel-pi-doms key))) (true (cc-llen (peel-pi-doms key))) (false acc)))))))))
+; every entry carries `$clo` and the whole constructor map, so `gcon-try` and
+; `lam-con` find a constructor whatever arity the slot names
+(declare u-ents (-> I64 I64 (List (Pair Ckey Str)) (List ApplyEnt)))
+(def u-ents (lam (n mx cof) (case (<i mx n) (true nil) (false (cons (apply-ent (u-akey n) "$clo" (u-apply-name n) cof) (u-ents (+ n 1) mx cof))))))
+; step 3(i): the statement is `$clo`, n words and the word returned
+(declare u-globs (-> SigV (List (Pair Str (Pair I64 Str))) (List GCtor) (List ApplyEnt) I64 I64 SynA SynA))
+(def u-globs (lam (sv ex gs ka n mx acc) (case (<i mx n) (true acc) (false (case acc ((syna globs stated)
+  (u-globs sv ex gs ka (+ n 1) mx
+    (syna (cons (pair (u-apply-name n) (pair (core->term (u-apply-ty n)) (core->term (u-apply-body sv ex gs n ka)))) globs)
+          (cons (stated-sig (u-apply-name n) (cons (nt-data "$clo" nil) (word-ptys n)) (some (nt-word))) stated)))))))))
+
+(declare synth-fams (-> SigV (List (Pair Str (Pair I64 Str))) (List Family) I64 SynR SynR))
 (def synth-fams
-  (lam (sv fams i acc)
-    (case (synth-ents sv fams i acc) ((synr clos _ ka _)
-      (case (synth-applies sv ka fams 0 (syna nil nil)) ((syna globs stated)
-        (synr clos globs ka stated)))))))
+  (lam (sv ex fams i acc)
+    (let (gs (u-gctors sv ex fams 0))
+    (let (mx (u-maxar fams 0))
+    (let (ka (u-ents 1 mx (u-cof sv ex fams 0)))
+      (case (u-globs sv ex gs ka 1 mx (syna nil nil)) ((syna globs stated)
+        (synr (cons (data-decl "$clo" nil (u-ctors sv gs)) nil) globs ka stated))))))))
 
 ; ---------------------------------------------------------------- rewrite install
 ; Rewrite each original def's body (rw) and its arrow-typed params/return to $clo.
@@ -282,8 +364,13 @@
 
 ; THE DRIVER: defunctionalize a checked Sig in place. NO-OP (returns the Sig
 ; unchanged) on closure-free programs (no kept family). Mirrors closure_convert.
-(def closconv-sig (-> Sig CCOut)
-  (lam (s)
+; E256: `closconv-sig-x` takes the exclusions the previous round's lowering
+; measured, and `closconv-sig` is it at nil, round one.  Synthesis's causes join
+; collect's in `dsk`.
+(declare closconv-sig-x (-> Sig (List (Pair Str (Pair I64 Str))) CCOut))
+(def closconv-sig (-> Sig CCOut) (lam (s) (closconv-sig-x s nil)))
+(def closconv-sig-x
+  (lam (s ex)
     (case s ((mk-sig g p d la ld tg pf km sh)
       (let (sv (build-sigv s))
         (case (collect sv) ((cstate fams ho pois dsk)
@@ -292,9 +379,9 @@
             ; a program whose ONLY family was poisoned lands in.
             (nil (ccout s nil dsk))
             ((cons kf kr)
-              (case (synth-fams sv (cons kf kr) 0 (synr nil nil nil nil)) ((synr clos applies ka stated)
+              (case (synth-fams sv ex (cons kf kr) 0 (synr nil nil nil nil)) ((synr clos applies ka stated)
                 (ccout (mk-sig (app-glob (rewrite-defs sv ka g) applies)
                                p
                                (app-data d clos)
                                la ld tg pf km sh)
-                       stated dsk))))))))))))
+                       stated (u-dsk sv ex (cons kf kr) 0 dsk)))))))))))))

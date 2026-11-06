@@ -87,7 +87,7 @@
 (extern i64->str (-> I64 Str))
 ; str->i64 is now a pure def (E100 follow-up) — see the decimal fold below
 ; (after the bytes externs). It was an interpreter-only extern; converting it
-; to a def lets json.chiral's as-int (and the shared $apply0 dispatcher) lower.
+; to a def lets json.chiral's as-int (and the `$applyn1` arm that calls it) lower.
 (extern str->bytes (-> Str Bytes))
 (extern bytes->str (-> Bytes Str))
 
@@ -135,7 +135,7 @@
 ; to str->i64). A leading '-' is the only sign; empty / '+' / whitespace / '_'
 ; / lone '-' are junk -> 0. Pure (->): a decimal parse is a byte fold, not a
 ; crossing. Was the interpreter-only extern; now lowers so json.chiral's as-int
-; and the shared $apply0 dispatcher emit.
+; and the `$applyn1` arm that calls it emit.
 (def s2i-fold (-> Bytes I64 I64 I64 I64)
   (lam (b i n acc)
     (case (<i i n)

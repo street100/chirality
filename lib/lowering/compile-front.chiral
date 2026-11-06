@@ -254,11 +254,11 @@
 
 ; ---- peel ONE def (type+body) into a Maybe NDef (none = stays upper) ----------
 ; The STATED branch replaces the domains, and the return when the statement
-; carries one (`peel-ret`).  Every dispatcher states `(none)` today, so `ret`
-; still comes from `ty-cod`, because `cod-key-eq` (closconv.chiral:365-380) keeps
-; a ground codomain concrete on purpose, and `erased` still comes from
-; `ty-erased`, which returns nil for a dispatcher because `mk-pi` gives every
-; binder q=2.
+; carries one (`peel-ret`).  E256: every `$applyn<n>` states `(some (nt-word))`,
+; and its `Core` type spells each word position `(t-type 0)`, which lowers to
+; nothing, so the statement is the only source of its lowering types.  `erased`
+; still comes from `ty-erased`, which returns nil for a dispatcher because
+; `mk-pi` gives every binder q=2.
 (declare peel-def (-> (List (Pair Str (List Bool))) (List (Pair Str (List I64))) (List StatedSig) Str Term Term (Maybe NDef)))
 (def peel-def (lam (km em sp name ty body)
   (let (st (sp-get sp name))
@@ -502,9 +502,10 @@
 ;
 ; E256: the front splits at the closure pass.  `front-load` is the load,
 ; `tot-gate` and `specialize-singletons`, and `front-round` is the closure pass
-; and the bridge, so `compile-all` loads once and a later step can re-run the
-; pass alone.  `compile-front` is the one composed with the other, for the
-; readers outside the compiler that stop at the front.
+; and the bridge under `ex`, the dispatcher arms the previous round's lowering
+; measured as not lowering, so `compile-all` loads once and re-runs the pass
+; alone.  `compile-front` is the one composed with the other at nil, round one,
+; for the readers outside the compiler that stop at the front.
 (data FL () (fl-ok (sig Sig)) (fl-err (msg Str)))
 (def front-load (-> Str FL)
   (lam (src)
@@ -514,10 +515,10 @@
         (case (tot-gate sig)
           ((tot-holdout hn why) (fl-err (tot-holdout-msg hn why)))
           ((tot-proven) (fl-ok (specialize-singletons sig))))))))
-(def front-round (-> Sig Str FR)
-  (lam (sig name) (bridge-sig (closconv-sig sig) name)))
+(def front-round (-> Sig Str (List (Pair Str (Pair I64 Str))) FR)
+  (lam (sig name ex) (bridge-sig (closconv-sig-x sig ex) name)))
 (def compile-front (-> Str Str FR)
   (lam (src name)
     (case (front-load src)
       ((fl-err m) (fr-err m))
-      ((fl-ok sig) (front-round sig name)))))
+      ((fl-ok sig) (front-round sig name nil)))))

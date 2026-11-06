@@ -1,29 +1,29 @@
-; e188_slot_break.prog -- the E188 REFUSAL fixture: a `cs-g` site whose recorded
-; family arity disagrees with the global's own declared arity.
+; e188_slot_break.prog -- E256's VALUE fixture, and E188's refusal fixture before
+; it: a `cs-g` site whose callee-param slot peels fewer domains than its global.
 ;
 ; `e188-ap1`'s function slot is `(-> A B)`.  `peel-pi-doms` stops at the first
 ; non-Pi, so the slot peels exactly ONE domain whatever `B` is instantiated to.
 ; `e188-plus` fills it with `B := (-> I64 I64)`, so `fv-site`'s arrow branch
-; records `d = 1` against `arity e188-plus = 2`.  Nothing in the pass compared
+; recorded `d = 1` against `arity e188-plus = 2`.  Nothing in the pass compared
 ; those two numbers, and `g-subst`'s supplied-param index
 ; `(- (- (+ m d) 1) (- p k))` is then `-1` at `p = 1`.
 ;
-; This fixture must NOT emit `compile-main` under either binary.  What the gate
-; reads is the BLAME.  Measured 2026-09-04:
+; Under E188 this fixture emitted no `compile-main` under either binary, and
+; the gate read the BLAME.  Measured 2026-09-04:
 ;
 ;   pre-change  compile-main <- e188-drive: extern does not lower:
 ;               higher-order application
 ;   guarded     compile-main: extern does not lower: reference stays upper:
 ;               e188-plus
 ;
-; Under E188's guard the family is poisoned at `collect`, `keep-fams` drops it,
-; nothing rewrites the site, and `lower` refuses `compile-main` NAMING THE
-; GLOBAL AT THE REFUSED SITE.  Without the guard the blame names the middle
-; function and says nothing about which reference was the problem.
+; E256 (closure dispatch) keys a function-value global by its OWN type, so
+; `e188-plus` is a site of arity 2: `$applyn1` builds the partial application
+; holding 100, and `e188-drive`'s `(g y)` applies it to 5 through `$applyn1`.
+; It compiles and prints `v: 105`, which `tools/test/apply-spine.sh` R5 reads.
 ;
 ; HOME: tools/test/samples/, for the same reason the value fixture gives.
 ;
-; It is never RUN.  Only its diagnostic is read.
+; It is RUN, with stdin empty, and its stdout is read.
 (import "prelude/prelude")
 (import "ports/stdio")
 

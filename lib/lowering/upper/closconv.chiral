@@ -376,14 +376,17 @@
                  ((cons y ys) false)                       ;   b variable: differ
                  (nil (core-eq a b)))))))))))              ;   both ground: exact
 
-; two arrow types share a defunctionalization family: same ERASED dom shapes
-; (word arity) + concrete-when-ground cod (cod-key-eq) + same per-arrow eff flags.
-; `_arrow_key(a)==_arrow_key(b)`.
+; two arrow types share a defunctionalization family when they take the same
+; number of domains (E256).  One closure sum serves the program and a dispatcher
+; serves each application arity, so the key is that arity and nothing else: the
+; dispatcher's domains and return are the word (closconv-driver's statement),
+; and its effect bits are constant crossing.  `shape-eq`, `cod-key-eq` and
+; `ieq-list` above are the per-family key, unread here.
+(declare ak-len (-> (List Core) I64))
+(def ak-len (lam (xs) (case xs ((nil) 0) ((cons x r) (+ 1 (ak-len r))))))
 (def arrow-key-eq (-> Core Core Bool)
   (lam (a b)
-    (and (shapes-eq (peel-pi-doms a) (peel-pi-doms b))
-         (and (cod-key-eq (peel-pi-cod a) (peel-pi-cod b))
-              (ieq-list (pi-effs a) (pi-effs b))))))
+    (=i (ak-len (peel-pi-doms a)) (ak-len (peel-pi-doms b)))))
 
 (def ieq-list
   (lam (xs ys)
@@ -698,34 +701,6 @@
         (false (case (st-add-pois st key) ((cstate fs2 ho2 po2 ds2)
                  (cstate fs2 ho2 po2 (cons (mk-skrec g (sk-defunc g why)) ds2))))))))))
 
-; ---- the cs-g site guard (E188) --------------------------------------------
-; Every cs-g site records a family arity d = (cc-llen (peel-pi-doms key)) and a
-; global g whose own declared arity the site never consults.  arm-body's g-site
-; arm then addresses g's parameters as if arity = k + d.  Nothing established
-; that.  peel-pi-doms stops at the first non-Pi, so a callee-param SLOT whose
-; codomain is a type variable peels SHALLOWER than the global instantiated into
-; it (fv-site's arrow branch below), and the recorded d is then short.  The
-; other direction is unreachable: cwalk-app-head keys by g's own type after k
-; args and fv-own keys by g's own type at k = 0.
-;
-; Both numbers are in hand here, so the decision is taken here rather than in a
-; second pass that would re-derive what the builder knew.  A mismatch, or a
-; global with no declared type at all, POISONS the family through the channel
-; keep-fams (closconv-driver.chiral:96-106) already runs for an unsaturated
-; higher-order use: the family is dropped, the site is never rewritten, and
-; lower refuses the source def by name instead of arm-body emitting a wrong
-; value.  The refusal is family-wide, which is that channel's own granularity.
-;
-; After this runs every surviving cs-g site satisfies arity = k + d, which is
-; what makes arm-body's spine correct BY CONSTRUCTION rather than by assumption.
-(def st-add-gsite (-> SigV CState Core Str I64 (List (Pair I64 Core)) CState)
-  (lam (sig st key g k fields)
-    (case (arity sig g)
-      ((none)    (st-pois-defunc st key g "no declared type"))
-      ((some ar) (case (=i ar (+ k (cc-llen(peel-pi-doms key))))
-                   (true  (st-add-site st key (cs-g g k fields)))
-                   (false (st-pois-defunc st key g "family arity disagrees with the global's")))))))
-
 ; ---- reg-lam helpers --------------------------------------------------------
 
 ; captys = the ctx types at the lam's sorted free indices (each a Maybe Core).
@@ -867,7 +842,7 @@
     (case (app-head t)
       ((c-var i)     (case (ty-of sig ctx (app-head t))
                        ((some hty) (case (is-arrow hty)
-                                     (true (case (=i (cc-llen(app-args t nil)) (cc-llen(peel-pi-doms hty)))
+                                     (true (case (<=i (cc-llen(app-args t nil)) (cc-llen(peel-pi-doms hty)))
                                              (true  (st-add-ho st hty))
                                              (false (st-add-pois st hty))))
                                      (false st)))
@@ -876,8 +851,8 @@
                        ((some ar) (case (and (<i 0 (cc-llen(app-args t nil))) (<i (cc-llen(app-args t nil)) ar))
                                     (true (case (ty-of sig ctx t)
                                             ((some rem) (case (is-arrow rem)
-                                                          (true (st-add-gsite sig st rem g (cc-llen(app-args t nil))
-                                                                  (g-param-specs sig g (cc-llen(app-args t nil)))))
+                                                          (true (st-add-site st rem (cs-g g (cc-llen(app-args t nil))
+                                                                  (g-param-specs sig g (cc-llen(app-args t nil))))))
                                                           (false st)))
                                             ((none) st)))
                                     (false st)))
@@ -885,27 +860,24 @@
       (_ st))))
 
 ; function-value args: a Global of arrow type in value position -> a nullary cs-g.
-; key a function-value Global by the CALLEE-PARAM slot (the poly arrow it fills)
-; when that slot is an arrow, else its own type -- mirrors closconv.py's Option-A
-; keying, so a ground-cod param keeps its concrete return and a variable-cod
-; param erases it (both sides must agree for the family to align).
+; E256: a function-value Global keys by its OWN type, whatever callee-param slot
+; it fills.  A slot whose codomain is a type variable peels shallower than the
+; global instantiated into it, and keying by the slot recorded that shorter
+; arity against the global's; the key is the arity, so the global's own is the
+; one its arm addresses.  The site's arity is then k + d by construction, at
+; both callers of `st-add-site` for a cs-g site.
 (def fv-own (-> SigV CState (List (Maybe Core)) Str Core CState)
   (lam (sig st ctx g a)
     (case (ty-of sig ctx a)
       ((some aty) (case (is-arrow aty)
-                    (true  (st-add-gsite sig st aty g 0 nil))
+                    (true  (st-add-site st aty (cs-g g 0 nil)))
                     (false st)))
       ((none) st))))
 
 (def fv-site (-> SigV CState (List (Maybe Core)) (Maybe Core) Core CState)
   (lam (sig st ctx slot a)
     (case a
-      ((c-global g)
-        (case slot
-          ((some d) (case (is-arrow d)
-                      (true  (st-add-gsite sig st d g 0 nil))
-                      (false (fv-own sig st ctx g a))))
-          ((none)   (fv-own sig st ctx g a))))
+      ((c-global g) (fv-own sig st ctx g a))
       (_ st))))
 
 (def scan-fvargs
@@ -1092,6 +1064,11 @@
                     (false (case f ((pair q ty) (cons ty (kept-tys r))))))))))
 (def arm-rw-ctx (-> (List (Pair I64 Core)) (List (Maybe Core)))
   (lam (fields) (rev-onto-some (kept-tys fields) nil)))
+; E256: the captures, then `tl` for the apply-arg binders after them.
+(declare ctx-onto (-> (List (Maybe Core)) (List (Maybe Core)) (List (Maybe Core))))
+(def ctx-onto (lam (xs ys) (case xs ((nil) ys) ((cons x r) (cons x (ctx-onto r ys))))))
+(def arm-ctx-tl (-> (List (Pair I64 Core)) (List (Maybe Core)) (List (Maybe Core)))
+  (lam (fields tl) (ctx-onto (arm-rw-ctx fields) tl)))
 
 ; ---- the call spine for a g-site whose def-ctx fails (E188) -----------------
 
@@ -1127,24 +1104,29 @@
 ; the arm body for a site: d = the family (apply) arity, m = the site's capture
 ; count. Mirrors closconv.py _arm_body. The remapped body runs through rw so a
 ; fn-value global lifted verbatim (e.g. as-str) lowers first-order.
-(def arm-body (-> SigV Csite I64 I64 (List ApplyEnt) Core)
-  (lam (sig site d m ka)
+; E256: `tl` types the binders after the m captures, the apply args a_{d-1}
+; down to a_0, innermost first; an entry past its end is unknown.  The
+; per-family path passes nil; closure dispatch passes a stored argument's
+; domain (`u-tl`), so a stored arrow applied in the body routes through a
+; dispatcher.
+(def arm-body (-> SigV Csite I64 I64 (List ApplyEnt) (List (Maybe Core)) Core)
+  (lam (sig site d m ka tl)
     (case site
       ((cs-g g k fields)
         (case (def-ctx sig g)
-          ((some dc) (case dc ((dctx ctx cod gbody n) (rw sig ka (arm-rw-ctx fields) none (remap (g-subst n fields k m d) gbody)))))
+          ((some dc) (case dc ((dctx ctx cod gbody n) (rw sig ka (arm-ctx-tl fields tl) none (remap (g-subst n fields k m d) gbody)))))
           ; g's body is shallower than its type, so there is no lam chain to
           ; remap.  Build the CALL SPINE from the site alone: g applied to its
           ; captures and then to the apply args, addressed with spine-args'
           ; (= g-subst-go's) indices.  Run it through rw exactly as the some
           ; path is, so a fn-value global inside it still lowers first-order.
-          ; The arity is (+ k d): step 3's guard at st-add-gsite refuses any
-          ; cs-g site where that disagrees with g's own declared arity, so this
-          ; is a consequence of the code rather than an assumption about it.
-          ((none) (rw sig ka (arm-rw-ctx fields) none
+          ; The arity is (+ k d): a cs-g site keys by g's own type after k
+          ; arguments (cwalk-app-head, fv-own), so d is g's arity less k by
+          ; construction.
+          ((none) (rw sig ka (arm-ctx-tl fields tl) none
                       (cspine (c-global g) (spine-args 0 0 fields (+ k d) k m d))))))
       ((cs-lam inner dd doms captys fields)
-        (rw sig ka (arm-rw-ctx fields) none (remap (lam-subst inner dd fields d m) inner))))))
+        (rw sig ka (arm-ctx-tl fields tl) none (remap (lam-subst inner dd fields d m) inner))))))
 
 ; ---- the $clo type / $apply term assembly -----------------------------------
 
@@ -1207,7 +1189,7 @@
   (lam (sig i j sites d ka)
     (case sites
       ((nil) nil)
-      ((cons s r) (cons (carm (ctor-name i j) (cap-names (site-m s)) (arm-body sig s d (site-m s) ka))
+      ((cons s r) (cons (carm (ctor-name i j) (cap-names (site-m s)) (arm-body sig s d (site-m s) ka nil))
                         (build-arms sig i (+ j 1) r d ka))))))
 (def apply-body (-> SigV I64 (List Csite) I64 (List ApplyEnt) Core)
   (lam (sig i sites d ka)
@@ -1316,6 +1298,8 @@
                          ((none) none)
                          ((some cn) (some (c-con dn cn (vars-of-kept (map-ctxget ctx (free-indices lam)) (free-indices lam))))))))))))))))))))
 
+; E256: the dispatcher key for an application of n arguments (below).
+(declare u-akey (-> I64 Core))
 (declare rw-app      (-> SigV (List ApplyEnt) (List (Maybe Core)) Core Core))
 (declare rw-app-disp (-> SigV (List ApplyEnt) (List (Maybe Core)) Core (List Core) Core))
 (declare rw-global   (-> SigV (List ApplyEnt) (List (Maybe Core)) (Maybe Core) Core Core))
@@ -1353,8 +1337,8 @@
       ((c-var i)
         (case (ty-of sig ctx (app-head t))
           ((some hty) (case (is-arrow hty)
-                        (true (case (=i (cc-llen(app-args t nil)) (cc-llen(peel-pi-doms hty)))
-                                (true (case (ka-find ka hty)
+                        (true (case (<=i (cc-llen(app-args t nil)) (cc-llen(peel-pi-doms hty)))
+                                (true (case (ka-find ka (u-akey (cc-llen(app-args t nil))))
                                         ((some ae) (case ae ((apply-ent key dn an co)
                                                      (cspine (c-global an) (cons (app-head t) rspine)))))
                                         ((none) (cspine (rw sig ka ctx none (app-head t)) rspine))))
@@ -1433,3 +1417,143 @@
       ((cons a r) (case a ((carm c vs b)
                     (cons (carm c vs (rw sig ka (arm-ctx (sv-ctors sig) c (slen vs) ctx) none b))
                           (rw-arms sig ka ctx r))))))))
+
+; ================================================================ E256: closure dispatch
+; One `$clo` sum for the program and a dispatcher `$applyn<n>` per application
+; arity n, 1 to M, M the largest kept family arity.  A site of arity m owns
+; its constructor `$k<i>_<j>` and one partial application `$p<i>_<j>_<t>` for
+; each t in 1..m-1, holding t stored arguments after its kept captures.
+; `$applyn1` holds every constructor; `$applyn<n>`, n > 1, holds the exact arms
+; of the sites of arity n with nothing stored, and a default that applies its
+; arguments one at a time through `$applyn1`.  OCaml's caml_applyN is the
+; same form.
+(data GCtor () (gctor (s Csite) (m I64) (i I64) (j I64) (t I64)))
+
+(def gctor-name (-> I64 I64 I64 Str)
+  (lam (i j t) (case (=i t 0) (true (ctor-name i j))
+    (false (str-cat "$p" (str-cat (i64->str i) (str-cat "_" (str-cat (i64->str j) (str-cat "_" (i64->str t))))))))))
+(def u-apply-name (-> I64 Str) (lam (n) (str-cat "$applyn" (i64->str n))))
+
+; the m domains a site is applied to, each with its quantity: g's telescope
+; from position k for a cs-g site, the literal's arrow for a cs-lam site, whose
+; binders are q2 as its captures are (`mk-fields`).  A stored argument is typed
+; here, in the `$clo` field and in the arm's rewrite context alike.
+(declare gps-drop (-> I64 (List (Pair I64 Core)) (List (Pair I64 Core))))
+(def gps-drop (lam (k ps) (case (<=i k 0) (true ps) (false (case ps ((nil) nil) ((cons p r) (gps-drop (- k 1) r)))))))
+(def site-dspecs (-> SigV Csite I64 (List (Pair I64 Core)))
+  (lam (sig s m) (case s
+    ((cs-g g k f) (gps-drop k (g-param-specs sig g (+ k m))))
+    ((cs-lam inr d ds cap f) (mk-fields ds)))))
+(declare dspec-doms (-> (List (Pair I64 Core)) (List Core)))
+(def dspec-doms (lam (ds) (case ds ((nil) nil) ((cons p r) (case p ((pair q d) (cons d (dspec-doms r))))))))
+(def site-doms (-> SigV Csite I64 (List Core))
+  (lam (sig s m) (dspec-doms (site-dspecs sig s m))))
+(declare cnth (-> (List Core) I64 (Maybe Core)))
+(def cnth (lam (xs q) (case xs ((nil) none) ((cons x r) (case (<=i q 0) (true (some x)) (false (cnth r (- q 1))))))))
+
+; E256: a stored argument at an erased domain -- q0, or type-kinded -- has no
+; runtime witness, so it is stored nowhere, by `field-erased?`, the rule a
+; capture follows (E100).  `ds-kept ds q` counts the kept domains before
+; position q; a constructor holding t stored arguments has (ds-kept ds t)
+; stored fields.  `ds-erased? ds q` reads position q.
+(declare ds-kept (-> (List (Pair I64 Core)) I64 I64))
+(def ds-kept (lam (ds q) (case (<=i q 0) (true 0) (false (case ds ((nil) 0) ((cons p r)
+  (case (field-erased? p) (true (ds-kept r (- q 1))) (false (+ 1 (ds-kept r (- q 1)))))))))))
+(declare ds-erased? (-> (List (Pair I64 Core)) I64 Bool))
+(def ds-erased? (lam (ds q) (case ds ((nil) false) ((cons p r) (case (<=i q 0) (true (field-erased? p)) (false (ds-erased? r (- q 1))))))))
+
+; step 3(g): arm-body's binders after the captures, innermost first.  Position
+; i holds the site's argument q = m-1-i: stored (q < t) at its domain, supplied
+; unknown, so a dispatcher argument stays unknown.
+(declare u-tl (-> I64 I64 I64 (List Core) (List (Maybe Core))))
+(def u-tl (lam (i m t doms) (case (<i i m) (false nil)
+  (true (cons (case (<i (- (- m 1) i) t) (true (cnth doms (- (- m 1) i))) (false none))
+              (u-tl (+ i 1) m t doms))))))
+
+; arm-body runs under c captures, then the site's m arguments, then the closure.
+; In the arm, the case binds c captures and tk = (ds-kept ds t) stored fields,
+; under the dispatcher's closure and its n arguments:
+;   capture i -> tk+i ; a'_q at c+m-1-q -> for q < t the stored field at
+;   tk-1-(ds-kept ds q), or the closure binder c+tk+n when q's domain is erased
+;   (dropped by term->ncore's tnc-keep, as an erased capture is, cap-subst) ;
+;   for q >= t the supplied a_{q-t} at c+tk+n-1-(q-t) ; the closure c+m -> c+tk+n
+(declare u-caps (-> I64 I64 I64 (List (Pair I64 I64))))
+(def u-caps (lam (i c tk) (case (<i i c) (false nil) (true (cons (pair i (+ tk i)) (u-caps (+ i 1) c tk))))))
+(declare u-args (-> (List (Pair I64 Core)) I64 I64 I64 I64 I64 I64 (List (Pair I64 I64))))
+(def u-args (lam (ds q c t tk m n)
+  (case (<i q m) (false nil)
+    (true (cons (pair (- (- (+ c m) 1) q)
+                      (case (<i q t)
+                        (true (case (ds-erased? ds q)
+                          (true (+ c (+ tk n)))
+                          (false (- (- tk 1) (ds-kept ds q)))))
+                        (false (- (- (+ c (+ tk n)) 1) (- q t)))))
+                (u-args ds (+ q 1) c t tk m n))))))
+(def u-subst (-> (List (Pair I64 Core)) I64 I64 I64 I64 (List (Pair I64 I64)))
+  (lam (ds c t m n) (let (tk (ds-kept ds t))
+    (app2 (u-caps 0 c tk) (app2 (u-args ds 0 c t tk m n) (cons (pair (+ c m) (+ c (+ tk n))) nil))))))
+
+(declare u-capvars (-> I64 I64 I64 (List Core)))
+(def u-capvars (lam (q c tk) (case (<i q c) (false nil) (true (cons (c-var (+ tk (- (- c 1) q))) (u-capvars (+ q 1) c tk))))))
+(declare u-stvars (-> I64 I64 (List Core)))
+(def u-stvars (lam (p tk) (case (<i p tk) (false nil) (true (cons (c-var (- (- tk 1) p)) (u-stvars (+ p 1) tk))))))
+; the n supplied arguments a_q, stored at positions t+q, skipping an erased one
+(declare u-avars (-> (List (Pair I64 Core)) I64 I64 I64 I64 (List Core)))
+(def u-avars (lam (ds q t n base) (case (<i q n) (false nil)
+  (true (case (ds-erased? ds (+ t q))
+    (true (u-avars ds (+ q 1) t n base))
+    (false (cons (c-var (- (- base 1) q)) (u-avars ds (+ q 1) t n base))))))))
+(declare capp (-> (List Core) (List Core) (List Core)))
+(def capp (lam (xs ys) (case xs ((nil) ys) ((cons x r) (cons x (capp r ys))))))
+
+; step 3(g): the arm of constructor (s, t) at dispatcher n, r = m - t remaining.
+; r = n runs the body with stored and supplied arguments substituted; r > n
+; builds (s, t + n).  r < n does not arise: `$applyn1` has n = 1 <= r and
+; `$applyn<n>`, n > 1, holds only r = n (`u-in?`), so an over-application
+; reaches the default.
+(def u-arm (-> SigV GCtor I64 (List ApplyEnt) CArm)
+  (lam (sig gc n ka)
+    (case gc ((gctor s m i j t)
+      (let (c (site-m s))
+      (let (r (- m t))
+      (let (ds (site-dspecs sig s m))
+      (let (tk (ds-kept ds t))
+        (carm (gctor-name i j t) (cap-names (+ c tk))
+          (case (=i r n)
+            (true (remap (u-subst ds c t m n) (arm-body sig s m c ka (u-tl 0 m t (dspec-doms ds)))))
+            (false (c-con "$clo" (gctor-name i j (+ t n))
+                          (capp (u-capvars 0 c tk) (capp (u-stvars 0 tk) (u-avars ds 0 t n (+ c (+ tk n)))))))))))))))))
+
+; step 3(f): the arms the lowering measured as not lowering, (ctor, dispatcher
+; arity, why).  An entry at n = 1 takes its site out of the sum; at n > 1 it
+; takes the site's exact arm out of `$applyn<n>`, and the default carries that
+; constructor through `$applyn1` to the same value.
+(declare ex-find (-> (List (Pair Str (Pair I64 Str))) Str I64 (Maybe Str)))
+(def ex-find (lam (ex cn n) (case ex ((nil) none) ((cons e r) (case e ((pair c kw) (case kw ((pair k w)
+  (case (and (str-eq c cn) (=i k n)) (true (some w)) (false (ex-find r cn n)))))))))))
+(def u-in? (-> (List (Pair Str (Pair I64 Str))) GCtor I64 Bool)
+  (lam (ex gc n) (case (=i n 1) (true true)
+    (false (case gc ((gctor s m i j t) (and (=i t 0) (and (=i m n)
+      (case (ex-find ex (gctor-name i j 0) n) ((none) true) ((some w) false))))))))))
+(declare u-arms (-> SigV (List (Pair Str (Pair I64 Str))) (List GCtor) I64 (List ApplyEnt) (List CArm)))
+(def u-arms (lam (sig ex gs n ka) (case gs ((nil) nil) ((cons g r) (case (u-in? ex g n)
+  (true (cons (u-arm sig g n ka) (u-arms sig ex r n ka)))
+  (false (u-arms sig ex r n ka)))))))
+(declare u-onebyone (-> I64 I64 Core Core))
+(def u-onebyone (lam (q n x) (case (<i q n) (false x)
+  (true (u-onebyone (+ q 1) n (c-app (c-app (c-global (u-apply-name 1)) x) (c-var (- (- n 1) q))))))))
+(def u-apply-body (-> SigV (List (Pair Str (Pair I64 Str))) (List GCtor) I64 (List ApplyEnt) Core)
+  (lam (sig ex gs n ka) (mk-lams (+ 1 n) (c-case (c-var n) (u-arms sig ex gs n ka)
+    (case (=i n 1) (true none) (false (some (u-onebyone 0 n (c-var n)))))))))
+
+; step 3(i): the dispatcher's Core type is `$clo` then n positions and the
+; return, each word position spelled `(c-type 0)`, which lowers to nothing
+; (compile-front's term->ntalty), so closconv-driver's statement is the only
+; source of its lowering types.  The leading arrow is pure and the n after it
+; crossing.  The key reads the domain count alone (`arrow-key-eq`).
+(declare u-words (-> I64 (List Core)))
+(def u-words (lam (n) (case (<=i n 0) (true nil) (false (cons (c-type 0) (u-words (- n 1)))))))
+(declare u-ones (-> I64 (List I64)))
+(def u-ones (lam (n) (case (<=i n 0) (true nil) (false (cons 1 (u-ones (- n 1)))))))
+(def u-akey (lam (n) (mk-pi (u-words n) nil (c-type 0))))
+(def u-apply-ty (-> I64 Core) (lam (n) (mk-pi (cons (c-tcon "$clo" nil) (u-words n)) (cons 0 (u-ones n)) (c-type 0))))

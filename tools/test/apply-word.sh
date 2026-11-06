@@ -23,11 +23,11 @@
 # WHOLE line: GA-21 and GA-22 both convict a gate that names one row per mutant,
 # because a mutant reddening a row outside its own pin is then invisible.
 #
-#   R1  $apply0 is present in compile-front's NDef list
-#   R2  every domain parameter of $apply0 is nt-word            <- the deliverable
-#   R3  the leading parameter is (nt-data "$clo0" nil)
-#   R4  $apply0's ret is the family's ground codomain (nt-i64), not nt-word
-#   R5  $apply0's erased vector is empty
+#   R1  $applyn1 is present in compile-front's NDef list
+#   R2  every domain parameter of $applyn1 is nt-word           <- the deliverable
+#   R3  the leading parameter is (nt-data "$clo" nil)
+#   R4  $applyn1's ret is the stated nt-word
+#   R5  $applyn1's erased vector is empty
 #   R6  the fixture's emitted ELF is byte-identical under the pre-change binary
 #       and the promoted one
 #
@@ -224,11 +224,11 @@ row() { # row N NAME WANT
   local got; got="$(r "$1")"
   if [ "$got" = "$3" ]; then ok "R$1 $2"; else bad "R$1 $2 -- got '$got', want '$3'"; fi
 }
-row 1 "\$apply0 is present in compile-front's NDef list"        ok
-row 2 "every domain param of \$apply0 is nt-word"               ok
-row 3 "the leading param is (nt-data \"\$clo0\" nil)"           ok
-row 4 "\$apply0's ret is the ground codomain, not nt-word"      ok
-row 5 "\$apply0's erased vector is empty"                       ok
+row 1 "\$applyn1 is present in compile-front's NDef list"       ok
+row 2 "every domain param of \$applyn1 is nt-word"              ok
+row 3 "the leading param is (nt-data \"\$clo\" nil)"            ok
+row 4 "\$applyn1's ret is the stated nt-word"                   ok
+row 5 "\$applyn1's erased vector is empty"                      ok
 row 6 "the fixture's ELF is byte-identical under both binaries" ok
 
 ALLOK="ok ok ok ok ok ok"
@@ -295,28 +295,37 @@ run_mutant() {
 }
 
 # M1: sp-get's hit branch returns (none), so peel-def always falls to today's peel.
+# ⚑ E256, MEASURED: the peel reads the dispatcher's `(t-type 0)` positions, which
+# lower to nothing, so the dispatcher stays upper.  Was `ok bad ok ok ok ok`.
 if mutate M1 "lowering/compile-front.chiral" '(true (some e))' '(true (none))'; then
-  run_mutant M1 "ok bad ok ok ok ok" "the stated channel is ignored at the bridge"
+  run_mutant M1 "bad absent absent absent absent bad" "the stated channel is ignored at the bridge"
 fi
 
-# M2: apply-ptys states one domain too few.
-if mutate M2 "lowering/upper/closconv-driver.chiral" '(word-ptys (cc-llen doms))' '(word-ptys (- (cc-llen doms) 1))'; then
+# M2: the driver's statement names one domain too few.
+if mutate M2 "lowering/upper/closconv-driver.chiral" '(word-ptys n)' '(word-ptys (- n 1))'; then
   run_mutant M2 "ok bad ok ok ok bad" "the stated list is one short"
 fi
 
-# M3: apply-ptys erases the leading $clo argument too.
-if mutate M3 "lowering/upper/closconv-driver.chiral" '(cons (nt-data (clo-name i) nil) (word-ptys' '(cons (nt-word) (word-ptys'; then
+# M3: the driver's statement erases the leading $clo argument too.
+if mutate M3 "lowering/upper/closconv-driver.chiral" '(cons (nt-data "$clo" nil) (word-ptys' '(cons (nt-word) (word-ptys'; then
   run_mutant M3 "ok ok bad ok ok ok" "the leading \$clo argument erased as well"
 fi
 
-# M4: peel-def's stated branch overwrites the codomain with the erased word.
-if mutate M4 "lowering/compile-front.chiral" '(ndef name sptys ret (ty-erased ty 0) nb)' '(ndef name sptys (nt-word) (ty-erased ty 0) nb)'; then
-  run_mutant M4 "ok ok ok bad ok ok" "the ground codomain erased with the domains"
+# M4: the driver's statement returns nt-i64 instead of the word.
+if mutate M4 "lowering/upper/closconv-driver.chiral" '(some (nt-word))' '(some (nt-i64))'; then
+  run_mutant M4 "ok ok ok bad ok ok" "the statement returns nt-i64"
 fi
 
 # M5: peel-def's stated branch drops the def instead of peeling it.  R1's falsifier.
 if mutate M5 "lowering/compile-front.chiral" '(some (ndef name sptys ret (ty-erased ty 0) nb))' '(none)'; then
   run_mutant M5 "bad absent absent absent absent bad" "the dispatcher never reaches the NDef list"
+fi
+
+# M6: the driver states no return, which leaves the dispatcher's `(t-type 0)`
+# codomain to the peel; it lowers to nothing, so the dispatcher stays upper.
+# The falsifier of the claim that the statement is the only source.
+if mutate M6 "lowering/upper/closconv-driver.chiral" '(some (nt-word))' '(none)'; then
+  run_mutant M6 "bad absent absent absent absent bad" "the statement carries no return"
 fi
 
 echo
@@ -333,3 +342,20 @@ exit 0
 # and red only for it.  The default moves from `34af25c` to `e8607b9a`, the commit
 # holding the promoted binary.  This note sits below the last command because
 # the lines above it are cited by number.
+#
+# ⚑ E256 MOVED THE SUBJECT.  Closure dispatch is one sum `$clo` for the program
+# and a dispatcher `$applyn<n>` per application arity, so the fixture's two
+# members are arms of `$applyn1`.  The pass STATES the dispatcher's return
+# beside its domains, the word, and spells every word position of its `Core`
+# type `(t-type 0)`, which lowers to nothing, so the statement is the only
+# source of its lowering types.  R1 to R5 read `$applyn1`, R3 the one sum
+# `(nt-data "$clo" nil)`, and R4, which read "the ground codomain, not the
+# word" off the type, reads "the stated word".  M1 to M5 were re-needled onto
+# the driver's statement and `peel-def`'s stated branch, M4 is "the statement
+# returns nt-i64", and M6, the statement carrying no return, joined them.  M1
+# now reads as M5 and M6 do, because ignoring the statement leaves the
+# `(t-type 0)` positions to the peel.  The fixture's image did NOT move:
+# 57,720 bytes, byte-identical under `e8607b9a`'s binary and E256 step 3's,
+# measured 2026-11-06, so R6 is green at its default and the pin stays.  This
+# note sits below the last command because the lines above it are cited by
+# number.

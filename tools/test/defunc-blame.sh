@@ -12,37 +12,37 @@
 # tenth of twenty-three scripts outside the dispatch table.
 #
 # ─── THE SUBJECT ────────────────────────────────────────────────────────────
-# `st-add-gsite` (closconv.chiral) knows the global's name and which of two
-# conditions refused the site, and before E187 it discarded both through
-# `st-add-pois`.  A poisoned family then surfaced as the SYMPTOM -- a def that
-# does not lower -- with nothing saying which family was dropped or why.
-# `sk-defunc` (skip-diag.chiral:15) was minted by E188 to carry exactly that and
-# had zero callers tree-wide.  E187 gives it one.
+# E187 gave `sk-defunc` (skip-diag.chiral:15) its first caller, E188's guard,
+# which knew the global's name and why it refused the site.  E256 retired that
+# guard: a function-value global keys by its own type, so the mismatch cannot
+# arise.  The channel's caller is now closure dispatch's synthesis
+# (closconv-driver's `u-dsk`), which states one cause per cs-g site it leaves
+# out of the one sum.  This gate reads the structural cause, design row 6.
 #
 # ─── THE SIX ROWS ───────────────────────────────────────────────────────────
 # All six are judged on ONE run of the compiler over
-# `tools/test/samples/e188_slot_break.prog`, the fixture E188 already built, and
+# `tools/test/samples/e256_short_chain.prog`, the E256 design's f5, and
 # reported on ONE line: `records/gate-audit.md` GA-21 and GA-22 both convict a
 # gate that names one row per mutant, because a mutant reddening a row outside
 # its own pin is then invisible.
 #
-#   R1  the compile is REFUSED -- no ELF is emitted   <- graded, unfalsified
+#   R1  the compile is REFUSED -- no ELF is emitted
 #   R2  the message carries a CAUSE CLAUSE: `defunctionalization refused:`
-#   R3  the cause NAMES THE GLOBAL at the refused site: `e188-plus` is in the
+#   R3  the cause NAMES THE GLOBAL at the refused site: `pick` is in the
 #       CAUSE SEGMENT
-#   R4  the cause names the RIGHT DISCRIMINANT: `family arity disagrees with
-#       the global's` is in the cause segment and `no declared type` is not
+#   R4  the cause names the RIGHT DISCRIMINANT: `lambda chain shorter than its
+#       type` is in the cause segment and `its arm` is not
 #   R5  the SYMPTOM CLAUSE IS UNCHANGED, verbatim         <- the non-regression
-#   R6  the PRE-CHANGE binary states no cause on the same fixture and this one
-#       does
+#   R6  the PRE-CHANGE binary's cause names `add2` with `family arity disagrees
+#       with the global's`, and this one's does not
 #
-# ⚑ R1 IS `ok` AT HEAD AND IS NOT THE DELIVERABLE.  E188 already refuses this
-# fixture, and its message already names `e188-plus`.  R1 exists so that ABSENCE
-# is a graded cell rather than a silent one.  R2, R3 and R4 are the deliverable
-# and all three measure `bad` before this element.
+# ⚑ R1 IS NOT THE DELIVERABLE.  The pre-change binary refuses this fixture too,
+# with a cause naming `add2`.  R1 exists so that ABSENCE is a graded cell
+# rather than a silent one.  R3 and R4 are the deliverable: before E256 they
+# measure `bad`, and R6 is the control that says so.
 #
 # ─── THE CAUSE SEGMENT, AND WHY IT IS NOT CUT ON THE LAST PIPE ──────────────
-# ⚑ The pre-change message is
+# ⚑ E187's pre-change message, on E188's fixture, was
 #
 #   no emitted label for entry compile-main | skip chain for compile-main:
 #   compile-main: extern does not lower: reference stays upper: e188-plus
@@ -55,17 +55,17 @@
 # `defunctionalization refused: ` in the stderr, and it is the EMPTY string when
 # the refusal carries no such marker.  A row asserting a substring of an empty
 # segment grades `bad`.  `absent` is reserved for a run with NO REFUSAL to read,
-# which is M5's case alone.
+# which no mutant here produces.
 #
 # ─── THE SEVENTH FIELD IS NOT A ROW ─────────────────────────────────────────
 # `cause=<v>` is the cause segment with its leading `<name>: ` cut at the FIRST
 # `: `, normalised to [a-z0-9_] (spaces to `_`, everything else dropped), or
 # `absent` when the segment is empty or there was no refusal.  That cut is what
-# `defunc-lines` writes.  ⚑ M2 AND M4 REDDEN THE IDENTICAL SIX CELLS and only
-# this value separates them: M2 reports the wrong discriminant for the right
-# record, M4 the right discriminant's absence because the wrong record was
-# selected.  A gate pinning six cells would grade them the same string and one
-# of the two would be falsifying nothing.  `apply-spine.sh` carries the same
+# `defunc-lines` writes.  ⚑ M2 AND M5 REDDEN THE IDENTICAL SIX CELLS and only
+# this value separates them: M2 spells the structural cause as an arm's, M5
+# admits the site, and closure dispatch's next round takes its arm out with the
+# arm's own cause.  A gate pinning six cells would grade them the same string
+# and one of the two would be falsifying nothing.
 # kind of field for the same reason.
 #
 # ⚑ A SKIPPED OR ABSENT MEASUREMENT GRADES `absent`, NEVER `ok` -- the
@@ -74,15 +74,15 @@
 #
 # ─── R6 NEEDS A BASELINE BINARY ─────────────────────────────────────────────
 # `bin/chirality-bin` is tracked, so the pre-change compiler is recoverable from
-# git.  E187_BASE_REV names the revision and defaults to `21e1b28`, E187's step
-# 6 commit: the last commit whose tracked binary predates this element's
-# promotion.  E187_BASE_CC overrides it with a path.  With neither, R6 scores
-# `nobase` and this script exits 1: an unscored control is not a passing one.
-#
+# git.  E187_BASE_REV names the revision and defaults to `1a1734eb`, E256's
+# step 2 commit, the last whose tracked binary predates E256's step 3; it was
+# `21e1b28`, E187's step 6, until step 3 moved the subject.  E187_BASE_CC
+# overrides it with a path.  With neither, R6 scores `nobase` and this script
+# exits 1: an unscored control is not a passing one.
 # ⚑ THE DEFAULT REVISION IS PINNED ON PURPOSE AND IT WILL AGE.  R6 asks whether
-# THIS change put the cause in the message, so its baseline is THIS change's
-# predecessor.  A stale pin is repaired by a fresh E187_BASE_REV, never by
-# widening the comparison.
+# THIS change moved the cause, so its baseline is THIS change's predecessor.  A
+# stale pin is repaired by a fresh E187_BASE_REV, never by widening the
+# comparison.
 #
 # ─── THE MUTANTS, AND ALL FIVE ARE SUBSTITUTIONS ────────────────────────────
 # `records/gate-audit.md` GA-19: deleting an arm makes the module
@@ -93,26 +93,26 @@
 # against the base before it is built, and the scratch lib/ is checked not to be
 # a symlink (the `pretty.sh` arc, nineteen phantom failures).
 #
-# ⚑ EVERY ROW BUT R1 IS REDDENED BY A MUTANT: R2 by M1 and M5, R3 by M1, M3
-# and M5, R4 by M1, M2, M4 and M5, R5 by M5, R6 by M1 and M5.  ⚑ R1 IS
-# REDDENED BY NOTHING, AND THAT IS A MEASURED SHORTFALL AGAINST
-# `records/gate-audit.md` GA-22, STATED RATHER THAN HIDDEN.  The SPEC assigned
-# R1's falsifier to M5 and the measurement at M5 below refutes it.  The reason
-# is a property of the FIXTURE, not of this implementation: `e188_slot_break.prog`
-# is unlowerable under every substitution this element admits.  With the guard,
-# the family is dropped and `compile-main` is refused naming `e188-plus`;
-# without it, `e188-drive`'s higher-order application is refused instead.  Both
-# are refusals, so no mutant here can produce an ELF.  R1 is kept because it is
+# ⚑ R2 IS REDDENED BY M1, R3 BY M1, M3 AND M4, R4 BY M1, M2, M4 AND M5.  ⚑ R1,
+# R5 AND R6 ARE REDDENED BY NOTHING, A MEASURED SHORTFALL AGAINST
+# `records/gate-audit.md` GA-22, STATED RATHER THAN HIDDEN.  R1: the fixture
+# refuses under every substitution here, since `pick` has no arm to build and
+# its partial application stays upper.  R5: the E256 SPEC assigned it to M5,
+# reading "every dispatcher refuses"; measured 2026-11-06, closure dispatch's
+# rounds take the admitted arm out again, the symptom clause is unchanged, and
+# M5 reddens R4 instead.  R6 is a control on the pre-change binary, and no
+# substitution in this lib/ reaches that binary.  R1 is kept because it is
 # the cell that routes R2 to R4 to `absent` rather than to a silent `ok` should
 # a later change ever emit one, and because a gate whose refusal is UNGRADED
-# cannot tell "the cause is right" from "there was nothing to say".  Its own
-# falsifier is owed to a fixture that lowers, which is the same fixture §6 of
-# the SPEC already owes for the second discriminant.
+# cannot tell "the cause is right" from "there was nothing to say".  Their
+# falsifiers are owed to a fixture that lowers and a mutant that reverts the
+# symptom; E256's Phase 57 judges the routes that lower.
+#
 #
 # ⚑ NO PIN BELOW IS EVIDENCE UNTIL ITS MUTANT HAS BEEN BUILT AND RUN.  EN-21
 # corrected E186's M5 for exactly that gap, `apply-word.sh:59-67` records the
 # same correction being forced on E185, and E188's own SPEC had two of five pins
-# corrected by measurement.  Every pin here was MEASURED on 2026-09-05; the
+# corrected by measurement.  Every pin here was MEASURED on 2026-11-06; the
 # divergences from the SPEC's table are stated at their mutants.
 #
 # Wall clock is printed and sets no bar (the 2026-09-01 ruling,
@@ -129,7 +129,7 @@ CC="${CHIRALITY_COMPILE:-}"
 # shellcheck disable=SC1091
 . "$REPO/bin/chirality-resolve.sh"
 
-BREAKER="$REPO/tools/test/samples/e188_slot_break.prog"
+BREAKER="$REPO/tools/test/samples/e256_short_chain.prog"
 CC_SRC="$REPO/lib/lowering/upper/closconv.chiral"
 SK_SRC="$REPO/lib/lowering/skip-diag.chiral"
 for f in "$BREAKER" "$CC_SRC" "$SK_SRC"; do
@@ -143,13 +143,13 @@ ok()  { echo "  ok    $1"; pass=$((pass+1)); }
 bad() { echo "  FAIL  $1"; fail=$((fail+1)); }
 
 MARKER='defunctionalization refused: '
-SYMPTOM='skip chain for compile-main: compile-main: extern does not lower: reference stays upper: e188-plus'
-D_ARITY="family arity disagrees with the global's"
-D_NOTYPE='no declared type'
+SYMPTOM='skip chain for compile-main: compile-main: extern does not lower: partial application'
+D_SHORT='lambda chain shorter than its type'; D_ARM='its arm'
+D_BASE="add2: family arity disagrees with the global's"
 
 # ─── the baseline compiler for R6 ───────────────────────────────────────────
 BASE_CC="${E187_BASE_CC:-}"
-BASE_REV="${E187_BASE_REV:-21e1b28}"
+BASE_REV="${E187_BASE_REV:-1a1734eb}"
 if [ -z "$BASE_CC" ] && [ -n "$BASE_REV" ]; then
   BASE_CC="$TMP/base-cc"
   if ! ( cd "$REPO" && git show "$BASE_REV:bin/chirality-bin" ) >"$BASE_CC" 2>/dev/null || [ ! -s "$BASE_CC" ]; then
@@ -208,9 +208,9 @@ measure() {
   if [ "$refused" = yes ]; then
     seg="$(segment_of "$b")"
     grep -qF -- "$MARKER" "$b" && r2=ok || r2=bad
-    case "$seg" in *e188-plus*) r3=ok ;; *) r3=bad ;; esac
+    case "$seg" in *pick*) r3=ok ;; *) r3=bad ;; esac
     r4=bad
-    case "$seg" in *"$D_ARITY"*) case "$seg" in *"$D_NOTYPE"*) r4=bad ;; *) r4=ok ;; esac ;; esac
+    case "$seg" in *"$D_SHORT"*) case "$seg" in *"$D_ARM"*) r4=bad ;; *) r4=ok ;; esac ;; esac
   else
     # no refusal to read: R2 to R4 measured nothing at all
     seg=""; r2=absent; r3=absent; r4=absent
@@ -218,12 +218,12 @@ measure() {
 
   grep -qF -- "$SYMPTOM" "$b" && r5=ok || r5=bad
 
-  # R6: the pre-change binary refuses this fixture and states NO cause; this one
-  # refuses it and does.  A control that does not hold is not a pass.
+  # R6: the pre-change binary refuses this fixture with the cause `add2: family
+  # arity disagrees with the global's`; this one's cause does not read it.
   if [ -n "$BASE_CC" ] && [ -x "$BASE_CC" ]; then
     local be="$TMP/m.base.err"
-    if refusal_of "$BASE_CC" "$bb" "$be" && ! grep -qF -- "$MARKER" "$be"; then
-      if [ "$refused" = yes ] && grep -qF -- "$MARKER" "$b"; then r6=ok; else r6=bad; fi
+    if refusal_of "$BASE_CC" "$bb" "$be" && segment_of "$be" | grep -qF -- "$D_BASE"; then
+      if ! printf '%s' "$seg" | grep -qF -- "$D_BASE"; then r6=ok; else r6=bad; fi
     else
       r6=bad
     fi
@@ -252,12 +252,12 @@ row() { local got; got="$(r "$1")"
 }
 row 1 "the compile is refused -- no ELF"                          ok
 row 2 "the message carries a cause clause"                        ok
-row 3 "the cause names e188-plus IN THE CAUSE SEGMENT"            ok
-row 4 "the cause names the arity discriminant and not the other"  ok
+row 3 "the cause names pick IN THE CAUSE SEGMENT"                 ok
+row 4 "the cause is the short chain and not an arm's"             ok
 row 5 "the symptom clause is unchanged, verbatim"                 ok
-row 6 "the pre-change binary states no cause and this one does"   ok
+row 6 "the pre-change binary's cause names add2 and this one's does not" ok
 
-ALLOK="ok ok ok ok ok ok cause=family_arity_disagrees_with_the_globals"
+ALLOK="ok ok ok ok ok ok cause=lambda_chain_shorter_than_its_type"
 if [ "$VERDICT" != "$ALLOK" ]; then
   echo
   echo "  the base line is not ALLOK; the mutants are NOT run (silent failure 4:"
@@ -320,75 +320,44 @@ run_mutant() {  # run_mutant NAME PIN DESC   (MUTLIB already set by mutate)
   fi
 }
 
-# M1: the mismatch arm reverts to `(st-add-pois st key)`.  The family is still
-# poisoned and the reason goes unrecorded, which is the pre-change behaviour
-# EXACTLY.  This is the element's own falsifier: a green R2/R3/R4 cannot be
-# inherited from anything already in the tree.
-if mutate M1 "lowering/upper/closconv.chiral" \
-   "(false (st-pois-defunc st key g \"$D_ARITY\"))" '(false (st-add-pois st key))'; then
-  run_mutant M1 "ok bad bad bad ok bad cause=absent" "the reason goes unrecorded again"
+# M1: synthesis appends no per-site record, so the site leaves the sum and
+# nothing says why.  The element's own falsifier for R2, R3 and R4.
+if mutate M1 "lowering/upper/closconv-driver.chiral" \
+   '(cons (mk-skrec g (sk-defunc g why)) acc)' 'acc'; then
+  run_mutant M1 "ok bad bad bad ok ok cause=absent" "the per-site record goes unappended"
 fi
 
-# M2: the two `why` strings are SWAPPED, so the arity arm passes "no declared
-# type".  R4's falsifier.  Two substitutions, applied in order: the second
-# needle stays unique after the first because the `(none)` arm's text is
-# prefixed `((none)` and never `(false (`.
-if mutate M2 "lowering/upper/closconv.chiral" \
-   "((none)    (st-pois-defunc st key g \"$D_NOTYPE\"))" \
-   "((none)    (st-pois-defunc st key g \"$D_ARITY\"))" \
-   "lowering/upper/closconv.chiral" \
-   "(false (st-pois-defunc st key g \"$D_ARITY\"))" \
-   "(false (st-pois-defunc st key g \"$D_NOTYPE\"))"; then
-  run_mutant M2 "ok ok ok bad ok ok cause=no_declared_type" "the two discriminants are swapped"
+# M2: the short-chain cause is spelled as an arm's.  R4's falsifier.
+if mutate M2 "lowering/upper/closconv-driver.chiral" \
+   '(some "lambda chain shorter than its type")' '(some "its arm does not lower: ")'; then
+  run_mutant M2 "ok ok ok bad ok ok cause=its_arm_does_not_lower_" "the short-chain cause spelled as an arm's"
 fi
 
 # M3: the record is built as `(sk-defunc why why)` -- the right discriminant
 # with no name.  R3's falsifier, and the reason R3 reads the CAUSE SEGMENT and
-# never the whole stderr: `e188-plus` is in the symptom clause either way.
-if mutate M3 "lowering/upper/closconv.chiral" \
+# never the whole stderr.
+if mutate M3 "lowering/upper/closconv-driver.chiral" \
    '(mk-skrec g (sk-defunc g why))' '(mk-skrec g (sk-defunc why why))'; then
-  run_mutant M3 "ok ok bad ok ok ok cause=family_arity_disagrees_with_the_globals" \
-    "the cause carries no name"
+  run_mutant M3 "ok ok bad ok ok ok cause=lambda_chain_shorter_than_its_type" "the cause carries no name"
 fi
 
 # M4: `defunc-lines` filters on "extern" instead of "defunc".  A cause clause
-# exists and reports the WRONG RECORD.  R4's second falsifier, and the mutant
-# that shares M2's six cells.
+# exists and reports the WRONG RECORD: `pick`'s extern skip, `body is not a
+# lambda chain`, and `compile-main`'s, `partial application`, each line
+# rendering its op twice through `skwhy-name` and `skwhy-detail`.
 if mutate M4 "lowering/skip-diag.chiral" \
    '(str-eq (skwhy-tag w) "defunc")' '(str-eq (skwhy-tag w) "extern")'; then
-# ⚑ MEASURED DIVERGENCE FROM THE SPEC'S TABLE, AND THE SPEC NAMED IT IN
-# ADVANCE.  §5.2 pinned `cause=e188plus_reference_stays_upper_e188plus` on a
-# ONE-RECORD filter and stated the record count was unmeasured.  It is three:
-# two `higher-order application` records and one `reference stays upper:
-# e188-plus`, joined by `join-semi`.  `skwhy-name` and `skwhy-detail` both
-# answer `op` on an `sk-extern` reason, so each line renders its op twice and
-# the seventh field's cut lands inside the first one.  The SIX CELLS hold as
-# pinned, which is what the SPEC said would survive either way, and the value is
-# still nothing like M2's -- which is the whole job of the field.
-  run_mutant M4 "ok ok ok bad ok ok cause=higherorder_application_defunctionalization_refused_higherorder_application_higherorder_application_defunctionalization_refused_reference_stays_upper_e188plus_reference_stays_upper_e188plus" \
-    "the filter selects the wrong record"
+  run_mutant M4 "ok ok bad bad ok ok cause=body_is_not_a_lambda_chain_defunctionalization_refused_partial_application_partial_application" "the filter selects the wrong record"
 fi
 
-# M5: the guard never fires -- the mismatch is REGISTERED instead of poisoned
-# (`apply-spine.sh`'s own M3).  R5's only falsifier.
-# ⚑ MEASURED DIVERGENCE FROM THE SPEC'S TABLE, AND IT IS THE ONE THAT MATTERS.
-# §5.2 pinned `bad absent absent absent bad bad`, deriving R1 `bad` from
-# `apply-spine.sh`'s M3 pin on the reading that that gate's R5 goes red only when
-# the breaker EMITTED an ELF.  It does not: `apply-spine.sh`'s `measure` also
-# reddens R5 from a failed grep inside the refusal branch, which is what happens
-# there.  MEASURED here: the breaker is STILL REFUSED under M5, with the
-# pre-E188 blame --
-#
-#   no emitted label for entry compile-main | skip chain for compile-main:
-#   compile-main <- e188-drive: extern does not lower: higher-order application
-#
-# -- because registering the mismatching site changes the family key set and
-# `e188-drive`'s higher-order use is then refused first.  So R1 is `ok`, the
-# symptom clause is gone (R5 `bad`), there IS a refusal to read and its cause
-# segment is EMPTY, so R2 to R4 grade `bad` and not `absent`.
-if mutate M5 "lowering/upper/closconv.chiral" \
-   "(false (st-pois-defunc st key g \"$D_ARITY\"))" '(false (st-add-site st key (cs-g g k fields)))'; then
-  run_mutant M5 "ok bad bad bad bad bad cause=absent" "the mismatch is registered, not poisoned"
+# M5: the short-chain site is admitted to the sum.
+# ⚑ MEASURED DIVERGENCE FROM THE SPEC, which pinned it as R5's falsifier on the
+# reading that every dispatcher then refuses.  Step 3(f) re-runs the closure
+# pass: `pick`'s arm is lowered alone, blamed for calling `pick`, and taken out,
+# so the refusal is the same and only the cause moves, to the arm's.
+if mutate M5 "lowering/upper/closconv-driver.chiral" \
+   '(false (some "lambda chain shorter than its type"))' '(false (ex-site ex i j 0 m))'; then
+  run_mutant M5 "ok ok ok bad ok ok cause=its_arm_calls_pick_extern_does_not_lower_body_is_not_a_lambda_chain" "the short-chain site admitted"
 fi
 
 echo

@@ -336,3 +336,98 @@
     (lower-defs (program-lits defs)
                 (app-ts (nprims->table nprims) prim-table)
                 (def-sigs defs) (ndatas->ddatas ndatas) defs nil dsk)))
+
+; ---- E256 step 3(f): the lowering decides closure admission -----------------
+; `back-program-x` is `back-program`, and beside the BR it answers which arms
+; of a dispatcher that did not survive do not lower, as (ctor, dispatcher
+; arity, why).  Each arm of such a dispatcher is lowered alone, as a one-arm
+; case under the dispatcher's own parameters, through `compile-fn`, `fold` and
+; `filter-erasable` as any def is, and then pruned against `lower-pool`'s pool
+; less the dispatchers' own functions, with every `$applyn<n>` name taken as
+; present.  That last step is what makes the reading exact: an arm is blamed
+; for what it does itself, or for a callee that fails with every dispatcher
+; present, never for a dispatcher another arm broke.  The answer is nil when
+; no dispatcher carries a skip record, so a program whose dispatchers lower
+; pays one scan of its skip list.  The probe defs never reach emission.
+(declare fp-app (-> (List (Pair TFn NFn)) (List (Pair TFn NFn)) (List (Pair TFn NFn))))
+(def fp-app (lam (xs ys) (case xs (nil ys) ((cons h t) (cons h (fp-app t ys))))))
+(def disp? (-> Str Bool) (lam (nm) (str-starts-with "$applyn" nm)))
+(declare disp-names (-> (List NDef) (List Str)))
+(def disp-names (lam (ds) (case ds (nil nil) ((cons d r) (case d ((ndef nm p ret er b)
+  (case (disp? nm) (true (cons nm (disp-names r))) (false (disp-names r)))))))))
+(declare any-disp-skip (-> (List SkRec) Bool))
+(def any-disp-skip (lam (sk) (case sk (nil false) ((cons s r)
+  (case (disp? (skrec-name s)) (true true) (false (any-disp-skip r)))))))
+(declare drop-disp-fns (-> (List (Pair TFn NFn)) (List (Pair TFn NFn))))
+(def drop-disp-fns (lam (fs) (case fs (nil nil) ((cons p r) (case p ((pair f nf)
+  (case (disp? (tfn-nm f)) (true (drop-disp-fns r)) (false (cons p (drop-disp-fns r))))))))))
+; peel the dispatcher's n+1 lambdas: (n, the scrutinee, the arms) or none
+(data DispB () (dispb (n I64) (scrut NCore) (arms (List NArm))))
+(declare disp-body (-> NCore I64 (Maybe DispB)))
+(def disp-body (lam (b k) (case b
+  ((nc-lam x) (disp-body x (+ k 1)))
+  ((nc-ann x) (disp-body x k))
+  ((nc-case s as d) (some (dispb (- k 1) s as)))
+  (_ (none)))))
+(declare rewrap-lams (-> I64 NCore NCore))
+(def rewrap-lams (lam (k b) (case (<=i k 0) (true b) (false (nc-lam (rewrap-lams (- k 1) b))))))
+; one arm's probe def; its name cannot start with "$applyn"
+(def probe-name (-> I64 Str Str) (lam (n cn) (str-cat "$armprobe" (str-cat (i64->str n) (str-cat "_" cn)))))
+(data Probe () (probe (cn Str) (n I64) (pname Str)))
+; lower each probe: the failures now, and the pool and probes that lowered
+(data PrR () (prr (fails (List (Pair Str (Pair I64 Str)))) (pool (List (Pair TFn NFn))) (live (List Probe))))
+(declare probe-arms (-> CEnv (List DData) Str (List NTalTy) NTalTy (List I64) I64 NCore (List NArm) PrR PrR))
+(def probe-arms (lam (ce datas dn params ret erased n scrut as acc) (case as (nil acc) ((cons a r) (case a ((narm cn nv ab)
+  (let (pn (probe-name n cn))
+  (let (body (rewrap-lams (+ n 1) (nc-case scrut (cons a nil) (none))))
+  (case acc ((prr fails pool live)
+    (probe-arms ce datas dn params ret erased n scrut r
+      (case (compile-fn ce pn (ncore->core body) (ntalty->talty-list params) erased (ntalty->talty ret))
+        ((le-skip er) (prr (cons (pair cn (pair n (str-cat "its arm does not lower: " er))) fails) pool live))
+        ((le-ok main extra) (let (ts (opt-tfns (cons main extra)))
+          (case (filter-erasable datas ts) ((pair kept fsk)
+            (case (=i (fp-count kept) (l-llen TFn ts))
+              (false (prr (cons (pair cn (pair n "its arm does not erase")) fails) pool live))
+              (true (prr fails (fp-app kept pool) (cons (probe cn n pn) live))))))))))))))))))))
+(declare probe-disps (-> CEnv (List DData) (List SkRec) (List NDef) PrR PrR))
+(def probe-disps (lam (ce datas sk ds acc) (case ds (nil acc) ((cons d r) (case d ((ndef nm params ret erased b)
+  (case (and (disp? nm) (case (find-skip sk nm) ((none) false) ((some x) true)))
+    (false (probe-disps ce datas sk r acc))
+    (true (case (disp-body b 0)
+      ((none) (probe-disps ce datas sk r acc))
+      ((some db) (case db ((dispb n scrut as)
+        (probe-disps ce datas sk r (probe-arms ce datas nm params ret erased n scrut as acc))))))))))))))
+; the records a pruned probe's chain walks: the probe's own prune records,
+; then the round's, less every `defunc`-tagged one.  A `sk-defunc` record's
+; `skwhy-name` is its own global (skip-diag.chiral:25-26), so `blame-chain`'s
+; callee arm would walk it to itself until the fuel ran out.
+(declare skip-nodefunc (-> (List SkRec) (List SkRec)))
+(def skip-nodefunc (lam (sk) (case sk (nil nil) ((cons s r)
+  (case (str-eq (skwhy-tag (skrec-why s)) "defunc")
+    (true (skip-nodefunc r))
+    (false (cons s (skip-nodefunc r))))))))
+; a lowered probe the prune dropped: blamed on the whole chain below the callee
+; the prune names first, joined as `format-blame` joins a skip chain
+(declare probe-pruned (-> (List Str) (List SkRec) (List Probe) (List (Pair Str (Pair I64 Str))) (List (Pair Str (Pair I64 Str)))))
+(def probe-pruned (lam (kept recs ps acc) (case ps (nil acc) ((cons p r) (case p ((probe cn n pn)
+  (case (lits-mem kept pn)
+    (true (probe-pruned kept recs r acc))
+    (false (probe-pruned kept recs r (cons (pair cn (pair n
+      (case (find-skip recs pn)
+        ((none) "its arm calls a def that does not lower")
+        ((some s) (str-cat "its arm calls " (join-arrows (blame-chain recs (skwhy-name (skrec-why s)) 100))))))) acc))))))))))
+(declare back-program-x (-> (List NDef) (List NData) (List NPrim) (List SkRec) (Pair BR (List (Pair Str (Pair I64 Str))))))
+(def back-program-x (lam (defs ndatas nprims dsk)
+  (let (lits (program-lits defs))
+  (let (prims (app-ts (nprims->table nprims) prim-table))
+  (let (fnsigs (def-sigs defs))
+  (let (datas (ndatas->ddatas ndatas))
+    (case (lower-pool lits prims fnsigs datas defs nil dsk) ((pair fe lsk) (case fe ((pair filtered fskips)
+      (case (prune-fix (prim-names prims) filtered) ((pair pruned pskips)
+        (let (sk (lapp-skip lsk (lapp-skip fskips pskips)))
+        (let (br (br-ok (fp-nfns pruned) lits sk))
+          (case (any-disp-skip sk)
+            (false (pair br nil))
+            (true (case (probe-disps (cenv prims fnsigs datas lits) datas sk defs (prr nil nil nil)) ((prr fails pool live)
+              (case (prune-fix (app-str (prim-names prims) (disp-names defs)) (fp-app pool (drop-disp-fns filtered))) ((pair kept2 psk2)
+                (pair br (probe-pruned (fp-names kept2) (skip-nodefunc (lapp-skip psk2 sk)) live fails))))))))))))))))))))))
