@@ -5,8 +5,8 @@ title: the effect row on the Pi, its row variables, and the algebra over them
 kind: primitive
 origin: new
 req: 1
-status: blocked
-updated: 2026-11-01
+status: draft
+updated: 2026-11-06
 ---
 
 # enforcement/N25: the effect row on the Pi
@@ -28,7 +28,7 @@ updated: 2026-11-01
   variables, or the top row. The kernel compares rows by set equality in `conv`,
   by subsumption in `subtype` with contravariant domains, joins them, removes
   named entries from them, and projects them onto today's bit. Rows erase: no
-  emitted byte changes.
+  emitted byte changes. ⚑ *Rescoped 2026-11-06, [[records/enforcement-arc]] EN-62: the first build is §8 question 2's set, and removal and crossing entries are `enforcement/N62`'s (`docs/arcs/enforcement-arc.md:579`, `:616`).*
 - **Serves:** requirement 1 of [[arcs/enforcement-arc]], "A capability sits at
   ENFORCED, or its ledger row says why it does not." `E39` is at `design`.
 - **Goal:** [[goals/enforcement]], condition 1.
@@ -175,13 +175,13 @@ files under `prog/demo/`. ⚑ *Re-measured 2026-10-31 by the same walk: 822 `(=>
    `r2` is not; else every entry of `r1` is `conv`-equal to an entry of `r2`
    and every variable of `r1` is `conv`-equal to a variable of `r2`. Each
    variable may be instantiated empty, so this is complete for all
-   instantiations.
+   instantiations. ⚑ *Under `records/author-calls.md:745` (d), "true if `r2` is top" holds of the capability part alone: region entries and variables compare by inclusion, top or not. §8's ground model is the order, §9.*
 3. **Equality:** mutual subsumption. `conv-struct`'s `v-pi` arm uses it at a
    fresh variable, where `seat=` stands today.
 4. **Removal** `row-remove r l args`: drop every entry with label `l` whose
    arguments are `conv`-equal; variables stay; top stays top. The result bounds
    the effect from above whatever a variable holds. When a removal is sound is
-   the consumer's rule: `M9`'s seal, `E26`'s handler. ⚑ *`M9`'s Shape C calls no removal (`docs/arcs/parts/memory-discipline-M9.md:158-159`), §8 question 2.*
+   the consumer's rule: `M9`'s seal, `E26`'s handler. ⚑ *`M9`'s Shape C calls no removal (`docs/arcs/parts/memory-discipline-M9.md:158-159`), §8 question 2.* ⚑ *Removal is `enforcement/N62`'s since 2026-11-06 (`docs/arcs/enforcement-arc.md:616`), out of the first build.*
 5. **Projection** `row-crosses`: false only on a row with no entry and no
    variable. `seat-crosses` and every lowering reader go through it.
 
@@ -194,7 +194,7 @@ files under `prog/demo/`. ⚑ *Re-measured 2026-10-31 by the same walk: 822 `(=>
    measured that trap).
 2. `infer-pi` checks the row against `Row` in the binder's scope; `t-row`
    infers each entry argument and checks each variable against `Row`.
-3. A binder of type `Row` is admitted only at quantity 0. A row has no runtime
+3. A binder of type `Row` is admitted only at quantity 0. A row has no runtime ⚑ *A binder of kind `Region` takes the same rule, owed as design text, §9 finding 1.*
    form.
 4. Eval, quote, `ub-at` and `sc-at` walk the row at the codomain's depth, so `v-pi` holds its row as a `Clos`, beside `cod`. ⚑ *5, added at audit 2026-10-31 from `docs/arcs/parts/enforcement-N26.md:193-198`: `seat-sub`'s body becomes subsumption; `check-body` passes the row at the lambda's fresh variable as the ambient; `infer-app2` reads the callee's row at the argument, so its refusal moves after the argument's check; `seat-none` is the empty row.*
 
@@ -206,7 +206,7 @@ files under `prog/demo/`. ⚑ *Re-measured 2026-10-31 by the same walk: 822 `(=>
   (`lib/lowering/compile-front.chiral:198`). The gate is `C1 == C2` and a
   byte-identical blob against the pre-change compiler.
 - **What stops checking.** None: `->` maps to the empty row and a bare `=>`
-  to top, so `conv` answers as `seat=` does on all 4,849 arrows (4,281 when measured). ⚑ This read
+  to top, so `conv` answers as `seat=` does on all 4,849 arrows (4,281 when measured). ⚑ This read ⚑ *Under `records/author-calls.md:745` (d) a bare `=>` is top plus every region its row can name. No binder has kind `Region` today, so the count holds; the mechanism is §9 finding 1.*
   "under the recommendation of NEEDS-AUTHOR 1" until the author ruled it
   2026-10-01 (`records/author-calls.md:539`). What newly checks: a `->` value where a `=>`
   is wanted, profile requirements met by a purer provider, and refinement
@@ -233,7 +233,7 @@ files under `prog/demo/`. ⚑ *Re-measured 2026-10-31 by the same walk: 822 `(=>
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | What a bare `=>` means | ⚑ **RULED 2026-10-01: (a), the top row** | `records/author-calls.md:539`, `ruled`. The author's words: *"(a) Top row: any effect"*. Below |
-| 2 | How a row and a row binder are written | ⚑ **RULED 2026-10-01: (a), a leading `(row ...)` item** | `records/author-calls.md:538`, `ruled` with `CK20`'s arrow. The author's words: *"(a) Leading (row ...) item"*. Below |
+| 2 | How a row and a row binder are written | ⚑ **RULED 2026-10-01: (a), a leading `(row ...)` item** | `records/author-calls.md:538`, `ruled` with `CK20`'s arrow. The author's words: *"(a) Leading (row ...) item"*. Below | ⚑ *Widened 2026-11-06, `records/author-calls.md:747` (d): `(row …)` is a term head in every position.*
 | 3 | Entries: names only, or labels with arguments | RESOLVED: labels with arguments | `M9` names `s` (`docs/arcs/memory-discipline-arc.md:108`); FD-62 item 5(a). ⚑ A label resolves against one table, §8 K4 |
 | 4 | One tail variable or a set | RESOLVED: a set | no unifier in the kernel; `TOFTETALPIN97:701-703` |
 | 5 | Duplicate labels | RESOLVED: none, rows are sets | FD-62 item 2; `KOKAROWS14:169-171` |
@@ -284,7 +284,7 @@ later.
 ⚑ **RULED 2026-10-01 by the author, option (a), as recommended:** *"(a)
 Leading (row ...) item"* (`records/author-calls.md:538`). A row is written
 `(=> (row put (st s) e) (1 h (Buf s)) I64)`, `row` is reserved only as an
-arrow's first item, and the kind is written `Row`. The same row settles
+arrow's first item, and the kind is written `Row`. The same row settles ⚑ *"Only as an arrow's first item" is widened by `records/author-calls.md:747` (d): `row` is a term head everywhere.*
 `CK20`'s arrow, *"(a) ->1 and =>1"*, so a linear effectful arrow reads
 `(=>1 (row put) (1 h Fd) I64)`: the quantity on the head, the row first among
 the items. This section was NEEDS-AUTHOR 2; the question as put to the author
@@ -309,7 +309,7 @@ row. The kind is written `Row` under all three.
 
 **Recommendation, taken:** (a). The row sits where the bit sits today, on the arrow
 it types, and the reservation is positional, so `prose-lint`'s `row` is
-untouched. Settle it with `CK20`'s spelling, since both write on the same head.
+untouched. Settle it with `CK20`'s spelling, since both write on the same head. ⚑ *`prose-lint`'s `row` is no longer untouched: its def at `prog/prose-lint.prog:164` and calls at `:215-222` are renamed at `E39`'s build (`records/author-calls.md:747`).*
 
 ## 6. The mint packet
 
@@ -319,13 +319,13 @@ untouched. Settle it with `CK20`'s spelling, since both write on the same head.
   unsound under substitution. Nothing is minted.
 - **Band:** none drawn. `E39` predates the arc's block `E184-E189`.
 - **Catalog row, amended:**
-  `| E39 | **The effect row on the Pi**: a set of labelled entries with type-level arguments, a set of erased row variables of kind `Row`, and the top row; set equality in `conv`, subsumption in `subtype` with contravariant domains, join, removal, and the empty-or-nonempty projection the bit becomes. Alarms type as crossing entries; their handler is E26's. Erases: no emitted byte changes | one coarse bit; edge 16 | effect rows and effect sets, Leijen MSFP 2014, Tofte and Talpin 1997 (`PAPER`) | SH |`
+  `| E39 | **The effect row on the Pi**: first build. A top field over capabilities and crossings, region entries whose binders take their own `Region` kind, and a set of erased row variables of kind `Row`; `(row …)` a term head in every position, and a bare `=>` top plus every region its row can name; set equality in `conv`, subsumption in `subtype` with contravariant domains, join, the membrane's widening, and the empty-or-nonempty projection the bit becomes. Crossing entries, alarms among them, and removal are enforcement/N62's. Erases: no emitted byte changes | one coarse bit; edge 16 | effect rows and effect sets, Leijen MSFP 2014, Tofte and Talpin 1997 (`PAPER`) | SH |`
 - **Ledger row, amended:**
-  `| E39 | effect-row | design | The effect row on the Pi: carrier, row variables, algebra, projection. Check: a gate phase over row equality, subsumption and removal with mutants, a region entry refused out of scope, a `->` accepted where `=>` is wanted, the E42 sample still refused; BUILD RULE `C1 == C2` with a byte-identical blob | SH |`
+  `| E39 | effect-row | design | The effect row on the Pi, first build: carrier, `Region` kind, row variables, order, join, projection. Check: a gate phase over row equality and subsumption with mutants, carrying enforcement/N61's corpus and the laws of the design's §8; a region entry refused out of scope; a closure over a region refused where a type written outside the region's scope receives it; `(row prnt)` refused by name; a `->` accepted where `=>` is wanted; the E42 sample still refused; BUILD RULE `C1 == C2` with a byte-identical blob against the compiler after enforcement/N63 lands | SH |`
 - **SPEC:** `docs/elements/specs/E39-effect-row-SPEC.md` is DEAD
   (`:13-17`) and targets the evicted Python oracle. `design-to-spec` writes its
   replacement from this file.
-- **Size:** about 14 files and 420 lines. Kernel: two `Term` arms and one
+- **Size:** about 14 files and 420 lines. Kernel: two `Term` arms and one ⚑ *This estimate predates the rescope: removal leaves, and the `Region` kind, the eleventh head and the `prose-lint` rename come in. It is restated with §9 finding 1's design.*
   `Value` arm in `lib/surface/syntax.chiral` and `lib/typing/kernel.chiral`,
   the algebra at about 90 lines, the `subtype` arm and `infer-pi` and `t-row`
   rules at about 50, and nine walker sites (`lib/typing/kernel.chiral:686`,
@@ -355,7 +355,7 @@ untouched. Settle it with `CK20`'s spelling, since both write on the same head.
 ## 7. The audit, 2026-10-31
 
 `pipeline-audit`, DESIGN level, at `f40b4a5`. **BLOCKED on the two questions
-below.** `E39` stays at `design` and nothing is flipped. Lines above §7 keep
+below.** `E39` stays at `design` and nothing is flipped. Lines above §7 keep ⚑ *Both settled 2026-11-06: FLAG 1 ruled, FLAG 2 dissolved, §9.*
 their numbers: every fix was made in place.
 
 **What the seat gives `memory-discipline/M9`, read off this design's algebra.**
@@ -377,7 +377,7 @@ the seal leaves a top row, which is honest for a block that crosses. G7's chain,
 `E39`, then `M9`, then `M8`, stands, and FLAG 1 sits on its first link. A pure
 step reaching a `=>` slot through a variable is FLAG 2's case.
 
-### ⚑ FLAG 1, NEEDS-AUTHOR 3: does the top row cover a region entry?
+### ⚑ FLAG 1, NEEDS-AUTHOR 3: does the top row cover a region entry? ⚑ RULED 2026-11-06, option (d) as the region kind's own rule (`records/author-calls.md:745`)
 
 **The question.** Does the ruled top row (`records/author-calls.md:539`, *"(a)
 Top row: any effect"*) cover an entry naming a region variable, and a row
@@ -425,7 +425,7 @@ finds the embedding languages fix a permissive constant, and Hack's is bounded:
 Scala refuses the same escape:
 `AUGSCCBASICS:365 " - That capture set cannot include the capability `f` since `f` is locally bound."`
 
-### ⚑ FLAG 2, NEEDS-AUTHOR 4: what keeps a family key stable under a row?
+### ⚑ FLAG 2, NEEDS-AUTHOR 4: what keeps a family key stable under a row? ⚑ DISSOLVED 2026-11-06 by `enforcement/N63`'s design, draft (`records/author-calls.md:746`)
 
 **The question.** May `E39` change emitted bytes once, by dropping the crossing
 bit from the defunctionalization key, or must the byte-identical gate hold and a
@@ -491,7 +491,7 @@ keys by slot (`lib/lowering/upper/closconv.chiral:899`), and that is the fixture
 
 ## 8. The revisit, 2026-11-01
 
-**Trigger:** `records/author-calls.md:603`, option (a), supersede, read with `docs/decisions/decision-grade-factors.md:11-27`, `.planning/SEMIRING-MODELS-DISCUSSION.md`, `.planning/CAPABILITY-USER-MODEL.md:121`, `:124`, `:376-377`, and rows `N56` to `N61` (`docs/arcs/enforcement-arc.md:610-615`). **Verdict: AMEND,** [[records/enforcement-arc]] EN-61. Shape B stands. The carrier takes three details, K2 to K4 below, and the freeze leaves as a reason. `E39` stays at `design`, and this file stays `blocked` on `records/author-calls.md:745`, `:746` and `:747`. A DESIGN re-audit follows those three.
+**Trigger:** `records/author-calls.md:603`, option (a), supersede, read with `docs/decisions/decision-grade-factors.md:11-27`, `.planning/SEMIRING-MODELS-DISCUSSION.md`, `.planning/CAPABILITY-USER-MODEL.md:121`, `:124`, `:376-377`, and rows `N56` to `N61` (`docs/arcs/enforcement-arc.md:610-615`). **Verdict: AMEND,** [[records/enforcement-arc]] EN-61. Shape B stands. The carrier takes three details, K2 to K4 below, and the freeze leaves as a reason. `E39` stays at `design`, and this file stays `blocked` on `records/author-calls.md:745`, `:746` and `:747`. A DESIGN re-audit follows those three. ⚑ *2026-11-06: `:745` and `:747` ruled (d), `:746` dissolved by `N63`; the re-audit is §9.*
 
 **The ground model.** A row is `(top, caps, regions, vars)`. The order: `y.top`, or `x.top` false and `x.caps ⊆ y.caps`; then `regions` and `vars` by inclusion. Join is pointwise. Run in scratch over 2 capabilities, 2 regions and 2 variables, 128 rows, with no compiler involved. K7's gate owes it to the tree.
 
@@ -531,7 +531,7 @@ keys by slot (`lib/lowering/upper/closconv.chiral:899`), and that is the fixture
 
 ### Question 2: the set that is safe now
 
-**The first set:** the row form, `top`, region entries, row variables, the order, join, the `subtype` arm, the membrane's widening (rule 5), and the projection. This is what `M9` and `M8` read (`docs/arcs/parts/memory-discipline-M9.md:153`, `:335`, `:356`). A bare `=>` is top, `->` is empty, and `(st s)` is the one label.
+**The first set:** the row form, `top`, region entries, row variables, the order, join, the `subtype` arm, the membrane's widening (rule 5), and the projection. This is what `M9` and `M8` read (`docs/arcs/parts/memory-discipline-M9.md:153`, `:335`, `:356`). A bare `=>` is top, `->` is empty, and `(st s)` is the one label. ⚑ *Under `records/author-calls.md:745` (d) a bare `=>` is top plus every region its row can name, and region binders take kind `Region`.*
 
 **Left out, stated:** crossing entries, and removal.
 
@@ -543,10 +543,10 @@ keys by slot (`lib/lowering/upper/closconv.chiral:899`), and that is the fixture
 |---|---|---|
 | K1 | `Seat` a one-field record, read through its accessor | `N56` and `N30` adding a seat or none. This is now the record's reason, with the freeze gone |
 | K2 | `(t-row (top Bool) (ents …) (vars …))` and `v-row` alike, with no `t-row-top` | both options at `records/author-calls.md:745`, which reads top as a field already |
-| K3 | `(rent (kind EKind) (label Str) (args …))`, `EKind` a closed kernel enum with a crossing arm and a region arm. The kernel reads the kind and never compares a label | `N57` either way. Top's coverage is one read of the kind |
+| K3 | `(rent (kind EKind) (label Str) (args …))`, `EKind` a closed kernel enum with a crossing arm and a region arm. The kernel reads the kind and never compares a label | `N57` either way. Top's coverage is one read of the kind | ⚑ *The first build holds the region arm. `N62` adds the crossing arm and its labels (`docs/arcs/enforcement-arc.md:616`).*
 | K4 | a label resolves at elaboration against one table and an unknown label is refused by name, closing `(row prnt)` (`.planning/CALLS-RESEARCH-2026-11-01.md:108-111`). The first table holds `st` | `N29` and `N57` add rows, and acceptance only grows |
 | K5 | the algebra is one block of named operations, its atoms compared by a passed equality. Outside it only the walkers and the printer read a row's fields. The precedent is `lib/typing/qtt.chiral:7-10`, and the SPEC picks the file | D0's signature with no edit at the call sites |
-| K6 | `vars` hold `Term` at kind `Row`, merged by eval | `N58`'s def at kind `Row`, untested until built, and the argument at `records/author-calls.md:747` |
+| K6 | `vars` hold `Term` at kind `Row`, merged by eval | `N58`'s def at kind `Row`, untested until built, and the argument at `records/author-calls.md:747` | ⚑ *ruled (d) 2026-11-06*
 | K7 | `N61`'s corpus and the laws of the table above, in the same gate | D2's law check, and every later landing's rerun |
 
 | closes it | why |
@@ -556,7 +556,7 @@ keys by slot (`lib/lowering/upper/closconv.chiral:899`), and that is the fixture
 | undeclared labels accepted | `(row prnt)` accepted now and refused later, the shrink `N61` exists to catch |
 | crossing entries written before `N56` and `N29` | a rename across everything written meanwhile |
 | a single tail, or `vars` as indices | join turns partial (`docs/arcs/parts/enforcement-N25.md:127-128`), and `N58` loses its route |
-| a family key that reads a row | `records/author-calls.md:746`. `N61`'s byte baseline is recorded after that landing, whichever option the author takes |
+| a family key that reads a row | `records/author-calls.md:746`. `N61`'s byte baseline is recorded after that landing, whichever option the author takes | ⚑ *`:746` dissolved by `N63`: the baseline follows `N63`'s landing (`docs/arcs/enforcement-arc.md:617`).*
 
 ### Question 3: does the separate region seat revive?
 
@@ -591,8 +591,8 @@ So a crossing effect's definition is its porttype (`lib/ports/fd.port:16`), and 
 
 | edge | reason |
 |---|---|
-| `records/author-calls.md:745`, `:746`, `:747` → `N25` | they block the mint and the spelling (`records/author-calls.md:745-747`) |
-| `records/author-calls.md:746`'s landing → `N61`'s baseline | a byte baseline is meaningless across a key change |
+| `records/author-calls.md:745`, `:746`, `:747` → `N25` | they block the mint and the spelling (`records/author-calls.md:745-747`) | ⚑ *spent 2026-11-06: two ruled, one dissolved*
+| `records/author-calls.md:746`'s landing → `N61`'s baseline | a byte baseline is meaningless across a key change | ⚑ *now `N63`'s landing*
 | `N25` with `N61` | `N61`'s row (`docs/arcs/enforcement-arc.md:615`), K7 |
 | `N25` → `M9` → `M8` | `docs/arcs/parts/memory-discipline-M9.md:100`, `docs/arcs/memory-discipline-arc.md:115` |
 | no edge at `E82` | `scope` is a bare `=>` and only `seal` waits on `E39` (`docs/arcs/parts/memory-discipline-M2.md:336`). They share one pass, and the first to build writes the walk. `records/author-calls.md:750` holds `E82`'s own fork |
@@ -619,7 +619,7 @@ Recommendation: (a). If taken, `N25`'s roster row moves its boundary, and that i
 - (a) No new form until `E26`'s typed alarm or `N60` needs one, with `N57` left open for those.
 - (b) Design the form now over a closed set of kinds, ahead of a consumer.
 
-Recommendation: (a).
+Recommendation: (a). ⚑ *Not a gate on the first build: the question is `N57`'s, ordered after `N56`, `N29` and crossing entries (`docs/arcs/enforcement-arc.md:611`), and no `records/author-calls.md` row holds it.*
 
 **Carried to `N56`, for its own run:** does an entry name a crossing or a capability? Is the region part outside the authority factor, so `docs/decisions/decision-effect-facets.md:209-210` holds of the capability part alone?
 
@@ -628,3 +628,79 @@ Recommendation: (a).
 A region and effect variables in one set: `TOFTETALPIN97:701-703 "An atomic effect is a term of the form"`, Koka's `st<h>` (FD-62, `records/findings.md:1964`), and Flix, `FLIXREGDOC:53`. The escape is refused at scope: `FLIXREGDOC:77 "The region variable 'rc' escapes its scope."` A name for a set: `KOKABOOK:2806 "alias pure = <div,exn>"`. The seal as a trusted primitive: FD-143, `records/findings.md:4594`. Authority as a set grade: FD-65, `records/findings.md:2114`, which holds no region. Declared effects in Flix and Unison (`.planning/CALLS-RESEARCH-2026-11-01.md:89`), OxCaml's modes and Yarrow's multi-shot result (`:14`) were read in part and stay unpinned. **Owed research:** those pins, and an effect row beside a graded kernel, FD-62 item 5(e), which `GS1` should take. None of them moves this verdict.
 
 **The author on question 1, 2026-11-06:** the full controls for defining effect typing placed on the roadmap, and *"the cut down version that is ready to flesh out later, but actually be built and functional short term"*. Read as option (a). `N25`'s roster row owes the `RESCOPE`, and the parts left out get a placed row of their own.
+
+## 9. The re-audit, 2026-11-06
+
+`pipeline-audit`, DESIGN level, at `717c0119`, against [[records/enforcement-arc]] EN-62: `records/author-calls.md:745` ruled (d), `:747` ruled (d), `:746` dissolved by `enforcement/N63`'s design, which is a draft and unaudited, and the roster row's `RESCOPE` (`docs/arcs/enforcement-arc.md:579`). **Not PASS. No author call stays open on this row, and the rulings leave design text owed, findings 1 to 3, which an audit does not write.** `E39` stays at `design` and nothing is flipped. `pack.py --mint` refuses this row in any case, since it already carries `E39` (`tools/pack/pack.py:1324-1326`), so the amended §6 rows are written by hand at a later PASS. Every fix was made inside its own line, and lines 1 to 630 keep their numbers.
+
+**The charter.**
+
+| # | check | result |
+|---|---|---|
+| 1 | citation truth | §2's live citations re-read at `717c0119` and hold: `lib/surface/syntax.chiral:12`, `:21`; `lib/typing/kernel.chiral:26`, `:313-319`, `:560-564`, `:569-572`, `:686`, `:721-725`, `:775`, `:808-820`, `:896-905`, `:960-963`, `:1207`, `:1233`; `lib/surface/surface.chiral:55`, `:101-106`; `lib/surface/parse.chiral:181-190`, `:436-441`; `lib/module/loader.chiral:20`, `:39`; `lib/lowering/upper/closconv.chiral:324-329`, `:343-351`, `:381-386`, `:1157-1164`; `lib/surface/data.chiral:209`, `:268`; `prog/prose-lint.prog:164` |
+| 2 | phantom feature | none. The `Region` kind is built nowhere: the one `Region` under `lib/` and `prog/` is the arena's `data` (`lib/memory/mem-region.chiral:23`), and `E41`, region types, sits at `design` (`docs/elements/ledger.md:171`) |
+| 3 | shape honesty | Shape B stands under both rulings. The site of the region rule has candidate shapes this file never draws, finding 1 |
+| 4 | decision discipline | FIX: the stale "top absorbs" and "true if `r2` is top" (§5 algebra 1 and 2), `row` "only as an arrow's first item" (§5 question 2, Ruled 2), the open headers of §7's two flags, §8's blocked line and its order edges, and K3 against `N62`'s row. §8 question 2 is `N57`'s and gates nothing here |
+| 5 | mint packet | FIX: the catalog and ledger rows of §6 rewritten to the rescoped set, with no crossing entry and no removal, the ledger check carrying `N61`'s corpus and naming `N63`'s landing as the byte baseline. The size line is stale and is restated with finding 1 |
+
+### Finding 1, blocking: the region rule for a bare `=>` has a meaning and no mechanism
+
+`records/author-calls.md:745` says what a bare `=>` and `(row top)` mean: top over capabilities and crossings, plus every region in scope where the row is written. This file never says where that set is computed, and the tree does not settle it.
+
+- The elaborator's scope holds names alone. `resolve` searches a `(List Str)` (`lib/surface/surface.chiral:111-116`), and `c-lam` carries a name with no type (`:56`). A bare `=>` written in a body under `(lam (s h) …)` cannot be expanded there, because nothing tells the elaborator that `s` is a region. `build-pis` does see a Pi binder's elaborated type (`:101-106`), so an arrow's own binders are visible to it and enclosing lambdas are not.
+- The kernel has the types, `ctx-bind qp dom c` (`lib/typing/kernel.chiral:961`), and `check` returns a term (`:962-963`). But `conv` and `subtype` compare values, and a top flag read against the context at comparison time changes meaning under weakening and substitution.
+
+**Owed:** the site, either the elaborator carrying kinds in its scope or the kernel rewriting the row where it checks it; the statement that the expansion happens once, where the row is written, and leaves an ordinary row; and which binders count. On the last, option (d) as answered reads "any effect the arrow's scope can name", and Shape B scopes the row like the codomain, so the arrow's own binders count. Without them, `(=> (0 s Region) (Buf s) I64)` declared bare could not touch `s`. If the design run finds those words leave the question open, it goes to the author.
+
+### Finding 2, blocking: the `Region` kind has no design text
+
+The roster row carries the kind (`docs/arcs/enforcement-arc.md:579`) and this file never names it. **Owed:**
+
+- `(t-primty "Region")` beside `Row`, admitted at quantity 0 alone, kernel rule 3's twin;
+- `(st x)` checks `x` at `Region`, the argument kind stated in K4's table row for `st`;
+- `Region` joins the atom lists at `lib/surface/parse.chiral:452` and `lib/module/loader.chiral:499`.
+
+**The name is taken.** `resolve` tries atoms before data names (`lib/surface/surface.chiral:122-125`), so the atom shadows `(data Region ((n I64)) …)` at `lib/memory/mem-region.chiral:23`, and that file's own `(Region n)` uses then resolve to the kind. A grep of `lib/`, `prog/` and `tools/test/` on 2026-11-06 finds no importer of `mem-region`, so a rename costs one file. The design still has to name it, and the fork text at `:745` recorded the collision. A data type indexed by a region takes a `Region` parameter, and parameters of other kinds exist already, `(n I64)` on that line.
+
+**Outside this file:** `docs/arcs/parts/memory-discipline-M9.md` writes `(0 s (type 0))` at 4 sites and `docs/arcs/parts/memory-discipline-M8.md` at 6. Each owes a `revisit` against `:745`.
+
+### Finding 3, blocking: `row` as a term head everywhere has no design text
+
+`records/author-calls.md:747` makes `(row …)` an eleventh head beside the ten at `lib/surface/parse.chiral:181-190`. **Owed:**
+
+- what an item inside a row may be: `top` by position, `(label args …)` resolved against K4's table, or a symbol resolving to a local binder and checked at `Row`, with anything else refused by name. This is the drift `:747` hands this row;
+- the arrow's first item as the same term;
+- `(row top)` as an argument expanding by finding 1's rule at the place it is written, so `(seal Unit (row top) …)` names no `s` (`:745`);
+- the `prose-lint` rename as a build step. That root moves by its own source edit, so the byte gate names it as excepted.
+
+§6's size line counts the spelling in `parse-arrow` and `build-pis` alone.
+
+### Finding 4, blocking the order: the mint follows `N63`'s audit
+
+`docs/arcs/enforcement-arc.md:617` places `N63` "ahead of `E39`'s mint". The dissolution at `records/author-calls.md:746` rests on `N63`'s draft, and the author keeps a veto there. If that audit refuses, `:746` comes back as a fork on this mint. §5's "a `->` value where a `=>` is wanted" is correct for lowering only once `N63` has landed (§7 FLAG 2's measurement). Build order: `N63` lands, then `E39` builds, and `N61`'s baseline is recorded after that.
+
+### Finding 5, not blocking: `N61`'s gate has no corpus yet
+
+`N61` is `open` with no design (`docs/arcs/enforcement-arc.md:615`), and K7 states its content in one line. The ledger row now carries it. The corpus is owed at `E39`'s SPEC or at `N61`'s own design: each first-build form, bare `=>`, `->`, `(row)`, `(row top)`, `(row (st s))`, `(row e)`, a `Region` binder, the escapes at a seal's result and a data field, and `(row prnt)`, each with its verdict and emitted bytes.
+
+### K1 to K7 against the rulings
+
+| | holds | note |
+|---|---|---|
+| K1 | yes | nothing in EN-62 moves the seat count |
+| K2 | yes | `:745` (d) reads top as a field. "Top absorbing" stays closed |
+| K3 | amended | the first build holds the region arm, and `N62` adds the crossing arm (`docs/arcs/enforcement-arc.md:616`) |
+| K4 | yes | the table holds `st` with its argument kind, finding 2. Finding 3 states how a bare symbol is told apart |
+| K5 | yes | |
+| K6 | yes | `:747` (d) gives the argument form |
+| K7 | yes | the corpus is finding 5, and its baseline follows `N63` |
+
+### Prior art for the region kind
+
+Koka gives a heap variable its own kind beside the effect row's, `KOKATYPESKK:344 "pub type hdiv<h::H,a::V,e::E>"`. Flix refuses the escape at scope, `FLIXREGDOC:77 "The region variable 'rc' escapes its scope."`. **Owed research,** none of it blocking: a soundness result for a scoped top, which `:745` names and no `FD` row pins, and Pi subtyping with effect subsumption under graded quantities (§6, needed and unrostered).
+
+### For the author
+
+Nothing. Findings 1 to 3 are design work. One reading in finding 1, whether the arrow's own binders count, goes to you only if the design run finds the ruling's words leave it open. §8 question 2 has no `records/author-calls.md` row and belongs to `N57`.
+
+**Next:** a `revisit` of this file against EN-62 writes findings 1 to 3 as design text, then a DESIGN re-audit, after `N63`'s audit returns.
