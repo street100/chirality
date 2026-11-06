@@ -513,7 +513,7 @@ whose red set is empty fails the phase. The predicted sets:
   `docs/examples/E22-regions.md`, `E41-region-types.md`, `E111-cell-store.md` and
   `E113-pool-read.md` after the build (§10.2); a `revisit` of `checker-core/CK20`,
   whose question 3 rests on the seat's equality (design §6, needed and
-  unrostered); `docs/arcs/enforcement-arc.md:936-940`, whose `N25:329` to `:333`
+  unrostered); `docs/arcs/enforcement-arc.md:937-941`, whose `N25:329` to `:333`
   read `:349` to `:353` (§11 residue); the design's §2 row reading profile
   requirements judged by subtyping as IMPLEMENTED (`docs/arcs/parts/enforcement-N25.md:65`),
   which names the evicted oracle's `verify` (§4, the S rows); and

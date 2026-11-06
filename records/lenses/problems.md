@@ -1771,10 +1771,10 @@
 - level:    element
 - about:    `lib/lowering/tal/sys.chiral:1982`; `E241` (`docs/elements/ledger.md:494`)
 - claim:    A run's cgroup is removed on every path, and a phase reads red only for a fault in what it tests.
-- measured: Found 2026-10-31 by a diagnosis dispatched after two full suite runs read reds that passed alone. Read against the live directories by the orchestrator, whose own `rmdir` on the five then present failed with `Device or resource busy`. **2026-10-31.** Phase 41's M-T row kills the mutant judge at its outer 3000 ms `cgroup.kill` while its unbounded F6 run is live, so nothing removes the inner directory, the outer `rmdir` is EBUSY, and its result is discarded. Each stale directory holds one child with `populated 0`. Phase 41 alone reproduced one pair, and 42 to 46 left none. `pid_max` is 12288 at about 206 forks a second, so pids wrap in about 60 s and a later spawn takes errno 17, EEXIST, on `chirality-run-<pid>`. With a stale name forced at each spawn's pid, `peel-index` ML and `shamir` T0's 22 reds reproduce identically, and `linear-record`'s extra `A3` reproduces its exact red set. Only `peel-index` printed its reason in the real run, so the other two instances are inferred. Six directories stood at the end of the run that read green, so the green is partly luck.
+- measured: Found 2026-10-31 by a diagnosis dispatched after two full suite runs read reds that passed alone. Read against the live directories by the orchestrator, whose own `rmdir` on the five then present failed with `Device or resource busy`. **2026-10-31.** Phase 41's M-T row kills the mutant judge at its outer 3000 ms `cgroup.kill` while its unbounded F6 run is live, so nothing removes the inner directory, the outer `rmdir` is EBUSY, and its result is discarded. Each stale directory holds one child with `populated 0`. Phase 41 alone reproduced one pair, and 42 to 46 left none. `pid_max` is 12288 at about 206 forks a second, so pids wrap in about 60 s and a later spawn takes errno 17, EEXIST, on `chirality-run-<pid>`. With a stale name forced at each spawn's pid, `peel-index` ML and `shamir` T0's 22 reds reproduce identically, and `linear-record`'s extra `A3` reproduces its exact red set. Only `peel-index` printed its reason in the real run, so the other two instances are inferred. Six directories stood at the end of the run that read green, so the green is partly luck. **2026-11-06:** `E256`'s Phase 57 judge read a mutant red set wider than its pin with `compile not run: no cgroup of its own: /sys/fs/cgroup/chirality-run-3077, errno 17`, and passed alone. 11 stale names stood that day; at about 900 spawns a run, the phase can be expected to hit one in about half its runs.
 - evidence: `/sys/fs/cgroup/chirality-run-*`; GAP-33 in `records/lenses/gaps.md`; the repair's shape, not yet designed: remove the subtree depth first on every path and check `rmdir`, which needs `getdents64` and is not in the manifest; on EEXIST take a bounded next name; make `se-nocgroup` a third verdict, not run for a host reason, that is never ok, never green and voids a mutant's red-set comparison
 - checked:  2026-10-31
-- owner:    `E241`'s SPEC holds only "crashed runner" and its R8 checks one level. GAP-33 has no owner, so this needs a home
+- owner:    `enforcement/N68`, opened 2026-11-06. `E241`'s SPEC holds only "crashed runner" and its R8 checks one level
 - from:     none
 
 ### PRB-127 a fresh linear value passed at an unrestricted type parameter is used twice, and it checks
@@ -1802,3 +1802,16 @@
 - checked:  2026-11-06
 - owner:    none. The pipeline tooling, beside `tools/pack/pack.py`'s mint mode
 - from:     `E39`'s `design-to-spec` run
+
+### PRB-129 a synthesized dispatcher case with no matching arm runs on with a wrong value, where it should trap or refuse
+
+- state:    OPEN
+- author:   unreviewed
+- level:    element
+- about:    the lowering of a non-exhaustive `case` over a synthesized sum, `$clo`'s dispatchers; `lib/lowering/upper/closconv.chiral`
+- claim:    A compiled program computes what its checked source means, or stops.
+- measured: **2026-11-06**, at `32a0d187`, found by `E256`'s step 4 under its mutant M10, which drops a dispatcher arm. With the arm gone, R8, R9, R12, R13 and R23 each run to another value (43, 14, 150, 8, 96) and do not trap, and R28's fixture, refused by the base, runs to 11. Source cases are exhaustive by the kernel's check, so only a synthesized case can lack an arm, and today only a compiler fault makes one. The fall-through is that fault's silent face.
+- evidence: `prog/gate-closure-dispatch.chiral` M10's pinned red set; scratch at `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e256-impl/step4/`
+- checked:  2026-11-06
+- owner:    none. [[arcs/enforcement-arc]] requirement 7 is the candidate, beside `E256`
+- from:     `E256` step 4

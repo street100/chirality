@@ -24,7 +24,7 @@ both fall on regularity and the sources. One unlisted option, A7, falls to
 **Where a created definition's origin is recorded in E184's fate record, and how
 many arms a definition takes when it is an origin.** [[records/author-calls]]
 `:86`, raised 2026-09-10 by [[records/enforcement-arc]] EN-30 and stated in
-`docs/arcs/enforcement-arc.md:1165-1178`. Two halves.
+`docs/arcs/enforcement-arc.md:1166-1179`. Two halves.
 
 - **(a)** whether `specialize-singletons`' creations and `outline`'s creations
   take one arm or two. `lift-lifted`
@@ -59,7 +59,7 @@ Half (a), how a created definition is recorded:
 
 | | option | where it is written |
 |---|---|---|
-| A1 | one outcome arm `ft-created (by Str)` for both creators | R1's second ⚑, `enforcement-arc.md:1151`; SPEC Step 9 |
+| A1 | one outcome arm `ft-created (by Str)` for both creators | R1's second ⚑, `enforcement-arc.md:1152`; SPEC Step 9 |
 | A2 | two outcome arms, one per creator | DWARF's three constructs, FD-22 item 10 |
 | A3 | one outcome arm with a mechanism tag | GCC's and MLIR's shape, FD-22 item 10 |
 | A4 | outlined extras stay labels in the origin's `ft-emitted`, lifted names take `ft-created` | the design's §5 spelling and M-A, SPEC decision A |
@@ -81,7 +81,7 @@ created names carry outcomes of their own: the emitted program holds `x64$0`
 by `(tfn-nm f)` (`compile-back.chiral:188`, `:208`), which is an outlined name
 when the dropped `TFn` is one (M-B, `E184-def-fate-sum.md:77`). R7 folds the
 fates to the emitted set and fails the compile on a definition with two fates
-(`enforcement-arc.md:1290-1292`). An emitted created name under A1 to A3 either
+(`enforcement-arc.md:1291-1293`). An emitted created name under A1 to A3 either
 takes `ft-created` alone, so its label is claimed by no fate and `conserve`
 answers `cs-unclaimed` (`E184-def-fate-sum.md:551`), or takes `ft-emitted` beside
 it, so `conserve` answers `cs-twice`. Both refuse `prog/compiler.prog`. A skipped
@@ -182,7 +182,7 @@ as the exit of a departure, and `alloc-growing` does not depart: `prune-live`
 reference. B3 also discards its skip, which R1 and R2 require stated.
 
 **B2 falls to R1's first sentence once A6 stands.** R1: every def maps to
-exactly one fate (`enforcement-arc.md:1062`). Its ⚑ made that contingent on the
+exactly one fate (`enforcement-arc.md:1063`). Its ⚑ made that contingent on the
 domain: two arms under the pre-pass domain, which held no created name, and one
 under the post-pass domain (`:1102-1108`). Under the ruled domain and A6, each
 created name states its origin on its own record, so a second arm on
@@ -235,7 +235,7 @@ quotes none of its source.
 ## 5. What it leaves open
 
 - **The settled texts that spell `ft-created` as a fifth `Fate` arm.**
-  `docs/arcs/enforcement-arc.md:1151`, [[decisions/decision-def-partition]] §1's
+  `docs/arcs/enforcement-arc.md:1152`, [[decisions/decision-def-partition]] §1's
   ⚑, and the SPEC's §1 and Step 9. Each was written by a session reporting option
   (ii)'s description. The ruled row's words state the domain and the exit and name
   no arm. If the author reads the 2026-09-10 pick of (ii) as ruling an outcome arm,
