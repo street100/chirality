@@ -3,7 +3,7 @@ element: E256
 slug: closure-dispatch-one-closure-sum
 title: "**Closure dispatch: one closure sum for the program, a dispatcher per application arity, and arity adaptation**"
 design: arcs/parts/enforcement-N63.md
-status: draft
+status: audited
 updated: 2026-11-06
 ---
 
@@ -262,8 +262,15 @@ under both is run with stdin empty, and its exit status and stdout are compared.
     lower: ` and the lowering's reason; one the prune drops states `its arm calls `
     and the whole chain below it: `blame-chain` (`lib/lowering/skip-diag.chiral:98-114`)
     walked from the probe's first missing callee over the round's skip records and
-    the probe's own prune records, joined by `join-arrows` (`:117-125`) as
-    `format-blame` joins a skip chain, the leaf's reason included. Taking the
+    the probe's own prune records, less every `defunc`-tagged record, joined by
+    `join-arrows` (`:117-125`) as `format-blame` joins a skip chain, the leaf's
+    reason included. The `defunc` records are left out because a `sk-defunc`
+    record's `skwhy-name` is its own global (`:25-26`), so `blame-chain`'s callee
+    arm (`:113-114`) would walk it to itself until the fuel ran out, and
+    `find-skip` (`:81`) answers the first record of a name. The round's records
+    carry them: synthesis's records seed `lower-pool`'s list
+    (`lib/lowering/compile-back.chiral:253`, `:331-338`), ahead of the prune's.
+    Taking the
     dispatcher names as present is what makes the reading exact: an arm is blamed
     for what it does, or for a callee that fails with every dispatcher present. An
     arm calling `mid`, which calls `sh`, reads `its arm calls mid <- sh: extern does
@@ -373,11 +380,15 @@ under both is run with stdin empty, and its exit status and stdout are compared.
   as lines, `tools/test/linear-record.sh`'s shape. `registration.sh` reads the new
   front end and judge: the front end holds a `judge_build` call, so the census
   counts it no site, and the judge is reached by G7's rule
-  (`prog/gate-registration.chiral:842-848`). A move of its reach census reading is
+  (`prog/gate-registration.chiral:842-848`). Two of the witness's rules bind the
+  front end's text: the probe's basename, `e256-closure-dispatch.prog`, stands on a
+  non-comment line, since a top-level `prog/*.prog` no run-set line names is an
+  unlisted census site (`:845`, `:898-908`); and the judge's basename stands on its
+  `judge_build` line or the assignment it reads, G8's (`:35-38`). A move of its reach census reading is
   recorded with `--record`.
 - **Size:** L, about 500 lines of gate, the judge about 350 and the front end about
   150, beside `gate-linear-record`'s 253 and `linear-record.sh`'s 116 for
-  seventeen rows and four mutants; 26 fixtures of five to ten lines each, f5's
+  seventeen rows and four mutants; 26 new fixtures of five to ten lines each, beside f5's,
   being step 3's `e256_short_chain.prog`.
 - **Gate:** the front end exits 0, its last command the judge, with every row `ok`
   and every mutant at its measured red set; the registration witness green; Phase 7
@@ -462,9 +473,14 @@ under both is run with stdin empty, and its exit status and stdout are compared.
   end reads with `git show` as `defunc-blame.sh` does (`E256_BASE_CC` overrides it,
   and an empty path reads R21 red, never skipped); `fx <row> <blob>`, each fixture
   resolved once under `lib:prog`, one blob set serving every compiler since the
-  fixtures import only `prelude/prelude` and `ports/stdio`; `probe <label> <blob>`,
+  fixtures import only `prelude/prelude`, `prelude/list` (g9's `foldl` and
+  g10b's `map-list`, `lib/prelude/list.chiral:50`, `:37`) and `ports/stdio`, and no mutant edits
+  a module under `prelude/` or `ports/`; `tmp <dir>`, where each compile's ELF is
+  written, since the judge opens no directory of its own; `probe <label> <blob>`,
   the probe resolved over each `lib/` it is judged under and compiled with `cc`; and `mut <label> <compiler>
-  <base-src> <mut-src>`, one per mutant. The judge compiles each fixture under each
+  <base-src> <mut-src>`, one per mutant. The judge holds the fourteen labels and
+  fails any handed in other than once, `E242`'s M0
+  (`prog/gate-linear-record.chiral:248-249`), so a dropped `mut` line reads red. The judge compiles each fixture under each
   compiler as a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"' <cc> <blob>
   <out>`, so the exit and stderr it reads are the compiler's, `E242`'s form with an
   output path (`prog/gate-linear-record.chiral:19-21`, `:80`); then it runs a
@@ -583,7 +599,7 @@ for it.
 | R25 | h6 | 4: an arm whose callee fails only through the dispatcher stays in |
 | R26 | h7 | 45: a closure dispatched beside an arm that does not lower keeps its arm |
 | R27 | `e256_exact_out` | 25: an exact arm out of `$applyn3` leaves its site in the sum, and the default reaches `$applyn1` for `compose inc dbl 5`, 12 |
-| R28 | `e256_chain_blame` | no ELF; the cause segment reads `hh: its arm calls mid <- sh: extern does not lower: body is not a lambda chain`, the whole chain below the arm. A prediction: `A2` prints `hh: its arm calls mid, which does not lower`, and `C0` the chain `compile-main <- ground <- $apply1 <- mid <- sh: extern does not lower: body is not a lambda chain` |
+| R28 | `e256_chain_blame` | no ELF; the cause segment reads `hh: its arm calls mid <- sh: extern does not lower: body is not a lambda chain`, the whole chain below the arm. The row is a prediction; measured 2026-11-06, `A2` prints `hh: its arm calls mid, which does not lower`, and `C0` the chain `compile-main <- ground <- $apply1 <- mid <- sh: extern does not lower: body is not a lambda chain` |
 
 The cause segment is cut as `defunc-blame.sh` cuts it: the text after the first
 `defunctionalization refused: `, empty when absent.
@@ -606,7 +622,7 @@ is empty fails the phase.
 | M4 | the default applies one argument and returns | R8, R11, R23, R27 |
 | M5 | `rw-app-disp`'s variable route back to `=i`, collect left at `<=i` | R9 |
 | M6 | `compile-all` never re-runs the closure pass, the exclusion count compared as equal | R15, R16, R22, R24, R25, R26, measured on `A2`, and R27 and R28, predicted: each refuses through a dispatcher, R28's through `$applyn2` as `P2` refuses it, and the cause segments of d4 and R28's fixture are empty. R17 holds, since f5's cause is synthesis's |
-| M7 | the per-site record is built `(sk-defunc why why)` | R16, R17, measured on `A2` |
+| M7 | the per-site record is built `(sk-defunc why why)` | R16, R17, measured on `A2`, and R28, predicted: `hh`'s record is a per-site record and renders `skwhy-name`, then `skwhy-detail` (`lib/lowering/skip-diag.chiral:49-52`), so its segment reads the cause twice |
 | M8 | a stored field spelled `(t-var 0)`, the prototype's | R20 |
 | M9 | `arrow-key-eq` compares the codomains with `core-eq` beside the counts | every row that makes a closure reads refused, R1 to R15, R22 to R27: `gcon-try`'s and `lam-con`'s `ka-find` meet a dispatcher key whose codomain is not the value's |
 | M10 | `$applyn1` holds only the constructors with `t = 0` | R4 to R7, R11, R14, R27: a partial application reaching `$applyn1` finds no arm |
