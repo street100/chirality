@@ -295,7 +295,7 @@ run_mutant() {
 }
 
 # M1: sp-get's hit branch returns (none), so peel-def always falls to today's peel.
-if mutate M1 "lowering/compile-front.chiral" '(true (some ps))' '(true (none))'; then
+if mutate M1 "lowering/compile-front.chiral" '(true (some e))' '(true (none))'; then
   run_mutant M1 "ok bad ok ok ok ok" "the stated channel is ignored at the bridge"
 fi
 

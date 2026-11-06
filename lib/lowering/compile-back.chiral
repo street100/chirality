@@ -246,12 +246,13 @@
     (nil nil)
     ((cons t r) (cons (fold t) (opt-tfns r))))))
 
-(declare lower-defs (-> (List Str) (List (Pair Str TalSig)) (List (Pair Str TalSig)) (List DData) (List NDef) (List TFn) (List SkRec) BR))
-(def lower-defs (lam (lits prims fnsigs datas defs acc skips)
+; E256: `lower-defs` splits at the prune.  `lower-pool` is its loop up to and
+; including `filter-erasable`, so a caller can keep the pool the prune reads.  It
+; answers ((the erasable pool, erase skips), lower skips).
+(declare lower-pool (-> (List Str) (List (Pair Str TalSig)) (List (Pair Str TalSig)) (List DData) (List NDef) (List TFn) (List SkRec) (Pair (Pair (List (Pair TFn NFn)) (List SkRec)) (List SkRec))))
+(def lower-pool (lam (lits prims fnsigs datas defs acc skips)
   (case defs
-    (nil (case (filter-erasable datas (rev-tfn-onto acc nil)) ((pair filtered fskips)
-      (case (prune-fix (prim-names prims) filtered) ((pair pruned pskips)
-        (br-ok (fp-nfns pruned) lits (lapp-skip skips (lapp-skip fskips pskips))))))))
+    (nil (pair (filter-erasable datas (rev-tfn-onto acc nil)) skips))
     ((cons d r) (case d ((ndef name params ret erased body)
       (let (ptys (ntalty->talty-list params))
       (let (rty  (ntalty->talty ret))
@@ -262,9 +263,15 @@
           ; gate (types lower) is coarser than the back's body compile, so a def
           ; can pass peel yet fail here; a reachable skipped def surfaces as a
           ; missing label at emit, not a whole-program abort.
-          ((le-skip er)        (lower-defs lits prims fnsigs datas r acc
+          ((le-skip er)        (lower-pool lits prims fnsigs datas r acc
                                 (cons (mk-skrec name (sk-extern er)) skips)))
-          ((le-ok main extra)  (lower-defs lits prims fnsigs datas r (rev-tfn-onto (opt-tfns (cons main extra)) acc) skips))))))))))))
+          ((le-ok main extra)  (lower-pool lits prims fnsigs datas r (rev-tfn-onto (opt-tfns (cons main extra)) acc) skips))))))))))))
+
+(declare lower-defs (-> (List Str) (List (Pair Str TalSig)) (List (Pair Str TalSig)) (List DData) (List NDef) (List TFn) (List SkRec) BR))
+(def lower-defs (lam (lits prims fnsigs datas defs acc skips)
+  (case (lower-pool lits prims fnsigs datas defs acc skips) ((pair fe lsk) (case fe ((pair filtered fskips)
+    (case (prune-fix (prim-names prims) filtered) ((pair pruned pskips)
+      (br-ok (fp-nfns pruned) lits (lapp-skip lsk (lapp-skip fskips pskips)))))))))))
 
 ; ---- skip-chain diagnostics pure helpers (E97) ------------------------------
 ; Check if an op name is in the erasure-lowerable set (op-parse ∪ prim2lib ∪ inline cases)

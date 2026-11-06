@@ -106,13 +106,18 @@
                  (false (cons f (keep-fams r pois))))))))))))
 
 ; ---------------------------------------------------------------- synth install
+; E256: one stated entry is the name, its parameter types and its return.  A
+; `(none)` return leaves the peel to read the codomain off the def's type, as
+; it did before the return could be stated; `(some r)` is the return itself.
+(data StatedSig () (stated-sig (name Str) (params (List NTalTy)) (ret (Maybe NTalTy))))
+
 ; Per family i: mint the $clo DataDecl (one ctor per site) + the $apply def, and
 ; an ApplyEnt for the rewrite map. Accumulated in a SynR triple.
 (data SynR ()
   (synr (clos (List DataDecl))
         (applies (List (Pair Str (Pair Term Term))))
         (ka (List ApplyEnt))
-        (stated (List (Pair Str (List NTalTy))))))
+        (stated (List StatedSig))))
 
 ; E185: the STATED-PARAMETER CHANNEL.  The dispatcher's lowering-level parameter
 ; types, COMPUTED from the family and never copied off a member.  `shape-eq`
@@ -134,7 +139,7 @@
 
 ; the synth accumulator carries the stated types beside the globals it builds.
 (data SynA () (syna (globs (List (Pair Str (Pair Term Term))))
-                    (stated (List (Pair Str (List NTalTy))))))
+                    (stated (List StatedSig))))
 
 ; closconv-sig's output: the rewritten Sig, plus what the pass STATED about the
 ; names it invented.  A Sig alone cannot carry it, because a Sig global holds a
@@ -142,7 +147,7 @@
 ; E187: `dsk` is what `collect` stated about the families it refused.  It rides
 ; the same seam the stated types do, because a refusal a caller cannot name is
 ; the defect this channel closes.
-(data CCOut () (ccout (sig Sig) (stated (List (Pair Str (List NTalTy)))) (dsk (List SkRec))))
+(data CCOut () (ccout (sig Sig) (stated (List StatedSig)) (dsk (List SkRec))))
 
 (def site-fields (-> Csite (List (Pair I64 Core)))
   (lam (s) (case s ((cs-g g k f) f) ((cs-lam inr d cap f) f))))
@@ -209,7 +214,7 @@
       (let (aty (core->term (apply-ty (clo-name i) doms cod (pi-effs key))))
       (let (abody (core->term (apply-body sv i sites (cc-llen doms) ka)))
         (syna (cons (pair (apply-name i) (pair aty abody)) globs)
-              (cons (pair (apply-name i) (apply-ptys i doms)) stated))))))))))
+              (cons (stated-sig (apply-name i) (apply-ptys i doms) (none)) stated))))))))))
 
 (declare synth-applies (-> SigV (List ApplyEnt) (List Family) I64 SynA SynA))
 (def synth-applies

@@ -236,29 +236,43 @@
 ; ([[records/enforcement-arc]] EN-15, four rejects).  The pass now STATES the
 ; dispatcher's parameter types at the lowering type level and this list is that
 ; statement.  A name with no entry peels exactly as it did before.
-(declare sp-get (-> (List (Pair Str (List NTalTy))) Str (Maybe (List NTalTy))))
+; E256: an entry also carries a return, and `peel-ret` reads it before the type.
+(declare sp-get (-> (List StatedSig) Str (Maybe StatedSig)))
 (def sp-get (lam (m g)
   (case m (nil (none))
-    ((cons e r) (case e ((pair k ps) (case (str-eq k g) (true (some ps)) (false (sp-get r g)))))))))
+    ((cons e r) (case e ((stated-sig k ps rt) (case (str-eq k g) (true (some e)) (false (sp-get r g)))))))))
+
+; the return a def peels to: a stated `(some r)` is the return and `ty-cod` goes
+; unread; a stated `(none)`, or no entry, reads the codomain off the type.
+(declare peel-ret (-> (List (Pair Str (List Bool))) (Maybe StatedSig) Term (Maybe NTalTy)))
+(def peel-ret (lam (km st ty)
+  (case st
+    ((some e) (case e ((stated-sig k ps rt) (case rt
+      ((some r) (some r))
+      ((none) (term->ntalty km (ty-cod ty)))))))
+    ((none) (term->ntalty km (ty-cod ty))))))
 
 ; ---- peel ONE def (type+body) into a Maybe NDef (none = stays upper) ----------
-; The STATED branch replaces the domains ONLY.  `ret` still comes from `ty-cod`,
-; because `cod-key-eq` (closconv.chiral:365-380) keeps a ground codomain concrete
-; on purpose, and `erased` still comes from `ty-erased`, which returns nil for a
-; dispatcher because `mk-pi` gives every binder q=2.
-(declare peel-def (-> (List (Pair Str (List Bool))) (List (Pair Str (List I64))) (List (Pair Str (List NTalTy))) Str Term Term (Maybe NDef)))
+; The STATED branch replaces the domains, and the return when the statement
+; carries one (`peel-ret`).  Every dispatcher states `(none)` today, so `ret`
+; still comes from `ty-cod`, because `cod-key-eq` (closconv.chiral:365-380) keeps
+; a ground codomain concrete on purpose, and `erased` still comes from
+; `ty-erased`, which returns nil for a dispatcher because `mk-pi` gives every
+; binder q=2.
+(declare peel-def (-> (List (Pair Str (List Bool))) (List (Pair Str (List I64))) (List StatedSig) Str Term Term (Maybe NDef)))
 (def peel-def (lam (km em sp name ty body)
-  (case (term->ntalty km (ty-cod ty))
+  (let (st (sp-get sp name))
+  (case (peel-ret km st ty)
     (none (none))
-    ((some ret) (case (sp-get sp name)
-      ((some sptys) (case (term->ncore em body)
+    ((some ret) (case st
+      ((some e) (case e ((stated-sig k sptys rt) (case (term->ncore em body)
         (none (none))
-        ((some nb) (some (ndef name sptys ret (ty-erased ty 0) nb)))))
+        ((some nb) (some (ndef name sptys ret (ty-erased ty 0) nb)))))))
       ((none) (case (term->ntalty-list km (ty-kept-doms ty))
         (none (none))
         ((some ptys) (case (term->ncore em body)
           (none (none))
-          ((some nb) (some (ndef name ptys ret (ty-erased ty 0) nb))))))))))))
+          ((some nb) (some (ndef name ptys ret (ty-erased ty 0) nb)))))))))))))
 
 ;  E243: WHY the peel dropped a def -- the position and the type.
 (declare peel-pp (-> Term Str))
@@ -326,22 +340,23 @@
   (case as (nil (none))
     ((cons a r) (case a ((karm cn nv b)
       (case (ncore-blame em b) ((some h) (some h)) (none (ncore-blame-arms em r)))))))))
-(declare peel-why (-> (List (Pair Str (List Bool))) (List (Pair Str (List I64))) (List (Pair Str (List NTalTy))) Str Term Term Str))
+(declare peel-why (-> (List (Pair Str (List Bool))) (List (Pair Str (List I64))) (List StatedSig) Str Term Term Str))
 (def peel-why (lam (km em sp name ty body)
   (let (bw (case (ncore-blame em body)
              (none "body")
              ((some h) (str-cat "body: " (peel-pp h)))))
-  (case (term->ntalty km (ty-cod ty))
+  (let (st (sp-get sp name))
+  (case (peel-ret km st ty)
     (none (str-cat "codomain: " (why-ty km (ty-cod ty))))
-    ((some ret) (case (sp-get sp name)
-      ((some sptys) bw)
+    ((some ret) (case st
+      ((some e) bw)
       (none (case (why-doms km (ty-kept-doms ty) 1)
         ((some w) w)
-        (none bw)))))))))
+        (none bw))))))))))
 
 ; ---- peel EVERY lowerable global into an NDef list (non-lowerable ones dropped)
 ; E243: each dropped def leaves an sk-peel record naming why.
-(declare peel-globals (-> (List (Pair Str (List Bool))) (List (Pair Str (List I64))) (List (Pair Str (List NTalTy))) (List (Pair Str (Pair Term Term))) (Pair (List NDef) (List SkRec))))
+(declare peel-globals (-> (List (Pair Str (List Bool))) (List (Pair Str (List I64))) (List StatedSig) (List (Pair Str (Pair Term Term))) (Pair (List NDef) (List SkRec))))
 (def peel-globals (lam (km em sp gs)
   (case gs
     (nil (pair nil nil))
@@ -484,11 +499,25 @@
 ;
 ; A source that declares no `(total)` profile pays nothing: `tot-gate` reads the
 ; profile list first and returns tot-proven without classifying a single def.
-(def compile-front (-> Str Str FR)
-  (lam (src name)
+;
+; E256: the front splits at the closure pass.  `front-load` is the load,
+; `tot-gate` and `specialize-singletons`, and `front-round` is the closure pass
+; and the bridge, so `compile-all` loads once and a later step can re-run the
+; pass alone.  `compile-front` is the one composed with the other, for the
+; readers outside the compiler that stop at the front.
+(data FL () (fl-ok (sig Sig)) (fl-err (msg Str)))
+(def front-load (-> Str FL)
+  (lam (src)
     (case (load-source-batched src)
-      ((ld-err m)  (fr-err (str-cat "load: " (dg-msg m))))
+      ((ld-err m)  (fl-err (str-cat "load: " (dg-msg m))))
       ((ld-ok sig)
         (case (tot-gate sig)
-          ((tot-holdout hn why) (fr-err (tot-holdout-msg hn why)))
-          ((tot-proven) (bridge-sig (closconv-sig (specialize-singletons sig)) name)))))))
+          ((tot-holdout hn why) (fl-err (tot-holdout-msg hn why)))
+          ((tot-proven) (fl-ok (specialize-singletons sig))))))))
+(def front-round (-> Sig Str FR)
+  (lam (sig name) (bridge-sig (closconv-sig sig) name)))
+(def compile-front (-> Str Str FR)
+  (lam (src name)
+    (case (front-load src)
+      ((fl-err m) (fr-err m))
+      ((fl-ok sig) (front-round sig name)))))

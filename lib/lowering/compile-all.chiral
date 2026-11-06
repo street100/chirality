@@ -15,9 +15,13 @@
 (import "lowering/compile-emit")
 
 (data CAllR () (ca-ok (elf Bytes)) (ca-err (msg Str)))
+; E256: the front is loaded once, then the closure pass and the bridge run as
+; one round (`front-round`).  One round is all there is yet.
 (def compile-all (=> Str Str CAllR)
   (lam (src entry)
-    (case (compile-front src entry)
+    (case (front-load src)
+      ((fl-err m) (ca-err m))
+      ((fl-ok sig) (case (front-round sig entry)
       ((fr-err m) (ca-err m))
       ((fr-ok defs datas prims ports dsk)
         (case (back-program defs datas prims dsk)
@@ -41,7 +45,7 @@
               ; refused family at all.
               ((elf-err m) (case skips
                 (nil (ca-err m))
-                ((cons s r) (ca-err (str-cat m (str-cat " | " (str-cat (format-blame entry skips) (format-causes skips)))))))))))))))
+                ((cons s r) (ca-err (str-cat m (str-cat " | " (str-cat (format-blame entry skips) (format-causes skips)))))))))))))))))
 
 ; read ALL of fd into one Bytes: 64K chunks until a read returns empty (EOF).
 (def read-fd-go (=> I64 Bytes Bytes)
