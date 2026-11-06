@@ -605,14 +605,15 @@
 ; A site is one of (mirrors closconv.py `_collect`):
 ;   cs-g  g k fields   -- a k-ary partial application of Global g (k=0 = g as a
 ;                         bare function value). ckey = (g, k).
-;   cs-lam inner d captys fields -- an escaping lambda literal. ckey = (inner,captys).
+;   cs-lam inner d doms captys fields -- an escaping lambda literal. ckey = (inner,captys).
+;                         E256: `doms` is its arrow's domains; no key reads them yet.
 ; A family is keyed by its arrow signature, compared with arrow-key-eq. ho-keys
 ; are families higher-order-applied (Var head at exact arity); poisoned families
 ; have an unsaturated higher-order use and are excluded wholesale downstream.
 
 (data Csite ()
   (cs-g   (g Str) (k I64) (fields (List (Pair I64 Core))))
-  (cs-lam (inner Core) (d I64) (captys (List Core)) (fields (List (Pair I64 Core)))))
+  (cs-lam (inner Core) (d I64) (doms (List Core)) (captys (List Core)) (fields (List (Pair I64 Core)))))
 
 (data Family () (family (key Core) (sites (List Csite))))
 
@@ -631,7 +632,7 @@
   (lam (a b)
     (case a
       ((cs-g g1 k1 f1)          (case b ((cs-g g2 k2 f2) (and (str-eq g1 g2) (=i k1 k2))) (_ false)))
-      ((cs-lam in1 d1 cap1 f1)  (case b ((cs-lam in2 d2 cap2 f2)
+      ((cs-lam in1 d1 ds1 cap1 f1)  (case b ((cs-lam in2 d2 ds2 cap2 f2)
                                           (and (core-eq in1 in2) (clist-eq cap1 cap2))) (_ false))))))
 
 (declare site-present? (-> (List Csite) Csite Bool))
@@ -781,7 +782,7 @@
           (true (case (captys-ok (map-ctxget ctx (free-indices lam)))
                   (false st)
                   (true (st-add-site st aty
-                          (cs-lam inr (cc-llen(peel-pi-doms aty))
+                          (cs-lam inr (cc-llen(peel-pi-doms aty)) (peel-pi-doms aty)
                                   (unwrap-somes (map-ctxget ctx (free-indices lam)))
                                   (mk-fields (unwrap-somes (map-ctxget ctx (free-indices lam))))))))))))))
 
@@ -1142,7 +1143,7 @@
           ; is a consequence of the code rather than an assumption about it.
           ((none) (rw sig ka (arm-rw-ctx fields) none
                       (cspine (c-global g) (spine-args 0 0 fields (+ k d) k m d))))))
-      ((cs-lam inner dd captys fields)
+      ((cs-lam inner dd doms captys fields)
         (rw sig ka (arm-rw-ctx fields) none (remap (lam-subst inner dd fields d m) inner))))))
 
 ; ---- the $clo type / $apply term assembly -----------------------------------
@@ -1191,7 +1192,7 @@
 ; the RUNTIME capture count = kept fields only (E100: type-kinded captures are
 ; dropped, so cap-names / arm binder count / ctor arity all use kept-count).
 (def site-m (-> Csite I64)
-  (lam (s) (case s ((cs-g g k f) (kept-count f)) ((cs-lam inr d cap f) (kept-count f)))))
+  (lam (s) (case s ((cs-g g k f) (kept-count f)) ((cs-lam inr d ds cap f) (kept-count f)))))
 (declare cap-names-go (-> I64 I64 (List Str)))
 (def cap-names-go
   (lam (i m) (case (<i i m) (false nil) (true (cons (str-cat "cap" (i64->str i)) (cap-names-go (+ i 1) m))))))

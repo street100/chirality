@@ -150,9 +150,9 @@
 (data CCOut () (ccout (sig Sig) (stated (List StatedSig)) (dsk (List SkRec))))
 
 (def site-fields (-> Csite (List (Pair I64 Core)))
-  (lam (s) (case s ((cs-g g k f) f) ((cs-lam inr d cap f) f))))
+  (lam (s) (case s ((cs-g g k f) f) ((cs-lam inr d ds cap f) f))))
 (def site-ckey (-> Csite Ckey)
-  (lam (s) (case s ((cs-g g k f) (ckey-g g k)) ((cs-lam inr d cap f) (ckey-lam inr cap)))))
+  (lam (s) (case s ((cs-g g k f) (ckey-g g k)) ((cs-lam inr d ds cap f) (ckey-lam inr cap)))))
 
 ; the $clo ctor field list for one site: (field q "capN" (core->term fty)).
 ; E100: type-kinded / q0 captures carry no runtime witness and are DROPPED here

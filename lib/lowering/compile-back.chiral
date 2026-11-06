@@ -236,7 +236,7 @@
 ; `tools/test/tal-check.sh` G18.  Measured for the ruling: forcing that guard to
 ; answer `chk-ok`, which is what this loop now does, emits a byte-identical blob
 ; at 1,241,464 bytes.  The 32 refusals it fell back on were all one shape, a TFn
-; calling its own outlined `<name>$0` block whose signature `lower-defs` never
+; calling its own outlined `<name>$0` block whose signature `lower-pool` never
 ; puts in the `CEnv`, so the guard bought no shipped byte.  The census over the
 ; emitted TFns still runs, from outside the closure:
 ; `prog/optimizer-census.prog` under `tools/test/opt-census.sh`.
