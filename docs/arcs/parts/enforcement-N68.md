@@ -19,7 +19,9 @@ updated: 2026-11-06
 - **The row:** every cgroup a bounded run makes is removed on every path where
   some process of the run's chain survives to act. A run refused or ended for a
   host reason reads as its own verdict, which is never ok and never green and
-  which voids any mutant comparison it enters. It never reads as red.
+  which voids any mutant comparison it enters. It never reads as red. A run
+  whose cgroup something inside its own subtree kept reads as that run's red,
+  attributed, and never as host.
 - **Serves:** requirement 6 of [[arcs/enforcement-arc]], "Every gate row names
   a mutant that is actually run" (`docs/arcs/enforcement-arc.md:376`), in its
   2026-10-01 widening, "the gates themselves are gated, so a phase's tally
@@ -141,6 +143,25 @@ are the others this design now leans on.
     cgroup's `k/x` and left the tmpfs's; `rmdir` of the path `R/k/x` removed the
     tmpfs's.
 
+**Second revisit probes, 2026-11-06, a measurement, not a pin.** In
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/n68-rev2/probe/`,
+cgroups `n68rev2-1` to `n68rev2-3`, each removed, the final listing empty.
+
+13. **A program of the runner's uid blocks a removal by mode** (`chmod.py`,
+    `chmod.out`). In a cgroup owned by uid 65534, a process of that uid made
+    `run/c` and set `run` to mode 0555. Its `rmdir run/c` and its
+    `unlinkat(run fd, "c", AT_REMOVEDIR)` both answer EACCES. As root the same
+    `rmdir` is 0, so a root runner never meets it.
+14. **A root child reaches its runner outside its own cgroup** (`prlimit.py`,
+    `prlimit.out`). The runner made `R/c`; its child ran
+    `prlimit --pid $PPID --nofile=3:3` and exited 0. The runner's `rmdir R` is
+    EBUSY and its next `open` of its own cgroup directory is EMFILE.
+15. **Re-entry after `populated 0`** (`reenter.py`, `reenter.out`). A member left
+    `R` by a `cgroup.procs` write and `R` read `populated 0`; the same process
+    then wrote itself back. `R` read `populated 1` with no child directory, and
+    `rmdir R` was EBUSY. The kernel's own comment says that is the only way:
+    LXCG612109:6035 "Only migration can raise populated from zero and we're already".
+
 **Prior art, fetched 2026-11-06 into the scratch `src/` beside the probe and
 read there. These are not pinned in `.planning/sources/`, since this run writes
 one file; pinning them is owed (§6).**
@@ -178,12 +199,18 @@ Subtracting §2 leaves four things, and all four are small.
    line, and the hand-run matrix's `mutant_red`, which today scores any
    non-zero phase exit as `RED`, a kill (`tools/test/mutant.sh:167-172`).
 4. **A removal that fails after the child ran has nowhere to go.** Missing: a
-   mark on the run's end, since the child ran and its effects happened, which
-   the judges read as host.
+   mark on the run's end, since the child ran and its effects happened. The mark
+   carries which side kept the cgroup. If something inside the run's own subtree
+   kept it, it is the run's own red at its row. If something outside kept it, it
+   reads host (§4 1A, the two sides).
+   ⚑ *Read "which the judges read as host", for every failed removal, until
+   2026-11-06. With that reading a root program under test could make its own
+   judge stop HOST, and a real fault read NOT RUN
+   (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md` §4).*
 
 The runner's own death is outside this delta (§5, row 6).
 
-**Verdict:** a real delta, about 280 TAL lines, six manifest rows, about 110
+**Verdict:** a real delta, about 310 TAL lines, six manifest rows, about 120
 chirality lines and about 40 shell lines, plus its gate (the SPEC's §3 sizes,
 `docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:215`, `:285`).
 ⚑ *Read about 170 TAL lines, two manifest rows, 100 chirality and 30 shell
@@ -228,13 +255,13 @@ Each of the three parts has its own fork.
   (`sys.chiral:1309-1313`), and a process that left the subtree by a
   `cgroup.procs` write can still `mkdir` into it by path. Against a live
   writer the walk ends only by winning a race (probe 9). So the walk (a) reads
-  `populated` itself from a fresh open of `cgroup.events` and stops as host on
+  `populated` itself from a fresh open of `cgroup.events` and stops on
   anything but `populated 0`, an error included; (b) reads `nr_descendants`
-  from the run's `cgroup.stat` before the first pass and stops as host once
+  from the run's `cgroup.stat` before the first pass and stops once
   its passes exceed that count plus one, since each pass that does not stop
   removes one directory; (c) opens every directory below the run's own with
   `openat2` 437 relative to the run directory's fd under `RESOLVE_NO_XDEV`, and
-  stops as host on EXDEV. Without (c) the walk follows a mount a privileged
+  stops on EXDEV. Without (c) the walk follows a mount a privileged
   contained process left inside the subtree and removes empty directories of
   another filesystem, or of another cgroup through a bind mount (probes 7, 8;
   openat2(2) above). A `fstat` device check does not catch the bind mount
@@ -244,12 +271,64 @@ Each of the three parts has its own fork.
   different walk (FD-148 §4, §5). With all three, the walk ends in at most
   `nr_descendants + 1` passes and touches only directories on the run
   directory's own mount below it.
+  ⚑ *Each of the three stops read "as host" until 2026-11-06; the two sides
+  below replace that reading.*
+- **The two sides of a stop.** The runner can always tell where a failing call
+  acted. Every call of the removal acts either on the runner's own cgroup
+  directory or relative to an fd at or below the run directory. That location
+  and the errno class decide the side, so each cause lands on one side by a
+  check the runner already holds.
+  - **Removed:** 0, ENOENT or ENODEV from any removal, open or listing.
+  - **The host's,** read as host: ENOMEM, EMFILE or ENFILE wherever they arise,
+    since they describe the runner's process or the kernel's memory; any errno
+    other than EBUSY from a call on the runner's own directory, which is the
+    opening of it, the first `rmdir` of the run directory's path, and the last
+    `unlinkat` of the run directory from it (EACCES, EPERM, EROFS among them), since the run
+    directory's parent is outside the run; and guard (a)'s `populated` other
+    than 0 when the end path never read its own `populated 0`. `nb-ev-pop`
+    reads a short read as 0 and ends the loop on it (`sys.chiral:1309-1313`),
+    so it marks the run's state cell when it does. With that mark set, a member
+    still alive may be one the runner's own wait missed, and the miss is the
+    runner's.
+  - **The run's own,** read as that run's red at its row: everything else at or
+    below the run directory. That is EXDEV from any `openat2` there, a mount on
+    the run directory, on a directory below it or on an interface file
+    (probes 7, 8); EBUSY at a directory the scan found childless, which is a
+    member, a mount placed after its check, or a child made after the scan;
+    guard (a)'s `populated` other than 0 after the end path read 0, since only
+    a migration raises it from zero (LXCG612109:6035, probe 15), so a process
+    was moved into the run's subtree; guard (b)'s bound passed, since the
+    subtree kept growing (probe 9); and every other errno there, EACCES
+    included, since a program of the runner's uid can change its own
+    directories' modes (probe 13).
+  - **An ambiguous cause** falls by the principle. Something in the run's
+    subtree that the runner cannot attribute could be the program's or another
+    root process's. Either way the run is not trusted, so it reads red. A
+    re-entry by a process the run had moved out, and one by an
+    unrelated root process, read alike for that reason.
+  - **The refusal path** has no run's side. The child never ran there, so
+    nothing in the subtree is a program's, and every failed removal reads host
+    (§5 row 5).
+- **What a kept cgroup costs a later run.** Nothing collides. Under 2B no later
+  run of this boot names it, so it reaches no later verdict through its name.
+  It stays until a hand removal or a reboot, with whatever kept it: a mount and
+  its contents, or a live process outside any deadline. That process escaped
+  its run, which is `tool-authority/TA17`'s case (`docs/arcs/tool-authority-arc.md:221`).
+  It is one descendant of the runner's own cgroup, so every ancestor runner
+  meets it in its own subtree. A mount stops that ancestor's walk the same way
+  and reads its run red, which is right by containment. A live member keeps the
+  ancestor's run populated until the ancestor's deadline kills it. It also counts against any ancestor's
+  `cgroup.max.descendants`, where one is set: on a host with a tight limit, a
+  later run can meet EAGAIN at `mkdirat` and read host. That later refusal is
+  outside the later run, so host is the right reading there, and the earlier
+  run's red at its own row is where the fault was reported.
 - **Costs:** three manifest rows, 217, 437 and 263, and their crossings; the
   dirent scan, the two reads and the loop, in the walk's own cell. One extra `rmdir` per
   run on the common path is none: the walk runs only on EBUSY.
 - **Forbids:** nothing wanted. It removes whatever a contained process made
   under the run's own directory on the run's own mount, which is this run's by
-  containment.
+  containment. By the same containment, whatever it cannot remove there is
+  this run's fault.
 
 #### 1B: a sweep of stale `chirality-run-*` at spawn (GAP-33's suggestion)
 - **Costs:** the same walk plus a staleness test.
@@ -340,8 +419,12 @@ Each of the three parts has its own fork.
 #### 3B: the shared run primitive stops the judge (TAP's "Bail out!")
 - **Form:** `gj-run-argv` (`gate-judge.chiral:157-167`) and the floor's
   `run-src` never return a host outcome. On `se-nocgroup`, `se-nomem`, or an
-  end marked "cgroup not removed", they print one reserved line naming the
-  cause and the errno and exit with one reserved code. A child that ended with
+  end marked "cgroup not removed" on the host's side (1A, the two sides), they
+  print one reserved line naming the cause and the errno and exit with one
+  reserved code. An end marked on the run's side is no host outcome.
+  `gj-run-argv` returns it as an arm of its own beside a signal and a deadline,
+  which every judge reads as a failing row with its reason, and `run-src`
+  returns it as `ob-ended`, as it returns a signal. A child that ended with
   that code **and** that line is itself a host stop, so the outer stops the same
   way: a mutant judge that stopped for the host voids the comparison and never
   counts as killed. That reading is made only where the floor runs a judge, at
@@ -364,7 +447,17 @@ Each of the three parts has its own fork.
   can do is misattribute: a fault in a judge, a mutated judge included, that
   prints the line and exits the code reads as host where red is right, so a mutant
   whose effect is a spurious host stop cannot be scored killed by the floor.
-  The program under test cannot reach the reading.
+  The program under test cannot reach the reading through its exit code or its
+  output, which stay its own observation. Nor can it reach it through its run's
+  cgroup, since whatever keeps that cgroup inside its subtree reads as its own
+  red (1A). As root it can still act on the host outside its run, for example
+  by lowering its runner's descriptor limit (probe 14). A cause placed there
+  reads HOST, which is never green, and misattributes. No cgroup holds that
+  route, and no row today runs a program under test without root (§5 row 9).
+  ⚑ *Read "The program under test cannot reach the reading" until 2026-11-06.
+  The SPEC audit found the cgroup route against it, while every failed
+  removal read host
+  (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md` §4).*
   `proc-spawn` itself keeps returning `se-nocgroup`, so a fixture that asks for
   the refusal (`E241`'s R4) still observes it.
 
@@ -388,12 +481,13 @@ Each of the three parts has its own fork.
 | 2 | adding `getdents64` 217, `openat2` 437, `unlinkat` 263, `pidfd_open` 434, `fstat` 5 and `fstatfs` 138 to the manifest, 44 rows to 50 | RESOLVED | ⚑ *Read 217 and 437 alone until 2026-11-06; 263 is 1A's fd-relative removal and 434, 5 and 138 are 2B's name (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:129-132`).* `E241` widened the set by four rows with the widening named in the commit (`E241` SPEC `:139-142`); who may widen in general stays `syscall-custody/SC4`'s (`docs/arcs/syscall-custody-arc.md:179`) |
 | 3 | a bounded next name or a name that cannot collide | RESOLVED: 2B, by the pidfd inode | a name no later run can meet beats a loop with a bound that can still be reached, under PRINCIPLES §4 (`PRINCIPLES.md:124-133`); of two such names, the one no run of this boot can meet beats the one no run of one pid and time namespace can meet: one kernel counter (LXPIDC612109:71, :280), the pidfd's inode on 64-bit (LXPIDFS612109:270, :363), SPEC probe P1, probe 11; systemd-run names by its pid plus that id (SDRUN:1594, :1615) |
 | 4 | where the host verdict is given, and whether the suite gets a third end | RESOLVED: 3B | the ruling at `records/author-calls.md:731` reads a host without the hierarchy as a refusal and never a pass; HOST is that refusal, never green, exit non-zero; the shared site keeps every judge from flattening it (§4 3A's failure); TAP14:615-616, AUTOMAKE:9735, :9777 |
-| 5 | a removal that fails after the child ran | RESOLVED: a mark on the end, read as host | the child ran and its effects happened, so `se-nocgroup` (a refusal, the child never ran) would invite a retry of a side-effecting command; `E241`'s nested `timed-out (end ExitStatus)` (`E241` SPEC `:216-217`) is the precedent for an arm around an end. On the refusal path a removal that fails carries a second cause and leaves a directory, so `SpawnErr` gains a fifth arm, `se-cgroup-kept`, holding the first cause and the removal's, and the result is read (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:77`) |
+| 5 | a removal that fails after the child ran | RESOLVED: a mark on the end carrying its side. Kept inside the run's subtree, it is that run's red at its row. Kept outside it, it reads host (§4 1A, the two sides). ⚑ *Read "a mark on the end, read as host" until 2026-11-06* | the row's own claim, that a phase reads red only for a fault in what it tests, holds only if a cause inside the run's subtree is the run's. The runner tells the sides apart by where the failing call acted, and an ambiguous cause in the subtree reads red, since a run the runner cannot vouch for is not trusted (probes 13 to 15; LXCG612109:6035). GDB's split of a known failure into the project's own (`KFAIL`) and the environment's (`XFAIL`), FD-32 (`records/findings.md:505`), is the precedent for splitting by cause. The child ran and its effects happened, so `se-nocgroup` (a refusal, the child never ran) would invite a retry of a side-effecting command; `E241`'s nested `timed-out (end ExitStatus)` (`E241` SPEC `:216-217`) is the precedent for an arm around an end. On the refusal path a removal that fails carries a second cause and leaves a directory, so `SpawnErr` gains a fifth arm, `se-cgroup-kept`, holding the first cause and the removal's, and the result is read (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:77`) |
 | 6 | the runner's own death mid-run: SIGKILL leaves its directory, and its child runs on with no deadline | DEFERRED(`tool-authority/TA17`) | TA17 owns the run's tree as a value the runner holds, with kill-on-close named as its owed research (`docs/arcs/tool-authority-arc.md:221`). Under 2B the directory a dead top-level runner leaves cannot reach any later verdict through its name; nothing removes it until a reboot or a hand `rmdir`, and its child runs on. A nested runner's death is covered by its ancestor under 1A. The case is live in the tree: the matrix runs each phase under `timeout 600` (`tools/test/mutant.sh:169`), whose expiry signals the phase's top-level judges. TA17's row does not yet name this case, so the deferral is recorded there when this design mints |
 | 7 | the eleven stale directories on this host | RESOLVED: left alone | they are PRB-126's evidence; under 2B they collide with nothing. Removing them is a hand `rmdir` of the child, then the parent |
 | 8 | `E241`'s unbuilt step 4: R8 derives the path from the pid, and the host precondition reads red | owed: a `revisit` of `docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md` against this design once it mints | R8 reads `nr_descendants` of its own cgroup instead; the precondition reads HOST (`E241` SPEC `:339`, `:344-347`) |
+| 9 | a root program under test acting on the host outside its run: its runner's limits, an ancestor cgroup's files, the hierarchy's mount | OPEN, unowned: a `tool-authority` row is owed | a cause placed there reads HOST, never green, and misattributes the program's fault (probe 14). No cgroup holds it, and nothing in the tree runs a program under test without root. A child escaping its run's cgroup by a `cgroup.procs` write, which re-entry needs (probe 15), is `tool-authority/TA17`'s descendant escape (`docs/arcs/tool-authority-arc.md:221`) |
 
-No NEEDS-AUTHOR. Row 4 changes what the suite can print, and §6 lists it for
+No NEEDS-AUTHOR. Row 9 has no owning row, and §6 names it for the author. Row 4 changes what the suite can print, and §6 lists it for
 the author to see.
 
 ## 6. The mint packet
@@ -419,7 +513,7 @@ the author to see.
      `lib/runtime/proc.chiral` gains the end's arm and `SpawnErr`'s fifth, and
      every `case` over those sums gains them in the same commit (`gate-judge`,
      `test-floor`, `prog/shilpa/turn.chiral`'s copy, the samples), the
-     discipline `E241` step 2 followed. About 280 TAL lines and 40 chirality
+     discipline `E241` step 2 followed. About 310 TAL lines and 50 chirality
      lines. L.
   2. **The host stop.** `gj-run-argv` and `run-src`, the reserved line and
      code; the child-boundary reading at the floor's judge-running entry only;
@@ -437,9 +531,14 @@ the author to see.
      outer's comparison (mutant: its stop counted as a kill); a program under
      test that prints the line and exits the code reads as its own exit (mutant:
      the boundary reading at `gj-run-argv`); a nested run that leaves a tmpfs
-     mounted on a directory in its subtree stops the walk as host and the
-     tmpfs keeps its directories (mutant: `RESOLVE_NO_XDEV` dropped); a mount the
-     host refuses stops the judge HOST. ⚑ *Read "run only where the host lets
+     mounted on a directory in its subtree stops the walk on the run's side and
+     the tmpfs keeps its directories (mutant: `RESOLVE_NO_XDEV` dropped); a
+     judge whose program under test leaves that mount reads the row red and does
+     not stop (mutant: the run's side read as host); a cause outside the run
+     after the child ran stops the judge HOST (mutant: the host's side read as
+     the run's); a mount the host refuses stops the judge HOST.
+     ⚑ *Read "stops the walk as host", with no row for either side's reading
+     at the judge, until 2026-11-06.* ⚑ *Read "run only where the host lets
      the fixture mount and otherwise reported not run" until 2026-11-06; a row
      not run inside a green phase is what `records/author-calls.md:731` refuses
      (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:84`).*
@@ -469,7 +568,14 @@ the author to see.
   which lands the host stop before the core and gates in Phase 59.
 - **For the author, plainly.** The suite gains a third ending. Besides passed
   and failed, a run can end "not run for a host reason", which exits non-zero
-  and is never green. Today that case reads as a red test.
+  and is never green. Today that case reads as a red test. A program under
+  test that leaves its own cgroup behind, for example a mount left inside it,
+  reads as its own red test and never as "not run". One route stays open with
+  no row to close it. A program under test running as root can act on the
+  machine outside its own run, for example by lowering its runner's file
+  limit. The result then reads "not run" where red is right. It can never read
+  as passed. Closing that route means running programs under test without
+  root, and no row owns that yet (§5 row 9).
 - **Related:** [[arcs/enforcement-arc]], [[arcs/parts/enforcement-N52]],
   [[elements/specs/E241-bounded-run-one-core-sys-SPEC]],
   [[elements/specs/E208-gate-judge-floor-adopted-native-SPEC]],
