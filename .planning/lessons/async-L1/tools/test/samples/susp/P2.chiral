@@ -1,0 +1,22 @@
+; P2: a continuation run twice. A time continuation is applied to two clock
+; readings and both results are sunk; the only fault is the second application.
+(import "prelude/prelude")
+(import "ports/ports")
+(import "runtime/poll")
+(import "runtime/susp")
+(data Done () (done (n I64)))
+(declare sink (=> (1 s Susp) Done))
+(def sink
+  (lam (s) (case (discharge s (c-in) 0)
+    ((s-done n) (done n))
+    ((s-next s2) (sink s2))
+    ((s-fork a b) (case (sink a) ((done x) (case (sink b) ((done y) (done (+ x y))))))))))
+(def sink-step (=> (1 st Step) Done)
+  (lam (st) (case st
+    ((s-done n) (done n))
+    ((s-next s2) (sink s2))
+    ((s-fork a b) (case (sink a) ((done x) (case (sink b) ((done y) (done (+ x y))))))))))
+(def twice (=> (1 s Susp) Done)
+  (lam (s) (case s
+    ((susp-time at k) (case (sink-step (k at)) ((done n) (case (sink-step (k (+ at 1))) ((done m) (done (+ n m)))))))
+    ((susp-read sk k) (sink-step (k (woke (c-in) sk)))))))

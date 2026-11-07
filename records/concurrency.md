@@ -70,3 +70,12 @@ tracked `bin/chirality-bin` at `9bb5f96c` (E39 step 2 promoted), `chirality run
 - evidence: tools/test/samples/_wip/cn-seam.prog; tools/test/samples/_wip/cn-nested-lam-bare.prog; tools/test/samples/_wip/cn-nested-lam-hoisted.prog; lib/lowering/upper/closconv-driver.chiral:200-202; lib/module/loader.chiral:1406-1411
 - checked:  2026-11-06
 - element:  none. PRB-138; the `await` elaboration (L8) produces this nesting and so depends on it
+
+### CN-07 the seam module, two programs against it and a native judge run green with four killed mutants
+
+- state:    MEASURED
+- claim:    `.planning/ASYNC-L1-PLAN.md` §Done: a module `lib/runtime/susp.chiral` imported by a sample and a judge, the judge in a phase with killed mutants
+- measured: 2026-11-07, built as the lesson's answer key under `.planning/lessons/async-L1/`, mirroring the shipping paths, and run from those paths with the tracked compiler at `9bb5f96c` before being moved out of the tree. `tools/test/susp.sh` prints `susp: 10 passed, 0 failed` in 7 s: P1 a dropped suspension, P2 a continuation applied twice, P3 a bare linear domain, each refused on its needle; R1 `susp_reader.prog` and R2 `susp_fork.prog` exit 42; M0 and four module mutants each killed on a pinned red set. M1, `discharge` wakes a time wait with 0, red [R1 R2]. M2, `discharge` wakes a read with `c-hup`, red [R1] only, since the fork sample never branches on the condition. M3, the time continuation's field at ω, red [P2]. M4, the read continuation's field at ω, red [R2] and not P1 or P2: P1 is still refused through `Susp`'s own `(1 s Sock)` field, P2 applies a time continuation, and R2 is refused because a stored continuation at ω may no longer capture the second socket, `linear binder usage mismatch`. The first P2 was refused for a drop in its own arms rather than for the second application, found because M3 survived it; a refusal fixture must have exactly one fault. Nothing in the module names a scheduler, a poll or a clock
+- evidence: .planning/lessons/async-L1/lib/runtime/susp.chiral; .planning/lessons/async-L1/prog/gate-susp.chiral; .planning/lessons/async-L1/tools/test/susp.sh; .planning/lessons/async-L1/tools/test/samples/susp/P2.chiral; .planning/ASYNC-L1-LESSON.md
+- checked:  2026-11-07
+- element:  none. The author adopts it by writing it at the shipping paths and registering the phase, `.planning/ASYNC-L1-LESSON.md` step 7; the roster row waits on `records/author-calls.md:752`

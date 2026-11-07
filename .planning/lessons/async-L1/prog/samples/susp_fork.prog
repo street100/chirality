@@ -1,0 +1,48 @@
+; susp_fork -- a continuation that forks into two positions, both discharged.
+; Two socketpairs; the first read continuation returns `s-fork` holding a read
+; on the second socket and a time wait. Exit 42 = both halves finished and
+; their results were added: 20 from the second read, 22 from the time wait.
+(import "prelude/prelude")
+(import "ports/ports")
+(import "runtime/poll")
+(import "runtime/susp")
+
+(data Done () (done (n I64)))
+
+(def at-time (-> I64 (=> I64 Step)) (lam (base) (lam (t) (s-done (+ base t)))))
+
+; the second read: one byte, close, done with 19 + the byte count
+(def second (=> (1 b Sock) Susp)
+  (lam (b) (susp-read b (the (=> (1 w Woke) Step) (lam (w) (case w ((woke c b2)
+    (case (sock-recv b2 1)
+      ((recv-r bs b3) (case (sock-close b3) (unit (s-done (+ 19 (blen bs))))))
+      ((recv-closed b3) (case (sock-close b3) (unit (s-done 1))))
+      ((recv-err m) (s-done 2))))))))))
+
+; the first read: on readiness read, close, then fork into `second` and a time wait at 12
+(def first (=> (1 a Sock) (1 b Sock) Susp)
+  (lam (a b) (susp-read a (the (=> (1 w Woke) Step) (lam (w) (case w ((woke c a2)
+    (case (sock-recv a2 1)
+      ((recv-r bs a3) (case (sock-close a3) (unit (s-fork (second b) (susp-time 12 (at-time 10))))))
+      ((recv-closed a3) (case (sock-close a3) (unit (case (sock-close b) (unit (s-done 1))))))
+      ((recv-err m) (case (sock-close b) (unit (s-done 2))))))))))))
+
+(declare run (=> (1 s Susp) Done))
+(def run
+  (lam (s)
+    (case (susp-kind s)
+      ((kind-read s2) (case (discharge s2 (c-in) 0) ((s-done n) (done n)) ((s-next s3) (run s3)) ((s-fork a b) (case (run a) ((done x) (case (run b) ((done y) (done (+ x y)))))))))
+      ((kind-time at s2) (case (discharge s2 (c-in) at) ((s-done n) (done n)) ((s-next s3) (run s3)) ((s-fork a b) (case (run a) ((done x) (case (run b) ((done y) (done (+ x y))))))))))))
+
+; send one byte on each pair's writer, close it, hand both readers to `first`
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (case (socketpair unit)
+      ((sp-err m) 1)
+      ((sp-ok a b) (case (socketpair unit)
+        ((sp-err m) (case (sock-close a) (unit (case (sock-close b) (unit 1)))))
+        ((sp-ok c d) (case (sock-send a (str->bytes "x"))
+          ((send-err e) (case (sock-close b) (unit (case (sock-close c) (unit (case (sock-close d) (unit 2)))))))
+          ((send-r a2) (case (sock-close a2) (unit (case (sock-send c (str->bytes "y"))
+            ((send-err e) (case (sock-close b) (unit (case (sock-close d) (unit 2)))))
+            ((send-r c2) (case (sock-close c2) (unit (case (run (first b d)) ((done r) r))))))))))))))))

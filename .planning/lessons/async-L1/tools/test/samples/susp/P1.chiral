@@ -1,0 +1,7 @@
+; P1: a suspension dropped. The `s-next` arm forgets the position it was handed.
+(import "prelude/prelude")
+(import "ports/ports")
+(import "runtime/poll")
+(import "runtime/susp")
+(def forget (=> (1 s Susp) I64)
+  (lam (s) (case (discharge s (c-in) 0) ((s-done n) n) ((s-next s2) 7) ((s-fork a b) 8))))

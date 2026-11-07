@@ -1,0 +1,44 @@
+; susp_reader -- a program written against the await seam (lib/runtime/susp):
+; read one byte when the socket is ready, then wait for a time, then finish.
+; No scheduler: `run` discharges each position in turn, the way a conformer
+; does after its wait. Exit 42 = one byte read, the time continuation got the
+; clock reading it was given, and the chain finished.
+(import "prelude/prelude")
+(import "ports/ports")
+(import "runtime/poll")
+(import "runtime/susp")
+
+(data Done () (done (n I64)))
+
+; the time continuation, returned by a def: a lambda literal inside the read
+; continuation would stay upper (PRB-138)
+(def after (-> I64 (=> I64 Step))
+  (lam (len) (lam (t) (s-done (+ (+ 31 len) t)))))
+
+; read one byte on readiness, close, then suspend until time 10
+(def reader (=> (1 b Sock) Susp)
+  (lam (b)
+    (susp-read b (the (=> (1 w Woke) Step) (lam (w)
+      (case w ((woke c b2)
+        (case c
+          ((c-in) (case (sock-recv b2 1)
+            ((recv-r bs b3) (case (sock-close b3) (unit (s-next (susp-time 10 (after (blen bs)))))))
+            ((recv-closed b3) (case (sock-close b3) (unit (s-done 1))))
+            ((recv-err m) (s-done 2))))
+          (_ (case (sock-close b2) (unit (s-done 3))))))))))))
+
+; discharge each position in turn; the clock reading handed to a time wait is its `at`
+(declare run (=> (1 s Susp) Done))
+(def run
+  (lam (s)
+    (case (susp-kind s)
+      ((kind-read s2) (case (discharge s2 (c-in) 0) ((s-done n) (done n)) ((s-next s3) (run s3)) ((s-fork a b) (case (run a) ((done x) (run b))))))
+      ((kind-time at s2) (case (discharge s2 (c-in) at) ((s-done n) (done n)) ((s-next s3) (run s3)) ((s-fork a b) (case (run a) ((done x) (run b)))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (case (socketpair unit)
+      ((sp-err m) 1)
+      ((sp-ok a b) (case (sock-send a (str->bytes "x"))
+        ((send-r a2) (case (sock-close a2) (unit (case (run (reader b)) ((done n) n)))))
+        ((send-err e) (case (sock-close b) (unit 2))))))))

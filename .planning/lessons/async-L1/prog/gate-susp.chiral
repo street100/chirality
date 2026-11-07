@@ -1,0 +1,212 @@
+; gate-susp.chiral -- the await seam's native judge (lib/runtime/susp.chiral).
+; A raw entry module (records/author-calls.md:698), its entry `gate-susp-main`,
+; built by tools/test/judge.sh's `judge_build` with the promoted binary and run
+; last by tools/test/susp.sh, which hands it its inputs on stdin as lines:
+;
+;   cc <path>                 the compiler under test ($CC)
+;   fx <row> <blob>           P1 P2 P3: tools/test/samples/susp/<row>.chiral
+;                             resolved under lib:prog with a compile-main appended
+;   elf <row> <path>          R1 R2: prog/samples/susp_reader.prog and
+;                             susp_fork.prog, built with $CC over lib/
+;   mode full                 run the mutant rows
+;   mut <label> <base-src> <mut-src>   a module mutant: lib/runtime/susp.chiral
+;                             with one edit, in a scratch lib/; then the rows
+;                             rebuilt over it, handed as
+;   <label>fx <row> <blob>    and
+;   <label>elf <row> <path>
+;
+; Each fixture compiles as a child, `/bin/sh -c 'exec "$0" <"$1" >/dev/null'
+; <cc> <blob>`: a gj-run child inherits the judge's stdin, already read to EOF,
+; so the shell opens the blob and the exit code and stderr are the compiler's.
+;
+;   P1 P2 P3   refused, each on its needle: a dropped suspension, a continuation
+;              run twice, a linear domain written bare
+;   R1 R2      the reader and the fork ELFs exit 42
+;   M0, M1-M4  each mutant run over every row, its source asserted to differ
+;              from the base, its whole red set pinned
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gs-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gs-get key r)))))))
+
+(def gs-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gs-all key r)))
+          (false (gs-all key r)))))))
+
+(def gs-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gs-nth (-> I64 (List Str) Str))
+(def gs-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gs-nth (- i 1) r)))))))
+
+(def gs-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one run --------------------------------------------------
+(def gs-deadline Deadline (dl-ms 120000))
+
+(def gs-compile (=> Str Str GjRunR)
+  (lam (cc blob)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" <\"$1\" >/dev/null" (cons cc (cons blob nil))))) gs-deadline gr-none)))
+
+(def gs-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+; what a refuse row observes: the compiler's stderr, or `compiled` when it built
+(def gs-err (-> GjRunR Obs)
+  (lam (r)
+    (case (str-eq (gs-show r) "ran exit 0")
+      (true (ob-stderr (str->bytes "compiled")))
+      (false (case r ((gj-ran x out err) err) (_ (ob-stderr (str->bytes (gj-run-show r)))))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GsRow () (gs-row (label Str) (e Expect) (got Obs)))
+
+(def gs-usage Str "field binder usage mismatch")
+(def gs-omega Str "function parameter of a linear type at quantity omega")
+
+; `pre` is "" for the base rows and the mutant's label for its rebuilt rows
+(def gs-refuse (=> Str Str (List Str) Str Str Str Str GsRow)
+  (lam (pre cc ls id title needle law)
+    (gs-row (str-cat id (str-cat " " title))
+      (ex-has (obk-given id) (str->bytes needle) (pv-meaning law))
+      (gs-err (gs-compile cc (gs-get (str-cat pre (str-cat "fx " id)) ls))))))
+
+(def gs-elf (=> Str (List Str) Str Str Str GsRow)
+  (lam (pre ls id title law)
+    (gs-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes "ran exit 42")) (pv-meaning law))
+      (ob-bytes (str->bytes (gs-show (gj-run (gs-get (str-cat pre (str-cat "elf " id)) ls) gs-deadline gr-none)))))))
+
+(def gs-rows (=> Str Str (List Str) (List GsRow))
+  (lam (pre cc ls)
+    (cons (gs-refuse pre cc ls "P1" "a suspension dropped in a case arm is refused" gs-usage
+            "every `k` field of Susp is quantity 1, so a position handed to an arm must be used there (lib/runtime/susp.chiral, Susp)")
+    (cons (gs-refuse pre cc ls "P2" "a continuation applied to two wakes is refused" gs-usage
+            "the continuation is a quantity-1 field: one wake, one run (decision-effect-facets: a continuation capturing a linear port is one-shot)")
+    (cons (gs-refuse pre cc ls "P3" "a continuation type with a bare Sock domain is refused" gs-omega
+            "a linear parameter of a stored arrow must be declared (1 x T); the loader refuses the bare form (E159)")
+    (cons (gs-elf pre ls "R1" "susp_reader: read on readiness, then a time wait, exits 42"
+            "discharge wakes each kind with what it asked for, and the chain finishes (prog/samples/susp_reader.prog header)")
+    (cons (gs-elf pre ls "R2" "susp_fork: a fork into a read and a time wait, both discharged, exits 42"
+            "s-fork hands two linear positions on, and both are consumed (prog/samples/susp_fork.prog header)")
+          (the (List GsRow) nil))))))))
+
+(def gs-pass? (-> GsRow Bool)
+  (lam (r) (case r ((gs-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gs-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gs-reds (-> (List GsRow) Str))
+(def gs-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gs-pass? r)
+          (true (gs-reds q))
+          (false (case r ((gs-row l e g) (str-cat (gs-first-word l) (str-cat " " (gs-reds q)))))))))))
+
+(declare gs-print (=> GjCount (List GsRow) GjCount))
+(def gs-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gs-row l e g) (gs-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, measured 2026-11-07 at the first build.
+(def gs-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "R1 R2 ")
+          ((str-eq label "M2") "R1 ")
+          ((str-eq label "M3") "P2 ")
+          ((str-eq label "M4") "R2 ")
+          (else "?"))))
+
+(def gs-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "discharge wakes a time wait with 0 instead of the clock reading")
+          ((str-eq label "M2") "discharge wakes a read with c-hup whatever was observed")
+          ((str-eq label "M3") "the time continuation's field loses its quantity: (1 k ...) becomes (k ...)")
+          ((str-eq label "M4") "the read continuation's field loses its quantity: a stored read continuation may then capture nothing linear")
+          (else "an unknown mutant"))))
+
+(def gs-mut-row (=> GjCount (List Str) Str Str GjCount)
+  (lam (c ls cc line)
+    (let (w (gs-words line))
+      (let (label (gs-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gs-what label))))
+          (let (base (gs-read (gs-nth 1 w)))
+            (let (mut (gs-read (gs-nth 2 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (let (reds (gs-reds (gs-rows label cc ls)))
+                    (case (=i (str-len reds) 0)
+                      (true (gj-fail c lab "survived: every row green"))
+                      (false
+                        (case (str-eq reds (gs-pinned label))
+                          (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                          (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gs-pinned label) "]")))))))))))))))))))
+
+(declare gs-muts (=> GjCount (List Str) Str (List Str) GjCount))
+(def gs-muts
+  (lam (c ls cc ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gs-muts (gs-mut-row c ls cc m) ls cc r)))))
+
+(def gs-mut-names Str "M1 M2 M3 M4 ")
+
+(declare gs-labels (-> (List Str) Str))
+(def gs-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gs-nth 0 (gs-words m)) (str-cat " " (gs-labels r)))))))
+
+(def gate-susp-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gs-get "cc" ls))
+        (let (c1 (gs-print gj-zero (gs-rows "" cc ls)))
+          (let (c2 (case (str-eq (gs-get "mode" ls) "full")
+                     (true
+                       (let (ms (gs-all "mut" ls))
+                         (gs-muts
+                           (gj-row c1 "M0 the four mutants are each handed in once"
+                             (ex (obk-given "M0") (ob-bytes (str->bytes gs-mut-names)) (pv-meaning "tools/test/susp.sh names M1 to M4, one edit each to lib/runtime/susp.chiral"))
+                             (ob-bytes (str->bytes (gs-labels ms))))
+                           ls cc ms)))
+                     (false c1)))
+            (gj-tally "susp" c2)))))))

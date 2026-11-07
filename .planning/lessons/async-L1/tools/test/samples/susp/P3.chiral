@@ -1,0 +1,7 @@
+; P3: a linear domain written bare. A continuation type names a Sock parameter with no quantity.
+(import "prelude/prelude")
+(import "ports/ports")
+(import "runtime/poll")
+(import "runtime/susp")
+(data Bad () (bad (1 k (=> Sock Step))))
+(def mk (=> (1 b Sock) Bad) (lam (b) (bad (the (=> Sock Step) (lam (s) (case (sock-close s) (unit (case (sock-close b) (unit (s-done 0))))))))))

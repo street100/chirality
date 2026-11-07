@@ -63,7 +63,9 @@ removes the `is-linear` test, in Phase 6. What you learn: usage vectors,
 `qfits`, how a kernel rule is argued sound (a non-linear value may be
 duplicated; the resources inside the value's computation were spent once).
 
-L1, the seam, pure data. Its lesson plan is `.planning/ASYNC-L1-PLAN.md`,
+L1, the seam, pure data. Its lesson plan is `.planning/ASYNC-L1-PLAN.md`, the
+lesson itself `.planning/ASYNC-L1-LESSON.md` with its answer key under
+`.planning/lessons/async-L1/` (CN-07),
 and the seam ran today as `tools/test/samples/_wip/cn-seam.prog` (CN-06). `await` as a type before any scheduler: the author's
 ruling that the holder of the suspended position is the frozen base and a
 scheduler is a conformer (principle 4). `Wait` is the closed sum of what a

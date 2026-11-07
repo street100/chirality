@@ -1,0 +1,51 @@
+; runtime/susp -- the await seam: a suspended position as data.
+;
+; A suspension holds one wake condition and one linear continuation. The
+; continuation's type says exactly what resumes it, one constructor per wait
+; kind, so a wrong wake is unconstructible rather than refused. The handle a
+; suspension waits on travels inside it, so nothing outside can poll a closed
+; socket. Nothing here names a scheduler, a poll or a clock: a scheduler is
+; any process that discharges suspensions of this type, and this module is the
+; frozen base it conforms to (docs/decisions/decision-effect-facets.md:57-64,
+; docs/definitions/open-edges.md edge 14).
+;
+; Two lowering rules a program against this seam obeys, measured 2026-11-06
+; (records/concurrency.md CN-05, CN-06): a lambda stored in a `(1 k ...)` field
+; is ascribed with `the`, and a continuation that would build the next one
+; inline instead calls a def that returns it.
+
+(import "prelude/prelude")
+(import "ports/ports")        ; Sock
+(import "runtime/poll")       ; Cond: c-in, c-hup, c-err
+
+; what resumes a read: the readiness and the handle that woke, returned
+(data Woke () (woke (cond Cond) (1 s Sock)))
+
+; the held position. Every `k` field is quantity 1: a suspension cannot be
+; dropped or run twice, and the kernel refuses both before anything runs.
+(data Susp ()
+  (susp-read (1 s Sock) (1 k (=> (1 w Woke) Step)))    ; woken by readiness on s
+  (susp-time (at I64)   (1 k (=> I64 Step))))          ; woken when the monotonic ms reaches `at`
+
+; what a continuation returns: finished with a value, the next position, or two
+(data Step ()
+  (s-done (n I64))
+  (s-next (1 s Susp))
+  (s-fork (1 a Susp) (1 b Susp)))
+
+; wake one suspension with what it asked for. The only place a `Woke` is built.
+; A conformer calls this after its own wait says the condition holds: `cond`
+; is what it observed on the handle, `now` its clock reading.
+(def discharge (=> (1 s Susp) Cond I64 Step)
+  (lam (s cond now)
+    (case s
+      ((susp-read sk k) (k (woke cond sk)))
+      ((susp-time at k) (k now)))))
+
+; the wait kind, for a conformer sorting its table; the suspension comes back
+(data KindR () (kind-read (1 s Susp)) (kind-time (at I64) (1 s Susp)))
+(def susp-kind (-> (1 s Susp) KindR)
+  (lam (s)
+    (case s
+      ((susp-read sk k) (kind-read (susp-read sk k)))
+      ((susp-time at k) (kind-time at (susp-time at k))))))
