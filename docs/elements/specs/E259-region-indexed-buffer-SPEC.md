@@ -3,7 +3,7 @@ element: E259
 slug: region-indexed-buffer
 title: **The region-indexed buffer**
 design: arcs/parts/memory-discipline-M8.md
-status: draft
+status: audited
 updated: 2026-11-06
 ---
 
@@ -45,19 +45,22 @@ were not read. `E258`'s code does not exist yet; its targets are cited from its 
 `docs/elements/specs/E258-sandboxed-seal-SPEC.md`, which is under audit. One probe, P1,
 ran `compile` on the promoted `bin/chirality-bin` (1,638,776 B, `E39` step 3) under
 `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e259-spec/`,
-at `(0 s (type 0))`, since `Region` is step 4's.
+at `(0 s (type 0))`, since `Region` is step 4's. ⚑ The SPEC audit read the same `lib/` at
+`2ce035bf` and ran one probe, A1, `check` on the same binary under `.../scratchpad/e259-audit/`:
+`(extern buf$exit (-> I64 I64))` loads, so a `$` name is reachable from source.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | where the fill, grow, snapshot and copy bodies live | hand TAL beside `nb-copy` in `native-lib` (design §6 `:326`), and no existing program's bytes change (question 7, `:201`) | `emit-elf-m` builds every image as `native-lib ++ link-lib ++ obj` (`lib/lowering/compile-emit.chiral:349`), so `native-lib` is linked whole into every program ahead of its code (`lib/ports/fd.port:10` states the same). A routine appended to `native-lib` moves every program's code and length. E204's check requires every `prim2lib-table` target to be a `native-lib` member (`compile-emit.chiral:333-337`, `:350`) | constrains: the routines go in a second list, `buf-lib`, in `lib/lowering/tal/bytes.chiral`, appended after `obj` only when `obj` calls one of its names, and E204's check reads `native-lib ++ buf-lib`. Both of the design's statements then hold |
-| how a store reaches the SSA | the store keeps its own `Instr` arm, so each pass refuses it until it has one (question 15, `:427`; `docs/arcs/parts/memory-discipline-M9.md:294-296`) | every extern application lowers to one `i-prim` through `mk-call` (`lib/lowering/upper/lower.chiral:220`, called from `emit-call` at `:285-290`). An `i-prim` with an unused `dst` is `droppable?` (`lib/lowering/upper/optimize.chiral:167-170`) | constrains: `lib/lowering/upper/lower.chiral`, which the design's file list omits, routes the read, store and length-store names to their own arms. `mk-call` returns a list, since a store is the store and the `Unit` constructor |
+| how a store reaches the SSA | the store keeps its own `Instr` arm, so each pass refuses it until it has one (question 15, `:427`; `docs/arcs/parts/memory-discipline-M9.md:294-296`) | every extern application lowers to one `i-prim` through `mk-call` (`lib/lowering/upper/lower.chiral:220`, called from `emit-call` at `:285-290`). An `i-prim` with an unused `dst` is `droppable?` (`lib/lowering/upper/optimize.chiral:167-170`). The shipping path runs `fold` alone and excludes `dead` by measurement (`lib/lowering/compile-back.chiral:222-247`), so `dead` reaches a store through `specialize` (`optimize.chiral:256`) and the census; on the shipping path an `i-prim` store erases through `prim2lib` to a call (`lib/lowering/tal/erase.chiral:171-172`) | constrains: `lib/lowering/upper/lower.chiral`, which the design's file list omits, routes the read, store and length-store names to their own arms. `mk-call` returns a list, since a store is the store and the `Unit` constructor |
 | the float-out mutant | a `fold-instr` mutant that reuses the first `i-bnew` of an equal constant length (design §8.4, `M9:294`) | `buf-new` erases to a call into `buf-lib`, so its `ti-bnew` sits in hand TAL that `fold` never sees; `fold-instr` sees the `i-prim` named `buf-new` (`optimize.chiral:96-98`, `:82`) | constrains: the mutant reuses the first `i-prim` `buf-new` whose constant operands are equal. The row is the design's |
 | `bbuf-used`'s store to the length word | one store to the length word (§7 `:372`) | no instruction stores it: `x-bln` loads `[rax]` (`lib/lowering/x64/mach.chiral:723-725`) and `ti-bput` stores one byte at `+8` (`:713-717`). The word slot's address `8 + 8i` is `[rax]` at `i = -1` | constrains: `bbuf-used` lowers to `i-const -1` and the 64-bit slot store, one instruction at the machine |
-| the TAL checker's view of a freeze | the block's result word retyped, no instruction (§7 `:373-375`) | the checker resolves data by name (`lib/lowering/tal/check.chiral:68-78`), so a `Buf` register where an `Arr` is declared, or a `Bbuf` where `Bytes` is, is refused; `i-bget` and `i-bput` want `tt-bytes` (`:216-217`). The checker is outside the compiler closure (`optimize.chiral` header, PRB-70) and runs in `prog/optimizer-census.prog` | constrains: `tal-ty=?` gains the three representation pairs, `Buf` with `Arr`, `Hbuf` with `Harr`, `Bbuf` with `tt-bytes`, both directions. The slot arms check a one-word handle. A program naming both a data `Buf` of its own and an `Arr` is equated by the checker too; the kernel still separates them |
+| the TAL checker's view of a freeze | the block's result word retyped, no instruction (§7 `:373-375`) | the checker resolves data by name (`lib/lowering/tal/check.chiral:68-78`), so a `Buf` register where an `Arr` is declared, or a `Bbuf` where `Bytes` is, is refused; `i-bget` and `i-bput` want `tt-bytes` (`:216-217`). The checker is outside the compiler closure (`optimize.chiral` header, PRB-70) and runs in `prog/optimizer-census.prog`. ⚑ *This row read: `tal-ty=?` gains `Buf`/`Arr`, `Hbuf`/`Harr` and `Bbuf`/`tt-bytes`, and the slot arms check the handle at `tt-word`. That loosens the checker three ways. A data type matches a ground type, which the `ck-prog` ruling keeps out (`records/author-calls.md:148-163`, `check.chiral:78-89`). A program's own `Buf`, constructor and all, which design question 10 keeps legal (`:422`), matches every `Arr`. A slot load through an `I64` register checks, since `tt-word` matches any register (`:70`).* The tree holds one word at two types through an identity prim typed by its signature: `str->bytes`, `bytes->str`, `backend-open` and `be-base` erase to `nb-id` (`erase.chiral:119-124`) while `tal-ty=?` keeps `tt-str` and `tt-bytes` apart (`check.chiral:72-73`). A prim no `Sig` declares takes its signature from `prim-table` (`lib/lowering/compile-back.chiral:59-64`, joined after the externs at `:422`). The front keeps every argument of a prim it has no erasure entry for (`lib/lowering/compile-front.chiral:154-160`), and an atom ends at whitespace (`lib/surface/sexp.chiral:72-78`) | constrains: `tal-ty=?` stays as it is. Each seal arm's answer is wrapped in an exit prim, `"seal-arr exit"`, `"seal-bytes exit"` or `"seal-harr exit"`, typed `Buf` to `Arr`, `Bbuf` to `Bytes` and `Hbuf` to `Harr` by a `prim-table` entry and erased to `nb-id`. The space keeps each name out of the surface's reach, so no program declares or calls one (A1 shows a `$` would not). The slot arms take the handle at its carrier's name, and the byte arms admit a `Bbuf` handle, each only where the `CEnv` declares that name with no constructor. The freeze costs one call into `nb-id` per seal, as `str->bytes` does, and nothing per update; the design's *"no instruction"* (§7 `:373`) reads that way |
 | the `Mach` record | two fields (design §3 item 2) | `Mach` is one positional constructor of 37 fields, and each of its 37 accessors spells every field (`lib/lowering/mach/mach.chiral:26-63`, `:64-137`); two instances build it positionally (`lib/lowering/x64/mach.chiral:1682-1766`, `lib/lowering/listing/mach.chiral:50-136`) | constrains: 37 accessor patterns rewritten, two accessors added, two entries per instance. Mechanical, about 45 changed lines |
 | the store's clobber entry | unstated | a store loads its value into `rdx`, so `bpt` sits in `clb-rdx-rcx` (`lib/lowering/x64/mach.chiral:1455-1458`); a key absent from every list falls to `clb-rcx` (`:1460-1464`). The shipped emitter runs residency off, `rd-truthful` (`lib/lowering/x64/emit.chiral:9`, `emit-core.chiral:566`) | constrains: the store's key `spt` joins `clb-rdx-rcx`; the load's key `sgt` falls to `clb-rcx`, which is right. No compiled program can show a wrong entry today, so the gate reads the table through the probe |
-| the width sum's home | one closed sum, `E247`'s form (§7 `:445-447`) | the sum is read by `Instr` (`lib/lowering/tal/ssa.chiral:26-34`), `TInstr` (`lib/lowering/tal/ir.chiral:19-34`), `NInstr` (`lib/typing/erased-nf.chiral:26-36`) and `Mach`. `ssa` and `ir` cannot be loaded together (`erased-nf.chiral:4-13`), and `Op`, the precedent, lives in prelude (`lib/prelude/prelude.chiral:36`). `SlotW`, `sw16` and `sw64` are bound nowhere | constrains: `(data SlotW () (sw16) (sw64))` in a new module `lib/lowering/mach/slot-width.chiral`, imported by the four. Prelude stays as it is, so no program loads a new name |
-| the `Unit` a store returns | unstated | the lowering builds the store's result itself; `erase` makes a `Unit` with no field an immediate tag (`lib/lowering/tal/erase.chiral:197-201`, `:69-75`). A program's own `(data Unit () (unit (x I64)))` would make that result a fieldless cell a `case` reads past. `E258` met the same and reads `Unit` at load (its SPEC §3 step 1, `seal-unit-ok?`) | constrains: the load check reads `Unit` for the four operations returning it, through `E258`'s `seal-unit-ok?`, with its own `Judg` arm |
+| the width sum's home | one closed sum, `E247`'s form (§7 `:445-447`) | the sum is read by `Instr` (`lib/lowering/tal/ssa.chiral:26-34`), `TInstr` (`lib/lowering/tal/ir.chiral:19-34`), `NInstr` (`lib/typing/erased-nf.chiral:26-36`) and `Mach`. `erased-nf` imports prelude alone so it collides with neither IR (`erased-nf.chiral:15-17`); the same header's claim that `ssa` and `ir` cannot co-load is stale, since the compiler loads both (`lib/lowering/compile-all.chiral:13-15`). `Op`, the precedent, lives in prelude (`lib/prelude/prelude.chiral:36`). `SlotW`, `sw16` and `sw64` are bound nowhere | constrains: `(data SlotW () (sw16) (sw64))` in a new module `lib/lowering/mach/slot-width.chiral`, imported by the four. Prelude stays as it is, so no program loads a new name |
+| the `Unit` a store returns | unstated | the lowering builds the store's result itself; `erase` makes a `Unit` with no field an immediate tag (`lib/lowering/tal/erase.chiral:197-201`, `:69-75`). A program's own `(data Unit () (unit (x I64)))` would make that result a fieldless cell a `case` reads past. `E258` met the same and reads `Unit` at load (its SPEC §3 step 1, `seal-unit-ok?`), because its pass substitutes `(t-con "Unit" "unit" nil)` for the block's `Unit` binder. The three seal arms here answer through the same `sle-sub` | constrains: the load check reads `Unit` for the four operations returning it and for the three seal arms, seven names, through `E258`'s `seal-unit-ok?`, with its own `Judg` arm. ⚑ *Read the four stores alone* |
+| the gates that patch these files | unstated | `tools/test/extern-honesty.sh:224-226`, Phase 37's M2, patches the needle `(pure-lib-offender native-lib prim2lib-table)` at `compile-emit.chiral:350`, and a needle that does not occur once fails the build (`tools/test/mutant.sh:138-139`). `tools/test/span-over.sh:587-589`, Phase 33's M3, deletes `bover`'s `prim2lib-table` row and rewrites the table's closing `nil` line by its count of 25 parentheses (`erase.chiral:143`); an unmatched second edit leaves the table unbalanced and M3 unbuilt. `tools/test/mul-widen.sh:371-372`, Phase 32's M3, deletes `x64/mach.chiral:1456` whole and anchors on `:1455`'s end. Phase 37's E1 and E2 pin the text `outside native-lib` (`extern-honesty.sh:151-158`) | constrains: M2's needle follows `:350`'s new text with its red set unchanged; M3's anchor reads the closing line's new count; `"spt"` joins `:1456`'s line, so Phase 32's M3 drops it with the `mulhu` keys and `:1455` reads as it does; E204's texts keep `outside native-lib` |
 | the load check's size | about 25 lines beside `load-extern-honest` (design §6 `:328`) | `E258` fixes one name with a `Term` literal compared by `conv 0` (its SPEC §3 step 1). Here there are 23 names, each its own literal | constrains: about 150 lines, with shared builders for the region binder, the `(st s)` row and the two refined lengths |
 | the names on `Bbuf` and `Hbuf` | the operation set *"the same on all three carriers"* (§5 `:180`), named on the `Buf` side | the namespace is flat: two co-loaded modules cannot define one name (`tools/test/diag.sh:296-299`, E154) | constrains: `bbuf-` and `hbuf-` prefixes, §3 step 1. `bbuf-from-bytes`, a library def the design names without a type, gets one there |
 | erased binders on an extern | the region, row, `A` and `n` arguments drop (§8.2 `:526`) | `pool-write` declares `(0 n I64)` and its routine takes 3 parameters (`lib/ports/pool.port:27`, `lib/lowering/tal/sys.chiral:1144`). **P1**: an empty `(data Buf ((s (type 0)) (A (type 0)) (n I64)))`, a stand-in extern at `(0 s (type 0))` erasing to `nb-id`, and two `=>` defs over `(Buf s I64 n)` and `(Buf s I64 4)`: `compile`, run, exit 15, the sum of both | agrees. A def over an empty carrier at a variable and at a concrete index lowers and runs |
@@ -70,12 +73,15 @@ at `(0 s (type 0))`, since `Region` is step 4's.
 
 - **Constraints carried into §3:** `buf-lib`, appended after `obj` on use, and E204 over
   both lists; the lowering routes reads and stores to their own arms; the float-out
-  mutant on the `buf-new` `i-prim`; `bbuf-used` at slot index `-1`; three `tal-ty=?`
-  pairs; 37 accessors rewritten; `spt` in `clb-rdx-rcx`; `SlotW` in its own module; the
-  `Unit` read and a third `Judg` arm; the load check at about 150 lines; the `bbuf-` and
-  `hbuf-` names; `eval` over `v-i64` slots; Phase 61 staged alone; step 0 stops until
-  `E39` and `E258` are built.
-- **Refusals:** none. Every target admits Shape E.
+  mutant on the `buf-new` `i-prim`; `bbuf-used` at slot index `-1`; `tal-ty=?` unchanged,
+  the freeze through three typed exit prims to `nb-id`, the handle rules keyed to a
+  constructor-less declaration; 37 accessors rewritten; `spt` in `clb-rdx-rcx` on
+  `:1456`'s line; `SlotW` in its own module; the `Unit` read over seven names and a third
+  `Judg` arm; the load check at about 150 lines; the `bbuf-` and `hbuf-` names; `eval`
+  over `v-i64` slots; Phase 37's M2 needle and Phase 33's M3 anchor moved with the code;
+  Phase 61 staged alone; step 0 stops until `E39` and `E258` are built.
+- **Refusals:** none. Every target admits Shape E. The O(1) freeze with no copy stands;
+  its exit is one identity call per seal, which §2's checker row states.
 
 ### Prior art
 
@@ -88,7 +94,10 @@ only when the object names it is how a static linker pulls an archive member; no
 documentation of that is pinned either. Queried over `records/findings.md`:
 `has_side_effects`, `primop`, `archive member`, `static link`, `lazy link`, no hit. Owed
 research, neither blocking: GHC's primop side-effect flag, and archive-member extraction in
-one published linker.
+one published linker. The freeze's exit has its precedent in the tree: one word at two
+types is an identity prim to `nb-id` (`erase.chiral:119-124`), and `runSTUArray` puts its
+retype at the same seam, `runST (st >>= unsafeFreezeSTUArray)` (`HSARRAYST:50`, FD-143,
+`records/findings.md:4652`).
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -101,9 +110,10 @@ one published linker.
 > agreement is reported with sizes and the first differing byte.
 
 ### Step 0: the precondition and the baseline
-- **Check:** `E39` is built: `docs/elements/ledger.md:116` reads `built`, Phase 58 green,
-  Phase 24 at 41 and 42. `E258` is built: `docs/elements/ledger.md:511` reads `built`,
-  Phase 60 green, Phase 24 at 43 and 44, and `lib/lowering/upper/seal-erase.chiral`,
+- **Check:** `E39` is built: `docs/elements/ledger.md:116` reads `built`, Phase 58 green.
+  `E258` is built: `docs/elements/ledger.md:511` reads `built`, Phase 60 green, and
+  Phase 24 at 43 and 44, `E39`'s three `Judg` arms and `E258`'s two (⚑ *read 41 and 42
+  for `E39` beside 43 and 44, which cannot hold at once*), and `lib/lowering/upper/seal-erase.chiral`,
   `lib/memory/seal.chiral` and `load-extern-seal` in `lib/module/loader.chiral` exist.
   Save the `gate-check` baseline at that commit.
 - **If either is not built:** stop and report, with nothing written. Without `E39` step 4
@@ -156,15 +166,27 @@ one published linker.
     `(i-con d "Unit" "unit" nil (tt-data "Unit" nil))`; `bbuf-used` gives `(i-const t (tt-i64) -1)`,
     `(i-sput (sw64) p t v)` and the `Unit`, with `t` a fresh register. Every other prim
     stays one `i-prim`.
-  - `lib/lowering/tal/check.chiral`, about 20 lines: `ck-instr` arms, `i-sget` with the
-    handle at `tt-word`, the index at `tt-i64` and `dst` at `ty`; `i-sput` with the handle
-    and value at `tt-word` and the index at `tt-i64`. `tal-ty=?` (`:68-78`) gains
-    `Buf` with `Arr`, `Hbuf` with `Harr`, and `Bbuf` with `tt-bytes`, both directions.
-  - `lib/lowering/tal/eval.chiral`, about 25 lines: the two arms over `v-i64`, reading or
+  - `lib/lowering/tal/check.chiral`, about 25 lines, `tal-ty=?` (`:68-78`) untouched.
+    `ck-instr` arms: `i-sget` with the index at `tt-i64` and `dst` at `ty`, `i-sput` with
+    the index at `tt-i64` and the value at `tt-word`, or `tt-i64` at `sw16`. The handle
+    checks by `tal-ty=?` against `(tt-data "Buf" nil)` or `(tt-data "Arr" nil)` at
+    `sw64`, `Hbuf` or `Harr` at `sw16`, and at an `sw64` store also `Bbuf`, its length
+    word; a name counts only where `tck-find-data` gives it no constructor. An erased
+    `tt-word` handle passes, as at every other arm (`:70`). `i-bget` and `i-bput` take
+    a `(tt-data "Bbuf" …)` handle beside `tt-bytes` under the same constructor-less
+    read, through one helper. A program's own `Buf` with a constructor is refused at
+    every slot arm, and a `Buf` register still never meets an `Arr` seat.
+  - `lib/lowering/tal/eval.chiral`, about 27 lines: the two arms over `v-i64`, reading or
     writing 8 or 2 little-endian bytes at `8i` or `2i` of the cell's `Bytes`; `e-err`
-    on a `v-cell` value or a negative index. The header's omission line names them.
+    on a `v-cell` value or a negative index. `eval-prim` (`:88-99`) answers each exit's
+    one value. The header's omission line names them.
   - `lib/lowering/tal/erase.chiral`: `erase-instr` arms `i-sget` to `n-sget`, `i-sput` to
-    `n-sput`; `prim2lib-table` (`:112-143`) gains a row per routine below. About 16 lines.
+    `n-sput`; `prim2lib-table` (`:112-143`) gains a row per routine below and a row per
+    exit to `nb-id`, as `str->bytes` has (`:119`). About 19 lines.
+  - `lib/lowering/compile-back.chiral`: `prim-table` (`:62-64`) gains the three exits,
+    `"seal-arr exit"` at `(talsig (cons (tt-data "Buf" nil) nil) (tt-data "Arr" nil))`,
+    `"seal-harr exit"` `Hbuf` to `Harr`, `"seal-bytes exit"` `Bbuf` to `tt-bytes`. About
+    4 lines.
   - `lib/lowering/tal/reify.chiral`: two arms. 2 lines.
   - `lib/lowering/upper/optimize.chiral`: arms in `fold-instr` (`:96`), `uses-instr`
     (`:144`) and `rmap-instr` (`:200`); `droppable?` (`:167`) keeps its default, so
@@ -178,8 +200,9 @@ one published linker.
   - `lib/lowering/x64/mach.chiral`, about 30 lines: four encodings from W4,
     `48 8B 44 C8 08`, `48 0F B7 44 48 08`, `48 89 54 C8 08`, `66 89 54 48 08`, in
     `x-movzx-byte`'s form (`:631-633`); `x-sgt` and `x-spt` on `x-bgt` and `x-bpt`
-    (`:703-717`), each a case on the width; `"spt"` in `clb-rdx-rcx` (`:1456`); two
-    instance entries after `x-gbnw` (`:1766`).
+    (`:703-717`), each a case on the width; `"spt"` in `clb-rdx-rcx` on `:1456`'s line,
+    `:1455` left as it reads (Phase 32's M3, §2); two instance entries after `x-gbnw`
+    (`:1766`).
   - `lib/lowering/listing/mach.chiral`: two entries rendering `r<d> = slot16 r<p>[r<i>]`,
     `slot64`, and the store the same way. About 6 lines.
   - `lib/lowering/tal/bytes.chiral`, about 120 lines: `buf-lib (List TIFn)`, separate from
@@ -195,7 +218,8 @@ one published linker.
     (`:350`) reads `native-lib ++ buf-lib`.
   - `lib/lowering/upper/seal-erase.chiral` (`E258`'s): `sle-rw`'s match gains
     `seal-bytes` and `seal-harr` at four nodes and `seal-arr` at five, each answering
-    `(sle-sub 0 b)`. About 12 lines.
+    `(t-app (t-prim "<arm> exit") (sle-sub 0 b))`. About 15 lines.
+  - `lib/typing/erased-nf.chiral`'s header (`:15-17`) names `SlotW` beside prelude. 1 line.
   - `lib/module/loader.chiral`, about 150 lines: `buf-fixed-ty (-> Str (Maybe Term))`, the
     23 literals in `E258`'s `seal-fixed-ty` form, built from shared helpers for the region
     binder and `(st s)` entry, `L`, the grow bound and `Ix`; `buf-carriers-empty? (-> Sig Bool)`,
@@ -203,15 +227,20 @@ one published linker.
     `v-type` arm, which `E258` points at `load-extern-seal`, reaches `load-extern-buf`
     for a name `buf-fixed-ty` answers. It refuses `(jg-buf-type)` unless `conv 0`
     agrees, `(jg-buf-ctor)` unless the carriers are empty, and, for `buf-put`, `hbuf-put`,
-    `bbuf-put` and `bbuf-used`, `(jg-buf-unit)` unless `seal-unit-ok?`; then
+    `bbuf-put`, `bbuf-used`, `seal-arr`, `seal-bytes` and `seal-harr`, `(jg-buf-unit)`
+    unless `seal-unit-ok?`; then
     `load-extern-honest`. `:467-474` keep their text.
   - `lib/typing/diag.chiral`: `(jg-buf-type) (jg-buf-ctor) (jg-buf-unit)` on a line above
     the last `Judg` line, and three `dg-judg-msg` lines: *"a buffer operation must be
     declared at its fixed type: "*, *"a buffer operation's carriers must have no
-    constructor: "*, *"a buffer store's Unit must be one constructor unit with no field: "*,
+    constructor: "*, *"a buffer operation's Unit must be one constructor unit with no field: "*,
     each plus the name. 4 lines.
   - `tools/test/arity.sh`: `Judg` at 46 (`:548`) and M7's 47, each text naming the three
     arms. 2 lines.
+  - `tools/test/extern-honesty.sh:225`: M2's needle reads `:350`'s new call, its
+    replacement and red set unchanged. `tools/test/span-over.sh:589`: M3's anchor reads
+    `prim2lib-table`'s closing line at its new count, 25 plus one per row added, and
+    rewrites it to one fewer. 2 lines.
   - Phase 61. `prog/gate-region-buffer.chiral`, new, the judge, about 450 lines, entry
     `gate-region-buffer-main`, on `prog/gate-effect-row.chiral`'s input lines.
     `tools/test/region-buffer.sh`, new, the front end, about 170 lines with the mutants,
@@ -223,8 +252,9 @@ one published linker.
     `prog/optimizer-census.prog` imports the checker. About 70 roots under
     `tools/test/samples/e259/`, about 560 lines, 23 of them the lying declarations.
   - `tools/test/run-tests.sh`: one line after the last `run_phase` line,
-    `run_phase 61 "the region-indexed buffer (E259)"   region-buffer.sh`, staged by
-    `E258`'s index-only method (its SPEC §3 step 1): `git show HEAD:tools/test/run-tests.sh`
+    `run_phase 61 "the region-indexed buffer (E259)"   region-buffer.sh`, added to the
+    working file and staged alone by `E258`'s index-only method (its SPEC §3 step 1); an
+    index-only line leaves the working file reading the line deleted. `git show HEAD:tools/test/run-tests.sh`
     to a scratch file, the one line added there,
     `git update-index --cacheinfo 100755,"$(git hash-object -w <scratch>)",tools/test/run-tests.sh`,
     `git diff --cached tools/test/run-tests.sh` showing that line alone, and
@@ -235,11 +265,12 @@ one published linker.
   root agrees, since no root names a buffer operation (a grep for each of the 23 names
   over `tools/test/samples`, `prog` and `lib` finds none at `bf160964`) and no image
   without one gets `buf-lib`. A root that moves is a defect of this step.
-- **Size:** L. About 620 lines of compiler source in 21 files (`loader` 150, `bytes` 120,
-  `buf` 110, `mach` 45, `lower` 30, `x64` 30, `eval` 25, `check` 20, `compile-emit` 20,
-  `erase` 16, `seal-erase` 12, nine more at 2 to 6), 2 in `arity.sh`, about 730 of gate
-  across the judge, the front end and the probe, 1 in `run-tests.sh`, and about 70 roots.
-  Promotion. Commit 1.
+- **Size:** L. About 640 lines of compiler source in 22 files (`loader` 150, `bytes` 120,
+  `buf` 110, `mach` 45, `lower` 30, `x64` 30, `eval` 27, `check` 25, `compile-emit` 20,
+  `erase` 19, `seal-erase` 15, `compile-back` 4, nine more at 1 to 6), 2 in `arity.sh`,
+  2 in `extern-honesty.sh` and `span-over.sh`, about 750 of gate across the judge, the
+  front end and the probe, 1 in `run-tests.sh`, and about 72 roots. Promotion. Commit 1.
+  One commit holds: every part without the others is L1's hole or unreachable, as above.
 
 ### Step 2: the benchmark subjects
 - **Target:** `tools/bench/neuron-loop.sh` (`:52-126`): subjects `brmw`, `hrmw` and
@@ -259,9 +290,9 @@ one published linker.
 - **Size:** S, docs only. Commit 3.
 
 **Totals:** three commits, one promotion. Against design §8.4's 20 files and 1,020 lines:
-`lower`, `compile-emit`, `slot-width` and `arity.sh` are the code's additions, the load
-check is six times its estimate for 23 literals, and the gate grows by the four rows and
-four mutants below.
+`lower`, `compile-emit`, `compile-back`, `slot-width`, `arity.sh`, `extern-honesty.sh` and
+`span-over.sh` are the code's additions, the load check is six times its estimate for 23
+literals, and the gate grows by the rows and the five mutants the code forced.
 
 ## 4. Conformance gate
 
@@ -269,7 +300,9 @@ four mutants below.
   `tools/test/region-buffer.sh`, `prog/gate-region-buffer.chiral` and
   `lib/memory/buf.chiral` absent.
 - **Expected:** Phase 61 green on one line, every row `ok`, every mutant's red set as
-  pinned. Phases 24, 36, 37, 56, 57, 58 and 60 green, Phase 24 at 46 and 47, the
+  pinned. Phases 24, 25, 32, 33, 36, 37, 56, 57, 58 and 60 green, Phase 24 at 46 and 47,
+  Phase 25's `E185_BASE_REV` pin unmoved by this step, Phase 37's M2 and Phase 33's M3
+  built and convicting as before, the
   registration witness green, every other phase as the baseline, the census as step 1
   states it.
 - **Named phase:** 61, `run_phase 61 "the region-indexed buffer (E259)"   region-buffer.sh`.
@@ -295,19 +328,20 @@ four mutants below.
 | L1 to L23 | each name declared at a wrong type with no import of `memory/buf`, the carriers declared beside it, and called | `jg-buf-type` text |
 | C | `buf-get` at its fixed type over a `(data Buf ((s Region) (A (type 0)) (n I64)) (forge (x I64)))` | `jg-buf-ctor` text |
 | U | no prelude, `(data Unit () (unit (x I64)))`, `buf-put` at its fixed type | `jg-buf-unit` text |
+| U2 | the same `Unit`, `seal-arr` at its fixed type | `jg-buf-unit` text |
 | T3, T5, T7, T8 | design §7 `:403-408`, over the real carriers | each its design text |
 
 **Compiled and run:**
 
 | row | form | verdict |
 |---|---|---|
-| R-arr | `seal-arr` over a block writing `10i + 1` at each of 8 slots, read back by `arr-get` | exit is the sum, 288 |
+| R-arr | `seal-arr` over a block writing `10i + 1` at each of 8 slots, read back by `arr-get` | the sum, 288, printed. ⚑ *Read as the exit; an exit status keeps 8 bits, so 288 reads 32* |
 | R-harr | `seal-harr` writing 40000 and 65535, read by `harr-get`, then through `sx16` | 40000, 65535 and -1, printed |
 | R-bytes | `seal-bytes` on a 16-slot `Bbuf` with 5 bytes written and `bbuf-used` at 5; `blen` and each `bget` | 5, then the five bytes |
 | G | `buf-grow` from 4 to 64 after 4 writes, then 60 more writes, frozen | the 64 values, printed in order |
 | SN | `buf-snapshot` taken, a later `buf-put` on the live buffer, both read | the snapshot holds the old value |
 | K | a block that binds its handle, writes through it in a loop, and returns the same binder as its result; the caller reads through `arr-get` | the values the loop wrote |
-| FO1, FO2 | a function that runs one seal, called twice; one body with two seals of equal constant length, each writing a distinct value and reading back | each answers its own value |
+| FO1, FO2 | a function that runs one seal, called twice; one body with two seals of equal constant length and fill, each writing a distinct value, both frozen arrays read after the second seal returns | each answers its own value. Read inside its own block, an aliased pair still answers right |
 | T1, T2, T4, T6, T9 | design §7 `:401-409` over the real carriers | each its design result; T9's two ELFs byte-identical |
 | W1 to W3 | a store loop at `n = 16` and at `n = 1,048,576`; the `rmw` loop on `Buf`, `Hbuf`, `Bbuf` | heap delta 0 B at both update counts, each |
 | Q | a root with no buffer operation | its ELF's sha256 equal to the one the first green run records |
@@ -318,7 +352,7 @@ four mutants below.
 |---|---|---|
 | A1 to A3 | the `rmw` loop function, listed | one `slot64`, one `slot16`, one byte load, each once per read; W1's two lengths list identically |
 | CL | `x64-clobbers "spt"`, `x64-clobbers "sgt"` | argument registers 2 and 3; 3 alone |
-| TC | `ck-fn` over every TFn of R-arr, R-harr and R-bytes | no refusal |
+| TC | `ck-fn` over every TFn of R-arr, R-harr and R-bytes, with the `CEnv`'s `fns` holding every TFn the lowering emitted, outlined ones included, as `ck-prog` builds them (`check.chiral:293-298`) | no refusal. The census's `call: unknown tal function` refusals are a `CEnv` built without the outlined blocks (`compile-back.chiral:233-243`), and this row's `CEnv` excludes that cause |
 
 **The mutants.** Each is a literal patch to a scratch `lib/`, refused unless its needle
 occurs once and the file changed (`tools/test/zero-contract.sh:51-60`). Each mutant
@@ -331,24 +365,25 @@ A mutant whose red set is empty fails the phase.
 |---|---|---|
 | MB1, the type comparison | `load-extern-buf`'s `conv` test answers true | L1 to L23 load, each red |
 | MB2, the emptiness read | `buf-carriers-empty?` answers true | C |
-| MB3, the `Unit` read | the `jg-buf-unit` test answers true | U |
+| MB3, the `Unit` read | the `jg-buf-unit` test answers true | U, U2 |
 | MB4, the half store | `x-spt`'s `sw16` arm emits `x-store-byte` | R-harr |
 | MB5, the word scale | the word load's SIB byte at scale 4, `C8` to `88` | R-arr, G, SN, K, FO1, FO2, T9's checksum |
 | MB6, the snapshot | `buf-snapshot`'s routine returns its argument | SN |
 | MB7, the grow copy | the grow routine copies no slot | G |
 | MB8, the length store | `bbuf-used` lowers to its `Unit` alone | R-bytes |
 | MB9, the seal arm | `sle-rw`'s `seal-arr` test answers false | every `seal-arr` row, `extern does not lower: lambda stays upper` |
-| MB10, float-out | `fold-instr` answers a second `i-prim` `buf-new` with constant operands equal to an earlier one by the earlier register | FO2 |
+| MB10, float-out | one patch at `fold`'s definition (`optimize.chiral:140`) prepends a helper that, per block, drops a second `i-prim` `buf-new` whose two sources are `i-const` registers equal to an earlier one's and maps its `dst` onto the earlier register through `rmap-instrs` (`:210-211`). `fold-instr` returns instructions and `Instr` holds no move, so the alias needs the remap | FO2 |
 | MB11, the clobber entry | `"spt"` out of `clb-rdx-rcx` | CL |
 | MB12, the conditional link | `buf-lib` appended to every image | Q |
-| MB13, the checker pair | `tal-ty=?`'s `Bbuf` pair answers false | TC |
+| MB13, the exit | `sle-rw`'s `seal-arr` arm answers `(sle-sub 0 b)` with no exit | TC, every run row green: the checker refuses a `Buf` at an `Arr` seat |
+| MB14, the byte handle | the `Bbuf` admission at `i-bget` and `i-bput` answers false | TC |
 
-MB1 to MB9 are §8.4's nine, MB10 re-aimed by §2. MB3 and MB11 to MB13 test what the code
+MB1 to MB9 are §8.4's nine, MB10 re-aimed by §2. MB3 and MB11 to MB14 test what the code
 forced. MB5's prediction drops §8.4's listing row: the patch is to the x64 encoding, and
 the listing instance renders the width alone. The kernel's refusals at B1 to B8 and T3 to
 T8 are opened by `E39`'s mutants and Phase 30's, and this gate does not run them again.
 
-- **Done when:** Phase 61 is green with MB1 to MB13 pinned, Phase 24 reads 46 and 47,
+- **Done when:** Phase 61 is green with MB1 to MB14 pinned, Phase 24 reads 46 and 47,
   Phases 58 and 60 are green with no root moved, the registration witness is green, the
   suite matches the step 0 baseline elsewhere, and the fixpoint agreed.
 
@@ -362,7 +397,9 @@ T8 are opened by `E39`'s mutants and Phase 30's, and this gate does not run them
   compiler-known names, `bget`, `blen`, `str-len`, the `prim2lib` names and the
   crossings, `enforcement/N70` (`docs/arcs/enforcement-arc.md:624`, PRB-123), opened
   2026-11-06 after the design named it unrostered. When `N70` builds its one table, this
-  element's 23 literals and `E258`'s move into it; `eval` over boxed slots and the length
+  element's 23 literals and `E258`'s move into it, and its totality meets the three
+  exits as lowering keys no source can declare (`docs/arcs/parts/enforcement-N70.md`
+  §5 row 6 was written before this SPEC); `eval` over boxed slots and the length
   word, a reference-interpreter row the orchestrator opens if a consumer needs it.
 - **Owed outside this SPEC:** `docs/arcs/parts/memory-discipline-M9.md:317` and `:396`
   name two seal arms where this element has three (design §8.6); the research named
