@@ -152,7 +152,7 @@ pins are owed research, and §4 and §5 rest on them only as stated here.
   record or a concrete type with a single constructor that has a single
   argument", and it "removes the block ... a value of this type is physically
   equal to its argument". The one restriction is on GADTs, "the argument must
-  not be an existential variable", which exists because OCaml's float arrays
+  not be an existential variable", (⚑ FD-156: the pinned manual states this restriction and gives no reason, OC52ATTR; the reason that follows is unpinned) which exists because OCaml's float arrays
   depend on knowing a value's representation. This tree has one erased word for
   every type (shard F) and no flat float array.
 - **MLton `simplifyTypes`.** `mlton/ssa/simplify-types.fun` at MLton commit
