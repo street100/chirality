@@ -85,13 +85,13 @@ element a side-project consumes tags `→TUI`; a side-project's core-delta
 | E4  | bidir | built | Bidirectional infer/check + universes/cumulativity | SH |
 | E5  | qtt | built | QTT quantity semiring + usage-vector linearity | SH |
 | E6  | data | built | Data: constructors, coverage, ctor-param unification | SH |
-| E7  | data | built | Strict positivity / variance | SH |
+| E7  | data | flight | Strict positivity and variance per strongly connected component (lib/surface/data.chiral:181-324, lib/module/loader.chiral:692-727, :776-796): the scan, membership targets, a fixed-point variance table, t-ann walked. Check: refusals R-m1 to R-m5, R-a1 to R-a3, R-s1, R-s4, R-n1, R-n2, R-c1 (the direct case, kept) and the three moved fixtures as jg-not-positive; admits A-c2, A-c3, A-c4, A-a4, A-v1, A-v2, A-o1, A-o2, A-o3 and the tree unchanged; mutants MK1 to MK6 each red | SH |
 | E8  | data | built | Linear-kind decision for data | SH |
 | E13 | debruijn | built | Term de-Bruijn machinery | SH |
 | E14 | printer | built | Pretty-printer (display, non-trusted) | SH |
 | E48 | records | design | Dependent records / telescopes | SH |
 | E49 | surface | design | Real surface syntax (stage 4) | SH |
-| E79 | data | built | Mutual/forward data groups (SCC scan + group judge) | SH |
+| E79 | data | built | Mutual/forward data groups (install-then-judge; the scan is E7's) | SH |
 | E101 | reader | built | Sexp-reader error context (line/col). ⚑ **Qualified PARTIAL 2026-09-04.** The reader half is built: `pos-line` at `lib/surface/sexp.chiral:137`, `pos-col` at `:151`, `fmt-pos` at `:164`, and `depth` plus a `last-form` context threaded through the spine at `:212-251`. The `lib/surface/parse.chiral` half the catalog title names in the same breath is untouched: `p-err` carries a bare string with no position, and `(lam (x ...) body)`, one of the two opaque messages the element was minted to retire, is unchanged at `parse.chiral:244-247`. `records/ledger-reconciliation.md` | SH |
 | E102 | reader | flight | Sexp-reader follow-up (per-fn paren delta) | SH |
 

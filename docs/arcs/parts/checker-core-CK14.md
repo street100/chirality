@@ -5,7 +5,7 @@ title: strict positivity over each declaration's strongly connected component, t
 kind: law
 origin: connect
 req: 1, 3, 5
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -55,7 +55,7 @@ nine of them were re-run at `HEAD` as `ck14d/p/r_*` with the same verdicts.
   bank. Two banks name positivity in passing, `docs/banks/effect-and-alarm.md:228-231` and
   `docs/banks/profile.md:181-183`, both as a totality pillar that classifies and enforces only
   on demand. That is stale for positivity: `loader.chiral:702-703` refuses at every load, and
-  probe `c1` refuses with no profile clause (hole 4 in §6).
+  probe `c1` refuses with no profile clause (hole 4 in §6); this design's commit marks both with a ⚑.
 - **Position sweep:** none. This is a checker rule over a program's own declarations, and no
   primitive here builds, formats, parses, frees, indexes or crosses.
 
@@ -175,9 +175,9 @@ reading and owe their pins.
    component as it stands would admit n2.
 5. **No assertion reads the refusal**, and the two fixtures that should are carried as
    `KNOWN_ACCEPT` rows.
-6. **State claims drift:** `catalog.md:109` on the group pass, `bug-classes.md:83` citing
-   `loader.chiral:539` for the refusal now at `:702-703`, the two banks in §2, and the roster
-   cell's `:258` and `:322` for `walk` and `compute-sp`, now `:259` and `:323`.
+6. **State claims drift:** `catalog.md:109` on the group pass; the arc's `:92` and `:511-512`, which cite `walk`, `compute-sp` and `mentions?` one line early;
+   and the arc's `:216`, which cites the group pass at `loader.chiral:581-601` and `parse.chiral:1446`, now `:767-796` and `:1533`. This design's commit
+   corrected `bug-classes.md:83` (`loader.chiral:539` to `:702-703`) and the roster cell's `:258` and `:322` (now `:259`, `:323`), and marked the two banks in §2.
 
 **Verdict:** a real delta. Items 1 and 2 are PRB-16, item 3 is PRB-134, item 4 is new.
 
@@ -249,7 +249,7 @@ reading and owe their pins.
 | 4 | `t-ann` | RESOLVED: walk `tm` under the same target and depth; refuse when `ty` mentions the target, as `inside an annotation's type (variance unknown)` | `t-ann`'s fields are `(tm Term) (ty Term)` for `(the ty tm)` (`lib/surface/syntax.chiral:29`), so the field's type is `tm`. Refusing on a mention in `ty` is the convention of every non-former arm (`data.chiral:272-282`). Census: 2 fields in the tree, both punch fixtures |
 | 5 | The variance: fixed point, or the smaller part | RESOLVED: the fixed point per component, components in dependency order | `catalog.md:109` claims it; s1, s4, n2 need a per-index assumption, and v1, v2, o1, o2 need the order and the iteration. Tarjan's scan emits components in reverse topological order, the order the table needs |
 | 6 | Edges from parameter kinds | RESOLVED: field types only | positivity is over constructor fields; `check-dparams` walks nothing (`loader.chiral:681-691`) and `check-dfields` walks each field (`:692-711`). A parameter of kind `A` puts no `A` inside `B`'s values unless a field names it, and that field is an edge |
-| 7 | `walk` and `mentions?` with no `_` arm | RESOLVED: every `Term` arm named in both. `t-refine`: `mentions?` reads the base, `walk` refuses on a mention (f1 shows the base is I64 only today). `t-row`: `mentions?` reads each entry's arguments and the row variables, `walk` refuses on a mention | the arc names both `_` arms as answering unseen with no owner (`docs/arcs/checker-core-arc.md:511-516`), and PRB-134 is that defect. `t-row` is unprobed; the SPEC censuses rows that name a data type before the arm lands |
+| 7 | `walk` and `mentions?` with no `_` arm | RESOLVED: every `Term` arm named in both. `t-refine`: `mentions?` reads the base, `walk` refuses on a mention (f1 shows the base is I64 only today). `t-row`: `mentions?` reads each entry's arguments and the row variables, `walk` refuses on a mention | the arc names both `_` arms as answering unseen with no owner (`docs/arcs/checker-core-arc.md:511-516`), and PRB-134 is that defect. `t-row` cannot name a data type from source today: the one label, `st`, takes a region, and a type in its argument is refused at elaboration (§7, probes r1 to r3, r5, r6). The arm keeps a later label from reopening the hole |
 | 8 | The refusal's message | RESOLVED: `jg-not-positive` unchanged, `not strictly positive: <field>` | the arm and render exist (`diag.chiral:116`, `:471`); the message names the field, and a sibling's name adds nothing the field does not locate |
 | 9 | Order with `CK42` (`E278`) | RESOLVED: `CK14` lands first | PRB-16's owner note (`records/lenses/problems.md:225`): v3b exhausts the checker, and `E278` covers v3c's shape alone (CK-13) |
 | 10 | The gate's home | DEFERRED to `E7`'s SPEC | as `checker-core/CK43` §5 question 7. Phase 12's `reject` class reads a `; want:` header with exit and needle (`prog/gate-test-floor.chiral:26-28`), which suits the refusals; the admits need a check-only home |
@@ -262,10 +262,10 @@ No question here is the author's.
   cite its line 4 as a sample whose own `Buf` with a constructor stays legal. Both need a new
   legal sample, a `Buf` with a constructor and no cycle, such as
   `(data Buf () (buf (n I64)))`, re-cited in those files.
-- `tools/test/samples/punch/runs_mutual_arrow_cycle_total_diverges.prog` is refused. Renamed
-  `punch/reject_…` with no `KNOWN_ACCEPT` row it is red as "unlisted"
-  (`prog/gate-test-floor.chiral:329-331`), and refused with a row it is red as a refused known
-  accept (`:29-32`). So it takes a `; want: exit 1` header naming `not strictly positive: f`
+- `tools/test/samples/punch/runs_mutual_arrow_cycle_total_diverges.prog` is refused. No phase
+  reads `punch/runs_*` (`tools/test/test-floor.sh:44` lists `punch/reject_*` only), so it turns nothing red. Renamed `punch/reject_…` with no `KNOWN_ACCEPT` row it would be red as "unlisted"
+  (`prog/gate-test-floor.chiral:329-331`), and refused with a row it would be red as a refused known
+  accept (`:29-32`). So, for its refusal to be read, it takes a `; want: exit 1` header naming `not strictly positive: f`
   and moves to the `reject` class as a `*_reject_*` fixture.
 - `punch/reject_positivity_the_annotation.prog` and `reject_positivity_the_in_param.prog`
   turn red as refused known accepts. Their rows at `prog/gate-test-floor.chiral:230-231`
@@ -293,18 +293,18 @@ R-n2 admitted. **MK6**, entries computed in `sig-datas` order with no iteration 
 - **Elements:** one, `E7`, already minted. The scan, the target, the table and the `t-ann` arm
   constrain each other: the scan's components are the target and the table's unit, and the
   table is what `walk-args` reads for every occurrence the target finds. `E79` is narrowed,
-  keeps its number, and stays `built`.
+  keeps its number, and stays `built`. `pack.py --mint` refuses a row that already carries an element (`tools/pack/pack.py:1324-1326`) and reads only `| E<NN> |` rows, so the four replacements below and the roster move are written by hand (§7).
 - **Not `direct`.** Four shapes were weighed and the gate's home is open (question 10), so it
   goes to `design-to-spec` after the DESIGN audit. `E07-strict-positivity-SPEC.md` is the
-  2026-08-01 contract for the single-name port and stays as history.
+  2026-08-01 contract for the single-name port and stays as history; `--spec --start` takes its slug from a SPEC on disk (`pack.py:303-305`), so the SPEC run must not land in that file (§7).
 - **Band:** `UNASSIGNED`. The checker-core arc reserves no block
   (`docs/arcs/checker-core-arc.md:25`).
 - **Catalog row, `E7`, replacing `docs/elements/catalog.md:101`:**
-  `| E7 | Strict positivity and variance over each data declaration's strongly connected component: a Tarjan scan of the group's reference graph (an edge per t-tcon a field names), the target every member of the component (hit? and sp-in by membership), a member applied with a member in its arguments refused as non-uniform, each component's parameter variance a greatest fixed point over its members with earlier components final, and every Term arm named in walk and mentions?, t-ann walked | BUILT for the direct case in lib/surface/data.chiral and lib/module/loader.chiral; reopened 2026-11-07 (records/checker-core.md CK-13) | Rocq's mutual-block occurrence rule and Agda's occurrence graph (PAPER/IMPL, unpinned, MO64); Coquand and Paulin via FD-152 row 31 | SH |`
+  `| E7 | Strict positivity and variance over each data declaration's strongly connected component: a Tarjan scan of the group's reference graph (an edge per t-tcon a field names), the target every member of the component (hit? and sp-in by membership), a member applied with a member in its arguments refused as non-uniform, each component's parameter variance a greatest fixed point over its members with earlier components final, and every Term arm named in walk and mentions?, t-ann walked | BUILT for the direct case in lib/surface/data.chiral and lib/module/loader.chiral; reopened 2026-11-07 (records/checker-core.md CK-13) | Rocq's mutual-block occurrence rule and Agda's occurrence graph (PAPER/IMPL, unpinned, owed research); Coquand and Paulin via FD-152 row 31 | SH |`
 - **Catalog row, `E79`, replacing `docs/elements/catalog.md:109`:**
   `| E79 | Mutual and forward data groups: every data form of a program installed before any is judged (grp-add), E242's linear kinds registered before any field (grp-register), each member judged against the full signature (grp-check, load-data-group). The SCC scan and the variance fixed point this row once claimed are E7's (checker-core/CK14) | BUILT lib/module/loader.chiral:741-796, called from lib/module/load-batch.chiral:112 and lib/surface/parse.chiral:1533 | Coq/Agda mutual inductive blocks (PAPER); two-pass front ends (IMPL) | SH |`
 - **Ledger row, `E7`, replacing `docs/elements/ledger.md:88`:**
-  `| E7  | data | flight | Strict positivity and variance per strongly connected component (lib/surface/data.chiral:181-324, lib/module/loader.chiral:692-796): the scan, membership targets, a fixed-point variance table, t-ann walked. Check: refusals R-m1 to R-m5, R-a1 to R-a3, R-s1, R-s4, R-n1, R-n2, R-c1 (the direct case, kept) and the three moved fixtures as jg-not-positive; admits A-c2, A-c3, A-c4, A-a4, A-v1, A-v2, A-o1, A-o2, A-o3 and the tree unchanged; mutants MK1 to MK6 each red | SH |`
+  `| E7  | data | flight | Strict positivity and variance per strongly connected component (lib/surface/data.chiral:181-324, lib/module/loader.chiral:692-727, :776-796): the scan, membership targets, a fixed-point variance table, t-ann walked. Check: refusals R-m1 to R-m5, R-a1 to R-a3, R-s1, R-s4, R-n1, R-n2, R-c1 (the direct case, kept) and the three moved fixtures as jg-not-positive; admits A-c2, A-c3, A-c4, A-a4, A-v1, A-v2, A-o1, A-o2, A-o3 and the tree unchanged; mutants MK1 to MK6 each red | SH |`
 - **Ledger row, `E79`, `docs/elements/ledger.md:94`:** title cell to
   `Mutual/forward data groups (install-then-judge; the scan is E7's)`, state `built`.
 - **Size:** `lib/surface/data.chiral`: the scan about 50 lines, the table and its iteration
@@ -319,7 +319,7 @@ R-n2 admitted. **MK6**, entries computed in `sig-datas` order with no iteration 
   mutants at 100 to 130. Fixtures: three moved, two `KNOWN_ACCEPT` rows deleted, one legal
   sample added for M8 and N70. Basis: §4 Shape A's form over the spans read in §2.
 - **Roster cell:** `pack.py --start` moved `docs/arcs/checker-core-arc.md:214` from `open` to
-  `designed`. Nothing else in the arc file changed.
+  `designed`. Nothing else in the arc file changed. At mint the row's req cell `1, 3` becomes `1, 3, 5`, the fold's (§1).
 - **Related:** [[arcs/checker-core-arc]], `checker-core/CK16` (`E79`), `checker-core/CK42`
   (`E278`), `checker-core/CK43`, `E242`, [[records/checker-core]] CK-13,
   `records/lenses/problems.md` PRB-16, PRB-134, [[records/findings]] FD-152,
@@ -329,9 +329,125 @@ R-n2 admitted. **MK6**, entries computed in `sig-datas` order with no iteration 
 
 | hole | measured | owed |
 |---|---|---|
-| 1. the variance cache assumes the declaration positive in every parameter at every index (`data.chiral:250`), so a parameter reaching a negative position through a swapped self-occurrence reads positive, and a divergent closed term checks | s1, s4 against s2 | a PRB row; this design takes it (§3 item 4) |
-| 2. variance entries are computed in reverse declaration order (`loader.chiral:722-727` over `sig-datas`, `:95-96`), so a container using an earlier one reads non-positive: a rose tree over the prelude's `List` cannot be nested | o1, o2 against o3 | a PRB row; this design takes it |
-| 3. mutual containers have no variance fixed point, which `catalog.md:109` claims | v1, v2 | a PRB row, or folded into hole 2's; this design takes it |
-| 4. `docs/banks/effect-and-alarm.md:228-231` and `docs/banks/profile.md:181-183` place positivity with the on-demand pillars; it refuses at every load | c1, `loader.chiral:702-703` | a `doc-audit` of each bank |
-| 5. `docs/definitions/bug-classes.md:83` cites `loader.chiral:539` for the refusal, now `:702-703`; the roster cell at `docs/arcs/checker-core-arc.md:214` and the arc's `:92` cite `walk` at `:258` and `compute-sp` at `:322`, now `:259` and `:323` | §2 | ledger-lint's line checks or a `doc-audit` |
-| 6. `mentions?` answers false for `t-row` (`data.chiral:218`), so a field whose arrow's effect row names a member is unseen by the `t-pi` arm's row test (`:268`) | unprobed | question 7 names it; the SPEC probes it before the arm lands |
+| 1. the variance cache assumes the declaration positive in every parameter at every index (`data.chiral:250`), so a parameter reaching a negative position through a swapped self-occurrence reads positive, and a divergent closed term checks | s1, s4 against s2 | PRB-155, registered by this design's commit; this design takes it (§3 item 4) |
+| 2. variance entries are computed in reverse declaration order (`loader.chiral:722-727` over `sig-datas`, `:95-96`), so a container using an earlier one reads non-positive: a rose tree over the prelude's `List` cannot be nested | o1, o2 against o3 | PRB-156, registered by this design's commit; this design takes it |
+| 3. mutual containers have no variance fixed point, which `catalog.md:109` claims | v1, v2 | folded into PRB-156; this design takes it |
+| 4. `docs/banks/effect-and-alarm.md:228-231` and `docs/banks/profile.md:181-183` place positivity with the on-demand pillars; it refuses at every load | c1, `loader.chiral:702-703` | marked with a ⚑ in each bank by this design's commit; the body text still owes a `doc-audit` of each |
+| 5. `docs/definitions/bug-classes.md:83` cites `loader.chiral:539` for the refusal, now `:702-703`; the roster cell at `docs/arcs/checker-core-arc.md:214` and the arc's `:92` cite `walk` at `:258` and `compute-sp` at `:322`, now `:259` and `:323` | §2 | `bug-classes.md:83` and the roster cell corrected by this design's commit. Still stale (§7): the arc's `:92`; its `:511-512` (`mentions?` at `:203`, `_` at `:217`, `walk` at `:258`, `_` at `:282`, now `:204`, `:218`, `:259`, `:283`); its `:216` (`loader.chiral:581`, `:590`, `:601`, `parse.chiral:1446`, now `:767`, `:776`, `:788`, `:1533`). ledger-lint's line checks, a `doc-audit`, or the `CK16` revisit for `:216` |
+| 6. `mentions?` answers false for `t-row` (`data.chiral:218`), so a field whose arrow's effect row names a member is unseen by the `t-pi` arm's row test (`:268`) | unreachable today: a data type in the one label `st`'s argument is refused at elaboration (§7, r1 to r3, r5, r6), and a row variable binds only a context name | question 7's arm; no row owed while the label table holds `st` alone |
+
+## 7. DESIGN audit, 2026-11-07
+
+Measured at `HEAD` `6846d3a0`. `lib/surface/data.chiral`, `lib/surface/syntax.chiral`,
+`lib/surface/parse.chiral`, `lib/module/loader.chiral`, `lib/module/load-batch.chiral` and
+`bin/chirality-bin` are unchanged since `1c901ab2` (`git log 1c901ab2..HEAD` over the six paths
+is empty), and `bin/chirality-bin` is sha256 `17a6769d…`. Every probe is one `bin/chirality
+check` over a `git archive` of `HEAD` in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/ck14a/`,
+under `timeout 20` and a 600 MB resident watchdog, verdict only, nothing run.
+
+**Verdict: PASS.** No author-tier FLAG. Every FIX below keeps the line it edits, so no citation
+into this file moves.
+
+| # | check | finding |
+|---|---|---|
+| 1 | Citation truth | every `file:line` in §1, §2, §5 and §6 opened at `HEAD`, and each holds. §3 item 6 and holes 4 and 5 predated this design's own commit, which corrected `bug-classes.md:83` and the roster cell and marked both banks. FIX: each now says what that commit corrected, and hole 5 names what is still stale, the arc's `:92`, `:511-512` and `:216` |
+| 2 | Phantom feature | no bank refracts the judgment. At `HEAD` `lib/` holds no scan, `hit?` and `sp-in` compare one string (`data.chiral:194`, `:250`), and `walk`'s `_` takes `t-ann` (`:283`). The delta is real |
+| 3 | Shape honesty | four shapes and a smaller variant, told apart by what each forbids and what each leaves of §3 item 4. Shape C is excluded by measurement (`lib/lowering/tal/spec.chiral:46`) |
+| 4 | Decision discipline | each RESOLVED cites a settled doc or a measurement. Question 10 defers to `E7`'s SPEC, a minted element. Question 7 called `t-row` unprobed. FIX: probed here, and unreachable today |
+| 5 | Mint packet | band `UNASSIGNED` matches the arc. Every `E#` named is minted (`E7`, `E79`, `E242`, `E278`). Three FIXes. The `E7` ledger row claimed `loader.chiral:692-796`, which holds `E242`'s `grp-register` and `E79`'s `grp-add`; it now reads `:692-727, :776-796`. The catalog row carried a queue id from the agent tier; it now reads "owed research". The roster bullet now carries the req cell `1, 3` to `1, 3, 5`, the fold's (frontmatter, §1). Separately, `--mint` cannot run on this row (*The flip*, below) |
+| 6 | Position sweep | a checker rule over no primitive; not applicable |
+
+**Probes re-run.** All 31 in `ck14d/p/` reproduce at this binary. `OK`: a1 to a4, c2, c3,
+c4, f2, m1, m3, m4, m5, n1, o3, s1, s3, s4, t2, t3. `not strictly positive`: c1, m6, n2, o1, o2,
+s2, v1, v2, t1. f1 `scaffold refinements are over I64 only`; a5 and e1 refused before the walk.
+
+**The fixed point's direction.** Seeded positive and iterated down is the sound direction.
+`walk-args` reads `sp-in` only to admit (`data.chiral:291-292`), so lowering one entry never
+raises another; the operator is monotone, and from the all-positive seed the entries fall to
+the greatest fixed point within (member parameters + 1) rounds. An entry ends negative exactly
+when a finite chain of nestings carries the parameter to a negative position; a cycle that
+carries no such chain only refers back into the block. The name walk never reads a member's own
+entry: `walk-args` is reached only from the non-hit `t-tcon` arm (`:271`), and a member at the
+head with a member in its arguments refuses first (`:263-264`). So member entries are read by
+the iteration and by later components, and no seed value is read before the table settles. MK5
+is one round from the seed. A seeded run that admits a negative occurrence is one stopped early:
+n2 falls at the second round, and the three-member chain n3 at the third, which a mutant capping
+the iteration at two rounds admits.
+
+**Negative occurrences hunted.** None reaches past Shape A. New probes, in `ck14a/p/`:
+
+| probe | source, in short | verdict | reads |
+|---|---|---|---|
+| r1, r2 | a member named only in an arrow's effect row, `(=> (row (st Bad)) I64 I64)`, self and mutual | refused, `Bad is a type; a non-type was expected` | `st`'s argument is elaborated as a value (`lib/surface/surface.chiral:488-493`), and the label table holds `st` alone (`lib/typing/effect-row.chiral:26`) |
+| r3, r5, r6 | a type parameter, `(-> Bad I64)` and `(List Bad)` as `st`'s argument | refused, `type mismatch` or `List is a type` | the same |
+| r4, r7 | a `Region` parameter in `st`; a `Row` parameter as the row | `OK` | controls. Each parameter reads positive today because `mentions?` skips `t-row`; no type can fill either slot |
+| g1, g2 | a field naming a type-valued def | refused, `data-group: unknown name F` | the group elaborates over the data names alone (`lib/surface/parse.chiral:1528-1529`); no def, extern or constructor is in scope (e1) |
+| h1 to h3 | a higher-kinded parameter given a data type unapplied | refused, `wrong number of type parameters` | no partial application, and a higher-kinded parameter is used only under `t-app`, which reads non-positive |
+| k1 | a parameter whose kind is its own declaration | refused, arity | |
+| n3 | `A a` holds `(B a)`, `B b` holds `(C b)`, `C c` holds `(-> c I64)` and `(A c)`; `X` holds `(A X)` | refused | after A: refused, at the third round |
+| n3c | the same with `C` holding `c` | refused | a false refusal; after A: admitted |
+
+Positions with no reach. An index position: none exists; a constructor carries fields and no
+result type (`data.chiral:33`), and an indexed porttype loads with no constructors
+(`parse.chiral:791`). A parameter kind: question 6 holds, since a field cannot take a value
+parameter as its type, so a kind naming a member stores none. A sibling's parameter in another
+component: a container that X names is in X's component or an earlier one, because naming it is
+an edge, and an earlier entry is final. `t-refine`: question 7 reads the base alone; the atoms
+hold value operands and store nothing.
+
+**Census.** `census.py` and `census_full.py` re-run over this archive: 694 files, 886
+declarations, 604 names; 14 per-file components, 12 global by name, the largest 8; 0 refusals
+in `lib/` and `prog/`, 2 in `tools/test/` (3 global, with `flag1-direct.prog`).
+`census_nonuni.py` 0; `census_self.py` the three known fixtures; `census_group.py`
+`SpecEntry` and 8 in `tools/test/`. The scan refuses any mention under `the`, stricter than
+question 4, so its 0 bounds Shape A's.
+
+**The fold.** The one-element rule holds: the scan's output is the walk's target and the
+table's unit, and the scan alone refuses nothing (question 1). `E79`'s narrowed rows name what
+stays built (`loader.chiral:741-796`, called from `load-batch.chiral:112` and
+`parse.chiral:1533`). `E7`'s build edits `grp-check` and `load-data-group` inside that span,
+which question 1 states. `CK16` stays `built` until its revisit, and its cell's citations at
+the arc's `:216` are stale (hole 5).
+
+**Build consequences.** Phase 12 lists `punch/reject_*` (`tools/test/test-floor.sh:44`), and the
+two PRB-134 rows sit at `prog/gate-test-floor.chiral:230-231`. No `*_reject_*` fixture wants a
+positivity refusal, so nothing admitted after A turns a reject row red. `flag1.prog` is read by
+no phase; its citers are the two named in §5 and `records/checker-core.md` CK-13, a record. The
+punch `runs_` fixture is read by no phase either. FIX: its move to `reject` is for its refusal to
+be read; nothing turns red without it. `E278`'s step 0 waits on this landing
+(`docs/elements/specs/E278-stuck-case-own-neutral-unresolved-SPEC.md:183-192`).
+
+**Carried to the SPEC.**
+- The edge scan takes occurrences by `mentions?`'s traversal: every arm, and both sides of
+  `t-ann`. A narrower scan splits a3's component and admits R-a3, which reddens it.
+- The table holds an entry for every data type in the signature at group time, as
+  `sp-cache-of (sig-datas s)` does today (`loader.chiral:785`): the indexed porttypes loaded
+  before the group (`parse.chiral:791`; `Pool` at `lib/ports/pool.port:13`), each with no
+  constructors and so positive.
+- `walk` has a second `_`, under a head hit (`data.chiral:266`), and `hit?` answers `_ false`
+  (`:194-195`). The SPEC says which stay.
+- R-n3 and A-n3c join the gate, with a mutant capping the iteration at two rounds.
+
+**The flip.** `pack.py checker-core/CK14 --mint` refuses this row, which already carries `E7`
+(`tools/pack/pack.py:1324-1326`), and `--mint` reads `| E<NN> |` rows where §6 writes `| E7 |`.
+The flip is by hand: catalog `:101` and `:109` and ledger `:88` and `:94` replaced from §6, and
+the roster cell moved to `minted` with req `1, 3, 5`. After it, `pack.py E7 --spec --start`
+takes its slug from the SPEC on disk (`:303-305`), finds `E07-strict-positivity-SPEC.md`, and
+leaves it as-is (`:878`), so the run would open the 2026-08-01 SPEC as `E7`'s. A second SPEC
+under a new slug is reached by `--audit` (`:649`) and `--mark audited` (`:756`) only if it sorts
+first, and marking the old one `superseded` stops every stage for `E7` (`:315-351`). The
+pipeline has no path for a reopened element's second SPEC: a hole, owed a row.
+
+**Hole found outside this row.** A data type is `Type 0` whatever its fields
+(`lib/typing/kernel.chiral:953`), and `(data V () (mk (t (type 0))))` checks, as do a value
+`(mk V)` and the projection `(-> V (type 0))` (u1, u4, u6). That is a large type in the small
+universe, the precondition of the Girard and Hurkens paradoxes. The retraction did not reduce in
+a type here (u8 and its control u9 both `type mismatch`), so no closed divergent term is shown.
+Owed a row.
+
+**Prior art.** As §2: FD-152 rows 31 to 33 pinned; Rocq's mutual-block rule and Agda's
+occurrence graph unpinned, owed research, not run here.
+
+**Next.** The session writes the flip by hand as above, then `design-to-spec` on `E7` with a
+slug that does not reopen `E07-strict-positivity-SPEC.md`.

@@ -4,7 +4,7 @@ slug: strict-positivity
 title: Strict positivity / variance analysis (`_positivity`, `_compute_sp_params`)
 kind: SELF-HOST
 example: examples/E07-strict-positivity.md
-status: audited
+status: superseded
 updated: 2026-08-01
 ---
 

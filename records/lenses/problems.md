@@ -2262,3 +2262,16 @@
 - checked:  2026-11-07
 - owner:    `E279` (`checker-core/CK43`), whose SPEC measures it and fixes it or names a row
 - from:     none
+
+### PRB-163 every data type sits in the small universe whatever its fields, so a type can hold a type
+
+- state:    OPEN
+- author:   unreviewed
+- level:    kernel
+- about:    `lib/typing/kernel.chiral:953`
+- claim:    A data type lives in a universe at least as large as every field's.
+- measured: **2026-11-07**, found by `checker-core/CK14`'s DESIGN audit (§7, u1, u4, u6, u8): `(data V () (mk (t (type 0))))` checks, as do `(mk V)` and the projection `V -> (type 0)`. A large type in the small universe is the precondition for Girard's and Hurkens's paradoxes; the retraction did not reduce in the probe, so no closed divergent term is shown.
+- evidence: `docs/arcs/parts/checker-core-CK14.md` §7
+- checked:  2026-11-07
+- owner:    `checker-core/CK46`, opened 2026-11-07
+- from:     none

@@ -300,10 +300,23 @@ def spec_slug(tag, kind, rel, title):
     otherwise from the catalog title, deterministically."""
     if kind == "example":
         return os.path.basename(rel)[len(tag) + 1:-3]
-    specs = sorted(glob.glob(os.path.join(SPECDIR, f"{tag}-*-SPEC.md")))
+    specs = live_specs(tag)
     if specs:
         return os.path.basename(specs[0])[len(tag) + 1:-len("-SPEC.md")]
     return slugify(title)
+
+
+def live_specs(tag):
+    """Every SPEC on disk for <tag> whose frontmatter status is not `superseded`.
+
+    A reopened element keeps its old SPEC as the record and gets a second one;
+    marking the old one `superseded` takes it out of every stage's pick."""
+    out = []
+    for f in sorted(glob.glob(os.path.join(SPECDIR, f"{tag}-*-SPEC.md"))):
+        m = re.search(r"^status:\s*(\S+)\s*$", _frontmatter(f), re.M)
+        if not (m and m.group(1) == "superseded"):
+            out.append(f)
+    return out
 
 
 def _frontmatter(path):
@@ -753,7 +766,7 @@ def mark_design(eid, tag, state, origin, no_index):
         die(f"REFUSED: roster {arc}/{rid} is `{rst}` — {eid} is already past the spec "
             f"gate. `--mark audited` is the flip INTO implement-ready and would rewind "
             f"it. Nothing written")
-    specs = sorted(glob.glob(os.path.join(SPECDIR, f"{tag}-*-SPEC.md")))
+    specs = live_specs(tag)
     if not specs:
         die(f"no SPEC to mark audited for {eid}")
     rel = os.path.relpath(specs[0], ROOT)
@@ -800,7 +813,7 @@ def mark_mode(eid, tag, state, no_index):
         return
     want = "drafted" if state == "reviewed" else "specced"
     if state == "audited":
-        specs = sorted(glob.glob(os.path.join(SPECDIR, f"{tag}-*-SPEC.md")))
+        specs = live_specs(tag)
         if not specs:
             die(f"no SPEC to mark audited for {eid}")
         sp = open(specs[0]).read()
