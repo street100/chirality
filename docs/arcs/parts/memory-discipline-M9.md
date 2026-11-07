@@ -314,7 +314,7 @@ refused. `fork` and `signal` are `CC2` and `CC3` (`docs/arcs/concurrency-arc.md:
 (`docs/arcs/parts/memory-discipline-M8.md:189`). Over an unrestricted handle that is the
 hazard: a handle kept in the block mutates an `Arr` already handed out. **So a freeze callable
 inside a block must copy, and the O(1) form is the seal's last act**, `runSTUArray`'s shape
-(`HSARRAYST:50`). `M8` adds `seal-arr` and `seal-bytes` as two more arms of this pass and two
+(`HSARRAYST:50`). `M8` adds `seal-arr`, `seal-harr` and `seal-bytes` (⚑ three, per `memory-discipline-M8.md` §8) as more arms of this pass and two
 more fixed types: the block returns the handle and the caller receives `Arr`. On `Buf` the
 freeze is then no instruction at all, the block's result word retyped. No surface name for a
 raw freeze exists, so it cannot be called. It fails at the same load check and at an `M8`
@@ -541,7 +541,7 @@ Nothing. Both forks this design carried are ruled, and the rulings change the bi
 
 | mutant | breaks |
 |---|---|
-| the pass never matches | every control, since each answers `extern does not lower: seal` |
+| the pass never matches | every control, since each answers `extern does not lower: lambda stays upper` (⚑ measured by `E258`'s SPEC, probe S1; the literal block is what fails, not `seal`) |
 | the index step leaves outer variables in place | the control reading binders bound outside the block |
 | the type comparison answers true | the lying declarations |
 | the `Unit` read answers true | the `Unit` row |
