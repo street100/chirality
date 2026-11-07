@@ -204,7 +204,7 @@ and a crossing callee's row holds an entry. Under `N25`'s recommended reading of
 a bare `=>` as the top row, every program the bit accepts is accepted by the
 row too.
 
-**The seal.** `memory-discipline/M9`'s block `(=> (0 s (type 0)) … A)` is made
+**The seal.** `memory-discipline/M9`'s block `(=> (0 s Region) … A)` is made
 pure by a seal rule that removes the region entries from its type
 (`docs/arcs/memory-discipline-arc.md:102`). The refusal reads the head's type
 at the call, so a sealed block, whose type no longer crosses, is accepted, and

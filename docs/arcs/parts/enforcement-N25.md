@@ -890,7 +890,7 @@ A third route was missing from the table: a case binder of a quantity-0 field ty
 
 **4. The size line holds.** §10.4 names 14 files: `syntax`, `kernel`, `diag`, `surface`, `loader`, `closconv`, `closconv-driver`, `parse`, `pretty`, `data`, `specialize-singleton`, `mem-region`, `prose-lint` and the gate script. `tools/test/run-tests.sh` registers the phase, and K5's file holds the algebra if the SPEC sets it apart, which makes 16. The stated figures sum to about 480. Rule 5's membrane edits carry no figure (`lib/typing/kernel.chiral:569-572`, `:896-905`, `:960-963`), and with them, the shape tables, and the walker and Core sites at a line each, the total comes to about 550. The corpus's sample roots are outside the file count. A note is added at §10.4.
 
-**5. `N61`'s corpus.** The 15 rows of §10.5 agree with §10.1 to §10.3. FIX: row 6 now says where each form is written. Rows naming `seal` and `ticks` run before `M9` builds, against a test-local def carrying the type `M9`'s Shape C gives `seal` (`docs/arcs/parts/memory-discipline-M9.md:138`), as P7 ran against an extern. Rows this audit adds, one for each line of §10.1's table that had none:
+**5. `N61`'s corpus.** The 15 rows of §10.5 agree with §10.1 to §10.3. FIX: row 6 now says where each form is written. Rows naming `seal` and `ticks` run before `M9` builds, against a test-local def carrying the type `M9`'s Shape C gives `seal` (`docs/arcs/parts/memory-discipline-M9.md:150-154`), as P7 ran against an extern. Rows this audit adds, one for each line of §10.1's table that had none:
 
 | form | verdict |
 |---|---|
