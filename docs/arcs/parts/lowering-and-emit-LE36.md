@@ -5,7 +5,7 @@ title: every label the emitted image defines is defined once, the runtime's data
 kind: law
 origin: connect
 req: 5, 1
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -58,7 +58,7 @@ working-tree edit.
 |---|---|---|---|
 | the image: `native-lib`, then `link-lib`, then the object program with `buf-lib` appended on use | `lib/lowering/compile-emit.chiral:379` | IMPLEMENTED | `emit-elf-m`, `:376`, every compile through `compile-all` (`lib/lowering/compile-all.chiral:51`) |
 | the duplicate-label refusal over the image's function names: `first-dup-go` folds `tifn-nm` with a quadratic `names-mem` | `compile-emit.chiral:174-184`, called at `:391`, message at `:392` | ENFORCED over function labels | `emit-elf-m`, before `emit` at `:394` |
-| the four allocator cells, eight bytes each after a 4096 alignment, and two code labels before them, `arena-grow` and `nb-heap-allocated`, all in the machine's `fin` | `lib/lowering/x64/mach.chiral:543-597`: labels at `:545`, `:573`, `:585`, `:589`, `:593`, `:597`, the alignment at `:583` | IMPLEMENTED, outside `first-dup-go`'s fold | `mach-fin`, appended after all code by `emit-with-peep` (`lib/lowering/mach/emit-core.chiral:570-573`) |
+| the four allocator cells, eight bytes each after a 4096 alignment, and two code labels before them, `arena-grow` and `nb-heap-allocated`, all in the machine's `fin` | `lib/lowering/x64/mach.chiral:543-601`: labels at `:545`, `:573`, `:585`, `:589`, `:593`, `:597`, the alignment at `:583` | IMPLEMENTED, outside `first-dup-go`'s fold | `mach-fin`, appended after all code by `emit-with-peep` (`lib/lowering/mach/emit-core.chiral:570-573`) |
 | the allocator's references to the cells, 18 RIP-relative `a-rel` lines naming a `heap*` label, and two calls to `arena-grow` | `x64/mach.chiral:487`, `:503` among the 18; the calls at `:522`, `:697` | IMPLEMENTED | every allocation |
 | `nb-heap-allocated` as a crossing target: the extern `heap-allocated` routes to it | `lib/lowering/tal/crossing-wraps.chiral:57`; `lib/ports/process.port:36` | IMPLEMENTED | a program importing `ports/process` |
 | literal cells, one label per interned literal, `$lit` and its index | `emit-core.chiral:147-148`, placed at `:557` | IMPLEMENTED, unique by index | every `ti-lit` at `:166` |
@@ -69,7 +69,7 @@ working-tree edit.
 | `m-insert` replaces the value on an equal key | `lib/prelude/map.chiral:99-108`, the `eq` arm at `:107` | IMPLEMENTED | `offs->tree` |
 | the insert-once primitive, "a collision is a VALUE (none), not an alarm" | `map.chiral:110-127`, the `eq` arm at `:124` | IMPLEMENTED | `lib/prelude/set.chiral:28` alone |
 | the assembler's alarm for a label the table lacks, "an unknown label is the assembler's alarm, not a guess" | `asm-reloc.chiral:76-80` | IMPLEMENTED | every relocation |
-| `offs-lookup`, the first match in the returned list, used for the entry and the four cells the stub initializes | `compile-emit.chiral:155-158`; the lookups at `:396-408`; `assemble-elf` at `:143-151` | IMPLEMENTED | `emit-elf-m` |
+| `offs-lookup`, the first match in the returned list, used for the entry and the four cells the stub initializes | `compile-emit.chiral:154-157`; the lookups at `:396-408`; `assemble-elf` at `:143-151` | IMPLEMENTED | `emit-elf-m` |
 | a second caller of `emit` that runs none of `emit-elf-m`'s refusals and reads the four cells the same way | `prog/zero-subject.chiral:97-102` | IMPLEMENTED | its own root |
 | two in-process callers that report a failed compile as a value: the test floor's `run-src` answers `ob-nobuild` on `ca-err`, and `compile-all` turns `elf-err` into `ca-err` or a retried round | `lib/evidence/test-floor.chiral:142-145`; `compile-all.chiral:51-64` | IMPLEMENTED | Phase 2 through `prog/test-runner.prog:29`, and the front door |
 | the existing function-label refusal asserted, two modules each defining `nlen` | `tools/test/pretty.sh:572-577`, Phase 18 | ENFORCED | Phase 18 |
@@ -82,7 +82,7 @@ in order (`:68-74`), `m-insert` replaces on an equal key (`map.chiral:107`), and
 the tree keeps the first-placed definition. Code precedes `fin`
 (`emit-core.chiral:572-573`), so every relocation naming `heapptr` resolves to
 the user def's code. `offs-lookup` takes the first match in the list
-(`compile-emit.chiral:155-158`), which is `fin`'s cell, so the stub initializes
+(`compile-emit.chiral:154-157`), which is `fin`'s cell, so the stub initializes
 the real cell while the allocator loads and stores through the def's code bytes.
 The one segment is writable (`lib/lowering/x64/elf.chiral:59-61`, `p_flags` 7
 at `:70`), so those stores land.
@@ -127,9 +127,11 @@ the six `fin` labels or starting with `$`, over `lib/` and `prog/`, finds one:
 `memory/arena`, and a probe importing it fails `load: unknown name a`, so it is
 latent twice over.
 
-**Drift found, reported and left.** The row and PRB-131 cite
+**Drift found, reported and left.** The row cites
 `compile-emit.chiral:361` for `first-dup-go`'s call and `:369` for the `heapptr`
-lookup; `:369` is `with-buf-lib` today, the call is at `:391` and the lookup at
+lookup, and PRB-131 cites `:369` for the lookup (`records/lenses/problems.md:1840`,
+`:1842`, `:1843`); its `:177-184` for `first-dup-go` still holds. `:369` is
+`with-buf-lib` today, the call is at `:391` and the lookup at
 `:399`. Requirement 5 cites `:304-305` for the message, which is at `:392`.
 `asm-reloc.chiral:66` names "the python harness" as a reader of the returned
 list. The `E259` buffer library's insertion moved the lines.
@@ -142,8 +144,12 @@ either an uppercase letter or another underscore are always reserved for any
 use" (`CN1570:10049-10050`), with a program that defines one given undefined
 behaviour (`CN1570:10064-10066`). Both are pinned under FD-40. Undefined is what
 the tree does today at P1, P9, G2, G4 and H1. The assembler's and linker's
-refusal of a symbol defined twice (GNU `as` and `ld`) is unpinned; this row
-rests on the tree's own premise at `asm-reloc.chiral:56-58` and does not need it.
+refusal of a symbol defined twice (GNU `as` and `ld`) is unpinned. The class
+is in the pinned CWE research view, "Use of Multiple Resources with Duplicate
+Identifier", CWE 694 (`CVCWECSV:592`, pinned under FD-81): "the product could
+operate on the wrong resource", which is P1's mechanism. This row
+rests on the tree's own premise at `asm-reloc.chiral:56-58` and does not need
+the toolchain text.
 
 ## 3. The delta
 
@@ -250,7 +256,7 @@ emitter defines): " l`.
 | 3 | The result type's form | RESOLVED: a two-armed sum, as `ElfR` is | `compile-emit.chiral:162` is the emit tier's form for a result with a named failure |
 | 4 | Which definition the duplicate arm names | RESOLVED: the label alone | both definitions share it, and the source's repair is to rename the def. Which kind each definition is would need the `Asm` list classified in `place`; the message in the rule above states the kind from where it fires |
 | 5 | `$` in a surface identifier | DEFERRED to `lowering-and-emit/LE18` | Shape D refuses P9 and P10 without it. `LE18`'s Shape A spells a mangled label `owner$name` (`docs/arcs/parts/lowering-and-emit-LE18.md:322`), so the `$` family's ownership is that row's |
-| 6 | `lib/memory/arena.chiral:37`'s `arena-grow` | not this row's | the module does not load and nothing imports it. Under Shape D a program importing it is refused naming `arena-grow`. Its owner is named under *Needed and unrostered* |
+| 6 | `lib/memory/arena.chiral:37`'s `arena-grow` | not this row's | the module does not load and nothing imports it. Were it to load, a program importing it would be refused under Shape D naming `arena-grow`; today it stops at load first, re-run at the audit. Its owner is named under *Needed and unrostered* |
 
 ## 6. The mint packet
 
@@ -284,3 +290,95 @@ emitter defines): " l`.
 | the miscompilation row's owner cell | `docs/definitions/bug-classes.md:94` names the floor checker's rows and no label check, while PRB-131 is a miscompile no type judgment sees | the `doc-audit` of [[bug-classes]], citing this row |
 | pinned sources for an assembler and a linker refusing a symbol defined twice | §2's prior art reaches C's rule and its reserved spellings and no toolchain text | a `research` run, an `FD` row |
 | the four citation repoints in §2's drift paragraph | the row's `:361` and `:369`, PRB-131's `:369`, requirement 5's `:304-305` | the arc's next revisit, and PRB-131's next check |
+
+## 7. Design audit, 2026-11-07
+
+`pipeline-audit` at DESIGN level, the working tree at `eda1cdaa`. **Verdict:
+PASS.** No blocking FLAG. The mint is the session's: this run does not write the
+arc, the catalog or the ledger, so `python3 tools/pack/pack.py
+lowering-and-emit/LE36 --mint` is owed, and it allocates the next number free
+tree-wide, since the arc holds no band. The five `lib/` files §2 names carry no
+working-tree edit, and every `lib/`, `prog/` and `tools/` citation in §2 was
+re-opened in the working tree.
+
+**What holds.** Every §2 citation says what §2 says, apart from the FIXes below:
+`emit-elf-m` `:376`, the image `:379`, `first-dup-go`'s call `:391` and message
+`:392`, `emit` `:394`, the lookups `:396-408`, `ElfR` `:162`; `place`, the
+premise comment, `offs->tree` and `assemble` in `asm-reloc.chiral`; `m-insert`'s
+`eq` arm `:107` and `m-insert-new`'s `:124`, with `set.chiral:28` its only
+caller; the six `fin` labels and the alignment; the 18 `a-rel` lines naming a
+`heap` label (six of them inside `x-fin` itself) and the two calls to
+`arena-grow`; `$lit` and `$b`; `crossing-wraps.chiral:57`; `elf.chiral:70`;
+`compile-all.chiral:51-64`; `run-src` `:142-145`; Phase 18's `M13` at
+`pretty.sh:572-577`; `test-floor.sh:44`; the arc's `:179` and `:214-215`; the
+goal's `:52`; PRB-131's `:1841`; the module bank's `:431-448`; the
+attack-position bank's `:105`; `LE18`'s `:110-116`, `:322`, `:375-384`, `:406`;
+and `CN1570:8733` (C11 6.9p5), `:10049-10050`, `:10064-10066`. The only `a-label`
+sites in `lib/lowering/` are `emit-core.chiral` and `x-fin`, so §2's label
+inventory is complete. The seven signatures of Shape D are the only callers of
+`assemble` and the two case sites the only callers of `emit` (the `emit` in
+`tools/test/samples/e173_matcher.prog` is a local). Check 2: no step anywhere
+checks the table's premise; `first-dup-go` reads `TIFn` names alone. Check 3:
+the five shapes are distinct, and P9, P10, `zero-subject.chiral:99` and
+`test-floor.chiral:142-145` separate them. Check 6 does not apply: the row is
+an emit-time law over labels and designs no primitive in a position
+[[banks/attack-position]] lists.
+
+**Probes re-run** on `bin/chirality-bin`, sha256 prefix `17a6769dc042`, by
+`(ulimit -s unlimited; bin/chirality run FILE)`, each from PRB-131's fixture with
+the def renamed, written afresh in the session scratchpad. P1 to P10, G0 to G4,
+H1 and H2 each answer as §2's table: `heapptr` exit 1 silent, the control and
+P3 to P7 `alloc 42` exit 20, `nb-bcat` refused with `first-dup-go`'s message,
+`$lit0` exit 1 silent, `$b0` exit 139; growing, `heapend` exit 139 and
+`arena-grow` killed at 60 s (exit 124) while `heapbase`, `heapreserve` and the
+control print `len 1048577`; `ha 777 777` against `ha 0 777`. `bin/chirality
+compile` on the fixture itself succeeds, 53,624 B, and `bin/chirality check`
+passes P9: no refusal fires before the program runs. A root importing
+`memory/arena` fails `load: unknown name a`, and nothing in `lib/`, `prog/` or
+`tools/` imports it.
+
+**The call, tested against refusing at `first-dup-go`.** The strongest form of
+that alternative is not Shape A's written list: seed `first-dup-go` with the
+`a-label` names folded out of `(mach-fin x64)` itself, and refuse any image name
+that begins with `$`. That refuses P1 to P10 at `compile-emit.chiral` alone,
+before `emit`, with no type change and no second list of `x-fin`'s cells. It
+loses to Shape D on three counts. (1) It predicts the label set where Shape D
+observes it: the `$` rule restates `emit-core.chiral`'s naming of its generated
+families (`lit-label` at `:147-148`, `$b` at `:219`, `:357`, `:412`) in another
+file, so a family spelled otherwise, or a label a machine's peephole or `fin`
+adds outside that fold, is admitted with nothing going red. (2) It decides a
+surface spelling: a `$` def that collides with nothing is refused, which is the
+question Question 5 defers to `LE18`. (3) It leaves `zero-subject.chiral:99`
+and every later caller of `assemble` unguarded, and `asm-reloc.chiral:56-58`
+stays a claim the table's own file never checks. Shape D's price, seven
+signatures and two case sites, buys a refusal at the one place every label is
+placed. The call holds.
+
+**FIXes made here.**
+- `offs-lookup` is `compile-emit.chiral:154-157`, not `:155-158`, in the table
+  and in *Why the program runs against the wrong address*.
+- `x-fin` runs `x64/mach.chiral:543-601`; `:597` is the last label and the cell
+  after it ends at `:599`.
+- The drift paragraph said PRB-131 cites `:361`; PRB-131 cites `:369` alone
+  (`records/lenses/problems.md:1840`, `:1842`, `:1843`), and its `:177-184` for
+  `first-dup-go` still holds. The row cites both, and requirement 5's `:304-305`
+  are two `declare` lines today. *Needed and unrostered* already listed the
+  four repoints correctly.
+- Question 6 said a program importing `memory/arena` is refused under Shape D;
+  it stops at load first. It now says so.
+- §2's prior art gains the pinned class, CWE 694 at `CVCWECSV:592` under FD-81,
+  and its last sentence names what this row does not need.
+
+**Residue for the SPEC and the session, none blocking.**
+- **R1.** The rule's message names "an object def" from where it fires. A
+  linked runtime routine taking a `fin` label or a `$` spelling would be named
+  the same way; a grep of every `ti-fn "…"` under `lib/lowering/` finds none
+  today. The SPEC states that limit or classifies the colliding definition.
+- **R2.** The toolchain prior art, GNU `as` and `ld` refusing a symbol defined
+  twice, stays unpinned and owed to a `research` run, as *Needed and unrostered*
+  states.
+- **R3.** §2's "at HEAD `73139603`" was not checked against history. The
+  spans were re-opened in the working tree instead, and each holds.
+- **R4.** The four repoints, the row's `:361` to `:391` and `:369` to `:399`,
+  PRB-131's `:369` to `:399`, requirement 5's `:304-305` to `:392`, are the
+  session's to carry; this run edits neither file.
