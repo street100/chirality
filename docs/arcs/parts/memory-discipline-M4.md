@@ -5,7 +5,7 @@ title: alloc-dps, the emit buffer
 kind: law
 origin: new
 req: 1
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -433,7 +433,7 @@ n and needs a read-into crossing on the port, which no row holds and this row do
 ### 9.3 The delta
 
 Nothing in the tree builds bytes at a known length. `Bbuf`, `bbuf-put`, `bbuf-used` and `seal-bytes`
-are `E259`'s, at SPEC `audited` and unbuilt (`docs/elements/specs/E259-region-indexed-buffer-SPEC.md:6`).
+are `E259`'s, at SPEC `audited` and unbuilt (`docs/elements/specs/E259-region-indexed-buffer-SPEC.md:6`). ⚑ *`E259` reads `built` at `docs/elements/ledger.md:512` since; `Bbuf` at an `I64` cursor builds bytes at a known length, and the delta is §10.1's typed surface over it, DESIGN audit §11.*
 `Bbuf` has no bulk write (§2, `:40`). The delta is the builder over `E259`'s operations and the six
 rewrites, emit's and five accumulators', with the four `read-fd-go` copies routed to the stream form.
 Where those readers live once is `binary-split/B1`'s (§2, `:137`), and this row does not move them.
@@ -503,7 +503,7 @@ sites are `List Asm` appends, and this builder reaches neither.
 
 The SPEC waits on `E259`'s promotion. Step 0 checks, and stops with nothing written on any miss:
 
-1. `docs/elements/ledger.md` reads `E259` `built`, and its Phase 61 is green, rows R-bytes and K ⚑ **2026-11-07, MD-14: `E259` step 1 is promoted at `4171db0c` and `docs/elements/ledger.md:512` still reads `design`, so this check reads the commit and Phase 61 and the ledger cell is owed.**
+1. `docs/elements/ledger.md` reads `E259` `built`, and its Phase 61 is green, rows R-bytes and K ⚑ **2026-11-07, MD-14: `E259` step 1 is promoted at `4171db0c` and `docs/elements/ledger.md:512` still reads `design`, so this check reads the commit and Phase 61 and the ledger cell is owed.** ⚑ *It reads `built` at `1b151640`, §11.*
    included (SPEC `:340`, `:343`).
 2. `lib/memory/buf.chiral` declares `bbuf-new`, `bbuf-put`, `bbuf-used` and `seal-bytes` at SPEC
    `:137-148`'s types, read by a single `check` of a scratch root.
@@ -523,7 +523,7 @@ result size at the call. §8's queries over `records/findings.md` found no row o
 assembler sizes its output (`:394-397`). Owed, to one `research` run before this design's audit: how
 published assemblers size their output before writing it, and how published byte builders keep
 accumulation linear, a sized concatenation, a doubling buffer or a chunked builder. Nothing in this
-section rests on an unpinned source.
+section rests on an unpinned source. ⚑ *Paid 2026-11-07: `records/findings.md` FD-160 pins the assemblers, the run-time builders and the typed precedents, §10.9 and §11.*
 
 ## 10. The revisit against the ruling at `records/author-calls.md:751`: a total primitive
 
@@ -546,7 +546,7 @@ and answers a failed allocation as a value. §10.4 answers each class of the pos
 | sealed by `seal-bytes` over any `(Bbuf s n)`, a fresh `bbuf-new` included | sealed by `seal-bld` over a `Bdone s n`, which only `bld-done` at `c` reaching `n` and `bld-cut` at the cursor make |
 | the trim by `bbuf-used` at a length the caller supplies (`buf.chiral:64`) | `bld-cut`, whose sealed length is the cursor and nothing else |
 | allocation inside the block, ending the process on a full arena | `seal-bld` allocates before the block runs and answers `no-room` |
-| no security section | §10.4, the position's 15 classes |
+| no security section | §10.4, the position's 18 classes (15 until the bank's Shard 1 gained three, `docs/banks/attack-position.md:84-86`) |
 
 ### 10.2 What the kernel carries today, probed
 
@@ -598,8 +598,18 @@ name's type and refusing a constructor (`buf.chiral:26-30`). A kernel proof of i
 (extern bld-done (=> (row (st s)) (0 s Region) (0 n I64) (w c (refine I64 (>= n))) (1 b (Bld s n c)) (Bdone s n)))
 (extern bld-cut  (=> (row (st s)) (0 s Region) (0 n I64) (w c I64) (1 b (Bld s n c)) (Bdone s n)))
 (extern seal-bld (=> (row e) (w n (refine I64 (>= 0) (< 576460752303423488))) (0 e Row)
-                   (1 k (=> (row (st s) e) (0 s Region) (1 b (Bld s n 0)) (Bdone s n))) BuildR))
+                   (1 k (=> (row (st s) e) (0 s Region) (w m (refine I64 (>= 0) (< 576460752303423488)))
+                            (1 b (Bld s m 0)) (Bdone s m))) BuildR))
 ```
+
+⚑ **FIX, DESIGN audit §11: the block binds its own length `m`.** This read `(1 b (Bld s n 0))
+(Bdone s n)`, the caller's `n` substituted into the block's type. The kernel admits an effectful
+application at a `w` seat and compares type indices by syntax, so `(seal-bld (rd t) …)` with a block
+filling to `(rd t)` loads (probe t4) while the allocation and the fill each evaluate `rd` once. On
+`E259`'s `bbuf-new` the same route wrote 4,000 bytes into a 1-byte cell and overwrote a neighbouring
+`Bytes` (probe t7, exit 65). With `m` a binder the block's types name no caller term: the honest
+fill loads (t8) and the twice-evaluated fill is refused (t9). `seal-bld`'s lowering binds `m` to the
+value it allocated, so `m` is the cell's capacity by the same trust root as `b`.
 
 - **`bld-put`** lowers to `E259`'s byte store, `i-bput` (`lib/lowering/upper/lower.chiral:253`), by
   name in `mk-slot-put`. **`bld-cut`** stores the cursor into the length word, `bbuf-used`'s arm
@@ -607,7 +617,10 @@ name's type and refusing a constructor (`buf.chiral:26-30`). A kernel proof of i
   (`lib/lowering/upper/seal-erase.chiral:12-13`): it allocates `n` bytes through a fallible byte-cell
   allocation, answers `no-room n` before the block runs when the arena cannot commit them, and
   otherwise places the block with `b` bound to the fresh cell and retypes the result word as `Bytes`
-  inside `built`.
+  inside `built`. ⚑ *Audit §11:* the arm binds two run-time values, `m` to the allocated length and
+  `b` to the cell, by `let`, where `E258`'s and `E259`'s arms substitute closed terms
+  (`seal-erase.chiral:8-10`); and the arena cursor moves only after the commit succeeds, so after a
+  `no-room` the next allocation lands where it would have and reads zero, a gate row.
 - **The library over it.** `bytes-concat`, a chunk list summed under a declared ceiling, each add
   guarded after it (P6b; both summands under 2^59, so the add cannot wrap), then one `seal-bld` at
   the sum, each chunk copied byte by byte; it answers `over` past the ceiling. The stream form of
@@ -615,21 +628,47 @@ name's type and refusing a constructor (`buf.chiral:26-30`). A kernel proof of i
   loop over the plan `place` sized (§9.2's first row), one byte per step, each step's value a
   literal, a chunk byte or a displacement byte. A JSON string and a source literal decode after the
   extent walk has found every error (§9.2), and `bld-cut` seals at the cursor. `cx-blocks` fills at
-  `(blen msg)` and finishes with `bld-done`.
+  `(blen msg)` and finishes with `bld-done`. ⚑ *Audit §11: one byte per step is forced by the
+  kernel.* A second put in the same step needs `(+ c 1) < n`, and the kernel teaches neither a
+  guard on `(<i (+ c 1) n)` (probe x4: narrowing reads a bare variable alone) nor a let-bound cursor
+  `d` for `(+ c 1)` (x5: `type mismatch`), and no data field may name an earlier one (x1:
+  `data-group: unknown name c`), so no helper returns a handle beside its new cursor. A multi-byte
+  unit, `utf8`'s two to four bytes, a displacement's four, an escape's one after two consumed, is
+  carried in the loop's state and written one byte per recursion, or handed to a continuation that
+  takes the cursor as a binder (x3 loads). A continuation is a closure, so the SPEC weighs it
+  against the `n + 8` allocation of §9.4 row A. The JSON decoder refuses a `\u` escape whose four
+  bytes are not all hex digits: `PRB-145` (`records/lenses/problems.md`) is this row's, and a floor
+  guard on the code point is not enough, since `"\u1Z00"` sums to 3,840 and decodes to the same
+  three bytes as `"\u0F00"` today (probe j1).
 - **Two declarations narrow with it.** `bget` (`lib/prelude/prelude.chiral:97`) returns
   `(refine I64 (>= 0) (< 256))`, which its lowering already makes true: the read is a zero-extending
   byte load (`x-movzx-byte`, `lib/lowering/x64/mach.chiral:631`). `bbuf-put` (`buf.chiral:60`) takes its
   value at the same range, and `load-extern-buf`'s pinned type with it, so no byte route in the tree
   masks silently. Both are `RESOLVED` by the ruling's *"everything the builder can hold without
-  crypto is held now"*, with the author's veto.
+  crypto is held now"*, with the author's veto. ⚑ *Audit §11:* the narrowing is not two lines.
+  Under the first-arm rule (`docs/arcs/parts/checker-core-CK36.md`, Q5) a let-bound `case` whose
+  first arm is a narrowed `bget` and whose second is `-1` is refused (probe n1), and so is
+  `(cons (bget b 0) (cons -1 nil))` (n4); a `case` checked against `I64` directly still loads (n2).
+  The SPEC counts the refusals over every root before the step that narrows. The narrowing reaches
+  the result alone: `bget`'s index stays unrefined (`docs/definitions/bug-classes.md:54`,
+  `diagnostics/L7`, `enforcement/N22`), and a refinement operand must be a constant or a bare
+  variable (probe r1), so `(< (blen b))` cannot be written. Every byte the builder copies in is read
+  through it, §10.4's second row.
 - **A computed byte** is written with its mask in the source, `(band v 255)`, which needs one
   transfer function, §10.5 K-a. `Bits 8` replaces the range once `crypto-primitives/K66` (`E245`)
-  lands, and the mask with it.
+  lands, and the mask with it. ⚑ *Audit §11:* K-a is `checker-core/CK36`, designed as four rules,
+  `band`, `bor`, `bxor` and `shr` at a literal (`docs/arcs/parts/checker-core-CK36.md`), so `utf8` is
+  written with `bor`, `shr` and `band` and needs no outer mask that would hide a negative code point.
+  `esc-char` in both decoders and ChaCha's `cc-at` are `case` bodies returning a byte, which no
+  transfer rule reaches; they wait on `checker-core/CK39`, a refined want pushed into `case` arms and
+  `let` bodies (CK36's Q2, Q3).
 
 Where a size pass and the fill disagree, the type holds both directions: a fill running long cannot
 write past `n` (`bld-put` at `(< n)`), and a fill running short cannot reach `bld-done`. Emit, whose
 size comes from `place` and whose bytes come from a second walk, ends a short walk with `bld-cut`
-and compares `blen` against the size, answering an error value on a difference.
+and compares `blen` against the size, answering an error value on a difference. ⚑ *Audit §11:* a
+long walk meets `(<i c n)` false with plan left, and that arm answers the same error; it never
+reaches `bld-done`, which would seal a truncated image with every type satisfied.
 
 ### 10.4 The position sweep: Shard 1, answered
 
@@ -638,37 +677,46 @@ Where this table departs from the bank's "held by, in E84" cell, the last column
 
 | class | CWE | today on `Bbuf` | held by, in `E84` | against the bank |
 |---|---|---|---|---|
-| size computed by wrapping arithmetic, then allocated | 680, 190, 131 | a length is a refinement under 2^59 at the call (`buf.chiral:59`); a sum before it is unchecked, and `I64` overflow wraps (`docs/definitions/bug-classes.md:86`) | **type**, by one index: the allocation and every write read the same `n` (P3d), so a wrong `n` gives a wrong length and never a write past the cell, which is `str::repeat`'s route (FD-159 §1). The sum is guarded after each add, exact because each summand is under 2^59 (P6b), and proven once `E41`'s linear sum lands (P6a refused today). A product's wrap is `enforcement/N31`'s | changed: the bank's "sum proven" is the second step; the first holds today by the single index |
-| write or read past either end, off by one | 787, 125, 786, 193 | per access by `(refine I64 (>= 0) (< n))` (`buf.chiral:17-18`) | **type**, kept. The cursor write loads (P0, P1b, P3d), the form of `buf.chiral:79-88`. §8's G6 refused a literal index under a guard on it, since narrowing skips a constant (`kernel.chiral:1703`) and a constant never meets a symbolic bound (`lib/typing/refine.chiral:125-133`); the builder writes at a variable cursor alone | changed: no kernel fix is first; G6's refusal does not reach the cursor |
+| size computed by wrapping arithmetic, then allocated | 680, 190, 131 | a length is a refinement under 2^59 at the call (`buf.chiral:59`); a sum before it is unchecked, and `I64` overflow wraps (`docs/definitions/bug-classes.md:86`) | **type**, by one index: the allocation and every write read the same `n` (P3d), so a wrong `n` gives a wrong length and never a write past the cell, which is `str::repeat`'s route (FD-159 §1). The sum is guarded after each add, exact because each summand is under 2^59 (P6b), and proven once `E41`'s linear sum lands (P6a refused today). A product's wrap is `enforcement/N31`'s ⚑ *Audit §11:* the single index held only while the block's `n` is the value allocated. A caller's effectful length substituted into the block's type was evaluated again by the fill (t4 loads; t7 overflows `E259`'s `Bbuf` the same way, exit 65); the block now binds `m` (t8, t9). The guard after each add is exact at run time: 2^58 plus 2^63 - 1 wraps negative and answers `over`, 2^58 plus 2^58 answers `over`, 5 plus 7 is 12 (probe q1), and a sum guarded below 2^59 alone is refused by `seal-bld`'s floor (q2). | changed: the bank's "sum proven" is the second step; the first holds today by the single index |
+| write or read past either end, off by one | 787, 125, 786, 193 | per access by `(refine I64 (>= 0) (< n))` (`buf.chiral:17-18`) | **type**, kept. The cursor write loads (P0, P1b, P3d), the form of `buf.chiral:79-88`. §8's G6 refused a literal index under a guard on it, since narrowing skips a constant (`kernel.chiral:1703`) and a constant never meets a symbolic bound (`lib/typing/refine.chiral:125-133`); the builder writes at a variable cursor alone ⚑ *Audit §11:* the write half holds: a put at `n` (s2e), under `(<=i c n)` (s2f), at a cursor shifted by two (s2b) or by `(- (+ c 2) 1)` (s2c), a shadowed length (s1) or cursor (s2), a cursor named in `the` (s3) or forged at `bld-cut` (s6) are each refused. Two routes stay open outside the builder's names: a handle's index forged through a retyped extern the compiler lowers to an identity, `be-base` re-declared over `Bbuf`, wrote at index 100 of a 4-byte cell and read it back (probe forge1, exit 236), a **limit** until `enforcement/N70` (`E262`) builds, whose table `E84`'s names join; and the read half, since every byte copied in comes through `bget`, whose index is unrefined (`docs/definitions/bug-classes.md:54`), owned by `diagnostics/L7` and `enforcement/N22`. | changed: no kernel fix is first; G6's refusal does not reach the cursor |
 | a length taken from input and trusted | 130, 126 | `bbuf-used` seals at whatever cursor it is handed, under `n` (`buf.chiral:64`) | **type**: the sealed length is the cursor, `n` at `bld-done` and `c` at `bld-cut`, never a supplied number | held, sharper |
-| a byte nobody wrote | 908 | the fill byte; a forgotten byte reads as the fill | **type and construction**: `Bdone` is made only by `bld-done` at `c >= n` and `bld-cut` at `c`; `Bld` is linear (P3b) and constructorless; every byte below the sealed length was written once by `bld-put`. `seal-bytes` over a raw `bbuf-new` stays `E259`'s, outside the builder | held as proposed, with no kernel rule (§10.2) |
+| a byte nobody wrote | 908 | the fill byte; a forgotten byte reads as the fill | **type and construction**: `Bdone` is made only by `bld-done` at `c >= n` and `bld-cut` at `c`; `Bld` is linear (P3b) and constructorless; every byte below the sealed length was written once by `bld-put`. `seal-bytes` over a raw `bbuf-new` stays `E259`'s, outside the builder ⚑ *Audit §11:* linearity holds against `checker-core/CK20`'s three routes, because every `Bld` flows from the block's `1` binder and no extern mints one from nothing: a type variable at ω (d1), a partial application bound at ω (d2, d5), a returned closure (d3), a call result at an ω seat (d6 to d9) are each refused. | held as proposed, with no kernel rule (§10.2) |
 | a value truncated or sign-extended into a byte | 197, 194, 195, 191 | `bbuf-put` masks an `I64` to the slot (`buf.chiral:7`, `:60`); the store writes `dl` (`x64/mach.chiral:713-719`) | **type**: `bld-put` and `bbuf-put` at `(refine I64 (>= 0) (< 256))` (P3g, P3g2); `bget` narrowed (P5b); a computed byte masked in the source once K-a lands (P5c refused today); `Bits 8` after `E245` | held; adds the `bget` narrowing and K-a, both found by probe |
 | the handle used after the seal, or sealed twice | 416, 415 | every operation names `(st s)` and the seal consumes the region (`buf.chiral:11-14`) | **type**, kept, and `Bld` linear besides | kept |
-| the sealed bytes read at another type | 843 | the seal retypes with no copy (`seal-erase.chiral:12-13`) | **type** for the retype's one route: `Bld` and `Bdone` join `load-extern-buf`'s pinned names, a lying declaration and a constructor refused; **`RE1`** for a mark of the type a value was made at | kept |
+| the sealed bytes read at another type | 843 | the seal retypes with no copy (`seal-erase.chiral:12-13`) | **type** for the retype's one route: `Bld` and `Bdone` join `load-extern-buf`'s pinned names, a lying declaration and a constructor refused; **`RE1`** for a mark of the type a value was made at ⚑ *Audit §11:* a lying declaration of another compiler-known name is `E262`'s route, the second row's forge. | kept |
 | unbounded growth, quadratic building | 407, 789, 1325 | the five `bcat` sites quadratic (§2, §8) | **type**: one sized fill; `bytes-concat`'s running sum under a declared ceiling, as `MAX-BODY` reads it (`lib/protocol/http.chiral:406`) | kept |
 | a failed allocation | 789 | a commit past the 64 GiB reserve (`lib/lowering/compile-emit.chiral:50`) or a refused `mprotect` ends the process through `nb-arena-fail` (`lib/lowering/tal/sys.chiral:136-153`), while a length may name up to 2^59 | **construction**: `seal-bld` allocates before the block and answers `no-room`; gate row and mutant. **Limit**: every other allocation in a program still ends it, and an overcommitted page faulting under memory pressure is the kernel's OOM killer, below the language | changed: construction at the seal, and the general case named a limit with no owner |
 | secret bytes left in released memory, or the clear deleted | 226, 244, 14 | nothing frees (`buf.chiral:15`); a fresh cell comes from pages no cell reused (`x64/mach.chiral:649-653`), so no later owner reads an earlier one's bytes | **gate, through `E82`**: the release is `E82`'s scope reset, which zeroes every byte the block allocated with `rep stosq` (`docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md:22-30`, `:326`), a prim whose result the next step reads so no pass drops it (`:126`), with mutant MF0 (`:511`). It zeroes without a label. `E84` keeps one buffer and no copy beyond the stream's chunks. **Limit** until `E82` builds. An eager wipe inside a live scope is the secrecy label's (`crypto-primitives/K68`, waiting on GS2) and the wipe's (`custody-executes/CU4`, `E40`) | changed: the clear is `E82`'s reset and takes no label; `M10` is the fresh-cell contract (`E255`), and the bank's "under a secrecy label (`M10`)" conflated the two |
 | the output's length or a write's timing reveals a secret | 203, 208 | no write branches on its value | **construction**: `bld-put` lowers to three loads and one byte store, `x-bpt` (`x64/mach.chiral:713-719`), the address from the public cursor; a gate row reads the listing for no conditional jump in the put, with a mutant that routes the put through a branch. The length channel is the caller's, owed to `crypto-primitives/K49` | kept, with the gate named |
 | a speculated write or read past the check | 1342 | no barrier under `lib/lowering` | **limit** until `records/author-calls.md:656` is ruled; the loop guard `(<i c n)` is the one check a speculated store passes | kept |
-| a stream's length read twice | 367 | the stream form reads each chunk once | **construction**: `bytes-concat`'s total is the sum of chunks it holds | kept |
+| a stream's length read twice | 367 | the stream form reads each chunk once | **construction**: `bytes-concat`'s total is the sum of chunks it holds ⚑ *Audit §11:* the same class reached the primitive through its own length, row 1's effectful `n`, closed by the block-bound `m`; `E259`'s `(w n …)` operations keep the route, an owed `checker-core` row, §10.5 K-g. | kept |
 | a NUL or a multi-byte unit split at a crossing | 170, 158, 135, 176 | `Bytes` is length-prefixed | **construction** inside the tree; the crossing's row where bytes leave as a C string. Whether the JSON decoder's UTF-8 is well formed is the parser's, Shard 4, unswept | kept |
 | a builder appended into itself while it grows | none pinned | no bulk append exists | **construction**: `Bld` has no read, and a `Bytes` exists only after its builder is consumed by the seal, so no builder is ever a source of its own append, a bulk append included | changed: holds with a bulk append too |
+| a size pass and a fill that disagree, as emit's `place` and its second walk could | none pinned | two walks, no check between them | **type**: the allocation and every write read one length, `m`; a long walk's `(<i c n)` false arm and a short walk's `bld-cut` each answer emit's error, §10.3 | kept, with the long walk's arm named |
+| a linear handle dropped through a `(_ …)` case arm | 404 | loads on the stand-in (P3k, re-run as k1b) | **type**, owned by `checker-core/CK32` (`E269`). Until it builds the drop is harmless here: a dropped `Bld` leaves no route to a `Bdone`, so the block cannot finish and nothing is sealed | kept |
+| a failed allocation anywhere else ends the process | 789 | every allocation past the reserve ends it: `bbuf-new` at 2^40 - 1 and at 2^59 - 1 exits 1 (probes big40, big59) | **construction** at `seal-bld`; every other allocation, the block's own included, `errors-as-values/EV19`; the kernel's out-of-memory killer a **limit** | kept |
+| a site meant to fill exactly `n` sealed short through `bld-cut` | none pinned | n-a | **gate**: `bld-cut` is callable at any cursor, so the type refuses a short `bld-done` (s2d) and not a short cut. Emit compares `blen` with `place`'s length; `chacha-xor` and the stream form are judged by byte-identical output | new, found by this audit |
 
 **Classes the sweep found that the bank lacks.** A size pass and a fill disagreeing (CWE-130's
 neighbour, emit's `place` against its second walk), held as §10.3 states. A linear handle dropped
 through a wildcard arm (P3k), harmless here since a dropped `Bld` never seals, and a route the
 register's row at `docs/definitions/bug-classes.md:75` does not name. A failed allocation outside
 the builder ending the process, which the register's `:74` names for cost and not for failure.
+⚑ *Audit §11: the bank holds these three since, `docs/banks/attack-position.md:84-86`, and they are
+the table's rows 16 to 18. The audit found two more, row 19 above and the length read twice by an
+effectful term (row 1), neither in the bank.*
 
 ### 10.5 Kernel gaps, and their owners
 
 | # | rule missing | measured | owner | blocks `E84` |
 |---|---|---|---|---|
-| K-a | `(band e k)` at a literal `k >= 0` inferred at `(refine I64 (>= 0) (<= k))`, the first transfer function over the refinement domain | P5c | none: `records/lenses/gaps.md` GAP-23, owner none. A `checker-core` row is owed, by the splitting law a kernel rule of its own | yes, for the computed bytes: emit's displacement and header bytes, the decoders' UTF-8, `cx-blocks`'s xor. Literal bytes and bytes copied from `Bytes` do not wait |
+| K-a | `(band e k)` at a literal `k >= 0` inferred at `(refine I64 (>= 0) (<= k))`, the first transfer function over the refinement domain | P5c | none: `records/lenses/gaps.md` GAP-23, owner none. A `checker-core` row is owed, by the splitting law a kernel rule of its own ⚑ *Audit §11: `checker-core/CK36`, designed, unminted, widened to `band`, `bor`, `bxor` and `shr` (`docs/arcs/checker-core-arc.md:654`); it owns GAP-23's bitwise part.* | yes, for the computed bytes: emit's displacement and header bytes, the decoders' UTF-8, `cx-blocks`'s xor. Literal bytes and bytes copied from `Bytes` do not wait ⚑ *Audit §11: `esc-char` and `cc-at` wait on K-f besides; CK36 alone does not unblock them.* |
 | K-b | the linear sum: `c < n` entails `c + 1 <= n`, and two lengths under a bound sum under the ceiling | P1, P6a | `E41`, `substrate-floor/SU16`, whose blocking condition is the region-class owner call (`docs/arcs/substrate-floor-arc.md:201`) | no. It retires the guard after each add and admits a typed multi-byte put at `(<= (+ c k) n)`, so a displacement goes in one step |
-| K-c | closed arithmetic in a type index normalized, `(+ 0 1)` to `1` | P3c, P3a | none; a `checker-core` row is owed | no: the builder's index is a variable, and a header is written by the loop from a header `Bytes` |
-| K-d | a guard under `and` narrows nothing: `narrow-branch` reads one comparison at the scrutinee's head (`kernel.chiral:1709-1720`), and `lib/typing/refine.chiral:137-138` calls the unwinder a follow-on | P7, §8 G5 | unrostered | no: nested guards narrow |
+| K-c | closed arithmetic in a type index normalized, `(+ 0 1)` to `1` | P3c, P3a | none; a `checker-core` row is owed ⚑ *Audit §11: `checker-core/CK37`, open (`docs/arcs/checker-core-arc.md:655`).* | no: the builder's index is a variable, and a header is written by the loop from a header `Bytes` |
+| K-d | a guard under `and` narrows nothing: `narrow-branch` reads one comparison at the scrutinee's head (`kernel.chiral:1709-1720`), and `lib/typing/refine.chiral:137-138` calls the unwinder a follow-on | P7, §8 G5 | unrostered ⚑ *Audit §11: `checker-core/CK38`, open (`docs/arcs/checker-core-arc.md:656`).* | no: nested guards narrow |
 | K-e | `conv` does not read the context's refinements | P2 | none owed: the finish takes the cursor at a refinement (P2f, P3d) and asks no conversion | no |
+| K-f | a refined want pushed into a `case`'s arms and a `let`'s body, so a function whose body is a `cond` can be declared to return a byte | CK36's Q2, Q3; this audit's n1 and n4 are the same first-arm rule at a narrowed `bget` | `checker-core/CK39`, open (`docs/arcs/checker-core-arc.md:657`) | yes, for `esc-char` in both decoders and `cc-at` feeding ChaCha's `bxor` |
+| K-g | an argument at a dependent `w` seat substituted into a type only when it is pure: today an effectful application is checked at the ambient row (`seat-at`, `lib/typing/kernel.chiral:601`) and its text enters the codomain, where `conv` compares it by syntax | t4 loads on the stand-in; t7 on `E259`'s `bbuf-new` writes 4,000 bytes into a 1-byte cell, exit 65 | none: an owed `checker-core` row, by the splitting law a kernel rule of its own | no: `seal-bld`'s block binds `m` (§10.3, t8, t9). It reaches `E259`'s four `(w n …)` operations and every dependent `w` binder in the tree |
 
 ### 10.6 The questions the ruling settles or opens
 
@@ -678,9 +726,13 @@ the builder ending the process, which the register's `:74` names for cost and no
 | 14 | the cursor in the type, proven per loop | RESOLVED: the index advances by syntax and the finish asks `c >= n` | §10.2. The per-loop proof of `c <= n` is K-b, `E41`, and adds nothing the pinned declarations lack |
 | 15 | a failed allocation | RESOLVED: `seal-bld` allocates first and answers `no-room` | errors as values (`docs/arcs/errors-as-values-arc.md`); the fallible commit is `nb-arena-commit`'s two failure arms (`sys.chiral:136-153`) returning their code to the seal instead of to `nb-arena-fail` |
 | 16 | the byte's range before `Bits 8` | RESOLVED: `(refine I64 (>= 0) (< 256))` at both puts, `bget` narrowed, a computed byte masked in the source under K-a | P3g, P5a to P5c; `E245` replaces it |
-| 17 | the band transfer rule's home | owed row, carried out of this run | GAP-23 has no owner and no `checker-core` row holds a transfer function; opening one is the arc owner's. `E84`'s SPEC step 0 reads it built |
+| 17 | the band transfer rule's home | owed row, carried out of this run | GAP-23 has no owner and no `checker-core` row holds a transfer function; opening one is the arc owner's. `E84`'s SPEC step 0 reads it built ⚑ *Audit §11: the row exists, `checker-core/CK36`, designed. Disposition now DEFERRED(`checker-core/CK36`).* |
 | 18 | secret remanence | DEFERRED(`E82`) for the clear; DEFERRED(`crypto-primitives/K68`) for a label-driven wipe | §10.4's row. A limit until `E82` builds |
 | 19 | speculation past the loop guard | DEFERRED, `records/author-calls.md:656` | unreviewed there; the builder adds no other check |
+| 20 | where the block's length comes from | RESOLVED, audit §11: the block binds `m`, the value `seal-bld` allocated | the ruling at `records/author-calls.md:751`, *"secure as shit"*; probes t4 and t7 measure the caller's term evaluated twice, t8 and t9 the binder closing it. §10.5 K-g owns the kernel route |
+| 21 | `esc-char` and `cc-at` at the byte range | DEFERRED(`checker-core/CK39`) | `docs/arcs/checker-core-arc.md:657`; §10.5 K-f |
+| 22 | `PRB-145`, a non-hex `\u` escape decoded to a byte | RESOLVED, audit §11: refused per digit, at `hex-val`'s `-1` on any of the four; a floor on the sum misses one | `records/lenses/problems.md` PRB-145 names this row its owner; probe j1, `"\u1Z00"` decoding as `"\u0F00"`, shows a floor guard misses a non-negative sum |
+| 23 | a handle's index forged through a retyped compiler-known extern | DEFERRED(`E262`, `enforcement/N70`) | probe forge1 on `E259`'s `Bbuf`; `E262` pins every name the compiler lowers by spelling (`docs/elements/ledger.md:515`), and `E84`'s four names join its table |
 
 No question here is the author's: 13, 15 and 16 are derived from the ruling's own words, with the
 author's veto on each, and the rest have owners or are owed rows.
@@ -691,10 +743,10 @@ author's veto on each, and the rest have owners or are owed rows.
   `bbuf-put`, `bytes-concat` and the six site rewrites constrain each other through one operation set
   and one gate, so one element covers them.
 - **Band:** `E81-E85`, advisory, unchanged.
-- **Catalog row,** `docs/elements/catalog.md:334` rewritten in place, number kept:
-  `| E84 | **Sized byte builder (formerly alloc-dps).** A total primitive: a linear builder Bld s n c with the cursor in its type, each byte at (refine I64 (>= 0) (< 256)) written once at the cursor, finished only at c reaching n (bld-done) or sealed at the cursor (bld-cut), frozen through seal-bld with no copy; seal-bld allocates before its block and answers no-room. bytes-concat sums a chunk list under a declared ceiling, each add guarded. Serves emit's image from place's length (asm-reloc.chiral:50-61), a JSON string and a source literal at their extent, chacha-xor at its message length, read-fd-go, its copies and recv-all through bytes-concat. bget and bbuf-put narrowed to the byte range, so no byte route masks silently. The position's 15 classes answered, memory-discipline/M4 §10.4. ⚑ Rescoped 2026-11-07, memory-discipline/M4 §9 and §10, on author-calls:751 | bcat accumulators at json.chiral:194-242, sexp.chiral:191-209, chacha.chiral:168-197, http.chiral:400-410, compile-all.chiral:72-79 and four copies; asm-reloc materialize and assemble-elf; needs E259, and the band transfer rule's checker-core row for computed bytes | a length-indexed builder with a linear cursor; a sized concatenation copying once; verified serializers safe by construction (FD-67, LSCEVERPARSE:17-18) and the length on the value (FD-26); research owed on published typed builders | SH |`
-- **Ledger row,** `docs/elements/ledger.md:175` rewritten in place:
-  `| E84 | sized-bytes | design | The sized byte builder: Bld s n c linear with the cursor in its type, bld-put at a byte, bld-done, bld-cut, seal-bld allocating first, bytes-concat, bget and bbuf-put narrowed to the byte range; emit's image and the bcat accumulators in json, sexp, chacha, http and read-fd-go rewritten onto it. Check: every root under prog/ compiling to the sha256 the base compiler gives; emit at or under 70 B per ELF byte on the self-compile; json-parse, a source literal, chacha-xor and read-fd-all each at most 2.1x allocation per doubling over 4,000 to 16,000 B, outputs byte-identical, malformed JSON and literals refused at today's index with today's message, chacha-xor's refusal empty as today; refusals: a put at the cursor n, a second put at one cursor, a finish short of n, a block returning a fresh Bbuf to seal-bld, the byte 256 at bld-put and at bbuf-put, an unmasked computed byte, a lying declaration of each new name, a constructor on Bld or Bdone; runs: bld-cut at 5 of 16 reading blen 5, seal-bld past the arena's reserve answering no-room with exit 0, bytes-concat past its ceiling answering over, a short emit walk answering its error; the put's listing one byte store with no conditional jump; mutants, each red: the guard after an add dropped, bld-cut lowered to its Unit, seal-bld's failure arm routed to nb-arena-fail, the put routed through a branch on its value, the cursor shifted by one, a bcat site restored; BUILD RULE C1 == C2 | memory-discipline/M4, E259 | SH |`
+- **Catalog row,** `docs/elements/catalog.md:334` rewritten in place, number kept (⚑ *the audit's text, §11: the block-bound length, PRB-145, 18 classes, CK36 and CK39, FD-160*):
+  `| E84 | **Sized byte builder (formerly alloc-dps).** A total primitive: a linear builder Bld s n c with the cursor in its type, each byte at (refine I64 (>= 0) (< 256)) written once at the cursor, finished only at c reaching n (bld-done) or sealed at the cursor (bld-cut), frozen through seal-bld with no copy; seal-bld allocates before its block, answers no-room, and hands the block the length it allocated as a binder, so no caller term is evaluated twice. bytes-concat sums a chunk list under a declared ceiling, each add guarded. Serves emit's image from place's length (asm-reloc.chiral:50-61), a JSON string and a source literal at their extent, chacha-xor at its message length, read-fd-go, its copies and recv-all through bytes-concat; the JSON decoder refuses a non-hex \u escape (PRB-145). bget and bbuf-put narrowed to the byte range, so no byte route masks silently. The position's 18 classes answered, memory-discipline/M4 §10.4. ⚑ Rescoped 2026-11-07, memory-discipline/M4 §9 to §11, on author-calls:751 | bcat accumulators at json.chiral:194-242, sexp.chiral:191-209, chacha.chiral:168-197, http.chiral:400-410, compile-all.chiral:72-79 and four copies; asm-reloc materialize and assemble-elf; needs E259, checker-core/CK36 for computed bytes and checker-core/CK39 for esc-char and cc-at | linear-base's alloc, a scoped fill frozen with no copy; ATS's array_v, a linear view initialized when its count reaches zero; Low*'s ghost length and fallible allocation; LowParse's room precondition and fallible writer; no published builder carries its cursor in a type (FD-160); verified serializers safe by construction (FD-67, LSCEVERPARSE:17-18) and the length on the value (FD-26) | SH |`
+- **Ledger row,** `docs/elements/ledger.md:175` rewritten in place (⚑ *the audit's text, §11*):
+  `| E84 | sized-bytes | design | The sized byte builder: Bld s n c linear with the cursor in its type, bld-put at a byte, bld-done, bld-cut, seal-bld allocating first and binding the block's length, bytes-concat, bget and bbuf-put narrowed to the byte range; emit's image and the bcat accumulators in json, sexp, chacha, http and read-fd-go rewritten onto it. Check: every root under prog/ compiling to the sha256 the base compiler gives; emit at or under 70 B per ELF byte on the self-compile; json-parse, a source literal, chacha-xor and read-fd-all each at most 2.1x allocation per doubling over 4,000 to 16,000 B, outputs byte-identical but for PRB-145, malformed JSON and literals refused at today's index with today's message, "\uZZZZ" and "\u1Z00" refused where today they decode, chacha-xor's refusal empty as today; refusals: a put at the cursor n, a second put at one cursor, a finish short of n, a cursor shifted or shadowed, a block filling to the caller's length term in place of its bound m, a block returning a fresh Bbuf to seal-bld, an inner block returning an outer Bdone, the byte 256 at bld-put and at bbuf-put, an unmasked computed byte, a lying declaration of each new name, a constructor on Bld or Bdone; runs: bld-cut at 5 of 16 reading blen 5, seal-bld past the arena's reserve answering no-room with exit 0 and the next allocation reading zero, bytes-concat past its ceiling and on a wrapping sum answering over, a short and a long emit walk each answering its error; the put's listing one byte store with no conditional jump; mutants, each red: the guard after an add dropped, bld-cut lowered to its Unit, seal-bld's failure arm routed to nb-arena-fail, the arena cursor published before the commit, the put routed through a branch on its value, the cursor shifted by one, a hex digit's -1 check dropped, a bcat site restored; BUILD RULE C1 == C2 | memory-discipline/M4, E259, checker-core/CK36, checker-core/CK39, E262 | SH |`
 - **Roster cell,** `docs/arcs/memory-discipline-arc.md:103`, its text column gains:
   `⚑ **2026-11-07, records/author-calls.md:751 and MD-14.** E84 is the sized byte builder, a total primitive: a linear builder with the cursor in its type, sealed only when the cursor reaches the declared length or at the cursor, a failed allocation answered as a value, every byte proven in range, and Shard 1 of docs/banks/attack-position.md answered class by class (docs/arcs/parts/memory-discipline-M4.md §10). It serves emit and the five bcat sites. Computed bytes wait on a checker-core row for the band transfer function (GAP-23).`
   The row name `alloc-dps` and group `discipline` stay question 12's, carried to the arc's owner.
@@ -705,22 +757,40 @@ author's veto on each, and the rest have owners or are owed rows.
   and `sys.chiral`, about 60; `bget` and `bbuf-put` narrowed, 2 lines plus the pinned type; the six
   site rewrites, about 260, §9.6's 230 plus emit's byte-per-step plan walker; the gate, about 300,
   §9.6's 180 plus §10.4's rows and four mutants. K-a is its own row, about 25 lines in `kernel.chiral`'s
-  inference. Compiler source is touched, so the build rule runs.
+  inference. Compiler source is touched, so the build rule runs. ⚑ *Audit §11:* add the rewrites
+  `bget`'s narrowing forces (probes n1, n4), uncounted until the SPEC counts them over every root,
+  the block's `m` binder in the arm, about 10, and the gate's new rows and two mutants, about 40.
+  K-a is `checker-core/CK36`, sized there at about 50.
 - **Writes owed outside this file, each for the arc's owner:** the roster cell above; the ledger cell
   of `E259` at `docs/elements/ledger.md:512`, reading `design` after its promotion at `4171db0c`; the
   `checker-core` row for K-a; the register rows of §10.4's last paragraph; and §9.6's list.
+  ⚑ *Audit §11, at `1b151640`:* the roster cell is written (`docs/arcs/memory-discipline-arc.md:103`),
+  `E259` reads `built` (`:512`), K-a is `checker-core/CK36` and the bank holds §10.4's last
+  paragraph (`docs/banks/attack-position.md:84-86`). Owed now: a `checker-core` row for K-g; PRB-145
+  widened to a non-negative sum, `"\u1Z00"`; Shard 1 and [[bug-classes]] gaining §10.4's row 19 and
+  the effectful length; `E84`'s four names and two carriers in `E262`'s table, `E262`'s owner's;
+  and §9.6's list.
 
 ### 10.8 The SPEC's step 0, restated
 
 The SPEC stops with nothing written on any miss:
 
 1. `E259`'s step 1 is promoted (`4171db0c`) and its Phase 61 green, rows R-bytes and K included.
+   ⚑ *Audit §11: `docs/elements/ledger.md:512` reads `built` at `1b151640`; the check reads the cell
+   and Phase 61.*
 2. The `checker-core` row for K-a is built: `(band (bget b i) 255)` checks at the byte range.
+   ⚑ *Audit §11: K-a is `checker-core/CK36`, and `checker-core/CK39` (K-f) is built beside it: CK36's
+   A1 to A6 admitted, and `esc-char` and `cc-at` declared to return `(refine I64 (>= 0) (< 256))`
+   check. Either missing, the SPEC stops.*
 3. P3d, P3b, P3e2, P3g and P5b rerun on that binary with the builder's real names, each as §10.2
-   reads it.
+   reads it. ⚑ *Audit §11: with t8 loading and t9, s1, s2, s2b, s2e, s9b, d1 and d6 refused, each as
+   §11 reads it, at the block-bound `seal-bld` of §10.3.*
 4. A compiled root fills a `Bld` at a runtime length, seals it, and passes `E204` with `buf-lib`
    linked (`docs/elements/specs/E259-region-indexed-buffer-SPEC.md:74`).
 5. `E82`'s state is read and recorded. It blocks nothing; the remanence row stays a limit until it builds.
+   ⚑ *Audit §11: `E262`'s state is read and recorded beside it. It blocks nothing; the forge through a
+   retyped compiler-known extern (§10.4, row 2) stays a limit until it builds, and the SPEC writes
+   `E84`'s rows into its table if `E262` builds first, or into `load-extern-buf` if not.*
 6. The `gate-check` baseline is saved at that commit, with §8's tables re-measured as the before.
 
 ### 10.9 Prior art
@@ -730,4 +800,140 @@ safe by construction (`LSCEVERPARSE:17-18`), and FD-26 pins the length kept on t
 `BorrowedBuf` and `typestate` over `records/findings.md` return 0. How published builders type their
 cursor, Rust's filled-and-initialized buffer and the F\* low-level buffers among the candidates,
 stays unpinned and is owed to the `research` run §9.8 already names. Nothing in this section rests on
-an unpinned source.
+an unpinned source. ⚑ *Paid 2026-11-07, `records/findings.md` FD-160:* assemblers size by a fixed
+point and check the fill by assertion alone (LLVM's MC layer, GNU `as`); run-time builders double or
+chunk (Go, Rust, Java, Haskell `bytestring`); the typed parts exist apart: ATS's `array_v`, a linear
+view indexed by its remaining count and initialized at zero, which is `bld-done` at `c >= n` counted
+the other way; Low*'s ghost length and its allocator answering null; LowParse's static room and its
+weak writer answering no room as a value; linear-base's `alloc`, a linear destination filled and
+frozen with no copy, its exact fill checked by `error`. No source read carries the cursor in a type
+and seals at the length; `bld-cut`'s truncating seal has run-time precedents only (Go's `String`,
+LowParse's returned position). FD-160's NOT SETTLED (ATS's `malloc_gc` on failure, `text-builder-linear`,
+Rust typestate builders, Pulse's LowParse) is not leaned on here.
+
+## 11. Design audit, 2026-11-07
+
+`pipeline-audit` at DESIGN level on §9 and §10, `HEAD` `1b151640`, every `lib/` file read at
+`HEAD`. **Verdict: PASS.** No blocking FLAG and no NEEDS-AUTHOR. One class answer broke under
+probe and is fixed here by a change to `seal-bld`'s type; two routes stay open with owners.
+
+**The flip.** `E84` was minted before the design stage, so `pack.py memory-discipline/M4 --mint`
+refuses the row, *"already minted as E84. A row mints once"* (`tools/pack/pack.py:1326`). §10.7
+rewrites both rows in place, as `memory-discipline/M2`'s packet did for `E82`
+(`docs/arcs/parts/memory-discipline-M2.md:262-264`). Its catalog row has the five cells of its
+table (`docs/elements/catalog.md:329`) and its ledger row the six of its own (`ledger.md:162`), each
+one code span with no inner backtick. Owed to the session: `catalog.md:334` and `ledger.md:175`
+written from §10.7, then `pack.py E84 --spec --start`, which takes the roster cell from `designed`
+to `specced` (`pack.py:374`).
+
+**Inputs folded in.** FD-160 pays §9.8's and §10.9's owed prior art. `checker-core/CK36` is §10.5's
+K-a, and `checker-core/CK39` is the new K-f that `esc-char` and `cc-at` wait on (§10.3, §10.6 rows 17
+and 21, §10.8 step 2). PRB-145 is this row's: §10.3, §10.6 row 22 and the ledger row carry its
+refusal, widened by probe j1.
+
+### 11.1 Method
+
+`git show HEAD:bin/chirality-bin`, sha256 `17a6769d…`, 1,757,560 B, the binary §10 probed, over a
+`git archive` of `bin`, `lib` and `prog` in the session scratchpad `e84a/`. Each probe ran alone
+under a watchdog that kills its process group past 600 MB resident, polled every 50 ms; no address
+limit was set. Type probes prepend §10.3's declarations as externs over a stand-in `porttype Bld`,
+so a probe that loads stops at lowering; run probes use `E259`'s built operations and compile and
+run.
+
+| # | probe | result |
+|---|---|---|
+| base | §10.3's loop, P3d's shape, under the stand-in | loads |
+| s1, s2 | the length shadowed by `let` inside the block; the cursor shadowed before `bld-cut` | `type mismatch`, both: the elaborated type counts its indices from the innermost binder (`loader.chiral:521-522`) |
+| s3, s6 | `bld-cut` at 99,999 over `(the (Bld s x 99999) b)`; over `b` at 0 | `type mismatch`, both |
+| s5, s7 | `fill` at a literal length; `bld-done` at `x` over `b` at 0 | `type mismatch`; `cannot prove refinement` |
+| s2b, s2c | the recursion at `(+ c 2)`; at `(- (+ c 2) 1)` | `type mismatch`, both |
+| s2d, s2e, s2f | `bld-done` on the `(<i c n)` true branch; a put at `(+ c 1)` then done; the loop guarded by `(<=i c n)` | `cannot prove refinement`, all three |
+| s8 | the block returning `(bbuf-new s x 0)` | `type mismatch` |
+| s9b, s9c | an inner `seal-bld` returning the outer `Bdone`; the control finishing outer then inner | `type mismatch`; loads |
+| k1b | a put's result dropped through `(_ unit)` | loads, P3k again |
+| d1 to d3, d5 | dup through a type variable at ω; a partial application at ω; a returned closure; a partial application of a wrapper def | `linear field fst`; `linear binder usage mismatch` for the rest |
+| d6 to d9 | `checker-core/CK20`'s call result at an ω seat, through `use2`, a region-aware `use2` and `drop` | `type mismatch` (d6), `linear binder usage mismatch` (d7 to d9). The three punch fixtures still load at `HEAD`; each mints from an extern with no linear input, and no extern mints a `Bld` |
+| v2 to v9b | the byte at `(+ 255 1)`, `(- 0 1)`, `(the … 300)`, a def at the byte range returning 256, a `case` of 255 and 256, a refined global of 300 | `cannot prove refinement`, all |
+| w15a to w15j | guards `(<i v 257)`, `(<=i v 256)`, `(<i v -1)`, `(=i v 300)`, `(<i 256 v)` false, and no floor | refused; `(<=i v 255)`, `(<i v 256)`, `(=i v 200)`, `(<i 255 v)` false, each under a floor, load. Bounds are exact |
+| n1 to n5 | `bget` declared at the byte range: a let-bound `case` of it and `-1`; the same `case` at `I64`; arithmetic on it; a list of it and `-1`; a rebinding `case` | n1 and n4 `cannot prove refinement`; n2, n3, n5 load |
+| r1 | `bget`'s index refined `(< (blen b))` | `refinement operand must be a constant or a bare variable` |
+| x1, x3, x4, x5 | a data type returning the cursor beside the handle; a continuation taking the cursor as a binder; two puts under `(<i (+ c 1) n)`; under a let-bound `d` | `data-group: unknown name c`; loads; `cannot prove refinement`; `type mismatch` |
+| q1, q2 | `bytes-concat`'s sum compiled and run over 2^58 + (2^63 - 1), 2^58 + 2^58, 5 + 7; the sum guarded below 2^59 alone | exit 92: `over`, `over`, 12; `cannot prove refinement` |
+| t4 | `(seal-bld (rd t) …)`, `rd` reading `heap-allocated`, the block filling to `(rd t)` | **loads** |
+| t5 to t7 | `E259`: `bbuf-new` at `(rd t)` inside `seal`, a loop to a second `(rd t)`, a `Bytes` allocated between | the cell is 16 B and the loop writes 4,000 bytes (t6, `16004000`); the neighbour's first byte reads 65, exit 65 (t7) |
+| t8, t9 | §10.3's `seal-bld` with the block binding `m`: filling to `m`; filling to `(rd t)` | loads; `type mismatch` |
+| t2, t3 | `seal-bytes` at `(rd t)`; `bbuf-new` at `(rd t)` under `seal-bytes 5` | `effectful application at a pure seat`; `type mismatch`. An erased seat is pure and refuses it; a `w` seat checks it at the ambient row |
+| forge1 | `be-base` re-declared `(Bbuf s 4) -> (Bbuf s 4096)`, a put at 100, read back | exit 236: the byte landed past the 4-byte cell |
+| big40, big59 | `bbuf-new` at 2^40 - 1 and 2^59 - 1 | exit 1 each, through `nb-arena-fail` |
+| j1 | `scan-string` on `"\u1Z00"`, `"ༀ"`, `"\uZZZZ"` | the first two decode to the same three bytes, `E0 BC 80`; the third to one byte |
+
+### 11.2 The charter
+
+1. **Citation truth.** Re-opened at `HEAD`: `lower.chiral:240`, `:253`; `seal-erase.chiral:8-13`;
+   `sys.chiral:133-158`, `nb-arena-commit` and its two `nb-arena-fail` arms; `x64/mach.chiral:631`,
+   `:649-655`, `:713-719`; `compile-emit.chiral:50`; `kernel.chiral:601`, `:767-771`, `:1703`,
+   `:1709-1720`; `refine.chiral:125-133`, `:137-138`; `buf.chiral:7`, `:11-18`, `:59-64`;
+   `prelude.chiral:97`; `json.chiral:140-242`; `http.chiral:406`; `bug-classes.md:54`, `:74`, `:75`,
+   `:86`; `E82`'s SPEC `:22-30`, `:126`, `:326`, `:511`; the bank's Shard 1 at `:60-86`;
+   `checker-core-arc.md:232`, `:654-657`; `errors-as-values-arc.md:329`; `ledger.md:512`, `:515`.
+   Each says what the design says. Stale: `E259` at `ledger.md:512` reads `built`, fixed at §9.3,
+   §9.7, §10.7 and §10.8 by annotation on the cited lines.
+2. **Phantom feature.** `E259`, now built, is a sized byte fill at an `I64` cursor with a masked
+   value and a trim at a supplied length. The builder's delta is §10.1's surface over it, which no
+   bank shard or built element holds. §9.3 annotated.
+3. **Shape honesty.** §9.4's five shapes are distinct. §10.3 is one shape, settled by the ruling.
+4. **Decision discipline.** Every RESOLVED cites the ruling or a measurement; every DEFERRED names a
+   roster row or a minted element; no NEEDS-AUTHOR remains. Row 17 moved from an owed row to
+   `checker-core/CK36`.
+5. **Mint packet.** `E81-E85` is the arc's band and `E84` is minted. The rows carry the audit's text;
+   the flip is the in-place write above.
+6. **Position sweep.** Shard 1's 18 classes each have an answer in §10.4; the table held 15 rows
+   with three in prose, now rows 16 to 18. One answer broke and one was half an answer, below.
+
+### 11.3 Class answers broken, and the FIXes
+
+- **Rows 1 and 2, the single index, broken.** §10.3's block was typed `(Bld s n 0)` with the
+  caller's `n`. An effectful length at `seal-bld`'s `w` seat entered the block's type as text and
+  was evaluated again by the fill (t4 loads). The same route on `E259` overwrote a neighbouring
+  `Bytes` (t7). **FIXed:** the block binds `m`, the value allocated (§10.3, t8, t9); §10.4 rows 1
+  and 13, §10.5 K-g, §10.6 row 20, the ledger row's refusal and §10.8 step 3 carry it.
+- **Row 2, the read half, unanswered.** The answer covered writes. Every byte the builder copies in
+  is read through `bget`, unrefined, and E84 cannot refine it (r1). **FIXed:** the row names
+  `diagnostics/L7` and `enforcement/N22`.
+- **Row 2, a forged index.** A compiler-known name re-declared over `Bbuf` forged its index (forge1).
+  **FIXed** as a limit owned by `E262`, §10.6 row 23, §10.8 step 5.
+- **The rest held**: shifted, shadowed and forged cursors, short finishes, a put at `n`, escapes
+  from the block, every byte-256 route reachable today, and `CK20`'s duplication routes are refused;
+  the drop of P3k reaches no seal; the sum guard is exact at run time.
+
+**Other FIXes.** §10.1's count, 15 to 18. §10.3: one byte per step forced (x1, x3 to x5); the
+long emit walk's arm; `bget`'s narrowing refusing two shapes (n1, n4); the arm binding `m` and `b`
+by `let` and moving the arena cursor only after the commit; `utf8` written bitwise under CK36,
+`esc-char` and `cc-at` under CK39; PRB-145 refused per digit (j1). §10.4: rows 16 to 19 and the
+audit's notes on rows 1, 2, 4, 7 and 13. §10.5: K-a's, K-c's and K-d's owners (CK36, CK37, CK38),
+K-f and K-g. §10.6 rows 20 to 23. §10.7's rows, size and owed writes. §10.8 steps 1, 2, 3 and 5.
+§9.8 and §10.9 paid by FD-160. Lines 1 to 527 keep their places; `records/memory-discipline.md:122`
+and `:140` cite into that range.
+
+### 11.4 Holes, each owed a row
+
+1. **K-g, an effectful argument at a dependent `w` seat substituted into a type.** `seat-at`
+   (`lib/typing/kernel.chiral:601`) checks a `w` argument at the ambient row, and its text enters
+   the codomain. On `E259`, built, a program with every refinement proven writes past its cell (t7,
+   exit 65). No row holds it; a `checker-core` row, and a register row beside
+   `docs/definitions/bug-classes.md:54`.
+2. **PRB-145 is wider than its text.** One non-hex digit whose weighted sum stays non-negative
+   decodes silently to another code point, `"\u1Z00"` as `U+0F00` (j1); CK36's floor guard misses it.
+3. **Shard 1 lacks two classes**: a site meant to fill exactly `n` sealed short at a cursor (§10.4
+   row 19, held by gate), and a length read twice through an effectful term (row 1's route), for the
+   bank and [[bug-classes]].
+4. **`bget`'s narrowing refuses shapes** (n1, n4) under CK36's Q5 rule; the count over every root is
+   the SPEC's, and the narrowing step's size waits on it.
+
+### 11.5 Residue for the SPEC, none blocking
+
+- **R1.** The SPEC writes the decoders' `utf8`, escapes and emit's displacements one byte per
+  recursion, or in continuations weighed against the `n + 8` claim (x3).
+- **R2.** `seal-bld`'s arm binds two run-time values; `sle-sub`'s cutoffs (`seal-erase.chiral:22-24`)
+  move with the two `let`s.
+- **R3.** `E262` and `E84` order: whichever builds second writes `E84`'s names into the other's check.

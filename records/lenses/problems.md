@@ -2032,7 +2032,7 @@
 - level:    element
 - about:    `lib/protocol/json.chiral`, `hex-val` at `:149`, `hex4` at `:178-182`, `u8` at `:26`
 - claim:    A decoder refuses malformed input or decodes it correctly.
-- measured: **2026-11-07**, compiled and run by the `checker-core/CK36` design, probe Q9 (`docs/arcs/parts/checker-core-CK36.md`): `scan-string` on `"\uZZZZ"` returns a one-byte string holding `0xEF` and no error. `hex-val` answers -1 for a non-hex digit, `hex4` sums four of them to -4369, and `u8` keeps the low byte. CWE-20 and CWE-1286 ([[banks/attack-position]] Shard 4); the truncation is CWE-197 (Shard 1).
+- measured: **2026-11-07**, compiled and run by the `checker-core/CK36` design, probe Q9 (`docs/arcs/parts/checker-core-CK36.md`): `scan-string` on `"\uZZZZ"` returns a one-byte string holding `0xEF` and no error. `hex-val` answers -1 for a non-hex digit, `hex4` sums four of them to -4369, and `u8` keeps the low byte. ⚑ *Wider, found by `M4`'s DESIGN audit (§11, probe j1): `"\u1Z00"` decodes silently to the same bytes as `"\u0F00"`, so a floor guard on the sum misses it; the refusal is per digit.* CWE-20 and CWE-1286 ([[banks/attack-position]] Shard 4); the truncation is CWE-197 (Shard 1).
 - evidence: `docs/arcs/parts/checker-core-CK36.md`, Q9; `lib/protocol/json.chiral:26`, `:149`, `:178-182`
 - checked:  2026-11-07
 - owner:    `memory-discipline/M4` (`E84`), whose rewrite of `scan-str-go` and its escapes (`lib/protocol/json.chiral:194-242`) carries a refusal row for it, with `CK36` refusing the unmasked byte at the type
@@ -2049,6 +2049,19 @@
 - evidence: `docs/arcs/parts/checker-core-CK39.md`, P15; `lib/typing/kernel.chiral:1103-1110`, `:1449-1455`
 - checked:  2026-11-07
 - owner:    `checker-core/CK40`, opened 2026-11-07. ⚑ *Widened by its design: any value naming the binder escapes, a Pi codomain and a data index too (`(Tag 1000)` accepted as `(Tag 3)`), at every quantity; facts are keyed by de Bruijn level and a level is never closed at scope exit.*
+- from:     none
+
+### PRB-147 an effectful argument at a dependent seat is copied into the result type, so a length read twice types as one and a built buffer is overrun
+
+- state:    OPEN
+- author:   unreviewed
+- level:    kernel
+- about:    `seat-at`, `lib/typing/kernel.chiral:601`; `conv`'s syntactic comparison of type indices
+- claim:    A program that passes every check stays inside its buffers.
+- measured: **2026-11-07**, found by the DESIGN audit of `memory-discipline/M4` (`docs/arcs/parts/memory-discipline-M4.md` §11, probes t4 to t7), on `bin/chirality-bin` `17a6769d…`: an effectful application at a dependent `w` seat is checked at the ambient row and its text enters the codomain, where `conv` compares it by syntax. On `E259`'s built `bbuf-new` at `(rd t)` inside `seal`, a loop to a second `(rd t)` types as the same length: the cell is 16 B, the loop writes 4,000 bytes, and a `Bytes` allocated between reads 65 in its first byte, exit 65. A live out-of-bounds write (CWE-787) in a promoted element, reachable by code that passes the checker.
+- evidence: `docs/arcs/parts/memory-discipline-M4.md` §11, t4 to t9, §10.5 K-g; `lib/typing/kernel.chiral:601`
+- checked:  2026-11-07
+- owner:    `checker-core/CK41`, opened 2026-11-07. `E84` closes its own route by binding the block's length (`m`, probes t8, t9); every other dependent `w` seat stays open until `CK41`
 - from:     none
 
 ### PRB-148 a dangling binder level past the end of the environment is read as the outermost binder

@@ -84,6 +84,8 @@ bytes written into a buffer and sealed into a `Bytes`. Researched inline,
 | a size pass and a fill that disagree, as emit's `place` and its second walk could | none pinned | | two walks, no check between them | type: the allocation and every write read one `n` (`memory-discipline/M4` §10) |
 | a linear handle dropped through a `(_ …)` case arm | 404 (`:349`) | | loads, probe P3k on a stand-in porttype | type, owned by `checker-core/CK32` (the wildcard-arm drop) |
 | a failed allocation anywhere else ends the process | 789 (`:641`) | | every allocation past the reserve traps | construction at `seal-bld`; elsewhere `errors-as-values/EV19`; the kernel's out-of-memory killer a limit |
+| a site that owes an exact length sealed short at a cursor | none pinned | | no builder exists | gate: a row per exact-length site (`memory-discipline/M4` §10.4 row 19) |
+| a length read twice through an effectful term that the types treat as one value | 367 (`:322`), 787 (`:639`) | | live on `E259`'s `bbuf-new`: 4,000 bytes into a 16 B cell (PRB-147) | type: the block binds its own length (`M4` §11); the kernel rule is `checker-core/CK41` |
 
 ### Shard 2: the formatter · **CONFORMS (construction)**
 
