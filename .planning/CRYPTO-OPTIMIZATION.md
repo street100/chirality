@@ -78,7 +78,7 @@ Columns: what the tree states; what it measured, with the figure, or
 |---|---|---|---|
 | one object, a representation per target | lane-oriented, bit-interleaved or bitsliced Keccak; three limb forms for GF(2^255 − 19); chosen by word width, vector lanes and a widening multiply (`.planning/CRYPTO-TRANSLATION.md:61-65`). `NumProfile` already selects (`:67-71`). Security belongs to the object and cost to the representation (`:54-57`) | unmeasured on this backend. `:439-442` puts Keccak-f[1600] at ~1.7x faster per byte than f[800] on a 32-bit target and names no measurement at that line | `crypto-primitives/K14`, the admission test (`docs/arcs/crypto-primitives-arc.md:215`) |
 | the differential as the check | two representations agree at every rung of the ladder, each check naming the mutant it convicts (`docs/arcs/crypto-primitives-arc.md:107-127`). *"The dangerous optimization becomes the checked one"* (`.planning/CRYPTO-TRANSLATION.md:511-512`) | the cost of rungs 1 and 4 is unmeasured (`docs/arcs/crypto-primitives-arc.md:128-134`) | `K15` (`:216`), `K16` (`:217`), `K38` (`:239`) |
-| 32-bit lanes inside a 64-bit word | ChaCha20 masks with `M32` on every operation (`lib/crypto/chacha.chiral:18-25`, `.planning/CRYPTO-MODEL.md:102-104`). `qround` is 28 operations, 12 on a machine with a rotate and a 32-bit lane (`docs/goals/emitted-speed.md:133-137`) | **M** a static 35 ops per byte, run at the time 110 to 120 would cost (`docs/arcs/emitted-speed-arc.md:561-563`) | `C32` and `B8`, unscheduled (`:294-295`); no row |
+| 32-bit lanes inside a 64-bit word | ChaCha20 masks with `M32` on every operation (`lib/crypto/chacha.chiral:18-25`, `.planning/CRYPTO-MODEL.md:102-104`). `qround` is 28 operations, 12 on a machine with a rotate and a 32-bit lane (`docs/goals/emitted-speed.md:133-137`) | **M** a static 35 ops per byte, run at the time 110 to 120 would cost (`docs/arcs/emitted-speed-arc.md:562-564`) | `C32` and `B8`, unscheduled (`:294-295`); no row |
 | limb width | Poly1305 runs five 26-bit limbs, every product under 2^53, no `mulhi` (`lib/crypto/poly1305.chiral:11-14`). The small-limb bet holds for X25519 and the lattice moduli (`.planning/CRYPTO-MODEL.md:498-501`) | unmeasured. The grep sweep found no Poly1305 throughput figure anywhere in the tree | `C11` (`.planning/CRYPTO-MODEL.md:517`) |
 | the permutation's size | a larger state repays itself: Keccak-f[1600] at ~31 ops per byte against Ascon-p at ~95 (`.planning/CRYPTO-MODEL.md:385-396`); the curve's knee sits at 1600 bits (`:282-283`) | **E**, and only the ratio is what the table supports (`:390-393`) | `C2`, closed against `T9` (`.planning/CRYPTO-TRANSLATION.md:137-141`) |
 
@@ -122,13 +122,13 @@ twice and has counted none of the levels on its own backend.
 
 | lever | the tree states | measured | to be real |
 |---|---|---|---|
-| rotate | the closed `Op` sum (`lib/prelude/prelude.chiral:36-39`) has no rotate, so ρ stays three operations (`.planning/CRYPTO-MODEL.md:225`). `X8` is designed as two 64-bit rotates; it buys ChaCha20 nothing, and its consumer is `K2`'s round, 25 ρ rotations plus 5 in θ (`docs/arcs/emitted-speed-arc.md:432-439`) | **E** two operations saved per rotation, 60 per round at `w = 64`, against ~216 estimated per round (`.planning/CRYPTO-MODEL.md:387`), derived here | `emitted-speed/X8`, designed, next in the arc's order (`docs/arcs/emitted-speed-arc.md:333`, `:468`) |
-| widening multiply | **built** 2026-09-09 as `E189`: `mulhi` signed and `mulhu` unsigned (`docs/arcs/emitted-speed-arc.md:421-430`; `lib/prelude/prelude.chiral:73-74`; `lib/lowering/x64/mach.chiral:377-379`) | n/a | the two-slot form `C38` was left untaken, so a full 128-bit product costs two multiplies (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:354`; `B15` at `:284`) |
+| rotate | the closed `Op` sum (`lib/prelude/prelude.chiral:36-39`) has no rotate, so ρ stays three operations (`.planning/CRYPTO-MODEL.md:225`). `X8` is designed as two 64-bit rotates; it buys ChaCha20 nothing, and its consumer is `K2`'s round, 25 ρ rotations plus 5 in θ (`docs/arcs/emitted-speed-arc.md:433-440`) | **E** two operations saved per rotation, 60 per round at `w = 64`, against ~216 estimated per round (`.planning/CRYPTO-MODEL.md:387`), derived here | `emitted-speed/X8`, designed, next in the arc's order (`docs/arcs/emitted-speed-arc.md:333`, `:468`) |
+| widening multiply | **built** 2026-09-09 as `E189`: `mulhi` signed and `mulhu` unsigned (`docs/arcs/emitted-speed-arc.md:422-431`; `lib/prelude/prelude.chiral:73-74`; `lib/lowering/x64/mach.chiral:377-379`) | n/a | the two-slot form `C38` was left untaken, so a full 128-bit product costs two multiplies (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:354`; `B15` at `:284`) |
 | products as cells | `ti-cona` always allocates and `ti-ret` carries one slot (`docs/arcs/emitted-speed-arc.md:58-63`) | **M** 4,560 B per block in the rounds, 5,776 B per block, and 3.1 to 3.4x slower than the non-allocating control (`:52-56`). The stream path falls from 1.8 MB/s at 16 KiB to 0.41 MB/s at 128 KiB (`docs/goals/emitted-speed.md:220`) | `X1` to `X3`; `K20`; `D7` (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:379`) |
 | inlining | none. A five-step round disassembles to four calls and a tail jump (`docs/arcs/emitted-speed-arc.md:36-42`) | **M** outside this backend: FD-49 prices a surviving step boundary at 5.43x against 1.14x when `gcc -O3` erases it, over C builds of Keccak-f[1600] (`:43-45`) | `X10` to `X12` (`:335-337`) |
 | register residence | every operand is loaded from and stored to an `rbp` slot (`records/findings.md:1595`) | **M** the `str-eq` byte loop at 3.4x a `gcc -O2` byte loop, the one self-hosted ratio against `gcc` this file found (`:1595`, quoting `.planning/LANGUAGE-PROFILE-2026-09.md:20`, `:150`) | `B3` and `rd-packed`, on no roster (`records/findings.md:1595`) |
 | word-wide byte work | a cell's payload is rounded up to 8 bytes (`lib/lowering/x64/mach.chiral:613-615`), so a word read of the last partial word stays inside the allocation (`records/findings.md:1607`) | **M** the 944 B tail of `chacha-block` is sixteen `pack-u32` and fifteen `bcat` results (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:344`) | `C27`, `C28`, `D11` (`:343-344`, `:383`); no row |
-| vector lanes | absent (`B17`, `docs/benchmarks/OPT-CANDIDATES-2026-09.md:286`). The control box carries `aes`, `sha_ni` and `avx2`, and the backend emits none of them (`docs/goals/emitted-speed.md:209-212`) | n/a | no row. The instruction set the emitted code may assume is owed (`docs/arcs/emitted-speed-arc.md:542-549`) |
+| vector lanes | absent (`B17`, `docs/benchmarks/OPT-CANDIDATES-2026-09.md:286`). The control box carries `aes`, `sha_ni` and `avx2`, and the backend emits none of them (`docs/goals/emitted-speed.md:209-212`) | n/a | no row. The instruction set the emitted code may assume is owed (`docs/arcs/emitted-speed-arc.md:543-550`) |
 | constant-time select | `cmov` is absent and is *"the constant-time primitive a cipher wants"* (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:323`); Poly1305's final select is a branch (`lib/crypto/poly1305.chiral:107-110`) | n/a | `C7`, `B7` (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:276`); `native-protocol/N5` |
 
 ## 3. Crypto verifying crypto
@@ -250,7 +250,7 @@ What the tree has measured on its own backend:
 |---|---|
 | ChaCha20 at 12.9 to 14.0 MB/s, 71.3 to 77.7 ns per byte, 178 to 194 cycles per byte by conversion from wall clock | `docs/benchmarks/crypto-kernel-allocation.md:196-198` |
 | the same arithmetic with no cells, 3.1 to 3.4x faster | `docs/arcs/emitted-speed-arc.md:54-56` |
-| a static 35 ops per byte, run at the time 110 to 120 would cost | `docs/arcs/emitted-speed-arc.md:561-563` |
+| a static 35 ops per byte, run at the time 110 to 120 would cost | `docs/arcs/emitted-speed-arc.md:562-564` |
 | the `str-eq` byte loop at 3.4x a `gcc -O2` byte loop | `records/findings.md:1595` |
 
 To reach parity the backend owes, in the order the measured kernel would feel
@@ -258,7 +258,7 @@ them: non-allocating products (`X1` to `X3`), inlining (`X11`), register
 residence (`B3`, no row), a rotate (`X8`, which helps Keccak and leaves
 ChaCha20's 32-bit rotate at four operations), the 32-bit lane (`C32`, no row),
 the two-slot multiply (`C38`), vector lanes (`B17`, no row), and the instruction
-set they assume (owed, `docs/arcs/emitted-speed-arc.md:542-549`). The order is
+set they assume (owed, `docs/arcs/emitted-speed-arc.md:543-550`). The order is
 **P**, and every step in it is unmeasured.
 
 ### Claim 2: per task, at the system level
@@ -311,7 +311,7 @@ which here is `enforcement/N23`.
 **No ratio against C appears in this file.** The tree holds none for crypto on
 the shipping backend. The measurement owed is `X5`'s, and the ratio goal
 condition 1 is held to is an unreviewed author call
-(`docs/arcs/emitted-speed-arc.md:528-537`).
+(`docs/arcs/emitted-speed-arc.md:529-538`).
 
 ## 6. What is owed
 
@@ -424,7 +424,7 @@ the receiver. Ids: `records/author-calls.md:616`, `:618`;
 **Q4. Which instruction set the emitted code may assume.** *What it is:*
 population count, the BMI bit operations, the vector lanes and every refusal
 among the remaining bucket C rows wait on it, while the rotate and the
-multiplies run without it (`docs/arcs/emitted-speed-arc.md:548-549`). The tree
+multiplies run without it (`docs/arcs/emitted-speed-arc.md:549-550`). The tree
 holds no answer, and the arc records no author-call row for it (`:546-547`).
 *Why it matters:* parity with tuned C at the primitive needs what tuned C
 uses. The control box carries `avx2`, `bmi2` and `adx`, and one host settles
@@ -434,7 +434,7 @@ chooses per machine at run time. *Recommendation:* (b). The target declaration
 is already a row and `NumProfile` already selects a representation per target,
 so the level is one more fact the profile states and conformance checks. (c)
 puts two code paths into every primitive, and the differential would have to
-cover both. Ids: `docs/arcs/emitted-speed-arc.md:542-549`;
+cover both. Ids: `docs/arcs/emitted-speed-arc.md:543-550`;
 `docs/goals/emitted-speed.md:144-152`; `records/findings.md:1603`;
 `crypto-primitives/K13`.
 
@@ -454,7 +454,7 @@ Ids: `docs/goals/emitted-speed.md:52-64`, `:242-247`;
 
 | statement | stands at | what the tree holds now |
 |---|---|---|
-| `op-mulhi` has no surface extern, and `E189` is minted and unbuilt | `.planning/CRYPTO-MODEL.md:496` | built 2026-09-09 (`docs/arcs/emitted-speed-arc.md:421-430`; `lib/prelude/prelude.chiral:73-74`) |
+| `op-mulhi` has no surface extern, and `E189` is minted and unbuilt | `.planning/CRYPTO-MODEL.md:496` | built 2026-09-09 (`docs/arcs/emitted-speed-arc.md:422-431`; `lib/prelude/prelude.chiral:73-74`) |
 | the 5-limb GF(2^255 − 19) form is unavailable without `op-mulhi` | `.planning/CRYPTO-TRANSLATION.md:64` | `mulhu` exists, so the form is available at two multiplies per product |
 | the `Op` sum has fifteen constructors, and `op-mulhi` is unwritable | `docs/goals/emitted-speed.md:211`, `:284-288`; `docs/benchmarks/OPT-CANDIDATES-2026-09.md:296-297`, `:349` | sixteen, both multiplies bound, which the goal's own `:121-127` already says |
 | the quantity-0 lift is `records/author-calls.md:117`, held and unruled | `records/findings.md:1599`, `:1619` | the row is `:118`, ruled 2026-10-01: never lifted |
