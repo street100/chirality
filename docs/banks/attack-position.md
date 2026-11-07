@@ -75,12 +75,15 @@ bytes written into a buffer and sealed into a `Bytes`. Researched inline,
 | the sealed bytes read at another type | 843 (`:678`) | | the seal retypes with no copy (`lib/lowering/upper/seal-erase.chiral`) | type for the retype's one route; `RE1` for a mark of the type a value was made at |
 | unbounded growth, quadratic building | 407 (`:352`), 789 (`:641`), 1325 (`:907`) | | the five `bcat` sites are quadratic (`M4` §9.2) | type: one sized fill; the stream form's running sum under a declared ceiling, as `MAX-BODY` reads it |
 | a failed allocation | 789 (`:641`) | | the fixed arena traps | type: an error value, no crash ([[arcs/errors-as-values-arc]]) |
-| secret bytes left in released memory, or the clear deleted | 226 (`:196`), 244 (`:213`), 14 (`:10`) | Heartbleed read reused heap | the zero contract holds fresh cells (`E255`); a released buffer is not cleared | type and gate: cleared on release under a secrecy label (`M10`), the clear a store the optimizer may not drop, with a mutant |
+| secret bytes left in released memory, or the clear deleted | 226 (`:196`), 244 (`:213`), 14 (`:10`) | Heartbleed read reused heap | the zero contract holds fresh cells (`E255`); a released buffer is not cleared | a limit until `E82` builds, then type: `E82`'s reset clears every byte it frees with no label needed (`rep stosq`, mutant MF0); an eager wipe in a live scope is `crypto-primitives/K68` and `CU4`'s. Corrected by `memory-discipline/M4` §10: `M10` is the fresh-cell zero contract, not the release clear |
 | the output's length or a write's timing reveals a secret | 203 (`:177`), 208 (`:182`) | BREACH, FD-159 §3 | no write branches on its value | construction: a write never branches on the byte; the length channel is the caller's, named a limit for the builder and owed to compression's own row |
 | a speculated write or read past the check | 1342 (`:922`) | | no barrier under `lib/lowering` | limit until `records/author-calls.md:656` is ruled, then the emit rule it picks |
 | a stream's length read twice | 367 (`:322`) | | the stream form reads each chunk once | construction: the total is the sum of chunks held, never re-read |
 | a NUL or a multi-byte unit split at a crossing | 170 (`:147`), 158 (`:136`), 135 (`:116`), 176 (`:152`) | | `Bytes` is length-prefixed; no C string crosses | construction inside the tree; the crossing's row where bytes leave as a C string |
-| a builder appended into itself while it grows | none pinned (FD-159, not settled) | | no bulk append exists | construction while `Bbuf` has no bulk append; reopens with one |
+| a builder appended into itself while it grows | none pinned (FD-159, not settled) | | no bulk append exists | construction, and it holds with a bulk append too (`memory-discipline/M4` §10) |
+| a size pass and a fill that disagree, as emit's `place` and its second walk could | none pinned | | two walks, no check between them | type: the allocation and every write read one `n` (`memory-discipline/M4` §10) |
+| a linear handle dropped through a `(_ …)` case arm | 404 (`:349`) | | loads, probe P3k on a stand-in porttype | type, owned by `checker-core/CK32` (the wildcard-arm drop) |
+| a failed allocation anywhere else ends the process | 789 (`:641`) | | every allocation past the reserve traps | construction at `seal-bld`; elsewhere `errors-as-values/EV19`; the kernel's out-of-memory killer a limit |
 
 ### Shard 2: the formatter · **CONFORMS (construction)**
 

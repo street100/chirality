@@ -321,3 +321,9 @@ grep. The four numbers a later run should compare against: **76** two-arm ok/err
 boundary sums, **47** of them with a `Str` in the error slot (30 bare), **202**
 rebuild-unchanged sites, and **61** modules in `prog/compiler.prog`'s import
 closure.
+
+## Roster, rows added 2026-11-07
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `errors-as-values/EV19` | a failed allocation is a value at every allocation a program can name, not only at `E84`'s `seal-bld`, which answers `no-room` (`docs/arcs/parts/memory-discipline-M4.md` §10): today every other allocation that passes the arena's reserve ends the process (`lib/lowering/x64/mach.chiral:461`). [[bug-classes]] `:74` counts the cost and not the failure. The Linux out-of-memory killer stays below the language, a named limit | adoption | primitive | new | 1, 6 | open | `unminted` |

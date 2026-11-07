@@ -644,3 +644,13 @@ subject outside it. The root census greps `^(def compile-main` over `lib prog`,
 which is Phase 7's own selector, and returns 103 roots of which 22 are named by
 some gate script. The two refusal probes are three lines of source each and both
 are recorded in full on `CK10` and `CK14`.
+
+## Roster, rows added 2026-11-07
+
+Three refinement gaps the revisit of `memory-discipline/M4` measured (`docs/arcs/parts/memory-discipline-M4.md` §10, MD-14). The first blocks `E84`'s computed bytes.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `checker-core/CK36` | the refinement domain's transfer function for `band` at a literal mask: `(band v k)` with `k` a literal in 0 to 255 gets the range `0 <= _ <= k`, so a computed byte is proven in range. Measured missing by probe P5c (`docs/arcs/parts/memory-discipline-M4.md` §10). It owns `records/lenses/gaps.md` GAP-23's first transfer function and blocks `E84`'s computed bytes: emit's displacement and header bytes, the decoders' UTF-8, ChaCha's xor | G5 | law | new | 3 | open | `unminted` |
+| `checker-core/CK37` | closed arithmetic in a type index is normalized before comparison: `(+ 0 1)` matches `1`. Measured unnormalized by probe P3c (`docs/arcs/parts/memory-discipline-M4.md` §10) | G5 | law | new | 3 | open | `unminted` |
+| `checker-core/CK38` | a guard under `and` narrows each conjunct: `(and (<i 0 n) (<i n 4096))` true proves both bounds, where today only nested guards do. Measured by probe P7 (`docs/arcs/parts/memory-discipline-M4.md` §10) and by §8's G5 (`:369`) | G5 | law | new | 3 | open | `unminted` |
