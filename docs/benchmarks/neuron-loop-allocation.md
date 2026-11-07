@@ -124,7 +124,7 @@ Every cost the kernel shows, and the ask that holds it.
 | 9 | vector width | `A53`, `B17` | yes | see A3 |
 | 10 | no outside control | `X5` | yes | see A4 |
 
-**A1. `M8`'s design and its roster row disagree.** The row
+**A1. `M8`'s design and its roster row disagree.** ⚑ *Resolved since: MD-05 (2026-10-31) brought the design to the unrestricted handle tagged with region `s` and dissolved question 2, MD-07 (2026-11-07) moved its binders to `(0 s Region)`, and `nb-pool-read` reads at `lib/lowering/tal/sys.chiral:1177` at `e8607b9a`. The paragraph below is the state this doc measured.* The row
 (`docs/arcs/memory-discipline-arc.md:107`) reads an unrestricted handle tagged with
 region `s`, corrected 2026-09-30. `docs/arcs/parts/memory-discipline-M8.md` still
 titles itself the linear indexed buffer, keeps the linear handle, and holds its
