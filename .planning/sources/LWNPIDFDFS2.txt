@@ -1,0 +1,223 @@
+        <!DOCTYPE html>
+        <html lang="en">
+        <head><title>One more pidfdfs surprise [LWN.net]</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta property="og:title" content="One more pidfdfs surprise">
+<meta property="og:site_name" content="LWN.net">
+<meta property="og:type" content="article">
+<meta property="og:description" content="The 'pidfdfs' virtual filesystem was added to the 6.9 kernel release as a way to export better  [...]">
+<meta HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<META NAME="robots" CONTENT="noai, noimageai">
+        <link rel="icon" href="https://static.lwn.net/images/favicon.png"
+              type="image/png">
+        <link rel="alternate" type="application/rss+xml" title="LWN.net headlines" href="https://lwn.net/headlines/rss">
+        <link rel="stylesheet" href="/CSS/lwn-v1">
+<style>div.MakeALink { display: none }</style>
+
+        
+        </head>
+        <body>
+        <a name="t"></a>
+<div id="menu"><a href="/" aria-label="Return to the front page">
+            <img src="https://static.lwn.net/images/logo/barepenguin-70.webp" class="logo"
+                 border="0" alt="LWN.net Logo">
+            <span class="logo">LWN<br>.net</span>
+            <span class="logobl">News from the source</span></a>
+            <a href="/" aria-label="Return to the front page">
+            <img src="https://static.lwn.net/images/lcorner-ss.png" class="sslogo"
+                 border="0" alt="LWN"></a><div class="navmenu-container">
+           <ul class="navmenu">
+        <li><a class="navmenu" href="#t"><b>Content</b></a><ul><li><a href="/current/">Weekly Edition</a></li><li><a href="/Archives/">Archives</a></li><li><a href="/Search/">Search</a></li><li><a href="/Kernel/">Kernel</a></li><li><a href="/Security/">Security</a></li><li><a href="/Calendar/">Events calendar</a></li><li><a href="/Comments/unread">Unread comments</a></li><li><hr></li><li><a href="/op/FAQ.lwn">LWN FAQ</a></li><li><a href="/op/AuthorGuide.lwn">Write for us</a></li></ul></li>
+<li><a class="navmenu" href="#t"><b>Edition</b></a><ul><li><a href="/Articles/975975/">Return to the Front page</a></li></ul></li>
+</ul></div>
+</div> <!-- menu -->
+<div class="topnav-spacer"></div>
+<div class="top-banner not-print"><ins data-revive-zoneid="12072" 
+data-revive-id="fa8c6c9da7f33852f7097c4a94da1070"></ins>
+<script async src="//servedby.aqua-adserver.com/asyncjs.php"></script></div>
+<div class="topnav-container">
+<div class="not-handset"><form action="https://lwn.net/Login/" method="post" name="loginform"
+                 class="loginform">
+        <label><b>User:</b> <input type="text" name="uname" value="" size="8" id="uc" /></label> 
+		<label><b>Password:</b> <input type="password" name="pword" size="8" id="pc" /></label> <input type="hidden" name="target" value="/Articles/976125/" /> <input type="submit" name="submit" value="Log in" /></form> |
+           <form action="https://lwn.net/subscribe/" method="post" class="loginform">
+           <input type="submit" name="submit" value="Subscribe" />
+           </form> |
+           <form action="https://lwn.net/Login/newaccount" method="post" class="loginform">
+           <input type="submit" name="submit" value="Register" />
+           </form>
+        </div>
+               <div class="handset-only">
+               <a href="/Login/"><b>Log in</b></a> /
+               <a href="/subscribe/"><b>Subscribe</b></a> /
+               <a href="/Login/newaccount"><b>Register</b></a>
+               </div>
+               </div><div class="maincolumn flexcol">
+<div class="middlecolumn">
+<div class="PageHeadline">
+<h1>One more pidfdfs surprise</h1>
+</div>
+<div class="ArticleText"><main>
+<div class="FeatureByline">
+           By <b>Jonathan Corbet</b><br>May 31, 2024</br>
+           </div>
+The "pidfdfs" virtual filesystem was added to the 6.9 kernel release as a
+way to export better information about running processes to user space.  It
+replaced a previous implementation in a way that was, on its surface, fully
+compatible while adding a number of new capabilities.  This transition,
+which was intended to be entirely invisible to existing applications,
+already <a href="/Articles/963749/">ran into trouble</a> in March, when a
+misunderstanding with SELinux caused systems with pidfdfs to fail to boot
+properly.  That problem was quickly fixed, but it turns out that there was
+one more surprise in store, showing just how hard ABI compatibility can be
+at times.
+<p>
+A pidfd is a file descriptor that identifies a running process.  Within the
+kernel, it must have all of the data structures that normally go along with
+file descriptors so that kernel subsystems know what to do with it.  The
+kernel has, since the 2.6.22 release in 2007, had a small helper mechanism
+providing anonymous inodes to back up file descriptors on virtual
+filesystems that do not have a real file behind them.  When the <a
+href="/Articles/773459/">pidfd abstraction</a> was added to the 5.1 kernel,
+it was naturally implemented using anonymous inodes, and all worked as
+intended.
+<p>
+Eventually, though, the limitations of this implementation began to make
+themselves felt.  In response, Christian Brauner reworked the
+implementation away from anonymous inodes, creating the separate pidfdfs
+filesystem.  The new filesystem supported the use of <a
+href="https://man7.org/linux/man-pages/man2/statx.2.html"><tt>statx()</tt></a>
+on a pidfd; that, in turn, made real inode numbers available to user space
+that could be used to compare two pidfds for equality.  Added functionality
+(such as killing a process when the last pidfd referring to it is closed)
+became possible.  The new implementation also gave security modules a say
+in pidfd operations; this was the source of the first set of problems but,
+in the longer term, will help administrators with the control of their
+system.
+<p>
+Once the security-module problem was worked out, it seemed like the pidfdfs
+problems had been taken care of.  But then, Jiri Slaby <a
+href="https://lwn.net/ml/linux-fsdevel/210098f9-1e71-48c9-be08-7e8074ec33c1@kernel.org">reported</a>
+that kernels with pidfdfs broke both the <a
+href="https://github.com/util-linux/util-linux">util-linux</a> test suite
+and the <a
+href="https://man7.org/linux/man-pages/man8/lsof.8.html"><tt>lsof</tt></a>
+utility.  Brauner <a
+href="https://lwn.net/ml/linux-fsdevel/20240515-anklopfen-ausgleichen-0d7c220b16f4@brauner">answered</a>
+that the util-linux problem had been fixed upstream, but that <tt>lsof</tt>
+was a surprise.
+
+It turns out that there were two problems in need of solving, one rather
+more predictable than the other.
+<p>
+In pre-6.9 systems, "<tt>ls&nbsp;-l</tt>"
+or <a
+href="https://man7.org/linux/man-pages/man2/lstat.2.html"><tt>lstat()</tt></a>
+would show a pidfd as a symbolic link to the string
+"<tt>anon_inode:[pidfd]</tt>".  As of 6.9, instead, the result would be
+"<tt>pidfd:[<i>inode</i>]</tt>", showing the inode number assigned to the
+pidfd.  Since <tt>lsof</tt> was looking for the pre-6.9 version of the
+string, it failed to recognize or do the right thing with pidfds.
+<p>
+But, it turns out, there is more.  When the anonymous-inode code was added,
+the author never bothered (or simply forgot) to set the file-type field in
+each inode as it was created.  As a result, system calls like <a
+href="https://man7.org/linux/man-pages/man2/stat.2.html"><tt>stat()</tt></a>
+will report the file type as zero, which is not actually a defined file
+type.  That would cause command-line tools like <a
+href="https://man7.org/linux/man-pages/man1/stat.1.html"><tt>stat</tt></a>
+to describe the result as type as "<q>weird file</q>", which was
+objectively true.  This little quirk never created trouble for any tools
+that actually worked with files backed by anonymous inodes, so it never was
+fixed.
+<p>
+It was noticed, though.
+Somebody working on <tt>lsof</tt> cleverly realized that a file
+type of zero was a convenient way to recognize anonymous-inode files.  So
+<tt>lsof</tt> acquired a test for that condition, taking advantage of an
+ABI quirk that was never intended, much less documented.  Once a
+<tt>stat()</tt> call on a pidfd started returning a proper file type,
+<tt>lsof</tt> no longer recognized the file and got hopelessly confused.
+Linus Torvalds <a
+href="https://lwn.net/ml/linux-fsdevel/CAHk-=whMVsvYD4-OZx20ZR6zkOPoeMckxETxtqeJP2AAhd=Lcg@mail.gmail.com">was
+unimpressed</a> when all of this became clear:
+<p>
+<blockquote class="bq">
+	What a crock. That's horrible, and we apparently never noticed how
+	broken anon_inodes were because nobody really cared. But then lsof
+	seems to have done the *opposite* and just said (for unfathomable
+	reasons) "this can't be a normal regular file".
+</blockquote>
+<p>
+That said, he also allowed that "<q>we probably just have to live in the
+bed we made</q>"; breaking <tt>lsof</tt> was a user-space regression in
+need of fixing.
+<p>
+Brauner put together a patch that was <a
+href="https://git.kernel.org/linus/db3d841ac9ed">merged</a> prior to the
+6.10-rc1 release; it has not yet found its way into the 6.9 stable updates.
+The patch restored the older output format for pidfds and caused the
+file-type field to be explicitly masked to zero, restoring the previous
+behavior.  With that fix, <tt>lsof</tt> works again, and people are mostly
+happy.
+<p>
+When he <a
+href="https://lwn.net/ml/linux-fsdevel/20240521-girlanden-zehnfach-1bff7eb9218c@brauner">sent
+the patch</a>, though, Brauner said that he "<q>would like to try to move
+away from the current insanity</q>" in the near future.  He hopes that
+<tt>lsof</tt> will be fixed to be able to handle the newer output format,
+and that it will be possible to remove this compatibility hack.  Torvalds
+<a
+href="https://lwn.net/ml/linux-fsdevel/CAHk-=wgt2W6jmfCc9FPB+WC09Cqo4YTmwyAeCQq6Mxkx3EjACQ@mail.gmail.com">seems
+willing to try</a>, but he pointed out that some users (and their
+distributions) can be quite slow to update their user-space tools, so it
+may be a long time before this change is no longer needed.
+<p>
+In summary: <a href="https://www.hyrumslaw.com/">Hyrum's law</a> has shown
+its applicability yet again.  Leaving zero in the type field was never
+meant to be a part of the ABI for anonymous inodes; it is just a bug, an
+artifact of a job that was not completely done.  But, since that behavior
+was visible, code came to depend on it, and the bug can no longer be fixed.
+This episode is another hint that kernel interfaces could benefit from a
+higher level of scrutiny than they typically get before showing up in a
+released kernel.<br clear="all"><table class="IndexEntries">
+           <tr><th colspan=2>Index entries for this article</th></tr>
+           <tr><td><a href="/Kernel/Index">Kernel</a></td><td><a href="/Kernel/Index#Development_model-User-space_ABI">Development model/User-space ABI</a></td></tr>
+            <tr><td><a href="/Kernel/Index">Kernel</a></td><td><a href="/Kernel/Index#pidfd">pidfd</a></td></tr>
+            </table><br clear="all">
+<hr>
+    The LWN site is currently under high scraper load, so comment
+    display has been suppressed for anonymous users.
+    If you are a
+        human, you may read the comments by clicking the button below:
+        <p>
+        <blockquote>
+         <form action="/Articles/976125/#Comments" method="POST">
+        	<input type="submit" name="go" value="See the comments" />
+         </form>
+        </blockquote>
+        <p>
+        <b>Note</b>: you can avoid this step in the future by logging
+        into your LWN account.
+    
+</main></div> <!-- ArticleText -->
+</div> <!-- middlecolumn -->
+<div class="rightcol not-print">
+<!-- no side ad served -->
+</div>
+</div> <!-- maincolumn -->
+
+            <br clear="all">
+            <center>
+            <P>
+            <span class="ReallySmall">
+            Copyright &copy; 2024, Eklektix, Inc.<BR>
+            This article may be redistributed under the terms of the
+              <a href="http://creativecommons.org/licenses/by-sa/4.0/">Creative
+              Commons CC BY-SA 4.0</a> license<br>
+            Comments and public postings are copyrighted by their creators.<br>
+            Linux  is a registered trademark of Linus Torvalds<br>
+            </span>
+            </center>
+            
+            </body></html>

@@ -345,7 +345,7 @@ judges built by `judge_build`, over the live `lib/` or a scratch `lib/` with one
 |---|---|---|---|
 | C1 | a killed nested runner's subtree is removed | F1 runs F1-inner (`proc-spawn /bin/sleep 1000`, `dl-unbounded`) under `dl-ms 300`, `gr-none`; prints its end and its own `cgroup.stat` `nr_descendants`; want `timed-out`, `0` | MW: `nb-cg-remove` returns EBUSY's `k` without walking |
 | C2 | a name a later run of the pid cannot meet | F2 plants `chirality-run-<n>` for the 64 pids after the last pid allocated in its namespace (the last field of `/proc/loadavg`; `/proc/sys/kernel/ns_last_pid` does not exist on this host, measured 2026-11-07) in its own cgroup with one `mkdir`, runs `/bin/true` 8 times, removes the plants; want 8 `exited 0` | MN: the name back to `chirality-run-<pid>` |
-| C3 | the id is the pidfd's, distinct per run | F3 runs `/bin/cat /proc/self/cgroup` twice; want both `-i<digits>` present and the second greater | MI: `<ino>` replaced by 0 |
+| C3 | the id is the pidfd's, distinct per run | F3 runs `/bin/cat /proc/self/cgroup` twice; want both `-i<digits>` present and the two different (FD-150: ordering holds only through 6.19; from 7.0 ids come in per-CPU blocks, unique and unordered), each written as an unsigned 64-bit decimal | MI: `<ino>` replaced by 0 |
 | C4 | a run directory removed from under the runner reads removed | F5's child shell moves itself to its parent cgroup and removes its own run directory; want `exited 0`, no `cgroup-kept` | ME: ENOENT read as host |
 | C5 | a mount in the subtree stops the walk as host and keeps its files | F4's child makes `m`, mounts a tmpfs named `e257` on it, makes `m/foreign/a`, sleeps; under `dl-ms 500`; want `cgroup-kept (ck-errno 18)` and `foreign/a` present, then F4 unmounts and removes. A refused mount stops the judge HOST | MX: `RESOLVE_NO_XDEV` dropped: the walk removes `foreign/a` and stops at `m` with EBUSY |
 | C6 | a refusal through `gj-run` stops a judge with 99 and the line | H1, a judge whose one `gj-run` meets `se-nocgroup`, run by the main judge under `/bin/sh -c 'echo 0 > <own cgroup>/cgroup.max.descendants; exec H1'`; want exit 99, last line `HOST: not run for a host reason: no cgroup of its own: <path>, errno 11` | MF: `gj-run-argv` returns `gj-spawn-err` as today (H1 exits 1). MP: `host-stop` exits 0 |
@@ -394,7 +394,7 @@ other than the fixture's pinned one fails the row by name.
     namespaces cannot meet" are amended with it;
   - a `research` run pinning `PID_FS_MAGIC` (`include/uapi/linux/magic.h` at `v6.12.109`)
     and the kernel version from which pidfs numbers pidfds by the 64-bit counter of
-    LXPIDC612109:71, with an `FD` row; the constant in step 2 is probe P1's until then.
+    LXPIDC612109:71, with an `FD` row; the constant in step 2 is probe P1's until then. ⚑ *Paid by FD-150: `PID_FS_MAGIC` is `0x50494446` (`LXMAGIC612109:105`), and pidfs with its 64-bit counter is in every release from 6.9 (`LXPIDFSADD`). On a 32-bit target pidfs passes the magic and repeats numbers, so such a target would owe systemd's refusal too; the emitted target is x86-64 only.*
 - **Owed, already named:** the revisit of `docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md`
   for its R8 and host precondition (design §5 row 8).
 - **Deliberately unbuilt:** the runner's own death, `tool-authority/TA17`

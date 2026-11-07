@@ -1,0 +1,7 @@
+id: SDPIDFDUTIL
+url: https://raw.githubusercontent.com/systemd/systemd/3e38798c3519fc780ac3dc2532f7860751255bf9/src/basic/pidfd-util.c
+origin: raw
+pinned: 2026-11-07
+sha256: c9d19b2bf1d2180fa2cc4e56d4cd0000ce5a47c7125dc672bb2dcc82e7f3495c
+lines: 360
+bytes: 11372

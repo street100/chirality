@@ -1,0 +1,7 @@
+id: SDPIDREF
+url: https://raw.githubusercontent.com/systemd/systemd/3e38798c3519fc780ac3dc2532f7860751255bf9/src/basic/pidref.c
+origin: raw
+pinned: 2026-11-07
+sha256: 316950c18e1d9bccee833bc691ed9e79939bde4aae76a714b9bc0084f1f0b76c
+lines: 563
+bytes: 16218
