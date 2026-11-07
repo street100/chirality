@@ -452,7 +452,7 @@ the E184 flips in `docs/elements/ledger.md`, `docs/elements/catalog.md`,
 
 - **Baseline.** `bash tools/test/run-tests.sh` reads **422 passed, 0 failed**
   across 21 phases with **94 roots built, 0 failed** and gate PASSED, recorded
-  2026-09-09 at `docs/arcs/emitted-speed-arc.md:342` after E189.
+  2026-09-09 at `docs/arcs/emitted-speed-arc.md:343` after E189.
   `bash tools/test/opt-census.sh` reads `8 passed, 0 failed` over
   `census tfns=1549 ok=1518 err=31 defs=1519 skipped=10 unfolded-ok=1518`, re-run
   2026-09-11. `skwhy-tag` answers `"extern"` for every skip record the tree
