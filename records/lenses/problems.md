@@ -2037,3 +2037,16 @@
 - checked:  2026-11-07
 - owner:    `memory-discipline/M4` (`E84`), whose rewrite of `scan-str-go` and its escapes (`lib/protocol/json.chiral:194-242`) carries a refusal row for it, with `CK36` refusing the unmasked byte at the type
 - from:     none
+
+### PRB-146 a refinement fact about a `let`'s binder escapes the `let`, so the checker accepts a false bound
+
+- state:    OPEN
+- author:   unreviewed
+- level:    kernel
+- about:    `infer-let3`, `lib/typing/kernel.chiral:1103-1110`
+- claim:    A refinement the checker admits is true of the value.
+- measured: **2026-11-07**, found by the `checker-core/CK39` design, probe P15 (`docs/arcs/parts/checker-core-CK39.md`), on `bin/chirality-bin` `17a6769d…`: `(let (z (let (n 1000) (lt-of n 5))) (need-lt z z))` checks, so the checker accepts `5 < 5`; the control without the inner `let` is refused. `infer-let3` returns the body's type with no escape check, where case arms run `ensure-escapes` (`:1449-1455`), so a fact naming the inner binder survives it and the next binder at that level inherits it. Whether a shipping index typed `(< n)` (`lib/memory/buf.chiral:42-61`) is reachable through it was not measured.
+- evidence: `docs/arcs/parts/checker-core-CK39.md`, P15; `lib/typing/kernel.chiral:1103-1110`, `:1449-1455`
+- checked:  2026-11-07
+- owner:    `checker-core/CK40`, opened 2026-11-07
+- from:     none
