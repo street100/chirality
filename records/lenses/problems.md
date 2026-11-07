@@ -1979,7 +1979,7 @@
 - level:    lowering
 - about:    the lowering of `nc-var`; `lib/lowering/upper/lower.chiral`
 - claim:    A compiled program computes what its checked source means, or the compile stops.
-- measured: **2026-11-06**, found by `E258`'s mutant MS2 (`records/memory-discipline.md` MD-11, finding 2). With the seal's index shift removed, an unshifted index reads past a one-binder def's frame and lands on that binder's value, and K1 and K5a run to wrong values. Nothing in lowering checks an `nc-var` index against the frame it reads.
+- measured: **2026-11-06**, found by `E258`'s mutant MS2 (`records/memory-discipline.md` MD-11, finding 2). With the seal's index shift removed, an unshifted index reads past a one-binder def's frame and lands on that binder's value, and the fixtures diverge: K1 and K5a run to their expected 7 and 5 by luck, K3 runs to 30 where 33 is expected, K4 dies on signal 11 (re-run 2026-11-07 by the `lowering-and-emit/LE37` design and its audit, `docs/arcs/parts/lowering-and-emit-LE37.md` §2). Nothing in lowering checks an `nc-var` index against the frame it reads.
 - evidence: `records/memory-discipline.md` MD-11; `prog/gate-seal.chiral`, mutant MS2
 - checked:  2026-11-07
 - owner:    `lowering-and-emit/LE37`, opened 2026-11-07

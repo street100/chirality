@@ -5,7 +5,7 @@ title: no variable read in lowering lands past its frame; an out-of-range index 
 kind: law
 origin: connect
 req: 8, 1
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -120,7 +120,9 @@ checks GHC's sanity, not yours.)" All three pins are FD-16's
 (`records/findings.md:161-166`), which also records that GHC's `CoreToStg` has
 no skip outcome (`:165`). The shape of `lnth`'s clamp is CWE 129's, an index
 "incorrectly" validated so that it lands on a valid position
-(`CVCWECSV:112`). No pin states a lint that runs on every compile by default;
+(`CVCWECSV:112`), and its test is CWE 839's, `CVCWECSV:675` "Numeric Range
+Comparison Without Minimum Check": the list's end bounds the position above,
+and `(<=i i 0)` takes every position below zero for zero. No pin states a lint that runs on every compile by default;
 GHC's is opt-in.
 
 ## 3. The delta
@@ -208,10 +210,10 @@ where, and whether reachability decides it.
 | 1 | Carrier: the read through the skip, a fault value through lowering, a check at the back entry, or a check at the front | RESOLVED: Shape C | §4. U1 separates A from C, the `term->ncore` producer separates D, the seven sums price B |
 | 2 | Fatal or a skip | RESOLVED: fatal, `br-err` | the roster cell asks that "the compile should stop" (`docs/arcs/lowering-and-emit-arc.md:671`), and PRB-141's claim allows a wrong program no other outcome (`records/lenses/problems.md:1981`). The skip is lowering's form for a def outside the lowerable fragment (`lower.chiral:112-113`); the kernel refused any index outside its context (`lib/typing/kernel.chiral:648-652`), so an unclosed body is the compiler's fault, and a value carries it as LE36 carried its duplicate (`docs/arcs/parts/lowering-and-emit-LE36.md` §5) |
 | 3 | The read fix kept beside the check | RESOLVED: kept, one element | the check reads `NCore`; the read reads the frame `build-binders` builds, which can fall short at `lower.chiral:457`. Both state one law, and the read without the clamp costs one line |
-| 4 | An index that lands inside the frame on the wrong binder, K3's `c` | DEFERRED to `lowering-and-emit/LE20` | a closed wrong term passes any scope check and any type check where the binders share a type; `LE20` half (a) runs the upper term and the lowered tal and compares the values (`docs/arcs/lowering-and-emit-arc.md`, roster `LE20`). Phase 60's MS2 still reads K3 |
+| 4 | An index that lands inside the frame on the wrong binder, K3's `c` | DEFERRED to `lowering-and-emit/LE20` | a closed wrong term passes any scope check and any type check where the binders share a type; `LE20` half (a) runs the upper term and the lowered tal and compares the values (`docs/arcs/lowering-and-emit-arc.md:297`, roster `LE20`). Phase 60's MS2 still reads K3 |
 | 5 | The read's skip printed as `extern does not lower: unbound var` | DEFERRED to `lowering-and-emit/LE7` | `lower-pool` labels every lowering skip `sk-extern` (`compile-back.chiral:274`) and the expression-level reason is a string (`lower.chiral:125`); typing it is `LE7`'s wanted. Under Shape C the read's skip fires only on a frame lowering built wrongly |
-| 6 | Phase 60's MS2 pin | RESOLVED: carried here | under the read fix MS2 refuses K1, K3, K4 and K5a, measured above; the check refuses the same four at `br-err`. The pin at `prog/gate-seal.chiral:270` becomes `"K1 K3 K4 K5a K6a "` and its note at `:260-264` is rewritten, or Phase 60 reddens on this element's build |
-| 7 | PRB-141's "run to wrong values" | reported | §2's drift paragraph; the problem row is the session's to correct |
+| 6 | Phase 60's MS2 pin | RESOLVED: carried here | under the read fix MS2 refuses K1, K3, K4 and K5a, measured above; the check refuses the same four at `br-err`, derived from the frames §2 reads and not run, since no check exists yet. The pin at `prog/gate-seal.chiral:270` becomes `"K1 K3 K4 K5a K6a "` and its note at `:260-264` is rewritten, or Phase 60 reddens on this element's build |
+| 7 | PRB-141's "run to wrong values" | RESOLVED: the record is wrong | the live gate's note says K1 and K5a each run to their value (`prog/gate-seal.chiral:260-262`), and §2's probes measure 7 and 5. Correcting the problem row is the session's, under *Needed and unrostered* |
 
 ## 6. The mint packet
 
@@ -242,4 +244,92 @@ where, and whether reachability decides it.
 | what | why this row needs it | where it would go |
 |---|---|---|
 | PRB-141's measured line corrected | it says K1 and K5a run to wrong values; they run to their own values by the clamp, and K3 and K4 are the wrong value and the crash | PRB-141's next check |
-| the census over the corpus with the check in place | the compiler blob is measured unchanged under the read fix; the 283 census roots MD-11 counts are not, and a root whose body the check refuses would be a front defect found | the SPEC's step 0, before the build |
+| the census over the corpus with the check in place | the compiler blob is measured unchanged under the read fix, which shows only that no def it lowers reads past its frame. A def skipped today for another reason with an unclosed body, in the compiler blob or in the 283 census roots MD-11 counts, would turn fatal under the check, and that would be a front defect found. The census runs the check over the compiler blob's own defs too | the SPEC's step 0, before the build |
+
+## 7. Design audit, 2026-11-07
+
+`pipeline-audit` at DESIGN level, the working tree at `53a15ebb`. **Verdict:
+PASS.** No blocking FLAG. The mint is the session's: this run writes neither the
+arc, the catalog nor the ledger, so `python3 tools/pack/pack.py
+lowering-and-emit/LE37 --mint` is owed, and it allocates the next number free
+tree-wide, since the arc holds no band.
+
+**What holds.** Every §2 citation was re-opened in the working tree and says
+what §2 says: `lnth` `:154`, `env-get` `:198`, `strip-lams` `:218`, the `lc-var`
+read `:286`, `"lambda stays upper"` `:298`, `lc-let` `:303-307`, the policy
+`:112-113`, the seven sums `:125-131`, `build-binders` `:447-460` with its
+defensive arm `:457`, `compile-fn` `:462-470` and `:467`, all in `lower.chiral`;
+`ncore->core` `:41`, its calls `:267` and `:392`, `clits-nc` `:103-115`,
+`program-lits` `:131`, the prune comment `:152-154`, the skip `:268-274`,
+`back-program` `:341`, `back-program-x`'s dispatcher probe `:436-437`, all in
+`compile-back.chiral`; `compile-all.chiral:39`, `:41`; `compile-front.chiral:148`;
+`lowspec.chiral:45`, `:50`; `kernel.chiral:648-652`, `:941`;
+`seal-erase.chiral:38-44`; `seal.sh:106`; `gate-seal.chiral:260-264`, `:270`;
+`e259-region-buffer.prog:150`; the arc's `:179`, `:245`, `:671`; the goal's
+`:40`; PRB-141's `:1981`, `:1982`; FD-16's `:161-166` and its no-skip sentence at
+`:165`; the verification bank's `:126`, `:484`; [[bug-classes]]'s `:94`; the
+attack-position bank's `:131-134`; GHCSTGLINT:6, `:583-589`,
+GHCCORELINT:3470-3477, GHCDEBUGFLAGS:1095-1096 and `CVCWECSV:112`. `lnth` has
+one caller, `env-get`, and `env-get` one, `:286`, by grep over `lib/` and
+`prog/`. Shape B's 18 pass-through arms count 18. Check 2: nothing in the tree
+checks an `NCore` body's closedness or refuses a read past the frame; the
+verification bank places lowering's behavioural instrument unbuilt. Check 5: the
+band reads `UNASSIGNED`, both rows match `E272`'s columns, every `E#` named is
+minted (`E97`, `E169`, `E258`), and `LE7` and `LE20` exist.
+
+**Check 6 does not apply.** `lnth` indexes a table, and Shard 6 is unswept. The
+index is the program's de Bruijn syntax, which the kernel bounds at load
+(`kernel.chiral:648-652`); what reaches `lnth` out of range is a compiler pass's
+defect, the miscompilation class (`docs/definitions/bug-classes.md:94`), and no
+input or secret selects it. The row designs no primitive in an exposed position.
+Shard 6's sweep stays owed to the first design that indexes a table a program
+supplies.
+
+**Probes re-run.** Four compilers built in the session scratchpad from
+`prog/compiler.prog` over a copy of the working tree's `lib/`, by
+`bin/chirality-bin` (sha256 prefix `17a6769dc042`), with `seal.sh:106`'s needle
+edited for ms2 and `lnth`'s test made `(<i i 0)` answering `none`, then `(=i i 0)`
+answering the head, for fix. Each is 2,007,416 B. Every cell of §2's table
+reproduces: K1 7, 7, 7, refused naming `compile-main <- f`; K3 33, **30**, 33,
+refused; K4 5, **139**, 5, refused; K5a 5, 5, 5, refused; K6a 6, refused
+`k6 does not lower: body: Unit`, 6, the same; U1 9 under all four, with no
+stderr under ms2fix. The fix compiler's output on the compiler blob is `cmp`
+identical to base's, 2,023,800 B.
+
+**The call, tested.** Against Shape A, U1 is measured: under the read fix
+alone the faulty def is dropped and the compile succeeds with nothing said.
+Against Shape B, B refuses everything C refuses and also makes the short frame
+at `:457` fatal; its price is the 18 arms and `lower-pool`'s type, and C leaves
+that one case on the skip, stated under C's *Forbids* and Question 5. Against
+Shape D, `term->ncore` keeps every binder one to one today
+(`compile-front.chiral:146-173`), so D's gap is a future producer and `Term`'s
+wider binder forms, with no producer that shifts today. D placed after
+`closconv-sig-x` would cover both present rewrites. C's lead is the count of
+binder forms and the boundary every producer passes, which holds. The call
+holds.
+
+**FIXes made here.**
+- §2's prior art gains CWE 839 at `CVCWECSV:675`, the class of `lnth`'s test.
+- Question 4 cites the `LE20` roster row at `:297`.
+- Question 6 says the check's four refusals are derived from §2's frames, not
+  run.
+- Question 7 read `reported`, outside the closed set; it now reads RESOLVED,
+  citing `prog/gate-seal.chiral:260-262` and §2's probes.
+- The census row under *Needed and unrostered* says the `cmp` shows only that no
+  lowered def reads past its frame, and that the census covers the compiler
+  blob's own defs.
+
+**Residue for the SPEC and the session, none blocking.**
+- **R1.** PRB-141's measured line (`records/lenses/problems.md:1982`) is wrong
+  and the session corrects it: K1 and K5a run to their own values, 7 and 5,
+  because the clamp lands on the binder each block meant; K3 runs to 30 against
+  33 and K4 dies on signal 11. Its evidence repoints at this design once minted.
+- **R2.** The ledger row's first mutant removes the check's call from
+  `back-program-x` alone. `back-program` carries the second call and
+  `e259-region-buffer.prog:150` reaches it; the SPEC names a mutant or a row
+  for that site.
+- **R3.** The short frame at `lower.chiral:457` stays a skip under Shape C and
+  rides the skip list Shape A was rejected for. It is reachable only from a
+  malformed `erased` list; the SPEC states the limit or closes it.
+- **R4.** §2's "at HEAD `71b99adc`" was not checked against history. The spans
+  were re-opened in the working tree at `53a15ebb` instead, and each holds.
