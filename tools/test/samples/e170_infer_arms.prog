@@ -100,7 +100,7 @@
 ; One `Sig` and one `Ctx`, shared by every witness, so that a difference between
 ; two arms is a difference in the ARM and not in what it was handed.
 (def ia-i64 Term (t-primty "I64"))
-(def ia-arrow Term (t-pi (qw) (s-pure) ia-i64 ia-i64))
+(def ia-arrow Term (t-pi (qw) (seat (t-row false nil nil)) ia-i64 ia-i64))
 (def ia-ge0 (List RfAtom) (cons (r-atom (s-ge) (t-lit-i 0)) nil))
 
 (def ia-bool DataDecl
@@ -132,7 +132,7 @@
 (def ia-arms (List Term)
   (cons (t-var 0)
   (cons (t-type 0)
-  (cons (t-pi (qw) (s-pure) ia-i64 ia-i64)
+  (cons (t-pi (qw) (seat (t-row false nil nil)) ia-i64 ia-i64)
   (cons (t-lam (t-var 0))
   (cons (t-app (t-prim "pf") (t-lit-i 5))
   (cons (t-let (qw) (t-lit-i 1) (t-var 0))
@@ -168,7 +168,8 @@
       ((t-con dn cn a)   12)
       ((t-tcon dn a)     13)
       ((t-case sc ar df) 14)
-      ((t-refine b at)   15))))
+      ((t-refine b at)   15)
+      ((t-row tp es vs)  16))))
 
 ; ============================================================ this file's own equalities
 ; ⚑ NOT `conv`, NOT `subtype`. See the header: a family whose membership were
@@ -208,7 +209,7 @@
         (case b
           ((v-pi q2 s2 d2 c2)
             (and (qeq q q2)
-              (and (seat= s s2)
+              (and (conv (+ ia-lvl 1) (clos-apply (vseat-row s) (fresh ia-lvl)) (clos-apply (vseat-row s2) (fresh ia-lvl)))
                 (and (ia-vsame? d d2)
                      (ia-vsame? (clos-apply c (fresh ia-lvl)) (clos-apply c2 (fresh ia-lvl)))))))
           (_ false)))
@@ -424,7 +425,7 @@
 ; `uadd fu (uscale q ua)` and the identity is bound at `qw`, so the argument's
 ; usage is scaled on purpose. Comparing it would assert the scaling is absent.
 (def ia-id-at (-> Term Term)
-  (lam (tt) (t-ann (t-lam (t-var 0)) (t-pi (qw) (s-pure) tt tt))))
+  (lam (tt) (t-ann (t-lam (t-var 0)) (t-pi (qw) (seat (t-row false nil nil)) tt tt))))
 
 (def ia-app-ok? (-> Term Bool)
   (lam (t)
@@ -466,7 +467,7 @@
 ; witnesses drawn from the arm family. The refusals are the other half: a domain
 ; that is not a type, and a codomain that is not a type, at every q and seat.
 (def ia-qtys (List Qty) (cons (q0) (cons (q1) (cons (qw) nil))))
-(def ia-seats (List Seat) (cons (s-pure) (cons (s-proc) nil)))
+(def ia-seats (List Seat) (cons (seat (t-row false nil nil)) (cons (seat (t-row true nil nil)) nil)))
 (def ia-tys (List Term)
   (cons ia-i64
   (cons (t-type 0)
@@ -533,6 +534,7 @@
 (declare ia-tsame-mb (-> (Maybe Term) (Maybe Term) Bool))
 (declare ia-tsame-ka (-> (List KArm) (List KArm) Bool))
 (declare ia-tsame-ra (-> (List RfAtom) (List RfAtom) Bool))
+(declare ia-tsame-re (-> (List REnt) (List REnt) Bool))
 
 (def ia-opix (-> SymOp I64)
   (lam (o) (case o ((s-ge) 0) ((s-gt) 1) ((s-le) 2) ((s-lt) 3) ((s-ne) 4))))
@@ -542,6 +544,17 @@
     (case as
       (nil (case bs (nil true) (_ false)))
       ((cons x r) (case bs (nil false) ((cons y r2) (and (ia-tsame? x y) (ia-tsames r r2))))))))
+(def ia-tsame-re
+  (lam (as bs)
+    (case as
+      (nil (case bs (nil true) (_ false)))
+      ((cons x r)
+        (case bs
+          (nil false)
+          ((cons y r2)
+            (case x ((rent k l ts)
+              (case y ((rent k2 l2 ts2)
+                (and (ekind-eq k k2) (and (str-eq l l2) (and (ia-tsames ts ts2) (ia-tsame-re r r2))))))))))))))
 (def ia-tsame-mb
   (lam (a b)
     (case a
@@ -583,7 +596,7 @@
       ((t-lit-s v)    (case b ((t-lit-s w)    (str-eq v w)) (_ false)))
       ((t-app f x)    (case b ((t-app g y)    (and (ia-tsame? f g) (ia-tsame? x y))) (_ false)))
       ((t-pi q s d c) (case b ((t-pi q2 s2 d2 c2)
-                                (and (qeq q q2) (and (seat= s s2) (and (ia-tsame? d d2) (ia-tsame? c c2)))))
+                                (and (qeq q q2) (and (ia-tsame? (seat-row s) (seat-row s2)) (and (ia-tsame? d d2) (ia-tsame? c c2)))))
                         (_ false)))
       ((t-let q v bd) (case b ((t-let q2 v2 bd2)
                                 (and (qeq q q2) (and (ia-tsame? v v2) (ia-tsame? bd bd2))))
@@ -594,7 +607,10 @@
       ((t-case sc ar df) (case b ((t-case sc2 ar2 df2)
                                    (and (ia-tsame? sc sc2) (and (ia-tsame-ka ar ar2) (ia-tsame-mb df df2))))
                            (_ false)))
-      ((t-refine bs at) (case b ((t-refine bs2 at2) (and (ia-tsame? bs bs2) (ia-tsame-ra at at2))) (_ false))))))
+      ((t-refine bs at) (case b ((t-refine bs2 at2) (and (ia-tsame? bs bs2) (ia-tsame-ra at at2))) (_ false)))
+      ((t-row tp es vs) (case b ((t-row tp2 es2 vs2)
+                                  (and (case tp (true tp2) (false (not tp2))) (and (ia-tsame-re es es2) (ia-tsames vs vs2))))
+                          (_ false))))))
 
 ; normalization IN THE FIXTURE'S CONTEXT: `normalize` evaluates in the empty
 ; environment and cannot reach `t-var 0`, so the family's variable arm would be

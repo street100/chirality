@@ -7,12 +7,16 @@
 ; Term the kernel owns via import.
 (import "typing/qtt")                 ; Qty (t-pi carries the binder quantity)
 (import "typing/refine")              ; SymOp (the refinement op enum) for t-refine's atoms
+(import "typing/effect-row")          ; EKind (an entry's kind) for t-row's entries (E39)
 
-; ---- the effect seat: concrete 2-point instance, compared by equality only ---
-(data Seat () (s-pure) (s-proc))
+; ---- the effect seat: a one-field record over the Pi's row (E39, K1) ---------
+; The row is a Term at the codomain's depth: the Pi's own binder is in scope.
+(data Seat () (seat (row Term)))
 
 ; ---- a refinement-type atom: (op operand) e.g. (< n) -- E04 decision #6 --------
 (data RfAtom () (r-atom (op SymOp) (operand Term)))
+; ---- an effect-row entry: a resolved label at its kind, with its arguments ---
+(data REnt () (rent (kind EKind) (label Str) (args (List Term))))
 
 ; ---- syntax: de-Bruijn core terms --------------------------------------------
 (data Term ()
@@ -31,5 +35,7 @@
   (t-con    (dn Str) (cn Str) (args (List Term)))    ; a data constructor
   (t-tcon   (dn Str) (args (List Term)))             ; an applied data type
   (t-case   (scrut Term) (arms (List KArm)) (dflt (Maybe Term)))
-  (t-refine (base Term) (atoms (List RfAtom))))       ; {base | atoms} refinement type
+  (t-refine (base Term) (atoms (List RfAtom)))        ; {base | atoms} refinement type
+  (t-row    (top Bool) (ents (List REnt)) (vars (List Term))))   ; an effect row (E39, K2)
 (data KArm () (karm (cn Str) (nvars I64) (body Term)))
+(def seat-row (-> Seat Term) (lam (s) (case s ((seat r) r))))

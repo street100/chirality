@@ -230,7 +230,7 @@ R10 the demo: a root importing demo/_eff'
 
   # M1 -- the refusal off: seat-sub admits every application.
   mut_row m1-refusal-off lib/typing/kernel.chiral 1 \
-    '(lam (callee amb) (case (seat-crosses callee) (false true) (true (seat-crosses amb)))))' \
+    '(lam (callee amb) (case (vseat-crosses callee) (false true) (true (vrow-crosses amb)))))' \
     '(lam (callee amb) true))' \
     "$R_ALL"
 
@@ -245,7 +245,7 @@ R7 quantity-0 field in a => body'
   # M3 -- a lambda's body runs pure whatever its Pi: every => body that applies
   # a crossing is refused, so the admits that hold one go red.
   mut_row m3-lambda-ambient-pure lib/typing/kernel.chiral 1 \
-    '(case (check sig (ctx-bind qp dom c) s b' \
+    '(case (check sig (ctx-bind qp dom c) (clos-apply (vseat-row s) (fresh (ctx-len c))) b' \
     '(case (check sig (ctx-bind qp dom c) seat-none b' \
     'A1 => body: eff called from a => compile-main
 A2 curried =>: a -> outer binder returns the => closure

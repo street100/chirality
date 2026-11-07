@@ -112,13 +112,14 @@
 (declare pp-free-arms  (-> (List KArm) (List Str) (List Str)))
 (declare pp-free-atoms (-> (List RfAtom) (List Str) (List Str)))
 (declare pp-free-mb    (-> (Maybe Term) (List Str) (List Str)))
+(declare pp-free-ents  (-> (List REnt) (List Str) (List Str)))
 
 (def pp-free-names
   (lam (t acc)
     (case t
       ((t-var i)          acc)
       ((t-type n)         acc)
-      ((t-pi q s dm cd)   (pp-free-names cd (pp-free-names dm acc)))
+      ((t-pi q s dm cd)   (pp-free-names cd (pp-free-names (seat-row s) (pp-free-names dm acc))))
       ((t-lam body)       (pp-free-names body acc))
       ((t-app f a)        (pp-free-names a (pp-free-names f acc)))
       ((t-let q v body)   (pp-free-names body (pp-free-names v acc)))
@@ -131,7 +132,15 @@
       ((t-con dn cn args) (pp-free-list args (cons cn acc)))
       ((t-tcon dn args)   (pp-free-list args (cons dn acc)))
       ((t-case sc ar df)  (pp-free-mb df (pp-free-arms ar (pp-free-names sc acc))))
-      ((t-refine bs ats)  (pp-free-atoms ats (pp-free-names bs acc))))))
+      ((t-refine bs ats)  (pp-free-atoms ats (pp-free-names bs acc)))
+      ((t-row tp es vs)   (pp-free-list vs (pp-free-ents es acc))))))
+
+; an entry's label prints as a bare symbol, so it is a free name
+(def pp-free-ents
+  (lam (es acc)
+    (case es
+      (nil acc)
+      ((cons e rest) (case e ((rent k l as) (pp-free-ents rest (pp-free-list as (cons l acc)))))))))
 
 (def pp-free-list
   (lam (ts acc)
@@ -223,9 +232,20 @@
 (def pp-qty (-> Qty Str)
   (lam (q) (case q ((q0) "0") ((q1) "1") ((qw) "w"))))
 
-; the effect membrane, a token and not a defaultable field.
+; the effect membrane, a token and not a defaultable field. E39: `->` for the
+; empty row and `=>` for the top row with no entry and no variable, so every
+; diagnostic printed before the row keeps its text; any other row is `=>` with
+; the row as the arrow's first item, `pp-seat-item`.
+(def pp-row-plain (-> Term I64)                       ; 0 empty, 1 bare top, 2 other
+  (lam (r)
+    (case r
+      ((t-row tp es vs)
+        (case es
+          ((cons e x) 2)
+          (nil (case vs ((cons v x) 2) (nil (case tp (true 1) (false 0)))))))
+      (_ 2))))
 (def pp-seat (-> Seat Str)
-  (lam (s) (case s ((s-pure) "->") ((s-proc) "=>"))))
+  (lam (s) (case (=i (pp-row-plain (seat-row s)) 0) (true "->") (false "=>"))))
 
 ; not spelled `symop->s`: that name is already taken, at
 ; lowering/upper/closconv-driver:31, and `surface/` importing `lowering/` is the
@@ -265,8 +285,10 @@
 (declare pp-arm   (-> Str (List Str) KArm Doc))
 (declare pp-arm-go (-> Str Str (List Str) I64 (List Doc) Term Doc))
 (declare pp-atoms (-> Str (List Str) (List RfAtom) (List Doc)))
+(declare pp-ents  (-> Str (List Str) (List REnt) (List Doc) (List Doc)))
+(declare pp-seat-item (-> Str (List Str) Seat (List Doc) (List Doc)))
 
-; SIXTEEN arms, no `_`.  `parse-list` (parse.chiral:173-192) dispatches on the
+; SEVENTEEN arms, no `_`.  `parse-list` (parse.chiral:173-192) dispatches on the
 ; head symbol and everything else is an application, so there is no precedence
 ; to recover and no operator table: the grammar below is the whole target.
 (def pp-term
@@ -274,14 +296,16 @@
     (case t
       ((t-var i)   (d-tag "term-var" (d-text (pp-name-at ns i))))
       ((t-type n)  (pp-form "type" (cons (d-tag "term-lit" (d-text (i64->str n))) nil)))
-      ; `(-> (q x dom) cod)` / `(=> (q x dom) cod)`; the binder scopes over cod only.
+      ; `(-> (q x dom) cod)` / `(=> (q x dom) cod)`; the binder scopes over cod only,
+      ; and over the row, which prints first when it is neither empty nor bare top.
       ((t-pi q s dm cd)
         (let ((nm (pp-fresh p ns)))
           (pp-form (pp-seat s)
-            (cons (pp-call (cons (d-tag "term-qty" (d-text (pp-qty q)))
-                           (cons (d-tag "term-var" (d-text nm))
-                           (cons (pp-term p ns dm) nil))))
-            (cons (pp-term p (cons nm ns) cd) nil)))))
+            (pp-seat-item p (cons nm ns) s
+              (cons (pp-call (cons (d-tag "term-qty" (d-text (pp-qty q)))
+                             (cons (d-tag "term-var" (d-text nm))
+                             (cons (pp-term p ns dm) nil))))
+              (cons (pp-term p (cons nm ns) cd) nil))))))
       ((t-lam body)
         (let ((nm (pp-fresh p ns)))
           (pp-form "lam"
@@ -329,7 +353,28 @@
                                  (cons (pp-term p ns sc) (pp-arms p ns ar df))))
                      (d-text ")"))))))
       ((t-refine bs ats)
-        (pp-form "refine" (cons (pp-term p ns bs) (pp-atoms p ns ats)))))))
+        (pp-form "refine" (cons (pp-term p ns bs) (pp-atoms p ns ats))))
+      ; E39: `(row top (st x) e)`, top first, then the entries, then the variables.
+      ((t-row tp es vs)
+        (pp-form "row"
+          (let ((rest (pp-ents p ns es (pp-args p ns vs))))
+            (case tp (true (cons (d-tag "term-kw" (d-text "top")) rest)) (false rest))))))))
+
+(def pp-seat-item
+  (lam (p ns s rest)
+    (case (=i (pp-row-plain (seat-row s)) 2)
+      (true (cons (pp-term p ns (seat-row s)) rest))
+      (false rest))))
+
+(def pp-ents
+  (lam (p ns es rest)
+    (case es
+      (nil rest)
+      ((cons e r)
+        (case e
+          ((rent k l as)
+            (cons (pp-call (cons (d-tag "term-name" (d-text l)) (pp-args p ns as)))
+                  (pp-ents p ns r rest))))))))
 
 (def pp-args
   (lam (p ns ts)

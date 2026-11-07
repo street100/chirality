@@ -28,7 +28,6 @@
 ; The inverse of loader's core->term (near-identity; Term is de-Bruijn so binder
 ; names become "_", and a KArm's nvars count expands to that many "_" names).
 (def dqty->i   (-> Qty I64)   (lam (q) (case q ((q0) 0) ((q1) 1) ((qw) 2))))
-(def dseat->i  (-> Seat I64)  (lam (s) (case s ((s-pure) 0) ((s-proc) 1))))
 (def symop->s (-> SymOp Str) (lam (o) (case o ((s-ge) ">=") ((s-gt) ">") ((s-le) "<=") ((s-lt) "<") ((s-ne) "!="))))
 
 (declare nnames (-> I64 (List Str)))
@@ -39,13 +38,14 @@
 (declare tc-arms     (-> (List KArm) (List CArm)))
 (declare tc-atoms    (-> (List RfAtom) (List CAtom)))
 (declare tc-mb       (-> (Maybe Term) (Maybe Core)))
+(declare tc-ents     (-> (List REnt) (List CEnt)))
 (def term->core (lam (t)
   (case t
     ((t-lit-i v)          (c-lit-i v))
     ((t-lit-s v)          (c-lit-s v))
     ((t-var ix)           (c-var ix))
     ((t-type l)           (c-type l))
-    ((t-pi q s dom cod)   (c-pi (dqty->i q) (dseat->i s) "_" (term->core dom) (term->core cod)))
+    ((t-pi q s dom cod)   (c-pi (dqty->i q) (term->core (seat-row s)) "_" (term->core dom) (term->core cod)))
     ((t-lam b)            (c-lam "_" (term->core b)))
     ((t-let q v b)        (c-let (dqty->i q) "_" (term->core v) (term->core b)))
     ((t-ann e ty)         (c-ann (term->core e) (term->core ty)))
@@ -56,11 +56,13 @@
     ((t-global name)      (c-global name))
     ((t-prim name)        (c-prim name))
     ((t-app f a)          (c-app (term->core f) (term->core a)))
-    ((t-case sc arms df)  (c-case (term->core sc) (tc-arms arms) (tc-mb df))))))
+    ((t-case sc arms df)  (c-case (term->core sc) (tc-arms arms) (tc-mb df)))
+    ((t-row tp es vs)     (c-row tp (tc-ents es) (tc-list vs))))))
 (def tc-list  (lam (ts) (case ts (nil nil) ((cons x r) (cons (term->core x) (tc-list r))))))
 (def tc-arms  (lam (as) (case as (nil nil) ((cons a r) (case a ((karm cn nv b) (cons (carm cn (nnames nv) (term->core b)) (tc-arms r))))))))
 (def tc-atoms (lam (as) (case as (nil nil) ((cons a r) (case a ((r-atom op tm) (cons (catom (symop->s op) (term->core tm)) (tc-atoms r))))))))
 (def tc-mb    (lam (m) (case m (none none) ((some c) (some (term->core c))))))
+(def tc-ents  (lam (es) (case es (nil nil) ((cons e r) (case e ((rent k l as) (cons (cent k l (tc-list as)) (tc-ents r))))))))
 
 ; ---------------------------------------------------------------- SigV builder
 ; A read-only SigV over a checked Sig: each global's stored TYPE Term and BODY

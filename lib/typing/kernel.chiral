@@ -10,28 +10,33 @@
 ; the data layer can reference Term without a cycle -- E04 decision #7); this file
 ; OWNS the Value ADT + the judgment. Convergence seams:
 ;   q : Qty (E5, imported here -- E3's I64 placeholder converged to Qty at E4);
-;   Seat concrete 2-point, threaded through the judgment as the ambient `amb`
-;   (E171): the refusal is in infer-app2, rule 3 (on-binder) is E159's, and the
-;   row over Seat is enforcement/N25's; subtype's Pi row-subsumption ->
-;   E39; globals/prims, data values, let, literals -> E6/full-ADT assembly.
+;   the ambient `amb` is a row Value (E39 over E171): the refusal is in
+;   infer-app2, rule 3 (on-binder) is E159's, the row's carrier, algebra and
+;   subtype's Pi arm are E39's (typing/effect-row); globals/prims, data
+;   values, let, literals -> E6/full-ADT assembly.
 (import "typing/qtt")                 ; brings prelude + Qty (q0/q1/qw) + uzero/uadd/uscale/qfits
 (import "typing/refine")              ; Constraint + entails/is-empty/satisfies/c-* (VRefine, E04 #6)
 (import "surface/syntax")              ; the shared full-ADT Term + KArm + Seat (leaf; E04 decision #7)
 (import "surface/data")                ; DataDecl (Sig.datas + the con/case arms reuse E6/E7)
 (import "typing/diag")                 ; E157: Reason -- the six err arms below carry a VALUE
+(import "typing/effect-row")           ; E39: EKind, the label table, the row algebra
 
 ; ---- semantics: values / closures / neutrals (Value <-> Clos mutual) ---------
 (data Value ()
   (v-type (n I64))
-  (v-pi   (q Qty) (s Seat) (dom Value) (cod Clos))
+  (v-pi   (q Qty) (s VSeat) (dom Value) (cod Clos))
   (v-lam  (body Clos))
   (v-ne   (head Neut) (spine (List Value)))
   (v-primty (n Str))                                 ; a primitive type value
   (v-lit-i (v I64)) (v-lit-s (v Str))                ; literal values
   (v-con  (dn Str) (cn Str) (args (List Value)))     ; a constructor value
   (v-tcon (dn Str) (args (List Value)))              ; a data-type value
-  (v-refine (base Value) (cns Constraint)))          ; {base | cns} refinement type (E04 #6)
+  (v-refine (base Value) (cns Constraint))           ; {base | cns} refinement type (E04 #6)
+  (v-row  (top Bool) (ents (List VEnt)) (vars (List Value))))   ; an effect row (E39)
+(data VEnt () (vent (kind EKind) (label Str) (args (List Value))))
 (data Clos () (clos (env (List Value)) (body Term)))
+; the Pi's row as a closure beside `cod`, at the codomain's depth (rule 4, K1)
+(data VSeat () (vseat (row Clos)))
 (data Neut ()
   (n-var    (lvl I64))
   (n-global (n Str))                                 ; a stuck global (slice 3: unfolds via Sig)
@@ -310,7 +315,11 @@
 ; crosses iff ANY arrow of its Pi spine is effectful. Computed from the stored
 ; type rather than cached in a registry -- the type IS the authority, so there is
 ; no second copy to fall out of sync.
-(def seat-crosses (-> Seat Bool) (lam (s) (case s ((s-pure) false) ((s-proc) true))))
+; E39: the projection of a written row, through the algebra's `row-crosses`; a
+; row that is not a `t-row` is a row variable, which may hold anything.
+(def trow-crosses (-> Term Bool)
+  (lam (t) (case t ((t-row tp es vs) (row-crosses REnt Term tp es vs)) (_ true))))
+(def seat-crosses (-> Seat Bool) (lam (s) (trow-crosses (seat-row s))))
 (declare ty-crosses (-> Term Bool))
 (def ty-crosses
   (lam (t)
@@ -432,25 +441,34 @@
 (declare quote-neut  (-> I64 Neut (List Value) Term))
 (declare normalize   (-> Term Term))
 (declare spine->apps (-> Term I64 (List Value) Term))
-(declare infer       (-> Sig Ctx Seat Term TcR))
-(declare check       (-> Sig Ctx Seat Term Value CkR))
-(declare check-body  (-> Sig Ctx Seat Term Value CkR))
-(declare subsume     (-> Sig Ctx Seat Term Value CkR))
+; E39: the row's walkers and comparisons
+(declare eval-ents     (-> (List Value) (List REnt) (List VEnt)))
+(declare eval-row-vars (-> (List Value) Value (List Term) Value))
+(declare quote-vents   (-> I64 (List VEnt) (List REnt)))
+(declare vseat-row     (-> VSeat Clos))
+(declare row-vle       (-> I64 Value Value Bool))
+(declare row-veq       (-> I64 Value Value Bool))
+(declare infer       (-> Sig Ctx Value Term TcR))
+(declare check       (-> Sig Ctx Value Term Value CkR))
+(declare check-body  (-> Sig Ctx Value Term Value CkR))
+(declare subsume     (-> Sig Ctx Value Term Value CkR))
 (declare subtype     (-> I64 Value Value Bool))
 (declare infer-pi    (-> Sig Ctx Qty Term Term TcR))
 (declare infer-pi2   (-> Sig Ctx I64 Term Term TcR))
-(declare infer-app   (-> Sig Ctx Seat Term Term TcR))
-(declare infer-app2  (-> Sig Ctx Seat Term Value (List Qty) TcR))
+(declare infer-app   (-> Sig Ctx Value Term Term TcR))
+(declare infer-app2  (-> Sig Ctx Value Term Value (List Qty) TcR))
 (declare infer-pi-lin (-> Sig Ctx Qty I64 Term Term TcR))
-(declare infer-let   (-> Sig Ctx Seat Qty Term Term TcR))
-(declare infer-let2  (-> Sig Ctx Seat Qty Term Term Value (List Qty) TcR))
-(declare check-let   (-> Sig Ctx Seat Qty Term Term Value CkR))
-(declare check-let2  (-> Sig Ctx Seat Qty Term Term Value Value (List Qty) CkR))
-(declare infer-let3  (-> Sig Ctx Seat Qty Term Term Value (List Qty) TcR))
-(declare check-let3  (-> Sig Ctx Seat Qty Term Term Value Value (List Qty) CkR))
-(declare infer-ann   (-> Sig Ctx Seat Term Term TcR))
-(declare infer-ann2  (-> Sig Ctx Seat Term Term Value TcR))
+(declare infer-let   (-> Sig Ctx Value Qty Term Term TcR))
+(declare infer-let2  (-> Sig Ctx Value Qty Term Term Value (List Qty) TcR))
+(declare check-let   (-> Sig Ctx Value Qty Term Term Value CkR))
+(declare check-let2  (-> Sig Ctx Value Qty Term Term Value Value (List Qty) CkR))
+(declare infer-let3  (-> Sig Ctx Value Qty Term Term Value (List Qty) TcR))
+(declare check-let3  (-> Sig Ctx Value Qty Term Term Value Value (List Qty) CkR))
+(declare infer-ann   (-> Sig Ctx Value Term Term TcR))
+(declare infer-ann2  (-> Sig Ctx Value Term Term Value TcR))
 (declare infer-global (-> Sig Ctx Str TcR))
+(declare infer-trow   (-> Sig Ctx (List REnt) (List Term) TcR))
+(declare check-row-args (-> Sig Ctx Value (List Term) CkR))
 (declare infer-prim   (-> Sig Ctx Str TcR))
 ; ---- E04 slice 4b-i: the con/tcon typing arms + helpers ----------------------
 (declare tcr->ckr        (-> TcR CkR))
@@ -464,22 +482,22 @@
 (declare check-tcon      (-> Sig Ctx Str (List Term) (Maybe Value) TcR))
 (declare check-tparams   (-> Sig Ctx (List Term) (List Term) (List Value) (Maybe Value) Str TcR))
 (declare finish-tcon     (-> Sig Ctx (Maybe Value) Str TcR))
-(declare check-con       (-> Sig Ctx Seat Str Str (List Term) (Maybe Value) TcR))
-(declare con-with-targs  (-> Sig Ctx Seat Str Str (List Term) (Maybe Value) DataDecl (List Field) TcR))
-(declare con-check       (-> Sig Ctx Seat Str Str (List Term) (List Value) (List Field) TcR))
-(declare check-con-args  (-> Sig Ctx Seat (List Term) (List (Pair Qty Value)) (List Qty) UR))
-(declare solve-con-params (-> Sig Ctx Seat I64 (List Field) (List Term) (Maybe (List Value))))
-(declare solve-slots     (-> Sig Ctx Seat I64 (List Field) (List Term) (List (Maybe Value)) (List (Maybe Value))))
+(declare check-con       (-> Sig Ctx Value Str Str (List Term) (Maybe Value) TcR))
+(declare con-with-targs  (-> Sig Ctx Value Str Str (List Term) (Maybe Value) DataDecl (List Field) TcR))
+(declare con-check       (-> Sig Ctx Value Str Str (List Term) (List Value) (List Field) TcR))
+(declare check-con-args  (-> Sig Ctx Value (List Term) (List (Pair Qty Value)) (List Qty) UR))
+(declare solve-con-params (-> Sig Ctx Value I64 (List Field) (List Term) (Maybe (List Value))))
+(declare solve-slots     (-> Sig Ctx Value I64 (List Field) (List Term) (List (Maybe Value)) (List (Maybe Value))))
 (declare slots-init      (-> I64 (List (Maybe Value))))
 (declare slot-get        (-> (List (Maybe Value)) I64 (Maybe Value)))
 (declare slot-set        (-> (List (Maybe Value)) I64 Value (List (Maybe Value))))
 (declare slots-all       (-> (List (Maybe Value)) (Maybe (List Value))))
 ; ---- E04 slice 4b-ii: the case typing arm + helpers --------------------------
-(declare check-case      (-> Sig Ctx Seat Term (List KArm) (Maybe Term) (Maybe Value) TcR))
-(declare case-branches   (-> Sig Ctx Seat DataDecl (List Value) Term (List KArm) CaseSt CaseR))
-(declare proc-branch     (-> Sig Ctx Seat DataDecl (List Value) Term (List KArm) Str I64 Term (List Field) (Maybe Value) (Maybe (List Qty)) (List Str) CaseR))
-(declare proc-branch2    (-> Sig Ctx Seat DataDecl (List Value) Term (List KArm) Str I64 Term (List (Pair Qty Value)) (Maybe Value) (Maybe (List Qty)) (List Str) CaseR))
-(declare branch-finish   (-> Sig Ctx Seat Term (List KArm) Str (List Qty) (List (Pair Qty Value)) (Maybe Value) (Maybe (List Qty)) (List Str) DataDecl (List Value) CaseR))
+(declare check-case      (-> Sig Ctx Value Term (List KArm) (Maybe Term) (Maybe Value) TcR))
+(declare case-branches   (-> Sig Ctx Value DataDecl (List Value) Term (List KArm) CaseSt CaseR))
+(declare proc-branch     (-> Sig Ctx Value DataDecl (List Value) Term (List KArm) Str I64 Term (List Field) (Maybe Value) (Maybe (List Qty)) (List Str) CaseR))
+(declare proc-branch2    (-> Sig Ctx Value DataDecl (List Value) Term (List KArm) Str I64 Term (List (Pair Qty Value)) (Maybe Value) (Maybe (List Qty)) (List Str) CaseR))
+(declare branch-finish   (-> Sig Ctx Value Term (List KArm) Str (List Qty) (List (Pair Qty Value)) (Maybe Value) (Maybe (List Qty)) (List Str) DataDecl (List Value) CaseR))
 ; E04 #6 R3: the path-sensitivity narrow hook (refine.py _narrow)
 (declare narrow-branch   (-> Ctx Term Str Ctx))
 (declare narrow-side     (-> Ctx Str Bool Bool OperR OperR Ctx))
@@ -493,8 +511,8 @@
 (declare is-cmp-op       (-> Str Bool))
 (declare unann-term      (-> Term Term))
 (declare both-oper?      (-> OperR OperR Bool))
-(declare finish-case     (-> Sig Ctx Seat DataDecl (Maybe Term) (List Qty) CaseSt TcR))
-(declare case-with-default (-> Sig Ctx Seat (Maybe Value) (Maybe (List Qty)) (List Qty) Term TcR))
+(declare finish-case     (-> Sig Ctx Value DataDecl (Maybe Term) (List Qty) CaseSt TcR))
+(declare case-with-default (-> Sig Ctx Value (Maybe Value) (Maybe (List Qty)) (List Qty) Term TcR))
 (declare finish-join     (-> Value (Maybe (List Qty)) (List Qty) TcR))
 (declare bind-fields     (-> Ctx (List (Pair Qty Value)) Ctx))
 (declare nth-qty         (-> (List Qty) I64 Qty))
@@ -508,6 +526,8 @@
 (declare ub-arms         (-> I64 I64 (List KArm) Bool))
 (declare ub-mb           (-> I64 I64 (Maybe Term) Bool))
 (declare ub-ratoms       (-> I64 I64 (List RfAtom) Bool))
+(declare ub-ents         (-> I64 I64 (List REnt) Bool))
+(declare sc-ents         (-> I64 I64 (List REnt) (List REnt)))
 (declare sc-ratoms       (-> I64 I64 (List RfAtom) (List RfAtom)))
 (declare sc-at           (-> I64 I64 Term Term))
 (declare sc-any          (-> I64 I64 (List Term) (List Term)))
@@ -531,7 +551,7 @@
 (declare check-ratoms    (-> Sig Ctx (List RfAtom) TcR))
 (declare obase-i64?      (-> Value Bool))
 (declare operand-ok?     (-> Value Bool))
-(declare check-against   (-> Sig Ctx Seat Term Value Constraint CkR))
+(declare check-against   (-> Sig Ctx Value Term Value Constraint CkR))
 (declare refine-entails? (-> Value Constraint Bool))
 (declare subtype-into    (-> I64 Value Value Constraint Bool))
 (declare unann-lit       (-> Term (Maybe I64)))
@@ -539,7 +559,6 @@
 (declare snoc        (-> (List Value) Value (List Value)))
 (declare stuck       Value)
 (declare fresh       (-> I64 Value))
-(declare seat=       (-> Seat Seat Bool))
 (declare is-lam      (-> Value Bool))
 (declare app-either  (-> Value Value Value))
 
@@ -557,19 +576,20 @@
   (lam (xs y)
     (case xs ((nil) (cons y nil)) ((cons x r) (cons x (snoc r y))))))
 
-(def seat=
-  (lam (a b)
-    (case a
-      ((s-pure) (case b ((s-pure) true) (_ false)))
-      ((s-proc) (case b ((s-proc) true) (_ false))))))
-
 ; E171: the membrane. `seat-none` is the pure ambient: every top-level caller,
 ; every type judgment and every erased position runs at it. `seat-sub` is the
 ; one rule, read once, in `infer-app2`: a crossing callee needs a crossing seat.
-(def seat-none Seat (s-pure))
-(def seat-sub (-> Seat Seat Bool)
-  (lam (callee amb) (case (seat-crosses callee) (false true) (true (seat-crosses amb)))))
-(def seat-at (-> Qty Seat Seat) (lam (q amb) (case q ((q0) seat-none) (_ amb))))
+; E39: the ambient is a row Value and `seat-none` the empty row. `seat-sub`
+; reads the projection of both rows, which answers as the bit did while only
+; the empty and the top row exist.
+(def vrow-crosses (-> Value Bool)
+  (lam (v) (case v ((v-row tp es vs) (row-crosses VEnt Value tp es vs)) (_ true))))
+(def vseat-crosses (-> VSeat Bool)
+  (lam (s) (case s ((vseat r) (vrow-crosses (clos-apply r stuck))))))
+(def seat-none Value (v-row false nil nil))
+(def seat-sub (-> VSeat Value Bool)
+  (lam (callee amb) (case (vseat-crosses callee) (false true) (true (vrow-crosses amb)))))
+(def seat-at (-> Qty Value Value) (lam (q amb) (case q ((q0) seat-none) (_ amb))))
 
 (def qeq (-> Qty Qty Bool)
   (lam (a b)
@@ -683,7 +703,7 @@
     (case t
       ((t-var i)       (nth env i))
       ((t-type n)      (v-type n))
-      ((t-pi q s d c)  (v-pi q s (eval-term env d) (clos env c)))
+      ((t-pi q s d c)  (v-pi q (vseat (clos env (seat-row s))) (eval-term env d) (clos env c)))
       ((t-lam b)       (v-lam (clos env b)))
       ((t-app f a)     (vapp (eval-term env f) (eval-term env a)))
       ((t-let q v b)   (eval-term (cons (eval-term env v) env) b))
@@ -696,7 +716,34 @@
       ((t-con dn cn a) (v-con dn cn (eval-args env a)))
       ((t-tcon dn a)   (v-tcon dn (eval-args env a)))
       ((t-case s arms dflt) (eval-case env (eval-term env s) arms dflt))
-      ((t-refine base atoms) (v-refine (eval-term env base) (fold-atoms env c-top atoms))))))
+      ((t-refine base atoms) (v-refine (eval-term env base) (fold-atoms env c-top atoms)))
+      ((t-row tp es vs) (eval-row-vars env (v-row tp (eval-ents env es) nil) vs)))))
+
+; E39, K6: a row variable bound to a row merges into the entries. Eval holds no
+; level to compare at, so the merge folds with an equality that never meets
+; and keeps duplicates; the order and the equality are by inclusion, which a
+; duplicate does not move.
+(def eval-ents
+  (lam (env es)
+    (case es
+      (nil nil)
+      ((cons e r) (case e ((rent k l as) (cons (vent k l (eval-args env as)) (eval-ents env r))))))))
+(def vent-never (-> VEnt VEnt Bool) (lam (a b) false))
+(def val-never (-> Value Value Bool) (lam (a b) false))
+(def row-add (-> Value Value Value)
+  (lam (acc x)
+    (case acc
+      ((v-row tp es vs)
+        (case x
+          ((v-row tp2 es2 vs2)
+            (row-lub VEnt Value Value vent-never val-never (lam (t e v) (v-row t e v)) tp es vs tp2 es2 vs2))
+          (_ (v-row tp es (snoc vs x)))))
+      (_ acc))))
+(def eval-row-vars
+  (lam (env acc vs)
+    (case vs
+      (nil acc)
+      ((cons v r) (eval-row-vars env (row-add acc (eval-term env v)) r)))))
 
 (def vapp
   (lam (f a)
@@ -721,7 +768,9 @@
       ((v-pi q s d c) (case b
                         ((v-pi q2 s2 d2 c2)
                           (and (qeq q q2)                     ; quantity part of =
-                            (and (seat= s s2)                 ; seat part of =
+                            (and (row-veq (+ lvl 1)           ; row part of =, at the fresh variable
+                                          (clos-apply (vseat-row s)  (fresh lvl))
+                                          (clos-apply (vseat-row s2) (fresh lvl)))
                               (and (conv lvl d d2)
                                 (conv (+ lvl 1)
                                       (clos-apply c  (fresh lvl))
@@ -741,6 +790,7 @@
       ((v-refine ab ac) (case b                             ; refine.py _conv: base conv + constraint EQ
                           ((v-refine bb bc) (and (conv lvl ab bb) (c-eq ac bc)))
                           (_ false)))
+      ((v-row tp es vs) (row-veq lvl a b))                   ; E39: mutual inclusion
       ((v-lam c)      false))))                              ; dead: eta handled lams
 
 (declare head-eq (-> Neut Neut Bool))
@@ -755,6 +805,37 @@
   (lam (lvl h sp b)
     (case b
       ((v-ne h2 sp2) (and (head-eq h h2) (conv-spine lvl sp sp2)))
+      ((v-row tp es vs) (row-veq lvl (v-ne h sp) b))        ; E39: a neutral is the row of itself
+      (_ false))))
+
+; ---- E39: rows compared through the algebra ---------------------------------
+; A neutral met in a row's place is a row variable, the row `{vars: [it]}`, so a
+; bare `e` and `(row e)` are one row. Entries compare by kind, label and
+; arguments; variables by `conv`; both at `lvl`.
+(def vseat-row (lam (s) (case s ((vseat r) r))))
+(def vrow-of (-> Value Value)
+  (lam (v) (case v ((v-ne h sp) (v-row false nil (cons v nil))) (_ v))))
+(def vent-eq (-> I64 VEnt VEnt Bool)
+  (lam (lvl a b)
+    (case a ((vent k l as) (case b ((vent k2 l2 as2)
+      (and (ekind-eq k k2) (and (str-eq l l2) (conv-spine lvl as as2)))))))))
+(def row-vle
+  (lam (lvl a b)
+    (case (vrow-of a)
+      ((v-row xt xe xv)
+        (case (vrow-of b)
+          ((v-row yt ye yv)
+            (row-le VEnt Value (lam (x y) (vent-eq lvl x y)) (lam (x y) (conv lvl x y)) xt xe xv yt ye yv))
+          (_ false)))
+      (_ false))))
+(def row-veq
+  (lam (lvl a b)
+    (case (vrow-of a)
+      ((v-row xt xe xv)
+        (case (vrow-of b)
+          ((v-row yt ye yv)
+            (row-eq VEnt Value (lam (x y) (vent-eq lvl x y)) (lam (x y) (conv lvl x y)) xt xe xv yt ye yv))
+          (_ false)))
       (_ false))))
 
 (def conv-spine
@@ -772,7 +853,8 @@
   (lam (lvl v)
     (case v
       ((v-type n)     (t-type n))
-      ((v-pi q s d c) (t-pi q s (quote-val lvl d)
+      ((v-pi q s d c) (t-pi q (seat (quote-val (+ lvl 1) (clos-apply (vseat-row s) (fresh lvl))))
+                           (quote-val lvl d)
                            (quote-val (+ lvl 1) (clos-apply c (fresh lvl)))))
       ((v-lam c)      (t-lam (quote-val (+ lvl 1) (clos-apply c (fresh lvl)))))
       ((v-ne h sp)    (quote-neut lvl h sp))
@@ -781,7 +863,13 @@
       ((v-lit-s x)    (t-lit-s x))
       ((v-con dn cn a) (t-con dn cn (quote-args lvl a)))
       ((v-tcon dn a)  (t-tcon dn (quote-args lvl a)))
-      ((v-refine b cns) (t-refine (quote-val lvl b) (refine-atoms lvl cns))))))
+      ((v-refine b cns) (t-refine (quote-val lvl b) (refine-atoms lvl cns)))
+      ((v-row tp es vs) (t-row tp (quote-vents lvl es) (quote-args lvl vs))))))
+(def quote-vents
+  (lam (lvl es)
+    (case es
+      (nil nil)
+      ((cons e r) (case e ((vent k l as) (cons (rent k l (quote-args lvl as)) (quote-vents lvl r))))))))
 
 (def quote-neut
   (lam (lvl h sp)
@@ -800,11 +888,12 @@
 
 ; ============================================================ E4: bidirectional
 
-; subtype = conversion + universe cumulativity. Pi row-subsumption is an E39
-; seam (falls through to conv here -- strict, sound, not yet subsumptive).
 ; subtype = conversion + universe cumulativity + the VRefine rules (refine.py
 ; _subtype): refine<:refine = base-conv + entails; refine<:base = forget; base<:
 ; refine only if the refinement is trivial (TOP).
+; E39, rule 1: a Pi is below a Pi with the same quantity whose row is above its
+; own at the fresh variable, its domain contravariant and its codomain
+; covariant, so a `->` value is accepted where a `=>` is wanted.
 (def subtype
   (lam (lvl a b)
     (case a
@@ -815,6 +904,18 @@
       ((v-refine ab ac) (case b
                           ((v-refine bb bc) (and (conv lvl ab bb) (entails ac bc)))
                           (_ (subtype lvl ab b))))            ; forget the refinement
+      ((v-pi q s d c) (case b
+                        ((v-pi q2 s2 d2 c2)
+                          (and (qeq q q2)
+                            (and (row-vle (+ lvl 1)
+                                          (clos-apply (vseat-row s)  (fresh lvl))
+                                          (clos-apply (vseat-row s2) (fresh lvl)))
+                              (and (subtype lvl d2 d)
+                                (subtype (+ lvl 1)
+                                         (clos-apply c  (fresh lvl))
+                                         (clos-apply c2 (fresh lvl)))))))
+                        ((v-refine bb bc) (subtype-into lvl a bb bc))
+                        (_ (conv lvl a b))))
       (_ (case b
            ((v-refine bb bc) (subtype-into lvl a bb bc))
            (_ (conv lvl a b)))))))
@@ -843,7 +944,37 @@
       ((t-tcon dn args)   (check-tcon sig c dn args none))              ; applied data type : Type 0
       ((t-con dn cn args) (check-con sig c amb dn cn args none))            ; constructor : VTCon
       ((t-case sc arms df) (check-case sig c amb sc arms df none))          ; case
-      ((t-refine base atoms) (check-refine sig c base atoms)))))        ; {base | atoms} : Type 0
+      ((t-refine base atoms) (check-refine sig c base atoms))         ; {base | atoms} : Type 0
+      ((t-row tp es vs)   (infer-trow sig c es vs)))))                ; a row : Row (E39)
+
+; E39: a row. Each entry's arity is the table's, each argument checks at its
+; kind's argument type, each variable at Row; the row is a type and erases.
+(def ekind-argty (-> EKind Value) (lam (k) (case k ((ek-region) (v-primty "Region")))))
+(def check-row-args
+  (lam (sig c ty as)
+    (case as
+      (nil (ck-ok (uzero (ctx-len c))))
+      ((cons a r) (case (check sig c seat-none a ty)
+                    ((ck-err m) (ck-err m))
+                    ((ck-ok u) (check-row-args sig c ty r)))))))
+(def infer-trow
+  (lam (sig c es vs)
+    (case es
+      (nil (case vs
+             (nil (tc-ok (v-primty "Row") (uzero (ctx-len c))))
+             ((cons v r) (case (check sig c seat-none v (v-primty "Row"))
+                           ((ck-err m) (tc-err m))
+                           ((ck-ok u) (infer-trow sig c nil r))))))
+      ((cons e r)
+        (case e ((rent k l as)
+          (case (label-find l)
+            (none (tc-err (r-unbound (subj-atom l))))
+            ((some d) (case d ((label-def n dk ar)
+              (case (=i ar (llen Term as))
+                (false (tc-err (r-judged (subj-atom l) (jg-ctor-arity))))   ; step 4's Judg arm owns the text
+                (true (case (check-row-args sig c (ekind-argty dk) as)
+                        ((ck-err m) (tc-err m))
+                        ((ck-ok u) (infer-trow sig c r vs)))))))))))))))
 
 ; global/prim: look the declared type up in the Sig, eval it (globals have closed
 ; types), synthesize it with empty usage. Ports kernel.py infer's Global/Prim arms.
@@ -958,7 +1089,7 @@
       ((t-lam b)
         (case want
           ((v-pi qp s dom cod)
-            (case (check sig (ctx-bind qp dom c) s b (clos-apply cod (fresh (ctx-len c))))
+            (case (check sig (ctx-bind qp dom c) (clos-apply (vseat-row s) (fresh (ctx-len c))) b (clos-apply cod (fresh (ctx-len c))))
               ((ck-err m) (ck-err m))
               ((ck-ok ub) (strip-binder ub qp))))
           (_ (ck-err (r-judged (subj-none) (jg-lam-nonfn))))))
@@ -1204,7 +1335,7 @@
   (lam (b depth t)
     (case t
       ((t-var i)          (case (<=i depth i) (true (<i i (+ depth b))) (false false)))
-      ((t-pi q s d c)     (or (ub-at b depth d) (ub-at b (+ depth 1) c)))
+      ((t-pi q s d c)     (or (ub-at b depth d) (or (ub-at b (+ depth 1) (seat-row s)) (ub-at b (+ depth 1) c))))
       ((t-lam bd)         (ub-at b (+ depth 1) bd))
       ((t-app f a)        (or (ub-at b depth f) (ub-at b depth a)))
       ((t-let q v bd)     (or (ub-at b depth v) (ub-at b (+ depth 1) bd)))
@@ -1213,7 +1344,11 @@
       ((t-con dn cn as)   (ub-any b depth as))
       ((t-case sc arms df) (or (ub-at b depth sc) (or (ub-arms b depth arms) (ub-mb b depth df))))
       ((t-refine base ats) (or (ub-at b depth base) (ub-ratoms b depth ats)))
+      ((t-row tp es vs)   (or (ub-ents b depth es) (ub-any b depth vs)))
       (_ false))))
+(def ub-ents
+  (lam (b depth es) (case es (nil false)
+    ((cons e r) (case e ((rent k l as) (or (ub-any b depth as) (ub-ents b depth r))))))))
 (def ub-ratoms
   (lam (b depth ats) (case ats (nil false)
     ((cons a r) (case a ((r-atom op oper) (or (ub-at b depth oper) (ub-ratoms b depth r))))))))
@@ -1230,7 +1365,7 @@
     (case t
       ((t-var i)          (case (<i i depth) (true (t-var i)) (false (t-var (- i delta)))))
       ((t-type n)         (t-type n))
-      ((t-pi q s d c)     (t-pi q s (sc-at delta depth d) (sc-at delta (+ depth 1) c)))
+      ((t-pi q s d c)     (t-pi q (seat (sc-at delta (+ depth 1) (seat-row s))) (sc-at delta depth d) (sc-at delta (+ depth 1) c)))
       ((t-lam bd)         (t-lam (sc-at delta (+ depth 1) bd)))
       ((t-app f a)        (t-app (sc-at delta depth f) (sc-at delta depth a)))
       ((t-let q v bd)     (t-let q (sc-at delta depth v) (sc-at delta (+ depth 1) bd)))
@@ -1243,7 +1378,11 @@
       ((t-con dn cn as)   (t-con dn cn (sc-any delta depth as)))
       ((t-tcon dn as)     (t-tcon dn (sc-any delta depth as)))
       ((t-case sc arms df) (t-case (sc-at delta depth sc) (sc-arms delta depth arms) (sc-mb delta depth df)))
-      ((t-refine base ats) (t-refine (sc-at delta depth base) (sc-ratoms delta depth ats))))))
+      ((t-refine base ats) (t-refine (sc-at delta depth base) (sc-ratoms delta depth ats)))
+      ((t-row tp es vs)   (t-row tp (sc-ents delta depth es) (sc-any delta depth vs))))))
+(def sc-ents
+  (lam (delta depth es) (case es (nil nil)
+    ((cons e r) (case e ((rent k l as) (cons (rent k l (sc-any delta depth as)) (sc-ents delta depth r))))))))
 (def sc-ratoms
   (lam (delta depth ats) (case ats (nil nil)
     ((cons a r) (case a ((r-atom op oper) (cons (r-atom op (sc-at delta depth oper)) (sc-ratoms delta depth r))))))))

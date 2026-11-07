@@ -1,0 +1,10 @@
+; s1_hof.prog -- E39 Phase 58, row S1: a `->` value where a `=>` is wanted, by
+; subsumption, through a variable and directly; exit 122, 82042 mod 256
+; (docs/arcs/parts/enforcement-N25.md §7 FLAG 2: 162 there was `other` run in
+; `inc`'s place). tools/test/effect-row.sh hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def other (-> I64 I64) (lam (x) (* x 2)))
+(def hof (=> (=> I64 I64) I64) (lam (f) (f 41)))
+(def via-var (=> (-> I64 I64) I64) (lam (f) (hof f)))
+(def compile-main (=> I64 I64) (lam (n) (% (+ (via-var inc) (* 1000 (hof other))) 256)))

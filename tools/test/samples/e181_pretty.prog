@@ -66,8 +66,8 @@
 ; disagree, so they are the same term read twice (the E174/E175 convention).
 (def pz-t01 Term (t-lam (t-var 0)))
 (def pz-t02 Term (t-type 0))
-(def pz-t03 Term (t-pi (q1) (s-pure) (t-primty "I64") (t-primty "Str")))
-(def pz-t04 Term (t-pi (qw) (s-proc) (t-primty "I64") (t-var 0)))
+(def pz-t03 Term (t-pi (q1) (seat (t-row false nil nil)) (t-primty "I64") (t-primty "Str")))
+(def pz-t04 Term (t-pi (qw) (seat (t-row true nil nil)) (t-primty "I64") (t-var 0)))
 (def pz-t05 Term (t-app (t-app (t-global "f") (t-global "a")) (t-global "b")))
 (def pz-t06 Term (t-let (qw) (t-lit-i 1) (t-var 0)))
 (def pz-t07 Term (t-ann (t-lit-i 1) (t-primty "I64")))

@@ -206,7 +206,7 @@
     (case (hit? tgt depth t)
       (true true)
       (false (case t
-        ((t-pi q s dom cod) (or (mentions? tgt depth dom) (mentions? tgt (+ depth 1) cod)))
+        ((t-pi q s dom cod) (or (mentions? tgt depth dom) (or (mentions? tgt (+ depth 1) (seat-row s)) (mentions? tgt (+ depth 1) cod))))
         ((t-lam body)       (mentions? tgt (+ depth 1) body))
         ((t-app f a)        (or (mentions? tgt depth f) (mentions? tgt depth a)))
         ((t-let q v body)   (or (mentions? tgt depth v) (mentions? tgt (+ depth 1) body)))
@@ -265,7 +265,7 @@
                          (false (pos-ok))))
         (_ (pos-ok))))
       (false (case t
-        ((t-pi q s dom cod) (case (mentions? tgt depth dom) ; arrow domain = the door
+        ((t-pi q s dom cod) (case (or (mentions? tgt depth dom) (mentions? tgt (+ depth 1) (seat-row s))) ; the domain, and the row
                               (true (pos-bad "to the left of a function arrow"))
                               (false (walk sig under tgt (+ depth 1) cod))))
         ((t-tcon n as)  (walk-args sig under tgt depth n as 0))

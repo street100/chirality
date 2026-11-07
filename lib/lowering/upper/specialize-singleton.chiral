@@ -135,7 +135,7 @@
     ((t-ann e ty)       (t-ann (sp-rw pm e) (sp-rw pm ty)))
     ((t-con home nm as) (t-con home nm (sp-rw-l pm as)))
     ((t-tcon nm as)     (t-tcon nm (sp-rw-l pm as)))
-    ((t-pi q s dom cod) (t-pi q s (sp-rw pm dom) (sp-rw pm cod)))
+    ((t-pi q s dom cod) (t-pi q (seat (sp-rw pm (seat-row s))) (sp-rw pm dom) (sp-rw pm cod)))
     ((t-case sc arms df) (t-case (sp-rw pm sc) (sp-rw-a pm arms)
                            (case df (none none) ((some d) (some (sp-rw pm d))))))
     (_ t))))

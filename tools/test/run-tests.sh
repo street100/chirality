@@ -401,6 +401,7 @@ run_phase 45 "a data type with a q1 field is linear (E242)"   linear-record.sh
 run_phase 50 "the pin reader and its SHA-256 (E248)"   pin.sh
 run_phase 56 "the zero contract pinned (E255)"   zero-contract.sh
 run_phase 57 "closure dispatch, one sum (E256)"   closure-dispatch.sh
+run_phase 58 "the effect row on the Pi, first build (E39)"   effect-row.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.

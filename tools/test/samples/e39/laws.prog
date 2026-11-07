@@ -1,0 +1,149 @@
+; laws.prog -- E39 Phase 58, rows L1 to L6: the effect row's algebra over its
+; ground model (docs/elements/specs/E39-effect-row-SPEC.md §4, the L rows;
+; docs/arcs/parts/enforcement-N25.md §8, the ground model). It imports
+; typing/effect-row and enumerates the 32 rows over two region atoms, two
+; variables and the top flag, every atom an I64 compared by `=i`, the passed
+; equality. It exits with the number of the first law that fails, 0 when all
+; hold. tools/test/effect-row.sh hands it to prog/gate-effect-row.chiral.
+;
+; The quantifiers are first-order loops over a law number: a lambda nested in
+; a lambda stays upper today (measured at E39 step 2), so no law closes over a
+; bound variable.
+(import "prelude/prelude")
+(import "typing/effect-row")
+
+; a row of the model: the top flag, region entries `st 0` and `st 1` as the
+; atoms 0 and 1, row variables `e` and `f` as the atoms 0 and 1
+(data LRow () (lrow (top Bool) (ents (List I64)) (vars (List I64))))
+
+(def lw-eq (-> I64 I64 Bool) (lam (a b) (=i a b)))
+(def lw-bit (-> I64 I64 Bool) (lam (n k) (=i (% (/ n k) 2) 1)))
+(def lw-opt (-> Bool I64 (List I64) (List I64))
+  (lam (b x xs) (case b (true (cons x xs)) (false xs))))
+(def lw-iff (-> Bool Bool Bool) (lam (p q) (case p (true q) (false (not q)))))
+(def lw-imp (-> Bool Bool Bool) (lam (p q) (or (not p) q)))
+
+; row n: bit 1 top, 2 `st 0`, 4 `st 1`, 8 `e`, 16 `f`. Rows 0 to 7 are ground.
+(def lw-row (-> I64 LRow)
+  (lam (n)
+    (lrow (lw-bit n 1)
+          (lw-opt (lw-bit n 2) 0 (lw-opt (lw-bit n 4) 1 nil))
+          (lw-opt (lw-bit n 8) 0 (lw-opt (lw-bit n 16) 1 nil)))))
+
+(def lw-le (-> LRow LRow Bool)
+  (lam (x y) (case x ((lrow xt xe xv) (case y ((lrow yt ye yv)
+    (row-le I64 I64 lw-eq lw-eq xt xe xv yt ye yv)))))))
+(def lw-same (-> LRow LRow Bool)
+  (lam (x y) (case x ((lrow xt xe xv) (case y ((lrow yt ye yv)
+    (row-eq I64 I64 lw-eq lw-eq xt xe xv yt ye yv)))))))
+(def lw-lub (-> LRow LRow LRow)
+  (lam (x y) (case x ((lrow xt xe xv) (case y ((lrow yt ye yv)
+    (row-lub I64 I64 LRow lw-eq lw-eq (lam (t e v) (lrow t e v)) xt xe xv yt ye yv)))))))
+(def lw-crosses (-> LRow Bool)
+  (lam (x) (case x ((lrow t e v) (row-crosses I64 I64 t e v)))))
+
+; the instantiation of x's variables by the ground rows g0 (for `e`) and g1
+(def lw-inst (-> LRow LRow LRow LRow)
+  (lam (x g0 g1)
+    (case x
+      ((lrow t e v)
+        (let (base (lrow t e nil))
+          (let (a (case (set-has I64 lw-eq 0 v) (true (lw-lub base g0)) (false base)))
+            (case (set-has I64 lw-eq 1 v) (true (lw-lub a g1)) (false a))))))))
+(def lw-inst-le (-> I64 I64 I64 Bool)                 ; c = 8 * (g0's row) + g1's row
+  (lam (a b c)
+    (let (g0 (lw-row (/ c 8)))
+      (let (g1 (lw-row (% c 8)))
+        (lw-le (lw-inst (lw-row a) g0 g1) (lw-inst (lw-row b) g0 g1))))))
+
+; ---- the quantifiers: law k holds at every (a, b, c) below the bounds ------
+(declare lw-p    (-> I64 I64 I64 I64 Bool))
+(declare lw-forc (-> I64 I64 I64 I64 I64 Bool))
+(def lw-forc
+  (lam (k a b c nc)
+    (case (<i c nc)
+      (false true)
+      (true (case (lw-p k a b c) (true (lw-forc k a b (+ c 1) nc)) (false false))))))
+(declare lw-forb (-> I64 I64 I64 I64 I64 Bool))
+(def lw-forb
+  (lam (k a b nb nc)
+    (case (<i b nb)
+      (false true)
+      (true (case (lw-forc k a b 0 nc) (true (lw-forb k a (+ b 1) nb nc)) (false false))))))
+(declare lw-fora (-> I64 I64 I64 I64 I64 Bool))
+(def lw-fora
+  (lam (k a na nb nc)
+    (case (<i a na)
+      (false true)
+      (true (case (lw-forb k a 0 nb nc) (true (lw-fora k (+ a 1) na nb nc)) (false false))))))
+(def lw-every-inst (-> I64 I64 Bool) (lam (a b) (lw-forc 7 a b 0 64)))
+
+; L1: the join is a least upper bound under the order
+(def lw-p1 (-> I64 I64 I64 Bool)
+  (lam (a b c)
+    (let (x (lw-row a))
+      (let (y (lw-row b))
+        (let (z (lw-row c))
+          (let (j (lw-lub x y))
+            (and (lw-le x j)
+              (and (lw-le y j) (lw-imp (and (lw-le x z) (lw-le y z)) (lw-le j z))))))))))
+
+; L2: the order implies the order of every instantiation by ground rows
+(def lw-p2 (-> I64 I64 I64 Bool)
+  (lam (a b c) (lw-imp (lw-le (lw-row a) (lw-row b)) (lw-inst-le a b c))))
+
+; L3: a pair the order misses holds under every instantiation only where y is
+; top holding every region of the model
+(def lw-p3 (-> I64 I64 Bool)
+  (lam (a b)
+    (lw-imp (and (not (lw-le (lw-row a) (lw-row b))) (lw-every-inst a b))
+            (and (lw-bit b 1) (and (lw-bit b 2) (lw-bit b 4))))))
+
+; L4: the bit's embedding, 0 to the empty row and 1 to top, preserves join,
+; preserves and reflects the order, and row-crosses retracts it
+(def lw-emb (-> Bool LRow) (lam (b) (case b (true (lw-row 1)) (false (lw-row 0)))))
+(def lw-p4 (-> I64 I64 Bool)
+  (lam (i k)
+    (let (p (=i i 1))
+      (let (q (=i k 1))
+        (and (lw-same (lw-emb (or p q)) (lw-lub (lw-emb p) (lw-emb q)))
+          (and (lw-iff (lw-imp p q) (lw-le (lw-emb p) (lw-emb q)))
+               (lw-iff (lw-crosses (lw-emb p)) p)))))))
+
+; L5: {top, st 0} is not below {top}, and {e} is below y only when e is in y
+(def lw-p5 (-> I64 Bool)
+  (lam (b) (lw-iff (lw-le (lw-row 8) (lw-row b)) (lw-bit b 8))))
+(def lw-l5-fixed (-> I64 Bool) (lam (u) (not (lw-le (lw-row 3) (lw-row 1)))))
+
+; L6: row-eq is an equivalence and agrees with mutual row-le; a duplicate
+; entry or another order moves nothing
+(def lw-p6 (-> I64 I64 I64 Bool)
+  (lam (a b c)
+    (let (x (lw-row a))
+      (let (y (lw-row b))
+        (let (z (lw-row c))
+          (and (lw-same x x)
+            (and (lw-iff (lw-same x y) (lw-same y x))
+              (and (lw-iff (lw-same x y) (and (lw-le x y) (lw-le y x)))
+                   (lw-imp (and (lw-same x y) (lw-same y z)) (lw-same x z))))))))))
+(def lw-l6-fixed (-> I64 Bool)
+  (lam (u) (lw-same (lrow true (cons 1 (cons 0 nil)) nil) (lrow true (cons 0 (cons 1 (cons 0 nil))) nil))))
+
+(def lw-p
+  (lam (k a b c)
+    (case (=i k 1) (true (lw-p1 a b c)) (false
+    (case (=i k 2) (true (lw-p2 a b c)) (false
+    (case (=i k 3) (true (lw-p3 a b)) (false
+    (case (=i k 4) (true (lw-p4 a b)) (false
+    (case (=i k 5) (true (lw-p5 b)) (false
+    (case (=i k 6) (true (lw-p6 a b c)) (false
+    (case (=i k 7) (true (lw-inst-le a b c)) (false false))))))))))))))))
+
+(def compile-main (-> I64 I64)
+  (lam (n)
+    (case (lw-fora 1 0 32 32 32) (false 1) (true
+    (case (lw-fora 2 0 32 32 64) (false 2) (true
+    (case (lw-fora 3 0 32 32 1) (false 3) (true
+    (case (lw-fora 4 0 2 2 1) (false 4) (true
+    (case (and (lw-l5-fixed 0) (lw-fora 5 0 1 32 1)) (false 5) (true
+    (case (and (lw-l6-fixed 0) (lw-fora 6 0 32 32 32)) (false 6) (true 0))))))))))))))

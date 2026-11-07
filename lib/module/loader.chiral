@@ -16,8 +16,8 @@
 
 ; ---- Core -> the shared kernel Term (decision #1: bridge at install) ----------
 ; Near-1:1 (Core mirrors terms.py). Drops the surface-only binder NAMES (Term is
-; de-Bruijn), maps q:I64->Qty and eff:I64->Seat, and arm vars->nvars count.
-(def eff->seat (-> I64 Seat) (lam (e) (case (=i e 0) (true (s-pure)) (false (s-proc)))))
+; de-Bruijn), maps q:I64->Qty, a Pi's row Core into its Seat, and arm
+; vars->nvars count.
 (def op->symop (-> Str SymOp)
   (lam (o) (case (str-eq o ">=") (true (s-ge))
              (false (case (str-eq o ">") (true (s-gt))
@@ -29,6 +29,7 @@
 (declare core-atoms (-> (List CAtom) (List RfAtom)))
 (declare core-arms  (-> (List CArm) (List KArm)))
 (declare core-mb    (-> (Maybe Core) (Maybe Term)))
+(declare core-ents  (-> (List CEnt) (List REnt)))
 (def core->term
   (lam (c)
     (case c
@@ -36,7 +37,7 @@
       ((c-lit-s v)             (t-lit-s v))
       ((c-var ix)              (t-var ix))
       ((c-type l)              (t-type l))
-      ((c-pi q eff bn dom cod) (t-pi (i->qty q) (eff->seat eff) (core->term dom) (core->term cod)))
+      ((c-pi q eff bn dom cod) (t-pi (i->qty q) (seat (core->term eff)) (core->term dom) (core->term cod)))
       ((c-lam bn body)         (t-lam (core->term body)))
       ((c-let q bn val body)   (t-let (i->qty q) (core->term val) (core->term body)))
       ((c-ann e ty)            (t-ann (core->term e) (core->term ty)))
@@ -47,11 +48,13 @@
       ((c-global name)         (t-global name))
       ((c-prim name)           (t-prim name))
       ((c-app fn arg)          (t-app (core->term fn) (core->term arg)))
-      ((c-case scrut arms dflt) (t-case (core->term scrut) (core-arms arms) (core-mb dflt))))))
+      ((c-case scrut arms dflt) (t-case (core->term scrut) (core-arms arms) (core-mb dflt)))
+      ((c-row tp es vs)        (t-row tp (core-ents es) (core-list vs))))))
 (def core-list  (lam (cs) (case cs (nil nil) ((cons x r) (cons (core->term x) (core-list r))))))
 (def core-atoms (lam (as) (case as (nil nil) ((cons a r) (case a ((catom op tm) (cons (r-atom (op->symop op) (core->term tm)) (core-atoms r))))))))
 (def core-arms  (lam (as) (case as (nil nil) ((cons a r) (case a ((carm cn vars body) (cons (karm cn (llen Str vars) (core->term body)) (core-arms r))))))))
 (def core-mb    (lam (m) (case m (none none) ((some c) (some (core->term c))))))
+(def core-ents  (lam (es) (case es (nil nil) ((cons e r) (case e ((cent k l as) (cons (rent k l (core-list as)) (core-ents r))))))))
 
 ; ---- the def driver (kernel.py check_def = declare_def + finish_def) -----------
 ; E157 -- the payload is a Reason. These two close the checker's forced closure

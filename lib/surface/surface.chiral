@@ -15,8 +15,11 @@
 ; binder of a =>), encoded here as the eff bit (row inference is E39).
 ;
 ; ENCODINGS pinned against the oracle: quantity q in {0,1,w} -> codes {0,1,2}
-; (surface.py QUANTS + K.W="w"); eff bit 0/1 <-> EMPTY_SEATS/DYN_SEATS.
+; (surface.py QUANTS + K.W="w"). E39: a Pi's `eff` is a row Core, `c-row`, at
+; the codomain's depth; `->` writes the empty row and `=>` the top row, and
+; every lowering reader goes through `crow-bit`, the projection.
 (import "prelude/prelude")
+(import "typing/effect-row")           ; E39: EKind, row-crosses
 
 ; ---- result sum: POLYMORPHIC so one type carries Core / I64 / a pair / a list
 ; (prelude has no PR; json.chiral's is local+monomorphic). errors are VALUES.
@@ -52,7 +55,7 @@
   (c-lit-s  (v Str))                                          ; ("Lit","str",v)
   (c-var    (ix I64))                                         ; ("Var", ix)
   (c-type   (lvl I64))                                        ; ("Type", lvl)
-  (c-pi     (q I64) (eff I64) (bname Str) (dom Core) (cod Core))   ; ("Pi",q,seat,bname,ty,cod)
+  (c-pi     (q I64) (eff Core) (bname Str) (dom Core) (cod Core))  ; ("Pi",q,seat,bname,ty,cod)
   (c-lam    (bname Str) (body Core))                          ; ("Lam", name, body)
   (c-let    (q I64) (bname Str) (val Core) (body Core))       ; ("Let",q,bname,val,body)
   (c-ann    (e Core) (ty Core))                               ; ("Ann", e, ty)
@@ -63,7 +66,9 @@
   (c-global (name Str))                                       ; ("Global", name)
   (c-prim   (name Str))                                       ; ("Prim", name)
   (c-app    (fn Core) (arg Core))                             ; ("App", fn, arg)
-  (c-case   (scrut Core) (arms (List CArm)) (dflt (Maybe Core))))  ; ("Case",s,br,default)
+  (c-case   (scrut Core) (arms (List CArm)) (dflt (Maybe Core)))   ; ("Case",s,br,default)
+  (c-row    (top Bool) (ents (List CEnt)) (vars (List Core))))     ; an effect row (E39)
+(data CEnt  () (cent (kind EKind) (label Str) (args (List Core))))
 (data CAtom () (catom (op Str) (term Core)))
 (data CArm  () (carm (ctor Str) (vars (List Str)) (body Core)))
 ; working accumulators for the arrow / let folds:
@@ -97,13 +102,19 @@
 (def wrap-lams (lam (names body) (case names (nil body) ((cons n rest) (c-lam n (wrap-lams rest body))))))
 (declare fold-app (-> Core (List Core) Core))
 (def fold-app (lam (h args) (case args (nil h) ((cons a rest) (fold-app (c-app h a) rest)))))
-(declare build-pis (-> (List CBind) Core I64 Core))
-(def build-pis (lam (cbs cod proc)              ; eff=proc on the LAST binder (innermost Pi) only
+; E39: the empty row, and the projection every lowering reader takes. A row
+; that is not a `c-row` is a row variable, which may hold anything.
+(def crow-empty Core (c-row false nil nil))
+(def crow-bit (-> Core I64)
+  (lam (r) (case r ((c-row tp es vs) (case (row-crosses CEnt Core tp es vs) (true 1) (false 0))) (_ 1))))
+(def bit->crow (-> I64 Core) (lam (e) (case (=i e 0) (true crow-empty) (false (c-row true nil nil)))))
+(declare build-pis (-> (List CBind) Core Core Core))
+(def build-pis (lam (cbs cod row)               ; the row on the LAST binder (innermost Pi) only
   (case cbs (nil cod)
     ((cons b rest) (case b ((cbind q name ty)
       (case rest
-        (nil (c-pi q proc name ty cod))
-        (_   (c-pi q 0 name ty (build-pis rest cod proc))))))))))
+        (nil (c-pi q row name ty cod))
+        (_   (c-pi q crow-empty name ty (build-pis rest cod row))))))))))
 (declare build-lets (-> (List CLet) Core Core))
 (def build-lets (lam (cls body)
   (case cls (nil body) ((cons c rest) (case c ((clet q name val) (c-let q name val (build-lets rest body))))))))
@@ -202,7 +213,7 @@
     ((p-ok pr) (case pr ((pair ctx2 cbs)
       (case (elab sig ctx2 cod)
         ((p-err m) (p-err m))
-        ((p-ok ccod) (p-ok (build-pis cbs ccod proc))))))))))
+        ((p-ok ccod) (p-ok (build-pis cbs ccod (bit->crow proc)))))))))))
 (def elab-binders (lam (sig ctx bs)
   (case bs
     (nil (p-ok (pair ctx nil)))

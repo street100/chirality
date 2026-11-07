@@ -1,0 +1,10 @@
+; s2_field.prog -- E39 Phase 58, row S2: a `->` value stored in a `=>` data
+; field, through a variable and directly, and applied; exit 122, 82042 mod 256.
+; tools/test/effect-row.sh hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(data Box () (box (f (=> I64 I64))))
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def other (-> I64 I64) (lam (x) (* x 2)))
+(def put-in (-> (-> I64 I64) Box) (lam (g) (box g)))
+(def run-box (=> Box I64) (lam (b) (case b ((box f) (f 41)))))
+(def compile-main (=> I64 I64) (lam (n) (% (+ (run-box (put-in inc)) (* 1000 (run-box (box other)))) 256)))

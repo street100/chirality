@@ -1,0 +1,166 @@
+; gate-effect-row.chiral -- E39's native judge, suite phase 58
+; (docs/elements/specs/E39-effect-row-SPEC.md §3 step 2, §4). A raw entry
+; module (records/author-calls.md:698), its entry `gate-effect-row-main`, built
+; by tools/test/judge.sh's `judge_build` with the promoted binary and run last
+; by tools/test/effect-row.sh, which hands it its inputs on stdin as lines:
+;
+;   cc <path>            the compiler under test
+;   tmp <dir>            where every compile's ELF is written
+;   fx <name> <blob>     a root resolved once under lib:prog, by name:
+;                        laws   tools/test/samples/e39/laws.prog
+;                        s1     tools/test/samples/e39/s1_hof.prog
+;                        s2     tools/test/samples/e39/s2_field.prog
+;                        s3     prog/samples/e42_reject_pure_as_process.prog
+;
+; Each compile is a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <out>`: a gj-run child inherits the judge's stdin, already read
+; to EOF, so the shell opens the blob, and the exit and stderr read are the
+; compiler's (prog/gate-closure-dispatch.chiral's form). An ELF that was
+; emitted runs through gj-run; its exit and stdout are the observation. Every
+; deadline is here.
+;
+; The rows of step 2, each on the meaning of its program:
+;   L1-L6  the laws root runs to 0; it exits with the number of the first law
+;          that fails, so a law below that number held and one above it was
+;          not reached, and reads red
+;   S1     a `->` value at a `=>` parameter, through a variable and directly,
+;          runs to 122 (design §7 FLAG 2)
+;   S2     a `->` value stored in a `=>` data field and applied runs to 122
+;   S3     the E42 form, a `=>` value at a `->` parameter, is refused with
+;          `type mismatch`
+; The corpus rows C1 to C26 and the mutants MA to MI are step 4's.
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def ger-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (ger-get key r)))))))
+
+(def ger-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+; ---- one compile, one run --------------------------------------------------
+(def ger-cdl Deadline (dl-ms 120000))
+(def ger-rdl Deadline (dl-ms 20000))
+
+(def ger-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+      (cons cc (cons blob (cons out nil)))))) ger-cdl gr-none)))
+
+; a run's observation: `exit N`, then ` stdout <text>` when it wrote any
+(def ger-ran (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err)
+        (let (o (gj-obs-text out))
+          (case (=i (str-len o) 0)
+            (true (obs-show x))
+            (false (ger-c3 (obs-show x) " stdout " o)))))
+      (_ (gj-run-show r)))))
+
+; the observation of one root: its run, `refused: <stderr>`, or why neither
+(def ger-observe (=> Str (List Str) Str Str Str)
+  (lam (cc ls tmp fx)
+    (let (out (ger-c3 tmp "/" fx))
+      (let (blob (ger-get (str-cat "fx " fx) ls))
+        (case (=i (str-len blob) 0)
+          (true (str-cat "no fx line for " fx))
+          (false
+            (let (r (ger-compile cc blob out))
+              (case r
+                ((gj-ran x o e)
+                  (case (str-eq (obs-show x) "exit 0")
+                    (true (ger-ran (gj-run out ger-rdl gr-none)))
+                    (false (str-cat "refused: " (gj-obs-text e)))))
+                (_ (str-cat "compile " (gj-run-show r)))))))))))
+
+; ---- provenance ------------------------------------------------------------
+(def ger-ground ExProv (pv-meaning "the ground model's order and join, docs/arcs/parts/enforcement-N25.md §8"))
+(def ger-flag2 ExProv (pv-meaning "inc 41 + 1000 * other 41 = 42 + 82000 = 82042, 122 mod 256 (design §7 FLAG 2)"))
+(def ger-e42 ExProv (pv-meaning "a => value is not below a -> parameter: top is not within the empty row"))
+
+; a row over a whole text, its failure printing both sides
+(def ger-text (=> GjCount Str Str ExProv Str Str GjCount)
+  (lam (c label id src want got)
+    (case (str-eq got want)
+      (true (gj-row c label (ex (obk-given id) (ob-bytes (str->bytes want)) src) (ob-bytes (str->bytes got))))
+      (false (gj-fail c label (ger-c3 "got " got (str-cat ", want " want)))))))
+
+; a refusal row: the observation is a refusal holding `needle`
+(def ger-refused (=> GjCount Str Str Str GjCount)
+  (lam (c label needle got)
+    (case (str-starts-with "refused: " got)
+      (false (gj-fail c label (str-cat "not refused, " got)))
+      (true (gj-row c label (ex-has (obk-given label) (str->bytes needle) ger-e42) (ob-bytes (str->bytes got)))))))
+
+; ---- L: the laws -----------------------------------------------------------
+(data GerLaw () (ger-law (n I64) (title Str)))
+
+(def ger-laws (List GerLaw)
+  (cons (ger-law 1 "L1 row-lub is a least upper bound under row-le")
+  (cons (ger-law 2 "L2 row-le x y implies the order of every instantiation of the variables by ground rows")
+  (cons (ger-law 3 "L3 a pair the order misses holds under every instantiation only where y is top holding every region")
+  (cons (ger-law 4 "L4 the bit's embedding preserves join, preserves and reflects the order, and row-crosses retracts it")
+  (cons (ger-law 5 "L5 {top, st 0} is not below {top}, and {e} is below a row only when e is in it")
+  (cons (ger-law 6 "L6 row-eq is an equivalence and agrees with mutual row-le")
+        (the (List GerLaw) nil))))))))
+
+; the first failing law's number off the observation, 0 when all held, -1
+; when it did not run to an exit
+(def ger-first (-> Str I64)
+  (lam (o)
+    (case (str-starts-with "exit " o)
+      (false (- 0 1))
+      (true (str->i64 (str-sub o 5 (str-len o)))))))
+
+(declare ger-law-rows (=> GjCount (List GerLaw) Str GjCount))
+(def ger-law-rows
+  (lam (c laws o)
+    (case laws
+      (nil c)
+      ((cons w r)
+        (case w
+          ((ger-law n t)
+            (let (k (ger-first o))
+              (let (c2 (case (<i k 0)
+                         (true (gj-fail c t (str-cat "the laws root did not run to an exit: " o)))
+                         (false (case (or (=i k 0) (<i n k))
+                                  (true (gj-row c t (ex (obk-given t) (ob-int 0) ger-ground) (ob-int 0)))
+                                  (false (case (=i n k)
+                                           (true (gj-fail c t (str-cat "the law fails: " o)))
+                                           (false (gj-fail c t (ger-c3 "not reached: L" (i64->str k) " failed first")))))))))
+                (ger-law-rows c2 r o)))))))))
+
+; ---- entry -----------------------------------------------------------------
+
+(def gate-effect-row-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (ger-get "cc" ls))
+        (let (tmp (ger-get "tmp" ls))
+          (case (or (=i (str-len cc) 0) (=i (str-len tmp) 0))
+            (true (gj-tally "effect-row" (gj-fail gj-zero "inputs" "no cc or no tmp line was handed in")))
+            (false
+              (let (c1 (ger-law-rows gj-zero ger-laws (ger-observe cc ls tmp "laws")))
+                (let (c2 (ger-text c1 "S1 a -> value at a => parameter, through a variable and directly, runs to 122" "S1" ger-flag2
+                           "exit 122" (ger-observe cc ls tmp "s1")))
+                  (let (c3 (ger-text c2 "S2 a -> value stored in a => data field and applied runs to 122" "S2" ger-flag2
+                             "exit 122" (ger-observe cc ls tmp "s2")))
+                    (let (c4 (ger-refused c3 "S3 the E42 form, a => value at a -> parameter, is refused: type mismatch"
+                               "type mismatch" (ger-observe cc ls tmp "s3")))
+                      (gj-tally "effect-row" c4))))))))))))

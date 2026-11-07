@@ -78,6 +78,7 @@
       ((c-tcon name as)     (fi-list d acc as))
       ((c-primty name)      acc)
       ((c-global name)      acc)
+      ((c-row tp es vs)     acc)                               ; a row passes untouched (E39)
       ((c-prim name)        acc)
       ((c-app f a)          (fi d (fi d acc f) a))
       ((c-case sc arms df)  (case df
@@ -155,6 +156,7 @@
       ((c-lit-s v)          t)
       ((c-type l)           t)
       ((c-pi q e n dom cod) t)
+      ((c-row tp es vs)     t)                                 ; a row passes untouched (E39)
       ((c-primty name)      t)
       ((c-global name)      t)
       ((c-prim name)        t))))
@@ -217,7 +219,7 @@
       ((c-type l)           (case b ((c-type m) (=i l m)) (_ false)))
       ((c-pi q e n dom cod) (case b
                               ((c-pi q2 e2 n2 d2 c2)
-                               (and (=i q q2) (and (=i e e2) (and (str-eq n n2)
+                               (and (=i q q2) (and (=i (crow-bit e) (crow-bit e2)) (and (str-eq n n2)
                                  (and (core-eq dom d2) (core-eq cod c2))))))
                               (_ false)))
       ((c-lam n bo)         (case b
@@ -250,6 +252,9 @@
       ((c-case sc arms df)  (case b
                               ((c-case sc2 arms2 df2)
                                (and (core-eq sc sc2) (and (carms-eq arms arms2) (mcore-eq df df2))))
+                              (_ false)))
+      ((c-row tp es vs)     (case b                           ; E39: rows by their projection
+                              ((c-row tp2 es2 vs2) (=i (crow-bit a) (crow-bit b)))
                               (_ false))))))
 
 (def clist-eq
@@ -317,12 +322,13 @@
       (_ t))))
 
 ; per-arrow COARSE eff flag of each arrow in the chain (0 = -> pure, 1 = =>).
-; Mirrors closconv.py `_pi_effs` (bool(seat)); the Core `eff` field is already 0/1.
+; Mirrors closconv.py `_pi_effs` (bool(seat)); E39: the Core `eff` is a row and
+; the flag is its projection, `crow-bit`.
 (declare pi-effs (-> Core (List I64)))
 (def pi-effs
   (lam (t)
     (case t
-      ((c-pi q e n dom cod) (cons e (pi-effs cod)))
+      ((c-pi q e n dom cod) (cons (crow-bit e) (pi-effs cod)))
       (_ nil))))
 
 ; is this type term an arrow? (closconv.py `_is_arrow`; None-ness lives in Maybe
@@ -1088,8 +1094,8 @@
     (case doms
       ((nil) cod)
       ((cons d dr) (case effs
-                     ((cons e er) (c-pi 2 e "_" d (mk-pi dr er cod)))
-                     ((nil)       (c-pi 2 0 "_" d (mk-pi dr nil cod))))))))
+                     ((cons e er) (c-pi 2 (bit->crow e) "_" d (mk-pi dr er cod)))
+                     ((nil)       (c-pi 2 crow-empty "_" d (mk-pi dr nil cod))))))))
 
 ; field / ctor / clo names (indices come from the flagged ordering).
 (declare field-count (-> (List (Pair I64 Core)) I64))
