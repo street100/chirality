@@ -5,7 +5,7 @@ title: a default arm judged as the named arms it stands for
 kind: law
 origin: connect
 req: 3, 1
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -28,7 +28,7 @@ updated: 2026-11-07
   at declaration is `checker-core/CK15`'s. Registering a data type linear is
   `E242`'s (`checker-core/CK31`). A data type applied to a linear type and
   written only as a type is `checker-core/CK35`'s, its R7. The usage merge across
-  arms is `CK18`'s, asserted as Phase 6 row E (`tools/test/linear-mint.sh:266-349`).
+  arms is `CK18`'s, asserted as Phase 6 row E (`tools/test/linear-mint.sh:266-347`).
 - **Serves:** requirement 3 of [[arcs/checker-core-arc]], "A rule the tree
   records as refusing refuses every case it claims to refuse"
   (`docs/arcs/checker-core-arc.md:155`). The rule is the one PRB-130's claim line
@@ -46,10 +46,10 @@ updated: 2026-11-07
 - **Bank:** [[banks/capability]] shard B names q1 linearity as one of four
   mechanisms where "pulling any one leaks" (`docs/banks/capability.md:131-134`)
   and states its consequence as "A held port cannot be *copied* into two
-  authorities" (`:150`). The shard counts binders only. No bank holds a
+  authorities" (`:149-150`). The shard counts binders only. No bank holds a
   refraction of the case rule, as the arc records
-  (`docs/arcs/checker-core-arc.md` §3, "No bank holds a refraction of the
-  judgment itself").
+  (`docs/arcs/checker-core-arc.md:68`, under *What the tree already holds*, "No
+  bank holds a refraction of the judgment itself").
 
 Every `lib/` citation below is at HEAD `30818cf3`. `lib/typing/kernel.chiral`,
 `lib/typing/diag.chiral` and `lib/typing/qtt.chiral` carry no working-tree edit.
@@ -57,7 +57,7 @@ Every `lib/` citation below is at HEAD `30818cf3`. `lib/typing/kernel.chiral`,
 | what exists | where | rung | reached by |
 |---|---|---|---|
 | a named arm's two field judgments. `proc-branch` runs `ctor-field-types` under the reversed type arguments, then checks the pattern's arity | `lib/typing/kernel.chiral:1470-1477` | IMPLEMENTED | `case-branches`, `:1458-1469`, once per named arm |
-| the constructor field rule: each field type evaluated under the type arguments, and an ω field holding a linear value refused as `jg-linear-field` | `ctor-field-types`, `:1216-1227`, the refusal at `:1222-1223` | IMPLEMENTED | `proc-branch` at `:1472`, and every constructor application |
+| the constructor field rule: each field type evaluated under the type arguments, and an ω field holding a linear value refused as `jg-linear-field` | `ctor-field-types`, `:1216-1227`, the refusal at `:1223-1224` | IMPLEMENTED | `proc-branch` at `:1472`, and every constructor application |
 | the fields bound into the arm's context, then the body inferred or checked there | `proc-branch2`, `:1481-1493`; `bind-fields`, `:1363-1364` | IMPLEMENTED | every named arm |
 | the field-binder audit: each field's observed usage must fit its declared quantity, refused as `(r-usage (subj-field-binder) q observed)` | `check-binders`, `:1373-1381`, called by `branch-finish` at `:1496` | IMPLEMENTED | every named arm |
 | the quantity fit: a declared `q1` admits only an observed `q1`, so a field used 0 times is refused; `q0` admits only `q0`; `qw` admits anything | `qfits`, `lib/typing/qtt.chiral:40-45` | IMPLEMENTED | `check-binders` |
@@ -148,7 +148,10 @@ Both judgments the default arm owes exist and run for every named arm:
    refused, P7, P8 and P11 admitted, and a mutant per leg.
 
 Nothing in the tree carries items 1 to 3. The census in §2 finds no tracked
-program outside the punch fixtures that the join would refuse.
+program outside the punch fixtures that the join would refuse on the first leg.
+The second leg, an ω field at a linear type argument, it did not count; `CK35`'s
+census finds one parametric data type applied to a linear type, `(List Env)` in a
+rejection sample, and no `(Maybe Fd)` (`docs/arcs/parts/checker-core-CK35.md:127`).
 
 **Verdict:** a real delta, a connection between two built judgments and the arm
 that skips them.
@@ -219,8 +222,8 @@ stands.
 | 2 | Run the walk before or after the default body | RESOLVED: before | `proc-branch` runs `ctor-field-types` before the body (`kernel.chiral:1472`, then `:1483-1493`). The default body never sees the fields, so the answer is the same either way and the order only fixes which refusal prints first |
 | 3 | Reuse `subj-field-binder` or a dedicated subject | RESOLVED: a dedicated `Subject` arm under the existing `r-usage` shape | `lib/typing/diag.chiral:125-132` gives one `Reason` constructor per evidence shape, and a usage disagreement is `r-usage`; the `Subject` sum (`:80-92`) names which binder, one arm per binding form. A default arm binds nothing the source wrote, so the field-binder text points at a binder that does not exist. Phase 12 asserts why a fixture is refused, and its mutant MN reddens a needle swapped for another diagnostic (`prog/gate-test-floor.chiral:53-54`) |
 | 4 | The subject's payload | RESOLVED: the constructor's name | the program's repair is to write that constructor's arm. A field name would need `Field` records threaded where `check-binders` holds only `(pair q ty)` (`kernel.chiral:1373-1381`) |
-| 5 | Refuse a default that covers nothing (P8) | DEFERRED to `checker-core/CK13` | a redundant arm drops nothing; coverage arms are `CK13`'s, whose row lists the constructor and coverage judgments |
-| 6 | The ω-field-at-linear-argument leg once `CK35` builds | RESOLVED: kept | `CK35`'s rule 5 refuses `(Maybe Fd)` at its parameter's check (`docs/arcs/parts/checker-core-CK35.md:300-302`), after which P10 refuses earlier and this leg stands behind it. It costs nothing, since the call is the named arm's own |
+| 5 | Refuse a default that covers nothing (P8) | DEFERRED to `checker-core/CK13` | a redundant arm drops nothing; coverage arms are `CK13`'s, whose row lists the constructor and coverage judgments. `CK13` is minted as `E6` and `built`, and its *Wanted* is the eleven judgment arms asserted (`docs/arcs/checker-core-arc.md:213`), so a refusal of P8 reaches it only through a `revisit` of that row. Until then this row's A2 holds P8 admitted |
+| 6 | The ω-field-at-linear-argument leg once `CK35` builds | RESOLVED: kept | `CK35`'s rules 5 and 6 refuse `(Maybe Fd)` at its parameter's check: rule 5 checks each type argument against the parameter's universe and rule 6 is the refusal (`docs/arcs/parts/checker-core-CK35.md:300-305`), after which P10 refuses earlier and this leg stands behind it. It costs nothing, since the call is the named arm's own |
 
 ## 6. The mint packet
 
@@ -236,12 +239,12 @@ stands.
   `| E<NN> | kernel | design | A default arm is judged as the named arms it stands for: type arguments threaded into finish-case, a walk over uncovered constructors, ctor-field-types and the field audit at q0, the subj-default-arm subject. Check: Phase 6 rows R1 the socketpair fixture, R2 the pool fixture, R3 a default-only case over a bound socketpair result (P5), each wanting the subj-default-arm needle, R4 P10 wanting `linear field val`; C1 the named-arm control P3 wanting `field binder usage mismatch`; A1 P7, A2 P8, A3 P11, each admitted; three mutants, each with its pinned red set: the walk skipped (R1, R2, R3 check), ctor-field-types dropped from the walk (R4 checks), the walk over every constructor with the covered set ignored (A1 refused); the two punch fixtures given `; want:` lines and moved into Phase 12's reject group, their gtf-ka rows at prog/gate-test-floor.chiral:236-237 removed and mutant MK (:463-464) retargeted to a punch row still accepted; the compile of every gated root unchanged; BUILD RULE `C1 == C2` | `checker-core/CK32` | SH |`
 - **Size:** about 6 files and 90 lines. The kernel: the walk with its two
   calls, about 12 lines, and `targs` on `finish-case`'s signature and its call
-  (`kernel.chiral:1515`, `:1518`), 2. The `Subject` arm and its rows in the six
+  (`kernel.chiral:1515`, `:1518`), 2. The `Subject` arm and its rows in the seven
   `diag.chiral` tables that match `subj-field-binder` (`:180`, `:197`, `:359`,
-  `:371`, `:397`, `:428`), about 8. The subject list in Phase 24's M10 loop
+  `:371`, `:397`, `:428`, `:503`), about 9. The subject list in Phase 24's M10 loop
   (`tools/test/arity.sh:498-500`), about 2. Phase 6 rows, four refusals, three
   admits, a control and three mutants, about 60 by the size of the case-merge
-  section (`tools/test/linear-mint.sh:266-349`). The two fixtures' `; want:`
+  section (`tools/test/linear-mint.sh:266-347`). The two fixtures' `; want:`
   lines and the `gate-test-floor.chiral` rows and MK, about 6. Basis: the line
   counts of the calls the walk reuses and of the existing sections it extends.
 - **Related:** [[arcs/checker-core-arc]], `checker-core/CK13`,
@@ -255,4 +258,76 @@ stands.
 |---|---|---|
 | pinned sources for GHC `LinearTypes` and Idris 2 on a wildcard over a linear sum, and Rust's affine `_` arm | §2's prior art reaches the rule's definition and no pin speaks of the wildcard | a `research` run, an `FD` row |
 | the bug-class row's owner cell | `docs/definitions/bug-classes.md:75` reads "ENFORCED for capabilities" and names `checker-core/CK20` and `tool-authority` rows, while PRB-130 leaks two `Sock`s through `_` | the `doc-audit` of [[bug-classes]], citing this row |
-| the capability bank's shard B sentence | "A held port cannot be *copied* into two authorities" (`docs/banks/capability.md:150`) counts binders, and a dropped field is the unconsumed half the shard does not state | the `doc-audit` of [[banks/capability]] `CK35` §6 already names |
+| the capability bank's shard B sentence | "A held port cannot be *copied* into two authorities" (`docs/banks/capability.md:149-150`) counts binders, and a dropped field is the unconsumed half the shard does not state | the `doc-audit` of [[banks/capability]] `CK35` §6 already names |
+
+## 7. Design audit, 2026-11-07
+
+`pipeline-audit` at DESIGN level, at `b4ee8042`. **Verdict: PASS.** No blocking
+FLAG. The mint is the session's: this run does not write the arc, the catalog
+or the ledger, so `python3 tools/pack/pack.py checker-core/CK32 --mint` is
+owed, and it allocates the next number free tree-wide, since the arc holds no
+band. `lib/typing/kernel.chiral`, `lib/typing/diag.chiral`,
+`lib/typing/qtt.chiral` and `lib/surface/surface.chiral` carry no working-tree
+edit, and every `lib/` citation in §2 was re-opened in the working tree.
+
+**What holds.** Every §2 citation says what §2 says, apart from the FIXes below:
+`proc-branch` `:1470-1477`, `proc-branch2` `:1481-1493`, `branch-finish`
+`:1494-1501`, `check-case` `:1503-1516`, `finish-case` `:1517-1526`,
+`case-with-default` `:1527-1535`, `check-binders` `:1373-1381`, `qfits` and
+`uzero`, `elab-case` and `elab-dflt`, the `Subject` and `Reason` sums,
+`dg-usage-msg`, the two `gtf-ka` rows and MK, PRB-130 at
+`records/lenses/problems.md:1820-1832`, the two port sums, and the two pinned
+quotes, `LINHASKTEX:716-718` under FD-51 and `IDRISQTT:158` under FD-26. Neither
+pin holds the word `wildcard`. Check 2: no step in `lib/typing/` walks the
+constructors a default covers; the default appears only in `eval-case`
+(`kernel.chiral:702-707`), `check-case` and the totality translation. Check 3:
+the four shapes are distinct and P2, P5, P7 and P10 separate them, re-run below.
+Check 6 does not apply: the row is a checking rule and designs no primitive in
+a position [[banks/attack-position]] lists.
+
+**Probes re-run** on `bin/chirality-bin`, sha256 prefix `17a6769dc042`, the
+binary §2 names, by `(ulimit -s unlimited; bin/chirality check FILE)`, from
+sources written afresh in the session scratchpad. P1, P2, P5, P7, P8, P10 and
+P11 print OK. P3 and P4 refuse with `load: field binder usage mismatch`, P9
+with `load: linear field val`. Each as §2. P6 was not run alone; P8 holds its
+two named arms and checks.
+
+**Census, sampled.** The five `burn` defaults under `tools/test/samples/e242/`
+(`A3`, `P0`, `P1`, `P17`, `P4`) are each a default-only case over the `Unit`
+that `burn` returns (`P0.chiral:5`). The thirteen `e259` files holding a
+default number thirteen, and `Buf`, `Bbuf`, `Hbuf` and `Arr` declare no
+constructor (`lib/memory/buf.chiral:34-37`). `SpawnRes` spells `sp-ok` and
+`sp-err` (`lib/runtime/proc.chiral:67-69`), and the only default beside an
+`sp-err` arm in `lib/`, `prog/` and `tools/test/samples/` is the P1 fixture. The
+three `window.chiral` lines are `I64` cases. The 831 and 695 figures were not
+re-taken; a raw count of `(_ ` over the same extensions, comments included,
+reads 1,129 over 694 files once this session's untracked additions are left out.
+
+**FIXes made here.**
+- `ctor-field-types`'s refusal is at `:1223-1224`, not `:1222-1223`.
+- The capability bank's quoted sentence spans `:149-150`, in §2 and in
+  *Needed and unrostered*.
+- The arc's "No bank holds a refraction of the judgment itself" is at
+  `docs/arcs/checker-core-arc.md:68`, under *What the tree already holds*, not §3.
+- Phase 6 row E is `tools/test/linear-mint.sh:266-347`; `:349` opens row F.
+  Both citations, §1 and §6.
+- Question 6: `CK35`'s rule 5 checks the type argument and rule 6 refuses it;
+  the citation is `:300-305`.
+- §6 size: `diag.chiral` has seven tables matching `subj-field-binder`, the
+  seventh at `:503`; about 9 lines there, not 8.
+- §3's census sentence covered the first leg only. It now says so and cites
+  `CK35`'s count for the second (`docs/arcs/parts/checker-core-CK35.md:127`).
+- Question 5: `CK13` is minted as `E6` and `built`, and its *Wanted* does not
+  list a redundant-default refusal (`docs/arcs/checker-core-arc.md:213`). The
+  disposition now says the refusal reaches it only by a `revisit`, with A2
+  holding P8 admitted until then.
+
+**Residue for the session, none blocking.**
+- **R1.** The prior art on `_` over a linear sum, GHC `LinearTypes`, Idris 2 and
+  Rust's affine `_` arm, is unpinned and owed to a `research` run, as §6 states.
+- **R2.** §2's "at HEAD `30818cf3`" was not checked against history, since this
+  run does not run git. The spans were re-opened in the working tree at
+  `b4ee8042` instead.
+
+**Next.** The session runs `pack.py checker-core/CK32 --mint`, then
+`design-to-spec` on the minted element.
