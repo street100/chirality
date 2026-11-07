@@ -1,0 +1,9 @@
+; c20_alias.prog -- E39 Phase 58, row C20: mk typed through an alias written outside s's scope is refused at the read of s
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(data Buf ((s Region)) (buf (v I64)))
+(def buf-get (=> (0 s Region) (Buf s) I64) (lam (s b) (case b ((buf v) v))))
+(def H (type 0) (=> I64 I64))
+(def mk (-> (0 s Region) (Buf s) H) (lam (s b) (lam (x) (+ x (buf-get s b)))))
+(def compile-main (=> I64 I64) (lam (n) 0))

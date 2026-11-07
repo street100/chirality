@@ -1,0 +1,7 @@
+; c01_pure_refused.prog -- E39 Phase 58, row C1: a -> def calling a => extern is refused, jg-pure-crossing
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(import "ports/stdio")
+(def say (-> Str I64) (lam (m) (let (u (put m)) 7)))
+(def compile-main (=> I64 I64) (lam (n) (say "")))

@@ -1,0 +1,7 @@
+; c22_bare_refused.prog -- E39 Phase 58, row C22: a case arm on (Box Region) applying a closure annotated bare: the kernel's top clause refuses
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(data Box ((A (type 0))) (box (0 x A)))
+(def c22 (=> (Box Region) I64 I64) (lam (bx n) (case bx ((box x) ((the (=> I64 I64) (lam (k) (+ k 1))) n)))))
+(def compile-main (=> I64 I64) (lam (n) 0))

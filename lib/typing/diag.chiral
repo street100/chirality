@@ -110,6 +110,7 @@
   (jg-no-prior-declare)   (jg-extern-nontype)   (jg-dparam-nontype)
   (jg-pure-crossing)
   (jg-extern-pure-crossing)
+  (jg-top-misses-region)  (jg-row-exceeds)       (jg-kind-not-erased (kind Str))
   (jg-not-positive)       (jg-linear-field-decl) (jg-field-nontype))
 
 ; ---- a DECLARATION, as the loader knows one ---------------------------------
@@ -468,6 +469,9 @@
         ((jg-not-positive)      (str-cat "not strictly positive: " n))
         ((jg-linear-field-decl) (str-cat "linear field declared non-1: " n))
         ((jg-pure-crossing)     "effectful application at a pure seat (use => not ->)")
+        ((jg-top-misses-region) "a top row here must hold every region in scope; write it out, (row top (st s))")
+        ((jg-row-exceeds)       "effectful application outside the ambient row")
+        ((jg-kind-not-erased k) (str-cat k " binder must be erased (quantity 0)"))
         ((jg-extern-pure-crossing) (str-cat "extern declared pure routes to a crossing (use => not ->): " n))
         ((jg-field-nontype)     "field type is not a type")))))
 

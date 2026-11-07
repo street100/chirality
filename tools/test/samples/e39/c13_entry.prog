@@ -1,0 +1,6 @@
+; c13_entry.prog -- E39 Phase 58, row C13: (st x) over (0 x A), A a type variable, is refused at the entry
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(def c13 (-> (0 A (type 0)) (0 x A) (=> (row (st x)) I64 I64)) (lam (A x) (lam (y) y)))
+(def compile-main (=> I64 I64) (lam (n) 0))

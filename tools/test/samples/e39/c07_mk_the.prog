@@ -1,0 +1,8 @@
+; c07_mk_the.prog -- E39 Phase 58, row C7: mk with its inner arrow under (the (=> I64 I64) ...) in the body compiles
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(data Buf ((s Region)) (buf (v I64)))
+(def buf-get (=> (0 s Region) (Buf s) I64) (lam (s b) (case b ((buf v) v))))
+(def mk (-> (0 s Region) (Buf s) (=> I64 I64)) (lam (s b) (the (=> I64 I64) (lam (x) (+ x (buf-get s b))))))
+(def compile-main (=> I64 I64) (lam (n) 0))

@@ -499,7 +499,7 @@
 ; clash with a core atom) is an error (kernel.py: atom type redeclared).
 (def atom-taken? (-> Sig Str Bool)
   (lam (s name)
-    (case (name-in name (cons "I64" (cons "Str" (cons "Bytes" nil))))
+    (case (name-in name (cons "I64" (cons "Str" (cons "Bytes" (cons "Region" (cons "Row" nil))))))
       (true true)
       (false (name-in name (sig-latoms s))))))
 (def load-atom (-> Sig Str LoadR)
@@ -541,9 +541,12 @@
               (case (walk spc dn (pt-name dn) 0 fty)          ; strict positivity in dn
                 ((pos-bad r) (bad! (r-judged (subj-field fname) (jg-not-positive))))
                 ((pos-ok)
-                  (case (linear-bad? s q (eval-term (env-of pctx) fty))
-                    (true  (bad! (r-judged (subj-field fname) (jg-linear-field-decl))))
-                    (false (check-dfields s pctx dn spc rest))))))
+                  (let (fv (eval-term (env-of pctx) fty))
+                    (case (linear-bad? s q fv)
+                      (true  (bad! (r-judged (subj-field fname) (jg-linear-field-decl))))
+                      (false (case (erased-kind-bad (i->qty q) fv)     ; E39: Region and Row fields at 0
+                               (true  (bad! (r-judged (subj-field fname) (jg-kind-not-erased (erased-kind-name fv)))))
+                               (false (check-dfields s pctx dn spc rest)))))))))
             (_ (bad! (r-judged (subj-none) (jg-field-nontype)))))))))))))
 (declare check-dctors (-> Sig Ctx Str (List (Pair Str (List SP))) (List Ctor) ChkR))
 (def check-dctors

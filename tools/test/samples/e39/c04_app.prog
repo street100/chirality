@@ -1,0 +1,8 @@
+; c04_app.prog -- E39 Phase 58, row C4: app, row-polymorphic, applied to a -> function at (row) and at (row top); exit 124
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(def inc (-> I64 I64) (lam (x) (+ x 1)))
+(def dbl (-> I64 I64) (lam (x) (* x 2)))
+(def app (=> (row e) (0 e Row) (=> (row e) I64 I64) I64 I64) (lam (e f n) (f n)))
+(def compile-main (=> I64 I64) (lam (n) (+ (app (row) inc 41) (app (row top) dbl 41))))

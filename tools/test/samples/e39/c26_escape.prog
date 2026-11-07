@@ -1,0 +1,7 @@
+; c26_escape.prog -- E39 Phase 58, row C26: a case on (Box Region) returning a closure whose row names the branch binder is refused
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(data Box ((A (type 0))) (box (0 x A)))
+(def c26 (=> (Box Region) I64 I64) (lam (bx n) (let (g (case bx ((box x) (the (=> (row top (st x)) I64 I64) (lam (k) (+ k 1)))))) n)))
+(def compile-main (=> I64 I64) (lam (n) 0))

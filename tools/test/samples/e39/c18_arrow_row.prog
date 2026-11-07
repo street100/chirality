@@ -1,0 +1,6 @@
+; c18_arrow_row.prog -- E39 Phase 58, row C18: (-> (row) I64 I64) is refused at parse
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(def c18 (-> (row) I64 I64) (lam (x) x))
+(def compile-main (=> I64 I64) (lam (n) 0))

@@ -1,25 +1,32 @@
 ; gate-effect-row.chiral -- E39's native judge, suite phase 58
-; (docs/elements/specs/E39-effect-row-SPEC.md §3 step 2, §4). A raw entry
-; module (records/author-calls.md:698), its entry `gate-effect-row-main`, built
-; by tools/test/judge.sh's `judge_build` with the promoted binary and run last
-; by tools/test/effect-row.sh, which hands it its inputs on stdin as lines:
+; (docs/elements/specs/E39-effect-row-SPEC.md §3 steps 2 and 4, §4). A raw
+; entry module (records/author-calls.md:698), its entry `gate-effect-row-main`,
+; built by tools/test/judge.sh's `judge_build` with the promoted binary and run
+; last by tools/test/effect-row.sh, which hands it its inputs on stdin as lines:
 ;
 ;   cc <path>            the compiler under test
 ;   tmp <dir>            where every compile's ELF is written
-;   fx <name> <blob>     a root resolved once under lib:prog, by name:
-;                        laws   tools/test/samples/e39/laws.prog
-;                        s1     tools/test/samples/e39/s1_hof.prog
-;                        s2     tools/test/samples/e39/s2_field.prog
-;                        s3     prog/samples/e42_reject_pure_as_process.prog
+;   fx <name> <blob>     a root resolved once under lib:prog, by name: laws,
+;                        s1 to s3, every corpus root c01_... to c26_..., holds
+;                        and prose-lint (tools/test/samples/e39/, the E42 sample
+;                        and prog/prose-lint.prog)
+;   src <name> <path>    the root's path in the tree, for the corpus record
+;   mfx <label> <name> <blob>   laws and holds resolved over mutant <label>'s
+;                        lib/: both import modules a mutant edits
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                        prog/compiler.prog over a scratch lib/ with one edit,
+;                        the file it edited, and the edited copy
+;   corpus <path>        tools/test/samples/e39/corpus.tsv, compared every run
+;   record <path>        in place of `corpus`: write the record there instead
 ;
 ; Each compile is a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
 ; <cc> <blob> <out>`: a gj-run child inherits the judge's stdin, already read
 ; to EOF, so the shell opens the blob, and the exit and stderr read are the
 ; compiler's (prog/gate-closure-dispatch.chiral's form). An ELF that was
-; emitted runs through gj-run; its exit and stdout are the observation. Every
-; deadline is here.
+; emitted runs through gj-run; its exit and stdout are the observation. A
+; sha256 is `sha256sum`'s, run the same way. Every deadline is here.
 ;
-; The rows of step 2, each on the meaning of its program:
+; The rows, each on the meaning of its program:
 ;   L1-L6  the laws root runs to 0; it exits with the number of the first law
 ;          that fails, so a law below that number held and one above it was
 ;          not reached, and reads red
@@ -28,7 +35,21 @@
 ;   S2     a `->` value stored in a `=>` data field and applied runs to 122
 ;   S3     the E42 form, a `=>` value at a `->` parameter, is refused with
 ;          `type mismatch`
-; The corpus rows C1 to C26 and the mutants MA to MI are step 4's.
+;   C1-C26 the corpus, N61's, one check per form, the form's letter after the
+;          row (C3a, C3b, C3c). A form that compiles is judged in a def
+;          compile-main never calls unless it runs; a "holds" form reads one
+;          line of the holds root, which prints the kernel-checked Term a
+;          program's Sig stores (the compiler's own refusal prints no type)
+;   N61    every corpus root agrees with corpus.tsv: its blob's sha256, its
+;          ELF's, and its observation. A moved root is named with what moved
+;          and the command that re-records it (decisions/decision-census-gates)
+;   M0     the nine mutant labels are each handed in once, in order
+;   MA-MI  each mutant compiler differs from `cc`, runs every L, S and C row,
+;          laws and holds resolved over its lib/, its source asserted to differ
+;          from the base, its whole red set pinned. A mutant whose red set is
+;          empty fails, and one whose set misses its pin prints each red row's
+;          observation beneath it, so a red a host fault caused shows its
+;          reason (PRB-126).
 ;
 ; The judge declares no extern and no porttype.
 
@@ -51,7 +72,29 @@
           (true (str-sub l (+ (str-len key) 1) (str-len l)))
           (false (ger-get key r)))))))
 
+(def ger-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (ger-all key r)))
+          (false (ger-all key r)))))))
+
 (def ger-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(declare ger-nth (-> I64 (List Str) Str))
+(def ger-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (ger-nth (- i 1) r)))))))
+
+(def ger-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
 
 ; ---- one compile, one run --------------------------------------------------
 (def ger-cdl Deadline (dl-ms 120000))
@@ -61,6 +104,14 @@
   (lam (cc blob out)
     (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
       (cons cc (cons blob (cons out nil)))))) ger-cdl gr-none)))
+
+; a file's sha256, `-` when it is empty or absent
+(def ger-sha (=> Str Str)
+  (lam (p)
+    (case (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "[ -s \"$0\" ] && sha256sum <\"$0\" | cut -c1-64 | tr -d '\\n' || printf -"
+            (cons p nil)))) ger-rdl gr-none)
+      ((gj-ran x o e) (gj-obs-text o))
+      (_ "-"))))
 
 ; a run's observation: `exit N`, then ` stdout <text>` when it wrote any
 (def ger-ran (-> GjRunR Str)
@@ -73,11 +124,21 @@
             (false (ger-c3 (obs-show x) " stdout " o)))))
       (_ (gj-run-show r)))))
 
+; the blob of root `fx` for compiler `label`: a mutant's own when handed in
+(def ger-blob (-> (List Str) Str Str Str)
+  (lam (ls label fx)
+    (let (m (ger-get (ger-c3 "mfx " label (str-cat " " fx)) ls))
+      (case (=i (str-len m) 0)
+        (true (ger-get (str-cat "fx " fx) ls))
+        (false m)))))
+
+(def ger-elf (-> Str Str Str Str) (lam (tmp label fx) (ger-c3 tmp "/" (ger-c3 label "." fx))))
+
 ; the observation of one root: its run, `refused: <stderr>`, or why neither
-(def ger-observe (=> Str (List Str) Str Str Str)
-  (lam (cc ls tmp fx)
-    (let (out (ger-c3 tmp "/" fx))
-      (let (blob (ger-get (str-cat "fx " fx) ls))
+(def ger-observe (=> Str (List Str) Str Str Str Str)
+  (lam (cc ls tmp label fx)
+    (let (out (ger-elf tmp label fx))
+      (let (blob (ger-blob ls label fx))
         (case (=i (str-len blob) 0)
           (true (str-cat "no fx line for " fx))
           (false
@@ -89,24 +150,25 @@
                     (false (str-cat "refused: " (gj-obs-text e)))))
                 (_ (str-cat "compile " (gj-run-show r)))))))))))
 
+; every root observed once under one compiler, by name
+(declare ger-obs-all (=> Str (List Str) Str Str (List Str) (List (Pair Str Str))))
+(def ger-obs-all
+  (lam (cc ls tmp label names)
+    (case names
+      (nil (the (List (Pair Str Str)) nil))
+      ((cons n r) (cons (pair n (ger-observe cc ls tmp label n)) (ger-obs-all cc ls tmp label r))))))
+
+(declare ger-lookup (-> (List (Pair Str Str)) Str Str))
+(def ger-lookup
+  (lam (os n)
+    (case os
+      (nil (str-cat "not observed: " n))
+      ((cons p r) (case p ((pair k v) (case (str-eq k n) (true v) (false (ger-lookup r n)))))))))
+
 ; ---- provenance ------------------------------------------------------------
 (def ger-ground ExProv (pv-meaning "the ground model's order and join, docs/arcs/parts/enforcement-N25.md §8"))
 (def ger-flag2 ExProv (pv-meaning "inc 41 + 1000 * other 41 = 42 + 82000 = 82042, 122 mod 256 (design §7 FLAG 2)"))
 (def ger-e42 ExProv (pv-meaning "a => value is not below a -> parameter: top is not within the empty row"))
-
-; a row over a whole text, its failure printing both sides
-(def ger-text (=> GjCount Str Str ExProv Str Str GjCount)
-  (lam (c label id src want got)
-    (case (str-eq got want)
-      (true (gj-row c label (ex (obk-given id) (ob-bytes (str->bytes want)) src) (ob-bytes (str->bytes got))))
-      (false (gj-fail c label (ger-c3 "got " got (str-cat ", want " want)))))))
-
-; a refusal row: the observation is a refusal holding `needle`
-(def ger-refused (=> GjCount Str Str Str GjCount)
-  (lam (c label needle got)
-    (case (str-starts-with "refused: " got)
-      (false (gj-fail c label (str-cat "not refused, " got)))
-      (true (gj-row c label (ex-has (obk-given label) (str->bytes needle) ger-e42) (ob-bytes (str->bytes got)))))))
 
 ; ---- L: the laws -----------------------------------------------------------
 (data GerLaw () (ger-law (n I64) (title Str)))
@@ -128,23 +190,352 @@
       (false (- 0 1))
       (true (str->i64 (str-sub o 5 (str-len o)))))))
 
-(declare ger-law-rows (=> GjCount (List GerLaw) Str GjCount))
-(def ger-law-rows
+; why law n is red under the laws observation, "" when it held
+(def ger-law-why (-> I64 Str Str)
+  (lam (n o)
+    (let (k (ger-first o))
+      (case (<i k 0)
+        (true (str-cat "the laws root did not run to an exit: " o))
+        (false (case (or (=i k 0) (<i n k))
+                 (true "")
+                 (false (case (=i n k)
+                          (true (str-cat "the law fails: " o))
+                          (false (ger-c3 "not reached: L" (i64->str k) " failed first"))))))))))
+
+; ---- S and C: one check per form --------------------------------------------
+; kind 0: the observation is `want`; 1: a refusal holding `want`; 2: the line
+; of the holds root that starts `<want-row> ` holds `want`
+(data GerChk () (ger-chk (id Str) (fx Str) (kind I64) (want Str) (title Str)))
+
+(def ger-chk-id (-> GerChk Str) (lam (k) (case k ((ger-chk i f n w t) i))))
+
+(def ger-pure Str "effectful application at a pure seat (use => not ->)")
+(def ger-exceeds Str "effectful application outside the ambient row")
+(def ger-misses Str "a top row here must hold every region in scope; write it out, (row top (st s))")
+
+(def ger-chks (List GerChk)
+  (cons (ger-chk "S1" "s1" 0 "exit 122" "a -> value at a => parameter, through a variable and directly, runs to 122")
+  (cons (ger-chk "S2" "s2" 0 "exit 122" "a -> value stored in a => data field and applied runs to 122")
+  (cons (ger-chk "S3" "s3" 1 "type mismatch" "the E42 form, a => value at a -> parameter, is refused: type mismatch")
+  (cons (ger-chk "C1a" "c01_effect" 0 "exit 9" "a bare => def calling a => extern, and a -> def, both compile and run to 9")
+  (cons (ger-chk "C1b" "c01_pure_refused" 1 ger-pure "a -> def calling the extern is refused, jg-pure-crossing")
+  (cons (ger-chk "C2a" "c02_empty_refused" 1 ger-pure "(=> (row) I64 I64) calling a => extern is refused, jg-pure-crossing")
+  (cons (ger-chk "C2b" "c02_top" 0 "exit 5" "(=> (row top) I64 I64) calling a => extern compiles and runs to 5")
+  (cons (ger-chk "C3a" "c03_rd" 0 "exit 0" "a body at (row (st s)) reading through buf-rd compiles")
+  (cons (ger-chk "C3b" "c03_get_refused" 1 ger-exceeds "the same reading through buf-get, whose row holds top, is refused")
+  (cons (ger-chk "C3c" "c03_extern_refused" 1 ger-exceeds "the first body also calling a bare => extern is refused")
+  (cons (ger-chk "C4" "c04_app" 0 "exit 124" "app at (row) by conv and at (row top) by subsumption runs to 42 + 82")
+  (cons (ger-chk "C5" "c05_unbound" 1 "unknown name s" "(row (st s)) with s bound nowhere is refused, unknown name s")
+  (cons (ger-chk "C6a" "c06_mk" 0 "exit 0" "mk, its inner arrow bare under (0 s Region), compiles")
+  (cons (ger-chk "C6b" "holds" 2 "C6 (-> (0 x0 Region) (-> (w x1 (Buf x0)) (=> (row top (st x0)) (w x2 I64) I64)))" "mk's inner row is (row top (st s)), naming the outer binder")
+  (cons (ger-chk "C7a" "c07_mk_the" 0 "exit 0" "mk with its inner arrow under (the (=> I64 I64) ...) in the body compiles")
+  (cons (ger-chk "C7b" "holds" 2 "C7 (lam (x0) (lam (x1) (the (=> (row top (st x0)) (w x2 I64) I64)" "the annotation's row is the same, (row top (st s))")
+  (cons (ger-chk "C8" "c08_seal_escape" 1 "type mismatch" "a block returning mk's closure through the seal's A is refused at the block's result")
+  (cons (ger-chk "C9" "c09_seal_pure" 0 "exit 0" "a closure in the block that reads no s, checked against A unannotated, compiles")
+  (cons (ger-chk "C10" "c10_seal_annotated" 1 "type mismatch" "the same closure annotated bare inside the block is refused at the block's result")
+  (cons (ger-chk "C11" "holds" 2 "C11 (lam (x0) (seal Unit (row top) (lam (x1) (lam (x2) (ticks x1 (row top (st x1)) (buf 1) x0)))))" "(row top) outside the block holds no st s; inside it, at ticks's row, it holds st s")
+  (cons (ger-chk "C12a" "c12_field" 0 "exit 0" "a field (f (=> I64 I64)) under (data H ((s Region)) ...) compiles")
+  (cons (ger-chk "C12b" "holds" 2 "C12 (=> (row top (st s)) (w x1 I64) I64)" "the field's row holds st s")
+  (cons (ger-chk "C13" "c13_entry" 1 "type mismatch" "(st x) over (0 x A), A a type variable, is refused at the entry")
+  (cons (ger-chk "C14a" "c14_region_1" 1 "Region binder must be erased (quantity 0)" "a Region binder at quantity 1 is refused")
+  (cons (ger-chk "C14b" "c14_region_w" 1 "Region binder must be erased (quantity 0)" "a Region binder at quantity w is refused")
+  (cons (ger-chk "C14c" "c14_row_w" 1 "Row binder must be erased (quantity 0)" "a Row binder at quantity w is refused")
+  (cons (ger-chk "C15a" "c15_bare_refused" 1 ger-misses "a lambda checked against a type variable at a region arrow, bare => in its body: jg-top-misses-region")
+  (cons (ger-chk "C15b" "c15_written" 0 "exit 0" "the same with (row top (st s)) written out is accepted")
+  (cons (ger-chk "C16a" "c16_sym" 1 "unknown row item prnt" "(row prnt) is refused, unknown row item prnt")
+  (cons (ger-chk "C16b" "c16_label" 1 "unknown effect label prnt" "(row (prnt)) is refused, unknown effect label prnt")
+  (cons (ger-chk "C16c" "c16_arity" 1 "effect label st takes 1 argument(s)" "(row (st)) is refused, the wrong argument count")
+  (cons (ger-chk "C17a" "c17_item" 1 "row item: 1" "(row 1) is refused at parse, row item: 1")
+  (cons (ger-chk "C17b" "c17_lam" 1 "row item: 1" "(lam (row) (row 1)) is refused at parse, row item: 1")
+  (cons (ger-chk "C18a" "c18_arrow_row" 1 "-> takes no row item" "(-> (row) I64 I64) is refused at parse")
+  (cons (ger-chk "C18b" "c18_no_domain" 1 "arrow needs at least a domain and codomain" "(=> (row) I64) is refused at parse, no domain")
+  (cons (ger-chk "C19" "c19_mem_region" 0 "exit 3" "a root importing memory/mem-region compiles after the rename, runs to 3")
+  (cons (ger-chk "C20" "c20_alias" 1 "lambda checked against a non-function type" "mk typed through an alias H written outside s's scope is refused (the kernel does not unfold H)")
+  (cons (ger-chk "C21a" "c21_two" 0 "exit 0" "(-> (0 s Region) (0 s Region) (=> I64 I64)) compiles")
+  (cons (ger-chk "C21b" "holds" 2 "C21 (-> (0 x0 Region) (-> (0 x1 Region) (=> (row top (st x0) (st x1)) (w x2 I64) I64)))" "the inner row holds both entries")
+  (cons (ger-chk "C22a" "c22_bare_refused" 1 ger-misses "a case arm on (Box Region) applying a closure annotated bare: jg-top-misses-region")
+  (cons (ger-chk "C22b" "c22_written" 0 "exit 0" "the closure annotated (row top (st x)), held in the arm, is accepted")
+  (cons (ger-chk "C23a" "c23_ticks" 0 "exit 0" "M9's ticks, its body reading through buf-rd, is accepted")
+  (cons (ger-chk "C23b" "holds" 2 "C23 (-> (0 x0 Region) (-> (0 x1 Row) (-> (w x2 (Buf x0)) (=> (row (st x0) x1) (w x3 I64) Unit))))" "its row holds st s and e")
+  (cons (ger-chk "C24" "prose-lint" 3 "" "prog/prose-lint.prog compiles; Phase 19 runs it")
+  (cons (ger-chk "C25" "c25_neutral" 0 "exit 0" "a bare row variable and (row e) are one row, both directions accepted")
+  (cons (ger-chk "C26" "c26_escape" 1 "case branch type mentions branch binders" "a case returning a closure whose row alone names the branch binder is refused")
+        (the (List GerChk) nil))))))))))))))))))))))))))))))))))))))))))))))))
+
+; the distinct roots the checks read, plus laws, in first-read order
+(declare ger-has (-> Str (List Str) Bool))
+(def ger-has (lam (x xs) (case xs (nil false) ((cons y r) (case (str-eq x y) (true true) (false (ger-has x r)))))))
+(declare ger-snoc (-> (List Str) Str (List Str)))
+(def ger-snoc (lam (xs y) (case xs (nil (cons y nil)) ((cons x r) (cons x (ger-snoc r y))))))
+(declare ger-roots-go (-> (List GerChk) (List Str) (List Str)))
+(def ger-roots-go
+  (lam (ks acc)
+    (case ks
+      (nil acc)
+      ((cons k r) (case k ((ger-chk i f n w t)
+        (case (ger-has f acc) (true (ger-roots-go r acc)) (false (ger-roots-go r (ger-snoc acc f))))))))))
+(def ger-roots (List Str) (cons "laws" (ger-roots-go ger-chks nil)))
+
+; the holds line for row `w`, the line of `o`'s stdout starting with it
+(declare ger-line (-> (List Str) Str Str))
+(def ger-line
+  (lam (ls key)
+    (case ls
+      (nil "")
+      ((cons l r) (case (str-starts-with (str-cat key " ") l) (true l) (false (ger-line r key)))))))
+(def ger-holds-key (-> Str Str) (lam (want) (ger-nth 0 (str-split " " want))))
+
+; why a check is red under its observation, "" when it passed
+(def ger-chk-why (-> GerChk Str Str)
+  (lam (k o)
+    (case k ((ger-chk i f n w t)
+      (case (=i n 0)
+        (true (case (str-eq o w) (true "") (false (ger-c3 "got \"" o (ger-c3 "\", want \"" w "\"")))))
+        (false (case (=i n 1)
+          (true (case (str-starts-with "refused: " o)
+                  (false (str-cat "not refused, " o))
+                  (true (case (str-contains o w) (true "") (false (ger-c3 "no \"" w (ger-c3 "\" in \"" o "\"")))))))
+          (false (case (=i n 2)
+            (true (let (l (ger-line (str-split "\n" (str-strip-prefix "exit 0 stdout " o)) (ger-holds-key w)))
+                    (case (str-starts-with w l) (true "") (false (ger-c3 "got \"" l (ger-c3 "\", want \"" w "\""))))))
+            (false (case (str-starts-with "exit " o) (true "") (false (str-cat "did not compile: " o)))))))))))))
+
+; ---- the rows under one compiler -------------------------------------------
+(def ger-clip (-> Str Str)
+  (lam (o) (case (<i 300 (str-len o)) (true (str-cat (str-sub o 0 300) "...")) (false o))))
+
+(def ger-red (-> Str Str (Pair Str Str))
+  (lam (id why)
+    (case (=i (str-len why) 0)
+      (true (pair "" ""))
+      (false (pair (str-cat id " ") (ger-c3 "          " id (ger-c3 ": " (ger-clip why) "\n")))))))
+
+(def ger-pcat (-> (Pair Str Str) (Pair Str Str) (Pair Str Str))
+  (lam (a b) (case a ((pair i d) (case b ((pair j e) (pair (str-cat i j) (str-cat d e))))))))
+
+(declare ger-law-reds (-> (List GerLaw) Str (Pair Str Str)))
+(def ger-law-reds
+  (lam (laws o)
+    (case laws
+      (nil (pair "" ""))
+      ((cons w r) (case w ((ger-law n t)
+        (ger-pcat (ger-red (str-cat "L" (i64->str n)) (ger-law-why n o)) (ger-law-reds r o))))))))
+
+(declare ger-chk-reds (-> (List GerChk) (List (Pair Str Str)) (Pair Str Str)))
+(def ger-chk-reds
+  (lam (ks os)
+    (case ks
+      (nil (pair "" ""))
+      ((cons k r) (case k ((ger-chk i f n w t)
+        (ger-pcat (ger-red i (ger-chk-why k (ger-lookup os f))) (ger-chk-reds r os))))))))
+
+(def ger-reds (-> (List (Pair Str Str)) (Pair Str Str))
+  (lam (os) (ger-pcat (ger-law-reds ger-laws (ger-lookup os "laws")) (ger-chk-reds ger-chks os))))
+
+(declare ger-print-laws (=> GjCount (List GerLaw) Str GjCount))
+(def ger-print-laws
   (lam (c laws o)
     (case laws
       (nil c)
-      ((cons w r)
-        (case w
-          ((ger-law n t)
-            (let (k (ger-first o))
-              (let (c2 (case (<i k 0)
-                         (true (gj-fail c t (str-cat "the laws root did not run to an exit: " o)))
-                         (false (case (or (=i k 0) (<i n k))
-                                  (true (gj-row c t (ex (obk-given t) (ob-int 0) ger-ground) (ob-int 0)))
-                                  (false (case (=i n k)
-                                           (true (gj-fail c t (str-cat "the law fails: " o)))
-                                           (false (gj-fail c t (ger-c3 "not reached: L" (i64->str k) " failed first")))))))))
-                (ger-law-rows c2 r o)))))))))
+      ((cons w r) (case w ((ger-law n t)
+        (let (why (ger-law-why n o))
+          (let (c2 (case (=i (str-len why) 0)
+                     (true (gj-row c t (ex (obk-given t) (ob-int 0) ger-ground) (ob-int 0)))
+                     (false (gj-fail c t why))))
+            (ger-print-laws c2 r o)))))))))
+
+(declare ger-print-chks (=> GjCount (List GerChk) (List (Pair Str Str)) GjCount))
+(def ger-print-chks
+  (lam (c ks os)
+    (case ks
+      (nil c)
+      ((cons k r) (case k ((ger-chk i f n w t)
+        (let (lab (ger-c3 i " " t))
+          (let (why (ger-chk-why k (ger-lookup os f)))
+            (let (c2 (case (=i (str-len why) 0) (true (gj-ok c lab)) (false (gj-fail c lab why))))
+              (ger-print-chks c2 r os))))))))))
+
+; ---- N61: the corpus record -------------------------------------------------
+; one line per corpus root: name, path, verdict, blob sha256, ELF sha256, the
+; observation with `\`, newline and tab escaped. The holds root carries the
+; compiler's own front end, so its blob moves with every lib/ change: its
+; record is its printed lines alone, `-` in both sha columns.
+(def ger-esc (-> Str Str)
+  (lam (s) (str-replace (str-replace (str-replace s "\\" "\\\\") "\n" "\\n") "\t" "\\t")))
+
+(def ger-corpus? (-> Str Bool)
+  (lam (n) (or (str-starts-with "c" n) (or (str-eq n "holds") (str-eq n "prose-lint")))))
+
+(def ger-verdict (-> Str Str)
+  (lam (o) (case (str-starts-with "refused: " o) (true "refused") (false (case (str-starts-with "exit " o) (true "compiles") (false "unobserved"))))))
+
+(def ger-rec (=> (List Str) Str Str Str Str)
+  (lam (ls tmp n o)
+    (let (blob (ger-blob ls "base" n))
+      (let (bs (case (str-eq n "holds") (true "-") (false (ger-sha blob))))
+        (let (es (case (or (str-eq n "holds") (str-starts-with "refused: " o)) (true "-") (false (ger-sha (ger-elf tmp "base" n)))))
+          (str-join "\t" (cons n (cons (ger-get (str-cat "src " n) ls) (cons (ger-verdict o)
+                         (cons bs (cons es (cons (ger-esc o) nil))))))))))))
+
+(declare ger-recs (=> (List Str) Str (List (Pair Str Str)) (List Str)))
+(def ger-recs
+  (lam (ls tmp os)
+    (case os
+      (nil (the (List Str) nil))
+      ((cons p r) (case p ((pair n o)
+        (case (ger-corpus? n)
+          (true (cons (ger-rec ls tmp n o) (ger-recs ls tmp r)))
+          (false (ger-recs ls tmp r)))))))))
+
+(def ger-header Str "root\tpath\tverdict\tblob-sha256\telf-sha256\tobservation")
+
+(def ger-cmd Str "tools/test/effect-row.sh --record")
+
+; the forms that read a root, for a moved row's name
+(declare ger-forms (-> (List GerChk) Str Str))
+(def ger-forms
+  (lam (ks n)
+    (case ks
+      (nil "")
+      ((cons k r) (case k ((ger-chk i f m w t)
+        (case (str-eq f n) (true (ger-c3 i " " (ger-forms r n))) (false (ger-forms r n)))))))))
+
+; the recorded line for root n, "" when there is none
+(declare ger-rec-of (-> (List Str) Str Str))
+(def ger-rec-of
+  (lam (rs n)
+    (case rs
+      (nil "")
+      ((cons l r) (case (str-starts-with (str-cat n "\t") l) (true l) (false (ger-rec-of r n)))))))
+
+(def ger-moved (-> Str Str Str)
+  (lam (old now)
+    (let (a (str-split "\t" old))
+      (let (b (str-split "\t" now))
+        (case (str-eq (ger-nth 3 a) (ger-nth 3 b))
+          (false "its blob moved")
+          (true (case (str-eq (ger-nth 4 a) (ger-nth 4 b))
+                  (false "only its ELF moved")
+                  (true (case (str-eq old now) (true "") (false "its verdict or observation moved"))))))))))
+
+(declare ger-diff (-> (List Str) (List Str) Str))
+(def ger-diff
+  (lam (recorded nows)
+    (case nows
+      (nil "")
+      ((cons now r)
+        (let (n (ger-nth 0 (str-split "\t" now)))
+          (let (old (ger-rec-of recorded n))
+            (let (why (case (=i (str-len old) 0) (true "no recorded line") (false (ger-moved old now))))
+              (let (rest (ger-diff recorded r))
+                (case (=i (str-len why) 0)
+                  (true rest)
+                  (false (ger-c3 n (ger-c3 " (" (ger-forms ger-chks n) (ger-c3 "): " why "; ")) rest)))))))))))
+
+(declare ger-count-recs (-> (List Str) I64))
+(def ger-count-recs (lam (xs) (case xs (nil 0) ((cons x r) (+ 1 (ger-count-recs r))))))
+
+(def ger-n61 (=> GjCount (List Str) Str (List (Pair Str Str)) GjCount)
+  (lam (c ls tmp os)
+    (let (nows (ger-recs ls tmp os))
+      (let (rec (ger-get "record" ls))
+        (case (=i (str-len rec) 0)
+          (false
+            (let (w (gj-write-path rec (str-cat (str-join "\n" (cons ger-header nows)) "\n")))
+              (case (=i w 0)
+                (true (gj-ok c (ger-c3 "N61 the corpus record written to " rec (ger-c3 ", " (i64->str (ger-count-recs nows)) " roots"))))
+                (false (gj-fail c "N61 the corpus record" (str-cat "the write failed, " (i64->str w)))))))
+          (true
+            (let (lab "N61 every corpus root agrees with tools/test/samples/e39/corpus.tsv: blob, ELF and observation")
+              (let (text (bytes->str (ger-read (ger-get "corpus" ls))))
+                (case (=i (str-len text) 0)
+                  (true (gj-fail c lab (str-cat "no corpus record was read; record it with " ger-cmd)))
+                  (false
+                    (let (recorded (gj-drop-empty (str-split "\n" text)))
+                      (let (d (ger-diff recorded nows))
+                        (let (extra (case (=i (ger-count-recs recorded) (+ 1 (ger-count-recs nows)))
+                                      (true "") (false "the record holds a root this run did not observe; ")))
+                          (case (=i (str-len (str-cat d extra)) 0)
+                            (true (gj-ok c lab))
+                            (false (gj-fail c lab (ger-c3 d extra (str-cat "re-record with " ger-cmd))))))))))))))))))
+
+; ---- the mutants -------------------------------------------------------------
+; each pinned on its whole red set, measured 2026-11-06 on the candidate of E39
+; step 4. SPEC §4's "breaks" column is the prediction. MD, ME, MF, MG, MH and
+; MI equal it, and MB in its rows; each difference has its cause beside it:
+;   MA  adds L6 and drops C20. L6 is "not reached": the laws root stops at the
+;       first failing law, L5. C20 is refused before any row is compared: the
+;       kernel does not unfold the alias H (eval leaves a global stuck,
+;       lib/typing/kernel.chiral eval-term's t-global arm), so the lambda meets
+;       a non-function type and the read of s is never judged.
+;   MB  C22a goes from refused to accepted, not to another refusal: the bare
+;       closure's {top} is below c22's own {top} ambient.
+;   MC  adds C6a and C7a (each root holds buf-get), C10 (the bare annotation
+;       inside the block now reads {top} alone, which the top clause refuses
+;       before the block's result is compared) and C15b (it holds buf-get);
+;       C20 reads the top clause's refusal before the alias's. C3b is there
+;       because buf-get's own type is refused first.
+(def ger-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MA") "L5 L6 C8 C10 ")
+          ((str-eq label "MB") "C15a C22a ")
+          ((str-eq label "MC") "C3b C6a C6b C7a C7b C8 C10 C11 C12a C12b C15b C20 C21a C21b ")
+          ((str-eq label "MD") "C14a C14b C14c ")
+          ((str-eq label "ME") "S1 S2 C4 ")
+          ((str-eq label "MF") "C16b ")
+          ((str-eq label "MG") "C3b C3c ")
+          ((str-eq label "MH") "C25 ")
+          ((str-eq label "MI") "C26 ")
+          (else "?"))))
+
+(def ger-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MA") "absolute top: row-le answers true whenever y is top")
+          ((str-eq label "MB") "no top clause: the kernel's jg-top-misses-region check removed")
+          ((str-eq label "MC") "no expansion: top elaborates to the top field alone")
+          ((str-eq label "MD") "no quantity rule: erased-kind-bad answers false")
+          ((str-eq label "ME") "no subtype arm: a Pi is below a Pi only by conv")
+          ((str-eq label "MF") "an open label table: label-find answers every label as a region at arity 1")
+          ((str-eq label "MG") "the bit's membrane: seat-sub reads row-crosses of both rows in place of row-le")
+          ((str-eq label "MH") "a neutral is not a row: conv-neut answers false against a v-row")
+          ((str-eq label "MI") "the escape blind to rows: ub-at skips the seat's row")
+          (else "an unknown mutant"))))
+
+(def ger-mut-row (=> GjCount Str (List Str) Str Str GjCount)
+  (lam (c cc ls tmp line)
+    (let (w (str-split " " line))
+      (let (label (ger-nth 0 w))
+        (let (lab (ger-c3 label " " (ger-what label)))
+          (let (base (ger-read (ger-nth 2 w)))
+            (let (mut (ger-read (ger-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (let (mcc (ger-read (ger-nth 1 w)))
+                    (case (or (=i (blen mcc) 0) (str-eq (bytes->str mcc) (bytes->str (ger-read cc))))
+                      (true (gj-fail c lab "no mutant compiler was built, or it equals the compiler under test; it measures nothing"))
+                      (false
+                        (case (ger-reds (ger-obs-all (ger-nth 1 w) ls tmp label ger-roots)) ((pair reds why)
+                          (case (=i (str-len reds) 0)
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (ger-pinned label))
+                                (true (gj-ok c (ger-c3 lab ": RUN, killed, red set [" (str-cat reds "]"))))
+                                (false (let (c2 (gj-fail c lab (ger-c3 "red set [" reds (ger-c3 "], pinned [" (ger-pinned label) "]"))))
+                                         (do (put why) c2))))))))))))))))))))
+
+(declare ger-muts (=> GjCount Str (List Str) Str (List Str) GjCount))
+(def ger-muts
+  (lam (c cc ls tmp ms)
+    (case ms
+      (nil c)
+      ((cons m r) (ger-muts (ger-mut-row c cc ls tmp m) cc ls tmp r)))))
+
+(def ger-mut-names Str "MA MB MC MD ME MF MG MH MI ")
+
+(declare ger-labels (-> (List Str) Str))
+(def ger-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (ger-c3 (ger-nth 0 (str-split " " m)) " " (ger-labels r))))))
 
 ; ---- entry -----------------------------------------------------------------
 
@@ -156,11 +547,13 @@
           (case (or (=i (str-len cc) 0) (=i (str-len tmp) 0))
             (true (gj-tally "effect-row" (gj-fail gj-zero "inputs" "no cc or no tmp line was handed in")))
             (false
-              (let (c1 (ger-law-rows gj-zero ger-laws (ger-observe cc ls tmp "laws")))
-                (let (c2 (ger-text c1 "S1 a -> value at a => parameter, through a variable and directly, runs to 122" "S1" ger-flag2
-                           "exit 122" (ger-observe cc ls tmp "s1")))
-                  (let (c3 (ger-text c2 "S2 a -> value stored in a => data field and applied runs to 122" "S2" ger-flag2
-                             "exit 122" (ger-observe cc ls tmp "s2")))
-                    (let (c4 (ger-refused c3 "S3 the E42 form, a => value at a -> parameter, is refused: type mismatch"
-                               "type mismatch" (ger-observe cc ls tmp "s3")))
-                      (gj-tally "effect-row" c4))))))))))))
+              (let (os (ger-obs-all cc ls tmp "base" ger-roots))
+                (let (c1 (ger-print-laws gj-zero ger-laws (ger-lookup os "laws")))
+                  (let (c2 (ger-print-chks c1 ger-chks os))
+                    (let (c3 (ger-n61 c2 ls tmp os))
+                      (let (ms (ger-all "mut" ls))
+                        (let (c4 (let (got (ger-labels ms)) (let (lab "M0 the nine mutants are each handed in once, in order")
+                                   (case (str-eq got ger-mut-names)
+                                     (true (gj-ok c3 lab))
+                                     (false (gj-fail c3 lab (ger-c3 "got [" got (ger-c3 "], want [" ger-mut-names "]"))))))))
+                          (gj-tally "effect-row" (ger-muts c4 cc ls tmp ms)))))))))))))))

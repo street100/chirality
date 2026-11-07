@@ -545,8 +545,8 @@ judg_arms() {  # judg_arms FILE -> the number of Judg constructor heads
     }' "$1"
 }
 narm="$(judg_arms "$DIAG")"
-if [ "$narm" = "38" ]; then ok "Judg has exactly 38 arms (38 before E182, two retired; E171 and E204 added one each)"
-else bad "Judg has $narm arms, wanted 38"; fi
+if [ "$narm" = "41" ]; then ok "Judg has exactly 41 arms (38 before E182, two retired; E171 and E204 added one each; E39 added three)"
+else bad "Judg has $narm arms, wanted 41"; fi
 
 # (b) r-arity is CONSTRUCTED at exactly two sites -- the two live comparisons the
 # element repointed, and no invented third one.
@@ -560,7 +560,7 @@ else bad "r-arity is constructed at $ns site(s), wanted 2:"; sites "$REPO/lib" |
 
 # M7 -- PUT THE ARM BACK.  A scratch lib/ gets `${JG_TP}` restored to `Judg` and
 # check-tcon reverted to build it.  Both halves of G7 must see it: the arm count
-# reads 39 and r-arity's construction sites drop to one.  Without this row the
+# reads 42 and r-arity's construction sites drop to one.  Without this row the
 # scans pass on needles matching nothing anywhere, which is what they would do if
 # either name were merely renamed.
 if mutlib "M7 put-the-arm-back" lib/typing/diag.chiral \
@@ -568,8 +568,8 @@ if mutlib "M7 put-the-arm-back" lib/typing/diag.chiral \
    && mutlib_also "M7 put-the-arm-back" lib/typing/kernel.chiral \
      "s|${AR}(subj-data dn) (llen Term (decl-params decl)) (llen Term args))|(r-judged (subj-data dn) (${JG_TP}))|"; then
   m7r="$(retired "$MUTLIB" | wc -l)"; m7a="$(judg_arms "$MUTLIB/typing/diag.chiral")"; m7s="$(sites "$MUTLIB" | wc -l)"
-  if [ "$m7r" -gt 0 ] && [ "$m7a" = "39" ] && [ "$m7s" -eq 1 ]; then
-    ok "M7 put-the-arm-back -- both scans move: $m7r surviving reference(s), Judg 39, r-arity at 1 site"
+  if [ "$m7r" -gt 0 ] && [ "$m7a" = "42" ] && [ "$m7s" -eq 1 ]; then
+    ok "M7 put-the-arm-back -- both scans move: $m7r surviving reference(s), Judg 42 (41 plus the arm put back), r-arity at 1 site"
   else
     bad "M7 put-the-arm-back -- the scans did not move: $m7r reference(s), Judg $m7a, r-arity at $m7s site(s)"
   fi

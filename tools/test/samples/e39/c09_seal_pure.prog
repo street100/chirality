@@ -1,0 +1,7 @@
+; c09_seal_pure.prog -- E39 Phase 58, row C9: a closure in the block that reads no s, checked against A with no annotation, compiles
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(extern seal (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit A)) A))
+(def c9 (=> I64 I64) (lam (n) ((seal (=> I64 I64) (row) (lam (s u) (lam (x) (+ x 1)))) n)))
+(def compile-main (=> I64 I64) (lam (n) 0))

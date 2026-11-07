@@ -1,0 +1,6 @@
+; c19_mem_region.prog -- E39 Phase 58, row C19: a root importing memory/mem-region compiles after the rename; exit 3
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(import "memory/mem-region")
+(def compile-main (=> I64 I64) (lam (n) 3))

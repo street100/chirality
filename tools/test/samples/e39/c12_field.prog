@@ -1,0 +1,6 @@
+; c12_field.prog -- E39 Phase 58, row C12: a field (f (=> I64 I64)) under (data H ((s Region)) ...) compiles
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(data H ((s Region)) (h (f (=> I64 I64))))
+(def compile-main (=> I64 I64) (lam (n) 0))

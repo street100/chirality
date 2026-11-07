@@ -146,7 +146,8 @@
 (declare parse-cond  (-> (List Sexp) (PR Surf)))
 (declare parse-refine(-> (List Sexp) (PR Surf)))
 (declare parse-arrow (-> (List Sexp) I64 (PR Surf)))
-(declare parse-arrow-go (-> (List SBind) (List Sexp) I64 (PR Surf)))
+(declare parse-arrow-go (-> (List SBind) (List Sexp) I64 (Maybe Surf) (PR Surf)))
+(declare parse-row (-> (List Sexp) (PR Surf)))
 (declare parse-binder (-> Sexp (PR SBind)))
 (declare parse-arms  (-> (List Sexp) (List SArm) (Maybe Surf) (PR (Pair (List SArm) (Maybe Surf)))))
 (declare parse-arm   (-> Sexp Sexp (List SArm) (Maybe Surf) (List Sexp) (PR (Pair (List SArm) (Maybe Surf)))))
@@ -188,6 +189,7 @@
               ((str-eq h "cond")   (parse-cond rest))
               ((str-eq h "the")    (parse-the rest))
               ((str-eq h "refine") (parse-refine rest))
+              ((str-eq h "row")    (parse-row rest))         ; E39: read with no binding consulted
               (else (parse-app head rest))))
           (_ (parse-app head rest)))))))
 
@@ -413,25 +415,75 @@
           (_ (p-err "bad refinement atom")))))))
 
 ; arrow: every item but the last is a binder, the last is the codomain; proc=0
-; for ->, 1 for =>.  needs >= 2 items (surface.py arrow :637).
-(def parse-arrow
-  (lam (items proc)
+; for ->, 1 for =>.  needs >= 2 items (surface.py arrow :637). E39: a first
+; item headed `row` is a `=>`'s row, peeled before the two-item check is made
+; again, so `(=> (row) I64)` has no domain; `->` takes none.
+(def row-headed? (-> Sexp Bool)
+  (lam (x) (case x
+    ((s-list xs) (case xs ((cons h r) (case h ((s-sym n) (str-eq n "row")) (_ false))) (nil false)))
+    (_ false))))
+(def parse-arrow2 (-> (List Sexp) I64 (Maybe Surf) (PR Surf))
+  (lam (items proc rw)
     (case items
       (nil (p-err "arrow needs at least a domain and codomain"))
       ((cons x rest)
         (case rest
           (nil (p-err "arrow needs at least a domain and codomain"))
-          (_ (parse-arrow-go nil items proc)))))))
+          (_ (parse-arrow-go nil items proc rw)))))))
+(def parse-arrow
+  (lam (items proc)
+    (case items
+      (nil (p-err "arrow needs at least a domain and codomain"))
+      ((cons x rest)
+        (case (row-headed? x)
+          (false (parse-arrow2 items proc none))
+          (true (case (=i proc 0)
+                  (true (p-err "-> takes no row item"))
+                  (false (case (parse x) ((p-err m) (p-err m))
+                           ((p-ok rw) (parse-arrow2 rest proc (some rw))))))))))))
 (def parse-arrow-go
-  (lam (acc items proc)
+  (lam (acc items proc rw)
     (case items
       (nil (p-err "arrow: unreachable"))
       ((cons x rest)
         (case rest
           (nil (case (parse x) ((p-err m) (p-err m))
-                 ((p-ok cod) (p-ok (s-arr (reverse SBind acc) cod proc)))))
+                 ((p-ok cod) (p-ok (s-arr (reverse SBind acc) cod proc rw)))))
           (_ (case (parse-binder x) ((p-err m) (p-err m))
-               ((p-ok b) (parse-arrow-go (cons b acc) rest proc)))))))))
+               ((p-ok b) (parse-arrow-go (cons b acc) rest proc rw)))))))))
+
+; E39: the row form's items. `top`, a symbol, or `(label arg ...)`; anything
+; else is refused at parse with the item as written.
+(declare sexp-brief (-> Sexp Str))
+(declare sexp-briefs (-> (List Sexp) Str))
+(def sexp-brief
+  (lam (x) (case x
+    ((s-i64 v) (i64->str v))
+    ((s-sym n) n)
+    ((s-str t) (str-cat "\"" (str-cat t "\"")))
+    ((s-list xs) (str-cat "(" (str-cat (sexp-briefs xs) ")"))))))
+(def sexp-briefs
+  (lam (xs) (case xs
+    (nil "")
+    ((cons x r) (case r (nil (sexp-brief x)) (_ (str-cat (sexp-brief x) (str-cat " " (sexp-briefs r)))))))))
+(def ritem-bad (-> Sexp (PR RItem)) (lam (x) (p-err (str-cat "row item: " (sexp-brief x)))))
+(def parse-ritem (-> Sexp (PR RItem))
+  (lam (x) (case x
+    ((s-sym n) (case (str-eq n "top") (true (p-ok (ri-top))) (false (p-ok (ri-sym n)))))
+    ((s-list xs) (case xs
+      ((cons h r) (case h
+        ((s-sym l) (case (parse-args r) ((p-err m) (p-err m)) ((p-ok as) (p-ok (ri-ent l as)))))
+        (_ (ritem-bad x))))
+      (nil (ritem-bad x))))
+    (_ (ritem-bad x)))))
+(declare parse-ritems (-> (List Sexp) (PR (List RItem))))
+(def parse-ritems
+  (lam (xs) (case xs
+    (nil (p-ok nil))
+    ((cons x r) (case (parse-ritem x) ((p-err m) (p-err m))
+      ((p-ok it) (case (parse-ritems r) ((p-err m) (p-err m)) ((p-ok rs) (p-ok (cons it rs))))))))))
+(def parse-row
+  (lam (rest) (case (parse-ritems rest) ((p-err m) (p-err m)) ((p-ok its) (p-ok (s-row its))))))
 ; a named quantified binder `(q name ty)`, else an anonymous `_`-binder whose
 ; type is the whole item parsed.
 (def parse-binder
@@ -449,7 +501,8 @@
 
 ; base SEnv: only the core literal-bearing atoms; everything else is defined by
 ; the program (matches a fresh Python Elab, whose data/globals/prims are empty).
-(def base-senv SEnv (senv (cons "I64" (cons "Str" (cons "Bytes" nil))) nil nil nil nil nil))
+; E39: `Region` and `Row` are the two kinds (design §10.2, §10.3).
+(def base-senv SEnv (senv (cons "I64" (cons "Str" (cons "Bytes" (cons "Region" (cons "Row" nil))))) nil nil nil nil nil))
 
 ; E39: a global, an extern and a constructor install their kind shape beside
 ; their name (design §10.1).

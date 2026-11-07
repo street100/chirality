@@ -1,0 +1,8 @@
+; c25_neutral.prog -- E39 Phase 58, row C25: a bare row variable and (row e) are one row, both directions accepted
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(data Tag ((e Row)) (tag))
+(def c25a (-> (0 e Row) (Tag e) (Tag (row e))) (lam (e x) x))
+(def c25b (-> (0 e Row) (Tag (row e)) (Tag e)) (lam (e x) x))
+(def compile-main (=> I64 I64) (lam (n) 0))

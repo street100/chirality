@@ -1,0 +1,77 @@
+; holds.prog -- E39 Phase 58, the "holds" halves of rows C6, C7, C11, C12, C21
+; and C23 (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus): what a
+; written row holds, printed. The compiler's refusal prints `type mismatch` and
+; neither type (lib/typing/diag.chiral dg-mismatch-msg, at
+; lib/lowering/compile-front.chiral's `load: ` egress), so a forced mismatch
+; shows no row. This root runs the compiler's own front end in process instead:
+; each program below is loaded by `load-source` (lib/surface/parse.chiral) and
+; the kernel-checked Term the Sig stores is printed by `pp-term`
+; (lib/surface/pretty.chiral), one line per row, `<row> <printed>`. A program
+; that does not load prints `<row> refused: <reason>`. Binders print as x0,
+; x1, ... by depth; a row item names the binder it holds by that name.
+; tools/test/effect-row.sh resolves it over the lib/ under test and hands it to
+; prog/gate-effect-row.chiral, which reads each line.
+(import "prelude/prelude")
+(import "prelude/doc")
+(import "surface/parse")
+(import "surface/pretty")
+(import "ports/stdio")
+
+; the test-local pieces, as program text. Each program holds only the pieces
+; it uses, as the corpus roots do, so a mutant that refuses `buf-get`'s own
+; type reddens only the lines whose program holds it.
+(def hd-unit Str "(data Unit () (unit)) ")
+(def hd-buf Str "(data Buf ((s Region)) (buf (v I64))) ")
+(def hd-get Str "(extern + (-> I64 I64 I64)) (def buf-get (=> (0 s Region) (Buf s) I64) (lam (s b) (case b ((buf v) v)))) ")
+(def hd-rd Str "(def buf-rd (=> (row (st s)) (0 s Region) (Buf s) I64) (lam (s b) (case b ((buf v) v)))) ")
+(def hd-seal Str "(extern seal (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit A)) A)) ")
+(def hd-ticks Str "(def ticks (=> (row (st s) e) (0 s Region) (0 e Row) (Buf s) I64 Unit) (lam (s e b n) (let (v (buf-rd s b)) unit))) ")
+
+(def hd-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+(def hd-text (-> Term Str) (lam (t) (doc->str 100000 (pp-term "x" nil t))))
+(def hd-text-in (-> (List Str) Term Str) (lam (ns t) (doc->str 100000 (pp-term "x" ns t))))
+
+(data HdWhat () (hd-type) (hd-body) (hd-field (ctor Str) (field Str)))
+
+(declare hd-field-ty (-> (List Field) Str (Maybe Term)))
+(def hd-field-ty
+  (lam (fs n)
+    (case fs
+      (nil none)
+      ((cons f r) (case f ((field q fn t) (case (str-eq fn n) (true (some t)) (false (hd-field-ty r n)))))))))
+(declare hd-ctor-field (-> (List Ctor) Str Str (Maybe Term)))
+(def hd-ctor-field
+  (lam (cs cn fname)
+    (case cs
+      (nil none)
+      ((cons c r) (case c ((ctor n fs) (case (str-eq n cn) (true (hd-field-ty fs fname)) (false (hd-ctor-field r cn fname)))))))))
+
+(def hd-read (-> Sig Str HdWhat Str)
+  (lam (sig name w)
+    (case w
+      ((hd-type) (case (sig-global-ty sig name) ((some t) (hd-text t)) (none "no such global")))
+      ((hd-body) (case (sig-global-body sig name) ((some t) (hd-text t)) (none "no such global")))
+      ((hd-field cn fname)
+        (case (sig-data sig name)
+          (none "no such data")
+          ((some d) (case d ((data-decl dn ps cs)
+            (case (hd-ctor-field cs cn fname)
+              ((some t) (hd-text-in (cons "s" nil) t))
+              (none "no such field"))))))))))
+
+(def hd-show (=> Str Str Str HdWhat Unit)
+  (lam (row src name w)
+    (let ((_ (put (str-cat row " "))))
+      (case (load-source src)
+        ((ld-err m) (put (hd-c3 "refused: " (dg-msg m) "\n")))
+        ((ld-ok sig) (put (str-cat (hd-read sig name w) "\n")))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let ((_ (hd-show "C6" (hd-c3 hd-buf hd-get "(def mk (-> (0 s Region) (Buf s) (=> I64 I64)) (lam (s b) (lam (x) (+ x (buf-get s b)))))") "mk" (hd-type))))
+    (let ((_ (hd-show "C7" (hd-c3 hd-buf hd-get "(def mk (-> (0 s Region) (Buf s) (=> I64 I64)) (lam (s b) (the (=> I64 I64) (lam (x) (+ x (buf-get s b))))))") "mk" (hd-body))))
+    (let ((_ (hd-show "C11" (hd-c3 (hd-c3 hd-unit hd-buf hd-rd) (str-cat hd-seal hd-ticks) "(def c11 (=> I64 Unit) (lam (n) (seal Unit (row top) (lam (s u) (ticks s (row top) (buf 1) n)))))") "c11" (hd-body))))
+    (let ((_ (hd-show "C12" "(data H ((s Region)) (h (f (=> I64 I64))))" "H" (hd-field "h" "f"))))
+    (let ((_ (hd-show "C21" "(def k21 (-> (0 s Region) (0 s Region) (=> I64 I64)) (lam (s t) (lam (x) x)))" "k21" (hd-type))))
+    (let ((_ (hd-show "C23" (hd-c3 hd-unit (str-cat hd-buf hd-rd) hd-ticks) "ticks" (hd-type))))
+      0))))))))

@@ -230,8 +230,8 @@ R10 the demo: a root importing demo/_eff'
 
   # M1 -- the refusal off: seat-sub admits every application.
   mut_row m1-refusal-off lib/typing/kernel.chiral 1 \
-    '(lam (callee amb) (case (vseat-crosses callee) (false true) (true (vrow-crosses amb)))))' \
-    '(lam (callee amb) true))' \
+    '(lam (lvl callee amb) (row-vle lvl callee amb)))' \
+    '(lam (lvl callee amb) true))' \
     "$R_ALL"
 
   # M2 -- erased positions keep the ambient: only the quantity-0 rows go green.

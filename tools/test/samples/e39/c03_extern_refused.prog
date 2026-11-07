@@ -1,0 +1,9 @@
+; c03_extern_refused.prog -- E39 Phase 58, row C3: a body at (row (st s)) also calling a bare => extern is refused
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(import "ports/stdio")
+(data Buf ((s Region)) (buf (v I64)))
+(def buf-rd (=> (row (st s)) (0 s Region) (Buf s) I64) (lam (s b) (case b ((buf v) v))))
+(def c3 (=> (row (st s)) (0 s Region) (Buf s) I64) (lam (s b) (let (u (put "")) (buf-rd s b))))
+(def compile-main (=> I64 I64) (lam (n) 0))

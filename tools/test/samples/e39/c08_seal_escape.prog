@@ -1,0 +1,10 @@
+; c08_seal_escape.prog -- E39 Phase 58, row C8: a block returning mk's closure through the seal's A is refused at the block's result
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(data Buf ((s Region)) (buf (v I64)))
+(def buf-get (=> (0 s Region) (Buf s) I64) (lam (s b) (case b ((buf v) v))))
+(def mk (-> (0 s Region) (Buf s) (=> I64 I64)) (lam (s b) (lam (x) (+ x (buf-get s b)))))
+(extern seal (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit A)) A))
+(def c8 (=> I64 I64) (lam (n) ((seal (=> I64 I64) (row) (lam (s u) (mk s (buf 5)))) n)))
+(def compile-main (=> I64 I64) (lam (n) 0))

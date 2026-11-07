@@ -1,0 +1,8 @@
+; c01_effect.prog -- E39 Phase 58, row C1: a bare => def calling a => extern, and a -> def, both compile; exit 9
+; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
+; hands it to prog/gate-effect-row.chiral.
+(import "prelude/prelude")
+(import "ports/stdio")
+(def say (=> Str I64) (lam (m) (let (u (put m)) 7)))
+(def pure1 (-> I64 I64) (lam (x) (+ x 1)))
+(def compile-main (=> I64 I64) (lam (n) (+ (say "") (pure1 1))))
