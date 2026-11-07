@@ -2024,3 +2024,16 @@
 - checked:  2026-11-07
 - owner:    none; a parser's class, `docs/banks/attack-position.md:103-107` Shard 4, unswept. `SU19` names it outside its row; a `Maybe I64` or refined result is `checker-core`'s or `substrate-floor`'s to roster
 - from:     none
+
+### PRB-145 the JSON decoder turns a `\u` escape with non-hex digits into a byte and reports no error
+
+- state:    OPEN
+- author:   unreviewed
+- level:    element
+- about:    `lib/protocol/json.chiral`, `hex-val` at `:149`, `hex4` at `:178-182`, `u8` at `:26`
+- claim:    A decoder refuses malformed input or decodes it correctly.
+- measured: **2026-11-07**, compiled and run by the `checker-core/CK36` design, probe Q9 (`docs/arcs/parts/checker-core-CK36.md`): `scan-string` on `"\uZZZZ"` returns a one-byte string holding `0xEF` and no error. `hex-val` answers -1 for a non-hex digit, `hex4` sums four of them to -4369, and `u8` keeps the low byte. CWE-20 and CWE-1286 ([[banks/attack-position]] Shard 4); the truncation is CWE-197 (Shard 1).
+- evidence: `docs/arcs/parts/checker-core-CK36.md`, Q9; `lib/protocol/json.chiral:26`, `:149`, `:178-182`
+- checked:  2026-11-07
+- owner:    `memory-discipline/M4` (`E84`), whose rewrite of `scan-str-go` and its escapes (`lib/protocol/json.chiral:194-242`) carries a refusal row for it, with `CK36` refusing the unmasked byte at the type
+- from:     none
