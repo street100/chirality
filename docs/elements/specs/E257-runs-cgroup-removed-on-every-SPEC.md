@@ -344,7 +344,7 @@ judges built by `judge_build`, over the live `lib/` or a scratch `lib/` with one
 | # | rule | fixture | mutant that must redden it |
 |---|---|---|---|
 | C1 | a killed nested runner's subtree is removed | F1 runs F1-inner (`proc-spawn /bin/sleep 1000`, `dl-unbounded`) under `dl-ms 300`, `gr-none`; prints its end and its own `cgroup.stat` `nr_descendants`; want `timed-out`, `0` | MW: `nb-cg-remove` returns EBUSY's `k` without walking |
-| C2 | a name a later run of the pid cannot meet | F2 plants `chirality-run-<n>` for the 64 pids after `ns_last_pid` in its own cgroup with one `mkdir`, runs `/bin/true` 8 times, removes the plants; want 8 `exited 0` | MN: the name back to `chirality-run-<pid>` |
+| C2 | a name a later run of the pid cannot meet | F2 plants `chirality-run-<n>` for the 64 pids after the last pid allocated in its namespace (the last field of `/proc/loadavg`; `/proc/sys/kernel/ns_last_pid` does not exist on this host, measured 2026-11-07) in its own cgroup with one `mkdir`, runs `/bin/true` 8 times, removes the plants; want 8 `exited 0` | MN: the name back to `chirality-run-<pid>` |
 | C3 | the id is the pidfd's, distinct per run | F3 runs `/bin/cat /proc/self/cgroup` twice; want both `-i<digits>` present and the second greater | MI: `<ino>` replaced by 0 |
 | C4 | a run directory removed from under the runner reads removed | F5's child shell moves itself to its parent cgroup and removes its own run directory; want `exited 0`, no `cgroup-kept` | ME: ENOENT read as host |
 | C5 | a mount in the subtree stops the walk as host and keeps its files | F4's child makes `m`, mounts a tmpfs named `e257` on it, makes `m/foreign/a`, sleeps; under `dl-ms 500`; want `cgroup-kept (ck-errno 18)` and `foreign/a` present, then F4 unmounts and removes. A refused mount stops the judge HOST | MX: `RESOLVE_NO_XDEV` dropped: the walk removes `foreign/a` and stops at `m` with EBUSY |
@@ -403,7 +403,7 @@ other than the fixture's pinned one fails the row by name.
   directories on the host (design §5 row 7); the ungated arms of §4, whose home is
   this SPEC's §4 until a fixture can place a kernel race; a host without pidfs, which
   reads HOST on every run by step 2.3 and has no fallback name, since a fallback
-  would reopen PRB-126.
+  would need gate rows of its own for kernels the tree does not run on; a fallback to the bare pid would reopen PRB-126, while the old clock name would hold within one pid and one time namespace (EN-70).
 - **Follow-on:** `E241` step 4, which inherits C1's `nr_descendants` reading for its R8.
 - **Related:** [[arcs/parts/enforcement-N68]], [[arcs/enforcement-arc]],
   [[elements/specs/E241-bounded-run-one-core-sys-SPEC]],
