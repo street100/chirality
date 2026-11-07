@@ -1957,3 +1957,17 @@
 - owner:    `E261` for the kernel comment; the coordinate question is `tool-authority/TA12`'s seam, unrostered
 - from:     none
 
+
+### PRB-140 `entails` reads the floors before the holes, so a floor a hole raises is never raised
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    lib/typing/refine.chiral:35-37, lib/typing/refine.chiral:93-102
+- claim:    the constant part of the refinement decision procedure is complete (`lib/typing/refine.chiral:3`, `docs/definitions/status-ledger.md:224`)
+- measured: 2026-11-07 by the design run of `checker-core/CK34`, `docs/arcs/parts/checker-core-CK34.md` §2. `entails` compares floors with `lo-ok` before it reads the hole list, so `{1}` written as the interval `[0,1]` with `0` a hole does not entail `(> 0)`, though every inhabitant satisfies it. A sound subtyping is refused where the constant part is called complete
+- evidence: docs/arcs/parts/checker-core-CK34.md §2, the last probe; lib/typing/refine.chiral:35-37, :93-102
+- checked:  2026-11-07
+- owner:    `checker-core/CK10`, the refinement decision procedure; `CK34` carries it as unrostered in its §6 and does not fix it
+- from:     none
