@@ -3,7 +3,7 @@ element: E257
 slug: runs-cgroup-removed-on-every
 title: "**A run's cgroup removed on every path, and a host refusal its own verdict**"
 design: arcs/parts/enforcement-N68.md
-status: draft
+status: audited
 updated: 2026-11-06
 ---
 
@@ -21,6 +21,12 @@ changed between the audit's `9f382575` and this head (`git diff --stat 9f382575 
 over them is empty). The working tree holds another lane's uncommitted edits to
 `tools/test/run-tests.sh` (`:401`, Phase 46) and to nine closure files under `lib/`
 (`git status`), which bear on §3's ordering and touch no line cited here.
+Rechecked by the SPEC audit at `ccf532e5`: `E39` step 2 is committed and promoted at
+`9bb5f96c`, so the promoted `bin/chirality-bin` is 1,626,488 B, sha256
+`e31c60faa63e107d…`, and its closure edits are no longer uncommitted. No file cited
+above changed between `94dfd797` and `ccf532e5` except `run-tests.sh`, which gained
+Phase 58 at `:404`; the verdict is still `:465-470` at that head. The working tree holds
+one other lane's uncommitted line, Phase 46 at `:401`.
 
 FD-148 (`records/findings.md:4959`) pins the design's sources at the measured kernel
 and qualifies four claims. This SPEC settles all four: the kernel citations move to
@@ -68,7 +74,7 @@ before step 2 is built (§5).
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | N1 the name, `nb-rb-cg`, `lib/lowering/tal/sys.chiral:1664-1685` | `chirality-run-<pid>-<ns>`, one `clock_gettime` | the name is built from the 15 bytes `/chirality-run-` and `nb-i64s pid` (`:1671-1683`) after the fork, while the child blocks on the go pipe (`nb-cmd-child`, `:1770-1785`), so the child is alive and unreaped when the name is made | constrains, and changes the means; see **The name** below |
-| guard (c) at the run directory itself, the end path `:1982` | `openat2` for "every directory below the run's own" | `RESOLVE_NO_XDEV` refuses an absolute path from `AT_FDCWD`, since `/sys/fs/cgroup` is a mount (probe P2: EXDEV). A mount placed on the run directory itself is entered by any open of its path | constrains: the walk opens the runner's own cgroup directory by path and the run directory with `openat2(parent fd, leaf, RESOLVE_NO_XDEV)`. `nb-rb-cg`'s ok result gains the parent path and the leaf name beside the full path (`:1756` builds `[0][dir]` today), and `nb-rb-parent`'s `tcase` at `:1946` binds three fields |
+| guard (c) at the run directory itself, the end path `:1982` | `openat2` for "every directory below the run's own" | `RESOLVE_NO_XDEV` refuses an absolute path from `AT_FDCWD`, since `/sys/fs/cgroup` is a mount (probe P2: EXDEV). A mount placed on the run directory itself is entered by any open of its path | constrains: the walk opens the runner's own cgroup directory by path and the run directory with `openat2(parent fd, leaf, RESOLVE_NO_XDEV)`. `nb-rb-cg`'s ok result gains the parent path and the leaf name beside the full path (`:1756` builds `[0][dir]` today), and `nb-rb-parent`'s `tcase` at `:1946` binds three fields. The refusal path removes too (`:2015`), and its arm carries only `[1][path][errno][dir][made]` (five sites, `:1691`, `:1708`, `:1716`, `:1733`, `:1751`, bound at `:1995`), so every refusal gains the same two fields and `:1995` binds six |
 | the leaf's removal | "rmdir that leaf" | `nb-sys-rmdir` takes a path (`:631-640`). A path re-resolves every component at removal time, so a mount placed between the `openat2` check and the `rmdir` is crossed, which is guard (c)'s case | constrains: a leaf is removed by `unlinkat(parent fd, name, AT_REMOVEDIR)`, nr 263 (LXSYSTBL64:275), relative to the fd `openat2` returned, the form systemd's trim uses (SDCGSETUP:70). A third crossing for the walk. The common path keeps one `rmdir(path)` and walks only on EBUSY |
 | `..` in a listing | the scan skips `.` and `..` | `openat2(fd, "..", RESOLVE_NO_XDEV)` succeeds (probe P2) | constrains: the name test is load-bearing; a scan that took `..` would walk out of the subtree on the same mount |
 | guard (a) and (b), fresh `cgroup.events` and `cgroup.stat` | read by path | the walk holds the run directory's fd | constrains: both are opened with `openat2(run fd, "cgroup.events" / "cgroup.stat", O_RDONLY|O_CLOEXEC, RESOLVE_NO_XDEV)`, the same crossing with a flags argument. `cgroup.stat`'s first line is `nr_descendants N` on this kernel (probe P2), and no decimal reader exists among the TAL helpers (`lib/lowering/tal/bytes.chiral` holds `nb-i64s` at `:294`, the other direction), so step 2 adds `nb-dec-at` |
@@ -77,7 +83,7 @@ before step 2 is built (§5).
 | the refusal path, `:2013-2020` | "both rmdir sites call it and check it" | the refusal returns `se-nocgroup` (tag 3) with the first cause; `SpawnErr` has four arms (`proc.chiral:28-32`) | constrains: a removal that fails on the refusal path has a second cause and a directory left. `SpawnErr` gains a fifth arm, `se-cgroup-kept`, carrying both, so the result is read and the first cause is kept |
 | `ExitStatus` and `SpawnErr` case sites | "`gate-judge`, `test-floor`, `prog/shilpa/turn.chiral`'s copy, the samples" | `grep -rn '(timed-out'` finds `proc.chiral:219`, `test-floor.chiral:148`, `:158`, `:577`, `gate-judge.chiral:167`, `prog/samples/a5_proc_spawn.prog:24`, `prog/shilpa/turn.chiral:78`; `turn.chiral` holds its own copies of `SpawnErr` (`:27-31`) and `ExitStatus` (`:43-46`) over the same externs (`:52-53`); `SpawnErr` is rendered at `gate-judge.chiral:170-176` and `test-floor.chiral:160-166` | agrees: every site gains the arm in the commit that adds it |
 | the stop, `gj-run-argv` `lib/evidence/gate-judge.chiral:157-167`, `run-src` `test-floor.chiral:138-149` | "print one reserved line ... and exit with one reserved code" at two sites | both import `runtime/proc` (`gate-judge.chiral:32`, `test-floor.chiral:52`); `exit` is `(extern exit (-> (0 A (type 0)) (=> I64 A)))` (`lib/ports/process.port:13`), polymorphic, reached through `ports/ports` (`lib/ports/ports.chiral:40`); `test-floor` imports neither `gate-judge` nor `ports/ports` | constrains: the reserved line, the code and the cause renderings get one owner, a new module `lib/evidence/host-stop.chiral`, imported by both. Two copies of the text would drift |
-| the judge-running entry | "at an entry of its own beside `gj-run-argv`" | the only judge that runs judges is the floor's fixture, `tools/test/samples/e208_floor_judge.chiral`, at `e208-mut-row` (`:464-483`), `e208-gp` (`:485-496`) and `e208-mt` (`:507-516`), all through `gj-run` | agrees: `gj-run-judge` is added beside `gj-run` and those three switch to it |
+| the judge-running entry | "at an entry of its own beside `gj-run-argv`" | the only judge that runs judges is the floor's fixture, `tools/test/samples/e208_floor_judge.chiral`, at `e208-mut-row` (`:464-483`), `e208-gp` (`:484-496`) and `e208-mt` (`:507-516`); `e208-mut-row` and `e208-mt` call `gj-run` (`:469`, `:513`), and `e208-gp` reaches it through `e208-path-run` (`:126-130`), which `e208-f12` and the probe rows share (`:134`, `:143`, `:155`, `:214`) | agrees: `gj-run-judge` is added beside `gj-run` and those three switch to it, `e208-gp` by calling it directly, so `e208-path-run` and its program-under-test callers keep `gj-run` |
 | `run_phase`, `tools/test/run-tests.sh:124-142` | `run_phase` and the last line read HOST | Phase 2 runs the test-runner inline (`:104-112`) and counts any non-zero exit as a failure, and the test-runner reaches `run-src` through `test-floor`; its output is not logged | constrains: Phase 2's block reads HOST too, or `run-src`'s stop reads red there. Its output goes through `tee` to a log |
 | a native judge over the suite's reading | the gate shows "the suite reads HOST" | `run_phase` and the verdict at `:465-470` are inline in `run-tests.sh`, which no judge can call | constrains: the reading of `(code, log)` moves into `host_stopped` and the final verdict into `suite_verdict`, both in `tools/test/judge.sh`, which every front end sources (`judge.sh:1-40`) and which is in the registration seed (`prog/gate-registration.chiral:850-853`). The judge then runs them over fixtures, and `run-tests.sh`'s own edit shrinks to call sites. A new `tools/test/*.sh` library would be refused by the registration witness (`docs/elements/specs/E39-effect-row-SPEC.md:88`) |
 | `mutant_red`, `tools/test/mutant.sh:167-172` | reads HOST and reports the cell void | output goes to `/dev/null`; the matrix marks a mutant survived unless a cell is `RED` (`:314-320`) | constrains: `mutant_red` writes a log, prints `VOID` on a host stop, and the matrix reports a mutant with a `VOID` cell and no `RED` cell as void, without the survived flag |
@@ -109,13 +115,21 @@ with pid 2 read 263445 and 263588, and a third under `unshare -T --monotonic=-36
 question, whether `fstat` reports `i_ino` as `st_ino`, is answered yes on this kernel.
 
 **What the code forces on the choice.** Before pidfs, a pidfd is an anonymous inode
-(LXPIDFDOPEN:120 names that filesystem), and every pidfd would share one `st_ino`. The
-name would then degrade to the pid alone and meet PRB-126 again, read as HOST.
+and every pidfd shares one inode (LXPIDFSADD:23, FD-150 at `records/findings.md:5005`).
+The name would then degrade to the pid alone and meet PRB-126 again, read as HOST.
 `nb-rb-cg` therefore checks `fstatfs(pidfd).f_type == 0x50494446` and refuses the run
-as `se-nocgroup` on a mismatch, so a kernel without the counter reads HOST on every
-run, deterministically. The constant is this run's measurement; its pin in
-`include/uapi/linux/magic.h` at `v6.12.109`, and the first kernel whose pidfs carries
-the 64-bit counter, are owed research (§5).
+as `se-nocgroup` on a mismatch with EOPNOTSUPP (95), the answer systemd gives a pidfd
+off pidfs (SDPIDFDUTIL:316-317), so a kernel without the counter reads HOST on every
+run, deterministically. The constant is `PID_FS_MAGIC`, LXMAGIC612109:105, and pidfs
+with its 64-bit counter is in every release from 6.9 (LXPIDFSADD:15, :432), so on
+x86-64 the `f_type` check alone implies the counter (FD-150 bearing (a)).
+
+**Probe P3, the audit's**
+(`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e257-audit/probe/rewind.py`,
+one cgroup `e257aud-1` with `a` and `b`, removed, none left): a directory fd read by
+`getdents64` to its end, then `unlinkat(R, "a")`, lists nothing on a second read; after
+`lseek(R, 0, SEEK_SET)` it lists `b`. A directory fd keeps its read offset, so every
+pass of the walk rewinds the run fd (step 2.4).
 
 **Probe P2**
 (`.../scratchpad/e257-spec/probe/walk.py`, one cgroup `e257spec-1` with `a/b`, removed,
@@ -129,8 +143,8 @@ on the stale fd of the removed `a`, `openat2`, `getdents64` and `unlinkat` answe
 - **Constraints carried into §3:** three crossings beyond the design's two (`unlinkat`,
   `fstat`, `fstatfs`) and one renamed in purpose (`pidfd_open` for `clock_gettime`):
   217, 437, 263, 434, 5, 138, so the manifest goes from 44 rows
-  (`lib/lowering/tal/target-linux.manifest:22-65`) to 50; `nb-rb-cg`'s result gains two
-  fields; the walk's own cell; `nb-dec-at`; `CgKept`, an `ExitStatus` arm and a
+  (`lib/lowering/tal/target-linux.manifest:22-65`) to 50; both arms of `nb-rb-cg`'s
+  result gain two fields; the walk's own cell; `nb-dec-at`; `CgKept`, an `ExitStatus` arm and a
   `SpawnErr` arm; `lib/evidence/host-stop.chiral`; `gj-run-judge`; `host_stopped` and
   `suite_verdict` in `judge.sh`; Phase 2's log. The host stop lands before the core
   (step 1 before step 2), so the core's new arms meet a stop that exists.
@@ -144,7 +158,12 @@ on the stale fd of the removed `a`, `openat2`, `getdents64` and `unlinkat` answe
   so step 2 starts only after `E39`'s closure edits are committed and promoted, and
   no `E39` generation starts while step 2's stand uncommitted. Either may go first.
   Each promotion moves every root's bytes, and whichever lands second re-pins the
-  byte-identity pins the first moved (step 3).
+  byte-identity pins the first moved (step 3). Step 1 is outside the compiler's
+  closure and still reads `lib/` through the working tree: every judge it rebuilds
+  and Phase 2's test-runner, whose `test-floor` imports `lowering/compile-all`
+  (`lib/evidence/test-floor.chiral:38`), so step 1 is tested only on a tree that
+  holds no other lane's uncommitted `lib/` edits. `E39`'s steps 3 to 5 remain at
+  `ccf532e5` and edit `lib/typing` and `lib/surface` again.
 - **Refusals:** none. The pidfd name changes 2B's means and keeps its aim and its
   refusal on EEXIST; the revisit it owes is in §5.
 
@@ -154,7 +173,8 @@ SDCGSETUP:309, a different walk, so guard (c) has no published removal precedent
 (K3). Naming by pid plus a kernel id: SDRUN:1594, :1615. A third verdict: Automake's
 hard error (AUTOMAKE:9735, :9777) and TAP's bail out (TAP14:615-616), surveyed in FD-32
 (`records/findings.md:505`). All pinned through FD-148 (`records/findings.md:4959`).
-Unpinned and owed: PIDFS's magic and its version history (§5).
+pidfs's magic, its history and systemd's refusal off it are pinned through FD-150
+(`records/findings.md:5005`).
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -172,18 +192,26 @@ Unpinned and owed: PIDFS's magic and its version history (§5).
     `runtime/proc`. It holds `host-code` 99, `host-prefix` `"HOST: not run for a host reason: "`,
     `host-spawn-cause (-> SpawnErr (Maybe Str))`, `some` for `se-nocgroup` and `se-nomem`
     (and `se-cgroup-kept` from step 2), `none` for `se-noexec` and `se-badargv`, which
-    are the judge's own fixture faults; `host-stop (=> Str A)`, which `put`s the prefix,
-    the cause and a newline and calls `(exit host-code)`; and `host-stopped? (-> I64 Bytes Bool)`,
-    true when the exit is 99 and the last non-empty line of the bytes starts with the
-    prefix.
-  - `gj-run-argv`: on `sp-err e` with `host-spawn-cause e` `some`, `host-stop`.
+    are the judge's own fixture faults; `host-stop (-> (0 A (type 0)) (=> Str A))`, the
+    type of `exit` itself (`lib/ports/process.port:13`), which `put`s the prefix, the
+    cause and a newline and calls `(exit A host-code)`, each call site naming its result
+    type as `halt`'s do (`lib/lowering/mach/asm-reloc.chiral:81`, `(halt I64 …)`); no def
+    in the tree has an erased type binder before a `=>` yet, so the build is its first
+    measurement; and `host-stopped? (-> I64 Bytes Bool)`, true when the exit is 99 and
+    the last non-empty line of the bytes starts with the prefix.
+  - `gj-run-argv`: on `sp-err e` with `host-spawn-cause e` `some`, `(host-stop GjRunR …)`.
     Otherwise as today.
   - `gj-run-judge (=> Str Deadline Grace GjRunR)`: `gj-run`, then on `gj-ran x o e`
-    with `host-stopped?` over the exit and `o`, `host-stop` with the child's line
-    after the prefix. It is called only where the program run is a judge.
-  - `run-src`: on `re-refused e` with `host-spawn-cause e` `some`, `host-stop`.
-  - `e208_floor_judge.chiral`: the three entries above call `gj-run-judge`; `e208-f12`
-    and the probe rows keep `gj-run`, since a probe is a program under test.
+    with `host-stopped?` over the code in `x` (`ob-exit`) and the bytes in `o`
+    (`ob-stdout`), `host-stop` with the child's line after the prefix. It is called
+    only where the program run is a judge.
+  - `run-src`: on `re-refused e` with `host-spawn-cause e` `some`, `host-stop` at
+    `ObsR`, after taking `bld` apart by `case` as `oracle-drop` does
+    (`lib/evidence/test-floor.chiral:267-268`): `bld` is a q1 binder, and an arm that
+    drops one is refused (`load: linear binder usage mismatch`, `:60-61`).
+  - `e208_floor_judge.chiral`: the three entries above call `gj-run-judge`, `e208-gp`
+    directly in place of `e208-path-run`; `e208-path-run`, `e208-f12` and the probe
+    rows keep `gj-run`, since a probe is a program under test.
   - `judge.sh`: `host_stopped <rc> <log>` returns 0 when `rc` is 99 and the log's last
     non-empty line starts with the prefix; `suite_verdict <fail> <host>` prints
     `chirality test: gate FAILED (...)` when `fail` > 0, then
@@ -233,11 +261,16 @@ Unpinned and owed: PIDFS's magic and its version history (§5).
      `nb-sys-fstatfs-type (fd) -> f_type | -errno` 138, a 120-byte cell, `f_type` at byte 0.
   2. `nb-dec-at (cell off) -> n`: the decimal digits from `off`, about 12 lines.
   3. `nb-rb-cg`: after the fork's pid arrives, `pidfd-open`, `fstatfs-type` against
-     `0x50494446`, `fstat-ino`, `close`; any failure or a mismatch is the existing
-     refusal arm with `made` 0 and the path naming the pidfd. The name becomes
-     `<root><own>/chirality-run-p<pid>-i<ino>`. The ok result becomes
+     `0x50494446`, `fstat-ino`, `close`; a failed crossing is the existing refusal arm
+     with `made` 0, the path naming the pidfd and the crossing's errno, and a mismatch is
+     the same arm with EOPNOTSUPP (95). The name becomes
+     `<root><own>/chirality-run-p<pid>-i<ino>`, `<ino>` written by `nb-i64s`
+     (`bytes.chiral:294`); the counter starts at `RESERVED_PIDS` (LXPIDC612109:71), far
+     below 2^63, so it writes digits only. The ok result becomes
      `[0][dir][parent][leaf]`, the parent `<root><own>` and the leaf
-     `chirality-run-p<pid>-i<ino>`, each NUL-terminated. The comment at `:1655-1663`
+     `chirality-run-p<pid>-i<ino>`, each NUL-terminated, and each of the five refusals
+     becomes `[1][path][errno][dir][parent][leaf][made]`, with `dir`, `parent` and `leaf`
+     empty where the name is not yet built; `nb-rb-parent` binds three at `:1946` and six at `:1995`. The comment at `:1655-1663`
      cites LXCG612109 and states that EEXIST now means a directory this boot's
      runners never name.
   4. `nb-cg-remove (dir parent leaf) -> k`: `rmdir dir`; 0, ENOENT or ENODEV is `k` 0;
@@ -246,10 +279,15 @@ Unpinned and owed: PIDFS's magic and its version history (§5).
      fd; read `cgroup.events` fresh through `openat2(run fd, ..., O_RDONLY|O_CLOEXEC)`,
      `k` 4096 on any `populated` other than 0 and the errno on a failed open or read
      (guard a); read `nr_descendants` from `cgroup.stat` the same way for the bound,
-     passes allowed `nr_descendants + 1` (guard b). One pass: from the run fd, scan
-     the listing for the first record with `d_type` 4 whose name is neither `.` nor `..`,
-     `openat2` it (EXDEV, or any errno, is `k` = errno, guard c), and descend with the
-     parent's fd kept until a directory lists none; `unlinkat-dir(parent fd, name)`;
+     passes allowed `nr_descendants + 1` (guard b). One pass: rewind the run fd to 0
+     (`nb-sys-lseek`, nr 8, registered; probe P3: an unrewound directory fd lists
+     nothing on the second pass, which would reach the run directory's own removal with
+     a child left); scan the listing, calling `getdents64` until a record is found or it
+     returns 0, for the first record with `d_type` 4 whose name is neither `.` nor `..`;
+     copy that name out of the 4096-byte listing cell into a 256-byte name cell, since
+     the child's listing overwrites the first; `openat2` it (ENOENT or ENODEV ends the
+     pass as at a removal, K2; EXDEV or any other errno is `k` = errno, guard c); and
+     descend with the parent's fd kept until a directory lists none; `unlinkat-dir(parent fd, name)`;
      0, ENOENT or ENODEV ends the pass; any other errno is `k`. A pass that finds the
      run directory itself childless removes it with `unlinkat-dir(own fd, leaf)` under
      the same reading and ends the walk. Over the bound, `k` 4097. Every fd the walk
@@ -267,7 +305,9 @@ Unpinned and owed: PIDFS's magic and its version history (§5).
   7. `proc.chiral`: `(data CgKept () (ck-errno (errno I64)) (ck-live) (ck-bound))`
      declared before `SpawnErr`; `SpawnErr` gains `(se-cgroup-kept (path Str) (errno I64) (why CgKept))`;
      `ExitStatus` gains `(cgroup-kept (why CgKept) (end ExitStatus))`; `run-filter`
-     reads the arm as `none`. `turn.chiral`'s copies gain the same arms and its
+     reads the arm as `none`. `turn.chiral` gains a copy of `CgKept` before its
+     `SpawnErr`, and its copies gain the same arms in the same order, since it shares
+     the layout and not the module (`turn.chiral:25-26`), and its
      `ag-bash` case reads it as `none`. `a5_proc_spawn.prog` returns 5 on it.
      `gate-judge` and `test-floor`: the two `SpawnErr` renderings and
      `exit-status-show` gain their arms; `host-spawn-cause` reads `se-cgroup-kept` as
@@ -301,16 +341,18 @@ Unpinned and owed: PIDFS's magic and its version history (§5).
   after `E39`'s Phase 58 line. Phase 58 is `E39`'s
   (`docs/elements/specs/E39-effect-row-SPEC.md:93`) and 59 is claimed nowhere in
   `docs/`, `records/`, `.planning/` or `tools/`.
-- **Change:** §4's rows C6 to C12 and M0, with their mutants, in the `E255` and `E256`
+- **Change:** §4's rows C6 to C13 and M0, with their mutants, and the three host
+  precondition probes of §4, in the `E255` and `E256`
   form: the front end builds and judges nothing, the judge is built by `judge_build`,
   inputs reach it on stdin, every deadline is the judge's (`tools/test/zero-contract.sh:1-25`).
   The front end places itself in a cgroup of its own, `<own>/e257gate-<pid>`, before
   building, so the judge's runs and their counts are its own; it moves back and
   removes that tree leaf first in an EXIT trap, unmounting only a tmpfs whose source
-  is `e257` inside it. A placement the host refuses ends the front end with the
+  is `e257` inside it, and the trap prints nothing, so a stop's line stays the last
+  line `run_phase` reads. A placement the host refuses ends the front end with the
   reserved line and 99.
 - **`run-tests.sh`:** the same holding rule as step 1, one line.
-- **Size:** about 250 lines with fixtures. M.
+- **Size:** about 300 lines with fixtures. M.
 
 ### Step 5: the gate, the native rows, and the tree reads the change
 
@@ -338,42 +380,65 @@ and the five mutant compilers), run by the judge through `gj-run-argv`, each pri
 its typed observation as one line; their nested paths are baked constants, the
 `e208-baked` form (`e208_floor_judge.chiral:34-39`), since a child reads no argv
 (zero-python/Z3). Each uses `proc-spawn` and `wait` directly, so a refusal or a
-`cgroup-kept` is observed as a value and never stops the fixture. H1 to H4 are small
-judges built by `judge_build`, over the live `lib/` or a scratch `lib/` with one edit.
+`cgroup-kept` is observed as a value and never stops the fixture. F6 is C13's, the same
+form compiled by the base compiler alone, since C13's mutant is a judge library's. H1
+to H5 are small judges built by `judge_build`, over the live `lib/` or a scratch `lib/`
+with one edit.
 
 | # | rule | fixture | mutant that must redden it |
 |---|---|---|---|
 | C1 | a killed nested runner's subtree is removed | F1 runs F1-inner (`proc-spawn /bin/sleep 1000`, `dl-unbounded`) under `dl-ms 300`, `gr-none`; prints its end and its own `cgroup.stat` `nr_descendants`; want `timed-out`, `0` | MW: `nb-cg-remove` returns EBUSY's `k` without walking |
 | C2 | a name a later run of the pid cannot meet | F2 plants `chirality-run-<n>` for the 64 pids after the last pid allocated in its namespace (the last field of `/proc/loadavg`; `/proc/sys/kernel/ns_last_pid` does not exist on this host, measured 2026-11-07) in its own cgroup with one `mkdir`, runs `/bin/true` 8 times, removes the plants; want 8 `exited 0` | MN: the name back to `chirality-run-<pid>` |
-| C3 | the id is the pidfd's, distinct per run | F3 runs `/bin/cat /proc/self/cgroup` twice; want both `-i<digits>` present and the two different (FD-150: ordering holds only through 6.19; from 7.0 ids come in per-CPU blocks, unique and unordered), each written as an unsigned 64-bit decimal | MI: `<ino>` replaced by 0 |
+| C3 | the id is the pidfd's, distinct per run | F3 runs `/bin/cat /proc/self/cgroup` twice; want both `-i<digits>` present and the two different (FD-150: ordering holds only through 6.19; from 7.0 ids come in per-CPU blocks, unique and unordered), each the digits `nb-i64s` writes (step 2.3) | MI: `<ino>` replaced by 0 |
 | C4 | a run directory removed from under the runner reads removed | F5's child shell moves itself to its parent cgroup and removes its own run directory; want `exited 0`, no `cgroup-kept` | ME: ENOENT read as host |
-| C5 | a mount in the subtree stops the walk as host and keeps its files | F4's child makes `m`, mounts a tmpfs named `e257` on it, makes `m/foreign/a`, sleeps; under `dl-ms 500`; want `cgroup-kept (ck-errno 18)` and `foreign/a` present, then F4 unmounts and removes. A refused mount stops the judge HOST | MX: `RESOLVE_NO_XDEV` dropped: the walk removes `foreign/a` and stops at `m` with EBUSY |
-| C6 | a refusal through `gj-run` stops a judge with 99 and the line | H1, a judge whose one `gj-run` meets `se-nocgroup`, run by the main judge under `/bin/sh -c 'echo 0 > <own cgroup>/cgroup.max.descendants; exec H1'`; want exit 99, last line `HOST: not run for a host reason: no cgroup of its own: <path>, errno 11` | MF: `gj-run-argv` returns `gj-spawn-err` as today (H1 exits 1). MP: `host-stop` exits 0 |
+| C5 | a mount in the subtree stops the walk as host and keeps its files | F4's child makes `m`, mounts a tmpfs named `e257` on it, makes `m/foreign/a`, sleeps; under `dl-ms 500`; want `cgroup-kept (ck-errno 18)` and `foreign/a` present, then F4 unmounts and removes. A refused mount is the precondition probe's (below) | MX: `RESOLVE_NO_XDEV` dropped: the walk enters the tmpfs, its first pass removes `foreign/a` and its second `foreign`, and `nr_descendants` 1 allows no third, so it ends `ck-bound` with `foreign/a` gone |
+| C6 | a refusal through `gj-run` stops a judge with 99 and the line | H1, a judge whose one `gj-run` meets `se-nocgroup`, run by the main judge under `/bin/sh -c` writing `0` to `cgroup.max.descendants` of the shell's own run cgroup (read from `/proc/self/cgroup`) `&& exec H1`, so H1's `mkdirat` under that cgroup meets EAGAIN; want exit 99, last line `HOST: not run for a host reason: no cgroup of its own: <path>, errno 11` | MF: `gj-run-argv` returns `gj-spawn-err` as today (H1 exits 1). MP: `host-stop` exits 0 |
 | C7 | the floor's `run-src` stops the same way | H2, a program over `observe` placed the same way; want exit 99 and the line | MO: `run-src` returns `ob-ended (re-refused e)` as today |
-| C8 | a program under test that prints the line and exits 99 reads as its own exit | H3, a judge whose one row runs `/bin/sh -c 'printf "HOST: not run for a host reason: e257 forged\n"; exit 99'` through `gj-run-argv` and wants `gj-ran (ob-exit 99)`; want H3's tally and exit 0 | MB: `gj-run-argv` reads `host-stopped?` over its child: H3 stops with the forged line |
-| C9 | a judge whose child judge stopped for the host stops the same way | H4, a judge running H1 placed as in C6 through `gj-run-judge`; want exit 99 and H1's line | MV: `gj-run-judge` returns the child's `gj-ran`, so H4 scores it and exits 1 |
+| C8 | a program under test that prints the line and exits 99 reads as its own exit, and a judge's own fixture fault reads as its own row | H3, a judge whose first row runs `/bin/sh -c 'printf "HOST: not run for a host reason: e257 forged\n"; exit 99'` through `gj-run-argv` and wants `gj-ran (ob-exit 99)`, and whose second runs a path that does not exist and wants `gj-spawn-err` of `se-noexec`, `E208`'s F5 (`e208_floor_judge.chiral:167-169`); want H3's tally, 2 passed, and exit 0 | MB: `gj-run-argv` reads `host-stopped?` over its child: H3 stops with the forged line. MH: `host-spawn-cause` reads `se-noexec` as `some`: H3 stops at its second row |
+| C9 | a judge whose child judge stopped for the host stops the same way | H4, run by the main judge under C6's shell writing `1` in place of `0`, runs H1 through `gj-run-judge`; H1's run directory is the one descendant H4's run cgroup admits, so H1's own `gj-run` meets errno 11; want exit 99 and H1's line | MV: `gj-run-judge` returns the child's `gj-ran`, so H4 scores it and exits 1 |
 | C10 | the shell reads HOST on the code and the line together, and HOST is never green | `host_stopped` over three logs (99 with the line last; 1 with it; 99 without it), want 0, 1, 1; `suite_verdict` over (0,0), (0,1), (1,0), (1,1), want PASSED/0, NOT RUN/99, FAILED/1, FAILED then NOT RUN/1, each run by `bash` through `gj-run-argv` | MS1: `host_stopped` tests the code alone. MS2: `suite_verdict` ignores `host` |
 | C11 | every shell reader calls it | the live `run-tests.sh`: `run_phase`'s body and Phase 2's block each call `host_stopped`, and the file's last command is `suite_verdict`; the live `mutant.sh`: `mutant_red` calls it; read by line, the `dispatch-table` form (`e208_floor_judge.chiral` D5) | MR: a scratch `run-tests.sh` with `run_phase`'s call removed |
 | C12 | the matrix reads a HOST leg as void | `mutant_red` over two scratch phase scripts, one printing the line and exiting 99, one exiting 1; want `VOID`, `RED` | MM: `mutant_red` without the read (`RED`, `RED`) |
-| M0 | every mutant handed in once, in order | the labels MW MN MI ME MX MF MP MO MB MV MS1 MS2 MR MM | |
+| C13 | a removal that fails after the child ran stops a judge with 99 and the line | F6 runs H5 by `proc-spawn` and `wait`; H5 is a judge whose one row runs `/bin/sh -c` making `m` in the shell's own run cgroup and mounting a tmpfs `e257` on it, through `gj-run-argv`, wanting `gj-ran (ob-exit 0)`; F6 prints H5's end and last line, then unmounts every `e257` tmpfs under its own cgroup and removes the kept directories leaf first; want `cgroup-kept (ck-errno 18) (exited 99)` and a line `HOST: not run for a host reason: cgroup not removed: ` naming errno 18 | MK: `gj-run-argv` reads `cgroup-kept` as its inner end: H5 scores its row and exits 0 with its tally |
+| M0 | every mutant handed in once, in order | the labels MW MN MI ME MX MF MP MO MB MH MV MS1 MS2 MR MM MK | |
 
 A mutant judge whose own run meets a host cause stops HOST through `gj-run-judge`'s
-reading only where the main judge runs it as a judge (C9's form). H1 to H4 are run as
+reading only where the main judge runs it as a judge (C9's form). H1 to H5 are run as
 programs under test, so their stops are observations, and a stop with any cause
 other than the fixture's pinned one fails the row by name.
 
-- **Host precondition.** C4 to C7 and C9 write `cgroup.procs` of a common ancestor,
-  `cgroup.max.descendants` and a tmpfs mount, which this host permits as root. A
-  host that refuses any of them stops the judge HOST naming the write and its errno,
-  the 3B reading (§2, the mount row).
+- **Host precondition.** C4 writes `cgroup.procs` of a common ancestor, C6, C7 and C9
+  write `cgroup.max.descendants`, and C5 and C13 mount a tmpfs, all of which this host
+  permits as root. Each write is made by a child shell whose failure a row would read
+  as its own red, so before any row the judge runs three probes through
+  `gj-run-argv`, each a `/bin/sh -c` of one write inside the probe's own run cgroup:
+  moving itself into its runner's cgroup by `cgroup.procs`; writing its own
+  `cgroup.max.descendants`; making `m`, mounting a tmpfs `e257` on it, unmounting it
+  and removing `m`. A probe that does not exit 0 stops the judge HOST through
+  `host-stop`, naming the write and the probe's stderr, the 3B reading (§2, the mount
+  row). A fixture's write refused after its probe passed reads red, since only a
+  change of host between the two separates them.
+- **What a program under test can reach.** Its exit code and its output stay its
+  own observation (C8). Its run's cgroup does not: a program run as root can leave a
+  mount in its run directory (C5's and C13's form) or move a member back in after
+  `populated 0`, and its run then ends `cgroup-kept`, which its judge reads as HOST
+  (C13). That is never green, and it misattributes: such a program's own fault reads
+  NOT RUN where red would be right. The design's "The program under test cannot reach
+  the reading" (`docs/arcs/parts/enforcement-N68.md:367`) holds for the line and not
+  for this route (§5).
 - **Ungated, stated:** ENODEV's arm in `nb-cg-remove` (K2), guard (a)'s re-read and
   guard (b)'s bound (design probe 9), each needing a race between the walk and a
   remover or writer that no fixture can place deterministically. Each is one
   comparison beside a gated one (ENOENT's for ENODEV, C5's walk for the other two).
+  Three more: the pidfs check of step 2.3 and its EOPNOTSUPP arm, since no host this
+  tree runs on lacks pidfs (6.12.109); `se-cgroup-kept` on the refusal path, since the
+  child never ran there and only a concurrent remover or writer can make the empty
+  directory resist its removal; and `run-src`'s stop on `cgroup-kept`, since a program
+  the floor compiles from source holds no mount crossing, the arm beside C7's.
   The pidfd id's crossing of namespaces rests on LXPIDC612109:71, :280 and probe P1;
   C3 distinguishes it from a constant and C2 from the pid alone, and no row can
   distinguish it from a clock reading.
-- **Done when:** Phase 59 prints thirteen green rows and fourteen killed mutants on
+- **Done when:** Phase 59 prints fourteen green rows and sixteen killed mutants on
   `E208`'s floor, Phase 2 and every `run_phase` read HOST on a judge that stops, the
   suite's last line reads `gate PASSED` with 0 host phases, and every earlier phase
   stays green with the manifest at 50 rows.
@@ -391,12 +456,19 @@ other than the fixture's pinned one fails the row by name.
     clause "the run's name chirality-run-<pid>-<ns> cannot be met by a later run of
     its pid and time namespace and a meeting across them is refused"
     (`docs/elements/catalog.md`, E257) and the ledger row's "a name a later run of its
-    namespaces cannot meet" are amended with it;
+    namespaces cannot meet" are amended with it. ⚑ *Paid at `0ac60db7`: EN-70
+    (`records/enforcement-arc.md:723`), AMEND, the design's 2B and the catalog row now
+    name `chirality-run-p<pid>-i<ino>`;*
   - a `research` run pinning `PID_FS_MAGIC` (`include/uapi/linux/magic.h` at `v6.12.109`)
     and the kernel version from which pidfs numbers pidfds by the 64-bit counter of
     LXPIDC612109:71, with an `FD` row; the constant in step 2 is probe P1's until then. ⚑ *Paid by FD-150: `PID_FS_MAGIC` is `0x50494446` (`LXMAGIC612109:105`), and pidfs with its 64-bit counter is in every release from 6.9 (`LXPIDFSADD`). On a 32-bit target pidfs passes the magic and repeats numbers, so such a target would owe systemd's refusal too; the emitted target is x86-64 only.*
 - **Owed, already named:** the revisit of `docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md`
   for its R8 and host precondition (design §5 row 8).
+- **Owed, not blocking:** a `revisit` of `docs/arcs/parts/enforcement-N68.md` §4 3B
+  against this SPEC's audit, for its sentence "The program under test cannot reach the
+  reading" (`:367`): a root program reaches HOST through its run's cgroup (§4, What a
+  program under test can reach). The verdict it gets is the design's own, row 5, so
+  nothing in §3 changes.
 - **Deliberately unbuilt:** the runner's own death, `tool-authority/TA17`
   (`docs/arcs/tool-authority-arc.md:221`); a pidfd held for waiting or kill-on-close,
   the same row's design question; a sweep, rejected (design §4 1B); the stale
