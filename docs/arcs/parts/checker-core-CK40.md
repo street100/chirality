@@ -283,7 +283,7 @@ inferred `let` inside the block that returned `(Bld s m′ …)` over its own `m
 refused by this row.
 
 **The mutants that must redden.** **MT1**, the escape check removed from `infer-let3`
-(today's code): A01, A03, A08, B01, B02, B04, A13, A14, A11 and the audit's D01, D03, D05, D08, D10 and D12 admitted. **MT2**, the check
+(today's code): A01, A03, A08, B01, B02, B04, A13, A14, A11 and the audit's D01, D03, D05, D08, D10 and D12 admitted (⚑ 2026-11-07, `E276`'s SPEC audit: under the completed clause the SPEC's R9 and R15 refuse at the case arm instead, with the dangling-level message, and still read red). **MT2**, the check
 reading only a top-level `v-refine`'s facts and not the whole quoted type: A13, A14, D01, D05, D10 and D12 admitted, which
 is the mutant that convicts a fact-only fix such as the row's own wording. **MT3**, the
 dangling-level clause removed from the shared check. No checked program reddens it once MT1's check is in: A11 and D12 refuse at their inner `let` before the arm's check runs, and no other producer of a dangling level is known (§3 item 1). Its witness therefore calls `ensure-escapes` directly on a constructed value carrying a level at the inner length, once in A11's form (an index below 0) and once in D12's (a level captured under the type's own Pi binder). Where that call lives is question 7's.

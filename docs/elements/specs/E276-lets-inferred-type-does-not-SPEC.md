@@ -3,7 +3,7 @@ element: E276
 slug: lets-inferred-type-does-not
 title: **A let's inferred type does not outlive its binder**
 design: arcs/parts/checker-core-CK40.md
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -30,13 +30,19 @@ each a single `bin/chirality check`. No program was run.
   in it, a refinement fact, a data index or a closure, in a codomain or a domain, is refused
   as `let body type mentions the let's binder`, at every quantity; the shared escape check
   that `let` sites and case arms both run refuses any level the outer context lacks, whether
-  the quote would show it below 0 or capture it under the type's own binder; an inferred
-  type that names no leaving binder is unchanged.
+  the quote would show it below 0 or capture it under the type's own binder; a level the
+  inner context lacks too, a binder whose scope has already ended, is refused at either site
+  as `inferred type mentions a binder already out of scope`, so a case arm no longer names it
+  a branch binder; an inferred type that names no leaving binder is unchanged.
 - **Chosen shape:** Shape A of the design (§4, called at §5): `infer-let3` runs
   `ensure-escapes` with `outer = c` and `inner = ctx-bind q vty c`, refusing with a new arm
   `jg-let-escapes`; `ensure-escapes` takes its refusal as a parameter; the dangling-level
-  clause lives inside `ensure-escapes`. Design §3 item 2 and §7 R4 left the clause's
-  mechanism to this SPEC: it is the quote started above every level the value holds (§2).
+  clause lives inside `ensure-escapes`, refused under its own arm `jg-esc-dangling` whatever
+  the site. Design §3 item 2 and §7 R4 left the clause's mechanism to this SPEC: it is the
+  quote started above every level the value holds (§2). The clause's own arm is this SPEC's
+  addition, added at its audit: with the refusal now the caller's, the dangling form at a
+  case arm would otherwise keep printing `case branch type mentions branch binders` about a
+  level that is no branch binder.
 - **Non-goals:**
   - Weakening a covariant fact instead of refusing (design Shape B) and substituting a
     literal binder (Shape C′, which would admit L1): design §5 questions 1 and 5.
@@ -52,15 +58,15 @@ each a single `bin/chirality check`. No program was run.
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | `infer-let3`, `lib/typing/kernel.chiral:1103-1110` | one case of about 4 lines | the body is inferred at `:1105` in `ctx-bind q vty c`, its usage closed at `:1108`. The escape check goes between them, as `proc-branch2` runs `ensure-escapes` (`:1488`) before `branch-finish`'s usage check. `bty2`, the shifted type, is what `tc-ok` returns | agrees: 3 lines and a 2-line comment |
-| `ensure-escapes`, `:1449-1455`, its declare `:531`, its one caller `:1488` | takes its refusal as a parameter | it builds `(esc-err (r-judged (subj-none) (jg-esc-binders)))` at `:1454`; `EscR` (`:435`) carries a `Reason`. A fourth parameter of type `Judg` (imported from `typing/diag`, `:21`) and the caller passing `(jg-esc-binders)` keep the case message byte for byte, which C26 reads (`prog/gate-effect-row.chiral:262`, `tools/test/samples/e39/corpus.tsv:39`) | agrees |
-| the dangling-level clause, design §3 item 2, §7 R4 | a walk over `Value` beside `ub-at`, or a quote that starts the type's own binders above every level held; the SPEC picks | `quote-val` gives a Pi's or a lambda's binder the level `lvl` (`:865-868`) and quotes a free level `k` as `t-var (lvl-1-k)` (`:886`; facts the same way, `sym-atoms` `:1563-1565`). Quoted at `top`, any number at or above every level the value holds, a binder introduced by the quote can collide with nothing, and a level `k` in `[outer, top)` reads at depth `d` as an index in `[d, d + top - outer)`. `ub-at` already refuses exactly that band (`:1388`), `sc-at` already shifts by it (`:1417`). So the clause is three changed lines in `ensure-escapes` (`top`, `nb = top - outer`, the quote at `top`) and one walk, `val-top`, for "one more than the highest level held". A walk that refused a held level directly would read closure environments, which `env-of` fills with every level of the context (`:657-664`), so a closure that holds a binder it never mentions would refuse; the quote reads only what a closure's body reaches | constrains: the quote, and `val-top` beside `sc-at` (§3) |
+| `ensure-escapes`, `:1449-1455`, its declare `:531`, its one caller `:1488` | takes its refusal as a parameter | it builds `(esc-err (r-judged (subj-none) (jg-esc-binders)))` at `:1454`; `EscR` (`:435`) carries a `Reason`. A fourth parameter of type `Judg` (imported from `typing/diag`, `:21`) and the caller passing `(jg-esc-binders)` keep the case message byte for byte, which C26 reads (`prog/gate-effect-row.chiral:262`, `tools/test/samples/e39/corpus.tsv:39`). C26's form is a closure whose row names the branch binder, a level inside the inner context, so it stays in the caller's band below | agrees |
+| the dangling-level clause, design §3 item 2, §7 R4 | a walk over `Value` beside `ub-at`, or a quote that starts the type's own binders above every level held; the SPEC picks | `quote-val` gives a Pi's or a lambda's binder the level `lvl` (`:865-868`) and quotes a free level `k` as `t-var (lvl-1-k)` (`:886`; facts the same way, `sym-atoms` `:1563-1565`). Quoted at `top`, any number at or above every level the value holds, a binder introduced by the quote can collide with nothing, and a level `k` in `[outer, top)` reads at depth `d` as an index in `[d, d + top - outer)`. `ub-at` already refuses exactly that band (`:1388`), `sc-at` already shifts by it (`:1417`). The band splits at `inner`: a level in `[inner, top)`, which no context in scope binds, reads as an index in `[d, d + top - inner)`, an inner binder's in `[d + top - inner, d + nb)`. A first `ub-at` of width `top - inner` therefore finds the dangling form alone (width 0, and so nothing, where nothing dangles), and the existing `ub-at` of width `nb` after it finds only an inner binder. So the clause is `top`, `nb = top - outer`, the quote at `top`, one more `ub-at` refusing as `jg-esc-dangling`, and one walk, `val-top`, for "one more than the highest level held". A walk that refused a held level directly would read closure environments, which `env-of` fills with every level of the context (`:657-664`), so a closure that holds a binder it never mentions would refuse; the quote reads only what a closure's body reaches | constrains: the quote, and `val-top` beside `sc-at` (§3) |
 | `val-top`'s reach | nothing said | levels sit in `n-var` heads (`Neut`, `:40-43`), in closure environments (`Clos`, `:37`; a Pi's seat closure `VSeat`, `:39`) and in a constraint's `sym` list (`lib/typing/refine.chiral:18`). Any value's every arm must be walked; an over-count only raises `top`, which changes no answer. `max-lvl` exists (`:666-667`). The kernel refuses a case with a missing arm (probe P2c), so a walk with no `_` arm makes any new `Value` or `Neut` arm a load failure until it is walked | constrains: no `_` in `val-top` or `neut-top`; six `declare`s, since the walk is mutually recursive and the kernel's untyped defs need one each (`:531-543`) |
-| behaviour where nothing dangles | "no inferred type that names no binder changes" | where every held level is below `inner`, `top = inner` and the quote, `nb` and the shift are today's. Where a closure holds a level at or past `inner` that its body never reaches, `top > inner` and the result is the same term evaluated in the same env. So the case arm changes only where it referenced a dangling level, which it used to re-aim (A11) or capture (D12) | agrees |
+| behaviour where nothing dangles | "no inferred type that names no binder changes" | where every held level is below `inner`, `top = inner` and the quote, `nb` and the shift are today's. Where a closure holds a level at or past `inner` that its body never reaches, `top > inner` and the result is the same term evaluated in the same env. So the case arm changes only where it referenced a dangling level, which it used to re-aim (A11) or capture (D12), and that refusal reads `jg-esc-dangling`'s message, not the case message. A level the quote reaches in `[inner, top)` was refused by the band before the split too, so the split moves a message and no verdict | agrees |
 | which checked positions reach `infer-let3` | the ledger's admits A1 `(let (n 1000) (lt-of 1000 5))`, A2 `(let (n 1000) n)`, A3 a `let` in an argument | `check-body` sends a `let` in a checked position to `check-let` (`:1150`), which returns no type; an argument is checked against its seat. So A1 and A2 as written, in a def's body, and A3 never reach `infer-let3` and would pass by looking at nothing. `infer-let3` is reached from `infer`'s `t-let` arm (`:946`): a `let`'s value, a scrutinee, an application head, a constructor argument whose type is inferred, and `check-against`'s whole-term `infer` (`:1637`) under a refined want | constrains: A1 and A2 sit as a `let`'s value (§4); A3 stays as the ζ regression row it was in the design (A16); A5 added, a fact on an outer binder carried through the shift |
 | L1, `(the (refine I64 (< 1000)) (let (n 1000) (lt-of n 5)))` | "stays refused" | today `check-against` checks the `let` against `I64` (`:1634`), then infers it whole (`:1637`) and fails `entails`: `cannot prove refinement`. With this element that infer reaches `infer-let3` and refuses first, so the message becomes the `let` message. `checker-core/CK39`, designed, routes a refined want over a `t-let` to `check-let` and so moves it back | constrains: L1's expected line is the one step 0 measures (§4) |
-| MT1's red set, design §5 | R1 to R15 admitted | with the clause in `ensure-escapes` and MT1 removing only the `let` site's call, R9 (A11) and R15 (D12) leak their level into the arm, and the arm's own check now refuses it as `case branch type mentions branch binders`. Each still reads red, since every R row pins the `let` message | constrains: MT1's prediction (§4) |
-| `Judg`, `lib/typing/diag.chiral:99-116`, renderer `:447` | the arm and its message, 2 lines, 46 arms | 46 arms at `HEAD`, three to a line; the renderer is the one exhaustive `case` over `Judg` (`:434-483`). Phase 24 counts the arms and wants 46 (`tools/test/arity.sh:547-549`); its mutant M7 replaces the sum's last line (`:567`) and wants 47 (`:571`). `E270` and `E271` (audited, unbuilt) each add one arm on a line of their own and `E262` takes five out | constrains: the arm on a line of its own after `:103`, so M7's needle still matches once; Phase 24's count and M7's each rise by one from what they read at the build's base, the row text naming `E276` |
-| names | nothing said | `git grep` finds no `jg-let-escapes`, `val-top`, `vals-top`, `clos-top`, `neut-top`, `vents-top` or `sym-top` under `lib/`, `prog/` or `tools/` at `HEAD` | agrees |
+| MT1's red set, design §5 | R1 to R15 admitted (design §5, *The mutants*: "A01, … A11 and the audit's D01, … D12 admitted") | the design's set is wrong for two rows once its own completed clause is in. MT1 removes only the `let` site's call, so R9 (A11) and R15 (D12) leak their level into the arm, level 2 against an arm whose inner context `[u, k]` has length 2, and the arm's `ensure-escapes` refuses it in the dangling band as `inferred type mentions a binder already out of scope`. The other thirteen compile. All fifteen still read red, since every R row pins the `let` message | constrains: MT1's prediction (§4) corrects the design's |
+| `Judg`, `lib/typing/diag.chiral:99-116`, renderer `:447` | the arm and its message, 2 lines, 46 arms | 46 arms at `HEAD`, three to a line; the renderer is the one exhaustive `case` over `Judg` (`:434-483`). Phase 24 counts the arms and wants 46 (`tools/test/arity.sh:547-549`); its mutant M7 replaces the sum's last line (`:567`) and wants 47 (`:571`). `E270` and `E271` (audited, unbuilt) each add one arm on a line of their own and `E262` takes five out. This element adds two, `jg-let-escapes` and `jg-esc-dangling`: Phase 24's own `judg_arms` walk over §3's `diag.chiral` reads 48, and over it with M7's patch 49 (audit probe A3) | constrains: both arms on one line of their own after `:103`, so M7's needle still matches once; Phase 24's count and M7's each rise by two from what they read at the build's base, the row text naming `E276` |
+| names | nothing said | `git grep` finds no `jg-let-escapes`, `jg-esc-dangling`, `val-top`, `vals-top`, `clos-top`, `neut-top`, `vents-top` or `sym-top` under `lib/`, `prog/` or `tools/` at `HEAD`, and no string `binder already out of scope` | agrees |
 | the gate's home, design §5 question 7 and MT3's direct call | deferred to here | `records/author-calls.md:546` rules every gate native. The template is `tools/test/linear-record.sh` with `prog/gate-linear-record.chiral` (kernel refusals, mutant compilers over a scratch `lib/`), as `E275` follows it. MT3's witness calls `ensure-escapes` on constructed values, so it is a run root importing `typing/kernel`, built once per compiler variant over that variant's `lib/` (the mutant edits the kernel source the witness links) and run by the judge for its exit | constrains: Phase 73, §4 |
 | the phase number, `tools/test/run-tests.sh:353-357` | none | "a gate takes the first number that collides with nothing". Registered at `HEAD`: 61 the highest (`:412`); the working tree adds `run_phase 46`, uncommitted. Claimed in `docs/elements/specs/`: 62 to 71 as `E275` §2 lists them, and 72 by `E275`. `grep -rE '(Phase|phase|run_phase) 73'` over `docs`, `records`, `tools`, `prog` and `.planning` finds nothing | constrains: Phase 73 |
 | the build's sources | nothing said | as `E275` §2 measured: the judge imports `runtime/proc` and `evidence/gate-judge`, which carry foreign uncommitted edits, and four suite scripts read `git show "$BASE_REV:…"` | constrains: every build and suite run in a `git worktree` of `HEAD` (§3) |
@@ -77,7 +83,8 @@ each a single `bin/chirality check`. No program was run.
 
 **Constraints carried into §3:** the check between the body's infer and its usage close;
 the refusal as a fourth parameter; the clause as a quote at `top` with a wildcard-free
-`val-top` and six declares; the arm on a line of its own; Phase 24's two counts; A1 and A2
+`val-top` and six declares, its dangling band refused first under its own arm; both arms on
+one line of their own; Phase 24's two counts, each up by two; A1 and A2
 as `let` values, A5 added; L1's line by step 0; Phase 73 with MT3's witness a run root per
 compiler; the build in a worktree of `HEAD`; targets re-taken by text.
 
@@ -93,8 +100,11 @@ none on a `let`'s well-formedness; `avoidance` 2 and `well-formed` 7, on other s
 well-formedness of a `let`; Dunfield and Krishnaswami (ICFP 2013; "Bidirectional Typing",
 2021), the context discipline; a dependent kernel's ζ rule; and the polarity-aware answer
 to a variable leaving scope (design §7). The quote-above-the-held-levels device is the
-de Bruijn level discipline itself (`env-of`'s comment, `:655-656`); no published source is
-leaned on for it.
+de Bruijn level discipline itself (`env-of`'s comment, `:654-656`); no published source is
+leaned on for it. `dangling` returns 14, none on a binder (an unresolved reference, the
+dangling else, a dangling pointer). Giving `jg-esc-dangling` its own witness (W1, W2 read the
+message, MT5) follows FD-73's G1, the gate set as "every `Judg` arm the element's rules can
+return" (`records/findings.md:2838`).
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -130,19 +140,18 @@ binder). Any other mover stops the build and is reported with its first diagnost
 ### Step 0: the preconditions, the worktree, the baseline
 - **Target:** none in the tree.
 - **Check:**
-  - The shared tree's `tools/test/run-tests.sh` carries no uncommitted line from another
-    lane. At `d7b4a173` it carries `run_phase 46` for the untracked `peel-index.sh`
-    (`git diff tools/test/run-tests.sh`). Until that lands or leaves, stop and report with
-    nothing written: the commit pathspecs `run-tests.sh` whole, as `E275`'s step 0 states for
-    the same line.
-  - `git -C /workspace/chirality status --short --` over `lib/typing/kernel.chiral`,
-    `lib/typing/diag.chiral`, `bin/chirality-bin`, `prog/gate-let-escape.chiral`,
-    `tools/test/let-escape.sh`, `tools/test/samples/e276`, `tools/test/arity.sh` and
-    `records/census-readings.md` prints nothing.
+  - `git -C /workspace/chirality status --short --` over `bin/chirality-bin`,
+    `prog/gate-let-escape.chiral`, `tools/test/let-escape.sh` and `tools/test/samples/e276`
+    prints nothing: a binary cannot take two lanes' changes, and the three new paths must not
+    exist. Another lane's uncommitted edit in a text file this element commits does not stop
+    the build; the land commits around it (step 1, *Land*). At `54628911` that is
+    `tools/test/run-tests.sh`, which carries `run_phase 46` for the untracked
+    `peel-index.sh`, and `records/lenses/problems.md`, which step 2 edits. Record each such
+    path.
   - Phase 73 is still free: no `run_phase 73` at `HEAD` and none claimed in
     `docs/elements/specs/`. If taken, use the next number that collides with nothing and say
     so.
-  - No def of §2's seven names under `lib/`, `prog/` or `tools/`.
+  - No def of §2's eight names under `lib/`, `prog/` or `tools/`.
   - **Re-take the targets by text.** Each line below matches exactly once in `W`'s file
     (`grep -nF`), and its number is recorded beside the `HEAD` number here; a line that
     matches other than once stops the build and is reported. `kernel.chiral`:
@@ -228,29 +237,34 @@ binder). Any other mover stops the build and is reported with its first diagnost
           ((v-row tp es vs)  (max-lvl (vents-top es) (vals-top vs))))))
     ```
   - `lib/typing/kernel.chiral`, `ensure-escapes` (`:1449-1455`) replaced, the banner at
-    `:1448` kept and three comment lines added under it:
+    `:1448` kept and four comment lines added under it:
     ```
-    ; E276: the quote starts at `top`, at or above every level the value holds, so a level
-    ; the inner context lacks reads as an index inside the band [outer, top), never below
-    ; 0 and never captured by the type's own binder. The refusal is the calling site's.
+    ; E276: the quote starts at `top`, at or above every level the value holds. A level
+    ; the inner context lacks reads as an index in [0, top - inner), an inner binder as
+    ; one in [top - inner, nb): never below 0, never captured by the type's own binder.
+    ; The first band is refused as jg-esc-dangling, the second with the site's `why`.
     (def ensure-escapes
       (lam (outer inner tyv why)
         (let (top (max-lvl (ctx-len inner) (val-top tyv)))
           (let (nb (- top (ctx-len outer)))
             (let (term (quote-val top tyv))
-              (case (ub-at nb 0 term)
-                (true  (esc-err (r-judged (subj-none) why)))
-                (false (esc-ok (eval-term (env-of outer) (sc-at nb 0 term))))))))))
+              (case (ub-at (- top (ctx-len inner)) 0 term)
+                (true  (esc-err (r-judged (subj-none) (jg-esc-dangling))))
+                (false (case (ub-at nb 0 term)
+                         (true  (esc-err (r-judged (subj-none) why)))
+                         (false (esc-ok (eval-term (env-of outer) (sc-at nb 0 term))))))))))))
     ```
   - `lib/typing/kernel.chiral:1488`, edited in place:
     `(case (ensure-escapes c ctx2 rt (jg-esc-binders))`.
-  - `lib/typing/diag.chiral`, a new line after `:103`: `  (jg-let-escapes)`; and after the
-    renderer's `jg-esc-binders` line (`:447`, `:448` once the first line is in):
-    `        ((jg-let-escapes)       "let body type mentions the let's binder")`.
-  - `tools/test/arity.sh:548-549`: the count step 0 read rises by one (47 at `HEAD`), in both
-    the test and the `bad` line, and the `ok` text appends `; E276 added jg-let-escapes`.
-    `:570-575`: M7's wanted count rises by one (48 at `HEAD`), with the same note in its `ok`
-    text.
+  - `lib/typing/diag.chiral`, a new line after `:103`:
+    `  (jg-let-escapes)        (jg-esc-dangling)`; and two after the renderer's
+    `jg-esc-binders` line (`:447`, `:448` once the first line is in):
+    `        ((jg-let-escapes)       "let body type mentions the let's binder")` and
+    `        ((jg-esc-dangling)      "inferred type mentions a binder already out of scope")`.
+  - `tools/test/arity.sh:548-549`: the count step 0 read rises by two (48 at `HEAD`), in both
+    the test and the `bad` line, and the `ok` text appends
+    `; E276 added jg-let-escapes and jg-esc-dangling`. `:570-575`: M7's wanted count rises by
+    two (49 at `HEAD`), with the same note in its `ok` text.
   - Phase 73: `prog/gate-let-escape.chiral`, new, a raw entry module on
     `lib/evidence/gate-judge.chiral`, its entry `gate-let-escape-main`, its header listing §4's
     rows and mutants and `L1-LINE` as a constant; `tools/test/let-escape.sh`, new, its front
@@ -265,7 +279,7 @@ binder). Any other mover stops the build and is reported with its first diagnost
   `chirality_blob_file "lib:prog" prog/compiler.prog`, C2 from C1, each under
   `(ulimit -s unlimited; …)`, `[ -s ]` before every `cmp`; C3 and C4 only if needed, then stop.
 - **Check, with `CHIRALITY_COMPILE` naming the agreeing generation:** Phase 73 green, every
-  row `ok`, M0's red set empty and MT1 to MT4's pinned (§4). Phase 24 green at its new counts.
+  row `ok`, M0's red set empty and MT1 to MT5's pinned (§4). Phase 24 green at its new counts.
   The full suite matches step 0's baseline plus Phase 73. The check census moves only the
   predicted movers. `tools/test/registration.sh` green with `let-escape.sh` dispatched; if its
   reach census moved, record it with `--record` (`registration.sh:31-33`), which appends to
@@ -274,26 +288,58 @@ binder). Any other mover stops the build and is reported with its first diagnost
   and the suite again with no `CHIRALITY_COMPILE`, green.
 - **Land, in the shared tree.** HEAD has moved under commits in this tree (PRB-150,
   `records/lenses/problems.md`), so the land reads HEAD once, tests that reading, and checks
-  the commit after making it. `G` is `git -C /workspace/chirality`.
+  the commit after making it. Another lane may hold an uncommitted edit in a file this commit
+  takes, so the commit is built through a scratch index from HEAD's tree and this element's
+  blobs, never from the shared working tree, and never through the shared index, which may
+  hold another lane's staged entries that a plain `git commit` would sweep in. `G` is
+  `git -C /workspace/chirality`; `T` is a fresh scratch directory; `L` is the list
+  `lib/typing/kernel.chiral`, `lib/typing/diag.chiral`, `bin/chirality-bin`,
+  `prog/gate-let-escape.chiral`, `tools/test/let-escape.sh`, every file under
+  `tools/test/samples/e276/`, `tools/test/arity.sh`, `tools/test/run-tests.sh`, and
+  `records/census-readings.md` if `--record` wrote it.
   1. `H=$($G rev-parse HEAD)`. `$G symbolic-ref -q HEAD` prints `refs/heads/master`, and
      `$G merge-base --is-ancestor "$BASE" "$H"` holds. A detached HEAD, or an `$H` that does
      not descend from `$BASE`, stops the land: report both shas, keep `W`, commit nothing.
   2. `$G diff --quiet "$BASE" "$H" -- lib prog bin tools/test records/census-readings.md`
-     holds, else the build is stale: remake `W` at `$H` and redo step 0 and step 1.
-  3. `$G status --short --` over step 0's paths and `tools/test/run-tests.sh` prints nothing.
-  4. Copy from `W` into the shared tree exactly `lib/typing/kernel.chiral`,
-     `lib/typing/diag.chiral`, `bin/chirality-bin`, `prog/gate-let-escape.chiral`,
-     `tools/test/let-escape.sh`, `tools/test/samples/e276/`, `tools/test/arity.sh`,
-     `tools/test/run-tests.sh`, and `records/census-readings.md` if `--record` wrote it.
-     `git add --` the new paths, then `git commit -- <those paths>`.
-  5. `$G rev-parse HEAD^` is `$H`, and `$G rev-parse refs/heads/master` is `$G rev-parse HEAD`.
-     Either failing means HEAD moved between check 1 and the commit: report the commit's sha
-     and master's, keep `W`, write nothing more.
+     holds, else the build is stale: remake `W` at `$H` and redo step 0 and step 1. Holding,
+     `W`'s copy of every path in `L` is `$H`'s version plus this element's change.
+  3. For each path `F` in `L`: `$G diff --cached --quiet "$H" -- F` holds (nobody has staged
+     it), and the shared tree's copy is one of: equal to `$H`'s (`$G diff --quiet "$H" -- F`),
+     absent for a new path, or a text file carrying another lane's unstaged edit. A staged
+     entry, a new path that already exists, or a foreign edit to `bin/chirality-bin` stops
+     the land: report the path, commit nothing.
+  4. Build the commit. Each blob is `b=$($G hash-object -w "$W/F")`; each mode is the one
+     `$G ls-tree "$H" -- F` prints, `100755` for `tools/test/let-escape.sh` and `100644` for
+     the other new paths.
+     ```
+     export GIT_INDEX_FILE="$T/index"
+     $G read-tree "$H"
+     $G update-index --add --cacheinfo "<mode>,<b>,<F>"     # once per F in L
+     tree=$($G write-tree)
+     unset GIT_INDEX_FILE
+     c=$($G commit-tree "$tree" -p "$H" -F "$T/msg")
+     ```
+     For each path check 3 found carrying a foreign edit, `$G diff "$H" "$c" -- F >"$T/F.patch"`
+     and `$G apply --check "$T/F.patch"` against the shared tree; a patch that does not apply
+     stops the land with nothing moved: report the path and its hunks.
+  5. `$G update-ref -m "E276" refs/heads/master "$c" "$H"`. The old-value argument refuses
+     the move if master is no longer `$H`; a refusal is reported with both shas and nothing
+     else is written.
+  6. Bring the shared tree to the commit, path by path, touching nothing outside `L`: the
+     shared index takes `$G update-index --add --cacheinfo "<mode>,<b>,<F>"` for each `F`;
+     a path that was clean or absent takes `W`'s copy; a path with a foreign edit takes
+     `$G apply "$T/F.patch"`, so the other lane's edit stays and now sits on this element's
+     change, and its own later commit carries both.
+  7. `$G rev-parse HEAD^` is `$H`, `$G rev-parse refs/heads/master` is `$G rev-parse HEAD`,
+     `$G diff --quiet HEAD -- <the paths that were clean or absent>` holds, and for each path
+     with a foreign edit `$G diff HEAD -- F` shows only that lane's hunks. Any failure is
+     reported with the commit's sha and master's; keep `W`, write nothing more.
 
   Then `git worktree remove "$W"`.
-- **Size:** M. Compiler source about 41 lines over 2 files: `kernel.chiral` 6 declares,
-  `infer-let3` 8 lines to 13, the walk 23 and a blank, `ensure-escapes` 7 lines to 8 plus
-  3 comment lines, two lines edited in place; `diag.chiral` 2. `arity.sh` 4 lines edited
+- **Size:** M. Compiler source about 45 lines over 2 files: `kernel.chiral` 6 declares,
+  `infer-let3` 8 lines to 13, the walk 23 and a blank, `ensure-escapes` 7 lines to 10 plus
+  4 comment lines, two lines edited in place (42 net, audit probe A1); `diag.chiral` 3.
+  `arity.sh` 4 lines edited
   in place. The gate about 220 lines of judge, 110 of front end and about 420 over twenty-two
   sources (twenty share a 15-line header); one line of `run-tests.sh`. One commit. Commit 1.
 
@@ -306,17 +352,21 @@ binder). Any other mover stops the build and is reported with its first diagnost
   `records/lenses/problems.md`, PRB-146's `state:` to `FIXED` and its `owner:` line naming
   `E276` and Phase 73, PRB-148's `owner:` line naming the escape check's half closed by
   `E276` in both forms, each edited in place, no line added; a row appended at the end of
-  `records/checker-core.md` with the generations' sizes, the census's counts and the four red
+  `records/checker-core.md` with the generations' sizes, the census's counts and the five red
   sets.
-- **Land:** step 1's land checks 1 (commit 1 in place of `$BASE`), 3 and 5 over these five
-  files, and a commit by pathspec of exactly them. At `d7b4a173` another lane holds an
-  uncommitted edit in `records/lenses/problems.md`: check 3 stops the land while it is there,
-  and the run reports it rather than committing around it.
+- **Land:** step 1's land over these five files as `L`, commit 1 in place of `$BASE`, with
+  check 2 dropped and check 4's blobs built from `$H`'s versions: each file is
+  `$G show "$H:F"` with this step's edit made to it in `T` (an append at the end of
+  `records/checker-core.md`, the in-place lines elsewhere), hashed from `T`. At `54628911`
+  another lane holds an uncommitted edit in `records/lenses/problems.md`; check 3 admits it,
+  check 4's patch carries PRB-146's and PRB-148's lines onto it, and check 7 confirms the
+  other lane's hunks are what remains.
 - **Size:** S, docs only. Commit 2.
 
-**Totals:** three steps, two commits, one promotion. Compiler source about 41 lines over 2
+**Totals:** three steps, two commits, one promotion. Compiler source about 45 lines over 2
 files, against design §6's 2 files and about 24 to 34; the difference is comments, the six
-declares the walk's recursion forces, and the walk's eleven explicit arms. The gate about
+declares the walk's recursion forces, the walk's eleven explicit arms, and the dangling
+band's own test and arm. The gate about
 750 lines against §6's 110 to 160; the difference is the front end, the repeated header and
 the witness root.
 
@@ -327,7 +377,7 @@ the witness root.
   absent; Phase 24 green at 46 and 47. On the base binary R1 to R15 check `OK`, which is
   PRB-146 (P4).
 - **Expected:** Phase 73 green on one line, every row `ok`, M0 empty, each mutant's red set
-  as pinned. Phase 24 green at its counts plus one. Every other phase as the baseline.
+  as pinned. Phase 24 green at its counts plus two. Every other phase as the baseline.
 - **Named phase:** 73,
   `run_phase 73 "a let's inferred type does not outlive its binder (E276)" let-escape.sh`.
 - **Form:** every verdict is a row of `prog/gate-let-escape.chiral`, built by `judge_build`
@@ -342,7 +392,7 @@ the witness root.
   reads exit, stderr and the output's size; it runs each `wit` ELF through `gj-run` and reads
   its exit. The row sources import `prelude/prelude` (R14 also `memory/buf` and
   `memory/seal`), which no mutant edits, so one blob serves every compiler. `w.chiral` imports
-  `typing/kernel`, which every mutant edits, so the front end blobs it over each variant's
+  `typing/diag` and `typing/kernel`, and every mutant edits the kernel, so the front end blobs it over each variant's
   `lib/` (M0's is `lib/`) and builds it with `$CC` into that variant's `wit` ELF.
 - **The row sources.** Every source but R14 and `w.chiral` is the header `H` below, then
   `(def t (=> I64 I64) (lam (u)`, its body on the next line closed by `))`, then
@@ -367,7 +417,9 @@ the witness root.
   (extern need1 (-> (w a I64) (1 b (refine I64 (< a))) I64))
   ```
   `LET` below is `load: let body type mentions the let's binder`; `CASE` is
-  `load: case branch type mentions branch binders`.
+  `load: case branch type mentions branch binders`; `DANG` is
+  `load: inferred type mentions a binder already out of scope`, which no row reaches under
+  M0 and R9 and R15 reach under MT1.
 
 | row | file, body | route (design probe) | verdict |
 |---|---|---|---|
@@ -392,7 +444,7 @@ the witness root.
 | A4 | `a4.chiral`: `(let (z (case (bx 1000) ((bx k) (lt-of k 5)))) (need-lt z z))` | the case arm's own refusal (A10, C26's message) | refused, exit 1, no output, stderr holds `CASE` |
 | A5 | `a5.chiral`: `(let (z (let (n 1000) (lt-of u 5))) (need-lt u z))` | a fact on an outer binder carried through the quote and the shift | compiled, exit 0, output non-empty |
 | L1 | `l1.chiral`: `(let (z (the (refine I64 (< 1000)) (let (n 1000) (lt-of n 5)))) (need-lt 1000 z))` | the honest annotation (A09): the binder stays opaque | refused, exit 1, no output, stderr holds `L1-LINE`: `LET` when step 0 read `cannot prove refinement`, `load: cannot prove refinement` when `CK39` had landed |
-| W1, W2 | `w.chiral`, below, one `wit` ELF per variant | the clause, called directly: a level the inner context lacks, below 0 (W1, A11's form) and captured under the type's own Pi binder (W2, D12's form) | exits 0: W1 is the exit mod 3, W2 the exit divided by 3, each 0 |
+| W1, W2 | `w.chiral`, below, one `wit` ELF per variant | the clause, called directly: a level the inner context lacks, below 0 (W1, A11's form) and captured under the type's own Pi binder (W2, D12's form) | exits 0: W1 is the exit mod 4, W2 the exit divided by 4, each 0, which needs each escape refused under `jg-esc-dangling`'s message and each control admitted |
 
 `r14.chiral`:
 ```
@@ -409,14 +461,16 @@ the witness root.
 (def compile-main (=> I64 I64) (lam (n) 0))
 ```
 
-`w.chiral`, the MT3 witness (design §5 question 7, §7 R4):
+`w.chiral`, the MT3 and MT5 witness (design §5 question 7, §7 R4):
 ```
 ; E276 W1, W2: the shared escape check refuses a level the inner context lacks,
-; called directly (no checked program reaches the clause once infer-let3 runs it).
-; outer is [u], inner [u, k]; level 2 is past both. Exit w1 + 3 * w2, each
-; 0 when the escape is refused and its control (level 0) admitted, 1 when the
-; escape is admitted, 2 when the control is refused.
+; called directly (no checked program reaches the clause once infer-let3 runs it),
+; under its own message. outer is [u], inner [u, k]; level 2 is past both. Exit
+; w1 + 4 * w2, each 0 when the escape is refused as jg-esc-dangling and its control
+; (level 0) admitted, 1 when the escape is admitted, 2 when the control is refused,
+; 3 when the escape is refused under another message.
 (import "prelude/prelude")
+(import "typing/diag")
 (import "typing/kernel")
 (def w-outer Ctx (ctx-bind (qw) (v-primty "I64") ctx-nil))
 (def w-inner Ctx (ctx-bind (qw) (v-primty "I64") w-outer))
@@ -433,15 +487,22 @@ the witness root.
   (lam (hit ctl)
     (case hit
       ((esc-ok v) 1)
-      ((esc-err m) (case ctl ((esc-err m2) 2) ((esc-ok v2) 0))))))
+      ((esc-err m) (case ctl
+                     ((esc-err m2) 2)
+                     ((esc-ok v2) (case (str-eq (dg-msg m) "inferred type mentions a binder already out of scope")
+                                    (true 0) (false 3))))))))
 (def compile-main (=> I64 I64)
   (lam (n) (+ (w-verdict (w-esc (w-fact 2)) (w-esc (w-fact 0)))
-              (* 3 (w-verdict (w-esc (w-pi 2)) (w-esc (w-pi 0)))))))
+              (* 4 (w-verdict (w-esc (w-pi 2)) (w-esc (w-pi 0)))))))
 ```
-Under today's quote at the inner length, W1's fact reads `t-var -1` and passes `ub-at`, and
-W2's reads `t-var 0` under the Pi and passes as internal: both admitted, exit 4. Under §3 both
-quote at `top = 3` and read inside the band. Each control's level 0 is outer, so `top` is the
-inner length and the control is admitted under every variant.
+The message is read through `dg-msg`, `typing/diag`'s renderer, since `diag.chiral:21-24`
+forbids matching a `Reason` or a `Judg` inside a case arm outside that file. Under today's
+quote at the inner length, W1's fact reads `t-var -1` and passes `ub-at`, and W2's reads
+`t-var 0` under the Pi and passes as internal: both admitted, exit 5. Under §3 both quote at
+`top = 3` and read in the dangling band `[d, d + 1)`. Each control's level 0 is outer, so
+`top` is the inner length, the dangling band is empty, and the control is admitted under
+every variant. The witness passes `jg-esc-binders` as the site's refusal, so a dangling
+refusal that fell back to the site's arm reads 3 (MT5).
 
 **The mutants.** Each is a literal patch to `typing/kernel.chiral` in a scratch `lib/`, refused
 unless its needle occurs once and the file changed (`tools/test/linear-record.sh:48-57`); a
@@ -450,27 +511,32 @@ compiler built from `prog/compiler.prog` over that `lib/` by `$CC`, run over eve
 own, which the judge reads red. The judge asserts each mutant compiler differs from `cc` and its
 source from the base, runs M0 green on every row, and pins each mutant's FULL red set, W1 and W2
 included. Each mutant only admits more, so each still compiles the compiler's own source. The
-predictions are reasoned from §3's code, not run (no build in this stage); the first green run
+row predictions are reasoned from §3's code, not run (no build in this stage). The W1 and W2
+predictions were run at the audit: `w.chiral` built over a scratch `lib/` holding §3's
+change, and over each mutant's patch of it, by `HEAD`'s binary, exits 0, 0, 0, 5, 0 and 15
+for M0 and MT1 to MT5 (audit probe A2). The first green run
 records each set end to end, and a set that differs from the prediction is reported with each
 row's cause before it is pinned. A row reads red when it compiles or when its stderr lacks its
 pinned line, so a refusal moved to another site is red. A mutant whose red set is empty fails
-the phase. The front end builds four mutant compilers and five witnesses, serially.
+the phase. The front end builds five mutant compilers and six witnesses, serially.
 
 | mutant | needle | replacement | breaks | predicted red set |
 |---|---|---|---|---|
 | M0 | none | `cc` itself | nothing | empty |
-| MT1 | `(case (ensure-escapes c (ctx-bind q vty c) bty (jg-let-escapes))` | `(case (esc-ok bty)` | the `let` site's check, today's code | R1 to R15, and L1 when `L1-LINE` is `LET`. R9 and R15 refuse at the arm as `CASE` (§2), the rest compile |
-| MT2 | `(case (ub-at nb 0 term)` | `(case (ub-at nb 0 (case term ((t-refine tb tats) (t-refine (t-primty "I64") tats)) (_ (t-primty "I64"))))` | the check reads a top-level refinement's facts only, a fact-only fix | R7, R8, R10, R12, R13, R15 and W2, exit 3. Several of the six may refuse downstream (`load: cannot prove refinement` or `load: type mismatch`) rather than compile, since `sc-at` shifts the skipped band index into a capture or below 0; red either way |
-| MT3 | `(let (top (max-lvl (ctx-len inner) (val-top tyv)))` | `(let (top (ctx-len inner))` | the dangling-level clause: the quote at the inner length, today's | W1 and W2, exit 4. No R row: each refuses at its inner `let`, where nothing dangles |
-| MT4 | `bty (jg-let-escapes))` | `bty (jg-esc-binders))` | the `let` site reuses the case arm's refusal, design §5 question 2 | R1 to R15, and L1 when `L1-LINE` is `LET`: each refused as `CASE` |
+| MT1 | `(case (ensure-escapes c (ctx-bind q vty c) bty (jg-let-escapes))` | `(case (esc-ok bty)` | the `let` site's check, today's code | R1 to R15, and L1 when `L1-LINE` is `LET`. R9 and R15 refuse at the arm as `DANG` (§2, correcting the design's "admitted"), the rest compile. W1, W2 unmoved, exit 0 |
+| MT2 | `(case (ub-at nb 0 term)` | `(case (ub-at nb 0 (case term ((t-refine tb tats) (t-refine (t-primty "I64") tats)) (_ (t-primty "I64"))))` | the check reads a top-level refinement's facts only, a fact-only fix | R7, R8, R10, R12, R13 and R15. W2 is not red: its level is past the inner context, in the dangling band MT2 leaves whole, so it refuses as `DANG`, exit 0. Several of the six may refuse downstream (`load: cannot prove refinement` or `load: type mismatch`) rather than compile, since `sc-at` shifts the skipped band index into a capture or below 0; red either way |
+| MT3 | `(let (top (max-lvl (ctx-len inner) (val-top tyv)))` | `(let (top (ctx-len inner))` | the dangling-level clause: the quote at the inner length, today's | W1 and W2, exit 5. No R row: each refuses at its inner `let`, where its level is an inner binder and nothing dangles |
+| MT4 | `bty (jg-let-escapes))` | `bty (jg-esc-binders))` | the `let` site reuses the case arm's refusal, design §5 question 2 | R1 to R15, and L1 when `L1-LINE` is `LET`: each refused as `CASE`. W1, W2 unmoved |
+| MT5 | `(esc-err (r-judged (subj-none) (jg-esc-dangling)))` | `(esc-err (r-judged (subj-none) why))` | the dangling form falls back to the site's refusal, today's case message at an arm | W1 and W2, exit 15: each refused, under `jg-esc-binders`. No R row: none reaches the dangling band while the `let` site checks |
 
 No mutant reddens A1 to A5: each patch only widens what the check admits or renames a refusal
 none of them reaches, and A4's refusal is the arm's own, before any `let` site. MT4 is not in
 the design's packet; it witnesses that the R rows read the message, which design question 2
-rests on.
+rests on. MT5 is not in it either; it witnesses that the dangling form keeps its own message,
+and it reaches no A row, since A4's level is the arm's own binder, inside the inner context.
 
-- **Done when:** Phase 73 is green with M0 empty and MT1 to MT4 pinned, each red set as
-  predicted or reported; Phase 24 green at its counts plus one; the check census moves only
+- **Done when:** Phase 73 is green with M0 empty and MT1 to MT5 pinned, each red set as
+  predicted or reported; Phase 24 green at its counts plus two; the check census moves only
   the predicted movers; the registration witness is green; and the suite otherwise matches the
   step 0 baseline, under the candidate and again under the promoted binary.
 
@@ -487,16 +553,14 @@ rests on.
     not count it.
   - A refined seat's fact dropped for a pure non-operand: PRB-149, `checker-core/CK43`.
   - An effectful argument at a dependent seat: PRB-147, `checker-core/CK41`.
-  - A dangling level refused at a case arm prints `case branch type mentions branch binders`,
-    though the level is no branch binder. No producer of one is known once this element lands
-    (design §3 item 1), so the message is latent; a site-neutral refusal is a row's to own.
   - The prior-art sources unpinned in §2: a `research` run, an `FD` row.
   - The arc's roster cell text for `CK40` (`docs/arcs/checker-core-arc.md:658`), which names
     refinement facts only (design §6, roster cell, for the arc's owner).
 - **Follow-on:** `E84` consumes this rule; its SPEC takes `CK36`, `CK39`, `CK40` and `CK41` at
   step 0 (design §1). `E275`, `E270` and `E271` cite `kernel.chiral` lines past `:543`, which
-  move by 6, past `:1110` by 11, past `:1447` by 35 and past `:1455` by 39; `E270` and `E271`
-  cite `diag.chiral` past `:103` and `:447`, each moving by one. Each re-takes them at its step
+  move by 6, past `:1110` by 11, past `:1447` by 35 and past `:1455` by 42 (audit probe A1);
+  `E270` and `E271` cite `diag.chiral` past `:103`, moving by one, and past `:447`, moving by
+  three. Each re-takes them at its step
   0. `CK39`'s and `CK41`'s SPECs, when written, re-take the same.
 - **Related:** [[arcs/checker-core-arc]], [[arcs/parts/checker-core-CK40]],
   [[arcs/parts/checker-core-CK39]], [[arcs/parts/checker-core-CK41]],
@@ -504,3 +568,113 @@ rests on.
   `checker-core/CK39`, `checker-core/CK41`, `checker-core/CK42`, `checker-core/CK43`,
   `records/lenses/problems.md` PRB-146, PRB-147, PRB-148, PRB-149, PRB-150,
   [[banks/erasure]], [[banks/attack-position]].
+
+## Audit, SPEC level, 2026-11-07
+
+**Verdict: PASS.** No question goes to the author. Read at `54628911`; `HEAD` reached
+`a0a5b0ef` (`CK42` minted, `E277` specced) while this ran. `git diff d7b4a173 a0a5b0ef --
+lib prog bin tools` is empty and `bin/chirality-bin` is still sha256
+`17a6769dc042…`, so every `lib/` and `tools/` line above holds at this HEAD. Code read by
+`git show HEAD:`. Probes on that binary over a `git archive` of `bin`, `lib` and `prog`,
+one at a time, under
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e276a/`.
+The only program run is §4's witness root.
+
+**Probes, this audit.**
+
+| # | probe | result |
+|---|---|---|
+| A1 | §3's kernel and diag text applied to `HEAD`'s files in a scratch `lib/` (each old block matched once) | every §3 code block occurs verbatim in the result; the kernel grows 1721 to 1763 lines, 53 added and 11 removed; `infer-ann` `:1113` reads `:1124`, `case-branches` `:1458` reads `:1500`, `check-against` `:1632` reads `:1674` |
+| A2 | §4's `w.chiral` built by `HEAD`'s binary over that `lib/` and over each mutant's patch of it, and run | M0 0, MT1 0, MT2 0, MT3 5, MT4 0, MT5 15. Over `HEAD`'s own `lib/`, `load: cannot apply a non-function` |
+| A3 | Phase 24's `judg_arms` walk (`arity.sh`, its own awk) over `HEAD`'s `diag.chiral`, §3's, and §3's with M7's patch | 46, 48, 49 |
+| A4 | §4's twenty-one row sources, extracted from this file, on the base binary | byte-identical to the SPEC's text; R1 to R15, A1, A2, A3, A5 `OK`; A4 `CASE`; L1 `load: cannot prove refinement`. A4's blob through the compiler directly: exit 1, no output, the one stderr line |
+| A5 | §3's `lib/` with `neut-top`'s `n-prim` arm deleted | `load: non-exhaustive case` |
+
+**Fixes in place.**
+
+- **The dangling form's own message (session).** With `ensure-escapes` taking its refusal,
+  a dangling level at a case arm kept the case message about a level that is no branch
+  binder. `ensure-escapes` now splits the band at `inner`, refusing `[inner, top)` first as
+  `jg-esc-dangling`, "inferred type mentions a binder already out of scope", then
+  `[outer, inner)` with the site's `why` (§2, §3). A level the quote reaches past `inner`
+  was refused before the split too, so no verdict moves, only that message. `Judg` gains two
+  arms on one line, so Phase 24's count and M7's rise by two, 48 and 49 at `HEAD` (A3). §1,
+  §2, §3 step 0's names, the size (about 45 lines, 42 net in the kernel) and §5's shifts
+  (past `:1455` by 42; `diag.chiral` past `:447` by three, the SPEC's "by one" was already
+  short by one) follow.
+- **The witness reads the message.** W1 and W2 now pass only when refused as
+  `jg-esc-dangling`, read through `dg-msg` as `diag.chiral:21-24` requires; the exit is
+  `w1 + 4 * w2`, 3 marking a refusal under another message. MT5 swaps the dangling arm for
+  the site's and reddens W1 and W2 at exit 15 (A2). Five mutant compilers, six witnesses.
+- **MT1 and MT2.** The design's MT1 says all fifteen R rows are admitted; under its own
+  completed clause R9 (A11) and R15 (D12) refuse at the arm, now as `DANG`. Both are still red,
+  since every R row pins `LET`. MT2 weakens the caller's band only, so W2, a level past the
+  inner context, is refused by the dangling band and is no longer in MT2's set (A2: exit 0);
+  its six R rows stand. MT3's exit is 5 under the new encoding.
+- **The land.** Step 0 no longer stops on `run_phase 46` or any foreign edit in a text file
+  the commit takes. Step 1 builds the commit from `$H`'s tree and this element's blobs through
+  a scratch index (`hash-object -w`, `update-index --cacheinfo`, `write-tree`,
+  `commit-tree`), carries this element's change onto each foreign-edited working copy by a
+  patch checked before the ref moves, moves master by `update-ref` with `$H` as the old
+  value, and checks `HEAD^` as before. The shared index is not used to commit, since a plain
+  `git commit` there would sweep in another lane's staged entries and the pathspec form reads
+  the working tree. Step 2 lands its five files the same way, each built from `$H`'s version,
+  so the foreign edit in `records/lenses/problems.md` no longer stops it.
+- **Citation.** `env-of`'s comment is `:654-656`.
+
+**Checked and holding.**
+
+- Every `file:line` in §2 to §5 at `54628911`: `kernel.chiral:21`, `:37`, `:39`, `:40-43`,
+  `:435`, `:531`, `:543`, `:575`, `:577-581`, `:657-664`, `:666-667`, `:865-868`, `:883-888`,
+  `:886`, `:946`, `:1074-1085`, `:1103-1110`, `:1130-1134`, `:1150`, `:1388`, `:1417`,
+  `:1448`, `:1449-1455`, `:1454`, `:1488`, `:1563-1565`, `:1634`, `:1637`;
+  `refine.chiral:18`; `diag.chiral:99-116` (46 arms), `:103`, `:434-483`, `:447`;
+  `arity.sh:547-549`, `:567`, `:571`; `gate-effect-row.chiral:262`;
+  `samples/e39/corpus.tsv:39`; `author-calls.md:545`, `:546`; `linear-record.sh:14-16`,
+  `:48-57`; `registration.sh:31-33`; `run-tests.sh:353-357`, `:412`;
+  `working-discipline.md:15-72`; `ledger.md:529`; `checker-core-arc.md:658`;
+  `status-ledger.md:222`; `checker-core-CK42.md:96-97`, `:164-166`.
+- **`E275`'s shifts.** Its step 1 adds four declares after `:562` and edits `:1644` in place
+  (`E275` SPEC `:202-214`), so every target here past `:562` reads 4 higher if it lands
+  first and `:531`, `:543` do not move, as §2 computes. Its block after `:1644` lies below
+  every target here.
+- **Needles.** In A1's kernel each of MT1 to MT5's needles matches one line (`grep -cF`, the
+  count `edit` takes); MT1, MT3, MT4 and MT5's match nothing at `HEAD`, MT2's matches today's
+  `:1453`, which §3 replaces. M7's needle still matches one line of §3's `diag.chiral`.
+- **The red sets, reasoned.** Under M0 every R row's level is the inner `let`'s own binder,
+  `inner - 1`, so it refuses in the caller's band as `LET`; R9's and R15's inner `let`s refuse
+  inside the arm before the arm's check runs. MT1 leaves R9 and R15 to the arm's dangling
+  band and the rest compile, as on the base binary (A4). MT4 renames every R row's refusal.
+  MT5 moves nothing a checked program reaches. A1 to A5 are unmoved by every mutant: A1, A2
+  and A5 name no leaving level, A3 never reaches `infer-let3`, and A4's level is the arm's own
+  binder, in the caller's band under every patch.
+- **Phase 73.** No `run_phase 73` at `HEAD`; across `docs/elements/specs/` only this SPEC
+  claims 73, and `E277`'s SPEC (`a0a5b0ef`) names 73 as this element's and takes 74.
+- **The build rule.** Step 1 states build-new, test, promote, generations from one blob,
+  `[ -s ]` before every `cmp`, `(ulimit -s unlimited; …)`, the stop at `C4`, `C1 == C2`
+  expected, all in a worktree of `HEAD`.
+- **Prior art.** `records/findings.md` at `54628911`: the SPEC's queries return as stated;
+  `dangling` returns 14, none on a binder. FD-73's G1 (`:2838`) is the ground for the new
+  arm's witness. The design's sources stay owed to a `research` run.
+
+**Holes, for the session to row.**
+
+- The design's §5 MT1 text (`docs/arcs/parts/checker-core-CK40.md`, *The mutants that must
+  redden*) still says R9's and R15's routes are admitted; this SPEC corrects it, the design
+  is untouched by this run.
+- `diag.chiral:21-24` states a compiler defect, a case on a `Reason` or `Judg` inside a case
+  arm failing as "unknown name", that no lens row records and no reproducer pins. §4's
+  witness cases on `EscR`, a kernel sum, inside an arm, and builds and runs (A2), so the
+  defect's reach is unmeasured.
+- No mutant convicts a dangling test that reads facts only: W2 would redden under one, but
+  MT3 removes the whole clause and MT2 touches only the caller's band.
+- This is the third land written per SPEC (`E271`, `E275`, this), and the first to commit
+  around a foreign edit; `working-discipline.md` holds none of them. `E275`'s land still
+  stops on the `run_phase 46` line this one carries.
+- `registration.sh --record` in `W` writes `$BASE`'s sha, as `E275`'s audit found; it holds
+  here too.
+- `E277`'s step 0 (`E277-dependent-seat-pure-seat-SPEC.md:173-176`) predicts this element's
+  diag shift as two lines and Phase 24's counts as 47 and 48. With the dangling arm they are
+  three lines, its renderer target `:475` reading `:478` and `:113` reading `:114`, and the
+  counts 48 and 49. Its kernel predictions (`:167-168`) do not move: this element's added
+  lines past `:1455` lie below them.

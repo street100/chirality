@@ -2128,3 +2128,16 @@
 - checked:  2026-11-07
 - owner:    `lowering-and-emit/LE38`, opened 2026-11-07
 - from:     none
+
+### PRB-153 a comment in `lib/typing/diag.chiral` names a compiler "unknown name" bug that no row records and nothing reproduces
+
+- state:    OPEN
+- author:   unreviewed
+- level:    element
+- about:    `lib/typing/diag.chiral:20-25`, the accessor-function pattern inherited from `lib/lowering/skip-diag.chiral` (`E97`)
+- claim:    A defect the tree works around is recorded and reproducible.
+- measured: **2026-11-07**, read by `E276`'s SPEC audit: the comment says matching a `Reason`, `Subject`, `Judg`, `Decl` or `Relay` inside a case arm "triggers a real compiler 'unknown name' bug", and every diagnostic sum is written around it. The audit's witness matches the kernel type `EscR` inside an arm and builds and runs, so whether the bug still exists, and for which sums, is unknown.
+- evidence: `lib/typing/diag.chiral:20-25`; `docs/elements/specs/E276-lets-inferred-type-does-not-SPEC.md`, its audit section
+- checked:  2026-11-07
+- owner:    none until reproduced; a reproduction is queued (MO57), and the owner follows from where it lands
+- from:     none
