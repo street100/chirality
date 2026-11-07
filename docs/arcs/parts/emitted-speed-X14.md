@@ -106,7 +106,12 @@ leaves in the caller before `X3` lands: `fold` does not remove a fielded
 I64)))` because `(pr-r b0 p)` in source is refused with "cannot infer type
 parameters of pr-r"; the cell is the same two fields. The checksums differ
 between `r1` and `r2`/`r3` because the probes read different bytes, so the
-three are not twins and say nothing about time.
+three are not twins and say nothing about time. Each probe runs under `ulimit
+-s unlimited`, as the bench does (`tools/bench/neuron-loop.sh:24`): `go`
+passes seven words, its tail call is demoted (`X13`'s subject), and at the
+default 8 MB stack `r1` dies with a segmentation fault. Re-run by the audit on
+`HEAD` `a5915f04`, whose `bin/` and `lib/` match `cf5d0522`: `r1` compiled to
+a byte-identical binary and printed `bytes=40000016 sink=7000000`.
 
 **Prior art.** Linear Haskell gives the linear array read exactly
 `PoolReadR`'s shape, the array handed back beside the value:
@@ -139,7 +144,14 @@ The delta is three small pieces and one fact:
    checker, with the source declaration, `N70`'s row and the effect walk all
    still reading `pool-read`.
 4. The fact the rewrite stands on, that field 1 is argument 0 returned
-   unchanged, held in one table row the gate checks.
+   unchanged, held in one table row the gate checks. Argument 0 counts the
+   kept arguments, the `srcs` of the `i-prim`: the source's first argument is
+   the erased `n`, which is gone by then, since the wrapper takes three
+   (`sys.chiral:1177`, `ti-fn "nb-pool-read" 3`) and erasure passes `srcs`
+   through unchanged (`erase.chiral:225`). The wrapper's one returning arm
+   ends `nb-copy`, whose every arm returns its `dst`
+   (`lib/lowering/tal/bytes.chiral:59-76`), so register 15 is the `Bytes` of
+   register 11, and no instruction writes register 0.
 
 With `X3` built, the cell in the caller goes, and the bench's `read` subject
 falls from 40 B to 16 B, which is requirement 8's second half. Without `X3`
@@ -210,6 +222,19 @@ and `Pool`'s own sample still on `Pool`, and requirement 8 names the bench.
   on a fact a wrapper could break. The gate holds it with a mutant, and
   `N70`'s check that `PoolReadR` matches the tree's declaration
   (`enforcement-arc.md:624`) holds the field order the `i-con` assumes.
+  The pool's register appears twice in the typed IR, as the prim's argument
+  and the `i-con`'s field, and no check after the kernel counts uses: the TAL
+  checker threads register types (`lib/lowering/tal/check.chiral:3-5`), the
+  linear discipline is type-level only (`erase.chiral:123`), `E82`'s
+  classifier reads a scope's result type before closure conversion
+  (`catalog.md:332`), and `X3`'s rule counts the uses of a product register,
+  which the pool is not. The kernel sees `pool-read`'s source type, which
+  does not change. Once `X3` removes the cell, a read whose `Bytes` nothing
+  uses leaves an `i-prim` with a dead destination, and `dead` drops any such
+  `i-prim` (`optimize.chiral:170`), its bounds exit with it. `dead` is off
+  the shipping path by measurement (`compile-back.chiral:221-229`, `fold`
+  alone at `:247`), so the hazard is latent, and it is the same for any
+  crossing whose result is ignored; the gate carries a row for it.
 - **Forbids:** a wrapper for a threaded-result crossing returning a pool other
   than the one it was passed. That is wanted: it is what the linear type
   already says. It also leaves the cell built wherever the result escapes
@@ -237,11 +262,12 @@ so the row runs the pipeline.
 | 1 | Two-word crossing, split read, move every consumer, or caller-built cell | RESOLVED: the caller-built cell (Shape D) | §4; requirement 8's second half names `Pool` (`emitted-speed-arc.md:321`) |
 | 2 | Does this revisit `X2` question 8 | RESOLVED: no | no prim returns two words; `emitted-speed-X2.md:391` stands |
 | 3 | `nb-pool-read`'s failure arms under the new return | RESOLVED: unchanged | they exit through `nb-arena-fail` (`sys.chiral:120-123`); `X2`'s question 9 has nothing to rewrite here |
-| 4 | Whether the cell reaches 0 B in this element or in `X3` | DEFERRED to `emitted-speed/X3` | `X3`'s rule at `emitted-speed-X3.md:250-255` covers an `i-con` taken apart at once; this element's own gate measures 24 B in the caller, and `X3`'s gate gains the 16 B row |
-| 5 | Where the checker's value-typed signature for `pool-read` comes from: a rewrite of the threaded row in `nprims->table` (`compile-back.chiral:137-139`) or a fixed row in `prim-table` (`:62-64`) | DEFERRED to the SPEC | both keep the name `pool-read`, which `eff-lower.chiral:63` and `N70` read; a second internal name is refused because the effect walk would lose the crossing |
+| 4 | Whether the cell reaches 0 B in this element or in `X3` | DEFERRED to `emitted-speed/X3` | `X3`'s rule at `emitted-speed-X3.md:250-255` covers an `i-con` taken apart at once; the 16 B row belongs to whichever of `X3` and this element builds second, as `X1` and `X3` split theirs (`emitted-speed-X1.md:245-246`): built first, this element's gate measures 40 B, 24 B of it the cell in the caller |
+| 5 | Where the checker's value-typed signature for `pool-read` comes from: a rewrite of the threaded row in `nprims->table` (`compile-back.chiral:137-141`) or a fixed row in `prim-table` (`:62-64`) | DEFERRED to the SPEC | both keep the name `pool-read`, which `eff-lower.chiral:63` and `N70` read; a second internal name is refused because the effect walk would lose the crossing |
 | 6 | Where the threaded-result table lives | DEFERRED to the SPEC | beside `crossing-wraps` (`crossing-wraps.chiral:1-11` says why that leaf exists) or in the lowering's `CEnv`; one row either way |
 | 7 | Extending the rule to the sum carriers `RecvR`, `PtyReadR`, `TimeR`, `EnvR` | out of this row | sums are not unboxed by any row of this arc, and no measured consumer reads them in a loop |
 | 8 | Moving `Grid` to `E259` | out of this row | no row owns it; its read is once per scroll |
+| 9 | Build order | RESOLVED: after `E259`; `X2` is no prerequisite; `X3` either side | `E259`'s build in progress edits `lower.chiral` at `:220` and `:289` and `compile-back.chiral` (`git diff HEAD`, 2026-11-07), the two sites this element changes, so its SPEC reads them after `E259` lands. Under Shape D no prim returns two words (question 2), so the roster's "after `X2`" falls away. `X3` per question 4 |
 
 ## 6. The mint packet
 
@@ -253,14 +279,18 @@ so the row runs the pipeline.
 - **Catalog row:**
   `| E<NN> | **A Pool read returns its bytes alone, and the caller builds PoolReadR.** nb-pool-read's success arm returns the Bytes and no longer builds pr-r; the typed lowering emits a crossing listed in a one-row threaded-result table as the one-word read followed by an i-con of PoolReadR from that word and the pool argument the wrapper was passed, so X3's unboxed-register rule reaches the cell where the result is taken apart at once. pool-read's source type, its quantity rule, its effect row and N70's row are unchanged | primitive | Linear Haskell's linear array read returning the array beside the value (LINHASKTEX:857, FD-143); GHC's readArray# threading a zero-width State# in place of the array (GHCPRIMOPS:1612-1613, FD-151) | published-pattern | requirement 8 of the emitted-speed arc, second half; the bench's read subject allocates 40 B per read at HEAD, 24 B of it the PoolReadR cell nb-pool-read builds behind the crossing where no pass reaches, and the cell's pool field is the argument returned unchanged | SH |`
 - **Ledger row:**
-  `| E<NN> | lowering | design | Pool read with the cell in the caller: nb-pool-read returning the Bytes alone, a one-row threaded-result table, emit-call emitting the read and an i-con of PoolReadR, the checker's value-typed signature for pool-read. Check: a native gate with rows: the bench's read subject at exactly 40 B per read before X3 and 16 B once X3 is built, e120_pool_roundtrip and t4_grid printing their goldens byte-identical, a read whose PoolReadR escapes into a closure still correct; a mutant naming argument 1 as the threaded field, refused by the round trip; a mutant restoring ti-cona in the wrapper, refused by the gate's listing row; BUILD RULE C1 == C2 | SH |`
+  `| E<NN> | lowering | design | Pool read with the cell in the caller: nb-pool-read returning the Bytes alone, a one-row threaded-result table, emit-call emitting the read and an i-con of PoolReadR, the checker's value-typed signature for pool-read. Check: a native gate with rows: the bench's read subject at exactly 40 B per read, or 16 B where X3 is already built (else that row is X3's), e120_pool_roundtrip and t4_grid printing their goldens byte-identical, a read whose PoolReadR escapes into a closure still correct, a read at an out-of-range offset whose Bytes nothing uses still exiting; a mutant naming argument 1 as the threaded field, refused by the round trip; a mutant restoring ti-cona in the wrapper, refused by the gate's listing row; BUILD RULE C1 == C2 | SH |`
 - **Size:** five files and about 100 lines. `lib/lowering/tal/sys.chiral`, one
   line at `:1177` and the comment at `:1174-1176`. `lib/lowering/upper/lower.chiral`,
   the table lookup and the two-instruction emission at `emit-call`, about 25
   lines on the five-line site `:285-289`. The threaded-result table, about 8
   lines in whichever home question 6 picks. The checker's signature, about 6
-  lines at `compile-back.chiral:62-64` or `:137-139`. The gate, about 60 lines
-  on `tools/bench/neuron-loop.sh`'s `read` generator and the two samples. The
+  lines at `compile-back.chiral:62-64` or `:137-141`. The gate, about 60 lines:
+  a native judge, a raw entry module on `lib/evidence/gate-judge.chiral`
+  (`E208`; `records/author-calls.md:546`, `:698`), over subjects the shell
+  front end compiles from `tools/bench/neuron-loop.sh`'s `read` generator and
+  the two samples. The `lower.chiral` and `compile-back.chiral` lines above
+  are `HEAD`'s and move when `E259` lands (§5 question 9). The
   compiler calls no `pool-read` (census, §2), so its own output changes only
   where `lower.chiral` itself is compiled, and the fixpoint is the ordinary one.
 - **Related:** [[arcs/emitted-speed-arc]] requirement 8; `emitted-speed/X2`
