@@ -2048,7 +2048,7 @@
 - measured: **2026-11-07**, found by the `checker-core/CK39` design, probe P15 (`docs/arcs/parts/checker-core-CK39.md`), on `bin/chirality-bin` `17a6769d…`: `(let (z (let (n 1000) (lt-of n 5))) (need-lt z z))` checks, so the checker accepts `5 < 5`; the control without the inner `let` is refused. `infer-let3` returns the body's type with no escape check, where case arms run `ensure-escapes` (`:1449-1455`), so a fact naming the inner binder survives it and the next binder at that level inherits it. Whether a shipping index typed `(< n)` (`lib/memory/buf.chiral:42-61`) is reachable through it was not measured.
 - evidence: `docs/arcs/parts/checker-core-CK39.md`, P15; `lib/typing/kernel.chiral:1103-1110`, `:1449-1455`
 - checked:  2026-11-07
-- owner:    `checker-core/CK40`, opened 2026-11-07. ⚑ *Widened by its design: any value naming the binder escapes, a Pi codomain and a data index too (`(Tag 1000)` accepted as `(Tag 3)`), at every quantity; facts are keyed by de Bruijn level and a level is never closed at scope exit.*
+- owner:    `checker-core/CK40`, opened 2026-11-07. ⚑ *Widened by its design: any value naming the binder escapes, a Pi codomain and a data index too (`(Tag 1000)` accepted as `(Tag 3)`), at every quantity; facts are keyed by de Bruijn level and a level is never closed at scope exit.* ⚑ *Reaches memory, measured by the `CK41` design (c5): the escape alone overruns an `E259` buffer, exit 65, with no effect anywhere.*
 - from:     none
 
 ### PRB-147 an effectful argument at a dependent seat is copied into the result type, so a length read twice types as one and a built buffer is overrun
@@ -2061,7 +2061,7 @@
 - measured: **2026-11-07**, found by the DESIGN audit of `memory-discipline/M4` (`docs/arcs/parts/memory-discipline-M4.md` §11, probes t4 to t7), on `bin/chirality-bin` `17a6769d…`: an effectful application at a dependent `w` seat is checked at the ambient row and its text enters the codomain, where `conv` compares it by syntax. On `E259`'s built `bbuf-new` at `(rd t)` inside `seal`, a loop to a second `(rd t)` types as the same length: the cell is 16 B, the loop writes 4,000 bytes, and a `Bytes` allocated between reads 65 in its first byte, exit 65. A live out-of-bounds write (CWE-787) in a promoted element, reachable by code that passes the checker.
 - evidence: `docs/arcs/parts/memory-discipline-M4.md` §11, t4 to t9, §10.5 K-g; `lib/typing/kernel.chiral:601`
 - checked:  2026-11-07
-- owner:    `checker-core/CK41`, opened 2026-11-07. `E84` closes its own route by binding the block's length (`m`, probes t8, t9); every other dependent `w` seat stays open until `CK41`
+- owner:    `checker-core/CK41`, opened 2026-11-07. `E84` closes its own route by binding the block's length (`m`, probes t8, t9); every other dependent `w` seat stays open until `CK41` ⚑ *Wider, measured by the `CK41` design (`docs/arcs/parts/checker-core-CK41.md`): a region-state read under a pure function overruns the same way with no process effect (c1, exit 65), `bbuf-grow` too (c2, exit 65), and a `1` seat accepts one `Cap`'s `Tag` for another (c3).*
 - from:     none
 
 ### PRB-148 a dangling binder level past the end of the environment is read as the outermost binder
@@ -2087,5 +2087,5 @@
 - measured: **2026-11-07**, found by the `checker-core/CK40` design (`docs/arcs/parts/checker-core-CK40.md`, H3): `(need-lt (+ u 1) 99999)` checks where `(need-lt u 99999)` is refused; `fold-atoms` drops the fact silently when the argument is pure but not a literal or bare variable. Shipping reach today: the one call into the indexed buffer operations passes a bare name (`lib/memory/buf.chiral:87`).
 - evidence: `docs/arcs/parts/checker-core-CK40.md`; `lib/typing/kernel.chiral:1554-1557`
 - checked:  2026-11-07
-- owner:    `checker-core/CK43`, opened 2026-11-07, beside `CK41`
+- owner:    `checker-core/CK43`, opened 2026-11-07, beside `CK41` ⚑ *Reaches memory, measured by the `CK41` design: through `bbuf-put`'s erased seat (c7, exit 65), and through a bare global name such as `lo`, which `fold-atoms` also drops (`:1555`, c7b, exit 65).*
 - from:     none
