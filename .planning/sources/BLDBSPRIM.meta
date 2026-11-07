@@ -1,0 +1,7 @@
+id: BLDBSPRIM
+url: https://raw.githubusercontent.com/haskell/bytestring/0.12.1.0/Data/ByteString/Builder/Prim/Internal.hs
+origin: raw
+pinned: 2026-11-07
+sha256: a9ba4d2f107792d6f8f1cbcde387706a7e10eb31a739161399472afb1773f6b7
+lines: 310
+bytes: 10057

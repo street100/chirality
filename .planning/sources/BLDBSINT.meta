@@ -1,0 +1,7 @@
+id: BLDBSINT
+url: https://raw.githubusercontent.com/haskell/bytestring/0.12.1.0/Data/ByteString/Builder/Internal.hs
+origin: raw
+pinned: 2026-11-07
+sha256: 50abf23761eb82523ac2214c35765f1a14c2557e28bd86fdbf6b3f195843433d
+lines: 1137
+bytes: 44095

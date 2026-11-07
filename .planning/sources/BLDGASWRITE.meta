@@ -1,0 +1,7 @@
+id: BLDGASWRITE
+url: https://sourceware.org/git/?p=binutils-gdb.git;a=blob_plain;f=gas/write.c;hb=binutils-2_43
+origin: raw
+pinned: 2026-11-07
+sha256: c84d2a58f738cc737f4f927d3a8b9f809f4856b276219ad5fa45a389c507129b
+lines: 3258
+bytes: 89639

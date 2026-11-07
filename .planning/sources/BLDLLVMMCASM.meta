@@ -1,0 +1,7 @@
+id: BLDLLVMMCASM
+url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.0/llvm/lib/MC/MCAssembler.cpp
+origin: raw
+pinned: 2026-11-07
+sha256: f1bd231c46d3898093f61cd874d7924f99158a918427e74b40355eb3d07a1c5e
+lines: 1350
+bytes: 46896

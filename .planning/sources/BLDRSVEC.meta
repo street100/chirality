@@ -1,0 +1,7 @@
+id: BLDRSVEC
+url: https://raw.githubusercontent.com/rust-lang/rust/1.82.0/library/alloc/src/vec/mod.rs
+origin: raw
+pinned: 2026-11-07
+sha256: a2077ac13d850442aea5befd89023ec199b97d69da637ade0136e326f0eb109d
+lines: 3591
+bytes: 127421

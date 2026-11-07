@@ -1,0 +1,7 @@
+id: BLDRSBORROW
+url: https://raw.githubusercontent.com/rust-lang/rust/1.82.0/library/core/src/io/borrowed_buf.rs
+origin: raw
+pinned: 2026-11-07
+sha256: a7cbbda716ff6b01c2e2eb79895233b7067a78303301be9792fd21f2a1891ba5
+lines: 336
+bytes: 12633
