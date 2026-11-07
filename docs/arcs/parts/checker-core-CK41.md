@@ -5,7 +5,7 @@ title: an argument at a dependent seat is checked pure, so no effectful term's t
 kind: law
 origin: new
 req: 3
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -128,7 +128,9 @@ effect test reads a top-level name's arrow (`=>`); no local shadowing touches th
    through `:1084`: t7, c1, c2, c3, c4.
 2. **A dependence test is missing.** Checking every non-`0` argument pure would refuse
    `(put (i64->str (rd t)))` and every nested effectful call. The rule needs to know whether
-   the rest of the arrow names the binder, and nothing in the kernel answers that today.
+   the rest of the arrow names the binder. The kernel's one answer is `ub-at`
+   (`lib/typing/kernel.chiral:1385-1412`), the uses-below walker `ensure-escapes` calls
+   (`:1453`); no application site asks it.
 3. **The refusal needs its own arm.** `jg-pure-crossing` reads "use => not ->"
    (`lib/typing/diag.chiral:473`), which is wrong advice here, and Phase 36 reads it verbatim
    (`tools/test/membrane.sh:30`), as do `prog/gate-region-buffer.chiral:264`,
@@ -187,18 +189,35 @@ Every shape must refuse t7, c1, c2 and c3, and admit c6.
   - **D1, by `conv`:** apply the codomain closure, and the seat row, at two distinct fresh
     levels and compare them with `conv` at the level past both. Equal means no judgment can
     tell the argument apart, since every judgment that reads a type reads it through `conv`,
-    `subtype` or `entails` over the same values.
-  - **D2, by syntax:** a walker over `Term` for de Bruijn index 0 under binders, across the 16
-    arms of `lib/surface/syntax.chiral:18`, refinement atoms and rows.
+    `subtype` or `entails` over the same values. ⚑ *Audit: false where evaluation at a
+    variable shows less than evaluation at a value. `eval-case` returns `stuck` on any
+    scrutinee that is no constructor (`:699-708`), `n-var 0` at both levels (`:575`), and the
+    same case reduces once a constructor reaches the seat (§7, a2, a3). Probe a5 carries an
+    effectful read into a type that way, and D1 reads its seats as non-dependent.*
+  - **D2, by syntax:** does the codomain closure's body, or the seat row's, use de Bruijn
+    index 0: `(ub-at 1 0 body)`, the walker at `:1385-1412` over all 17 arms of `Term`
+    (`lib/surface/syntax.chiral:22-39`), a case's scrutinee, arms and default, refinement
+    atoms and rows included.
+  - **Value:** a variable, a literal, a lambda, a global or an extern name. A constructor is
+    no value here; a pure one checks at `seat-none` unchanged (a5's `(box (rd t))` must not
+    pass as one).
+  - **The arm:** checked at `seat-none`, an effectful argument fails inside its own check, as
+    `jg-pure-crossing` from the inner application (`:1083`, `seat-refusal` `:600`). The outer
+    site turns that failure into `jg-dep-effectful`, by checking at the ambient first (today's
+    call) and re-checking at `seat-none` only when the seat is dependent, or by a distinct
+    ambient the inner refusal reads. The SPEC picks.
 - **Costs:** 0 call sites in `lib/`, `prog/` or `tools/test/` change (§2). A pure non-value
   stays admitted, so `E84`'s `(+ c 1)` is untouched, and so are the four gate fixtures. D1
   costs two closure applications and one `conv` per application of a non-value in an
   effectful context; the compiler's own source is almost all `->`, where the test never runs.
-  D2 is about 40 lines of new walker with no precedent at `HEAD` (`uses-below` lives in the
-  unimported `lib/surface/terms.chiral:40`, over five arms).
+  D2 costs two `ub-at` calls at the same sites and no new walker. It reads an occurrence that
+  no judgment can tell apart as dependent, a binder in a non-operand refinement atom that
+  `fold-atoms` drops (`:1555-1556`) or in a case whose arms agree; the census finds no
+  effectful non-value at any dependent seat (§2), so that over-reach refuses no measured site.
 - **Forbids:** an effectful term at any dependent seat, at `1` and `w`, from every producer
   and every consumer: t7, c1, c2, c3, c4, and a `let` written inside an argument, since the
-  argument is checked whole. It admits c6, t8, and an effectful argument at a seat its arrow
+  argument is checked whole. Under D2 it also forbids a5, m4b, d1 and d2 (§7); under D1 at
+  today's `eval-case` it admits a5. It admits c6, t8, and an effectful argument at a seat its arrow
   never names.
 
 **The tree does not settle the shape alone.** A, B with `CK40`, and D are all buildable. It
@@ -208,21 +227,25 @@ D is that rule applied to the type half of a dependent seat.
 
 ## 5. The call
 
-- **Chosen:** Shape D, with test D1. D is the existing purity rule extended to the one
+- **Chosen:** Shape D, with test D2 (the audit's amendment; the design chose D1). D is the
+  existing purity rule extended to the one
   position that reaches a type without it, it changes no call site, and it keeps every pure
   argument E84's loop passes. A refuses sound programs and adds a cost at E84's cursor.
   B under `CK40` is D with a worse message, and without it B is c5. C needs a type former
-  the tree lacks to buy a value nothing can use. D1 over D2 because it reuses the judgment's
-  own equality: a codomain `conv` cannot tell apart at two fresh variables is one in which
-  the argument's text can change no verdict.
+  the tree lacks to buy a value nothing can use. D2 over D1: D1 is sound only where
+  evaluating at a fresh variable shows everything a value would, and `stuck` breaks that
+  today (a5). D1 becomes sound once `checker-core/CK42` turns `stuck` into a neutral that
+  carries its scrutinee and its arms, so building it would put this row behind an undesigned
+  one while t7 overruns. D2 treats every use of the binder as dependent, `stuck` included,
+  is complete without `CK42`, and reuses the walker `ensure-escapes` already runs.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | refuse, bind implicitly, or close | RESOLVED: refuse at the pure seat (D) | shard B (`docs/banks/erasure.md:79`); the pure ambient for every type judgment (`lib/typing/kernel.chiral:587-589`); §4: B reduces to D under `CK40`, C has no type former |
 | 2 | which quantities | RESOLVED: `1` and `w` | `seat-at` treats both alike (`:601`); c3 |
-| 3 | dependence by `conv` or by syntax | RESOLVED: `conv` (D1) | it reuses `conv-struct`'s Pi arm (`:777-787`), which already compares rows and codomains at fresh levels; the SPEC measures its cost on the self-host check |
+| 3 | dependence by `conv` or by syntax | RESOLVED: syntax (D2), by `ub-at` (amended at the audit from D1) | `eval-case` returns `stuck` on a neutral scrutinee (`:699-708`, `:575`), so D1 reads a5's seats as non-dependent; `ub-at` (`:1385-1412`) is the tree's uses-below walker, already run by `ensure-escapes` (`:1453`); the SPEC measures its cost on the self-host check |
 | 4 | a new arm or `jg-pure-crossing` | RESOLVED: a new arm, `jg-dep-effectful` | the message must say to bind with a `let`; five gate files read the old message verbatim (§3 item 3); one arm per refusal site is how requirement 1 counts |
-| 5 | fold PRB-149 in | not this row: DEFERRED to `checker-core/CK43` | c7b reaches it through a global name at a `0` seat, outside any shape here; `CK43` is the rostered owner (`docs/arcs/checker-core-arc.md:661`) |
+| 5 | fold PRB-149 in | RESOLVED: not this row; its owner is the rostered `checker-core/CK43` | c7b reaches it through a global name at a `0` seat, outside any shape here; `CK43` is the rostered owner (`docs/arcs/checker-core-arc.md:661`) |
 | 6 | constructor fields under field dependence | DEFERRED to `checker-core/CK17` (`E48`) | `check-con-args` (`:1306`) is the same seat choice; when a field type names a sibling, the same rule applies there, and `CK17`'s design inherits it |
 | 7 | the gate's home | DEFERRED to the SPEC | as `CK40` §5 question 7 |
 
@@ -236,15 +259,27 @@ overruns an `E259` buffer, so D is complete only beside `CK40`'s Shape A. The tw
 rejected ζ for `let` because it would reopen this route (`checker-core-CK40.md:198-201`); D
 keeps that reason standing. *With `CK43`.* D admits pure non-values, and PRB-149 drops their
 facts at a refined seat (c7), so a pure argument is sound at a dependent seat only once `CK43`
-lands. D neither widens nor narrows that route. *With `E84`.* The audited block binds `m`
+lands. D neither widens nor narrows that route. Every operand a refined domain takes from an
+earlier binder arrives through a dependent seat, so after D it is pure: `CK43` may then
+represent a non-operand term without reopening PRB-147, and it builds after this row or
+carries this rule itself. A2's fixture names its binder in a data index only, so `CK43`
+does not move its verdict. *With `CK42`.* Under D2 this row does not wait on it. `CK42`
+still owns a4, a pure program that types `(pick b)` as any type through `stuck`. A later
+switch to D1 needs `CK42` built first, its case neutral carrying the arms as well as the
+scrutinee, since a case over a later binder whose arm names this one is `stuck` at both
+levels whatever the scrutinee holds. *With `E84`.* The audited block binds `m`
 (t8), whose `seal-bld2` seat for `n` is named by nothing later and so stays admitting; t4's
 pre-audit form refuses under D at `seal-bld`'s seat. *With `CK17`.* Question 6.
 
-**The mutants that must redden.** **MK1**, the test answers false (today's code): R1 to R6 and
-C1 admitted. **MK2**, the test answers true for every non-value at a `1` or `w` seat: A3 and A4
-refused. **MK3**, the rule at `w` alone: R5 admitted. **MK4**, the test compares the final
-result type alone and skips later domains: R2 admitted, since `wr`'s `n` appears only in the
-next domain `(Bbuf s n)`.
+**The mutants that must redden.** **MK1**, the test answers false (today's code): R1, R3 to
+R10 and C1 admitted; R2 refuses as `type mismatch` (§7, m4a), so its row pins
+`jg-dep-effectful`'s message. **MK2**, the test answers true for every non-value at a `1` or
+`w` seat: A3 and A4 refused. **MK3**, the rule at `w` alone: R5 admitted, refused under the
+rule at `stamp`'s seat, the let's value, before `use`. **MK4**, the test reads the final
+result type alone and skips later domains: R8 admitted, since `with-bbuf`'s `n` appears only
+in its block's domain; R2 refuses as `type mismatch` instead of `jg-dep-effectful`, since
+`wr`'s `n` appears only in the next domain `(Bbuf s n)`. **MK5**, the walker skips a case's
+scrutinee and arms (D1's reading at today's `eval-case`): R7 admitted.
 
 **The gate row that reproduces t7.** R1 is t7's source verbatim. Today it compiles and exits 65.
 After the build, `chirality check` refuses it with `jg-dep-effectful`'s message, and
@@ -285,20 +320,23 @@ effect is a value of an `IO` type and `do` binds before any index can name it.
 - **Band:** `UNASSIGNED`. The checker-core arc reserves no block
   (`docs/arcs/checker-core-arc.md`, *reserved element block*).
 - **Catalog row:**
-  `| E<NN> | **A dependent seat is a pure seat**: infer-app2 checks an argument at seat-none when the argument is no value, the ambient is effectful, and the Pi's codomain or seat row differs under conv at two fresh levels; an effectful argument there refuses as jg-dep-effectful, at quantity 1 and w; a let-bound argument and a pure argument are unchanged | law | purity of index terms in a dependent checker; DML's pure index sort and singleton types and Low*'s ghost length (FD-26, FD-160); research owed on F*'s effectful arguments to dependent arrows, Liquid Haskell's A-normalization, Lean 4's nested-action lifting | internal | an effectful argument at a dependent seat was checked at the ambient and copied into the codomain, where conv compares stuck neutrals by name, so two reads of one length typed as one value: E259's bbuf-new took 4,000 bytes into a 16 B cell and overwrote a neighbouring Bytes, exit 65 (PRB-147) | SH |`
+  `| E<NN> | **A dependent seat is a pure seat**: infer-app2 checks an argument at seat-none when the argument is no value, the ambient is effectful, and the Pi's codomain or seat row uses its binder, read by ub-at, a case's scrutinee and arms included; an effectful argument there refuses as jg-dep-effectful, at quantity 1 and w; a let-bound argument and a pure argument are unchanged | law | purity of index terms in a dependent checker; DML's pure index sort and singleton types and Low*'s ghost length (FD-26, FD-160); research owed on F*'s effectful arguments to dependent arrows, Liquid Haskell's A-normalization, Lean 4's nested-action lifting | internal | an effectful argument at a dependent seat was checked at the ambient and copied into the codomain, where conv compares stuck neutrals by name, so two reads of one length typed as one value: E259's bbuf-new took 4,000 bytes into a 16 B cell and overwrote a neighbouring Bytes, exit 65 (PRB-147) | SH |`
 - **Ledger row:**
-  `| E<NN> | kernel | design | A dependent seat is a pure seat: infer-app2 checks a non-value argument at seat-none when the Pi depends on its binder, by conv at two fresh levels; jg-dep-effectful. Check: refusals R1 t7 verbatim (today exit 65), R2 the consumer seat alone, wr s (rd t) bb 0 over a let-bound bb, R3 the region-cell length under a pure clamp (c1), R4 bbuf-grow at (rd2 t) (c2), R5 a 1 seat, use (mint unit) t (c3), R6 pool-create at (rd t) (c4), C1 one probe per dependent seat the census finds in lib (12 at HEAD, the count pinned); admits A1 t7 with the length let-bound, run, exit 49 (c6), A2 a pure non-value at a dependent seat, fill s n (+ c 1), A3 an effectful argument at a seat its arrow never names, seal-bld2 (rd t) (t8), A4 (put (i64->str (rd t))), A5 the four e259 negative-length fixtures keep cannot prove refinement; mutants, each red: MK1 the test answers false (R1 to R6, C1 admitted), MK2 the test answers true for every non-value (A3, A4 refused), MK3 w seats only (R5 admitted), MK4 the final result type only (R2 admitted); the census of prog/ roots that check, before equal to after; gate home settled in the SPEC; BUILD RULE C1 == C2 | checker-core/CK41 | SH |`
+  `| E<NN> | kernel | design | A dependent seat is a pure seat: infer-app2 checks a non-value argument at seat-none when the Pi's codomain or seat row uses its binder, read by ub-at; jg-dep-effectful. Check: refusals, each as jg-dep-effectful: R1 t7 verbatim (today exit 65), R2 the consumer seat alone, wr s (rd t) bb 0 over bb built at a let-bound length (today type mismatch, so the row pins the message), R3 the region-cell length under a pure clamp (c1), R4 bbuf-grow at (rd2 t) (c2), R5 a 1 seat, use (mint unit) t over t stamped from another (mint unit), refused at stamp's seat (c3), R6 pool-create at (rd t) (c4), R7 an effectful read inside a constructor at seats whose types are a case over the binder (a5), R8 a seat named only in a block's domain, with-bbuf at a region-cell read (m4b), R9 bbuf-new partially applied, let-bound, then applied at an effectful length (d1), R10 a closure parameter whose seat is dependent, applied at an effectful read (d2), C1 one probe per dependent seat the census finds in lib (12 at HEAD, the count pinned; buf-new, hbuf-new and buf-from-arr admit today, b1 to b3); admits A1 t7 with the length let-bound, run, exit 49 (c6), A2 a pure non-value at a dependent seat named in a data index only, fill s n (+ c 1), A3 an effectful argument at a seat its arrow never names, seal-bld2 (rd t) (t8), A4 (put (i64->str (rd t))), A5 the four e259 negative-length fixtures keep cannot prove refinement; mutants, each red: MK1 the test answers false (R1, R3 to R10 and C1 admitted; R2 type mismatch), MK2 the test answers true for every non-value (A3, A4 refused), MK3 w seats only (R5 admitted), MK4 the final result type only (R8 admitted; R2 type mismatch), MK5 the walker skips a case's scrutinee and arms (R7 admitted); the census of prog/ roots that check, before equal to after; gate home settled in the SPEC; BUILD RULE C1 == C2 | checker-core/CK41 | SH |`
 - **Size:** 2 compiler files. In `lib/typing/kernel.chiral`, `infer-app2` (`:1074-1085`) takes
-  the seat from a new `dep-seat` of about 8 lines (the value skip and the two-level `conv`), 3
-  lines at the call. In `lib/typing/diag.chiral`, the arm in `Judg` (`:99-116`, 46 arms at
+  the seat from a new `dep-seat` of about 8 lines (the value predicate and two `ub-at` calls),
+  and about 6 lines at the call for the seat and the arm's mapping (§4, D's arm). In
+  `lib/typing/diag.chiral`, the arm in `Judg` (`:99-116`, 46 arms at
   `HEAD`; the SPEC re-takes the count after `CK40`'s arm) and its message, 2 lines. The gate is
-  12 check rows, the C1 generator over 12 seats, four mutants and one census comparison, about
-  120 to 160 lines wherever question 7 lands. Basis: §4's form; `checker-core/CK40` §6's gate
-  size for 13 rows and three mutants. Both compiler files are inside the closure, so the BUILD
+  16 check rows, the C1 generator over 12 seats, five mutants and one census comparison, about
+  160 to 210 lines wherever question 7 lands. Basis: §4's form; `checker-core/CK40` §6's gate
+  size for 19 rows and three mutants. Both compiler files are inside the closure, so the BUILD
   RULE runs.
 - **Roster cell,** for the arc's owner: the scaffolder moved `docs/arcs/checker-core-arc.md:659`
   from `open` to `designed`. Its text names a `w` seat and one route. Per §1 it should read `1`
-  or `w`, the region-state route (c1) and the `grow` producer (c2) beside t7.
+  or `w`, the region-state route (c1) and the `grow` producer (c2) beside t7. The audit's ⚑ on
+  that cell names two fixes for the `stuck` finding; §5 took the second, as D2, and the
+  cell should say this row no longer waits on `CK42`.
 - **Related:** [[arcs/checker-core-arc]], `checker-core/CK40` (PRB-146), `checker-core/CK43`
   (PRB-149), `checker-core/CK17` (`E48`), `checker-core/CK19`, `checker-core/CK26`, `E84`,
   `E259`, `E171`, `records/lenses/problems.md` PRB-147.
@@ -311,4 +349,97 @@ effect is a value of an `IO` type and `do` binds before any index can name it.
 | **PRB-146 reaches memory** | `CK40` §2 measured no buffer reached. c5 overruns an `E259` buffer with no effect anywhere, exit 65 | an amendment to PRB-146's `measured:` line, owner `CK40` |
 | **PRB-149 reaches memory, through a global** | its text names a pure term at a `w` seat. c7 overruns through `bbuf-put`'s `0` seat, and c7b does it with the bare global `lo`, which `fold-atoms` drops (`:1555`) | an amendment to PRB-149, owner `CK43` |
 | **a register row for the class** | `docs/definitions/bug-classes.md` has no row for a length read twice through an effectful term; M4 §11.4 item 1 owes it beside `:54` | the register, beside the bounds rows |
+| **PRB-147 widened again, at the audit** | a5 carries an effectful read into a type through a codomain that is a case over the binder; d1 through a partial application; d2 through a closure parameter. Every head reaches `infer-app2` | an amendment to PRB-147's `measured:` line, owner unchanged |
+| **PRB-148's `eval-case` source measured** | the `CK41` audit read it; a4 now shows it at the checker's verdict: `(pick b)`, its type a case over `b`, checks as any type `A` the def binds first, with no effect anywhere | an amendment to PRB-148's `measured:` line, owner `CK42` |
+| **a citation in the arc and PRB-148** | both cite `eval-case`'s `stuck` at `lib/typing/kernel.chiral:61-62`, which holds `Profile`'s comment; `eval-case` is `:699-708`, its `stuck` arms `:707-708` | an edit to `docs/arcs/checker-core-arc.md:660` and PRB-148's owner line |
+| **`CK42`'s case neutral carries the arms** | a case over a later binder whose arm names an earlier one stays `stuck` at both of the earlier binder's levels; a neutral that keeps only the scrutinee leaves `conv` blind to it. Read at `:699-708` and `conv-struct`'s Pi arm (`:777-787`), no probe | `CK42`'s design, a requirement |
 | pinned prior art | §5's F\*, Liquid Haskell, Lean 4 and Idris 2 statements are unpinned | one `research` run, an `FD` row |
+
+## 7. Audit
+
+`pipeline-audit` at DESIGN level, at `HEAD` `0e97d9d9`. `lib/`, `bin/`, `prog/` and
+`tools/test/` are unchanged since `77d274aa`, and `bin/chirality-bin` is still sha256
+`17a6769d…`. The first pass re-ran §2's probes and confirmed them; its finding on `stuck` is
+recorded in the arc at `0e97d9d9`. This pass ran only `bin/chirality check`, accept or refuse,
+one file at a time, on a `git archive` of `bin`, `lib` and `prog` in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/ck41b/`
+(sources and verdicts in its `p/`), under the same 600 MB watchdog. Nothing was compiled to
+run.
+
+**Verdict: PASS**, with the FIXes below and no blocking FLAG. The flip is not run here: this
+pass writes the design alone, and `--mint` writes the catalog, the ledger and the arc.
+
+| # | source | verdict at `HEAD` | means |
+|---|---|---|---|
+| a1 | `pick : (=> (w b Bool) (case b (true I64) (false Str)))` declared | OK | a declared type may branch on its parameter |
+| a2, a3 | `(pick true)` as `I64`; `(pick false)` as `I64` | OK; `type mismatch` | the case reduces once a constructor reaches the seat |
+| a4 | `(def g (=> (0 A (type 0)) (w b Bool) A) (lam (A b) (pick b)))` | **OK** | `stuck` is `n-var 0`, here `A`: any type, no effect anywhere (PRB-148) |
+| a4c | control: a4 with `(pick true)` | `type mismatch` | |
+| a5 | `mk : (=> (w m Box) (case m ((box k) (Tok k))))`, `use2 : (=> (w m Box) (case m ((box k) (Tok k))) I64)`, then `(use2 (box (rd t)) (mk (box (rd t))))`, `rd` a process read | **OK** | two reads typed as one index through a case codomain; D1 reads both seats as non-dependent |
+| a5c | control: a5 with `(rd (+ t 1))` in the second box | `type mismatch` | the read's text is in the type |
+| b1 | `buf-new s I64 (rd t) 0`, then `use-buf s (rd t) b` at a `w n` seat | **OK** | the defect at `buf-new` (`lib/memory/buf.chiral:41`) |
+| b1c | control: b1 with `(rd (+ t 1))` at the consumer | `type mismatch` | |
+| b2 | b1 at `hbuf-new` (`:50`) | **OK** | |
+| b3 | `buf-from-arr s I64 (rd t) (mk-arr (rd t))` (`:46`), then `use-buf s (rd t) b` | **OK** | |
+| m4a | R2: `n` let-bound, `bb (bbuf-new s n 0)`, then `wr s (rd t) bb 0` | `type mismatch` | R2 refuses today; only its message tells the rule from MK1 and MK4 |
+| m4b | `with-bbuf : (=> (row (st s)) (0 s Region) (w n …) (1 k (=> (row (st s)) (Bbuf s n) Unit)) Unit)` at a region-cell read, the block writing `wr s` at the same read | **OK** | `n` is named only in a later domain; MK4's witness, R8 |
+| d1 | `(let (g (bbuf-new s)) (let (bb (g (clamp (buf-get …)) 0)) (wr s (clamp (buf-get …)) bb 0)))` | **OK** | a partial application reaches `infer-app2` with the same Pi; R9 |
+| d2 | `run2 : (=> (w t I64) (w h (=> (w n I64) (Tok n))) I64)`, body `(eat (rd t) (h (rd t)))` | **OK** | a closure parameter's own dependent seat; R10 |
+| d3 | `mkf : (=> (w g (-> Unit I64)) (Tok (g unit)))` at `(lam (u) (rd t))` | `effectful application at a pure seat` | a lambda is a value: its body is checked at its own arrow's seat, pure under `->` |
+| d3b, d3c | `g` at `(=> Unit I64)`; the extern alone | the same, at the declaration | a type cannot apply an effectful function, so the value skip for a lambda opens nothing |
+
+**(a) `stuck` is reachable now.** A declared type may branch on its parameter (a1), and the
+case reduces when a constructor reaches the seat (a2, a3). So a5 checks today and would still
+check under D1: at two fresh levels both of its seats evaluate to `stuck`, and `conv` calls
+them equal. The fix taken is to treat `stuck` as dependent. At `HEAD` that is only possible
+from the syntax, since `stuck` is `n-var 0` and no value test can tell it from the outermost
+binder, so §5 now chooses D2, one `ub-at` call per closure. Waiting for `CK42` would also be
+sound once `CK42`'s neutral carries the arms, but it would put this row behind an undesigned
+one. a4 stays `CK42`'s.
+
+**(b) The seats §2 covered by code path.** `buf-new`, `hbuf-new` and `buf-from-arr` each
+accept an effectful non-value length today, and b1c shows the read's text lands in the type.
+C1's generator covers them.
+
+**(c) Mutants against rows.** MK1 (today): R1 admitted (t7 loads), R3 to R10 and C1 admitted,
+R2 refused with the wrong message (m4a). MK2: A3 and A4 refused, which the rule admits. MK3:
+R5 admitted. MK4: R8 admitted (m4b), R2 refused with the wrong message. MK5: R7 admitted. The
+seat-row half of the test has no witness at a `1` or `w` seat outside a case: a `Region` or
+`Row` binder is pinned to `0` at formation (`:1040-1051`), and a row entry's argument checks
+at `Region` (`:963-970`). A mutant dropping that half reddens nothing; the SPEC keeps it and
+says so, or drops it.
+
+**(d) Partial application and closures.** Every head reaches `infer-app2` with the Pi it
+holds, so d1 and d2 refuse under D wherever the seat is dependent. A lambda passed at a
+dependent seat is a value; its body cannot reach a type except through a pure arrow (d3 to
+d3c).
+
+**(e) Composition.** *`CK40`*, read at `HEAD` and in its audited working copy: Shape A is
+unchanged, it edits `infer-let3` and the shared check, and §5's paragraph holds. D2 calls
+`ub-at` on a closure body, where no index sits below 0, so a change `CK40` makes to `ub-at`'s
+`t-var` arm for negative indices leaves D2's answer as it was; if either SPEC touches `ub-at`,
+they build in series.
+`CK40` cites this file at `:107`, which this pass kept in place. *`CK43`*, a row only: §5's
+composition now states the order. D makes every operand a refined domain takes from a binder
+pure, which is what `CK43` needs before it represents a non-operand term.
+
+**FIXes.** §3 item 2: the kernel has a dependence walker, `ub-at`. §4 D: D1's failure
+recorded; D2 re-costed against `ub-at` and the `Term` citation corrected (17 arms at
+`lib/surface/syntax.chiral:22-39`; the design had 16 at `:18`); the value predicate; how the refusal
+becomes `jg-dep-effectful`. §5: D2 chosen, question 3 re-resolved, question 5 restated as
+resolved to a rostered owner, composition with `CK42` and the `CK43` order, MK1 and MK4
+corrected, MK5 added. §6: catalog and ledger rows to D2 and to R7 to R10, size, roster cell.
+Unrostered: four rows.
+
+**FLAGs.** None blocking. One for the author to see: question 3 changed hands at the audit,
+D1 to D2, on a measured unsoundness (a5) and on a false premise in the design (no walker
+existed). D1 after `CK42` remains a sound alternative.
+
+**Prior art for D2.** Unpinned: whether published kernels decide an arrow's dependence by a
+syntactic occurrence test, as D2 does. `noccurn`, `hasLooseBVar`, `loose bound`, `non-dependent`,
+`nondependent` and `occurs check` return 0 hits in `records/findings.md`. **Owed to the
+§5 `research` run:** Coq's `noccurn` and Lean 4's `Expr.hasLooseBVar` as the published form,
+and whether either kernel uses it to decide anything but display.
+
+**Next step:** the mint flip, `python3 tools/pack/pack.py checker-core/CK41 --mint`, run by
+the session that holds the arc.
