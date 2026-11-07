@@ -5,7 +5,7 @@ title: the entry's type judged against what the stub supplies
 kind: law
 origin: new
 req: 3
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -100,7 +100,7 @@ call is written as a term.
 **The entry census, 2026-11-07, working tree.** A reader over every file under
 `lib/`, `prog/` and `tools/test/samples/` holding `(def compile-main` or
 `(declare compile-main`, 433 files, taking the declared type from the `declare`
-when one exists: 317 `(=> I64 I64)`, 56 `(-> I64 I64)`, 49 `(-> Unit I64)`, 10
+when one exists: 316 `(=> I64 I64)`, 56 `(-> I64 I64)`, 49 `(-> Unit I64)`, 10
 `(=> Unit I64)`, one `(-> I64)` in `prog/demo/_recurse-ceiling.prog:15`, which
 fails check today at "arrow needs at least a domain and codomain", and one
 refined domain, P1. Every codomain is `I64`. No entry binds its argument at a
@@ -171,8 +171,8 @@ every type.
   emitted byte: every ELF the tree builds today is unchanged, the compiler's own
   included.
 - **Forbids:** P1, P4, P5, P7, a codomain other than `I64` or a refinement of it,
-  and an entry of two arguments, whose codomain is an arrow. It admits all 432 of
-  the census's well-formed entries. Under this shape the compiler states the same
+  and an entry of two arguments, whose codomain is an arrow. It admits 431 of
+  the census's 432 well-formed entries, every one but P1. Under this shape the compiler states the same
   contract the shell already writes at `bin/chirality:95` and `:172`.
 
 ### Shape C: a runtime guard at the entry
@@ -200,8 +200,9 @@ every type.
 
 - **Chosen:** Shape B. The value the stub passes is a constant
   (`compile-emit.chiral:105`), so the question is provable at compile time, and
-  `PRINCIPLES.md:156` puts a provable thing under the type as its proof; a runtime
-  check is P5's detection, which `:160` reserves for where proof runs out. That
+  `PRINCIPLES.md:156` puts a provable thing under the type as its proof. A guard
+  over that constant reports at run time a verdict fixed at compile, and it sees
+  an integer in `rdi` and no type, so it cannot refuse P5 or P7 (Shape C). That
   rules out C. D holds the contract outside the compiler, where the runtime bank
   records it dying once. A and B refuse the same census and differ on one class,
   a refinement 0 satisfies, of which the tree holds no entry; B keeps the stub's
@@ -222,7 +223,7 @@ every type.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Refuse at check, or guard at run time | RESOLVED: refuse at check, Shape B | `PRINCIPLES.md:156` and `:160`; the argument is a constant (`compile-emit.chiral:105`) |
+| 1 | Refuse at check, or guard at run time | RESOLVED: refuse at check, Shape B | `PRINCIPLES.md:156`; the argument is a constant (`compile-emit.chiral:105`), so a guard's verdict is fixed at compile, and a guard reads no type, so it misses P5 and P7 (Shape C) |
 | 2 | Admit a refinement the stub's 0 satisfies (Shape A's P4) | RESOLVED: no | the stub calls the value a dummy (`compile-emit.chiral:22-23`, `:105`), the alias contract applies an opaque `I64` (`bin/chirality:95`), and the census holds no entry that would use the admission |
 | 3 | Admit a `Unit` domain | RESOLVED: yes | 59 of 433 entries take `Unit` (census, §2) and P9 cases the stub's 0 as `unit` and runs |
 | 4 | Judge the codomain in the same rule | RESOLVED: yes | the stub reads `eax` as the exit status (`compile-emit.chiral:108`); every census codomain is `I64`, so the clause refuses nothing in the tree and closes the same trust in the other direction |
@@ -239,16 +240,22 @@ every type.
 - **Catalog row:**
   `| E<NN> | **The entry's type is judged against the stub's contract**: once per compile, after the load, the entry's declared type must be a Pi whose domain admits every `I64` or is `Unit` and whose codomain is below `I64`, judged with the kernel's `subtype` and `conv`; otherwise `r-judged (subj-def e) (jg-entry-type)`. The stub passes the constant 0 (`compile-emit.chiral:105`) and reads the result as the exit status, and no check compared either with the declared type, so a refined, pointer or linear domain received the 0 (PRB-132; a `Str` entry segfaults and an `Fd` entry closes fd 0). No emitted byte changes | design; `lib/lowering/compile-front.chiral`, `lib/lowering/compile-all.chiral`, `lib/typing/diag.chiral` | the program entry contract, GHC's `main :: IO t` and Rust's `main` signature (law) | SH |`
 - **Ledger row:**
-  `| E<NN> | kernel | design | The entry's type judged against the stub's contract: the contract, the judgment after `front-load`, the `jg-entry-type` arm. Check: a gate phase with R1 `runs_entry_refinement_trusted.prog` renamed `reject_entry_refinement_trusted.prog` with a `; want:` line, R2 `(=> (refine I64 (>= 0)) I64)`, R3 `(=> Str I64)`, R4 `(=> (1 h Fd) I64)`, R5 `(=> I64 Str)`, R6 `(=> I64 I64 I64)`, R7 `(def compile-main I64 0)`, each refused with the new text; A1 `(=> I64 I64)`, A2 `(-> I64 I64)`, A3 `(=> Unit I64)`, A4 `(-> Unit I64)`, A5 `(=> I64 (refine I64 (>= 0)))`, A6 `(=> (1 n I64) I64)`, each admitted and A1 run to its exit status; control: P2's body refusal still reads `cannot prove refinement`; three mutants, each with its pinned red set: the domain clause removed (R1, R2, R3, R4 check), the codomain clause removed (R5, R6 check), the `Unit` arm removed (A3, A4 refused); every census entry that checks today still checks; no ELF byte moves (Phase 58's N61 corpus unchanged); BUILD RULE `C1 == C2` | `checker-core/CK33` | SH |`
-- **Size:** about 5 files and 120 lines. The judgment in `compile-front.chiral`,
+  `| E<NN> | kernel | design | The entry's type judged against the stub's contract: the contract, the judgment after `front-load`, the `jg-entry-type` arm. Check: a gate phase with R1 `punch/runs_entry_refinement_trusted.prog` moved out of `punch/` into the reject group under a `*_reject_*` name with a `; want:` line, R2 `(=> (refine I64 (>= 0)) I64)`, R3 `(=> Str I64)`, R4 `(=> (1 h Fd) I64)`, R5 `(=> I64 Str)`, R6 `(=> I64 I64 I64)`, R7 `(def compile-main I64 0)`, each refused with the new text; A1 `(=> I64 I64)`, A2 `(-> I64 I64)`, A3 `(=> Unit I64)`, A4 `(-> Unit I64)`, A5 `(=> I64 (refine I64 (>= 0)))`, A6 `(=> (1 n I64) I64)`, each admitted and A1 run to its exit status; control: P2's body refusal still reads `cannot prove refinement`; three mutants, each with its pinned red set: the domain clause removed (R1, R2, R3, R4 check), the codomain clause removed (R5, R6 check), the `Unit` arm removed (A3, A4 refused); every census entry that checks today still checks; no ELF byte moves (Phase 58's N61 corpus unchanged); BUILD RULE `C1 == C2` | `checker-core/CK33` | SH |`
+- **Size:** about 6 files and 120 lines. The judgment in `compile-front.chiral`,
   about 18 lines on the pattern of `front-load`, plus 2 at each of the two call
   sites. The arm and its message in `diag.chiral`, 2 lines, as `jg-buf-unit` sits
   at `:115` and `:482`. A gate script with seven refusals, six admits and three
   mutants, about 90 lines on the scale `checker-core/CK35` §6 sized for eight
-  refusals and four mutants, and one `run_phase` line. The punch fixture renamed
-  with a `; want:` line, which Phase 12's punch sweep then reads
-  (`tools/test/test-floor.sh:44`), and one line in `tools/test/samples/punch/README.md`.
-  The shell is untouched.
+  refusals and four mutants, and one `run_phase` line in `tools/test/run-tests.sh`.
+  The punch fixture moved out of `punch/` to
+  `tools/test/samples/e<NN>_reject_entry_refinement_trusted.prog` with a
+  `; want: exit 1, `NEEDLE`` line, which Phase 12's reject sweep then reads
+  (`tools/test/test-floor.sh:43`, `prog/gate-test-floor.chiral:25-28`). A
+  `punch/reject_*` name would not be read for its want: the punch sweep
+  (`tools/test/test-floor.sh:44`) sends every such file to `gtf-acc-row`, which
+  is red as "unlisted" without a `KNOWN_ACCEPT` row and red as "refused now"
+  with one (`prog/gate-test-floor.chiral:327-341`). `punch/README.md` names no
+  fixture and is untouched. The shell is untouched.
 - **Related:** [[arcs/checker-core-arc]], `checker-core/CK10` (`E9`),
   `checker-core/CK34`, `enforcement/N70` (`E262`), `E266`,
   `records/lenses/problems.md` PRB-132, [[banks/runtime]] shard C,
@@ -262,3 +269,86 @@ every type.
 | PRB-132's measurement widened to P5 and P7 | the row records a refinement only (`records/lenses/problems.md:1856`); a `Str` entry crashes and an `Fd` entry is handed a forged capability | a dated line on PRB-132 by its owner's next run, or the SPEC's §2 |
 | the E-F8 re-measure at a row's text | §5 question 6 | this row's next `revisit`, triggered by `E262`'s build |
 | the stub's contract beside `E266`'s stub edit | both touch `entry-stub-v2`; this row reads it and `E266` changes its bytes and keeps `xor edi, edi` (`E266-tail-call-past-argument-registers-SPEC.md:78`) | the SPEC's §2, re-read at build |
+
+## 7. Design audit, 2026-11-07
+
+`pipeline-audit` at DESIGN level, at `560c12d1`. **Verdict: PASS.** No blocking
+FLAG. The mint is the session's: this run does not write the arc, the catalog
+or the ledger, so `python3 tools/pack/pack.py checker-core/CK33 --mint` is
+owed, and it takes the next number free tree-wide, since the arc holds no band.
+`lib/lowering/compile-emit.chiral`, `compile-all.chiral`, `compile-front.chiral`,
+`lib/typing/kernel.chiral`, `lib/typing/diag.chiral` and `bin/chirality` carry
+no working-tree edit; `lib/runtime/proc.chiral` does, as §2 says.
+
+**What holds.** Every §2 citation says what §2 says, apart from the FIXes below:
+the stub at `compile-emit.chiral:105-108` and its header at `:22-23`;
+`emit-elf-m` and its one entry refusal at `:396-397`; `compile-all` at
+`compile-all.chiral:65-69`; `front-load` `:511-518`, its `load:` prefix at
+`:514`, `compile-front` `:521-525`; `prog/compiler.prog:15`, `:18`;
+`sig-global-ty` `kernel.chiral:398-399`; `subtype` `:906-930` and
+`subtype-into` `:931-932`; the literal arm at `:1643` and `satisfies`
+`refine.chiral:127-132`; `bin/chirality:91-97`, `:95`, `:171-172`; `Subject`,
+`subj-def`, `Judg` at 46 arms, `jg-refine-unproved` at `:107` and `:459`,
+`jg-buf-unit` at `:115` and `:482`; `test-floor.sh:44`; `gate-test-floor.chiral:16`,
+`:29`; `E266`'s SPEC `:78`; the runtime bank `:151-157`; the capability bank
+`:131-139`; PRB-132 at `problems.md:1848-1860`; the arc's `:142`, `:155`;
+`bug-classes.md:84`; `E262`'s SPEC `:35-38`, `:322-327`; `enforcement-arc.md:754`;
+`author-calls.md:754`; FD-152's row 21 at `findings.md:5073`; `proc.chiral:78-79`.
+`seal-erase` rewrites bodies only (`lib/lowering/upper/seal-erase.chiral:166-175`),
+so the `Sig` that `fl-ok` carries still holds the entry's declared refinement.
+Check 2: no step under `lib/` reads the entry's type; `emit-elf-m` reads its
+name. Check 3: the four shapes are distinct, and P4, P5 and P7 separate A, B
+and C. Check 5: `E9`, `E262` and `E266` are minted; both rows match their
+tables' column shapes (catalog `:93`, ledger's *Cites* form). Check 6 does not
+apply: the row is a check-time judgment and designs no primitive; the stub, the
+crossing it guards, is unchanged. Its refusal is the `type` answer to shard 7's
+CWE 843 at that crossing.
+
+**`PRINCIPLES.md:156` tested.** The line says a single source of truth is right
+where the thing is provable, the type being the proof. The entry question is
+provable: the stub's argument is the constant at `compile-emit.chiral:105`, and
+`bin/chirality run` reaches the same stub. The call held. Its second leg did
+not: `:160` names P5's split-truth reconciliation as detection, and a guard that
+halts before the body runs is neither split truth nor detection after the fact.
+The leg is replaced by Shape C's own limits, which carry the rejection alone.
+
+**Probes re-run** on `bin/chirality-bin`, sha256 prefix `17a6769dc042`, from
+sources written afresh in the session scratchpad. P1 checks OK and prints
+`entry got 0`, exit 9. P2 and P8 (`compile --entry g`) refuse with
+`load: cannot prove refinement`. P4 OK, exit 9; P5 OK, then segfault, exit 139;
+P7 OK, exit 9; P9 OK, `unit cased`, exit 9; P10 OK, `p got -9`, exit 247. P3
+and P6 were not run alone.
+
+**Census, re-taken in full.** 433 files under `lib/`, `prog/` and
+`tools/test/samples/` define or declare `compile-main`, by the same reader.
+The declared types are 316 `(=> I64 I64)`, 56 `(-> I64 I64)`, 49 `(-> Unit I64)`,
+10 `(=> Unit I64)`, one `(-> I64)` at `prog/demo/_recurse-ceiling.prog:15`, and
+P1. No entry binds its argument at a quantity.
+
+**FIXes made here.**
+- §2 census: 316 `(=> I64 I64)`, not 317. The six figures summed to 434 over
+  433 files.
+- §4 Shape B: it admits 431 of the 432 well-formed entries, every one but P1,
+  which it exists to refuse; it read "all 432".
+- §5 call and question 1: the `:160` leg dropped, as tested above; the
+  rationale now rests on `:156` and Shape C's limits.
+- §6 ledger row and size: the fixture moves out of `punch/` to a `*_reject_*`
+  name under `tools/test/samples/`. Renamed `punch/reject_*` with a `; want:`
+  line, as written, Phase 12 would go red: the punch sweep never reads a want
+  and calls an unlisted punch reject red (`prog/gate-test-floor.chiral:327-341`).
+  The punch README line is dropped, since the README names no fixture.
+- §6 size: about 6 files, not 5; the `run_phase` line is a sixth, in
+  `tools/test/run-tests.sh`.
+
+**Residue for the session, none blocking.**
+- **R1.** GHC's `main :: IO t` and Rust's `main` rule with `Termination` are
+  unpinned and owed to a `research` run, as §6 states.
+- **R2.** §2's "at HEAD `30818cf3`" was not checked against history, since this
+  run does not run git. The spans were re-opened in the working tree at
+  `560c12d1`.
+- **R3.** The judgment reads the `Sig` after `specialize-singletons`. This run
+  did not confirm that pass leaves `compile-main`'s type in place; the SPEC's §2
+  opens `lib/lowering/upper/specialize-singleton.chiral:229`.
+
+**Next.** The session runs `pack.py checker-core/CK33 --mint`, then
+`design-to-spec` on the minted element.
