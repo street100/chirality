@@ -3,7 +3,7 @@ element: E270
 slug: entry-type
 title: **The entry's type is judged against the stub's contract**
 design: arcs/parts/checker-core-CK33.md
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -62,7 +62,7 @@ working tree; step 0 carries that.
 | the probe, the prior, `compile-front`'s callers | the compile-front site has a reader | `compile-front` is called with `"compile-main"` by `prog/e185-apply-word.prog:117`, `prog/e188-apply-spine.prog:59`, `prog/e259-region-buffer.prog:142` and `prog/optimizer-census.prog:207`, over fixtures whose entries are census shapes; no gate reads a refusal through it | constrains: the gate adds `prog/e270-entry-probe.prog`, which runs `compile-front` on its stdin blob, so the second site has a row and a mutant (§4) |
 | other entry names, `lib/evidence/test-floor.chiral:144` | every entry is `compile-main` (design §2 census) | `run-src` calls `(compile-all src "main")`. Its sources are `prog/samples/*.chiral` (`prog/test-runner.prog:41-46`) and inline strings (`:70`; `tools/test/samples/e168_rank_floor.prog:34`, `e168_mut_identical.prog:34-37`, `e170_resolve_observe.prog:55`), every `main` at `(-> I64 I64)`. The seven `(def main (=> Unit Unit)` files under `prog/demo/` (`e51-hello.chiral:4` and six more) are compiled by no path: the shell aliases through `compile-main` (`bin/chirality:95`), which applies `main` to an `I64` and is refused at load today (`bin/chirality compile prog/demo/verify-total.chiral --entry main`: `load: type mismatch`, run 2026-11-07) | agrees: every `main` a compile reaches is admitted. The demos' `Unit` codomain is refused by the contract the day a path compiles them, which is the stub's reading of `eax` |
 | the stub, `compile-emit.chiral:22-23`, `:105-108` | the stub passes a dummy 0 and reads `eax` | `xor edi, edi` with the comment "dummy arg0 = 0" (`:105`), `call` (`:106-107`), `mov edi, eax` (`:108`). `E266`'s audited SPEC prepends `sub rsp, imm32` and keeps `xor edi, edi` (`docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md:78`) | agrees. `E266` moves every ELF's bytes and Phase 58's N61 record with them; this element moves none, so its byte census compares against whichever base it builds on |
-| the PRB-132 fixture and Phase 12, `tools/test/test-floor.sh:42-44`, `prog/gate-test-floor.chiral:225-238`, `:327-341` | the fixture leaves `punch/` for a `*_reject_*` name the reject sweep reads | `:43` hands the judge every `find tools/test/samples -type f -name '*_reject_*.prog'`; `:44` hands it `punch/reject_*.prog` only, so `runs_*` reaches no phase. The reject row reads `; want: exit N, `NEEDLE`` and asserts both (`gtf-rej-row`, `:303-324`). `gtf-known-accept` (`:228-238`) holds nine `gtf-ka` rows, all `punch/reject_*`; `runs_entry_refinement_trusted.prog` has none | constrains: the fixture moves to `tools/test/samples/e270_reject_entry_refinement_trusted.prog`, its three lines kept, a header and a want line added. `prog/gate-test-floor.chiral` is not edited: no `gtf-ka` row names the fixture, so none is removed, and no count of reject rows is pinned (`gtf-nonempty`, `:524-528`, asks only that the group is non-empty). The reject group reads twelve rows. A fixture of this element's own gate under `tools/test/samples/e270/` must not match `*_reject_*`, or `:43` hands it to Phase 12 without a want line |
+| the PRB-132 fixture and Phase 12, `tools/test/test-floor.sh:42-44`, `prog/gate-test-floor.chiral:225-238`, `:327-341` | the fixture leaves `punch/` for a `*_reject_*` name the reject sweep reads | `:43` hands the judge every `find tools/test/samples -type f -name '*_reject_*.prog'`; `:44` hands it `punch/reject_*.prog` only, so `runs_*` reaches no phase. The reject row reads `; want: exit N, `NEEDLE`` and asserts both (`gtf-rej-row`, `:303-324`). `gtf-known-accept` (`:228-238`) holds nine `gtf-ka` rows, all `punch/reject_*`; `runs_entry_refinement_trusted.prog` has none | constrains: the fixture moves to `tools/test/samples/e270_reject_entry_refinement_trusted.prog`, its three lines kept, a header and a want line added. `prog/gate-test-floor.chiral` is not edited: no `gtf-ka` row names the fixture, so none is removed, and no count of reject rows is pinned (`gtf-nonempty`, `:524-528`, asks only that the group is non-empty). The reject group reads one row more than at the build's base: eleven files match `:43` today, so twelve, and more where `E269` (two fixtures), `E271` or `E272` (one each) moved theirs in first. A fixture of this element's own gate under `tools/test/samples/e270/` must not match `*_reject_*`, or `:43` hands it to Phase 12 without a want line |
 | the fixture's other citations | not named | `records/lenses/problems.md:1857` (PRB-132's evidence), `docs/definitions/bug-classes.md:84`, `docs/arcs/checker-core-arc.md:233` and `docs/elements/ledger.md:523` name the punch path; `records/findings.md:5073` (FD-152 row 21) names it in a dated row | constrains: step 2 repoints the first four; FD-152 is a dated record and keeps the path it measured |
 | `bin/chirality check`, `bin/chirality:160-180` | check reaches the judgment | check compiles through the same compiler (`prog/compiler.prog:15-20` calls `compile-all`), discards the ELF, and appends `(def compile-main (=> I64 I64) ...)` to a file with none (`:171-172`), a census shape | agrees: Phase 12's reject row and the gate's check rows read the refusal through check, exit 1, the text on stderr |
 | byte pins | no emitted byte | the judgment adds code to the compiler and no emission path; Phase 58's N61 compares each corpus root's ELF sha256 (`prog/gate-effect-row.chiral:43-45`) | agrees: the corpus stays unchanged, and the build converges at `C1 == C2` |
@@ -115,7 +115,7 @@ the stub's 0 taken as an `Fd`). No claim in this SPEC leans on GHC or Rust; the
   - `tools/test/run-tests.sh` may carry other lanes' lines; step 1 stages its one line
     alone (below).
   - Re-take every line of §2 at the base commit. Read the count at `arity.sh:548` and
-    M7's at `:571`; record which of `E261`, `E262`, `E266` and `E271` have landed.
+    M7's at `:571`; record which of `E261`, `E262`, `E266` and `E271` have landed, and count the files `test-floor.sh:43` selects, which `E269`, `E271` and `E272` each raise.
   - The phase number: 62 to 66 are claimed by `E262`, `E82`, `E260`, `E263` and `E266`
     SPECs, and 67 is left to `E269`, scaffolded before this one. Take 68, after a grep of
     `docs/elements/specs/` and `run-tests.sh` shows it unclaimed; otherwise the next free.
@@ -159,7 +159,7 @@ the stub's 0 taken as an `Fd`). No claim in this SPEC leans on GHC or Rust; the
     ```
     `compile-front` (`:521-525`): the `fl-ok` arm binds `sig0` and reads
     `((fl-ok sig0) (case (entry-gate sig0 name) ((fl-err m) (fr-err m)) ((fl-ok sig) (front-round sig name nil))))`.
-    The E256 paragraph (`:503-509`) gains one sentence: both callers judge the entry on
+    The E256 paragraph (`:504-509`) gains one sentence: both callers judge the entry on
     `fl-ok`, after every gate inside `front-load`. The five spellings
     `(subtype 0 (v-primty "I64") d)`, `(conv 0 d (v-tcon "Unit" nil))`,
     `(subtype 1 (clos-apply c (fresh 0)) (v-primty "I64"))`, `(_ (entry-refused e))` and
@@ -200,8 +200,10 @@ the stub's 0 taken as an `Fd`). No claim in this SPEC leans on GHC or Rust; the
   characters. Every root agrees, refusals included. The record goes in the scratchpad,
   its counts in the commit message.
 - **Build:** `C1 == C2` expected. Phases 7, 12, 13, 14, 24, 25, 28, 58, 61 and 68 green,
-  and the full suite against step 0's baseline. Phase 12's reject group reads twelve
-  rows, the new one `ok`.
+  and the full suite against step 0's baseline. Phase 12's reject group reads one row
+  more than step 0 counted, the new one `ok`. The registration witness green
+  (`tools/test/registration.sh`), which reads the new script; if its reach census moves,
+  record the move with `registration.sh --record`, as `E258`'s step 1 does.
 - **Size:** M. About 26 lines of compiler source in 3 files (`compile-front` 22,
   `compile-all` 2, `diag` 2), 2 in `arity.sh`, about 335 of gate across the judge, the
   front end and the probe, 1 in `run-tests.sh`, thirteen roots and one moved fixture.
@@ -229,7 +231,8 @@ count the arm moves.
   `tools/test/samples/e270/` absent; every refusal row below checks OK today (§2's
   probes and the design's P1, P4, P5, P7).
 - **Expected:** Phase 68 green on one line, every row `ok`, every mutant's red set as
-  pinned. Phase 12 green with twelve reject rows; Phase 24 green at the risen counts;
+  pinned. Phase 12 green with one reject row more than step 0 counted; Phase 24 green at the risen
+  counts; the registration witness green;
   Phase 58's N61 record unchanged; every other phase as the baseline.
 - **Named phase:** 68, `run_phase 68 "the entry's type against the stub's contract (E270)"   entry-type.sh`.
 - **Form:** each verdict is a row of `prog/gate-entry-type.chiral`, built by
