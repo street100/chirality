@@ -5,8 +5,8 @@ title: alloc-reuse, closed by its design
 kind: law
 origin: new
 req: 1
-status: blocked
-updated: 2026-10-31
+status: draft
+updated: 2026-11-07
 ---
 
 # memory-discipline/M3: alloc-reuse, closed by its design
@@ -208,7 +208,7 @@ The widening of 2026-10-01 binds nothing. A same-size value cell has every word 
 `buf-drop`, removed at `docs/arcs/parts/memory-discipline-M8.md:191`, so no reused cell reaches
 the contract.
 
-**Verdict:** `closed` on the measurement, with the retirement of `E83` the author's (§5 question 7).
+**Verdict:** `closed` on the measurement, with the retirement of `E83` the author's (§5 question 7). ⚑ **Withdrawn 2026-11-07, §8: the author's reclamation ruling CI21 (`.planning/DISPATCH-QUEUE.md:629`) names this row's free and reuse of linear values canonical, so the close does not stand. The measurement stands.**
 Requirement 1 is `E82`'s, at 678 MB on its prototype. `M2`'s audit reproduced `P1` at 662,052 KiB
 and returned BLOCKED on its fence (`docs/arcs/parts/memory-discipline-M2.md` §7,
 `records/author-calls.md:750`), so `E82` is unminted and unbuilt, and each option at that call still
@@ -230,12 +230,12 @@ Closed by §3.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | The zero-contract widening | RESOLVED | Binds nothing, §3. Phase 56 keeps its rewind mutant as the proxy it is. `docs/arcs/parts/memory-discipline-M10.md:252` loses `E83` as a party |
-| 2 | `alo-drop` and `adrop` | DEFERRED(`E82`) | With `buf-drop` gone and this row closed nothing calls them, and `docs/arcs/parts/memory-discipline-M2.md:241` defers them here. `E82`'s build already edits `lib/memory/alloc.chiral`, so its SPEC takes the cut |
+| 2 | `alo-drop` and `adrop` | DEFERRED(`E82`) | With `buf-drop` gone and this row closed nothing calls them, and `docs/arcs/parts/memory-discipline-M2.md:241` defers them here. `E82`'s build already edits `lib/memory/alloc.chiral`, so its SPEC takes the cut. ⚑ *2026-11-07, §8: `E82`'s SPEC defers both back here (`docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md:42`, `:538`), and under CI21 `adrop` is the hook the static free uses, so neither is cut* |
 | 3 | The tail loop with a cell of state, `M2`'s question 11 | DEFERRED(`emitted-speed/X1`) | `docs/arcs/parts/memory-discipline-M2.md:242`. Reuse would not reach it: `rmw` pairs 0, and that cell is built in a callee. The transparent product removes it |
 | 4 | `Q4` and `St` | DEFERRED(`emitted-speed/X1`) | Removal reaches 0 B, and reuse 23.5% at best with 80,000 `Q4` cells untouched |
-| 5 | What reopens this | RESOLVED | A `revisit` on any of: a ruling of (b) at `records/author-calls.md:749`, under which reuse is the count's partner as FD-145 §3 has it; a uniqueness judgment arriving from another arc; a program with no scope whose peak is measured over this box and whose bytes are value cells. Every subject here is a batch run, and the long-lived process `records/author-calls.md:749` names is unmeasured. `M2`'s audit kept `P1`, and its BLOCKED at `records/author-calls.md:750` is no trigger, by §3's 12.6 GB |
+| 5 | What reopens this | RESOLVED | A `revisit` on any of: a ruling of (b) at `records/author-calls.md:749`, under which reuse is the count's partner as FD-145 §3 has it; a uniqueness judgment arriving from another arc; a program with no scope whose peak is measured over this box and whose bytes are value cells. Every subject here is a batch run, and the long-lived process `records/author-calls.md:749` names is unmeasured. `M2`'s audit kept `P1`, and its BLOCKED at `records/author-calls.md:750` is no trigger, by §3's 12.6 GB. ⚑ *2026-11-07, §8: CI21 refuses the count, so the (b) trigger cannot fire; the row reopened on CI21 instead* |
 | 6 | Prior art still owed | Research, returned | §2's two questions, neither needed for this verdict. L2's reading is pinned. A pin contradicting it is a `revisit` |
-| 7 | Whether `E83` retires now, and in what state | NEEDS-AUTHOR | `superseded` means the work was reshaped into a different element named in the Title cell (`docs/elements/ledger.md:30-34`), and no element takes up reuse. Writing it is the author's (`docs/decisions/decision-design-before-mint.md:175`). `records/author-calls.md:749` is `unreviewed`. The exact question is in §7 |
+| 7 | Whether `E83` retires now, and in what state | NEEDS-AUTHOR | `superseded` means the work was reshaped into a different element named in the Title cell (`docs/elements/ledger.md:30-34`), and no element takes up reuse. Writing it is the author's (`docs/decisions/decision-design-before-mint.md:175`). `records/author-calls.md:749` is `unreviewed`. The exact question is in §7. ⚑ *Dissolved 2026-11-07, §8: CI21 keeps reuse canonical, so `E83` stays at `design` with work to do and nothing retires* |
 
 **What this design assumes on the open call at `records/author-calls.md:749`.** Its measurement
 stands under either option. Its close assumes option (a), the revisit's recommendation and no ruling
@@ -245,7 +245,7 @@ cell growth, and at this pairing rule its reach is capped at 49.4% on self-compi
 
 ## 6. The mint packet
 
-- **Elements:** none minted. `E83` closes.
+- **Elements:** none minted. `E83` closes. ⚑ *Withdrawn 2026-11-07, §8: `E83` stays open, and the catalog and ledger rows below are not written.*
 - **Band:** none drawn.
 - **Catalog row, on the author's answer to §5 question 7, replacing the title and rationale at `docs/elements/catalog.md:333`:**
   `| E83 | **`alloc-reuse`: closed by its design, 2026-10-31.** Reuse over the bump arena caps at 49.4% of bytes allocated on self-compile and 7.2% on `prog/prose-lint.prog`'s largest path, under a licence with perfect foresight at one token per branch. A `1` binder is not a uniqueness proof over plain data, and a linear type reaches 0 B on both. Requirement 1 is `E82`'s. `docs/arcs/parts/memory-discipline-M3.md` holds the measurement and what reopens it | value cells have no reuse, and no row needs one | Perceus/Koka FBIP (`PAPER`), FD-145 §3 | SH |`
@@ -315,3 +315,51 @@ no successor, a ruling of (b) at `:749` reopening by `revisit`; (c) close the ro
 **Carried out, since this run's write surface is this file.** L11 owes a row in
 `records/lenses/problems.md`, on a linear handle closed twice through a type variable, with
 `checker-core/CK20` as its nearest neighbour.
+
+## 8. CI21 against this design's close
+
+**The trigger.** Queue row CI21 (`.planning/DISPATCH-QUEUE.md:629`), the author's reclamation ruling
+of 2026-10-03: canonical reclamation is fully static, *"with no runtime collector and no reference
+counts: linear values freed or reused in place at their last use (`memory-discipline/M3`)"*.
+CI17, settled the same day (`:621`), counts the same reuse in the heap grade: *"in-place reuse of a
+dying linear cell carries its cost across"*. Both predate this design and the call at
+`records/author-calls.md:749`, each of 2026-10-31, and neither cites them. FD-90 is the one row in
+the tree that read CI21 (`records/findings.md:3523`, `:3534`).
+
+**Against `records/author-calls.md:749`.** Option (a), *"bulk reclamation is the discipline"*, is
+contradicted: CI21 names a free and a reuse per linear value at its last use. Option (b), *"a
+per-object free, reference counting or a collector"*, is refused by name twice: *"no runtime collector
+and no reference counts"*, and *"Reference counting is not in the canonical form"*. So CI21 answers
+the call with an option the call does not list: a per-object free decided at compile time for a value
+of a linear type, and bulk reclamation by region for everything else. Marking the row is the author's.
+
+**§3, leg by leg.**
+
+| §3 says | under CI21 |
+|---|---|
+| the pairing rate and the oracle, 49.4%, 7.2%, 17.0% | stand. CI21 moves no figure |
+| requirement 1's observable needs nothing from this row | stands. CI21 makes this row the canonical form for linear values, and CI17's grade reads every rebuild of a linear value as a fresh allocation until it exists |
+| the uniqueness route: none in the tree | stands as a measurement, and stops being a reason to close. Route 3, the count, is refused by CI21. Routes 1 and 5, a kernel uniqueness judgment and the linear record rewrite on `E242`, are the static forms. FD-90 §6(b) names FP²'s uniqueness-typed variant (`RRFIP:294`) and LFPL's diamond (`RRLFPL:142`) as the static form CI21 asks for. §3 priced both against the oracle's cap; under the ruling the form is set, and the re-run chooses a static route and prices it |
+| a held token costs nothing over a bump arena, since the cell has no other way back | CI21's *"freed"* gives it one: a free list. A drop with no partner returns its cell to a list of its size, so the row owes the free as well as the reuse. A list kept per region means no freed cell crosses an `M2` mark, the edge at `:199-203` |
+| the widening binds nothing | stands for a reused cell. A cell on the free list keeps its bytes until reused, so CI21's clause on freed secret data owes zeroing on free for a secret label (`GS2`), charged to steps by queue `NG5` |
+
+FD-90 §6(b) also reads *"Both need exactly what quantity 1 gives, no contraction on the freed
+value"*. L2, L3 and L5 measure that a `1` binder in this kernel constrains the callee and promises
+nothing about the caller. The licence CI21 can use is a value of a linear type (L9, L13) with the two
+holes closed, L11 (no problems row yet) and L12 (`PRB-101`, which CI17 already names a prerequisite),
+or a new uniqueness judgment. FD-90's sentence is the run's reading, and this is the measurement
+beside it.
+
+**Verdict on the close: it does not stand.** The roster row is widened and reopened to `open`
+(`docs/arcs/memory-discipline-arc.md:102`, MD-13). Question 7 dissolves: `E83` keeps `design`
+with work to do, nothing retires, and §6's catalog and ledger rows are not written. The catalog's
+*"a linear cell's refcount is provably 1"* (`docs/elements/catalog.md:333`) stays drift, as §6's
+table reads it. Question 2's cut is withdrawn, since `adrop` is the free's hook.
+
+**What the re-run owes**, `element-design` from this section with §2 kept:
+
+1. The licence: route 1, route 5, or both, each priced, with L11 and L12 closed or rostered.
+2. The free: its list, its size classes, and its region, with `adrop` as its seam.
+3. Zeroing on free for a secret label.
+4. The free's reach, measured. §2's instrument counts paired tokens only, so a drop with no
+   partner is unmeasured. The oracle stays the cap on reuse alone.
