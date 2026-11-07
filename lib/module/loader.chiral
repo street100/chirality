@@ -472,6 +472,49 @@
         (case (cw-lookup crossing-wraps name)
           (none     (load-extern-linear s name tyt))
           ((some w) (ld-err (r-judged (subj-extern name) (jg-extern-pure-crossing)))))))))
+; E258 -- the sandboxed seal's declaration is a trust root. `seal`
+; (lib/memory/seal.chiral) has no code: lib/lowering/upper/seal-erase.chiral
+; puts a block's body in place of the call, `s` and `u` substituted by `Unit`
+; and `(unit)`. That is sound at one type alone, so `seal` at any other type,
+; or over a `Unit` that is not one field-less constructor `unit`, is refused
+; here. The literal is the declaration as the elaborator gives it: q0 A, q0 e,
+; q1 k with the row {e} on its innermost Pi, the block q0 s : Region and then
+; qw Unit -> A at the row {st s, e}. `conv 0` compares quantities, and rows by
+; mutual inclusion.
+(def seal-fixed-ty Term
+  (t-pi (q0) (seat (t-row false nil nil)) (t-type 0)
+   (t-pi (q0) (seat (t-row false nil nil)) (t-primty "Row")
+    (t-pi (q1) (seat (t-row false nil (cons (t-var 1) nil)))
+      (t-pi (q0) (seat (t-row false nil nil)) (t-primty "Region")
+        (t-pi (qw) (seat (t-row false
+                           (cons (rent (ek-region) "st" (cons (t-var 1) nil)) nil)
+                           (cons (t-var 2) nil)))
+          (t-tcon "Unit" nil) (t-var 3)))
+      (t-var 2)))))
+(def seal-unit-decl? (-> (Maybe DataDecl) Bool)
+  (lam (md)
+    (case md
+      (none false)
+      ((some dd) (case dd ((data-decl dn ps cs)
+        (case ps
+          (nil (case cs
+            (nil false)
+            ((cons c r) (case r
+              (nil (case c ((ctor cn fs) (case fs (nil (str-eq cn "unit")) (_ false)))))
+              (_ false)))))
+          (_ false))))))))
+(def seal-unit-ok? (-> Sig Bool)
+  (lam (s) (seal-unit-decl? (sig-data s "Unit"))))
+(def load-extern-seal (-> Sig Str Term LoadR)
+  (lam (s name tyt)
+    (case (str-eq name "seal")
+      (false (load-extern-honest s name tyt))
+      (true
+        (case (conv 0 (eval-term nil tyt) (eval-term nil seal-fixed-ty))
+          (false (ld-err (r-judged (subj-extern name) (jg-seal-type))))
+          (true (case (seal-unit-ok? s)
+            (false (ld-err (r-judged (subj-extern name) (jg-seal-unit))))
+            (true (load-extern-honest s name tyt)))))))))
 (def load-extern (-> Sig Str Core LoadR)
   (lam (s name tyc)
     (case (sig-prim-ty s name)
@@ -482,7 +525,7 @@
             ((tc-err m) (ld-err m))
             ((tc-ok tty tu)
               (case tty
-                ((v-type l) (load-extern-honest s name tyt))
+                ((v-type l) (load-extern-seal s name tyt))
                 (_ (ld-err (r-judged (subj-extern name) (jg-extern-nontype))))))))))))
 (def load-extern-linear
   (lam (s name tyt)

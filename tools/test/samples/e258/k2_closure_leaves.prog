@@ -1,0 +1,10 @@
+; k2_closure_leaves.prog -- E258 Phase 60, row K2: an unannotated closure that reads no s leaves the block and is applied to 41 through app
+; (docs/elements/specs/E258-sandboxed-seal-SPEC.md §4). tools/test/seal.sh hands it
+; to prog/gate-seal.chiral.
+(import "prelude/prelude")
+(import "memory/seal")
+(data H ((s Region)) (h (v I64)))
+(def h-new (=> (row (st s)) (0 s Region) I64 (H s)) (lam (s v) (h v)))
+(def h-get (=> (row (st s)) (0 s Region) (H s) I64) (lam (s x) (case x ((h v) v))))
+(def app (=> (=> I64 I64) I64 I64) (lam (g x) (g x)))
+(def compile-main (=> I64 I64) (lam (n) (app (seal (=> I64 I64) (row) (lam (s u) (lam (x) (+ x 1)))) 41)))

@@ -1,0 +1,10 @@
+; r7_row_names_s.prog -- E258 Phase 60, row R7: the call's row names s outside its scope, unknown name s
+; (docs/elements/specs/E258-sandboxed-seal-SPEC.md §4). tools/test/seal.sh hands it
+; to prog/gate-seal.chiral.
+(import "prelude/prelude")
+(import "memory/seal")
+(data H ((s Region)) (h (v I64)))
+(def h-new (=> (row (st s)) (0 s Region) I64 (H s)) (lam (s v) (h v)))
+(def h-get (=> (row (st s)) (0 s Region) (H s) I64) (lam (s x) (case x ((h v) v))))
+(def r7 (=> I64 I64) (lam (n) (seal I64 (row (st s)) (lam (s u) 7))))
+(def compile-main (=> I64 I64) (lam (n) 0))

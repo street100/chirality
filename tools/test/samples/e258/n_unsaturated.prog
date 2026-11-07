@@ -1,0 +1,6 @@
+; n_unsaturated.prog -- E258 Phase 60, row N: an unsaturated seal bound by a let and applied to a block
+; (docs/elements/specs/E258-sandboxed-seal-SPEC.md §4). tools/test/seal.sh hands it
+; to prog/gate-seal.chiral.
+(import "prelude/prelude")
+(import "memory/seal")
+(def compile-main (=> I64 I64) (lam (n) (let (f (seal I64 (row))) (f (lam (s u) 7)))))

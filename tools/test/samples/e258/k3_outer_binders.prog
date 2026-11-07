@@ -1,0 +1,11 @@
+; k3_outer_binders.prog -- E258 Phase 60, row K3: a block reading a parameter n, a let binder m and a case binder c bound outside it
+; (docs/elements/specs/E258-sandboxed-seal-SPEC.md §4). tools/test/seal.sh hands it
+; to prog/gate-seal.chiral.
+(import "prelude/prelude")
+(import "memory/seal")
+(data H ((s Region)) (h (v I64)))
+(def h-new (=> (row (st s)) (0 s Region) I64 (H s)) (lam (s v) (h v)))
+(def h-get (=> (row (st s)) (0 s Region) (H s) I64) (lam (s x) (case x ((h v) v))))
+(data Box () (box (c I64)))
+(def k3 (-> I64 I64) (lam (n) (let (m 20) (case (box 3) ((box c) (seal I64 (row) (lam (s u) (+ n (+ m c)))))))))
+(def compile-main (=> I64 I64) (lam (n) (k3 10)))

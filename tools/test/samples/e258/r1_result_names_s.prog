@@ -1,0 +1,10 @@
+; r1_result_names_s.prog -- E258 Phase 60, row R1: the block's result type names its own region, unknown name s
+; (docs/elements/specs/E258-sandboxed-seal-SPEC.md §4). tools/test/seal.sh hands it
+; to prog/gate-seal.chiral.
+(import "prelude/prelude")
+(import "memory/seal")
+(data H ((s Region)) (h (v I64)))
+(def h-new (=> (row (st s)) (0 s Region) I64 (H s)) (lam (s v) (h v)))
+(def h-get (=> (row (st s)) (0 s Region) (H s) I64) (lam (s x) (case x ((h v) v))))
+(def r1 (=> I64 I64) (lam (n) (case (seal (H s) (row) (lam (s u) (h-new s 1))) ((h v) v))))
+(def compile-main (=> I64 I64) (lam (n) 0))

@@ -1,0 +1,7 @@
+; v_variable_block.prog -- E258 Phase 60, row V: run passes its block parameter to seal; compile-main calls run with a literal block
+; (docs/elements/specs/E258-sandboxed-seal-SPEC.md §4). tools/test/seal.sh hands it
+; to prog/gate-seal.chiral.
+(import "prelude/prelude")
+(import "memory/seal")
+(def run (=> (1 k (=> (row (st s)) (0 s Region) Unit I64)) I64) (lam (k) (seal I64 (row) k)))
+(def compile-main (=> I64 I64) (lam (n) (run (lam (s u) 7))))

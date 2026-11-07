@@ -19,6 +19,7 @@
 (import "module/load-batch")           ; E94: load-source-batched (capacity-bounded loader)
 (import "lowering/upper/specialize-singleton") ; specialize-singletons: monomorphize a singleton vtable (Mach) -- BEFORE closconv
 (import "lowering/upper/closconv-driver")     ; closconv-sig: defunctionalize HO defs before peel
+(import "lowering/upper/seal-erase")   ; E258: seal-erase, the seal's block placed before closconv
 (import "lowering/lowspec")             ; NTalTy / NCore / NArm / NDef
 (import "typing/diag")                  ; E157: dg-msg -- the front entry is EGRESS
 (import "lowering/skip-diag")           ; E243: sk-peel, format-causes
@@ -514,7 +515,7 @@
       ((ld-ok sig)
         (case (tot-gate sig)
           ((tot-holdout hn why) (fl-err (tot-holdout-msg hn why)))
-          ((tot-proven) (fl-ok (specialize-singletons sig))))))))
+          ((tot-proven) (fl-ok (seal-erase (specialize-singletons sig)))))))))
 (def front-round (-> Sig Str (List (Pair Str (Pair I64 Str))) FR)
   (lam (sig name ex) (bridge-sig (closconv-sig-x sig ex) name)))
 (def compile-front (-> Str Str FR)

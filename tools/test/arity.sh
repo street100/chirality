@@ -545,8 +545,8 @@ judg_arms() {  # judg_arms FILE -> the number of Judg constructor heads
     }' "$1"
 }
 narm="$(judg_arms "$DIAG")"
-if [ "$narm" = "41" ]; then ok "Judg has exactly 41 arms (38 before E182, two retired; E171 and E204 added one each; E39 added three)"
-else bad "Judg has $narm arms, wanted 41"; fi
+if [ "$narm" = "43" ]; then ok "Judg has exactly 43 arms (38 before E182, two retired; E171 and E204 added one each; E39 added three; E258 added jg-seal-type and jg-seal-unit)"
+else bad "Judg has $narm arms, wanted 43"; fi
 
 # (b) r-arity is CONSTRUCTED at exactly two sites -- the two live comparisons the
 # element repointed, and no invented third one.
@@ -568,8 +568,8 @@ if mutlib "M7 put-the-arm-back" lib/typing/diag.chiral \
    && mutlib_also "M7 put-the-arm-back" lib/typing/kernel.chiral \
      "s|${AR}(subj-data dn) (llen Term (decl-params decl)) (llen Term args))|(r-judged (subj-data dn) (${JG_TP}))|"; then
   m7r="$(retired "$MUTLIB" | wc -l)"; m7a="$(judg_arms "$MUTLIB/typing/diag.chiral")"; m7s="$(sites "$MUTLIB" | wc -l)"
-  if [ "$m7r" -gt 0 ] && [ "$m7a" = "42" ] && [ "$m7s" -eq 1 ]; then
-    ok "M7 put-the-arm-back -- both scans move: $m7r surviving reference(s), Judg 42 (41 plus the arm put back), r-arity at 1 site"
+  if [ "$m7r" -gt 0 ] && [ "$m7a" = "44" ] && [ "$m7s" -eq 1 ]; then
+    ok "M7 put-the-arm-back -- both scans move: $m7r surviving reference(s), Judg 44 (43 with E258's jg-seal-type and jg-seal-unit, plus the arm put back), r-arity at 1 site"
   else
     bad "M7 put-the-arm-back -- the scans did not move: $m7r reference(s), Judg $m7a, r-arity at $m7s site(s)"
   fi

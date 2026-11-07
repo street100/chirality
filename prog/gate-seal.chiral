@@ -1,0 +1,338 @@
+; gate-seal.chiral -- E258's native judge, suite phase 60
+; (docs/elements/specs/E258-sandboxed-seal-SPEC.md §3 step 1, §4). A raw entry
+; module (records/author-calls.md:698), its entry `gate-seal-main`, built by
+; tools/test/judge.sh's `judge_build` with the promoted binary and run last by
+; tools/test/seal.sh, which hands it its inputs on stdin as lines:
+;
+;   cc <path>            the compiler under test
+;   tmp <dir>            where every compile's ELF is written
+;   fx <name> <blob>     a root under tools/test/samples/e258/, resolved once
+;                        under lib:prog. The roots import prelude/ and
+;                        memory/seal alone, which no mutant edits, so one blob
+;                        serves every compiler
+;   probe <label> <blob> prog/e258-seal-probe.prog resolved over lib/ (`base`)
+;                        or over mutant <label>'s scratch lib/: it imports
+;                        the front end a mutant edits
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                        prog/compiler.prog over a scratch lib/ with one edit,
+;                        the file it edited, and the edited copy
+;
+; Each compile is a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <out>`: a gj-run child inherits the judge's stdin, already read
+; to EOF, so the shell opens the blob, and the exit and stderr read are the
+; compiler's (prog/gate-closure-dispatch.chiral's form). An ELF that was
+; emitted runs through gj-run; its exit and stdout are the observation. Every
+; deadline is here.
+;
+; The rows, each on the meaning of its program (SPEC §4):
+;   R1-R8  the kernel refuses a block whose result, row or field names its own
+;          region, over the real `seal`
+;   D1-D3  the load check refuses `seal` declared at another type, jg-seal-type
+;   U      the load check refuses a `Unit` with a field, jg-seal-unit
+;   V, N   a block held in a variable and an unsaturated seal are refused at
+;          lowering by the existing skip chain
+;   K1-K7  the controls compile and run to their values; K5b and K6b are the
+;          kernel's refusals beside K5a and K6a
+;   P      the probe: front-load's signature holds one `$clo` lambda site, the
+;          ordinary closure, and none for the literal block
+;   M0     the five mutant labels are each handed in once, in order
+;   MS1-MS5 each mutant compiler differs from `cc`, runs every row, the probe
+;          resolved over its lib/, its source asserted to differ from the base,
+;          its whole red set pinned. A mutant whose red set is empty fails, and
+;          one whose set misses its pin prints each red row's observation
+;          beneath it, so a red a host fault caused shows its reason (PRB-126).
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gsl-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gsl-get key r)))))))
+
+(def gsl-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gsl-all key r)))
+          (false (gsl-all key r)))))))
+
+(def gsl-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(declare gsl-nth (-> I64 (List Str) Str))
+(def gsl-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gsl-nth (- i 1) r)))))))
+
+(def gsl-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one run --------------------------------------------------
+(def gsl-cdl Deadline (dl-ms 120000))
+(def gsl-rdl Deadline (dl-ms 20000))
+
+(def gsl-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+      (cons cc (cons blob (cons out nil)))))) gsl-cdl gr-none)))
+
+; a run's observation: `exit N`, then ` stdout <text>` when it wrote any
+(def gsl-ran (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err)
+        (let (o (gj-obs-text out))
+          (case (=i (str-len o) 0)
+            (true (obs-show x))
+            (false (gsl-c3 (obs-show x) " stdout " o)))))
+      (_ (gj-run-show r)))))
+
+(def gsl-elf (-> Str Str Str Str) (lam (tmp label fx) (gsl-c3 tmp "/" (gsl-c3 label "." fx))))
+
+; the observation of one root: its run, `refused: <stderr>`, or why neither
+(def gsl-observe (=> Str (List Str) Str Str Str Str)
+  (lam (cc ls tmp label fx)
+    (let (out (gsl-elf tmp label fx))
+      (let (blob (gsl-get (str-cat "fx " fx) ls))
+        (case (=i (str-len blob) 0)
+          (true (str-cat "no fx line for " fx))
+          (false
+            (let (r (gsl-compile cc blob out))
+              (case r
+                ((gj-ran x o e)
+                  (case (str-eq (obs-show x) "exit 0")
+                    (true (gsl-ran (gj-run out gsl-rdl gr-none)))
+                    (false (str-cat "refused: " (gj-obs-text e)))))
+                (_ (str-cat "compile " (gj-run-show r)))))))))))
+
+; the probe under `label`: its own blob compiled by `cc`, then run with the
+; root `fx`'s blob on stdin; the observation is its stdout
+(def gsl-probe (=> Str (List Str) Str Str Str Str)
+  (lam (cc ls tmp label fx)
+    (let (pb (gsl-get (str-cat "probe " label) ls))
+      (let (fb (gsl-get (str-cat "fx " fx) ls))
+        (let (pe (gsl-c3 tmp "/" (str-cat label ".probe")))
+          (case (or (=i (str-len pb) 0) (=i (str-len fb) 0))
+            (true (str-cat "no probe or fixture line for " label))
+            (false
+              (let (r (gsl-compile cc pb pe))
+                (case r
+                  ((gj-ran x o e)
+                    (case (str-eq (obs-show x) "exit 0")
+                      (false (str-cat "the probe did not build: " (gj-obs-text e)))
+                      (true
+                        (let (p (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" <\"$1\"" (cons pe (cons fb nil))))) gsl-rdl gr-none))
+                          (case p
+                            ((gj-ran x2 o2 e2) (gj-obs-text o2))
+                            (_ (str-cat "the probe " (gj-run-show p))))))))
+                  (_ (str-cat "the probe's compile " (gj-run-show r))))))))))))
+
+; ---- the rows --------------------------------------------------------------
+; kind 0: the observation is `want`; 1: a refusal holding `want`; 2: the
+; probe's stdout is `want`
+(data GslChk () (gsl-chk (id Str) (fx Str) (kind I64) (want Str) (title Str)))
+
+(def gsl-exceeds Str "effectful application outside the ambient row")
+(def gsl-pure Str "effectful application at a pure seat (use => not ->)")
+(def gsl-type Str "seal must be declared at its fixed type, (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit A)) A): seal")
+(def gsl-unit Str "seal's Unit must be one constructor unit with no field: seal")
+
+(def gsl-chks (List GslChk)
+  (cons (gsl-chk "R1" "r1_result_names_s" 1 "unknown name s" "(seal (H s) (row) ...): the result names the block's own region, unknown name s")
+  (cons (gsl-chk "R2" "r2_tick_at_empty" 1 gsl-exceeds "a block at (row) calling tick is refused, jg-row-exceeds")
+  (cons (gsl-chk "R3" "r3_bare_closure" 1 "load: type mismatch" "a closure over the handle annotated bare, returned through A := (=> I64 I64), is refused at the block's result")
+  (cons (gsl-chk "R4" "r4_st_closure" 1 "load: type mismatch" "the same closure annotated (=> (row (st s)) I64 I64) is refused at the block's result")
+  (cons (gsl-chk "R5" "r5_bare_no_s" 1 "load: type mismatch" "a closure annotated bare that reads no s is refused at the block's result (E39 C10)")
+  (cons (gsl-chk "R6" "r6_mk" 1 "load: type mismatch" "mk's closure returned through the seal is refused at the block's result (E39 C8)")
+  (cons (gsl-chk "R7" "r7_row_names_s" 1 "unknown name s" "(seal I64 (row (st s)) ...): the call's row names s outside its scope, unknown name s")
+  (cons (gsl-chk "R8" "r8_nested_field" 1 gsl-exceeds "an inner block storing a closure over its own handle into the outer block's field is refused: the field's row holds st s1 and no st s2")
+  (cons (gsl-chk "D1" "d1_own_row" 1 gsl-type "seal declared with its own row (row) in place of (row e) is refused at load, jg-seal-type")
+  (cons (gsl-chk "D2" "d2_pure_arrow" 1 gsl-type "seal declared with a -> arrow is refused at load, jg-seal-type")
+  (cons (gsl-chk "D3" "d3_type_binder" 1 gsl-type "seal's block binder at (type 0) in place of Region is refused at load, jg-seal-type")
+  (cons (gsl-chk "U" "u_unit_field" 1 gsl-unit "seal over a Unit whose unit holds a field is refused at load, jg-seal-unit")
+  (cons (gsl-chk "V" "v_variable_block" 1 "compile-main: extern does not lower: lambda stays upper" "a block passed in a variable is no redex and is refused at lowering")
+  (cons (gsl-chk "N" "n_unsaturated" 1 "compile-main: extern does not lower: prim stays upper" "an unsaturated seal is no redex and is refused at lowering")
+  (cons (gsl-chk "K1" "k1_pure_caller" 0 "exit 7" "a -> def calling seal at (row) over a handle runs to 7")
+  (cons (gsl-chk "K2" "k2_closure_leaves" 0 "exit 42" "an unannotated closure that reads no s leaves the block and runs to 42 (E39 C9)")
+  (cons (gsl-chk "K3" "k3_outer_binders" 0 "exit 33" "a block reading a parameter, a let binder and a case binder bound outside it runs to 33")
+  (cons (gsl-chk "K4" "k4_linear" 0 "exit 5" "a linear value bound outside the block and consumed once inside it runs to 5 (Q1)")
+  (cons (gsl-chk "K5a" "k5_top_eff" 0 "exit 5" "(row top) with a block calling tick in a => def runs to 5")
+  (cons (gsl-chk "K5b" "k5_top_pure_refused" 1 gsl-pure "the same in a -> def is refused, jg-pure-crossing")
+  (cons (gsl-chk "K6a" "k6_nested" 0 "exit 6" "an inner seal at (row (st s1)) reading the outer block's handle runs to 6")
+  (cons (gsl-chk "K6b" "k6_nested_top_refused" 1 gsl-exceeds "the same inner seal at (row top) is refused, jg-row-exceeds")
+  (cons (gsl-chk "K7" "k7_unit" 0 "exit 9" "the block's u is placed as (unit): a case on it runs to 9")
+  (cons (gsl-chk "P" "p_probe" 2 "==E258== $k 1\n" "the probe: one $clo lambda site, the ordinary closure; the literal block is no member")
+        (the (List GslChk) nil))))))))))))))))))))))))))
+
+; one row's observation under `cc` and `label`
+(def gsl-row-obs (=> Str (List Str) Str Str GslChk Str)
+  (lam (cc ls tmp label k)
+    (case k ((gsl-chk i f n w t)
+      (case (=i n 2)
+        (true (gsl-probe cc ls tmp label f))
+        (false (gsl-observe cc ls tmp label f)))))))
+
+; why a row is red under its observation, "" when it passed
+(def gsl-why (-> GslChk Str Str)
+  (lam (k o)
+    (case k ((gsl-chk i f n w t)
+      (case (=i n 1)
+        (true (case (str-starts-with "refused: " o)
+                (false (str-cat "not refused, " o))
+                (true (case (str-contains o w) (true "") (false (gsl-c3 "no \"" w (gsl-c3 "\" in \"" o "\"")))))))
+        (false (case (str-eq o w) (true "") (false (gsl-c3 "got \"" o (gsl-c3 "\", want \"" w "\""))))))))))
+
+; every row observed once under one compiler
+(declare gsl-obs-all (=> Str (List Str) Str Str (List GslChk) (List (Pair Str Str))))
+(def gsl-obs-all
+  (lam (cc ls tmp label ks)
+    (case ks
+      (nil (the (List (Pair Str Str)) nil))
+      ((cons k r) (case k ((gsl-chk i f n w t)
+        (cons (pair i (gsl-row-obs cc ls tmp label k)) (gsl-obs-all cc ls tmp label r))))))))
+
+(declare gsl-lookup (-> (List (Pair Str Str)) Str Str))
+(def gsl-lookup
+  (lam (os n)
+    (case os
+      (nil (str-cat "not observed: " n))
+      ((cons p r) (case p ((pair k v) (case (str-eq k n) (true v) (false (gsl-lookup r n)))))))))
+
+(def gsl-clip (-> Str Str)
+  (lam (o) (case (<i 300 (str-len o)) (true (str-cat (str-sub o 0 300) "...")) (false o))))
+
+(def gsl-red (-> Str Str (Pair Str Str))
+  (lam (id why)
+    (case (=i (str-len why) 0)
+      (true (pair "" ""))
+      (false (pair (str-cat id " ") (gsl-c3 "          " id (gsl-c3 ": " (gsl-clip why) "\n")))))))
+
+(def gsl-pcat (-> (Pair Str Str) (Pair Str Str) (Pair Str Str))
+  (lam (a b) (case a ((pair i d) (case b ((pair j e) (pair (str-cat i j) (str-cat d e))))))))
+
+(declare gsl-reds (-> (List GslChk) (List (Pair Str Str)) (Pair Str Str)))
+(def gsl-reds
+  (lam (ks os)
+    (case ks
+      (nil (pair "" ""))
+      ((cons k r) (case k ((gsl-chk i f n w t)
+        (gsl-pcat (gsl-red i (gsl-why k (gsl-lookup os i))) (gsl-reds r os))))))))
+
+(declare gsl-print (=> GjCount (List GslChk) (List (Pair Str Str)) GjCount))
+(def gsl-print
+  (lam (c ks os)
+    (case ks
+      (nil c)
+      ((cons k r) (case k ((gsl-chk i f n w t)
+        (let (lab (gsl-c3 i " " t))
+          (let (why (gsl-why k (gsl-lookup os i)))
+            (let (c2 (case (=i (str-len why) 0) (true (gj-ok c lab)) (false (gj-fail c lab why))))
+              (gsl-print c2 r os))))))))))
+
+; ---- the mutants -------------------------------------------------------------
+; each pinned on its whole red set, measured 2026-11-06 on the candidate of
+; E258 step 1. SPEC §4's "predicted red set" column is the prediction. MS3 and
+; MS5 equal it; each difference has its cause beside it:
+;   MS1  drops P. Without the pass the block is no `$clo` site either: a
+;        lambda over a Region binder stays upper and closconv makes no site of
+;        it, so the probe reads `$k 1` with the pass and without it. The block
+;        fails at lowering instead, which K1 to K7 read.
+;   MS2  drops K1 and K5a. Each def binds one name outside the block, and the
+;        unshifted index reads past the def's frame onto that name's value, so
+;        each runs to its value. Lowering does not refuse an index out of
+;        range (compile-front's nc-var). K3 reads 30, K4 a signal 11, and K6a
+;        is refused at lowering.
+;   MS4  U does not compile: it loads, and `(unit)` placed against a `unit`
+;        with one field is refused at lowering as a partial application.
+(def gsl-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MS1") "K1 K2 K3 K4 K5a K6a K7 ")
+          ((str-eq label "MS2") "K3 K4 K6a ")
+          ((str-eq label "MS3") "D1 D2 D3 ")
+          ((str-eq label "MS4") "U ")
+          ((str-eq label "MS5") "K7 ")
+          (else "?"))))
+
+(def gsl-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MS1") "the match: sle-redex's (str-eq n \"seal\") answers false")
+          ((str-eq label "MS2") "the index step: sle-var leaves an index above d + 1 unshifted")
+          ((str-eq label "MS3") "the type comparison: load-extern-seal's conv test answers true")
+          ((str-eq label "MS4") "the Unit read: seal-unit-ok? answers true")
+          ((str-eq label "MS5") "the two replacements swapped: u gets the type Unit, s the value (unit)")
+          (else "an unknown mutant"))))
+
+(def gsl-mut-row (=> GjCount Str (List Str) Str Str GjCount)
+  (lam (c cc ls tmp line)
+    (let (w (str-split " " line))
+      (let (label (gsl-nth 0 w))
+        (let (lab (gsl-c3 label " " (gsl-what label)))
+          (let (base (gsl-read (gsl-nth 2 w)))
+            (let (mut (gsl-read (gsl-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (let (mcc (gsl-read (gsl-nth 1 w)))
+                    (case (or (=i (blen mcc) 0) (str-eq (bytes->str mcc) (bytes->str (gsl-read cc))))
+                      (true (gj-fail c lab "no mutant compiler was built, or it equals the compiler under test; it measures nothing"))
+                      (false
+                        (case (gsl-reds gsl-chks (gsl-obs-all (gsl-nth 1 w) ls tmp label gsl-chks)) ((pair reds why)
+                          (case (=i (str-len reds) 0)
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gsl-pinned label))
+                                (true (gj-ok c (gsl-c3 lab ": RUN, killed, red set [" (str-cat reds "]"))))
+                                (false (let (c2 (gj-fail c lab (gsl-c3 "red set [" reds (gsl-c3 "], pinned [" (gsl-pinned label) "]"))))
+                                         (do (put why) c2))))))))))))))))))))
+
+(declare gsl-muts (=> GjCount Str (List Str) Str (List Str) GjCount))
+(def gsl-muts
+  (lam (c cc ls tmp ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gsl-muts (gsl-mut-row c cc ls tmp m) cc ls tmp r)))))
+
+(def gsl-mut-names Str "MS1 MS2 MS3 MS4 MS5 ")
+
+(declare gsl-labels (-> (List Str) Str))
+(def gsl-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (gsl-c3 (gsl-nth 0 (str-split " " m)) " " (gsl-labels r))))))
+
+; ---- entry -----------------------------------------------------------------
+
+(def gate-seal-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gsl-get "cc" ls))
+        (let (tmp (gsl-get "tmp" ls))
+          (case (or (=i (str-len cc) 0) (=i (str-len tmp) 0))
+            (true (gj-tally "seal" (gj-fail gj-zero "inputs" "no cc or no tmp line was handed in")))
+            (false
+              (let (os (gsl-obs-all cc ls tmp "base" gsl-chks))
+                (let (c1 (gsl-print gj-zero gsl-chks os))
+                  (let (ms (gsl-all "mut" ls))
+                    (let (c2 (let (got (gsl-labels ms)) (let (lab "M0 the five mutants are each handed in once, in order")
+                               (case (str-eq got gsl-mut-names)
+                                 (true (gj-ok c1 lab))
+                                 (false (gj-fail c1 lab (gsl-c3 "got [" got (gsl-c3 "], want [" gsl-mut-names "]"))))))))
+                      (gj-tally "seal" (gsl-muts c2 cc ls tmp ms)))))))))))))

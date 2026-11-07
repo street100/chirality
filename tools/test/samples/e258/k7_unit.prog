@@ -1,0 +1,9 @@
+; k7_unit.prog -- E258 Phase 60, row K7: the block's u is placed as (unit); a case on it runs to 9
+; (docs/elements/specs/E258-sandboxed-seal-SPEC.md §4). tools/test/seal.sh hands it
+; to prog/gate-seal.chiral.
+(import "prelude/prelude")
+(import "memory/seal")
+(data H ((s Region)) (h (v I64)))
+(def h-new (=> (row (st s)) (0 s Region) I64 (H s)) (lam (s v) (h v)))
+(def h-get (=> (row (st s)) (0 s Region) (H s) I64) (lam (s x) (case x ((h v) v))))
+(def compile-main (=> I64 I64) (lam (n) (case (seal Unit (row) (lam (s u) u)) ((unit) 9))))

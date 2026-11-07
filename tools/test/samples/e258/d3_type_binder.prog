@@ -1,0 +1,7 @@
+; d3_type_binder.prog -- E258 Phase 60, row D3: the block's binder at (type 0), (st s) dropped with the kind, is refused at load
+; (docs/elements/specs/E258-sandboxed-seal-SPEC.md §4). tools/test/seal.sh hands it
+; to prog/gate-seal.chiral.
+(import "prelude/prelude")
+(extern seal (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=> (row e) (0 s (type 0)) Unit A)) A))
+(def d3 (-> I64 I64) (lam (n) (seal I64 (row) (lam (s u) n))))
+(def compile-main (=> I64 I64) (lam (n) (d3 3)))

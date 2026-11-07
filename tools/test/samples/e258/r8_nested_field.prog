@@ -1,0 +1,11 @@
+; r8_nested_field.prog -- E258 Phase 60, row R8: an inner block stores a closure over its own handle into the outer block's field
+; (docs/elements/specs/E258-sandboxed-seal-SPEC.md §4). tools/test/seal.sh hands it
+; to prog/gate-seal.chiral.
+(import "prelude/prelude")
+(import "memory/seal")
+(data H ((s Region)) (h (v I64)))
+(def h-new (=> (row (st s)) (0 s Region) I64 (H s)) (lam (s v) (h v)))
+(def h-get (=> (row (st s)) (0 s Region) (H s) I64) (lam (s x) (case x ((h v) v))))
+(data H2 ((s Region)) (h2 (f (=> I64 I64))))
+(def r8 (=> I64 I64) (lam (n) (seal I64 (row) (lam (s1 u1) (seal I64 (row (st s1)) (lam (s2 u2) (let (x (h-new s2 n)) (case (the (H2 s1) (h2 (lam (y) (+ y (h-get s2 x))))) ((h2 g) 0)))))))))
+(def compile-main (=> I64 I64) (lam (n) 0))
