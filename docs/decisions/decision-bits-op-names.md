@@ -135,7 +135,7 @@ concision goes to regularity (`docs/definitions/design-principles.md:111-112`).
   `base-senv`, R3, R13, L1, A4, MD1 and MD2 rewritten or gone (audit `:557-561`),
   plus the rename with its order across the binary and the load refusal with its
   red row. Step 3's re-audit follows.
-- `emitted-speed/X8` owes `rotli` and `rotri` for its `I64` rotates, by its own revisit.
+- `emitted-speed/X8` owes `rotli` and `rotri` for its `I64` rotates, by its own revisit. ⚑ *2026-11-07: discharged with no subject; X8 closed and `I64` keeps no rotate, [[decision-rotate-surface]].*
 - The suffix's exact spelling is the session's, derived from `:64-66`, and sits
   under the author's veto with the rest of this note. One reading it invites:
   `mulhi` and `mulhu` sit beside `Bits`' `ltu` and `lts`, so `shri` and `sari`
