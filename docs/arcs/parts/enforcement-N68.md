@@ -121,6 +121,26 @@ written in Python over `os.scandir`.
     child with pid 2. Under `unshare -T --monotonic=-3600`, `CLOCK_MONOTONIC`
     read `1013407186290` where the root time namespace read `4613387396720`.
 
+**Revisit probes, 2026-11-06, a measurement, not a pin.** In
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/n68-rev/probe/`,
+one cgroup `n68rev-1`, removed with both mounts undone, the final listing empty.
+The SPEC's probes P1 and P2 (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:102-127`)
+are the others this design now leans on.
+
+11. **The pidfd inode against a reused pid** (`reuse2.py`, `reuse2.out`). In a
+    fresh `unshare -pfm` namespace a blocked child at pid 401 read pidfd inode
+    448108, the same from a second `pidfd_open` and from a third taken after it
+    exited unreaped; after the reap `pidfd_open` is ESRCH. After 11,987 forks the
+    pid 401 came back with inode 460567. The counter moved 12,459 over those
+    11,988 allocations, so processes outside the namespace drew from the same
+    counter meanwhile.
+12. **Fd-relative removal against a mount** (`unlinkat.py`, `unlinkat.out`).
+    `unlinkat(R fd, "m", AT_REMOVEDIR)` with a tmpfs on `m` is EBUSY and the
+    tmpfs keeps its directory. With an fd on `k` taken first and a tmpfs then
+    mounted on `k` holding its own `x`, `unlinkat(k fd, "x")` removed the
+    cgroup's `k/x` and left the tmpfs's; `rmdir` of the path `R/k/x` removed the
+    tmpfs's.
+
 **Prior art, fetched 2026-11-06 into the scratch `src/` beside the probe and
 read there. These are not pinned in `.planning/sources/`, since this run writes
 one file; pinning them is owed (§6).**
@@ -142,10 +162,12 @@ Subtracting §2 leaves four things, and all four are small.
    and its result is thrown away twice (`:1982`, `:2015`). Missing: a
    leaf-first removal by the surviving runner after `populated 0`, its
    `getdents64` crossing and manifest row, an `openat2` crossing that keeps it
-   on its own mount, a bound on its passes, and a checked result.
+   on its own mount, an `unlinkat` crossing that removes a leaf relative to
+   the directory `openat2` checked, a bound on its passes, and a checked
+   result.
 2. **The name collides on pid reuse.** `pid` is unique among live processes
-   only; the stale directory belongs to a dead one. Missing: a name no later
-   run of this pid namespace can meet.
+   only; the stale directory belongs to a dead one. Missing: a name no other
+   run of this boot can meet.
 3. **A host refusal has no verdict of its own.** It reaches a judge as
    `gj-spawn-err`, is flattened to text, and joins a red set
    (`gate-closure-dispatch.chiral:306-334`). The floor has a third mutant state
@@ -161,8 +183,11 @@ Subtracting §2 leaves four things, and all four are small.
 
 The runner's own death is outside this delta (§5, row 6).
 
-**Verdict:** a real delta, about 170 TAL lines, two manifest rows, about 100
-chirality lines and about 30 shell lines, plus its gate.
+**Verdict:** a real delta, about 280 TAL lines, six manifest rows, about 110
+chirality lines and about 40 shell lines, plus its gate (the SPEC's §3 sizes,
+`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:215`, `:285`).
+⚑ *Read about 170 TAL lines, two manifest rows, 100 chirality and 30 shell
+lines until 2026-11-06; the SPEC's six crossings and its sizing replace them.*
 
 ## 4. The shapes
 
@@ -172,11 +197,28 @@ Each of the three parts has its own fork.
 
 #### 1A: the nearest surviving ancestor runner, leaf first, after `populated 0`
 - **Form:** at the end path and at the refusal path, `rmdir` the run's
-  directory. On EBUSY, walk: open the directory, `getdents64`, take the first
-  `DT_DIR` that is not `.` or `..`, descend until a directory has none, `rmdir`
-  that leaf, restart from the run's directory. Stop at success; stop with the
-  errno on any other failure, or on EBUSY at a directory with no child
-  directory (a live member, probe 5). ENOENT counts as removed (CGRUTILS:236).
+  directory. On EBUSY, walk: open the runner's own cgroup directory by path and
+  the run directory by `openat2` relative to its fd, `getdents64`, take the
+  first `DT_DIR` that is not `.` or `..`, descend until a directory has none,
+  remove that leaf with `unlinkat(parent fd, name, AT_REMOVEDIR)` 263, restart
+  from the run's directory. Stop at success; stop with the errno on any other
+  failure, or on EBUSY at a directory with no child directory (a live member,
+  probe 5). A removal answering 0, ENOENT or ENODEV counts as removed, since a
+  directory another remover is taking down answers any of the three
+  (CGRUTILS:236; KFSDIR612109:1261-1262, LXCG612109:6102-6104, FD-148 §1).
+  Three parts of that form are forced by the code
+  (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:71-73`).
+  The run directory cannot be opened by its absolute path under
+  `RESOLVE_NO_XDEV`, which refuses EXDEV at `/sys/fs/cgroup`'s own mount (SPEC
+  probe P2). A leaf removed by path re-resolves every component, so a mount
+  placed on an inner directory after `openat2` checked it is crossed and the
+  other filesystem's directory is removed; relative to the checked fd the
+  cgroup's own leaf is removed and the mount's is left (probe 12), the form
+  systemd's trim uses (SDCGSETUP:70). The `..` test is load-bearing:
+  `openat2(fd, "..", RESOLVE_NO_XDEV)` succeeds (SPEC probe P2), so a scan that
+  took it would walk out of the subtree on the same mount.
+  ⚑ *Read "open the directory" and "`rmdir` that leaf", with ENOENT alone as
+  removed, until 2026-11-06.*
   The walk runs only after `populated 0`, so no process is alive anywhere in
   the subtree (LXCGROUPS7:672) and nothing in it can add to it. Restarting from
   the top keeps the walk a loop of tail calls with no stack, the form
@@ -196,12 +238,14 @@ Each of the three parts has its own fork.
   contained process left inside the subtree and removes empty directories of
   another filesystem, or of another cgroup through a bind mount (probes 7, 8;
   openat2(2) above). A `fstat` device check does not catch the bind mount
-  (probe 8). systemd's own access walk stays on one mount the same way
-  (SDCGSETUP:309). With all three, the walk ends in at most
+  (probe 8). Guard (c) is this tree's own: neither runc's removal walk
+  (CGRUTILS:279) nor systemd's trim (SDCGSETUP:90) tests for a mount, and
+  systemd's access walk, which stays on one mount (SDCGSETUP:309), is a
+  different walk (FD-148 §4, §5). With all three, the walk ends in at most
   `nr_descendants + 1` passes and touches only directories on the run
   directory's own mount below it.
-- **Costs:** two manifest rows, 217 and 437, and their crossings; about 130 TAL
-  lines for the dirent scan, the two reads and the loop. One extra `rmdir` per
+- **Costs:** three manifest rows, 217, 437 and 263, and their crossings; the
+  dirent scan, the two reads and the loop, in the walk's own cell. One extra `rmdir` per
   run on the common path is none: the walk runs only on EBUSY.
 - **Forbids:** nothing wanted. It removes whatever a contained process made
   under the run's own directory on the run's own mount, which is this run's by
@@ -227,30 +271,50 @@ Each of the three parts has its own fork.
 - **Forbids:** nothing, and it still refuses at the bound, so a host with
   enough stale names still reads that refusal.
 
-#### 2B: a name a later run cannot meet: `chirality-run-<pid>-<ns>`
-- **Form:** the parent reads `CLOCK_MONOTONIC` in nanoseconds after `fork` and
-  before `mkdirat`. A pid is reused only after its holder is reaped, and the
-  earlier run read its clock before that reap, so the later run's reading is
-  later by at least a reap and a fork. On a clock finer than that interval
-  (1 ns here, probe 6) two directories of one pid namespace and one time
-  namespace cannot share a name. The argument does not cross either boundary:
-  two runners in different pid namespaces share the cgroup tree and fork the
-  same pid at once (probe 10), and a time namespace moves `CLOCK_MONOTONIC`
-  back by its offset (probe 10). There a meeting needs the same pid and the
-  same nanosecond, and it is refused: `mkdirat` answers EEXIST, `made` is 0, so
-  the directory is neither shared nor swept, and the run reads host. EEXIST
-  stays a refusal, now meaning a foreign directory, a coarse clock, or a
-  runner in another pid or time namespace, all host faults (part 3).
-  systemd-run's `run-p<pid>-i<id>` has the same aim by another means: its id
-  is the kernel's boot-unique pidfd id, which needs no ordering and crosses
-  namespaces (SDRUN:1594).
-- **Costs:** one `clock_gettime` per run, already registered; about 15 TAL
-  lines in `nb-rb-cg`. `E241`'s R8 can no longer derive the path from the pid
-  alone; it reads its own cgroup's `cgroup.stat` `nr_descendants` instead, which
-  needs no name and no listing.
+#### 2B: a name no other run of this boot can meet: `chirality-run-p<pid>-i<ino>`
+- **Form:** after `fork` and before `mkdirat`, while the child blocks on the go
+  pipe and is unreaped (`sys.chiral:1770-1785`), the parent takes
+  `pidfd_open(pid)`, checks `fstatfs(pidfd).f_type` against pidfs's
+  `0x50494446`, reads `st_ino` by `fstat`, and closes the pidfd. `<ino>` is that
+  inode. The kernel numbers every `struct pid` from one counter, LXPIDC612109:71
+  "static u64 pidfs_ino = RESERVED_PIDS;", incremented once per allocation at
+  any namespace depth, LXPIDC612109:280 "pid->ino = ++pidfs_ino;", and on
+  64-bit the pidfd's inode is that number (LXPIDFS612109:270, :363; FD-148 §6).
+  A reused pid is a new `struct pid` and reads a new inode (probe 11). Children
+  in two pid namespaces with pid 2, and one under a time namespace, read three
+  distinct inodes (SPEC probe P1). cgroupfs does not outlive the boot that
+  numbered them, so two directories of any runners of this boot cannot share a
+  name, across pid and time namespaces included. EEXIST stays a refusal,
+  `made` 0, the directory neither shared nor swept, and now means only a
+  directory no runner of this boot names, a host fault (part 3). The pid stays
+  in the name for a reader, as systemd-run keeps it (SDRUN:1594, :1615).
+- **Precondition, refused when absent.** Before pidfs a pidfd is an anonymous
+  inode and every pidfd shares one `st_ino` (LXPIDFDOPEN:120), and on 32-bit
+  pidfs numbers by an IDA that frees and reuses (LXPIDFS612109:242, :265). The
+  emitted target is x86-64 alone (`lib/lowering/tal/target-linux.manifest:1`),
+  so the `f_type` check is the whole test: on a mismatch, or on a failed
+  `pidfd_open`, `fstatfs` or `fstat` (a seccomp profile that refuses
+  `pidfd_open` included), `nb-rb-cg` refuses as `se-nocgroup` with `made` 0
+  and the run reads host. On such a host every run reads host,
+  deterministically. There is no fallback name. A fallback to the pid alone
+  would meet PRB-126 again. A fallback to the clock reading this row read until
+  now would hold within one pid and one time namespace. It would be a second
+  naming path with gate rows of its own, for kernels the tree does not run on:
+  the one it runs on has pidfs (SPEC probe P1).
+- **Costs:** three crossings, `pidfd_open` 434, `fstat` 5 and `fstatfs` 138
+  (LXSYSTBL64:361, :17, :150), about 30 TAL lines in `nb-rb-cg`; its ok result
+  gains the parent path and the leaf name the walk opens by (1A). `E241`'s R8
+  can no longer derive the path from the pid alone; it reads its own cgroup's
+  `cgroup.stat` `nr_descendants` instead, which needs no name and no listing.
 - **Forbids:** finding a run's directory from its pid. Nothing in the tree
   does that today (`grep -rn 'chirality-run'` over `prog`, `tools`, `lib` finds
-  only `sys.chiral`).
+  only `sys.chiral`). A run on a kernel without pidfs, or under a profile that
+  refuses `pidfd_open`.
+- ⚑ *Read `chirality-run-<pid>-<ns>` until 2026-11-06: one `CLOCK_MONOTONIC`
+  reading, unique within one pid and one time namespace from two premises no
+  source pinned (FD-148 §7), with a meeting across them refused as host. The
+  SPEC chose the pidfd inode (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:86-118`)
+  and probe 11 tested it against a reused pid.*
 
 #### 2C: a per-run or per-session parent directory
 - **Form:** the suite, or each top-level runner, makes one directory and every
@@ -284,7 +348,9 @@ Each of the three parts has its own fork.
   an entry of its own beside `gj-run-argv`, and never over a program under
   test, whose exit code and output stay its own observation; otherwise any
   program a judge runs could end its phase as HOST. `run_phase` reads HOST on
-  the code and the line together, adds no tally, and the suite's last line
+  the code and the line together, adds no tally, and so does Phase 2's inline
+  block, whose test-runner reaches `run-src` (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:81`);
+  the suite's last line
   reads `gate NOT RUN for a host reason` and exits non-zero. The matrix's
   `mutant_red` reads it the same way and reports the cell void, neither `RED`
   nor `green` (`tools/test/mutant.sh:167-172`). Automake's exit 99 is the
@@ -319,10 +385,10 @@ Each of the three parts has its own fork.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | who removes a killed runner's subtree | RESOLVED: 1A | the kernel blocks a parent on an online child and lets it go once the child is removed (LXCGROUPC:6341, :6339); `cgroup.kill` and `populated` both cover descendants (LXCGROUPC:4314, LXCGROUPS7:672); runc and systemd remove leaf first (CGRUTILS:252-253, SDCGSETUP:68-70); probes 1, 3, 4, 5; the three guards from probes 7, 8, 9 and openat2(2) |
-| 2 | adding `getdents64` 217 and `openat2` 437 to the manifest | RESOLVED | `E241` widened the set by four rows with the widening named in the commit (`E241` SPEC `:139-142`); who may widen in general stays `syscall-custody/SC4`'s (`docs/arcs/syscall-custody-arc.md:179`) |
-| 3 | a bounded next name or a name that cannot collide | RESOLVED: 2B | a name no later run can meet beats a loop with a bound that can still be reached, under PRINCIPLES §4 (`PRINCIPLES.md:124-133`); systemd-run's pid plus a unique id (SDRUN:1594) |
+| 2 | adding `getdents64` 217, `openat2` 437, `unlinkat` 263, `pidfd_open` 434, `fstat` 5 and `fstatfs` 138 to the manifest, 44 rows to 50 | RESOLVED | ⚑ *Read 217 and 437 alone until 2026-11-06; 263 is 1A's fd-relative removal and 434, 5 and 138 are 2B's name (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:129-132`).* `E241` widened the set by four rows with the widening named in the commit (`E241` SPEC `:139-142`); who may widen in general stays `syscall-custody/SC4`'s (`docs/arcs/syscall-custody-arc.md:179`) |
+| 3 | a bounded next name or a name that cannot collide | RESOLVED: 2B, by the pidfd inode | a name no later run can meet beats a loop with a bound that can still be reached, under PRINCIPLES §4 (`PRINCIPLES.md:124-133`); of two such names, the one no run of this boot can meet beats the one no run of one pid and time namespace can meet: one kernel counter (LXPIDC612109:71, :280), the pidfd's inode on 64-bit (LXPIDFS612109:270, :363), SPEC probe P1, probe 11; systemd-run names by its pid plus that id (SDRUN:1594, :1615) |
 | 4 | where the host verdict is given, and whether the suite gets a third end | RESOLVED: 3B | the ruling at `records/author-calls.md:731` reads a host without the hierarchy as a refusal and never a pass; HOST is that refusal, never green, exit non-zero; the shared site keeps every judge from flattening it (§4 3A's failure); TAP14:615-616, AUTOMAKE:9735, :9777 |
-| 5 | a removal that fails after the child ran | RESOLVED: a mark on the end, read as host | the child ran and its effects happened, so `se-nocgroup` (a refusal, the child never ran) would invite a retry of a side-effecting command; `E241`'s nested `timed-out (end ExitStatus)` (`E241` SPEC `:216-217`) is the precedent for an arm around an end |
+| 5 | a removal that fails after the child ran | RESOLVED: a mark on the end, read as host | the child ran and its effects happened, so `se-nocgroup` (a refusal, the child never ran) would invite a retry of a side-effecting command; `E241`'s nested `timed-out (end ExitStatus)` (`E241` SPEC `:216-217`) is the precedent for an arm around an end. On the refusal path a removal that fails carries a second cause and leaves a directory, so `SpawnErr` gains a fifth arm, `se-cgroup-kept`, holding the first cause and the removal's, and the result is read (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:77`) |
 | 6 | the runner's own death mid-run: SIGKILL leaves its directory, and its child runs on with no deadline | DEFERRED(`tool-authority/TA17`) | TA17 owns the run's tree as a value the runner holds, with kill-on-close named as its owed research (`docs/arcs/tool-authority-arc.md:221`). Under 2B the directory a dead top-level runner leaves cannot reach any later verdict through its name; nothing removes it until a reboot or a hand `rmdir`, and its child runs on. A nested runner's death is covered by its ancestor under 1A. The case is live in the tree: the matrix runs each phase under `timeout 600` (`tools/test/mutant.sh:169`), whose expiry signals the phase's top-level judges. TA17's row does not yet name this case, so the deferral is recorded there when this design mints |
 | 7 | the eleven stale directories on this host | RESOLVED: left alone | they are PRB-126's evidence; under 2B they collide with nothing. Removing them is a hand `rmdir` of the child, then the parent |
 | 8 | `E241`'s unbuilt step 4: R8 derives the path from the pid, and the host precondition reads red | owed: a `revisit` of `docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md` against this design once it mints | R8 reads `nr_descendants` of its own cgroup instead; the precondition reads HOST (`E241` SPEC `:339`, `:344-347`) |
@@ -338,20 +404,23 @@ the author to see.
   number tree-wide (`docs/decisions/decision-lane-split.md:60-62`, `:76`).
   `E256` is the last minted at `7338cc08` and still at `9f382575`.
 - **Catalog row:**
-  `| E<NN> | **A run's cgroup removed on every path, and a host refusal its own verdict.** The surviving runner removes its run's subtree leaf first after populated 0 (getdents64 217), bounded by its descendant count and kept to its own mount (openat2 437, RESOLVE_NO_XDEV), the run's name chirality-run-<pid>-<ns> cannot be met by a later run of its pid and time namespace and a meeting across them is refused, and the shared run primitive stops a judge with a reserved code and line on a host refusal, never ok, never green, voiding a mutant's comparison | law | runc RemovePath and systemd cg_trim (leaf-first removal); systemd's RECURSE_DIR_SAME_MOUNT; systemd-run's run-p<pid>-i<id>; Automake's hard error and TAP's Bail out! | published-pattern | Closes PRB-126 and GAP-33. LXCGROUPC:6339-6341 and :4314 make the outer's single rmdir fail after a nested kill, which sys.chiral:1982 discards; FD-32 and AUTOMAKE:9777 give the third verdict. The runner's own death is TA17's | SH |`
+  `| E<NN> | **A run's cgroup removed on every path, and a host refusal its own verdict.** The surviving runner removes its run's subtree leaf first after populated 0 (getdents64 217), bounded by its descendant count and kept to its own mount (openat2 437, RESOLVE_NO_XDEV), the run's name chirality-run-p<pid>-i<ino>, the child's pidfd inode (pidfd_open 434), cannot be met by any other run of this boot, and a kernel without pidfs refuses the run, and the shared run primitive stops a judge with a reserved code and line on a host refusal, never ok, never green, voiding a mutant's comparison | law | runc RemovePath and systemd cg_trim (leaf-first removal); systemd's RECURSE_DIR_SAME_MOUNT; systemd-run's run-p<pid>-i<id>; Automake's hard error and TAP's Bail out! | published-pattern | Closes PRB-126 and GAP-33. LXCGROUPC:6339-6341 and :4314 make the outer's single rmdir fail after a nested kill, which sys.chiral:1982 discards; FD-32 and AUTOMAKE:9777 give the third verdict. The runner's own death is TA17's | SH |`
 - **Ledger row:**
-  `| E<NN> | run-bounded | design | **A run's cgroup removed on every path, and a host refusal its own verdict.** Leaf-first removal by the surviving runner, bounded and on its own mount, a name a later run of its namespaces cannot meet, a HOST stop at the shared run primitive | enforcement/N68, E241, E208, PRB-126, GAP-33 | SH |`
+  `| E<NN> | run-bounded | design | **A run's cgroup removed on every path, and a host refusal its own verdict.** Leaf-first removal by the surviving runner, bounded and on its own mount, a name no other run of this boot can meet by the child's pidfd inode, a HOST stop at the shared run primitive | enforcement/N68, E241, E208, PRB-126, GAP-33 | SH |`
 - **Size and plan,** basis `E241`'s measured steps (`526cab94`: about 260 TAL
   lines for the core; `e299c0e5`: about 40 for five crossings):
-  1. **The core.** `sys.chiral`: `nb-sys-getdents64` and `nb-sys-openat2`
-     with their `sys-row`s 217 and 437; the dirent scan and the leaf-first
+  1. **The core.** `sys.chiral`: `nb-sys-getdents64`, `nb-sys-openat2`,
+     `nb-sys-unlinkat-dir`, `nb-sys-pidfd-open`, `nb-sys-fstat-ino` and
+     `nb-sys-fstatfs-type` with their `sys-row`s 217, 437, 263, 434, 5 and 138;
+     the dirent scan and the leaf-first
      loop with its three guards (§4 1A); both `rmdir` sites (`:1982`,
-     `:2015`) call it and check it; `nb-rb-cg`'s name gains `-<ns>`; `nb-wait`
-     decodes the removal mark. `lib/runtime/proc.chiral` gains the end's arm,
-     and every `case` over that sum gains it in the same commit (`gate-judge`,
+     `:2015`) call it and check it; `nb-rb-cg`'s name becomes `-p<pid>-i<ino>`,
+     refusing without pidfs; `nb-wait` decodes the removal mark.
+     `lib/runtime/proc.chiral` gains the end's arm and `SpawnErr`'s fifth, and
+     every `case` over those sums gains them in the same commit (`gate-judge`,
      `test-floor`, `prog/shilpa/turn.chiral`'s copy, the samples), the
-     discipline `E241` step 2 followed. About 170 TAL lines and 30 chirality
-     lines. M.
+     discipline `E241` step 2 followed. About 280 TAL lines and 40 chirality
+     lines. L.
   2. **The host stop.** `gj-run-argv` and `run-src`, the reserved line and
      code; the child-boundary reading at the floor's judge-running entry only;
      `run_phase` and the last line of `tools/test/run-tests.sh`, after the
@@ -361,15 +430,19 @@ the author to see.
      mutant: a killed nested run leaves `nr_descendants 0` in the judge's own
      cgroup (mutant: the walk dropped); stale `chirality-run-<pid>` names for
      the next 64 pids, made inside the judge's own cgroup, are not met (mutant:
-     the name back to the pid alone); a host refusal through `gj-run` stops the
+     the name back to the pid alone); two runs carry distinct ids, the second
+     greater (mutant: the id a constant); a host refusal through `gj-run` stops the
      judge with the reserved code and the suite reads HOST (mutants: host read
      as a fail, and as a pass); a mutant judge that stops for the host voids the
      outer's comparison (mutant: its stop counted as a kill); a program under
      test that prints the line and exits the code reads as its own exit (mutant:
      the boundary reading at `gj-run-argv`); a nested run that leaves a tmpfs
      mounted on a directory in its subtree stops the walk as host and the
-     tmpfs keeps its directories (mutant: `RESOLVE_NO_XDEV` dropped), run only
-     where the host lets the fixture mount and otherwise reported not run.
+     tmpfs keeps its directories (mutant: `RESOLVE_NO_XDEV` dropped); a mount the
+     host refuses stops the judge HOST. ⚑ *Read "run only where the host lets
+     the fixture mount and otherwise reported not run" until 2026-11-06; a row
+     not run inside a green phase is what `records/author-calls.md:731` refuses
+     (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:84`).*
      About 230 lines and fixtures, beside the size `E241` step 4 estimated. M.
 - **What the rebuild and census owe.** Step 1 edits `sys.chiral` and the
   manifest, which reach `prog/compiler.prog` through `sys-linkage.chiral`,
@@ -382,13 +455,18 @@ the author to see.
   lib prog`) is predicted to move every root's bytes with 0 new refusals and
   every sample run matching; a root that keeps its bytes is a finding. Phase 25's
   R6 byte-identity pin moves in a follow-on commit, the precedent at `c8e7bc24`,
-  `1e62c68f`, `b21e2e53`. Phase 5 counts 46 manifest rows. Step 2 is outside the
+  `1e62c68f`, `b21e2e53`. Phase 5 counts 50 manifest rows. Step 2 is outside the
   compiler's closure (`gate-judge`, `test-floor`, `run-tests.sh`) and owes no
   rebuild unless step 1's arm reaches it.
 - **Owed outward:** a `research` run pinning CGRUTILS, SDCGSETUP, SDRUN, KFSDIR,
   getdents(2), openat2(2) and v6.12's `kernel/cgroup/cgroup.c` at the commits
   and hashes in §2 into `.planning/sources/`,
-  with an `FD` row, before the SPEC cites them.
+  with an `FD` row, before the SPEC cites them. ⚑ *Paid by FD-148
+  (`records/findings.md:4959`). Owed still, before the SPEC's step 2 is
+  built: a pin of `PID_FS_MAGIC` and of the first kernel whose pidfs numbers
+  by the 64-bit counter (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:395-397`).*
+- **The build plan is the SPEC's §3** (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:159-323`),
+  which lands the host stop before the core and gates in Phase 59.
 - **For the author, plainly.** The suite gains a third ending. Besides passed
   and failed, a run can end "not run for a host reason", which exits non-zero
   and is never green. Today that case reads as a red test.
