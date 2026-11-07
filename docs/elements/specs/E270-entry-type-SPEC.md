@@ -87,8 +87,9 @@ too: the stub reads a pointer as the exit status.
 ### Prior art
 
 The design leans by shape on GHC's check of `main` against `IO t` and on Rust's `main`
-signature rule with its `Termination` bound, and both stay unpinned (design §6, *Needed
-and unrostered*, audit residue R1). Queries run against `records/findings.md`:
+signature rule with its `Termination` bound; FD-162 (`records/findings.md:5298`) pins
+both, GHC refusing at compile time against `IO a` and Rust against `Termination` and
+`fn() -> T`, with Go refusing any shaped `main` and C leaving a wrong `main` undefined. Queries run against `records/findings.md`:
 `E0580`, `main ::` and `crt0` find nothing; `Termination`, `entry point`,
 `program entry` and `_start` match only unrelated rows. One pinned row bears on the
 porttype refusal: FD-65 (`records/findings.md:2130`) records that Granule's `main`

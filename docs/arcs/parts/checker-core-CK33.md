@@ -115,8 +115,9 @@ class and says nothing of an entry contract. A grep of `records/findings.md` for
 `E0580`, `main function`, `Termination trait`, `main :: IO`, `program entry` and
 `entry point` finds no row pinning how a published compiler types its entry.
 GHC's check of `main` against `IO t` and Rust's `main` signature rule with its
-`Termination` bound are the two cases this design leans on by shape, and both are
-unpinned; they are owed research (§6, *Needed and unrostered*).
+`Termination` bound are the two cases this design leans on by shape; FD-162
+(`records/findings.md:5298`, 2026-11-07) pins both, with Go's refusal of any
+shaped `main` beside them and C's undefined behaviour as the counter-case.
 
 ## 3. The delta
 
@@ -341,8 +342,8 @@ P1. No entry binds its argument at a quantity.
   `tools/test/run-tests.sh`.
 
 **Residue for the session, none blocking.**
-- **R1.** GHC's `main :: IO t` and Rust's `main` rule with `Termination` are
-  unpinned and owed to a `research` run, as §6 states.
+- **R1.** GHC's `main :: IO t` and Rust's `main` rule with `Termination` were
+  unpinned at audit time; FD-162 pins them (2026-11-07).
 - **R2.** §2's "at HEAD `30818cf3`" was not checked against history, since this
   run does not run git. The spans were re-opened in the working tree at
   `560c12d1`.
