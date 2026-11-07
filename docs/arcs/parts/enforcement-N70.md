@@ -6,7 +6,7 @@ kind: law
 origin: new
 req: 1
 status: draft
-updated: 2026-11-06
+updated: 2026-11-07
 ---
 
 # enforcement/N70: one table of every compiler-known extern's type, checked at load
@@ -91,11 +91,11 @@ binary on 2026-11-06 and are not re-run. Added here:
 of a key across `lib/`, `prog/` and `tools/test/samples/`: four names at two types, as
 `memory-discipline-M2.md:414-420` found (`print`, `exit`, `open-rw`, `close`), and `poll`
 declared nowhere. Inline roots in `tools/test/*.sh` and `prog/gate-*.chiral`: two at another
-type, Phase 37's L2 `put` and L3 `read` (`extern-honesty.sh:105`, `:108`), each a pure spine.
-The data and porttypes the 83 declared types name, closed under fields: 23, of which `Bool`,
-`Unit`, `Cover`, `Pix` in the prelude, `Fd`, `Sock`, `LSock`, `Pool` and nine results in
-`lib/ports/`, `SpawnRes`, `Child`, `Reap`, `SpawnErr`, `ExitStatus`, `RunEnd` in
-`lib/runtime/proc.chiral`, and `Backend`, `BePeekR` in `prog/prapanca/backend.chiral`. Two have
+type, Phase 37's L2 `put` and L3 `read` (`extern-honesty.sh:105`, `:108`), each a pure spine. ⚑ *2026-11-07: a re-run at `99cbb5bf` adds `write-fd` at `(=> I64 Bytes (refine I64 (> 0)))` in `tools/test/samples/punch/runs_extern_refined_result_trusted.prog:4`, E-F8's evidence (`records/findings.md:5073`). Under this row it is refused at load, and no extern without a row lowers, so E-F8, a refined extern result taken on trust, narrows to a refinement a row's own text carries; that re-measure is owed to `checker-core/CK33`, PRB-132's owner (`E262-one-table-every-compiler-known-SPEC.md:79`, `:319-327`).*
+The data and porttypes the 83 declared types name, closed under fields: 22, of which `Bool`,
+`Unit`, `Cover`, `Pix` in the prelude, `Fd`, `Sock`, `LSock`, `Pool` and six results in
+`lib/ports/` (`ConnR`, `PoolR`, `PoolReadR`, `RecvR`, `SendR`, `SockPairR`), `SpawnRes`, `Child`, `Reap`, `SpawnErr`, `ExitStatus`, `RunEnd` in
+`lib/runtime/proc.chiral`, and `Backend`, `BePeekR` in `prog/prapanca/backend.chiral`. ⚑ *2026-11-07: this read 23 with nine `lib/ports/` results, an enumeration summing to 25; re-counted by script at `4171db0c` over the rows' declarations closed under fields, 22 at B0, and `E259`'s five carriers make 27 under its branch B9 (`E262-one-table-every-compiler-known-SPEC.md:79`, `:156`, `:162`).* Two have
 a second text: `Reap` and `ExitStatus` in `prog/shilpa/turn.chiral:33-46`, which drop all three
 refinements of `lib/runtime/proc.chiral:36-56`. Its comment says it redeclares because
 `tools-fs.chiral` and `proc.chiral` both define `nul-byte`, and claims "the native layout
@@ -144,8 +144,8 @@ precedent behind it.
 
 M2 §8.2 chose T1 and stated it. What is missing once §2 is subtracted:
 
-1. **The rows.** 83 declarations as surface text (84 keys less `poll`), and 23 data or
-   porttype declarations. None exists: every type today lives only in the declaring module.
+1. **The rows.** 83 declarations as surface text (84 keys less `poll`), and 22 data or
+   porttype declarations, 27 once `E259`'s five carriers join (§2's census). None exists: every type today lives only in the declaring module.
 2. **The comparison at load.** Elaborate the row in the program's `SEnv` when a declaration of
    its name arrives, compare by `conv`, and compare each named type's `DataDecl` and linear bit
    with the row's. `load-extern` compares nothing today, and no `DataDecl` equality exists in
@@ -264,8 +264,8 @@ open, and three more the tree settles.
   for the rule's sake: an equality with a part left out is a weaker relation, and a crossing
   that mints a `Pool` from unrestricted input would make the bit the only check. P9 (b) is the
   root its mutant needs. A nullary porttype is an atom with no `DataDecl`; it loads as
-  `t-primty`, so `conv` already refuses a program's `(data Fd …)` against it
-  (`memory-discipline-M2.md:439-445`).
+  `t-primty`, and its pin is a third case: no `sig-data` for the name, and the name in `sig-latoms` (`lib/typing/kernel.chiral:247`), the identity a Rust lang item gives with no layout compared (`RUSTHIRINTR:241`).
+  ⚑ *2026-11-07: this said "so `conv` already refuses a program's `(data Fd …)` against it" (`memory-discipline-M2.md:439-445`). Under Shape D the row's text is elaborated in the program's scope, so both sides read `t-tcon "Fd"` and `conv` agrees; `E262`'s SPEC probe P1 forged an `Fd` from an integer, `(case (adopt-fd 7) ((fd k) k))`, and it ran to exit 139 (`E262-one-table-every-compiler-known-SPEC.md:69`).*
 
 ## 5. The call
 
@@ -283,7 +283,7 @@ open, and three more the tree settles.
 | 3 | `prog/shilpa/turn.chiral`'s `Reap` and `ExitStatus` | RESOLVED: the three refinements written in | P4 is the hazard and P8 the repair. The `nul-byte` collision stays as its comment states, since resolving it is not this row's. The build edits `:33-46` |
 | 4 | `poll`, a crossing key no file declares | RESOLVED: cut | P5. A row needs a declaration some module owns, and none does; `nb-poll` (`lib/ports/sock.port:74`) is the declared name for the same wrapper (`crossing-wraps.chiral:23-24`). `sys-bindings` keeps `nb-sys-poll` through `nb-poll` |
 | 5 | `E258`'s check, whichever builds first | RESOLVED | **`E258` first:** this build deletes `seal-fixed-ty`, `seal-unit-ok?`, `load-extern-seal` and the two `Judg` arms with their messages, adds `seal`'s row at family `pass` with the text `jg-seal-type` reads, whose `Unit` the pin then reads, since the row's text names it. D1 to D3 read the same; Phase 60's U row re-pins to `r-fixed-data`'s text in the same commit; `arity.sh`'s `Judg` count drops by two. **This row first:** `E258`'s loader step becomes one row, and its SPEC takes a `revisit` with this build as trigger, D1 to D3 unchanged and U at the pin's text. `E258`'s own check is whole for `seal` and no stand-in (`memory-discipline-M2.md:489-490`), so neither order waits |
-| 6 | `E259`'s operations and carriers | RESOLVED: rows, whichever builds first | its SPEC is audited (`eb92ff7b`) and waits on `E39` and `E258` (`E259-region-indexed-buffer-SPEC.md:82`), so it likely builds first. Its 23 fixed types become rows: the buffer routines at `lib`, `seal-arr`, `seal-bytes` and `seal-harr` at `pass`; its five carriers become pin rows with no constructor and the linear bit clear; its three exits are textless rows, row 11. M8 question 10's own check (`memory-discipline-M8.md:422`) is then the pin, and it fires at the extern, so `tools/test/samples/_wip/flag1.prog:4` stays legal. **`E259` first:** this build deletes `buf-fixed-ty`, `buf-carriers-empty?`, `load-extern-buf` and the three `Judg` arms with their messages (`:223-237`), about 150 lines; `jg-buf-type`'s text differs from `r-fixed-type`'s, so Phase 61's L1 to L23 re-pin to `r-fixed-type`'s text, C, U and U2 (`:328-331`) to `r-fixed-data`'s, and its mutants on `load-extern-buf` re-aim at the table, in the same commit; `arity.sh`'s `Judg` count drops by three. **This row first:** `E259`'s loader step becomes rows, and its SPEC takes a `revisit` with this build as trigger |
+| 6 | `E259`'s operations and carriers | RESOLVED: rows, whichever builds first | its SPEC is audited (`eb92ff7b`) and waits on `E39` and `E258` (`E259-region-indexed-buffer-SPEC.md:82`), so it likely builds first. Its 23 fixed types become rows: its 11 buffer routines at `lib` with their `prim2lib-table` targets; the nine names `lower.chiral` lowers by spelling to slot instructions, `buf-get`, `arr-get`, `hbuf-get`, `harr-get`, `bbuf-get`, `bbuf-used`, `buf-put`, `hbuf-put`, `bbuf-put` (`lower.chiral:237-253`, `:336`), and `seal-arr`, `seal-bytes` and `seal-harr`, at `pass`, each test read from its row so a deleted row stops the rewrite and erase refuses the name ⚑ *2026-11-07: this read "the buffer routines at `lib`"; at `4171db0c` nine of them have no `prim2lib` line (`E262-one-table-every-compiler-known-SPEC.md:74`)*; its five carriers become pin rows with no constructor and the linear bit clear; its three exits are textless rows, row 11. M8 question 10's own check (`memory-discipline-M8.md:422`) is then the pin, and it fires at the extern, so `tools/test/samples/_wip/flag1.prog:4` stays legal. **`E259` first:** this build deletes `buf-fixed-ty`, `buf-carriers-empty?`, `load-extern-buf` and the three `Judg` arms with their messages (`:223-237`), about 150 lines; `jg-buf-type`'s text differs from `r-fixed-type`'s, so Phase 61's L1 to L23 re-pin to `r-fixed-type`'s text, C, U and U2 (`:328-331`) to `r-fixed-data`'s, and its mutants on `load-extern-buf` re-aim at the table, in the same commit; `arity.sh`'s `Judg` count drops by three. **This row first:** `E259`'s loader step becomes rows, and its SPEC takes a `revisit` with this build as trigger |
 | 7 | `E82`'s `scope` | RESOLVED: a `cross` row, and its mark a textless row at the same wrapper | H8 admits a port only through a `crossing-wraps` key (`compile-emit.chiral:220-229`), and `scope` keeps one `crossing-wraps` row so a profile can admit or refuse it (`memory-discipline-M2.md:239`). `crossing-wraps` is the projection of the `cross` rows, so `scope`'s row is at `cross <wrap>`, its text the type `E82` fixes; the walk `E82` joins (M2's re-audit, `083f3027`) reads `scope` from that row. The mark the walk leaves lowers by a key no source spells (`memory-discipline-M2.md:617`), a textless row at the same wrapper, listed after `scope` so `cw-extern-of`'s first match names `scope` in H8's refusal (`compile-emit.chiral:216-219`). Two keys at one wrapper is `poll` and `nb-poll` today (`crossing-wraps.chiral:23-24`). Added by `E82`, which owes no loader check of its own (`memory-discipline-M2.md:497`) |
 | 8 | Retyping a fixed name later | RESOLVED, as a limit | 75 of the 84 are declared in the compiler's own closure, so the running compiler checks a new declaration against its old row and refuses it at `C1`. A fixed type of one of those 75 changes by a new name with its own row and lowering, migrated, then the old one retired, across two promotions; the nine outside the closure (§2) retype in one. No flag turns the check off. `N29` retypes `print`, `put` and `trace`, all three in the closure (`docs/arcs/enforcement-arc.md:583`), and meets this: each becomes a rename; `N47` moves the prelude's declarations without retyping them (`:601`) and does not |
 | 9 | The prior art's pins | RESOLVED, by FD-151 | the three compilers pinned at seven sources (`records/findings.md:5026`); its corrections are in §2, and nothing it read contradicts this shape |
@@ -306,7 +306,7 @@ goes to the author; M2's question 25 left the author a veto on the owner
 - **Ledger row:**
   `| E<NN> | extern-table | design | **A compiler-known name loads only at its fixed type.** One leaf of rows, the lowering read from them, the comparison and the data pin in load-extern. Check: a native gate, the judge prog/gate-known-extern.chiral and its front end tools/test/known-extern.sh, with Q1 to Q4 of memory-discipline-M2 §8.2, N28's str-len, e123's two lines, one false declaration per family, a forged BePeekR, an unrefined Reap, a porttype declared as data, a data type with a constructor where the row has none, controls for every family at its fixed text with other binder names, Phase 37's L rows reading E204's text, P9's single-use Pool declared as data, and the totality read off the leaf's text as input, every textless row's name holding a space; the judge's import closure holds neither the leaf, the loader nor erase (records/author-calls.md:545); mutants dropping the conv, the pin, the linear bit, one row, and swapping the order with E204; BUILD RULE C1 == C2 | enforcement/N70, enforcement/N28, PRB-123 | SH |`
 - **Size:** about 250 lines added and 80 moved in `lib/`, across the new leaf (83 rows of about
-  one line and 23 of one to three, from §2's census), `crossing-wraps.chiral` and `erase.chiral`
+  one line and 22 of one to three, from §2's census), `crossing-wraps.chiral` and `erase.chiral`
   (the two lists become projections), `compile-back.chiral`, `parse.chiral` (about 35),
   `loader.chiral` (about 45, the `DataDecl` equality among them) and `diag.chiral` (about 12).
   `prog/`: `e123_porttype_carrier.prog` and `shilpa/turn.chiral`, about 9 lines. The gate:
