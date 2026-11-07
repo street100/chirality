@@ -6,7 +6,7 @@ kind: law
 origin: new
 req: 1
 status: draft
-updated: 2026-10-31
+updated: 2026-11-06
 ---
 
 # memory-discipline/M2: alloc-region, a named scope reset at its boundary
@@ -124,9 +124,9 @@ the window and forward are unrun here. §7 runs them.
 **A raw pair compiles the failure.** `str-cat` inside a mark and a reset, kept past the
 reset, then a second `str-cat`: the first string prints `OTHER-thing`, length 11, exit 0.
 That is a wrong answer with a clean exit, the reading `records/lenses/problems.md:1742`
-(`PRB-124`) records for a closure. A fence alone does not stop the sibling: `:1728`
+(`PRB-124`) records for a closure. ⚑ *`PRB-124` is FIXED by `E256`, and its route reads right on the promoted compiler, §8.1, 2026-11-06.* A fence alone does not stop the sibling: `:1728`
 (`PRB-123`) has a program redeclare a known extern at a false type and compile, so any name
-this row lowers has its type fixed at load.
+this row lowers has its type fixed at load. ⚑ *`PRB-123` is at `:1729`. Fixed at load means a row of the type table, §8.2, which covers every compiler-known name and which `E82` rests on, 2026-11-06.*
 
 **The prior art.** FD-145 §6 (`records/findings.md:4708`) leaves three routes: refuse the
 reset, name the older region at every write, copy at the boundary. MLKit holds the first and
@@ -162,7 +162,7 @@ forward stood on no pin when this was written. FD-146 (`records/findings.md:4833
 ### Shape B: a block fenced by its result type, with a generated copy
 - **Form:** one known-key extern, `(scope A (lam (u) body))`, of type
   `(=> (0 A (type 0)) (=> Unit A) A)`. Its type is fixed at load, and the raw names under it
-  are unwritable, so a redeclaration in `PRB-123`'s form is refused for these names alone, §7. A pass at
+  are unwritable, so a redeclaration in `PRB-123`'s form is refused for these names alone, §7. ⚑ *Refused for every compiler-known name, `scope` one row of the type table `E82` rests on, §8.2. The raw names are `Mach` primitives with no extern route, §7's raw-name row, 2026-11-06.* A pass at
   `lib/lowering/compile-front.chiral:494`, before closure conversion where types remain,
   places a literal block's body between the marks and classifies `A` at its ground type:
 
@@ -170,7 +170,7 @@ forward stood on no pin when this was written. FD-146 (`records/findings.md:4833
   |---|---|---|
   | `I64`, an enum (`lib/lowering/tal/erase.chiral:73-75`), `Pool`, `Fd` | zero the span, restore the cursor | a word. `Pool` is a mapping's base (P4) and `Fd` an integer |
   | `Str`, `Bytes`, first-order data | the double copy below | one generated `def` per ground type, 31 for the compiler's two phases |
-  | an arrow at any depth, a type variable open at any depth, a data type whose recursion grows its own argument, any other porttype, a universe, a block held in a variable, an unsaturated `scope`, and anything else | **refused at compile, named** | a closure's environment has no type here, a variable hides `PRB-124`'s case, a growing type has no finite set of `def`s (§7, question 22), and `Backend` is a `Str` at run time (`erase.chiral:121-122`). The classifier reads `A`'s normal form and its list is closed |
+  | an arrow at any depth, a type variable open at any depth, a data type whose recursion grows its own argument, any other porttype, a universe, a block held in a variable, an unsaturated `scope`, and anything else | **refused at compile, named** | a closure's environment has no type here, a variable hides `PRB-124`'s case (⚑ *fixed by `E256`; an open variable stays refused because the generator needs a ground type, 2026-11-06*), a growing type has no finite set of `def`s (§7, question 22), and `Backend` is a `Str` at run time (`erase.chiral:121-122`). The classifier reads `A`'s normal form and its list is closed |
 
   ```
   m := cursor; r := body; t := cursor
@@ -222,7 +222,7 @@ it does not meet "a scope the program names".
 
 ## 5. The call
 
-- **Chosen:** Shape B, because it is the one form whose type refuses §2's dangling read, on the condition §7's NEEDS-AUTHOR states, and
+- **Chosen:** Shape B, because it is the one form whose type refuses §2's dangling read, on the condition §7's NEEDS-AUTHOR states (⚑ *the condition is now §8.4's: the type table's row built before `E82`, 2026-11-06*), and
   both scope kinds the row names run. Its parts constrain each other: the zero
   sequence depends on the copy's span, and the copy's bound depends on the window and the
   forward.
@@ -252,7 +252,7 @@ scope, and P1's 655 MB path rests on it. The design answers nothing further. A l
 free would meet this row at one place, the invariant of question 5: a recycled cell sits below
 the cursor and reads what it last held, so that discipline owes its own zero.
 
-One NEEDS-AUTHOR, in §7.
+One NEEDS-AUTHOR, in §7. ⚑ *Dissolved by build and by derivation, §8.4, the author keeping a veto, 2026-11-06.*
 
 ## 6. The mint packet
 
@@ -260,16 +260,16 @@ One NEEDS-AUTHOR, in §7.
   the zero constrain each other. The SPEC can cut it into commits, word fence first.
 - **Band:** `E81-E85`, already minted (`docs/arcs/memory-discipline-arc.md`, reserved block).
 - **Catalog row, replacing `docs/elements/catalog.md:332`:**
-  `| E82 | **`alloc-region`: a named scope reset at its boundary.** One known-key extern `scope`, its type fixed at load, whose literal block is placed between a cursor read and a reset by a pass before closure conversion. The result type decides what leaves: a word crosses alone, a first-order value crosses by a generated double copy with a window and a forward, and everything else is refused by name. `renter` and `rexit` go into both `Alloc` instances, and each reset zeroes its span, so every byte at or above the cursor reads zero. Peak inside a scope is inherited plus allocated plus survivors plus the copy's stack. `prog/prose-lint.prog` runs its default scope at 678 MB against 15,015 MB allocated, and self-compile at 224 MB against 450 MB | value heap reclaims nothing; `renter` and `rexit` have no caller | MLKit `resetRegions` and double copying, Cheney 1970 for the forward, Go `MADV_DONTNEED` as the rejected zero (`PAPER`/`IMPL`), FD-145 §6, §7, FD-146 | SH |`
+  `| E82 | **`alloc-region`: a named scope reset at its boundary.** One known-key extern `scope`, its type fixed at load (⚑ *a row of the type table, §8.2*), whose literal block is placed between a cursor read and a reset by a pass before closure conversion. The result type decides what leaves: a word crosses alone, a first-order value crosses by a generated double copy with a window and a forward, and everything else is refused by name. `renter` and `rexit` go into both `Alloc` instances, and each reset zeroes its span, so every byte at or above the cursor reads zero. Peak inside a scope is inherited plus allocated plus survivors plus the copy's stack. `prog/prose-lint.prog` runs its default scope at 678 MB against 15,015 MB allocated, and self-compile at 224 MB against 450 MB | value heap reclaims nothing; `renter` and `rexit` have no caller | MLKit `resetRegions` and double copying, Cheney 1970 for the forward, Go `MADV_DONTNEED` as the rejected zero (`PAPER`/`IMPL`), FD-145 §6, §7, FD-146 | SH |`
 - **Ledger row, replacing `docs/elements/ledger.md:173`:**
-  `| E82 | alloc-region | design | `alloc-region`: a named scope reset at its boundary. Check: a gate phase with `prose-lint` over the default scope below `MemTotal`, rows equal to one process per path; word, `Str`, tree and shared-DAG survivors reading back whole, the DAG being the doubling term at N = 20 and N = 26; a spine of 1,000,000 cells whole under an unlimited stack and of 50,000 cells faulting by signal under the default limit; a result naming a literal or an older cell left in place; refusals for an arrow, a variable block, an unsaturated `scope`, an open type, a growing type, `Backend`, a redeclared `scope`, a raw name, a profile omitting `scope`, and a word laundered by a false declaration or a closure tag; an allocation before the mark and an equal one inside the block staying distinct; zero rows after a reset and after a copy under both instances, with phase 56's rows unchanged and its overlays moved; a mutant per fill, per window and per forward; the `nil rexit` differential; BUILD RULE `C1 == C2` with both compiler phases scoped | `memory-discipline/M2` | SH |`
+  `| E82 | alloc-region | design | `alloc-region`: a named scope reset at its boundary. Check: a gate phase with `prose-lint` over the default scope below `MemTotal`, rows equal to one process per path; word, `Str`, tree and shared-DAG survivors reading back whole, the DAG being the doubling term at N = 20 and N = 26; a spine of 1,000,000 cells whole under an unlimited stack and of 50,000 cells faulting by signal under the default limit; a result naming a literal or an older cell left in place; refusals for an arrow, a variable block, an unsaturated `scope`, an open type, a growing type, `Backend`, a redeclared `scope`, a raw name, a profile omitting `scope`, and a word laundered by a false declaration or a closure tag (⚑ *a false declaration is the type table's gate, and `E82` keeps one row, `scope` redeclared; a closure tag now reads right and is a run row, §8.1*); an allocation before the mark and an equal one inside the block staying distinct; zero rows after a reset and after a copy under both instances, with phase 56's rows unchanged and its overlays moved; a mutant per fill, per window and per forward; the `nil rexit` differential; BUILD RULE `C1 == C2` with both compiler phases scoped | `memory-discipline/M2` | SH |`
 - **Size:** about 19 files and 690 lines, with the compiler moving and a promotion owed, and
   `tools/test/apply-word.sh:147`'s pin moving with it.
   - `lib/lowering/upper/scope-erase.chiral` about 155: the match and substitution of about 35 by `M9`'s count, the walk on `sp-rw`'s 20 lines
     (`lib/lowering/upper/specialize-singleton.chiral:125-145`, per `M9`'s count), a classifier
     of 25, a generator of 70 against the script's 30 Python lines and 31 ground types of P5's copy.
   - `lib/memory/scope.chiral` about 10. `lib/module/loader.chiral` about 20, beside
-    `load-extern-honest` at `:464`.
+    `load-extern-honest` at `:464`. ⚑ *The loader's check moves to the type table's row, §8.2, and `E82` adds one table row of about 2 lines, so about 672 lines here, 2026-11-06.*
   - Two `TInstr` arms: `lib/lowering/tal/ir.chiral` 2, and `lib/lowering/mach/emit-core.chiral`
     6, at the three sites `ti-bptr` holds (`:59`, `:124`, `:168`). `lib/lowering/mach/mach.chiral`
     2 fields, `lib/lowering/x64/mach.chiral` about 25 including the clobber row at `:1443`,
@@ -326,8 +326,8 @@ The stand-in compiles the raw pair, so each row reads what the raw pair does and
 | a closure | `A` holds an arrow | refused |
 | an alias, an existential, a dependent or a higher-kinded field | `(data …)` or its first use refuses each here, `load: data-group: unknown name` or a mismatch, so a field's type closes over the data's parameters | no case |
 | a raw runtime name | `(extern nb-get-u64 …)` does not lower | no case |
-| **a false declaration, `PRB-123`** | `(extern backend-open (-> Str I64))`, `(extern be-base (-> I64 Str))`, the prelude imported | **`A` is `I64`, so the word arm passes it and the read prints `OTHER-thing`, exit 0** |
-| **a closure tag, `PRB-124`** | with `(app Str mk-str 1)` in the root, `(via-var inc)` returns a `Str`'s address typed `I64`, printed as 139630619918360, no extern involved | **the word arm passes it.** Three attempts to read it back as a `Str` faulted with 139, so no silent read was reached by this route |
+| **a false declaration, `PRB-123`** | `(extern backend-open (-> Str I64))`, `(extern be-base (-> I64 Str))`, the prelude imported | **`A` is `I64`, so the word arm passes it and the read prints `OTHER-thing`, exit 0** ⚑ *Re-run 2026-11-06 at `24701a3f…`: still compiles, prints an address, then `OTHER-thing`. Closed by the type table, §8.2* |
+| **a closure tag, `PRB-124`** | with `(app Str mk-str 1)` in the root, `(via-var inc)` returns a `Str`'s address typed `I64`, printed as 139630619918360, no extern involved | **the word arm passes it.** Three attempts to read it back as a `Str` faulted with 139, so no silent read was reached by this route ⚑ *Re-run 2026-11-06 on `E256`'s promoted compiler `24701a3f…`: `(via-var inc)` reads 42 and the `Str` prints beside it, and five sibling routes read right, §8.1. The row is closed* |
 
 ### Questions added
 
@@ -347,10 +347,166 @@ The stand-in compiles the raw pair, so each row reads what the raw pair does and
 | reads | no type | `A`'s normal form and the signature's data forms |
 | writes | the body, with `s` as `Unit` and `u` as `unit` | the mark, the body, then a reset or the double copy, and the generated `def`s |
 | load check | its declared type, through `E39`'s row | its declared type |
-| waits on | `E39`, `records/author-calls.md:745`, `:747` | the NEEDS-AUTHOR below |
+| waits on | `E39`, `records/author-calls.md:745`, `:747` | the NEEDS-AUTHOR below ⚑ *the type table's row, §8.4* |
 
 **FD-146's list:** the stack term, §4 and question 18. The deep-spine row, §6. The forward's cost, the table above. The doubling subject, §6. Acyclicity, question 19. Cheney in the catalog row, §6.
 
 ### NEEDS-AUTHOR
 
 `E82`'s fence decides by the result type, and `PRB-123` and `PRB-124` each make that type false. Both hold no owner. **Does `E82` take `PRB-123`'s closure, one type table at `load-extern` over the roughly 70 names that lower by name, or does its build wait on a row you home on `checker-core` or `enforcement`? And does it wait on `PRB-124`'s repair?** The row's obligation is false until both close, whichever carries them.
+
+⚑ *2026-11-06: `PRB-124` closed by `E256`, and `PRB-123`'s closure is a separate row `E82` rests on, by derivation. §8.4 states both, and the author keeps a veto.*
+
+## 8. Revisited against `E256` built and the load checks of `E258` and `E259`
+
+Trigger: `records/lenses/problems.md` `PRB-124`, FIXED by `E256` at `3a2d7a16`; beside it
+`E258`'s seal check in `load-extern` (`docs/elements/specs/E258-sandboxed-seal-SPEC.md:150-174`,
+refusals D1 to D3 and U at `:270-283`) and `E259`'s buffer operations fixed at load
+(`docs/arcs/parts/memory-discipline-M8.md:362-364`, question 10 at `:422`). Probes are single
+compiles on the promoted `bin/chirality-bin`, sha256 `24701a3f…` (promoted at `b2386127`),
+over `git archive HEAD` of `bin/`, `lib/` and `prog/`, each root importing `prelude/prelude`
+and `ports/stdio` unless the row says otherwise.
+
+### 8.1 The fence's route table, re-run for `PRB-124`
+
+`inc` adds 1, `other` triples, `add2` adds, `mk-str` returns `(str-cat "OTHER-" "thing")`, and
+`app` is `PRB-124`'s `(-> (0 B (type 0)) (-> I64 B) I64 B)`.
+
+| # | route | right answer | read |
+|---|---|---|---|
+| R1 | `PRB-124`'s own root, `(+ (via-var inc) (app I64 other 1))` | 45 | **exit 45**, where the row measured 126 |
+| R2 | §7's row: `(app Str mk-str 1)` in the root, then `(via-var inc)` printed | 42 | **42**, then `OTHER-thing`. No address |
+| R3 | curried through `B := (-> I64 I64)`: `(use1 (app (-> I64 I64) add2 40))`, `use1` applying at 26, with `(app Str mk-str 1)` beside it | 66 | **66**, where the row measured 21 |
+| R4 | the closure in a `List`, `(head-app (cons inc nil))` applying the head through `app I64` at 41, the `Str` family beside it | 42 | **42** |
+| R5 | the closure in a field of `(data Box ((B (type 0))) (box (f (-> I64 B))))`, opened at `I64` and at `Str` | 42 | **42**, then `OTHER-thing` |
+| R6 | the mirror: a `(-> I64 Str)` closure through a variable, `(via-s mk-str)`, the ground `I64` family beside it | 42 + 11 | **exit 53** |
+
+No route reaches a `Str` typed `I64` through a closure. §7's `PRB-124` row closes, and the
+fence's word arm reads a true type on every closure route measured. Phase 57's rows R1 to R9
+(`prog/gate-closure-dispatch.chiral:158-175`) gate R1, R3 and R4 in their `I64` form.
+
+### 8.2 `PRB-123`: the type table
+
+**The hole is general.** Re-run on the same compiler:
+
+| # | root | read |
+|---|---|---|
+| Q1 | no import; `(extern bget (-> I64 I64 I64))`; `(bget 7 0)` | compiles, **exit 139**. No scope anywhere |
+| Q2 | `(extern backend-open (-> Str I64))`, `(extern be-base (-> I64 Str))` | compiles; prints `140126898356224`, then `OTHER-thing`. A pointer typed `I64` and back |
+| Q3 | `backend-open`, `backend-close` and `be-peek` at the exact text of `prog/prapanca/backend.chiral:37-59`, and the root's own `(data BePeekR () (be-peek-r (base I64) (1 b Backend)))` | compiles; `base` prints `140388901847040`. With `(base Str)`, the control prints `OTHER-thing`. **A comparison of the extern's type alone passes this** |
+| Q4 | `(extern heap-allocated (=> I64 I64 I64))`, called at two arguments | compiles, exit 0. No arity check on a crossing |
+
+`PRB-123`'s open question, whether a second check exists on another path, reads: one, an
+operand count in `erase-prim` for the sixteen operators, `bget`, `blen` and `str-len`
+(`lib/lowering/tal/erase.chiral:158-173`), and none for the byte library or a crossing.
+
+**What is compiler-known.** A name the lowering routes by its spelling: the sixteen of
+`op-parse` (`erase.chiral:91-108`), the 24 keys of `prim2lib-table` (`:112-143`) and the 44 of
+`crossing-wraps` (`lib/lowering/tal/crossing-wraps.chiral:13-58`). **84 distinct names.** 79 are
+declared under `lib/`, four only in `prog/prapanca/backend.chiral` (`backend-open`, `be-base`,
+`be-peek`, `backend-close`), and `poll` nowhere. `seal`, `E259`'s buffer operations and this
+row's `scope` add theirs. Seventeen names declared under `lib/` route by no spelling
+(`time-mono`, `secret-wipe` and others) and so do not lower, and a false type there reaches
+nothing. The types of the 84 name the data `Unit`, `Bool`, `SpawnRes`, `ExitStatus`, `RunEnd`,
+`PoolReadR`, `PoolR`, `ConnR`, `RecvR`, `SendR`, `SockPairR`, `Cover`, `Pix` and `BePeekR`, and
+the porttypes `Fd`, `Sock`, `LSock`, `Reap`, `Backend` and the indexed `Pool`.
+
+**The tree's own declarations.** Across `lib/`, `prog/` and `tools/test/samples/`, four
+compiler-known names are declared at two types. `print` and `exit` differ only in
+`prog/samples/e204_reject_pure_print.prog` and `e204_reject_pure_exit.prog`, which exist to be
+refused. `open-rw` and `close` differ in `prog/samples/e123_porttype_carrier.prog:28-29`, at
+`(=> Bytes Fd)` and `(=> (1 f Fd) Unit)` against `lib/ports/file.port:14`'s `(=> Bytes I64)` and
+`lib/module/resolve.chiral:50`'s `(=> I64 Unit)`. A grep of `tools/` finds no gate compiling
+that sample by name.
+
+**The shapes.**
+
+| | shape | refused because |
+|---|---|---|
+| T1 | one table in the compiler, a row per compiler-known name: its fixed declaration, and the fixed declaration of each data type or indexed porttype that declaration names, closed under their fields. `load-extern` compares a declaration of a table name with its row, and each named type's declaration in the program's `Sig` with the row's | **chosen** |
+| T2 | the compiler seeds the `Sig` with the 84 at their types, so any `(extern …)` of one is the redeclaration `load-extern` already refuses (`lib/module/loader.chiral:477-478`) | the 123 declaration lines move into the compiler, and with them the import of a port module as a module's declared need, which `N26` reads (`docs/arcs/enforcement-arc.md:581`). It erases a structure to close a hole |
+| T3 | provenance: a known name may be declared only by its owning module | the loader sees one flattened blob, so provenance is a property of `bin/chirality-resolve.sh`, a runtime seam, and the owning module's own text would stay unchecked against its lowering. `E204`'s ledger row says that today: "a program's own declaration is unchecked" (`docs/elements/ledger.md:122`) |
+| T4 | each element fixes its own names, as `E258` and `E259` do | three copies of one check of one type shape, and the 84 stay open. `docs/definitions/splitting-law.md:19-24` calls that split spurious |
+
+**T1, stated.**
+
+1. **A row holds surface text**, the declaration as a program writes it, elaborated at load by
+   the path a program's `(extern …)` takes, and compared by `conv` as `E258` compares
+   (`E258-sandboxed-seal-SPEC.md:170-172`). Surface text over a `Term` literal, because a
+   literal is the elaborator's output and moves when the elaborator does: `E258`'s literal
+   carries `E39`'s row on each arrow and says it reddens if the two differ (`:163-165`). Text
+   elaborated by the same path moves with it.
+2. **A data pin.** For each data type or indexed porttype the row names, the program's
+   declaration (`sig-data`, `lib/typing/kernel.chiral:411` at `HEAD`) equals the row's, constructors in
+   order, fields, quantities and refinements. Q3 is why: a type's name is all `conv` reads.
+   `E258`'s `seal-unit-ok?` and `E259`'s refusal of a constructor on `Buf` are two rows of this
+   pin. A nullary porttype loads as `t-primty` and its carrier is keyed by the same name
+   (`lib/lowering/compile-front.chiral:41-58`), so `conv` covers it, and a program's
+   `(data Fd …)` fails the comparison.
+3. **One row per name, one type per row.** A name has one lowering, so it has one type.
+   `e123_porttype_carrier.prog`'s two lines are refused under it, and that sample reaches `Fd`
+   through `adopt-fd` or becomes a refusal row. Its owner decides.
+4. **Totality.** Every key of `op-parse`, `prim2lib-table` and `crossing-wraps` has a row, and
+   every row a key, checked mechanically. A name cannot gain a lowering without a type.
+   Whether that is one list carrying both columns or two lists and a check is fixed by the
+   import graph, since the erase image cannot import what `sys-linkage` imports
+   (`crossing-wraps.chiral:5-6`). The SPEC measures it.
+5. **Refusal text.** `"<name> must be declared at its fixed type, <text>: <name>"`, which is
+   `jg-seal-type`'s text (`E258-sandboxed-seal-SPEC.md:176-178`) with `seal` as the name, so
+   Phase 60's D1 to D3 read the same when `seal` becomes a row. A pure-declared crossing keeps
+   `jg-extern-pure-crossing`, so Phase 37 reads the same (`tools/test/extern-honesty.sh:215-216`
+   patches that text). Every crossing key is a row, so `E204`'s check becomes the table's
+   purity case, and whether `load-extern-honest` stays a function is the SPEC's.
+6. **Order.** After the `v-type` arm and before `load-extern-linear`, the seat `E258` uses
+   (`loader.chiral:485`).
+
+**Gate, the rows it owes.** Q1 to Q4 refused with the text above; one false declaration per
+lowering family (operator, byte library, identity peel, crossing, polymorphic `exit`, refined
+`ExitStatus`); a forged data layout (Q3) and a forged porttype kind; every tracked root that
+loads today still loads, `e123`'s two lines excepted; the totality check red under a key added
+without a row; mutants dropping the `conv`, the pin, and one row. Rough size, about 200 lines
+in `lib/` for about 100 rows, the pin and the check, and a native gate. The owning row's
+`element-design` fixes both.
+
+**Prior art, unpinned.** Rust checks each intrinsic's declared signature against a table in
+the compiler, keyed by name, with the declarations kept in library source:
+`check_intrinsic_type` and `equate_intrinsic_type` in
+`compiler/rustc_hir_analysis/src/check/intrinsic.rs`, read 2026-11-06 at `master` and not
+pinned. That is T1. OCaml's `external` with a `%` primitive is checked against nothing, which
+is how `%identity` gives `Obj.magic`, and GHC wires its primops' types into the compiler from
+one table, which is T2. A grep of `records/findings.md` for `intrinsic`, `primop`,
+`wired-in` and `lang item` finds no row on the subject. The three are owed as a `research`
+row, with Rust's file pinned.
+
+**Owner.** Not `E82`. The table judges every compiler-known name at load and costs nothing at
+run time; `E82` places a reset and a copy and costs a fill. Their effect and cost differ, so
+the split is real, and `seal`, the buffer operations and `scope` share one type shape, so one
+table is the unsplit form (`docs/definitions/splitting-law.md:19-24`). Q1 crashes with no
+scope, so the hole is the enforcement arc's: `enforcement/N27` claims every extern declared
+`->` issues no syscall, so the membrane rests on declared types that are true
+(`docs/arcs/enforcement-arc.md:581`), and the table is that claim for every compiler-known
+name and every arrow. **A new row on `enforcement`, beside `N27`**, the next free number,
+which reads `N70` here. `E82`, `E258` and `E259` each add their names as rows. `E258`'s check
+is whole for `seal` and is no stand-in; built first, it becomes one row.
+
+### 8.3 Questions added
+
+| # | Question | Disposition | Rationale / owner |
+|---|----------|-------------|-------------------|
+| 24 | Does the fence wait on `PRB-124`? | RESOLVED, by build | `E256` built; §8.1's six routes read right |
+| 25 | Who owns `PRB-123`'s closure? | RESOLVED, by derivation, the author keeping a veto | a row on `enforcement` beside `N27`, §8.2. `E82` adds `scope`'s row and owes no loader check of its own |
+| 26 | What a row fixes | RESOLVED | the declaration, and every data type or indexed porttype it names, Q3 |
+| 27 | What stays trusted | RESOLVED, as a limit | each lowering routine's agreement with its row. FD-143 (`records/findings.md:4594`) has a trusted primitive of checked type as sufficient. The table checks the declaration and the routine is read by its review |
+
+### 8.4 The call at `records/author-calls.md:750`, and what is next
+
+`:750`'s second pair is dissolved by measurement: (c) waits on a repair that is built, and
+(d)'s ground, the failure to reproduce, is no longer needed. Its first pair is dissolved by
+derivation to (b), with the home named: the type table is its own row on `enforcement`, and
+`E82`'s build waits on it. `E82`'s mint and SPEC need not wait; its build does, since the fence
+is false until the table holds. That follows from `docs/definitions/splitting-law.md:19-24` and
+the deferral rule (`docs/definitions/working-discipline.md:76-81`), which makes the dependency
+a roster row and not an unminted number.
+
+**The design is ready for its DESIGN re-audit once that row is on the enforcement roster**, so
+that §5's condition cites a row. Opening it is clerical.
