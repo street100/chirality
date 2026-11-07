@@ -1,16 +1,16 @@
 ---
-element: E279
+element: E280
 slug: pass-set-grade
-title: **A refined seat's fact is never dropped**
-design: arcs/parts/checker-core-CK43.md
+title: **The pass set as a value, and a grade that builds a compiler from it**
+design: arcs/parts/emitted-speed-X4.md
 status: draft
 updated: 2026-11-07
 ---
 
-# E279 SPEC: **A refined seat's fact is never dropped**
+# E280 SPEC: **The pass set as a value, and a grade that builds a compiler from it**
 
 > The build half, produced by the `design-to-spec` run. The design at
-> `docs/arcs/parts/checker-core-CK43.md` made the design decisions and an audit gated
+> `docs/arcs/parts/emitted-speed-X4.md` made the design decisions and an audit gated
 > them before this element minted. An implementation run follows THIS file.
 
 ## 1. Deliverable
