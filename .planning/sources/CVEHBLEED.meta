@@ -1,0 +1,7 @@
+id: CVEHBLEED
+url: https://cveawg.mitre.org/api/cve/CVE-2014-0160
+origin: raw
+pinned: 2026-11-07
+sha256: b0b80e14890433984e302ac8c3e6fe5d1669bcd52dfd8bd52de6945a2d06dff9
+lines: 1
+bytes: 32944
