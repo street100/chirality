@@ -60,6 +60,7 @@ updated: 2026-11-07
 | the instantiated field rule: each field type is evaluated under the constructor's type arguments, and a linear one at a quantity other than 1 is refused, at every constructor use | `ctor-field-types`, `lib/typing/kernel.chiral:1216-1227`, the refusal at `:1222-1224` | IMPLEMENTED | every constructor |
 | the Pi binder rule judges the declared domain once, at formation, so `(ω _ A)` over a `(type 0)` variable forms, and `infer-app2` checks the argument against the instantiated domain and scales its usage without asking `linear-binder-bad` | `infer-pi-lin`, `lib/typing/kernel.chiral:1044-1051`; `infer-app2`, `:1074-1085` | IMPLEMENTED | every polymorphic def |
 | the surface arrow: a head of `->` or `=>`, an optional leading row item on `=>`, and a list of binders `(q name ty)` | `lib/surface/parse.chiral:183-184`, `parse-arrow` at `:433-453`, `parse-binder` at `:489-493` | IMPLEMENTED | every signature |
+| one written arrow is a chain of Pis and one multi-binder lam a chain of lams: `build-pis` builds a Pi between each pair of written binders, the row on the innermost, and `wrap-lams` nests the lams. A codomain written as its own arrow is a separate `s-arr`. The elaborator's six tables name atoms, constructors, data, globals, prims and shapes, and none says which type is linear | `build-pis`, `lib/surface/surface.chiral:145-150`; `wrap-lams`, `:135`; `s-arr` built at `lib/surface/parse.chiral:451`; `SEnv`, `surface.chiral:90-96` | IMPLEMENTED | every signature, every lam |
 | a design that relies on a captured linear value forcing single use | `docs/examples/E39-effect-row.md:157-159` | DESIGNED | nothing |
 
 **Probes, run 2026-09-30.** Each is a file fed to `bin/chirality check`. The
@@ -96,6 +97,27 @@ leaves the 29 as they are.
 - P3 reddens **0 of 274**. No program in the tree applies such a spine partially
   and keeps the result.
 
+**Census, 2026-11-07, of a codomain written as its own arrow.** A textual scan of
+every `.chiral`, `.prog` and `.port` file under `lib/`, `prog/` and
+`tools/test/samples/`, symlinks left out, for an arrow whose binder list holds a
+`1` binder and whose codomain is a written unmarked arrow, at any position in any
+form. The script is not in the tree. It finds four, and the same four whether or not
+the binder's type is required to be one of the 95 linear names that the porttypes
+and the data with a `1` field register:
+
+- `mux-step : (=> (1 v SockVec) (=> I64 SockVec))`
+  (`lib/capability/lincoll.chiral:80`), filled by `(lam (v ready) …)` (`:81-82`),
+  whose inner lam captures `v`. Its callers apply it in full
+  (`lib/runtime/supervisor.chiral:112`).
+- CN-02's three `mk : (=> (1 s Sock) (=> I64 Unit))` probes under
+  `tools/test/samples/_wip/`. With `(ulimit -s unlimited; bin/chirality check FILE)`
+  at `80a32377` (`bin/chirality-bin` sha256 `17a6769dc042…`), `cn-cap-def-let1.prog`
+  checks OK at exit 0, and `cn-cap-def-letw.prog` and `cn-cap-twice.prog` are refused
+  with `load: field binder usage mismatch`, exit 1.
+
+No extern has the shape. Every other capture of a linear binder in the tree sits
+inside one written spine.
+
 **Probes, run 2026-11-07 at `770550e7`.** Each with `(ulimit -s unlimited;
 bin/chirality check FILE)` on the working tree's `bin/chirality-bin` (sha256
 `de80e2bae703…`). The last three are one `compile-main` each over
@@ -124,9 +146,12 @@ out of that context. Missing:
 2. a lam rule that refuses a linear capture into an arrow not so marked;
 3. `is-linear` answering true for a marked arrow, which puts every existing
    binder rule (Pi, let, data field) in force over closures with no new site;
-4. an arrow after a linear argument in a curried spine being marked, at
-   introduction and elimination alike, or P1's 113 targets redden and PRB-101
-   still checks through partial application;
+4. a Pi formed between two binders of one written arrow being marked when the
+   arrow is formed, after a linear binder or inside a marked arrow, or P1's 113
+   targets redden and PRB-101 still checks through partial application;
+   ⚑ *This item read "an arrow after a linear argument in a curried spine being
+   marked, at introduction and elimination alike" until 2026-11-07,
+   [[decisions/decision-seal-block-mark]] option (f).*
 5. a written form for the mark, for the positions no derivation reaches: a
    parameter that takes a linear closure, an annotation, a declared result;
 6. the refusal asserted with its control.
@@ -164,20 +189,30 @@ to H and homed in §5.
 - **Form:** `t-pi` and `v-pi` gain a field `m` of type `Qty`, `q1` for a closure
   used once and `qw` for an unrestricted one. The lam arm refuses a linear
   capture unless `m` is `q1`. `is-linear` gains a `v-pi` arm reading `m`.
-  `conv-struct` and `subtype`'s `v-pi` arm compare `m` beside `q`. The spine
-  rule sets `m` to `q1` on a codomain arrow whose binder's domain is linear or whose own `m` is `q1`,
-  both in `check-body` and in `infer-app2`. The precedent is Walker's
-  containment rule for qualified types (ATTAPL, 2005, ch. 1), Alms's arrow
-  qualifier (Tov and Pucella, POPL 2011), and System F°'s kinded arrow
-  (Mazurak, Zhao and Zdancewic, TLDI 2010), where a closure's qualifier bounds
-  the qualifiers of what it captures and a curried arrow after a linear argument
-  inherits it. None of the three is pinned in this tree.
+  `conv-struct` and `subtype`'s `v-pi` arm compare `m` beside `q`. The
+  elaborator marks, when it forms the arrow, a Pi between two written binders
+  after a linear one, and every Pi of an arrow written `->1` or `=>1`. The
+  precedent is Walker's containment rule for qualified types (ATTAPL, 2005,
+  ch. 1), Alms's arrow qualifier (Tov and Pucella, POPL 2011), and System F°'s
+  kinded arrow (Mazurak, Zhao and Zdancewic, TLDI 2010), where a closure's
+  qualifier bounds the qualifiers of what it captures (WALKERSUB:319,
+  ALMSLONG:1107-1110, FDEGTLDI:361-364) and a curried arrow's qualifier is what
+  its inner closure captures (Alms's `K`, ALMSLONG:517-518), all pinned under
+  [[records/findings]] FD-158.
+  ⚑ *This read "The spine rule sets `m` to `q1` on a codomain arrow whose
+  binder's domain is linear or whose own `m` is `q1`, both in `check-body` and in
+  `infer-app2`" and "a curried arrow after a linear argument inherits it. None of
+  the three is pinned in this tree" until 2026-11-07. FD-158 finds that rule in
+  none of them (`records/findings.md:5240`, 6(d)), and
+  [[decisions/decision-seal-block-mark]] replaced it.*
 - **Costs:** a field on the Pi, so every pattern over `t-pi` or `v-pi` changes
   arity: 48 lines over 13 files under `lib/` and `prog/`, 41 carrying `(t-pi `
   and 9 `(v-pi `, measured 2026-11-07 (40 over 10 on 2026-09-30). A new
   `Subject` arm with its renderings in `lib/typing/diag.chiral`.
   A printer case in `lib/surface/pretty.chiral`, or a `type mismatch` between a
   marked and an unmarked arrow prints two identical types. A surface spelling.
+  The elaborator learns which types are linear, which none of its tables holds
+  (`lib/surface/surface.chiral:90-96`).
 - **Forbids:** returning, duplicating or dropping a closure over a linear value;
   passing it where an unrestricted arrow is expected. Wanted, each of them.
   Through a seat a type variable opens, the drop passes until §3's second part
@@ -299,25 +334,55 @@ from them.
    linear and `m` is not `q1`, refuse with `(r-linear (subj-lam-capture) m)`.
 2. **Linear arrow.** `is-linear` answers true for `v-pi` with `m` at `q1`, so
    `linear-binder-bad` and `linear-bad?` refuse it at `0` and ω.
-3. **Spine.** The codomain instance of a `v-pi` whose domain is linear, or whose
-   `m` is `q1`, has its `m` set to `q1` if it is a `v-pi`. Applied where
-   `check-body` instantiates `cod` and where `infer-app2` does.
+3. **Formation.** A Pi that `build-pis` forms between two binders of one written
+   arrow (`lib/surface/surface.chiral:145-150`) is marked `q1` when the binder
+   before it is linear, and every Pi of an arrow written `->1` or `=>1` is marked.
+   A partial application at such a Pi holds the binder's value or the one-shot
+   closure, and the inner lam of every inhabitant holds it too, since a
+   multi-binder lam is nested (`wrap-lams`, `:135`) and a binder at `1` is used in
+   the innermost body. So the formed mark is what the inhabitant captures, Alms's
+   `K` (ALMSLONG:517-518) and T-Abs_alg (ALMSLONG:1246). A codomain written as its
+   own arrow keeps its written mark, and rule 1 checks the lam that fills it
+   (F°'s T-LAM, FDEGTLDI:361-364; Walker's T-Abs, WALKERSUB:319). The mark is in
+   the type: `conv` and `subtype` compare it by rule 4, `infer-app2` reads it off
+   the codomain's instance, and nothing is set at `check-body` or at
+   `infer-app2`. `build-pis` has no `Sig`, so the elaborator is handed the names
+   `is-linear` reads (`sig-latoms`, `sig-ldatas`, `lib/typing/kernel.chiral:338-339`)
+   and judges a binder's written type off the syntax, as `ty-result-linear` does
+   (`:384-389`): a registered atom, a linear data, or a marked arrow. A type that is
+   a variable marks nothing (Scope).
+   ⚑ *This rule read "**Spine.** The codomain instance of a `v-pi` whose domain is
+   linear, or whose `m` is `q1`, has its `m` set to `q1` if it is a `v-pi`. Applied
+   where `check-body` instantiates `cod` and where `infer-app2` does" until
+   2026-11-07. [[decisions/decision-seal-block-mark]] option (f) replaced it,
+   `records/author-calls.md:757` with FD-158. The one-spine signatures keep their
+   text. A codomain written as its own arrow over a capture of the linear binder
+   writes `=>1`, one site in the tree (`mux-step`, §2's census of 2026-11-07).*
 4. **Conversion and subtyping.** `conv-struct` and `subtype`'s `v-pi` arm
    compare `m` by `qeq` beside `q` (`lib/typing/kernel.chiral:779`, `:918`).
    `subsume` sends two arrows to `subtype`'s arm and never to `conv-struct`, so a
    comparison in `conv-struct` alone lets a marked arrow pass where an unmarked
-   one is wanted, and PRB-101's `(twice (mk …))` checks. An unmarked function
-   passes where a marked one is wanted by eta, `(lam (x) (g x))`, which checks
-   against either.
+   one is wanted, and a partial application of `cl : (=> (1 b Backend) I64 Unit)`
+   passed to `twice` checks. An unmarked function passes where a marked one is
+   wanted by eta, `(lam (x) (g x))`, which checks against either.
    ⚑ *This rule named `conv-struct` alone until the DESIGN audit of 2026-11-07;
    `subtype` gained its `v-pi` arm at `9bb5f96c` (`E39` step 2, 2026-11-06).*
+   ⚑ *Its example was PRB-101's `(twice (mk …))` until 2026-11-07. Under rule 3
+   as it now reads, `mk`'s written codomain is unmarked and rule 1 refuses `mk`'s
+   lam.*
 
 **Scope.** Rules 1 and 2 ask `is-linear`, which answers `_ false` for a type
 variable (`lib/typing/kernel.chiral:335-340`). Inside a body that binds
 `(0 A (type 0))`, a capture of a variable of type `A` makes no closure linear,
 and a marked closure passed at an ω seat that `A` opens,
 `(drop (=>1 I64 Unit) (cl2 (adopt-fd 5)))`, is dropped. Both close with
-`checker-core/CK35`, and this row's gate asserts neither.
+`checker-core/CK35`, and this row's gate asserts neither. Rule 3 reads a binder's
+written type, so after `(1 a A)` it marks nothing: a partial application there, a
+field of arrow type, and a written codomain arrow over `a` are unmarked, and the
+class closes with `checker-core/CK35` as well. Deriving the mark at `infer-app2`
+from the applied argument's instance is the elimination half of the rule 3 that
+was replaced, under another name, and it is not taken
+([[decisions/decision-seal-block-mark]], its settling note's second correction).
 
 **Soundness.** The rule rests on the containment rule of the qualified-type
 literature in Shape A: a closure is at least as restricted as what it captures,
@@ -339,7 +404,10 @@ the `ruled` row) makes the buffer effectful and the seal its own item, and
 (`docs/arcs/memory-discipline-arc.md:107`). `M9` closes an escaping closure by
 the region in its effect (`docs/arcs/memory-discipline-arc.md:108`). This row
 closes it by the linearity of what it captured. The two sit on different fields
-of the arrow and each refuses its own case without the other.
+of the arrow and each refuses its own case without the other. The seal keeps one
+form: its block is `(1 k (=>1 (row (st s) e) (0 s Region) Unit A))`, marked on both
+its Pis, and its result is `A` as the caller writes it
+([[decisions/decision-seal-block-mark]] (f); the SPEC's step 3).
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
@@ -361,13 +429,18 @@ effectful arrow with a row reads `(=>1 (row put) (1 h Fd) I64)`: the quantity
 on the head, the row first among the items. This section was NEEDS-AUTHOR 4 and
 kept the frontmatter at `blocked`; the question as put to the author follows.
 
-**In plain words.** Rule 3's derivation covers every curried spine, which is
-every site the tree has (P2 and P3, 0 of 274). A written mark is needed only
-where no derivation reaches: a parameter that takes a linear closure, as in the
-fourth probe row, an annotation `(the T (lam …))`, and a declared result that
-returns a closure over a handle bound inside the body, as `mk2`. Zero sites in
-the tree need it today. Every new program that passes a one-shot continuation
-over a handle needs it, `E39`'s `handle-div` among them.
+**In plain words.** Rule 3's derivation covers every curried spine written as
+one arrow, which is every site the tree has but one (P2 and P3, 0 of 274; §2's
+census of 2026-11-07). A written mark is needed only where no derivation reaches:
+a parameter that takes a linear closure, as in the fourth probe row, an
+annotation `(the T (lam …))`, a declared result that returns a closure over a
+handle bound inside the body, as `mk2`, and a codomain written as its own arrow
+over a capture of the linear binder, as `mux-step`. One site in the tree needs it
+today, `mux-step`. Every new program that passes a one-shot continuation over a
+handle needs it, `E39`'s `handle-div` among them.
+⚑ *This read "Rule 3's derivation covers every curried spine, which is every site
+the tree has" and "Zero sites in the tree need it today" until 2026-11-07, when
+rule 3 became the mark formed with the arrow.*
 
 **Measurement.** Quantities are written as a leading numeral on a binder,
 `(1 b Backend)` (`try-qbinder`, `lib/surface/parse.chiral:58-80`, which takes
@@ -384,14 +457,18 @@ binder already uses, and leaves the seat on the head where it is.
 
 ## 6. The mint packet
 
-- **Elements:** one. The mark, the lam rule, the `is-linear` arm and the spine
-  rule constrain each other: without rule 3, rule 1 reddens 113 targets;
-  without rule 1, rule 2 has nothing to judge.
+- **Elements:** one. The mark, the lam rule, the `is-linear` arm and the
+  formation rule constrain each other: without rule 3, rule 1 reddens 113
+  targets; without rule 1, rule 2 has nothing to judge.
+  ⚑ *This read "the spine rule" until 2026-11-07. The catalog and ledger rows
+  below are E260's as minted; `docs/elements/catalog.md` and
+  `docs/elements/ledger.md` still carry the spine rule's text and owe the
+  amended wording given here.*
 - **Band:** `UNASSIGNED`. The arc reserves no block.
 - **Catalog row:**
-  `| E<NN> | **A closure over a linear value is linear**: the Pi carries a multiplicity `m`; a lam whose captured usage touches a linear binder checks only against an arrow at `m = 1`; `is-linear` answers true for such an arrow, so E159's binder rules and the loader's field rule hold over closures outside a seat a type variable opens (`checker-core/CK35`); `conv` and `subtype` compare `m`; the arrow after a linear argument in a curried spine is marked at introduction and elimination. Refuses PRB-101's closure cases, its own probe and `reject_partial_app_bound_omega.prog`, and CK-05's `mk2`; the 2026-09-30 probe kernels for the lam and spine rules reddened none of 274 passing targets | design; `lib/surface/syntax.chiral`, `lib/typing/kernel.chiral`, `lib/typing/diag.chiral`, `lib/surface/parse.chiral`, `lib/surface/pretty.chiral` | qualified types with closure containment, Walker ATTAPL ch. 1, Alms, System F° (law) | SH |`
+  `| E<NN> | **A closure over a linear value is linear**: the Pi carries a multiplicity `m`; a lam whose captured usage touches a linear binder checks only against an arrow at `m = 1`; `is-linear` answers true for such an arrow, so E159's binder rules and the loader's field rule hold over closures outside a seat a type variable opens (`checker-core/CK35`); `conv` and `subtype` compare `m`; a Pi formed after a linear binder, or inside an arrow written `->1` or `=>1`, is marked with the arrow, and a codomain written as its own arrow keeps its written mark. Refuses PRB-101's closure cases, its own probe and `reject_partial_app_bound_omega.prog`, and CK-05's `mk2`; the 2026-09-30 probe kernels for the lam and spine rules reddened none of 274 passing targets, and one site, `mux-step`, writes its codomain `=>1` | design; `lib/surface/syntax.chiral`, `lib/typing/kernel.chiral`, `lib/typing/diag.chiral`, `lib/surface/surface.chiral`, `lib/surface/parse.chiral`, `lib/surface/pretty.chiral` | qualified types with closure containment, Walker ATTAPL ch. 1, Alms, System F° (law) | SH |`
 - **Ledger row:**
-  `| E<NN> | kernel | design | A closure over a linear value is linear: the Pi's multiplicity, the lam capture rule, `is-linear` over arrows, the spine rule. Check: a gate phase with PRB-101, `mk2`, `reject_partial_app_bound_omega.prog` and the parameter case refused, and the in-body single use and a curried spine over a linear first parameter admitted; four mutants run against it, each with its pinned red set: rule 1's capture test removed (`mk2` and the parameter case lose their refusal), rule 2's `v-pi` arm removed (the partial-application probe checks), rule 3 removed (the curried-spine control is refused), `m` left out of `subtype`'s comparison (PRB-101 checks); BUILD RULE `C1 == C2` | `checker-core/CK20` | SH |`
+  `| E<NN> | kernel | design | A closure over a linear value is linear: the Pi's multiplicity, the lam capture rule, `is-linear` over arrows, the mark formed with the arrow. Check: a gate phase with PRB-101, `mk2`, `reject_partial_app_bound_omega.prog`, the parameter case and a partial application passed to an unmarked seat refused, and the in-body single use, a curried spine over a linear first parameter and a written `=>1` codomain admitted; four mutants run against it, each with its pinned red set: rule 1's capture test removed (PRB-101, `mk2` and the parameter case lose their refusal), rule 2's `v-pi` arm removed (the partial-application probe checks), rule 3's mark after a linear binder removed (the curried-spine control is refused), `m` left out of `subtype`'s comparison (the partial application passed to `twice` checks); BUILD RULE `C1 == C2` | `checker-core/CK20` | SH |`
 - **Size:** about 14 files and 230 lines. The field is 48 pattern lines over 13
   files (`grep -rn '(t-pi \|(v-pi '` over `lib/` and `prog/`, 2026-11-07; 40
   over 10 on 2026-09-30), about one line each, and the `subtype` comparison one. The probe kernels put rules 1 and 3 at about 45 lines;
@@ -412,7 +489,7 @@ binder already uses, and leaves the seat on the head where it is.
 
 | what | why this row needs it | where it would go |
 |---|---|---|
-| a pinned source for the containment rule | §5's soundness names Walker, Alms and System F°, and no pin in the tree carries any of them. Shape G leans on F°'s kinds, Alms's bounded type variables and Rust's `Copy`, also unpinned | a `research` run, an `FD` row |
+| a pinned source for the containment rule | §5's soundness names Walker, Alms and System F°. Shape G leans on F°'s kinds, Alms's bounded type variables and Rust's `Copy` | ⚑ held: pinned 2026-11-07 under FD-158 (`records/findings.md:5226-5245`), Walker, Alms, F°, and Rust's closure traits and `thread::scope`. This cell read "no pin in the tree carries any of them" until then |
 | a roster row for the type variable's linearity | §3's second part and Shape G. PRB-127's owner line names it (`records/lenses/problems.md:1791`) | ⚑ held: rostered 2026-11-07 as `checker-core/CK35` (`docs/arcs/checker-core-arc.md:235`), its default the open call at `records/author-calls.md:756`; that row's `element-design` puts G's spelling to the author |
 | E39's one-shot continuation typed with a marked arrow | `docs/examples/E39-effect-row.md:157-159` passes a capture of `s2` to `handle-div`; under this row that parameter must be a linear arrow or the lam is refused | `E39`'s design, homed on the enforcement arc |
 | the capability bank's shard B.3 sentence | "A held port cannot be *copied* into two authorities" (`docs/banks/capability.md:150`) is false through a returned closure until this row builds, and through a seat a type variable opens until `checker-core/CK35` builds | a `doc-audit` of [[banks/capability]] |
