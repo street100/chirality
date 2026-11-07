@@ -5,7 +5,7 @@ title: the residual instrument: `x-alo` traffic separated from `x-galo` traffic 
 kind: tool
 origin: new
 req: 4
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -146,8 +146,8 @@ What the table establishes:
 from `wait4`: `sB` 107 to 109, `sD` 114,748 to 114,754, `sA` 141,117 to 141,118.
 `sD`'s excess over `sB`, 114,640, is within 8 pages of 100,000 x 4,696 / 4,096 =
 114,648, and `sA`'s 141,009 within 7 of 141,016: every fresh arena page faults
-once. That is the `sys` share the doc saw at `:215-219`, now a deterministic
-count. The same runs' timings stay out of this design: `/proc/loadavg` read 1.60 and
+once. That is the `sys` share the doc saw at `:215-219`, now a count stable to
+a few pages. The same runs' timings stay out of this design: `/proc/loadavg` read 1.60 and
 `sB`'s user time ran 0.316 to 0.677 s, outside the doc's quiet band, so another
 lane held the machine (`docs/benchmarks/README.md:50-53`, the load named with
 any ratio).
@@ -210,7 +210,7 @@ for a revisit of the arc, which this run does not write.
   `time` mode's. Large N. Another conformer, until its encodings are added.
   Per-function attribution, since the ELF carries no symbols and the label
   offsets `emit-with` returns (`lib/lowering/mach/emit-core.chiral:562`) are not
-  written beside it. When a register allocator lands (`B3`), a slot move
+  written beside it. When `B3`'s location vocabulary lands (`:272` there), a slot move
   changes meaning and the tool's output says which class it counts.
 
 ### Shape B: metered emission
@@ -279,21 +279,21 @@ shape.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Which shape | RESOLVED: A | P2 to P5; B and C change what the compiler emits, so each runs `build-new → test → promote` (`docs/definitions/working-discipline.md:15-21`), and A sits where "everything that is not the compiler has no ceremony" (`:72`) |
-| 2 | The `x-alo`/`x-galo` split as worded | RESOLVED: the tool prints all four arms; on the shipping path `x-alo` and `x-bnw` read 0 by construction | `lib/lowering/x64/emit.chiral:9-15`, `lib/memory/alloc.chiral:5-6`, P2. The arc's wording goes to a revisit, out of this run |
+| 2 | The `x-alo`/`x-galo` split as worded | RESOLVED: the tool prints all four arms; on the shipping path `x-alo` and `x-bnw` read 0 by construction | `lib/lowering/x64/emit.chiral:9-15`, `lib/memory/alloc.chiral:5-6`, P2. The `x-alo` column answers the row's words with a zero by construction, and the informative split is cells against byte cells in a tracer beside the counter, so requirement 4 (`docs/arcs/emitted-speed-arc.md:274-280`) and the roster title owe a `revisit` (RESCOPE) before requirement 4 can close on this tool; out of this run |
 | 3 | Python in `tools/bench/` | RESOLVED: as the driver already does | `tools/bench/crypto-kernel.sh:148-155` embeds `python3` for the site scan |
 | 4 | When the baseline is taken | RESOLVED: at this element's build, before `E264`, `E265` or `E266` promotes; `E263` alone moves no figure | `docs/arcs/emitted-speed-arc.md:176-179`; `docs/arcs/parts/emitted-speed-X2.md:26-28`; P3's table is the provisional baseline on `17a6769d…` |
-| 5 | The re-run after the pass | DEFERRED(`E264`, `E266`) | the arc's requirement 4 closes on the re-run once the producers land; `X3`'s ledger row carries `heap-allocated` rows already (`docs/elements/ledger.md:517`) and takes `crypto-kernel.sh trace` beside them at its SPEC |
-| 6 | A gate over the figures | RESOLVED: none; the observable is a dated doc | `docs/arcs/emitted-speed-arc.md:274-280`; a bar would need the budget `records/author-calls.md:55` leaves open |
+| 5 | The re-run after the pass | DEFERRED(`E264`, `E266`) | the arc's requirement 4 closes on the re-run once the producers land; `X3`'s ledger row carries `heap-allocated` rows already (`docs/elements/ledger.md:517`) and takes `crypto-kernel.sh trace` beside them at its SPEC; `E266`'s SPEC is already written (`docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md`) and names no trace run, so its re-run rides requirement 4's dated re-run |
+| 6 | A gate over the figures | RESOLVED: none; the observable is a dated doc | `docs/arcs/emitted-speed-arc.md:274-280`; a bar would need the target ratio and the budget `records/author-calls.md:54-55` leave open |
 | 7 | Time | RESOLVED: the tracer reports none | the `time` mode stays the clock (`tools/bench/crypto-kernel.sh:158-168`) |
-| 8 | Coupling to the conformer's encodings | RESOLVED: the decoder cites them, and the run refuses on an arm sum, a window count or an unclassified commit | P2, P3, P5; `lib/lowering/x64/mach.chiral:427`, `:441`, `:445`, `:461`, `:491-493`, `:519-522` |
+| 8 | Coupling to the conformer's encodings | RESOLVED: the decoder cites them, and the run refuses on an arm sum, a window count or an unclassified commit. A cell popped from `E83`'s free lists (`docs/arcs/parts/memory-discipline-M3.md:467`) stores no `heapptr` and moves no counter, so neither the scan nor the sum sees it; once `E83` ships, its reuse sites are an arm the decoder classes or refuses, at this element's SPEC | P2, P3, P5; `lib/lowering/x64/mach.chiral:427`, `:441`, `:445`, `:461`, `:491-493`, `:519-522` |
 | 9 | `neuron-loop.sh` as a second consumer | DEFERRED to the SPEC | it brackets with `heap-allocated` (`tools/bench/neuron-loop.sh:45`, `:50`); whether each subject reads it exactly twice is unmeasured here |
 
 No NEEDS-AUTHOR. Every row derives from a measurement, a settled document, or
 an element that exists.
 
-**Siblings.** `X4` and `X5` are being designed beside this run and neither
-gates it. `X5`'s outside control is a `gcc` binary; Shape A counts its retired
-instructions as readily, while the slot and arm columns are chirality's own.
+**Siblings.** `X4` is minted as `E280` and `X5` is designed; neither gates
+it. `X5`'s outside control is a `gcc` binary, which has no `nb-heap-allocated`, so
+the tool refuses it on the window count; counting it needs a window of its own.
 
 ## 6. The mint packet
 
@@ -319,3 +319,45 @@ instructions as readily, while the slot and arm columns are chirality's own.
   [[benchmarks/OPT-CANDIDATES-2026-09]] (`B13`, `B14`, `D12`), [[banks/memory]],
   [[banks/verification]], `E259`, `E263`, `E264`, `E265`, `E266`,
   `emitted-speed/X3`, `emitted-speed/X5`, `emitted-speed/X13`.
+
+## 7. DESIGN audit, 2026-11-07
+
+Read against the working tree, `master` at `d074e196` with other lanes'
+uncommitted hunks in `lib/`, `prog/` and `tools/test/run-tests.sh`, and
+`bin/chirality-bin` at sha256 prefix `17a6769dc042e467f5fc6345`, 1,757,560 B,
+the binary P1 to P5 name. `docs/arcs/parts/enforcement-N72.md:72`, `:314` cite
+this file at `:106-107` and `:307`, so every FIX above edits in place and holds
+the line count.
+
+**Verdict: PASS.** No author-tier FLAG.
+
+| # | check | finding |
+|---|---|---|
+| 1 | Citation truth | every `file:line` in §1, §2 and §5 opened in the live tree and says what the design says: the four arms at `mach.chiral:483`, `:515`, `:657`, `:691`, `x-trap` `:461`, `enc-stheap` `:427`, the field forms `:441`, `:445`, `nb-heap-allocated` `:565-579`; `emit.chiral:4-15` binds `alloc-growing` at all three entries; `alloc.chiral:5-6`, `:9-12`, `:18-24`; `emit-core.chiral:155`, `:167`, `:562`; the driver's brackets `:65-67`, sites mode `:143-156`, timing `:113-122`, `:158-168`; the bench doc's `:63-65`, `:84-91`, `:153-157`, `:200`, `:215-219`, `:309-313`; `B13` `:282`, `B14` `:283`, `D12` `:384`; ledger `:516-519`, `X3` as `E264` at `:517`. FIXes: `B3` is a location vocabulary (`OPT-CANDIDATES-2026-09.md:272`), not a register allocator; question 6's open bar is the target ratio and the budget, `:54-55`, not `:55` alone; P4's fault count drifts a few pages run to run, so "deterministic" became "stable to a few pages". `lib/crypto/chacha.chiral:72-96` holds `Q4`, `qround` and `dround`; `block-init` is at `:114`, which the field-count derivation also leans on |
+| 2 | Phantom feature | no bank and no tool counts slot, field or instruction traffic; the counter sums every bump arm. The delta is real. The premise holds: `x-alo` and `x-bnw` are reached only through `mach-alo` and `mach-bnw` (`lib/lowering/mach/mach.chiral:91`, `:99`), bound only by `alloc-fixed`, which nothing in `lib/` or `prog/` imports; Phase 56 copies it over `alloc-growing` in a scratch tree (`tools/test/zero-contract.sh:78-79`). A scan of `bin/chirality-bin` for `cmp rcx,[rip+d]` finds 12,058 sites, 0 trapping, 11,982 cell and 76 byte, and no `jbe +2; ud2` anywhere; `sA`'s subject reads 0, 57, 76 |
+| 3 | Shape honesty | four distinct shapes, and the call holds against each. B and C change emission to observe it and run the BUILD RULE; C answers half the row; D waits on an install and an unverified address-space question. A breakpoint-per-block variant of A is faster but needs a block decoder and reads the same bytes; it is a SPEC choice inside A, not a fifth shape |
+| 4 | Decision discipline | question 2 FIX: the row is answered by its words only through a zero, so requirement 4 and the roster title owe a `revisit` (RESCOPE) naming the cell against byte-cell split and the tracer beside the counter; that revisit is a session stage, not an author call. Question 5 FIX: `E266`'s SPEC is written and carries no trace run, so its re-run rides requirement 4. Question 8 FIX: `E83`'s free-list reuse (`memory-discipline-M3.md:467`, audited) stores no `heapptr`, so a reused cell escapes the scan and the sum; the SPEC owes it an arm or a refusal. Siblings FIX: `X4` is minted (`E280`), and the tool as specified refuses `X5`'s `gcc` binary on the window count |
+| 5 | Mint packet | band `UNASSIGNED` matches `docs/arcs/emitted-speed-arc.md:16-21`. Catalog row 7 columns, ledger row 5. `E259`, `E263` to `E266` are minted. One element holds: the doc section is the tool's first output and the mode its re-run |
+| 6 | Position sweep | a bench tool that parses only ELFs this tree's compiler emitted; not applicable |
+
+**Probe re-run.** The design's P3 script is
+`/tmp/claude-0/-workspace-chirality/294b32ac-ed81-436c-ae2b-3410918ebd27/scratchpad/x6/slotwin2.py`,
+64 lines, though §2 does not name it. Re-run on the design's eight ELFs, it
+reproduces every cell of P3's table and every derived figure: 27,360, 6,640,
+7,040 for `sB`; 1,453, 387, 392, 16, 16, 136 for `sI`; 31,824, 7,901, 7,837,
+496, 496, 4,696 for `sD`; 57,177, 16,337, 14,525, 528, 512, 4,832, 944 for
+`sA`; 3,011 instructions (11.0%), 874 loads and 405 stores; 13,680 of 27,360
+and 15,738 of 31,824 slot moves. `sA-1` and `sD-1` rebuilt from their `.prog`
+by `bin/chirality` are byte-identical to the design's ELFs. P4 at
+N = 100,000, five runs each: `sB` 98 to 110, `sD` 114,743 to 114,750, `sA`
+141,110 to 141,111 minor faults, a few pages off the design's ranges and inside
+its 8-page claim. P5 was checked only for the `[rbp+disp8]` `mov` forms on
+`sA`, none found; its `rsp` SIB and ALU-operand halves were not re-run. P1 was
+not re-run; its ladder is the doc's at `:84-91`.
+
+**Prior art.** No `FD` row pins `ptrace(2)`, Valgrind or Pin; the design names
+them as owed research and the shape it picks is verified by its own probe, so
+no figure here leans on an unpinned source.
+
+**Next:** `pack.py emitted-speed/X6 --mint`, then the arc's requirement 4
+`revisit` (RESCOPE).
