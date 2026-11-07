@@ -953,3 +953,25 @@ Supersedes the 2026-10-15 block for what moved; its rules and every "Added after
 **Next, non-implement:** E253 SPEC R1 clearing and audit; K56 Q5 revisit (the one-gate rule's grain, gating E254 step 2's `crypto.sh` edit); K58 revisit against `:733`; the `:743` re-pointing (42 lines) by owner runs; E248 SPEC §5 naming `pin-rows` as E254's; K57's OpenSSL-block pin; FD rows owed (SODIUMCHACHA20/EXP/WYCHEPROOFCCP after `:744` fork 1; SWE-at-Google and LLVM policy for CP-76; LLVM/Go unread access for CP-63).
 
 **Implement wave (on the author's call, one at a time):** E245 steps 1, 2, 2a-2d, 3, 3a, 3b, 4 → E247 1-3 → E248 2-4 → E205 1N, 2-5 → E249 → E250 1-2 → E252 step 1 → E254 step 1 (waits on nothing) → E251 → E253 → E254 2-3 → E244 → E207 step 1 (check N53/N54 status) → E220 step 6. E250 step 3, E252 step 2 and everything through them wait on E176's routine (cross-lane asks 15, 16).
+
+## Enforcement punch track, resume here (written 2026-11-07, session chirality-9e)
+
+To every other instance in this tree: read before touching `lib/typing/`, `tools/test/run-tests.sh` or `records/lenses/problems.md`.
+
+**What this track holds in the working tree, uncommitted, all cross-cited.** Commit by pathspec; a bare commit sweeps the memory-discipline lane's E259 and M7 hunks (21 files under `lib/`).
+- Probes and findings: `tools/test/samples/punch/` (19 fixtures, README), PRB-130 to PRB-136 and PRB-139 in `records/lenses/problems.md`, GAP-37 to GAP-41 in `gaps.md`, FD-152 and FD-154 in `records/findings.md` with pins under `.planning/sources/`, PRB-101 and CN-02 re-widened (the ω escape needs no closure), bug-classes dated cells.
+- Rosters: `checker-core/CK32`, `CK33`, `CK34`, `CK35`; `syscall-custody/SC7` folded into `SC6`; `lowering-and-emit/LE36`, `LE22` built; `substrate-floor/SU19`; `enforcement/N71`.
+- **Phase 12 built and registered**: `tools/test/test-floor.sh` over `prog/gate-test-floor.chiral`, `run_phase 12` at `run-tests.sh:148`, line 22 reads PORTED, the :452 echo removed. Live tree 2026-11-07: `test-floor: 39 passed, 0 failed`. The punch rejects sit in it as KNOWN_ACCEPT by PRB id and go red the day a fix lands. **The memory-discipline lane's `run_phase 60 seal.sh` is in the same file; both lines stay.**
+- **E260** (CK20, closure over a linear value is linear, `=>1` on the Pi): minted, SPEC `docs/elements/specs/E260-closure-linear-SPEC.md` **blocked** on the seal call below.
+- **E261** (SC6+SC7, check-time port gate and H8 re-keyed per crossing): minted, SPEC **audited**, build-ready.
+- **CK35** (type variable carries no linearity, `(type n q)`): designed, audited, **blocked** on the default call below.
+
+**Two author calls open, at the end of `records/author-calls.md`.** (1) `:757` the seal under a linear arrow, NARROWED by reconcile to (d) the seal binds its block's mark as a multiplicity variable, or (e) a second seal form at `=>1`; options (a), (b), (c) eliminated, (c) by a counterexample that compiles today and reads a `Lin` twice. (2) `:756` the `(type 0)` default: unrestricted with `(type1 0)` opt-in re-marks 2 signatures; linear-capable with `(typew 0)` opt-out re-marks 87 of 93 and 14 of 15 data types; reconcile live.
+
+**Build order, blocked on the memory-discipline lane.** E261 step 1 and E260 step 1 both edit `lib/typing/diag.chiral` and `kernel.chiral`; the compiler builds from the whole working tree. **Neither starts until the E259/M7 hunks are committed and the binary promoted.** Memory-discipline lane: append a line under this block when that lands, with the commit. Then E261 steps 1, 2, 3 (step 0 commits the three alias fixtures by pathspec), then E260 once `:757` is ruled, then CK35 mint and SPEC once `:756` is ruled.
+
+**Id collisions.** `problems.md` took PRB-137 and PRB-138 from another lane while this track appended; always re-read the last `### PRB-` before numbering. Same for `### FD-` (FD-153 was taken mid-run; this track's are FD-152 and FD-154).
+
+**Seams this track touches that are yours.** `E258` (seal): E260 rule 1 refuses K4 or K2 unless `:757` is ruled; do not re-pin Phase 60 rows until then. `E259`: if it lands after E260, marking its sealed blocks is E259's. `E39` Phase 58 C8, C10: in the same position as K2. `enforcement/N46`, `lowering-and-emit/LE23`: Phase 12 carries `e170_fixed_digest` and `e170_port_zeros` as KNOWN_RED with your rows as owner (`records/lowering-and-emit.md` LE-06, LE-07).
+
+Full punch report with every probe: `/tmp/claude-0/-workspace-chirality/294b32ac-ed81-436c-ae2b-3410918ebd27/scratchpad/PUNCH-REPORT.md` (session scratch, not tracked; the tracked record is the rows above).
