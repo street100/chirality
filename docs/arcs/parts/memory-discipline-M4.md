@@ -5,7 +5,7 @@ title: alloc-dps, the emit buffer
 kind: law
 origin: new
 req: 1
-status: draft
+status: blocked
 updated: 2026-11-07
 ---
 
@@ -253,11 +253,11 @@ with `Bbuf` once built, or the live `Pool` today. ⚑ **2026-11-07, MD-12: met.*
 
 ## 4. The shapes
 
-Closed by §3. §2's tables hold the forms that were tested.
+Closed by §3. §2's tables hold the forms that were tested. ⚑ **Reopened 2026-11-07, MD-12: the shapes are §9.4.**
 
 ## 5. The call
 
-Closed by §3.
+Closed by §3. ⚑ **Reopened 2026-11-07, MD-12: the call is §9.5, and it waits on `records/author-calls.md:751`.**
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
@@ -270,7 +270,7 @@ Closed by §3.
 
 ## 6. The mint packet
 
-- **Elements:** none. `E84` is minted and closes, so the mint step does not run.
+- **Elements:** none. `E84` is minted and closes, so the mint step does not run. ⚑ **Superseded 2026-11-07, MD-12: `E84` stays and is rewritten as the sized byte builder, §9.6. Every bullet below is the 2026-10-31 closure and no longer the packet.**
 - **Band:** none drawn. `E81-E85` stands advisory.
 - **Catalog row, on §7's FLAG:** `docs/elements/catalog.md:334` keeps its number and gains: `⚑ **Closed 2026-10-31, memory-discipline/M4.** Emit's chunk quadratic left at asm-reloc's balanced join before the 2026-08-30 migration, and a third E82 scope, if M2 takes it, reaches the peak this element's buffer does. nb-bcat's quadratic in callers stays open with no owner. docs/arcs/parts/memory-discipline-M4.md §2.`
 - **Ledger row, on §7's FLAG, unsound as drawn:** `docs/elements/ledger.md:175` reads `| E84 | alloc-dps | superseded | `alloc-dps` (destination-passing), reshaped into E82's scopes (`memory-discipline/M2`). | | SH |`. The ledger's `superseded` keeps the row (`docs/elements/ledger.md:30-32`).
@@ -395,3 +395,132 @@ and flattens through the same fill, and a doubling builder must leave its block 
 `geometric growth`, `two-pass`, `size pass`, `difference list` and `assembler` over `records/findings.md`
 find no row on how a byte builder or an assembler sizes its output. That research is owed to the row
 that takes the sized fill.
+
+## 9. The re-run from §8: one sized byte builder
+
+The `element-design` re-run after MD-12 (`records/memory-discipline.md:117`), 2026-11-07, at `HEAD`
+`61fe8f3d`. Code is read at `HEAD`; the numbers are §8's, on `bin/chirality-bin` `de80e2ba…`, and no
+probe was run for this section. `pack.py memory-discipline/M4 --start` left this file as it was and moved
+the roster cell at `docs/arcs/memory-discipline-arc.md:103` from `open` to `designed`. §1 to §8 stand as
+the record of the closure. This section is the live design, and the author keeps a veto on it at
+`records/author-calls.md:751`.
+
+### 9.1 The obligation, reopened
+
+`E84` becomes one sized byte builder on `E259`'s `Bbuf`: a fill whose length is known before the
+block opens, written once, leaving through `seal-bytes`. It serves emit's buffer and the five `bcat`
+accumulator sites of §5 question 3. This is option (b) at `records/author-calls.md:751`, widened to
+take emit back. It serves requirement 1 (`docs/arcs/memory-discipline-arc.md:73`), since on `E82`'s
+shape emit sets the projected peak (§8, `:352-357`), and requirement 5's byte consumer, which the arc
+names as `M4` (`:82`).
+
+### 9.2 Each site's length, before its fill
+
+| site | at `HEAD` | the length before the fill | what the fill writes |
+|---|---|---|---|
+| emit's image | `place`, `lib/lowering/mach/asm-reloc.chiral:50-61`; `materialize` and `bcat-all`, `:138-158`; `assemble-elf`, `lib/lowering/compile-emit.chiral:143-151`; `elf-file`, `lib/lowering/x64/elf.chiral:79-82` | known. `place` walks every chunk and its last offset is the code length, discarded today (§7, `:303`). The ELF header and program header read only that length (`elf.chiral:67-82`), and the entry stub reads offsets out of `offs` (`compile-emit.chiral:146-150`), which `place` returns. The image is 344 B of header and stub plus the code length | the 344 B, then each `a-bytes` chunk, each `a-align`'s zeros, and each `a-rel`'s opcode bytes and four displacement bytes written straight from `apply-enc`'s tag (`asm-reloc.chiral:98-114`) with no cell. One buffer of the image's length, so `assemble-elf`'s three whole-image copies go |
+| a JSON string | `scan-str-go` and its escapes, `lib/protocol/json.chiral:194-242` | bounded by the extent. A walk of today's loop with its writes removed finds the closing quote and every error at the same index: it consumes 1 byte after `\`, and 4 more after `\u`, as `scan-uescape` does at `:196`. Every unit writes no more than it consumes: a raw byte 1 for 1, `\X` 1 for 2, `\uXXXX` at most 4 for 6 (`utf8` at `:161-173`), a surrogate pair 4 for 12. So the decoded length is at most the extent | the decoded bytes, then `bbuf-used` at the cursor (SPEC `:147-148`) |
+| a string literal | `scan-str` and `scan-str-escape`, `lib/surface/sexp.chiral:191-209` | bounded by the extent, the same walk. `\X` writes 1 for 2 (`esc-char`, `:180-186`) | the same, `bbuf-used` at the cursor |
+| `cx-blocks` | `lib/crypto/chacha.chiral:182-197`, with `cx-run` at `:168-176` | known, `(blen msg)`. A refusal is decidable before the fill: `cc-args-ok` (`:56-59`) on the key, the nonce and the last block's counter, `ctr + ceil(n/64) - 1`, answers the same empty result `cx-blocks` gives when a block refuses mid-stream (`:189`) | each xor byte at its index. `cx-run`'s own `bcat` per byte inside a block (`:174`) goes with it |
+| `read-fd-go` | `lib/lowering/compile-all.chiral:72-79`, and its copies at `prog/scriba/file-io.chiral:43-48`, `prog/shilpa/tools-fs.chiral:42`, `prog/optimizer-census.prog:63`, `slurp-fd` at `lib/module/resolve.chiral:69` | unknown until EOF, a stream | the stream form below |
+| `recv-all` | `lib/protocol/http.chiral:400-410` | unknown until the peer closes, a stream. The `MAX-BODY` ceiling at `:406` reads a running sum, which the list keeps | the stream form below |
+
+**The stream form.** Each read already allocates its chunk. The builder conses it onto a list and
+keeps the sum. At EOF one `seal-bytes` of the sum writes each chunk once, in order. The cost is the
+chunks, n, plus one buffer, n, plus a cell per chunk: 2n. A read straight into the `Bbuf` would reach
+n and needs a read-into crossing on the port, which no row holds and this row does not open.
+
+### 9.3 The delta
+
+Nothing in the tree builds bytes at a known length. `Bbuf`, `bbuf-put`, `bbuf-used` and `seal-bytes`
+are `E259`'s, at SPEC `audited` and unbuilt (`docs/elements/specs/E259-region-indexed-buffer-SPEC.md:6`).
+`Bbuf` has no bulk write (§2, `:40`). The delta is the builder over `E259`'s operations and the six
+rewrites, emit's and five accumulators', with the four `read-fd-go` copies routed to the stream form.
+Where those readers live once is `binary-split/B1`'s (§2, `:137`), and this row does not move them.
+
+### 9.4 The shapes
+
+| shape | cost, by §8 and §2 | forbids |
+|---|---|---|
+| **A. one sized fill under `seal-bytes`** | emit 167,790,960 B to 115,228,120 B projected, 68.8 B per ELF byte (§8, `:345`). `json-parse` at 16,000 B: 128,704,080 B to 16,008 B, n + 8 (§8, `:382`), the extent walk allocating nothing. A literal: 125,952 KiB of compiler peak at 16,000 B gone (§8, `:385`). `read-fd-all` on the 965,614 B blob: 9,861,464 B to about 2n, 1.93 MB, projected. Over the bytes the inputs already hold, it adds n where the length is known and 2n on a stream | a length unknown before the block, except through a chunk list. A fill that writes past its bound, which the refinement on the index refuses |
+| **B. a doubling builder over `bbuf-grow`** | growth's capacities sum to under 2n, and the result leaves the block through `bbuf-snapshot`, a copy of n: about 3n against A's n, and 4n against 2n on a stream. §2's growth stand-in cost 4,141,416 B more than two passes on emit (`:161`) | sealing: G2 refuses `seal-bytes` over a grown buffer at `E259`'s declared types (§8, `:366`), and G3 seals only when the final length is named before the block, at which point nothing grew for a reason |
+| **C. a rope** | the chunk list of the stream form with a node cell per join and the length kept in each node. Flattening it needs the total and one fill, which is A | nothing A forbids. It earns a carrier only for a consumer that slices or inserts mid-sequence, and none of the six does: each appends, then reads once. By the splitting law a carrier with A's type shape is a spurious split (`docs/definitions/splitting-law.md:19-23`) |
+| **D. today's balanced join at every site** | `N log M`. Emit's `bcat-all` is 35,826,896 B, rising 15.9 to 21.5 B per ELF byte across the tree (§2, `:71`). `json-parse` at 16,000 B through a cell per byte and one join: 2,079,888 B, 130x A (§8, `:382`) | nothing. It is what A replaces |
+| **E. a fourth scope around `emit-program`** | the same 27.1 MB of `E82`'s projected peak (§8, `:356`). With A in place the scope and the buffer together measured 199,988 KiB against 199,724 KiB for either alone (§2, `:198-200`). It keeps 14,648,424 B across its reset (§2, `:204`) and changes nothing on an unscoped compile or at any accumulator | nothing in emit's bytes. It sits on `E82`'s list of scopes, which `E82`'s SPEC leaves unbuilt (`docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md:543`) and `M2` refuses (`docs/arcs/parts/memory-discipline-M2.md:233`) |
+
+### 9.5 The call
+
+**A, proposed, with the author's veto at `records/author-calls.md:751`.** One mechanism with one
+owner: emit and the five accumulators each open `seal-bytes` at a length known before the block, write
+through `bbuf-put` at a cursor, and leave with `Bytes`, the same type shape, so one element covers them
+by `docs/definitions/splitting-law.md:19-23`. B is refused at the seal. C is A with more cells. D is the
+cost being removed. **E is not wanted beside A**: A reaches the same 27.1 MB, cuts emit's allocation on
+every compile, scoped or not, and is the mechanism the accumulators need in any case, and on top of A
+the scope lowered nothing measured. Wanted: A alone. Neither is wrong to want only if the scoped peak is
+dropped as a target, and requirement 1 keeps it.
+
+| # | Question | Disposition | Rationale / owner |
+|---|----------|-------------|-------------------|
+| 7 | `E84` rescoped to one sized byte builder serving emit and the five `bcat` sites, or closed | NEEDS-AUTHOR, `records/author-calls.md:751` | The row there offers (a), (b) and (c) and its summary reads *"the emit buffer earns nothing"*, which §8 refutes on `E82`'s shape. This section is (b) widened to emit |
+| 8 | sized fill, doubling, or rope | RESOLVED: the sized fill | §9.4. G2 at `E259`'s declared types refuses growth under the seal |
+| 9 | a fourth scope around `emit-program` | RESOLVED: refused beside the buffer; DEFERRED(`memory-discipline/M2`) for any scope list | §9.4 row E. Reopens on a compile, measured after this builder lands, whose peak is `emit-program`'s own span. The nest at 2,000 deep is such a compile and belongs to question 6 |
+| 10 | a bulk write on `Bbuf` | DEFERRED(`E259`) | A chunk goes in byte by byte through `bbuf-put` (§2, `:40`), which allocates nothing, `E259`'s rows W1 to W3 (SPEC `:346`). The wall cost is unmeasured. An operation added to the carrier belongs to `E259`'s operation set |
+| 11 | a write at a cursor index under the refinement | DEFERRED(`E259`), its row K | G6 refused a guarded write twice on today's kernel (§8, `:370`). Row K (SPEC `:343`) settles the form of the cursor guard, and the SPEC here writes the guard row K proves |
+| 12 | the row's name and group, `alloc-dps` under `discipline` | carried to the arc's owner, §9.6 | the builder changes no `Alloc` field and no profile clause selects it (§3, `:230-232`), so `M5` has nothing to compose from it |
+
+Questions 3 and 4 close into this table: question 3's owner is this row if 7 rules (b), and question 4
+stands resolved by `M8`. Question 6, `emit-program`'s two function-local quadratics, stays owed. Its
+sites are `List Asm` appends, and this builder reaches neither.
+
+### 9.6 The mint packet
+
+- **Elements:** one, `E84`, already minted. No new number. The six sites stay one element because
+  they share the builder's operations and the cursor guard question 11 settles, and a split would be
+  spurious by type shape.
+- **Band:** `E81-E85`, advisory, unchanged.
+- **Catalog row,** `docs/elements/catalog.md:334` rewritten in place, number kept:
+  `| E84 | **Sized byte builder (formerly alloc-dps).** One byte buffer filled at a length known before the block and frozen through E259's seal-bytes with no copy: emit's image, ELF header and stub in the same buffer, from place's length (asm-reloc.chiral:50-61); a JSON string and a source literal at their extent, trimmed by bbuf-used; chacha-xor at its message length; read-fd-go, its copies and recv-all as a chunk list summed and filled once. Replaces bcat accumulation, quadratic at five sites (json-parse 128.7 MB at a 16 KB string) and N log M in emit's balanced join. Emit allocates 68.8 B per ELF byte projected, against 100.1. ⚑ Rescoped 2026-11-07, memory-discipline/M4 §9, on author-calls:751 | bcat accumulators at json.chiral:194-242, sexp.chiral:191-209, chacha.chiral:168-197, http.chiral:400-410, compile-all.chiral:72-79 and four copies; asm-reloc materialize and assemble-elf; needs E259 | two-pass assembly sizing; a byte concatenation that sums its lengths and copies once (OURS; research owed, unpinned) | SH |`
+- **Ledger row,** `docs/elements/ledger.md:175` rewritten in place:
+  `| E84 | sized-bytes | design | The sized byte builder on E259's Bbuf: one fill at a length known before the block, frozen by seal-bytes, serving emit's image and the bcat accumulators in json, sexp, chacha, http and read-fd-go. Check: every root under prog/ compiling to the sha256 the base compiler gives; emit at or under 70 B per ELF byte on the self-compile; json-parse, a source literal, chacha-xor and read-fd-all each at most 2.1x allocation per doubling over 4,000 to 16,000 B and their outputs byte-identical to today's, malformed JSON and literals refused at today's index with today's message; chacha-xor's refusal empty as today; a mutant that drops bbuf-used, one that shifts the cursor by one, and one that restores a bcat site, each red; BUILD RULE C1 == C2 | memory-discipline/M4, E259 | SH |`
+- **Size:** about 15 files and 450 lines. The builder module beside `memory/buf`, about 45; `asm-reloc`,
+  `emit-core`, `x64/emit`, `compile-emit` and `prog/zero-subject.chiral`, about 100, on §2's two-pass
+  stand-in at about 35 lines in two files; `json`, `sexp`, `chacha` and `http`, about 105; `read-fd-go`
+  and its four copies, about 25, on §2's 7-line scratch change; the gate, about 180, on `E259`'s judge
+  and front-end form. Compiler source is touched, so the build rule runs.
+- **Constraints the SPEC reads:** the image fill runs after `offs` exist, so `emit`'s faces at
+  `lib/lowering/x64/emit.chiral:8-15` hand an unfilled plan, the chunk list, `offs` and the length, to
+  `emit-elf-m`, and `assemble` keeps its `(Pair Bytes offs)` face for `prog/zero-subject.chiral:101` and
+  any backend that wants code alone. The compiler's image gains `buf-lib` (SPEC `:74`), against `E259`'s
+  own expectation that the compiler names no buffer operation (SPEC `:108-109`). Two gates patch the
+  needle at `compile-emit.chiral:350` (SPEC `:63`), which must still occur once.
+- **Writes owed outside this file, each for the arc's owner:** the roster cell's text at
+  `docs/arcs/memory-discipline-arc.md:103`; `E85`'s *"dps emit"* at `docs/elements/catalog.md:335`; the
+  summary at `records/author-calls.md:751`, stale on emit since §8; and the readings §6 lists at `:282`
+  to `:285`, which now route to this element and stand.
+- **Related:** [[arcs/parts/memory-discipline-M8]], [[arcs/parts/memory-discipline-M2]], [[records/memory-discipline]].
+
+### 9.7 The SPEC's step 0
+
+The SPEC waits on `E259`'s promotion. Step 0 checks, and stops with nothing written on any miss:
+
+1. `docs/elements/ledger.md` reads `E259` `built`, and its Phase 61 is green, rows R-bytes and K
+   included (SPEC `:340`, `:343`).
+2. `lib/memory/buf.chiral` declares `bbuf-new`, `bbuf-put`, `bbuf-used` and `seal-bytes` at SPEC
+   `:137-148`'s types, read by a single `check` of a scratch root.
+3. G1 to G6 of §8 (`:363-370`) rerun on that binary: G1, G3, G4 and G5 load, G2 still refuses, and
+   G6's guarded write now loads in row K's form. If G6 still refuses, the cursor guard has no form and
+   the SPEC stops.
+4. A compiled root that fills a `Bbuf` at a runtime length and seals it passes `E204` with `buf-lib`
+   linked (SPEC `:74`).
+5. `E82`'s state is read and recorded. It blocks nothing: the builder stands on unscoped compiles, and
+   the 27.1 MB is re-measured once `E82` builds.
+6. The `gate-check` baseline is saved at that commit, with §8's tables re-measured as the before.
+
+### 9.8 Prior art
+
+FD-145 §4 (`records/findings.md:4760-4762`) is the only pinned row: a destination costs the callee's
+result size at the call. §8's queries over `records/findings.md` found no row on how a byte builder or an
+assembler sizes its output (`:394-397`). Owed, to one `research` run before this design's audit: how
+published assemblers size their output before writing it, and how published byte builders keep
+accumulation linear, a sized concatenation, a doubling buffer or a chunked builder. Nothing in this
+section rests on an unpinned source.
