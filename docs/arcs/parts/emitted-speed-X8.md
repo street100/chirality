@@ -5,7 +5,7 @@ title: the rotate's name and its width: `C1` and `C2` name a left and a right ro
 kind: primitive
 origin: new
 req: 6
-status: blocked
+status: closed
 updated: 2026-11-07
 ---
 
@@ -529,3 +529,98 @@ F1's reconcile.
 
 **Next step.** The `revisit` of `X8` against `:668` and `K71` decision 18,
 answering F1. After it comes a re-audit or a close.
+
+### F1 reconciled, 2026-11-07
+
+`reconcile` on F1, against the tree as read 2026-11-07. **Verdict:
+`DISSOLVED`, to "X8 closes".** `I64` keeps no rotate of its own. The rotate's
+one surface is `E245`'s `rotl` and `rotr` at `Bits`, lowered by `E247`, and this
+row mints nothing. The adversarial check ran in the same run and revived no
+option. The roster move and this file's `status` line are the session's.
+
+**The fork.** Four options, two of them written down nowhere before this run.
+
+| | option |
+|---|---|
+| (1) | `I64` keeps `rotli` and `rotri` as externs taking any count, lowered onto `E247`'s `op-bits` constructor, and X8 is redesigned to that surface |
+| (1') | (1), with `K66` decision 3's closed pure count rule laid on the `I64` count |
+| (3) | `rotli` and `rotri` as prelude defs over the views, `(bits->i64 (rotl (i64->bits x) n))` |
+| (2) | no `I64` rotate: X8 closes, `C1` and `C2` read as operations `E245` names, `C35` as decision 5 reads it |
+
+**Eliminations.**
+
+| option | removed by |
+|---|---|
+| (1) | **No consumer.** `docs/decisions/decision-primitive-with-consumer.md` §What this rejects refuses "a primitive minted alone, with no named consumer". Cost 2 at `:295` priced X8's names ahead of a built consumer against `K2`, whose lanes are now `Bits 64` (`E205`). ChaCha20 can use no 64-bit rotate (cost 1, `:289-293`), and its rotate moves onto `Bits 32` (`docs/arcs/parts/crypto-primitives-K71.md:361`). A grep of `lib/` and `prog/` on 2026-11-07 for `rotl`, `rotr`, `rot` and the shift-or idiom finds `rotl32` at `lib/crypto/chacha.chiral:28-29` and the tree rotations of `lib/prelude/map.chiral:46-83`, which turn no word. **P4's predicate** (`PRINCIPLES.md:126-130`): the risky shape is opted into loudly. A rotate by any count sits outside `K66` decision 3 (`docs/arcs/parts/crypto-primitives-K66.md:236`), whose text names the `I64` route through the views as the one it does not reach, and outside the secrecy label `records/author-calls.md:626` expansion 4 puts on `Bits`. (1) gives that shape the plain spelling. **Proper or not at all.** The one use for a count the rule refuses is a public run-time count, which `K66` decision 4 (`:237`) defers to `K68`'s label. An `I64` rotate serving it now is a stand-in for the label |
+| (1') | Two spellings for one operation with one behaviour, against the regularity test at `docs/definitions/design-principles.md:115-117`, the elimination `docs/decisions/decision-bits-op-names.md:91` gives that note's option (d). It keeps (1)'s missing consumer |
+| (3) | Unconstructible. `K66` decision 3 prices it in its own words, "a def that takes a count as a parameter cannot hand it to a shift or rotate" (`crypto-primitives-K66.md:236`), so a `rotli` def taking `n` is refused at load |
+
+**What (2) meets.**
+- Goal condition 6 (`docs/goals/emitted-speed.md:115`) and requirement 6's
+  first half (`docs/arcs/emitted-speed-arc.md:290-294`) ask for a rotate a
+  program can write. `E245` names it (`docs/elements/catalog.md:676`) and
+  `E247` emits `rol` and `ror` at 64 and 32 (`:678`). Both ledger rows read
+  `design` (`docs/elements/ledger.md:498`, `:500`), so until they build, `C1`
+  and `C2` read under the requirement's second half as rows scheduled by name
+  under another condition.
+- `docs/definitions/working-discipline.md:134-142` puts an idiom recognized in
+  the emitter beneath a named primitive. `C35` reads beneath `E245`'s names, as
+  decision 5 read it beneath X8's.
+- `records/author-calls.md:668` (a) rules which row builds the 64-bit rotate the
+  permutation module calls. It is cited here for that subject alone: the
+  instruction's constructors and encoders are `E247`'s. The `I64` surface is
+  outside its words.
+- `docs/decisions/decision-bits-op-names.md:111-115` refuses an extern naming a
+  `Bits` operation, and (2) keeps the refusal. The note's `:138`, "X8 owes
+  `rotli` and `rotri` for its `I64` rotates", sits under its §5, what it leaves
+  open. Its fork at `:17-22` names a rotate X8 had planned, and whether `I64`
+  keeps one was outside it.
+- `E189`'s `mulhi` and `mulhu` stay `I64` externs because they have no `Bits`
+  counterpart (`decision-bits-op-names.md:102-103`). The rotate has one.
+
+**Precedent.** FD-135 (`records/findings.md:4431`) items 1 and 2: Cryptol and
+Jasmin, the two pinned languages with a word type beside a separate integer,
+keep their bitwise operations, and Jasmin its logical shift, at words only. The
+audit's nearest case, Rust's `i64::rotate_left`, stays unpinned, and the verdict
+leans on it in neither direction. FD-135 item 3 pins Rust's bitwise and shift
+operations on every signed and unsigned width (`RUSTOPSBIT:395`, `:518`). The
+session reads that as Rust's integer types doubling as its bit patterns, the
+assumption `:626` refused when it put bit patterns on `Bits` and signedness in
+the operations. A rotate on Rust's `i64` rests on it, so it does not transfer.
+
+**The adversarial check.** Five revivals tried. None held.
+1. *The `I64` shifts stay beside the family, so regularity asks for an `I64`
+   rotate.* They stayed as an existing surface renamed in place, 395 uses
+   measured (`decision-bits-op-names.md:117-119`), and the note mints no new
+   `I64` bit operation and leaves their future open (`:143-144`). The reader's
+   regularity test asks one spelling per operation, which (1') fails.
+2. *`E189` earned `I64` externs from condition 6 alone.* `mulhi` had no other
+   name. Condition 6 is met for the rotate by `E245`.
+3. *The compiler's own blob as consumer.* It holds no `Bits` operation
+   (`crypto-primitives-K71.md:363`) and the grep above finds no rotate in it. A
+   later consumer with a literal count reaches `rotl` through the views.
+4. *The views' cost.* `K71` decision 12 (`:355`) lowers a view as a typed
+   instruction with its load and store, a pair an `I64` rotate would save. No
+   workload and no consumer exercises it, so step 5 has nothing to measure and
+   the cost decides nothing.
+5. *`decision-bits-op-names.md:138` read as settled text.* The note's ruling is
+   its §0 fork and §4 survivor. §5 lists what it leaves open.
+
+**Left for the session.**
+- The roster: X8 closes with nothing minted. The arc's cell at
+  `docs/arcs/emitted-speed-arc.md:334` and the `status` above move by the
+  session. F2 to F5 fall with the row.
+- Requirement 6 (`:290-302`) says the arc does not schedule the 32-bit lane,
+  and `E247` carries width 32. The `qround` re-count against 28 waits on `K56`
+  and `K57`'s revisit moving ChaCha20 onto `Bits 32`
+  (`docs/decisions/decision-instrument-word-width.md:265-269`). That is an arc
+  revisit.
+- The needed-and-unrostered rows at `crypto-primitives-K66.md:305` and
+  `crypto-primitives-K71.md:474` discharge by this outcome, and `K71` decision
+  18 (`:361`) is answered.
+- `decision-bits-op-names.md:138` names an owed item that no longer exists. A
+  pointer to this paragraph is the session's, since a settled note's text is
+  outside this stage's write surface.
+- The `E115` slot at `docs/elements/ledger.md:362` names `rotl`, `rotr` and
+  `bnot`, all three now `E245`'s (`crypto-primitives-K66.md:239`). Its
+  disposition is the session's.
