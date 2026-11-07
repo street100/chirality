@@ -113,7 +113,7 @@ the floors with `lo-ok` (`lib/typing/refine.chiral:35-37`) before it reads the
 holes, so a floor that a hole raises is never raised, and `{1}` written as
 `[0,1]` minus `0` does not entail `(> 0)`. `lib/typing/refine.chiral:3` calls
 the constant part "complete", and so does `docs/definitions/status-ledger.md:224`.
-§6 carries it as unrostered.
+§6 carries it; it is PRB-140, owner `checker-core/CK10`.
 
 ### The census
 
@@ -261,7 +261,7 @@ No question needs the author.
 
 | what | why this row needs it | where it would go |
 |---|---|---|
-| a lens row for the hole at a floor or ceiling: `[0,1]` minus `0` does not entail `(> 0)` | §2's last probe; `lib/typing/refine.chiral:35-37` reads floors before holes, against "complete" at `:3` and `docs/definitions/status-ledger.md:224` | a PRB row in `records/lenses/problems.md`, owner `checker-core/CK10` (`E9`); the A1 control avoids it by consuming at `(>= 0)` |
+| the hole at a floor or ceiling: `[0,1]` minus `0` does not entail `(> 0)` | §2's last probe; `lib/typing/refine.chiral:35-37` reads floors before holes, against "complete" at `:3` and `docs/definitions/status-ledger.md:224` | filed 2026-11-07 as PRB-140 in `records/lenses/problems.md`, owner `checker-core/CK10` |
 | the extern's refined result, including the empty one an instantiation collapses to | question 5; the `(p (e 5))` probe | E-F8, which `docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md:322-326` records as no element's |
 | pinned sources for Liquid Haskell's `{v \| false}` parameter, Ada's scalar null-range subtype and F*'s refinement by `False` | §2's prior art names them unpinned | a `research` run, an `FD` row |
 | PRB-133's evidence path, if the build renames the fixture under question 7 | `records/lenses/problems.md:1870-1871` cite the current path | the PRB row's close, in the build |
