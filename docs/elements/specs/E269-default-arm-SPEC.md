@@ -3,7 +3,7 @@ element: E269
 slug: default-arm
 title: **A default arm is judged as the named arms it stands for**
 design: arcs/parts/checker-core-CK32.md
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -53,11 +53,11 @@ another session's working-tree edit; its line numbers below are the working tree
 | the Subject, `lib/typing/diag.chiral:80-92` | one arm and its rows in seven tables (design §6) | seven exhaustive tables end in `(subj-field-binder)`: `:180`, `:197`, `:359`, `:371`, `:397`, `:428`, `:503`. The payload arms are spelled `(subj-ctor   n)`, so `(subj-default-arm n)` takes a name, as design question 4 resolved | agrees: `(subj-default-arm (n Str))`, `dg-subject-name` answering `n`, `dg-usage-msg` building the sentence from `n` |
 | the refusal's text | `(r-usage (subj-default-arm cn) q (q0))` | `dg-msg`'s `r-usage` arm renders `(dg-usage-msg w)` and nothing else (`diag.chiral:336`); the compile path prefixes `load: ` (`lib/lowering/compile-front.chiral:514`); `dg-doc`'s `r-usage` arm adds the subject tag and both quantities (`diag.chiral:621-635`) | agrees: `dg-usage-msg` gains `((subj-default-arm n) (str-cat "default arm leaves a field of " (str-cat n " unused")))`, so R1 reads `load: default arm leaves a field of sp-ok unused` and `dg-doc` reads `... (default-arm)` over `declared 1` and `used 0` |
 | Phase 24's Subject census, `tools/test/samples/e182_arity.prog:57-71`, `tools/test/arity.sh:240-264`, `:491-517` | "the subject list in Phase 24's M10 loop, about 2" (design §6) | `ar-nouns` lists all twelve arms (`e182_arity.prog:59-70`), `G3_WANT` holds twelve nouns (`arity.sh:264`), and M10 flips each `dg-arity-noun` arm in turn, its head built by `printf '(%-20s' "$spec"` "PADDED to column 21" (`:494-501`), its count asserted at 11 (`:515-516`). `(subj-default-arm n)` is 20 characters, so the padded head carries no space before the noun | constrains: the fixture gains the arm, `G3_WANT` a thirteenth `arguments,`, M10's list the spec, and M10's head one space after a spec of 20 characters or more; the count reads 12 and the four `TWELVE`/`twelve` comments (`:240`, `:242`, `:253`, `:491`) read thirteen. Were `E260` built first, its `subj-lam-capture` is the thirteenth and this the fourteenth (step 0) |
-| Phase 12's groups, `tools/test/test-floor.sh:41-44` | design §6: "the two punch fixtures given `; want:` lines and moved into Phase 12's reject group, their gtf-ka rows ... removed and mutant MK retargeted" | the reject group is `find tools/test/samples -type f -name '*_reject_*.prog'` (`:43`), the punch group `ls tools/test/samples/punch/reject_*.prog` (`:44`). `-name` matches the basename, so `punch/reject_wildcard_arm_drops_linear.prog` holds no `_reject_` and is read by the punch group alone. The punch row `gtf-acc-row` (`prog/gate-test-floor.chiral:327-341`) never reads a `; want:` line: a punch file with no `gtf-ka` row is red, "unlisted" (`:331`), and a listed one refused is red, "refused now" (`:341`) | constrains: a `; want:` line on a file left in `punch/` with its row removed reddens Phase 12. Each fixture is renamed out of `punch/` to `tools/test/samples/e269_reject_wildcard_arm_drops_linear.prog` and `e269_reject_wildcard_arm_drops_pool.prog`, inside the reject glob and outside the punch and run globs (`:41-42` read `e168_*` and `e170_*`), the precedent `E260`'s SPEC §3 step 3 sets for its fixture |
+| Phase 12's groups, `tools/test/test-floor.sh:41-44` | design §6: "the two punch fixtures given `; want:` lines and moved into Phase 12's reject group, their gtf-ka rows ... removed and mutant MK retargeted" | the reject group is `find tools/test/samples -type f -name '*_reject_*.prog'` (`:43`), the punch group `ls tools/test/samples/punch/reject_*.prog` (`:44`). `-name` matches the basename, so `punch/reject_wildcard_arm_drops_linear.prog` holds no `_reject_` and is read by the punch group alone. The punch row `gtf-acc-row` (`prog/gate-test-floor.chiral:327-341`) never reads a `; want:` line: a punch file with no `gtf-ka` row is red, "unlisted" (`:331`), and a listed one refused is red, "refused now" (`:341`) | constrains: a `; want:` line on a file left in `punch/` with its row removed reddens Phase 12. Each fixture is renamed out of `punch/` to `tools/test/samples/e269_reject_wildcard_arm_drops_linear.prog` and `e269_reject_wildcard_arm_drops_pool.prog`, inside the reject glob and outside the punch and run globs (`:41-42` read `e168_*` and `e170_*`), the precedent `E260`'s SPEC §3 step 3 sets for its fixture. Phase 44 also reads every `tools/test/samples/*.prog` as a live root by its blob (`tools/test/user-refusal.sh:62`), beside the `e170_reject_*` fixtures already there, and pins no count of roots; step 1's suite comparison reads it |
 | the two `gtf-ka` rows, `prog/gate-test-floor.chiral:236-237` | removed | the list closes on `(the (List GtfKnown) nil)` and eleven parentheses at `:238`; `gj-residue` reddens an entry whose site is gone (header `:34-36`) | constrains: both rows go and `:238` loses two parentheses, in the commit whose promotion makes the fixtures refuse, since the base row reddens the moment they are refused |
-| mutant MK, `prog/gate-test-floor.chiral:463-466`, header `:55-56` | retargeted to a punch row still accepted | MK's base is the linear fixture, its needle `(_ 0)`, its pin `refused now (exit 1: load:`. Of the seven punch rejects left, `reject_partial_app_bound_omega` is `E260`'s, the two `unbound_linear_*` are `CK35`'s (named in `docs/arcs/parts/checker-core-CK20.md` and `-CK35.md`), and `refine_lt_int_min` and `uninhabitable_refinement` are `CK34`'s (`docs/arcs/parts/checker-core-CK34.md`). `reject_positivity_the_annotation.prog` (PRB-134, owner `checker-core/CK14`) is named by no design or SPEC, and holds `(lam (n) 0)` once | constrains: MK's base is `reject_positivity_the_annotation.prog`, its needle `(lam (n) 0)` to `(lam (n) "x")`, its pin unchanged. The edited text answers `load: type mismatch` at exit 1 (probe below) |
+| mutant MK, `prog/gate-test-floor.chiral:463-466`, header `:55-56` | retargeted to a punch row still accepted | MK's base is the linear fixture, its needle `(_ 0)`, its pin `refused now (exit 1: load:`. Of the seven punch rejects left, `reject_partial_app_bound_omega` is `E260`'s, the two `unbound_linear_*` are `CK35`'s (named in `docs/arcs/parts/checker-core-CK20.md` and `-CK35.md`), `uninhabitable_refinement` is `CK34`'s (`E271`), and `refine_lt_int_min` is `checker-core/CK10`'s (`E9`), deferred there by `docs/arcs/parts/checker-core-CK34.md:226` and kept in `punch/` by `E271`'s SPEC (`docs/elements/specs/E271-refine-empty-SPEC.md:33-34`). ⚑ *This cell gave `refine_lt_int_min` to `CK34` until 2026-11-07.* `reject_positivity_the_annotation.prog` (PRB-134, owner `checker-core/CK14`) is named by no design or SPEC, and holds `(lam (n) 0)` once | constrains: MK's base is `reject_positivity_the_annotation.prog`, its needle `(lam (n) 0)` to `(lam (n) "x")`, its pin unchanged. The edited text answers `load: type mismatch` at exit 1 (probe below) |
 | the gate's form, `records/author-calls.md:546` | "Phase 6 rows" in `tools/test/linear-mint.sh` (design §6, the ledger row) | Phase 6 is a shell gate that judges in shell (`tools/test/linear-mint.sh:1-60`, its `mut_row`s at `:489-498`). `:546` rules every gate chirality and strikes the clause that let a new gate land in shell: "No new gate is written in shell", and gates already in shell port under `enforcement/N39`. Eleven rows and three mutants added to Phase 6 would grow the shell tier `:546` freezes. The native pair `tools/test/linear-record.sh` over `prog/gate-linear-record.chiral` (Phase 45, `E242`) judges the same kind of load refusal | constrains: the rows land as a new phase with a native judge after Phase 45's form, and Phase 6 is not edited. Design §1's citation of Phase 6 row E is the usage merge it leaves alone. The judge's import closure holds neither `typing/kernel` nor `typing/diag` (`:545`'s condition) |
-| the phase number, `tools/test/run-tests.sh:406-413` | none | `run_phase` lines read to 61; 59 `E257`, 62 `E262`, 63 `E82`, 64 `E260`, 65 `E263` (`E260`'s SPEC §2), 66 `E266` (`docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md:212`). `grep -rn 'Phase 67'` over `docs`, `records`, `tools`, `.planning`, `lib` and `prog` finds nothing; `tools/test/default-arm.sh` and `prog/gate-default-arm.chiral` do not exist | constrains: Phase 67. `E270`'s SPEC is scaffolded and unfilled at `e6043318` and may claim a number the same day; step 0 re-takes it |
+| the phase number, `tools/test/run-tests.sh:406-413` | none | `run_phase` lines read to 61; 59 `E257`, 62 `E262`, 63 `E82`, 64 `E260`, 65 `E263` (`E260`'s SPEC §2), 66 `E266` (`docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md:212`). `grep -rn 'Phase 67'` over `docs`, `records`, `tools`, `.planning`, `lib` and `prog` finds nothing; `tools/test/default-arm.sh` and `prog/gate-default-arm.chiral` do not exist | constrains: Phase 67. `E270`'s SPEC takes 68 and leaves 67 to this element (`docs/elements/specs/E270-entry-type-SPEC.md:120`, `:189`), and `E271`'s takes 69 (`docs/elements/specs/E271-refine-empty-SPEC.md:160`); no other file claims 67. Step 0 re-takes it. ⚑ *This cell read `E270`'s SPEC as unfilled and its number open until 2026-11-07.* |
 | unreached defs | refusals read at load | the loader judges every def and lowering drops one `compile-main` does not reach (`E260`'s SPEC §2); `bin/chirality check` refused P9's unreached `f` (probe below) | constrains: each new sample holds its judged def off `compile-main`'s reach, so a refusal is the loader's and an admit reads `compiled` with nothing lowered from the def |
 | the census's dynamic re-take | "the build's compile of every gated root is the dynamic re-take" (design §2) | the census counted the first leg only and no `.chiral` reader types a default-only case over a call (design §2, §3) | constrains: step 1 runs a check census over every `.chiral` and `.prog` under `lib/`, `prog/` and `tools/test/samples/`, base binary against candidate, and stops on any mover outside the two fixtures |
 
@@ -116,6 +116,8 @@ claim at `records/lenses/problems.md:1827` decides the row without them.
   - If `E260` has landed, its `subj-lam-capture` is the thirteenth arm: this arm is the
     fourteenth, `G3_WANT` gains a fourteenth noun, M10's count reads 13, and its removal of
     `reject_partial_app_bound_omega`'s row has moved `gtf-ka`'s lines and parentheses.
+  - If `E271` has landed, its removal of `reject_uninhabitable_refinement`'s row
+    (`prog/gate-test-floor.chiral:235`) has moved the two rows and `:238`'s parentheses too.
   - If `E270` or another element has registered or claimed Phase 67, take the next number
     free in `run-tests.sh`, `docs/`, `records/` and `.planning/`, and use it wherever this file
     says 67.
@@ -246,8 +248,11 @@ claim at `records/lenses/problems.md:1827` decides the row without them.
 ### Step 3: the tree reads the change
 - **Target:** `docs/elements/ledger.md:522` to `built`, its check rewritten from "Phase 6 rows"
   to Phase 67's rows and mutants and Phase 12's move as built; the roster row
-  `checker-core/CK32` (`docs/arcs/checker-core-arc.md:232`) to `built`;
-  `docs/definitions/status-ledger.md`, E269's rung; PRB-130's `state:` and `evidence:` lines
+  `checker-core/CK32` (`docs/arcs/checker-core-arc.md:232`) to `built`, its two
+  `punch/reject_wildcard_arm_drops_*` paths repointed to the `e269_reject_*` paths in the same
+  edit; the catalog row's two `punch/` paths (`docs/elements/catalog.md:700`) repointed;
+  `docs/definitions/status-ledger.md`, which holds claim rows and no E269 row, gains one in
+  the section E269's rung names, as E242's at `:210`; PRB-130's `state:` and `evidence:` lines
   (`records/lenses/problems.md:1822`, `:1829`) edited in place with no line added, naming E269
   and the two `e269_reject_*` paths; a row appended at the end of `records/checker-core.md`
   with the two censuses' counts.
@@ -273,9 +278,11 @@ growth, forced by `records/author-calls.md:546` (§2).
 - **Form:** every verdict is a row of `prog/gate-default-arm.chiral`, built by `judge_build`
   with the promoted binary and run as the front end's last command
   (`records/author-calls.md:546`). A refused row reads the compiler's exit nonzero and its
-  needle on stderr; an admitted row reads exit 0 and a non-empty ELF. Each sample's judged def
-  sits off `compile-main`'s reach (§2), so a mutant that loses a refusal turns its row to
-  `compiled`, and an admit asserts the loader alone.
+  needle on stderr; an admitted row reads exit 0 and a non-empty ELF. Each of the six samples'
+  judged def sits off `compile-main`'s reach (§2), so a mutant that loses a refusal turns its
+  row to `compiled`, and an admit asserts the loader alone. R1 and R2 judge the fixtures' own
+  `compile-main`, so a lost refusal there compiles and lowers the case, as Phase 12's
+  `known-accept` rows measure it at the base.
 
 | row | form | verdict |
 |---|---|---|
@@ -298,7 +305,7 @@ empty fails the phase.
 | mutant | what it breaks | patch | predicted red set |
 |---|---|---|---|
 | M0 | the base | none: a compiler built by M1's path over an unedited scratch `lib/` | empty |
-| M1 | the walk | `(dflt-walk sig (rev-vals targs) cs covered)` in `finish-case` to `(u-ok nil)` | R1, R2, R3: each loads |
+| M1 | the walk | `(dflt-walk sig (rev-vals targs) cs covered)` in `finish-case` to `(u-ok nil)` | R1, R2, R3, R4: each loads. R4's refusal is the walk's own `ctor-field-types` on `some`, so skipping the walk loses it too. ⚑ *This cell and design §6 read R1 to R3 alone until 2026-11-07* |
 | M2 | the field rule in the walk | `((ft-err m) (u-err m))` in `dflt-walk` to `((ft-err m) (dflt-walk sig env rest cov))` | R4: `some` is skipped and `f` loads |
 | M3 | the covered set | `(name-in kn cov)` to `false`, so the walk judges every constructor | A1 and A2: each refused at `sp-ok`. Design §6 predicted A1 alone; A2's named `sp-ok` arm is covered, and with the covered set ignored the walk reaches it |
 
@@ -319,7 +326,8 @@ empty fails the phase.
   makes it refuse retargets MK, as this one does.
 - **Owed outside this SPEC:** the `research` run on `_` over a linear sum in GHC
   `LinearTypes`, Idris 2 and Rust, an `FD` row (design §6, design audit R1); the `doc-audit`
-  of `docs/definitions/bug-classes.md:75`, the handle-leak row's owner cell, citing E269; the
+  of `docs/definitions/bug-classes.md:75`, the handle-leak row's owner cell, citing E269, and
+  of `:51`, which names both fixtures by their `punch/` basenames; the
   `doc-audit` of [[banks/capability]] shard B's sentence at `docs/banks/capability.md:149-150`,
   which `CK35`'s §6 already names.
 - **Follow-on:** `checker-core/CK13` by `revisit`, `checker-core/CK35`.
