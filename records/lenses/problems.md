@@ -222,7 +222,7 @@
 - measured: two mutually-referencing nullary datatypes are accepted, compile, and diverge at run time. The variance walk at `lib/surface/data.chiral:270`, `:284` recurses into a type constructor's arguments only, and a nullary type constructor has none, so the negative occurrence is never visited. This is a false ENFORCED row rather than a stale one: the check runs and returns the wrong answer. **2026-11-06:** a second miss, a field type written under `the`, is PRB-134.
 - evidence: `lib/surface/data.chiral:247-294`, `:270`, `:284`
 - checked:  2026-09-01
-- owner:    E07 and E79, jointly
+- owner:    E07 and E79, jointly ⚑ *2026-11-07, `CK42`'s DESIGN audit: mutual negative data is still accepted (v3); a closed divergent term in a type exhausts the checker (v3b, killed at 600 MB); the same term in a case arm on a parameter checks today because `stuck` never evaluates the arm (v3c), and once `CK42` compares arms it does not finish. So `CK14` lands before `CK42`.*
 - from:     BA-27
 
 ### PRB-17 refinement bounds wrap at the I64 extremes
@@ -2087,7 +2087,7 @@
 - measured: **2026-11-07**, found by the `checker-core/CK40` design (`docs/arcs/parts/checker-core-CK40.md`, H3): `(need-lt (+ u 1) 99999)` checks where `(need-lt u 99999)` is refused; `fold-atoms` drops the fact silently when the argument is pure but not a literal or bare variable. Shipping reach today: the one call into the indexed buffer operations passes a bare name (`lib/memory/buf.chiral:87`).
 - evidence: `docs/arcs/parts/checker-core-CK40.md`; `lib/typing/kernel.chiral:1554-1557`
 - checked:  2026-11-07
-- owner:    `checker-core/CK43`, opened 2026-11-07, beside `CK41` ⚑ *Reaches memory, measured by the `CK41` design: through `bbuf-put`'s erased seat (c7, exit 65), and through a bare global name such as `lo`, which `fold-atoms` also drops (`:1555`, c7b, exit 65).* ⚑ *A case operand at a dependent seat, measured by the `CK42` design (k6, k6c): today the fact is aimed at the first binder; once `CK42` lands it is dropped and the program is still accepted; k6c cases on a global constant, which never unfolds.*
+- owner:    `checker-core/CK43`, opened 2026-11-07, beside `CK41` ⚑ *Reaches memory, measured by the `CK41` design: through `bbuf-put`'s erased seat (c7, exit 65), and through a bare global name such as `lo`, which `fold-atoms` also drops (`:1555`, c7b, exit 65).* ⚑ *A case operand at a dependent seat, measured by the `CK42` design (k6, k6c): today the fact is aimed at the first binder; once `CK42` lands it is dropped and the program is still accepted; k6c cases on a global constant, which never unfolds.* ⚑ *Measured by `CK42`'s DESIGN audit: a case passed at a dependent seat with an argument refined by an unrelated bound (v2c) is refused today only because the old alias names a `Bool`, and is admitted once `CK42` lands; an application operand already admits it today (v2d). So `CK43` lands with or before `CK42`.*
 - from:     none
 
 ### PRB-150 the branch tip moves under a commit in the shared tree, and commits drop out of the history
