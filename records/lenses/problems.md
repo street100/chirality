@@ -2210,3 +2210,29 @@
 - checked:  2026-11-07
 - owner:    `checker-core/CK44`, opened 2026-11-07; the printing of an unresolved value is `E278`'s SPEC to give a name
 - from:     none
+
+### PRB-155 the variance cache assumes a type positive in every parameter at every index, so a type passed with its arguments swapped hides a negative occurrence
+
+- state:    OPEN
+- author:   unreviewed
+- level:    kernel
+- about:    the variance cache, `lib/surface/data.chiral:250`
+- claim:    Every accepted data type is strictly positive.
+- measured: **2026-11-07**, found by the `checker-core/CK14` design (probes s1, s4, control s2): with `T a b` holding `(-> a I64)` and `(T b a)`, a type `X` holding `(T I64 X)` checks, and a self-application `(sa (mkx (swap (leaf sa))))` checks (not run).
+- evidence: `docs/arcs/parts/checker-core-CK14.md`, s1, s2, s4; `lib/surface/data.chiral:250`
+- checked:  2026-11-07
+- owner:    `checker-core/CK14` (`E7`), its greatest fixed point per component
+- from:     none
+
+### PRB-156 positivity refuses sound nested types: variance entries are computed newest-first, and mutual containers get no fixed point
+
+- state:    OPEN
+- author:   unreviewed
+- level:    kernel
+- about:    `lib/module/loader.chiral:722-727`, `sig-datas` built newest first
+- claim:    A strictly positive data type is accepted.
+- measured: **2026-11-07**, found by the `checker-core/CK14` design: a rose tree over the prelude's `List` cannot be nested inside another type, and a two-container case flips verdict with declaration order (o1, o2 against o3); mutual containers are refused for want of the variance fixed point `docs/elements/catalog.md:109` claims (v1, v2).
+- evidence: `docs/arcs/parts/checker-core-CK14.md`, o1 to o3, v1, v2
+- checked:  2026-11-07
+- owner:    `checker-core/CK14` (`E7`)
+- from:     none

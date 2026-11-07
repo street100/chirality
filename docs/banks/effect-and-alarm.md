@@ -228,7 +228,7 @@ B/E39, B/E26) and [[status-ledger]].
 - **Build-state.** All three totality pillars (positivity, coverage,
   structural+numeric termination) are BUILT and *classifying* into
   `sig.totality`; enforcement is on-demand (`sig.require_total` / the profile
-  `(total)` clause) and **default-OFF** (CONFORMANCE-MAP A/E11 EXTEND, gated on
+  `(total)` clause) and **default-OFF** (CONFORMANCE-MAP A/E11 EXTEND, gated on ⚑ *2026-11-07, `checker-core/CK14`'s design (probe c1): positivity refuses at every load, with no profile clause; the on-demand reading holds for coverage and termination.*
   E47 sized types + E50 mutual/lexicographic). See [[totality]]; do not
   re-document it here — the point *for this bank* is only that partiality is the
   alarm algebra's *neighbor seat* on the carrier: one more effect beside the row,

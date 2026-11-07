@@ -180,7 +180,7 @@ of two enforcement handles, the other being `sig.require_total`).
 **Build-state:** EXTEND (E11). Totality is *classified* everywhere (all three
 pillars — positivity, coverage, termination — built and recording
 `sig.totality`), and **enforced on demand** via the profile clause, but not yet
-globally on-by-default (gated on E47 sized types + E50 mutual/lexicographic).
+globally on-by-default (gated on E47 sized types + E50 mutual/lexicographic). ⚑ *2026-11-07, `checker-core/CK14`'s design (probe c1): positivity refuses at every load, with no profile clause.*
 `mf-has-total` (`lib/surface/parse.chiral:956`) reads `(total)` as a bare flag
 onto the profile record, and `tot-gate` (`lib/typing/totality-check.chiral:153`)
 is the gate, called from the front end at `lib/lowering/compile-front.chiral:340`;
