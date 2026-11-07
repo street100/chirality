@@ -663,3 +663,9 @@ roster and eighteen importing `evidence/test-floor`, and finds zero of either
 named by a script. Six fixtures were run by hand and their exit codes are on
 `LE2`, `LE3`, `LE8`, `LE10`, `LE12` and `LE13`. The two probes are four lines each
 and are recorded in full on `LE5` and `LE18`.
+
+## Roster, rows added 2026-11-07
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `lowering-and-emit/LE37` | lowering refuses a variable index past its frame: an `nc-var` whose index reaches beyond the def's binders reads whatever sits there today, so a mis-shifted term runs to a wrong value where the compile should stop. Found by `E258`'s mutant MS2, `records/memory-discipline.md` MD-11, `records/lenses/problems.md` PRB-141 | G1 | law | connect | 8 | open | `unminted` |

@@ -983,3 +983,33 @@ Full punch report with every probe: `/tmp/claude-0/-workspace-chirality/294b32ac
 **Added after `1119c547`.** E260 revisited (CK-12, AMEND: rule 3 is formation-time marking in `build-pis`, both seal Pis marked, `mux-step` spelled `=>1`) and its SPEC re-audited **PASS, audited**. **Both E260 and E261 are audited and build-ready, serial, E261 first (smaller, `C1 == C2`), then E260 (`C2 == C3`).** Still gated: `lib/lowering/tal/sys.chiral`, `target-linux.manifest`, `lib/runtime/proc.chiral` and `lib/evidence/*` carry another lane's uncommitted hunks and two of them are in the compiler closure, so a promotion now would bake half-done work into `bin/chirality-bin`. Whichever lane holds them: commit and promote, then append a line here; this track's next move is E261 step 0. The `M9` revisit (memory-discipline lane) and the `:756` ruling (author) are the other two waits.
 
 **Added after `29bf4396` (2026-11-07, hole wave).** The author's direction: every hole row runs to an audited SPEC, and the builds are a separate later wave. This track now holds the design scaffolds for `checker-core/CK32`, `CK33`, `CK34` (roster rows read `designed`; parts under `docs/arcs/parts/`), with `lowering-and-emit/LE36`, `substrate-floor/SU19` and `enforcement/N71` next, then DESIGN audits, mints, SPECs and SPEC audits in that order. No `lib/` edit on this track until the build wave. `CK35`'s mint still waits on `:756`. Do not touch these parts files or the four arc files' roster rows for those ids while this block is the last one.
+
+## Memopts track, resume here (2026-11-07, after `c9376ad6`)
+
+The list is every memory and optimization item before crypto in the author's phase-1 order (`:260`, steps 2 and 4): [[arcs/memory-discipline-arc]] `M1` to `M13`, [[arcs/emitted-speed-arc]] `X1` to `X17`, the cost grade `enforcement/N30` (CI17) with `N72`, reclamation CI21, inlining CI20, caching CI22, and `records/author-calls.md:653`. Every hole named in the session has a row or a line here. Three agents at most, model `opus`; one heavy job at a time; commits by pathspec. Attack-class sweeps for a primitive in an exposed position are the session's, inline, before the design is dispatched (`docs/banks/attack-position.md`).
+
+| # | work | row | waits on |
+|---|---|---|---|
+| MO1 | `revisit` of `M4` as the secure sized byte builder, Shard 1's class table | `E84` | live |
+| MO2 | `element-design` | `X11` | live |
+| MO3 | `pipeline-audit` DESIGN | `X10` | nothing |
+| MO4 | `element-design` | `X15`, then `X16` | `X11` for `X15`'s structure |
+| MO5 | inline sweep of [[banks/attack-position]] Shard 6, then `element-design` | `X17` | the session's sweep |
+| MO6 | `element-design` | `N72`, `LE37` | nothing |
+| MO7 | `pipeline-audit` DESIGN on `N30`; the grade-signature note `N56` before `E38`'s SPEC; then the texts still on the old coeffect shape: [[banks/memory]] shard 8, `lib/typing/qtt.chiral:7-10`, `E38`'s catalog title and ledger module, `N30`'s roster title, CI17's `M10` reference (zeroing on release is `E82`'s) | `N30`, `N56` | `:758`, `:759` |
+| MO8 | `element-design` re-run from §8 | `M3` (`E83`) | nothing |
+| MO9 | `research` `NG1`, then `element-design` | `M13` | `:762` for the design |
+| MO10 | `element-design` | `M12` | `E82` built; `:761` |
+| MO11 | `revisit` of `substrate-floor/SU15`, which names "a collector outside the TCB" (`docs/arcs/substrate-floor-arc.md:200`), against CI21 | `SU15` | nothing |
+| MO12 | `revisit` of [[bug-classes]] against FD-159: size arithmetic before allocation (CWE-680), a trusted length (CWE-130), output length as a channel (CWE-203), byte truncation (CWE-197), the compiler deleting a clear (CWE-14) | the register | nothing |
+| MO13 | `element-design` | `X4`, `X5`, `X6`, `X9` | nothing |
+| MO14 | `pipeline-audit` DESIGN, then mint | `X8` | nothing |
+| MO15 | Phase 60's row P rebuilt so a mutant reddens it (MD-11 finding 1) | `E258` | nothing |
+| MO16 | the unboxed-products bank, `tools/doc/doc.py new-bank` | `X1` to `X3` | nothing |
+| MO17 | `revisit` of [[arcs/memory-discipline-arc]] requirement 4's wording against `M7` | `M7` (`E268`) | nothing |
+| MO18 | the re-measure of E262's E-F8 | `checker-core/CK33` | `E262` built |
+| MO19 | `research`: GHC's static argument transformation and SpecConstr, pinned | `X10` | nothing |
+| MO20 | attack-position Shards 3 to 7 swept inline at the first design in each position: Shard 3 with the next `lib/protocol/` writer, Shard 4 the next parser, Shard 5 with `MO8`, Shard 6 with `MO5`, Shard 7 with `N70` | the bank | the first design |
+| MO21 | builds, one heavy job at a time: `E257` step 2 promote and step 3 re-records; `E262`; `E82`; `E263`; `E266`; `E259` step 2; SPECs then builds for `E264`, `E265`, `E267`, `E268` | as named | the build rule |
+
+Rows opened 2026-11-07 for holes: `M12`, `M13` (MD-13); `X15`, `X16`, `X17`; `N72`; `LE37`; PRB-141 (`LE37`), PRB-142 (`M4`), PRB-143 (`CK22`); PRB-122 widened by `X14`'s finding; `N32`'s cell takes `X12`'s R2. Author calls open on this list: `:653`, `:749`, `:758` to `:764`.

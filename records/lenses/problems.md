@@ -1723,7 +1723,7 @@
 - measured: **2026-10-15.** `dead` drops every unread `i-prim` (`optimize.chiral:166-174`), including those that can end the process: `bslice` past the arena ceiling (exit 1) and `bget` at an index of 2^40 (SIGSEGV) today, and `range-guard` (`K74`) and `E250`'s loads once built. The shipping path runs `fold` alone (`lib/lowering/compile-back.chiral:243-247`) and excludes `dead` by measurement (`:222-230`; ledger E17, EN-24), so nothing drops them now: an unread `bget` at 2^40 still exits 139 and an unread `bslice` to 2^40 still exits 1 on the tracked binary. Wiring `dead` as written would change an unread call's observable.
 - evidence: `docs/arcs/parts/crypto-primitives-K74.md` §2, probes P1, P2; `lib/lowering/upper/optimize.chiral:82-84`, `:166-174`; `lib/lowering/compile-back.chiral:222-230`, `:243-247`
 - checked:  2026-10-15
-- owner:    `E17` / EN-24, whose repair keeps any prim that can end through the bounds class's routine. ⚑ *2026-10-15, CP-63: E250's decision 8 now agrees; the repair's `droppable?` keeps every unread `i-prim` that can end (`bget`, `bslice`, `range-guard`, the eight `load-le`/`load-be` names at 32 and 64), dropping one only where its offset is proven in range, with unread rows in its own gate. E252's and E250's G7 unread rows and M-DCE convict a `dead` wired as written.*
+- owner:    `E17` / EN-24, whose repair keeps any prim that can end through the bounds class's routine. ⚑ *2026-11-07: `emitted-speed/X14`'s design finds the same drop for `pool-read`'s bounds exit once `X3` removes its result cell, and for any crossing whose result is ignored (`docs/arcs/parts/emitted-speed-X14.md:228-237`).* ⚑ *2026-10-15, CP-63: E250's decision 8 now agrees; the repair's `droppable?` keeps every unread `i-prim` that can end (`bget`, `bslice`, `range-guard`, the eight `load-le`/`load-be` names at 32 and 64), dropping one only where its offset is proven in range, with unread rows in its own gate. E252's and E250's G7 unread rows and M-DCE convict a `dead` wired as written.*
 - from:     none
 
 ### PRB-123 a program can redeclare a compiler-known extern at a false type, and it compiles and crashes
@@ -1984,4 +1984,43 @@
 - evidence: lib/prelude/prelude.chiral:139-162; docs/arcs/parts/substrate-floor-SU19.md §5 question 6
 - checked:  2026-11-07
 - owner:    none; a parser's class, `docs/banks/attack-position.md:100-103` Shard 4, unswept. `SU19` names it outside its row; a `Maybe I64` or refined result is `checker-core`'s or `substrate-floor`'s to roster
+- from:     none
+
+### PRB-141 lowering reads a variable index past its def's frame and runs on, where it should refuse
+
+- state:    OPEN
+- author:   unreviewed
+- level:    lowering
+- about:    the lowering of `nc-var`; `lib/lowering/upper/lower.chiral`
+- claim:    A compiled program computes what its checked source means, or the compile stops.
+- measured: **2026-11-06**, found by `E258`'s mutant MS2 (`records/memory-discipline.md` MD-11, finding 2). With the seal's index shift removed, an unshifted index reads past a one-binder def's frame and lands on that binder's value, and K1 and K5a run to wrong values. Nothing in lowering checks an `nc-var` index against the frame it reads.
+- evidence: `records/memory-discipline.md` MD-11; `prog/gate-seal.chiral`, mutant MS2
+- checked:  2026-11-07
+- owner:    `lowering-and-emit/LE37`, opened 2026-11-07
+- from:     none
+
+### PRB-142 `bbuf-put` stores an `I64` into a byte slot by masking it, so a value outside 0 to 255 is truncated with no refusal
+
+- state:    OPEN
+- author:   unreviewed
+- level:    element
+- about:    `E259`'s `Bbuf`; `lib/memory/buf.chiral:7`, `:60`
+- claim:    A value is stored at its type or refused.
+- measured: **2026-11-07**, read at `HEAD` `48001166`: `lib/memory/buf.chiral:7` reads `(Bbuf s n)   n byte slots of I64, masked to the slot`, and `bbuf-put` at `:60` takes an unrefined `I64`. CWE-197, `records/findings.md` FD-159 §5. `Hbuf`'s 16-bit slots are masked the same way (`:6`).
+- evidence: `lib/memory/buf.chiral:6-7`, `:51`, `:60`; FD-159
+- checked:  2026-11-07
+- owner:    `memory-discipline/M4` (`E84`), the sized byte builder ruled at `records/author-calls.md:751`, whose position sweep takes the class (`docs/banks/attack-position.md` Shard 1); `Hbuf` with it
+- from:     none
+
+### PRB-143 the totality gate answers "proven" when no `(total)` profile is present, without classifying anything
+
+- state:    OPEN
+- author:   unreviewed
+- level:    element
+- about:    `tot-gate`; `lib/typing/totality-check.chiral:153-156`
+- claim:    A gate that reports a verdict has checked something.
+- measured: **2026-11-07**, read by the `emitted-speed/X12` design and confirmed by its audit (`docs/arcs/parts/emitted-speed-X12.md` §7): with no `(total)` clause the gate returns proven for every def. A pass that read it as a totality fact, as `enforcement/N32` and `X12`'s D4 would, would rest on a gate that cannot fail.
+- evidence: `lib/typing/totality-check.chiral:153-156`; `docs/arcs/parts/emitted-speed-X12.md` §7
+- checked:  2026-11-07
+- owner:    `checker-core/CK22`, the enforce-by-default flip; `enforcement/N32` reads the verdict only after it
 - from:     none
