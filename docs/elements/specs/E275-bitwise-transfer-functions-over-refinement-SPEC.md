@@ -3,7 +3,7 @@ element: E275
 slug: bitwise-transfer-functions-over-refinement
 title: **Bitwise transfer functions over the refinement domain**
 design: arcs/parts/checker-core-CK36.md
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -45,8 +45,8 @@ one at a time.
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | `check-against`, `lib/typing/kernel.chiral:1632-1644` | the hook sits on the refused branch at `:1644` | the refused branch splits at `:1642`: a bare literal (`unann-lit`, `:1630-1631`) is decided by `satisfies` at `:1643`, anything else refuses at `:1644`. The walk hooks only the `none` arm at `:1644`. A literal that fails `satisfies` cannot be rescued, since `[0, k]` holds `k` | agrees |
-| the declare block, `:458-566` | nothing said | the kernel's defs at `:1632` and after are untyped `(def name (lam …))` against a `declare` in the block (`check-against` at `:562`). A use ahead of its declare fails: probe P4 below answers `load: unknown name f2` | constrains: four `declare` lines after `:562` |
-| a variable operand, `infer`'s `t-var` arm `:941`, `ctx-lookup` `:646-650` | a variable reads its binder through `base-cns` (`:1666-1670`), any other leaf infers | `infer` on `(t-var ix)` returns `ctx-ty c ix`, the binder's type as narrowing left it. One leaf rule, infer then `base-cns`, reads both | constrains: one leaf, `bt-leaf`, the same reading |
+| the declare block, `:439-571`, its VRefine group `:544-565` | nothing said | the kernel's defs at `:1632` and after are untyped `(def name (lam …))` against a `declare` in the block (`check-against` at `:562`). A use ahead of its declare fails: probe P4 below answers `load: unknown name f2` | constrains: four `declare` lines after `:562` |
+| a variable operand, `infer`'s `t-var` arm `:941`, `ctx-lookup` `:648-652` | a variable reads its binder through `base-cns` (`:1666-1670`), any other leaf infers | `infer` on `(t-var ix)` returns `ctx-ty c ix`, the binder's type as narrowing left it. One leaf rule, infer then `base-cns`, reads both | constrains: one leaf, `bt-leaf`, the same reading |
 | a literal operand, `infer`'s `t-lit-i` arm `:951` | a literal is its own point | `infer` gives a literal bare `I64` (`:951`), so the walk matches `(t-lit-i k)` ahead of the leaf. A literal under `the` reaches the leaf and `infer-ann`'s declared type (`:1113`); the `shr` count is matched as a bare `t-lit-i` only, as the design audit states (design §7, *`shr` counts*) | agrees |
 | `base-cns`, `:1666-1670` | bare `I64` has no floor, refined `I64` reads its constraint | bare `I64` answers `c-top` (`:1668`), refined `I64` its `cns` (`:1669`), anything else `none` (`:1670`) | agrees |
 | the prim spine, `lib/surface/syntax.chiral:27`, `:32`; `resolve`, `lib/surface/surface.chiral:182-196` | `(op a0 a1)` is `(t-app (t-app (t-prim op) a0) a1)` | a name reaches `c-prim` only when no binder, constructor, data or global holds it (`:183-195`); narrowing already matches this spine (`kernel.chiral:1714-1716`) | agrees |
@@ -55,7 +55,7 @@ one at a time.
 | additivity, every caller of `check` in `lib/typing/kernel.chiral` and `lib/module/loader.chiral` | design §4: "it changes no inferred type", so every program that checks today still checks | no `(ck-err x)` arm in either file does anything but return the error (a scan of every `((ck-err` arm), and no caller elsewhere under `lib/` cases on `check`. A refusal at `:1644` ends the compile, so the walk runs only on a compile that was failing at that site | agrees |
 | the gate's home, design §5 question 7 | deferred to here | `records/author-calls.md:546` rules every gate native. The template is `tools/test/linear-record.sh` and `prog/gate-linear-record.chiral` (kernel-side refusals, mutant compilers over a scratch `lib/`), with ELF runs read the way `prog/gate-region-buffer.chiral:21-25` reads them | constrains: Phase 72, §4 |
 | the phase number, `tools/test/run-tests.sh:353-357` | none | the rule is "a gate takes the first number that collides with nothing" (`:356`). Registered at `HEAD`: 61 the highest (`:412`); the working tree adds `run_phase 46`, uncommitted. Claimed in `docs/elements/specs/`: 62 (`E262`, `E271`, `E274`, `E82`), 63 (`E82`), 64 (`E260`), 65 (`E263`), 66 (`E266`), 67 (`E269`), 68 (`E270`), 69 (`E271`), 70 (`E272`), 71 (`E273`). `E274` takes none (`E274-unwired-crossings-SPEC.md:74`, "No Phase 72"). Nothing under `docs/`, `records/`, `tools/`, `prog/` or `.planning/` claims 72 | constrains: Phase 72 |
-| the build's sources | nothing said | the judge imports `runtime/proc` and `evidence/gate-judge` (`prog/gate-linear-record.chiral:32-38`), both carrying foreign uncommitted edits in the shared tree, and `judge_build` resolves over the tree it runs in. Six suite scripts call `git` (`apply-spine.sh`, `apply-word.sh`, `closure-dispatch.sh`, `defunc-blame.sh`, `registration.sh`, `shape-census.sh`), so a `git archive` cannot host the suite | constrains: every build and every suite run happens in a `git worktree` of `HEAD` (§3 step 0) |
+| the build's sources | nothing said | the judge imports `runtime/proc` and `evidence/gate-judge` (`prog/gate-linear-record.chiral:32-38`), both carrying foreign uncommitted edits in the shared tree, and `judge_build` resolves over the tree it runs in. Four suite scripts read `git show "$BASE_REV:bin/chirality-bin"` (`apply-spine.sh`, `apply-word.sh`, `closure-dispatch.sh`, `defunc-blame.sh`) and `registration.sh --record` reads `git rev-parse HEAD`; `shape-census.sh` calls `git ls-files` and is held out of the suite (its `not-a-phase:` line). So a `git archive` cannot host the suite | constrains: every build and every suite run happens in a `git worktree` of `HEAD` (§3 step 0) |
 | `E271`, audited and unbuilt | nothing said | `E271` edits `check-refine` at `:1608` and patches `refine.chiral` at the needles `(case (is-empty c1)` and `(some (min-hi hi k))` (`E271-refine-empty-SPEC.md` §4). In `refine.chiral` with this element's block appended, each still occurs once, and none of this element's five needles occurs in `E271`'s added text | agrees: either lands first; the second re-takes kernel lines at its step 0 |
 
 **Probes, this run.** Each one compile, run or check by `bin/chirality` on the binary above.
@@ -268,13 +268,25 @@ build and is reported with its first diagnostic.
   `--record` (`registration.sh:31-33`), which appends to `records/census-readings.md`.
 - **Promote, in `W`:** the agreeing generation to `W/bin/chirality-bin`; Phase 72 and the
   suite again with no `CHIRALITY_COMPILE`, green.
-- **Land:** `git -C /workspace/chirality diff --quiet "$BASE" HEAD -- lib prog bin tools/test records/census-readings.md`
-  holds, else the build is stale: remake `W` at the new `HEAD` and redo step 1. The step 0
-  status check prints nothing again. Copy from `W` into the shared tree exactly
-  `lib/typing/kernel.chiral`, `lib/typing/refine.chiral`, `bin/chirality-bin`,
-  `prog/gate-refine-bits.chiral`, `tools/test/refine-bits.sh`, `tools/test/samples/e275/`,
-  `tools/test/run-tests.sh`, and `records/census-readings.md` if `--record` wrote it, and
-  commit those paths with a pathspec. Then `git worktree remove "$W"`.
+- **Land, in the shared tree.** HEAD has moved under commits in this tree (`47b64553` and
+  `3461aaaf` re-land work orphaned when it moved), so the land reads HEAD once, tests that
+  reading, and checks the commit after making it. `G` is `git -C /workspace/chirality`.
+  1. `H=$($G rev-parse HEAD)`. `$G symbolic-ref -q HEAD` prints `refs/heads/master`, and
+     `$G merge-base --is-ancestor "$BASE" "$H"` holds. A detached HEAD, or an `$H` that does
+     not descend from `$BASE`, stops the land: report both shas, keep `W`, commit nothing.
+  2. `$G diff --quiet "$BASE" "$H" -- lib prog bin tools/test records/census-readings.md`
+     holds, else the build is stale: remake `W` at `$H` and redo step 0 and step 1.
+  3. `$G status --short --` over step 0's paths and `tools/test/run-tests.sh` prints nothing.
+  4. Copy from `W` into the shared tree exactly `lib/typing/kernel.chiral`,
+     `lib/typing/refine.chiral`, `bin/chirality-bin`, `prog/gate-refine-bits.chiral`,
+     `tools/test/refine-bits.sh`, `tools/test/samples/e275/`, `tools/test/run-tests.sh`, and
+     `records/census-readings.md` if `--record` wrote it. `git add --` the new paths, then
+     `git commit -- <those paths>`.
+  5. `$G rev-parse HEAD^` is `$H`, and `$G rev-parse refs/heads/master` is `$G rev-parse HEAD`.
+     Either failing means HEAD moved between check 1 and the commit: report the commit's sha
+     and master's, keep `W`, write nothing more.
+
+  Then `git worktree remove "$W"`.
 - **Size:** M. Compiler source about 72 lines over 2 files: `refine.chiral` 35 appended and
   one edited in place, `kernel.chiral` 4 declares, 31 lines of walk and one arm edited in
   place. The gate about 220 lines of judge, 95 of front end and 75 over fifteen sources; one
@@ -289,6 +301,10 @@ build and is reported with its first diagnostic.
   edited in place, no line added, the bitwise part built by `E275`, `+ - * / %` still open;
   a row appended at the end of `records/checker-core.md` with the generations' sizes, the
   census's counts and the six red sets.
+- **Land:** step 1's land checks 1 (commit 1 in place of `$BASE`), 3 and 5 over these five files, and a commit by pathspec
+  of exactly them. At `3461aaaf` another lane holds uncommitted edits under `records/`
+  (`records/findings.md`, `records/lenses/problems.md`): the pathspec keeps them out, and
+  check 3 stops the land if one of the five carries such an edit.
 - **Size:** S, docs only. Commit 2.
 
 **Totals:** three steps, two commits, one promotion. Compiler source about 72 lines over 2
@@ -454,3 +470,89 @@ values are fixed by the binary under test. MT5 leaves A5 and A6 admitted at 232 
   `checker-core/CK10`, `checker-core/CK39`, `enforcement/N22`, `records/lenses/gaps.md` GAP-23,
   `records/lenses/problems.md` PRB-17, PRB-48, PRB-145, [[records/findings]] FD-152,
   [[banks/erasure]], [[banks/attack-position]].
+
+## Audit, SPEC level, 2026-11-07
+
+**Verdict: PASS.** No question goes to the author. Read at `3461aaaf`; `git diff f8e2a6b5
+3461aaaf -- lib prog bin tools` is empty and `bin/chirality-bin` is still sha256
+`17a6769dc042…`, so every `lib/` and `tools/` line above holds at this HEAD. Code read by
+`git show HEAD:`. Probes on that binary over a `git archive` of `bin`, `lib` and `prog`,
+one at a time, under
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e275a/`.
+
+**Fixes in place.**
+
+- **Citations.** `ctx-lookup` is `kernel.chiral:648-652`; the declare block runs
+  `:439-571`, its VRefine group `:544-565`. The suite's `git` readers are four scripts by
+  `git show "$BASE_REV:…"` and `registration.sh` under `--record`; `shape-census.sh` is held
+  out of the suite. The worktree conclusion stands.
+- **The land.** Step 1's land read `git diff "$BASE" HEAD` over the build paths and nothing
+  else, so a HEAD detached or moved to a line that does not descend from `$BASE` passed it,
+  and the commit could be orphaned the way `47b64553` and `3461aaaf` record. It now reads
+  HEAD once as `$H`, requires `refs/heads/master` and `$BASE` an ancestor of `$H`, diffs
+  against `$H`, adds `tools/test/run-tests.sh` to the status check (the land copies it
+  whole), `git add`s the new paths before the pathspec commit, and after the commit checks
+  `HEAD^` is `$H` and master is HEAD; any failure keeps `W` and stops. A stale build redoes
+  step 0 too, since the baseline, the phase number and the needle counts are step 0's. Step 2
+  gains the same checks over its five files.
+
+**Checked and holding.**
+
+- Every `file:line` in §2 to §5 at `3461aaaf`: `kernel.chiral:562`, `:941`, `:951`, `:1113`,
+  `:517`'s `base-cns` declare (the walk's call ahead of `:1666` resolves), `:1630-1644`,
+  `:1666-1670`, `:1714-1716`; `refine.chiral:7`, `:13-18`, `:93-102`, `:97-98`, 168 lines;
+  `syntax.chiral:27`, `:32`; `surface.chiral:182-196`; `linear-record.sh:48-57`;
+  `run-tests.sh:353-357`, `:412`; `registration.sh:31-33`; `optimize.chiral:61-66`;
+  `gate-linear-record.chiral:32-38`; `gate-region-buffer.chiral:21-25`;
+  `author-calls.md:545`, `:546`; `findings.md:5090`, `:3300` (`CVCWECSV:917`), `:273`;
+  `LXEBPF049C:16`; `working-discipline.md:15-72`; `E274-unwired-crossings-SPEC.md:74`;
+  `ledger.md:528`; `checker-core-arc.md:654`, `:657`; `status-ledger.md:224`;
+  `gaps.md:324`. The census count is 399, no symlink among them. `band`, `bor`, `bxor` and
+  `shr` are `extern`s at `prelude.chiral:67-71`, so they resolve to `c-prim`, and no def
+  shadows them under `lib/` or `prog/`.
+- **Needles.** In `refine.chiral` at `HEAD` with line 7 edited and the block appended, each of
+  MT1 to MT5's needles matches one line (`grep -cF`, the count `edit` takes), as do `E271`'s
+  `(case (is-empty c1)` and `(some (min-hi hi k))`; none of the five occurs in the kernel
+  block or in `E271`'s SPEC. The `:1644` arm's old text matches one line of `kernel.chiral`;
+  `:1643` differs by its `false`.
+- **The red sets.** A probe applied each mutant to the block by the same line-unique
+  replacement, renamed each copy, and asserted all 84 cells of six helper sets by A1 to A6
+  and R1 to R8, reading operands as the checker hands them (`c-top` for a bare binder, the
+  narrowed `[0, -1]`, `[65536, +inf)`, `[128, 2047]`, `[0, 2^62]`): exit 0. M0 admits A1 to
+  A6 and no R row; MT1 adds R1, MT2 R3, MT3 R2 and R4, MT4 R7, MT5 R8; every mutant keeps
+  A1 to A6. Its control, MT3's R5 cell flipped, exits 53, that cell's number. Each mutated
+  block compiles, so each mutant compiler's source checks.
+- **The rows.** All fourteen refuse on the base binary with `load: cannot prove refinement`
+  (P5). Each R row with its bitwise term replaced by a literal checks OK, so the term is
+  each R row's only refusal site, which the red-set predictions need. Narrowing gives `cp`
+  exactly `[128, 2047]` in A6 and `[65536, +inf)` in R5 (`the` at the bound checks, one past
+  it refuses), and R7's `(p v)` checks, so `v` is the empty `[0, -1]` MT4 reads. I1 exits 0;
+  row 18 moved by one exits 18, row 23 set to 0 exits 23. A2 and A4's controls exit 240 and
+  170. The kernel block, its declares and the edited `check-against` check OK in a root
+  importing `typing/kernel`; `(bt-lit sig)` for `(bt-lit k)` answers `load: type mismatch`.
+- **Phase 72.** Registered at `HEAD`: 3 to 6, 12 to 20, 24 to 33, 36 to 38, 41 to 45, 50,
+  56 to 58, 60, 61. Every gap below 72 is claimed: 7 to 11 by older SPECs and the
+  owed ports, 21 to 23 by Lane B, 34, 35, 39, 40, 47 to 49, 51 to 55 and 59 by SPECs from
+  `E201` to `E257`, 46 by the uncommitted `peel-index.sh` line, 62 to 71 as §2 lists.
+  `git grep` finds `Phase 72` only in `E274`'s "No Phase 72" and here.
+- **The build rule.** Step 1 states build-new, test, promote, generations from one blob,
+  `[ -s ]` before every `cmp`, `(ulimit -s unlimited; …)` on every build, the stop at `C4`,
+  and expects `C1 == C2` since emission does not move; `working-discipline.md:23-50` says
+  the same. The worktree is the isolation the build rule does not state; the land's diff over
+  `lib prog bin tools/test records/census-readings.md` is the rebuild trigger.
+- **Step 0's stop.** `git diff tools/test/run-tests.sh` still shows `run_phase 46` at
+  `3461aaaf`, so the implement run stops at step 0 until that line lands or leaves.
+
+**Holes, for the session to row.**
+
+- R5 and R6 are witnessed by no mutant. `bt-nn`'s missing-ceiling arm and `bt-ceil-c`'s
+  bound have no needle, so a missing ceiling read small or a ceiling off by one passes
+  Phase 72. Probed under the same harness: `(none (some bt-top))` to `(none (some 255))`
+  reddens R5 alone; `(constraint (some 0) (some h) nil nil)` to
+  `(constraint (some 0) (some (- h 1)) nil nil)` reddens R6 and R8; each needle matches one
+  line and neither touches an A row.
+- `working-discipline.md` has no rule for building in a worktree and landing into the shared
+  tree, nor for detecting that HEAD moved before or after a commit. `E271` and this SPEC
+  each state their own land; the next SPEC will state a third.
+- `registration.sh --record` in `W` writes `commit` as `$BASE`'s short sha, which is not the
+  parent of the landed commit when HEAD moved over paths outside the land's diff.

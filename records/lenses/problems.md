@@ -2089,3 +2089,29 @@
 - checked:  2026-11-07
 - owner:    `checker-core/CK43`, opened 2026-11-07, beside `CK41` ⚑ *Reaches memory, measured by the `CK41` design: through `bbuf-put`'s erased seat (c7, exit 65), and through a bare global name such as `lo`, which `fold-atoms` also drops (`:1555`, c7b, exit 65).*
 - from:     none
+
+### PRB-150 the branch tip moves under a commit in the shared tree, and commits drop out of the history
+
+- state:    OPEN
+- author:   unreviewed
+- level:    tooling
+- about:    the shared working tree's `master`; every lane's commit step
+- claim:    A commit made in the tree stays in its history.
+- measured: **2026-11-07**, read from the reflog: `d5b3c2fb` (`E84`'s DESIGN audit) and `992d8d0c` (FD-160's pins) were each committed at `HEAD`, and the next commit by another lane (`940d196e`, then `7509baf3`'s successor) was made on an older base, so both dropped out of `master`'s history; `ee0f7428` dropped the same way. A commit staged from a failed script also emptied `docs/arcs/checker-core-arc.md` (`7b74678f`). Restored by `47b64553` and `3461aaaf`. No step in any lane checks, before or after committing, that its base is still `HEAD` and that the new commit's parent is the tip it read.
+- evidence: `git reflog`, 2026-11-07, `HEAD@{0}` to `HEAD@{4}`; `47b64553`, `3461aaaf`
+- checked:  2026-11-07
+- owner:    `enforcement/N51`, the promotion and commit gate; the land rule `E275`'s audited SPEC writes (base an ancestor of the tip read once, the commit's parent that tip, `master` at the new commit) is its first instance
+- from:     none
+
+### PRB-151 `registration.sh --record` run in a build worktree records the worktree base's sha, not the landed commit's parent
+
+- state:    OPEN
+- author:   unreviewed
+- level:    tooling
+- about:    `tools/test/registration.sh` `--record`, under a `git worktree` build
+- claim:    A recorded witness names the commit it witnesses.
+- measured: **2026-11-07**, read by `E275`'s SPEC audit (`docs/elements/specs/E275-bitwise-transfer-functions-over-refinement-SPEC.md`, its audit section): a build in a detached worktree records the base's sha; once the land commit lands on a moved tip, the witness names a commit that is not the landed commit's parent.
+- evidence: the `E275` SPEC's audit section
+- checked:  2026-11-07
+- owner:    `enforcement/N51`, with PRB-150's land rule
+- from:     none
