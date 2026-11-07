@@ -1,0 +1,7 @@
+id: ITOAGO
+url: https://raw.githubusercontent.com/golang/go/go1.23.0/src/strconv/itoa.go
+origin: raw
+pinned: 2026-11-07
+sha256: dde5e8e3cd3a769b3e327f69ce4e400e07a66ce205c23e475d2f375a7b4ffb83
+lines: 205
+bytes: 5434

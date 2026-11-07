@@ -51,10 +51,10 @@ and its `BLDJDKASB` pin are another lane's, uncommitted at this SPEC's audit.
   `int spaceNeeded = count + Long.stringSize(l);` then `Long.getChars(l, spaceNeeded,
   value);` (`BLDJDKASB:857-860`, pinned under FD-160, `records/findings.md:5266`). That
   pair is the count and the fill this SPEC keeps on one quotient sequence. How
-  `Long.stringSize` and `Long.getChars` themselves treat `Long.MIN_VALUE` is unpinned: a
-  grep of `.planning/sources/` for `getChars`, `stringSize`, `MIN_VALUE`, `unsigned_abs`,
-  `to_chars`, `FormatInt` and `AppendInt` finds only the `BLDJDKASB` call sites and
-  `String.getChars`. That source stays owed research (design §6, audit residue R4). GM94
+  production routines treat the minimum is pinned since at FD-165 (`records/findings.md:5355`):
+  JDK 21's `Long.getChars` divides in the non-positive range, JDK 8 special-cased
+  `MIN_VALUE`, and musl, Rust and Go take the unsigned magnitude, this SPEC's route;
+  gcc at `-O2` emits the `mul`, `shr 3` pair from musl's loop. GM94
   settles exactness without it.
 - **A mutant of a hand-written TAL library routine, run without a compiler build.**
   In-tree precedent, no outside source: Phase 56 builds a generator over a scratch `lib/`

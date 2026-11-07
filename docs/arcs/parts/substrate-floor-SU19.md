@@ -119,11 +119,12 @@ is no mutant. The script sits in the session scratchpad, untracked.
 `GM94:236`, makes the quotient of any `0 ≤ n < 2^N` exact under one multiply-high
 and a shift (`records/findings.md:1597`). Two digits per step through a pair
 table is `JEONJEAIII:32` and `:6` (`records/findings.md:1615`). How production
-libraries spell `INT_MIN` (Java's `Long.getChars`, Rust's `core::fmt` over
-`unsigned_abs`, C++ `to_chars`) is unpinned: a grep of `.planning/sources/` for
-`getChars`, `unsigned_abs` and `to_chars` finds only `String.getChars` and an
-unrelated `unsigned_abs` call. GM94 decides the exactness this row rests on, so
-the gap is recorded in §6 and blocks nothing.
+libraries spell `INT_MIN` is pinned at FD-165 (`records/findings.md:5355`,
+2026-11-07): musl, Rust and Go take the unsigned magnitude by modular negation,
+Shape C's route; JDK 21 divides in the non-positive range, Shape B's; JDK 8
+special-cased the minimum with a literal. None writes the multiply-high in
+source, and gcc at `-O2` emits Shape C's exact `mul` and `shr 3` pair from
+musl's loop. GM94 decides the exactness this row rests on.
 
 ## 3. The delta
 
@@ -378,7 +379,6 @@ passes all 82 and is rightly no mutant. The call holds.
 - **R3.** Two rows in `records/lenses/problems.md` carried the id PRB-141; the
   `str->i64` row is renumbered PRB-144 (`:2014`) and its owner field now cites
   the bank's Shard 4 at `:103-107`.
-- **R4.** The production prior art (Java's `Long.getChars`, Rust's
-  `core::fmt`, C++ `to_chars`) stays unpinned and owed to a `research` run, as
-  *Needed and unrostered* states. Which fault comes first at run time, the
-  arena write or the stack, stays unmeasured.
+- **R4.** The production prior art was unpinned at audit time; FD-165 pins
+  it (2026-11-07). Which fault comes first at run time, the arena write or the
+  stack, stays unmeasured.
