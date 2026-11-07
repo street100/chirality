@@ -669,3 +669,4 @@ and are recorded in full on `LE5` and `LE18`.
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
 | `lowering-and-emit/LE37` | lowering refuses a variable index past its frame: an `nc-var` whose index reaches beyond the def's binders reads whatever sits there today, so a mis-shifted term runs to a wrong value where the compile should stop. Found by `E258`'s mutant MS2, `records/memory-discipline.md` MD-11, `records/lenses/problems.md` PRB-141 | G1 | law | connect | 8 | open | `unminted` |
+| `lowering-and-emit/LE38` | a root that `declare`s a function, defines it, and passes another function as a value compiles: today the kernel accepts it and emit fails with `duplicate label (an object def collides with the linked runtime)`, where the same root without the `declare` compiles. `records/lenses/problems.md` PRB-152; measured beside `LE36` | G3 | law | connect | 8 | open | `unminted` |

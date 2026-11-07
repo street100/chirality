@@ -2087,7 +2087,7 @@
 - measured: **2026-11-07**, found by the `checker-core/CK40` design (`docs/arcs/parts/checker-core-CK40.md`, H3): `(need-lt (+ u 1) 99999)` checks where `(need-lt u 99999)` is refused; `fold-atoms` drops the fact silently when the argument is pure but not a literal or bare variable. Shipping reach today: the one call into the indexed buffer operations passes a bare name (`lib/memory/buf.chiral:87`).
 - evidence: `docs/arcs/parts/checker-core-CK40.md`; `lib/typing/kernel.chiral:1554-1557`
 - checked:  2026-11-07
-- owner:    `checker-core/CK43`, opened 2026-11-07, beside `CK41` ⚑ *Reaches memory, measured by the `CK41` design: through `bbuf-put`'s erased seat (c7, exit 65), and through a bare global name such as `lo`, which `fold-atoms` also drops (`:1555`, c7b, exit 65).* ⚑ *A case operand at a dependent seat, measured by the `CK42` design (k6, k6c): today the fact is aimed at the first binder; once `CK42` lands it is dropped and the program is still accepted; k6c cases on a global constant, which never unfolds.* ⚑ *Measured by `CK42`'s DESIGN audit: a case passed at a dependent seat with an argument refined by an unrelated bound (v2c) is refused today only because the old alias names a `Bool`, and is admitted once `CK42` lands; an application operand already admits it today (v2d). So `CK43` lands with or before `CK42`.*
+- owner:    `checker-core/CK43`, opened 2026-11-07, beside `CK41` ⚑ *Reaches memory, measured by the `CK41` design: through `bbuf-put`'s erased seat (c7, exit 65), and through a bare global name such as `lo`, which `fold-atoms` also drops (`:1555`, c7b, exit 65).* ⚑ *A case operand at a dependent seat, measured by the `CK42` design (k6, k6c): today the fact is aimed at the first binder; once `CK42` lands it is dropped and the program is still accepted; k6c cases on a global constant, which never unfolds.* ⚑ *Measured by `CK42`'s DESIGN audit: a case passed at a dependent seat with an argument refined by an unrelated bound (v2c) is refused today only because the old alias names a `Bool`, and is admitted once `CK42` lands; an application operand already admits it today (v2d). So `CK43` lands with or before `CK42`.* ⚑ *Three more routes, measured by the `CK43` design: a data index under an annotation (`(the (Lt (+ u 1)) (mk-lt 99999))`, `(Lt lo)`); a function argument's codomain (`(hof (+ u 1) g9)`, and an unrefined `I64 -> I64` at the same seat); and two different terms both dropped, so `x < u+2` is accepted as `x < u+1`. Closed arithmetic `(+ 3 1)` and a `0` seat also check.*
 - from:     none
 
 ### PRB-150 the branch tip moves under a commit in the shared tree, and commits drop out of the history
@@ -2114,4 +2114,17 @@
 - evidence: the `E275` SPEC's audit section
 - checked:  2026-11-07
 - owner:    `enforcement/N51`, with PRB-150's land rule
+- from:     none
+
+### PRB-152 a root that declares a function, defines it, and passes another function as a value fails at emit with a duplicate label
+
+- state:    OPEN
+- author:   unreviewed
+- level:    lowering
+- about:    emit's label table; the `declare` path
+- claim:    A program the kernel accepts compiles, or the refusal names why.
+- measured: **2026-11-07**, found by the `checker-core/CK43` design: a well-typed root that `declare`s a function, defines it, and passes another function as a value is accepted by the kernel and fails at emit with `duplicate label (an object def collides with the linked runtime): ltof`; the same root without the `declare` compiles. Repro `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/ck43/p/e05.chiral` against `e08.chiral`. Beside `lowering-and-emit/LE36` (a user def against a runtime label), whether it is the same cause is unmeasured.
+- evidence: the two probe sources above
+- checked:  2026-11-07
+- owner:    `lowering-and-emit/LE38`, opened 2026-11-07
 - from:     none
