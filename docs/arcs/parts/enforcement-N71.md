@@ -1,85 +1,237 @@
 ---
 row: enforcement/N71
 arc: enforcement
-title: extern honesty keyed on what a crossing is, so a port extern with no `crossing-wraps` row is judged too. `records/lenses/problems.md` PRB-136. `load-extern-honest` (`lib/module/loader.chiral:467-474`) refuses a pure spine only when `cw-lookup crossing-wraps` finds the name, so an extern without a row passes declared `->`. Counted 2026-11-06: of the 52 externs `lib/ports/*.port` declares, 13 carry no row in `lib/lowering/tal/crossing-wraps.chiral`: `adopt-fd`, `adopt-pty`, `env-close`, `env-open`, `env-view`, `poll2`, `pty-close`, `pty-read`, `sleep-ms`, `sock-accept`, `sock-listen`, `sock-send-fd` and `time-mono`. `adopt-fd` lowers to `nb-id` (`lib/lowering/tal/erase.chiral:120`) and issues no syscall; none of the other twelve appears as a quoted name in any `lib/` `.chiral` file, so a `->` redeclaration of one, `time-mono` in the punch run, passes extern honesty and stops only at `extern does not lower`. **Wanted**: the honesty judgment taken over every extern a `.port` declares, a `->` `time-mono` refused under phase 37 beside its existing rows. **Blocking condition**: none measured. `N70`'s one table of compiler-known names is a candidate carrier, and the choice is the design's
-kind: primitive | law | port | decision | tool
-origin: new | bind | connect
-req: <the numbered arc requirements this row serves>
+title: extern honesty keyed on what a crossing is, so a port extern with no `crossing-wraps` row is judged too
+kind: law
+origin: connect
+req: 1
 status: draft
 updated: 2026-11-07
 ---
 
-# enforcement/N71: extern honesty keyed on what a crossing is, so a port extern with no `crossing-wraps` row is judged too. `records/lenses/problems.md` PRB-136. `load-extern-honest` (`lib/module/loader.chiral:467-474`) refuses a pure spine only when `cw-lookup crossing-wraps` finds the name, so an extern without a row passes declared `->`. Counted 2026-11-06: of the 52 externs `lib/ports/*.port` declares, 13 carry no row in `lib/lowering/tal/crossing-wraps.chiral`: `adopt-fd`, `adopt-pty`, `env-close`, `env-open`, `env-view`, `poll2`, `pty-close`, `pty-read`, `sleep-ms`, `sock-accept`, `sock-listen`, `sock-send-fd` and `time-mono`. `adopt-fd` lowers to `nb-id` (`lib/lowering/tal/erase.chiral:120`) and issues no syscall; none of the other twelve appears as a quoted name in any `lib/` `.chiral` file, so a `->` redeclaration of one, `time-mono` in the punch run, passes extern honesty and stops only at `extern does not lower`. **Wanted**: the honesty judgment taken over every extern a `.port` declares, a `->` `time-mono` refused under phase 37 beside its existing rows. **Blocking condition**: none measured. `N70`'s one table of compiler-known names is a candidate carrier, and the choice is the design's
+# enforcement/N71: extern honesty keyed on what a crossing is
 
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
 
 ## 1. The obligation
 
-- **The row:** <one line, what must become true>.
-- **Serves:** requirement <N> of [[arcs/enforcement-arc]], "<the requirement, quoted>".
-- **Goal:** [[goals/<name>]], condition <N>.
+- **The row:** every name the tree declares as a crossing is refused at load when a
+  program declares it with a spine that never crosses, whether or not a wrapper lowers
+  it yet. `(extern time-mono (-> I64 I64))` is refused with E204's judgment under
+  Phase 37, beside L1 to L4, and the set of names honesty reads covers every extern a
+  `lib/ports/*.port` file declares, checked so that a port extern added later without
+  a row reddens a gate.
+- **Boundary:** a declaration's full type against the tree's is `E262`'s
+  (`enforcement/N70`), and N71 reads its leaf. Which crossings a profile admits is
+  `E261`'s (`syscall-custody/SC6`), and N71 makes the declared type that gate reads
+  true for the thirteen. Lowering the twelve unlowered crossings is GAP-36's
+  (`records/lenses/gaps.md:495-508`), whose owner cell (`:506`) names the clock call, the
+  native-protocol arc and custody-executes. Moving the four non-port crossings into a
+  `.port` is `tool-authority/TA15`'s (`docs/arcs/tool-authority-arc.md:219`).
+- **Serves:** requirement 1 of [[arcs/enforcement-arc]], "A capability sits at
+  ENFORCED, or its ledger row says why it does not" (`docs/arcs/enforcement-arc.md:43`),
+  through the bug class "IO from something that reads as pure", which
+  `docs/definitions/bug-classes.md:64` reads ENFORCED on the strength of
+  `jg-extern-pure-crossing` and Phase 37, a claim PRB-136 measures false for thirteen
+  port externs (`records/lenses/problems.md:1904-1917`).
+- **Goal:** [[goals/enforcement]], condition 1 (`docs/goals/enforcement.md:27`).
 
 ## 2. What the tree holds
 
-Measured. The bank comes first: a feature that is one thing elsewhere is here a
-sum of shards, each in its own home, usually mostly built.
+- **Bank:** [[banks/port]] carries the raw layer, and
+  [[banks/attack-position]] Shard 7, "the crossing", reads **unswept**
+  (`docs/banks/attack-position.md:116-120`) and names `enforcement/N70` as owner for
+  the extern table. N71 designs a load-time law over declarations and no primitive
+  that crosses, so the position sweep does not gate this run. The unswept shard is
+  reported to the orchestrator.
 
-- **Bank:** [[banks/<name>]], <the refraction, and which shards touch this row.
-  If the concept has no bank, say so and build one before continuing>.
+Measured 2026-11-07 in the working tree. `lib/module/loader.chiral`,
+`lib/lowering/tal/crossing-wraps.chiral`, `lib/typing/kernel.chiral` and
+`lib/ports/` carry no working-tree edit (session git status).
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| <shard> | `file:line` | DESIGNED / SEEDED / IMPLEMENTED / ENFORCED | <what calls it, or nothing> |
+| E204's load refusal: a spine with no crossing seat whose name `cw-lookup crossing-wraps` finds is refused as `jg-extern-pure-crossing`; any other name passes to `load-extern-linear` | `load-extern-honest`, `lib/module/loader.chiral:467-474`, the lookup at `:472-473` | ENFORCED | `load-extern-seal` and `load-extern-buf` (`:617`, `:625`, `:635`); Phase 37, mutant M1 needling `:474` (`tools/test/extern-honesty.sh:214-221`) |
+| the key honesty reads: 44 `(pair …)` rows, wrapper names as values | `lib/lowering/tal/crossing-wraps.chiral:13-57`, `cw-lookup` `:60-65` | IMPLEMENTED | erase, `sys-linkage`, H8 and the loader (`E261-port-gate-SPEC.md:80`) |
+| the crossing predicate on a type: any seat whose row is non-empty crosses, region entries included | `ty-crosses`, `lib/typing/kernel.chiral:324-328`; `trow-crosses` `:320-321`; `row-crosses`, `lib/typing/effect-row.chiral:76-82` | IMPLEMENTED | `load-extern-honest` `:469`, `load-extern-linear` `:653`, `sig-prim-crosses` (`kernel.chiral:405-406`) |
+| E159's rule: a linear result needs a crossing spine | `load-extern-linear`, `loader.chiral:648-655`, comment `:450-459` | ENFORCED | the honesty arm's two passing branches |
+| E204's definition of a crossing: a `ti-sys` reached through `ti-call`, the arena's growth excluded as substrate; a `=>` extern over a pure route stays legal | `docs/elements/catalog.md:653`; `lib/lowering/compile-emit.chiral:205-211`; `E204-extern-honesty-pure-declared-extern-SPEC.md:27-28` | ENFORCED | Phase 37's E rows |
+| the port externs: 52 distinct names under `lib/ports/*.port`, 13 with no `crossing-wraps` key, each declared with a `=>` spine at its port | `lib/ports/clock.port:32-34`, `:39-40`; `lib/ports/sock.port:64-65`, `:68`, `:71`; `lib/ports/pty.port:36-38`; `lib/ports/fd.port:32` | DESIGNED in the port, unchecked at a program's declaration | nothing reads the port's arrow when a program declares the name itself |
+| `adopt-fd`, the one of the thirteen that lowers: a `prim2lib` row to `nb-id`, no syscall | `lib/lowering/tal/erase.chiral:120` | IMPLEMENTED | `erase-prim` |
+| the other twelve: no lowering. A call refuses at `lower` | `lib/lowering/upper/lower.chiral:325`, `"extern does not lower: "` | IMPLEMENTED as a refusal | the skip chain |
+| four more `=>` externs with no key and no lowering, declared outside `lib/ports/`: `secret-seal`, `secret-reveal`, `secret-wipe`, `notify` | `lib/capability/secret.chiral:36`, `:41`, `:45`; `lib/runtime/supervisor.chiral:78` | DESIGNED | GAP-36 (`records/lenses/gaps.md:503`); placement is `tool-authority/TA15`'s |
+| the refusal text, one `Judg` arm whose only evidence is its subject | `lib/typing/diag.chiral:112`, rendered at `:477` as `"extern declared pure routes to a crossing (use => not ->): "`; the taxonomy rule `:12-18` | ENFORCED | `tools/test/extern-honesty.sh:31` pins it as `WANT_L` |
+| `E262`'s leaf, specced: one row per name the lowering routes by spelling, `(kx-typed name text fam)` or `(kx-made name fam)`, families `kf-op`, `kf-lib`, `kf-cross`, `kf-pass`; `crossing-wraps` becomes the projection of the `kf-cross` rows | `docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md:19-24`, `:59-61` | DESIGNED (`docs/elements/ledger.md:515`) | its SPEC places the comparison behind honesty's two passing arms (`:71`) and an unreadable row text as `fx-unread`, refused behind honesty (`:67`) |
+| `E262`'s own residue names this row: "Extern honesty past the rows, `enforcement/N71`, for which the leaf is a candidate carrier" | `E262-one-table-every-compiler-known-SPEC.md:314-315`, non-goal at `:33` | DESIGNED | |
+| `E261`'s port gate, specced: a crossing is a `t-prim` whose stored extern type answers `sig-prim-crosses`, the extern names "as the program declares them" | `E261-port-gate-SPEC.md:67`; `docs/arcs/parts/syscall-custody-SC6.md:318-321` | DESIGNED (`docs/elements/ledger.md:514`) | lists "`crossing-wraps` rows for the thirteen unwrapped port crossings (PRB-136, `enforcement/N71`)" as a non-goal (`E261-port-gate-SPEC.md:39-40`) |
+| the raw-layer ruling: the prelude's pure primitives move into a `.port`, "and `enforcement/N27` keeps a `->` extern honest about issuing no syscall" | `docs/decisions/decision-program-kinds.md:129-132`, and `:78` | DECIDED | `enforcement/N46`, `N47` (`docs/arcs/enforcement-arc.md:600-601`) |
+| the kernel's statement against a hand-written twin of the crossing table, "a second source of truth for it" | `lib/typing/kernel.chiral:161-165` | stated | |
+
+**Probes, 2026-11-07, `bin/chirality` in the working tree**, files under the
+session scratchpad `n71/`:
+
+| probe | result |
+|---|---|
+| `(extern time-mono (-> I64 I64))` with no call and no `Clock` in scope, PRB-136's file | `check` OK; `run` exit 0 |
+| the same, called from a `->` def | `check` and `run` exit 1: `compile-main <- f: extern does not lower: time-mono` |
+| `(extern adopt-fd (-> I64 I64))`, `(adopt-fd 7)` from `compile-main` | `check` OK; `run` exit 7, identity through `nb-id` |
+| `(extern print (-> Str Unit))`, control | refused: `load: extern declared pure routes to a crossing (use => not ->): print` |
+
+**Count, 2026-11-07, by grep:** `grep -ho '(extern [^ ()]*' lib/ports/*.port | sort -u`
+gives 52; the `(pair "…"` keys of `crossing-wraps.chiral` give 44; the difference
+is PRB-136's thirteen. Over all of `lib/`, 39 `=>`-spined externs carry no key: the
+thirteen, the four above, and 22 region and seal externs: 18 of
+`lib/memory/buf.chiral:41-64` whose `=>` carries `(row (st s))`, and `seal-arr`,
+`seal-bytes`, `seal-harr` (`:67-69`) and `seal` (`lib/memory/seal.chiral:18`) whose
+`=>` carries the row variable `(row e)`. All 22 cross under `ty-crosses`
+(`kernel.chiral:320-321`) and reach no syscall.
+
+**Prior art.** [[records/findings]] FD-151 (`records/findings.md:5026-5043`) pins
+the two forms this fork sits between. Rust's type table is keyed by name and
+holds intrinsics codegen does not lower, which fall back to a body
+(RUSTCGINTR:875, :878), so a name is typed before it is lowered. Rust also keeps a
+safety list beside the type table and refuses a declaration whose safety differs
+from the list (RUSTHIRINTR:203, :207), an honesty check keyed on the name's
+membership. FD-151 (2) reads that list as hand-kept, N70's rejected Shape A. FD-154
+(`records/findings.md:5142`) is E261's survey: the check-time systems key on the
+authority's own name. Queried over `records/findings.md`: `unimplemented`,
+`no codegen`, `declared but not`, one hit, FD-151's own (6) "NOT SETTLED" on
+rustc's refusal site for an intrinsic with no codegen arm. Nothing below leans on
+that open point.
 
 ## 3. The delta
 
-<What is missing once §2 is subtracted. Not a restatement of §1.>
+1. **A key that holds a crossing with no wrapper.** Honesty's only key is
+   `crossing-wraps`, and a row there names a wrapper (`crossing-wraps.chiral:13-57`).
+   Twelve port crossings have no wrapper, so no key, so no honesty.
+2. **A key that reads without the program's scope.** The probe declares
+   `time-mono` with no `Clock` in scope. `E262`'s comparison would refuse it, behind
+   honesty, with its own text, since the row's text fails to elaborate there
+   (`E262-one-table-every-compiler-known-SPEC.md:67`). Honesty's text, which the row
+   wants, needs a crossing bit decidable from the name alone.
+3. **A forward check.** Nothing ties the key set to the ports. A port extern added
+   tomorrow with no wrapper reopens PRB-136 with every gate green.
+4. **A true sentence.** `"routes to a crossing"` is false for a name that routes
+   nowhere (`diag.chiral:477`).
+5. **The gate rows.** Phase 37 holds four L rows, all keyed names (`extern-honesty.sh:102-110`).
 
-**Verdict:** <a real delta, or `closed`>.
+`adopt-fd` is outside the delta. By E204's definition it is no crossing: it
+lowers to `nb-id` and reaches no `ti-sys` (`erase.chiral:120`), the case E204's
+SPEC keeps legal (`:27-28`). Its port declares `=>` because E159 requires a
+linear result to cross (`loader.chiral:450-459`). A `->` `adopt-fd` at
+`(-> I64 Fd)` is refused today by E159, and at `(-> I64 I64)` by `E262`'s
+`kf-lib` row once that builds. The 22 region and seal externs are the same: no
+syscall, and `E262`'s rows fix their types.
 
-> An empty delta is a real result and the most valuable one this stage produces.
-> If §2 finds the work built, say so here, write `closed by §3` into §4 and §5,
-> mint nothing, and name the shards that cover it.
+**Verdict:** a real delta.
 
 ## 4. The shapes
 
-<At least two candidate forms, unless the tree settles it.>
+### Shape A: the crossing rows of `E262`'s leaf, wired and unwired
+- **Form:** `E262`'s `KFam` gains one constructor, `(kf-unwired)`: a port crossing
+  the tree declares and no wrapper lowers. The twelve become `kx-typed` rows at it,
+  each text its port's declaration. `load-extern-honest` replaces
+  `cw-lookup crossing-wraps name` with one leaf query, true for a row at `kf-cross`
+  or `kf-unwired`. The family is read off the row, so no elaboration runs and the
+  probe without `Clock` is refused with honesty's text. `crossing-wraps` stays the
+  projection of the `kf-cross` rows alone, so erase, `sys-linkage`, H8 and E261's
+  entries see no new name. `E262`'s judge gains three totality rows read off source
+  text: every extern a `lib/ports/*.port` declares has a row; no `kf-unwired` row's
+  name is a lowering key; every `kf-cross` and `kf-unwired` row's text has a
+  crossing spine. A row moves from `kf-unwired` to `kf-cross <wrap>` the day its
+  wrapper lands.
+- **Costs:** twelve rows, one constructor, and an arm for it in every `case` over
+  `KFam` (`E262`'s projections, `erase-prim` `:64`, `lowerable-prim?` `:65`). It
+  amends `E262`'s "a row is a key" (`docs/arcs/parts/enforcement-N70.md:300`): a
+  `kf-unwired` row is typed and keyless by definition, the form Rust's table takes
+  for an intrinsic codegen lacks (FD-151 (2)). `E262`'s comparison then also pins
+  the twelve's full types, so `(extern time-mono (=> I64 I64))` is refused too.
+- **Forbids:** a pure declaration of any tree crossing, wrapped or not. A port
+  extern with no row. A crossing row whose own text is pure. Wanted, each of them.
 
-### Shape A: <name>
-- **Form:** <what it looks like>
-- **Costs:** <what it spends>
-- **Forbids:** <what it makes impossible, and whether that is wanted>
+### Shape B: a port extern crosses by its file's kind
+- **Form:** the loader refuses a pure spine on every extern declared in a `.port`,
+  and `enforcement/N46` refuses an extern in a `.chiral`, so a program's
+  redeclaration lands in a `.port` and meets the rule.
+- **Costs:** it waits on `N46` (`docs/arcs/enforcement-arc.md:600`, open). It
+  contradicts the raw-layer ruling, which puts the prelude's pure `->` primitives in
+  a `.port` and keeps them honest by N27's rule
+  (`docs/decisions/decision-program-kinds.md:129-132`); `N47` carries that move
+  (`docs/arcs/enforcement-arc.md:601`).
+- **Forbids:** every pure extern in a port, the 35 primitives `N47` moves among them.
+  Unwanted, and settled against by the ruling.
 
-### Shape B: <name>
-- …
+### Shape C: a second list of crossing names beside `crossing-wraps`
+- **Form:** a leaf list of the unwired names, honesty reads the union, a gate
+  compares the list with `grep` over `lib/ports/`.
+- **Costs:** two lists of one fact kept in step by a comparison, which is `N70`'s
+  Shape A, rejected at `docs/arcs/parts/enforcement-N70.md:272-277` on Rust's
+  drifted path (FD-151 (2)), and the twin `lib/typing/kernel.chiral:161-165`
+  names as "a second source of truth".
+- **Forbids:** what A forbids, less the full type of the twelve.
 
-**Or, the tree settles it:** <the citation showing the shape is forced. The row
-is `direct`: it mints and goes to implement with no SPEC, because the defect is
-the blueprint.>
+### Shape D: wire the twelve
+- **Form:** a wrapper and a `crossing-wraps` row per crossing, so today's key
+  covers them.
+- **Costs:** twelve syscall wrappers and their lowering, GAP-36's work under three
+  owners (`records/lenses/gaps.md:506`). Until the last lands, the hole stands, and
+  the next port crossing declared ahead of its wrapper reopens it.
+- **Forbids:** nothing at load that A leaves open. It closes the hole only by
+  removing its population.
+
+**The tree settles it.** B contradicts a ruling and C a stated rule; D is
+another arc's work and leaves the key as it is. A is the shape the tree's
+documents leave, and `E262`'s SPEC names its leaf as the candidate carrier
+(`:314-315`).
 
 ## 5. The call
 
-- **Chosen:** <Shape X>, because <the reason>.
+- **Chosen:** Shape A, because it keys honesty on the tree's own list of what a
+  crossing is, the list `E262` already makes the one place a compiler-known name
+  lives, and it decides the probe from the name alone.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | <q> | RESOLVED / DEFERRED(row or minted E#) / NEEDS-AUTHOR | <the settled doc cited, the row it waits on, or the author call owed> |
+| 1 | Which definition of a crossing keys honesty | RESOLVED: E204's, a name whose lowering reaches a `ti-sys`, extended to a port crossing whose wrapper is unwritten | `docs/elements/catalog.md:653`; `compile-emit.chiral:205-211`. `ty-crosses` would sweep in the 22 region and seal externs, which reach no syscall (§2 count) |
+| 2 | The carrier | RESOLVED: `E262`'s leaf, one constructor added | `E262-one-table-every-compiler-known-SPEC.md:314-315`; one list over two (`docs/arcs/parts/enforcement-N70.md:272-277`); `kernel.chiral:161-165` |
+| 3 | Order with `E262` | RESOLVED: after `E262`'s build | the leaf is `E262`'s and unbuilt (`docs/elements/ledger.md:515`); a leaf of N71's own would be Shape C |
+| 4 | `E262`'s "a row is a key" | RESOLVED: amended in N71's build, its judge's totality extended | the invariant is `docs/arcs/parts/enforcement-N70.md:300`; `E262`'s SPEC leaves honesty past the rows to this row (`:33`, `:314-315`), so `E262` builds as specced and needs no revisit |
+| 5 | `adopt-fd` | RESOLVED: no crossing; `E262`'s `kf-lib` row fixes its type | §3; `erase.chiral:120`; `E204-extern-honesty-pure-declared-extern-SPEC.md:27-28` |
+| 6 | `secret-seal`, `secret-reveal`, `secret-wipe`, `notify` | DEFERRED(`tool-authority/TA15`) | declared outside `lib/ports/`; whether each crosses is undecided in the tree, and `TA15` places each crossing in its `.port` or names it exempt (`docs/arcs/tool-authority-arc.md:219`). Placed in a port, each meets N71's port totality row and takes a row then |
+| 7 | The refusal text | RESOLVED: one arm, worded "extern declared pure names a crossing (use => not ->): " | one judgment, evidence its subject alone, so one `Judg` arm (`diag.chiral:12-18`); "routes to" is false for an unwired name. `WANT_L` moves with it (`extern-honesty.sh:31`) |
+| 8 | Where the crossing bit is read | RESOLVED: the row's family, no elaboration | §3 item 2; `E262-one-table-every-compiler-known-SPEC.md:67` |
+| 9 | `E261`'s non-goal naming this row for `crossing-wraps` rows | RESOLVED: N71 writes no `crossing-wraps` row | a `crossing-wraps` row names a wrapper, and under `E262` it is a `kf-cross` row's projection; wiring is GAP-36's. `E261-port-gate-SPEC.md:39-40` and `:360` attribute that work to N71 and stay non-goals either way. N71 makes `sig-prim-crosses` (`kernel.chiral:405-406`) true for every loaded declaration of the twelve, the key `E261` reads (`E261-port-gate-SPEC.md:67`) |
+| 10 | Phase | RESOLVED: L rows in Phase 37, totality rows in `E262`'s Phase 62 judge | the row names Phase 37; Phase 62 already reads totality off the leaf's text (`docs/elements/ledger.md:515`) |
 
-RESOLVED cites a settled doc. DEFERRED points at something that already exists.
-NEEDS-AUTHOR sets `status: blocked` and earns a row in [[records/author-calls]].
+No question goes to the author.
 
 ## 6. The mint packet
 
-- **Elements:** <one, or several with the reason they split. Where two parts
-  constrain each other, one element covers both>.
-- **Band:** <`E<a>-E<b>` per [[decisions/decision-lane-split]], or `UNASSIGNED`>.
+- **Elements:** one. The family, the honesty query, the rows and the totality rows
+  constrain each other: the query reads the family, and the totality is what makes
+  the family's population the ports'.
+- **Band:** `UNASSIGNED`. The arc's `E184-E189` is spent, so the mint takes the
+  next free number tree-wide (`docs/decisions/decision-lane-split.md`, as
+  `docs/arcs/parts/enforcement-N70.md` §6 applied it).
 - **Catalog row:**
-  `| E<NN> | <title> | <kind> | <ref> | <refclass> | <rationale> | <track> |`
+  `| E<NN> | **Extern honesty keyed on the crossing rows**: a declaration with no crossing seat is refused when its name is a row of E262's leaf at kf-cross or at kf-unwired, a port crossing the tree declares and no wrapper lowers yet, decided from the family with no elaboration; the twelve unwired port crossings are rows at their ports' texts; E262's judge refuses a lib/ports extern with no row, a kf-unwired row that is a lowering key, and a crossing row whose text is pure; one Judg arm, worded "names a crossing" | law | Rust check_intrinsic_type's safety list and its typed intrinsics with no codegen arm (FD-151) | shape | requirement 1 of the enforcement arc; PRB-136; the bug class IO from something that reads as pure; E204, E262, E261 | SH |`
 - **Ledger row:**
-  `| E<NN> | <category> | <module> | design | <track> |`
-- **Size:** <files touched, lines, and the basis for the estimate>.
-- **Related:** [[links]].
+  `| E<NN> | extern-honesty | design | **A pure declaration of a tree crossing is refused, wrapped or not.** One KFam constructor and twelve rows in E262's leaf, load-extern-honest's lookup moved onto the leaf, one Judg text. Check: Phase 37 rows for a pure time-mono with no Clock in scope, a pure sleep-ms, a pure sock-listen, a pure pty-read, L1 to L4 at the new text, and a => time-mono control loading at its port text; Phase 62 judge rows for every lib/ports extern having a row, no kf-unwired row a lowering key, every crossing row's text crossing; mutants: M1 re-aimed with its red set grown by the new rows, honesty reading kf-cross alone reddening exactly the new rows, one unwired row dropped reddening the port totality row; BUILD RULE C1 == C2 | enforcement/N71, PRB-136, E204, E262 | SH |`
+- **Size:** about 100 lines over 6 files: `lib/lowering/tal/known-externs.chiral`
+  (`E262`'s leaf), twelve rows and a constructor, about 20; `lib/module/loader.chiral`,
+  the query in `load-extern-honest`, about 6; one arm in each `case` over `KFam`
+  across `E262`'s projections, `lib/lowering/tal/erase.chiral` and
+  `lib/lowering/compile-back.chiral`, about 6; `lib/typing/diag.chiral`, one line;
+  `prog/gate-known-extern.chiral`, three totality rows, about 35;
+  `tools/test/extern-honesty.sh`, five rows, `WANT_L`, M1's needle and one mutant,
+  about 30. Basis: `E262`'s SPEC sizes per file and Phase 37's row form
+  (`extern-honesty.sh:102-110`, `:214-221`). Compiler source, so the build rule
+  applies; no emitter changes, so `C1 == C2` is expected.
+- **Order:** after `E262` builds. `E261` edits `lib/typing/diag.chiral`, so the two
+  builds take that file one at a time.
+- **Related:** [[arcs/parts/enforcement-N70]], [[arcs/parts/enforcement-N27]],
+  [[arcs/parts/syscall-custody-SC6]], `records/lenses/problems.md` PRB-136,
+  `records/lenses/gaps.md` GAP-36.
 
-Every `E#` named here is already minted. Where one is owed, this names a roster
-row instead.
+Every `E#` named here is minted: `E204`, `E261`, `E262`.
