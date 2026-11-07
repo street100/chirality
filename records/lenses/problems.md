@@ -2074,7 +2074,7 @@
 - measured: **2026-11-07**, found by the `checker-core/CK40` design (`docs/arcs/parts/checker-core-CK40.md`, the case-arm probe): `nth` past the end of an environment returns `stuck`, which is `n-var 0`, so a dangling level names the outermost binder; the code's comment calls that arm dead. `ub-at` ignores negative indices. An inferred `let` inside a case arm re-aims its fact at the def's first parameter.
 - evidence: `docs/arcs/parts/checker-core-CK40.md`; `lib/typing/kernel.chiral:575`, `:580`, `:1388`
 - checked:  2026-11-07
-- owner:    `checker-core/CK42`, opened 2026-11-07; `CK40`'s element covers the shared escape check's half ⚑ *A second source, read by the `CK41` DESIGN audit: `eval-case` on an unknown scrutinee also returns `stuck` (`lib/typing/kernel.chiral:61-62`), which `fold-atoms` (`:1555`) and `conv` then read as the outermost binder, for pure terms too.*
+- owner:    `checker-core/CK42`, opened 2026-11-07; `CK40`'s element covers the shared escape check's half ⚑ *A second source, read by the `CK41` DESIGN audit: `eval-case` on an unknown scrutinee also returns `stuck` (`lib/typing/kernel.chiral:707-708`), which `fold-atoms` (`:1555`) and `conv` then read as the outermost binder, for pure terms too.* ⚑ *A capture form, measured by `CK40`'s DESIGN audit (D12): a `let` inside a case arm dangles at the arm's length and the quote hands that level to the type's own Pi binder, so `y -> {< 1000}` reads as `y -> {< y}`; `E276`'s clause refuses any level the outer context lacks, in either form.*
 - from:     none
 
 ### PRB-149 a refined parameter's fact is dropped when its operand is a pure term that is neither a literal nor a variable
