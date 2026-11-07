@@ -1,0 +1,7 @@
+id: GO123MALLOC
+url: https://raw.githubusercontent.com/golang/go/go1.23.0/src/runtime/malloc.go
+origin: raw
+pinned: 2026-11-07
+sha256: 0545e73c3e84cb266d223ae912679265982b4abe2bbc0e148f90a5a0db05f3b5
+lines: 1731
+bytes: 61013

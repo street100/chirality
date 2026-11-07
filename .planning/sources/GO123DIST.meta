@@ -1,0 +1,7 @@
+id: GO123DIST
+url: https://raw.githubusercontent.com/golang/go/go1.23.0/src/cmd/dist/test.go
+origin: raw
+pinned: 2026-11-07
+sha256: 04446dea7851b73a8a63bdcbd045cf6191276946325b34c5928b3c2c4e12e82a
+lines: 1693
+bytes: 50901

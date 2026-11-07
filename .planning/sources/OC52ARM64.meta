@@ -1,0 +1,7 @@
+id: OC52ARM64
+url: https://raw.githubusercontent.com/ocaml/ocaml/5.2.0/asmcomp/arm64/emit.mlp
+origin: raw
+pinned: 2026-11-07
+sha256: 72569b96e636bc9712758f3d76096b1771c4f52298319a5cf90dd2c861cff4ff
+lines: 1224
+bytes: 45981

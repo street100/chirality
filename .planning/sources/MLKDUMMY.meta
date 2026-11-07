@@ -1,0 +1,7 @@
+id: MLKDUMMY
+url: https://raw.githubusercontent.com/melsman/mlkit/4d85e412f5d48dc4442df5599557131e2ab3f336/src/Compiler/Backend/Dummy/Execution__dummy.sml
+origin: raw
+pinned: 2026-11-07
+sha256: ccae750805b2f780ee15c5adcbaf7da715519ac4c3fc564820cab9762891fe71
+lines: 70
+bytes: 2462

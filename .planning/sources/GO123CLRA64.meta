@@ -1,0 +1,7 @@
+id: GO123CLRA64
+url: https://raw.githubusercontent.com/golang/go/go1.23.0/src/runtime/memclr_arm64.s
+origin: raw
+pinned: 2026-11-07
+sha256: 52d443ff6ae13c35239591e195761fc0137acdd1d71c794037d4708d4a2ac1b2
+lines: 182
+bytes: 3707

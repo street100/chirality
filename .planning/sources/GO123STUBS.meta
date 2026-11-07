@@ -1,0 +1,7 @@
+id: GO123STUBS
+url: https://raw.githubusercontent.com/golang/go/go1.23.0/src/runtime/stubs.go
+origin: raw
+pinned: 2026-11-07
+sha256: 3c2c964d10d083c27bde5f2932863fdeed841427dda2eca77ce908710e3c920a
+lines: 513
+bytes: 20684
