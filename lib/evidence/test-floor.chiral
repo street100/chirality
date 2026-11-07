@@ -50,6 +50,10 @@
 ; 3, and `nul-byte`. The resolver's copy of `nul-byte` was renamed `res-nul-byte`
 ; in the same commit, so this blob holds one.
 (import "runtime/proc")
+; for `host-spawn-cause` / `host-stop`: a refusal that is the host's stops the
+; floor with exit 99 and the reserved line, the reading `gj-run-argv` makes too
+; (E257 step 1, docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md).
+(import "evidence/host-stop")
 
 ; ===========================================================================
 ; 4. THE CAPABILITY -- what separates judging from producing evidence.
@@ -146,7 +150,11 @@
               ((exited c) (ob-ok (ob-exit c) bld))
               ((signaled g) (ob-ended (re-ended s) bld))
               ((timed-out t) (ob-ended (re-ended s) bld))))
-          ((re-refused e) (ob-ended (re-refused e) bld)))))))
+          ((re-refused e)
+            (case (host-spawn-cause e)
+              ; `bld` is q1: taken apart before the stop, as `oracle-drop` does
+              ((some why) (case bld ((builder via) (host-stop ObsR why))))
+              (none (ob-ended (re-refused e) bld)))))))))
 
 ; How a run ended, rendered for a reason line. Rendering only: no verdict reads
 ; these strings (E241 step 3).

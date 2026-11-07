@@ -51,9 +51,12 @@ RESOLVER="$REPO/bin/chirality-resolve.sh"
 [ -f "$RESOLVER" ] || { echo "  FAIL  $RESOLVER missing -- a broken checkout is not a configuration"; exit 2; }
 # shellcheck disable=SC1090
 . "$RESOLVER"
+# shellcheck disable=SC1091
+. "$HERE/judge.sh"   # host_stopped, suite_verdict (E257 step 1)
 ROOTSPEC="lib:prog"
 
 pass=0; fail=0
+host=0   # phases stopped for a host reason (E257): never green, never a failure
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 
 # check <description> <expected-exit> <source>
@@ -103,10 +106,11 @@ else
   fail=$((fail+1)); rm -f "$TR.new"
 fi
 if [ "$tr_ok" = 1 ]; then
-  ( cd "$REPO" && ulimit -s unlimited && "$TR" )
-  tr_rc=$?
+  ( cd "$REPO" && ulimit -s unlimited && "$TR" ) 2>&1 | tee "$T/p2.log"
+  tr_rc="${PIPESTATUS[0]}"
   echo "test-runner exit: $tr_rc"
-  [ "$tr_rc" -ne 0 ] && fail=$((fail+1))
+  if host_stopped "$tr_rc" "$T/p2.log"; then host=$((host+1))
+  elif [ "$tr_rc" -ne 0 ]; then fail=$((fail+1)); fi
 else
   echo "  FAIL  no test-runner to run"; fail=$((fail+1))
 fi
@@ -129,6 +133,7 @@ run_phase() {
     echo
     echo "=== Phase $num: $title ==="
     bash "$script" 2>&1 | tee "$log"; rc="${PIPESTATUS[0]}"
+    if host_stopped "$rc" "$log"; then host=$((host+1)); return 0; fi
     [ "$rc" -eq 0 ] || fail=$((fail+1))
     local line p f
     line="$(grep -oE '[0-9]+ passed, [0-9]+ failed' "$log" | tail -1)"
@@ -464,9 +469,4 @@ echo "  A root that compiles has no expected value and no provenance rank.  It i
 echo "  reported here rather than added above so the assertion count means one thing."
 
 echo
-if [ "$fail" -eq 0 ]; then
-  echo "chirality test: gate PASSED"
-else
-  echo "chirality test: gate FAILED ($fail failing check(s)/phase(s))"
-fi
-[ "$fail" -eq 0 ]
+suite_verdict "$fail" "$host"

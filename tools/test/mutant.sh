@@ -93,6 +93,9 @@ MUT_B1="${CHIRALITY_MUTANT_BASE:-$MUT_REPO/bin/chirality-bin}"
 MUT_WORK="${CHIRALITY_MUTANT_DIR:-$(mktemp -d)}"
 [ -n "${CHIRALITY_MUTANT_DIR:-}" ] || trap 'rm -rf "$MUT_WORK"' EXIT
 mkdir -p "$MUT_WORK"
+# host_stopped (E257 step 1): a leg that stopped for a host reason is VOID.
+# shellcheck disable=SC1091
+declare -F host_stopped >/dev/null || . "$MUT_HERE/judge.sh"
 
 # ---- literal text, counted and replaced without leaving bash ----------------
 # `grep -Fc` counts matching LINES, which is not the same number and is wrong
@@ -157,7 +160,11 @@ mutant_build() {
 mutant_differs() { ! cmp -s "$1" "$MUT_B1"; }
 
 # ---- run a phase under a chosen compiler ------------------------------------
-# mutant_red <compiler> <phase script name> -> RED | green
+# mutant_red <compiler> <phase script name> -> RED | VOID | green
+#
+# VOID is a leg that stopped for a host reason (judge.sh `host_stopped` over the
+# leg's log under $MUT_WORK): it measured nothing, so it neither convicts the
+# mutant nor lets it survive (E257 step 1).
 #
 # ⚑ CHIRALITY_NO_MUTANTS is set for the leg. Three dispatched phases source
 # this file and build mutants of their own; under the matrix those legs would
@@ -165,10 +172,13 @@ mutant_differs() { ! cmp -s "$1" "$MUT_B1"; }
 # matrix cell means "the phase's own rows, under this compiler", so the phase's
 # own mutant block is turned off for it.
 mutant_red() {
-  if CHIRALITY_COMPILE="$1" CHIRALITY_NO_MUTANTS=1 \
-       timeout "${CHIRALITY_MUTANT_TIMEOUT:-600}" \
-       bash "$MUT_HERE/$2" >/dev/null 2>&1
-  then printf 'green'; else printf 'RED'; fi
+  local log="$MUT_WORK/leg-${1##*/}-${2%.sh}.log" rc=0
+  CHIRALITY_COMPILE="$1" CHIRALITY_NO_MUTANTS=1 \
+    timeout "${CHIRALITY_MUTANT_TIMEOUT:-600}" \
+    bash "$MUT_HERE/$2" >"$log" 2>&1 || rc=$?
+  if [ "$rc" -eq 0 ]; then printf 'green'
+  elif host_stopped "$rc" "$log"; then printf 'VOID'
+  else printf 'RED'; fi
 }
 
 # mutant_control <phase script name> -> 0 if green under the real compiler
@@ -310,13 +320,16 @@ mut_matrix_one() {
   mutant_fixpoints "$label"
   printf '  built %s B, differs from base, self-hosting fixpoint: %s\n' "$(wc -c <"$cc")" "$MUT_FP"
   [ "$MUT_FP" = no ] && printf '    no fixpoint by C4: %s\n' "$MUT_FP_WHY"
-  local row="$label" survived=1 p v
+  local row="$label" survived=1 void=0 p v
   for p in $MUT_PHASES; do
     v="$(mutant_red "$cc" "$p")"
     printf '  %-22s %s\n' "${p%.sh}" "$v"
     [ "$v" = RED ] && survived=0
+    [ "$v" = VOID ] && void=1
     row="$row	${p%.sh}=$v"
   done
+  [ "$void" = 1 ] && [ "$survived" = 1 ] && { survived=0
+    printf '  VOID -- a host stop; this mutant measured nothing there\n'; }
   [ "$survived" = 1 ] && printf '  ⚑ SURVIVED EVERY PHASE -- the rule it breaks has no coverage\n'
   printf '%s\tfixpoint=%s\n' "$row" "$MUT_FP" >>"$MUT_WORK/matrix.tsv"
 }
@@ -337,8 +350,16 @@ if [ "${BASH_SOURCE[0]:-$0}" = "${0}" ]; then
       for p in $MUT_PHASES; do
         v="$(mutant_red "$MUT_B1" "$p")"
         printf '  %-22s %s\n' "${p%.sh}" "$v"
+        [ "$v" = VOID ] && ctl_host="$p"
         [ "$v" = green ] || ctl_bad=1
       done
+      if [ -n "${ctl_host:-}" ]; then
+        echo
+        echo "  ABORT: $ctl_host stopped for a host reason under the real compiler"
+        echo "  (VOID: $(grep -v '^$' "$MUT_WORK/leg-${MUT_B1##*/}-${ctl_host%.sh}.log" | tail -n 1))."
+        echo "  The host, not the suite, refused the control; no mutant can be measured."
+        exit 2
+      fi
       if [ "$ctl_bad" = 1 ]; then
         echo
         echo "  ABORT: a phase is red before any mutation. Every mutant would score"

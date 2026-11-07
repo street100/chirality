@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # judge.sh -- builds a native judge with the promoted binary (E208 §1).
 #
-# not-a-phase: a sourceable library: builds a native judge with the promoted binary, and judges nothing
+# not-a-phase: a sourceable library: builds a native judge with the promoted binary, and reads a host stop, and judges nothing
 #
 # A judge is a raw entry module: a .chiral whose source imports
 # evidence/gate-judge and whose entry is a def named <basename>-main
@@ -24,6 +24,16 @@
 # by the mutant. Neither function reads the candidate-compiler variable, the
 # mutant-base variable or the suite's compiler variable.
 #
+#   host_stopped <rc> <log>
+#     0 when <rc> is 99 and the last non-empty line of <log> starts with
+#     "HOST: not run for a host reason: ", the stop lib/evidence/host-stop.chiral
+#     prints (E257 step 1); 1 otherwise. The code alone is a program's own exit.
+#
+#   suite_verdict <fail> <host>
+#     the suite's last line: FAILED when <fail> > 0, then NOT RUN for a host
+#     reason when <host> > 0, PASSED only when both are 0. Returns 1 on a
+#     failure, else 99 on a host stop, else 0: HOST is never green.
+#
 # JB_REPO is the tree (default: two directories up from this file). JB_LIB
 # replaces the lib root, for a judge built over a scratch lib/ copy (a floor
 # mutant, tools/test/gate-judge.sh).
@@ -45,4 +55,33 @@ judge_build() {
   st="${PIPESTATUS[0]}${PIPESTATUS[1]}"
   [ "$st" = "00" ] && [ -s "$out.new" ] || { rm -f "$out.new"; return 1; }
   chmod +x "$out.new" && mv -f "$out.new" "$out"
+}
+
+HOST_PREFIX="HOST: not run for a host reason: "
+
+host_stopped() {
+  local rc="$1" log="$2" last
+  [ "$rc" = 99 ] || return 1
+  [ -f "$log" ] || return 1
+  last="$(grep -v '^$' "$log" | tail -n 1)"
+  case "$last" in
+    "$HOST_PREFIX"*) return 0;;
+    *) return 1;;
+  esac
+}
+
+suite_verdict() {
+  local fail="$1" host="$2"
+  if [ "$fail" -gt 0 ]; then
+    echo "chirality test: gate FAILED ($fail failing check(s)/phase(s))"
+  fi
+  if [ "$host" -gt 0 ]; then
+    echo "chirality test: gate NOT RUN for a host reason ($host phase(s))"
+  fi
+  if [ "$fail" -eq 0 ] && [ "$host" -eq 0 ]; then
+    echo "chirality test: gate PASSED"
+  fi
+  if [ "$fail" -gt 0 ]; then return 1; fi
+  if [ "$host" -gt 0 ]; then return 99; fi
+  return 0
 }

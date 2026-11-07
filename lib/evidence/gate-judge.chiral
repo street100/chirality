@@ -31,6 +31,7 @@
 (import "ports/ports")                ; open-ro, open-create, read, write-fd, adopt-fd, fd-close, put
 (import "runtime/proc")               ; SpawnErr, nul-byte
 (import "evidence/expect")            ; Obs, Expect, ex-check, obs-show
+(import "evidence/host-stop")         ; host-spawn-cause, host-stop, host-stopped? (E257)
 
 ; ===========================================================================
 ; 1. THE FILE READ. Open read-only, read 64K chunks to EOF, release the
@@ -137,9 +138,11 @@
 ; already read to EOF (SPEC §2), and its stack limit (RLIMIT_STACK is kept
 ; across fork and execve; the spawn path sets none). E241's outcomes map one to
 ; one onto the four arms:
-;   sp-err e                  -> gj-spawn-err e  (the refusal: se-nocgroup, a
-;                                failed fork, a bad argv, and an exec failure,
-;                                se-noexec, which a missing path is)
+;   sp-err e, the host's      -> host-stop: exit 99 and the reserved line
+;                                (se-nocgroup, a failed fork; evidence/host-stop,
+;                                E257 step 1), so no judge reads it as a row
+;   sp-err e, the judge's     -> gj-spawn-err e  (a bad argv, and an exec
+;                                failure, se-noexec, which a missing path is)
 ;   wait gives exited code    -> gj-ran (ob-exit code) (ob-stdout out) (ob-stderr err)
 ;   wait gives signaled sig   -> gj-signaled sig out err
 ;   wait gives timed-out end  -> gj-timed-out out err  (the direct child's
@@ -157,7 +160,10 @@
 (def gj-run-argv
   (lam (argv dl gr)
     (case (proc-spawn argv dl gr)
-      ((sp-err e) (gj-spawn-err e))
+      ((sp-err e)
+        (case (host-spawn-cause e)
+          ((some why) (host-stop GjRunR why))
+          (none (gj-spawn-err e))))
       ((sp-ok c)
         (case c
           ((child r out err)
@@ -165,6 +171,28 @@
               ((exited code)   (gj-ran (ob-exit code) (ob-stdout out) (ob-stderr err)))
               ((signaled sg)   (gj-signaled sg out err))
               ((timed-out end) (gj-timed-out out err)))))))))
+
+; gj-run-judge: `gj-run` where the program run is itself a judge (E257 §3 step
+; 1). A child judge that stopped for the host, exit 99 with the reserved line
+; last on its stdout, stops this judge the same way with the child's cause, so
+; a host reason two levels down still reads HOST. A program under test is run
+; through `gj-run`, never this: its exit and its output are its own (C8).
+(declare gj-run-judge (=> Str Deadline Grace GjRunR))
+(def gj-run-judge
+  (lam (path dl gr)
+    (let (r (gj-run path dl gr))
+      (case r
+        ((gj-ran x o e)
+          (case x
+            ((ob-exit code)
+              (case o
+                ((ob-stdout b)
+                  (case (host-stopped? code b)
+                    (true (host-stop GjRunR (host-stopped-cause b)))
+                    (false r)))
+                (_ r)))
+            (_ r)))
+        (_ r)))))
 
 ; the outcome named for a failing row's reason. Rendering only.
 (def gj-spawn-err-show (-> SpawnErr Str)

@@ -1,0 +1,65 @@
+; host-stop (E257 step 1) -- the one owner of the HOST verdict's line, code and
+; causes (docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md §2, the
+; stop row). A shared run primitive that meets a host cause, a refusal the
+; judge's own fixture did not make, stops its process with exit 99 and one
+; reserved line, and the suite, Phase 2 and the mutant matrix read that as a
+; third ending that is never green (tools/test/judge.sh, `host_stopped`).
+;
+; `gj-run-argv` (evidence/gate-judge) and `run-src` (evidence/test-floor) both
+; import this module; neither imports the other, so the text has one copy.
+; The reader `host-stopped?` is `host_stopped`'s chirality twin: a judge that
+; runs a judge reads its child's stop by the code and the last line together.
+
+(import "prelude/prelude")
+(import "prelude/string")
+(import "ports/ports")                ; put, exit
+(import "runtime/proc")               ; SpawnErr
+
+(def host-code I64 99)
+
+(def host-prefix Str "HOST: not run for a host reason: ")
+
+; the cause a refusal names when it is the host's. `se-nocgroup` (no cgroup of
+; its own) and `se-nomem` (no resources to fork) are the host's; `se-noexec`
+; and `se-badargv` are the judge's own fixture faults and stay its rows.
+(def host-spawn-cause (-> SpawnErr (Maybe Str))
+  (lam (e)
+    (case e
+      ((se-nomem)        (the (Maybe Str) (some "no resources to fork")))
+      ((se-nocgroup p n) (the (Maybe Str) (some (str-cat "no cgroup of its own: " (str-cat p (str-cat ", errno " (i64->str n)))))))
+      ((se-noexec n)     (the (Maybe Str) none))
+      ((se-badargv)      (the (Maybe Str) none)))))
+
+; print the reserved line and end the process with the reserved code. Its type
+; is `exit`'s own (lib/ports/process.port:13); each call site names its result
+; type, as `halt`'s do (lib/lowering/mach/asm-reloc.chiral:81).
+(def host-stop (-> (0 A (type 0)) (=> Str A))
+  (lam (A cause)
+    (do (put (str-cat host-prefix (str-cat cause "\n")))
+      (exit A host-code))))
+
+; the last non-empty line of a list of lines, `acc` when none follows.
+(declare hs-last-line (-> (List Str) Str Str))
+(def hs-last-line
+  (lam (ls acc)
+    (case ls
+      (nil acc)
+      ((cons l rest)
+        (case (=i (str-len l) 0)
+          (true (hs-last-line rest acc))
+          (false (hs-last-line rest l)))))))
+
+(def hs-last-of (-> Bytes Str)
+  (lam (b) (hs-last-line (str-split "\n" (bytes->str b)) "")))
+
+; a child stopped for the host: exit 99 and a last non-empty line that starts
+; with the prefix. The code alone is a program's own exit (E257 §4, C8, C10).
+(def host-stopped? (-> I64 Bytes Bool)
+  (lam (code b)
+    (case (=i code host-code)
+      (true (str-starts-with host-prefix (hs-last-of b)))
+      (false false))))
+
+; the cause a stopped child named: its last line after the prefix.
+(def host-stopped-cause (-> Bytes Str)
+  (lam (b) (str-strip-prefix host-prefix (hs-last-of b))))

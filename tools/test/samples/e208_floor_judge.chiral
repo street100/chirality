@@ -459,14 +459,14 @@
 (def e208-reds (-> Obs Str)
   (lam (o) (e208-fail-labels (str-split "\n" (gj-obs-text o)))))
 
-; a mutant judge, run through gj-run, is killed when it exits 1, prints its
+; a mutant judge, run through gj-run-judge (E257), is killed when it exits 1, prints its
 ; tally, and its red set is exactly `pinned` (each label followed by a space).
 (def e208-mut-row (=> GjCount Str Str Str GjCount)
   (lam (c label p pinned)
     (case (=i (str-len p) 0)
       (true (gj-fail c label "no mutant judge was built; an unbuilt mutant measures nothing"))
       (false
-        (let (r (gj-run p e208-run-deadline gr-none))
+        (let (r (gj-run-judge p e208-run-deadline gr-none))
           (case r
             ((gj-ran x o e)
               (let (reds (e208-reds o))
@@ -484,7 +484,9 @@
 (def e208-gp (=> GjCount Str GjCount)
   (lam (c p)
     (let (label "G-P the judge built with CHIRALITY_COMPILE, CHIRALITY_MUTANT_BASE and CC all /bin/false runs green")
-      (let (r (e208-path-run p))
+      (let (r (case (=i (str-len p) 0)
+                (true (gj-spawn-err (se-noexec 0)))
+                (false (gj-run-judge p e208-run-deadline gr-none))))
         (case r
           ((gj-ran x o e)
             (case (str-contains (gj-obs-text o) "gate-judge: ")
@@ -510,7 +512,7 @@
       (case (=i (str-len p) 0)
         (true (gj-fail c label "no mutant judge was built; an unbuilt mutant measures nothing"))
         (false
-          (let (r (gj-run p e208-mt-outer gr-none))
+          (let (r (gj-run-judge p e208-mt-outer gr-none))
             (case r
               ((gj-timed-out o e) (gj-ok c (str-cat label ": RUN, timed out")))
               (_ (gj-fail c label (gj-run-show r))))))))))
