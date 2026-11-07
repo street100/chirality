@@ -1,0 +1,2 @@
+(data Bad () (mk (f (the (type 0) (-> Bad I64)))))
+(def compile-main (-> I64 I64) (lam (n) 0))

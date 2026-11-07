@@ -1,0 +1,554 @@
+; gate-test-floor.chiral -- E168's native judge, suite Phase 12, the test
+; floor's own phase (lowering-and-emit/LE22,
+; docs/elements/specs/E168-test-floor-SPEC.md §3 step 6). A raw entry module
+; (records/author-calls.md:698), its entry `gate-test-floor-main`, built by
+; tools/test/judge.sh's `judge_build` with the promoted binary and run last by
+; tools/test/test-floor.sh, from the tree root, which hands it its inputs on
+; stdin as lines:
+;
+;   chirality <path>   bin/chirality, the front door each fixture is built and
+;                      checked through; it compiles with the compiler under
+;                      test (bin/chirality:46-52)
+;   scratch <dir>      where the judge writes ELFs and mutant copies
+;   run <path>         every tools/test/samples/e168_*.prog and e170_*.prog
+;                      that is not a `_reject_` fixture
+;   reject <path>      every `*_reject_*` fixture under tools/test/samples/
+;   punch <path>       every tools/test/samples/punch/reject_*.prog
+;   mode full          run the mutant rows
+;
+; Every expectation is read from the fixture's own header, never from a table
+; of what chirality printed (rank 3, `pv-meaning`):
+;
+;   run     the first comment line holding `exit N =`: the fixture is built by
+;           `chirality compile` and its ELF runs to exit N. A fixture with no
+;           such line is printed `unasserted` by name, and asserts nothing.
+;   reject  the comment line `; want: exit N, `NEEDLE``: `chirality check`
+;           refuses it at exit N AND its stderr holds NEEDLE. Exit 1 alone
+;           could be any compile error at all (SPEC step 6, "never exit-1
+;           alone"). The first diagnostic line is printed beside each row.
+;   punch   no header carries a want. Each is accepted today by measurement,
+;           so each is a KNOWN_ACCEPT row naming its PRB, `known-accept` while
+;           `chirality check` answers OK, and RED the day it is refused: that
+;           is the signal to give it a `; want:` line and move it to `reject`.
+;
+; Two residue tables, each accounted as decisions/decision-census-gates says
+; (gj-residue): a site on disk the table does not list is red, and so is an
+; entry whose site is gone.
+;
+;   KNOWN_RED      run fixtures that fail their own header today, each pinned
+;                  on what it does instead, with the reason and the owner. A
+;                  pinned failure that changes in any way is red.
+;   KNOWN_ACCEPT   the punch rows above, each with its PRB id.
+;
+; THE MUTANTS, each run, never named (SPEC step 3, "a mutant is run"). Each
+; edits one fixture's text through gj-edit (each needle once, the text
+; changed), writes it under `scratch`, runs the same row over the copy, and is
+; killed only when that row goes red with its pinned reason while the base row
+; is green:
+;
+;   MX  e168_mut_survived's header `exit 0 =` flipped to `exit 1 =`: the run
+;       group reads its want from the header and can fail
+;   MR  e170_reject_recv_zero's literal 0 made its twin's 1 (`pe-recv-1`,
+;       e170_port_twin.prog): an accepted twin reddens the reject group
+;   MN  e168_reject_nocap's want needle changed to another diagnostic: the
+;       reject group asserts WHY, not only THAT
+;   MK  punch/reject_wildcard_arm_drops_linear made ill-typed: a refused
+;       known-accept row goes red
+;
+; The judge imports the floor it runs on and the preludes, and nothing of what
+; it judges: the fixtures are built by children. It declares no extern and no
+; porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gtf-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gtf-get key r)))))))
+
+(def gtf-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gtf-all key r)))
+          (false (gtf-all key r)))))))
+
+(def gtf-read (=> Str Str)
+  (lam (p)
+    (case (gj-read-path p)
+      ((gj-read-ok b) (bytes->str b))
+      ((gj-read-err q n) ""))))
+
+; ---- the header's expectation -----------------------------------------------
+
+; the index of the first non-digit at or after i
+(declare gtf-digits (-> Str I64 I64))
+(def gtf-digits
+  (lam (s i)
+    (case (<i i (str-len s))
+      (false i)
+      (true (case (str-contains "0123456789" (str-sub s i (+ i 1)))
+              (true (gtf-digits s (+ i 1)))
+              (false i))))))
+
+(data GtfWant ()
+  (gtf-want (code I64) (needle Str) (law Str))
+  (gtf-want-none))
+
+; `exit N =` anywhere in the line, the first occurrence that parses
+(declare gtf-exit-at (-> Str I64 GtfWant))
+(def gtf-exit-at
+  (lam (l from)
+    (let (j (str-find-from l "exit " from))
+      (case (<i j 0)
+        (true (gtf-want-none))
+        (false
+          (let (k1 (gtf-digits l (+ j 5)))
+            (case (and (<i (+ j 5) k1) (str-eq (str-sub l k1 (+ k1 2)) " ="))
+              (true (gtf-want (str->i64 (str-sub l (+ j 5) k1)) "" (str-trim l)))
+              (false (gtf-exit-at l (+ j 1))))))))))
+
+(declare gtf-run-want (-> (List Str) GtfWant))
+(def gtf-run-want
+  (lam (ls)
+    (case ls
+      (nil (gtf-want-none))
+      ((cons l r)
+        (case (str-starts-with ";" l)
+          (false (gtf-run-want r))
+          (true
+            (let (w (gtf-exit-at l 0))
+              (case w
+                ((gtf-want-none) (gtf-run-want r))
+                (_ w)))))))))
+
+; `; want: exit N, `NEEDLE``
+(def gtf-want-pre Str "; want: exit ")
+
+(def gtf-rej-line (-> Str GtfWant)
+  (lam (l)
+    (let (k0 (str-len gtf-want-pre))
+      (let (k1 (gtf-digits l k0))
+        (case (and (<i k0 k1) (str-eq (str-sub l k1 (+ k1 3)) ", `"))
+          (false (gtf-want-none))
+          (true
+            (let (e (str-find-from l "`" (+ k1 3)))
+              (case (<i e (+ k1 4))
+                (true (gtf-want-none))
+                (false (gtf-want (str->i64 (str-sub l k0 k1)) (str-sub l (+ k1 3) e) (str-trim l)))))))))))
+
+(declare gtf-rej-want (-> (List Str) GtfWant))
+(def gtf-rej-want
+  (lam (ls)
+    (case ls
+      (nil (gtf-want-none))
+      ((cons l r)
+        (case (str-starts-with gtf-want-pre l)
+          (false (gtf-rej-want r))
+          (true (gtf-rej-line l)))))))
+
+; ---- children ----------------------------------------------------------------
+
+(def gtf-cc-deadline Deadline (dl-ms 300000))
+(def gtf-run-deadline Deadline (dl-ms 120000))
+
+; `chirality compile SRC -o OUT`. The child shell is handed the paths as
+; arguments; it opens nothing the judge reads.
+(def gtf-compile (=> Str Str Str GjRunR)
+  (lam (bin src out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" compile \"$1\" -o \"$2\" >/dev/null" (cons bin (cons src (cons out nil))))))
+      gtf-cc-deadline gr-none)))
+
+(def gtf-check (=> Str Str GjRunR)
+  (lam (bin src)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" check \"$1\"" (cons bin (cons src nil)))))
+      gtf-cc-deadline gr-none)))
+
+; the first stderr line that is not the front door's own banner
+(declare gtf-diag-go (-> (List Str) Str))
+(def gtf-diag-go
+  (lam (ls)
+    (case ls
+      (nil "(no diagnostic)")
+      ((cons l r)
+        (case (or (=i (str-len l) 0) (str-starts-with "chirality " l))
+          (true (gtf-diag-go r))
+          (false l))))))
+
+(def gtf-diag (-> Obs Str)
+  (lam (o) (gtf-diag-go (str-split "\n" (gj-obs-text o)))))
+
+(def gtf-exit-of (-> Obs I64)
+  (lam (o) (case o ((ob-exit c) c) (_ (- 0 1)))))
+
+; ---- rows ----------------------------------------------------------------------
+
+(data GtfRow ()
+  (gtf-ok  (label Str))
+  (gtf-red (label Str) (why Str))
+  (gtf-una (label Str)))
+
+(data GtfRes () (gtf-res (name Str) (row GtfRow)))
+
+(data GtfKnown () (gtf-known (site Str) (pin Str) (why Str) (owner Str)))
+
+; KNOWN_RED: each run fixture that fails its own header today, pinned on what
+; it does instead (measured 2026-11-07 at 770550e7 with bin/chirality-bin).
+(def gtf-known-red (List GtfKnown)
+  (cons (gtf-known "tools/test/samples/e170_fixed_digest.prog" "ran exit 3"
+          "case 3, its committed anchor is not there: :17 names scaffold/tests/fixed/end-module-prelude.txt, an old-tree path absent from this tree (docs/arcs/parts/enforcement-N46.md:150, :420)"
+          "enforcement/N46")
+  (cons (gtf-known "tools/test/samples/e170_port_zeros.prog" "did not build: load: effectful application at a pure seat"
+          "zero Z4 `pe-pure-write` (:96-98) is refused since E171 closed the ->/=> membrane at the call (d47f5ce5); the header (:9-13) says this is the day the per-port map is re-measured and the zero leaves this file"
+          "lowering-and-emit/LE23")
+        (the (List GtfKnown) nil))))
+
+; KNOWN_ACCEPT: each punch reject, accepted by `chirality check` today, with
+; the PRB row that measured it (tools/test/samples/punch/README.md;
+; records/lenses/problems.md; reject_refine_lt_int_min's row is PRB-17, by
+; records/findings.md:5090).
+(def gtf-pd Str "tools/test/samples/punch/")
+(def gtf-ka (-> Str Str GtfKnown)
+  (lam (f prb) (gtf-known (str-cat gtf-pd f) "accepted" "accepted by chirality check today" prb)))
+
+(def gtf-known-accept (List GtfKnown)
+  (cons (gtf-ka "reject_partial_app_bound_omega.prog" "PRB-101")
+  (cons (gtf-ka "reject_positivity_the_annotation.prog" "PRB-134")
+  (cons (gtf-ka "reject_positivity_the_in_param.prog" "PRB-134")
+  (cons (gtf-ka "reject_refine_lt_int_min.prog" "PRB-17")
+  (cons (gtf-ka "reject_unbound_linear_drop_at_omega.prog" "PRB-101")
+  (cons (gtf-ka "reject_unbound_linear_used_twice.prog" "PRB-101")
+  (cons (gtf-ka "reject_uninhabitable_refinement.prog" "PRB-133")
+  (cons (gtf-ka "reject_wildcard_arm_drops_linear.prog" "PRB-130")
+  (cons (gtf-ka "reject_wildcard_arm_drops_pool.prog" "PRB-130")
+        (the (List GtfKnown) nil)))))))))))
+
+(data GtfFind () (gtf-found (k GtfKnown)) (gtf-absent))
+
+(declare gtf-lookup (-> Str (List GtfKnown) GtfFind))
+(def gtf-lookup
+  (lam (s ks)
+    (case ks
+      (nil (gtf-absent))
+      ((cons k r)
+        (case k
+          ((gtf-known site pin why owner)
+            (case (str-eq site s) (true (gtf-found k)) (false (gtf-lookup s r)))))))))
+
+; what a run fixture did, as one string: a known-red pin is a prefix of it
+(def gtf-seen (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x o e) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+; a run row: NAME is the fixture's tree path (the tables' key), PATH the file
+; built, which a mutant points at its copy
+(def gtf-run-row (=> Str Str Str Str GtfRow)
+  (lam (bin scratch name path)
+    (let (text (gtf-read path))
+      (case (=i (str-len text) 0)
+        (true (gtf-red (str-cat "run " name) "unreadable or empty"))
+        (false
+          (case (gtf-run-want (str-split "\n" text))
+            ((gtf-want-none) (gtf-una name))
+            ((gtf-want code nd law)
+              (let (out (str-cat scratch (str-cat "/" (str-cat (str-replace name "/" "_") ".elf"))))
+                (let (built (gtf-compile bin path out))
+                  (let (seen (case built
+                               ((gj-ran x o e)
+                                 (case (=i (gtf-exit-of x) 0)
+                                   (true (gtf-seen (gj-run out gtf-run-deadline gr-none)))
+                                   (false (str-cat "did not build: " (gtf-diag e)))))
+                               (_ (str-cat "did not build: " (gj-run-show built)))))
+                    (case (gtf-lookup name gtf-known-red)
+                      ((gtf-found k)
+                        (case k
+                          ((gtf-known site pin why owner)
+                            (case (str-starts-with pin seen)
+                              (true (gtf-ok (str-cat "known-red " (str-cat name (str-cat " [" (str-cat owner (str-cat "] " (str-cat seen (str-cat ", header wants exit " (str-cat (i64->str code) (str-cat ": " why)))))))))))
+                              (false (gtf-red (str-cat "known-red " name)
+                                       (str-cat "the pinned failure changed: now " (str-cat seen (str-cat ", pinned " (str-cat pin (str-cat "; re-measure it and edit KNOWN_RED (" (str-cat owner ")"))))))))))))
+                      ((gtf-absent)
+                        (let (lab (str-cat "run " (str-cat name (str-cat " exits " (i64->str code)))))
+                          (case built
+                            ((gj-ran x o e)
+                              (case (=i (gtf-exit-of x) 0)
+                                (false (gtf-red lab seen))
+                                (true
+                                  (let (r2 (gj-run out gtf-run-deadline gr-none))
+                                  (case r2
+                                    ((gj-ran y o2 e2)
+                                      (case (ex-check (ex (obk-root name) (ob-exit code) (pv-meaning law)) y)
+                                        ((ck-pass) (gtf-ok lab))
+                                        ((ck-fail g w) (gtf-red lab (str-cat "got " (str-cat (obs-show g) (str-cat ", want " (str-cat (obs-show w) (str-cat " (" (str-cat law ")"))))))))))
+                                    (_ (gtf-red lab (gj-run-show r2))))))))
+                            (_ (gtf-red lab seen))))))))))))))))
+
+; a reject row: refused at the header's exit, the header's needle on stderr
+(def gtf-rej-row (=> Str Str Str GtfRow)
+  (lam (bin name path)
+    (let (text (gtf-read path))
+      (case (=i (str-len text) 0)
+        (true (gtf-red (str-cat "reject " name) "unreadable or empty"))
+        (false
+          (case (gtf-rej-want (str-split "\n" text))
+            ((gtf-want-none) (gtf-una name))
+            ((gtf-want code nd law)
+              (let (lab (str-cat "reject " (str-cat name (str-cat " refused, exit " (i64->str code)))))
+                (let (r (gtf-check bin path))
+                (case r
+                  ((gj-ran x o e)
+                    (let (d (gtf-diag e))
+                      (case (ex-check (ex (obk-given name) (ob-exit code) (pv-meaning law)) x)
+                        ((ck-fail g w)
+                          (gtf-red lab (str-cat "got " (str-cat (obs-show g) (str-cat ", want " (str-cat (obs-show w) (str-cat "; first diagnostic: " d)))))))
+                        ((ck-pass)
+                          (case (ex-check (ex-has (obk-given name) (str->bytes nd) (pv-meaning law)) e)
+                            ((ck-pass) (gtf-ok (str-cat lab (str-cat ": " d))))
+                            ((ck-fail g w) (gtf-red lab (str-cat "no \"" (str-cat nd (str-cat "\" on stderr; first diagnostic: " d))))))))))
+                  (_ (gtf-red lab (gj-run-show r)))))))))))))
+
+; a known-accept row: `chirality check` still answers OK at exit 0
+(def gtf-acc-row (=> Str Str Str GtfRow)
+  (lam (bin name path)
+    (case (gtf-lookup name gtf-known-accept)
+      ((gtf-absent)
+        (gtf-red (str-cat "punch " name) "unlisted: a punch reject with no KNOWN_ACCEPT row naming its PRB"))
+      ((gtf-found k)
+        (case k
+          ((gtf-known site pin why prb)
+            (let (lab (str-cat "KNOWN_ACCEPT " (str-cat name (str-cat " " prb))))
+              (let (r (gtf-check bin path))
+              (case r
+                ((gj-ran x o e)
+                  (case (=i (gtf-exit-of x) 0)
+                    (true (gtf-ok (str-cat lab " known-accept")))
+                    (false (gtf-red lab (str-cat "refused now (" (str-cat (obs-show x) (str-cat ": " (str-cat (gtf-diag e) (str-cat "): give it a `; want:` line, move it to the reject group, and re-measure " prb)))))))))
+                (_ (gtf-red lab (gj-run-show r))))))))))))
+
+; ---- the groups ----------------------------------------------------------------
+
+(declare gtf-map-run (=> Str Str (List Str) (List GtfRes)))
+(def gtf-map-run
+  (lam (bin scratch ps)
+    (case ps
+      (nil (the (List GtfRes) nil))
+      ((cons p r) (let (row (gtf-run-row bin scratch p p)) (cons (gtf-res p row) (gtf-map-run bin scratch r)))))))
+
+(declare gtf-map-rej (=> Str (List Str) (List GtfRes)))
+(def gtf-map-rej
+  (lam (bin ps)
+    (case ps
+      (nil (the (List GtfRes) nil))
+      ((cons p r) (let (row (gtf-rej-row bin p p)) (cons (gtf-res p row) (gtf-map-rej bin r)))))))
+
+(declare gtf-map-acc (=> Str (List Str) (List GtfRes)))
+(def gtf-map-acc
+  (lam (bin ps)
+    (case ps
+      (nil (the (List GtfRes) nil))
+      ((cons p r) (let (row (gtf-acc-row bin p p)) (cons (gtf-res p row) (gtf-map-acc bin r)))))))
+
+; the residue of a table against the sites handed in: a stale entry is red
+; (an unlisted punch site is already red in its own row)
+(def gtf-sites (-> (List GtfKnown) (List Str))
+  (lam (ks)
+    (case ks
+      (nil (the (List Str) nil))
+      ((cons k r) (case k ((gtf-known s p w o) (cons s (gtf-sites r))))))))
+
+(def gtf-entries (-> (List GtfKnown) (List GjEntry))
+  (lam (ks)
+    (case ks
+      (nil (the (List GjEntry) nil))
+      ((cons k r) (case k ((gtf-known s p w o) (cons (gj-entry s w o) (gtf-entries r))))))))
+
+(declare gtf-stale (-> Str (List GjFinding) (List GtfRes)))
+(def gtf-stale
+  (lam (table fs)
+    (case fs
+      (nil (the (List GtfRes) nil))
+      ((cons f r)
+        (case f
+          ((gj-stale s) (cons (gtf-res s (gtf-red (str-cat table (str-cat " " s)) "stale entry: the site is not on disk")) (gtf-stale table r)))
+          ((gj-unreasoned s) (cons (gtf-res s (gtf-red (str-cat table (str-cat " " s)) "entry with no reason")) (gtf-stale table r)))
+          ((gj-unowned s) (cons (gtf-res s (gtf-red (str-cat table (str-cat " " s)) "entry with no owner")) (gtf-stale table r)))
+          (_ (gtf-stale table r)))))))
+
+; every entry of the table must name a site handed in, with a reason and owner
+(def gtf-table-rows (-> Str (List GtfKnown) (List Str) (List GtfRes))
+  (lam (table ks sites)
+    (gtf-stale table (gj-residue sites (gtf-entries ks)))))
+
+; ---- counting and printing -------------------------------------------------------
+
+(data GtfTally () (gtf-tally (ok I64) (red I64) (una I64) (known I64)))
+
+(def gtf-is-known (-> GtfRow Bool)
+  (lam (r)
+    (case r
+      ((gtf-ok l) (or (str-starts-with "known-red " l) (str-starts-with "KNOWN_ACCEPT " l)))
+      (_ false))))
+
+(declare gtf-count (-> (List GtfRes) GtfTally GtfTally))
+(def gtf-count
+  (lam (rs t)
+    (case rs
+      (nil t)
+      ((cons x r)
+        (case x
+          ((gtf-res n row)
+            (case t
+              ((gtf-tally ok red una kn)
+                (gtf-count r
+                  (case row
+                    ((gtf-ok l) (gtf-tally (+ ok 1) red una (case (gtf-is-known row) (true (+ kn 1)) (false kn))))
+                    ((gtf-red l w) (gtf-tally ok (+ red 1) una kn))
+                    ((gtf-una l) (gtf-tally ok red (+ una 1) kn))))))))))))
+
+(declare gtf-print (=> GjCount (List GtfRes) GjCount))
+(def gtf-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons x r)
+        (case x
+          ((gtf-res n row)
+            (case row
+              ((gtf-ok l) (gtf-print (gj-ok c l) r))
+              ((gtf-red l w) (gtf-print (gj-fail c l w) r))
+              ((gtf-una l) (do (put (str-cat "  unasserted " (str-cat l ": no `exit N =` or `; want:` line in its header\n"))) (gtf-print c r))))))))))
+
+(def gtf-tally-show (-> Str (List GtfRes) Str)
+  (lam (g rs)
+    (case (gtf-count rs (gtf-tally 0 0 0 0))
+      ((gtf-tally ok red una kn)
+        (str-cat g (str-cat " " (str-cat (i64->str ok) (str-cat " ok (" (str-cat (i64->str kn) (str-cat " known), " (str-cat (i64->str red) (str-cat " FAIL, " (str-cat (i64->str una) " unasserted")))))))))))))
+
+(def gtf-head (=> Str Unit)
+  (lam (s) (put (str-cat "  -- " (str-cat s " --\n")))))
+
+; ---- the mutants ----------------------------------------------------------------
+
+(data GtfMut () (gtf-mut (label Str) (group Str) (base Str) (what Str) (from Str) (to Str) (pin Str)))
+
+(def gtf-sd Str "tools/test/samples/")
+
+(def gtf-muts (List GtfMut)
+  (cons (gtf-mut "MX" "run" (str-cat gtf-sd "e168_mut_survived.prog")
+          "the header's expected exit flipped, `exit 0 =` to `exit 1 =`"
+          "; exit 0 = both cases hold" "; exit 1 = both cases hold" "got exit 0, want exit 1")
+  (cons (gtf-mut "MR" "reject" (str-cat gtf-sd "e170_reject_recv_zero.prog")
+          "the reject made its accepted twin: `(sock-recv s 0)` to `pe-recv-1`'s `(sock-recv s 1)`"
+          "(lam (s) (sock-recv s 0)))" "(lam (s) (sock-recv s 1)))" "got exit 0, want exit 1")
+  (cons (gtf-mut "MN" "reject" (str-cat gtf-sd "e168_reject_nocap.prog")
+          "the header's diagnostic changed, `load: type mismatch` to `load: linear binder usage mismatch`"
+          "; want: exit 1, `load: type mismatch`" "; want: exit 1, `load: linear binder usage mismatch`"
+          "no \"load: linear binder usage mismatch\" on stderr")
+  (cons (gtf-mut "MK" "punch" (str-cat gtf-pd "reject_wildcard_arm_drops_linear.prog")
+          "the known-accept made ill-typed, its wildcard arm returning a Str"
+          "(_ 0)" "(_ \"x\")" "refused now (exit 1: load:")
+        (the (List GtfMut) nil))))))
+
+(declare gtf-res-of (-> Str (List GtfRes) GtfRow))
+(def gtf-res-of
+  (lam (n rs)
+    (case rs
+      (nil (gtf-red n "not run"))
+      ((cons x r) (case x ((gtf-res m row) (case (str-eq m n) (true row) (false (gtf-res-of n r)))))))))
+
+(def gtf-green (-> GtfRow Bool)
+  (lam (r) (case r ((gtf-ok l) true) (_ false))))
+
+(def gtf-edit-show (-> EditR Str)
+  (lam (e)
+    (case e
+      ((ed-ok t) "applied")
+      ((ed-missing n) (str-cat "refused: needle absent: " n))
+      ((ed-repeated n k) (str-cat "refused: needle occurs " (str-cat (i64->str k) (str-cat " times: " n))))
+      ((ed-unchanged) "refused: the edit changed nothing"))))
+
+(def gtf-mut-row (=> Str Str (List GtfRes) GtfMut GtfRes)
+  (lam (bin scratch base-rows m)
+    (case m
+      ((gtf-mut label group base what from to pin)
+        (let (lab (str-cat label (str-cat " " (str-cat base (str-cat ": " what)))))
+          (case (gtf-green (gtf-res-of base base-rows))
+            (false (gtf-res label (gtf-red lab "its base row is not green, so a red mutant shows nothing")))
+            (true
+              (let (ed (gj-edit (gtf-read base) (cons (pair from to) nil)))
+                (case ed
+                  ((ed-ok text)
+                    (let (copy (str-cat scratch (str-cat "/" (str-cat label ".prog"))))
+                      (case (=i (gj-write-path copy text) 0)
+                        (false (gtf-res label (gtf-red lab (str-cat "the mutant copy was not written: " copy))))
+                        (true
+                          (let (row (cond ((str-eq group "run") (gtf-run-row bin scratch base copy))
+                                          ((str-eq group "reject") (gtf-rej-row bin base copy))
+                                          (else (gtf-acc-row bin base copy))))
+                            (case row
+                              ((gtf-red l w)
+                                (case (str-contains w pin)
+                                  (true (gtf-res label (gtf-ok (str-cat lab (str-cat ": RUN, killed, the row went red: " w)))))
+                                  (false (gtf-res label (gtf-red lab (str-cat "red for another reason: " (str-cat w (str-cat "; pinned \"" (str-cat pin "\"")))))))))
+                              ((gtf-ok l) (gtf-res label (gtf-red lab "RUN, survived: the row stayed green")))
+                              ((gtf-una l) (gtf-res label (gtf-red lab "RUN, the row became unasserted: the header no longer parses")))))))))
+                  (_ (gtf-res label (gtf-red lab (gtf-edit-show ed)))))))))))))
+
+(declare gtf-mut-rows (=> Str Str (List GtfRes) (List GtfMut) (List GtfRes)))
+(def gtf-mut-rows
+  (lam (bin scratch base-rows ms)
+    (case ms
+      (nil (the (List GtfRes) nil))
+      ((cons m r)
+        (let (x (gtf-mut-row bin scratch base-rows m))
+          (cons x (gtf-mut-rows bin scratch base-rows r)))))))
+
+; ---- the entry --------------------------------------------------------------------
+
+(def gtf-nonempty (=> GjCount Str (List Str) GjCount)
+  (lam (c g ps)
+    (case ps
+      (nil (gj-fail c (str-cat g " group") "no fixture was handed in: a group over nothing asserts nothing"))
+      (_ c))))
+
+(def gate-test-floor-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (bin (gtf-get "chirality" ls))
+        (let (scratch (gtf-get "scratch" ls))
+          (let (runs (gtf-all "run" ls))
+            (let (rejs (gtf-all "reject" ls))
+              (let (pun (gtf-all "punch" ls))
+                (let (c0 (gtf-nonempty (gtf-nonempty (gtf-nonempty gj-zero "run" runs) "reject" rejs) "punch" pun))
+                  (let (u1 (gtf-head "group 1: run fixtures, built and run to their header's exit"))
+                    (let (g1 (append GtfRes (gtf-map-run bin scratch runs) (gtf-table-rows "KNOWN_RED" gtf-known-red runs)))
+                      (let (c1 (gtf-print c0 g1))
+                        (let (u2 (gtf-head "group 2: reject fixtures, refused by chirality check at their header's exit and diagnostic"))
+                          (let (g2 (gtf-map-rej bin rejs))
+                            (let (c2 (gtf-print c1 g2))
+                              (let (u3 (gtf-head "group 3: punch rejects, accepted today, each with its PRB"))
+                                (let (g3 (append GtfRes (gtf-map-acc bin pun) (gtf-table-rows "KNOWN_ACCEPT" gtf-known-accept pun)))
+                                  (let (c3 (gtf-print c2 g3))
+                                    (let (g4 (case (str-eq (gtf-get "mode" ls) "full")
+                                               (true (do (gtf-head "the mutants, each run")
+                                                       (gtf-mut-rows bin scratch (append GtfRes g1 (append GtfRes g2 g3)) gtf-muts)))
+                                               (false (the (List GtfRes) nil))))
+                                      (let (c4 (gtf-print c3 g4))
+                                        (do (put (str-cat "groups: " (str-cat (gtf-tally-show "run" g1) (str-cat " · " (str-cat (gtf-tally-show "reject" g2) (str-cat " · " (str-cat (gtf-tally-show "punch" g3) (str-cat " · " (str-cat (gtf-tally-show "mutants" g4) "\n")))))))))
+                                          (gj-tally "test-floor" c4))))))))))))))))))))))

@@ -176,9 +176,9 @@ Six, each with the observation beside it, measured 2026-09-18.
 
 ## Roster
 
-Eighteen rows. Sixteen carry an element minted long before this file and homed
+Nineteen rows. Sixteen carry an element minted long before this file and homed
 by no roster until now. `SU17` and `SU18` opened 2026-10-01 from the
-full-enforcement cascade and read `unminted`. Ids spell `SU`. **This arc mints
+full-enforcement cascade and `SU19` 2026-11-06 from PRB-78, and all three read `unminted`. Ids spell `SU`. **This arc mints
 nothing and allocates no number.**
 
 | row | what | group | kind | origin | req | state | element |
@@ -201,13 +201,14 @@ nothing and allocates no number.**
 | `substrate-floor/SU16` | region types retiring the runtime offset and bounds checks, the type-level half of the same class. `lib/memory/mem-region.chiral:41` is the branch it would discharge, `(<=i (+ used len) cap)` against a runtime witness, in a 75-line module with zero importers. `docs/elements/specs/E41-region-types-SPEC.md` reads `status: audited` and §1 scopes the element's refinement half to a linear arith-expression bound, a sum of atoms against an atom, with the general solver a non-goal. `records/lenses/problems.md` PRB-82 stands `OPEN` on `lib/typing/refine.chiral:7`, which routes a solver refactor here and is compiler source inside the blob. `records/lenses/unspoken.md` UNS-07 admits the element as unhomed. **Wanted when the class has an owner**: the linear sum `(<= (+ o s) cap)` decided at compile time for a constant offset. **Blocking condition**: **the same author call as `SU15`**, still out for the region half after the 2026-09-18 bounds ruling. The application operand and the `=>` binder scope are `enforcement/N22`'s by PRB-82's 2026-09-10 settlement and this row takes neither | S6 | law | new | 6 | open | `E41` |
 | `substrate-floor/SU17` | the stack bound: every compiled program runs on a stack of a stated size, and a call past it stops the program with a stated exit and a line naming the class. Today the floor sets no stack. The kernel's `RLIMIT_STACK` decides, and `bin/chirality` sets it unlimited on the compile, run and check paths (`:124`, `:149`, `:173`), as do 89 lines across 27 `tools/test/*.sh`. Measured 2026-10-01 with a one-function recursion of about 94 bytes a frame: under 8 MiB, depth 85,000 returns and 100,000 dies on `SIGSEGV` with no message; under unlimited, 10,000,000 returns at 937,472 KB max RSS, so the ceiling is the machine's memory and a deeper call meets the OOM killer. The compiler stands on the same floor: its self-compile dies on `SIGSEGV` under 8 MiB and passes under 64 MiB, byte-identical to `bin/chirality-bin`, at 341,696 KB max RSS. [[bug-classes]] `:49`, obligation P3.d (`:304`). **Wanted**: the bound set by the floor every program stands on, independent of the launching shell's limit, a guard below it, and an overflow that stops with a stated code. Cells R and C. **Blocking condition**: whether the bound exists and what sets it, an author call with no register row. The design can run first with the size a parameter | S1 | primitive | new | 1 | open | `unminted` |
 | `substrate-floor/SU18` | the stack gate: a fixture returning below `SU17`'s bound and one refused past it, both under a phase, and a mutant that removes the guard and reddens the phase. `prog/demo/_recurse-ceiling.prog` is the tree's one recursion-depth root, KNOWN_FAIL at `tools/test/run-tests.sh:173`: its entry type `(-> I64)` is refused with `load: arrow needs at least a domain and codomain`, measured 2026-10-01. With `(-> I64 I64)` the same body compiles, and at depth 1,000 exits 233, which is 1,001 mod 256. Cells P, N, G and M. **Wanted**: that root repaired into the positive fixture, a negative beside it, both named by a phase, and the mutant. **Blocking condition**: `SU17` | S1 | tool | new | 1 | open | `unminted` |
+| `substrate-floor/SU19` | `i64->str` at `INT_MIN` stays inside its cell. `records/lenses/problems.md` PRB-78, whose element field reads UNASSIGNED and names this arc as the one that owes a row (`:1107`). `nb-i64s` (`lib/lowering/tal/bytes.chiral:294`) negates a negative input as `0 - n`, which leaves `INT_MIN` negative, so the digit count comes out 1 and `nb-fill` writes past a two-byte cell. Re-measured 2026-11-06 by the punch run: `(i64->str -9223372036854775808)` dies on `SIGSEGV`, exit 139 (`tools/test/samples/punch/runs_i64str_int_min_segv.prog`), and `str->i64 "9223372036854775808"` reaches the same crash. **Wanted**: `INT_MIN` printed as its twenty-character decimal, under an assertion beside the `-9223372036854775807` control PRB-78 records. **Blocking condition**: none measured. `SU7` asserts the wrap and `SU8` the cell header, and this row is the routine that trusts the wrap | S3 | primitive | new | 1 | open | `unminted` |
 
 ### Coverage
 
-Run 2026-09-18 against the table above, and re-run 2026-10-01 when `SU17` and
-`SU18` opened.
+Run 2026-09-18 against the table above, re-run 2026-10-01 when `SU17` and
+`SU18` opened, and again 2026-11-06 when `SU19` opened.
 
-- **Every requirement is served.** 1 by `SU1` through `SU14`, `SU17` and `SU18`;
+- **Every requirement is served.** 1 by `SU1` through `SU14`, `SU17`, `SU18` and `SU19`;
   2 by `SU4`, `SU9`, `SU12`, `SU13` and `SU14`, and its instrument is
   `lowering-and-emit/LE31` (`b1679e0`), a gate computing the import closure of
   `prog/compiler.prog` that serves requirement 2 here, in
@@ -228,8 +229,9 @@ Run 2026-09-18 against the table above, and re-run 2026-10-01 when `SU17` and
   surviving typed seal and its ledger state went `built` to `design`. `open` is
   the roster word for a row that holds a number and owes the pipeline.
 - **Every `origin` is defensible from the measurement.**
-  - `SU1`, `SU15`, `SU16`, `SU17` and `SU18` are `new` because the deliverable
-    exists nowhere. For `SU17` and `SU18` no file under `lib/` sets or reads a
+  - `SU1`, `SU15`, `SU16`, `SU17`, `SU18` and `SU19` are `new` because the deliverable
+    exists nowhere. For `SU19` no arm of `nb-i64s` handles the one input whose
+    negation is itself. For `SU17` and `SU18` no file under `lib/` sets or reads a
     stack bound and no phase runs a recursion past one.
     For `SU1` no `MapRW` or `MapRX` appears under `lib/` or `prog/` and
     `lib/loader.chiral` does not exist, measured 2026-09-18. For `SU15` and `SU16`

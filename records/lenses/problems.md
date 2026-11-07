@@ -1942,3 +1942,18 @@
 - checked:  2026-11-06
 - owner:    none. Beside `enforcement/N64` to `N66`; the `await` elaboration of `.planning/ASYNC-PLAN.md` L8 would produce exactly this nesting, so it is on that lesson's path
 - from:     none
+
+### PRB-139 two comments say the port registries' crossings sit on their own module sheets, and no registry opens a coordinate
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    lib/typing/kernel.chiral:157-159, lib/module/loader.chiral:264-266
+- claim:    the crossings `ports/ports` re-exports are charged to the registries' own sheets (sense (b) of `kernel.chiral:166`), so a fold of each `Sheet`'s `crossings` across imports gives what a program binds
+- measured: 2026-11-07 by the DESIGN audit of `syscall-custody/SC6`. No `lib/ports/*.port` registry declares a `(module ...)` coordinate; only `lib/ports/ports.chiral:55` and the prelude do, and nothing is charged to a `Sheet` when no coordinate is open (`loader.chiral:364-376`). So the fold is empty for every program the gates compile, and too wide for a root that binds its crossings itself (probe D in `docs/arcs/parts/syscall-custody-SC6.md`). `E261`'s build amends `kernel.chiral:157-159`; whether the registries should carry coordinates, and the loader comment, are open
+- evidence: docs/arcs/parts/syscall-custody-SC6.md §2 probe D; lib/module/loader.chiral:364-376; lib/ports/ports.chiral:55
+- checked:  2026-11-07
+- owner:    `E261` for the kernel comment; the coordinate question is `tool-authority/TA12`'s seam, unrostered
+- from:     none
+

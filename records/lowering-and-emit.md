@@ -57,3 +57,22 @@ files it cites is unverified.
 - evidence: records/author-calls.md:708; records/lenses/gaps.md GAP-29, GAP-32; docs/goals/enforcement.md:40-45; lib/lowering/compile-front.chiral:60-72, :116-134, :211-233; lib/lowering/upper/lower.chiral:37-49, :77-94, :281; docs/arcs/parts/crypto-primitives-K27.md §2; docs/arcs/parts/crypto-primitives-K44.md §2; docs/arcs/lowering-and-emit-arc.md goals field, requirement 8, roster rows LE34 and LE35, §Roster count line, §Coverage, §Resume state 2026-10-07 entry
 - checked:  2026-10-07
 - element:  `lowering-and-emit/LE34` and `lowering-and-emit/LE35`, `unminted`, state `open`. GAP-29's and GAP-32's `owner:` point at them. Next stage `element-design` on `LE34` after PRB-112's row on `enforcement`, GAP-28's and `checker-core/CK31`; `LE35` waits on nothing. No element minted, nothing under `lib/` or `prog/` changed
+
+### LE-06 `e170_fixed_digest` reads an old-tree anchor and exits 3, carried KNOWN_RED in Phase 12
+
+- state:    OPEN
+- claim:    `tools/test/samples/e170_fixed_digest.prog` header: the fixture runs to exit 0 over its fixed anchor
+- measured: 2026-11-07 by the Phase 12 build. The anchor it reads, `scaffold/tests/fixed/end-module-prelude.txt`, is a path the doc hoist removed (`docs/arcs/parts/enforcement-N46.md:150`, `:420`), so the fixture takes its own case 3 and exits 3. `prog/gate-test-floor.chiral` pins it as `ran exit 3` and goes red when that moves
+- evidence: tools/test/samples/e170_fixed_digest.prog; prog/gate-test-floor.chiral KNOWN_RED table; tools/test/test-floor.sh
+- checked:  2026-11-07
+- element:  `enforcement/N46`
+
+### LE-07 `e170_port_zeros` no longer builds since E171 refuses its zero Z4, carried KNOWN_RED in Phase 12
+
+- state:    OPEN
+- claim:    `tools/test/samples/e170_port_zeros.prog` header `:9-13`: the per-port zero map holds, and the day a zero is refused the map is re-measured
+- measured: 2026-11-07 by the Phase 12 build. `bin/chirality check` refuses the fixture with `load: effectful application at a pure seat`; E171 (`d47f5ce5`) closed zero Z4, `pe-pure-write`. The per-port map in `.planning/RUNG1-CHECKLIST.md` owes the re-measure the header names. `prog/gate-test-floor.chiral` pins the refusal and goes red when it moves
+- evidence: tools/test/samples/e170_port_zeros.prog:9-13; prog/gate-test-floor.chiral KNOWN_RED table
+- checked:  2026-11-07
+- element:  `lowering-and-emit/LE23`
+

@@ -19,7 +19,7 @@
 #   9  sort adoption (E156)       NOT PORTED -- fixtures landed slice 8; script owed
 #  10  external-compiler C leg    DROPPED    -- external judgment cut, by decision
 #  11  resolver + build state     NOT PORTED -- see MIGRATION-NOTES.md
-#  12  the test floor (E168)      NOT PORTED -- fixtures landed slice 8; script owed
+#  12  the test floor (E168)      PORTED 2026-11-07 -- tools/test/test-floor.sh, judge prog/gate-test-floor.chiral
 #  13  typed diagnostics (E157)  NEW HERE   -- tools/test/diag.sh
 #  14  layout algebra (E158)     NEW HERE   -- tools/test/doc.sh
 #  15  horizontal composition    NEW HERE   -- tools/test/row.sh
@@ -145,6 +145,7 @@ run_phase 3 "chirality check CLI (native type-check)"          check-cli.sh
 run_phase 4 "composition manifest (profile/target)"            profile-target.sh
 run_phase 5 "syscall manifest enforced (E76 chokepoint)"       syscall-manifest.sh
 run_phase 6 "linear mint discipline (E159 binder + arrow)"     linear-mint.sh
+run_phase 12 "the test floor (E168 Gate, MutRun, the reject twins)"  test-floor.sh
 
 # ---- Phase 7: the downstream roots still compile -----------------------------
 # A phase that only tests lib/ cannot see an app that lib/ broke.  Compile only
@@ -448,7 +449,6 @@ echo "  Phase 8  module datasheet (E161)      -- 808 lines of fixtures on old-tr
 echo "  Phase 9  sort adoption (E156)         -- fixtures ARE here now (tools/test/samples/e15{1,2,6}_*.prog, slice 8); the phase SCRIPT is not ported"
 echo "  Phase 10 external-compiler C leg      -- DROPPED: external judgment cut by author decision"
 echo "  Phase 11 resolver + build state       -- old basename-collision class is unreachable here; no committed blob artifact to cmp against"
-echo "  Phase 12 the test floor (E168)        -- fixtures ARE here now (tools/test/samples/e168_*, e170_*, slice 8); the phase SCRIPT and its mutant machinery are not ported"
 
 # The assertion count, summed from the phases that report one:
 #   Phase 1 inline behavioral · Phases 3-6 + 13 sub-script tallies · Phase 7 roots.
