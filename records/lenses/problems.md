@@ -2198,7 +2198,7 @@
 - owner:    none; scriba's render path
 - from:     none
 
-### PRB-154 `conv`'s Pi arm and `subtype` evaluate a codomain after the domain has already failed, because `and` is strict
+### PRB-158 `conv`'s Pi arm and `subtype` evaluate a codomain after the domain has already failed, because `and` is strict
 
 - state:    OPEN
 - author:   unreviewed
@@ -2211,7 +2211,7 @@
 - owner:    `checker-core/CK44`, opened 2026-11-07; the printing of an unresolved value is `E278`'s SPEC to give a name
 - from:     none
 
-### PRB-155 the variance cache assumes a type positive in every parameter at every index, so a type passed with its arguments swapped hides a negative occurrence
+### PRB-159 the variance cache assumes a type positive in every parameter at every index, so a type passed with its arguments swapped hides a negative occurrence
 
 - state:    OPEN
 - author:   unreviewed
@@ -2224,7 +2224,7 @@
 - owner:    `checker-core/CK14` (`E7`), its greatest fixed point per component
 - from:     none
 
-### PRB-156 positivity refuses sound nested types: variance entries are computed newest-first, and mutual containers get no fixed point
+### PRB-160 positivity refuses sound nested types: variance entries are computed newest-first, and mutual containers get no fixed point
 
 - state:    OPEN
 - author:   unreviewed
@@ -2237,7 +2237,7 @@
 - owner:    `checker-core/CK14` (`E7`)
 - from:     none
 
-### PRB-157 a closed constant of a linear type is rebuilt at every read, so a linear value is used twice, and building it once would free it twice
+### PRB-161 a closed constant of a linear type is rebuilt at every read, so a linear value is used twice, and building it once would free it twice
 
 - state:    OPEN
 - author:   unreviewed
@@ -2248,4 +2248,17 @@
 - evidence: `docs/arcs/parts/memory-discipline-M3.md` §10, q5
 - checked:  2026-11-07
 - owner:    `checker-core/CK35`, the linear-use routes q1 belongs to; `LE29` builds no linear constant once
+- from:     none
+
+### PRB-162 a data parameter's kind is evaluated in an empty environment at lowering, so under `E279`'s fold a kind refined on an earlier parameter reads as `unresolved`
+
+- state:    OPEN
+- author:   unreviewed
+- level:    lowering
+- about:    `lib/lowering/compile-front.chiral:77`
+- claim:    Lowering classifies an index as erased or kept from its kind as the checker read it.
+- measured: **2026-11-07**, read by `E278`'s SPEC audit: the kind is evaluated with no environment; once `E279` makes a refinement with an unresolvable operand `unresolved`, a kind refined on an earlier parameter reads as `unresolved` here, turning an erased index into a type argument. Whether any root reaches it is unmeasured.
+- evidence: `docs/elements/specs/E278-stuck-case-own-neutral-unresolved-SPEC.md`, its audit section; `lib/lowering/compile-front.chiral:77`
+- checked:  2026-11-07
+- owner:    `E279` (`checker-core/CK43`), whose SPEC measures it and fixes it or names a row
 - from:     none
