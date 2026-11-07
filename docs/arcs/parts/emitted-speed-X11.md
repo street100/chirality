@@ -5,7 +5,7 @@ title: the called-once slice: a function whose call sites number exactly one, in
 kind: law
 origin: new
 req: 2, 7
-status: draft
+status: blocked
 updated: 2026-11-07
 ---
 
@@ -27,7 +27,8 @@ an inline written above the peel in `X12`'s `let` form keeps four of the five
 step boundaries of K2's probe, since the lowering outlines each `let` of a
 `case` into a `name$k` call; the spliced form keeps none. The compiler holds
 435 called-once functions by a source census, 248 of which the rule takes.
-No NEEDS-AUTHOR.
+No NEEDS-AUTHOR was raised by the design run; the DESIGN audit raised one, F1,
+on the stack frame an inline adds to a recursive caller (§8).
 
 ## 1. The obligation
 
@@ -81,7 +82,7 @@ one compile at a time.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| the front's whole-`Sig` rewrites on kernel `Term`s: `specialize-singletons`, which already counts a construction across every global body (`count-inline`), then `closconv-sig` | `lib/lowering/upper/specialize-singleton.chiral:45`, `:229`; `front-load` and `front-round` at `lib/lowering/compile-front.chiral:262-271` | IMPLEMENTED | every compile; neither is re-checked by the kernel after it runs |
+| the front's whole-`Sig` rewrites on kernel `Term`s: `specialize-singletons`, which already counts a construction across every global body (`count-inline`), then `closconv-sig` | `lib/lowering/upper/specialize-singleton.chiral:45`, `:229`; `front-load` and `front-round` at `lib/lowering/compile-front.chiral:511-520` | IMPLEMENTED | every compile; neither is re-checked by the kernel after it runs |
 | the peel, `Term` to `NCore`: de Bruijn, `q=0` arguments dropped at a global head, `t-let`'s quantity kept as a code | `lib/lowering/compile-front.chiral:146-173` | IMPLEMENTED | `bridge-sig` |
 | the lowering's rule for a `case` in value position: "a non-tail `case` is OUTLINED into a synthesized fn `name$k` whose params are the enclosing live registers plus the scrutinee" | `lib/lowering/upper/lower.chiral:111`; `expr-case` `:351`, `outline` `:361-370` | IMPLEMENTED | every non-tail case, one arm or many |
 | a bare global reference lowers as a zero-argument `i-call` | `lib/lowering/upper/lower.chiral:292-296` | IMPLEMENTED | every top-level constant read |
@@ -92,7 +93,8 @@ one compile at a time.
 | register renaming over a whole block, built for `specialize-raw` | `rmap-block` `lib/lowering/upper/optimize.chiral:223`; `specialize-raw` `:255` | built, unadopted | nothing |
 | a reachability prune | absent: `prune-fix` drops a function only when a callee it names is missing; `lowering-and-emit/LE30` is the open row for it (`docs/arcs/lowering-and-emit-arc.md:307`) | absent | none |
 | the per-rewrite value check: `tal-eval` on a rewrite's input and output, and its cell already reads that an inlining step owes its residual equal to the `let` it replaces | `enforcement/N23`, `docs/arcs/enforcement-arc.md:577`; the in-compile half `N43` `:597` | designed | none yet |
-| a control-flow graph with labels and joins | `B5`, absent, condition 3's enabler (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:274`) | absent | none |
+| a control-flow graph with labels and joins | `B5`, absent (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:274`); rostered at `37ed7203` as `emitted-speed/X18`, open | absent | none |
+| the frame: every virtual register in its own stack slot, `[rbp - 8*(r+1)]`, the prologue reserving `nregs` slots | `lib/lowering/x64/mach.chiral:7`, `:43-45`, `:73`; `mach-pro` at `nregs`, `lib/lowering/mach/emit-core.chiral:539` | IMPLEMENTED | every emitted function |
 
 ### Probe 1: K2's five-step shape, three ways
 
@@ -155,6 +157,14 @@ The 435 by the site and the callee's return leaves (leaves counted through
 | non-tail | one | 140 | taken: the caller's continuation goes into the one leaf |
 | non-tail | two or more | 187 | refused: the continuation would be copied per leaf, or outlined, which is a call again |
 
+The table judges each site against the source as written. Inlines interact: a
+tail-site inline can give its caller a second leaf, and a one-leaf splice turns
+a tail site inside the callee into a non-tail one. So the count on the pool
+depends on the order the pass visits sites, and 248 is the site-by-site figure.
+GCC's called-once stage says the same of itself, "Ideally we should work in
+priority order" (GCC `ipa-inline.cc` at `releases/gcc-14.2.0`, the comment
+above its called-once loop; fetched by the DESIGN audit, unpinned).
+
 **Binary census** (`bincount.py`) over `bin/chirality-bin` itself, the
 compiled compiler, entries found by `push rbp; mov rbp,rsp`: 1,961 entries,
 18,033 `call`s and 1,582 `jmp`s to an entry, no entry address taken. 734
@@ -192,8 +202,15 @@ structural refusal (`:1185`). Specialization and inlining "compose in one
 direction, specialise then inline" (`:1227`), which orders `X10` before this
 pass. `FD-55` states the inline's obligation as the residual equal to the
 `let` it replaces (`:1493`). The 187 refused sites are what the tree's own list
-names `B5` for (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:274`). **Research
-owed: none for this call.**
+names `B5` for (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:274`), rostered as
+`emitted-speed/X18`. **Research owed, found by the DESIGN audit (§8):** both
+compilers that pin the one-site rule still guard the caller's stack on it.
+GCC's called-once stage runs `can_inline_edge_by_limits_p`, whose
+`caller_growth_limits` refuses on `CIF_LARGE_STACK_FRAME_GROWTH_LIMIT` and
+`CIF_LARGE_FUNCTION_GROWTH_LIMIT`; LLVM refuses "recursive and allocates too
+much stack space" past `TotalAllocaSizeRecursiveCaller = 1024` whatever the
+sole-call bonus. `FD-51` §2 reads the rule as unconditional, and these two
+want pinning beside it.
 
 ## 3. The delta
 
@@ -210,23 +227,53 @@ Subtract §2 from §1.
    its other registers past the caller's `nregs`, and the caller's `dst` to the
    leaf's returned register. The IR has no move form
    (`OPT-CANDIDATES-2026-09.md:111`), so the renaming carries the value.
+   Three conditions make the renaming sound in SSA TAL, where caller and callee
+   both number from register 0. The callee's map is total over its `nregs`:
+   `rf` answers an unmapped register unchanged (`optimize.chiral:200`), so a map
+   of the parameters alone leaves the callee's other registers on the caller's
+   numbers. Kept parameters are registers `0` to `k-1` (`seed-env` under
+   `compile-fn`, `lib/lowering/upper/lower.chiral:462-465`; `seed-args 0`,
+   `lib/lowering/tal/eval.chiral:139`), parameter `i` maps to the call's `i`th
+   source, and register `j >= k` maps to the caller's `nregs + j`, so the result
+   holds `nregs` of caller plus callee. The result maps the caller's `dst` onto
+   the leaf's register and never the other way, since a leaf that returns a
+   parameter returns a caller register after the map. A register passed twice,
+   `(f x x)`, binds two parameters to one register, which SSA permits because a
+   parameter is never redefined.
 3. **The deletion.** A spliced callee has no site left and is emitted anyway
    (probe 2). The pass drops its `(TFn, NFn)` pair.
 4. **The refusal, stated.** A non-tail site whose callee has two leaves or more
    stays a call (187 in the compiler).
 5. **Re-erasure** of each rewritten TFn through `filter-erasable`, as `X10`
-   does (`docs/arcs/parts/emitted-speed-X10.md` §5 question 7).
+   does (`docs/arcs/parts/emitted-speed-X10.md` §5 question 7). A rewritten
+   caller that fails to erase refuses that inline and keeps the input pair, as
+   `N23`'s cell keeps the input on a refused rewrite.
 6. **The wiring** at both back entries, after `X10`, before `E264`, behind
-   `X4`'s switch.
+   `X4`'s switch. The entry is excluded by name, and neither back entry takes
+   it today: `back-program-x` (`compile-back.chiral:427`) and `back-program`
+   (`:341`) carry no entry, `bridge-sig` reads it only to check the entry peeled
+   (`compile-front.chiral:481-490`), and `ca-round` holds it at the call
+   (`lib/lowering/compile-all.chiral:35-39`). The wiring threads it through
+   both entries and `back-program`'s one other caller,
+   `prog/e259-region-buffer.prog:150`.
 7. **The census and the gate.** `prog/optimizer-census.prog` runs `ck-fn` over
    the TFns the pass rewrote, and the gate reads the five-step probe.
 
 Termination needs no ancestor check under this rule. Each inline deletes its
 callee, so the pool shrinks by one per inline and a deleted callee is never met
-again. A recursive function has a site inside itself and is never a candidate,
-and a cycle of single sites is unreachable from the entry and stops at the
-first self-call it makes. The cell's ancestor check returns with R1 (§5
-question 9).
+again. A self-call is a call site. A recursive function called from outside has
+two sites and is never a candidate; one called only by itself has its one site
+inside itself, which the rule excludes. A cycle of single sites `f -> g -> f`
+is unreachable from the entry but stays in the pool, since nothing prunes by
+reachability (`LE30`): splicing `f` into `g` moves `f`'s call of `g` into `g`,
+so `g`'s one site becomes a self-call and the cycle stops there. That holds
+only when the count and the self-site test are read on the pool as it stands
+before each inline. A candidate list computed once would still hold `g`,
+splice `g` into itself, and delete a function its own body calls. Moving code
+copies no site, so every other function's count is unchanged by an inline,
+and the count can be kept incrementally: the callee's sites become the
+caller's. The pass visits sites in pool order, a fixed order, so the fixpoint
+stays reproducible. The cell's ancestor check returns with R1 (§5 question 9).
 
 **Verdict:** a real delta.
 
@@ -234,7 +281,7 @@ question 9).
 
 ### Shape A: above the peel, a `Sig` to `Sig` pass on kernel `Term`s
 - **Form:** beside `specialize-singletons` in `front-load`, or after
-  `closconv-sig` in `front-round` (`compile-front.chiral:262-271`). Count
+  `closconv-sig` in `front-round` (`compile-front.chiral:511-520`). Count
   `t-global` heads over every global body, `count-inline`'s walk
   (`specialize-singleton.chiral:45`). Beta to a `t-let` per kept argument at the
   callee's declared quantity, `X12`'s D2 literally; `q=0` type arguments
@@ -244,7 +291,7 @@ question 9).
   second rewrite, a `let` floated into a one-arm `case`, which models the
   lowering's outline rule from the far side of the peel. A callee that peels
   can produce a caller that does not (`term->ncore` refuses a type term in
-  value position, `compile-front.chiral:172`), so each inline needs a peel
+  value position, `compile-front.chiral:173`), so each inline needs a peel
   guard. The value check has no evaluator here: `N23` runs `tal-eval` on TFns,
   and a `Term` pair needs `lib/evidence/interp.chiral`, owed total at
   `lowering-and-emit/LE19` (`docs/arcs/enforcement-arc.md:597`). R1 would sit on
@@ -273,15 +320,23 @@ question 9).
   or outlines it, which trades one call for one. `inl` measures the second at
   seven instructions worse.
 - **Tail or one leaf:** every admitted inline moves code and copies none, so
-  the result is never larger than its input. That is the premise of a rule with
-  no budget (`records/findings.md:1171`, "a binding used once duplicates
-  nothing").
+  the result's code is never larger than its input's. That is the premise of a
+  rule with no budget (`records/findings.md:1183`, "a binding used once
+  duplicates nothing"). ⚑ The frame is not covered by it. Every register holds
+  its own slot and the prologue reserves `nregs` of them (`mach.chiral:43-45`,
+  `:73`), so an inline adds the callee's slots to the caller's frame, and a
+  caller that recurses through a non-tail call carries them on every level.
+  The DESIGN audit FLAGs it (§8, F1).
 
 ## 5. The call
 
 - **Chosen:** Shape B with the tail-or-one-leaf admission. It decides on the IR
   it rewrites, so a removed call is a removed call (probe 1: `flt` against
-  `inl`). It sits where `N23`'s evaluator runs. It composes at one seat with
+  `inl`). It sits where `N23`'s evaluator can run, once built: `tal-eval` takes
+  a whole `Prog` and resolves each `i-call` against it
+  (`lib/lowering/tal/eval.chiral:130`, `:167`), and the pool is the one seat
+  that holds the callee for the before side of an inline, where `opt-tfns`
+  holds one def's TFns. It composes at one seat with
   `X10` before it and `E264` after it, as both designs place themselves. It
   carries R1 as a widening. The kernel re-check A offers is a second static
   axis where `ck-fn` already stands, beside the value check, and the author's
@@ -291,18 +346,18 @@ question 9).
 |---|----------|-------------|-------------------|
 | 1 | What is counted? | RESOLVED: `i-call`s naming a pool function across every pool TFn, the entry excluded | `kernel.chiral:1017-1021` (a global has no quantity); no address taken in the image (probe 3); `block-calls`, `compile-back.chiral:162` |
 | 2 | Above or below the peel? | RESOLVED: below, on the typed pool after `prune-fix` | probe 1; `N23`'s `tal-eval` (`docs/arcs/enforcement-arc.md:577`); `X12` §5 question 9 left the seat to this row |
-| 3 | Which sites? | RESOLVED: a tail site, or a non-tail site whose callee has one return leaf | probe 3: 248 of 435; the premise at `records/findings.md:1171` |
-| 4 | The 187 multi-leaf non-tail sites | refused; held by no row | the form that takes them is `B5`, condition 3's enabler (`OPT-CANDIDATES-2026-09.md:274`), and condition 3 holds no arc |
+| 3 | Which sites? | RESOLVED: a tail site, or a non-tail site whose callee has one return leaf. ⚑ The DESIGN audit FLAGs the admission's silence on the frame (§8, F1): 105 of the 248 land in a caller that recurses non-tail | probe 3: 248 of 435; the premise at `records/findings.md:1171`, `:1183` |
+| 4 | The 187 multi-leaf non-tail sites | DEFERRED(`emitted-speed/X18`): refused here, taken once join points exist | the form that takes them is `B5` (`OPT-CANDIDATES-2026-09.md:274`), rostered at `37ed7203` as `X18` in this arc under requirement 7 |
 | 5 | How arguments bind | RESOLVED: register renaming, parameters to argument registers | `X12` D2 and Shape C's costs, "renaming a callee's parameter registers to the argument registers ... is the beta form" (`docs/arcs/parts/emitted-speed-X12.md` §4); no use-site substitution, `X12` question 2 |
 | 6 | The offline copy | RESOLVED: deleted with its `NFn` | probe 2; it has no site left |
-| 7 | Termination | RESOLVED: the pool shrinks by one per inline | §3; the ancestor check cannot fire under deletion |
+| 7 | Termination | RESOLVED: the pool shrinks by one per inline, with the count and the self-site test read on the current pool before each inline | §3; the ancestor check cannot fire under deletion |
 | 8 | Order on the pool | RESOLVED: after `X10`, before `E264` | `records/findings.md:1227`; `docs/arcs/parts/emitted-speed-X10.md` §5 question 8; `docs/arcs/parts/emitted-speed-X3.md:208-212` |
 | 9 | R1's fit | RESOLVED: structurally a widening of this pass; the roster holds it as its own row, `X15` | the count, the splice, the admission and the re-erasure carry over. R1 adds one admission clause reading `N30`'s grade, keeps the callee while other sites call it, and so brings the ancestor check back. `qround` is a flat one-leaf callee at eight scrutinee sites (`lib/crypto/chacha.chiral:74-81`, `:87-94`), which the same splice takes. `X15`'s design inherits this seat and widens this element, so the tree holds one inliner. Not taken here (`docs/arcs/emitted-speed-arc.md:577`) |
 | 10 | Does `fold` re-run inside the rewrite? | RESOLVED: no; one inline is one before-and-after pair | per-rewrite granularity, `records/author-calls.md:558` |
 | 11 | Graded alone | DEFERRED(`emitted-speed/X4`) | requirement 2 (`docs/arcs/emitted-speed-arc.md:261`) |
 | 12 | The value check | DEFERRED(`enforcement/N23`, `enforcement/N43`) | the pair is the caller TFn before and after; a failure refuses the compile (`records/author-calls.md:558`) |
 | 13 | Does it read `Qty` or the effect row? | RESOLVED: neither | `X12` closed, questions 1 and 3 |
-| 14 | Requirement 7's second half, read literally | residue | §7 R-a |
+| 14 | Requirement 7's second half, read literally | RESOLVED: it counts calls to pool functions, a cell allocation's runtime call not counted, as amended at `37ed7203` | `docs/arcs/emitted-speed-arc.md:309-310`; §7 R-a |
 
 ## 6. The mint packet
 
@@ -313,21 +368,25 @@ question 9).
   (`docs/arcs/emitted-speed-arc.md:16-20`), so the mint takes the next number
   free tree-wide.
 - **Catalog row:**
-  `| E<NN> | **Called-once inlining over the typed pool: a function with one call site is spliced into it and deleted.** After prune-fix, after X10's specializer and before E264, the pass counts i-calls per pool function across the pool. A function with exactly one site, outside itself and other than the entry, is inlined when the site is a tail call, its body replacing the call and the return, or when its body has one return leaf, the caller's remaining instructions and terminator placed in that leaf. Beta is a register renaming: parameters to the argument registers, the callee's other registers past the caller's, the caller's result to the leaf's register. The callee and its erased form are then dropped, so each inline shrinks the pool by one and the pass terminates with no ancestor check. A non-tail site whose callee returns from two leaves or more stays a call. No quantity, row or size is read, and no execution is duplicated, dropped or reordered | law | GCC's called-once stage (GCCIPAINLINE:88), LLVM's sole call to a local function (LLVMINLCOST:2197-2200), Chez's single-reference inline at zero effort (CHEZCP0:3040-3041), Go's once-called closure (GOINLGO:60); FD-51, FD-55 | published-pattern | requirement 7 of the emitted-speed arc, both halves: a rule seven of eight surveyed inliners ship reaches the shipping path, and the five-step probe's round loses all five step boundaries (4 calls and a tail jmp on 17a6769d, measured 2026-11-07); requirement 2 through X4's switch. Reach by source census: 248 of the compiler's 435 called-once functions, 187 refused for want of a join (B5); all five Keccak steps. Candidate A55 (docs/benchmarks/OPT-CANDIDATES-2026-09.md:179); designed by emitted-speed/X11 | SH |`
+  `| E<NN> | **Called-once inlining over the typed pool: a function with one call site is spliced into it and deleted.** After prune-fix, after X10's specializer and before E264, the pass counts i-calls per pool function across the pool. A function with exactly one site, outside itself and other than the entry, is inlined when the site is a tail call, its body replacing the call and the return, or when its body has one return leaf, the caller's remaining instructions and terminator placed in that leaf. Beta is a register renaming: parameters to the argument registers, the callee's other registers past the caller's, the caller's result to the leaf's register. The callee and its erased form are then dropped, so each inline shrinks the pool by one and the pass terminates with no ancestor check. A non-tail site whose callee returns from two leaves or more stays a call. No quantity, row or size is read, and no execution is duplicated, dropped or reordered | law | GCC's called-once stage (GCCIPAINLINE:88), LLVM's sole call to a local function (LLVMINLCOST:2197-2200), Chez's single-reference inline at zero effort (CHEZCP0:3040-3041), Go's once-called closure (GOINLGO:60); FD-51, FD-55 | published-pattern | requirement 7 of the emitted-speed arc, both halves: a rule seven of eight surveyed inliners ship reaches the shipping path, and the five-step probe's round loses all five step boundaries (4 calls and a tail jmp on 17a6769d, measured 2026-11-07); requirement 2 through X4's switch. Reach by source census: 248 of the compiler's 435 called-once functions, 187 refused for want of a join (B5, emitted-speed/X18); all five Keccak steps. Candidate A55 (docs/benchmarks/OPT-CANDIDATES-2026-09.md:179); designed by emitted-speed/X11 | SH |`
 - **Ledger row:**
-  `| E<NN> | lowering | design | Called-once inlining on the typed pool: a pool-wide i-call count, the tail-or-one-leaf admission, the splice by rmap-block renaming, the callee's (TFn, NFn) pair dropped, re-erasure of each rewritten TFn, wired after X10 and before E264 at lower-defs and back-program-x behind X4's switch. Check: a native gate, its judge built by the promoted binary through judge_build (records/author-calls.md:545-546), with rows: K2's five-step probe re-disassembled with no call to a pool function in the round and its allocation unchanged (2,400,000,048 B over 10M rounds); a tail site and a one-leaf non-tail site each spliced, read in the listing; a two-leaf non-tail site left a call; the pass's inline count on the compiler pinned at build from the pool; every suite subject's output equal with the pass off and on through X4's switch; mutants for a callee kept as a candidate while called from itself (emit refuses the missing label), a two-leaf non-tail site admitted (the static instruction count rises above the input's), a callee dropped while still called (emit refuses the missing label) and the result renamed to the wrong register (an output differs), each convicted; prog/optimizer-census.prog extended to run ck-fn over every TFn the pass rewrote, and re-pinned; BUILD RULE to its first agreement at C2 == C3 (docs/definitions/working-discipline.md:36-41) | SH |`
-- **Size:** three `lib/` and `prog/` files and a gate. A new module under
+  `| E<NN> | lowering | design | Called-once inlining on the typed pool: a pool-wide i-call count, the tail-or-one-leaf admission, the splice by rmap-block renaming, the callee's (TFn, NFn) pair dropped, re-erasure of each rewritten TFn, wired after X10 and before E264 at lower-defs and back-program-x behind X4's switch. Check: a native gate, its judge built by the promoted binary through judge_build (records/author-calls.md:545-546), with rows: K2's five-step probe re-disassembled with no call to a pool function in the round and its allocation unchanged (2,400,000,048 B over 10M rounds); a tail site and a one-leaf non-tail site each spliced, read in the listing; a two-leaf non-tail site left a call; the pass's inline count on the compiler pinned at build from the pool; every suite subject's output equal with the pass off and on through X4's switch; mutants for a callee kept as a candidate while called from itself (emit refuses the missing label), a two-leaf non-tail site admitted (the static instruction count rises above the input's), a callee dropped while still called (emit refuses the missing label), the result renamed to the wrong register (an output differs) and the callee's map left partial over its non-parameter registers (an output differs, on a fixture whose caller reads after the call a register number the callee also defines), each convicted; prog/optimizer-census.prog extended to run ck-fn over every TFn the pass rewrote, and re-pinned; BUILD RULE to its first agreement at C2 == C3 (docs/definitions/working-discipline.md:36-41) | SH |`
+- **Size:** five `lib/` and `prog/` files and a gate. A new module under
   `lib/lowering/upper/` of about 200 lines: the pool count about 25, the
   admission (tail site and leaf count) about 30, the splice with its renaming
   about 70, the driver and the deletion about 50, re-erasure about 20.
-  `lib/lowering/compile-back.chiral` about 20 lines at the two entries.
+  `lib/lowering/compile-back.chiral` about 20 lines at the two entries, with
+  the entry name as a new parameter of each; `lib/lowering/compile-all.chiral`
+  and `prog/e259-region-buffer.prog` one line each, passing it (§3 item 6).
   `prog/optimizer-census.prog` about 20, re-pinned. A gate of about 200 lines
   and its phase registration. The basis is `specialize-raw` with its renamer at
   65 lines over the same IR (`optimize.chiral:199-263`), which already does the
   parameter-to-register binding, against this pass's pool walk and splice. Both
   `lib/` files sit in the compiler's blob, so the full BUILD RULE applies, to
-  `C2 == C3`. It builds after `X4` and `X10`, and before `E264`, which wants
-  its output.
+  `C2 == C3`. It builds after `X4`, whose switch it sits behind. `X10` is a
+  seat order and not a build dependency: nothing here reads `X10`'s output, so
+  if this lands first, `X10`'s wiring goes in ahead of it and this gate's
+  pinned inline count re-pins. `E264` sits after it and wants its output.
 - **Related:** [[arcs/emitted-speed-arc]], [[arcs/enforcement-arc]] `N23`,
   `N30`, `N43`, [[arcs/lowering-and-emit-arc]] `LE19`, `LE30`,
   [[benchmarks/OPT-CANDIDATES-2026-09]] (`A55`, `B5`), [[records/findings]]
@@ -342,19 +401,192 @@ question 9).
   135 sites), so the spliced round holds five `call`s against five step
   mappings and fails the literal reading with every step boundary gone, while
   the hollow `inl` form holds four `$k` calls plus one and passes it. The
-  observable wants to count calls to pool functions. Owed: a `revisit` of the
-  arc's requirement 7.
+  observable wants to count calls to pool functions. **Discharged at
+  `37ed7203`:** requirement 7 now counts calls to pool functions
+  (`docs/arcs/emitted-speed-arc.md:309-310`).
 - **R-b, the seat's name.** Requirement 7's first half now reads "the shipping
-  path" (`docs/arcs/emitted-speed-arc.md:306`). `N23`'s cell still quantifies
-  over "every rewrite `opt-tfns` adopts" (`docs/arcs/enforcement-arc.md:577`),
-  and this pass, `X10` and `E264` sit on the pool after `prune-fix`, outside
-  `opt-tfns`.
+  path" (`docs/arcs/emitted-speed-arc.md:306`). `N23`'s cell quantified over
+  "every rewrite `opt-tfns` adopts" (`docs/arcs/enforcement-arc.md:577`), and
+  this pass, `X10` and `E264` sit on the pool after `prune-fix`, outside
+  `opt-tfns`. **Discharged in part at `37ed7203`:** the cell's lead sentence
+  now names the pool passes. Two phrases in the same cell still read the old
+  way: "It quantifies over every pass `opt-tfns` adopts", and `tal-eval` cited
+  at `eval.chiral:98`, which is `eval-prim2`; `tal-eval` is declared at `:130`
+  and defined at `:143`.
 - **R-c, the row cell.** It names the ancestor check as the termination
   mechanism and reads "inlined there" for every single site (`docs/arcs/emitted-speed-arc.md:336`). Under this design
   the measure is the pool's size, and 187 of the compiler's 435 single sites
-  stay calls until `B5`.
+  stay calls until `B5`. **Discharged at `37ed7203`:** the cell carries the
+  design's rule in a dated note and names `X18` for the refused sites; its
+  earlier text stands beside the note. Its citation
+  `lib/lowering/upper/optimize.chiral:144,167` for `uses-instr` and
+  `droppable?` reads `:145-146` and `:170-173` at HEAD.
 - **R-d, dead defs.** 111 entries in the compiler's image have no site and 192
   defs in its closure are unreachable by the source census. `LE30` holds it.
 
-**Next:** `pipeline-audit` at DESIGN level on this artifact. The scaffolder
-moved the roster cell `emitted-speed/X11` from `open` to `designed`.
+## 8. Design audit, 2026-11-07
+
+`pipeline-audit` at DESIGN level, at `37ed7203`. **Verdict: BLOCKED.** Nothing
+was minted. The status is `blocked` until F1 is answered, by the author or by
+`reconcile` on principle and precedent. No file under `lib/` or `bin/` moved
+from `19cc8ba8`, where §2 was measured, to `37ed7203`.
+
+**Probes re-run** on `bin/chirality-bin` from `git show HEAD`, sha256 prefix
+`17a6769dc042e467f5fc6345`, under a fresh `git archive` copy in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/x11a/`,
+one compile at a time. Every figure in §2 reproduced:
+
+| figure | design | re-run |
+|---|---|---|
+| compiler blob | 20,575 lines | 20,575 lines, 992,961 B, byte-identical to the design run's |
+| defs; reachable; one site, not self, no value reference | 1,809; 1,617; 435 | 1,809; 1,617; 435 |
+| distinct callers; functions passed as values; constants read once | 268; 36; 190 | 268; 36; 190 |
+| tail; non-tail one leaf; non-tail two or more | 108; 140; 187 | 22 + 86; 140; 187 |
+| non-tail and tail `case`s in the compiler's source | 70; 2,996 | 70; 2,996 |
+| binary: entries, `call`s, tail `jmp`s, address refs, one-site entries (call, jmp), no site | 1,961, 18,033, 1,582, 0, 734 (596, 138), 111 | the same; disassembly byte-identical, 309,455 lines |
+| static instructions `sep`, `inl`, `flt`, `inldead` | 10,520, 10,527, 10,468, +361 | 10,520, 10,527, 10,468, 10,888; the four ELFs byte-identical to the design run's |
+| image `inl`, `inldead` | 57,720 B, 61,816 B | the same |
+| one run each | `sink=1591270390`, 2,400,000,048 B | the same, 833, 829 and 776 ms |
+| round bodies | `sep` 4 `call`s and a tail `jmp`; `inl` 4 `$k` calls and 1 allocator call; `flt` one function of 320 instructions, 5 calls to `0x40da43`, 135 sites | the same |
+| the Keccak probe's closure | 7 one-site defs, iota at a tail site, 4 steps non-tail one-leaf | the same; `s-round` is the sixth, non-tail and flat, the seventh `sum5` |
+
+**What holds.**
+- **Citations.** The §2 code citations open at `37ed7203` as §2 says:
+  `kernel.chiral:1017-1021`, `lower.chiral:111`, `:292-296`, `:351`,
+  `:361-370`, `ssa.chiral:30`, `:40-43`, `emit-core.chiral:434-441`,
+  `compile-back.chiral:162`, `:218`, `:251-254`, `:275`, `:278-281`,
+  `:427-440`, `optimize.chiral:223`, `:255`, `:199-263`,
+  `specialize-singleton.chiral:45`, `:229`, `lowspec.chiral:52-57`,
+  `compile-front.chiral:146-173`, `chacha.chiral:74-81`, `:87-94`, a 61-line
+  `keccak-p.chiral`. The docs: the arc at `:16-20`, `:261`, `:303-311`,
+  `:313-320`, `:573`, `:577`; `records/author-calls.md:545-546`, `:556`,
+  `:558`, `:760`; `records/findings.md:1171`, `:1176`, `:1179`, `:1185`,
+  `:1193`, `:1227`, `:1493`; `enforcement-arc.md:577`, `:597`;
+  `lowering-and-emit-arc.md:307`; `emitted-speed-X3.md:208-215`, `:447-456`;
+  `OPT-CANDIDATES-2026-09.md:111`, `:179`, `:274`, `:540`;
+  `working-discipline.md:36-41`. Four were wrong and are fixed below.
+- **Termination, with recursion.** A self-call counts as a site, so a
+  recursive callee with an outside caller has two sites and one with none has
+  its only site inside itself, excluded. Mutual recursion stops at the first
+  self-call an inline makes, since a splice moves the callee's sites into the
+  caller. The measure is the pool's size and holds only if each inline re-reads
+  the count and the self-site test on the current pool; §3 now says so and
+  gives the case a stale list gets wrong. The ledger row's first mutant
+  convicts exactly that case.
+- **Renaming in SSA TAL.** Caller and callee both number from register 0, so
+  every inline collides. `rf` is the identity off its map (`optimize.chiral:200`)
+  and `specialize-raw` only permutes the parameters, so the renamer is safe
+  there and unsafe here unless the map is total over the callee's `nregs`. The
+  design's "its other registers past the caller's `nregs`" is that map; §3 now
+  states it, with the parameter layout it rests on and the direction of the
+  result's rename. A mutant for a partial map is added to the ledger row. The
+  result register's type annotation can be weaker than the call's `ty`
+  (`tt-word` from an outlined `case`); `tal-ty=?`'s word compatibility accepts
+  it, and the census reads it. Residue for the SPEC.
+- **The value check's seat.** `tal-eval` takes a whole `Prog` and resolves
+  `i-call` against it (`eval.chiral:130`, `:143`, `:167`), so an inline's
+  before side needs the callee present, which the pool has and `opt-tfns` does
+  not. `N23` is designed and unbuilt, so "runs" read as present tense; §5 now
+  says "can run, once built".
+- **Only `i-call` names a function in TAL.** The `Instr` sum's one function
+  field is `i-call`'s (`ssa.chiral:27-37`). A function passed as a value is
+  called from its `$apply` dispatcher arm after `closconv-sig`, and the `$clo`
+  constructor names no function, so counting `i-call`s misses no reference.
+- **The pool's count is not the source census's.** Besides the 248 and the
+  order effect §2 now notes, the pool holds the 190 one-read constants (each a
+  zero-argument TFn read by `i-call`), the lowering's `$k` outlines, `X10`'s
+  copies, and the unreachable defs. `inl`'s four `s-round$k` outlines each
+  have one site and one leaf, so the pass takes them too: on the pool,
+  Shape A's re-outlined form reaches `flt`'s shape as well. The ledger row
+  pins the count from the pool, which is the right instrument.
+- **The amendments at `37ed7203` match the design.** Requirement 7's second
+  half counts calls to pool functions (`emitted-speed-arc.md:309-310`), as R-a
+  asked. `X11`'s cell carries the rule, the deletion, the measure and `X18`
+  in a dated note. `X15`'s cell reads a widening of this pass at its seat,
+  with the admission clause, the kept callee and the ancestor check returned,
+  as question 9 says. `N23`'s lead sentence names `X10`, `X11` and `E264`.
+  What the session still carries is in R-b and R-c.
+- **The order after `X10` does not depend on `:765` or `:766`.** The seat
+  comes from specialise-then-inline (`records/findings.md:1227`), whichever
+  copies `X10` keeps. What the answers move is this pass's input: each kept
+  copy has one site, so it is a candidate here. With the redirect built
+  (`:766`), a recursive copy calls itself and stays out; with it cut, a copy
+  calls the original and is taken at a tail site or with one leaf. Under
+  `:765` (b) fewer copies exist. The rule, the seat and the gate stand; the
+  pinned count moves. §6 had made `X10` a build prerequisite, which would have
+  parked this row behind those two calls for nothing it reads; now a seat
+  order.
+- **No phantom.** No pool-wide count, splice, deletion or inliner exists in
+  `lib/`; `rmap-block` has one caller, `specialize-raw`, which nothing on the
+  shipping path calls. Band `UNASSIGNED` is right, and the next free number is
+  past `E273`. Both packet rows carry the catalog's seven cells and the
+  ledger's five.
+- **Check 6 does not apply.** X11 is a compiler pass over the compiler's own
+  IR. It adds no primitive that builds, formats, parses, frees, indexes or
+  crosses at run time, so no [[banks/attack-position]] shard reaches it. A
+  crossing call moves with the callee's body and is neither added nor
+  removed, so the port gate at emit still sees it
+  (`lib/lowering/compile-all.chiral:51`), and the `->`/`=>` membrane was
+  judged by the kernel before the pool exists. Its hazards are a miscompile,
+  held by the value check (`enforcement/N23`, `N43`), `ck-fn` and the
+  mutants, and the frame growth of F1.
+
+**FIXes made here.**
+- §2 and Shape A: `front-load` and `front-round` cited at
+  `compile-front.chiral:262-271`, which is `peel-def`; they are `:511-520`.
+  `term->ncore`'s refusal cited at `:172`; the fall-through is `:173`.
+- §4: "a binding used once duplicates nothing" cited at
+  `records/findings.md:1171`; it is `:1183`.
+- §2: a frame row in the seam table; the `B5` row and the prior art name
+  `X18`; a note that 248 is a site-by-site count and the pool's depends on
+  order; the research the audit found owed.
+- §3 item 2: the renaming's three soundness conditions. Item 5: a caller that
+  fails to erase refuses the inline. Item 6: the entry name is threaded, since
+  no back entry takes it. The termination paragraph: the self-call as a site,
+  the unpruned cycle, the re-read on the current pool, a fixed visit order.
+- §4: "the result is never larger than its input" narrowed to code, with the
+  frame marked for F1.
+- §5: "sits where `N23`'s evaluator runs" made exact; question 4 from "held
+  by no row" to `DEFERRED(emitted-speed/X18)`; question 14 from "residue",
+  outside the closed set, to RESOLVED on the amended requirement; question 3
+  carries the F1 mark; question 7 states the re-read.
+- §6: `X10` from build prerequisite to seat order; the size counts the two
+  files the entry threading touches; the ledger row gains the partial-map
+  mutant; the catalog row names `X18`.
+- §7: R-a and R-c discharged, R-b in part, with what remains.
+
+**FLAG.**
+- **F1, the frame an inline adds to a recursive caller.** The rule is
+  budget-free because a one-site inline copies no code. It does copy frame:
+  this backend gives every register its own slot and reserves `nregs` of them
+  in the prologue (`mach.chiral:43-45`, `:73`), so splicing a callee adds its
+  slots to the caller's frame. Where the caller recurses through a non-tail
+  call, every level carries them. On the compiler, 105 of the 248 taken sites
+  land in such a caller (an SCC with a non-tail edge, by the source census), in
+  chains such as `check-let3` into `check-let2` into `check-let` into
+  `check-body`, which recurses with `check`. A tail-recursive loop reuses its
+  frame, so K2's probe (`s-round` into `go`) and requirement 7 are unaffected
+  under every option below. Both compilers that pin the one-site rule guard
+  this case on it: GCC's called-once stage refuses on its stack-frame growth
+  limit, and LLVM refuses a callee allocating more than 1,024 B of stack into a
+  recursive caller, whatever the sole-call bonus (§2 prior art, fetched
+  unpinned). The compiler runs under `ulimit -s unlimited` and user programs
+  under the default 8 MB, where `X13` already measured an exit 139. Question:
+  what does X11 do at a site whose caller recurses non-tail?
+  (a) Take it, as designed, and measure the stack: the gate adds the
+  compiler's peak stack with the pass off and on.
+  (b) Refuse it, a structural test with no number, which keeps the rule
+  budget-free and leaves those sites, 105 on the compiler, to `X15`, the row
+  that already carries a cost grade.
+  (c) Bound the growth by a frame limit, as GCC and LLVM do, which puts a size
+  budget into the row whose cell says none is consulted.
+
+**Research owed.** Pin GCC's `caller_growth_limits` and the called-once path
+through `can_inline_edge_by_limits_p` (`gcc/ipa-inline.cc` at
+`releases/gcc-14.2.0`, sha256 `1a9b66330c654068…`) and LLVM's
+`TotalAllocaSizeRecursiveCaller` check (`llvm/lib/Analysis/InlineCost.cpp` at
+`llvmorg-18.1.8`, sha256 `27f3defa37626e62…`; `InlineCost.h`), as a `research`
+row beside `FD-51` §2, whose "unconditional" these qualify.
+
+**Next step.** F1 to the author, or to `reconcile`; then a DESIGN re-audit,
+which mints on PASS.
