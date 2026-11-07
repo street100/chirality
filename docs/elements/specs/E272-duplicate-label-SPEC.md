@@ -3,7 +3,7 @@ element: E272
 slug: duplicate-label
 title: **Every label the emitted image defines is defined once**
 design: arcs/parts/lowering-and-emit-LE36.md
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -63,16 +63,16 @@ Read 2026-11-07 in the working tree. The session's opening `git status` lists no
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | `lib/lowering/mach/asm-reloc.chiral:68-74`, `offs->tree` | swap `m-insert` for `m-insert-new` and refuse on `none` | `m-insert-new` returns `(Maybe (Map K V))`, and its `eq` arm answers a bare `none` that carries no key (`lib/prelude/map.chiral:113-127`, `:124`). `offs->tree` holds `l` at the insert (`:73`) | constrains: `offs->tree` returns its own two-armed sum carrying `l`, so the build adds two data declarations where design §4 counted one |
-| `asm-reloc.chiral:161-166`, `assemble` | returns a sum: the bytes and offsets, or the label | `assemble` builds `offs` with `place`, the tree with `offs->tree`, then `materialize` (`:164-166`). No name in `lib/` or `prog/` uses `AsmR`, `asm-ok`, `asm-dup`, `TblR`, `tbl-ok` or `tbl-dup` (grep, 2026-11-07) | agrees: on the duplicate arm `materialize` is never called, as the design's rule says |
+| `asm-reloc.chiral:161-166`, `assemble` | returns a sum: the bytes and offsets, or the label | `assemble` builds `offs` with `place`, the tree with `offs->tree`, then `materialize` (`:163-166`). No name in `lib/` or `prog/` uses `AsmR`, `asm-ok`, `asm-dup`, `TblR`, `tbl-ok` or `tbl-dup` (grep, 2026-11-07) | agrees: on the duplicate arm `materialize` is never called, as the design's rule says |
 | `asm-reloc.chiral:56-58`, `:63-66` | the premise comment rewritten | `:56-58` says `emit-elf` refuses duplicates. `:66` says the returned list is read by "compile-emit + the python harness", and no Python harness reads it | constrains: both comments are rewritten in step 1 |
 | `lib/lowering/mach/emit-core.chiral:562-579` | three signatures pass the sum through | `emit-with`, `emit-with-peep` and `emit-with-param` each end in `(assemble …)` in tail position, with the result type `(Pair Bytes (List (Pair Str I64)))` written in each signature | agrees: three signature edits and no body change |
 | `lib/lowering/x64/emit.chiral:8-15` | three entries pass it through | `emit-truthful`, `emit` and `emit-param` each tail-call an `emit-with-*`. A grep of `lib/`, `prog/` and `tools/` finds no caller of `emit-truthful` or `emit-param` | agrees: three signature edits. The two uncalled entries change type with no caller to follow |
-| callers of `assemble` and `emit` | seven signatures and two case sites (audit §7) | grep: `assemble` at `emit-core.chiral:564`, `:572`, `:578`; `emit` at `compile-emit.chiral:394` and `prog/zero-subject.chiral:99` alone (the `emit` in `tools/test/samples/e173_matcher.prog:199` is a local) | agrees |
-| `compile-emit.chiral:394-408`, `emit-elf-m` | the duplicate arm answers `elf-err` | `(case (emit image …) ((pair code offs) …))`, one arm. The arm's closing parentheses end the whole `let` nest at `:408` | constrains: the existing arm's pattern becomes `((asm-ok code offs)` with its body and closers byte-identical, and the new arm goes before it on its own line |
+| callers of `assemble` and `emit` | seven signatures and two case sites (audit §7) | grep: `assemble` at `emit-core.chiral:564`, `:572`, `:578`; `emit` at `compile-emit.chiral:394` and `prog/zero-subject.chiral:99` alone (the `emit` in `tools/test/samples/e173_matcher.prog:198` is a local) | agrees |
+| `compile-emit.chiral:394-410`, `emit-elf-m` | the duplicate arm answers `elf-err` | `(case (emit image …) ((pair code offs) …))`, one arm. The arm's closing parentheses end the whole `let` nest at `:410` | constrains: the existing arm's pattern becomes `((asm-ok code offs)` with its body and closers byte-identical, and the new arm goes before it on its own line |
 | `compile-emit.chiral:14`, `:153`, `:159-161` | none named | three comments state that `emit` returns `(Pair Bytes offsets)` and that `elf-err` means a missing entry label | constrains: rewritten in step 1. A comment edit counts as a change |
 | `prog/zero-subject.chiral:97-102`, `zs-elf` | refuses on the duplicate arm | `zs-elf` is `=>`, imports `ports/stdio`, which declares `trace` (`lib/ports/stdio.port:12`), and answers `0` after `put` | agrees: the new arm writes the message with `trace` and answers `1`. No fixed subject in the file reaches it, see §5 |
 | `lib/evidence/test-floor.chiral:142-145`, `compile-all.chiral:58-64` | callers keep reporting a failed build | both read `elf-err` through `ca-err`. `prog/compiler.prog:20` turns `ca-err` into `trace` and exit 1 | agrees: `chirality check` refuses with exit 1 and the message on stderr |
-| `lib/lowering/x64/mach.chiral:543-601`, `x-fin` | six labels, after all code | the `a-label` order is `arena-grow`, `nb-heap-allocated`, then after `(a-align 4096)` `heapptr`, `heapbase`, `heapend`, `heapreserve` (`:545`, `:573`, `:585`, `:589`, `:593`, `:597`) | agrees. `place` conses, so `heapreserve` is the first label `offs->tree` inserts. M3's predicted red set in §4 depends on that order |
+| `lib/lowering/x64/mach.chiral:543-601`, `x-fin` | six labels, after all code | the `a-label` order is `arena-grow`, `nb-heap-allocated`, then after `(a-align 4096)` `heapptr`, `heapbase`, `heapend`, `heapreserve` (`:545`, `:573`, `:585`, `:589`, `:593`, `:597`) | agrees. `place` conses, so `heapreserve` is the first label `offs->tree` inserts. §4's M3 names a label of its own so that its red set does not rest on that order |
 | the emitted bytes of a program that compiles today | unchanged (design §4, Shape D costs) | `place` and `mat-chunks` are unchanged. A unique label set takes `m-insert-new`'s `some` arm at every step, and `materialize` reads the tree only through `m-lookup` | agrees: no emitted byte moves, and the promotion should converge at `C1 == C2` |
 | Phase 12, `tools/test/test-floor.sh:41-44`, and `prog/gate-test-floor.chiral` | the punch fixture moves under the element | the reject group is every `*_reject_*.prog` under `tools/test/samples/` (`:43`), and each row is `chirality check` read on exit and needle (`gtf-rej-row`, `prog/gate-test-floor.chiral:303-324`). The run group reads only `e168_*` and `e170_*` (`:41-42`). The `punch` group reads only `punch/reject_*.prog` (`:44`). `gtf-known-accept` (`:229-237`) lists `reject_*` names alone | constrains: the refused fixture can join the reject group by a rename, as `E271` moves its own (`docs/elements/specs/E271-refine-empty-SPEC.md`, step 1). The control has no Phase 12 slot and goes under Phase 70. No `gtf-ka` row names either fixture, so none is removed |
 | the phase number, `tools/test/run-tests.sh:405-413` | design §6 named its own phase | `run_phase` lines run to 61. `E269`, `E270` and `E271` claim 67, 68 and 69 in their SPECs. A grep of `docs/elements/specs/` and `tools/test/` finds no claim on 70 | constrains: Phase 70 |
@@ -184,13 +184,15 @@ and is owed to a `research` run (audit residue R2).
     - At `:394-395`, `((pair code offs)` becomes `((asm-ok code offs)`. Before it, on a
       line of its own:
       `((asm-dup l) (elf-err (str-cat "duplicate label (the emitter defines this label for itself): " l)))`.
-      Every closing parenthesis at `:408` is unchanged. The needle
+      Every closing parenthesis at `:410` is unchanged. The needle
       `(first-dup-go image nil)` (M2) occurs once in the file.
     - The comments at `:14` and `:153` name `AsmR` in place of the pair. The one at
       `:159-161` adds the duplicate label to what `elf-err` carries.
   - `prog/zero-subject.chiral:99-102`: `((pair code offs)` becomes `((asm-ok code offs)`,
     and before it goes
-    `((asm-dup l) (do (trace (str-cat "duplicate label (the emitter defines this label for itself): " l)) 1))`.
+    `((asm-dup l) (do (trace (str-cat "duplicate label: " l)) 1))`. The text is shorter than
+    `emit-elf-m`'s because `zs-elf` runs no `first-dup-go`, so a duplicate there can be two of
+    its own `TIFn`s, and §1's claim that one side is the emitter's would not hold.
   - The fixture's move into Phase 12:
     `tools/test/samples/punch/runs_def_named_heapptr.prog` moves to
     `tools/test/samples/e272_reject_def_named_heapptr.prog`. That path is inside the reject
@@ -317,7 +319,7 @@ it is pinned. A mutant whose red set is empty fails the phase.
 | M0 | none | a compiler built by the mutants' path over an unedited scratch `lib/` | empty |
 | M1 | `lowering/mach/asm-reloc.chiral` | `(case (m-insert-new Str I64 str-cmp l o acc)` becomes `(case (some (m-insert Str I64 str-cmp l o acc))`: today's replacing insert | R1 to R8: each compiles, exit 0 |
 | M2 | `lowering/compile-emit.chiral` | `(first-dup-go image nil)` becomes `(first-dup-go nil nil)`: the function-label refusal emptied | C2: refused by the table with `D` + `nb-bcat` in place of `first-dup-go`'s message. This shows each refusal names its own case (design question 2) |
-| M3 | `lowering/mach/asm-reloc.chiral` | `((some t) (offs->tree rest t))` becomes `((some t) (tbl-dup l))`: the table refuses the first label it inserts | C1: refused. R1 to R3 and R5 to R8: refused, naming `heapreserve`, the first label inserted (§2, `x-fin`), and not their own. R4 stays green by that coincidence. C2 stays green, since `first-dup-go` fires first |
+| M3 | `lowering/mach/asm-reloc.chiral` | `((some t) (offs->tree rest t))` becomes `((some t) (tbl-dup "e272-m3"))`: the table refuses on its first insert, naming a label no row defines | C1: refused. R1 to R8: refused, naming `e272-m3` and not their own, so every R row is shown to read its label. C2 stays green, since `first-dup-go` fires first. The set does not depend on which label `x-fin` places last (§2) |
 
 - **Done when:** the promotion converges at `C1 == C2`; Phase 70 is green with M0 to M3
   pinned and each red set as predicted or reported; Phase 12 reads the moved fixture
@@ -332,7 +334,8 @@ it is pinned. A mutant whose red set is empty fails the phase.
     question 4's, and no roster row owns it.
   - `zero-subject.chiral`'s duplicate arm is reached by none of its three fixed subjects,
     and no row exercises it. Phase 56 shows its `asm-ok` arm is unchanged. A duplicate there
-    would be an emitter defect, which M3 already models through `emit-elf-m`.
+    would be two of its hand-written `TIFn`s or an emitter defect, and M3 models the second
+    through `emit-elf-m`.
   - `first-dup-go`'s message, which says "an object def collides with the linked runtime" even
     when the collision is object against object: `lowering-and-emit/LE18` (`E154`).
   - `$` in a surface identifier: `lowering-and-emit/LE18` (design question 5).
