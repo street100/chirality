@@ -5,7 +5,7 @@ title: an uninhabitable refinement is refused where it is written
 kind: law
 origin: connect
 req: 3, 1
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -60,8 +60,8 @@ start (the session's `git status` lists none of `refine.chiral`,
 | `entails` asks `is-empty` of its left side first and answers `true` when it holds | `lib/typing/refine.chiral:93-102`, the test at `:97-98` | IMPLEMENTED | `subtype` (`lib/typing/kernel.chiral:914`), `refine-entails?` (`:1628-1629`) |
 | the vacuous answer is settled design: "an uninhabited constraint vacuously entails everything; without that check `entails` wrongly rejects sound subtypings" | `docs/elements/specs/E09-refinement-SPEC.md:75` (decision 3), `docs/examples/E09-refinement.md:55-58`, the module header at `lib/typing/refine.chiral:3-5` | settled | `E9` |
 | the builders `c-atom` and `c-sym-atom`; `s-gt` and `s-lt` step the literal by one with no overflow guard, which is PRB-17's wrap | `lib/typing/refine.chiral:113-124`, the steps at `:118` and `:120` | IMPLEMENTED | `fold-atoms` |
-| **formation**: `infer`'s `t-refine` arm calls `check-refine`, which checks the base is `I64` and each operand is an `I64` constant or bare variable, and returns `(v-type 0)`. It never builds the `Constraint` | `lib/typing/kernel.chiral:956`; `check-refine` `:1599-1611`; `check-ratoms` `:1612-1626` | IMPLEMENTED | every type term that holds a refinement |
-| every written type reaches that arm through `infer`: a `def` type (`lib/module/loader.chiral:395`), a `declare` (`:423`), an `extern` (`:642`), a data field (`:698`), a Pi domain (`lib/typing/kernel.chiral:1032-1039`), an annotation (`:1116-1125`) | as cited | IMPLEMENTED | every load |
+| **formation**: `infer`'s `t-refine` arm calls `check-refine`, which checks the base is `I64` and each operand is an `I64` constant or bare variable, and returns `(v-type 0)`. It never builds the `Constraint` | `lib/typing/kernel.chiral:956`; `check-refine` `:1599-1611`; `check-ratoms` `:1612-1624` | IMPLEMENTED | every type term that holds a refinement |
+| every written type reaches that arm through `infer`: a `def` type (`lib/module/loader.chiral:395`), a `declare` (`:423`), an `extern` (`:642`), a data field (`:698`), a data parameter's kind (`:687`), a Pi domain (`lib/typing/kernel.chiral:1032-1039`) and codomain (`:1055`), an annotation (`:1113-1125`), a type constructor's argument (`check-tparams` `:1248`, through `check-body`'s default arm to `subsume`, `:1157`), and a manifest's `require` type (`lib/surface/parse.chiral:894`) | as cited | IMPLEMENTED | every load |
 | **evaluation** folds the atoms into a `Constraint` from `c-top` | `t-refine` arm of `eval-term`, `lib/typing/kernel.chiral:728`; `fold-atoms` `:1547-1557` | IMPLEMENTED | every refinement value |
 | a quoted type is evaluated again and never re-inferred: `ensure-escapes` quotes and evaluates (`:1449-1455`), `subsume` quotes for the diagnostic only (`:1160-1169`) | as cited | IMPLEMENTED | case branches, mismatches |
 | **narrowing** builds its `v-refine` directly, outside `check-refine` | `narrow-side`, `lib/typing/kernel.chiral:1695-1703`, the constructor at `:1701-1702` | IMPLEMENTED (`E10`) | every comparison-guarded `case` |
@@ -177,8 +177,8 @@ Narrowing, `entails` and `satisfies` stay as they are.
 - **Costs:** about six kernel lines, two `diag.chiral` lines. `fold-atoms` runs
   once more per written refinement, over a list of a few atoms.
 - **Forbids:** an empty constant refinement written anywhere a type is
-  written: `def`, `declare`, `extern`, data field, Pi domain and annotation,
-  since all six reach `infer`'s `t-refine` arm (§2). Wanted. It also forbids an
+  written: `def`, `declare`, `extern`, data field and parameter, Pi domain and
+  codomain, type argument, annotation and manifest `require`, since all of them reach `infer`'s `t-refine` arm (§2). Wanted. It also forbids an
   empty refinement as a written marker of unreachable code, the Liquid Haskell
   idiom; the census finds no such use. It leaves narrowing's empty constraints
   alone, since `narrow-side` builds its value outside `check-refine` (§2), and a
@@ -208,7 +208,7 @@ names A's site, "refused where it is written" (`docs/arcs/checker-core-arc.md:23
 
 ## 5. The call
 
-- **Chosen:** Shape A. One formation site serves all six places a type is
+- **Chosen:** Shape A. One formation site serves every place a type is
   written, and it is the site where the judgment of a refinement's well-formedness
   already lives (`check-refine`, `lib/typing/kernel.chiral:1599-1611`).
 
@@ -222,11 +222,11 @@ by narrowing, by instantiation or through symbolic atoms is outside the rule.
 |---|----------|-------------|-------------------|
 | 1 | Where the refusal sits | RESOLVED: formation, Shape A | §4; `docs/elements/specs/E09-refinement-SPEC.md:75` excludes B |
 | 2 | Refuse at all, or keep an empty refinement writable as a dead-code marker | RESOLVED: refuse | the tree's claim, `records/lenses/problems.md:235`, and the row's *Wanted* (`docs/arcs/checker-core-arc.md:234`); the census finds zero empty written refinements in `lib/` and `prog/`, so no consumer of the marker exists |
-| 3 | A dedicated arm, or `jg-refine-unproved` | RESOLVED: dedicated | requirement 1 counts arms (`docs/arcs/checker-core-arc.md:142-146`), and "cannot prove refinement" names a failed proof of a value where this is a malformed type |
+| 3 | A dedicated arm, or `jg-refine-unproved` | RESOLVED: dedicated | each malformation of a written refinement already has its own arm (`lib/typing/diag.chiral:105-107`), and `Judg` is the sum for checks whose only evidence is the refused form (`:94-98`), which a written empty refinement is; requirement 1 counts arms (`docs/arcs/checker-core-arc.md:142-146`), and "cannot prove refinement" names a failed proof of a value where this is a malformed type |
 | 4 | The wrap at the I64 extremes, `reject_refine_lt_int_min.prog` | DEFERRED to `checker-core/CK10` (`E9`) | PRB-17's owner. If `CK10` repairs the wrap by folding an out-of-range bound to an empty constraint, this rule refuses both PRB-17 forms with no further site |
 | 5 | Emptiness reached when a symbolic bound collapses at instantiation, which only an extern can mint (the `(p (e 5))` probe) | RESOLVED: outside this row | a `def` returning the collapsed type must prove it for every `n`, so only an argument of empty type or a trusted extern result produces one. The extern's refined result is E-F8, which `docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md:322-326` records as no element's and the neighbour PRB-132 names. Carried as unrostered below |
 | 6 | Symbolic emptiness, `(> n) (< n)` | RESOLVED: outside this row | `is-empty` reads constants only (`lib/typing/refine.chiral:62-72`), so a symbolic contradiction is never decided empty and never entails anything (probe); arithmetic between variables is `E41`'s (`lib/typing/refine.chiral:7`) |
-| 7 | Where the gate sits | DEFERRED to this element's SPEC | Phase 12 carries the fixture and its header says a refused punch row takes a `; want:` line and moves to `reject` (`prog/gate-test-floor.chiral:29-32`), while the reject group selects `*_reject_*` and the punch group selects `punch/reject_*` (`tools/test/test-floor.sh:43-44`), so the move needs a rename or a judge change. The run group selects `e168_*` and `e170_*` only (`:41`), and nothing judges a punch `control_*` twin, so the admit control has no settled home. `checker-core/CK27`'s design places refinement refusals in a new `tools/test/refine-op.sh` (`docs/arcs/parts/checker-core-CK27.md`, §6), unbuilt |
+| 7 | Where the gate sits | DEFERRED to this element's SPEC | Phase 12 carries the fixture and its header says a refused punch row takes a `; want:` line and moves to `reject` (`prog/gate-test-floor.chiral:29-32`), while the reject group selects `*_reject_*` and the punch group selects `punch/reject_*` (`tools/test/test-floor.sh:43-44`), so the move needs a rename or a judge change. The run group selects `e168_*` and `e170_*` only (`:41`), and nothing judges a punch `control_*` twin, so the admit control has no settled home. `checker-core/CK27`'s design places refinement refusals in a new `tools/test/refine-op.sh` (`docs/arcs/parts/checker-core-CK27.md:243`, §5, sized in §6 at `:289`), unbuilt |
 
 No question needs the author.
 
@@ -239,9 +239,9 @@ No question needs the author.
 - **Band:** `UNASSIGNED`. The checker-core arc reserves no block
   (`docs/arcs/checker-core-arc.md`, *reserved element block*).
 - **Catalog row:**
-  `| E<NN> | **An uninhabitable refinement is refused where it is written**: check-refine folds the atoms of a written refinement and refuses it as jg-refine-empty when is-empty decides the constraint empty, at every def, declare, extern, field, Pi domain and annotation; narrowing's empty constraints keep entailing everything | law | none | internal | entails answers true from an empty left side by E9's decision 3, so a binder of an empty type proved every refinement and a body ran on a value its type excluded (PRB-133) | checker-core |`
+  `| E<NN> | **An uninhabitable refinement is refused where it is written**: check-refine folds the atoms of a written refinement and refuses it as jg-refine-empty when is-empty decides the constraint empty, at every place a type is written, through infer's t-refine arm; narrowing's empty constraints keep entailing everything | law | Liquid Haskell refuses an explicit `False` against a constant's body (LHI2410, FD-152 row 21) | internal | entails answers true from an empty left side by E9's decision 3, so a binder of an empty type proved every refinement and a body ran on a value its type excluded (PRB-133) | SH |`
 - **Ledger row:**
-  `| E<NN> | CK | lib/typing/kernel.chiral | design | checker-core |`
+  `| E<NN> | kernel | design | An uninhabitable refinement is refused where it is written: check-refine folds the atoms it has judged from c-top and refuses an is-empty constraint as jg-refine-empty, rendered `refinement holds no value`; narrowing, entails and satisfies unchanged. Check: rows R1 the punch fixture, R2 the inverted interval, R3 the data field, R4 the extern result, each refused; A1 the `{1}` control into `p0` and A2 the guarded case that narrows to empty, each admitted; one mutant, the emptiness test answering false, R1 to R4 accepted; the fixture's gtf-ka row at prog/gate-test-floor.chiral:235 removed; gate home settled in the SPEC; BUILD RULE `C1 == C2` | `checker-core/CK34` | SH |`
 - **Size:** 2 compiler files, about 8 lines: `check-refine` about 6
   (`lib/typing/kernel.chiral:1599-1611`), the `Judg` arm and its message 2
   (`lib/typing/diag.chiral:105-107`, `:455-459`). The fixture gains a `; want:`
@@ -265,3 +265,88 @@ No question needs the author.
 | the extern's refined result, including the empty one an instantiation collapses to | question 5; the `(p (e 5))` probe | E-F8, which `docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md:322-326` records as no element's |
 | pinned sources for Liquid Haskell's `{v \| false}` parameter, Ada's scalar null-range subtype and F*'s refinement by `False` | §2's prior art names them unpinned | a `research` run, an `FD` row |
 | PRB-133's evidence path, if the build renames the fixture under question 7 | `records/lenses/problems.md:1870-1871` cite the current path | the PRB row's close, in the build |
+
+## 7. Design audit, 2026-11-07
+
+`pipeline-audit` at DESIGN level, at `cfdfcce3`. **Verdict: PASS.** No blocking
+FLAG. The mint is the session's: this run does not write the arc, the catalog
+or the ledger, so `python3 tools/pack/pack.py checker-core/CK34 --mint` is
+owed, and it allocates the next number free tree-wide, since the arc holds no
+band. Every `lib/` citation in §2 was re-opened in the working tree.
+
+**What holds.** Every §2 citation says what §2 says, apart from the FIXes below:
+the `Constraint` carrier, `lo-ok`, `is-empty`, `entails` and its test at
+`:97-98`, the builders and the steps at `:118` and `:120`, the module header,
+`infer`'s arm at `:956`, `check-refine` `:1599-1611` with its success arm at
+`:1608`, `eval-term`'s arm at `:728`, `fold-atoms`, `subtype` at `:914`,
+`ensure-escapes`, `subsume`, `narrow-side` and its constructor at `:1701-1702`,
+`refine-entails?`, `check-against`, the `Judg` arms and messages, the loader's
+four `infer` sites and its built refinements, E9's decision 3 and the example's
+item 4, PRB-17 at `:228-240` with its claim at `:235`, PRB-133 at
+`:1862-1874`, PRB-140 at the end of `records/lenses/problems.md`, the
+`gtf-ka` row at `prog/gate-test-floor.chiral:235` and the header at `:29-32`,
+the selectors at `tools/test/test-floor.sh:41-44`, FD-152 row 21 at
+`records/findings.md:5073`, and the pinned quotes `LHI2410:85` and
+`ADARMSLICE:79-81` under FD-40. `records/checker-core.md` holds no `PRB-133`,
+`CK34` or `E-F9`.
+
+**The one-site claim.** Every `t-refine` in `lib/` and `prog/` was listed. A
+written type reaches `check-refine` only through `infer`'s arm at `:956`;
+`check-body` sends a `t-refine` to `subsume` and so to `infer` (`:1157`). The
+other `t-refine` sites are evaluation (`:728`), quotation (`:875`), whose output
+reaches `ensure-escapes` and `subsume`'s diagnostic only (`normalize` has no
+caller), the binder walkers (`:1397`, `:1432`), the loader's built
+refinements, and lowering after the check. §2 named six of the places a type
+is written; there are ten, and all ten pass through `infer`, so Shape A covers
+the four §2 omitted with no further site.
+
+**Probes re-run** on `bin/chirality-bin`, 1,757,560 B, sha256 prefix
+`17a6769dc042e467`, by `(ulimit -s unlimited; ORIG_DIR=<dir> bin/chirality check FILE)`,
+from sources written afresh in the session scratchpad. Both fixtures print OK.
+Every row of §2's probe table gives the result §2 records: OK for the inverted
+interval, the three holes, the empty constant part beside a symbolic atom, the
+data field, the extern result, the guard at `(<i x 0)`, the extern at `(e 5)`
+and `(e 0)`, and both controls; `load: cannot prove refinement` for `def bad`,
+the annotation, the guard at `(<i x 1)`, the symbolic-only form, the extern at
+`(e -5)`, and `{1}` into `p`.
+
+**Census, re-taken** by an independent reader with the same rules: `lib/` and
+`prog/` hold 34 refinement forms with atoms over 10 files, 14 with a symbolic
+atom, none empty; `tools/test/samples/` holds 65 over 38, 11 symbolic, one
+empty, the fixture at `punch/reject_uninhabitable_refinement.prog:4`. The
+counts differ from §2's by one form and one file, which this run did not trace;
+the conclusion, no empty written refinement in the compiler's closure or the
+gated samples, holds.
+
+Check 2: no site where a type is written calls `is-empty`; its one reader is
+`entails`. Check 3: the three shapes are distinct, B is excluded by `E9`'s
+decision 3, and C's sites are a subset of the places A reaches. Check 4:
+question 7 defers to this element's own SPEC, the next stage of the element
+this packet mints. Check 6 does not apply: the row is a checking rule and
+designs no primitive in a position [[banks/attack-position]] lists.
+
+**FIXes made here.**
+- `check-ratoms` spans `:1612-1624`; `:1625-1626` are a blank and the next
+  comment.
+- `infer-ann` opens at `:1113` and its `infer` call is `:1115`; the annotation
+  span is `:1113-1125`.
+- §2's list of places a type is written lacked a data parameter's kind
+  (`lib/module/loader.chiral:687`), a Pi codomain (`kernel.chiral:1055`), a type
+  constructor's argument (`:1248`) and a manifest `require` type
+  (`lib/surface/parse.chiral:894`). §2, Shape A's *Forbids*, the call and the
+  catalog row now say every place a type is written.
+- Question 3 rested on requirement 1, which counts arms and does not choose
+  between a new arm and a reused one. It now cites the four sibling arms
+  (`diag.chiral:105-107`) and the sum's own scope (`:94-98`).
+- Question 7: `CK27` places `tools/test/refine-op.sh` in its §5 at `:243`,
+  sized in §6 at `:289`.
+- The ledger row read `| E<NN> | CK | lib/typing/kernel.chiral | design | checker-core |`,
+  which puts a path in the State column. It now follows the ledger's
+  `E# | Module | State | Title | Cites | Track` columns, as `E269`'s row does.
+- The catalog row's Track read `checker-core`, where the column holds `SH` or
+  `OT` (`docs/elements/catalog.md`, the Track column); it reads `SH`. Its
+  reference read `none` beside §2's prior art; it names LHI2410 under FD-152.
+
+**Residue for the session, none blocking.**
+- **R1.** The three unpinned sources §2 names are still owed to a `research` run.
+- **R2.** The census difference of one form and one file is untraced.
