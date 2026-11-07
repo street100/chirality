@@ -2260,7 +2260,7 @@
 - measured: **2026-11-07**, read by `E278`'s SPEC audit: the kind is evaluated with no environment; once `E279` makes a refinement with an unresolvable operand `unresolved`, a kind refined on an earlier parameter reads as `unresolved` here, turning an erased index into a type argument. Whether any root reaches it is unmeasured.
 - evidence: `docs/elements/specs/E278-stuck-case-own-neutral-unresolved-SPEC.md`, its audit section; `lib/lowering/compile-front.chiral:77`
 - checked:  2026-11-07
-- owner:    `E279` (`checker-core/CK43`), whose SPEC measures it and fixes it or names a row
+- owner:    `lowering-and-emit/LE39`, opened 2026-11-07; `E279`'s SPEC measured 0 of 887 declarations reaching it and its step 0 re-runs that census
 - from:     none
 
 ### PRB-163 every data type sits in the small universe whatever its fields, so a type can hold a type

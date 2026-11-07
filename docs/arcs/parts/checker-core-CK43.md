@@ -341,3 +341,5 @@ at `HEAD` holds no row for "Rondon", "A-normal" or "Liquid Types" on arguments; 
 annotation, at no refined seat (f01): an amendment to PRB-149's `measured:` line, owner `CK43`.
 
 **Next step.** `python3 tools/pack/pack.py checker-core/CK43 --mint`, then `design-to-spec`.
+
+⚑ **2026-11-07, `E279`'s SPEC** (`docs/elements/specs/E279-refined-seats-fact-never-dropped-SPEC.md`): MK4's red set is wider than written here (the headers' own defs refuse, so A4 and A7 join, and R1 to R4, R8, R9 read `type mismatch` first); MK3 needs an `I64`-domain test; the phase is 77.
