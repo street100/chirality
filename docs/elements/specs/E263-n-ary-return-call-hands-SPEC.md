@@ -3,7 +3,7 @@ element: E263
 slug: n-ary-return-call-hands
 title: "**The n-ary return: a call hands back n words with no cell**"
 design: arcs/parts/emitted-speed-X2.md
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -20,6 +20,11 @@ they moved. No compile probe was run: every finding here is read from the commit
 One static count was taken, the import closures of §4 row R, by a script that reads
 `(import ...)` lines out of `git show HEAD:` (`closure.py` in this run's scratchpad, not
 tracked).
+
+Audited 2026-11-07 at `HEAD` `9c2b6ac4`. `b89f1e84` (`E257` step 1) moved `tools/test/judge.sh`
+and `tools/test/run-tests.sh` since `ed0b52ea`, and their lines below are re-measured; no
+`lib/` or `prog/` file moved. Row R's split was recounted by a fresh script over
+`git show HEAD:`.
 
 ## 1. Deliverable
 
@@ -90,7 +95,8 @@ tracked).
 | optimizer, `lib/lowering/upper/optimize.chiral` | `droppable?` must ask about several `dst`s | `droppable?` (`:170-177`) drops no call: `i-call` falls to `(_ false)`. The sites that read a scalar are `fold-instr` `:101`, the use walk `:165`, `rmap` `:209` and `:226` | constrains: `droppable?` is untouched, and the four sites change |
 | `fold`'s line text | unstated | `tools/test/region-buffer.sh:134-135` patches `optimize.chiral:142` by its exact text for mutant MB10 | constrains: `:142` keeps its text byte for byte. It passes `ret` through and needs no edit |
 | lowering, `lib/lowering/upper/lower.chiral` | about 25 lines with `eff-lower` and `compile-back` | `mk-calls` `:259-262`, the global reference `:294-295`, the call `:333-339`, `outline` `:365` and `:369`, `build-outline` `:381`, the return `:395`, `compile-fn` `:470` | constrains: the lowering stays one result. A callee whose `rets` is not one type is a named skip at `:294` and `:333`, which is the seam `E264` replaces |
-| gate needles in `lower.chiral` and `check.chiral` | unstated | `tools/test/opt-census.sh` M3 patches `(case (tck-sig-assoc (tck-ce-fns ce) f)` (`check.chiral:246`), M5 `(str-cat (str-cat name "\$") (i64->str ncase))` (`lower.chiral:365,369`), M6 `(strip-lams body total)` (`:466`) | constrains: each needle stays on its line verbatim. `:365` and `:369` change around the needle and keep it |
+| gate needles in `lower.chiral` and `check.chiral` | unstated | `tools/test/opt-census.sh` M3 patches `(case (tck-sig-assoc (tck-ce-fns ce) f)` (`check.chiral:246`), M5 `(str-cat (str-cat name "\$") (i64->str ncase))` with `g` (`lower.chiral:363,365,369`), M6 `(strip-lams body total)` (`:466`) | constrains: each needle stays on its line verbatim. `:365` and `:369` change around the needle and keep it; `:363` is not edited |
+| the other needles in edited files | unstated | `region-buffer.sh` MB12 (`compile-emit.chiral:370`) and MB14 (`check.chiral:231`); `closure-dispatch.sh` M11, M12, M14 (`compile-back.chiral:439`, `:421`, `:425`); `opt-census.sh` M4 (`optimize.chiral:90`); `extern-honesty.sh:156` and `span-over.sh` M3 (`erase.chiral`'s prim2lib rows); `mul-widen.sh` M1, M2 (the `x-mul`/`x-imul` encoders) | agrees. None sits on a line §3 edits. MB12's line is the one `with-buf-lib` line kept below |
 | `compile-back.chiral` | `:61,80,139,149,157,306` | six `TalSig` constructions with a literal or converted return: `:61`, `:68`, `:69`, `:70`, `:87`, `:146`. `instr-call` (`:156`), `bterm-calls` (`:164`) and `first-nonlowering-term` (`:313`) ignore the field | constrains: six one-line wraps |
 | `E256`, `lib/lowering/upper/closconv-driver.chiral` | stated return `:246-249`, `StatedSig :111-114` | the same, `StatedSig` at `:114`, `(some (nt-word))` at `:249` | agrees. Untouched |
 | type variable, `lib/lowering/compile-front.chiral` | `:98` | `(t-var i)` to `(nt-word)` at `:99` | agrees. Untouched |
@@ -99,13 +105,14 @@ tracked).
 | x64 call, `lib/lowering/x64/mach.chiral` | `x-cal-stack :1626`, `x-cal`'s pop `:1670-1674` | `x-cal-regs` `:1628`, `x-cal-stack` `:1646`, `x-cal` `:1668-1694`: past six arguments it pops (`x-add-rsp`, `:1692`) and then stores `rax` (`:1694`) | constrains: a one-result `x-cal` keeps that order byte for byte, so the n-result call is its own arm, which stores the register results, reads the zone results, and pops last |
 | x64 return | `:1706` | `(lam (slot) (wrap (bcat (x-load-rax slot) x-epilogue)))` at `:1726` | constrains: a one-result return keeps these bytes. The n-result return writes the zone first with `rax` as scratch, then the registers, then `rax`, then the epilogue |
 | the encoders the n-result arms need | `x-store-arg`, `x-load-arg` | `arg-modrm` `:117-127` (index 2 is ModRM 149, `rdx`), `x-store-arg` `:133`, `x-load-arg` `:137`, `x-load-rax-rbp` `:97` (`mov rax, [rbp+d]`), `stk-arg-disp` `:101` (`16 + 8(i-6)`), `x-store-rsp` `:1622` (`mov [rsp+d], rax`) | constrains: two new encoders, `x-store-rax-rbp` (`mov [rbp+d], rax`, the store twin of `:97`) and `x-load-rsp` (`mov rax, [rsp+d]`, the load twin of `:1622`) |
-| clobber table | `clb-clean?`'s `"ret"` stated rax-or-nothing, `:1407-1409`, `:1437` | the comment `:1427-1429`, `clb-all` `:1441`, `clb-clean?` `:1447-1458` with `"ret"` at `:1457`, `x64-clobbers` `:1462-1482` with `"cal"` at `:1467`. `emit-core` asks `mach-clb` for `"fcp"`, `"jtb"` and an instruction's key only (`emit-core.chiral:466,490,509`), and a return is never an instruction | constrains: `"ret"` stays clean and true of a one-result return. An n-result return gets the key `"retn"`, mapped to `clb-all` on the `"cal"` line `:1467`, so the table states what it writes. `tools/test/mul-widen.sh:371-372` (M3) and `region-buffer.sh` MB11 patch the lines at `:1470-1471` by text, which stay as they are |
+| clobber table | `clb-clean?`'s `"ret"` stated rax-or-nothing, `:1407-1409`, `:1437` | the comment `:1427-1429`, `clb-all` `:1441`, `clb-clean?` `:1447-1459` with `"ret"` at `:1457`, `x64-clobbers` `:1463-1484` with `"cal"` at `:1467`. `emit-core` asks `mach-clb` for `"fcp"`, `"jtb"` and an instruction's key only (`emit-core.chiral:466,490,509`), and a return is never an instruction | constrains: `"ret"` stays clean and true of a one-result return. An n-result return gets the key `"retn"`, mapped to `clb-all` on the `"cal"` line `:1467`, so the table states what it writes. `tools/test/mul-widen.sh:371-372` (M3) and `region-buffer.sh:142` (MB11) patch the lines at `:1475-1476` by text, which stay as they are. No code asks `mach-clb` for `"retn"`: the entry states the return's writes and constrains no emission |
 | listing conformer, `lib/lowering/listing/mach.chiral` | `:64-67` | `cal` `:67-69`, `ret` `:70`, `clb` `:120` answers nil | agrees. A one-result line keeps its text |
 | emit-core walkers, `lib/lowering/mach/emit-core.chiral` | `cenv-step :60`, `res-def-kill :125`, `emit-instr :169`, `tail-call-of :428-440`, `emit-code :445` | `cenv-step` `:46-62`, `res-def-kill` `:113-129`, `emit-instr` `:150-178`, `tail-call-of` `:434-446`, `emit-code` `:448`, its `ti-ret` arm `:451`, the table return `:499`. The first three match with no `_` | constrains: `cenv-del-all` (`:64-68`) is defined after `cenv-step` and has no `declare`, so the new arm needs a `declare` for it. `res-kill-vreg` (`:103`) kills one register, so a list form is a three-line helper |
 | the synthesized fall-through | unstated | a `ti-tcase` with no default emits `(ti-ret src)` as its tail (`:469`, `:516`), and `arm-const` (`:237-259`) matches `ti-ret` arms only | agrees. The tail is reached only when no arm matched, and a table never forms over `ti-retn` arms |
 | tail call | the n-word tail call | `tail-call-of` matches `(ti-call dst ..)` then `(ti-ret dst)` under the six-argument budget (`:440`), and `(_ none)` otherwise | agrees. A `(ti-calln ds ..)` then `(ti-retn ds)` pair with six arguments or fewer is a tail call: the callee writes its zone results into the same words our own caller reserved, since our caller reserved for our result count and the judge holds the callee's count equal to it |
 | call-reading walks, `lib/lowering/compile-emit.chiral` | two: H8's `xw-instr` `:232-238` and `E204`'s `plib-instr` `:309-316` | three. `E259` added `blib-code` (`:350-358`), which links `buf-lib` when the object calls a routine in it, with `(_ (blib-code mem rest))` at `:357`. A `ti-calln` it misses leaves `buf-lib` unlinked and emit halts on the label (`lib/lowering/mach/asm-reloc.chiral:76-81`) | constrains: three walks owe the same rule. One exhaustive projection `ti-callee : TInstr -> Maybe Str` beside `TInstr` in `ir.chiral`, with no `_`, carries it once: each walk reads a call through it, so the coverage check refuses the next call form at that one site. It is design §4's rule ("the coverage check forces the next call form to be read") at one site where `E259` made three |
-| the arity judge's home | design question 10: the image `native-lib ++ link-lib ++ obj` at `:349`, `ck-tiprog` at `:353` | the image is `native-lib ++ link-lib ++ with-buf-lib obj` at `:379`; `pure-lib-offender` walks `native-lib ++ buf-lib` (`:380`); `ck-tiprog` walks `image` at `:383` | agrees. The judge runs on `image` in `emit-elf-m` after `ck-tiprog` and before `manifest-offender` (`:386`). `tools/test/extern-honesty.sh:224-225` patches `:380` by text, which stays |
+| the arity judge's home | design question 10: the image `native-lib ++ link-lib ++ obj` at `:349`, `ck-tiprog` at `:353` | the image is `native-lib ++ link-lib ++ with-buf-lib obj` at `:379`; `pure-lib-offender` walks `native-lib ++ buf-lib` (`:380`); `ck-tiprog` walks `image` at `:383`, `manifest-offender` (H8) walks `obj` at `:386`, `first-dup-go` walks `image` at `:391`, and `emit` runs at `:394` | constrains: the judge runs on `image` in `emit-elf-m` last, after `first-dup-go` and before `emit`. Every crossing wrapper and every `buf-lib` routine returns one word, so a judge placed before H8 refuses a `ti-calln` into either by its own text first, and the rows that show H8 and `buf-lib`'s link reading a `ti-calln` (§4 W1, W3) could not be reached. After `first-dup-go` the arity table is built from an image with no duplicate name. `tools/test/extern-honesty.sh:224-225` patches `:380` by text, which stays |
+| `E76`'s erased walk, `lib/lowering/tal/sys-check.chiral` | unstated | `ck-ti-code` (`:51-59`) matches `TCode` with no `_`: `t-seq`, `ti-ret` (`:56`), `ti-tcase`. `ck-ti-instr` (`:43-46`) has `(_ (sok))` | constrains: `ck-ti-code` gains `((ti-retn srcs) (sok))` or the module fails the coverage check. `ck-ti-instr` is untouched, since a call is not a syscall |
 | the judge's cost | unstated | the compiler's image holds thousands of functions and many more call sites; an association list would be quadratic. `prelude/map` is an AVL map (`lib/prelude/map.chiral:1-8`) already on the compile path through `compile-back.chiral:19` | constrains: the arity table is a `Map Str I64` |
 | hand-TAL subjects | the gate's erased twins | `prog/zero-subject.chiral:97-104` emits through `emit` directly, past every judge in `emit-elf-m` | constrains: a gate subject that a judge must see is built as `NFn`s and goes through `emit-elf-m` (`compile-emit.chiral:376`) |
 | a `TCode` walker in `prog/` | unstated | `e259-acc-code`, `prog/e259-region-buffer.prog:76-81`, matches `TCode` with no `_` | constrains: it gains a `ti-retn` arm or fails to load. Its `TInstr` walk (`:68-74`) has `(_ c)` and counts slot operations only, which a call is not |
@@ -125,20 +132,26 @@ tracked).
   so a result may overwrite them.
 - **Question 10, settled: the judge.** A new module `lib/lowering/tal/ret-arity.chiral`
   importing `prelude/prelude`, `prelude/map` and `lowering/tal/ir`, called once from
-  `emit-elf-m` over `image`. Its rules:
+  `emit-elf-m` over `image` and the entry's name. Its rules:
   1. a function's result count is the count of its return terminators, `ti-ret` one and
      `ti-retn` the length of its `srcs`, and every return terminator of one function agrees.
      A function with no return terminator counts one;
   2. a `ti-retn` and a `ti-calln` carry at least two registers;
-  3. a `ti-call` names a function of count one, or a name outside the image, which the
-     assembler already refuses (`asm-reloc.chiral:76-81`);
-  4. a `ti-calln` names a function in the image whose count is the length of its `dsts`.
+  3. a `ti-call` names a function of count one, or a name outside the image. A name outside
+     the image is either a label the conformer emits itself, such as `nb-heap-allocated`
+     (`x64/mach.chiral:573`), which returns one word, or no label at all, which the
+     assembler refuses (`asm-reloc.chiral:76-81`);
+  4. a `ti-calln` names a function in the image whose count is the length of its `dsts`;
+  5. the entry counts one: the entry stub calls it by itself and reads `rax` alone, and
+     reserves no zone for results past `r9`.
   Each refusal reads `E263 result arity REFUSED emit: ` and names the function, the callee
   and both counts.
 - **Constraints carried into §3:** no hand-TAL file edited; `x-cal` and `ret` split by
   result count with the one-result arms unchanged; `ti-callee` in `ir.chiral` serving four
-  readers; a `declare` for `cenv-del-all`; the arity table in `prelude/map`; seven gate
-  needles kept verbatim; `ck-fn` refusing an empty `rets`.
+  readers; a `declare` for `cenv-del-all`; a `ti-retn` arm in `sys-check.chiral`'s
+  `ck-ti-code`; the judge last in `emit-elf-m`; the arity table in `prelude/map`; seven gate
+  needles kept verbatim and the others in edited files clear of every edited line; `ck-fn`
+  refusing an empty `rets`.
 - **Refusals:** none. Every target admits Shape A.
 
 ## 3. Change plan (ordered, commit-sized)
@@ -151,8 +164,9 @@ touches no file in `prog/compiler.prog`'s import closure.
 - **Target:** `lib/lowering/tal/ir.chiral`; `lib/typing/erased-nf.chiral`;
   `lib/lowering/tal/reify.chiral`; `lib/lowering/mach/mach.chiral`;
   `lib/lowering/x64/mach.chiral`; `lib/lowering/listing/mach.chiral`;
-  `lib/lowering/mach/emit-core.chiral`; `lib/lowering/compile-emit.chiral`; new
-  `lib/lowering/tal/ret-arity.chiral`; `prog/e259-region-buffer.prog`.
+  `lib/lowering/mach/emit-core.chiral`; `lib/lowering/compile-emit.chiral`;
+  `lib/lowering/tal/sys-check.chiral`; new `lib/lowering/tal/ret-arity.chiral`;
+  `prog/e259-region-buffer.prog`.
 - **Change:**
   - `ir.chiral`: `(ti-calln (dsts (List I64)) (fname Str) (args (List I64)))` in `TInstr`
     after `ti-call` (`:25`), `(ti-retn (srcs (List I64)))` in `TCode` after `ti-ret`
@@ -183,13 +197,17 @@ touches no file in `prog/compiler.prog`'s import closure.
   - `compile-emit.chiral`: `xw-instr` (`:232-238`), `plib-instr` (`:309-316`, its
     `ti-sys` arm kept) and `blib-code` (`:353-357`) read a call through `ti-callee`;
     `xw-code`, `plib-code` and `blib-code` gain a `ti-retn` arm; `emit-elf-m` calls
-    `arity-offender image` after `ck-tiprog` (`:383-385`), refusing with the judge's text.
-    `:380` and `with-buf-lib`'s first line (`:369-370`) keep their text.
-  - `ret-arity.chiral`: `arity-offender : (List TIFn) -> (Maybe Str)` by the four rules of
-    §2, the counts in a `Map Str I64` built in one pass and checked in a second.
+    `arity-offender image entry` in `first-dup-go`'s `none` arm (`:393`), before `emit`
+    (`:394`), refusing with the judge's text. `:380` and `with-buf-lib`'s first line
+    (`:369-370`) keep their text.
+  - `sys-check.chiral`: `((ti-retn srcs) (sok))` in `ck-ti-code` after `:56`.
+  - `ret-arity.chiral`: `image-arities : (List TIFn) -> (Map Str I64)`, exported, the counts
+    built in one pass by rule 1; `arity-offender : (List TIFn) -> Str -> (Maybe Str)` checks
+    rules 2 to 5 against that map in a second pass.
   - `prog/e259-region-buffer.prog`: a `ti-retn` arm in `e259-acc-code` (`:76-81`).
-- **Size:** about 210 lines: `ir`, the neutral form and `reify` 25; `mach.chiral` 6; x64 70;
-  listing 10; `emit-core` 30; `compile-emit` 25; `ret-arity` 45; the prog 1. M.
+- **Size:** about 215 lines: `ir`, the neutral form and `reify` 25; `mach.chiral` 6; x64 70;
+  listing 10; `emit-core` 30; `compile-emit` 25; `sys-check` 1; `ret-arity` 50; the prog 1.
+  M. One commit: the new constructors force every exhaustive walker in the same build.
 - **Build:** the BUILD RULE in full ([[working-discipline]]). Nothing yet emits the new
   forms, so `C1 == C2` is the expected first agreement, and row R (§4) is measured here
   with the pre-step binary kept beside the candidate.
@@ -205,8 +223,9 @@ touches no file in `prog/compiler.prog`'s import closure.
     TalTy)))` (`:30`), `(t-ret (srcs (List I64)))` (`:41`), `TFn`'s `(rets (List TalTy))`
     (`:43`), `TalSig`'s `(rets (List TalTy))` (`:47`).
   - `check.chiral`: `ck-app` takes `dsts` and `tys`, checks `tys=? sigrets tys` with a
-    count mismatch refused as `call: result count does not match signature` ahead of the
-    type text it keeps, and binds through `bind-dsts`; `i-prim` (`:243`) passes lists of
+    count mismatch among `sigrets`, `tys` and `dsts` refused as `call: result count does not
+    match signature` ahead of the type text it keeps (`bind-dsts`, `:283-286`, stops at the
+    shorter list, so `dsts` against `tys` is checked here or not at all), and binds through `bind-dsts`; `i-prim` (`:243`) passes lists of
     one; `i-call` (`:245-248`) passes its own, the line `:246` verbatim; `ck-term`'s
     `t-ret` arm (`:301-303`) refuses a count mismatch as `ret: result count does not match
     declared return` and otherwise uses `ck-args env ret srcs`, keeping today's text for a
@@ -244,13 +263,13 @@ touches no file in `prog/compiler.prog`'s import closure.
 - **Change:** §4's rows and mutants. The generator imports `lowering/tal/check`,
   `lowering/tal/eval`, `lowering/tal/erase`, `lowering/tal/reify` and
   `lowering/compile-emit`; its entries, each named as `compile-main` through
-  `tools/test/judge.sh`'s `judge_blob` (`:35`) as `zero-contract.sh` names
+  `tools/test/judge.sh`'s `judge_blob` (`:45`) as `zero-contract.sh` names
   `zero-subject`'s, print the typed verdicts and the interpreter's results as lines, and
   emit the subject ELFs through `emit-elf-m`. The judge, built by the promoted binary
-  through `judge_build` (`tools/test/judge.sh:41`), imports `prelude/prelude`,
+  through `judge_build` (`tools/test/judge.sh:51`), imports `prelude/prelude`,
   `prelude/string` and `ports/stdio` and reads lines on stdin, so its closure holds no
   module it judges (`records/author-calls.md:545-546`). `run_phase 65 "the n-ary return
-  (E263)"   n-ary-return.sh` after `:407`, staged by itself: the working tree holds other
+  (E263)"   n-ary-return.sh` after `:412`, staged by itself: the working tree holds other
   uncommitted edits to that file. The ledger row to `built` with the phase named; the
   roster row to `built`.
 - **Size:** about 330 lines: generator 140, judge 130, driver 60. M.
@@ -290,44 +309,60 @@ touches no file in `prog/compiler.prog`'s import closure.
     `(t-ret (cons a (cons b nil)))` under `rets` of two, and a caller binding both, accepted;
     T2 the callee's `t-ret` with one register under `rets` of two, refused with the count
     text; T3 the caller's `i-call` with one `dst` against two `rets`, refused with the call
-    count text; T4 a one-word wrapper stated as `$apply_n`'s are, `(talsig .. (cons
-    (tt-word) nil))`, calling the two-word callee with one `dst`, refused; T5 `rets` empty,
-    refused.
+    count text; T3b the caller's `i-call` with one `dst` and two `tys` against two `rets`,
+    refused with the same text; T4 a one-word wrapper stated as `$apply_n`'s are, `(talsig
+    .. (cons (tt-word) nil))`, calling the two-word callee with one `dst`, refused with the
+    call count text; T5 `rets` empty, refused.
   - **I, the interpreter:** I1 `tal-eval` of T1's caller yields both values, and equals E1b's
     exit-reported pair and the run of T1 erased by `erase-fn`, reified and emitted.
   - **A, the arity judge at emit**, each subject built as `NFn`s through `emit-elf-m`: A0
     E1b's subject passes; A1 a function returning one word on one path and two on another,
     refused; A2 a `ti-call` into a two-word callee, refused; A3 a `ti-calln` into a one-word
-    callee, refused; A4 a `ti-calln` naming a function outside the image, refused. Each
-    refusal's text names the function and both counts.
+    callee, refused; A4 a `ti-calln` naming a function outside the image, refused; A5 an
+    entry returning two words, refused by rule 5. Each refusal's text names the function
+    and both counts.
   - **W, the call-reading walks:** W1 a `ti-calln` into a crossing wrapper the declared
-    ports do not permit, refused by H8's text; W2 under a fixture `lib/` whose `native-lib`
-    holds a routine with a `ti-calln` to a name outside it, refused by `E204`'s text, the
-    generator built over that `lib/` as `zero-contract.sh:80` builds over its own; W3 a
-    `ti-calln` into a `buf-lib` routine links `buf-lib`, emits and runs.
+    ports do not permit, refused by H8's text, which the judge's place after H8 makes
+    reachable; W2 under a fixture `lib/` whose `native-lib` holds a routine with a
+    `ti-calln` to a name outside the image, refused by `E204`'s text, the generator built
+    over that `lib/` as `zero-contract.sh:80` builds over its own; W3 under a fixture `lib/`
+    whose `buf-lib` holds a leaf routine ending in a two-register `ti-retn`, an object that
+    reaches it by a `ti-calln` alone links `buf-lib`, emits and runs. The tracked `buf-lib`
+    returns one word throughout, and the judge refuses a `ti-calln` into it.
   - **E, the emitted runs**, each ELF exiting with a bitset below 128, as
     `prog/zero-subject.chiral:1-4` does: E1a a callee building a two-field cell
     (`ti-cona`) and a caller taking it apart, 1M calls, the arena's growth read through
     `nb-heap-allocated` (`x64/mach.chiral:565-573`) equal to 24,000,000 B and the checksum
     equal to the generator's closed form; E1b the same work through `ti-calln` and
-    `ti-retn`, 0 B and the same checksum. E2, in the emitted code of E1b's subject printed
-    by the generator: the callee's return loads `rdx` (`48 8b 95`) before `rax` and the
-    epilogue, and the caller stores `rdx` (`48 89 95`) after the call. E3 a nine-result
+    `ti-retn`, 0 B and the same checksum. Both loops are self tail calls of six arguments or
+    fewer, so neither grows the stack. E2, in the emitted code of E1b's subject printed by
+    the generator: the callee's return is the run `48 8b 95 <d32>` (`rdx`), `48 8b 85 <d32>`
+    (`rax`), `48 89 ec 5d c3` (`x-epilogue`, `x64/mach.chiral:77-80`), and the caller's
+    `e8 <rel32>` is followed by `48 89 85 <d32>` then `48 89 95 <d32>`. A run and not a byte
+    triple, since `48 8b 95` is also any third argument's load. E3 a nine-result
     callee with eight arguments, each result distinct, the caller's weighted sum exact, so
     results 7 and 8 come out of the zone before the pop; E3b the same with three
     arguments. E4 a self tail call through `(t-seq (ti-calln ds f a) (ti-retn ds))` with
-    nine results, 1M iterations under an 8 MB stack, its checksum exact. E5 a `ti-calln`
-    whose `dst` held a constant before the call, its result read after.
+    nine results and at most six arguments, 1M iterations under an 8 MB stack, its checksum
+    exact, called once from the entry by a `ti-calln` that reserves the two zone words the
+    last iteration writes. Under the six-argument budget the pair is a jump, so the row
+    needs nothing of `E266`; the same loop with seven arguments is demoted
+    (`emit-core.chiral:441-443`) and exits 139, which is `E266`'s row and not this one. E5
+    a `ti-calln` whose `dst` held a constant before the call, the result then read as the
+    second operand `b` of a `ti-prim`, the one operand `emit-instr` folds from `cenv`
+    (`emit-core.chiral:156-161`); a result read by a return alone never consults `cenv`.
   - **R, the scoped fixpoint**, measured at each promotion (§3 steps 1 and 2) with the
     pre-step binary kept: `C1 == C2`; every root under `prog/` and `tools/test/samples/`
     whose import closure holds no file the step edits emits an ELF byte-identical under
     both binaries, or fails the same way under both; the roots whose closure holds an
     edited file are listed with their result. At HEAD that is 573 roots, 508 clear of the
     edited set and 65 reaching it, `prog/compiler.prog`, `prog/zero-subject.chiral` and
-    `prog/e259-region-buffer.prog` among the 65. The implementation run recomputes the
-    split against the files it actually edits.
+    `prog/e259-region-buffer.prog` among the 65. That is step 1's set, and the union; step
+    2's set alone splits 545 clear and 28 reaching (recounted at audit, `sys-check.chiral`
+    included). The implementation run recomputes the split against the files it actually
+    edits.
 - **Named phase:** Phase 65, `tools/test/n-ary-return.sh`, judged by
-  `prog/gate-n-ary-return.chiral`. 57 to 61 are registered (`run-tests.sh:404-407`), 62 is
+  `prog/gate-n-ary-return.chiral`. 57, 58, 60 and 61 are registered (`run-tests.sh:409-412`), 62 is
   claimed by `E262`'s SPEC, 63 by `E82`'s, 64 by `E260`'s, and no SPEC, arc or record names
   65.
 - **Mutants, each run:** each is the generator rebuilt over a scratch `lib/` with one edit,
@@ -336,11 +371,13 @@ touches no file in `prog/compiler.prog`'s import closure.
   - MN1, `x-retn` skips the `rdx` load: E1b, E2, E3, E3b and I1's emitted half red.
   - MN2, `x-caln` pops before it reads the zone: E3 and E3b red, E1b holds.
   - MN3, the callee's zone base one word high: E3, E3b and E4 red.
-  - MN4, `arity-offender` answers `none`: A1 to A4 red, A0 holds.
-  - MN5, `ti-callee` answers `none` for `ti-calln`: W1 and W2 red; W3 red at emit by the
-    assembler's unknown label.
+  - MN4, `arity-offender` answers `none`: A1 to A5 red, A0 holds.
+  - MN5, `ti-callee` answers `none` for `ti-calln`: W1, W2 and W3 red, each by the judge's
+    text in place of the expected one. W1 and W2 pass the walk they test and meet the
+    judge, and in W3 `buf-lib` stays unlinked and the judge refuses a name outside the
+    image before the assembler sees the label.
   - MN6, `ck-term`'s count check dropped: T2 red.
-  - MN7, `ck-app`'s count check dropped: T3 and T4 red.
+  - MN7, `ck-app`'s count check dropped: T3, T3b and T4 red.
   - MN8, `tail-call-of`'s `ti-retn` arm answers `none`: E4 red by stack exhaustion (exit
     139), every other row holds.
   - MN9, erasure maps every `i-call` to `n-call` with its first `dst`: I1's emitted half
@@ -362,9 +399,10 @@ touches no file in `prog/compiler.prog`'s import closure.
 - **Deliberately unbuilt:**
   - The producer and the `case` binding from an n-word call: `E264`.
   - Tail calls past six arguments, for one result and for many: `E266`.
-  - `nb-pool-read`'s two-word form (design §5 question 9). ⚑ No row owns the rewrite of
-    `pool-read`'s hand TAL at HEAD, and `E264` leaves crossings' results as cells. The
-    neuron loop's 24 B stays until a row takes it.
+  - `nb-pool-read`'s cell (design §5 question 9). `emitted-speed/X14` owns it
+    (`docs/arcs/emitted-speed-arc.md:339`), minted `E267`: the read returns its `Bytes`
+    alone and the caller builds `PoolReadR`, so `X3`'s pass reaches the cell. No hand-TAL
+    file moves in this build, and the neuron loop's 24 B per read stays until `E267`.
   - A two-result prim: `C38`, out of this row (design §5 question 8).
   - The register order past `rdx` against LLVM's multi-register returns: owed research
     (§2, prior art).
