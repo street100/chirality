@@ -93,6 +93,26 @@ build one before continuing.
 §2 is a measurement, so it carries citations and dates. A count, a size or a
 line number appears only when something was measured.
 
+### The position sweep, for a primitive in an exposed position
+
+The author, 2026-11-07: attack classes are researched inline, as a pattern,
+before a primitive in a position like `printf`'s or a string's is designed.
+[[banks/attack-position]] lists, per position, the classes that reach it, each
+cited into the pinned CWE research view. When the row designs a primitive that
+builds, formats, parses, frees, indexes or crosses:
+
+- **The position is swept in the bank.** §2 copies the shard's table, and the
+  design carries it as its own section after §5: every class, today's state at
+  `file:line`, and how the shape holds it (construction, type, gate, `RE1`, or a
+  named limit with its reason). A class with no answer is a NEEDS-AUTHOR or a
+  roster row, never silence.
+- **The position is unswept or absent.** Stop and report it. The orchestrating
+  session researches it inline, writes the `FD` row and the bank shard, and
+  re-dispatches this run. A design does not sweep a position for itself.
+
+A class the sweep finds that [[bug-classes]] lacks is named in the report for
+the register.
+
 ### §3 can close the row
 
 **An empty delta is a real verdict and it is the most valuable one this stage

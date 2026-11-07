@@ -38,6 +38,7 @@ exist to end it.
 | [[banks/ceremony]] | the one handling every recombination, grant, dedication and instance change runs, and what each use asks | the login flow / sudo / the HSM ceremony / the admin console / the key-release runbook |
 | [[banks/custody]] | what is sealed under which layer key, bound to which context, split at which rung, and how it is shared and revoked | full-disk encryption / the vault / the keychain / the secrets manager / ACL-on-data |
 | [[banks/wire]] | reaching another instance: routes, hops, parcels, the position of each primitive, and the byte budget | TCP/TLS / the VPN / the onion network / the message bus / the RPC framework |
+| [[banks/attack-position]] | the position a primitive takes, and the attack classes it draws, read before the primitive is designed | the threat model / the secure-coding checklist / the CWE list |
 
 ## The schema
 

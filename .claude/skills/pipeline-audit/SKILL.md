@@ -74,6 +74,7 @@ settle. Silence in a slice is never grounds for calling a citation wrong.
 | 3 | **Shape honesty** | §4 lists one shape with no citation that the tree settles it, or lists shapes that are one shape described twice |
 | 4 | **Decision discipline** | a §5 RESOLVED cites no settled doc, a DEFERRED points at something unminted, or a NEEDS-AUTHOR was answered inside the run |
 | 5 | **Mint packet soundness** | §6's band is unreserved, a row is incomplete, the split reason does not hold, or it names an unminted `E#` |
+| 6 | **Position sweep** | the row designs a primitive that builds, formats, parses, frees, indexes or crosses, and the design carries no class table from its [[banks/attack-position]] shard, or a class in the shard has no answer (construction, type, gate, `RE1`, named limit, NEEDS-AUTHOR or a roster row). An unswept position BLOCKS the design and goes back to the session for inline research (`element-design`, the position sweep) |
 
 ## The TRANSLATE charter
 
