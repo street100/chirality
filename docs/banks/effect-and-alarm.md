@@ -109,7 +109,7 @@ B/E39, B/E26) and [[status-ledger]].
 - **Home.** the kernel *carries* it (Pi position 2, type-identity in conv); the
   `effects` module *interprets* it (Shard 2). "Built, matches scope; eff bit
   rides Pi pos 2, membrane in module not kernel" (CONFORMANCE-MAP B/E12).
-- **Build-state.** ⚑ **Corrected 2026-08-25 (was `CONFORMS`, "no work owed within
+- **Build-state.** ⚑ **2026-11-07: superseded by E39's first build.** The bit is now the row's empty-or-nonempty projection; the `Seat` is `(seat (row Term))` (`lib/surface/syntax.chiral:13`), compared by the row's set equality, and the membrane refuses a row that exceeds the ambient (`jg-row-exceeds`, Phase 58). The text below is the state before it. ⚑ **Corrected 2026-08-25 (was `CONFORMS`, "no work owed within
   the coarse-bit scope").** The bit is *carried* — the `Seat` in the Pi
   (`lib/surface/syntax.chiral:21`), compared in conv by `seat=`
   (`lib/typing/kernel.chiral:715`, `:559`), attached by `eff->seat`
@@ -120,7 +120,7 @@ B/E39, B/E26) and [[status-ledger]].
   coarse-bit scope and its home is **E171**; the upgrade to a full algebra remains
   separate (E39, Shard 5).
 
-### Shard 2 — the membrane seams (native, and reached by nothing) · **EXTEND (E12/E171)**
+### Shard 2 — the membrane seams (native, and reached by nothing) · **EXTEND (E12/E171)** · ⚑ *2026-11-07: reached by the kernel through E39; see Shard 1's note*
 - **What.** The kernel carries the annotation; the *module* decides what it
   permits, at **exactly three judgment points**, all three now in this tree:
   - `on-apply-ok` (`lib/typing/effects.chiral:35`) — "may this application happen
