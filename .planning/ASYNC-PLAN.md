@@ -63,7 +63,17 @@ removes the `is-linear` test, in Phase 6. What you learn: usage vectors,
 `qfits`, how a kernel rule is argued sound (a non-linear value may be
 duplicated; the resources inside the value's computation were spent once).
 
-L1, crossing, four pieces. `time-mono` to `clock_gettime(CLOCK_MONOTONIC)`.
+L1, the seam, pure data. `await` as a type before any scheduler: the author's
+ruling that the holder of the suspended position is the frozen base and a
+scheduler is a conformer (principle 4). `Wait` is the closed sum of what a
+suspension waits on, with the handle inside it; `Woke` is exactly what resumes
+it; `Susp` is one wake condition and one linear continuation `(=> Woke Step)`;
+`Step` is done, next, or a fork into two. Lives at `lib/runtime/susp.chiral`,
+no crossing. Gate: a suspension dropped refuses, applied twice refuses, a
+`Woke` of the wrong arm refuses. What you learn: pushing the invariant into
+the type so every later piece conforms rather than configures.
+
+L2, crossing, four pieces. `time-mono` to `clock_gettime(CLOCK_MONOTONIC)`.
 TAL wrapper in `lib/lowering/tal/sys.chiral` (copy the call `nb-now-ms-t`
 already makes), manifest row in `target-linux.manifest`, crossing row in
 `crossing-wraps.chiral`, carrier already in `porttype-word?`. Then the mint:
@@ -72,34 +82,34 @@ or the entry receives it. Gate: `supervisor.chiral` lowers for the first time
 and `e42_supervisor_accept` leaves KNOWN_FAIL. What you learn: the whole
 crossing pattern, and capability provenance as a design question.
 
-L2, surface plus one TAL arm. Nonblocking readiness: `fcntl` lowers, so
+L3, surface plus one TAL arm. Nonblocking readiness: `fcntl` lowers, so
 `F_SETFL O_NONBLOCK` is a surface call. `sock-recv`'s TAL splits read into
 error, zero and data; EAGAIN (-11) lands in `recv-err` with text. Add a
 `recv-again (1 s Sock)` arm so a would-block returns the handle. What you
 learn: adding an arm to a crossing's result sum through the TAL `ti-tcase`.
 
-L3, surface. The scheduler proper: `sched.prog` merged with
-`supervisor.chiral`. `Tasks` replaces `SockVec`, closure application replaces
+L4, surface. The scheduler proper, the seam's first conformer: `cn-sched.prog`
+merged with `supervisor.chiral`, over `Susp`. The table replaces `SockVec`, closure application replaces
 the `notify` stub, `AlarmSet` and `wait-ms` fold deadlines into the poll
 timeout as they already do. A task is `(=> Cond TaskR)` and `TaskR` gains a
 `t-sleep (ms) (1 k ...)` arm. Lives at `lib/runtime/sched.chiral`. What you
 learn: the linear-table idioms, and why the loop is productive rather than
 total.
 
-L4, design call, then surface. Poll needs fds and `Sock` is opaque. Either a
+L5, design call, then surface. Poll needs fds and `Sock` is opaque. Either a
 `sock-fd` projection (an `I64` escapes, aliasable) or the table is keyed by the
 handle and builds the pollfd cell during its own walk, as `lincoll` intended.
 Recommend the second: nothing unlinear leaves the table. What you learn: where
 a convenience would open an aliasing hole, and how the type closes it.
 
-L5, gate. A native judge on `lib/evidence/gate-judge.chiral`, the
+L6, gate. A native judge on `lib/evidence/gate-judge.chiral`, the
 `prog/gate-*.chiral` pattern, rows: two tasks complete; a task dropping its
 handle refuses; a task applied twice refuses; a stale fd detaches; a deadline
 fires with no fd ready. Mutants on detach, on the done count, on the scaling
 rule from L0. A `run_phase` line. What you learn: `judge.sh`, the registration
 witness, what a killed mutant proves.
 
-L6, discipline. The concurrency arc has eleven rows about races, regions and
+L7, discipline. The concurrency arc has eleven rows about races, regions and
 deadlock and none for the scheduler. Open the roster row, run `element-design`
 on it, audit, mint, then spec. Move open-edges edge 14 and the port bank's
 build-state from DESIGNED to built, and give the deadlock row in bug-classes
@@ -114,3 +124,13 @@ already built; a task that wraps a child's pipe fd is an L3 task.
 2. Clock provenance: minted from `Unit` like `env-open`, or handed to the entry.
 3. `sock-fd` projection, or handle-keyed table (recommended).
 4. One scheduler module replacing supervisor v1, or beside it.
+
+L8, syntax, last. `await` as the elaboration: handler surface syntax that
+CPS-elaborates to the `Susp` closures of L1, zero kernel forms
+(`decision-effect-facets`). Needs the effect row to carry named entries, E39
+steps 3 to 5 and N62, so the awaited crossing has a label. Gate: the
+hand-written scheduler program of L4 and its elaborated form emit the same
+bytes.
+
+Order amended 2026-11-06 on the author's ruling in session: the seam is
+named first and the scheduler conforms to it; the syntax is last.
