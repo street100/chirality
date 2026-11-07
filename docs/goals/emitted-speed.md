@@ -137,7 +137,8 @@ cost of, so it sits beside them instead of standing as its own goal.
    operation count and it is unrelated to the 2.2 to 2.3x wall clock the same
    document reports. Observed in two halves. First, the three in-tree sets
    agreeing constructor for constructor, which a script reads out of two files
-   and which finds exactly one difference today. Second, every bucket C row
+   and which (⚑ 2026-11-07) finds no difference today, the `op-mulhi` one being
+   spent (`docs/arcs/parts/emitted-speed-X9.md` §2). Second, every bucket C row
    reading as a named operation or as a recorded refusal, where `C35`, `C36` and
    `C37` recognize an idiom in the emitter, name no operation, and therefore
    close none of `C1`, `C21` and `C32`. **Taken 2026-09-08 by [[arcs/emitted-speed-arc]]**, rows `X7`, `X8` and `X9`.

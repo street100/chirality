@@ -283,8 +283,9 @@ from the dependency instead of rediscovering it.
    the extern block (`:59-72`) and `op-bytes`
    (`lib/lowering/x64/mach.chiral:355-391`) that fails when they disagree
    constructor for constructor, registered in `tools/test/run-tests.sh` under a
-   phase number so it runs without anyone remembering to run it. It fails today
-   on `op-mulhi`, which is the one difference the three sets hold, and a check
+   phase number so it runs without anyone remembering to run it. ⚑ It no longer
+   fails today: the `op-mulhi` difference the three sets held is spent (measured
+   2026-11-07 by the `X9` design, `docs/arcs/parts/emitted-speed-X9.md` §2), and a check
    that cannot fail on the difference already present measures nothing.
 6. **The operations the measured workload asks for carry a name a program can
    write, and every other bucket C row carries a disposition.** Observed in two
@@ -471,7 +472,7 @@ each produce a number and none of them can say it passed.
 `E189` proved. Then `X5`, because the back-edge says the outside-control figure
 has to exist before a pass lands or the two halves confound each other. Then
 `X1`, since `X2` and `X3` both rest on what a single-constructor product is.
-`X9` stands outside that chain and fails against the tree as it is, so it can
+`X9` stands outside that chain and (⚑ 2026-11-07) passes against the tree as it is, its one difference spent, so it can
 run at any point. Every row runs `element-design` off
 `python3 tools/pack/pack.py emitted-speed/X<n>`.
 
