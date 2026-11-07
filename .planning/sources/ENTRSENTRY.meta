@@ -1,0 +1,7 @@
+id: ENTRSENTRY
+url: https://raw.githubusercontent.com/rust-lang/rust/1.82.0/compiler/rustc_hir_analysis/src/check/entry.rs
+origin: raw
+pinned: 2026-11-07
+sha256: b540f73ea20e29a862b34723193ec491b799a070b11649942c88581893bfebec
+lines: 275
+bytes: 10170

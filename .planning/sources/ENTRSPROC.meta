@@ -1,0 +1,7 @@
+id: ENTRSPROC
+url: https://raw.githubusercontent.com/rust-lang/rust/1.82.0/library/std/src/process.rs
+origin: raw
+pinned: 2026-11-07
+sha256: d296ac8a5c2c8aec0f202eab7db926d1579463a2025114a080d39b597c4b4f63
+lines: 2484
+bytes: 82977

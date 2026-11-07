@@ -1,0 +1,7 @@
+id: ENTGHCT13292
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/testsuite/tests/typecheck/should_fail/T13292.hs
+origin: raw
+pinned: 2026-11-07
+sha256: d9397a644469eec2bf840f52c7c5184c7543aa6cb90753e1377700256fc350df
+lines: 11
+bytes: 287

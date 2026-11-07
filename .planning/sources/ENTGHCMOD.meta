@@ -1,0 +1,7 @@
+id: ENTGHCMOD
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/compiler/GHC/Tc/Module.hs
+origin: raw
+pinned: 2026-11-07
+sha256: eb3db820c51c7d4473f92cd7bb1b70e7cff72d31af2eaf0951af62eb30c612cd
+lines: 3143
+bytes: 134398

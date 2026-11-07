@@ -1,0 +1,7 @@
+id: ENTGORES
+url: https://raw.githubusercontent.com/golang/go/go1.23.0/src/cmd/compile/internal/types2/resolver.go
+origin: raw
+pinned: 2026-11-07
+sha256: ad42b7cde4baff8bd173c1a5ffbee4f958dcc42a39b08fa9b8a5c8dd75ad8864
+lines: 791
+bytes: 26921

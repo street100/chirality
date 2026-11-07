@@ -1,0 +1,7 @@
+id: ENTGHCT13292E
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/testsuite/tests/typecheck/should_fail/T13292.stderr
+origin: raw
+pinned: 2026-11-07
+sha256: ba64f422ea054966436cdb10867e7fe148731117e86ce0eafea5a85b2518647d
+lines: 28
+bytes: 1330
