@@ -335,8 +335,12 @@ from them.
 2. **Linear arrow.** `is-linear` answers true for `v-pi` with `m` at `q1`, so
    `linear-binder-bad` and `linear-bad?` refuse it at `0` and ω.
 3. **Formation.** A Pi that `build-pis` forms between two binders of one written
-   arrow (`lib/surface/surface.chiral:145-150`) is marked `q1` when the binder
-   before it is linear, and every Pi of an arrow written `->1` or `=>1` is marked.
+   arrow (`lib/surface/surface.chiral:145-150`) is marked `q1` once any binder
+   before it is linear (every Pi after the first linear binder, since each inner
+   λ of the chain holds it; ⚑ read "when the binder before it is linear" until
+   the 2026-11-07 SPEC re-audit, whose `open-stream` case at
+   `lib/protocol/http.chiral:761` shows next-Pi-only would refuse falsely), and
+   every Pi of an arrow written `->1` or `=>1` is marked.
    A partial application at such a Pi holds the binder's value or the one-shot
    closure, and the inner lam of every inhabitant holds it too, since a
    multi-binder lam is nested (`wrap-lams`, `:135`) and a binder at `1` is used in
