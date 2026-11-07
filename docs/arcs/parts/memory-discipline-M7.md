@@ -30,7 +30,9 @@ updated: 2026-11-07
 
 Measured 2026-11-07 at `66a27e5d`, every `lib/` and `prog/` file read through `git show HEAD:`,
 probes compiled one at a time by `HEAD`'s `bin/chirality-bin` over `HEAD`'s `lib/` and `prog/`
-extracted to scratch.
+extracted to scratch. Re-measured at the design audit at `3cb14a43`, where `git diff 66a27e5d`
+over `lib/`, `prog/` and every file this section cites outside the arc is empty: P2 to P5 rerun,
+P6 and the grid under §6's listing change added.
 
 - **Bank:** no bank names allocation per backend. Two shards touch it.
   [[banks/memory]] Shard 1 is the arena and its cursor bump (`docs/banks/memory.md:87-100`),
@@ -117,15 +119,35 @@ and `emit-core` with the shipped `Alloc` drives it unchanged. Nothing in the sui
 **P3, `alloc-fixed` through `listing`.** `alloc-fixed.chiral` copied over `alloc-growing`'s path
 and renamed, as `tools/test/zero-contract.sh:77-79` does. The listing is byte-identical to P2's.
 `listing` renders `galo` as `alo` and `gbnw` as `bnw` on purpose (`listing/mach.chiral:133`,
-*"growth is an epilogue detail"*), so the listing cannot show which policy reached it.
+*"growth is an epilogue detail, not a per-site decision"*), so the listing cannot show which
+policy reached it. On `x64` it is a per-site decision: P1 measures `x-galo` 5 B and one
+relocation longer than `x-alo` at every site.
+
+Under §6's listing change, `" = alloc tag "` at `:134` read `" = alloc-grow tag "` and
+`" = bytes-new len="` at `:136` read `" = bytes-new-grow len="`, the two cells part: the
+`alloc-growing` cell prints `r1 = alloc-grow tag 3 r0` and `r3 = bytes-new-grow len=r2`, the
+`alloc-fixed` cell prints P2's lines. Each cell is its own root importing its instance by name,
+so the `alloc-fixed` cell needs no overlay: the overlay at `zero-contract.sh:77-79` exists
+because `x64/emit` names `alloc-growing`, and `emit-with` takes the instance as an argument. A
+root importing both instances builds two fn-bearing `Alloc` values in one blob, which
+`specialize-singleton.chiral:78-84` refuses, so the grid is one compile per cell.
 
 **P4, a discipline that reaches `x64`.** `alloc-growing` given `(import "lowering/x64/mach")`
 and `renter` as `(lam (m slot) (x-bln slot slot))`. Under `x64` this compiles, since
 `x64/emit` already imports both. Under `listing` it refuses with no ELF:
 `listing: extern does not lower: lambda stays upper | defunctionalization refused: mach-galo:
 lambda chain shorter than its type`. Two fn-bearing `Mach` instances met in one blob. The
-refusal is the singleton rule, and its message names `listing` and `mach-galo`, neither of which
-is the defect.
+cause is the singleton rule's count gate, which declines to specialize a fn-bearing type built
+more than once and prints nothing of its own (`specialize-singleton.chiral:78-84`); what prints
+is the downstream skip chain, the `lambda chain` reason at `closconv-driver.chiral:192` through
+`skip-diag.chiral:94`. Its message names `listing` and `mach-galo`, neither of which is the
+defect.
+
+The import alone refuses: the same overlay with `renter` left nil and only the
+`(import "lowering/x64/mach")` line added prints the same skip chain at 51.6 MB peak. So the
+refusal reads blob composition, and holds for an unused import. It reaches only a module that
+constructs a `Mach`: an import of `lowering/x64/elf`, which is x86-64-specific and builds no
+`Mach`, compiles under `listing` and prints P2's listing.
 
 **P5, a discipline that bypasses its `Mach`.** `alloc-growing`'s `cell` replaced by
 `(lam (m dst tag fs) (one-b (str->bytes "RAW-BYTES-NOT-FROM-MACH\n")))`, importing `asm-reloc`
@@ -133,24 +155,49 @@ and no ISA module. It compiles under `listing` and prints `RAW-BYTES-NOT-FROM-MA
 prints `r1 = alloc tag 3 r0`. A compile passes it; a comparison of the listing to a golden
 reddens it.
 
+**P6, x86-64 through the shared encoder, no ISA module imported.** `alloc-growing`'s `cell`
+replaced by a curried def, as phase 56's overlays write one
+(`tools/test/samples/e255/alloc-fill.chiral:14-15`), consing `(a-rel 7 e-ldheap "pf")` ahead of
+`((mach-galo m) dst tag fs)`, importing `asm-reloc`, which `memory/alloc` already imports
+(`lib/memory/alloc.chiral:15`). It compiles under `listing` and prints bytes `48 8b 05` and a
+displacement before `r1 = alloc-grow tag 3 r0`: an x86-64 `mov rax, [rip+disp]`, because
+`asm-reloc`'s `apply-enc` holds the x86 shapes (`asm-reloc.chiral:13-23`, `:102`). So a
+discipline breaks requirement 4 without importing any ISA module, the import refusal cannot see
+it, and the golden reddens it. A hook written as a bare `lam` over the field call does not
+lower at all (`alloc-growing$0 <- mach-galo: extern does not lower: body is not a lambda
+chain`), so a composed hook is a curried def.
+
 ### Prior art
 
-Three published runtimes split allocation the way the seam does: the bump and the span fill
-are per instruction set, and the discipline above them is written once. Queries were run on
-2026-11-07 against the sources; **none is pinned in `.planning/sources/` and no `FD` row holds
-them, so each is owed research**.
+FD-155 (`records/findings.md:5167`) pins three published compilers. Each keeps the allocation
+request and its policy in shared code and the bump, clear or reset sequence per instruction
+set, and each lets the per-ISA side hold decisions of its own.
 
-- OCaml 5.2.0: `Ialloc` is one machine-independent operation of its `Mach` IR
-  (`asmcomp/mach.mli:61`), lowered separately in `asmcomp/amd64/emit.mlp:606`,
-  `asmcomp/arm64/emit.mlp:836` and `asmcomp/riscv/emit.mlp:395`, each a bump of the young
-  pointer, a compare with the limit and a call to the collector on a miss. Collection is the
-  runtime's, written once.
-- Go 1.23.0: `runtime·memclrNoHeapPointers` is assembly per architecture,
-  `src/runtime/memclr_amd64.s:15`, `memclr_arm64.s:11`, `memclr_riscv64.s:10`, and `mallocgc`
-  calls it from portable Go (`src/runtime/malloc.go:1165`). That is `x-zsp`'s place.
-- MLKit, `melsman/mlkit` at `4d85e412`: `resetRegion` is a C routine of the runtime,
-  `src/Runtime/Region.c:1044-1110`, called from generated code. That is `E82`'s `scope-lib`,
-  which is hand TAL above `Mach`.
+- OCaml 5.2.0: `Ialloc` is one machine-independent operation of its `Mach` IR (OC52MACH:61),
+  the young-heap threshold and header are decided once in Cmm (OC52CMMHELP:820-821), and each
+  emitter lowers the op itself (OC52AMD64:606, OC52ARM64:836). Both emitters repeat the choice
+  of runtime entry by size (OC52AMD64:625, OC52ARM64:598), and arm64 alone has `Ifar_alloc`
+  for an out-of-range branch (OC52ARM64:551), lowered by the same routine inside its emitter.
+- Go 1.23.0: `memclrNoHeapPointers` is declared once with no body (GO123STUBS:93, :109) and
+  written in assembly per architecture (GO123CLRX64:15, GO123CLRA64:11); the decision to clear
+  is portable, `mallocgc` at GO123MALLOC:1165. That is `x-zsp`'s place.
+- MLKit at `4d85e412`: region reset is one statement of the shared `LineStmt` IR
+  (MLKLINESTMT:147), each code generator lowers it (MLKCGX64:989, MLKCGA64:2330), and both call
+  one C routine, `resetRegion`, written once (MLKREGIONC:1045). That is `E82`'s `scope-lib`,
+  hand TAL above `Mach`.
+
+**What this row takes from it.** (a) The placement is precedented, with a cut lower than this
+row's: the per-ISA side of each source repeats decisions the `Alloc` instance makes once above
+`Mach`, today its one choice of growing or trapping field. The row is stricter than every
+precedent. (b) A second instruction set may need a variant of an allocation primitive, as
+`Ifar_alloc` shows; that variant sits inside its own `Mach` field, and the instance and the
+grid read the same field names. P6 is the tree's own case of the other direction: x86-64
+shapes inside the shared `asm-reloc`, which a second encoder moves behind `Mach` (§5 question
+2). (c) **The gate has no precedent.** Go's compile-only run catches a port missing its body,
+the shape of the `x64` cells this row assigns to the compiler's build and phase 56; MLKit's
+Dummy backend generates nothing. No source checks the split through a backend that does not
+execute, so the listing column stands on P4, P5 and P6 alone. The RISC-V lines this paragraph
+cited before FD-155 are dropped: FD-155 did not verify them (its NOT SETTLED (ii)).
 
 ## 3. The delta
 
@@ -166,7 +213,8 @@ Subtracting §2:
   recorded in the tree is `crypto-primitives/K13`'s target declaration naming a target below
   64 bits, which the crypto arc already lists as owed outside itself.
 - **What is missing is the check.** Nothing reddens when a discipline stops being ISA-free.
-  P4 and P5 each break requirement 4 and the shipping build compiles both. `listing` is the
+  P4, P5 and P6 each break requirement 4, P4 compiles under `x64`, and no phase compiles any of
+  them under `listing`; P6 imports no ISA module, so a reading of imports misses it. `listing` is the
   instance that would catch them, and nothing compiles it, so the claim rests on a reading of
   imports. `E259` will compile `listing` for its slot operations and print only its access
   lines, so after `E259` a missing `listing` field is caught and a discipline's misplaced
@@ -191,14 +239,25 @@ instruction set is no part of this row.
   `emit-core` through `listing` with that instance over one `TIFn` holding every `TInstr` that
   reaches an `Alloc` hook (`ti-cona`, `ti-bnew`, and `E82`'s `ti-rmark` and `ti-rexit`), and
   compares the listing to a golden per cell. `listing` renders `galo` and `gbnw` with their own
-  words, so each cell's golden shows which `Mach` field its policy reached. Two mutants: P4,
-  refused at compile; P5, a golden mismatch. The `x64` cells are the compiler's own build and
-  phase 56, so they add no row.
-- **Costs:** about 150 lines across five files (§6). Two compiles per run and two per mutant,
-  each about 0.05 s and 32 MB by P2.
-- **Forbids:** an `Alloc` hook that imports an ISA module or emits a byte no `Mach` field
-  produced, on the instances the tree ships. A phase 56 overlay is untouched: it is an `x64`
-  mutant and never enters the grid.
+  words, so each cell's golden shows which `Mach` field its policy reached. The split follows
+  `E259`'s phase 61 (its SPEC `:244-251`) and `records/author-calls.md:546`: a subject root per
+  cell prints the listing, the shell front end builds and judges nothing, and a native judge on
+  `evidence/gate-judge` compares. A golden line that renders an `Alloc` hook carries the
+  provenance of the field the instance names (`alloc-growing.chiral:20-21` to
+  `listing/mach.chiral:133-136`); every other line is pinned from the promoted compiler's run,
+  as `prog/gate-zero-contract.chiral:73-76` marks law against pin. Two mutants, one per arm: the
+  ISA import as a one-line overlay, the `x64/mach` import alone, so the green cell beside it is
+  the control and an absent ELF has one cause (P4); and a hook emitting bytes no `Mach` field
+  produced, in P6's form, a golden mismatch (P5 is the same arm). The `x64` cells are the
+  compiler's own build and phase 56, so they add no row.
+- **Costs:** about 250 lines across six files (§6). Per run, two cell compiles, one per mutant
+  and the judge's build, each 0.1 to 0.2 s; peak 32.3 MB per cell, 51.6 MB for P4's refused
+  compile, and 22.3 MB for a build of `prog/gate-zero-contract.chiral` as the judge's proxy.
+- **Forbids:** an `Alloc` hook that imports a module constructing a `Mach`, or emits a byte no
+  `Mach` field produced, on the instances the tree ships and the `TInstr`s the subject holds. It
+  does not forbid an unused import of an ISA module that builds no `Mach` (P4's `x64/elf` case),
+  which puts nothing on the target. A phase 56 overlay is untouched: it is an `x64` mutant and
+  never enters the grid.
 
 ### Shape C: one more row in `E82`'s gate
 - **Form:** a `revisit` AMEND to `E82`'s audited SPEC adding a `listing` row to phase 63.
@@ -229,7 +288,7 @@ instruction set is no part of this row.
 
 - **Chosen:** Shape B, because it is the whole of requirement 4 that the tree's backends can
   answer: `x64` runs the discipline under `E82`'s gate, `listing` shows it emitted through
-  `Mach` alone, and the two measured breaks redden. A second executing target arrives through
+  `Mach` alone, and the measured breaks, P4 and P6, redden. A second executing target arrives through
   `docs/decisions/decision-backend.md:90-92` as a conforming `Mach`, and its admission runs
   `E82`'s native gate on it; the grid then gains a column.
 
@@ -238,38 +297,44 @@ instruction set is no part of this row.
 | 1 | What "runs on every backend" means here | RESOLVED | The requirement's own second sentence (`docs/arcs/memory-discipline-arc.md:78-79`): the discipline is ISA-free and its assembly is in `Mach`. Checkable as the listing grid on every conforming `Mach`, and as `E82`'s gate on every one that runs |
 | 2 | The second instruction set | DEFERRED(`crypto-primitives/K13`) | No arc holds an encoder for it; `K13`'s target declaration is the row that would name one, and `docs/arcs/crypto-primitives-arc.md:955-958` records the encoder as owed to `lowering-and-emit`. This row adds a column when it lands and holds no design for it |
 | 3 | The interpreter `eval` | DEFERRED(`lowering-and-emit/LE20`) | It has no `Mach` and no cursor, so a region reset there is a store truncation. Nothing runs it; `LE20` decides when it runs, and its arms for `E82`'s prims ride with that |
-| 4 | Whether `listing` renders `galo` and `gbnw` apart | RESOLVED, in this element | P3: as rendered, the `alloc-fixed` cell proves nothing beyond the `alloc-growing` one. The comment at `listing/mach.chiral:133` calls growth an epilogue detail of the target, and the policy choice is what this gate reads |
+| 4 | Whether `listing` renders `galo` and `gbnw` apart | RESOLVED, in this element | P3: as rendered, the `alloc-fixed` cell proves nothing beyond the `alloc-growing` one. The comment at `listing/mach.chiral:133` calls growth an epilogue detail and *"not a per-site decision"*; P1 measures it per site on `x64`, 5 B and one relocation, and the policy choice is what this gate reads. The comment changes with the two strings |
 | 5 | Build order | RESOLVED | After `E82`: its `ti-rmark` and `ti-rexit` are the row's subject, and `renter` and `rexit` are reached by nothing before it (§2). `E82` itself waits on `enforcement/N70` and `E259` (its SPEC `:140`) |
-| 6 | The refusal text P4 prints | DEFERRED(`lowering-and-emit/LE31`) | It names `listing` and `mach-galo` and the cause is an ISA import. The gate matches the refusal and the absent ELF and leaves the text alone. A message naming the second instance belongs to the singleton rule, which no row here owns; `LE31`, the closure assertion, is the nearest rowed gate that names a module |
-| 7 | Reach for `lowering-and-emit` G5 | RESOLVED, recorded | This gate is the first phase compiling `listing` with an `Alloc`, so the edge at `docs/arcs/lowering-and-emit-arc.md:164` gains an instrument for allocation only. Recorded for that arc; nothing is written there |
+| 6 | The refusal text P4 prints | DEFERRED(`E184`) | It names `listing` and `mach-galo` and the cause is a second `Mach` construction. The judge reads the absent ELF beside its green control and never the text. The text is a skip chain whose root the count gate never states (§2 P4). `E184` owns that: every def's fate stated with evidence, a cascade resolved to a non-cascade root in `skip-diag.chiral` (`docs/elements/ledger.md:328`). Its reason sum names no fn-bearing type built twice, so P4 is an input its SPEC owes (§6). `LE31`, cited here before the audit, asserts `prog/compiler.prog`'s import closure and does not reach this message |
+| 7 | Reach for `lowering-and-emit` G5 | RESOLVED, recorded | `E259`'s phase 61 compiles `listing` first, with an `Alloc`, and prints its access lines only. This gate is the first to read `listing`'s allocation lines, and its pinned lines read `emit-core`'s other output too, so the edge at `docs/arcs/lowering-and-emit-arc.md:164` gains an instrument over one subject. Recorded for that arc; nothing is written there |
 
 No NEEDS-AUTHOR. `status: draft`.
 
 ## 6. The mint packet
 
-- **Elements:** one. The judge, the goldens, the `listing` rendering and the phase constrain
-  each other: the goldens read the rendering, and the mutants are judged by the phase.
+- **Elements:** one. The subject, the judge, the goldens, the `listing` rendering and the phase
+  constrain each other: the goldens read the rendering, and the mutants are judged by the phase.
 - **Band:** `UNASSIGNED`. The arc's block `E81-E85` is fully minted
   (`docs/arcs/memory-discipline-arc.md:18`).
 - **Catalog row:**
-  `| E<NN> | **The allocation grid: every Alloc instance emits through every conforming Mach alone.** A gate phase runs emit-core through the listing Mach under alloc-growing and alloc-fixed over every TInstr that reaches an Alloc hook (ti-cona, ti-bnew, ti-rmark, ti-rexit) and compares each listing to its golden; listing renders the growing arms by their own words, so each golden names the Mach field its policy reached. Two mutants redden it: a hook importing an ISA module, refused at compile, and a hook emitting bytes no Mach field produced, a golden mismatch. The x64 cells are the compiler's build and phase 56. A second executing target adds a column. | design | OCaml asmcomp/mach.mli Ialloc and its per-arch emit; Go runtime memclr_*.s; MLKit resetRegion (owed research, unpinned) | SH |`
+  `| E<NN> | **The allocation grid: every Alloc instance emits through every conforming Mach alone.** A gate phase runs emit-core through the listing Mach under alloc-growing and alloc-fixed over every TInstr that reaches an Alloc hook (ti-cona, ti-bnew, ti-rmark, ti-rexit) and a native judge compares each listing to its golden; listing renders the growing arms by their own words, so each golden names the Mach field its policy reached. Two mutants redden it: a hook importing the module that constructs the x64 Mach, refused at compile beside a green control, and a hook emitting x86-64 bytes through asm-reloc with no ISA import, a golden mismatch. The x64 cells are the compiler's build and phase 56. A second executing target adds a column. | design | FD-155: OCaml 5.2.0 Ialloc and its per-arch emitters, Go 1.23.0 memclr_*.s, MLKit resetRegion; none checks the split through a non-executing backend | SH |`
 - **Ledger row:**
-  `| E<NN> | alloc-grid | design | The allocation grid. Check: a gate phase over {listing} x {alloc-growing, alloc-fixed}, one golden per cell, and two mutants, an ISA import and a Mach bypass | memory-discipline/M7 | SH |`
-- **Size:** five files, about 150 lines. The judge, `prog/alloc-grid.chiral`, about 40, on P2's
-  16-line probe with `E82`'s two arms and a second `TIFn`. Two goldens of about 8 lines each.
-  `lib/lowering/listing/mach.chiral`, 2 lines at `:133-136`, which moves nothing a phase reads
-  at `HEAD` since nothing imports it; `E259`'s gate prints access lines only and its SPEC
-  checks that. A front end, `tools/test/alloc-grid.sh`, about 80, on
-  `tools/test/zero-contract.sh`'s overlay and `edit` helpers (`:49-58`, `:77-79`), whose whole
-  file is 124 lines for seven rows and seven mutants. One `run_phase` line, numbered at SPEC.
-  No promotion: the judge is built by the promoted binary and the compiler does not change.
+  `| E<NN> | alloc-grid | design | The allocation grid. Check: a gate phase over {listing} x {alloc-growing, alloc-fixed}, one golden per cell, a native judge, and two mutants, an x64 Mach import and an asm-reloc bypass | memory-discipline/M7 | SH |`
+- **Size:** six files, about 250 lines. The subject, two roots of about 20 lines each on P2's
+  16-line probe with `E82`'s two arms and a second `TIFn`, one per instance, since one blob
+  holds one fn-bearing `Alloc` (§2 P3). The judge, `prog/gate-alloc-grid.chiral`, about 100, on
+  `evidence/gate-judge` as `prog/gate-zero-contract.chiral` is, whose 206 lines judge seven
+  rows and seven mutants; the goldens are its rows, about 8 lines per cell.
+  `lib/lowering/listing/mach.chiral`, 3 lines at `:133-136`, the two strings and the E91
+  comment, which moves nothing a phase reads at `HEAD` since nothing imports it; `E259`'s gate
+  prints access lines only and its SPEC checks that. A front end, `tools/test/alloc-grid.sh`,
+  about 60, building the cells and the two mutants with `tools/test/zero-contract.sh`'s `edit`
+  helper (`:49-58`) and judging nothing. One `run_phase` line, numbered at SPEC. No promotion:
+  the subject and the judge are built by the promoted binary and the compiler does not change.
 - **Blocking condition:** `E82` built.
-- **Owed outside this run's write surface:** requirement 4 reads "runs on every backend" where
-  one backend runs; the row's `kind` cell reads `law` and this design is a `tool`. The prior art
-  above is unpinned and owes a `research` run. `docs/arcs/lowering-and-emit-arc.md:122`'s G5
-  row gains a reach for `listing` when this builds.
+- **Owed outside this run's write surface:** requirement 4 reads "One `alloc-region` runs on
+  every backend" where one backend runs and the instances are `alloc-growing` and
+  `alloc-fixed`; a `revisit` of the arc words it as this row checks it. P4's skip chain is an
+  input to `E184`'s SPEC: the count gate at `specialize-singleton.chiral:78-84` declines with no
+  reason of its own. `asm-reloc`'s x86-64 shapes (P6) are owed to the second encoder with §5
+  question 2. `docs/arcs/lowering-and-emit-arc.md:122`'s G5 row gains a reach for `listing`
+  when this builds.
 - **Related:** [[arcs/memory-discipline-arc]], [[arcs/parts/memory-discipline-M2]],
   `docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md`,
-  `docs/elements/specs/E259-region-indexed-buffer-SPEC.md`, `E81`, `E255`,
+  `docs/elements/specs/E259-region-indexed-buffer-SPEC.md`, `E81`, `E184`, `E255`, FD-155,
   [[decisions/decision-backend]], [[banks/memory]], [[banks/verification]],
   [[arcs/lowering-and-emit-arc]], [[arcs/crypto-primitives-arc]].
