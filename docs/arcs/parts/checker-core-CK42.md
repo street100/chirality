@@ -420,3 +420,5 @@ plus their arity and reads `t-var -1` as no use. Neither moves a verdict here.
   two unrostered rows, PRB-149 (v2c) and PRB-16 (v3c).
 
 **Prior art.** Unchanged from §5: none pinned, the queries listed there, one `FD` row owed.
+
+⚑ **2026-11-07, `E278`'s SPEC** (`docs/elements/specs/E278-stuck-case-own-neutral-unresolved-SPEC.md`): the constructor is named `n-kcase`, since `n-case` is taken by `lib/typing/erased-nf.chiral:47` in the compiler's closure; k5 refuses at `E276`'s check before reaching `nth`, so MD1 reddens only the witness and R6 leaves this gate; the unevaluated arm comparison is declined and the element waits on `checker-core/CK14`.

@@ -2197,3 +2197,16 @@
 - checked:  2026-11-07
 - owner:    none; scriba's render path
 - from:     none
+
+### PRB-154 `conv`'s Pi arm and `subtype` evaluate a codomain after the domain has already failed, because `and` is strict
+
+- state:    OPEN
+- author:   unreviewed
+- level:    kernel
+- about:    `conv-struct`'s Pi arm and `subtype`, `lib/typing/kernel.chiral`; `and` in `lib/prelude/prelude.chiral:169`
+- claim:    A comparison that has failed stops evaluating.
+- measured: **2026-11-07**, read by `E278`'s SPEC (`docs/elements/specs/E278-stuck-case-own-neutral-unresolved-SPEC.md`): `and` and `or` are prelude functions under call by value, so both sides evaluate; a Pi comparison evaluates its codomain after its domain failed. Once `E278` compares case arms, that is a second route into PRB-16's divergence, and a cost on every failing comparison. `subsume`'s refusal also quotes both types, evaluating a case's arms, and an `unresolved` value prints as `#-k` in mismatch messages.
+- evidence: the `E278` SPEC; `lib/prelude/prelude.chiral:169`, `:172`
+- checked:  2026-11-07
+- owner:    `checker-core/CK44`, opened 2026-11-07; the printing of an unresolved value is `E278`'s SPEC to give a name
+- from:     none
