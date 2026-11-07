@@ -219,7 +219,7 @@ returns `c` if `q(u) =i 0`, else `nb-fill(c, q(u), p - 1)`. `nb-i64s(n)`: when
 | 3 | A run-time range trap on `nb-fill`'s write | RESOLVED: none here | the index derives from a count over the same sequence, and the library holds no trap idiom (§2, `ti-sys` in comments only). `records/author-calls.md:96` sets when the class reads ENFORCED, and its owners are `docs/definitions/bug-classes.md:54`'s. Internal-index writes sit outside `enforcement/N20`'s census, which counts caller-supplied indexes (`docs/arcs/parts/enforcement-N20.md:4`). §6 carries the gap |
 | 4 | Keep the names `nb-digits` and `nb-fill` | RESOLVED: kept | `nb-i64s` is their only caller and they are registered once (`lib/lowering/tal/bytes.chiral:818`) |
 | 5 | The punch fixture | RESOLVED: moved under the gate | the punch README's `runs_*` name means "compiles and misbehaves at run time" (`tools/test/samples/punch/README.md:4-6`). Fixed, it becomes the gate's first subject, its want `exit 9` and its stdout golden |
-| 6 | `str->i64` wrapping past the range | RESOLVED: outside this row | a parser's class, [[banks/attack-position]] Shard 4, unswept (`docs/banks/attack-position.md:100-103`). No PRB row holds it (a grep of `records/lenses/problems.md` for `str->i64` and `s2i-fold` returns nothing). §6 |
+| 6 | `str->i64` wrapping past the range | RESOLVED: outside this row | a parser's class, [[banks/attack-position]] Shard 4, unswept (`docs/banks/attack-position.md:100-103`). Filed 2026-11-07 as PRB-141 in `records/lenses/problems.md`, unowned. §6 |
 | 7 | The gate's form | RESOLVED: a native judge | every new gate is written in chirality, `records/author-calls.md:546`, its judge built by `judge_build` (`tools/test/zero-contract.sh:4-8` is the shape) |
 
 ## The position sweep
@@ -284,6 +284,6 @@ the register needs no new row and the shard's list does.
 |---|---|---|
 | two digits per step for `i64->str` | Shape D's speed half, FD-57's item (e) (`records/findings.md:1624`); no emitted-speed row names the routine | a row in [[arcs/emitted-speed-arc]], by its own revisit |
 | a range trap at internal-index writes in the byte library | `records/author-calls.md:96` reads the class ENFORCED once every access path traps, and `enforcement/N20`'s census counts caller-supplied indexes only (`docs/arcs/parts/enforcement-N20.md:4`, the 75 uncounted `ti-bget` and `ti-bput` sites at `:311`) | the owners `docs/definitions/bug-classes.md:54` names |
-| `str->i64` refusing or reporting a decimal past the range | `s2i-fold` wraps silently (`lib/prelude/prelude.chiral:146`), and no PRB row holds it | a PRB row, then the parser position's first sweep |
+| `str->i64` refusing or reporting a decimal past the range | `s2i-fold` wraps silently (`lib/prelude/prelude.chiral:146`); PRB-141 holds it, unowned | a roster row, then the parser position's first sweep |
 | CWE 124 and 835 in the byte builder's class list | the routine draws both (§2) and Shard 1 lists neither (`docs/banks/attack-position.md:67-83`) | a `doc-audit` of [[banks/attack-position]] |
 | pinned sources for production `INT_MIN` formatting | Java's `Long.getChars`, Rust's `core::fmt`, C++ `to_chars`; GM94 settles exactness without them | a `research` run, an `FD` row |
