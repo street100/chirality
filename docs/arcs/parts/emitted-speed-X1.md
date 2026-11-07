@@ -4,7 +4,7 @@ arc: emitted-speed
 title: the transparent single-constructor product: whether a one-constructor data type is a cell at all, what `is-enum` (`lib/lowering/tal/erase.chiral:75`) decides in place of boxing every fielded constructor, and what carries the fields when the value stays unboxed
 kind: decision
 origin: new
-req: 1
+req: 8
 status: draft
 updated: 2026-11-07
 ---
@@ -20,10 +20,10 @@ updated: 2026-11-07
   `is-enum` decides today: which single-constructor types are no cell at all,
   and what carries their fields when they are not. `X3` already removes cells
   per value; this row owns only what a per-type decision adds beyond that.
-- **Serves:** requirement 1 of [[arcs/emitted-speed-arc]], "**The round subject
-  allocates nothing.**" (`docs/arcs/emitted-speed-arc.md:254`), as the roster
-  cell states. §3 finds that this row moves none of requirement 1's figures once
-  `X3` is designed, and that what it adds serves the goal condition directly.
+- **Serves:** requirement 8 of [[arcs/emitted-speed-arc]], "**A product off the round
+  subject stops costing a cell where its measured consumer meets it.**"
+  (`docs/arcs/emitted-speed-arc.md:321`), whose first half is `w1`'s `listW` and
+  `closure` (§2). The arc moved the row there from requirement 1 at `ES-04`.
 - **Goal:** [[goals/emitted-speed]], condition 2, "**Building a product stops
   forcing an allocation.**"
 - **Handed down.** `X2`: a transparent product crosses a direct call in n words,
@@ -40,7 +40,7 @@ updated: 2026-11-07
 Measured 2026-11-07 against `HEAD` `f91daa76`, code read from `git archive HEAD`
 into this session's scratchpad. Probes ran on `bin/chirality-bin` from `HEAD`,
 sha256 prefix `de80e2bae70342274f25b6ec` (the binary `X3`'s audit measured), one
-compile at a time, `/proc/loadavg` 0.72 with a build running beside it.
+compile at a time, `/proc/loadavg` 0.72 with a build running beside it. The audit re-ran `w1` at `HEAD` `3158545f` on the same binary: the same three figures.
 
 - **Bank:** none holds this concept. [[banks/erasure]] holds representation-shape
   erasure for closures as shard E (`docs/banks/erasure.md:82`) and the uniform
@@ -60,8 +60,8 @@ compile at a time, `/proc/loadavg` 0.72 with a build running beside it.
 | `is-enum`: a type found with every constructor nullary is an immediate tag; any fielded constructor boxes the whole type | `erase.chiral:74-75` | IMPLEMENTED | the `i-con` arm and `boxed-of` |
 | the `i-con` arm: `n-con` for an enum, `n-cona` with every field otherwise | `erase.chiral:198-202` | IMPLEMENTED | every constructor the lowering emits |
 | `boxed-of`: a `case` is boxed iff its first branch's type is no enum | `erase.chiral:79-83`, used at `:248` | IMPLEMENTED | every `tt-case` |
-| the only other reader of `is-enum` in `lib/`, `prog/` or `tools/` is a comment | `lib/lowering/tal/ir.chiral:7` | grep, 2026-11-07 | nothing |
-| the cell: `x-galo` sizes it `8 * (1 + fields)` | `lib/lowering/x64/mach.chiral:515` | IMPLEMENTED | `ti-cona` |
+| `is-enum` has two callers, `boxed-of` and the `i-con` arm; the rule's one other statement in `lib/`, `prog/` or `tools/` is a comment, naming no predicate | `erase.chiral:83`, `:200`; `lib/lowering/tal/ir.chiral:5-7` | grep, 2026-11-07 | nothing |
+| the cell: `x-galo` sizes it `8 * (1 + fields)` | `lib/lowering/x64/mach.chiral:515-517` | IMPLEMENTED | `ti-cona` |
 | a boxed `case` loads the tag and compares before it binds the fields, one constructor or many | `lib/lowering/mach/emit-core.chiral:487-516`, the `mach-lsb` load at `:514` | IMPLEMENTED | every boxed `ti-tcase` |
 | `i-con` takes registers already computed, so a constructor never wraps an unevaluated argument; the language is strict (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:207`) | `lib/lowering/tal/ssa.chiral:30` | IMPLEMENTED | lowering |
 | a data type lowers with every field, its quantity read and dropped | `field-tys->n`, `lib/lowering/compile-front.chiral:374-380`, the `(field q fn fty)` arm at `:377` | IMPLEMENTED | `datas->n` |
@@ -221,12 +221,12 @@ half of the row is subsumed by `X3` under `X2`'s sentence.
   - **transparent**: exactly one constructor with exactly one lowered field. An
     `i-con` erases to no instruction, its `dst` renamed to its one source; a
     `tt-case` on it erases to its branch, the branch's one field register renamed
-    to the scrutinee. No tag, no cell, no load.
+    to the scrutinee. No tag, no cell, no load. A default beside that branch is dead and drops; a case with a default alone binds nothing and erases as today.
   - **cell**: everything else, as today.
   The renaming is per function, computed before the function erases, with chains
   resolved (a `W` over a `W2` over `I64`), in the manner of the `rmap-*` renamer
   (`optimize.chiral:196-217`). Typed TAL is untouched: the register keeps its
-  `tt-data` type above the seam, `tal-ty=?` is never asked anything new, and
+  `tt-data` type above the seam, `tal-ty=?` is never asked anything new (it compares `tt-data` by name, `lib/lowering/tal/check.chiral:74-75`), and
   `fold`, the checker and the interpreter see what they see today.
 - **Why it is sound here.** The language is strict, so the newtype/data
   difference GHC draws does not exist (prior art). Every type erases to one word,
@@ -244,9 +244,9 @@ half of the row is subsumed by `X3` under `X2`'s sentence.
   "one field or more" (`emitted-speed-X3.md:233-234`); once this lands a
   transparent type is no product to `X3`, one condition in whichever of the two
   builds second.
-- **Forbids.** Any hand routine reading a one-field type as a cell, of which there
-  is one. A layout a hand routine could rely on for such a type, which none does
-  after the change.
+- **Forbids.** Any hand routine or lowered extern that reads or builds a one-field type as a cell. One reads, `nb-bover-t`;
+  the one extern result among the fifteen, `secret-reveal`'s `RevealR`, is lowered by no row (no line under `lib/lowering/` names it).
+  A row that lowers one later meets the field word, and the SPEC owes the check that says so at the seam.
 
 ### Shape C: every single-constructor type transparent, as MLton's `simplifyTypes`
 
@@ -302,22 +302,22 @@ half of the row is subsumed by `X3` under `X2`'s sentence.
 | 2 | Whether a one-constructor type with one field is a cell | RESOLVED: no, it is its field's word everywhere | §4 Shape B; strictness (`OPT-CANDIDATES-2026-09.md:207`), shard F (`docs/banks/erasure.md:83`); GHC and OCaml as read (owed pins, 7) |
 | 3 | What `is-enum` becomes | RESOLVED: a four-class classifier reading the constructor list itself, the empty list its own class | `erase.chiral:70`; `E82` SPEC `:124`, `:288`; `E259` SPEC `:58` |
 | 4 | How the erased form says "this register is that one" | RESOLVED: renaming at erasure, no instruction. The tree has no move in `TInstr` (`ir.chiral:19-34`); a call into `nb-id`, as `str->bytes` erases (`erase.chiral:119`), would put a call at every construction and every `case`, the per-value cost the rule exists to remove | `rmap-*` at `optimize.chiral:196-217` is the precedent; the walk's seat inside `erase-fn` (`erase.chiral:276`) is the SPEC's |
-| 5 | A quantity-0 field taking a word in the cell | RESOLVED: out of this row | `w2` measures 24 B for one runtime field; the census finds no such field in the tree, so a rule has no consumer. Shard A's gap at data fields, for the owed bank to carry |
+| 5 | A quantity-0 field taking a word in the cell | RESOLVED: out of this row | `w2` measures 24 B for one runtime field; the census finds no such field in the tree, so a rule has no consumer. Shard A's gap at data fields, for the owed bank to carry. Lean 4 counts run-time relevant fields (row 7) and would class `w2`'s `V` transparent; with no such declaration the two counts agree on every type in the tree |
 | 6 | The tagless cell, Shape D | RESOLVED: refused for this arc | it moves no allocation figure (§4 Shape D) |
-| 7 | Pins for GHC's newtype, OCaml's `[@@unboxed]` and MLton's `simplifyTypes` | owed research, a `research` run | read 2026-11-07 with sha256 prefixes in §2, not pinned; this run writes only its artifact |
-| 8 | Which of `X1` and `X3` builds first, and the one condition between them | DEFERRED to the SPEC of whichever builds second | §4 Shape B costs; both wait on `E259` and `E82`, which edit `erase.chiral` (`emitted-speed-X2.md:403-416`) |
+| 7 | Pins for GHC's newtype, OCaml's `[@@unboxed]`, MLton's `simplifyTypes` and Lean 4's trivial wrapper | owed research, a `research` run | the first three read 2026-11-07 with sha256 prefixes in §2. Lean 4's language reference, Inductive Types §4.4.4.3 "Trivial Wrappers" (fetched by the audit 2026-11-07, sha256 prefix `4861e227eb559edf`), reads a type with "exactly one constructor and that constructor has exactly one run-time relevant parameter" as "represented identically to their constructor's parameter", in a strict language, and conditions it on the type's definition being visible where it is used; this tree compiles each program's closure whole, and the hand routine is the one place a use cannot see it (§4 Shape B forbids). None is pinned; this run writes only its artifact |
+| 8 | Which of `X1` and `X3` builds first, and the one condition between them | RESOLVED: either order, both after `E259` and `E82`, which edit `erase.chiral`. The condition is `X3`'s candidate predicate, "one field or more" (`emitted-speed-X3.md:233-234`), which reads two fields or more once this lands; the second to build carries that edit. No byte goes wrong between the two: `X3` on a transparent type builds a worker whose `i-con` and `tt-case` this rule erases to renames (`emitted-speed-X3.md:259-262`), so the cost is a wrapper and one call at the closure seam | `emitted-speed-X2.md:403-416`; §4 Shape B costs |
 | 9 | The self-compile figure | DEFERRED to this element's gate | not measured here; a light run builds no compiler |
 
 No NEEDS-AUTHOR. Every row derives from a settled design, a measurement, or a
 row that exists.
 
-⚑ **The roster cell reads requirement 1, and the rescoped row moves none of its
-figures.** The rule serves goal condition 2 directly, and the arc's requirements
-carry no observable for a product outside the round subject. Every row must
-name a requirement (`docs/arcs/emitted-speed-arc.md:343-346`). That is a trigger
-for a revisit of the arc: a requirement whose observable is `w1`'s `listW`
-equal to `listI64` and its `closure` at 0 B, or the row's requirement cell
-amended. This run does not write it.
+⚑ **The rescoped row moves none of requirement 1's figures.** The rule serves
+goal condition 2 directly, and requirement 1 counts the round subject alone.
+The arc's revisit acted on this (`records/emitted-speed-arc.md` `ES-04`): it
+opened requirement 8, whose first half is `w1`'s `listW` equal to `listI64` and
+its `closure` at 0 B, and moved this row to it from requirement 1
+(`docs/arcs/emitted-speed-arc.md:321`, `:343-346`). Every row names a
+requirement, and this one names 8.
 
 ⚑ **`F24` reads as two things.** "with no tag and no cell"
 (`OPT-CANDIDATES-2026-09.md:476`) is Shape B for one field and Shape C for
@@ -332,9 +332,9 @@ more. This design takes the first and records the second as `X3`'s.
   (`docs/arcs/emitted-speed-arc.md:16-20`), so the mint takes the next number
   free tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The transparent one-field type: a single-constructor type with one field is its field's word.** Erasure classifies each data type by its constructor list as carrier (no constructor), enum (all nullary, at least one), transparent (one constructor, one lowered field) or cell; a transparent i-con erases to no instruction with its dst renamed to its source, and a case on one to its branch with the field register renamed to the scrutinee, so the value carries no tag and no cell at a direct call, a closure, a type variable or another value's field. Typed TAL is unchanged. A single-constructor type with two fields or more stays a cell type, which X3 removes per value | law | GHC newtype, Haskell 2010 report ch. 4; OCaml [@@unboxed], manual attributes.etex:271-280; MLton simplifyTypes Transparent constructors (simplify-types.fun:29, :353-356); all three owed pins | published-pattern | goal condition 2 of emitted-speed, "Building a product stops forcing an allocation": a one-field cell is 16 B a value and survives X3 at a type variable and a closure, measured 2026-11-07 (a List of a one-field type at 40,008 B against 24,008 B over I64 for 1,000 elements; 16,000 B through $apply); 15 one-field types in the tree, 7 in the compiler's closure; candidate F24 (docs/benchmarks/OPT-CANDIDATES-2026-09.md:476); designed by emitted-speed/X1 | SH |`
+  `| E<NN> | **The transparent one-field type: a single-constructor type with one field is its field's word.** Erasure classifies each data type by its constructor list as carrier (no constructor), enum (all nullary, at least one), transparent (one constructor, one lowered field) or cell; a transparent i-con erases to no instruction with its dst renamed to its source, and a case on one to its branch with the field register renamed to the scrutinee, so the value carries no tag and no cell at a direct call, a closure, a type variable or another value's field. Typed TAL is unchanged. A single-constructor type with two fields or more stays a cell type, which X3 removes per value | law | GHC newtype, Haskell 2010 report ch. 4; OCaml [@@unboxed], manual attributes.etex:271-280; MLton simplifyTypes Transparent constructors (simplify-types.fun:29, :353-356); Lean 4 trivial wrappers, language reference Inductive Types 4.4.4.3; all four owed pins | published-pattern | goal condition 2 of emitted-speed, "Building a product stops forcing an allocation": a one-field cell is 16 B a value and survives X3 at a type variable and a closure, measured 2026-11-07 (a List of a one-field type at 40,008 B against 24,008 B over I64 for 1,000 elements; 16,000 B through $apply); 15 one-field types in the tree, 7 in the compiler's closure; candidate F24 (docs/benchmarks/OPT-CANDIDATES-2026-09.md:476); designed by emitted-speed/X1 | SH |`
 - **Ledger row:**
-  `| E<NN> | lowering | design | The transparent one-field type: a four-class representation classifier in place of is-enum reading the constructor list itself, the empty list a carrier, transparent i-con and tt-case erased by a per-function register renaming, nb-bover-t's two unwraps removed. Check: a native gate, its judge built by the promoted binary through judge_build (records/author-calls.md:545-546), with rows: a List of a one-field type allocating what the same List over its field type allocates; a one-field value through $apply at 0 B; a chain of two transparent types at 0 B; a one-field type over a quantity-1 handle round-tripped with the handle used once; a recursive one-field type running; a program whose $clo sum has one constructor of one capture running; a two-field single-constructor type and a sum with one fielded constructor each still allocating their cell; bover's output bytes unchanged with Phase 33 green; every suite subject's output unchanged; mutants for the transparent class widened to two fields, the renaming dropped at a case, and the empty list classed transparent or enum where a probe can see it, each convicted, and nb-bover-t left unwrapping convicted by Phase 33; the self-compile's heap-allocated before and after recorded; BUILD RULE to C2 == C3, since seven of the fifteen types sit in the compiler's closure (docs/definitions/working-discipline.md:35-41) | SH |`
+  `| E<NN> | lowering | design | The transparent one-field type: a four-class representation classifier in place of is-enum reading the constructor list itself, the empty list a carrier, transparent i-con and tt-case erased by a per-function register renaming, nb-bover-t's two unwraps removed. Check: a native gate, its judge built by the promoted binary through judge_build (records/author-calls.md:545-546), with rows: a List of a one-field type allocating what the same List over its field type allocates; a one-field value through $apply at 0 B; a chain of two transparent types at 0 B; a one-field type over a quantity-1 handle round-tripped with the handle used once; a recursive one-field type running; a case on a one-field type with a wildcard arm running; a program whose $clo sum has one constructor of one capture running; a two-field single-constructor type and a sum with one fielded constructor each still allocating their cell; bover's output bytes unchanged with Phase 33 green; every suite subject's output unchanged; mutants for the transparent class widened to two fields, the renaming dropped at a case, and the empty list classed transparent or enum where a probe can see it, each convicted, and nb-bover-t left unwrapping convicted by Phase 33; the self-compile's heap-allocated before and after recorded; BUILD RULE to C2 == C3, since seven of the fifteen types sit in the compiler's closure (docs/definitions/working-discipline.md:35-41) | SH |`
 - **Size:** three `lib/` files and a gate. `lib/lowering/tal/erase.chiral` about
   90 lines: the classifier about 15 in place of `all-nullary` and `is-enum`
   (`:69-75`), the `i-con` and `tt-case` arms about 15 (`:198-202`, `:244-248`),
