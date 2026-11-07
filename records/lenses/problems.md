@@ -1972,20 +1972,6 @@
 - owner:    `checker-core/CK10`, the refinement decision procedure; `CK34` carries it as unrostered in its §6 and does not fix it
 - from:     none
 
-### PRB-141 `str->i64` wraps past the `I64` range and answers `0` for a non-digit, with no refusal on either path
-
-- state:    OPEN
-- author:   unreviewed
-- note:     none
-- level:    source
-- about:    lib/prelude/prelude.chiral:139-162
-- claim:    none in the tree names `str->i64` total over its domain; the claim this row records is the absent one, that a parser at the prelude's floor either answers the number written or refuses
-- measured: 2026-11-07 by reading, from the design run of `substrate-floor/SU19` (`docs/arcs/parts/substrate-floor-SU19.md` §5 question 6). `s2i-fold` accumulates `(+ (* acc 10) (- c 48))` with no bound, so a twenty-digit input wraps silently; a byte outside `48..57` returns `0` for the whole string (`:147-148`), the same answer as the input `"0"`; `"-"` alone and `""` return `0` (`:155-160`). No caller can tell a parse failure from a zero. `lib/protocol/json.chiral:355` and `lib/evidence/dispatch-table.chiral:129,153` consume it
-- evidence: lib/prelude/prelude.chiral:139-162; docs/arcs/parts/substrate-floor-SU19.md §5 question 6
-- checked:  2026-11-07
-- owner:    none; a parser's class, `docs/banks/attack-position.md:100-103` Shard 4, unswept. `SU19` names it outside its row; a `Maybe I64` or refined result is `checker-core`'s or `substrate-floor`'s to roster
-- from:     none
-
 ### PRB-141 lowering reads a variable index past its def's frame and runs on, where it should refuse
 
 - state:    OPEN
@@ -2023,4 +2009,18 @@
 - evidence: `lib/typing/totality-check.chiral:153-156`; `docs/arcs/parts/emitted-speed-X12.md` §7
 - checked:  2026-11-07
 - owner:    `checker-core/CK22`, the enforce-by-default flip; `enforcement/N32` reads the verdict only after it
+- from:     none
+
+### PRB-144 `str->i64` wraps past the `I64` range and answers `0` for a non-digit, with no refusal on either path
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    lib/prelude/prelude.chiral:139-162
+- claim:    none in the tree names `str->i64` total over its domain; the claim this row records is the absent one, that a parser at the prelude's floor either answers the number written or refuses
+- measured: 2026-11-07 by reading, from the design run of `substrate-floor/SU19` (`docs/arcs/parts/substrate-floor-SU19.md` §5 question 6). `s2i-fold` accumulates `(+ (* acc 10) (- c 48))` with no bound, so a twenty-digit input wraps silently; a byte outside `48..57` returns `0` for the whole string (`:147-148`), the same answer as the input `"0"`; `"-"` alone and `""` return `0` (`:155-160`). No caller can tell a parse failure from a zero. `lib/protocol/json.chiral:355` and `lib/evidence/dispatch-table.chiral:129,153` consume it
+- evidence: lib/prelude/prelude.chiral:139-162; docs/arcs/parts/substrate-floor-SU19.md §5 question 6
+- checked:  2026-11-07
+- owner:    none; a parser's class, `docs/banks/attack-position.md:103-107` Shard 4, unswept. `SU19` names it outside its row; a `Maybe I64` or refined result is `checker-core`'s or `substrate-floor`'s to roster
 - from:     none
