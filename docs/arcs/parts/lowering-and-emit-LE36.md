@@ -144,7 +144,10 @@ either an uppercase letter or another underscore are always reserved for any
 use" (`CN1570:10049-10050`), with a program that defines one given undefined
 behaviour (`CN1570:10064-10066`). Both are pinned under FD-40. Undefined is what
 the tree does today at P1, P9, G2, G4 and H1. The assembler's and linker's
-refusal of a symbol defined twice (GNU `as` and `ld`) is unpinned. The class
+refusal of a symbol defined twice is pinned at FD-163 (`records/findings.md:5315`,
+2026-11-07): GNU `as` and `llvm-mc` refuse at assembly, `ld` and `lld` at link, and
+`ld` silently replaces a program's `_edata`, `__bss_start` and `_end`, the shape of
+PRB-131 at the linker. The class
 is in the pinned CWE research view, "Use of Multiple Resources with Duplicate
 Identifier", CWE 694 (`CVCWECSV:592`, pinned under FD-81): "the product could
 operate on the wrong resource", which is P1's mechanism. This row
@@ -375,8 +378,7 @@ placed. The call holds.
   the same way; a grep of every `ti-fn "…"` under `lib/lowering/` finds none
   today. The SPEC states that limit or classifies the colliding definition.
 - **R2.** The toolchain prior art, GNU `as` and `ld` refusing a symbol defined
-  twice, stays unpinned and owed to a `research` run, as *Needed and unrostered*
-  states.
+  twice, was unpinned at audit time; FD-163 pins it (2026-11-07).
 - **R3.** §2's "at HEAD `73139603`" was not checked against history. The
   spans were re-opened in the working tree instead, and each holds.
 - **R4.** The four repoints, the row's `:361` to `:391` and `:369` to `:399`,

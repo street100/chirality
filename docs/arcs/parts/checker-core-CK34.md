@@ -141,9 +141,11 @@ whose body is `5` "causes a compilation error" (`LHI2410:85`), the analogue of
 the `def bad` probe above, where a body is checked against the empty type. Ada
 accepts a null range as a slice bound and skips the bounds check for it
 (`ADARMSLICE:79-81`, pinned under FD-40), an empty range kept legal at the value
-level. Three sources are unpinned and owed to a `research` run: Liquid Haskell's
-idiom of a `{v | false}` parameter as the type of unreachable code, Ada's null
-range in a scalar subtype declaration (RM 3.5), and F*'s refinement by `False`.
+level. Three sources are pinned at FD-164 (`records/findings.md:5338`, 2026-11-07):
+Liquid Haskell accepts a `{v | false}` parameter as the type of unreachable code,
+Ada accepts a null range in a scalar subtype (RM 3.5, GNAT warning the site), and
+F* accepts a refinement by `False`; none refuses at the site, so Shape A has no
+counterpart and its warrant is the tree's own claim.
 The queries run were a grep over `.planning/sources/*.txt` for `null range`,
 `| false}` and `{v:.*false`, which matched `ADARMSLICE`, `LHI2410` and one
 unrelated transcript.
@@ -263,7 +265,7 @@ No question needs the author.
 |---|---|---|
 | the hole at a floor or ceiling: `[0,1]` minus `0` does not entail `(> 0)` | §2's last probe; `lib/typing/refine.chiral:35-37` reads floors before holes, against "complete" at `:3` and `docs/definitions/status-ledger.md:224` | filed 2026-11-07 as PRB-140 in `records/lenses/problems.md`, owner `checker-core/CK10` |
 | the extern's refined result, including the empty one an instantiation collapses to | question 5; the `(p (e 5))` probe | E-F8, which `docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md:322-326` records as no element's |
-| pinned sources for Liquid Haskell's `{v \| false}` parameter, Ada's scalar null-range subtype and F*'s refinement by `False` | §2's prior art names them unpinned | a `research` run, an `FD` row |
+| pinned sources for Liquid Haskell, Ada and F* on the uninhabitable refinement | §2 | FD-164, 2026-11-07 |
 | PRB-133's evidence path, if the build renames the fixture under question 7 | `records/lenses/problems.md:1870-1871` cite the current path | the PRB row's close, in the build |
 
 ## 7. Design audit, 2026-11-07
@@ -348,5 +350,5 @@ designs no primitive in a position [[banks/attack-position]] lists.
   reference read `none` beside §2's prior art; it names LHI2410 under FD-152.
 
 **Residue for the session, none blocking.**
-- **R1.** The three unpinned sources §2 names are still owed to a `research` run.
+- **R1.** The three sources §2 names were unpinned at audit time; FD-164 pins them (2026-11-07).
 - **R2.** The census difference of one form and one file is untraced.

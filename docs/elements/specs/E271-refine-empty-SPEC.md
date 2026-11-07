@@ -83,9 +83,9 @@ an explicit `False` against a constant's body refused at compile time (`LHI2410:
 row 21, `records/findings.md:5073`). Ada keeps a null range legal as a slice bound
 (`ADARMSLICE:79-81`, FD-40). The gate-home fork is internal: its precedent is `E260`'s move
 of a punch fixture into Phase 12 by rename beside a phase of its own
-(`docs/elements/specs/E260-closure-linear-SPEC.md:350-355`). Three sources stay unpinned and
-owed to a `research` run: Liquid Haskell's `{v | false}` parameter for unreachable code,
-Ada's null-range scalar subtype (RM 3.5), and F*'s refinement by `False`.
+(`docs/elements/specs/E260-closure-linear-SPEC.md:350-355`). FD-164 (`records/findings.md:5338`)
+pins the three: Liquid Haskell, Ada (RM 3.5, GNAT warning the site) and F* each accept
+the uninhabitable refinement as a vacuous type; none refuses where it is written.
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -274,7 +274,6 @@ mutant whose red set is empty fails the phase.
   - The extern's refined result, including the empty type an instantiation collapses to:
     E-F8, no element's (`docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md:322-326`),
     the neighbour PRB-132 names.
-  - The three unpinned prior-art sources (§2): a `research` run, an `FD` row.
 - **Follow-on:** `checker-core/CK19` reads the new arm into requirement 1's denominator;
   `checker-core/CK26`'s per-arm rule mutant is M1 for this arm; `checker-core/CK27`
   (`designed`) is the other refinement-formation row; `E270` (specced) and `E262` (audited)

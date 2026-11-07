@@ -99,8 +99,9 @@ undefined (`CN1570:10064-10066`), all pinned under FD-40. That undefined behavio
 today's P1, P9, G2, G4 and H1. CWE 694, "Use of Multiple Resources with Duplicate
 Identifier" (`CVCWECSV:592`, FD-81), names P1's mechanism. A grep of `records/findings.md`
 for "multiple definition", "already defined" and "duplicate symbol" matches nothing. The
-assembler's and linker's refusal of a symbol defined twice (GNU `as`, `ld`) stays unpinned
-and is owed to a `research` run (audit residue R2).
+assembler's and linker's refusal of a symbol defined twice is pinned since at FD-163
+(`records/findings.md:5315`): `as` and `llvm-mc` refuse at assembly, `ld` and `lld` at
+link, and `ld` silently replaces a program's `_edata`, `__bss_start` and `_end`.
 
 ## 3. Change plan (ordered, commit-sized)
 
