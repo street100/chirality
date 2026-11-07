@@ -225,3 +225,5 @@ cited by no arc, design or register row before this run; FD-90 alone read it. **
 builds. Owed outside this run's surface: `records/author-calls.md:749` is the author's to mark
 answered; `substrate-floor/SU15` (`docs/arcs/substrate-floor-arc.md:200`) still names *"a
 collector outside the TCB"*, which CI21 refuses.
+
+**Reclamation's ruling, recorded.** The author ruled on 2026-10-03, queue row CI21 (`.planning/DISPATCH-QUEUE.md:629`): *"dynamimc through careful static is the most faithful description of what we'd do. So basically a but fancy"*. Canonical reclamation is fully static, with no runtime collector and no reference counts: linear values freed or reused in place at their last use (`M3`, `E83`), phase-scoped values in regions freed whole (`M2`, `M9`), freed bytes zeroed (`M2`, `M3`). `E83`'s free compares a cell's address with the current scope mark at run time to pick the list a cell joins, never to decide whether it is live, on `E82`'s precedent; the author keeps a veto on it and on zeroing every freed cell regardless of label (`docs/arcs/parts/memory-discipline-M3.md` §9, §10).

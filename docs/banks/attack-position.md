@@ -115,7 +115,7 @@ The position `memory-discipline/M3` (`E83`) takes under CI21 (`.planning/DISPATC
 |---|---|---|---|
 | a reference used after its release | 416 (`:360`), 825 (`:661`), 672 (`:573`) | | type, once the linear holes close: three probes reuse one linear cell today (`memory-discipline/M3` §9, q1 `CK35`, q2e and q2f `E260`), each a double free under any free, so the build waits on them; a region's value cells are reset by `E82`'s scope, with a mark compare deciding which list a freed cell joins |
 | a second release, including one interrupted partway | 415 (`:359`), 1341 (`:921`) | Rust `Vec::from_iter`, FD-167 §1 | type for the second release; construction for the interrupted one: the free is total, never traps or unwinds mid-release |
-| a release of what the allocator did not hand out, not at a cell's start, or by the wrong routine | 763 (`:616`), 761 (`:614`), 590 (`:505`), 762 (`:615`) | | construction: the free runs only at a boxed case over a linear type, never on a nullary arm's cell, and each carrier has one release routine (`M3` §9) |
+| a release of what the allocator did not hand out, not at a cell's start, or by the wrong routine | 763 (`:616`), 761 (`:614`), 590 (`:505`), 762 (`:615`) | | construction: the free runs only at a boxed case over a linear type, never on a nullary arm's cell, which is never reused either, a default arm over mixed field counts freeing nothing, and each carrier has one release routine (`M3` §9, §10) |
 | allocator metadata overwritten through a write past a cell | 122 (`:105`) | | bounds: the free lists are intrusive (`M3` §9 Shape A), so a link sits in a freed cell, and an overrun of an adjacent cell could rewrite it; held once `E277`, `E278` and `E279` close the refinement overruns (PRB-147, PRB-148, PRB-149) |
 | bytes left in a reused cell, or the clear removed | 226 (`:196`), 244 (`:213`), 14 (`:10`) | Heartbleed read reused heap (FD-159) | type and gate: every freed word but the link is zeroed at its free, since the lowering has no secrecy label to read (`M3` §9), the clear a store the optimizer may not drop, with a mutant |
 | a reused cell read before it is written | 908 (`:681`) | | as the row above: the zero contract (`E255`) extended to reuse |
@@ -126,7 +126,7 @@ The position `memory-discipline/M3` (`E83`) takes under CI21 (`.planning/DISPATC
 | the allocator re-entered from inside itself | 1265 (`:853`) | | construction: no callback runs inside an allocation or a free |
 | a free list shared between threads | 366 (`:321`) | | limit: one free list per region, a region owned by one thread; sharing is the concurrency arc's |
 | a count kept wrong | 911 (`:684`) | | construction: no reference counts (CI21) |
-| a freed cell crossing a region mark | none pinned | | construction: a cell below the current mark is left to its region, `E82`'s enter and exit save and restore the list heads, and `E82`'s copy allocates by bump only (`M3` §9) |
+| a freed cell crossing a region mark | none pinned | | construction: a cell below the current mark is left to its region, `E82`'s enter and exit save and restore the list heads, `E82`'s enter empties the heads it saves, and `E82`'s copy neither frees nor pops (`M3` §9, §10) |
 
 ### Shard 6: the index into a table · **unswept**
 

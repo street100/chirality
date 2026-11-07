@@ -2236,3 +2236,16 @@
 - checked:  2026-11-07
 - owner:    `checker-core/CK14` (`E7`)
 - from:     none
+
+### PRB-157 a closed constant of a linear type is rebuilt at every read, so a linear value is used twice, and building it once would free it twice
+
+- state:    OPEN
+- author:   unreviewed
+- level:    lowering
+- about:    closed constants; `lowering-and-emit/LE29`
+- claim:    A linear value is used once.
+- measured: **2026-11-07**, found by `memory-discipline/M3`'s DESIGN audit (§10, q5): `(def k Sp (sp 21))` read twice checks and runs, exit 42. It is safe today only because each reference rebuilds the cell. `LE29` wants a closed constant built once, which under `E83` would be a double free and a free of a data-section literal; `LE29`'s cell says a closed constant has no linear component, which is false.
+- evidence: `docs/arcs/parts/memory-discipline-M3.md` §10, q5
+- checked:  2026-11-07
+- owner:    `checker-core/CK35`, the linear-use routes q1 belongs to; `LE29` builds no linear constant once
+- from:     none
