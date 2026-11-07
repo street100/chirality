@@ -1,0 +1,8 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(import "runtime/poll")
+(data Susp () (susp-read (1 k (=> Cond Step))))
+(data Step () (s-done (n I64)))
+(def mk (=> (1 b Sock) Susp) (lam (b) (susp-read (lam (c) (case (sock-close b) (unit (s-done 42)))))))
+(def compile-main (=> I64 I64) (lam (n) (case (socketpair unit) ((sp-err m) 1)
+  ((sp-ok a b) (case (sock-close a) (unit (case (mk b) ((susp-read k) (case (k (c-in)) ((s-done r) r))))))))))

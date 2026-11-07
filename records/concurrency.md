@@ -30,7 +30,7 @@ tracked `bin/chirality-bin` at `9bb5f96c` (E39 step 2 promoted), `chirality run
 
 - state:    MEASURED
 - claim:    `records/lenses/problems.md` PRB-101: "a closure returned across a def boundary drops its captured linear value to ω", owner `checker-core/CK20`. `docs/decisions/decision-effect-facets.md:57-64`: a continuation capturing a linear port is one-shot at q=1 by usage accounting
-- measured: five probes. `cn-cap-let1` binds `(the (=> I64 Unit) (lam (m) (sock-close a)))` with `(let (1 k …))` and applies it once: runs, 42. `cn-cap-field1` stores the same closure in a `(1 k …)` data field, cases it out, applies once: runs, 42. `cn-cap-def-let1` has `mk : (=> (1 s Sock) (=> I64 Unit))` return `(lam (n) (sock-close s))`, bound `(let (1 k (mk a)))`, applied once: runs, 42. `cn-cap-twice`, PRB-101's own shape, `(twice (mk a))` with `twice` taking the closure at ω and applying it twice: refused, `field binder usage mismatch`, because `a` is a field binder of `sp-ok` and the ω parameter scales its usage. `cn-cap-def-letw`, the same closure bound at an ω let and applied once: refused the same way. So the grade holds whenever the captured handle is a binder in scope. PRB-101's measurement captured `(backend-open "…")`, a call result never bound, which no binder accounts for; that is the residue CK20 owns
+- measured: five probes. `cn-cap-let1` binds `(the (=> I64 Unit) (lam (m) (sock-close a)))` with `(let (1 k …))` and applies it once: runs, 42. `cn-cap-field1` stores the same closure in a `(1 k …)` data field, cases it out, applies once: runs, 42. `cn-cap-def-let1` has `mk : (=> (1 s Sock) (=> I64 Unit))` return `(lam (n) (sock-close s))`, bound `(let (1 k (mk a)))`, applied once: runs, 42. `cn-cap-twice`, PRB-101's own shape, `(twice (mk a))` with `twice` taking the closure at ω and applying it twice: refused, `field binder usage mismatch`, because `a` is a field binder of `sp-ok` and the ω parameter scales its usage. `cn-cap-def-letw`, the same closure bound at an ω let and applied once: refused the same way. So the grade holds whenever the captured handle is a binder in scope. PRB-101's measurement captured `(backend-open "…")`, a call result never bound, which no binder accounts for; that is the residue CK20 owns **2026-11-06, later: the narrowing is falsified.** `tools/test/samples/punch/reject_unbound_linear_drop_at_omega.prog`, `reject_unbound_linear_used_twice.prog` and `reject_partial_app_bound_omega.prog` each check OK at exit 0 at `3c373a40`, and they escape with no returned closure: the first two build none and the third is a partial application bound at an ω let. The shape is any never-bound call result at an ω seat, including a type variable instantiated at a linear type. `records/lenses/problems.md` PRB-101 carries the three programs.
 - evidence: tools/test/samples/_wip/cn-cap-let1.prog, cn-cap-field1.prog, cn-cap-def-let1.prog, cn-cap-twice.prog, cn-cap-def-letw.prog; lib/typing/kernel.chiral:1023-1037 (`infer-app2`, `uscale q au`); records/lenses/problems.md PRB-101; records/checker-core.md CK-05
 - checked:  2026-11-06
 - element:  `checker-core/CK20` keeps the unnamed-result case; nothing else opens
@@ -52,3 +52,21 @@ tracked `bin/chirality-bin` at `9bb5f96c` (E39 step 2 promoted), `chirality run
 - evidence: lib/lowering/tal/crossing-wraps.chiral:14-57; lib/lowering/tal/erase.chiral:100-125; lib/lowering/tal/sys.chiral:1286-1297; lib/ports/clock.port:17-32; lib/lowering/compile-front.chiral:40-45; tools/test/run-tests.sh:163-173
 - checked:  2026-11-06
 - element:  none. `records/author-calls.md:754` and `:755` decide the clock's provenance and the projection
+
+### CN-05 a lambda stored in a field lowers only when ascribed
+
+- state:    MEASURED
+- claim:    `docs/elements/specs/E256-closure-dispatch-one-closure-sum-SPEC.md` §2: every lambda site is in one closure sum, admission read from the lowering
+- measured: `cn-field-lam-bare.prog` stores `(lam (c) …)` bare in a `(1 k (=> Cond Step))` field, type-checks, and refuses at the application with `higher-order application`. `cn-field-lam-the.prog`, the same with `(the (=> Cond Step) (lam …))`, runs to 42. `cn-sched.prog` and `cn-seam.prog` ascribe every stored lambda for this reason. `records/lenses/problems.md` PRB-137
+- evidence: tools/test/samples/_wip/cn-field-lam-bare.prog; tools/test/samples/_wip/cn-field-lam-the.prog; lib/lowering/upper/closconv.chiral:993-1000; lib/lowering/upper/lower.chiral:283
+- checked:  2026-11-06
+- element:  none. PRB-137, beside `enforcement/N64` to `N66`
+
+### CN-06 a continuation cannot create the next continuation inline
+
+- state:    MEASURED
+- claim:    the seam of `.planning/ASYNC-PLAN.md` L1: a `Susp` holds one linear continuation `(=> Woke Step)` and `Step` may carry the next `Susp`
+- measured: `cn-seam.prog` runs to 42 with the seam as four data types in one group (`Woke`, `Susp`, `Step`, `Done`, mutually recursive by adjacency in one file), a `reader` program written against it, and `discharge` as a conformer's inner step. Two shapes were needed. The continuation takes one argument, a `Woke` record carrying the readiness and the handle, since an arity-two `(=> Cond (1 s2 Sock) Step)` refused at its application (`cn-cap-twice`-style probes `v_a`, not kept). The next continuation is returned by a def, `after`, since a lambda literal inside the stored lambda stays upper: `cn-nested-lam-bare.prog` refuses, `cn-nested-lam-hoisted.prog` runs. PRB-138. A linear parameter in a stored arrow must be written `(1 x T)`; a bare `Sock` domain is refused at load, correctly
+- evidence: tools/test/samples/_wip/cn-seam.prog; tools/test/samples/_wip/cn-nested-lam-bare.prog; tools/test/samples/_wip/cn-nested-lam-hoisted.prog; lib/lowering/upper/closconv-driver.chiral:200-202; lib/module/loader.chiral:1406-1411
+- checked:  2026-11-06
+- element:  none. PRB-138; the `await` elaboration (L8) produces this nesting and so depends on it
