@@ -6,7 +6,7 @@ kind: law
 origin: new
 req: 1
 status: draft
-updated: 2026-11-06
+updated: 2026-11-07
 ---
 
 # memory-discipline/M2: alloc-region, a named scope reset at its boundary
@@ -69,7 +69,7 @@ a scratch compiler built from that source compiles each subject.
 | P1 | `prog/prose-lint.prog`, default scope, a reset around each `do-path` (`prog/prose-lint.prog:228`, `:238`) | unrun, 15,015 MB | **662,052 KiB, 678 MB, exit 0.** 26.9 to 37.7 s under a running gate. 1,635 rows and `TOTAL 24757`, `cmp` identical to 880 separate processes |
 | P2 | P1 with a further reset per check, around `count-pat` | | 561,572 KiB, rows identical |
 | P3 | what P1's peak is made of | | 16,588,136 B inherited (the path list) plus 655,323,696 B for the largest path |
-| P4 | `neuron-loop`'s `rmw`, 4,000,000 ticks, block returning `(Pool n)` | 224,000,000 B, 218,880 KiB | **0 B, about 8,000 KiB.** Same final pool sum, 458,752. Wall 0.52 to 0.70 s against 0.56 to 0.60 s |
+| P4 | `neuron-loop`'s `rmw`, 4,000,000 ticks, block returning `(Pool n)` | 224,000,000 B, 218,880 KiB | **0 B, about 8,000 KiB.** Same final pool sum, 458,752. Wall 0.52 to 0.70 s against 0.56 to 0.60 s (⚑ *ran on the raw pair. Under the fence the block is at `(Pool n)`, the copy arm, and the pool made before the mark is an older cell the window leaves, so the tick still keeps 0 B; the arm's extra calls per tick are unmeasured, §10.4, 2026-11-07*) |
 | P5 | self-compile, a scope around `compile-front` and one around `back-program`, surviving through the copy below | 446,944 KiB on the same source | **219,176 KiB, 224 MB.** Stage 2 `cmp`s equal to stage 3 and to the no-scope compiler's output; `paren-audit`'s ELF equal. Wall 1.18 s against 1.16 s. 16,384 B more compiler |
 
 P4 needs a remark. The subject at `tools/bench/neuron-loop.sh:54-64` threads `acc` through
@@ -107,7 +107,7 @@ the window and forward are unrun here. §7 runs them.
 | the result | | the type, §4 |
 | a register or frame of a caller | a caller is older and holds only what it held before the call | nothing to close, while cells are immutable |
 | an older cell | `x-alo-fields` writes a value cell once, at allocation (`lib/lowering/x64/mach.chiral:497`, `:524`). `bput-u8` returns a fresh cell (`lib/lowering/tal/bytes.chiral:610`). A grep of `(extern` for `put`, `bptr`, `cell`, `ptr`, `poke`, `peek` finds `put` and `be-peek` alone | absent today |
-| a pool | `pool-write` copies bytes into a `memfd` mapping (`lib/lowering/tal/sys.chiral`, `nb-pool-create`), outside the arena | no pointer crosses |
+| a pool | `pool-write` copies bytes into a `memfd` mapping (`lib/lowering/tal/sys.chiral`, `nb-pool-create`), outside the arena | no pointer crosses (⚑ *the bytes are outside and the handle is not: a `(Pool n)` points at a byte cell `[16 \| base \| size]` on the arena (`lib/lowering/tal/sys.chiral:1071-1072`, `:1123-1124`), so a pool made in a scope leaves by the copy arm, §10.1, 2026-11-07*) |
 | a top-level value | `(def pat Str (str-cat …))` allocates 16 B at each of two references, so a global holds no cell | absent, measured |
 | **`M8`'s boxed write** | `docs/arcs/parts/memory-discipline-M8.md:202`, question 8, is the first older-to-younger edge the tree would hold | §5 question 3 |
 
@@ -161,16 +161,16 @@ forward stood on no pin when this was written. FD-146 (`records/findings.md:4833
 
 ### Shape B: a block fenced by its result type, with a generated copy
 - **Form:** one known-key extern, `(scope A (lam (u) body))`, of type
-  `(=> (0 A (type 0)) (=> Unit A) A)`. Its type is fixed at load, and the raw names under it
+  `(=> (0 A (type 0)) (=> Unit A) A)` (⚑ *read `(=> (0 A (type 0)) (1 b (=> Unit A)) A)`: the block runs once, and at `ω` P4's own block, which consumes a linear pool, is refused at load, §10, 2026-11-07*). Its type is fixed at load, and the raw names under it
   are unwritable, so a redeclaration in `PRB-123`'s form is refused for these names alone, §7. ⚑ *Refused for every compiler-known name, `scope` one row of the type table `E82` rests on, §8.2. The raw names are `Mach` primitives with no extern route, §7's raw-name row, 2026-11-06.* A pass at
   `lib/lowering/compile-front.chiral:517` (⚑ *was `:494`*), before closure conversion where types remain,
   places a literal block's body between the marks and classifies `A` at its ground type:
 
   | `A` is | reset does | because |
   |---|---|---|
-  | `I64`, an enum with at least one constructor (`lib/lowering/tal/erase.chiral:73-75`; ⚑ *`all-nullary` answers true on an empty list at `:70`, so a constructorless data reads as an enum there, and here it is refused, §9*), `Pool`, `Fd` | zero the span, restore the cursor | a word. `Pool` is a mapping's base (P4) and `Fd` an integer |
-  | `Str`, `Bytes`, first-order data | the double copy below | one generated `def` per ground type, 31 for the compiler's two phases |
-  | an arrow at any depth, a type variable open at any depth, a data type whose recursion grows its own argument, a data type with no constructor, `E259`'s five carriers among them (⚑ *§9*), any other porttype, a universe, a block held in a variable, an unsaturated `scope`, and anything else | **refused at compile, named** | a closure's environment has no type here, a variable hides `PRB-124`'s case (⚑ *fixed by `E256`; an open variable stays refused because the generator needs a ground type, 2026-11-06*), a growing type has no finite set of `def`s (§7, question 22), and `Backend` is a `Str` at run time (`erase.chiral:121-122`). The classifier reads `A`'s normal form and its list is closed |
+  | `I64`, an enum with at least one constructor (`lib/lowering/tal/erase.chiral:73-75`; ⚑ *`all-nullary` answers true on an empty list at `:70`, so a constructorless data reads as an enum there, and here it is refused, §9*), `Pool`, `Fd` (⚑ *read: `I64`, a refinement read as its base, an enum with at least one constructor, and the six porttypes of `porttype-word?` (`lib/lowering/compile-front.chiral:49-56`), `Fd`, `Sock`, `LSock`, `Clock`, `Timer`, `Env`. `Pool` leaves for the copy row, §10, 2026-11-07*) | zero the span, restore the cursor | a word. `Pool` is a mapping's base (P4) and `Fd` an integer (⚑ *a `(Pool n)` is a 24 B byte cell on the arena holding the mapping's base and size, measured, §10.1; each of the six carries one machine word, an fd or a token, as the lowering already erases them to `nt-i64`*) |
+  | `Str`, `Bytes`, first-order data (⚑ *and the two porttypes whose carrier is a byte cell, `Pool` and `Backend`, §10. The four byte-cell carriers copy by one routine over the cell's own length. An index argument, a parameter whose kind is a value type, is erased, so it is no part of a ground type's key and a variable there is not open, §10.3, 2026-11-07*) | the double copy below | one generated `def` per ground type, 31 for the compiler's two phases |
+  | an arrow at any depth, a type variable open at any depth, a data type whose recursion grows its own argument, a data type with no constructor, `E259`'s five carriers among them (⚑ *§9*), any other porttype (⚑ *one with no carrier, `Pty` and `Secret` at `HEAD`, §10*), a universe, a block held in a variable, an unsaturated `scope`, and anything else | **refused at compile, named** | a closure's environment has no type here, a variable hides `PRB-124`'s case (⚑ *fixed by `E256`; an open variable stays refused because the generator needs a ground type, 2026-11-06*), a growing type has no finite set of `def`s (§7, question 22), and `Backend` is a `Str` at run time (`erase.chiral:121-122`) (⚑ *which is why it copies as one, §10*). The classifier reads `A`'s normal form and its list is closed |
 
   ```
   m := cursor; r := body; t := cursor
@@ -262,8 +262,8 @@ One NEEDS-AUTHOR, in §7. ⚑ *Dissolved by build and by derivation, §8.4, the 
 - **Catalog row, replacing `docs/elements/catalog.md:332`:**
   `| E82 | **`alloc-region`: a named scope reset at its boundary.** One known-key extern `scope`, its type fixed at load (⚑ *a row of `enforcement/N70`'s table, §8.2, §9*), whose literal block is placed between a cursor read and a reset by a pass before closure conversion. The result type decides what leaves: a word crosses alone, a first-order value crosses by a generated double copy with a window and a forward, and everything else is refused by name. `renter` and `rexit` go into both `Alloc` instances, and each reset zeroes its span, so every byte at or above the cursor reads zero. Peak inside a scope is inherited plus allocated plus survivors plus the copy's stack. `prog/prose-lint.prog` runs its default scope at 678 MB against 15,015 MB allocated, and self-compile at 224 MB against 450 MB, measured before `E256`'s rounds (⚑ *the unscoped compile reads 489 MB at `ee5f9269`, §9*) | value heap reclaims nothing; `renter` and `rexit` have no caller | MLKit `resetRegions` and double copying, Cheney 1970 for the forward, Go `MADV_DONTNEED` as the rejected zero (`PAPER`/`IMPL`), FD-145 §6, §7, FD-146 | SH |`
 - **Ledger row, replacing `docs/elements/ledger.md:173`:**
-  `| E82 | alloc-region | design | `alloc-region`: a named scope reset at its boundary. Check: a native gate, the judge `prog/gate-scope.chiral` and its front end `tools/test/scope.sh` (⚑ *`records/author-calls.md:546`, §9*), with `prose-lint` over the default scope below `MemTotal`, rows equal to one process per path; word, `Str`, tree and shared-DAG survivors reading back whole, the DAG being the doubling term at N = 20 and N = 26; a spine of 1,000,000 cells whole under an unlimited stack and of 50,000 cells faulting by signal under the default limit; a result naming a literal or an older cell left in place; refusals for an arrow, a variable block, an unsaturated `scope`, an open type, a growing type, a constructorless data at `E259`'s `Arr`, a `(st s)` operation inside a scope, `Backend`, a redeclared `scope`, a raw name, a profile omitting `scope`, and a word laundered by a false declaration or a closure tag (⚑ *a false declaration is the type table's gate, and `E82` keeps one row, `scope` redeclared; a closure tag now reads right and is a run row, §8.1*); an allocation before the mark and an equal one inside the block staying distinct; zero rows after a reset and after a copy under both instances, with phase 56's rows unchanged and its overlays moved; a mutant per fill, per window and per forward; the `nil rexit` differential; BUILD RULE `C1 == C2` with both compiler phases scoped | `memory-discipline/M2` | SH |`
-- **Size:** about 19 files and 690 lines (⚑ *about 23 files and 830 lines beside about 25 sample roots, with the walk shared and the gate native, §9*), with the compiler moving and a promotion owed, and
+  `| E82 | alloc-region | design | `alloc-region`: a named scope reset at its boundary. Check: a native gate, the judge `prog/gate-scope.chiral` and its front end `tools/test/scope.sh` (⚑ *`records/author-calls.md:546`, §9*), with `prose-lint` over the default scope below `MemTotal`, rows equal to one process per path; word, `Str`, tree and shared-DAG survivors reading back whole, the DAG being the doubling term at N = 20 and N = 26; a spine of 1,000,000 cells whole under an unlimited stack and of 50,000 cells faulting by signal under the default limit; a result naming a literal or an older cell left in place; refusals for an arrow, a variable block, an unsaturated `scope`, an open type, a growing type, a constructorless data at `E259`'s `Arr`, a `(st s)` operation inside a scope, `Backend` (⚑ *read: a porttype with no carrier, `Pty`; `Backend` copies, and the gate adds a pool made inside a scope and written after it, a pool made before one and written per tick in a def over its size, and `Sock` and `Backend` survivors, §10, 2026-11-07*), a redeclared `scope`, a raw name, a profile omitting `scope`, and a word laundered by a false declaration or a closure tag (⚑ *a false declaration is the type table's gate, and `E82` keeps one row, `scope` redeclared; a closure tag now reads right and is a run row, §8.1*); an allocation before the mark and an equal one inside the block staying distinct; zero rows after a reset and after a copy under both instances, with phase 56's rows unchanged and its overlays moved; a mutant per fill, per window and per forward; the `nil rexit` differential; BUILD RULE `C1 == C2` with both compiler phases scoped | `memory-discipline/M2` | SH |`
+- **Size:** about 19 files and 690 lines (⚑ *about 23 files and 830 lines beside about 25 sample roots, with the walk shared and the gate native, §9*; ⚑ *about 925 lines beside about 35 roots, §10.6*), with the compiler moving and a promotion owed, and
   `tools/test/apply-word.sh:147`'s pin moving with it.
   - ⚑ *The walk and the substitution are `E258`'s `sle-rw` and `sle-sub`, which `E259` already extends: `scope` is one more arm with a one-binder cutoff, about 15 lines, and the classifier and generator, about 100, sit in their own file because they read the `Sig` and emit `def`s, §9.* Read as written: `lib/lowering/upper/scope-erase.chiral` about 155: the match and substitution of about 35 by `M9`'s count, the walk on `sp-rw`'s 20 lines
     (`lib/lowering/upper/specialize-singleton.chiral:125-145`, per `M9`'s count), a classifier
@@ -409,7 +409,7 @@ row's `scope` add theirs. Seventeen names declared under `lib/` route by no spel
 (`time-mono`, `secret-wipe` and others) and so do not lower, and a false type there reaches
 nothing. The types of the 84 name the data `Unit`, `Bool`, `SpawnRes`, `ExitStatus`, `RunEnd`,
 `PoolReadR`, `PoolR`, `ConnR`, `RecvR`, `SendR`, `SockPairR`, `Cover`, `Pix` and `BePeekR`, and
-the porttypes `Fd`, `Sock`, `LSock`, `Reap`, `Backend` and the indexed `Pool`.
+the porttypes `Fd`, `Sock`, `LSock`, `Reap`, `Backend` and the indexed `Pool`. ⚑ *`Reap` is a data, `lib/runtime/proc.chiral:36-37`, 2026-11-07.*
 
 **The tree's own declarations.** Across `lib/`, `prog/` and `tools/test/samples/`, four
 compiler-known names are declared at two types. `print` and `exit` differ only in
@@ -637,3 +637,134 @@ SPEC. The rest of §2's citations read what they claim at `HEAD`.
 number. The catalog and ledger rows of §6 replace `docs/elements/catalog.md:332` and
 `docs/elements/ledger.md:173`, and the roster row moves to `minted`, by hand. Next:
 `design-to-spec` for `E82`, which reads the code at `HEAD` and re-measures P5 on the rounds.
+
+## 10. Revisited against the SPEC's `Pool` finding, 2026-11-07
+
+Trigger: `docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md` §2, the `Pool` target
+and its Refusals paragraph, which held the SPEC `blocked`: `nb-pool-create` boxes `[base|size]`
+in a byte cell on the arena (`lib/lowering/tal/sys.chiral:1123-1124`), so §4's word row is false
+for `Pool`, and a pool made inside a scope would be zeroed at its exit. The route is settled by
+the tree's principles: a `Pool` that leaves a scope is copied out, and P4's loop keeps its zero.
+Lines above keep their numbers, so each correction is a ⚑ in its own line and the reasons are
+here. Probes are single compiles on the promoted `bin/chirality-bin`, sha256 `ee5f9269…`, over
+`git archive HEAD` at `2e3c2491` of `bin/`, `lib/` and `prog/`, under
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/m2-rev2/`.
+No scratch compiler was built, so no probe runs a scope; a root under `scope`'s type reads the
+pass-off text when it loads.
+
+### 10.1 Where a pool lives
+
+`nb-pool-create` runs `memfd_create`, `ftruncate` and `mmap` at `MAP_SHARED`, then allocates a
+16-byte byte cell, stores the mapping's base and the size in it, and returns `(pool-r cell fd)`
+(`lib/lowering/tal/sys.chiral:1084-1131`). Write, read and close read both words from the cell
+(`:1146-1149`, `:1177`, `:1204-1207`). `nb-pool-write` returns the cell it was handed (`:1168`)
+and `nb-pool-read` puts that same cell in its result (`:1177`), so a pool threaded through a loop
+is one cell for its whole life.
+
+| # | root | read |
+|---|---|---|
+| A1 | `(pool-create 67108864)` viewed through a root's own `(data PR3 () (pr3 (c Bytes) (fd I64)))` and `be-base` at `(-> Bytes I64)`, `PRB-123`'s route used as a probe; `heap-allocated` either side; then `/proc/self/maps` printed | the arena moves **64 B for a 64 MiB pool**. The cell is at `0x7f8fe7800010`, length 16, inside the arena's `rw-p` mapping at `0x7f8fe7800000`, 256 KiB committed and 64 GiB reserved after it; the next `str-cat` lands 48 B past it. The base is `0x7f8fe3800000` and the size 67,108,864: the start of a 64 MiB `rw-s` mapping named `/memfd: (deleted)` |
+| B1 | `pool-write` declared at `(-> (0 n I64) (=> Bytes I64 Bytes Bytes))`, over two 16-byte cells the root builds: one holding a `Str`'s payload address and 16, standing for a reset span the next allocation reused; one of zeros, standing for the span the reset zeroed | the first write lands in the other value, which prints `OTHER-thingAAAAA`; the second takes the bounds-fail exit, **exit 234**, `exit_group(-22)`, since the size reads 0 |
+
+So the backing memory is a separate mapping and only the handle is on the arena. The copy row is
+sound for `Pool`: rebuilding the 24 B cell above the mark carries the same base and size, the
+mapping is untouched, and `nb-pool-close` later unmaps it through the copy. B1 is what the word
+row compiled: the next write exits 234 when nothing was allocated after the scope, and writes
+through whatever the next allocation put there when something was.
+
+### 10.2 The block's quantity
+
+| # | root | read |
+|---|---|---|
+| C1 | P4's tick as a block: `go` over `(0 n I64)` and a linear `(Pool n)`, the tick `(scope (Pool n) (lam (u) (case (pool-read n p …) ((pr-r bs p2) (pool-write n p2 …)))))`, `scope` at §4's `(=> (0 A (type 0)) (=> Unit A) A)` | **`load: linear binder usage mismatch`** |
+| C2 | C1 with `scope` at `(=> (0 A (type 0)) (1 b (=> Unit A)) A)` | loads; `extern does not lower: lambda stays upper`, the pass-off text |
+| C3 | C2's type; scopes at `I64`, at `Str` and at `(PoolR 64)` with `pool-create` inside the block | loads; the same text |
+| S1 to S5 | §9.2's roots under C2's type | S1 and S3 refused with `effectful application outside the ambient row`; S2, S4 and S5 load. As §9.2 |
+
+A block that captures a linear value is itself linear, and a domain at `ω` refuses it. P4's block
+consumes the pool, so §4's type refused the row's own bounded loop. The pass places a literal
+block once between the marks, so `1` is its true usage, and a block that captures nothing loads
+at `1` as before (C3). `scope`'s `N70` row holds "the type `E82` fixes"
+(`docs/arcs/parts/enforcement-N70.md:287`), so its text follows this one.
+
+### 10.3 Every carrier the classifier reads, against the lowering's
+
+The classifier decides by the result type, so each row has to agree with what the lowering
+already makes of that type at run time. `term->ntalty` is that reading
+(`lib/lowering/compile-front.chiral:88-100`).
+
+| type | the lowering's carrier | at run time | row |
+|---|---|---|---|
+| `I64` | `nt-i64` (`:91`) | an immediate | word, holds. An `I64` holds an arena address only through a false declaration, which `N70` refuses |
+| a refinement | its base (`:97`) | the base's | **its base's row**. §4 had "over `I64`" alone, which refused a refined `Str` |
+| an enum with a constructor | immediate tags (`lib/lowering/tal/erase.chiral:73-75`, `:80-83`) | an immediate | word, holds. Nullary in the `Sig` implies nullary after erasure, so the test errs only toward the copy |
+| `Fd` | `porttype-word?`, `nt-i64` (`compile-front.chiral:41-48`, `:95`) | an fd | word, holds |
+| `Sock`, `LSock` | the same | an fd (`lib/lowering/tal/sys.chiral:819`, "each returned fd word IS a Sock") | **word**. §4 refused them as "any other porttype", a safe program refused |
+| `Clock`, `Timer`, `Env` | the same | one word, "an fd or handle token" (`compile-front.chiral:33-35`); no lowering makes one at `HEAD` | **word**, by the same set |
+| `Pool` | `nt-data "Pool"`, "a cell carrier" (`:39`) | a 24 B byte cell on the arena, A1 | **copy**, as a byte cell |
+| `Backend` | `porttype-str?`, `nt-str` (`:56-58`, `:94`) | "IS its base URL string at runtime" (`erase.chiral:122`), a `Str` cell, possibly built inside the block | **copy**, as a byte cell. §4 refused it on the ground that it is a `Str`, which is what the copy row copies |
+| `Pty`, `Secret` | none (`compile-front.chiral:95`, `:100`) | no lowering | refused, "a porttype" |
+| an argument at an index parameter | `nt-word` whatever fills it (`term->ntalty-targs`, `:109-118`, the flag from `kind-flags`, `:62-78`) | erased | **no part of the key**; a variable there is not open |
+
+Three rules follow, and the SPEC carries each.
+
+1. **Porttypes by their carrier.** The word row reads `porttype-word?` and the copy row
+   `porttype-str?`, the lowering's own closed sets, so the classifier keeps no third list.
+   `Pool` is named alone, because the tree has no carrier registry for an indexed porttype
+   (`compile-front.chiral:52-54` defers one to `E123` §6). It is tested before the
+   constructorless refusal: an indexed porttype loads as a data with no constructor, marked
+   linear (`lib/surface/parse.chiral:785-794`), so §9.4's refusal would otherwise take it, and
+   the original `is-enum` reading took it as a word. A data named `Pool` with constructors is
+   ordinary data. A constructorless `Pool` holds a value only through the four pool crossings,
+   whose `N70` rows pin `Pool`'s declaration (`enforcement-N70.md` §5 row 5), so the name test
+   reads the port's cell. `E259`'s carriers are also constructorless and a frozen `Arr` is also a
+   byte cell, and its payload holds element pointers, which is why they stay refused (§9.4).
+2. **One routine for the byte cells.** `Str`, `Bytes`, `Backend` and `Pool` share one layout, a
+   length word and a payload (`str->bytes` and `bytes->str` are the identity, §7 question 20), and
+   none of their payloads holds an arena pointer. A generated `def` at `(Pool n)` or `Backend`
+   cannot apply `bslice`, which is typed at `Bytes`, so the four copy through one textless row
+   that slices the cell over its own length, and two routines for one layout would be the
+   spurious split (`docs/definitions/splitting-law.md:19-24`).
+3. **Indices are erased.** P4's `go` is polymorphic in `(0 n I64)`
+   (`tools/bench/neuron-loop.sh:49`), so its block is at `(Pool n)` with `n` a variable, and the
+   SPEC's "a `t-var` anywhere is an open type" refused it. An argument at a parameter whose kind
+   is a value type lowers to `nt-word` whatever fills it, so the classifier instantiates it at
+   `0`, keys the ground type without it, and reads an open type only at a type parameter. The
+   growth test reads type parameters alone for the same reason, so a length-indexed type whose
+   field is at `(- n 1)` is finite.
+
+### 10.4 P4 under the copy row
+
+P4's pool is made before the loop, and every tick hands the same cell back (10.1), so each
+tick's result is an older cell. The first copy's window test leaves it, `t2` equals `t`, the
+fill takes the block's own allocation, and the second copy's window is empty. The tick keeps
+0 B, as P4 measured on the raw pair. What the copy row adds per tick is three cursor reads, two
+calls that answer at the window test and two fills, one of them empty; that cost is unmeasured
+until a compiler holds the pass, and the gate's row records it beside P4's 0.52 to 0.70 s.
+Question 11's limit stands: a block returning the pool beside a word still keeps a 24 B cell a
+tick.
+
+### 10.5 Questions added
+
+| # | Question | Disposition | Rationale / owner |
+|---|----------|-------------|-------------------|
+| 28 | Where does a pool's memory live? | RESOLVED, measured | a separate `memfd` mapping; the handle is a 24 B byte cell on the arena, A1. The copy row moves the cell and leaves the mapping |
+| 29 | Which porttypes cross a reset? | RESOLVED | the lowering's carrier: `porttype-word?` as words, `porttype-str?` and `Pool` as byte cells, a porttype with no carrier refused, 10.3 |
+| 30 | At what quantity does `scope` take its block? | RESOLVED, measured | `1`. At `ω` a block consuming a linear value is refused at load, C1 |
+| 31 | Does an index argument make a type open? | RESOLVED | no; it is erased, so the key and the growth test read type parameters alone, 10.3 rule 3 |
+
+### 10.6 What moved, and the size
+
+§4's word, copy and refused rows and its form line; §2's P4 row and pool route; §6's ledger row,
+its refusal list and gate rows; §8.2's list of porttypes, where `Reap` is a data
+(`lib/runtime/proc.chiral:36-37`). The SPEC's classifier, generator, rows, gate and mutants
+follow. Size: `scope-gen.chiral` about 10 lines more for the carriers and the index rule,
+`bytes.chiral` 5 for the byte-cell routine, `N70`'s leaf one row, the gate about 40 and five
+roots. The SPEC's compiler-source line read 265 over parts summing to 315, so the whole is about
+925 lines beside about 35 roots, against §9's 830.
+
+**Drift read and not edited.** `docs/elements/ledger.md:173`, `E82`'s check names `Backend`
+among its refusals and has no pool row; §6's ⚑ states the change, for `E82`'s step 3.
+
+**Verdict: AMEND.** The shape holds and three classifier details were false. The element stays
+minted; the SPEC returns to `draft` for its SPEC-level audit.
