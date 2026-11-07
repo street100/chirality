@@ -171,7 +171,7 @@ instances.
 | `str-contains` → `gate-contains` | `prog/prapanca/core/gate.chiral:17-21` | yes, catalog and ledger |
 | `ok2xx` → `agent-ok2xx` | `prog/shilpa/turn.chiral:206-209` | yes, catalog and ledger |
 | the `collections` import dropped and its helper inlined | the note is at `prog/scriba/cmd-types.chiral:2` | yes, with a **stale path** (below) |
-| eleven `tck-` internals, 6 defs + 2 types + 3 ctors | `lib/lowering/tal/check.chiral:20-33` | only in prose, `docs/arcs/enforcement-arc.md:659` calls it *"E154's fifth instance"* |
+| eleven `tck-` internals, 6 defs + 2 types + 3 ctors | `lib/lowering/tal/check.chiral:20-33` | only in prose, `docs/arcs/enforcement-arc.md:660` calls it *"E154's fifth instance"* |
 | `dg-` prefix, 30 `def`s, 133 occurrences, 32 distinct names | `lib/typing/diag.chiral:27-30` | **no ledger, catalog or arc row** |
 | `su-` prefix, 10 `def`s, against `ty-cmp.chiral`'s `cmp-bytes` | `lib/prelude/string.chiral:62-66` | **no row** |
 | `ms-`/`dd-` prefix, 5 `def`s | `lib/prelude/list.chiral:166-169` | **no row** |

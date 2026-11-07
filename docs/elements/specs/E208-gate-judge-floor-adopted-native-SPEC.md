@@ -779,7 +779,7 @@ step 7 are where they bind.
     - `resolve.prog`: `lowering-and-emit/LE16`
       (`docs/arcs/lowering-and-emit-arc.md:261`).
     - `shape-census.prog`: `errors-as-values/EV12` (E201,
-      `docs/arcs/enforcement-arc.md:841`), whose hold at
+      `docs/arcs/enforcement-arc.md:842`), whose hold at
       `tools/test/shape-census.sh:3` waits on its revisit against
       [[decisions/decision-census-gates]].
     - `wield.prog`: a grep of every arc roster found no row naming it. The
@@ -846,7 +846,7 @@ step 7 are where they bind.
     `resolve.prog`'s owner `LE16` sits at
     `docs/arcs/lowering-and-emit-arc.md:292` and `shape-census.prog`'s
     `EV12` at `docs/arcs/errors-as-values-arc.md:208`; *read `:261` and
-    `enforcement-arc.md:841` until 2026-10-08.* `wield.prog` had no row, so
+    `enforcement-arc.md:842` until 2026-10-08.* `wield.prog` had no row, so
     this run registered `enforcement/N55` (EN-59).
   - *The verdict line* every G9 row and M12 to M16 pins is `G9:<ok|bad>
     unlisted=<n> stale=<n> unreasoned=<n> unowned=<n> unseeded=<n>`. M16's

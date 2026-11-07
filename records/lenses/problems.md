@@ -1733,10 +1733,10 @@
 - level:    element
 - about:    `(extern bget (-> I64 I64 I64))` in a root with no prelude import
 - claim:    A primitive's type is fixed by the tree, so a program cannot obtain a primitive at a type the primitive does not have.
-- measured: Found 2026-10-31 by the `revisit` of `memory-discipline/M8` (MD-05), reproduced by the orchestrator on the promoted compiler the same day. **2026-10-31.** A root reading `(extern bget (-> I64 I64 I64))` and `(def compile-main (lam (arg) (bget 7 0)))` with no import compiles, and the binary exits 139, SIGSEGV. The compiler sha256 is `6bdc4d38…`. So a primitive's name gives it a lowering whatever type the declaration states, and an integer reaches a load as a pointer. `M8`'s design fixes the types of its own names (`docs/arcs/parts/memory-discipline-M8.md` §7), and that does not reach this general case. Whether a second extern type check exists at another path was not measured.
+- measured: Found 2026-10-31 by the `revisit` of `memory-discipline/M8` (MD-05), reproduced by the orchestrator on the promoted compiler the same day. **2026-10-31.** A root reading `(extern bget (-> I64 I64 I64))` and `(def compile-main (lam (arg) (bget 7 0)))` with no import compiles, and the binary exits 139, SIGSEGV. The compiler sha256 is `6bdc4d38…`. So a primitive's name gives it a lowering whatever type the declaration states, and an integer reaches a load as a pointer. `M8`'s design fixes the types of its own names (`docs/arcs/parts/memory-discipline-M8.md` §7), and that does not reach this general case. Whether a second extern type check exists at another path was not measured. ⚑ **2026-11-07, MD-09 (`memory-discipline-M2.md` §8.1):** reproduced on `24701a3f…` with no scope involved (Q1), a false `backend-open`/`be-base` pair (Q2), `be-peek` at its canonical text over a program's own `BePeekR` printing an address (Q3), so comparing the extern's type alone is not enough, and a crossing at the wrong arity compiling (Q4). The only other check is `erase-prim`'s operand count.
 - evidence: `docs/arcs/parts/memory-discipline-M8.md` §7; `records/memory-discipline.md` MD-05; `lib/lowering/tal/erase.chiral:157-172` routes a primitive by name
 - checked:  2026-10-31
-- owner:    none. It needs a home on [[arcs/checker-core-arc]] or [[arcs/enforcement-arc]]
+- owner:    `enforcement/N70`, opened 2026-11-07 from MD-09
 - from:     none
 
 ### PRB-124 a closure reached through a polymorphic codomain runs the wrong function, with no refusal
@@ -1748,8 +1748,8 @@
 - claim:    A compiled program calls the function its source applies, or the compiler refuses it.
 - measured: Found 2026-10-31 by the `reconcile` of `records/author-calls.md:746`, reproduced by the orchestrator on the promoted compiler the same day. No row, effect or crossing is involved, so dropping the crossing bit from the family key does not reach it. **2026-10-31**, compiler sha256 `6bdc4d38…`. With `inc` adding 1 and `other` tripling, `(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))` and `(def via-var (-> (-> I64 I64) I64) (lam (f) (app I64 f 41)))`, the root `(+ (via-var inc) (app I64 other 1))` compiles and exits 126 where 45 is right: `via-var inc` runs `other`. A closure with a ground-codomain tag reaches a variable-codomain family and keeps its old tag. No tracked root reaches a visible flow, by the adversarial check of 2026-10-31 (`docs/decisions/decision-closure-family-key.md` §5). A curried closure through `(-> I64 B)` at `B := (-> I64 I64)` gives 21 where 66 is right and stays wrong under every option measured there, and hidden in a `List` it has no measured repair. ⚑ **Fixed 2026-11-06 by `E256` (closure dispatch, `enforcement/N63`), built at `3a2d7a16` and promoted.** A tag now names one function program-wide, so the ground codomain's closure runs right through the polymorphic family: Phase 57's R1 reads 45 where this row measured 126, with the field route (R2) and the `List` route (R3) beside it.
 - evidence: `docs/decisions/decision-closure-family-key.md:129-135`
-- checked:  2026-10-31
-- owner:    none. It needs a home; [[arcs/checker-core-arc]] and [[arcs/lowering-and-emit-arc]] are the candidates
+- checked:  2026-11-07, every route reads true on `24701a3f…` (MD-09)
+- owner:    `E256` (`enforcement/N63`), built
 - from:     none
 
 ### PRB-125 the mutant judge in `gate-pin` misses an empty mutant source

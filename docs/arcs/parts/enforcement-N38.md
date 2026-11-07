@@ -315,7 +315,7 @@ No question needs the author, so `status: draft`.
   Five files. Outside `prog/compiler.prog`'s closure, so the BUILD RULE owes no
   cycle. It builds after `N10`'s element (the floor and its dispatch-table
   reader) and `N11`'s (the trace). Its derived clause reads `N49`'s matrix, so
-  that clause is exercised from `N49`'s first run. ⚑ *Audit 2026-10-03: the arc orders design only (`docs/arcs/enforcement-arc.md:714-717`).
+  that clause is exercised from `N49`'s first run. ⚑ *Audit 2026-10-03: the arc orders design only (`docs/arcs/enforcement-arc.md:715-718`).
   Neither import has a `lib/` home in any plan (`enforcement-N10.md:317`, `enforcement-N11.md:280`; `E208`'s SPEC is unfilled),
   so this element's SPEC owes the lift until each lands in `lib/`, and the table above does not count it.*
 - **Related:** [[status-ledger]]; [[decisions/decision-census-gates]];
@@ -339,7 +339,7 @@ No question needs the author, so `status: draft`.
 | what | where | why |
 |---|---|---|
 | the roster row's last sentence, *"[[status-ledger]]'s rung definitions owe that split before this check can read it"* | `docs/arcs/enforcement-arc.md:592` | spent at `70a780b` (Reading 1) |
-| the arc's resume entry, first owed bullet | `docs/arcs/enforcement-arc.md:695-699` | the same |
+| the arc's resume entry, first owed bullet | `docs/arcs/enforcement-arc.md:696-700` | the same |
 | condition 4's *"the ledger check are unrostered"* | `docs/goals/enforcement.md:59-60` | rostered as this row since 2026-10-01; and the condition's observation reads the phase alone, without the mutant the ruling adds |
 | the roster's `req` cell, 1, against the goal's condition 4 | `docs/arcs/enforcement-arc.md:592`; `docs/goals/enforcement.md:52-60` | requirement 6 inherits condition 4; whether the row serves 1, 6 or both is a revisit's |
 | the roster's *"five built elements had none"* | `docs/arcs/enforcement-arc.md:592` | measured ten at HEAD, Reading 3 |
