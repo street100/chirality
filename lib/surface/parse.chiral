@@ -449,20 +449,49 @@
 
 ; base SEnv: only the core literal-bearing atoms; everything else is defined by
 ; the program (matches a fresh Python Elab, whose data/globals/prims are empty).
-(def base-senv SEnv (senv (cons "I64" (cons "Str" (cons "Bytes" nil))) nil nil nil nil))
+(def base-senv SEnv (senv (cons "I64" (cons "Str" (cons "Bytes" nil))) nil nil nil nil nil))
 
-(def senv-add-global (-> SEnv Str SEnv)
-  (lam (e n) (case e ((senv a c d g p) (senv a c d (cons n g) p)))))
+; E39: a global, an extern and a constructor install their kind shape beside
+; their name (design §10.1).
+(def senv-add-global (-> SEnv Str KShape SEnv)
+  (lam (e n sh) (case e ((senv a c d g p k) (senv a c d (cons n g) p (cons (pair n sh) k))))))
 (def senv-add-data (-> SEnv Str SEnv)
-  (lam (e n) (case e ((senv a c d g p) (senv a c (cons n d) g p)))))
-(def senv-add-ctor (-> SEnv Str Str SEnv)
-  (lam (e cn home) (case e ((senv a c d g p) (senv a (cons (pair cn home) c) d g p)))))
+  (lam (e n) (case e ((senv a c d g p k) (senv a c (cons n d) g p k)))))
+(def senv-add-ctor (-> SEnv Str Str KShape SEnv)
+  (lam (e cn home sh) (case e ((senv a c d g p k) (senv a (cons (pair cn home) c) d g p (cons (pair cn sh) k))))))
 ; an extern grows the prims table (elab resolves it to c-prim); a porttype grows
 ; the atoms table (elab resolves it to c-primty, like a core prim type).
-(def senv-add-prim (-> SEnv Str SEnv)
-  (lam (e n) (case e ((senv a c d g p) (senv a c d g (cons n p))))))
+(def senv-add-prim (-> SEnv Str KShape SEnv)
+  (lam (e n sh) (case e ((senv a c d g p k) (senv a c d g (cons n p) (cons (pair n sh) k))))))
 (def senv-add-atom (-> SEnv Str SEnv)
-  (lam (e n) (case e ((senv a c d g p) (senv (cons n a) c d g p)))))
+  (lam (e n) (case e ((senv a c d g p k) (senv (cons n a) c d g p k)))))
+(def senv-set-shape (-> SEnv Str KShape SEnv)
+  (lam (e n sh) (case e ((senv a c d g p k) (senv a c d g p (cons (pair n sh) k))))))
+; a global whose declared type ends in a universe carries its body's shape, so
+; an alias of an arrow type unfolds once
+(def alias-shape (-> SEnv Str (Maybe Term) Core SEnv)
+  (lam (e name mty body)
+    (case mty
+      ((some ty) (case (ty-result ty) ((t-type l) (senv-set-shape e name (shape-of e body))) (_ e)))
+      (none e))))
+
+; a constructor's shape is its fields' shapes, read off the field Terms the
+; DataDecl holds, core->term's image of the elaborated Core, as shape-of reads it
+(declare term-shape (-> SEnv Term KShape))
+(def term-shape (lam (e t)
+  (case t
+    ((t-primty n) (case (str-eq n "Region") (true (ks-region)) (false (ks-other))))
+    ((t-pi q s d c) (let (cs (term-shape e c))
+      (case cs
+        ((ks-fn ds cd) (ks-fn (cons (term-shape e d) ds) cd))
+        (_             (ks-fn (cons (term-shape e d) nil) cs)))))
+    ((t-global n) (shape-find n (se-shapes e)))
+    (_ (ks-other)))))
+(declare field-shapes (-> SEnv (List Field) (List KShape)))
+(def field-shapes (lam (e fs)
+  (case fs (nil nil) ((cons f r) (case f ((field q n t) (cons (term-shape e t) (field-shapes e r))))))))
+(def ctor-shape (-> SEnv (List Field) KShape)
+  (lam (e fs) (case fs (nil (ks-other)) (_ (ks-fn (field-shapes e fs) (ks-other))))))
 
 ; register every constructor of a just-loaded data type (name -> its home).
 (declare add-ctors (-> SEnv (List Ctor) Str SEnv))
@@ -470,13 +499,13 @@
   (lam (e cs home)
     (case cs
       (nil e)
-      ((cons c r) (case c ((ctor cn flds) (add-ctors (senv-add-ctor e cn home) r home)))))))
+      ((cons c r) (case c ((ctor cn flds) (add-ctors (senv-add-ctor e cn home (ctor-shape e flds)) r home)))))))
 
 ; ---- data-decl elaboration (E2's deferred slice) -----------------------------
 ; params: each `(P kind)` elaborates its kind (earlier params in scope) to a
 ; Term; returns the kind terms + the field-elaboration ctx (all param names,
 ; de-Bruijn order = innermost first).
-(declare build-params (-> SEnv (List Str) (List Sexp) (PR (Pair (List Term) (List Str)))))
+(declare build-params (-> SEnv (List SEnt) (List Sexp) (PR (Pair (List Term) (List SEnt)))))
 (def build-params
   (lam (env ctx specs)
     (case specs
@@ -487,9 +516,9 @@
           ((p2 pname kindf)
             (case (parse kindf) ((p-err m) (p-err m))
               ((p-ok ksurf)
-                (case (elab env ctx ksurf) ((p-err m) (p-err m))
-                  ((p-ok kcore)
-                    (case (build-params env (cons pname ctx) rest) ((p-err m) (p-err m))
+                (case (elab env ctx (ks-other) ksurf) ((p-err m) (p-err m))
+                  ((p-ok kcore)                 ; the binder at its kind's shape (E39)
+                    (case (build-params env (cons (sent pname (shape-of env kcore)) ctx) rest) ((p-err m) (p-err m))
                       ((p-ok pr) (case pr ((pair ts fctx)
                         (p-ok (pair (cons (core->term kcore) ts) fctx))))))))))))))))
 
@@ -503,7 +532,7 @@
       (qb-no (case (extract-2 ff)
                ((p2 name rhs) (fld-spec 2 name rhs))
                (p2-no (fld-no "bad field (want (name ty) or (q name ty))")))))))
-(declare build-fields (-> SEnv (List Str) (List Sexp) (PR (List Field))))
+(declare build-fields (-> SEnv (List SEnt) (List Sexp) (PR (List Field))))
 (def build-fields
   (lam (env fctx ffs)
     (case ffs
@@ -514,11 +543,11 @@
           ((fld-spec q fname tys)
             (case (parse tys) ((p-err m) (p-err m))
               ((p-ok tsurf)
-                (case (elab env fctx tsurf) ((p-err m) (p-err m))
+                (case (elab env fctx (ks-other) tsurf) ((p-err m) (p-err m))
                   ((p-ok tcore)
                     (case (build-fields env fctx rest) ((p-err m) (p-err m))
                       ((p-ok frest) (p-ok (cons (field q fname (core->term tcore)) frest))))))))))))))
-(declare build-ctors (-> SEnv (List Str) (List Sexp) (PR (List Ctor))))
+(declare build-ctors (-> SEnv (List SEnt) (List Sexp) (PR (List Ctor))))
 (def build-ctors
   (lam (env fctx cforms)
     (case cforms
@@ -564,38 +593,43 @@
       (nil (step-err "(def name ty body) or (def name body)")))))
 
 ; (def name ty body): elaborate ty (name not yet visible), declare the name
-; (recursion), elaborate the body, install+check via loader's load-def.
+; (recursion), elaborate the body at its type's shape, install+check via
+; loader's load-def.
 (def handle-def4
   (lam (sig env name tyf bodyf)
     (case (parse tyf) ((p-err m) (step-err m))
       ((p-ok tysurf)
-        (case (elab env nil tysurf) ((p-err m) (step-err m))
+        (case (elab env nil (ks-other) tysurf) ((p-err m) (step-err m))
           ((p-ok tycore)
-            (let (env2 (senv-add-global env name))
+            (let (tysh (shape-of env tycore))
+            (let (env2 (senv-add-global env name tysh))
               (case (parse bodyf) ((p-err m) (step-err m))
                 ((p-ok bodysurf)
-                  (case (elab env2 nil bodysurf) ((p-err m) (step-err m))
+                  (case (elab env2 nil tysh bodysurf) ((p-err m) (step-err m))
                     ((p-ok bodycore)
                       (case (load-def sig name tycore bodycore)
                         ((ld-err m) (step-err (dg-msg m)))
                         ; E160/E161: charge the name, tagged with the head that
                         ; exported it, to the module's open coordinate (a no-op
                         ; when none is open -- unannotated modules untouched).
-                        ((ld-ok sig2) (step-ok (sst (sig-charge sig2 name (eh-def)) env2)))))))))))))))
+                        ((ld-ok sig2) (step-ok (sst (sig-charge sig2 name (eh-def))
+                                                    (alias-shape env2 name (some (core->term tycore)) bodycore)))))))))))))))))
 
 ; (def name body): completes a prior (declare name ty). name is already in the
 ; SEnv globals (handle-declare added it), so the body resolves it as a Global --
 ; supporting self- and mutual recursion. load-finish looks the declared type up
-; (rejecting an undeclared name) and checks the body against it. SEnv unchanged.
+; (rejecting an undeclared name) and checks the body against it. The body takes
+; the declare's shape entry; the SEnv is unchanged but for an alias's shape.
 (def handle-finish
   (lam (sig env name bodyf)
     (case (parse bodyf) ((p-err m) (step-err m))
       ((p-ok bodysurf)
-        (case (elab env nil bodysurf) ((p-err m) (step-err m))
+        (case (elab env nil (shape-find name (se-shapes env)) bodysurf) ((p-err m) (step-err m))
           ((p-ok bodycore)
             (case (load-finish sig name bodycore)
               ((ld-err m) (step-err (dg-msg m)))
-              ((ld-ok sig2) (step-ok (sst (sig-charge sig2 name (eh-def)) env))))))))))
+              ((ld-ok sig2) (step-ok (sst (sig-charge sig2 name (eh-def))
+                                          (alias-shape env name (sig-global-ty sig name) bodycore)))))))))))
 
 ; (declare name ty): forward declaration for mutual recursion -- install name:ty
 ; into the kernel Sig (load-declare, checked as a universe) so a LATER (def name
@@ -614,11 +648,11 @@
                 (case r2
                   (nil (case (parse tyf) ((p-err m) (step-err m))
                          ((p-ok tysurf)
-                           (case (elab env nil tysurf) ((p-err m) (step-err m))
+                           (case (elab env nil (ks-other) tysurf) ((p-err m) (step-err m))
                              ((p-ok tycore)
                                (case (load-declare sig name tycore)
                                  ((ld-err m) (step-err (dg-msg m)))
-                                 ((ld-ok sig2) (step-ok (sst sig2 (senv-add-global env name))))))))))
+                                 ((ld-ok sig2) (step-ok (sst sig2 (senv-add-global env name (shape-of env tycore)))))))))))
                   (_ (step-err "(declare name ty (measure ...)) -- measure attribute DEFERRED"))))
               (nil (step-err "(declare name ty)"))))
           (_ (step-err "declare name must be a symbol"))))
@@ -667,13 +701,13 @@
                 (case r2
                   (nil (case (parse tyf) ((p-err m) (step-err m))
                          ((p-ok tysurf)
-                           (case (elab env nil tysurf) ((p-err m) (step-err m))
+                           (case (elab env nil (ks-other) tysurf) ((p-err m) (step-err m))
                              ((p-ok tycore)
                                (case (load-extern sig name tycore)
                                  ((ld-err m) (step-err (dg-msg m)))
                                  ; E161: an extern is an export head -- charge it.
                                  ((ld-ok sig2) (step-ok (sst (sig-charge sig2 name (eh-extern))
-                                                             (senv-add-prim env name))))))))))
+                                                             (senv-add-prim env name (shape-of env tycore)))))))))))
                   (_ (step-err "(extern name ty)"))))
               (nil (step-err "(extern name ty)"))))
           (_ (step-err "extern name must be a symbol"))))
@@ -801,7 +835,7 @@
                                   (nil
                                     (case (parse tyf) ((p-err m) (mf-bad (mf-elab m)))
                                       ((p-ok tysurf)
-                                        (case (elab env nil tysurf) ((p-err m) (mf-bad (mf-elab m)))
+                                        (case (elab env nil (ks-other) tysurf) ((p-err m) (mf-bad (mf-elab m)))
                                           ((p-ok tycore)
                                             (let (tyt (core->term tycore))
                                               (case (infer sig (ctx-nil) seat-none tyt)
