@@ -417,3 +417,7 @@ touches no file in `prog/compiler.prog`'s import closure.
   [[benchmarks/crypto-kernel-allocation]], [[decisions/decision-erased-word-level]],
   [[decisions/decision-tal-word-top]], [[working-discipline]], `FD-153`, `E204`, `E256`,
   `E259`, `E262`.
+
+## Orchestrator note, 2026-11-07
+
+The `"retn"` clobber entry named at step 1 (`:187`) is cut. No code looks it up, so it constrains nothing (`.planning/PRINCIPLES.md` §6, an abstraction that constrains no behaviour is overhead). An n-result return stays unkeyed, as a one-result return is. The SPEC audit raised it as keep-or-cut; this note takes the cut.
