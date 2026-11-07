@@ -6,7 +6,7 @@ kind: primitive
 origin: new
 req: 1
 status: draft
-updated: 2026-11-06
+updated: 2026-11-07
 ---
 
 # emitted-speed/X2: a product crossing a call with no cell
@@ -19,7 +19,9 @@ updated: 2026-11-06
 - **The row:** a function can hand its caller two or more words through one
   call with no cell built, and the tree's three judges of a call (the TAL
   checker, the closure dispatcher's stated return, the self-hosting fixpoint)
-  each hold over the new form.
+  each hold over the new form. The TAL checker is not on the compile path
+  (`docs/definitions/status-ledger.md:239`), so the form also owes a judge of
+  result arity that runs on every compile (§3 item 7).
 - **Serves:** requirement 1 of [[arcs/emitted-speed-arc]], "**The round subject
   allocates nothing.**" X2 is the boundary half of it. The observable moves only
   once a producer emits the form: `X3`'s transformation, or a hand-authored
@@ -38,6 +40,10 @@ updated: 2026-11-06
 ## 2. What the tree holds
 
 Measured 2026-11-06 against `HEAD` `d8712f25`, code read with `git show HEAD:`.
+The design audit re-read every cited `lib/` line on 2026-11-07 at `HEAD`
+`84bd8714`, where no cited `lib/` or `prog/` file had changed, and added the rows
+and the `t6`, `t7` and `cov.chiral` probes marked 2026-11-07, run one at a time on
+the same binary.
 
 - **Bank:** none holds this concept. [[banks/erasure]] holds the uniform erased
   word as shard F and [[banks/memory]] the arena as shard 1. A grep of both and
@@ -85,7 +91,15 @@ under an unlimited stack at 1M. Under an 8 MB stack it completes at 20,000
 iterations and segfaults at 30,000, so each iteration holds roughly 280 to
 420 B of stack that is never released. The cause is in the emitter: a tail call
 with more arguments than six is demoted to a plain call and return
-(`lib/lowering/mach/emit-core.chiral:417-427`, the budget at `:434`).
+(`lib/lowering/mach/emit-core.chiral:417-427`, the budget at `:435`).
+
+**The consumer's own loop is past six already.** Measured 2026-11-07 on the
+same binary: `t6`, a self tail call with six arguments, runs 1M iterations
+under an 8 MB stack and prints its checksum; `t7`, the same loop with seven,
+segfaults (exit 139). The neuron loop's `go` takes seven
+(`tools/bench/neuron-loop.sh:56`), so its own tail call is demoted today under
+every shape, and the bench runs under `ulimit -s unlimited` (`:24`). What `b8`
+adds is a second tail call past six at the product-returning site itself.
 
 ### The boundary as built
 
@@ -95,15 +109,21 @@ with more arguments than six is demoted to a plain call and return
 | the erased call: `ti-call` defines one `dst` | `lib/lowering/tal/ir.chiral:24` | IMPLEMENTED | the same |
 | hand-authored erased TAL: **226 `(ti-ret` and 397 `(ti-call`** occurrences in `lib/lowering/tal/sys.chiral` (165, 337), `lib/lowering/tal/bytes.chiral` (46, 27), `prog/zero-subject.chiral` (11, 26) and `lib/lowering/tal/sys-linkage.chiral` (4, 7) | `grep -o` over `git show HEAD:` | IMPLEMENTED | the sys face and the byte floor |
 | the typed return: `t-ret (src I64)`, `TFn`'s one `ret`, `TalSig`'s one `ret`, `i-call`'s one `dst` and `ty` | `lib/lowering/tal/ssa.chiral:38`, `:40`, `:44`, `:29` | IMPLEMENTED | lowering, the checker, the interpreter, the optimizer |
+| the typed sites a widening in place re-spells: **16 `(t-ret`, 14 `(i-call`, 9 `(talsig` and 26 `(tfn`** under `lib/` and `prog/`, and the checker's own fixtures, 14, 4, 2 and 16, in `tools/test/tal-check.sh`. `TalSig` is also every prim's signature (`tck-ce-prims`, `check.chiral:207`) | `git grep -o -F` over `HEAD` | IMPLEMENTED | the same |
 | the checker's return rule: `t-ret`'s register against the declared `ret` by `tal-ty=?` | `lib/lowering/tal/check.chiral:256-258` | IMPLEMENTED | `ck-fn` (`:289-291`) |
 | the checker's call rule: `ck-app` checks args against the sig and `sigret` against the one annotation, then binds one `dst` | `lib/lowering/tal/check.chiral:159-166` | IMPLEMENTED | `i-prim` and `i-call`, `:206-213` |
 | `tal-ty=?`'s first arm: `tt-word` matches **every** type on either side | `lib/lowering/tal/check.chiral:68-77`, the arm at `:70` | IMPLEMENTED | every comparison above |
 | the checker is off the compile path, gated on its own fixtures by `tools/test/tal-check.sh` which no phase dispatches | `docs/definitions/status-ledger.md:239` | DESIGNED rung on the ledger | `prog/optimizer-census.prog`, by hand |
 | `E256`: every `$apply_n` dispatcher's stated return is the erased word, `(some (nt-word))` | `lib/lowering/upper/closconv-driver.chiral:246-249`, `StatedSig` at `:111-114` | built, `docs/elements/ledger.md:509` | every closure call |
 | the erased word lives at the lowering type level and nowhere above it | `docs/decisions/decision-erased-word-level.md:39-40` | decided 2026-09-04 | a type variable lowers to one word |
-| `Mach`'s `cal` (one `dst`) and `ret` (one slot), two conformers | `lib/lowering/mach/mach.chiral:34-35`; `lib/lowering/x64/mach.chiral:1648`, `:1706`; `lib/lowering/listing/mach.chiral:67` | IMPLEMENTED | `emit-core.chiral:169-172`, `:445`, `:493` |
-| the outgoing stack zone for arguments past six, the place a result past the register budget would also go | `x-cal-stack`, `lib/lowering/x64/mach.chiral:1626` | IMPLEMENTED | `x-cal` |
-| a call clobbers all six argument registers, so a result returned in them costs the residency tracker nothing new | `lib/lowering/x64/mach.chiral:569` | IMPLEMENTED | `res-kill-args`, `emit-core.chiral:91` |
+| `Mach`'s `cal` (one `dst`) and `ret` (one slot), two conformers | `lib/lowering/mach/mach.chiral:34-35`; `lib/lowering/x64/mach.chiral:1648`, `:1706`; `lib/lowering/listing/mach.chiral:64-67` | IMPLEMENTED | `emit-core.chiral:169-172`, `:445`, `:493` |
+| the outgoing stack zone for arguments past six, the place a result past the register budget would also go | `x-cal-stack`, `lib/lowering/x64/mach.chiral:1626`. `x-cal` pops the zone right after the call and then stores `rax` (`:1670-1674`) | IMPLEMENTED | `x-cal` |
+| a call clobbers all six argument registers, so a result returned in them costs the residency tracker nothing new | `lib/lowering/x64/mach.chiral:569`; the table: `"cal"` maps to `clb-all`, indices 0 to 5 (`:1421-1423`, `:1447`) | IMPLEMENTED | `res-kill-args`, `emit-core.chiral:91` |
+| argument register index 2 is `rdx`, and the conformer already moves it to and from a slot | `arg-modrm` 2 is ModRM 149, register field `010` (`lib/lowering/x64/mach.chiral:125`); `x-store-arg`, `x-load-arg` (`:133-139`). `rdx` is scratch only inside `bin:/`, `bin:%`, `mulhi`/`mulhu` and `bpt` (`:1415-1419`, `:1449-1458`) | IMPLEMENTED | the register arguments of `x-cal-regs` |
+| the erased path runs through a neutral form: `erase` writes `n-call` and `n-ret`, `reify` rebuilds `ti-call` and `ti-ret` one to one | `lib/typing/erased-nf.chiral:31`, `:42`; `lib/lowering/tal/erase.chiral:196`, `:243`; `lib/lowering/tal/reify.chiral:30`, `:40` | IMPLEMENTED | every lowered function |
+| two compile-path judges read a call through a `ti-call` arm and pass every other `TInstr` by an `_` arm: H8's manifest walk and `E204`'s pure-library closure | `xw-instr`, `lib/lowering/compile-emit.chiral:232-238`; `plib-instr`, `:309-316`; `ck-ti-instr` defaults the same way for syscalls (`lib/lowering/tal/sys-check.chiral:43-46`) | IMPLEMENTED | `manifest-offender`, `pure-lib-offender` at emit |
+| a `case` missing a constructor is refused at load, so a new `TCode` constructor forces an arm in every walker with no `_` | measured 2026-11-07, `cov.chiral`: `load: non-exhaustive case` | IMPLEMENTED | the kernel's coverage check |
+| a type variable lowers to the word | `(t-var i)` to `(nt-word)`, `lib/lowering/compile-front.chiral:98` | IMPLEMENTED | `term->ntalty` |
 | the lowering already lifts a non-tail `case` into a function `name$N` that takes the whole live environment as parameters | `lib/lowering/upper/lower.chiral:311-320` | IMPLEMENTED | `expr-case` |
 | the typed consumers of `t-ret` and `i-call`: erasure, the interpreter, `fold`/`dead`/`rmap`, `eff-lower`, `compile-back`, the census | `lib/lowering/tal/erase.chiral:196,243`; `lib/lowering/tal/eval.chiral:135,175`; `lib/lowering/upper/optimize.chiral:101,123,149,161,188,205,220`; `lib/lowering/upper/eff-lower.chiral:65,86`; `lib/lowering/compile-back.chiral:61,80,139,149,157,306`; `prog/optimizer-census.prog` | IMPLEMENTED | the shipping path |
 | the measured producer: `nb-pool-read` builds `(ti-cona 16 0 (cons 15 (cons 0 nil)))` and returns it; its two failure arms return the one word `nb-arena-fail` gives | `lib/lowering/tal/sys.chiral:1177` | IMPLEMENTED | `pool-read` (`lib/ports/pool.port:30`) |
@@ -112,10 +132,33 @@ with more arguments than six is demoted to a plain call and return
 
 ### Prior art
 
-No `FD` row covers a multi-value return or a constructed-product result. A grep
-of `records/findings.md` for `worker.wrapper`, `CPR`, `unboxed tuple`,
-`multi-value`, `return slot` and `MLton` returns `FD-144` alone, which is
-closures. The pins in the tree that bear on it:
+`FD-153` is the research this row owed: GHC, OxCaml and MLton return a product
+as separate words with no cell, and each still boxes where the result's width
+is unknown. Its pins, read against this design:
+
+- **GHC's worker/wrapper returns through the multi-value form.** The wrapper
+  reboxes, GHCWWUTILS:189 "(# i, b, c #) -> MkT i b c  -- rebox result", and the
+  worker returns "CPR transit variables of the unboxed MkT" (GHCWWUTILS:192),
+  the span `GHCWWUTILS:184-199`. The two halves of this row's title are layers
+  in GHC, and only one of them is a choice.
+- **GHC returns in registers then the stack,** GHCCALLCONV:62 "then switch to
+  the stack when we first run out of registers", six on x86-64
+  (GHCX86REGS:100-105). **GHC lets an unboxed-tuple function be a closure
+  target:** the arrow takes any representation on its right, GHCREPPOLY:34.
+- **OxCaml's flambda 2 unboxes a result only for a function called directly.**
+  The reaper changes a calling convention only when OXREAPER:40 "the closure for
+  the function must not escape, and there must only be direct calls to that
+  function", and OXREAPER:54 "Functions that are called indirectly may not be
+  unboxed." `[@unboxable]` keeps a boxing wrapper for indirect calls
+  (OXUNBOXPARAMS:16-17).
+- **MLton's SSA carries a return vector,** MLTONSSATREE:192 "returns: Type.t
+  vector option,", every result in a stack slot.
+- **The psABI** returns two INTEGER eightbytes in PSABILEVELS:822 "sequence
+  \RAX, \RDX is used.", `rdx` being PSABILEVELS:745 "2$^{\rm nd}$ return
+  register", and an aggregate past two eightbytes through a block the caller
+  provides (PSABILEVELS:811).
+
+The pins already in the tree that bear on it:
 
 - **GHC runs CPR as one stage with worker/wrapper and refuses CPR without it:**
   `GHCPIPELINE:174` `[CoreDoDemand True,CoreDoCpr,CoreDoWorkerWrapper]`, and
@@ -131,37 +174,25 @@ closures. The pins in the tree that bear on it:
   superscript "\*"."
 - **OCaml flambda (the pinned manual is flambda 1)** unboxes closures' free
   variables and specialised arguments (`FLAMBDA:82-84`, `:124-128`). The pin
-  names no unboxing of a result.
+  names no unboxing of a result; OXREAPER above is flambda 2.
 
-Read in this run and **not pinned**, so owed:
-
-- GHC `compiler/GHC/Core/Opt/WorkWrap/Utils.hs`, sha256 prefix
-  `ee8f6b19308f17b3`, lines 180-198: the wrapper calls the worker and reboxes,
-  "`case <work_fn> a b n of (# i, b, c #) -> MkT i b c`", and the worker returns
-  "CPR transit variables of the unboxed MkT result in an unboxed tuple". **GHC's
-  worker/wrapper returns through the multi-value form.** The two halves of this
-  row's title are layers in GHC, and only one of them is a choice.
-- MLton `mlton/ssa/ssa-tree.sig`, sha256 prefix `26a8335eba9f33dc`, `:192` and
-  `:214`: an SSA function's `returns: Type.t vector option`.
-- Unread: the x86-64 psABI's classification of a two-eightbyte INTEGER return
-  into `rax:rdx` and its hidden pointer past 16 B, and whether flambda 2
-  unboxes a result.
-
-**Research owed:** one `research` run, an `FD` row pinning the two files read
-above, the psABI return classification and flambda 2's result unboxing.
-Nothing in §5 rests on the unread two.
+`FD-153` left three things unsettled, none of which §5 rests on: how GHC's code
+generator receives an unboxed tuple from an unknown call, whether OxCaml calls
+an unboxed-product closure indirectly in registers, and any compiler's per-call
+figure for a multi-value return.
 
 ## 3. The delta
 
-Six things are missing. The shards beside them are built.
+Seven things are missing. The shards beside them are built.
 
 1. **A typed form for a call that returns n words.** `TalSig`, `TFn`, `t-ret`
    and `i-call` all carry one result (`ssa.chiral:29,38,40,44`).
 2. **A checker rule for it**, sound against `tal-ty=?`'s `tt-word` arm
    (`check.chiral:70`), which accepts any type where a word is expected.
 3. **An erased form**, `TCode` and `TInstr` carrying n results
-   (`ir.chiral:24,43`), and an emitter arm for it, tail calls included
-   (`emit-core.chiral:417-440`).
+   (`ir.chiral:24,43`), the neutral form between them carrying the same
+   (`erased-nf.chiral:31,42`, rebuilt by `reify.chiral:30,40`), and an emitter
+   arm for it, tail calls included (`emit-core.chiral:417-440`).
 4. **A `Mach` calling convention for n results** on both conformers, with
    result 0 where a single result goes today so nothing already compiled moves.
 5. **The interpreter and the optimizer over n results** (`eval.chiral:135,175`;
@@ -170,6 +201,15 @@ Six things are missing. The shards beside them are built.
 6. **A stated relation to `E256` and to the erased type variable:** where a
    function returning n words meets a seam stated as one word, something has to
    box, and today nothing says what.
+7. **A judge of result arity on the compile path.** The typed checker of item 2
+   runs only on its own fixtures and inside `prog/optimizer-census.prog`
+   (`status-ledger.md:239`), and nothing in the
+   erased image compares a call's results with its callee's: a `ti-call`
+   against a two-word callee would keep `rax` and drop `rdx`, and a two-result
+   call against a one-word callee would read a stale `rdx`. The erased walks
+   that do run read calls through a `ti-call` arm and pass the rest by `_`
+   (`compile-emit.chiral:232-238`, `:309-316`), so a new call constructor would
+   cross H8's manifest and `E204`'s closure unseen.
 
 What X2 does **not** own: which functions return n words (`X3`), whether a
 single-constructor product is a cell (`X1`), and the lowering rule that binds a
@@ -186,38 +226,82 @@ single-constructor product is a cell (`X1`), and the lowering rule that binds a
   `dsts (List I64)` and `tys (List TalTy)`. One result is the list of length
   one, so the typed side has one form and the arity is the list's length. The
   erased IR gains two constructors beside the two it has: `ti-retn (srcs)` in
-  `TCode` and `ti-calln (dsts) (fname) (args)` in `TInstr`. Erasure emits
+  `TCode` and `ti-calln (dsts) (fname) (args)` in `TInstr`, and the neutral
+  form gains `n-retn` and `n-calln` beside `n-ret` and `n-call`. Erasure emits
   `ti-ret` and `ti-call` for length one, so the 623 hand-authored sites stay as
   written. `Mach`'s `ret` and `cal` retype to lists. On x64 result 0 goes in
-  `rax`, as today, the next results go in argument registers, and results past
-  the register budget go in the caller's outgoing zone, the same zone
-  `x-cal-stack` already fills for arguments past six (`mach.chiral:1626`). The
-  caller reserves the larger of the two. GHC's unboxed tuple and `MultiValAlt`,
-  MLton's `returns` vector and Wasm's `value*` are this shape.
+  `rax`, as today, and **result 1 in `rdx`**, the psABI's second return
+  register (PSABILEVELS:745, :822), so a two-word result is laid out as a
+  two-INTEGER C struct return wherever a foreign seam reads one. It costs
+  nothing: `rdx` is argument register 2 (`x64/mach.chiral:125`), which `cal`
+  already clobbers (`clb-all`, `:1421-1423`, `:1447`), and `x-store-arg 2` and
+  `x-load-arg 2` already move it (`:133-139`). The order past result 1 and the
+  register count are §5 question 5. Results past the register budget go in the
+  caller's outgoing zone, the same zone `x-cal-stack` already fills for
+  arguments past six (`mach.chiral:1626`). The caller reserves the larger of the
+  two, and since `x-cal` pops the zone right after the call (`:1670-1674`), it
+  reads the zone's results before the pop. Past two words the psABI uses a
+  caller block whose address goes in `rdi` (PSABILEVELS:811); this shape keeps
+  the zone instead, so it matches the psABI at two results only. GHC's unboxed
+  tuple and `MultiValAlt`, MLton's `returns` vector, flambda 2's unboxed return
+  and Wasm's `value*` are this shape.
+- **The erased walks that judge calls:** `xw-instr` (H8,
+  `compile-emit.chiral:232-238`) and `plib-instr` (`E204`, `:309-316`) each read
+  `ti-calln` as a call, and each loses its `_` arm for an arm per constructor, so
+  the coverage check (§2, `cov.chiral`) forces the next call form to be read
+  too. `ti-retn` needs no such step: every `TCode` walker matches with no `_`, so
+  load refuses each one until it has the arm.
+- **The arity judge on the compile path:** every return terminator of an erased
+  function has the same number of `srcs`, which is the function's result count,
+  and every `ti-call` names a callee of one result and every `ti-calln` one of
+  `length dsts`. Every path of a `TCode` ends in `ti-ret`, `ti-retn` or a
+  `ti-tcase` whose arms do, and a tail call is a call followed by a return, so
+  the count is read locally with no fixpoint. It walks the whole image, lowered
+  and hand-authored alike, which is what the typed checker cannot reach.
 - **Checker:** `ck-term` checks `srcs` against `rets` pointwise with lengths
   equal. `ck-app` checks `dsts` and `tys` against `rets` the same way. No
   `TalTy` gains a constructor, so `tal-ty=?` is never asked whether n words
-  match one.
+  match one. The length carries all of the new soundness: `tal-ty=?`'s first
+  arm (`check.chiral:70`) and the `tt-word` arm of every other
+  (`:71-76`) accept any type against the word, so a word-typed result position
+  checks nothing pointwise, as a word-typed argument does today. Each
+  comparison keeps its argument order, got before declared in `ck-term`
+  (`:257`) and the signature before the annotation in `ck-app` (`:164`), so the
+  preorder of [[decisions/decision-tal-word-top]] (`enforcement/N15`, unminted)
+  applies pointwise unchanged when it lands.
 - **`E256`:** a dispatcher's stated return stays `nt-word`
   (`closconv-driver.chiral:249`). A `$apply_n` arm that calls a function whose
-  `rets` has length two is an `i-call` with one `dst` against two `rets`, and
-  `ck-app` refuses it on length. So the shape **forbids an n-word function as a
-  closure target.** Whatever produces n-word functions keeps a one-word
-  wrapper for every function that escapes into a closure, and that wrapper is
-  GHC's: call the worker, rebox. The same holds at a type variable, which lowers
-  to one word (`decision-erased-word-level.md:39-40`).
+  `rets` has length two is an `i-call` with one `dst` against two `rets`. The
+  typed checker refuses it on length, and on the compile path the arity judge
+  refuses the erased `ti-call` it becomes. So the shape **forbids an n-word
+  function as a closure target.** That is this tree's choice through `E256`,
+  and it is flambda 2's: OXREAPER:54 "Functions that are called indirectly may
+  not be unboxed." GHC is wider, since its arrow takes an unboxed tuple on the
+  right (GHCREPPOLY:34). Whatever produces n-word functions keeps a one-word
+  wrapper for every function that escapes into a closure: call the worker,
+  rebox. That wrapper is GHC's CPR wrapper (GHCWWUTILS:189) and flambda 2's
+  (OXUNBOXPARAMS:16-17); a hand-written GHC unboxed tuple needs none. The same
+  holds at a type variable, which lowers to the word
+  (`compile-front.chiral:98`, `decision-erased-word-level.md:39-40`), and
+  where GHC and OxCaml box as well (`FD-153`).
 - **Fixpoint:** with no producer, erasure only ever sees lists of length one,
   so every program, the compiler included, lowers to the instructions it lowers
-  to today. `C1 == C2` follows, and a stronger check is cheap: every ELF the
-  suite builds is byte-identical before and after.
-- **Costs:** the widening is mechanical on the typed side, about 13 `t-ret`, 13
-  `i-call` and 9 `talsig` sites (§2). New arms go in each erased-IR walker:
-  `emit-core`, `reify`, `sys-check`, `sys-linkage`, `compile-emit`. There are
-  two `Mach` conformers. `dead`'s `droppable?` must ask about several `dst`s. A
-  per-call figure for the n-word call is **not measured**. The nearest
-  measured forms are `r1` at 4.2 to 4.6 ns and `rp` at 6.0 ns. The n-word call
-  is one call with n register moves and n slot stores, so the estimate falls
-  between those two.
+  to today. `C1 == C2` follows. The stronger check is over the object programs
+  whose sources X2 does not edit: each suite ELF whose import closure holds no
+  file X2 edits is byte-identical before and after. 32 roots under `prog/` and
+  `tools/` import a `lowering/` module at `HEAD`, `prog/compiler.prog` among
+  them, so those are listed with their result and are not a row the check
+  claims.
+- **Costs:** the widening is mechanical on the typed side, the 16 `t-ret`, 14
+  `i-call`, 9 `talsig` and 26 `tfn` sites of §2, every prim signature
+  `TalSig` carries, and `tal-check.sh`'s fixtures. New arms go in each
+  erased-IR walker: `emit-core` (`cenv-step :60`, `res-def-kill :125`,
+  `emit-instr :169`, `tail-call-of :428-440`, `emit-code :445`), `reify`,
+  `erase`, `sys-check`, `compile-emit`. There are two `Mach` conformers.
+  `dead`'s `droppable?` must ask about several `dst`s. A per-call figure for the
+  n-word call is **not measured**. The nearest measured forms are `r1` at 4.2 to
+  4.6 ns and `rp` at 6.0 ns. The n-word call is one call with n register moves
+  and n slot stores, so the estimate falls between those two.
 - **Forbids:** an n-word function behind a closure or a type variable,
   described above. It also forbids a two-result *prim*, since `i-prim` stays
   single-result. `C38` is that, and `X7`/`E189` met the widening multiply with
@@ -236,7 +320,11 @@ single-constructor product is a cell (`X1`), and the lowering rule that binds a
   (`emit-core.chiral:417-427`), and the loop's stack grows by about 280 to 420 B
   per iteration until 8 MB runs out between 20,000 and 30,000 iterations.
   **Both measured consumers are past six:** the neuron loop's continuation is
-  eight words, and a ChaCha round carries sixteen lanes. Shape B also needs one
+  eight words, and a ChaCha round carries sixteen lanes. The neuron loop's own
+  seven-word tail call is demoted today under every shape (`t7`, §2), so the
+  budget does not separate the shapes there; what separates them is that B adds
+  a demoted tail call at every product-returning site past six, and A adds no
+  tail call at all. Shape B also needs one
   worker per distinct continuation, which is code growth of the inliner's kind
   without its budget.
 - **Forbids:** a hand-authored callee, since `nb-pool-read` is TAL that nothing
@@ -280,28 +368,29 @@ the sub-fork goes to the list on the checker's own rule.
 
 - **Chosen: Shape A**, the n-ary return. The typed IR widens in place, the
   erased IR is additive, the `Mach` widens in place, and result 0 stays in
-  `rax`. Four reasons.
-  1. Shape B fails both measured consumers at the tail-call budget, measured
-     here at `b8`, and cannot reach a hand-authored callee.
+  `rax`, result 1 in `rdx`. Four reasons.
+  1. Shape B adds a demoted tail call at both measured consumers, measured
+     here at `b8`, where A adds none, and B cannot reach a hand-authored callee.
   2. Shape D is refused by linearity on the measured consumer.
   3. Shape C needs `B3` and a pointer type in the floor checker to do what A
      does below the seam.
   4. The published worker/wrapper is not a rival to A. GHC's worker returns an
-     unboxed tuple (`WorkWrap/Utils.hs:180-198`, owed pin), and
+     unboxed tuple (`GHCWWUTILS:184-199`), and
      `GHCPIPELINE:175` refuses CPR without the wrapper. **Worker/wrapper is the
      arrangement A forces at the `E256` seam**, and it belongs to `X3`.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Multi-value return or worker-wrapper | RESOLVED: A, with the wrapper as `X3`'s | measured in §2; `GHCPIPELINE:174-175` and the owed `WorkWrap/Utils.hs` pin put them in layers |
+| 1 | Multi-value return or worker-wrapper | RESOLVED: A, with the wrapper as `X3`'s | measured in §2; `GHCPIPELINE:174-175` and `GHCWWUTILS:184-199` (`FD-153`) put them in layers |
 | 2 | Typed arity as a list of results or as a multi-word `TalTy` | RESOLVED: the list | `tal-ty=?`'s arm at `check.chiral:70` makes the second unsound against `closconv-driver.chiral:249` |
-| 3 | Erased IR widened in place or additive | RESOLVED: additive `ti-retn` and `ti-calln` | 623 hand-authored sites (§2) against new arms in five walkers. The `Mach` and `TInstr` have grown by addition before: `galo` beside `alo`, `ldr`, `binr`, `binir` (`mach.chiral:58-62`) |
-| 4 | `Mach` widened in place or new fields | RESOLVED: in place | two conformers and three call sites (`emit-core.chiral:172,445,493`). A new field rewrites every positional accessor (`mach.chiral:64-110`). Result 0 in `rax` keeps one result byte-identical |
-| 5 | The register count for results, and the zone layout past it | DEFERRED to the SPEC | a target choice below the seam. The SPEC reads `x-cal-stack` (`mach.chiral:1626`) and the residency tracker (`emit-core.chiral:75-125`) |
-| 6 | What crosses `$apply_n` and a type variable | RESOLVED: one word, boxed by a wrapper | `E256`'s stated return, `closconv-driver.chiral:246-249`; `decision-erased-word-level.md:39-40` |
+| 3 | Erased IR widened in place or additive | RESOLVED: additive `ti-retn` and `ti-calln`, with the two call-judging walks made exhaustive | 623 hand-authored sites (§2) against new arms in five walkers. The `Mach` and `TInstr` have grown by addition before: `galo` beside `alo`, `ldr`, `binr`, `binir` (`mach.chiral:58-62`). An added `TInstr` passes every `_` arm silently, and two of those arms are judges (`compile-emit.chiral:238`, `:316`), so they lose the `_` and the coverage check holds them (§2, `cov.chiral`) |
+| 4 | `Mach` widened in place or new fields | RESOLVED: in place | two conformers and three call sites (`emit-core.chiral:172,445,493`). A new field rewrites every positional accessor (`mach.chiral:64-137`). Result 0 in `rax` keeps one result byte-identical |
+| 5 | The register count for results past `rdx`, their order, and the zone layout past them | DEFERRED to the SPEC | a target choice below the seam. Result 1 is `rdx` (Shape A). The SPEC reads `x-cal-stack` (`mach.chiral:1626`), `x-cal`'s pop of the zone (`:1670-1674`), the residency tracker (`emit-core.chiral:75-125`), and `clb-clean?`, whose `"ret"` entry is stated as rax-or-nothing (`x64/mach.chiral:1407-1409`, `:1437`) and stops being so for a return that loads `rdx` |
+| 6 | What crosses `$apply_n` and a type variable | RESOLVED: one word, boxed by a wrapper | `E256`'s stated return, `closconv-driver.chiral:246-249`; `compile-front.chiral:98`; `decision-erased-word-level.md:39-40`; flambda 2 draws the same line (OXREAPER:40, :54) |
 | 7 | Who produces n-word functions and who binds a `case`'s fields from one | DEFERRED to `emitted-speed/X3` | the arc's row: "the transformation itself" |
 | 8 | A two-result prim, `C38` | out of this row | `X7` met the multiply with two ops (`E189`). The rest of `C38`'s consumers are bucket C rows that requirement 6 disposes |
 | 9 | `nb-pool-read`'s failure arms return one word | DEFERRED to the SPEC of whichever element rewrites it | under A every arm returns n. Today the arms return `nb-arena-fail`'s word (`sys.chiral:1177`) |
+| 10 | Where the compile-path arity judge sits | DEFERRED to the SPEC | the rule is Shape A's. The image it must see whole is `native-lib ++ link-lib ++ obj` (`compile-emit.chiral:349`), which `ck-tiprog` already walks at emit (`:353`); `pure-lib-offender` (`:350`) walks `native-lib` alone, so it is not a home |
 
 **What X2 hands `X1`, which is the edge the arc names.** A transparent product
 can cross a direct call in n words both ways: arguments already do, and results
@@ -312,10 +401,19 @@ one-word seam. It cannot make the product never a cell. The arc's
 that sentence.
 
 ⚑ **Sequencing.** `E259`, specced and building next, puts a slot load and store
-into the TAL and `Mach` floors (`docs/elements/catalog.md:690`). X2 edits
-`ir.chiral`, `ssa.chiral`, `check.chiral`, `mach.chiral` and
-`x64/mach.chiral`, which are the same files. X2's build follows `E259`'s, so
-each file has one writer at a time.
+into the TAL and `Mach` floors (`docs/elements/catalog.md:690`), with two new
+`Mach` fields and every accessor rewritten
+(`docs/elements/specs/E259-region-indexed-buffer-SPEC.md:194-196`). Its plan
+touches `ssa.chiral`, `ir.chiral`, `check.chiral`, `eval.chiral`,
+`erase.chiral`, `reify.chiral`, `erased-nf.chiral`, `mach.chiral`,
+`x64/mach.chiral`, `listing/mach.chiral`, `emit-core.chiral`,
+`optimize.chiral`, `lower.chiral`, `compile-back.chiral`, `compile-emit.chiral`
+and `sys.chiral`, which is nearly every file X2 edits. `E82`, specced, touches
+`ir.chiral`, `mach.chiral`, `x64/mach.chiral`, `listing/mach.chiral`,
+`emit-core.chiral`, `erase.chiral`, `compile-emit.chiral` and `optimize.chiral`
+as well. X2's build follows both, so each file has one writer at a time, and
+every line this design cites in those files moves before X2's SPEC is written;
+the SPEC re-measures against the `HEAD` it is written on.
 
 No NEEDS-AUTHOR. Every row above is derived from a settled doc, from a
 measurement, or from a row that exists.
@@ -323,27 +421,30 @@ measurement, or from a row that exists.
 ## 6. The mint packet
 
 - **Elements: one.** The typed form, the checker rule, the erased form, the
-  `Mach` convention and the interpreter constrain each other. A checker rule
-  without the emitter has nothing to judge, and an emitter form without the
-  rule is the unchecked return the floor exists to refuse. All of them owe one
-  fixpoint cycle together.
+  `Mach` convention, the compile-path arity judge and the interpreter constrain
+  each other. A checker rule without the emitter has nothing to judge, and an
+  emitter form without a judge that runs on the compile is the unchecked return
+  the floor exists to refuse. All of them owe one fixpoint cycle together.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/emitted-speed-arc.md:16-20`), so the mint takes the next number
   free tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The n-ary return: a call hands back n words with no cell.** The typed TAL carries a list of results on TalSig, TFn, t-ret and i-call, checked pointwise with lengths equal; the erased TAL adds ti-retn and ti-calln beside ti-ret and ti-call, emitted only past one result; Mach's ret and cal take lists, result 0 in rax and the rest in registers then the outgoing zone x-cal-stack already fills. A closure dispatcher's return stays the erased word, so an n-word function is never a $apply_n target and a one-word wrapper reboxes at that seam and at a type variable | primitive | Wasm multi-value (WASMMULTIVAL:7-8, :136-138); GHC unboxed tuples, MultiValAlt (GHCSTGSYN:495) and CPR with worker/wrapper (GHCPIPELINE:174-175); MLton SSA returns (owed pin) | published-pattern | requirement 1 of the emitted-speed arc through X3; the 24 B PoolReadR cell per read (docs/benchmarks/neuron-loop-allocation.md:61-63) and any two-field result, measured at 24 B and about 10.4 to 10.9 ns per call over a one-word return; a return replaced by tail calls demotes past six words and exhausts an 8 MB stack between 20,000 and 30,000 iterations, measured; designed by emitted-speed/X2 | SH |`
+  `| E<NN> | **The n-ary return: a call hands back n words with no cell.** The typed TAL carries a list of results on TalSig, TFn, t-ret and i-call, checked pointwise with lengths equal; the erased TAL and its neutral form add ti-retn and ti-calln beside ti-ret and ti-call, emitted only past one result, read as calls by the H8 and E204 walks and judged for result arity over the whole image at emit; Mach's ret and cal take lists, result 0 in rax, result 1 in rdx as the psABI returns two words, the rest in registers then the outgoing zone x-cal-stack already fills. A closure dispatcher's return stays the erased word, so an n-word function is never a $apply_n target and a one-word wrapper reboxes at that seam and at a type variable. It removes no cell by itself: X3 produces the form | primitive | Wasm multi-value (WASMMULTIVAL:7-8, :136-138); GHC unboxed tuples, MultiValAlt (GHCSTGSYN:495) and CPR with worker/wrapper (GHCPIPELINE:174-175, GHCWWUTILS:184-199); flambda 2's reaper, direct calls only (OXREAPER:40, :54); MLton SSA returns (MLTONSSATREE:192); the psABI's rax:rdx return (PSABILEVELS:822); FD-153 | published-pattern | requirement 1 of the emitted-speed arc through X3; the 24 B PoolReadR cell per read (docs/benchmarks/neuron-loop-allocation.md:61-63) and any two-field result, measured at 24 B and about 10.4 to 10.9 ns per call over a one-word return; a return replaced by tail calls demotes past six words and exhausts an 8 MB stack between 20,000 and 30,000 iterations, measured; designed by emitted-speed/X2 | SH |`
 - **Ledger row:**
-  `| E<NN> | lowering | design | The n-ary return: typed results as a list on TalSig, TFn, t-ret and i-call, the checker over it, ti-retn and ti-calln in the erased TAL, Mach ret and cal over lists on both conformers, the interpreter and fold/dead/rmap over several dsts. Check: a native gate whose rows are every suite ELF byte-identical before and after; a hand-authored two-word return accepted by ck-fn, with mutants for a ret length mismatch, a call dsts mismatch and a two-word function called where one word is stated, each refused; the interpreter's pair agreeing with the emitted run; erased hand-TAL twins at 24 B and at 0 B per call with checksums equal; a result count past the register budget; a ti-calln/ti-retn tail call; a mutant of each Mach piece; BUILD RULE C1 == C2 | SH |`
-- **Size:** about 16 `lib/` files and `prog/optimizer-census.prog`, about 300
-  `lib/` lines plus a gate of about 200 lines. The basis is the occurrence
-  counts in §2: typed sites about 35 one-line wraps, checker about 25, the
-  interpreter about 20, erasure about 10, `emit-core` and the four erased
-  walkers about 45, `Mach` and two conformers about 80, the optimizer about 30,
-  `lower`, `eff-lower` and `compile-back` about 25. Every file is inside the
-  compiler's blob, so the full BUILD RULE applies: build-new, test, promote,
-  fixpoint.
+  `| E<NN> | lowering | design | The n-ary return: typed results as a list on TalSig, TFn, t-ret and i-call, the checker over it, ti-retn and ti-calln in the erased TAL and n-retn and n-calln in its neutral form, the H8 and E204 walks exhaustive over TInstr, a result-arity judge over the emitted image, Mach ret and cal over lists on both conformers with result 1 in rdx, the interpreter and fold/dead/rmap over several dsts. Check: a native gate, its judge built by the promoted binary through judge_build (records/author-calls.md:545-546), with rows: every suite ELF whose import closure holds no file this element edits byte-identical before and after, the rest listed with their result; a hand-authored two-word return accepted by ck-fn, with mutants for a ret length mismatch, a call dsts mismatch and a two-word function called where one word is stated, each refused; the same three refused at emit by the arity judge over erased hand TAL; a ti-calln into a crossing wrapper the profile does not permit refused by H8, and a native-lib ti-calln naming a routine outside it refused by E204; the interpreter's pair agreeing with the emitted run; erased hand-TAL twins at 24 B and at 0 B per call with checksums equal; result 1 read from rdx in the listing; a result count past the register budget read before the zone pops; a ti-calln/ti-retn tail call; a mutant of each Mach piece; BUILD RULE C1 == C2 | SH |`
+- **Size:** about 18 `lib/` files, `prog/optimizer-census.prog` and the
+  fixtures of `tools/test/tal-check.sh`, about 380 `lib/` lines plus a gate of
+  about 250 lines. The basis is the occurrence counts in §2: typed sites, 65 at
+  `HEAD` plus the prim signatures, about 70 one-line wraps, checker about 25,
+  the interpreter about 20, erasure, the neutral form and `reify` about 15,
+  `emit-core` and the other erased walkers about 45, the H8 and `E204` walks
+  made exhaustive about 30, the arity judge about 40, `Mach` and two conformers
+  about 80, the optimizer about 30, `lower`, `eff-lower` and `compile-back`
+  about 25. Every file is inside the compiler's blob, so the full BUILD RULE
+  applies: build-new, test, promote, fixpoint.
 - **Related:** [[arcs/emitted-speed-arc]], [[benchmarks/neuron-loop-allocation]],
   [[benchmarks/crypto-kernel-allocation]], [[benchmarks/OPT-CANDIDATES-2026-09]]
   (`A63`, `A74`, `A75`, `B4`, `B15`, `C38`, `D1`), [[banks/erasure]],
-  [[decisions/decision-erased-word-level]], `E256`, `E259`, `emitted-speed/X1`,
+  [[decisions/decision-erased-word-level]], [[decisions/decision-tal-word-top]],
+  `FD-153`, `E82`, `E204`, `E256`, `E259`, `emitted-speed/X1`,
   `emitted-speed/X3`.
