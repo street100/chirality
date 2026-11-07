@@ -5,8 +5,8 @@ title: the sandboxed seal
 kind: primitive
 origin: new
 req: 6
-status: blocked
-updated: 2026-10-31
+status: draft
+updated: 2026-11-06
 ---
 
 # memory-discipline/M9: the sandboxed seal
@@ -45,9 +45,9 @@ over scratch sources, and each one says whether it ran `check` or `compile`.
 |---|---|---|---|
 | the seat: one bit | `(data Seat () (s-pure) (s-proc))`, `lib/surface/syntax.chiral:12` | IMPLEMENTED | every arrow |
 | the membrane | `seat-sub`, `lib/typing/kernel.chiral:570-571`, read in `infer-app2`, `:896-905`; `E171` at `docs/elements/ledger.md:121` | ENFORCED, `tools/test/membrane.sh` | every application |
-| the row seat this row needs | `docs/arcs/parts/enforcement-N25.md:166-199`, `E39` at `docs/elements/ledger.md:116` | DESIGNED, audit BLOCKED at `:357` | nothing |
+| the row seat this row needs | `docs/arcs/parts/enforcement-N25.md:166-199`, `E39` at `docs/elements/ledger.md:116` | DESIGNED, audit BLOCKED at `:357`. ⚑ *2026-11-06: the design passed its re-audit (`docs/arcs/parts/enforcement-N25.md` §11) and its SPEC its audit ([[records/enforcement-arc]] EN-66); step 2 is built, `t-row` at `lib/surface/syntax.chiral:39` and the `st` label at `lib/typing/effect-row.chiral:26`, and the `Region` kind is its step 4* | nothing |
 | extern honesty | `load-extern-honest`, `lib/module/loader.chiral:463-471`, and the closed pure library at emit | ENFORCED, `tools/test/extern-honesty.sh` | every extern load |
-| the passes after the loader | `compile-front`, `lib/lowering/compile-front.chiral:488-494`: `tot-gate`, then `specialize-singletons`, then `closconv-sig` | IMPLEMENTED | every compile |
+| the passes after the loader | `compile-front`, `lib/lowering/compile-front.chiral:488-494`: `tot-gate`, then `specialize-singletons`, then `closconv-sig`. ⚑ *Under `E256` the front splits: `front-load` runs the load, `tot-gate` and `specialize-singletons` once (`:510-517`), and `front-round` re-runs the closure pass alone (`:518-519`)* | IMPLEMENTED | every compile |
 | a Term walker to copy | `sp-rw`, `lib/lowering/upper/specialize-singleton.chiral:125-145`. The tree holds no Term substitution: a grep for `subst` over the kernel, the surface and the two walkers returns nothing | IMPLEMENTED | `specialize-singletons` |
 | the optimiser on the shipping path | `opt-tfns` applies `fold` alone, `lib/lowering/compile-back.chiral:244-247`; `dead` is excluded by measurement, `:223-229` | IMPLEMENTED | every `TFn` |
 | what `fold` does | const and static-case rewrites over registers. `i-bnew`, `i-call`, `i-bget` and `i-bput` keep their place, and the const env holds registers only (`lib/lowering/upper/optimize.chiral:96-105`) | IMPLEMENTED | `opt-tfns` |
@@ -76,14 +76,14 @@ re-run since `E171` landed.
 
 | # | source | ran | result |
 |---|---|---|---|
-| S1 | a `->` def calling `(extern seal (-> (0 A (type 0)) (=> (0 s (type 0)) Unit A) A))` with a block | `compile` | `extern does not lower: lambda stays upper`. `M8`'s S1 ran `check` alone |
+| S1 | a `->` def calling `(extern seal (-> (0 A (type 0)) (=> (0 s (type 0)) Unit A) A))` with a block | `compile` | `extern does not lower: lambda stays upper`. `M8`'s S1 ran `check` alone. ⚑ *The source is as run at `cbf7e083`; under `records/author-calls.md:745` the binder is `(0 s Region)`. Rerun 2026-11-06 on the `E256` binary, same refusal, §7* |
 | S2 | `A` at `(Buf s)` | `compile` | `load: unknown name s` |
 | S4 | a block returning a closure declared bare `=>` that reads the handle | `check` | OK, the leak stands |
 | E | a `->` def `seal2` whose body is `(k Unit (unit))` | `compile` | `load: effectful application at a pure seat`, `E171` |
-| D1 | the block's body written in place, `(buf-get Unit (buf-new Unit 5))` in a `=>` def | `compile`, run | exit 7, correct. The region instantiated at `Unit` is dropped at the global's quantity-0 parameter |
+| D1 | the block's body written in place, `(buf-get Unit (buf-new Unit 5))` in a `=>` def | `compile`, run | exit 7, correct. The region instantiated at `Unit` is dropped at the global's quantity-0 parameter. ⚑ *Under `:745` the kernel refuses this source, `Unit` being no `Region`; the run stands as the measurement of what lowering does with the pass's output (`:163`)* |
 | D2 | an annotated `(lam (s u) …)` applied where it stands to `Unit` and `(unit)` | `compile` | `body: Unit` |
 | D3 | a monomorphic higher-order def over `(=> Unit I64)` | `compile`, run | exit 7, correct |
-| D4 | a higher-order def over `(=> (0 s (type 0)) Unit I64)`, body `(k Unit (unit))` | `compile` | `app does not lower: body: Unit` |
+| D4 | a higher-order def over `(=> (0 s (type 0)) Unit I64)`, body `(k Unit (unit))` | `compile` | `app does not lower: body: Unit`. ⚑ *As run; under `:745` the kernel refuses `(k Unit (unit))`, and a def applies a block only at a region binder of its own. `E256` leaves the lowering gap as it was, its h2 (`docs/elements/specs/E256-closure-dispatch-one-closure-sum-SPEC.md:42`)* |
 | D5 | a polymorphic higher-order def, `(0 A (type 0))`, block `(=> Unit A)` | `compile`, run | exit 7, correct |
 | D7 | two in-place bodies in one function, the function called twice with different arguments | `compile`, run | exit 12, correct |
 | Q0 | a linear capture in a block passed to an ω parameter | `compile` | `load: linear binder usage mismatch` |
@@ -97,7 +97,7 @@ rewritten after the loader meets no second judgment.
 
 ## 3. The delta
 
-1. **The seat.** `E39`'s, on `enforcement/N25`. This row adds nothing to it.
+1. **The seat.** `E39`'s, on `enforcement/N25`. This row adds nothing to it. ⚑ *The `Region` kind is `E39`'s too (`docs/arcs/parts/enforcement-N25.md` §10.2).*
 2. **A seal that lowers.** Every probe of a seal before today ran `check`, and the
    kernel's acceptance of the rank-2 block has stood in for the row's first half.
    Three routes to running it fail today: an extern receives first-order words and
@@ -110,7 +110,7 @@ rewritten after the loader meets no second judgment.
 4. **A home for each of FD-143's three obligations, each able to fail.**
 5. **A written row as an argument.** `e` needs instantiating and the kernel has no
    unifier, and `row` is reserved only as an arrow's first item
-   (`docs/arcs/parts/enforcement-N25.md:285-287`). NEEDS-AUTHOR, §5.
+   (`docs/arcs/parts/enforcement-N25.md:285-287`). NEEDS-AUTHOR, §5. ⚑ *Ruled 2026-11-06, `records/author-calls.md:747` (d): `(row …)` is a term head everywhere (`docs/arcs/parts/enforcement-N25.md` §10.3).*
 6. **The answer to G2 and G3**, and what `M8` and `unit-lane/N22` must therefore
    say.
 
@@ -140,7 +140,7 @@ seal's type states the removal (§4 Shape C).
   (`KOKATYPESKK:433`) as a cast extern.
 - **Costs:** a named hole in `E171`, against *"One atom with no exemptions"*
   (`PRINCIPLES.md:59`). D4 stands against its body, so it also needs an erased
-  argument through `$apply`, and each seal costs a closure cell and a dispatch.
+  argument through `$apply`, and each seal costs a closure cell and a dispatch. ⚑ *Under `records/author-calls.md:745` the body is unwritable: it applies `k` at a region and no term makes one (`docs/elements/specs/E39-effect-row-SPEC.md:92`).*
 - **Forbids:** nothing further.
 
 ### Shape C: a known-key extern, erased before closure conversion
@@ -150,17 +150,17 @@ seal's type states the removal (§4 Shape C).
   ```
   (extern seal
     (=> (row e) (0 A (type 0)) (0 e Row)
-        (1 k (=> (row (st s) e) (0 s (type 0)) Unit A))
+        (1 k (=> (row (st s) e) (0 s Region) Unit A))
         A))
   ```
 
   `A` and `e` are bound outside `s`, so neither can name it, and S2's scoping is the
   side condition. The removal of `st s` and no other entry is in the type: the block
   carries `(st s) e`, the seal's own arrow carries `e`. The caller writes the block
-  literally: `(seal I64 (row) (lam (s u) body))`.
+  literally: `(seal I64 (row) (lam (s u) body))`. ⚑ *2026-11-06: `:153` read `(0 s (type 0))`; `records/author-calls.md:745` gives a region binder the `Region` kind, and `:747` makes `(row)` a term head.*
 
   A pass beside `specialize-singletons` rewrites a saturated `seal` with a literal
-  two-binder block to `body`, with `s` substituted by `Unit` and `u` by `(unit)`.
+  two-binder block to `body`, with `s` substituted by `Unit` and `u` by `(unit)`. ⚑ *Under `:745` `Unit` is no `Region` and no term is one, so the rewritten body is outside the kernel's typing and is lowering input alone: nothing after the loader re-judges (`:94-96`), `s` at quantity 0 sits only at erased positions, and D1 and D7 measure the lowering dropping `Unit` there. The substitution walks `t-row`'s entries and variables and each Pi's seat row, §7.*
   Every other occurrence is left alone, and an extern with no arm refuses by name
   through the existing skip chain (S1). This is GHC's `runRW#` in the part that
   transfers, a known key handled by the compiler (`GHCSTHS:133`,
@@ -179,7 +179,7 @@ seal's type states the removal (§4 Shape C).
 - **Form:** Koka's `extern` (`KOKATYPESKK:386-389`) with a hand-written body.
 - **Costs:** this compiler defunctionalizes, so a closure is a tagged cell and calling
   one means a family's `$apply` (`lib/lowering/upper/closconv.chiral:1203`), keyed by
-  arrow shape. A hand body has no family to call. S1 is the measurement.
+  arrow shape. A hand body has no family to call. S1 is the measurement. ⚑ *Under `E256` the key is gone: one closure sum and a dispatcher per application arity (`docs/elements/ledger.md:509`). S1 still refuses on that binary, §7.*
 - **Forbids:** itself, on this tree.
 
 ## 5. The call
@@ -194,15 +194,15 @@ seal's type states the removal (§4 Shape C).
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Kernel rule or primitive | RESOLVED: primitive, Shape C | `docs/decisions/decision-effect-facets.md:110`, `PRINCIPLES.md:59`, FD-143 §2 |
-| 2 | Top over a region entry | **NEEDS-AUTHOR**, open at `records/author-calls.md:745` | written against the audit's option (a), and the table below states what changes |
-| 3 | The closure family key | not hit under any option, `records/author-calls.md:746` | re-verified below |
-| 4 | A row written as an argument, and top inside a row | **NEEDS-AUTHOR**, new | below |
+| 2 | Top over a region entry | **NEEDS-AUTHOR**, open at `records/author-calls.md:745` ⚑ *RULED 2026-11-06, option (d)* | written against the audit's option (a), and the table below states what changes. ⚑ *Under (d) Shape C stands with the binder at `Region`, §7* |
+| 3 | The closure family key | not hit under any option, `records/author-calls.md:746` ⚑ *dissolved into `E256`, built* | re-verified below |
+| 4 | A row written as an argument, and top inside a row | **NEEDS-AUTHOR**, new ⚑ *RULED 2026-11-06, `records/author-calls.md:747` (d)* | below |
 | 5 | A block in a variable | RESOLVED: refused by name at lowering, a recorded limit | D4 is general and no consumer names a variable block. §6 names the repair |
 | 6 | The block's quantity | RESOLVED: `1` | Q0 and Q1: a run holding a linear `Fd` needs it. The pass places the body once, which discharges a fourth obligation FD-143 does not list because its sources are ungraded |
 | 7 | One label or Koka's three (`KOKATYPESKK:386`) | RESOLVED: one, `st` | no consumer names a read-only row; an entry is a label with arguments, so splitting later adds entries (`docs/arcs/parts/enforcement-N25.md:237`) |
 | 8 | Does the seal free | RESOLVED: no | below |
 | 9 | Float-out | RESOLVED, gate in `M8` | below |
-| 10 | Re-entry | RESOLVED under option (a); fixture in this row, and DEFERRED(`E26`) for the alarm | below |
+| 10 | Re-entry | RESOLVED under option (a); fixture in this row, and DEFERRED(`E26`) for the alarm. ⚑ *Holds under (d), by where the handler's type is written, §7* | below |
 | 11 | The freeze | DEFERRED(`memory-discipline/M8`), with its table's change stated | below |
 | 12 | G2 | RESOLVED: one seal per run | below |
 | 13 | G3 | DEFERRED(`concurrency/CC1`, `concurrency/CC4`) | below |
@@ -215,7 +215,7 @@ the remaining row cannot name `s`. Every operation on a handle has `st s` in its
 row, so any closure over one that uses it has `s` in its type, and scoping refuses
 that type at the result, at a field and in an outer region's slot. X1 and X2 add the
 existential: a region cannot be hidden in a value of `(type 0)`, and were it hidden,
-using the handle needs an ambient holding `st t`, which only a seal over `t` removes.
+using the handle needs an ambient holding `st t`, which only a seal over `t` removes. ⚑ *X1 and X2 ran over `(0 t (type 0))`; at `(0 t Region)` neither refusal moves, §7.*
 Timany et al. prove this over a global heap with in-place update for a calculus of
 duplicable types (`RUNSTLR18:668`). The handle here is unrestricted and `s` is at
 quantity 0, so the sealed fragment sits in the part of the kernel that calculus
@@ -223,7 +223,7 @@ models, and linear values in the block stay under the ordinary usage rules with 
 body placed once. **That is this design's reading and it proves nothing about grades.**
 FD-62 item 5(e) stands open, and FD-143 §7 confirms no source closes it.
 
-### FLAG 1: what changes under each option
+### FLAG 1: what changes under each option ⚑ RULED 2026-11-06, option (d), whose column is §7
 
 | | (a) top is one atom, recommended by the audit | (b) top absolute, the seal refuses arrows in `A` | (c) top absolute, declared rows only |
 |---|---|---|---|
@@ -235,7 +235,7 @@ FD-62 item 5(e) stands open, and FD-143 §7 confirms no source closes it.
 | re-entry | closed by type | open through the outer slot | open |
 | a checkpointing block, `e` at top | seals, leaves ⊤ | seals, leaves ⊤ | seals, leaves ⊤ |
 
-### FLAG 2: re-verified
+### FLAG 2: re-verified ⚑ `records/author-calls.md:746` dissolved into `E256`, built
 
 The audit clears the block, *"since its row holds an entry either way"*
 (`docs/arcs/parts/enforcement-N25.md:454`). True, and under Shape C the stronger fact
@@ -246,7 +246,7 @@ the case `:452-454` describes. Shape C clears it too: an unsaturated `seal` stay
 unlowered, so the arrow never reaches a family. A consumer's `(=> (row e) …)`
 step is FLAG 2's own case and `N22` below avoids it.
 
-### NEEDS-AUTHOR: how a row is written as an argument
+### NEEDS-AUTHOR: how a row is written as an argument ⚑ RULED 2026-11-06, `records/author-calls.md:747` (d)
 
 **In plain words.** `e` is passed explicitly, because the kernel does not infer.
 The ruling covers a row as an arrow's first item, and nothing lets a program write
@@ -269,7 +269,7 @@ and no spelling inside a row.
   inner block touches an outer region.
 
 **Recommendation:** (a). The owner is `enforcement/N25`'s spelling, and this row needs
-the answer. It extends the ruling at `records/author-calls.md:538`, so it is a question.
+the answer. It extends the ruling at `records/author-calls.md:538`, so it is a question. ⚑ *The author ruled (d), which this list lacked: `(row …)` is a term head in every position and reads before a local `row`, and `prog/prose-lint.prog`'s `row` becomes `tsv-row` at `E39`'s build (`docs/arcs/parts/enforcement-N25.md` §10.3). (a) here was removed at reconcile for a reading that turns on a binding.*
 
 ### The seal frees nothing
 
@@ -300,7 +300,7 @@ of a block. It lands in three places that can fail:
 No form re-enters today (§2). The hazard is on the way: `E26`'s continuation is an
 ordinary closure and an unrestricted handle is no port, so by the bank's rule a continuation
 over a handle is ω and multi-shot, which is FD-143 3(b). **In this tree the closure's type
-closes it, under option (a).** A continuation that uses the handle has `st s` in its row, a
+closes it, under option (a).** ⚑ *Under (d) it closes by where the handler's type is written, §7.* A continuation that uses the handle has `st s` in its row, a
 handler outside the block cannot name `s`, and a bare `=>` continuation parameter does not
 cover the entry. A handler inside the block re-runs writes inside the region before the block
 returns, which is confined state, and the block still returns once. So `e` needs no
@@ -330,9 +330,9 @@ on an improper order. Futhark's read avoids the pair through an alias analysis, 
 kernel holds `is-linear` only (`lib/typing/kernel.chiral:325-330`).
 
 ```
-; a sketch, with n a constant
+; a sketch, with n a constant. ⚑ 2026-11-06: `ticks` bound (0 s (type 0)), now Region (records/author-calls.md:745)
 (def step (-> I64 I64) (lam (v) …))                    ; a scalar, 0 B
-(def ticks (=> (row (st s) e) (0 s (type 0)) (0 e Row) (Buf s I64 n) I64 Unit) …)
+(def ticks (=> (row (st s) e) (0 s Region) (0 e Row) (Buf s I64 n) I64 Unit) …)
 (def run (=> Unit (Arr I64 n))
   (lam (w) (seal-arr I64 n (row top)
     (lam (s u) (let (b (buf-new s I64 n)) (do (ticks s (row top) b 720000) b))))))
@@ -360,7 +360,7 @@ written `(=> (row (st s)) …)`, and that is honest: it holds a region and no au
 **The seal is silent.** `s` is a scope and says nothing of threads. A handle reaches one thread
 today because a second does not exist (§2), and that is the whole of the claim. The owner is the
 concurrency arc, which already reads this seam (`docs/arcs/concurrency-arc.md:223-225`): `CC1`
-pins the census, and `CC4` owns a region two processes map. Under option (a), a thread crossing
+pins the census, and `CC4` owns a region two processes map. Under option (a) ⚑ *and under (d), the crossing's type being written outside every block, §7*, a thread crossing
 with a bare `=>` closure parameter cannot take a closure using a handle, so the row that adds a
 thread crossing keeps it closed by not writing a row variable on that parameter. G3's relay fits
 this: one seal per lobe process, and the shared relay a `Pool` under `CC4`.
@@ -375,18 +375,18 @@ only if `M2` chooses a type-level phase.
 
 ## 6. The mint packet
 
-Blocked on `records/author-calls.md:745` and on the spelling above. A ruling of option (b) or (c)
+Blocked on `records/author-calls.md:745` and on the spelling above. ⚑ *Both ruled 2026-11-06, `:745` (d) and `:747` (d); the rows below are amended for the `Region` binder and (d)'s fixtures, §7. Nothing here waits on the author, and the build waits on `E39`.* A ruling of option (b) or (c)
 changes the row and the fixtures per the table. The build waits on `E39`.
 
 - **Elements:** one. The extern, the pass and the load check are one trust root and none has a
   meaning alone. `M8` adds its arms.
 - **Band:** `UNASSIGNED`. `E81-E85` is minted whole (`docs/arcs/memory-discipline-arc.md:18`).
 - **Catalog row:**
-  `| E<NN> | **The sandboxed seal**: one known-key extern `seal` of rank-2 type, whose block carries `(st s)` plus a row variable and whose own arrow carries the variable, erased before closure conversion by placing a literal block's body at the call; its declared type fixed at load; a block in a variable refused at lowering; frees nothing | primitive | Launchbury and Peyton Jones 1994, `runST`; Leijen 2014, `run`; GHC `runRW#` (`PAPER`) | shape | requirement 6 of the memory-discipline arc; the purity half of the author's 2026-09-30 ruling, FD-62, FD-143 | SH |`
+  `| E<NN> | **The sandboxed seal**: one known-key extern `seal` of rank-2 type over a `Region` binder, whose block carries `(st s)` plus a row variable and whose own arrow carries the variable, erased before closure conversion by placing a literal block's body at the call; its declared type fixed at load; a block in a variable refused at lowering; frees nothing | primitive | Launchbury and Peyton Jones 1994, `runST`; Leijen 2014, `run`; GHC `runRW#` (`PAPER`) | shape | requirement 6 of the memory-discipline arc; the purity half of the author's 2026-09-30 ruling, FD-62, FD-143 | SH |`
 - **Ledger row:**
-  `| E<NN> | seal | design | The sandboxed seal: `lib/memory/seal.chiral`, the erasing pass, the load check. Check: a gate phase with refusals for a result naming `s`, a block calling an uncovered crossing, a closure over a handle bare and with a written row, a library closure, a row variable at `{st s}`, a closure in an outer region's slot, a lying declaration, a variable block, an unsaturated `seal`; controls for a `->` caller at `(row)`, a linear capture consumed once, `(row top)` in a `=>` def and refused in a `->`, a nested seal; no `$apply` for a literal block; a mutant per refusal; BUILD RULE `C1 == C2` | `memory-discipline/M9` | SH |`
-- **Fixture R3,** named in §5: a closure over a handle declared bare `=>`. The fixtures need no `M8`: a `data` handle with `(=> (row (st s)) …)` defs over pure bodies, since a def may declare a wider row than its body uses.
-- **Size:** about 7 files and 340 lines. `lib/lowering/upper/seal-erase.chiral` about 60: the walk on `sp-rw`'s 20 lines (`lib/lowering/upper/specialize-singleton.chiral:125-145`), a Term substitution with shift about 25, the match about 10. `lib/lowering/compile-front.chiral` 2 lines at `:494`. `lib/module/loader.chiral` about 25 beside `load-extern-honest`, 9 lines at `:463-471`. `lib/memory/seal.chiral` about 12. `lib/typing/diag.chiral` about 3. A gate script about 230, on `tools/test/membrane.sh` at 267 and `extern-honesty.sh` at 234, and its registration. Existing programs' bytes do not change, since the pass fires on one name. The compiler's own source grows, so the fixpoint is the check.
+  `| E<NN> | seal | design | The sandboxed seal: `lib/memory/seal.chiral`, the erasing pass, the load check. Check: a gate phase with refusals for a result naming `s`, a block calling an uncovered crossing, a closure over a handle bare and with a written row, a closure annotated bare in the block that reads no `s`, a library closure, a row variable at `{st s}`, a closure in an outer region's slot, a lying declaration, one binding `s` at `(type 0)` among them, a variable block, an unsaturated `seal`; controls for a `->` caller at `(row)`, an unannotated closure that reads no `s` leaving through `A`, a linear capture consumed once, `(row top)` in a `=>` def and refused in a `->`, a nested seal; no `$apply` for a literal block; a mutant per refusal; BUILD RULE `C1 == C2` | `memory-discipline/M9` | SH |`
+- **Fixture R3,** named in §5: a closure over a handle declared bare `=>`. The fixtures need no `M8`: a `data` handle with `(=> (row (st s)) …)` defs over pure bodies, since a def may declare a wider row than its body uses. ⚑ *Under `:745` (d) R3 is refused at the block's result, not at the lambda, since a bare `=>` written in the block holds `st s`; the handle is `(data H ((s Region)) …)`; `E39`'s C8 and C10 are the kernel half (`docs/elements/specs/E39-effect-row-SPEC.md:438`, `:440`).*
+- **Size:** about 7 files and 340 lines. `lib/lowering/upper/seal-erase.chiral` about 60: the walk on `sp-rw`'s 20 lines (`lib/lowering/upper/specialize-singleton.chiral:125-145`), a Term substitution with shift about 25, the match about 10. `lib/lowering/compile-front.chiral` 2 lines at `:494`. ⚑ *Under `E256` the call sits in `front-load` beside `specialize-singletons` (`:517`), so it runs once ahead of the closure rounds; the substitution gains about 8 lines for `t-row` and the seat row, §7.* `lib/module/loader.chiral` about 25 beside `load-extern-honest`, 9 lines at `:463-471`. `lib/memory/seal.chiral` about 12. `lib/typing/diag.chiral` about 3. A gate script about 230, on `tools/test/membrane.sh` at 267 and `extern-honesty.sh` at 234, and its registration. Existing programs' bytes do not change, since the pass fires on one name. The compiler's own source grows, so the fixpoint is the check.
 - **Related:** [[arcs/memory-discipline-arc]], [[arcs/enforcement-arc]] `N25`, [[arcs/concurrency-arc]], [[arcs/unit-lane-arc]], [[benchmarks/neuron-loop-allocation]], [[records/findings]] FD-62, FD-143.
 
 ### Needed and unrostered
@@ -394,17 +394,94 @@ changes the row and the fixtures per the table. The build waits on `E39`.
 | what | why | where it would go |
 |---|---|---|
 | `M8` re-designed over this | its title, linear handle and question 2 (`docs/benchmarks/neuron-loop-allocation.md:127-133`). This row adds: the read is value-only over an unrestricted handle, so `records/author-calls.md:536` dissolves; `buf-freeze` and `buf-drop` leave the callable table, since a drop through one alias dangles another; `buf-snapshot`, `buf-from-arr`, `seal-arr`, `seal-bytes` join; every operation carries `(row (st s))`; the float-out row joins its gate | a `revisit` of `M8` |
-| an erased argument through a closure application | D2 and D4: the kernel takes a rank-2 closure, and lowering fails on `body: Unit`. Repairing it lifts §5 question 5 | a row on [[arcs/lowering-and-emit-arc]], opened by the orchestrator |
-| the argument spelling, and `row-remove` | `docs/arcs/parts/enforcement-N25.md:184` and `:367` name this row as a consumer of removal, and Shape C calls none, so `E26` is the consumer left | a `revisit` of `N25`, or its SPEC |
+| an erased argument through a closure application | D2 and D4: the kernel takes a rank-2 closure, and lowering fails on `body: Unit`. Repairing it lifts §5 question 5. ⚑ *Still unrostered on 2026-11-06; `E256` leaves it, its h2* | a row on [[arcs/lowering-and-emit-arc]], opened by the orchestrator |
+| the argument spelling, and `row-remove` | `docs/arcs/parts/enforcement-N25.md:184` and `:367` name this row as a consumer of removal, and Shape C calls none, so `E26` is the consumer left. ⚑ *The spelling is settled, `records/author-calls.md:747` and `docs/arcs/parts/enforcement-N25.md` §10.3; removal is `enforcement/N62`'s* | a `revisit` of `N25`, or its SPEC |
 | research still owed | Flix's OOPSLA papers, for why it built a construct; a seal over a graded calculus, FD-62 item 5(e). Neither blocks | a `research` run when a source appears |
 
 ### Drift, for the row's owner
 
 | where | what |
 |---|---|
-| `docs/arcs/memory-discipline-arc.md:108` | *"Its design owes the pinned soundness argument"*: FD-62 discharged it. *"a seal rule that removes"*: the type does it. *"law"*: the kind is primitive. The design question's *"trusted `->` extern"* is Shape C's special case |
+| `docs/arcs/memory-discipline-arc.md:108` | *"Its design owes the pinned soundness argument"*: FD-62 discharged it. *"a seal rule that removes"*: the type does it. *"law"*: the kind is primitive. The design question's *"trusted `->` extern"* is Shape C's special case. ⚑ *And `(=> (0 s (type 0)) … A)` is `(0 s Region)` under `records/author-calls.md:745`* |
 | `records/findings.md:4622` | *"a declared extern of that type does the discharge"* holds at the type level, and S1 shows it does not lower |
 | `docs/arcs/parts/memory-discipline-M8.md:211` | cites `PRINCIPLES.md:55-58` for *"a pure block gets its purity from a typed seal"*, and a grep for `seal` over `PRINCIPLES.md` returns nothing. The lines say `:59`, *"One atom with no exemptions"* |
 | `docs/arcs/parts/memory-discipline-M8.md:218-219` | S1's *"a `->` def calls the seal"* ran `check` alone |
 
 Every `E#` named here is already minted. Where one is owed, this names a roster row instead.
+
+## 7. The revisit, 2026-11-06
+
+**Trigger:** [[records/enforcement-arc]] EN-62 and EN-63, the rulings at `records/author-calls.md:745` (d) and `:747` (d), read first with `docs/arcs/parts/enforcement-N25.md` §10 and §11, whose §10.2 lists this file's sites. Beside them, the baseline that moved: `E256` built (`docs/elements/ledger.md:509`, `PRB-124` fixed), and `E39`'s SPEC audited with its step 2 built at `9bb5f96c`. **Verdict: AMEND,** [[records/memory-discipline]] MD-08. Shape C stands. Lines 1 to 410 keep their numbers, and each correction is marked ⚑ inside its line.
+
+### 7.1 What the rulings move
+
+| site | before | now |
+|---|---|---|
+| `:153`, `:335` | `(0 s (type 0))` | `(0 s Region)`, and the load check's fixed type names the kind |
+| `:79`, `:83`, `:86` | probes as run | kept as run and marked; S1 rerun in §7.2 |
+| `:163` | `s` substituted by `Unit` | kept, stated as lowering input outside the kernel's typing |
+| `:197`, `:199`, `:226`, `:249` | NEEDS-AUTHOR | ruled |
+| `:205`, `:303`, `:363` | written under option (a) | each holds under (d), by where a type is written |
+| §6 | blocked on the author | nothing waits on the author; the build waits on `E39` |
+
+**The kind does the work a bare `=>` needs.** The elaborator reads `s`'s kind off the seal's declared domain (`docs/arcs/parts/enforcement-N25.md` §10.1, probe P7), and only a `Region` binder adds `st s` to a bare `=>` written in the block. A declaration of `seal` binding `s` at `(type 0)` gives every bare `=>` in the block no `st s`, so a closure over a handle typed bare leaves with a type naming nothing, the leak S4 measured. That declaration is a lie, and the load check refusing any type but `:150-154`'s is the guard. The ledger row names it among the lying declarations.
+
+**The substitution at `:163`.** The pass needs a closed term for `s`, and no term inhabits `Region` (`docs/arcs/parts/enforcement-N25.md` §10.2, values). The pass runs after the loader, and nothing re-judges its output (`:94-96`). The kernel's usage rule keeps a quantity-0 binder at erased positions: a domain `ty-kept-doms` drops, a type, a `the` annotation, a row entry. So whatever replaces `s` reaches no kept word. `Unit` is kept because D1 and D7 measured the lowering dropping it there. The kind atom `(t-primty "Region")` would serve the same and is unmeasured. The walk is new work. `sp-rw` at `9bb5f96c` maps the seat row and falls to `(_ t)` on `t-row` (`lib/lowering/upper/specialize-singleton.chiral:124-145`). That is right for a rewrite of globals and wrong for a substitution, since an `(st s)` entry left unshifted keeps an index whose binder the pass removed, a dangling index in an erased type that no measurement shows lowering tolerating. The seal's substitution has an arm for `t-row`, over its entries' arguments and its variables, and for each Pi's seat row, with no default arm, so a later `Term` arm is refused until it is handled, as `Instr`'s passes are (Obligation 1). About 8 lines.
+
+**FLAG 1, the ruled column.**
+
+| | (d), ruled |
+|---|---|
+| shape | C as written, the binder at `Region` |
+| S4, S15, the audit's `mk` | a closure annotated bare in the block holds `st s` and compiles there, and is refused at the block's result, where `A` was written outside `s`'s scope. `mk` as a library def compiles with `st s` in its type and is refused when a seal returns it (`docs/elements/specs/E39-effect-row-SPEC.md:436`, `:438`) |
+| a closure in an outer region's slot | refused: the slot's element type was written outside `s`'s scope, so its top holds no `st s` (`docs/arcs/parts/enforcement-N25.md` §10.1, the escape) |
+| requirement 6 as written | met |
+| O(1) freeze as the last act | safe, no handle survives |
+| re-entry | closed by type, below |
+| a checkpointing block, `e` at top | seals and leaves ⊤. `(row top)` written at the call holds no `st s`, and `ticks`'s `(row top)` written in the block holds it (`E39` C11, `:441`) |
+| the cost `:745` priced | a closure annotated bare in the block cannot leave even when it reads no `s`, and leaving the annotation off passes (C9, C10). A crossing closure that reads no `s` has no inline spelling until `enforcement/N62` |
+
+(d) differs from (b) at the outer slot, which (b) admitted and (d) refuses, since a type written outside the block names no `s`.
+
+**Re-entry, Obligation 2.** An `E26` handler written outside the block types its continuation parameter where `s` is out of scope, so a bare `=>` there holds no `st s` and a continuation that uses the handle does not fit. A handler written inside the block holds `st s` and re-runs writes in a live region, the confined case `:305-306` allows.
+
+**G3.** A thread crossing is declared outside every block, so its bare `=>` parameter holds no `st s` and a closure using a handle does not fit. A def binding its own `(0 s Region)` that passes such a closure on reaches the crossing with `st s` in its type and is refused there.
+
+**Nested seals.** `(row top)` written inside an outer block holds the outer `st s1`, so an inner block sealed at it may touch the outer region, and `(row)` keeps it out. An outer block sealed at `(row)` refuses an inner seal at `(row top)`, whose top lies outside the outer ambient `{st s1}`, and writes `(row (st s1))` instead, `N25`'s "a block meant to seal pure cannot call a top closure".
+
+**Operations.** A bare `=>` operation holds top with `st s`, so a block sealed at `(row)` cannot call it. Every operation carries a written `(row (st s))`, as `:388` and `:396` say, and [[records/memory-discipline]] MD-07 found the same in `M8`.
+
+**X1 and X2 at `Region`.** By this run's reading, not re-probed since no compiler binds `Region` yet: X2's `unknown name t` is scoping, a field's type seeing the parameters and no earlier field (`lib/surface/parse.chiral:507`, `docs/arcs/parts/enforcement-N25.md` §11 test 2), and X1 instantiates `A` at `(type 0)` with a type quantifying over `(type 0)`. Neither refusal reads the inner binder's kind.
+
+### 7.2 What `E256` moves
+
+Probes on the promoted `bin/chirality-bin` at `9bb5f96c`, `E256` built and `E39` step 2 in, under `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/m9-rev/`, each one `compile`. The binder is `(0 s (type 0))`, since `Region` is `E39`'s step 4.
+
+| # | source | result |
+|---|---|---|
+| S1 | `(extern seal (=> (0 A (type 0)) (1 k (=> (0 s (type 0)) Unit A)) A))`, `(seal I64 (lam (s u) 7))` in `compile-main` | `compile-main: extern does not lower: lambda stays upper`, as at `cbf7e083` |
+| S5 | the same extern, `run` passing its block parameter to `seal`, `compile-main` calling `run` with a literal block | `compile-main <- run: extern does not lower: seal` |
+
+- Shape C's refusal by name for an extern with no arm holds on the one-sum binary (S1), and §5 question 5's variable block is refused with the seal's name in the text (S5).
+- The pass sits in `front-load` (`lib/lowering/compile-front.chiral:510-517`) and runs once, ahead of `E256`'s rounds, which re-run `front-round` alone. A literal block is gone before the sum is built, so FLAG 2 has nothing left to clear.
+- D4's gap is `E256`'s h2, unchanged, and `:397`'s row is still unrostered. It does not block this row.
+
+### 7.3 Readiness
+
+**Ready for its DESIGN audit.** No NEEDS-AUTHOR is open, and the status is `draft`. Three things the audit will meet lie outside this trigger and are left as found:
+
+- `:389` sizes a gate script on `tools/test/membrane.sh`. The ruling at `records/author-calls.md:546` makes every new gate a native judge, as `E39`'s Phase 58 is (`docs/elements/specs/E39-effect-row-SPEC.md:88`), so the packet's gate and size owe that form.
+- The roster row (`docs/arcs/memory-discipline-arc.md:108`) and `docs/arcs/parts/enforcement-N26.md:207` write `(0 s (type 0))`, with the drift `:405` lists. Their owners' edits.
+- `docs/arcs/parts/enforcement-N25.md:893` cites `:138`, Shape B's form, for Shape C's type. `E39`'s SPEC cites `:150-154`.
+
+**The mint** waits on that audit alone. The band is `UNASSIGNED`, the lane `SH`, and the number is the next free one at mint. The build waits on `E39`'s step 4, the `Region` kind and the row form, and `M8`'s audit follows this row's (MD-07).
+
+### 7.4 Prior art
+
+GHC quantifies the seal's variable at the ordinary kind, `GHCSTHS:132 "runST :: (forall s. ST s a) -> a"`, which this file's `(0 s (type 0))` copied. Koka gives a heap its own kind, `KOKATYPESKK:344 "pub type hdiv<h::H,a::V,e::E>"`, and its `run` quantifies that kind (`:386`), the shape `:745` gives this tree. Flix introduces a region by its own construct (`FLIXREGDOC:8`). No source was fetched. Queried: `forall s` over the pinned `GHCSTHS`, one hit. Owed research is unchanged and none of it blocks: FD-62 item 5(e), and Flix's OOPSLA papers.
+
+### 7.5 For the author
+
+Nothing. Both forks this design carried are ruled, and the rulings change the binder's kind and where a closure is refused, which the design takes as written.
+
+**Next:** `pipeline-audit` at DESIGN level on this file.
