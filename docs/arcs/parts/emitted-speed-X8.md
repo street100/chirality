@@ -1,12 +1,12 @@
 ---
 row: emitted-speed/X8
 arc: emitted-speed
-title: the rotate's name and its width: `C1` and `C2` name a left and a right rotate and the sum names neither, `C35` recognizes the idiom in the emitter and names no operation, and `rotl32` (`lib/crypto/chacha.chiral:24-25`) rotates at 32 bits inside a 64-bit lane, so what width a named rotate carries is open against `C32` and `B8`
+title: the rotate's name and its width: `C1` and `C2` name a left and a right rotate and the sum names neither, `C35` recognizes the idiom in the emitter and names no operation, and `rotl32` (`lib/crypto/chacha.chiral:28-29`) rotates at 32 bits inside a 64-bit lane, so what width a named rotate carries is open against `C32` and `B8`
 kind: primitive
 origin: new
 req: 6
-status: draft
-updated: 2026-09-08
+status: blocked
+updated: 2026-11-07
 ---
 
 # emitted-speed/X8: the rotate's name and its width
@@ -19,7 +19,7 @@ updated: 2026-09-08
 - **The row:** the machine's rotate reaches surface source under a name that
   says which direction it turns, at a stated width, with the out-of-range
   amount disposed rather than inherited in silence.
-- **Serves:** requirement 6 of [[arcs/emitted-speed-arc]] `:252-265`, first
+- **Serves:** requirement 6 of [[arcs/emitted-speed-arc]] `:289-302`, first
   half, "a rotate and a widening multiply reachable from surface source", and
   its second half, "every one of the 38 bucket C rows reading as a named
   operation, as a row scheduled by name under another condition, or as a refusal
@@ -48,11 +48,11 @@ today.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| the closed `Op` sum, **sixteen** constructors, every one a scalar 64-bit binary operation, and none of them a rotate | `lib/prelude/prelude.chiral:36-39` | IMPLEMENTED | `ti-prim`, `op-bytes`, `bini-body` |
-| the extern block, **sixteen** bindings. `E189` closed the last gap on 2026-09-08 by adding `mulhi` and `mulhu` | `lib/prelude/prelude.chiral:59-74` | IMPLEMENTED | surface source |
-| `ti-prim` is binary and single-destination, and `erase-prim` takes exactly two operands and refuses every other arity | `lib/lowering/tal/ir.chiral:21`, `lib/lowering/tal/erase.chiral:153-157` | IMPLEMENTED | every lowered prim |
-| the rotate is binary, so it needs nothing from `B6`. That separates it from `C3`, `C4`, `C5`, `C6`, `C20`, `C21` and `C22`, whose own rows each name `B6` | `docs/benchmarks/OPT-CANDIDATES-2026-09.md:319-322,336-338`, against `lib/lowering/tal/ir.chiral:21` | measured | |
-| `TalTy` carries one integer, `tt-i64`. An operation's width has no type to travel in, so a width rides the operation's name or goes unspelled | `lib/lowering/tal/ssa.chiral:21-22` | IMPLEMENTED | `ttype`, `ck-instrs` |
+| the closed `Op` sum, **sixteen** constructors, every one a scalar 64-bit binary operation, and none of them a rotate | `lib/prelude/prelude.chiral:35-38` | IMPLEMENTED | `ti-prim`, `op-bytes`, `bini-body` |
+| the extern block, **sixteen** bindings. `E189` closed the last gap on 2026-09-08 by adding `mulhi` and `mulhu` | `lib/prelude/prelude.chiral:58-73` | IMPLEMENTED | surface source |
+| `ti-prim` is binary and single-destination, and `erase-prim` takes exactly two operands and refuses every other arity | `lib/lowering/tal/ir.chiral:22`, `lib/lowering/tal/erase.chiral:171-175` | IMPLEMENTED | every lowered prim |
+| the rotate is binary, so it needs nothing from `B6`. That separates it from `C3`, `C4`, `C5`, `C6`, `C20`, `C21` and `C22`, whose own rows each name `B6` | `docs/benchmarks/OPT-CANDIDATES-2026-09.md:319-322,336-338`, against `lib/lowering/tal/ir.chiral:22` | measured | |
+| `TalTy` carries one integer, `tt-i64`. An operation's width has no type to travel in, so a width rides the operation's name or goes unspelled | `lib/lowering/tal/ssa.chiral:22-23` | IMPLEMENTED | `ttype`, `ck-instrs` |
 
 ### The six sites a new constructor edits, and the four it does not
 
@@ -62,22 +62,22 @@ constructor is measured rather than estimated. Six edited points across three
 
 | site | where | what a rotate needs |
 |---|---|---|
-| the sum | `lib/prelude/prelude.chiral:38` | one constructor per name |
-| `op-name`, exhaustive | `lib/prelude/prelude.chiral:44-51`, the `mulhu` arm at `:49` | one arm per name |
-| the extern block | `lib/prelude/prelude.chiral:74` | one line per name |
-| `op-parse`, the erase boundary | `lib/lowering/tal/erase.chiral:90-107`, the `mulhu` arm at `:101` | one arm per name, plus the nesting tail |
+| the sum | `lib/prelude/prelude.chiral:36-38` | one constructor per name |
+| `op-name`, exhaustive | `lib/prelude/prelude.chiral:43-50`, the `mulhu` arm at `:48` | one arm per name |
+| the extern block | `lib/prelude/prelude.chiral:73` | one line per name |
+| `op-parse`, the erase boundary | `lib/lowering/tal/erase.chiral:90-108`, the `mulhu` arm at `:101` | one arm per name, plus the nesting tail |
 | `op-bytes`, exhaustive | `lib/lowering/x64/mach.chiral:355-391`, the `mulhu` arm at `:379` | one arm and one byte constant per name |
-| `bini-body`, exhaustive | `lib/lowering/x64/mach.chiral:967-1033`, the `mulhu` arm at `:1031` | one arm and one imm8 encoder per name |
-| `x64-clobbers` | `lib/lowering/x64/mach.chiral:1443-1465`, the `mulhu` keys at `:1456` | **nothing.** `bin:` and `bini:` keys outside `clb-clean?` (`:1427-1441`) fall to `clb-rcx`, which is what the three shifts take. `mulhu` needed a key because one-operand `mul` writes `rdx` |
+| `bini-body`, exhaustive | `lib/lowering/x64/mach.chiral:987-1053`, the `mulhu` arm at `:1051` | one arm and one imm8 encoder per name |
+| `x64-clobbers` | `lib/lowering/x64/mach.chiral:1463-1485`, the `mulhu` keys at `:1476` | **nothing.** `bin:` and `bini:` keys outside `clb-clean?` (`:1447-1461`) fall to `clb-rcx`, which is what the three shifts take. `mulhu` needed a key because one-operand `mul` writes `rdx` |
 
 Two further matches over `Op` carry a wildcard and are provably unreached by a
-rotate. `op-cmp?` (`lib/prelude/prelude.chiral:54-55`) answers `false` by
-default, and `fjc-cc` (`lib/lowering/x64/mach.chiral:1201-1211`) is reached only
-through `fused-of`, which guards on `op-cmp?` (`lib/lowering/mach/emit-core.chiral:379-393`).
+rotate. `op-cmp?` (`lib/prelude/prelude.chiral:53-54`) answers `false` by
+default, and `fjc-cc` (`lib/lowering/x64/mach.chiral:1221-1231`) is reached only
+through `fused-of`, which guards on `op-cmp?` (`lib/lowering/mach/emit-core.chiral:385-399`).
 
 The constant folder is a third site the bucket C preamble's edit list omits, and
 the omission is correct. `fold-prim` dispatches on a `Str` over `+ - * / %` and
-`fold-cmp` over `=i <i <=i` (`lib/lowering/upper/optimize.chiral:60-73`); every
+`fold-cmp` over `=i <i <=i` (`lib/lowering/upper/optimize.chiral:60-72`); every
 bitwise operation in the sum already falls through to `none`. A rotate joins them
 and folds nothing, which is a missed fold rather than a wrong answer.
 
@@ -95,14 +95,16 @@ six encoders are on disk.
 | `x-shl-imm` | `72 193 224` then the count byte | `shl rax, imm8` |
 | `x-sar-imm` | `72 193 248` then the count byte | `sar rax, imm8` |
 
-`lib/lowering/x64/mach.chiral:325,327,335,337-338,341-342,857-858`. The ModRM
+`lib/lowering/x64/mach.chiral:325,327,335,337-338,341-342,877-878`. The ModRM
 byte is `192 + 8 x digit`: `224` is digit 4, `232` is digit 5, `248` is digit 7.
 A rotate reuses opcode `211` for the count-in-`cl` form and `193` for the imm8
 form, and differs only in the digit. ⚑ **Which digit selects `rol` and which
 selects `ror` is an external ISA fact and this tree pins no x86 source.**
 `.planning/sources/` holds no Intel or AMD manual, and `records/findings.md`
 carries no row about the instruction set. The SPEC owes that pin or the gate owes
-the confirmation.
+the confirmation. ⚑ *2026-11-07, design audit: pinned since. `X86ROL` gives ROL
+`/0` and ROR `/1`, X86ROL:322 "REX.W + D3 /0" and X86ROL:427 "REX.W + D3 /1",
+recorded with FD-129 (`records/findings.md:4285`) for `crypto-primitives/K71`.*
 
 ### The immediate form is the one the workload uses
 
@@ -110,26 +112,26 @@ Every rotate amount in the one built consumer is a literal.
 
 | what | where |
 |---|---|
-| `rotl32` at four operations: `(band (bor (shl x n) (shr x (- 32 n))) M32)`, with `M32` at `:18` | `lib/crypto/chacha.chiral:24-25` |
-| `qround` calling it four times, at 16, 12, 8 and 7 | `lib/crypto/chacha.chiral:52-55` |
-| `dround` calling `qround` eight times, so a double round runs 32 of them and a block at ten double rounds runs 320 | `lib/crypto/chacha.chiral:59-72,76-81` |
+| `rotl32` at four operations: `(band (bor (shl x n) (shr x (- 32 n))) M32)`, with `M32` at `:22` | `lib/crypto/chacha.chiral:28-29` |
+| `qround` calling it four times, at 16, 12, 8 and 7 | `lib/crypto/chacha.chiral:76-79` |
+| `dround` calling `qround` eight times, so a double round runs 32 of them and a block at ten double rounds runs 320 | `lib/crypto/chacha.chiral:83-95,99-104` |
 | the pinned count: `qround` is `4 x (add32=2, bxor=1, rotl32=4)` = 28 ops, 80 quarter rounds per block, 35 ops per byte | `docs/benchmarks/crypto-kernel-allocation.md:221-225`, measured 2026-09-07 |
-| the shifts' immediate arms, each guarded `(and (<=i 0 imm) (<=i imm 63))` and falling back to `mov rcx, imm` plus the `cl` form outside it | `lib/lowering/x64/mach.chiral:977-982,983-986,1025-1029` |
+| the shifts' immediate arms, each guarded `(and (<=i 0 imm) (<=i imm 63))` and falling back to `mov rcx, imm` plus the `cl` form outside it | `lib/lowering/x64/mach.chiral:997-1001,1003-1007,1045-1049` |
 
 ⚑ **The pinned count of 4 counts the four bit operations.** `rotl32`'s body is
 five prim applications as written, because `(- 32 n)` is a `ti-prim` too. It
 folds only if `rotl32` inlines, and `opt-tfns` adopts `fold` alone
-(`lib/lowering/compile-back.chiral:247-250`), which is a constant folder over
+(`lib/lowering/compile-back.chiral:250-254`), which is a constant folder over
 `Instr` and not an inliner. So `rotl32` is a real call and the subtraction is a
 real instruction inside it.
 
 ### What `C35` would cost here
 
 The tree's peephole is byte-level and holds two patterns of one residency rule.
-`peep-hit` (`lib/lowering/x64/mach.chiral:1245`) matches a `mov [slot], rax`
+`peep-hit` (`lib/lowering/x64/mach.chiral:1265`) matches a `mov [slot], rax`
 ending one emitted chunk against a `mov rax, [slot]` beginning the next, over raw
-bytes, with the same displacement; `peep-hit-rcx` at `:1285` is the same shape
-on the `rcx` operand path, and `x64-peep` at `:1321` drives both.
+bytes, with the same displacement; `peep-hit-rcx` at `:1305` is the same shape
+on the `rcx` operand path, and `x64-peep` at `:1341` drives both.
 
 The rotate idiom spans four `ti-prim` instructions whose intermediate values each
 take a stack slot, because the memory machine puts every virtual register in one
@@ -143,7 +145,7 @@ are two-chunk pairs.
 | consumer | what it asks the rotate for | state |
 |---|---|---|
 | ChaCha20, `lib/crypto/chacha.chiral` | a **32-bit** rotate inside a signed `I64` lane, 320 per block | built, gated |
-| `crypto-primitives/K2`, the permutation module | a **64-bit** rotate per lane. `.planning/CRYPTO-MODEL.md:137-138` counts a Keccak-f round at 25 rotations in ρ and 5 in θ, sourced to `FIPS202`, which `.planning/sources/` pins. `.planning/CRYPTO-MODEL.md:225` measures the ρ rotation at three operations here "because the closed `Op` sum has no rotate and the backend emits shift, shift, or", and `.planning/CRYPTO-MODEL.md:237` records the amounts as literals | `open`, `unminted` |
+| `crypto-primitives/K2`, the permutation module | a **64-bit** rotate per lane. `.planning/CRYPTO-MODEL.md:137-138` counts a Keccak-f round at 25 rotations in ρ and 5 in θ, sourced to `FIPS202`, which `.planning/sources/` pins. `.planning/CRYPTO-MODEL.md:225` measures the ρ rotation at three operations here "because the closed `Op` sum has no rotate and the backend emits shift, shift, or", and `.planning/CRYPTO-MODEL.md:237` records the amounts as literals | `open`, `unminted` ⚑ *2026-11-07: `building`, `E205` ([[arcs/crypto-primitives-arc]] `:203`)* |
 
 `.planning/CRYPTO-MODEL.md:512` carries `C6`, whether the word layer lands before
 the kernels, "since scoping it after means writing every kernel twice". `K2` is
@@ -154,11 +156,11 @@ the row that would be written twice.
 | fact | where |
 |---|---|
 | `C34` records that no document in this tree states what a shift by 64 or more means, and that `x-shl-cl` inherits x86's masking of the count to six bits | `docs/benchmarks/OPT-CANDIDATES-2026-09.md:350` |
-| `bini-body`'s `0..63` guard is an encoding-legality test and states no semantics. Outside the range it emits `mov rcx, imm` and the `cl` form, which masks | `lib/lowering/x64/mach.chiral:977-982`, against `:325,327,335` |
+| `bini-body`'s `0..63` guard is an encoding-legality test and states no semantics. Outside the range it emits `mov rcx, imm` and the `cl` form, which masks | `lib/lowering/x64/mach.chiral:997-1001`, against `:325,327,335` |
 | `F34` names the family, "choosing semantics so the cheap encoding is correct", and records it as "present for division, open for shifts and string indexing" | `docs/benchmarks/OPT-CANDIDATES-2026-09.md:515` |
 | the crypto end reaches the same question: a rotation needs `(bor (shl x n) (shr x (- w n)))` and the `n = 0` case shifts by the full width, which ChaCha20 never exercises | `.planning/CRYPTO-MODEL.md:522-525` |
 | the rotation amount wanted at `(refine I64 (>= 0) (< w))`, so the refinement fragment is a third answer and it belongs to the crypto arc | `.planning/CRYPTO-MODEL.md:314` |
-| [[arcs/emitted-speed-arc]] `:261-265` records the baseline a refusal would cite as OWED, since no document under `docs/decisions/` names the instruction set the emitted code may assume | |
+| [[arcs/emitted-speed-arc]] `:298-302` records the baseline a refusal would cite as OWED, since no document under `docs/decisions/` names the instruction set the emitted code may assume | |
 
 ## 3. The delta
 
@@ -173,7 +175,7 @@ for a rotate". Subtracting §2 leaves four separable pieces.
   operations. Rotation is absent from all sixteen and is expressible only as the
   three-operation idiom `C35` describes.
 - **A width the operation set cannot spell.** `TalTy` has one integer
-  (`lib/lowering/tal/ssa.chiral:21-22`) and every `Op` constructor is 64-bit. The
+  (`lib/lowering/tal/ssa.chiral:22-23`) and every `Op` constructor is 64-bit. The
   one built consumer wants 32. So the width question is live inside this row.
   `C32` and `B8` own the type-system answer and this arc leaves them
   unscheduled.
@@ -210,8 +212,8 @@ the row runs the full pipeline.
 - **Form:** the machine holds two instructions and the sum names two.
   `op-rotl` and `op-rotr`, both `(-> I64 I64 I64)` externs, the direction riding
   the operation's name. That is the `shr` and `sar` shape verbatim
-  (`lib/prelude/prelude.chiral:71-72`) and the shape `E189` took for the two
-  widening multiplies on 2026-09-08 (`docs/elements/catalog.md:505`).
+  (`lib/prelude/prelude.chiral:70-71`) and the shape `E189` took for the two
+  widening multiplies on 2026-09-08 (`docs/elements/catalog.md:510`).
 - **Costs:** Shape A's cost doubled at every arm, and still one edit to one closed
   sum in the same three files, so one BUILD RULE cycle and one fixpoint.
 - **Forbids:** it forbids reading the direction off anything but the call site,
@@ -234,13 +236,13 @@ the row runs the full pipeline.
   four operations to one.
 - **Costs:** it puts the first operation narrower than a word into a sum whose
   every member is 64-bit today, and `TalTy` has no width for it to declare
-  (`lib/lowering/tal/ssa.chiral:21-22`), so the width rides the name and nothing
-  checks it. `ck-instrs` types the result `tt-i64` like every other prim
-  (`lib/lowering/tal/check.chiral:225`), and a value that is 32 bits by
+  (`lib/lowering/tal/ssa.chiral:22-23`), so the width rides the name and nothing
+  checks it. `ck-instrs` types a prim's result from its signature in the prim table
+  (`lib/lowering/tal/check.chiral:241-244`), where `TalTy` offers nothing narrower than `tt-i64`, and a value that is 32 bits by
   convention and 64 by type is the state `add32` and `rotl32` already live in at
   the source level, moved down into the machine layer where the checker sees it.
 - **Forbids:** it answers `C32` and `B8` from the operation end while
-  [[arcs/emitted-speed-arc]] `:252-260` leaves the 32-bit lane unscheduled, and
+  [[arcs/emitted-speed-arc]] `:289-297` leaves the 32-bit lane unscheduled, and
   the zero-extension it relies on is a second unpinned ISA fact beside the ModRM
   digits.
 - **Buys:** the 320 rotations per ChaCha20 block drop from four operations to
@@ -260,7 +262,7 @@ the row runs the full pipeline.
   about and a fused shift-shift-or cannot. `C35` therefore cannot close `C1`.
 - **Costs, measured, if it is ever built underneath a name:** the tree's
   peephole is a byte matcher over adjacent chunk pairs
-  (`lib/lowering/x64/mach.chiral:1245,1285,1321`), and the idiom spans four
+  (`lib/lowering/x64/mach.chiral:1265,1305,1341`), and the idiom spans four
   `ti-prim` instructions with a stack slot between each pair. That is a
   different mechanism from the one on disk.
 
@@ -272,7 +274,7 @@ build.
 ## 5. The call
 
 - **Chosen: Shape B**, `rotl` and `rotr` as two 64-bit constructors and two
-  externs. ⚑ *2026-10-14, `records/author-calls.md:737` (c), `docs/decisions/decision-bits-op-names.md` §4: `load-extern` refuses an extern naming a `Bits` operation (E245 step 3a), so the two externs are spelled `rotli` and `rotri`; the constructors' names follow at this row's revisit.*
+  externs. ⚑ *2026-10-14, `records/author-calls.md:737` (c), `docs/decisions/decision-bits-op-names.md` §4: `load-extern` refuses an extern naming a `Bits` operation (E245 step 3a), so the two externs are spelled `rotli` and `rotri`; the constructors' names follow at this row's revisit.* ⚑ *2026-11-07, design audit: BLOCKED on F1 (§7). `E245` and `E247` carry this call's rotate at `Bits`, under `records/author-calls.md:668` (a).*
 
 Three reasons, in order of weight. The goal's test is taken per operation and the
 machine offers two instructions, so Shape A leaves one of them emitting behind a
@@ -302,15 +304,15 @@ and whose type layer has nowhere to put the width.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Two constructors, or one with a negated amount | **RESOLVED → two.** | The machine has two instructions and [[goals/emitted-speed]] `:115` tests every one it offers. `E189` settled the parallel question for the widening multiply on the `shr`/`sar` precedent, where the reading rides the operation's name (`docs/examples/E108-shift-ops.md:74-79`, the externs at `lib/prelude/prelude.chiral:71-72`, the element at `docs/elements/catalog.md:505`). That precedent is available and does not bind, and the deciding evidence here is local: one name forces every right rotate through `(rotl x (- 64 n))`, whose `n = 0` case is a rotate by 64. Two names never reach it |
-| 2 | The width | **RESOLVED → 64.** | `TalTy` carries one integer, `tt-i64` (`lib/lowering/tal/ssa.chiral:21-22`), and every one of the sum's sixteen constructors is a 64-bit operation (`lib/prelude/prelude.chiral:36-39`). A narrower operation has no type to declare its width in, so under Shape C the width rides the name and nothing checks it. The width belongs to `C32` and `B8` (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:348,277`), which [[arcs/emitted-speed-arc]] does not schedule |
-| 3 | What a rotate by the width or more means | **RESOLVED → `rot x n` equals `rot x (n mod 64)`, and the machine implements it with no fixup.** | This is settleable here where `C34` is not, and the asymmetry is the reason. Rotation by `n` and by `n mod w` are the same permutation of the word, so masking the count is an identity rather than a convention; for a shift, masking gives `shl x 64` the value `x` where the arithmetic reading gives 0, which is why `C34` records the shift case as open and `F34` files it under choosing semantics to fit the encoding (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:350,515`). Two's-complement low-six-bits equals the least non-negative residue mod 64 for every `I64`, negative amounts included, so the rule is total. The immediate arm copies the shifts' `0..63` guard verbatim (`lib/lowering/x64/mach.chiral:977-982`) and its out-of-range fallback masks correctly |
-| 4 | Whether this row settles `C34` | **RESOLVED → no, and it inherits nothing either.** | Decision 3 states the rotate's own answer from an identity, so the row neither settles the shift question nor leaves its own unanswered. `C34` stays open on `shl`, `shr` and `sar`, where the arc records a refusal as having no baseline to cite ([[arcs/emitted-speed-arc]] `:261-265`) and `F34` records the family as open. A refusal is unavailable here for the same reason `emitted-speed/X7` §6 recorded: `docs/decisions/` names no instruction set. `rol` and `ror` are in the 64-bit base, so this element needs no answer from that baseline |
+| 1 | Two constructors, or one with a negated amount | **RESOLVED → two.** | The machine has two instructions and [[goals/emitted-speed]] `:115` tests every one it offers. `E189` settled the parallel question for the widening multiply on the `shr`/`sar` precedent, where the reading rides the operation's name (`docs/examples/E108-shift-ops.md:74-79`, the externs at `lib/prelude/prelude.chiral:70-71`, the element at `docs/elements/catalog.md:510`). That precedent is available and does not bind, and the deciding evidence here is local: one name forces every right rotate through `(rotl x (- 64 n))`, whose `n = 0` case is a rotate by 64. Two names never reach it |
+| 2 | The width | **RESOLVED → 64.** | `TalTy` carries one integer, `tt-i64` (`lib/lowering/tal/ssa.chiral:22-23`), and every one of the sum's sixteen constructors is a 64-bit operation (`lib/prelude/prelude.chiral:35-38`). A narrower operation has no type to declare its width in, so under Shape C the width rides the name and nothing checks it. The width belongs to `C32` and `B8` (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:348,277`), which [[arcs/emitted-speed-arc]] does not schedule |
+| 3 | What a rotate by the width or more means | **RESOLVED → `rot x n` equals `rot x (n mod 64)`, and the machine implements it with no fixup.** | This is settleable here where `C34` is not, and the asymmetry is the reason. Rotation by `n` and by `n mod w` are the same permutation of the word, so masking the count is an identity rather than a convention; for a shift, masking gives `shl x 64` the value `x` where the arithmetic reading gives 0, which is why `C34` records the shift case as open and `F34` files it under choosing semantics to fit the encoding (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:350,515`). Two's-complement low-six-bits equals the least non-negative residue mod 64 for every `I64`, negative amounts included, so the rule is total. The immediate arm copies the shifts' `0..63` guard verbatim (`lib/lowering/x64/mach.chiral:997-1001`) and its out-of-range fallback masks correctly |
+| 4 | Whether this row settles `C34` | **RESOLVED → no, and it inherits nothing either.** | Decision 3 states the rotate's own answer from an identity, so the row neither settles the shift question nor leaves its own unanswered. `C34` stays open on `shl`, `shr` and `sar`, where the arc records a refusal as having no baseline to cite ([[arcs/emitted-speed-arc]] `:298-302`) and `F34` records the family as open. A refusal is unavailable here for the same reason `emitted-speed/X7` §6 recorded: `docs/decisions/` names no instruction set. `rol` and `ror` are in the 64-bit base, so this element needs no answer from that baseline |
 | 5 | Whether the emitter idiom is part of the answer | **RESOLVED → no, and it may still be built later underneath the name.** | [[working-discipline]] `:134-142` rules that recognizing an idiom in the emitter sits beneath a named primitive and substitutes for none, and names `op-rot` as its worked example. `C35` therefore cannot dispose `C1`. Requirement 6's second half is satisfied for `C35` by that rule, which reads it as an implementation detail under a named operation rather than as a candidate owing a disposal |
-| 6 | Which ModRM digit is `rol` and which is `ror` | **RESOLVED → the shape does not turn on it, and the element owes the byte a pin or an observing gate.** | The three shift encoders on disk give the opcode bytes and the `192 + 8 x digit` ModRM shape (`lib/lowering/x64/mach.chiral:325,327,335,337-338,341-342`), and the digit assignment is the one fact they do not give. Shapes A, B and C are the same under either assignment, so the decision above stands whatever the byte is. What the byte needs is either a `research` run putting an x86 source in `.planning/sources/` and a row in `records/findings.md`, which is the form `ledger-lint` check AM enforces for a quoted standard (`tools/ledger-lint/ledger-lint.py:2355-2372`), or a gate row convicting the swapped digit by observation, since `rotl x 1` and `rotr x 1` disagree on every word with exactly one bit set. The SPEC picks, and §6 sizes both |
+| 6 | Which ModRM digit is `rol` and which is `ror` | **RESOLVED → the shape does not turn on it, and the element owes the byte a pin or an observing gate.** | The three shift encoders on disk give the opcode bytes and the `192 + 8 x digit` ModRM shape (`lib/lowering/x64/mach.chiral:325,327,335,337-338,341-342`), and the digit assignment is the one fact they do not give. Shapes A, B and C are the same under either assignment, so the decision above stands whatever the byte is. What the byte needs is either a `research` run putting an x86 source in `.planning/sources/` and a row in `records/findings.md`, which is the form `ledger-lint` check AM enforces for a quoted standard (`tools/ledger-lint/ledger-lint.py:2709-2716`), or a gate row convicting the swapped digit by observation, since `rotl x 1` and `rotr x 1` disagree on every word with exactly one bit set. The SPEC picks, and §6 sizes both |
 | 7 | Whether the machine's operation set gets a bank | **RESOLVED for this run, and the bank stays owed.** | The absence is measured in §2 and already recorded by [[arcs/emitted-speed-arc]] §3. `emitted-speed/X7` §6 carries the same residue. A bank is one concept's whole refraction and no roster row in this arc holds it, so building it inside an operations row would put a doc-tier artifact in the wrong place |
-| 8 | Whether this row claims the reserved `E115` slot or mints fresh | **RESOLVED → mint fresh, and the `E115` slot narrows to `bnot`.** | `E115` is a slot with no catalog row, and `docs/elements/catalog.md:590-593` records its `?` track as an author call the six CRY slots carry for a reason of their own. Claiming it would put the rotate on an unsorted track and pull an author call into a row that owes none. Its subject is also wider: it bundles `bnot`, which is `C21`, whose row wants `B6` because a complement is unary (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:337`), and this row is binary. The rotate's home is CG beside `E96` and `E108` on track `SH` (`docs/elements/ledger.md:139,142`), which are the two elements the slot text itself names as what it extends |
-| 9 | Whether the width decision blocks `crypto-primitives/K2` | **DEFERRED → `crypto-primitives/K2`.** | `K2` wants a 64-bit rotate per lane and this row delivers exactly that, so ordering `X8` first is what `.planning/CRYPTO-MODEL.md:512`'s `C6` asks for on the word layer. `K2` is `open` and `unminted` ([[arcs/crypto-primitives-arc]] `:125`) and it owns the refinement-typed amount `.planning/CRYPTO-MODEL.md:314` wants |
+| 8 | Whether this row claims the reserved `E115` slot or mints fresh | **RESOLVED → mint fresh, and the `E115` slot narrows to `bnot`.** | `E115` is a slot with no catalog row, and `docs/elements/catalog.md:596-599` records its `?` track as an author call the six CRY slots carry for a reason of their own. Claiming it would put the rotate on an unsorted track and pull an author call into a row that owes none. Its subject is also wider: it bundles `bnot`, which is `C21`, whose row wants `B6` because a complement is unary (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:337`), and this row is binary. The rotate's home is CG beside `E96` and `E108` on track `SH` (`docs/elements/ledger.md:142,145`), which are the two elements the slot text itself names as what it extends |
+| 9 | Whether the width decision blocks `crypto-primitives/K2` | **DEFERRED → `crypto-primitives/K2`.** | `K2` wants a 64-bit rotate per lane and this row delivers exactly that, so ordering `X8` first is what `.planning/CRYPTO-MODEL.md:512`'s `C6` asks for on the word layer. `K2` is `open` and `unminted` ([[arcs/crypto-primitives-arc]] `:203`; ⚑ *2026-11-07: `building`, `E205`*) and it owns the refinement-typed amount `.planning/CRYPTO-MODEL.md:314` wants |
 
 No question here is NEEDS-AUTHOR. Decision 3 was the candidate, and the identity
 disposes it without an author call. Decision 8 was the second, and it is settled
@@ -323,17 +325,17 @@ by staying off the `?` track rather than by ruling on it.
   so splitting the left rotate from the right buys two BUILD RULE cycles for one
   decision. Where two parts constrain each other, one element covers both, and
   these two are the same sum widened once. `E189` is the precedent on the same
-  sum, built 2026-09-08 (`docs/elements/catalog.md:505`).
+  sum, built 2026-09-08 (`docs/elements/catalog.md:510`).
 - **A register row already covers this row's subject, and it is a slot rather
-  than an element.** `docs/elements/ledger.md:355` reads
+  than an element.** `docs/elements/ledger.md:362` reads
 
   ```
   | E115 | crypto-bit-floor | rotations (`rotl`/`rotr`) + `bnot` — extends E96/E108 (CG) | ? |
   ```
 
-  inside the CRY reserved-slot table at `:345-364`, whose header columns are
+  inside the CRY reserved-slot table at `:352-366`, whose header columns are
   `Slot | Module | Depends | Track`. `docs/elements/catalog.md`
-  has no `E115` row, and `:590-593` states the position: the six reserved CRY
+  has no `E115` row, and `:596-599` states the position: the six reserved CRY
   slots E114 to E119 "are slots rather than elements, they have no catalog row",
   and their `?` track is an author call. Three consequences.
   1. `E115` is **not minted**, so the deferral rule permits naming it only as
@@ -346,7 +348,7 @@ by staying off the `?` track rather than by ruling on it.
      and `E108`, module `bit-prims`, which are the two elements the slot text
      itself names as what it extends.
   **Decision 8 mints fresh** and narrows the `E115` slot text to `bnot`. The
-  highest number either register carries today is `E197`
+  highest number either register carries today is `E279`
   (`docs/elements/catalog.md`, `docs/elements/ledger.md`), so the mint takes the
   next one free above it.
 - **Band:** `UNASSIGNED`. [[arcs/emitted-speed-arc]] holds no reserved block, and
@@ -355,24 +357,24 @@ by staying off the `?` track rather than by ruling on it.
 - **Catalog row:**
 
   ```
-  | E<NN> | **The rotate's two names, at 64 bits: `rotl` and `rotr`** | Not built. The closed `Op` sum carries sixteen constructors and none of them turns a word (`lib/prelude/prelude.chiral:36-39`); the extern block binds all sixteen (`:59-74`). `rotl32` spends four operations on what the machine does in one (`lib/crypto/chacha.chiral:24-25`), and `qround` calls it four times at literal amounts 16, 12, 8 and 7 (`:52-55`), which `docs/benchmarks/crypto-kernel-allocation.md:221-225` counts into 28 ops per quarter round and 35 ops per byte. The element adds `op-rotl` and `op-rotr` and binds both as `(-> I64 I64 I64)` externs, the direction riding the operation's name on the `shr`/`sar` precedent (E108, `docs/examples/E108-shift-ops.md:74-79`) and on E189's reading of it for the widening multiply. The encoders reuse the shifts' opcode group, `211` for the count-in-`cl` form and `193` for the imm8 form, differing only in the ModRM digit (`lib/lowering/x64/mach.chiral:325,327,335,337-338,341-342`); the immediate arm copies the shifts' `0..63` guard and its masking fallback (`:977-982`). **The semantics of an out-of-range amount is stated and needs no baseline:** `rot x n` equals `rot x (n mod 64)`, which is an identity of the permutation rather than a convention, so the machine's six-bit masking is correct for every `I64` amount including negatives. That is why this element settles its own case where `C34` leaves the shifts open. **What it does not buy:** nothing for ChaCha20. A 64-bit rotate leaves `rotl32` at four operations, because the wrapped bits of a 32-bit value land at bit 32 and above and a mask drops them; the 32-bit lane is `C32` and `B8` and `docs/arcs/emitted-speed-arc.md` does not schedule it. The one scheduled consumer is `crypto-primitives/K2`, `open` and `unminted`, whose Keccak-f round runs 25 rotations in ρ and 5 in θ at 64-bit lanes where the idiom costs three operations (`.planning/CRYPTO-MODEL.md:137-138,225`). `C35`, the emitter idiom, stays open and closes none of this: `docs/definitions/working-discipline.md` rules that a recognized idiom sits beneath a named primitive and names `op-rot` as the example. Residue the element carries in its own text: the ModRM digit assignment is an external ISA fact this tree pins nowhere. Three `lib/` files inside the compiler's blob, so the full BUILD RULE applies: build-new, test, promote, fixpoint verified. Designed by `emitted-speed/X8`. | `OURS`; ~E96, ~E108, ~E189 |
+  | E<NN> | **The rotate's two names, at 64 bits: `rotl` and `rotr`** | Not built. The closed `Op` sum carries sixteen constructors and none of them turns a word (`lib/prelude/prelude.chiral:35-38`); the extern block binds all sixteen (`:58-73`). `rotl32` spends four operations on what the machine does in one (`lib/crypto/chacha.chiral:28-29`), and `qround` calls it four times at literal amounts 16, 12, 8 and 7 (`:76-79`), which `docs/benchmarks/crypto-kernel-allocation.md:221-225` counts into 28 ops per quarter round and 35 ops per byte. The element adds `op-rotl` and `op-rotr` and binds both as `(-> I64 I64 I64)` externs, the direction riding the operation's name on the `shr`/`sar` precedent (E108, `docs/examples/E108-shift-ops.md:74-79`) and on E189's reading of it for the widening multiply. The encoders reuse the shifts' opcode group, `211` for the count-in-`cl` form and `193` for the imm8 form, differing only in the ModRM digit (`lib/lowering/x64/mach.chiral:325,327,335,337-338,341-342`); the immediate arm copies the shifts' `0..63` guard and its masking fallback (`:997-1001`). **The semantics of an out-of-range amount is stated and needs no baseline:** `rot x n` equals `rot x (n mod 64)`, which is an identity of the permutation rather than a convention, so the machine's six-bit masking is correct for every `I64` amount including negatives. That is why this element settles its own case where `C34` leaves the shifts open. **What it does not buy:** nothing for ChaCha20. A 64-bit rotate leaves `rotl32` at four operations, because the wrapped bits of a 32-bit value land at bit 32 and above and a mask drops them; the 32-bit lane is `C32` and `B8` and `docs/arcs/emitted-speed-arc.md` does not schedule it. The one scheduled consumer is `crypto-primitives/K2`, `open` and `unminted`, whose Keccak-f round runs 25 rotations in ρ and 5 in θ at 64-bit lanes where the idiom costs three operations (`.planning/CRYPTO-MODEL.md:137-138,225`). `C35`, the emitter idiom, stays open and closes none of this: `docs/definitions/working-discipline.md` rules that a recognized idiom sits beneath a named primitive and names `op-rot` as the example. Residue the element carries in its own text: the ModRM digit assignment is an external ISA fact this tree pins nowhere. Three `lib/` files inside the compiler's blob, so the full BUILD RULE applies: build-new, test, promote, fixpoint verified. Designed by `emitted-speed/X8`. | `OURS`; ~E96, ~E108, ~E189 |
   ```
 
 - **Ledger row**, into `## CG · Codegen pipeline` beside `E96` and `E108`:
 
   ```
-  | E<NN> | bit-prims | design | **The rotate's two names, at 64 bits: `rotl` and `rotr`.** The closed `Op` sum names no rotate (`lib/prelude/prelude.chiral:36-39`) and `rotl32` spends four operations on one instruction (`lib/crypto/chacha.chiral:24-25`). The element adds `op-rotl` and `op-rotr` with the shifts' opcode group under two further ModRM digits (`lib/lowering/x64/mach.chiral:325,327,335`), binds both as `(-> I64 I64 I64)` externs with the direction riding the name on the `shr`/`sar` precedent, and states that `rot x n` equals `rot x (n mod 64)`, an identity that needs no baseline and leaves `C34`'s shift question untouched. It buys ChaCha20 nothing, because a 32-bit rotate over a 64-bit one still costs four operations; the scheduled consumer is `crypto-primitives/K2`. Three `lib/` files inside the compiler's blob, full BUILD RULE with a fixpoint. | ~E96, ~E108, ~E189 |
+  | E<NN> | bit-prims | design | **The rotate's two names, at 64 bits: `rotl` and `rotr`.** The closed `Op` sum names no rotate (`lib/prelude/prelude.chiral:35-38`) and `rotl32` spends four operations on one instruction (`lib/crypto/chacha.chiral:28-29`). The element adds `op-rotl` and `op-rotr` with the shifts' opcode group under two further ModRM digits (`lib/lowering/x64/mach.chiral:325,327,335`), binds both as `(-> I64 I64 I64)` externs with the direction riding the name on the `shr`/`sar` precedent, and states that `rot x n` equals `rot x (n mod 64)`, an identity that needs no baseline and leaves `C34`'s shift question untouched. It buys ChaCha20 nothing, because a 32-bit rotate over a 64-bit one still costs four operations; the scheduled consumer is `crypto-primitives/K2`. Three `lib/` files inside the compiler's blob, full BUILD RULE with a fixpoint. | ~E96, ~E108, ~E189 |
   ```
 
 - **Size.** Three `lib/` files and roughly twenty-two edited lines, plus a probe
   and a gate. `lib/prelude/prelude.chiral` takes about six: two constructors into
-  the sum at `:38-39`, two arms inside `op-name` (`:44-51`), and two extern lines
-  after `:74`. `lib/lowering/tal/erase.chiral` takes about four: two arms in the
-  `op-parse` chain (`:90-107`) with the nesting tail.
+  the sum at `:36-38`, two arms inside `op-name` (`:43-50`), and two extern lines
+  after `:73`. `lib/lowering/tal/erase.chiral` takes about four: two arms in the
+  `op-parse` chain (`:90-108`) with the nesting tail.
   `lib/lowering/x64/mach.chiral` takes about twelve: four byte-encoder
   definitions beside `:325-342`, two arms inside `op-bytes` (`:355-391`), two
-  guarded arms inside `bini-body` (`:967-1033`) on the pattern at `:1025-1029`,
-  and the comment block at `:317-318` extended. `x64-clobbers` takes nothing, per
+  guarded arms inside `bini-body` (`:987-1053`) on the pattern at `:1045-1049`,
+  and the comment block at `:315-319` extended. `x64-clobbers` takes nothing, per
   §2. The basis is the arm count measured in §2 against `E189`'s edit set on
   disk, doubled for the second name and reduced by the clobber key, with no
   second backend since `lib/lowering/c/` does not exist.
@@ -407,3 +409,123 @@ by staying off the `?` track rather than by ruling on it.
   [[working-discipline]], [[elements/catalog]], [[elements/ledger]],
   [[decisions/decision-lane-split]], [[arcs/crypto-primitives-arc]],
   [[arcs/native-protocol-arc]], [[banks/INDEX]].
+
+## 7. Design audit, 2026-11-07
+
+`pipeline-audit` at DESIGN level, at `e7f82e4b`. **Verdict: BLOCKED.** Nothing
+is minted. The status is `blocked` until F1 is answered, by the author or by
+`reconcile` on principle and precedent, through the `revisit` of this row that
+`crypto-primitives/K71` decision 18 defers to it
+(`docs/arcs/parts/crypto-primitives-K71.md:361`, `:474`). §2 was measured
+2026-09-08. Since then `records/author-calls.md:668` was ruled and `E245` and
+`E247` were minted with audited SPECs, and §5's call does not survive them.
+
+**What moved under the design.**
+- `records/author-calls.md:668`, ruled 2026-10-14 to (a): "The `Bits n` family
+  owns the 64-bit rotate as one of its operations". The option not taken, (b),
+  reads "`emitted-speed/X8` owns it as an instruction and the family uses it".
+- `E245` (`docs/elements/catalog.md:676`) types `rotl` and `rotr` on `(Bits n)`
+  and rotates "by the least non-negative residue mod n", which is decision 3
+  read at the family (`docs/arcs/parts/crypto-primitives-K66.md:238`). Its
+  operation set also carries `bnot` (`:239`), the other half of the `E115` slot.
+- `E247` (`docs/elements/catalog.md:678`) is the family's lowering: one `Op`
+  constructor `(op-bits BitsOp BitsW)`, `tt-bits w` in `TalTy`, and "rotl and
+  rotr are rol and ror at both widths, digits /0 and /1 (X86ROL), with no count
+  fixup". It takes decisions 1, 3 and 6 of this design at `Bits` and adds no
+  `I64` rotate extern (`docs/arcs/parts/crypto-primitives-K71.md:361`; the
+  non-goal at `docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md:38`).
+  Both SPECs read `audited`. Both ledger rows read `design`
+  (`docs/elements/ledger.md:498`, `:500`).
+- `docs/decisions/decision-bits-op-names.md:113-114`, `:138`: `load-extern`
+  refuses an extern naming a `Bits` operation, so an `I64` rotate here is
+  spelled `rotli` and `rotri`.
+
+**F1, blocking. The question, verbatim:** "With the `Bits n` family naming the
+rotate (`E245`) and lowering it at 64 and 32 (`E247`), does `I64` keep a rotate
+of its own, `rotli` and `rotri`, beside the family? If yes, `X8` is redesigned
+to that surface alone and lowers it onto `E247`'s constructor instead of adding
+its own. If no, `X8` closes: `C1` and `C2` read as operations `E245` names,
+`C35` reads as decision 5 reads it, and nothing is minted."
+
+The evidence, with the call left open. `docs/arcs/parts/crypto-primitives-K66.md:305`
+reads `I64` rotate externs as "a second surface for one instruction", and
+`:668`'s ground is that "the rotate is an operation on a spelled-width value".
+Against that, `docs/decisions/decision-bits-op-names.md:138` writes that
+"`emitted-speed/X8` owes `rotli` and `rotri` for its `I64` rotates", and the
+same decision kept the `I64` shifts beside the family's under the `i` suffix.
+The tree names no consumer of an `I64` rotate: `K2`'s lanes are `Bits 64`
+(`E205`), and ChaCha20's rotate moves onto `Bits 32`
+(`docs/arcs/parts/crypto-primitives-K71.md:361`).
+
+**The §5 call against the strongest alternative.** Inside the design, Shape C
+fell on decision 2, that `TalTy` had nowhere to put a width. `E247`'s
+`tt-bits w` is that place, and it delivers the 32-bit rotate Shape C priced,
+which takes `rotl32` from four operations to one. Outside the design, `:668`
+(a) puts both names on the family. Shape B's three reasons (two names, no
+rotate by 64, the identity) still hold, and `E245` and `E247` now carry each
+of them. The rotate §5 chose is no longer this row's to mint.
+
+**Further findings.**
+- **F2, the mint packet (check 5).** §6's catalog and ledger rows would mint a
+  second element for the constructors and encoders `E247` builds. Decision 8's
+  narrowing of `E115` to `bnot` is stale too, since `E245` carries `bnot`.
+  §6 runs in no form until F1 is answered.
+- **F3, decision discipline (check 4).** Decisions 2, 6, 8 and 9 rest on facts
+  that moved: decision 2 on `TalTy` holding one integer, decision 6 on an
+  unpinned digit, decision 8 on the slot's `bnot` being unowned, decision 9 on
+  `K2` being `open` and `unminted` (now `building`, `E205`,
+  [[arcs/crypto-primitives-arc]] `:203`). The revisit restates them or drops
+  them with the row.
+- **F4, tier.** §2, §5 and §6 cite `.planning/CRYPTO-MODEL.md` nine times and
+  `.planning/sources/` three times. The revisit re-points each to a human-tier
+  authority (`docs/translations/keccak-p.md`, `records/findings.md`) or drops it.
+- **F5, the roster cell.** The title cited `chacha.chiral:24-25`. It is fixed
+  here to `:28-29`. The same cite in `docs/arcs/emitted-speed-arc.md:333` is the
+  session's to fix.
+
+**FIXes made here.** Each citation that moved since 2026-09-08 was reopened at
+`e7f82e4b`. In `prelude.chiral` every line moved up one: `:35-38`, `:43-50`
+and `:48`, `:53-54`, `:58-73` and `:73`, `:70-71`. `erase.chiral` is now
+`:90-108` and `erase-prim` `:171-175`. `ir.chiral` is `:22` and `ssa.chiral`
+`:22-23`. `check.chiral` is `:241-244`, where a prim's type now comes from its
+signature table and the wording says so. In `mach.chiral` every line after
+`:857` moved down twenty: `x-sar-imm` `:877-878`, `bini-body` `:987-1053`, the
+three shift arms `:997-1001`, `:1003-1007` and `:1045-1049`, `fjc-cc`
+`:1221-1231`, the peephole `:1265`, `:1305` and `:1341`, `clb-clean?`
+`:1447-1461`, `x64-clobbers` `:1463-1485` with its keys at `:1476`, and the
+comment block `:315-319`. `emit-core.chiral` is `:385-399`, `optimize.chiral`
+`:60-72` and `compile-back.chiral` `:250-254`. In `chacha.chiral`, `rotl32` is
+`:28-29`, `M32` `:22`, `qround`'s calls `:76-79`, and `dround` and `rounds`
+`:83-95` and `:99-104`. The arc's requirement 6 is `:289-302`.
+`catalog.md` is `:510` and `:596-599`, and `ledger.md` is `:142,145`, `:362`
+and `:352-366`. `crypto-primitives-arc.md` is `:203`, check AM is
+`ledger-lint.py:2709-2716`, and the highest element is `E279`. The ISA
+paragraph in §2 and both `K2` cells carry dated ⚑ notes.
+
+**What holds.** The sum and the extern block hold sixteen each. Outside
+`chacha.chiral`'s idiom, no rotate exists under `lib/`: a grep for `rotl`,
+`rotr`, `op-rot`, `x-rol` and `x-ror` finds nothing, so nothing in §3 was
+already built. A new `bin:` key still falls to `clb-rcx`
+(`mach.chiral:1463-1485`). The shift encoders' bytes stand at `:325`, `:327`,
+`:335`, `:337-338`, `:341-342` and `:877-878`. These document citations say
+what §2 says: `OPT-CANDIDATES-2026-09.md:277`, `:319-322`, `:336-338`, `:348`,
+`:350`, `:351` and `:515`, `crypto-kernel-allocation.md:221-225`,
+`working-discipline.md:126-132` and `:134-142`, `E108-shift-ops.md:74-79`, the
+goal at `:115`, and `native-protocol-arc.md:111-115`. Three pieces of
+arithmetic hold: decision 3's residue claim; the swapped-digit witness, since
+`rotl x 1` and `rotr x 1` agree on a one-bit word only if 2 ≡ 0 mod 64; and
+Shape B's mask claim for `x < 2^32` with `n` in `1..31`. The design built no
+probe, so nothing was re-run. Every figure here is a line read at `e7f82e4b`,
+on files with no uncommitted hunk. The position sweep (check 6) does not apply,
+because a rotate builds, formats, parses, frees, indexes and crosses nothing.
+
+**Prior art.** `E245` cites Cryptol's `[n]` and Jasmin's sized words for a
+rotate on a word type. FD-135 (`records/findings.md:4431`) finds that Cryptol
+and Jasmin keep bitwise operations at words. No `FD` row says whether a language
+with a word family also keeps a rotate on its signed 64-bit integer, and that
+is F1's precedent. Rust's `i64::rotate_left` beside `u64::rotate_left` is the
+nearest case, and it is unpinned. Owed: a `research` run that pins it, for
+F1's reconcile.
+
+**Next step.** The `revisit` of `X8` against `:668` and `K71` decision 18,
+answering F1. After it comes a re-audit or a close.
