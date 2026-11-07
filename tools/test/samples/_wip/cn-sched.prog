@@ -1,0 +1,57 @@
+; a cooperative scheduler in 60 lines: tasks are linear continuations keyed by fd,
+; one poll(2) over the held fds, the ready task is detached, applied once, and
+; either finishes or re-registers. No new crossing: poll-fds already lowers.
+(import "prelude/prelude")
+(import "ports/ports")
+(import "runtime/poll")
+
+(data TaskR () (t-done) (t-again (fd I64) (1 k (=> Cond TaskR))))
+(data Tasks () (ts-nil) (ts-cons (fd I64) (1 k (=> Cond TaskR)) (1 tl Tasks)))
+(data DetR  () (det-none (1 t Tasks)) (det-r (1 k (=> Cond TaskR)) (1 rest Tasks)))
+(data FdsR  () (fds-r (fds (List I64)) (1 t Tasks)))
+
+(declare detach (-> (1 t Tasks) I64 DetR))
+(def detach (lam (t fd) (case t
+  (ts-nil (det-none ts-nil))
+  ((ts-cons f k rest) (case (=i f fd)
+    (true (det-r k rest))
+    (false (case (detach rest fd)
+      ((det-none r2) (det-none (ts-cons f k r2)))
+      ((det-r k2 r2) (det-r k2 (ts-cons f k r2))))))))))
+
+(declare fds-of (-> (1 t Tasks) FdsR))
+(def fds-of (lam (t) (case t
+  (ts-nil (fds-r nil ts-nil))
+  ((ts-cons f k rest) (case (fds-of rest) ((fds-r fs r2) (fds-r (cons f fs) (ts-cons f k r2))))))))
+
+(declare sched (=> (1 t Tasks) I64 I64))
+(def sched (lam (t done) (case (fds-of t) ((fds-r fds t2) (case fds
+  (nil (case t2 (ts-nil done) ((ts-cons f k r) (sched (ts-cons f k r) done))))
+  ((cons f0 more0) (case (poll-fds fds (- 0 1))
+    ((poll-ready rs) (case rs
+      (nil (sched t2 done))
+      ((cons r more) (case r ((ready fd cnd) (case (detach t2 fd)
+        ((det-none t3) (sched t3 done))
+        ((det-r k rest) (case (k cnd)
+          ((t-done) (sched rest (+ done 1)))
+          ((t-again fd2 k2) (sched (ts-cons fd2 k2 rest) done))))))))))
+    ((poll-timeout) (sched t2 done))
+    ((poll-err e) (sched t2 done)))))))))
+
+; a reader task: on readiness, recv one byte, close, done
+(def reader (=> (1 b Sock) Cond TaskR)
+  (lam (b cnd) (case (sock-recv b 1)
+    ((recv-r bs b2) (case (sock-close b2) (unit (t-done))))
+    ((recv-closed b2) (case (sock-close b2) (unit (t-done))))
+    ((recv-err m) (t-done)))))
+
+; writer side: send a byte now, close. fds assumed 3,4 then 5,6 on a fresh process.
+(def pair-task (=> I64 (1 t Tasks) Tasks)
+  (lam (fd t) (case (socketpair unit)
+    ((sp-err m) t)
+    ((sp-ok a b) (case (sock-send a (str->bytes "x"))
+      ((send-r a2) (case (sock-close a2) (unit (ts-cons fd (the (=> Cond TaskR) (lam (c) (reader b c))) t))))
+      ((send-err e) (case (sock-close b) (unit t))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n) (+ 40 (sched (pair-task 6 (pair-task 4 ts-nil)) 0))))

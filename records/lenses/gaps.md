@@ -477,3 +477,31 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - checked:  2026-10-14
 - owner:    `key-custody/KC62`, by a `revisit` against FD-131.
 - from:     none
+
+### GAP-35 no entropy source: every key and Shamir coefficient is caller-supplied
+
+- state:    open
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    lib/crypto, lib/ports, the permitted syscall set
+- claim:    `docs/goals/own-web.md` condition 4 claims every layer's crypto is chirality's own. `lib/crypto/chacha.chiral` and `lib/crypto/shamir.chiral` take their key, nonce and coefficients as arguments
+- measured: 2026-11-06. No `getrandom` row in `lib/lowering/tal/target-linux.manifest`, no TAL wrapper names it in `lib/lowering/tal/sys.chiral`, and nothing under `lib/` opens `/dev/urandom`. The AEAD, Shamir and refresh are deterministic libraries with no way to draw a fresh value inside the language
+- evidence: lib/lowering/tal/target-linux.manifest:22-66; lib/lowering/tal/sys.chiral; lib/crypto/shamir.chiral; lib/crypto/chacha.chiral:1-14
+- checked:  2026-11-06
+- owner:    none. `arcs/crypto-primitives-arc` rosters no entropy row; a four-piece crossing on the `nb-sys-dup2-t` pattern
+- from:     none
+
+### GAP-36 sixteen declared crossings have no lowering, and three capabilities have no constructor
+
+- state:    open
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    lib/ports/*.port against lib/lowering/tal/crossing-wraps.chiral
+- claim:    `MAP.md` says a `.port` file mints the capability types a program crosses through, and `README.md` lists nine registries as the closed set of crossings
+- measured: 2026-11-06. `sock-listen`, `sock-accept`, `poll2`, `sock-send-fd`, `time-mono`, `sleep-ms`, `env-open`, `env-view`, `env-close`, `adopt-pty`, `pty-read`, `pty-close`, `secret-seal`, `secret-reveal`, `secret-wipe` and `notify` have no row in the crossing table and no `prim2lib` row; a caller of `sock-listen` or `env-open` refuses with `extern does not lower`. `Clock`, `Timer` and `Env` have no constructor. The demos that use them (`prog/demo/tomodachi.chiral`, `duo`, `node-*`) have never run, and `e42_supervisor_accept.prog` sits in KNOWN_FAIL. `records/concurrency.md` CN-04 carries the measurement
+- evidence: lib/lowering/tal/crossing-wraps.chiral:14-57; lib/lowering/tal/erase.chiral:111-125; lib/ports/clock.port:17-32; lib/ports/sock.port; lib/ports/pty.port; tools/test/run-tests.sh:163-173
+- checked:  2026-11-06
+- owner:    none. The clock is `records/author-calls.md:754`; listen and accept are `native-protocol`'s to claim; the `Secret` exits are `custody-executes`'s
+- from:     none

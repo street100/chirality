@@ -19,7 +19,8 @@ updated: 2026-10-01
   `records/` and `.planning/` returns only lines of the pinned source
   `.planning/sources/NECTHESIS.txt`, none of them an id, measured 2026-10-01.
 - build-state authority: [[status-ledger]]
-- checklist: none yet. No `records/concurrency` file exists.
+- checklist: [[records/concurrency]], prefix `CN`, opened 2026-11-06 by a
+  session that ran a cooperative scheduler as a probe
 
 ## Why this arc exists
 
@@ -251,3 +252,13 @@ Measured drift on opening, outside this file's write surface:
 - The enforcement revisit `c150aa6` carries no line on deadlock, time-of-check
   or ordering. The two revisits that sent the classes here are `056b993` and
   `2f4f1bb`.
+
+**2026-11-06: the scheduler measured, no row opened.** A cooperative scheduler
+over moved linear continuations, the unbuilt half of open-edges edge 14, ran
+as a probe with no new crossing: [[records/concurrency]] CN-01. Capture of a
+linear handle by a closure holds by binder accounting (CN-02), a linear
+consumer's result cannot feed an ω position (CN-03), and the scheduler's
+remaining inputs are the clock crossing and a descriptor projection (CN-04).
+Four author calls stand at `records/author-calls.md:752-755`; the roster row
+for the scheduler opens once `:752` is ruled. `.planning/ASYNC-PLAN.md` holds
+the proposed lesson order for the author to build it.

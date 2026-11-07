@@ -1,0 +1,8 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def mk (=> (1 s Sock) (=> I64 Unit)) (lam (s) (lam (n) (sock-close s))))
+(def twice (=> (=> I64 Unit) I64) (lam (k) (case (k 0) (unit (case (k 1) (unit 42))))))
+(def compile-main (=> I64 I64)
+  (lam (n) (case (socketpair unit)
+    ((sp-err m) 1)
+    ((sp-ok a b) (case (sock-close b) (unit (twice (mk a))))))))

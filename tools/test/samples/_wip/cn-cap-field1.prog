@@ -1,0 +1,9 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(data Box () (box (1 k (=> I64 Unit))))
+(def compile-main (=> I64 I64)
+  (lam (n) (case (socketpair unit)
+    ((sp-err m) 1)
+    ((sp-ok a b) (case (sock-close b) (unit
+      (case (box (the (=> I64 Unit) (lam (m) (sock-close a))))
+        ((box k) (case (k 0) (unit 42))))))))))

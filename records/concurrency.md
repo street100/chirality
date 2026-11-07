@@ -1,0 +1,54 @@
+---
+node: records-concurrency
+layer: navigation
+related: [records/README, arcs/concurrency-arc, goals/enforcement, banks/port, banks/effect-and-alarm, definitions/open-edges, records/checker-core, index]
+status: current
+updated: 2026-11-06
+---
+
+# Concurrency arc
+
+Every row is a claim [[arcs/concurrency-arc]] or the documents it rests on
+make, beside what was measured against it. The prefix is `CN`.
+[[records/README]] fixes the six fields and the rule that a row whose
+`checked:` date predates the last change to the files it cites is unverified.
+
+Every probe below is under `tools/test/samples/_wip/cn-*.prog`, run with the
+tracked `bin/chirality-bin` at `9bb5f96c` (E39 step 2 promoted), `chirality run
+<probe> --entry compile-main`. No phase dispatches them.
+
+### CN-01 a cooperative scheduler is expressible today with no new crossing
+
+- state:    MEASURED
+- claim:    `docs/definitions/open-edges.md:368-375` and `docs/banks/port.md:270-286` shape async as continuation placement: a continuation is one linear closure, moved to the handler and resumed later, and name the unbuilt part as "a runtime scheduler for moved continuations". `docs/banks/effect-and-alarm.md:334-342` rules that the algebra rides ports and ordinary closures, with no handler primitive
+- measured: `cn-sched.prog`, 60 lines, exits 42. A `Tasks` table of `(fd, (1 k (=> Cond TaskR)))` entries, `fds-of` and `detach` threading the table back as q1 fields, one `poll-fds` (`lib/runtime/poll.chiral`) over the held fds, the ready task detached and applied once, finishing with `t-done` or re-registering with `t-again`. Two reader tasks over two socketpairs both completed. Everything it reaches lowers: `socketpair`, `sock-send`, `sock-recv`, `sock-close`, `nb-poll`, and closures through E256's one sum. The fds are assumed (4 and 6 on a fresh process) because `Sock` has no projection to its descriptor; CN-04
+- evidence: tools/test/samples/_wip/cn-sched.prog; lib/runtime/poll.chiral:75-88; lib/runtime/supervisor.chiral:103-140; docs/definitions/open-edges.md:368-375; docs/banks/port.md:270-286
+- checked:  2026-11-06
+- element:  none. No roster row of [[arcs/concurrency-arc]] names the scheduler; `.planning/ASYNC-PLAN.md` proposes one
+
+### CN-02 a closure over a linear handle is graded by binder accounting, and PRB-101 is narrower than its text
+
+- state:    MEASURED
+- claim:    `records/lenses/problems.md` PRB-101: "a closure returned across a def boundary drops its captured linear value to ω", owner `checker-core/CK20`. `docs/decisions/decision-effect-facets.md:57-64`: a continuation capturing a linear port is one-shot at q=1 by usage accounting
+- measured: five probes. `cn-cap-let1` binds `(the (=> I64 Unit) (lam (m) (sock-close a)))` with `(let (1 k …))` and applies it once: runs, 42. `cn-cap-field1` stores the same closure in a `(1 k …)` data field, cases it out, applies once: runs, 42. `cn-cap-def-let1` has `mk : (=> (1 s Sock) (=> I64 Unit))` return `(lam (n) (sock-close s))`, bound `(let (1 k (mk a)))`, applied once: runs, 42. `cn-cap-twice`, PRB-101's own shape, `(twice (mk a))` with `twice` taking the closure at ω and applying it twice: refused, `field binder usage mismatch`, because `a` is a field binder of `sp-ok` and the ω parameter scales its usage. `cn-cap-def-letw`, the same closure bound at an ω let and applied once: refused the same way. So the grade holds whenever the captured handle is a binder in scope. PRB-101's measurement captured `(backend-open "…")`, a call result never bound, which no binder accounts for; that is the residue CK20 owns
+- evidence: tools/test/samples/_wip/cn-cap-let1.prog, cn-cap-field1.prog, cn-cap-def-let1.prog, cn-cap-twice.prog, cn-cap-def-letw.prog; lib/typing/kernel.chiral:1023-1037 (`infer-app2`, `uscale q au`); records/lenses/problems.md PRB-101; records/checker-core.md CK-05
+- checked:  2026-11-06
+- element:  `checker-core/CK20` keeps the unnamed-result case; nothing else opens
+
+### CN-03 a linear consumer's unrestricted result cannot be used in an ω position
+
+- state:    MEASURED
+- claim:    `docs/goals/readable-surface.md` condition 2: the convenient way is the safe way. `lib/capability/lincoll.chiral:33-47` already works around this by returning `CountR` instead of a bare count
+- measured: three probes, each a `run : (=> (1 t Tasks) I64)` whose result feeds `+`. `cn-omega-arg`, `(+ 1 (run rest))`: refused, `field binder usage mismatch`, since `+`'s parameter is ω and `infer-app2` scales the argument's usage by it. `cn-omega-let1`, `(let (1 c (run rest)) (+ 1 c))`: refused, `let binder usage mismatch`, the q1 binder `c : I64` used at an ω position. `cn-omega-letw`, `(let (c (run rest)) (+ 1 c))`: refused, the ω let scales the value's usage. The accepted forms are a data wrapper cased on (`cn-sched`'s `FdsR`, `DetR`), or passing the result on at a q1 parameter (`cn-sched`'s `(sched rest (+ done 1))`). This is strict QTT at the let; whether a binder of non-linear type may be bound at ω from a value checked once is `records/author-calls.md:753`
+- evidence: tools/test/samples/_wip/cn-omega-arg.prog, cn-omega-let1.prog, cn-omega-letw.prog; lib/typing/kernel.chiral:671-677, :1023-1037; lib/capability/lincoll.chiral:33-47
+- checked:  2026-11-06
+- element:  none. `records/author-calls.md:753` decides whether a `checker-core` row opens
+
+### CN-04 the scheduler's remaining inputs are one crossing and one projection
+
+- state:    MEASURED
+- claim:    `lib/runtime/supervisor.chiral:103-116` reads `time-mono` and folds the nearest alarm into the poll timeout; `tools/test/run-tests.sh:163-166` keeps `e42_supervisor_accept.prog` in KNOWN_FAIL for `sock-connect`
+- measured: `time-mono`, `sleep-ms`, `poll2`, `sock-listen`, `sock-accept`, `sock-send-fd`, `env-open`, `env-view`, `env-close`, `adopt-pty`, `pty-read`, `pty-close`, `secret-seal`, `secret-reveal`, `secret-wipe` and `notify` have no row in `lib/lowering/tal/crossing-wraps.chiral:14-57` and no `prim2lib` row in `lib/lowering/tal/erase.chiral`; a caller of `sock-listen` or `env-open` refuses at compile with `extern does not lower`. `Clock`, `Timer` and `Env` have no constructor, so no program obtains one. `nb-now-ms-t` already calls `clock_gettime(228, CLOCK_MONOTONIC)` inside the bounded run (`sys.chiral:1290-1297`), so the clock wrapper is the surface row alone. `Sock` is word-carried (`compile-front.chiral:40-45`) and has no projection to its fd, so `poll-fds` is fed assumed numbers in `cn-sched`
+- evidence: lib/lowering/tal/crossing-wraps.chiral:14-57; lib/lowering/tal/erase.chiral:100-125; lib/lowering/tal/sys.chiral:1286-1297; lib/ports/clock.port:17-32; lib/lowering/compile-front.chiral:40-45; tools/test/run-tests.sh:163-173
+- checked:  2026-11-06
+- element:  none. `records/author-calls.md:754` and `:755` decide the clock's provenance and the projection
