@@ -5,7 +5,7 @@ title: the per-target timing model: each counted unit of `N30`'s cost grade (`E3
 kind: tool
 origin: new
 req: 1
-status: blocked
+status: designed
 updated: 2026-11-07
 ---
 
@@ -302,7 +302,7 @@ judgments carry counts alone.
 | 1 | The model's form | RESOLVED: Shape A | §2's run: two units fit, one does not; Shape B's precision sits under the host's spread; Shape C's cost (FD-82 §5) |
 | 2 | Where the model lives | RESOLVED: H2 | The profile names its modules (`docs/decisions/decision-program-kinds.md:79`); profiles and programs are many to many (`:86-89`); one statement per machine (`docs/definitions/design-principles.md:22`). "Kept in its `.profile`" holds as the profile naming the module |
 | 3 | The count source | RESOLVED: K1 | One statement of the step rules (`docs/definitions/design-principles.md:22`); K2's evaluator reaches none of the kernels (`lib/evidence/interp.chiral:17-20`) |
-| 4 | Which run of a benchmark the gate holds the projection at or above: the slowest, the fastest, or a percentile | NEEDS-AUTHOR | The ruling reads "the measured worst case" (`.planning/DISPATCH-QUEUE.md:621`). §2 measures the slowest of 21 runs at 1.9x to 4.5x the fastest on this host, so the two readings differ by more than the model's error. Registered at `records/author-calls.md:768` |
+| 4 | Which run of a benchmark the gate holds the projection at or above: the slowest, the fastest, or a percentile | RESOLVED: the slowest of each benchmark's measured runs, pooled over the module's sessions, by derivation 2026-11-07 ([[decisions/decision-timing-gate-run]]) | The ruling reads "the measured worst case" (`.planning/DISPATCH-QUEUE.md:621`), and the source it cites calls the maximal observed time the worst-case side (PCWCET:125-127). The fastest run and a percentile both hold the projection under runs the gate recorded. Was NEEDS-AUTHOR, registered at `records/author-calls.md:768`, now `dissolved`; §7 |
 | 5 | Coefficient arithmetic | RESOLVED: integer picoseconds, a product checked by `mulhu` (`lib/prelude/prelude.chiral:74`), overflow and top shown as unbounded | The prelude declares no floating type; §2's coefficients, 309 to 6,044 ps, fit an `I64` with room |
 | 6 | Whether a primitive application is one step or two | DEFERRED(`E38`) | `docs/arcs/parts/enforcement-N30.md:193-194` counts "one per application" and "one per primitive operation" and leaves the overlap open. Either reading calibrates once `E38`'s SPEC fixes it; §2's hand counts read one |
 | 7 | The heap's time once release lands | DEFERRED(`E38`, its release stage with `E82`) | §2 reading 2: on this target the word's time is mostly the first-touch fault, which tracks peak growth, while field writes track words allocated. The watermark pair carries peak and residual (`docs/arcs/parts/enforcement-N30.md:111-114`) and no allocation volume. Equal while nothing frees; the release stage owes either a volume count or a field write charged as a step |
@@ -346,8 +346,33 @@ judgments carry counts alone.
   `mk-profile` lines; the renderer near 40; a gate script near 100.
 - **Order:** the SPEC waits on `E38`'s first build, which waits on
   `records/author-calls.md:758`, `:759` and `enforcement/N56`; this row's mint
-  waits on Q4.
+  waits on nothing, Q4 settled by `:768` (§7, [[decisions/decision-timing-gate-run]]).
 - **Related:** [[arcs/enforcement-arc]] `N30`, `N56`; [[arcs/emitted-speed-arc]]
   `X6`; [[arcs/memory-discipline-arc]] `M2` (`E82`), `M5` (`E85`);
   [[arcs/file-types-arc]] `M3`; [[records/findings]] FD-82, FD-93;
   `records/author-calls.md:55`, `:654`, `:768`.
+
+## 7. Q4 reconciled
+
+**2026-11-07, verdict `DISSOLVED`.** The reconcile run on
+`records/author-calls.md:768` settled Q4 to the slowest run, and
+[[decisions/decision-timing-gate-run]] carries the derivation. CI17's ruling has
+the gate hold "the projection for a benchmark set at or above the measured worst
+case" (`.planning/DISPATCH-QUEUE.md:621`), and FD-82, which the ruling cites,
+reads measured runs as giving "the minimal observed and maximal observed
+execution times", which "overestimate the BCET and underestimate the WCET"
+(PCWCET:125-127). The fastest run, §5's recommendation, falls to that ruling,
+to P2's over-approximate bound (`PRINCIPLES.md:67-68`), since it sits under 20 of
+21 runs, and to "No claim rests on one witness" (`:255`). The slowest of the
+per-session minima falls on the same grounds, and a percentile passes a model
+its own readings exceed. FD-93's minimum answers whether a program moved against
+its history (PBBENCHTOOLS:407), so it stays with `E266`'s promotion rule and X5's
+ratio and does not carry to this gate. The note's adversarial check tried six
+revivals and none held. Its check 5 measured, from §2's tables, that
+coefficients fitted to the slowest runs leave held-out k3 under its slowest in
+both sessions, and that the minimum's fit times the fit set's spread covers both
+held-out kernels pinned and misses k3 unpinned, 4.52x against 2.42x. The
+projection's construction, where the shown point sits in the band, and whether
+the runner times elapsed time or CPU time less steal are left to this row's
+SPEC. Status moves from `blocked` to `designed`. With Q4 settled, §6's order
+leaves the SPEC waiting on `E38`'s first build. The author keeps a veto.
