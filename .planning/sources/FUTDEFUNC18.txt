@@ -1,0 +1,2153 @@
+
+[page 1]
+High-Performance Defunctionalisation in Futhark
+Anders Kiel Hovgaard
+[0000 0001 7166 1613]
+Troels Henriksen
+[0000 0002 1195 9722]
+Martin Elsman
+[0000 0002 6061 5993]
+DIKU, University of Copenhagen, Denmark
+hzs554@alumni.ku.dk athas@di.ku.dk mael@di.ku.dk
+Abstract. General-purpose massively parallel processors, such as GPUs,
+have become common, but are dicult to program. Pure functional pro-
+gramming can be a solution, as it guarantees referential transparency,
+and provides useful combinators for expressing data-parallel computa-
+tions. Unfortunately, higher-order functions cannot be eciently imple-
+mented on GPUs by the usual means. In this paper, we present a de-
+functionalisation transformation that relies on type-based restrictions on
+the use of expressions of functional type, such that we can completely
+eliminate higher-order functions in all cases, without introducing any
+branching. We prove the correctness of the transformation and discuss
+its implementation in Futhark, a data-parallel functional language that
+generates GPU code. The use of these restricted higher-order functions
+has no impact on run-time performance, and we argue that we gain
+many of the benets of general higher-order functions, without in most
+practical cases being hindered by the restrictions.
+Keywords: Defunctionalisation GPGPU Compilers.
+1 Introduction
+Higher-order functional languages enable programmers to write abstract, com-
+positional, and modular programs [24], and are often considered well-suited for
+parallel programming, due to the lack of shared state and side eects. The emer-
+gence of commodity massively parallel processors, such as GPUs, has exacer-
+bated the need for developing practical techniques for programming parallel
+hardware. However, GPU programming is notoriously dicult, since GPUs oer
+a signicantly more restricted programming model than that of CPUs. For ex-
+ample, GPUs do not readily allow for higher-order functions to be implemented,
+mainly because GPUs have only limited support for function pointers.
+If higher-order functions cannot be implemented directly, we may opt to
+remove them by means of a program transformation that replaces them by a
+simpler language mechanism. The canonical such transformation is defunctional-
+isation , which was rst described by Reynolds [31]. Reynolds' defunctionalisation
+abstracts each functional value by a set of records representing each particular
+instance of the function, and the functional values in a program are abstracted
+by the disjoint union of these sets. Each application in a program is then replaced
+
+[page 2]
+let twice (g:i32->i32) =
+\x -> g (g x)
+let main =
+let f =
+let a = 5
+in twice (\y -> y+a)
+in f 1 + f 2
+(a) Source program
+let g' (env:{a:i32}) (y:i32) =
+let a = env.a in y+a
+let f' (env:{g:{a:i32}})
+(x:i32) =
+let g = env.g
+in g' g (g' g x)
+let main =
+let f = let a = 5
+in {g = {a = a}}
+in f' f 1 + f' f 2
+(b) Target program
+Fig.1: Example demonstrating the defunctionalisation transformation
+by a call to an apply function, which performs a case match on each of the func-
+tional forms and essentially serves as an interpreter for the functional values in
+the original program. The most basic form will add a case to the apply function
+for every function abstraction in the source program. This amount of branching
+is very problematic for GPUs because of the issue of branch divergence . Since
+threads in a GPU execute together in lockstep, in so called warps of usually 32
+threads, a large amount of branching will cause many threads to be idle in the
+branches where they are not executing instructions.
+By restricting the use of functions in programs, we are able to statically
+determine the form of the applied function at every application. Specically, we
+disallow conditionals and loops from returning functional values, and we disallow
+arrays from containing functions. These restrictions allow defunctionalisation by
+specializing each application to the particular form of function that may occur
+at run time. The result is essentially equivalent to inlining completely the apply
+function in a program produced by Reynolds defunctionalisation. Notably, the
+transformation does not introduce any additional branching.
+We have used the Futhark language [17,18,19,20,21] to demonstrate this idea.
+Futhark is a data-parallel, purely functional array language with the main goal
+of generating high-performance parallel code. Although the language itself is
+hardware-agnostic, the main focus is on the implementation of an aggressively
+optimizing compiler that generates ecient GPU code via OpenCL.
+To illustrate the basic idea, we show a simple Futhark program in Figure 1a
+and the resulting program after defunctionalisation in Figure 1b (simplied
+slightly). The result is a rst-order program that explicitly pass closure environ-
+ments, in the form of records capturing the free variables, in place of rst-class
+functions in the source program.
+The principal contributions of this paper are:
+{ A defunctionalisation transformation expressed on a simple data-parallel
+functional array language, with type rules that restrict the use of higher-
+
+[page 3]
+order functions to allow for the defunctionalisation to remove eectively
+higher-order functions in all cases, without introducing any branching.
+{ A correctness proof of the transformation: A well-typed program will trans-
+late to another well-typed program and the translated program will evaluate
+to a value, corresponding to the value of the original program, or fail with
+an error if the original program fails.
+{ A description and evaluation of the transformation as implemented in the
+compiler for a real high-performance functional language (Futhark).
+In the following, we use the notation ( Z
+i
+)
+i 2 1 ::n
+to denote a sequence of objects
+Z
+1
+;:::; Z
+n
+, where each Z
+i
+may be a syntactic object, a derivation of a judgment,
+and so on. Further, we sometimes write D :: J to give the name D to the
+derivation of the judgment J so that we can refer to it later.
+2 Language
+To be able to formally dene and reason about the defunctionalisation trans-
+formation, to be presented in Section 3, we dene a simple functional language
+on which the transformation will operate. Conceptually, the transformation goes
+from a source language to a target language, but since the target language will be
+a sublanguage of the source language, we shall generally treat them as one and
+the following denitions will apply to both languages, unless stated otherwise.
+The language is a -calculus extended with various features to resemble the
+Futhark language, including records, arrays with in-place updates, a parallel
+map, and a sequential loop construct. In the following, we dene its abstract
+syntax, operational semantics, and type system.
+2.1 Syntax
+The set of types of the source language is given by the following grammar. The
+meta-variable ` 2 Lab ranges over record labels .
+::= int j bool j
+1
+!
+2
+j f ( `
+i
+:
+i
+)
+i 2 1 ::n
+g j []
+Record types are considered identical up to permutation of elds.
+The abstract syntax of expressions of the source language is given by the
+following grammar. The meta-variable x 2 Var ranges over variables of the
+source language. We assume an injective function Lab : Var ! Lab that maps
+variables to labels. Additionally, we let n 2 Z .
+e ::= x j
+n j true j false j e
+1
++ e
+2
+j e
+1
+e
+2
+j if e
+1
+then e
+2
+else e
+3
+j x : : e
+0
+j e
+1
+e
+2
+j let x = e
+1
+in e
+2
+j f ( `
+i
+= e
+i
+)
+i 2 1 ::n
+g j e
+0
+:`
+j [( e
+i
+)
+i 2 1 ::n
+] j e
+1
+[ e
+2
+] j e
+0
+with [ e
+1
+] e
+2
+j length e
+0
+j map ( x: e
+1
+) e
+2
+j loop x = e
+1
+for y in e
+2
+do e
+3
+
+[page 4]
+Expressions are considered identical up to renaming of bound variables. Array
+literals are required to be non-empty in order to simplify the rules and relations
+in the following and in the meta theory.
+The syntax of expressions of the target language is identical to that of the
+source language except that it does not have -abstractions and application.
+Similarly, the types of the target language does not include function types.
+1
+We dene a judgment, orderZero, given by the following rules, which assert
+that a type does not contain any function type as a subterm:
+int orderZero
+bool orderZero
+(
+i
+orderZero)
+i 2 1 ::n
+f ( `
+i
+:
+i
+)
+i 2 1 ::n
+g orderZero
+orderZero
+[] orderZero
+2.2 Typing Rules
+The typing rules for the language are mostly standard except for restrictions
+on the use of functions in certain places. Specically, a conditional may not
+return a function, arrays are not allowed to contain functions, and a loop may
+not produce a function. These restrictions are enforced by the added premise
+of the judgment orderZero in the rules for conditionals, array literals, parallel
+maps, and loops. Aside from these restrictions, the use of higher-order functions
+and functions as rst-class values is not restricted and, in particular, records are
+allowed to contain functions of arbitrarily high order.
+A typing context (or type environment ) is a nite sequence of variables
+associated with their types:
+::= j ;x :
+The empty context is denoted by , but is often omitted from the actual judg-
+ments. The variables in a typing context are required to be distinct. This re-
+quirement can always be satised by renaming bound variables as necessary.
+The set of variables bound by a typing context is denoted by dom and
+the type of a variable x bound in is denoted by ( x ) if it exists. We write
+;
+0
+to denote the typing context consisting of the mappings in followed by
+the mappings in
+0
+. Note that since the variables in a context are distinct, the
+ordering is insignicant. Additionally, we write
+0
+if
+0
+( x ) = ( x ) for all
+x 2 dom . The typing rules for the language are given in Figure 2.
+2.3 Semantics
+For the sake of the meta theory presented later, we choose to dene a big-step
+operational semantics with an evaluation environment and function closures.
+1
+In the actual implementation, the target language does include application of rst-
+order functions, but in our theoretical work we just inline the functions for simplicity.
+
+[page 5]
+` e :
+T-Var :
+( ( x ) = )
+` x :
+T-Num :
+`
+n : int
+T-True :
+` true : bool
+T-False :
+` false : bool
+` e
+1
+: int ` e
+2
+: int
+T-Plus :
+` e
+1
++ e
+2
+: int
+` e
+1
+: int ` e
+2
+: int
+T-Leq :
+` e
+1
+e
+2
+: bool
+` e
+1
+: bool ` e
+2
+: ` e
+3
+: orderZero
+T-If :
+` if e
+1
+then e
+2
+else e
+3
+:
+;x :
+1
+` e
+0
+:
+2
+T-Lam :
+` x :
+1
+: e
+0
+:
+1
+!
+2
+` e
+1
+:
+2
+! ` e
+2
+:
+2
+T-App :
+` e
+1
+e
+2
+:
+` e
+1
+:
+1
+;x :
+1
+` e
+2
+:
+T-Let :
+` let x = e
+1
+in e
+2
+:
+( ` e
+i
+:
+i
+)
+i 2 1 ::n
+T-Rcd :
+` f ( `
+i
+= e
+i
+)
+i 2 1 ::n
+g : f ( `
+i
+:
+i
+)
+i 2 1 ::n
+g
+` e
+0
+: f ( `
+i
+:
+i
+)
+i 2 1 ::n
+g
+T-Proj :
+(1 k n )
+` e
+0
+:`
+k
+:
+k
+` e
+0
+: []
+T-Length :
+` length e
+0
+: int
+( ` e
+i
+: )
+i 2 1 ::n
+orderZero
+T-Array :
+` [ e
+1
+;:::;e
+n
+] : []
+` e
+0
+: [] ` e
+1
+: int
+T-Index :
+` e
+0
+[ e
+1
+] :
+` e
+0
+: []
+` e
+1
+: int ` e
+2
+:
+T-Update :
+` e
+0
+with [ e
+1
+] e
+2
+: []
+orderZero
+` e
+2
+: []
+2
+;x :
+2
+` e
+1
+:
+T-Map :
+` map ( x: e
+1
+) e
+2
+: []
+` e
+0
+: ` e
+1
+: []
+0
+;x : ;y :
+0
+` e
+2
+: orderZero
+T-Loop :
+` loop x = e
+0
+for y in e
+1
+do e
+2
+:
+Fig.2: Typing rules
+Evaluation environments and values v are dened mutually inductively:
+::= j ;x 7! v
+v ::=
+n j true j false j clos ( x : : e
+0
+; ) j f ( `
+i
+= v
+i
+)
+i 2 1 ::n
+g j [( v
+i
+)
+i 2 1 ::n
+]
+Evaluation environments map variables to values and have the same properties
+and notations as the typing context with regards to extension, variable lookup,
+and distinctness of variables. A function closure , denoted clos ( x : : e
+0
+; ), is
+a value that captures the environment in which a -abstraction was evaluated.
+The values of the target language are the same, but without function closures.
+Because the language involves array indexing and updating that may fail, we
+introduce the special term err to denote an out-of-bounds error and we dene
+a result r to be either a value or err .
+
+[page 6]
+The big-step operational semantics for the language is given by the derivation
+rules in Figure 3. In case any subexpression evaluates to err , the entire expression
+should evaluate to err , so it is necessary to give derivation rules for propagating
+these error results. Unfortunately, this error propagation involves creating many
+extra derivation rules and duplicating many premises. We show the rules that
+introduce err ; however, we choose to omit the ones that propagate errors and
+instead just note that for each of the non-axiom rules below, there are a number
+of additional rules for propagating errors. For instance, for the rule E-App , there
+are additional rules E-AppErr f 1 ; 2 ; 0 g , which propagate errors in the applied
+expression, the argument, and the closure body, respectively. Techniques exist for
+limiting this duplication [6,30], but, for simplicity, we have chosen a traditional
+style of presentation.
+The rule E-Loop refers to an auxiliary judgment form, dened in Figure 4,
+which performs the iterations of the loop, given a starting value and a sequence
+of values to iterate over. Like the main evaluation judgment, this one also has
+rules for propagating err results, which are again omitted.
+3 Defunctionalisation
+We now dene the defunctionalisation transformation which translates an ex-
+pression in the source language to an equivalent expression in the target language
+that does not contain any higher-order subterms or use of rst-class functions.
+Translation environments (or defunctionalisation environments ) E and static
+values sv are dened mutually inductively, as follows:
+E ::= j E;x 7! sv
+sv ::= Dyn j Lam x e
+0
+E j Rcd f ( `
+i
+7! sv
+i
+)
+i 2 1 ::n
+g j Arr sv
+0
+Translation environments map variables to static values. We assume the same
+properties as we did for typing contexts and evaluation environments, and we
+use analogous notation. As the name suggests, a static value is essentially a
+static approximation of the value that an expression will eventually evaluate to.
+Static values resemble the role of types, which also approximate the values of
+expressions, but static values posses more information than types. As a result
+of the restrictions on the use of functions in the type system, the static value
+Lam , which approximates functional values, will contain the actual function
+parameter and body, along with a defunctionalisation environment containing
+static values approximating the values in the closed-over environment. The two
+other constructors Rcd and Arr complete the correspondence between types and
+static values.
+The defunctionalisation translation takes place in a defunctionalisation en-
+vironment, as dened above, which mirrors the evaluation environment by ap-
+proximating the values by static values, and it translates a given expression e
+to a residual expression e
+0
+and its corresponding static value sv . The residual
+expression resembles the original expression, but -abstractions are translated
+
+[page 7]
+` e # r
+E-Var :
+( ( x ) = v )
+` x # v
+E-Num :
+`
+n #
+n
+E-True :
+` true # true
+` e
+1
+#
+n
+1
+` e
+2
+#
+n
+2
+E-Plus :
+` e
+1
++ e
+2
+#
+n
+1
++ n
+2
+E-False :
+` false # false
+` e
+1
+#
+n
+1
+` e
+2
+#
+n
+2
+E-LeqT :
+( n
+1
+n
+2
+)
+` e
+1
+e
+2
+# true
+` e
+1
+#
+n
+1
+` e
+2
+#
+n
+2
+E-LeqF :
+( n
+1
+> n
+2
+)
+` e
+1
+e
+2
+# false
+` e
+1
+# true ` e
+2
+# v
+E-IfT :
+` if e
+1
+then e
+2
+else e
+3
+# v
+` e
+1
+# false ` e
+3
+# v
+E-IfF :
+` if e
+1
+then e
+2
+else e
+3
+# v
+E-Lam :
+` x : : e
+0
+# clos ( x : : e
+0
+; )
+` e
+1
+# clos ( x : : e
+0
+;
+0
+)
+` e
+2
+# v
+2
+0
+;x 7! v
+2
+` e
+0
+# v
+E-App :
+` e
+1
+e
+2
+# v
+` e
+1
+# v
+1
+;x 7! v
+1
+` e
+2
+# v
+E-Let :
+` let x = e
+1
+in e
+2
+# v
+( ` e
+i
+# v
+i
+)
+i 2 1 ::n
+E-Rcd :
+` f ( `
+i
+= e
+i
+)
+i 2 1 ::n
+g # f ( `
+i
+= v
+i
+)
+i 2 1 ::n
+g
+` e
+0
+# f ( `
+i
+= v
+i
+)
+i 2 1 ::n
+g
+E-Proj :
+(1 k n )
+` e
+0
+:`
+k
+# v
+k
+( ` e
+i
+# v
+i
+)
+i 2 1 ::n
+E-Array :
+` [( e
+i
+)
+i 2 1 ::n
+] # [( v
+i
+)
+i 2 1 ::n
+]
+` e
+0
+# [( v
+i
+)
+i 2 1 ::n
+]
+` e
+1
+#
+k
+E-Index :
+(1 k n )
+` e
+0
+[ e
+1
+] # v
+k
+` e
+0
+# [( v
+i
+)
+i 2 1 ::n
+] ` e
+1
+#
+k
+E-IndexErr :
+( k < 1 _ k > n )
+` e
+0
+[ e
+1
+] # err
+` e
+0
+# [( v
+i
+)
+i 2 1 ::n
+] ` e
+1
+#
+k ` e
+2
+# v
+0
+k
+E-Update :
+(1 k n )
+` e
+0
+with [ e
+1
+] e
+2
+# [( v
+i
+)
+i 2 1 ::k 1
+;v
+0
+k
+; ( v
+i
+)
+i 2 k +1 ::n
+]
+` e
+0
+# [( v
+i
+)
+i 2 1 ::n
+] ` e
+1
+#
+k
+E-UpdateErr :
+( k < 1 _ k > n )
+` e
+0
+with [ e
+1
+] e
+2
+# err
+` e
+0
+# [( v
+i
+)
+i 2 1 ::n
+]
+E-Length :
+` length e
+0
+#
+n
+` e
+2
+# [( v
+i
+)
+i 2 1 ::n
+]
+( ;x 7! v
+i
+` e
+1
+# v
+0
+i
+)
+i 2 1 ::n
+E-Map :
+` map ( x: e
+1
+) e
+2
+# [( v
+0
+i
+)
+i 2 1 ::n
+]
+` e
+0
+# v
+0
+` e
+1
+# [( v
+i
+)
+i 2 1 ::n
+] ; x = v
+0
+; y = ( v
+i
+)
+i 2 1 ::n
+` e
+2
+# v
+E-Loop :
+` loop x = e
+0
+for y in e
+1
+do e
+2
+# v
+Fig.3: Big-step operational semantics
+into record expressions that capture the values in the environment at the time
+of evaluation. Applications are translated into let -bindings that bind the record
+expression, the closed-over variables, and the function parameter.
+
+[page 8]
+; x = v
+0
+; y = ( v
+i
+)
+i 2 1 ::n
+` e # r
+EL-Nil :
+; x = v
+0
+; y = ` e # v
+0
+;x 7! v
+0
+;y 7! v
+1
+` e # v
+0
+0
+; x = v
+0
+0
+; y = ( v
+i
+)
+i 2 2 ::n
+` e # v
+EL-Cons :
+; x = v
+0
+; y = ( v
+i
+)
+i 2 1 ::n
+` e # v
+Fig.4: Auxiliary judgment for the semantics of loops
+As with record types, we consider Rcd static values to be identical up to
+reordering of the label-entries. Additionally, we consider Lam static values to be
+identical up to renaming of the parameter variable, as for -abstractions.
+The transformation is dened by the derivation rules in Figure 5 and Figure 6.
+E ` e h e
+0
+; sv i
+D-Var :
+( E ( x ) = sv )
+E ` x h x; sv i
+D-Num :
+E `
+n h
+n; Dyn int i
+D-True :
+E ` true h true ; Dyn bool i
+(equivalent rule D-False )
+E ` e
+1
+h e
+0
+1
+; Dyn int i E ` e
+2
+h e
+0
+2
+; Dyn int i
+D-Plus :
+E ` e
+1
++ e
+2
+h e
+0
+1
++ e
+0
+2
+; Dyn int i
+(rule D-Leq )
+E ` e
+1
+h e
+0
+1
+; Dyn bool i E ` e
+2
+h e
+0
+2
+; sv i E ` e
+3
+h e
+0
+3
+; sv i
+D-If :
+E ` if e
+1
+then e
+2
+else e
+3
+h if e
+0
+1
+then e
+0
+2
+else e
+0
+3
+; sv i
+D-Lam :
+E ` x : : e
+0
+f ( Lab ( y ) = y )
+y 2 dom E
+g ; Lam x e
+0
+E
+E ` e
+1
+h e
+0
+1
+; Lam x e
+0
+E
+0
+i
+E ` e
+2
+h e
+0
+2
+; sv
+2
+i E
+0
+;x 7! sv
+2
+` e
+0
+h e
+0
+0
+; sv i
+D-App :
+E ` e
+1
+e
+2
+h e
+0
+; sv i
+where e
+0
+= let env = e
+0
+1
+in ( let y = env : Lab ( y ) in )
+y 2 dom E
+0
+let x = e
+0
+2
+in e
+0
+0
+E ` e
+1
+h e
+0
+1
+; sv
+1
+i E;x 7! sv
+1
+` e
+2
+h e
+0
+2
+; sv i
+D-Let :
+E ` let x = e
+1
+in e
+2
+h let x = e
+0
+1
+in e
+0
+2
+; sv i
+Fig.5: Derivation rules for the defunctionalisation transformation
+In the implementation, the record in the residual expression of rule D-Lam
+captures only the free variables in the -abstraction. Likewise, the defunction-
+alisation environment embedded in the static value is restricted to the free vari-
+
+[page 9]
+E ` e h e
+0
+; sv i
+( E ` e
+i
+h e
+0
+i
+; sv
+i
+i )
+i 2 1 ::n
+D-Rcd :
+E ` f ( `
+i
+= e
+i
+)
+i 2 1 ::n
+g
+f ( `
+i
+= e
+0
+i
+)
+i 2 1 ::n
+g ; Rcd f ( `
+i
+7! sv
+i
+)
+i 2 1 ::n
+g
+E ` e
+0
+e
+0
+0
+; Rcd f ( `
+i
+7! sv
+i
+)
+i 2 1 ::n
+g
+D-Proj :
+(1 k n )
+E ` e
+0
+:`
+k
+h e
+0
+0
+:`
+k
+; sv
+k
+i
+( E ` e
+i
+h e
+0
+i
+; sv i )
+i 2 1 ::n
+D-Array :
+E ` [ e
+1
+;:::;e
+n
+] h [ e
+0
+1
+;:::;e
+0
+n
+] ; Arr sv i
+E ` e
+1
+h e
+0
+1
+; Arr sv i E ` e
+2
+h e
+0
+2
+; Dyn int i
+D-Index :
+E ` e
+1
+[ e
+2
+] h e
+0
+1
+[ e
+0
+2
+] ; sv i
+E ` e
+0
+h e
+0
+0
+; Arr sv i E ` e
+1
+h e
+0
+1
+; Dyn int i E ` e
+2
+h e
+0
+2
+; sv i
+D-Update :
+E ` e
+0
+with [ e
+1
+] e
+2
+h e
+0
+0
+with [ e
+0
+1
+] e
+0
+2
+; Arr sv i
+E ` e
+0
+h e
+0
+0
+; Arr sv i
+D-Length :
+E ` length e
+0
+h length e
+0
+0
+; Dyn int i
+E ` e
+2
+h e
+0
+2
+; Arr sv
+2
+i E;x 7! sv
+2
+` e
+1
+h e
+0
+1
+; sv
+1
+i
+D-Map :
+E ` map ( x: e
+1
+) e
+2
+h map ( x: e
+0
+1
+) e
+0
+2
+; Arr sv
+1
+i
+E ` e
+1
+h e
+0
+1
+; sv i E ` e
+2
+h e
+0
+2
+; Arr sv
+2
+i
+E;x 7! sv ;y 7! sv
+2
+` e
+3
+h e
+0
+3
+; sv i
+D-Loop :
+E ` loop x = e
+1
+for y in e
+2
+do e
+3
+h loop x = e
+0
+1
+for y in e
+0
+2
+do e
+0
+3
+; sv i
+Fig.6: Derivation rules for the defunctionalisation transformation (cont.)
+ables. This renement is not hard to formalise, but it does not add anything
+interesting to the development, so we have omitted it for simplicity.
+Notice how the rules include aspects of both evaluation and type checking,
+in analogy to how static values are somewhere in-between values and types. For
+instance, the rules ensure that variables are in scope, and that a conditional has
+a Dyn boolean condition and the branches have the same static value. Interest-
+ingly, this constraint on the static values of branches allows for a conditional to
+return functions in its branches, as long as the functions are -equivalent. The
+same is true for arrays and loops.
+This transformation translates any order-zero expression into an equivalent
+expression that does not contain any higher-order functions. Any rst-order ex-
+pression can be translated by converting the types of its parameters (which are
+necessarily order zero) to static values, by mapping record types to Rcd static
+values and base types to Dyn static values, and including these as bindings for
+the parameter variables in an initial translation environment.
+
+[page 10]
+By a relatively simple extension to the system, we can support any number
+of top-level function denitions that take parameters of arbitrary type and can
+have any return type, as long as the designated main function is rst-order.
+4 Meta Theory
+In this section, we show type soundness and argue for the correctness of the
+defunctionalisation transformation presented in Section 3. We show that the
+transformation of a well-typed expression always terminates and yields another
+well-typed expression. Finally, we show that the meaning of a defunctionalised
+expression is equivalent to the meaning of the original expression.
+4.1 Type Soundness and Normalisation
+We rst show type soundness. Since we are using a big-step semantics, the situa-
+tion is a bit dierent from the usual approach of showing progress and preserva-
+tion for a small-step semantics. One of the usual advantages of using a small-step
+semantics is that it allows distinguishing between diverging and stuck terms,
+whereas for a big-step semantics, neither a diverging term nor a stuck term is
+related to any value. As we shall see, however, for the big-step semantics that we
+have presented, any well-typed expression will evaluate to a result that is either
+err or a value that is, semantically, of the same type. Thus, we also establish
+that the language is strongly normalizing, which comes as no surprise given the
+lack of recursion and bounded number of iterations of loops.
+To this end, we rst dene a relation between values and types, given by
+derivation rules in Figure 7, and extend it to relate evaluation environments and
+typing contexts.
+v :
+n : int
+true : bool
+false : bool
+8 v
+1
+: v
+1
+:
+1
+= ) 9 r: ;x 7! v
+1
+` e
+0
+# r ^ ( r = err _ ( r = v
+2
+^ v
+2
+:
+2
+))
+clos ( x :
+1
+: e
+0
+; ) :
+1
+!
+2
+( v
+i
+:
+i
+)
+i 2 1 ::n
+f ( `
+i
+= v
+i
+)
+i 2 1 ::n
+g : f ( `
+i
+:
+i
+)
+i 2 1 ::n
+g
+( v
+i
+: )
+i 2 1 ::n
+[( v
+i
+)
+i 2 1 ::n
+] : []
+:
+:
+: v :
+( ;x 7! v ) : ( ;x : )
+Fig.7: Relation between values and types, and evaluation environments and
+typing contexts, respectively
+
+[page 11]
+We then state and prove type soundness as follows. We do not go into the
+details of the proof and how the relation between values and types is used.
+The cases for T-Lam and T-App are the most interesting in this regard, but
+we omit the details in favor of other results which more directly pertain to
+defunctionalisation. A similar relation and its role in the proof of termination
+and preservation of typing for the defunctionalisation transformation is described
+in more detail in Section 4.2.
+Lemma 1 (Type Soundness). If ` e : (by T ) and : , for some
+, then ` e # r , for some r , and either r = err or r = v , for some v , and
+v : .
+Proof. By induction on the typing derivation T . In the case for T-Lam , we prove
+the implication in the premise of the rule relating closure values and function
+types. In the case for T-App , we use this implication to obtain the needed
+derivations for the body of the closure. In the case for T-Loop , in the subcase
+where the rst two subexpressions evaluate to values, we proceed by an inner
+induction on the structure of the corresponding sequence of values for the loop
+iterations. ut
+4.2 Translation Termination and Preservation of Typing
+In this section, we show that the translation of a well-typed expression always
+terminates and that the translated expression is also well-typed, with a typing
+context and type that can be obtained from the defunctionalisation environment
+and the static value, respectively.
+We rst dene a mapping from static values to types, which shows how the
+type of a residual expression can be obtained from its static value:
+J Dyn K
+tp
+=
+J Lam x e
+0
+E K
+tp
+= f ( Lab ( y ) : J sv
+y
+K
+tp
+)
+( y 7! sv
+y
+) 2 E
+g
+q
+Rcd f ( `
+i
+7! sv
+i
+)
+i 2 1 ::n
+g
+y
+tp
+= f ( `
+i
+: J sv
+i
+K
+tp
+)
+i 2 1 ::n
+g
+J Arr sv K
+tp
+= []( J sv K
+tp
+)
+This mapping is extended to map defunctionalisation environments to typing
+contexts, by mapping each individual static value in an environment.
+J K
+tp
+=
+J E;x 7! sv K
+tp
+= J E K
+tp
+;x : J sv K
+tp
+In order to be able to show termination and preservation of typing for de-
+functionalisation, we rst dene a relation, sv : , between static values and
+types, similar to the previous relation between values and types, and further
+extend it to relate defunctionalisation environments and typing contexts. This
+relation is given by the rules in Figure 8.
+
+[page 12]
+sv :
+Dyn int : int
+Dyn bool : bool
+8 sv
+1
+: sv
+1
+:
+1
+= ) 9 e
+0
+0
+; sv
+2
+: E
+0
+;x 7! sv
+1
+` e
+0
+e
+0
+0
+; sv
+2
+^ sv
+2
+:
+2
+^ J E
+0
+;x 7! sv
+1
+K
+tp
+` e
+0
+0
+: J sv
+2
+K
+tp
+Lam x e
+0
+E
+0
+:
+1
+!
+2
+( sv
+i
+:
+i
+)
+i 2 1 ::n
+Rcd f ( `
+i
+7! sv
+i
+)
+i 2 1 ::n
+g : f ( `
+i
+:
+i
+)
+i 2 1 ::n
+g
+sv : orderZero
+Arr sv : []
+E :
+:
+E : sv :
+( E;x 7! sv ) : ( ;x : )
+Fig.8: Relation between static values and types, and defunctionalisation envi-
+ronments and typing contexts, respectively
+By assuming this relation between some defunctionalisation environment E
+and a typing context for a given typing derivation, we can show that a well-
+typed expression will translate to some expression and additionally produce a
+static value that is related to the type of the original expression according to
+the above relation. Additionally, the translated expression is well-typed in the
+typing context obtained from E with a type determined by the static value.
+This strengthens the induction hypothesis to allow the case for application to go
+through, which would otherwise not be possible. This approach is quite similar
+to the previous proof of type soundness and normalisation of evaluation.
+We rst prove an auxiliary lemma about the above relation between static
+values and types, which states that for types of order zero, the related static
+value is uniquely determined. This property is crucial for the ability of defunc-
+tionalisation to determine uniquely the function at every application site, and
+it is used in the proof of Theorem 1 in the cases for conditionals, array literals,
+array updates, and loops.
+Lemma 2. If sv : , sv
+0
+: , and orderZero , then sv = sv
+0
+.
+Proof. By induction on the derivation of sv : . ut
+The following lemma states that if a static value is related to a type of order
+zero, then the static values maps to the same type. This property is used to
+establish that the types of order zero terms are unchanged by defunctionalisation.
+It is also used in the cases for conditionals, array literals, loops, and maps in the
+proof of Theorem 1.
+Lemma 3. For any sv, if sv : and orderZero , then J sv K
+tp
+= .
+Proof. By induction on the structure of sv . ut
+Finally, we can state and prove termination and preservation of typing for
+the defunctionalisation translation as follows:
+
+[page 13]
+Theorem 1. If ` e : (by T ) and E : , for some E , then E ` e
+h e
+0
+; sv i , sv : , and J E K
+tp
+` e
+0
+: J sv K
+tp
+, for some e
+0
+and sv.
+Proof. By induction on the typing derivation T . Most cases are straightforward
+applications of the induction hypothesis to the subderivations, often reasoning
+by inversion on the obtained relations between static values and types, and ex-
+tending the assumed relation E : to allow for further applications of the in-
+duction hypothesis. Then the required derivations are subsequently constructed
+directly. For details, please consult [23]. ut
+4.3 Preservation of Meaning
+In this section, we show that the defunctionalisation transformation preserves
+the meaning of expressions in the following sense: If an expression e evaluates to
+a value v in an environment , then the translated expression e
+0
+will evaluate to
+a corresponding value v
+0
+in a corresponding environment
+0
+, and if e evaluates
+to err , then e
+0
+will evaluate to err in the context
+0
+as well (the notion of
+correspondence will be made precise shortly).
+We rst dene a simple relation between source language values and static
+values, given in Figure 9, and extend it to relate evaluation environments and de-
+functionalisation environments in the usual way. Note that this relation actually
+denes a function from values to static values.
+v : sv
+n : Dyn int
+true : Dyn bool
+false : Dyn bool
+: E
+clos ( x : : e
+0
+; ) : Lam x e
+0
+E
+( v
+i
+: sv
+i
+)
+i 2 1 ::n
+f ( `
+i
+= v
+i
+)
+i 2 1 ::n
+g : Rcd f ( `
+i
+7! sv
+i
+)
+i 2 1 ::n
+g
+( v
+i
+: sv )
+i 2 1 ::n
+[( v
+i
+)
+i 2 1 ::n
+] : Arr sv
+Fig.9: Relation between values and static values
+Next, we dene a mapping from source language values to target language
+values, which simply converts each function closure to a corresponding record
+expression that contains the converted values from the closure environment:
+J v K
+val
+= v ; for v 2 f
+n; true ; false g
+J clos ( x : : e
+0
+; ) K
+val
+= f ( Lab ( y ) = J v
+y
+K
+val
+)
+( y 7! v
+y
+) 2
+g
+q
+f ( `
+i
+= v
+i
+)
+i 2 1 ::n
+g
+y
+val
+= f ( `
+i
+= J v
+i
+K
+val
+)
+i 2 1 ::n
+g
+q
+[( v
+i
+)
+i 2 1 ::n
+]
+y
+val
+= [( J v
+i
+K
+val
+)
+i 2 1 ::n
+]
+
+[page 14]
+We extend this mapping homomorphically to evaluation environments. The case
+for arrays is actually moot, since arrays will never contain function closures.
+The following lemma states that if a value is related to a type of order zero,
+according to the previously dened relation between values and types used in
+the proof of type soundness, then the value maps to itself, that is, values that
+do not contain function closures are unaected by defunctionalisation:
+Lemma 4. If v : and orderZero , then J v K
+val
+= v .
+Proof. By induction on the derivation of v : . ut
+We now prove the following theorem, which states that the defunctionali-
+sation transformation preserves the meaning of an expression that is known to
+evaluate to some result, where the value of the defunctionalised expression and
+the values in the environment are translated according to the translation from
+source language values to target language values given above.
+Theorem 2 (Semantics Preservation). If ` e # r (by E ), : E (by
+R ), and E ` e h e
+0
+; sv i (by D ), then if r = err , then also J K
+val
+` e
+0
+# err
+and if r = v , for some value v , then v : sv and J K
+val
+` e
+0
+# J v K
+val
+.
+Proof. By structural induction on the big-step evaluation derivation E . For de-
+tails, please consult [23]. ut
+4.4 Correctness of Defunctionalisation
+To summarize the previous properties and results relating to the correctness of
+the defunctionalisation transformation, we state the following corollary which
+follows by type soundness (Lemma 1), normalisation and preservation of typing
+for defunctionalisation (Theorem 1), and semantics preservation of defunction-
+alisation (Theorem 2), together with Lemma 3 and Lemma 4.
+Corollary 1 (Correctness). If ` e : and orderZero , then ` e # r , for some
+r , ` e h e
+0
+; sv i , for some e
+0
+and sv, and ` e
+0
+: and ` e
+0
+# r as well.
+5 Implementation
+The defunctionalisation transformation that was presented in Section 3 has been
+implemented in the Futhark compiler, which is developed in the open on GitHub
+and publicly available at https://github.com/diku-dk/futhark.
+In this section, we discuss how our implementation diverges from the theo-
+retical description. As Futhark is a real language with a fairly large number of
+syntactical constructs, as well as features such as uniqueness types for support-
+ing in-place updates and size-dependent types for reasoning about the sizes of
+arrays, it would not be feasible to do a formal treatment of the entire language.
+Futhark supports a small number of parallel higher-order functions, such as
+map , reduce , scan , and filter , which are specially recognized by the compiler,
+
+[page 15]
+and exploited to perform optimisations and generate parallel code. User-dened
+parallel higher-order functions are ultimately dened in terms of these. As a
+result, the program produced by the defunctionaliser is not exclusively rst-
+order, but may contain fully saturated applications of these built-in functions.
+5.1 Polymorphism, Function Types, and Monomorphisation
+Futhark supports parametric let-polymorphism. Defunctionalisation, however,
+works only on monomorphic programs and therefore, programs are monomor-
+phized before being passed to the defunctionaliser.
+Due to our restrictions on function types, it is necessary to distinguish be-
+tween type variables which may be instantiated with any type, and type vari-
+ables which may only take on types of order zero. Without such distinction, one
+could write an invalid program that we would not be able to defunctionalise, for
+example by instantiating the type a with a function type in the following:
+let ite 'a (b: bool) (x: a) (y: a) : a =
+if b then x else y
+To prevent this situation from happening, we have introduced the notion of lifted
+type variables , written '^a , which are unrestricted in the types that they may
+be instantiated to, while the regular type variables may only take on types of
+order zero. Consequently, a lifted type variable must be considered to be of order
+greater than zero and is thus restricted in the same way as function types.
+The Futhark equality and inequality operators == and != are overloaded op-
+erators, which also work on structural types, such as arrays and tuples. However,
+Futhark does not support type classes [29] or equality types [11]. Allowing the
+equality and inequality operators to work on values of abstract types (i.e., on all
+non-lifted types) could potentially violate abstraction properties, which is the
+reason for the special treatment of equality types and equality type variables in
+the Standard ML programming language.
+5.2 Array Shape Parameters
+Futhark employs a system of runtime-checked size-dependent types, where the
+programmer may give shape declarations in function denitions to express shape
+invariants about parameter and result arrays. Shape parameters (listed before
+ordinary parameters and enclosed in brackets) are not explicitly passed on ap-
+plication. Instead, they are implicitly inferred from the arguments of the value
+parameters. Defunctionalisation could potentially destroy the shape invariants.
+For example, consider partially applying a function such as the following:
+let f [n] (xs: [n]i32) (ys: [n]i32) = ...
+In the implementation, we preserve the connection between the shapes of the
+two array parameters by capturing the shape parameter n along with the ar-
+ray parameter xs in the record for the closure environment. In the case of the
+function f , the defunctionalised program will look something like the following:
+
+[page 16]
+let f^ {n: i32, xs: []i32} (ys: [n]i32) = ...
+let f [n] (xs: [n]i32) = {n=n, xs=xs}
+The Futhark compiler will then insert a dynamic check to verify that the size of
+array ys is equal to the value of argument n .
+Of course, built-in operations that truly rely on these invariants, such as zip ,
+will perform this shape check regardless, but by maintaining these invariants in
+general, we prevent code from silently breaching the contract that was specied
+by the programmer through the shape annotations in the types.
+Having extended Futhark with higher-order functions, it is useful to be able to
+specify shape invariants on expressions of function type in general. This feature
+can be implemented by eta-expanding the function expression and inserting type
+ascriptions with shape annotations on the order-zero parameters and bodies. For
+instance, the type ascription
+e : ([n]i32 -> [m]i32) -> [m]i32
+would be translated into the expression
+\x -> (e (\(y:[n]i32) -> x y : [m]i32)) : [m]i32
+This feature has not yet been implemented in Futhark.
+5.3 Optimisations
+When the defunctionalisation algorithm processes an application, the D-App
+rule will replicate the lambda body ( e
+0
+) at the point of application. This implicit
+copying is equivalent to fully inlining all functions, which will produce very large
+programs if the same function is called in many locations. In our implementation,
+we instead perform lambda lifting [25] to move the denition of the lambda to a
+top-level function, parameterized by an argument representing its lexical closure,
+and simply insert a call to that function.
+However, this lifting produces the opposite problem: we may now produce a
+very large number of trivial functions. In particular, when lifting curried func-
+tions that accept many parameters, we will create one function for each partial
+application, corresponding to each parameter. To limit the copying and lifting,
+our implementation extends the notion of static values with a dynamic function ,
+which is simply a rst-order functional analogue to dynamic values. We then add
+a translation rule similar to D-App that handles the case where the function is
+a dynamic function rather than a Lam .
+Finally, our implementation inlines lambdas with particularly simple bodies;
+in particular those that contain just a single primitive operation or a record
+literal. The latter case corresponds to functions produced for partial applications.
+6 Empirical Evaluation
+The defunctionalisation technique presented in this paper can be empirically
+evaluated by two metrics. First, is the code produced by defunctionalisation e-
+cient? Second, are higher-order functions with our type restrictions useful? The
+
+[page 17]
+former question is the easier to answer, as we can simply rewrite a set of bench-
+mark programs to make use of higher-order functions, and measure whether
+the performance of the generated code changes. We have done this by using
+the existing Futhark benchmark suite, which contains more than thirty Futhark
+programs translated from a range of other suites, including Accelerate [4], Ro-
+dinia [7], Parboil [32], and FinPar [1]. These implementations all make heavy
+use of operations such as map , reduce , scan , filter , which used to be language
+constructs, but are now higher-order functions that wrap compiler intrinsics. Fur-
+ther, most benchmarks have been rewritten to make use of higher-order utility
+functions (such as flip , curry , uncurry , and function composition and appli-
+cation) where appropriate. As expected, this change had no impact on run-time
+performance, although compilation times did increase by up to a factor of two.
+The more interesting question is whether the restrictions we put on higher-
+order functions are too onerous in practice. While some uses of higher-order
+functions are impossible, many \functional design patterns" are unaected by the
+restrictions. Such examples include the use of higher-order functions for dening
+a Futhark serialisation library [27,13] and for introducing the notion of functional
+images [9], as we shall see in the following section. Higher-order functions also
+make it possible to capture certain reusable parallel design patterns, for instance,
+for attening some cases of nested irregular parallelism [15].
+6.1 Functional Images
+Church Encoding can be used to represent objects such as integers via lambda
+terms. While modern functional programmers tend to prefer built-in numeric
+types for eciency reasons, other representations of data as functions have re-
+mained popular. One of these is functional images, as implemented in the Haskell
+library Pan [9]. Here, an image is represented as a function from a point on the
+plane to some value. In higher-order Futhark, we can dene this as
+type img 'a = point -> a
+type cimage = img color
+for appropriate denitions of point and color . Transformations on images are
+then dened simply as function composition.
+Interestingly, none of the combinators and transformations dened in Pan re-
+quire the aggregation of images in lists, or returning them from a branch. Hence,
+we were able to translate the entirety of the Pan library to Futhark. The reason
+is likely that Pan itself was designed for staged compilation, where Haskell is
+merely used as a meta-language for generating code for some high-performance
+object language [10]. This approach requires restrictions on the use of functions
+that are essentially identical to the ones we introduced for Futhark. In Futhark,
+we can directly generate high-performance parallel code, and modern GPUs are
+easily powerful enough to render most functional images (and animations) at
+a high frame rate. Essentially, once the compiler nishes its optimisations, we
+are left with a trivial two-dimensional map that computes the color of each pixel
+
+[page 18]
+Fig.10: Images rendered by the Futhark implementation of functional images.
+The annulus dened by the left-most image is used to overlay grey scale and
+colorized Mandelbrot fractals.
+completely independently. Example images are shown on Figure 10. The Man-
+delbrot fractal, the implementation of which is translated from [26], in particular
+is expensive to compute at high resolutions.
+7 Allowing Conditionals of Function Type
+Given that the main novelty enabling ecient defunctionalisation is the restric-
+tions in the type system, it is interesting to consider how these restrictions could
+be loosened to allow more programs to be typed and transformed, and what
+consequences this would have for the eciency of the transformed programs.
+In the following, we consider lifting the restriction on the type of conditionals.
+This change introduces a binary choice for the static value of a conditional and
+this choice may depend on dynamic information. The produced static value must
+capture this choice. Thus, we may extend the denition of static values as follows:
+sv ::= j Or sv
+1
+sv
+2
+It is important not to introduce more branching than necessary, so the static
+values of the branches of a conditional should be appropriately combined to
+isolate the dynamic choice at much as possible. In particular, if a conditional
+returns a record, the Or static value should only be introduced for those record
+elds that produce Lam static values.
+The residual expression for a functional value occurring in a branch must
+be extended to include some kind of token to indicate which branch is taken
+at run time. Unfortunately, it is fairly complicated to devise a translation that
+preserves typeability in the current type system. The residual expression of a
+function occurring in a nested conditional would need to include as many tokens
+as the maximum depth of nesting in the outermost conditional. Additionally,
+the record capturing the free variables in a function would need to include the
+union of all the free variables in each -abstraction that can be returned from
+that conditional. Hence, we would have to include \dummy" record elds for
+
+[page 19]
+those variables that are not in scope in a given function, and \dummy" tokens
+for functions that are not deeply nested in branches.
+What is needed to remedy this situation, is the addition of (binary) sum
+types to the language:
+::= j
+1
++
+2
+If we add binary sums, along with expression forms for injections and case-
+matching, the transformation would just need to keep track of which branches
+were taken to reach a particular function-type result and then wrap the usual
+residual expression in appropriate injections. An application of an expression
+with an Or static value would then perform pattern matching until it reaches
+a Lam static value and then insert let -bindings to put the closed-over variables
+into scope, for that particular function.
+8 Related Work
+Support for higher-order functions is not widespread in parallel programming
+languages. For example, they are not supported in the pioneering work on
+NESL [3], which was targeted at a vector execution model with limitations simi-
+lar to modern GPUs. Data Parallel Haskell (DPH) [5] does support higher-order
+functions via closure conversion, but targets traditional multicore CPUs where
+this is a viable technique. The GPU language Harlan [22] is notable for its pow-
+erful feature set, and it does support higher-order functions via Reynolds-style
+defunctionalisation. The authors of Harlan note that this could cause perfor-
+mance problems, but that it has not done so yet. This is likely because most of
+the Harlan benchmark programs do not make much use of closures on the GPU.
+A general body of related work includes mechanisms for removing abstrac-
+tions at compile time including the techniques, used for instance by Accelerate
+[4] and Obsidian [8], for embedded domain specic languages (EDSLs). These
+languages use a staged compilation approach where Haskell is used as a meta-
+language to generate rst-order imperative target programs. While the target
+programs are themselves rst-order, meta-programs may use the full power of
+Haskell, including higher-order functions. As our approach has limitations, so
+does the EDSL approach; in particular, care has to be taken that source language
+functions do not end up in target arrays. Other approaches at removing abstrac-
+tions at compile time include the use of quoted domain specic languages [28],
+techniques for multi-stage programming, such as [33], and the notion of static
+interpretation of modules [12], which is also applied in the context of Futhark
+[2,14] for eliminating even higher-order module language constructs entirely at
+compile time (before monomorphisation).
+Another body of related work includes the seminal work by Tait [34] and
+Girard [16] on establishing the basic proof technique on using logical relations
+for expressing normalisation and termination properties for the simply-typed
+lambda calculus and System F, which has been the inspiring work for establishing
+the property of termination for our defunctionalisation technique.
+
+[page 20]
+9 Conclusion and Future Work
+We have shown a useful design for implementing higher-order functions in high-
+performance functional languages, by using a defunctionalisation transformation
+that exploits type-based restrictions on functions to avoid introducing branches
+in the resulting rst-order program. We have proven this transformation correct.
+Further, we have discussed the extensions and optimisations we found necessary
+for applying the transformation in a real compiler, and demonstrated that the
+type restrictions are not a great hindrance in practice.
+References
+1. Andreetta, C., Begot, V., Berthold, J., Elsman, M., Henglein, F., Henriksen, T.,
+Nordfang, M.B., Oancea, C.E.: Finpar: A parallel nancial benchmark. ACM
+Transactions on Architecture and Code Optimization (TACO) 13 (2), 18:1{18:27
+(June 2016)
+2. Annenkov, D.: Adventures in Formalisation: Financial Contracts, Modules, and
+Two-Level Type Theory. Ph.D. thesis, University of Copenhagen (April 2018)
+3. Blelloch, G.E.: Programming Parallel Algorithms. Communications of the ACM
+(CACM) 39 (3), 85{97 (1996)
+4. Chakravarty, M.M., Keller, G., Lee, S., McDonell, T.L., Grover, V.: Accelerating
+Haskell array codes with multicore GPUs. In: Workshop on Declarative Aspects of
+Multicore Programming. DAMP '11, ACM (January 2011)
+5. Chakravarty, M.M., Leshchinskiy, R., Jones, S.P., Keller, G., Marlow, S.: Data Par-
+allel Haskell: A Status Report. In: Workshop on Declarative Aspects of Multicore
+Programming. DAMP '07, ACM (January 2007)
+6. Chargueraud, A.: Pretty-big-step semantics. In: Proceedings of the 22nd Euro-
+pean Conference on Programming Languages and Systems. pp. 41{60. ESOP '13,
+Springer-Verlag, Berlin, Heidelberg (March 2013)
+7. Che, S., Boyer, M., Meng, J., Tarjan, D., Sheaer, J.W., Lee, S.H., Skadron, K.:
+Rodinia: A benchmark suite for heterogeneous computing. In: IEEE International
+Symposium on Workload Characterization. IISWC '2009 (October 2009)
+8. Claessen, K., Sheeran, M., Svensson, B.J.: Expressive Array Constructs in an Em-
+bedded GPU Kernel Programming Language. In: Workshop on Declarative Aspects
+of Multicore Programming. DAMP '12, ACM (January 2012)
+9. Elliott, C.: Functional images. In: The Fun of Programming. \Cornerstones of
+Computing" series, Palgrave (Mar 2003)
+10. Elliott, C., Finne, S., de Moor, O.: Compiling embedded languages. Journal of
+Functional Programming 13 (2) (2003)
+11. Elsman, M.: Polymorphic equality|no tags required. In: Second International
+Workshop on Types in Compilation (TIC'98) (March 1998)
+12. Elsman, M.: Static interpretation of modules. In: Proceedings of the ACM SIG-
+PLAN International Conference on Functional Programming. ICFP '99, ACM
+Press (September 1999)
+13. Elsman, M.: Type-specialized serialization with sharing. In: Sixth Symposium on
+Trends in Functional Programming (TFP'05) (September 2005)
+14. Elsman, M., Henriksen, T., Annenkov, D., Oancea, C.E.: Static interpretation of
+higher-order modules in Futhark: Functional GPU programming in the large. Pro-
+ceedings of the ACM on Programming Languages 2 (ICFP), 97:1{97:30 (Jul 2018)
+
+[page 21]
+15. Elsman, M., Henriksen, T., Oancea, C.E.: Parallel Programming in Futhark.
+Department of Computer Science, University of Copenhagen (November 2018),
+https://futhark-book.readthedocs.io
+16. Girard, J.Y.: Interpretation Fonctionnelle et Elimination des Coupures de
+l'Arithmetique d'Ordre Superieur. In: Proceedings of the Second Scandinavian
+Logic Symposium. pp. 63{92. North-Holland (1971)
+17. Henriksen, T.: Design and Implementation of the Futhark Programming Language.
+Ph.D. thesis, DIKU, University of Copenhagen (November 2017)
+18. Henriksen, T., Elsman, M., Oancea, C.E.: Size slicing: a hybrid approach to size
+inference in Futhark. In: Proceedings of the 3rd ACM SIGPLAN International
+Workshop on Functional High-Performance Computing. FHPC '14, ACM (2014)
+19. Henriksen, T., Elsman, M., Oancea, C.E.: Modular acceleration: Tricky cases
+of functional high-performance computing. In: Proceedings of the 7th ACM
+SIGPLAN International Workshop on Functional High-Performance Computing.
+FHPC '18, ACM, New York, NY, USA (September 2018)
+20. Henriksen, T., Serup, N.G., Elsman, M., Henglein, F., Oancea, C.E.: Futhark:
+purely functional GPU-programming with nested parallelism and in-place array
+updates. In: Proceedings of the 38th ACM SIGPLAN Conference on Programming
+Language Design and Implementation. pp. 556{571. PLDI '17, ACM (June 2017)
+21. Henriksen, T., Thore, F., Elsman, M., Oancea, C.E.: Incremental attening for
+nested data parallelism. In: Proceedings of the 24th ACM SIGPLAN Symposium
+on Principles and Practice of Parallel Programming. PPoPP '19, ACM (2019)
+22. Holk, E., Newton, R., Siek, J., Lumsdaine, A.: Region-based memory manage-
+ment for GPU programming languages: Enabling rich data structures on a spartan
+host. In: Proceedings of the 2014 ACM International Conference on Object Ori-
+ented Programming Systems Languages & Applications. pp. 141{155. OOPSLA
+'14, ACM, New York, NY, USA (October 2014)
+23. Hovgaard, A.K.: Higher-order functions for a high-performance programming lan-
+guage for GPUs. Master's thesis, Department of Computer Science, Faculty of
+Science, University of Copenhagen, Universitetsparken 5, DK-2100 Copenhagen
+(May 2018)
+24. Hughes, J.: Why Functional Programming Matters. The Computer Journal 32 (2),
+98{107 (1989)
+25. Johnsson, T.: Lambda lifting: Transforming programs to recursive equations. In:
+Proc. of Conference on Functional Programming Languages and Computer Archi-
+tecture. Springer-Verlag, New York, NY, USA (1985)
+26. Jones, M.P.: Composing fractals. Journal of Functional Programming 14 (6), 715{
+725 (November 2004)
+27. Kennedy, A.J.: Functional pearl: Pickler combinators. Jounal of Functional Pro-
+gramming 14 (6), 727{739 (Nov 2004)
+28. Najd, S., Lindley, S., Svenningsson, J., Wadler, P.: Everything old is new again:
+Quoted domain-specic languages. In: Proceedings of the ACM Workshop on Par-
+tial Evaluation and Program Manipulation. PEPM '16, ACM (January 2016)
+29. Peterson, J., Jones, M.: Implementing type classes. In: Proceedings of the ACM
+SIGPLAN 1993 Conference on Programming Language Design and Implementa-
+tion. pp. 227{236. PLDI '93, ACM, New York, NY, USA (1993)
+30. Poulsen, C.B., Mosses, P.D.: Flag-based big-step semantics. Journal of Logical and
+Algebraic Methods in Programming 88 , 174 { 190 (2017)
+31. Reynolds, J.C.: Denitional interpreters for higher-order programming languages.
+In: Proceedings of the ACM annual conference-Volume 2. pp. 717{740. ACM (1972)
+
+[page 22]
+32. Stratton, J.A., Rodrigues, C., Sung, I.J., Obeid, N., Chang, L.W., Anssari, N.,
+Liu, G.D., Hwu, W.m.W.: Parboil: A revised benchmark suite for scientic and
+commercial throughput computing. Tech. rep., University of Illinois at Urbana-
+Champaign (2012), IMPACT-12-01
+33. Taha, W., Sheard, T.: MetaML and multi-stage programming with explicit anno-
+tations. Theoretical Computer Science 248 (1), 211{242 (2000), PEPM '97
+34. Tait, W.W.: Intensional interpretations of functionals of nite type. Journal of
+symbolic logic 32 , 198{212 (1967)

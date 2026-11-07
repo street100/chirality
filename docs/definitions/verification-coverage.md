@@ -109,7 +109,7 @@ limit bounds what the obligation can claim.
 | **the typed-assembly floor runs on the program the compile produced, and its output is withheld on refusal** | [[goals/enforcement]] condition 3 (`docs/goals/enforcement.md:33-35`); call 2's survivor, `docs/decisions/decision-floor-check-per-compile.md` §9 | T0 is target well-typedness alone (`docs/decisions/decision-preserve-check.md:21`, `:86`) |
 | **values agree: source against target, and each rewrite's input against its output** | T1, `docs/decisions/decision-preserve-check.md:22`, over the definitions that lower (`:119`); call 1's in-compile half, `records/author-calls.md:116` | T1 is detection. P5's verb honesty (`PRINCIPLES.md:159-162`) requires the downgrade be named |
 | **every definition's fate is stated** | [[goals/enforcement]] condition 2 (`docs/goals/enforcement.md:29-32`) | a stated drop is still a drop: `docs/decisions/decision-preserve-check.md:94` settles dropping a definition as the defect, so attribution names the fate and repairs nothing |
-| **byte access carries a bound**, or the floor states memory safety is outside its claim | `docs/arcs/enforcement-arc.md:105-122` measured `bget` at index 999999999 returning SIGSEGV through instructions `ck-prog` types | the call at `docs/arcs/enforcement-arc.md:698` is unmade |
+| **byte access carries a bound**, or the floor states memory safety is outside its claim | `docs/arcs/enforcement-arc.md:105-122` measured `bget` at index 999999999 returning SIGSEGV through instructions `ck-prog` types | the call at `docs/arcs/enforcement-arc.md:699` is unmade |
 
 **What runs at L1 today.** The load at `lib/lowering/compile-front.chiral:368`
 runs the kernel judgment, QTT usage, `I64` refinement, coverage and positivity.

@@ -538,7 +538,7 @@ output by G9; requirement 5 records this clock. Corrected 2026-09-29.
 `prose-lint`'s switch, and [[goals/enforcement]] conditions 4 and 5 and
 [[goals/self-hosting]] condition 5 join the goal line.** Trigger: queue row FE12
 (`.planning/DISPATCH-QUEUE.md:124`), *"a row for Phase 9, `E156`"*, and item 25
-of the enforcement arc's disposition (`docs/arcs/enforcement-arc.md:692`,
+of the enforcement arc's disposition (`docs/arcs/enforcement-arc.md:693`,
 `c150aa6`), which sent [[arcs/parts/enforcement-N10]] `:351` here and found no
 row. Each item is settled one way: (a) a row here holds it, (a′) it widens one,
 (b) a new row here, (c) another arc owns it, (d) an author call.
@@ -560,7 +560,7 @@ cell sits at `:55`. `docs/elements/catalog.md:473` and `ledger.md:304` cite
 unmigrated. `tools/README.md:23` reads the shell tool as the front end only.
 `prog/prose-lint.prog:56-58` cites `prose-lint.sh:95-102` and `:103-104` for the
 checks, now `:107-114` and `:115-116`, and N10's two spans moved with `96f40ee`.
-`docs/arcs/enforcement-arc.md:692` reads "no row there", and
+`docs/arcs/enforcement-arc.md:693` reads "no row there", and
 [[goals/enforcement]] conditions 4 and 5 and `GAP-13` name neither row.
 [[records/text-tools]] `TT-03` carries the run. **Next**: `A2`'s design.
 `A1` carries built elements and owes their phase, the shape

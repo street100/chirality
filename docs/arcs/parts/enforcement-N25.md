@@ -480,7 +480,7 @@ keys by slot (`lib/lowering/upper/closconv.chiral:899`), and that is the fixture
 
 - **Research, owed to `M9`:** the seal's soundness over a graded kernel, FD-62 item
   5(e). A seal-specific run is live. Neither flag waits on it.
-- **`docs/arcs/enforcement-arc.md:937-941`, this row's items.** 51 is ruled. 52,
+- **`docs/arcs/enforcement-arc.md:938-942`, this row's items.** 51 is ruled. 52,
   54 and 55 stand. 53 is discharged at `docs/arcs/memory-discipline-arc.md:108`.
   Their `N25:329` to `:333` read `:349` to `:353`.
 - **`records/author-calls.md:539`** names `N26` as checking an inferred row, and
@@ -905,7 +905,7 @@ A third route was missing from the table: a case binder of a quantity-0 field ty
 
 - An arrow left with no domain once its row item is read, `(=> (row) I64)`. Parse wants a domain and a codomain today (`lib/surface/parse.chiral:420`, `:423`), and §10.3 states no refusal for that form. The SPEC states it.
 - `elab-app` elaborates its arguments before its head (`lib/surface/surface.chiral:183-197`). An argument's expected shape needs the head first, inside §10.4's 50 lines.
-- `docs/arcs/enforcement-arc.md:937-941` cites `N25:329` to `:333`, which §7 already reads at `:349` to `:353`.
+- `docs/arcs/enforcement-arc.md:938-942` cites `N25:329` to `:333`, which §7 already reads at `:349` to `:353`.
 
 ### Prior art
 
