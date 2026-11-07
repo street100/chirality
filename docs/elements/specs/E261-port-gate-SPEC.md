@@ -36,8 +36,9 @@ updated: 2026-11-07
   port set names"). The judgment reads def bodies and never the `Sheet` fold (design §5
   question 2).
 - **Non-goals:** reachability-scoped charging, so probes B and C stay refused as they are
-  today (design §5, `docs/definitions/totality.md:178-179`); `crossing-wraps` rows for the
-  thirteen unwrapped port crossings (PRB-136, `enforcement/N71`); whether the prelude's
+  today (design §5, `docs/definitions/totality.md:178-179`); judging the thirteen unwrapped port
+  crossings (PRB-136, `enforcement/N71`, which writes no `crossing-wraps` row; their
+  wiring is GAP-36's); whether the prelude's
   externs cross (`tool-authority/TA15`); a load-time declaration check beside `cat-fenced`
   (`tool-authority/TA12`); H8's text as a value (`errors-as-values/EV17`); a run mutant for
   `ck-tiprog` (`enforcement/N11`); any change to `sys-row`, `ck-tiprog` or the permitted set.
@@ -356,8 +357,9 @@ which are themselves mutants of the registry.
 ## 5. Residue and links
 
 - **Deliberately unbuilt:** reachability-scoped charging at either gate (probes B and C),
-  the refinement `docs/definitions/totality.md:178-179` names, no roster row; table rows
-  for the thirteen unwrapped port crossings, PRB-136 and `enforcement/N71`; the prelude's
+  the refinement `docs/definitions/totality.md:178-179` names, no roster row; the judgment over
+  the thirteen unwrapped port crossings, PRB-136 and `enforcement/N71`, and their
+  `crossing-wraps` wiring, GAP-36; the prelude's
   crossings, `tool-authority/TA15`; the load-time declaration check,
   `tool-authority/TA12`; H8's text as a value, `errors-as-values/EV17`; M for `ck-tiprog`,
   `enforcement/N11`; the loader comment PRB-139 names (`lib/module/loader.chiral:264-266`)
