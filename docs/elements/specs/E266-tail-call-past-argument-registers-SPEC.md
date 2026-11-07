@@ -1,0 +1,280 @@
+---
+element: E266
+slug: tail-call-past-argument-registers
+title: **A tail call past the argument registers stays a jump**
+design: arcs/parts/emitted-speed-X13.md
+status: draft
+updated: 2026-11-07
+---
+
+# E266 SPEC: **A tail call past the argument registers stays a jump**
+
+> The build half, produced by the `design-to-spec` run. The design at
+> `docs/arcs/parts/emitted-speed-X13.md` made the design decisions and an audit gated
+> them before this element minted. An implementation run follows THIS file.
+
+Code read at `HEAD` `6fdc5663` with `git show HEAD:`; the working tree holds `E257`
+step 2's build in progress. `E263` (audited SPEC
+`docs/elements/specs/E263-n-ary-return-call-hands-SPEC.md`) lands before this element and
+moves several of the lines cited below. Every step re-reads its targets after `E263` is
+built, and a cited line that moved is re-pinned in the commit, not re-decided.
+
+## 1. Deliverable
+
+- **After this runs:** a tail call with more than six arguments, or with results past the
+  seven result registers, compiles to stores into the function's own incoming area and a
+  `jmp`, so a loop or a cycle that carries seven or more values runs in constant stack
+  under 8 MB. Every call reserves the callee's tail area, the entry stub reserves the
+  entry's, and emit refuses by name when a routine the x64 conformer calls by itself has a
+  positive area.
+- **Chosen shape:** Shape B, the area as a least fixpoint over the image's tail-call
+  edges, with caller-pops kept (design §5, `docs/arcs/parts/emitted-speed-X13.md:355-369`).
+  `need(f)` is the larger of `max 0 (nparams - 6)` and `max 0 (nres - 7)`, with `nres`
+  from `E263`'s `image-arities`; `area(f)` is the largest `need` over every function `f`
+  reaches by tail calls, `f` included. A call reserves `frame(z)` with `z` the larger of
+  its own stack argument words, its own stack result words and `area(callee)`.
+- **Non-goals:** the per-target register budget (design question 9); `E264`'s guard,
+  which `E264` drops on this element; a callee-pops variant of any kind; a second calling
+  convention; an exported entry other than the stub. Each is homed in §5.
+
+## 2. What the code forces
+
+### Prior art for the forks this SPEC takes
+
+The design's fork, the whole-image area against callee-pops and against an own-stack
+layout, is pinned by `FD-153` (`records/findings.md:5119`) and `FD-157` (`:5205`): LLVM's
+`tailcc` pops the whole area in the callee and moves the return address at a growing site;
+GHC, MLton and Chez size the area per procedure on a stack they lay out with the return
+point old; none computes a whole-image area. This SPEC takes three smaller forks, each
+internal to the tree's emitter: which `Mach` piece carries the tail store, the fixpoint's
+algorithm, and where the self-call refusal lives. The algorithm is the max over the
+reverse-reachable set of each source, a monotone problem on a finite lattice whose
+single-pass solution follows from the closed form the design states
+(`emitted-speed-X13.md:273-279`). No outside source bears on the other two, and no query
+was run for them.
+
+### The targets
+
+| target | the design assumed | the file admits | verdict |
+|---|---|---|---|
+| tail predicate, `lib/lowering/mach/emit-core.chiral` | `tail-call-of :428-440` with the budget at `:435` | `tail-call-of` `:434-446`, the budget `(<=i (length I64 args) 6)` at `:440`, its comment `:423-433`; the tail arm in `emit-code` `:453-458`. After `E263` it gains a `ti-retn` arm with the same budget (E263 SPEC step 1) | constrains: the fixpoint must read the same pairs the emitter jumps on, so the budget-free pair match moves into the new module and `emit-core` imports it. One predicate, two readers |
+| the tail-site store | a new Mach piece writing a stack argument into the incoming area | `lda` (`lib/lowering/mach/mach.chiral:35`) halts past position 5 on x64 (`lib/lowering/x64/mach.chiral:1710-1711`). Its one caller is `emit-args-res` (`emit-core.chiral:184-194`), whose one caller is the tail arm (`:458`): no other site in `lib/` or `prog/` reads `mach-lda` | constrains: `lda`'s past-5 arm becomes the store, `mov rax, [rbp+slot]; mov [rbp + stk-arg-disp ap], rax`, through `x-load-rax` (`:87`) and `E263`'s `x-store-rax-rbp`. No `Mach` field is added for it, which keeps this element off the record `E82` also edits |
+| the listing's `lda` | a store line past five | `lda` `lib/lowering/listing/mach.chiral:58` prints one `arg` line for any position | agrees: unchanged |
+| `cal`'s reservation | `cal` takes the reservation | `cal (-> I64 Str (List I64) (List Asm))` at `mach.chiral:39`, `(dsts ..)` after `E263`; `emit-instr`'s call arm (`emit-core.chiral:175-178`) passes no callee size | constrains: `cal` takes the zone words first, `(-> I64 (List I64) Str (List I64) (List Asm))`, and the area map is threaded from `emit-program` (`:543`) through `emit-fn` (`:530`), `emit-code` (`:206`, `:448`), `emit-branches` (`:210`), `emit-jtb-bodies` (`:359`), `emit-fused-branches` (`:401`) to `emit-instr` (`:150`). `emit-with`, `emit-with-peep` and `emit-with-param` (`:562`, `:570`, `:576`) compute it from `fns`, so their signatures and `lib/lowering/x64/emit.chiral:8-15` stay |
+| x64 call, `lib/lowering/x64/mach.chiral` | `x-cal :1648-1674`, reservation `frame (- n 6)` at `:1662` | `x-cal` `:1668-1697`, six or fewer arguments with no reservation, past six `frame (- n 6)` with `x-sub-rsp` `:1614` and `x-add-rsp` `:1618`; after `E263`, `x-caln` reserves `frame (max (n-6) (k-7))` | constrains: both arms reserve `frame z` when `z > 0` and keep today's bytes when `z = 0`. A six-or-fewer call into a positive area gains `sub rsp, imm32` and `add rsp, imm32`, 14 B. `x-caln`'s own `max` is replaced by `z`, which emit-core computes with the same two terms |
+| x64 tail jump | `tca` takes only the name | `x-tca` `:1075-1078`, `mov rsp, rbp; pop rbp; jmp` | agrees: unchanged |
+| the peephole | not named | `x64-peep` `:1341` forwards a store into a following reload (`peep-hit-rcx` and its twin above it); it removes no store | agrees: the stores before `x-tca` survive it |
+| residency | rax aliases no argument register (design question 3) | `emit-args-res` loads register arguments by `lda`/`ldr` first, positions in order, so every stack position follows every register position; `ldr` is position-identical (`emit-core.chiral:189-193`) | agrees |
+| the conformer's own calls | `e-call`s at `:522`, `:559`, `:697` reserve nothing | `:522` and `:697` call `arena-grow`, a label of `x-fin` (`:543`, the label at `:545`) and no TIFn; `:559`, inside `x-fin` after eight pushes, calls `nb-arena-grow`, a TIFn (`lib/lowering/tal/sys.chiral:176`) | constrains: the one name to check is `nb-arena-grow`. A list `x64-self-calls`, beside `x-fin`, names it, and emit reads that list |
+| where emit refuses | "emit halts by name" | every emit refusal in the tree is an `elf-err` value in `emit-elf-m` (`lib/lowering/compile-emit.chiral:376-413`: `E204` `:380`, `E76` `:383`, H8 `:386`, duplicates `:391`), and `E263` adds its arity judge after `first-dup-go` | constrains: the refusal is one more `elf-err` in `emit-elf-m`, after `E263`'s judge and before `emit` (`:394`), with the name and its area in the text, so a gate row reads it as a value |
+| the entry stub | `entry-stub-v2 :60-107`, the call at `:106-107` | the stub, 224 B, `xor edi, edi` then `call` with `rel32 = entry-off - 158` (`:104-107`, the offset stated at `:45-46`); `entry-stub-len` `:138`; `assemble-elf` `:143-152` its one caller. After the call the stub moves `eax` to `edi` and calls `exit_group` (`:108-112`), so nothing it pushed is read again | constrains: `sub rsp, imm32` (7 B, `48 81 ec`) goes before `xor edi, edi` with `imm32 = frame(area(entry))`, present in every stub, so the stub is 231 B, `entry-stub-len` 231 and the call's next instruction at 165. No `add rsp` follows. `frame` rounds to 16, so `rsp` stays aligned at the call. No test reads the stub's length (`git grep` over `tools/test`) |
+| the entry's area at the stub | the stub reserves `frame(area(entry))` | `emit-elf-m` holds `image` and `entry` (`:377-378`), and `assemble-elf` takes offsets only | constrains: `emit-elf-m` computes `tail-areas image` once for the refusal and the entry, and `assemble-elf` takes the entry's area as one more `I64`. `emit-with` computes the same function again from the same list; both read one definition, so they agree by construction |
+| the counts | `need(f)` reads stack result words | `E263` exports `image-arities : (List TIFn) -> (Map Str I64)` from `lib/lowering/tal/ret-arity.chiral` and holds seven result registers (E263 SPEC `:120-131`, `:284-299`) | agrees. A name absent from the map counts `nres = 1` |
+| the walk's coverage | every tail pair in the image | `TCode` is `t-seq`, `ti-ret`, `ti-tcase` (`lib/lowering/tal/ir.chiral:44-50`), and `E263` adds `ti-retn`; `TInstr` holds no indirect call (`:20-37`) | agrees: the edge walk is exhaustive over `TCode` with no `_`, so the next code form is refused at that one site, and every call in the image is direct |
+| the dispatchers | TIFns entering the fixpoint like any function | `u-apply-name` `lib/lowering/upper/closconv.chiral:1351`, `u-arm` `:1426-1442`, `arm-body` `:1063-1069` | agrees: no code |
+| the map | a fixpoint at `emit-program` | `prelude/map` is an AVL map with `m-lookup` and `m-insert` under a supplied comparator (`lib/prelude/map.chiral:86`, `:99`), the one `image-arities` builds on | agrees |
+
+- **Constraints carried into §3:** the pair match and the fixpoint live in a new module
+  `lib/lowering/mach/tail-area.chiral` that `emit-core.chiral` and `compile-emit.chiral`
+  import; `lda`'s past-5 arm is the store, with no `Mach` field added; `cal` takes the zone
+  words; the map is threaded through seven `emit-core` signatures; the stub is 231 B with
+  the call at 165; the refusal is an `elf-err` in `emit-elf-m` over `x64-self-calls`; the
+  fixpoint is one pass, sources in descending `need` order, each flooding the reverse
+  tail edges and stopping at a function already assigned, which is exact (a function
+  reached first from the largest source carries that source's `need`, the closed form)
+  and linear in the image.
+- **Refusals:** none. The code admits Shape B.
+
+## 3. Change plan (ordered, commit-sized)
+
+### Step 1: the area module and its census, the first measurement
+
+- **Target:** new `lib/lowering/mach/tail-area.chiral`; new `prog/tail-area-census.prog`.
+- **Change:**
+  - `tail-area.chiral`, importing `prelude/prelude`, `prelude/map`, `lowering/tal/ir` and
+    `lowering/tal/ret-arity`:
+    - `tail-pair : TInstr -> TCode -> Maybe (Pair Str (List I64))`: `(ti-call dst f a)`
+      then `(ti-ret dst)`, and `(ti-calln ds f a)` then `(ti-retn ds)` with `ds` equal
+      pointwise, with no argument budget.
+    - `tail-edges : TCode -> List Str`, exhaustive over `TCode`, `tail-pair` at every
+      `t-seq`, both arms of `ti-tcase` and its default.
+    - `tail-need : (Map Str I64) -> TIFn -> I64`, the larger of `max 0 (nparams - 6)` and
+      `max 0 (nres - 7)`.
+    - `tail-areas : (List TIFn) -> (Map Str I64)`: the reverse edge index in one pass,
+      then the descending-`need` flood of §2.
+    - `area-of : (Map Str I64) -> Str -> I64`, 0 for a name absent.
+    - `self-call-offender : (Map Str I64) -> (List Str) -> Maybe Str`, the first listed
+      name with a positive area.
+  - `tail-area-census.prog`, a `prog/` leaf outside `prog/compiler.prog`'s closure, built
+    on `prog/optimizer-census.prog`'s pattern: it reads the compiler blob on stdin, builds
+    the image `emit-elf-m` builds (`compile-emit.chiral:377-378`), and prints lines: the
+    function count; each function with a positive area and its area; each `$applyn<n>`
+    with its area; the tail sites past six; the edges that grow past rounding,
+    `frame(8 need(g)) > frame(8 own(f))`; the non-tail call sites whose reservation grows,
+    split into those gaining 14 B (six or fewer arguments, `z > 0`) and those whose
+    `frame` grows with no new bytes; the entry's area. It asserts nothing and exits 0.
+- **Measurement:** the census over the compiler blob at the step's commit, written to
+  `records/emitted-speed-arc.md` as a measurement row beside design question 8
+  (`emitted-speed-X13.md:380`). The 14 B sites times 14 is the code growth before any
+  build.
+- **Size:** module about 90 lines, census about 90. S.
+- **Build:** no compiler source in the closure changes. The step resolves
+  `prog/compiler.prog` before and after, checks both blobs non-empty and `cmp`s them
+  equal, and builds nothing else.
+- **Stop:** if the census shows a positive area on `nb-arena-grow`, the run stops and
+  reports: that is a revisit on the design's question 11, since step 2 would refuse every
+  emit.
+
+### Step 2: the convention
+
+- **Target:** `lib/lowering/mach/emit-core.chiral`; `lib/lowering/mach/mach.chiral`;
+  `lib/lowering/x64/mach.chiral`; `lib/lowering/listing/mach.chiral`;
+  `lib/lowering/compile-emit.chiral`.
+- **Change:**
+  - `emit-core.chiral`: import `lowering/mach/tail-area`; `tail-call-of` and its comment
+    (`:423-446`) removed, the tail arm (`:453`) reading `tail-pair`, the comment restated
+    without the demotion and keeping the budget residue; an argument `ar : Map Str I64`
+    threaded through `emit-instr`, `emit-code`, `emit-branches`, `emit-jtb-bodies`,
+    `emit-fused-branches`, `emit-fn` and `emit-program` and their `declare`s; the call
+    arms of `emit-instr` (`:175-178`, and `E263`'s `ti-calln` arm) pass `z`, the larger
+    of `n - 6`, `k - 7` and `area-of ar fname`, floored at 0; `emit-with`,
+    `emit-with-peep` and `emit-with-param` bind `ar` to `tail-areas fns`.
+  - `mach.chiral`: `cal`'s type and comment (`:39`), `mach-cal` (`:83-84`); `lda`'s
+    comment (`:35`) states that past the register arguments it writes the incoming area
+    and that only a tail call places through it.
+  - `x64/mach.chiral`: `lda`'s past-5 arm (`:1710-1711`) the store of §2; `x-cal` and
+    `x-caln` take `z` and reserve `frame z` when it is positive; the conformer's `cal`
+    binding passes it; `x64-self-calls : (List Str)`, `("nb-arena-grow")`, after `x-fin`,
+    its comment naming `:559` and why `:522` and `:697` are not in it.
+  - `listing/mach.chiral`: `cal` (`:67-69`) takes `z` and prints a `zone <z>` line before
+    the call when `z > 0`, so a listing with no positive area is unchanged.
+  - `compile-emit.chiral`: `entry-stub-v2` takes the entry's area and emits `sub rsp,
+    imm32` before `xor edi, edi`; `rel32 = entry-off - 165`; the comment at `:42-46`
+    restated with 231 and 165; `entry-stub-len` 231; `assemble-elf` takes the area; in
+    `emit-elf-m`, `tail-areas image` bound once, `self-call-offender` over
+    `x64-self-calls` refusing with `"E266 tail area REFUSED emit: " name " has area " n
+    " words, and the conformer calls it reserving nothing"` after `E263`'s judge and
+    before `emit`, and the entry's area handed to `assemble-elf`.
+- **Size:** about 110 lines: `emit-core` 45, `mach.chiral` 4, x64 25, listing 4,
+  `compile-emit` 30, the comments with them. M. One commit: the store is sound only where
+  the reservation was made (design §6), and the stub, `cal` and the store change the same
+  emission.
+- **Build:** the BUILD RULE in full ([[working-discipline]]). Emission changes, so the
+  first agreement is `C2 == C3`, and `C1 != C2` on its own is a correct build.
+- **Measurement, before promote:** the self-compile's wall time, best of three, and its
+  peak `VmStk` (sampled from `/proc/<pid>/status` while it runs; the stack mapping does
+  not shrink, so the last sample is the peak), for `C0` (the promoted binary) and `C3`,
+  each compiling `prog/compiler.prog`'s blob under `ulimit -s unlimited`; and the text
+  size of `C0` against `C3`. Written to `records/emitted-speed-arc.md` beside step 1's
+  row. If `C3`'s time or peak stack exceeds `C0`'s by more than the spread between
+  `C0`'s own runs, the run reports the numbers before it promotes: that is new
+  information against the design's cost claim (`emitted-speed-X13.md:283-289`) and a
+  revisit trigger on it, and the run does not re-decide it.
+
+### Step 3: Phase 66
+
+- **Target:** new `prog/e266-tail-stack.prog` (the subject generator), new
+  `prog/gate-tail-stack.chiral` (the judge), new `tools/test/tail-stack.sh` (the front
+  end), new `tools/test/samples/e266/t7v.prog` and `c7.prog`, one line of
+  `tools/test/run-tests.sh`, the ledger row (`docs/elements/ledger.md:519`), the roster row
+  in `docs/arcs/emitted-speed-arc.md`.
+- **Change:** §4's rows and mutants. The generator imports `lowering/compile-emit`,
+  `lowering/listing/mach` and `lowering/mach/emit-core`, builds the G subjects as
+  hand-written NFns or TIFns, emits each through `emit-elf-m` (the listing row through
+  `emit-with listing`), and hands each on as `prog/e263-n-ary-return.prog` hands its
+  subjects (E263 SPEC step 3). The S roots are `t7v` and `c7` of the design's audit
+  probes (`emitted-speed-X13.md:97-101`), compiled by the compiler under test, the
+  candidate when `CHIRALITY_COMPILE` names one, else the promoted binary. The front end
+  builds the generator over each mutant's scratch `lib/` and the one compiler mutant
+  over its own, compiles under `ulimit -s unlimited`, then runs the judge under
+  `ulimit -s 8192`, which runs every subject through `gj-run` with its own deadline
+  (`records/author-calls.md:546`, `:547`). The judge, built by `judge_build`
+  (`tools/test/judge.sh:51`), imports `prelude/prelude`, `prelude/string` and
+  `ports/stdio` and reads lines on stdin, so its closure holds no module it judges
+  (`records/author-calls.md:545-546`). `run_phase 66 "tail calls past the argument
+  registers (E266)"   tail-stack.sh` after the last `run_phase` line, staged by itself, as
+  the working tree holds other edits to that file. Ledger and roster rows to `built`,
+  the phase named.
+- **Size:** generator about 170 lines, judge 150, front end 110, roots 20. M.
+- **Build:** no compiler source changes. The step checks that none of its files is in
+  `prog/compiler.prog`'s closure and leaves step 2's promoted binary in place.
+
+> A step touching `lib/` or `prog/` is compiler source and owes the build rule in
+> [[working-discipline]]: build-new, test, promote, generations from the same blob until two
+> consecutive agree, a non-empty check before every `cmp`, a stop at `C4`. A comment-only
+> edit counts.
+
+## 4. Conformance gate
+
+- **Baseline:** Phase 66 does not exist. At `HEAD` `6fdc5663`, `t7v` compiled by the
+  committed binary (sha256 prefix `17a6769dc042e467f5fc6345`) is byte-identical to the
+  design's audit binary and exits 139 under `ulimit -s 8192`, `sum=1000015` under an
+  unlimited stack, measured in this run under
+  `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e266-spec/`.
+- **Expected:** Phase 66 green with every row `ok` and each mutant's red set as predicted.
+  Every run is 1M iterations or transitions under `ulimit -s 8192`, its checksum equal to
+  the generator's closed form, and each G subject's entry holds a constant in its last
+  slot, with an even `nregs`, that it adds to the result after the call, so a store
+  past the reservation reddens the checksum.
+  - **S, compiled from source by the compiler under test:** S1 `t7v`, the seventh argument
+    changing every iteration, prints `sum=1000015` and exits 0; S2 `c7`, a seven-argument
+    tail call reached through `$applyn1`, prints `sum=1000009` and exits 0.
+  - **G, the generator's subjects:** G1 `t7v`'s shape in TAL; G2 a cycle of `f`, one stack
+    word, into `g`, three, past the rounding; G3 a six-argument wrapper `w` in a cycle with
+    a seven-argument `go`, `w` called from the entry with six arguments; G4 a self tail
+    call through `(t-seq (ti-calln ds f a) (ti-retn ds))` with seven arguments and nine
+    results, called once from the entry, results 7 and 8 read from the zone; G5 G1's ELF
+    at `e_entry`: `48 81 ec 10 00 00 00` then `31 ff` then `e8`; G6 G1's emitted code:
+    the run `48 8b 85 <d32>`, `48 89 85 10 00 00 00`, `48 89 ec 5d e9` at the tail site,
+    and no `e8` naming `go` inside `go`; G7 G1 through `emit-with listing`: a
+    `tailcall go` line, no `call go` line inside `go`, and a `zone` line before the
+    entry's call; G8, over a scratch `lib/` whose `x64-self-calls` also names G1's `go`,
+    the emit of G1 refused with the E266 text naming `go`.
+- **Named phase:** Phase 66, `tools/test/tail-stack.sh`, judged by
+  `prog/gate-tail-stack.chiral`. `run-tests.sh` registers 57, 58, 60 and 61 at `HEAD`
+  (`:409-412`); 62 is claimed by `E262`'s SPEC, 63 by `E82`'s, 64 by `E260`'s, 65 by
+  `E263`'s; no SPEC, arc or record names 66.
+- **Mutants, each run:** the generator rebuilt over a scratch `lib/` with one edit,
+  refused unless its needle matches once, as `tools/test/region-buffer.sh`'s `edit` does;
+  one compiler mutant.
+  - MD, `tail-pair`'s argument budget restored at six on both arms: G1, G2, G3, G4 red
+    (exit 139), G6 and G7 red; built as a compiler from `prog/compiler.prog` over its
+    scratch `lib/`, S1 and S2 red (exit 139). The one compiler build in the phase.
+  - MS, `lda`'s past-5 store addressed at `[rsp + 8(ap-6)]`, the frame being torn down:
+    G1 and G4 red by checksum, G1 printing 15 as the design's `t7vm` did; G6 red.
+  - MA, `tail-areas` returning `need` for every function, the flood skipped: G2 red, `g`'s
+    third word landing on the entry's last slot; G3 red, `w` carrying no area so the
+    entry reserves nothing for it; G1 and G4 hold.
+  - MC, the zone at a call of six or fewer arguments fixed at 0 whatever the callee's
+    area: G3 red by checksum; G1 holds, its entry call carrying seven arguments.
+  - MZ, the stub's `imm32` fixed at 0: G5 red.
+  - ME, `tail-pair`'s `ti-retn` arm keeping the six-argument budget: G4 red (exit 139),
+    G1 to G3 hold.
+  - MH, G8's scratch `lib/` with the `self-call-offender` call in `emit-elf-m` removed:
+    G8 red, the ELF emitted.
+  - Each red set is predicted in the judge and compared, as Phase 61's are.
+- **Beside the phase:** every other phase green beside the saved baseline, the suite's
+  subjects' outputs unchanged.
+- **Done when:** Phase 66 is green with MD, MS, MA, MC, MZ, ME and MH each reading its
+  predicted red set, steps 1 and 2's measurements are in `records/emitted-speed-arc.md`,
+  and the promoted binary came out of a build that reached `C2 == C3`.
+
+## 5. Residue and links
+
+- **Deliberately unbuilt:**
+  - The per-target register budget of six, kept as the residue `emit-core.chiral:431-433`
+    names (design question 9); the new comment carries it.
+  - `E264`'s guard against a flattening past six arguments
+    (`docs/arcs/parts/emitted-speed-X3.md:435`), which `E264` drops on this element.
+  - Callee-pops down to the results, GHC's form, undesigned and unmeasured
+    (`emitted-speed-X13.md:313-315`); a revisit on the design owns it, if step 2's
+    measurement triggers one.
+  - An exported entry other than the stub takes the stub's reservation in its own stub
+    (design question 12); no such entry exists.
+  - `FD-157`'s `NOT SETTLED` list, which bears on no step here.
+  - The neuron loop's `ulimit -s unlimited` (`tools/bench/neuron-loop.sh:24`) stays until
+    a bench run under 8 MB re-measures it; the `emitted-speed` arc owns the bench.
+- **Follow-on:** `E264` (`emitted-speed/X3`), whose `St` half this element unblocks.
+- **Related:** [[arcs/parts/emitted-speed-X13]], [[arcs/parts/emitted-speed-X2]],
+  [[arcs/parts/emitted-speed-X3]], `docs/elements/specs/E263-n-ary-return-call-hands-SPEC.md`,
+  `records/findings.md` `FD-153`, `FD-157`; `E256`, `E259`, `E263`, `E264`, `E82`.
