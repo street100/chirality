@@ -1,0 +1,125 @@
+{
+  "url": "https://api.github.com/repos/idris-lang/Idris2/issues/440",
+  "repository_url": "https://api.github.com/repos/idris-lang/Idris2",
+  "labels_url": "https://api.github.com/repos/idris-lang/Idris2/issues/440/labels{/name}",
+  "comments_url": "https://api.github.com/repos/idris-lang/Idris2/issues/440/comments",
+  "events_url": "https://api.github.com/repos/idris-lang/Idris2/issues/440/events",
+  "html_url": "https://github.com/idris-lang/Idris2/issues/440",
+  "id": 653841025,
+  "node_id": "MDU6SXNzdWU2NTM4NDEwMjU=",
+  "number": 440,
+  "title": "Pattern matching of function arguments acts differently than pattern matching within a case statement",
+  "user": {
+    "login": "redfish64",
+    "id": 1922770,
+    "node_id": "MDQ6VXNlcjE5MjI3NzA=",
+    "avatar_url": "https://avatars.githubusercontent.com/u/1922770?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/redfish64",
+    "html_url": "https://github.com/redfish64",
+    "followers_url": "https://api.github.com/users/redfish64/followers",
+    "following_url": "https://api.github.com/users/redfish64/following{/other_user}",
+    "gists_url": "https://api.github.com/users/redfish64/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/redfish64/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/redfish64/subscriptions",
+    "organizations_url": "https://api.github.com/users/redfish64/orgs",
+    "repos_url": "https://api.github.com/users/redfish64/repos",
+    "events_url": "https://api.github.com/users/redfish64/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/redfish64/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "labels": [
+    {
+      "id": 2075504483,
+      "node_id": "MDU6TGFiZWwyMDc1NTA0NDgz",
+      "url": "https://api.github.com/repos/idris-lang/Idris2/labels/status:%20confirmed%20bug",
+      "name": "status: confirmed bug",
+      "color": "d73a4a",
+      "default": false,
+      "description": "Something isn't working",
+      "archived_at": null,
+      "archived_by": null
+    },
+    {
+      "id": 2147512337,
+      "node_id": "MDU6TGFiZWwyMTQ3NTEyMzM3",
+      "url": "https://api.github.com/repos/idris-lang/Idris2/labels/language:%20quantity",
+      "name": "language: quantity",
+      "color": "8be55b",
+      "default": false,
+      "description": "",
+      "archived_at": null,
+      "archived_by": null
+    },
+    {
+      "id": 2184499997,
+      "node_id": "MDU6TGFiZWwyMTg0NDk5OTk3",
+      "url": "https://api.github.com/repos/idris-lang/Idris2/labels/language:%20case",
+      "name": "language: case",
+      "color": "8be55b",
+      "default": false,
+      "description": "",
+      "archived_at": null,
+      "archived_by": null
+    },
+    {
+      "id": 2194538092,
+      "node_id": "MDU6TGFiZWwyMTk0NTM4MDky",
+      "url": "https://api.github.com/repos/idris-lang/Idris2/labels/discussion:%20design",
+      "name": "discussion: design",
+      "color": "c4467b",
+      "default": false,
+      "description": "",
+      "archived_at": null,
+      "archived_by": null
+    }
+  ],
+  "state": "open",
+  "locked": false,
+  "assignees": [
+
+  ],
+  "milestone": null,
+  "comments": 3,
+  "created_at": "2020-07-09T07:44:56Z",
+  "updated_at": "2026-01-30T04:27:53Z",
+  "closed_at": null,
+  "assignee": null,
+  "author_association": "CONTRIBUTOR",
+  "issue_field_values": [
+
+  ],
+  "type": null,
+  "active_lock_reason": null,
+  "sub_issues_summary": {
+    "total": 0,
+    "completed": 0,
+    "percent_completed": 0
+  },
+  "issue_dependencies_summary": {
+    "blocked_by": 0,
+    "total_blocked_by": 0,
+    "blocking": 0,
+    "total_blocking": 0
+  },
+  "body": "https://gist.github.com/redfish64/de3b0b78e8555ccd73d1bfd3b289899c\r\n\r\nI would think that foo32 and foo32' should be equivalent. However foo32 type checks but foo32' does not.\r\n\r\n```\r\nfoo32 : (1 x : Int) -> Int\r\nfoo32 x = case x of \r\n            0 => 0\r\n            _ => 1\r\n            \r\nfoo32' : (1 x : Int) -> Int\r\nfoo32' 0 = 0\r\nfoo32' _ = 1\r\n```\r\n\r\n# Steps to Reproduce\r\n\r\nType check\r\n\r\n# Expected Behavior\r\n\r\nBoth type check (or neither do)\r\n\r\n# Observed Behavior\r\n\r\n- + Errors (1)\r\n `-- foo2.idr line 8 col 11:\r\n     While processing right hand side of foo32' at foo2.idr:8:1--10:1:\r\n     There are 0 uses of linear name (implicit) _\r\n",
+  "closed_by": null,
+  "reactions": {
+    "url": "https://api.github.com/repos/idris-lang/Idris2/issues/440/reactions",
+    "total_count": 0,
+    "+1": 0,
+    "-1": 0,
+    "laugh": 0,
+    "hooray": 0,
+    "confused": 0,
+    "heart": 0,
+    "rocket": 0,
+    "eyes": 0
+  },
+  "timeline_url": "https://api.github.com/repos/idris-lang/Idris2/issues/440/timeline",
+  "performed_via_github_app": null,
+  "state_reason": null,
+  "pinned_comment": null
+}

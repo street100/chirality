@@ -1,0 +1,7 @@
+id: DFAGHCPGWE
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/testsuite/tests/linear/should_fail/LinearPatternGuardWildcard.stderr
+origin: raw
+pinned: 2026-11-07
+sha256: 0d430de2e46045fd7b16f3b5b9238c2d275578023a08d41a0cda08472d96ed81
+lines: 5
+bytes: 233

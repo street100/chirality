@@ -1,0 +1,7 @@
+id: DFAGHCUNIFY
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/compiler/GHC/Tc/Utils/Unify.hs
+origin: raw
+pinned: 2026-11-07
+sha256: 8d19d2e2bdd59cb285d0ac598d0621eca5ba72be7d152ae403687501ed5563da
+lines: 3455
+bytes: 145321

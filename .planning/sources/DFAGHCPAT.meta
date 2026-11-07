@@ -1,0 +1,7 @@
+id: DFAGHCPAT
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/compiler/GHC/Tc/Gen/Pat.hs
+origin: raw
+pinned: 2026-11-07
+sha256: e1cb40e4e651f4c302b4e88dacb34927cdda233af5d4fcf40de43a52b1109ff9
+lines: 1843
+bytes: 81918

@@ -1,0 +1,7 @@
+id: DFAGHCMULT
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/compiler/GHC/Core/Multiplicity.hs
+origin: raw
+pinned: 2026-11-07
+sha256: 704a4f0314e1c7e7c00413c2232ca4628fff8b1178a47ca12cef52d455ff582b
+lines: 397
+bytes: 15280
