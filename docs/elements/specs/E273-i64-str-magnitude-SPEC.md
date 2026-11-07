@@ -3,7 +3,7 @@ element: E273
 slug: i64-str-magnitude
 title: **`i64->str` spells every `I64`, and `INT_MIN` stays inside its cell**
 design: arcs/parts/substrate-floor-SU19.md
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -16,8 +16,9 @@ updated: 2026-11-07
 Every `lib/` citation is at HEAD `3b67e4c8`. `lib/lowering/tal/bytes.chiral`,
 `lib/lowering/tal/ir.chiral`, `lib/lowering/tal/erase.chiral`,
 `lib/lowering/x64/mach.chiral` and `lib/prelude/prelude.chiral` carry no working-tree edit
-in this run's opening status. `lib/lowering/tal/sys.chiral`, `tools/test/run-tests.sh` and
-`records/lenses/problems.md` do.
+in this run's opening status. `lib/lowering/tal/sys.chiral`, `tools/test/run-tests.sh`,
+`records/lenses/problems.md` and `records/findings.md` do; FD-160 at `records/findings.md:5266`
+and its `BLDJDKASB` pin are another lane's, uncommitted at this SPEC's audit.
 
 ## 1. Deliverable
 
@@ -77,9 +78,9 @@ in this run's opening status. `lib/lowering/tal/sys.chiral`, `tools/test/run-tes
 | the fixture, `tools/test/samples/punch/runs_i64str_int_min_segv.prog:1-3` | moved under the gate (design §5 question 5) | three lines, no comment header. **No phase reads it.** Phase 12's run group is `tools/test/samples/e168_*.prog` and `e170_*.prog` (`tools/test/test-floor.sh:41`), its reject group `*_reject_*` (`:43`), its punch group `punch/reject_*.prog` (`:44`). `gtf-known-red` (`prog/gate-test-floor.chiral:211`) and `gtf-known-accept` (`:228-237`) list no `runs_*` file | constrains: the move is a rename into Phase 71's subjects. Phase 12 needs no edit and there is no `gtf-ka` row to remove (§3 step 1) |
 | the fixture's input, the literal `-9223372036854775808` | `INT_MIN` | the reader forms it as `(- 0 (digits->i64 …))` (`lib/surface/sexp.chiral:172-175`), and `digits->i64` (`:129-133`) folds `9223372036854775808` with no bound to `INT_MIN`, whose negation is `INT_MIN`. `is-i64-lit` (`:117-124`) checks no range, against the comment at `:128`. PRB-108 holds it, owner `surface-syntax/SY6` | constrains: R1 reaches `INT_MIN` through PRB-108's wrap, which lands on the right word here. The subject rows build `INT_MIN` as `shl 1 63` and the edge fixture builds `INT_MIN + 1` by subtraction, so only R1 rides the reader's wrap. `SY6`'s fix must keep `-9223372036854775808` admitted (§5) |
 | R6's input, `(str->i64 "9223372036854775808")` | spelled `-9223372036854775808` | `s2i-fold` wraps the decimal to `INT_MIN` (`lib/prelude/prelude.chiral:139-147`), PRB-144 | constrains: R6 reads PRB-144's present behaviour. PRB-144's fix will redden R6 by design, and that fix rewrites R6 to its own refusal. The judge labels R6 with PRB-144 |
-| Phase 25's R6, `tools/test/apply-word.sh:147`, `:206-214` | none | a byte-for-byte pin of one fixture's ELF against `E185_BASE_REV`, default `e8607b9a`. Four earlier `native-lib` changes moved it (`:55-92`) | constrains: red at step 1 for this change alone; step 2 moves the default to step 1's commit with a fifth ⚑ paragraph. No other `*_BASE_REV` gate pins bytes: Phases 27, 28 and 57 compare behaviour (`tools/test/defunc-blame.sh:220-232`, `apply-spine.sh:217-226`, `closure-dispatch.sh:14-22`) |
+| Phase 25's R6, `tools/test/apply-word.sh:147`, `:206-214` | none | a byte-for-byte pin of one fixture's ELF against `E185_BASE_REV`, default `e8607b9a`. Five earlier `native-lib` changes moved it, E200 and E241's three steps (`:55-92`) and `memory-discipline/M11` (`:336-344`), whose note sits below the last command "because the lines above it are cited by number" (`:343-344`); `:147` alone is cited seven times under `docs/` and `records/` | constrains: red at step 1 for this change alone; step 2 moves the default to step 1's commit with a sixth ⚑ paragraph appended at the file's end, after E256's note (`:346-361`), so no cited line moves. No other `*_BASE_REV` gate pins bytes: Phases 27, 28 and 57 compare behaviour (`tools/test/defunc-blame.sh:220-232`, `apply-spine.sh:217-226`, `closure-dispatch.sh:14-22`) |
 | the generator-over-`lib/` pattern | a native judge built by `judge_build` (design question 7) | `judge_blob` honours `JB_LIB` (`tools/test/judge.sh:37-48`); `zero-contract.sh`'s `edit` refuses a needle that does not occur exactly once (`:50-58`) and `subject` builds a generator over a `lib/` and runs it to emit an ELF (`:61-69`); `prog/zero-subject.chiral:97-102` emits hand TAL with `native-lib` and `link-lib`; `link-lib` holds `wrap-print` (`lib/lowering/tal/sys-linkage.chiral:39-50`, `:98-99`) | agrees, and the needles constrain the routine's text (below) |
-| the phase number | 71 | `run-tests.sh` registers up to Phase 61 (`:413`). 67, 68 and 69 are named by `E269`, `E270` and `E271`'s SPECs; 70 is held for `E272`, whose SPEC is still a scaffold | agrees, unless a lane registers 71 first (§3 step 0) |
+| the phase number | 71 | `run-tests.sh` registers up to Phase 61 (`:413`). 67, 68 and 69 are named by `E269`, `E270` and `E271`'s SPECs, 70 by `E272`'s and 72 by `E274`'s; a grep of `docs/elements/specs/` and `tools/test/` for Phase 71 finds this SPEC alone | agrees, unless a lane registers 71 first (§3 step 0) |
 
 - **Constraints carried into §3:**
   1. Each `ti-const` loading `M` and each loading the shift 3 is a line of text that occurs
@@ -92,6 +93,16 @@ in this run's opening status. `lib/lowering/tal/sys.chiral`, `tools/test/run-tes
   3. Every image's bytes move: `C2 == C3`, and Phase 25's pin moves in step 2.
   4. The judge builds every golden from digit strings, never by calling `i64->str`. The
      judge is built by the promoted binary, whose `i64->str` is the code under test.
+  5. No new text in `bytes.chiral`, the comment at `:257` included, spells `(mulhu `.
+     `bytes.chiral` is in `prog/compiler.prog`'s blob, which is the source text unstripped,
+     and Phase 32's G6 counts that needle in the blob and reads any hit red
+     (`tools/test/mul-widen.sh:278-283`, `:294`). The routine names `(op-mulhu)`, which
+     the needle does not match, and the comment writes `mulhu(u, M)`.
+  6. The three new top-level fixtures join Phase 44's live run set, which globs
+     `tools/test/samples/*.prog` (`tools/test/user-refusal.sh:62`). They import only
+     `prelude/prelude` and `ports/stdio`, so Phase 44's T0 count moves by three and its
+     L1 stays at 0 refusals. The registration witness reads the new script, judge and
+     generator (`tools/test/registration.sh:76-77`).
 - **Refusals:** none.
 
 ## 3. Change plan (ordered, commit-sized)
@@ -137,10 +148,11 @@ Two commits and one promotion. Step 1 is compiler source. Step 2 touches no file
   tools/test/samples/e273_i64str_int_min.prog`. The new name drops `runs_` and `_segv`,
   which the punch README defines as "compiles and misbehaves at run time"
   (`tools/test/samples/punch/README.md:4-6`). It lands outside all three of Phase 12's
-  globs (`tools/test/test-floor.sh:41-44`), so Phase 12 does not read it. The body at
+  globs (`tools/test/test-floor.sh:41-44`), so Phase 12 does not read it; Phase 44 does,
+  as constraint 6 says. The body at
   `:3` is kept byte for byte. A comment header goes above `:1`, naming E273 and PRB-78,
   and the line `; exit 9 = before, the twenty bytes -9223372036854775808, after, on
-  stdout`, in the form Phase 12's run group reads (`prog/gate-test-floor.chiral:21-23`,
+  stdout`, in the form Phase 12's run group reads (`prog/gate-test-floor.chiral:22-24`,
   `gtf-exit-at` at `:113-123`), which Phase 71's judge reads too. No `gtf-ka` or
   `gtf-known-red` row exists for it, so `prog/gate-test-floor.chiral` is not edited. The
   punch README lists no file by name and is not edited.
@@ -188,8 +200,10 @@ Two commits and one promotion. Step 1 is compiler source. Step 2 touches no file
   `C2` and `C3` carry and run the new ones: **the fixpoint is `C2 == C3`, and `C2` is
   promoted in this step.** If `C2 != C3`, build `C4` and stop there with the sizes and
   the first differing byte. Run Phase 71 and the full suite with `CHIRALITY_COMPILE=C2`
-  before promoting. Phase 25's R6 reads `bad` for this change alone. Every other phase
-  matches step 0's baseline.
+  before promoting. Phase 25's R6 reads `bad` for this change alone. Phase 32's G6 stays
+  `ok` (constraint 5). The registration witness is green; if its reach census moves,
+  record the move with `registration.sh --record`, as `E270`'s step 1 does. Every other
+  phase matches step 0's baseline.
 - **Size:** about 440 lines. Compiler source about 60, the three routines at about 71
   today. Generator about 90, judge about 210, front end about 90, fixtures about 30, the
   overlay 71 copied lines. L.
@@ -201,11 +215,14 @@ Two commits and one promotion. Step 1 is compiler source. Step 2 touches no file
 
 ### Step 2: Phase 25's pin, the ledger, the roster, PRB-78
 
-- **Target:** `tools/test/apply-word.sh:147` and a paragraph after `:92`;
+- **Target:** `tools/test/apply-word.sh:147`, the default's history at `:40-45`, and a
+  paragraph appended after the file's last line (`:361`);
   `docs/elements/ledger.md:526`; the `SU19` row at `docs/arcs/substrate-floor-arc.md:203`;
   PRB-78 at `records/lenses/problems.md:1094`.
 - **Change:** `BASE_REV`'s default moves from `e8607b9a` to step 1's commit, which holds
-  the promoted binary. A fifth ⚑ paragraph in the form of `:85-92` states that the
+  the promoted binary. The history at `:40-45` gains `e8607b9a` "until E273 moved them",
+  rewrapped inside its six lines so `:147` and every line below it keep their numbers. A
+  sixth ⚑ paragraph in the form of `:336-344`, appended at the end, states that the
   three routines shifted every later `native-lib` routine, the fixture's size under both
   binaries, the first differing byte, and that R6 was green up to step 1 and red only for
   it. The ledger row to `built`, Phase 71 named, its check rewritten to §4's rows and
@@ -246,7 +263,7 @@ Two commits and one promotion. Step 1 is compiler source. Step 2 touches no file
 - **Mutants, each run.** Each is the subject generator rebuilt over a scratch `lib/` with
   one edit to `lowering/tal/bytes.chiral`. No mutant needs a compiler build. Each is killed
   only when the base subject is green and the mutant's red set equals its prediction; any
-  other set is red with the set printed, as Phases 61 and 65 compare. Predictions from this
+  other set is red with the set printed, as Phases 56 and 61 compare (Phase 65 is `E263`'s, specced and unbuilt). Predictions from this
   run's model (64-bit wrap, `mulhu`, logical `shr`, a byte write keeping the low eight
   bits) over the 78 subject values, matching the design audit's 82-edge model (§7):
   - **MM**, the multiplier minus one, `-3689348814741910324`, in both `ti-const` lines of
