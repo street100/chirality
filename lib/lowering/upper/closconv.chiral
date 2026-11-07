@@ -318,9 +318,6 @@
 
 ; per-arrow COARSE eff flag of each arrow in the chain (0 = -> pure, 1 = =>).
 ; Mirrors closconv.py `_pi_effs` (bool(seat)); the Core `eff` field is already 0/1.
-; i64-list equality (the eff-flag vectors) -- declared here, used by arrow-key-eq.
-(declare ieq-list (-> (List I64) (List I64) Bool))
-
 (declare pi-effs (-> Core (List I64)))
 (def pi-effs
   (lam (t)
@@ -333,68 +330,16 @@
 (def is-arrow (-> Core Bool)
   (lam (t) (case t ((c-pi q e n dom cod) true) (_ false))))
 
-; B2: representation-shape equality (mirrors closconv.py `_erase_shape`). Every
-; NON-arrow type is one uniform word, so any two non-arrows are shape-equal; a
-; nested arrow keeps its structure (recurse on doms/cod + effs). This is what
-; makes defunctionalization erasure-aware -- (-> A B), (-> I64 I64), (-> Str Bool)
-; all share one family/key.
-(declare shape-eq  (-> Core Core Bool))
-(declare shapes-eq (-> (List Core) (List Core) Bool))
-(def shape-eq
-  (lam (a b)
-    (case (is-arrow a)
-      (false (not (is-arrow b)))                 ; both non-arrow = both one word
-      (true (case (is-arrow b)
-        (false false)
-        (true (and (shapes-eq (peel-pi-doms a) (peel-pi-doms b))
-                   (and (shape-eq (peel-pi-cod a) (peel-pi-cod b))
-                        (ieq-list (pi-effs a) (pi-effs b))))))))))
-(def shapes-eq
-  (lam (as bs)
-    (case as
-      (nil (case bs (nil true) (_ false)))
-      ((cons x r) (case bs (nil false)
-        ((cons y r2) (and (shape-eq x y) (shapes-eq r r2))))))))
-
-; the codomain contribution to a family key (mirrors closconv.py `_cod_key`).
-; DOMAINS always erase (a poly `(-> K K ..)` param must share a family with the
-; concrete closures passed to it), but the CODOMAIN is kept concrete when it is
-; a GROUND non-arrow type: two families that return different ground types
-; (`Bool` vs `Ord` comparators) must NOT merge, else one $apply's concrete return
-; miscompiles the other's `case`. A nested-arrow cod erases structurally; a
-; variable/neutral cod (free de-Bruijn -- e.g. `foldl`'s poly `B`) is one word.
-(def cod-key-eq (-> Core Core Bool)
-  (lam (a b)
-    (case (is-arrow a)
-      (true  (case (is-arrow b) (true (shape-eq a b)) (false false)))
-      (false (case (is-arrow b)
-        (true false)
-        (false (case (free-indices a)
-          ((cons x xs) (case (free-indices b)             ; a is a variable cod
-                         ((cons y ys) true) (nil false)))  ;   eq iff b is too
-          (nil (case (free-indices b)                     ; a is ground
-                 ((cons y ys) false)                       ;   b variable: differ
-                 (nil (core-eq a b)))))))))))              ;   both ground: exact
-
 ; two arrow types share a defunctionalization family when they take the same
 ; number of domains (E256).  One closure sum serves the program and a dispatcher
 ; serves each application arity, so the key is that arity and nothing else: the
 ; dispatcher's domains and return are the word (closconv-driver's statement),
-; and its effect bits are constant crossing.  `shape-eq`, `cod-key-eq` and
-; `ieq-list` above are the per-family key, unread here.
+; and its effect bits are constant crossing.
 (declare ak-len (-> (List Core) I64))
 (def ak-len (lam (xs) (case xs ((nil) 0) ((cons x r) (+ 1 (ak-len r))))))
 (def arrow-key-eq (-> Core Core Bool)
   (lam (a b)
     (=i (ak-len (peel-pi-doms a)) (ak-len (peel-pi-doms b)))))
-
-(def ieq-list
-  (lam (xs ys)
-    (case xs
-      ((nil)       (case ys ((nil) true) (_ false)))
-      ((cons x xr) (case ys
-                     ((cons y yr) (and (=i x y) (ieq-list xr yr)))
-                     (_ false))))))
 
 ; ---------------------------------------------------------------- lambda shape
 ; strip d leading Lam binders, skipping Ann wrappers between them, or `none` if
@@ -1146,27 +1091,6 @@
                      ((cons e er) (c-pi 2 e "_" d (mk-pi dr er cod)))
                      ((nil)       (c-pi 2 0 "_" d (mk-pi dr nil cod))))))))
 
-; apply : (-> $clo dom0..dom_{d-1} cod). The leading $clo arrow is pure; the rest
-; carry the family's eff flags (closconv.py: apply_effs = (False,) + fam effs).
-;
-; ⚑ E185: THIS CHAIN IS NO LONGER THE AUTHORITY ON THE DISPATCHER'S PARAMETER
-; TYPES.  `doms` arrives from `(peel-pi-doms key)` and the key is one arbitrary
-; family member's arrow type, stored by `ensure-fam` in traversal order, so the
-; domains here spell ONE member's concrete types across an erasure `shape-eq`
-; (:340-356) already performed.  `closconv-driver`'s `apply-ptys` now STATES the
-; dispatcher's parameter types at the lowering type level, `nt-word` at every
-; domain, and `compile-front`'s `peel-def` prefers that statement.  What is still
-; READ off this chain is the CODOMAIN, which `cod-key-eq` (:365-380) keeps
-; concrete on purpose, and the erased vector, which `ty-erased` computes as nil
-; because `mk-pi` gives every binder q=2.
-;
-; A wrong annotation that nothing reads is still a wrong annotation.  Retiring
-; the spelling means stating this pass's translation for every name it invents,
-; which is E187; until then this note is what keeps the fact at the code.
-(def apply-ty (-> Str (List Core) Core (List I64) Core)
-  (lam (dname doms cod fam-effs)
-    (mk-pi (cons (c-tcon dname nil) doms) (cons 0 fam-effs) cod)))
-
 ; field / ctor / clo names (indices come from the flagged ordering).
 (declare field-count (-> (List (Pair I64 Core)) I64))
 (def field-count
@@ -1179,21 +1103,7 @@
 (def cap-names-go
   (lam (i m) (case (<i i m) (false nil) (true (cons (str-cat "cap" (i64->str i)) (cap-names-go (+ i 1) m))))))
 (def cap-names (-> I64 (List Str)) (lam (m) (cap-names-go 0 m)))
-(def clo-name    (-> I64 Str)     (lam (i) (str-cat "$clo" (i64->str i))))
-(def apply-name  (-> I64 Str)     (lam (i) (str-cat "$apply" (i64->str i))))
 (def ctor-name   (-> I64 I64 Str) (lam (i j) (str-cat "$k" (str-cat (i64->str i) (str-cat "_" (i64->str j))))))
-
-; the apply body: \clo.\a0..a_{d-1}. case (Var d = clo) of one arm per site.
-(declare build-arms (-> SigV I64 I64 (List Csite) I64 (List ApplyEnt) (List CArm)))
-(def build-arms
-  (lam (sig i j sites d ka)
-    (case sites
-      ((nil) nil)
-      ((cons s r) (cons (carm (ctor-name i j) (cap-names (site-m s)) (arm-body sig s d (site-m s) ka nil))
-                        (build-arms sig i (+ j 1) r d ka))))))
-(def apply-body (-> SigV I64 (List Csite) I64 (List ApplyEnt) Core)
-  (lam (sig i sites d ka)
-    (mk-lams (+ 1 d) (c-case (c-var d) (build-arms sig i 0 sites d ka) none))))
 
 ; ================================================================ rewrite
 ; The term->term pass (closconv.py `_rewrite`'s inner `rw`): a capture-bearing

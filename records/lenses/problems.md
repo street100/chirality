@@ -1740,12 +1740,12 @@
 
 ### PRB-124 a closure reached through a polymorphic codomain runs the wrong function, with no refusal
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - level:    element
 - about:    `lib/lowering/upper/closconv.chiral:366-377`
 - claim:    A compiled program calls the function its source applies, or the compiler refuses it.
-- measured: Found 2026-10-31 by the `reconcile` of `records/author-calls.md:746`, reproduced by the orchestrator on the promoted compiler the same day. No row, effect or crossing is involved, so dropping the crossing bit from the family key does not reach it. **2026-10-31**, compiler sha256 `6bdc4d38…`. With `inc` adding 1 and `other` tripling, `(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))` and `(def via-var (-> (-> I64 I64) I64) (lam (f) (app I64 f 41)))`, the root `(+ (via-var inc) (app I64 other 1))` compiles and exits 126 where 45 is right: `via-var inc` runs `other`. A closure with a ground-codomain tag reaches a variable-codomain family and keeps its old tag. No tracked root reaches a visible flow, by the adversarial check of 2026-10-31 (`docs/decisions/decision-closure-family-key.md` §5). A curried closure through `(-> I64 B)` at `B := (-> I64 I64)` gives 21 where 66 is right and stays wrong under every option measured there, and hidden in a `List` it has no measured repair.
+- measured: Found 2026-10-31 by the `reconcile` of `records/author-calls.md:746`, reproduced by the orchestrator on the promoted compiler the same day. No row, effect or crossing is involved, so dropping the crossing bit from the family key does not reach it. **2026-10-31**, compiler sha256 `6bdc4d38…`. With `inc` adding 1 and `other` tripling, `(def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))` and `(def via-var (-> (-> I64 I64) I64) (lam (f) (app I64 f 41)))`, the root `(+ (via-var inc) (app I64 other 1))` compiles and exits 126 where 45 is right: `via-var inc` runs `other`. A closure with a ground-codomain tag reaches a variable-codomain family and keeps its old tag. No tracked root reaches a visible flow, by the adversarial check of 2026-10-31 (`docs/decisions/decision-closure-family-key.md` §5). A curried closure through `(-> I64 B)` at `B := (-> I64 I64)` gives 21 where 66 is right and stays wrong under every option measured there, and hidden in a `List` it has no measured repair. ⚑ **Fixed 2026-11-06 by `E256` (closure dispatch, `enforcement/N63`), built at `3a2d7a16` and promoted.** A tag now names one function program-wide, so the ground codomain's closure runs right through the polymorphic family: Phase 57's R1 reads 45 where this row measured 126, with the field route (R2) and the `List` route (R3) beside it.
 - evidence: `docs/decisions/decision-closure-family-key.md:129-135`
 - checked:  2026-10-31
 - owner:    none. It needs a home; [[arcs/checker-core-arc]] and [[arcs/lowering-and-emit-arc]] are the candidates

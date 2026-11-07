@@ -133,10 +133,6 @@
 (def word-ptys
   (lam (n) (case (<=i n 0) (true nil) (false (cons (nt-word) (word-ptys (- n 1)))))))
 
-(declare apply-ptys (-> I64 (List Core) (List NTalTy)))
-(def apply-ptys
-  (lam (i doms) (cons (nt-data (clo-name i) nil) (word-ptys (cc-llen doms)))))
-
 ; the synth accumulator carries the stated types beside the globals it builds.
 (data SynA () (syna (globs (List (Pair Str (Pair Term Term))))
                     (stated (List StatedSig))))
@@ -169,60 +165,6 @@
           (false (case p ((pair q fty)
             (cons (field q (str-cat "cap" (i64->str n)) (core->term fty))
                   (site-fields->term (+ n 1) r))))))))))
-
-; one family's ctors (for the $clo data) + its ctor-of map (Ckey -> ctor name).
-(data SitesR () (sitesr (ctors (List Ctor)) (cof (List (Pair Ckey Str)))))
-(declare build-sites (-> I64 I64 (List Csite) SitesR))
-(def build-sites
-  (lam (i j sites)
-    (case sites
-      (nil (sitesr nil nil))
-      ((cons s r) (case (build-sites i (+ j 1) r) ((sitesr cs co)
-        (sitesr (cons (ctor (ctor-name i j) (site-fields->term 0 (site-fields s))) cs)
-                (cons (pair (site-ckey s) (ctor-name i j)) co))))))))
-
-; phase 1: mint the $clo DataDecl + ApplyEnt per family (no $apply body yet --
-; the body needs the COMPLETE ka so a fn-value global in any arm resolves to
-; its nullary Con). Accumulated in SynR (clos + ka; applies filled in phase 2).
-(declare synth-ent (-> SigV Core (List Csite) I64 SynR SynR))
-(def synth-ent
-  (lam (sv key sites i acc)
-    (case acc ((synr clos applies ka stated)
-      (case (build-sites i 0 sites) ((sitesr ctors cof)
-        (let (dname (clo-name i))
-        (let (aname (apply-name i))
-          (synr (cons (data-decl dname nil ctors) clos)
-                applies
-                (cons (apply-ent key dname aname cof) ka)
-                stated)))))))))
-
-(declare synth-ents (-> SigV (List Family) I64 SynR SynR))
-(def synth-ents
-  (lam (sv fams i acc)
-    (case fams
-      (nil acc)
-      ((cons f r) (case f ((family key sites)
-        (synth-ents sv r (+ i 1) (synth-ent sv key sites i acc))))))))
-
-; phase 2: the $apply def for one family, using the COMPLETE ka.
-(declare synth-apply (-> SigV (List ApplyEnt) Core (List Csite) I64 SynA SynA))
-(def synth-apply
-  (lam (sv ka key sites i acc)
-    (case acc ((syna globs stated)
-      (let (doms (peel-pi-doms key))
-      (let (cod (peel-pi-cod key))
-      (let (aty (core->term (apply-ty (clo-name i) doms cod (pi-effs key))))
-      (let (abody (core->term (apply-body sv i sites (cc-llen doms) ka)))
-        (syna (cons (pair (apply-name i) (pair aty abody)) globs)
-              (cons (stated-sig (apply-name i) (apply-ptys i doms) (none)) stated))))))))))
-
-(declare synth-applies (-> SigV (List ApplyEnt) (List Family) I64 SynA SynA))
-(def synth-applies
-  (lam (sv ka fams i acc)
-    (case fams
-      (nil acc)
-      ((cons f r) (case f ((family key sites)
-        (synth-applies sv ka r (+ i 1) (synth-apply sv ka key sites i acc))))))))
 
 ; ---- E256: one $clo, a dispatcher per application arity 1..M ---------------
 ; `ex` is what the previous round's lowering measured, (ctor, dispatcher arity,
