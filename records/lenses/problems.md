@@ -2048,5 +2048,31 @@
 - measured: **2026-11-07**, found by the `checker-core/CK39` design, probe P15 (`docs/arcs/parts/checker-core-CK39.md`), on `bin/chirality-bin` `17a6769d…`: `(let (z (let (n 1000) (lt-of n 5))) (need-lt z z))` checks, so the checker accepts `5 < 5`; the control without the inner `let` is refused. `infer-let3` returns the body's type with no escape check, where case arms run `ensure-escapes` (`:1449-1455`), so a fact naming the inner binder survives it and the next binder at that level inherits it. Whether a shipping index typed `(< n)` (`lib/memory/buf.chiral:42-61`) is reachable through it was not measured.
 - evidence: `docs/arcs/parts/checker-core-CK39.md`, P15; `lib/typing/kernel.chiral:1103-1110`, `:1449-1455`
 - checked:  2026-11-07
-- owner:    `checker-core/CK40`, opened 2026-11-07
+- owner:    `checker-core/CK40`, opened 2026-11-07. ⚑ *Widened by its design: any value naming the binder escapes, a Pi codomain and a data index too (`(Tag 1000)` accepted as `(Tag 3)`), at every quantity; facts are keyed by de Bruijn level and a level is never closed at scope exit.*
+- from:     none
+
+### PRB-148 a dangling binder level past the end of the environment is read as the outermost binder
+
+- state:    OPEN
+- author:   unreviewed
+- level:    kernel
+- about:    `nth` and `stuck`, `lib/typing/kernel.chiral:575`, `:580`; `ub-at`, `:1388`
+- claim:    A variable reference the checker cannot resolve is refused, never re-aimed.
+- measured: **2026-11-07**, found by the `checker-core/CK40` design (`docs/arcs/parts/checker-core-CK40.md`, the case-arm probe): `nth` past the end of an environment returns `stuck`, which is `n-var 0`, so a dangling level names the outermost binder; the code's comment calls that arm dead. `ub-at` ignores negative indices. An inferred `let` inside a case arm re-aims its fact at the def's first parameter.
+- evidence: `docs/arcs/parts/checker-core-CK40.md`; `lib/typing/kernel.chiral:575`, `:580`, `:1388`
+- checked:  2026-11-07
+- owner:    `checker-core/CK42`, opened 2026-11-07; `CK40`'s element covers the shared escape check's half
+- from:     none
+
+### PRB-149 a refined parameter's fact is dropped when its operand is a pure term that is neither a literal nor a variable
+
+- state:    OPEN
+- author:   unreviewed
+- level:    kernel
+- about:    `fold-atoms`, `lib/typing/kernel.chiral:1554-1557`
+- claim:    A refinement on a parameter is checked at every call.
+- measured: **2026-11-07**, found by the `checker-core/CK40` design (`docs/arcs/parts/checker-core-CK40.md`, H3): `(need-lt (+ u 1) 99999)` checks where `(need-lt u 99999)` is refused; `fold-atoms` drops the fact silently when the argument is pure but not a literal or bare variable. Shipping reach today: the one call into the indexed buffer operations passes a bare name (`lib/memory/buf.chiral:87`).
+- evidence: `docs/arcs/parts/checker-core-CK40.md`; `lib/typing/kernel.chiral:1554-1557`
+- checked:  2026-11-07
+- owner:    `checker-core/CK43`, opened 2026-11-07, beside `CK41`
 - from:     none

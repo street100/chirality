@@ -137,3 +137,8 @@ bytes.
 
 Order amended 2026-11-06 on the author's ruling in session: the seam is
 named first and the scheduler conforms to it; the syntax is last.
+
+After L8, the author's second sequence of hand-written programs is
+`.planning/OS-TOOLS-PLAN.md`: OS tools for the author's own machine, the
+lid daemon first. None of them needs async; they follow it because the author
+chose the order (2026-11-07).
