@@ -323,7 +323,7 @@ from the dependency instead of rediscovering it.
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `emitted-speed/X1` | the transparent single-constructor product: whether a one-constructor data type is a cell at all, what `is-enum` (`lib/lowering/tal/erase.chiral:75`) decides in place of boxing every fielded constructor, and what carries the fields when the value stays unboxed | representation | decision | new | 1 | open | `unminted` |
+| `emitted-speed/X1` | the transparent single-constructor product: whether a one-constructor data type is a cell at all, what `is-enum` (`lib/lowering/tal/erase.chiral:75`) decides in place of boxing every fielded constructor, and what carries the fields when the value stays unboxed | representation | decision | new | 1 | designed | `unminted` |
 | `emitted-speed/X2` | a product crossing a call with no cell: the multi-value return against a worker-wrapper that keeps the product inside one function, given that `ti-ret` carries one `src` and `TalSig` one `ret` | boundary | primitive | new | 1 | designed | `unminted` |
 | `emitted-speed/X3` | the transformation itself: which of scalar replacement, constructed-product-result and argument flattening this is, whether they are one candidate or four, and whether it sits above the erasure seam where `fold` is the only pass today | pass | law | new | 1, 2 | designed | `unminted` |
 | `emitted-speed/X4` | the per-pass switch: one transformation turned on alone and graded against the self-hosting fixpoint without editing the pipeline, which is how `dead`'s `33 passed, 9 failed` was taken | grading | tool | new | 2 | open | `unminted` |
