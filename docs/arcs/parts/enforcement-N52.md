@@ -417,7 +417,7 @@ pays none of it, since `run-src` passes `g-none` (answer 5).
 | 9 | Deadline clock | RESOLVED: `poll` timeout recomputed from `clock_gettime` | FD-114 §3: no new number and no fd, against two numbers for `timerfd` |
 | 10 | The deadline values `gj-run` and `CC6` pass | DEFERRED(`E208`, `concurrency/CC6`) | each consumer sets its own deadline. This row sets none |
 | 11 | `nb-spawn-in-pty` (`sys.chiral:696`), the third fork site, stays unbounded | DEFERRED(`tool-authority/TA17`) | a terminal session has no deadline by nature. Its containment is the typed process tree `TA17` owns (`docs/arcs/tool-authority-arc.md:221`) |
-| 12 | Containment carried by the type system, `:731`'s second clause | DEFERRED(`tool-authority/TA17`) | [[records/enforcement-arc]] EN-56; `docs/arcs/tool-authority-arc.md:331-336` |
+| 12 | Containment carried by the type system, `:731`'s second clause | DEFERRED(`tool-authority/TA17`) | [[records/enforcement-arc]] EN-56; `docs/arcs/tool-authority-arc.md:332-337` |
 
 No NEEDS-AUTHOR. The rulings at `records/author-calls.md:703`, `:730` and
 `:731` leave one value open, the grace default, and `:730` hands its derivation

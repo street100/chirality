@@ -231,7 +231,7 @@ Re-run 2026-09-09 against the table above, thirteen rows.
   - `A13` is `new` as a deletion. It removes rather than builds, which no other
     row here does.
 - **Three overlaps with [[arcs/tool-authority-arc]] are resolved**, the
-  resolution that arc left to this one at `docs/arcs/tool-authority-arc.md:247-262`.
+  resolution that arc left to this one at `docs/arcs/tool-authority-arc.md:248-263`.
   `A4` survives beside `TA10` as accounting where `TA10` is enforcement. `A3`
   survives beside `TA10` as the render, because a model reads a set and cannot
   case a capability. `A2` and `TA8` stop overlapping outright: author call 1 was

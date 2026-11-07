@@ -42,7 +42,7 @@ one per element, in ascending order. `state` and `track` are read from
 
 **38 of the 144 are named in arc prose and rostered by nobody.** Three of those
 mentions are evidence against ownership rather than for it:
-`docs/arcs/tool-authority-arc.md:274` names E148 and E149 in its boundary section
+`docs/arcs/tool-authority-arc.md:275` names E148 and E149 in its boundary section
 and says `ls` and `find` need naming authority for a reason that arc does not
 address; `docs/arcs/scriba-arc.md:76` is blocked on E132; and
 `docs/arcs/independent-judgment-arc.md:121` refuses E166 on two independent
@@ -117,7 +117,7 @@ Four new arcs are proposed across the 21 `new-arc` rows: `orchestration-engine`
 | E39 | `design` | `SH` | effect algebra and typed rows, alarms and counter-effects | - (now `enforcement/N25`) | **author-call**, ruled 2026-09-30 | `records/author-calls.md:537`; `docs/arcs/enforcement-arc.md:563` carries the row, the effect row with its row variable and algebra; the handler half is `E26`'s |
 | E41 | `design` | `SH` | region types, retiring runtime offset and bounds checks | [[arcs/memory-discipline-arc]] or [[arcs/enforcement-arc]] | **author-call** | `docs/arcs/enforcement-arc.md:572`'s call on the bounds class was ruled BOTH 2026-09-18, `records/author-calls.md:85`; the region half is untaken and this element is unseated |
 | E42 | `built` | `SH` | runtime supervisor: critical sections, register-root custody, scheduler | [[arcs/bridge-arc]] or [[arcs/ownership-and-trust-arc]] | **author-call** | `docs/arcs/bridge-arc.md:89` assigns it to `bridge/C4` and the roster cell at `:88` carries only `E40`, `E56` |
-| E43 | `design` | `OT` | component broker: AUTH and AUDIT, grant, revoke, audit | [[arcs/ownership-and-trust-arc]] | **clear** | `docs/arcs/ownership-and-trust-arc.md:30`, and `docs/arcs/tool-authority-arc.md:268` declines it |
+| E43 | `design` | `OT` | component broker: AUTH and AUDIT, grant, revoke, audit | [[arcs/ownership-and-trust-arc]] | **clear** | `docs/arcs/ownership-and-trust-arc.md:30`, and `docs/arcs/tool-authority-arc.md:269` declines it |
 | E44 | `design` | `OT` | whole-assembly conformance: totality, non-interference, tier weight | [[arcs/enforcement-arc]] and [[arcs/ownership-and-trust-arc]] | **author-call** | totality is `docs/arcs/enforcement-arc.md:42`; the other two are `docs/arcs/ownership-and-trust-arc.md:30` |
 | E45 | `design` | `OT` | reflective floor: what is reconfigurable from inside | [[arcs/ownership-and-trust-arc]] | **clear** | `docs/arcs/ownership-and-trust-arc.md:30` |
 | E46 | `design` | `OT` | proof-presentation and auditor layer, Isar-equivalent | [[arcs/ownership-and-trust-arc]] | **clear** | `docs/arcs/ownership-and-trust-arc.md:30` |
@@ -204,7 +204,7 @@ Four new arcs are proposed across the 21 `new-arc` rows: `orchestration-engine`
 | E144 | `built` | `SH` | non-word `Str` porttype carrier | - | **author-call** | Q1, `docs/goals/README.md:142` |
 | E145 | `built` | `SH` | `be-peek` laundering peel for linear str-porttypes | - | **author-call** | Q1, `docs/goals/README.md:142` |
 | E147 | `built` | `SH` | nested and higher-order defunctionalization | - | **author-call** | Q1, `docs/goals/README.md:142` |
-| E149 | `design` | `SH` | filesystem mutation crossings: `unlink`, `rename`, `mkdir` | [[arcs/zero-python-arc]] or an unopened coding-agent arc | **author-call** | `docs/arcs/tool-authority-arc.md:274` declines it and routes it to [[goals/coding-agent]] condition 3, which holds no arc; `docs/arcs/zero-python-arc.md` rosters its read half `E148` at `Z2` |
+| E149 | `design` | `SH` | filesystem mutation crossings: `unlink`, `rename`, `mkdir` | [[arcs/zero-python-arc]] or an unopened coding-agent arc | **author-call** | `docs/arcs/tool-authority-arc.md:275` declines it and routes it to [[goals/coding-agent]] condition 3, which holds no arc; `docs/arcs/zero-python-arc.md` rosters its read half `E148` at `Z2` |
 | E151 | `built` | `SH` | string comparison gets an owner: `str-cmp` and the string module | [[arcs/text-tools-arc]] | **clear** | `docs/arcs/text-tools-arc.md:207` |
 | E152 | `built` | `SH` | polymorphic comparator-passed stable merge sort | [[arcs/text-tools-arc]] | **clear** | `docs/arcs/text-tools-arc.md:207`, cashed by the coverage row at `:38` |
 | E153 | `design` | `SH` | `F64` float tower: type, literals, arithmetic, SSE codegen | - | **author-call** | Q2, and `docs/goals/coding-agent.md:85` holds a line against `F64` at the surface |
@@ -296,7 +296,7 @@ call.
 E64 JSON, between `docs/arcs/transport-arc.md:151` and
 `docs/arcs/file-types-arc.md:43`. E128 the APC handshake, a terminal capability
 negotiation under neither [[arcs/vocabulary-arc]] nor [[arcs/native-window-arc]].
-E149 filesystem mutation, which `docs/arcs/tool-authority-arc.md:274` routes to
+E149 filesystem mutation, which `docs/arcs/tool-authority-arc.md:275` routes to
 [[goals/coding-agent]] condition 3, a condition holding no arc, while
 [[arcs/zero-python-arc]] rosters its read half `E148` at `Z2`. E161 the module
 datasheet, between `docs/arcs/module-split-arc.md:68` and

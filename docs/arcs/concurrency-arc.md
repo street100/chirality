@@ -218,7 +218,7 @@ Named for a `research` run. None was run here.
 
 - **Spawn shape, the supplied descriptor set, dirfd naming, the feed, and the
   linear open.** `tool-authority/TA7`, `TA8`, `TA9`, `TA16` and `TA13` keep all
-  five. Its resume item 6 (`docs/arcs/tool-authority-arc.md:337`) sent the two
+  five. Its resume item 6 (`docs/arcs/tool-authority-arc.md:338`) sent the two
   classes here and widened none of them; this arc edits none of them.
 - **The sealed region.** `memory-discipline/M9` seals a region inside one
   process and stays that arc's. Its items 9 and 10

@@ -160,7 +160,7 @@ artifact before the author caught it.
 
 **The same shape lives in a tool.** Check AE, which the mint row above names,
 tested whether an element number appeared anywhere in an arc file, so
-`docs/arcs/tool-authority-arc.md:274` naming `E148` and `E149` in order to refuse
+`docs/arcs/tool-authority-arc.md:275` naming `E148` and `E149` in order to refuse
 them counted as ownership. It reported nothing on a tree where 143 of 187 catalog
 elements held no roster row. `records/lenses/problems.md` PRB-83 holds that
 measurement and the rewrite at `8a7b644`; `C1` of the capture puts it beside nine
