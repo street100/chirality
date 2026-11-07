@@ -128,8 +128,11 @@ under FD-51). Idris 2 says the same of a quantity-1 constructor argument:
 ``MkUnr x`` is" used once, nothing is promised about `x` (pinned under FD-26).
 Neither pinned text speaks of a wildcard pattern; a grep of both pins for
 `wildcard` returns nothing. How GHC's `LinearTypes` and Idris 2 judge `_` over a
-linear sum, and how Rust's affine `_` arm drops instead, is unpinned and owed
-(§6, *Needed and unrostered*). The tree's own claim at
+linear sum, and how Rust's affine `_` arm drops instead, is pinned at FD-161
+(`records/findings.md:5283`, 2026-11-07): GHC refuses the wildcard outright, Idris 2
+refuses it at clause level and charges nothing in a `case` arm (its issue #440 open),
+Rust drops the field with its owner; none charges the uncovered constructors'
+fields, so Shape B has no counterpart. The tree's own claim at
 `records/lenses/problems.md:1827` decides this row without it.
 
 ## 3. The delta
@@ -324,7 +327,7 @@ reads 1,129 over 694 files once this session's untracked additions are left out.
 
 **Residue for the session, none blocking.**
 - **R1.** The prior art on `_` over a linear sum, GHC `LinearTypes`, Idris 2 and
-  Rust's affine `_` arm, is unpinned and owed to a `research` run, as §6 states.
+  Rust's affine `_` arm, was unpinned at audit time; FD-161 pins it (2026-11-07).
 - **R2.** §2's "at HEAD `30818cf3`" was not checked against history, since this
   run does not run git. The spans were re-opened in the working tree at
   `b4ee8042` instead.

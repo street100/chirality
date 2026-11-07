@@ -92,9 +92,10 @@ consumed, fixed as a soundness bug (PONYI4579:11, PONYPR4588:11), row 15 of FD-1
 form: the pattern that does not name a field is charged as the one that does. Queries run: a
 grep of `records/findings.md` for `wildcard` finds Rust's mandated catch-all on exhaustiveness
 (`:308`), Java and Scala's wildcard bounds (`:5095`) and the punch summary (`:5110`); none
-judges `_` over a linear constructor. **Owed research, none blocking:** how GHC's
-`LinearTypes` and Idris 2 judge `_` over a linear sum, and Rust's affine `_` arm, which drops
-in place of refusing (design §6, *Needed and unrostered*; design audit R1). The tree's own
+judges `_` over a linear constructor. **Pinned since, FD-161** (`records/findings.md:5283`): GHC
+refuses a `_` in a linear position outright, Idris 2 refuses it at clause level and charges
+nothing in a `case` arm, Rust drops the field with its owner; none charges the uncovered
+constructors' fields, so this element's rule has no counterpart. The tree's own
 claim at `records/lenses/problems.md:1827` decides the row without them.
 
 ## 3. Change plan (ordered, commit-sized)
@@ -324,8 +325,7 @@ empty fails the phase.
   and R4's text moves to `CK35`'s, which re-pins R4 and M2 in `CK35`'s commit (design
   question 6). MK sits on a PRB-134 fixture that `checker-core/CK14` owns; the commit that
   makes it refuse retargets MK, as this one does.
-- **Owed outside this SPEC:** the `research` run on `_` over a linear sum in GHC
-  `LinearTypes`, Idris 2 and Rust, an `FD` row (design §6, design audit R1); the `doc-audit`
+- **Owed outside this SPEC:** the `doc-audit`
   of `docs/definitions/bug-classes.md:75`, the handle-leak row's owner cell, citing E269, and
   of `:51`, which names both fixtures by their `punch/` basenames; the
   `doc-audit` of [[banks/capability]] shard B's sentence at `docs/banks/capability.md:149-150`,
