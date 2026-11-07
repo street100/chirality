@@ -113,20 +113,20 @@ The position `memory-discipline/M3` (`E83`) takes under CI21 (`.planning/DISPATC
 
 | class | CWE (`CVCWECSV`) | incident | held by, in `E83` |
 |---|---|---|---|
-| a reference used after its release | 416 (`:360`), 825 (`:661`), 672 (`:573`) | | type: the free consumes the linear value, and a region's reset leaves no reference out of its seal |
+| a reference used after its release | 416 (`:360`), 825 (`:661`), 672 (`:573`) | | type, once the linear holes close: three probes reuse one linear cell today (`memory-discipline/M3` §9, q1 `CK35`, q2e and q2f `E260`), each a double free under any free, so the build waits on them; a region's value cells are reset by `E82`'s scope, with a mark compare deciding which list a freed cell joins |
 | a second release, including one interrupted partway | 415 (`:359`), 1341 (`:921`) | Rust `Vec::from_iter`, FD-167 §1 | type for the second release; construction for the interrupted one: the free is total, never traps or unwinds mid-release |
-| a release of what the allocator did not hand out, not at a cell's start, or by the wrong routine | 763 (`:616`), 761 (`:614`), 590 (`:505`), 762 (`:615`) | | construction: the free takes only a linear handle the allocator made, and each carrier has one release routine |
-| allocator metadata overwritten through a write past a cell | 122 (`:105`) | | construction: no metadata in a freed cell, the free list a side table per region; writes bounded by `E259`'s refinements |
-| bytes left in a reused cell, or the clear removed | 226 (`:196`), 244 (`:213`), 14 (`:10`) | Heartbleed read reused heap (FD-159) | type and gate: a reused cell is handed out zeroed or fully written, a secret-labelled one cleared at its free, the clear a store the optimizer may not drop, with a mutant |
+| a release of what the allocator did not hand out, not at a cell's start, or by the wrong routine | 763 (`:616`), 761 (`:614`), 590 (`:505`), 762 (`:615`) | | construction: the free runs only at a boxed case over a linear type, never on a nullary arm's cell, and each carrier has one release routine (`M3` §9) |
+| allocator metadata overwritten through a write past a cell | 122 (`:105`) | | bounds: the free lists are intrusive (`M3` §9 Shape A), so a link sits in a freed cell, and an overrun of an adjacent cell could rewrite it; held once `E277`, `E278` and `E279` close the refinement overruns (PRB-147, PRB-148, PRB-149) |
+| bytes left in a reused cell, or the clear removed | 226 (`:196`), 244 (`:213`), 14 (`:10`) | Heartbleed read reused heap (FD-159) | type and gate: every freed word but the link is zeroed at its free, since the lowering has no secrecy label to read (`M3` §9), the clear a store the optimizer may not drop, with a mutant |
 | a reused cell read before it is written | 908 (`:681`) | | as the row above: the zero contract (`E255`) extended to reuse |
-| a reused cell read at another type | 843 (`:678`) | | type: reuse only within a size class and at the freed handle's type; `RE1` for a mark of the type a value was made at |
+| a reused cell read at another type | 843 (`:678`) | | type: held by the licence, a linear type, and reuse only within a field-count class (`M3` §9); `RE1` adds a keyed mark later |
 | memory held past its last use | 401 (`:346`) | | type: a linear value must be consumed; everything else by its region's reset (`M2`) |
 | growth without a bound, fragmentation | 1325 (`:907`), 770 (`:622`) | | type: size classes bounded; the peak by `enforcement/N30`'s heap grade, `memory-discipline/M13` for a region |
 | a size that wraps before the allocation | 680 (`:578`), 190 (`:165`) | Rust `str::repeat` (FD-159) | type: sizes refined under the ceiling |
 | the allocator re-entered from inside itself | 1265 (`:853`) | | construction: no callback runs inside an allocation or a free |
 | a free list shared between threads | 366 (`:321`) | | limit: one free list per region, a region owned by one thread; sharing is the concurrency arc's |
 | a count kept wrong | 911 (`:684`) | | construction: no reference counts (CI21) |
-| a freed cell crossing a region mark | none pinned | | construction: the free list is per region and the reset drops it whole |
+| a freed cell crossing a region mark | none pinned | | construction: a cell below the current mark is left to its region, `E82`'s enter and exit save and restore the list heads, and `E82`'s copy allocates by bump only (`M3` §9) |
 
 ### Shard 6: the index into a table · **unswept**
 
