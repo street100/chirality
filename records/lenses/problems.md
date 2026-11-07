@@ -222,7 +222,7 @@
 - measured: two mutually-referencing nullary datatypes are accepted, compile, and diverge at run time. The variance walk at `lib/surface/data.chiral:270`, `:284` recurses into a type constructor's arguments only, and a nullary type constructor has none, so the negative occurrence is never visited. This is a false ENFORCED row rather than a stale one: the check runs and returns the wrong answer. **2026-11-06:** a second miss, a field type written under `the`, is PRB-134.
 - evidence: `lib/surface/data.chiral:247-294`, `:270`, `:284`
 - checked:  2026-09-01
-- owner:    E07 and E79, jointly ⚑ *2026-11-07, `CK42`'s DESIGN audit: mutual negative data is still accepted (v3); a closed divergent term in a type exhausts the checker (v3b, killed at 600 MB); the same term in a case arm on a parameter checks today because `stuck` never evaluates the arm (v3c), and once `CK42` compares arms it does not finish. So `CK14` lands before `CK42`.*
+- owner:    E07 and E79, jointly ⚑ *2026-11-07, `CK42`'s DESIGN audit: mutual negative data is still accepted (v3); a closed divergent term in a type exhausts the checker (v3b, killed at 600 MB); the same term in a case arm on a parameter checks today because `stuck` never evaluates the arm (v3c), and once `CK42` compares arms it does not finish. So `CK14` lands before `CK42`.* ⚑ *Wider than its title, measured by the `CK14` revisit (`records/checker-core.md` CK-13): every cycle whose negative occurrence is written as a sibling's name is missed, a nullary or parametric sibling, in any order, at any length, because the walk targets one name (`lib/surface/data.chiral:188`, `:194`). `CK14` reopened to `open`.*
 - from:     BA-27
 
 ### PRB-17 refinement bounds wrap at the I64 extremes
