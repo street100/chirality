@@ -8,7 +8,7 @@ the mechanism.
 
 | folder | from | state |
 |---|---|---|
-| `test/` | `scaffold/tests/run-native.sh` + its phase scripts | **runs**: `bin/chirality test`, 7 of 12 phases ported |
+| `test/` | `scaffold/tests/run-native.sh` + its phase scripts | **runs**: `bin/chirality test`, 7 of 12 phases ported. Every suite run is contained (2026-11-07): `test/contain.sh` puts a command in its own cgroup under a memory cap, its own pid namespace and a session with no terminal, so a runaway allocation or a `kill(-1)` dies inside it and the session survives; `run-tests.sh` re-execs itself under it, and any probe or pty smoke goes through it the same way |
 | `paren-audit/` | `bin/paren-audit.py` | **runs** unchanged. ⚑ A chirality replacement exists, `prog/paren-audit.prog`. Equivalence against this Python is **unverified**, so the Python is still on disk and is not retired or deletable yet |
 | `xlat/` | **new here** | **runs**: the translation tier's gather and check. Pins an external source with its origin and hash, scans it for RFC 2119 obligations, indexes the carrier forms live in `lib/` with the lowering gaps beside them, and resolves every `ID:LINE "span"` citation in a translation artifact. Shell for one reason: `.planning/ZERO-PYTHON-SCOPE.md` forbids a fifteenth `.py`, and grep, sed and sha256sum cover the whole job. ⚑ Shell is no more chirality than Python is, so this owes the same route the rest of the tier owes. `pin` takes bytes and never fetches: raw egress is blocked here, so a source obtained through a summarizing fetch is pinned `transcribed` and every report says so |
 | `syscall-map/` | `bin/syscall-map.py` | **runs**: referent column empty (Python oracle cut) |

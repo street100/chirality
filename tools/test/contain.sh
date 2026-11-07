@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# contain.sh -- run one command where it cannot take the sandbox down.
+#
+#   tools/test/contain.sh [-m MB] [-t SECONDS] -- COMMAND [ARGS...]
+#
+# The sandbox is an 8 GB microVM with no swap, and every process in it,
+# Claude Code included, sits in the root cgroup and one pid namespace. Two
+# things a test can do there end the session, and a session killed with
+# SIGKILL leaves the author's terminal in the keyboard modes Claude Code had
+# set (2026-11-06, twice on 2026-11-07):
+#
+#   1. Allocate past the VM's memory. The arena never frees
+#      (records/author-calls.md:749), so a long loop grows until the kernel's
+#      OOM killer picks the largest process, which is Claude Code.
+#   2. Signal pid -1 or 0. As root, kill(-1) reaches every process in the VM.
+#
+# So COMMAND runs in a cgroup of its own under a memory cap (the OOM kill
+# lands inside it), in a pid namespace of its own (kill(-1) reaches only its
+# own tree), in a new session with no controlling terminal and stdin from
+# /dev/null (nothing it runs can write modes to the author's tty). On exit the
+# cgroup is killed and removed and one line reports the exit code, the peak,
+# the cap and any OOM kill.
+#
+# The cap defaults to MemAvailable less 1536 MB of headroom for the session.
+# Inside a contained run CHIRALITY_CONTAINED is set and a nested call execs
+# COMMAND directly. Where the cgroup or namespace cannot be made, the run is
+# refused; CHIRALITY_UNCONTAINED=1 runs it bare, on the caller's say-so.
+
+set -u
+usage() { echo "usage: tools/test/contain.sh [-m MB] [-t SECONDS] -- COMMAND [ARGS...]" >&2; exit 2; }
+MEM=""; TMO=""
+while getopts "m:t:" o; do
+  case "$o" in m) MEM="$OPTARG" ;; t) TMO="$OPTARG" ;; *) usage ;; esac
+done
+shift $((OPTIND-1))
+[ "${1:-}" = "--" ] && shift
+[ $# -ge 1 ] || usage
+
+[ -n "${CHIRALITY_CONTAINED:-}" ] && exec "$@"
+
+refuse() {
+  if [ -n "${CHIRALITY_UNCONTAINED:-}" ]; then
+    echo "contain.sh: $1; running UNCONTAINED on CHIRALITY_UNCONTAINED=1" >&2
+    exec "$@"
+  fi
+  echo "contain.sh: $1; refusing to run uncontained (CHIRALITY_UNCONTAINED=1 overrides)" >&2
+  exit 125
+}
+
+CG=/sys/fs/cgroup
+grep -qw memory "$CG/cgroup.controllers" 2>/dev/null || refuse "no cgroup v2 memory controller at $CG"
+command -v unshare >/dev/null && command -v setsid >/dev/null || refuse "unshare or setsid missing"
+grep -qw memory "$CG/cgroup.subtree_control" || echo "+memory" > "$CG/cgroup.subtree_control" 2>/dev/null \
+  || refuse "cannot enable the memory controller below $CG"
+grep -qw pids "$CG/cgroup.controllers" && ! grep -qw pids "$CG/cgroup.subtree_control" \
+  && echo "+pids" > "$CG/cgroup.subtree_control" 2>/dev/null
+
+if [ -z "$MEM" ]; then
+  avail=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)
+  MEM=$(( avail - 1536 ))
+  [ "$MEM" -ge 512 ] || refuse "only ${avail} MB available, under the 2048 MB a contained run needs"
+fi
+
+G="$CG/chirality-contain-$$"
+mkdir "$G" 2>/dev/null || refuse "cannot make $G"
+cleanup() {
+  [ -f "$G/cgroup.kill" ] && echo 1 > "$G/cgroup.kill" 2>/dev/null
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    grep -q '^populated 0' "$G/cgroup.events" 2>/dev/null && break
+    sleep 0.2
+  done
+  rmdir "$G" 2>/dev/null || echo "contain.sh: could not remove $G" >&2
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+echo "${MEM}M" > "$G/memory.max"
+echo 0 > "$G/memory.swap.max" 2>/dev/null
+[ -f "$G/pids.max" ] && echo 8192 > "$G/pids.max"
+
+CHIRALITY_CONTAINED=1 bash -c 'echo $$ > "$1/cgroup.procs" || exit 125; shift; exec "$@"' _ "$G" \
+  ${TMO:+timeout --kill-after=10 "$TMO"} \
+  unshare --pid --fork --mount-proc --kill-child setsid --wait "$@" </dev/null
+rc=$?
+
+peak=$(( $(cat "$G/memory.peak" 2>/dev/null || echo 0) / 1048576 ))
+oom=$(awk '/^oom_kill /{print $2}' "$G/memory.events" 2>/dev/null)
+echo "contain.sh: rc=$rc peak=${peak}MB cap=${MEM}MB oom_kill=${oom:-0}" >&2
+if [ "${oom:-0}" -gt 0 ]; then
+  echo "contain.sh: the run hit its ${MEM} MB cap and the kernel killed inside it; the session was not touched" >&2
+  exit 137
+fi
+exit "$rc"
