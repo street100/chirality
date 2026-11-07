@@ -1,0 +1,7 @@
+id: SDRUN
+url: https://raw.githubusercontent.com/systemd/systemd/3e38798c3519fc780ac3dc2532f7860751255bf9/src/run/run.c
+origin: raw
+pinned: 2026-11-07
+sha256: ecdc640f7215c92535e16b14ecd7d325166d73709e59257d3ff24fec9504e78a
+lines: 3132
+bytes: 127354

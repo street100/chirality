@@ -1,0 +1,7 @@
+id: LXCG612
+url: https://raw.githubusercontent.com/torvalds/linux/adc218676eef25575469234709c2d87185ca223a/kernel/cgroup/cgroup.c
+origin: raw
+pinned: 2026-11-07
+sha256: 7442351a48fc3daf1f510ca066dfa310821c85062f30b0ea469ca03ede2c7880
+lines: 7173
+bytes: 192174

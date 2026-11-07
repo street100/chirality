@@ -1,0 +1,7 @@
+id: CGRUTILS
+url: https://raw.githubusercontent.com/opencontainers/cgroups/9858796fcc1e214edfa7df521567080aedc1a71d/utils.go
+origin: raw
+pinned: 2026-11-07
+sha256: 4eaa7b4e4ed8ab4db78807e47eec2ebe1310ef77385292eb0b5c54dc9498a5ae
+lines: 483
+bytes: 12988

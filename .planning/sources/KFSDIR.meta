@@ -1,0 +1,7 @@
+id: KFSDIR
+url: https://raw.githubusercontent.com/torvalds/linux/a90ee4305c4a5df72c11b31dacfdc76e00fcf78a/fs/kernfs/dir.c
+origin: raw
+pinned: 2026-11-07
+sha256: 5528993060edba705657c366f6ee0a5f9caeee042b975a44fe6ad8d6670c1f92
+lines: 2015
+bytes: 53449

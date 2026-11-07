@@ -1,0 +1,7 @@
+id: SDCGSETUP
+url: https://raw.githubusercontent.com/systemd/systemd/3e38798c3519fc780ac3dc2532f7860751255bf9/src/shared/cgroup-setup.c
+origin: raw
+pinned: 2026-11-07
+sha256: 318e9df29419f5844451761fb97751fe335003aeecafbf4a9261d8461e0626e5
+lines: 491
+bytes: 16158
