@@ -217,7 +217,54 @@
 (declare strip-lams (-> LCore I64 (Maybe LCore)))
 (def strip-lams (lam (core n) (case (<=i n 0) (true (some core)) (false (case (strip-ann core) ((lc-lam b) (strip-lams b (- n 1))) (_ (none)))))))
 (def data-dn (-> TalTy Str) (lam (t) (case t ((tt-data dn a) dn) (_ ""))))
-(def mk-call (-> Str I64 Str (List I64) TalTy Instr) (lam (op d n srcs ret) (case (str-eq op "prim") (true (i-prim d n srcs ret)) (false (i-call d n srcs ret)))))
+; E259: a call is one instruction, but a buffer read or write is its own: the
+; region-indexed buffer's slot face (lib/memory/buf.chiral), routed here by
+; name so each pass meets it as a slot instruction and no pass drops a store as
+; an unused i-prim. A read is one i-sget (or i-bget on a Bbuf); a write is the
+; store and then its Unit; bbuf-used stores the used length into the length
+; word, slot -1 of the word face, through the fresh register t. Every other
+; prim stays one i-prim. lib/module/loader.chiral's load-extern-buf fixes each
+; name's type, so the operand counts below hold for every name that reaches here.
+(declare snoc-instrs (-> (List Instr) (List Instr) (List Instr)))
+(def snoc-instrs (lam (xs ys) (case ys (nil xs) ((cons y r) (snoc-instrs (l-snoc Instr xs y) r)))))
+(def mk-unit-after (-> Instr I64 (List Instr))
+  (lam (st d) (cons st (cons (i-con d "Unit" "unit" nil (tt-data "Unit" nil)) nil))))
+(def mk-slot-get (-> I64 I64 Str (List I64) TalTy (Maybe (List Instr)))
+  (lam (d t n srcs ret)
+    (case srcs
+      ((cons p r) (case r
+        ((cons i r2) (case r2
+          (nil (cond ((or (str-eq n "buf-get") (str-eq n "arr-get")) (some (cons (i-sget d (sw64) p i ret) nil)))
+                     ((or (str-eq n "hbuf-get") (str-eq n "harr-get")) (some (cons (i-sget d (sw16) p i ret) nil)))
+                     ((str-eq n "bbuf-get") (some (cons (i-bget d p i) nil)))
+                     ((str-eq n "bbuf-used") (some (cons (i-const t (tt-i64) -1) (mk-unit-after (i-sput (sw64) p t i) d))))
+                     (else none)))
+          (_ none)))
+        (_ none)))
+      (_ none))))
+(def mk-slot-put (-> I64 Str (List I64) (Maybe (List Instr)))
+  (lam (d n srcs)
+    (case srcs
+      ((cons p r) (case r
+        ((cons i r2) (case r2
+          ((cons v r3) (case r3
+            (nil (cond ((str-eq n "buf-put") (some (mk-unit-after (i-sput (sw64) p i v) d)))
+                       ((str-eq n "hbuf-put") (some (mk-unit-after (i-sput (sw16) p i v) d)))
+                       ((str-eq n "bbuf-put") (some (mk-unit-after (i-bput p i v) d)))
+                       (else none)))
+            (_ none)))
+          (_ none)))
+        (_ none)))
+      (_ none))))
+(def mk-calls (-> Str I64 I64 Str (List I64) TalTy (List Instr))
+  (lam (op d t n srcs ret)
+    (case (str-eq op "prim")
+      (false (cons (i-call d n srcs ret) nil))
+      (true (case (mk-slot-get d t n srcs ret)
+        ((some is) is)
+        (none (case (mk-slot-put d n srcs)
+          ((some is) is)
+          (none (cons (i-prim d n srcs ret) nil)))))))))
 
 ; ---- the walker (mutually recursive) ----------------------------------------
 (declare expr          (-> CEnv (List (Pair I64 TalTy)) LCore (List Instr) (Maybe TalTy) St ExprR))
@@ -286,7 +333,10 @@
   (case sig ((talsig doms ret) (case (expr-args ce env args doms instrs st)
     ((ea-skip r) (er-skip r))
     ((ea-ok srcs instrs2 st2) (case (ssa-fresh st2) ((pair d st3)
-      (er-ok d ret (l-snoc Instr instrs2 (mk-call op d n srcs ret)) st3)))))))))
+      (case (and (str-eq op "prim") (str-eq n "bbuf-used"))
+        (false (er-ok d ret (snoc-instrs instrs2 (mk-calls op d d n srcs ret)) st3))
+        (true (case (ssa-fresh st3) ((pair t st4)
+          (er-ok d ret (snoc-instrs instrs2 (mk-calls op d t n srcs ret)) st4)))))))))))))
 
 (def expr-con (lam (ce env dn cn args instrs exty st)
   (case (find-data (ce-datas ce) dn)

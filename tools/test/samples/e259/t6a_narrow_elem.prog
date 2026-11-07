@@ -1,0 +1,11 @@
+; t6a_narrow_elem.prog -- E259 Phase 61, row T6a: an element under 3 fed to an index under 4 checks
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def compile-main (=> I64 I64) (lam (n)
+  (let (a (seal-arr I64 4 (row) (lam (s u)
+        (let (t (buf-new s (refine I64 (>= 0) (< 3)) 8 2))
+        (let (b (buf-new s I64 4 0))
+          (case (buf-put s I64 4 b (buf-get s (refine I64 (>= 0) (< 3)) 8 t 0) 6) ((unit) b)))))))
+    (arr-get I64 4 a 2))))

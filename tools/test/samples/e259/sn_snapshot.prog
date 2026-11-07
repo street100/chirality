@@ -1,0 +1,16 @@
+; sn_snapshot.prog -- E259 Phase 61, row SN: buf-snapshot taken, a later buf-put on the live buffer; the snapshot holds the old value
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(import "ports/stdio")
+(declare arr-out (=> (w n I64) (Arr I64 n) I64 Unit))
+(def arr-out (lam (n a i)
+  (case (<i i 0) (true unit) (false (case (<i i n) (false (put "\n"))
+    (true (case (put (str-cat (i64->str (arr-get I64 n a i)) " ")) ((unit) (arr-out n a (+ i 1))))))))))
+(def compile-main (=> I64 I64) (lam (n)
+  (let (a (seal-arr I64 2 (row) (lam (s u)
+        (let (b (buf-new s I64 2 0)) (case (buf-put s I64 2 b 0 5) ((unit)
+          (let (sn (buf-snapshot s I64 2 b)) (case (buf-put s I64 2 b 0 6) ((unit)
+            (case (buf-put s I64 2 b 1 (arr-get I64 2 sn 0)) ((unit) b)))))))))))
+    (case (arr-out 2 a 0) ((unit) 0)))))

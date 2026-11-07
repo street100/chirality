@@ -1,0 +1,12 @@
+; l15_bbuf_new.prog -- E259 Phase 61, row L15: bbuf-new declared with the length unrefined, no import of memory/buf, is refused at load, jg-buf-type
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/seal")
+(data Buf ((s Region) (A (type 0)) (n I64)))
+(data Bbuf ((s Region) (n I64)))
+(data Hbuf ((s Region) (n I64)))
+(data Arr ((A (type 0)) (n I64)))
+(data Harr ((n I64)))
+(extern bbuf-new (=> (row (st s)) (0 s Region) (w n I64) I64 (Bbuf s n)))
+(def compile-main (=> I64 I64) (lam (n) (seal I64 (row) (lam (s u) (case (bbuf-new s (- 0 8) 0) (_ 0))))))

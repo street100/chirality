@@ -1,0 +1,14 @@
+; r_bytes.prog -- E259 Phase 61, row R-bytes: seal-bytes on a 16-slot Bbuf with 5 bytes written and bbuf-used at 5; blen and each bget
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(import "ports/stdio")
+(def pr (=> I64 Unit) (lam (v) (put (str-cat (i64->str v) "\n"))))
+(declare rb-out (=> Bytes I64 Unit))
+(def rb-out (lam (y i) (case (<i i (blen y)) (false unit) (true (case (pr (bget y i)) ((unit) (rb-out y (+ i 1))))))))
+(def compile-main (=> I64 I64) (lam (n)
+  (let (y (seal-bytes 16 (row) (lam (s u) (let (b (bbuf-new s 16 0))
+       (case (bbuf-put s 16 b 0 104) ((unit) (case (bbuf-put s 16 b 1 101) ((unit) (case (bbuf-put s 16 b 2 108) ((unit)
+       (case (bbuf-put s 16 b 3 108) ((unit) (case (bbuf-put s 16 b 4 111) ((unit) (case (bbuf-used s 16 b 5) ((unit) b))))))))))))))))
+    (case (pr (blen y)) ((unit) (case (rb-out y 0) ((unit) 0)))))))

@@ -1,0 +1,11 @@
+; t1_table_index.prog -- E259 Phase 61, row T1: an element of (Buf s (refine I64 (>= 0) (< 4)) 8) fed straight to an index under 4
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def compile-main (=> I64 I64) (lam (n)
+  (let (a (seal-arr I64 4 (row) (lam (s u)
+        (let (t (buf-new s (refine I64 (>= 0) (< 4)) 8 3))
+        (let (b (buf-new s I64 4 0))
+          (case (buf-put s I64 4 b (buf-get s (refine I64 (>= 0) (< 4)) 8 t 5) 7) ((unit) b)))))))
+    (arr-get I64 4 a 3))))

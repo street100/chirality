@@ -9,6 +9,9 @@
 ; closed type `Unit` (it sits at erased positions alone), and every index above
 ; them moves down by two. Both replacements are closed, so neither is shifted.
 ;
+; E259 adds three arms, seal-arr, seal-bytes and seal-harr, each the same
+; placement wrapped in its exit prim (sle-exit below).
+;
 ; Runs in compile-front's `front-load` on specialize-singletons' result, after
 ; tot-gate read the loader's bodies and before closure conversion, so the block
 ; never becomes a member of the `$clo` sum. A block held in a variable, under
@@ -79,6 +82,25 @@
     (case a
       ((t-lam b1) (case b1 ((t-lam b) (sle-sub 0 b)) (_ t)))
       (_ t))))
+; E259: the region-indexed buffer's three arms (lib/memory/buf.chiral). Each
+; places its block's body as seal does and wraps it in an exit prim, which
+; retypes the block's result word, (Buf s A n) to (Arr A n), (Bbuf s n) to
+; Bytes, (Hbuf s n) to (Harr n), with no copy: lowering/compile-back.chiral's
+; prim-table types each exit and erase.chiral routes it to nb-id. seal-bytes and
+; seal-harr take n, e and the block, four nodes as seal's three arguments are;
+; seal-arr takes A first, five nodes.
+(def sle-exit (-> Term Str Term Term)
+  (lam (t ex a)
+    (case a
+      ((t-lam b1) (case b1 ((t-lam b) (t-app (t-prim ex) (sle-sub 0 b))) (_ t)))
+      (_ t))))
+(def sle-arm4 (-> Term Str Term Term)
+  (lam (t n a)
+    (case (str-eq n "seal-bytes")
+      (true (sle-exit t "seal-bytes exit" a))
+      (false (case (str-eq n "seal-harr")
+        (true (sle-exit t "seal-harr exit" a))
+        (false t))))))
 (def sle-redex (-> Term Term)
   (lam (t)
     (case t
@@ -88,7 +110,11 @@
             (case f1
               ((t-app f2 ty)
                 (case f2
-                  ((t-prim n) (case (str-eq n "seal") (true (sle-block t a)) (false t)))
+                  ((t-prim n) (case (str-eq n "seal") (true (sle-block t a)) (false (sle-arm4 t n a))))
+                  ((t-app f3 ty0)
+                    (case f3
+                      ((t-prim n) (case (str-eq n "seal-arr") (true (sle-exit t "seal-arr exit" a)) (false t)))
+                      (_ t)))
                   (_ t)))
               (_ t)))
           (_ t)))

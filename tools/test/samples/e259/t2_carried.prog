@@ -1,0 +1,21 @@
+; t2_carried.prog -- E259 Phase 61, row T2: the element's refinement kept through a let, a generic wrapper, a frozen Arr in a -> def, and erased n and m
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def t2-get (=> (row (st s)) (0 s Region) (0 A (type 0)) (0 n I64) (Buf s A n) (refine I64 (>= 0) (< n)) A)
+  (lam (s A n b i) (buf-get s A n b i)))
+(def t2-gen (=> (row (st s)) (0 s Region) (0 n I64) (0 m I64) (Buf s (refine I64 (>= 0) (< m)) n) (Buf s I64 m) (refine I64 (>= 0) (< n)) Unit)
+  (lam (s n m t b i) (buf-put s I64 m b (buf-get s (refine I64 (>= 0) (< m)) n t i) 1)))
+(def t2-read (-> (Arr (refine I64 (>= 0) (< 4)) 8) (refine I64 (>= 0) (< 4))) (lam (a) (arr-get (refine I64 (>= 0) (< 4)) 8 a 2)))
+(def compile-main (=> I64 I64) (lam (n)
+  (let (f (seal-arr (refine I64 (>= 0) (< 4)) 8 (row) (lam (s u) (buf-new s (refine I64 (>= 0) (< 4)) 8 2))))
+  (let (a (seal-arr I64 4 (row) (lam (s u)
+        (let (t (buf-new s (refine I64 (>= 0) (< 4)) 8 3))
+        (let (b (buf-new s I64 4 0))
+        (let (x (buf-get s (refine I64 (>= 0) (< 4)) 8 t 1))
+          (case (buf-put s I64 4 b x 2) ((unit)
+          (case (buf-put s I64 4 b (t2-get s (refine I64 (>= 0) (< 4)) 8 t 0) 3) ((unit)
+          (case (t2-gen s 8 4 t b 7) ((unit)
+          (case (buf-put s I64 4 b (t2-read f) 4) ((unit) b))))))))))))))
+    (+ (arr-get I64 4 a 3) (arr-get I64 4 a 2))))))

@@ -1,0 +1,152 @@
+; e259-region-buffer.prog -- the E259 probe, read by Phase 61's rows A1 to A3,
+; W1's listing, CL and TC (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4).
+;
+; It reads a fixture's blob on stdin and runs the compiler's own path over it:
+; `compile-front` (front-load, seal-erase among it, then the peel), each def
+; lowered by `compile-fn` and folded as lower-pool does, and the erased program
+; from `back-program`. It prints, each line prefixed `==E259== `:
+;
+;   acc <fn> sget64=<k> sget16=<k> sput64=<k> sput16=<k> bget=<k> bput=<k>
+;                         per object function, its access instructions, read
+;                         off its listing through the second Mach instance
+;                         (lib/lowering/listing/mach.chiral)
+;   line <fn> <text>      each line of that listing
+;   tc <fn> ok | tc <fn> err <msg>
+;                         ck-fn's verdict over each lowered TFn, under a CEnv
+;                         whose fns hold every TFn the lowering emitted, the
+;                         outlined blocks included, as ck-prog builds them
+;                         (lib/lowering/tal/check.chiral prog-fns)
+;   absent <why>          when the front or the back refused the fixture
+;
+; It imports the listing instance and not lowering/x64/mach: with two Mach
+; values in one program, specialize-singletons has no singleton to
+; monomorphize and the Mach accessors do not lower. The clobber entries are
+; read by prog/e259-clobbers.prog, which imports x64 alone.
+;
+; It asserts nothing and always exits 0. The verdicts are the judge's,
+; `prog/gate-region-buffer.chiral`, over these bytes. The checker stays
+; outside the compiler closure (PRB-70); this probe imports it as
+; `prog/optimizer-census.prog` does.
+(import "prelude/prelude")
+(import "lowering/compile-front")
+(import "lowering/compile-back")
+(import "lowering/upper/optimize")
+(import "lowering/tal/check")
+(import "lowering/tal/reify")
+(import "lowering/mach/emit-core")
+(import "lowering/listing/mach")
+(import "memory/alloc-growing")
+(import "ports/stdio")
+(import "ports/fd")
+
+(def e259-read-go (=> I64 Bytes Bytes)
+  (lam (fd acc)
+    (let (chunk (read fd 65536))
+      (case (=i (blen chunk) 0)
+        (true acc)
+        (false (e259-read-go fd (bcat acc chunk)))))))
+
+(def e259-say (=> Str Unit) (lam (s) (put (str-cat "==E259== " (str-cat s "\n")))))
+
+; ---- the listing of one object function, as text ----------------------------
+(declare e259-asm-text (-> (List Asm) Str))
+(def e259-asm-text (lam (xs)
+  (case xs
+    (nil "")
+    ((cons a r) (case a
+      ((a-bytes b) (str-cat (bytes->str b) (e259-asm-text r)))
+      ((a-label l) (str-cat l (str-cat ":\n" (e259-asm-text r))))
+      (_ (e259-asm-text r)))))))
+
+(def e259-listing (=> TIFn Str)
+  (lam (f) (case (emit-fn listing alloc-growing f 0 false) ((emit-r a lbl) (e259-asm-text a)))))
+
+; ---- the access instructions, counted per kind --------------------------------
+(data E259Acc () (e259-acc (sg64 I64) (sg16 I64) (sp64 I64) (sp16 I64) (bg I64) (bp I64)))
+(declare e259-acc-code (-> TCode E259Acc E259Acc))
+(declare e259-acc-brs (-> (List (Pair (Pair I64 (List I64)) TCode)) E259Acc E259Acc))
+(def e259-acc-instr (-> TInstr E259Acc E259Acc)
+  (lam (i c) (case c ((e259-acc a b d e f g)
+    (case i
+      ((ti-sget dst w p x) (case w ((sw64) (e259-acc (+ a 1) b d e f g)) ((sw16) (e259-acc a (+ b 1) d e f g))))
+      ((ti-sput w p x v) (case w ((sw64) (e259-acc a b (+ d 1) e f g)) ((sw16) (e259-acc a b d (+ e 1) f g))))
+      ((ti-bget dst p x) (e259-acc a b d e (+ f 1) g))
+      ((ti-bput p x v) (e259-acc a b d e f (+ g 1)))
+      (_ c))))))
+(def e259-acc-code (lam (code c)
+  (case code
+    ((t-seq i rest) (e259-acc-code rest (e259-acc-instr i c)))
+    ((ti-ret s) c)
+    ((ti-tcase s bx brs dflt)
+      (let (c2 (e259-acc-brs brs c))
+        (case dflt (none c2) ((some d) (e259-acc-code d c2))))))))
+(def e259-acc-brs (lam (brs c)
+  (case brs
+    (nil c)
+    ((cons b r) (case b ((pair hd code) (e259-acc-brs r (e259-acc-code code c))))))))
+(def e259-acc-show (-> E259Acc Str)
+  (lam (c) (case c ((e259-acc a b d e f g)
+    (str-cat "sget64=" (str-cat (i64->str a) (str-cat " sget16=" (str-cat (i64->str b)
+    (str-cat " sput64=" (str-cat (i64->str d) (str-cat " sput16=" (str-cat (i64->str e)
+    (str-cat " bget=" (str-cat (i64->str f) (str-cat " bput=" (i64->str g))))))))))))))))
+
+(declare e259-lines (=> Str Str Unit))
+(def e259-lines (lam (fname txt)
+  (case (=i (str-len txt) 0)
+    (true unit)
+    (false (let (k (str-find txt "\n"))
+      (case (<i k 0)
+        (true (e259-say (str-cat "line " (str-cat fname (str-cat " " txt)))))
+        (false (do (e259-say (str-cat "line " (str-cat fname (str-cat " " (str-sub txt 0 k)))))
+                   (e259-lines fname (str-sub txt (+ k 1) (str-len txt)))))))))))
+
+(declare e259-objs (=> (List TIFn) Unit))
+(def e259-objs (lam (fs)
+  (case fs
+    (nil unit)
+    ((cons f r) (case f ((ti-fn nm np nr code)
+      (do (e259-say (str-cat "acc " (str-cat nm (str-cat " " (e259-acc-show (e259-acc-code code (e259-acc 0 0 0 0 0 0)))))))
+      (do (e259-lines nm (e259-listing f))
+          (e259-objs r)))))))))
+
+(declare e259-reify (-> (List NFn) (List TIFn)))
+(def e259-reify (lam (fs) (case fs (nil nil) ((cons f r) (cons (reify-fn f) (e259-reify r))))))
+
+; ---- the lowered TFns and ck-fn over each --------------------------------------
+(declare e259-app (-> (List TFn) (List TFn) (List TFn)))
+(def e259-app (lam (xs ys) (case xs (nil ys) ((cons h t) (cons h (e259-app t ys))))))
+(declare e259-folds (-> (List TFn) (List TFn)))
+(def e259-folds (lam (ts) (case ts (nil nil) ((cons t r) (cons (fold t) (e259-folds r))))))
+(declare e259-lower (-> CEnv (List NDef) (List TFn)))
+(def e259-lower (lam (ce ds)
+  (case ds
+    (nil nil)
+    ((cons d r) (case d ((ndef name params ret erased body)
+      (case (compile-fn ce name (ncore->core body) (ntalty->talty-list params) erased (ntalty->talty ret))
+        ((le-skip er) (e259-lower ce r))
+        ((le-ok main extra) (e259-app (e259-folds (cons main extra)) (e259-lower ce r))))))))))
+
+(declare e259-tc (=> CEnv (List TFn) Unit))
+(def e259-tc (lam (ce ts)
+  (case ts
+    (nil unit)
+    ((cons t r) (case t ((tfn nm ps ret body nr)
+      (do (case (ck-fn ce t)
+            ((tck-ok env) (e259-say (str-cat "tc " (str-cat nm " ok"))))
+            ((tck-err m) (e259-say (str-cat "tc " (str-cat nm (str-cat " err " m))))))
+          (e259-tc ce r))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (src (bytes->str (e259-read-go 0 (str->bytes ""))))
+      (case (compile-front src "compile-main")
+        ((fr-err m) (do (e259-say (str-cat "absent front: " m)) 0))
+        ((fr-ok defs datas prims ports dsk)
+          (let (prs (app-ts (nprims->table prims) prim-table))
+          (let (dds (ndatas->ddatas datas))
+          (let (lits (program-lits defs))
+          (let (ts (e259-lower (cenv prs (def-sigs defs) dds lits) defs))
+            (do (e259-tc (cenv prs (prog-fns ts) dds lits) ts)
+              (case (back-program defs datas prims dsk)
+                ((br-err m) (do (e259-say (str-cat "absent back: " m)) 0))
+                ((br-ok fns lits2 skips) (do (e259-objs (e259-reify fns)) 0)))))))))))))

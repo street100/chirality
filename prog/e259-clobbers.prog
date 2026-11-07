@@ -1,0 +1,28 @@
+; e259-clobbers.prog -- the E259 clobber probe, read by Phase 61's row CL
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4).
+;
+; It prints the x64 clobber entries of the slot face's two keys, the argument-
+; register indices each may write (SysV order, rdi 0 to r9 5): `spt` loads its
+; value into rdx and its index into rcx, so it sits in clb-rdx-rcx beside `bpt`;
+; `sgt` loads its index into rcx and falls to clb-rcx. One line each,
+; `==E259== clb <key> <i>,<j>`. It imports lowering/x64/mach alone, as
+; tools/test/mul-widen.sh's probe does, since the listing probe
+; (prog/e259-region-buffer.prog) cannot co-load a second Mach instance. It
+; asserts nothing and always exits 0; the verdict is the judge's.
+(import "prelude/prelude")
+(import "lowering/x64/mach")
+(import "ports/stdio")
+
+(declare e259c-ints (-> (List I64) Str))
+(def e259c-ints (lam (xs)
+  (case xs
+    (nil "")
+    ((cons x r) (case r
+      (nil (i64->str x))
+      (_ (str-cat (i64->str x) (str-cat "," (e259c-ints r)))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (do (put (str-cat "==E259== clb sgt " (str-cat (e259c-ints (x64-clobbers "sgt")) "\n")))
+    (do (put (str-cat "==E259== clb spt " (str-cat (e259c-ints (x64-clobbers "spt")) "\n")))
+      0))))

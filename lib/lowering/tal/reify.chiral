@@ -32,7 +32,9 @@
     ((n-bnew  dst len)        (ti-bnew dst len))
     ((n-bget  dst ptr idx)    (ti-bget dst ptr idx))
     ((n-bput  ptr idx val)    (ti-bput ptr idx val))
-    ((n-blen  dst src)        (ti-blen dst src)))))
+    ((n-blen  dst src)        (ti-blen dst src))
+    ((n-sget  dst w ptr idx)  (ti-sget dst w ptr idx))
+    ((n-sput  w ptr idx val)  (ti-sput w ptr idx val)))))
 
 (def reify-code (lam (c)
   (case c

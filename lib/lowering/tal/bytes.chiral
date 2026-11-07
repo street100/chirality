@@ -823,3 +823,191 @@
   ; nb-be-close-t at the very end of the chain.
   (cons nb-bfind-from-t (cons nb-bfind-t (cons nb-be-peek-t (cons nb-be-close-t
   (cons nb-bover-go-t (cons nb-bover-t nil)))))))))))))))))))))))))))))))
+
+; ---- E259: buf-lib, the region-indexed buffer's routines ----------------------
+; lib/memory/buf.chiral's allocating operations, by carrier. A routine whose `n`
+; is erased reads it from the cell's length word, 8n on Buf, 2n on Hbuf, and on
+; Bbuf its used length (bbuf-used lowers to a store there). Each loop is a tail
+; call of at most six arguments, so it runs in constant stack. Separate from
+; native-lib, which is linked whole into every image: lowering/compile-emit.chiral
+; appends buf-lib after the object only when the object calls one of these, so a
+; program that names no buffer operation emits the bytes it emitted before. It
+; calls native-lib and itself, and holds no ti-sys; E204 reads both lists.
+
+; slots i..n-1 of c := v, at the width; returns c
+(def nb-wfill-t TIFn
+  (ti-fn "nb-wfill" 4 8
+    (t-seq (ti-prim 4 (op-lti) 1 2)
+      (ti-tcase 4 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-sput (sw64) 0 1 3)
+          (t-seq (ti-const 5 1)
+          (t-seq (ti-prim 6 (op-add) 1 5)
+          (t-seq (ti-call 7 "nb-wfill" (cons 0 (cons 6 (cons 2 (cons 3 nil)))))
+            (ti-ret 7))))))
+        (cons (pair (pair 1 nil) (ti-ret 0))
+        nil))
+        none))))
+(def nb-hfill-t TIFn
+  (ti-fn "nb-hfill" 4 8
+    (t-seq (ti-prim 4 (op-lti) 1 2)
+      (ti-tcase 4 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-sput (sw16) 0 1 3)
+          (t-seq (ti-const 5 1)
+          (t-seq (ti-prim 6 (op-add) 1 5)
+          (t-seq (ti-call 7 "nb-hfill" (cons 0 (cons 6 (cons 2 (cons 3 nil)))))
+            (ti-ret 7))))))
+        (cons (pair (pair 1 nil) (ti-ret 0))
+        nil))
+        none))))
+(def nb-bfill-t TIFn
+  (ti-fn "nb-bfill" 4 8
+    (t-seq (ti-prim 4 (op-lti) 1 2)
+      (ti-tcase 4 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-bput 0 1 3)
+          (t-seq (ti-const 5 1)
+          (t-seq (ti-prim 6 (op-add) 1 5)
+          (t-seq (ti-call 7 "nb-bfill" (cons 0 (cons 6 (cons 2 (cons 3 nil)))))
+            (ti-ret 7))))))
+        (cons (pair (pair 1 nil) (ti-ret 0))
+        nil))
+        none))))
+
+; slots i..n-1 of d := those of s, at the width; returns d
+(def nb-wcopy-t TIFn
+  (ti-fn "nb-wcopy" 4 9
+    (t-seq (ti-prim 4 (op-lti) 2 3)
+      (ti-tcase 4 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-sget 5 (sw64) 1 2)
+          (t-seq (ti-sput (sw64) 0 2 5)
+          (t-seq (ti-const 6 1)
+          (t-seq (ti-prim 7 (op-add) 2 6)
+          (t-seq (ti-call 8 "nb-wcopy" (cons 0 (cons 1 (cons 7 (cons 3 nil)))))
+            (ti-ret 8)))))))
+        (cons (pair (pair 1 nil) (ti-ret 0))
+        nil))
+        none))))
+(def nb-hcopy-t TIFn
+  (ti-fn "nb-hcopy" 4 9
+    (t-seq (ti-prim 4 (op-lti) 2 3)
+      (ti-tcase 4 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-sget 5 (sw16) 1 2)
+          (t-seq (ti-sput (sw16) 0 2 5)
+          (t-seq (ti-const 6 1)
+          (t-seq (ti-prim 7 (op-add) 2 6)
+          (t-seq (ti-call 8 "nb-hcopy" (cons 0 (cons 1 (cons 7 (cons 3 nil)))))
+            (ti-ret 8)))))))
+        (cons (pair (pair 1 nil) (ti-ret 0))
+        nil))
+        none))))
+
+; new: (n, fill) -> a cell of n slots, each fill
+(def nb-buf-new-t TIFn
+  (ti-fn "nb-buf-new" 2 7
+    (t-seq (ti-const 2 3)
+    (t-seq (ti-prim 3 (op-shl) 0 2)
+    (t-seq (ti-bnew 4 3)
+    (t-seq (ti-const 5 0)
+    (t-seq (ti-call 6 "nb-wfill" (cons 4 (cons 5 (cons 0 (cons 1 nil)))))
+      (ti-ret 6))))))))
+(def nb-hbuf-new-t TIFn
+  (ti-fn "nb-hbuf-new" 2 7
+    (t-seq (ti-const 2 1)
+    (t-seq (ti-prim 3 (op-shl) 0 2)
+    (t-seq (ti-bnew 4 3)
+    (t-seq (ti-const 5 0)
+    (t-seq (ti-call 6 "nb-hfill" (cons 4 (cons 5 (cons 0 (cons 1 nil)))))
+      (ti-ret 6))))))))
+(def nb-bbuf-new-t TIFn
+  (ti-fn "nb-bbuf-new" 2 5
+    (t-seq (ti-bnew 2 0)
+    (t-seq (ti-const 3 0)
+    (t-seq (ti-call 4 "nb-bfill" (cons 2 (cons 3 (cons 0 (cons 1 nil)))))
+      (ti-ret 4))))))
+
+; grow: (m, b, fill) -> a cell of m slots, b's n copied, n..m-1 filled
+(def nb-buf-grow-t TIFn
+  (ti-fn "nb-buf-grow" 3 11
+    (t-seq (ti-const 3 3)
+    (t-seq (ti-prim 4 (op-shl) 0 3)
+    (t-seq (ti-bnew 5 4)
+    (t-seq (ti-blen 6 1)
+    (t-seq (ti-prim 7 (op-shr) 6 3)
+    (t-seq (ti-const 8 0)
+    (t-seq (ti-call 9 "nb-wcopy" (cons 5 (cons 1 (cons 8 (cons 7 nil)))))
+    (t-seq (ti-call 10 "nb-wfill" (cons 9 (cons 7 (cons 0 (cons 2 nil)))))
+      (ti-ret 10)))))))))))
+(def nb-hbuf-grow-t TIFn
+  (ti-fn "nb-hbuf-grow" 3 11
+    (t-seq (ti-const 3 1)
+    (t-seq (ti-prim 4 (op-shl) 0 3)
+    (t-seq (ti-bnew 5 4)
+    (t-seq (ti-blen 6 1)
+    (t-seq (ti-prim 7 (op-shr) 6 3)
+    (t-seq (ti-const 8 0)
+    (t-seq (ti-call 9 "nb-hcopy" (cons 5 (cons 1 (cons 8 (cons 7 nil)))))
+    (t-seq (ti-call 10 "nb-hfill" (cons 9 (cons 7 (cons 0 (cons 2 nil)))))
+      (ti-ret 10)))))))))))
+(def nb-bbuf-grow-t TIFn
+  (ti-fn "nb-bbuf-grow" 3 8
+    (t-seq (ti-bnew 3 0)
+    (t-seq (ti-blen 4 1)
+    (t-seq (ti-const 5 0)
+    (t-seq (ti-call 6 "nb-copy" (cons 3 (cons 1 (cons 5 (cons 5 (cons 4 nil))))))
+    (t-seq (ti-call 7 "nb-bfill" (cons 6 (cons 4 (cons 0 (cons 2 nil)))))
+      (ti-ret 7))))))))
+
+; snapshot: (b) -> a fresh cell holding b's slots; from-arr: (n, a) the same
+; from a frozen array of n slots
+(def nb-buf-snap-t TIFn
+  (ti-fn "nb-buf-snap" 1 7
+    (t-seq (ti-blen 1 0)
+    (t-seq (ti-bnew 2 1)
+    (t-seq (ti-const 3 3)
+    (t-seq (ti-prim 4 (op-shr) 1 3)
+    (t-seq (ti-const 5 0)
+    (t-seq (ti-call 6 "nb-wcopy" (cons 2 (cons 0 (cons 5 (cons 4 nil)))))
+      (ti-ret 6)))))))))
+(def nb-hbuf-snap-t TIFn
+  (ti-fn "nb-hbuf-snap" 1 7
+    (t-seq (ti-blen 1 0)
+    (t-seq (ti-bnew 2 1)
+    (t-seq (ti-const 3 1)
+    (t-seq (ti-prim 4 (op-shr) 1 3)
+    (t-seq (ti-const 5 0)
+    (t-seq (ti-call 6 "nb-hcopy" (cons 2 (cons 0 (cons 5 (cons 4 nil)))))
+      (ti-ret 6)))))))))
+(def nb-bbuf-snap-t TIFn
+  (ti-fn "nb-bbuf-snap" 1 5
+    (t-seq (ti-blen 1 0)
+    (t-seq (ti-bnew 2 1)
+    (t-seq (ti-const 3 0)
+    (t-seq (ti-call 4 "nb-copy" (cons 2 (cons 0 (cons 3 (cons 3 (cons 1 nil))))))
+      (ti-ret 4)))))))
+(def nb-buf-from-t TIFn
+  (ti-fn "nb-buf-from" 2 7
+    (t-seq (ti-const 2 3)
+    (t-seq (ti-prim 3 (op-shl) 0 2)
+    (t-seq (ti-bnew 4 3)
+    (t-seq (ti-const 5 0)
+    (t-seq (ti-call 6 "nb-wcopy" (cons 4 (cons 1 (cons 5 (cons 0 nil)))))
+      (ti-ret 6))))))))
+(def nb-hbuf-from-t TIFn
+  (ti-fn "nb-hbuf-from" 2 7
+    (t-seq (ti-const 2 1)
+    (t-seq (ti-prim 3 (op-shl) 0 2)
+    (t-seq (ti-bnew 4 3)
+    (t-seq (ti-const 5 0)
+    (t-seq (ti-call 6 "nb-hcopy" (cons 4 (cons 1 (cons 5 (cons 0 nil)))))
+      (ti-ret 6))))))))
+
+(def buf-lib (List TIFn)
+  (cons nb-wfill-t (cons nb-hfill-t (cons nb-bfill-t (cons nb-wcopy-t (cons nb-hcopy-t
+  (cons nb-buf-new-t (cons nb-hbuf-new-t (cons nb-bbuf-new-t
+  (cons nb-buf-grow-t (cons nb-hbuf-grow-t (cons nb-bbuf-grow-t
+  (cons nb-buf-snap-t (cons nb-hbuf-snap-t (cons nb-bbuf-snap-t
+  (cons nb-buf-from-t (cons nb-hbuf-from-t nil)))))))))))))))))

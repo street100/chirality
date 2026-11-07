@@ -59,9 +59,16 @@
 ; ---- the fixed prim table (the pure I64 externs, mirroring native._PRIM_SIGS) -
 ; lowering looks a used prim up in the CEnv; these are builtin, not Sig-declared.
 (def i64-binop TalSig (talsig (cons (tt-i64) (cons (tt-i64) nil)) (tt-i64)))
+; E259: the seal's three exits, which lowering/upper/seal-erase.chiral wraps
+; around a buffer block's result. No Sig declares them and no source can name
+; one; each retypes one word and erases to nb-id (erase.chiral prim2lib-table).
 (def prim-table (List (Pair Str TalSig))
   (cons (pair "+" i64-binop) (cons (pair "-" i64-binop) (cons (pair "*" i64-binop)
-    (cons (pair "/" i64-binop) (cons (pair "%" i64-binop) nil))))))
+    (cons (pair "/" i64-binop) (cons (pair "%" i64-binop)
+    (cons (pair "seal-arr exit" (talsig (cons (tt-data "Buf" nil) nil) (tt-data "Arr" nil)))
+    (cons (pair "seal-harr exit" (talsig (cons (tt-data "Hbuf" nil) nil) (tt-data "Harr" nil)))
+    (cons (pair "seal-bytes exit" (talsig (cons (tt-data "Bbuf" nil) nil) (tt-bytes)))
+      nil)))))))))
 
 ; ---- neutral NData -> lower.chiral's DData (the tag/boxing + ctor-field env) ---
 (declare ndctors->dctors (-> (List NDCtor) (List DCtor)))

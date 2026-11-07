@@ -505,10 +505,128 @@
           (_ false))))))))
 (def seal-unit-ok? (-> Sig Bool)
   (lam (s) (seal-unit-decl? (sig-data s "Unit"))))
+;
+; E259 -- the region-indexed buffer's 23 declarations (lib/memory/buf.chiral)
+; are trust roots the same way. A read or write lowers to one slot access by
+; name (lowering/upper/lower.chiral), the seal arms retype a block's result
+; word, and every index and length is the refinement that makes that access
+; land inside its cell; a declaration at any other type is a lie that compiles
+; and faults. So each name is refused here unless `conv 0` agrees with its
+; literal (jg-buf-type), unless each carrier is declared with no constructor,
+; since a constructor forges a handle (jg-buf-ctor), and, for the four
+; operations returning Unit and the three seal arms, unless `Unit` is one
+; field-less constructor `unit` (jg-buf-unit), the shape the lowering builds.
+; Each literal is the declaration as the elaborator gives it: the region
+; binder q0 at Region with an empty row on every Pi but the innermost, which
+; holds {st s}; a `->` row is empty throughout. Indices count from the
+; innermost binder; the comments name the context at each operand.
+(def lxb-r0 Seat (seat (t-row false nil nil)))
+(def lxb-st (-> I64 Seat)
+  (lam (i) (seat (t-row false (cons (rent (ek-region) "st" (cons (t-var i) nil)) nil) nil))))
+(def lxb-i64 Term (t-primty "I64"))
+(def lxb-cap Term (t-lit-i 576460752303423488))
+(def lxb-ref (-> SymOp Term SymOp Term Term)
+  (lam (o1 a o2 b) (t-refine lxb-i64 (cons (r-atom o1 a) (cons (r-atom o2 b) nil)))))
+(def lxb-len Term (lxb-ref (s-ge) (t-lit-i 0) (s-lt) lxb-cap))
+(def lxb-grow (-> I64 Term) (lam (n) (lxb-ref (s-ge) (t-var n) (s-lt) lxb-cap)))
+(def lxb-ix (-> I64 Term) (lam (n) (lxb-ref (s-ge) (t-lit-i 0) (s-lt) (t-var n))))
+(def lxb-upto (-> I64 Term) (lam (n) (lxb-ref (s-ge) (t-lit-i 0) (s-le) (t-var n))))
+(def lxb-p0 (-> Term Term Term) (lam (d c) (t-pi (q0) lxb-r0 d c)))
+(def lxb-pw (-> Term Term Term) (lam (d c) (t-pi (qw) lxb-r0 d c)))
+(def lxb-ps (-> I64 Term Term Term) (lam (i d c) (t-pi (qw) (lxb-st i) d c)))
+(def lxb-rg (-> Term Term) (lam (b) (lxb-p0 (t-primty "Region") b)))
+(def lxb-v (-> I64 Term) (lam (i) (t-var i)))
+(def lxb-t1 (-> Str I64 Term) (lam (d a) (t-tcon d (cons (t-var a) nil))))
+(def lxb-t2 (-> Str I64 I64 Term) (lam (d a b) (t-tcon d (cons (t-var a) (cons (t-var b) nil)))))
+(def lxb-t3 (-> Str I64 I64 I64 Term) (lam (d a b c) (t-tcon d (cons (t-var a) (cons (t-var b) (cons (t-var c) nil))))))
+(def lxb-unit Term (t-tcon "Unit" nil))
+; a seal arm: q0 binders, then q1 k at the row {e} over the block q0 s : Region
+; and qw Unit -> res at {st s, e}, then the arm's result
+(def lxb-block (-> I64 Term Term)
+  (lam (ev res)
+    (lxb-p0 (t-primty "Region")
+      (t-pi (qw) (seat (t-row false (cons (rent (ek-region) "st" (cons (t-var 1) nil)) nil) (cons (t-var ev) nil)))
+        lxb-unit res))))
+(def lxb-k (-> Term Term Term)
+  (lam (blk res) (t-pi (q1) (seat (t-row false nil (cons (t-var 1) nil))) blk res)))
+; the Hbuf and Bbuf rows share their shape, carrier name apart
+(def lxb-nb-new (-> Str Term)          ; s (w n L) I64 ; [f n s]
+  (lam (c) (lxb-rg (lxb-pw lxb-len (lxb-ps 2 lxb-i64 (lxb-t2 c 2 1))))))
+(def lxb-nb-put (-> Str Term)          ; s (0 n) b i v ; b at [n s], i at [b n s], row at [v i b n s]
+  (lam (c) (lxb-rg (lxb-p0 lxb-i64 (lxb-pw (lxb-t2 c 1 0) (lxb-pw (lxb-ix 1) (lxb-ps 4 lxb-i64 lxb-unit)))))))
+(def lxb-nb-get (-> Str Term)          ; s (0 n) b i ; row at [i b n s]
+  (lam (c) (lxb-rg (lxb-p0 lxb-i64 (lxb-pw (lxb-t2 c 1 0) (lxb-ps 3 (lxb-ix 1) lxb-i64))))))
+(def lxb-nb-grow (-> Str Term)         ; s (0 n) (w m) b f ; m at [n s], b at [m n s], row at [f b m n s]
+  (lam (c) (lxb-rg (lxb-p0 lxb-i64 (lxb-pw (lxb-grow 0) (lxb-pw (lxb-t2 c 2 1) (lxb-ps 4 lxb-i64 (lxb-t2 c 4 2))))))))
+(def buf-fixed-ty (-> Str (Maybe Term))
+  (lam (n)
+    (cond
+      ; s A (w n L) f ; f at [n A s], row at [f n A s]
+      ((str-eq n "buf-new") (some (lxb-rg (lxb-p0 (t-type 0) (lxb-pw lxb-len (lxb-ps 3 (lxb-v 1) (lxb-t3 "Buf" 3 2 1)))))))
+      ; s A (0 n) b i v ; b at [n A s], i at [b n A s], v at [i b n A s], row at [v i b n A s]
+      ((str-eq n "buf-put") (some (lxb-rg (lxb-p0 (t-type 0) (lxb-p0 lxb-i64 (lxb-pw (lxb-t3 "Buf" 2 1 0) (lxb-pw (lxb-ix 1) (lxb-ps 5 (lxb-v 3) lxb-unit))))))))
+      ; s A (0 n) b i ; row at [i b n A s]
+      ((str-eq n "buf-get") (some (lxb-rg (lxb-p0 (t-type 0) (lxb-p0 lxb-i64 (lxb-pw (lxb-t3 "Buf" 2 1 0) (lxb-ps 4 (lxb-ix 1) (lxb-v 3))))))))
+      ; s A (0 n) (w m) b f ; m at [n A s], b at [m n A s], f at [b m n A s], row at [f b m n A s]
+      ((str-eq n "buf-grow") (some (lxb-rg (lxb-p0 (t-type 0) (lxb-p0 lxb-i64 (lxb-pw (lxb-grow 0) (lxb-pw (lxb-t3 "Buf" 3 2 1) (lxb-ps 5 (lxb-v 3) (lxb-t3 "Buf" 5 4 2)))))))))
+      ; s A (0 n) b ; row at [b n A s]
+      ((str-eq n "buf-snapshot") (some (lxb-rg (lxb-p0 (t-type 0) (lxb-p0 lxb-i64 (lxb-ps 3 (lxb-t3 "Buf" 2 1 0) (lxb-t2 "Arr" 2 1)))))))
+      ; s A (w n) a ; a at [n A s], row at [a n A s]
+      ((str-eq n "buf-from-arr") (some (lxb-rg (lxb-p0 (t-type 0) (lxb-pw lxb-i64 (lxb-ps 3 (lxb-t2 "Arr" 1 0) (lxb-t3 "Buf" 3 2 1)))))))
+      ; A (0 n) a i, a `->` ; i at [a n A], the result at [i a n A]
+      ((str-eq n "arr-get") (some (lxb-p0 (t-type 0) (lxb-p0 lxb-i64 (lxb-pw (lxb-t2 "Arr" 1 0) (lxb-pw (lxb-ix 1) (lxb-v 3)))))))
+      ((str-eq n "hbuf-new") (some (lxb-nb-new "Hbuf")))
+      ((str-eq n "hbuf-put") (some (lxb-nb-put "Hbuf")))
+      ((str-eq n "hbuf-get") (some (lxb-nb-get "Hbuf")))
+      ((str-eq n "hbuf-grow") (some (lxb-nb-grow "Hbuf")))
+      ; s (0 n) b ; row at [b n s]
+      ((str-eq n "hbuf-snapshot") (some (lxb-rg (lxb-p0 lxb-i64 (lxb-ps 2 (lxb-t2 "Hbuf" 1 0) (lxb-t1 "Harr" 1))))))
+      ; s (w n) a ; row at [a n s]
+      ((str-eq n "hbuf-from-arr") (some (lxb-rg (lxb-pw lxb-i64 (lxb-ps 2 (lxb-t1 "Harr" 0) (lxb-t2 "Hbuf" 2 1))))))
+      ; (0 n) a i, a `->`
+      ((str-eq n "harr-get") (some (lxb-p0 lxb-i64 (lxb-pw (lxb-t1 "Harr" 0) (lxb-pw (lxb-ix 1) lxb-i64)))))
+      ((str-eq n "bbuf-new") (some (lxb-nb-new "Bbuf")))
+      ((str-eq n "bbuf-put") (some (lxb-nb-put "Bbuf")))
+      ((str-eq n "bbuf-get") (some (lxb-nb-get "Bbuf")))
+      ((str-eq n "bbuf-grow") (some (lxb-nb-grow "Bbuf")))
+      ((str-eq n "bbuf-snapshot") (some (lxb-rg (lxb-p0 lxb-i64 (lxb-ps 2 (lxb-t2 "Bbuf" 1 0) (t-primty "Bytes"))))))
+      ; s (0 n) b u ; u at [b n s], row at [u b n s]
+      ((str-eq n "bbuf-used") (some (lxb-rg (lxb-p0 lxb-i64 (lxb-pw (lxb-t2 "Bbuf" 1 0) (lxb-ps 3 (lxb-upto 1) lxb-unit))))))
+      ; A (0 n) e k ; the block's result at [u s e n A], the arm's at [k e n A]
+      ((str-eq n "seal-arr") (some (lxb-p0 (t-type 0) (lxb-p0 lxb-i64 (lxb-p0 (t-primty "Row")
+         (lxb-k (lxb-block 2 (lxb-t3 "Buf" 1 4 3)) (lxb-t2 "Arr" 3 2)))))))
+      ; (0 n) e k ; the block's result at [u s e n], the arm's at [k e n]
+      ((str-eq n "seal-bytes") (some (lxb-p0 lxb-i64 (lxb-p0 (t-primty "Row")
+         (lxb-k (lxb-block 2 (lxb-t2 "Bbuf" 1 3)) (t-primty "Bytes"))))))
+      ((str-eq n "seal-harr") (some (lxb-p0 lxb-i64 (lxb-p0 (t-primty "Row")
+         (lxb-k (lxb-block 2 (lxb-t2 "Hbuf" 1 3)) (lxb-t1 "Harr" 2))))))
+      (else none))))
+(def buf-unit-name? (-> Str Bool)
+  (lam (n) (or (str-eq n "buf-put") (or (str-eq n "hbuf-put") (or (str-eq n "bbuf-put") (or (str-eq n "bbuf-used")
+             (or (str-eq n "seal-arr") (or (str-eq n "seal-bytes") (str-eq n "seal-harr")))))))))
+(def lxb-empty? (-> Sig Str Bool)
+  (lam (s dn) (case (sig-data s dn)
+    (none false)
+    ((some dd) (case dd ((data-decl d ps cs) (case cs (nil true) (_ false))))))))
+(def buf-carriers-empty? (-> Sig Bool)
+  (lam (s) (and (lxb-empty? s "Buf") (and (lxb-empty? s "Bbuf") (and (lxb-empty? s "Hbuf")
+             (and (lxb-empty? s "Arr") (lxb-empty? s "Harr")))))))
+(def load-extern-buf (-> Sig Str Term LoadR)
+  (lam (s name tyt)
+    (case (buf-fixed-ty name)
+      (none (load-extern-honest s name tyt))
+      ((some fty)
+        (case (conv 0 (eval-term nil tyt) (eval-term nil fty))
+          (false (ld-err (r-judged (subj-extern name) (jg-buf-type))))
+          (true (case (buf-carriers-empty? s)
+            (false (ld-err (r-judged (subj-extern name) (jg-buf-ctor))))
+            (true (case (or (not (buf-unit-name? name)) (seal-unit-ok? s))
+              (false (ld-err (r-judged (subj-extern name) (jg-buf-unit))))
+              (true (load-extern-honest s name tyt)))))))))))
 (def load-extern-seal (-> Sig Str Term LoadR)
   (lam (s name tyt)
     (case (str-eq name "seal")
-      (false (load-extern-honest s name tyt))
+      (false (load-extern-buf s name tyt))
       (true
         (case (conv 0 (eval-term nil tyt) (eval-term nil seal-fixed-ty))
           (false (ld-err (r-judged (subj-extern name) (jg-seal-type))))

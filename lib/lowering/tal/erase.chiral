@@ -140,7 +140,20 @@
   ; is owed on the grounds the be-peek and backend-close comments above state:
   ; it crosses no membrane and issues no syscall.
   (cons (pair "bover" "nb-bover")
-    nil)))))))))))))))))))))))))
+  ; E259: the region-indexed buffer's allocating routines, in buf-lib
+  ; (lowering/tal/bytes.chiral), linked only into an image that calls one; a
+  ; read and a write lower to one slot instruction in lower.chiral, not here.
+  ; The seal's three exits retype the block's result word: nb-id, as
+  ; str->bytes is. A space in the name keeps each out of the surface's reach.
+  (cons (pair "buf-new" "nb-buf-new") (cons (pair "buf-grow" "nb-buf-grow")
+  (cons (pair "buf-snapshot" "nb-buf-snap") (cons (pair "buf-from-arr" "nb-buf-from")
+  (cons (pair "hbuf-new" "nb-hbuf-new") (cons (pair "hbuf-grow" "nb-hbuf-grow")
+  (cons (pair "hbuf-snapshot" "nb-hbuf-snap") (cons (pair "hbuf-from-arr" "nb-hbuf-from")
+  (cons (pair "bbuf-new" "nb-bbuf-new") (cons (pair "bbuf-grow" "nb-bbuf-grow")
+  (cons (pair "bbuf-snapshot" "nb-bbuf-snap")
+  (cons (pair "seal-arr exit" "nb-id") (cons (pair "seal-bytes exit" "nb-id")
+  (cons (pair "seal-harr exit" "nb-id")
+    nil)))))))))))))))))))))))))))))))))))))))
 (def prim2lib (-> Str (Maybe Str)) (lam (op) (str-assoc op prim2lib-table)))
 
 ; erase one i-prim, in native.py's precedence: native binary op, then the
@@ -203,7 +216,9 @@
     ((i-bnew dst len)     (xi-ok (n-bnew dst len)))
     ((i-bget dst ptr idx) (xi-ok (n-bget dst ptr idx)))
     ((i-bput ptr idx val) (xi-ok (n-bput ptr idx val)))
-    ((i-blen dst src)     (xi-ok (n-blen dst src))))))
+    ((i-blen dst src)     (xi-ok (n-blen dst src)))
+    ((i-sget dst w ptr idx ty) (xi-ok (n-sget dst w ptr idx)))
+    ((i-sput w ptr idx val) (xi-ok (n-sput w ptr idx val))))))
 
 ; erase ONE instruction ONTO an already-erased tail. Usually one node, but a
 ; bound effectful crossing (E70) expands to TWO: a call into its E51 wrapper,

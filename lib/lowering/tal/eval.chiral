@@ -9,6 +9,10 @@
 ;
 ; Soundness cross-check (SPEC gate): no ck-ok program ever evaluates to r-err
 ; (progress+preservation, operationally). Sysface (sys/bptr) omitted (pure floor).
+; E259's slot face (sget/sput) is modelled over v-i64 values at indices from 0,
+; little-endian at the slot's width, at 8i or 2i of the cell's bytes; a v-cell
+; value (a boxed slot) and the length word (index -1, bbuf-used) are e-err here,
+; omitted as the sysface is. The seal's three exits answer their one value.
 ; The fuel is morally (refine I64 (>= 0)) (decision #b); plain I64 here, bounded
 ; operationally (<=i fuel 0 -> r-oot) to keep the port refinement-obligation-free.
 ;
@@ -83,7 +87,14 @@
       (_ (none))))
     (_ (none)))))
 (declare eval-prim (-> Str (List Val) Val))
+(declare eval-prim2 (-> Str (List Val) Val))
+(def eval-exit? (-> Str Bool)
+  (lam (op) (or (str-eq op "seal-arr exit") (or (str-eq op "seal-bytes exit") (str-eq op "seal-harr exit")))))
 (def eval-prim (lam (op vals)
+  (case (eval-exit? op)
+    (true (case vals ((cons v r) v) (nil (v-i64 0))))
+    (false (eval-prim2 op vals)))))
+(def eval-prim2 (lam (op vals)
   (case (two-i64 vals)
     (none (v-i64 0))
     ((some pr) (case pr ((pair a b)
@@ -93,6 +104,27 @@
       (false (case (str-eq op "/") (true (v-i64 (/ a b)))
       (false (case (str-eq op "%") (true (v-i64 (% a b)))
       (false (v-i64 0)))))))))))))))))
+
+; ---- E259: a slot, little-endian at its width ----------------------------------
+(def slot-bytes (-> SlotW I64) (lam (w) (case w ((sw64) 8) ((sw16) 2))))
+(declare le-read (-> Bytes I64 I64 I64))
+(def le-read (lam (b off k)
+  (case (<=i k 0)
+    (true 0)
+    (false (bor (bget b off) (shl (le-read b (+ off 1) (- k 1)) 8))))))
+(declare le-write (-> Bytes I64 I64 I64 Bytes))
+(def le-write (lam (b off k v)
+  (case (<=i k 0)
+    (true b)
+    (false (le-write (bput-bytes b off (band v 255)) (+ off 1) (- k 1) (shr v 8))))))
+; the slot's byte offset, when index ix's slot lies inside a cell of len bytes
+(def slot-off (-> SlotW I64 I64 (Maybe I64))
+  (lam (w ix len)
+    (case (<i ix 0)
+      (true (none))
+      (false (case (<i len (* (+ ix 1) (slot-bytes w)))
+        (true (none))
+        (false (some (* ix (slot-bytes w)))))))))
 
 ; ---- the interpreter spine (mutually recursive; fuel decreases at i-call) -----
 (declare tal-eval      (-> I64 Prog Store TFn (List Val) RunR))
@@ -168,7 +200,27 @@
       (none (e-err "blen: not a cell"))
       ((some id) (case (store-get store id)
         (none (e-err "blen: dangling cell"))
-        ((some bytes) (e-ok (reg-set rf dst (v-i64 (blen bytes))) store)))))))))
+        ((some bytes) (e-ok (reg-set rf dst (v-i64 (blen bytes))) store))))))
+    ((i-sget dst w ptr idx ty) (case (cell-id rf ptr)
+      (none (e-err "sget: not a cell"))
+      ((some id) (case (store-get store id)
+        (none (e-err "sget: dangling cell"))
+        ((some bytes) (case (idx-of rf idx)
+          (none (e-err "sget: bad index"))
+          ((some ix) (case (slot-off w ix (blen bytes))
+            (none (e-err "sget: index outside the cell, or the length word"))
+            ((some off) (e-ok (reg-set rf dst (v-i64 (le-read bytes off (slot-bytes w)))) store))))))))))
+    ((i-sput w ptr idx v) (case (cell-id rf ptr)
+      (none (e-err "sput: not a cell"))
+      ((some id) (case (store-get store id)
+        (none (e-err "sput: dangling cell"))
+        ((some bytes) (case (idx-of rf idx)
+          (none (e-err "sput: bad index"))
+          ((some ix) (case (slot-off w ix (blen bytes))
+            (none (e-err "sput: index outside the cell, or the length word"))
+            ((some off) (case (idx-of rf v)
+              (none (e-err "sput: a boxed or unbound value"))
+              ((some n) (e-ok rf (store-set store id (le-write bytes off (slot-bytes w) n)))))))))))))))))
 
 (def eval-term (lam (fuel prog store rf term)
   (case term

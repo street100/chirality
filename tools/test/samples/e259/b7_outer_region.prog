@@ -1,0 +1,7 @@
+; b7_outer_region.prog -- E259 Phase 61, row B7: an inner block at (row) writing the outer block's buffer is refused, jg-row-exceeds
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def compile-main (=> I64 I64) (lam (n) (let (a (seal-arr I64 4 (row) (lam (s1 u1) (let (b1 (buf-new s1 I64 4 0))
+  (let (a2 (seal-arr I64 4 (row) (lam (s2 u2) (case (buf-put s1 I64 4 b1 0 1) ((unit) (buf-new s2 I64 4 0)))))) b1))))) 0)))

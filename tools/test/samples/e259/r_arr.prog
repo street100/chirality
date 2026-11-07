@@ -1,0 +1,17 @@
+; r_arr.prog -- E259 Phase 61, row R-arr: seal-arr over 8 slots written 10i + 1, read back by arr-get, the sum 288 printed
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(import "ports/stdio")
+(def pr (=> I64 Unit) (lam (v) (put (str-cat (i64->str v) "\n"))))
+(declare ra-fill (=> (row (st s)) (0 s Region) (Buf s I64 8) I64 Unit))
+(def ra-fill (lam (s b i)
+  (case (<i i 0) (true unit) (false (case (<i i 8) (false unit)
+    (true (case (buf-put s I64 8 b i (+ (* 10 i) 1)) ((unit) (ra-fill s b (+ i 1))))))))))
+(declare ra-sum (-> (Arr I64 8) I64 I64 I64))
+(def ra-sum (lam (a i acc)
+  (case (<i i 0) (true acc) (false (case (<i i 8) (false acc) (true (ra-sum a (+ i 1) (+ acc (arr-get I64 8 a i)))))))))
+(def compile-main (=> I64 I64) (lam (n)
+  (let (a (seal-arr I64 8 (row) (lam (s u) (let (b (buf-new s I64 8 0)) (case (ra-fill s b 0) ((unit) b))))))
+    (case (pr (ra-sum a 0 0)) ((unit) 0)))))

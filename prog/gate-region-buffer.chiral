@@ -1,0 +1,555 @@
+; gate-region-buffer.chiral -- E259's native judge, suite phase 61
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §3 step 1, §4). A raw
+; entry module (records/author-calls.md:698), its entry `gate-region-buffer-main`,
+; built by tools/test/judge.sh's `judge_build` with the promoted binary and run
+; last by tools/test/region-buffer.sh, which hands it its inputs on stdin as lines:
+;
+;   cc <path>            the compiler under test
+;   tmp <dir>            where every compile's ELF is written
+;   fx <name> <blob>     a root under tools/test/samples/e259/, resolved once
+;                        under lib:prog. The roots import prelude/, ports/,
+;                        memory/buf and memory/seal, which no mutant edits, so
+;                        one blob serves every compiler
+;   probe <label> <blob> prog/e259-region-buffer.prog resolved over lib/
+;                        (`base`) or over mutant <label>'s scratch lib/
+;   clb <label> <blob>   prog/e259-clobbers.prog resolved the same way: the
+;                        listing probe cannot co-load x64's Mach instance
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                        prog/compiler.prog over a scratch lib/ with one edit,
+;                        the file it edited, and the edited copy
+;
+; Each compile is a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <out>` (prog/gate-seal.chiral's form); an ELF that was emitted
+; runs through gj-run, and its exit and stdout are the observation. The probe
+; is compiled once per compiler and run once per root that a probe row reads.
+; Every deadline is here.
+;
+; The rows, each on the meaning of its program (SPEC §4):
+;   B1-B8, B7b  the kernel refuses an index, a length, a grow, a used length,
+;          an operation outside the ambient row and a handle that escapes
+;   L1-L23 each buffer name declared at a lying type, jg-buf-type
+;   C, U, U2  a carrier with a constructor, jg-buf-ctor; a Unit with a field
+;          under buf-put and seal-arr, jg-buf-unit
+;   T1-T9  the refined-table probes of design §7 over the real carriers
+;   R-arr, R-harr, R-bytes  the three freezes, round-tripped
+;   G, SN, K, FO1, FO2  grow, snapshot, a kept handle, two seals per body
+;   W1, W2, W3B, W3H, W3Y  heap delta 0 B at 1,000,000 and 10,000,000 updates
+;   Q      a root naming no buffer operation emits the promoted compiler's ELF
+;   A1-A3, A4  the rmw loop's access instructions per width, read off the
+;          listing; W1's and W2's store loops list identically
+;   CL     the clobber entries of the two slot keys
+;   TC1-TC4  ck-fn accepts every TFn the three freezes lower to, and a
+;          frozen buf-new result at an Arr parameter
+;   M0     the fourteen mutant labels are each handed in once, in order
+;   MB1-MB14 each mutant compiler differs from `cc`, runs every row, its
+;          source differs from the base, its whole red set pinned. A mutant
+;          whose set is empty fails; one whose set misses its pin prints each
+;          red row's observation beneath it (PRB-126).
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def grb-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (grb-get key r)))))))
+
+(def grb-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (grb-all key r)))
+          (false (grb-all key r)))))))
+
+(def grb-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(declare grb-nth (-> I64 (List Str) Str))
+(def grb-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (grb-nth (- i 1) r)))))))
+
+(def grb-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one run --------------------------------------------------
+(def grb-cdl Deadline (dl-ms 300000))
+(def grb-rdl Deadline (dl-ms 60000))
+
+(def grb-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+      (cons cc (cons blob (cons out nil)))))) grb-cdl gr-none)))
+
+; a run's observation: `exit N`, then ` stdout <text>` when it wrote any
+(def grb-ran (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err)
+        (let (o (gj-obs-text out))
+          (case (=i (str-len o) 0)
+            (true (obs-show x))
+            (false (grb-c3 (obs-show x) " stdout " o)))))
+      (_ (gj-run-show r)))))
+
+(def grb-elf (-> Str Str Str Str) (lam (tmp label fx) (grb-c3 tmp "/" (grb-c3 label "." fx))))
+
+; the observation of one root: its run, `refused: <stderr>`, or why neither
+(def grb-observe (=> Str (List Str) Str Str Str Str)
+  (lam (cc ls tmp label fx)
+    (let (out (grb-elf tmp label fx))
+      (let (blob (grb-get (str-cat "fx " fx) ls))
+        (case (=i (str-len blob) 0)
+          (true (str-cat "no fx line for " fx))
+          (false
+            (let (r (grb-compile cc blob out))
+              (case r
+                ((gj-ran x o e)
+                  (case (str-eq (obs-show x) "exit 0")
+                    (true (grb-ran (gj-run out grb-rdl gr-none)))
+                    (false (str-cat "refused: " (gj-obs-text e)))))
+                (_ (str-cat "compile " (gj-run-show r)))))))))))
+
+; the probe ELF under `label`, compiled by `cc` on first use: "" when built
+(def grb-probe-elf (=> Str (List Str) Str Str Str)
+  (lam (cc ls tmp label)
+    (let (pe (grb-c3 tmp "/" (str-cat label ".probe")))
+      (case (<i 0 (blen (grb-read pe)))
+        (true "")
+        (false
+          (let (pb (grb-get (str-cat "probe " label) ls))
+            (case (=i (str-len pb) 0)
+              (true (str-cat "no probe line for " label))
+              (false
+                (let (r (grb-compile cc pb pe))
+                  (case r
+                    ((gj-ran x o e)
+                      (case (str-eq (obs-show x) "exit 0")
+                        (true "")
+                        (false (str-cat "the probe did not build: " (gj-obs-text e)))))
+                    (_ (str-cat "the probe's compile " (gj-run-show r)))))))))))))
+
+; the probe under `label` run over the root `fx`'s blob: its stdout
+(def grb-probe (=> Str (List Str) Str Str Str Str)
+  (lam (cc ls tmp label fx)
+    (let (fb (grb-get (str-cat "fx " fx) ls))
+      (case (=i (str-len fb) 0)
+        (true (str-cat "no fixture line for " fx))
+        (false
+          (let (why (grb-probe-elf cc ls tmp label))
+            (case (=i (str-len why) 0)
+              (false why)
+              (true
+                (let (pe (grb-c3 tmp "/" (str-cat label ".probe")))
+                  (let (p (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" <\"$1\"" (cons pe (cons fb nil))))) grb-rdl gr-none))
+                    (case p
+                      ((gj-ran x2 o2 e2) (gj-obs-text o2))
+                      (_ (str-cat "the probe " (gj-run-show p))))))))))))))
+
+; the clobber probe under `label`, compiled by `cc` and run: its stdout
+(def grb-clb (=> Str (List Str) Str Str Str)
+  (lam (cc ls tmp label)
+    (let (cb (grb-get (str-cat "clb " label) ls))
+      (let (ce (grb-c3 tmp "/" (str-cat label ".clb")))
+        (case (=i (str-len cb) 0)
+          (true (str-cat "no clb line for " label))
+          (false
+            (let (r (grb-compile cc cb ce))
+              (case r
+                ((gj-ran x o e)
+                  (case (str-eq (obs-show x) "exit 0")
+                    (false (str-cat "the clobber probe did not build: " (gj-obs-text e)))
+                    (true (let (p (gj-run ce grb-rdl gr-none))
+                      (case p
+                        ((gj-ran x2 o2 e2) (gj-obs-text o2))
+                        (_ (str-cat "the clobber probe " (gj-run-show p))))))))
+                (_ (str-cat "the clobber probe's compile " (gj-run-show r)))))))))))
+
+; the sha256 of a file, by sha256sum: its 64 hex digits, or why not
+(def grb-sha (=> Str Str)
+  (lam (path)
+    (let (p (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "sha256sum <\"$0\"" (cons path nil)))) grb-rdl gr-none))
+      (case p
+        ((gj-ran x o e) (let (t (gj-obs-text o)) (case (<i (str-len t) 64) (true (str-cat "no digest: " t)) (false (str-sub t 0 64)))))
+        (_ (str-cat "sha256sum " (gj-run-show p)))))))
+
+; ---- the probe's lines -----------------------------------------------------
+(def grb-pfx Str "==E259== ")
+(declare grb-has-line (-> Str (List Str) Bool))
+(def grb-has-line (lam (w ls) (case ls (nil false) ((cons l r) (case (str-eq l w) (true true) (false (grb-has-line w r)))))))
+; every line of `want` is a line of `got`: "" or the first missing one
+(declare grb-all-in (-> (List Str) (List Str) Str))
+(def grb-all-in (lam (ws ls)
+  (case ws
+    (nil "")
+    ((cons w r) (case (or (=i (str-len w) 0) (grb-has-line w ls)) (true (grb-all-in r ls)) (false w))))))
+; the `line <fn> ` lines of a probe's output, the prefix and the name stripped
+(declare grb-fn-lines (-> Str (List Str) (List Str)))
+(def grb-fn-lines (lam (fname ls)
+  (let (k (grb-c3 grb-pfx "line " (str-cat fname " ")))
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r) (case (str-starts-with k l)
+        (true (cons (str-sub l (str-len k) (str-len l)) (grb-fn-lines fname r)))
+        (false (grb-fn-lines fname r))))))))
+(declare grb-same (-> (List Str) (List Str) Bool))
+(def grb-same (lam (as bs)
+  (case as
+    (nil (case bs (nil true) (_ false)))
+    ((cons a ar) (case bs (nil false) ((cons b br) (and (str-eq a b) (grb-same ar br))))))))
+; the tc lines: their count, and the first that is not `ok`
+(declare grb-tc (-> (List Str) I64 Str (Pair I64 Str)))
+(def grb-tc (lam (ls n bad)
+  (let (k (str-cat grb-pfx "tc "))
+    (case ls
+      (nil (pair n bad))
+      ((cons l r) (case (str-starts-with k l)
+        (false (grb-tc r n bad))
+        (true (case (and (=i (str-len bad) 0) (not (str-eq (str-sub l (- (str-len l) 3) (str-len l)) " ok")))
+          (true (grb-tc r (+ n 1) l))
+          (false (grb-tc r (+ n 1) bad))))))))))
+
+; ---- the rows --------------------------------------------------------------
+; kind 0: the observation is `want`; 1: a refusal holding `want`; 2: the
+; probe's lines over `fx` hold every line of `want`; 3: the probe's tc lines
+; over `fx` are all ok, and compile-main's is among them; 4: `fx` observes `want` and its ELF
+; is byte-identical to `fx2`'s; 5: the probe lists function `want` alike over
+; `fx` and `fx2`, and not empty; 6: the observation starts with `want`; 7:
+; `fx`'s ELF has sha256 `want`; 8: the clobber probe's stdout is `want`
+(data GrbChk () (grb-chk (id Str) (fx Str) (kind I64) (want Str) (fx2 Str) (title Str)))
+
+(def grb-cannot Str "cannot prove refinement")
+(def grb-tymis Str "load: type mismatch")
+(def grb-lie (-> Str Str) (lam (n) (str-cat "a buffer operation must be declared at its fixed type: " n)))
+(def grb-heap0 Str "exit 0 stdout bytes=0 bytes=0 sink=")
+(def grb-seal-off Str "compile-main: extern does not lower: lambda stays upper")
+
+(def grb-k (-> Str Str I64 Str Str GrbChk) (lam (i f k w t) (grb-chk i f k w "" t)))
+(def grb-l (-> I64 Str GrbChk)
+  (lam (i n)
+    (grb-k (str-cat "L" (i64->str i))
+           (str-cat (str-cat (case (<i i 10) (true "l0") (false "l")) (i64->str i)) (str-cat "_" (str-replace n "-" "_")))
+           1 (grb-lie n) (grb-c3 n " declared at a lying type with no import of memory/buf is refused at load, jg-buf-type" ""))))
+
+(def grb-g64 Str "exit 0 stdout 0 3 6 9 12 15 18 21 24 27 30 33 36 39 42 45 48 51 54 57 60 63 66 69 72 75 78 81 84 87 90 93 96 99 102 105 108 111 114 117 120 123 126 129 132 135 138 141 144 147 150 153 156 159 162 165 168 171 174 177 180 183 186 189 \n")
+
+(def grb-refused (List GrbChk)
+  (cons (grb-k "B1" "b1_buf_index" 1 grb-cannot "index 4 on a 4-slot Buf's get is refused")
+  (cons (grb-k "B2" "b2_hbuf_index" 1 grb-cannot "index 4 on a 4-slot Hbuf's get is refused")
+  (cons (grb-k "B3" "b3_bbuf_index" 1 grb-cannot "index 4 on a 4-slot Bbuf's get is refused")
+  (cons (grb-k "B4a" "b4_negative" 1 grb-cannot "buf-new at length -1 is refused (R4)")
+  (cons (grb-k "B4b" "b4_upper_only" 1 grb-cannot "buf-new at a variable length with only the upper guard is refused")
+  (cons (grb-k "B5" "b5_grow_below" 1 grb-cannot "buf-grow from 4096 to a k guarded only (<i k 0) false is refused (R6)")
+  (cons (grb-k "B6" "b6_used_over" 1 grb-cannot "bbuf-used at n + 1 is refused (U1)")
+  (cons (grb-k "B7" "b7_outer_region" 1 "effectful application outside the ambient row" "an inner block at (row) writing the outer block's buffer is refused, jg-row-exceeds")
+  (cons (grb-k "B7b" "b7b_def_at_empty" 1 "effectful application at a pure seat (use => not ->)" "a => def at (row) calling buf-put inside a seal-arr block is refused at its own body")
+  (cons (grb-k "B8" "b8_handle_escapes" 1 "unknown name s" "the handle returned through seal at A := (Buf s I64 4) is refused (S2)")
+  (cons (grb-k "C" "c_forged_ctor" 1 "a buffer operation's carriers must have no constructor: buf-get" "buf-get over a Buf with a constructor is refused at load, jg-buf-ctor")
+  (cons (grb-k "U" "u_unit_field" 1 "a buffer operation's Unit must be one constructor unit with no field: buf-put" "buf-put over a Unit with a field is refused at load, jg-buf-unit")
+  (cons (grb-k "U2" "u2_unit_field_seal" 1 "a buffer operation's Unit must be one constructor unit with no field: seal-arr" "seal-arr over a Unit with a field is refused at load, jg-buf-unit")
+  (cons (grb-k "T3a" "t3a_unguarded" 1 grb-cannot "an unguarded I64 written into a table under 4 is refused")
+  (cons (grb-k "T3b" "t3b_literal4" 1 grb-cannot "the literal 4 written into a table under 4 is refused")
+  (cons (grb-k "T5a" "t5a_wider_param" 1 grb-tymis "a table under 5 at a parameter under 10 is refused: the element is invariant")
+  (cons (grb-k "T5b" "t5b_plain_param" 1 grb-tymis "a table under 5 at a plain I64 table parameter is refused")
+  (cons (grb-k "T5c" "t5c_plain_table" 1 grb-tymis "a plain I64 table at a parameter under 5 is refused")
+  (cons (grb-k "T6b" "t6b_wide_elem" 1 grb-cannot "an element under 5 fed to an index under 4 is refused")
+  (cons (grb-k "T7a" "t7a_fill_unguarded" 1 grb-cannot "buf-new's literal fill 0 at a variable bound is refused")
+  (cons (grb-k "T7b" "t7b_fill_guarded" 1 grb-cannot "the same under a (<i 0 k) guard is refused")
+  (cons (grb-k "T8" "t8_sum_bound" 1 "load: refinement operand must be a constant or a bare variable" "a bound (< (+ k 1)) is refused")
+        (the (List GrbChk) nil))))))))))))))))))))))))
+
+(def grb-lies (List GrbChk)
+  (cons (grb-l 1 "buf-new") (cons (grb-l 2 "buf-put") (cons (grb-l 3 "buf-get") (cons (grb-l 4 "buf-grow")
+  (cons (grb-l 5 "buf-snapshot") (cons (grb-l 6 "buf-from-arr") (cons (grb-l 7 "arr-get")
+  (cons (grb-l 8 "hbuf-new") (cons (grb-l 9 "hbuf-put") (cons (grb-l 10 "hbuf-get") (cons (grb-l 11 "hbuf-grow")
+  (cons (grb-l 12 "hbuf-snapshot") (cons (grb-l 13 "hbuf-from-arr") (cons (grb-l 14 "harr-get")
+  (cons (grb-l 15 "bbuf-new") (cons (grb-l 16 "bbuf-put") (cons (grb-l 17 "bbuf-get") (cons (grb-l 18 "bbuf-grow")
+  (cons (grb-l 19 "bbuf-snapshot") (cons (grb-l 20 "bbuf-used")
+  (cons (grb-l 21 "seal-arr") (cons (grb-l 22 "seal-bytes") (cons (grb-l 23 "seal-harr")
+        (the (List GrbChk) nil)))))))))))))))))))))))))
+
+(def grb-runs (List GrbChk)
+  (cons (grb-k "R-arr" "r_arr" 0 "exit 0 stdout 288\n" "seal-arr over 8 slots written 10i + 1 and read by arr-get sums to 288")
+  (cons (grb-k "R-harr" "r_harr" 0 "exit 0 stdout 40000\n65535\n-1\n" "seal-harr holds 40000 and 65535, and sx16 reads the second as -1")
+  (cons (grb-k "R-bytes" "r_bytes" 0 "exit 0 stdout 5\n104\n101\n108\n108\n111\n" "seal-bytes after bbuf-used at 5: blen 5, then the five bytes")
+  (cons (grb-k "G" "g_grow" 0 grb-g64 "buf-grow from 4 to 64 keeps the 4 written slots; the 64 values in order")
+  (cons (grb-k "SN" "sn_snapshot" 0 "exit 0 stdout 6 5 \n" "a snapshot keeps 5 after the live buffer's slot is written 6")
+  (cons (grb-k "K" "k_kept_handle" 0 "exit 0 stdout 0 1 4 9 16 25 \n" "a block that keeps its handle and returns it: the caller finds the values the loop wrote")
+  (cons (grb-k "FO1" "fo1_twice" 0 "exit 0 stdout 0 11 \n0 22 \n" "one seal in a function called twice: each array answers its own value")
+  (cons (grb-k "FO2" "fo2_two_seals" 0 "exit 0 stdout 0 11 \n0 22 \n" "two seals of equal constant length and fill in one body: each array answers its own value")
+  (cons (grb-k "T1" "t1_table_index" 0 "exit 7" "an element of a table under 4 fed straight to an index under 4 checks and runs")
+  (cons (grb-k "T2" "t2_carried" 0 "exit 5" "the element's bound carried through a let, a generic wrapper, a frozen Arr in a -> def, and erased n and m")
+  (cons (grb-k "T4" "t4_guarded_write" 0 "exit 3" "a value written under (<i v 0) and (<i v k) guards, k at w")
+  (cons (grb-k "T6a" "t6a_narrow_elem" 0 "exit 6" "an element under 3 fed to an index under 4 checks and runs")
+  (cons (grb-chk "T9" "t9_refined" 4 "exit 7" "t9_plain" "the refined table and the same program at I64 run to 7 and emit byte-identical ELFs")
+  (cons (grb-k "W1" "w1_store16" 6 grb-heap0 "a store loop over 16 slots allocates 0 B at 1,000,000 and at 10,000,000 updates")
+  (cons (grb-k "W2" "w2_store1m" 6 grb-heap0 "a store loop over 1,048,576 slots allocates 0 B at 1,000,000 and at 10,000,000 updates")
+  (cons (grb-k "W3B" "w3_buf_rmw" 6 grb-heap0 "rmw on a Buf allocates 0 B per update at 1,000,000 and 10,000,000")
+  (cons (grb-k "W3H" "w3_hbuf_rmw" 6 grb-heap0 "rmw on an Hbuf allocates 0 B per update at 1,000,000 and 10,000,000")
+  (cons (grb-k "W3Y" "w3_bbuf_rmw" 6 grb-heap0 "rmw on a Bbuf allocates 0 B per update at 1,000,000 and 10,000,000")
+  (cons (grb-k "Q" "q_no_buffer" 7 "@Q@" "a root naming no buffer operation emits the ELF the promoted compiler emits")
+        (the (List GrbChk) nil)))))))))))))))))))))
+
+(def grb-probes (List GrbChk)
+  (cons (grb-k "A1" "w3_buf_rmw" 2 "@A1@" "Buf's rmw loop reads one word slot and writes one, one access instruction each")
+  (cons (grb-k "A2" "w3_hbuf_rmw" 2 "@A2@" "Hbuf's rmw loop reads one 16-bit slot and writes one, one access instruction each")
+  (cons (grb-k "A3" "w3_bbuf_rmw" 2 "@A3@" "Bbuf's rmw loop reads one byte and writes one, one access instruction each")
+  (cons (grb-chk "A4" "w1_store16" 5 "w-go" "w2_store1m" "W1's store loop at 16 slots lists as it does at 1,048,576")
+  (cons (grb-k "CL" "q_no_buffer" 8 "==E259== clb sgt 3\n==E259== clb spt 2,3\n" "x64-clobbers: spt writes argument registers 2 and 3, sgt 3 alone")
+  (cons (grb-k "TC1" "r_arr" 3 "" "ck-fn accepts every TFn of R-arr: the exit retypes Buf to Arr")
+  (cons (grb-k "TC2" "r_harr" 3 "" "ck-fn accepts every TFn of R-harr")
+  (cons (grb-k "TC3" "r_bytes" 3 "" "ck-fn accepts every TFn of R-bytes: the byte face admits a Bbuf handle")
+  (cons (grb-k "TC4" "tc_direct" 3 "" "ck-fn accepts compile-main where a block's buf-new result, frozen, meets an (Arr I64 2) parameter")
+        (the (List GrbChk) nil)))))))))))
+
+(declare grb-cat (-> (List GrbChk) (List GrbChk) (List GrbChk)))
+(def grb-cat (lam (xs ys) (case xs (nil ys) ((cons h t) (cons h (grb-cat t ys))))))
+(def grb-chks (List GrbChk) (grb-cat grb-refused (grb-cat grb-lies (grb-cat grb-runs grb-probes))))
+
+; the pinned wants a row reads by name
+(def grb-want (-> Str Str)
+  (lam (w)
+    (cond ((str-eq w "@Q@") "bf3b5591fe9f2fac9d612ed48c2ff532ba5a35bc88d179b2edb7f90c3b8fe1ff")
+          ((str-eq w "@A1@") "==E259== acc go sget64=1 sget16=0 sput64=1 sput16=0 bget=0 bput=0")
+          ((str-eq w "@A2@") "==E259== acc go sget64=0 sget16=1 sput64=0 sput16=1 bget=0 bput=0")
+          ((str-eq w "@A3@") "==E259== acc go sget64=0 sget16=0 sput64=0 sput16=0 bget=1 bput=1")
+          (else w))))
+
+; one row's observation under `cc` and `label`
+(def grb-row-obs (=> Str (List Str) Str Str GrbChk Str)
+  (lam (cc ls tmp label k)
+    (case k ((grb-chk i f n w f2 t)
+      (cond ((or (=i n 2) (or (=i n 3) (=i n 5))) (grb-probe cc ls tmp label f))
+            ((=i n 8) (grb-clb cc ls tmp label))
+            ((=i n 7) (let (o (grb-observe cc ls tmp label f))
+                        (case (str-starts-with "exit 0" o)
+                          (true (grb-sha (grb-elf tmp label f)))
+                          (false o))))
+            (else (grb-observe cc ls tmp label f)))))))
+
+; a second observation, for the rows that compare two roots
+(def grb-row-obs2 (=> Str (List Str) Str Str GrbChk Str)
+  (lam (cc ls tmp label k)
+    (case k ((grb-chk i f n w f2 t)
+      (cond ((=i n 4) (let (o (grb-observe cc ls tmp label f2))
+                        (case (str-eq o (grb-want w))
+                          (false (str-cat "second root: " o))
+                          (true (case (str-eq (bytes->str (grb-read (grb-elf tmp label f))) (bytes->str (grb-read (grb-elf tmp label f2))))
+                            (true "same")
+                            (false "the two ELFs differ"))))))
+            ((=i n 5) (grb-probe cc ls tmp label f2))
+            (else ""))))))
+
+; why a row is red under its observations, "" when it passed
+(def grb-why (-> GrbChk Str Str Str)
+  (lam (k o o2)
+    (case k ((grb-chk i f n w f2 t)
+      (let (ww (grb-want w))
+        (cond
+          ((=i n 1) (case (str-starts-with "refused: " o)
+                      (false (str-cat "not refused, " o))
+                      (true (case (str-contains o ww) (true "") (false (grb-c3 "no \"" ww (grb-c3 "\" in \"" o "\"")))))))
+          ((=i n 2) (let (miss (grb-all-in (str-split "\n" ww) (str-split "\n" o)))
+                      (case (=i (str-len miss) 0) (true "") (false (grb-c3 "no line \"" miss (grb-c3 "\" in \"" o "\""))))))
+          ((=i n 3) (case (grb-tc (str-split "\n" o) 0 "") ((pair c bad)
+                      (case (grb-has-line (str-cat grb-pfx "tc compile-main ok") (str-split "\n" o))
+                        (false (str-cat "no line \"tc compile-main ok\": " (case (=i (str-len bad) 0) (true o) (false bad))))
+                        (true (case (=i (str-len bad) 0) (true "") (false bad)))))))
+          ((=i n 4) (case (str-eq o ww)
+                      (false (grb-c3 "got \"" o (grb-c3 "\", want \"" ww "\"")))
+                      (true (case (str-eq o2 "same") (true "") (false o2)))))
+          ((=i n 5) (let (a (grb-fn-lines ww (str-split "\n" o)))
+                      (let (b (grb-fn-lines ww (str-split "\n" o2)))
+                        (case a
+                          (nil (str-cat "no listing of " ww))
+                          (_ (case (grb-same a b) (true "") (false (grb-c3 "the listings of " ww " differ"))))))))
+          ((=i n 6) (case (str-starts-with ww o) (true "") (false (grb-c3 "got \"" o (grb-c3 "\", want a start \"" ww "\"")))))
+          (else (case (str-eq o ww) (true "") (false (grb-c3 "got \"" o (grb-c3 "\", want \"" ww "\"")))))))))))
+
+; every row observed once under one compiler: (id, (obs, obs2))
+(declare grb-obs-all (=> Str (List Str) Str Str (List GrbChk) (List (Pair Str (Pair Str Str)))))
+(def grb-obs-all
+  (lam (cc ls tmp label ks)
+    (case ks
+      (nil (the (List (Pair Str (Pair Str Str))) nil))
+      ((cons k r) (case k ((grb-chk i f n w f2 t)
+        (let (o (grb-row-obs cc ls tmp label k))
+          (let (o2 (grb-row-obs2 cc ls tmp label k))
+            (cons (pair i (pair o o2)) (grb-obs-all cc ls tmp label r))))))))))
+
+(declare grb-lookup (-> (List (Pair Str (Pair Str Str))) Str (Pair Str Str)))
+(def grb-lookup
+  (lam (os n)
+    (case os
+      (nil (pair (str-cat "not observed: " n) ""))
+      ((cons p r) (case p ((pair k v) (case (str-eq k n) (true v) (false (grb-lookup r n)))))))))
+
+(def grb-why-of (-> GrbChk (List (Pair Str (Pair Str Str))) Str)
+  (lam (k os) (case k ((grb-chk i f n w f2 t) (case (grb-lookup os i) ((pair o o2) (grb-why k o o2)))))))
+
+(def grb-clip (-> Str Str)
+  (lam (o) (case (<i 300 (str-len o)) (true (str-cat (str-sub o 0 300) "...")) (false o))))
+
+(def grb-red (-> Str Str (Pair Str Str))
+  (lam (id why)
+    (case (=i (str-len why) 0)
+      (true (pair "" ""))
+      (false (pair (str-cat id " ") (grb-c3 "          " id (grb-c3 ": " (grb-clip why) "\n")))))))
+
+(def grb-pcat (-> (Pair Str Str) (Pair Str Str) (Pair Str Str))
+  (lam (a b) (case a ((pair i d) (case b ((pair j e) (pair (str-cat i j) (str-cat d e))))))))
+
+(declare grb-reds (-> (List GrbChk) (List (Pair Str (Pair Str Str))) (Pair Str Str)))
+(def grb-reds
+  (lam (ks os)
+    (case ks
+      (nil (pair "" ""))
+      ((cons k r) (case k ((grb-chk i f n w f2 t)
+        (grb-pcat (grb-red i (grb-why-of k os)) (grb-reds r os))))))))
+
+(declare grb-print (=> GjCount (List GrbChk) (List (Pair Str (Pair Str Str))) GjCount))
+(def grb-print
+  (lam (c ks os)
+    (case ks
+      (nil c)
+      ((cons k r) (case k ((grb-chk i f n w f2 t)
+        (let (lab (grb-c3 i " " t))
+          (let (why (grb-why-of k os))
+            (let (c2 (case (=i (str-len why) 0) (true (gj-ok c lab)) (false (gj-fail c lab why))))
+              (grb-print c2 r os))))))))))
+
+; ---- the mutants -------------------------------------------------------------
+; each pinned on its whole red set, measured 2026-11-07 on the candidate of
+; E259 step 1. SPEC §4's "predicted red set" column is the prediction. MB1 to
+; MB4, MB6 to MB8 and MB10 to MB12 equal it; each difference has its cause:
+;   MB5  adds T1, T2 and T6a: each reads a word slot above index 0, which the
+;        scale moves; a read at index 0 does not move, so FO1 and FO2 write
+;        slot 1. T9's "checksum" is its exit, 7.
+;   MB9  "every seal-arr row" is every root that calls seal-arr: R-arr, G, SN,
+;        K, FO1, FO2, T1, T2, T4, T6a, T9, W1, W2, W3B, and TC1 and TC4, whose
+;        compile-main no longer lowers, so the probe has no line for it.
+;   MB13 TC4 alone. In TC1 to TC3 the block's result reaches its use through
+;        an outlined block (lower.chiral `outline`) whose result is tt-word,
+;        which meets every seat; TC4's block is buf-new itself, so a Buf
+;        register meets the (Arr I64 2) parameter. Every run row stays green.
+;   MB14 TC1 to TC4: every program importing memory/buf lowers
+;        bbuf-fill-from, which writes a Bbuf through i-bput.
+(def grb-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MB1") "L1 L2 L3 L4 L5 L6 L7 L8 L9 L10 L11 L12 L13 L14 L15 L16 L17 L18 L19 L20 L21 L22 L23 ")
+          ((str-eq label "MB2") "C ")
+          ((str-eq label "MB3") "U U2 ")
+          ((str-eq label "MB4") "R-harr ")
+          ((str-eq label "MB5") "R-arr G SN K FO1 FO2 T1 T2 T6a T9 ")
+          ((str-eq label "MB6") "SN ")
+          ((str-eq label "MB7") "G ")
+          ((str-eq label "MB8") "R-bytes ")
+          ((str-eq label "MB9") "R-arr G SN K FO1 FO2 T1 T2 T4 T6a T9 W1 W2 W3B TC1 TC4 ")
+          ((str-eq label "MB10") "FO2 ")
+          ((str-eq label "MB11") "CL ")
+          ((str-eq label "MB12") "Q ")
+          ((str-eq label "MB13") "TC4 ")
+          ((str-eq label "MB14") "TC1 TC2 TC3 TC4 ")
+          (else "?"))))
+
+(def grb-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MB1") "the type comparison: load-extern-buf's conv test answers true")
+          ((str-eq label "MB2") "the emptiness read: the carriers' test answers true")
+          ((str-eq label "MB3") "the Unit read: the jg-buf-unit test answers true")
+          ((str-eq label "MB4") "the half store: x-spt's sw16 arm stores a byte")
+          ((str-eq label "MB5") "the word scale: the word load's SIB byte at scale 4")
+          ((str-eq label "MB6") "the snapshot: nb-buf-snap hands its argument on")
+          ((str-eq label "MB7") "the grow copy: nb-buf-grow copies no slot")
+          ((str-eq label "MB8") "the length store: bbuf-used lowers to its Unit alone")
+          ((str-eq label "MB9") "the seal arm: sle-redex's seal-arr test answers false")
+          ((str-eq label "MB10") "float-out: fold drops a second buf-new of equal constant operands onto the first")
+          ((str-eq label "MB11") "the clobber entry: spt out of clb-rdx-rcx")
+          ((str-eq label "MB12") "the conditional link: buf-lib appended to every image")
+          ((str-eq label "MB13") "the exit: seal-arr's arm places the block with no exit")
+          ((str-eq label "MB14") "the byte handle: the Bbuf admission at i-bget and i-bput answers false")
+          (else "an unknown mutant"))))
+
+; MB14 edits lowering/tal/check.chiral, which is outside the compiler closure
+; (PRB-70): its compiler is byte-identical to `cc`, and the probe resolved over
+; its lib/ carries the edit. For it the probe's blob must differ from base's;
+; for every other mutant the compiler must differ from `cc`.
+(def grb-same-tool (=> Str Bytes Str (List Str) Bool)
+  (lam (label mcc cc ls)
+    (case (str-eq label "MB14")
+      (true (str-eq (bytes->str (grb-read (grb-get (str-cat "probe " label) ls))) (bytes->str (grb-read (grb-get "probe base" ls)))))
+      (false (str-eq (bytes->str mcc) (bytes->str (grb-read cc)))))))
+
+(def grb-mut-row (=> GjCount Str (List Str) Str Str GjCount)
+  (lam (c cc ls tmp line)
+    (let (w (str-split " " line))
+      (let (label (grb-nth 0 w))
+        (let (lab (grb-c3 label " " (grb-what label)))
+          (let (base (grb-read (grb-nth 2 w)))
+            (let (mut (grb-read (grb-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (let (mcc (grb-read (grb-nth 1 w)))
+                    (case (or (=i (blen mcc) 0) (grb-same-tool label mcc cc ls))
+                      (true (gj-fail c lab "no mutant compiler was built, or it equals the compiler under test; it measures nothing"))
+                      (false
+                        (case (grb-reds grb-chks (grb-obs-all (grb-nth 1 w) ls tmp label grb-chks)) ((pair reds why)
+                          (case (=i (str-len reds) 0)
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (grb-pinned label))
+                                (true (gj-ok c (grb-c3 lab ": RUN, killed, red set [" (str-cat reds "]"))))
+                                (false (let (c2 (gj-fail c lab (grb-c3 "red set [" reds (grb-c3 "], pinned [" (grb-pinned label) "]"))))
+                                         (do (put why) c2))))))))))))))))))))
+
+(declare grb-muts (=> GjCount Str (List Str) Str (List Str) GjCount))
+(def grb-muts
+  (lam (c cc ls tmp ms)
+    (case ms
+      (nil c)
+      ((cons m r) (grb-muts (grb-mut-row c cc ls tmp m) cc ls tmp r)))))
+
+(def grb-mut-names Str "MB1 MB2 MB3 MB4 MB5 MB6 MB7 MB8 MB9 MB10 MB11 MB12 MB13 MB14 ")
+
+(declare grb-labels (-> (List Str) Str))
+(def grb-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (grb-c3 (grb-nth 0 (str-split " " m)) " " (grb-labels r))))))
+
+; ---- entry -----------------------------------------------------------------
+
+(def gate-region-buffer-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (grb-get "cc" ls))
+        (let (tmp (grb-get "tmp" ls))
+          (case (or (=i (str-len cc) 0) (=i (str-len tmp) 0))
+            (true (gj-tally "region-buffer" (gj-fail gj-zero "inputs" "no cc or no tmp line was handed in")))
+            (false
+              (let (os (grb-obs-all cc ls tmp "base" grb-chks))
+                (let (c1 (grb-print gj-zero grb-chks os))
+                  (let (ms (grb-all "mut" ls))
+                    (let (c2 (let (got (grb-labels ms)) (let (lab "M0 the fourteen mutants are each handed in once, in order")
+                               (case (str-eq got grb-mut-names)
+                                 (true (gj-ok c1 lab))
+                                 (false (gj-fail c1 lab (grb-c3 "got [" got (grb-c3 "], want [" grb-mut-names "]"))))))))
+                      (gj-tally "region-buffer" (grb-muts c2 cc ls tmp ms)))))))))))))

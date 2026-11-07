@@ -1,0 +1,8 @@
+; b3_bbuf_index.prog -- E259 Phase 61, row B3: index 4 on a 4-slot Bbuf's get is refused
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(import "memory/seal")
+(def f (-> I64 I64) (lam (n) (seal I64 (row) (lam (s u) (let (b (bbuf-new s 4 0)) (bbuf-get s 4 b 4))))))
+(def compile-main (=> I64 I64) (lam (n) (f 0)))

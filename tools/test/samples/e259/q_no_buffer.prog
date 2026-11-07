@@ -1,0 +1,6 @@
+; q_no_buffer.prog -- E259 Phase 61, row Q: a root that names no buffer operation; its ELF is the one the promoted compiler emits
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "ports/stdio")
+(def compile-main (=> I64 I64) (lam (n) (case (put (str-cat (i64->str (* 6 7)) "\n")) ((unit) 0))))

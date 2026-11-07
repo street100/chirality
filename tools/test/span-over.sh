@@ -586,7 +586,7 @@ echo
 echo "=== E200 M3: the prim2lib row dropped ==="
 if mutlib M3 lib/lowering/tal/erase.chiral \
      '/(cons (pair "bover" "nb-bover")/d' \
-     's/^    nil)))))))))))))))))))))))))$/    nil))))))))))))))))))))))))/' \
+     's/^    nil)))))))))))))))))))))))))))))))))))))))$/    nil))))))))))))))))))))))))))))))))))))))/' \
    && gen "$MUTLIB" "$TMP/m3.cc"; then
   if build "$TMP/m3.cc" "$MUTLIB" "$REPO/prog" "$PROBE" "$TMP/m3.elf" "$TMP/m3.err"; then
     bad "M3: the probe still compiled with the bover rewrite row deleted"

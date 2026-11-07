@@ -112,6 +112,7 @@
   (jg-extern-pure-crossing)
   (jg-top-misses-region)  (jg-row-exceeds)       (jg-kind-not-erased (kind Str))
   (jg-seal-type)          (jg-seal-unit)
+  (jg-buf-type)           (jg-buf-ctor)          (jg-buf-unit)
   (jg-not-positive)       (jg-linear-field-decl) (jg-field-nontype))
 
 ; ---- a DECLARATION, as the loader knows one ---------------------------------
@@ -476,6 +477,9 @@
         ((jg-extern-pure-crossing) (str-cat "extern declared pure routes to a crossing (use => not ->): " n))
         ((jg-seal-type)         (str-cat "seal must be declared at its fixed type, (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit A)) A): " n))
         ((jg-seal-unit)         (str-cat "seal's Unit must be one constructor unit with no field: " n))
+        ((jg-buf-type)          (str-cat "a buffer operation must be declared at its fixed type: " n))
+        ((jg-buf-ctor)          (str-cat "a buffer operation's carriers must have no constructor: " n))
+        ((jg-buf-unit)          (str-cat "a buffer operation's Unit must be one constructor unit with no field: " n))
         ((jg-field-nontype)     "field type is not a type")))))
 
 ; WHICH noun the two counts are counting, read off the subject instead of off a

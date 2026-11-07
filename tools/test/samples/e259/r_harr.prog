@@ -1,0 +1,11 @@
+; r_harr.prog -- E259 Phase 61, row R-harr: seal-harr writing 40000 and 65535, read by harr-get, then through sx16
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(import "ports/stdio")
+(def pr (=> I64 Unit) (lam (v) (put (str-cat (i64->str v) "\n"))))
+(def compile-main (=> I64 I64) (lam (n)
+  (let (a (seal-harr 2 (row) (lam (s u) (let (b (hbuf-new s 2 0))
+             (case (hbuf-put s 2 b 0 40000) ((unit) (case (hbuf-put s 2 b 1 65535) ((unit) b))))))))
+    (case (pr (harr-get 2 a 0)) ((unit) (case (pr (harr-get 2 a 1)) ((unit) (case (pr (sx16 (harr-get 2 a 1))) ((unit) 0)))))))))

@@ -14,7 +14,8 @@
 ;   reify-fn  (lib/tal-reify.chiral, imports tal-ir)  : NFn     -> ir.TFn
 ; joined by THIS neutral form. NFn/NInstr/NCode use only prelude types and
 ; `n-`-prefixed constructors, so it collides with neither side and can be
-; imported alongside either. All the real erasure work (drop the TalTy
+; imported alongside either. E259 adds lowering/mach/slot-width beside prelude,
+; one sum both sides import. All the real erasure work (drop the TalTy
 ; annotations, flatten Block/Term into the seq-structured code, resolve a
 ; constructor NAME to its declaration-order tag, decide immediate-vs-boxed
 ; representation, classify prim ops) happens in tal-erase, producing NFn; reify
@@ -22,6 +23,7 @@
 ; subset of tal-ir a lowered pure function can reach -- no ti-sys / ti-bptr
 ; (hand-authored sys tal only), and n-lit only for a Str/Bytes const.
 (import "prelude/prelude")
+(import "lowering/mach/slot-width")   ; E259: SlotW for n-sget / n-sput
 
 (data NInstr ()
   (n-const (dst I64) (val I64))                    ; -> ti-const
@@ -33,7 +35,9 @@
   (n-bnew  (dst I64) (len I64))                    ; -> ti-bnew
   (n-bget  (dst I64) (ptr I64) (idx I64))          ; -> ti-bget
   (n-bput  (ptr I64) (idx I64) (val I64))          ; -> ti-bput
-  (n-blen  (dst I64) (src I64)))                   ; -> ti-blen
+  (n-blen  (dst I64) (src I64))                    ; -> ti-blen
+  (n-sget  (dst I64) (w SlotW) (ptr I64) (idx I64))   ; -> ti-sget (E259)
+  (n-sput  (w SlotW) (ptr I64) (idx I64) (val I64)))  ; -> ti-sput (E259)
 
 ; seq-structured code: the flattened Block/Term of the typed SSA. A branch is
 ; ((tag, binds), code) exactly as tal-ir carries it, so reify is a pure rename.

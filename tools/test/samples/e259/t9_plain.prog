@@ -1,0 +1,8 @@
+; t9_plain.prog -- E259 Phase 61, row T9: the T9 program with elements at I64; the two ELFs byte-identical, exit 7
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def compile-main (=> I64 I64) (lam (n)
+  (let (a (seal-arr I64 4 (row) (lam (s u) (let (t (buf-new s I64 4 1)) (case (buf-put s I64 4 t 3 7) ((unit) t))))))
+    (arr-get I64 4 a 3))))

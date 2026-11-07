@@ -1,0 +1,17 @@
+; k_kept_handle.prog -- E259 Phase 61, row K: a block binds its handle, writes through it in a loop and returns the same binder; the caller reads arr-get
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(import "ports/stdio")
+(declare arr-out (=> (w n I64) (Arr I64 n) I64 Unit))
+(def arr-out (lam (n a i)
+  (case (<i i 0) (true unit) (false (case (<i i n) (false (put "\n"))
+    (true (case (put (str-cat (i64->str (arr-get I64 n a i)) " ")) ((unit) (arr-out n a (+ i 1))))))))))
+(declare k-fill (=> (row (st s)) (0 s Region) (Buf s I64 6) I64 Unit))
+(def k-fill (lam (s b i)
+  (case (<i i 0) (true unit) (false (case (<i i 6) (false unit)
+    (true (case (buf-put s I64 6 b i (* i i)) ((unit) (k-fill s b (+ i 1))))))))))
+(def compile-main (=> I64 I64) (lam (n)
+  (let (a (seal-arr I64 6 (row) (lam (s u) (let (b (buf-new s I64 6 0)) (case (k-fill s b 0) ((unit) b))))))
+    (case (arr-out 6 a 0) ((unit) 0)))))

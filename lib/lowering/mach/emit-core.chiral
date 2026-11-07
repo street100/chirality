@@ -57,6 +57,8 @@
       ((ti-blen dst src) (cenv-del c dst))
       ((ti-sys dst nr args) (cenv-del c dst))
       ((ti-bptr dst src) (cenv-del c dst))
+      ((ti-sget dst w ptr idx) (cenv-del c dst))
+      ((ti-sput w ptr idx val) c)
       ((ti-call dst fname args) (cenv-del c dst)))))
 
 (def cenv-del-all (-> (List (Pair I64 I64)) (List I64) (List (Pair I64 I64)))
@@ -122,6 +124,8 @@
       ((ti-blen dst sr) (res-kill-vreg res dst))
       ((ti-sys dst nr as) (res-kill-vreg res dst))
       ((ti-bptr dst sr) (res-kill-vreg res dst))
+      ((ti-sget dst w pp ii) (res-kill-vreg res dst))
+      ((ti-sput w pp ii vv) res)
       ((ti-call dst f as) (res-kill-vreg res dst)))))
 
 (def res-init-go (-> I64 I64 (List (Pair I64 I64)))
@@ -166,6 +170,8 @@
       ((ti-blen dst src) (emit-i ((mach-bln m) dst src) "bln"))
       ((ti-sys dst nr args) (emit-i ((mach-sys m) dst nr args) "sys"))
       ((ti-bptr dst src) (emit-i ((mach-bpr m) dst src) "bpr"))
+      ((ti-sget dst w ptr idx) (emit-i ((mach-sgt m) w dst ptr idx) "sgt"))
+      ((ti-sput w ptr idx val) (emit-i ((mach-spt m) w ptr idx val) "spt"))
       ((ti-call dst fname args)
         ; the target owns the whole call -- register args AND, past its
         ; register budget, a bracketed stack zone no per-arg hook can express

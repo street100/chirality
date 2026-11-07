@@ -1,0 +1,8 @@
+; t5c_plain_table.prog -- E259 Phase 61, row T5c: a plain I64 table passed where one under 5 is declared is refused
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def h (=> (row (st s)) (0 s Region) (Buf s (refine I64 (>= 0) (< 5)) 2) I64) (lam (s t) 0))
+(def g (=> (row (st s)) (0 s Region) (Buf s I64 2) I64) (lam (s t) (h s t)))
+(def compile-main (=> I64 I64) (lam (n) 0))

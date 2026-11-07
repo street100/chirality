@@ -19,6 +19,9 @@
 
 (def noenc (-> I64 Bytes) (lam (d) (str->bytes "")))
 
+; E259: a slot access names its width, `slot16` or `slot64`
+(def slot-w (-> SlotW Str) (lam (w) (case w ((sw16) "slot16") ((sw64) "slot64"))))
+
 ; the field-slot list of an alo, rendered "r1 r4 r7"
 (def slots (-> (List I64) Str)
   (lam (fs)
@@ -133,4 +136,10 @@
     (lam (dst tag fs) (line (str-cat (r dst)                               ; galo (E91: renders as alo -- growth is an epilogue detail, not a per-site decision)
                         (str-cat " = alloc tag " (str-cat (i64->str tag) (slots fs))))))
     (lam (dst len) (line (str-cat (r dst)                                  ; gbnw (E91)
-                     (str-cat " = bytes-new len=" (r len)))))))
+                     (str-cat " = bytes-new len=" (r len)))))
+    (lam (w dst ptr idx) (line (str-cat (r dst)                            ; sgt (E259)
+                           (str-cat " = " (str-cat (slot-w w) (str-cat " " (str-cat (r ptr)
+                             (str-cat "[" (str-cat (r idx) "]")))))))))
+    (lam (w ptr idx val) (line (str-cat (slot-w w)                         ; spt (E259)
+                           (str-cat " " (str-cat (r ptr) (str-cat "[" (str-cat (r idx)
+                             (str-cat "] := " (r val)))))))))))

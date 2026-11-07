@@ -222,7 +222,7 @@ L4 an erased outer binder over a pure spine'
 
   # M2 -- the emit closure off: every poison compiler emits.
   mut_row m2-emit-off lib/lowering/compile-emit.chiral 1 \
-    '(pure-lib-offender native-lib prim2lib-table)' \
+    '(pure-lib-offender (app-tfn native-lib buf-lib) prim2lib-table)' \
     '(pure-lib-offender nil nil)' \
     'E1 a native-lib routine calls outside it
 E2 a prim2lib-table target outside native-lib

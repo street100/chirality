@@ -1,0 +1,9 @@
+; tc_direct.prog -- E259 Phase 61, row TC4: a block whose body is buf-new itself, its frozen array passed to an (Arr I64 2) parameter; ck-fn accepts compile-main
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def tc-sum (-> (Arr I64 2) I64) (lam (a) (+ (arr-get I64 2 a 0) (arr-get I64 2 a 1))))
+(def compile-main (=> I64 I64) (lam (n)
+  (let (a (seal-arr I64 2 (row) (lam (s u) (buf-new s I64 2 5))))
+    (tc-sum a))))

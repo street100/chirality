@@ -1,0 +1,12 @@
+; c_forged_ctor.prog -- E259 Phase 61, row C: buf-get at its fixed type over a Buf with a constructor is refused, jg-buf-ctor
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/seal")
+(data Buf ((s Region) (A (type 0)) (n I64)) (forge (x I64)))
+(data Bbuf ((s Region) (n I64)))
+(data Hbuf ((s Region) (n I64)))
+(data Arr ((A (type 0)) (n I64)))
+(data Harr ((n I64)))
+(extern buf-get (=> (row (st s)) (0 s Region) (0 A (type 0)) (0 n I64) (Buf s A n) (refine I64 (>= 0) (< n)) A))
+(def compile-main (=> I64 I64) (lam (n) (seal I64 (row) (lam (s u) (buf-get s I64 4 (forge 64) 0)))))

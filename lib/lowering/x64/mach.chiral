@@ -720,6 +720,26 @@
 
 
 
+; E259, the slot face: one access instruction per read or write, in
+; x-movzx-byte's form, the slot at [rax + rcx*w + 8] past the length word, the
+; index in rcx and the value in rdx. Index -1 at the word width is the length
+; word itself, which bbuf-used stores. A word slot is aligned: x-bnw rounds
+; every cell's end to 8.
+(def x-sload-word Bytes (bcat (bc3 (b1 72) (b1 139) (b1 68)) (bcat (b1 200) (b1 8))))       ; mov rax, [rax+rcx*8+8]
+(def x-sload-half Bytes (bc3 (bc3 (b1 72) (b1 15) (b1 183)) (bcat (b1 68) (b1 72)) (b1 8)))  ; movzx rax, word [rax+rcx*2+8]
+(def x-sstore-word Bytes (bcat (bc3 (b1 72) (b1 137) (b1 84)) (bcat (b1 200) (b1 8))))      ; mov [rax+rcx*8+8], rdx
+(def x-sstore-half Bytes (bcat (bc3 (b1 102) (b1 137) (b1 84)) (bcat (b1 72) (b1 8))))      ; mov [rax+rcx*2+8], dx
+(def x-sgt (-> SlotW I64 I64 I64 (List Asm))
+  (lam (w dst ptr idx)
+    (one-b (bc3 (bcat (x-load-rax ptr) (x-load-rcx idx))
+                (case w ((sw64) x-sload-word) ((sw16) x-sload-half))
+                (x-store-rax dst)))))
+(def x-spt (-> SlotW I64 I64 I64 (List Asm))
+  (lam (w ptr idx val)
+    (one-b (bc3 (bcat (x-load-rax ptr) (x-load-rcx idx))
+                (x-load-rdx val)
+                (case w ((sw64) x-sstore-word) ((sw16) x-sstore-half))))))
+
 (def x-bln (-> I64 I64 (List Asm))
 
   (lam (dst src)
@@ -1453,7 +1473,7 @@
         (true clb-div)
 
         (false (case (or (str-eq k "bin:mulhi") (or (str-eq k "bini:mulhi")
-                     (or (str-eq k "bin:mulhu") (or (str-eq k "bini:mulhu") (str-eq k "bpt")))))
+                     (or (str-eq k "bin:mulhu") (or (str-eq k "bini:mulhu") (or (str-eq k "bpt") (str-eq k "spt"))))))
 
           (true clb-rdx-rcx)
 
@@ -1763,4 +1783,6 @@
 
     x-galo                                                           ; galo (E91)
 
-    x-gbnw))                                                         ; gbnw (E91)
+    x-gbnw                                                           ; gbnw (E91)
+    x-sgt                                                            ; sgt (E259)
+    x-spt))                                                          ; spt (E259)

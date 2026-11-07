@@ -1,0 +1,7 @@
+; b5_grow_below.prog -- E259 Phase 61, row B5: buf-grow from 4096 to a k guarded only (<i k 0) false is refused
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def g (=> (row (st s)) (0 s Region) I64 I64) (lam (s k) (case (<i k 0) (true 0) (false (case (<i k 576460752303423488) (true (case (buf-grow s I64 4096 k (buf-new s I64 4096 0) 0) (_ 1))) (false 0))))))
+(def compile-main (=> I64 I64) (lam (n) 0))

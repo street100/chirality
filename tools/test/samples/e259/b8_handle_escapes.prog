@@ -1,0 +1,7 @@
+; b8_handle_escapes.prog -- E259 Phase 61, row B8: the handle returned through seal at A := (Buf s I64 4) is refused, unknown name s
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(import "memory/seal")
+(def compile-main (=> I64 I64) (lam (n) (let (h (seal (Buf s I64 4) (row) (lam (s u) (buf-new s I64 4 0)))) 0)))

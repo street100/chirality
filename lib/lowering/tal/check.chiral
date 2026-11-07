@@ -9,7 +9,7 @@
 ; PURE (->), total (structural on Block<->TalTerm<->Branch). tal.py stays the oracle.
 ;
 ; SCOPE (SPEC / example §6): the PURE floor -- const/prim/call/con + the byte
-; ops (bnew/bget/bput/blen) + ret/case. The sys/bptr sysface rules are the
+; ops (bnew/bget/bput/blen) + E259's slot ops (sget/sput) + ret/case. The sys/bptr sysface rules are the
 ; port/effect story (E51/E76), OMITTED here. Byte typed-init (linear bput-before-
 ; read) is scaffold-honest residue (decision #a). const range is vacuous at the
 ; chirality floor: an I64 field cannot hold an out-of-range value (tal.py needs the
@@ -195,6 +195,41 @@
               (false (tck-err "con: field arity or type mismatch"))))))))))
     (_ (tck-err "con: annotation is not a data type")))))
 
+; ---- E259: the slot face and the buffer handle --------------------------------
+; A handle checks at its carrier's name, and a name counts only where the CEnv
+; declares that data with no constructor (lib/memory/buf.chiral's five), so a
+; program's own Buf with a constructor is refused at every slot arm. An erased
+; tt-word handle passes, as at every other arm. tal-ty=? is unchanged: a Buf
+; register never meets an Arr seat, and the seal's exits retype one word through
+; a prim signature (lowering/compile-back.chiral prim-table).
+(def ck-empty-data? (-> CEnv Str Bool)
+  (lam (ce dn) (case (tck-find-data (tck-ce-datas ce) dn) ((some cs) (case cs (nil true) (_ false))) (none false))))
+(declare ck-carrier-in? (-> CEnv TalTy (List Str) Bool))
+(def ck-carrier-in? (lam (ce got dns)
+  (case dns
+    (nil false)
+    ((cons dn r) (case (and (ck-empty-data? ce dn) (tal-ty=? got (tt-data dn nil)))
+      (true true)
+      (false (ck-carrier-in? ce got r)))))))
+(def ck-handle? (-> CEnv REnv I64 (List Str) Bool)
+  (lam (ce env r dns) (case (renv-get env r)
+    (none false)
+    ((some got) (case got ((tt-word) true) (_ (ck-carrier-in? ce got dns)))))))
+; a read at sw64 is a Buf or an Arr slot, at sw16 an Hbuf or an Harr slot; a
+; write at sw64 is a Buf slot or a Bbuf's length word, at sw16 an Hbuf slot
+(def slot-get-carriers (-> SlotW (List Str))
+  (lam (w) (case w ((sw64) (cons "Buf" (cons "Arr" nil))) ((sw16) (cons "Hbuf" (cons "Harr" nil))))))
+(def slot-put-carriers (-> SlotW (List Str))
+  (lam (w) (case w ((sw64) (cons "Buf" (cons "Bbuf" nil))) ((sw16) (cons "Hbuf" nil)))))
+(def slot-val-ty (-> SlotW TalTy) (lam (w) (case w ((sw64) (tt-word)) ((sw16) (tt-i64)))))
+; the byte face's handle: a Bytes cell, or a constructor-less Bbuf
+(def ck-bytes-handle? (-> CEnv REnv I64 Bool)
+  (lam (ce env r) (case (renv-get env r)
+    (none false)
+    ((some got) (case (tal-ty=? got (tt-bytes))
+      (true true)
+      (false (ck-carrier-in? ce got (cons "Bbuf" nil))))))))
+
 ; ---- one instruction, one local rule (exhaustive over Instr) ------------------
 (declare ck-instr (-> CEnv REnv Instr TckR))
 (def ck-instr (lam (ce env i)
@@ -213,9 +248,19 @@
         (none       (tck-err "call: unknown tal function"))))
     ((i-con dst dn cn srcs ty) (ck-con ce env dst dn cn srcs ty))
     ((i-bnew dst n)     (ck-src env (cons (tt-i64) nil) (cons n nil) dst (tt-bytes)))
-    ((i-bget dst ptr idx) (ck-src env (cons (tt-bytes) (cons (tt-i64) nil)) (cons ptr (cons idx nil)) dst (tt-i64)))
-    ((i-bput ptr idx v) (ck-void env (cons (tt-bytes) (cons (tt-i64) (cons (tt-i64) nil))) (cons ptr (cons idx (cons v nil)))))
-    ((i-blen dst src)   (ck-src env (cons (tt-bytes) nil) (cons src nil) dst (tt-i64))))))
+    ((i-bget dst ptr idx) (case (ck-bytes-handle? ce env ptr)
+      (false (tck-err "argument arity or type mismatch"))
+      (true (ck-src env (cons (tt-i64) nil) (cons idx nil) dst (tt-i64)))))
+    ((i-bput ptr idx v) (case (ck-bytes-handle? ce env ptr)
+      (false (tck-err "argument arity or type mismatch"))
+      (true (ck-void env (cons (tt-i64) (cons (tt-i64) nil)) (cons idx (cons v nil))))))
+    ((i-blen dst src)   (ck-src env (cons (tt-bytes) nil) (cons src nil) dst (tt-i64)))
+    ((i-sget dst w ptr idx ty) (case (ck-handle? ce env ptr (slot-get-carriers w))
+      (false (tck-err "slot: the handle is not a buffer carrier at this width"))
+      (true (ck-src env (cons (tt-i64) nil) (cons idx nil) dst ty))))
+    ((i-sput w ptr idx v) (case (ck-handle? ce env ptr (slot-put-carriers w))
+      (false (tck-err "slot: the handle is not a buffer carrier at this width"))
+      (true (ck-void env (cons (tt-i64) (cons (slot-val-ty w) nil)) (cons idx (cons v nil)))))))))
 
 ; ---- blocks / terminators / fn / prog ----------------------------------------
 (declare ck-instrs   (-> CEnv REnv (List Instr) TckR))

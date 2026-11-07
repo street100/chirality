@@ -1,0 +1,7 @@
+; b7b_def_at_empty.prog -- E259 Phase 61, row B7b: a => def at (row) calling buf-put, inside a seal-arr block, is refused
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def bad (=> (row) (0 s Region) (Buf s I64 4) Unit) (lam (s b) (buf-put s I64 4 b 0 1)))
+(def compile-main (=> I64 I64) (lam (n) (let (a (seal-arr I64 4 (row) (lam (s u) (let (b (buf-new s I64 4 0)) (case (bad s b) ((unit) b)))))) 0)))

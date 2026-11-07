@@ -341,13 +341,43 @@
       ((some m) (some m))
       (none     (plib-targets mem t))))))
 
+; ---- E259: buf-lib, linked on use ---------------------------------------------
+; native-lib is linked whole into every image, so a routine appended to it would
+; move every program's code. buf-lib (lowering/tal/bytes.chiral), the region-
+; indexed buffer's allocating routines, is appended after the object instead,
+; and only when the object calls one of them, so a program that names no buffer
+; operation emits the bytes it emitted before.
+(declare blib-code (-> (List Str) TCode Bool))
+(declare blib-branches (-> (List Str) (List (Pair (Pair I64 (List I64)) TCode)) Bool))
+(declare blib-fns (-> (List Str) (List TIFn) Bool))
+(def blib-code (lam (mem c)
+  (case c
+    ((t-seq i rest) (case i
+      ((ti-call d f a) (case (names-mem mem f) (true true) (false (blib-code mem rest))))
+      (_ (blib-code mem rest))))
+    ((ti-ret s) false)
+    ((ti-tcase s bx brs dflt)
+      (case (blib-branches mem brs)
+        (true true)
+        (false (case dflt (none false) ((some d) (blib-code mem d)))))))))
+(def blib-branches (lam (mem brs)
+  (case brs (nil false) ((cons b r) (case b ((pair hd code)
+    (case (blib-code mem code) (true true) (false (blib-branches mem r)))))))))
+(def blib-fns (lam (mem fs)
+  (case fs (nil false) ((cons f r) (case f ((ti-fn nm np nr code)
+    (case (blib-code mem code) (true true) (false (blib-fns mem r)))))))))
+(def with-buf-lib (-> (List TIFn) (List TIFn))
+  (lam (obj) (case (blib-fns (plib-names buf-lib) obj)
+    (true (app-tfn obj buf-lib))
+    (false obj))))
+
 ; emit-elf-m: THE emit entry, manifest-aware. `emit-elf` below is the
 ; manifest-free face (an unprofiled program) the older callers still use.
 (def emit-elf-m (=> (List NFn) (List Str) Str (Maybe (List Str)) ElfR)
   (lam (nfns lits entry ports)
     (let (obj (reify-all nfns))
-    (let (image (app-tfn native-lib (app-tfn link-lib obj)))
-    (case (pure-lib-offender native-lib prim2lib-table)
+    (let (image (app-tfn native-lib (app-tfn link-lib (with-buf-lib obj))))
+    (case (pure-lib-offender (app-tfn native-lib buf-lib) prim2lib-table)
       ((some m) (elf-err (str-cat "E204 pure library REFUSED emit: " m)))
       (none
     (case (ck-tiprog linux-syscalls image)

@@ -12,6 +12,7 @@
 ; TCode seq). This module is the annotated form the preserve-and-recheck floor
 ; is stated over. Keep the two separate: same names, different meanings.
 (import "prelude/prelude")
+(import "lowering/mach/slot-width")   ; E259: SlotW, the width of i-sget / i-sput
 
 ; a tal type: the ground prims + a (possibly parameterized) data type.
 ; tt-word (B1/B2): the uniform erased one-word type -- the tal type of a value
@@ -31,7 +32,9 @@
   (i-bnew  (dst I64) (len I64))
   (i-bget  (dst I64) (ptr I64) (idx I64))
   (i-bput  (ptr I64) (idx I64) (val I64))
-  (i-blen  (dst I64) (src I64)))
+  (i-blen  (dst I64) (src I64))
+  (i-sget  (dst I64) (w SlotW) (ptr I64) (idx I64) (ty TalTy))   ; E259: dst := slot idx of a buffer cell
+  (i-sput  (w SlotW) (ptr I64) (idx I64) (val I64)))             ; E259: slot idx of a buffer cell := val
 ; a block is a straight-line instruction run ending in a terminator; a `case`
 ; terminator branches per constructor, each branch binding fields into dsts.
 (data Block  () (block (instrs (List Instr)) (term TalTerm)))

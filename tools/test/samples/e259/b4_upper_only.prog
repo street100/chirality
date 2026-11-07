@@ -1,0 +1,7 @@
+; b4_upper_only.prog -- E259 Phase 61, row B4: buf-new at a variable length with only the upper guard is refused
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def g (=> (row (st s)) (0 s Region) I64 I64) (lam (s k) (case (<i k 576460752303423488) (true (case (buf-new s I64 k 0) (_ 1))) (false 0))))
+(def compile-main (=> I64 I64) (lam (n) 0))

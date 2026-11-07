@@ -1,0 +1,7 @@
+; b4_negative.prog -- E259 Phase 61, row B4: buf-new at length -1 is refused
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def g (=> (row (st s)) (0 s Region) I64) (lam (s) (case (buf-new s I64 (- 0 1) 0) (_ 1))))
+(def compile-main (=> I64 I64) (lam (n) 0))

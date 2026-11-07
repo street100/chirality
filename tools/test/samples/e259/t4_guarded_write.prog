@@ -1,0 +1,10 @@
+; t4_guarded_write.prog -- E259 Phase 61, row T4: a value written under (<i v 0) and (<i v k) guards, k at w, checks
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def t4 (=> (row (st s)) (0 s Region) (w k I64) (Buf s (refine I64 (>= 0) (< k)) 2) I64 Unit)
+  (lam (s k t v) (case (<i v 0) (true unit) (false (case (<i v k) (false unit) (true (buf-put s (refine I64 (>= 0) (< k)) 2 t 0 v)))))))
+(def compile-main (=> I64 I64) (lam (n)
+  (let (a (seal-arr (refine I64 (>= 0) (< 5)) 2 (row) (lam (s u) (let (t (buf-new s (refine I64 (>= 0) (< 5)) 2 0)) (case (t4 s 5 t 3) ((unit) t))))))
+    (arr-get (refine I64 (>= 0) (< 5)) 2 a 0))))

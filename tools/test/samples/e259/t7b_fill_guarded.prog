@@ -1,0 +1,7 @@
+; t7b_fill_guarded.prog -- E259 Phase 61, row T7b: the same under a (<i 0 k) guard is refused
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def g (=> (row (st s)) (0 s Region) (w k I64) I64) (lam (s k) (case (<i 0 k) (true (case (buf-new s (refine I64 (>= 0) (< k)) 4 0) (_ 0))) (false 0))))
+(def compile-main (=> I64 I64) (lam (n) 0))

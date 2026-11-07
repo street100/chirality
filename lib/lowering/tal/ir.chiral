@@ -10,6 +10,7 @@
 ; names survive as strings, because they become labels.
 
 (import "prelude/prelude")
+(import "lowering/mach/slot-width")   ; E259: SlotW, the width of ti-sget / ti-sput
 
 ; Milestone 3 adds variable-length data: a Bytes/Str value is one word, a
 ; pointer to a [len][payload...] cell in the same arena. ti-lit references a
@@ -27,6 +28,8 @@
   (ti-bget (dst I64) (ptr I64) (idx I64))        ; dst := one byte of the cell
   (ti-bput (ptr I64) (idx I64) (val I64))        ; initialization write into a fresh cell
   (ti-blen (dst I64) (src I64))                  ; dst := cell length
+  (ti-sget (dst I64) (w SlotW) (ptr I64) (idx I64))   ; E259: dst := slot idx at width w, past the length word
+  (ti-sput (w SlotW) (ptr I64) (idx I64) (val I64))   ; E259: slot idx at width w := val, in place
   ; the sys face (milestone 4): tal's C category in miniature. Effectful and
   ; unsafe-adjacent by construction; never produced by lowering pure code,
   ; only by hand-authored tal (lib/sys-tal.chiral).

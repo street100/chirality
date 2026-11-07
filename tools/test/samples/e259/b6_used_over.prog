@@ -1,0 +1,6 @@
+; b6_used_over.prog -- E259 Phase 61, row B6: bbuf-used at n + 1 is refused
+; (docs/elements/specs/E259-region-indexed-buffer-SPEC.md §4). tools/test/region-buffer.sh
+; hands it to prog/gate-region-buffer.chiral.
+(import "prelude/prelude")
+(import "memory/buf")
+(def compile-main (=> I64 I64) (lam (n) (let (y (seal-bytes 4 (row) (lam (s u) (let (b (bbuf-new s 4 0)) (case (bbuf-used s 4 b 5) ((unit) b)))))) 0)))
