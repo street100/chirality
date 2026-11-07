@@ -3,7 +3,7 @@ node: arc-emitted-speed
 layer: navigation
 related: [arcs/README, goals/emitted-speed, arcs/memory-discipline-arc, arcs/crypto-primitives-arc, benchmarks/crypto-kernel-allocation, benchmarks/OPT-CANDIDATES-2026-09, benchmarks/OPTIMIZATIONS-TODO, implementation/optimizer-inventory, banks/INDEX, banks/memory, banks/erasure, working-discipline, records/author-calls, status-ledger, index]
 status: current
-updated: 2026-09-24
+updated: 2026-11-07
 ---
 
 # Arc: what the emitted code costs
@@ -158,7 +158,7 @@ Six groups, in dependency order.
 | group | owns |
 |---|---|
 | `representation` | whether a single-constructor product is a cell, and where its fields live when it is not |
-| `boundary` | how such a product crosses a call, given one return slot |
+| `boundary` | how such a product crosses a call, given one return slot, and how many words a tail call carries before it stops being one |
 | `operations` | which of the machine's operations the language names, what shape a name takes when the machine's answer does not fit one slot, and what keeps the three in-tree sets agreeing |
 | `pass` | the transformation that removes the construction, the transformation that removes the call boundary, which written transformation is adopted at all, and where each sits against the erasure seam |
 | `grading` | one transformation measured alone against the self-hosting fixpoint |
@@ -166,7 +166,7 @@ Six groups, in dependency order.
 
 ### The edges that run against the order
 
-Six, and an ordering with no back-edges reads as a schedule.
+Six were drawn and five stand, and an ordering with no back-edges reads as a schedule.
 
 - **`grading` runs backward into `pass`.** `dead` is compiled into the shipping
   binary and left out of `opt-tfns` because wiring it whole makes the compiler
@@ -184,18 +184,18 @@ Six, and an ordering with no back-edges reads as a schedule.
   defining two slots and names `B15`, the single-slot return, as what it depends
   on. `X2` is the row that decides what a function may return. So `X7` cannot
   settle before `X2` has answered, and the two rows are settling one thing from
-  opposite ends. That edge is why condition 6 sits in this arc.
-- **`pass` runs backward into `boundary`, and this is the edge the 2026-09-24
-  amendment adds.** `X2` widens the return so a four-field product can cross a
-  call without a cell. An inlined callee **returns nothing**, so the same
-  product needs no slot to travel in and the lanes stay in the caller's frame.
-  `tools/bench/crypto-kernel.sh`'s `sB` already measured that shape at 0 B over
-  8,000,000 quarter rounds, with `qround`'s body verbatim and the four lanes as
-  parameters. So `X11` reaches requirement 1's observable **without `X2`
-  answering**, and the two rows are alternative routes to one measurement rather
-  than stages of one build. Neither obsoletes the other: `X2` serves every
-  product that crosses a call the inliner declines, and `records/findings.md`
-  `FD-51` §3 is a survey of the mechanisms by which an inliner declines.
+  opposite ends. That edge is why condition 6 sits in this arc. `X14` rides the same edge: a `Pool` read returning two words is a revisit of `X2` question 8 (`docs/arcs/parts/emitted-speed-X2.md:391`).
+- **`pass` runs backward into `boundary`, the edge the 2026-09-24 amendment
+  added. ⚑ It does not stand.** It read `X11` as reaching requirement 1's
+  observable without `X2`, since an inlined callee returns nothing, and cited
+  `sB`'s 0 B over 8,000,000 quarter rounds as that shape. Measured 2026-11-07
+  by `X3`'s design (`docs/arcs/parts/emitted-speed-X3.md:447-456`): `qround`
+  has eight call sites (`lib/crypto/chacha.chiral:87-94`), so a called-once
+  rule leaves all 80 `Q4` cells a block; `dround` has one, and inlined into
+  `rounds` its `St` still crosses `rounds`'s self tail call every iteration;
+  and `sB` carries the four lanes as parameters across a self tail call, which
+  is `X3`'s argument flattening and no inline. So `X11` serves requirements 2
+  and 7, and requirement 1 is reached by `X3` over `X2`, with `X13` for `St`.
 - **`X12` runs backward into `X11`.** `FD-51` §2 finds that seven of eight
   surveyed inliners fire unconditionally on a binding used once, and §4 finds
   that a declared quantity **is** that count, stated rather than inferred. So a
@@ -255,8 +255,8 @@ from the dependency instead of rediscovering it.
    `tools/bench/crypto-kernel.sh alloc` reporting a **zero delta** for `sD`'s ten
    double rounds, against the 4,560 B per 64-byte block measured 2026-09-07
    ([[benchmarks/crypto-kernel-allocation]] §1a), **and**
-   `tools/bench/crypto-kernel.sh sites` finding no 40-byte `Q4` allocation site
-   in the block subject's ELF, where it counted one on that date. The second
+   `tools/bench/crypto-kernel.sh sites` finding the block subject's 40-byte allocation site count equal to that of the same closure without `crypto/chacha`, which is `Q4`'s one site gone.
+   ⚑ This read "no 40-byte `Q4` allocation site ... where it counted one on that date". The instrument reads a cell's size and not its type, and on 2026-11-07 it counted seven 40 B sites on `bin/chirality-bin` sha256 prefix `de80e2bae70342274f25b6ec`, six of them from the `prelude`, `stdio` and `process` closure (`docs/arcs/parts/emitted-speed-X3.md:79-87`). The second
    half is what distinguishes this from a residency change.
 2. **Every transformation this arc adds is graded alone before it ships, and the
    compiler still reproduces itself.** Observed: a grade for the pass by itself
@@ -318,12 +318,12 @@ from the dependency instead of rediscovering it.
    the tree holds, and they are `gcc` over C source on another host, so they
    price the absence and set no bar for this tree. A row under this
    requirement produces a measurement and cannot say whether it passed.
-
+8. **A product off the round subject stops costing a cell where its measured consumer meets it.** Observed in two halves. First, `X1`'s probe `w1` (`docs/arcs/parts/emitted-speed-X1.md:121-134`) re-run with a `(List W)` of a one-field type allocating what the same list over `I64` allocates, against 40,008 B and 24,008 B for 1,000 elements on 2026-11-07, and a one-field value through `$apply` at 0 B, against 16,000 B. Second, `tools/bench/neuron-loop.sh alloc`'s `read` subject on `Pool` without its 24 B `PoolReadR` result cell, of the 40 B per read [[benchmarks/neuron-loop-allocation]] §1 measures. It serves [[goals/emitted-speed]] condition 2 directly. Requirement 1 counts the round subject alone, and `X1`'s design narrowed that row to the one-field type, with products of two fields or more left to `X3`; the narrowed row moves none of requirement 1's figures (`docs/arcs/parts/emitted-speed-X1.md:288-297`, `:314-320`); `PoolReadR` is off the ChaCha path too.
 ## Roster
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `emitted-speed/X1` | the transparent single-constructor product: whether a one-constructor data type is a cell at all, what `is-enum` (`lib/lowering/tal/erase.chiral:75`) decides in place of boxing every fielded constructor, and what carries the fields when the value stays unboxed | representation | decision | new | 1 | designed | `unminted` |
+| `emitted-speed/X1` | the transparent single-constructor product: whether a one-constructor data type is a cell at all, what `is-enum` (`lib/lowering/tal/erase.chiral:75`) decides in place of boxing every fielded constructor, and what carries the fields when the value stays unboxed | representation | decision | new | 8 | designed | `unminted` |
 | `emitted-speed/X2` | a product crossing a call with no cell: the multi-value return against a worker-wrapper that keeps the product inside one function, given that `ti-ret` carries one `src` and `TalSig` one `ret` | boundary | primitive | new | 1 | designed | `unminted` |
 | `emitted-speed/X3` | the transformation itself: which of scalar replacement, constructed-product-result and argument flattening this is, whether they are one candidate or four, and whether it sits above the erasure seam where `fold` is the only pass today | pass | law | new | 1, 2 | designed | `unminted` |
 | `emitted-speed/X4` | the per-pass switch: one transformation turned on alone and graded against the self-hosting fixpoint without editing the pipeline, which is how `dead`'s `33 passed, 9 failed` was taken | grading | tool | new | 2 | open | `unminted` |
@@ -333,17 +333,17 @@ from the dependency instead of rediscovering it.
 | `emitted-speed/X8` | the rotate's name and its width: `C1` and `C2` name a left and a right rotate and the sum names neither, `C35` recognizes the idiom in the emitter and names no operation, and `rotl32` (`lib/crypto/chacha.chiral:24-25`) rotates at 32 bits inside a 64-bit lane, so what width a named rotate carries is open against `C32` and `B8` | operations | primitive | new | 6 | designed | `unminted` |
 | `emitted-speed/X9` | the three-set agreement gate: one check reading the `Op` sum, the extern block and `op-bytes` and failing when they disagree, and whether it reads source text the way `tools/ledger-lint` does or the compiler's own structures the way `prog/optimizer-census.prog` does, given that `tools/test/opt-census.sh` is built and unregistered because it takes no phase number | operations | tool | new | 5 | open | `unminted` |
 | `emitted-speed/X10` | adopting `specialize`: the pass is written, meaning-preserving and hands back a plain `TFn` (`lib/lowering/upper/optimize.chiral:264-265`), its module has been imported since 2026-09-05, and `opt-tfns` (`lib/lowering/compile-back.chiral:247-250`) calls `fold` alone, so this row is a call site and the static-argument facts that give it something to bind, and no new pass. ⚑ **Blocked twice.** On `X4`, because requirement 2 wants it graded alone without editing the pipeline; and on where a `(List (Pair I64 SVal))` comes from, since nothing in the tree computes an interprocedural constant fact, which [[benchmarks/OPT-CANDIDATES-2026-09]] carries as the first of condition 3's nine enablers. Adopting it removes no call: `records/findings.md` `FD-51` §6 finds that a specialiser leaves a smaller callee behind and that the two compilers running both passes aim it at the functions the inliner refuses | pass | law | connect | 2, 7 | open | `unminted` |
-| `emitted-speed/X11` | the called-once slice: a function whose call sites number exactly one, inlined there with no size budget consulted, which is the rule seven of the eight inliners `records/findings.md` `FD-51` §2 surveys fire unconditionally, rustc's MIR inliner being the one without it. It needs a count the tree does not compute: `uses-instr` accumulates a list of live registers and `droppable?` asks `(not (imem dst used))` (`lib/lowering/upper/optimize.chiral:144,167`), so `dead`'s fixpoint answers "used at all" and never "used once". Termination comes from `FD-51` §3's cheapest mechanism, an ancestor check on the inline stack; the budget bounds only the size of the result. ⚑ **Blocked on `X4` for requirement 2's grade, and on nothing in `representation` or `boundary`**: an inlined callee returns nothing, so the four lanes need no slot to travel in and `X2` need not have answered | pass | law | new | 1, 2, 7 | open | `unminted` |
+| `emitted-speed/X11` | the called-once slice: a function whose call sites number exactly one, inlined there with no size budget consulted, which is the rule seven of the eight inliners `records/findings.md` `FD-51` §2 surveys fire unconditionally, rustc's MIR inliner being the one without it. It needs a count the tree does not compute: `uses-instr` accumulates a list of live registers and `droppable?` asks `(not (imem dst used))` (`lib/lowering/upper/optimize.chiral:144,167`), so `dead`'s fixpoint answers "used at all" and never "used once". Termination comes from `FD-51` §3's cheapest mechanism, an ancestor check on the inline stack; the budget bounds only the size of the result. ⚑ **Blocked on `X4` for requirement 2's grade, and on nothing in `representation` or `boundary`.** It reaches none of requirement 1, which this cell named until 2026-11-07: `qround` has eight call sites, and `dround`'s `St`, inlined into `rounds`, still crosses `rounds`'s self tail call (`docs/arcs/parts/emitted-speed-X3.md:447-456`) | pass | law | new | 2, 7 | open | `unminted` |
 | `emitted-speed/X12` | whether the inliner reads `Qty`: the quantity a binder declares **is** the usage count `X11`'s rule recounts by hand, and `uscale` (`lib/typing/qtt.chiral:65-69`) is already the `q · Γ` scaling that makes replacing a binding by its right-hand side grade-preserving at every quantity, so the arithmetic is built and runs on every derivation. What breaks is the check rather than the arithmetic: a real inliner updates some use sites and leaves others, GHC's linear-types document heads that "Problem 3: inlining", and its published repair, a usage annotation on the `let` binder, is "only partially implemented" (`records/findings.md` `FD-51` §4). ⚑ **Blocked on `X11`**, since there is no inliner to hand a quantity to, and unprecedented: `FD-51` §7 reports no published source describing an inliner that reads a declared quantity, so the design owes a recorded refusal as readily as a shape | pass | decision | new | 7 | open | `unminted` |
-| `emitted-speed/X13` | a tail call with more arguments than the argument registers stays a tail call: today a tail call past six arguments is demoted to a plain call (`lib/lowering/mach/emit-core.chiral:435`), so a loop carrying seven or more values grows the stack every iteration. Measured 2026-11-07 by `emitted-speed/X2`'s DESIGN audit on `ee5f9269…`: a six-argument loop completes 1M iterations under an 8 MB stack and a seven-argument one exits 139; the neuron loop's `go` takes seven (`tools/bench/neuron-loop.sh:56`) and finishes only because the bench runs with `ulimit -s unlimited` (`:24`). No shape of `X2` fixes it. **Wanted**: stack arguments placed in the caller's own incoming argument area so the frame is reused, as GHC and MLton do because each owns its stack (FD-153), under the self-hosting fixpoint. **Design question**: whether the incoming area is always large enough, and what a callee with more stack arguments than its caller does | operations | primitive | new | 1 | open | `unminted` |
-| `emitted-speed/X14` | a read of `Pool` that returns its value with no result cell: `nb-pool-read` builds the two-field `PoolReadR` (24 B per read, `docs/benchmarks/neuron-loop-allocation.md` §1) in hand-written TAL behind a crossing, so `X3`'s pass cannot reach it (`docs/arcs/parts/emitted-speed-X3.md`), and `X2` question 8 keeps every primitive at one result word. Code that moves to `E259`'s buffer pays nothing, since its read returns the value alone; this row is for code that stays on `Pool`. **Design question**: a primitive returning two words through `X2`'s n-word form (a revisit of `X2` question 8), or the read split into a value read and a bounds check that need no product. Opened 2026-11-07 from `X3`'s design. **Order:** after `X2` and `E259` | operations | primitive | new | 1 | open | `unminted` |
+| `emitted-speed/X13` | a tail call with more arguments than the argument registers stays a tail call: today a tail call past six arguments is demoted to a plain call (`lib/lowering/mach/emit-core.chiral:435`), so a loop carrying seven or more values grows the stack every iteration. Measured 2026-11-07 by `emitted-speed/X2`'s DESIGN audit on `ee5f9269…`: a six-argument loop completes 1M iterations under an 8 MB stack and a seven-argument one exits 139; the neuron loop's `go` takes seven (`tools/bench/neuron-loop.sh:56`) and finishes only because the bench runs with `ulimit -s unlimited` (`:24`). No shape of `X2` fixes it. **Wanted**: stack arguments placed in the caller's own incoming argument area so the frame is reused, as GHC and MLton do because each owns its stack (FD-153), under the self-hosting fixpoint. **Design question**: whether the incoming area is always large enough, and what a callee with more stack arguments than its caller does | boundary | primitive | new | 1 | open | `unminted` |
+| `emitted-speed/X14` | a read of `Pool` that returns its value with no result cell: `nb-pool-read` builds the two-field `PoolReadR` (24 B per read, `docs/benchmarks/neuron-loop-allocation.md` §1) in hand-written TAL behind a crossing, so `X3`'s pass cannot reach it (`docs/arcs/parts/emitted-speed-X3.md`), and `X2` question 8 keeps every primitive at one result word. Code that moves to `E259`'s buffer pays nothing, since its read returns the value alone; this row is for code that stays on `Pool`. **Design question**: a primitive returning two words through `X2`'s n-word form (a revisit of `X2` question 8), or the read split into a value read and a bounds check that need no product. Opened 2026-11-07 from `X3`'s design. **Order:** after `X2` and `E259` | operations | primitive | new | 8 | open | `unminted` |
 
 ### Coverage
 
-Every requirement is named by at least one row: 1 by `X1`, `X2`, `X3`, `X13`, `X14` and
-`X11`; 2 by `X3`, `X4`, `X10` and `X11`; 3 by `X5`; 4 by `X6`; 5 by `X7` and
-`X9`; 6 by `X7` and `X8`; 7 by `X10`, `X11` and `X12`. Every row names at least
-one requirement.
+Every requirement is named by at least one row: 1 by `X2`, `X3` and `X13`;
+2 by `X3`, `X4`, `X10` and `X11`; 3 by `X5`; 4 by `X6`; 5 by `X7` and
+`X9`; 6 by `X7` and `X8`; 7 by `X10`, `X11` and `X12`; 8 by `X1` and `X14`. Every row names at least
+one requirement. ⚑ Until 2026-11-07 requirement 1 also read `X1`, `X11` and `X14`, and none of the three moves a figure it counts (`records/emitted-speed-arc.md` `ES-04`).
 
 **No row of `X1` to `X9` covered inlining or the adoption of `specialize`, and
 that was checked row by row before `X10` opened.** `X3` is the nearest and it is
@@ -358,7 +358,7 @@ graded through and is a `tool`. `X7`, `X8` and `X9` are the operation set. `X1`,
 residual instrument. So the three rows added 2026-09-24 overlap none of the
 nine.
 
-Eleven of the twelve `origin` cells read `new` and one reads `connect`, and §3
+Thirteen of the fourteen `origin` cells read `new` and one reads `connect`, and §3
 defends each. `X1` and `X2`: the tree boxes
 every fielded constructor and returns one slot, and no shard anywhere holds an
 unboxed product. `X3`: `fold` is the only transformation above the erasure seam
@@ -383,7 +383,7 @@ shown by disassembly at `docs/arcs/parts/crypto-primitives-K2.md:132-135`, and
 that the nearest occurrence machinery computes a liveness set rather than a
 count, so the rule fires on a fact nothing in the tree yet produces. `X12`: the
 `Qty` arithmetic is built and the pass that would consume it is not, so the row
-is `new` against a substrate that already holds half of it.
+is `new` against a substrate that already holds half of it. `X13` and `X14`, opened 2026-11-07, carry their defence in their own cells: the tail-call demotion at `lib/lowering/mach/emit-core.chiral:435`, and a hand-authored `PoolReadR` cell behind a crossing that `X3`'s pass cannot reach.
 
 **Requirement 6's second half is reached without a row of its own.** `X7` and
 `X8` take the bucket C rows that require a shape. Of the remainder, `C27` and
@@ -417,7 +417,7 @@ condition 5**, which asks it of every doc under `docs/benchmarks/`.
 
 Opened 2026-09-08 with 6 rows and 4 requirements. Amended the same day to take
 condition 6, at **9 rows and 6 requirements**. Amended 2026-09-24 to roster the
-inlining pass, at **12 rows and 7 requirements**.
+inlining pass, at **12 rows and 7 requirements**. Amended 2026-11-07 on the designs of `X1`, `X2` and `X3`, at **14 rows and 8 requirements**: `X13` and `X14` opened, requirement 8 added for a product off the round subject, requirement 1's site count restated, and `X11`'s route to requirement 1 withdrawn (`records/emitted-speed-arc.md` `ES-04`).
 
 **State on 2026-09-09.** `X7` is **built** as `E189`: the widening multiply has
 two names, `mulhi` signed on `48 F7 E9` and `mulhu` unsigned on `48 F7 E1`, both
@@ -482,8 +482,8 @@ is a source of static-argument bindings and `X4`'s switch. `X11` second: it is a
 new pass, and it is the one every surveyed compiler ships, so the shape is not
 this tree's to invent. `X12` last, because `FD-51` §7 says nothing published
 settles it and there is no inliner to hand a quantity to until `X11` exists.
-None of the three blocks on `X1`, `X2` or `X3`, and §4's fifth back-edge says
-why: an inlined callee returns nothing, so the product needs no wider return.
+None of the three blocks on `X1`, `X2` or `X3`, and none of the three moves
+requirement 1. ⚑ This read that the fifth back-edge says why, an inlined callee needing no wider return; that edge does not stand (§"The edges that run against the order").
 
 **The pipeline's tooling was repaired on 2026-09-08 and 09, and `E189` is why.**
 `pack.py`'s post-mint half read the retired `docs/examples/` tier, so `--spec`,
