@@ -42,8 +42,8 @@ Measured 2026-10-31 on a scratch copy of `bin/`, `lib/` and `prog/`, whose self-
 | the `Alloc` record, with `renter`, `rexit`, `adrop` | `lib/memory/alloc.chiral:18-24` | SEEDED | a grep of `lib/` and `prog/` finds the three accessors at `:30-35` and no caller |
 | one fn-bearing instance per blob | `lib/lowering/upper/specialize-singleton.chiral:78-84` | ENFORCED | every compile, and `lib/lowering/x64/emit.chiral:9-15` hard-codes `alloc-growing` |
 | both instances' hooks, all nil | `lib/memory/alloc-growing.chiral:18-24`, `lib/memory/alloc-fixed.chiral:17-23` | SEEDED | nothing |
-| the pass seat before closure conversion | `lib/lowering/compile-front.chiral:494`, with the first-order test `data-has-fn` at `specialize-singleton.chiral:54` | ENFORCED | every compile. `M9`'s `seal-erase` is designed for the same seat (`docs/arcs/parts/memory-discipline-M9.md:389`) |
-| the zero contract | stated at `lib/lowering/x64/mach.chiral:649-652`, gated as phase 56 at `tools/test/run-tests.sh:403` | ENFORCED | `prog/zero-subject.chiral`, `tools/test/zero-contract.sh` |
+| the pass seat before closure conversion | `lib/lowering/compile-front.chiral:517`, `front-load`'s last line (⚑ *read `:494` before `E256` moved it, §9*), with the first-order test `data-has-fn` at `specialize-singleton.chiral:54` | ENFORCED | every compile. `E258`'s `seal-erase` is specced for the same seat (`docs/elements/specs/E258-sandboxed-seal-SPEC.md:146-147`), and `E259` adds three arms to its walk (`docs/elements/specs/E259-region-indexed-buffer-SPEC.md:219-221`) |
+| the zero contract | stated at `lib/lowering/x64/mach.chiral:649-655`, gated as phase 56 at `tools/test/run-tests.sh:402` | ENFORCED | `prog/zero-subject.chiral`, `tools/test/zero-contract.sh` |
 | a profile refusing a crossing the program calls | `xw-instr` at `lib/lowering/compile-emit.chiral:232`, rule H8 at `:201-202` | ENFORCED | any `(profile …)` source |
 
 ### The row's numbers, re-run
@@ -81,7 +81,7 @@ its subject changed.
 ### The survivors, measured
 
 A walker typed by the blob's own `(data …)` forms, reading `/proc/PID/mem` while the
-compiler blocks at each join of `lib/lowering/compile-all.chiral:20-34`. A tag out of range
+compiler blocks at each join of `lib/lowering/compile-all.chiral:20-34` at `6bdc4d38` (⚑ *since `E256` the joins are `front-load`, `front-round` and `back-program-x`, `:68`, `:36`, `:39`, §9*). A tag out of range
 would raise, and none did.
 
 | join | allocated by the phase | reachable, unique | unfolded | cells | function fields | literals |
@@ -91,7 +91,7 @@ would raise, and none did.
 | `compile-front`, `paren-audit` | 111,819,664 B | 3,320,576 B | 3,517,472 B | 169,523 | 0 | 143 |
 | `back-program`, `paren-audit` | 134,541,848 B | 3,342,048 B | 3,344,448 B | 151,018 | 0 | 1,049 |
 
-The two-reset heap is therefore 155.2 MB plus 3.3 MB. P5's 224 MB adds the stack and the
+The two-reset heap is therefore 155.2 MB plus 3.3 MB (⚑ *plus 6.6 MB, since the first join's survivors stay below the second mark, and the unattributed part is then about 12 MB, §9*). P5's 224 MB adds the stack and the
 image, about 51 MB in the promoted run (`450 MB` against `399.6 MB`), and about 15 MB this run
 did not attribute. No discipline in this arc touches the stack.
 
@@ -146,7 +146,7 @@ forward stood on no pin when this was written. FD-146 (`records/findings.md:4833
    (`docs/benchmarks/text-matcher-allocation.md:56-58`), so only a type can walk a value, and
    the types are gone by `ndata` (`lib/lowering/lowspec.chiral:56-70`).
 4. The contract's sentence now says "an Alloc policy that hands back used bytes owes the zeros
-   itself" (`lib/lowering/x64/mach.chiral:649-652`). This row is that policy, and phase 56 holds
+   itself" (`lib/lowering/x64/mach.chiral:649-655`). This row is that policy, and phase 56 holds
    no subject that releases.
 5. `M9.md:372-373` owes two statements.
 
@@ -163,14 +163,14 @@ forward stood on no pin when this was written. FD-146 (`records/findings.md:4833
 - **Form:** one known-key extern, `(scope A (lam (u) body))`, of type
   `(=> (0 A (type 0)) (=> Unit A) A)`. Its type is fixed at load, and the raw names under it
   are unwritable, so a redeclaration in `PRB-123`'s form is refused for these names alone, §7. ⚑ *Refused for every compiler-known name, `scope` one row of the type table `E82` rests on, §8.2. The raw names are `Mach` primitives with no extern route, §7's raw-name row, 2026-11-06.* A pass at
-  `lib/lowering/compile-front.chiral:494`, before closure conversion where types remain,
+  `lib/lowering/compile-front.chiral:517` (⚑ *was `:494`*), before closure conversion where types remain,
   places a literal block's body between the marks and classifies `A` at its ground type:
 
   | `A` is | reset does | because |
   |---|---|---|
-  | `I64`, an enum (`lib/lowering/tal/erase.chiral:73-75`), `Pool`, `Fd` | zero the span, restore the cursor | a word. `Pool` is a mapping's base (P4) and `Fd` an integer |
+  | `I64`, an enum with at least one constructor (`lib/lowering/tal/erase.chiral:73-75`; ⚑ *`all-nullary` answers true on an empty list at `:70`, so a constructorless data reads as an enum there, and here it is refused, §9*), `Pool`, `Fd` | zero the span, restore the cursor | a word. `Pool` is a mapping's base (P4) and `Fd` an integer |
   | `Str`, `Bytes`, first-order data | the double copy below | one generated `def` per ground type, 31 for the compiler's two phases |
-  | an arrow at any depth, a type variable open at any depth, a data type whose recursion grows its own argument, any other porttype, a universe, a block held in a variable, an unsaturated `scope`, and anything else | **refused at compile, named** | a closure's environment has no type here, a variable hides `PRB-124`'s case (⚑ *fixed by `E256`; an open variable stays refused because the generator needs a ground type, 2026-11-06*), a growing type has no finite set of `def`s (§7, question 22), and `Backend` is a `Str` at run time (`erase.chiral:121-122`). The classifier reads `A`'s normal form and its list is closed |
+  | an arrow at any depth, a type variable open at any depth, a data type whose recursion grows its own argument, a data type with no constructor, `E259`'s five carriers among them (⚑ *§9*), any other porttype, a universe, a block held in a variable, an unsaturated `scope`, and anything else | **refused at compile, named** | a closure's environment has no type here, a variable hides `PRB-124`'s case (⚑ *fixed by `E256`; an open variable stays refused because the generator needs a ground type, 2026-11-06*), a growing type has no finite set of `def`s (§7, question 22), and `Backend` is a `Str` at run time (`erase.chiral:121-122`). The classifier reads `A`'s normal form and its list is closed |
 
   ```
   m := cursor; r := body; t := cursor
@@ -222,7 +222,7 @@ it does not meet "a scope the program names".
 
 ## 5. The call
 
-- **Chosen:** Shape B, because it is the one form whose type refuses §2's dangling read, on the condition §7's NEEDS-AUTHOR states (⚑ *the condition is now §8.4's: the type table's row built before `E82`, 2026-11-06*), and
+- **Chosen:** Shape B, because it is the one form whose type refuses §2's dangling read, on the condition §7's NEEDS-AUTHOR states (⚑ *the condition is now §8.4's: the type table's row built before `E82`, 2026-11-06; that row is `enforcement/N70` (`docs/arcs/enforcement-arc.md:624`), designed at `docs/arcs/parts/enforcement-N70.md`, §9*), and
   both scope kinds the row names run. Its parts constrain each other: the zero
   sequence depends on the copy's span, and the copy's bound depends on the window and the
   forward.
@@ -230,21 +230,21 @@ it does not meet "a scope the program names".
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | What is a survivor and how does it cross? | RESOLVED | What the result type carries. A word crosses in a register, and a first-order value by the double copy. Everything else is refused. FD-145 §6's first and third routes, chosen by type. Measured at 3.0% and 2.5% of a phase |
-| 2 | Which scopes? | RESOLVED | `do-path` in `prog/prose-lint.prog:228`, one line, and P1 meets requirement 1. `compile-front` and `back-program` at `lib/lowering/compile-all.chiral:20`, `:23`, two lines, as P5, and the compiler's self-reproduction is then the copy's strongest gate. No third, since `emit-elf-m`'s result is followed by exit. `rmw` per tick, as P4 |
-| 3 | `M9.md:372-373` and `M8` question 8 | RESOLVED, with one statement narrowed | **No value crosses a reset uncopied:** §4's table. **A boxed value outliving a reset:** a block is a bare `=>` declared outside any region's scope, and under either option left at `records/author-calls.md:745` such an arrow does not cover `st s` (`docs/arcs/parts/memory-discipline-M9.md:303-304`, `:364`), so no handle enters a scope and `M8`'s write cannot reach an older buffer. Until `E39` holds that seat, no handle exists, since `M8` waits on `M9` and `M9` on `E39`. `M8`'s gate owes the refusal fixture. **"No reset falls inside a live block"** reads wider than the hazard, and this design states what holds: a reset takes back only what its own block allocated, a seal open across it allocated before the mark, and a seal opened inside it closes inside it. So a scope inside a live block is sound, and wrapping a seal in a scope is how `M9.md:280-281`'s buffers come back |
+| 2 | Which scopes? | RESOLVED | `do-path` in `prog/prose-lint.prog:228`, one line, and P1 meets requirement 1. `compile-front` and `back-program` at `lib/lowering/compile-all.chiral:20`, `:23`, two lines, as P5, and the compiler's self-reproduction is then the copy's strongest gate. No third, since `emit-elf-m`'s result is followed by exit. `rmw` per tick, as P4. ⚑ *Since `E256`, `compile-all` loads once and runs rounds (`lib/lowering/compile-all.chiral:34-70`), so the phase scopes sit at `front-load` (`:68`) and at `front-round` and `back-program-x` inside `ca-round` (`:36`, `:39`). P5 ran on the earlier shape, §9* |
+| 3 | `M9.md:372-373` and `M8` question 8 | RESOLVED, with one statement narrowed | **No value crosses a reset uncopied:** §4's table. **A boxed value outliving a reset:** a block is a bare `=>` declared outside any region's scope, and under either option left at `records/author-calls.md:745` such an arrow does not cover `st s` (`docs/arcs/parts/memory-discipline-M9.md:303-304`, `:364`), so no handle enters a scope and `M8`'s write cannot reach an older buffer. Until `E39` holds that seat, no handle exists, since `M8` waits on `M9` and `M9` on `E39`. `M8`'s gate owes the refusal fixture. ⚑ *`:745` is ruled (d) and `E39` is built (`5fb30345`). Measured: a scope inside a seal whose block reads the buffer is refused at load, `effectful application outside the ambient row`, and a block returning the older handle loads. So what holds is that no `(st s)` operation runs inside a scope, and a handle passed through is an older cell the window leaves. A scope inside a sealed block needs the seal's `e` to hold the scope's own effect, `(row top)`, §9* **"No reset falls inside a live block"** reads wider than the hazard, and this design states what holds: a reset takes back only what its own block allocated, a seal open across it allocated before the mark, and a seal opened inside it closes inside it. So a scope inside a live block is sound, and wrapping a seal in a scope is how `M9.md:280-281`'s buffers come back |
 | 4 | `E41` | RESOLVED | `E41` owns this only under a type-level phase (`docs/arcs/parts/memory-discipline-M9.md:373-374`), and this shape holds none. Its subject stays offset and bounds (`docs/elements/catalog.md:171`). `E82`'s catalog clause reusing it goes, §6 |
 | 5 | The zero contract across a reset | RESOLVED | **Every byte at or above the cursor reads zero**, restored by a fill of the block's own span at each reset. FD-147 (`records/findings.md:4905`) pins the promise above the high-water mark. The fill runs over `[m, t)`, so it costs per byte allocated, once. That corrects the roster's "proportional to the high-water mark". Fill beats `MADV_DONTNEED` here, 6.74 s to 7.16 s with four times the faults, and the peak does not differ. Go's route gives pages back between resets, and no consumer here asks for that |
-| 6 | How `M2` takes `E255`'s gate | RESOLVED | Phase 56's rows and subject stay, because `alo-cell`, `alo-bytes` and `x-gbnw` do not change. Its four overlays move: each `tools/test/samples/e255/alloc-*.chiral` builds `alloc` with `rexit` at two binders, and the data sequence's span zero moves that arity. Measured on scratch: the arity moved alone, 15 passed and 5 failed, each `load: type mismatch`; the overlays moved with it, 20 passed. `M2` adds its own phase, numbered by `tools/test/run-tests.sh:349-352`, with a subject in `prog/zero-subject.chiral`'s form. It dirties, releases, re-allocates, and reads a payload and its padding (`docs/arcs/parts/memory-discipline-M10.md:252`), inside the commit and past a growth, under both instances. Mutants: no fill (measured: 165), a fill of the cell's length alone (`alloc-rewind-zero.chiral`'s defect), a fill skipping `[t,t2)` (measured: 230,413,246), and a fill skipping `[m,t)` on a block that leaves garbage, since a block whose survivors are its whole allocation hides it. The statement at `lib/lowering/x64/mach.chiral:649-652` gains the invariant above |
+| 6 | How `M2` takes `E255`'s gate | RESOLVED | Phase 56's rows and subject stay, because `alo-cell`, `alo-bytes` and `x-gbnw` do not change. Its four overlays move: each `tools/test/samples/e255/alloc-*.chiral` builds `alloc` with `rexit` at two binders, and the data sequence's span zero moves that arity. Measured on scratch: the arity moved alone, 15 passed and 5 failed, each `load: type mismatch`; the overlays moved with it, 20 passed. `M2` adds its own phase, numbered by `tools/test/run-tests.sh:349-352`, with a subject in `prog/zero-subject.chiral`'s form (⚑ *the phase is a native judge with a shell front end, `records/author-calls.md:546`, §6*). It dirties, releases, re-allocates, and reads a payload and its padding (`docs/arcs/parts/memory-discipline-M10.md:252`), inside the commit and past a growth, under both instances. Mutants: no fill (measured: 165), a fill of the cell's length alone (`alloc-rewind-zero.chiral`'s defect), a fill skipping `[t,t2)` (measured: 230,413,246), and a fill skipping `[m,t)` on a block that leaves garbage, since a block whose survivors are its whole allocation hides it. The statement at `lib/lowering/x64/mach.chiral:649-655` gains the invariant above |
 | 7 | What requirement 2 asks here | RESOLVED, `M5` keeping its own | **No second fn-bearing instance.** `specialize-singleton.chiral:78-84` refuses two in a blob, and the blob holding the instance is the compiler's own, so a separate `alloc-region` could not sit beside `alloc-growing`. The hooks go into both existing instances. `alloc-region` names those hooks, and the name of the arm a program reaches by naming a scope. A program naming no scope keeps its peak |
-| 8 | What `M5` gets from this | RESOLVED | The profile's port set admits or refuses `scope` by H8, which reads a `ti-call` into a crossing's wrapper and nothing else (`lib/lowering/compile-emit.chiral:206-207`, `:232`). So `scope` keeps one `crossing-wraps` row and its mark lowers through that wrapper, which holds the arm. A bare `TInstr` at the site would pass H8 unseen. Probed on the stand-in's wrapper: a profile without it, refused `E76`; a profile with it, compiled. Per-scope choice is program text. A differential is available: an overlay with `rexit` nil changes no output and restores the peak, so output agreement is checkable, and P1's `cmp` is its first run. `M5` keeps per-runtime selection, the mapping from the `(memory …)` clause (`lib/surface/parse.chiral:939`), and its stated refusal or constraint on per-phase profiles |
+| 8 | What `M5` gets from this | RESOLVED | The profile's port set admits or refuses `scope` by H8, which reads a `ti-call` into a crossing's wrapper and nothing else (`lib/lowering/compile-emit.chiral:206-207`, `:232`). So `scope` keeps one `crossing-wraps` row and its mark lowers through that wrapper, which holds the arm. A bare `TInstr` at the site would pass H8 unseen. Probed on the stand-in's wrapper: a profile without it, refused `E76`; a profile with it, compiled. Per-scope choice is program text. A differential is available: an overlay with `rexit` nil changes no output and restores the peak, so output agreement is checkable, and P1's `cmp` is its first run. `M5` keeps per-runtime selection, the mapping from the `(memory …)` clause (`lib/surface/parse.chiral:939`), and its stated refusal or constraint on per-phase profiles. ⚑ *Under `enforcement/N70`, `crossing-wraps` is the projection of the `cross` rows, and H8 admits a port only through a `crossing-wraps` key (`lib/lowering/compile-emit.chiral:224-229`), so `scope`'s row projects into it, and the key the mark lowers by is one no source can spell, as `E259`'s exits are (`docs/elements/specs/E259-region-indexed-buffer-SPEC.md:58`). `N70` reads `scope` at family `pass`, drift in §9* |
 | 9 | `M7`, every backend | DEFERRED(`memory-discipline/M7`) | `renter` and `rexit` compose two new `Mach` primitives, a cursor read and a span zero, so the discipline stays ISA-free. x64 is built here, and `mach-listing` gets the same fields empty |
 | 10 | `alo-drop`, `mem-region` | DEFERRED(`memory-discipline/M3`, `memory-discipline/M6`) | Neither is touched |
 | 11 | A tail loop with a cell of state | RESOLVED, as a limit | Each iteration leaves its survivor, 24 B in `rmw`, so a reset per tick does not bound that loop. `P4` bounds it by leaving a word. No consumer names a loop form, and this row adds none. A nested outer scope bounds the rest |
 | 12 | A checkpoint inside a seal, `M9.md:345` | DEFERRED(`memory-discipline/M8`) | `M9` hands 32 MB per checkpoint to `M2`. A scope cannot wrap `buf-snapshot`, whose row names `st s`, so that copy stays. A write straight from the buffer to a crossing needs no `Arr`, which is `M8`'s table |
 | 13 | Prior art | Research, returned | FD-146 (`records/findings.md:4833`): the copy-once forward is Cheney's and sound here, since the source is discarded with one reader and a spare word. GHC and BEAM keep a live source, so they pay a table or lose sharing. MLKit covers the reset and the double copy. No pin contradicts the bound, so no `revisit` fires |
-| 14 | A `->` def holding a scope | RESOLVED, as a limit | `scope` is `=>`, because it moves machine state, as `lib/ports/process.port:20-35` argues for its neighbour. `prose-lint`'s callers are `=>` and `compile-front` is `->` (`lib/lowering/compile-front.chiral:487`), so `compile-all` holds the phase scope, which is `=>` at `lib/lowering/compile-all.chiral:18` |
-| 15 | Threads, and a raise through a scope | DEFERRED(`E26`, `docs/arcs/concurrency-arc.md:223-225`) | One cursor assumes one thread, and the concurrency census holds that seam. A raise past a scope leaves the cursor where it stands, which keeps garbage and dangles nothing. A continuation captured inside and resumed after the reset is `E26`'s to refuse, with `M9`'s obligation 2 |
-| 16 | The stack the program already uses | Out of scope | About 51 MB of the self-compile, `docs/benchmarks/OPT-CANDIDATES-2026-09.md:210`. The copy's own stack is new, question 18. Questions 17 to 23 are in §7 |
+| 14 | A `->` def holding a scope | RESOLVED, as a limit | `scope` is `=>`, because it moves machine state, as `lib/ports/process.port:20-35` argues for its neighbour. `prose-lint`'s callers are `=>` and `compile-front` is `->` (`lib/lowering/compile-front.chiral:520`, and `front-load` and `front-round` at `:510`, `:518`), so `compile-all` holds the phase scope, which is `=>` at `lib/lowering/compile-all.chiral:65` (⚑ *repointed from `:487` and `:18`; `ca-round` at `:34` is unannotated, and the SPEC states its arrow*) |
+| 15 | Threads, and a raise through a scope | DEFERRED(`E26`, `concurrency/CC1`, `docs/arcs/concurrency-arc.md:148`; ⚑ *read `:223-225`, which is the sealed region's seam*) | One cursor assumes one thread, and the concurrency census holds that seam. A raise past a scope leaves the cursor where it stands, which keeps garbage and dangles nothing. A continuation captured inside and resumed after the reset is `E26`'s to refuse, with `M9`'s obligation 2 |
+| 16 | The stack the program already uses | Out of scope | About 51 MB of the self-compile, stack and image together, `docs/arcs/memory-discipline-arc.md:179` (⚑ *read `docs/benchmarks/OPT-CANDIDATES-2026-09.md:210`, which holds no such figure*). The copy's own stack is new, question 18. Questions 17 to 23 are in §7 |
 
 **What this design assumes on the open author question, whether a per-object free is owed.**
 It assumes none exists and asks for none. Peak inside a scope stays total allocation in that
@@ -260,24 +260,24 @@ One NEEDS-AUTHOR, in §7. ⚑ *Dissolved by build and by derivation, §8.4, the 
   the zero constrain each other. The SPEC can cut it into commits, word fence first.
 - **Band:** `E81-E85`, already minted (`docs/arcs/memory-discipline-arc.md`, reserved block).
 - **Catalog row, replacing `docs/elements/catalog.md:332`:**
-  `| E82 | **`alloc-region`: a named scope reset at its boundary.** One known-key extern `scope`, its type fixed at load (⚑ *a row of the type table, §8.2*), whose literal block is placed between a cursor read and a reset by a pass before closure conversion. The result type decides what leaves: a word crosses alone, a first-order value crosses by a generated double copy with a window and a forward, and everything else is refused by name. `renter` and `rexit` go into both `Alloc` instances, and each reset zeroes its span, so every byte at or above the cursor reads zero. Peak inside a scope is inherited plus allocated plus survivors plus the copy's stack. `prog/prose-lint.prog` runs its default scope at 678 MB against 15,015 MB allocated, and self-compile at 224 MB against 450 MB | value heap reclaims nothing; `renter` and `rexit` have no caller | MLKit `resetRegions` and double copying, Cheney 1970 for the forward, Go `MADV_DONTNEED` as the rejected zero (`PAPER`/`IMPL`), FD-145 §6, §7, FD-146 | SH |`
+  `| E82 | **`alloc-region`: a named scope reset at its boundary.** One known-key extern `scope`, its type fixed at load (⚑ *a row of `enforcement/N70`'s table, §8.2, §9*), whose literal block is placed between a cursor read and a reset by a pass before closure conversion. The result type decides what leaves: a word crosses alone, a first-order value crosses by a generated double copy with a window and a forward, and everything else is refused by name. `renter` and `rexit` go into both `Alloc` instances, and each reset zeroes its span, so every byte at or above the cursor reads zero. Peak inside a scope is inherited plus allocated plus survivors plus the copy's stack. `prog/prose-lint.prog` runs its default scope at 678 MB against 15,015 MB allocated, and self-compile at 224 MB against 450 MB, measured before `E256`'s rounds (⚑ *the unscoped compile reads 489 MB at `ee5f9269`, §9*) | value heap reclaims nothing; `renter` and `rexit` have no caller | MLKit `resetRegions` and double copying, Cheney 1970 for the forward, Go `MADV_DONTNEED` as the rejected zero (`PAPER`/`IMPL`), FD-145 §6, §7, FD-146 | SH |`
 - **Ledger row, replacing `docs/elements/ledger.md:173`:**
-  `| E82 | alloc-region | design | `alloc-region`: a named scope reset at its boundary. Check: a gate phase with `prose-lint` over the default scope below `MemTotal`, rows equal to one process per path; word, `Str`, tree and shared-DAG survivors reading back whole, the DAG being the doubling term at N = 20 and N = 26; a spine of 1,000,000 cells whole under an unlimited stack and of 50,000 cells faulting by signal under the default limit; a result naming a literal or an older cell left in place; refusals for an arrow, a variable block, an unsaturated `scope`, an open type, a growing type, `Backend`, a redeclared `scope`, a raw name, a profile omitting `scope`, and a word laundered by a false declaration or a closure tag (⚑ *a false declaration is the type table's gate, and `E82` keeps one row, `scope` redeclared; a closure tag now reads right and is a run row, §8.1*); an allocation before the mark and an equal one inside the block staying distinct; zero rows after a reset and after a copy under both instances, with phase 56's rows unchanged and its overlays moved; a mutant per fill, per window and per forward; the `nil rexit` differential; BUILD RULE `C1 == C2` with both compiler phases scoped | `memory-discipline/M2` | SH |`
-- **Size:** about 19 files and 690 lines, with the compiler moving and a promotion owed, and
+  `| E82 | alloc-region | design | `alloc-region`: a named scope reset at its boundary. Check: a native gate, the judge `prog/gate-scope.chiral` and its front end `tools/test/scope.sh` (⚑ *`records/author-calls.md:546`, §9*), with `prose-lint` over the default scope below `MemTotal`, rows equal to one process per path; word, `Str`, tree and shared-DAG survivors reading back whole, the DAG being the doubling term at N = 20 and N = 26; a spine of 1,000,000 cells whole under an unlimited stack and of 50,000 cells faulting by signal under the default limit; a result naming a literal or an older cell left in place; refusals for an arrow, a variable block, an unsaturated `scope`, an open type, a growing type, a constructorless data at `E259`'s `Arr`, a `(st s)` operation inside a scope, `Backend`, a redeclared `scope`, a raw name, a profile omitting `scope`, and a word laundered by a false declaration or a closure tag (⚑ *a false declaration is the type table's gate, and `E82` keeps one row, `scope` redeclared; a closure tag now reads right and is a run row, §8.1*); an allocation before the mark and an equal one inside the block staying distinct; zero rows after a reset and after a copy under both instances, with phase 56's rows unchanged and its overlays moved; a mutant per fill, per window and per forward; the `nil rexit` differential; BUILD RULE `C1 == C2` with both compiler phases scoped | `memory-discipline/M2` | SH |`
+- **Size:** about 19 files and 690 lines (⚑ *about 23 files and 830 lines beside about 25 sample roots, with the walk shared and the gate native, §9*), with the compiler moving and a promotion owed, and
   `tools/test/apply-word.sh:147`'s pin moving with it.
-  - `lib/lowering/upper/scope-erase.chiral` about 155: the match and substitution of about 35 by `M9`'s count, the walk on `sp-rw`'s 20 lines
+  - ⚑ *The walk and the substitution are `E258`'s `sle-rw` and `sle-sub`, which `E259` already extends: `scope` is one more arm with a one-binder cutoff, about 15 lines, and the classifier and generator, about 100, sit in their own file because they read the `Sig` and emit `def`s, §9.* Read as written: `lib/lowering/upper/scope-erase.chiral` about 155: the match and substitution of about 35 by `M9`'s count, the walk on `sp-rw`'s 20 lines
     (`lib/lowering/upper/specialize-singleton.chiral:125-145`, per `M9`'s count), a classifier
     of 25, a generator of 70 against the script's 30 Python lines and 31 ground types of P5's copy.
   - `lib/memory/scope.chiral` about 10. `lib/module/loader.chiral` about 20, beside
     `load-extern-honest` at `:464`. ⚑ *The loader's check moves to the type table's row, §8.2, and `E82` adds one table row of about 2 lines, so about 672 lines here, 2026-11-06.*
   - Two `TInstr` arms: `lib/lowering/tal/ir.chiral` 2, and `lib/lowering/mach/emit-core.chiral`
     6, at the three sites `ti-bptr` holds (`:59`, `:124`, `:168`). `lib/lowering/mach/mach.chiral`
-    2 fields, `lib/lowering/x64/mach.chiral` about 25 including the clobber row at `:1443`,
+    2 fields, `lib/lowering/x64/mach.chiral` about 25 including the clobber row at `:1443` (⚑ *`x64-clobbers` at `:1444`*),
     `mach-listing` 2. `lib/lowering/tal/sys.chiral` about 25 for the window and forward routines.
     `lib/memory/alloc.chiral`, `alloc-growing.chiral`, `alloc-fixed.chiral` about 6, with no
     caller to break when a hook's arity moves.
   - `prog/prose-lint.prog` 1, `lib/lowering/compile-all.chiral` 2, `lib/lowering/tal/crossing-wraps.chiral` 1 row, the four overlays at `tools/test/samples/e255/` 1 each.
-  - A gate of about 400 lines: `E255`'s came in at 425 against a design estimate of 280
+  - ⚑ *A native judge, `records/author-calls.md:546`, on `E258`'s measured shape (`docs/elements/specs/E258-sandboxed-seal-SPEC.md:182-189`): the judge about 300, the front end about 120 building and judging nothing, about 25 roots of about 200, §9.* Read as written: a gate of about 400 lines: `E255`'s came in at 425 against a design estimate of 280
     (`docs/elements/specs/E255-zero-contract-pinned-SPEC.md`, step 1), so this figure carries
     that correction.
 - **Related:** [[arcs/memory-discipline-arc]], `docs/arcs/parts/memory-discipline-M8.md`,
@@ -333,21 +333,21 @@ The stand-in compiles the raw pair, so each row reads what the raw pair does and
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 17 | `scope` and `M9`'s `seal`: one form? | RESOLVED | Two forms over one walk. `docs/definitions/splitting-law.md` makes a split real where effect, cost or tier differ. `seal` is rank-2 with a row variable, erases to its body, costs nothing at run time and waits on `E39`. `scope` is a bare `=>` that moves machine state and costs a fill and a copy. Merging them hides a split. The walk, the literal match and the Term substitution have one type shape, so two copies are the spurious split: one pass at `lib/lowering/compile-front.chiral:494` with two arms, written bottom-up so either nesting exposes the inner block. The table below is what each arm needs |
+| 17 | `scope` and `M9`'s `seal`: one form? | RESOLVED | Two forms over one walk. `docs/definitions/splitting-law.md` makes a split real where effect, cost or tier differ. `seal` is rank-2 with a row variable, erases to its body, costs nothing at run time and waits on `E39`. `scope` is a bare `=>` that moves machine state and costs a fill and a copy. Merging them hides a split. The walk, the literal match and the Term substitution have one type shape, so two copies are the spurious split: one pass at `lib/lowering/compile-front.chiral:494` with two arms, written bottom-up so either nesting exposes the inner block. The table below is what each arm needs. ⚑ *That walk is `E258`'s `sle-rw` (`docs/elements/specs/E258-sandboxed-seal-SPEC.md:137-141`), defaultless on `sc-at`'s arms, and `E259` adds three arms to it; `scope` is one more, §9* |
 | 18 | A route for deep survivors | RESOLVED, as a limit | The native stack, under the limit the gates already run (`tools/test/diag.sh:56`). The fault is loud, and any non-tail walk of the same value meets it, as `lib/lowering/tal/bytes.chiral:11-13` states. The two named scopes reach 363,136 B. Cheney's scan is closed to this row: it reads a layout from each object, and a cell here has none. No consumer names a deep survivor. One that does is a `revisit` onto a typed queue or a last-field loop, both in FD-146 §5 |
-| 19 | Acyclicity | RESOLVED, as a precondition | A cell is written once, so a child is copied before its parent exists and the forward lands after the children return. A cycle would recurse to the stack fault. `M8`'s boxed write is the first form that builds one, and question 3's refusal fixture is what keeps it out of a scope. `M8` owes that row |
+| 19 | Acyclicity | RESOLVED, as a precondition | A cell is written once, so a child is copied before its parent exists and the forward lands after the children return. A cycle would recurse to the stack fault. `M8`'s boxed write is the first form that builds one, and question 3's refusal fixture is what keeps it out of a scope. `M8` owes that row. ⚑ *Every type the copy walks has constructors, whose cells are written once, since a constructorless carrier is refused; so no buffer is walked, §9* |
 | 20 | Every pointer is to an object start | RESOLVED | FD-146 §2 left this to the row. `str-sub` and `bslice` copy, `str->bytes` and `bytes->str` are the identity on the same start, and `ti-bptr` stays inside `lib/lowering/tal/sys.chiral`'s wrappers (`:6-11`). A forward over 3.3 MB of survivors reproduced stage 2 |
 | 21 | Float across a mark | RESOLVED, with a gate row | `M9`'s obligation 1 (`docs/arcs/parts/memory-discipline-M9.md:283-297`) binds here harder, since a value sunk into a block dangles. The mark and the reset are their own arms, so `fold-instr` and its neighbours refuse until they hold one. The row is in §6, with `M9`'s mutant |
 | 22 | A type that grows | RESOLVED | FD-146 §5 left this unread. `(data Nest ((A (type 0))) (nn) (nc (h A) (t (Nest (Pair A A)))))` loads, compiles and runs. Its ground instances have no finite set, so the generator refuses it by name |
-| 23 | The open calls | RESOLVED, as dependencies | `records/author-calls.md:749`: no dependency, as §5 states. `:747`: none, since `scope` takes no row argument. `:745`: question 3 holds under both options left and falls only under the reading that call says no proper option survives |
+| 23 | The open calls | RESOLVED, as dependencies | `records/author-calls.md:749`: no dependency, as §5 states. `:747`: none, since `scope` takes no row argument. `:745`: question 3 holds under both options left and falls only under the reading that call says no proper option survives. ⚑ *Both ruled (d), 2026-11-06. `scope`'s type holds no region binder and no row argument, and §9's probes read (d) as question 3 states* |
 
 | | `seal` arm | `scope` arm |
 |---|---|---|
 | matches | saturated, a literal block of two binders | saturated, a literal block of one binder |
 | reads | no type | `A`'s normal form and the signature's data forms |
 | writes | the body, with `s` as `Unit` and `u` as `unit` | the mark, the body, then a reset or the double copy, and the generated `def`s |
-| load check | its declared type, through `E39`'s row | its declared type |
-| waits on | `E39`, `records/author-calls.md:745`, `:747` | the NEEDS-AUTHOR below ⚑ *the type table's row, §8.4* |
+| load check | its declared type, through `E39`'s row (⚑ *`E258`'s `seal-fixed-ty`, one row of `enforcement/N70` once built*) | its declared type (⚑ *its row of `enforcement/N70`*) |
+| waits on | `E39`, `records/author-calls.md:745`, `:747` (⚑ *built at `5fb30345`, and ruled (d) both; `seal` is `E258`, building*) | the NEEDS-AUTHOR below ⚑ *the type table's row, §8.4* |
 
 **FD-146's list:** the stack term, §4 and question 18. The deep-spine row, §6. The forward's cost, the table above. The doubling subject, §6. Acyclicity, question 19. Cheney in the catalog row, §6.
 
@@ -437,7 +437,7 @@ that sample by name.
    carries `E39`'s row on each arrow and says it reddens if the two differ (`:163-165`). Text
    elaborated by the same path moves with it.
 2. **A data pin.** For each data type or indexed porttype the row names, the program's
-   declaration (`sig-data`, `lib/typing/kernel.chiral:411` at `HEAD`) equals the row's, constructors in
+   declaration (`sig-data`, `lib/typing/kernel.chiral:411` at `HEAD`, ⚑ *`:418` since `E39`*) equals the row's, constructors in
    order, fields, quantities and refinements. Q3 is why: a type's name is all `conv` reads.
    `E258`'s `seal-unit-ok?` and `E259`'s refusal of a constructor on `Buf` are two rows of this
    pin. A nullary porttype loads as `t-primty` and its carrier is keyed by the same name
@@ -476,7 +476,7 @@ pinned. That is T1. OCaml's `external` with a `%` primitive is checked against n
 is how `%identity` gives `Obj.magic`, and GHC wires its primops' types into the compiler from
 one table, which is T2. A grep of `records/findings.md` for `intrinsic`, `primop`,
 `wired-in` and `lang item` finds no row on the subject. The three are owed as a `research`
-row, with Rust's file pinned.
+row, with Rust's file pinned. ⚑ *Returned as FD-151 (`records/findings.md:5026`, `3c373a40`), which finds nothing against T1.*
 
 **Owner.** Not `E82`. The table judges every compiler-known name at load and costs nothing at
 run time; `E82` places a reset and a copy and costs a fill. Their effect and cost differ, so
@@ -509,4 +509,131 @@ the deferral rule (`docs/definitions/working-discipline.md:76-81`), which makes 
 a roster row and not an unminted number.
 
 **The design is ready for its DESIGN re-audit once that row is on the enforcement roster**, so
-that §5's condition cites a row. Opening it is clerical.
+that §5's condition cites a row. Opening it is clerical. ⚑ *Opened as `enforcement/N70` at `f01a20cf`, designed at `1d9625b7`; the re-audit is §9.*
+
+## 9. DESIGN re-audit after §8, 2026-11-06
+
+Lines above keep their numbers, since FD-146, `enforcement-N70.md`, `M3`, `M4` and `N25` cite
+them, so every correction above is a ⚑ in its own line and the reasons are here. Probes are
+single compiles on the promoted `bin/chirality-bin`, sha256 `ee5f9269…` (`E39` step 4,
+`5fb30345`), over `git archive HEAD` at `eb92ff7b` of `bin/`, `lib/` and `prog/`. No scratch
+compiler was built, so P1 to P5, §7's raw-pair rows and §7's copy rows stand at their figures.
+
+### 9.1 The routes, re-run on the promoted compiler
+
+| # | read at `24701a3f…` (§8) | read at `ee5f9269…` |
+|---|---|---|
+| R1 to R6 | 45; 42 then `OTHER-thing`; 66; 42; 42 then `OTHER-thing`; 53 | the same six |
+| Q1 | exit 139 | exit 139 |
+| Q2 | an address, then `OTHER-thing` | an address, then `OTHER-thing` |
+| Q3 | `base` prints an address | the same |
+| Q4 | exit 0 | exit 0 |
+| a raw name, `(extern nb-get-u64 (-> I64 I64))` and `nb-heap-allocated` | does not lower | `extern does not lower: nb-get-u64`, `: nb-heap-allocated` |
+| `scope` at Shape B's type, with no pass | unrun | `extern does not lower: lambda stays upper`, `E258`'s S1 text, so the pass-off mutant reads it |
+
+`E39`'s promotion leaves `PRB-124`'s routes closed and `PRB-123`'s four open. The fence stays
+false until `enforcement/N70` holds, which is the order §8.4 states: `E82` mints and specs now
+and builds after `N70`. `N70`'s ledger row carries Q1 to Q4 as gate rows
+(`docs/arcs/parts/enforcement-N70.md` §6, its ledger row), and `E82` keeps the one row of `scope` redeclared.
+The 84 keys re-count at `HEAD`: 16 in `op-parse`, 24 in `prim2lib-table`, 44 in `crossing-wraps`.
+
+### 9.2 `scope` beside the seal, under `E39`
+
+`seal` at `E258`'s declared text, `scope` at Shape B's, a `(data Buf ((s Region)) (buf (v I64)))`
+and a reader at `(=> (row (st s)) (0 s Region) (Buf s) I64)`.
+
+| # | root | read |
+|---|---|---|
+| S1 | a scope inside a seal block at `(row top)`, the scope's block reading the buffer | `load: effectful application outside the ambient row` |
+| S2 | the same, the scope's block pure, the read beside it in the seal block | loads; lowering stops at `lambda stays upper` |
+| S3 | S2 with the seal at `(row)` | refused with S1's text: the scope's own effect is outside `{st s}` |
+| S4 | a scope at `A := (Buf s)` whose block returns the older handle | loads |
+| S5 | a seal inside a scope's block | loads |
+
+So question 3 holds under `:745`'s (d), measured: the scope's `(=> Unit A)` is written where
+no region is in scope, so it covers no `st s`, and no buffer operation runs in a scope. A
+handle can pass through, S4, and it is older than the mark, so the window leaves it. S1 is the
+refusal fixture `M8` owed; `E82`'s gate takes it as a row. S3 is a cost the design did not
+state: a scope inside a sealed block needs the seal's row to hold the scope's effect.
+
+### 9.3 One walk, and it is `E258`'s
+
+Question 17 settled one walk with two arms. `E258` specced that walk as `sle-rw` in
+`lib/lowering/upper/seal-erase.chiral`, defaultless on `sc-at`'s arms
+(`docs/elements/specs/E258-sandboxed-seal-SPEC.md:128-147`), and `E259` adds three arms to it
+(`docs/elements/specs/E259-region-indexed-buffer-SPEC.md:219-221`). §6's size line named a
+`scope-erase.chiral` with its own walk on `sp-rw`, which is the spurious split question 17
+refused. `scope` is one more arm. Two differences are the SPEC's against the built code:
+
+1. `scope`'s block binds one name, so its substitution has a cutoff at `d` alone, where
+   `sle-sub` replaces `d` and `d + 1`.
+2. `sle-rw` is `(-> Term Term)`. The `scope` arm reads `A`'s normal form under the `Sig` and
+   emits `def`s, so either the walk takes the `Sig` and returns the `def`s it owes, or the arm
+   leaves a marked site that a second pass over the rewritten `Sig` classifies.
+
+A block under `the` is `t-ann` and is refused as a variable block is
+(`docs/elements/specs/E258-sandboxed-seal-SPEC.md:54`).
+
+### 9.4 The classifier and `E259`'s carriers
+
+`E259`'s five carriers are data with no constructor (`docs/elements/specs/E259-region-indexed-buffer-SPEC.md:136-139`),
+and a frozen `Arr` or `Harr` is an arena cell allocated through `ti-bnew` (`:209-211`).
+`is-enum` answers true for such a data, since `all-nullary` is true on an empty list
+(`lib/lowering/tal/erase.chiral:70`, `:75`). §4's word row cited `is-enum` for an enum, so as
+written `(Arr Str n)` built by a `seal-arr` inside a scope would cross as a word and the reset
+would zero what it points at: §2's dangling read with a clean exit, by a route `E259`'s SPEC
+opened after §8. Fixed in §4: the word row takes an enum with at least one constructor, and a
+constructorless data is refused by name. That is a limit: an `Arr` built in a scope does not
+leave it, and `Bytes` from `seal-bytes` leaves by the copy arm. No consumer names an `Arr`
+survivor; one that does is a `revisit` onto a copy arm over the carrier's length word, which
+`E259`'s snapshot routines already read. Question 19 then holds without a buffer in its walk.
+
+### 9.5 Figures
+
+| claim | check | result |
+|---|---|---|
+| self-compile with no scope | `os.wait4` over `ee5f9269…` on `prog/compiler.prog`, twice | 477,568 KiB both, 1.86 s, output `cmp` equal to the promoted binary, 1,659,256 B. MD-06's 439,900 KiB and P5's 446,944 KiB were earlier compilers |
+| P5's scopes | `lib/lowering/compile-all.chiral:34-70` | since `E256` the front loads once and each round runs `front-round` and `back-program-x`; a scope around `front-load` keeps the `Sig` alive across rounds, since `ca-round`'s retry reads it (`:61`). The SPEC re-measures survivors and peak at these three joins |
+| the two-reset heap | §2's survivors | 3,289,872 + 3,310,976 = 6,600,848 B stay below the emit phase, so 155.2 + 6.6 = 161.8 MB, and P5's 224.4 MB less that and 50.4 MB of stack and image leaves about 12 MB unattributed, where §2 read 15 |
+| P1, P3 | arithmetic | 662,052 KiB is 677.9 MB. 16,588,136 + 655,323,696 B is 656,164 KiB, 5.9 MB under P1 |
+| the doubling term | §7, N = 20 | depth 20 of 24 B nodes over one 8 B leaf: 20 × 24 + 8 = 488 B with the forward; without, 1,048,575 nodes and 1,048,576 leaves, 25,165,800 + 8,388,608 = 33,554,408 B, §7's figure exactly |
+| the stack limit | §7, 192.1 B per level | 8 MiB holds about 43,670 levels, between §7's 20,000 passing and 50,000 faulting |
+| the copy's bound | §4 | with the forward, the first copy holds each window cell once, so `t2 - t <= t - m`, and the second copy, from `m`, ends at or below `t`, where the first copy starts |
+| question 16's 51 MB | `docs/arcs/memory-discipline-arc.md:179` | 450 MB peak against 399.6 MB heap, stack and image together |
+
+### 9.6 Citations repointed
+
+`compile-front.chiral:494` to `:517` (twice), `:487` to `:520`; `compile-all.chiral:18` to
+`:65`, and the joins to `:68`, `:36`, `:39`; `mach.chiral:649-652` to `:649-655` (three
+places); `run-tests.sh:403` to `:402`; `kernel.chiral:411` to `:418`; `mach.chiral:1443` to
+`:1444`; `OPT-CANDIDATES-2026-09.md:210` to `memory-discipline-arc.md:179`;
+`concurrency-arc.md:223-225` to `:148`, `concurrency/CC1`. `M9.md:389` gives way to `E258`'s
+SPEC. The rest of §2's citations read what they claim at `HEAD`.
+
+### 9.7 Drift read and not edited
+
+| at | reads | measured |
+|---|---|---|
+| `docs/arcs/parts/enforcement-N70.md` §5 row 7 | `scope` as "one row at family `pass`" | H8 admits a port only through a `crossing-wraps` key (`lib/lowering/compile-emit.chiral:224-229`), and `N70` makes `crossing-wraps` the projection of its `cross` rows, so `scope`'s row projects into it; the mark's key is one no source spells. For `N70`'s DESIGN audit |
+| `docs/elements/specs/E259-region-indexed-buffer-SPEC.md:392-393` | a boxed value outliving its region is `M2`'s, question 8 | no `(st s)` operation runs in a scope, §9.2, so `E39`'s rule holds it and `E82`'s gate pins S1 |
+| `docs/elements/catalog.md:332`, `docs/elements/ledger.md:173` | the pre-pipeline `E82` | §6's two rows replace them |
+
+### 9.8 The charter
+
+1. **Citation truth.** The repoints of §9.6, each ⚑ in place.
+2. **Phantom feature.** One: §6 sized a walk `E258` already specs, §9.3. No shard in
+   [[banks/memory]] and neither `E258` nor `E259` resets a cursor, zeroes a span or copies by
+   type, so the rest of §3 stands.
+3. **Shape honesty.** A to E are distinct. The classifier's word row was open to a
+   constructorless data, §9.4, fixed.
+4. **Decision discipline.** §7's NEEDS-AUTHOR is dissolved (`records/author-calls.md:750`),
+   `:745` and `:747` are ruled (d), and `:749` is not a dependency. Each DEFERRED names a
+   minted `E#` or a roster row; the dependency on `enforcement/N70` is a designed roster row.
+5. **Mint packet.** `E82` sits in `E81-E85`, minted. The catalog row has five cells and the
+   ledger row six, each completes, the one-element reason holds, and neither names an unminted
+   `E#`.
+
+**Verdict: PASS.** No flip runs: `E82` is minted, so `pack.py --mint` would allocate a second
+number. The catalog and ledger rows of §6 replace `docs/elements/catalog.md:332` and
+`docs/elements/ledger.md:173`, and the roster row moves to `minted`, by hand. Next:
+`design-to-spec` for `E82`, which reads the code at `HEAD` and re-measures P5 on the rounds.
