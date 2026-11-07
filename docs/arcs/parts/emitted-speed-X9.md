@@ -5,7 +5,7 @@ title: the three-set agreement gate: one check reading the `Op` sum, the extern 
 kind: tool
 origin: new
 req: 5
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -48,7 +48,7 @@ run each and their scratch sources sit outside the tree.
   orchestrating session and this run, scoped to one file, builds none.
 - **Position sweep:** not applicable. The row designs a gate and a probe that
   print and compare; it designs no primitive that builds, formats, parses,
-  frees, indexes or crosses (`docs/banks/attack-position.md:14-15`).
+  frees, indexes or crosses (`docs/banks/attack-position.md:25-26`).
 
 ### The four places an operation lives
 
@@ -93,7 +93,8 @@ The surface reaches an `Op` through a string. An extern's name is a prim name,
 `erase-prim` hands it to `op-parse` (`erase.chiral:172`), and `op-parse`'s
 sixteen literals are a second spelling of `op-name`'s sixteen. No row under
 `tools/` names `op-parse` or `op-name` (`grep -rn` over `tools/` and `prog/`
-returns neither). Three scratch mutants of `lib/`, each compiled into the
+returns neither, outside the word `op-name` in a comment at
+`prog/scriba/flook.chiral:241`, a keybinding pair). Three scratch mutants of `lib/`, each compiled into the
 probe of probe b:
 
 | probe | the mutant | it compiles | what the probe printed |
@@ -112,11 +113,11 @@ reading, since no key names it.
 | idiom | where | what holds today |
 |---|---|---|
 | source text, read by an outside tool | `tools/ledger-lint/ledger-lint.py` | a gate in Python or shell is refused: every gate is chirality, and "No new gate is written in shell" (`records/author-calls.md:546`) |
-| source text, read natively through the compiler's reader | `E201`'s census reads each file with `read-all-forms` (`lib/surface/sexp.chiral:286`), so sub-form predicates a line scanner misses are expressible (`docs/elements/catalog.md:513`); `lib/evidence/blob-owner.chiral:39` reads blobs the same way for `E219`'s judge | built, two consumers |
+| source text, read natively through the compiler's reader | `E201`'s census reads each file with `read-all-forms` (`lib/surface/sexp.chiral:286`; `docs/elements/catalog.md:513`), its probe `prog/shape-census.prog` in the tree and its ledger rung `design` (`docs/elements/ledger.md:336`); `lib/evidence/blob-owner.chiral` imports the same reader (`:39`) and reads blobs with `read-all-str` (`:144`) for `E219`'s judge | the reader built; one consumer built (`E219`), one at `design` (`E201`) |
 | the compiler's own structures, read by a probe that asserts nothing | `prog/optimizer-census.prog:204-210` calls `compile-front` on a blob from stdin and destructures `fr-ok defs datas prims ports dsk`; its header gives the rule that the instrument never judges its own output (`:24-28`) | built; its verdict half `tools/test/opt-census.sh` is shell and unregistered (`:12-17`) |
 | what `compile-front` hands back | `FR` (`lib/lowering/compile-front.chiral:456`): `NData` with each constructor's name and field types (`lib/lowering/lowspec.chiral:69-70`), and `NPrim` with each pure extern's name, parameter types and return type (`:67`), where `NTalTy` tells `nt-i64` from `nt-data "Bool"` (`:30-33`). An extern whose type does not lower is dropped from the list (`compile-front.chiral:464-474`) | IMPLEMENTED |
-| the phase number | "RULED 2026-09-06 by the author: native tests and harnesses, and this file is the only authority for a phase number", a gate taking the first number colliding with nothing (`tools/test/run-tests.sh:357-360`; `records/author-calls.md:73`). `opt-census.sh` calls its own "not-a-phase" header stale (`:5-7`) | ruled |
-| the native gate form | a shell front end that builds and never judges, a judge as a raw `.chiral` module on `E208`'s floor built by the promoted binary, each mutant's whole red set pinned (`docs/elements/ledger.md:479`; worked example `tools/test/gate-judge.sh`); judges are `.chiral` with crossings from `.port` files (`records/author-calls.md:698`) | built, phase 41 |
+| the phase number | "RULED 2026-09-06 by the author: native tests and harnesses, and this file is the only authority for a phase number", a gate taking the first number colliding with nothing (`tools/test/run-tests.sh:356-358`; `records/author-calls.md:73`). `opt-census.sh` calls its own "not-a-phase" header stale (`:5-7`) | ruled |
+| the native gate form | a native judge built by the promoted binary reads what a shell front end built and compares against constants it holds (`docs/elements/catalog.md:657`; built, `docs/elements/ledger.md:479`; worked example `tools/test/gate-judge.sh:4-7`, a front end that "builds and judges nothing itself"); judges are `.chiral` with crossings from `.port` files (`records/author-calls.md:698`) | built, phase 41 |
 | the closure condition | a native judge is built by the promoted binary and "its import closure holds no module that defines what it judges" (`records/author-calls.md:545`); the judge floor imports `prelude/prelude` (`lib/evidence/gate-judge.chiral:28`), which defines `Op`, `op-name` and the externs | ruled |
 
 ### Probe b: the structures read works today
@@ -127,7 +128,7 @@ prelude and a `compile-main` returning 0, an 8,077 B blob) through
 `compile-front`, printed each `Op` constructor with its field count from
 `NData`, and printed each `NPrim` with `op-parse`'s answer, `op-name` of that
 answer, the signature, and the length of `op-bytes`. The probe blob was
-690,942 B; it compiled in 2,027 ms to an 827,768 B ELF, which ran in 15 ms.
+691,248 B; it compiled in 2,027 ms to an 827,768 B ELF, which ran in 15 ms.
 
 | read | count |
 |---|---|
@@ -151,10 +152,14 @@ and probe b agrees.
 - `docs/decisions/decision-bits-op-names.md:101-107` renames six `I64` externs
   with the `i` suffix, moving the strings in `prelude.chiral` and in
   `erase.chiral` together.
-- `emitted-speed/X8` adds the `I64` rotates under the names `rotli` and
-  `rotri` (`docs/decisions/decision-bits-op-names.md` §4).
+- `emitted-speed/X8` was to add the `I64` rotates under the names `rotli` and
+  `rotri` (`docs/decisions/decision-bits-op-names.md` §4). Its design audit is
+  BLOCKED on F1, whether `I64` keeps a rotate beside the `Bits` family at all
+  (`docs/arcs/parts/emitted-speed-X8.md:443-449`); under either answer it adds
+  no nullary constructor, and under yes its externs lower onto `E247`'s
+  `op-bits`.
 
-Each of the three edits the string side by hand in two files.
+Each edits the string side by hand in two files.
 
 ## 3. The delta
 
@@ -171,7 +176,7 @@ Subtracting §2:
    compile (probes c, d, f). The extern's signature against `op-cmp?` is also
    unchecked. This is what the gate reads.
 3. **Spent premises.** The row's reason for `opt-census.sh` staying out, the
-   phase number, was ruled on 2026-09-06 (`run-tests.sh:357-360`), and its
+   phase number, was ruled on 2026-09-06 (`run-tests.sh:356-358`), and its
    bash verdict form is closed to a new gate (`records/author-calls.md:546`).
    Requirement 5's "It fails today on `op-mulhi`" (`emitted-speed-arc.md:286-287`)
    was spent by `E189` (`:429-432`), so the gate's power to fail comes from
@@ -265,7 +270,7 @@ declaration, so no golden list of operations appears in the judge.
 | R1 | the constructors of `Op` equal in number the externs `op-parse` accepts | 16 and 16 |
 | R2 | every extern `op-parse` accepts has `op-name` of the answer equal to its own name | 16 of 16 |
 | R3 | every such extern takes two `I64` and returns `Bool` exactly when `op-cmp?` holds of its answer, `I64` otherwise | 13 and 3 |
-| R4 | every constructor of `Op` has zero fields; a fielded one fails with a message naming `E247` | 16 of 16 |
+| R4 | every constructor of `Op` has zero fields; a fielded one fails with a message naming `E247` (a fielded constructor with no extern reddens R1 and R4, measured at the audit, §7) | 16 of 16 |
 
 R1 with R2 is exact. R2 makes the accepted externs map one to one into `Op`,
 since two names parsing to one value would give that value two `op-name`s, and
@@ -286,17 +291,17 @@ one.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Source text or the compiler's structures | RESOLVED: structures, Shape B | §4; every gate is native (`records/author-calls.md:546`), which closes `ledger-lint`'s form; `E247`'s rewrite (`E247-…-SPEC.md:157-177`) breaks a form reader |
-| 2 | Which phase number | RESOLVED: the first free at SPEC time | `tools/test/run-tests.sh:357-360`; `records/author-calls.md:73`. The SPEC re-reads the file, since other SPECs claim numbers |
+| 2 | Which phase number | RESOLVED: the first free at SPEC time | `tools/test/run-tests.sh:356-358`; `records/author-calls.md:73`. The SPEC re-reads the file, since other SPECs claim numbers |
 | 3 | Whether `op-bytes` gets a row | RESOLVED: no row; MU4 pins the kernel's refusal | probes a, e; a row that fails only where the build already fails measures nothing (`docs/banks/verification.md:260-264`, the mutant rule) |
 | 4 | The judge's closure holds `prelude/prelude`, which defines `Op`, `op-name` and the externs | RESOLVED: accepted, and the judge applies none of them | every judge imports it through the floor (`lib/evidence/gate-judge.chiral:28`) and every gate is native (`:546`), so `:545`'s condition is met by keeping `lowering/tal/erase` and `lowering/x64/mach` out of the judge and reading only the probe's lines |
 | 5 | The probe judging itself | RESOLVED: it asserts nothing | `prog/optimizer-census.prog:24-28`; the same split `E201` took (`docs/elements/catalog.md:513`) |
-| 6 | `E247` lands a fielded constructor | DEFERRED(`E247`) | R4 fails closed on it. If this element lands first, `E247` step 2 extends the probe and judge to `op-bits`: the names `bits-name` gives over `bits-op-all` and `bits-w-all`, each round-tripping through `op-parse`. If `E247` lands first, this element's SPEC carries that half. Either way the second to land owes it; `E247`'s audited SPEC does not know this row, which is a `revisit` trigger for it |
+| 6 | `E247` lands a fielded constructor | DEFERRED(`E247`) | R4 fails closed on it, and R1 with it, since `op-bits`'s spelled names reach no extern (§7). If this element lands first, `E247` step 2 extends the probe and judge to `op-bits`: the names `bits-name` gives over `bits-op-all` and `bits-w-all`, each round-tripping through `op-parse`. If `E247` lands first, this element's SPEC carries that half. Either way the second to land owes it; `E247`'s audited SPEC does not know this row, which is a `revisit` trigger for it |
 | 7 | The clobber table, a fourth place on `op-name`'s strings with the default `clb-rcx` (`mach.chiral:1463-1484`) | out of this row; a roster row is owed | requirement 5 names three sets (`emitted-speed-arc.md:281-287`). The fitting form is construction, an exhaustive `Op` function in place of the string keys, which moves emitted code and the `Str`-keyed clobber interface (`emit-core.chiral:160-165`). This run edits no arc file, so the orchestrating session opens the row |
 | 8 | `prelude.chiral`'s `:41` comment calls `op-name` the inverse of `op-parse` | RESOLVED: R2 is that claim checked | §2 |
-| 9 | Dependence on `X4`, `X6`, `X8` | RESOLVED: none on `X4` or `X6`; `X8` is a consumer | `X4` serves requirement 2, a pass graded alone (`emitted-speed-arc.md:261`), and `X6` requirement 4, the residual (`:274`). Landing before `X8`'s build lets R1 to R3 check `X8`'s two constructors, which the arc already allows (`:474`) |
+| 9 | Dependence on `X4`, `X6`, `X8` | RESOLVED: none on `X4` or `X6`; none on `X8` | `X4` serves requirement 2, a pass graded alone (`emitted-speed-arc.md:261`), and `X6` requirement 4, the residual (`:274`). `X8` is BLOCKED on F1 (`docs/arcs/parts/emitted-speed-X8.md:443-449`) and adds no nullary constructor under either answer; an `I64` rotate lowered onto `op-bits` falls under question 6. The arc lets this row run at any point (`:474`) |
 | 10 | Prior art | owed research | how LLVM's TableGen and GCC's `.def` files hold an opcode enumeration, its encoder and its names in agreement; no `FD` row pins either (§4) |
 | 11 | A bank for the operation set | owed to the session | §2; the arc's own measurement (`emitted-speed-arc.md:111-114`) |
-| 12 | The arc text this design finds spent | owed to the session | the row's title premise (§3 item 3) and requirement 5's "fails today on `op-mulhi`" (`emitted-speed-arc.md:286-287`) |
+| 12 | The arc text this design finds spent | owed to the session | the row's title premise (§3 item 3); requirement 5's "fails today on `op-mulhi`" (`emitted-speed-arc.md:286-287`) and its extern-block cite `:59-72`, now `:59-74`; `:474`'s "fails against the tree as it is"; and the goal's "finds exactly one difference today" (`docs/goals/emitted-speed.md:139-140`) |
 
 No question needs the author. `status: draft`.
 
@@ -330,3 +335,74 @@ No question needs the author. `status: draft`.
 
 Every `E#` named here is already minted. `X4`, `X6` and `X8` are roster rows.
 The clobber table's row is owed (§5 question 7).
+
+## 7. DESIGN audit, 2026-11-07
+
+Read against the working tree, `master` at `62abf16b` with other lanes'
+uncommitted hunks in `lib/`, `prog/` and `tools/test/run-tests.sh`. Probes ran
+from scratch copies of `lib/` under
+`/tmp/claude-0/-workspace-chirality/294b32ac-ed81-436c-ae2b-3410918ebd27/scratchpad/x9-audit/`,
+one build at a time, with `bin/chirality-bin` sha256 prefix
+`17a6769dc042e467f5fc6345`, 1,757,560 B.
+
+**Verdict: PASS.** No author-tier FLAG. Nothing cites this file by line, so
+the FIXes below edit in place.
+
+| # | check | finding |
+|---|---|---|
+| 1 | Citation truth | every `file:line` in §1, §2, §4 and §5 opened in the live tree. FIXes: the position sentence is `docs/banks/attack-position.md:25-26`, not `:14-15`; the phase-number ruling is `tools/test/run-tests.sh:356-358` in the working tree, three places; `docs/elements/catalog.md:513` does not say a line scanner misses sub-form predicates, `E201`'s ledger rung is `design` (`docs/elements/ledger.md:336`), and `blob-owner.chiral` reads with `read-all-str` (`:144`), so that row now says so; `docs/elements/ledger.md:479` carries no gate form, which is `docs/elements/catalog.md:657` and `tools/test/gate-judge.sh:4-7`, and "each mutant's whole red set pinned" had no source and is dropped; the grep of `tools/` and `prog/` for `op-name` finds one unrelated comment word (`prog/scriba/flook.chiral:241`); probe b's blob was 691,248 B, not 690,942 B, which is the swapped-`bor` mutant's blob from the designer's run |
+| 2 | Phantom feature | no bank holds the operation set; phase 32 (`tools/test/mul-widen.sh`) judges `mulhi` and `mulhu`'s values and no set agreement; `Op` constructor names occur in three `lib/` files only. The delta is real |
+| 3 | Shape honesty | three distinct shapes, differing in what the judge reads and whether `lib/` moves. Shape A's forbid holds against `E247` step 2 as specced (`docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md:157-177`) |
+| 4 | Decision discipline | question 9 rested on `X8` adding two `I64` constructors; `X8`'s audit is BLOCKED on F1 (`docs/arcs/parts/emitted-speed-X8.md:443-449`) and adds none under either answer. FIX in §2 and question 9. Question 6 FIX: a fielded constructor reddens R1 as well as R4, measured below. Question 4 follows the precedent reading of `:545`'s closure condition that `crypto-primitives/K16` question 5 took (`docs/arcs/parts/crypto-primitives-K16.md:217`): no expected value is computed by calling the module judged. Question 12 FIX: three more spent arc and goal lines named. Questions 10 and 11 stay owed to the session |
+| 5 | Mint packet | band `UNASSIGNED` matches `docs/arcs/emitted-speed-arc.md:16`. The catalog row has the 7 fields `E280`'s has and the ledger row 5; `op-agree` is a new category, which the axis allows (`docs/elements/ledger.md:24-26`). `E189`, `E201`, `E208`, `E219` and `E247` are minted. The one-element reason holds |
+| 6 | Position sweep | not applicable: the probe reads a fixed subject through the compiler's own front end and the judge reads the probe's lines |
+
+**Probes re-run.** The designer's probe source with an `op-cmp?` column
+added built in 1,983 ms to an 827,768 B ELF and printed, the column aside,
+byte for byte what probe b printed: 16 constructors, all nullary; 35 externs;
+16 accepted, each round-tripping; 13 `I64` returns and 3 `Bool`, the three
+being the `op-cmp?` ones. Seven scratch `lib/` copies, one edit each, were
+built and their lines read by an awk transcription of R0 to R4 (the SPEC's
+judge is unwritten, so this tests the rows' arithmetic, not a judge):
+
+| mutant | red set |
+|---|---|
+| MU1, `(extern mulhu …)` deleted | R1 (16 against 15) |
+| MU2, `"bor"` parses to `(op-bxor)` | R2 |
+| MU3, `(op-rotl)` armed everywhere but `op-parse` | R1 (17 against 16) |
+| MU4, `(op-rotl)` in the sum alone | R0, `load: non-exhaustive case` |
+| MU5, `mulhu` returns `Bool` | R3 |
+| MU6, `op-name` spells `bxor` as `bxr` | R2 |
+| MU7, `op-cmp?` loses `op-lei` | R3 |
+| `(op-bits (w I64))` armed in `op-name`, `op-bytes`, `bini-body` | R1 and R4 |
+
+Every pinned red set in §5 and the ledger row holds.
+
+**The spent premises.** Both hold as spent, and both are session-owed text,
+not FLAGs. The title's "unregistered because it takes no phase number" was
+ruled away on 2026-09-06 (`tools/test/run-tests.sh:356-358`), and
+`opt-census.sh`'s own header calls itself stale (`:5-7`). "It fails today on
+`op-mulhi`" was spent by `E189`: `lib/prelude/prelude.chiral:73-74` binds
+`mulhi` and `mulhu`, and the probe reads 16 against 16. The requirement's
+power to fail moves to the mutants, which [[banks/verification]] Shard 7
+requires anyway.
+
+**`E247`'s SPEC.** Its step 2 appends a fielded `op-bits` to `Op` and its
+spelled names carry a space, so no extern parses to it; on landing it turns
+this phase red at R1 and R4. That is fail-closed, as question 6 intends, and
+the extension falls to whichever lands second. `E247`'s audited SPEC does not
+know this row, so a `revisit` of it against this element is session-owed once
+this mints. It is not author-tier.
+
+**Against the queue and the arc's other designs.** No memopts addendum moves
+this row past its claim (`MO13`). `X4` (`E280`) and `X5` name no `Op` edit;
+`X5`'s audit counts `op-agree` as a category this row opens. `X8`'s block is
+handled above. `X10` and `X11` are blocked on matters outside the operation
+set.
+
+**Not verified here.** The 15 ms run time; the phase's total cost at seven
+probe builds; `op-cmp?`'s column in the SPEC's probe beyond this scratch copy;
+prior art in TableGen and GCC's `.def` files, still owed research.
+
+**Next step.** The session runs `python3 tools/pack/pack.py emitted-speed/X9 --mint`,
+then opens the clobber-table row (question 7) and the `E247` revisit.
