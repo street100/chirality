@@ -1,0 +1,61 @@
+RUSTI25860	Implied bounds on nested references + variance = soundness hole
+CVERSLIFE	which has a `'static` lifetime, allowing us to translate an arbitrary lifetime
+RUSTI24292	std::thread::JoinGuard (and scoped) are unsound because of reference cycles
+RUSTI41622	MutexGuard<Cell<i32>> must not be Sync
+RUSTI57893	builtin trait-object impl and user written ones can unsoundly overlap
+GHCI1496	Newtypes and type families combine to produce inconsistent FC(X) axiom sets
+GHCI9562	Type families + hs-boot files = unsafeCoerce
+GHCI21705	Safe Haskell package trusting doesn't care about module reexports
+HSUNSAFEIO	is not type safe.  For example:
+TWEAGLINEXC	<title>On linear types and exceptions | Tweag</title>
+BORRLINEXC	On the incompatibility of linear types and traditional exception handling.
+LINBASEPR516	Fix double-free bug in `RIO`
+GHCI18799	Linear types: GADTs and role inference
+IDRISI3544	Transmuting between function parameter quantities can cause runtime crash
+IDRISI3003	Chez's eager evaluation of zero-argument functions is unsound
+AUSTRALI437	Writable references can be copied freely + unboxReadRef = unsoundness bug
+PONYI4579	Incorrect aliasing of iso when using match
+PONYPR4588	Fix soundness problem when matching `iso` variables
+PONYREL041	## Fix unsound checks for return subtyping
+KOKAI263	termination checker ignores types with recursive occurances in negative position
+LHI159	recursion via data-types or references makes termination checker unsound
+LHI1339	Unsoundly Proving 1 = 2 and false
+LHI2410	Inferred types cause unsoundness in the importing module (leaking `False`)?
+FSTARI4585	MD5 collisions in refinement and lambda SMT identities allow proving False
+FSTARI4562	Local let-rec syntax-hash collisions allow proving False
+FSTARI1538	Type check falsely succeeds with --n_cores x where x > 1
+ROCQCRIT	#### guard checker forgot to check non-structural arguments of fixpoint
+ROCQCRIT	#### guard condition was unknown to be inconsistent with propositional extensionality in library Sets
+ROCQCRIT	#### rocqchk trusts the serialized VM bytecode segment
+ROCQCRIT	#### nativenorm reading back closures as arbitrary floating-point values
+ROCQCRIT	#### array literals longer than max_length not rejected by the typechecker
+ROCQCRIT	#### conversion would compare the mutated version of primitive arrays instead of undoing mutation where needed
+ROCQCRIT	#### Print Assumptions does not report Unset Universe Checking used during functor application
+COQPAULIN88	<meta name="citation_title" content="Inductively defined types"/>
+COQPOSV	(* Negative occurrence *)
+AGDAI8564	Function call tricks positivity checker
+AGDAI8565	Positivity bug with builtins
+AGDAI8688	Occurrence analysis ignores sorts: a Level argument used only in Set l is Nonvariant, giving universe resizing
+AGDAI1946	Sized types allow a type which is both inductive and coinductive in an inconsistent way
+CERTIKOSSPJ	a serious bug in the Special J typing rules that would undermine the
+APPELFPCC	conditions. A bug in the VCgen will lead to the wrong
+LXEBPF049C	What can be seen in line '10:' is that 32 bit bounds reach an invalid state
+NACLDISC	</span> mask required by the validator aligns the address in the register
+NACLHAR09	validator disassembler logic flaw
+PZROWHAM15	<h3>NaCl sandbox escape</h3>
+SARASWAT97	<TITLE>Java is not type-safe</TITLE>
+NAMINUNSND	Java and Scala's Type Systems are Unsound
+WASMTGHSA	mistakenly would calculate a 35-bit effective address instead of WebAssembly's defined 33-bit effective address
+OCAMLEFF52	<div class="pre caml-output ok">Exception: Stdlib.Effect.Continuation_already_resumed.</div>
+EFFPOLY18	it has long been known that a naive combination of polymorphic effects and let-polymorphism breaks type safety
+CAJAADV15	`%Generator%.constructor` is the original
+SANDDRILL23	capes the sandbox by traversing the prototype chain to the
+ATSPRFUN	However, this is not enforced in the current implementat
+WYVERN17	A Capability-Based Module System for Authority Control
+SECCOMP2MP69	set can be bypassed by a malicious program that sets
+SECCOMP2MP69	Before Linux 4.8, the seccomp check will not be run again after the tracer is
+SECUNOT2MP69	However, there is a time-of-check, time-of-use race here,
+SECUNOT2MP69	the existing filters allow the use of
+WATSONWOOT07	<title>Exploiting Concurrency Vulnerabilities in System Call Wrappers | USENIX</title>
+ARMOIOURING	security tools relying on system call monitoring are “blind” to rootkits
+GSBKCTF23	io_uring vulnerabilities were used in all the submissions which bypassed our mitigations.

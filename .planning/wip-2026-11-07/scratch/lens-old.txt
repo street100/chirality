@@ -1,0 +1,27 @@
+[LN] records/lenses/problems.md:1631 PRB-116 cites 'm10.prog' and no such file is in the tree
+[LN] records/lenses/problems.md:1645 PRB-117 carries a note while `unreviewed`. A note is the author's words: mark the ruling or move the text to `measured:`
+[LN] records/lenses/problems.md:1659 PRB-118 carries a note while `unreviewed`. A note is the author's words: mark the ruling or move the text to `measured:`
+[LN] records/lenses/problems.md:1673 PRB-119 carries a note while `unreviewed`. A note is the author's words: mark the ruling or move the text to `measured:`
+[LN] records/lenses/problems.md:1687 PRB-120 carries a note while `unreviewed`. A note is the author's words: mark the ruling or move the text to `measured:`
+[LN] records/lenses/problems.md:1687 PRB-120 level 'lowering' is outside (goal arc row element doc source)
+[LN] records/lenses/problems.md:1701 PRB-121 carries a note while `unreviewed`. A note is the author's words: mark the ruling or move the text to `measured:`
+[LN] records/lenses/problems.md:1715 PRB-122 carries a note while `unreviewed`. A note is the author's words: mark the ruling or move the text to `measured:`
+[LN] records/lenses/problems.md:1715 PRB-122 level 'lowering' is outside (goal arc row element doc source)
+[LN] records/lenses/problems.md:1729 PRB-123 has no `note:` field
+[LN] records/lenses/problems.md:1742 PRB-124 has no `note:` field
+[LN] records/lenses/problems.md:1742 PRB-124 checked '2026-11-07, every route reads true on `24701a3f…` (MD-09)' is not YYYY-MM-DD
+[LN] records/lenses/problems.md:1755 PRB-125 has no `note:` field
+[LN] records/lenses/problems.md:1768 PRB-126 has no `note:` field
+[LN] records/lenses/problems.md:1781 PRB-127 has no `note:` field
+[LN] records/lenses/problems.md:1794 PRB-128 has no `note:` field
+[LN] records/lenses/problems.md:1794 PRB-128 level 'tool' is outside (goal arc row element doc source)
+[LN] records/lenses/problems.md:1794 PRB-128 graduated `from: `E39`'s `design-to-spec` run` and no such row exists in any lens
+[LN] records/lenses/problems.md:1807 PRB-129 has no `note:` field
+[LN] records/lenses/problems.md:1807 PRB-129 graduated `from: `E256` step 4` and no such row exists in any lens
+[LN] records/lenses/gaps.md:467 GAP-34 carries a note while `unreviewed`. A note is the author's words: mark the ruling or move the text to `measured:`
+[LN] records/lenses/gaps.md:467 GAP-34 level 'design' is outside (goal arc row element doc source)
+[LN] records/lenses/limits.md:355 LIM-26 is 'accepted' and names owner 'none. The target declaration (`crypto-primitives/K13`) could state that no early reader runs on the canonical target; whether that is a declaration or a refusal is open.'. Nothing owns a limit in those states
+[LN] records/lenses/unspoken.md:745 UNS-54 carries a note while `unreviewed`. A note is the author's words: mark the ruling or move the text to `measured:`
+[LN] records/lenses/unspoken.md:759 UNS-55 carries a note while `unreviewed`. A note is the author's words: mark the ruling or move the text to `measured:`
+
+lens: 264 row(s), 25 finding(s)

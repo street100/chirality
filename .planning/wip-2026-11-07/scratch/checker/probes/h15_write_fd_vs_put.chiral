@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(target Svc (require run (-> I64 I64)))
+(profile P (ports put) (target Svc))
+(def compile-main (=> I64 I64) (lam (n) (do (write-fd 1 (str->bytes "x")) 0)))

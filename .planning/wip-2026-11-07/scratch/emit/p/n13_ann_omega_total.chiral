@@ -1,0 +1,8 @@
+(target Svc (require run (-> I64 I64)))
+(profile P (ports) (target Svc) (total))
+(data Bad () (mk (f (the (type 0) (-> Bad I64)))))
+(declare unmk (-> Bad Bad I64))
+(def unmk (lam (b x) (case b ((mk f) (f x)))))
+(declare selfapp (-> Bad I64))
+(def selfapp (lam (b) (unmk b b)))
+(def compile-main (-> I64 I64) (lam (n) (selfapp (mk selfapp))))

@@ -1,0 +1,30 @@
+/bin/bash: line 1: bc: command not found
+e168_cap_thread rc=0 t= 
+/bin/bash: line 1: bc: command not found
+e168_common_mode rc=0 t= 
+/bin/bash: line 1: bc: command not found
+e168_empty_floor rc=0 t= 
+/bin/bash: line 1: bc: command not found
+e168_mut_identical rc=0 t= 
+/bin/bash: line 1: bc: command not found
+e168_mut_survived rc=0 t= 
+/bin/bash: line 1: bc: command not found
+e168_rank_floor rc=0 t= 
+/bin/bash: line 1: bc: command not found
+e170_conv_eta rc=0 t= 
+/bin/bash: line 1: bc: command not found
+e170_fixed_digest rc=3 t= 
+/bin/bash: line 1: bc: command not found
+e170_infer_arms rc=0 t= 
+/bin/bash: line 1: bc: command not found
+e170_port_twin rc=0 t= 
+/bin/bash: line 1: bc: command not found
+e170_port_zeros rc=1 t= chirality compile: failed (exit 1): load: effectful application at a pure seat (use => not ->)  
+/bin/bash: line 1: bc: command not found
+e170_qtt_semiring rc=0 t= 
+/bin/bash: line 1: bc: command not found
+e170_refine_top rc=0 t= 
+/bin/bash: line 1: bc: command not found
+e170_resolve_observe rc=0 t= 
+/bin/bash: line 1: bc: command not found
+e170_suite_main rc=0 t= 

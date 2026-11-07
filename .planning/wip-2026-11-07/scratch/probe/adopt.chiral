@@ -1,0 +1,4 @@
+(import "ports/fd")
+(target Svc (require run (-> I64 I64)))
+(profile P (ports fd-close) (target Svc))
+(def compile-main (=> I64 I64) (lam (n) (case (fd-close (adopt-fd 9)) (unit 7))))

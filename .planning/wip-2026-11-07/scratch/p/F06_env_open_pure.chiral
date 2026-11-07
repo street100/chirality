@@ -1,0 +1,6 @@
+(import "prelude/prelude")
+(porttype Env)
+(extern env-open (-> Unit Env))
+(extern env-close (-> (1 e Env) Unit))
+(def pf (-> I64 I64) (lam (n) (case (env-close (env-open unit)) (unit n))))
+(def compile-main (=> Unit I64) (lam (u) (pf 3)))

@@ -1,0 +1,7 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(target Svc (require run (-> I64 I64)))
+(def shout (=> Str Unit) (lam (s) (print s)))
+(end-module "scratch/shout")
+(profile P (ports put) (target Svc))
+(def compile-main (=> I64 I64) (lam (n) (do (shout "x") 0)))

@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(import "ports/stdio")
+(def p (=> (refine I64 (> 0)) I64) (lam (x) (do (put (str-cat "p got " (str-cat (i64->str x) "\n"))) x)))
+(def g (=> I64 I64 I64) (lam (x y) (case (<i 0 y) (true (p x)) (false 0))))
+(def compile-main (=> I64 I64) (lam (n) (g -5 3)))

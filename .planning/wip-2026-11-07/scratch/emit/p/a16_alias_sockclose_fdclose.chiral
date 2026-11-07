@@ -1,0 +1,6 @@
+(import "ports/fd")
+(import "ports/sock")
+(import "ports/stdio")
+(target Svc (require run (-> I64 I64)))
+(profile P (ports sock-close put) (target Svc))
+(def compile-main (=> I64 I64) (lam (n) (case (fd-close (adopt-fd 1)) (unit (do (put "still here\n") 16)))))

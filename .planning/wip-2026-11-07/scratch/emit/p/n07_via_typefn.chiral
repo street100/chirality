@@ -1,0 +1,3 @@
+(def Neg (-> (type 0) (type 0)) (lam (T) (-> T I64)))
+(data Bad () (mk (f (Neg Bad))))
+(def compile-main (-> I64 I64) (lam (n) 0))

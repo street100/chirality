@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(target Svc (require run (-> I64 I64)))
+(profile P (ports) (target Svc) (total))
+(def compile-main (-> I64 I64) (lam (n) (/ 100 (- n n))))

@@ -1,0 +1,5 @@
+(import "ports/stdio")
+(target Svc (require run (-> I64 I64)))
+(profile Putter (ports put) (target Svc))
+(def shout (=> Str Unit) (lam (s) (print s)))
+(def compile-main (=> I64 I64) (lam (n) (do (put "putter") 42)))

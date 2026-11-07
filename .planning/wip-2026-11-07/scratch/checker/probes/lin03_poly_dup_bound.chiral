@@ -1,0 +1,6 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def dup (-> (0 A (type 0)) A (Pair A A)) (lam (A x) (pair x x)))
+(def compile-main (=> Unit I64)
+  (lam (u) (let ((1 f (adopt-fd 5))) (case (dup Fd f)
+    ((pair a b) (do (fd-close a) (do (fd-close b) 0)))))))

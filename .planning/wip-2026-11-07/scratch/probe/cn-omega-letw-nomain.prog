@@ -1,0 +1,12 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(data TaskR () (t-done) (t-again (1 k (=> I64 TaskR))))
+(data Tasks () (ts-nil) (ts-cons (fd I64) (1 k (=> I64 TaskR)) (1 tl Tasks)))
+(declare drive (=> (1 k (=> I64 TaskR)) I64 Unit))
+(def drive (lam (k i) (case (k i) ((t-done) unit) ((t-again k2) (drive k2 (+ i 1))))))
+(def run (=> (1 t Tasks) I64)
+  (lam (t) (case t
+    (ts-nil 0)
+    ((ts-cons fd k rest) (case (drive k fd) (unit (let (c (run rest)) (+ 1 c))))))))
+(def step (=> (1 s Sock) I64 TaskR) (lam (s n) (case (sock-close s) (unit (t-done)))))
+(def compile-main (=> I64 I64) (lam (n) 0))

@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(extern time-mono (-> I64 I64))
+(def f (-> I64 I64) (lam (n) (time-mono n)))
+(def compile-main (=> Unit I64) (lam (u) (f 0)))

@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(data P1 (A) (p1 (x A)))
+(def k (=> (1 f Fd) Unit) (lam (f) (case (p1 Fd f) ((p1 a) (fd-close a)))))
+(def compile-main (=> Unit I64) (lam (u) 0))

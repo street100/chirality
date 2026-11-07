@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(import "ports/stdio")
+(def show (=> Str Unit) (lam (s) (put (str-cat "[" (str-cat s (str-cat "] -> " (str-cat (i64->str (str->i64 s)) "\n")))))))
+(def compile-main (=> I64 I64) (lam (n) (do (show "-5") (show "-0") (show "007") (show "5\n")
+  (case (=i (str->i64 "9223372036854775808") (- -9223372036854775807 1)) (true (put "2^63 parses to INT_MIN\n")) (false (put "2^63 other\n"))) 5)))

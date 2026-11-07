@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(extern nb-sys-write (-> I64 Bytes I64 I64))
+(target Svc (require run (-> I64 I64)))
+(profile P (ports) (target Svc))
+(def compile-main (-> I64 I64) (lam (n) (nb-sys-write 1 (str->bytes "raw\n") 4)))

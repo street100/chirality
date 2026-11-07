@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def r3 (=> Unit I64) (lam (u) (let ((1 r (socketpair unit))) (case r (_ 0)))))
+(def compile-main (=> I64 I64) (lam (n) 0))

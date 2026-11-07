@@ -1,0 +1,3 @@
+(import "prelude/prelude")
+(extern heap-allocated (-> Unit I64))
+(def compile-main (=> Unit I64) (lam (u) 0))

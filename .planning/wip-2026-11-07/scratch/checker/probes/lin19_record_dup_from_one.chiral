@@ -1,0 +1,6 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(data Tup () (tup (1 a Fd) (1 b Fd)))
+(def compile-main (=> Unit I64)
+  (lam (u) (let ((1 f (adopt-fd 5)))
+    (case (tup f f) ((tup a b) (do (fd-close a) (do (fd-close b) 0)))))))

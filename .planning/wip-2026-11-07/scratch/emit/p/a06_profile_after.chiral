@@ -1,0 +1,4 @@
+(import "ports/stdio")
+(def compile-main (=> I64 I64) (lam (n) (do (print "late profile") 6)))
+(target Svc (require run (-> I64 I64)))
+(profile P (ports) (target Svc))

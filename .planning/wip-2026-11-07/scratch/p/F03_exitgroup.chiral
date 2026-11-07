@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(extern nb-sys-exit-group (-> I64 I64))
+(def pf (-> I64 I64) (lam (n) (nb-sys-exit-group 42)))
+(def compile-main (=> Unit I64) (lam (u) (pf 0)))

@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def drop (-> (0 A (type 0)) A I64) (lam (A x) 0))
+(def compile-main (=> Unit I64)
+  (lam (u) (drop Fd (adopt-fd 5))))

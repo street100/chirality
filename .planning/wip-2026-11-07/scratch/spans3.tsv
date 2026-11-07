@@ -1,0 +1,19 @@
+LINHASKTEX	It includes multiplicity polymorphism, but to avoid clutter
+LINHASKTEX	version~\cite{extended_version})}
+LINHASKTEX	\begin{theorem}[Progress]\label{thm:progress-denotational}
+LINHASKTEX	\ensuremath{∀\Varid{p}. (\Conid{Int}\to _{\Varid{p}}\;\Conid{Int})\to \Conid{Bool}}; in which case \ensuremath{(\Varid{g}\;\Varid{f})} is, indeed, typeable.
+ALMSLONG	(T-Absalg)
+ALMSLONG	language only function types carry qualifiers.
+ALMSLONG	which means that Thread.fork will not call its argument
+FDEGTLDI	[B-UN] Γ ` τ : ? x /∈ Γ, ∆
+FDEGTLDI	[B-LIN] Γ ` τ : ◦ x /∈ Γ, ∆
+FDEGTLDI	[T-LAM] [Γ; ∆], x:τ1 c Γ′; ∆′ Γ′; ∆′ ` e : τ2 ∆ = · ∨ κ = ◦
+FDEGTLDI	[K-SUB] Γ ` τ : ?
+FDEGTLDI	Lemma 3 (Progress).
+FDEGTLDI	Lemma 8 (Parametricity).
+WALKERSUB	Unlike term variables, type variables can always be used in an unrestricted
+WALKERSUB	q λx:T.t abstraction
+WALKERSUB	q(Γ ) Γ , x:T1 ` t2 : T2
+WALKERSUB	• q(T) if and only if T = q′ P and qvq′
+WALKERSUB	un (Γ1, Γ2)
+ALMSLONG	Γ ` Σ  ϕ Γ ` τ1 : ϕ1

@@ -86,7 +86,7 @@ one after the other in either order, and the second rebases on the first.
 ### Step 1: the tracer
 
 - **Target:** new `tools/bench/step-count.py`, grown from the design's probe
-  (`scratchpad/x6/slotwin2.py` under the design session's scratchpad, 64 lines, present
+  (`.planning/wip-2026-11-07/scratch/x6/slotwin2.py` under the design session's scratchpad, 64 lines, present
   on 2026-11-07).
 - **Change:**
   1. **Image.** Read the ELF; refuse (`REFUSE elf`, exit 2) unless it is ELF64 x86-64
@@ -189,7 +189,7 @@ one after the other in either order, and the second rebases on the first.
   - **KA1, the replay.** When `bin/chirality-bin` still hashes
     `17a6769dc042e467f5fc6345`, the mode's `sB`, `sI`, `sD` and `sA` rows equal P3 cell
     for cell. Otherwise the tool run on the design's saved ELFs
-    (`scratchpad/x6/e-s{B,I,D,A}-{1,3}` under the design session's scratchpad) gives the
+    (`.planning/wip-2026-11-07/scratch/x6/e-s{B,I,D,A}-{1,3}` under the design session's scratchpad) gives the
     same cells; if both are gone, KA1 is reported not run and the doc says so.
   - **KA2, fields from source.** `sD`'s field writes equal 80 × 4 + 11 × 16 = 496, from
     80 `Q4` and 11 `St` (`lib/crypto/chacha.chiral:72-96`, `:114`).

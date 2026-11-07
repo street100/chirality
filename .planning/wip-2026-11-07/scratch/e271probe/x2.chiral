@@ -1,0 +1,3 @@
+(import "prelude/prelude")
+(def q (=> (refine Bool (> 5)) I64) (lam (x) 0))
+(def compile-main (=> I64 I64) (lam (n) 0))

@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def compile-main (=> Unit I64)
+  (lam (u) (case (socketpair unit) ((sp-err m) 1) ((sp-ok a _) (do (sock-close a) 0)))))

@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(extern pty-read (-> I64 I64 I64))
+(def f (-> I64 I64) (lam (n) (pty-read n 4)))
+(def compile-main (=> Unit I64) (lam (u) (f 3)))

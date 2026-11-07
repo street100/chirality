@@ -1,0 +1,6 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(target Svc (require run (-> I64 I64)))
+(profile P (ports put) (target Svc))
+(def app (=> (=> Str Unit) Str Unit) (lam (g s) (g s)))
+(def compile-main (=> I64 I64) (lam (n) (do (app (the (=> Str Unit) (lam (s) (print s))) "x") 0)))

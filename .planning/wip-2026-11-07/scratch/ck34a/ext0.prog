@@ -1,0 +1,7 @@
+(import "prelude/prelude")
+(import "ports/stdio")
+(def p (=> (refine I64 (> 0)) I64) (lam (x) x))
+(def p0 (=> (refine I64 (>= 0)) I64) (lam (x) x))
+(extern e (-> (w n I64) (refine I64 (> n) (< 3))))
+(def r (=> I64 I64) (lam (k) (p (e 0))))
+(def compile-main (=> I64 I64) (lam (n) 0))

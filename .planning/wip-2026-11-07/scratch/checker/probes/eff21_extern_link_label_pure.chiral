@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(extern nb-sys-write (-> I64 Bytes I64))
+(def f (-> I64 I64) (lam (n) (nb-sys-write 1 (str->bytes "leak\n"))))
+(def compile-main (=> Unit I64) (lam (u) (f 0)))

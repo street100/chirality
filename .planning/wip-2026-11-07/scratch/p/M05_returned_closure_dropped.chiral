@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def mk (=> (1 f Fd) (=> Unit Unit)) (lam (f) (lam (u) (fd-close f))))
+(def k (=> I64 I64) (lam (n) (let (c (mk (adopt-fd n))) 0)))
+(def compile-main (=> Unit I64) (lam (u) 0))

@@ -1,0 +1,6 @@
+ALMSLONG	because the resulting kind is outside the scope of α. Qualifier A is a safe bound for
+ALMSLONG	Main Theorem 55 (Type soundness).
+ALMSLONG	Proof. By theorem 54 (Progress), theorem 36 (Preservation), and induction on the
+ALMSLONG	−→ ˆα) U
+LINHASKTEX	Δ ⊢ u : A}{Γ+πΔ ⊢ t
+ALMSLONG	−→ β 〈α〉

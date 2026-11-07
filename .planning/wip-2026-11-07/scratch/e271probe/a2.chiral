@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(def p (=> (refine I64 (> 0)) I64) (lam (x) x))
+(def a2 (=> (refine I64 (>= 0)) I64) (lam (x) (case (<i x 0) ((true) (p x)) ((false) 42))))
+(def compile-main (=> I64 I64) (lam (n) (a2 3)))

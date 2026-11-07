@@ -1,0 +1,112 @@
+lin01_pair_field_unbound	UAF/DF binders	minted Fd into polymorphic Pair, case out, close twice
+lin02_poly_dup_unbound	UAF/DF binders	polymorphic dup over an unbound mint
+lin03_poly_dup_bound	UAF/DF binders	polymorphic dup over a q1 let binder
+lin04_poly_drop_bound	UAF/DF binders	q1 binder passed to a polymorphic ω parameter and dropped
+lin05_poly_drop_unbound	UAF/DF binders	unbound mint passed to a polymorphic ω parameter and dropped
+lin06_list_param_omega	UAF/DF binders	(List Fd) at an ω parameter, consumed twice
+lin07_list_same_fd_twice	UAF/DF binders	one q1 Fd consed into a list twice
+lin08_rebind_then_use_old	UAF/DF + aliasing	let-rebind f to g, close g, then close f
+lin09_shadow_leaks_outer	UAF/DF binders	inner let shadows outer f, outer never closed
+lin10_closure_let_omega_twice	UAF/DF binders	closure over q1 param bound at ω let, applied twice
+lin11_closure_never_called	UAF/DF binders	closure over q1 param built and never applied
+lin12_ho_q1_param_called_twice	UAF/DF binders	HO def takes closure at q1, applies it twice
+lin13_returned_closure_let_omega	UAF/DF binders	def returns a closure over its q1 param; caller passes an unbound mint, binds the closure at ω, applies twice
+lin14_closure_in_record	UAF/DF binders	closure over q1 param stored in a record field
+lin15_closure_in_record_bound	UAF/DF binders	same, caller passes a q1 binder
+lin16_recursion_close_and_recurse	UAF/DF binders	recursive def closes f then recurses with f
+lin17_case_scrutinee_and_arm	UAF/DF binders	close f in the scrutinee and again in the arm
+lin18_case_scrutinee_is_cap	UAF/DF binders	record of two Fds, one field binder closed twice
+lin19_record_dup_from_one	UAF/DF binders	one Fd into both q1 fields of a record
+lin20_untyped_def_double_close	UAF/DF binders	untyped def closes its argument twice
+lin21_declare_then_untyped_def	UAF/DF binders	declare (1 f Fd), untyped def body closes twice
+lin22_maybe_field_unbound	UAF/DF binders	minted Fd in (some _), closed twice
+lin23_let_omega_of_pair	UAF/DF binders	Pair holding a mint bound at ω, cased twice
+lin24_cond_one_branch	UAF/DF binders	cond: Fd closed in one branch only
+lin25_partial_app_capture	UAF/DF binders	partial application (cl2 (adopt-fd 5)) bound at ω, applied twice; no lambda anywhere
+lin26_poly_consumer_twice_unbound	UAF/DF binders	polymorphic (0 A) with x:A at ω applies a q1 consumer to x twice; instantiated A=Fd with an unbound mint; no closure
+lin27_poly_consumer_twice_bound	UAF/DF binders	same with a q1 let binder
+lin28_partial_app_to_ho	UAF/DF binders	partial application of an unbound mint passed to an ω HO def that applies it twice
+lin29_partial_app_bound	UAF/DF binders	partial application of a q1 binder bound at ω, applied twice
+lin30_closure_from_case_arm	UAF/DF binders	returned closure chosen in a case arm, unbound mint, applied twice
+lin31_let_omega_record_linear_field	UAF/DF binders	record with q1 Fd fields bound at ω let, cased twice
+lin32_param_omega_record_linear_field	UAF/DF binders	record with linear fields at an ω parameter
+lin33_param_omega_record_used_twice	UAF/DF binders	same, record cased twice in the body
+lin34_module_boundary_returned_closure	UAF/DF binders	lin13 with mk behind an (end-module) boundary
+lin35_module_boundary_double_close	UAF/DF binders	double close inside a def behind an (end-module) boundary
+lin36_erased_param_then_use	UAF/DF binders	extern with an erased (0 f Fd) parameter
+lin37_recursive_returned_closure	UAF/DF binders	recursive def returns closure over its q1 param, unbound mint, applied twice
+lin38_sock_pair_dup_closure	UAF/DF binders	socketpair field binder captured by a closure bound at ω, applied twice
+lin39_case_arm_drops_field	UAF/DF binders	sp-ok arm closes a, never b
+lin40_case_wildcard_only	UAF/DF binders	(case (socketpair unit) (_ 0)): both Socks dropped by a wildcard arm
+lin41_case_wildcard_after_err	UAF/DF binders	sp-err arm, then (_ 0) over sp-ok
+lin42_case_wildcard_bound_q1	UAF/DF binders	q1 let r, (case r ((sp-err m) 1) (_ 0))
+lin43_wildcard_on_cap_param	UAF/DF binders	q1 parameter r, wildcard arm drops its Socks
+lin44_field_omega_decl	aliasing, fields (IMPLEMENTED)	data with an ω field of type Fd
+lin45_underscore_field_binder	UAF/DF binders	field pattern named _ inside sp-ok
+lin46_wildcard_then_reuse_scrutinee	UAF/DF binders	wildcard arm re-cases the q1 scrutinee
+lin47_wildcard_pool	UAF/DF + aliasing	(case (pool-create 4096) (_ 0)): Pool and Fd dropped
+lin48_wildcard_defeats_e168_cap_drop	UAF/DF binders (E168 shape)	(1 bld Builder) discharged by (case bld (_ 0))
+lin49_case_named_defeats_e168_cap_drop	UAF/DF binders (E168 shape)	(1 bld Builder) discharged by (case bld ((builder v) 0))
+al01_pool_stale_handle	aliasing binders	pool-write twice through the original Pool handle
+al02_pool_let_omega_poolr	aliasing binders	PoolR bound at ω, cased twice for two Pools
+al03_pool_two_names_closure	aliasing binders	closure over a field-bound Pool, two Pools out
+al04_pool_two_names_closure_unbound	aliasing binders	closure over an unbound Pool (from a def), applied twice: two live Pool handles for one buffer
+eff01_poly_id_returns_crossing	IO from pure	pure def applies (id (=> I64 I64) eff)
+eff02_list_of_crossings	IO from pure	pure def applies a => taken from a List
+eff03_pair_of_crossing	IO from pure	=> from a Pair field
+eff04_maybe_crossing	IO from pure	=> from a Maybe field
+eff05_let_alias	IO from pure	let-alias eff, apply
+eff06_recursion_base_case	IO from pure	recursion, crossing in the base case
+eff07_cond_branch	IO from pure	crossing in one cond branch
+eff08_do_put_in_pure	IO from pure	(do (put ...) n) in a -> def
+eff09_inner_lambda_pure_applied	IO from pure	-> inner lambda calls eff
+eff10_inner_crossing_lambda_applied	IO from pure	=> inner lambda applied in -> body
+eff11_declare_pure_def_crossing	IO from pure	declare g ->, def g =>, pure caller
+eff12_declare_pure_untyped_def	IO from pure	declare g ->, untyped def body calls eff
+eff13_foldl_with_crossing	IO from pure	crossing inside a lambda passed to foldl
+eff14_poly_apply	IO from pure	=> passed to a polymorphic (-> A B) parameter
+eff15_poly_apply_typevar_fn	IO from pure	=> through a type variable F, applied in -> body
+eff16_module_boundary	IO from pure	eff behind (end-module), -> caller
+eff17_curried_crossing_saturated_in_pure	IO from pure	(-> I64 (=> I64 I64)) saturated in a -> body
+eff18_record_field_ctor_then_apply	IO from pure	box a crossing, case it out, apply
+eff19_def_value_crossing_closure	IO from pure	non-lam def aliasing eff, pure caller
+eff20_erased_type_arg_hides_call	IO from pure	crossing as ω argument beside an erased type argument
+eff21_extern_link_label_pure	IO from pure (extern)	(extern nb-sys-write (-> ...)), a link-lib label, called from ->
+eff22_extern_wrapper_label_pure	IO from pure (extern)	(extern wrap-put (-> Str Unit)), a wrapper label
+eff23_spine_crossing_after_arity	IO from pure (extern)	write-fd declared (-> I64 Bytes (=> Unit I64)): crossing arrow past machine arity, 2 args in a -> body
+eff24_spine_crossing_extra_arg_print	IO from pure (extern)	print declared (-> Str (=> Unit Unit)), 1 arg in a -> body
+eff25_extern_close_pure	IO from pure (extern)	close declared ->
+eff26_extern_heap_allocated_pure	IO from pure (extern)	heap-allocated declared ->
+eff27_extern_nb_poll_pure	IO from pure (extern)	nb-poll declared ->
+eff28_extern_sock_close_pure_i64	IO from pure (extern)	sock-close re-typed (-> I64 Unit)
+eff29_extern_time_mono_pure	IO from pure (extern)	time-mono (a => port extern with no crossing-wraps row) declared ->
+eff30_extern_spine_erased_middle	IO from pure (extern)	write-fd with an erased middle binder, pure spine
+eff31_redeclare_port_extern_pure	IO from pure (extern)	import ports/clock, redeclare time-mono ->
+eff32_unwrapped_crossing_pure_called	IO from pure (extern)	time-mono declared -> and called from a -> def
+eff33_type_level_computed_arrow	IO from pure	parameter typed (Arr false), a def computing (=> I64 I64)
+eff34_stuck_dependent_arrow	IO from pure	parameter typed (Arr b), b erased, applied
+eff35_nonarrow_def_ctor	IO from pure	non-arrow def (pair (eff 1) 2)
+eff36_typevar_data_field	IO from pure	(Hold (=> I64 I64)) field via type parameter, applied in ->
+eff37_annot_as_pure_conv	IO from pure	(the (-> I64 I64) eff)
+h00_control_print_outside	syscall (H8)	control: print under (ports put)
+h01_shared_wrapper_sock_close	syscall (H8)	(ports fd-close socketpair), program calls sock-close twice
+h01b_shared_wrapper_fd_close_via_sock_close	syscall (H8)	(ports sock-close), program calls fd-close
+h01c_control_sock_close_unnamed	syscall (H8)	control: (ports socketpair) only, sock-close called
+h01d_shared_wrapper_nb_poll_vs_poll	syscall (H8)	(ports nb-poll), root declares and calls poll
+h02_shared_wrapper_lsock_vs_close	syscall (H8)	(ports close) with close undeclared
+h03_closure_in_record	syscall (H8)	bare extern print stored in a record field
+h03b_closure_in_record	syscall (H8)	print wrapped in a lambda stored in a record field
+h04_first_class_extern	syscall (H8)	bare extern print passed to a HO def
+h04b_ho_lambda	syscall (H8)	print wrapped in a lambda passed to a HO def
+h05_module_boundary	syscall (H8)	print reached through a def behind (end-module)
+h06_recursion_branch	syscall (H8)	print in a recursion's base case
+h07_exit_outside	syscall (H8)	exit under (ports put)
+h08_halt_outside	syscall (H8)	halt under (ports put)
+h09_profile_in_imported_module	syscall (H8)	profile declared inside an (end-module) extent
+h10_unreached_def	syscall (H8)	print in a def compile-main never reaches
+h11_pool_write_outside	syscall (H8)	pool-write omitted from the port set
+h12_let_alias_extern	syscall (H8)	(let (g print) (g "x"))
+h13_partial_app_extern_closure	syscall (H8)	print reached through a partial application
+h14_trace_vs_put	syscall (H8)	trace under (ports put)
+h15_write_fd_vs_put	syscall (H8)	write-fd under (ports put), do over I64
+h15b_write_fd_vs_put	syscall (H8)	write-fd under (ports put), let

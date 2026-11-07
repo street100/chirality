@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(data Tag ((A (type 0))) (tag))
+(def r5 (-> (Tag (=>1 I64 Unit)) (Tag (=> I64 Unit))) (lam (t) t))
+(def compile-main (=> I64 I64) (lam (n) 0))

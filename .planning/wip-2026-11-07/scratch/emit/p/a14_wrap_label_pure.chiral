@@ -1,0 +1,2 @@
+(extern wrap-print (-> Str I64))
+(def compile-main (-> I64 I64) (lam (n) (wrap-print "pure-print")))

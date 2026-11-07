@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def twice1 (=> (1 k (=> I64 Unit)) I64) (lam (k) (do (k 0) (do (k 1) 0))))
+(def compile-main (=> Unit I64) (lam (u) (let ((1 f (adopt-fd 5))) (twice1 (the (=> I64 Unit) (lam (x) (fd-close f)))))))

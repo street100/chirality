@@ -1,0 +1,6 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def drop (-> (0 A (type 0)) A I64) (lam (A x) 0))
+(def mk (=> (0 A (type 0)) (=> Unit A) I64) (lam (A gen) (drop A (gen unit))))
+(def compile-main (=> Unit I64)
+  (lam (u) (mk Fd (the (=> Unit Fd) (lam (v) (adopt-fd 5))))))

@@ -1,0 +1,6 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def eff (=> I64 I64) (lam (n) (do (put "x") n)))
+(def Arr (-> Bool (type 0)) (lam (b) (case b ((true) (-> I64 I64)) ((false) (=> I64 I64)))))
+(def v (Pair I64 I64) (pair (eff 1) 2))
+(def compile-main (=> Unit I64) (lam (u) 0))

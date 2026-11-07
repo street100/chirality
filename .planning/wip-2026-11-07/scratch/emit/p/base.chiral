@@ -1,0 +1,2 @@
+(import "ports/stdio")
+(def compile-main (=> I64 I64) (lam (n) (do (print "hi") 7)))

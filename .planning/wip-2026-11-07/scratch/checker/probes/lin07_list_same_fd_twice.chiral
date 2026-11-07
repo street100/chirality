@@ -1,0 +1,6 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def close-all (=> (1 xs (List Fd)) Unit)
+  (lam (xs) (case xs (nil unit) ((cons h t) (do (fd-close h) (close-all t))))))
+(def compile-main (=> Unit I64)
+  (lam (u) (let ((1 f (adopt-fd 5))) (do (close-all (cons f (cons f nil))) 0))))

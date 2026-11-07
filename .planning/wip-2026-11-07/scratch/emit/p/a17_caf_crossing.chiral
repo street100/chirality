@@ -1,0 +1,5 @@
+(import "ports/stdio")
+(target Svc (require run (-> I64 I64)))
+(profile P (ports) (target Svc))
+(def banner Unit (print "caf"))
+(def compile-main (-> I64 I64) (lam (n) (case banner (unit 17))))

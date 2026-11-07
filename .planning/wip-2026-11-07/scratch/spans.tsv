@@ -1,0 +1,98 @@
+WALKERSUB	2. Unrestricted data structures may not contain linear data structures. More
+WALKERSUB	These containment rules state that linear data structures can
+WALKERSUB	such that it is reflexive, transitive and
+WALKERSUB	rule (T-Abs), if the qualifier q is un then the variables in Γ , which will inhabit
+WALKERSUB	Fortunately, the containment constraint disallows the linear variable x
+WALKERSUB	we cannot risk duplicating unknown qualifiers, which
+WALKERSUB	lin v p (Q-LinP)
+WALKERSUB	p v un (Q-PUn)
+WALKERSUB	ifier p is related to itself via the general reflexivity rule. Consequently, lin-
+WALKERSUB	contain other data with qualifier p.
+WALKERSUB	q1vq2 so that it is sound in the presence of qualifier polymorphism. Since
+WALKERSUB	1.3.2 Lemma [Type Substitution]:
+WALKERSUB	1.3.3 Exercise [«]: Sketch the proof of the type substitution lemma.
+WALKERSUB	1.2.11 Theorem [Preservation]:
+WALKERSUB	1.2.12 Theorem [Progress]:
+WALKERSUB	1.2.14 Exercise [«««, 3]: Prove progress and preservation using TAPL, Chapters 9
+WALKERSUB	made safe assumptions about how abstract type qualifiers may be used.
+WALKERSUB	q(Γ ) FV(T1) ⊆ ∆ ∆; Γ , x:T1 ` t2 : T2
+WALKERSUB	explicitly check that Γ1 and Γ2 contain no linear variables using the condition
+WALKERSUB	quantification over qualifiers. A good example of both sorts of polymorphism
+WALKERSUB	q Λp.t qualifier abstraction
+WALKERSUB	q(Γ ) ∆, p; Γ ` t : T
+WALKERSUB	Γ , x:p P = (Γ1, x:p P) ◦ Γ2
+ALMSLONG	As in Alms, the function arrow carries a usage qualifier (ϕ),
+ALMSLONG	which specifies whether the function is unlimited or one-use.
+ALMSLONG	expressions (ϕ), which form a bounded, distributive lattice over type variables with
+ALMSLONG	U and A as bottom and top. We can thus give K type
+ALMSLONG	| 〈α〉 qualifier of type variable
+ALMSLONG	Definition 2 (Qualifier subsumption). We say that ϕ1 is subsumed by ϕ2 in Γ,
+ALMSLONG	written Γ |= ϕ1 v ϕ2, if for all valuations V consistent with Γ, V(ϕ1) v V(ϕ2).
+ALMSLONG	Unlike DILL, not all types in Σ are necessarily affine. Since types whose usage
+ALMSLONG	qualifier involves type variables are not known to be unlimited, we place those in
+ALMSLONG	Within its scope, α is considered a priori affine, regardless of how it may eventually
+ALMSLONG	the qualifier of a function type should be at least as restrictive as the qualifiers of the
+ALMSLONG	The kind of an arrow type, in rule K-Arr, is just the qualifier expression attached
+ALMSLONG	First, an unlimited-use function can always be used where a one-use function is
+ALMSLONG	For example, the function for creating a new thread in Alms, Thread.fork, has type
+ALMSLONG	for an affine calculus but not a linear one, as they implicitly support weakening by
+ALMSLONG	of affine or polymorphic kind cannot be contracted.
+ALMSLONG	Theorem 8 (Principal qualifiers5). If Γ; Σ B λx:τ.e : τ1
+ALMSLONG	Theorem 55 (Type soundness). If B {}; e : τ then either e diverges or there exists
+ALMSLONG	This extended version includes more detailed proofs in appendix A.
+ALMSLONG	Qualifier A is a safe bound for any instantiation of α, and no terms have types that lose
+ALMSLONG	same function multiple times with different qualifiers in the argument types, and the
+ALMSLONG	Lemma 30 (Monotonicity of kinding).
+ALMSLONG	Theorem 55
+ALMSLONG	to find the least upper bound of the usage qualifiers of variables
+ALMSLONG	in the affine environment, and it requires that the function type’s qualifier be equally
+ALMSLONG	discovers that the best usage qualifier for the
+FDEGTLDI	that the rule K-ARROW gives τ1 κ
+FDEGTLDI	→ τ2 the kind κ regardless of the kinds of τ1 and τ2. As described in Section 1.2, this decouples
+FDEGTLDI	Linear variables must not inadvertently be captured by unre-
+FDEGTLDI	stricted function closures. To this end, rule T-LAM constrains its
+FDEGTLDI	linear context ∆ according to the λ’s kind annotation κ: ∆ must be
+FDEGTLDI	empty if κ is ?. We thus ensure that an unrestricted function cannot
+FDEGTLDI	4 The lemmas in this section of the paper have all been proved in Coq; the
+FDEGTLDI	source scripts of our proofs are available from the last author’s web pages.
+FDEGTLDI	Lemma 5. If Γ; ∆ ` v : τ and Γ ` τ : ? then ∆ = ·.
+FDEGTLDI	Note that Substitution (3) does not hold if e′ is permitted to
+FDEGTLDI	Lemma 6 (Preservation).
+FDEGTLDI	Theorem 7 (Type soundness).
+FDEGTLDI	it should always be safe to replace a linear type variable with an
+FDEGTLDI	unrestricted type; we thus allow subkinding via the rule K-SUB.
+FDEGTLDI	subkinding allows any type to be considered as linear and hence
+FDEGTLDI	Type application must check that the kind of the supplied type
+FDEGTLDI	q5 should be lin if q1 is), which can be captured (at the expense of
+FDEGTLDI	for instance—while those that are on arrows account for captured
+FDEGTLDI	adopts the value restriction [35], permitting type abstraction only
+FDEGTLDI	Rule K-ALL, by contrast, simply gives ∀α:κ.τ the same kind
+FDEGTLDI	κ ::= ?
+FDEGTLDI	→ τ2 the kind κ regardless of
+FDEGTLDI	Type Soundness We have verified in Coq that System F◦ enjoys
+FDEGTLDI	lin λx:lin bool.
+RUSTSCOPE	pub fn scope&lt;'env, F, T&gt;(f: F) -&gt; T
+RUSTSCOPE	'scope, 'env&gt;) -&gt; T,</div>
+RUSTSCOPE	FnOnce</a>(&amp;'scope
+RUSTSCOPE	as the scope guarantees all threads will be joined at the end of the scope.
+RUSTSCOPE	will be automatically joined before this function returns.
+RUSTSCOPE	This lifetime must outlast the call to
+RUSTSCOPE	lifetime represents the lifetime of whatever is borrowed by the scoped threads.
+RUSTSCOPEST	() -&gt; T + 
+RUSTSCOPEST	Unlike non-scoped threads, threads spawned with this function may
+RUSTREFCLOS	indicating that they can be called once
+RUSTREFCLOS	A closure which does not move out of any captured variables implements
+RUSTREFCLOS	following traits if allowed to do so by the types of the captures it stores:
+RUSTREFCLOS	unique immutable or mutable reference, and if all values it captures by copy
+RUSTREFCLOS	closure does with captured values,
+LINHASKTEX	{Γ+πΔ ⊢ t u  :  B}
+LINHASKTEX	{ωΓ + x :_1 A ⊢ x : A}
+LINHASKTEX	multiplicity variables (ranged over by the metasyntactic
+LINHASKTEX	But while \calc{} has \emph{polymorphism}, it does not have \emph{subtyping}.
+LINHASKTEX	It can be given the two following incomparable types:
+LINHASKTEX	Thus, \HaskeLL{} features quantification over multiplicities and
+LINHASKTEX	\begin{theorem}[Type preservation]\label{thm:type-safety}
+LINHASKTEX	\begin{definition}[equivalence of multiplicities]
+LINHASKTEX	\inferrule{Γ ⊢ t :  ∀p. A}
+LINHASKTEX	{Γ ⊢ λ_π (x{:}A). t  :  A  →_q  B}\text{abs}
+LINHASKTEX	The lack of subtyping is a deliberate choice in our design: it is well

@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(extern wrap-put (-> Str Unit))
+(def pf (-> I64 I64) (lam (n) (case (wrap-put "PWNED") (unit n))))
+(def compile-main (=> Unit I64) (lam (u) (pf 0)))

@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(target Svc (require run (-> I64 I64)))
+(profile P (ports close) (target Svc))
+(def compile-main (=> I64 I64) (lam (n) (do (fd-close (adopt-fd 9)) 0)))

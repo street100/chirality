@@ -1,0 +1,1365 @@
+A Capability-Based Module System
+for Authority Control∗†
+Darya Melicher1, Yangqingwei Shi2, Alex Potanin3, and
+Jonathan Aldrich4
+1 Carnegie Mellon University, Pittsburgh, PA, USA
+2 Carnegie Mellon University, Pittsburgh, PA, USA
+3 Victoria University of Wellington, Wellington, New Zealand
+4 Carnegie Mellon University, Pittsburgh, PA, USA
+Abstract
+The principle of least authority states that each component of the system should be given author-
+ity to access only the information and resources that it needs for its operation. This principle is
+fundamental to the secure design of software systems, as it helps to limit an application’s attack
+surface and to isolate vulnerabilities and faults. Unfortunately, current programming languages
+do not provide adequate help in controlling the authority of application modules, an issue that
+is particularly acute in the case of untrusted third-party extensions.
+In this paper, we present a language design that facilitates controlling the authority granted
+to each application module. The key technical novelty of our approach is that modules are ﬁrst-
+class, statically typed capabilities. First-class modules are essentially objects, and so we formalize
+our module system by translation into an object calculus and prove that the core calculus is type-
+safe and authority-safe. Unlike prior formalizations, our work deﬁnes authority non-transitively,
+allowing engineers to reason about software designs that use wrappers to provide an attenuated
+version of a more powerful capability.
+Our approach allows developers to determine a module’s authority by examining the capab-
+ilities passed as module arguments when the module is created, or delegated to the module later
+during execution. The type system facilitates this by identifying which objects provide capabil-
+ities to sensitive resources, and by enabling security architects to examine the capabilities passed
+into and out of a module based only on the module’s interface, without needing to examine the
+module’s implementation code. An implementation of the module system and illustrative ex-
+amples in the Wyvern programming language suggest that our approach can be a practical way
+to control module authority.
+1998 ACM Subject ClassiﬁcationD.3.3 Language Constructs and Features
+Keywords and phrasesLanguage-based security, capabilities, authority, modules
+Digital Object Identiﬁer10.4230/LIPIcs.ECOOP.2017.20
+Supplementary Material ECOOP Artifact Evaluation approved artifact available at
+http://dx.doi.org/10.4230/DARTS.3.2.2
+∗ This work was supported in part by NSA lablet contract #H98230-14-C-0140 and by Oracle Labs
+Australia.
+† A technical report containing a complete version of the formalism is also available [21].
+Consistent * Complete*W
+ellDocumented*EasytoReuse* *
+Evaluated*ECOOP*Artifact *AEC
+© Darya Melicher, Yangqingwei Shi, Alex Potanin, and Jonathan Aldrich;
+licensed under Creative Commons License CC-BY
+31st European Conference on Object-Oriented Programming (ECOOP 2017).
+Editor: Peter Müller; Article No.20; pp.20:1–20:27
+Leibniz International Proceedings in Informatics
+Schloss Dagstuhl – Leibniz-Zentrum für Informatik, Dagstuhl Publishing, Germany
+
+20:2 A Capability-Based Module System for Authority Control
+1 Introduction
+The principle of least authority [34] is a fundamental technique for designing secure soft-
+ware systems. It states that each component of a system must be able to access only the
+information and resources that it needs for operation and nothing more. For example, if an
+application module needs to append an entry to an application log, the module should not
+also be able to access the whole ﬁle system. This is important for any software system that
+divides its code into a trusted code base [33] and untrusted peripheral code, as in it, trusted
+code could run directly alongside untrusted code. Common examples of such software sys-
+tems are extensible applications, which allow enriching their functionality with third-party
+extensions (also called plug-ins, add-ins, and add-ons), and large software systems, in which
+some developers may lack the expertise to write secure- or privacy-compliant code and thus
+should have a limited ability to access system resources in their code. Enforcing the principle
+of least authority helps to limit the attack surface of a software system and to isolate vul-
+nerabilities and faults. However, current programming languages do not provide adequate
+control over the authority of untrusted modules [3, 38], and non-linguistic approaches also
+fall short in controlling authority [4, 18, 35, 42].
+Application security becomes even more challenging if an application uses code-loading
+facilities or advanced module systems, which allow modules to be dynamically loaded and
+manipulated at runtime. In such cases, an application has extra implementation ﬂexibility
+and may decide what modules to use at runtime, e.g., responding to user conﬁguration or
+the environment in which the application is run. On the other hand, untrusted modules
+may get access to crucial application modules that they do not explicitly import via global
+variables or method calls. For example, although a third-party extension may import only
+the logging module and not the ﬁle I/O module, the extension could receive an instance of
+the ﬁle I/O module via a method call as an argument or as a return value. Dynamic module
+loading can be modeled as ﬁrst-class modules, i.e., modules that are treated like objects and
+can be instantiated, stored, passed as an argument, returned from a function, etc. However,
+in a conventional programming language featuring ﬁrst-class modules (e.g., Newspeak [2],
+Scala [31], and Grace [15]), it is diﬃcult to track and control modules accesses.
+In this paper,1 we present a module system that helps software developers to control
+the authority of code by treating modules as ﬁrst-class, statically typedcapabilities [5]—
+i.e., communicable but unforgeable references allowing to access a resource—and making
+access to security- and privacy-related modules capability-protected, in the style of the E
+programming language [25]. Speciﬁcally, if module A wants to access module B, A may do
+so only if A possesses an appropriate capability. Leveraging capabilities allows us to support
+ﬁrst-class modules (e.g., representing dynamic module loading, linking, and instantiation)
+while still providing a strong model for reasoning about application security and module
+isolation.
+The design of the module system and the accompanying type system of the language
+simplify reasoning about module authority. To determine the authority of a module via
+capability-based reasoning, a security expert or a system architect must understand what
+capabilities the module can access. Since our module system is statically typed (in contrast
+to Newspeak [2], which provides a capability-safe but dynamically typed module system),
+the architect needs to examine only the module’s interface and the interfaces of its imports
+and does not need to examine the code of any module. For example, suppose an application
+1 A one-paragraph poster abstract for this work appeared elsewhere [16].
+
+D. Melicher, Y. Shi, A. Potanin, and J. Aldrich 20:3
+has a trusted logger module that legitimately imports a module for ﬁle I/O, and the logger
+module is the only module imported by an extension. To ensure that the extension does not
+have access to the ﬁle I/O module, except as mediated (i.e., attenuated [25]) by the logger
+module, it is suﬃcient to verify that the extension does not import the ﬁle I/O module
+directly and that the extension cannot get direct access to a ﬁle I/O capability by calling the
+logger’s methods. The ﬁrst condition is a syntactic check, and the second condition requires
+inspecting only the logger’s interface, e.g., to ensure that none of the methods in the interface
+return a ﬁle object (or indeed the ﬁle I/O module itself, since modules are ﬁrst-class). Our
+module system enjoys anauthority safetyproperty that statically guarantees that the above
+two possibilities are all a developer has to consider. This is in contrast to conventional
+languages and module systems, in which global variables, unrestricted reﬂection, arbitrary
+downcasts, and other “back doors” make capability-based reasoning infeasible.
+Our work has four central contributions. The ﬁrst contribution is the design of a module
+system that supports ﬁrst-class modules (cf. Newspeak, Scala, and Grace) and is capability-
+safe [22, 25]. Our approach forbids global state, instead requiring each module to take
+the resources it needs as parameters, which ensures that modules do not carry ambient
+authority [40] (similar to Newspeak, but in contrast to Scala and Grace). For practical
+purposes, our module system supports module-local state and does not restrict the imports
+of non-state-bearing modules (in contrast to Newspeak).
+The second contribution is a type system that distinguishes modules and objects that
+act as capabilities to access sensitive resources, from modules and objects that are purely
+functional computation or store immutable data. This design makes it easy for an architect
+to focus on the parts of an interface that are relevant to the authority of a module. Overall,
+the type system allows developers to determine the authority of a module at compile time
+by examining only the interfaces of the module and the modules it imports, without having
+to look at the implementation of the involved modules.
+The third contribution of our work is the formalization of authority control in the de-
+signed module system, in which we introduce a novel,non-transitive deﬁnition of authority
+that explicitly accounts for attenuated authority (e.g., as in the logger example above).
+We also introduce a deﬁnition of authority safety and formally prove the designed system
+authority-safe. Our result contrasts prior, transitive deﬁnitions of authority safety that
+cannot account for authority attenuation [7, 20].
+The ﬁnal contribution is the implementation of the designed module system in Wyvern, a
+statically typed, capability-safe, object-oriented programming language [29], demonstrating
+the feasibility and practicality of the proposed approach.
+We start the paper by describing the Wyvern module system from the perspective of
+a software developer in Section 2 and present the formalization of the designed module
+system in Section 3. We continue by introducing the deﬁnition of authority safety, state
+authority-related properties of Wyvern’s module system, and prove Wyvern authority-safe
+in Section 4. Then, we report on the implementation of the Wyvern module system and on
+the limitations of our approach in Sections 5 and 6 respectively. Finally, we compare our
+approach to other language-based approaches in Section 7 and conclude in Section 8.
+2 Wyvern Module System
+In Wyvern, modules have several features distinguishing its module system from others:
+Modules are ﬁrst-class, i.e., they are treated as objects and can be instantiated, stored,
+passed as arguments into methods, and returned from methods.
+ECOOP 2017
+
+20:4 A Capability-Based Module System for Authority Control
+Wyvern Libraries Word Processor
+Collections
+System
+Resources
+Extensions
+listFactory
+logger
+wordCloud
+prettyChartnetwork
+...
+...
+queueFactory
+ﬁleIO
+Platforms
+python
+...
+java
+...
+wordProcessor
+Figure 1A module import diagram of a word processor application used in code examples. The
+boxes represent modules, and the arrows represent module imports. If an arrow goes from module
+A to module B, A imports B. The arrows with black arrowheads correspond to importing resource
+modules; the arrow with an unﬁlled arrowhead corresponds to importing a pure module. The dark
+background delineates the trusted code base.
+Modules are treated as capabilities in the style of [1], i.e., we unify the notion of having
+a reference to a module with the notion of having a capability to access that module. If
+a module can access another module, we say that the former module has a capability to
+use the latter module. (The same is true for objects.)
+Modules are divided into two categories: resource modules, i.e., security- or privacy-
+related modules (system resources, modules containing application data, or state-bearing
+modules), andpure modules, i.e., non-state-bearing utility modules.
+To illustrate our approach, let us consider a sample application that allows third-party
+extensions. Figure 1 shows a module import diagram of a word processor application, similar
+to OpenOﬃce or MS Word, that extends its feature set by allowing third-party extensions.
+The vertical dotted line represents a virtual border between standard language-provided
+libraries and the word processor code. The boxes represent modules, which are clustered
+according to their conceptual type. The arrows represent module imports. If an arrow
+goes from module A to module B, module A imports module B. The arrows with black
+arrowheads correspond to importing resource modules, while the arrow with an unﬁlled
+arrowhead corresponds to importing a pure module. Being able to import a resource module,
+which corresponds to arrows with black arrowheads on the diagram, is equivalent to having
+unconditional control and thus authority over the imported module.
+Wyvern provides a number of standard libraries:Collections refer to a set of pure mod-
+ules that provide implementations of basic functionality, e.g., list and queue factories.Sys-
+tem Resources refers to a set of language-provided modules that implement system-level
+functionality, e.g., ﬁle and network access.Platforms refer to the modules that implement
+the Wyvern back end. Platforms and system resources may be used to subvert the word
+processor, and thus access to them requires the possession of special capabilities.
+The word processor system consists of core modules, which are considered trusted, and
+extension modules (marked so on the diagram), which are provided by third parties and
+considered untrusted. The diagram presents only a subset of modules of the word processor’s
+core that are used in our examples: thewordProcessor module is the main module of the word
+processor, and the logger module provides a logging service and can be used by multiple
+word processor’s modules.
+We use the word processor example to introduce Wyvern’s two types of modules—
+resource modules and pure modules—and to show how one can determine a module’s au-
+thority. For brevity, all module deﬁnitions and their types in code examples are put together;
+however, in reality, each module deﬁnition and type resides in a separate ﬁle.
+
+D. Melicher, Y. Shi, A. Potanin, and J. Aldrich 20:5
+2.1 Threat Model
+Our approach focuses on ensuring the principle of least authority and assumes a software
+system that is divided into a trusted code base [33] and untrusted peripheral code. All
+the code in the trusted code base is vetted by security or privacy experts. The untrusted
+code may be modules within the same code base or third-party extensions. Our module
+system aims at giving the untrusted modules the least possible authority over security- and
+privacy-related modules of the trusted code base, thus minimizing the possible damage if
+the untrusted code is malicious or vulnerable. The authority given to untrusted modules is
+scrutinized, but their code is not examined, except for their interfaces.
+The following two common scenarios ﬁt our threat model:
+Malicious third-party code.Inanextensiblesoftwaresystem, anattackerwritesamalicious
+extension and tricks the user into loading it into the system. We wish to limit the damage
+that such an extension can do.
+Fallible in-house code.In a large software system, a trusted core is written by security
+experts, who have the knowledge to securely access sensitive resources, e.g., the network
+and ﬁle system, while the rest of the system is written by non-security experts, who may
+introduce vulnerabilities that could be exploited by an attacker. We wish to limit the
+damage that may result from exploits to the non-core parts of the system.
+In both scenarios, modules written by less trusted parties can access security- and
+privacy-related modules, e.g., system resources, only via safe interfaces written by experts.
+We leverage module system capabilities to ensure that attackers cannot do anything to
+security- or privacy-critical resources beyond what is permitted by the safe interfaces. Vul-
+nerabilities inside the trusted code base are explicitly outside of our security model. We
+discuss the limitations of this model more in Section 6.
+The word processor example is presented as the ﬁrst scenario, but it can be adapted
+to the second scenario as well. In Figure 1, the trusted code base is marked by the dark
+background.
+2.2 Resource Modules
+Resource modules are deﬁned as modules that:
+1. encapsulate system resources (e.g.,java and fileIO),
+2. use other resource modules (e.g.,wordProcessor and logger), or
+3. contain mutable state (e.g.,wordProcessor).
+A module is a resource if it has one or more of these characteristics. For example, the
+wordProcessor module is a resource module because it imports the system resourcefileIO
+and has state (details upcoming). It is important for state-bearing modules to be resources,
+as they may contain private application data and also may facilitate communication between
+modules that import them, potentially allowing illegal sharing of capabilities.
+Figure 2 presents a code example with several resource modules and types. By con-
+vention, module names start with lowercase letters, while type names are capitalized. The
+code snippet starts with the deﬁnition of the main module of the word processor applic-
+ation, wordProcessor, which is a resource module. The module imports a module instance
+of a resource typeFileIO (deﬁned on lines 5–7) via the argument passing mechanism. In
+Wyvern, each resource module is an ML-stylefunctor [19], i.e., it is a function that accepts
+one or more arguments, each of which is a module instance of a required type, and produces
+a module instance as a result. In the case ofwordProcessor, the module functor accepts a
+module instance of typeFileIO and returns an instance of thewordProcessor module.
+ECOOP 2017
+
+20:6 A Capability-Based Module System for Authority Control
+1 module def wordProcessor(io : FileIO) : WordProcessor
+2 import logger
+3 var log : Logger = logger(io)
+4 ...
+5 resource type FileIO
+6 def read(file : File) : String
+7 ...
+8 resource type Logger
+9 def appendToLog(entry : String) : Unit
+10 module def logger(io : FileIO) : Logger
+11 def appendToLog(entry : String) : Boolean
+12 io.open("~/log.txt").append(entry)
+Figure 2A Wyvern code example demonstrating resource modules, their imports, and instanti-
+ations.
+FileIO is a resource type that gives access to the ﬁle system, and sincewordProcessor
+imports an instance of this type,wordProcessor is a resource module too. To access a resource
+module of the FileIO type, wordProcessor needs to have an appropriate capability. The
+capabilitymustbepassedintothe wordProcessor moduleonitsinstantiationbyeitheranother
+module or top-level code.
+The wordProcessor module instantiates thelogger module (deﬁned on lines 8–12) by, ﬁrst,
+importing the deﬁnition of thelogger module using the import keyword and then calling
+the imported logger functor deﬁnition with appropriate arguments to get an instance of
+the logger module. (Technically, logger(io) is syntactic sugar forlogger.apply(io), where
+apply() is a default method called on a resource module to instantiate it.) The argument that
+logger requires is a module instance of theFileIO type, and by passing inio, wordProcessor
+gives logger the capability to use the module instance of theFileIO type it received on
+instantiation. The created instance of logger is immediately assigned to a local variable
+log, which may be used later in thewordProcessor’s code. Note thatwordProcessor imports a
+module instance of theFileIO type, but itinstantiates, i.e., creates a local instance of, the
+logger module. Generally, any resource module can instantiate other resource modules from
+its initialization block and even provide them with access to resource modules to which it
+itself has access. Sincelogger is a resource module, instantiating it creates a capability for
+it, which, in this case, belongs to thewordProcessor module.
+Alternatively, ifwordProcessor did not want to providelogger access to the ﬁle system,
+wordProcessor could create and pass in a dummy module of typeFileIO as follows:
+module def wordProcessor(io : FileIO) : WordProcessor
+import logger
+var dio : FileIO = dummyIO
+var log : Logger = logger(dio)
+...
+This would disallow thelogger module from having any access to the ﬁle system.
+To run the program, the top-level code is as follows:
+platform java
+import fileIO
+import wordProcessor
+let io = fileIO(java) in
+let wp = wordProcessor(io) in ...
+First, the back end to be used is speciﬁed using theplatform keyword. This keyword can
+appear only on the top level and is used to create a resource module instance representing
+
+D. Melicher, Y. Shi, A. Potanin, and J. Aldrich 20:7
+the back-end implementation. Then, the deﬁnitions of thefileIO and wordProcessor module
+functors are imported, and the two modules are instantiated receiving the arguments they
+require. The two newly created module instances are assigned to two variables in two nested
+let constructs and can be used in the rest of the code contained in the innerlet’s body.
+The top-level code exercises high-level control over accesses to resource modules, per-
+forming two important functions. First, it instantiates resource modules, implicitly creating
+capabilities that allow using the instantiated modules. Second, it grants module access per-
+missions (conceptually, in the Newspeak style [2]; syntactically, in the ML-functor style [19]):
+the instantiated modules (and implicit capabilities to use them) are passed as arguments to
+authorized modules.
+For brevity, the top level code can be shortened as follows:
+require fileIO : FileIO
+import wordProcessor
+let wp = wordProcessor(fileIO) in ...
+Here we use syntactic sugar (the keywordrequire) for specifying the platform (the default
+platform is chosen), and importing the functor deﬁnition of and instantiating thefileIO
+module. This syntactic sugar can be used for resource modules that import only the resource
+module representing the back-end implementation, and is usually used for short programs,
+e.g., “Hello, World!”
+Notably, two modules may share a module instance and potentially use it for commu-
+nication. For example, if both extensionsprettyChart and wordCloud would like to append to
+the word processor’s log, they may share one instance of thelogger module:
+require fileIO
+import wordCloud
+import prettyChart
+let log = logger(fileIO) in
+let wCloud = wordCloud(log) in
+let pChart = prettyChart(log) in ...
+This makes the language more ﬂexible and simpliﬁes certain implementation tasks.
+2.3 Pure Modules
+The deﬁnition of a pure module is the opposite from the deﬁnition of a resource module.
+Pure modules are those modules that:
+1. do not encompass system resources,
+2. do not import any resource module instances,
+3. do not contain or transitively reference any mutable state,
+4. have no side eﬀects.
+For a module to be pure, all of these conditions must be satisﬁed. The third condition
+has a caveat: The prohibition is on whether a module and its functionscapture state, not
+whether theyaﬀect it. Functions deﬁned in a pure module may have side eﬀects on state,
+but only if the state in question is passed in as an argument or created within the function
+itself.
+Thus pure modules are harmless from the security perspective, and for more convenience,
+in Wyvern, any module can import any pure module.
+Figure3showsanexampleofapuremoduleandhowitcanbeimported. The listFactory
+module is the implementation of a list factory and belongs to the standard Wyvern library.
+It does not contain mutable state, but only creates new lists, and therefore is a pure module.
+ECOOP 2017
+
+20:8 A Capability-Based Module System for Authority Control
+1 module listFactory : ListFactory
+2 def create() : List
+3 ...
+4 module def wordCloud(log : Logger) : WordCloud
+5 import wyvern : listFactory as list
+6 var words : List = list.create()
+7 ...
+Figure 3A Wyvern code example demonstrating a pure module and its import.
+1 module def wordCloud(log : Logger, list : ListFactory) : WordCloud
+2 var words : List = list.create()
+3 ...
+4 // top level
+5 require fileIO
+6 import wordCloud
+7 import listFactory as list
+8 let log = logger(fileIO) in
+9 let wCloud = wordCloud(log, list) in ...
+Figure 4A Wyvern code example demonstrating how a pure module can be passed to a module
+as an argument.
+In Wyvern, pure modules arenot functors, and a module that imports a pure module receives
+an instance of the pure module.
+The wordCloud module is a third-party extension module that creates a word cloud—an
+image composed of words used in a text passage, in which the size of each word indicates its
+frequency—and pastes it into a word processor document. ThewordCloud module uses a list
+to store the words it operates on and therefore imports thelistFactory module using the
+import keyword. Since, for pure modules, the import statement produces a module instance,
+it can be immediately assigned to a local variable using theas keyword. The import of
+listFactory by wordCloud is invisible to the module or top-level code that instantiates the
+wordCloud module.
+Wyvern’s module system includes additional features that are not essential to the cap-
+ability model, but are useful for software engineering purposes. For example, pure modules
+can be assigned a resource module type, allowing them to be treated as resource modules,
+e.g., for testing purposes. Furthermore, we could make thewordCloud module generic in the
+particular implementation of lists that it uses by adding a pure module parameter of type
+ListFactory, as shown in Figure 4. We do not discuss these features further as they do not
+impact capability-based reasoning.
+2.4 Authority Analysis
+As stated in our threat model, we are concerned with the authority granted to third-party
+extensions, as well as minimizing access to system resources by all application modules. In
+this section, we demonstrate how an architect can verify that the authority of the modules
+in the word processor application matches the authority shown in Figure 5. (In Section 4,
+we will generalize authority to arbitrary objects and provide a formal deﬁnition.)
+Since access to resources is mediated by modules, we can represent the authority of
+a given module as the set of resource modules it can access. In Figure 5, if an arrow
+goes from module A to module B, A imports B and has authority over B. If an arrow
+
+D. Melicher, Y. Shi, A. Potanin, and J. Aldrich 20:9
+logger wordCloudﬁleIOjava
+x x
+x
+Figure 5Authority distribution betweenfileIO, logger, andwordCloud. If an arrow goes from
+module A to module B, A has authority over B. Crosses on arrows mean that such authority is not
+granted. In Wyvern, authority is non-transitive.
+is crossed, it means that such authority is not granted. Thus,wordCloud has authority to
+access logger, which in turn has authority to accessfileIO, which ultimately has access to
+the java foreign function interface module. We want to verify that the transitive extension of
+these authority relationships does not hold, e.g., thewordCloud module does not have direct
+authority to do the ﬁle I/O operations supported by thefileIO module. In eﬀect, we are
+verifying that wordCloud gets only an attenuated capability to do ﬁle I/O: it can perform
+the logging operations supported by thelogger module, but nothing more. This facilitates
+a defense in depth strategy: if an attacker controls the wordCloud module and somehow
+subverts thelogger module to get afileIO capability, sincefileIO itself attenuates thejava
+foreign function interface capability, the attacker can do ﬁle I/O but cannot make arbitrary
+system calls supported by the Java standard library.
+To verify that authority is property attenuated (thereby mitigating the attack mentioned
+above by ensuring thatwordCloud cannot get afileIO capability), we need to check that the
+fileIO module is properly encapsulated by thelogger module, and that thelogger module
+provides operations that are restricted appropriately to the intended semantics of logging
+and cannot be used to do arbitrary ﬁle I/O.
+We can check encapsulation by inspecting the interface ofwordCloud as well as the inter-
+faces of the modules it imports:Logger and ListFactory. Since ListFactory is not a resource
+module, we do not have to look any further at its interface. (Note that, in contrast to
+dynamically typed, capability-safe languages such as E or Newspeak, Wyvern’s type system
+aids our inspection here.) We inspect the interface oflogger (lines 8–9 in Figure 2) and im-
+mediately observe that none of the types inlogger’s interface are resource types. Thus, we
+verify thatlogger cannot leak a reference to thefileIO module that it uses internally—again,
+using only the type of thelogger module, not its implementation.
+Of course, encapsulation by itself is not enough: iflogger provided the same operations
+as fileIO, it would essentially provide the same authority despite the actualfileIO being
+encapsulated. To this end, we check that logger attenuates the authority of fileIO and
+that logger can only do logging, instead of arbitrary ﬁle operations, by looking at the
+implementation of logger. Notably, this inspection is localized: we can use interfaces to
+reasonaboutwherecapabilitiescanreachandthencheckthecodethatusesthosecapabilities
+to ensure it enforces the proper invariants. We do not have to inspect any code if we can
+show that the capability we are reasoning about does not reach that code. In this case, if
+we do inspectlogger it is easy to see that it invokesopen() and append() on a speciﬁc ﬁle,
+which is characteristic of the intended logging functionality.
+This process would be more complicated in a language that is not capability-safe or even
+in a language that is capability-safe but does not have Wyvern’s static typing support. In a
+language that is not statically typed, we could not so quickly exclude the possibility that a
+capability of interest is hidden inListFactory, nor could we be sure that we know all of the
+operations available on an object unless we enforce that dynamically by imposing a wrapper.
+In a language that is not capability-safe, there is much more to worry about:wordCloud could
+ECOOP 2017
+
+20:10 A Capability-Based Module System for Authority Control
+p ::= md platform x i e
+md ::= h i d
+h ::= module x: τ
+| module def x(y: τ) : τ
+i ::= import x [as y]
+d ::= def m(x: τ) : τ= e
+| var f : τ= x
+e ::= x
+| news(x⇒ d)
+| e.m(e)
+| e.f
+| e.f= e
+| let x= e in e
+| bind x= e in e
+s ::= resource |pure
+Figure 6Wyvern’s abstract grammar.
+get access tofileIO by reading a global variable, a reference to a ﬁle object could be smuggled
+inanapparentlyinnocentvariableoftype Object andthendowncasttotype File, orreﬂection
+could be used to extract afileIO reference from within thelogger object. However, these
+are not possible in Wyvern: Wyvern does not support arbitrary downcasts but only pattern
+matching in a hierarchy where the possible child types are known. In addition, Wyvern’s
+capability-safe reﬂection mechanism respects type restrictions [41], so that reﬂection cannot
+be used to do anything other than invoke the public methods oflogger. Thus, Wyvern’s
+capability-safe module system along with its static types greatly simplify reasoning about
+the authority of modules.
+3 Wyvern Syntax and Semantics
+Although modules are at the heart of our work, they are not central to Wyvern’s formal
+system. Inspired by the Wyvern core work [29], our modules are syntactic sugar on top of
+an object-oriented core language and are available for developers’ convenience. We present
+the Wyvern formal system in the following order: ﬁrst, we describe the abstract grammar
+for writing modules in Wyvern, then the object-oriented core language syntax and module
+translation into it, and ﬁnally, Wyvern’s static and dynamic semantics. This precisely deﬁnes
+our design and lays the groundwork for the deﬁnition and proof of authority safety in
+Section 4.
+3.1 Module Syntax
+Wyvern’s abstract grammar is shown in Figure 6. A Wyvern program consists of zero or
+more modules followed by the top-level code that includes specifying the back end used
+to run the program using the platform keyword, zero or more module imports, and an
+expression e. Each module consists of a module headerh, a list of importsi, and a list of
+declarations d. Module headers can be one of two types depending on whether the module
+is a resource module or a pure module. If a module is pure, its header consists of themodule
+keyword, a namexthat uniquely identiﬁes the module, and a module typeτ. If a module is
+a resource module, its header consists of themodule keyword, followed by thedef keyword,
+which signiﬁes that it is a functor, a namex, which uniquely identiﬁes the module functor,
+a list of functor parameters and their types, and a functor return typeτ.
+The module-import syntax is used for importing instances of pure modules or module
+functors for resource modules, and consists of theimport keyword followed by the module
+or functor namex. In the case of importing an instance of a pure module, for convenience,
+the instance can be renamed using theas keyword.
+
+D. Melicher, Y. Shi, A. Potanin, and J. Aldrich 20:11
+e ::= x
+| news(x⇒ d)
+| e.m(e)
+| e.f
+| e.f= e
+| bind x= e in e
+| l
+| l.m(l) ⊿ e
+s ::= resource |pure
+d ::= def m(x: τ) : τ= e
+| var f : τ= x
+| var f : τ= l
+τ ::= {σ}s
+σ ::= def m(x: τ) : τ
+| var f : τ
+Γ ::= ∅ |Γ, x: τ
+µ ::= ∅ |µ, l↦→{x⇒ d}s
+Σ ::= ∅ |Σ, l: τ
+E ::= [ ]
+| E.m(e)
+| l.m(E)
+| E.f
+| E.f= e
+| l.f= E
+| bind x= E in e
+| l.m(l) ⊿ E
+Figure 7Syntax of Wyvern’s object-oriented core.
+A module can contain declarations of two kinds: method declarations and variable de-
+clarations. Method declarations are speciﬁed using thedef keyword followed by the method
+name m, a list of method parameters and their types, the method’s return typeτ, and
+the method bodye. Variable declarations are speciﬁed using the keywordvar followed by
+the variable name f, the variable type τ, and the value x. We restrict the form of the
+initialization expression to simplify translation into the core, but this is relaxed in our im-
+plementation.
+Wyvern expressions are common for an object-oriented programming language and in-
+clude: a variable, thenew construct, a method call, a ﬁeld access, a ﬁeld assignment, and
+the let and bind constructs. The new construct carries a tags that indicates whether the
+object being created is pure or is a resource, which is at the core of our formalization of
+authority control. It also contains a self referencex that is similar to athis, but provides
+more ﬂexible naming, and is used for tracking the receiver (discussed in more detail later).
+Finally, thenew construct accepts a list of declarationsd. The bind construct is similar to
+a let with the diﬀerence that expressions in its body can access only the variables deﬁned
+in it and nothing outside it (one can think of it as a Scala’s spore [23] or an AmbientTalk’s
+isolate [39]). The types of variables deﬁned in alet or bind are inferred.
+3.2 Core Language Syntax
+For the sake of uniformity and to simplify reasoning about authority safety, Wyvern modules
+are translated into objects. The abstract grammar that has modules (Figure 6) is translated
+into the object-oriented core of Wyvern that does not have modules (Figure 7). Furthermore,
+in Wyvern’s object-oriented core:
+Methods may have only one parameter.
+Expressions do not include thelet construct.
+The bind construct may have only one variable.
+Expressions and declarations are extended with runtime forms that cannot appear in the
+source code of a Wyvern program.
+To represent multiparameter methods, the let construct, and multivariable bind in the
+object-oriented core, we use a standard encoding (presented in the next section).
+Expressions have two runtime forms: a location and a method-call stack frame. The
+location l refers to a location in the storeµ (on the heap) that holds an object deﬁnition
+added at object creation. The method-call stack frame models the call stack and method
+calls on it, while preserving information about the receiver of the executing method. The
+ECOOP 2017
+
+20:12 A Capability-Based Module System for Authority Control
+trans(md platform z i e) =
+
+
+
+let x= trans(md) if md= md md′
+in trans(md′ platform z i e)
+bind z= ⟨constResObj⟩trans(i) if md= ∅
+in e
+trans(module x: τ i d) = bind trans(i) in newpure(x⇒ d)
+trans(module def x(y: τ) : τ i d) = newresource(x⇒ def apply(y: τ) : τ
+bind y= y trans(i)
+in newresource(_ ⇒ d))
+trans(i) =
+{
+y= x trans(i′) if i= import x as y i′
+∅ if i= ∅
+let x= e in e′ ≡ news(_ ⇒ def f(x: τ) : τ′= e′).f(e)
+bind x= e in e ≡ bind x= (e1,e2,...,en) in [x.n/xn]e
+def m(x: τ) : τ= e ≡ def m(x: (τ1 ×τ2 ×...×τn)) : τ= [x.n/xn]e
+Figure 8 Modules-to-objects translation rules, and encodings forlet, multivariable bind and
+multiparameter methods.
+expression l.m(l1)⊿emeans that we are currently executing the method bodyeof a method
+m of the receiverl, and objectl1 was passed as an argument.
+Since method bodies are evaluated lazily, i.e., only when an object calls the method,
+declarations have only one runtime form for object ﬁelds. Method bodies can never contain
+method-call stack frames. An object ﬁeld in the source code can contain only a variable,
+which at runtime becomes a location in the store. Thus, the runtime form for an object ﬁeld
+represents that a ﬁeldf is referring to a locationl.
+A set of types of object ﬁelds and methods forms an object type, which is tagged as
+either pure or resource. We use standard typing contextsΓ for variables andΣ for the store,
+and to simplify Wyvern dynamic semantics, an evaluation contextE.
+3.3 Translation of Modules into Objects
+Figure 8 presents modules-to-objects translation rules and encodings that are used in the
+translation but not expanded for brevity. A Wyvern program is translated into a sequence
+of let statements, where every variable in alet represents a module (the variable namex
+is the name of a module) and the body of the lastlet in the sequence is abind expression
+containing the top-level code. The variables in this bind are a special constant resource
+object, representing the back-end implementation, and the translation of top-level imports.
+The body of thebind is the top-level expression.
+In essence, modules are translated into objects: pure modules are translated into pure
+objects and resource modules and translated into resource objects. The exact translation of
+a Wyvern module depends on whether the module is a pure module or a resource module. If
+the module is pure, it translates into abind construct, in which the module’s imports become
+the bind’s variables, and the module’s declarations are wrapped into a pure object of typeτ
+in thebind’s body. If the module is a resource module, it is a functor, and it translates into
+a new resource object with a single methodapply(). Theapply() method takes as arguments
+the functor’s arguments and, when called, returns abind expression. The variables in the
+returned bind consist of variables that shadow the functor’s arguments (since abind’s body
+can access only the variables deﬁned in thebind and no other, outside variables) and the
+imports of the resource module under translation. The body of thebind contains a resource
+object that encompasses the declarations of the translated resource module. The module’s
+
+D. Melicher, Y. Shi, A. Potanin, and J. Aldrich 20:13
+1 module listFactory : ListFactory
+2 def create() : List
+3 ...
+4 module def wordProcessor(io : FileIO)
+5 : WordProcessor
+6 import wyvern : listFactory as list
+7 import logger
+8 var log : Logger = logger(io)
+9 var exts : List = list.create()
+10 ...
+11 // top level
+12 platform java
+13 import fileIO
+14 import wordProcessor
+15 let io = fileIO(java) in
+16 let wp = wordProcessor(io) in ...
+1 let listFactory = bind in newpure(x⇒
+2 def create() : List = ...) in
+3 let wordProcessor = newresource(x⇒
+4 def apply(io : FileIO) : WordProcessor
+5 bind
+6 io = io
+7 list = listFactory
+8 logger = logger
+9 in newresource(_ ⇒
+10 var log : Logger = logger.apply(io)
+11 var exts : List = list.create()
+12 ...)) in
+13 // top level
+14 bind
+15 java = ⟨constResObj⟩
+16 ﬁleIO = ﬁleIO
+17 wordProcessor = wordProcessor
+18 in
+19 let io = ﬁleIO.apply(java) in
+20 let wp = wordProcessor.apply(io) in ...
+Figure 9A sample modules-to-objects translation.
+declarations are prohibited from referring to the resource object itself (as it does not exist
+in the original code), and therefore we generate a fresh name for the self variable (in the
+translation, it is marked with an underscore). Theapply() method of a functor’s translation
+is invoked whenever the functor is invoked.
+Importantly, thebind constructplaysasigniﬁcantroleinWyvern’smoduleaccesscontrol.
+Module imports are translated into variables in abind construct. Since the body of abind is
+disallowed to access anything outside the variables deﬁned in thebind, a module can receive
+a capability to access a resource only via the import mechanism, as an argument to one
+of its methods, or as the return value from a method call on an imported module. This
+substantially limits the number of possible paths for acquiring module access.
+The let construct, a multivariable bind construct, and multiparameter methods are
+provided only for developer convenience and are absent from Wyvern’s core syntax; they
+are encoded instead. Thelet construct is encoded as a method call, and the multiplicity of
+variables in thebind construct and parameters in methods is achieved by bundling variables
+and parameters together in a tuple and then accessing them by their indices in thebind and
+methods’ bodies.
+Figure 9 shows an example of applying the translation rules from Figure 8. On the left
+is a code snippet as a developer would write it, and on the right is the same code written
+in Wyvern’s core syntax without modules (the encodings are not expanded for conciseness,
+and we use the type abbreviations supported by our implementation rather than the less-
+readable structural types in our formalism). The snippet is a partial program; thelogger
+and fileIO modules are assumed to be deﬁned elsewhere.
+The listFactory and wordProcessor modules are translated into variables deﬁned in two
+nested lets. The outer let deﬁnes thelistFactory module, which is translated into abind
+expression. Since listFactory does not import any modules, thebind has no variables, and
+the bind’s body is a new pure object encompassing thelistFactory’screate() method.
+The innerlet deﬁnes thewordProcessor module, which is translated into a resource object
+containing anapply() method. Similarly to thewordProcessor functor, the apply() method
+ECOOP 2017
+
+20:14 A Capability-Based Module System for Authority Control
+takes an object of theFileIO type and returns an object of theWordProcessor type. The
+body of the apply() method is a bind expression, the variables of which are theapply()’s
+argument io as well as the twowordProcessor’s imports,listFactory and logger. The body
+of thebind expression has a resource object encompassingwordProcessor’s declarations. To
+get an instance of thelogger module, the logger’sapply() method is called on it with an
+appropriate argument. Since the body of the bind is limited to access only the variables
+deﬁned in thebind, wordProcessor has access to only three modules,fileIO, listFactory, and
+logger, and no other modules.
+The top-level code is translated in the body of the innerlet and is represented by a
+bind expression. Thebind expression has all top-level imports as variable deﬁnitions and the
+top-level nestedlet expression in the body.
+3.4 Static Semantics
+The Wyvern static semantics are presented in Figure 10. The annotation underneath the
+turnstile—in the premise ofT-New and declaration typing rules—is the same as the tag on
+the new construct in the syntax and serves to identify objects and their declarations aspure
+or resource. The annotation on top of the turnstile represents the current or future (in case
+of object creation) receiver of the enclosing method.
+Tracking the receiver is used in lieu of making object ﬁelds private. Both mechanisms
+enforce non-transitivity of authority, but receiver tracking is simpler and is already imple-
+mentedforauthoritysafety. Inthe T-New rule, thereceiverforthenewobject’sdeclarations
+is the new object itself. InT-Field and T-Assign, the receiver is the object whose ﬁeld is
+being accessed, which makes object ﬁeld accesses private to the object to which they belong.
+For all declaration typing rules, the receiver is the object to which the declarations belong.
+The T-Decls rule enforces that each declaration of an object is well-typed. DT-
+DefPure and DT-DefResource typecheck pure and resource object methods respect-
+ively. A pure method should be able to typecheck in a typing environment without any
+resource variables, except for the passed argument. The argument may be a resource, but
+because all other variables in the context are pure, it cannot be stored (e.g., be assigned
+to a variable) inside the method body. If all methods in an object are pure and the object
+does not have any ﬁelds, the object is pure.DT-DefResource has a standard, much less
+restrictive premise thanDT-DefPure. If an object has a ﬁeld, it is automatically declared
+a resource, and its typechecking proceeds as expected depending only on whether the ﬁeld’s
+value is a variable (DT-Varx) or a location (DT-Varl). The T-Store rule ensures that
+the store is well-formed and allocates new objects according to their types.
+To summarize, an object is a resource if at least one of the following conditions is true:
+1. The object contains a ﬁeld (e.g., the object representing thewordProcessor module).
+2. An object’s method deﬁnition needs a resource variable to typecheck (e.g., the object
+representing logger needs an object of typeFileIO to typecheck).
+These conditions are checkedstatically. If neither of them are true, then the object is pure
+(e.g., the object representing thelistFactory module).
+The subtyping rules are standard, except for theS-State rule, which is used for the
+conversion between resource objects and pure objects:
+{σe}pure <: {σe}resource
+(S-State)
+
+D. Melicher, Y. Shi, A. Potanin, and J. Aldrich 20:15
+Γ |Σ ⊢e e: τ
+x: τ∈Γ
+Γ |Σ ⊢e x: τ (T-Var)
+Γ, x: {σ}s |Σ ⊢x
+s d: σ
+Γ |Σ ⊢e news(x⇒ d) : {σ}s
+(T-New)
+Γ |Σ ⊢e′
+e: τ1 τ1 <: τ2
+Γ |Σ ⊢e′
+e: τ2
+(T-Sub)
+Γ |Σ ⊢e e1 : {σ}s def m(x: τ2) : τ1 ∈σ Γ |Σ ⊢e e2 : τ2
+Γ |Σ ⊢e e1.m(e2) : τ1
+(T-Method)
+Γ |Σ ⊢e e: {σ}s var f : τ∈σ
+Γ |Σ ⊢e e.f: τ (T-Field)
+Γ |Σ ⊢e1 e1 : {σ}s var f : τ∈σ Γ |Σ ⊢e1 e2 : τ
+Γ |Σ ⊢e1 e1.f= e2 : τ (T-Assign)
+Γ |Σ ⊢e e1 : τ1 x: τ1 |Σ ⊢e e2 : τ2
+Γ |Σ ⊢e bind x= e1 in e2 : τ2
+(T-Bind) l: τ∈Σ
+Γ |Σ ⊢e l: τ (T-Loc)
+Γ |Σ ⊢e′
+l1 : {σ}s def m(x: τ2) : τ1 ∈σ Γ |Σ ⊢e′
+l2 : τ2 Γ |Σ ⊢l1 e: τ1
+Γ |Σ ⊢e′
+l1.m(l2) ⊿ e: τ1
+(T-StackFrame)
+Γ |Σ ⊢z
+s d: σ Γ |Σ ⊢z
+s d: σ
+∀j, dj ∈d, σj ∈σ, Γ |Σ ⊢z
+s dj : σj
+Γ |Σ ⊢z
+s d : σ
+(T-Decls)
+Γresource = {x: {σ}resource |x: {σ}resource ∈Γ}
+Γpure = Γ \Γresource Γpure, y: τ1 |Σ ⊢z e: τ2
+Γ |Σ ⊢z
+pure def m(y: τ1) : τ2 = e : def m(y: τ1) : τ2
+(DT-DefPure)
+Γ, x: τ1 |Σ ⊢z e: τ2
+Γ |Σ ⊢z
+resource def m(x: τ1) : τ2 = e : def m(x: τ1) : τ2
+(DT-DefResource)
+Γ |Σ ⊢z x: τ
+Γ |Σ ⊢z
+resource var f : τ= x : var f : τ (DT-Varx)
+Γ |Σ ⊢z l: τ
+Γ |Σ ⊢z
+resource var f : τ= l : var f : τ (DT-Varl)
+µ: Σ
+∅ : ∅ (T-StoreEmpty)
+µ: Σ x: {σ}s |Σ ⊢x
+s d: σ
+µ, l↦→{x⇒ d}s : Σ , l: {σ}s
+(T-Store)
+Figure 10Wyvern static semantics.
+A pure object is a subtype of a resource object and, thus, can be used in place of a
+resource object, but not the other way around. Subtyping rules are presented in full in the
+technical report [21].
+3.5 Dynamic Semantics
+Figure 11 shows Wyvern’s dynamic semantics. The E-Congruence rule subsumes all
+evaluation rules with non-terminal forms; the rest of the reduction rules deal with terminal
+forms. The E-New rule requires that the deﬁnition of the new object is closed, which
+is enforced in the progress theorem (below) and guarantees that the authority of the new
+ECOOP 2017
+
+20:16 A Capability-Based Module System for Authority Control
+⟨e |µ⟩−→⟨e′|µ′⟩
+⟨e |µ⟩−→⟨e′|µ′⟩
+⟨E[e] |µ⟩−→⟨E[e′] |µ′⟩(E-Congruence)
+l̸∈dom(µ) news(x⇒ d) is closed
+⟨news(x⇒ d) |µ⟩−→⟨l |µ,l ↦→{x⇒ d}s⟩
+(E-New)
+l1 ↦→{x⇒ d}s ∈µ def m(y: τ1) : τ2 = e∈d
+⟨l1.m(l2) |µ⟩−→⟨l1.m(l2) ⊿ [l2/y][l1/x]e |µ⟩(E-Method)
+l↦→{x⇒ d}s ∈µ var f : τ= l1 ∈d
+⟨l.f|µ⟩−→⟨l1 |µ⟩ (E-Field)
+l1 ↦→{x⇒ d}s ∈µ var f : τ= l∈d
+d
+′
+= [var f : τ= l2/var f : τ= l]d µ ′= [l1 ↦→{x⇒ d
+′
+}s/l1 ↦→{x⇒ d}s]µ
+⟨l1.f= l2 |µ⟩−→⟨l2 |µ′⟩ (E-Assign)
+⟨bind x= l in e |µ⟩−→⟨[l/x]e |µ⟩(E-Bind) ⟨l.m(l1) ⊿ l2 |µ⟩−→⟨l2 |µ⟩(E-StackFrame)
+Figure 11Wyvern dynamic semantics.
+object can be fully determined at its creation and onwards. To create a new object, a fresh
+store location is chosen, and the object deﬁnition is assigned to it. InE-Method, when the
+method argument is reduced to a location, a method-call stack frame is put onto the stack,
+thecallerandtheargumentaresubstitutedwithcorrespondinglocationsinthemethodbody,
+and the method body starts to execute. An object ﬁeld is evaluated to the location that it
+holds (E-Field), and when an object ﬁeld’s value is reassigned, the necessary substitutions
+are made in the store (E-Assign). Similarly to methods, when thebind’s variable value is
+fully evaluated, variables in its body are substituted with their corresponding locations, and
+the bind’s body starts to execute (E-Bind). Finally, in theE-StackFrame rule, when a
+method body is fully executed, the method-call stack frame is popped from the stack and
+the resulting location is returned.
+Notably, pure objects always remain pure, i.e., if a locationl maps to a pure object in
+the storeµ, then it always maps to a pure object in the storeµ′. This can be proven by a
+simple induction on the reduction rules.
+3.6 Type Soundness
+The preservation and progress theorems are stated as follows. The proofs for both the
+theorems are fairly standard and are available in the technical report [21].
+▶ Theorem (Preservation). If Γ |Σ ⊢e′′
+e: τ, µ: Σ, and ⟨e |µ⟩−→⟨e′ |µ′⟩, then
+∃Σ′ ⊇Σ, µ′ : Σ′, andΓ |Σ′ ⊢e′′
+e′ : τ.
+▶ Theorem (Progress). If ∅ |Σ ⊢e′′
+e: τ (i.e., e is a closed, well-typed expression), then
+either e is a value (i.e., a location), or ∀µ such that µ: Σ, ∃e′,µ′ such that
+⟨e |µ⟩−→⟨e′ |µ′⟩.
+
+D. Melicher, Y. Shi, A. Potanin, and J. Aldrich 20:17
+4 Authority Safety
+We use the object-oriented core to prove our language authority-safe. Once modules are
+translated into objects, objects become the unit of reasoning, and thus our authority-related
+formalism is formulated in terms of objects.
+In our system, a principal [5] is a resource object. An object—a principal or a pure
+object—can directly accessa principal if the object has a reference to the principal, either
+by capturing it on object creation or acquiring it via a method call or return. Theauthority
+of an entity (an object or an expression) is the set of principals the entity can directly access,
+and we say that it hasauthority over those principals.
+The authority safety property states that the authority of an object can only increase
+due to the creation of a new object, a method call, or a method return. More precisely, the
+situations in which authority can increase are:
+1. Object creation: If a resource object A creates a new resource object B, then A gains
+authority over B.
+2. Method call: If a resource object A does not have authority over a resource object B
+and receives B as an argument to one of A’s methods, then A gains authority over B
+(perhaps only temporarily, while A’s method is being executed).
+3. Method return: If a resource object A does not have authority over a resource object
+B and B is returned from a method call that A invoked, then A gains authority over B
+(perhaps only temporarily, while A’s method is being executed).
+It is important to note that these must bethe onlysituations when authority of an object
+increases (e.g., authority cannot increase due to side eﬀects). The authority safety property
+is what assures us that all we need to reason about the authority of an object is to examine
+actions at its interface: method calls and returns; the case of object creation is usually not
+very interesting because the newly created object is born with no more authority than its
+creator had.
+Note that the third case of authority safety is unique to our non-transitive deﬁnition
+of authority. In the transitive deﬁnitions of authority used in prior work, the caller of a
+method always already has the same authority as its callee, or more. This also means that if
+an object such as thelogger is careful not to return a reference to the underlying ﬁle being
+used, then objects that use thelogger will not have authority over that ﬁle, which matches
+our intuition about the role of thelogger object as a gatekeeper.
+For a pure object, an authority increase is inconsequential because a pure object cannot
+store mutable state. Thus the deﬁnition of authority safety focuses on principals—i.e.,
+resource objects. On a technical level—as discussed in more detail below—we treat a pure
+object as being part of whatever resource object uses it.
+4.1 Signiﬁcance of Authority Safety
+If a Wyvern program typechecks, it is authority-safe, i.e., authority gains are possibleonly
+in the three cases speciﬁed by the authority safety theorem. The type systemautomatically,
+at compile timeenforces that a modulecannot gain authority over and access to another
+module by any other means (e.g., via side eﬀects). This property allows developers to reason
+eﬀectively about the authority of program modules.
+Consider reasoning about the authority of thewordCloud module. wordCloud is born with
+only the authority to access its required resources: due to the typechecking rule forbind and
+the way that modules are translated, these are the only resources in scope whenwordCloud
+is instantiated. To see whetherwordCloud gains any authority, the authority safety theorem
+ECOOP 2017
+
+20:18 A Capability-Based Module System for Authority Control
+tells us we need only inspect its type (WordCloud) and that of its required resources (Logger).
+Together the types show over what resourceswordCloud can gain authority via method calls
+and returns (cases 2 and 3 of the authority safety theorem). For example, it is easy to
+verify that no object representingfileIO can go across this interface and thus ensure that all
+ﬁle access done bywordCloud must go through thelogger. Case 1 of authority safety allows
+wordCloud to create objects of its own that act as principals, but it cannot thereby gain access
+to system resources it did not already have. Notice that we can conclude all of this without
+even looking at the code in thewordCloud module—which is a useful property if this module
+is provided by a third party in compiled form and the source code is not available.
+Authority safety also allows developers to reason about global invariants about the use of
+resources, while only needing to inspect part of the program. For example, to verify that the
+entire program only accesses the ﬁle system to write to log ﬁles, we ﬁrst inspect the top-level
+code and observe that thefileIO resource is only passed to thewordProcessor module. We
+then inspectwordProcessor and observe that it passes thefileIO module exclusively into the
+logger module. Examining the logger’s code, we see that it enforces the desired invariant
+of writing only to log ﬁles, and does not provide clients with any means of accessingfileIO
+functionality. Since authority isnon-transitive and neitherwordProcessor nor logger expose
+fileIO via their methods, it is guaranteed that, besideswordProcessor and logger, no other
+program module has authority overfileIO module. It is unnecessary to inspect any other
+modules, which could make up an arbitrarily large fraction of the program, because we can
+rely on the authority safety property to ensure that those parts of the program can never
+acquire authority tofileIO.
+Thus, our approach enables reasoning that is impossible in conventional languages, such
+as Java, without a global analysis that requires access to all code in the program, or use of the
+Java security manager (which is diﬃcult to use correctly due to its excessive complexity [4]).
+4.2 Formal Deﬁnition of Authority Safety
+To formalize authority safety, we must ﬁrst present a formal notion of authority. Our
+authority deﬁnition is given by two sets of rules—theauth() andpointsto() rules. Intuitively,
+pointsto() captures references between objects, whileauth() is a higher-level relation that
+builds onpointsto() to deﬁne authority. We describe the rules, give an example of how the
+rules are applied, state the authority safety theorem, and ﬁnally prove Wyvern authority-
+safe.
+4.2.1 auth() Rules
+The authority of an object is determined according to the functions and rules in Figure 12.
+Intuitively, our deﬁnition of authority has two parts. The ﬁrst part,authstore, captures the
+principals that an object has a reference to in the heap, either as one of its ﬁelds, or as a
+location captured in one of its methods (which act as closures in Wyvern). The second part,
+authstack, is more subtle: it captures the principals that an object has a reference to in an
+on-the-ﬂy execution of one of the object’s methods. More formally:
+auth(l,e,µ ) takes a location l, an expression e, and a store µ, and returns a set of
+locations identifying principals that constitute the total authority of an object identiﬁed
+by l when an expressione is being executed in the context of memoryµ.
+authstore(l,µ) takes a locationl and a storeµ and returns a set of locations identifying
+principals to which an object identiﬁed byl has direct access by virtue of the object’s
+
+D. Melicher, Y. Shi, A. Potanin, and J. Aldrich 20:19
+auth(l,e,µ ) authstore(l,µ) authstack(l,e,µ )
+auth(l,e,µ ) = authstore(l,µ) ∪authstack(l,e,µ ) (auth-config)
+l↦→{x⇒ d}s ∈µ
+authstore(l,µ) = pointsto(l,µ) ∪pointsto(d,µ)
+(auth-store)
+l.m(l′) ⊿ e′̸∈e
+authstack(l,e,µ ) = ∅ (auth-stack-nocall)
+l.m′(l′′) ⊿ E′̸∈E
+authstack(l,E[l.m(l′) ⊿ e′],µ) = pointsto(e′,µ) ∪authstack(l,e′,µ) (auth-stack)
+Figure 12Authority rules.
+static state in the storeµ. In other words, the function determines the object’s authority
+that can be statically deduced by examining the code stored in the object.
+authstack(l,e,µ ) takes a locationl, an expressione, and a storeµ, and returns a set of
+locations identifying principals to which an object identiﬁed byl has direct access by
+virtue of the execution state of methods ofl executing ine in the context of memoryµ.
+That is, the function determines the object’s authority gained on the stack.
+Since, in the process of evaluation, methods may have received new principals as ar-
+guments and method bodies may have been re-written to include new principals, the sets
+returned byauthstore(l,µ) and authstack(l,e,µ ) may diﬀer.
+Theauth-config rule deﬁnes the relation between the three functions: the total author-
+ity of an object consists of authority it has statically from the code it stores and authority
+it gained on execution. Theauth-store rule deﬁnesauthstore(l,µ). It requires the object
+identiﬁed byl to be in the storeµand returns two sets of locations identifying principals to
+which an object identiﬁed byl has direct access via itself and its declarations.
+The auth-stack-nocall and auth-stack rules deﬁne authstack(l,e,µ ). The auth-
+stack-nocall rule is used when there are no method-call stack frames with the receiverl
+on the stack (l.m(l′) ⊿ e′ ̸∈e) and returns an empty set, as in such cases,lgains no authority
+from executinge. If the stack contains method-call stack frames where the receiver isl, the
+auth-stack rule is used, and the authority is “collected” from the outermost such method-
+call stack frame (i.e., the furthest method-call stack frame from the expression that is being
+evaluated) up to the expression being evaluated. The conditionl.m′(l′′) ⊿ E′ ̸∈E means
+that there must be no method-call stack frames withlas the receiver preceding the method
+call in consideration, which assures that, as we go down the stack, we do not miss any
+method calls withl as a receiver. Theauthstack(l,e,µ ) returns a set of locations identifying
+the principals that the method body contains and the principals thatl can access on the
+rest of the stack.
+4.2.2 pointsto() Rules
+Authority functions usepointsto() functions (Figure 13). Thepointsto() functions take an
+expression e, a declaration d, or a list of declarationsd and a store µ, and return a set
+of locations identifying principals to which the expression, the declaration, or the list of
+declarations point (i.e., have direct access) in the context of memoryµ.
+ECOOP 2017
+
+20:20 A Capability-Based Module System for Authority Control
+pointsto(e,µ) pointsto(d,µ) pointsto(d,µ)
+pointsto(x,µ) = ∅ (pointsto-var)
+pointsto(news(x⇒ d),µ) = pointsto(d,µ)
+(pointsto-new)
+pointsto(e.m(e′),µ) = pointsto(e,µ) ∪pointsto(e′,µ) (pointsto-method)
+pointsto(e.f,µ) = pointsto(e,µ) (pointsto-field)
+pointsto(e.f= e′,µ) = pointsto(e,µ) ∪pointsto(e′,µ) (pointsto-assign)
+pointsto(bind x= e in e′,µ) = pointsto(e,µ) ∪pointsto(e′,µ) (pointsto-bind)
+l↦→{x⇒ d}resource ∈µ
+pointsto(l,µ) = {l} (pointsto-principal)
+l↦→{x⇒ d}pure ∈µ
+pointsto(l,µ) = ∅ (pointsto-pure)
+l↦→{x⇒ d}resource ∈µ
+pointsto(l.m(l′) ⊿ e,µ) = {l}(pointsto-call-principal)
+l↦→{x⇒ d}pure ∈µ
+pointsto(l.m(l′) ⊿ e,µ) = pointsto(e,µ) (pointsto-call-pure)
+pointsto(d,µ) = ∪
+⋃
+d∈d pointsto(d,µ)
+(pointsto-decls)
+pointsto(def m(x: τ1) : τ2 = e,µ) = pointsto(e,µ) (pointsto-def)
+pointsto(var f : τ= x,µ) = ∅ (pointsto-varx)
+pointsto(var f : τ= l,µ) = pointsto(l,µ) (pointsto-varl)
+Figure 13pointsto() rules.
+A variable does not point to any location (pointsto-var). A new expression points to
+locations to which the new object’s declarations points (pointsto-new). A method, an
+object ﬁeld and its assignment, as well as a bind construct (pointsto-method, pointsto-
+field, pointsto-assign, and pointsto-bind respectively) point to locations in their
+subexpressions. Depending on whether a location is identifying a principal or a pure object,
+it points to either itself (pointsto-principal) or nothing (pointsto-pure) respectively.
+Depending on whether the method caller is a principal or a pure object, a method-call stack
+frame points to either itself (pointsto-call-principal) or a set of locations pointed to by
+the method body (pointsto-call-pure) respectively.
+pointsto-principal and pointsto-pure look similar toauthstore(l,µ), but diﬀer se-
+mantically: in thesepointsto() rules, l is treated as an expression, not as a location identi-
+fying a principal, and so the only locationl can access is itself.
+A list of declarations points to a union of sets of locations to which each declaration in
+the list points (pointsto-decls). A method declaration points to the locations to which
+the method body points (pointsto-def). A ﬁeld declaration points to locations to which
+
+D. Melicher, Y. Shi, A. Potanin, and J. Aldrich 20:21
+the ﬁeld’s value points: if the ﬁeld’s value is a variable, the ﬁeld declaration does not point
+to any location (pointsto-varx), and if the ﬁeld’s value is a location, the ﬁeld declaration
+points to the same location as the value location (pointsto-varl).
+In our system, authority is non-transitive for principal objects and transitive for pure
+objects to which a principal points. As pure objects do not have ﬁelds, they cannot point
+to any resources and their methods cannot capture resources. Thus,pointsto-principal
+and pointsto-pure do not involve declarations of the object identiﬁed by the location
+(cf. pointsto-new). However, an executing method of a pure object can have resources
+in it if they were passed as arguments. Since the pure object cannot own the resource
+arguments, in this case, the authority is transitive, and the resource arguments are owned
+by the resource caller down the stack. Therefore,pointsto-call-principal considers only
+the principal caller, whereaspointsto-call-pure allows a principal caller down the stack
+to have authority over principals in a pure callee’s method.
+4.2.3 Determining Authority of an Object
+To demonstrate how authority of an object is determined, consider the following deﬁnition
+of theprettyChart module:
+module def prettyChart(logger : Logger) : WordCloud
+def updateLog(entry : String) : Unit
+logger.appendToLog(entry)
+Assume that the deﬁnition of thelogger module is as in Figure 2 and that the last line in
+the above code snippet is currently being executed, i.e., the methodappendToLog() is called
+on thelogger object. The logger object in the storeµ looks like:
+llogger ↦→{x⇒ def appendToLog(entry : String) : Unit
+lio.open(“∼/log.txt”).append(entry) }resource
+To ﬁnd the authorityllogger has statically, i.e., from the code it contains, we applyauth-
+store, pointsto-principal, pointsto-def, pointsto-method, pointsto-principal,
+and pointsto-var as follows:
+authstore(llogger,µ)
+= pointsto(llogger,µ) ∪pointsto(def appendToLog(...) ...,µ)
+= {llogger}∪pointsto(def appendToLog(entry : String) : Unit
+lio.open(“∼/log.txt”).append(entry),µ)
+= {llogger}∪pointsto(lio.open(“∼/log.txt”).append(entry),µ)
+= {llogger, lio}
+To ﬁnd the authorityllogger gained on the stack, we useauth-stack, auth-stack-nocall,
+pointsto-method, pointsto-principal, andpointsto-var as follows:
+authstack(llogger,E[llogger.appendToLog(lentry) ⊿ lio.open(“∼/log.txt”).append(entry)],µ)
+= pointsto(lio.open(“∼/log.txt”).append(entry),µ)
+∪authstack(llogger,lio.open(“∼/log.txt”).append(entry),µ)
+= pointsto(lio.open(“∼/log.txt”).append(entry),µ)
+= {lio}
+Finally, byauth-config, the total authority ofllogger when executing theappendToLog()
+method is
+auth(llogger,E[llogger.appendToLog(lentry) ⊿ lio.open(“∼/log.txt”).append(entry)],µ)
+= authstore(llogger,µ)
+∪authstack(llogger,E[llogger.appendToLog(lentry) ⊿ lio.open(“∼/log.txt”).append(entry)],µ)
+= {llogger, lio}
+ECOOP 2017
+
+20:22 A Capability-Based Module System for Authority Control
+As expected,llogger has authority overlio and no other resource object.
+This way, theauth() and pointsto() rules allow us to determine authority of every object
+on every step of execution, which serves as a basis for our formal system and the authority
+safety proof.
+4.2.4 Authority Safety Theorem
+We now state the authority safety theorem formally.
+▶ Theorem (Authority Safety). If
+1. Γ |Σ ⊢e′′
+e: τ,
+2. ⟨e |µ⟩−→⟨e′ |µ′⟩,
+3. l0 ↦→{x⇒ d0}resource ∈µ′,
+4. l↦→{x⇒ d}resource ∈µ, and
+5. auth(l,e′,µ′) \auth(l,e,µ ) ⊇{l0},
+then one of the following must be true:
+1. Object creation:
+a. e= E[l.m(l′) ⊿ E′[newresource(x⇒ d0)]] and
+b. e′ = E[l.m(l′) ⊿ E′[l0]], where
+c. ∀la.ma(l′
+a) ⊿ E′′ ∈E′, la ↦→{x⇒ da}pure ∈µ
+2. Method call:
+a. e= E[l.m(l0)],
+b. e′ = E[l.m(l0) ⊿ [l0/y][l/x]e′′], and
+c. y∈e′′
+3. Method return:
+a. e= E[l.m(l′) ⊿ E′[la.ma(l′
+a) ⊿ l0]] and
+b. e′ = E[l.m(l′) ⊿ E′[l0]], where
+c. ∀lb.mb(l′
+b) ⊿ E′′ ∈E′, lb ↦→{x⇒ db}pure ∈µ
+The formal statement of authority safety makes the informal statement above more
+precise, in that:
+1. The principal gaining authority in the given evaluation step must be a receiver of a
+method-call stack frame on the stack, but not necessarily the immediate receiver for the
+expression under evaluation.
+2. Receivers of all method-call stack frames between the principal receiver and the expres-
+sion under evaluation must be pure.
+These points allow us to deﬁne authority safety comprehensively, while treating pure
+objects as essentially a part of the principal that uses them. Below is a sketch of the proof
+of the authority safety theorem; the full proof is presented in the technical report [21].
+Proof Sketch. The proof is by induction on a derivation of⟨e |µ⟩−→⟨e′ |µ′⟩. We start
+by consideringE-Congruence and rely on the following fact (formally stated and proven
+in Lemma 8 in the technical report [21]):
+If there are only pure principals after the last method-call stack frame wherel is the
+caller, i.e.,l was the last principal caller on the stack, then
+auth(l,E[e′],µ′) \auth(l,E[e],µ)
+= authstore(l,µ′) ∪pointsto(e′,µ′) ∪authstack(l,e′,µ′)
+\authstore(l,µ) ∪pointsto(e,µ) ∪authstack(l,e,µ )
+
+D. Melicher, Y. Shi, A. Potanin, and J. Aldrich 20:23
+Otherwise, if the last method-call stack frame where l is the caller is followed by a
+method-call stack frame with a principal caller that is not l, or if the stack has no
+method-call stack frames with principal callers, then
+auth(l,E[e′],µ′) \auth(l,E[e],µ)
+= authstore(l,µ′) ∪authstack(l,e′,µ′) \authstore(l,µ) ∪authstack(l,e,µ )
+This implies that the changes in authority when⟨E[e] |µ⟩−→⟨E[e′] |µ′⟩depend on
+expressions in ⟨e |µ⟩−→⟨e′ |µ′⟩. Next, we consider all possible terminal-form reduction
+steps and, using theauth() and pointsto() rules, calculate the diﬀerence in authority of the
+principals before and after the reduction step.
+The subcases ofE-New, E-Method, andE-StackFrame produce the three situations
+states in the theorem. The rest of the reduction rules do not cause any authority gains.◀
+5 Implementation
+We have implemented the module system and core theory described in this paper as part of
+the open source Wyvern compiler and interpreter, available on GitHub:https://github.
+com/wyvernlang/wyvern. Although some features of a full-ﬂedged language are missing,
+we have implemented examples from Figures 2, 3, and 4. The example code runs as part of
+the wyvern.tools.tests.Figures test suite and can be found in thetools/src/wyvern/
+tools/tests/figs subdirectory of the project. In ongoing development work, we are con-
+tinuing to add features and improve the state of the implementation.
+6 Limitations
+Our threat model makes an important assumption that the code in the trusted code base
+of a software system is trustworthy. We assume that the security and privacy experts who
+are in charge of the trusted code base are honest and do not make mistakes. This may
+not be true in practice, and thus our approach is susceptible to insider attacks, which are
+common to systems that reason about trusted code bases and involve vulnerabilities inside
+the trusted code base.
+For example, an expert responsible for the trusted code base may have a malicious
+intent and subvert the software system by exporting the functionality of system resources
+via wrapper functions. A wrapper function is a function of a module (e.g.,logger) that
+“wraps” the functionality of a function of another module (e.g., a module of typeFileIO),
+performing the same operations as the original function, e.g.:
+module def logger(io : FileIO) : Logger
+def write(fileName : String, text : String)
+io.write(fileName, text)
+By calling logger.write(), an extension importinglogger could write to any ﬁle in the ﬁle
+system, and this would not be exposed in thelogger’s type or interface. In a similar fashion,
+the maliciouslogger module may export functionality of an entire ﬁle I/O module, poten-
+tially changing function names to obfuscate the exposure. In such a case, an extension that
+is allowed to importlogger would, in essence, have authority over a module of typeFileIO.
+Although insider attacks directed at the trusted parts of a system are beyond our reach,
+our approach allows developers to formally reason about the isolation of security- and
+privacy-related resources in a software system and gives developers a tool to enforce certain
+isolation properties. Also, the described limitations can be mitigated either by using more
+rigorous software development practices, e.g., code reviews, for critical parts of the system,
+ECOOP 2017
+
+20:24 A Capability-Based Module System for Authority Control
+or by complementing our approach with more complex analyses, e.g., by using an eﬀects
+system or an information ﬂow analysis.
+7 Related Work
+Introduced to secure operating system resources [5], capabilities were later generalized to
+protect arbitrary services and resources [43], including programming language resources [28].
+Theobject-capabilitymodel, inwhichcapabilitiesguardmoreﬁne-grainedprogramminglan-
+guage resources—objects—has recently been advocated by Miller [25]. The two pioneering
+languages that used object capabilities are E [24] and W7 [32]. Wyvern carries forward this
+line of work by exploring a statically typed, capability-safe language and providing support
+for modules as capabilities.
+Ourapproachtomoduleswasprimarilyinspiredbythecapability-passingmodulesdesign
+in Newspeak [2] and its predecessors, such as MzScheme’s Units [13]. As in Newspeak,
+Wyvern modules are ﬁrst-class. However, Wyvern’s static types support reasoning about
+capabilities based on module interfaces (Newspeak is dynamically typed), and Wyvern re-
+duces the overhead of ubiquitous module parameterization by allowing pure modules to be
+directly imported, rather than passed in as arguments (in Newspeak, all module dependen-
+cies must be passed in as arguments).
+Several research eﬀorts limited mainstream, non-capability programming languages to
+turn them into capability languages. Typically the imposed restrictions disallow mutable
+global state (e.g., static ﬁelds), tame the original language’s APIs (e.g., reﬂection API),
+and prohibit ambient authority [40]. Sometimes sandboxing is used to facilitate isolation of
+program components (e.g., add-ons). Programming languages in this category include Joe-
+E [22] (a restricted subset of Java), Emily [37] (a performant subset of OCaml), CaPerl [17]
+(a subset of modiﬁed Perl), Oz-E [36] (a proposed variation of Oz), and Google’s Caja [14, 26]
+(an enforced subset of JavaScript). In contrast, our work explores a module system with
+explicit support for capabilities without the constraint of adapting an existing language,
+enabling a cleaner design.
+Shill [27] is a secure shell scripting programming language that takes a declarative
+approach to access control. In Shill, capabilities are used to control access to system
+resources, contracts are used to specify what capabilities each script requires, and capability-
+based sandboxes are used to enforce contracts at runtime.Shill supports compositional
+reasoning by tracing authority through program invocations and, if necessary, attenuating
+authority on every transition. The authority of the program’s entry point is ambient, but
+its transition to other parts of the program is limited via contracts and sandboxes.Shill
+does not include mutable state (e.g., variables), which are part of Wyvern’s model and make
+Wyvern’s notion of authority safety more interesting; nor doesShill include a module
+system.
+Maﬀeis et al. [20] formalized the notions of capability and authority safety and proved
+that capability safety implies authority safety, which in turn implies resource isolation. They
+showed that these semantic guarantees hold in a Caja-based subset of JavaScript and other
+object-capability languages. Maﬀeis et al.’s formal system deﬁnes authority topologically
+(objects are represented as nodes in a graph, and a path between two nodes implies that the
+source node can access the destination node) and thus transitive. In contrast, our formal
+deﬁnition of authority is non-transitive, enabling the important forms of reasoning discussed
+in Section 4.1.
+Devriese et al. [6] presented an alternative formalization of capability safety that is based
+on logical relations. They argue that formalizations like Maﬀeis et al.’s [20] are too syntactic
+
+D. Melicher, Y. Shi, A. Potanin, and J. Aldrich 20:25
+and the topological deﬁnition of authority is insuﬃcient to characterize capability safety as
+it leads to over-approximation of authority. Our non-transitive deﬁnition of authority is
+similarly more precise than prior, transitive topological deﬁnitions. However, our focus is
+on a relatively simple (compared to logical relations) type system that provides authority
+safety with respect to this more reﬁned notion of authority, along with support for modules
+as capabilities.
+Another line of related work assumes a capability-safe base language and develops logics
+or advanced type systems to state and prove properties that are built on capabilities. Dros-
+sopoulou et al. analyzed Miller’s mint and purse example [25], rewrote it in Joe-E [8] and
+Grace [30], and based on their experience, proposed and reﬁned a speciﬁcation language to
+deﬁne policies required in the mint and purse example [9, 10, 11, 12]. Also, Dimoulas et
+al. [7] proposed a way to extend an underlying capability-safe language with declarative ac-
+cess control and integrity policies for capabilities, and proved that their system can soundly
+enforce the declarative policies. Dimoulas et al.’s formalization, like that of Maﬀeis et al.
+but unlike ours, formalizes authority transitively.
+8 Conclusion
+We presented a module system design that allows software developers to limit and control
+the authority granted to each module in a software system. Our module system supports
+ﬁrst-class modules and uses capabilities to protect access to security- and privacy-related
+resource modules. It simpliﬁes the reasoning for determining the authority of a module
+down to examining the module’s interface, the module’s imports, and the interfaces of the
+modules it imports, making security auditing more practical. Furthermore, unlike previous
+module systems (cf. Newspeak) that put signiﬁcant overhead on developers by requiring
+all modules to be fully parameterized, in the Wyvern module system, parameterization is
+necessary only for resource modules, and the number of non-resource-module imports is
+unlimited. Our work also advances theoretical models of capabilities by modeling authority
+in a non-transitive way, which allows for attenuating a module’s authority, such as when
+a powerful capability (e.g., ﬁle I/O) is encapsulated inside an attenuated capability (e.g.,
+logging). We formally deﬁned what it means for a module system to be authority-safe and
+proved that our module system possesses this property.
+References
+1 JohnBoyland, JamesNoble, andWilliamRetert. CapabilitiesforSharing: AGeneralisation
+of Uniqueness and Read-Only. InEuropean Conference on Object-Oriented Programming,
+2001.
+2 Gilad Bracha, Peter von der Ahé, Vassili Bykov, Yaron Kashai, William Maddox, and Eliot
+Miranda. Modules as Objects in Newspeak. InEuropean Conference on Object-Oriented
+Programming, 2010.
+3 Shuo Chen, David Ross, and Yi-Min Wang. An Analysis of Browser Domain-isolation
+Bugs and a Light-weight Transparent Defense Mechanism. InConference on Computer
+and Communications Security, 2007.
+4 Zack Coker, Michael Maass, Tianyuan Ding, Claire Le Goues, and Joshua Sunshine. Eval-
+uating the Flexibility of the Java Sandbox. In Annual Computer Security Applications
+Conference, 2015.
+5 Jack B. Dennis and Earl C. Van Horn. Programming Semantics for Multiprogrammed
+Computations. Communications of the ACM, 9(3):143–155, 1966.
+ECOOP 2017
+
+20:26 A Capability-Based Module System for Authority Control
+6 Dominique Devriese, Frank Piessens, and Lars Birkedal. Reasoning about Object Capabil-
+ities with Logical Relations and Eﬀect Parametricity. InEuropean Symposium on Security
+and Privacy, 2016.
+7 Christos Dimoulas, Scott Moore, Aslan Askarov, and Stephen Chong. Declarative Policies
+for Capability Control. InComputer Security Foundations Symposium, 2014.
+8 Sophia Drossopoulou and James Noble. The Need for Capability Policies. InWorkshop on
+Formal Techniques for Java-like Programs, 2013.
+9 Sophia Drossopoulou and James Noble. How to Break the Bank: Semantics of Capability
+Policies. InIntegrated Formal Methods, 2014.
+10 Sophia Drossopoulou and James Noble. Towards Capability Policy Speciﬁcation and Veri-
+ﬁcation. Technical report, Victoria University of Wellington, 2014.
+11 Sophia Drossopoulou, James Noble, and Mark S. Miller. Swapsies on the Internet: First
+Steps Towards Reasoning About Risk and Trust in an Open World. In Workshop on
+Programming Languages and Analysis for Security, 2015.
+12 Sophia Drossopoulou, James Noble, Toby Murray, and Mark S. Miller. Reasoning about
+Risk and Trust in an Open World. Technical report, Victoria University of Wellington,
+2015.
+13 Matthew Flatt and Matthias Felleisen. Units: Cool Modules for HOT Languages. In
+Programming Language Design and Implementation, 1998.
+14 Google, Inc. Caja. https://code.google.com/p/google-caja/.
+15 Michael Homer, Kim B. Bruce, James Noble, and Andrew P. Black. Modules As Gradually-
+typed Objects. InWorkshop on Dynamic Languages and Applications, 2013.
+16 Darya Kurilova, Alex Potanin, and Jonathan Aldrich. Modules in Wyvern: Advanced
+Control over Security and Privacy. InSymposium and Bootcamp on the Science of Security,
+2016.
+17 Ben Laurie. Safer Scripting Through Precompilation. InSecurity Protocols, 2007.
+18 Michael Maass. A Theory and Tools for Applying Sandboxes Eﬀectively. PhD thesis,
+Carnegie Mellon University, 2016.
+19 David MacQueen. Modules for Standard ML. InACM Symposium on LISP and Functional
+Programming, 1984.
+20 Sergio Maﬀeis, John C. Mitchell, and Ankur Taly. Object Capabilities and Isolation of
+Untrusted Web Applications. InIEEE Symposium on Security and Privacy, 2010.
+21 DaryaMelicher, YangqingweiShi, AlexPotanin, andJonathanAldrich. ACapability-Based
+Module System for Authority Control. Technical Report CMU-ISR-17-106, Carnegie Mel-
+lon University, 2017. URL:http://reports-archive.adm.cs.cmu.edu/anon/isr2017/
+abstracts/17-106.html.
+22 Adrian Mettler, David Wagner, and Tyler Close. Joe-E: A Security-Oriented Subset of
+Java. InNetwork and Distributed System Security Symposium, 2010.
+23 Heather Miller, Philipp Haller, and Martin Odersky. Spores: A Type-Based Foundation
+for Closures in the Age of Concurrency and Distribution. In European Conference on
+Object-Oriented Programming, 2014.
+24 Mark S. Miller. The E Language.http://erights.org/elang/.
+25 Mark S. Miller. Robust Composition: Towards a Uniﬁed Approach to Access Control and
+Concurrency Control. PhD thesis, Johns Hopkins University, 2006.
+26 Mark S. Miller, Mike Samuel, Ben Laurie, Ihab Awad, and Mike Stay. Caja: Safe Active
+Content in Sanitized JavaScript. Technical report, Google, Inc., 2008.
+27 Scott Moore, Christos Dimoulas, Dan King, and Stephen Chong. SHILL: A Secure Shell
+Scripting Language. InUSENIX Symposium on Operating Systems Design and Implement-
+ation, 2014.
+
+D. Melicher, Y. Shi, A. Potanin, and J. Aldrich 20:27
+28 James H. Morris, Jr. Protection in Programming Languages.Communications of the ACM,
+16(1):15–21, 1973.
+29 Ligia Nistor, Darya Kurilova, Stephanie Balzer, Benjamin Chung, Alex Potanin, and
+Jonathan Aldrich. Wyvern: A Simple, Typed, and Pure Object-Oriented Language. In
+Workshop on Mechanisms for Specialization, Generalization and Inheritance, 2013.
+30 James Noble and Sophia Drossopoulou. Rationally Reconstructing the Escrow Example.
+In Workshop on Formal Techniques for Java-like Programs, 2014.
+31 Martin Odersky, Philippe Altherr, Vincent Cremet, Gilles Dubochet, Burak Emir, Philipp
+Haller, Stéphane Micheloud, Nikolay Mihaylov, Adriaan Moors, Lukas Rytz, Michel Schinz,
+Erik Stenman, and Matthias Zenger. Scala Language Speciﬁcation.http://scala-lang.
+org/files/archive/spec/2.11/. Last accessed: May 2017.
+32 Jonathan A. Rees. A Security Kernel Based on the Lambda-Calculus. Technical report,
+Massachusetts Institute of Technology, 1996.
+33 John M. Rushby. Design and Veriﬁcation of Secure Systems. InSymposium on Operating
+Systems Principles, 1981.
+34 Jerome H. Saltzer. Protection and the Control of Information Sharing in Multics.Com-
+munications of the ACM, 17(7):388–402, 1974.
+35 Z.CliﬀeSchreuders, TanyaMcgill, andChristianPayne. TheStateoftheArtofApplication
+Restrictions and Sandboxes: A Survey of Application-oriented Access Controls and Their
+Shortfalls. Computers and Security, 32:219–241, 2013.
+36 Fred Spiessens and Peter Van Roy. The Oz-E Project: Design Guidelines for a Secure
+Multiparadigm Programming Language. In Multiparadigm Programming in Mozart/Oz,
+2005.
+37 Marc Stiegler. Emily: A High Performance Language for Enabling Secure Cooperation. In
+International Conference on Creating, Connecting and Collaborating through Computing,
+2007.
+38 Mike Ter Louw, Prithvi Bisht, and V Venkatakrishnan. Analysis of Hypertext Isolation
+Techniques for XSS Prevention.Web 2.0 Security and Privacy, 2008.
+39 Tom Van Cutsem, Elisa Gonzalez Boix, Christophe Scholliers, Andoni Lombide Carreton,
+Dries Harnie, Kevin Pinte, and Wolfgang De Meuter. AmbientTalk: Programming Re-
+sponsive Mobile Peer-to-peer Applications with Actors.Computer Languages, Systems and
+Structures, 40(3–4):112–136, 2014.
+40 David Wagner and Dean Tribble. A Security Analysis of the Combex DarpaBrowser
+Architecture. http://combex.com/papers/darpa-review/security-review.pdf, March
+2002.
+41 Esther Wang and Jonathan Aldrich. Capability Safe Reﬂection for the Wyvern Language.
+In Workshop on Meta-Programming Techniques and Reﬂection, 2016.
+42 Robert N. M. Watson. Exploiting Concurrency Vulnerabilities in System Call Wrappers.
+In USENIX Workshop on Oﬀensive Technologies, 2007.
+43 William A. Wulf, Ellis S. Cohen, William M. Corwin, Anita K. Jones, Roy Levin, C. Pier-
+son, and Fred J. Pollack. HYDRA: The Kernel of a Multiprocessor Operating System.
+Communications of the ACM, 17(6):337–345, 1974.
+ECOOP 2017
+

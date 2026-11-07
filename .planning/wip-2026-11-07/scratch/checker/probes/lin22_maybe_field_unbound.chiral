@@ -1,0 +1,6 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def compile-main (=> Unit I64)
+  (lam (u) (case (some (adopt-fd 5))
+    (none 0)
+    ((some a) (do (fd-close a) (do (fd-close a) 0))))))

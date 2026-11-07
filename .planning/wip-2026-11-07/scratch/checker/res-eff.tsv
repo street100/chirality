@@ -1,0 +1,36 @@
+eff01_poly_id_returns_crossing.chiral	1	eff01_poly_id_returns_crossing.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff02_list_of_crossings.chiral	1	eff02_list_of_crossings.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff03_pair_of_crossing.chiral	1	eff03_pair_of_crossing.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff04_maybe_crossing.chiral	1	eff04_maybe_crossing.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff05_let_alias.chiral	1	eff05_let_alias.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff06_recursion_base_case.chiral	1	eff06_recursion_base_case.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff07_cond_branch.chiral	1	eff07_cond_branch.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff08_do_put_in_pure.chiral	1	eff08_do_put_in_pure.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff09_inner_lambda_pure_applied.chiral	1	eff09_inner_lambda_pure_applied.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff10_inner_crossing_lambda_applied.chiral	1	eff10_inner_crossing_lambda_applied.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff11_declare_pure_def_crossing.chiral	1	eff11_declare_pure_def_crossing.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff12_declare_pure_untyped_def.chiral	1	eff12_declare_pure_untyped_def.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff13_foldl_with_crossing.chiral	1	eff13_foldl_with_crossing.chiral FAILED (exit 1) load: unknown name foldl
+eff14_poly_apply.chiral	1	eff14_poly_apply.chiral FAILED (exit 1) load: type mismatch
+eff15_poly_apply_typevar_fn.chiral	1	eff15_poly_apply_typevar_fn.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff16_module_boundary.chiral	1	eff16_module_boundary.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff17_curried_crossing_saturated_in_pure.chiral	1	eff17_curried_crossing_saturated_in_pure.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff18_record_field_ctor_then_apply.chiral	1	eff18_record_field_ctor_then_apply.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff19_def_value_crossing_closure.chiral	1	eff19_def_value_crossing_closure.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff20_erased_type_arg_hides_call.chiral	1	eff20_erased_type_arg_hides_call.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff13_foldl_with_crossing.chiral	1	eff13_foldl_with_crossing.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff21_extern_link_label_pure.chiral	1	eff21_extern_link_label_pure.chiral FAILED (exit 1) no emitted label for entry compile-main | skip chain for compile-main: compile-main <- f: extern does not lower: nb-sys-write
+eff22_extern_wrapper_label_pure.chiral	1	eff22_extern_wrapper_label_pure.chiral FAILED (exit 1) no emitted label for entry compile-main | skip chain for compile-main: compile-main <- f: extern does not lower: wrap-put
+eff23_spine_crossing_after_arity.chiral	1	eff23_spine_crossing_after_arity.chiral FAILED (exit 1) no emitted label for entry compile-main | skip chain for compile-main: compile-main <- f: extern does not lower: partial application
+eff24_spine_crossing_extra_arg_print.chiral	1	eff24_spine_crossing_extra_arg_print.chiral FAILED (exit 1) no emitted label for entry compile-main | skip chain for compile-main: compile-main <- f: extern does not lower: partial application
+eff25_extern_close_pure.chiral	1	eff25_extern_close_pure.chiral FAILED (exit 1) load: extern declared pure routes to a crossing (use => not ->): close
+eff26_extern_heap_allocated_pure.chiral	1	eff26_extern_heap_allocated_pure.chiral FAILED (exit 1) load: extern declared pure routes to a crossing (use => not ->): heap-allocated
+eff27_extern_nb_poll_pure.chiral	1	eff27_extern_nb_poll_pure.chiral FAILED (exit 1) load: extern declared pure routes to a crossing (use => not ->): nb-poll
+eff28_extern_sock_close_pure_i64.chiral	1	eff28_extern_sock_close_pure_i64.chiral FAILED (exit 1) load: extern declared pure routes to a crossing (use => not ->): sock-close
+eff29_extern_time_mono_pure.chiral	0	eff29_extern_time_mono_pure.chiral OK
+eff30_extern_spine_erased_middle.chiral	1	eff30_extern_spine_erased_middle.chiral FAILED (exit 1) load: extern declared pure routes to a crossing (use => not ->): write-fd
+eff33_type_level_computed_arrow.chiral	1	eff33_type_level_computed_arrow.chiral FAILED (exit 1) load: cannot apply a non-function
+eff34_stuck_dependent_arrow.chiral	1	eff34_stuck_dependent_arrow.chiral FAILED (exit 1) load: cannot apply a non-function
+eff35_nonarrow_def_ctor.chiral	1	eff35_nonarrow_def_ctor.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff36_typevar_data_field.chiral	1	eff36_typevar_data_field.chiral FAILED (exit 1) load: effectful application at a pure seat (use => not ->)
+eff37_annot_as_pure_conv.chiral	1	eff37_annot_as_pure_conv.chiral FAILED (exit 1) load: type mismatch

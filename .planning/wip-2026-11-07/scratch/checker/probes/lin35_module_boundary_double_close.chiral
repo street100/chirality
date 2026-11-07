@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def dc (=> (1 f Fd) Unit) (lam (f) (do (fd-close f) (fd-close f))))
+(end-module "scratch/dc")
+(def compile-main (=> Unit I64) (lam (u) (let ((1 f (adopt-fd 5))) (do (dc f) 0))))

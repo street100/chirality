@@ -1,0 +1,6 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(target Svc (require run (-> I64 I64)))
+(profile P (ports put) (target Svc))
+(def loop (=> I64 Unit) (lam (n) (case (<=i n 0) ((true) (print "done")) ((false) (loop (- n 1))))))
+(def compile-main (=> I64 I64) (lam (n) (do (loop 3) 0)))

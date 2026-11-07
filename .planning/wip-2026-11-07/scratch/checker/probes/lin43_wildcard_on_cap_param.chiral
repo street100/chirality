@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def eat (=> (1 r SockPairR) I64) (lam (r) (case r ((sp-err m) 1) (_ 0))))
+(def compile-main (=> Unit I64) (lam (u) 0))

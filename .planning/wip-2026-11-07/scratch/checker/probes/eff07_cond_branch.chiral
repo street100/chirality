@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(import "ports/ports")
+(def eff (=> I64 I64) (lam (n) (do (put "x") n)))
+(def f (-> I64 I64) (lam (n) (cond ((=i n 3) (eff n)) (else n))))
+(def compile-main (=> Unit I64) (lam (u) 0))
