@@ -28,7 +28,8 @@ Verdicts only; no compiled program was run.
   given. Two producers do today. (a) `nth` past the end of an environment returns `stuck`,
   which is `v-ne (n-var 0) nil` (`lib/typing/kernel.chiral:575`, `:580`): an index the
   environment cannot resolve reads as the outermost binder. (b) `eval-case` on a scrutinee
-  that is no constructor returns the same `stuck` (`:707-708`): a `case` on a variable, a
+  that is no constructor returns the same `stuck` (`eval-case` at `:699-708`, the stuck arms at
+  `:707-708`): a `case` on a variable, a
   global or a primitive application reads as the outermost binder. After this row, (a) yields
   a value every judgment refuses, and (b) yields a neutral that carries its scrutinee, its
   environment and its arms, so `conv` equates two stuck cases only when they are the same
@@ -44,9 +45,11 @@ Verdicts only; no compiled program was run.
 - **Goal:** [[goals/self-hosting]], condition 4, through requirement 3. [[goals/enforcement]],
   through the bounds class: k4c types an index bounded by 4000 as `(< n)` at `E259`'s
   `harr-get` (`lib/memory/buf.chiral:56`).
-- **Consumer:** `checker-core/CK41`, whose dependence test (`conv` at two fresh levels) is
-  sound once a type that branches on its parameter differs at the two levels
-  (`docs/arcs/checker-core-arc.md:659`, the audit's note).
+- **Not a consumer any more:** `checker-core/CK41`'s audit passed with its syntactic
+  dependence test (D2, over `ub-at`), so `CK41` no longer waits on this row (coordinator,
+  2026-11-07). Its requirement stands for this row: the case neutral carries the arms as well
+  as the scrutinee, or a case over a later binder whose arm names an earlier binder stays
+  invisible to `conv` (k8).
 
 ## 2. What the tree holds
 
@@ -63,7 +66,7 @@ Verdicts only; no compiled program was run.
 | `nth`, empty environment | `:577-581`, comment "dead (E4 discharges 0<=i<len)" | `eval-term`'s `t-var` arm `:713` with an index outside the environment: a negative index from quoting a level the context lacks (A11 below, `docs/arcs/parts/checker-core-CK40.md` §2) | IMPLEMENTED |
 | `ctx-ty`, empty context | `:639-643`, "precondition: 0<=ix<len" | not reached: `ctx-lookup` tests `in-range` first (`:650`), and `narrow-side` (`:1698`) reads an index from a scrutinee `check-case` already inferred | IMPLEMENTED |
 | `eval-case`, constructor with no arm and no default | `:707` | not reached: `check-case` refuses a non-exhaustive case (`jg-nonexhaustive`, finish-case) | IMPLEMENTED |
-| `eval-case`, scrutinee no constructor | `:708`; the comment at `:699-700` reads "anything else is stuck (a neutral-scrutinee stuck-case neutral is slice-4 residue)" | every `case` on a variable, a global (globals never unfold, `:720`) or a primitive application, wherever a term is evaluated: a type, an argument at a dependent seat (`infer-app2` `:1081`), a refinement operand | IMPLEMENTED |
+| `eval-case`, scrutinee no constructor | `:708` (`eval-case` is `:699-708`); the comment at `:699-700` reads "anything else is stuck (a neutral-scrutinee stuck-case neutral is slice-4 residue)" | every `case` on a variable, a global (globals never unfold, `:720`) or a primitive application, wherever a term is evaluated: a type, an argument at a dependent seat (`infer-app2` `:1081`), a refinement operand | IMPLEMENTED |
 | `vapp`, head no function | `:762`, "ill-typed apply" | not reached: an application checks its head at a Pi (`infer-app2` `:1085`) | IMPLEMENTED |
 
 **Every caller of `nth`.** Two, both in the kernel; `nth` is kernel-local (`bo-nth` in
@@ -104,8 +107,11 @@ match with a default. `v-ne` is matched nowhere outside the kernel in `lib/` or 
 | k1c | control: codomain `I64` | `a : A` against `I64` | `type mismatch` | |
 | k2 | two different cases on one variable are one type | `g : (-> (w b Bool) (case b (true I64) (false Str)))`, `h : (-> (w b Bool) (case b (true Str) (false I64)) I64)`, `(h x (g x))` | **OK** | at `x = true` `g` returns `I64` where `h` wants `Str` |
 | k2b | control: concrete `true` | `(h true (g true))` | `type mismatch` | the case reduces |
-| k3 | a case on the first parameter and on the second are one type | `f : (-> (w b Bool) (w c Bool) (case c …))` checked as `(-> (w b Bool) (w c Bool) (case b …))` | **OK** | `CK41`'s two-level `conv` sees the same `stuck` at both levels |
+| k3 | a case on the first parameter and on the second are one type | `f : (-> (w b Bool) (w c Bool) (case c …))` checked as `(-> (w b Bool) (w c Bool) (case b …))` | **OK** | `conv` sees the same `stuck` at both levels |
 | k3b | control | `(+ (f true false) x)` | `type mismatch` | |
+| a4 | `CK41` audit's a4 verbatim: a stuck case typing as any `A`, pure, no effect | `pick : (=> (w b Bool) (case b (true I64) (false Str)))`; `g : (=> (0 A (type 0)) (w b Bool) A)`, body `(pick b)` | **OK** | `(pick b)` is level 0, which is `A`; its control `(pick true)` refuses (`type mismatch`, the audit's a4c) |
+| k8 | one scrutinee, arms naming different earlier binders | `f : (-> (0 A (type 0)) (0 B (type 0)) (w c Bool) (case c (true A) (false I64)))` checked as the same with `(true B)` | **OK** | a neutral that kept only the scrutinee would still equate these: the arms must be carried and compared |
+| k8b | control: the case reduced at `true`, `A` against `B` | `(f A B true)` at codomain `B` | `type mismatch` | |
 | k4 | a case as a refinement operand passes the form check and reads as `n` | `f : (-> (w n I64) (w b Bool) (w i (refine I64 (< (case b (true 1000000) (false 1000000))))) I64)`, body `(need n i)` | **OK** | `operand-ok?` and `fold-atoms` read `stuck` as level 0 |
 | k4b | control: the literal `1000000` | | `cannot prove refinement` | |
 | k4c | k4 at `E259` | `rd : (-> (0 n I64) (w h (Harr n)) (w b Bool) (w i (refine I64 (>= 0) (< (case b (true 4000) (false 4000))))) I64)`, body `(harr-get n h i)` | **OK** | an index below 4000 accepted at a `(Harr n)` of any `n`: an out-of-bounds read from a program every check passes |
@@ -142,7 +148,9 @@ does with a pure operand that is neither a literal nor a bare variable
 
 1. **No neutral for a stuck case.** `Neut` has no arm that remembers what a case branched
    on, so every stuck case is one value. The kernel's own comment names the missing arm as
-   residue (`:699-700`). Routes k1, k2, k3, k4, k4c, E01, E03 all pass through `:708`.
+   residue (`:699-700`). Routes k1, k2, k3, a4, k4, k4c, k8, E01, E03 all pass through `:708`. A neutral that kept
+   the scrutinee alone would close k3 and leave k8 open, so the arms and their environment are
+   part of the neutral.
 2. **No value that fails closed.** The four unreachable arms (`:580`, `:642`, `:707`,
    `:762`) return a value that means "level 0". Of them `:580` is reachable (k5) until
    `CK40` lands, and after it by no known producer. A dead arm that aliases a real binder
@@ -165,7 +173,7 @@ a refinement, one fixture's match, and a gate.
 
 ## 4. The shapes
 
-Every shape must refuse k1 to k5 and admit a case compared with itself (A1 in §6: an
+Every shape must refuse k1 to k5, a4 and k8, and admit a case compared with itself (A1 in §6: an
 `extern g` whose type cases on `b`, re-exported by a `def` of the same type).
 
 ### Shape A: a proper stuck-case neutral, and an unresolved neutral that equals nothing
@@ -196,7 +204,7 @@ Every shape must refuse k1 to k5 and admit a case compared with itself (A1 in §
   pointer to the environment it already had; arms are evaluated only when compared or quoted.
   `head-eq`'s signature gains the level, and its one caller, `conv-neut` `:816`, has it.
   0 call sites in `lib/`, `prog/`, `tools/test/` change verdict (§2 census).
-- **Forbids:** k1, k2, k3 (by `conv` on `n-case`), k4, k4c, E01 (by `operand-ok?`, refusing
+- **Forbids:** k1, k2, k3, a4, k8 (by `conv` on `n-case`; k8 by the arm comparison alone), k4, k4c, E01 (by `operand-ok?`, refusing
   as `jg-refine-opnd-form`), E03 (by `conv` of `n-case` against a variable), k5 (the escaped
   fact poisons `z`'s refinement, and `subtype` against `(< u)` fails). Admits a case compared
   with itself and every case on a constructor, as today. Two cases with their arms written in
@@ -211,7 +219,7 @@ Every shape must refuse k1 to k5 and admit a case compared with itself (A1 in §
   re-export an `extern` whose type cases on a parameter, a `(the T e)` with `e : T` refuses
   when `T` holds a case on a variable, and every case-arm type that mentions one refuses at
   `ensure-escapes` once `CK40`'s below-0 clause lands. A case in a type becomes formable and
-  unusable. `CK41`'s dependence test reads every stuck case as dependent, which is safe.
+  unusable. A `conv`-based dependence test would read every stuck case as dependent, which is safe.
 
 ### Shape C: refuse where `stuck` would be produced
 
@@ -264,16 +272,16 @@ it already does: `quote-neut`'s new arm yields a `t-case`, which `ub-at` (`:1396
 `Value` instead, that walker must enter `n-case`'s scrutinee and closure environment. An
 `n-unresolved` crossing a scope quotes to `t-var -1`, which `CK40`'s below-0 clause refuses.
 Either order of landing is safe: alone, this row refuses k5 by poison; alone, `CK40` refuses
-k5 at the inner `let`. *With `CK41`.* `conv` at two fresh levels on a case codomain compares
-`n-case (n-var k)` with `n-case (n-var k+1)`, unequal, so the seat reads dependent; an
-`n-unresolved` reads dependent as well. That is the soundness `CK41`'s audit asked for.
-`CK41`'s gate takes a case-codomain row in its own SPEC. *With `CK43`.* §5 question 4. Both
+k5 at the inner `let`. *With `CK41`.* Its audited test is syntactic (D2, over `ub-at`), so it does not read
+`conv` and no longer waits here. Under this row a `conv`-based reading would agree with it:
+`n-case (n-var k)` and `n-case (n-var k+1)` differ, and so do two `n-case` whose arms name
+different binders (k8). *With `CK43`.* §5 question 4. Both
 rows edit `fold-atoms`' neighbourhood: this row only the `t-refine` arm of `eval-term`
 (`:728`), `CK43` the operand handling at `:1552-1557`.
 
 **The mutants that must redden.** **MC1**, `eval-case`'s neutral arm returns the old
-`stuck`: R1 to R5 admitted. **MC2**, `head-eq` compares `n-case` scrutinees and ignores the
-arms: R2 admitted. **MC3**, `head-eq` compares arms and ignores the scrutinee: R3 admitted.
+`stuck`: R1 to R5, R7 and R8 admitted. **MC2**, `head-eq` compares `n-case` scrutinees and ignores the
+arms: R2 and R8 admitted. **MC3**, `head-eq` compares arms and ignores the scrutinee: R3 admitted.
 **MD1**, `nth`'s empty arm returns `(fresh 0)`: U1 red, and R6 admitted while `CK40`'s check
 is absent. **MD2**, `head-eq` answers true on two `n-unresolved`: U2 red. **MD3**, `t-refine`
 drops an unresolved operand instead of poisoning: U4 red.
@@ -309,20 +317,20 @@ kernel exception; Agda's blocked and stuck eliminations in its internal syntax.
 - **Catalog row:**
   `| E<NN> | **A stuck case is its own neutral, and an unresolved variable equals nothing**: Neut gains n-case (scrutinee, environment, arms, default) and n-unresolved; eval-case on a neutral scrutinee yields n-case, and nth past the end, ctx-ty past the end, a missing arm and an ill-typed apply yield n-unresolved, replacing stuck = n-var 0; head-eq converts two n-case by scrutinee, arms at fresh levels and default, and equates n-unresolved with nothing; quote-neut quotes n-case to t-case and n-unresolved to t-var -1; a refinement with an unresolved operand is unresolved | law | neutral eliminations in normalization by evaluation; research owed on Abel's and Abel, Coquand and Dybjer's NbE, Coquand 1996, the elaboration-zoo, Rocq's Zcase conversion, Lean 4's stuck casesOn and loose-bvar refusal, Agda's blocked eliminations | internal | eval-case returned stuck for every case on a non-constructor and nth returned it past the end, and stuck is the variable at level 0, so a type that branched on a parameter, a case operand and a dangling level all named the outermost binder: a Str typed I64 (k1), an index bounded by 4000 accepted at harr-get of any n (k4c), a fact re-aimed at an unrelated parameter (k5; PRB-148) | SH |`
 - **Ledger row:**
-  `| E<NN> | kernel | design | A stuck case is its own neutral, and an unresolved variable equals nothing: n-case and n-unresolved replace stuck at lib/typing/kernel.chiral:580, :642, :707, :708, :762; head-eq and quote-neut gain both arms; t-refine poisons on an unresolved operand. Check: refusals R1 k1 (a Str typed I64 through a case codomain), R2 k2 (two different cases on one variable), R3 k3 (cases on two parameters), R4 k4c (a case operand at harr-get, jg-refine-opnd-form), R5 E03 (a case at a Tag index), R6 k5 (CK40's A11, refused by poison where CK40's check is absent, by CK40 where present); admits A1 an extern whose type cases on b re-exported by a def of the same type, A2 (h true (g true)) at the matching arm, A3 a case on a constructor in a type reduces as today, A4 the census of prog/ roots that check, before equal to after; kernel unit rows over typing/kernel in the e170_conv_eta form: U1 eval-term of an out-of-range t-var does not convert with (fresh 0), U2 unresolved does not convert with itself, U3 quote of an n-case re-evaluates to an n-case that converts with it, U4 subtype of I64 under a refinement with an unresolved operand is false, U5 two n-case differing only in one arm do not convert; mutants, each red: MC1 the neutral arm returns n-var 0 (R1 to R5), MC2 arms ignored (R2), MC3 scrutinee ignored (R3), MD1 nth returns fresh 0 (U1), MD2 unresolved equal to itself (U2), MD3 the operand dropped (U4); tools/test/samples/e170_infer_arms.prog ia-heq? gains two arms; gate home settled in the SPEC; BUILD RULE C1 == C2 | checker-core/CK42 | SH |`
+  `| E<NN> | kernel | design | A stuck case is its own neutral, and an unresolved variable equals nothing: n-case and n-unresolved replace stuck at lib/typing/kernel.chiral:580, :642, :707, :708, :762; head-eq and quote-neut gain both arms; t-refine poisons on an unresolved operand. Check: refusals R1 k1 (a Str typed I64 through a case codomain), R2 k2 (two different cases on one variable), R3 k3 (cases on two parameters), R4 k4c (a case operand at harr-get, jg-refine-opnd-form), R5 E03 (a case at a Tag index), R6 k5 (CK40's A11, refused by poison where CK40's check is absent, by CK40 where present), R7 a4 (CK41 audit's (pick b) typed as any A), R8 k8 (one scrutinee, arms naming A and B); admits A1 an extern whose type cases on b re-exported by a def of the same type, A2 (h true (g true)) at the matching arm, A3 a case on a constructor in a type reduces as today, A4 the census of prog/ roots that check, before equal to after; kernel unit rows over typing/kernel in the e170_conv_eta form: U1 eval-term of an out-of-range t-var does not convert with (fresh 0), U2 unresolved does not convert with itself, U3 quote of an n-case re-evaluates to an n-case that converts with it, U4 subtype of I64 under a refinement with an unresolved operand is false, U5 two n-case differing only in one arm do not convert; mutants, each red: MC1 the neutral arm returns n-var 0 (R1 to R5, R7, R8), MC2 arms ignored (R2, R8), MC3 scrutinee ignored (R3), MD1 nth returns fresh 0 (U1), MD2 unresolved equal to itself (U2), MD3 the operand dropped (U4); tools/test/samples/e170_infer_arms.prog ia-heq? gains two arms; gate home settled in the SPEC; BUILD RULE C1 == C2 | checker-core/CK42 | SH |`
 - **Size:** 2 files touched beside the gate. `lib/typing/kernel.chiral`: `Neut` 2 lines
   (`:40-43`), `stuck` to `unresolved` 1 (`:575`), the five producer arms 5, `head-eq` with
   the level and an `n-case` arm plus a `conv-arms` helper about 15 (`:805-811`), `conv-neut`'s
   call 1 (`:816`), `quote-neut`'s two arms plus a `quote-arms` helper about 10 (`:883-888`),
   `t-refine`'s poison about 6 (`:728`), declares about 4: about 45 lines.
-  `tools/test/samples/e170_infer_arms.prog:182-187`: 2 lines. The gate: 6 refusal rows, 4
+  `tools/test/samples/e170_infer_arms.prog:182-187`: 2 lines. The gate: 8 refusal rows, 4
   admits, 5 kernel unit rows, 6 mutants, about 120 to 160 lines wherever question 7 lands.
   Basis: §4's form; `CK41` §6's gate size for 12 rows and four mutants. The kernel is inside
   the closure, so the BUILD RULE runs.
 - **Roster cell,** for the arc's owner: the scaffolder moved `docs/arcs/checker-core-arc.md:660`
   from `open` to `designed`. Its text cites `eval-case` at `:61-62`, which reads `:707-708` at
   `HEAD`, and names `nth` as the only reader; per §2 it should name the five producers, the
-  case routes k1 to k4c beside k5, and leave the captured form (D12) to `CK40`.
+  case routes k1 to k4c, a4 and k8 beside k5, and leave the captured form (D12) to `CK40`.
 - **Related:** [[arcs/checker-core-arc]], `checker-core/CK40` (PRB-146), `checker-core/CK41`
   (PRB-147), `checker-core/CK43` (PRB-149), `E259`, `records/lenses/problems.md` PRB-148.
 
