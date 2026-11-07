@@ -1,0 +1,7 @@
+id: DLMCSTREAM
+url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.0/llvm/lib/MC/MCStreamer.cpp
+origin: raw
+pinned: 2026-11-07
+sha256: 4270ead321349aff4e2a3aaf0db512b239fe4c509186ccfcbacab4b7763e8e79
+lines: 1473
+bytes: 52699

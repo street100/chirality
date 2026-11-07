@@ -1,0 +1,7 @@
+id: DLLLDWRITER
+url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.0/lld/ELF/Writer.cpp
+origin: raw
+pinned: 2026-11-07
+sha256: b65031cd8aa59db60549bf2b51ea1c7feac38638f4256cb5cea925723eea5a4f
+lines: 2921
+bytes: 113786
