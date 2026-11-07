@@ -6,7 +6,7 @@ kind: primitive
 origin: new
 req: 5, 1
 status: blocked
-updated: 2026-10-31
+updated: 2026-11-06
 ---
 
 # memory-discipline/M8: the region-indexed buffer
@@ -35,7 +35,7 @@ updated: 2026-10-31
 
 ## 2. What the tree holds
 
-Measured 2026-09-30 at HEAD `990923d` plus the working tree. ⚑ Re-measured 2026-10-31 at `212493d0` where this row's reach moved, with the probes in §7. `lib/lowering/tal/sys.chiral` held a live uncommitted edit that day, so a function there is cited by name, at the line it stood at in that tree and at `212493d0`.
+Measured 2026-09-30 at HEAD `990923d` plus the working tree. ⚑ Re-measured 2026-10-31 at `212493d0` where this row's reach moved, with the probes in §7. `lib/lowering/tal/sys.chiral` held a live uncommitted edit that day, so a function there is cited by name, at the line it stood at in that tree and at `212493d0`. ⚑ That edit landed at `e8607b9a`, so the edited-tree lines are the ones at HEAD `5896a9aa`: `nb-pool-read-t` at `:1177`.
 
 - **Bank:** [[banks/memory]]. Its shard for this row is the linear
   `(Pool n)` with its capacity in the type and `mem-put-checked` as the checked
@@ -178,7 +178,7 @@ handle is unrestricted now, so that reach is the `Pool`'s alone.
   frozen through `arr-get`; LE25 builds a `(Buf s TalSig n)` and reads it frozen; the unit lane holds state in `Buf`, weights in `Bbuf` and traces in `Hbuf`, one block per run (§7 G2).
 
 **The operation set**, the same on all three carriers, with `Bbuf` and `Hbuf` taking and
-yielding an `I64` element masked to the slot. Every row but `arr-get` is `(=> (row (st s)) (0 s (type 0)) …)`, abbreviated `st` below. §7 holds the rows the seal adds.
+yielding an `I64` element masked to the slot. Every row but `arr-get` is `(=> (row (st s)) (0 s Region) …)`, abbreviated `st` below. ⚑ The binder read `(0 s (type 0))` until `records/author-calls.md:745` gave regions their own kind (`docs/arcs/parts/enforcement-N25.md` §10.2). The row is written and never bare: a bare `=>` here is top plus `st s` (`:745`), so every operation would hold every capability and a block sealed at `(row (st s))` could not call it. §7 holds the rows the seal adds.
 
 | operation | type sketch, `Buf` side | lowers to |
 |---|---|---|
@@ -213,7 +213,7 @@ it has no effects, one atom with no exemptions, and memory takes none. ⚑ This 
 
 **The seal, measured 2026-09-30** by `bin/chirality check` over scratch sources
 with a stand-in `(seal (-> (0 A (type 0)) (-> (=> (0 s (type 0)) Unit A) A)))`
-in the shape of `runST`:
+in the shape of `runST`. ⚑ These probes ran at `(0 s (type 0))`, since `Region` was unbound; the design's binder is `(0 s Region)`, and `enforcement/N25`'s P1, P5 and P7 measure that kind on a scratch compiler (`docs/arcs/parts/enforcement-N25.md` §10):
 
 - **S1.** A block of type `(=> (0 s (type 0)) Unit I64)` that allocates a
   `(Buf s I64 4)`, writes and reads it checks OK, and a `->` def calls the seal. ⚑ `check` alone: under `compile` the extern does not lower (`docs/arcs/parts/memory-discipline-M9.md:79`).
@@ -302,10 +302,10 @@ pair, or a lowering that learns to skip it. An unrestricted handle needs neither
 
 ## 6. The mint packet
 
-Blocked on `memory-discipline/M9`, on `E39` (`docs/elements/ledger.md:116`), and on
-`records/author-calls.md:745`, `:746` and `:747`, each written here at its recommended option and §7 stating what the other falls change.
+Blocked on `memory-discipline/M9` and on `E39` (`docs/elements/ledger.md:116`), whose order is `N25`'s re-audit, SPEC and build after `E256`. ⚑ This line read *"and on
+`records/author-calls.md:745`, `:746` and `:747`, each written here at its recommended option and §7 stating what the other falls change"*. `:745` and `:747` are ruled at (d) and `:746` is dissolved into `E256` ([[records/enforcement-arc]] EN-62, EN-64).
 ⚑ This line said *"Blocked on §5 question 2"*, which dissolved. This row no longer stands without the seal, so `E39` then `M9` then this row is the build order, and every consumer waits with it (`docs/benchmarks/neuron-loop-allocation.md:194-196`).
-A ruling on `:745` beyond its two surviving options changes the freeze, and §7 states how.
+⚑ This read *"A ruling on `:745` beyond its two surviving options changes the freeze"*. The ruling is (d), so the O(1) freeze stands.
 
 - **Elements:** one. The three carriers share the index type, the allocation, the
   region entry, the seal's arms and the gate, and the slot face exists only to serve
@@ -339,20 +339,20 @@ A ruling on `:745` beyond its two surviving options changes the freeze, and §7 
 |---|---|---|
 | E159's check misses a linear result carried inside a data | probe 6: an extern returning `Got` through `->` loads, while the same buffer returned bare is refused. The rule judges the result's head only ⚑ This row returns no linear result now, so the gap is `CK18`'s alone (`docs/arcs/checker-core-arc.md:573`) | a `revisit` of `E159`, or an enforcement row |
 | `mem-put-checked` and `lib/memory/mem-linear.chiral` stay at zero importers | this row copies its bound and does not import it; whether the `Pool`'s raw `mem-put` keeps its runtime-checked path once a checked buffer exists is the memory bank's question | `memory-discipline/M6`'s neighbour, or [[banks/memory]] residue |
-| **The sandboxed seal**, a separate item by the author's 2026-09-30 ruling | a pure body that uses this row's `=>` operations needs a seal that discharges them. Mechanism, from S1 to S16 under §5 question 1: a rank-2 block `(=> (0 s (type 0)) … A)` with the region `s` named in the effect of every operation on a region-`s` handle, so the result type and every escaping closure's type name `s` and scoping refuses them, and the seal removes the region-`s` entries and no others. The kernel has the rank-2 block and the scoping (S1, S2). It lacks three things: the effect-row seat on the Pi, whose arrow is one bit today (`lib/surface/syntax.chiral:12`), with the row variable a seal's type needs (`docs/decisions/decision-effect-facets.md:77-83`); the membrane that refuses a `=>` call inside a `->` body, `E171` at `design` (`docs/elements/ledger.md:121`), without which purity is claimed and never checked; and a seal rule that removes one region's entries from a row. **Consumers:** P2 and P3 run inside the seal and stay pure. `M4`'s emit builder and LE25's and P5's tables do the same, each freezing before the seal returns. Until the seal is built, each of them either waits or is declared `=>`, and a `=>` stand-in is a deferral the consumer's own row has to take | an effect-row element under [[decisions/decision-effect-facets]], after `E171`; its design owes the pinned soundness argument for `runST` and for region-carrying effects. ⚑ This item is the row `memory-discipline/M9`, and `docs/arcs/parts/memory-discipline-M9.md` governs where it differs from the mechanism stated here |
+| **The sandboxed seal**, a separate item by the author's 2026-09-30 ruling | a pure body that uses this row's `=>` operations needs a seal that discharges them. Mechanism, from S1 to S16 under §5 question 1: a rank-2 block `(=> (0 s Region) … A)` (⚑ read `(0 s (type 0))`, `records/author-calls.md:745`) with the region `s` named in the effect of every operation on a region-`s` handle, so the result type and every escaping closure's type name `s` and scoping refuses them, and the seal removes the region-`s` entries and no others. The kernel has the rank-2 block and the scoping (S1, S2). It lacks three things: the effect-row seat on the Pi, whose arrow is one bit today (`lib/surface/syntax.chiral:12`), with the row variable a seal's type needs (`docs/decisions/decision-effect-facets.md:77-83`); the membrane that refuses a `=>` call inside a `->` body, `E171` at `design` (`docs/elements/ledger.md:121`), without which purity is claimed and never checked; and a seal rule that removes one region's entries from a row. **Consumers:** P2 and P3 run inside the seal and stay pure. `M4`'s emit builder and LE25's and P5's tables do the same, each freezing before the seal returns. Until the seal is built, each of them either waits or is declared `=>`, and a `=>` stand-in is a deferral the consumer's own row has to take | an effect-row element under [[decisions/decision-effect-facets]], after `E171`; its design owes the pinned soundness argument for `runST` and for region-carrying effects. ⚑ This item is the row `memory-discipline/M9`, and `docs/arcs/parts/memory-discipline-M9.md` governs where it differs from the mechanism stated here |
 | a closure that crosses a return drops its captured linear value to ω | S16: a def returns a closure over a q1 buffer, and the caller calls it twice. It checks OK, and it breaks this row's `buf-freeze` and `buf-drop`: a closure that writes and freezes on each call mutates an `Arr` already handed out. `docs/examples/E39-effect-row.md:157-159` states that capture accounting forces such a closure to be consumed once, and S16 contradicts that for a returned closure | a linearity row, `enforcement` or a `revisit` of the binder rule behind E159; this row's gate needs a refusal probe for it. ⚑ This row's handle is unrestricted now, so the defect no longer reaches it. A closure over a handle is `M9`'s fixture R3, and the defect is homed at `checker-core/CK20` (`records/lenses/problems.md:1431`) |
 | `M4`, P2, P3, P5 and LE25 rewritten onto the buffer | each consumer's adoption is its own row's work; LE25 §5 reason 2 names the swap to a dense table and schedules nothing | the consumer rows themselves; LE25 needs a `revisit` once this is built. ⚑ `unit-lane/N22` joins them, as `docs/arcs/parts/memory-discipline-M9.md:350-356` states |
 | ⚑ 2026-10-31: the unit lane as a consumer, and what it asks | every neuron state vector needs this row, and [[benchmarks/neuron-loop-allocation]] holds the example. Four asks: this design's linear handle against the row's region-tagged one (A1), a slot width below a word (G1), mutable state across the seal (G2), and a table of refined indices (G6). This row's check gains `rmw` at exactly 0 B per update | ⚑ Discharged in §7: A1 by Shape E's handle, G1, G2, G5 and G6, and §6's check carries `rmw` |
-| a narrow table of proven indices | §7 G6's limit: a proven element sits in a word slot, 32 MB at 4M entries, and an `Hbuf` table pays a guard per read | the unit-lane row that reads a routing table, when it measures the fetch |
+| a narrow table of proven indices | §7 G6's limit: a proven element sits in a word slot, 32 MB at 4M entries, and an `Hbuf` table pays a guard per read | `unit-lane/N19`, the routing table (`docs/arcs/unit-lane-arc.md:91`), when it measures the fetch. ⚑ Read *"the unit-lane row that reads a routing table"* |
 | a declared type on an inline primitive | §7 L1: a program with no prelude import declares `bget` at `(-> I64 I64 I64)`, it compiles, and it runs to a segfault. §7 row 10 closes this row's names. `bget`, `blen`, `str-len` and the `prim2lib` names stay open, and `E204` reads crossing keys alone (`lib/module/loader.chiral:463-471`) | a `revisit` of `E204`, or an enforcement row |
 
 ## 7. Over the seal
 
 What `docs/arcs/parts/memory-discipline-M9.md:396` and the unit lane
 (`docs/benchmarks/neuron-loop-allocation.md:127-133`, `:156-192`) add to §3 and §5.
-Written against `records/author-calls.md:745` option (a), `:746` option (a) and `:747`
-option (d), each open, and the table at this section's end states what each other fall
-changes.
+⚑ Written against `records/author-calls.md:745` option (a), `:746` option (a) and `:747`
+option (d), each open. `:745` and `:747` are ruled at (d) and `:746` is dissolved into `E256` (EN-62). The table at this section's end states what each fall
+changes, and its first row is the one taken: only the region binder's kind moved here.
 
 **Delta, continuing §3.**
 
@@ -370,7 +370,7 @@ changes.
 | `buf-snapshot` | `st`: `(0 A (type 0)) (0 n I64) (Buf s A n)` to `(Arr A n)`; `Bbuf` to `Bytes`, `Hbuf` to `(Harr n)` | allocate and copy, O(n), hand TAL beside `nb-copy`. The checkpoint's way out (`docs/arcs/parts/memory-discipline-M9.md:344`) |
 | `buf-from-arr` | `st`: `(0 A (type 0)) (w n I64) (Arr A n)` to `(Buf s A n)`; `Hbuf` from `(Harr n)` | allocate and copy, O(n). `Bytes` carries no index (`lib/surface/syntax.chiral:29`), so `Bbuf` restores through `bbuf-from-bytes`, a library loop over `bget` under a guard at `blen` |
 | `bbuf-used` | `st`: `(0 n I64) (Bbuf s n) (refine I64 (>= 0) (<= n))` to `Unit` | one store to the length word. Every proof reads `n`, so no bound moves. `x-bnw` walks no cell (`lib/lowering/tal/bytes.chiral:773`). Bytes past it keep their fill, and `Bbuf`'s grow and snapshot copy by the length word |
-| `seal-arr` | `(=> (row e) (0 A (type 0)) (0 n I64) (0 e Row) (1 k (=> (row (st s) e) (0 s (type 0)) Unit (Buf s A n))) (Arr A n))` | no instruction, the block's result word retyped |
+| `seal-arr` | `(=> (row e) (0 A (type 0)) (0 n I64) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit (Buf s A n))) (Arr A n))` | no instruction, the block's result word retyped. ⚑ `s` read `(0 s (type 0))`, `records/author-calls.md:745` |
 | `seal-bytes` | the same, the block yielding `(Bbuf s n)`, the seal `Bytes` | no instruction. The block calls `bbuf-used` last when it filled less than `n` |
 | `seal-harr` | the same, the block yielding `(Hbuf s n)`, the seal `(Harr n)` | no instruction |
 | `harr-get` | `->`: `(0 n I64) (Harr n) (refine I64 (>= 0) (< n))` to `I64` | one 16-bit load |
@@ -390,7 +390,7 @@ changes.
 **Probes, 2026-10-31,** `bin/chirality check` unless marked, on a scratch copy of the compiler
 at sha256 `40100795d95c5d91…`. `bin/chirality-bin` moved to `6bdc4d389d86158f…` during this
 work and none was re-run on it. Stand-ins under the scratch directory:
-`(data Buf ((s (type 0)) (A (type 0)) (n I64)))`, `(data Arr ((A (type 0)) (n I64)))`, and
+`(data Buf ((s (type 0)) (A (type 0)) (n I64)))` (⚑ run before `Region` existed; the carrier is `(data Buf ((s Region) (A (type 0)) (n I64)))`), `(data Arr ((A (type 0)) (n I64)))`, and
 externs at a bare `=>`. **No probe tests a row**, since `E39`'s seat is unbuilt.
 
 | # | source | result |
@@ -420,8 +420,8 @@ externs at a bare `=>`. **No probe tests a row**, since `E39`'s seat is unbuilt.
 |---|----------|-------------|-------------------|
 | 9 | G1, a slot width below a word | RESOLVED: a third carrier, `Hbuf` | below |
 | 10 | Each operation's declared type | RESOLVED: fixed at load, and a carrier with a constructor refused in those types | L1. A program's own `(data Buf … (forge (x I64)))` would pass a comparison of terms, so the check also reads that each `data` a buffer extern names has no constructor. It fires at the extern, so a sample's own `Buf` with a constructor stays legal (`tools/test/samples/_wip/flag1.prog:4`). Beside `load-extern-honest`, `lib/module/loader.chiral:463-471`, as `M9`'s is |
-| 11 | G2, mutable state across a seal | RESOLVED by `M9`: one seal per run | `docs/arcs/parts/memory-discipline-M9.md:323-356`. Nothing per tick but the store, so `rmw` stays at 0 B. A checkpoint is `buf-snapshot` handed to a crossing in `e`. `N22`'s `->` step takes scalars and may read a frozen table |
-| 12 | G3, a handle reached from two threads | DEFERRED(`concurrency/CC1`, `concurrency/CC4`) | the seal is silent, and `docs/arcs/parts/memory-discipline-M9.md:358-366` names the owners. This row adds nothing |
+| 11 | G2, mutable state across a seal | RESOLVED by `M9`: one seal per run | `docs/arcs/parts/memory-discipline-M9.md:323-356`. Nothing per tick but the store, so `rmw` stays at 0 B. A checkpoint is `buf-snapshot` handed to a crossing in `e`. `N22`'s `->` step takes scalars and may read a frozen table. ⚑ `unit-lane/N22` still reads a `->` step alone (`docs/arcs/unit-lane-arc.md:100`), and its revisit against this is that row's (`:242` there) |
+| 12 | G3, a handle reached from two threads | DEFERRED(`concurrency/CC1`, `concurrency/CC4`) | the seal is silent, and `docs/arcs/parts/memory-discipline-M9.md:358-366` names the owners. This row adds nothing. ⚑ `CC1` holds that no second thread is constructible and `CC4` owns a region two processes map. No row in the tree constructs a thread, so a region reached from two threads of one process has no owner: the row that first rosters a thread crossing owes the rule, and lobes as processes fit `CC4` (`docs/arcs/concurrency-arc.md:147`, `:150`) |
 | 13 | G5, the unit lane as a consumer | RESOLVED: named in §1 | `docs/benchmarks/neuron-loop-allocation.md:184-186` |
 | 14 | G6, a table of proven indices | RESOLVED: it works, with no new form | below |
 | 15 | Float-out | RESOLVED, a gate row here | `docs/arcs/parts/memory-discipline-M9.md:285-296` names this row's gate, and the store keeps its own `Instr` arm so each pass is refused until it has one |
@@ -504,7 +504,7 @@ fork. A `research` run on it is owed if the width family is reopened, and nothin
 
 | call, and the fall | what moves here |
 |---|---|
-| `:745` (d), a bare `=>` in a region's scope is top plus the region | §5's and this section's types stay, each written with its row. A closure over a handle may be bare inside a block, and its refusal moves to the escape. Regions become their own kind, so `(0 s (type 0))` changes kind in every sketch. The O(1) seal arms stand |
-| `:745`, any effect with no limit, where no proper option survives | `M9`'s closure guarantee falls and that row rescopes. A handle can leave in a closure, so every seal arm lowers to `buf-snapshot`, `M4` pays a second copy of its emit buffer, and requirement 6 needs amending |
-| `:746`, the crossing bit kept in the family key | no row here. Every operation is called saturated with an inline arm and joins no family. A consumer's closure with `(st s)` holds an entry either way (`docs/arcs/parts/enforcement-N25.md:454`) |
-| `:747` (b), `(rowv …)` in argument position | the spelling at a seal's call alone: `(seal-arr I64 n (rowv top) …)`. No operation here takes a row as an argument, and an arrow's first item stays `(row …)` |
+| `:745` (d), a bare `=>` in a region's scope is top plus the region. ⚑ **Ruled 2026-11-06, and taken:** every sketch reads `(0 s Region)` | §5's and this section's types stay, each written with its row. A closure over a handle may be bare inside a block, and its refusal moves to the escape. Regions become their own kind, so `(0 s (type 0))` changes kind in every sketch. The O(1) seal arms stand |
+| `:745`, any effect with no limit, where no proper option survives. ⚑ Not taken | `M9`'s closure guarantee falls and that row rescopes. A handle can leave in a closure, so every seal arm lowers to `buf-snapshot`, `M4` pays a second copy of its emit buffer, and requirement 6 needs amending |
+| `:746`, the crossing bit kept in the family key. ⚑ Dissolved into `E256`, one closure sum with a dispatcher per arity (`docs/elements/ledger.md:509`): an operation called saturated never reaches a dispatcher, so still no row here | no row here. Every operation is called saturated with an inline arm and joins no family. A consumer's closure with `(st s)` holds an entry either way (`docs/arcs/parts/enforcement-N25.md:454`) |
+| `:747` (b), `(rowv …)` in argument position. ⚑ Not taken: `:747` is ruled (d), so the call reads `(seal-arr I64 n (row top) …)` | the spelling at a seal's call alone: `(seal-arr I64 n (rowv top) …)`. No operation here takes a row as an argument, and an arrow's first item stays `(row …)` |
