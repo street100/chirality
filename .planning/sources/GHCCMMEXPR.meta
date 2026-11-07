@@ -1,0 +1,7 @@
+id: GHCCMMEXPR
+url: https://raw.githubusercontent.com/ghc/ghc/20334e1d1fe9ffc646bf521af232f8558ce3305d/compiler/GHC/Cmm/Expr.hs
+origin: raw
+pinned: 2026-11-07
+sha256: 3a1da609eb1c2888d8cf7845d44e2f8c2d16746063acb2afb2e3e5d347cadfe8
+lines: 597
+bytes: 22184

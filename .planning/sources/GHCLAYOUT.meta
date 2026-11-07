@@ -1,0 +1,7 @@
+id: GHCLAYOUT
+url: https://raw.githubusercontent.com/ghc/ghc/20334e1d1fe9ffc646bf521af232f8558ce3305d/compiler/GHC/Cmm/LayoutStack.hs
+origin: raw
+pinned: 2026-11-07
+sha256: 6fe1466f90005168b48cd1a4e45993ce446ef902792aa66d8ed250230e7e62bd
+lines: 1245
+bytes: 47970

@@ -1,0 +1,7 @@
+id: LLVMX86CALL
+url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.0/llvm/lib/Target/X86/X86ISelLoweringCall.cpp
+origin: raw
+pinned: 2026-11-07
+sha256: 9fa3118067f1b6d6ac6135b7dc676e2a671ebeac52409ddb59f461d8e8dc77ce
+lines: 2936
+bytes: 119624
