@@ -3,7 +3,7 @@ element: E258
 slug: sandboxed-seal
 title: **The sandboxed seal**
 design: arcs/parts/memory-discipline-M9.md
-status: draft
+status: audited
 updated: 2026-11-06
 ---
 
@@ -24,7 +24,7 @@ updated: 2026-11-06
   the existing skip chain. Every program that holds no `seal` call emits the same
   bytes as before.
 - **Chosen shape:** Shape C, a known-key extern erased before closure conversion
-  (design §4 `:158-188`, the call at §5 `:197-204`), with the `Region` binder and the
+  (design §4 `:146-176`, the call at §5 `:185-192`), with the `Region` binder and the
   `(row …)` term head of `records/author-calls.md:745` and `:747` (design §7), the
   `Unit` read of §8 F2, the substitution's arms of §8 F4, and the native gate of
   §8.4 per `records/author-calls.md:546`.
@@ -37,10 +37,11 @@ updated: 2026-11-06
 
 ## 2. What the code forces
 
-Read at `a68acaaf`. The working tree holds `E39` step 3's uncommitted edits to
-`lib/surface/parse.chiral` and `lib/surface/surface.chiral`, so every `lib/` file
-below was read as committed, `git show HEAD:<path>`, whose `lib/` is `9bb5f96c`'s
-(`E39` step 2). `E258` edits neither of the two files step 3 is changing. Probes
+Read at `a68acaaf`, every `lib/` file as committed, whose `lib/` is `9bb5f96c`'s
+(`E39` step 2). `E39` step 3 landed at `b2386127` after this SPEC was written,
+touching `lib/surface/parse.chiral` and `lib/surface/surface.chiral` alone; the
+SPEC audit re-read every citation into the two at `b2386127`. `E258` edits
+neither. Probes
 P1 to P3 ran `compile` on the promoted `bin/chirality-bin`, one at a time, under
 `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e258-spec/`,
 with the binder at `(0 s (type 0))` and no row argument, since `Region` and
@@ -48,17 +49,17 @@ with the binder at `(0 s (type 0))` and no row argument, since `Region` and
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| the pass's site, `lib/lowering/compile-front.chiral:510-517` | the call sits in `front-load` beside `specialize-singletons` and runs once, ahead of `E256`'s rounds (design `:401`, §7.2) | `front-load` ends `((tot-proven) (fl-ok (specialize-singletons sig)))` (`:517`); `front-round` re-runs `closconv-sig-x` alone (`:518-519`); `tot-gate` reads the loader's bodies first (`:497-498`) | agrees. The call wraps `specialize-singletons`'s result, so `tot-gate` still reads the stored bodies |
-| the substitution's model | `sp-rw` for the walk, `closconv`'s `rm` for the cutoff (design `:401`, §8.2 F4) | `sp-rw` falls to `(_ t)` (`lib/lowering/upper/specialize-singleton.chiral:145`) and has no depth. The kernel already holds an exhaustive, defaultless `Term` walk with a cutoff, `sc-at` (`lib/typing/kernel.chiral:1363-1395`): the seat row and `cod` at `depth + 1`, a `t-let` body at `depth + 1`, a case arm at `depth + nvars`, the default branch, `t-refine`'s base and atoms, and `t-row`'s entries' arguments and variables at `depth`. It shifts and does not substitute | constrains: the substitution copies `sc-at`'s arm list and cutoffs, 17 arms and five helpers, with the replacement at the `t-var` arm. `sc-at` cannot be reused, since its delta moves index `d` to `d - 2`. The design's depths agree with it |
-| the redex | a saturated `seal` with a literal two-binder block (design `:174`) | an extern reference is `(t-prim n)` (`lib/surface/syntax.chiral:32`), applications are `t-app` spines, and a lambda is `(t-lam body)` with no binder record (`:24-25`). P1, P2, P3: the elaborator stores each form as written, and lowering refuses each by name | constrains: the match is `(t-app (t-app (t-app (t-prim "seal") a) r) (t-lam (t-lam b)))`. A block under `the` is `t-ann` and is not literal; it is refused at lowering as a variable block is |
-| the flat label namespace | names unstated | `se-` is taken by `SEnv`'s accessors (`lib/surface/surface.chiral:86-90`), and two co-blobbed modules cannot define one name (`tools/test/diag.sh:296-299`, E154). `sle-` and `seal-erase` are bound nowhere under `lib/` or `prog/` | constrains: the pass's names take `sle-` |
-| the load check's site, `lib/module/loader.chiral:475-486` | about 33 lines beside `load-extern-honest` (design §8.4) | `load-extern` infers the declared type, then calls `load-extern-honest` (`:485`). Phase 33's M1 patches `load-extern-honest`'s text at `:474` literally (`tools/test/extern-honesty.sh:215-216`) | constrains: the check sits in `load-extern`, between the `v-type` arm and `load-extern-honest`, and `:467-474` keep their text |
-| the type comparison | the loader refuses a type that differs (design `:179`) | `conv` is exported at `(-> I64 Value Value Bool)` (`lib/typing/kernel.chiral:436`) and compares rows by mutual inclusion since `E39` step 2. `build-pis` puts an arrow's row on the innermost Pi alone (`lib/surface/surface.chiral:112`); an unnamed domain binds at quantity 2, `qw` (`lib/surface/parse.chiral:441`, `lib/typing/kernel.chiral:1150-1151`) | constrains: the fixed type is a `Term` literal in the loader, compared by `conv 0` over both types evaluated at `nil`. Its shape is in §3 step 1 |
+| the pass's site, `lib/lowering/compile-front.chiral:510-517` | the call sits in `front-load` beside `specialize-singletons` and runs once, ahead of `E256`'s rounds (design `:389`, §7.2) | `front-load` ends `((tot-proven) (fl-ok (specialize-singletons sig)))` (`:517`); `front-round` re-runs `closconv-sig-x` alone (`:518-519`); `tot-gate` reads the loader's bodies first (`:497-498`) | agrees. The call wraps `specialize-singletons`'s result, so `tot-gate` still reads the stored bodies |
+| the substitution's model | `sp-rw` for the walk, `closconv`'s `rm` for the cutoff (design `:389`, §8.2 F4) | `sp-rw` falls to `(_ t)` (`lib/lowering/upper/specialize-singleton.chiral:141`) and has no depth. The kernel already holds an exhaustive, defaultless `Term` walk with a cutoff, `sc-at` (`lib/typing/kernel.chiral:1363-1395`): the seat row and `cod` at `depth + 1`, a `t-let` body at `depth + 1`, a case arm at `depth + nvars`, the default branch, `t-refine`'s base and atoms, and `t-row`'s entries' arguments and variables at `depth`. It shifts and does not substitute | constrains: the substitution copies `sc-at`'s arm list and cutoffs, 17 arms and five helpers, with the replacement at the `t-var` arm. `sc-at` cannot be reused, since its delta moves index `d` to `d - 2`. The design's depths agree with it |
+| the redex | a saturated `seal` with a literal two-binder block (design `:162`) | an extern reference is `(t-prim n)` (`lib/surface/syntax.chiral:32`), applications are `t-app` spines, and a lambda is `(t-lam body)` with no binder record (`:26-27`). P1, P2, P3: the elaborator stores each form as written, and lowering refuses each by name | constrains: the match is `(t-app (t-app (t-app (t-prim "seal") a) r) (t-lam (t-lam b)))`. A block under `the` is `t-ann` and is not literal; it is refused at lowering as a variable block is |
+| the flat label namespace | names unstated | `se-` is taken by `SEnv`'s accessors (`lib/surface/surface.chiral:95-100`), and two co-blobbed modules cannot define one name (`tools/test/diag.sh:296-299`, E154). `sle-` and `seal-erase` are bound nowhere under `lib/` or `prog/` | constrains: the pass's names take `sle-` |
+| the load check's site, `lib/module/loader.chiral:475-486` | about 33 lines beside `load-extern-honest` (design §8.4) | `load-extern` infers the declared type, then calls `load-extern-honest` (`:485`). Phase 37's M1 patches `load-extern-honest`'s text at `:474` literally (`tools/test/extern-honesty.sh:215-216`) | constrains: the check sits in `load-extern`, between the `v-type` arm and `load-extern-honest`, and `:467-474` keep their text |
+| the type comparison | the loader refuses a type that differs (design `:167`) | `conv` is exported at `(-> I64 Value Value Bool)` (`lib/typing/kernel.chiral:436`) and compares quantities, and rows by mutual inclusion since `E39` step 2 (`:770-776`). `build-pis` puts an arrow's row on the innermost Pi alone (`lib/surface/surface.chiral:143`); an unnamed domain binds at quantity 2, `qw` (`lib/surface/parse.chiral:441`, `lib/typing/kernel.chiral:1150-1151`) | constrains: the fixed type is a `Term` literal in the loader, compared by `conv 0` over both types evaluated at `nil`. Its shape is in §3 step 1 |
 | the `Unit` read | the check reads that `Unit` has one constructor `unit` with no field (§8 F2) | `sig-data` returns a `DataDecl` (`lib/typing/kernel.chiral:411`), `(data-decl dname params ctors)` over `(ctor cname fields)` (`lib/surface/data.chiral:33-34`); prelude's is `(data Unit () (unit))` (`lib/prelude/prelude.chiral:17`). A `Unit` not yet declared fails the type's own inference first | agrees |
 | the refusal's text, `lib/typing/diag.chiral:99-113`, `:431-472` | `diag.chiral` about 5 lines (design §8.4) | `Judg` is closed and exhaustively cased, and an arm owes its declaration and one `dg-judg-msg` line. Phase 24 pins the arm count (`tools/test/arity.sh:548`) and its M7 the count plus one, anchored on the last `Judg` line, `:113` (`:568-572`). `E39` step 4 moves the pins to 41 and 42 | constrains: two arms, `jg-seal-type` and `jg-seal-unit`, above `:113`; `arity.sh` reads 43 at `:548` and 44 in M7, in the build commit |
-| refusals at lowering | a variable block and an unsaturated `seal` are refused by name (design §5 question 5, §7.2 S5) | S5 at `9bb5f96c`: `extern does not lower: seal`. P3, `(let (f (seal I64)) (f (lam (s u) 7)))` in `compile-main`: `extern does not lower: prim stays upper`. P2, a def returning `(seal I64)` unapplied: `extern does not lower: body is not a lambda chain`. P1, the same as an eta-reduced def: the same text. S1, a literal block with no pass: `extern does not lower: lambda stays upper` | constrains: the unsaturated row pins P3's form and text. The pass-off mutant reads S1's text, not `: seal` as §8.4's table says |
+| refusals at lowering | a variable block and an unsaturated `seal` are refused by name (design §5 question 5, §7.2 S5) | S5 at `9bb5f96c`: `extern does not lower: seal`. P3, `(let (f (seal I64)) (f (lam (s u) 7)))` in `compile-main`: `extern does not lower: prim stays upper`. P2, a def returning `(seal I64)` unapplied: `extern does not lower: body is not a lambda chain`. P1, the same as an eta-reduced def: the same text. S1, a literal block with no pass: `extern does not lower: lambda stays upper` | constrains: the unsaturated row pins P3's form and text. The pass-off mutant reads S1's text, as §8.4's table records (`:544`) |
 | the probe, `prog/e256-closure-dispatch.prog:69-76` | a probe of that form runs `front-load`, so the pass is in its path (§8.4) | it calls `load-source-batched`, `specialize-singletons` and `closconv-sig` itself and never calls `front-load` | constrains: `E258`'s probe calls `front-load`, then `closconv-sig` on its `fl-ok` signature, and counts `$clo`'s `$k` constructors, the lambda sites (`lib/lowering/upper/closconv.chiral:1340-1350`) |
-| the census, and Phase 58's record | *"Existing programs' bytes do not change, since the pass fires on one name"* (design `:401`) | `E39`'s corpus declares a test-local `extern seal` at the fixed type and calls it in defs `compile-main` never reaches (`docs/elements/specs/E39-effect-row-SPEC.md:418-426`, C8 to C11 at `:438-441`). `E256` puts every lambda site of the program into one `$clo` sum, reached or not (same SPEC, §2's seal row). The pass erases those blocks too, so a compiling root among them may emit a smaller sum | constrains: every root without a `seal` call agrees; a root holding one may move its ELF, and Phase 58's `corpus.tsv` rows for those roots are re-recorded in the build commit, each named with its cause. `E39`'s declaration is textually the fixed type, so it loads under the check, and a literal that disagreed would redden those rows as well |
+| the census, and Phase 58's record | *"Existing programs' bytes do not change, since the pass fires on one name"* (design `:389`) | `E39`'s corpus declares a test-local `extern seal` at the fixed type and calls it in defs `compile-main` never reaches (`docs/elements/specs/E39-effect-row-SPEC.md:418-426`, C8 to C11 at `:438-441`). `E256` puts every lambda site of the program into one `$clo` sum, reached or not (same SPEC, §2's seal row). The pass erases those blocks too, so a compiling root among them may emit a smaller sum | constrains: every root without a `seal` call agrees; a root holding one may move its ELF, and Phase 58's `corpus.tsv` rows for those roots are re-recorded in the build commit, each named with its cause. `E39`'s declaration is textually the fixed type, so it loads under the check, and a literal that disagreed would redden those rows as well |
 | the gate's form | a judge built by `judge_build`, a front end, one `run_phase` line (§8.4) | `tools/test/effect-row.sh:1-59` and `prog/gate-effect-row.chiral:1-60` are the pattern; a mutant compiler is built from `prog/compiler.prog` over a scratch `lib/` (`tools/test/closure-dispatch.sh:109-143`); the registration witness admits a front end holding a `judge_build` call (`prog/gate-registration.chiral:845-862`) | agrees |
 | the phase number, `tools/test/run-tests.sh:395-405` | unstated | 56, 57 and 58 are registered; `E257` claims 59 (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md`); a grep for `Phase 60` and `run_phase 60` over `docs/`, `records/`, `.planning/` and `tools/` returns nothing. The working tree holds another lane's uncommitted `run_phase 46` line (`:401`) | constrains: Phase 60, `tools/test/seal.sh`. The build stages its own line alone (§3 step 1) |
 | ordering, `docs/elements/specs/E39-effect-row-SPEC.md:288-346` | the build waits on `E39` step 4 (design §7.3) | `Region`, `Row`, the `(row …)` head, the expansion of a bare `=>` and rule 5 all land in step 4, one promotion; step 3, which lets the elaborator read `s`'s kind off the seal's declared domain, is building now; `docs/elements/ledger.md:116` reads `design` | constrains: step 0 is a stop until `E39` reads built |
@@ -96,13 +97,13 @@ FD-62 item 5(e), and Flix's OOPSLA papers.
 ### Step 0: the precondition and the baseline
 - **Check:** `E39` is built: `docs/elements/ledger.md:116` reads `built`, Phase 58 is
   in `tools/test/run-tests.sh` and green with MA to MI pinned, and
-  `tools/test/samples/e39/corpus.tsv` exists. Save the `gate-check` baseline at
-  that commit.
+  `tools/test/samples/e39/corpus.tsv` exists, and Phase 24 reads 41 and 42
+  (`E39` step 4's three arms). Save the `gate-check` baseline at that commit.
 - **If `E39` is not built:** stop and report, with nothing written. Without step 4
   the seal's type cannot be written. `(0 s Region)` does not parse to a kind, and
   `(row e)` is not a term. A bare `=>` in a block holds no `st s`, so a closure over
   a handle typed bare would leave, which is S4's leak (design §7.1). On 2026-11-06
-  step 2 is promoted (`9bb5f96c`) and step 3 is building, so this step stops today.
+  step 3 is promoted (`b2386127`) and step 4 is not, so this step stops today.
 - **Rerun on `E39`'s binary**, each a single `compile` of a scratch root declaring
   `(extern seal (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit A)) A))`
   over prelude's `Unit`: S5, the variable block, answering
@@ -190,10 +191,14 @@ FD-62 item 5(e), and Flix's OOPSLA papers.
     `run_phase 60 "the sandboxed seal (E258)"   seal.sh`. The working tree holds
     other lanes' uncommitted lines (Phase 46 today), so the line is added to the
     working file and staged alone. `git add -p` is interactive and unavailable here,
-    so: `git show :tools/test/run-tests.sh` to a scratch file, add the one line
+    so: `git show HEAD:tools/test/run-tests.sh` to a scratch file, add the one line
     there, then `git update-index --cacheinfo 100755,"$(git hash-object -w <scratch>)",tools/test/run-tests.sh`.
     `git diff --cached tools/test/run-tests.sh` shows that one line, and nothing
-    else, before the commit.
+    else, before the commit. The commit then takes the index: `git commit -i`
+    over the step's other paths, with `run-tests.sh` not among them. A plain
+    pathspec commit is `--only`: it takes a named path from the working file,
+    Phase 46 with it, and leaves out a staged path it does not name.
+    `git diff --cached --name-only` lists this commit's files alone first.
   - `tools/test/samples/e39/corpus.tsv`: the rows whose roots hold a literal `seal`
     block and whose ELF moved, re-recorded by `effect-row.sh --record`. The commit
     names each row and says the pass removed its block's `$clo` member.
@@ -226,7 +231,7 @@ and 550 lines: `arity.sh` holds the pin two new arms move, and the compiler side
 - **Baseline:** the step 0 `gate-check` baseline, Phase 58 green. `tools/test/seal.sh`,
   `prog/gate-seal.chiral` and `lib/memory/seal.chiral` absent.
 - **Expected:** Phase 60 green on one line, every row `ok`, every mutant's red set as
-  pinned. Phases 24, 33, 36, 57 and 58 green, with Phase 24 at 43 and 44 and Phase
+  pinned. Phases 24, 36, 37, 57 and 58 green, with Phase 24 at 43 and 44 and Phase
   58's moved rows re-recorded, and the registration witness green. Every other
   phase as the baseline. The census as step 1 states it.
 - **Named phase:** 60, `run_phase 60 "the sandboxed seal (E258)"   seal.sh`.
@@ -241,7 +246,7 @@ and 550 lines: `arity.sh` holds the pin two new arms move, and the compiler side
 the lying-declaration roots and `U`, which declare their own `seal`. A handle is
 `(data H ((s Region)) (h (v I64)))`, with `h-new` at `(=> (row (st s)) (0 s Region) I64 (H s))`
 and `h-get` at `(=> (row (st s)) (0 s Region) (H s) I64)`, over pure bodies, as
-design `:400` allows. `tick` is a bare `=>` def over a pure body. `mk` is `E39`'s C6,
+design `:388` allows. `tick` is a bare `=>` def over a pure body. `mk` is `E39`'s C6,
 `(-> (0 s Region) (H s) (=> I64 I64))`.
 
 **Refused by the kernel, at load** (the kernel's half is `E39`'s C8 to C12; these
@@ -258,13 +263,23 @@ rows run it over the real `seal`):
 | R7 | `(seal I64 (row (st s)) …)` | `unknown name s` |
 | R8 | an outer block over `s1` holding `(H2 s1)` with a field `(f (=> I64 I64))`; an inner block over `s2` storing a closure over its own handle into it | refused: the field's row holds `st s1` and no `st s2` |
 
+A row whose verdict quotes no text, R3 to R6 and R8, pins the refusal text its
+first run measures, and the judge matches that text. A refusal of any other text
+is red, so a root that fails for an unrelated cause does not pass as the verdict.
+
 **Refused by the load check:**
 
 | row | form | verdict |
 |---|---|---|
 | D1 | `seal` declared with its own row `(row)` in place of `(row e)`, called from a `->` def with a block at `(row top)` that calls `tick` | `jg-seal-type` text |
-| D2 | the same with the seal's arrows `->` | `jg-seal-type` text |
-| D3 | the fixed type with `(0 s (type 0))` | `jg-seal-type` text |
+| D2 | the same with the seal's own arrow `->`, `(-> (0 A (type 0)) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit A)) A)` | `jg-seal-type` text |
+| D3 | the fixed type with `k` at `(=> (row e) (0 s (type 0)) Unit A)` | `jg-seal-type` text |
+
+D3 drops `(st s)` with the kind. Kept, `(st s)` over a `(type 0)` binder is
+refused by the kernel before the check runs: `E39` step 4's `infer-pi2` infers the
+seat's row, and an `st` argument checks at `Region` (`lib/typing/kernel.chiral:952-977`,
+`docs/elements/specs/E39-effect-row-SPEC.md:319-320`). That root would answer the
+kernel's text, and MS3 would not move it.
 | U | no prelude; `(data Unit () (unit (x I64)))`; the fixed type; a block reading `x` out of `u` (design §8.2, U1) | `jg-seal-unit` text |
 
 **Refused at lowering:**
@@ -281,8 +296,8 @@ rows run it over the real `seal`):
 | K1 | `(def f (-> I64 I64) (lam (n) (seal I64 (row) (lam (s u) (h-get s (h-new s n))))))`, `compile-main` at `(f 7)` | exit 7: a `->` caller at `(row)` |
 | K2 | `(seal (=> I64 I64) (row) (lam (s u) (lam (x) (+ x 1))))` applied to 41 | exit 42: an unannotated closure that reads no `s` leaves (`E39` C9) |
 | K3 | a block reading a parameter `n`, a `let` binder `m` and a case binder `c`, all bound outside it, at `n = 10`, `m = 20`, `c = 3` | exit 33 |
-| K4 | `(data Lin () (lin (1 v I64)))`; a `let`-bound `(lin 5)` consumed once by a case inside the block | exit 5 (Q1) |
-| K5 | `(row top)` with a block calling `tick`, in a `=>` def; the same in a `->` def | the first runs to its value; the second refused, `jg-pure-crossing` text |
+| K4 | `(data Lin () (lin (1 v I64)))`; `(let (l (lin 5)) …)` outside the block, `l` consumed once by a case inside it | exit 5 (Q1) |
+| K5 | `(row top)` with a block calling `tick` on the def's parameter `n`, in a `=>` def; the same in a `->` def | the first runs to its value; the second refused, `jg-pure-crossing` text |
 | K6 | an outer block at `(row)` over `s1` holding `h1`; an inner `(seal I64 (row (st s1)) (lam (s2 u2) (h-get s1 h1)))`; the same inner seal at `(row top)` | the first runs to `h1`'s value; the second refused, `effectful application outside the ambient row` (design §8.2, nested seals) |
 | K7 | `(case (seal Unit (row) (lam (s u) u)) ((unit) 9))` | exit 9: the block's `u` placed as `(unit)` |
 | P | the probe over a root holding K1's block and one ordinary closure `(lam (x) (+ x 1))` passed to a higher-order def | `==E258== $k 1`: the literal block is no member of `$clo` |
@@ -297,9 +312,9 @@ it is pinned. A mutant whose red set is empty fails the phase.
 
 | mutant | patch | predicted red set |
 |---|---|---|
-| MS1, the match | the `(str-eq n "seal")` test in `sle-rw` answers false | K1 to K7, each `extern does not lower: lambda stays upper` (S1), K5's first half among them; P reads `$k 2` |
+| MS1, the match | the `(str-eq n "seal")` test in `sle-rw` answers false | K1 to K7, each `extern does not lower: lambda stays upper` (S1), K5's and K6's first halves among them; their second halves are the kernel's and hold; P reads `$k 2` |
 | MS2, the index step | the `t-var` arm above `d + 1` returns `(t-var i)` | K3, and every control whose block reads an outer binder: K1 (`n`), K4 (`l`), K5's first half (`n`), K6 (`h1`) |
-| MS3, the type comparison | `load-extern-seal`'s `conv` test answers true | D1, D2 and D3 load; D1 and D2 compile, the laundered `tick` inside a `->` def |
+| MS3, the type comparison | `load-extern-seal`'s `conv` test answers true | D1, D2 and D3 load, each red; D1 and D2 compile, the laundered `tick` inside a `->` def |
 | MS4, the `Unit` read | `seal-unit-ok?` answers true | U compiles |
 | MS5, the two replacements | `d` gives `(t-tcon "Unit" nil)` and `d + 1` gives `(t-con "Unit" "unit" nil)` | K7, refused at lowering with `body: Unit` (D2's text) |
 
@@ -324,9 +339,7 @@ run them again.
   unrostered (design §6, a row on [[arcs/lowering-and-emit-arc]] for the
   orchestrator to open).
 - **Owed outside this SPEC:** a `doc-audit` of [[banks/memory]], which holds no seal
-  (design §2), after the build. Design §8.4's mutant table reads `extern does not
-  lower: seal` for the pass-off mutant, where S1's text is `lambda stays upper`.
-  This SPEC carries the measured text, and the design line is the owner's edit.
+  (design §2), after the build.
 - **Follow-on:** `memory-discipline/M8`, whose audit follows this row's (design §7.3,
   [[records/memory-discipline]] MD-07); `enforcement/N61` keeps `E39`'s corpus record,
   which this build re-records.
