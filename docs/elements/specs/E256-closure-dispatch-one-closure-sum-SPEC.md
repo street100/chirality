@@ -667,7 +667,7 @@ each row's cause.
   step 3(f)'s fork with type restrictions that forbid the functions it cannot
   defunctionalize: shape B's route, ruled out at
   `docs/arcs/parts/enforcement-N63.md:163-167`. Unpinned; read from the abstract
-  and the 0.4.0 release notes only.
+  and the 0.4.0 release notes only. ⚑ *Pinned since as FUTDEFUNC18 (FD-149): Futhark monomorphises before it defunctionalises (`FUTDEFUNC18:1840`), so its route is shape C with a shape-B-like refusal, and it never works under erasure.*
 - **Related:** [[arcs/parts/enforcement-N63]], [[arcs/enforcement-arc]],
   [[banks/erasure]], [[decisions/decision-closure-family-key]],
   [[decisions/decision-erased-word-level]], [[E185]], [[E186]], [[E187]], [[E188]],

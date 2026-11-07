@@ -203,7 +203,7 @@ leaves the first and third, which is its measured curried row.
   for `n > 1` holds the members of exact arity `n` and a default that applies the
   arguments one at a time through `$apply_1`. An exact-arity call costs what it
   costs today. Any other call allocates one partial application per argument
-  until the arity meets. This is OCaml's form: OCAMLCMMH:1725 "(if (= clos.arity N)"
+  until the arity meets. This is OCaml's form for a constructor with no stored arguments (⚑ FD-149: OCaml and GHC also call a partial application directly at its remaining arity, which `E256` sends to the default; `enforcement/N69`): OCAMLCMMH:1725 "(if (= clos.arity N)"
   OCAMLCMMH:1726 "(app clos.direct a1 ... aN clos)", and otherwise
   OCAMLCMMH:1727 "(let (clos1 (app clos.code a1 clos)" one argument at a time,
   with partial applications built by
