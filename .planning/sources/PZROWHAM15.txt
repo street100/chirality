@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+  <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8EK5QYP6WW" nonce="DET83XX6CnKlW0s8fmObJg"></script>
+    <script nonce="DET83XX6CnKlW0s8fmObJg">
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-8EK5QYP6WW');
+    </script>
+    <link href="https://www.gstatic.com/glue/cookienotificationbar/cookienotificationbar.min.css" rel="stylesheet" nonce="DET83XX6CnKlW0s8fmObJg">
+      <script src="https://www.gstatic.com/glue/cookienotificationbar/cookienotificationbar.min.js"
+          data-glue-cookie-notification-bar-category="2B"
+          data-glue-cookie-notification-bar-site-id="projectzero.google" nonce="DET83XX6CnKlW0s8fmObJg">
+  </script>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>
+    
+      Exploiting the DRAM rowhammer bug to gain kernel privileges - Project Zero
+    
+  </title>
+  <meta name="description" content="Posted by Mark Seaborn, sandbox builder and breaker, with contributions by Thomas Dullien, reverse engineer[This guest post continues Project Zero&rsquo;s pr...">
+  <meta name="theme-color" content="black"/>
+  <link rel="canonical" href="https://projectzero.google/2015/03/exploiting-dram-rowhammer-bug-to-gain.html">
+  <link rel="alternate" type="application/atom+xml" title="Project Zero" href="https://projectzero.google/feed.xml">
+  <link rel="icon" type="image/png" href="/images/project-zero.svg" />
+  <link rel="stylesheet" href="/white-theme.css" nonce="DET83XX6CnKlW0s8fmObJg">
+  <meta property="og:title" content="Exploiting the DRAM rowhammer bug to gain kernel privileges ">
+  <meta property="og:description" content="Posted by Mark Seaborn, sandbox builder and breaker, with contributions by Thomas Dullien, revers...">
+  <meta property="og:image" content="https://projectzero.google/images/preview_image.png">
+  <meta property="og:url" content="https://projectzero.google/2015/03/exploiting-dram-rowhammer-bug-to-gain.html">
+  <meta property="og:type" content="article">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta property="twitter:domain" content="projectzero.google">
+  <meta property="twitter:url" content="https://projectzero.google/2015/03/exploiting-dram-rowhammer-bug-to-gain.html">
+  <meta name="twitter:title" content="Exploiting the DRAM rowhammer bug to gain kernel privileges ">
+  <meta name="twitter:description" content="Posted by Mark Seaborn, sandbox builder and breaker, with contributions by Thomas Dullien, revers...">
+  <meta name="twitter:image" content="https://projectzero.google/images/preview_image.png">
+</head>
+
+  <body>
+    <header class="page-header">
+        
+    
+  <div class="logo">
+    <a href="/">Project Zero</a>
+  </div>
+  <hr class="lifted">
+
+  <nav role="navigation">
+  <input type="checkbox" id="drop">
+  <label for="drop" id="menu-toggle"></label>
+  <ul class="menu nls">
+    <li><a class="navlink" href="/archive.html"><span class="navlink-text">blog archive</span></a></li>
+    <li><a class="navlink" href="https://project-zero.issues.chromium.org/savedsearches/7162405"><span class="navlink-text">bug reports</span></a></li>
+    <li><a class="navlink" href="/about-pz.html"><span class="navlink-text">about</span></a></li>
+    <li><a class="navlink" href="/working-at-project-zero.html"><span class="navlink-text">Working at PZ</span></a></li>
+    <li><a class="navlink" href="/0day.html"><span class="navlink-text">0day: spreadsheet</span></a></li>
+    <li><a class="navlink external" href="https://googleprojectzero.github.io/0days-in-the-wild/rca.html"><span class="navlink-text">0day: Root Cause Analyses</span></a></li>
+    <li><a class="navlink" href="/vulnerability-disclosure-policy.html"><span class="navlink-text">vulnerability disclosure policy</span></a></li>
+    <li><a class="navlink" href="/reporting-transparency.html"><span class="navlink-text">reporting transparency</span></a></li>
+    <li><form method="get" action="https://google.com/search"><input name="q" value="site:projectzero.google" type="hidden"><input name="q"><button type="submit">search</button></form></li>
+  </ul>
+</nav>
+
+</header>
+
+    <main>
+      <article class="grid">
+        <header class="post-header">
+          <h1 class="post-title">Exploiting the DRAM rowhammer bug to gain kernel privileges</h1>
+          <div class="post-meta">
+            <a class="post-date" href="/2015/03/exploiting-dram-rowhammer-bug-to-gain.html" title="Permalink to this post">2015-Mar-09</a>
+            <span class="post-author">Mark Seaborn, Thomas Dullien</span>
+          </div>
+        </header>
+        <section class="post-content post-content-full">
+          <div class='post-body entry-content' id='post-body-4216316467888599950' itemprop='description articleBody'>
+<html>
+
+<head>
+<meta content="text/html; charset=utf-8" http-equiv="content-type" />
+
+<style>.post-body{
+
+table {
+  border-collapse: collapse;
+}
+
+td, th {
+  border-width: 1pt;
+  border-style: solid;
+  width: 85.5pt;
+  padding: 5pt;
+  vertical-align: bottom;
+}
+
+}</style>
+
+</head>
+<body>
+
+<p>Posted by Mark Seaborn, sandbox builder and breaker, with contributions by Thomas Dullien, reverse engineer</p>
+
+<p><i>[This guest post continues Project Zero&rsquo;s practice of promoting excellence in security research on the Project Zero blog]</i></p>
+
+<h1>Overview</h1>
+
+<p>&ldquo;Rowhammer&rdquo; is a problem with some recent DRAM devices in which repeatedly accessing a row of memory can cause bit flips in adjacent rows.  We tested a selection of laptops and found that a subset of them exhibited the problem.  We built two working privilege escalation exploits that use this effect.  One exploit uses rowhammer-induced bit flips to gain kernel privileges on x86-64 Linux when run as an unprivileged userland process.  When run on a machine vulnerable to the rowhammer problem, the process was able to induce bit flips in page table entries (PTEs).  It was able to use this to gain write access to its own page table, and hence gain read-write access to all of physical memory.</p>
+
+<p>We don&rsquo;t know for sure how many machines are vulnerable to this attack, or how many existing vulnerable machines are fixable.  Our exploit uses the x86 <tt>CLFLUSH</tt> instruction to generate many accesses to the underlying DRAM, but other techniques might work on non-x86 systems too.</p>
+
+<p>We expect our PTE-based exploit could be made to work on other operating systems; it is not inherently Linux-specific.  Causing bit flips in PTEs is just one avenue of exploitation; other avenues for exploiting bit flips can be practical too.  Our other exploit demonstrates this by escaping from the Native Client sandbox.</p>
+
+<h1>Introduction to the rowhammer problem</h1>
+
+<p>We learned about the rowhammer problem from Yoongu Kim et al&rsquo;s paper, &ldquo;<a href="http://users.ece.cmu.edu/~yoonguk/papers/kim-isca14.pdf">Flipping Bits in Memory Without Accessing Them: An Experimental Study of DRAM Disturbance Errors</a>&rdquo; (Yoongu Kim, Ross Daly, Jeremie Kim, Chris Fallin, Ji Hye Lee, Donghyuk Lee, Chris Wilkerson, Konrad Lai, Onur Mutlu).</p>
+
+<p>They demonstrate that, by repeatedly accessing two &ldquo;aggressor&rdquo; memory locations within the process&rsquo;s virtual address space, they can cause bit flips in a third, &ldquo;victim&rdquo; location.  The victim location is potentially outside the virtual address space of the process &mdash; it is in a different DRAM row from the aggressor locations, and hence in a different 4k page (since rows are larger than 4k in modern systems).</p>
+
+<p>This works because DRAM cells have been getting smaller and closer together.  As DRAM manufacturing scales down chip features to smaller physical dimensions, to fit more memory capacity onto a chip, it has become harder to prevent DRAM cells from interacting electrically with each other.  As a result, accessing one location in memory can disturb neighbouring locations, causing charge to leak into or out of neighbouring cells.  With enough accesses, this can change a cell&rsquo;s value from 1 to 0 or vice versa.</p>
+
+<p>The paper explains that this tiny snippet of code can cause bit flips:</p>
+
+<pre style="background-color:gainsboro">code1a:
+  mov (X), %eax  // Read from address X
+  mov (Y), %ebx  // Read from address Y
+  clflush (X)  // Flush cache for address X
+  clflush (Y)  // Flush cache for address Y
+  jmp code1a</pre>
+
+<p>Two ingredients are required for this routine to cause bit flips:</p>
+
+<ul><li>
+
+<p><strong>Address selection:</strong>  For <tt>code1a</tt> to cause bit flips, addresses X and Y must map to different rows of DRAM in the same bank.</p>
+
+<p>Some background:  Each DRAM chip contains many rows of cells.  Accessing a byte in memory involves transferring data from the row into the chip&rsquo;s &ldquo;row buffer&rdquo; (discharging the row&rsquo;s cells in the process), reading or writing the row buffer&rsquo;s contents, and then copying the row buffer&rsquo;s contents back to the original row&rsquo;s cells (recharging the cells).</p>
+
+<p>It is this process of &ldquo;activating&rdquo; a row (discharging and recharging it) that can disturb adjacent rows.  If this is done enough times, in between automatic refreshes of the adjacent rows (which usually occur every 64ms), this can cause bit flips in the adjacent rows.</p>
+
+<p>The row buffer acts as a cache, so if addresses X and Y point to the same row, then <tt>code1a</tt> will just read from the row buffer without activating the row repeatedly.</p>
+
+<p>Furthermore, each bank of DRAM has its own notion of a &ldquo;currently activated row&rdquo;.  So if addresses X and Y point to different banks, <tt>code1a</tt> will just read from those banks&rsquo; row buffers without activating rows repeatedly.  (Banks are groups of DRAM chips whose rows are activated in lockstep.)</p>
+
+<p>However, if X and Y point to different rows in the same bank, <tt>code1a</tt> will cause X and Y&rsquo;s rows to be repeatedly activated.  This is termed &ldquo;row hammering&rdquo;.</p>
+</li>
+
+<li>
+<p><strong>Bypassing the cache:</strong>  Without <tt>code1a</tt>&rsquo;s <tt>CLFLUSH</tt> instructions, the memory reads (<tt>MOV</tt>s) will be served from the CPU&rsquo;s cache.  Flushing the cache using <tt>CLFLUSH</tt> forces the memory accesses to be sent to the underlying DRAM, which is necessary to cause the rows to be repeatedly activated.</p>
+
+<p>Note that the paper&rsquo;s version of <tt>code1a</tt> also includes an <tt>MFENCE</tt> instruction.  However, we found that using <tt>MFENCE</tt> was unnecessary and actually reduced the number of bit flips we saw.  Yoongu Kim&rsquo;s modified memtest also omits the <tt>MFENCE</tt> from its row hammering code.</p>
+</li>
+
+</ul>
+
+<h1>Refining the selection of addresses to hammer</h1>
+
+<h3>Using the physical address mapping</h3>
+
+<p>How can we pick pairs of addresses that satisfy the &ldquo;different row, same bank&rdquo; requirements?</p>
+
+<p>One possibility is to use knowledge of how the CPU&rsquo;s memory controller maps physical addresses to DRAM&rsquo;s row, column and bank numbers, along with knowledge of either:</p>
+
+<ul><li>The absolute physical addresses of memory we have access to.  Linux allows this via <tt>/proc/<em>PID</em>/pagemap</tt>.</li>
+
+<li>The relative physical addresses of memory we have access to.  Linux can allow this via its support for &ldquo;huge pages&rdquo;, which cover 2MB of contiguous physical address space per page.  Whereas a normal 4k page is smaller than a typical DRAM row, a 2MB page will typically cover multiple rows, some of which will be in the same bank.</li>
+
+</ul>
+
+<p>Yoongu Kim et al take this approach.  They pick Y = X + 8MByte based on knowledge of the physical address mapping used by the memory controllers in Intel and AMD&rsquo;s CPUs.</p>
+
+<h3>Random address selection</h3>
+
+<p>The CPU&rsquo;s physical address mapping can be difficult to determine, though, and features such as <tt>/proc/<em>PID</em>/pagemap</tt> and huge pages are not available everywhere.  Furthermore, if our guesses about the address mapping are wrong, we might pick an offset that pessimises our chances of successful row hammering.  (For example, Y = X + 8 kByte might always give addresses in different banks.)</p>
+
+<p>A simpler approach is to pick address pairs at random.  We allocate a large block of memory (e.g. 1GB) and then pick random virtual addresses within that block.  On a machine with 16 DRAM banks (as one of our test machines has: 2 DIMMs with 8 banks per DIMM), this gives us a 1/16 chance that the chosen addresses are in the same bank, which is quite high.  (The chance of picking two addresses in the same row is negligible.)</p>
+
+<p>Furthermore, we can increase our chances of successful row hammering by modifying <tt>code1a</tt> to hammer more addresses per loop iteration.  We find we can hammer 4 or 8 addresses without slowing down the time per iteration.</p>
+
+<h3>Selecting addresses using timing</h3>
+
+<p>Another way to determine whether a pair of addresses has the &ldquo;different row, same bank&rdquo; property would be to time uncached accesses to those addresses using a fine-grained timer such as the <tt>RDTSC</tt> instruction.  The access time will be slower for pairs that satisfy this property than those that don&rsquo;t.</p>
+
+<h3>Double-sided hammering</h3>
+
+<p>We have found that we can increase the chances of getting bit flips in row N by row-hammering both of its neighbours (rows N-1 and N+1), rather than by hammering one neighbour and a more-distant row.  We dub this &ldquo;double-sided hammering&rdquo;.</p>
+
+<p>For many machines, double-sided hammering is the only way of producing bit flips in reasonable time.  For machines where random selection is already sufficient to cause bit flips, double-sided hammering can lead to a vastly increased number of bits flipped.  We have observed 25+ bits flipped in one row on one particularly fragile machine.</p>
+
+<p>Performing double-sided hammering is made more complicated by the underlying memory geometry.  It requires the attacker to know or guess what the offset will be, in physical address space, between two rows that are in the same bank <em>and</em> are adjacent.  Let&rsquo;s call this the &ldquo;row offset&rdquo;.</p>
+
+<p>From our testing, we were able to naively extrapolate that the row offset for laptop Model #4 (see the table below) is 256k.  We did this by observing the likelihood of bit flips relative to the distance the selected physical memory pages had from the victim page.  This likelihood was maximized when we hammered the locations 256k below and above a given target row.</p>
+
+<p>This &ldquo;256k target memory area, 256k victim memory area, 256k target memory area&rdquo; setup has shown itself to be quite effective on other laptops by the same vendor.  It is likely that this setup needs to be tweaked for other vendors. </p>
+
+<p>This 256k row offset could probably be explained as being a product of the row size (number of columns), number of banks, number of channels, etc., of the DRAM in this machine, though this requires further knowledge of how the hardware maps physical addresses to row and bank numbers.</p>
+
+<p>Doing double-sided hammering does require that we can pick physically-contiguous pages (e.g. via <tt>/proc/<em>PID</em>/pagemap</tt> or huge pages).</p>
+
+<h1>Exploiting rowhammer bit flips</h1>
+
+<p>Yoongu Kim et al say that &ldquo;With some engineering effort, we believe we can develop Code 1a into a disturbance attack that &hellip; hijacks control of the system&rdquo;, but say that they leave this research task for the future.  We took on this task!</p>
+
+<p>We found various machines that exhibit bit flips (see the experimental results below).  Having done that, we wrote two exploits:</p>
+
+<ul><li><a href="https://code.google.com/p/google-security-research/issues/detail?id=284">The first</a> runs as a <a href="https://developer.chrome.com/native-client">Native Client</a> (NaCl) program and escalates privilege to escape from NaCl&rsquo;s x86-64 sandbox, acquiring the ability to call the host OS&rsquo;s syscalls directly.  We have mitigated this by changing NaCl to disallow the <tt>CLFLUSH</tt> instruction.  (I picked NaCl as the first exploit target because I work on NaCl and have written proof-of-concept NaCl sandbox escapes before.)</li>
+
+<li><a href="https://code.google.com/p/google-security-research/issues/detail?id=283">The second</a> runs as a normal x86-64 process on Linux and escalates privilege to gain access to all of physical memory.  This is harder to mitigate on existing machines.</li>
+
+</ul>
+
+<h3>NaCl sandbox escape</h3>
+
+<p>Native Client is a sandboxing system that allows running a subset of x86-64 machine code (among other architectures) inside a sandbox.  Before running an x86-64 executable, NaCl uses a validator to check that its code conforms to <a href="https://developer.chrome.com/native-client/reference/sandbox_internals/x86-64-sandbox#x86-64-sandbox">a subset of x86 instructions that NaCl deems to be safe</a>.</p>
+
+<p>However, NaCl assumes that the hardware behaves correctly.  It assumes that memory locations don&rsquo;t change without being written to!  NaCl&rsquo;s approach of validating machine code is particularly vulnerable to bit flips, because:</p>
+
+<ul><li>A bit flip in validated code can turn a safe instruction sequence into an unsafe one.</li>
+
+<li>Under NaCl, the sandboxed program&rsquo;s code segment is readable by the program.  This means the program can check whether a bit flip has occurred and determine whether or how it can exploit the change.</li>
+
+</ul>
+
+<p>Our exploit targets NaCl&rsquo;s instruction sequence for sandboxed indirect jumps, which looks like this:</p>
+
+<pre style="background-color:gainsboro">  andl $~31, %eax  // Truncate address to 32 bits and mask to be 32-byte-aligned.
+  addq %r15, %rax  // Add %r15, the sandbox base address.
+  jmp *%rax  // Indirect jump.</pre>
+
+<p>The exploit works by triggering bit flips in that code sequence.  It knows how to exploit 13% of the possible bit flips.  Currently it only handles bit flips that modify register numbers.  (With more work, it could handle more exploitable cases, such as opcode changes.)  For example, if a bit flip occurs in bit 0 of the register number in &ldquo;<tt>jmp *%rax</tt>&rdquo;, this morphs to &ldquo;<tt>jmp *%rcx</tt>&rdquo;, which is easily exploitable &mdash; since <tt>%rcx</tt> is unconstrained, this allows jumping to any address.  Normally NaCl only allows indirect jumps to 32-byte-aligned addresses (and it ensures that instructions do not cross 32-byte bundle boundaries).  Once a program can jump to an unaligned address, it can escape the sandbox, because it is possible to hide unsafe x86 instructions inside safe ones.  For example:</p>
+
+<pre style="background-color:gainsboro">  20ea0:       48 b8 0f 05 eb 0c f4 f4 f4 f4    movabs $0xf4f4f4f40ceb050f,%rax</pre>
+
+<p>This hides a <tt>SYSCALL</tt> instruction (<tt>0f 05</tt>) at address 0x20ea2.</p>
+
+<p>Our NaCl exploit does the following:</p>
+
+<ul>
+<li>
+It fills the sandbox&rsquo;s dynamic code area with 250MB of NaClized indirect jump instruction sequences using NaCl&rsquo;s <tt>dyncode_create()</tt> API.
+</li>
+
+<li>
+In a loop:
+
+<ul>
+<li>It row-hammers the dynamic code area using <tt>CLFLUSH</tt>, picking random pairs of addresses.</li>
+
+<li>It searches the dynamic code area for bit flips.  If it sees an exploitable bit flip, it uses it to jump to shell code hidden inside NaCl-validated instructions.  Otherwise, if the bit flip isn&rsquo;t exploitable, it continues.</li>
+</ul>
+
+</li>
+</ul>
+
+<p>We have mitigated this by changing NaCl&rsquo;s x86 validator to disallow the <tt>CLFLUSH</tt> instruction (tracked by CVE-2015-0565).  However, there might be other ways to cause row hammering besides <tt>CLFLUSH</tt> (see below).</p>
+
+<p>Prior to disallowing <tt>CLFLUSH</tt> in NaCl, it may have been possible to chain this NaCl exploit together with the kernel privilege escalation below so that a NaCl app in the Chrome Web Store app could gain kernel privileges, using just one underlying hardware bug for the whole chain.  To our knowledge there was no such app in the Chrome Web Store.  PNaCl &mdash; which is available on the open web &mdash; has an extra layer of protection because an attacker would have had to find an exploit in the PNaCl translator before being able to emit a <tt>CLFLUSH</tt> instruction.</p>
+
+<h3>Kernel privilege escalation</h3>
+
+<p>Our kernel privilege escalation works by using row hammering to induce a bit flip in a page table entry (PTE) that causes the PTE to point to a physical page containing a page table of the attacking process.  This gives the attacking process read-write access to one of its own page tables, and hence to all of physical memory.</p>
+
+<p>There are two things that help ensure that the bit flip has a high probability of being exploitable:</p>
+
+<ol>
+
+<li>
+<p>Rowhammer-induced bit flips tend to be repeatable.  This means we can tell in advance if a DRAM cell tends to flip and whether this bit location will be useful for the exploit.</p>
+
+<p>For example, bit 51 in a 64-bit word is the top bit of the physical page number in a PTE on x86-64.  If this changes from 0 to 1, that will produce a page number that&#39;s bigger than the system&#39;s physical memory, which isn&#39;t useful for our exploit, so we can skip trying to use this bit flip.  However, bit 12 is the bottom bit of the PTE&#39;s physical page number.  If that changes from 0 to 1 or from 1 to 0, the PTE will still point to a valid physical page.</p>
+</li>
+
+<li>
+<p>We spray most of physical memory with page tables.  This means that when a PTE&#39;s physical page number changes, there&#39;s a high probability that it will point to a page table for our process.</p>
+
+<p>We do this spraying by <tt>mmap()</tt>ing the same file repeatedly.  This can be done quite quickly: filling 3GB of memory with page tables takes about 3 seconds on our test machine.</p>
+</li>
+
+</ol>
+
+<p>There are two caveats:</p>
+
+<ul><li>Our exploit runs in a normal Linux process.  More work may be required for this to work inside a sandboxed Linux process (such as a Chromium renderer process).</li>
+
+<li>We tested on a machine with low memory pressure.  Making this work on a heavily-loaded machine may involve further work.</li>
+
+</ul>
+
+<h4>Break it down: exploit steps</h4>
+
+<p>The first step is to search for aggressor/victim addresses that produce useful bit flips:</p>
+
+<ul><li><tt>mmap()</tt> a large block of memory.</li>
+
+<li>Search this block for aggressor/victim addresses by row-hammering random address pairs.  Alternatively, we can use aggressor/victim physical addresses that were discovered and recorded on a previous run; we use <tt>/proc/self/pagemap</tt> to search for these in memory.</li>
+
+<li>If we find aggressor/victim addresses where the bit flipped within the 64-bit word isn&rsquo;t useful for the exploit, just skip that address set.</li>
+
+<li>Otherwise, <tt>munmap()</tt> all but the aggressor and victim pages and begin the exploit attempt.</li>
+
+</ul>
+
+<p>In preparation for spraying page tables, we create a file in <tt>/dev/shm</tt> (a shared memory segment) that we will <tt>mmap()</tt> repeatedly.  (See later for how we determine its size.)  We write a marker value at the start of each 4k page in the file so that we can easily identify these pages later, when checking for PTE changes.</p>
+
+<p>Note that we don&rsquo;t want these data pages to be allocated from sequential physical addresses, because then flips in the lower bits of physical page numbers would tend to be unexploitable:  A PTE pointing to one data page would likely change to pointing to another data page.</p>
+
+<p>To avoid that problem, we first deliberately fragment physical memory so that the kernel&rsquo;s allocations from physical memory are randomised:</p>
+
+<ul><li><tt>mmap()</tt> (with <tt>MAP_POPULATE</tt>) a block of memory that&rsquo;s a large fraction of the machine&rsquo;s physical memory size.</li>
+
+<li>Later, whenever we do something that will cause the kernel to allocate a 4k page (such as a page table), we release a page from this block using <tt>madvise()</tt> + <tt>MADV_DONTNEED</tt>.</li>
+
+</ul>
+
+<p>We are now ready to spray memory with page tables.  To do this, we <tt>mmap()</tt> the data file repeatedly:</p>
+
+<ul><li>We want each mapping to be at a 2MB-aligned virtual address, since each 4k page table covers a 2MB region of virtual address space.  We use <tt>MAP_FIXED</tt> for this.</li>
+
+<li>We cause the kernel to populate some of the PTEs by accessing their corresponding pages.  We only need to populate one PTE per page table:  We know our bit flip hits the Nth PTE in a page table, so, for speed, we only fault in the Nth 4k page in each 2MB chunk.</li>
+
+<li>Linux imposes a limit of about 2^16 on the number of VMAs (<tt>mmap()</tt>&rsquo;d regions) a process can have.  This means that our <tt>/dev/shm</tt> data file must be large enough such that, when mapped 2^16 times, the mappings create enough page tables to fill most of physical memory.  At the same time, we want to keep the data file as small as possible so as not to waste memory that could instead be filled with page tables.  We pick its size accordingly.</li>
+
+<li>In the middle of this, we <tt>munmap()</tt> the victim page.  With a high probability, the kernel will reuse this physical page as a page table.  We can&rsquo;t touch this page directly any more, but we can potentially modify it via row hammering.</li>
+
+</ul>
+
+<p>Having finished spraying, it&rsquo;s hammer time.  We hammer the aggressor addresses.  Hopefully this induces the bit flip in the victim page.  We can&rsquo;t observe the bit flip directly (unlike in the NaCl exploit).</p>
+
+<p>Now we can check whether PTEs changed exploitably.  We scan the large region we mapped to see whether any of the PTEs now point to pages other than our data file.  Again, for speed, we only need to check the Nth page within each 2MB chunk.  We can check for the marker value we wrote earlier.  If we find no marker mismatches, our attempt failed (and we could retry).</p>
+
+<p>If we find a marker mismatch, then we have gained illicit access to a physical page.  Hopefully this is one of the page tables for our address space.  If we want to be careful, we can verify whether this page looks like one of our page tables.  The Nth 64-bit field should look like a PTE (certain bits will be set or unset) and the rest should be zero.  If not, our attempt failed (and we could retry).</p>
+
+<p>At this point, we have write access to a page table, probably our own.  However, we don&rsquo;t yet know which virtual address this is the page table for.  We can determine that as follows:</p>
+
+<ul><li>Write a PTE to the page (e.g. pointing to physical page 0).</li>
+
+<li>Do a second scan of address space to find a second virtual page that now points to somewhere other than our data file.  If we don&rsquo;t find it, our attempt failed (and we could retry).</li>
+
+</ul>
+
+<h4>Exploiting write access to page tables</h4>
+
+<p>We now have write access to one of our process&rsquo;s page tables.  By modifying the page table, we can get access to any page in physical memory.  We now have many options for how to exploit that, varying in portability, convenience and speed.  The portable options work without requiring knowledge of kernel data structures.  Faster options work in O(1) time, whereas slower options might require scanning all of physical memory to locate a data structure.</p>
+
+<p>Some options are:</p>
+
+<ul><li>Currently implemented option:  Modify a SUID-root executable such as <tt>/bin/ping</tt>, overwriting its entry point with our shell code, and then run it.  Our shell code will then run as root.  This approach is fast and portable, but it does require access to <tt>/proc/<em>PID</em>/pagemap</tt>:  We load <tt>/bin/ping</tt> (using <tt>open()</tt> and <tt>mmap()</tt>+<tt>MAP_POPULATE</tt>) and query which physical pages it was loaded into using <tt>/proc/self/pagemap</tt>.</li>
+
+<li>A similar approach is to modify a library that a SUID executable uses, such as <tt>/lib64/ld-linux-x86-64.so.2</tt>.  (On some systems, SUID executables such as <tt>/bin/ping</tt> can&rsquo;t be <tt>open()</tt>&rsquo;d because their permissions have been locked down.)</li>
+
+<li>
+Other, less portable approaches are to modify kernel code or kernel data structures.
+
+<ul>
+<li>We could modify our process&rsquo;s UID field.  This would require locating the &ldquo;struct cred&rdquo; for the current process and knowing its layout.</li>
+<li>We could modify the kernel&rsquo;s syscall handling code.  We can quickly determine its physical address using the SIDT instruction, which is exposed to unprivileged code.</li>
+</ul>
+
+</li>
+</ul>
+
+<h1>Routes for causing row hammering</h1>
+
+<p>Our proof-of-concept exploits use the x86 <tt>CLFLUSH</tt> instruction, because it&rsquo;s the easiest way to force memory accesses to be sent to the underlying DRAM and thus cause row hammering.</p>
+
+<p>The fact that <tt>CLFLUSH</tt> is usable from unprivileged code is surprising, because the number of legitimate uses for it outside of a kernel or device driver is probably very small.  For comparison, ARM doesn&rsquo;t have an unprivileged cache-flush instruction.  (ARM Linux does have a <tt>cacheflush()</tt> syscall, used by JITs, for synchronising instruction and data caches.  On x86, the i-cache and d-cache are synchronised automatically, so <tt>CLFLUSH</tt> isn&rsquo;t needed for this purpose.)</p>
+
+<p>We have changed NaCl&rsquo;s x86 validator to disallow <tt>CLFLUSH</tt>.  Unfortunately, kernels can&rsquo;t disable <tt>CLFLUSH</tt> for normal userland code.  Currently, <tt>CLFLUSH</tt> can&rsquo;t be intercepted or disabled, even using VMX (x86 virtualisation).  (For example, <tt>RDTSC</tt> can be intercepted without VMX support.  VMX allows intercepting more instructions, including <tt>WBINVD</tt> and <tt>CPUID</tt>, but not <tt>CLFLUSH</tt>.)  There might be a case for changing the x86 architecture to allow <tt>CLFLUSH</tt> to be intercepted.  From a security engineering point of view, removing unnecessary attack surface is good practice.</p>
+
+<p>However, there might be ways of causing row hammering without <tt>CLFLUSH</tt>, which might work on non-x86 architectures too:</p>
+
+<ul>
+
+<li>
+<p><strong>Normal memory accesses:</strong>  Is it possible that normal memory accesses, in sufficient quantity or in the right pattern, can trigger enough cache misses to cause rowhammer-induced bit flips?  This would require generating cache misses at every cache level (L1, L2, L3, etc.).  Whether this is feasible could depend on the associativity of these caches.</p>
+
+<p>If this is possible, it would be a serious problem, because it might be possible to generate bit flips from JavaScript code on the open web, perhaps via JavaScript typed arrays.</p>
+</li>
+
+<li>
+<p><strong>Non-temporal memory accesses:</strong>  On x86, these include non-temporal stores (<tt>MOVNTI</tt>, <tt>MOVNTQ</tt>, <tt>MOVNTDQ(A)</tt>, <tt>MOVNTPD</tt>, <tt>MOVNTSD</tt> and <tt>MOVNTSS</tt>) and non-temporals reads (via prefetches &mdash; <tt>PREFETCHNTA</tt>).</p>
+</li>
+
+<li>
+<p><strong>Atomic memory accesses:</strong>  Some reports claim that non-malicious use of spinlocks can cause row hammering, although the reports have insufficient detail and we&rsquo;ve not been able to verify this.  (See &ldquo;<a href="http://www.futureplus.com/images/FS2800/The%20Known%20Failure%20Mechanism%20in%20DDR3%20memory%20called%20Row%20Hammer.pdf">The Known Failure Mechanism in DDR3 memory called &lsquo;Row Hammer&rsquo;</a>&rdquo;, Barbara Aichinger.)  This seems unlikely on a multi-core system where cores share the highest-level cache.  However, it might be possible on multi-socket systems where some pairs of cores don&rsquo;t share any cache.</p>
+</li>
+
+<li>
+<p><strong>Misaligned atomic memory accesses:</strong>  x86 CPUs guarantee that instructions with a <tt>LOCK</tt> prefix access memory atomically, even if the address being accessed is misaligned, and even if it crosses a cache line boundary.  (See section 8.1.2.2, &ldquo;Software Controlled Bus Locking&rdquo;, in <a href="http://download.intel.com/products/processor/manual/325462.pdf">Intel&rsquo;s architecture reference</a>, which says &ldquo;The integrity of a bus lock is not affected by the alignment of the memory field&rdquo;.)  This is done for backwards compatibility.  In this case, the CPU doesn&rsquo;t use modern cache coherency protocols for atomicity.  Instead, the CPU falls back to the older mechanism of locking the bus, and we believe it might use uncached memory accesses.  (On some multi-CPU-socket NUMA machines, this locking is <a href="http://www.drdobbs.com/parallel/quickpath-interconnect-rules-of-the-rev/221600290?pgno=5">implemented via the QPI protocol</a> rather than via a physical #LOCK pin.)</p>
+
+<p>If misaligned atomic ops generate uncached DRAM accesses, they might be usable for row hammering.</p>
+
+<p>Initial investigation suggests that these atomic ops do bypass the cache, but that they are too slow for this to generate enough memory accesses, within a 64ms refresh period, to generate bit flips.</p>
+</li>
+
+<li>
+<p><strong>Uncached pages:</strong>  For example, Windows&rsquo; <tt>CreateFileMapping()</tt> API has a <tt>SEC_NOCACHE</tt> flag for requesting a non-cacheable page mapping.</p>
+</li>
+
+<li>
+<p><strong>Other OS interfaces:</strong>  There might be cases in which kernels or device drivers, such as GPU drivers, do uncached memory accesses on behalf of userland code.</p>
+</li>
+
+</ul>
+
+<h1>Experimental results</h1>
+
+<p>We tested a selection of x86 laptops that were readily available to us (all with non-ECC memory) using <tt>CLFLUSH</tt> with the &ldquo;random address selection&rdquo; approach above.  We found that a large subset of these machines exhibited rowhammer-induced bit flips.  The results are shown in the table below.</p>
+
+<p>The testing was done using the <tt>rowhammer-test</tt> program available here:
+<br><a href="https://github.com/google/rowhammer-test">https://github.com/google/rowhammer-test</a></p>
+
+<p>Note that:</p>
+
+<ul><li>Our sample size was not large enough that it can be considered representative.</li>
+
+<li>A negative result (an absence of bit flips) on a given machine does not definitively mean that it is not possible for rowhammer to cause bit flips on that machine.  We have not performed enough testing to determine that a given machine is not vulnerable.</li>
+
+</ul>
+
+<p>As a result, we have decided to anonymize our results below.</p>
+
+<p>All of the machines tested used DDR3 DRAM.  It was not possible to identify the age of the DRAM in all cases.</p>
+
+<table cellpadding="0" cellspacing="0"><tr><th></th>
+<th>Laptop model</th>
+<th>Laptop year</th>
+<th>CPU family (microarchitecture)</th>
+<th>DRAM manufacturer</th>
+<th>Saw bit flip</th>
+</tr>
+
+<tr><td>1</td>
+<td>Model #1</td>
+<td>2010</td>
+<td>Family V</td>
+<td>DRAM vendor E</td>
+<td>yes</td>
+</tr>
+
+<tr><td>2</td>
+<td>Model #2</td>
+<td>2011</td>
+<td>Family W</td>
+<td>DRAM vendor A</td>
+<td>yes</td>
+</tr>
+
+<tr><td>3</td>
+<td>Model #2</td>
+<td>2011</td>
+<td>Family W</td>
+<td>DRAM vendor A</td>
+<td>yes</td>
+</tr>
+
+<tr><td>4</td>
+<td>Model #2</td>
+<td>2011</td>
+<td>Family W</td>
+<td>DRAM vendor E</td>
+<td>no</td>
+</tr>
+
+<tr><td>5</td>
+<td>Model #3</td>
+<td>2011</td>
+<td>Family W</td>
+<td>DRAM vendor A</td>
+<td>yes</td>
+</tr>
+
+<tr><td>6</td>
+<td>Model #4</td>
+<td>2012</td>
+<td>Family W</td>
+<td>DRAM vendor A</td>
+<td>yes</td>
+</tr>
+
+<tr><td>7</td>
+<td>Model #5</td>
+<td>2012</td>
+<td>Family X</td>
+<td>DRAM vendor C</td>
+<td>no</td>
+</tr>
+
+<tr><td>8</td>
+<td>Model #5</td>
+<td>2012</td>
+<td>Family X</td>
+<td>DRAM vendor C</td>
+<td>no</td>
+</tr>
+
+<tr><td>9</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor B</td>
+<td>yes</td>
+</tr>
+
+<tr><td>10</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor B</td>
+<td>yes</td>
+</tr>
+
+<tr><td>11</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor B</td>
+<td>yes</td>
+</tr>
+
+<tr><td>12</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor B</td>
+<td>yes</td>
+</tr>
+
+<tr><td>13</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor B</td>
+<td>yes</td>
+</tr>
+
+<tr><td>14</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor B</td>
+<td>yes</td>
+</tr>
+
+<tr><td>15</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor B</td>
+<td>yes</td>
+</tr>
+
+<tr><td>16</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor B</td>
+<td>yes</td>
+</tr>
+
+<tr><td>17</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor C</td>
+<td>no</td>
+</tr>
+
+<tr><td>18</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor C</td>
+<td>no</td>
+</tr>
+
+<tr><td>19</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor C</td>
+<td>no</td>
+</tr>
+
+<tr><td>20</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor C</td>
+<td>no</td>
+</tr>
+
+<tr><td>21</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor C</td>
+<td>yes</td>
+</tr>
+
+<tr><td>22</td>
+<td>Model #5</td>
+<td>2013</td>
+<td>Family X</td>
+<td>DRAM vendor C</td>
+<td>yes</td>
+</tr>
+
+<tr><td>23</td>
+<td>Model #6</td>
+<td>2013</td>
+<td>Family Y</td>
+<td>DRAM vendor A</td>
+<td>no</td>
+</tr>
+
+<tr><td>24</td>
+<td>Model #6</td>
+<td>2013</td>
+<td>Family Y</td>
+<td>DRAM vendor B</td>
+<td>no</td>
+</tr>
+
+<tr><td>25</td>
+<td>Model #6</td>
+<td>2013</td>
+<td>Family Y</td>
+<td>DRAM vendor B</td>
+<td>no</td>
+</tr>
+
+<tr><td>26</td>
+<td>Model #6</td>
+<td>2013</td>
+<td>Family Y</td>
+<td>DRAM vendor B</td>
+<td>no</td>
+</tr>
+
+<tr><td>27</td>
+<td>Model #6</td>
+<td>2013</td>
+<td>Family Y</td>
+<td>DRAM vendor B</td>
+<td>no</td>
+</tr>
+
+<tr><td>28</td>
+<td>Model #7</td>
+<td>2012</td>
+<td>Family W</td>
+<td>DRAM vendor D</td>
+<td>no</td>
+</tr>
+
+<tr><td>29</td>
+<td>Model #8</td>
+<td>2014</td>
+<td>Family Z</td>
+<td>DRAM vendor A</td>
+<td>no</td>
+</tr>
+
+</table>
+
+<p>We also tested some desktop machines, but did not see any bit flips on those.  That could be because they were all relatively high-end machines with ECC memory.  The ECC could be hiding bit flips.</p>
+
+<h3>Testing your own machine</h3>
+
+<p>Users may wish to test their own machines using the <tt>rowhammer-test</tt> tool above.  If a machine produces bit flips during testing, users may wish to adjust security and trust decisions regarding the machine accordingly.</p>
+
+<p>While an absence of bit flips during testing on a given machine does not automatically imply safety, it does provide some baseline assurance that causing bit flips is at least difficult on that machine.</p>
+
+<h1>Mitigations</h1>
+
+<h3>Targeted refreshes of adjacent rows</h3>
+
+<p>Some schemes have been proposed for preventing rowhammer-induced bit flips by changing DRAM, memory controllers, or both.</p>
+
+<p>A system could ensure that, within a given refresh period, it does not activate any given row too many times without also ensuring that neighbouring rows are refreshed.  Yoongu Kim et al discuss this in their paper.  They refer to proposals &ldquo;to maintain an array of counters&rdquo; (either in the memory controller or in DRAM) for counting activations.  The paper proposes an alternative, probabilistic scheme called &ldquo;PARA&rdquo;, which is stateless and thus does not require maintaining counters.</p>
+
+<p>There are signs that some newer hardware implements mitigations:</p>
+
+<ul>
+<li>
+<p>JEDEC&rsquo;s recently-published LPDDR4 standard for DRAM (where &ldquo;LP&rdquo; = &ldquo;Low Power&rdquo;) specifies two rowhammer mitigation features that a memory controller would be expected to use.  (See <a href="http://www.jedec.org/standards-documents/results/jesd209-4">JEDEC document JESD209-4</a> &mdash; registration is required to download specs from the JEDEC site, but it&rsquo;s free.)</p>
+
+<ul>
+<li>&ldquo;Targeted Row Refresh&rdquo; (TRR) mode, which allows the memory controller to ask the DRAM device to refresh a row&rsquo;s neighbours.</li>
+<li>A &ldquo;Maximum Activate Count&rdquo; (MAC) metadata field, which specifies how many activations a row can safely endure before its neighbours need refreshing.</li>
+</ul>
+
+<p>(The LPDDR4 spec does not mention &ldquo;rowhammer&rdquo; by name, but it does use the term &ldquo;victim row&rdquo;.)</p>
+</li>
+
+<li>We found that at least one DRAM vendor indicates, in their public data sheets, that they implement rowhammer mitigations internally within a DRAM device, requiring no special memory controller support.</li>
+
+</ul>
+
+<p>Some of the newer models of laptops that we tested did not exhibit bit flips.  A possible explanation is that these laptops implement some rowhammer mitigations.</p>
+
+<h3>BIOS updates and increasing refresh rates</h3>
+
+<p>Have hardware vendors silently rolled out any BIOS updates to mitigate the rowhammer problem by changing how the BIOS configures the CPU&rsquo;s memory controller?</p>
+
+<p>As an experiment, we measured the time required to cause a bit flip via double-sided hammering on one Model #4 laptop.  This ran in the &ldquo;less than 5 minutes&rdquo; range.  Then we updated the laptop&rsquo;s BIOS to the latest version and re-ran the hammering test.</p>
+
+<p>We initially thought this BIOS update had fixed the issue.  However, after almost 40 minutes of sequentially hammering memory, some locations exhibited bit flips.</p>
+
+<p>We conjecture that the BIOS update increased the DRAM refresh rate, making it harder &mdash; but not impossible &mdash; to cause enough disturbance between DRAM refresh cycles.  This fits with data from Yoongu Kim et al&rsquo;s paper (see Figure 4) which shows that, for some DRAM modules, a refresh period of 32ms is not short enough to reduce the error rate to zero.</p>
+
+<p>We have not done a wider test of BIOS updates on other laptops.</p>
+
+<h3>Monitoring for row hammering using perf counters</h3>
+
+<p>It might be possible to detect row hammering attempts using CPUs&rsquo; performance counters.  In order to hammer an area of DRAM effectively, an attacker must generate a large number of accesses to the underlying DRAM in a short amount of time.  Whether this is done using <tt>CLFLUSH</tt> or using only normal memory accesses, it will generate a large number of cache misses.</p>
+
+<p>Modern CPUs provide mechanisms that allow monitoring of cache misses for purposes of performance analysis.  These mechanisms can be repurposed by a defender to monitor the system for sudden bursts of cache misses, as truly cache-pessimal access patterns appear to be rare in typical laptop and desktop workloads.  By measuring &ldquo;time elapsed per N cache misses&rdquo; and monitoring for abnormal changes, we have been able to detect aggressive hammering even on systems that were running under a heavy load (a multi-core Linux kernel compile) during the attack.  Unfortunately, while detection seems possible for aggressive hammering, it is unclear what to do in response, and unclear how common false positives will be.</p>
+
+<p>While it is likely that attackers can adapt their attacks to evade such monitoring, this would increase the required engineering effort, making this monitoring somewhat comparable to an intrusion detection system.</p>
+
+<h1>On disclosures</h1>
+
+<p>The computing industry (of which Google is a part) is accustomed to security bugs in software.  It has developed an understanding of the importance of public discussion and disclosure of security issues.  Through these public discussions, it has developed a better understanding of when bugs have security implications.  Though the industry is less accustomed to hardware bugs, hardware security can benefit from the same processes of public discussion and disclosure.</p>
+
+<p>With this in mind, we can draw two lessons:</p>
+
+<ul>
+
+<li>
+<p><strong>Exploitability of the bug:</strong>  Looking backward, had there been more public disclosures about the rowhammer problem, it might have been identified as an exploitable security issue sooner.  It appears that vendors have known about rowhammer for a while, as shown by the presence of rowhammer mitigations in LPDDR4.  It may be that vendors only considered rowhammer to be a reliability problem.</p>
+</li>
+
+<li>
+<p><strong>Evaluating machines:</strong>  Looking forward, the release of more technical information about rowhammer would aid evaluation of which machines are vulnerable and which are not.  At the time of writing, it is difficult to tell which machines are definitely safe from rowhammer.  Testing can show that a machine is vulnerable, but not that it is invulnerable.</p>
+</li>
+
+</ul>
+
+<p>We explore these two points in more detail below.</p>
+
+<h3>On exploitability of bugs</h3>
+
+<p>Vendors may have considered rowhammer to be only a reliability issue, and assumed that it is too difficult to exploit.  None of the public material we have seen on rowhammer (except for the paper by Yoongu Kim et al) discusses security implications.</p>
+
+<p>However, many bugs that appear to be difficult to exploit have turned out to be exploitable.  These bugs might initially appear to be &ldquo;only&rdquo; reliability issues, but are really security issues.</p>
+
+<p>An extreme example of a hard-to-exploit bug is described in a recent Project Zero blog post (see &ldquo;<a href="/2014/08/the-poisoned-nul-byte-2014-edition.html">The poisoned NUL byte, 2014 edition</a>&rdquo;).  This shows how an off-by-one NUL byte overwrite could be exploited to gain root privileges from a normal user account.</p>
+
+<p>To many security researchers, especially those who practice writing proof-of-concept exploits, it is well known that bit flips can be exploitable.  For example, a 2003 paper explains how to use random bit flips to escape from a Java VM.  (See &ldquo;<a href="https://www.cs.princeton.edu/~appel/papers/memerr.pdf">Using Memory Errors to Attack a Virtual Machine</a>&rdquo; by Sudhakar Govindavajhala and Andrew W. Appel.)</p>
+
+<p>Furthermore, as we have shown, rowhammer-induced bit flips are sometimes more easily exploitable than random bit flips, because they are repeatable.</p>
+
+<h3>On vulnerability of machines</h3>
+
+<p>We encourage vendors to publicly release information about past, current and future devices so that security researchers, and the public at large, can evaluate them with reference to the rowhammer problem.</p>
+
+<p>The following information would be helpful:</p>
+
+<ul>
+
+<li>
+<p>For each model of DRAM device:</p>
+
+<ul>
+<li>Is the DRAM device susceptible to rowhammer-induced bit flips at the physical level?</li>
+<li>What rowhammer mitigations does the DRAM device implement?  Does it implement TRR and MAC?  Does it implement mitigations that require support from the memory controller, or internal mitigations that don&#39;t require this?</li>
+</ul>
+
+</li>
+
+<li>
+<p>For each model of CPU:</p>
+
+<ul>
+<li>What mitigations does the CPU&#39;s memory controller implement?  Do these mitigations require support from the DRAM devices?</li>
+
+<li>Is there public documentation for how to program the memory controller on machine startup?</li>
+
+<li>Is it possible to read or write the memory controller&#39;s settings after startup, to verify mitigations or enable mitigations?</li>
+
+<li>What scheme does the memory controller use for mapping physical addresses to DRAM row, bank and column numbers?  This is useful for determining which memory access patterns can cause row hammering.</li>
+</ul>
+
+</li>
+
+<li>
+<p>For each BIOS:  What rowhammer mitigations does the BIOS enable in the CPU&#39;s memory controller settings?  For example, does the BIOS enable a double refresh rate, or enable use of TRR?  Is it possible to review this?</p>
+</li>
+
+</ul>
+
+<p>At the time of writing, we weren&#39;t able to find publicly available information on the above in most cases.</p>
+
+<p>If more of this information were available, it would be easier to assess which machines are vulnerable.  It would be easier to evaluate a negative test result, i.e. the absence of bit flips during testing.  We could explain that a negative result for a machine is because (for example) its DRAM implements mitigations internally, or because its DRAM isn&#39;t susceptible at the physical level (because it was manufactured using an older process), or because its BIOS enables 2x refresh.  Such an explanation would give us more confidence that the negative test result occurred not because our end-to-end testing was insufficient in some way, but because the machine is genuinely not vulnerable to rowhammer.</p>
+
+<p>We expect researchers will be interested in evaluating the details of rowhammer mitigation algorithms.  For example, does a device count row activations (as the MAC scheme suggests they should), or does it use probabilistic methods like PARA?  Will the mitigations be effective against double-sided row hammering as well as single-sided hammering?  Could there be any problems if both the DRAM device and memory controller independently implement their own rowhammer mitigations?</p>
+
+<h1>Conclusion</h1>
+
+<p>We have shown two ways in which the DRAM rowhammer problem can be exploited to escalate privileges.  History has shown that issues that are thought to be &ldquo;only&rdquo; reliability issues often have significant security implications, and the rowhammer problem is a good example of this.  Many layers of software security rest on the assumption the contents of memory locations don&#39;t change unless the locations are written to.</p>
+
+<p>The public discussion of software flaws and their exploitation has greatly expanded our industry&rsquo;s understanding of computer security in past decades, and responsible software vendors advise users when their software is vulnerable and provide updates.  Though the industry is less accustomed to hardware bugs than to software bugs, we would like to encourage hardware vendors to take the same approach:  thoroughly analyse the security impact of &ldquo;reliability&rdquo; issues, provide explanations of impact, offer mitigation strategies and &mdash; when possible &mdash; supply firmware or BIOS updates.  Such discussion will lead to more secure hardware, which will benefit all users.</p>
+
+<h1>Credits</h1>
+
+<ul><li>Matthew Dempsky proposed that bit flips in PTEs could be an effective route for exploiting rowhammer.</li>
+
+<li>Thomas Dullien helped with investigating how many machines are affected, came up with double-sided hammering, ran the BIOS upgrade experiment, and helped fill in the details of the PTE bit flipping exploit.</li>
+
+</ul>
+
+</body></html>
+<div style='clear: both;'></div>
+</div>
+
+        </section>
+      </article>
+      
+      
+    </main>
+    <footer>
+  <div class="tagline">Make zeroday hard.</div>
+  <hr class="liftedtl">
+  <div class="privacy"><a href="https://policies.google.com/privacy">Privacy</a></div>
+</footer>
+
+  </body>
+</html>

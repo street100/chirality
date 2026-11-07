@@ -1,0 +1,7 @@
+id: PONYPASS
+url: https://raw.githubusercontent.com/ponylang/ponyc/c51bdcd50e4d2d888ff6f61a82bf4ad8be8fc8fa/src/libponyc/pass/pass.c
+origin: raw
+pinned: 2026-11-07
+sha256: cb36d493938b81b61e8461fa60c3dcfd2b4f6da9a12e22f66857cdd01e9c2d4a
+lines: 583
+bytes: 14575

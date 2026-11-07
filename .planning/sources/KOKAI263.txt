@@ -1,0 +1,103 @@
+{
+  "url": "https://api.github.com/repos/koka-lang/koka/issues/263",
+  "repository_url": "https://api.github.com/repos/koka-lang/koka",
+  "labels_url": "https://api.github.com/repos/koka-lang/koka/issues/263/labels{/name}",
+  "comments_url": "https://api.github.com/repos/koka-lang/koka/issues/263/comments",
+  "events_url": "https://api.github.com/repos/koka-lang/koka/issues/263/events",
+  "html_url": "https://github.com/koka-lang/koka/issues/263",
+  "id": 1224119834,
+  "node_id": "I_kwDOBIdlss5I9pYa",
+  "number": 263,
+  "title": "termination checker ignores types with recursive occurances in negative position",
+  "user": {
+    "login": "lcnr",
+    "id": 29864074,
+    "node_id": "MDQ6VXNlcjI5ODY0MDc0",
+    "avatar_url": "https://avatars.githubusercontent.com/u/29864074?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/lcnr",
+    "html_url": "https://github.com/lcnr",
+    "followers_url": "https://api.github.com/users/lcnr/followers",
+    "following_url": "https://api.github.com/users/lcnr/following{/other_user}",
+    "gists_url": "https://api.github.com/users/lcnr/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/lcnr/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/lcnr/subscriptions",
+    "organizations_url": "https://api.github.com/users/lcnr/orgs",
+    "repos_url": "https://api.github.com/users/lcnr/repos",
+    "events_url": "https://api.github.com/users/lcnr/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/lcnr/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "labels": [
+    {
+      "id": 497304860,
+      "node_id": "MDU6TGFiZWw0OTczMDQ4NjA=",
+      "url": "https://api.github.com/repos/koka-lang/koka/labels/bug",
+      "name": "bug",
+      "color": "ee0701",
+      "default": true,
+      "description": null,
+      "archived_at": null,
+      "archived_by": null
+    },
+    {
+      "id": 6388659192,
+      "node_id": "LA_kwDOBIdlss8AAAABfMsz-A",
+      "url": "https://api.github.com/repos/koka-lang/koka/labels/types",
+      "name": "types",
+      "color": "d4c5f9",
+      "default": false,
+      "description": "",
+      "archived_at": null,
+      "archived_by": null
+    }
+  ],
+  "state": "open",
+  "locked": false,
+  "assignees": [
+
+  ],
+  "milestone": null,
+  "comments": 2,
+  "created_at": "2022-05-03T13:37:18Z",
+  "updated_at": "2025-07-02T03:27:21Z",
+  "closed_at": null,
+  "assignee": null,
+  "author_association": "NONE",
+  "issue_field_values": [
+
+  ],
+  "type": null,
+  "active_lock_reason": null,
+  "sub_issues_summary": {
+    "total": 0,
+    "completed": 0,
+    "percent_completed": 0
+  },
+  "issue_dependencies_summary": {
+    "blocked_by": 0,
+    "total_blocked_by": 0,
+    "blocking": 0,
+    "total_blocking": 0
+  },
+  "body": "```koka\r\nrec type foo\r\n  Foo(recur: foo -> int)\r\n\r\nfun yeet(x: foo) : int\r\n  match x\r\n    Foo(recur) -> recur(x)\r\n\r\nfun yoot() : int\r\n  yeet(Foo(yeet))\r\n\r\nfun main() : console ()\r\n  yoot().show().println()\r\n```\r\nthis compiles successfully. I would expect `yeet` and `yoot` to have the `div` effect.\r\nRunning this results in a segfault.\r\n```\r\nlcnr@lcnr-pc:~/koka-learn$ koka --version\r\nKoka 2.3.8, 10:27:37 Dec 27 2021 (ghc release version)\r\nversion: 2.3.8\r\nbin    : /usr/local/bin\r\nlib    : /usr/local/lib/koka/v2.3.8\r\nshare  : /usr/local/share/koka/v2.3.8\r\noutput : .koka/v2.3.8/gcc-debug\r\ncc     : /usr/bin/gcc\r\n```",
+  "closed_by": null,
+  "reactions": {
+    "url": "https://api.github.com/repos/koka-lang/koka/issues/263/reactions",
+    "total_count": 0,
+    "+1": 0,
+    "-1": 0,
+    "laugh": 0,
+    "hooray": 0,
+    "confused": 0,
+    "heart": 0,
+    "rocket": 0,
+    "eyes": 0
+  },
+  "timeline_url": "https://api.github.com/repos/koka-lang/koka/issues/263/timeline",
+  "performed_via_github_app": null,
+  "state_reason": null,
+  "pinned_comment": null
+}

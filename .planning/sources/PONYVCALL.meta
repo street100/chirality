@@ -1,0 +1,7 @@
+id: PONYVCALL
+url: https://raw.githubusercontent.com/ponylang/ponyc/c51bdcd50e4d2d888ff6f61a82bf4ad8be8fc8fa/src/libponyc/verify/call.c
+origin: raw
+pinned: 2026-11-07
+sha256: d236c7517ec18a3e28c608d2e4ecc434fc1f0bf6bfaae3607d2fcde183b07c0f
+lines: 134
+bytes: 4357

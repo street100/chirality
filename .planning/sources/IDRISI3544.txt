@@ -1,0 +1,82 @@
+{
+  "url": "https://api.github.com/repos/idris-lang/Idris2/issues/3544",
+  "repository_url": "https://api.github.com/repos/idris-lang/Idris2",
+  "labels_url": "https://api.github.com/repos/idris-lang/Idris2/issues/3544/labels{/name}",
+  "comments_url": "https://api.github.com/repos/idris-lang/Idris2/issues/3544/comments",
+  "events_url": "https://api.github.com/repos/idris-lang/Idris2/issues/3544/events",
+  "html_url": "https://github.com/idris-lang/Idris2/issues/3544",
+  "id": 3044994393,
+  "node_id": "I_kwDOD8goDs61fu1Z",
+  "number": 3544,
+  "title": "Transmuting between function parameter quantities can cause runtime crash",
+  "user": {
+    "login": "jmanuel1",
+    "id": 7255867,
+    "node_id": "MDQ6VXNlcjcyNTU4Njc=",
+    "avatar_url": "https://avatars.githubusercontent.com/u/7255867?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/jmanuel1",
+    "html_url": "https://github.com/jmanuel1",
+    "followers_url": "https://api.github.com/users/jmanuel1/followers",
+    "following_url": "https://api.github.com/users/jmanuel1/following{/other_user}",
+    "gists_url": "https://api.github.com/users/jmanuel1/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/jmanuel1/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/jmanuel1/subscriptions",
+    "organizations_url": "https://api.github.com/users/jmanuel1/orgs",
+    "repos_url": "https://api.github.com/users/jmanuel1/repos",
+    "events_url": "https://api.github.com/users/jmanuel1/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/jmanuel1/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "labels": [
+
+  ],
+  "state": "open",
+  "locked": false,
+  "assignees": [
+
+  ],
+  "milestone": null,
+  "comments": 0,
+  "created_at": "2025-05-07T07:33:27Z",
+  "updated_at": "2025-05-08T14:45:30Z",
+  "closed_at": null,
+  "assignee": null,
+  "author_association": "CONTRIBUTOR",
+  "issue_field_values": [
+
+  ],
+  "type": null,
+  "active_lock_reason": null,
+  "sub_issues_summary": {
+    "total": 0,
+    "completed": 0,
+    "percent_completed": 0
+  },
+  "issue_dependencies_summary": {
+    "blocked_by": 0,
+    "total_blocked_by": 0,
+    "blocking": 0,
+    "total_blocking": 0
+  },
+  "body": "\n# Steps to Reproduce\n\n```idris\nmodule Main\n\n%default total\n\ntypecase : {a : Type} -> a -> Maybe (r : ((0 _ : Int) -> Type) ** (0 i : Int) -> r i)\ntypecase {a = (0 _ : Int) -> r} x = Just (r ** x)\ntypecase _ = Nothing\n\nboom : (a : Type ** a)\nboom = case typecase (negate {ty = Int}) of\n    Just (r ** f) =>\n        (_ ** f 42)\n    Nothing => (_ ** ())\n\nmain : IO ()\nmain = ignore $ pure boom\n```\n\n# Expected Behavior\n\n`typecase negate` evaluates to `Nothing` (`negate {ty = Int}` has type `Int -> Int`.)\n\n# Observed Behavior\n\nCompiling this with the scheme backend and running the resulting program results in a runtime crash.\n\n## scheme (chez)\n\n```\nException in -: erased is not a number\n```",
+  "closed_by": null,
+  "reactions": {
+    "url": "https://api.github.com/repos/idris-lang/Idris2/issues/3544/reactions",
+    "total_count": 0,
+    "+1": 0,
+    "-1": 0,
+    "laugh": 0,
+    "hooray": 0,
+    "confused": 0,
+    "heart": 0,
+    "rocket": 0,
+    "eyes": 0
+  },
+  "timeline_url": "https://api.github.com/repos/idris-lang/Idris2/issues/3544/timeline",
+  "performed_via_github_app": null,
+  "state_reason": null,
+  "pinned_comment": null
+}

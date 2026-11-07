@@ -1,0 +1,123 @@
+{
+  "url": "https://api.github.com/repos/FStarLang/FStar/issues/4585",
+  "repository_url": "https://api.github.com/repos/FStarLang/FStar",
+  "labels_url": "https://api.github.com/repos/FStarLang/FStar/issues/4585/labels{/name}",
+  "comments_url": "https://api.github.com/repos/FStarLang/FStar/issues/4585/comments",
+  "events_url": "https://api.github.com/repos/FStarLang/FStar/issues/4585/events",
+  "html_url": "https://github.com/FStarLang/FStar/issues/4585",
+  "id": 5560855229,
+  "node_id": "I_kwDOARjxxM8AAAABS3PqvQ",
+  "number": 4585,
+  "title": "MD5 collisions in refinement and lambda SMT identities allow proving False",
+  "user": {
+    "login": "hei411",
+    "id": 13143460,
+    "node_id": "MDQ6VXNlcjEzMTQzNDYw",
+    "avatar_url": "https://avatars.githubusercontent.com/u/13143460?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/hei411",
+    "html_url": "https://github.com/hei411",
+    "followers_url": "https://api.github.com/users/hei411/followers",
+    "following_url": "https://api.github.com/users/hei411/following{/other_user}",
+    "gists_url": "https://api.github.com/users/hei411/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/hei411/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/hei411/subscriptions",
+    "organizations_url": "https://api.github.com/users/hei411/orgs",
+    "repos_url": "https://api.github.com/users/hei411/repos",
+    "events_url": "https://api.github.com/users/hei411/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/hei411/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "labels": [
+    {
+      "id": 714780598,
+      "node_id": "MDU6TGFiZWw3MTQ3ODA1OTg=",
+      "url": "https://api.github.com/repos/FStarLang/FStar/labels/component/smtencoding",
+      "name": "component/smtencoding",
+      "color": "c5def5",
+      "default": false,
+      "description": null,
+      "archived_at": null,
+      "archived_by": null
+    },
+    {
+      "id": 856029000,
+      "node_id": "MDU6TGFiZWw4NTYwMjkwMDA=",
+      "url": "https://api.github.com/repos/FStarLang/FStar/labels/kind/unsoundness",
+      "name": "kind/unsoundness",
+      "color": "fef2c0",
+      "default": false,
+      "description": "A bug that has the potential to cause unsoundness, be it ill-typing or proofs of False",
+      "archived_at": null,
+      "archived_by": null
+    }
+  ],
+  "state": "closed",
+  "locked": false,
+  "assignees": [
+
+  ],
+  "milestone": null,
+  "comments": 1,
+  "created_at": "2026-09-23T23:36:19Z",
+  "updated_at": "2026-09-25T00:19:08Z",
+  "closed_at": "2026-09-25T00:19:08Z",
+  "assignee": null,
+  "author_association": "COLLABORATOR",
+  "issue_field_values": [
+
+  ],
+  "type": null,
+  "active_lock_reason": null,
+  "sub_issues_summary": {
+    "total": 0,
+    "completed": 0,
+    "percent_completed": 0
+  },
+  "issue_dependencies_summary": {
+    "blocked_by": 0,
+    "total_blocked_by": 0,
+    "blocking": 0,
+    "total_blocking": 0
+  },
+  "body": "Two independently generated MD5 collisions make F* accept `Lemma False`:\n\n- **Refinements:** different singleton types `s:string{s == a}` and\n  `s:string{s == b}` are accepted as equal, despite `a <> b`.\n- **Lambdas:** constant functions `fun (_:unit) -> a` and\n  `fun (_:unit) -> b` are accepted as equal, despite `a <> b`.\n\nBoth examples derive a contradiction from that equality. They use no admits,\nadditional axioms, or lax checking. Checked tactics only construct the string\nliterals from the supplied binary data.\n\n## Reproduction\n\nWith a working F* installation, standard library, and solver, run from the\ndirectory containing `refinement/` and `lambda/`. Both directories are included\nin the encoded ZIP under **Reproduction files** below.\n\n```sh\n(cd refinement && fstar.exe @payload.rsp Md5Refinement.fst)\n(cd refinement && fstar.exe @control.rsp Md5Refinement.fst)\n\n(cd lambda && fstar.exe @payload.rsp Md5Lambda.fst)\n(cd lambda && fstar.exe @control.rsp Md5Lambda.fst)\n```\n\nObserved on `nightly-2026-09-23`:\n\n| Case | Payload result | One-byte-change control |\n| --- | --- | --- |\n| Refinement identity | Exit 0; `Lemma False` accepted | Exit 1; Error 19 at `bad_eq` |\n| Lambda identity | Exit 0; `Lemma False` accepted | Exit 1; Error 19 at `bad_eq` |\n\n**Expected:** both payloads must be rejected. In particular, the false\nequalities asserted by `bad_eq` must not verify.\n\nThe controls use the exact same F* source, changing only one byte in the\nresponse file. Run them in separate compiler processes.\n\n**Keep the `.rsp` files byte-for-byte unchanged:** do not re-save them as UTF-8\nor change line endings. Checking the `.fst` alone is not a reproduction.\n\n## Tested environment and limits\n\nTested September 23, 2026, on Linux x86-64 using the official\n`nightly-2026-09-23` binary, source commit\n`df3e072959af2c5c8b4c3579f69a272be7dc7e9c`, its bundled standard library, and\nthe default bundled Z3 4.13.3. Each case ran in a separate process with a fresh\nworking/cache directory. The affected release range has not been established.\n\nThese are fixed collision payloads: a change in key serialization can stop\nthem reproducing without repairing the underlying collision-handling defect.\n\nRelated: #4562 concerns local-let-rec syntax-hash collisions; these examples\ninstead collide the MD5 digests of distinct SMT keys for refinements and lambdas.\n\n## Reproduction files\n\n<details>\n<summary>Self-contained ZIP (base64)</summary>\n\nSave the following block as `md5-smt-unsoundness.zip.b64`:\n\n```text\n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\n```\n\nDecode, verify, and extract on Linux:\n\n```sh\nbase64 --decode md5-smt-unsoundness.zip.b64 > md5-smt-unsoundness.zip\nprintf '%s  %s\\n' 'b648cdf6f01224afc562ff7a84b9c6353f0a54eb2f3c89367fc34faa4df872e3' md5-smt-unsoundness.zip | sha256sum -c -\nunzip md5-smt-unsoundness.zip -d md5-smt-unsoundness\ncd md5-smt-unsoundness\n```\n\nThen run the four commands above. The ZIP contains only the two sources, their\npayload/control response files, READMEs, and `.gitattributes`.\n\n</details>\n",
+  "closed_by": {
+    "login": "hei411",
+    "id": 13143460,
+    "node_id": "MDQ6VXNlcjEzMTQzNDYw",
+    "avatar_url": "https://avatars.githubusercontent.com/u/13143460?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/hei411",
+    "html_url": "https://github.com/hei411",
+    "followers_url": "https://api.github.com/users/hei411/followers",
+    "following_url": "https://api.github.com/users/hei411/following{/other_user}",
+    "gists_url": "https://api.github.com/users/hei411/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/hei411/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/hei411/subscriptions",
+    "organizations_url": "https://api.github.com/users/hei411/orgs",
+    "repos_url": "https://api.github.com/users/hei411/repos",
+    "events_url": "https://api.github.com/users/hei411/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/hei411/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "reactions": {
+    "url": "https://api.github.com/repos/FStarLang/FStar/issues/4585/reactions",
+    "total_count": 0,
+    "+1": 0,
+    "-1": 0,
+    "laugh": 0,
+    "hooray": 0,
+    "confused": 0,
+    "heart": 0,
+    "rocket": 0,
+    "eyes": 0
+  },
+  "timeline_url": "https://api.github.com/repos/FStarLang/FStar/issues/4585/timeline",
+  "performed_via_github_app": null,
+  "state_reason": "completed",
+  "pinned_comment": null
+}

@@ -1,0 +1,103 @@
+{
+  "url": "https://api.github.com/repos/ucsd-progsys/liquidhaskell/issues/2410",
+  "repository_url": "https://api.github.com/repos/ucsd-progsys/liquidhaskell",
+  "labels_url": "https://api.github.com/repos/ucsd-progsys/liquidhaskell/issues/2410/labels{/name}",
+  "comments_url": "https://api.github.com/repos/ucsd-progsys/liquidhaskell/issues/2410/comments",
+  "events_url": "https://api.github.com/repos/ucsd-progsys/liquidhaskell/issues/2410/events",
+  "html_url": "https://github.com/ucsd-progsys/liquidhaskell/issues/2410",
+  "id": 2611762917,
+  "node_id": "I_kwDOAFo9b86brFbl",
+  "number": 2410,
+  "title": "Inferred types cause unsoundness in the importing module (leaking `False`)?",
+  "user": {
+    "login": "julbinb",
+    "id": 8005679,
+    "node_id": "MDQ6VXNlcjgwMDU2Nzk=",
+    "avatar_url": "https://avatars.githubusercontent.com/u/8005679?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/julbinb",
+    "html_url": "https://github.com/julbinb",
+    "followers_url": "https://api.github.com/users/julbinb/followers",
+    "following_url": "https://api.github.com/users/julbinb/following{/other_user}",
+    "gists_url": "https://api.github.com/users/julbinb/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/julbinb/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/julbinb/subscriptions",
+    "organizations_url": "https://api.github.com/users/julbinb/orgs",
+    "repos_url": "https://api.github.com/users/julbinb/repos",
+    "events_url": "https://api.github.com/users/julbinb/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/julbinb/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "labels": [
+    {
+      "id": 14603036,
+      "node_id": "MDU6TGFiZWwxNDYwMzAzNg==",
+      "url": "https://api.github.com/repos/ucsd-progsys/liquidhaskell/labels/bug",
+      "name": "bug",
+      "color": "fc2929",
+      "default": true,
+      "description": null,
+      "archived_at": null,
+      "archived_by": null
+    },
+    {
+      "id": 342277524,
+      "node_id": "MDU6TGFiZWwzNDIyNzc1MjQ=",
+      "url": "https://api.github.com/repos/ucsd-progsys/liquidhaskell/labels/unsoundness",
+      "name": "unsoundness",
+      "color": "e11d21",
+      "default": false,
+      "description": null,
+      "archived_at": null,
+      "archived_by": null
+    }
+  ],
+  "state": "open",
+  "locked": false,
+  "assignees": [
+
+  ],
+  "milestone": null,
+  "comments": 4,
+  "created_at": "2024-10-24T14:22:46Z",
+  "updated_at": "2024-10-24T17:52:16Z",
+  "closed_at": null,
+  "assignee": null,
+  "author_association": "NONE",
+  "issue_field_values": [
+
+  ],
+  "type": null,
+  "active_lock_reason": null,
+  "sub_issues_summary": {
+    "total": 0,
+    "completed": 0,
+    "percent_completed": 0
+  },
+  "issue_dependencies_summary": {
+    "blocked_by": 0,
+    "total_blocked_by": 0,
+    "blocking": 0,
+    "total_blocking": 0
+  },
+  "body": "[This is for 9.10.1; I haven't checked earlier versions]\r\n\r\nWhen I am trying to use type inference for top-level functions exported from the module, it seems that LH infers `False`/bottom that leaks into the importing module and makes all the checks pass.\r\n\r\nHere is an example:\r\n\r\n**Lib.hs**\r\n```haskell\r\n{-# OPTIONS_GHC -fplugin=LiquidHaskell #-}\r\n\r\nmodule Lib where\r\n\r\n{-@ c5 :: {v:Int | _} @-}\r\nc5 :: Int\r\nc5 = 5\r\n```\r\n\r\n**Main.hs**\r\n```haskell\r\n{-# OPTIONS_GHC -fplugin=LiquidHaskell #-}\r\n\r\nmodule Main where\r\n\r\nimport Lib\r\n\r\n{-@ c7 :: {v:Int | v==7} @-}\r\nc7 :: Int\r\nc7 = 5\r\n\r\nmain :: IO ()\r\nmain = putStrLn \"Hello, Haskell!\"\r\n```\r\n\r\nThe compiler says\r\n```\r\n[1 of 2] Compiling Lib\r\n**** LIQUID: SAFE (0 constraints checked) **************************************\r\n[2 of 2] Compiling Main\r\n**** LIQUID: SAFE (1 constraints checked) **************************************\r\n```\r\n\r\nIf I remove the inference annotation on `c5`, then I get an error for `c7` in `Main` as expected.\r\n\r\nAnother option is to use a function instead of a constant, e.g. in **Lib.hs**, write\r\n```haskell\r\n{-@ ispos :: x:Int -> {v:Bool | _} @-}\r\nispos :: Int -> Bool\r\nispos x = x > 0\r\n```\r\nand then modify `c7` in **Main.hs** like this:\r\n```\r\nc7 = if ispos 0 then 5 else 5\r\n```\r\n\r\nNote that if `ispos` is not called, then I do get an error. That's why I suspect that it is a call `ispos 0` that introduces some kind of `False` into the context, whereas with `c5`, such a `False` is already in the context.\r\n\r\nAnd I'd guess that `False` gets inferred because there are no use sites of `c5` and `ispos` within Lib.hs.\r\n\r\nBut! When I hover over types of `c5` and `ispos` in the produced HTML file, they are just `Int` and `Int -> Bool`. I don't see any `False`... I am puzzled :)\r\n\r\n**UPD** Replacing the hole in `c5` with an explicit `False` causes a compilation error\r\n```\r\n    The inferred type\r\n      VV : {v : GHC.Types.Int | v == (5 : int)}\r\n    .\r\n    is not a subtype of the required type\r\n      VV : {VV##361 : GHC.Types.Int | GHC.Types.False}\r\n```",
+  "closed_by": null,
+  "reactions": {
+    "url": "https://api.github.com/repos/ucsd-progsys/liquidhaskell/issues/2410/reactions",
+    "total_count": 2,
+    "+1": 1,
+    "-1": 0,
+    "laugh": 0,
+    "hooray": 0,
+    "confused": 0,
+    "heart": 0,
+    "rocket": 0,
+    "eyes": 1
+  },
+  "timeline_url": "https://api.github.com/repos/ucsd-progsys/liquidhaskell/issues/2410/timeline",
+  "performed_via_github_app": null,
+  "state_reason": null,
+  "pinned_comment": null
+}

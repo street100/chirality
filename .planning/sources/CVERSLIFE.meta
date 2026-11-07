@@ -1,0 +1,7 @@
+id: CVERSLIFE
+url: https://raw.githubusercontent.com/Speykious/cve-rs/54ba036df90ef0853f8411e52b73fa830be485c2/src/lifetime_expansion.rs
+origin: raw
+pinned: 2026-11-07
+sha256: f32ae792666144ed6680d778e2101565225975240526a446c1b145a4fcba894c
+lines: 65
+bytes: 2205

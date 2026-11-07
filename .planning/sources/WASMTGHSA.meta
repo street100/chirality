@@ -1,0 +1,7 @@
+id: WASMTGHSA
+url: https://api.github.com/advisories/GHSA-ff4p-7xrq-q5r8
+origin: raw
+pinned: 2026-11-07
+sha256: 5c4b0c1c3aaad83052001a934100efba749e17afe2d10a282e3146b7100bd016
+lines: 160
+bytes: 10676

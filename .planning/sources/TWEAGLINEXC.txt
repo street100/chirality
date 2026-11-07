@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>On linear types and  exceptions</title>
+    <meta name="description" content="A primer on the interaction between linear types and exceptions in Haskell.">
+    
+    <link rel="icon" href="/favicon-32x32.png?v=24f8ea31818259c4506bd1dd71f09cf3" type="image/png">
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="anonymous">
+    <meta name="theme-color" content="#fc7851">
+    <link rel="apple-touch-icon" sizes="48x48" href="/icons/icon-48x48.png?v=24f8ea31818259c4506bd1dd71f09cf3">
+    <link rel="apple-touch-icon" sizes="72x72" href="/icons/icon-72x72.png?v=24f8ea31818259c4506bd1dd71f09cf3">
+    <link rel="apple-touch-icon" sizes="96x96" href="/icons/icon-96x96.png?v=24f8ea31818259c4506bd1dd71f09cf3">
+    <link rel="apple-touch-icon" sizes="144x144" href="/icons/icon-144x144.png?v=24f8ea31818259c4506bd1dd71f09cf3">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192x192.png?v=24f8ea31818259c4506bd1dd71f09cf3">
+    <link rel="apple-touch-icon" sizes="256x256" href="/icons/icon-256x256.png?v=24f8ea31818259c4506bd1dd71f09cf3">
+    <link rel="apple-touch-icon" sizes="384x384" href="/icons/icon-384x384.png?v=24f8ea31818259c4506bd1dd71f09cf3">
+    <link rel="apple-touch-icon" sizes="512x512" href="/icons/icon-512x512.png?v=24f8ea31818259c4506bd1dd71f09cf3">
+    <link rel="alternate" type="application/rss+xml" title="Tweag - Engineering blog" href="https://tweag.io/rss.xml">
+    <link rel="preload" href="/assets/fonts/Stratos-Regular.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/fonts/Stratos-Bold.woff2" as="font" type="font/woff2" crossorigin>
+    
+    <link rel="stylesheet" href="/assets/vendor/katex/katex.min.css">
+    
+    <link rel="stylesheet" href="/assets/css/site.css">
+
+    <!-- Begin Jekyll SEO tag v2.9.0 -->
+<title>On linear types and exceptions | Tweag</title>
+<meta name="generator" content="Jekyll v4.4.1" />
+<meta property="og:title" content="On linear types and exceptions" />
+<meta name="author" content="Arnaud Spiwack" />
+<meta property="og:locale" content="en_US" />
+<meta name="description" content="A primer on the interaction between linear types and exceptions in Haskell." />
+<meta name="twitter:description" property="og:description" content="A primer on the interaction between linear types and exceptions in Haskell." />
+<link rel="canonical" href="https://tweag.io/blog/2020-02-19-linear-type-exception/" />
+<meta property="og:url" content="https://tweag.io/blog/2020-02-19-linear-type-exception/" />
+<meta property="og:site_name" content="Tweag" />
+<meta property="og:image" content="https://tweag.io/assets/images/tweag-social.png" />
+<meta property="og:image:alt" content="Tweag by Modus Create" />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://tweag.io/assets/images/tweag-social.png" />
+<meta name="twitter:image:alt" content="Tweag by Modus Create" />
+<meta name="twitter:title" content="On linear types and exceptions" />
+<meta name="twitter:site" content="@tweagio" />
+<meta name="twitter:creator" content="@Arnaud Spiwack" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","author":{"@type":"Person","name":"Arnaud Spiwack"},"description":"A primer on the interaction between linear types and exceptions in Haskell.","headline":"On linear types and exceptions","image":{"alt":"Tweag by Modus Create","url":"https://tweag.io/assets/images/tweag-social.png","@type":"imageObject"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://tweag.io/assets/images/logos/tweag-logo.png"},"name":"Arnaud Spiwack"},"url":"https://tweag.io/blog/2020-02-19-linear-type-exception/"}</script>
+<!-- End Jekyll SEO tag -->
+
+    <meta name="fediverse:creator" content="@tweag@social.tweag.io">
+
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Tweag home">
+        <img class="media-contain" src="/assets/images/logos/tweag-logo.svg" alt="Tweag"> </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/about/">About</a>
+        <a href="/ecosystems/">Ecosystems</a>
+        <a href="/research/">Research</a>
+        <a href="/blog/">Blog</a>
+        <a href="/careers/">Careers</a>
+      </nav>
+      <button class="dropdown-toggle" type="button" aria-label="Toggle navigation" aria-controls="site-mobile-menu" aria-expanded="false">
+        <svg viewBox="0 0 100 100" stroke="currentcolor" stroke-width=".3em" aria-hidden="true">
+          <path class="topbottombar" d="M 10,29 90,29" />
+          <path class="middlebar middlebar1" d="M 10,50 90,50" />
+          <path class="middlebar middlebar2" d="M 10,50 90,50" />
+          <path class="topbottombar" d="M 10,71 90,71" />
+        </svg>
+      </button>
+      <div class="site-mobile-menu" id="site-mobile-menu" aria-hidden="true">
+        <nav class="site-mobile-menu__items" aria-label="Mobile navigation">
+          <a href="/about/">About</a>
+          <a href="/ecosystems/">Ecosystems</a>
+          <a href="/careers/">Careers</a>
+          <a href="/research/">Research</a>
+          <a href="/blog/">Blog</a>
+        </nav>
+        <div class="site-mobile-menu__fade" aria-hidden="true"></div>
+      </div>
+    </header>
+
+    <main>
+      <article class="section blog-post">
+  <header class="blog-post__header">
+    <h1>On linear types and  exceptions</h1>
+    <div class="blog-post__meta">
+      
+        <span>19 February 2020</span>
+      
+      
+        <span>Arnaud Spiwack</span>
+      
+    </div>
+    
+      <p class="blog-post__description">A primer on the interaction between linear types and exceptions in Haskell.</p>
+    
+    
+      <ul class="blog-post__tags" aria-label="Tags">
+        
+          <li><a class="pill" href="/tag/haskell/">haskell</a></li>
+        
+          <li><a class="pill" href="/tag/linear-types/">linear-types</a></li>
+        
+      </ul>
+    
+    
+  </header>
+  <div class="blog-post__content">
+    <p>Haskell has exceptions. Therefore, any design for linear types in
+Haskell will have to deal with exceptions. It might seem
+impossible to square with this requirement:
+how can linear types, which require that values be used
+exactly once, accommodate exceptions, which
+interrupt my computation?</p>
+
+<p>The mantra to remember, to dispel this feeling, is that “a function
+<code class="language-plaintext highlighter-rouge">f</code> is linear when: <em>if</em> its result is consumed exactly once, <em>then</em> its
+argument is consumed exactly once”. If the result is consumed multiple
+times, then the argument is consumed multiple times, if the result is
+consumed only partially (<em>e.g.</em> because an exception was thrown), then
+the argument may be consumed only partially (including not at all).</p>
+
+<p>This may, at first, read as a carefully worded misdirection. But I
+assure you that it isn’t. This conditional statement was already a
+property of <a href="https://en.wikipedia.org/wiki/Linear_logic">linear logic</a> when it was introduced
+in 1987. And it is indeed one of the key intuitions for how <a href="https://arxiv.org/abs/1710.09756">Linear
+Haskell</a> interacts with exceptions.</p>
+
+<h2 id="back-to-basics-with-monads">Back to basics with monads</h2>
+
+<p>The design of Linear Haskell was deliberately chosen to closely follow linear
+logic. This is due to an observation called the
+<a href="https://en.wikipedia.org/wiki/Curry%E2%80%93Howard_correspondence">Curry-Howard correspondence</a>, by which types in
+some programming languages can be read like propositions in logic.
+This observation
+has served programming language design well, and is in fact one of the
+original design principles of Haskell (by the way, did you know what
+<a href="https://en.wikipedia.org/wiki/Haskell_Curry">Curry’s</a> first name was?). Haskell corresponds to
+intuitionistic logic, while Linear Haskell corresponds to
+linear logic.</p>
+
+<p>If we were to design exceptions for a linearly typed language from
+first principles, we would start from linear logic and add exceptions on
+top. The methodology to do so was given to us by <a href="https://en.wikipedia.org/wiki/Eugenio_Moggi">Eugenio
+Moggi</a>: apply a monad. Indeed neither intuitionistic logic
+nor linear logic have a native notion of exceptions. In fact, when
+viewed as programming languages using the Curry-Howard correspondence,
+they only have terminating computations. But
+Moggi showed how to use monads to model effectful computations.</p>
+
+<p>This has since become routine in Haskell programming, and you probably
+guessed where this is going: the simplest model of exception, for
+intuitionistic logic, is the <code class="language-plaintext highlighter-rouge">Maybe</code> monad.</p>
+
+<p>However, in linear logic, there are several refinements of the <code class="language-plaintext highlighter-rouge">Maybe</code>
+type. Which one models exceptions? Interestingly enough, not the one
+called <code class="language-plaintext highlighter-rouge">Maybe</code> in Linear Haskell (<code class="language-plaintext highlighter-rouge">_⊕1</code> in linear logic). In fact, if
+you read my <a href="https://www.tweag.io/posts/2020-01-16-data-vs-control.html">previous blog post</a>, you will
+know already that it isn’t the right kind of monad to apply here. Instead we
+need to use the <code class="language-plaintext highlighter-rouge">_⊕⊤</code> monad from linear logic, where <code class="language-plaintext highlighter-rouge">⊤</code> can be
+defined in Linear Haskell as</p>
+
+<div class="language-haskell highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="kr">newtype</span> <span class="kt">Top</span> <span class="o">=</span> <span class="kt">Top</span> <span class="p">(</span><span class="n">forall</span> <span class="n">b</span><span class="o">.</span> <span class="kt">Void</span> <span class="o">#-&gt;</span> <span class="n">b</span><span class="p">)</span>
+</code></pre></div></div>
+
+<p>The difference between <code class="language-plaintext highlighter-rouge">Top</code> and <code class="language-plaintext highlighter-rouge">()</code> (aka <code class="language-plaintext highlighter-rouge">1</code> in the linear logic
+literature) is that there is a <em>linear</em> function <code class="language-plaintext highlighter-rouge">a #-&gt; Top</code> for every
+type <code class="language-plaintext highlighter-rouge">a</code>:</p>
+
+<div class="language-haskell highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">swallow</span> <span class="o">::</span> <span class="n">a</span> <span class="o">#-&gt;</span> <span class="kt">Top</span>
+<span class="n">swallow</span> <span class="n">x</span> <span class="o">=</span> <span class="kt">Top</span> <span class="o">$</span> <span class="nf">\</span><span class="n">v</span> <span class="o">-&gt;</span> <span class="kr">case</span> <span class="n">v</span> <span class="kr">of</span> <span class="p">{}</span>
+</code></pre></div></div>
+
+<p>But, <code class="language-plaintext highlighter-rouge">swallow</code> doesn’t use its argument! How can it be a linear
+function? Remember the mantra: “a function <code class="language-plaintext highlighter-rouge">f</code> is linear when <em>if</em> its
+result is consumed exactly one, <em>then</em> its argument is consumed
+exactly once”. The trick is that there is no way, in linear logic, to
+consume a value of type <code class="language-plaintext highlighter-rouge">⊤</code> exactly once. Indeed neither in
+Linear Haskell is there a way to consume a value of type <code class="language-plaintext highlighter-rouge">Top</code> exactly once
+(since there is no way to apply the wrapped function exactly once).
+So, vacuously, <code class="language-plaintext highlighter-rouge">swallow</code> will consume its argument exactly once when
+its result is consumed exactly once.</p>
+
+<p>We can use the type <code class="language-plaintext highlighter-rouge">Either Top a</code> to model in Haskell potentially
+failing computations that return a value of type <code class="language-plaintext highlighter-rouge">a</code>.
+Using <code class="language-plaintext highlighter-rouge">swallow</code>, we can write a computation that errors out,
+ignoring all the linearity requirements which we would otherwise need to honour.
+Since we can’t consume values of type <code class="language-plaintext highlighter-rouge">Top</code> exactly once,
+we can’t <code class="language-plaintext highlighter-rouge">catch</code> exceptions in a linear
+computation. We will need an unrestricted computation instead:</p>
+
+<div class="language-haskell highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">catch</span> <span class="o">::</span> <span class="kt">Either</span> <span class="kt">Top</span> <span class="n">a</span> <span class="o">-&gt;</span> <span class="n">a</span> <span class="o">-&gt;</span> <span class="n">a</span>
+<span class="n">catch</span> <span class="p">(</span><span class="kt">Left</span> <span class="kr">_</span><span class="p">)</span> <span class="n">handler</span> <span class="o">=</span> <span class="n">handler</span>
+<span class="n">catch</span> <span class="p">(</span><span class="kt">Right</span> <span class="n">x</span><span class="p">)</span> <span class="kr">_</span> <span class="o">=</span> <span class="n">x</span>
+</code></pre></div></div>
+
+<p>So the Curry-Howard correspondence, the bridge between logic and programming,
+compels us to have a <code class="language-plaintext highlighter-rouge">catch</code>
+without linear arguments. Intuitively, this prevents linear variables
+from escaping outside of the <code class="language-plaintext highlighter-rouge">catch</code>.</p>
+
+<h2 id="resource-management">Resource management</h2>
+
+<p>Now that we know how to model exceptions in linear functions,
+let us turn to
+how exceptions interact with applications of linear types. More
+specifically, how do exceptions interact with resource management?</p>
+
+<p>Resource management is one of the original motivations for Linear
+Haskell. In a recent <a href="https://www.tweag.io/posts/2020-02-06-safe-inline-java.html">blog post</a>, we described,
+for instance, how we use linear types to manage references across two
+different garbage collectors to avoid memory leaks in
+<a href="https://github.com/tweag/inline-java">inline-java</a> applications.</p>
+
+<p>The point of linear types for resource management is that types
+force us to call the <code class="language-plaintext highlighter-rouge">release</code> function on our resources to free them,
+allowing for
+precise, yet safe, management of the resource. We just can’t forget to
+call <code class="language-plaintext highlighter-rouge">release</code>.
+But it may seem that
+exceptions throw a wrench in this plan: since we can interrupt the
+computation at any time, we can entirely bypass the call to <code class="language-plaintext highlighter-rouge">release</code>.</p>
+
+<p>However, Linear Haskell doesn’t have any notion of resource or
+resource management. Linear Haskell is only a type system, and doesn’t
+extend the compiler with new concepts. Quite the contrary: the
+philosophy of Linear Haskell is to empower the programmer to add new
+abstractions <em>in user space</em> (i.e. without requiring additional
+compiler support).</p>
+
+<p>So the question isn’t, does Linear Haskell correctly manage resources,
+but instead: is it possible to write a resource management
+abstraction in Linear Haskell? And to this, the answer is an emphatic
+<em>yes</em>.</p>
+
+<p>I can make such an unabashed claim because, quite simply, <a href="https://github.com/tweag/linear-base/blob/0b6a6c59491c854581027df160b1703af673deef/src/System/IO/Resource.hs">I wrote
+one</a>. The high-level view is:</p>
+
+<ul>
+  <li>there is <em>the resource monad</em> <code class="language-plaintext highlighter-rouge">RIO</code> in which resources are managed,</li>
+  <li>each resource type has acquire and release functions,</li>
+  <li>resources are linear values,</li>
+  <li>the function <code class="language-plaintext highlighter-rouge">run :: RIO (Unrestricted a) -&gt; IO a</code> (notice the
+unrestricted arrow), is responsible for
+itself releasing all remaining resources if an exception occurs.</li>
+</ul>
+
+<p>This way, resource management is entirely under the programmer’s control:
+resources are released when the appropriate function is called. The
+programmer can’t forget to release a resource, or use it after
+releasing, since it is prevented by the type system. If an exception
+occurs, then all the resources are cleaned immediately.</p>
+
+<p>To reiterate, saying that linear types are exception-safe, or on the
+contrary exception-oblivious, doesn’t make sense. Whether system
+resources are always released in a timely manner even in the face of
+exceptions is a property of the abstraction you create using linear
+types to enable programmers to have full but safe control over
+resources. The resource monad is one such abstraction, just like the
+<code class="language-plaintext highlighter-rouge">Either Top</code> monad is an abstraction, with different properties, for
+modeling potentially failing computations. The same is true of
+virtually any other type system feature like higher-ranked types,
+GADTs, dependent types: they are tools to build abstractions with
+desirable properties.</p>
+
+<h2 id="thoughts-about-affine-types">Thoughts about affine types</h2>
+
+<p>It is tempting to say that since computations can be interrupted by
+exceptions, this system is an affine type system. This is
+misleading. An affine function is such that if its result is used
+<em>exactly once</em> then its argument is used <em>at most once</em>.</p>
+
+<p>It’s a very different system. For instance, for resource management,
+there is no guarantee that a resource is released before the entire
+computation has ended. We could be waiting a long time. It’s harder to
+create an abstraction that provides the same properties as above.</p>
+
+<p>There is indeed some connection between affine types and
+exceptions. Most notably, <code class="language-plaintext highlighter-rouge">catch</code> can be affine in an affine type
+system.</p>
+
+<p>But wrapping linear logic in the <code class="language-plaintext highlighter-rouge">Either Top</code> monad doesn’t make it
+affine. In fact, affinity is not a monadic effect: it’s a <em>comonadic
+coeffect</em>. But this is a story for another time. If you grab me
+over tea, you can easily get me to talk about it.</p>
+
+<h2 id="conclusion">Conclusion</h2>
+
+<p>I hope to have convinced you that the interaction of linearity and
+exceptions in Linear Haskell, as it is currently designed, is not only
+reasonable: it is natural and necessary.</p>
+
+<p>It doesn’t mean that exceptions are free: when writing a new linear
+abstraction using unsafe functions (such as the FFI), it is your
+responsibility to ensure that the functions you write are indeed linear—just as
+when using <code class="language-plaintext highlighter-rouge">unsafePerformIO</code>, you need to make sure that the
+computation really is pure. And when doing so, you need to be mindful
+of exceptions, which can complicate the implementation. But Haskell has
+exceptions, and this complication is unavoidable.</p>
+
+
+  </div>
+</article>
+
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <div class="site-footer__brands">
+          <a class="site-footer__brand site-footer__brand--tweag" href="/" aria-label="Tweag home">
+            <img class="media-contain" src="/assets/images/logos/tweag-logo.svg" alt="Tweag">
+          </a>
+          <a class="site-footer__brand site-footer__brand--modus" href="https://moduscreate.com/" aria-label="Modus Create">
+            <img class="media-contain" src="/assets/images/logos/modus-logo.png" alt="Modus">
+          </a>
+        </div>
+        <nav class="site-footer__socials" aria-label="Connect with us">
+          <h2>Connect with us</h2>
+          <div class="site-footer__social-list">
+            <a href="https://github.com/tweag" aria-label="GitHub">
+              <svg viewBox="0 0 98 96" aria-hidden="true">
+                <path d="M48.854 0C21.839 0 0 22 0 49.217c0 21.756 13.993 40.172 33.405 46.69 2.427.49 3.316-1.059 3.316-2.362 0-1.141-.08-5.052-.08-9.127-13.59 2.934-16.42-5.867-16.42-5.867-2.184-5.704-5.42-7.17-5.42-7.17-4.448-3.015.324-3.015.324-3.015 4.934.326 7.523 5.052 7.523 5.052 4.367 7.496 11.404 5.378 14.235 4.074.404-3.178 1.699-5.378 3.074-6.6-10.839-1.141-22.243-5.378-22.243-24.283 0-5.378 1.94-9.778 5.014-13.2-.485-1.222-2.184-6.275.486-13.038 0 0 4.125-1.304 13.426 5.052a46.97 46.97 0 0 1 12.214-1.63c4.125 0 8.33.571 12.213 1.63 9.302-6.356 13.427-5.052 13.427-5.052 2.67 6.763.97 11.816.485 13.038 3.155 3.422 5.015 7.822 5.015 13.2 0 18.905-11.404 23.06-22.324 24.283 1.78 1.548 3.316 4.481 3.316 9.126 0 6.6-.08 11.897-.08 13.526 0 1.304.89 2.853 3.316 2.364 19.412-6.52 33.405-24.935 33.405-46.691C97.707 22 75.788 0 48.854 0Z"/>
+              </svg>
+            </a>
+            <a href="https://www.youtube.com/c/tweag" aria-label="YouTube">
+              <svg viewBox="0 0 159 110" aria-hidden="true">
+                <path d="M75.451.432C52.324.505 29.312 1.482 18.199 3.801 11.469 5.621 6.2 10.87 4.4 17.6.32 35.5.01 74.2 4.5 92.5c1.82 6.73 7.071 12.001 13.801 13.801 17.9 4.12 103 4.7 122 0 6.73-1.82 11.999-7.071 13.799-13.801 4.35-19.5 4.66-55.8-.1-75-1.82-6.73-7.071-12.001-13.801-13.801C135.114 1.736 105.187.338 75.451.432ZM64.199 31.6 105 55 64.199 78.4V31.6Z"/>
+              </svg>
+            </a>
+            <a href="https://www.linkedin.com/company/tweag-i-o/" aria-label="LinkedIn">
+              <svg viewBox="0 0 76 76" aria-hidden="true">
+                <path d="M70.4 0H5.6C2.5 0 0 2.5 0 5.6v64.8C0 73.5 2.5 76 5.6 76h64.8c3.1 0 5.6-2.5 5.6-5.6V5.6C76 2.5 73.5 0 70.4 0ZM22.6 63.8H11.3V28.5h11.3v35.3ZM16.9 23.7c-3.6 0-6.5-2.9-6.5-6.4 0-3.6 2.9-6.4 6.5-6.4s6.5 2.8 6.5 6.4c0 3.5-2.9 6.4-6.5 6.4Zm46.9 40.1H52.5V46.6c0-4.1-.1-9.4-5.7-9.4-5.7 0-6.6 4.5-6.6 9.1v17.5H28.9V28.5h10.8v4.8h.2c1.5-2.9 5.2-5.9 10.7-5.9 11.4 0 13.5 7.5 13.5 17.3v19.1h-.3Z"/>
+              </svg>
+            </a>
+            <a href="https://social.tweag.io/@tweag" aria-label="Mastodon">
+              <svg viewBox="0 0 74 79" aria-hidden="true">
+                <path d="M73.7 18C72.6 9.6 65.2 3 56.4 1.8 54.9 1.6 49.4.8 36.4.8h-.1c-13 0-15.8.8-17.3 1C10.6 3 2.8 8.9.9 17.4 0 21.5-.1 26.1.1 30.3c.2 6.1.3 12.1.8 18.2.4 4 .9 8 2 11.9 1.8 7.2 9.1 13.2 16.2 15.7 7.6 2.6 15.8 3 23.6 1.2.9-.2 1.7-.4 2.6-.7 1.9-.6 4.1-1.3 5.8-2.5v-5.9c0-.2-.1-.3-.2-.2-5 1.2-10.2 1.8-15.4 1.8-8.9 0-11.3-4.2-12-5.9-.6-1.5-.9-3.1-1-4.7 0-.1.1-.2.2-.1 4.9 1.2 10 1.8 15.1 1.8 1.2 0 2.4 0 3.7-.1 5.1-.1 10.5-.4 15.5-1.4.1 0 .2 0 .4-.1 7.9-1.5 15.5-6.2 16.3-18.1.1-.5.1-5 .1-5.5 0-1.7.5-11.8-.1-18ZM61.5 47.7h-8.3V27.6c0-4.2-1.8-6.4-5.4-6.4-4 0-6.1 2.6-6.1 7.7v10.9h-8.3V28.8c0-5-2.1-7.7-6.1-7.7-3.6 0-5.4 2.2-5.4 6.4v20.1h-8.3V27c0-4.2 1.1-7.6 3.3-10.1 2.3-2.5 5.2-3.8 8.9-3.8 4.3 0 7.5 1.6 9.6 4.8l2.1 3.4 2.1-3.4c2.1-3.2 5.3-4.8 9.6-4.8 3.7 0 6.7 1.3 8.9 3.8 2.2 2.5 3.3 5.9 3.3 10.1v20.7Z"/>
+              </svg>
+            </a>
+            <a href="https://twitter.com/tweagio" aria-label="Twitter">
+              <svg viewBox="0 0 1200 1227" aria-hidden="true">
+                <path d="M714.163 519.284 1160.89 0h-105.86L667.137 450.887 357.328 0H0l468.492 681.821L0 1226.37h105.866l409.625-476.152 327.181 476.152H1200L714.137 519.284h.026ZM569.165 687.828l-47.468-67.894L144.011 79.694h162.604l304.797 435.991 47.468 67.894 396.2 566.721H892.476L569.165 687.854v-.026Z"/>
+              </svg>
+            </a>
+            <a href="https://bsky.app/profile/tweag.io" aria-label="Bluesky">
+              <svg viewBox="0 0 600 530" aria-hidden="true">
+                <path d="M135.72 44.03c66.496 49.921 138.02 151.14 164.28 205.46 26.262-54.316 97.782-155.54 164.28-205.46 47.98-36.021 125.72-63.892 125.72 24.795 0 17.712-10.155 148.79-16.111 170.07-20.703 73.984-96.144 92.854-163.25 81.433 117.3 19.964 147.14 86.092 82.697 152.22-122.39 125.59-175.91-31.511-189.63-71.766-2.514-7.38-3.69-10.832-3.708-7.896-.017-2.936-1.194.517-3.708 7.896-13.714 40.255-67.233 197.36-189.63 71.766-64.444-66.128-34.605-132.26 82.697-152.22-67.108 11.421-142.55-7.449-163.25-81.433C20.155 217.615 10 86.537 10 68.825c0-88.687 77.742-60.816 125.72-24.795Z"/>
+              </svg>
+            </a>
+          </div>
+        </nav>
+      </div>
+    </footer>
+    <script>
+      const dropdownToggle = document.querySelector(".dropdown-toggle");
+      const mobileMenu = document.querySelector(".site-mobile-menu");
+
+      dropdownToggle?.addEventListener("click", () => {
+        if (!mobileMenu) return;
+
+        const opened = !dropdownToggle.classList.contains("is-open");
+        dropdownToggle.classList.toggle("is-open", opened);
+        mobileMenu.classList.toggle("is-open", opened);
+        dropdownToggle.setAttribute("aria-expanded", String(opened));
+        mobileMenu.setAttribute("aria-hidden", String(!opened));
+      });
+    </script>
+    
+    <script defer src="/assets/vendor/katex/katex.min.js"></script>
+    <script defer src="/assets/vendor/katex/contrib/auto-render.min.js"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const blogContent = document.querySelector(".blog-post__content");
+        if (!blogContent || typeof renderMathInElement !== "function") return;
+
+        renderMathInElement(blogContent, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "\\[", right: "\\]", display: true },
+            { left: "$", right: "$", display: false },
+            { left: "\\(", right: "\\)", display: false }
+          ],
+          ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"],
+          ignoredClasses: ["math-ignore"],
+          throwOnError: false
+        });
+      });
+    </script>
+    
+  </body>
+</html>
