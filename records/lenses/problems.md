@@ -2141,3 +2141,59 @@
 - checked:  2026-11-07
 - owner:    none until reproduced; a reproduction is queued (MO57), and the owner follows from where it lands
 - from:     none
+
+### PRB-154 the bounded runner sends SIGTERM to a pid read from its state cell with no check that the pid is positive
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    element
+- about:    `nb-rb-fire` in `lib/lowering/tal/sys.chiral` (`E241`, `E257`), the one `nb-sys-kill` call site
+- claim:    A runner that signals its child can signal nothing else.
+- measured: **2026-11-07**, read: `nb-rb-fire` loads the pid from offset 32 of the state cell and calls `kill(pid, 15)` directly (`git show HEAD:lib/lowering/tal/sys.chiral`, line 1375). Nothing guards `pid > 0`. A pid of 0 signals the caller's whole process group and -1 every process the caller may signal, which as root in the sandbox is every process, Claude Code included. No run has been shown to reach it with 0 or -1. Two sandbox deaths the same day killed the session with SIGKILL, and this site and the OOM killer are the two candidates; `tools/test/contain.sh` (`1c901ab2`) now confines either to the run's own pid namespace.
+- evidence: `lib/lowering/tal/sys.chiral` `nb-rb-fire-t` (HEAD line 1375; working tree :1468, under another session's uncommitted edit); `tools/test/contain.sh`
+- checked:  2026-11-07
+- owner:    the bounded runner's next step, `E257`'s line
+- from:     none
+
+### PRB-155 scriba grows about 1 MB per keypress on a 135 KB file and frees none of it
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    element
+- about:    `prog/scriba/` with the chirality renderer of 2026-11-07, over the arena that never frees (`records/author-calls.md:749`)
+- claim:    An editor session's memory is bounded by what it holds, not by how many keys were pressed.
+- measured: **2026-11-07**, a pty probe under a 1 GB cgroup cap: `:e prog/scriba/command-loop.chiral`, then 100 `j` and 100 `l`, VmRSS sampled every 25 keys: 2 MB after the open, 27, 52, 78, 100, 125, 150, 175, 200 MB. Linear at about 1 MB a key; a few thousand keys fill the 8 GB sandbox. Every key re-renders the visible puffer and every allocation stays. HEAD's scriba, before the renderer, was not measured.
+- evidence: the probe's frames are not kept; the method is the pty scaffolding of `tools/scriba-edit-smoke/scriba-edit-smoke.py` with VmRSS read from `/proc/<pid>/status`
+- checked:  2026-11-07
+- owner:    the memory-discipline arc, whose M2 waits on `records/author-calls.md:749`; scriba needs no change of its own if a frame's allocations can be released
+- from:     none
+
+### PRB-156 a tail call with more than six arguments is demoted to a plain call, so a long self-recursive walk grows the stack and faults
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    element
+- about:    `tail-call-of` in `lib/lowering/mach/emit-core.chiral:427-434`
+- claim:    A loop written as a tail call runs in constant stack whatever its arity.
+- measured: **2026-11-07**, by the scriba rendering work: a seven-argument lexer walk over the 135 KB `prog/scriba/command-loop.chiral` died with SIGSEGV on `G`; cut to six arguments it runs. The comment names the demotion as deliberate, since a stack-spilled argument would land in the torn-down frame, and leaves a per-target budget as residue. Nothing warns the author: the program checks and compiles, then faults on large input only.
+- evidence: `lib/lowering/mach/emit-core.chiral:427-434`; `prog/scriba/chiral-mode.chiral`, whose walks are held to six arguments for this reason
+- checked:  2026-11-07
+- owner:    none; the lowering is the place, either a spill-safe tail call or a refusal at the demotion
+- from:     none
+
+### PRB-157 the faces a mode registers are never read; every faced leaf is looked up in `default-faces`
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    element
+- about:    `lib/protocol/render.chiral:849`, the `r-face` arm
+- claim:    A mode's own face table colours that mode's text.
+- measured: **2026-11-07**, read by the scriba rendering work: `r-face` calls `(lookup-face default-faces face-name)`, so the faces carried by a `mode` value do nothing. The chirality mode's faces were put in `default-faces` (`:174-225`) to be seen at all.
+- evidence: `lib/protocol/render.chiral:849`, `:224`; `prog/scriba/command-loop.chiral` `render-puffer`, which matches `(mode r faces)` and drops `faces`
+- checked:  2026-11-07
+- owner:    none; scriba's render path
+- from:     none
