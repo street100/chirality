@@ -19,7 +19,7 @@ updated: 2026-11-07
 - **The row:** every name the tree declares as a crossing is refused at load when a
   program declares it with a spine that never crosses, whether or not a wrapper lowers
   it yet. `(extern time-mono (-> I64 I64))` is refused with E204's judgment under
-  Phase 37, beside L1 to L4, and the set of names honesty reads covers every extern a
+  Phase 62, beside `E262`'s H rows (⚑ *read "Phase 37, beside L1 to L4" until 2026-11-07; §5 row 10*), and the set of names honesty reads covers every extern a
   `lib/ports/*.port` file declares, checked so that a port extern added later without
   a row reddens a gate.
 - **Boundary:** a declaration's full type against the tree's is `E262`'s
@@ -208,7 +208,7 @@ documents leave, and `E262`'s SPEC names its leaf as the candidate carrier
 | 7 | The refusal text | RESOLVED: one arm, worded "extern declared pure names a crossing (use => not ->): " | one judgment, evidence its subject alone, so one `Judg` arm (`diag.chiral:12-18`); "routes to" is false for an unwired name. `WANT_L` moves with it (`extern-honesty.sh:31`), and so do `E262`'s Phase 62 H rows, which read `E204`'s text (`E262-one-table-every-compiler-known-SPEC.md:280-282`) |
 | 8 | Where the crossing bit is read | RESOLVED: the row's family, no elaboration | §3 item 2; `E262-one-table-every-compiler-known-SPEC.md:67` |
 | 9 | `E261`'s non-goal naming this row for `crossing-wraps` rows | RESOLVED: N71 writes no `crossing-wraps` row | a `crossing-wraps` row names a wrapper, and under `E262` it is a `kf-cross` row's projection; wiring is GAP-36's. `E261`'s SPEC now reads the same: judging the thirteen is N71's, which writes no `crossing-wraps` row, and their wiring GAP-36's (`E261-port-gate-SPEC.md:39-41`, `:360-362`). N71 makes `sig-prim-crosses` (`kernel.chiral:405-406`) true for every loaded declaration of the twelve, the key `E261` reads (`E261-port-gate-SPEC.md:68`) |
-| 10 | Phase | RESOLVED: L rows in Phase 37, totality rows in `E262`'s Phase 62 judge | the row names Phase 37; Phase 62 already reads totality off the leaf's text (`docs/elements/ledger.md:515`) |
+| 10 | Phase | RESOLVED: every new honesty row, totality row and mutant in `E262`'s native Phase 62 judge; Phase 37 changes at `WANT_L` and M1's needle alone, M1's red set staying L1 to L4 | `records/author-calls.md:546`: no new gate is written in shell, and Phase 37 judges in shell (`extern-honesty.sh:66-75`, `:197-212`); Phase 62 already reads totality off the leaf's text (`docs/elements/ledger.md:515`) and holds L1 to L4's twins as H rows; `E269`'s SPEC kept its rows out of its shell phase on the same ruling (`E269-default-arm-SPEC.md:59`, `:80-81`). ⚑ *This row read "L rows in Phase 37, totality rows in `E262`'s Phase 62 judge", on the roster row's naming Phase 37, until 2026-11-07, when `E274`'s audited SPEC (§2, `:74`) placed them under `:546`.* |
 
 No question goes to the author.
 
@@ -223,18 +223,18 @@ No question goes to the author.
 - **Catalog row:**
   `| E<NN> | **Extern honesty keyed on the crossing rows**: a declaration with no crossing seat is refused when its name is a row of E262's leaf at kf-cross or at kf-unwired, a port crossing the tree declares and no wrapper lowers yet, decided from the family with no elaboration; the twelve unwired port crossings are rows at their ports' texts, and the twelve types those texts name beyond E262's pins are pins at theirs; E262's judge refuses a lib/ports extern with no row, a kf-unwired row that is a lowering key, and a crossing row whose text is pure; one Judg arm, worded "names a crossing" | law | Rust check_intrinsic_type's safety list and its typed intrinsics with no codegen arm (FD-151) | shape | requirement 1 of the enforcement arc; PRB-136; the bug class IO from something that reads as pure; E204, E262, E261 | SH |`
 - **Ledger row:**
-  `| E<NN> | extern-honesty | design | **A pure declaration of a tree crossing is refused, wrapped or not.** One KFam constructor, twelve rows and twelve pins in E262's leaf, load-extern-honest's lookup moved onto the leaf, one Judg text. Check: Phase 37 rows for a pure time-mono with no Clock in scope, a pure sleep-ms, a pure sock-listen, a pure pty-read, L1 to L4 at the new text, and a => time-mono control loading at its port text; Phase 62 judge rows for every lib/ports extern having a row, no kf-unwired row a lowering key, every crossing row's text crossing, and its H rows at the new text; mutants: M1 re-aimed with its red set grown by the new rows, honesty reading kf-cross alone reddening exactly the new rows, one unwired row dropped reddening the port totality row; BUILD RULE C1 == C2 | enforcement/N71, PRB-136, E204, E262 | SH |`
-- **Size:** about 140 lines over 6 files: `lib/lowering/tal/known-externs.chiral`
+  `| E<NN> | extern-honesty | design | **A pure declaration of a tree crossing is refused, wrapped or not.** One KFam constructor, twelve rows and twelve pins in E262's leaf, load-extern-honest's lookup moved onto the leaf, one Judg text. Check: Phase 62 judge rows for a pure time-mono with no Clock in scope, a pure sleep-ms, a pure sock-listen, a pure pty-read, a => time-mono control loading at its port text, every lib/ports extern having a row, no kf-unwired row a lowering key, every crossing row's text crossing, and its H rows at the new text; Phase 37's L1 to L4 at the new text; mutants: honesty reading kf-cross alone reddening exactly the new rows, one unwired row dropped reddening the port totality row, M1 re-aimed with its red set L1 to L4; BUILD RULE C1 == C2 | enforcement/N71, PRB-136, E204, E262 | SH |` ⚑ *The check read Phase 37 rows for the four pure crossings and the control, and M1's red set grown by them, until 2026-11-07 (§5 row 10).*
+- **Size:** about 140 lines: `lib/lowering/tal/known-externs.chiral`
   (`E262`'s leaf), twelve rows, twelve pins and a constructor, about 55; `lib/module/loader.chiral`,
   the query in `load-extern-honest`, about 6; one arm in each `case` over `KFam`
   across `E262`'s projections, `lib/lowering/tal/erase.chiral` and
   `lib/lowering/compile-back.chiral`, about 6; `lib/typing/diag.chiral`, one line;
-  `prog/gate-known-extern.chiral`, three totality rows and the H rows re-pinned,
-  about 40;
-  `tools/test/extern-honesty.sh`, five rows, `WANT_L`, M1's needle and one mutant,
-  about 30. Basis: `E262`'s SPEC sizes per file and Phase 37's row form
-  (`extern-honesty.sh:102-110`, `:214-221`). Compiler source, so the build rule
-  applies; no emitter changes, so `C1 == C2` is expected.
+  Phase 62, `prog/gate-known-extern.chiral` with its roots under `tools/test/samples/`
+  and `tools/test/known-extern.sh`, five honesty rows, three totality rows, the H rows
+  re-pinned and one mutant, about 67; `tools/test/extern-honesty.sh`, `WANT_L` and M1's
+  needle, about 3. Basis: `E262`'s SPEC sizes per file and Phase 62's row form
+  (`E262-one-table-every-compiler-known-SPEC.md:223-229`, `:280-306`). Compiler source, so the build rule
+  applies; no emitter changes, so `C1 == C2` is expected. ⚑ *The size put five rows and one mutant in `extern-honesty.sh`, about 30, and three totality rows in the judge, about 40, over 6 files, until 2026-11-07 (§5 row 10); `E274`'s SPEC §3 step 1 sizes the build at about 75 lines of compiler and 125 of gate and roots, with three mutants more.*
 - **Order:** after `E262` builds. `E261` edits `lib/typing/diag.chiral`, so the two
   builds take that file one at a time.
 - **Related:** [[arcs/parts/enforcement-N70]], [[arcs/parts/enforcement-N27]],
