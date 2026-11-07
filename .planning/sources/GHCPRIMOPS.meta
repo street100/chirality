@@ -1,0 +1,7 @@
+id: GHCPRIMOPS
+url: https://raw.githubusercontent.com/ghc/ghc/20334e1d1fe9ffc646bf521af232f8558ce3305d/compiler/GHC/Builtin/primops.txt.pp
+origin: raw
+pinned: 2026-11-07
+sha256: 75826b5da3e01ad8dbb82975af635eefb4bfdd2417c592cac9afd442fdc7a770
+lines: 4671
+bytes: 186100

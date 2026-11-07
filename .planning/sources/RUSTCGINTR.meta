@@ -1,0 +1,7 @@
+id: RUSTCGINTR
+url: https://raw.githubusercontent.com/rust-lang/rust/4282da708a1110147b1152801c3118b875b7f1b6/compiler/rustc_codegen_llvm/src/intrinsic.rs
+origin: raw
+pinned: 2026-11-07
+sha256: 9048e4f7480e609f8362718b4e881646c978f25afeaebb9b4083e3f8959b6714
+lines: 3567
+bytes: 139357

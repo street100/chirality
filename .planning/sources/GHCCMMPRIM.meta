@@ -1,0 +1,7 @@
+id: GHCCMMPRIM
+url: https://raw.githubusercontent.com/ghc/ghc/20334e1d1fe9ffc646bf521af232f8558ce3305d/compiler/GHC/StgToCmm/Prim.hs
+origin: raw
+pinned: 2026-11-07
+sha256: 9f3b622b9eeabdee5883b8fe5f9cc4ea42640f8b83fea88037eab8f2da0c9a6f
+lines: 3852
+bytes: 161291

@@ -1,0 +1,7 @@
+id: RUSTHIRINTR
+url: https://raw.githubusercontent.com/rust-lang/rust/4282da708a1110147b1152801c3118b875b7f1b6/compiler/rustc_hir_analysis/src/check/intrinsic.rs
+origin: raw
+pinned: 2026-11-07
+sha256: e20d498193246069a8f5915123bba7c6a7dbed73a5311d83d075e306a3182816
+lines: 758
+bytes: 30944

@@ -1,0 +1,7 @@
+id: RUSTCOREINTR
+url: https://raw.githubusercontent.com/rust-lang/rust/4282da708a1110147b1152801c3118b875b7f1b6/library/core/src/intrinsics/mod.rs
+origin: raw
+pinned: 2026-11-07
+sha256: c2324b0e038e2c4d83ccc32c590851c389c0289ca56d2c85cffb5ec8a4053fce
+lines: 3683
+bytes: 145539
