@@ -1,0 +1,7 @@
+id: GHCCALLCONV
+url: https://raw.githubusercontent.com/ghc/ghc/20334e1d1fe9ffc646bf521af232f8558ce3305d/compiler/GHC/Cmm/CallConv.hs
+origin: raw
+pinned: 2026-11-07
+sha256: 7fac084e6bdd256a8643e5a25050db91bf7bbba5a42d76c9b5d93f39232c8088
+lines: 320
+bytes: 14516

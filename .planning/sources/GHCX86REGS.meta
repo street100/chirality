@@ -1,0 +1,7 @@
+id: GHCX86REGS
+url: https://raw.githubusercontent.com/ghc/ghc/20334e1d1fe9ffc646bf521af232f8558ce3305d/rts/include/stg/MachRegs/x86.h
+origin: raw
+pinned: 2026-11-07
+sha256: 87887ef89969d38c39aa4a03c3ba015632dfdd5a80b0020434ea3224fbd394b3
+lines: 216
+bytes: 5358

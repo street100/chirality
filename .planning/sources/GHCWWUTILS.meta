@@ -1,0 +1,7 @@
+id: GHCWWUTILS
+url: https://raw.githubusercontent.com/ghc/ghc/20334e1d1fe9ffc646bf521af232f8558ce3305d/compiler/GHC/Core/Opt/WorkWrap/Utils.hs
+origin: raw
+pinned: 2026-11-07
+sha256: ee8f6b19308f17b333b279f289f431b2c5dd4b90afa50a211e4c1ff200de3492
+lines: 1881
+bytes: 80803
