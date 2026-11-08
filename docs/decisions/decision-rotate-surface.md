@@ -105,9 +105,13 @@ Read under `docs/decisions/decision-inspiration-policy.md`. FD-135
 the two pinned languages with a word type beside a separate integer, keep their
 bitwise operations at words only. Jasmin's logical right shift is word-only too
 (JASMINOPS:83), while its left and arithmetic shifts take an `op_kind` shared
-with `int` (JASMINOPS:84-85). No pinned source covers a rotate in either
-language, so the precedent bears on the bitwise operations and stops short of
-the rotate.
+with `int` (JASMINOPS:84-85). ⚑ 2026-11-08, corrected by FD-173
+(`records/findings.md:5540`): the FD-135 pins did cover a rotate (CRYPTOLPRELUDE:888,
+JASMINOPS:86-87), and FD-173 pins the rest. Rust's `i64::rotate_left` casts to `u64`
+and back, no precedent; Zig's `std.math.rotl` refuses a signed integer at compile
+time; Cryptol's `<<<` takes any finite sequence and never `Integer`; Jasmin's
+`#ROL` takes machine words only, the closest precedent, though Jasmin words also
+add. The verdict stands on the tree's own grounds, as §3 says.
 
 The audit's nearest case, Rust's `i64::rotate_left` beside `u64::rotate_left`
 (`X8.md:526-528`), stays unpinned: the one Rust integer page pinned, `RUSTU64`,
