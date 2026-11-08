@@ -35,6 +35,12 @@ _find_root() {
 }
 
 ROOT="$(_find_root)"
+# Every compile runs contained, whoever starts it: its own cgroup under a
+# memory cap, its own pid namespace, no controlling terminal
+# (tools/contain/contain.sh says why). An agent's bare probe grew outside any
+# cap beside a contained build and the VM died with the session in it
+# (2026-11-08). The self-build stays under 1 GB; CHIRALITY_CONTAIN_MB raises it.
+[ -n "${CHIRALITY_CONTAINED:-}" ] || exec "$ROOT/tools/contain/contain.sh" -m "${CHIRALITY_CONTAIN_MB:-1024}" -- bash "$ROOT/bin/chirality" "$@"
 ORIG_DIR="${ORIG_DIR:-$PWD}"
 
 # The module search path.  Two roots: `lib` (the importable tree) and `prog`
