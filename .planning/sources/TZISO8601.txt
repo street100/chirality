@@ -1,0 +1,155 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+ <HEAD>
+   <TITLE> The year before the year 1 
+   </TITLE>
+   <LINK REL="Index" HREF="index.html" >
+   <LINK REL="made" HREF="mailto:tz%40iana.org?Subject=Re%3A%20The%20year%20before%20the%20year%201%20&In-Reply-To=%3CE1BuwbF-00021T-00%40mta1.cl.cam.ac.uk%3E">
+   <META NAME="robots" CONTENT="index,nofollow">
+   <style type="text/css">
+       pre {
+           white-space: pre-wrap;       /* css-2.1, curent FF, Opera, Safari */
+           }
+   </style>
+   <META http-equiv="Content-Type" content="text/html; charset=us-ascii">
+   <LINK REL="Previous"  HREF="037659.html">
+   <LINK REL="Next"  HREF="037661.html">
+ </HEAD>
+ <BODY BGCOLOR="#ffffff">
+   <H1>The year before the year 1 </H1>
+    <B>Markus Kuhn</B> 
+    <A HREF="mailto:tz%40iana.org?Subject=Re%3A%20The%20year%20before%20the%20year%201%20&In-Reply-To=%3CE1BuwbF-00021T-00%40mta1.cl.cam.ac.uk%3E"
+       TITLE="The year before the year 1 ">Markus.Kuhn at cl.cam.ac.uk
+       </A><BR>
+    <I>Wed Aug 11 17:09:17 UTC 2004</I>
+    <P><UL>
+        <LI>Previous message: <A HREF="037659.html">The year before the year 1
+</A></li>
+        <LI>Next message: <A HREF="037661.html">The year before the year 1
+</A></li>
+         <LI> <B>Messages sorted by:</B> 
+              <a href="date.html#37660">[ date ]</a>
+              <a href="thread.html#37660">[ thread ]</a>
+              <a href="subject.html#37660">[ subject ]</a>
+              <a href="author.html#37660">[ author ]</a>
+         </LI>
+       </UL>
+    <HR>  
+<!--beginarticle-->
+<PRE>&quot;Olson, Arthur David (NIH/NCI)&quot; wrote on 2004-08-11 16:18 UTC:
+&gt;<i> One of Paul's documentation changes that I left out of the update was...
+</I>&gt;<i> 	+The year before the year 1 is the year 0, the year before that is
+</I>&gt;<i> 	+the year \-1, and so forth.
+</I>&gt;<i> If I recall correctly, there's no year zero: the sequence (going backward)
+</I>&gt;<i> is...
+</I>&gt;<i> 	3 AD, 2 AD, 1 AD, 1 BC, 2 BC, 3 BC...
+</I>&gt;<i> ...or, for &quot;Common Era&quot; fans...
+</I>&gt;<i> 	3 CE, 2 CE, 1 CE, 1 BCE, 2 BCE, 3 BCE..
+</I>&gt;<i> 
+</I>&gt;<i> Have our standard-making friends said anything on the matter?
+</I>
+Historical practice was that way simply because the &quot;anno domini&quot;
+technology has allegedly been developped by some monk of the name
+Dionysius Exiguus in the 6th century and was finally rolled-out by the
+church around the year 1000 A.D.
+
+But the technology of negative numbers and the number zero became only
+widely known after decimal numbers became widely accepted and popular,
+which was certainly not before Fibonacci's textbook &quot;Liber Abacci&quot;, was
+first published in 1202.
+
+The idea of the year zero has been widely used in modern astronomical
+tables. It was more recently also sanctioned by ISO 8601:2000 for the
+international date notation, which uses the prolaptic Gregorian calendar
+with year zero:
+
+---------------------------------------------------------------------
+4.3.2 Date and time reference systems
+
+4.3.2.1 The Gregorian calendar
+
+This International Standard uses the Gregorian calendar for the
+identification of calendar days.
+
+The Gregorian calendar provides a reference system consisting of a,
+potentially infinite, series of contiguous calendar years. Consecutive
+calendar years are identified by sequentially assigned year numbers. A
+reference point is used which assigns the year number 1875 to the
+calendar year in which the &quot;Convention du m&#232;tre&quot; was signed at Paris.
+
+The Gregorian calendar distinguishes common years with a duration of 365
+calendar days and leap years with a duration of 366 calendar days. A
+leap year is a year whose year number is divisible by four an integral
+number of times. However, centennial years are not leap years unless
+they are divisible by four hundred an integral number of times.
+
+This International Standard allows the identification of calendar years
+by their year number for years both before and after the introduction of
+the Gregorian calendar. For the determination of calendar years and year
+numbers only the rules mentioned above are used. For the purposes of
+this International Standard these rules are referred to as the Gregorian
+calendar. The use of this calendar for dates preceding the introduction
+of the Gregorian calendar (i.e. before 1582) should only be done by
+agreement of the partners in information interchange.
+
+NOTE 1 In the prolaptic Gregorian calendar the calendar year [0000] is a
+leap year.
+
+NOTE 2 No dates shall be inserted or deleted when determining dates in
+the prolaptic Gregorian calendar (this may be necessary for the
+calculation of dates in the Julian calendar before 1582). Also note that
+the year numbers of years before the calendar year [0001] differ from
+the year numbers in the  BC/AD calendar system, where the year 1 BC is
+followed by the year 1 AD.
+
+[...]
+
+4.7 Expansion
+
+By mutual agreement of the partners in information interchange it is
+permitted to expand the component identifying the calendar year, which
+is otherwise limited to at most four digits. This enables reference to
+dates and times in calendar years outside the range supported by
+complete representations, i.e. before the start of the year [0000] or
+after the end of the year [9999].
+
+When expanded representations are used, provisions should be made to
+prevent confusion of the expanded representations, with other date and
+time representations used by the application.
+---------------------------------------------------------------------
+
+ISO 8601 then also defines an extended year format, in which the year
+can be longer than four digits and outside the range 0000 to 9999, but
+it must then start with either + or -, e.g. today is
+
+  +002004-08-11
+
+Markus
+
+-- 
+Markus Kuhn, Computer Lab, Univ of Cambridge, GB
+<A HREF="http://www.cl.cam.ac.uk/~mgk25/">http://www.cl.cam.ac.uk/~mgk25/</A> | __oo_O..O_oo__
+
+
+</PRE>
+
+<!--endarticle-->
+    <HR>
+    <P><UL>
+        <!--threads-->
+	<LI>Previous message: <A HREF="037659.html">The year before the year 1
+</A></li>
+	<LI>Next message: <A HREF="037661.html">The year before the year 1
+</A></li>
+         <LI> <B>Messages sorted by:</B> 
+              <a href="date.html#37660">[ date ]</a>
+              <a href="thread.html#37660">[ thread ]</a>
+              <a href="subject.html#37660">[ subject ]</a>
+              <a href="author.html#37660">[ author ]</a>
+         </LI>
+       </UL>
+
+<hr>
+<a href="https://mm.icann.org/mailman/listinfo/tz">More information about the tz
+mailing list</a><br>
+</body></html>

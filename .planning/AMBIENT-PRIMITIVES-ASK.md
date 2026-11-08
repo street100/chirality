@@ -66,8 +66,10 @@ Every cited line was read at `0a4f6785`.
    `Instant` to `FixedDay` and back are total; floor division throughout, never
    truncation, so year 0 and negative years hold.
 3. **Calendars as typed views.** `Date` is a value in one named calendar, never
-   bare fields: Gregorian and Julian first (1 January year 1 Julian is
-   3 January proleptic Gregorian, so a historical date names its calendar),
+   bare fields: Gregorian and Julian first (1 January year 1 Gregorian is
+   3 January year 1 Julian, and 1 January year 1 Julian is R.D. -1, 30 December
+   year 0 Gregorian; corrected 2026-11-08 by FD-176, the line read the reverse;
+   so a historical date names its calendar),
    ISO week next, Hebrew, Islamic and others as rows when a consumer needs
    them. Fields refined: month 1 to 12, day 1 to the month's length in that
    year. `Duration` (exact seconds) and `Period` (calendar units) are distinct
@@ -87,9 +89,10 @@ Every cited line was read at `0a4f6785`.
 
 IANA tzdata (public domain); EDTF (Library of Congress); the IERS leap-second
 table, for the pure TAI conversion that sits outside the primitive; Reingold
-and Dershowitz's algorithms, whose published code forbids commercial use and
-so is read against under the inspiration policy (`records/author-calls.md:744`),
-never copied. The leap-second convention: the 27th CGPM (2022) ends insertions
+and Dershowitz's algorithms, whose code has been Apache-2.0 since its header was
+harmonized with the LICENSE file (merged 2022-02-04; FD-176 corrects the
+non-commercial reading this line carried), still read under the inspiration
+policy (`records/author-calls.md:744`). The leap-second convention: the 27th CGPM (2022) ends insertions
 by 2035 and reports from the October 2026 meeting put the stop at May 2027,
 unverified on the BIPM site at this writing.
 
