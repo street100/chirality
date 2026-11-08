@@ -2353,3 +2353,16 @@
 - checked:  2026-11-08
 - owner:    `memory-discipline/M4` (`E84`), by a revisit of its SPEC
 - from:     none
+
+### PRB-170 `solve-slots` swallows a constructor argument's refusal and reports that the type parameters cannot be inferred
+
+- state:    OPEN
+- author:   unreviewed
+- level:    kernel
+- about:    `solve-slots`, `lib/typing/kernel.chiral:1338`
+- claim:    A refusal names the cause.
+- measured: **2026-11-08**, by the `checker-core/CK49` design (probe s2c): a constructor applied to an argument of the wrong type refuses with `cannot infer type parameters of bx`, where the cause is a type mismatch in the argument.
+- evidence: `docs/arcs/parts/checker-core-CK49.md`, s2c
+- checked:  2026-11-08
+- owner:    `checker-core/CK50`, opened 2026-11-08
+- from:     none
