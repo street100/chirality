@@ -3,7 +3,7 @@ element: E289
 slug: refusal-reads-back-what-built
 title: **A refusal reads back what is built and evaluates nothing**
 design: arcs/parts/checker-core-CK49.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -18,7 +18,7 @@ nothing changed under `lib`, `prog`, `bin` or `tools`. `lib/typing/kernel.chiral
 tree is `HEAD`'s. Probes ran `HEAD`'s `bin/chirality-bin` (sha256 `c529ea961d037a5e…`) over a
 `git archive` of `bin`, `lib` and `prog` under
 `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e289s/`, one
-`bin/chirality check` at a time under `tools/test/contain.sh -m 1500`. `E278`'s kernel was taken
+`bin/chirality check` at a time under `tools/test/contain.sh -m 1500` (now `tools/contain/contain.sh`, moved at `8c95802a`). `E278`'s kernel was taken
 from its SPEC audit's composed tree (`scratchpad/e278a/joint/`, `HEAD` `fdc2b277` plus `E275` to
 `E278` and a stand-in for `E279`'s fold), the closest built text of the base this element lands on.
 Scripts and sources are in `e289s/scripts/` and `e289s/p/`. No compiler was built and no program
@@ -41,24 +41,23 @@ was compiled or run, so every row verdict in §4 is reasoned and step 0 runs the
   - Printed types in normal form: a closure body prints instantiated and unreduced (design §5
     question 2).
   - The cost of the unshared walk, H1: `checker-core/CK51` (§5).
-  - The refusal `solve-slots` discards (`kernel.chiral:1338`): `E290` (`checker-core/CK50`).
-  - A typed-source row: after `E7` no typed source builds a closed divergent term (§2).
+  - The refusal `solve-slots` discards (`kernel.chiral:1342`): `E290` (`checker-core/CK50`).
 
 ## 2. What the code forces
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| `subsume`, `kernel.chiral:1164-1173` | the two quotes at `:1168-1169` | the refusal is `:1171-1173`; the two lines `                           (quote-val (ctx-len c) want)` (`:1172`) and `                           (quote-val (ctx-len c) got)))))))))` (`:1173`) each occur once in the file, and no gate needle and no other SPEC under `docs/elements/specs/` spells either | agrees: two lines edited in place. The ledger row's citations (`docs/elements/ledger.md:542`, `:1166-1169`, `:861-876`, `:865`, `:867`, `:868`) are 4 low |
+| `subsume`, `kernel.chiral:1164-1173` | the two quotes at `:1168-1169` | the refusal is `:1171-1173`; the two lines `                           (quote-val (ctx-len c) want)` (`:1172`) and `                           (quote-val (ctx-len c) got)))))))))` (`:1173`) each occur once in the file, and no gate needle and no other SPEC under `docs/elements/specs/` spells either | agrees: two lines edited in place. The ledger row (`docs/elements/ledger.md:542`) cites `:1170-1173`, `:865-880`, `:869`, `:871` and `:872`, these lines |
 | `quote-val`, `:865-880` | 11 arms, three evaluating | 11 arms; `clos-apply` at the row (`:869`), the codomain (`:871`) and the lambda (`:872`); `quote-args` `:863`, `quote-vents` `:881-885`, `quote-neut` `:887-892`, `spine->apps` `:894-898`; `refine-atoms` `:1570` reads levels | agrees |
 | the Pi's row, `Value` `:27`, `VSeat` `:39` | a closure beside the codomain | `(v-pi (q Qty) (s VSeat) (dom Value) (cod Clos))`, the seat `(vseat (row Clos))`, at the codomain's depth; `eval-term` builds both closures over one environment (`:719`) and `sc-at` walks the row at `depth + 1` (`:1423`) | agrees: the row is a closure under one binder |
 | the twin's place | none named | a def cannot name what its file declares later (`E278` SPEC P5); `quote-args` takes its declare beside its def (`:862`). The line `(def normalize (lam (t) (quote-val 0 (eval-term nil t))))` (`:900`) occurs once, follows the quote family, and precedes `subsume`; `nth` (`:570`), `vseat-row` (`:455`) and `refine-atoms` (`:546`) are declared above it | constrains: the twin's twelve declares and defs go after that line, as one block |
-| `sc-at`, `:1418-1436`, helpers `:1438-1450` | the template | 17 arms; an index kept on `(<i i depth)`, so every index below 0 is kept too (`:1421`); `t-pi`'s row and codomain at `depth + 1`, `karm` at `depth + nv` | agrees: `rb-at` and five helpers on the same arms |
+| `sc-at`, `:1418-1437`, helpers `:1438-1450` | the template | 17 arms; an index kept on `(<i i depth)`, so every index below 0 is kept too (`:1421`); `t-pi`'s row and codomain at `depth + 1`, `karm` at `depth + nv` | agrees: `rb-at` and five helpers on the same arms |
 | names | none | `git grep -w` for `rb-val`, `rb-args`, `rb-vents`, `rb-neut`, `rb-spine`, `rb-clos`, `rb-at`, `rb-any`, `rb-arms`, `rb-mb`, `rb-ents`, `rb-ratoms` under `lib`, `prog` and `tools`: none. P1's root imports `lowering/tal/erase` and `lowering/tal/reify` beside the kernel, the closure where `E278` met `n-case` taken | agrees |
 | `E278`'s `Neut`, its SPEC `:293-294`, `:385-387` | the twin covers `n-kcase` and `n-unresolved`, whichever lands second re-taking `quote-neut` (design §5 question 4) | `rb-neut` matches `Neut` with no `_` arm. Over `E278`'s kernel the twin without the two arms reads `load: non-exhaustive case` (P3); with them, `OK` (P2). `E278`'s step 0 reports a changed `quote-neut` and does not cover a second walk over `Neut`, so this element landing first would stop `E278`'s build | constrains: this element builds after `E278`; its twin carries both arms from the start, and the arm and default reuse `rb-arms` and `rb-mb` at depth 0 |
 | `E260`'s fifth Pi field, its SPEC `:223-226` | a new read-back arm spells `v-pi` at the base's arity | `E260` re-takes every `(t-pi ` and `(v-pi ` line by grep at its step 0 (`:189`) and carries `m` through `quote-val` and `sc-at` (`:225-226`) | constrains: either order works. If `E260` landed first, step 1 writes the five-field forms (§3); if this lands first, `E260`'s census meets two more kernel lines (`rb-val`'s `v-pi` arm, `rb-at`'s `t-pi` arm) and carries `m` on them as on `quote-val`'s |
 | the gate's reach | rows through `check`'s fall-through arms with `want` or a context entry built directly (design `:385-386`) | `check` routes a non-refined `want` to `check-body` (`:1134-1138`), whose `t-var` arm and `_` arm call `subsume` (`:1149`, `:1161`); `infer` reads a variable's type by `ctx-lookup` (`:945`, `:652-656`) and types a literal `I64` (`:955`); `subtype` on a Pi against `I64` and `I64` against a Pi falls to `conv` (`:931`, `:932-934`), and `conv-struct` answers `false` with no closure applied | agrees: a got is the variable 0 of a context binding it; a want takes the literal 0 |
 | a Sig in the witness | none | `empty-sig` lives in `lib/module/loader.chiral:808`; the constructor `mk-sig` has nine list fields (`kernel.chiral:233-242`) | constrains: the witness builds `(mk-sig nil nil nil nil nil nil nil nil nil)` and imports no loader |
-| the typed-source rows s0, s1, s2 (design `:262-264`) | three rows under `bin/chirality check` while PRB-16 stands | `E7` landed at `df2fb833`; P0, the design's s0 source, reads `load: not strictly positive: f` on `HEAD`'s binary. PRB-163 shows no closed divergent term (`records/lenses/problems.md:2266-2276`) | constrains: no typed-source row; the refusal is witnessed on built values alone, as the design's §3 foresaw |
+| the typed-source rows s0, s1, s2 (design `:262-264`) | three rows under `bin/chirality check` while PRB-16 stands | `E7` landed at `df2fb833`; P0, the design's s0 source, reads `load: not strictly positive: f` on `HEAD`'s binary. PRB-163 shows no closed divergent term (`records/lenses/problems.md:2266-2276`), and `eval-term` leaves a global stuck (`kernel.chiral:724`), so a recursive def unfolds nothing. A closed term that runs exponentially needs neither: a local `d = (lam (f) (lam (x) (f (f x))))` applied sixty deep to an extern `s` and then to the lambda's own `z` builds a spine of 2^60 applications when the lambda is entered. The audit's Q1 to Q7 put that body under s0's, s1's and s2's binders with no data type but `Tag` and `Box`: each hits the 1024 MB cap at once, the same with two `d`s refuses as s0c, s1c and s2c did, and the extern alone beside `(def h I64 0)` reads `OK` at 18 MB | constrains: three typed-source rows S0, S1, S2 on that body, compiled by the compiler under test (§4); the refusal is also witnessed on built values |
 | the gate's home and form | a native phase on `E276`'s Phase 73 template | `records/author-calls.md:546` rules every gate native. A divergence row needs a process of its own; `E287`'s audited form is one witness ELF per variant with the row named on stdin (`docs/elements/specs/E287-comparison-stops-at-first-failure-SPEC.md:62`), run as `prog/gate-closure-dispatch.chiral:257` runs a probe; its 1 s row deadline rests on a divergent row passing 600 MB in 0.9 to 1.5 s against 7 to 17 ms for a row that returns (`:63`, `:97`) | constrains: Phase 88 on that form, every mutant witness-only |
 | the phase number | none | registered at `HEAD`: 81 the highest (`tools/test/run-tests.sh:417` at `HEAD`); claimed in `docs/elements/specs/`: 72 to 86, and 87 by `E83` at `459094e4`. `grep -rn 'Phase 88\|run_phase 88'` over `docs`, `tools` and `records` finds nothing | constrains: Phase 88 |
 
@@ -75,8 +74,8 @@ was compiled or run, so every row verdict in §4 is reasoned and step 0 runs the
 
 **Constraints carried into §3:** build after `E278` and `E279`; the twin's block after
 `normalize`; the `E278` arms written from the start; the five-field forms if `E260` landed; the
-witness's own `Sig`; no typed-source row; one ELF per variant, the row on stdin, a 1 s deadline;
-Phase 88.
+witness's own `Sig`; three typed-source rows on the exponential body; one ELF per variant, the
+row on stdin, a 1 s deadline; Phase 88.
 
 **Refusals:** none.
 
@@ -99,14 +98,14 @@ a time, and re-takes its lines by text at its step 0.
 | element | state at `459094e4` | touches a text this element edits or reads | what this element does after it |
 |---|---|---|---|
 | `E7`, `E275` | built (`df2fb833`, `45e285fd`) | no | nothing |
-| `E276` | building in a worktree at `a27e6ccc` | `ensure-escapes`' quote, which stays on `quote-val`; six declares above `:900` | the line shift |
+| `E276` | building in a worktree | `ensure-escapes`' quote, which stays on `quote-val`; six declares above `:900` | the line shift |
 | `E277` | audited | no: `infer-app2`, above `subsume` | the line shift |
 | `E278` with `E279` | audited, one build | `Neut`'s two arms, `quote-arms`, `quote-dflt`, `unresolved`, `#unresolved` in `pretty.chiral` | **required first**: `rb-neut`'s two arms, rows G6, G7, U, mutants MQ7, MQ10, MQ11 |
 | `E286` | audited | no: `check-against`, `check-case`, `check-let`, below `subsume` | the line shift, either order |
 | `E291` | audited, Phase 85 | no: `con-with-targs` | the line shift, either order |
 | `E260` | audited | the `v-pi` and `t-pi` arity | either order (§2); the five-field text below if it landed |
 | `E287` | audited, Phase 86, queued after `E260` and `E278` | no: the comparison sites; its table names this element's lines a shift (`E287` SPEC `:120`) | either order |
-| `E290` | minted, no SPEC | no, by its row: `solve-slots`, `con-with-targs` (`docs/elements/ledger.md:543`) | either order |
+| `E290` | minted, no SPEC | no, by its row: `solve-slots`, `con-with-targs` (`docs/elements/ledger.md:543`) | either order. Row S2's text is the refusal `E290` replaces: if `E290` lands first, S2 reads the argument's own `load: type mismatch` and step 0 takes that text; if after, `E290`'s build re-takes S2's needle |
 
 > A step touching `lib/` or `prog/` is compiler source and owes the build rule in
 > [[working-discipline]] (`docs/definitions/working-discipline.md:15-73`): build-new, test,
@@ -124,8 +123,9 @@ and suite run happens under `W`.
 base binary and again under the candidate (`CHIRALITY_COMPILE`); a root's record is its exit and
 first diagnostic line. Predicted movers: none. `check`'s output moves only where today's run
 does not return (design `:349-356`), and after `E7` no root reaches a divergent refusal. The new
-`tools/test/samples/e289/w.chiral` reads `OK` under both. Any mover stops the build and is reported
-with its first diagnostic.
+`tools/test/samples/e289/w.chiral` reads `OK` under both. The three row sources `s0.chiral` to
+`s2.chiral` hold no `compile-main` and the census does not reach them; the gate reads them. Any
+mover stops the build and is reported with its first diagnostic.
 
 ### Step 0: the preconditions, the worktree, the baseline
 - **Target:** none in the tree.
@@ -165,6 +165,11 @@ with its first diagnostic.
   - In `W`, write §4's witness to `tools/test/samples/e289/w.chiral`, compile it with the base
     binary, and run each row under a 1 s deadline: each reads its *base* column in §4. A different
     reading stops the build.
+  - In `W`, write §4's three row sources to `tools/test/samples/e289/s0.chiral` to `s2.chiral`, and
+    beside them in the scratchpad their controls, each the same text with two `d`s. Run each with
+    one `bin/chirality check` under `tools/contain/contain.sh -m 1024`, one at a time: S0 to S2
+    end at the cap, and the controls read S0's, S1's and S2's *after* texts. A different reading
+    stops the build.
   - Run the check census under the base binary and keep its records. Save the `gate-check`
     baseline in `W` and record `$BASE`, the commit `W` was made at.
 - **Size:** 0 lines.
@@ -280,10 +285,13 @@ with its first diagnostic.
   - line 2 edited in place: `                           (rb-val (ctx-len c) want)`.
   - line 3 edited in place: `                           (rb-val (ctx-len c) got)))))))))`.
   - The gate: `tools/test/samples/e289/w.chiral`, new, §4's witness;
+    `tools/test/samples/e289/s0.chiral` to `s2.chiral`, new, §4's row sources;
     `prog/gate-refusal-readback.chiral`, new, a raw entry module on
-    `lib/evidence/gate-judge.chiral`, its entry `gate-refusal-readback-main`, its line reading and
-    compile after `prog/gate-refine-bits.chiral:91-102` and its stdin run after
-    `prog/gate-closure-dispatch.chiral:257`, its header listing §4's rows and mutants;
+    `lib/evidence/gate-judge.chiral`, its entry `gate-refusal-readback-main`, its line reading
+    after `prog/gate-refine-bits.chiral:57`, `:75` and `:265`, its witness compile after `:91-96`,
+    its stdin run after `prog/gate-closure-dispatch.chiral:257`, and its S rows on Phase 81's
+    refuse row (`prog/gate-positivity.chiral:76-80`, `:86-101`), its header listing §4's rows and
+    mutants;
     `tools/test/refusal-readback.sh`, new, its front end, its `edit` copied from
     `tools/test/linear-record.sh:48-57`. `tools/test/run-tests.sh` gains, after the last phase
     line, `run_phase 88 "a refusal reads back what is built and evaluates nothing (E289)" refusal-readback.sh`.
@@ -304,15 +312,17 @@ with its first diagnostic.
 - **Land, in the shared tree,** by `E278`'s scratch-index land (`E278` SPEC `:458-491`), its seven
   checks with `L` this element's paths: `lib/typing/kernel.chiral`, `bin/chirality-bin`,
   `prog/gate-refusal-readback.chiral`, `tools/test/refusal-readback.sh`,
-  `tools/test/samples/e289/w.chiral`, `tools/test/run-tests.sh`, and `records/census-readings.md`
+  `tools/test/samples/e289/w.chiral`, `tools/test/samples/e289/s0.chiral` to `s2.chiral`,
+  `tools/test/run-tests.sh`, and `records/census-readings.md`
   if `--record` wrote it; mode `100755` for the front end, `100644` for every other new path; the
   message naming `E289`; `tools/test/run-tests.sh`'s foreign `run_phase 46` line carried by its
   patch. Then `git worktree remove "$W"`.
-- **Size:** M. Compiler source: `kernel.chiral` +92 −2 (P2), 11 of them comment lines, against
-  design §6's 70 to 90 added and 2 changed; the difference is the twelve declares and the two
-  `E278` arms. The gate: 118 lines of witness (P4), about 95 of front end and 200 of judge, after
-  `E287`'s estimate for the same form (`E287` SPEC `:335-336`); one line of `run-tests.sh`. One
-  commit. Commit 1.
+- **Size:** M. Compiler source: `kernel.chiral` 92 lines added and 2 changed (P2's diff reads
+  +94 −2), 13 of them comment lines, against design §6's 70 to 90 added and 2 changed; the
+  difference is the twelve declares and the two `E278` arms. The gate: 118 lines of witness (P4),
+  three row sources of 6 lines each, about 100 of front end and 230 of judge, after `E287`'s
+  estimate for the same form (`E287` SPEC `:335-336`) and Phase 81's refuse row; one line of
+  `run-tests.sh`. One commit. Commit 1.
 
 ### Step 2: the tree reads the change
 - **Targets:** `docs/elements/ledger.md:542`, `E289` to `built`, Phase 88 named, its citations
@@ -334,9 +344,10 @@ changed in one file.
 
 ## 4. Conformance gate
 
-- **Baseline:** the `gate-check` baseline saved in `W` at step 0. Phase 88 absent; its three paths
+- **Baseline:** the `gate-check` baseline saved in `W` at step 0. Phase 88 absent; its paths
   absent. On the base binary (`E278` and `E279` landed, `subsume` on `quote-val`) the witness reads
-  the *base* column below: G1 to G7 do not return, C, P, E1, E2 and U exit 0.
+  the *base* column below: G1 to G7 do not return, C, P, E1, E2 and U exit 0; S0 to S2 do not
+  return.
 - **Expected:** Phase 88 green on one line, every row `ok`, M0's red set empty, each mutant's red
   set as pinned; every other phase as the baseline.
 - **Named phase:** 88,
@@ -353,10 +364,19 @@ changed in one file.
   under a 1 s deadline (`dl-ms 1000`), and reads a row `ok` on `ran exit 0` alone; a timeout, a
   signal or any other exit is red, so a divergence row reads red on "did not return the refusal"
   whether the deadline or the arena ends it (design `:384-385`). It asserts each mutant source
-  differs from the base, runs M0 green, and pins each mutant's full red set over the twelve rows; a
+  differs from the base, runs M0 green, and pins each mutant's full red set over the twelve witness rows; a
   mutant whose red set is empty fails the phase. No compiler is built for a mutant: the witness
   imports `typing/kernel`, so a mutant reaches it by recompiling the witness over the edited
   `lib/`.
+- **The typed-source rows.** The front end also resolves `s0.chiral` to `s2.chiral` over the
+  shared `lib/` and `prog` and hands the judge `src <label> <blob>` for each. The judge compiles
+  each with `cc` alone, as Phase 81's refuse row does (`prog/gate-positivity.chiral:76-80`,
+  `:96-101`): `ok` when the compile exits non-zero with no output and its stderr holds the row's
+  text. Its deadline is 2 s (`dl-ms 2000`): a row that returns took under 0.45 s through
+  `bin/chirality check` (Q1, Q5, Q7), and S0 reached 1024 MB in 2.2 s (Q3), so a compiler that
+  regressed holds about 1 GB when the deadline ends the row, under the suite's 3072 MB cap
+  (`tools/contain/contain.sh:24`). These rows read the compiler under test, the candidate and then
+  the promoted binary; a mutant builds no compiler, so no mutant runs them.
 - **The rows.** `omega` is `(t-app h h)` with `h = (t-lam (t-app (t-var 0) (t-var 0)))`. A got is
   the variable 0 of a context binding it at the type; a want is checked by the literal 0. A G row
   exits 0 when `check` returns `r-mismatch`, 1 on success and 2 on another refusal.
@@ -375,6 +395,28 @@ changed in one file.
 | E1 | `I64` against a want Pi, codomain `(Tag (lam (z) #2))` over `[7 8]`: the expected term's lam body is `7`; 4 any other literal | exit 0 | exit 0 |
 | E2 | the same in a context of one variable, `#3` over `[7, that variable]`: the body is `(t-var 2)`, the context's variable | exit 0 | exit 0 |
 | U | a got `unresolved` against `I64`: the `dg-doc` text holds `#unresolved` | exit 0 | exit 0 |
+| S0 | typed source: an extern of type `(-> (w x I64) (Tag (lam (z) X)))` checked as `I64`, `X` the exponential body | does not return (Q3) | `load: type mismatch` |
+| S1 | typed source: an `I64` extern checked as that Pi | does not return (Q4) | `load: type mismatch` |
+| S2 | typed source: S0's extern inside `bx`'s argument, the refusal `solve-slots` discards | does not return (Q6) | `load: cannot infer type parameters of bx` |
+
+`X` is `(let (d D) (D60 z))`, with `D` the term
+`(the (-> (w f (-> (w y I64) I64)) (-> (w x I64) I64)) (lam (f) (lam (x) (f (f x)))))` and `D60`
+the extern `s` wrapped sixty times in `(d …)`: `(d (d … (d s) …))`. Each source opens with these
+four lines and holds no `compile-main`:
+
+```
+(import "prelude/prelude")
+(data Tag ((k (-> I64 I64))) (tag (v I64)))
+(data Box ((a (type 0))) (bx (x a)))
+(extern s (-> (w y I64) I64))
+```
+
+then S0 `(extern e (-> (w x I64) (Tag (lam (z) X))))` and `(def h I64 e)`; S1 `(extern e I64)`
+and `(def h (-> (w x I64) (Tag (lam (z) X))) e)`; S2 S0's `e`,
+`(def h2 (-> (w y I64) I64) (lam (y) y))` and `(def b I64 (case (bx (h2 e)) ((bx v) v)))`. Each
+is the design's s0, s1 or s2 (design `:297-302`) with `X` in the place of its `Ω` and no `N1`,
+`N2`. Checking the extern's type evaluates nothing (Q2), so the base spends its time in the
+refusal's quote, and the twin reads `X` back as written.
 
 C exists for the base column: under `quote-val` each G row with a benign body returns the
 mismatch, so a G row's failure to return on the base is the closure's evaluation. P, E1, E2 and U
@@ -542,7 +584,7 @@ work is the base column. Keeping an index below 0 has no mutant: looking it up g
   variable of a Pi type with codomain `omega` against `I64`: the built kernel returns the mismatch
   and the row exits 0; under MQ1 the quote applies the codomain, the row does not return, and the
   1 s deadline ends it. MQ2 is its twin on the want.
-- **Done when:** Phase 88 prints one green line with 12 rows `ok`, M0's red set empty and MQ1 to
+- **Done when:** Phase 88 prints one green line with 15 rows `ok`, M0's red set empty and MQ1 to
   MQ12 at their pinned sets, the check census moves nothing, and the suite otherwise equals the
   step 0 baseline, under the candidate and again under the promoted binary.
 
@@ -555,14 +597,74 @@ work is the base column. Keeping an index below 0 has no mutant: looking it up g
     (`docs/arcs/checker-core-arc.md:669`), open, unminted, owns it; no live path shows the terms
     today.
   - `ensure-escapes` on `quote-val` (design §5 question 3), and its PRB-16 route, closed by `E7`.
-  - The refusal `solve-slots` discards (`kernel.chiral:1338`): `E290` (`checker-core/CK50`,
+  - The refusal `solve-slots` discards (`kernel.chiral:1342`): `E290` (`checker-core/CK50`,
     PRB-170). This element makes the discarded refusal cheap.
-  - A typed-source witness: none can be written after `E7` (P0), so the gate rests on built
-    values. A route `E7` leaves open would add one: `checker-core/CK46` (PRB-163), which shows no
-    closed divergent term today.
+  - A divergent typed-source witness: none can be written after `E7` (P0), so S0 to S2 rest on
+    an exponential body and the divergence rows on built values. A route `E7` leaves open would
+    add one: `checker-core/CK46` (PRB-163), which shows no closed divergent term today.
   - The prior art for the fork: the design's owed `research` run (§2, *Prior art*).
 - **Follow-on:** `checker-core/CK51`; `E290`; `E287`, which closes PRB-158's comparison half.
 - **Related:** [[arcs/checker-core-arc]], [[arcs/parts/checker-core-CK49]],
   [[arcs/parts/checker-core-CK44]], `E278` (`checker-core/CK42`), `E279`, `E287`
   (`checker-core/CK44`), `E260` (`checker-core/CK20`), `E7` (`checker-core/CK14`), `E276`, `E290`,
   `records/lenses/problems.md` PRB-16, PRB-158, PRB-163, PRB-170, [[working-discipline]].
+
+## Audit, SPEC level, 2026-11-08
+
+**Verdict: PASS.** Read at `HEAD` `668a122e`. `git diff --stat fbca2573 HEAD -- lib bin/chirality-bin`
+touches only `lib/protocol/render.chiral`, outside the kernel's closure for every line cited here,
+and `bin/chirality-bin` is sha256 `c529ea961d037a5e…`, so every kernel line above holds at this
+`HEAD`. The drafter's scratch (`e289s/`) was lost with the sandbox. Probes this pass ran on that
+binary over a `git archive` of `bin`, `lib` and `prog` in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e289a/`, one
+`bin/chirality check` at a time under `tools/contain/contain.sh -m 1024 -t 900`. Nothing was
+compiled to run, so the row verdicts and red sets stay reasoned, as the SPEC says, and step 0 runs
+them first.
+
+| # | probe | result |
+|---|---|---|
+| Q1 | S0 with two `d`s | `load: type mismatch`, 8 MB, 0.43 s |
+| Q2 | S0's extern beside `(def h I64 0)` | `OK`, 18 MB, 0.34 s |
+| Q3 | S0 | killed at the 1024 MB cap, 2.2 s |
+| Q4 | S1 | killed at the cap |
+| Q5 | S1 with two `d`s | `load: type mismatch`, 8 MB |
+| Q6 | S2 | killed at the cap |
+| Q7 | S2 with two `d`s | `load: cannot infer type parameters of bx`, 9 MB |
+| Q8 | §3's block less the two `E278` arms after `normalize` in `HEAD`'s kernel, both `subsume` lines moved; §4's witness less `kcase`, `got-ne`, G6, G7 and U, checked over it | `OK`, 89 MB, 1 s; the block 92 lines, 88 without the arms |
+| Q9 | Q8 with an extra argument on `rb-at`'s environment read | `load: cannot apply a non-function`: the check reaches the twin |
+| Q10 | MQ1 to MQ6, MQ8, MQ9 and MQ12 over Q8's kernel, each needle counted first | each needle one line; each kernel checks `OK` with Q8's witness |
+
+**Charter.**
+
+1. Citation truth: FIX. `sc-at` is `:1418-1437`; the refusal `solve-slots` discards is `:1342`
+   (`:1338` is the slot lookup), in §1 and §5; the ledger row already cites the moved lines; the
+   comment count of §3's block is 13; the line reading of `prog/gate-refine-bits.chiral` is `:57`,
+   `:75` and `:265` and its compile `:91-96`; the drafter's `contain.sh` moved to
+   `tools/contain/contain.sh`; `E276`'s worktree sha dropped, since it was remade. Every other
+   kernel, `E278`, `E260`, `E287`, design and `records/` citation reads as quoted.
+2. Code-forces honesty: FIX. The typed-source row was dropped on the reading that no typed source
+   reaches a costly refusal after `E7`. Divergence needs a recursive type or a paradox, and
+   `eval-term` leaves globals stuck (`kernel.chiral:724`); cost does not. Q1 to Q7 show a strictly
+   positive body that exhausts 1024 MB in the refusal's quote under each of s0's, s1's and s2's
+   shapes, and Q2 shows forming the type evaluates nothing, so the design's purpose for s0 to s2
+   holds and the rows are restored as S0 to S2. The twin was opened against `quote-val`,
+   `sc-at`, `E278`'s `quote-neut` arms and `push-args`' order: every level and index agrees
+   (design `:337-347`), and each row's value reaches `subsume` through a `conv-struct` arm that
+   applies no closure (`conv`'s eta test and `conv-struct`, `:771-807`; `conv-neut`, `:817-822`; `subtype`, `:910-934`).
+3. Plan sizing: holds. Step 1 is one commit under the build rule; step 2 is docs.
+4. Gate soundness: holds. Each mutant's needle occurs once and its kernel checks (Q10, and P5 for
+   MQ7, MQ10, MQ11, which need `E278`); each red set was re-derived from §3's code over each row's
+   values and agrees with §4, including MQ8's E2 reading `t-var -1` only after `E278`. S0 to S2
+   read the compiler under test; their deadline and its memory bound are measured (Q3).
+5. Residue: holds. `E290` is minted (`docs/elements/ledger.md:543`); `checker-core/CK51` is an
+   open roster row (`docs/arcs/checker-core-arc.md:669`), named as unminted.
+
+**Not re-run.** P2 to P4 read `E278`'s composed kernel, which went with the scratch; P3's
+non-exhaustive reading follows from `rb-neut` having no `_` arm over `E278`'s five `Neut` arms
+(`E278` SPEC `:293-294`). The ledger row for `E290` cites `:1338` for the drop, which is `:1342`;
+that row is outside this pass's write surface and `E290`'s SPEC re-takes it.
+
+**Prior art.** No `FD` row pins how a checker builds a conversion failure's message (§2's queries
+stand); the design's owed `research` run stands and the plan leans on none of it.
+
+**Next:** build after `E278` and `E279` land, from §3 step 0.
