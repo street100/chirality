@@ -1,0 +1,55 @@
+; e273-i64str-subject -- E273's subject generator, Phase 71
+; (docs/elements/specs/E273-i64-str-magnitude-SPEC.md §3 step 1, §4). A raw
+; entry module on prog/zero-subject.chiral's shape, its one entry
+; `e273-i64str-subject` named as compile-main by tools/test/judge.sh's
+; judge_blob. It writes to stdout one ELF of hand-written TAL whose entry, for
+; each of 78 values in turn, loads the value with ti-const, calls nb-i64s and
+; prints the cell with wrap-print, then returns 0. The ELF links whatever
+; native-lib the lib/ it was built over holds, so a mutant of
+; lib/lowering/tal/bytes.chiral runs without a compiler build.
+;
+; The values, in order: INT_MIN + 1, INT_MAX, 0, -1, 1; then for k from 1 to 18
+; the four 10^k - 1, 10^k, -(10^k - 1), -10^k, each power built by multiplying
+; by 10; then INT_MIN, built as shl 1 63, last, so a crash there loses no other
+; line. The goldens are prog/gate-i64-str.chiral's, built from digit strings.
+(import "lowering/compile-emit")
+(import "ports/stdio")
+
+(declare e273s-ladder (-> I64 I64 (List I64)))
+(def e273s-ladder
+  (lam (k p)
+    (case (<i 18 k)
+      (true (the (List I64) nil))
+      (false
+        (let (q (* p 10))
+          (cons (- q 1) (cons q (cons (- 0 (- q 1)) (cons (- 0 q) (e273s-ladder (+ k 1) q))))))))))
+
+(declare e273s-app (-> (List I64) (List I64) (List I64)))
+(def e273s-app (lam (xs ys) (case xs (nil ys) ((cons h t) (cons h (e273s-app t ys))))))
+
+(def e273s-values (List I64)
+  (cons (- 0 9223372036854775807) (cons 9223372036854775807 (cons 0 (cons (- 0 1) (cons 1
+    (e273s-app (e273s-ladder 1 1) (cons (shl 1 63) nil))))))))
+
+; three registers per value from r1: the word, the cell, the print's result
+(declare e273s-prints (-> (List I64) I64 TCode))
+(def e273s-prints
+  (lam (vs r)
+    (case vs
+      (nil (t-seq (ti-const r 0) (ti-ret r)))
+      ((cons v t)
+        (t-seq (ti-const r v)
+        (t-seq (ti-call (+ r 1) "nb-i64s" (cons r nil))
+        (t-seq (ti-call (+ r 2) "wrap-print" (cons (+ r 1) nil))
+          (e273s-prints t (+ r 3)))))))))
+
+; 78 values take r1 to r234, the return r235
+(def e273s-entry TIFn (ti-fn "e273s-entry" 1 236 (e273s-prints e273s-values 1)))
+
+(def e273s-off (-> (Maybe I64) I64) (lam (m) (case m ((some v) v) (none 0))))
+(def e273-i64str-subject (=> I64 I64)
+  (lam (n)
+    (case (emit (app-tfn (cons e273s-entry nil) (app-tfn native-lib link-lib)) nil)
+      ((pair code offs)
+        (do (put (bytes->str (assemble-elf code (e273s-off (offs-lookup offs "e273s-entry")) (e273s-off (offs-lookup offs "heapptr"))
+              (e273s-off (offs-lookup offs "heapbase")) (e273s-off (offs-lookup offs "heapend")) (e273s-off (offs-lookup offs "heapreserve"))))) 0)))))

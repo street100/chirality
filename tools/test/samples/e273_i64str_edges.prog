@@ -1,0 +1,28 @@
+; e273_i64str_edges.prog -- Phase 71's R2 to R5 (E273,
+; docs/elements/specs/E273-i64-str-magnitude-SPEC.md §4).
+; exit 0 = 77 lines on stdout, one i64->str each: INT_MIN + 1, INT_MAX, 0, -1, 1, then for k from 1 to 18 the four 10^k - 1, 10^k, -(10^k - 1), -10^k
+; Each power is built by multiplying by 10. The goldens are the judge's, built
+; from digit strings (prog/gate-i64-str.chiral).
+(import "prelude/prelude")
+(import "ports/stdio")
+
+(def e273-line (=> I64 Unit) (lam (v) (do (put (i64->str v)) (put "\n"))))
+
+(declare e273-ladder (=> I64 I64 I64))
+(def e273-ladder
+  (lam (k p)
+    (case (<i 18 k)
+      (true 0)
+      (false
+        (let (q (* p 10))
+          (do (e273-line (- q 1)) (e273-line q) (e273-line (- 0 (- q 1))) (e273-line (- 0 q))
+              (e273-ladder (+ k 1) q)))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (do (e273-line (- 0 9223372036854775807))
+        (e273-line 9223372036854775807)
+        (e273-line 0)
+        (e273-line (- 0 1))
+        (e273-line 1)
+        (e273-ladder 1 1))))

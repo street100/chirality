@@ -1,0 +1,8 @@
+; e273_i64str_int_min.prog -- Phase 71's R1 (E273, closes PRB-78;
+; docs/elements/specs/E273-i64-str-magnitude-SPEC.md §4). Moved from
+; punch/runs_i64str_int_min_segv.prog, where it exited 139: nb-fill wrote below
+; INT_MIN's two-byte cell without end. Its body is kept byte for byte.
+; exit 9 = before, the twenty bytes -9223372036854775808, after, on stdout
+(import "prelude/prelude")
+(import "ports/stdio")
+(def compile-main (=> I64 I64) (lam (n) (do (put "before\n") (put (i64->str -9223372036854775808)) (put "\nafter\n") 9)))

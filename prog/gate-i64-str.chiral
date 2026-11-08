@@ -1,0 +1,370 @@
+; gate-i64-str.chiral -- E273's native judge, suite Phase 71
+; (docs/elements/specs/E273-i64-str-magnitude-SPEC.md §3 step 1, §4). A raw
+; entry module (records/author-calls.md:698), its entry `gate-i64-str-main`,
+; built by tools/test/judge.sh's `judge_build` with the promoted binary and run
+; last by tools/test/i64-str.sh, which hands it its inputs on stdin as lines:
+;
+;   chirality <path>            bin/chirality, the front door each fixture is
+;                               built through
+;   compiler <path>             the compiler under test, $CHIRALITY_COMPILE or
+;                               bin/chirality-bin. A child of gj-run starts with
+;                               an empty environment (the spawn's execve passes
+;                               envp [NULL], lib/lowering/tal/sys.chiral's
+;                               nb-cmd-child), so the judge hands it to the
+;                               front door as CHIRALITY_COMPILE itself
+;   scratch <dir>               where the judge writes the fixtures' ELFs
+;   fixture R1|EDGES|R6 <path>  the three fixtures under tools/test/samples/
+;   subject base <elf>          prog/e273-i64str-subject.chiral built over lib/
+;   mut <name> <base-src> <mut-src> <elf>   one per mutant: the subject built
+;                               over a scratch lib/ holding one edit to
+;                               lowering/tal/bytes.chiral
+;   mode full                   run the mutant rows
+;
+; Every golden is built here from digit strings, never by calling i64->str:
+; the judge is built by the promoted binary, whose i64->str is the code under
+; test. A fixture's exit is read from its own header, the first comment line
+; holding `exit N =`, the form prog/gate-test-floor.chiral's run group reads.
+;
+; The rows, 12:
+;
+;   R1  e273_i64str_int_min.prog: its header's exit 9, stdout exactly
+;       before, -9223372036854775808, after
+;   R2  e273_i64str_edges.prog line 1: INT_MIN + 1, PRB-78's control
+;   R3  line 2: INT_MAX
+;   R4  lines 3 to 5: 0, -1, 1
+;   R5  lines 6 to 77: ±(10^k - 1) and ±10^k for k from 1 to 18, nothing after
+;   R6  e273_i64str_parse_wrap.prog: -9223372036854775808. Labelled PRB-144:
+;       its input is str->i64's wrap past the range, and PRB-144's fix reddens
+;       it by design
+;   S   the subject over lib/: exit 0, its 78 lines byte-equal, INT_MIN last
+;   SC  the controls beside INT_MIN in the subject: INT_MIN + 1, INT_MAX, 0, -1
+;   M0  the three mutants handed in, in the table's order
+;   MM  the multiplier minus one, -3689348814741910324: ran, exit 0, red on
+;       min+1, max, min and the 36 lines ±10^k, 39 lines
+;   MS  the shift 4 for 3: ran, exit 0, red on min+1, max, min and every
+;       ladder line but ±9, 73 lines
+;   MA  today's three routines spliced back from
+;       tools/test/samples/e273/nb-i64s-today.chiral: the min line absent and
+;       the run killed by signal 11
+;
+; A mutant is killed only when the base subject is green and its outcome and
+; red set equal the prediction; any other set is red with both printed, as
+; Phases 56 and 61 compare. The red sets of MM and MS are the SPEC's model
+; (64-bit wrap, mulhu, logical shr, a byte write keeping the low eight bits)
+; over the 78 subject values, rank 3. MA's signal is rank 4, LABELLED: read
+; off this gate's first run, before the routine changed, where the base
+; subject died the same way at INT_MIN.
+;
+; The judge imports the floor it runs on and the preludes, and nothing of what
+; it judges: the fixtures and the subjects are built by others. It declares no
+; extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gi-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gi-get key r)))))))
+(def gi-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gi-all key r)))
+          (false (gi-all key r)))))))
+(def gi-nth (-> I64 (List Str) Str)
+  (lam (k ls) (case ls (nil "") ((cons h t) (case (=i k 0) (true h) (false (gi-nth (- k 1) t)))))))
+(def gi-drop (-> I64 (List Str) (List Str))
+  (lam (k ls) (case (<i k 1) (true ls) (false (case ls (nil ls) ((cons h t) (gi-drop (- k 1) t)))))))
+(def gi-read (=> Str Bytes) (lam (p) (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))
+
+; ---- the header's exit -----------------------------------------------------
+
+(declare gi-digits (-> Str I64 I64))
+(def gi-digits
+  (lam (s i)
+    (case (<i i (str-len s))
+      (false i)
+      (true (case (str-contains "0123456789" (str-sub s i (+ i 1)))
+              (true (gi-digits s (+ i 1)))
+              (false i))))))
+; `exit N =` anywhere in the line, the first that parses; -1 when none does
+(declare gi-exit-at (-> Str I64 I64))
+(def gi-exit-at
+  (lam (l from)
+    (let (j (str-find-from l "exit " from))
+      (case (<i j 0)
+        (true (- 0 1))
+        (false
+          (let (k1 (gi-digits l (+ j 5)))
+            (case (and (<i (+ j 5) k1) (str-eq (str-sub l k1 (+ k1 2)) " ="))
+              (true (str->i64 (str-sub l (+ j 5) k1)))
+              (false (gi-exit-at l (+ j 1))))))))))
+(declare gi-want (-> (List Str) I64))
+(def gi-want
+  (lam (ls)
+    (case ls
+      (nil (- 0 1))
+      ((cons l r)
+        (case (str-starts-with ";" l)
+          (false (gi-want r))
+          (true (let (w (gi-exit-at l 0)) (case (<i w 0) (true (gi-want r)) (false w)))))))))
+
+; ---- the goldens, from digit strings ----------------------------------------
+
+; kind: 0 the small words, 1 the ends of the range, 2 a line of nines, 3 a power
+(data GiLine () (gi-line (label Str) (want Str) (kind I64) (k I64)))
+
+(def gi-min Str "-9223372036854775808")
+(def gi-min1 Str "-9223372036854775807")
+(def gi-max Str "9223372036854775807")
+
+(declare gi-rep (-> Str I64 Str))
+(def gi-rep (lam (s k) (case (<i k 1) (true "") (false (str-cat s (gi-rep s (- k 1)))))))
+
+(declare gi-ladder (-> I64 (List GiLine)))
+(def gi-ladder
+  (lam (k)
+    (case (<i 18 k)
+      (true (the (List GiLine) nil))
+      (false
+        (let (n (gi-rep "9" k))
+          (let (p (str-cat "1" (gi-rep "0" k)))
+            (let (pk (str-cat "10^" (i64->str k)))
+              (cons (gi-line (str-cat pk "-1") n 2 k)
+              (cons (gi-line pk p 3 k)
+              (cons (gi-line (str-cat "-(" (str-cat pk "-1)")) (str-cat "-" n) 2 k)
+              (cons (gi-line (str-cat "-" pk) (str-cat "-" p) 3 k)
+                (gi-ladder (+ k 1)))))))))))))
+
+(declare gi-app (-> (List GiLine) (List GiLine) (List GiLine)))
+(def gi-app (lam (xs ys) (case xs (nil ys) ((cons h t) (cons h (gi-app t ys))))))
+
+(def gi-ends (List GiLine) (cons (gi-line "min+1" gi-min1 1 0) (cons (gi-line "max" gi-max 1 0) nil)))
+(def gi-small (List GiLine)
+  (cons (gi-line "0" "0" 0 0) (cons (gi-line "-1" "-1" 0 0) (cons (gi-line "1" "1" 0 0) nil))))
+(def gi-controls (List GiLine) (gi-app gi-ends (cons (gi-line "0" "0" 0 0) (cons (gi-line "-1" "-1" 0 0) nil))))
+(def gi-edges (List GiLine) (gi-app gi-ends (gi-app gi-small (gi-ladder 1))))
+(def gi-subject (List GiLine) (gi-app gi-edges (cons (gi-line "min" gi-min 1 0) nil)))
+
+; ---- red sets --------------------------------------------------------------
+
+(def gi-join (-> Str Str Str)
+  (lam (a b) (case (=i (str-len b) 0) (true a) (false (str-cat a (str-cat " " b))))))
+
+; the labels of the lines that differ from their golden; with `end`, `tail`
+; when anything but the final newline follows the last golden line
+(declare gi-reds (-> (List GiLine) (List Str) Bool Str))
+(def gi-reds
+  (lam (ws got end)
+    (case ws
+      (nil
+        (case end
+          (false "")
+          (true (case got
+                  (nil "")
+                  ((cons g r) (case (and (=i (str-len g) 0) (case r (nil true) ((cons a b) false))) (true "") (false "tail")))))))
+      ((cons w r)
+        (case w
+          ((gi-line l want kd k)
+            (let (rest (gi-reds r (gi-drop 1 got) end))
+              (case (str-eq (gi-nth 0 got) want)
+                (true rest)
+                (false (gi-join l rest))))))))))
+
+; what a mutant reddens, by the SPEC's model
+(def gi-predicts (-> Str GiLine Bool)
+  (lam (m w)
+    (case w
+      ((gi-line l want kd k)
+        (case (str-eq m "MM") (true (or (=i kd 1) (=i kd 3))) (false
+        (case (str-eq m "MS") (true (or (or (=i kd 1) (=i kd 3)) (and (=i kd 2) (<i 1 k)))) (false
+        (str-eq l "min")))))))))
+(declare gi-pred-set (-> Str (List GiLine) Str))
+(def gi-pred-set
+  (lam (m ws)
+    (case ws
+      (nil "")
+      ((cons w r)
+        (case (gi-predicts m w)
+          (true (case w ((gi-line l want kd k) (gi-join l (gi-pred-set m r)))))
+          (false (gi-pred-set m r)))))))
+(declare gi-count (-> Str (List GiLine) I64))
+(def gi-count
+  (lam (m ws) (case ws (nil 0) ((cons w r) (+ (case (gi-predicts m w) (true 1) (false 0)) (gi-count m r))))))
+(def gi-pred-end (-> Str Str)
+  (lam (m) (case (str-eq m "MA") (true "killed by signal 11") (false "ran, exit 0"))))
+
+; ---- runs ------------------------------------------------------------------
+
+(def gi-cc-deadline Deadline (dl-ms 300000))
+(def gi-deadline Deadline (dl-ms 60000))
+
+; `CHIRALITY_COMPILE=CC chirality compile SRC -o OUT`. The child shell is
+; handed the paths as arguments; it opens nothing the judge reads.
+(def gi-compile (=> Str Str Str Str GjRunR)
+  (lam (bin cc src out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "CHIRALITY_COMPILE=\"$3\" exec \"$0\" compile \"$1\" -o \"$2\" >/dev/null" (cons bin (cons src (cons out (cons cc nil)))))))
+      gi-cc-deadline gr-none)))
+
+; a run, as how it ended and what it wrote to stdout
+(data GiOut () (gi-out (seen Str) (out Str)))
+(def gi-outcome (-> GjRunR GiOut)
+  (lam (r)
+    (case r
+      ((gj-ran x o e) (gi-out (gj-run-show r) (gj-obs-text o)))
+      ((gj-signaled s o e) (gi-out (gj-run-show r) (bytes->str o)))
+      ((gj-timed-out o e) (gi-out (gj-run-show r) (bytes->str o)))
+      (_ (gi-out (gj-run-show r) "")))))
+(def gi-run (=> Str GiOut) (lam (p) (gi-outcome (gj-run p gi-deadline gr-none))))
+
+; a fixture built through the front door and run; `seen` names a failed build
+(data GiFx () (gi-fx (want I64) (o GiOut)))
+(def gi-fixture (=> Str Str Str Str Str GiFx)
+  (lam (bin cc scratch tag path)
+    (let (want (gi-want (str-split "\n" (bytes->str (gi-read path)))))
+      (let (elf (str-cat scratch (str-cat "/" (str-cat tag ".elf"))))
+        (let (b (gi-compile bin cc path elf))
+          (case b
+            ((gj-ran x o e)
+              (case x
+                ((ob-exit code)
+                  (case (=i code 0)
+                    (true (gi-fx want (gi-run elf)))
+                    (false (gi-fx want (gi-out (str-cat "did not build: " (gj-obs-text e)) "")))))
+                (_ (gi-fx want (gi-out (str-cat "did not build: " (gj-run-show b)) "")))))
+            (_ (gi-fx want (gi-out (str-cat "did not build: " (gj-run-show b)) "")))))))))
+
+(def gi-flat (-> Str Str) (lam (s) (str-replace s "\n" "|")))
+
+; ---- rows ------------------------------------------------------------------
+
+(def gi-law-dec ExProv (pv-meaning "the decimal spelling of the word, from digit strings, PRB-78"))
+(def gi-law-hdr ExProv (pv-meaning "the fixture's header, `exit N =`"))
+(def gi-law-model ExProv (pv-meaning "the SPEC's model of the mutant over the 78 subject values, §4"))
+(def gi-pinned ExProv (pv-derived "MA's signal, read off this gate's first run on the untouched routine"))
+
+; a row over a whole text, its failure printing both sides
+(def gi-text (=> GjCount Str Str ExProv Str Str GjCount)
+  (lam (c label id src want got)
+    (case (str-eq got want)
+      (true (gj-row c label (ex (obk-given id) (ob-bytes (str->bytes want)) src) (ob-bytes (str->bytes got))))
+      (false (gj-fail c label (str-cat "got " (str-cat got (str-cat ", want " want))))))))
+
+; a fixture's run ended at its header's exit
+(def gi-ended (-> GiFx Bool)
+  (lam (f) (case f ((gi-fx want o) (case o ((gi-out seen out) (and (<=i 0 want) (str-eq seen (str-cat "ran, " (obs-show (ob-exit want)))))))))))
+(def gi-fx-show (-> GiFx Str)
+  (lam (f) (case f ((gi-fx want o) (case o ((gi-out seen out)
+    (case (<i want 0) (true "no `exit N =` header")
+      (false (str-cat seen (str-cat ", header wants exit " (i64->str want)))))))))))
+(def gi-fx-out (-> GiFx Str) (lam (f) (case f ((gi-fx want o) (case o ((gi-out seen out) out))))))
+
+; R1, R6: the whole stdout
+(def gi-whole (=> GjCount Str Str GiFx Str GjCount)
+  (lam (c label id f want)
+    (case (gi-ended f)
+      (false (gj-fail c label (gi-fx-show f)))
+      (true (gi-text c label id gi-law-dec (gi-flat want) (gi-flat (gi-fx-out f)))))))
+
+; R2 to R5: the lines from `from` against their goldens
+(def gi-lines (=> GjCount Str Str GiFx (List GiLine) I64 Bool GjCount)
+  (lam (c label id f ws from end)
+    (case (gi-ended f)
+      (false (gj-fail c label (gi-fx-show f)))
+      (true
+        (let (got (gi-drop from (str-split "\n" (gi-fx-out f))))
+          (let (reds (gi-reds ws got end))
+            (case (=i (str-len reds) 0)
+              (true (gj-row c label (ex (obk-given id) (ob-int 0) gi-law-dec) (ob-int 0)))
+              (false (gj-fail c label (str-cat "red: " (str-cat reds (str-cat "; got " (gi-flat (gi-fx-out f))))))))))))))
+
+; S: the base subject, all 78 lines and exit 0
+(def gi-subject-ok (-> GiOut Bool)
+  (lam (o) (case o ((gi-out seen out)
+    (and (str-eq seen "ran, exit 0") (=i (str-len (gi-reds gi-subject (str-split "\n" out) true)) 0))))))
+(def gi-set-of (-> GiOut Str)
+  (lam (o) (case o ((gi-out seen out) (str-cat seen (str-cat " [" (str-cat (gi-reds gi-subject (str-split "\n" out) true) "]")))))))
+
+; ---- the mutants -----------------------------------------------------------
+
+(def gi-mut-what (-> Str Str)
+  (lam (m)
+    (case (str-eq m "MM") (true "the multiplier minus one") (false
+    (case (str-eq m "MS") (true "the shift 4 for 3") (false
+    (case (str-eq m "MA") (true "today's three routines spliced back") (false "unlisted"))))))))
+
+(def gi-mut (=> GjCount Bool Str GjCount)
+  (lam (c green m)
+    (let (w (str-split " " m))
+      (let (l (gi-nth 0 w))
+        (let (label (str-cat l (str-cat " " (gi-mut-what l))))
+          (let (base (gi-read (gi-nth 1 w)))
+            (let (mut (gi-read (gi-nth 2 w)))
+              (case (or (or (=i (blen base) 0) (=i (blen mut) 0)) (bytes=? base mut))
+                (true (gj-fail c label "the mutant source is empty or equal to the base"))
+                (false
+                  (case green
+                    (false (gj-fail c label (str-cat "the base subject is red, so no mutant is read; it reads " (gi-set-of (gi-run (gi-nth 3 w))))))
+                    (true
+                      (let (want (str-cat (gi-pred-end l) (str-cat " [" (str-cat (gi-pred-set l gi-subject) "]"))))
+                        (let (got (gi-set-of (gi-run (gi-nth 3 w))))
+                          (gi-text c (str-cat label (str-cat ", killed: " (str-cat (gi-pred-end l) (str-cat ", "
+                                     (str-cat (i64->str (gi-count l gi-subject)) " red, as predicted")))))
+                            l (case (str-eq l "MA") (true gi-pinned) (false gi-law-model)) want got))))))))))))))
+(declare gi-muts (=> GjCount Bool (List Str) GjCount))
+(def gi-muts (lam (c g ms) (case ms (nil c) ((cons m r) (gi-muts (gi-mut c g m) g r)))))
+(declare gi-labels (-> (List Str) Str))
+(def gi-labels (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gi-nth 0 (str-split " " m)) (str-cat " " (gi-labels r)))))))
+
+; ---- entry -----------------------------------------------------------------
+
+(def gi-fx-of (-> Str (List Str) Str)
+  (lam (tag fs) (case fs (nil "") ((cons f r) (case (str-starts-with (str-cat tag " ") f) (true (str-sub f (+ (str-len tag) 1) (str-len f))) (false (gi-fx-of tag r)))))))
+
+(def gate-i64-str-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (bin (gi-get "chirality" ls))
+        (let (cc (gi-get "compiler" ls))
+        (let (scr (gi-get "scratch" ls))
+          (let (fs (gi-all "fixture" ls))
+            (let (f1 (gi-fixture bin cc scr "r1" (gi-fx-of "R1" fs)))
+            (let (fe (gi-fixture bin cc scr "edges" (gi-fx-of "EDGES" fs)))
+            (let (f6 (gi-fixture bin cc scr "r6" (gi-fx-of "R6" fs)))
+            (let (c1 (gi-whole gj-zero "R1 INT_MIN between before and after, exit 9 by its header" "R1" f1
+                       (str-cat "before\n" (str-cat gi-min "\nafter\n"))))
+            (let (c2 (gi-lines c1 "R2 INT_MIN + 1, PRB-78's control" "R2" fe (cons (gi-line "min+1" gi-min1 1 0) nil) 0 false))
+            (let (c3 (gi-lines c2 "R3 INT_MAX" "R3" fe (cons (gi-line "max" gi-max 1 0) nil) 1 false))
+            (let (c4 (gi-lines c3 "R4 0, -1, 1" "R4" fe gi-small 2 false))
+            (let (c5 (gi-lines c4 "R5 ±(10^k - 1) and ±10^k for k from 1 to 18, nothing after" "R5" fe (gi-ladder 1) 5 true))
+            (let (c6 (gi-whole c5 "R6 str->i64 of 9223372036854775808, spelled [PRB-144]" "R6" f6 gi-min))
+            (let (so (gi-run (gi-get "subject base" ls)))
+            (let (green (gi-subject-ok so))
+            (let (c7 (case green
+                       (true (gj-row c6 "S the subject over lib/: 78 lines, INT_MIN last, exit 0" (ex (obk-given "S") (ob-int 0) gi-law-dec) (ob-int 0)))
+                       (false (gj-fail c6 "S the subject over lib/" (gi-set-of so)))))
+            (let (c8 (case so ((gi-out seen out)
+                       (let (reds (gi-reds gi-controls (str-split "\n" out) false))
+                         (case (=i (str-len reds) 0)
+                           (true (gj-row c7 "SC the controls beside INT_MIN in the subject: INT_MIN + 1, INT_MAX, 0, -1" (ex (obk-given "SC") (ob-int 0) gi-law-dec) (ob-int 0)))
+                           (false (gj-fail c7 "SC the controls beside INT_MIN in the subject" (str-cat "red: " reds))))))))
+              (case (str-eq (gi-get "mode" ls) "full")
+                (false (gj-tally "i64-str" c8))
+                (true
+                  (let (ms (gi-all "mut" ls))
+                    (let (c9 (gi-text c8 "M0 the three mutants are handed in, in the table's order" "M0" gi-law-model "MM MS MA " (gi-labels ms)))
+                      (gj-tally "i64-str" (gi-muts c9 green ms))))))))))))))))))))))))))

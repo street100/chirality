@@ -1,0 +1,10 @@
+; e273_i64str_parse_wrap.prog -- Phase 71's R6 (E273,
+; docs/elements/specs/E273-i64-str-magnitude-SPEC.md §4).
+; exit 0 = the twenty bytes -9223372036854775808 on stdout
+; Its input is PRB-144's: str->i64 folds 9223372036854775808 past the range to
+; INT_MIN (lib/prelude/prelude.chiral:139-147). PRB-144's fix reddens this row
+; by design and rewrites it to its own refusal.
+(import "prelude/prelude")
+(import "ports/stdio")
+
+(def compile-main (=> I64 I64) (lam (n) (do (put (i64->str (str->i64 "9223372036854775808"))) 0)))

@@ -1,0 +1,78 @@
+; nb-i64s-today.chiral -- mutant MA's overlay for Phase 71 (E273,
+; docs/elements/specs/E273-i64-str-magnitude-SPEC.md §4). Lines 258 to 328 of
+; lib/lowering/tal/bytes.chiral at 3b67e4c8, verbatim below this header: the
+; three routines before E273, whose nb-fill never ends below INT_MIN's
+; two-byte cell (PRB-78). tools/test/i64-str.sh splices this file over the span
+; from `(def nb-digits-t TIFn` to the line before `; substring search` in a
+; scratch lib/. It is spliced, never compiled on its own.
+(def nb-digits-t TIFn
+  (ti-fn "nb-digits" 1 8
+    (t-seq (ti-const 1 10)
+    (t-seq (ti-prim 2 (op-lti) 0 1)
+      (ti-tcase 2 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-const 3 1) (ti-ret 3)))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-prim 4 (op-div) 0 1)
+          (t-seq (ti-call 5 "nb-digits" (cons 4 nil))
+          (t-seq (ti-const 6 1)
+          (t-seq (ti-prim 7 (op-add) 5 6)
+            (ti-ret 7))))))
+        nil))
+        none)))))
+
+(def nb-fill-t TIFn
+  (ti-fn "nb-fill" 3 13
+    (t-seq (ti-const 3 10)
+    (t-seq (ti-prim 4 (op-mod) 1 3)
+    (t-seq (ti-const 5 48)
+    (t-seq (ti-prim 6 (op-add) 4 5)
+    (t-seq (ti-bput 0 2 6)
+    (t-seq (ti-prim 7 (op-div) 1 3)
+    (t-seq (ti-const 8 0)
+    (t-seq (ti-prim 9 (op-eqi) 7 8)
+      (ti-tcase 9 false
+        (cons (pair (pair 0 nil) (ti-ret 0))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-const 10 1)
+          (t-seq (ti-prim 11 (op-sub) 2 10)
+          (t-seq (ti-call 12 "nb-fill" (cons 0 (cons 7 (cons 11 nil))))
+            (ti-ret 12)))))
+        nil))
+        none)))))))))))
+
+(def nb-i64s-t TIFn
+  (ti-fn "nb-i64s" 1 19
+    (t-seq (ti-const 1 0)
+    (t-seq (ti-prim 2 (op-eqi) 0 1)
+      (ti-tcase 2 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-const 3 1)
+          (t-seq (ti-bnew 4 3)
+          (t-seq (ti-const 5 48)
+          (t-seq (ti-bput 4 1 5)
+            (ti-ret 4))))))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-prim 6 (op-lti) 0 1)
+            (ti-tcase 6 false
+              (cons (pair (pair 0 nil)
+                (t-seq (ti-prim 7 (op-sub) 1 0)
+                (t-seq (ti-call 8 "nb-digits" (cons 7 nil))
+                (t-seq (ti-const 9 1)
+                (t-seq (ti-prim 10 (op-add) 8 9)
+                (t-seq (ti-bnew 11 10)
+                (t-seq (ti-const 12 45)
+                (t-seq (ti-bput 11 1 12)
+                (t-seq (ti-call 13 "nb-fill" (cons 11 (cons 7 (cons 8 nil))))
+                  (ti-ret 13))))))))))
+              (cons (pair (pair 1 nil)
+                (t-seq (ti-call 14 "nb-digits" (cons 0 nil))
+                (t-seq (ti-bnew 15 14)
+                (t-seq (ti-const 16 1)
+                (t-seq (ti-prim 17 (op-sub) 14 16)
+                (t-seq (ti-call 18 "nb-fill" (cons 15 (cons 0 (cons 17 nil))))
+                  (ti-ret 18)))))))
+              nil))
+              none)))
+        nil))
+        none)))))

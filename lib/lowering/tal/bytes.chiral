@@ -254,76 +254,75 @@
     (t-seq (ti-prim 8 (op-add) 2 7)
       (ti-ret 8))))))))))
 
-; decimal rendering: digit count, then fill from the low end
+; decimal rendering (E273, closes PRB-78). u is the magnitude as an unsigned
+; word: 0 - n for n < 0, else n. q(u) = shr(mulhu(u, M), 3) with
+; M = 0xCCCCCCCCCCCCCCCD is u div 10 exactly for every 64-bit u (Granlund and
+; Montgomery, Theorem 4.2). nb-digits counts and nb-fill writes over the one
+; sequence u, q(u), q(q(u)), ..., each ending when q = 0, so the last write
+; lands at index 0 or 1 for every I64, INT_MIN included.
 (def nb-digits-t TIFn
-  (ti-fn "nb-digits" 1 8
-    (t-seq (ti-const 1 10)
+  (ti-fn "nb-digits" 1 11
+    (t-seq (ti-const 1 -3689348814741910323)
+    (t-seq (ti-prim 2 (op-mulhu) 0 1)
+    (t-seq (ti-const 3 3) (t-seq (ti-prim 4 (op-shr) 2 3)
+    (t-seq (ti-const 5 0)
+    (t-seq (ti-prim 6 (op-eqi) 4 5)
+      (ti-tcase 6 false
+        (cons (pair (pair 0 nil)
+          (t-seq (ti-const 7 1) (ti-ret 7)))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-call 8 "nb-digits" (cons 4 nil))
+          (t-seq (ti-const 9 1)
+          (t-seq (ti-prim 10 (op-add) 8 9)
+            (ti-ret 10)))))
+        nil))
+        none)))))))))
+
+(def nb-fill-t TIFn
+  (ti-fn "nb-fill" 3 17
+    (t-seq (ti-const 3 -3689348814741910323)
+    (t-seq (ti-prim 4 (op-mulhu) 1 3)
+    (t-seq (ti-const 5 3) (t-seq (ti-prim 6 (op-shr) 4 5)
+    (t-seq (ti-const 7 10)
+    (t-seq (ti-prim 8 (op-mul) 6 7)
+    (t-seq (ti-prim 9 (op-sub) 1 8)
+    (t-seq (ti-const 10 48)
+    (t-seq (ti-prim 11 (op-add) 9 10)
+    (t-seq (ti-bput 0 2 11)
+    (t-seq (ti-const 12 0)
+    (t-seq (ti-prim 13 (op-eqi) 6 12)
+      (ti-tcase 13 false
+        (cons (pair (pair 0 nil) (ti-ret 0))
+        (cons (pair (pair 1 nil)
+          (t-seq (ti-const 14 1)
+          (t-seq (ti-prim 15 (op-sub) 2 14)
+          (t-seq (ti-call 16 "nb-fill" (cons 0 (cons 6 (cons 15 nil))))
+            (ti-ret 16)))))
+        nil))
+        none)))))))))))))))
+
+(def nb-i64s-t TIFn
+  (ti-fn "nb-i64s" 1 15
+    (t-seq (ti-const 1 0)
     (t-seq (ti-prim 2 (op-lti) 0 1)
       (ti-tcase 2 false
         (cons (pair (pair 0 nil)
-          (t-seq (ti-const 3 1) (ti-ret 3)))
+          (t-seq (ti-prim 3 (op-sub) 1 0)
+          (t-seq (ti-call 4 "nb-digits" (cons 3 nil))
+          (t-seq (ti-const 5 1)
+          (t-seq (ti-prim 6 (op-add) 4 5)
+          (t-seq (ti-bnew 7 6)
+          (t-seq (ti-const 8 45)
+          (t-seq (ti-bput 7 1 8)
+          (t-seq (ti-call 9 "nb-fill" (cons 7 (cons 3 (cons 4 nil))))
+            (ti-ret 9))))))))))
         (cons (pair (pair 1 nil)
-          (t-seq (ti-prim 4 (op-div) 0 1)
-          (t-seq (ti-call 5 "nb-digits" (cons 4 nil))
-          (t-seq (ti-const 6 1)
-          (t-seq (ti-prim 7 (op-add) 5 6)
-            (ti-ret 7))))))
-        nil))
-        none)))))
-
-(def nb-fill-t TIFn
-  (ti-fn "nb-fill" 3 13
-    (t-seq (ti-const 3 10)
-    (t-seq (ti-prim 4 (op-mod) 1 3)
-    (t-seq (ti-const 5 48)
-    (t-seq (ti-prim 6 (op-add) 4 5)
-    (t-seq (ti-bput 0 2 6)
-    (t-seq (ti-prim 7 (op-div) 1 3)
-    (t-seq (ti-const 8 0)
-    (t-seq (ti-prim 9 (op-eqi) 7 8)
-      (ti-tcase 9 false
-        (cons (pair (pair 0 nil) (ti-ret 0))
-        (cons (pair (pair 1 nil)
-          (t-seq (ti-const 10 1)
-          (t-seq (ti-prim 11 (op-sub) 2 10)
-          (t-seq (ti-call 12 "nb-fill" (cons 0 (cons 7 (cons 11 nil))))
-            (ti-ret 12)))))
-        nil))
-        none)))))))))))
-
-(def nb-i64s-t TIFn
-  (ti-fn "nb-i64s" 1 19
-    (t-seq (ti-const 1 0)
-    (t-seq (ti-prim 2 (op-eqi) 0 1)
-      (ti-tcase 2 false
-        (cons (pair (pair 0 nil)
-          (t-seq (ti-const 3 1)
-          (t-seq (ti-bnew 4 3)
-          (t-seq (ti-const 5 48)
-          (t-seq (ti-bput 4 1 5)
-            (ti-ret 4))))))
-        (cons (pair (pair 1 nil)
-          (t-seq (ti-prim 6 (op-lti) 0 1)
-            (ti-tcase 6 false
-              (cons (pair (pair 0 nil)
-                (t-seq (ti-prim 7 (op-sub) 1 0)
-                (t-seq (ti-call 8 "nb-digits" (cons 7 nil))
-                (t-seq (ti-const 9 1)
-                (t-seq (ti-prim 10 (op-add) 8 9)
-                (t-seq (ti-bnew 11 10)
-                (t-seq (ti-const 12 45)
-                (t-seq (ti-bput 11 1 12)
-                (t-seq (ti-call 13 "nb-fill" (cons 11 (cons 7 (cons 8 nil))))
-                  (ti-ret 13))))))))))
-              (cons (pair (pair 1 nil)
-                (t-seq (ti-call 14 "nb-digits" (cons 0 nil))
-                (t-seq (ti-bnew 15 14)
-                (t-seq (ti-const 16 1)
-                (t-seq (ti-prim 17 (op-sub) 14 16)
-                (t-seq (ti-call 18 "nb-fill" (cons 15 (cons 0 (cons 17 nil))))
-                  (ti-ret 18)))))))
-              nil))
-              none)))
+          (t-seq (ti-call 10 "nb-digits" (cons 0 nil))
+          (t-seq (ti-bnew 11 10)
+          (t-seq (ti-const 12 1)
+          (t-seq (ti-prim 13 (op-sub) 10 12)
+          (t-seq (ti-call 14 "nb-fill" (cons 11 (cons 0 (cons 13 nil))))
+            (ti-ret 14)))))))
         nil))
         none)))))
 
