@@ -163,6 +163,10 @@ Each step builds in a worktree of the commit the previous step landed, as `E84`'
     returned. HOLDS lets the build start; AMEND or REOPEN sends this SPEC back to
     `design-to-spec` with the amended answer, and a checked pop would add its row and mutant
     beside K1 and MK.
+    ⚑ *Returned 2026-11-08 as REOPEN (`records/memory-discipline.md` MD-17): class 4 held by
+    bounds alone does not meet §1's ruling, design question 6 re-runs between a link kept out
+    of every cell and a link checked on pop, and this SPEC returns to `design-to-spec` after
+    that re-run and its audit; until then step 0 stops here.*
   - Phase 87 is free: no `run_phase 87` at `HEAD`, none claimed under `docs/elements/specs/`
     or proposed in `.planning/DISPATCH-QUEUE.md`. Else the next number that collides with
     nothing, said in the step's commit.

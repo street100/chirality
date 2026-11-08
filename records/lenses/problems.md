@@ -2448,3 +2448,17 @@
 - checked:  2026-11-08
 - owner:    none. Freeing is `memory-discipline` M2; the gate's corpus size is the harness's
 - from:     none
+
+### PRB-177 `nb-poll` takes its entry count unrelated to its cell, so a checked program hands the kernel a count past the cell and `poll` writes `revents` into the neighbouring cells
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    `lib/ports/sock.port:74`; `nb-sys-poll`, `lib/lowering/tal/sys.chiral:308-312`; `lib/lowering/tal/crossing-wraps.chiral:24`
+- claim:    A program that passes every check stays inside its buffers (PRB-147's claim, here at the extern seam).
+- measured: **2026-11-08**, `bin/chirality check` under `tools/contain/contain.sh -m 1024 -t 900` prints OK (rc 0, peak 13 MB) on `(import "ports/sock") (def compile-main (=> I64 I64) (lam (n) (nb-poll (str->bytes "") 64 0)))`. The extern is `(=> Bytes I64 I64 I64)` with no refinement tying the count to the cell's length, and `nb-sys-poll` passes the cell's payload pointer and the count straight to syscall 7 (`ti-bptr 3 0`, `ti-sys 4 7`). `poll` reads `nfds` eight-byte entries and writes each one's `revents` at its bytes 6 and 7, so a count past `len / 8` writes past the cell into whatever the bump arena placed next, value cells and byte cells alike. Not run; the write is `poll`'s documented contract. The shipped caller sizes the cell to the count (`lib/runtime/poll.chiral`, `build-pollfds`), so the route is open to any program and taken by none in the tree. Found by the class 4 revisit of `memory-discipline/M3` (`records/memory-discipline.md` MD-17), where it is one of the routes by which an overrun reaches a freed cell's link.
+- evidence: the probe text above, kept at the session scratchpad as `m3r/p1-poll-overrun.prog`; `lib/ports/sock.port:72-74`; `lib/lowering/tal/sys.chiral:308-312`; `lib/lowering/tal/crossing-wraps.chiral:24`
+- checked:  2026-11-08
+- owner:    none. Candidates: a refinement on the extern relating the count to the cell, as `sock-recv` refines its count (`lib/ports/sock.port:69`), or the wrapper clamping it to `len / 8`
+- from:     none
