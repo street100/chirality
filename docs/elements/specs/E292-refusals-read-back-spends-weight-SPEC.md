@@ -33,7 +33,8 @@ compiled to run, so every row verdict and red set in §4 is reasoned and step 0 
   `want` with at most half and `got` with what `want` left; a node spends 1, a name or string
   literal 1 more per byte, a case arm 1 more per pattern variable, a refinement atom 1; the
   first node heavier than what remains reads back as `(t-global "#(elided)")` and every helper
-  returns at once after it. Probes d40 and c40 (`docs/arcs/parts/checker-core-CK51.md:311`,
+  returns at once after it; a cut list of arms, row entries or refinement atoms ends in one
+  element holding that marker, so every cut shows. Probes d40 and c40 (`docs/arcs/parts/checker-core-CK51.md:311`,
   `:321`, `:314`) refuse with `load: type mismatch` where they reach the 1024 MB cap.
 - **Chosen shape:** Shape B (`docs/arcs/parts/checker-core-CK51.md:165-182`, called at
   `:201-208`), with the unit, budget, marker and split of §5 questions 2 to 5 (`:213-216`).
@@ -58,33 +59,35 @@ compiled to run, so every row verdict and red set in §4 is reasoned and step 0 
 | the comparison before spending (MB2) | a comparison separate from the decrement | one subtraction decides both: `rb-take` returns `w - c`, below 0 when `c` outweighs `w`, and each guard tests the sign. A `w` below 0 stays -1 and a `c` below 0 spends nothing, so `w - c` never wraps (`w` is in 0 to 4096) | constrains: MB1 removes the decrement and with it every cut; MB2 removes `rb-val`'s sign test, so `rb-at`, `rb-arms` and the other list helpers still cut (§4) |
 | a case arm's pattern variables | 1 each | `KArm`'s `nvars` is an `I64` (`lib/surface/syntax.chiral:40`), unbounded on a built value; `1 + len + nv` can wrap past `I64` for `nv` near its top | constrains: an arm spends in two `rb-take` steps, the name's then `nv`, so no sum is formed |
 | refinement atoms | `refine-atoms`' atoms, 1 each (`:166-168`) | `refine-atoms` builds its list whole (`kernel.chiral:1570-1574`), so the twin cuts it after building | constrains: `rb-catoms` charges the built list. Its work is that constraint's atoms once per read, and every completed read charged each atom, so the reads past the budget number one; no sharing multiplies it, the design's accounting for `nth` (`:130-134`) |
-| one marker per list | "a list helper the end of its list, after one marker where its elements are terms" (`:122-123`) | a term helper at weight 0 returns the marker, since every node weighs at least 1 | agrees: a list of terms (`rb-args`, `rb-any`, `rb-spine`) ends after the first element that came back as the marker, tested by `rb-marked`; `rb-marked` reads a `t-global` named `#(elided)`, which no source spells (design `:320`). A list of arms, entries or atoms ends where its next element does not fit |
+| one marker per list | a list of terms ends after one marker, and a list of arms, row entries or atoms after one element whose term is the marker and whose name, where it has one, is the marker's (`:122-124`) | a term helper at weight 0 returns the marker, since every node weighs at least 1; `KArm`, `REnt` and `RfAtom` each hold a `Term` and an arm and an entry a `Str` (`lib/surface/syntax.chiral:17-19`, `:40`), and an entry's `EKind` (`lib/typing/effect-row.chiral:20`) and an atom's `SymOp` (`lib/typing/refine.chiral:11`) have no marker value | agrees: a list of terms (`rb-args`, `rb-any`, `rb-spine`) ends after the first element that came back as the marker, tested by `rb-marked`; `rb-marked` reads a `t-global` named `#(elided)`, which no source spells (design `:320`). A list of arms, entries or atoms ends where its next element does not fit, in `rb-cut-arms`, `(rb-cut-ents k)` or `(rb-cut-atoms op)`, defined beside `rb-cut`; the entry keeps the cut entry's kind and the atom the cut atom's operator (K1, K8) |
 | `dg-doc`'s text | linear in the budget but for the binder prefix (`:135-138`) | each form nests its children by 2 (`pp-form`, `pretty.chiral:66`; `pp-call`, `:79`), and a nest accumulates, so a term nested `d` deep that breaks indents its last lines by about `2d`. A chain of 4096 nodes prints about budget² bytes, near 16 MB, reasoned | constrains nothing in the kernel: a second quadratic part beside the prefix, the same named limit in `E181`'s file (§5). The gate's rows stay under 262,144 bytes (§4) |
 | row W4 | one got holding the 1 MB string 4096 times as a literal and 4096 times as a label, red under MB3a and MB3b (`:264`, `:276-277`) | one budget walks one got in order: whichever kind it meets first is elided at its first occurrence, the weight drops to 0, and the other kind is never read, so one row reddens under one of the two mutants | constrains: two rows, W4A over literals and W4B over labels |
 | row W8 | a got case neutral (`:268`) | `E278`'s case neutral and a case term under a closure both reach `rb-arms` (`rb-neut`'s `n-kcase` arm and `rb-at`'s `t-case` arm) | constrains: W8 is a got Pi whose codomain is the case, so the witness checks over a kernel without `E278` (K2) and reaches the same arm charge |
-| the size | about 50 to 80 lines over `E289`'s 92 (`:173`, `:248-251`) | the block is 221 lines with the `E278` arms, 214 without (K1); the two weight functions, five constants, `rb-take`, `rb-marked`, `rb-catoms` and `rb-mismatch` are 50 of them, and comments 30 | constrains the estimate only: +129 in the block, `subsume` −2 |
+| the size | about 50 to 80 lines over `E289`'s 92 (`:173`, `:248-251`) | the block is 228 lines with the `E278` arms, 221 without (K1); the two weight functions, six constants, `rb-cut-ents`, `rb-cut-atoms`, `rb-take`, `rb-marked`, `rb-catoms` and `rb-mismatch` are 53 of them, and comments 34 | constrains the estimate only: +136 in the block, `subsume` −2 |
 | Phase 88's needles | MQ1 to MQ12 re-taken, red sets kept (`:291`) | every replacement must return a pair to check; each new needle occurs once in the full block and each mutant kernel checks (K3, K4) | agrees: the table in §3 step 1 |
 | `E260`'s fifth Pi field | `rb-val`'s and `rb-at`'s Pi arms carry `m` (`:294`) | the threaded Pi arms are four lines each | constrains: if `E260` landed, the two pattern lines and the two `t-pi` lines take `m` (§3) |
 | the phase number | none | registered at `HEAD`: 81 the highest (`tools/test/run-tests.sh:419`); claimed in SPECs and records: 72 to 93; `grep -rhoE 'Phase (9[4-9]\|1[0-9][0-9])'` over `docs`, `records`, `tools`, `.planning` and `prog` finds nothing | constrains: Phase 94 |
-| names | none | `git grep -w` for `rb-budget`, `rb-half`, `rb-mark-name`, `rb-mark`, `rb-cut`, `rb-marked`, `rb-take`, `rb-vw`, `rb-tw`, `rb-catoms` and `rb-mismatch` under `lib`, `prog` and `tools`: none; `prog/gate-readback-budget.chiral`, `tools/test/readback-budget.sh` and `tools/test/samples/e292/` are untracked and absent | agrees |
+| names | none | `git grep -w` for `rb-budget`, `rb-half`, `rb-mark-name`, `rb-mark`, `rb-cut`, `rb-cut-arms`, `rb-cut-ents`, `rb-cut-atoms`, `rb-marked`, `rb-take`, `rb-vw`, `rb-tw`, `rb-catoms` and `rb-mismatch` under `lib`, `prog` and `tools`: none; `prog/gate-readback-budget.chiral`, `tools/test/readback-budget.sh` and `tools/test/samples/e292/` are untracked and absent | agrees |
 
 **Probes, this run.**
 
 | # | probe | result |
 |---|---|---|
 | K0 | the scratch kernel's lines 901-988 against `E289` SPEC `:182-273` | equal but for the two `E278` arms |
-| K1 | `e292s/scripts/apply.py` over that kernel: the block (start and end lines matched once) and `subsume`'s three lines (matched once, consecutive) replaced; §4's witness checked over it | `OK`, peak 89 MB |
+| K1 | `e292s/scripts/apply.py` over that kernel: the block (start and end lines matched once) and `subsume`'s three lines (matched once, consecutive) replaced; §4's witness checked over it. The block and witness as this file prints them are in `e292r/` | `OK`, peak 91 MB |
 | K2 | §4's witness over the base kernel; `E289`'s witness less `E278`'s rows (`e289a/w-head.chiral`) over K1's kernel | `OK`; `OK` |
-| K3 | each needle of §3's MQ table and §4's MB table counted in the full block (`e292s/scripts/mut.py`) | each one line, once |
-| K4 | each mutant but MQ7, MQ10 and MQ11 (which need `E278`) applied to K1's kernel, the witness checked over it | 18 kernels, each `OK` |
+| K3 | each needle of §3's MQ table and §4's MB table counted in the full block (`e292s/scripts/mut.py`, the table in `e292r/mutants.tsv`) | each of the 24 one line, once |
+| K4 | each mutant but MQ7, MQ10 and MQ11 (which need `E278`) applied to K1's kernel, the witness checked over it | 21 kernels, each `OK` |
 | K5 | K1's kernel with the `v-lam` arm's `rb-clos` call short one argument | `load: type mismatch`: the check reaches the block |
 | K6 | DC and CC (§4) under `bin/chirality check` | `load: type mismatch`, 5 MB each |
 | K7 | §4's row sources D, C, CC against the design's `ck51/p/d0.chiral`, `c40.chiral`, `c2.chiral`, whitespace folded | identical |
+| K8 | K1's kernel with `rb-cut-atoms`' `(r-atom op rb-mark)` read as `(r-atom rb-mark op)` | `FAILED (exit 1)`: the check reaches the list markers |
 
 **Constraints carried into §3:** build after `E289`; replace its block whole; `rb-mismatch` and
 one line in `subsume`; the weight functions and `rb-take`; two-step arm charge; `rb-catoms`
-over `refine-atoms`; the marker test in the three term-list helpers; rows W4A and W4B; W8 on a
-Pi's codomain; Phase 88's twelve needles moved; Phase 94.
+over `refine-atoms`; the marker test in the three term-list helpers; the three list markers;
+rows W4A and W4B; W8 on a Pi's codomain; rows W9 to W11B, a cut list of each kind; Phase 88's
+twelve needles moved; Phase 94.
 
 **Refusals:** none.
 
@@ -143,7 +146,7 @@ mover stops the build and is reported with its first diagnostic.
   - Phase 94 is still free: no `run_phase 94` at `HEAD`, and no SPEC under
     `docs/elements/specs/` but this one names Phase 94. If taken, use the next number that
     collides with nothing and say so.
-  - None of the eleven names of §2's names row is a def or constructor under `lib/`, `prog/` or
+  - None of the fourteen names of §2's names row is a def or constructor under `lib/`, `prog/` or
     `tools/` (`git grep -w`).
   - `git -C /workspace/chirality status --short --` over `bin/chirality-bin`,
     `lib/typing/kernel.chiral`, `prog/gate-readback-budget.chiral`,
@@ -187,7 +190,7 @@ mover stops the build and is reported with its first diagnostic.
 
 ### Step 1: the threaded block, `subsume`, Phase 88's needles, Phase 94
 - **Targets and change** (step 0's numbers):
-  - `lib/typing/kernel.chiral`, the span 1 to 2 replaced by the block below (K1: 221 lines
+  - `lib/typing/kernel.chiral`, the span 1 to 2 replaced by the block below (K1: 228 lines
     against `E289`'s 92):
 
     ```
@@ -200,14 +203,20 @@ mover stops the build and is reported with its first diagnostic.
     ; string literal 1 more per byte, an arm 1 more per pattern variable, an atom 1.
     ; The first node heavier than what remains reads back as rb-mark, a name no
     ; source can spell, and the weight drops to 0; a list of terms ends after its
-    ; first marker, and any other list where its next element does not fit. Every
-    ; helper returns (pair term weight), so a refusal costs at most rb-budget nodes
-    ; however much sharing its values hold.
+    ; first marker, and a list of arms, entries or atoms ends in one marker element
+    ; where its next element does not fit, so every cut shows. Every helper returns
+    ; (pair term weight), so a refusal costs at most rb-budget nodes however much
+    ; sharing its values hold.
     (def rb-budget I64 4096)
     (def rb-half I64 (/ rb-budget 2))
     (def rb-mark-name Str "#(elided)")
     (def rb-mark Term (t-global rb-mark-name))
     (def rb-cut (Pair Term I64) (pair rb-mark 0))
+    ; a cut list of arms, entries or atoms ends in one marker element: rb-mark its
+    ; term, rb-mark-name its name, the cut element's own kind or operator kept
+    (def rb-cut-arms (Pair (List KArm) I64) (pair (cons (karm rb-mark-name 0 rb-mark) nil) 0))
+    (def rb-cut-ents (-> EKind (Pair (List REnt) I64)) (lam (k) (pair (cons (rent k rb-mark-name (cons rb-mark nil)) nil) 0)))
+    (def rb-cut-atoms (-> SymOp (Pair (List RfAtom) I64)) (lam (op) (pair (cons (r-atom op rb-mark) nil) 0)))
     (def rb-marked (-> Term Bool) (lam (t) (case t ((t-global n) (str-eq n rb-mark-name)) (_ false))))
     ; the weight left after spending c from w, below 0 when c outweighs w. A w below
     ; 0 stays -1 and a c below 0 spends nothing, so w - c never wraps
@@ -285,7 +294,7 @@ mover stops the build and is reported with its first diagnostic.
           (nil (pair nil w))
           ((cons e r) (case e ((vent k l as)
             (let (w0 (rb-take w (+ 1 (str-len l))))
-              (case (<i w0 0) (true (pair nil 0)) (false
+              (case (<i w0 0) (true (rb-cut-ents k)) (false
                 (case (rb-args lvl w0 as) ((pair ts w1)
                 (case (rb-vents lvl w1 r) ((pair rs w2) (pair (cons (rent k l ts) rs) w2))))))))))))))
     (def rb-neut
@@ -313,14 +322,15 @@ mover stops the build and is reported with its first diagnostic.
                   (false (rb-spine (t-app head a) lvl w1 r))))))))))))
     ; a closure whose first binder lands at level lvl, its body under k binders of its own
     (def rb-clos (lam (lvl w k c) (case c ((clos env body) (rb-at lvl env k w body)))))
-    ; refine-atoms builds its atoms whole; each spends 1, its operand nothing more
+    ; refine-atoms builds its atoms whole; each spends 1, its operand nothing more,
+    ; and the first that does not fit ends the list in its marker
     (def rb-catoms
       (lam (w ats)
         (case ats
           (nil (pair nil w))
-          ((cons a r) (let (w0 (rb-take w 1))
-            (case (<i w0 0) (true (pair nil 0)) (false
-              (case (rb-catoms w0 r) ((pair rs w1) (pair (cons a rs) w1))))))))))
+          ((cons a r) (case a ((r-atom op o) (let (w0 (rb-take w 1))
+            (case (<i w0 0) (true (rb-cut-atoms op)) (false
+              (case (rb-catoms w0 r) ((pair rs w1) (pair (cons a rs) w1))))))))))))
     ; sc-at's walk. An index below depth names a binder of the body and is kept, as is
     ; every index below 0; any other is the entry (i - depth) of the environment, read
     ; back at lvl + depth, the length of the context it lands in, and not walked again.
@@ -368,7 +378,7 @@ mover stops the build and is reported with its first diagnostic.
           (nil (pair nil w))
           ((cons e r) (case e ((rent k lb as)
             (let (w0 (rb-take w (+ 1 (str-len lb))))
-              (case (<i w0 0) (true (pair nil 0)) (false
+              (case (<i w0 0) (true (rb-cut-ents k)) (false
                 (case (rb-any lvl env depth w0 as) ((pair ts w1)
                 (case (rb-ents lvl env depth w1 r) ((pair rs w2) (pair (cons (rent k lb ts) rs) w2))))))))))))))
     (def rb-ratoms
@@ -377,7 +387,7 @@ mover stops the build and is reported with its first diagnostic.
           (nil (pair nil w))
           ((cons a r) (case a ((r-atom op oper)
             (let (w0 (rb-take w 1))
-              (case (<i w0 0) (true (pair nil 0)) (false
+              (case (<i w0 0) (true (rb-cut-atoms op)) (false
                 (case (rb-at lvl env depth w0 oper) ((pair o w1)
                 (case (rb-ratoms lvl env depth w1 r) ((pair rs w2) (pair (cons (r-atom op o) rs) w2))))))))))))))
     (def rb-any
@@ -395,7 +405,7 @@ mover stops the build and is reported with its first diagnostic.
           (nil (pair nil w))
           ((cons a r) (case a ((karm cn nv bd)
             (let (w0 (rb-take (rb-take w (+ 1 (str-len cn))) nv))
-              (case (<i w0 0) (true (pair nil 0)) (false
+              (case (<i w0 0) (true rb-cut-arms) (false
                 (case (rb-at lvl env (+ depth nv) w0 bd) ((pair b w1)
                 (case (rb-arms lvl env depth w1 r) ((pair bs w2) (pair (cons (karm cn nv b) bs) w2))))))))))))))
     (def rb-mb
@@ -417,7 +427,14 @@ mover stops the build and is reported with its first diagnostic.
     A list of terms ends after its first marker: `rb-args`, `rb-any` and `rb-spine` stop when the
     element they read is the marker, so a cut list holds one marker for what it drops, and an
     element that fit exactly hands weight 0 to the next, which reads back as that one marker. A
-    list of arms, entries or atoms ends where its next element does not fit, with no marker.
+    list of arms, entries or atoms ends where its next element does not fit, in one marker
+    element: `rb-cut-arms` for `rb-arms`, `(rb-cut-ents k)` for `rb-vents` and `rb-ents`,
+    `(rb-cut-atoms op)` for `rb-catoms` and `rb-ratoms`. Its term is `rb-mark`, so no source
+    spells it (design `:320`), its name where it has one is `rb-mark-name`, and its kind or
+    operator is the cut element's own. It spends nothing and the weight is already 0, so a list
+    a kept node holds carries at most one, the bound the design counts (`:130-131`). An element
+    whose own term was cut leaves 0, so a list with more elements after it ends in the marker
+    element too; a list ends unmarked only when it runs out.
   - **If `E260` landed:** §3's order table gives the four Pi lines and W8's `v-pi`.
   - the three lines of step 0's item 4 replaced by one:
     `          (false (ck-err (rb-mismatch (ctx-len c) want got))))))))`.
@@ -476,7 +493,7 @@ mover stops the build and is reported with its first diagnostic.
   `E292`; a foreign line in `tools/test/run-tests.sh` carried by its patch. Then
   `git worktree remove "$W"`.
 - **Size:** M. Compiler source: `kernel.chiral` the 92-line block replaced by 221 and 3 lines
-  by 1 (K1), 30 of them comment lines. The gate: 119 lines of witness (K2), four row sources of
+  by 1 (K1), 34 of them comment lines. The gate: 159 lines of witness (K2), four row sources of
   5 lines, a judge and front end copied from Phase 88's with their tables replaced, about 230
   and 100 lines after `E289`'s estimate (`E289` SPEC `:320-325`); twelve needle rows moved in
   Phase 88's table; one line of `run-tests.sh`. One commit. Commit 1.
@@ -496,14 +513,15 @@ mover stops the build and is reported with its first diagnostic.
   edit made in a scratch directory.
 - **Size:** S, docs only. Commit 2.
 
-**Totals:** three steps, two commits, one promotion. Compiler source: one block of 221 lines in
+**Totals:** three steps, two commits, one promotion. Compiler source: one block of 228 lines in
 place of 92 and one line in place of three, in one file.
 
 ## 4. Conformance gate
 
 - **Baseline:** the `gate-check` baseline saved in `W` at step 0. Phase 94 absent; its paths
   absent. On the base binary (`E289` landed, no budget) the witness reads the *base* column:
-  W1, W2, W4A, W4B and W8 do not return; W3 exits 5, W6 4, W7 4 or the deadline; W5 exits 0. D
+  W1, W2, W4A, W4B and W8 do not return; W3 exits 5, W6 4, W7 4 or the deadline; W5 exits 0;
+  W9, W10A, W10B, W11A and W11B exit 4. D
   and C do not return; DC and CC read `load: type mismatch`.
 - **Expected:** Phase 94 green on one line, every row `ok`, M0's red set empty, each mutant's red
   set as pinned; Phase 88 green with its moved needles; every other phase as the baseline.
@@ -515,7 +533,7 @@ place of 92 and one line in place of three, in one file.
   blob; the judge compiles each blob through `gj-run-argv` under 120 s, runs every row against
   every ELF as `exec "$0" <"$1"` under 1 s (`dl-ms 1000`), reads a row `ok` on `ran exit 0`
   alone, asserts each mutant source differs from the base, runs M0 green, pins each mutant's
-  full red set over the nine witness rows, and fails on an empty set. No compiler is built for a
+  full red set over the fourteen witness rows, and fails on an empty set. No compiler is built for a
   mutant.
 - **The typed-source rows.** D, C, DC and CC are resolved over the shared `lib/` and `prog` and
   compiled by `cc` alone, as Phase 88's S rows (`E289` SPEC `:371-379`): `ok` when the compile
@@ -539,6 +557,11 @@ place of 92 and one line in place of three, in one file.
 | W6 | a want `W` and a got `G`, each over 2998 literals (weight 3000): each term holds exactly one marker | exit 4 | exit 0 |
 | W7 | a got `T` whose first argument is a 5000-byte literal and whose list holds 100,000 more, through `dg-doc`, under the bound | exit 4 or the deadline | exit 0 |
 | W8 | a got Pi whose codomain is a case on its binder with one arm of 100,000 pattern variables, through `dg-doc`, under the bound | does not return | exit 0 |
+| W9 | a got Pi whose codomain is a case on its binder with arms `a` binding 0 and `b` binding 5000: `b`'s charge does not fit the 4081 left, and the actual term holds a marker | exit 4 | exit 0 |
+| W10A | a got `T` over a value row whose entries are `a` and a 5000-byte label: the label does not fit the 4087 left, and the actual term holds a marker | exit 4 | exit 0 |
+| W10B | a got Pi whose codomain is a row term with the same two entries: the label does not fit the 4083 left, and the actual term holds a marker | exit 4 | exit 0 |
+| W11A | a got `T` over `I64` refined by 5000 holes: 4085 atoms fit, and the actual term holds a marker | exit 4 | exit 0 |
+| W11B | a got Pi whose codomain is `Bb` refined by 5000 atoms `(< 1)` of weight 2: 2041 fill the 4082 left exactly, the cut falls between atoms, and the actual term holds a marker | exit 4 | exit 0 |
 | D | typed source: an extern of type `(T a40)` checked as `I64` | does not return | `load: type mismatch` |
 | C | typed source: an extern of type `(Tag (lam (z) (d40 z)))` over 40 nested local closures, checked as `I64` | does not return | `load: type mismatch` |
 | DC, CC | D and C at depth 2 | `load: type mismatch` | `load: type mismatch` |
@@ -562,7 +585,10 @@ written out in full:
 The base column is the twin without a budget: W3's 4093 prints whole, W6's terms hold no marker,
 W7 prints 100,001 arguments (about 600 KB at 6 bytes a line), W8's arm prints 100,000 names,
 each through `pp-fresh`'s `length` (`pretty.chiral:85-86`, `:412-421`), and W5 has no marker to
-find.
+find. W9 to W11B read their lists whole, so neither term holds a marker. In each of those rows
+the cut list is the term's last part, so no later position reads back at weight 0 and the marker
+the list ends in is the only one the actual term can hold. W11B's atoms weigh 2 and fill the
+weight exactly: an atom whose operand alone was cut would show a marker with no list marker.
 
 `tools/test/samples/e292/w.chiral` (K1: `OK` over the threaded kernel; K2: `OK` over the base):
 
@@ -574,6 +600,8 @@ find.
 ; failed. A read-back that walks past its budget does not return on W1, W2, W4A
 ; and W4B: the judge's deadline or the arena ends it. A text row's bound is
 ; 262144 bytes, which no correct reading approaches and each mutant's passes.
+; W9 to W11B cut a list of arms, entries or atoms as the term's last part, so
+; the marker the list ends in is the only one the actual term can show.
 (import "prelude/prelude")
 (import "prelude/string")
 (import "ports/fd")
@@ -624,6 +652,17 @@ find.
   (lam (r) (case r ((ck-ok u) 100)
     ((ck-err m) (case m ((r-mismatch w e a) (+ (* 10 (marks (t80 e))) (marks (t80 a)))) (_ 200))))))
 (def tcon-reps (-> Str I64 Value) (lam (dn n) (v-tcon dn (reps n one-v nil))))
+; a got whose expected term holds no marker and whose actual term holds one or
+; more: 0, else 4 for none and 5 for any other reading
+(def cut-shown (-> CkR I64)
+  (lam (r) (let (k (mk-pair r)) (case (<i 0 k) (false 4) (true (case (<i k 10) (true 0) (false 5)))))))
+; a Pi over I64 whose codomain is t, under an empty environment
+(def pi-to (-> Term Value) (lam (t) (v-pi (qw) (vseat row-empty) i64 (clos nil t))))
+; n zeros before tl; n atoms (< 1) before tl
+(declare zeros (-> I64 (List I64) (List I64)))
+(def zeros (lam (n tl) (case (<i 0 n) (false tl) (true (zeros (- n 1) (cons 0 tl))))))
+(declare lt-atoms (-> I64 (List RfAtom) (List RfAtom)))
+(def lt-atoms (lam (n tl) (case (<i 0 n) (false tl) (true (lt-atoms (- n 1) (cons (r-atom (s-lt) (t-lit-i 1)) tl))))))
 
 ; W1: a got T over the tree 40 deep, against I64: the mismatch returns
 (def w1-got (-> I64 Value) (lam (u) (v-tcon "T" (cons (tree 40) nil))))
@@ -672,6 +711,28 @@ find.
     (under (ck-got (v-pi (qw) (vseat row-empty) i64
                      (clos nil (t-case (t-var 0) (cons (karm "true" 100000 (t-lit-i 1)) nil) none)))
                    i64))))
+; W9: the codomain a case whose second arm, binding 5000 pattern variables, does not fit
+(def w9 (-> I64 I64)
+  (lam (u)
+    (cut-shown (ck-got (pi-to (t-case (t-var 0) (cons (karm "a" 0 (t-lit-i 1)) (cons (karm "b" 5000 (t-lit-i 1)) nil)) none))
+                       i64))))
+; W10A: a got T over a value row whose second label, 5000 bytes, does not fit
+(def w10a (-> I64 I64)
+  (lam (u)
+    (cut-shown (ck-got (v-tcon "T" (cons (v-row false (cons (vent (ek-region) "a" nil) (ents 1 (str-of 5000) nil)) nil) nil))
+                       i64))))
+; W10B: the codomain a row term whose second label, 5000 bytes, does not fit
+(def w10b (-> I64 I64)
+  (lam (u)
+    (cut-shown (ck-got (pi-to (t-row false (cons (rent (ek-region) "a" nil) (cons (rent (ek-region) (str-of 5000) nil) nil)) nil))
+                       i64))))
+; W11A: a got T over I64 refined by 5000 holes, 4085 of which fit
+(def w11a (-> I64 I64)
+  (lam (u) (cut-shown (ck-got (v-tcon "T" (cons (v-refine i64 (constraint none none (zeros 5000 nil) nil)) nil)) i64))))
+; W11B: the codomain Bb refined by 5000 atoms of weight 2; 2041 fill the 4082 left
+; exactly, so the cut falls between atoms and no operand holds a marker
+(def w11b (-> I64 I64)
+  (lam (u) (cut-shown (ck-got (pi-to (t-refine (t-tcon "Bb" nil) (lt-atoms 5000 nil))) i64))))
 
 (def row-exit (-> Str I64)
   (lam (l)
@@ -683,7 +744,12 @@ find.
     (false (case (str-eq l "W5") (true (w5 0))
     (false (case (str-eq l "W6") (true (w6 0))
     (false (case (str-eq l "W7") (true (w7 0))
-    (false (case (str-eq l "W8") (true (w8 0)) (false 3))))))))))))))))))))
+    (false (case (str-eq l "W8") (true (w8 0))
+    (false (case (str-eq l "W9") (true (w9 0))
+    (false (case (str-eq l "W10A") (true (w10a 0))
+    (false (case (str-eq l "W10B") (true (w10b 0))
+    (false (case (str-eq l "W11A") (true (w11a 0))
+    (false (case (str-eq l "W11B") (true (w11b 0)) (false 3))))))))))))))))))))))))))))))
 (def compile-main (=> I64 I64)
   (lam (n) (row-exit (bytes->str (read 0 16)))))
 ```
@@ -692,28 +758,39 @@ find.
 recompiled over it. Every needle occurs on one line of the full block (K3) and every mutant
 kernel checks with the witness (K4). The red sets are reasoned from step 1's code over each
 row's values; the first green run records each set, and a set that differs is reported with each
-row's cause before it is pinned. MB1 to MB8 are the design's (`:274-279`), MB3 split with W4.
+row's cause before it is pinned. MB1 to MB9 are the design's (`:274-280`), MB3 split with W4 and
+MB9 split per kind of list, since a variant is one edit on one line and the three list markers
+are three definitions.
 
 | mutant | needle | replacement | breaks | red set |
 |---|---|---|---|---|
 | M0 | none | none | nothing | empty |
-| MB1 | `(true w) (false (- w c))` | `(true w) (false w)` | the weight never spent: no guard cuts | W1, W2, W3, W4A, W4B, W6, W7, W8 |
+| MB1 | `(true w) (false (- w c))` | `(true w) (false w)` | the weight never spent: no guard cuts | W1, W2, W3, W4A, W4B, W6, W7, W8, W9, W10A, W10B, W11A, W11B |
 | MB2 | `(case (<i w0 0) (true rb-cut) (false (case v` | `(case false (true rb-cut) (false (case v` | `rb-val`'s sign test removed: a value node never cuts | W1, W2, W3, W4A, W6, W7 |
 | MB3a | `((v-lit-s x)     (+ 1 (str-len x)))` | `((v-lit-s x)     1)` | a literal spends 1 alone | W4A |
-| MB3b | `(let (w0 (rb-take w (+ 1 (str-len l))))` | `(let (w0 (rb-take w 1))` | a label's bytes spend nothing | W4B |
+| MB3b | `(let (w0 (rb-take w (+ 1 (str-len l))))` | `(let (w0 (rb-take w 1))` | a label's bytes spend nothing | W4B, W10A |
 | MB4 | `(case (<i w0 0) (true rb-cut) (false (case v` | `(case (<i w0 1) (true rb-cut) (false (case v` | the sign test read one off: a node leaving 0 is cut | W3 |
 | MB5 | `(let (wa rb-half)` | `(let (wa rb-budget)` | `want` given the whole budget | W5, W6 |
 | MB6 | `(rb-val lvl (- rb-budget (- wa w1)) got)` | `(rb-val lvl rb-budget got)` | `got` given a fresh budget | W3, W6 |
 | MB7 | `(case (rb-marked t) (true (pair (cons t nil) w1))` | `(case false (true (pair (cons t nil) w1))` | a list of values walking on past its marker | W6, W7 |
-| MB8 | `(let (w0 (rb-take (rb-take w (+ 1 (str-len cn))) nv))` | `(let (w0 (rb-take w (+ 1 (str-len cn))))` | a pattern variable spending nothing | W8 |
+| MB8 | `(let (w0 (rb-take (rb-take w (+ 1 (str-len cn))) nv))` | `(let (w0 (rb-take w (+ 1 (str-len cn))))` | a pattern variable spending nothing | W8, W9 |
+| MB9a | `(pair (cons (karm rb-mark-name 0 rb-mark) nil) 0)` | `(pair nil 0)` | a cut list of arms ends with no marker | W9 |
+| MB9b | `(pair (cons (rent k rb-mark-name (cons rb-mark nil)) nil) 0)` | `(pair nil 0)` | a cut list of entries ends with no marker | W10A, W10B |
+| MB9c | `(pair (cons (r-atom op rb-mark) nil) 0)` | `(pair nil 0)` | a cut list of atoms ends with no marker | W11A, W11B |
 
 Under MB1 `rb-take` returns `w` whatever it spends, so no guard ever cuts and every row reads its
 base column. Under MB2 `rb-val` keeps every value node, but `rb-vents` still refuses a label it
 cannot pay and `rb-at` and `rb-arms` still cut, so W4B and W8 hold and W5 reads its want whole
-with the got `I64` after it. Under MB4 a value node that would leave exactly 0 is cut: W3's 4092
-prints a marker; W6 still holds one marker a side. Under MB5 `want` reads with 4096: W5's want
+with the got `I64` after it; every list helper keeps its own guard, so W9 to W11B hold. Under
+MB3b W10A's 5000-byte label spends 1 and fits, so its list is never cut; W10B's goes through
+`rb-ents`, whose charge MB3b leaves. Under MB4 a value node that would leave exactly 0 is cut: W3's 4092
+prints a marker; W6 still holds one marker a side; no value node in W9 to W11B leaves 0. Under MB5 `want` reads with 4096: W5's want
 spends it all and its got reads as the marker; W6's want fits whole and its got reads with 1096.
-Under MB6 W3's 4093 fits in 4096 and W6's got fits. Under MB7 W6's want and got each print about
+Under MB6 W3's 4093 fits in 4096 and W6's got fits; W9 to W11A still cut, and W11B's atoms fill
+the 4086 left exactly, 2043 of them, so its cut still falls between atoms. Under MB8 W9's arm
+`b` spends 2 and fits, so its list is never cut. Under MB9a to MB9c the cut list ends bare and
+each row of that kind holds no marker; W4B and W8 cut a list of the same kinds and read only the
+text's length, so they hold. Under MB7 W6's want and got each print about
 950 markers after the cut and W7 100,000, about 1.4 MB; W4A's 4095 markers print about 57 KB,
 under the bound. MB3a's W7 literal is kept at weight 1 and the 4089 literals after it print
 about 30 KB. C rows: none here; the base column is the control.
@@ -722,18 +799,14 @@ about 30 KB. C rows: none here; the base column is the control.
   tree is 40 cells shared down to 2^40 leaves: the built kernel cuts it at 4092 and the row exits
   0; under MB1 the read-back walks every leaf, the row does not return, and the 1 s deadline ends
   it.
-- **Done when:** Phase 94 prints one green line with 13 rows `ok`, M0's red set empty and MB1 to
-  MB8 at their pinned sets; Phase 88 prints its green line with MQ1 to MQ12 at their pinned sets
+- **Done when:** Phase 94 prints one green line with 18 rows `ok`, M0's red set empty and MB1 to
+  MB9c at their pinned sets; Phase 88 prints its green line with MQ1 to MQ12 at their pinned sets
   over the moved needles; the check census moves nothing; and the suite otherwise equals the step
   0 baseline, under the candidate and again under the promoted binary.
 
 ## 5. Residue and links
 
 - **Deliberately unbuilt:**
-  - A cut list of arms, row entries or atoms shows no marker, so a term whose last part is such a
-    list prints as complete: W8's after reading is a case over its binder with the arm gone. The design's
-    rule (`docs/arcs/parts/checker-core-CK51.md:120-124`) gives such a list its end with no
-    marker. Registered as PRB-184, owned by a `revisit` of the design.
   - `dg-doc`'s two quadratic parts, the binder prefix (design `:135-138`, question 6) and the
     indentation of a deep term (§2): each bounded by about budget² bytes, both in `E181`'s file
     and outside the kernel. `display-calculus/A1`, the first consumer of `dg-doc`
@@ -743,6 +816,10 @@ about 30 KB. C rows: none here; the base column is the control.
   - Control bytes in a printed name and `E278`'s `#unresolved` spelling: PRB-182,
     `checker-core/CK53` (`docs/arcs/checker-core-arc.md:671`).
   - The prior art: the design's owed `research` run (§2, *Prior art*).
+- ⚑ *2026-11-08, `records/checker-core.md` CK-17: PRB-184 is FIXED in this SPEC. A cut list of
+  arms, row entries or atoms ended with no marker, so W8's reading was a case over its binder
+  with the arm gone; step 1's three list markers, rows W9 to W11B and MB9a to MB9c close it, after
+  the design's amended rule (`docs/arcs/parts/checker-core-CK51.md:122-124`).*
 - **Follow-on:** `checker-core/CK53`, `checker-core/CK54`; `E290`, whose kept refusals the budget
   bounds.
 - **Related:** [[arcs/checker-core-arc]], [[arcs/parts/checker-core-CK51]],

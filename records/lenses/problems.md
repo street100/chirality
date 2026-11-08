@@ -2549,7 +2549,7 @@
 
 ### PRB-184 a refusal's read-back cut inside a list of arms, row entries or refinement atoms leaves no marker, so a term whose last part is that list prints as complete
 
-- state:    OPEN
+- state:    FIXED (in SPEC)
 - author:   unreviewed
 - note:     none
 - level:    source
@@ -2558,5 +2558,5 @@
 - measured: **2026-11-08** at `318bcf24`, read from source, no run: `E292` is unbuilt. The design's rule ends a list of terms after one marker and any other list at its end with none. `E292`'s row W8, a got Pi whose codomain is a case with one arm of 100,000 pattern variables, reads back as the case with its scrutinee and no arm, which `pp-term` prints as `case` over its scrutinee and nothing after it (`lib/surface/pretty.chiral:348-354`): nothing in the printed refusal says an arm was dropped. The same holds for a refinement whose atoms are cut and for a row whose entries are cut when its variable list is empty, whenever no later position of the term is read.
 - evidence: `docs/elements/specs/E292-refusals-read-back-spends-weight-SPEC.md` §4 row W8 and §5
 - checked:  2026-11-08
-- owner:    a `revisit` of `docs/arcs/parts/checker-core-CK51.md` with `E292`'s SPEC as trigger, opened 2026-11-08 from this entry; before that: none
+- owner:    a `revisit` of `docs/arcs/parts/checker-core-CK51.md` with `E292`'s SPEC as trigger, opened 2026-11-08 from this entry; before that: none. ⚑ *2026-11-08, `records/checker-core.md` CK-17, this revisit: FIXED in SPEC. The design's rule (`docs/arcs/parts/checker-core-CK51.md:122-124`) ends a cut list of arms, row entries or atoms in one element whose term is the marker `(t-global "#(elided)")` and whose name, where it has one, is `#(elided)`; `E292`'s step 1 builds it as `rb-cut-arms`, `rb-cut-ents` and `rb-cut-atoms` in `rb-arms`, `rb-vents`, `rb-ents`, `rb-catoms` and `rb-ratoms`, with rows W9, W10A, W10B, W11A and W11B asserting the marker on a cut list of each kind and MB9a to MB9c, each list marker dropped, reddening them (`docs/elements/specs/E292-refusals-read-back-spends-weight-SPEC.md` §3 step 1, §4). Fixed in the tree when `E292`'s step 1 lands.*
 - from:     `E292` SPEC

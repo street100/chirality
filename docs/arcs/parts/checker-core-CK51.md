@@ -119,11 +119,11 @@ row entry's label; `lib/surface/syntax.chiral:19`, `:31-40`) spends 1 more per b
 arm spends 1 more per pattern variable, since each prints a name (§2); a refinement atom spends 1.
 The first node heavier than the weight that remains is replaced whole by one elision marker and
 the weight drops to 0, so the weight stays between 0 and the budget and no string is cut. At 0
-every helper returns at once: a term helper the marker, a list helper the end of its list, after
-one marker where its elements are terms. The term is the preorder prefix of the unfolded tree
-that fits, and no list is walked past the cut. `subsume` reads back `want` with at most half the
-budget, then `got` with what `want` left, so one refusal spends at most one budget and each side
-keeps its head unless that head alone outweighs its share.
+every helper returns at once: a term helper the marker, a list of terms its end after one marker,
+and a list of arms, row entries or refinement atoms its end after one element whose term is the
+marker and whose name, where it has one, is the marker's, so every cut shows where it falls. The
+term is the preorder prefix of the unfolded tree that fits, and no list is walked past the cut.
+`subsume` reads `want` with at most half the budget and `got` with what `want` left, so one refusal spends at most one budget and each side keeps its head unless that head alone outweighs its share.
 
 **What it bounds, and what stays outside.**
 
@@ -212,7 +212,7 @@ keeps its head unless that head alone outweighs its share.
 | 1 | build the terms lazily, as the row reads | RESOLVED: no | §4 A and D; the obligation is the bound, and laziness leaves the shown path unbounded |
 | 2 | the unit | RESOLVED: weight, 1 per node and atom plus a string's bytes | nodes alone bound the term and leave a shared literal printed once per occurrence, a copy each (`pretty.chiral:275-278`) |
 | 3 | the budget | RESOLVED: 4096 | 74 times the largest written type in `lib/` and `prog/` and about 680 times the median (§2), 37 times at the half `want` may take; one constant, so the SPEC re-takes it by text |
-| 4 | the marker | RESOLVED: `(t-global "#(elided)")` | no source can name it (`sexp.chiral:72-78`); `E278`'s index below 0 stays `#unresolved`; `pretty.chiral` unedited |
+| 4 | the marker | RESOLVED: `(t-global "#(elided)")`; a cut list of arms, row entries or atoms ends in one element whose term is that marker and whose name, where it has one, is `#(elided)` | no source can name it (`sexp.chiral:72-78`), so no source spells an element holding it; `E278`'s index below 0 stays `#unresolved`; `pretty.chiral` unedited |
 | 5 | one budget per refusal or per side | RESOLVED: one; `want` reads with at most half, `got` with what `want` left | the bound is per refusal; `want` is printed first (`diag.chiral:612`, `:615`), and a `want` that spent the whole budget would print `got` as the marker alone, a refusal that names no actual type (rows W5, W6) |
 | 6 | the prefix's quadratic part of the printed text | RESOLVED: a named limit | bounded by about budget²/4 bytes, from `pp-safe-prefix`'s rule (`pretty.chiral:218-223`), `E181`'s file and outside the kernel; the read-back stays linear |
 | 7 | the comparison's and `ensure-escapes`' unshared walks | registered: PRB-183, owned by `checker-core/CK54` (`docs/arcs/checker-core-arc.md:672`) | s20 to s40 (§7); the comparison's and the judgment's, outside this row |
@@ -229,7 +229,7 @@ lines are `CVCWECSV`'s.
 | a run-time string read as directives (Shard 2) | 134 (`:115`) | rendering is the `Doc` algebra and reads no string as directives (`docs/banks/attack-position.md:90-95`) | construction, unchanged: the marker is a term printed as `d-text` |
 | unbounded growth from input (Shard 1's growth row, `docs/banks/attack-position.md:76`) | 407 (`:352`), 400 (`:345`), 770 (`:622`), 1325 (`:907`) | `quote-val` and, after `E289`, `rb-val` unfold the graph: d40 and c40 at the cap (§7) | construction: the read-back stops at the budget and walks no list past the cut; gate: §6's rows and MB1 to MB8 |
 | a weight computed by wrapping arithmetic | 190 (`CVCWECSV:165`) | none | construction: a node's weight is compared before it is spent, so the remaining weight stays in 0 to 4096; a string's byte count is under the 64 GiB arena reserve (`lib/lowering/compile-emit.chiral:50`, `docs/definitions/bug-classes.md:74`), so `1 + len` stays inside `I64` |
-| an elided output a reader takes for a source name | 116 (`:99`) | `#unresolved` and `#i` print as text a source global can spell (probe h) | construction for this row's marker: `#(elided)` holds `(`. `E278`'s spelling is a limit on its file, named in PRB-182 |
+| an elided output a reader takes for a source name, or a partial term for a whole one | 116 (`:99`) | `#unresolved` and `#i` print as text a source global can spell (probe h) | construction for this row's marker: `#(elided)` holds `(`, and a cut list of arms, row entries or atoms ends in an element holding it (§3). `E278`'s spelling is a limit on its file, named in PRB-182 |
 | control bytes from a source reaching the terminal (Shard 3, **unswept**) | 150 (`:128`), 117 (`:100`) | live: `load: unknown name zz` ESC `[2Jzz` printed raw (probe x); `pp-esc1` escapes four bytes and passes the rest (`pretty.chiral:259-266`) | outside this row, unwidened: the read-back passes a string's bytes unchanged or elides the string whole, so it adds no byte and cuts no escape, and the marker is nine printable bytes. Registered as PRB-182, owned by `checker-core/CK53` (`docs/arcs/checker-core-arc.md:671`), which sweeps Shard 3 first |
 
 Two classes the sweep finds that [[bug-classes]] lacks: unbounded growth on the checker's own
@@ -265,20 +265,20 @@ inputs (407, 400) and control sequences reaching a terminal (150). Both go to th
   | W5 | a `want` heavier than the budget against a light `got`: the text holds `want`'s head constructor and `got` whole, with no marker in it | exit 0 | exit 0 |
   | W6 | `want` and `got` each weighing 3000 of string-free nodes: each term holds one marker | red: no marker exists | exit 0 |
   | W7 | a got whose first argument outweighs the budget and whose argument list holds 100,000 more, through `dg-doc`: the text is under the bound | red: the text past the bound | exit 0 |
-  | W8 | a got case neutral whose one arm binds 100,000 pattern variables, through `dg-doc`: the text is under the bound | red: the text past the bound | exit 0 |
+  | W8 | a got case neutral whose one arm binds 100,000 pattern variables, through `dg-doc`: the text is under the bound; with W9, one row per kind, a case's arms, a row's entries and a refinement's atoms each cut as the term's last part: the actual term holds the marker | red: the text past the bound; W9 red: no list marker | exit 0 |
 
   D, C, DC and CC read the compiler under test, and no mutant runs them, as Phase 88's S rows
   (`E289` SPEC `:371-379`). Red sets below are reasoned from the rows; the SPEC pins them by the
   first green run.
 
   **The mutant that must redden:** **MB1**, the weight never spent (the decrement removed): W1,
-  W2 and W4 do not return; W3, W6, W7 and W8 red. **MB2**, the comparison before spending
+  W2 and W4 do not return; W3, W6, W7, W8 and W9 red. **MB2**, the comparison before spending
   removed: the same set. **MB3a**, a literal spends 1 alone, and **MB3b**, a label spends
   nothing: W4 does not return. **MB4**, the comparison read one off: W3. **MB5**, `want` given the
   whole budget: W5 and W6. **MB6**, `got` given a fresh budget: W6. **MB7**, a list helper walking
-  on at 0: W7. **MB8**, a pattern variable spending nothing: W8. About 160 to 200 lines of witness
-  and judge plus three row sources, after `E289`'s estimate for the same form (`E289` SPEC
-  `:320-325`).
+  on at 0: W7. **MB8**, a pattern variable spending nothing: W8 and W9. **MB9**, a cut list's marker
+  element dropped: W9. About 160 to 200 lines of witness and judge plus three row sources, after
+  `E289`'s estimate for the same form (`E289` SPEC `:320-325`).
 - **Composition, in the build order on `kernel.chiral` and `diag.chiral`.** This row reads the end
   state below and builds after `E289`.
 
@@ -321,3 +321,5 @@ at 1024 MB; peaks are `contain.sh`'s. Sources in `ck51/p/`.
 | d40, d16, d40e | regenerated from d's row at `41f4cb7a`, `lib/` unchanged since `f05fa943` (`git diff --stat`) | d40 **killed, 1024 MB, 1.4 s**; d16 `type mismatch`, 15 MB; d40e `OK`, 17 MB | H1 live at `HEAD` with no closure |
 
 **Next:** `pipeline-audit` at DESIGN level on this file, then `python3 tools/pack/pack.py checker-core/CK51 --mint`.
+
+⚑ *2026-11-08, `records/checker-core.md` CK-17: §3 ended a cut list of arms, row entries or refinement atoms with no marker, so a partial case, row or refinement printed as complete (PRB-184, `E292`'s row W8). Such a list now ends in one element holding the marker (`:122-124`, §5 question 4, §5a's CWE 116 row, §6's W8 and W9 row and MB9), and `E292`'s SPEC carries the change.*
