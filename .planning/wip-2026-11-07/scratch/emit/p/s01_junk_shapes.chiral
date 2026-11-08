@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(def p (=> (refine I64 (> 0)) I64) (lam (x) (do (put (str-cat "p got " (str-cat (i64->str x) "\n"))) x)))
-(def show (=> Str Unit) (lam (s) (put (str-cat "[" (str-cat s (str-cat "] -> " (str-cat (i64->str (str->i64 s)) "\n")))))))
-(def compile-main (=> I64 I64) (lam (n) (do (show "abc") (show "") (show "-") (show "12abc") (show " 5") (show "+5") (show "0x10") (show "99999999999999999999") (show "9223372036854775808") (show "-0") 1)))

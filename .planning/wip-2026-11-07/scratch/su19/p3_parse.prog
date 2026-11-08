@@ -1,3 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(def compile-main (=> I64 I64) (lam (n) (do (put "before\n") (put (i64->str (str->i64 "9223372036854775808"))) (put "\nafter\n") 9)))

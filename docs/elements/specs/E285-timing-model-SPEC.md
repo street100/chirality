@@ -577,7 +577,7 @@ The base `66dfeab1` that §2 names is in the reflog. Of the files this SPEC edit
   questions as owed research. Neither settlement leans on them.
 
 FLAG, tier, not blocking: settlement 1 (c) cites the archived readings and step 2 the
-kernels under `.planning/wip-2026-11-07/scratch/n72/`, the session tier. Step 2 carries the
+kernels under `.planning/wip-2026-11-07/scratch/n72/`, archived in `records/probes/session-294b32ac.tar.xz` (⚑ 2026-11-08, the tier flag closed). Step 2 carries the
 kernels into `tools/bench/timing/`; the readings have no tracked home. Clerical for the
 session: give them one under `records/` and repoint.
 

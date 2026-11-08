@@ -1,4 +1,0 @@
-(data PA () (ma (f (-> PB I64))))
-(data PB () (mb (c PC)))
-(data PC () (mc (a PA)))
-(def compile-main (-> I64 I64) (lam (n) 0))

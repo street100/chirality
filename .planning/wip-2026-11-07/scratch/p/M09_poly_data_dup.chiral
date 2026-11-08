@@ -1,6 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(data P2 (A) (p2 (x A) (y A)))
-(def dup (-> (0 A (type 0)) A (P2 A)) (lam (A x) (p2 A x x)))
-(def k (=> (1 f Fd) Unit) (lam (f) (case (dup Fd f) ((p2 a b) (do (fd-close a) (fd-close b))))))
-(def compile-main (=> Unit I64) (lam (u) 0))

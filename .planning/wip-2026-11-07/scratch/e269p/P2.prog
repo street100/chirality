@@ -1,3 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def compile-main (=> Unit I64) (lam (u) (case (pool-create 4096) (_ 0))))

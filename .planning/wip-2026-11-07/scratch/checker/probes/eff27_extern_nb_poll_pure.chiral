@@ -1,3 +1,0 @@
-(import "prelude/prelude")
-(extern nb-poll (-> I64 I64 I64))
-(def compile-main (=> Unit I64) (lam (u) 0))

@@ -1,7 +1,0 @@
-; option (c) counterexample: f is parametric in B and builds a B from its linear b through w
-(import "prelude/prelude")
-(data Lin () (lin (1 v I64)))
-(def w0 (-> (1 x Lin) (-> I64 I64)) (lam (x) (lam (n) (case x ((lin v) v)))))
-(def f (-> (0 B (type 0)) (-> (1 x Lin) B) (1 b Lin) B) (lam (B w b) (w b)))
-(def twice (-> (-> I64 I64) I64) (lam (g) (+ (g 1) (g 2))))
-(def compile-main (=> I64 I64) (lam (n) (twice (f (-> I64 I64) w0 (lin 5)))))

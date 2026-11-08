@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def id (-> (0 A (type 0)) A A) (lam (A x) x))
-(def k (=> (1 f Fd) Unit) (lam (f) (let (g (id Fd f)) (do (fd-close g) (fd-close f)))))
-(def compile-main (=> Unit I64) (lam (u) 0))

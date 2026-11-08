@@ -1,6 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(declare dc (=> (1 f Fd) Unit))
-(def dc (lam (f) (do (fd-close f) (fd-close f))))
-(def compile-main (=> Unit I64)
-  (lam (u) (let ((1 f (adopt-fd 5))) (do (dc f) 0))))

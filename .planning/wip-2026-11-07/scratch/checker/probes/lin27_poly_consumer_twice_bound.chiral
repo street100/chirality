@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def use2 (=> (0 A (type 0)) (=> (1 x A) Unit) A Unit) (lam (A k x) (do (k x) (k x))))
-(def compile-main (=> Unit I64)
-  (lam (u) (let ((1 f (adopt-fd 5))) (do (use2 Fd (the (=> (1 g Fd) Unit) (lam (g) (fd-close g))) f) 0))))

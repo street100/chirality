@@ -1,5 +1,0 @@
-(import "ports/stdio")
-(target Svc (require run (-> I64 I64)))
-(profile P (ports) (target Svc))
-(def never (=> I64 I64) (lam (n) (do (print "dead") n)))
-(def compile-main (-> I64 I64) (lam (n) 18))

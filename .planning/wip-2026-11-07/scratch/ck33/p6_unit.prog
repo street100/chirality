@@ -1,3 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(def compile-main (=> Unit I64) (lam (u) (do (put "unit entry\n") 9)))

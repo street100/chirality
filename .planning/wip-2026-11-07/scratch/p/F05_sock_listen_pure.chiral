@@ -1,4 +1,0 @@
-(import "prelude/prelude")
-(data LisR () (lis-ok (x I64)))
-(extern sock-listen (-> Str LisR))
-(def compile-main (=> Unit I64) (lam (u) 0))

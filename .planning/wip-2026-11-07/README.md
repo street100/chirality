@@ -5,7 +5,7 @@ so nothing the tracked rows lean on lives only in a `/tmp` scratchpad. The
 tracked record is the rows: PRB-130 to PRB-136, PRB-139, PRB-140, PRB-144,
 GAP-37 to GAP-41, FD-152, FD-154, FD-158, FD-161 to FD-166, the parts and SPECs
 of E260, E261, E269 to E274, E280 to E284, and the resume blocks in
-`.planning/DISPATCH-QUEUE.md`. This directory is what those rows measured with.
+`.planning/DISPATCH-QUEUE.md`. This directory is what those rows measured with. The files live in `records/probes/session-294b32ac.tar.xz` (one file: `tar -xJOf records/probes/session-294b32ac.tar.xz ./<path>`); the paths below are paths inside that archive, and a doc citing `.planning/wip-2026-11-07/scratch/<path>` resolves to `<path>` there.
 
 | path | what |
 |---|---|

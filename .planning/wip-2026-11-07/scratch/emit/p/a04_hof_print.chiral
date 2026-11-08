@@ -1,5 +1,0 @@
-(import "ports/stdio")
-(target Svc (require run (-> I64 I64)))
-(profile P (ports put) (target Svc))
-(def twice (=> (=> Str Unit) Str Unit) (lam (f s) (do (f s) (f s))))
-(def compile-main (=> I64 I64) (lam (n) (do (twice print "hof") 4)))

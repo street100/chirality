@@ -1,3 +1,0 @@
-(import "prelude/prelude")
-(extern close (-> I64 Unit))
-(def compile-main (=> Unit I64) (lam (u) 0))

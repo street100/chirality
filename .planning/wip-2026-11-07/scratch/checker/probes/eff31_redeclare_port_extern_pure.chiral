@@ -1,4 +1,0 @@
-(import "prelude/prelude")
-(import "ports/clock")
-(extern time-mono (-> I64 I64))
-(def compile-main (=> Unit I64) (lam (u) 0))

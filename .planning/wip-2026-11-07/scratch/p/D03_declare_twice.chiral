@@ -1,8 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def eff (=> I64 I64) (lam (n) (do (put "LEAK") n)))
-(declare g (=> I64 I64))
-(declare g (-> I64 I64))
-(def g (lam (n) (eff n)))
-(def pf (-> I64 I64) (lam (n) (g n)))
-(def compile-main (=> Unit I64) (lam (u) (pf 7)))

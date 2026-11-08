@@ -1,6 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(data B1 () (b1 (1 x Fd)))
-(data B2 () (b2a (1 x Fd)) (b2b (1 y Fd)))
-(def k (=> (1 f Fd) Bool Unit) (lam (f c) (case c (_ (fd-close f)))))
-(def compile-main (=> Unit I64) (lam (u) 0))

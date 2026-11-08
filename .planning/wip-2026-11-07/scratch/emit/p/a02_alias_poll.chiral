@@ -1,5 +1,0 @@
-(import "ports/sock")
-(extern poll (=> Bytes I64 I64 I64))
-(target Svc (require run (-> I64 I64)))
-(profile P (ports nb-poll) (target Svc))
-(def compile-main (=> I64 I64) (lam (n) (poll (str->bytes "") 0 0)))

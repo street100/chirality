@@ -1,6 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(target Svc (require run (-> I64 I64)))
-(profile P (ports pool-create fd-close pool-close) (target Svc))
-(def compile-main (=> I64 I64) (lam (n) (case (pool-create 4096)
-  ((pool-r p fd) (let ((1 p2 (pool-write 4096 p 0 (str->bytes "a")))) (do (pool-close 4096 p2) (do (fd-close fd) 0)))))))

@@ -1,4 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(def show (=> Str I64 Unit) (lam (l v) (put (str-cat l (str-cat " = " (str-cat (i64->str v) "\n"))))))
-(def compile-main (=> I64 I64) (lam (n) (do (show "min%-1" (% -9223372036854775808 (- 0 1))) 5)))

@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(def p (=> (refine I64 (> 0)) I64) (lam (x) x))
-(data B () (mk-b (f (refine I64 (> 5) (< 3)))))
-(def compile-main (=> I64 I64) (lam (n) 0))

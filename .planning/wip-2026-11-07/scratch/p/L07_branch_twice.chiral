@@ -1,4 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def k (=> (1 f Fd) Bool Unit) (lam (f b) (case b (true (fd-close f)) (false (do (fd-close f) (fd-close f))))))
-(def compile-main (=> Unit I64) (lam (u) 0))

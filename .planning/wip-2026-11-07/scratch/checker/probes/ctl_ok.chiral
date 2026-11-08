@@ -1,2 +1,0 @@
-(import "ports/ports")
-(def close-once (=> (1 f Fd) Unit) (lam (f) (fd-close f)))

@@ -1,3 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(def compile-main (=> I64 Str) (lam (n) "x"))

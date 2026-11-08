@@ -1,3 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(def compile-main (=> Str I64) (lam (s) (do (put (str-cat "entry got " (str-cat s "\n"))) 9)))

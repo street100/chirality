@@ -1,8 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def wr (=> (1 p (Pool 4096)) (=> I64 (Pool 4096))) (lam (p) (lam (i) (pool-write 4096 p i (str->bytes "x")))))
-(def compile-main (=> Unit I64)
-  (lam (u) (case (pool-create 4096)
-    ((pool-r p fd) (let (w (wr p))
-      (let ((1 a (w 0))) (let ((1 b (w 1)))
-        (do (pool-close 4096 a) (do (pool-close 4096 b) (do (fd-close fd) 0))))))))))

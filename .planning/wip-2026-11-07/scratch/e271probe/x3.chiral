@@ -1,3 +1,0 @@
-(import "prelude/prelude")
-(data B () (mk-b (f (refine Bool (> 5)))))
-(def compile-main (=> I64 I64) (lam (n) 0))

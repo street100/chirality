@@ -1,7 +1,0 @@
-(import "prelude/prelude")
-(module svc (cat C) (alt upper))
-(extern print (=> Str Unit))
-(extern put (=> Str Unit))
-(target Svc (require run (-> I64 I64)))
-(profile P (ports put) (target Svc))
-(def compile-main (=> I64 I64) (lam (n) (do (put "d") 7)))

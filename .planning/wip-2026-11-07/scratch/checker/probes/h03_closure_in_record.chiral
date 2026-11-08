@@ -1,6 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(target Svc (require run (-> I64 I64)))
-(profile P (ports put) (target Svc))
-(data Box () (box (run (=> Str Unit))))
-(def compile-main (=> I64 I64) (lam (n) (case (box print) ((box r) (do (r "x") 0)))))

@@ -1,6 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(data Tup () (tup (1 a Fd) (1 b Fd)))
-(def eat (=> Tup Unit) (lam (t) (case t ((tup a b) (do (fd-close a) (fd-close b))))))
-(def compile-main (=> Unit I64)
-  (lam (u) (let ((1 t (tup (adopt-fd 5) (adopt-fd 6)))) (do (eat t) 0))))

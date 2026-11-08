@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def drop (-> (0 A (type 0)) A I64) (lam (A x) 0))
-(def wrap (-> (0 A (type 0)) (1 x A) (Maybe A)) (lam (A x) (some x)))
-(def compile-main (=> Unit I64) (lam (u) (case (wrap Fd (adopt-fd 5)) ((none) 1) ((some f) 0))))

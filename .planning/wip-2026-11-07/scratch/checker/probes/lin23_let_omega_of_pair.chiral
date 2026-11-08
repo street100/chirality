@@ -1,6 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def compile-main (=> Unit I64)
-  (lam (u) (let (p (pair (adopt-fd 5) 0))
-    (case p ((pair a z) (do (fd-close a)
-      (case p ((pair b y) (do (fd-close b) 0)))))))))

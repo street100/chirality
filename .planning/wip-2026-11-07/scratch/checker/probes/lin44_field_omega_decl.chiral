@@ -1,4 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(data H () (h (f Fd)))
-(def compile-main (=> Unit I64) (lam (u) 0))

@@ -1,3 +1,0 @@
-(import "prelude/prelude")
-(import "ports/fd")
-(def compile-main (=> (1 h Fd) I64) (lam (h) (do (fd-close h) 9)))

@@ -1,4 +1,0 @@
-(import "evidence/test-floor")
-(def observe-leak (=> (1 bld Builder) Str I64)
-  (lam (bld path) (case bld (_ 0))))
-(def compile-main (-> I64 I64) (lam (n) 0))

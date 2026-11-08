@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(import "ports/process")
-(def nb-heap-allocated (-> I64 I64) (lam (n) 777))
-(def compile-main (=> I64 I64) (lam (n) (let (h (heap-allocated unit)) (do (put (str-cat "ha " (str-cat (i64->str h) (str-cat " " (str-cat (i64->str (nb-heap-allocated 0)) "\n"))))) 20))))

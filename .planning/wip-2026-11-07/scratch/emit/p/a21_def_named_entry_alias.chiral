@@ -1,3 +1,0 @@
-(import "prelude/prelude")
-(def nb-i64s (-> I64 I64) (lam (n) n))
-(def compile-main (-> I64 I64) (lam (n) (nb-i64s 21)))

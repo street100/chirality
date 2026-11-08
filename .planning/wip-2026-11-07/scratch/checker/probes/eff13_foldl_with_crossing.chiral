@@ -1,6 +1,0 @@
-(import "prelude/prelude")
-(import "prelude/list")
-(import "ports/ports")
-(def eff (=> I64 I64) (lam (n) (do (put "x") n)))
-(def f (-> (List I64) I64) (lam (xs) (foldl I64 I64 (the (-> I64 I64 I64) (lam (a x) (eff (+ a x)))) 0 xs)))
-(def compile-main (=> Unit I64) (lam (u) 0))

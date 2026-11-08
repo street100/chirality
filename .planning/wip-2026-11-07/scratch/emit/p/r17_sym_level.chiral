@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(def gt (=> (w m I64) (refine I64 (> m)) I64) (lam (m x) (do (put (str-cat (i64->str x) (str-cat " > " (str-cat (i64->str m) "\n")))) x)))
-(def g (=> I64 I64 I64 I64) (lam (x y z) (case (<i y x) (true (gt z x)) (false 0))))
-(def compile-main (=> I64 I64) (lam (n) (g 1 0 5)))

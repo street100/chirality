@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def cl2 (=> (1 f Fd) I64 Unit) (lam (f n) (fd-close f)))
-(def compile-main (=> Unit I64)
-  (lam (u) (let (p (cl2 (adopt-fd 5))) (do (p 0) (do (p 1) 0)))))

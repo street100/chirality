@@ -1,6 +1,0 @@
-(import "prelude/prelude")
-(porttype Backend)
-(extern backend-open (=> Str Backend))
-(extern backend-close (=> (1 b Backend) Unit))
-(def mk2 (=> I64 (=> I64 Unit)) (lam (n) (let ((1 b (backend-open "x"))) (lam (x) (backend-close b)))))
-(def compile-main (=> I64 I64) (lam (n) 0))

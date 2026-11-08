@@ -1,2 +1,0 @@
-(import "prelude/prelude")
-(def compile-main (=> Unit I64) (lam (u) (case (the (Maybe I64) (some 5)) ((none) 0) (_ 1))))

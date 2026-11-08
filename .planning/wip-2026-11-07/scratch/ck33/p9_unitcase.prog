@@ -1,3 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(def compile-main (=> Unit I64) (lam (u) (case u ((unit) (do (put "unit cased\n") 9)))))

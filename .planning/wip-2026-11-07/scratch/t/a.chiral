@@ -1,3 +1,0 @@
-(import "ports/ports")
-(def double-close (=> (1 f Fd) Unit)
-  (lam (f) (let (_ (fd-close f)) (fd-close f))))

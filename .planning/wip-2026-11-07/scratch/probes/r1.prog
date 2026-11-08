@@ -1,8 +1,0 @@
-(import "prelude/prelude")
-(porttype Backend)
-(extern backend-open (=> Str Backend))
-(extern backend-close (=> (1 b Backend) Unit))
-(def mk (=> (1 b Backend) (=> I64 Unit)) (lam (b) (lam (x) (backend-close b))))
-(def twice (=> (=> I64 Unit) I64) (lam (f) (let (_ (f 0)) (let (_ (f 1)) 0))))
-(def r1 (=> Unit I64) (lam (u) (twice (mk (backend-open "http://h:1")))))
-(def compile-main (=> I64 I64) (lam (n) 0))

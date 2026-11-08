@@ -1,6 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(target Svc (require run (-> I64 I64)))
-(profile P (ports fd-close socketpair) (target Svc))
-(def compile-main (=> I64 I64) (lam (n)
-  (case (socketpair unit) ((sp-err m) 1) ((sp-ok a b) (do (sock-close a) (do (sock-close b) 0))))))

@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(data Box () (box (f Fd)))
-(def k (=> (1 f Fd) Unit) (lam (f) (case (box f) ((box g) (do (fd-close g) (fd-close g))))))
-(def compile-main (=> Unit I64) (lam (u) 0))

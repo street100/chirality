@@ -1,6 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def mkn (=> (1 f Fd) I64 (=> I64 Unit))
-  (lam (f n) (case (<=i n 0) ((true) (lam (x) (fd-close f))) ((false) (mkn f (- n 1))))))
-(def compile-main (=> Unit I64)
-  (lam (u) (let (k (mkn (adopt-fd 5) 3)) (do (k 0) (do (k 1) 0)))))

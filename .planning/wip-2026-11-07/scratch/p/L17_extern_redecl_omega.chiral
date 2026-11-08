@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(extern fd-close (=> Fd Unit))
-(def k (=> Fd Unit) (lam (f) (do (fd-close f) (fd-close f))))
-(def compile-main (=> Unit I64) (lam (u) 0))

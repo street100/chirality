@@ -1,4 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(import "memory/arena")
-(def compile-main (=> I64 I64) (lam (n) (do (put "x\n") 20)))

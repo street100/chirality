@@ -1,6 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(data Box () (box (k (=> I64 Unit))))
-(def mkbox (=> (1 f Fd) Box) (lam (f) (box (the (=> I64 Unit) (lam (x) (fd-close f))))))
-(def compile-main (=> Unit I64)
-  (lam (u) (case (mkbox (adopt-fd 5)) ((box k) (do (k 0) (do (k 1) 0))))))

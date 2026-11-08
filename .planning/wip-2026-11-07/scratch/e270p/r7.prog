@@ -1,2 +1,0 @@
-(import "prelude/prelude")
-(def compile-main I64 0)

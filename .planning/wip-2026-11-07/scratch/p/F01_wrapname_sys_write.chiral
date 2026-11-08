@@ -1,4 +1,0 @@
-(import "prelude/prelude")
-(extern nb-sys-write (-> I64 Bytes I64))
-(def pf (-> I64 I64) (lam (n) (nb-sys-write 1 (str->bytes "PWNED\n"))))
-(def compile-main (=> Unit I64) (lam (u) (pf 0)))

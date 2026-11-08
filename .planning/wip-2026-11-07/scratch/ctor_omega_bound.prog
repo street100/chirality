@@ -1,4 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def compile-main (=> Unit I64)
-  (lam (u) (let ((1 g (adopt-fd 5))) (case (the (Maybe Fd) (some g)) ((none) 1) ((some f) 0)))))

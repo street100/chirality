@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(def p (=> (refine I64 (> 0)) I64) (lam (x) (do (put (str-cat "p got " (str-cat (i64->str x) "\n"))) x)))
-(def show (=> Str Unit) (lam (s) (put (str-cat "[" (str-cat s (str-cat "] -> " (str-cat (i64->str (str->i64 s)) "\n")))))))
-(def compile-main (=> I64 I64) (lam (n) (let (k (str->i64 "18446744073709551617")) (case (<i 0 k) (true (p k)) (false 0)))))

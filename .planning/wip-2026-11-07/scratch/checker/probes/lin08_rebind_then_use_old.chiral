@@ -1,4 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def compile-main (=> Unit I64)
-  (lam (u) (let ((1 f (adopt-fd 5))) (let ((1 g f)) (do (fd-close g) (do (fd-close f) 0))))))

@@ -1,4 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(def heapbase (-> I64 I64) (lam (n) (+ n 1)))
-(def compile-main (=> I64 I64) (lam (n) (do (put (str-cat "alloc " (str-cat (i64->str (heapbase 41)) "\n"))) 20)))

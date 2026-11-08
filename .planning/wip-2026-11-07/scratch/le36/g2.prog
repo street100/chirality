@@ -1,4 +1,0 @@
-(import "prelude/prelude")
-(import "ports/stdio")
-(def heapend (-> I64 I64) (lam (n) (+ n 1)))
-(def compile-main (=> I64 I64) (lam (n) (do (put (str-cat "len " (str-cat (i64->str (heapend (blen (brepeat (str->bytes "a") 1048576)))) "\n"))) 20)))

@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(porttype Clock)
-(data TimeR () (time-r (ms I64) (1 c Clock)) (time-err (errno I64) (1 c Clock)))
-(extern time-mono (-> (1 c Clock) TimeR))
-(def compile-main (=> Unit I64) (lam (u) 0))

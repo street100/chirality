@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def go (=> (1 f Fd) I64)
-  (lam (f) (let (k (the (=> I64 Unit) (lam (x) (fd-close f)))) 0)))
-(def compile-main (=> Unit I64) (lam (u) (go (adopt-fd 5))))

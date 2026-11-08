@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(def p (=> (refine I64 (> 0)) I64) (lam (x) x))
-(extern e (-> I64 (refine I64 (> 5) (< 3))))
-(def r4 (=> I64 I64) (lam (n) (p (e n))))
-(def compile-main (=> I64 I64) (lam (n) 0))

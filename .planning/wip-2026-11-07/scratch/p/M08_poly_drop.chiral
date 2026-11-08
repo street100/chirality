@@ -1,5 +1,0 @@
-(import "prelude/prelude")
-(import "ports/ports")
-(def drop (-> (0 A (type 0)) A Unit) (lam (A x) unit))
-(def k (=> (1 f Fd) Unit) (lam (f) (drop Fd f)))
-(def compile-main (=> Unit I64) (lam (u) 0))

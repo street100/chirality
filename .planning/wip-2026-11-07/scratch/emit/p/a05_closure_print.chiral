@@ -1,5 +1,0 @@
-(import "ports/stdio")
-(target Svc (require run (-> I64 I64)))
-(profile P (ports put) (target Svc))
-(def run-it (=> (=> Unit Unit) Unit) (lam (k) (k unit)))
-(def compile-main (=> I64 I64) (lam (n) (let (msg "clo") (do (run-it (lam (u) (print msg))) 5))))
