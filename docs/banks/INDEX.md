@@ -53,3 +53,5 @@ relational anchors (the thin notes that link in).
 To add a bank: follow the schema, ground every build-state claim in the conformance
 map, hunt the cross-cuts, and never name a phantom feature. `ledger-lint` checks
 that every bank is listed here and carries sections 1/3/6.
+| [[banks/unboxed-products]] | a product value held in registers or stack words with no cell: n-ary returns (E263), product unboxing across direct calls (E264), the transparent one-field type (E265) | "the struct" of C and Rust, one memory layout for every product, and the boxed cell of a lisp, one pointer for every product |
+| [[banks/benchmarking]] | an outside control and an inside tracer for the emitted code's speed: the gcc control (E281), the cell and slot tracer (E282), the per-target timing model (E285) | "the benchmark suite", a wall-clock number with no stated control, no stated run selection and no stated pass set |
