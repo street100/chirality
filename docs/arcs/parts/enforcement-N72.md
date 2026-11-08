@@ -64,7 +64,7 @@ updated: 2026-11-08
 | a profile is shared by programs, and one program builds under two profiles | `docs/decisions/decision-program-kinds.md:86-89` | settled | n-a |
 | per-machine B-referent data, one file a new backend replaces | `lib/lowering/tal/target-linux.manifest:1-5`, module `(cat B)` at `:18` | built (`E76`) | the syscall check |
 | the arena cursor, total bytes ever allocated | `heap-allocated` at `lib/ports/process.port:36` | built | `tools/bench/crypto-kernel.sh`, E200's measurement |
-| a monotonic clock in milliseconds | `time-mono` at `lib/ports/clock.port:32` | built | its consumers |
+| a monotonic clock in milliseconds | `time-mono` at `lib/ports/clock.port:32` | declared; ⚑ 2026-11-08 nothing under `lib/lowering/` lowers it and no `Clock` can be acquired (GAP-36, CN-04), so E285's step 1 names its own clock | its consumers |
 | a widening unsigned multiply, the overflow test for a product | `mulhu` at `lib/prelude/prelude.chiral:74` (`E189`) | built | its consumers |
 | a timing harness: two warm-ups, ten runs, min/median/max of real, user and sys, host header | `tools/bench/crypto-kernel.sh:113-122`, `:128-131` | tool, outside dispatch | by hand |
 | the benchmark conventions: host and date on every figure, the min to max band reported | `docs/benchmarks/README.md:47`, `:50` | settled | n-a |

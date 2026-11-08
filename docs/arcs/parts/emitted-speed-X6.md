@@ -326,7 +326,7 @@ the tool refuses it on the window count; counting it needs a window of its own.
 
 Read against the working tree, `master` at `d074e196` with other lanes'
 uncommitted hunks in `lib/`, `prog/` and `tools/test/run-tests.sh`, and
-`bin/chirality-bin` at sha256 prefix `17a6769dc042e467f5fc6345`, 1,757,560 B,
+`bin/chirality-bin` at sha256 prefix `17a6769dc042e467f5fc6345`, 1,757,560 B at the design's HEAD (⚑ 2,023,800 B on 2026-11-08, the figure is dated),
 the binary P1 to P5 name. `docs/arcs/parts/enforcement-N72.md:72`, `:314` cite
 this file at `:106-107` and `:307`, so every FIX above edits in place and holds
 the line count.
