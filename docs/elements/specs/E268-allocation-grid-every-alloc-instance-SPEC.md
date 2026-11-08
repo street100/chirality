@@ -3,7 +3,7 @@ element: E268
 slug: allocation-grid-every-alloc-instance
 title: "**The allocation grid: every Alloc instance emits through every conforming Mach alone**"
 design: arcs/parts/memory-discipline-M7.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -63,13 +63,13 @@ closable.
 | the label P6 relocates against | P6 consed `(a-rel 7 e-ldheap "pf")` (design `:158-164`) | `resolve-label` halts on a label no chunk defines (`asm-reloc.chiral:77-81`); `emit-fn` places the `TIFn`'s name as its one label (`emit-core.chiral:530-541`) | constrains: the subject's `TIFn` is named `e268-grid` and M-ENC's relocation names `e268-grid` |
 | the hook lines in `listing` | two strings at `:134`, `:136` and the comment at `:133` (design `:126-128`, `:322-323`) | the growing entries are `:136-137` (`galo`, its E91 comment on `:136`) and `:138-139` (`gbnw`). `" = alloc tag "` also occurs at `:77` (`alo`) and `" = bytes-new len="` at `:84` (`bnw`) | constrains: each edit is anchored on its entry's field comment (`; galo (E91`, `; gbnw (E91)`), so the trapping entries keep their words |
 | who reads those words | nothing imports `listing` but `E259`'s gate (design `:322-324`) | `prog/e259-region-buffer.prog:37` imports it; a grep for `alloc tag`, `bytes-new len`, `alloc-grow` and `bytes-new-grow` over `prog/`, `tools/test/` and `lib/` outside `listing` returns nothing | agrees: no Phase 61 verdict reads an allocation line |
-| the build rule for the `listing` edit | no promotion (design `:326-327`) | the resolved blob of `prog/compiler.prog` holds 72 `end-module` keys, `memory/alloc` and `memory/alloc-growing` among them and no `lowering/listing` | constrains: the edit is outside the compiler's closure, so its blob is byte-identical; step 1 shows that and builds `C1` as the build rule's witness (§3) |
+| the build rule for the `listing` edit | no promotion (design `:326-327`) | the resolved blob of `prog/compiler.prog` closes 64 modules by `(end-module` lines (72 `end-module "…"` matches, eight of them placeholder strings), `memory/alloc` and `memory/alloc-growing` among them and no `lowering/listing` | constrains: the edit is outside the compiler's closure, so its blob is byte-identical; step 1 shows that and builds `C1` as the build rule's witness (§3) |
 | the subject's instructions | `ti-cona`, `ti-bnew`, and `E82`'s `ti-rmark`, `ti-rexit` (design `:238-241`) | `emit-instr` reaches an `Alloc` hook at two sites at `ec7a57d6` (`emit-core.chiral:155`, `:167`; `grep -o "((alo-"` counts 2). `E82` adds `((alo-renter disc) m dst)` and `((alo-rexit disc) m lo hi)` (`docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md:320-323`), `E84` adds `((alo-room disc) m dst len)` for `ti-broom` (`E84` SPEC `:336-341`), `E83` adds `alo-drop`, `alo-pop` and `alo-reuse` sites (`E83` SPEC `:239-243`). Neither audited SPEC names this grid | constrains: the judge counts the `((alo-` sites in `emit-core.chiral` against the subject's hook instructions (row K, mutant M-SEAM), so a later hook that lands outside the grid reddens Phase 91 at its own build |
 | `E83`'s listing entries | each growing field renders its own word (question 4) | `E83` SPEC `:83` gives four texts over six fields, so `x-gpop` and `x-pop` both print `pop`, and `x-gruse` and `x-ruse` both print `reuse`; `E84` SPEC `:355-356` prints `room` and `room-fixed` apart | constrains: none at this build while `E83` is unbuilt. Recorded in §5 for `E83`'s build |
 | the mutants | an import overlay (P4) and a byte bypass in P6's curried form (design `:248-251`) | P4 re-measured: `alloc-growing` with `(import "lowering/x64/mach")` added refuses the growing root, rc 1, no ELF, 59 MB peak, the skip chain naming `mach-galo` and `mach-gbnw`. P6 re-measured as three one-line edits of the live instance: an import of `lowering/mach/asm-reloc` on the `mach` import's line, `ag-cell` defined on the `(def alloc-growing Alloc` line, `    mach-galo` replaced by `    ag-cell`; it compiles at 40 MB | constrains: both mutants are edits through the front end's `edit` (`tools/test/zero-contract.sh:50-58`), so they track `E82`'s `renter` and `rexit` as built and need no overlay file |
-| the phase number | numbered at SPEC (design `:326`) | `tools/test/run-tests.sh:412-419` registers 56 to 61, 71, 72 and 81; 72 to 90 are claimed by SPECs; a grep for `Phase 91`, `run_phase 91` and `phase 91` over `docs/`, `records/`, `.planning/`, `tools/` and `prog/` returns nothing | constrains: Phase 91, re-checked at step 0 |
+| the phase number | numbered at SPEC (design `:326`) | `tools/test/run-tests.sh:411-418` registers 56, 57, 58, 60, 61, 71, 72 and 81 at `HEAD`; 72 to 90 are claimed by SPECs; a grep for `Phase 91`, `run_phase 91` and `phase 91` over `docs/`, `records/`, `.planning/`, `tools/` and `prog/` returns nothing | constrains: Phase 91, re-checked at step 0 |
 | Phase 7 | not stated | Phase 7 compiles every root defining `compile-main` under `lib/` and `prog/` (`run-tests.sh:183-186`) | constrains: the two subject roots join Phase 7's sweep, its compiled count rising by 2 |
-| attack positions | not stated | the element frees, indexes and parses nothing of its own; it builds no byte buffer (the listing bytes come from `assemble`); its one crossing is `gj-run`'s spawn of a pre-built ELF (`lib/evidence/gate-judge.chiral:165-170`), unchanged since `E208` | agrees: no shard of [[banks/attack-position]] applies, and none is copied |
+| attack positions | not stated | the element frees and indexes nothing of its own; it builds no byte buffer (the listing bytes come from `assemble`); its one crossing is `gj-run`'s spawn of a pre-built ELF (`lib/evidence/gate-judge.chiral:165-170`), unchanged since `E208`. The `listing` edit changes two literals of a renderer that reads no run-time string as directives, Shard 2's position, held by construction (`docs/banks/attack-position.md:90-95`); the judge splits only the lines its own front end hands it and the subjects' output, so Shard 4's parser position meets no untrusted input | agrees: no shard of [[banks/attack-position]] owes a class table, and none is copied |
 
 - **Constraints carried into §3:** `emit-with` in each root; the `TIFn` named `e268-grid`;
   the `listing` edits anchored on the field comments; row K over `emit-core.chiral`; the two
@@ -83,7 +83,7 @@ closable.
 | `E259` | built (`docs/elements/ledger.md:512`) | `listing/mach.chiral` (its `sgt`, `spt` at `:140-145`) | done. Its gate reads access lines only |
 | `E82` | SPEC audited, unbuilt (`ledger.md:173`) | `listing/mach.chiral` (two entries appended after `E259`'s, `E82` SPEC `:331`), `alloc-growing.chiral` and `alloc-fixed.chiral` (`renter`, `rexit`, `:313-315`), `emit-core.chiral`, `ir.chiral`, `run-tests.sh` (Phase 63) | **first.** Its `ti-rmark` and `ti-rexit` are the subject's, and its hook lines are two of the goldens. The blocking condition (design `:328`) |
 | `E84` | SPEC audited, unbuilt (`ledger.md:175`) | `listing/mach.chiral` (two entries, its SPEC `:355-356`), `emit-core.chiral`, `alloc*.chiral`, `run-tests.sh` (Phase 80) | either. Landed first, step 0 takes its `ti-broom` into the subject. Landed after, row K reddens at its build until its builder adds the line of step 0's `E84` addendum to both roots and both goldens |
-| `E83` | SPEC audited, its step 0 stopped by MD-17 (`docs/arcs/memory-discipline-arc.md`, `a5cba56f`) | `listing/mach.chiral`, `emit-core.chiral`, `alloc*.chiral`, `ir.chiral`, `run-tests.sh` (Phase 87) | after `E268` by expectation. Landed first, step 0 stops: its arms take a size class and a link block (`E83` SPEC `:239-245`), which this SPEC does not specify |
+| `E83` | SPEC audited, its step 0 stopped by MD-17 (`records/memory-discipline.md:162`, `a5cba56f`) | `listing/mach.chiral`, `emit-core.chiral`, `alloc*.chiral`, `ir.chiral`, `run-tests.sh` (Phase 87) | after `E268` by expectation. Landed first, step 0 stops: its arms take a size class and a link block (`E83` SPEC `:239-245`), which this SPEC does not specify |
 | `E288` | SPEC audited, unbuilt (`ledger.md:541`) | `run-tests.sh` only (Phase 84) | either; each `run_phase` line is staged alone |
 
 No file is shared with `E275`, `E7` or `E276`. The claims of another session (`X4` to `X6`,
@@ -142,9 +142,14 @@ tree.
     the build: the land stages this element's line alone.
 - **Baseline:** a `gate-check` baseline at `HEAD`, saved beside the run.
 - **The `E84` addendum**, taken only when the census reads 5: each root's `TIFn` gains
-  `(t-seq (ti-broom 6 2) …)` after the `ti-bnew`, `nregs` 7; the growing golden gains
-  `r6 = room len=r2` and the fixed golden `r6 = room-fixed len=r2` after line 6, each a hook
-  line; K's want is 5; every line number below past 6 moves by one.
+  `(t-seq (ti-broom 6 2) …)` after the `ti-bnew` and its `nregs` reads 7, so line 1 of both
+  goldens reads `enter nregs=7`; the growing golden gains `r6 = room len=r2` and the fixed
+  golden `r6 = room-fixed len=r2` as line 7, each a hook line (`room` is `mach-grm` or
+  `mach-frm`, `E84` SPEC `:340-341`, `:355-356`), and the lines from `r5 = mark` on are 8 to 10; A0 and B0
+  want exactly 10 lines, A10 and B10 join the rows, so §4 counts 27; K's want is 5 and
+  M-SEAM's census reads 4; M-MACH's predicted set runs `A0` to `A10`; M-ENC's `[A4]` and
+  M-SEAM's `[B6 K]` hold. In the other order the same edits are `E84`'s to make, in its
+  step 2, the commit that adds `alo-room` (PRB-179).
 - **Size:** none.
 
 ### Step 1: the listing words, the subject, the judge, Phase 91 (one commit, no promotion)
@@ -180,8 +185,8 @@ tree.
       (ti-ret 1))))))))
     ```
 
-    `compile-main` prints the `Bytes` of `(emit-with listing alloc-growing (cons f nil) nil)`
-    by `put (bytes->str b)` and answers 0. The head of the probe this extends, without the two
+    `compile-main` cases the `Pair` that `(emit-with listing alloc-growing (cons f nil) nil)`
+    answers (`emit-core.chiral:562`), prints its `Bytes` by `put (bytes->str b)` and answers 0. The head of the probe this extends, without the two
     `E82` arms, printed P2's six lines at `ec7a57d6`.
   - `prog/e268-grid-fixed.prog`, new, the same with `memory/alloc-fixed` and `alloc-fixed`.
   - `prog/gate-alloc-grid.chiral`, new, about 150 lines: the judge, entry
@@ -200,7 +205,7 @@ tree.
     `gate-zero-contract.chiral:173-187` does (both non-empty, unequal), runs the base rows'
     logic over the mutant's two ELFs and its `core`, and compares the red set it prints with
     its pin. The pins are read from the first run on the promoted compiler (rank 4, labelled
-    `pv-derived`, as `gate-zero-contract.chiral:22-25`); a first-run set that differs from
+    `pv-derived`, as `gate-zero-contract.chiral:24-26`); a first-run set that differs from
     §4's prediction stops the step and is reported.
   - `tools/test/alloc-grid.sh`, new, about 70 lines, the front end, in
     `tools/test/zero-contract.sh`'s form (`:26-58`, `:122-124`): `CC` from
@@ -297,10 +302,16 @@ an empty text matches no golden line.
     `E184`, whose SPEC owes P4 as an input (design `:302`, `:331-333`);
   - `asm-reloc`'s x86-64 encoder shapes inside shared code: the second encoder, with design
     question 2;
-  - the `FileCheck` precedent, unpinned: a `research` run when a SPEC leans on it.
+  - the `FileCheck` precedent, unpinned: a `research` run when a SPEC leans on it;
+  - a hook site spelled other than `((alo-` in `emit-core.chiral`, or reached from another
+    file: row K counts that one spelling in that one file, which is every site at `HEAD` and
+    every site `E82`, `E83` and `E84` specify, and step 0's census stops on any other.
 - **Follow-on:**
-  - `E84`: landed after `E268`, its build adds the step 0 addendum's line to both roots and
-    both goldens and sets K to 5, since row K reddens until it does. Its SPEC names neither.
+  - `E84`: landed after `E268`, its step 2 adds `alo-room` and row K reddens in that commit,
+    so the same commit makes the step 0 addendum's edits to both roots and the judge. Its
+    audited SPEC carries no branch for that order: a `revisit` AMEND owes it in step 0 (record
+    whether Phase 91 is registered, re-take the roots' and the judge's needles), step 2 (the
+    join) and §4 (Phase 91 green after step 2, 27 rows), PRB-179.
   - `E83`: landed after `E268`, its three hook arms join the subject the same way, and its
     `listing` entries (its SPEC `:83`) owe their growing fields their own words, `pop-grow` and
     `reuse-grow` or a pair as distinct, or its fixed cell reads like its growing one, P3's
@@ -314,3 +325,44 @@ an empty text matches no golden line.
   `docs/elements/specs/E288-hbufs-16-bit-stores-proven-SPEC.md`, `E81`, `E184`, `E255`,
   FD-155, [[decisions/decision-backend]], [[banks/memory]], [[banks/verification]],
   [[arcs/lowering-and-emit-arc]].
+
+## 6. Audit (SPEC level, 2026-11-08)
+
+Run by `pipeline-audit` at `HEAD` `3c99f70c`; `git status --short -- lib prog bin` lists only
+the two untracked paths §2's preamble names, so every target read equals `HEAD`'s. One probe,
+on the promoted `bin/chirality-bin` under `tools/contain/contain.sh -m 1024`, over a
+`git archive` of `lib/` in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/aud/`: step
+1's `listing` edit applied by its field-comment anchors and M-SEAM's needle applied once, the
+drafter's fixed root compiled at 40 MB peak and printed `r3 = bytes-new-grow len=r2` as its
+fifth line where its golden reads `r3 = bytes-new len=r2`, the other five lines P2's, with
+`grep -o "((alo-"` reading 1 in the mutant `emit-core` (2 at `HEAD`, so 3 against 4 after
+`E82`). M-SEAM's `[B6 K]` holds on that reading. `prog/compiler.prog`'s blob was resolved and
+holds no `lowering/listing`. No compiler build, suite or census ran.
+
+**Verdict: PASS.** Every defect was mechanical and is fixed in place; no question needs the
+author. One hole outside this file is registered as PRB-179.
+
+| # | check | finding | outcome |
+|---|---|---|---|
+| 1 | citation truth | `run-tests.sh` registers 56, 57, 58, 60, 61, 71, 72, 81 at `:411-418`, with no 59; the compiler blob closes 64 modules, its 72 `end-module "…"` matches counting eight placeholders; MD-17 is at `records/memory-discipline.md:162`, absent from the arc; RANK 4 is `gate-zero-contract.chiral:24-26`; `emit-with` answers a `Pair` (`emit-core.chiral:562`), which the drafter's root cases | FIX, each in place. Every other `file:line` read as cited |
+| 2 | code-forces honesty | every target in §2 was opened; Shape B is kept. Row K and M-SEAM sit inside it: Shape B's subject holds *"every `TInstr` that reaches an `Alloc` hook"* (design `:238-241`) and its forbid is scoped to *"the `TInstr`s the subject holds"* (`:256-257`), so K is the check that keeps that "every" true at later builds, and M-SEAM is the mutant charter check 4 owes K. M-SEAM also reads the placement the design found built, allocation leaving `emit-core` only through `Alloc` hooks (`:206-209`). The catalog and ledger text change at step 2 is the build reporting a third mutant, stated there | holds |
+| 3 | plan sizing | step 1 is one commit of about 275 lines over six files and one `run_phase` line, the `lib/` edit carrying the build rule's witness (blob `cmp`, `C1` equal, no promotion); step 2 is docs | holds |
+| 4 | gate soundness | 25 rows count out (A0 to A9, B0 to B9, K, M0, three mutants). Each mutant is built by the front end and judged; M-MACH and M-ENC are P4 and P6 re-measured, M-SEAM probed above. The `E84` addendum fixed only K and two golden lines: line 1's `nregs`, the line count, the row count and M-MACH's set also move, and it now says so | FIX |
+| 5 | residue | every `E#` named is minted; `K13`, `LE20`, `M5` are roster rows. K's reach (one spelling in one file) is now a named limit | FIX |
+| 6 | attack position | no shard owes a table: the `listing` edit is two literals of Shard 2's renderer, held by construction, and the judge parses only its own front end's lines | confirmed, §2 row amended |
+
+**The joins when a later element adds an `Alloc` hook site.** Row K reddens in the commit that
+adds the site, so the joining edits ride that commit:
+
+| order | carrier | steps |
+|---|---|---|
+| `E84` first | this SPEC | step 0's census reads 5 and step 1 takes the addendum |
+| `E268` first | `E84`'s SPEC | step 0 records Phase 91 and re-takes the roots' and judge's needles; step 2, which adds `alo-room` at `emit-core.chiral:167`, adds `ti-broom` to both roots, the two golden lines and line 1's `nregs=7`, and K at 5, 27 rows, M-MACH to `A10`; §4 expects Phase 91 green after step 2. Absent at `HEAD` (`E84` SPEC step 0 names `E82`, `E262` and others as landing first, never `E268`), so a `revisit` AMEND is owed now, PRB-179 |
+| `E83` either way | `E83`'s re-SPEC after MD-17 | its three hook arms join the roots and goldens, K rises by 3, and its growing fields render apart from its fixed ones (§5). Landed first, this SPEC's step 0 stops |
+
+**Prior art.** FD-155 stands as §2 states it. The `FileCheck` precedent stays unpinned and
+nothing leans on it; its `research` run is owed only when a SPEC does.
+
+**Next step:** build `E82`, then implement this SPEC; `E84`'s revisit against PRB-179 runs
+before `E84` builds if `E268` lands first.

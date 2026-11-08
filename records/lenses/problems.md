@@ -2476,3 +2476,17 @@
 - checked:  2026-11-08
 - owner:    `E266`, a `revisit` of its SPEC with this row as the trigger: re-pin `Q` from its candidate in step 2 and move `E185_BASE_REV` to the promoting commit in a following commit, as `E265`'s steps 1 and 2 now do. Whichever of `E265` and `E266` lands second moves both over the first ⚑ *2026-11-08, `records/emitted-speed-arc.md` ES-09, this revisit: `E266`'s SPEC re-pins `Q` from the candidate in step 2 and moves `E185_BASE_REV` to step 2's commit in step 3, its order paragraph stating either order with `E265`; fixed in the tree when step 3 lands.*
 - from:     `E265` SPEC audit
+
+### PRB-179 `E84`'s audited SPEC adds an `Alloc` hook site and carries no step for `E268`'s grid when `E268` lands first, so its step 2 meets Phase 91 red
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    element
+- about:    `docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md` step 0, step 2 (`:336-341`, `:355-356`) and §4 (`:719-721`); `docs/elements/specs/E268-allocation-grid-every-alloc-instance-SPEC.md` §3 step 0, §4 row K, §6
+- claim:    `E84`'s SPEC expects *"every other phase as the baseline"* after each step, and its step 0 names `E82`, `E262`, `E266`, `E270`, `E283` and `E284` as possibly landing first, never `E268`.
+- measured: **2026-11-08**, by reading at `3c99f70c`, no run. `E84` step 2 adds `((alo-room disc) m dst len)` to `emit-instr`. `E268`'s row K counts the `((alo-` sites in `emit-core.chiral` against the hook instructions its two subject roots hold, 4 after `E82`, so with `E268` built first `E84`'s step 2 commit reads 5 and Phase 91 goes red. The two builds are ordered either way (`E268` §2, the build order). `E268`'s step 0 carries the `E84`-first order as its addendum; the `E268`-first order has no carrier.
+- evidence: `docs/elements/specs/E268-allocation-grid-every-alloc-instance-SPEC.md` §3 step 0's addendum and §6's join table; `lib/lowering/mach/emit-core.chiral:155`, `:167`
+- checked:  2026-11-08
+- owner:    `E84`, a `revisit` AMEND of its SPEC with this row as the trigger: step 0 records whether `run_phase 91` is registered and re-takes `E268`'s roots' and judge's needles; step 2, in the commit that adds `alo-room`, takes `E268`'s addendum (both roots gain `(t-seq (ti-broom 6 2) …)` at `nregs` 7, both goldens gain line 7 and read `enter nregs=7`, K wants 5, A0 and B0 want 10 lines, 27 rows, M-MACH's set runs to `A10`); §4 expects Phase 91 green after step 2. `E83`'s re-SPEC after MD-17 carries the same join for its three arms.
+- from:     `E268` SPEC audit
