@@ -63,4 +63,10 @@
     (cons (sys-row "nb-sys-mkdirat"      258)   ; E241: mkdirat, the run's own cgroup (LXSYSTBL64:270)
     (cons (sys-row "nb-sys-rmdir"         84)   ; E241: rmdir, the cgroup removed after the reap (LXSYSTBL64:96)
     (cons (sys-row "nb-sys-open-wo"      257)   ; E241: openat O_WRONLY|O_CLOEXEC sibling, cgroup.procs/cgroup.kill
-          (nil)))))))))))))))))))))))))))))))))))))))))))))))
+    (cons (sys-row "nb-sys-getdents64"   217)   ; E257: getdents64, the walk's listing (LXSYSTBL64:229)
+    (cons (sys-row "nb-sys-openat2"      437)   ; E257: openat2 RESOLVE_NO_XDEV, guard (c) (LXSYSTBL64:449)
+    (cons (sys-row "nb-sys-unlinkat-dir" 263)   ; E257: unlinkat AT_REMOVEDIR, a leaf by its parent's fd (LXSYSTBL64:275)
+    (cons (sys-row "nb-sys-pidfd-open"   434)   ; E257: pidfd_open, the run's name by its pidfd inode (LXSYSTBL64:361)
+    (cons (sys-row "nb-sys-fstat-ino"      5)   ; E257: fstat, the pidfd's st_ino (LXSYSTBL64:17)
+    (cons (sys-row "nb-sys-fstatfs-type" 138)   ; E257: fstatfs, the pidfd on pidfs (LXSYSTBL64:150)
+          (nil)))))))))))))))))))))))))))))))))))))))))))))))))))))

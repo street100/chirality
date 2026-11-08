@@ -24,11 +24,21 @@
 ; E33-A2). Declared here (NOT via an import of proc.chiral) because tools-fs.chiral
 ; and proc.chiral both define a `nul-byte` global; importing both collides in the
 ; blob. Same data shape, same constructor order, so the native layout matches.
+(data CgFault ()
+  (cf-errno (errno I64))
+  (cf-live)
+  (cf-grew))
+
+(data CgKept ()
+  (ck-host (errno I64))
+  (ck-run  (fault CgFault)))
+
 (data SpawnErr ()
   (se-nomem)
   (se-noexec (errno I64))
   (se-badargv)
-  (se-nocgroup (path Str) (errno I64)))
+  (se-nocgroup (path Str) (errno I64))
+  (se-cgroup-kept (path Str) (errno I64) (why CgKept)))
 
 (data Reap ()
   (reap (pid I64) (code I64)))
@@ -43,7 +53,8 @@
 (data ExitStatus ()
   (exited    (code I64))
   (signaled  (sig I64))
-  (timed-out (end ExitStatus)))
+  (timed-out (end ExitStatus))
+  (cgroup-kept (why CgKept) (end ExitStatus)))
 
 ; E241: the bounded spawn takes the deadline and grace in ms and the cgroup v2
 ; root. ag-bash runs a shell, whose cleaning is not known: no deadline is
@@ -75,7 +86,8 @@
               ((exited code)
                 (case (=i code 0) (true (some out)) (false none)))
               ((signaled sg) none)
-              ((timed-out end) none))))))))
+              ((timed-out end) none)
+              ((cgroup-kept why end) none))))))))
 
 ; ---- tiny system prompt -----------------------------------------------------
 

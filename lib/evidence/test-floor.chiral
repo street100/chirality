@@ -149,21 +149,21 @@
             (case s
               ((exited c) (ob-ok (ob-exit c) bld))
               ((signaled g) (ob-ended (re-ended s) bld))
-              ((timed-out t) (ob-ended (re-ended s) bld))))
+              ((timed-out t) (ob-ended (re-ended s) bld))
+              ; E257: a kept cgroup on the host's side stops the floor; on the
+              ; run's side it is the run's own end, as a signal is
+              ((cgroup-kept w t)
+                (case w
+                  ((ck-host n) (case bld ((builder via) (host-stop ObsR (host-kept-cause n t)))))
+                  ((ck-run f)  (ob-ended (re-ended s) bld))))))
           ((re-refused e)
             (case (host-spawn-cause e)
               ; `bld` is q1: taken apart before the stop, as `oracle-drop` does
               ((some why) (case bld ((builder via) (host-stop ObsR why))))
               (none (ob-ended (re-refused e) bld)))))))))
 
-; How a run ended, rendered for a reason line. Rendering only: no verdict reads
-; these strings (E241 step 3).
-(def exit-status-show (-> ExitStatus Str)
-  (lam (st)
-    (case st
-      ((exited c)    (str-cat "exited " (i64->str c)))
-      ((signaled g)  (str-cat "killed by signal " (i64->str g)))
-      ((timed-out t) (str-cat "timed out, then " (exit-status-show t))))))
+; How a run ended, rendered for a reason line: `exit-status-show`, which
+; evidence/host-stop owns (E257 §3 step 2.7). Rendering only.
 
 (def spawn-err-show (-> SpawnErr Str)
   (lam (e)
@@ -171,7 +171,8 @@
       ((se-nomem)         "no resources to fork")
       ((se-noexec n)      (str-cat "exec failed, errno " (i64->str n)))
       ((se-badargv)       "an argv with a NUL byte")
-      ((se-nocgroup p n)  (str-cat "no cgroup of its own: " (str-cat p (str-cat ", errno " (i64->str n))))))))
+      ((se-nocgroup p n)  (nocgroup-show p n))
+      ((se-cgroup-kept p n w) (cgroup-kept-refusal-show p n w)))))
 
 (def run-end-show (-> RunEnd Str)
   (lam (r)
@@ -582,7 +583,8 @@
     (case st
       ((exited c)    (ob-exit c))
       ((signaled g)  (ob-exit (+ 128 g)))
-      ((timed-out t) (end-obs t)))))
+      ((timed-out t) (end-obs t))
+      ((cgroup-kept w t) (end-obs t)))))
 
 ; TWO observations are performed here, which is the whole point of the cap being
 ; linear rather than ambient: the type says how many programs this gate built.

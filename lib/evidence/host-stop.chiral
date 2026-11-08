@@ -13,20 +13,67 @@
 (import "prelude/prelude")
 (import "prelude/string")
 (import "ports/ports")                ; put, exit
-(import "runtime/proc")               ; SpawnErr
+(import "runtime/proc")               ; SpawnErr, ExitStatus, CgKept, CgFault
 
 (def host-code I64 99)
 
 (def host-prefix Str "HOST: not run for a host reason: ")
 
+; ---- the renderings of a kept cgroup (E257 step 2) -------------------------
+; Rendering only: no verdict reads these strings. The side is the constructor.
+
+(def cg-fault-show (-> CgFault Str)
+  (lam (f)
+    (case f
+      ((cf-errno n)
+        (case (=i n 18)
+          (true "a mount in its subtree")
+          (false
+            (case (=i n 16)
+              (true "a busy directory with no child")
+              (false (str-cat "errno " (i64->str n)))))))
+      ((cf-live) "a member moved in after it emptied")
+      ((cf-grew) "its subtree kept growing"))))
+
+(def cg-kept-show (-> CgKept Str)
+  (lam (k)
+    (case k
+      ((ck-host n) (str-cat "errno " (i64->str n)))
+      ((ck-run f)  (cg-fault-show f)))))
+
+; How a run ended, rendered for a reason line. Moved here from
+; evidence/test-floor (E257 §3 step 2.7), since gate-judge renders an end too and
+; imports no test-floor.
+(def exit-status-show (-> ExitStatus Str)
+  (lam (st)
+    (case st
+      ((exited c)    (str-cat "exited " (i64->str c)))
+      ((signaled g)  (str-cat "killed by signal " (i64->str g)))
+      ((timed-out t) (str-cat "timed out, then " (exit-status-show t)))
+      ((cgroup-kept w t) (str-cat (exit-status-show t) (str-cat ", its cgroup not removed: " (cg-kept-show w)))))))
+
+; se-nocgroup's text, and se-cgroup-kept's, which adds the second cause.
+(def nocgroup-show (-> Str I64 Str)
+  (lam (p n) (str-cat "no cgroup of its own: " (str-cat p (str-cat ", errno " (i64->str n))))))
+
+(def cgroup-kept-refusal-show (-> Str I64 CgKept Str)
+  (lam (p n w) (str-cat (nocgroup-show p n) (str-cat "; its directory not removed: " (cg-kept-show w)))))
+
+; the cause an ended run's kept cgroup names when it is the host's side.
+(def host-kept-cause (-> I64 ExitStatus Str)
+  (lam (n end) (str-cat "cgroup not removed: errno " (str-cat (i64->str n) (str-cat ", then " (exit-status-show end))))))
+
 ; the cause a refusal names when it is the host's. `se-nocgroup` (no cgroup of
-; its own) and `se-nomem` (no resources to fork) are the host's; `se-noexec`
-; and `se-badargv` are the judge's own fixture faults and stay its rows.
+; its own), `se-cgroup-kept` (no cgroup of its own, then its directory kept, on
+; either side, since the child never ran) and `se-nomem` (no resources to fork)
+; are the host's; `se-noexec` and `se-badargv` are the judge's own fixture
+; faults and stay its rows.
 (def host-spawn-cause (-> SpawnErr (Maybe Str))
   (lam (e)
     (case e
       ((se-nomem)        (the (Maybe Str) (some "no resources to fork")))
-      ((se-nocgroup p n) (the (Maybe Str) (some (str-cat "no cgroup of its own: " (str-cat p (str-cat ", errno " (i64->str n)))))))
+      ((se-nocgroup p n) (the (Maybe Str) (some (nocgroup-show p n))))
+      ((se-cgroup-kept p n w) (the (Maybe Str) (some (cgroup-kept-refusal-show p n w))))
       ((se-noexec n)     (the (Maybe Str) none))
       ((se-badargv)      (the (Maybe Str) none)))))
 

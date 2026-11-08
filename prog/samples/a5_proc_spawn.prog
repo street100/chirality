@@ -21,5 +21,6 @@
                   (true (let (_ (put (bytes->str out))) (let (_ (put "\n")) 42)))
                   (false 1)))
               ((signaled sg) 2)
-              ((timed-out end) 4)))))
+              ((timed-out end) 4)
+              ((cgroup-kept why end) 5)))))
       ((sp-err e) 3))))

@@ -131,7 +131,8 @@
   (gj-ran       (exit Obs) (out Obs) (err Obs))
   (gj-signaled  (sig I64) (out Bytes) (err Bytes))
   (gj-timed-out (out Bytes) (err Bytes))
-  (gj-spawn-err (e SpawnErr)))
+  (gj-spawn-err (e SpawnErr))
+  (gj-cg-fault  (fault CgFault) (end ExitStatus) (out Bytes) (err Bytes)))
 
 ; gj-run: the pre-built ELF at `path`, run with itself as argv[0] and no other
 ; argument, under `dl` and `gr` (SPEC §3 step 3). It inherits the judge's stdin,
@@ -148,6 +149,13 @@
 ;   wait gives timed-out end  -> gj-timed-out out err  (the direct child's
 ;                                nested end is dropped: the deadline passing is
 ;                                the outcome, however the kill then landed)
+;   wait gives cgroup-kept, the host's side (ck-host n)
+;                             -> host-stop: `cgroup not removed: errno <n>, then
+;                                <end>` (E257 step 2), a cause outside the run
+;   wait gives cgroup-kept, the run's side (ck-run f)
+;                             -> gj-cg-fault f end out err, the program's own
+;                                red, which a judge's wildcard reads as a failing
+;                                row through gj-run-show (E257 §4, C13)
 ;
 ; gj-run-argv is the same run over a whole argv, argv[0] the path, for a child
 ; that needs arguments: the fixture judge's never-exiting child is
@@ -170,7 +178,11 @@
             (case (wait r)
               ((exited code)   (gj-ran (ob-exit code) (ob-stdout out) (ob-stderr err)))
               ((signaled sg)   (gj-signaled sg out err))
-              ((timed-out end) (gj-timed-out out err)))))))))
+              ((timed-out end) (gj-timed-out out err))
+              ((cgroup-kept why end)
+                (case why
+                  ((ck-host n) (host-stop GjRunR (host-kept-cause n end)))
+                  ((ck-run f)  (gj-cg-fault f end out err)))))))))))
 
 ; gj-run-judge: `gj-run` where the program run is itself a judge (E257 §3 step
 ; 1). A child judge that stopped for the host, exit 99 with the reserved line
@@ -201,7 +213,8 @@
       ((se-nomem)        "no resources to fork")
       ((se-noexec n)     (str-cat "exec failed, errno " (i64->str n)))
       ((se-badargv)      "an argv with a NUL byte")
-      ((se-nocgroup p n) (str-cat "no cgroup of its own: " (str-cat p (str-cat ", errno " (i64->str n))))))))
+      ((se-nocgroup p n) (nocgroup-show p n))
+      ((se-cgroup-kept p n w) (cgroup-kept-refusal-show p n w)))))
 
 (def gj-run-show (-> GjRunR Str)
   (lam (r)
@@ -209,7 +222,8 @@
       ((gj-ran x o e)       (str-cat "ran, " (obs-show x)))
       ((gj-signaled s o e)  (str-cat "killed by signal " (i64->str s)))
       ((gj-timed-out o e)   "timed out")
-      ((gj-spawn-err e)     (str-cat "not run: " (gj-spawn-err-show e))))))
+      ((gj-spawn-err e)     (str-cat "not run: " (gj-spawn-err-show e)))
+      ((gj-cg-fault f t o e) (str-cat "ran, but its cgroup was not removed: " (str-cat (cg-fault-show f) (str-cat "; it " (exit-status-show t))))))))
 
 ; ===========================================================================
 ; 4. THE ROW AND THE TALLY. A row is an `Expect` checked against an `Obs`,

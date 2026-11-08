@@ -634,6 +634,92 @@
     (t-seq (ti-sys 2 84 (cons 1 nil))
       (ti-ret 2)))))
 
+; E257 step 2: getdents64(fd, cell) -> bytes listed, 0 at the end, or -errno.
+; Fills the caller's cell (4096 bytes in the walk) with linux_dirent64 records:
+; d_reclen the u16 at 16, d_type at 18, the NUL-terminated name at 19
+; (GETDENTS2:170-174, KFSDIR612109:1864). The nb-sys-clock-gettime form: the
+; kernel is another writer, the len word stays chirality's. nr 217 (LXSYSTBL64:229).
+(def nb-sys-getdents64-t TIFn
+  (ti-fn "nb-sys-getdents64" 2 5
+(t-seq (ti-bptr 2 1)
+(t-seq (ti-blen 3 1)
+(t-seq (ti-sys 4 217 (cons 0 (cons 2 (cons 3 nil))))
+(ti-ret 4))))))
+
+; E257 step 2: openat2(dirfd, path, how, 24) -> fd or -errno, with `how` the
+; 24-byte struct open_how {flags, mode 0, RESOLVE_NO_XDEV 1}, every word written
+; since ti-bnew does not zero. Guard (c): no component of the path may cross a
+; mount, so the walk stays on its own mount (SPEC §2 K3; probe P2: EXDEV for an
+; absolute path from AT_FDCWD). The path is a NUL-terminated cell. nr 437
+; (LXSYSTBL64:449).
+(def nb-sys-openat2-t TIFn
+  (ti-fn "nb-sys-openat2" 3 17
+(t-seq (ti-const 3 24)
+(t-seq (ti-bnew 4 3)
+(t-seq (ti-const 5 0)
+(t-seq (ti-call 6 "nb-cell-put-i64" (cons 4 (cons 5 (cons 2 nil))))
+(t-seq (ti-const 7 0)
+(t-seq (ti-const 8 8)
+(t-seq (ti-call 9 "nb-cell-put-i64" (cons 4 (cons 8 (cons 7 nil))))
+(t-seq (ti-const 10 1)
+(t-seq (ti-const 11 16)
+(t-seq (ti-call 12 "nb-cell-put-i64" (cons 4 (cons 11 (cons 10 nil))))
+(t-seq (ti-bptr 13 1)
+(t-seq (ti-bptr 14 4)
+(t-seq (ti-const 15 24)
+(t-seq (ti-sys 16 437 (cons 0 (cons 13 (cons 14 (cons 15 nil)))))
+(ti-ret 16)))))))))))))))))
+
+; E257 step 2: unlinkat(dirfd, name, AT_REMOVEDIR 512) -> 0 or -errno. A leaf
+; removed relative to the fd the walk's openat2 returned, the form systemd's trim
+; uses (SDCGSETUP:70), so no path is re-resolved between the check and the
+; removal. nr 263 (LXSYSTBL64:275).
+(def nb-sys-unlinkat-dir-t TIFn
+  (ti-fn "nb-sys-unlinkat-dir" 2 5
+(t-seq (ti-bptr 2 1)
+(t-seq (ti-const 3 512)
+(t-seq (ti-sys 4 263 (cons 0 (cons 2 (cons 3 nil))))
+(ti-ret 4))))))
+
+; E257 step 2: pidfd_open(pid, 0) -> fd or -errno. The child is unreaped while it
+; waits on the go pipe, so the pidfd refers to it (LXPIDFDOPEN:143-147). nr 434
+; (LXSYSTBL64:361).
+(def nb-sys-pidfd-open-t TIFn
+  (ti-fn "nb-sys-pidfd-open" 1 3
+(t-seq (ti-const 1 0)
+(t-seq (ti-sys 2 434 (cons 0 (cons 1 nil)))
+(ti-ret 2)))))
+
+; E257 step 2: fstat(fd) -> st_ino or -errno: a 144-byte struct stat, st_ino at
+; byte 8 (probe P1). On a pidfd under pidfs it is the struct pid's number from the
+; boot's one 64-bit counter (LXPIDC612109:71, :280; LXPIDFS612109:270, :363).
+; nr 5 (LXSYSTBL64:17).
+(def nb-sys-fstat-ino-t TIFn
+  (ti-fn "nb-sys-fstat-ino" 1 9
+(t-seq (ti-const 1 144)
+(t-seq (ti-bnew 2 1)
+(t-seq (ti-bptr 3 2)
+(t-seq (ti-sys 4 5 (cons 0 (cons 3 nil)))
+(t-seq (ti-const 5 0)
+(t-seq (ti-prim 6 (op-lti) 4 5)
+(ti-tcase 6 false (cons (pair (pair 0 nil) (ti-ret 4)) (cons (pair (pair 1 nil) (t-seq (ti-const 7 8)
+(t-seq (ti-call 8 "nb-cell-i64" (cons 2 (cons 7 nil)))
+(ti-ret 8)))) nil)) none)))))))))
+
+; E257 step 2: fstatfs(fd) -> f_type or -errno: a 120-byte struct statfs, f_type
+; at byte 0. nr 138 (LXSYSTBL64:150).
+(def nb-sys-fstatfs-type-t TIFn
+  (ti-fn "nb-sys-fstatfs-type" 1 9
+(t-seq (ti-const 1 120)
+(t-seq (ti-bnew 2 1)
+(t-seq (ti-bptr 3 2)
+(t-seq (ti-sys 4 138 (cons 0 (cons 3 nil)))
+(t-seq (ti-const 5 0)
+(t-seq (ti-prim 6 (op-lti) 4 5)
+(ti-tcase 6 false (cons (pair (pair 0 nil) (ti-ret 4)) (cons (pair (pair 1 nil) (t-seq (ti-const 7 0)
+(t-seq (ti-call 8 "nb-cell-i64" (cons 2 (cons 7 nil)))
+(ti-ret 8)))) nil)) none)))))))))
+
 ; rt_sigaction(signum, act, oldact, sigsetsize) -> 0 (or -errno): set a signal
 ; disposition. The handler arg (0=SIG_DFL, 1=SIG_IGN) is written as the 8-byte
 ; sa_handler at offset 0 of a fresh zeroed 152-byte struct sigaction cell
@@ -1285,7 +1371,8 @@
 ; capturing), 16 cgroup.events fd, 24 cgroup.kill fd, 32 pid, 40 the deadline
 ; (relative ms until the go byte, then absolute CLOCK_MONOTONIC ms; -1 none),
 ; 48 grace ms, 56 phase (0 running, 1 SIGTERM sent, 2 cgroup.kill written),
-; 64 timed-out flag, 72 populated, 80 and 88 unused (zero).
+; 64 timed-out flag, 72 populated, 80 the unread mark (1 once nb-ev-pop met a
+; short read, E257), 88 unused (zero).
 ;
 ; nb-now-ms() -> CLOCK_MONOTONIC (clock_gettime 228, clock 1) in ms, the
 ; deadline's clock (FD-114 §3).
@@ -1306,29 +1393,35 @@
 (t-seq (ti-prim 12 (op-add) 9 11)
 (ti-ret 12))))))))))))))))
 
-; nb-ev-pop(fd) -> 1 while the cgroup is populated, else 0. Seek cgroup.events
-; to 0 and read it again, judging by the text and never by the wake (FD-125 §1,
-; §2). Its first line is `populated N`, so byte 10 is the digit. A read shorter
-; than that line, an error included, reads 0 and ends the loop; the reap after it
-; still blocks on the direct child.
+; nb-ev-pop(st) -> 1 while the cgroup is populated, else 0. Seek the cgroup.events
+; fd at state offset 16 to 0 and read it again, judging by the text and never by
+; the wake (FD-125 §1, §2). Its first line is `populated N`, so byte 10 is the
+; digit. A read shorter than that line, an error included, reads 0 and ends the
+; loop, and writes 1 at offset 80, the run's unread mark: the removal's guard (a)
+; then reads a live member as the host's (E257 SPEC §3 step 2.4, design §4 1A).
 (def nb-ev-pop-t TIFn
-  (ti-fn "nb-ev-pop" 1 16
-(t-seq (ti-const 1 0)
-(t-seq (ti-const 2 0)
-(t-seq (ti-call 3 "nb-sys-lseek" (cons 0 (cons 1 (cons 2 nil))))
-(t-seq (ti-const 4 256)
-(t-seq (ti-call 5 "nb-sys-read" (cons 0 (cons 4 nil)))
-(t-seq (ti-blen 6 5)
-(t-seq (ti-const 7 11)
-(t-seq (ti-prim 8 (op-lti) 6 7)
-(ti-tcase 8 false (cons (pair (pair 0 nil) (t-seq (ti-const 9 0)
-(ti-ret 9))) (cons (pair (pair 1 nil) (t-seq (ti-const 10 10)
-(t-seq (ti-bget 11 5 10)
-(t-seq (ti-const 12 49)
-(t-seq (ti-prim 13 (op-eqi) 11 12)
-(ti-tcase 13 false (cons (pair (pair 0 nil) (t-seq (ti-const 14 1)
-(ti-ret 14))) (cons (pair (pair 1 nil) (t-seq (ti-const 15 0)
-(ti-ret 15))) nil)) none)))))) nil)) none)))))))))))
+  (ti-fn "nb-ev-pop" 1 21
+(t-seq (ti-const 1 16)
+(t-seq (ti-call 2 "nb-cell-i64" (cons 0 (cons 1 nil)))
+(t-seq (ti-const 3 0)
+(t-seq (ti-const 4 0)
+(t-seq (ti-call 5 "nb-sys-lseek" (cons 2 (cons 3 (cons 4 nil))))
+(t-seq (ti-const 6 256)
+(t-seq (ti-call 7 "nb-sys-read" (cons 2 (cons 6 nil)))
+(t-seq (ti-blen 8 7)
+(t-seq (ti-const 9 11)
+(t-seq (ti-prim 10 (op-lti) 8 9)
+(ti-tcase 10 false (cons (pair (pair 0 nil) (t-seq (ti-const 11 1)
+(t-seq (ti-const 12 80)
+(t-seq (ti-call 13 "nb-cell-put-i64" (cons 0 (cons 12 (cons 11 nil))))
+(t-seq (ti-const 14 0)
+(ti-ret 14)))))) (cons (pair (pair 1 nil) (t-seq (ti-const 15 10)
+(t-seq (ti-bget 16 7 15)
+(t-seq (ti-const 17 49)
+(t-seq (ti-prim 18 (op-eqi) 16 17)
+(ti-tcase 18 false (cons (pair (pair 0 nil) (t-seq (ti-const 19 1)
+(ti-ret 19))) (cons (pair (pair 1 nil) (t-seq (ti-const 20 0)
+(ti-ret 20))) nil)) none)))))) nil)) none)))))))))))))
 
 ; nb-rb-killall(st): write `1` to the held cgroup.kill fd (LXCGROUPV2:1055-1059;
 ; only 1 is accepted, FD-125 §6) and drop the deadline. cgroup.kill returns once
@@ -1456,7 +1549,7 @@
 (ti-tcase 12 false (cons (pair (pair 0 nil) (t-seq (ti-const 13 0)
 (ti-ret 13))) (cons (pair (pair 1 nil) (t-seq (ti-const 14 16)
 (t-seq (ti-call 15 "nb-cell-i64" (cons 0 (cons 14 nil)))
-(t-seq (ti-call 16 "nb-ev-pop" (cons 15 nil))
+(t-seq (ti-call 16 "nb-ev-pop" (cons 0 nil))
 (t-seq (ti-const 17 72)
 (t-seq (ti-call 18 "nb-cell-put-i64" (cons 0 (cons 17 (cons 16 nil))))
 (ti-ret 16))))))) nil)) none))))))))))))))
@@ -1652,17 +1745,28 @@
 (ti-ret 60))))) (cons (pair (pair 1 nil) (t-seq (ti-cona 61 0 (cons 54 nil))
 (ti-ret 61))) nil)) none)))))) nil)) none))))))) nil)) none)))))))))))))))))))))))))))) nil)) none)))))))))))))))))
 
-; nb-rb-cg(st, root, own, pid) -> [0][dir+NUL] or [1][path][errno][dir+NUL][made]
-; (SPEC §3 step 2.4): make <root><own>/chirality-run-<pid> with mode 0755 (493),
-; write the pid in decimal to its cgroup.procs, and hold its cgroup.events (read)
-; and cgroup.kill (write-only, FD-125 §6) fds in the state cell. The errnos a
-; caller meets are FD-125 §4 and §5: EACCES, EROFS, ENOENT, EAGAIN at the depth
-; or descendant limit, EEXIST for a directory a crashed runner left, and on
-; cgroup.procs EACCES (common-ancestor rule) or EBUSY (no-internal-process
-; rule). `made` says whether the directory is this run's to remove: one met as
-; EEXIST is not, so it is reported and never swept (records/lenses/gaps.md).
+; nb-rb-cg(st, root, own, pid) -> [0][dir][parent][leaf] or
+; [1][path][errno][dir][parent][leaf][made] (E241 SPEC §3 step 2.4, E257 SPEC §3
+; step 2.3): name the run by the child's pidfd inode, make
+; <root><own>/chirality-run-p<pid>-i<ino> with mode 0755 (493), write the pid in
+; decimal to its cgroup.procs, and hold its cgroup.events (read) and cgroup.kill
+; (write-only, FD-125 §6) fds in the state cell. `dir` is the full path, `parent`
+; <root><own> and `leaf` the run directory's name, each NUL-terminated, empty
+; where the name is not yet built. The child is unreaped while it waits on the
+; go pipe, so pidfd_open refers to it. `<ino>` is the struct pid's number from
+; the boot's one 64-bit counter (LXPIDC612109:71, :280), which no other process
+; of this boot shares in any pid or time namespace, so EEXIST now means a
+; directory this boot's runners never name. The pidfd must be on pidfs,
+; fstatfs f_type PID_FS_MAGIC 0x50494446 (LXMAGIC612109:105, FD-150): off it every
+; pidfd shares one inode, so a mismatch refuses the run with EOPNOTSUPP 95, the
+; answer systemd gives (SDPIDFDUTIL:316-317), and the path `pidfd:<pid>` names
+; it, as it does a failed pidfd crossing. The other errnos are FD-125 §4 and §5:
+; EACCES, EROFS, ENOENT, EAGAIN at the depth or descendant limit, and on
+; cgroup.procs EACCES (common-ancestor rule) or EBUSY (no-internal-process rule).
+; `made` says whether the directory is this run's to remove (LXCG612109:6020: the
+; name is free once its rmdir passes).
 (def nb-rb-cg-t TIFn
-  (ti-fn "nb-rb-cg" 4 94
+  (ti-fn "nb-rb-cg" 4 162
 (t-seq (ti-const 4 1)
 (t-seq (ti-bnew 5 4)
 (t-seq (ti-const 6 0)
@@ -1670,91 +1774,704 @@
 (t-seq (ti-bput 5 6 7)
 (t-seq (ti-call 8 "nb-i64s" (cons 3 nil))
 (t-seq (ti-call 9 "nb-bcat" (cons 1 (cons 2 nil)))
-(t-seq (ti-const 10 15)
+(t-seq (ti-const 10 6)
 (t-seq (ti-bnew 11 10)
 (t-seq (ti-const 12 0)
-(t-seq (ti-const 13 7596553815489798959)
-(t-seq (ti-call 14 "nb-put-u64" (cons 11 (cons 12 (cons 13 nil))))
-(t-seq (ti-const 15 7)
-(t-seq (ti-const 16 3273683112394585193)
-(t-seq (ti-call 17 "nb-put-u64" (cons 14 (cons 15 (cons 16 nil))))
-(t-seq (ti-call 18 "nb-bcat" (cons 17 (cons 8 nil)))
-(t-seq (ti-call 19 "nb-bcat" (cons 9 (cons 18 nil)))
-(t-seq (ti-call 20 "nb-bcat" (cons 19 (cons 5 nil)))
-(t-seq (ti-const 21 493)
-(t-seq (ti-call 22 "nb-sys-mkdirat" (cons 20 (cons 21 nil)))
-(t-seq (ti-const 92 0)
-(t-seq (ti-prim 93 (op-lti) 22 92)
-(ti-tcase 93 false (cons (pair (pair 0 nil) (t-seq (ti-const 23 0)
-(t-seq (ti-prim 24 (op-sub) 23 22)
+(t-seq (ti-const 13 112)
+(t-seq (ti-bput 11 12 13)
+(t-seq (ti-const 14 1)
+(t-seq (ti-const 15 105)
+(t-seq (ti-bput 11 14 15)
+(t-seq (ti-const 16 2)
+(t-seq (ti-const 17 100)
+(t-seq (ti-bput 11 16 17)
+(t-seq (ti-const 18 3)
+(t-seq (ti-const 19 102)
+(t-seq (ti-bput 11 18 19)
+(t-seq (ti-const 20 4)
+(t-seq (ti-const 21 100)
+(t-seq (ti-bput 11 20 21)
+(t-seq (ti-const 22 5)
+(t-seq (ti-const 23 58)
+(t-seq (ti-bput 11 22 23)
+(t-seq (ti-call 24 "nb-bcat" (cons 11 (cons 8 nil)))
+(t-seq (ti-call 25 "nb-sys-pidfd-open" (cons 3 nil))
+(t-seq (ti-const 26 0)
+(t-seq (ti-prim 27 (op-lti) 25 26)
+(ti-tcase 27 false (cons (pair (pair 0 nil) (t-seq (ti-const 28 0)
+(t-seq (ti-prim 29 (op-sub) 28 25)
+(t-seq (ti-const 30 0)
+(t-seq (ti-bnew 31 30)
+(t-seq (ti-const 32 0)
+(t-seq (ti-cona 33 1 (cons 24 (cons 29 (cons 31 (cons 31 (cons 31 (cons 32 nil)))))))
+(ti-ret 33)))))))) (cons (pair (pair 1 nil) (t-seq (ti-call 34 "nb-sys-fstatfs-type" (cons 25 nil))
+(t-seq (ti-const 35 0)
+(t-seq (ti-prim 36 (op-lti) 34 35)
+(ti-tcase 36 false (cons (pair (pair 0 nil) (t-seq (ti-call 37 "nb-sys-close" (cons 25 nil))
+(t-seq (ti-const 38 0)
+(t-seq (ti-prim 39 (op-sub) 38 34)
+(t-seq (ti-const 40 0)
+(t-seq (ti-bnew 41 40)
+(t-seq (ti-const 42 0)
+(t-seq (ti-cona 43 1 (cons 24 (cons 39 (cons 41 (cons 41 (cons 41 (cons 42 nil)))))))
+(ti-ret 43))))))))) (cons (pair (pair 1 nil) (t-seq (ti-const 44 1346978886)
+(t-seq (ti-prim 45 (op-eqi) 34 44)
+(ti-tcase 45 false (cons (pair (pair 0 nil) (t-seq (ti-call 46 "nb-sys-fstat-ino" (cons 25 nil))
+(t-seq (ti-call 47 "nb-sys-close" (cons 25 nil))
+(t-seq (ti-const 48 0)
+(t-seq (ti-prim 49 (op-lti) 46 48)
+(ti-tcase 49 false (cons (pair (pair 0 nil) (t-seq (ti-const 50 0)
+(t-seq (ti-prim 51 (op-sub) 50 46)
+(t-seq (ti-const 52 0)
+(t-seq (ti-bnew 53 52)
+(t-seq (ti-const 54 0)
+(t-seq (ti-cona 55 1 (cons 24 (cons 51 (cons 53 (cons 53 (cons 53 (cons 54 nil)))))))
+(ti-ret 55)))))))) (cons (pair (pair 1 nil) (t-seq (ti-const 56 15)
+(t-seq (ti-bnew 57 56)
+(t-seq (ti-const 58 0)
+(t-seq (ti-const 59 8388354946741397603)
+(t-seq (ti-call 60 "nb-put-u64" (cons 57 (cons 58 (cons 59 nil))))
+(t-seq (ti-const 61 7)
+(t-seq (ti-const 62 8083238356905720180)
+(t-seq (ti-call 63 "nb-put-u64" (cons 60 (cons 61 (cons 62 nil))))
+(t-seq (ti-call 64 "nb-bcat" (cons 63 (cons 8 nil)))
+(t-seq (ti-const 65 2)
+(t-seq (ti-bnew 66 65)
+(t-seq (ti-const 67 0)
+(t-seq (ti-const 68 45)
+(t-seq (ti-bput 66 67 68)
+(t-seq (ti-const 69 1)
+(t-seq (ti-const 70 105)
+(t-seq (ti-bput 66 69 70)
+(t-seq (ti-call 71 "nb-bcat" (cons 64 (cons 66 nil)))
+(t-seq (ti-call 72 "nb-i64s" (cons 46 nil))
+(t-seq (ti-call 73 "nb-bcat" (cons 71 (cons 72 nil)))
+(t-seq (ti-const 74 1)
+(t-seq (ti-bnew 75 74)
+(t-seq (ti-const 76 0)
+(t-seq (ti-const 77 47)
+(t-seq (ti-bput 75 76 77)
+(t-seq (ti-call 78 "nb-bcat" (cons 75 (cons 73 nil)))
+(t-seq (ti-call 79 "nb-bcat" (cons 9 (cons 78 nil)))
+(t-seq (ti-call 80 "nb-bcat" (cons 79 (cons 5 nil)))
+(t-seq (ti-call 81 "nb-bcat" (cons 9 (cons 5 nil)))
+(t-seq (ti-call 82 "nb-bcat" (cons 73 (cons 5 nil)))
+(t-seq (ti-const 83 493)
+(t-seq (ti-call 84 "nb-sys-mkdirat" (cons 80 (cons 83 nil)))
+(t-seq (ti-const 85 0)
+(t-seq (ti-prim 86 (op-lti) 84 85)
+(ti-tcase 86 false (cons (pair (pair 0 nil) (t-seq (ti-const 87 0)
+(t-seq (ti-prim 88 (op-sub) 87 84)
+(t-seq (ti-const 89 0)
+(t-seq (ti-cona 90 1 (cons 79 (cons 88 (cons 80 (cons 81 (cons 82 (cons 89 nil)))))))
+(ti-ret 90)))))) (cons (pair (pair 1 nil) (t-seq (ti-const 91 13)
+(t-seq (ti-bnew 92 91)
+(t-seq (ti-const 93 0)
+(t-seq (ti-const 94 3346303644657476399)
+(t-seq (ti-call 95 "nb-put-u64" (cons 92 (cons 93 (cons 94 nil))))
+(t-seq (ti-const 96 5)
+(t-seq (ti-const 97 8314611874355114101)
+(t-seq (ti-call 98 "nb-put-u64" (cons 95 (cons 96 (cons 97 nil))))
+(t-seq (ti-call 99 "nb-bcat" (cons 79 (cons 98 nil)))
+(t-seq (ti-call 100 "nb-bcat" (cons 99 (cons 5 nil)))
+(t-seq (ti-call 101 "nb-sys-open-wo" (cons 100 nil))
+(t-seq (ti-const 102 0)
+(t-seq (ti-prim 103 (op-lti) 101 102)
+(ti-tcase 103 false (cons (pair (pair 0 nil) (t-seq (ti-const 104 0)
+(t-seq (ti-prim 105 (op-sub) 104 101)
+(t-seq (ti-const 106 1)
+(t-seq (ti-cona 107 1 (cons 99 (cons 105 (cons 80 (cons 81 (cons 82 (cons 106 nil)))))))
+(ti-ret 107)))))) (cons (pair (pair 1 nil) (t-seq (ti-call 108 "nb-sys-write" (cons 101 (cons 8 nil)))
+(t-seq (ti-call 109 "nb-sys-close" (cons 101 nil))
+(t-seq (ti-const 110 0)
+(t-seq (ti-prim 111 (op-lti) 108 110)
+(ti-tcase 111 false (cons (pair (pair 0 nil) (t-seq (ti-const 112 0)
+(t-seq (ti-prim 113 (op-sub) 112 108)
+(t-seq (ti-const 114 1)
+(t-seq (ti-cona 115 1 (cons 99 (cons 113 (cons 80 (cons 81 (cons 82 (cons 114 nil)))))))
+(ti-ret 115)))))) (cons (pair (pair 1 nil) (t-seq (ti-const 116 14)
+(t-seq (ti-bnew 117 116)
+(t-seq (ti-const 118 0)
+(t-seq (ti-const 119 3346303644657476399)
+(t-seq (ti-call 120 "nb-put-u64" (cons 117 (cons 118 (cons 119 nil))))
+(t-seq (ti-const 121 6)
+(t-seq (ti-const 122 8319395793717243504)
+(t-seq (ti-call 123 "nb-put-u64" (cons 120 (cons 121 (cons 122 nil))))
+(t-seq (ti-call 124 "nb-bcat" (cons 79 (cons 123 nil)))
+(t-seq (ti-call 125 "nb-bcat" (cons 124 (cons 5 nil)))
+(t-seq (ti-call 126 "nb-sys-open-ro" (cons 125 nil))
+(t-seq (ti-const 127 0)
+(t-seq (ti-prim 128 (op-lti) 126 127)
+(ti-tcase 128 false (cons (pair (pair 0 nil) (t-seq (ti-const 129 0)
+(t-seq (ti-prim 130 (op-sub) 129 126)
+(t-seq (ti-const 131 1)
+(t-seq (ti-cona 132 1 (cons 124 (cons 130 (cons 80 (cons 81 (cons 82 (cons 131 nil)))))))
+(ti-ret 132)))))) (cons (pair (pair 1 nil) (t-seq (ti-const 133 12)
+(t-seq (ti-bnew 134 133)
+(t-seq (ti-const 135 0)
+(t-seq (ti-const 136 3346303644657476399)
+(t-seq (ti-call 137 "nb-put-u64" (cons 134 (cons 135 (cons 136 nil))))
+(t-seq (ti-const 138 4)
+(t-seq (ti-const 139 7812735362642507119)
+(t-seq (ti-call 140 "nb-put-u64" (cons 137 (cons 138 (cons 139 nil))))
+(t-seq (ti-call 141 "nb-bcat" (cons 79 (cons 140 nil)))
+(t-seq (ti-call 142 "nb-bcat" (cons 141 (cons 5 nil)))
+(t-seq (ti-call 143 "nb-sys-open-wo" (cons 142 nil))
+(t-seq (ti-const 144 0)
+(t-seq (ti-prim 145 (op-lti) 143 144)
+(ti-tcase 145 false (cons (pair (pair 0 nil) (t-seq (ti-call 146 "nb-sys-close" (cons 126 nil))
+(t-seq (ti-const 147 0)
+(t-seq (ti-prim 148 (op-sub) 147 143)
+(t-seq (ti-const 149 1)
+(t-seq (ti-cona 150 1 (cons 141 (cons 148 (cons 80 (cons 81 (cons 82 (cons 149 nil)))))))
+(ti-ret 150))))))) (cons (pair (pair 1 nil) (t-seq (ti-const 151 16)
+(t-seq (ti-call 152 "nb-cell-put-i64" (cons 0 (cons 151 (cons 126 nil))))
+(t-seq (ti-const 153 24)
+(t-seq (ti-call 154 "nb-cell-put-i64" (cons 0 (cons 153 (cons 143 nil))))
+(t-seq (ti-cona 155 0 (cons 80 (cons 81 (cons 82 nil))))
+(ti-ret 155))))))) nil)) none))))))))))))))) nil)) none))))))))))))))) nil)) none)))))) nil)) none))))))))))))))) nil)) none)))))))))))))))))))))))))))))))))))) nil)) none)))))) (cons (pair (pair 1 nil) (t-seq (ti-call 156 "nb-sys-close" (cons 25 nil))
+(t-seq (ti-const 157 95)
+(t-seq (ti-const 158 0)
+(t-seq (ti-bnew 159 158)
+(t-seq (ti-const 160 0)
+(t-seq (ti-cona 161 1 (cons 24 (cons 157 (cons 159 (cons 159 (cons 159 (cons 160 nil)))))))
+(ti-ret 161)))))))) nil)) none)))) nil)) none))))) nil)) none))))))))))))))))))))))))))))))))))
+
+; E257 step 2: nb-dec-go(cell i acc) -> acc extended by the decimal digits from i.
+(def nb-dec-go-t TIFn
+  (ti-fn "nb-dec-go" 3 18
+(t-seq (ti-blen 3 0)
+(t-seq (ti-prim 4 (op-lti) 1 3)
+(ti-tcase 4 false (cons (pair (pair 0 nil) (t-seq (ti-bget 5 0 1)
+(t-seq (ti-const 6 48)
+(t-seq (ti-prim 7 (op-lei) 6 5)
+(ti-tcase 7 false (cons (pair (pair 0 nil) (t-seq (ti-const 8 57)
+(t-seq (ti-prim 9 (op-lei) 5 8)
+(ti-tcase 9 false (cons (pair (pair 0 nil) (t-seq (ti-const 10 48)
+(t-seq (ti-prim 11 (op-sub) 5 10)
+(t-seq (ti-const 12 10)
+(t-seq (ti-prim 13 (op-mul) 2 12)
+(t-seq (ti-const 14 1)
+(t-seq (ti-prim 15 (op-add) 1 14)
+(t-seq (ti-prim 16 (op-add) 13 11)
+(t-seq (ti-call 17 "nb-dec-go" (cons 0 (cons 15 (cons 16 nil))))
+(ti-ret 17)))))))))) (cons (pair (pair 1 nil) (ti-ret 2)) nil)) none)))) (cons (pair (pair 1 nil) (ti-ret 2)) nil)) none))))) (cons (pair (pair 1 nil) (ti-ret 2)) nil)) none)))))
+
+; nb-dec-at(cell off) -> n: the decimal digits from off, 0 when none, the reader of
+; cgroup.events `populated` and cgroup.stat `nr_descendants` (SPEC §2).
+(def nb-dec-at-t TIFn
+  (ti-fn "nb-dec-at" 2 4
+(t-seq (ti-const 2 0)
+(t-seq (ti-call 3 "nb-dec-go" (cons 0 (cons 1 (cons 2 nil))))
+(ti-ret 3)))))
+
+; nb-dirent-find(list n off) -> the offset of the first record at or after off,
+; within the n bytes listed, whose d_type is DT_DIR 4 and whose name is neither
+; `.` nor `..`, or -1. The name test is load-bearing: openat2 of `..` succeeds
+; under RESOLVE_NO_XDEV (probe P2), so a scan that took it would leave the subtree.
+(def nb-dirent-find-t TIFn
+  (ti-fn "nb-dirent-find" 3 42
+(t-seq (ti-prim 3 (op-lti) 2 1)
+(ti-tcase 3 false (cons (pair (pair 0 nil) (t-seq (ti-const 4 16)
+(t-seq (ti-prim 5 (op-add) 2 4)
+(t-seq (ti-const 6 17)
+(t-seq (ti-prim 7 (op-add) 2 6)
+(t-seq (ti-bget 8 0 5)
+(t-seq (ti-bget 9 0 7)
+(t-seq (ti-const 10 256)
+(t-seq (ti-prim 11 (op-mul) 9 10)
+(t-seq (ti-prim 12 (op-add) 8 11)
+(t-seq (ti-const 13 18)
+(t-seq (ti-prim 14 (op-add) 2 13)
+(t-seq (ti-bget 15 0 14)
+(t-seq (ti-const 16 4)
+(t-seq (ti-prim 17 (op-eqi) 15 16)
+(ti-tcase 17 false (cons (pair (pair 0 nil) (t-seq (ti-const 18 19)
+(t-seq (ti-prim 19 (op-add) 2 18)
+(t-seq (ti-bget 20 0 19)
+(t-seq (ti-const 21 46)
+(t-seq (ti-prim 22 (op-eqi) 20 21)
+(ti-tcase 22 false (cons (pair (pair 0 nil) (t-seq (ti-const 23 20)
+(t-seq (ti-prim 24 (op-add) 2 23)
+(t-seq (ti-bget 25 0 24)
+(t-seq (ti-const 26 0)
+(t-seq (ti-prim 27 (op-eqi) 25 26)
+(ti-tcase 27 false (cons (pair (pair 0 nil) (t-seq (ti-prim 28 (op-add) 2 12)
+(t-seq (ti-call 29 "nb-dirent-find" (cons 0 (cons 1 (cons 28 nil))))
+(ti-ret 29)))) (cons (pair (pair 1 nil) (t-seq (ti-const 30 46)
+(t-seq (ti-prim 31 (op-eqi) 25 30)
+(ti-tcase 31 false (cons (pair (pair 0 nil) (t-seq (ti-const 32 21)
+(t-seq (ti-prim 33 (op-add) 2 32)
+(t-seq (ti-bget 34 0 33)
+(t-seq (ti-const 35 0)
+(t-seq (ti-prim 36 (op-eqi) 34 35)
+(ti-tcase 36 false (cons (pair (pair 0 nil) (t-seq (ti-prim 37 (op-add) 2 12)
+(t-seq (ti-call 38 "nb-dirent-find" (cons 0 (cons 1 (cons 37 nil))))
+(ti-ret 38)))) (cons (pair (pair 1 nil) (ti-ret 2)) nil)) none))))))) (cons (pair (pair 1 nil) (ti-ret 2)) nil)) none)))) nil)) none))))))) (cons (pair (pair 1 nil) (ti-ret 2)) nil)) none))))))) (cons (pair (pair 1 nil) (t-seq (ti-prim 39 (op-add) 2 12)
+(t-seq (ti-call 40 "nb-dirent-find" (cons 0 (cons 1 (cons 39 nil))))
+(ti-ret 40)))) nil)) none)))))))))))))))) (cons (pair (pair 1 nil) (t-seq (ti-const 41 -1)
+(ti-ret 41))) nil)) none))))
+
+; nb-cgw-scan(fd list) -> the offset in list of a child directory's record, 4096
+; when the directory lists none, or -errno. getdents64 is called until a record is
+; found or it returns 0. ENOENT and ENODEV read as listing none: the directory is
+; gone or going (SPEC §2 K2), and the removal that follows answers for it.
+(def nb-cgw-scan-t TIFn
+  (ti-fn "nb-cgw-scan" 2 21
+(t-seq (ti-call 2 "nb-sys-getdents64" (cons 0 (cons 1 nil)))
+(t-seq (ti-const 3 0)
+(t-seq (ti-prim 4 (op-lti) 2 3)
+(ti-tcase 4 false (cons (pair (pair 0 nil) (t-seq (ti-const 5 0)
+(t-seq (ti-prim 6 (op-sub) 5 2)
+(t-seq (ti-const 7 2)
+(t-seq (ti-prim 8 (op-eqi) 6 7)
+(ti-tcase 8 false (cons (pair (pair 0 nil) (t-seq (ti-const 9 4096)
+(ti-ret 9))) (cons (pair (pair 1 nil) (t-seq (ti-const 10 19)
+(t-seq (ti-prim 11 (op-eqi) 6 10)
+(ti-tcase 11 false (cons (pair (pair 0 nil) (t-seq (ti-const 12 4096)
+(ti-ret 12))) (cons (pair (pair 1 nil) (ti-ret 2)) nil)) none)))) nil)) none)))))) (cons (pair (pair 1 nil) (t-seq (ti-const 13 0)
+(t-seq (ti-prim 14 (op-eqi) 2 13)
+(ti-tcase 14 false (cons (pair (pair 0 nil) (t-seq (ti-const 15 4096)
+(ti-ret 15))) (cons (pair (pair 1 nil) (t-seq (ti-const 16 0)
+(t-seq (ti-call 17 "nb-dirent-find" (cons 1 (cons 2 (cons 16 nil))))
+(t-seq (ti-const 18 0)
+(t-seq (ti-prim 19 (op-lti) 17 18)
+(ti-tcase 19 false (cons (pair (pair 0 nil) (t-seq (ti-call 20 "nb-cgw-scan" (cons 0 (cons 1 nil)))
+(ti-ret 20))) (cons (pair (pair 1 nil) (ti-ret 17)) nil)) none)))))) nil)) none)))) nil)) none))))))
+
+; nb-cgw-class(errno) -> k for a call at or below the run directory: 0 for ENOENT 2
+; or ENODEV 19, removed or ending the pass (SPEC §2 K2); the errno itself for
+; ENOMEM 12, ENFILE 23 or EMFILE 24, the host's side; 8192 + errno otherwise, the
+; run's side, EXDEV 18 and EACCES 13 among them (design §4 1A, the two sides).
+(def nb-cgw-class-t TIFn
+  (ti-fn "nb-cgw-class" 1 15
+(t-seq (ti-const 1 2)
+(t-seq (ti-prim 2 (op-eqi) 0 1)
+(ti-tcase 2 false (cons (pair (pair 0 nil) (t-seq (ti-const 3 0)
+(ti-ret 3))) (cons (pair (pair 1 nil) (t-seq (ti-const 4 19)
+(t-seq (ti-prim 5 (op-eqi) 0 4)
+(ti-tcase 5 false (cons (pair (pair 0 nil) (t-seq (ti-const 6 0)
+(ti-ret 6))) (cons (pair (pair 1 nil) (t-seq (ti-const 7 12)
+(t-seq (ti-prim 8 (op-eqi) 0 7)
+(ti-tcase 8 false (cons (pair (pair 0 nil) (ti-ret 0)) (cons (pair (pair 1 nil) (t-seq (ti-const 9 23)
+(t-seq (ti-prim 10 (op-eqi) 0 9)
+(ti-tcase 10 false (cons (pair (pair 0 nil) (ti-ret 0)) (cons (pair (pair 1 nil) (t-seq (ti-const 11 24)
+(t-seq (ti-prim 12 (op-eqi) 0 11)
+(ti-tcase 12 false (cons (pair (pair 0 nil) (ti-ret 0)) (cons (pair (pair 1 nil) (t-seq (ti-const 13 8192)
+(t-seq (ti-prim 14 (op-add) 0 13)
+(ti-ret 14)))) nil)) none)))) nil)) none)))) nil)) none)))) nil)) none)))) nil)) none)))))
+
+; nb-cgw-closefd(fd) -> 0: close fd when one is held (not -1).
+(def nb-cgw-closefd-t TIFn
+  (ti-fn "nb-cgw-closefd" 1 6
+(t-seq (ti-const 1 0)
+(t-seq (ti-prim 2 (op-lti) 0 1)
+(ti-tcase 2 false (cons (pair (pair 0 nil) (t-seq (ti-const 3 0)
+(ti-ret 3))) (cons (pair (pair 1 nil) (t-seq (ti-call 4 "nb-sys-close" (cons 0 nil))
+(t-seq (ti-const 5 0)
+(ti-ret 5)))) nil)) none)))))
+
+; nb-cgw-close1(w off) -> 0: close the fd in walk slot off unless it is the run
+; fd, which slot 8 holds, and mark the slot -1.
+(def nb-cgw-close1-t TIFn
+  (ti-fn "nb-cgw-close1" 2 11
+(t-seq (ti-const 2 8)
+(t-seq (ti-call 3 "nb-cell-i64" (cons 0 (cons 2 nil)))
+(t-seq (ti-call 4 "nb-cell-i64" (cons 0 (cons 1 nil)))
+(t-seq (ti-const 5 -1)
+(t-seq (ti-call 6 "nb-cell-put-i64" (cons 0 (cons 1 (cons 5 nil))))
+(t-seq (ti-prim 7 (op-eqi) 4 3)
+(ti-tcase 7 false (cons (pair (pair 0 nil) (t-seq (ti-const 8 0)
+(ti-ret 8))) (cons (pair (pair 1 nil) (t-seq (ti-call 9 "nb-cgw-closefd" (cons 4 nil))
+(t-seq (ti-const 10 0)
+(ti-ret 10)))) nil)) none)))))))))
+
+; nb-cgw-drop(w) -> 0: close a pass's current and parent fds.
+(def nb-cgw-drop-t TIFn
+  (ti-fn "nb-cgw-drop" 1 6
+(t-seq (ti-const 1 24)
+(t-seq (ti-call 2 "nb-cgw-close1" (cons 0 (cons 1 nil)))
+(t-seq (ti-const 3 16)
+(t-seq (ti-call 4 "nb-cgw-close1" (cons 0 (cons 3 nil)))
+(t-seq (ti-const 5 0)
+(ti-ret 5))))))))
+
+; nb-cgw-done(w k) -> k: every fd the walk opened closed, the walk's one exit.
+(def nb-cgw-done-t TIFn
+  (ti-fn "nb-cgw-done" 2 9
+(t-seq (ti-call 2 "nb-cgw-drop" (cons 0 nil))
+(t-seq (ti-const 3 8)
+(t-seq (ti-call 4 "nb-cell-i64" (cons 0 (cons 3 nil)))
+(t-seq (ti-call 5 "nb-cgw-closefd" (cons 4 nil))
+(t-seq (ti-const 6 0)
+(t-seq (ti-call 7 "nb-cell-i64" (cons 0 (cons 6 nil)))
+(t-seq (ti-call 8 "nb-cgw-closefd" (cons 7 nil))
+(ti-ret 1))))))))))
+
+; nb-cgw-name(list off) -> the record's name with its NUL, copied out of the
+; listing, since the child's listing overwrites it.
+(def nb-cgw-name-t TIFn
+  (ti-fn "nb-cgw-name" 2 12
+(t-seq (ti-const 2 1)
+(t-seq (ti-bnew 3 2)
+(t-seq (ti-const 4 0)
+(t-seq (ti-const 5 0)
+(t-seq (ti-bput 3 4 5)
+(t-seq (ti-const 6 19)
+(t-seq (ti-prim 7 (op-add) 1 6)
+(t-seq (ti-call 8 "nb-bfind-from" (cons 0 (cons 3 (cons 7 nil))))
+(t-seq (ti-const 9 1)
+(t-seq (ti-prim 10 (op-add) 8 9)
+(t-seq (ti-call 11 "nb-bslice" (cons 0 (cons 7 (cons 10 nil))))
+(ti-ret 11))))))))))))))
+
+; nb-cgw-pass(w list) -> -1 when the run directory lists no child, else k. One
+; pass of the leaf-first walk (SPEC §3 step 2.4), a tail call over the walk cell.
+; Over the bound, nr_descendants + 1 passes (guard b), it is 8192 + 4097. It
+; rewinds the run fd to 0, since a directory fd keeps its read offset and an
+; unrewound one lists nothing on the second pass (probe P3), scans the run
+; directory for its first child, opens it under RESOLVE_NO_XDEV (guard c) and
+; descends. A child gone before its open ends the pass.
+(def nb-cgw-pass-t TIFn
+  (ti-fn "nb-cgw-pass" 2 76
+(t-seq (ti-const 2 32)
+(t-seq (ti-call 3 "nb-cell-i64" (cons 0 (cons 2 nil)))
+(t-seq (ti-const 4 40)
+(t-seq (ti-call 5 "nb-cell-i64" (cons 0 (cons 4 nil)))
+(t-seq (ti-prim 6 (op-lei) 5 3)
+(ti-tcase 6 false (cons (pair (pair 0 nil) (t-seq (ti-const 7 12289)
+(ti-ret 7))) (cons (pair (pair 1 nil) (t-seq (ti-const 8 1)
+(t-seq (ti-prim 9 (op-add) 3 8)
+(t-seq (ti-const 10 32)
+(t-seq (ti-call 11 "nb-cell-put-i64" (cons 0 (cons 10 (cons 9 nil))))
+(t-seq (ti-const 12 8)
+(t-seq (ti-call 13 "nb-cell-i64" (cons 0 (cons 12 nil)))
+(t-seq (ti-const 14 0)
+(t-seq (ti-const 15 0)
+(t-seq (ti-call 16 "nb-sys-lseek" (cons 13 (cons 14 (cons 15 nil))))
+(t-seq (ti-const 17 0)
+(t-seq (ti-prim 18 (op-lti) 16 17)
+(ti-tcase 18 false (cons (pair (pair 0 nil) (t-seq (ti-const 19 0)
+(t-seq (ti-prim 20 (op-sub) 19 16)
+(t-seq (ti-call 21 "nb-cgw-class" (cons 20 nil))
+(t-seq (ti-const 22 0)
+(t-seq (ti-prim 23 (op-eqi) 21 22)
+(ti-tcase 23 false (cons (pair (pair 0 nil) (t-seq (ti-call 24 "nb-cgw-scan" (cons 13 (cons 1 nil)))
 (t-seq (ti-const 25 0)
-(t-seq (ti-cona 26 1 (cons 19 (cons 24 (cons 20 (cons 25 nil)))))
-(ti-ret 26)))))) (cons (pair (pair 1 nil) (t-seq (ti-const 27 13)
-(t-seq (ti-bnew 28 27)
+(t-seq (ti-prim 26 (op-lti) 24 25)
+(ti-tcase 26 false (cons (pair (pair 0 nil) (t-seq (ti-const 27 0)
+(t-seq (ti-prim 28 (op-sub) 27 24)
+(t-seq (ti-call 29 "nb-cgw-class" (cons 28 nil))
+(ti-ret 29))))) (cons (pair (pair 1 nil) (t-seq (ti-const 30 4096)
+(t-seq (ti-prim 31 (op-eqi) 24 30)
+(ti-tcase 31 false (cons (pair (pair 0 nil) (t-seq (ti-const 32 -1)
+(ti-ret 32))) (cons (pair (pair 1 nil) (t-seq (ti-call 33 "nb-cgw-name" (cons 1 (cons 24 nil)))
+(t-seq (ti-const 34 589824)
+(t-seq (ti-call 35 "nb-sys-openat2" (cons 13 (cons 33 (cons 34 nil))))
+(t-seq (ti-const 36 0)
+(t-seq (ti-prim 37 (op-lti) 35 36)
+(ti-tcase 37 false (cons (pair (pair 0 nil) (t-seq (ti-const 38 0)
+(t-seq (ti-prim 39 (op-sub) 38 35)
+(t-seq (ti-call 40 "nb-cgw-class" (cons 39 nil))
+(t-seq (ti-const 41 0)
+(t-seq (ti-prim 42 (op-eqi) 40 41)
+(ti-tcase 42 false (cons (pair (pair 0 nil) (t-seq (ti-call 43 "nb-cgw-drop" (cons 0 nil))
+(t-seq (ti-call 44 "nb-cgw-pass" (cons 0 (cons 1 nil)))
+(ti-ret 44)))) (cons (pair (pair 1 nil) (ti-ret 40)) nil)) none))))))) (cons (pair (pair 1 nil) (t-seq (ti-const 45 16)
+(t-seq (ti-call 46 "nb-cell-put-i64" (cons 0 (cons 45 (cons 13 nil))))
+(t-seq (ti-const 47 24)
+(t-seq (ti-call 48 "nb-cell-put-i64" (cons 0 (cons 47 (cons 35 nil))))
+(t-seq (ti-call 49 "nb-cgw-down" (cons 0 (cons 1 (cons 33 nil))))
+(ti-ret 49))))))) nil)) none))))))) nil)) none)))) nil)) none))))) (cons (pair (pair 1 nil) (ti-ret 21)) nil)) none))))))) (cons (pair (pair 1 nil) (t-seq (ti-call 50 "nb-cgw-scan" (cons 13 (cons 1 nil)))
+(t-seq (ti-const 51 0)
+(t-seq (ti-prim 52 (op-lti) 50 51)
+(ti-tcase 52 false (cons (pair (pair 0 nil) (t-seq (ti-const 53 0)
+(t-seq (ti-prim 54 (op-sub) 53 50)
+(t-seq (ti-call 55 "nb-cgw-class" (cons 54 nil))
+(ti-ret 55))))) (cons (pair (pair 1 nil) (t-seq (ti-const 56 4096)
+(t-seq (ti-prim 57 (op-eqi) 50 56)
+(ti-tcase 57 false (cons (pair (pair 0 nil) (t-seq (ti-const 58 -1)
+(ti-ret 58))) (cons (pair (pair 1 nil) (t-seq (ti-call 59 "nb-cgw-name" (cons 1 (cons 50 nil)))
+(t-seq (ti-const 60 589824)
+(t-seq (ti-call 61 "nb-sys-openat2" (cons 13 (cons 59 (cons 60 nil))))
+(t-seq (ti-const 62 0)
+(t-seq (ti-prim 63 (op-lti) 61 62)
+(ti-tcase 63 false (cons (pair (pair 0 nil) (t-seq (ti-const 64 0)
+(t-seq (ti-prim 65 (op-sub) 64 61)
+(t-seq (ti-call 66 "nb-cgw-class" (cons 65 nil))
+(t-seq (ti-const 67 0)
+(t-seq (ti-prim 68 (op-eqi) 66 67)
+(ti-tcase 68 false (cons (pair (pair 0 nil) (t-seq (ti-call 69 "nb-cgw-drop" (cons 0 nil))
+(t-seq (ti-call 70 "nb-cgw-pass" (cons 0 (cons 1 nil)))
+(ti-ret 70)))) (cons (pair (pair 1 nil) (ti-ret 66)) nil)) none))))))) (cons (pair (pair 1 nil) (t-seq (ti-const 71 16)
+(t-seq (ti-call 72 "nb-cell-put-i64" (cons 0 (cons 71 (cons 13 nil))))
+(t-seq (ti-const 73 24)
+(t-seq (ti-call 74 "nb-cell-put-i64" (cons 0 (cons 73 (cons 61 nil))))
+(t-seq (ti-call 75 "nb-cgw-down" (cons 0 (cons 1 (cons 59 nil))))
+(ti-ret 75))))))) nil)) none))))))) nil)) none)))) nil)) none))))) nil)) none))))))))))))) nil)) none))))))))
+
+; nb-cgw-down(w list name) -> -1 or k: the descent below the run directory, slot
+; 24 the directory being listed and slot 16 its parent's fd, kept, with `name`
+; its name there. A directory that lists no child is a leaf, removed by
+; unlinkat(parent fd, name, AT_REMOVEDIR), and the next pass starts; one that
+; lists a child is left for it. A leaf removed by another remover reads as removed.
+(def nb-cgw-down-t TIFn
+  (ti-fn "nb-cgw-down" 3 45
+(t-seq (ti-const 3 24)
+(t-seq (ti-call 4 "nb-cell-i64" (cons 0 (cons 3 nil)))
+(t-seq (ti-const 5 16)
+(t-seq (ti-call 6 "nb-cell-i64" (cons 0 (cons 5 nil)))
+(t-seq (ti-call 7 "nb-cgw-scan" (cons 4 (cons 1 nil)))
+(t-seq (ti-const 8 0)
+(t-seq (ti-prim 9 (op-lti) 7 8)
+(ti-tcase 9 false (cons (pair (pair 0 nil) (t-seq (ti-const 10 0)
+(t-seq (ti-prim 11 (op-sub) 10 7)
+(t-seq (ti-call 12 "nb-cgw-class" (cons 11 nil))
+(ti-ret 12))))) (cons (pair (pair 1 nil) (t-seq (ti-const 13 4096)
+(t-seq (ti-prim 14 (op-eqi) 7 13)
+(ti-tcase 14 false (cons (pair (pair 0 nil) (t-seq (ti-call 15 "nb-sys-unlinkat-dir" (cons 6 (cons 2 nil)))
+(t-seq (ti-call 16 "nb-cgw-drop" (cons 0 nil))
+(t-seq (ti-const 17 0)
+(t-seq (ti-prim 18 (op-lti) 15 17)
+(ti-tcase 18 false (cons (pair (pair 0 nil) (t-seq (ti-const 19 0)
+(t-seq (ti-prim 20 (op-sub) 19 15)
+(t-seq (ti-call 21 "nb-cgw-class" (cons 20 nil))
+(t-seq (ti-const 22 0)
+(t-seq (ti-prim 23 (op-eqi) 21 22)
+(ti-tcase 23 false (cons (pair (pair 0 nil) (t-seq (ti-call 24 "nb-cgw-pass" (cons 0 (cons 1 nil)))
+(ti-ret 24))) (cons (pair (pair 1 nil) (ti-ret 21)) nil)) none))))))) (cons (pair (pair 1 nil) (t-seq (ti-call 25 "nb-cgw-pass" (cons 0 (cons 1 nil)))
+(ti-ret 25))) nil)) none)))))) (cons (pair (pair 1 nil) (t-seq (ti-call 26 "nb-cgw-name" (cons 1 (cons 7 nil)))
+(t-seq (ti-const 27 589824)
+(t-seq (ti-call 28 "nb-sys-openat2" (cons 4 (cons 26 (cons 27 nil))))
 (t-seq (ti-const 29 0)
-(t-seq (ti-const 30 3346303644657476399)
-(t-seq (ti-call 31 "nb-put-u64" (cons 28 (cons 29 (cons 30 nil))))
-(t-seq (ti-const 32 5)
-(t-seq (ti-const 33 8314611874355114101)
-(t-seq (ti-call 34 "nb-put-u64" (cons 31 (cons 32 (cons 33 nil))))
-(t-seq (ti-call 35 "nb-bcat" (cons 19 (cons 34 nil)))
-(t-seq (ti-call 36 "nb-bcat" (cons 35 (cons 5 nil)))
-(t-seq (ti-call 37 "nb-sys-open-wo" (cons 36 nil))
-(t-seq (ti-const 90 0)
-(t-seq (ti-prim 91 (op-lti) 37 90)
-(ti-tcase 91 false (cons (pair (pair 0 nil) (t-seq (ti-const 38 0)
-(t-seq (ti-prim 39 (op-sub) 38 37)
-(t-seq (ti-const 40 1)
-(t-seq (ti-cona 41 1 (cons 35 (cons 39 (cons 20 (cons 40 nil)))))
-(ti-ret 41)))))) (cons (pair (pair 1 nil) (t-seq (ti-call 42 "nb-sys-write" (cons 37 (cons 8 nil)))
-(t-seq (ti-call 43 "nb-sys-close" (cons 37 nil))
-(t-seq (ti-const 88 0)
-(t-seq (ti-prim 89 (op-lti) 42 88)
-(ti-tcase 89 false (cons (pair (pair 0 nil) (t-seq (ti-const 44 0)
-(t-seq (ti-prim 45 (op-sub) 44 42)
-(t-seq (ti-const 46 1)
-(t-seq (ti-cona 47 1 (cons 35 (cons 45 (cons 20 (cons 46 nil)))))
-(ti-ret 47)))))) (cons (pair (pair 1 nil) (t-seq (ti-const 48 14)
-(t-seq (ti-bnew 49 48)
-(t-seq (ti-const 50 0)
-(t-seq (ti-const 51 3346303644657476399)
-(t-seq (ti-call 52 "nb-put-u64" (cons 49 (cons 50 (cons 51 nil))))
-(t-seq (ti-const 53 6)
-(t-seq (ti-const 54 8319395793717243504)
-(t-seq (ti-call 55 "nb-put-u64" (cons 52 (cons 53 (cons 54 nil))))
-(t-seq (ti-call 56 "nb-bcat" (cons 19 (cons 55 nil)))
-(t-seq (ti-call 57 "nb-bcat" (cons 56 (cons 5 nil)))
-(t-seq (ti-call 58 "nb-sys-open-ro" (cons 57 nil))
-(t-seq (ti-const 86 0)
-(t-seq (ti-prim 87 (op-lti) 58 86)
-(ti-tcase 87 false (cons (pair (pair 0 nil) (t-seq (ti-const 59 0)
-(t-seq (ti-prim 60 (op-sub) 59 58)
-(t-seq (ti-const 61 1)
-(t-seq (ti-cona 62 1 (cons 56 (cons 60 (cons 20 (cons 61 nil)))))
-(ti-ret 62)))))) (cons (pair (pair 1 nil) (t-seq (ti-const 63 12)
+(t-seq (ti-prim 30 (op-lti) 28 29)
+(ti-tcase 30 false (cons (pair (pair 0 nil) (t-seq (ti-const 31 0)
+(t-seq (ti-prim 32 (op-sub) 31 28)
+(t-seq (ti-call 33 "nb-cgw-class" (cons 32 nil))
+(t-seq (ti-const 34 0)
+(t-seq (ti-prim 35 (op-eqi) 33 34)
+(ti-tcase 35 false (cons (pair (pair 0 nil) (t-seq (ti-call 36 "nb-cgw-drop" (cons 0 nil))
+(t-seq (ti-call 37 "nb-cgw-pass" (cons 0 (cons 1 nil)))
+(ti-ret 37)))) (cons (pair (pair 1 nil) (ti-ret 33)) nil)) none))))))) (cons (pair (pair 1 nil) (t-seq (ti-const 38 16)
+(t-seq (ti-call 39 "nb-cgw-close1" (cons 0 (cons 38 nil)))
+(t-seq (ti-const 40 16)
+(t-seq (ti-call 41 "nb-cell-put-i64" (cons 0 (cons 40 (cons 4 nil))))
+(t-seq (ti-const 42 24)
+(t-seq (ti-call 43 "nb-cell-put-i64" (cons 0 (cons 42 (cons 28 nil))))
+(t-seq (ti-call 44 "nb-cgw-down" (cons 0 (cons 1 (cons 26 nil))))
+(ti-ret 44))))))))) nil)) none))))))) nil)) none)))) nil)) none))))))))))
+
+; nb-cgw-read(run-fd file key) -> the number after `key` in the run directory's
+; interface file, read fresh through openat2 under RESOLVE_NO_XDEV, or -1 - k:
+; k 0 when the directory is gone, the class of the open's errno otherwise, and
+; 8192 + 5 (EIO) when the file holds no such line, since the runner cannot place it.
+(def nb-cgw-read-t TIFn
+  (ti-fn "nb-cgw-read" 3 22
+(t-seq (ti-const 3 524288)
+(t-seq (ti-call 4 "nb-sys-openat2" (cons 0 (cons 1 (cons 3 nil))))
+(t-seq (ti-const 5 0)
+(t-seq (ti-prim 6 (op-lti) 4 5)
+(ti-tcase 6 false (cons (pair (pair 0 nil) (t-seq (ti-const 7 0)
+(t-seq (ti-prim 8 (op-sub) 7 4)
+(t-seq (ti-call 9 "nb-cgw-class" (cons 8 nil))
+(t-seq (ti-const 10 -1)
+(t-seq (ti-prim 11 (op-sub) 10 9)
+(ti-ret 11))))))) (cons (pair (pair 1 nil) (t-seq (ti-const 12 256)
+(t-seq (ti-call 13 "nb-sys-read" (cons 4 (cons 12 nil)))
+(t-seq (ti-call 14 "nb-sys-close" (cons 4 nil))
+(t-seq (ti-call 15 "nb-bfind" (cons 13 (cons 2 nil)))
+(t-seq (ti-const 16 0)
+(t-seq (ti-prim 17 (op-lti) 15 16)
+(ti-tcase 17 false (cons (pair (pair 0 nil) (t-seq (ti-const 18 -8198)
+(ti-ret 18))) (cons (pair (pair 1 nil) (t-seq (ti-blen 19 2)
+(t-seq (ti-prim 20 (op-add) 15 19)
+(t-seq (ti-call 21 "nb-dec-at" (cons 13 (cons 20 nil)))
+(ti-ret 21))))) nil)) none)))))))) nil)) none)))))))
+
+; nb-cg-remove(dir parent leaf unread) -> k, 0 when the run's cgroup is removed
+; (SPEC §3 step 2.4, design §4 1A). `dir` is the run directory's full path,
+; `parent` the runner's own cgroup directory and `leaf` the run directory's name
+; in it, each NUL-terminated. 0, ENOENT 2 and ENODEV 19 read removed at every
+; site (LXCG612109:6102-6104, KFSDIR612109:1261-1262). `rmdir dir` is the common
+; path; EBUSY walks, any other errno is the host's, k = errno, since the run
+; directory's parent is the runner's own. The walk opens `parent` by path (a
+; failure the host's) and the run directory relative to it under RESOLVE_NO_XDEV,
+; since a mount placed on the run directory is entered by any open of its path.
+; Guard (a) reads `populated` fresh: other than 0 is k 4096, the host's, when the
+; end path's own read was short (`unread` 1), and 8192 + 4096, the run's, when it
+; read 0. Guard (b) reads `nr_descendants` for the pass bound. The kernel tests
+; `populated` before an online child (LXCG612109:6038, :6046), so the walk runs
+; only after `populated 0`, the first rmdir's own precondition. Every call at or
+; below the run fd answers the run's side through nb-cgw-class. The last removal,
+; unlinkat(own fd, leaf) once a pass finds the run directory childless, answers
+; EBUSY on the run's side (8192 + 16) and any other errno on the host's.
+(def nb-cg-remove-t TIFn
+  (ti-fn "nb-cg-remove" 4 140
+(t-seq (ti-call 4 "nb-sys-rmdir" (cons 0 nil))
+(t-seq (ti-const 5 0)
+(t-seq (ti-prim 6 (op-lti) 4 5)
+(ti-tcase 6 false (cons (pair (pair 0 nil) (t-seq (ti-const 7 0)
+(t-seq (ti-prim 8 (op-sub) 7 4)
+(t-seq (ti-const 9 2)
+(t-seq (ti-prim 10 (op-eqi) 8 9)
+(ti-tcase 10 false (cons (pair (pair 0 nil) (t-seq (ti-const 11 0)
+(ti-ret 11))) (cons (pair (pair 1 nil) (t-seq (ti-const 12 19)
+(t-seq (ti-prim 13 (op-eqi) 8 12)
+(ti-tcase 13 false (cons (pair (pair 0 nil) (t-seq (ti-const 14 0)
+(ti-ret 14))) (cons (pair (pair 1 nil) (t-seq (ti-const 15 16)
+(t-seq (ti-prim 16 (op-eqi) 8 15)
+(ti-tcase 16 false (cons (pair (pair 0 nil) (t-seq (ti-const 17 48)
+(t-seq (ti-bnew 18 17)
+(t-seq (ti-const 19 -1)
+(t-seq (ti-const 20 0)
+(t-seq (ti-call 21 "nb-cell-put-i64" (cons 18 (cons 20 (cons 19 nil))))
+(t-seq (ti-const 22 8)
+(t-seq (ti-call 23 "nb-cell-put-i64" (cons 18 (cons 22 (cons 19 nil))))
+(t-seq (ti-const 24 16)
+(t-seq (ti-call 25 "nb-cell-put-i64" (cons 18 (cons 24 (cons 19 nil))))
+(t-seq (ti-const 26 24)
+(t-seq (ti-call 27 "nb-cell-put-i64" (cons 18 (cons 26 (cons 19 nil))))
+(t-seq (ti-const 28 0)
+(t-seq (ti-const 29 32)
+(t-seq (ti-call 30 "nb-cell-put-i64" (cons 18 (cons 29 (cons 28 nil))))
+(t-seq (ti-const 31 0)
+(t-seq (ti-const 32 40)
+(t-seq (ti-call 33 "nb-cell-put-i64" (cons 18 (cons 32 (cons 31 nil))))
+(t-seq (ti-call 34 "nb-sys-open-ro" (cons 1 nil))
+(t-seq (ti-const 35 0)
+(t-seq (ti-prim 36 (op-lti) 34 35)
+(ti-tcase 36 false (cons (pair (pair 0 nil) (t-seq (ti-const 37 0)
+(t-seq (ti-prim 38 (op-sub) 37 34)
+(t-seq (ti-call 39 "nb-cgw-class" (cons 38 nil))
+(t-seq (ti-const 40 0)
+(t-seq (ti-prim 41 (op-eqi) 39 40)
+(ti-tcase 41 false (cons (pair (pair 0 nil) (t-seq (ti-const 42 0)
+(ti-ret 42))) (cons (pair (pair 1 nil) (ti-ret 38)) nil)) none))))))) (cons (pair (pair 1 nil) (t-seq (ti-const 43 0)
+(t-seq (ti-call 44 "nb-cell-put-i64" (cons 18 (cons 43 (cons 34 nil))))
+(t-seq (ti-const 45 589824)
+(t-seq (ti-call 46 "nb-sys-openat2" (cons 34 (cons 2 (cons 45 nil))))
+(t-seq (ti-const 47 0)
+(t-seq (ti-prim 48 (op-lti) 46 47)
+(ti-tcase 48 false (cons (pair (pair 0 nil) (t-seq (ti-const 49 0)
+(t-seq (ti-prim 50 (op-sub) 49 46)
+(t-seq (ti-call 51 "nb-cgw-class" (cons 50 nil))
+(t-seq (ti-call 52 "nb-cgw-done" (cons 18 (cons 51 nil)))
+(ti-ret 52)))))) (cons (pair (pair 1 nil) (t-seq (ti-const 53 8)
+(t-seq (ti-call 54 "nb-cell-put-i64" (cons 18 (cons 53 (cons 46 nil))))
+(t-seq (ti-const 55 14)
+(t-seq (ti-bnew 56 55)
+(t-seq (ti-const 57 0)
+(t-seq (ti-const 58 7290888496442664803)
+(t-seq (ti-call 59 "nb-put-u64" (cons 56 (cons 57 (cons 58 nil))))
+(t-seq (ti-const 60 6)
+(t-seq (ti-const 61 32497639819207982)
+(t-seq (ti-call 62 "nb-put-u64" (cons 59 (cons 60 (cons 61 nil))))
+(t-seq (ti-const 63 10)
 (t-seq (ti-bnew 64 63)
 (t-seq (ti-const 65 0)
-(t-seq (ti-const 66 3346303644657476399)
+(t-seq (ti-const 66 7310575213583822704)
 (t-seq (ti-call 67 "nb-put-u64" (cons 64 (cons 65 (cons 66 nil))))
-(t-seq (ti-const 68 4)
-(t-seq (ti-const 69 7812735362642507119)
+(t-seq (ti-const 68 2)
+(t-seq (ti-const 69 2334102057409869168)
 (t-seq (ti-call 70 "nb-put-u64" (cons 67 (cons 68 (cons 69 nil))))
-(t-seq (ti-call 71 "nb-bcat" (cons 19 (cons 70 nil)))
-(t-seq (ti-call 72 "nb-bcat" (cons 71 (cons 5 nil)))
-(t-seq (ti-call 73 "nb-sys-open-wo" (cons 72 nil))
-(t-seq (ti-const 84 0)
-(t-seq (ti-prim 85 (op-lti) 73 84)
-(ti-tcase 85 false (cons (pair (pair 0 nil) (t-seq (ti-call 74 "nb-sys-close" (cons 58 nil))
-(t-seq (ti-const 75 0)
-(t-seq (ti-prim 76 (op-sub) 75 73)
-(t-seq (ti-const 77 1)
-(t-seq (ti-cona 78 1 (cons 71 (cons 76 (cons 20 (cons 77 nil)))))
-(ti-ret 78))))))) (cons (pair (pair 1 nil) (t-seq (ti-const 79 16)
-(t-seq (ti-call 80 "nb-cell-put-i64" (cons 0 (cons 79 (cons 58 nil))))
-(t-seq (ti-const 81 24)
-(t-seq (ti-call 82 "nb-cell-put-i64" (cons 0 (cons 81 (cons 73 nil))))
-(t-seq (ti-cona 83 0 (cons 20 nil))
-(ti-ret 83))))))) nil)) none))))))))))))))) nil)) none))))))))))))))) nil)) none)))))) nil)) none))))))))))))))) nil)) none)))))))))))))))))))))))))
+(t-seq (ti-call 71 "nb-cgw-read" (cons 46 (cons 62 (cons 70 nil))))
+(t-seq (ti-const 72 0)
+(t-seq (ti-prim 73 (op-lti) 71 72)
+(ti-tcase 73 false (cons (pair (pair 0 nil) (t-seq (ti-const 74 -1)
+(t-seq (ti-prim 75 (op-sub) 74 71)
+(t-seq (ti-call 76 "nb-cgw-done" (cons 18 (cons 75 nil)))
+(ti-ret 76))))) (cons (pair (pair 1 nil) (t-seq (ti-const 77 0)
+(t-seq (ti-prim 78 (op-eqi) 71 77)
+(ti-tcase 78 false (cons (pair (pair 0 nil) (t-seq (ti-const 79 12)
+(t-seq (ti-bnew 80 79)
+(t-seq (ti-const 81 0)
+(t-seq (ti-const 82 8299694812973655907)
+(t-seq (ti-call 83 "nb-put-u64" (cons 80 (cons 81 (cons 82 nil))))
+(t-seq (ti-const 84 4)
+(t-seq (ti-const 85 32758250074959989)
+(t-seq (ti-call 86 "nb-put-u64" (cons 83 (cons 84 (cons 85 nil))))
+(t-seq (ti-const 87 15)
+(t-seq (ti-bnew 88 87)
+(t-seq (ti-const 89 0)
+(t-seq (ti-const 90 7305809899837944430)
+(t-seq (ti-call 91 "nb-put-u64" (cons 88 (cons 89 (cons 90 nil))))
+(t-seq (ti-const 92 7)
+(t-seq (ti-const 93 2338340648964615781)
+(t-seq (ti-call 94 "nb-put-u64" (cons 91 (cons 92 (cons 93 nil))))
+(t-seq (ti-call 95 "nb-cgw-read" (cons 46 (cons 86 (cons 94 nil))))
+(t-seq (ti-const 96 0)
+(t-seq (ti-prim 97 (op-lti) 95 96)
+(ti-tcase 97 false (cons (pair (pair 0 nil) (t-seq (ti-const 98 -1)
+(t-seq (ti-prim 99 (op-sub) 98 95)
+(t-seq (ti-call 100 "nb-cgw-done" (cons 18 (cons 99 nil)))
+(ti-ret 100))))) (cons (pair (pair 1 nil) (t-seq (ti-const 101 1)
+(t-seq (ti-prim 102 (op-add) 95 101)
+(t-seq (ti-const 103 40)
+(t-seq (ti-call 104 "nb-cell-put-i64" (cons 18 (cons 103 (cons 102 nil))))
+(t-seq (ti-const 105 4096)
+(t-seq (ti-bnew 106 105)
+(t-seq (ti-call 107 "nb-cgw-pass" (cons 18 (cons 106 nil)))
+(t-seq (ti-const 108 -1)
+(t-seq (ti-prim 109 (op-eqi) 107 108)
+(ti-tcase 109 false (cons (pair (pair 0 nil) (t-seq (ti-const 110 0)
+(t-seq (ti-call 111 "nb-cell-i64" (cons 18 (cons 110 nil)))
+(t-seq (ti-call 112 "nb-sys-unlinkat-dir" (cons 111 (cons 2 nil)))
+(t-seq (ti-const 113 0)
+(t-seq (ti-prim 114 (op-lti) 112 113)
+(ti-tcase 114 false (cons (pair (pair 0 nil) (t-seq (ti-const 115 0)
+(t-seq (ti-prim 116 (op-sub) 115 112)
+(t-seq (ti-const 117 2)
+(t-seq (ti-prim 118 (op-eqi) 116 117)
+(ti-tcase 118 false (cons (pair (pair 0 nil) (t-seq (ti-const 119 0)
+(t-seq (ti-call 120 "nb-cgw-done" (cons 18 (cons 119 nil)))
+(ti-ret 120)))) (cons (pair (pair 1 nil) (t-seq (ti-const 121 19)
+(t-seq (ti-prim 122 (op-eqi) 116 121)
+(ti-tcase 122 false (cons (pair (pair 0 nil) (t-seq (ti-const 123 0)
+(t-seq (ti-call 124 "nb-cgw-done" (cons 18 (cons 123 nil)))
+(ti-ret 124)))) (cons (pair (pair 1 nil) (t-seq (ti-const 125 16)
+(t-seq (ti-prim 126 (op-eqi) 116 125)
+(ti-tcase 126 false (cons (pair (pair 0 nil) (t-seq (ti-const 127 8208)
+(t-seq (ti-call 128 "nb-cgw-done" (cons 18 (cons 127 nil)))
+(ti-ret 128)))) (cons (pair (pair 1 nil) (t-seq (ti-call 129 "nb-cgw-done" (cons 18 (cons 116 nil)))
+(ti-ret 129))) nil)) none)))) nil)) none)))) nil)) none)))))) (cons (pair (pair 1 nil) (t-seq (ti-const 130 0)
+(t-seq (ti-call 131 "nb-cgw-done" (cons 18 (cons 130 nil)))
+(ti-ret 131)))) nil)) none))))))) (cons (pair (pair 1 nil) (t-seq (ti-call 132 "nb-cgw-done" (cons 18 (cons 107 nil)))
+(ti-ret 132))) nil)) none))))))))))) nil)) none))))))))))))))))))))) (cons (pair (pair 1 nil) (t-seq (ti-const 133 1)
+(t-seq (ti-prim 134 (op-eqi) 3 133)
+(ti-tcase 134 false (cons (pair (pair 0 nil) (t-seq (ti-const 135 4096)
+(t-seq (ti-call 136 "nb-cgw-done" (cons 18 (cons 135 nil)))
+(ti-ret 136)))) (cons (pair (pair 1 nil) (t-seq (ti-const 137 12288)
+(t-seq (ti-call 138 "nb-cgw-done" (cons 18 (cons 137 nil)))
+(ti-ret 138)))) nil)) none)))) nil)) none)))) nil)) none))))))))))))))))))))))) nil)) none)))))))) nil)) none)))))))))))))))))))))) (cons (pair (pair 1 nil) (ti-ret 8)) nil)) none)))) nil)) none)))) nil)) none)))))) (cons (pair (pair 1 nil) (t-seq (ti-const 139 0)
+(ti-ret 139))) nil)) none))))))
+
+; nb-cg-kept(k) -> CgKept (lib/runtime/proc.chiral), k > 0. Below 8192 the host's
+; side, ck-host n (tag 0), n = k for k <= 4095 and 0 for 4096, the form
+; se-nocgroup's errno 0 takes. From 8192 the run's, ck-run (tag 1) of j = k - 8192:
+; cf-errno j (tag 0) for j <= 4095, cf-live (tag 1) for 4096, cf-grew (tag 2) for
+; 4097. No magic number crosses the membrane.
+(def nb-cg-kept-t TIFn
+  (ti-fn "nb-cg-kept" 1 20
+(t-seq (ti-const 1 8192)
+(t-seq (ti-prim 2 (op-lti) 0 1)
+(ti-tcase 2 false (cons (pair (pair 0 nil) (t-seq (ti-const 3 4095)
+(t-seq (ti-prim 4 (op-lei) 0 3)
+(ti-tcase 4 false (cons (pair (pair 0 nil) (t-seq (ti-cona 5 0 (cons 0 nil))
+(ti-ret 5))) (cons (pair (pair 1 nil) (t-seq (ti-const 6 0)
+(t-seq (ti-cona 7 0 (cons 6 nil))
+(ti-ret 7)))) nil)) none)))) (cons (pair (pair 1 nil) (t-seq (ti-const 8 8192)
+(t-seq (ti-prim 9 (op-sub) 0 8)
+(t-seq (ti-const 10 4095)
+(t-seq (ti-prim 11 (op-lei) 9 10)
+(ti-tcase 11 false (cons (pair (pair 0 nil) (t-seq (ti-cona 12 0 (cons 9 nil))
+(t-seq (ti-cona 13 1 (cons 12 nil))
+(ti-ret 13)))) (cons (pair (pair 1 nil) (t-seq (ti-const 14 4096)
+(t-seq (ti-prim 15 (op-eqi) 9 14)
+(ti-tcase 15 false (cons (pair (pair 0 nil) (t-seq (ti-cona 16 1 nil)
+(t-seq (ti-cona 17 1 (cons 16 nil))
+(ti-ret 17)))) (cons (pair (pair 1 nil) (t-seq (ti-cona 18 2 nil)
+(t-seq (ti-cona 19 1 (cons 18 nil))
+(ti-ret 19)))) nil)) none)))) nil)) none)))))) nil)) none)))))
 
 ; nb-cmd-child(mode, payload, pf, capture): the forked child, never returning
 ; (SPEC §3 step 2.3). It closes the go pipe's write end and the exec-error read
@@ -1907,19 +2624,23 @@
 (ti-ret 10))))))) nil)) none)))))))
 
 ; nb-rb-parent(st, pf, own, pid, root) -> [0][pid][status][out][err] or
-; [1][SpawnErr] (SPEC §3 step 2.4 to 2.8). It closes its copies of the child's
-; ends and places the child (nb-rb-cg). A refusal closes the go pipe unwritten,
-; so the child exits 127 unexeced, reaps it, removes the directory if this run
-; made it, and returns se-nocgroup (tag 3) with the file and the errno; none of
+; [1][SpawnErr] (E241 SPEC §3 step 2.4 to 2.8, E257 SPEC §3 step 2.5). It closes
+; its copies of the child's ends and places the child (nb-rb-cg). A refusal
+; closes the go pipe unwritten, so the child exits 127 unexeced, reaps it, and
+; when this run made the directory removes it through nb-cg-remove with unread
+; 0: removed, se-nocgroup (tag 3) with the file and the errno; kept,
+; se-cgroup-kept (tag 4) with the same cause and the removal's CgKept. None of
 ; them falls back to an unconfined run (records/author-calls.md:731). Placed, it
 ; writes the go byte, reads the 8-byte exec-error word, reads cgroup.events once
 ; before the first poll (FD-125 §2), arms the deadline and runs the loop. Then
 ; it closes the events and kill fds, reaps the pid `populated 0` says is a
-; zombie and removes the directory (FD-125 §3: this order keeps the ENODEV state
-; out of the loop). The status word goes out with bit 16 set when the run timed
-; out. An exec-error word is se-noexec (tag 1), after the loop and the reap.
+; zombie and removes the subtree through nb-cg-remove, `unread` read from state
+; offset 80 (FD-125 §3: this order keeps the ENODEV state out of the loop). The
+; status word goes out as wait-status + 65536 * timed-out + 131072 * k, k the
+; removal's result. An exec-error word is se-noexec (tag 1), after the loop,
+; the reap and the removal.
 (def nb-rb-parent-t TIFn
-  (ti-fn "nb-rb-parent" 5 108
+  (ti-fn "nb-rb-parent" 5 126
 (t-seq (ti-const 5 32)
 (t-seq (ti-call 6 "nb-cell-put-i64" (cons 0 (cons 5 (cons 3 nil))))
 (t-seq (ti-const 7 0)
@@ -1943,7 +2664,7 @@
 (t-seq (ti-call 25 "nb-cell-i64" (cons 1 (cons 24 nil)))
 (t-seq (ti-call 26 "nb-sys-close" (cons 25 nil))
 (t-seq (ti-call 27 "nb-rb-cg" (cons 0 (cons 4 (cons 2 (cons 3 nil)))))
-(ti-tcase 27 true (cons (pair (pair 0 (cons 54 nil)) (t-seq (ti-const 55 56)
+(ti-tcase 27 true (cons (pair (pair 0 (cons 54 (cons 108 (cons 109 nil)))) (t-seq (ti-const 55 56)
 (t-seq (ti-call 56 "nb-cell-i64" (cons 1 (cons 55 nil)))
 (t-seq (ti-const 57 1)
 (t-seq (ti-bnew 58 57)
@@ -1963,7 +2684,7 @@
 (t-seq (ti-call 71 "nb-sys-close" (cons 70 nil))
 (t-seq (ti-const 72 16)
 (t-seq (ti-call 73 "nb-cell-i64" (cons 0 (cons 72 nil)))
-(t-seq (ti-call 74 "nb-ev-pop" (cons 73 nil))
+(t-seq (ti-call 74 "nb-ev-pop" (cons 0 nil))
 (t-seq (ti-const 75 72)
 (t-seq (ti-call 76 "nb-cell-put-i64" (cons 0 (cons 75 (cons 74 nil))))
 (t-seq (ti-call 77 "nb-rb-arm" (cons 0 nil))
@@ -1979,14 +2700,19 @@
 (t-seq (ti-const 89 4)
 (t-seq (ti-bnew 90 89)
 (t-seq (ti-call 91 "nb-sys-wait4" (cons 3 (cons 90 nil)))
-(t-seq (ti-call 92 "nb-sys-rmdir" (cons 54 nil))
+(t-seq (ti-const 110 80)
+(t-seq (ti-call 111 "nb-cell-i64" (cons 0 (cons 110 nil)))
+(t-seq (ti-call 92 "nb-cg-remove" (cons 54 (cons 108 (cons 109 (cons 111 nil)))))
 (t-seq (ti-const 93 0)
 (t-seq (ti-call 94 "nb-unpack32" (cons 90 (cons 93 nil)))
 (t-seq (ti-const 95 64)
 (t-seq (ti-call 96 "nb-cell-i64" (cons 0 (cons 95 nil)))
 (t-seq (ti-const 97 65536)
 (t-seq (ti-prim 98 (op-mul) 96 97)
-(t-seq (ti-prim 99 (op-add) 94 98)
+(t-seq (ti-const 112 131072)
+(t-seq (ti-prim 113 (op-mul) 92 112)
+(t-seq (ti-prim 114 (op-add) 94 98)
+(t-seq (ti-prim 99 (op-add) 114 113)
 (t-seq (ti-blen 105 68)
 (t-seq (ti-const 106 8)
 (t-seq (ti-prim 107 (op-eqi) 105 106)
@@ -1995,7 +2721,7 @@
 (t-seq (ti-cona 102 1 (cons 101 nil))
 (t-seq (ti-cona 103 1 (cons 102 nil))
 (ti-ret 103)))))) (cons (pair (pair 1 nil) (t-seq (ti-cona 104 0 (cons 3 (cons 99 (cons 81 (cons 82 nil)))))
-(ti-ret 104))) nil)) none)))))))))))))))))))))) nil) none))))))))))))))))))))))))))))) (cons (pair (pair 1 (cons 28 (cons 29 (cons 30 (cons 31 nil))))) (t-seq (ti-const 32 56)
+(ti-ret 104))) nil)) none))))))))))))))))))))))))))) nil) none))))))))))))))))))))))))))))) (cons (pair (pair 1 (cons 28 (cons 29 (cons 30 (cons 115 (cons 116 (cons 31 nil))))))) (t-seq (ti-const 32 56)
 (t-seq (ti-call 33 "nb-cell-i64" (cons 1 (cons 32 nil)))
 (t-seq (ti-call 34 "nb-sys-close" (cons 33 nil))
 (t-seq (ti-const 35 0)
@@ -2012,10 +2738,16 @@
 (t-seq (ti-call 46 "nb-sys-wait4" (cons 3 (cons 45 nil)))
 (t-seq (ti-const 52 1)
 (t-seq (ti-prim 53 (op-eqi) 31 52)
-(ti-tcase 53 false (cons (pair (pair 0 nil) (t-seq (ti-call 47 "nb-sys-rmdir" (cons 30 nil))
-(t-seq (ti-cona 48 3 (cons 28 (cons 29 nil)))
-(t-seq (ti-cona 49 1 (cons 48 nil))
-(ti-ret 49))))) (cons (pair (pair 1 nil) (t-seq (ti-cona 50 3 (cons 28 (cons 29 nil)))
+(ti-tcase 53 false (cons (pair (pair 0 nil) (t-seq (ti-const 117 0)
+(t-seq (ti-call 118 "nb-cg-remove" (cons 30 (cons 115 (cons 116 (cons 117 nil)))))
+(t-seq (ti-const 119 0)
+(t-seq (ti-prim 120 (op-eqi) 118 119)
+(ti-tcase 120 false (cons (pair (pair 0 nil) (t-seq (ti-cona 121 3 (cons 28 (cons 29 nil)))
+(t-seq (ti-cona 122 1 (cons 121 nil))
+(ti-ret 122)))) (cons (pair (pair 1 nil) (t-seq (ti-call 123 "nb-cg-kept" (cons 118 nil))
+(t-seq (ti-cona 124 4 (cons 28 (cons 29 (cons 123 nil))))
+(t-seq (ti-cona 125 1 (cons 124 nil))
+(ti-ret 125))))) nil)) none)))))) (cons (pair (pair 1 nil) (t-seq (ti-cona 50 3 (cons 28 (cons 29 nil)))
 (t-seq (ti-cona 51 1 (cons 50 nil))
 (ti-ret 51)))) nil)) none))))))))))))))))))) nil)) none))))))))))))))))))))))))))
 
@@ -2116,8 +2848,8 @@
 
 ; nb-run-cmd(pkt deadline-ms grace-ms root) -> SpawnRes: the argv wrapper over
 ; the bounded core, capture on. sp-ok (child (reap pid code) out err), or sp-err
-; with se-nomem, se-noexec or se-nocgroup (lib/runtime/proc.chiral). The code
-; word never leaves the membrane except through nb-wait.
+; with se-nomem, se-noexec, se-nocgroup or se-cgroup-kept (lib/runtime/proc.chiral).
+; The code word never leaves the membrane except through nb-wait.
 (def nb-run-cmd-t TIFn
   (ti-fn "nb-run-cmd" 4 16
 (t-seq (ti-const 4 0)
@@ -2129,31 +2861,48 @@
 (ti-ret 14))))) (cons (pair (pair 1 (cons 11 nil)) (t-seq (ti-cona 15 1 (cons 11 nil))
 (ti-ret 15))) nil)) none))))))
 
-; nb-wait(reap) -> ExitStatus: decode the status word the bounded core stored
-; in Reap's code. Low 7 bits 0 is exited ((code >> 8) & 255), otherwise signaled
-; (code & 127); bit 16, the run timed out, wraps either in timed-out (tag 2).
-; The code is non-negative, so the shifts are divisions.
-(def nb-wait-t TIFn
-  (ti-fn "nb-wait" 1 21
-(ti-tcase 0 true (cons (pair (pair 0 (cons 1 (cons 2 nil))) (t-seq (ti-const 3 128)
-(t-seq (ti-prim 4 (op-mod) 2 3)
-(t-seq (ti-const 5 65536)
-(t-seq (ti-prim 6 (op-div) 2 5)
-(t-seq (ti-const 7 2)
-(t-seq (ti-prim 8 (op-mod) 6 7)
-(t-seq (ti-const 9 1)
-(t-seq (ti-prim 10 (op-eqi) 8 9)
-(t-seq (ti-const 19 0)
-(t-seq (ti-prim 20 (op-eqi) 4 19)
-(ti-tcase 20 false (cons (pair (pair 0 nil) (t-seq (ti-const 11 256)
-(t-seq (ti-prim 12 (op-div) 2 11)
+; nb-wait-end(code) -> ExitStatus from the low 17 bits of the status word. Low 7
+; bits 0 is exited ((code >> 8) & 255), otherwise signaled (code & 127); bit 16,
+; the run timed out, wraps either in timed-out (tag 2). The code is non-negative,
+; so the shifts are divisions.
+(def nb-wait-end-t TIFn
+  (ti-fn "nb-wait-end" 1 19
+(t-seq (ti-const 1 128)
+(t-seq (ti-prim 2 (op-mod) 0 1)
+(t-seq (ti-const 3 65536)
+(t-seq (ti-prim 4 (op-div) 0 3)
+(t-seq (ti-const 5 2)
+(t-seq (ti-prim 6 (op-mod) 4 5)
+(t-seq (ti-const 7 1)
+(t-seq (ti-prim 8 (op-eqi) 6 7)
+(t-seq (ti-const 9 0)
+(t-seq (ti-prim 10 (op-eqi) 2 9)
+(ti-tcase 10 false (cons (pair (pair 0 nil) (t-seq (ti-const 11 256)
+(t-seq (ti-prim 12 (op-div) 0 11)
 (t-seq (ti-const 13 256)
 (t-seq (ti-prim 14 (op-mod) 12 13)
 (t-seq (ti-cona 15 0 (cons 14 nil))
-(ti-tcase 10 false (cons (pair (pair 0 nil) (t-seq (ti-cona 16 2 (cons 15 nil))
-(ti-ret 16))) (cons (pair (pair 1 nil) (ti-ret 15)) nil)) none))))))) (cons (pair (pair 1 nil) (t-seq (ti-cona 17 1 (cons 4 nil))
-(ti-tcase 10 false (cons (pair (pair 0 nil) (t-seq (ti-cona 18 2 (cons 17 nil))
-(ti-ret 18))) (cons (pair (pair 1 nil) (ti-ret 17)) nil)) none))) nil)) none)))))))))))) nil) none)))
+(ti-tcase 8 false (cons (pair (pair 0 nil) (t-seq (ti-cona 16 2 (cons 15 nil))
+(ti-ret 16))) (cons (pair (pair 1 nil) (ti-ret 15)) nil)) none))))))) (cons (pair (pair 1 nil) (t-seq (ti-cona 17 1 (cons 2 nil))
+(ti-tcase 8 false (cons (pair (pair 0 nil) (t-seq (ti-cona 18 2 (cons 17 nil))
+(ti-ret 18))) (cons (pair (pair 1 nil) (ti-ret 17)) nil)) none))) nil)) none)))))))))))))
+
+; nb-wait(reap) -> ExitStatus: decode the status word the bounded core stored in
+; Reap's code, wait-status + 65536 * timed-out + 131072 * k. k = code / 131072 is
+; the removal result (nb-cg-remove); 0 returns the inner end, any other k wraps it
+; in cgroup-kept (tag 3) with k's CgKept (nb-cg-kept).
+(def nb-wait-t TIFn
+  (ti-fn "nb-wait" 1 12
+(ti-tcase 0 true (cons (pair (pair 0 (cons 1 (cons 2 nil))) (t-seq (ti-const 3 131072)
+(t-seq (ti-prim 4 (op-div) 2 3)
+(t-seq (ti-const 5 131072)
+(t-seq (ti-prim 6 (op-mod) 2 5)
+(t-seq (ti-call 7 "nb-wait-end" (cons 6 nil))
+(t-seq (ti-const 8 0)
+(t-seq (ti-prim 9 (op-eqi) 4 8)
+(ti-tcase 9 false (cons (pair (pair 0 nil) (ti-ret 7)) (cons (pair (pair 1 nil) (t-seq (ti-call 10 "nb-cg-kept" (cons 4 nil))
+(t-seq (ti-cona 11 3 (cons 10 (cons 7 nil)))
+(ti-ret 11)))) nil)) none))))))))) nil) none)))
 
 (def sys-lib (List TIFn)
   (cons nb-run-cmd-t
@@ -2190,4 +2939,4 @@
     (cons nb-sys-mprotect-t (cons nb-arena-fail-t (cons nb-arena-commit-t (cons nb-arena-grow-t (cons nb-sys-close-t (cons nb-sys-fcntl-t
       (cons nb-sys-mmap-t (cons nb-sys-munmap-t
         (cons nb-sys-memfd-t (cons nb-sys-ftruncate-t
-          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t (cons nb-sys-kill-t (cons nb-sys-mkdirat-t (cons nb-sys-rmdir-t (cons nb-sys-open-wo-t (cons nb-pollfd3-fill-t (cons nb-now-ms-t (cons nb-ev-pop-t (cons nb-rb-killall-t (cons nb-rb-fire-t (cons nb-rb-tmo-t (cons nb-rb-stream-t (cons nb-rb-events-t (cons nb-rb-loop-t (cons nb-rb-pipe-t (cons nb-rb-cappipes-t (cons nb-rb-closeall-t (cons nb-rb-own-t (cons nb-rb-cg-t (cons nb-rb-arm-t (cons nb-rb-parent-t (cons nb-run-bounded-t nil)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t (cons nb-sys-kill-t (cons nb-sys-mkdirat-t (cons nb-sys-rmdir-t (cons nb-sys-open-wo-t (cons nb-pollfd3-fill-t (cons nb-now-ms-t (cons nb-ev-pop-t (cons nb-rb-killall-t (cons nb-rb-fire-t (cons nb-rb-tmo-t (cons nb-rb-stream-t (cons nb-rb-events-t (cons nb-rb-loop-t (cons nb-rb-pipe-t (cons nb-rb-cappipes-t (cons nb-rb-closeall-t (cons nb-rb-own-t (cons nb-rb-cg-t (cons nb-rb-arm-t (cons nb-rb-parent-t (cons nb-run-bounded-t (cons nb-sys-getdents64-t (cons nb-sys-openat2-t (cons nb-sys-unlinkat-dir-t (cons nb-sys-pidfd-open-t (cons nb-sys-fstat-ino-t (cons nb-sys-fstatfs-type-t (cons nb-dec-go-t (cons nb-dec-at-t (cons nb-dirent-find-t (cons nb-cgw-scan-t (cons nb-cgw-class-t (cons nb-cgw-closefd-t (cons nb-cgw-close1-t (cons nb-cgw-drop-t (cons nb-cgw-done-t (cons nb-cgw-name-t (cons nb-cgw-pass-t (cons nb-cgw-down-t (cons nb-cgw-read-t (cons nb-cg-remove-t (cons nb-cg-kept-t (cons nb-wait-end-t nil)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
