@@ -75,8 +75,8 @@ proves the first was right.
    seam is erased at compile time by `specialize-singletons`.
 3. **The reclamation discipline in the tree is reached.** `mem-region` has zero
    importers today.
-4. **One `alloc-region` runs on every backend.** The discipline is
-   ISA-agnostic, and ISA-specific allocation assembly stays in `Mach` primitives.
+4. **Every `Alloc` instance reaches a target through `Mach` fields alone, on every conforming `Mach`.** The discipline is ISA-agnostic, and ISA-specific allocation assembly stays in `Mach` primitives. Observed as `E268`'s grid: `emit-core` through the `listing` `Mach` under `alloc-growing` and `alloc-fixed`, one golden per cell, over every `TInstr` that reaches an `Alloc` hook, `E82`'s region mark and exit among them. `x64`, the one `Mach` that runs, carries the discipline under `E82`'s native gate, and a second executing target adds a column.
+   ⚑ **This read *"One `alloc-region` runs on every backend"*, corrected 2026-11-08, MD-15.** One backend runs (`docs/arcs/parts/memory-discipline-M7.md:49-53`), and `alloc-region` is `E82`'s reset placed in the `renter` and `rexit` hooks of both shipped instances (`docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md:131`), so no one instance is the subject. The second instruction set has no arc, and `M7` defers it to `crypto-primitives/K13` (`docs/arcs/parts/memory-discipline-M7.md:298`).
 5. **A buffer is written in place.** One mechanism gives an indexed write that
    mutates in place and an indexed read that lowers to one load, over a handle
    tagged with its region, for every element type a consumer names: a byte for `M4`'s emit
