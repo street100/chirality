@@ -3,7 +3,7 @@ element: E290
 slug: constructor-arguments-refusal-reaches-user
 title: **A constructor argument's refusal reaches the user as itself**
 design: arcs/parts/checker-core-CK50.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -36,7 +36,9 @@ step 1 run them.
   `load: type mismatch` (`:271`): an unsolved parameter with no refused argument does not mask one
   that has. The choice stands and step 1 builds it. If vetoed, t19 reads
   `load: cannot infer type parameters of q3`, M6's check becomes the build's code, t19's wanted
-  column flips and M6 is replaced by its inverse, through a `revisit` on the design.
+  column flips and M6 is replaced by its inverse, through a `revisit` on the design. M7's and
+  M8's needles each match once in M6's kernel as well, and neither red set holds t19, so both
+  stand under either reading.
 - **Non-goals:**
   - The outer context beside the inner reason (shape B, design `:169-176`, §5 question 5). A user
     reading t0's `type mismatch` learns nothing of `bx`'s parameter, since
@@ -55,13 +57,13 @@ step 1 run them.
 | `solve-con-params`, `:1316-1318` | | `(slots-all (solve-slots …))`, declared at `:497` to return `(Maybe (List Value))`; its one caller is `con-with-targs` (`:1288`), and this is the one call of `slots-all` | constrains: it returns `solve-slots`' pair, and `slots-all` moves to the caller, which holds the `cn` that `jg-ctor-infer-params` names |
 | `con-with-targs`' `none` arm, `:1288-1290` | the kept refusal is reported where `:1289` refuses today (design `:180-184`) | `E291` moves the arm four columns right inside its count's `true` arm (`E291` SPEC `:172-190`) | constrains: §3 writes the arm against `E291`'s text and step 0 re-takes it |
 | a result sum | none named | `tools/test/diag.sh:286-288` (Phase 13) counts `(why Reason)` over `kernel.chiral` and `loader.chiral` and reddens at any count but 8; `sl-ok` is taken (`lib/protocol/apc.chiral:22`) | constrains: no new sum. `Pair` carries the result and the eight containers stay eight |
-| new names | | `git grep -w` over `lib`, `prog` and `tools` finds no `kept-snoc`, `kept-drop` or `m6-bare` | agrees |
+| new names | | `git grep -w` over `lib`, `prog` and `tools` finds no `kept-snoc`, `kept-drop` or `m6-bare`. `tools/test/row.sh:757-762` and `tools/test/render-doc.sh:451-456` refuse a definition under `lib prog tools` of any name `lib/protocol/render.chiral` or `lib/protocol/render-doc.chiral` defines; neither defines `kept-snoc`, `kept-drop`, a `gcr-` name, or any of `Tag`, `Box`, `P2`, `Ph`, `Q`, `Q2`, `Q3`, `b`, `h2`, `compile-main` that §4's sources define | agrees |
 | readers of the span | nothing matches on a refusal's contents (design `:278-283`) | outside `kernel.chiral`, `solve-slots`, `slots-all`, `solve-con-params` and `jg-ctor-infer-params` occur only at `diag.chiral:109` and `:465`. The gates that patch kernel text, Phase 24 (`tools/test/arity.sh:424-436`), `tools/test/membrane.sh:232-262`, `tools/test/linear-mint.sh:489-499` and Phase 58 (`tools/test/effect-row.sh:139-149`), patch other lines | agrees |
-| `E291`'s boundary rows | t9, t15 and t20 are `CK52`'s (design `:209`) | a1, a7 and a8 are those inputs; `E291` compares the count first, so this element's arm never sees them and they keep their arity text | agrees |
+| `E291`'s boundary rows | t9, t15 and t20 are `CK52`'s (design `:209`) | a1, a7 and a8 are those inputs; `E291` compares the count first, so this element's arm never sees them and they keep their arity text. Phase 85's M1 puts the count back after the slots (`E291` SPEC `:316`): over this element's kernel a2, a7 and a8 then read their argument's kept refusal where they read `cannot infer type parameters of` before, and each stays red, so M1's pinned set of rows holds | agrees |
 | `E289`'s S2 | the build re-pins it (design `:122-125`, `:211`) | S2 is `docs/elements/specs/E289-refusal-reads-back-what-built-SPEC.md:400`, after column `load: cannot infer type parameters of bx`, and its order table names this re-take (`:108`). Its needle is a refuse row in `prog/gate-refusal-readback.chiral` on Phase 81's form (`E289` SPEC `:288-293`; `prog/gate-positivity.chiral:96-101`), at a line `E289`'s build sets. S2 returns at all only because `E289`'s read-back builds the mismatch cheaply (`E289` SPEC `:631-632`) | constrains: this element builds after `E289`, and step 1 re-pins S2 to `load: type mismatch` in the build commit, since the kernel change reddens S2 and the re-pin alone reddens it on the base |
-| the gate's form | a check-verdict phase on `arity.sh`'s `load:` pattern (design `:231-237`) | `records/author-calls.md:546` rules every new gate native, and `E291`'s Phase 85 reads the same kind of row, a compile through `cc` with its stderr read (`E291` SPEC `:62`, `:225-236`) | constrains: a native Phase 89 on Phase 85's frame |
+| the gate's form | a check-verdict phase on `arity.sh`'s `load:` pattern (design `:231-237`) | `records/author-calls.md:546` rules every new gate native, and `E291`'s Phase 85 reads the same kind of row, a compile through `cc` with its stderr read (`E291` SPEC `:62-63`, `:225-236`) | constrains: a native Phase 89 on Phase 85's frame |
 | the phase number | | registered at `HEAD`: 81 the highest (`tools/test/run-tests.sh:417`); claimed in `docs/elements/specs/`: 72 to 88, 88 by `E289`. `grep -rnE '(Phase\|run_phase) (89\|9[0-9])'` over `docs`, `records`, `tools`, `prog` and `.planning` finds nothing | constrains: Phase 89 |
-| the size | 20 to 30 lines (design `:227-230`) | P1: 12 lines changed in place and 12 added, 1,758 lines to 1,770 over `E291`'s text, and the file checks `OK` | agrees |
+| the size | 20 to 30 lines (design `:227-230`) | P1: 1,758 lines to 1,770 over `E291`'s text, and the file checks `OK`. With the comment line, 13 lines change in place and 12 are added (the audit's A1) | agrees |
 | the row header | the design's probes open with `CK49`'s N1 and N2 | after `E7` they read `load: not strictly positive: f` (`E291` SPEC `:367`, A4) | constrains: §4's header drops them. P0 re-measured all fourteen rows without them on `c529ea96`; each reads the design's *today* column |
 
 - **Constraints carried into §3:** the build order with `E291` and `E289` first; the parallel list
@@ -71,7 +73,7 @@ step 1 run them.
 
 ### Prior art
 
-`records/findings.md` holds FD-1 to FD-174. Its headings were queried for implicit, elaborat,
+`records/findings.md` holds FD-1 to FD-175. Its headings were queried for implicit, elaborat,
 GHC, Agda, Lean, diagnos, refusal, bidirection and unif; none pins how a published checker words
 an argument that fails while implicit arguments are solved. FD-14 (`records/findings.md:142`)
 stays the nearest: a checker that derives its state stops at its first refusal, and this element
@@ -206,11 +208,11 @@ its first diagnostic.
     for S2 says so. `tools/test/samples/e289/s2.chiral` is unchanged.
   - Phase 89: `tools/test/samples/e290/`, §4's fourteen sources; `prog/gate-ctor-refusal.chiral`,
     new, a raw entry module on `lib/evidence/gate-judge.chiral`, its entry
-    `gate-ctor-refusal-main`, every name `gcr-` prefixed, its header listing §4's rows, mutants and
-    the four control rows, on the frame of `prog/gate-ctor-arity.chiral` as `E291` lands it
+    `gate-ctor-refusal-main`, every name `gcr-` prefixed, its header listing §4's rows and
+    mutants, on the frame of `prog/gate-ctor-arity.chiral` as `E291` lands it
     (`E291` SPEC `:225-229`), itself on `prog/gate-positivity.chiral`;
     `tools/test/ctor-refusal.sh`, new, mode `100755`, its front end on the frame of
-    `tools/test/ctor-arity.sh` (`E291` SPEC `:229-235`), `MOD="typing/kernel.chiral"`, its
+    `tools/test/ctor-arity.sh` (`E291` SPEC `:230-235`), `MOD="typing/kernel.chiral"`, its
     `mutant` taking one or more needle and replacement pairs applied in order, each refused unless
     its needle matches once in the file as it then stands and the file changed.
     `tools/test/run-tests.sh` gains, after the last phase line:
@@ -223,7 +225,7 @@ its first diagnostic.
   `chirality_blob_file "lib:prog" prog/compiler.prog`, C2 from C1, each under
   `(ulimit -s unlimited; …)`, `[ -s ]` before every `cmp`; C3 and C4 only if needed, then stop.
 - **Check, with `CHIRALITY_COMPILE` naming the agreeing generation:** Phase 89 green, every row
-  `ok`, M0 empty and M1 to M6 at §4's red sets. Phase 88 green with S2 re-pinned. Phase 85 green,
+  `ok`, M0 empty and M1 to M8 at §4's red sets. Phase 88 green with S2 re-pinned. Phase 85 green,
   unchanged. Phase 13 green, its `(why Reason)` count still 8. Phase 24 green at its step-0 counts.
   Phase 58 green; if its `prose-lint` row moved, re-record with `tools/test/effect-row.sh --record`
   and confirm that row alone changed in `corpus.tsv`. The full suite matches step 0's baseline plus
@@ -239,7 +241,7 @@ its first diagnostic.
   it, `tools/test/run-tests.sh`, `tools/test/samples/e39/corpus.tsv` if re-recorded, and
   `records/census-readings.md` if `--record` wrote it; `-m "E290"` on the `update-ref`; `100755`
   for `tools/test/ctor-refusal.sh`. Then `git worktree remove "$W"`.
-- **Size:** S in source. `kernel.chiral`: 12 lines changed in place and 12 added (P1). Phase 88:
+- **Size:** S in source. `kernel.chiral`: 13 lines changed in place and 12 added (A1). Phase 88:
   one needle and one header line in place. The gate: about 200 lines of judge, about 90 of front
   end, fourteen sources of 13 lines each, one line of `run-tests.sh`. Commit 1.
 
@@ -249,21 +251,21 @@ its first diagnostic.
   `checker-core/CK50` (`docs/arcs/checker-core-arc.md:668`) to `built`;
   `records/lenses/problems.md`, PRB-170's `state:` to `FIXED` (`:2359-2369`), its `owner:` line
   naming `E290` and Phase 89, each edited in place with no line added; a row appended at the end
-  of `records/checker-core.md` with the generations' sizes, the census's counts and movers, the six
-  red sets and S2's re-pin.
+  of `records/checker-core.md` with the generations' sizes, the census's counts and movers, the
+  eight red sets and S2's re-pin.
 - **Land:** step 1's land over these four files as `L`, commit 1 in place of `$BASE`, with check 2
   dropped and each blob built from `$H`'s version with this step's edit made to it in a scratch
   directory, as `E276`'s step 2 lands (its `:357-363`).
 - **Size:** S, docs only. Commit 2.
 
-**Totals:** three steps, two commits, one promotion. Compiler source 24 lines over one file.
+**Totals:** three steps, two commits, one promotion. Compiler source 25 lines over one file.
 
 ## 4. Conformance gate
 
 - **Baseline:** no Phase 89. Phase 88 green with S2 at `load: cannot infer type parameters of bx`.
   The fourteen sources read the *today* column below on the base binary (P0, on `c529ea96`; step 0
   re-reads them on the binary `E289` promotes).
-- **Expected:** Phase 89 green on one line: fourteen rows `ok`, M0 empty, M1 to M6 at their red
+- **Expected:** Phase 89 green on one line: fourteen rows `ok`, M0 empty, M1 to M8 at their red
   sets. Phase 88 green with S2 at `load: type mismatch`. Every other phase as the baseline.
 - **Named phase:** Phase 89, `tools/test/ctor-refusal.sh`, judged by
   `prog/gate-ctor-refusal.chiral`.
@@ -271,7 +273,7 @@ its first diagnostic.
   output and its stderr holds the row's text (`ex-has`, `prog/gate-positivity.chiral:96-101`); an
   admit row is `ok` on `ran exit 0` with output non-empty. Each mutant is a compiler built from
   `prog/compiler.prog` over a scratch `lib/` with its edits to `typing/kernel.chiral`, run over
-  every row, its source asserted to differ from the base, its whole red set pinned; the six build
+  every row, its source asserted to differ from the base, its whole red set pinned; the eight build
   serially. The first green run records each set; a set that differs from the table is reported
   with each row's reading before it is pinned.
 
@@ -319,7 +321,7 @@ solves the slot, the pair drops, and `con-check` re-checks `(h2 e)` as today. t3
 0 after the lambda's refusal, the pair drops, and `con-check` passes the lambda in check mode.
 
 **The mutants.** Each needle matches one line, once, in P1's kernel; each mutant kernel differs
-from it and checks `OK` (P2). The red sets are reasoned over §3's code.
+from it and checks `OK` (P2; M7 and M8 the audit's A2). The red sets are reasoned over §3's code.
 
 | mutant | needle and replacement, in order | breaks | red set |
 |---|---|---|---|
@@ -330,18 +332,25 @@ from it and checks `OK` (P2). The red sets are reasoned over §3's code.
 | M4, a solved slot keeps its refusal | `(kept-drop kept p)` to `kept` | the pair outlives its slot | t18, reading the lambda's refusal. t3, t4 and t7 solve every slot and never read the list |
 | M5, parameter order | `    ((cons k kr) (cons k (kept-snoc kr p m))))))` to `    ((cons k kr) (case k ((pair p2 m2) (case (<i p p2) (true (cons (pair p m) kept)) (false (cons k (kept-snoc kr p m))))))))))` | the list ordered by slot; within a slot the first stays first | t13 t14, each reading the other refusal |
 | M6, an empty slot with no refusal masks | `(def con-with-targs` to `(declare m6-bare (-> (List (Maybe Value)) (List (Pair I64 Reason)) I64 Bool)) (def m6-bare (lam (slots kept i) (case slots (nil false) ((cons x r) (case x ((some v) (m6-bare r kept (+ i 1))) (none (case (=i (llen (Pair I64 Reason) (kept-drop kept i)) (llen (Pair I64 Reason) kept)) (true true) (false (m6-bare r kept (+ i 1)))))))))) (def con-with-targs`; then `((cons k kr) (case k ((pair p m) (tc-err m))))` to `((cons k kr) (case (m6-bare slots kept 0) (true (tc-err (r-judged (subj-ctor cn) (jg-ctor-infer-params)))) (false (case k ((pair p m) (tc-err m))))))` | `jg-ctor-infer-params` whenever some empty slot kept nothing | t19, reading `of q3`. t13 and t14 keep a pair at both empty slots |
+| M7, a solved argument leaves its slot empty | `(slot-set slots p ty) (kept-drop kept p)` to `slots (kept-drop kept p)` | the `tc-ok` arm forgets the slot's refusal and drops the type that solves it | t3 t4 t7 t8: t3 and t4 read `cannot infer type parameters of p2`, t7 the lambda's refusal (its lambda now meets an empty slot), t8 `cannot infer type parameters of bx`. t18 reads `of q2` either way; every other row has no `tc-ok` at a bare field |
+| M8, the fallback names another judgment | `(nil (tc-err (r-judged (subj-ctor cn) (jg-ctor-infer-params))))` to `(nil (tc-err (r-judged (subj-ctor cn) (jg-ctor-other-data))))` | the `nil` arm's refusal | t5 t11 t18, each reading `<ctor> checked against a different data type` (`lib/typing/diag.chiral:463`), t5 with `nil`. Every other row reports a kept pair or reaches `con-check` |
 
-The design's M1 to M6 (`:238-244`) are these six, their red sets as the design pins them.
+The design's M1 to M6 (`:238-244`) are the first six, their red sets as the design pins them.
+M7 and M8 reach the rows that hold the claim that no verdict and no other reason moves. M7 is a
+slip in the one line step 1 rewrites, `:1343`, and it moves three verdicts; t4, t7 and t8 are the
+rows that hold them. M8 follows Phase 24's M5 and M6, which revert a refusal to an arm that
+survives so the mutant still compiles (`tools/test/arity.sh:424-436`). A mutant compiler checks
+each row's import closure, here `lib/prelude/prelude.chiral` alone, and its eleven defs build no
+constructor of its three parameterised types, `Pair`, `Maybe` and `List` (`:20-29`), so M7
+reaches no refusal outside the row.
 
-**Rows no mutant reddens:** t4, t7, t8 and t11. They hold the claim that no verdict and no other
-reason moves, and no mutant of this element's code reaches them without changing which programs
-check. Under `records/author-calls.md:549` they are gated and unproven, declared here and in the
-judge's header as `records/author-calls.md:550` asks.
+Every row is reddened by at least one mutant: t4, t7 and t8 by M7, t11 by M8, each other row as
+the table gives.
 
 - **The mutant that must redden:** **M1**, today's drop at `:1342`. t0 checks `(bx (h2 e))`: the
   built kernel keeps the mismatch at slot 0 and reports it; under M1 the slot stays empty with
   nothing kept and the row reads `cannot infer type parameters of bx`.
-- **Done when:** Phase 89 prints one green line with fourteen rows `ok`, M0 empty and M1 to M6 at
+- **Done when:** Phase 89 prints one green line with fourteen rows `ok`, M0 empty and M1 to M8 at
   their pinned sets, Phase 88 reads S2 as `load: type mismatch`, the check census moves only the
   eight predicted rows, and the suite otherwise equals the step 0 baseline, under the candidate and
   again under the promoted binary.
@@ -354,7 +363,6 @@ judge's header as `records/author-calls.md:550` asks.
   - t9, t15 and t20: `E291`, which builds first.
   - t19's reading stands under the author's veto (§1).
   - How published checkers word this refusal: owed research (§2 *Prior art*).
-  - t4, t7, t8 and t11 have no mutant (§4).
   - Probes P0 to P2 live in the session scratchpad; archiving them in `records/probes/` is the
     session's.
 - **Follow-on:** none new. `E291` and `E289` land before this element.
@@ -374,3 +382,69 @@ sources).
 | P0b | the design audit's t9, t15, t16 and t20 (`records/probes/session-5ac3cc62.tar.xz`, `ck50a/p/`) with N1 and N2 removed | t9, t15, t20 `cannot infer type parameters of` their constructor; t16 `type mismatch` |
 | P1 | `E291` step 1's two code blocks (`E291` SPEC `:172-201`) applied to `HEAD`'s kernel by text, 1,757 lines to 1,758; then §3 step 1's kernel edits, the comment line aside, 1,758 to 1,770; `bin/chirality check lib/typing/kernel.chiral` | `OK`, 80 MB, 1 s |
 | P2 | M1 to M6 applied to P1's kernel by their needles, each counted once on one line | each differs from P1's file and checks `OK`, 80 to 84 MB |
+
+## Audit, SPEC level, 2026-11-08
+
+**Verdict: PASS.** Read at `HEAD` `6ca28431`. `git diff --stat 6dfb5353 HEAD -- lib prog bin tools`
+touches `lib/protocol/render.chiral`, three `prog/scriba/` files, `tools/contain/contain.sh` and
+five `tools/test/` files, and of those this SPEC cites only `row.sh` and `render-doc.sh`, re-read
+at `HEAD`. `lib/typing/kernel.chiral` is unchanged since `45e285fd` and `bin/chirality-bin` is
+sha256 `c529ea961d037a5e…`. Probes on that binary over the SPEC session's archive, one
+`bin/chirality check` at a time under its 1024 MB containment, in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e290a/`. No
+compiler was built and nothing compiled was run.
+
+⚑ **The author's veto on t19 stands as §1 marks it.** This audit takes no position on it. The SPEC
+is buildable as written, and a veto reaches it through the `revisit` §1 names.
+
+**Probes, this audit.**
+
+| # | probe | result |
+|---|---|---|
+| A1 | §3 step 1's kernel text extracted from this file by `verify.py`, a script apart from the session's `apply.py`, and applied over the session's `E291` kernel, each target matched once as a whole line | identical to P1's kernel but for the comment line P1 left aside; 13 lines changed in place and 12 added, 1,758 lines to 1,770; `bin/chirality check lib/typing/kernel.chiral` `OK`, 79 MB |
+| A2 | M7 and M8 applied to A1's kernel by `muts2.py`, each needle counted once on one line; both again over the session's M6 kernel, the veto's form | each needle matched once; each result differs from its base and checks `OK`, 81 to 84 MB |
+| A3 | §4's fourteen sources written from this file's text, on the base binary | every row reads its *today* column |
+
+**Fixes in place.**
+
+- **Gate soundness.** t4, t7, t8 and t11 each gain a mutant: M7 reddens t3, t4, t7 and t8, and M8
+  reddens t5, t11 and t18 (§4). The gated-and-unproven declaration under
+  `records/author-calls.md:549` is withdrawn, from §4, from the judge's header in step 1 and from
+  §5, and every count of mutants reads eight.
+- **Size.** With the comment line the kernel change is 13 lines in place and 12 added, 25 in all
+  (§2, step 1, the totals).
+- **Citation.** `E291` SPEC `:63` carries the row read through `cc`, so the cite is `:62-63`;
+  `ctor-arity.sh`'s frame is `:230-235`.
+- **Prior art.** FD-175 landed at `4899121f`, after the draft's `HEAD`; it is on hostile programs
+  and pins nothing here. The heading query was re-run and FD-14 stays the nearest.
+- **Code forces.** §2 now states the render census against §4's names, and Phase 85's M1 over
+  this element's kernel, whose rows stay red with new readings.
+
+**Checked and holding.**
+
+- Every other `file:line` in §1 to §5: `kernel.chiral:497`, `:498`, `:502`, `:1278-1284`,
+  `:1288-1290`, `:1315`, `:1316-1318`, `:1327-1343`, `:1330`, `:1333`, `:1338`, `:1340-1343`;
+  `diag.chiral:109`, `:364`, `:439`, `:463`, `:465`; `diag.sh:286-288`; `apc.chiral:22`;
+  `arity.sh:424-436`; `membrane.sh:232-262`; `linear-mint.sh:489-499`; `effect-row.sh:139-149`;
+  `run-tests.sh:417`; `registration.sh:31-33`; `gate-positivity.chiral:96-101`;
+  `author-calls.md:546`; `findings.md:142`; `working-discipline.md:15-73`; `ledger.md:543`;
+  `checker-core-arc.md:668`; `problems.md:2359-2369`; `E291` SPEC `:172-190`, `:189-190`,
+  `:225-229`, `:295-300`, `:316`; `E289` SPEC `:108`, `:288-293`, `:400`, `:631-632`; `E276`
+  SPEC `:289-338`, `:357-363`; `E277` SPEC `:809-811`; `E287` SPEC `:52`; every design cite.
+- **S2's re-pin.** `E289`'s S2 source is `(bx (h2 e))` over S0's extern (`E289` SPEC `:414-416`).
+  Under this element the kept refusal is the mismatch of `e` against `h2`'s `I64`, which `E289`'s
+  read-back builds, and S0 reports that same refusal as `load: type mismatch` (`:398`). The
+  re-pin text holds, and `E289`'s order table asks for it (`:108`). No mutant of Phase 88 runs
+  the S rows (`:378-379`).
+- **The red sets, reasoned.** Each of M1 to M8 traced over A1's kernel row by row; every row is
+  reddened by at least one. M6's and M8's arms are disjoint text, so M8 holds under the veto.
+- **The other queued kernel SPECs.** `E260`, `E261`, `E269` to `E271`, `E276`, `E278`, `E279`
+  and `E286` name none of `solve-slots`, `slots-all`, `solve-con-params` or `con-with-targs`.
+- **Phase 89.** No `run_phase 89` at `HEAD`, and no file under `docs`, `records`, `tools`, `prog`
+  or `.planning` claims it outside this SPEC.
+- **The build rule.** Step 1 states build-new, test, promote, generations from one blob, `[ -s ]`
+  before every `cmp`, `(ulimit -s unlimited; …)`, the stop at `C4`, in a worktree of `HEAD`.
+- **Residue.** `E291`, `E289`, `E287`, `E286`, `E275` to `E279`, `E260`, `E261`, `E269` to
+  `E271` and `E7` are minted.
+
+**Holes, for the session to row.** None opened.
