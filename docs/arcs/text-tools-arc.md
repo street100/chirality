@@ -600,3 +600,11 @@ implements. Nothing here waits on a block.
 `P4` is that address and `P3` is the edit script over it. The order stands as
 written, `P4`'s decision before `P3`'s build, because `P4` changes a payload type
 `Flow` already uses.
+
+## Roster, rows added 2026-11-08
+
+Opened from the author's ruling at `records/author-calls.md:653` that the text-tool items run now. Appended here so no cited line above moves.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `text-tools/P6` | find a byte, and split on it, with no suffix copied: `str-split-go` (`lib/prelude/string.chiral:39`) re-copies the remaining suffix at every separator where it can walk with `str-find-from` (`lib/prelude/prelude.chiral:85`), about 70 MB of `prose-lint.prog`'s arena on the 2026-09-02 corpus (`.planning/OPTIMIZATION-GAPS-2026-09.md` item 11, measured there only). The word-wide find-byte (a word load and count-trailing-zeros, `FD-56` item (j)) is held by no row (`:248-252` above), and it is the same operation. A string position is an exposed position: the design copies its class table from `docs/banks/attack-position.md` | split | law | new | 1 | open | |
