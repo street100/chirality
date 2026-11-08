@@ -1,0 +1,437 @@
+; gate-op-agree.chiral -- E284's native judge, suite phase 79
+; (docs/elements/specs/E284-op-roundtrip-SPEC.md §3 step 2, §4). A raw entry
+; module (records/author-calls.md:698), its entry `gate-op-agree-main`, built by
+; tools/test/judge.sh's `judge_build` with the promoted binary and run last by
+; tools/test/op-agree.sh, which hands it its inputs on stdin as lines:
+;
+;   cc <path>     the compiler under test
+;   tmp <dir>     where each probe ELF is written
+;   leg base <probe-blob> <subject-blob>
+;   mut <label> <base-src> <mut-src> <probe-blob> <subject-blob>
+;                 MU1 to MU8 in order: the files the mutant edits, base and
+;                 edited, each concatenated in SPEC §4's order; an edit the
+;                 front end refused leaves <mut-src> empty
+;
+; Each blob is tools/test/samples/e284/op-probe.prog or subject.prog resolved
+; over one scratch lib/, so a mutant reaches the probe's own closure and the
+; subject's prelude both. Per leg the probe blob compiles with `cc` as a child,
+; `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"' <cc> <blob> <elf>`, and the
+; ELF runs on the subject as a child, `/bin/sh -c 'exec "$0" <"$1"' <elf>
+; <subject>`: a gj-run child inherits the judge's stdin, already read to EOF,
+; so the shell opens the input and the exit, stdout and stderr read are the
+; child's own (prog/gate-closure-dispatch.chiral's form). Every deadline is
+; here. The probe's lines are the only input the rows read:
+;
+;   ctor <cn> <fields>
+;   extern <name> none
+;   extern <name> parse <name'> cmp <0|1> args <t,...> ret <t> bytes <n>
+;   front-error <msg>
+;
+; The rows, SPEC §4. Every expected value is read off the probe's lines, so no
+; list of operations appears here (design §5).
+;   R0  the probe compiles at exit 0 to a non-empty ELF, which runs on the
+;       subject at exit 0 and prints a ctor line, an extern line and no
+;       front-error line. When R0 is red, R1 to R4 are not evaluated
+;   R1  the ctor lines equal in number the accepted extern lines
+;   R2  on every accepted line the parsed name (op-name of op-parse's answer)
+;       equals the extern's name
+;   R3  on every accepted line args is i64,i64, and ret is Bool when cmp is 1
+;       (op-cmp? holds) and i64 when it is 0
+;   R4  every ctor line reads 0 fields; a fielded one fails naming E247
+;   M0  the eight mutant labels are each handed in once, in order, each with a
+;       non-empty source differing from its base
+;   MU1-MU8  each mutant leg's whole red set pinned; an empty set fails, and a
+;       set missing its pin prints each red row's observation beneath it
+;       (prog/gate-closure-dispatch.chiral:43-46). MU4's pin is R0 with the
+;       probe build's stderr holding `non-exhaustive case`.
+;
+; This module declares no extern and no porttype, imports nothing under the
+; compiler's lowering tree, and applies none of the functions over Op that it
+; judges (op-name, op-parse, op-cmp?, op-bytes): their answers reach it as the
+; probe's text (records/author-calls.md:545; design question 4).
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def goa-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (goa-get key r)))))))
+
+(def goa-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (goa-all key r)))
+          (false (goa-all key r)))))))
+
+(def goa-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare goa-nth (-> I64 (List Str) Str))
+(def goa-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (goa-nth (- i 1) r)))))))
+
+(def goa-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+(def goa-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(def goa-clip (-> Str Str)
+  (lam (o) (case (<i 300 (str-len o)) (true (str-cat (str-sub o 0 300) "...")) (false o))))
+
+; ---- one leg: the probe compiled, then run on the subject ---------------------
+(def goa-cdl Deadline (dl-ms 120000))
+(def goa-rdl Deadline (dl-ms 20000))
+
+(def goa-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+      (cons cc (cons blob (cons out nil)))))) goa-cdl gr-none)))
+
+(def goa-exec-elf (=> Str Str GjRunR)
+  (lam (elf subj)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" <\"$1\"" (cons elf (cons subj nil))))) goa-rdl gr-none)))
+
+; why: empty when the build and the run both held, else the reason; berr: the
+; probe build's stderr; lines: the run's stdout, split
+(data GoaRun () (goa-run (why Str) (berr Str) (lines (List Str))))
+
+(def goa-nolines (List Str) (the (List Str) nil))
+
+(def goa-after-build (=> Str Str Str GoaRun)
+  (lam (elf subj berr)
+    (case (=i (blen (goa-read elf)) 0)
+      (true (goa-run "the probe build exited 0 and left no ELF" berr goa-nolines))
+      (false
+        (let (p (goa-exec-elf elf subj))
+          (case p
+            ((gj-ran x o e)
+              (case (str-eq (obs-show x) "exit 0")
+                (true (goa-run "" berr (gj-drop-empty (str-split "\n" (gj-obs-text o)))))
+                (false (goa-run (goa-c3 "the probe ran to " (obs-show x) (str-cat ": " (goa-clip (gj-obs-text e)))) berr goa-nolines))))
+            (_ (goa-run (str-cat "the probe's run " (gj-run-show p)) berr goa-nolines))))))))
+
+(def goa-exec (=> Str Str Str Str Str GoaRun)
+  (lam (cc tmp label pblob sblob)
+    (case (=i (blen (goa-read pblob)) 0)
+      (true (goa-run "the probe blob is empty: it did not resolve over this lib/" "" goa-nolines))
+      (false
+        (let (elf (goa-c3 tmp "/" (str-cat label ".elf")))
+          (let (r (goa-compile cc pblob elf))
+            (case r
+              ((gj-ran x o e)
+                (case (str-eq (obs-show x) "exit 0")
+                  (true (goa-after-build elf sblob (gj-obs-text e)))
+                  (false (goa-run (goa-c3 "the probe build " (obs-show x) (str-cat ": " (goa-clip (gj-obs-text e))))
+                                  (gj-obs-text e) goa-nolines))))
+              (_ (goa-run (str-cat "the probe build " (gj-run-show r)) "" goa-nolines)))))))))
+
+; ---- reading the lines ------------------------------------------------------
+(declare goa-with (-> Str (List Str) (List Str)))
+(def goa-with
+  (lam (prefix ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with prefix l)
+          (true (cons l (goa-with prefix r)))
+          (false (goa-with prefix r)))))))
+
+(declare goa-count (-> (List Str) I64))
+(def goa-count (lam (ls) (case ls (nil 0) ((cons l r) (+ 1 (goa-count r))))))
+
+; the extern lines the parser accepted: word 2 is `parse`
+(declare goa-accepted (-> (List Str) (List Str)))
+(def goa-accepted
+  (lam (ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-eq (goa-nth 2 (goa-words l)) "parse")
+          (true (cons l (goa-accepted r)))
+          (false (goa-accepted r)))))))
+
+(def goa-ctors (-> (List Str) (List Str)) (lam (ls) (goa-with "ctor " ls)))
+(def goa-externs (-> (List Str) (List Str)) (lam (ls) (goa-with "extern " ls)))
+(def goa-parsed (-> (List Str) (List Str)) (lam (ls) (goa-accepted (goa-externs ls))))
+(def goa-i2s (-> I64 Str) (lam (n) (i64->str n)))
+
+; ---- the rows ---------------------------------------------------------------
+; one row's result: its id, its title (counts in it on the base leg), whether it
+; held, and what was observed when it did not
+(data GoaRes () (goa-res (id Str) (title Str) (ok Bool) (obs Str)))
+
+(def goa-res-ok (-> GoaRes Bool) (lam (r) (case r ((goa-res i t k o) k))))
+(def goa-res-id (-> GoaRes Str) (lam (r) (case r ((goa-res i t k o) i))))
+
+(def goa-r0 (-> GoaRun GoaRes)
+  (lam (run)
+    (case run ((goa-run why berr ls)
+      (let (t "R0 the probe builds from the lib/ under test, runs on the subject and prints its lines")
+        (case (<i 0 (str-len why))
+          (true (goa-res "R0" t false why))
+          (false
+            (let (nc (goa-count (goa-ctors ls)))
+              (let (ne (goa-count (goa-externs ls)))
+                (let (fe (goa-with "front-error" ls))
+                  (case (and (and (<i 0 nc) (<i 0 ne)) (=i (goa-count fe) 0))
+                    (true (goa-res "R0" (goa-c3 t ": " (goa-c3 (goa-i2s nc) " ctor lines, " (str-cat (goa-i2s ne) " extern lines"))) true ""))
+                    (false (goa-res "R0" t false
+                      (goa-c3 (goa-i2s nc) " ctor lines, "
+                        (goa-c3 (goa-i2s ne) " extern lines"
+                          (case fe (nil "") ((cons f r) (str-cat ", " (goa-clip f)))))))))))))))))))
+
+(def goa-r1 (-> (List Str) GoaRes)
+  (lam (ls)
+    (let (nc (goa-count (goa-ctors ls)))
+      (let (np (goa-count (goa-parsed ls)))
+        (goa-res "R1"
+          (goa-c3 "R1 the constructors of Op equal in number the externs the parser accepts: " (goa-i2s nc) (str-cat " and " (goa-i2s np)))
+          (=i nc np)
+          (goa-c3 (goa-i2s nc) " constructors against " (str-cat (goa-i2s np) " accepted externs")))))))
+
+; R2: each accepted line whose parsed name (word 3) is not its name (word 1)
+(declare goa-r2-miss (-> (List Str) Str))
+(def goa-r2-miss
+  (lam (ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (let (w (goa-words l))
+          (case (str-eq (goa-nth 1 w) (goa-nth 3 w))
+            (true (goa-r2-miss r))
+            (false (goa-c3 (goa-nth 1 w) " parses to the value named " (goa-c3 (goa-nth 3 w) "; " (goa-r2-miss r))))))))))
+
+(def goa-r2 (-> (List Str) GoaRes)
+  (lam (ls)
+    (let (ps (goa-parsed ls))
+      (let (miss (goa-r2-miss ps))
+        (goa-res "R2"
+          (goa-c3 "R2 every accepted extern round-trips to its own name: " (goa-i2s (goa-count ps)) " of them")
+          (=i (str-len miss) 0)
+          miss)))))
+
+; R3: one accepted line's return, `i64` or `Bool`, when it holds; "" when not
+(def goa-r3-ret (-> Str Str)
+  (lam (l)
+    (let (w (goa-words l))
+      (case (and (and (str-eq (goa-nth 4 w) "cmp") (str-eq (goa-nth 6 w) "args"))
+                 (and (str-eq (goa-nth 7 w) "i64,i64") (str-eq (goa-nth 8 w) "ret")))
+        (false "")
+        (true
+          (let (want (case (str-eq (goa-nth 5 w) "1") (true "Bool") (false (case (str-eq (goa-nth 5 w) "0") (true "i64") (false "?")))))
+            (case (str-eq (goa-nth 9 w) want) (true want) (false ""))))))))
+
+(declare goa-r3-miss (-> (List Str) Str))
+(def goa-r3-miss
+  (lam (ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (=i (str-len (goa-r3-ret l)) 0)
+          (true (goa-c3 l "; " (goa-r3-miss r)))
+          (false (goa-r3-miss r)))))))
+
+(declare goa-r3-n (-> Str (List Str) I64))
+(def goa-r3-n
+  (lam (ret ls)
+    (case ls
+      (nil 0)
+      ((cons l r) (+ (case (str-eq (goa-r3-ret l) ret) (true 1) (false 0)) (goa-r3-n ret r))))))
+
+(def goa-r3 (-> (List Str) GoaRes)
+  (lam (ls)
+    (let (ps (goa-parsed ls))
+      (let (miss (goa-r3-miss ps))
+        (goa-res "R3"
+          (goa-c3 "R3 every accepted extern takes two I64 and returns Bool exactly when it is a compare: "
+            (goa-i2s (goa-r3-n "i64" ps)) (goa-c3 " return i64, " (goa-i2s (goa-r3-n "Bool" ps)) " return Bool"))
+          (=i (str-len miss) 0)
+          miss)))))
+
+(declare goa-r4-miss (-> (List Str) Str))
+(def goa-r4-miss
+  (lam (ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (let (w (goa-words l))
+          (case (str-eq (goa-nth 2 w) "0")
+            (true (goa-r4-miss r))
+            (false (goa-c3 (goa-nth 1 w) " has " (goa-c3 (goa-nth 2 w) " field(s); " (goa-r4-miss r))))))))))
+
+(def goa-r4 (-> (List Str) GoaRes)
+  (lam (ls)
+    (let (cs (goa-ctors ls))
+      (let (miss (goa-r4-miss cs))
+        (goa-res "R4"
+          (goa-c3 "R4 every constructor of Op is nullary: " (goa-i2s (goa-count cs)) " of them")
+          (=i (str-len miss) 0)
+          (str-cat miss "a fielded constructor is E247's op-bits, and the second of E247 and E284 to land owes this phase the extension (docs/arcs/parts/emitted-speed-X9.md §5, question 6)"))))))
+
+; a leg's rows: R0, then R1 to R4 only when R0 holds
+(def goa-leg (-> GoaRun (List GoaRes))
+  (lam (run)
+    (let (r0 (goa-r0 run))
+      (case (goa-res-ok r0)
+        (false (cons r0 nil))
+        (true (case run ((goa-run why berr ls)
+          (cons r0 (cons (goa-r1 ls) (cons (goa-r2 ls) (cons (goa-r3 ls) (cons (goa-r4 ls) nil))))))))))))
+
+(declare goa-print (=> GjCount (List GoaRes) GjCount))
+(def goa-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q)
+        (case r ((goa-res i t k o)
+          (goa-print (case k (true (gj-ok c t)) (false (gj-fail c t o))) q)))))))
+
+; ---- the mutants ------------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column
+(def goa-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MU1") "R1 ")
+          ((str-eq label "MU2") "R2 ")
+          ((str-eq label "MU3") "R1 ")
+          ((str-eq label "MU4") "R0 ")
+          ((str-eq label "MU5") "R3 ")
+          ((str-eq label "MU6") "R2 ")
+          ((str-eq label "MU7") "R3 ")
+          ((str-eq label "MU8") "R4 ")
+          (else "?"))))
+
+; what the pinned build's stderr must hold beside the red set, "" for none
+(def goa-pinned-err (-> Str Str)
+  (lam (label) (case (str-eq label "MU4") (true "non-exhaustive case") (false ""))))
+
+(def goa-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MU1") "an I64 extern missing: mulhu's extern deleted")
+          ((str-eq label "MU2") "a crossed parser arm: bor parses to the bxor constructor")
+          ((str-eq label "MU3") "a constructor no surface name reaches: rotl armed in the name table and both encoders, no extern")
+          ((str-eq label "MU4") "the encoder's exhaustiveness: rotl armed in the name table and the immediate form, not the register encoder")
+          ((str-eq label "MU5") "a non-compare extern returning Bool: mulhu at I64 I64 -> Bool")
+          ((str-eq label "MU6") "the name table's spelling apart from the parser's: bxor spelled bxr")
+          ((str-eq label "MU7") "the compare predicate losing <=i")
+          ((str-eq label "MU8") "a fielded constructor wired as a nullary one: (op-bits (w I64)) with an extern bits")
+          (else "an unknown mutant"))))
+
+(declare goa-reds (-> (List GoaRes) Str))
+(def goa-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q) (case (goa-res-ok r) (true (goa-reds q)) (false (goa-c3 (goa-res-id r) " " (goa-reds q))))))))
+
+(declare goa-why (-> (List GoaRes) Str))
+(def goa-why
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case r ((goa-res i t k o)
+          (case k
+            (true (goa-why q))
+            (false (goa-c3 "          " i (goa-c3 ": " (goa-clip o) (str-cat "\n" (goa-why q))))))))))))
+
+(def goa-src-ok? (=> (List Str) Bool)
+  (lam (w)
+    (let (base (goa-read (goa-nth 1 w)))
+      (let (mut (goa-read (goa-nth 2 w)))
+        (and (<i 0 (blen base)) (and (<i 0 (blen mut)) (not (str-eq (bytes->str base) (bytes->str mut)))))))))
+
+(def goa-mut-row (=> GjCount Str Str Str GjCount)
+  (lam (c cc tmp line)
+    (let (w (goa-words line))
+      (let (label (goa-nth 0 w))
+        (let (lab (goa-c3 label " " (goa-what label)))
+          (case (goa-src-ok? w)
+            (false (gj-fail c lab "the mutant source is empty or equal to the base: an edit was refused or changed nothing"))
+            (true
+              (let (run (goa-exec cc tmp label (goa-nth 3 w) (goa-nth 4 w)))
+                (let (rs (goa-leg run))
+                  (let (reds (goa-reds rs))
+                    (let (need (goa-pinned-err label))
+                      (let (berr (case run ((goa-run why b ls) b)))
+                        (case (=i (str-len reds) 0)
+                          (true (gj-fail c lab "survived: every row green"))
+                          (false
+                            (case (str-eq reds (goa-pinned label))
+                              (false (let (c2 (gj-fail c lab (goa-c3 "red set [" reds (goa-c3 "], pinned [" (goa-pinned label) "]"))))
+                                       (do (put (goa-why rs)) c2)))
+                              (true
+                                (case (or (=i (str-len need) 0) (str-contains berr need))
+                                  (true (gj-ok c (goa-c3 lab ": RUN, killed, red set [" (goa-c3 reds "]"
+                                          (case (=i (str-len need) 0) (true "") (false (goa-c3 ", the build's stderr holding \"" need "\"")))))))
+                                  (false (gj-fail c lab (goa-c3 "red set [" reds (goa-c3 "] as pinned, but the probe build's stderr holds no \"" need
+                                           (goa-c3 "\": " (goa-clip berr) "")))))))))))))))))))))
+)
+(declare goa-muts (=> GjCount Str Str (List Str) GjCount))
+(def goa-muts
+  (lam (c cc tmp ms)
+    (case ms
+      (nil c)
+      ((cons m r) (goa-muts (goa-mut-row c cc tmp m) cc tmp r)))))
+
+(def goa-mut-names Str "MU1 MU2 MU3 MU4 MU5 MU6 MU7 MU8 ")
+
+(declare goa-labels (-> (List Str) Str))
+(def goa-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (goa-c3 (goa-nth 0 (goa-words m)) " " (goa-labels r))))))
+
+; the labels whose source is empty or equal to its base
+(declare goa-bad-srcs (=> (List Str) Str))
+(def goa-bad-srcs
+  (lam (ms)
+    (case ms
+      (nil "")
+      ((cons m r)
+        (let (w (goa-words m))
+          (case (goa-src-ok? w)
+            (true (goa-bad-srcs r))
+            (false (goa-c3 (goa-nth 0 w) " " (goa-bad-srcs r)))))))))
+
+(def goa-m0 (=> GjCount (List Str) GjCount)
+  (lam (c ms)
+    (let (lab "M0 the eight mutants are each handed in once, in order, each source differing from its base")
+      (let (got (goa-labels ms))
+        (case (str-eq got goa-mut-names)
+          (false (gj-fail c lab (goa-c3 "got [" got (goa-c3 "], want [" goa-mut-names "]"))))
+          (true
+            (let (bad (goa-bad-srcs ms))
+              (case (=i (str-len bad) 0)
+                (true (gj-ok c lab))
+                (false (gj-fail c lab (goa-c3 "an empty or unchanged source for [" bad "]")))))))))))
+
+(def gate-op-agree-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (goa-get "cc" ls))
+        (let (tmp (goa-get "tmp" ls))
+          (let (bw (goa-words (goa-get "leg" ls)))
+            (case (or (or (=i (str-len cc) 0) (=i (str-len tmp) 0)) (not (str-eq (goa-nth 0 bw) "base")))
+              (true (gj-tally "op-agree" (gj-fail gj-zero "inputs" "no cc, tmp or `leg base` line was handed in")))
+              (false
+                (let (c1 (goa-print gj-zero (goa-leg (goa-exec cc tmp "base" (goa-nth 1 bw) (goa-nth 2 bw)))))
+                  (let (ms (goa-all "mut" ls))
+                    (gj-tally "op-agree" (goa-muts (goa-m0 c1 ms) cc tmp ms))))))))))))

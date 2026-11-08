@@ -1,0 +1,103 @@
+; op-probe.prog -- E284 Phase 79's probe: the operation set as the compiler
+; computes it (docs/elements/specs/E284-op-roundtrip-SPEC.md §3 step 1).
+; tools/test/op-agree.sh resolves it over the lib/ under test and hands its blob
+; to prog/gate-op-agree.chiral, which compiles it, runs it on the subject
+; (subject.prog here) and judges its lines.
+;
+; It reads a blob on stdin through compile-front and prints, one line each:
+;
+;   ctor <cn> <field-count>              each constructor of the NData named Op
+;   extern <name> none                   each NPrim op-parse refuses
+;   extern <name> parse <op-name> cmp <0|1> args <t,...> ret <t> bytes <n>
+;                                        each NPrim op-parse accepts
+;   front-error <msg>                    on fr-err, and nothing else
+;
+; A type prints as i64, str, bytes, word or its data name, by a case over every
+; NTalTy arm with no wildcard, so a sixth arm fails this build. `args` is `-`
+; when there are none. `bytes` is op-bytes' length, which no row reads; it
+; keeps lowering/x64/mach and its exhaustive cases over Op in the closure.
+;
+; IT ASSERTS NOTHING AND ALWAYS EXITS 0 (prog/optimizer-census.prog:24-28):
+; every comparison is the judge's.
+
+(import "prelude/prelude")
+(import "lowering/lowspec")
+(import "lowering/compile-front")
+(import "lowering/tal/erase")
+(import "lowering/x64/mach")
+(import "ports/stdio")
+(import "ports/fd")
+
+(def opp-read (=> I64 Bytes Bytes)
+  (lam (fd acc)
+    (let (chunk (read fd 65536))
+      (case (=i (blen chunk) 0)
+        (true acc)
+        (false (opp-read fd (bcat acc chunk)))))))
+
+(declare opp-len (-> (List NTalTy) I64))
+(def opp-len (lam (xs) (case xs (nil 0) ((cons h t) (+ 1 (opp-len t))))))
+
+(def opp-ty (-> NTalTy Str)
+  (lam (t)
+    (case t
+      ((nt-i64) "i64") ((nt-str) "str") ((nt-bytes) "bytes") ((nt-word) "word")
+      ((nt-data dn ta) dn))))
+
+(declare opp-join (-> (List NTalTy) Str))
+(def opp-join
+  (lam (ts)
+    (case ts
+      (nil "")
+      ((cons h t) (case t (nil (opp-ty h)) ((cons h2 t2) (str-cat (opp-ty h) (str-cat "," (opp-join t)))))))))
+
+(def opp-args (-> (List NTalTy) Str)
+  (lam (ts) (case ts (nil "-") ((cons h t) (opp-join ts)))))
+
+(declare opp-ctors (=> (List NDCtor) Unit))
+(def opp-ctors
+  (lam (cs)
+    (case cs
+      (nil (put ""))
+      ((cons c r)
+        (case c ((ndctor cn ftys)
+          (do (put (str-cat "ctor " (str-cat cn (str-cat " " (str-cat (i64->str (opp-len ftys)) "\n")))))
+              (opp-ctors r))))))))
+
+(declare opp-datas (=> (List NData) Unit))
+(def opp-datas
+  (lam (ds)
+    (case ds
+      (nil (put ""))
+      ((cons d r)
+        (case d ((ndata dn cs)
+          (case (str-eq dn "Op")
+            (true (do (opp-ctors cs) (opp-datas r)))
+            (false (opp-datas r)))))))))
+
+(def opp-accepted (-> Str Op (List NTalTy) NTalTy Str)
+  (lam (nm o pts ret)
+    (str-cat "extern " (str-cat nm (str-cat " parse " (str-cat (op-name o)
+      (str-cat (case (op-cmp? o) (true " cmp 1") (false " cmp 0"))
+      (str-cat " args " (str-cat (opp-args pts) (str-cat " ret " (str-cat (opp-ty ret)
+      (str-cat " bytes " (str-cat (i64->str (blen (op-bytes o))) "\n")))))))))))))
+
+(declare opp-prims (=> (List NPrim) Unit))
+(def opp-prims
+  (lam (ps)
+    (case ps
+      (nil (put ""))
+      ((cons p r)
+        (case p ((nprim nm pts ret)
+          (do (case (op-parse nm)
+                (none (put (str-cat "extern " (str-cat nm " none\n"))))
+                ((some o) (put (opp-accepted nm o pts ret))))
+              (opp-prims r))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (src (bytes->str (opp-read 0 (str->bytes ""))))
+      (case (compile-front src "compile-main")
+        ((fr-err m) (do (put (str-cat "front-error " (str-cat m "\n"))) 0))
+        ((fr-ok defs datas prims ports dsk)
+          (do (opp-datas datas) (do (opp-prims prims) 0)))))))
