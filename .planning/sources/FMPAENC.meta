@@ -1,0 +1,7 @@
+id: FMPAENC
+url: https://raw.githubusercontent.com/chromium/chromium/bbc2960b1441a1f38c7365caa3f3ba501730e085/base/allocator/partition_allocator/src/partition_alloc/encoded_next_freelist.h
+origin: raw
+pinned: 2026-11-08
+sha256: 08d439a4a3a76ae115d56170023856b4c5d7370d9c6e0bd49bace29e1a84e648
+lines: 76
+bytes: 2701

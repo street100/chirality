@@ -1,0 +1,7 @@
+id: FMGL232
+url: https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=malloc/malloc.c;hb=glibc-2.32
+origin: raw
+pinned: 2026-11-08
+sha256: 90f6d378bbf13c17b647145e3be0645f8bb90be087804bbb50d1078f6ae32ba8
+lines: 5655
+bytes: 185455

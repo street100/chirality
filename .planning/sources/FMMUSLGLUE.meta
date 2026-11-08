@@ -1,0 +1,7 @@
+id: FMMUSLGLUE
+url: https://git.musl-libc.org/cgit/musl/plain/src/malloc/mallocng/glue.h?h=v1.2.5
+origin: raw
+pinned: 2026-11-08
+sha256: 499ad5e0167cb56b6491bf049e6d01ca54113a71d9f99e7045e171063f35cfa4
+lines: 95
+bytes: 1863

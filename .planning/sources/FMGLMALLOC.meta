@@ -1,0 +1,7 @@
+id: FMGLMALLOC
+url: https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=malloc/malloc.c;hb=glibc-2.42
+origin: raw
+pinned: 2026-11-08
+sha256: c99c129727fc9fb881457d71468146e7e1853180b9c969af612bb079709a2221
+lines: 6161
+bytes: 200822

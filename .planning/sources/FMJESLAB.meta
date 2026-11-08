@@ -1,0 +1,7 @@
+id: FMJESLAB
+url: https://raw.githubusercontent.com/jemalloc/jemalloc/5.3.0/include/jemalloc/internal/slab_data.h
+origin: raw
+pinned: 2026-11-08
+sha256: 752506a7c4c745cf5b100b492e62f9c4ec36ce2bb36189cc678b974c17ded7df
+lines: 12
+bytes: 309

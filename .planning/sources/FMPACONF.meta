@@ -1,0 +1,7 @@
+id: FMPACONF
+url: https://raw.githubusercontent.com/chromium/chromium/bbc2960b1441a1f38c7365caa3f3ba501730e085/base/allocator/partition_allocator/src/partition_alloc/partition_alloc_config.h
+origin: raw
+pinned: 2026-11-08
+sha256: a92c159fa2d3917ff2709215a2b74088da2b0a738fde626a62cf100f8345b31f
+lines: 271
+bytes: 10780

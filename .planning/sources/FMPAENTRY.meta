@@ -1,0 +1,7 @@
+id: FMPAENTRY
+url: https://raw.githubusercontent.com/chromium/chromium/bbc2960b1441a1f38c7365caa3f3ba501730e085/base/allocator/partition_allocator/src/partition_alloc/partition_freelist_entry.h
+origin: raw
+pinned: 2026-11-08
+sha256: 448946b0fe66f99daf2a7878e5cb7b5605697ba56ee2a2dfb572fe9ff4b14e0e
+lines: 268
+bytes: 10465

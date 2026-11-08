@@ -1,0 +1,7 @@
+id: FMGLMCHECK
+url: https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=malloc/malloc-check.c;hb=glibc-2.42
+origin: raw
+pinned: 2026-11-08
+sha256: 22564fbb8a12bb032234183093a133296eb580c1881574f3a87adae85b3a55fd
+lines: 395
+bytes: 11057

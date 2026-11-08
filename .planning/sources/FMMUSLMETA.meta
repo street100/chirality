@@ -1,0 +1,7 @@
+id: FMMUSLMETA
+url: https://git.musl-libc.org/cgit/musl/plain/src/malloc/mallocng/meta.h?h=v1.2.5
+origin: raw
+pinned: 2026-11-08
+sha256: 42865d840d0724b6925d79dc5bc5a8595a67b19466cfd16dff903586211d0fe7
+lines: 288
+bytes: 6239
