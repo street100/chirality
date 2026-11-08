@@ -3,7 +3,7 @@ element: E287
 slug: comparison-stops-at-first-failure
 title: **A comparison stops at its first failure**
 design: arcs/parts/checker-core-CK44.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -51,13 +51,13 @@ at the end of §2 lists them.
 | sites 1 to 3, `conv-struct`'s Pi arm, `kernel.chiral:783-790` | nested cases, the arm growing by about four lines | the arm is eight lines of three nested `and`s. Phase 58's ME pins the whole line `                          (and (qeq q q2)` with `edit_line` (`tools/test/effect-row.sh:143`), which today matches `subtype`'s line only, since this one ends in `; quantity part of =` | constrains: the rewrite keeps that comment on the `qeq` line so `subtype`'s bare line stays the only whole-line match. Each scrutinee is written on one line so a one-line needle can widen it (§4) |
 | sites 4, 5 and 6, `kernel.chiral:798`, `:801` | a `case` on `str-eq dn dn2` | `(case (str-eq dn dn2)` occurs 4 times in the rewritten file: these two and twice in `con-with-targs`, the text `E291` moves (`docs/elements/specs/E291-constructors-argument-count-compared-before-SPEC.md:181`) | constrains: both sites are written on one line with their arms, so each needle carries the arm text and matches once whatever `E291` does |
 | site 7, `conv-neut`, `kernel.chiral:820` | `E278` rewrites the line and keeps the `and` | `E278` step 1 writes `      ((v-ne h2 sp2) (and (head-eq lvl h h2) (conv-spine lvl sp sp2)))` (`E278` SPEC `:379`); Phase 58's MH needle is the `v-row` line under it (`effect-row.sh:148`) | constrains: this element follows `E278` and rewrites `E278`'s text; MH's line is untouched |
-| site 8, `vent-eq`'s outer step, `kernel.chiral:834` | a must site with a witness row | `EKind` has one constructor (`effect-row.chiral:20`) and `ekind-eq` answers `true` on it (`:21-22`), so the left side cannot fail and no value reaches the right side through a failed left. A mutant reverting site 8 has an empty red set, and Phase 86 fails a mutant whose red set is empty | constrains: site 8 is rewritten so the step reads in the one form, and carries no row and no mutant (§5) |
+| site 8, `vent-eq`'s outer step, `kernel.chiral:834` | a must site with a witness row | `EKind` has one constructor (`effect-row.chiral:20`) and `ekind-eq` answers `true` on it (`:21-22`), so the left side cannot fail and no value reaches the right side through a failed left. A mutant reverting site 8 has an empty red set, and Phase 86 fails a mutant whose red set is empty. A second constructor makes `ekind-eq` non-exhaustive and the witness refuses to load (`load: non-exhaustive case`, audit probe A2), but the element that adds it must extend `ekind-eq` to build at all, and after that the witness loads and nothing names site 8 | constrains: site 8 is rewritten so the step reads in the one form, and carries no site row and no site mutant. Row K8 reads `EKind`'s constructor count off `effect-row.chiral` and reddens at any count but 1, its text naming `S8` and `MS8` as owed; mutant MK8 adds a constructor to the declaration and reddens K8 (§4, §5) |
 | sites 9, 10, `kernel.chiral:834`, `:860` | agree | `vent-eq` and `conv-spine` are top-level defs a witness can call (probe w, below) | agrees |
 | sites 11 to 13, `subtype`'s Pi arm, `kernel.chiral:922-929` | as sites 1 to 3 | the same shape over `row-vle` and `subtype`; ME's whole-line needle is this arm's first line | constrains: the first line becomes `                          (case (qeq q q2)`, bare, and ME is re-pinned to it by whole line (§3 step 1) |
 | sites 14, 15, `kernel.chiral:1008-1009`, `:1017` | agree | `regions-held` takes a `Ctx` and an environment and `ents-hold-st` a list of `REnt`, so a witness builds both directly; `st-arg-is` evaluates an entry's argument term with `eval-term` (`:1010-1011`) | agrees |
 | sites 16 to 18, `kernel.chiral:804`, `:918`, `:936` | the first-order test first | `c-eq`, `entails` and `c-is-top` are total over `Constraint` (`lib/typing/refine.chiral:13-18`) | agrees |
 | sites 19 to 21, `effect-row.chiral:60`, `:73` | agree | Phase 58's MA pins the whole of `:60` (`effect-row.sh:137-138`) and wraps it in `(or yt …)` | constrains: MA is re-pinned to the inner `true` arm, `(true (or yt (case (set-sub E eqe xe ye) …)))`, which answers `yt ∨ (¬xt ∧ sets)` as MA does today (§3 step 1) |
-| sites 22, 23, `E260`'s `(qeq m m2)` | `E260`'s step, re-taken with the Pi arms (`checker-core-CK44.md:221`) | `E260` step 2 writes them "so each needle of §4's M4 and M5 occurs once in the file" (`E260` SPEC `:268-270`) and does not fix their form; M4 and M5 remove them (`:480-481`) | constrains: this element writes each as its own `case` level directly inside the `qeq q q2` level, each line ending in its own comment so M4 and M5 stay unique, and re-pins M4 and M5 (§3 step 1) |
+| sites 22, 23, `E260`'s `(qeq m m2)` | `E260`'s step, re-taken with the Pi arms (`checker-core-CK44.md:221`) | `E260` step 2 writes them "so each needle of §4's M4 and M5 occurs once in the file" (`E260` SPEC `:268-270`) and does not fix their form; M4 and M5 remove them (`:480-481`) | constrains: this element replaces each Pi arm's body whole, whatever nesting `E260` gave its five steps, and writes the multiplicity step as its own `case` level directly inside the `qeq q q2` level, each line ending in its own comment so M4 and M5 stay unique, and re-pins M4 and M5 (§3 step 1). `qeq` is first-order and total, so the order of the two quantity steps moves no verdict |
 | site 24, `E278`'s `head-eq` | one row and one mutant once `E278` lands | `E278`'s scrutinee step is `(case (conv lvl s s2)`, its MC3 needle (`E278` SPEC `:630`); `n-kcase` carries `(scrut Value) (env (List Value)) (arms (List KArm)) (dflt (Maybe Term))` (`:293`) | agrees: MS24 widens MC3's needle in a scratch `lib/` of its own, and this element edits nothing in `head-eq` |
 | the witness | a native phase on `E276`'s Phase 73 template, a process per row | `bin/chirality compile` refuses a call through a function held in a list (`extern does not lower: higher-order application`, probe w0), and `c-top` is taken by the linked runtime (`duplicate label`, w0) | constrains: one witness ELF per variant, the row named on stdin and dispatched by a nest of `case` over `str-eq`; the helper is `cn-top` |
 | the gate's memory | a reverted row ends by the deadline or the arena (`checker-core-CK44.md:376-379`) | a divergent row grows past 600 MB in 0.9 to 1.5 s (probe w2), and the suite runs under `tools/test/contain.sh`'s 2048 MB cap (`contain.sh:24-26`) | constrains: a row's deadline is 1 s, against 7 to 17 ms for a row that returns (w4) |
@@ -65,7 +65,7 @@ at the end of §2 lists them.
 
 - **Constraints carried into §3:** the build order of §3; every target re-taken by text at step 0;
   one-line scrutinees; comments that keep ME, M4 and M5 unique; MA, ME, M4 and M5 re-pinned in the
-  build commit; site 8 rewritten with no row; one witness ELF per variant with the row on stdin;
+  build commit; site 8 rewritten with no site row, row K8 reporting when one is owed; one witness ELF per variant with the row on stdin;
   a 1 s row deadline; Phase 86.
 - **Refusals:** none.
 
@@ -76,8 +76,8 @@ error monad stops at its first `Error` by construction (COMPCERTERR:56). Queries
 `records/findings.md` at `4791486a` for `andalso`, `isDefEq`, `short-circuit`, `conversion check`
 and `definitional equality` match FD-14 alone. How Rocq's, Lean 4's and Agda's conversion checkers
 order their steps, and how SML's `andalso` and Scheme's `and` are specified as derived forms, stays
-unpinned: owed research, the `research` run the design names (`checker-core-CK44.md:274`), queued
-as MO35. Nothing here leans on it; the tree settles the form (`checker-core-CK44.md:211-215`).
+unpinned: owed research, the `research` run the design names (`checker-core-CK44.md:274`). MO35
+holds the conversion order; the derived forms ride the same owed run. Nothing here leans on it; the tree settles the form (`checker-core-CK44.md:211-215`).
 
 ### Probes
 
@@ -144,8 +144,10 @@ its first diagnostic.
 - **Check:**
   - `E278` and `E260` have landed: `docs/elements/ledger.md` reads `built` on both rows, and
     `git grep -n 'n-kcase' HEAD -- lib/typing/kernel.chiral` and
-    `git grep -n '(qeq m m2)' HEAD -- lib/typing/kernel.chiral` each print lines. Either absent,
-    stop and report.
+    `git grep -n '(qeq m m2)' HEAD -- lib/typing/kernel.chiral` each print lines. At `14b3885a`
+    both ledger rows read `design` (`docs/elements/ledger.md:513`, `:531`) and both greps print
+    nothing. Either absent, stop and report. This check and the next two run before `W` exists,
+    so a stop leaves nothing to remove.
   - `git -C /workspace/chirality status --short --` over `bin/chirality-bin`,
     `lib/typing/kernel.chiral`, `lib/typing/effect-row.chiral`, `prog/gate-comparison-order.chiral`,
     `tools/test/comparison-order.sh`, `tools/test/samples/e287`, `tools/test/effect-row.sh` and
@@ -154,15 +156,18 @@ its first diagnostic.
     carries it, as `E291`'s step 0 records for the same line (`E291` SPEC `:141-144`). Record it.
   - Phase 86 is still free: no `run_phase 86` at `HEAD` and none claimed in `docs/elements/specs/`.
     If taken, use the next number that collides with nothing and say so.
+  - Create `W` (*Where the build happens*); every step below runs in it.
   - **Re-take the targets by text.** Each `-` line of §3 step 1's patch, read as a block per hunk,
     matches exactly once in `W`'s file, except where a landed element rewrote it: site 7 reads
     `E278`'s line (`E278` SPEC `:379`), and the two Pi arms read `E260`'s text with the `v-pi`
-    patterns at five fields. Record each block's line beside its `4791486a` number. A block that
-    matches other than once, or a Pi arm whose `(qeq m m2)` step sits anywhere but as one `and`
-    level or one `case` level directly under the `qeq q q2` level, stops the build and is reported with the
-    text found.
-  - Record the needles step 1 re-pins, each matching once: Phase 58's MA
-    (`tools/test/effect-row.sh:137-138`) and ME (`:143`); Phase 64's M4 and M5 in
+    patterns at five fields. Record each block's line beside its `4791486a` number. Each Pi arm's
+    body, from its first `qeq` line to the end of its codomain step, is replaced whole by step 1's
+    text, whatever nesting `E260` wrote. A block that matches other than once, or a Pi arm whose
+    body is anything but `and` or `case` levels over exactly the five steps `(qeq q q2)`,
+    `(qeq m m2)`, the seat row, the domain and the codomain, stops the build and is reported with
+    the text found.
+  - Record the needles step 1 re-pins, each matching once, as the landed tree holds them: Phase
+    58's MA (`tools/test/effect-row.sh:137-138` at `14b3885a`) and ME (`:143`); Phase 64's M4 and M5 in
     `tools/test/closure-linear.sh`, as `E260` landed them; Phase 75's MC3,
     `(case (conv lvl s s2)`, in `E278`'s front end.
   - In `W`, write §4's witness to `tools/test/samples/e287/w.chiral` and compile it with the base
@@ -300,7 +305,7 @@ its first diagnostic.
     new, on `lib/evidence/gate-judge.chiral`, its line reading and row type after
     `prog/gate-refine-bits.chiral` and its stdin run after `prog/gate-closure-dispatch.chiral:257`;
     `tools/test/comparison-order.sh`, new, its `edit` and `edit_line` copied from
-    `tools/test/effect-row.sh:59-79`. `tools/test/run-tests.sh` gains, after the last phase line,
+    `tools/test/effect-row.sh:59-79`; row K8 and mutant MK8 as §4 states them. `tools/test/run-tests.sh` gains, after the last phase line,
     `run_phase 86 "a comparison stops at its first failure (E287)" comparison-order.sh`.
     `registration.sh` reads the new script; a moved reach census is recorded with `--record`.
   - Phase 58's corpus (`tools/test/samples/e39/corpus.tsv`) re-recorded with
@@ -328,7 +333,7 @@ its first diagnostic.
   `git worktree remove "$W"`.
 - **Size:** M. Compiler source 29 lines replaced by 35 over 2 files, plus about 10 more
   in the Pi arms once `E260`'s level is in; 4 needle lines in 2 scripts; the gate about 135 lines
-  of witness, 90 of front end and 200 of judge; one line of `run-tests.sh`. One commit. Commit 1.
+  of witness, 95 of front end and 225 of judge, K8's walk among them; one line of `run-tests.sh`. One commit. Commit 1.
 
 ### Step 2: the tree reads the change
 - **Targets:** `docs/elements/ledger.md:540`, `E287` to `built`, Phase 86 named, its check
@@ -357,20 +362,31 @@ its first diagnostic.
   `tools/test/samples/e287/w.chiral` over that `lib/` and `prog` into a blob
   (`chirality_blob_file "$L:$REPO/prog"`, nothing appended, since the witness holds its own
   `compile-main`); and hands the judge `cc`, `tmp`, `row <label> <path>` per row,
-  `wsrc <variant> <blob>` per variant and `mut <variant> <base-src> <mut-src>` per mutant. The
+  `wsrc <variant> <blob>` per variant that builds a witness, `ekind <variant> <path>` for M0 and
+  MK8, the path that variant's scratch `typing/effect-row.chiral`, and
+  `mut <variant> <base-src> <mut-src>` per mutant. The
   judge compiles each blob with `cc` through `gj-run-argv` under a 120 s deadline, runs every row
   against every ELF as `exec "$0" <"$1"` under a 1 s deadline (`dl-ms 1000`), and reads a row
   `ok` on `ran exit 0` alone; a timeout, a signal or any other exit is red, so a reverted site
-  reads red on "did not return `false`" whether the deadline or the arena ends it. It asserts each
-  mutant source differs from the base, runs M0 green, and pins each mutant's full red set over all
-  24 rows; a mutant whose red set is empty fails the phase. No compiler is built: every mutant is
+  reads red on "did not return `false`" whether the deadline or the arena ends it. It reads K8 under each `ekind` line. It asserts each
+  mutant source differs from the base, runs M0 green, and pins each mutant's full red set over
+  every row it runs, the 24 witness rows for a site mutant and MK, K8 alone for MK8; a mutant
+  whose red set is empty fails the phase. No compiler is built: every mutant is
   witness-only (`E278` SPEC §4's kind).
 - **The rows.** S*k* calls the function holding site *k* on values with `omega`, the untyped term
   `(t-app h h)` with `h = (t-lam (t-app (t-var 0) (t-var 0)))`, on the side the sequenced step
   never reaches, and expects `false`: exit 0. C runs the controls, each a comparison whose left
   side agrees at the site and whose right side is benign, expecting `true`, and exits with the site
   number of the first control that fails, 0 when all hold. The controls of sites 3, 5, 13, 22 and
-  23 are C1, C4, C11, C1 and C11, which pass through those steps.
+  23 are C1, C4, C11, C1 and C11, which pass through those steps. K8 is the judge's own row and
+  builds nothing: it reads the `ekind` path with `gj-read-path`, requires `(data EKind ` to occur
+  once (`gj-count-from`), walks from there to the parenthesis that closes the form, skipping `;`
+  to the end of its line, and counts the groups opened at depth one; the constructor count is
+  that number less one, the parameter list. It reads `ok` at 1. At any other count it reads red
+  with the text `K8: EKind has <n> constructors; site 8, vent-eq's (case (ekind-eq k k2)), can
+  now fail, and its witness row S8 and mutant MS8 are owed (E287 SPEC §5)`; a needle count other
+  than 1 reads red with `K8: "(data EKind " occurs <k> times in <path>`. Audit probe A3 ran that
+  walk as a chirality program.
 
 | row | function, values | base (strict) | after |
 |---|---|---|---|
@@ -396,6 +412,7 @@ its first diagnostic.
 | S23 | `subtype`, as S22 | as S22 | exit 0 |
 | S24 | `head-eq`, two `n-kcase` over `(fresh 0)` and `(fresh 1)`, one arm whose body is `omega` | exit 0 (`E278` sequences it) | exit 0 |
 | C | every control | exit 0 | exit 0 |
+| K8 | the judge, `EKind`'s constructor count in M0's `typing/effect-row.chiral` | 1, `ok` (A3) | 1, `ok` |
 
 `tools/test/samples/e287/w.chiral`, rows S1 to S21 and C, checked and run as probes w, w1, w2 and
 w3:
@@ -522,10 +539,12 @@ w3:
   (lam (n) (row-exit (bytes->str (read 0 16)))))
 ```
 
-Step 1 then adds, against `E260`'s and `E278`'s landed texts: `pi` builds its `v-pi` with the
-unmarked mark as `E260`'s `eval-term` writes it for an unmarked arrow, and
-`(def pim (-> Qty Clos Value Clos Value) (lam (m r d c) (v-pi (qw) (vseat r) d c m)))` beside it
-(the mark's type and position as `E260`'s `Value` declares them); then
+Step 1 then adds, against `E260`'s and `E278`'s landed texts: `pi` becomes
+`(def pi (-> Qty Clos Value Clos Value) (lam (q r d c) (v-pi q (vseat r) d c (qw))))`, `(qw)`
+being the mark of an unmarked arrow (`build-pis` writes 2, `E260` SPEC `:262`, and `i->qty`
+maps 2 to `(qw)`, `kernel.chiral:1205-1206`), and
+`(def pim (-> Qty Clos Value Clos Value) (lam (m r d c) (v-pi (qw) (vseat r) d c m)))` beside it,
+the mark a `Qty` in the fifth field (`E260` SPEC `:224`); then
 
 ```
 (def s22 (-> I64 Bool) (lam (u) (conv-struct 0 (pim (q1) row-om i64 cod-i64) (pim (qw) row-om i64 cod-i64))))
@@ -541,14 +560,16 @@ checks and runs this text over the landed kernel first.
 **The mutants.** Each is a literal patch to a scratch `lib/`, the witness recompiled over it. A
 site mutant widens the site's scrutinee `(case X` to `(case (and X Y)`, `Y` the step after it on
 one line, so `Y` is evaluated whatever `X` answers, which is the strict form's behaviour; MS15's
-replacement is the pre-change text. Red sets for MS1 to MS21 and MK were run (w3); MS22 to MS24 are
-reasoned from their rows and recorded by the first green run, a differing set reported with each
-row's cause before it is pinned.
+replacement is the pre-change text. Red sets for MS1 to MS21 and MK were run (w3) over rows S1
+to S21 and C. MS22 to MS24, MK8, and MS1's and MS11's reach into S22 and S23 are reasoned from
+the rows: S22 and S23 agree on quantity and seat a row of `omega`, so MS1 and MS11, which force
+the seat row beside the quantity step, evaluate it there too. The first green run records every
+set, a differing set reported with each row's cause before it is pinned.
 
 | mutant | file | needle | replacement | breaks | red set |
 |---|---|---|---|---|---|
 | M0 | none | none | none | nothing | empty |
-| MS1 | kernel | `(case (qeq q q2)                    ; quantity part of =` | `(case (and (qeq q q2) (row-veq (+ lvl 1) (clos-apply (vseat-row s) (fresh lvl)) (clos-apply (vseat-row s2) (fresh lvl))))` | site 1 strict | S1 |
+| MS1 | kernel | `(case (qeq q q2)                    ; quantity part of =` | `(case (and (qeq q q2) (row-veq (+ lvl 1) (clos-apply (vseat-row s) (fresh lvl)) (clos-apply (vseat-row s2) (fresh lvl))))` | site 1 strict | S1, S22 |
 | MS2 | kernel | `(true (case (row-veq (+ lvl 1) (clos-apply (vseat-row s) (fresh lvl)) (clos-apply (vseat-row s2) (fresh lvl)))` | `(true (case (and (row-veq (+ lvl 1) (clos-apply (vseat-row s) (fresh lvl)) (clos-apply (vseat-row s2) (fresh lvl))) (conv lvl d d2))` | site 2 strict | S2 |
 | MS3 | kernel | `(case (conv lvl d d2)` | `(case (and (conv lvl d d2) (conv (+ lvl 1) (clos-apply c (fresh lvl)) (clos-apply c2 (fresh lvl))))` | site 3 strict | S3 |
 | MS4 | kernel | `(case (str-eq dn dn2) (false false) (true (case (str-eq cn cn2)` | `(case (and (str-eq dn dn2) (case (str-eq cn cn2) (false false) (true (conv-spine lvl a a2)))) (false false) (true (case (str-eq cn cn2)` | site 4 strict | S4 |
@@ -557,7 +578,7 @@ row's cause before it is pinned.
 | MS7 | kernel | `(case (head-eq h h2)` | `(case (and (head-eq h h2) (conv-spine lvl sp sp2))` | site 7 strict | S7 |
 | MS9 | kernel | `(case (str-eq l l2)` | `(case (and (str-eq l l2) (conv-spine lvl as as2))` | site 9 strict | S9 |
 | MS10 | kernel | `(case (conv lvl x y)` | `(case (and (conv lvl x y) (conv-spine lvl r r2))` | site 10 strict | S10 |
-| MS11 | kernel | whole line `                          (case (qeq q q2)` | `                          (case (and (qeq q q2) (row-vle (+ lvl 1) (clos-apply (vseat-row s) (fresh lvl)) (clos-apply (vseat-row s2) (fresh lvl))))` | site 11 strict | S11 |
+| MS11 | kernel | whole line `                          (case (qeq q q2)` | `                          (case (and (qeq q q2) (row-vle (+ lvl 1) (clos-apply (vseat-row s) (fresh lvl)) (clos-apply (vseat-row s2) (fresh lvl))))` | site 11 strict | S11, S23 |
 | MS12 | kernel | `(true (case (row-vle (+ lvl 1) (clos-apply (vseat-row s) (fresh lvl)) (clos-apply (vseat-row s2) (fresh lvl)))` | `(true (case (and (row-vle (+ lvl 1) (clos-apply (vseat-row s) (fresh lvl)) (clos-apply (vseat-row s2) (fresh lvl))) (subtype lvl d2 d))` | site 12 strict | S12 |
 | MS13 | kernel | `(case (subtype lvl d2 d)` | `(case (and (subtype lvl d2 d) (subtype (+ lvl 1) (clos-apply c (fresh lvl)) (clos-apply c2 (fresh lvl))))` | site 13 strict | S13 |
 | MS14 | kernel | `(case (case (str-eq (erased-kind-name ty) "Region") (true (ents-hold-st lvl env es (nth env i))) (false true))` | `(case (and (case (str-eq (erased-kind-name ty) "Region") (true (ents-hold-st lvl env es (nth env i))) (false true)) (regions-held lvl env es rest (+ i 1)))` | site 14 strict | S14 |
@@ -574,6 +595,7 @@ row's cause before it is pinned.
 | MS22 | kernel | `(case (qeq m m2) ; multiplicity part of =` | `(case (and (qeq m m2) (row-veq (+ lvl 1) (clos-apply (vseat-row s) (fresh lvl)) (clos-apply (vseat-row s2) (fresh lvl))))` | site 22 strict | S22 |
 | MS23 | kernel | `(case (qeq m m2) ; multiplicity part of <:` | `(case (and (qeq m m2) (row-vle (+ lvl 1) (clos-apply (vseat-row s) (fresh lvl)) (clos-apply (vseat-row s2) (fresh lvl))))` | site 23 strict | S23 |
 | MS24 | kernel | `(case (conv lvl s s2)` | `(case (and (conv lvl s s2) (conv-arms lvl e ar e2 ar2))` | `E278`'s scrutinee step strict | S24 |
+| MK8 | effect-row | `(data EKind () (ek-region))` | `(data EKind () (ek-region) (ek-probe))` | a second `EKind` constructor | K8, which reads 2; no witness is built, since the witness then refuses `load: non-exhaustive case` (A2) |
 
 MA and ME are listed for their re-pinned needles; they run in Phase 58, whose rows kill them, and
 red no row here (w3). MS7's needle after `E278` is `(case (head-eq lvl h h2)`, its replacement
@@ -585,8 +607,8 @@ red no row here (w3). MS7's needle after `E278` is `(case (head-eq lvl h h2)`, i
   the 1 s deadline ends it (w3, killed at the watcher's 600 MB). MS13 is its twin in `subtype`. MK
   keeps C live: a control that never passes a site would let a mutant answering `false` there go
   unseen.
-- **Done when:** Phase 86 prints one green line with 24 rows `ok`, M0's red set empty and each of
-  the 24 mutants at its pinned set, Phases 58, 64 and 75 hold their recorded sets, the check census
+- **Done when:** Phase 86 prints one green line with 25 rows `ok` (24 witness rows and K8), M0's
+  red set empty and each of the 25 mutants at its pinned set, Phases 58, 64 and 75 hold their recorded sets, the check census
   moves nothing, and the suite otherwise equals the baseline.
 
 ## 5. Residue and links
@@ -597,7 +619,8 @@ red no row here (w3). MS7's needle after `E278` is `(case (head-eq lvl h h2)`, i
   - Site 8's row and mutant. `EKind` has one constructor, so `ekind-eq` cannot fail and no witness
     reaches the step after it. The element that adds a second `EKind` constructor owes the row
     `S8` and the mutant `MS8`, `(case (ekind-eq k k2)` widened; no roster row holds that addition
-    today.
+    today. Row K8 reddens Phase 86 the moment the constructor lands and names both, so the debt
+    reports itself; that element retires K8 when it adds them.
   - A comparison step written with `and` after this lands is caught by review alone; the gate
     witnesses the 23 sites it names (`checker-core-CK44.md:184-186`).
   - The cost saved on a search path, which no instrument measures (`checker-core-CK44.md:161-165`).
@@ -610,3 +633,71 @@ red no row here (w3). MS7's needle after `E278` is `(case (head-eq lvl h h2)`, i
   (`checker-core/CK42`), `E260` (`checker-core/CK20`), `E7` (`checker-core/CK14`), `E275`, `E276`,
   `E277`, `E279`, `E286`, `E291`, `E289`, `records/lenses/problems.md` PRB-158, [[records/findings]]
   FD-14, [[working-discipline]].
+
+## Audit, SPEC level, 2026-11-08
+
+**Verdict: PASS.** Read at `HEAD` `14b3885a`. `git diff --stat 4791486a HEAD -- lib prog bin tools/test`
+touches only `tools/test/contain.sh`, whose cap text this SPEC cites at `:24-26` and which still
+reads there, and `bin/chirality-bin` is sha256 `c529ea961d037a5e…`, so every kernel and
+`effect-row.chiral` line above holds at this `HEAD`. Probes on that binary over the SPEC
+session's `git archive` tree, one process at a time under its 600 MB watcher, in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/k8/` and
+`k8b/`. No compiler was built; no suite or census ran.
+
+**Probes, this audit.**
+
+| # | probe | result |
+|---|---|---|
+| A1 | §4's witness extracted from this file, over the SPEC session's rewritten `lib/` (`e287s/after/`): `bin/chirality check`, then compiled and rows C, S3, S9 and S21 run | `OK` (86 MB); compiled (81 MB); each row exit 0 |
+| A2 | the same `lib/` with MK8's edit, `bin/chirality check` on the witness | `load: non-exhaustive case`, exit 1 (10 MB): `ekind-eq` has no arm for `ek-probe` |
+| A3 | K8's walk, written as a chirality program reading the file on stdin and exiting with the count, compiled with the base binary | `HEAD`'s `effect-row.chiral` 1; MK8's copy 2; a three-line declaration whose comment holds unbalanced parentheses 2; a file with no `(data EKind ` the absent sentinel |
+| A4 | §3 step 1's patch against `diff -U0` of `HEAD`'s two files and `e287s/after/`, leading blanks stripped | 14 hunks, 29 lines to 35, matching line for line |
+| A5 | parenthesis balance of each Pi arm body: `HEAD`'s, the patch's, and step 1's `E260` form | -1 in each, the one close of the `v-pi` clause |
+
+**Fixes in place.**
+
+- **Site 8 reports its own debt.** §2's row, §4's rows, mutants and *Form*, §5 and step 1's
+  gate bullet now carry row K8 and mutant MK8. K8 reads `EKind`'s constructor count off the
+  source and reddens at any count but 1 with a text naming `S8` and `MS8`. The count was chosen
+  over a typed exhaustive tripwire in the witness: A2 shows a second constructor already breaks
+  the witness's load through `ekind-eq`, but the adding element must extend `ekind-eq` to build,
+  and a tripwire in the witness would then fail with the checker's `non-exhaustive case`, a text
+  that names neither site 8 nor what is owed. MK8 builds no witness for the same reason, so its
+  red set is K8 alone.
+- **MS1's and MS11's red sets.** S22 and S23 agree on quantity and seat a row of `omega`, so MS1
+  and MS11, which force the seat row beside the quantity step, diverge there too: S1, S22 and
+  S11, S23. The table read S1 and S11, measured before those rows existed.
+- **The five-field `pi`.** Stated as text: `(qw)` in the fifth field, from `E260` SPEC `:262` and
+  `:224` and `kernel.chiral:1205-1206`.
+- **Step 0's stop on the Pi arms.** It stopped on any nesting of `(qeq m m2)` other than one
+  level under `(qeq q q2)`. `E260` SPEC `:268-270` fixes no form, and step 1 replaces the body
+  whole, so the stop now fires only on a body holding a step beyond the five or lacking one.
+- **Step 0's order.** `W` is created after the precondition, status and phase checks, so a stop
+  on an unbuilt `E260` or `E278` leaves nothing to remove. At `14b3885a` both ledger rows read
+  `design` (`ledger.md:513`, `:531`) and both greps print nothing, so step 0 stops there today.
+- **Prior art.** MO35 holds the conversion order; the derived-form half rides the same owed run.
+
+**Point 2, the unlanded texts, checked against their SPECs.**
+
+- `E260`: `v-pi`'s fifth field `(m Qty)` (`:224`); an unmarked arrow's mark 2 (`:262`), `(qw)`
+  under `i->qty`; rule 4 adds `(qeq m m2)` in both Pi arms, form unfixed (`:268-270`); M4 and M5
+  remove it from `subtype` and `conv-struct`, red R6 and R5 (`:480-481`). The re-pin to
+  `(case true` is that removal on the `case` form, as `E278`'s MC2 and MC3 write it.
+- `E278`: `n-kcase`'s four fields (`:293`), matching S24's and c24's constructions; `head-eq`
+  takes the level (`:339`); its scrutinee step `(case (conv lvl s s2)` and its arms step
+  `(conv-arms lvl e ar e2 ar2)` (`:348-350`), matching MS24's needle and replacement; site 7's
+  line (`:379`); MC3 (`:630`). `KArm` is `(karm (cn Str) (nvars I64) (body Term))`
+  (`lib/surface/syntax.chiral:40`), matching `arms-of`. c24 traced: the scrutinees convert, the
+  one arm's body `I64` converts at `lvl + 0`, both defaults `none`, so `true`.
+
+**Checked and holding.** Every kernel line of §2 and §3 at `HEAD`; `effect-row.chiral:20-22`,
+`:60`, `:73`; `effect-row.sh:59-79`, `:137-138`, `:143`, `:148`; `refine.chiral:13-18`;
+`prelude.chiral:169-173`; `contain.sh:24-26`; `run-tests.sh:417` at `HEAD`; `checker-core-arc.md:662`,
+`:667`; `problems.md:2201`; `findings.md:142-150` with `COMPCERTERR:56`; design `:80-83`,
+`:125-127`, `:161-165`, `:184-186`, `:211-215`, `:221`, `:223`, `:224`, `:261-263`, `:274`,
+`:336-341`, `:376-379`; `E291` SPEC `:62-68`, `:141-144`, `:181`; `E275` SPEC `:105-114`,
+`:271-289`; `E277` SPEC `:693`; `refine-bits.sh:5-22`; `gate-closure-dispatch.chiral:257`;
+`e170_conv_eta.prog:45`; `e170_refine_top.prog:8`, `:49`, `:52`; `ledger.md:540`. Phase 86 is
+claimed nowhere else under `docs/elements/specs/` or in `run-tests.sh`.
+
+**FLAGs:** none. **Next step:** the build, once `E260` and `E278` read `built`.
