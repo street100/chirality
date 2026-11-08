@@ -1173,3 +1173,7 @@ Supersedes the paused block of 2026-11-07. Probe sources through 2026-11-08 are 
 **Added after the CK52 audit (PASS, minted).** PRB-174's dead arms (`:1303` and its twin `:1246`) and the stale comments are this element's. For its SPEC (MO104): Phase 24's M5 label `con-check-reverts-to-a-stub` (`tools/test/arity.sh:424`) names a function the stub has left; rename it or say why not. Queue: **MO104** `design-to-spec` on `CK52`'s element, building before `E290`.
 
 **Added after E7 step 2.** `E7` is `built` (`df2fb833`); PRB-16, PRB-134, PRB-159, PRB-160 FIXED; PRB-175 (`CHIRALITY_COMPILE` does not reach the judge's children through `gj-run-argv`) opened. Owed by `E7`'s SPEC: the status-ledger row moved to §Built — ENFORCED, MO70 (`CK16` RESCOPE), the two bank doc-audits (`effect-and-alarm`, `profile`), MO83 (`E260`, `E269`, `E271`) and `E278`'s re-take of the moved fixtures. Heavy job now: `E275`'s build.
+
+**Added after E275 step 1.** `E275` step 1 landed (`45e285fd`, binary `c529ea96`). `CK52` minted as `E291`. Live: `E275` step 2 docs, `E276`'s build (the heavy job), MO104 (`E291`'s SPEC).
+
+**Added after E275 step 2.** GAP-23's measured line (2026-09-09, "nothing propagates through it") predates `E275`; ledger-lint check AI flags it. Queue: **MO105** `revisit` GAP-23 against `E275`: re-measure, then move `checked:`.
