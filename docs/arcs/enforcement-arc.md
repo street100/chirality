@@ -1653,4 +1653,4 @@ detectors that exist.
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `enforcement/N72` | the per-target timing model: each counted unit of `N30`'s cost grade (`E38`) mapped to time on one processor, kept in the target's `.profile` and calibrated by measuring known programs, ruled by the author 2026-10-03, option (a), inside CI17 (`.planning/DISPATCH-QUEUE.md:621`). Seconds never enter a type. Owed by `docs/arcs/parts/enforcement-N30.md` | effect | tool | new | 1 | designed | `unminted` |
+| `enforcement/N72` | the per-target timing model: each counted unit of `N30`'s cost grade (`E38`) mapped to time on one processor, kept in the target's `.profile` and calibrated by measuring known programs, ruled by the author 2026-10-03, option (a), inside CI17 (`.planning/DISPATCH-QUEUE.md:621`). Seconds never enter a type. Owed by `docs/arcs/parts/enforcement-N30.md` | effect | tool | new | 1 | specced | `E285` |

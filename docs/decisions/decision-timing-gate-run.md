@@ -19,7 +19,7 @@ ran in the same run and revived no option; the author keeps a veto.
 `enforcement/N72` maps `E38`'s counted units, steps and heap words, to seconds
 on one machine. The ruling it carries out has "a gate holds the projection for a
 benchmark set at or above the measured worst case, or the model is wrong"
-(`.planning/DISPATCH-QUEUE.md:621`). N72's §2 ran four loop kernels in 21
+(`records/author-calls.md:770`). N72's §2 ran four loop kernels in 21
 interleaved rounds per session, two sessions, and measured each kernel's slowest
 run at 1.9x to 4.5x its fastest, pinning to one vCPU leaving the spread as wide
 (`docs/arcs/parts/enforcement-N72.md:108-113`). The question: which of a
@@ -39,7 +39,7 @@ check 2 places it.
 ## 1. The ground
 
 - **The ruling, read in full and in scope.** CI17's ⚑, option (a), ruled by the
-  author 2026-10-03 (`.planning/DISPATCH-QUEUE.md:621`): a timing model per
+  author 2026-10-03 (`records/author-calls.md:770`): a timing model per
   target, "calibrated by measuring known programs on the real machine and stated
   with its measured error; a gate holds the projection for a benchmark set at or
   above the measured worst case, or the model is wrong; seconds are always shown
@@ -98,7 +98,7 @@ check 2 places it.
 
 | option | removed by |
 |---|---|
-| (b) | **The ruling** (`.planning/DISPATCH-QUEUE.md:621`), a standing author ruling, which `.planning/protocol/reconcile.md:62-65` makes a constraint. Read through the source the ruling cites, the fastest observed run overestimates the best case (PCWCET:125-127). It is the far end from the worst case the ruling names, and holding the projection above it reads "measured worst case" as its contrary. **P2's predicate** (`PRINCIPLES.md:67-68`), an over-approximate bound: a projection at the fastest run sits below 20 of 21 measured runs, so the seconds shown over the exact count under-state what the machine measured. **P6's predicate** (`:255`): the gate's claim rests on one run, the fastest, and checks nothing against the other twenty. **The consumers the ruling names**: a per-step budget is read near-worst (FD-93 §5, PBINP:3980), and a projection at the minimum passes steps measured 1.9x to 4.5x over it (`enforcement-N72.md:108-113`) |
+| (b) | **The ruling** (`records/author-calls.md:770`), a standing author ruling, which `.planning/protocol/reconcile.md:62-65` makes a constraint. Read through the source the ruling cites, the fastest observed run overestimates the best case (PCWCET:125-127). It is the far end from the worst case the ruling names, and holding the projection above it reads "measured worst case" as its contrary. **P2's predicate** (`PRINCIPLES.md:67-68`), an over-approximate bound: a projection at the fastest run sits below 20 of 21 measured runs, so the seconds shown over the exact count under-state what the machine measured. **P6's predicate** (`:255`): the gate's claim rests on one run, the fastest, and checks nothing against the other twenty. **The consumers the ruling names**: a per-step budget is read near-worst (FD-93 §5, PBINP:3980), and a projection at the minimum passes steps measured 1.9x to 4.5x over it (`enforcement-N72.md:108-113`) |
 | (b') | Each session's minimum is that session's fastest run, so (b')'s projection sits below every other run of every session. It falls to the ruling, P2, P6 and the consumers on (b)'s grounds |
 | (c) | **The ruling.** A 90th percentile is exceeded by a tenth of the runs, and the ruling's gate refuses a model a measured run exceeds. **P2.** The gate would pass a projection its own readings exceed. INP's 75th percentile (PBINP:4000) is the statistic of a budget over a population of page loads. It places a budget, and a budget at any percentile sits at or under an upper projection, so (a) serves it. A budget's statistic belongs to `records/author-calls.md:55` and lies outside this fork |
 
