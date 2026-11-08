@@ -1,0 +1,7 @@
+id: LLVMTARGETTD
+url: https://raw.githubusercontent.com/llvm/llvm-project/main/llvm/include/llvm/Target/Target.td
+origin: raw
+pinned: 2026-11-08
+sha256: 91604282f13388e7455e54673244c4e85bb4749b05814e7e0ec0a68ccd3fe388
+lines: 2068
+bytes: 86497

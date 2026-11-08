@@ -1,0 +1,7 @@
+id: TBLGCGTARGET
+url: https://raw.githubusercontent.com/llvm/llvm-project/main/llvm/utils/TableGen/Common/CodeGenTarget.cpp
+origin: raw
+pinned: 2026-11-08
+sha256: 0e9bd81a185a6560f0b72e7c7405842d27fccdbee27374a4d64b826e2c91c43c
+lines: 456
+bytes: 16214

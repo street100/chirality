@@ -106,11 +106,13 @@ checks that pair by running both over the compiler's own values. FD-24 item 7
 (`:316`) finds no surveyed system checking a mirror by a separate run; LLVM
 checks the mapping by construction. Queries run: `grep -nE 'TableGen|X-macro|\.def file|opcode|Instruction\.def'`
 over `records/findings.md`, which found FD-24 and the pins `LLVMINSTDEF`,
-`LLVMCOREC` and `GCCTREEDEF` under `.planning/sources/`. **Owed research,
-narrowed:** the sites that expand `tree.def` in GCC; LLVM's TableGen, which generates instruction enums, encoders and
-intrinsic names from `.td` records, is unpinned; it bears on whether a generated
-table is the later form for this tree (design question 10), and the gate does not
-wait on it.
+`LLVMCOREC` and `GCCTREEDEF` under `.planning/sources/`. **Pinned since at FD-171**
+(`records/findings.md:5484`): LLVM's TableGen expands the enum and the name table
+from one `.td` list and fails the build on a missing `Inst` field or a decoder
+conflict, while a missing encoding is a run-time fatal error; GCC's `tree.def` and
+`rtl.def` rows expand into every table with one shared name table. Neither checks a
+constructor that is defined and never encoded, which is this gate's row R4; the
+generated-table question (design question 10) stays the later form for this tree.
 
 ## 3. Change plan (ordered, commit-sized)
 

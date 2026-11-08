@@ -1,0 +1,7 @@
+id: GCCRTLCC
+url: https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/rtl.cc
+origin: raw
+pinned: 2026-11-08
+sha256: e125e92ef77e7b31a61badfe6b4b4c7ea3eb05554bd9a09cc4478be3cffd9d70
+lines: 857
+bytes: 23256

@@ -1,0 +1,7 @@
+id: GCCGENCHECK
+url: https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/gencheck.cc
+origin: raw
+pinned: 2026-11-08
+sha256: 7a9cbf773758df98ba72a9a11b31252864be80531a60f224f9f2fa3bbfa972d8
+lines: 79
+bytes: 1941

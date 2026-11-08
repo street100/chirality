@@ -1,0 +1,7 @@
+id: TBLGASMWRITER
+url: https://raw.githubusercontent.com/llvm/llvm-project/main/llvm/utils/TableGen/AsmWriterEmitter.cpp
+origin: raw
+pinned: 2026-11-08
+sha256: 04103970469107ddf387d12a474f0316518f8ff382171cb63ad28e76eb2772d1
+lines: 1474
+bytes: 55502

@@ -299,7 +299,7 @@ one.
 | 7 | The clobber table, a fourth place on `op-name`'s strings with the default `clb-rcx` (`mach.chiral:1463-1484`) | out of this row; a roster row is owed | requirement 5 names three sets (`emitted-speed-arc.md:281-287`). The fitting form is construction, an exhaustive `Op` function in place of the string keys, which moves emitted code and the `Str`-keyed clobber interface (`emit-core.chiral:160-165`). This run edits no arc file, so the orchestrating session opens the row |
 | 8 | `prelude.chiral`'s `:41` comment calls `op-name` the inverse of `op-parse` | RESOLVED: R2 is that claim checked | §2 |
 | 9 | Dependence on `X4`, `X6`, `X8` | RESOLVED: none on `X4` or `X6`; none on `X8` | `X4` serves requirement 2, a pass graded alone (`emitted-speed-arc.md:261`), and `X6` requirement 4, the residual (`:274`). `X8` is BLOCKED on F1 (`docs/arcs/parts/emitted-speed-X8.md:443-449`) and adds no nullary constructor under either answer; an `I64` rotate lowered onto `op-bits` falls under question 6. The arc lets this row run at any point (`:474`) |
-| 10 | Prior art | owed research | how LLVM's TableGen and GCC's `.def` files hold an opcode enumeration, its encoder and its names in agreement; no `FD` row pins either (§4) |
+| 10 | Prior art | RESOLVED: pinned at FD-171 (`records/findings.md:5484`, 2026-11-08) | LLVM's `.td` records are the one source, the enum and the name table expand from the same list, a missing encoding fails at the encoder at run time and a rejected decode is skipped with a counter; GCC's `tree.def` and `rtl.def` rows expand into every table, one name table for reader and printer, no byte encoder, an unknown standard name silently ignored. Neither checks a defined-but-never-encoded constructor at build; E284's round trip is the check both lack |
 | 11 | A bank for the operation set | owed to the session | §2; the arc's own measurement (`emitted-speed-arc.md:111-114`) |
 | 12 | The arc text this design finds spent | owed to the session | the row's title premise (§3 item 3); requirement 5's "fails today on `op-mulhi`" (`emitted-speed-arc.md:286-287`) and its extern-block cite `:59-72`, now `:59-74`; `:474`'s "fails against the tree as it is"; and the goal's "finds exactly one difference today" (`docs/goals/emitted-speed.md:139-140`) |
 
@@ -402,7 +402,7 @@ set.
 
 **Not verified here.** The 15 ms run time; the phase's total cost at seven
 probe builds; `op-cmp?`'s column in the SPEC's probe beyond this scratch copy;
-prior art in TableGen and GCC's `.def` files, still owed research.
+prior art in TableGen and GCC's `.def` files, pinned at FD-171 (2026-11-08).
 
 **Next step.** The session runs `python3 tools/pack/pack.py emitted-speed/X9 --mint`,
 then opens the clobber-table row (question 7) and the `E247` revisit.

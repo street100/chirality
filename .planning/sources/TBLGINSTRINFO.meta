@@ -1,0 +1,7 @@
+id: TBLGINSTRINFO
+url: https://raw.githubusercontent.com/llvm/llvm-project/main/llvm/utils/TableGen/InstrInfoEmitter.cpp
+origin: raw
+pinned: 2026-11-08
+sha256: 857de3cbb94f7c7ce23c1c8db0a6030b8af12895a37511a8c1a46ac6ae8418b7
+lines: 1485
+bytes: 55593

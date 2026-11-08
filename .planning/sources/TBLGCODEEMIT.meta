@@ -1,0 +1,7 @@
+id: TBLGCODEEMIT
+url: https://raw.githubusercontent.com/llvm/llvm-project/main/llvm/utils/TableGen/CodeEmitterGen.cpp
+origin: raw
+pinned: 2026-11-08
+sha256: 3b6cb2b510828cc099dd82e9096081eb6b882990885e3dab8e38f904a17d7525
+lines: 645
+bytes: 22581

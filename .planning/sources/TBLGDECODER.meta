@@ -1,0 +1,7 @@
+id: TBLGDECODER
+url: https://raw.githubusercontent.com/llvm/llvm-project/main/llvm/utils/TableGen/DecoderEmitter.cpp
+origin: raw
+pinned: 2026-11-08
+sha256: 2afe035b82c033cd0a7f48cbd9d98bf555c575fd2d2b63d98d149b1eadbd3c09
+lines: 1625
+bytes: 58941

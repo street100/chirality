@@ -1,0 +1,7 @@
+id: LLVMMCCODEEMIT
+url: https://raw.githubusercontent.com/llvm/llvm-project/main/llvm/lib/MC/MCCodeEmitter.cpp
+origin: raw
+pinned: 2026-11-08
+sha256: 449de4d50a750a6e0bfe5a7a0f5a356fff30783f99202ea4dff5ba5dd0fb774a
+lines: 34
+bytes: 1144

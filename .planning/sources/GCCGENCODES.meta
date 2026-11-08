@@ -1,0 +1,7 @@
+id: GCCGENCODES
+url: https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/gencodes.cc
+origin: raw
+pinned: 2026-11-08
+sha256: 96f0897c497ba3bb1b1fb32c3db238ed2345ebb0cd007fcf63cc90f15b9ad27f
+lines: 95
+bytes: 2465
