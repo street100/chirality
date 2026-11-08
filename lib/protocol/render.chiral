@@ -37,6 +37,13 @@
 (data Face ()
   (face (name Str) (fg I64) (bg I64) (attrs I64)))
 
+; What the tree walk carries down as `amb`: the ambient face a leaf's close
+; restores, and the face table an r-face's name is looked up in. The table is
+; the drawing mode's own (Mode's `faces`); a name it lacks falls back to
+; default-faces. One value keeps every walker's binder and arity as it was.
+(data RCtx ()
+  (rctx (face Face) (faces (List (Pair Str Face)))))
+
 ; A mode binds a port-kind to its view: the renderer that actually renders the
 ; buffer content, plus the face set that renderer emits.
 (data Mode ()
@@ -74,7 +81,13 @@
 
 (declare face-join (-> Face Face Face))
 
-(declare rnd-restore (=> Face Unit))
+(declare rnd-restore (=> RCtx Unit))
+
+(declare rc-face (-> RCtx Face))
+
+(declare rc-faces (-> RCtx (List (Pair Str Face))))
+
+(declare rnd-face-of (-> (List (Pair Str Face)) Str Face))
 
 (declare bool-eq (-> Bool Bool Bool))
 
@@ -110,29 +123,31 @@
 
 (declare rnd-cols-sum (-> (List Rendering) I64 I64))
 
-(declare render-row (=> (List Rendering) (Pair I64 I64) I64 I64 I64 I64 Face Unit))
+(declare render-row (=> (List Rendering) (Pair I64 I64) I64 I64 I64 I64 RCtx Unit))
 
 (declare render-to-ansi
   (=> Rendering (Pair I64 I64) (Maybe Rendering)
-      I64 I64 I64 I64 Face Unit))
+      I64 I64 I64 I64 RCtx Unit))
 
-(declare render-table (=> (List Str) (List (List Rendering)) (Pair I64 I64) I64 I64 Face Unit))
+(declare render-table (=> (List Str) (List (List Rendering)) (Pair I64 I64) I64 I64 RCtx Unit))
 
-(declare rnd-emit-headers (=> (List Str) I64 I64 Face Unit))
+(declare rnd-emit-headers (=> (List Str) I64 I64 RCtx Unit))
 
-(declare rnd-emit-rows (=> (List (List Rendering)) (Pair I64 I64) I64 I64 Face Unit))
+(declare rnd-emit-rows (=> (List (List Rendering)) (Pair I64 I64) I64 I64 RCtx Unit))
 
-(declare rnd-emit-one-row (=> (List Rendering) (Pair I64 I64) I64 I64 Face Unit))
+(declare rnd-emit-one-row (=> (List Rendering) (Pair I64 I64) I64 I64 RCtx Unit))
 
-(declare render-section (=> Str Bool Rendering (Pair I64 I64) I64 I64 I64 I64 Face Unit))
+(declare render-section (=> Str Bool Rendering (Pair I64 I64) I64 I64 I64 I64 RCtx Unit))
 
 (declare rnd-is-selected (-> Rendering Rendering Bool))
 
-(declare render-tree (=> (List Rendering) Rendering (Pair I64 I64) I64 I64 I64 I64 Face Unit))
+(declare render-tree (=> (List Rendering) Rendering (Pair I64 I64) I64 I64 I64 I64 RCtx Unit))
 
-(declare render-lines (=> (List Rendering) (Pair I64 I64) I64 I64 I64 I64 Face Unit))
+(declare render-lines (=> (List Rendering) (Pair I64 I64) I64 I64 I64 I64 RCtx Unit))
 
 (declare render-to-ansi-full (=> Rendering (Pair I64 I64) Unit))
+
+(declare render-to-ansi-full-faces (=> Rendering (Pair I64 I64) (List (Pair Str Face)) Unit))
 
 (declare render-to-ansi-delta (=> Rendering Rendering (Pair I64 I64) Unit))
 
@@ -194,15 +209,13 @@
 ; The 256-colour table: an fg or bg of 8 or more is an xterm-256 index, emitted
 ; as 38;5;n / 48;5;n. env-open does not lower, so TERM cannot be read and the
 ; renderer assumes a 256-colour terminal; faces-8 is the table to fall back to.
-; A face named here shadows its faces-8 entry in default-faces. The chirality
-; mode's four token classes are named chiral-* so that comment, keyword, string
-; and error keep their faces-8 values for every other caller: Phases 16 and 17
-; pin those bytes, and the manas and Str modes draw with them.
+; A mode that draws in 256 colours puts these in its own face set; default-faces
+; stays faces-8, the bytes Phases 16 and 17 pin.
 (def faces-256 (List (Pair Str Face))
-  (cons (pair "chiral-comment" (face "chiral-comment" 245 -1 4))
-  (cons (pair "chiral-keyword" (face "chiral-keyword" 170 -1 1))
-  (cons (pair "chiral-string"  (face "chiral-string"  114 -1 0))
-  (cons (pair "chiral-error"   (face "chiral-error"   203 -1 2))
+  (cons (pair "comment" (face "comment" 245 -1 4))
+  (cons (pair "keyword" (face "keyword" 170 -1 1))
+  (cons (pair "string"  (face "string"114 -1 0))
+  (cons (pair "error"   (face "error" 203 -1 2))
   (cons (pair "number"      (face "number"      179 -1 0))
   (cons (pair "arrow"       (face "arrow"        81 -1 1))
   (cons (pair "quantity"    (face "quantity"    209 -1 1))
@@ -224,8 +237,22 @@
       (nil ys)
       ((cons h t) (cons h (face-table-append t ys))))))
 
-(def default-faces (List (Pair Str Face))
-  (face-table-append faces-256 faces-8))
+(def default-faces (List (Pair Str Face)) faces-8)
+
+; faces-256 shadowing faces-8: the face set of a mode drawn in 256 colours.
+(def faces-256-over-8 (List (Pair Str Face)) (face-table-append faces-256 faces-8))
+
+; A face by name from a mode's table, else from default-faces.
+(def rnd-face-of
+  (lam (reg name)
+    (case reg
+      (nil (lookup-face default-faces name))
+      ((cons h rest)
+        (case h
+          ((pair k v)
+            (case (str-eq k name)
+              (true v)
+              (false (rnd-face-of rest name)))))))))
 
 (def lookup-face
   (lam (reg name)
@@ -474,7 +501,13 @@
 ; cell — which is why Phase 16 grades a cell map and not a byte diff.
 (def rnd-restore
   (lam (amb)
-    (put (str-cat ansi-reset (face-sgr amb)))))
+    (put (str-cat ansi-reset (face-sgr (rc-face amb))))))
+
+(def rc-face (lam (c) (case c ((rctx f fs) f))))
+(def rc-faces (lam (c) (case c ((rctx f fs) fs))))
+
+; The depth-0 context: the plain face over default-faces.
+(def rnd-plain RCtx (rctx rnd-face-plain default-faces))
 
 (def ansi-goto
   (lam (row col)
@@ -849,9 +882,9 @@
         (case (rd-in-view dims row)
           (false unit)
           (true
-            (let ((f (lookup-face default-faces face-name)))
+            (let ((f (rnd-face-of (rc-faces amb) face-name)))
               (let ((_ (put (face-sgr f))))
-                (let ((_ (render-to-ansi body dims none row col drow dcol (face-join amb f))))
+                (let ((_ (render-to-ansi body dims none row col drow dcol (rctx (face-join (rc-face amb) f) (rc-faces amb)))))
                   (rnd-restore amb))))))))))
 
 ; ─── render-to-ansi-full — clear screen, render from (1,1) ───
@@ -860,7 +893,14 @@
   (lam (tree dims)
     (let ((_ (put ansi-clear)))
       (let ((_ (put ansi-home)))
-        (render-to-ansi tree dims none 1 1 1 1 rnd-face-plain)))))
+        (render-to-ansi tree dims none 1 1 1 1 rnd-plain)))))
+
+; The same, drawn with a mode's face table.
+(def render-to-ansi-full-faces
+  (lam (tree dims faces)
+    (let ((_ (put ansi-clear)))
+      (let ((_ (put ansi-home)))
+        (render-to-ansi tree dims none 1 1 1 1 (rctx rnd-face-plain faces))))))
 
 ; ─── render-to-ansi-delta — Phase 1: full-reset re-render ───
 

@@ -220,7 +220,7 @@
 (def cm-tok-face (-> Bytes I64 I64 I64 I64 Str)
   (lam (bs n i j e)
     (let (t (bytes->str (bslice bs i j)))
-      (case (cm-keyword? t) (true "chiral-keyword")
+      (case (cm-keyword? t) (true "keyword")
         (false (case (or (str-eq t "->") (str-eq t "=>")) (true "arrow")
           (false (case (cm-quantity? bs n i j e) (true "quantity")
             (false (case (cm-number? bs i j) (true "number")
@@ -307,21 +307,21 @@
             (case (cm-str-end bs i e)
               ((cm-strend j closed)
                 (cm-lex-line ctx bs n j e (case closed (true 0) (false 1)) depth
-                  (cm-put ctx "chiral-string" i j acc)))))
+                  (cm-put ctx "string" i j acc)))))
           (false
             (case (=i st 2)
-              (true (cm-lex-line ctx bs n e e 2 depth (cm-put ctx "chiral-comment" i e acc)))
+              (true (cm-lex-line ctx bs n e e 2 depth (cm-put ctx "comment" i e acc)))
               (false
                 (let (c (bget bs i))
                   (case (=i c 59)
-                    (true (cm-lex-line ctx bs n e e 2 depth (cm-put ctx "chiral-comment" i e acc)))
+                    (true (cm-lex-line ctx bs n e e 2 depth (cm-put ctx "comment" i e acc)))
                     (false
                       (case (=i c 34)
                         (true
                           (case (cm-str-end bs (+ i 1) e)
                             ((cm-strend j closed)
                               (cm-lex-line ctx bs n j e (case closed (true 0) (false 1)) depth
-                                (cm-put ctx "chiral-string" i j acc)))))
+                                (cm-put ctx "string" i j acc)))))
                         (false
                           (case (=i c 40)
                             (true (cm-lex-line ctx bs n (+ i 1) e 0 (+ depth 1)
@@ -331,7 +331,7 @@
                                 (true
                                   (let (d2 (- depth 1))
                                     (cm-lex-line ctx bs n (+ i 1) e 0 d2
-                                      (cm-put ctx (case (<i d2 0) (true "chiral-error") (false (cm-paren-face d2)))
+                                      (cm-put ctx (case (<i d2 0) (true "error") (false (cm-paren-face d2)))
                                                i (+ i 1) acc))))
                                 (false
                                   (case (cm-space? c)
@@ -424,7 +424,7 @@
                                 (true (cm-fwd bs n (+ p 1) 0 1))
                                 (false (case opens (nil -1) ((cons h t) h)))))
                         (case (<i m 0)
-                          (true (cm-ctx p -1 "chiral-error" ovs))
+                          (true (cm-ctx p -1 "error" ovs))
                           (false (cm-ctx p m "paren-match" ovs)))))))))))))))
 
 ; ─── lines, the gutter, the current line ───────────────────────────────────
@@ -579,7 +579,7 @@
 
 ; The face set the renderer emits.
 (def chiral-mode-face-names (List Str)
-  (cons "chiral-comment" (cons "chiral-keyword" (cons "chiral-string" (cons "chiral-error" (cons "number"
+  (cons "comment" (cons "keyword" (cons "string" (cons "error" (cons "number"
   (cons "arrow" (cons "quantity" (cons "paren-0" (cons "paren-1" (cons "paren-2"
   (cons "paren-3" (cons "paren-4" (cons "paren-match" (cons "region"
   (cons "isearch" (cons "line-nr" (cons "line-nr-cur" (cons "cur-line"
@@ -589,7 +589,7 @@
   (lam (ns)
     (case ns
       (nil nil)
-      ((cons h t) (cons (pair h (lookup-face default-faces h)) (cm-faces-of t))))))
+      ((cons h t) (cons (pair h (lookup-face faces-256-over-8 h)) (cm-faces-of t))))))
 
 (def chiral-mode-faces (List (Pair Str Face))
   (cm-faces-of chiral-mode-face-names))

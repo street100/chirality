@@ -315,9 +315,9 @@
       ((kh-gap) (r-text "" false))
       ((kh-bind k o d)
         (r-row (cons (r-text "  " false)
-               (cons (r-face "chiral-keyword" (r-text (str-pad k kw " ") false))
+               (cons (r-face "keyword" (r-text (str-pad k kw " ") false))
                (cons (r-text (str-pad o ow " ") false)
-               (cons (r-face "chiral-comment" (r-text d false)) nil)))))))))
+               (cons (r-face "comment" (r-text d false)) nil)))))))))
 
 (def kh-render-rows (-> (List KeyRow) I64 I64 (List Rendering))
   (lam (xs kw ow)

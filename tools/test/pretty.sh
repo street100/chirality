@@ -470,13 +470,16 @@ else bad "G8(b) typing/diag does not import surface/pretty"; fi
 # `doc.sh`'s, `row.sh`'s, `face.sh`'s and `render-doc.sh`'s behind it. That
 # repair is a cascade and it terminates here: row.sh and face.sh carry doc.sh's
 # pair, render-doc.sh carries row.sh's and face.sh's, and this file is pinned by
-# nothing. A pin re-taken in the commit that moves the file is the loud path
-# these rows exist to force.
+# nothing. Three were re-taken on 2026-11-08, `row.sh`'s, `face.sh`'s and
+# `render-doc.sh`'s, for PRB-157's RCtx: the fixtures seed `rnd-plain`, and the
+# seds that name `rnd-restore`'s body and render-lines' declare follow them.
+# A pin re-taken in the commit that moves the file is the loud path these rows
+# exist to force.
 PINS="938897ecf553c73fb0ea80ed05afca43b96363861cdf53f8496caf78ac21509f  diag.sh
 4e20eb0a80d42a9a08745cbe2991cd2924315c361713194d31f1277cb371b405  doc.sh
-0918f1500bdb928aa6fde3ee56a55ee019ccdf20fbdd3cde87ed6f09406c5da1  row.sh
-c2c315368aec82d894b69ffd4f76ac1723dd3a95d96c80ac5a77717b9c806f29  face.sh
-09746f68526ea6424561a4cee30c59744e8b9bd7ce4ede6ac6df9b16bebef2e5  render-doc.sh
+737def1228f215c224b3a11d7af653abfb5a5a7b498e785036843b45888f7f92  row.sh
+284eb5a5909f53c20dda00b0bffb287c97a0014f1e8c389487d8d3a56d7a92dc  face.sh
+2c38ccdc9f29b9b6fa7dd353964880434323014026f906de2feee9e25c2fa5bf  render-doc.sh
 713fe84d51c149d491edf8289a5799206f44b0e925a28dc7f123ba3f7ab4171c  samples/e157_diag.prog
 2a319302e79f4bf012b72f7f870069742df340d93618f6314d67c0a08d27eea8  samples/e158_doc.prog
 a0cf04d8cb91a5bbc4f143c1315e406558f22d5c97ce76f83c8a5f53f02e75fd  samples/e174_row.prog"

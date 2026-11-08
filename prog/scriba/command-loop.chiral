@@ -101,6 +101,18 @@
           ((puf-value-none puf2)
             (render-ok (r-text "" false) puf2)))))))
 
+; The face set a puffer's mode draws with: the Mode's own faces, so a mode's
+; colours are its own (PRB-157); default-faces when no mode answers its type.
+; The views that are not puffers (chat, outline, catalog, run view) draw with
+; default-faces through render-to-ansi-full.
+(def puf-faces (-> (Puffer Str) (List (Pair Str Mode)) (List (Pair Str Face)))
+  (lam (puf modes)
+    (case puf
+      ((puffer id name type-name handle z dirty u mark kr)
+        (case (lookup-mode modes type-name)
+          (none default-faces)
+          ((some m) (case m ((mode r faces) faces))))))))
+
 ; No region, no overlays: every caller that holds no Visual or isearch state.
 (def render-puffer (-> (Puffer Str) (Pair I64 I64) I64 (List (Pair Str Mode)) RenderResult)
   (lam (puf dims scroll modes)
@@ -277,7 +289,7 @@
         (case (render-puffer puf dims (puffer-scroll puf dims) renderers)
           ((render-ok old-rendering puf')
             ; Full-screen ANSI emission, then enter inner loop
-            (let (_ (render-to-ansi-full old-rendering dims))
+            (let (_ (render-to-ansi-full-faces old-rendering dims (puf-faces puf' renderers)))
               ; S18: the external entry is unchanged; it CONSTRUCTS the initial
               ; Scriba here, which is what keeps scriba-main.chiral and
               ; scriba-test-b1.chiral out of this change entirely.
@@ -663,7 +675,7 @@
       (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
         (case (render-puffer puf2 (sc-dims s) scroll2 (sc-renderers s))
           ((render-ok new-rendering puf3)
-            (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+            (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
               (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) vm-normal pending-none) "")))))))))
 
 ; Re-read the terminal size so a resize is reflected on the next keypress.
@@ -726,7 +738,7 @@
       (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
         (case (render-puffer-v puf2 (sc-dims s) scroll2 (sc-renderers s) (mode-region? mode) true nil)
           ((render-ok new-rendering puf3)
-            (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+            (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
               (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) mode pending) "")))))))))
 
 ; Resolve a char-argument op against target `code`, re-render, back to Normal.
@@ -737,7 +749,7 @@
       (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
         (case (render-puffer puf2 (sc-dims s) scroll2 (sc-renderers s))
           ((render-ok new-rendering puf3)
-            (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+            (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
               (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) vm-normal pending-none) "")))))))))
 
 ; Apply a registered op n times (counts: 5w, 3dd). n<=0 is a no-op.
@@ -756,7 +768,7 @@
       (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
         (case (render-puffer puf2 (sc-dims s) scroll2 (sc-renderers s))
           ((render-ok new-rendering puf3)
-            (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+            (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
               (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) mode pending-none) "")))))))))
 
 ; Resolve+apply a text object, re-render, recurse in `mode` (Insert for c).
@@ -767,7 +779,7 @@
       (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
         (case (render-puffer puf2 (sc-dims s) scroll2 (sc-renderers s))
           ((render-ok new-rendering puf3)
-            (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+            (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
               (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) mode pending-none) "")))))))))
 
 ; Re-enter the loop in a new mode/pending (no op, no re-render).
@@ -794,7 +806,7 @@
   (lam (s p msg)
     (case (render-puffer p (sc-dims s) (puffer-scroll p (sc-dims s)) (sc-renderers s))
       ((render-ok r p2)
-        (let (_ (render-to-ansi-full r (sc-dims s)))
+        (let (_ (render-to-ansi-full-faces r (sc-dims s) (puf-faces p2 (sc-renderers s))))
           (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s p2 (puffer-scroll p2 (sc-dims s)) r) vm-normal pending-none) msg)))))))
 
 (def pf-refuse
@@ -1700,7 +1712,7 @@
         (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
           (case (render-puffer puf2 (sc-dims s) scroll2 (sc-renderers s))
             ((render-ok new-rendering puf3)
-              (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+              (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
                 (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) vm-insert pending-none) ""))))))))))
 
 ; Run an op, clear the mark, re-render, recurse in `mode` (pending none).
@@ -1712,7 +1724,7 @@
         (let (scroll2 (next-scroll puf3 (sc-dims s) (sc-scroll s)))
           (case (render-puffer puf3 (sc-dims s) scroll2 (sc-renderers s))
             ((render-ok new-rendering puf4)
-              (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+              (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf4 (sc-renderers s))))
                 (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf4 scroll2 new-rendering) mode pending-none) ""))))))))))
 
 ; Charwise Visual's region is inclusive, as it is drawn: the char under its later
@@ -1809,7 +1821,7 @@
             (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
               (case (render-puffer puf2 (sc-dims s) scroll2 (sc-renderers s))
                 ((render-ok new-rendering puf3)
-                  (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+                  (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
                     (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) vm-insert pending-none) "")))))))))
       (false
         (let (puf1 (try-dispatch s "beginning-of-line"))
@@ -1818,7 +1830,7 @@
               (let (scroll2 (next-scroll puf3 (sc-dims s) (sc-scroll s)))
                 (case (render-puffer puf3 (sc-dims s) scroll2 (sc-renderers s))
                   ((render-ok new-rendering puf4)
-                    (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+                    (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf4 (sc-renderers s))))
                       (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf4 scroll2 new-rendering) vm-insert pending-none) "")))))))))))))
 
 ; The status sentence for a puffer opened on a path that is not on disk. The
@@ -2622,7 +2634,7 @@
           (_
             (case (render-puffer (sc-puf s) dims (puffer-scroll (sc-puf s) dims) (sc-renderers s))
               ((render-ok new-rendering puf2)
-                (let (_ (render-to-ansi-full new-rendering dims))
+                (let (_ (render-to-ansi-full-faces new-rendering dims (puf-faces puf2 (sc-renderers s))))
                   (command-loop-inner (sc-with-msg (sc-repaint s puf2 (puffer-scroll puf2 dims) new-rendering) ""))))))))))))))
 ; resume-normal: re-enter the loop in Normal mode (pending cleared). Every
 ; handler reachable only from Normal mode (find-file/save/chat/isearch/qr/help)
@@ -2697,7 +2709,7 @@
         (let (puf' (puf-retarget (sc-puf s) path))
           (case (render-puffer puf' (sc-dims s) (puffer-scroll puf' (sc-dims s)) (sc-renderers s))
             ((render-ok new-rendering p')
-              (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+              (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces p' (sc-renderers s))))
                 (resume-normal (sc-with-msg (sc-repaint s p' (puffer-scroll p' (sc-dims s)) new-rendering) "file name set"))))))))))
 
 ; :f / :file with no path — PROMPT for the path to declare (no save). Cancel /
@@ -2747,7 +2759,7 @@
             (let (chat' (chat-send file (sc-puf s)))
               (case (render-puffer chat' (sc-dims s) (puffer-scroll chat' (sc-dims s)) (sc-renderers s))
                 ((render-ok new-rendering chat'')
-                  (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+                  (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces chat'' (sc-renderers s))))
                     (resume-normal (sc-with-msg (sc-with-chat (sc-repaint s chat'' (puffer-scroll chat'' (sc-dims s)) new-rendering) (some file)) "")))))))))
       (false
         (let (_ (put bel-byte))
@@ -2763,7 +2775,7 @@
           ((puf-ok c)
             (case (render-puffer c (sc-dims s) 0 (sc-renderers s))
               ((render-ok new-rendering c')
-                (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+                (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces c' (sc-renderers s))))
                   (resume-normal (sc-with-msg (sc-with-chat (sc-repaint s c' 0 new-rendering) (some (sc-puf s))) ""))))))
           ((puf-err msg)
             (let (_ (put bel-byte))
@@ -2771,7 +2783,7 @@
       ((some other)
         (case (render-puffer other (sc-dims s) (puffer-scroll other (sc-dims s)) (sc-renderers s))
           ((render-ok new-rendering other')
-            (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+            (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces other' (sc-renderers s))))
               (resume-normal (sc-with-msg (sc-with-chat (sc-repaint s other' (puffer-scroll other' (sc-dims s)) new-rendering) (some (sc-puf s))) "")))))))))
 
 ; ─── the keybind sheet (M-h, :help, :keys) ─────────────────────────────────
@@ -2789,7 +2801,7 @@
   (lam (s)
     (case (render-puffer (sc-puf s) (sc-dims s) (sc-scroll s) (sc-renderers s))
       ((render-ok r p)
-        (let (_ (render-to-ansi-full r (sc-dims s)))
+        (let (_ (render-to-ansi-full-faces r (sc-dims s) (puf-faces p (sc-renderers s))))
           (command-loop-inner (sc-with-msg (sc-repaint s p (sc-scroll s) r) "")))))))
 
 ; A key while the filter is being typed: printable keys extend it live.
@@ -2839,7 +2851,7 @@
         (let (height (- (dims-rows (sc-dims s)) 1))
           (let (n (kh-count shown))
             (let (top2 (max 0 (min top (- n height))))
-              (let (_ (render-to-ansi-full (kh-view all shown top2 height) (sc-dims s)))
+              (let (_ (render-to-ansi-full-faces (kh-view all shown top2 height) (sc-dims s) faces-256-over-8))
                 (let (_ (vim-prompt-render "" (sc-dims s) (kh-footer filt typing top2 height n)))
                   (case (read-keyseq unit)
                     ((ki-eof) unit)
@@ -2964,7 +2976,7 @@
       (let (lo (zb-path-offset (case (puf-zipper p) ((zipper f path) path))))
         (case (render-puffer-v p (sc-dims s) sc (sc-renderers s) false false (cons (overlay "isearch" lo (+ lo (str-len query))) nil))
           ((render-ok r p2)
-            (let (_ (render-to-ansi-full r (sc-dims s)))
+            (let (_ (render-to-ansi-full-faces r (sc-dims s) (puf-faces p2 (sc-renderers s))))
               (let (_ (vim-prompt-render "I-search: " (sc-dims s) query))
                 (emit-cursor-goto p2 (sc-dims s) sc)))))))))
 
@@ -3064,7 +3076,7 @@
               (let (puf2 (qr-splice puf1 tz needle repl))
                 (case (render-puffer puf2 (sc-dims s) (puffer-scroll puf2 (sc-dims s)) (sc-renderers s))
                   ((render-ok new-rendering puf'')
-                    (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
+                    (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf'' (sc-renderers s))))
                       (resume-normal (sc-with-msg (sc-repaint s puf'' (puffer-scroll puf'' (sc-dims s)) new-rendering) "")))))))))))))
 
 ; ─── handlers (defs pair with the declares at the top of this file) ──────────

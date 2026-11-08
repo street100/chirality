@@ -359,7 +359,7 @@ mutant "M3 rdc-tree-drops-the-face (d-tag no longer becomes r-face)" \
 mutant "M4 restore-resets (E175 reverted: the close clears the outer face)" \
   "G0p:ok G1a:ok G1b:ok G1c:ok G1d:ok G1e:ok G1f:ok G2a:ok G2b:ok G2c:ok G3a:bad G3b:bad G4a:ok G4b:ok G5:ok" \
   lib/protocol/render.chiral \
-  's|(put (str-cat ansi-reset (face-sgr amb)))|(put ansi-reset)|'
+  's|(put (str-cat ansi-reset (face-sgr (rc-face amb))))|(put ansi-reset)|'
 
 # M5 (G4) -- THE NEWLINE GOES BACK TO BEING A CHARACTER. `rdc-break` conses the
 # "\n"+indent onto the current line instead of starting a new row. ⚑ Every G1
@@ -498,10 +498,13 @@ echo "=== E158c4 G8: the four existing gates are byte-unchanged, and Phase 17 ru
 # `lib/lowering/upper/optimize.chiral` into `prog/optimizer-census.prog`,
 # `diag.sh`'s E157 G5 row repointed at the new home, and the cascade ran
 # diag.sh -> doc.sh -> row.sh -> face.sh -> here.
+# One on 2026-11-08, row.sh's and face.sh's: PRB-157 put the walk's ambient in
+# an RCtx (face and face table), so their fixtures seed `rnd-plain` and face.sh's
+# M2 and M10 seds follow the moved lines.
 PINS="938897ecf553c73fb0ea80ed05afca43b96363861cdf53f8496caf78ac21509f  diag.sh
 4e20eb0a80d42a9a08745cbe2991cd2924315c361713194d31f1277cb371b405  doc.sh
-0918f1500bdb928aa6fde3ee56a55ee019ccdf20fbdd3cde87ed6f09406c5da1  row.sh
-c2c315368aec82d894b69ffd4f76ac1723dd3a95d96c80ac5a77717b9c806f29  face.sh"
+737def1228f215c224b3a11d7af653abfb5a5a7b498e785036843b45888f7f92  row.sh
+284eb5a5909f53c20dda00b0bffb287c97a0014f1e8c389487d8d3a56d7a92dc  face.sh"
 pin_check() {  # pin_check DIR -> "" when every pin matches, else the offenders
   local dir="$1" n h
   echo "$PINS" | while read -r h n; do

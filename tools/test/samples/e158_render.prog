@@ -184,5 +184,5 @@
     ; `render-to-ansi` applications and counts their TOP-LEVEL arguments with a
     ; LINE-BASED awk. Split across two lines this call reads as UNTERMINATED and
     ; turns a neighbouring gate red. Measured — it did.
-    (let ((_ (render-to-ansi (doc->rendering 8 rq-doc) rq-dims none 1 1 1 1 rnd-face-plain)))
+    (let ((_ (render-to-ansi (doc->rendering 8 rq-doc) rq-dims none 1 1 1 1 rnd-plain)))
       0))))))))))))))

@@ -2186,13 +2186,13 @@
 
 ### PRB-157 the faces a mode registers are never read; every faced leaf is looked up in `default-faces`
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - note:     none
 - level:    element
 - about:    `lib/protocol/render.chiral:849`, the `r-face` arm
 - claim:    A mode's own face table colours that mode's text.
-- measured: **2026-11-07**, read by the scriba rendering work: `r-face` calls `(lookup-face default-faces face-name)`, so the faces carried by a `mode` value do nothing. The chirality mode's faces were put in `default-faces` (`:174-225`) to be seen at all.
+- measured: **2026-11-07**, read by the scriba rendering work: `r-face` calls `(lookup-face default-faces face-name)`, so the faces carried by a `mode` value do nothing. The chirality mode's faces were put in `default-faces` (`:174-225`) to be seen at all. **FIXED 2026-11-08**: the tree walk carries an `RCtx`, the ambient face and the drawing mode's face table, as `amb`; `r-face` reads the table and falls back to `default-faces`. Scriba draws each puffer with its Mode's faces (`puf-faces` in `prog/scriba/command-loop.chiral`), so the chirality mode's 256-colour set is its own and `default-faces` is `faces-8` again. Phases 15 to 18 green with their fixtures seeding `rnd-plain` and the pins re-taken.
 - evidence: `lib/protocol/render.chiral:849`, `:224`; `prog/scriba/command-loop.chiral` `render-puffer`, which matches `(mode r faces)` and drops `faces`
 - checked:  2026-11-07
 - owner:    none; scriba's render path

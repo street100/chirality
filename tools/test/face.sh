@@ -368,7 +368,7 @@ fi
 # emits only the ambient's SGR.  At depth 0 that is "" -- so NOTHING is ever
 # cleared and the face leaks past its body for the rest of the stream.
 if mutlib "M2 restore-forgets-the-reset" lib/protocol/render.chiral \
-    's|^    (put (str-cat ansi-reset (face-sgr amb)))))$|    (put (face-sgr amb))))|'; then
+    's|^    (put (str-cat ansi-reset (face-sgr (rc-face amb))))))$|    (put (face-sgr (rc-face amb)))))|'; then
   if raw_map "$MUTLIB" m2; then
     m2a="$(cell_sgr "$TMP/m2.map" 11 3)"
     if [ "$m2a" = "{1,31}" ]; then
@@ -656,7 +656,7 @@ else bad "G8 control -- protocol/render does not compile; every row below is mea
 # (i) M10: drop `Face` from ONE walker's declare.  The lam still binds seven,
 # so the seventh parameter is checked against `Unit`.
 if mutlib "M10 declare-drops-the-face" lib/protocol/render.chiral \
-    's|^(declare render-lines (=> (List Rendering) (Pair I64 I64) I64 I64 I64 I64 Face Unit))$|(declare render-lines (=> (List Rendering) (Pair I64 I64) I64 I64 I64 I64 Unit))|'; then
+    's|^(declare render-lines (=> (List Rendering) (Pair I64 I64) I64 I64 I64 I64 RCtx Unit))$|(declare render-lines (=> (List Rendering) (Pair I64 I64) I64 I64 I64 I64 Unit))|'; then
   e10="$(build_err "$MUTLIB" "$TMP/bare-render.prog")"
   case "$e10" in
     *"lambda checked against a non-function type"*)

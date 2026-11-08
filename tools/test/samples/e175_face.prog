@@ -49,7 +49,7 @@
 
 ; Draw one node at (rw, 1), seeded with the depth-0 ambient. EIGHT arguments.
 (declare fz-at (=> Rendering I64 Unit))
-(def fz-at (lam (nd rw) (render-to-ansi nd fz-dims none rw 1 rw 1 rnd-face-plain)))
+(def fz-at (lam (nd rw) (render-to-ansi nd fz-dims none rw 1 rw 1 rnd-plain)))
 
 ; G1's live shape: a faced leaf followed by an UNFACED sibling on the same row.
 ; This is what all fourteen live r-face sites in the tree actually build, at
