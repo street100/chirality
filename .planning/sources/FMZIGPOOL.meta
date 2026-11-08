@@ -1,0 +1,7 @@
+id: FMZIGPOOL
+url: https://raw.githubusercontent.com/ziglang/zig/0.13.0/lib/std/heap/memory_pool.zig
+origin: raw
+pinned: 2026-11-08
+sha256: 37ff883ea863fdf8a643748b1b649ec1bd2765b60f14d347e0e39094afe029aa
+lines: 216
+bytes: 7590

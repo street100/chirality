@@ -5,8 +5,8 @@ title: alloc-reuse, a static free and reuse for values of a linear type
 kind: law
 origin: new
 req: 1
-status: audited
-updated: 2026-11-07
+status: draft
+updated: 2026-11-08
 ---
 
 # memory-discipline/M3: alloc-reuse, closed by its design
@@ -465,7 +465,11 @@ finds only FD-90's.
    reuse then writes a second value over the first. A branch whose same-count constructor sits on
    only some of its paths frees at entry and reuses nothing.
 4. **A list per field count,** intrusive, its head a writable global beside `heapptr`, popped by
-   allocation at the constructor sites of linear types and by nothing else.
+   allocation at the constructor sites of linear types and by nothing else. ⚑ *Re-run 2026-11-08,
+   §11:* no link sits in any cell. Each link lives in a side store outside every region, one word
+   per 16-byte granule of the arena, indexed by the cell's offset from `heapbase` shifted right 4.
+   The free and the reuse each open with a bound, `heapbase <= cell < heapptr`, and a cell outside
+   it is left alone with nothing written.
 5. **The region rule.** A free or reuse of a cell below the current mark leaves the cell alone. The
    current mark is a global `E82`'s `renter` sets and `rexit` restores, and both save and restore
    the heads, so a list never holds a cell across a mark. `E82`'s copy allocates by bump alone.
@@ -481,7 +485,8 @@ finds only FD-90's.
    The generated `"scope copy K"` defs (`:302-309`) read their source three times and write a
    forward into it, so a case or constructor inside one is neither a free nor a pop. A program
    with no linear type binds no saved word.
-6. **A zero at the free** of every word but the link, with no label to key on. ⚑ *FIX, §10:* the
+6. **A zero at the free** of every word but the link, with no label to key on. ⚑ *Re-run 2026-11-08,
+   §11:* every word, the tag included, since no word holds a link. ⚑ *FIX, §10:* the
    zero precedes the mark compare, so a consumed cell below the mark is zeroed and then left to
    its region, and a reuse the compare refuses zeroes the dying cell before the constructor
    allocates. Without it a secret-bearing linear cell made before a scope and consumed inside it
@@ -515,6 +520,8 @@ metadata lives, who pops it, and the licence.
 | **C** | the region known statically per value, `M12`'s region polymorphism; no run-time compare | a region in the type of every allocating def, `M2`'s refused Shape C (`docs/arcs/parts/memory-discipline-M2.md:196-204`); `M12` waits on `E82` built and is undesigned | nothing A allows; it removes A's compare |
 | **D** | a side table of free addresses per region | the table's storage, which grows by allocating inside the region it serves, so its own growth meets the reset | metadata in a freed cell |
 | **E** | A, with every constructor site popping its class | a load and branch at each of 10,684 static sites in the compiler (§2), on every program; 0 B returned on the named subjects | nothing A allows |
+| **F** | A, with every link in a side store outside every region, indexed by the cell's address, and a bound on the free (§11) | per free three more loads, one more store and two more compares than A; per pop one more load; a 32 GiB reservation committed at half the arena's commit | a link in any cell; a free-path write outside `[heapbase, heapptr)` and the store |
+| **G** | A, with the link checked on pop: an inverted copy in word 1 and a range and alignment test (§11) | per pop four more loads and five more compares than A, and a trap | an uncontrolled overwrite of a link going unseen |
 
 | licence | cost | reaches |
 |---|---|---|
@@ -523,7 +530,8 @@ metadata lives, who pops it, and the licence.
 
 ### 9.5 The call
 
-**Shape A under L-a.**
+**Shape A under L-a.** ⚑ *Re-run 2026-11-08, §11: Shape F under L-a, which is A with its links
+moved out of every cell.*
 
 | # | question | disposition | reason |
 |---|---|---|---|
@@ -531,8 +539,8 @@ metadata lives, who pops it, and the licence.
 | 2 | the licence | RESOLVED: L-a | CI21 names *"linear values"* (`.planning/DISPATCH-QUEUE.md:629`). L-b is a language change CI21 does not ask for; its row is owed below |
 | 3 | the run-time compare against the mark | RESOLVED: A's compare | the free is decided at compile time and the compare picks a list. `E82`'s audited copy decides its window by the same address test at run time (SPEC `:516`, mutant MW). C waits on an undesigned row and carries a cost `M2` refused. CI21's *"fully static"* is the author's words; the veto is the author's. ⚑ *Audit, §10: the precedent holds. `nb-scope-win` answers `lo <= p < hi` at run time (SPEC `:335-336`), inside the copy-out CI21's own reading names; the arena is one reservation grown in place by `mprotect` (`lib/lowering/tal/sys.chiral:166-176`), so address order is allocation order and the compare reads a region, not a liveness* |
 | 4 | older cells inside a scope | RESOLVED: left to their region (A) | B's walk buys a reach nothing measures; on both subjects it is 0 B. A `revisit` on a measured program whose linear cells cross scopes |
-| 5 | the zero | RESOLVED: every freed word but the link | no secrecy label reaches the lowering (§9.2). `E82`'s reset zeroes label-blind (SPEC `:24-26`). A zero of every freed cell covers *"freed secret data zeroed"* and is complete without a label. A label-keyed narrowing waits on a label at the lowering, `enforcement/N30`'s grade and queue `NG5`. ⚑ *Audit, §10: the precedent holds, and the claim was complete only once the zero precedes the mark compare (§9.3 item 6, FIX); a default arm of mixed class and `PRB-130`'s inner cell stay named limits* |
-| 6 | where the metadata lives | RESOLVED: in the freed cell (A over D) | §9.6 row 4: the class is held by bounds in either shape, and D's storage grows inside the region it serves. ⚑ *REOPENED 2026-11-08, `records/memory-discipline.md` MD-17, against FD-172 (`records/findings.md:5503`). This read bounds as holding class 4 in either shape. The bound rests on a kernel whose overrun class recurs (PRB-147 to PRB-149, an overrun into the neighbouring cell measured at exit 65) and on an extern it does not check (PRB-177, `nb-poll`'s count), and an unchecked link hands the next constructor of its class any address to write its tag and fields at, the one RWX segment's code and `heapptr` included (`lib/lowering/x64/elf.chiral:59-70`). The published allocators that keep a link in the cell check it on pop, and those that skip the check keep no link in any cell (FD-172 §7). A link kept out of every cell leaves an overrun its own reach and nothing more; a link checked on pop (a range test against the mark, `heapbase` and `heapptr`, alignment, an inverted shadow) leaves a controlled overrun a forged link to any live cell of the region. `element-design` re-runs this question between those two, with storage outside every region, which no §9.4 row holds and D's objection does not reach. The mark compare and the zero stand as resolved and stay the author's to veto* |
+| 5 | the zero | RESOLVED: every freed word but the link ⚑ *(§11: every freed word, since no word holds a link)* | no secrecy label reaches the lowering (§9.2). `E82`'s reset zeroes label-blind (SPEC `:24-26`). A zero of every freed cell covers *"freed secret data zeroed"* and is complete without a label. A label-keyed narrowing waits on a label at the lowering, `enforcement/N30`'s grade and queue `NG5`. ⚑ *Audit, §10: the precedent holds, and the claim was complete only once the zero precedes the mark compare (§9.3 item 6, FIX); a default arm of mixed class and `PRB-130`'s inner cell stay named limits* |
+| 6 | where the metadata lives | RESOLVED: in the freed cell (A over D) | §9.6 row 4: the class is held by bounds in either shape, and D's storage grows inside the region it serves. ⚑ *REOPENED 2026-11-08, `records/memory-discipline.md` MD-17, against FD-172 (`records/findings.md:5503`). This read bounds as holding class 4 in either shape. The bound rests on a kernel whose overrun class recurs (PRB-147 to PRB-149, an overrun into the neighbouring cell measured at exit 65) and on an extern it does not check (PRB-177, `nb-poll`'s count), and an unchecked link hands the next constructor of its class any address to write its tag and fields at, the one RWX segment's code and `heapptr` included (`lib/lowering/x64/elf.chiral:59-70`). The published allocators that keep a link in the cell check it on pop, and those that skip the check keep no link in any cell (FD-172 §7). A link kept out of every cell leaves an overrun its own reach and nothing more; a link checked on pop (a range test against the mark, `heapbase` and `heapptr`, alignment, an inverted shadow) leaves a controlled overrun a forged link to any live cell of the region. `element-design` re-runs this question between those two, with storage outside every region, which no §9.4 row holds and D's objection does not reach. The mark compare and the zero stand as resolved and stay the author's to veto* ⚑ **Re-run 2026-11-08, §11: RESOLVED, a side store outside every region (Shape F over A, G and F with a zero-verify).** No cell holds a link. One word per 16-byte granule of the arena, at `D + 8 * (cell >> 4)`, in its own reservation behind a guard page at each end, committed in lockstep with the arena; the free and the reuse open with `heapbase <= cell < heapptr`. An overrun keeps its own reach, since the pop writes every word of the cell it hands out, and the free path writes nowhere outside the arena's allocated span and the store. G leaves a controlled overrun a forged link to any live cell of the region (FD-172 §8). Precedent: hardened_malloc's out-of-line state reached from the address by arithmetic, behind guards (FD-178 §1); ASan's one-shift index (§2). The mark compare and the zero both stay, neither made redundant; the zero widens to every word. Open to the author's veto as questions 3 and 5 are |
 | 7 | who pops | RESOLVED: linear constructor sites (A over E) | E costs every program and returns 0 B on the subjects |
 | 8 | build order | RESOLVED: after `E260`, `CK35`'s element, `PRB-130`'s fix, `E279` and `E82` | §9.6 rows 1, 2, 4 and 14. `CK35` waits on `records/author-calls.md:756`. ⚑ *FIX, §10: `PRB-130`'s fix is `E269`, and `E279` lands with `E278` after `E277` (`docs/elements/ledger.md:522`, `:532`); `E82` waits on `N70` and `E259` (its SPEC step 0)* |
 | 9 | the free's reach under a perfect licence | DEFERRED(the SPEC) | §2's instrument extended with an unpaired-drop count, a compiler build |
@@ -546,18 +554,18 @@ metadata lives, who pops it, and the licence.
 |---|---|---|---|---|
 | 1 | a reference used after its release, 416, 825, 672 | nothing frees. q1, q2e and q2f each eliminate one linear cell twice | type, once `E260` and `CK35`'s element land; until then a free turns each into a read of a freed cell. Construction for the region half: the mark compare, the heads restored at `rexit`, the copy by bump. No pass merges or duplicates a cell (`E82` SPEC `:520`). ⚑ *FIX, §10:* `renter` empties the heads it saves, or a pop inside a scope hands out an older cell that the restore then lists again while it is live; a fourth route, q5, a top-level constant of a linear type read twice, holds only while a reference rebuilds its cell, which `lowering-and-emit/LE29` would end | *"the free consumes the linear value"*: false at `HEAD` by q1, q2e, q2f. *"a region's reset leaves no reference out of its seal"*: a value cell's reset is `E82`'s scope; the seal governs buffers. The cell needs the compare, which it does not name |
 | 2 | a second release, interrupted partway, 415, 1341 | none | type for the second release, as row 1 (q1 pushes one cell twice and the list hands it out twice). Construction for the interruption: the free is straight-line, a compare, stores, no call and no trap, unlike `x-galo`'s trap and grow (`mach.chiral:522`). ⚑ *FIX, §10:* per path one spend, a reuse or the free, never both (§9.3 item 3); a trap ends the process (`x-trap`, `mach.chiral:461`; `nb-arena-fail`, `sys.chiral:120`) with nothing unwound, so a branch that traps after its free frees nothing again; the free is inserted at erase, below every SSA pass that could duplicate a case; a continuation resumed twice is `E26` and `concurrency/CC1`'s, a limit beside row 12 | holds, with row 1's prerequisites |
-| 3 | a release the allocator did not hand out, 763, 761, 590, 762 | none | construction: the free runs only at a boxed case of a linear type, whose cell came from `x-galo` (`emit-core.chiral:155`) or a port wrapper's `ti-cona` (`sys.chiral:929`, `:1129`); the scrutinee holds the cell's base; byte cells have no free here. A nullary cell is never freed, so a static nullary cell cannot reach it. ⚑ *FIX, §10:* nor reused; a default arm frees only at one nonzero class (§9.3 item 2); the hand-TAL constructors at `sys.chiral:929`, `:1129` build at their declared field counts, which the SPEC checks for all 22; the routes by which a cell the allocator did not hand out reaches the free are type confusion into a linear type (q10: the kernel accepts k1's cast, the lowering refuses it only for want of a carrier on the codomain; `E278`) and a constant built into the data section (q5, `LE29`) | holds, with the nullary exclusion the cell does not name |
-| 4 | allocator metadata overwritten through a write past a cell, 122 | no metadata | bounds: value cells are written only at allocation (`mach.chiral:524`); the only in-place stores are `ti-bput` and `ti-sput` into byte cells, bounded by refinements. `PRB-149` reaches an overrun (CWE 787, `docs/arcs/parts/checker-core-CK43.md:31-32`), which could rewrite a freed cell's link into an address the allocator hands out. Held once `E279` lands, with `E277` and `E278`. ⚑ *REOPENED 2026-11-08, MD-17: held by bounds alone, any overrun the kernel or an extern lets through (PRB-147 to PRB-149, PRB-177) becomes a write of chosen words at a chosen address, code included, through one pop; the fifth column's "a design choice the class does not need" fails with it. Question 6 re-runs (§9.5)* | *"no metadata in a freed cell, the free list a side table"*: a design choice the class does not need. A side table sits beside some byte cell too, and its storage grows inside the region (Shape D). The holder is the bound |
-| 5 | bytes left in a reused cell, the clear removed, 226, 244, 14 | `E82`'s reset zeroes its span (SPEC `:24-26`) | a zero of every freed word but the link at the free. The zero is emitted by the `Alloc` hook at emit, below `fold` and `dead` (`lib/lowering/upper/optimize.chiral:96`, `:142`, `:196`), which never see it. Gate: a mutant without the zero, read by a test-side raw read | *"a secret-labelled one cleared at its free"*: no label exists at the lowering, so A clears every one |
+| 3 | a release the allocator did not hand out, 763, 761, 590, 762 | none | construction: the free runs only at a boxed case of a linear type, whose cell came from `x-galo` (`emit-core.chiral:155`) or a port wrapper's `ti-cona` (`sys.chiral:929`, `:1129`); the scrutinee holds the cell's base; byte cells have no free here. A nullary cell is never freed, so a static nullary cell cannot reach it. ⚑ *FIX, §10:* nor reused; a default arm frees only at one nonzero class (§9.3 item 2); the hand-TAL constructors at `sys.chiral:929`, `:1129` build at their declared field counts, which the SPEC checks for all 22; the routes by which a cell the allocator did not hand out reaches the free are type confusion into a linear type (q10: the kernel accepts k1's cast, the lowering refuses it only for want of a carrier on the codomain; `E278`) and a constant built into the data section (q5, `LE29`). ⚑ *§11: the bound leaves a cell outside `[heapbase, heapptr)` alone with nothing written, so a data-section constant (q5, built once) touches no list, slot or word; a confused pointer inside the arena (k1) is still the confusion's own reach* | holds, with the nullary exclusion the cell does not name |
+| 4 | allocator metadata overwritten through a write past a cell, 122 | no metadata | bounds: value cells are written only at allocation (`mach.chiral:524`); the only in-place stores are `ti-bput` and `ti-sput` into byte cells, bounded by refinements. `PRB-149` reaches an overrun (CWE 787, `docs/arcs/parts/checker-core-CK43.md:31-32`), which could rewrite a freed cell's link into an address the allocator hands out. Held once `E279` lands, with `E277` and `E278`. ⚑ *REOPENED 2026-11-08, MD-17: held by bounds alone, any overrun the kernel or an extern lets through (PRB-147 to PRB-149, PRB-177) becomes a write of chosen words at a chosen address, code included, through one pop; the fifth column's "a design choice the class does not need" fails with it. Question 6 re-runs (§9.5)* ⚑ **Re-run 2026-11-08, §11: construction.** No cell holds allocator state: every link sits in the side store, a separate reservation whose committed span abuts no other mapping, a guard page at each end. An overrun into a freed cell rewrites words the next pop overwrites whole, and an overrun into a live cell is its own reach and no more. The bound keeps every address the lists can hold inside `[heapbase, heapptr)`, so the store's index stays in its committed span whatever the licence does. Bounds (`E277` to `E279`) still own the overrun itself. Gate: an overwritten freed cell popped at its own base, with mutant the link kept in word 0 | *"no metadata in a freed cell, the free list a side table"*: a design choice the class does not need. A side table sits beside some byte cell too, and its storage grows inside the region (Shape D). The holder is the bound. ⚑ *§11: the cell's first half holds for the side store in its own reservation, which sits beside no cell and grows with no allocation inside a region; the bank's live cell reads construction* |
+| 5 | bytes left in a reused cell, the clear removed, 226, 244, 14 | `E82`'s reset zeroes its span (SPEC `:24-26`) | a zero of every freed word but the link at the free (⚑ *§11: every freed word; the side store holds addresses and no field byte*). The zero is emitted by the `Alloc` hook at emit, below `fold` and `dead` (`lib/lowering/upper/optimize.chiral:96`, `:142`, `:196`), which never see it. Gate: a mutant without the zero, read by a test-side raw read | *"a secret-labelled one cleared at its free"*: no label exists at the lowering, so A clears every one |
 | 6 | a reused cell read before it is written, 908 | the zero contract above the cursor, `E255` | construction: a reuse or a pop writes the tag and every field (`mach.chiral:465-475`). A freed cell sits below the cursor, so `E255`'s contract is unmoved | holds |
 | 7 | a reused cell read at another type, 843 | `E278`'s k1 types a `Str` as `I64` with no free | the licence, row 1. A cell is reused within its field count at any type | *"reuse at the freed handle's type"*: holds nothing. With a sound licence no reference reads the reused cell; with an unsound one a stale reference reading a value of its own type is row 1's defect. `RE1` is not needed. ⚑ *Audit, §10: reuse by a non-linear constructor of the same count is sound under L-a, since only the dying cell's uniqueness is spent and every word is written; the built value is never freed again. Type confusion into a linear type is `E278`'s (q10)* |
 | 8 | memory held past its last use, 401 | nothing frees | type: a linear binder is consumed (`kernel.chiral:370`). Two limits: `PRB-130`'s default arm (q3) leaves the inner cell to its region, owner `CK32`; a cell below the mark, row 14, is left to its region, and in the unscoped heap for the program's life | holds for consumed values; the two limits are named |
-| 9 | growth without a bound, fragmentation, 1325, 770 | peak is total allocation | construction: classes are the program's linear field counts, fixed at compile time; the lists take no memory beyond the freed cells; a pop replaces a bump, so peak under A never exceeds today's | *"the peak by `N30`'s grade, `M13`"*: `N30`'s first build releases nothing (`docs/arcs/parts/enforcement-N30.md:200-206`); the bound is theirs |
+| 9 | growth without a bound, fragmentation, 1325, 770 | peak is total allocation | construction: classes are the program's linear field counts, fixed at compile time; the lists take no memory beyond the freed cells; a pop replaces a bump, so peak under A never exceeds today's. ⚑ *§11: under F the lists take the side store, bounded by construction at half the arena's commit, resident only where a cell was freed; a program with no linear op maps none* | *"the peak by `N30`'s grade, `M13`"*: `N30`'s first build releases nothing (`docs/arcs/parts/enforcement-N30.md:200-206`); the bound is theirs |
 | 10 | a size that wraps before the allocation, 680, 190 | value cell sizes are constants (`mach.chiral:517`) | construction | *"sizes refined under the ceiling"*: that is the byte cells', `E84` |
 | 11 | the allocator re-entered, 1265 | `arena-grow` calls mmap and mremap only | construction: free and pop are inline with no call. The one `signal` use sets `SIG_IGN` (`prog/scriba/scriba-main.prog:20`); the extern takes any `I64`, so a handler address is a limit the SPEC checks | holds, with the limit |
 | 12 | a free list shared between threads, 366 | one cursor, one thread (`docs/arcs/parts/memory-discipline-M2.md:246`, question 15) | limit: heads are global; threads are `E26` and `concurrency/CC1` | holds as a limit |
 | 13 | a count kept wrong, 911 | no counts | construction (CI21) | holds |
-| 14 | a freed cell crossing a region mark, none pinned | no list | construction: the compare keeps an older cell off the inner list and out of reuse; `rexit` restores the heads, dropping the inner list whole; the copy allocates by bump. Mutants: the compare removed (an older cell reused inside a scope and left by the window, read back zeroed), the restore removed (a later allocation handed a cell in the zeroed span), the copy popping (a survivor zeroed). ⚑ *FIX, §10:* and `renter` empties the heads, the saved words live in the site's frame and restore at its first zero, the copy frees nothing; mutants: the heads saved and not emptied (an older cell popped inside the scope, then handed out again after the restore while live), the copy freeing (a survivor's source pushed onto a list the forward store then rewrites) | *"the free list is per region and the reset drops it whole"*: holds with the compare and the copy by bump, which it does not name |
+| 14 | a freed cell crossing a region mark, none pinned | no list | construction: the compare keeps an older cell off the inner list and out of reuse; `rexit` restores the heads, dropping the inner list whole; the copy allocates by bump. Mutants: the compare removed (an older cell reused inside a scope and left by the window, read back zeroed), the restore removed (a later allocation handed a cell in the zeroed span), the copy popping (a survivor zeroed). ⚑ *FIX, §10:* and `renter` empties the heads, the saved words live in the site's frame and restore at its first zero, the copy frees nothing; mutants: the heads saved and not emptied (an older cell popped inside the scope, then handed out again after the restore while live), the copy freeing (a survivor's source pushed onto a list the forward store then rewrites). ⚑ *§11: the side store needs no save: a slot is indexed by its cell's address, so a free inside a scope writes only slots of cells at or above the mark, the outer lists' slots stay untouched, and after the reset no head reaches an inner slot* | *"the free list is per region and the reset drops it whole"*: holds with the compare and the copy by bump, which it does not name |
 
 **For the register.** Two classes [[bug-classes]] lacks: a freed cell crossing a region mark (row
 14), and allocator metadata rewritten through an overrun of an adjacent cell (row 4), which
@@ -579,6 +587,9 @@ metadata lives, who pops it, and the licence.
   three exhaustive sites, about 15; `lib/memory/alloc.chiral` and both instances, about 25;
   `lib/lowering/x64/mach.chiral`, the free, the pop and the heads, about 80; `E82`'s site and two hooks, about
   40; the listing machine, about 6; the gate, judge and fixtures, about 220.
+- ⚑ *Re-run 2026-11-08, §11.4:* the catalog row's *"returned to an intrusive list of its field
+  count"* and *"Every consumed word but the link"* change with question 6, the ledger check gains
+  the side store's four rows, and the size grows by about 120 lines; §11.4 carries the text.
 - **Blocking condition:** `E260` built; `CK35`'s element built, after `records/author-calls.md:756`;
   `PRB-130` fixed (`CK32`, `E269`); `E277`, `E278` and `E279` built, one land; `E82` built.
 - **Owed rows, carried out since the arc is outside this run's write surface:**
@@ -685,3 +696,143 @@ to its region, as question 4 does.
 RESOLVED on precedents that hold, and stay the author's to veto. This run does not mint: the
 dispatch withheld the flip, so the next step is `python3 tools/pack/pack.py memory-discipline/M3
 --mint` by the session, then `design-to-spec` on `E83` once its blocking condition holds.
+
+## 11. Question 6 re-run against MD-17: the links leave the cell
+
+`element-design` on one question, 2026-11-08, read at `84a030ba` through the working tree's
+`lib/` and the records. No compiler build, run or suite. §9 and §10 stand except where a ⚑ line of
+this date points here.
+
+### 11.1 The obligation and what the tree holds
+
+**The obligation.** Shard 5's class 4, allocator metadata overwritten through a write past a
+cell (CWE 122), held under the ruling at `records/author-calls.md:751` as `E83`'s SPEC scopes it
+to the free and the reuse (`docs/elements/specs/E83-alloc-reuse-static-free-reuse-SPEC.md:49-52`),
+and under CI21's fully static reclamation (`.planning/DISPATCH-QUEUE.md:629`). MD-17
+(`records/memory-discipline.md:162-170`) reopened question 6 on FD-172 (`records/findings.md:5503`).
+
+| what holds | where | reads for the metadata |
+|---|---|---|
+| one bump cursor for both kinds of cell | `x-galo` at `lib/lowering/x64/mach.chiral:515-528` and the byte cell's `x-gbnw` at `:691-693` both load `heapptr` | a freed value cell can sit directly after a byte cell, so an overrun of the byte cell lands in it |
+| the arena | one PROT_NONE reservation of 64 GiB with 256 KiB committed at start (`lib/lowering/compile-emit.chiral:50-51`), grown in place by `nb-arena-commit`'s `mprotect` (`lib/lowering/tal/sys.chiral:125-164`) through the `arena-grow` stub (`mach.chiral:545-560`); the entry stub mirrors `native.py` byte for byte (`compile-emit.chiral:41-49`) | a second reservation and its commit can ride the same grow; the entry stub is a constraint |
+| the image | one RWX `PT_LOAD` (`lib/lowering/x64/elf.chiral:59-70`) holding code, then `heapptr`, `heapbase`, `heapend` and `heapreserve` (`mach.chiral:585-597`) | where an unchecked link can aim the next constructor |
+| tag 0 | a real constructor, `Bool`'s `true` among them (`mach.chiral:347`) | a zeroed cell reads as constructor 0 with zero fields |
+| the overrun routes | PRB-147 to PRB-149 (`E277` to `E279`), PRB-177's `nb-poll` count, the hand TAL outside the checker, as MD-17 measured them (`records/memory-discipline.md:166`) | bounds hold only what the kernel and the externs hold |
+
+**Prior art.** FD-172 §7 (`records/findings.md:5503`): glibc and PartitionAlloc keep the link in
+the cell and check it on pop; jemalloc and musl mallocng keep no link in any cell. FD-178, this
+run's (`records/findings.md`, last row): hardened_malloc reaches its free state from the address by
+arithmetic, wholly out of line, inside reserved space behind guards, and verifies the zero at
+allocation; ASan indexes metadata by one shift and one add; Zig's `MemoryPool` is the published
+per-region list in A's form, unchecked, dropped whole at reset. No pin holds a free-list link in an
+address-indexed store.
+
+### 11.2 The shapes, priced
+
+Per operation on a cell of `k` fields, 1 to 63, counted as loads, stores and compares on the free
+path. Every pop also writes the `k + 1` words its constructor writes on a bump, the same in every
+shape. A's row is §9.4's with §10's fixes.
+
+| shape | per free | per pop | per reuse | arena space | elsewhere | an adjacent overrun reaches |
+|---|---|---|---|---|---|---|
+| **A**, the link in word 0, unchecked | 2 loads (mark, head); `k + 2` stores (`k` zeros, link, head); 1 compare | 2 loads (head, link); 1 store; 1 compare | 1 load, 1 compare | 0 | the 64-word block | a chosen-word write at any address through one pop, code included |
+| **F**, option (1): every link in a side store, indexed by address, with a bound | 5 loads (`heapbase`, `heapptr`, mark, head, store base); `k + 3` stores (`k + 1` zeros, slot, head); 3 compares; 1 shift | 3 loads (head, store base, slot); 1 store; 1 compare; 1 shift | 3 loads, 3 compares | 0 | a 32 GiB reservation and two guard pages; committed at half the arena's commit; resident one 4 KiB page per 8 KiB of arena span in which a cell was freed; one word for the store's base; at start an `mmap` and an `mprotect`; per grow one more `mprotect` | its own reach: a freed cell's words are overwritten whole at the next pop |
+| **G**, option (2): the link in word 0, `~link` in word 1, checked on pop | 2 loads; `k + 2` stores (`k - 1` zeros, link, `~link`, head); 1 compare; 1 not | 6 loads (head, link, `~link`, mark, `heapbase`, `heapptr`); 1 store; 6 compares (empty, the inverted pair, a zero link, low, high, alignment); a trap | as A | 0 | none | with control of both words, a forged link to any live 8-aligned address in `[max(mark, heapbase), heapptr)`, so the next pop writes a constructor's tag and fields over a live value cell or a byte cell's length word |
+| **F + verify**, option (3): F, and the popped cell checked to read zero | as F | F's, plus `k + 1` loads, `k` ors, 1 compare and a trap | as F | 0 | as F | as F; it traps on a write into a freed cell, and on a double free's second pop unless the first value's words are all zero |
+
+**F's layout.** The store is its own reservation of half the arena's, 32 GiB, with a guard page
+below its base and one past its end that are never committed. Its base, less `8 * (heapbase >> 4)`,
+is one word `D` beside `linheads`; `heapbase` is page-aligned, so the slot of cell `c` is exactly
+`D + 8 * (c >> 4)`, one word per 16-byte granule. Two freed cells start at least 16 bytes apart,
+since no nullary cell is freed (§9.3 item 2), so no two share a slot. The free runs: the bound
+(`c` outside `[heapbase, heapptr)` is left alone with nothing written), the zero of all `k + 1`
+words, the mark compare, `slot(c) := head_k`, `head_k := c`. The pop reads `head_k`, and on a
+nonempty list sets `head_k := slot(head_k)`. The reuse runs the bound, the zero and the mark
+compare, then writes over `c`.
+
+**F's commit and start.** A grow commits the store's span for the arena's new span before it
+publishes `heapend`, so every cell below `heapptr` has a committed slot and the free keeps no call
+and no trap (§9.6 rows 2 and 11). The arena's commits are page multiples from a 256 KiB start, so
+half of one rounds up to a page at most. The store is made once, before the first instruction of an
+image that holds a linear op, by a routine linked only into such an image, its failure exiting as
+the arena's does (`lib/lowering/tal/sys.chiral:117-123`); the entry stub stays byte-identical, and
+a program with no linear op maps no store and emits today's bytes.
+
+**F's invariant.** A head is written only by a free that passed the bound, and a slot only with a
+head's value, so every address the lists hold was the base of a cell inside the allocated span when
+it was freed, and every slot the pop reads is committed. The store needs no save at a scope: §9.6
+row 14's ⚑ line carries why. It holds addresses and no field byte, so class 5 is unmoved.
+
+**G's check** is deterministic, with no secret. glibc's mangling rests on the heap's address being
+unknown (FD-172 §1, `FMGLSLINK:19`), and a secret here would need a random source at start and
+would fall to one read of a link beside its cell. G catches an uncontrolled write such as PRB-177's
+`revents`, which breaks the inverted pair.
+
+**The verify's blind spot.** A value whose words are all zero, constructor 0 with zero fields,
+reads as freed (`mach.chiral:347`). An exact verify needs a freed marker in word 0 that no tag
+equals, which changes what a stale case reads, and is a design of its own.
+
+### 11.3 The call
+
+**F, under L-a.** It removes class 4's amplification by construction. No cell holds allocator
+state, so the free path carries nothing an overrun can rewrite, and the bound keeps the store's
+index inside its committed span whatever the licence does. G detects, and a controlled overrun
+past it is a write anywhere in the region (FD-172 §8). F costs three loads, one store, two compares
+and a shift per free above A, and one load and a shift per pop, under G's four loads and five
+compares per pop. G costs no space; F's store is virtual until a free touches it, and its commit
+charge rises with the arena's, a figure unmeasured on this box.
+
+**The verify is left out.** Under L-a every pop finds a zeroed cell, so it fires only on a defect
+of rows 1 and 2, which type holds once `E260`, `CK35`'s element, `E269` and `E278` land; it misses
+the all-zero value, and it costs `k + 1` loads per pop. hardened_malloc ships it on by default
+(FD-178 §1). It stays open to the author's veto, as questions 3 and 5 do.
+
+**The mark compare and the zero stay.** The compare decides which region holds a cell (row 14),
+which the store does not touch. The zero now covers every word, and the store holds no field byte.
+Neither is redundant. CI21 holds: the free is decided at compile time, and the bound and the store
+decide no liveness.
+
+### 11.4 What `E83`'s audited SPEC must change
+
+The re-SPEC runs `design-to-spec` on this design after its DESIGN audit. Line numbers are the SPEC's
+at this date.
+
+| at | reads | becomes |
+|---|---|---|
+| §1 deliverable, `:22-26` | *"returns it to an intrusive list of its field count at entry"* (`:24`), and every consumed word but the link zeroed first | a list of its field count whose links live in the side store; every consumed word zeroed; the bound named |
+| §1 chosen shape, `:35-37` | *"the metadata sits in the freed cell (`:535`)"* | the side store (§11) |
+| §1 the zero's veto, `:45-48` | *"every freed word but the link"* | every freed word |
+| §2 the `Mach` seam, `:79` | 64 words at `linheads`, word 0 the mark | plus the word `D`, written once at start |
+| §2 the free, `:80` | `x-fre` stores 0 at words 1 to `k`, compares, `[src] := head_k` | the bound; zeros at words 0 to `k`; the compare; `slot(src) := head_k`; `head_k := src` |
+| §2 the pop, `:81` | `x-gpop` tries the head | the next head read from the head's slot |
+| §2 the reuse, `:82` | `x-gruse` zeroes, compares, writes | the bound first |
+| §2 the listing, `:83` | `pop` and `reuse` printed for both policies | `gpop` and `gruse` printed apart from `pop` and `reuse`, joining `E268`'s goldens in MD-18's form (`records/memory-discipline.md:178`), per the queue note after the `E268` SPEC draft (`.planning/DISPATCH-QUEUE.md:1199`) |
+| §2, new rows | none | the store's start routine and its seam, the entry stub left byte-identical; a linear variant of `arena-grow` (`mach.chiral:545-560`) committing the store's span before `nb-arena-commit` publishes `heapend`, linked only into an image with a linear op so S1 holds; clobber entries for the slot computation; `x64-peep` (`:86`) read against the slot store |
+| §2 prior art, `:134-139` | the class 4 answer waits on a revisit | FD-178 beside FD-172, and the call above |
+| step 0, `:162-169` | stops on the revisit | stops unless this design's DESIGN audit passed §11 |
+| step 1, `:251-257` | *"a free zeroes every word but its link"* in the zero statement at `mach.chiral:649-655` | *"a free zeroes every word"* |
+| §4 row Z1, `:327` | *"word 0 reads the old head (the link)"* | word 0 reads 0 |
+| §4 row L1, `:334` | `x-fre` holds no call and no trap | holds, with the store's commit inside `arena-grow` |
+| §4 new rows | none | **V1** raw: a freed cell's every word overwritten with a live cell's address, then a pop of its class returns the freed cell's base and the live cell reads back whole; mutant MV1, the link in word 0. **V2** raw: a free of a data-section literal below `heapbase` and of an address at `heapptr` changes no head, slot or word; MV2, the bound removed. **V3** raw: a cell in the last granule of a fresh grow freed and popped with no fault; MV3, the store's commit after `heapend`'s publish. **V4** raw: a read one word below the store and one at its reservation's end each end the subject by signal; MV4, a guard committed. The ids are free in the SPEC at this date |
+| §4 class 4, `:390` | bounds, `E277` to `E279`; a checked pop waits on the revisit | construction: no link in any cell, the store behind guards, the bound; rows V1 to V4 beside O1, K1 and K2 |
+| §4 class 3 | N1, D1, H1, O2 | V2 joins |
+| §5 residue, `:409` | a checked pop pending the revisit | the verify at pop, left out and open to veto |
+| size | about 120 lines in `x64/mach.chiral` | about 120 more lines in all: the start routine and its seam about 25, the grow variant about 30, the bound and slot in `x-fre`, `x-gpop`, `x-gruse` and their fixed twins about 15, V1 to V4 with their mutants about 50 |
+
+The catalog row (§9.7) reads *"returned to a list of its field count whose links live in a side
+store outside every region"* for *"returned to an intrusive list of its field count"*, and *"Every
+consumed word is zeroed"* for *"Every consumed word but the link is zeroed"*. The ledger check gains:
+an overwritten freed cell popped at its own base; a free outside the arena writing nothing; a free
+after a grow touching a committed slot; the store's guards faulting; mutants the link in word 0, the
+bound removed, the commit late, a guard committed.
+
+### 11.5 Carried out
+
+- Shard 5's row 5 cell in [[banks/attack-position]] reads *"every freed word but the link is
+  zeroed"*. With no link it reads every freed word; the cell is outside this run's surface.
+- Unpinned and leaned on by nothing above: a free-list link in an address-indexed store; how
+  hardened_malloc commits its metadata as slabs grow, and its verify's cost; the commit charge of a
+  32 GiB lockstep reservation under each overcommit policy (FD-178's list of what it did not reach).
+- Next: `pipeline-audit` DESIGN on §11; the roster reopen MD-17 names
+  (`python3 tools/pack/pack.py memory-discipline/M3 --reopen open`) is the session's; then the
+  re-SPEC.
