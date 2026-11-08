@@ -83,3 +83,12 @@ carry arc-local ids `X1` to `X9` per
 - evidence: `docs/benchmarks/chacha20-gcc-control.md`; `tools/bench/crypto-kernel.sh:200-373`; `docs/elements/specs/E281-gcc-control-SPEC.md` §3, §4; `docs/arcs/parts/emitted-speed-X5.md:91-99`; `lib/crypto/chacha.chiral:150-155`; `RFC8439:577`
 - checked:  2026-11-08
 - element:  `E281` (`emitted-speed/X5`), built
+
+### ES-08 what a cell and a slot cost per block, traced, and the benchmark doc's allocator sentences
+
+- state:    FIXED
+- claim:    `docs/benchmarks/crypto-kernel-allocation.md:63-67` said the counter counts `x-alo` and `x-galo`, "the only two allocation paths a compiled program takes", and that the file measures no stack traffic; `:312-313` said the split stands unmeasured. `emitted-speed/X6` P3 gave the per-block counts on `17a6769d…` as a provisional baseline (`docs/arcs/parts/emitted-speed-X6.md` §2).
+- measured: **The tree moved: `E282` built the tracer and the baseline.** `tools/test/contain.sh -- tools/bench/crypto-kernel.sh trace`, 2026-11-08, on `bin/chirality-bin` `c529ea961d037a5e12ddfcaef9cadfc7d8680850aa4ab5c418bea78406f631ad`, 2,044,280 B, in a worktree of `657fba4e` with nothing changed under `lib/` or `prog/`, 12 vCPU `Intel(R) Xeon(R) Processor`, load 1.70. Per block, `(N3 - N1) / 2`, every column even: `sA` 57,177 instructions, 16,337 slot loads, 14,525 slot stores, 528 field reads, 512 field writes, 4,832 B `x-galo`, 944 B `x-gbnw`; `sD` 31,824, 7,901, 7,837, 496, 496, 4,696 B; `sI` 1,453, 387, 392, 16, 16, 136 B; `sB` 27,360, 6,640, 7,040, no fields, 0 B; `sR1` 4,509 and `sF` 32,461 instructions; `x-alo` and `x-bnw` 0 on every subject, whose ELFs carry 72 `x-galo` and 93 `x-gbnw` sites and none trapping. `sB`, `sI`, `sD` and `sA` equal P3 cell for cell, on the design audit's eight ELFs (KA1) and on the binary in place. Untraced N = 100,000 minor faults less `sB`'s 88 to 92 fall within 6 pages of the arena pages the arms predict. KA2 to KA4 read as the SPEC states, and MG, MW, MU, MF and MO each give their predicted refusal and exit code. The three spans of the doc are corrected at their line counts and the baseline is its §4.
+- evidence: `tools/bench/step-count.py`; `tools/bench/crypto-kernel.sh:375-421`; `docs/benchmarks/crypto-kernel-allocation.md:63-67`, `:312-313`, `:342-437`; `docs/elements/specs/E282-cell-trace-SPEC.md` §3, §4; `lib/lowering/x64/mach.chiral:427`, `:483`, `:515`, `:657`, `:691`; `lib/lowering/x64/emit.chiral:4-15`
+- checked:  2026-11-08
+- element:  `E282` (`emitted-speed/X6`), built

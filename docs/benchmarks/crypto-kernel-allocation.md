@@ -2,7 +2,7 @@
 node: benchmarks-crypto-kernel-allocation
 layer: benchmark
 status: measured
-updated: 2026-09-07
+updated: 2026-11-08
 ---
 
 # What ChaCha20 costs, and what its inner loop allocates
@@ -60,11 +60,11 @@ was measured to under-read the arena by 1.06% to 9.5% and to jitter between
 identical runs. No figure here is a `memory.peak` reading, so no figure here is a
 lower bound for that reason.
 
-**What the counter establishes.** It counts bytes handed out by `x-alo` and
-`x-galo` (`lib/lowering/x64/mach.chiral:483,515`), the only two allocation paths
-a compiled program takes. A zero from it means no cell was constructed on the
-measured path. It says nothing about stack traffic, register pressure or spill,
-and this file measures none of those.
+**What the counter establishes.** It counts bytes handed out by all four bump
+arms (`lib/lowering/x64/mach.chiral:483,515,657,691`). A shipped program takes `x-galo` and
+`x-gbnw` (`lib/lowering/x64/emit.chiral:4-15`), `x-alo` and `x-bnw` only under `alloc-fixed`. A zero from it means no cell was constructed on the
+measured path. It says nothing about stack traffic, register pressure or spill. §4
+counts the stack traffic as slot moves; register pressure and spill stay unmeasured.
 
 Two facts hold the readings together. Every per-iteration figure below is an
 exact multiple of 1000 over 1000 iterations, bit-identical between runs. And the
@@ -309,8 +309,8 @@ the quadratic term measured here.
 - **No spill or register-pressure measurement.** 1c shows lanes arriving from
   stack slots at one allocation site. Counting spills across the kernel was not
   attempted.
-- **No claim about `x-alo` against `x-galo`.** The counter does not separate the
-  trapping allocator from the growing one, and the split stands unmeasured.
+- **No arm split from the counter.** It sums all four arms. §4 separates them with a
+  tracer, `x-alo` and `x-bnw` reading 0 by construction on the shipping path.
 - **The 1.6 cycles per op is this machine's rate for this op mix**, measured
   from `sB`. Reading it as a general figure for chirality codegen would be wrong.
 
@@ -338,3 +338,100 @@ tools/bench/crypto-kernel.sh xor      # the stream path
 The allocation pass is deterministic and reproduces bit-for-bit. The timing pass
 is wall clock on a shared virtualized guest with no CPU pinning, so it
 reproduces as a band.
+
+## 4. What a cell and a slot cost, traced (2026-11-08)
+
+`E282`'s baseline, taken before `E264`, `E265` or `E266` promotes
+(`docs/arcs/emitted-speed-arc.md:176-179`). The driver's own header, verbatim:
+
+```
+== host ==
+date 2026-11-08T14:30:39-05:00  head 657fba4e  vcpu 12  loadavg 1.70 1.57 1.05
+cpu  Intel(R) Xeon(R) Processor  MHz  2496.000  MemTotal 8153320
+compiler sha256 c529ea961d037a5e12ddfcae
+binary c529ea961d037a5e12ddfcaef9cadfc7d8680850aa4ab5c418bea78406f631ad  2044280 B
+head 657fba4e833db18c31efc47b39354f9fdce8434b
+```
+
+`bin/chirality-bin` sha256 `c529ea961d037a5e12ddfcaef9cadfc7d8680850aa4ab5c418bea78406f631ad`,
+2,044,280 B, in a worktree of `657fba4e` with nothing changed under `lib/` or `prog/`. The run went through
+`tools/test/contain.sh`.
+
+**Method.** `tools/bench/step-count.py` single-steps a subject under `ptrace`
+from its first entry to `nb-heap-allocated` to its second, the window the
+subject brackets with its two `heap-allocated` reads. Per step it reads the bytes
+at `rip` and counts instructions; slot loads, stores and `lea` (REX.W or REX.WR
+`8b`, `89`, `8d` on `[rbp+disp32]`, the only slot form the x64 conformer emits);
+field reads `48 8b 80`, field writes `48 89 88` and tag stores `48 c7 00`. Each
+commit `mov [rip+d],rcx` to `heapptr` is classed by a scan of its bound check into
+one of the four arms, and at the commit `rcx - *heapptr` goes to that arm. The
+run refuses unless there are two windows, the arms sum to the cursor's own delta
+and to the subject's printed delta, field writes equal the committed cells'
+fields and tag stores equal the cell commits. Each subject runs at N = 1 and
+N = 3, and per block is `(N3 - N1) / 2`; every column came out even. Faults are
+`ru_minflt` from `wait4` over five untraced runs at N = 100,000, beside the
+arena pages the two growing arms predict, `100000 * (galo + gbnw) / 4096`.
+
+```
+== per block: instructions, slot moves, field moves, bytes per arm; faults at N=100000 ==
+subj   instr   sl_ld   sl_st  lea fld_rd fld_wr  alo   galo  bnw  gbnw  faults min to max pages
+sI      1453     387     392    0     16     16    0    136    0     0  3411 to 3414      3320
+sR1     4509    1142    1141    0     64     64    0    592    0     0  14544 to 14545    14453
+sD     31824    7901    7837    0    496    496    0   4696    0     0  114739 to 114741  114648
+sF     32461    8050    7985    0    528    512    0   4832    0     0  118059 to 118062  117969
+sA     57177   16337   14525    0    528    512    0   4832    0   944  141106 to 141109  141016
+sB     27360    6640    7040    0      0      0    0      0    0     0  88 to 92          0
+```
+
+**What it establishes.**
+
+- **The arms sum to the counter.** `sA`'s 4,832 + 944 is the 5,776 of §1a, the
+  split §1a derived by arithmetic. In all twelve traced runs the arms equal the
+  cursor's delta and the printed one. `x-alo` and `x-bnw` read 0: every subject's
+  ELF has 72 `x-galo` sites, 93 `x-gbnw` sites and none trapping.
+- **The cells cost 11% in instructions.** Ten double rounds with their cells,
+  `sD` less `sI`, retire 30,371 instructions, 7,514 slot loads and 7,445 slot
+  stores per block. `sB`, the same arithmetic with no product, retires 27,360,
+  6,640 and 7,040. The difference is 3,011 instructions, 874 loads and 405
+  stores, against the 2.2 to 2.3x wall-clock `sD`/`sB` of §2.
+- **Half of every retired instruction is a slot move.** 13,680 of 27,360 in
+  `sB`, 15,738 of 31,824 in `sD`.
+- **Serialization costs nearly what the rounds cost.** `st-bytes`, `sA` less
+  `sF`, retires 24,716 instructions, 8,287 slot loads and 6,540 stores per block
+  for its 944 B of byte cells, 43% of the block; the ten double rounds retire
+  30,371 and `st-add`, `sF` less `sD`, 637.
+- **Every fresh arena page faults once.** Each subject's faults less `sB`'s
+  88 to 92 fall within 6 pages of its predicted pages: `sD` 114,647 to 114,653
+  against 114,648, `sA` 141,014 to 141,021 against 141,016.
+
+**Known answers and mutants, run 2026-11-08.**
+
+- **KA1.** The binary in place is not P3's `17a6769d…`, so the tool ran on the
+  eight ELFs the design audit re-ran: `sB`, `sI`, `sD` and `sA` equal P3 cell for
+  cell. The run above on `c529ea96…` gives the same cells for those four.
+- **KA2.** `sD`'s field writes are 496, 80 `Q4` at four fields and 11 `St` at
+  sixteen (`lib/crypto/chacha.chiral:72-96`, `:114`).
+- **KA3.** In all twelve runs, at `grows=0`, slot loads inside allocation sites
+  equal the cell commits' fields plus twice the byte commits, and slot stores
+  inside them equal the commits: `sA` at N = 1 reads 574 = 512 + 2 x 31 and
+  123 = 92 + 31.
+- **KA4.** `sA` at N = 3 executes 1,401 distinct rips in its window. Against a
+  linear `objdump` of the `PT_LOAD`, every rip is an instruction start; the 459
+  classed slot loads and 337 slot stores each decode as `mov` on
+  `QWORD PTR [rbp-0x…]`, and no other executed rip has an `rbp` or `rsp` memory
+  operand.
+- **Mutants**, each on a scratch copy. MG, the `x-gbnw` commits skipped: `sA`
+  refused `sum arms=4832 cursor=5776`, exit 6, and `sD` passes. MW, the window
+  keyed to `arena-grow`: refused `windows=0`, exit 4. MU, the last classified
+  commit dropped: refused `unclassed commit 0x125f9`, exit 5, that commit's
+  offset. MF, field writes widened to any `48 89` with ModRM mod `10`: `sD`
+  refused `cell field_wr=8343 fields=496`, exit 7, its arms still summing. MO,
+  the driver's halving off by one: `ODD sI instr`, exit 9.
+
+**Limits.** x64 only: the slot class is this conformer's encodings, and a `B3`
+location vocabulary changes what a slot move is. A traced run carries no time
+figure. The ELF has no symbols, so nothing is attributed per function. A cell
+reused from a free list would write its tag and fields with no bump commit; the
+tool refuses that run at exit 7 until `E83` emits one and an arm classes it.
+
+Re-run: `tools/bench/crypto-kernel.sh trace`.

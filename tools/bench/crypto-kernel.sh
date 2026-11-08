@@ -6,8 +6,8 @@
 # prog/ and writes nothing into them: every subject is generated here and run
 # with `chirality run` / `chirality compile`, which carry no build ceremony.
 #
-# usage: tools/bench/crypto-kernel.sh [alloc|time|xor|sites|all|gcc]  (default all)
-# `all` is crypto-kernel-allocation.md's re-run and does not run `gcc`.
+# usage: tools/bench/crypto-kernel.sh [alloc|time|xor|sites|all|gcc|trace]  (default all)
+# `all` is crypto-kernel-allocation.md's re-run and does not run `gcc` or `trace`.
 #
 # The instrument is `heap-allocated` (lib/ports/process.port:36), the arena's
 # own bump cursor: heapptr - heapbase is total bytes ever allocated exactly,
@@ -370,4 +370,52 @@ CHIRAL
     NV+=("$(cat "$W/t")")
   done
   printf 'gcc -O2 -fno-tree-vectorize at N=1000000, 11 runs: %s\n' "$(printf '%s\n' "${NV[@]}" | sort -g | awk '{a[NR]=$1} END{printf "min %s s  median %s s  max %s s", a[1], a[int((NR+1)/2)], a[NR]}')"
+fi
+
+# ── trace: what a cell and a slot cost per block, tools/bench/step-count.py ──
+# Each subject at N = 1 and N = 3 single-stepped between its two heap-allocated
+# reads; per block is (N3 - N1) / 2, exact because the kernel is deterministic,
+# so an odd difference stops the mode (exit 9) and a refusal from the tool stops
+# it with the tool's own exit code. Then the minor faults of an untraced
+# N = 100,000 run beside the arena pages the two growing arms predict.
+if [ "$MODE" = trace ]; then
+  SC="$ROOT/tools/bench/step-count.py"
+  COLS="instr slot_load slot_store slot_lea field_rd field_wr alo galo bnw gbnw"
+  kv() { printf '%s\n' "$1" | head -1 | tr ' ' '\n' | sed -n "s/^$2=//p"; }
+  printf 'binary %s  %s B\n' "$(sha256sum "$ROOT/bin/chirality-bin"|cut -d' ' -f1)" "$(stat -c %s "$ROOT/bin/chirality-bin")"
+  printf 'head %s\n' "$(git -C "$ROOT" rev-parse HEAD)"
+  echo; echo "== trace, per 64-byte block, (N3-N1)/2 =="
+  declare -A PB FA
+  for s in sI sR1 sD sF sA sB; do
+    for n in 1 3; do
+      build "$W/$s.prog" "$n" "$W/e-$s-$n" || { echo "compile failed $s N=$n"; exit 2; }
+      out=$( (ulimit -s unlimited; python3 -I "$SC" "$W/e-$s-$n") ); rc=$?
+      printf '  %-3s N=%s %s\n' "$s" "$n" "$out"
+      [ "$rc" = 0 ] || exit "$rc"
+      [ "$n" = 1 ] && R1="$out" || R3="$out"
+    done
+    for c in $COLS; do
+      v1=$(kv "$R1" "$c"); v3=$(kv "$R3" "$c")
+      d=$((v3 - v1))
+      [ $((d % 2)) = 0 ] || { echo "ODD $s $c"; exit 9; }
+      PB[$s,$c]=$((d / 2))
+    done
+  done
+  echo; echo "== faults, untraced N=100000, five runs =="
+  for s in sI sR1 sD sF sA sB; do
+    build "$W/$s.prog" 100000 "$W/e-$s-big" || { echo "compile failed $s N=100000"; exit 2; }
+    f=$( (ulimit -s unlimited; python3 -I "$SC" "$W/e-$s-big" --faults 5) ); rc=$?
+    printf '  %-3s %s\n' "$s" "$f"
+    [ "$rc" = 0 ] || exit "$rc"
+    FA[$s]="$(kv "$f" min) to $(kv "$f" max)"
+  done
+  echo; echo "== per block: instructions, slot moves, field moves, bytes per arm; faults at N=100000 =="
+  printf '%-4s %7s %7s %7s %4s %6s %6s %4s %6s %4s %5s  %-17s %s\n' subj instr sl_ld sl_st lea fld_rd fld_wr alo galo bnw gbnw "faults min to max" "pages"
+  for s in sI sR1 sD sF sA sB; do
+    pg=$(( (100000 * (PB[$s,galo] + PB[$s,gbnw]) + 2048) / 4096 ))
+    printf '%-4s %7d %7d %7d %4d %6d %6d %4d %6d %4d %5d  %-17s %d\n' "$s" \
+      "${PB[$s,instr]}" "${PB[$s,slot_load]}" "${PB[$s,slot_store]}" "${PB[$s,slot_lea]}" \
+      "${PB[$s,field_rd]}" "${PB[$s,field_wr]}" "${PB[$s,alo]}" "${PB[$s,galo]}" \
+      "${PB[$s,bnw]}" "${PB[$s,gbnw]}" "${FA[$s]}" "$pg"
+  done
 fi
