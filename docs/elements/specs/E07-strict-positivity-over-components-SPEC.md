@@ -3,7 +3,7 @@ element: E07
 slug: strict-positivity-over-components
 title: Strict positivity and variance over each data declaration's strongly connected component
 design: arcs/parts/checker-core-CK14.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -26,8 +26,7 @@ Read at `HEAD` `5637b167`. `lib/surface/data.chiral`, `lib/surface/syntax.chiral
 `tools/` line below was read by `git show HEAD:`, since the shared working tree carries other
 lanes' uncommitted edits in `lib/evidence/gate-judge.chiral`, `lib/evidence/test-floor.chiral`,
 `lib/runtime/proc.chiral` and `tools/test/run-tests.sh`. The probes in §2 ran that binary over
-a `git archive` of `bin`, `lib` and `prog` at `HEAD` under
-`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e7s/`,
+a `git archive` of `bin`, `lib` and `prog` at `HEAD`, kept outside the tree,
 each one `bin/chirality check` under `timeout 20` and a 600 MB resident watchdog. No program
 was run and no compiler was built.
 
@@ -84,7 +83,7 @@ Line numbers are `HEAD`'s. The `new` column names the line in §3's text.
 | the refusal, design §5 question 8 | `jg-not-positive`, `not strictly positive: <field>` | the reason string is discarded at `:703`. `PosR` keeps its `Str` payload, which `tools/test/diag.sh:252` asserts. Two new reason strings, for `t-ann` and for `t-refine`/`t-row`, are never printed. `Judg` is unchanged, so Phase 24's arm counts do not move | agrees |
 | names | nothing said | `git grep -w` over `lib`, `prog` and `tools` at `HEAD` finds none of `refs-of`, `refs-any`, `refs-arms`, `refs-ents`, `refs-fields`, `refs-ctors`, `scc-graph`, `scc-adj`, `scc-get`, `scc-visit`, `scc-succs`, `scc-pop`, `scc-all`, `scc-rev`, `scc-comps`, `TjSt`, `tj-st`, `sp-members`, `sp-yeses`, `sp-seed`, `sp-round`, `sp-yes-in`, `sp-yes-count`, `sp-fix`, `sp-table`, `PosPlan`, `pplan`, `pos-plan`, `pos-comp-in`, `pos-comp`, `pos-table`, `mentions-ents?`, `grp-check-go`, `gate-positivity`, `positivity.sh` | agrees |
 | the gate's home, design §5 question 10 | deferred here | `records/author-calls.md:546` rules every gate native. The template is Phase 45, `tools/test/linear-record.sh` with `prog/gate-linear-record.chiral`: loader refusals over fixtures, each mutant a compiler built from `prog/compiler.prog` over a scratch `lib/` with one edit, each edit refused unless its needle matches once (`linear-record.sh:48-58`, `:85-106`) | constrains: Phase 81, §4 |
-| the phase number, `tools/test/run-tests.sh:359` | none | "a gate takes the first number that collides with nothing". Registered at `HEAD`: 61 the highest; the working tree adds `run_phase 46`, uncommitted. Claimed under `docs/elements/specs/`, untracked SPECs included: 62 to 75, 76 `E280`, 77 `E279`, 78 `E283`, 79 `E284`, and 80 `E84` (`docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md`, written beside this run, which first claimed 80 too; the session gave 80 to `E84`). `grep -rhoE '(Phase\|run_phase) 81\b'` over `docs`, `records`, `.planning`, `tools` and `prog` finds nothing | constrains: Phase 81 |
+| the phase number, `tools/test/run-tests.sh:359` | none | "a gate takes the first number that collides with nothing". Registered at `HEAD`: 61 the highest; the working tree adds `run_phase 46`, uncommitted. Claimed under `docs/elements/specs/`, untracked SPECs included: 62 to 75, 76 `E280`, 77 `E279`, 78 `E283`, 79 `E284`, 80 `E84` (`docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md`, written beside this run, which first claimed 80 too; the session gave 80 to `E84`, committed at `e617587e`), and 82 `E285` (`06fe8639`). `grep -rhoE '(Phase\|run_phase) 81\b'` over `docs`, `records`, `.planning`, `tools` and `prog` finds no claim of 81 but this file's, re-run at the audit on `a30f04b2` | constrains: Phase 81 |
 | Phase 12's fixture classes | the moved fixtures read under `reject` with a `; want:` header | `tools/test/test-floor.sh:43` lists `find tools/test/samples -name '*_reject_*.prog'` as `reject`, `:44` lists `punch/reject_*.prog` as `punch`. A basename that starts `reject_` holds no `_reject_`, so a fixture renamed inside `punch/` stays a punch row. The reject header is `; want: exit N, \`NEEDLE\`` (`prog/gate-test-floor.chiral:25-28`; e.g. `tools/test/samples/e168_reject_cap_drop.prog:13`). So each moves to `tools/test/samples/e7_reject_<name>.prog`, beside `e168_reject_*` and `e170_reject_*`. Phase 7 sweeps only `lib` and `prog` and skips `*_reject_*` (`run-tests.sh:184-188`). The `KNOWN_ACCEPT` rows go (`gate-test-floor.chiral:230-231`), or each reads red as a refused known accept (`:29-32`) | constrains: three renames, three headers, two rows deleted |
 | Phase 12's mutant MK, `gate-test-floor.chiral:463` | not in the design | at `HEAD` MK edits `punch/reject_wildcard_arm_drops_linear.prog`, which this element does not touch. `E269` (audited, unbuilt) retargets MK to `reject_positivity_the_annotation.prog`, with `reject_positivity_the_in_param.prog` its fallback (`E269-default-arm-SPEC.md:58`, `:125-127`). Both move here | constrains: step 0 stops if MK's base is a moved fixture |
 | `Term`'s shape under other lanes | not in the design | `E260` (audited) grows `t-pi` to five fields and lists `data.chiral:209` and `:268` as its pattern sites (`E260-closure-linear-SPEC.md:223`, `:243`); `E245` (audited) appends `(t-bits (w I64))` to `Term` (`E245-spelled-width-family-bits-n-SPEC.md:154`). With no `_` in `walk`, `mentions?` and `refs-of`, whichever lands second adds the slot or the arm in all three, and a missed one fails to load (CTL1, CTL3, CTL4) | constrains: step 0 reads `Term`'s arity |
@@ -110,7 +109,7 @@ with §3's `data.chiral` and `loader.chiral` in place.
 | P3 | a root importing `module/loader`, over `t2`; the same over `HEAD`'s `lib` | `OK`; `OK` |
 | P4 | P2 with each of §4's nine mutant edits applied in turn, each needle matched once | all nine `OK` |
 | P5 | controls over `t2`: `walk`'s `t-lit-s` arm deleted (CTL1); `mentions?`'s (CTL3); `refs-of`'s (CTL4); `(pt-name "x")` at the loader's call (CTL2); `scc-adj`'s `none` made `0` (CTL5) | CTL1, CTL3, CTL4 `load: non-exhaustive case`; CTL2, CTL5 `load: type mismatch` |
-| P6 | a Python model of §3's algorithm (`scripts/model.py` in the scratchpad above) over the row sources, under M0 and each mutant | M0: every R row refused at the field §4 pins, every A row admitted; each mutant's red set exactly as §4 predicts |
+| P6 | a Python model of §3's algorithm, kept outside the tree, over the row sources, under M0 and each mutant | M0: every R row refused at the field §4 pins, every A row admitted; each mutant's red set exactly as §4 predicts |
 
 P6 is a model, not the compiler; §4's predictions rest on it and on reading §3's code, and the
 first green run records every set end to end.
@@ -206,7 +205,11 @@ is reported with its first diagnostic.
     (`:324`); the replacement spans these two lines inclusive.
     `lib/module/loader.chiral`: each `old` text of step 1's nine loader edits, each once.
     `prog/gate-test-floor.chiral`: `  (cons (gtf-ka "reject_positivity_the_annotation.prog" "PRB-134")`
-    (`:230`) and `  (cons (gtf-ka "reject_positivity_the_in_param.prog" "PRB-134")` (`:231`).
+    (`:230`) and `  (cons (gtf-ka "reject_positivity_the_in_param.prog" "PRB-134")` (`:231`),
+    and the list's last line `        (the (List GtfKnown) nil)` (`:238`), its closing run
+    counted. `E260`, `E269` and `E271` (audited, unbuilt) each remove a row of the same list;
+    one that landed first leaves fewer rows and a shorter run, and step 1 takes two
+    parentheses from whatever run step 0 counts.
     `tools/test/linear-record.sh`: `mutant M1 '(let (s3 (grp-register s2 decls))' '(let (s3 s2)'`
     and `mutant M2 '(case (grp-check s3 decls)' '(case (grp-check s2 decls)'` (`:108-109`);
     if either changed, re-check that its needle still matches once in step 1's `loader.chiral`.
@@ -710,7 +713,8 @@ is reported with its first diagnostic.
       ; want: exit 1, `load: not strictly positive: f`
       ```
     - `prog/gate-test-floor.chiral:230-231`, the two PRB-134 `KNOWN_ACCEPT` rows, deleted.
-      The closing run after `nil)` on `:238` falls from ten parentheses to eight.
+      The closing run after `nil)` on `:238` falls from ten parentheses to eight at `HEAD`,
+      and by two from step 0's count in any case.
   - Phase 81: `prog/gate-positivity.chiral`, new, a raw entry module on
     `lib/evidence/gate-judge.chiral` in `prog/gate-linear-record.chiral`'s form, its entry
     `gate-positivity-main`, its header listing §4's rows and mutants; `tools/test/positivity.sh`,
@@ -805,7 +809,8 @@ is reported with its first diagnostic.
   - `docs/elements/catalog.md:101`: the state cell to `BUILT` with the new spans
     (`lib/surface/data.chiral:181-515`, `lib/module/loader.chiral:692-785`) and Phase 81.
   - `docs/arcs/checker-core-arc.md:214`, the roster row `checker-core/CK14`, `specced` to
-    `built`; `:92` and `:511-516`, which cite `walk`, `compute-sp`, `mentions?` and their `_`
+    `built`, its `data.chiral` lines (`:259`, `:283`, `:323`) and its two `punch/` fixture
+    paths re-cited to the lines step 1 left and the `e7_reject_*` paths; `:92` and `:511-516`, which cite `walk`, `compute-sp`, `mentions?` and their `_`
     arms at `HEAD`'s lines (design §6, hole 5), re-cited to the new lines and stating that
     neither walk has a `_` arm.
   - `docs/definitions/status-ledger.md:225` and `docs/definitions/bug-classes.md:83`: the
@@ -813,13 +818,17 @@ is reported with its first diagnostic.
     `jg-not-positive`, the PRB-134 fixtures at their new paths.
   - `records/lenses/problems.md`: PRB-16, PRB-134, PRB-159 and PRB-160, each `state:` to
     `FIXED` and its `owner:` line naming `E7` and Phase 81; PRB-134's `evidence:` line
-    re-pointed to the two `e7_reject_*` paths.
+    re-pointed to the two `e7_reject_*` paths, and PRB-16's to
+    `e7_reject_mutual_arrow_cycle.prog`. The four rows' `about:` and `evidence:` lines cite
+    `HEAD`'s code (`data.chiral:217`, `:247-294`, `:250`, `:270`, `:283`, `:284`;
+    `loader.chiral:722-727`), which step 1 rewrites or deletes: each is re-cited to the lines
+    step 1 left, the old line named as `$BASE`'s in a ⚑.
   - `docs/arcs/parts/memory-discipline-M8.md:422` and `docs/arcs/parts/enforcement-N70.md:286`:
     `tools/test/samples/_wip/flag1.prog:4` to `tools/test/samples/e7/a_buf.chiral:1`, each
     with a ⚑ note naming this element.
   - `records/checker-core.md`: a row appended at the end with the generations' sizes and wall
     times, the census's counts and movers, and the nine red sets.
-- **Land:** step 1's land over these eleven files as `L`, `D` empty, commit 1 in place of
+- **Land:** step 1's land over these nine files as `L`, `D` empty, commit 1 in place of
   `$BASE`, with check 2 dropped and check 4's blobs built from `$H`'s versions: each file is
   `$G show "$H:F"` with this step's edit made to it in `T`, hashed from `T`. A foreign
   unstaged edit in any of them is admitted by check 3 and carried by check 4's patch, as
@@ -959,9 +968,101 @@ argument mentions none.
     `refs-of` and the named arms of `walk` and `mentions?`; whichever lands after this adds the
     slot or the arm in all three.
   - `E275`, `E276` and `E277` share no `lib/` file with this element and are unaffected by it.
+  - Step 1 moves `loader.chiral`'s lines below `:720`: 7 up from `:728` to `:761`, 6 from
+    `:762` to `:787`, 2 after. Of the audited SPECs, `E260` cites two of them (`:738`, `:746`,
+    in `E242`'s block) and re-takes its targets at its step 0; every other `loader.chiral`
+    citation under `docs/elements/specs/` is above `:721`, where no line moves (`E271`'s
+    `:698`, `check-dfields`' `infer`, keeps its text).
+  - `E260`, `E269` and `E271` each remove a row of Phase 12's `KNOWN_ACCEPT` list and a
+    parenthesis of its closing run. `E271`'s step 0 re-takes the list if `E260` or `E269`
+    landed (`E271-refine-empty-SPEC.md:125-128`) and does not name this element; each of the
+    three re-takes it after this lands, nine rows having become seven.
 - **Related:** [[arcs/checker-core-arc]], [[arcs/parts/checker-core-CK14]], `E79`, `E242`,
   `E245`, `E260`, `E269`, `E275`, `E276`, `E277`, `E278`, `E279`, `checker-core/CK16`,
   `checker-core/CK42`, `checker-core/CK46`, [[records/checker-core]] CK-13,
   `records/lenses/problems.md` PRB-16, PRB-134, PRB-150, PRB-156, PRB-159, PRB-160, PRB-163,
   [[records/findings]] FD-152, `docs/definitions/bug-classes.md:83`,
   `docs/elements/specs/E07-strict-positivity-SPEC.md` (superseded).
+
+## 6. SPEC audit, 2026-11-08
+
+Read against the bundle (`tools/pack/pack.py E7 --audit spec`) and `HEAD` `a30f04b2`, every
+file by `git show HEAD:`. Between this SPEC's read base `5637b167` and `a30f04b2` nothing
+under `lib/`, `prog/`, `bin/` or `tools/` changed but `tools/pack/pack.py`; `bin/chirality-bin`
+hashes `17a6769dc042`. Probes ran that binary over a `git archive` of `HEAD`, kept outside the
+tree, each one `bin/chirality check` under `timeout 20` and a 700 MB resident watchdog. No
+program was run and no compiler was built.
+
+**Verdict: PASS.** No FLAG.
+
+- **Citation truth.** Opened at `HEAD`: `data.chiral:54-68`, `:116`, `:181`, `:188`,
+  `:191-195`, `:204-218`, `:214`, `:248-250`, `:266`, `:283`, `:310-315`, `:324`, the file's
+  last line; `syntax.chiral:19`, `:22-39` (17 arms); `parse.chiral:788-795`, `:791`;
+  `pool.port:13`; `prelude.chiral:182`; `loader.chiral:692-727`, `:749-761`, `:776-796`,
+  `:807`; `linear-record.sh:48-58`, `:70-109`; `diag.sh:252`; `author-calls.md:545`, `:546`;
+  `run-tests.sh:184-188`, `:359`; `test-floor.sh:43-44`; `gate-test-floor.chiral:25-32`,
+  `:230-231`, `:238` (ten after `nil)`), `:463`; `e168_reject_cap_drop.prog:13`; `E269`'s
+  `:58`, `:125-127`; `E260`'s `:223`, `:243`; `E245`'s `:154`; `E275`'s `:55`; `E277`'s `:59`;
+  `E278`'s `:222-231`; `E276`'s `:289-338`; `M8.md:422`; `N70.md:286`; `flag1.prog:3-4`;
+  `findings.md:5083-5085`; `working-discipline.md:15-72`; `registration.sh:31-33`; step 2's
+  `ledger.md:88`, `catalog.md:101`, the arc's `:92`, `:214`, `:216`, `:511-516`,
+  `status-ledger.md:225`, `bug-classes.md:83` (unmoved by `a30f04b2`'s in-place edits), the
+  banks' `:228-231` and `:181-183`. The compiler blob holds 217 `data` and 8 `porttype` forms;
+  `findings.md` returns 0 for the five prior-art terms. Size arithmetic holds: 144 to 335
+  lines, 53 comment or blank; `loader.chiral` 811 to 809, 44 diff lines. FIXes: the phase
+  row named `E84`'s SPEC untracked and omitted `E285`'s 82; two pointers into the session
+  scratchpad, which no reader can open, now say the probes are kept outside the tree.
+- **Code-forces honesty.** §3's two blocks, extracted from this file and applied to `HEAD`'s
+  `data.chiral` (`:181-324` replaced) and `loader.chiral` (each of the nine `old` texts
+  matched once), load: a root importing `surface/syntax` and `surface/data`, and one
+  importing `module/loader`, each `OK`; the same roots on `HEAD`'s `lib` `OK`. CTL1 to CTL5
+  re-run: CTL1, CTL3, CTL4 `load: non-exhaustive case`, CTL2, CTL5 `load: type mismatch`, as
+  P5. `load-data-group` is reached once per program (`parse.chiral:1533`,
+  `load-batch.chiral:112`), so `pos-plan` runs once over every data and the indexed porttypes'
+  `load-data` once each. Every carried item of the design's audit is met in §2.
+- **The fixed point.** `compute-sp` is monotone in the table: `walk-args` reads `sp-in` only
+  to admit, a `false` answering `pos-bad` and a `true` walking on, so a falling entry can only
+  turn `pos-ok` to `pos-bad`. Seeded `sp-yes`, each Jacobi round is pointwise at or below the
+  last, so an equal count over the component's first `k` entries is an equal table
+  (`sp-seed` and `sp-round` both put the members first, in `sp-members`' order), the stop is
+  the greatest fixed point, and it comes within (parameters + 1) rounds. A member's own
+  self-occurrence reads the table, not `under`'s assumption (PRB-159). Tarjan's emission is
+  reverse topological whatever the start, so `scc-rev` puts every container a component
+  names before it, and every non-member a field names is in an earlier component: an edge
+  from a member to it would put it in an earlier or the same component.
+- **Plan sizing.** Step 1 is one commit and says why nothing splits. FIXes: step 0 counted
+  no closing run, and `E260`, `E269` and `E271` each remove a row of the same list, so step 0
+  now re-takes `:238` and step 1 takes two from whatever it counts; step 2 left the arc's
+  `:214` citing `HEAD`'s walk lines and the `punch/` paths, and PRB-16's and the four rows'
+  `about:`/`evidence:` lines citing rewritten code; step 2 holds nine files, not eleven.
+  The land is `E276`'s with `D` added: `--force-remove` in the scratch index and the shared
+  one, `D` held to `$H`'s copy by check 3, `git diff --quiet HEAD -- <D>` in check 7. The
+  foreign edit in `run-tests.sh` (`run_phase 46` after `:409`) and step 1's line after
+  `:415` are separate hunks.
+- **Gate soundness.** The 25 row sources, built from §4's table, check on `HEAD`'s binary as
+  P1: R-c1 `… h`, R-n2 and R-n3 `… k`, A-n3c, A-v1, A-v2 `… k`, A-o1 and A-o2 `… t`, the other
+  sixteen `OK`. Each of the nine needles matches once (`grep -cF`, one line each) in §3's
+  text, and each patched text loads under `module/loader`. The red sets were re-derived
+  without the SPEC's model, from a transcription of §3's code over the rows with the prelude's
+  eight data where a row imports it: M0 refuses every R row at its pinned field and admits
+  every A row, and MK1 to MK9 give exactly §4's sets. Two refusals move field and stay red as
+  A rows: under MK2 and MK9, A-o1 refuses at `kids`, `Tree` itself, not at `t`. Under MK2
+  every R row keeps its field (`nested` in place of `arrow` or `nonpos`), and MK2's prelude
+  loads. MK7 alone reddens R-n3, the only row whose table moves at round 3. A mutant
+  compiler only checks R-s4; under MK4 and MK5 it compiles it, as the base binary does today.
+  Phase 12 after the moves: the three files land under `find tools/test/samples -name
+  '*_reject_*.prog'`, outside `punch/reject_*`, outside Phase 7's `lib` and `prog`; Phase 44
+  globs `tools/test/samples/*.prog` and reads the three as live roots for user naming only;
+  no judge pins a count of reject or known-accept rows.
+- **Residue.** Every `E#` named is minted. The prior-art sources owed to a `research` run
+  stand as owed.
+
+**Holes, each owed a row.** `E269`'s MK fallback names only the two PRB-134 fixtures, which
+this element refuses and moves, so `E269` stops at its step 0 once this lands and owes a
+revisit naming a base still accepted (`E269-default-arm-SPEC.md:125-127`). `E260`, `E269` and
+`E271` each count nine `KNOWN_ACCEPT` rows and a closing run of ten, and none names this
+element; whichever builds after it finds seven. `records/findings.md:5069` (FD-152 row 17)
+names `runs_mutual_arrow_cycle_total_diverges` by basename, which the move retires. The
+design's `:119`, `:126` and `:265-272` keep the `punch/` paths as its record.
+
+**Next:** implement `E7` from this SPEC, step 0 first, before `E275`.
