@@ -1,0 +1,440 @@
+; ===========================================================================
+; lib/compile-back.chiral  --  BRIDGE 1 (back half) + the lower->erase drive.
+;
+; The lowering-image end of the source->native pipeline. Reconstructs
+; lib/lower.chiral's LCore + TalTy from a neutral NDef (lib/lowspec.chiral) and
+; drives the chirality back half as far as this image reaches:
+;   NDef -> lower.LCore + TalTys -> compile-fn (SSA) -> erase-fn (neutral NFn).
+; The resulting NFns (lib/erased-nf.chiral) pass to the emit image (tal-ir),
+; which cannot coexist with tal-ssa here (the TFn/tt-case name collision).
+;
+; Lives in the lower image (imports "lower" + "tal-erase", both over tal-ssa);
+; CANNOT import "kernel" (TalTerm collision) -- hence the NDef hop from the front.
+; ===========================================================================
+
+(import "lowering/upper/lower")               ; LCore / LCArm / TalTy / CEnv / TalSig / compile-fn
+(import "lowering/upper/optimize")             ; E17: fold -- the tal->tal rewrite on the live path
+(import "lowering/tal/erase")           ; erase-fn : (List DData) TFn -> XF ; NFn
+(import "lowering/lowspec")             ; NTalTy / NCore / NArm / NDef
+(import "prelude/map")
+(import "prelude/string")
+(import "lowering/skip-diag")           ; E97: SkReason/SkRec + format-blame (single decl home)
+
+; ---- neutral -> lower.chiral's tal type ----------------------------------------
+(declare ntalty->talty      (-> NTalTy TalTy))
+(declare ntalty->talty-list (-> (List NTalTy) (List TalTy)))
+(def ntalty->talty (lam (t)
+  (case t
+    ((nt-i64) (tt-i64)) ((nt-str) (tt-str)) ((nt-bytes) (tt-bytes))
+    ((nt-word) (tt-word))
+    ((nt-data dn args) (tt-data dn (ntalty->talty-list args))))))
+(def ntalty->talty-list (lam (ts)
+  (case ts (nil nil) ((cons x r) (cons (ntalty->talty x) (ntalty->talty-list r))))))
+
+; ---- neutral -> lower.chiral's LCore --------------------------------------------
+(declare ncore->core       (-> NCore LCore))
+(declare ncore->core-list  (-> (List NCore) (List LCore)))
+(declare ncore->carms      (-> (List NArm) (List LCArm)))
+(declare ncore->cdflt      (-> (Maybe NCore) (Maybe LCore)))
+(def ncore->core (lam (c)
+  (case c
+    ((nc-var i)          (lc-var i))
+    ((nc-global n)       (lc-global n))
+    ((nc-prim n)         (lc-prim n))
+    ((nc-lit-i v)        (lc-lit-i v))
+    ((nc-lit-s v)        (lc-lit-s v))
+    ((nc-ann e)          (lc-ann (ncore->core e)))
+    ((nc-lam b)          (lc-lam (ncore->core b)))
+    ((nc-con dn cn args) (lc-con dn cn (ncore->core-list args)))
+    ((nc-let q v b)      (lc-let q (ncore->core v) (ncore->core b)))
+    ((nc-app f a)        (lc-app (ncore->core f) (ncore->core a)))
+    ((nc-case s arms d)  (lc-case (ncore->core s) (ncore->carms arms) (ncore->cdflt d))))))
+(def ncore->core-list (lam (cs)
+  (case cs (nil nil) ((cons x r) (cons (ncore->core x) (ncore->core-list r))))))
+(def ncore->carms (lam (as)
+  (case as (nil nil) ((cons a r) (case a ((narm cn nv b) (cons (lc-arm cn nv (ncore->core b)) (ncore->carms r))))))))
+(def ncore->cdflt (lam (m)
+  (case m (none (none)) ((some c) (some (ncore->core c))))))
+
+; ---- the fixed prim table (the pure I64 externs, mirroring native._PRIM_SIGS) -
+; lowering looks a used prim up in the CEnv; these are builtin, not Sig-declared.
+(def i64-binop TalSig (talsig (cons (tt-i64) (cons (tt-i64) nil)) (tt-i64)))
+; E259: the seal's three exits, which lowering/upper/seal-erase.chiral wraps
+; around a buffer block's result. No Sig declares them and no source can name
+; one; each retypes one word and erases to nb-id (erase.chiral prim2lib-table).
+(def prim-table (List (Pair Str TalSig))
+  (cons (pair "+" i64-binop) (cons (pair "-" i64-binop) (cons (pair "*" i64-binop)
+    (cons (pair "/" i64-binop) (cons (pair "%" i64-binop)
+    (cons (pair "seal-arr exit" (talsig (cons (tt-data "Buf" nil) nil) (tt-data "Arr" nil)))
+    (cons (pair "seal-harr exit" (talsig (cons (tt-data "Hbuf" nil) nil) (tt-data "Harr" nil)))
+    (cons (pair "seal-bytes exit" (talsig (cons (tt-data "Bbuf" nil) nil) (tt-bytes)))
+      nil)))))))))
+
+; ---- neutral NData -> lower.chiral's DData (the tag/boxing + ctor-field env) ---
+(declare ndctors->dctors (-> (List NDCtor) (List DCtor)))
+(def ndctors->dctors (lam (cs)
+  (case cs (nil nil) ((cons c r) (case c ((ndctor cn ftys)
+    (cons (dctor cn (ntalty->talty-list ftys)) (ndctors->dctors r))))))))
+(declare ndatas->ddatas (-> (List NData) (List DData)))
+(def ndatas->ddatas (lam (ds)
+  (case ds (nil nil) ((cons d r) (case d ((ndata dn cs)
+    (cons (ddata dn (ndctors->dctors cs)) (ndatas->ddatas r))))))))
+
+; ---- gather EVERY def's tal signature (so an inter-def call resolves) ---------
+(declare def-sigs (-> (List NDef) (List (Pair Str TalSig))))
+(def def-sigs (lam (defs)
+  (case defs (nil nil) ((cons d r) (case d ((ndef name params ret erased body)
+    (cons (pair name (talsig (ntalty->talty-list params) (ntalty->talty ret))) (def-sigs r))))))))
+
+; ---- erase a list of SSA TFns (with the real data env) to neutral NFns --------
+; XF errors -> br-err. `datas` is the whole-program env (never nil now), so a
+; con/case over a user data type erases with the correct tags + boxing.
+; ---- collect the program's string literals (deduped, first-occurrence order),
+; the literal TABLE: a string const lowers to i-const tt-str <index>; the same
+; table is shuttled to emit to place each payload in the data section. -----------
+(declare app-str (-> (List Str) (List Str) (List Str)))
+(def app-str (lam (xs ys) (case xs (nil ys) ((cons h t) (cons h (app-str t ys))))))
+(declare lits-mem (-> (List Str) Str Bool))
+(def lits-mem (lam (xs s) (case xs (nil false) ((cons x r) (case (str-eq x s) (true true) (false (lits-mem r s)))))))
+(declare clits-nc   (-> NCore (List Str)))
+(declare clits-ncl  (-> (List NCore) (List Str)))
+(declare clits-arms (-> (List NArm) (List Str)))
+(declare clits-dflt (-> (Maybe NCore) (List Str)))
+(def clits-nc (lam (c)
+  (case c
+    ((nc-lit-s v)        (cons v nil))
+    ((nc-var i)          nil)
+    ((nc-global n)       nil)
+    ((nc-prim n)         nil)
+    ((nc-lit-i v)        nil)
+    ((nc-ann e)          (clits-nc e))
+    ((nc-lam b)          (clits-nc b))
+    ((nc-con dn cn args) (clits-ncl args))
+    ((nc-let q v b)      (app-str (clits-nc v) (clits-nc b)))
+    ((nc-app f a)        (app-str (clits-nc f) (clits-nc a)))
+    ((nc-case s arms d)  (app-str (clits-nc s) (app-str (clits-arms arms) (clits-dflt d)))))))
+(def clits-ncl (lam (cs) (case cs (nil nil) ((cons x r) (app-str (clits-nc x) (clits-ncl r))))))
+(def clits-arms (lam (as) (case as (nil nil) ((cons a r) (case a ((narm cn nv b) (app-str (clits-nc b) (clits-arms r))))))))
+(def clits-dflt (lam (m) (case m (none nil) ((some c) (clits-nc c)))))
+(declare clits-defs (-> (List NDef) (List Str)))
+(def clits-defs (lam (defs) (case defs (nil nil) ((cons d r) (case d ((ndef nm p ret er b) (app-str (clits-nc b) (clits-defs r))))))))
+; first-occurrence dedup with TREE-SET membership -- the linear seen-list
+; scan was O(occurrences x distinct) interpreted. First-occurrence order is
+; unchanged, so emitted bytes are too.
+(declare dedup-str (-> (List Str) (Map Str I64) (List Str)))
+(def dedup-str (lam (xs seen)
+  (case xs (nil nil)
+    ((cons x r) (case (m-lookup Str I64 str-cmp x seen)
+      ((some v) (dedup-str r seen))
+      (none (cons x (dedup-str r (m-insert Str I64 str-cmp x 1 seen)))))))))
+(declare program-lits (-> (List NDef) (List Str)))
+(def program-lits (lam (defs) (dedup-str (clits-defs defs) (m-empty Str I64))))
+
+(data BR () (br-ok (fns (List NFn)) (lits (List Str)) (skips (List SkRec))) (br-err (msg Str)))
+
+; ---- lower + erase EVERY def, accumulating all emitted TFns -------------------
+; Each def compiles under a CEnv carrying the WHOLE program's fn sigs (inter-def
+; calls) + the data env (con/case). compile-fn returns main + outlined extras;
+; all of them join one flat TFn list the emitter resolves labels across.  The
+; accumulator is held reversed: each def's TFns are pushed onto its front and the
+; `nil` arm reverses it once, so the list keeps def order and in-def order (LE28).
+(declare rev-tfn-onto (-> (List TFn) (List TFn) (List TFn)))
+(def rev-tfn-onto (lam (xs acc) (case xs (nil acc) ((cons h t) (rev-tfn-onto t (cons h acc))))))
+; nprim transport -> a prim-table entry; the whole extern table for the program.
+(declare nprim->ts (-> NPrim (Pair Str TalSig)))
+(def nprim->ts (lam (np) (case np ((nprim nm params ret)
+  (pair nm (talsig (ntalty->talty-list params) (ntalty->talty ret)))))))
+(declare nprims->table (-> (List NPrim) (List (Pair Str TalSig))))
+(def nprims->table (lam (ps) (case ps (nil nil) ((cons p r) (cons (nprim->ts p) (nprims->table r))))))
+(declare app-ts (-> (List (Pair Str TalSig)) (List (Pair Str TalSig)) (List (Pair Str TalSig))))
+(def app-ts (lam (xs ys) (case xs (nil ys) ((cons h t) (cons h (app-ts t ys))))))
+
+; ---- prune emitted TFns whose call targets are not available (a skipped def
+; leaves a lowered caller referencing a missing label) -- iterate to a fixpoint,
+; mirroring lower.py's cascade (a caller of a non-lowered def is itself dropped).
+(declare instr-call (-> Instr (List Str)))
+(def instr-call (lam (i) (case i ((i-call dst f srcs ty) (cons f nil)) (_ nil))))
+(declare instrs-calls (-> (List Instr) (List Str)))
+(def instrs-calls (lam (is) (case is (nil nil) ((cons i r) (app-str (instr-call i) (instrs-calls r))))))
+(declare block-calls (-> Block (List Str)))
+(declare bterm-calls (-> TalTerm (List Str)))
+(declare branches-calls (-> (List Branch) (List Str)))
+(def block-calls (lam (b) (case b ((block is t) (app-str (instrs-calls is) (bterm-calls t))))))
+(def bterm-calls (lam (t) (case t
+  ((t-ret s) nil)
+  ((tt-case s brs d) (app-str (branches-calls brs) (case d (none nil) ((some db) (block-calls db))))))))
+(def branches-calls (lam (brs) (case brs (nil nil) ((cons b r) (case b ((branch cn dsts body) (app-str (block-calls body) (branches-calls r))))))))
+(declare tfn-nm (-> TFn Str))
+(def tfn-nm (lam (f) (case f ((tfn nm ps ret body nr) nm))))
+; A kept function travels as its TFn paired with the NFn its one erase produced
+; (LE27): prune reads the TFn half, the emitter receives the NFn half.
+(declare fp-names (-> (List (Pair TFn NFn)) (List Str)))
+(def fp-names (lam (fs) (case fs (nil nil) ((cons p r) (case p ((pair f nf) (cons (tfn-nm f) (fp-names r))))))))
+(declare fp-nfns (-> (List (Pair TFn NFn)) (List NFn)))
+(def fp-nfns (lam (fs) (case fs (nil nil) ((cons p r) (case p ((pair f nf) (cons nf (fp-nfns r))))))))
+(declare cb-all-in (-> (List Str) (List Str) Bool))
+(def cb-all-in (lam (xs avail) (case xs (nil true) ((cons x r) (case (lits-mem avail x) (true (cb-all-in r avail)) (false false))))))
+(declare fp-count (-> (List (Pair TFn NFn)) I64))
+(def fp-count (lam (fs) (case fs (nil 0) ((cons p r) (+ 1 (fp-count r))))))
+(declare prim-names (-> (List (Pair Str TalSig)) (List Str)))
+(def prim-names (lam (ps) (case ps (nil nil) ((cons p r) (case p ((pair k v) (cons k (prim-names r))))))))
+
+; drop TFns the erase step cannot handle (e.g. a non-native prim like str->i64):
+; one erase-fn per TFn, keeping each success paired with its NFn. Runs BEFORE prune, so
+; a dropped fn's callers cascade-drop too. The erase (not compile-fn) is the
+; authority on the prim subset (op-parse / prim2lib are the authority) -- crossings (put/print) erase fine.
+; Returns kept (TFn, NFn) pairs + skip records for each dropped fn with the offending op.
+(declare first-nonlowering-op (-> TFn (Maybe Str)))
+(declare filter-erasable (-> (List DData) (List TFn) (Pair (List (Pair TFn NFn)) (List SkRec))))
+(def filter-erasable (lam (datas fs)
+  (case fs (nil (pair nil nil))
+    ((cons f r) (case (erase-fn datas f)
+      ((xf-err m) (case (first-nonlowering-op f)
+        (none (case (filter-erasable datas r) ((pair kept skips) (pair kept skips))))
+        ((some op) (case (filter-erasable datas r) ((pair kept skips)
+          (pair kept (cons (mk-skrec (tfn-nm f) (sk-extern op)) skips)))))))
+      ((xf-ok nf) (case (filter-erasable datas r) ((pair kept skips)
+        (pair (cons (pair f nf) kept) skips)))))))))
+
+; first call name in `calls` not present in `avail` (for callee-blame cascade)
+(declare first-missing (-> (List Str) (List Str) (Maybe Str)))
+(def first-missing (lam (calls avail)
+  (case calls
+    (nil (none))
+    ((cons c r) (case (lits-mem avail c)
+      (true (first-missing r avail))
+      (false (some c)))))))
+
+(declare prune-pass (-> (List Str) (List (Pair TFn NFn)) (List SkRec) (Pair (List (Pair TFn NFn)) (List SkRec))))
+(def prune-pass (lam (avail fs skips) (case fs (nil (pair nil skips))
+  ((cons p r) (case p ((pair f nf) (case (cb-all-in (block-calls (case f ((tfn nm ps ret body nr) body))) avail)
+    (true (case (prune-pass avail r skips) ((pair kept more-skips)
+      (pair (cons p kept) more-skips))))
+    (false (case (first-missing (block-calls (case f ((tfn nm ps ret body nr) body))) avail)
+      (none (prune-pass avail r skips))
+      ((some cn) (prune-pass avail r (cons (mk-skrec (tfn-nm f) (sk-callee cn)) skips))))))))))))
+
+(declare prune-fix (-> (List Str) (List (Pair TFn NFn)) (Pair (List (Pair TFn NFn)) (List SkRec))))
+(def prune-fix (lam (primnames fs)
+  (case (prune-pass (app-str primnames (fp-names fs)) fs nil) ((pair kept skips)
+    (case (=i (fp-count kept) (fp-count fs))
+      (true (pair kept skips))
+      (false (case (prune-fix primnames kept) ((pair kept2 skips2)
+        (pair kept2 (lapp-skip skips skips2))))))))))
+
+; ---- E17: the optimizer's fold, on the shipping path -------------------------
+; Every TFn `compile-fn` emits passes through `fold`
+; (`lib/lowering/upper/optimize.chiral`) and the residual is adopted.
+;
+; ⚑ THE REWRITE IS `fold` ALONE, AND `dead` IS EXCLUDED BY MEASUREMENT.
+; `optimize` is `dead (fold fn)`.  Wired whole, the compiler reaches a fixpoint
+; and miscompiles itself: `tools/test/run-tests.sh` runs `293 passed, 98 failed`
+; against a promoted `C2 == C3`, with `91 roots built, 0 failed` -- every program
+; still compiles and many compute the wrong value.  Attributed by two
+; single-pass builds over `tools/test/row.sh`: `fold` alone is `42 passed, 0
+; failed`, `dead` alone is `33 passed, 9 failed`, so the defect is the DCE pass
+; and the folder is clean.  Repairing `dead` is E17's remaining work and it is
+; not this call site's.
+;
+; ⚑ THE `chk-ok` GUARD THAT USED TO SIT HERE IS GONE, BY THE AUTHOR'S RULING
+; OF 2026-09-08 (records/lenses/problems.md PRB-70).  It ran `ck-fn` over each
+; folded residual and fell back to the un-folded `t` on refusal, which put
+; `lowering/tal/check` inside the compiler closure and reddened
+; `tools/test/tal-check.sh` G18.  Measured for the ruling: forcing that guard to
+; answer `chk-ok`, which is what this loop now does, emits a byte-identical blob
+; at 1,241,464 bytes.  The 32 refusals it fell back on were all one shape, a TFn
+; calling its own outlined `<name>$0` block whose signature `lower-pool` never
+; puts in the `CEnv`, so the guard bought no shipped byte.  The census over the
+; emitted TFns still runs, from outside the closure:
+; `prog/optimizer-census.prog` under `tools/test/opt-census.sh`.
+(declare opt-tfns (-> (List TFn) (List TFn)))
+(def opt-tfns (lam (ts)
+  (case ts
+    (nil nil)
+    ((cons t r) (cons (fold t) (opt-tfns r))))))
+
+; E256: `lower-defs` splits at the prune.  `lower-pool` is its loop up to and
+; including `filter-erasable`, so a caller can keep the pool the prune reads.  It
+; answers ((the erasable pool, erase skips), lower skips).
+(declare lower-pool (-> (List Str) (List (Pair Str TalSig)) (List (Pair Str TalSig)) (List DData) (List NDef) (List TFn) (List SkRec) (Pair (Pair (List (Pair TFn NFn)) (List SkRec)) (List SkRec))))
+(def lower-pool (lam (lits prims fnsigs datas defs acc skips)
+  (case defs
+    (nil (pair (filter-erasable datas (rev-tfn-onto acc nil)) skips))
+    ((cons d r) (case d ((ndef name params ret erased body)
+      (let (ptys (ntalty->talty-list params))
+      (let (rty  (ntalty->talty ret))
+      (let (ce   (cenv prims fnsigs datas lits))
+        (case (compile-fn ce name (ncore->core body) ptys erased rty)
+          ; a def the back cannot lower is SKIPPED (not fatal) -- mirrors
+          ; lower.py.lower_all, whose skipped map is non-fatal. The front's peel
+          ; gate (types lower) is coarser than the back's body compile, so a def
+          ; can pass peel yet fail here; a reachable skipped def surfaces as a
+          ; missing label at emit, not a whole-program abort.
+          ((le-skip er)        (lower-pool lits prims fnsigs datas r acc
+                                (cons (mk-skrec name (sk-extern er)) skips)))
+          ((le-ok main extra)  (lower-pool lits prims fnsigs datas r (rev-tfn-onto (opt-tfns (cons main extra)) acc) skips))))))))))))
+
+(declare lower-defs (-> (List Str) (List (Pair Str TalSig)) (List (Pair Str TalSig)) (List DData) (List NDef) (List TFn) (List SkRec) BR))
+(def lower-defs (lam (lits prims fnsigs datas defs acc skips)
+  (case (lower-pool lits prims fnsigs datas defs acc skips) ((pair fe lsk) (case fe ((pair filtered fskips)
+    (case (prune-fix (prim-names prims) filtered) ((pair pruned pskips)
+      (br-ok (fp-nfns pruned) lits (lapp-skip lsk (lapp-skip fskips pskips)))))))))))
+
+; ---- skip-chain diagnostics pure helpers (E97) ------------------------------
+; Check if an op name is in the erasure-lowerable set (op-parse ∪ prim2lib ∪ inline cases)
+(declare first-nonlowering-instr (-> (List Instr) (Maybe Str)))
+(declare first-nonlowering-term (-> TalTerm (Maybe Str)))
+(declare first-nonlowering-branches (-> (List Branch) (Maybe Str)))
+(declare first-nonlowering-block (-> Block (Maybe Str)))
+(declare lowerable-prim? (-> Str Bool))
+(def lowerable-prim? (lam (op)
+  (case (op-parse op)
+    ((some o) true)
+    (none (case (prim2lib op)
+      ((some lib) true)
+      (none (case (str-eq op "bget") (true true)
+        (false (case (str-eq op "blen") (true true)
+          (false (case (str-eq op "str-len") (true true)
+            (false false))))))))))))
+
+; Find the first non-lowering prim op name in an instruction list
+(def first-nonlowering-instr (lam (is)
+  (case is
+    (nil (none))
+    ((cons i r) (case i
+      ((i-prim dst op srcs ty) (case (lowerable-prim? op)
+        (true (first-nonlowering-instr r))
+        (false (some op))))
+      (_ (first-nonlowering-instr r)))))))
+
+; Find the first non-lowering op in a TFn (scan block + term branches)
+(def first-nonlowering-term (lam (t)
+  (case t
+    ((t-ret s) (none))
+    ((tt-case s brs d) (first-nonlowering-branches brs)))))
+
+(def first-nonlowering-branches (lam (brs)
+  (case brs
+    (nil (none))
+    ((cons b r) (case b ((branch cn dsts body)
+      (case (first-nonlowering-block body)
+        (none (first-nonlowering-branches r))
+        ((some op) (some op)))))))))
+
+(def first-nonlowering-block (lam (b)
+  (case b ((block is t)
+    (case (first-nonlowering-instr is)
+      (none (first-nonlowering-term t))
+      ((some op) (some op)))))))
+
+(def first-nonlowering-op (lam (f)
+  (case f ((tfn nm ps ret body nr)
+    (first-nonlowering-block body)))))
+
+; THE BACK ENTRY: the whole program (every lowerable NDef) + the data env ->
+; br-ok (List NFn) / br-err msg. Reconstructs the lower inputs per def, compiles
+; each to typed SSA under a program-wide CEnv, then erases every emitted TFn to
+; the neutral NFns the emit image consumes.
+; E187: the fourth parameter is the SEED skip list.  lower-defs has held the
+; seat since E97 and back-program passed it `nil`; the entry now offers it, so
+; closconv's stated causes reach the message without reaching past this entry.
+(def back-program (-> (List NDef) (List NData) (List NPrim) (List SkRec) BR)
+  (lam (defs ndatas nprims dsk)
+    (lower-defs (program-lits defs)
+                (app-ts (nprims->table nprims) prim-table)
+                (def-sigs defs) (ndatas->ddatas ndatas) defs nil dsk)))
+
+; ---- E256 step 3(f): the lowering decides closure admission -----------------
+; `back-program-x` is `back-program`, and beside the BR it answers which arms
+; of a dispatcher that did not survive do not lower, as (ctor, dispatcher
+; arity, why).  Each arm of such a dispatcher is lowered alone, as a one-arm
+; case under the dispatcher's own parameters, through `compile-fn`, `fold` and
+; `filter-erasable` as any def is, and then pruned against `lower-pool`'s pool
+; less the dispatchers' own functions, with every `$applyn<n>` name taken as
+; present.  That last step is what makes the reading exact: an arm is blamed
+; for what it does itself, or for a callee that fails with every dispatcher
+; present, never for a dispatcher another arm broke.  The answer is nil when
+; no dispatcher carries a skip record, so a program whose dispatchers lower
+; pays one scan of its skip list.  The probe defs never reach emission.
+(declare fp-app (-> (List (Pair TFn NFn)) (List (Pair TFn NFn)) (List (Pair TFn NFn))))
+(def fp-app (lam (xs ys) (case xs (nil ys) ((cons h t) (cons h (fp-app t ys))))))
+(def disp? (-> Str Bool) (lam (nm) (str-starts-with "$applyn" nm)))
+(declare disp-names (-> (List NDef) (List Str)))
+(def disp-names (lam (ds) (case ds (nil nil) ((cons d r) (case d ((ndef nm p ret er b)
+  (case (disp? nm) (true (cons nm (disp-names r))) (false (disp-names r)))))))))
+(declare any-disp-skip (-> (List SkRec) Bool))
+(def any-disp-skip (lam (sk) (case sk (nil false) ((cons s r)
+  (case (disp? (skrec-name s)) (true true) (false (any-disp-skip r)))))))
+(declare drop-disp-fns (-> (List (Pair TFn NFn)) (List (Pair TFn NFn))))
+(def drop-disp-fns (lam (fs) (case fs (nil nil) ((cons p r) (case p ((pair f nf)
+  (case (disp? (tfn-nm f)) (true (drop-disp-fns r)) (false (cons p (drop-disp-fns r))))))))))
+; peel the dispatcher's n+1 lambdas: (n, the scrutinee, the arms) or none
+(data DispB () (dispb (n I64) (scrut NCore) (arms (List NArm))))
+(declare disp-body (-> NCore I64 (Maybe DispB)))
+(def disp-body (lam (b k) (case b
+  ((nc-lam x) (disp-body x (+ k 1)))
+  ((nc-ann x) (disp-body x k))
+  ((nc-case s as d) (some (dispb (- k 1) s as)))
+  (_ (none)))))
+(declare rewrap-lams (-> I64 NCore NCore))
+(def rewrap-lams (lam (k b) (case (<=i k 0) (true b) (false (nc-lam (rewrap-lams (- k 1) b))))))
+; one arm's probe def; its name cannot start with "$applyn"
+(def probe-name (-> I64 Str Str) (lam (n cn) (str-cat "$armprobe" (str-cat (i64->str n) (str-cat "_" cn)))))
+(data Probe () (probe (cn Str) (n I64) (pname Str)))
+; lower each probe: the failures now, and the pool and probes that lowered
+(data PrR () (prr (fails (List (Pair Str (Pair I64 Str)))) (pool (List (Pair TFn NFn))) (live (List Probe))))
+(declare probe-arms (-> CEnv (List DData) Str (List NTalTy) NTalTy (List I64) I64 NCore (List NArm) PrR PrR))
+(def probe-arms (lam (ce datas dn params ret erased n scrut as acc) (case as (nil acc) ((cons a r) (case a ((narm cn nv ab)
+  (let (pn (probe-name n cn))
+  (let (body (rewrap-lams (+ n 1) (nc-case scrut (cons a nil) (none))))
+  (case acc ((prr fails pool live)
+    (probe-arms ce datas dn params ret erased n scrut r
+      (case (compile-fn ce pn (ncore->core body) (ntalty->talty-list params) erased (ntalty->talty ret))
+        ((le-skip er) (prr (cons (pair cn (pair n (str-cat "its arm does not lower: " er))) fails) pool live))
+        ((le-ok main extra) (let (ts (opt-tfns (cons main extra)))
+          (case (filter-erasable datas ts) ((pair kept fsk)
+            (case (=i (fp-count kept) (l-llen TFn ts))
+              (false (prr (cons (pair cn (pair n "its arm does not erase")) fails) pool live))
+              (true (prr fails (fp-app kept pool) (cons (probe cn n pn) live))))))))))))))))))))
+(declare probe-disps (-> CEnv (List DData) (List SkRec) (List NDef) PrR PrR))
+(def probe-disps (lam (ce datas sk ds acc) (case ds (nil acc) ((cons d r) (case d ((ndef nm params ret erased b)
+  (case (and (disp? nm) (case (find-skip sk nm) ((none) false) ((some x) true)))
+    (false (probe-disps ce datas sk r acc))
+    (true (case (disp-body b 0)
+      ((none) (probe-disps ce datas sk r acc))
+      ((some db) (case db ((dispb n scrut as)
+        (probe-disps ce datas sk r (probe-arms ce datas nm params ret erased n scrut as acc))))))))))))))
+; the records a pruned probe's chain walks: the probe's own prune records,
+; then the round's, less every `defunc`-tagged one.  A `sk-defunc` record's
+; `skwhy-name` is its own global (skip-diag.chiral:25-26), so `blame-chain`'s
+; callee arm would walk it to itself until the fuel ran out.
+(declare skip-nodefunc (-> (List SkRec) (List SkRec)))
+(def skip-nodefunc (lam (sk) (case sk (nil nil) ((cons s r)
+  (case (str-eq (skwhy-tag (skrec-why s)) "defunc")
+    (true (skip-nodefunc r))
+    (false (cons s (skip-nodefunc r))))))))
+; a lowered probe the prune dropped: blamed on the whole chain below the callee
+; the prune names first, joined as `format-blame` joins a skip chain
+(declare probe-pruned (-> (List Str) (List SkRec) (List Probe) (List (Pair Str (Pair I64 Str))) (List (Pair Str (Pair I64 Str)))))
+(def probe-pruned (lam (kept recs ps acc) (case ps (nil acc) ((cons p r) (case p ((probe cn n pn)
+  (case (lits-mem kept pn)
+    (true (probe-pruned kept recs r acc))
+    (false (probe-pruned kept recs r (cons (pair cn (pair n
+      (case (find-skip recs pn)
+        ((none) "its arm calls a def that does not lower")
+        ((some s) (str-cat "its arm calls " (join-arrows (blame-chain recs (skwhy-name (skrec-why s)) 100))))))) acc))))))))))
+(declare back-program-x (-> (List NDef) (List NData) (List NPrim) (List SkRec) (Pair BR (List (Pair Str (Pair I64 Str))))))
+(def back-program-x (lam (defs ndatas nprims dsk)
+  (let (lits (program-lits defs))
+  (let (prims (app-ts (nprims->table nprims) prim-table))
+  (let (fnsigs (def-sigs defs))
+  (let (datas (ndatas->ddatas ndatas))
+    (case (lower-pool lits prims fnsigs datas defs nil dsk) ((pair fe lsk) (case fe ((pair filtered fskips)
+      (case (prune-fix (prim-names prims) filtered) ((pair pruned pskips)
+        (let (sk (lapp-skip lsk (lapp-skip fskips pskips)))
+        (let (br (br-ok (fp-nfns pruned) lits sk))
+          (case (any-disp-skip sk)
+            (false (pair br nil))
+            (true (case (probe-disps (cenv prims fnsigs datas lits) datas sk defs (prr nil nil nil)) ((prr fails pool live)
+              (case (prune-fix (app-str (prim-names prims) (disp-names defs)) (fp-app pool (drop-disp-fns filtered))) ((pair kept2 psk2)
+                (pair br (probe-pruned (fp-names kept2) (skip-nodefunc (lapp-skip psk2 sk)) live fails))))))))))))))))))))))

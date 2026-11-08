@@ -1,0 +1,428 @@
+; gate-judge (E208 step 2) -- the judge floor: what a native judge needs beside
+; the pure core it judges with (evidence/expect). Every top-level name here is
+; prefixed `gj-`. It is built beside the test floor and never inside the
+; compiler (docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md §1).
+;
+; THE CLOSURE RULE. Its imports are evidence/expect, runtime/proc, ports/ports
+; and the preludes, and nothing under lowering/, typing/, surface/, module/ or
+; memory/. A judge on this floor so carries no module that defines what it
+; judges (records/author-calls.md:545, the Q5 closure condition), and it does
+; not carry the compiler's read loop either: it has its own, below, under a
+; prefixed name (the tree's third copy; binary-split/B1 owns unifying them).
+;
+; NO EXTERN, NO PORTTYPE. Every crossing comes from lib/ports/
+; (records/author-calls.md:698): `open-ro` (ports/file, the read-only open,
+; E240), `open-create` (ports/file, the one write), `read`, `write-fd`,
+; `adopt-fd` and `fd-close` (ports/fd), `put` (ports/stdio).
+; A judge declares none either, and never redeclares `open-ro`.
+;
+; What it gives a judge: a file read (`gj-read-path`), the stdin line list
+; (`gj-stdin-lines`), the outcome sum of a bounded run (`GjRunR`; `gj-run`'s
+; body and its first caller are step 3's, over enforcement/N52's bounded spawn,
+; and nothing here stands in for it), a row check (`gj-row`), the residue
+; accounting of decisions/decision-census-gates (`gj-residue`), a mutant's
+; text edit and its whole-file write to a scratch path (`gj-edit`,
+; `gj-write-path`, SPEC §3 step 2b), and the tally (`gj-tally`) that
+; tools/test/run-tests.sh's `run_phase` parses.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")                ; open-ro, open-create, read, write-fd, adopt-fd, fd-close, put
+(import "runtime/proc")               ; SpawnErr, nul-byte
+(import "evidence/expect")            ; Obs, Expect, ex-check, obs-show
+(import "evidence/host-stop")         ; host-spawn-cause, host-stop, host-stopped? (E257)
+
+; ===========================================================================
+; 1. THE FILE READ. Open read-only, read 64K chunks to EOF, release the
+;    descriptor. The chunks are kept in a list and joined ONCE, pairwise: a
+;    loop that `bcat`s each chunk onto the accumulator copies the whole prefix
+;    every round, quadratic in the chunk count (SPEC §3 step 2, measured over
+;    FD-86's 2,685,438 B pin: 56 MB allocated against about 16 MB pairwise).
+; ===========================================================================
+(data GjReadR ()
+  (gj-read-ok  (b Bytes))
+  (gj-read-err (path Str) (errno I64)))   ; open-ro's negative errno, as returned
+
+; balanced concatenation, the shape of `bcat-all`
+; (lib/lowering/mach/asm-reloc.chiral:138-154), copied under a `gj-` name
+; because that module sits inside the compiler's closure.
+(def gj-bcat-pairs (-> (List Bytes) (List Bytes))
+  (lam (bs)
+    (case bs
+      (nil (the (List Bytes) nil))
+      ((cons a rest)
+        (case rest
+          (nil (cons a (the (List Bytes) nil)))
+          ((cons b more) (cons (bcat a b) (gj-bcat-pairs more))))))))
+
+(def gj-bcat-all (-> (List Bytes) Bytes)
+  (lam (bs)
+    (case bs
+      (nil (str->bytes ""))
+      ((cons a rest)
+        (case rest
+          (nil a)
+          (_ (gj-bcat-all (gj-bcat-pairs bs))))))))
+
+; the chunks, newest first; an empty read is EOF.
+(def gj-read-chunks (=> I64 (List Bytes) (List Bytes))
+  (lam (fd acc)
+    (let (chunk (read fd 65536))
+      (case (=i (blen chunk) 0)
+        (true acc)
+        (false (gj-read-chunks fd (cons chunk acc)))))))
+
+; every byte of an open descriptor, joined once.
+(def gj-read-fd (=> I64 Bytes)
+  (lam (fd)
+    (gj-bcat-all (reverse Bytes (gj-read-chunks fd (the (List Bytes) nil))))))
+
+; `fd-close` takes the linear Fd, so a raw descriptor is released by minting
+; the cap and consuming it once (prog/scriba/file-io.chiral:37-38).
+(def gj-close-fd (=> I64 Unit)
+  (lam (fd)
+    (let ((1 cap (adopt-fd fd)))
+      (fd-close cap))))
+
+(def gj-read-path (=> Str GjReadR)
+  (lam (path)
+    (let (fd (open-ro (bcat (str->bytes path) nul-byte)))
+      (case (<i fd 0)
+        (true (gj-read-err path fd))
+        (false
+          (let (bs (gj-read-fd fd))
+            (do (gj-close-fd fd) (gj-read-ok bs))))))))
+
+; ===========================================================================
+; 2. THE STDIN LINE LIST. A judge's inputs arrive as lines on stdin, the
+;    registration witness's idiom. Empty lines carry nothing and are dropped,
+;    so a trailing newline adds no line. A child the judge runs later inherits
+;    this stdin already read to EOF (SPEC §2).
+; ===========================================================================
+(def gj-drop-empty (-> (List Str) (List Str))
+  (lam (ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (=i (str-len l) 0)
+          (true (gj-drop-empty r))
+          (false (cons l (gj-drop-empty r))))))))
+
+(def gj-stdin-lines (=> Unit (List Str))
+  (lam (u)
+    (gj-drop-empty (str-split "\n" (bytes->str (gj-read-fd 0))))))
+
+; ===========================================================================
+; 3. A BOUNDED RUN'S OUTCOME. Four arms and no sentinel exit code: a signal, a
+;    passed deadline and a failed spawn are each their own arm, so a consumer
+;    reads each as a failing row with its reason. `out` is an `ob-stdout` and
+;    `err` an `ob-stderr`, captured apart. `gj-run`, which returns this, runs
+;    over enforcement/N52's bounded spawn (records/author-calls.md:703, ruled
+;    (B)), built as E241: `proc-spawn` (lib/runtime/proc.chiral) runs the
+;    child in a cgroup v2 cgroup of its own under the caller's Deadline and
+;    Grace, captures stdout and stderr apart, and `wait` decodes the end. No
+;    shell `timeout` and no `2>file` stands in. Prior art: FD-100 (the
+;    deadline held in the parent, both pipes drained together), FD-114 (a
+;    group kill misses a descendant that calls `setsid`; `cgroup.kill`, which
+;    E241 uses, reaches it), FD-125 (the cgroup mechanics E241 measured).
+; ===========================================================================
+(data GjRunR ()
+  (gj-ran       (exit Obs) (out Obs) (err Obs))
+  (gj-signaled  (sig I64) (out Bytes) (err Bytes))
+  (gj-timed-out (out Bytes) (err Bytes))
+  (gj-spawn-err (e SpawnErr))
+  (gj-cg-fault  (fault CgFault) (end ExitStatus) (out Bytes) (err Bytes)))
+
+; gj-run: the pre-built ELF at `path`, run with itself as argv[0] and no other
+; argument, under `dl` and `gr` (SPEC §3 step 3). It inherits the judge's stdin,
+; already read to EOF (SPEC §2), and its stack limit (RLIMIT_STACK is kept
+; across fork and execve; the spawn path sets none). E241's outcomes map one to
+; one onto the four arms:
+;   sp-err e, the host's      -> host-stop: exit 99 and the reserved line
+;                                (se-nocgroup, a failed fork; evidence/host-stop,
+;                                E257 step 1), so no judge reads it as a row
+;   sp-err e, the judge's     -> gj-spawn-err e  (a bad argv, and an exec
+;                                failure, se-noexec, which a missing path is)
+;   wait gives exited code    -> gj-ran (ob-exit code) (ob-stdout out) (ob-stderr err)
+;   wait gives signaled sig   -> gj-signaled sig out err
+;   wait gives timed-out end  -> gj-timed-out out err  (the direct child's
+;                                nested end is dropped: the deadline passing is
+;                                the outcome, however the kill then landed)
+;   wait gives cgroup-kept, the host's side (ck-host n)
+;                             -> host-stop: `cgroup not removed: errno <n>, then
+;                                <end>` (E257 step 2), a cause outside the run
+;   wait gives cgroup-kept, the run's side (ck-run f)
+;                             -> gj-cg-fault f end out err, the program's own
+;                                red, which a judge's wildcard reads as a failing
+;                                row through gj-run-show (E257 §4, C13)
+;
+; gj-run-argv is the same run over a whole argv, argv[0] the path, for a child
+; that needs arguments: the fixture judge's never-exiting child is
+; `/bin/sleep 1000` (tools/test/samples/e208_floor_judge.chiral, F6).
+(declare gj-run (=> Str Deadline Grace GjRunR))
+(declare gj-run-argv (=> (List Str) Deadline Grace GjRunR))
+(def gj-run
+  (lam (path dl gr)
+    (gj-run-argv (cons path nil) dl gr)))
+(def gj-run-argv
+  (lam (argv dl gr)
+    (case (proc-spawn argv dl gr)
+      ((sp-err e)
+        (case (host-spawn-cause e)
+          ((some why) (host-stop GjRunR why))
+          (none (gj-spawn-err e))))
+      ((sp-ok c)
+        (case c
+          ((child r out err)
+            (case (wait r)
+              ((exited code)   (gj-ran (ob-exit code) (ob-stdout out) (ob-stderr err)))
+              ((signaled sg)   (gj-signaled sg out err))
+              ((timed-out end) (gj-timed-out out err))
+              ((cgroup-kept why end)
+                (case why
+                  ((ck-host n) (host-stop GjRunR (host-kept-cause n end)))
+                  ((ck-run f)  (gj-cg-fault f end out err)))))))))))
+
+; gj-run-judge: `gj-run` where the program run is itself a judge (E257 §3 step
+; 1). A child judge that stopped for the host, exit 99 with the reserved line
+; last on its stdout, stops this judge the same way with the child's cause, so
+; a host reason two levels down still reads HOST. A program under test is run
+; through `gj-run`, never this: its exit and its output are its own (C8).
+(declare gj-run-judge (=> Str Deadline Grace GjRunR))
+(def gj-run-judge
+  (lam (path dl gr)
+    (let (r (gj-run path dl gr))
+      (case r
+        ((gj-ran x o e)
+          (case x
+            ((ob-exit code)
+              (case o
+                ((ob-stdout b)
+                  (case (host-stopped? code b)
+                    (true (host-stop GjRunR (host-stopped-cause b)))
+                    (false r)))
+                (_ r)))
+            (_ r)))
+        (_ r)))))
+
+; the outcome named for a failing row's reason. Rendering only.
+(def gj-spawn-err-show (-> SpawnErr Str)
+  (lam (e)
+    (case e
+      ((se-nomem)        "no resources to fork")
+      ((se-noexec n)     (str-cat "exec failed, errno " (i64->str n)))
+      ((se-badargv)      "an argv with a NUL byte")
+      ((se-nocgroup p n) (nocgroup-show p n))
+      ((se-cgroup-kept p n w) (cgroup-kept-refusal-show p n w)))))
+
+(def gj-run-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x o e)       (str-cat "ran, " (obs-show x)))
+      ((gj-signaled s o e)  (str-cat "killed by signal " (i64->str s)))
+      ((gj-timed-out o e)   "timed out")
+      ((gj-spawn-err e)     (str-cat "not run: " (gj-spawn-err-show e)))
+      ((gj-cg-fault f t o e) (str-cat "ran, but its cgroup was not removed: " (str-cat (cg-fault-show f) (str-cat "; it " (exit-status-show t))))))))
+
+; ===========================================================================
+; 4. THE ROW AND THE TALLY. A row is an `Expect` checked against an `Obs`,
+;    printed in the suite's `  ok    ` / `  FAIL  ` forms. The tally prints
+;    `<name>: <p> passed, <f> failed`, the line `run_phase` parses
+;    (tools/test/run-tests.sh, the last `[0-9]+ passed, [0-9]+ failed` of the
+;    log), and returns the exit code.
+; ===========================================================================
+(data GjCount () (gj-count (pass I64) (fail I64)))
+
+(def gj-zero GjCount (gj-count 0 0))
+
+; the bytes an observation carries, for a failing row that searched them.
+(def gj-obs-text (-> Obs Str)
+  (lam (o)
+    (case o
+      ((ob-stdout b) (bytes->str b))
+      ((ob-stderr b) (bytes->str b))
+      ((ob-bytes b)  (bytes->str b))
+      (_             ""))))
+
+(def gj-ok (=> GjCount Str GjCount)
+  (lam (c label)
+    (case c
+      ((gj-count p f)
+        (do (put (str-cat "  ok    " (str-cat label "\n")))
+          (gj-count (+ p 1) f))))))
+
+; a row that fails for a reason no observation carries: a signal, a passed
+; deadline, a failed spawn, an unreadable input.
+(def gj-fail (=> GjCount Str Str GjCount)
+  (lam (c label why)
+    (case c
+      ((gj-count p f)
+        (do (put (str-cat "  FAIL  " (str-cat label (str-cat ": " (str-cat why "\n")))))
+          (gj-count p (+ f 1)))))))
+
+(def gj-row (=> GjCount Str Expect Obs GjCount)
+  (lam (c label e got)
+    (case (ex-check e got)
+      ((ck-pass) (gj-ok c label))
+      ((ck-fail g w)
+        (case e
+          ((ex what want src)
+            (gj-fail c label (str-cat "got " (str-cat (obs-show g) (str-cat ", want " (obs-show w))))))
+          ; a substring miss shows the text it searched, not a length.
+          ((ex-has what needle src)
+            (gj-fail c label (str-cat "no " (str-cat (str-cat "\"" (str-cat (bytes->str needle) "\""))
+                               (str-cat " in " (str-cat (obs-show g) (str-cat ": " (gj-obs-text g)))))))))))))
+
+; exit 0 only when nothing failed and something passed: a judge that asserted
+; nothing is not green.
+(def gj-tally (=> Str GjCount I64)
+  (lam (name c)
+    (case c
+      ((gj-count p f)
+        (do (put (str-cat name (str-cat ": " (str-cat (i64->str p)
+                   (str-cat " passed, " (str-cat (i64->str f) " failed\n"))))))
+          (case (=i f 0)
+            (true (case (=i p 0) (true 1) (false 0)))
+            (false 1)))))))
+
+; ===========================================================================
+; 5. THE RESIDUE ACCOUNTING (decisions/decision-census-gates). Every site a
+;    census finds is fixed or listed with a reason and an owning roster row.
+;    The gate blocks on an unlisted site, a stale entry (listed, site gone),
+;    and an entry with no reason or no owner. Pure: sites and entries in,
+;    blocking findings out, in site order then entry order.
+; ===========================================================================
+(data GjEntry () (gj-entry (site Str) (why Str) (owner Str)))
+
+(data GjFinding ()
+  (gj-unlisted   (site Str))
+  (gj-stale      (site Str))
+  (gj-unreasoned (site Str))
+  (gj-unowned    (site Str)))
+
+(def gj-listed (-> Str (List GjEntry) Bool)
+  (lam (s es)
+    (case es
+      (nil false)
+      ((cons e r)
+        (case e
+          ((gj-entry site why owner)
+            (case (str-eq site s) (true true) (false (gj-listed s r)))))))))
+
+(def gj-found (-> Str (List Str) Bool)
+  (lam (s ss)
+    (case ss
+      (nil false)
+      ((cons h r) (case (str-eq h s) (true true) (false (gj-found s r)))))))
+
+(def gj-unlisted-of (-> (List Str) (List GjEntry) (List GjFinding))
+  (lam (ss es)
+    (case ss
+      (nil (the (List GjFinding) nil))
+      ((cons s r)
+        (case (gj-listed s es)
+          (true (gj-unlisted-of r es))
+          (false (cons (gj-unlisted s) (gj-unlisted-of r es))))))))
+
+(def gj-entry-findings (-> (List Str) GjEntry (List GjFinding))
+  (lam (ss e)
+    (case e
+      ((gj-entry site why owner)
+        (let (a (case (gj-found site ss)
+                  (true (the (List GjFinding) nil))
+                  (false (cons (gj-stale site) (the (List GjFinding) nil)))))
+          (let (b (case (=i (str-len why) 0)
+                    (true (cons (gj-unreasoned site) (the (List GjFinding) nil)))
+                    (false (the (List GjFinding) nil))))
+            (let (c (case (=i (str-len owner) 0)
+                      (true (cons (gj-unowned site) (the (List GjFinding) nil)))
+                      (false (the (List GjFinding) nil))))
+              (append GjFinding a (append GjFinding b c)))))))))
+
+(def gj-entries-findings (-> (List Str) (List GjEntry) (List GjFinding))
+  (lam (ss es)
+    (case es
+      (nil (the (List GjFinding) nil))
+      ((cons e r) (append GjFinding (gj-entry-findings ss e) (gj-entries-findings ss r))))))
+
+(def gj-residue (-> (List Str) (List GjEntry) (List GjFinding))
+  (lam (sites entries)
+    (append GjFinding (gj-unlisted-of sites entries) (gj-entries-findings sites entries))))
+
+; ===========================================================================
+; 6. A MUTANT'S TEXT EDIT (SPEC §3 step 2b). The refusal rule is the tree's
+;    own (tools/test/keccak-p.sh:30-33): each needle must occur exactly once in
+;    the text as it stands when its pair applies, and the edit must change the
+;    text. Pairs apply in order, so a needle the previous replacement created
+;    is found. Pure. The scratch copy and the mutant's compile stay in the
+;    build half (enforcement/N40); the judge writes only a path the front end
+;    handed it, through `gj-write-path`.
+; ===========================================================================
+(data EditR ()
+  (ed-ok        (text Str))
+  (ed-missing   (needle Str))
+  (ed-repeated  (needle Str) (count I64))
+  (ed-unchanged))
+
+; non-overlapping occurrences of a non-empty needle from `from`, the stride
+; `str-replace` walks (lib/prelude/string.chiral:178-184), so the count is the
+; number of sites it would replace.
+(declare gj-count-from (-> Str Str I64 I64 I64))
+(def gj-count-from
+  (lam (hay needle from n)
+    (let (i (str-find-from hay needle from))
+      (case (<i i 0)
+        (true n)
+        (false (gj-count-from hay needle (+ i (str-len needle)) (+ n 1)))))))
+
+(declare gj-edit-go (-> Str (List (Pair Str Str)) EditR))
+(def gj-edit-go
+  (lam (text eds)
+    (case eds
+      (nil (ed-ok text))
+      ((cons e rest)
+        (case e
+          ((pair needle repl)
+            ; an empty needle is missing: str-replace returns the text unchanged
+            ; on one (lib/prelude/string.chiral:186-190).
+            (case (=i (str-len needle) 0)
+              (true (ed-missing needle))
+              (false
+                (let (k (gj-count-from text needle 0 0))
+                  (case (=i k 0)
+                    (true (ed-missing needle))
+                    (false
+                      (case (=i k 1)
+                        (true (gj-edit-go (str-replace text needle repl) rest))
+                        (false (ed-repeated needle k))))))))))))))
+
+(declare gj-edit (-> Str (List (Pair Str Str)) EditR))
+(def gj-edit
+  (lam (text eds)
+    (let (r (gj-edit-go text eds))
+      (case r
+        ((ed-ok out)
+          (case (str-eq out text)
+            (true (ed-unchanged))
+            (false r)))
+        (_ r)))))
+
+; the text written whole to `path`: open-create (O_CREAT|O_TRUNC), one
+; write-fd, the descriptor released through adopt-fd then fd-close. 0, or the
+; negative errno of the open or the write. A short write is -5 (EIO): the
+; file does not hold the text. `path` is only ever one the front end handed
+; in on stdin as `scratch <path>`.
+(declare gj-write-path (=> Str Str I64))
+(def gj-write-path
+  (lam (path text)
+    (let (fd (open-create (bcat (str->bytes path) nul-byte)))
+      (case (<i fd 0)
+        (true fd)
+        (false
+          (let (bs (str->bytes text))
+            (let (n (write-fd fd bs))
+              (do (gj-close-fd fd)
+                (case (<i n 0)
+                  (true n)
+                  (false (case (=i n (blen bs)) (true 0) (false (- 0 5)))))))))))))

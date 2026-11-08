@@ -1,0 +1,61 @@
+; Keccak-p[1600, nr]: the public constants the round reads. E205 step 1.
+;
+; Two total functions, each over a finite domain, computed from the formula
+; KECCAKREF states rather than read from a table
+; (docs/arcs/crypto-primitives-arc.md:203). rho-off is the rotation amount of
+; one lane, rc-bit one output bit of iota's LFSR. The steps over the state wait
+; on the Bits n family (docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md
+; steps 2 to 5). tools/test/keccak-p.sh compares both against KECCAKIV1600.
+
+(import "prelude/prelude")
+
+; Pure, category A, checked form. Binds no extern of its own, so the crossings
+; row is empty by derivation.
+(module crypto/keccak-p (cat A) (alt upper))
+
+; ─── rho: the lane offsets ──────────────────────────────────────────────────
+; KECCAKREF:176-188. Lane (x, y) other than the origin is the image of (1, 0)
+; under the matrix of rows (0 1) and (2 3) over GF(5) applied t times, for one
+; t with 0 <= t < 24, and rotates by (t + 1)(t + 2)/2. The origin is t = -1.
+; The offset is reduced modulo the lane length, 64 (KECCAKREF:677).
+
+; walk from (wx, wy) at step t until it reaches (x, y). The 24 steps visit
+; every lane but the origin, so the t = 24 arm is never reached; it returns
+; the origin's 0, which the gate's distinctness row would catch.
+(def rho-walk (-> I64 I64 I64 I64 I64 I64)
+  (lam (x y t wx wy)
+    (cond ((<=i 24 t) 0)
+          ((and (=i wx x) (=i wy y)) (% (/ (* (+ t 1) (+ t 2)) 2) 64))
+          (else (rho-walk x y (+ t 1) wy (% (+ (* 2 wx) (* 3 wy)) 5))))))
+
+(def rho-off (-> (refine I64 (>= 0) (< 5)) (refine I64 (>= 0) (< 5)) I64)
+  (lam (x y)
+    (case (and (=i x 0) (=i y 0))
+      (true 0)
+      (false (rho-walk x y 0 1 0)))))
+
+; ─── iota: the LFSR bits ────────────────────────────────────────────────────
+; rc[t] is the constant term of x^t mod x^8 + x^6 + x^5 + x^4 + 1 over GF(2)
+; (KECCAKREF:210). The register holds the residue as bits 0..7 and starts at
+; x^0; one step multiplies by x and reduces. 369 is the polynomial, bits
+; 8, 6, 5, 4 and 0, in decimal since hex does not lex.
+(def RC-POLY I64 369)
+
+(def rc-step (-> I64 I64)
+  (lam (r)
+    (let ((s (shl r 1)))
+      (case (=i (band s 256) 0)
+        (true s)
+        (false (bxor s RC-POLY))))))
+
+(def rc-walk (-> I64 I64 I64)
+  (lam (r n)
+    (case (<=i n 0)
+      (true r)
+      (false (rc-walk (rc-step r) (- n 1))))))
+
+; Bit 2^j - 1 of round ir's constant is rc[j + 7 ir] for 0 <= j <= 6
+; (KECCAKREF:205). The two indices are refined apart because the prover does
+; not carry a bound through (+ j (* 7 ir)).
+(def rc-bit (-> (refine I64 (>= 0) (< 24)) (refine I64 (>= 0) (< 7)) I64)
+  (lam (ir j) (band (rc-walk 1 (+ j (* 7 ir))) 1)))

@@ -1,0 +1,501 @@
+; E2: the surface elaborator core (elab/resolve). Ported from
+; scaffold/chirality/surface.py: elab (:539), resolve (:598), apply (:615),
+; arrow (:636), lam (:674), let (:687), case (:711), _cond_to_case (:736),
+; do_ (:758). Lowers a parsed Surf node to a name-erased Core (kernel) term:
+; resolves names to de Bruijn INDICES over an IMMUTABLE (List SEnt) context
+; (index = depth-from-top; E39: each name with its kind shape), dispatches
+; every surface form, and desugars
+; cond/the/refine/multi-param-lam/do at elab time (SPEC decision #1). PURE (->),
+; total (structural on the closed Surf sum), errors-as-values (the PR result sum
+; instead of surface.py's SurfaceError raises). surface.py stays the oracle.
+;
+; SCOPE (SPEC decision #6 -- the elab/resolve core only): profile/target verify,
+; data-decl elaboration, effect-row inference (E39-coupled), the import loader
+; (E51), and the CLI are E2's DEFERRED slices, not this file. The Pi seat is the
+; standalone-elab case: EMPTY_SEATS (pure / non-last) vs DYN_SEATS (the last
+; binder of a =>), encoded here as the eff bit (row inference is E39).
+;
+; ENCODINGS pinned against the oracle: quantity q in {0,1,w} -> codes {0,1,2}
+; (surface.py QUANTS + K.W="w"). E39: a Pi's `eff` is a row Core, `c-row`, at
+; the codomain's depth; `->` writes the empty row and `=>` the top row, and
+; every lowering reader goes through `crow-bit`, the projection.
+(import "prelude/prelude")
+(import "typing/effect-row")           ; E39: EKind, row-crosses
+
+; ---- result sum: POLYMORPHIC so one type carries Core / I64 / a pair / a list
+; (prelude has no PR; json.chiral's is local+monomorphic). errors are VALUES.
+(data PR ((X (type 0)))
+  (p-ok  (v X))
+  (p-err (msg Str)))
+
+; ---- surface AST (E1's reader output; names still present) --------------------
+(data Surf ()
+  (s-lit-i  (v I64))
+  (s-lit-s  (v Str))
+  (s-var    (name Str))
+  (s-type   (lvl I64))
+  (s-arr    (binders (List SBind)) (cod Surf) (proc I64) (row (Maybe Surf)))   ; -> (proc 0) vs => (proc 1); E39: a written row
+  (s-lam    (params (List Str)) (body Surf))
+  (s-let    (binds (List LBind)) (body Surf))
+  (s-case   (scrut Surf) (arms (List SArm)) (dflt (Maybe Surf)))
+  (s-do     (stmts (List DoStmt)))
+  (s-cond   (clauses (List Clause)))
+  (s-the    (ty Surf) (e Surf))
+  (s-refine (base Surf) (atoms (List RAtom)))
+  (s-app    (head Surf) (args (List Surf)))
+  (s-row    (items (List RItem))))                          ; E39: (row item ...), a term head everywhere
+(data SBind   () (sbind (q I64) (name Str) (ty Surf)))       ; arrow binder; name "_" = unnamed
+(data LBind   () (lbind (q I64) (name Str) (val Surf)))
+(data SArm    () (sarm (ctor Str) (vars (List Str)) (body Surf)))
+(data DoStmt  () (do-plain (e Surf)) (do-bind (name Str) (e Surf)))
+(data Clause  () (clause (test Surf) (body Surf)) (else-clause (body Surf)))
+(data RAtom   () (ratom (op Str) (operand Surf)))
+(data RItem   () (ri-top) (ri-sym (name Str)) (ri-ent (label Str) (args (List Surf))))
+
+; ---- core / kernel term (E-checker input; NAMES ARE GONE, mirrors terms.py) ---
+(data Core ()
+  (c-lit-i  (v I64))                                          ; ("Lit","i64",v)
+  (c-lit-s  (v Str))                                          ; ("Lit","str",v)
+  (c-var    (ix I64))                                         ; ("Var", ix)
+  (c-type   (lvl I64))                                        ; ("Type", lvl)
+  (c-pi     (q I64) (eff Core) (bname Str) (dom Core) (cod Core))  ; ("Pi",q,seat,bname,ty,cod)
+  (c-lam    (bname Str) (body Core))                          ; ("Lam", name, body)
+  (c-let    (q I64) (bname Str) (val Core) (body Core))       ; ("Let",q,bname,val,body)
+  (c-ann    (e Core) (ty Core))                               ; ("Ann", e, ty)
+  (c-refine (base Core) (atoms (List CAtom)))                 ; ("Refine", base, atoms)
+  (c-con    (home Str) (name Str) (args (List Core)))         ; ("Con", home, name, args)
+  (c-tcon   (name Str) (args (List Core)))                    ; ("TCon", name, args)
+  (c-primty (name Str))                                       ; ("PrimTy", name)
+  (c-global (name Str))                                       ; ("Global", name)
+  (c-prim   (name Str))                                       ; ("Prim", name)
+  (c-app    (fn Core) (arg Core))                             ; ("App", fn, arg)
+  (c-case   (scrut Core) (arms (List CArm)) (dflt (Maybe Core)))   ; ("Case",s,br,default)
+  (c-row    (top Bool) (ents (List CEnt)) (vars (List Core))))     ; an effect row (E39)
+(data CEnt  () (cent (kind EKind) (label Str) (args (List Core))))
+(data CAtom () (catom (op Str) (term Core)))
+(data CArm  () (carm (ctor Str) (vars (List Str)) (body Core)))
+; working accumulators for the arrow / let folds:
+(data CBind () (cbind (q I64) (name Str) (ty Core)))
+(data CLet  () (clet (q I64) (name Str) (val Core)))
+
+; ---- E39: kind shapes (design §10.1). A shape is the binder skeleton of a
+; written type, read off its elaborated Core with no evaluation; the scope
+; carries one per name. Nothing reads a shape yet: step 4's top row does.
+(data KShape () (ks-other) (ks-region) (ks-fn (doms (List KShape)) (cod KShape)))
+(data SEnt   () (sent (name Str) (shape KShape)))
+
+; ---- Sig-env: the six resolution tables resolve falls through (decision #5).
+; atoms = CORE_ATOMS + atom_types (both -> PrimTy); ctors = name->home; shapes
+; = name->shape for globals, externs and constructors (E39). ---------------------
+(data SEnv () (senv
+  (atoms   (List Str))
+  (ctors   (List (Pair Str Str)))
+  (datas   (List Str))
+  (globals (List Str))
+  (prims   (List Str))
+  (shapes  (List (Pair Str KShape)))))
+(def se-atoms   (-> SEnv (List Str))              (lam (s) (case s ((senv a c d g p k) a))))
+(def se-ctors   (-> SEnv (List (Pair Str Str)))   (lam (s) (case s ((senv a c d g p k) c))))
+(def se-datas   (-> SEnv (List Str))              (lam (s) (case s ((senv a c d g p k) d))))
+(def se-globals (-> SEnv (List Str))              (lam (s) (case s ((senv a c d g p k) g))))
+(def se-prims   (-> SEnv (List Str))              (lam (s) (case s ((senv a c d g p k) p))))
+(def se-shapes  (-> SEnv (List (Pair Str KShape))) (lam (s) (case s ((senv a c d g p k) k))))
+
+; ---- small helpers -----------------------------------------------------------
+(declare in? (-> Str (List Str) Bool))
+(def in? (lam (x xs) (case xs (nil false) ((cons y r) (case (str-eq x y) (true true) (false (in? x r)))))))
+(declare assoc (-> Str (List (Pair Str Str)) (Maybe Str)))
+(def assoc (lam (k ps)
+  (case ps (nil (none))
+    ((cons p r) (case p ((pair pk pv) (case (str-eq pk k) (true (some pv)) (false (assoc k r)))))))))
+(declare shape-find (-> Str (List (Pair Str KShape)) KShape))
+(def shape-find (lam (k ps)
+  (case ps (nil (ks-other))
+    ((cons p r) (case p ((pair pk pv) (case (str-eq pk k) (true pv) (false (shape-find k r)))))))))
+; a shape's first domain, and what is left after one argument. A codomain that
+; is itself a function, an alias unfolded, continues the chain.
+(declare ks-dom (-> KShape KShape))
+(def ks-dom (lam (sh)
+  (case sh ((ks-fn ds c) (case ds (nil (ks-dom c)) ((cons d r) d))) (_ (ks-other)))))
+(declare ks-tail (-> KShape KShape))
+(def ks-tail (lam (sh)
+  (case sh
+    ((ks-fn ds c) (case ds (nil (ks-tail c)) ((cons d r) (case r (nil c) (_ (ks-fn r c))))))
+    (_ (ks-other)))))
+(declare ks-skip (-> KShape (List Str) KShape))
+(def ks-skip (lam (sh ns) (case ns (nil sh) ((cons n r) (ks-skip (ks-tail sh) r)))))
+(declare ks-after (-> KShape (List Surf) KShape))
+(def ks-after (lam (sh xs) (case xs (nil sh) ((cons x r) (ks-after (ks-tail sh) r)))))
+; each name takes the next domain of the shape: a lambda's parameters, a case
+; arm's pattern variables against its constructor's field shapes
+(declare push-all (-> (List SEnt) (List Str) KShape (List SEnt)))
+(def push-all (lam (ctx names sh)
+  (case names (nil ctx) ((cons n rest) (push-all (cons (sent n (ks-dom sh)) ctx) rest (ks-tail sh))))))
+(declare wrap-lams (-> (List Str) Core Core))
+(def wrap-lams (lam (names body) (case names (nil body) ((cons n rest) (c-lam n (wrap-lams rest body))))))
+(declare fold-app (-> Core (List Core) Core))
+(def fold-app (lam (h args) (case args (nil h) ((cons a rest) (fold-app (c-app h a) rest)))))
+; E39: the empty row, and the projection every lowering reader takes. A row
+; that is not a `c-row` is a row variable, which may hold anything.
+(def crow-empty Core (c-row false nil nil))
+(def crow-bit (-> Core I64)
+  (lam (r) (case r ((c-row tp es vs) (case (row-crosses CEnt Core tp es vs) (true 1) (false 0))) (_ 1))))
+(def bit->crow (-> I64 Core) (lam (e) (case (=i e 0) (true crow-empty) (false (c-row true nil nil)))))
+(declare build-pis (-> (List CBind) Core Core Core))
+(def build-pis (lam (cbs cod row)               ; the row on the LAST binder (innermost Pi) only
+  (case cbs (nil cod)
+    ((cons b rest) (case b ((cbind q name ty)
+      (case rest
+        (nil (c-pi q row name ty cod))
+        (_   (c-pi q crow-empty name ty (build-pis rest cod row))))))))))
+(declare build-lets (-> (List CLet) Core Core))
+(def build-lets (lam (cls body)
+  (case cls (nil body) ((cons c rest) (case c ((clet q name val) (c-let q name val (build-lets rest body))))))))
+
+; ---- shape-of: a written Region, an arrow over its binders and codomain, a
+; global alias through its stored body shape, anything else ks-other (E39) ------
+(declare shape-of (-> SEnv Core KShape))
+(def shape-of (lam (sig t)
+  (case t
+    ((c-primty n) (case (str-eq n "Region") (true (ks-region)) (false (ks-other))))
+    ((c-pi q r n d c) (let (cs (shape-of sig c))
+      (case cs
+        ((ks-fn ds cd) (ks-fn (cons (shape-of sig d) ds) cd))
+        (_             (ks-fn (cons (shape-of sig d) nil) cs)))))
+    ((c-global n) (shape-find n (se-shapes sig)))
+    (_ (ks-other)))))
+
+; ---- resolve: local deBruijn search, THEN the five-way Sig fallback ----------
+(declare ctx-find (-> (List SEnt) Str I64 (PR I64)))
+(def ctx-find (lam (ctx nm d)
+  (case ctx
+    (nil (p-err "unbound"))
+    ((cons h rest) (case h ((sent hn hs)
+      (case (str-eq hn nm) (true (p-ok d)) (false (ctx-find rest nm (+ d 1))))))))))
+(declare ctx-shape (-> (List SEnt) Str (Maybe KShape)))
+(def ctx-shape (lam (ctx nm)
+  (case ctx
+    (nil (none))
+    ((cons h rest) (case h ((sent hn hs)
+      (case (str-eq hn nm) (true (some hs)) (false (ctx-shape rest nm)))))))))
+(declare resolve (-> SEnv (List SEnt) Str (PR Core)))
+(def resolve (lam (sig ctx name)
+  (case (ctx-find ctx name 0)
+    ((p-ok ix) (p-ok (c-var ix)))                                  ; local binder
+    ((p-err ignore)
+      (case (in? name (se-atoms sig))
+        (true (p-ok (c-primty name)))                              ; PrimTy
+        (false (case (assoc name (se-ctors sig))
+          ((some home) (p-ok (c-con home name nil)))               ; Con (home, 0 args)
+          (none (case (in? name (se-datas sig))
+            (true (p-ok (c-tcon name nil)))                        ; TCon (0 args)
+            (false (case (in? name (se-globals sig))
+              (true (p-ok (c-global name)))                        ; Global
+              (false (case (in? name (se-prims sig))
+                (true (p-ok (c-prim name)))                        ; Prim
+                (false (p-err (str-cat "unknown name " name))))))))))))))))
+
+; ---- the elab spine (declared mutually with its per-form helpers) -------------
+; E39: `elab` takes the shape it is elaborated against; a lambda's parameters
+; take its domains. Shapes are found by total lookups run ahead, so the Core
+; built, the elaboration order and the first error are what they were.
+(declare elab        (-> SEnv (List SEnt) KShape Surf (PR Core)))
+(declare elab-list   (-> SEnv (List SEnt) KShape (List Surf) (PR (List Core))))
+(declare elab-app    (-> SEnv (List SEnt) Surf (List Surf) (PR Core)))
+(declare elab-arr    (-> SEnv (List SEnt) (List SBind) Surf I64 (Maybe Surf) (PR Core)))
+(declare elab-binders(-> SEnv (List SEnt) (List SBind) (PR (Pair (List SEnt) (List CBind)))))
+(declare elab-lam    (-> SEnv (List SEnt) KShape (List Str) Surf (PR Core)))
+(declare elab-let    (-> SEnv (List SEnt) KShape (List LBind) Surf (PR Core)))
+(declare elab-lbinds (-> SEnv (List SEnt) (List LBind) (PR (Pair (List SEnt) (List CLet)))))
+(declare elab-case   (-> SEnv (List SEnt) KShape Surf (List SArm) (Maybe Surf) (PR Core)))
+(declare elab-arms   (-> SEnv (List SEnt) KShape (List SArm) (PR (List CArm))))
+(declare elab-dflt   (-> SEnv (List SEnt) KShape (Maybe Surf) (PR (Maybe Core))))
+(declare elab-do     (-> SEnv (List SEnt) KShape (List DoStmt) (PR Core)))
+(declare elab-cond   (-> SEnv (List SEnt) KShape (List Clause) (PR Core)))
+(declare cond-to-case(-> (List Clause) (PR Surf)))
+(declare elab-refine (-> SEnv (List SEnt) Surf (List RAtom) (PR Core)))
+(declare elab-atoms  (-> SEnv (List SEnt) (List RAtom) (PR (List CAtom))))
+(declare elab-row    (-> SEnv (List SEnt) (List RItem) Core (PR Core)))
+
+; an application head's shape, following resolve's order: a local, then a
+; constructor, a global or an extern through the shape table
+(declare head-shape (-> SEnv (List SEnt) Surf KShape))
+(def head-shape (lam (sig ctx h)
+  (case h
+    ((s-var name) (case (ctx-shape ctx name)
+      ((some sh) sh)
+      (none (case (in? name (se-atoms sig))
+        (true (ks-other))
+        (false (case (assoc name (se-ctors sig))
+          ((some home) (shape-find name (se-shapes sig)))
+          (none (case (in? name (se-datas sig))
+            (true (ks-other))
+            (false (shape-find name (se-shapes sig)))))))))))
+    (_ (ks-other)))))
+(def pr-shape (-> SEnv (PR Core) KShape)
+  (lam (sig r) (case r ((p-ok c) (shape-of sig c)) ((p-err m) (ks-other)))))
+; a let binder's shape: its value's, when the value is a variable, an
+; application of known shape or a `the`
+(def value-shape (-> SEnv (List SEnt) Surf KShape)
+  (lam (sig ctx v)
+    (case v
+      ((s-var name)      (head-shape sig ctx v))
+      ((s-app head args) (ks-after (head-shape sig ctx head) args))
+      ((s-the ty e)      (pr-shape sig (elab sig ctx (ks-other) ty)))
+      (_ (ks-other)))))
+
+(def elab (lam (sig ctx sh s)
+  (case s
+    ((s-lit-i v)        (p-ok (c-lit-i v)))
+    ((s-lit-s v)        (p-ok (c-lit-s v)))
+    ((s-var name)       (resolve sig ctx name))
+    ((s-type lvl)       (p-ok (c-type lvl)))
+    ((s-arr bs cod pr rw) (elab-arr sig ctx bs cod pr rw))
+    ((s-lam ps b)       (elab-lam sig ctx sh ps b))
+    ((s-let bs b)       (elab-let sig ctx sh bs b))
+    ((s-case sc ar df)  (elab-case sig ctx sh sc ar df))
+    ((s-do stmts)       (elab-do sig ctx sh stmts))
+    ((s-cond cls)       (elab-cond sig ctx sh cls))
+    ((s-the ty e)       (let (rty (elab sig ctx (ks-other) ty))   ; ty ahead, for e's shape
+                          (case (elab sig ctx (pr-shape sig rty) e)  ; ("Ann", elab(e), elab(ty))
+                            ((p-err m) (p-err m))
+                            ((p-ok ce) (case rty
+                              ((p-err m) (p-err m))
+                              ((p-ok cty) (p-ok (c-ann ce cty))))))))
+    ((s-refine base at) (elab-refine sig ctx base at))
+    ((s-app head args)  (elab-app sig ctx head args))
+    ((s-row items)      (elab-row sig ctx items crow-empty)))))
+
+; elaborate a list of arguments, each at its head's next domain, threading the
+; first error
+(def elab-list (lam (sig ctx hs ss)
+  (case ss
+    (nil (p-ok nil))
+    ((cons x rest) (case (elab sig ctx (ks-dom hs) x)
+      ((p-err m) (p-err m))
+      ((p-ok cx) (case (elab-list sig ctx (ks-tail hs) rest)
+        ((p-err m) (p-err m))
+        ((p-ok cr) (p-ok (cons cx cr))))))))))
+
+; application: args first; a Con/TCon head absorbs them, else fold c-app
+(def elab-app (lam (sig ctx head args)
+  (case (elab-list sig ctx (head-shape sig ctx head) args)
+    ((p-err m) (p-err m))
+    ((p-ok cargs)
+      (case head
+        ((s-var name) (case (resolve sig ctx name)
+          ((p-err m) (p-err m))
+          ((p-ok hc) (case hc
+            ((c-con home nm old) (p-ok (c-con home nm cargs)))
+            ((c-tcon nm old)     (p-ok (c-tcon nm cargs)))
+            (_                   (p-ok (fold-app hc cargs)))))))
+        (_ (case (elab sig ctx (ks-other) head)
+          ((p-err m) (p-err m))
+          ((p-ok hc) (p-ok (fold-app hc cargs))))))))))
+
+; arrow -> nested c-pi; each binder pushes a name at its type's shape; eff
+; rides the last Pi. E39: the row is elaborated in the scope of all the
+; binders, where it is written: a written row as itself, a bare `=>` as
+; `(row top)` there, `->` as the empty row.
+(def arr-row (-> SEnv (List SEnt) I64 (Maybe Surf) (PR Core))
+  (lam (sig ctx proc rw)
+    (case rw
+      ((some r) (elab sig ctx (ks-other) r))
+      (none (case (=i proc 0)
+              (true (p-ok crow-empty))
+              (false (elab-row sig ctx (cons (ri-top) nil) crow-empty)))))))
+(def elab-arr (lam (sig ctx binders cod proc rw)
+  (case (elab-binders sig ctx binders)
+    ((p-err m) (p-err m))
+    ((p-ok pr) (case pr ((pair ctx2 cbs)
+      (case (elab sig ctx2 (ks-other) cod)
+        ((p-err m) (p-err m))
+        ((p-ok ccod) (case (arr-row sig ctx2 proc rw)
+          ((p-err m) (p-err m))
+          ((p-ok crow) (p-ok (build-pis cbs ccod crow))))))))))))
+(def elab-binders (lam (sig ctx bs)
+  (case bs
+    (nil (p-ok (pair ctx nil)))
+    ((cons b rest) (case b ((sbind q name ty)
+      (case (elab sig ctx (ks-other) ty)            ; ty elaborated BEFORE pushing name
+        ((p-err m) (p-err m))
+        ((p-ok cty) (case (elab-binders sig (cons (sent name (shape-of sig cty)) ctx) rest)
+          ((p-err m) (p-err m))
+          ((p-ok pr) (case pr ((pair ctx2 cbs)
+            (p-ok (pair ctx2 (cons (cbind q name cty) cbs)))))))))))))))
+
+; (lam (x y) b) -> nested c-lam; push all params at the shape's domains, elab
+; body one-deeper at the remainder
+(def elab-lam (lam (sig ctx sh params body)
+  (case (elab sig (push-all ctx params sh) (ks-skip sh params) body)
+    ((p-err m) (p-err m))
+    ((p-ok cbody) (p-ok (wrap-lams params cbody))))))
+
+; let: each value elaborated before its name is pushed (non-recursive)
+(def elab-let (lam (sig ctx sh binds body)
+  (case (elab-lbinds sig ctx binds)
+    ((p-err m) (p-err m))
+    ((p-ok pr) (case pr ((pair ctx2 cls)
+      (case (elab sig ctx2 sh body)
+        ((p-err m) (p-err m))
+        ((p-ok cbody) (p-ok (build-lets cls cbody))))))))))
+(def elab-lbinds (lam (sig ctx binds)
+  (case binds
+    (nil (p-ok (pair ctx nil)))
+    ((cons b rest) (case b ((lbind q name val)
+      (case (elab sig ctx (ks-other) val)
+        ((p-err m) (p-err m))
+        ((p-ok cval) (case (elab-lbinds sig (cons (sent name (value-shape sig ctx val)) ctx) rest)
+          ((p-err m) (p-err m))
+          ((p-ok pr) (case pr ((pair ctx2 cls)
+            (p-ok (pair ctx2 (cons (clet q name cval) cls)))))))))))))))
+
+; case: scrut, then each arm one-deeper by its pattern vars (each at its
+; constructor's field shape), then the default
+(def elab-case (lam (sig ctx sh scrut arms dflt)
+  (case (elab sig ctx (ks-other) scrut)
+    ((p-err m) (p-err m))
+    ((p-ok cscrut) (case (elab-arms sig ctx sh arms)
+      ((p-err m) (p-err m))
+      ((p-ok carms) (case (elab-dflt sig ctx sh dflt)
+        ((p-err m) (p-err m))
+        ((p-ok cdflt) (p-ok (c-case cscrut carms cdflt))))))))))
+(def elab-arms (lam (sig ctx sh arms)
+  (case arms
+    (nil (p-ok nil))
+    ((cons a rest) (case a ((sarm cname vars body)
+      (case (elab sig (push-all ctx vars (shape-find cname (se-shapes sig))) sh body)
+        ((p-err m) (p-err m))
+        ((p-ok cbody) (case (elab-arms sig ctx sh rest)
+          ((p-err m) (p-err m))
+          ((p-ok cr) (p-ok (cons (carm cname vars cbody) cr))))))))))))
+(def elab-dflt (lam (sig ctx sh dflt)
+  (case dflt
+    (none (p-ok (none)))
+    ((some d) (case (elab sig ctx sh d) ((p-err m) (p-err m)) ((p-ok cd) (p-ok (some cd))))))))
+
+; do: linear (q=1) let-sequencing. (<- x e) binds; a plain step is let-and-destruct
+(def elab-do (lam (sig ctx sh stmts)
+  (case stmts
+    (nil (p-err "(do e1 ... result)"))
+    ((cons f0 rest) (case f0
+      ((do-bind name e) (case rest
+        (nil (p-err "a do-bind (<- x e) cannot be the last step of a do"))
+        (_ (case (elab sig ctx (ks-other) e)          ; a let binder: its value's shape
+          ((p-err m) (p-err m))
+          ((p-ok ce) (case (elab-do sig (cons (sent name (value-shape sig ctx e)) ctx) sh rest)
+            ((p-err m) (p-err m))
+            ((p-ok crest) (p-ok (c-let 1 name ce crest)))))))))
+      ((do-plain e) (case rest
+        (nil (elab sig ctx sh e))
+        (_ (case (elab sig ctx (ks-other) e)
+          ((p-err m) (p-err m))
+          ((p-ok ce1) (case (elab-do sig (cons (sent "#u" (ks-other)) ctx) sh rest)
+            ((p-err m) (p-err m))
+            ((p-ok crest) (p-ok (c-let 1 "#u" ce1
+              (c-case (c-var 0) (cons (carm "unit" nil crest) nil) (none))))))))))))))))
+
+; cond -> nested Bool case, then re-elaborate (decision #1)
+(def elab-cond (lam (sig ctx sh clauses)
+  (case (cond-to-case clauses)
+    ((p-err m) (p-err m))
+    ((p-ok surf) (elab sig ctx sh surf)))))
+(def cond-to-case (lam (clauses)
+  (case clauses
+    (nil (p-err "(cond) needs at least one clause"))
+    ((cons c rest) (case c
+      ((else-clause body) (case rest (nil (p-ok body)) (_ (p-err "(cond): else must be the last clause"))))
+      ((clause test body) (case rest
+        (nil (p-err "(cond): last clause must be (else body) for exhaustiveness"))
+        (_ (case (cond-to-case rest)
+          ((p-err m) (p-err m))
+          ((p-ok elsebranch)
+            (p-ok (s-case test
+                    (cons (sarm "true" nil body)
+                    (cons (sarm "false" nil elsebranch) nil))
+                    (none)))))))))))))
+
+; refine: narrow a base with a conjunction of (op operand) atoms
+(def elab-refine (lam (sig ctx base atoms)
+  (case (elab sig ctx (ks-other) base)
+    ((p-err m) (p-err m))
+    ((p-ok cbase) (case (elab-atoms sig ctx atoms)
+      ((p-err m) (p-err m))
+      ((p-ok catoms) (p-ok (c-refine cbase catoms))))))))
+(def elab-atoms (lam (sig ctx atoms)
+  (case atoms
+    (nil (p-ok nil))
+    ((cons a rest) (case a ((ratom op operand)
+      (case (elab sig ctx (ks-other) operand)
+        ((p-err m) (p-err m))
+        ((p-ok cterm) (case (elab-atoms sig ctx rest)
+          ((p-err m) (p-err m))
+          ((p-ok cr) (p-ok (cons (catom op cterm) cr))))))))))))
+;
+; ---- E39: the row form (design §10.3). `top` sets the top field and adds
+; `(st i)` for every scope entry of shape ks-region, once, where the row is
+; written; `(l a ...)` is a label of the table at its arity, its arguments
+; terms; a symbol is a zero-arity label (the table holds none) or a local
+; binder, a row variable. Duplicates fold.
+(declare cvars-same (-> (List Core) (List Core) Bool))
+(def cvars-same (lam (xs ys)
+  (case xs
+    (nil (case ys (nil true) (_ false)))
+    ((cons x r) (case ys
+      (nil false)
+      ((cons y r2) (case x
+        ((c-var i) (case y ((c-var j) (and (=i i j) (cvars-same r r2))) (_ false)))
+        (_ false))))))))
+(def cent-same (-> CEnt CEnt Bool)
+  (lam (a b) (case a ((cent k l as) (case b ((cent k2 l2 as2) (and (str-eq l l2) (cvars-same as as2))))))))
+(def cvar-same (-> Core Core Bool) (lam (a b) (cvars-same (cons a nil) (cons b nil))))
+(declare snoc-new (-> (0 A (type 0)) (-> A A Bool) (List A) A (List A)))
+(def snoc-new (lam (A eq xs x)
+  (case (set-has A eq x xs)
+    (true xs)
+    (false (case xs (nil (cons x nil)) ((cons y r) (cons y (snoc-new A eq r x))))))))
+(def crow-ent (-> Core CEnt Core)
+  (lam (acc e) (case acc ((c-row tp es vs) (c-row tp (snoc-new CEnt cent-same es e) vs)) (_ acc))))
+(def crow-var (-> Core Core Core)
+  (lam (acc v) (case acc ((c-row tp es vs) (c-row tp es (snoc-new Core cvar-same vs v))) (_ acc))))
+(def crow-top (-> Core Core)
+  (lam (acc) (case acc ((c-row tp es vs) (c-row true es vs)) (_ acc))))
+; the scope's regions, outermost first, each as `(st i)`
+(declare crow-regions (-> Core (List SEnt) I64 Core))
+(def crow-regions (lam (acc ctx i)
+  (case ctx
+    (nil acc)
+    ((cons h rest) (let (acc2 (crow-regions acc rest (+ i 1)))
+      (case h ((sent n sh) (case sh
+        ((ks-region) (crow-ent acc2 (cent (ek-region) "st" (cons (c-var i) nil))))
+        (_ acc2)))))))))
+(def row-var (-> (List SEnt) Str Core (PR Core))
+  (lam (ctx x acc)
+    (case (ctx-find ctx x 0)
+      ((p-ok i) (p-ok (crow-var acc (c-var i))))
+      ((p-err m) (p-err (str-cat "unknown row item " x))))))
+(declare surfs-len (-> (List Surf) I64))
+(def surfs-len (lam (xs) (case xs (nil 0) ((cons x r) (+ 1 (surfs-len r))))))
+(def row-item (-> SEnv (List SEnt) RItem Core (PR Core))
+  (lam (sig ctx it acc)
+    (case it
+      ((ri-top) (p-ok (crow-regions (crow-top acc) ctx 0)))
+      ((ri-sym x) (case (label-find x)
+        ((some d) (case d ((label-def n k ar) (case (=i ar 0)
+          (true (p-ok (crow-ent acc (cent k x nil))))
+          (false (row-var ctx x acc))))))
+        (none (row-var ctx x acc))))
+      ((ri-ent l as) (case (label-find l)
+        (none (p-err (str-cat "unknown effect label " l)))
+        ((some d) (case d ((label-def n k ar)
+          (case (=i ar (surfs-len as))
+            (false (p-err (str-cat "effect label " (str-cat l (str-cat " takes " (str-cat (i64->str ar) " argument(s)"))))))
+            (true (case (elab-list sig ctx (ks-other) as)
+              ((p-err m) (p-err m))
+              ((p-ok cas) (p-ok (crow-ent acc (cent k l cas)))))))))))))))
+(def elab-row (lam (sig ctx items acc)
+  (case items
+    (nil (p-ok acc))
+    ((cons it rest) (case (row-item sig ctx it acc)
+      ((p-err m) (p-err m))
+      ((p-ok acc2) (elab-row sig ctx rest acc2)))))))

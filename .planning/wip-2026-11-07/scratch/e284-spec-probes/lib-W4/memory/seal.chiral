@@ -1,0 +1,18 @@
+; Memory discipline: the sandboxed seal (E258, memory-discipline/M9). A block
+; `(lam (s u) body)` runs under a fresh region `s` that nothing outside it can
+; name: `s` is bound by the block's own Pi, so a value whose type or row names
+; `s` cannot be the block's result `A` (the kernel's escape check, E39).
+;
+; `seal` is a known-key extern. Its body is no code: the pass
+; lib/lowering/upper/seal-erase.chiral puts the block's body in place of each
+; saturated call with a literal two-binder block, before closure conversion,
+; `s` and `u` substituted by `Unit` and `(unit)`. A block held in a variable, or
+; an unsaturated `seal`, is no redex and is refused at lowering by name.
+;
+; The type below is a trust root, so lib/module/loader.chiral's load-extern
+; refuses a `seal` declared at any other type (jg-seal-type), or over a `Unit`
+; that is not one field-less constructor `unit` (jg-seal-unit).
+
+(import "prelude/prelude")
+
+(extern seal (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit A)) A))

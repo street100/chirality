@@ -1,0 +1,7 @@
+; The slot width of a buffer access (E259, the region-indexed buffer): one
+; closed sum, read by the typed SSA (lib/lowering/tal/ssa.chiral i-sget /
+; i-sput), the executable IR (lib/lowering/tal/ir.chiral ti-sget / ti-sput), the
+; erased transport (lib/typing/erased-nf.chiral n-sget / n-sput) and the Mach
+; fields sgt / spt. A width costs one constructor and its arms. sw16 is a
+; 16-bit slot at 2i, sw64 a word slot at 8i, each past the cell's length word.
+(data SlotW () (sw16) (sw64))

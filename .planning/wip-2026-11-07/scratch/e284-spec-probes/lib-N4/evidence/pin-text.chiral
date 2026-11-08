@@ -1,0 +1,487 @@
+; pin-text.chiral -- the pin reader's text half: a pin's lines and the
+; published formats a judge reads its values in (E248,
+; docs/elements/specs/E248-pin-reader-sha-256-that-SPEC.md §3 step 1; the
+; design's interface at docs/arcs/parts/crypto-primitives-K24.md:232-263).
+;
+; A raw `.chiral` module with no `extern` and no `porttype`
+; (records/author-calls.md:698). It reads no file and holds no hash: a judge
+; hands it the bytes it read through gj-read-path, and evidence/pin (step 4)
+; is what checks those bytes against a carried digest first. No module of the
+; compiler imports it, so it sits outside the compiler's blob.
+;
+; Step 1 gives the line index, pin-hex and six parsers. Every value they yield
+; is Bytes, I64 or Str, and the I64 work is +, -, *, /, % and the i compares,
+; with no bitwise extern, so the module reads no Bits type. The word parsers,
+; which yield Bits 64 and Bits 32, are step 2's.
+;
+;   PinLines   a pin split at LF, one trailing CR stripped from each line; a
+;              final LF ends the last line and opens none
+;   pin-lines pin-line pin-span pin-count
+;   pin-hex    hex text to bytes, either case; an odd length or a non-hex
+;              digit is pin-hex-bad
+;   pin-rho    KECCAKIV `RhoOffset[x][y] = n` lines to I64 (KECCAKIV1600:30)
+;   pin-state  a KECCAKIV 200-byte state line to Bytes (:59, :1666)
+;   pin-dump   RFC hexdump rows `000  hh hh ...  ascii` (RFC8439:577)
+;   pin-colon  colon runs `hh:hh:...:hh`, the last word of a line (RFC8439:973)
+;   pin-ticks  RFC 9861 backtick runs, across lines (RFC9861:584-592)
+;   pin-records  CAVP `Len`/`Msg` records, the answer field named (`MD` in
+;              KATSHA256S, `Squeezed` in KATSHAKE256), the message cut to
+;              Len / 8 bytes; Len stays in bits (KATSHA256S:7-9, KATSHAKE256:3-5)
+;   pin-escapes  C string literals of `\xNN` escapes (KEYAKLAKEKAT:23-31)
+;
+; Each parser takes a span by its first and last line, one-based and
+; inclusive, and each refusal is an arm of PinWhy naming the line it stopped at.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+
+; ---- the line index --------------------------------------------------------
+
+(data PinLines () (pin-lines-of (pl-n I64) (pl-ls (List Str))))
+
+; the end of the line [s, j) of b with one trailing CR left off
+(def pt-cut (-> Bytes I64 I64 I64)
+  (lam (b s j)
+    (case (<i s j)
+      (true (case (=i (bget b (- j 1)) 13) (true (- j 1)) (false j)))
+      (false j))))
+
+(def pt-line-of (-> Bytes I64 I64 Str)
+  (lam (b s j) (bytes->str (bslice b s (pt-cut b s j)))))
+
+; i scans, s opens the current line, n lines closed so far, acc reversed
+(declare pt-lines-go (-> Bytes I64 I64 I64 (List Str) PinLines))
+(def pt-lines-go
+  (lam (b i s n acc)
+    (case (<i i (blen b))
+      (true
+        (case (=i (bget b i) 10)
+          (true (pt-lines-go b (+ i 1) (+ i 1) (+ n 1) (cons (pt-line-of b s i) acc)))
+          (false (pt-lines-go b (+ i 1) s n acc))))
+      (false
+        (case (<i s i)
+          (true (pin-lines-of (+ n 1) (reverse Str (cons (pt-line-of b s i) acc))))
+          (false (pin-lines-of n (reverse Str acc))))))))
+
+(def pin-lines (-> Bytes PinLines)
+  (lam (b) (pt-lines-go b 0 0 0 (the (List Str) nil))))
+
+(def pin-count (-> PinLines I64)
+  (lam (p) (case p ((pin-lines-of n ls) n))))
+
+(declare pt-nth (-> (List Str) I64 Str))
+(def pt-nth
+  (lam (ls i)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (pt-nth r (- i 1))))))))
+
+; line k, one-based; "" outside 1..pin-count
+(def pin-line (-> PinLines I64 Str)
+  (lam (p k)
+    (case p
+      ((pin-lines-of n ls) (case (<i k 1) (true "") (false (pt-nth ls (- k 1))))))))
+
+; lines lo..hi, one-based and inclusive, clipped to the pin
+(def pin-span (-> PinLines I64 I64 (List Str))
+  (lam (p lo hi)
+    (case p
+      ((pin-lines-of n ls)
+        (case (<i hi lo)
+          (true (the (List Str) nil))
+          (false (ms-take Str (+ (- hi lo) 1) (ms-drop Str (- lo 1) ls))))))))
+
+; ---- bytes -----------------------------------------------------------------
+
+(def pt-byte (-> I64 Bytes) (lam (v) (bslice (pack-u32 v) 0 1)))
+
+(def pt-empty Bytes (str->bytes ""))
+
+(declare pt-bcat-pairs (-> (List Bytes) (List Bytes)))
+(def pt-bcat-pairs
+  (lam (xs)
+    (case xs
+      (nil (the (List Bytes) nil))
+      ((cons a r)
+        (case r
+          (nil (cons a (the (List Bytes) nil)))
+          ((cons b r2) (cons (bcat a b) (pt-bcat-pairs r2))))))))
+
+; balanced concatenation, so a long list costs n log n and not n^2
+(declare pt-bcat-all (-> (List Bytes) Bytes))
+(def pt-bcat-all
+  (lam (xs)
+    (case xs
+      (nil pt-empty)
+      ((cons a r) (case r (nil a) (_ (pt-bcat-all (pt-bcat-pairs xs))))))))
+
+; ---- pin-hex ---------------------------------------------------------------
+
+(data PinHexR () (pin-hex-ok (hb Bytes)) (pin-hex-bad (hwhy Str)))
+
+; a hex digit's value, either case, or -1
+(def pt-hexv (-> I64 I64)
+  (lam (c)
+    (let (d (case (and (<=i 65 c) (<=i c 70)) (true (+ c 32)) (false c)))
+      (cond ((and (<=i 48 d) (<=i d 57)) (- d 48))
+            ((and (<=i 97 d) (<=i d 102)) (- d 87))
+            (else (- 0 1))))))
+
+(def pt-at (-> Bytes I64 I64)
+  (lam (b i) (cond ((<i i 0) (- 0 1)) ((<i i (blen b)) (bget b i)) (else (- 0 1)))))
+
+; the byte of the two digits at i and i + 1, or -1
+(def pt-pair (-> Bytes I64 I64)
+  (lam (b i)
+    (let (h (pt-hexv (pt-at b i)))
+      (let (l (pt-hexv (pt-at b (+ i 1))))
+        (case (or (<i h 0) (<i l 0)) (true (- 0 1)) (false (+ (* h 16) l)))))))
+
+; the first index in [i, n) that is no hex digit, or -1
+(declare pt-nonhex (-> Bytes I64 I64 I64))
+(def pt-nonhex
+  (lam (b i n)
+    (case (<i i n)
+      (true (case (<i (pt-hexv (bget b i)) 0) (true i) (false (pt-nonhex b (+ i 1) n))))
+      (false (- 0 1)))))
+
+; bytes lo..hi-1 of a digit string, byte j at digits 2j and 2j + 1
+(declare pt-hex-go (-> Bytes I64 I64 Bytes))
+(def pt-hex-go
+  (lam (b lo hi)
+    (case (<i (- hi lo) 2)
+      (true (case (=i hi lo) (true pt-empty) (false (pt-byte (pt-pair b (* 2 lo))))))
+      (false (let (mid (/ (+ lo hi) 2)) (bcat (pt-hex-go b lo mid) (pt-hex-go b mid hi)))))))
+
+(def pin-hex (-> Str PinHexR)
+  (lam (s)
+    (let (b (str->bytes s))
+      (let (n (blen b))
+        (case (=i (% n 2) 1)
+          (true (pin-hex-bad (str-cat "odd length " (i64->str n))))
+          (false
+            (let (k (pt-nonhex b 0 n))
+              (case (<i k 0)
+                (true (pin-hex-ok (pt-hex-go b 0 (/ n 2))))
+                (false (pin-hex-bad (str-cat "not a hex digit at " (i64->str k))))))))))))
+
+; ---- refusals and results --------------------------------------------------
+
+(data PinWhy ()
+  (pw-hex   (wl I64) (wwhy Str))     ; pin-hex refused the digits read on line wl
+  (pw-sep   (wl I64) (wcol I64))     ; no separator, or no digit, at column wcol
+  (pw-field (wl I64) (wwant Str))    ; line wl does not hold the field wwant
+  (pw-dec   (wl I64))                ; no decimal number where line wl owes one
+  (pw-width (wl I64) (wgot I64))     ; line wl holds wgot bytes, off the width due
+  (pw-open  (wl I64))                ; a run or string opened on line wl never closes
+  (pw-short (wl I64) (wgot I64))     ; a message of wgot bytes, under its Len / 8
+  (pw-none))                         ; the span holds no item
+
+(def pin-why-show (-> PinWhy Str)
+  (lam (w)
+    (case w
+      ((pw-hex l y)   (str-cat "line " (str-cat (i64->str l) (str-cat ": pin-hex refused it, " y))))
+      ((pw-sep l c)   (str-cat "line " (str-cat (i64->str l) (str-cat ": no separator or digit at column " (i64->str c)))))
+      ((pw-field l f) (str-cat "line " (str-cat (i64->str l) (str-cat ": not the field " f))))
+      ((pw-dec l)     (str-cat "line " (str-cat (i64->str l) ": no decimal number")))
+      ((pw-width l g) (str-cat "line " (str-cat (i64->str l) (str-cat ": " (str-cat (i64->str g) " bytes, off the width due")))))
+      ((pw-open l)    (str-cat "line " (str-cat (i64->str l) ": opened and never closed")))
+      ((pw-short l g) (str-cat "line " (str-cat (i64->str l) (str-cat ": a message of " (str-cat (i64->str g) " bytes, under Len / 8")))))
+      ((pw-none)      "the span holds no item"))))
+
+(data PinIntsR  () (pin-ints  (iv (List I64)))   (pin-ints-no  (iw PinWhy)))
+(data PinBytesR () (pin-bytes (bv Bytes))        (pin-bytes-no (bw PinWhy)))
+(data PinRunsR  () (pin-runs  (rv (List Bytes))) (pin-runs-no  (rw PinWhy)))
+(data PinRec    () (pin-rec (rlen I64) (rmsg Bytes) (rans Bytes)))
+(data PinRecsR  () (pin-recs  (cv (List PinRec))) (pin-recs-no (cw PinWhy)))
+
+; a decimal string's value, or -1 when it is empty or holds a non-digit
+(declare pt-dec-go (-> Bytes I64 I64 I64))
+(def pt-dec-go
+  (lam (b i acc)
+    (case (<i i (blen b))
+      (true
+        (let (c (bget b i))
+          (case (and (<=i 48 c) (<=i c 57))
+            (true (pt-dec-go b (+ i 1) (+ (* acc 10) (- c 48))))
+            (false (- 0 1)))))
+      (false acc))))
+
+(def pt-dec (-> Str I64)
+  (lam (s) (case (=i (str-len s) 0) (true (- 0 1)) (false (pt-dec-go (str->bytes s) 0 0)))))
+
+(def pt-rest (-> Str I64 Str) (lam (s i) (str-sub s i (str-len s))))
+
+; ---- spaced and separated bytes --------------------------------------------
+; m bytes of line text b (span line k), byte j at columns start + stride*j and
+; the one after, each pair followed by the byte sep or by the end of the line.
+; Each parser passes its own start, stride and separator at its call site.
+
+(declare pt-strided-ok (-> Bytes I64 I64 I64 I64 I64 I64 I64))
+(def pt-strided-ok
+  (lam (b start stride sep m j k)
+    (case (<i j m)
+      (true
+        (let (p (+ start (* stride j)))
+          (case (<i (pt-pair b p) 0)
+            (true p)
+            (false
+              (let (q (+ p 2))
+                (case (or (<=i (blen b) q) (=i (pt-at b q) sep))
+                  (true (pt-strided-ok b start stride sep m (+ j 1) k))
+                  (false q)))))))
+      (false (- 0 1)))))
+
+(declare pt-strided-go (-> Bytes I64 I64 I64 I64 Bytes))
+(def pt-strided-go
+  (lam (b start stride lo hi)
+    (case (<i (- hi lo) 2)
+      (true (case (=i hi lo) (true pt-empty) (false (pt-byte (pt-pair b (+ start (* stride lo)))))))
+      (false (let (mid (/ (+ lo hi) 2))
+               (bcat (pt-strided-go b start stride lo mid) (pt-strided-go b start stride mid hi)))))))
+
+(def pt-strided (-> Bytes I64 I64 I64 I64 I64 PinBytesR)
+  (lam (b k start stride sep m)
+    (let (bad (pt-strided-ok b start stride sep m 0 k))
+      (case (<i bad 0)
+        (true (pin-bytes (pt-strided-go b start stride 0 m)))
+        (false (pin-bytes-no (pw-sep k bad)))))))
+
+; the pairs a line of length n holds from start at a stride, the last pair's
+; separator optional
+(def pt-pairs-in (-> I64 I64 I64 I64)
+  (lam (n start stride) (case (<i n (+ start 2)) (true 0) (false (/ (+ (- n start) (- stride 2)) stride)))))
+
+; ---- KECCAKIV: RhoOffset lines and state lines -----------------------------
+
+; `RhoOffset[x][y] = n`: n is the decimal after the `=`, spaces skipped
+(declare pt-rho-go (-> (List Str) I64 (List I64) PinIntsR))
+(def pt-rho-go
+  (lam (ls k acc)
+    (case ls
+      (nil (case acc (nil (pin-ints-no (pw-none))) (_ (pin-ints (reverse I64 acc)))))
+      ((cons l r)
+        (let (e (str-find l "="))
+          (case (or (not (str-starts-with "RhoOffset[" l)) (<i e 0))
+            (true (pin-ints-no (pw-field k "RhoOffset[x][y] =")))
+            (false
+              (let (v (pt-dec (str-trim (pt-rest l (+ e 1)))))
+                (case (<i v 0)
+                  (true (pin-ints-no (pw-dec k)))
+                  (false (pt-rho-go r (+ k 1) (cons v acc))))))))))))
+
+(def pin-rho (-> PinLines I64 I64 PinIntsR)
+  (lam (p lo hi) (pt-rho-go (pin-span p lo hi) lo (the (List I64) nil))))
+
+; a state line: 200 bytes, two digits and one space each
+(def pt-state-width I64 200)
+
+(def pin-state (-> PinLines I64 PinBytesR)
+  (lam (p k)
+    (let (b (str->bytes (pin-line p k)))
+      (let (m (pt-pairs-in (blen b) 0 3))
+        (case (=i m pt-state-width)
+          (false (pin-bytes-no (pw-width k m)))
+          (true (pt-strided b k 0 3 32 m)))))))
+
+; ---- RFC hexdump rows ------------------------------------------------------
+; `  000  10 f1 ... c4  .....;Y.P.... q.`: the offset in three decimal digits,
+; two spaces, up to sixteen spaced bytes, then the ASCII column. Row j of the
+; span sits at offset 16 * j.
+
+(declare pt-dump-n (-> Bytes I64 I64))
+(def pt-dump-n
+  (lam (b j)
+    (case (and (<i j 16) (<=i 0 (pt-pair b (+ 5 (* 3 j)))))
+      (true (pt-dump-n b (+ j 1)))
+      (false j))))
+
+(declare pt-dump-go (-> (List Str) I64 I64 (List Bytes) PinBytesR))
+(def pt-dump-go
+  (lam (ls k row acc)
+    (case ls
+      (nil (case acc (nil (pin-bytes-no (pw-none))) (_ (pin-bytes (pt-bcat-all (reverse Bytes acc))))))
+      ((cons l r)
+        (let (t (str-trim l))
+          (let (off (pt-dec (str-sub t 0 3)))
+            (case (=i off (* 16 row))
+              (false (pin-bytes-no (pw-field k (str-cat "offset " (i64->str (* 16 row))))))
+              (true
+                (let (b (str->bytes t))
+                  (let (m (pt-dump-n b 0))
+                    (case (=i m 0)
+                      (true (pin-bytes-no (pw-width k 0)))
+                      (false
+                        (case (pt-strided b k 5 3 32 m)
+                          ((pin-bytes-no w) (pin-bytes-no w))
+                          ((pin-bytes v) (pt-dump-go r (+ k 1) (+ row 1) (cons v acc))))))))))))))))
+
+(def pin-dump (-> PinLines I64 I64 PinBytesR)
+  (lam (p lo hi) (pt-dump-go (pin-span p lo hi) lo 0 (the (List Bytes) nil))))
+
+; ---- colon runs ------------------------------------------------------------
+; `   Tag: a8:06:...:a9`: the run is the line's last word, pairs joined by `:`
+
+(def pt-last-word (-> Str Str)
+  (lam (l)
+    (let (t (str-trim l))
+      (let (ws (str-split " " t))
+        (pt-nth ws (- (length Str ws) 1))))))
+
+(declare pt-colon-go (-> (List Str) I64 (List Bytes) PinBytesR))
+(def pt-colon-go
+  (lam (ls k acc)
+    (case ls
+      (nil (case acc (nil (pin-bytes-no (pw-none))) (_ (pin-bytes (pt-bcat-all (reverse Bytes acc))))))
+      ((cons l r)
+        (let (b (str->bytes (pt-last-word l)))
+          (case (pt-strided b k 0 3 58 (pt-pairs-in (blen b) 0 3))
+            ((pin-bytes-no w) (pin-bytes-no w))
+            ((pin-bytes v)
+              (case (=i (blen v) 0)
+                (true (pin-bytes-no (pw-width k 0)))
+                (false (pt-colon-go r (+ k 1) (cons v acc)))))))))))
+
+(def pin-colon (-> PinLines I64 I64 PinBytesR)
+  (lam (p lo hi) (pt-colon-go (pin-span p lo hi) lo (the (List Bytes) nil))))
+
+; ---- RFC 9861 backtick runs ------------------------------------------------
+; a run is the text between two backticks, its pairs apart by spaces or line
+; ends, and it may cross lines: `1E 41 ... BB 53` LF `8C D9 ... B7 4C`
+
+(def pt-ws? (-> I64 Bool) (lam (c) (or (=i c 32) (=i c 10))))
+
+; the line of the span that byte i of the joined text sits on
+(declare pt-line-at (-> Bytes I64 I64 I64 I64))
+(def pt-line-at
+  (lam (b j i k)
+    (case (<i j i)
+      (true (pt-line-at b (+ j 1) i (case (=i (bget b j) 10) (true (+ k 1)) (false k))))
+      (false k))))
+
+; the pairs of run [i, q) as single bytes, reversed onto acc; -1 - col on a fault
+(data PtRun () (pt-run-ok (ro (List Bytes))) (pt-run-bad (rcol I64)))
+
+(declare pt-run-go (-> Bytes I64 I64 (List Bytes) PtRun))
+(def pt-run-go
+  (lam (b i q acc)
+    (case (<i i q)
+      (true
+        (case (pt-ws? (bget b i))
+          (true (pt-run-go b (+ i 1) q acc))
+          (false
+            (let (v (pt-pair b i))
+              (case (or (<i v 0) (<i q (+ i 2)))
+                (true (pt-run-bad i))
+                (false
+                  (case (or (=i (+ i 2) q) (pt-ws? (bget b (+ i 2))))
+                    (true (pt-run-go b (+ i 2) q (cons (pt-byte v) acc)))
+                    (false (pt-run-bad (+ i 2))))))))))
+      (false (pt-run-ok acc)))))
+
+(declare pt-ticks-go (-> Bytes I64 I64 (List Bytes) PinRunsR))
+(def pt-ticks-go
+  (lam (b lo from acc)
+    (let (t (bytes->str b))
+      (let (p (str-find-from t "`" from))
+        (case (<i p 0)
+          (true (case acc (nil (pin-runs-no (pw-none))) (_ (pin-runs (reverse Bytes acc)))))
+          (false
+            (let (q (str-find-from t "`" (+ p 1)))
+              (case (<i q 0)
+                (true (pin-runs-no (pw-open (pt-line-at b 0 p lo))))
+                (false
+                  (case (pt-run-go b (+ p 1) q (the (List Bytes) nil))
+                    ((pt-run-bad c) (pin-runs-no (pw-sep (pt-line-at b 0 c lo) c)))
+                    ((pt-run-ok vs) (pt-ticks-go b lo (+ q 1) (cons (pt-bcat-all (reverse Bytes vs)) acc)))))))))))))
+
+(def pin-ticks (-> PinLines I64 I64 PinRunsR)
+  (lam (p lo hi)
+    (pt-ticks-go (str->bytes (str-join "\n" (pin-span p lo hi))) lo 0 (the (List Bytes) nil))))
+
+; ---- Len / Msg records -----------------------------------------------------
+; `Len = n` (bits), `Msg = <hex>`, `<field> = <hex>` on three lines; a blank
+; line, a `#` comment and a `[L = 32]` header are skipped. The message is cut
+; to Len / 8 bytes, so `Len = 0` with `Msg = 00` is the empty message, and a
+; consumer skips a record whose Len leaves a remainder mod 8.
+
+(def pt-skip? (-> Str Bool)
+  (lam (l) (or (=i (str-len (str-trim l)) 0) (or (str-starts-with "#" l) (str-starts-with "[" l)))))
+
+(declare pt-recs-go (-> (List Str) I64 Str (List PinRec) PinRecsR))
+(def pt-recs-go
+  (lam (ls k field acc)
+    (case ls
+      (nil (case acc (nil (pin-recs-no (pw-none))) (_ (pin-recs (reverse PinRec acc)))))
+      ((cons l r)
+        (case (pt-skip? l)
+          (true (pt-recs-go r (+ k 1) field acc))
+          (false
+            (case (str-starts-with "Len = " l)
+              (false (pin-recs-no (pw-field k "Len = ")))
+              (true
+                (let (n (pt-dec (pt-rest l 6)))
+                  (case (<i n 0)
+                    (true (pin-recs-no (pw-dec k)))
+                    (false
+                      (let (m (pt-nth r 0))
+                        (case (str-starts-with "Msg = " m)
+                          (false (pin-recs-no (pw-field (+ k 1) "Msg = ")))
+                          (true
+                            (let (a (pt-nth r 1))
+                              (let (fe (str-cat field " = "))
+                                (case (str-starts-with fe a)
+                                  (false (pin-recs-no (pw-field (+ k 2) fe)))
+                                  (true
+                                    (case (pin-hex (str-sub m 6 (str-len m)))
+                                      ((pin-hex-bad y) (pin-recs-no (pw-hex (+ k 1) y)))
+                                      ((pin-hex-ok mb)
+                                        (case (pin-hex (pt-rest a (str-len fe)))
+                                          ((pin-hex-bad y) (pin-recs-no (pw-hex (+ k 2) y)))
+                                          ((pin-hex-ok ab)
+                                            (case (<i (blen mb) (/ n 8))
+                                              (true (pin-recs-no (pw-short (+ k 1) (blen mb))))
+                                              (false
+                                                (pt-recs-go (ms-drop Str 2 r) (+ k 3) field
+                                                  (cons (pin-rec n (bslice mb 0 (/ n 8)) ab) acc))))))))))))))))))))))))))
+
+(def pin-records (-> PinLines I64 I64 Str PinRecsR)
+  (lam (p lo hi field) (pt-recs-go (pin-span p lo hi) lo field (the (List PinRec) nil))))
+
+; ---- C \xNN escapes --------------------------------------------------------
+; a line holding a string literal `"\x5a\x4b..."` gives its bytes, four
+; columns each; a line with no `"` holds no item
+
+(declare pt-esc-ok (-> Bytes I64 I64 I64))
+(def pt-esc-ok
+  (lam (b i q)
+    (case (<i i q)
+      (true
+        (case (and (=i (pt-at b i) 92) (=i (pt-at b (+ i 1)) 120))
+          (false i)
+          (true (case (<i (pt-pair b (+ i 2)) 0) (true (+ i 2)) (false (pt-esc-ok b (+ i 4) q))))))
+      (false (case (=i i q) (true (- 0 1)) (false q))))))
+
+(declare pt-esc-go (-> (List Str) I64 (List Bytes) PinRunsR))
+(def pt-esc-go
+  (lam (ls k acc)
+    (case ls
+      (nil (case acc (nil (pin-runs-no (pw-none))) (_ (pin-runs (reverse Bytes acc)))))
+      ((cons l r)
+        (let (p (str-find l "\""))
+          (case (<i p 0)
+            (true (pt-esc-go r (+ k 1) acc))
+            (false
+              (let (q (str-find-from l "\"" (+ p 1)))
+                (case (<i q 0)
+                  (true (pin-runs-no (pw-open k)))
+                  (false
+                    (let (b (str->bytes l))
+                      (let (bad (pt-esc-ok b (+ p 1) q))
+                        (case (<=i 0 bad)
+                          (true (pin-runs-no (pw-sep k bad)))
+                          (false (pt-esc-go r (+ k 1) (cons (pt-strided-go b (+ p 3) 4 0 (/ (- q (+ p 1)) 4)) acc))))))))))))))))
+
+(def pin-escapes (-> PinLines I64 I64 PinRunsR)
+  (lam (p lo hi) (pt-esc-go (pin-span p lo hi) lo (the (List Bytes) nil))))
