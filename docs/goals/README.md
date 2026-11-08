@@ -62,7 +62,7 @@ arc's `goal` field as `UNWRITTEN`, and it is an author call.
 | [[goals/ownership-and-trust]] | deferred out of scope 2026-08-31 | [[arcs/ownership-and-trust-arc]], deferred with the track |
 | [[goals/password-manager]] | stated 2026-09-23, unbuilt: one arc opened, four conditions unopened | [[arcs/custody-executes-arc]] |
 | [[goals/chirality-machine]] | stated 2026-10-01, unbuilt: no arc names it, two conditions sit on other goals' arcs, two with one half on the ownership track's arc, eight unopened | [[arcs/enforcement-arc]] and [[arcs/independent-judgment-arc]] for conditions 1 and 2, [[arcs/ownership-and-trust-arc]] for halves of 8 and 12 |
-| [[goals/ambient-primitives]] | stated 2026-11-08, unbuilt: nine conditions, none holding an arc yet; the clock's opens next | none open |
+| [[goals/ambient-primitives]] | stated 2026-11-08, unbuilt: one arc opened, eight conditions unopened | [[arcs/clock-arc]] |
 | [[goals/key-custody]] | stated 2026-09-30 and 2026-10-01, unbuilt: no arc names it, twelve conditions unopened, five leaning on rows of other goals' arcs | rows on [[arcs/crypto-primitives-arc]], [[arcs/native-protocol-arc]], [[arcs/memory-discipline-arc]] and [[arcs/custody-executes-arc]], and a collision with [[arcs/ownership-and-trust-arc]] `O14` |
 
 `independent-judgment` carries an arc as of 2026-09-01 and still has no element.

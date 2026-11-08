@@ -1,7 +1,7 @@
 ---
 node: goal-ambient-primitives
 layer: navigation
-related: [goals/README, status-ledger, bug-classes, decisions/decision-effect-facets, arcs/sys-face-arc, arcs/tool-authority-arc, arcs/crypto-primitives-arc, arcs/key-custody-arc, records/author-calls, index]
+related: [goals/README, arcs/clock-arc, status-ledger, bug-classes, decisions/decision-effect-facets, arcs/sys-face-arc, arcs/tool-authority-arc, arcs/crypto-primitives-arc, arcs/key-custody-arc, records/author-calls, index]
 status: current
 updated: 2026-11-08
 ---
@@ -65,8 +65,7 @@ a gate, which exists for none of the nine today.
    Observed by: a gate reading the crossing beside `date +%s` that agrees to
    the second, a round trip from instant to fixed day to Gregorian and Julian
    dates and back across year 0, a refused program that adds a `Period` to an
-   instant, and the `prog/` census at zero. **Unopened, and it holds no arc
-   file;** the arc is the next run.
+   instant, and the `prog/` census at zero. [[arcs/clock-arc]].
 2. **Randomness.** One read of the kernel generator that says what it drew
    from and whether it was seeded, and refuses or marks a virtual machine with
    no generation id. Observed by: a gate on the record's seeded state and the
@@ -105,9 +104,9 @@ content, the clock and randomness, first.
 
 ## Arcs
 
-None open. Condition 1's arc is opened by the next run; the other eight are
-unopened and hold no arc file, which is the scheduling hole and not the
-standing-gate shape: no rule maintains any of them.
+[[arcs/clock-arc]], condition 1. The other eight are unopened and hold no arc
+file, which is the scheduling hole and not the standing-gate shape: no rule
+maintains any of them.
 
 This section carries no element rows and no roster.
 
