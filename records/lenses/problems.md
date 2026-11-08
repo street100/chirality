@@ -2462,3 +2462,17 @@
 - checked:  2026-11-08
 - owner:    none. Candidates: a refinement on the extern relating the count to the cell, as `sock-recv` refines its count (`lib/ports/sock.port:69`), or the wrapper clamping it to `len / 8`
 - from:     none
+
+### PRB-178 `E266`'s audited SPEC moves every image and carries no step for Phase 25's base revision or Phase 61's `Q`, two image pins beside `corpus.tsv`
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    element
+- about:    `docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md` step 2 and §4; `tools/test/apply-word.sh:147`; `prog/gate-region-buffer.chiral:331`
+- claim:    `E266`'s SPEC re-records `tools/test/samples/e39/corpus.tsv` "since every ELF's bytes move with the stub" and expects the suite green beside its baseline.
+- measured: **2026-11-08**, by reading at `6a955832`, no run. Two more gates pin an image. Phase 25's R6 compares the fixture's ELF under the binary at `E185_BASE_REV` with the compiler under test byte for byte (`tools/test/apply-word.sh:206-216`), and its default has moved seven times, each to the commit holding a promoted binary that moved every image (`:371-382`). Phase 61's `Q` pins the sha256 of `q_no_buffer`'s ELF (`prog/gate-region-buffer.chiral:309`, `:331`). `E273` step 2 (`4d82c946`) moved all three for one native-lib change. `E266`'s SPEC names neither pin, so its step 2 meets Phase 25 and Phase 61 red with no planned move. `E265`'s SPEC carried the same gap in its draft ("No other gate pins an image hash") and its audit fixed it there
+- evidence: `docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md:183-185`, `:304-305`; `git show 4d82c946 --stat`; `docs/elements/specs/E265-transparent-one-field-type-single-SPEC.md` §6
+- checked:  2026-11-08
+- owner:    `E266`, a `revisit` of its SPEC with this row as the trigger: re-pin `Q` from its candidate in step 2 and move `E185_BASE_REV` to the promoting commit in a following commit, as `E265`'s steps 1 and 2 now do. Whichever of `E265` and `E266` lands second moves both over the first
+- from:     `E265` SPEC audit
