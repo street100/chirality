@@ -134,12 +134,13 @@ No `records/findings.md` row pins a per-pass switch. Searched for `bisect`,
 `fdisable`, `-passes=`, `fno-`, `pass manager`, `PassManager` and `nanopass`:
 the only match is FD-55's nanopass reading (`records/findings.md:1475`,
 `:1483`), whose driver evaluates each pass's output over a corpus, which is the
-per-pass check and leaves the selection mechanism unstated. **Owed research,
-unpinned:** GCC's `-fdisable-<pass>` and `-fenable-<pass>`, LLVM's `-passes=`
-pipeline string and `-opt-bisect-limit`, and GHC's `-fno-*` optimisation flags,
-each read as a run-time flag of the shipping binary, which is Shape A's form;
-and GCC's staged bootstrap comparison as the published form of a fixpoint taken
-under a chosen pipeline. No claim below rests on them.
+per-pass check and leaves the selection mechanism unstated. **Pinned at FD-168**
+(`records/findings.md:5412`, 2026-11-08): GCC's `-fdisable-<pass>` and
+`-fenable-<pass>` (reserved for debugging GCC), LLVM's `-passes=` pipeline string
+with `-print-changed` naming the passes that changed the program, and GHC's
+`-fno-*` flags, each a run-time flag of the shipping binary, Shape A's form;
+GCC's `make bootstrap` compares stage 2 with stage 3 and answers pass or fail;
+none of the three grades a pass set. No claim below rests on them.
 
 ## 3. The delta
 
@@ -315,7 +316,7 @@ costs in §4.
   `records/findings.md` FD-55.
 
 Every `E#` named here is already minted: `E17`, `E82`, `E259`, `E264`. The
-research owed is the unpinned prior art in §2, a `research` run for the queue.
+prior art §2 named is pinned at FD-168 (2026-11-08).
 
 ## 7. DESIGN audit, 2026-11-07
 
