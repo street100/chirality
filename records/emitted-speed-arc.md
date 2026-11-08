@@ -65,3 +65,12 @@ carry arc-local ids `X1` to `X9` per
 - evidence: `docs/arcs/emitted-speed-arc.md:274-280`, `:332`; `docs/arcs/parts/emitted-speed-X6.md` §2 P2, P3, §3 item 1, §5 questions 2, 4, 5, §7 check 4; `docs/elements/specs/E282-cell-trace-SPEC.md:241-245`; `docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md:193-200`, `:323-324`; `lib/lowering/x64/emit.chiral:9-15`; `lib/memory/alloc.chiral:5-6`
 - checked:  2026-11-08
 - element:  `E282` (`emitted-speed/X6`), state `specced` unchanged
+
+### ES-06 X5's design named `fold` alone as the shipping pass set
+
+- state:    FIXED
+- claim:    `docs/arcs/parts/emitted-speed-X5.md` (minted `E281`) read the shipping pass set as `fold` alone, citing `lib/lowering/compile-back.chiral:251-254`, at §2 (`:76`), Shape A (`:159-161`), Q9 (`:229`) and §7's FIX (`:326-328`); its ledger packet checked "the mode's two checksums equal at every length" (`:248`).
+- measured: **AMEND, the design moved.** Trigger: `docs/elements/specs/E281-gcc-control-SPEC.md` §2 (`:62`, `:65`) and §5 (`:217-224`), audited. `opt-tfns` maps `fold` over every TFn (`compile-back.chiral:251-254`), and the shipping `emit` that `compile-emit.chiral:394` calls passes `x64-peep` to `emit-with-peep` (`lib/lowering/x64/emit.chiral:11-12`); `E280`'s SPEC states the same set as `shipping-passes`, `(p-fold p-peep)` (`docs/elements/specs/E280-pass-set-grade-SPEC.md:35`). The shape stands: the host block still prints the set, and only the named set and its citation were wrong. The packet's check moved with it, since the chirality side at 1,000,000 blocks would allocate 5.78 GB at P2's 5,776 B per block, so `E281` runs both sides at four lengths and C alone at 1,000,000 under sink constancy. Each of the five sites edited inside its own line with a `⚑` quoting the replaced wording; the design holds at 355 lines. `docs/elements/ledger.md:534` carries the old "every length" wording and is not edited here. Prior art: none; a grep of `records/findings.md` headings for peephole and pass-set terms returns no `FD` row, and the verdict leans on no outside source.
+- evidence: `docs/arcs/parts/emitted-speed-X5.md:76`, `:160-161`, `:229`, `:248`, `:328`; `docs/elements/specs/E281-gcc-control-SPEC.md:62`, `:65`, `:217-224`; `docs/elements/specs/E280-pass-set-grade-SPEC.md:35`; `lib/lowering/compile-back.chiral:251-254`; `lib/lowering/x64/emit.chiral:11-12`; `lib/lowering/compile-emit.chiral:394`; `docs/elements/ledger.md:534`
+- checked:  2026-11-08
+- element:  `E281` (`emitted-speed/X5`), state unchanged

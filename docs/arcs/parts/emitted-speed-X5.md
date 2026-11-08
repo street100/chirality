@@ -73,7 +73,7 @@ Processor`, 12 vCPU, `MemTotal` 8,153,320 kB, `gcc` 12.2.0.
 | the environment as input: "env-open does not lower" | `lib/protocol/render.chiral:195`, against `lib/ports/clock.port:34-40` | refused at lowering | nothing |
 | an in-process clock: `time-mono` is declared and has no row in the crossing table | `lib/ports/clock.port:32`; a grep of `lib/lowering/tal/crossing-wraps.chiral` and `lib/lowering/` for `time-mono` returns nothing | declared, unlowered | nothing |
 | the command line as input through `/proc/self/cmdline` over the existing open | `docs/elements/ledger.md:217`, `E150` | design | nothing |
-| the backend behind a figure: the shipping pipeline runs `fold` alone | `lib/lowering/compile-back.chiral:251-254` | IMPLEMENTED | every compile |
+| the backend behind a figure: the shipping pipeline runs `fold` over every TFn and `x64-peep` over the emitted code (⚑ 2026-11-08: this cell read `fold` alone; `E281`'s SPEC §2 found the shipping `emit` passes `x64-peep`) | `lib/lowering/compile-back.chiral:251-254`, `lib/lowering/x64/emit.chiral:11-12` | IMPLEMENTED | every compile |
 | the transformations that move ChaCha's cells, minted and unbuilt: `E263` to `E267` | `docs/elements/ledger.md:516-520`, each `design` | DESIGNED | so a figure taken now precedes all five |
 | the order the arc sets: "The outside-control figure has to be taken **before** the pass lands", so "`X5` is therefore last in the dependency order and first in time" | `docs/arcs/emitted-speed-arc.md:176-179`, repeated at `:471-472` | settled text | |
 | the two open calls the figure feeds: the target ratio, and whether the per-byte ceiling sets it, whose recommended option (b) rules the ratio "after the first measured figure beside gcc (`emitted-speed/X5`)" and calls `X5` "a gcc ChaCha20 run on the same machine" | `records/author-calls.md:54`, `:633` | `unreviewed` | this row's figure |
@@ -157,8 +157,8 @@ No line under `lib/` or `prog/` moves.
   interleaving the four runs within every pass, and prints the per-block slope,
   its band and the ratio band. The host block gains the binary's size, `gcc`'s
   version, the dirty-path count under `lib/` and `prog/`, and the backend behind
-  the figure, the shipping pass set (`fold` alone,
-  `lib/lowering/compile-back.chiral:251-254`), which requirement 3 asks the
+  the figure, the shipping pass set (`fold` at `lib/lowering/compile-back.chiral:251-254`
+  and `x64-peep` at `lib/lowering/x64/emit.chiral:11-12`; ⚑ 2026-11-08: read `fold` alone, `E281`'s SPEC §2), which requirement 3 asks the
   figures to name (`docs/arcs/emitted-speed-arc.md:268-270`). A new document,
   `docs/benchmarks/chacha20-gcc-control.md`, carries the figures.
 - **Costs:** about 70 lines of shell and a document of about 150 lines.
@@ -226,7 +226,7 @@ not `direct`.
 | 6 | The checksum | RESOLVED: the folded first word, printed by both sides and compared; `N = 1` also against `0xe4e7f110` | P1, P4; `README.md:59-62`; `RFC8439:577` |
 | 7 | Where the figures live | RESOLVED: a new `docs/benchmarks/chacha20-gcc-control.md`; the README gains its entry, and its line at `:63-66` names `tools/bench/` in place of `scaffold/bench/` | requirement 3 asks for figures naming one sha256 (`emitted-speed-arc.md:267-273`); `crypto-kernel-allocation.md:42` names `7d971a30…`, so a section there would mix two binaries |
 | 8 | Whether the doc says the ratio passes | RESOLVED: it states no bar | `emitted-speed-arc.md:271-273` carries the ratio as OWED; the ratio is `records/author-calls.md:54` and `:633`, both `unreviewed` |
-| 9 | The tree state behind a figure | RESOLVED: the host block prints `HEAD`, the count of dirty paths under `lib/` and `prog/`, and the shipping pass set | `bin/chirality:42` resolves imports from the working tree; `neuron-loop-allocation.md:33` records the same; requirement 3 asks the backend named (`emitted-speed-arc.md:268-270`), and `compile-back.chiral:251-254` is it |
+| 9 | The tree state behind a figure | RESOLVED: the host block prints `HEAD`, the count of dirty paths under `lib/` and `prog/`, and the shipping pass set | `bin/chirality:42` resolves imports from the working tree; `neuron-loop-allocation.md:33` records the same; requirement 3 asks the backend named (`emitted-speed-arc.md:268-270`), and it is `fold` at `compile-back.chiral:251-254` with `x64-peep` at `lib/lowering/x64/emit.chiral:11-12` (⚑ 2026-11-08: named `compile-back.chiral:251-254` alone; `E281`'s SPEC §2) |
 | 10 | The driver's language | RESOLVED: shell, in the existing driver | §4 Shape D; `records/author-calls.md:546` rules gates, and the mode registers no phase and sets no bar (`emitted-speed-arc.md:271-273`) |
 | 11 | A second control at the best implementation per machine, the SUPERCOP or Julia form | out of this row | the row names `gcc -O2`; FD-93 §5 (`records/findings.md:3591`) reads that form as a reference, which is the ceiling `:633` asks about |
 | 12 | Dependence on `X4` and `X6` | RESOLVED: none | `X4` grades a pass (requirement 2, `emitted-speed-arc.md:261-266`) and `X6` measures the residual on the tree's own terms (requirement 4, `:274-280`); this row needs neither, and runs before both by `:176-179` |
@@ -245,7 +245,7 @@ No question needs the author. Audited 2026-11-07, §7.
 - **Catalog row:**
   `| E<NN> | **The outside control: ChaCha20's block on bin/chirality-bin against gcc -O2, on one host.** tools/bench/crypto-kernel.sh gains a gcc mode: a C ChaCha20 block from RFC 8439 §2.3 and a chirality subject over lib/crypto/chacha's chacha-block, each reading its block count at run time (argv for C, stdin for chirality), each printing the first output word folded by xor, compared, and at one block against the RFC 8439 §2.3.2 vector; each side timed at two lengths of its own, the four runs interleaved within each of three passes, eleven runs per length, the figure the per-block slope with its min to max band and the ratio band, the point by the minima and the band over every per-pass ratio by minima and medians; a host block naming the binary by sha256 and size, gcc's version, HEAD, the dirty paths under lib/ and prog/ and the shipping pass set. docs/benchmarks/chacha20-gcc-control.md carries the figures and states no bar | tool | the conventions of docs/benchmarks/README.md:47-62; RFC 8439 §2.3 and its §2.3.2 vector (RFC8439:576-577); a test and a control interleaved on one instance (PBBENCHSTAT:375, PBLAABER:142, FD-93) | published method, adapted | requirement 3 of the emitted-speed arc; every gcc ratio in docs/benchmarks/ before 2026-10-31 measured the evicted backend, and the one since names an earlier binary over a kernel its driver writes; the arc orders this figure before the passes E263 to E266 that move ChaCha's cells | SH |`
 - **Ledger row:**
-  `| E<NN> | bench | design | The outside control on ChaCha20: tools/bench/crypto-kernel.sh gcc mode, docs/benchmarks/chacha20-gcc-control.md, two README lines. Check: the mode's two checksums equal at every length and equal to 3840405776 at one block; a run of the mode on today's binary prints a host block naming the pass set, two slopes with bands and a ratio band, and the document's figures are that run's lines; a C subject edited to skip the rounds prints a different checksum and the mode says DISAGREE | SH |`
+  `| E<NN> | bench | design | The outside control on ChaCha20: tools/bench/crypto-kernel.sh gcc mode, docs/benchmarks/chacha20-gcc-control.md, two README lines. Check: the mode's two checksums equal at every length both sides run, the C sink constant across runs at the C-only length, and equal to 3840405776 at one block; a run of the mode on today's binary prints a host block naming the pass set, two slopes with bands and a ratio band, and the document's figures are that run's lines; a C subject edited to skip the rounds prints a different checksum and the mode says DISAGREE | SH |` ⚑ 2026-11-08: the check read "the mode's two checksums equal at every length"; `E281`'s SPEC §2 runs both sides at 1, 5,000, 25,000 and 200,000 blocks and C alone at 1,000,000, where the chirality side would allocate 5.78 GB at P2's 5,776 B per block.
   The category `bench` is new to the ledger; the nearest existing ones,
   `census` and `recording`, name other things. `emitted-speed/X6`'s packet
   proposes the same category, so whichever mints second finds it present.
@@ -325,7 +325,7 @@ bank is not: Q13 now names it owed.
   and the catalog row now interleave the four runs.
 - Requirement 3 asks the figures to name their backend; Shape A, Q9, the
   catalog row and the ledger check now print the shipping pass set
-  (`lib/lowering/compile-back.chiral:251-254`).
+  (`fold` at `lib/lowering/compile-back.chiral:251-254`, `x64-peep` at `lib/lowering/x64/emit.chiral:11-12`; ⚑ 2026-11-08: cited the first alone, `E281`'s SPEC §2).
 - Q4 now defines the point and the band, after `docs/benchmarks/README.md:27`
   and `:50-53`.
 - Q3 now states that the README's convention names `argv` and that the
