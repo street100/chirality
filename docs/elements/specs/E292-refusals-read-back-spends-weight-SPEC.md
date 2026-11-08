@@ -60,13 +60,13 @@ compiled to run, so every row verdict and red set in §4 is reasoned and step 0 
 | a case arm's pattern variables | 1 each | `KArm`'s `nvars` is an `I64` (`lib/surface/syntax.chiral:40`), unbounded on a built value; `1 + len + nv` can wrap past `I64` for `nv` near its top | constrains: an arm spends in two `rb-take` steps, the name's then `nv`, so no sum is formed |
 | refinement atoms | `refine-atoms`' atoms, 1 each (`:166-168`) | `refine-atoms` builds its list whole (`kernel.chiral:1570-1574`), so the twin cuts it after building | constrains: `rb-catoms` charges the built list. Its work is that constraint's atoms once per read, and every completed read charged each atom, so the reads past the budget number one; no sharing multiplies it, the design's accounting for `nth` (`:130-134`) |
 | one marker per list | a list of terms ends after one marker, and a list of arms, row entries or atoms after one element whose term is the marker and whose name, where it has one, is the marker's (`:122-124`) | a term helper at weight 0 returns the marker, since every node weighs at least 1; `KArm`, `REnt` and `RfAtom` each hold a `Term` and an arm and an entry a `Str` (`lib/surface/syntax.chiral:17-19`, `:40`), and an entry's `EKind` (`lib/typing/effect-row.chiral:20`) and an atom's `SymOp` (`lib/typing/refine.chiral:11`) have no marker value | agrees: a list of terms (`rb-args`, `rb-any`, `rb-spine`) ends after the first element that came back as the marker, tested by `rb-marked`; `rb-marked` reads a `t-global` named `#(elided)`, which no source spells (design `:320`). A list of arms, entries or atoms ends where its next element does not fit, in `rb-cut-arms`, `(rb-cut-ents k)` or `(rb-cut-atoms op)`, defined beside `rb-cut`; the entry keeps the cut entry's kind and the atom the cut atom's operator (K1, K8) |
-| `dg-doc`'s text | linear in the budget but for the binder prefix (`:135-138`) | each form nests its children by 2 (`pp-form`, `pretty.chiral:66`; `pp-call`, `:79`), and a nest accumulates, so a term nested `d` deep that breaks indents its last lines by about `2d`. A chain of 4096 nodes prints about budget² bytes, near 16 MB, reasoned | constrains nothing in the kernel: a second quadratic part beside the prefix, the same named limit in `E181`'s file (§5). The gate's rows stay under 262,144 bytes (§4) |
+| `dg-doc`'s text | linear in the budget but for the binder prefix (`:135-138`) | each form nests its children by 2 (`pp-form`, `pretty.chiral:66`; `pp-call`, `:79`), and a nest accumulates, so a term nested `d` deep that breaks indents its last lines by about `2d`, and a chain under the budget prints about budget² bytes, reasoned. `doc->str` renders that text at a cost quadratic in it: `str-join` (`lib/prelude/string.chiral:215-222`) copies the text after each piece, and `nl-indent` (`lib/prelude/doc.chiral:176-177`) grows each indent one `str-cat` per byte (`string.chiral:202-207`). Measured, PRB-185: 48 KB of text costs 389 MB; a `t-con` 800 deep reaches the 1024 MB cap; this gate's W2, W3 and W11B over K1's kernel run 2.0 to 2.9 s and W11A reaches the cap (§6) | constrains nothing in the kernel. The text's size is a second quadratic part beside the prefix, `E181`'s file; the cost of rendering it is `prelude/`'s, outside every file this element edits, and it breaks §4's deadline (§6, the FLAG) |
 | row W4 | one got holding the 1 MB string 4096 times as a literal and 4096 times as a label, red under MB3a and MB3b (`:264`, `:276-277`) | one budget walks one got in order: whichever kind it meets first is elided at its first occurrence, the weight drops to 0, and the other kind is never read, so one row reddens under one of the two mutants | constrains: two rows, W4A over literals and W4B over labels |
 | row W8 | a got case neutral (`:268`) | `E278`'s case neutral and a case term under a closure both reach `rb-arms` (`rb-neut`'s `n-kcase` arm and `rb-at`'s `t-case` arm) | constrains: W8 is a got Pi whose codomain is the case, so the witness checks over a kernel without `E278` (K2) and reaches the same arm charge |
 | the size | about 50 to 80 lines over `E289`'s 92 (`:173`, `:248-251`) | the block is 228 lines with the `E278` arms, 221 without (K1); the two weight functions, six constants, `rb-cut-ents`, `rb-cut-atoms`, `rb-take`, `rb-marked`, `rb-catoms` and `rb-mismatch` are 53 of them, and comments 34 | constrains the estimate only: +136 in the block, `subsume` −2 |
 | Phase 88's needles | MQ1 to MQ12 re-taken, red sets kept (`:291`) | every replacement must return a pair to check; each new needle occurs once in the full block and each mutant kernel checks (K3, K4) | agrees: the table in §3 step 1 |
 | `E260`'s fifth Pi field | `rb-val`'s and `rb-at`'s Pi arms carry `m` (`:294`) | the threaded Pi arms are four lines each | constrains: if `E260` landed, the two pattern lines and the two `t-pi` lines take `m` (§3) |
-| the phase number | none | registered at `HEAD`: 81 the highest (`tools/test/run-tests.sh:419`); claimed in SPECs and records: 72 to 93; `grep -rhoE 'Phase (9[4-9]\|1[0-9][0-9])'` over `docs`, `records`, `tools`, `.planning` and `prog` finds nothing | constrains: Phase 94 |
+| the phase number | none | registered at `HEAD`: 81 the highest (`tools/test/run-tests.sh:418`); claimed in SPECs and records: 72 to 93; `grep -rhoE 'Phase (9[4-9]\|1[0-9][0-9])'` over `docs`, `records`, `tools`, `.planning` and `prog` finds nothing | constrains: Phase 94 |
 | names | none | `git grep -w` for `rb-budget`, `rb-half`, `rb-mark-name`, `rb-mark`, `rb-cut`, `rb-cut-arms`, `rb-cut-ents`, `rb-cut-atoms`, `rb-marked`, `rb-take`, `rb-vw`, `rb-tw`, `rb-catoms` and `rb-mismatch` under `lib`, `prog` and `tools`: none; `prog/gate-readback-budget.chiral`, `tools/test/readback-budget.sh` and `tools/test/samples/e292/` are untracked and absent | agrees |
 
 **Probes, this run.**
@@ -178,8 +178,9 @@ mover stops the build and is reported with its first diagnostic.
     `RfAtom` as `syntax.chiral:17-19`, `:40` and `kernel.chiral:36` read. Any other shape is
     reported before going on, and the block takes the new arm or field.
   - In `W`, write §4's witness to `tools/test/samples/e292/w.chiral`, compile it with the base
-    binary, and run each row under a 1 s deadline: each reads its *base* column in §4. A
-    different reading stops the build.
+    binary, and run each row under a 1 s deadline: W5 reads exit 0, and every other row reads
+    anything but exit 0, a nonzero exit, a signal, the cap or the deadline, as §4's *base*
+    column records. A different reading stops the build.
   - In `W`, write §4's row sources to `tools/test/samples/e292/d.chiral`, `c.chiral`,
     `dc.chiral` and `cc.chiral`. Run each with one `bin/chirality check` (contained at 1024 MB),
     one at a time, stopping any run past 120 s: D and C end at the cap, DC and CC read
@@ -519,10 +520,12 @@ place of 92 and one line in place of three, in one file.
 ## 4. Conformance gate
 
 - **Baseline:** the `gate-check` baseline saved in `W` at step 0. Phase 94 absent; its paths
-  absent. On the base binary (`E289` landed, no budget) the witness reads the *base* column:
-  W1, W2, W4A, W4B and W8 do not return; W3 exits 5, W6 4, W7 4 or the deadline; W5 exits 0;
-  W9, W10A, W10B, W11A and W11B exit 4. D
-  and C do not return; DC and CC read `load: type mismatch`.
+  absent. On the base binary (`E289` landed, no budget) the witness reads the *base* column,
+  measured over the base kernel at the 1024 MB cap with no deadline (§6, A3): W1, W2, W11A and
+  W11B reach the cap; W4A, W4B and W8 run past 4 s; W3 exits 5 in 2.2 s, W6 4 in 1.0 s, W9 4 in
+  4.2 s, W10A and W10B 4; W7 dies on signal 11; W5 exits 0. Under the 1 s deadline every row but
+  W5 reads other than exit 0, which is all step 0 asks. D and C do not return; DC and CC read
+  `load: type mismatch`.
 - **Expected:** Phase 94 green on one line, every row `ok`, M0's red set empty, each mutant's red
   set as pinned; Phase 88 green with its moved needles; every other phase as the baseline.
 - **Named phase:** 94,
@@ -555,13 +558,13 @@ place of 92 and one line in place of three, in one file.
 | W4B | a got `T` over a row whose 4096 entries are labelled by that string, through `dg-doc`, under the bound | does not return | exit 0 |
 | W5 | a want `W` over 5000 literals (weight 5002) against the got `I64`: the expected term's head is `W` and the actual term is `I64` | exit 0 | exit 0 |
 | W6 | a want `W` and a got `G`, each over 2998 literals (weight 3000): each term holds exactly one marker | exit 4 | exit 0 |
-| W7 | a got `T` whose first argument is a 5000-byte literal and whose list holds 100,000 more, through `dg-doc`, under the bound | exit 4 or the deadline | exit 0 |
+| W7 | a got `T` whose first argument is a 5000-byte literal and whose list holds 100,000 more, through `dg-doc`, under the bound | signal 11 | exit 0 |
 | W8 | a got Pi whose codomain is a case on its binder with one arm of 100,000 pattern variables, through `dg-doc`, under the bound | does not return | exit 0 |
 | W9 | a got Pi whose codomain is a case on its binder with arms `a` binding 0 and `b` binding 5000: `b`'s charge does not fit the 4081 left, and the actual term holds a marker | exit 4 | exit 0 |
 | W10A | a got `T` over a value row whose entries are `a` and a 5000-byte label: the label does not fit the 4087 left, and the actual term holds a marker | exit 4 | exit 0 |
 | W10B | a got Pi whose codomain is a row term with the same two entries: the label does not fit the 4083 left, and the actual term holds a marker | exit 4 | exit 0 |
-| W11A | a got `T` over `I64` refined by 5000 holes: 4085 atoms fit, and the actual term holds a marker | exit 4 | exit 0 |
-| W11B | a got Pi whose codomain is `Bb` refined by 5000 atoms `(< 1)` of weight 2: 2041 fill the 4082 left exactly, the cut falls between atoms, and the actual term holds a marker | exit 4 | exit 0 |
+| W11A | a got `T` over `I64` refined by 5000 holes: 4085 atoms fit, and the actual term holds a marker | the cap | exit 0 |
+| W11B | a got Pi whose codomain is `Bb` refined by 5000 atoms `(< 1)` of weight 2: 2041 fill the 4082 left exactly, the cut falls between atoms, and the actual term holds a marker | the cap | exit 0 |
 | D | typed source: an extern of type `(T a40)` checked as `I64` | does not return | `load: type mismatch` |
 | C | typed source: an extern of type `(Tag (lam (z) (d40 z)))` over 40 nested local closures, checked as `I64` | does not return | `load: type mismatch` |
 | DC, CC | D and C at depth 2 | `load: type mismatch` | `load: type mismatch` |
@@ -583,9 +586,10 @@ written out in full:
 ```
 
 The base column is the twin without a budget: W3's 4093 prints whole, W6's terms hold no marker,
-W7 prints 100,001 arguments (about 600 KB at 6 bytes a line), W8's arm prints 100,000 names,
-each through `pp-fresh`'s `length` (`pretty.chiral:85-86`, `:412-421`), and W5 has no marker to
-find. W9 to W11B read their lists whole, so neither term holds a marker. In each of those rows
+W7 reads back 100,001 arguments and dies on signal 11 at 34 MB in 0.3 s, its cause unmeasured,
+W8's arm prints 100,000 names, each through `pp-fresh`'s `length` (`pretty.chiral:85-86`,
+`:412-421`), and W5 has no marker to find. W9 to W11B read their lists whole, so neither term
+holds a marker; W11A's and W11B's 5000 atoms reach the cap in `doc->str` (PRB-185). In each of those rows
 the cut list is the term's last part, so no later position reads back at weight 0 and the marker
 the list ends in is the only one the actual term can hold. W11B's atoms weigh 2 and fill the
 weight exactly: an atom whose operand alone was cut would show a marker with no list marker.
@@ -808,9 +812,14 @@ about 30 KB. C rows: none here; the base column is the control.
 
 - **Deliberately unbuilt:**
   - `dg-doc`'s two quadratic parts, the binder prefix (design `:135-138`, question 6) and the
-    indentation of a deep term (§2): each bounded by about budget² bytes, both in `E181`'s file
-    and outside the kernel. `display-calculus/A1`, the first consumer of `dg-doc`
+    indentation of a deep term (§2): each bounded by about budget² bytes of text, both in
+    `E181`'s file and outside the kernel. `display-calculus/A1`, the first consumer of `dg-doc`
     (`docs/arcs/display-calculus-arc.md:211`), meets them.
+  - Rendering that text: `doc->str` costs about pieces × bytes through `str-join` and an
+    indent's square per broken line through `su-pad-go`, so a refusal that fills the budget
+    costs 200 MB to past the 1024 MB cap to show. PRB-185, OPEN, and §6's FLAG: its home is the
+    author's call, and this gate's rows W2, W3, W11A and W11B cannot pass the 1 s deadline
+    until it closes.
   - The comparison's unshared walk and `ensure-escapes`' `quote-val`: PRB-183,
     `checker-core/CK54` (`docs/arcs/checker-core-arc.md:672`).
   - Control bytes in a printed name and `E278`'s `#unresolved` spelling: PRB-182,
@@ -826,4 +835,87 @@ about 30 KB. C rows: none here; the base column is the control.
   [[arcs/parts/checker-core-CK49]], `E289` (`checker-core/CK49`), `E278` (`checker-core/CK42`),
   `E279`, `E290` (`checker-core/CK50`), `E260` (`checker-core/CK20`), `E287`, `E181`,
   [[banks/render]], [[banks/attack-position]], `records/lenses/problems.md` PRB-158, PRB-182,
-  PRB-183, PRB-184, [[working-discipline]].
+  PRB-183, PRB-184, PRB-185, [[working-discipline]].
+
+## 6. Audit, SPEC level, 2026-11-08
+
+**Verdict: BLOCKED.** One author-tier FLAG, below; the SPEC stays `draft`. Read at `HEAD`
+`04b7c1dc`. `git diff --stat 318bcf24 HEAD -- lib bin prog tools` touches `E284`'s Phase 79 files
+alone, and of those this SPEC cites only `tools/test/run-tests.sh`, re-read at `HEAD`.
+`bin/chirality-bin` equals the probe tree's. Probes ran that binary over the SPEC session's base
+tree (`e292s/base`, `E289`'s audit kernel) in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/a292/`, each
+compile and each run contained at 1024 MB, one at a time. No compiler was built. Witnesses and
+printer probes were compiled and run; every time below includes 0.27 s of containment, an empty
+ELF's run.
+
+**Probes, this audit.**
+
+| # | probe | result |
+|---|---|---|
+| A1 | §3 step 1's block and §4's witness extracted from this file, applied by `e292s/scripts/apply.py --no-e278`, the witness checked | equal to `e292r/`'s copies; `OK`, 94 MB |
+| A2 | each needle of the MQ and MB tables counted in the full block and in A1's kernel | each of the 24 once in the block; 21 once in the kernel, MQ7, MQ10 and MQ11 absent there with `E278`'s arms |
+| A3 | the witness compiled over the base kernel, each row run with no deadline | §4's *base* column as it now reads |
+| A4 | the witness compiled over A1's kernel, M0, each row run | W1, W4A, W4B, W5 and W7 to W10B exit 0 under 0.3 s and 5 MB; W6 exit 0, 1.0 s, 70 MB; W2 exit 0, 2.0 s, 208 MB; W3 exit 0, 2.9 s, 266 MB; W11B exit 0, 2.7 s, 289 MB; W11A killed at the cap after 8.8 s |
+| A5 | MB1's and MB2's kernels, the witness over each, the rows that separate them | MB2: W3 exit 5; W4B, W5, W8, W9, W10A, W10B and W11B exit 0. MB1: W3 exit 5, W9, W10A and W10B exit 4, W8 past 6 s, W4B the cap; W5 exit 0 |
+| A6 | MB7's W4A; MB3a's W7 | exit 0 in 2.5 s at 458 MB; exit 0 in 1.4 s at 214 MB |
+| A7 | the renderer alone: `str-join`, `str-pad`, `pp-term-doc` against `doc->str`, a `t-con` chain by depth | PRB-185's measured line |
+
+⚑ **FLAG, for the author.** A refusal that fills the budget is bounded as a term and cannot be
+shown. `doc->str` renders text at a cost quadratic in it (PRB-185): `str-join` copies the text
+after every piece and `su-pad-go` builds each indent one copy per byte. Under the built read-back
+this gate's W2, W3 and W11B take 2.0 to 2.9 s against the 1 s deadline and W11A reaches the
+1024 MB cap (A4), so Phase 94 cannot go green as written. The design claims the evidence is
+bounded "on every path, shown or dropped" (`docs/arcs/parts/checker-core-CK51.md:4`).
+*Where does a linear renderer go: into `E292`'s scope, `str-join` and `nl-indent` in
+`lib/prelude/` with every caller of either, or into a row of its own that `E292` builds after?*
+Lowering the budget re-decides design §5 question 3, and a per-row deadline for W2 passes a
+200 MB refusal as bounded. This audit's reading is a row of its own ahead of `E292`: the output is
+byte-identical, `str-join` serves 14 files under `lib` and `prog`, and the design's §3 bullet on
+`dg-doc` is then re-read by a `revisit` with PRB-185 as trigger.
+
+**Fixes in place.**
+
+- **Citation.** Phase 81 is `tools/test/run-tests.sh:418` at `318bcf24` and at `HEAD`; `:419`
+  was blank at the first and carries `E284`'s Phase 79 at the second (§2).
+- **Code forces.** §2's `dg-doc` row states the rendering cost, measured, in the files that carry
+  it; §5 names it with PRB-185.
+- **Gate soundness.** Step 0's base check asked each row for its exact *base* reading under a
+  1 s deadline, and four of them read the deadline (A3): it now asks W5 for exit 0 and every
+  other row for anything but exit 0. §4's base column carries A3's readings: W7 dies on signal
+  11, W11A and W11B reach the cap.
+
+**Checked and holding.**
+
+- **MB1 against MB2, the claim tested.** `rb-take` holds the one subtraction, and each of the
+  eight guards (`rb-val`, `rb-at`, `rb-vents`, `rb-ents`, `rb-catoms`, `rb-ratoms`, `rb-arms`,
+  `rb-spine`) tests the sign of what it returned. No comparison stands apart from the decrement,
+  so the design's MB2 has no line to edit. MB1 removes the spend at its one site and no guard
+  fires: every row but W5 reddens. MB2 removes `rb-val`'s guard alone and the other seven still
+  cut. A5 measured the rows that separate them and both sets read as §4 pins them.
+- **The weights.** W3's 4092, W9's 4081, W10A's 4087, W10B's 4083, W11A's 4085, W11B's 4082 and
+  2041, and MB6's 4086 and 2043, each recomputed from `rb-vw`, `rb-tw` and the call order.
+- **No wrap.** Every weight passed to a guard is `rb-take`'s, `w` in -1 to 4096 and `c` at least
+  0 or spending nothing, so `w - c` is at least `-(2^63 - 1)`.
+- **The red sets.** MB3b, MB4, MB5, MB6, MB8 and MB9a to MB9c traced row by row and hold. MB7 and
+  MB3a hold on exit codes and break on the deadline under today's renderer (A6): MB7 also
+  reddens W4A and MB3a W7. Both follow the FLAG's answer, and §4 pins every set from the first
+  green run.
+- **Citations.** `kernel.chiral:36`, `:900`, `:1171-1173`, `:1456`, `:1569`, `:1570-1574`;
+  `prelude.chiral:20-21`, `:78`; `pretty.chiral:66`, `:79`, `:335-338`, `:412-421`;
+  `syntax.chiral:17-19`, `:25`, `:40`; `effect-row.chiral:20`; `refine.chiral:11`;
+  `ledger.md:542`, `:545`; `checker-core-arc.md:669`, `:671`, `:672`;
+  `display-calculus-arc.md:211`; `E289` SPEC `:121-128`, `:181-286`, `:305-309`, `:320-325`,
+  `:355-379`, `:562-573`; `E278` SPEC `:458`; `E290` SPEC `:97`; `working-discipline.md:15`;
+  `findings.md` at `318bcf24` `:2265`, `:2297`, `:2490`, `:2522`, `:2701`, `:4331`, `:4685`,
+  `:4687`; every design cite in §1 to §5.
+- **Phase 94** is named by this SPEC and the agent-tier queue alone. **Residue:** every `E#` this
+  SPEC names has a ledger row.
+- **Prior art.** `records/findings.md` FD-36 §7 (`:546`) records `doc-fits`' own worst case over
+  empty texts, a cost apart from PRB-185's; `Strictly Pretty`, `str-join` and `pretty printer`
+  return nothing. Lindig's renderer is linear in the document where appending to the output costs
+  a constant, which this tree's `str-join` does not give; that source is unpinned and owed beside
+  the design's run.
+
+**Next:** the author's answer to the FLAG, then the `revisit` or the new row it names, then this
+gate again.
