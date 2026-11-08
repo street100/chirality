@@ -3,7 +3,7 @@ element: E291
 slug: constructors-argument-count-compared-before
 title: **A constructor's argument count is compared before its type parameters are solved**
 design: arcs/parts/checker-core-CK52.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -55,13 +55,13 @@ each one `bin/chirality check` (or one compile, where stated) under the design's
 | Phase 24 M5's needle, `arity.sh:427` | matches the moved text once | `grep -cF` over the edited file: 1, at `con-with-targs`' head | agrees |
 | what `sites()` and `retired()` scan | | `sites()` greps `lib` and `prog` (`:555`); `retired()` greps both for the two retired `Judg` names (`:528`) | constrains: the new judge under `prog/` spells neither `(r-arity ` nor those names, and the trailing comments in §3 spell neither |
 | PRB-174's arm, `check-con-args`' `nil` arm, `:1307` | dead, stays, a trailing comment names its guard | dead: `check-con-args` has one caller, `con-check` (`:1298`), and under Shape A every call of `con-check` is past the head count | agrees |
-| the twin, `check-tparams`' `nil` arm, `:1250` | design H3 at `:1246`; PRB-174's owner line takes it the same way (`records/lenses/problems.md:2409`) | `check-tparams` is called by `check-tcon` past its count (`:1241-1243`) and by itself (`:1254`), so `args` runs out with `params` | agrees: the same trailing comment; the form has a precedent in the row entry's `:989` |
+| the twin, `check-tparams`' `nil` arm, `:1250` | design H3 at `:1246`; PRB-174's owner line takes it the same way (`records/lenses/problems.md:2419`) | `check-tparams` is called by `check-tcon` past its count (`:1241-1243`) and by itself (`:1254`), so `args` runs out with `params` | agrees: the same trailing comment; the form has a precedent in the row entry's `:989` |
 | the stale comments | `arity.sh:16-17`, `:418`; `samples/e182_arity.prog:40-41` | `arity.sh:16-17` cite `check-tcon` at `:1042` and `con-check` at `:1097`; `:418` and the label at `:424` name `con-check`; `tools/test/samples/e182_arity.prog:40-41` cite `:1097` and `:1042`; the kernel's banner (`:1264-1266`) states the order with no count in it | constrains: each re-pointed by function name with no line number, each file's line count kept, since other gates cite `arity.sh` by line (`tools/test/doc.sh:18`, `:122`, `:314`, `:481`; `tools/test/pretty.sh:147`, `:228`; `tools/test/profile-target.sh:105`) |
-| M5's label, `arity.sh:424` | rename or say why not (design H4) | the label is printed text: `mutant()` prints `$name` in its `ok` or `bad` line (`arity.sh:357-367`), and `git grep` finds it outside `arity.sh` only in `E182`'s SPEC (`docs/elements/specs/E182-arity-evidence-SPEC.md:351`, history) and the design | constrains: renamed to `con-with-targs-reverts-to-a-stub` |
+| M5's label, `arity.sh:424` | rename or say why not (design H4) | the label is printed text: `mutant()` prints `$name` in its `ok` or `bad` line (`arity.sh:357-367`), and outside `arity.sh` and this SPEC the human tier holds it only in `E182`'s SPEC (`docs/elements/specs/E182-arity-evidence-SPEC.md:351`, history) and the design | constrains: renamed to `con-with-targs-reverts-to-a-stub` |
 | the probe header | 14 fixtures on `CK50`'s header (design §6) | the header declares `(data N1 () (mk1 (f (-> N2 I64))))` and `(data N2 () (mk2 (g N1)))`, a negative cycle `E7` now refuses: all fifteen probes at `HEAD` read `load: not strictly positive: f` | constrains: N1 and N2 dropped; every probe then reads as the design's table (below) |
 | the gate's form | one script on `arity.sh`'s `load:` pattern (design §6 *Size*) | `records/author-calls.md:546` rules every new gate chirality; `E7` and `E275` built theirs as a front end that judges nothing and a native judge (`tools/test/positivity.sh:5-9`, `tools/test/refine-bits.sh:5-9`) | constrains: Phase 85, a native judge |
 | how a row is read | `bin/chirality check` verdicts | PRB-175 (`problems.md`): a judge child that spawns `bin/chirality` runs the promoted binary under a candidate. `prog/gate-positivity.chiral:76-80` compiles each row with the `cc` handed in on stdin. Measured: `a1` resolved by `chirality_blob_file` and fed to `bin/chirality-bin` exits 1 with empty output and `load: cannot infer type parameters of bx`; `k0` with a `compile-main` appended compiles to a 70,008-byte ELF | constrains: every row is compiled by `cc` and each fixture holds its own `compile-main` |
-| the phase number | | registered: 81 the highest (`tools/test/run-tests.sh:418`); claimed: 84 the highest (`docs/elements/specs/E288-hbufs-16-bit-stores-proven-SPEC.md:44`); `grep -rE '(Phase\|run_phase) (8[5-9]\|9[0-9])'` over `docs`, `records`, `tools`, `prog` and `.planning` finds nothing | constrains: Phase 85 |
+| the phase number | | registered: 81 the highest (`tools/test/run-tests.sh:417` at `HEAD`, `:418` in the shared tree under the uncommitted `run_phase 46`); claimed: 84 the highest (`docs/elements/specs/E288-hbufs-16-bit-stores-proven-SPEC.md:44`); `grep -rE '(Phase\|run_phase) (8[5-9]\|9[0-9])'` over `docs`, `records`, `tools`, `prog` and `.planning` finds nothing | constrains: Phase 85 |
 | names a neighbouring census reads | | `tools/test/row.sh:757-765` and `render-doc.sh:456` refuse a definition under `lib prog tools` of any name `lib/protocol/render.chiral` or `render-doc.chiral` defines; none of `b`, `e`, `h2`, `Box`, `P2`, `B2`, `Ph`, `Tag`, `compile-main` is one | agrees; the judge's names take a `gca-` prefix |
 | `E276`, building now | | `E276` edits `kernel.chiral:531` in place, adds six declares after `:543` and takes `infer-let3` from 8 lines to 13 (`docs/elements/specs/E276-lets-inferred-type-does-not-SPEC.md:339-341`): every kernel target here moves by 11 (its `:561`, "past `:1110` by 11"). Its other kernel edits sit past `:1447`. In `arity.sh` it edits `:548-549` and `:570-575` in place (its `:264-267`), text-disjoint from `:16-17`, `:418`, `:424`; it appends `run_phase 73` after the last phase line (its `:273-274`) | constrains: `E276` lands first and step 0 re-takes every target by text |
 | `E290` | builds after this element (design §5 question 8) | `E290` edits `con-with-targs`' `none` arm and `solve-slots` (`docs/elements/ledger.md:543`); after this element that arm sits inside the new `true` arm, four columns right | constrains: `E290` re-takes by text (§5) |
@@ -342,3 +342,71 @@ its needle unchanged (§2).
   [[arcs/checker-core-arc]], `docs/elements/specs/E182-arity-evidence-SPEC.md` (Phase 24),
   `docs/elements/specs/E276-lets-inferred-type-does-not-SPEC.md`, `E275`, `E7`,
   `records/lenses/problems.md` PRB-172, PRB-174, PRB-175.
+
+## Audit, SPEC level, 2026-11-08
+
+**Verdict: PASS.** Read at `HEAD` `791b1457`. `git diff --stat 45e285fd HEAD -- lib prog bin tools`
+touches only `tools/test/contain.sh` and `tools/test/matcher.sh`, neither cited here, and
+`bin/chirality-bin` is sha256 `c529ea961d037a5e…`, so every line above holds at this `HEAD`.
+Probes on that binary over a `git archive` of `bin`, `lib` and `prog`, one `bin/chirality check`
+at a time under the design's watchdog (600 MB, 20 s; 900 MB, 50 s for the kernel), in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e291a/`. No
+compiler was built and nothing compiled was run.
+
+⚑ **The author's veto on c2 and c3 stands as §1 marks it.** This audit takes no position on it.
+The SPEC is buildable as written, and a veto reaches it through the `revisit` §1 names, as
+`E276`'s held wording reached its audited SPEC.
+
+**Probes, this audit.**
+
+| # | probe | result |
+|---|---|---|
+| A1 | §3 step 1's three code blocks and two trailing comments, extracted from this file and applied to `HEAD`'s `kernel.chiral` by text, each target matched once | 1,757 lines to 1,758; byte-identical to the SPEC session's `e291s/kernel.new`; `r-arity` built at `:1242` and `:1278`; M5's needle matches 1 line; `bin/chirality check lib/typing/kernel.chiral` `OK` (79 MB) |
+| A2 | M1, M2 and M3 applied to A1's kernel by their needles, in order, each needle counted as `refine-bits.sh`'s `edit` counts it | each needle matched once as the file then stood; each result differs from A1's; each reads `OK` under `bin/chirality check` |
+| A3 | §4's fourteen sources written from its table on the design's header less N1 and N2, eleven lines each, on the base binary | every row reads its *today* column; k0 `OK` |
+| A4 | the SPEC session's a1 with N1 and N2 kept, on the base binary | `load: not strictly positive: f`, as §2 says |
+| A5 | §3 step 0's eight re-take lines, `grep -nF` at `HEAD` | each matches once, at the number §3 gives |
+
+**Fixes in place.**
+
+- **Citation.** PRB-174's owner line is `records/lenses/problems.md:2419`; `:2409` is its heading.
+- **Citation.** At `HEAD` the last `run_phase` line, Phase 81, is `run-tests.sh:417`; `:418` is
+  the shared tree's copy, which carries the uncommitted `run_phase 46`.
+- **M5's label, its other readers.** `git grep` also finds the label in this SPEC and in the
+  agent tier's queue. The row now names the human tier.
+
+**Checked and holding.**
+
+- Every other `file:line` in §2 to §5: `kernel.chiral:989`, `:1241-1243`, `:1250`, `:1254`,
+  `:1264-1266`, `:1275-1290`, `:1291-1300`, `:1304`, `:1307`, `:1342`; `arity.sh:16-17`, `:189`,
+  `:357-367`, `:418`, `:424`, `:427`, `:528`, `:551-559`, `:555`; `samples/e182_arity.prog:40-41`;
+  `doc.sh:18`, `:122`, `:314`, `:481`; `pretty.sh:147`, `:228`; `profile-target.sh:105`;
+  `E182` SPEC `:351`; `author-calls.md:546`; `positivity.sh:5-9`; `refine-bits.sh:5-9`;
+  `gate-positivity.chiral:76-80`; `E288` SPEC `:44`; `row.sh:757-765`; `render-doc.sh:456`;
+  `ledger.md:543`, `:544`; `checker-core-arc.md:670`; `effect-row.sh:23-25`;
+  `registration.sh:31-33`; `E275` SPEC `:105-114`; `findings.md:142`, FD-174 the last row.
+- **`E276`'s shifts.** Its SPEC was written at `54628911`, before `E275`. Its kernel edits above
+  `:1250` are `:531` in place, six declares after `:543` and `infer-let3` 8 lines to 13
+  (`E276` SPEC `:339-341`), so every target here reads 11 higher; its walk and
+  `ensure-escapes` sit at `:1451` and `:1453` at `HEAD`, below `:1307`. Its `arity.sh` edits are
+  the counts at `:548` and `:571` (46 and 47 at `HEAD`, 48 and 49 after it, its `:264-267`),
+  text-disjoint from `:16-17`, `:418` and `:424`. Its land is `:289-338` and its step 2 land
+  `:357-363`. Step 0 re-takes by text, so a kernel element landing between (`E287`, drafting)
+  moves nothing this SPEC depends on.
+- **The red sets, reasoned.** M1 is today's code split across the head and `con-check`, so its
+  set is every row whose *wanted* differs from *today*, measured (A3). M2 skips the count when a
+  want is present: c1 reaches `check-con-args`' `nil` arm (`:1304`) and compiles, c4 reaches
+  `:1307`, c2 and c3 reach the want's arms; infer rows keep the count. M3 skips it only for a
+  want of another type, so c2 and c3 alone move. Phase 24's G5 (`arity.sh:268-270`)
+  covers a no-parameter constructor in infer mode through the head.
+- **Phase 85.** No `run_phase 85` at `HEAD`; no SPEC under `docs/elements/specs/` claims it,
+  and `E287`'s draft names no phase.
+- **The build rule.** Step 1 states build-new, test, promote, generations from one blob, `[ -s ]`
+  before every `cmp`, `(ulimit -s unlimited; …)`, the stop at `C4`, in a worktree of `HEAD`.
+- **Residue.** `E290`, `E276`, `E275`, `E7` and `E182` are minted.
+- **Prior art.** `records/findings.md` holds FD-1 to FD-174 and the queries return as §2
+  states; the published order stays owed to a `research` run, non-blocking.
+
+**Holes, for the session to row.** None opened. `docs/elements/catalog.md:500` and
+`ledger.md:323`, `E182`'s rows, name `con-check` as a comparison site; they record what `E182`
+built and stay as history.
