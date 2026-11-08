@@ -134,6 +134,49 @@
           (true (some (- code 48)))
           (false none))))))
 
+;; ─── s-expression operators (=, [, ]) ──────────────────────────────────────
+; == re-indents the form at point, [[ and ]] move by top-level form, =ip
+; re-indents the top-level form. normal-keymap binds = [ ] to the
+; vim-operator-= / -[ / -] names; sexp-operator-letter is what arms them as a
+; pending operator, and textobj-route is what keeps "= i p" off the d/c/y
+; text-object path, which would delete the span.
+
+; The pending letter a vim-operator name arms: "=", "[" or "]", else none.
+(def sexp-operator-letter (-> Str (Maybe Str))
+  (lam (opname)
+    (case (str-eq opname "vim-operator-=") (true (some "="))
+      (false (case (str-eq opname "vim-operator-[") (true (some "["))
+        (false (case (str-eq opname "vim-operator-]") (true (some "]"))
+          (false none))))))))
+
+; The second key of an s-expression operator.
+(def resolve-sexp-pending (-> Str Str (Maybe Str))
+  (lam (op motion)
+    (case (and (str-eq op "=") (str-eq motion "=")) (true (some "reindent-form"))
+      (false (case (and (str-eq op "[") (str-eq motion "[")) (true (some "previous-toplevel-form"))
+        (false (case (and (str-eq op "]") (str-eq motion "]")) (true (some "next-toplevel-form"))
+          (false none))))))))
+
+; Where an operator + i/a + object char goes: d/c/y apply the text-object span
+; (to-apply); "=" runs a registered op (to-op); anything else is refused.
+(data TextObjRoute ()
+  (to-apply)
+  (to-op (name Str))
+  (to-none))
+
+(def textobj-route (-> Str Bool I64 TextObjRoute)
+  (lam (op inner code)
+    (case (or (str-eq op "d") (or (str-eq op "c") (str-eq op "y")))
+      (true to-apply)
+      (false
+        (case (str-eq op "=")
+          (true
+            ; p: the top-level form (a chirality paragraph); ( ) b: the form.
+            (case (=i code 112) (true (to-op "reindent-toplevel"))
+              (false (case (or (=i code 40) (or (=i code 41) (=i code 98))) (true (to-op "reindent-form"))
+                (false to-none)))))
+          (false to-none))))))
+
 ; ─── resolve-pending ───────────────────────────────────────────────────────
 
 ; (operator, motion) -> composed op name, or none when the motion does not
@@ -172,4 +215,4 @@
                       (false
                         (case (str-eq motion "g") (true (some "goto-top"))
                           (false none)))))
-                  (false none))))))))))
+                  (false (resolve-sexp-pending op motion)))))))))))

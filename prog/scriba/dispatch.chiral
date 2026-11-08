@@ -35,6 +35,7 @@
 (import "scriba/keymap")
 (import "scriba/vim-mode")
 (import "scriba/editor-state")     ; S18 — Scriba, the editor state as ONE value
+(import "scriba/sexp")             ; s-expression structure: siblings, enclosing forms, indentation
 
 ; ─── Forward declaration ────────────────────────────────────────────────────
 ;
@@ -53,6 +54,104 @@
 
 (declare command-loop-inner
   (=> Scriba Unit))
+
+;; ─── s-expression ops ───────────────────────────────────────────────────────
+;
+; The ScribaOps over scriba/sexp's pure functions. They sit in their own table,
+; `sexp-ops`, which try-dispatch consults after the configured ops, so they are
+; reachable from every keymap without a row in init-loader's default table.
+
+; The flat text and cursor of a zipper ("" and 0 for a fresh puffer).
+(def sxd-text (-> (Zipper Str) Str)
+  (lam (z)
+    (case z
+      ((zipper focus path)
+        (case focus (none "") ((some t) t))))))
+
+(def sxd-off (-> (Zipper Str) I64)
+  (lam (z)
+    (case z
+      ((zipper focus path)
+        (case path (nil 0) ((cons o rest) o))))))
+
+; Move the cursor by a pure (text, offset) -> offset function.
+(def sxd-move (-> (-> Str I64 I64) (Puffer Str) (Puffer Str))
+  (lam (f puf)
+    (case puf
+      ((puffer id name type-name handle z dirty u mark kr)
+        (let (t (sxd-text z))
+          (puffer id name type-name handle
+            (zipper (some t) (cons (f t (sxd-off z)) nil))
+            dirty u mark kr))))))
+
+; Apply a pure edit. Undo is pushed and the puffer marked dirty only when the
+; text changed, so an electric close that steps over a ) is a motion.
+(def sxd-edit (-> (-> Str I64 SxEdit) (Puffer Str) (Puffer Str))
+  (lam (f puf)
+    (case puf
+      ((puffer id name type-name handle z dirty u mark kr)
+        (let (t (sxd-text z))
+          (case (f t (sxd-off z))
+            ((sx-edit t2 o2)
+              (case (str-eq t t2)
+                (true
+                  (puffer id name type-name handle (zipper (some t) (cons o2 nil)) dirty u mark kr))
+                (false
+                  (case (push-undo puf)
+                    ((puffer id1 name1 tn1 h1 z1 d1 u1 m1 kr1)
+                      (puffer id1 name1 tn1 h1 (zipper (some t2) (cons o2 nil)) true u1 m1 kr1))))))))))))
+
+(def op-newline-indent (=> (Puffer Str) (Puffer Str))
+  (lam (puf) (sxd-edit sexp-newline-indent puf)))
+
+(def op-electric-close (=> (Puffer Str) (Puffer Str))
+  (lam (puf) (sxd-edit sexp-electric-close puf)))
+
+(def op-reindent-form (=> (Puffer Str) (Puffer Str))
+  (lam (puf) (sxd-edit sexp-reindent-form puf)))
+
+(def op-reindent-toplevel (=> (Puffer Str) (Puffer Str))
+  (lam (puf) (sxd-edit sexp-reindent-toplevel puf)))
+
+(def op-next-sibling-form (=> (Puffer Str) (Puffer Str))
+  (lam (puf) (sxd-move sexp-next-sibling puf)))
+
+(def op-previous-sibling-form (=> (Puffer Str) (Puffer Str))
+  (lam (puf) (sxd-move sexp-prev-sibling puf)))
+
+(def op-next-toplevel-form (=> (Puffer Str) (Puffer Str))
+  (lam (puf) (sxd-move sexp-next-toplevel puf)))
+
+(def op-previous-toplevel-form (=> (Puffer Str) (Puffer Str))
+  (lam (puf) (sxd-move sexp-prev-toplevel puf)))
+
+; Mark at the form's open paren, point one past its close: the region is the
+; whole form. Pressed again on a region that is a form, it takes the parent.
+(def op-select-enclosing-form (=> (Puffer Str) (Puffer Str))
+  (lam (puf)
+    (case puf
+      ((puffer id name type-name handle z dirty u mark kr)
+        (let (t (sxd-text z))
+          (let (pt (sxd-off z))
+            (let (mk (case mark (none pt) ((some mz) (sxd-off mz))))
+              (case (sexp-select-span t mk pt)
+                (sx-none puf)
+                ((sx-span o e)
+                  (puffer id name type-name handle
+                    (zipper (some t) (cons e nil))
+                    dirty u (some (zipper (some t) (cons o nil))) kr))))))))))
+
+(def sexp-ops (List ScribaOp)
+  (cons (op "newline-indent" op-newline-indent "newline, indented by the enclosing form")
+  (cons (op "electric-close" op-electric-close "type ), or step over a ) already at point")
+  (cons (op "reindent-form" op-reindent-form "re-indent the form at point")
+  (cons (op "reindent-toplevel" op-reindent-toplevel "re-indent the top-level form at point")
+  (cons (op "next-sibling-form" op-next-sibling-form "move to the next sibling form")
+  (cons (op "previous-sibling-form" op-previous-sibling-form "move to the previous sibling form")
+  (cons (op "next-toplevel-form" op-next-toplevel-form "move to the next top-level form")
+  (cons (op "previous-toplevel-form" op-previous-toplevel-form "move to this or the previous top-level form")
+  (cons (op "select-enclosing-form" op-select-enclosing-form "select the form at point; again selects its parent")
+  nil))))))))))
 
 ; ─── try-dispatch ───────────────────────────────────────────────────────────
 ;
@@ -79,10 +178,14 @@
     ; with str-eq, returns (Maybe ScribaOp).
     (case (lookup-scribaop (sc-ops s) opname)
 
-      ; Step 2a: op name not registered. No op to execute.
-      ; Fall through to the next iteration of the command loop.
-      ; TODO: when self-insert is implemented, handle printable char keys here.
-      (none (sc-puf s))
+      ; Step 2a: not in the configured ops. Try the s-expression table above;
+      ; a name neither table knows is a no-op on the puffer.
+      (none
+        (case (lookup-scribaop sexp-ops opname)
+          (none (sc-puf s))
+          ((some sop)
+            (case sop
+              ((op nm f d) (f (sc-puf s)))))))
 
       ; Step 2b: op registered. ScribaOp carries a fn-typed field
       ; (fn : (=> (Puffer Str) (Puffer Str))). The CALL side now lowers

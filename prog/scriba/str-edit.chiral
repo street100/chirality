@@ -1223,3 +1223,44 @@
             (case (se-paren-codes code)
               ((pair oc cc) (se-bracket-range s off inner oc cc)))))))))
 
+
+; ─── paragraph motions: { and } ─────────────────────────────────────────────
+; A paragraph ends at a blank line, one that ends where it starts. } goes to the
+; next blank line past the text it is in, { to the previous one; with none, the
+; end or the start of the text.
+
+(def flat-blank-line? (-> Str I64 Bool)
+  (lam (s ls) (=i (flat-line-end s ls) ls)))
+
+; ls is a line start; text is whether a non-blank line has been passed.
+(def flat-para-fwd-go (-> Str I64 Bool I64)
+  (lam (s ls text)
+    (case (<i ls (str-len s))
+      (false (str-len s))
+      (true
+        (case (flat-blank-line? s ls)
+          (true (case text (true ls) (false (flat-para-fwd-go s (+ ls 1) false))))
+          (false (flat-para-fwd-go s (+ (flat-line-end s ls) 1) true)))))))
+
+(def flat-para-fwd (-> Str I64 I64)
+  (lam (s off)
+    (flat-para-fwd-go s (+ (flat-line-end s off) 1)
+      (not (flat-blank-line? s (flat-line-start s off))))))
+
+(def flat-para-back-go (-> Str I64 Bool I64)
+  (lam (s ls text)
+    (case (and text (flat-blank-line? s ls))
+      (true ls)
+      (false
+        (case (=i ls 0)
+          (true 0)
+          (false (flat-para-back-go s (flat-line-start s (- ls 1))
+                   (or text (not (flat-blank-line? s ls))))))))))
+
+(def flat-para-back (-> Str I64 I64)
+  (lam (s off)
+    (let (ls (flat-line-start s off))
+      (case (=i ls 0)
+        (true 0)
+        (false (flat-para-back-go s (flat-line-start s (- ls 1))
+                 (not (flat-blank-line? s ls))))))))

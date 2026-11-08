@@ -1,0 +1,67 @@
+; sexp_test — unit root for prog/scriba/sexp.chiral.
+; Exit 0 when every check holds; otherwise the code of the first failing check.
+
+(import "prelude/prelude")
+(import "scriba/sexp")
+
+(def ck (-> Bool I64 I64 I64)
+  (lam (ok code next)
+    (case ok (true next) (false code))))
+
+(def span-is (-> SxSpan I64 I64 Bool)
+  (lam (sp a b)
+    (case sp
+      (sx-none false)
+      ((sx-span o e) (and (=i o a) (=i e b))))))
+
+; -1 inside a string, -2 at top level, else the column.
+(def ind (-> Str I64 I64)
+  (lam (s ls)
+    (case (sexp-indent-at s ls)
+      (sxi-string -1)
+      (sxi-top -2)
+      ((sxi-col c) c))))
+
+(def edit-is (-> SxEdit Str I64 Bool)
+  (lam (ed t o)
+    (case ed
+      ((sx-edit t2 o2) (and (str-eq t t2) (=i o o2))))))
+
+;  0 (def   7 (lam  12 (x)  18 (+  21 x  28 ;comment  34 (g  37 "a("  42 b
+(def s1 Str "(def f (lam (x)\n  (+ x 1)))\n; c (\n(g \"a(\" b)\n")
+
+(def compile-main (=> I64 I64)
+  (lam (arg)
+    (ck (=i (sexp-depth s1 21) 3) 1
+    (ck (=i (sexp-depth s1 33) 0) 2
+    (ck (=i (sexp-depth s1 40) 1) 3
+    (ck (=i (sexp-depth s1 44) 0) 4
+    (ck (span-is (sexp-enclosing s1 21) 18 25) 5
+    (ck (span-is (sexp-enclosing s1 7) 0 27) 6
+    (ck (span-is (sexp-form-at s1 7) 7 26) 7
+    (ck (span-is (sexp-toplevel-at s1 21) 0 27) 8
+    (ck (=i (sexp-next-sibling s1 0) 34) 9
+    (ck (=i (sexp-next-sibling s1 5) 7) 10
+    (ck (=i (sexp-next-sibling s1 7) 7) 11
+    (ck (=i (sexp-prev-sibling s1 7) 5) 12
+    (ck (=i (sexp-prev-sibling s1 34) 0) 13
+    (ck (=i (sexp-next-toplevel s1 21) 34) 14
+    (ck (=i (sexp-prev-toplevel s1 21) 0) 15
+    (ck (=i (sexp-prev-toplevel s1 34) 0) 16
+    (ck (=i (ind s1 16) 9) 17
+    (ck (=i (ind "(foo a\nb)" 7) 5) 18
+    (ck (=i (ind "(foo\nb)" 5) 2) 19
+    (ck (=i (ind "(\na)" 2) 1) 20
+    (ck (=i (ind "(f \"x\ny\")" 6) -1) 21
+    (ck (=i (ind "a\nb" 2) -2) 22
+    (ck (=i (ind "(case x\n" 8) 2) 23
+    (ck (edit-is (sexp-newline-indent "(def f (lam (x)" 15) "(def f (lam (x)\n         " 25) 24
+    (ck (edit-is (sexp-newline-indent "(f a  b)" 5) "(f a\n   b)" 8) 25
+    (ck (edit-is (sexp-reindent-toplevel "(def f\n(lam (x)\n(+ x 1)))" 20) "(def f\n  (lam (x)\n    (+ x 1)))" 26) 26
+    (ck (edit-is (sexp-reindent-form "(def f\n(lam (x)\n(+ x 1)))" 0) "(def f\n  (lam (x)\n    (+ x 1)))" 0) 27
+    (ck (edit-is (sexp-electric-close "(a)" 2) "(a)" 3) 28
+    (ck (edit-is (sexp-electric-close "(a" 2) "(a)" 3) 29
+    (ck (span-is (sexp-select-span s1 21 21) 18 25) 30
+    (ck (span-is (sexp-select-span s1 18 25) 7 26) 31
+    (ck (edit-is (sexp-newline-indent "  (a)) b" 6) "  (a))\nb" 7) 32
+    0))))))))))))))))))))))))))))))))))

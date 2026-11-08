@@ -1,0 +1,6 @@
+; render fixture: one line per token class
+(def add-one (-> I64 I64)
+  (lam (n) (+ n 1)))
+(data Box () (box (1 k (=> I64 I64)) (0 x Str)))
+(def greet Str "hi; not a comment")
+(def nums (List I64) (cons -12 (cons 42 nil)))

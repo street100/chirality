@@ -28,6 +28,9 @@
 (import "scriba/zipper-bridge")
 (import "scriba/minipuffer")
 (import "scriba/vim-mode")
+(import "prelude/string")                  ; str-starts-with (:b name-prefix)
+(import "scriba/chiral-mode")              ; render-with-view, puffer-view, mode-text-col (the View seam)
+(import "scriba/help")                     ; the keybind sheet: KeyRow, kh-sheet-rows, kh-filter, kh-view
 (import "lowering/tal/bytes")
 (import "prapanca/pipeline/compose")  ; S16 — compose-preflight, all-pipelines, pipeline-by-id, pipeline-ids, config-ids
 (import "prapanca/core/flow-persist")  ; SG6 — json->flow (SG1's total Flow decoder)
@@ -82,8 +85,8 @@
 ; The mode's renderer receives the buffer content Str (RendererFn is
 ; (-> Str (Pair I64 I64) Rendering)), so the puffer text is passed through
 ; directly — no type-erasure at the registry boundary.
-(def render-puffer (-> (Puffer Str) (Pair I64 I64) I64 (List (Pair Str Mode)) RenderResult)
-  (lam (puf dims scroll modes)
+(def render-puffer-v (-> (Puffer Str) (Pair I64 I64) I64 (List (Pair Str Mode)) Bool Bool (List Overlay) RenderResult)
+  (lam (puf dims scroll modes region inclusive extra)
     (case (puffer-port-type Str puf)
       ((puf-type-ok type-name puf1)
         (case (puffer-value Str puf1)
@@ -92,13 +95,16 @@
               (none
                 (render-ok (r-hole (str-cat "no mode for type: " type-name)) puf2))
               ((some m)
-                (case m
-                  ((mode r faces)
-                    (case r
-                      ((rf f)
-                        (render-ok (f val dims scroll) puf2))))))))
+                ; chiral-mode's render-with-view: a "chirality" puffer gets the
+                ; point-aware renderer, any other mode its own RendererFn.
+                (render-ok (render-with-view type-name m val dims (puffer-view puf2 scroll region inclusive extra)) puf2))))
           ((puf-value-none puf2)
             (render-ok (r-text "" false) puf2)))))))
+
+; No region, no overlays: every caller that holds no Visual or isearch state.
+(def render-puffer (-> (Puffer Str) (Pair I64 I64) I64 (List (Pair Str Mode)) RenderResult)
+  (lam (puf dims scroll modes)
+    (render-puffer-v puf dims scroll modes false false nil)))
 
 ; ─── read-keyseq (bridge to S4) ────────────────────────────────────────────
 ;
@@ -275,7 +281,7 @@
               ; S18: the external entry is unchanged; it CONSTRUCTS the initial
               ; Scriba here, which is what keeps scriba-main.chiral and
               ; scriba-test-b1.chiral out of this change entirely.
-              (command-loop-inner (scriba km puf' none dims (puffer-scroll puf' dims) "" old-rendering renderers ops vm-normal pending-none)))))))))
+              (command-loop-inner (scriba km puf' none dims (puffer-scroll puf' dims) "" old-rendering renderers ops vm-normal pending-none pufring-empty)))))))))
 
 ; ─── cursor positioning ────────────────────────────────────────────────────
 
@@ -361,7 +367,8 @@
                   ((pair row col)
                     (case dims
                       ((pair rows cols)
-                        (put (ansi-goto (- row scroll) (min col cols)))))))))))))))
+                        ; mode-text-col: the gutter the mode draws ahead of the text.
+                        (put (ansi-goto (- row scroll) (min (+ col (mode-text-col type-name text)) cols)))))))))))))))
 
 ; Hysteretic scroll update. Only scroll DOWN when the cursor passes the bottom
 ; of the content viewport (rows 1..rows-1); only scroll UP when the cursor
@@ -417,10 +424,10 @@
 ; Left half of the status bar: buffer name, mode, 1-indexed cursor row:col,
 ; dirty marker, and a transient message (e.g. "saved" after a save). str-cat is
 ; binary, so the line is assembled by nesting.
-(def status-left (-> Str Str Str I64 I64 Bool Str Str)
-  (lam (vmode name mode row col dirty msg)
+(def status-left (-> Str Str Str Str I64 I64 Bool Str Str)
+  (lam (vmode name tag mode row col dirty msg)
     (let (pos (str-cat (i64->str row) (str-cat ":" (i64->str col))))
-      (let (head (str-cat "-- " (str-cat vmode (str-cat " -- " (str-cat (str-tail name 32) (str-cat " [" (str-cat mode (str-cat "] " pos))))))))
+      (let (head (str-cat "-- " (str-cat vmode (str-cat " -- " (str-cat (str-tail name 32) (str-cat tag (str-cat " [" (str-cat mode (str-cat "] " pos)))))))))
         (let (head2 (str-cat head (case dirty (true " modified") (false ""))))
           (str-cat head2 (case (str-eq msg "") (true "") (false (str-cat " " msg)))))))))
 
@@ -442,9 +449,9 @@
 
 ; Full status line: LEFT info + middle gap + RIGHT hint, exactly `cols` wide. The
 ; gap (dynamic space) sits between the halves, so the hint hugs the right edge.
-(def status-line-str (-> Str Str Str I64 I64 Bool Str Str I64 Str)
-  (lam (vmode name mode row col dirty msg hint cols)
-    (let (left (status-left vmode name mode row col dirty msg))
+(def status-line-str (-> Str Str Str Str I64 I64 Bool Str Str I64 Str)
+  (lam (vmode name tag mode row col dirty msg hint cols)
+    (let (left (status-left vmode name tag mode row col dirty msg))
       (let (gap (- cols (+ (str-len left) (str-len hint))))
         (str-cat left (str-cat (str-spaces (max 0 gap)) hint))))))
 
@@ -460,8 +467,8 @@
 ; inverse-video ON, put the (width-truncated) text, reset. Runs every loop
 ; iteration. `msg` is a transient notification (e.g. "saved" after a save),
 ; shown in the left half for one iteration.
-(def emit-status (=> (Puffer Str) (Pair I64 I64) Str VimMode Unit)
-  (lam (puf dims msg vmode)
+(def emit-status-tag (=> (Puffer Str) (Pair I64 I64) Str VimMode Str Unit)
+  (lam (puf dims msg vmode tag)
     (case puf
       ((puffer id name type-name handle z dirty u mark kr)
         (case z
@@ -470,12 +477,17 @@
               (let (text (focus-text focus))
                 (case (cursor-row-col text off)
                   ((pair row col)
-                    (let (line (str-trunc (status-line-str (mode-name vmode) name type-name row col dirty msg (mode-hint vmode) (dims-cols dims))
+                    (let (line (str-trunc (status-line-str (mode-name vmode) name tag type-name row col dirty msg (mode-hint vmode) (dims-cols dims))
                                           (dims-cols dims)))
                       (let (_ (put (ansi-goto (dims-rows dims) 1)))
                         (let (_ (put ansi-inverse))
                           (let (_ (put line))
                             (put ansi-reset)))))))))))))))
+
+; The status line without a puffer index (chat progress lines).
+(def emit-status (=> (Puffer Str) (Pair I64 I64) Str VimMode Unit)
+  (lam (puf dims msg vmode)
+    (emit-status-tag puf dims msg vmode "")))
 
 ; ─── dispatch helper imported from dispatch.chiral ───
 ; try-dispatch and command-loop-inner forward-declare live in dispatch.chiral.
@@ -591,6 +603,25 @@
                                   (zipper (some newtext) (cons start nil))
                                   true u mark (kill-ring-push killed kr))))))))))))))))))
 
+; va( vi( viw ...: Visual's region becomes the text object's span, the mark on
+; its first char and point on its last. An empty span leaves the region alone.
+(def textobj-select (-> (Puffer Str) Bool I64 (Puffer Str))
+  (lam (puf inner objcode)
+    (case puf
+      ((puffer id name type-name handle z dirty u mark kr)
+        (case z
+          ((zipper focus path)
+            (case focus
+              (none puf)
+              ((some text)
+                (case (flat-textobj-range text (zb-path-offset path) inner objcode)
+                  ((pair start end)
+                    (case (<i start end)
+                      (false puf)
+                      (true
+                        (puffer id name type-name handle (zipper focus (cons (- end 1) nil)) dirty u
+                          (some (zipper focus (cons start nil))) kr)))))))))))))
+
 ; ─── Named registers ("{r}yy / "{r}dd / "{r}p) ─────────────────────────────
 
 ; "{r}p — paste the named register's text at point (reuses the seed-aware
@@ -681,12 +712,19 @@
       (false (str-sub s 0 (- (str-len s) 1))))))
 
 ; Run a registered op via try-dispatch, re-render, recurse in mode/pending.
+; Visual mode draws the region from mark to point, inclusive as in vim.
+(def mode-region? (-> VimMode Bool)
+  (lam (m)
+    (case m
+      ((vm-visual lw) true)
+      (_ false))))
+
 (def run-op-into
   (=> Scriba Str VimMode Pending Unit)
   (lam (s opname mode pending)
     (let (puf2 (try-dispatch s opname))
       (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
-        (case (render-puffer puf2 (sc-dims s) scroll2 (sc-renderers s))
+        (case (render-puffer-v puf2 (sc-dims s) scroll2 (sc-renderers s) (mode-region? mode) true nil)
           ((render-ok new-rendering puf3)
             (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
               (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) mode pending) "")))))))))
@@ -744,6 +782,160 @@
   (lam (s mode pending)
     (let (_ (put bel-byte))
       (command-loop-inner (sc-with-msg (sc-enter s mode pending) "")))))
+
+;
+; ─── puffer display helpers (files / puffers / status messages) ───────────
+; pf-show makes p the shown puffer: render at its own scroll, full repaint,
+; back to Normal with `msg` in the status line. pf-refuse keeps the current
+; puffer, beeps, and shows `msg`. Every file and puffer command ends in one.
+
+(def pf-show
+  (=> Scriba (Puffer Str) Str Unit)
+  (lam (s p msg)
+    (case (render-puffer p (sc-dims s) (puffer-scroll p (sc-dims s)) (sc-renderers s))
+      ((render-ok r p2)
+        (let (_ (render-to-ansi-full r (sc-dims s)))
+          (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s p2 (puffer-scroll p2 (sc-dims s)) r) vm-normal pending-none) msg)))))))
+
+(def pf-refuse
+  (=> Scriba Str Unit)
+  (lam (s msg)
+    (let (_ (put bel-byte))
+      (pf-show s (sc-puf s) msg))))
+
+; "wrote N bytes to PATH" for a save that returned n.
+(def pf-wrote-msg (-> (Puffer Str) I64 Str)
+  (lam (p n)
+    (str-cat "wrote " (str-cat (i64->str n) (str-cat " bytes to " (puf-name p))))))
+
+; The name a brand-new, never-saved buffer carries until it is written to a real
+; path. scriba-main starts the editor with this. Both the status bar and the
+; "unnamed?" test key off it.
+(def scratch-name Str "*scratch*")
+
+; A buffer that has never been given a real file path (still the *scratch* name).
+; Saving one must ask for a path rather than write a literal ./*scratch* file.
+(def puffer-unnamed? (-> (Puffer Str) Bool)
+  (lam (puf)
+    (case puf
+      ((puffer id name type-name handle z dirty u mark kr)
+        (str-eq name scratch-name)))))
+
+; Rebuild a puffer pointed at a NEW path: set both the name (save-buffer
+; writes there) and the mode name derived from the extension, exactly like
+; find-file does on open.
+(def puf-retarget (-> (Puffer Str) Str (Puffer Str))
+  (lam (puf name)
+    (case puf
+      ((puffer id old-name type-name handle z dirty u mark kr)
+        (puffer id name (mode-from-path name) handle z dirty u mark kr)))))
+
+;
+; ─── the puffer ring (pure) ────────────────────────────────────────────────
+; The open puffers are `puf` (shown) plus `pufs` (PufRing, editor-state.chiral):
+; `before` nearest first, `after` in order. Every :b command is an index into
+; the ordered list pring-all builds, so next, previous, goto and name lookup
+; share one split.
+
+(def pring-len (-> (List (Puffer Str)) I64)
+  (lam (xs)
+    (case xs
+      (nil 0)
+      ((cons h t) (+ 1 (pring-len t))))))
+
+(def pring-rev-onto (-> (List (Puffer Str)) (List (Puffer Str)) (List (Puffer Str)))
+  (lam (xs acc)
+    (case xs
+      (nil acc)
+      ((cons h t) (pring-rev-onto t (cons h acc))))))
+
+; Every open puffer in list order, the shown one included.
+(def pring-all (-> PufRing (Puffer Str) (List (Puffer Str)))
+  (lam (r cur)
+    (case r
+      ((pufring before after) (pring-rev-onto before (cons cur after))))))
+
+; The shown puffer's 1-based index, and the number of open puffers.
+(def pring-index (-> PufRing I64)
+  (lam (r)
+    (case r
+      ((pufring before after) (+ 1 (pring-len before))))))
+
+(def pring-count (-> PufRing I64)
+  (lam (r)
+    (case r
+      ((pufring before after) (+ 1 (+ (pring-len before) (pring-len after)))))))
+
+; " (i/n)" after the name in the status line.
+(def pring-tag (-> PufRing Str)
+  (lam (r)
+    (str-cat " (" (str-cat (i64->str (pring-index r)) (str-cat "/" (str-cat (i64->str (pring-count r)) ")"))))))
+
+; A puffer picked out of the ring: the ring without it, and the puffer to show.
+(data PickR ()
+  (pick-ok (ring PufRing) (p (Puffer Str)))
+  (pick-none))
+
+; Split an ordered list at 0-based k: the k ahead of it become `before`.
+(def pring-split (-> (List (Puffer Str)) I64 (List (Puffer Str)) PickR)
+  (lam (xs k acc)
+    (case xs
+      (nil pick-none)
+      ((cons h t)
+        (case (=i k 0)
+          (true (pick-ok (pufring acc t) h))
+          (false (pring-split t (- k 1) (cons h acc))))))))
+
+; Puffer n (1-based) of the ring whose shown puffer is cur.
+(def pring-goto (-> PufRing (Puffer Str) I64 PickR)
+  (lam (r cur n)
+    (case (<i n 1)
+      (true pick-none)
+      (false (pring-split (pring-all r cur) (- n 1) nil)))))
+
+; The ring after cur is stored and a new puffer is appended last and shown.
+(def pring-push (-> PufRing (Puffer Str) PufRing)
+  (lam (r cur)
+    (case r
+      ((pufring before after) (pufring (pring-rev-onto after (cons cur before)) nil)))))
+
+; Drop the shown puffer: the next one is shown, or the previous one when the
+; dropped puffer was last.
+(def pring-drop (-> PufRing PickR)
+  (lam (r)
+    (case r
+      ((pufring before after)
+        (case after
+          ((cons h t) (pick-ok (pufring before t) h))
+          (nil
+            (case before
+              ((cons h t) (pick-ok (pufring t nil) h))
+              (nil pick-none))))))))
+
+; 1-based index of the first puffer named exactly `name`, or 0.
+(def pring-find-name (-> (List (Puffer Str)) Str I64 I64)
+  (lam (xs name i)
+    (case xs
+      (nil 0)
+      ((cons h t)
+        (case (str-eq (puf-name h) name)
+          (true i)
+          (false (pring-find-name t name (+ i 1))))))))
+
+; The last path component: "a/b/c.txt" -> "c.txt".
+(def pring-base (-> Str Str)
+  (lam (path)
+    (str-sub path (+ 1 (fio-last-slash path (- (str-len path) 1))) (str-len path))))
+
+; 1-based indices of the puffers whose name or basename starts with pre.
+(def pring-prefix (-> (List (Puffer Str)) Str I64 (List I64))
+  (lam (xs pre i)
+    (case xs
+      (nil nil)
+      ((cons h t)
+        (case (or (str-starts-with pre (puf-name h)) (str-starts-with pre (pring-base (puf-name h))))
+          (true (cons i (pring-prefix t pre (+ i 1))))
+          (false (pring-prefix t pre (+ i 1))))))))
 
 ; ─── S14 manas author mode (effectful shell over manas-mode's pure core) ────
 ; The value (a ManasDoc) is the model of record: manas-doc-render paints it,
@@ -1157,7 +1349,7 @@
 ; runs the effectful read (load-bytes) then the pure decode (json-parse ->
 ; json->doc); manas-load-doc dispatches the LoadR — success enters author mode
 ; over the decoded doc (manas-render-into), failure paints the stage's error on
-; the status row and stays in Normal. Sibling of vim-open-file; entered from the
+; the status row and stays in Normal. Sibling of pf-open; entered from the
 ; :load arm of vim-command-run, and reused by manas-browse for on-disk picks.
 ; Placed above manas-browse so the browser's load-on-pick can reference it.
 (data LoadR ()
@@ -1523,6 +1715,37 @@
               (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
                 (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf4 scroll2 new-rendering) mode pending-none) ""))))))))))
 
+; Charwise Visual's region is inclusive, as it is drawn: the char under its later
+; end is in it. kill-region and copy-region read [mark, point), so that end
+; moves one char right before they run. Linewise Visual is left as it was.
+(def puf-inclusive (-> (Puffer Str) (Puffer Str))
+  (lam (puf)
+    (case puf
+      ((puffer id name type-name handle z dirty u mark kr)
+        (case mark
+          (none puf)
+          ((some mz)
+            (case z
+              ((zipper focus path)
+                (case focus
+                  (none puf)
+                  ((some text)
+                    (case mz
+                      ((zipper mfocus mpath)
+                        (let (p (zb-path-offset path))
+                          (let (m (zb-path-offset mpath))
+                            (case (<i p m)
+                              (true (puffer id name type-name handle z dirty u
+                                      (some (zipper mfocus (cons (min (+ m 1) (str-len text)) nil))) kr))
+                              (false (puffer id name type-name handle
+                                       (zipper focus (cons (min (+ p 1) (str-len text)) nil)) dirty u mark kr)))))))))))))))))
+
+(def vis-incl (-> Scriba Bool Scriba)
+  (lam (s lw)
+    (case lw
+      (true s)
+      (false (sc-with-puf s (puf-inclusive (sc-puf s)))))))
+
 ; Clear the mark and re-enter Normal (Visual exit via v/ESC).
 (def clear-mark-recurse
   (=> Scriba Unit)
@@ -1598,28 +1821,15 @@
                     (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
                       (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf4 scroll2 new-rendering) vm-insert pending-none) "")))))))))))))
 
-; Open `path` (find-file) and re-enter Normal.
-(def vim-open-file
-  (=> Scriba Str Unit)
-  (lam (s path)
-    (case (find-file path)
-      ((file-err msg)
-        ; not on disk yet -> open a fresh EMPTY buffer for it (created on :w),
-        ; matching vim's :e newfile. new-file always succeeds (pure construct).
-        (case (new-file path)
-          ((file-ok newpuf)
-            (case (render-puffer newpuf (sc-dims s) (puffer-scroll newpuf (sc-dims s)) (sc-renderers s))
-              ((render-ok new-rendering newpuf2)
-                (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
-                  (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s newpuf2 (puffer-scroll newpuf2 (sc-dims s)) new-rendering) vm-normal pending-none) "(new file)"))))))
-          ((file-err m2)
-            (let (_ (put bel-byte))
-              (command-loop-inner (sc-with-msg (sc-enter s vm-normal pending-none) ""))))))
-      ((file-ok newpuf)
-        (case (render-puffer newpuf (sc-dims s) (puffer-scroll newpuf (sc-dims s)) (sc-renderers s))
-          ((render-ok new-rendering newpuf2)
-            (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
-              (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s newpuf2 (puffer-scroll newpuf2 (sc-dims s)) new-rendering) vm-normal pending-none) "")))))))))
+; The status sentence for a puffer opened on a path that is not on disk. The
+; directory is checked with open-ro so a puffer that cannot be saved says so
+; up front instead of at :w.
+(def pf-new-msg
+  (=> Str Str)
+  (lam (path)
+    (case (fio-dir-exists (fio-dir-of path))
+      (true "(new puffer)")
+      (false (str-cat "(new puffer) directory " (str-cat (fio-dir-of path) " does not exist, so :w will fail"))))))
 
 ; (LoadR / load-doc-from-path / manas-load-doc moved up next to the setups
 ; library — manas-browse's load-on-pick reuses load-doc-from-path, which the
@@ -1670,16 +1880,6 @@
                 (case (=i (str-find cmd "save ") 0)
                   (true (manas-save-named s ol (str-sub cmd 5 (str-len cmd))))
                   (false (beep-recurse s (vm-manas ol) pending-none)))))))))))
-
-; :wq — save then quit.
-(def handle-save-buffer-then-quit
-  (=> Scriba Unit)
-  (lam (s)
-    (case (save-puffer (sc-puf s))
-      ((save-err msg)
-        (let (_ (put bel-byte))
-          (command-loop-inner (sc-with-msg (sc-with-scroll (sc-enter s vm-normal pending-none) (puffer-scroll (sc-puf s) (sc-dims s))) "save failed"))))
-      ((save-ok p) unit))))
 
 ; NOTE (2026-08-21): `vim-chat-prompt` / `vim-chat-mode` are GONE. They were CHAT-as-a-buffer
 ; with its own private prompt recursion, calling ONE model directly (chat-ask -> a single qwen3:8b
@@ -1806,11 +2006,312 @@
     (let (_ (put ansi-clear))
       (chat-repaint s cv-empty "chat: i to compose"))))
 
-; vim-command-run: interpret a :command line and dispatch.
+;
+; ─── the dirty guard and the file ex commands (:q :q! :wq :x :w :e :e!) ───
+; :q and C-x C-c refuse while any file puffer is modified and name it; :q!
+; quits regardless. :wq and :x save the current puffer first (an unnamed one
+; prompts for a path) and then apply the same guard to the rest.
+
+(def puf-dirty? (-> (Puffer Str) Bool)
+  (lam (p)
+    (case p
+      ((puffer id name type-name handle z dirty u mark kr) dirty))))
+
+; A modified puffer that holds a file. The chat transcript is not one.
+(def pf-unsaved-file? (-> (Puffer Str) Bool)
+  (lam (p)
+    (and (puf-dirty? p) (not (str-eq (puf-name p) chat-name)))))
+
+; The first modified file puffer a quit would lose, as its 1-based index and
+; name: the shown one first, then the ring in order, then the one parked behind
+; the chat puffer (index 0).
+(def pf-unsaved-in (-> (List (Puffer Str)) I64 (Maybe (Pair I64 Str)))
+  (lam (xs i)
+    (case xs
+      (nil none)
+      ((cons h t)
+        (case (pf-unsaved-file? h)
+          (true (some (pair i (puf-name h))))
+          (false (pf-unsaved-in t (+ i 1))))))))
+
+(def pf-unsaved (-> Scriba (Maybe (Pair I64 Str)))
+  (lam (s)
+    (case (pf-unsaved-file? (sc-puf s))
+      (true (some (pair (pring-index (sc-pufs s)) (puf-name (sc-puf s)))))
+      (false
+        (case (pf-unsaved-in (pring-all (sc-pufs s) (sc-puf s)) 1)
+          ((some hit) (some hit))
+          (none
+            (case (sc-chat s)
+              (none none)
+              ((some p)
+                (case (pf-unsaved-file? p)
+                  (true (some (pair 0 (puf-name p))))
+                  (false none))))))))))
+
+; The refusal names the puffer. When it is not the shown one, it says how to
+; reach it.
+(def pf-unsaved-msg (-> Scriba (Pair I64 Str) Str)
+  (lam (s hit)
+    (case hit
+      ((pair i name)
+        (case (or (=i i 0) (=i i (pring-index (sc-pufs s))))
+          (true (str-cat name " has unsaved changes: :w saves it, :q! quits without saving"))
+          (false (str-cat name (str-cat " (puffer " (str-cat (i64->str i) (str-cat ") has unsaved changes: :b " (str-cat (i64->str i) " then :w saves it, :q! quits without saving")))))))))))
+
+; :q / C-x C-c. Returning unit ends command-loop-inner, which is the quit.
+(def pf-quit
+  (=> Scriba Unit)
+  (lam (s)
+    (case (pf-unsaved s)
+      (none unit)
+      ((some hit) (pf-refuse s (pf-unsaved-msg s hit))))))
+
+; The outcome of saving the current puffer: the state with the clean puffer and
+; the status sentence, or the sentence that says why not.
+(data SaveOut ()
+  (sv-done (s Scriba) (msg Str))
+  (sv-fail (msg Str)))
+
+(def pf-save-puf
+  (=> Scriba (Puffer Str) SaveOut)
+  (lam (s p)
+    (case (save-puffer p)
+      ((save-err msg) (sv-fail msg))
+      ((save-ok p2 n) (sv-done (sc-with-puf s p2) (pf-wrote-msg p2 n))))))
+
+; Save the current puffer. An unnamed one (*scratch*) asks for a path first so
+; it never writes a literal ./*scratch* file.
+(def pf-save-current
+  (=> Scriba SaveOut)
+  (lam (s)
+    (case (puffer-unnamed? (sc-puf s))
+      (true
+        (case (minipuffer-read prompt-save nil (sc-dims s))
+          (none (sv-fail "save cancelled"))
+          ((some path)
+            (case (=i (str-len path) 0)
+              (true (sv-fail "save cancelled: no path given"))
+              (false (pf-save-puf s (puf-retarget (sc-puf s) path)))))))
+      (false (pf-save-puf s (sc-puf s))))))
+
+; :w and C-x C-s.
+(def pf-write
+  (=> Scriba Unit)
+  (lam (s)
+    (case (pf-save-current s)
+      ((sv-fail m) (pf-refuse s m))
+      ((sv-done s2 m) (pf-show s2 (sc-puf s2) m)))))
+
+; After a save that is about to quit: quit unless another puffer is modified.
+(def pf-quit-after
+  (=> Scriba Str Unit)
+  (lam (s m)
+    (case (pf-unsaved s)
+      (none unit)
+      ((some hit) (pf-refuse s (str-cat m (str-cat "; " (pf-unsaved-msg s hit))))))))
+
+; :wq — save, then quit.
+(def pf-write-quit
+  (=> Scriba Unit)
+  (lam (s)
+    (case (pf-save-current s)
+      ((sv-fail m) (pf-refuse s m))
+      ((sv-done s2 m) (pf-quit-after s2 m)))))
+
+; :x — save only when modified, then quit.
+(def pf-exit
+  (=> Scriba Unit)
+  (lam (s)
+    (case (puf-dirty? (sc-puf s))
+      (true (pf-write-quit s))
+      (false (pf-quit s)))))
+
+; :e! — re-read the current puffer's file, discarding its changes.
+(def pf-reload
+  (=> Scriba Unit)
+  (lam (s)
+    (case (puffer-unnamed? (sc-puf s))
+      (true (pf-refuse s "this puffer has no file to reload"))
+      (false
+        (case (find-file (puf-name (sc-puf s)))
+          ((file-ok p note) (pf-show s p (str-cat "reloaded " (puf-name p))))
+          ((file-missing) (pf-refuse s (str-cat (puf-name (sc-puf s)) " is not on disk yet, so there is nothing to reload")))
+          ((file-err m) (pf-refuse s m)))))))
+
+;
+; ─── multiple puffers (:e :ls :b :bn :bp :bd) ──────────────────────────────
+
+; An untouched *scratch*: unnamed, clean, empty. Opening a file replaces it
+; rather than keeping it, as vim replaces its empty no-name buffer.
+(def pf-pristine? (-> (Puffer Str) Bool)
+  (lam (p)
+    (case p
+      ((puffer id name type-name handle z dirty u mark kr)
+        (case z
+          ((zipper focus path)
+            (and (str-eq name scratch-name)
+                 (and (not dirty) (=i (str-len (focus-text focus)) 0)))))))))
+
+; Show a newly opened puffer, keeping the current one in the ring.
+(def pf-add
+  (=> Scriba (Puffer Str) Str Unit)
+  (lam (s p msg)
+    (case (pf-pristine? (sc-puf s))
+      (true (pf-show s p msg))
+      (false (pf-show (sc-with-pufs s (pring-push (sc-pufs s) (sc-puf s))) p msg)))))
+
+; "puffer i/n: name" after a switch.
+(def pf-switch-msg (-> PufRing (Puffer Str) Str)
+  (lam (r p)
+    (str-cat "puffer " (str-cat (i64->str (pring-index r)) (str-cat "/" (str-cat (i64->str (pring-count r)) (str-cat ": " (puf-name p))))))))
+
+; Show puffer n (1-based).
+(def pf-switch
+  (=> Scriba I64 Unit)
+  (lam (s n)
+    (case (pring-goto (sc-pufs s) (sc-puf s) n)
+      ((pick-none) (pf-refuse s (str-cat "there is no puffer " (str-cat (i64->str n) "; :ls lists them"))))
+      ((pick-ok r p) (pf-show (sc-with-pufs s r) p (pf-switch-msg r p))))))
+
+; :bn and :bp, wrapping at the ends.
+(def pf-next
+  (=> Scriba Unit)
+  (lam (s)
+    (pf-switch s (+ 1 (% (pring-index (sc-pufs s)) (pring-count (sc-pufs s)))))))
+
+(def pf-prev
+  (=> Scriba Unit)
+  (lam (s)
+    (case (=i (pring-index (sc-pufs s)) 1)
+      (true (pf-switch s (pring-count (sc-pufs s))))
+      (false (pf-switch s (- (pring-index (sc-pufs s)) 1))))))
+
+; :e path and C-x C-f. A path already open is switched to; a file on disk is
+; read; ENOENT opens a new puffer for it (created on :w); any other refusal
+; keeps the current puffer and names the cause.
+(def pf-open
+  (=> Scriba Str Unit)
+  (lam (s path)
+    (let (open-i (pring-find-name (pring-all (sc-pufs s) (sc-puf s)) path 1))
+      (case (<i 0 open-i)
+        (true (pf-switch s open-i))
+        (false
+          (case (find-file path)
+            ((file-missing) (pf-add s (new-file path) (pf-new-msg path)))
+            ((file-err msg) (pf-refuse s msg))
+            ((file-ok newpuf note)
+              (case (str-eq note "")
+                (true (pf-add s newpuf (str-cat "opened " path)))
+                (false (pf-add s newpuf (str-cat "opened " (str-cat path (str-cat " (" (str-cat note ")"))))))))))))))
+
+; :b N or :b name. A positive number is an index; otherwise an exact name, then
+; a unique prefix of a name or basename.
+(def pf-buffer
+  (=> Scriba Str Unit)
+  (lam (s arg)
+    (let (n (str->i64 arg))
+      (case (<i 0 n)
+        (true (pf-switch s n))
+        (false
+          (let (all (pring-all (sc-pufs s) (sc-puf s)))
+            (let (exact (pring-find-name all arg 1))
+              (case (<i 0 exact)
+                (true (pf-switch s exact))
+                (false
+                  (case (pring-prefix all arg 1)
+                    (nil (pf-refuse s (str-cat "no puffer matches " arg)))
+                    ((cons i rest)
+                      (case rest
+                        (nil (pf-switch s i))
+                        ((cons j more) (pf-refuse s (str-cat "more than one puffer matches " (str-cat arg "; :ls lists them"))))))))))))))))
+
+; :bd and :bd!. A modified puffer is kept unless forced. Closing the last
+; puffer leaves a fresh *scratch*.
+(def pf-close
+  (=> Scriba Bool Unit)
+  (lam (s force)
+    (let (name (puf-name (sc-puf s)))
+      (case (and (not force) (pf-unsaved-file? (sc-puf s)))
+        (true (pf-refuse s (str-cat name " has unsaved changes: :w saves it, :bd! closes it anyway")))
+        (false
+          (case (pring-drop (sc-pufs s))
+            ((pick-ok r p) (pf-show (sc-with-pufs s r) p (str-cat "closed " name)))
+            ((pick-none)
+              (case (puffer-new (port) scratch-name)
+                ((puf-ok p) (pf-show s p (str-cat "closed " name)))
+                ((puf-err m) (pf-refuse s m))))))))))
+
+; One :ls row: index, % on the shown puffer, + when modified, name, mode.
+(def pf-ls-row (-> (Puffer Str) I64 I64 Str)
+  (lam (p i cur)
+    (case p
+      ((puffer id name type-name handle z dirty u mark kr)
+        (str-cat (str-pad (str-cat "  " (i64->str i)) 5 " ")
+          (str-cat (case (=i i cur) (true " % ") (false "   "))
+            (str-cat (case dirty (true "+ ") (false "  "))
+              (str-cat (str-pad name 32 " ") (str-cat " [" (str-cat type-name "]"))))))))))
+
+(def pf-ls-rows (-> (List (Puffer Str)) I64 I64 (List Str))
+  (lam (xs i cur)
+    (case xs
+      (nil nil)
+      ((cons h t) (cons (pf-ls-row h i cur) (pf-ls-rows t (+ i 1) cur))))))
+
+; Paint rows top-down from `row`, each line cleared first.
+(def pf-paint-rows
+  (=> (List Str) I64 Unit)
+  (lam (xs row)
+    (case xs
+      (nil unit)
+      ((cons h t)
+        (let (_ (put (ansi-goto row 1)))
+          (let (_ (put ansi-clear-line))
+            (let (_ (put h))
+              (pf-paint-rows t (+ row 1)))))))))
+
+; :ls. The list sits over the bottom of the window, vim-style, until a key.
+(def pf-ls
+  (=> Scriba Unit)
+  (lam (s)
+    (let (rows (cons ":ls   % shown   + modified" (pf-ls-rows (pring-all (sc-pufs s) (sc-puf s)) 1 (pring-index (sc-pufs s)))))
+      (let (n (+ 1 (pring-count (sc-pufs s))))
+        (let (top (max 1 (- (dims-rows (sc-dims s)) n)))
+          (let (_ (pf-paint-rows rows top))
+            (let (_ (vim-prompt-render "" (sc-dims s) "-- press any key to continue --"))
+              (let (_ (read-keyseq unit))
+                (pf-show s (sc-puf s) "")))))))))
+
+; vim-command-run-more: the remaining :commands (save-as, file name, modes).
+(def vim-command-run-more
+  (=> Scriba Str Unit)
+  (lam (s cmd)
+    (case (=i (str-find cmd "w ") 0) (true (handle-save-to-path s (str-sub cmd 2 (str-len cmd)))) (false (case (str-eq cmd "saveas") (true (handle-save-as s)) (false (case (=i (str-find cmd "saveas ") 0) (true (handle-save-to-path s (str-sub cmd 7 (str-len cmd)))) (false (case (str-eq cmd "f") (true (handle-set-file-name-prompt s)) (false (case (str-eq cmd "file") (true (handle-set-file-name-prompt s)) (false (case (=i (str-find cmd "file ") 0) (true (handle-set-file-name s (str-sub cmd 5 (str-len cmd)))) (false (case (=i (str-find cmd "f ") 0) (true (handle-set-file-name s (str-sub cmd 2 (str-len cmd)))) (false (case (str-eq cmd "chat") (true (chatter-chat s)) (false (case (str-eq cmd "help") (true (handle-keybind-help s)) (false (case (=i (str-find cmd "e ") 0) (true (pf-open s (str-sub cmd 2 (str-len cmd)))) (false (case (=i (str-find cmd "load ") 0) (true (manas-load-doc s (str-sub cmd 5 (str-len cmd)))) (false (case (str-eq cmd "manas") (true (catalog-render-into s (build-catalog unit))) (false (case (=i (str-find cmd "manas ") 0) (true (manas-enter s (str-sub cmd 6 (str-len cmd)))) (false (case (str-eq cmd "run") (true (runview-fire s)) (false (case (str-eq cmd "compose") (true (compose-enter s)) (false (case (=i (str-find cmd "ask ") 0) (true (chatter-ask s (str-sub cmd 4 (str-len cmd)))) (false (case (=i (str-find cmd "flow ") 0) (true (flow-load-view s (str-sub cmd 5 (str-len cmd)))) (false (beep-recurse s vm-normal pending-none)))))))))))))))))))))))))))))))))))))
+
+; vim-command-run: interpret a :command line. The file and puffer commands are
+; matched here; everything else falls to vim-command-run-more.
 (def vim-command-run
   (=> Scriba Str Unit)
   (lam (s cmd)
-    (case (str-eq cmd "q") (true unit) (false (case (str-eq cmd "q!") (true unit) (false (case (str-eq cmd "w") (true (handle-save-buffer s)) (false (case (str-eq cmd "wq") (true (handle-save-buffer-then-quit s)) (false (case (=i (str-find cmd "w ") 0) (true (handle-save-to-path s (str-sub cmd 2 (str-len cmd)))) (false (case (str-eq cmd "saveas") (true (handle-save-as s)) (false (case (=i (str-find cmd "saveas ") 0) (true (handle-save-to-path s (str-sub cmd 7 (str-len cmd)))) (false (case (str-eq cmd "f") (true (handle-set-file-name-prompt s)) (false (case (str-eq cmd "file") (true (handle-set-file-name-prompt s)) (false (case (=i (str-find cmd "file ") 0) (true (handle-set-file-name s (str-sub cmd 5 (str-len cmd)))) (false (case (=i (str-find cmd "f ") 0) (true (handle-set-file-name s (str-sub cmd 2 (str-len cmd)))) (false (case (str-eq cmd "chat") (true (chatter-chat s)) (false (case (str-eq cmd "help") (true (handle-keybind-help s)) (false (case (=i (str-find cmd "e ") 0) (true (vim-open-file s (str-sub cmd 2 (str-len cmd)))) (false (case (=i (str-find cmd "load ") 0) (true (manas-load-doc s (str-sub cmd 5 (str-len cmd)))) (false (case (str-eq cmd "manas") (true (catalog-render-into s (build-catalog unit))) (false (case (=i (str-find cmd "manas ") 0) (true (manas-enter s (str-sub cmd 6 (str-len cmd)))) (false (case (str-eq cmd "run") (true (runview-fire s)) (false (case (str-eq cmd "compose") (true (compose-enter s)) (false (case (=i (str-find cmd "ask ") 0) (true (chatter-ask s (str-sub cmd 4 (str-len cmd)))) (false (case (=i (str-find cmd "flow ") 0) (true (flow-load-view s (str-sub cmd 5 (str-len cmd)))) (false (beep-recurse s vm-normal pending-none)))))))))))))))))))))))))))))))))))))))))))))
+    (case (str-eq cmd "q") (true (pf-quit s))
+    (false (case (str-eq cmd "q!") (true unit)
+    (false (case (str-eq cmd "qa") (true (pf-quit s))
+    (false (case (str-eq cmd "qa!") (true unit)
+    (false (case (str-eq cmd "w") (true (pf-write s))
+    (false (case (str-eq cmd "wq") (true (pf-write-quit s))
+    (false (case (str-eq cmd "x") (true (pf-exit s))
+    (false (case (str-eq cmd "xit") (true (pf-exit s))
+    (false (case (str-eq cmd "e!") (true (pf-reload s))
+    (false (case (=i (str-find cmd "e ") 0) (true (pf-open s (str-sub cmd 2 (str-len cmd))))
+    (false (case (or (str-eq cmd "ls") (or (str-eq cmd "buffers") (str-eq cmd "files"))) (true (pf-ls s))
+    (false (case (or (str-eq cmd "bn") (str-eq cmd "bnext")) (true (pf-next s))
+    (false (case (or (str-eq cmd "bp") (or (str-eq cmd "bprev") (str-eq cmd "bprevious"))) (true (pf-prev s))
+    (false (case (or (str-eq cmd "bd") (str-eq cmd "bdelete")) (true (pf-close s false))
+    (false (case (or (str-eq cmd "bd!") (str-eq cmd "bdelete!")) (true (pf-close s true))
+    (false (case (=i (str-find cmd "b ") 0) (true (pf-buffer s (str-sub cmd 2 (str-len cmd))))
+    (false (case (=i (str-find cmd "buffer ") 0) (true (pf-buffer s (str-sub cmd 7 (str-len cmd))))
+    (false (case (or (str-eq cmd "keys") (str-eq cmd "help")) (true (handle-keybind-help s))
+    (false (vim-command-run-more s cmd)))))))))))))))))))))))))))))))))))))))
 (def vim-command-mode
   (=> Scriba Unit)
   (lam (s)
@@ -1826,11 +2327,13 @@
 (def emacs-op-dispatch
   (=> Scriba Str Unit)
   (lam (s opname)
-    (case (str-eq opname "quit") (true unit) (false (case (str-eq opname "find-file") (true (handle-find-file s)) (false (case (str-eq opname "save-buffer") (true (handle-save-buffer s)) (false (case (str-eq opname "save-as") (true (handle-save-as s)) (false (case (str-eq opname "chat-toggle") (true (handle-chat-toggle s)) (false (case (str-eq opname "chat-send") (true (handle-chat-send s)) (false (case (str-eq opname "keybind-help") (true (handle-keybind-help s)) (false (case (str-eq opname "isearch-forward") (true (handle-isearch-forward s)) (false (case (str-eq opname "isearch-backward") (true (handle-isearch-backward s)) (false (case (str-eq opname "query-replace") (true (handle-query-replace s)) (false (run-op-into s opname vm-normal pending-none)))))))))))))))))))))))
+    (case (str-eq opname "quit") (true (pf-quit s)) (false (case (str-eq opname "find-file") (true (handle-find-file s)) (false (case (str-eq opname "save-buffer") (true (handle-save-buffer s)) (false (case (str-eq opname "save-as") (true (handle-save-as s)) (false (case (str-eq opname "chat-toggle") (true (handle-chat-toggle s)) (false (case (str-eq opname "chat-send") (true (handle-chat-send s)) (false (case (str-eq opname "keybind-help") (true (handle-keybind-help s)) (false (case (str-eq opname "isearch-forward") (true (handle-isearch-forward s)) (false (case (str-eq opname "isearch-backward") (true (handle-isearch-backward s)) (false (case (str-eq opname "query-replace") (true (handle-query-replace s)) (false (run-op-into s opname vm-normal pending-none)))))))))))))))))))))))
 (def vim-normal-op
   (=> Scriba Str Unit)
   (lam (s opname)
-    (case (str-eq opname "vim-insert") (true (recurse-mode s vm-insert pending-none)) (false (case (str-eq opname "vim-insert-after") (true (run-op-into s "forward-char" vm-insert pending-none)) (false (case (str-eq opname "vim-insert-eol") (true (run-op-into s "end-of-line" vm-insert pending-none)) (false (case (str-eq opname "vim-insert-first-non-blank") (true (run-op-into s "first-non-blank" vm-insert pending-none)) (false (case (str-eq opname "vim-open-line-below") (true (vim-open-line s true)) (false (case (str-eq opname "vim-open-line-above") (true (vim-open-line s false)) (false (case (str-eq opname "vim-visual") (true (recurse-mode (sc-with-puf s (puf-set-mark (sc-puf s))) (vm-visual false) pending-none)) (false (case (str-eq opname "vim-visual-line") (true (recurse-mode (sc-with-puf s (puf-set-mark (sc-puf s))) (vm-visual true) pending-none)) (false (case (str-eq opname "vim-command") (true (vim-command-mode s)) (false (case (str-eq opname "vim-operator-d") (true (recurse-mode s vm-normal (pending-op "d"))) (false (case (str-eq opname "vim-operator-c") (true (recurse-mode s vm-normal (pending-op "c"))) (false (case (str-eq opname "vim-operator-y") (true (recurse-mode s vm-normal (pending-op "y"))) (false (case (str-eq opname "vim-operator-g") (true (recurse-mode s vm-normal (pending-op "g"))) (false (case (str-eq opname "vim-find-f") (true (recurse-mode s vm-normal (pending-char-arg "f"))) (false (case (str-eq opname "vim-find-F") (true (recurse-mode s vm-normal (pending-char-arg "F"))) (false (case (str-eq opname "vim-find-t") (true (recurse-mode s vm-normal (pending-char-arg "t"))) (false (case (str-eq opname "vim-find-T") (true (recurse-mode s vm-normal (pending-char-arg "T"))) (false (case (str-eq opname "vim-replace") (true (recurse-mode s vm-normal (pending-char-arg "r"))) (false (case (str-eq opname "vim-mark-set") (true (recurse-mode s vm-normal (pending-char-arg "m"))) (false (case (str-eq opname "vim-mark-jump") (true (recurse-mode s vm-normal (pending-char-arg "bt"))) (false (case (str-eq opname "vim-register") (true (recurse-mode s vm-normal pending-reg-name)) (false (emacs-op-dispatch s opname)))))))))))))))))))))))))))))))))))))))))))))
+    ; = [ ] arm a pending s-expression operator (vim-mode's sexp-operator-letter).
+    (case (sexp-operator-letter opname) ((some l) (recurse-mode s vm-normal (pending-op l))) (none
+    (case (str-eq opname "vim-insert") (true (recurse-mode s vm-insert pending-none)) (false (case (str-eq opname "vim-insert-after") (true (run-op-into s "forward-char" vm-insert pending-none)) (false (case (str-eq opname "vim-insert-eol") (true (run-op-into s "end-of-line" vm-insert pending-none)) (false (case (str-eq opname "vim-insert-first-non-blank") (true (run-op-into s "first-non-blank" vm-insert pending-none)) (false (case (str-eq opname "vim-open-line-below") (true (vim-open-line s true)) (false (case (str-eq opname "vim-open-line-above") (true (vim-open-line s false)) (false (case (str-eq opname "vim-visual") (true (recurse-mode (sc-with-puf s (puf-set-mark (sc-puf s))) (vm-visual false) pending-none)) (false (case (str-eq opname "vim-visual-line") (true (recurse-mode (sc-with-puf s (puf-set-mark (sc-puf s))) (vm-visual true) pending-none)) (false (case (str-eq opname "vim-command") (true (vim-command-mode s)) (false (case (str-eq opname "vim-operator-d") (true (recurse-mode s vm-normal (pending-op "d"))) (false (case (str-eq opname "vim-operator-c") (true (recurse-mode s vm-normal (pending-op "c"))) (false (case (str-eq opname "vim-operator-y") (true (recurse-mode s vm-normal (pending-op "y"))) (false (case (str-eq opname "vim-operator-g") (true (recurse-mode s vm-normal (pending-op "g"))) (false (case (str-eq opname "vim-find-f") (true (recurse-mode s vm-normal (pending-char-arg "f"))) (false (case (str-eq opname "vim-find-F") (true (recurse-mode s vm-normal (pending-char-arg "F"))) (false (case (str-eq opname "vim-find-t") (true (recurse-mode s vm-normal (pending-char-arg "t"))) (false (case (str-eq opname "vim-find-T") (true (recurse-mode s vm-normal (pending-char-arg "T"))) (false (case (str-eq opname "vim-replace") (true (recurse-mode s vm-normal (pending-char-arg "r"))) (false (case (str-eq opname "vim-mark-set") (true (recurse-mode s vm-normal (pending-char-arg "m"))) (false (case (str-eq opname "vim-mark-jump") (true (recurse-mode s vm-normal (pending-char-arg "bt"))) (false (case (str-eq opname "vim-register") (true (recurse-mode s vm-normal pending-reg-name)) (false (emacs-op-dispatch s opname)))))))))))))))))))))))))))))))))))))))))))))))
 (def normal-dispatch
   (=> Scriba Pending KeySeq Unit)
   (lam (s pending ks)
@@ -1878,13 +2381,18 @@
           (none (beep-recurse s vm-normal pending-none))
           ((some code) (run-charop-into s op code))))
       ; d/c/y + i/a + object-char (w " ' ` ( ) b { } [ ]) — a text object.
+      ; textobj-route first: "=" runs a registered op (=ip), d/c/y apply the span.
       ((pending-textobj op inner)
         (case (key-char-code ks)
           (none (beep-recurse s vm-normal pending-none))
           ((some objcode)
-            (case (str-eq op "c")
-              (true (run-textobj-into s op inner objcode vm-insert))
-              (false (run-textobj-into s op inner objcode vm-normal))))))
+            (case (textobj-route op inner objcode)
+              ((to-op name) (run-op-into s name vm-normal pending-none))
+              ((to-none) (beep-recurse s vm-normal pending-none))
+              ((to-apply)
+                (case (str-eq op "c")
+                  (true (run-textobj-into s op inner objcode vm-insert))
+                  (false (run-textobj-into s op inner objcode vm-normal))))))))
       ; " {r} — the register prefix: the next key names the register.
       ((pending-reg-name)
         (case (key-char-code ks)
@@ -1983,23 +2491,43 @@
 
 ; visual-dispatch: Visual-mode key handling (movement extends the region, y/d/c
 ; apply, v/ESC exit).
+(declare visual-keyed (=> Scriba Bool KeySeq Unit))
+
 (def visual-dispatch
-  (=> Scriba Bool KeySeq Unit)
+  (=> Scriba Bool Pending KeySeq Unit)
+  (lam (s lw pending ks)
+    (case pending
+      ; a or i was typed: this key names the object.
+      ((pending-textobj op inner)
+        (case (key-char-code ks)
+          (none (beep-recurse s (vm-visual lw) pending-none))
+          ((some objcode)
+            (run-op-into (sc-with-puf s (textobj-select (sc-puf s) inner objcode))
+              "noop" (vm-visual lw) pending-none))))
+      (_ (visual-keyed s lw ks)))))
+
+(def visual-keyed
   (lam (s lw ks)
     (case (lookup-keymap ks visual-keymap)
       ((some opname)
+        (case (str-eq opname "vim-textobj-a")
+          (true (recurse-mode s (vm-visual lw) (pending-textobj "v" false)))
+          (false
+        (case (str-eq opname "vim-textobj-i")
+          (true (recurse-mode s (vm-visual lw) (pending-textobj "v" true)))
+          (false
         (case (str-eq opname "copy-region")
-          (true (run-op-mark-into s "copy-region" vm-normal))
+          (true (run-op-mark-into (vis-incl s lw) "copy-region" vm-normal))
           (false
             (case (str-eq opname "kill-region")
-              (true (run-op-mark-into s "kill-region" vm-normal))
+              (true (run-op-mark-into (vis-incl s lw) "kill-region" vm-normal))
               (false
                 (case (str-eq opname "vim-visual-change")
-                  (true (run-op-mark-into s "kill-region" vm-insert))
+                  (true (run-op-mark-into (vis-incl s lw) "kill-region" vm-insert))
                   (false
                     (case (str-eq opname "vim-visual-off")
                       (true (clear-mark-recurse s))
-                      (false (run-op-into s opname (vm-visual lw) pending-none))))))))))
+                      (false (run-op-into s opname (vm-visual lw) pending-none))))))))))))))
       (none
         (case ks
           ((keyseq keys)
@@ -2033,7 +2561,7 @@
     (case mode
       (vm-normal      (normal-dispatch s pending ks))
       (vm-insert      (insert-dispatch s ks))
-      ((vm-visual lw) (visual-dispatch s lw ks))
+      ((vm-visual lw) (visual-dispatch s lw pending ks))
       (_              (beep-recurse s vm-normal pending-none)))))
 
 ; ─── command-loop-inner (top-level mode dispatch) ──────────────────────────
@@ -2049,7 +2577,7 @@
     (let (s (sc-with-dims s0 dims))
     (case (dims-eq dims old-dims)
       (true
-      (let (_ (emit-status (sc-puf s) dims (sc-msg s) (sc-mode s)))
+      (let (_ (emit-status-tag (sc-puf s) dims (sc-msg s) (sc-mode s) (pring-tag (sc-pufs s))))
       (let (_ (emit-cursor-goto (sc-puf s) dims (sc-scroll s)))
         (case (read-keyseq unit)
           ((ki-eof) unit)
@@ -2117,29 +2645,11 @@
 ; mode and the demo exercises comment/keyword face tagging.
 (def demo-path Str "/tmp/scriba.chiral")
 
-; Rebuild a puffer pointed at a NEW path: set both the name (save-buffer
-; writes there) and the mode name derived from the extension, exactly like
-; find-file does on open.
-(def puf-retarget (-> (Puffer Str) Str (Puffer Str))
-  (lam (puf name)
-    (case puf
-      ((puffer id old-name type-name handle z dirty u mark kr)
-        (puffer id name (mode-from-path name) handle z dirty u mark kr)))))
-
-; Shared open-and-loop: call find-file with `path`, then keep looping.
-; effectful: find-file + render + resume-normal.
+; Shared open-and-loop for C-x C-f: the same path as :e.
 (def handle-find-file-open
   (=> Scriba Str Unit)
   (lam (s path)
-    (case (find-file path)
-      ((file-err msg)
-        (let (_ (put bel-byte))
-          (resume-normal (sc-with-msg (sc-with-scroll s (puffer-scroll (sc-puf s) (sc-dims s))) ""))))
-      ((file-ok newpuf)
-        (case (render-puffer newpuf (sc-dims s) (puffer-scroll newpuf (sc-dims s)) (sc-renderers s))
-          ((render-ok new-rendering newpuf')
-            (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
-              (resume-normal (sc-with-msg (sc-repaint s newpuf' (puffer-scroll newpuf' (sc-dims s)) new-rendering) "")))))))))
+    (pf-open s path)))
 
 ; C-x C-f: prompt for a path via the minipuffer, then open it. An empty
 ; (Enter with nothing typed) prompt falls back to the demo path; C-g cancels
@@ -2154,36 +2664,10 @@
           (true (handle-find-file-open s demo-path))
           (false (handle-find-file-open s path)))))))
 
-; The name a brand-new, never-saved buffer carries until it is written to a real
-; path. scriba-main starts the editor with this. Both the status bar and the
-; "unnamed?" test key off it.
-(def scratch-name Str "*scratch*")
-
-; A buffer that has never been given a real file path (still the *scratch* name).
-; Saving one must ask for a path rather than write a literal ./*scratch* file.
-(def puffer-unnamed? (-> (Puffer Str) Bool)
-  (lam (puf)
-    (case puf
-      ((puffer id name type-name handle z dirty u mark kr)
-        (str-eq name scratch-name)))))
-
-; C-x C-s / :w — save the buffer. An UNNAMED buffer (the fresh *scratch*) has no
-; real path yet, so this prompts for one (save-as) instead of silently writing a
-; ./*scratch* file. A named buffer writes straight back to its path.
+; C-x C-s: the same path as :w (pf-write). An unnamed puffer prompts for a path.
 (def handle-save-buffer
   (lam (s)
-    (case (puffer-unnamed? (sc-puf s))
-      (true (handle-save-as s))
-      (false
-    (case (save-puffer (sc-puf s))
-      ((save-err msg)
-        (let (_ (put bel-byte))
-          (resume-normal (sc-with-msg (sc-with-scroll s (puffer-scroll (sc-puf s) (sc-dims s))) "save failed"))))
-      ((save-ok p)
-        (case (render-puffer p (sc-dims s) (puffer-scroll p (sc-dims s)) (sc-renderers s))
-          ((render-ok new-rendering p')
-            (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
-              (resume-normal (sc-with-msg (sc-repaint s p' (puffer-scroll p' (sc-dims s)) new-rendering) "saved")))))))))))
+    (pf-write s)))
 
 ; :w <path> — retarget the buffer at <path> (name + mode) and save, CREATING the
 ; file (save-puffer opens with open-create). This is save-as without the prompt,
@@ -2197,14 +2681,8 @@
       (false
         (let (puf' (puf-retarget (sc-puf s) path))
           (case (save-puffer puf')
-            ((save-err msg)
-              (let (_ (put bel-byte))
-                (resume-normal (sc-with-msg (sc-with-scroll (sc-with-puf s puf') (puffer-scroll puf' (sc-dims s))) "save failed"))))
-            ((save-ok p)
-              (case (render-puffer p (sc-dims s) (puffer-scroll p (sc-dims s)) (sc-renderers s))
-                ((render-ok new-rendering p')
-                  (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
-                    (resume-normal (sc-with-msg (sc-repaint s p' (puffer-scroll p' (sc-dims s)) new-rendering) "saved"))))))))))))
+            ((save-err msg) (pf-refuse s msg))
+            ((save-ok p n) (pf-show s p (pf-wrote-msg p n)))))))))
 
 ; :f <path> / :file <path> — DECLARE the buffer's path (name + mode) WITHOUT
 ; writing to disk. The next :w then saves there. This is vim's :file — set the
@@ -2248,14 +2726,8 @@
           (false
             (let (puf' (puf-retarget (sc-puf s) path))
               (case (save-puffer puf')
-                ((save-err msg)
-                  (let (_ (put bel-byte))
-                    (resume-normal (sc-with-msg (sc-with-scroll (sc-with-puf s puf') (puffer-scroll puf' (sc-dims s))) "save failed"))))
-                ((save-ok p)
-                  (case (render-puffer p (sc-dims s) (puffer-scroll p (sc-dims s)) (sc-renderers s))
-                    ((render-ok new-rendering p')
-                      (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
-                        (resume-normal (sc-with-msg (sc-repaint s p' (puffer-scroll p' (sc-dims s)) new-rendering) "saved"))))))))))))))
+                ((save-err msg) (pf-refuse s msg))
+                ((save-ok p n) (pf-show s p (pf-wrote-msg p n)))))))))))
 
 ; ─── I1 chat (special-cased in the loop) ────────────────────────────────────
 
@@ -2302,31 +2774,90 @@
             (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
               (resume-normal (sc-with-msg (sc-with-chat (sc-repaint s other' (puffer-scroll other' (sc-dims s)) new-rendering) (some (sc-puf s))) "")))))))))
 
-; ─── M-h keybind help (special-cased in the loop) ───────────────────────────
+; ─── the keybind sheet (M-h, :help, :keys) ─────────────────────────────────
+; help.chiral builds the rows from the live keymaps and lays out a window;
+; kh-loop paints it, reads one key, and recurses with the new scroll and filter.
+; The terminal size is re-read every key, so the window always fits by
+; scrolling. q or ESC repaints the puffer at its own scroll and returns to the
+; loop with the state it was opened from.
 
-; ─── :help — a mode-organized vim key reference ───────────────────────────
-(def hl (-> Str Str) (lam (s) (str-cat s km-nl)))
-(def help-lines (-> (List Str) Str)
-  (lam (ls)
-    (case ls
-      (nil "")
-      ((cons h t) (str-cat (hl h) (help-lines t))))))
-(def vim-help-text Str (help-lines (cons "  scriba — vim key reference" (cons "" (cons "NORMAL" (cons "  h j k l      move          w b e   word fwd / back / end" (cons "  0  ^  $      line: start / first-non-blank / end" (cons "  gg  G  %     top / bottom / matching bracket" (cons "  f F t T {c}  find / till a char on the line" (cons "  x   r{c}  ~  delete char / replace char / toggle case" (cons "  J            join current line with the next" (cons "  dd  dw  d$   delete line / word / to end-of-line" (cons "  cc  cw       change line / word" (cons "  yy  yw   p   yank line / word / paste" (cons "  diw ciw yiw  text objects (also a-variants, i( i{ i[ and quotes)" (cons "  u    C-r     undo / redo" (cons "  {n}cmd       count prefix, e.g. 3dd  2j  5w" (cons "  m{a}  `{a}   set mark / jump to mark" (cons "  <r>yy <r>p   named register yank / paste  (r = a..z)" (cons "  /   ?   n    search forward / back / repeat" (cons "  i a o O A I  enter Insert" (cons "  v   V        enter Visual (charwise / linewise)" (cons "  :            enter Command        g c   enter Chat" (cons "" (cons "INSERT    printable inserts | RET newline | DEL back | ESC to Normal" (cons "" (cons "VISUAL    h j k l w b e extend | y yank | d cut | c change | ESC exit" (cons "" (cons "COMMAND   (type : first)" (cons "  :w [path]     save (prompts if the buffer is unnamed)" (cons "  :saveas [p]   save-as (always prompts for a path)" (cons "  :f [path]     declare the file name, no save" (cons "  :e <path>     open an existing file or start a NEW one" (cons "  :q  :q!  :wq  quit / force-quit / save + quit" (cons "  :help  :chat  :run  :compose" (cons "" (cons "  -- press any key to return --" nil)))))))))))))))))))))))))))))))))))))
+(declare kh-loop (=> Scriba (List KeyRow) Str I64 Bool Unit))
 
-; C-x C-c / M-h: clear the screen, show the full keybind list, wait for ONE
-; key to dismiss, then re-render the buffer and resume the loop. The single
-; dismissal key is read and discarded — KeyIn is non-linear, so ignoring it
-; is fine.
+; Close the sheet: repaint the puffer exactly as it was.
+(def kh-close
+  (=> Scriba Unit)
+  (lam (s)
+    (case (render-puffer (sc-puf s) (sc-dims s) (sc-scroll s) (sc-renderers s))
+      ((render-ok r p)
+        (let (_ (render-to-ansi-full r (sc-dims s)))
+          (command-loop-inner (sc-with-msg (sc-repaint s p (sc-scroll s) r) "")))))))
+
+; A key while the filter is being typed: printable keys extend it live.
+(def kh-type-key
+  (=> Scriba (List KeyRow) Str I64 Key Unit)
+  (lam (s all filt top k)
+    (case k
+      ((k-char code)
+        (case (and (<=i 32 code) (<=i code 126))
+          (true (kh-loop s all (str-cat filt (bytes->str (bslice (pack-u32 code) 0 1))) 0 true))
+          (false (kh-loop s all filt top true))))
+      (k-backspace (kh-loop s all (vm-drop-last filt) 0 true))
+      (k-enter     (kh-loop s all filt top false))
+      (k-escape    (kh-loop s all "" 0 false))
+      (k-up        (kh-loop s all filt (- top 1) true))
+      (k-down      (kh-loop s all filt (+ top 1) true))
+      (_           (kh-loop s all filt top true)))))
+
+; A key while browsing.
+(def kh-nav-key
+  (=> Scriba (List KeyRow) Str I64 I64 Key Unit)
+  (lam (s all filt top height k)
+    (case k
+      ((k-char code)
+        (case (=i code 106) (true (kh-loop s all filt (+ top 1) false))
+        (false (case (=i code 107) (true (kh-loop s all filt (- top 1) false))
+        (false (case (=i code 32) (true (kh-loop s all filt (+ top height) false))
+        (false (case (=i code 98) (true (kh-loop s all filt (- top height) false))
+        (false (case (=i code 103) (true (kh-loop s all filt 0 false))
+        (false (case (=i code 71) (true (kh-loop s all filt 1000000 false))
+        (false (case (=i code 47) (true (kh-loop s all "" 0 true))
+        (false (case (=i code 113) (true (kh-close s))
+        (false (kh-loop s all filt top false))))))))))))))))))
+      (k-down      (kh-loop s all filt (+ top 1) false))
+      (k-up        (kh-loop s all filt (- top 1) false))
+      (k-page-down (kh-loop s all filt (+ top height) false))
+      (k-page-up   (kh-loop s all filt (- top height) false))
+      (k-home      (kh-loop s all filt 0 false))
+      (k-end       (kh-loop s all filt 1000000 false))
+      (k-escape    (kh-close s))
+      (_           (kh-loop s all filt top false)))))
+
+(def kh-loop
+  (lam (s0 all filt top typing)
+    (let (s (sc-with-dims s0 (fresh-dims (sc-dims s0))))
+      (let (shown (kh-filter all filt))
+        (let (height (- (dims-rows (sc-dims s)) 1))
+          (let (n (kh-count shown))
+            (let (top2 (max 0 (min top (- n height))))
+              (let (_ (render-to-ansi-full (kh-view all shown top2 height) (sc-dims s)))
+                (let (_ (vim-prompt-render "" (sc-dims s) (kh-footer filt typing top2 height n)))
+                  (case (read-keyseq unit)
+                    ((ki-eof) unit)
+                    ((ki-unknown) (kh-loop s all filt top2 typing))
+                    ((ki-key ks)
+                      (case ks
+                        ((keyseq keys)
+                          (case keys
+                            (nil (kh-loop s all filt top2 typing))
+                            ((cons k rest)
+                              (case typing
+                                (true (kh-type-key s all filt top2 k))
+                                (false (kh-nav-key s all filt top2 height k))))))))))))))))))
+
+; M-h, :help, :keys.
 (def handle-keybind-help
   (lam (s)
-    (let (_ (put ansi-clear))
-      (let (_ (put ansi-home))
-        (let (_ (put vim-help-text))
-          (let (_ (read-keyseq unit))
-            (case (render-puffer (sc-puf s) (sc-dims s) (puffer-scroll (sc-puf s) (sc-dims s)) (sc-renderers s))
-              ((render-ok new-rendering puf'')
-                (let (_ (render-to-ansi-full new-rendering (sc-dims s)))
-                  (resume-normal (sc-with-msg (sc-repaint s puf'' (puffer-scroll puf'' (sc-dims s)) new-rendering) "")))))))))))
+    (kh-loop s (kh-sheet-rows (sc-km s) (sc-ops s) sexp-ops) "" 0 false)))
 
 ; ─── Search (SCRIBA-SLICES slice 6) — C-s / C-r isearch + M-% query-replace ──
 ;
@@ -2423,6 +2954,20 @@
 ; and re-searches; Enter commits (cursor stays at the match); C-g or Esc
 ; (lone ESC = ki-unknown) cancels back to the anchor.
 
+;
+; Repaint during isearch with the match drawn in the "isearch" overlay face,
+; the query on the prompt row, and the cursor on the match.
+(def isearch-show
+  (=> Scriba (Puffer Str) Str Unit)
+  (lam (s p query)
+    (let (sc (puffer-scroll p (sc-dims s)))
+      (let (lo (zb-path-offset (case (puf-zipper p) ((zipper f path) path))))
+        (case (render-puffer-v p (sc-dims s) sc (sc-renderers s) false false (cons (overlay "isearch" lo (+ lo (str-len query))) nil))
+          ((render-ok r p2)
+            (let (_ (render-to-ansi-full r (sc-dims s)))
+              (let (_ (vim-prompt-render "I-search: " (sc-dims s) query))
+                (emit-cursor-goto p2 (sc-dims s) sc)))))))))
+
 (declare isearch-loop
   (=> Dir Str (Puffer Str) (Puffer Str) Scriba Unit))
 
@@ -2430,9 +2975,9 @@
   (lam (dir query anchor current s)
     (case (read-keyseq unit)
       ((ki-eof)
-        (resume-normal (sc-with-msg (sc-with-scroll (sc-with-puf s anchor) (puffer-scroll anchor (sc-dims s))) "")))
+        (pf-show s anchor ""))
       ((ki-unknown)
-        (resume-normal (sc-with-msg (sc-with-scroll (sc-with-puf s anchor) (puffer-scroll anchor (sc-dims s))) "")))
+        (pf-show s anchor ""))
       ((ki-key ks)
         (case ks
           ((keyseq keys)
@@ -2452,7 +2997,7 @@
                                       (isearch-loop dir query' anchor current s)))
                                   ((some tz)
                                     (let (puf' (puf-move-cursor anchor (text-zipper->zipper tz)))
-                                      (let (_ (emit-cursor-goto puf' (sc-dims s) (puffer-scroll puf' (sc-dims s))))
+                                      (let (_ (isearch-show s puf' query'))
                                         (isearch-loop dir query' anchor puf' s))))))))
                           (false
                             (let (_ (put bel-byte))
@@ -2465,18 +3010,18 @@
                                 (isearch-loop dir query' anchor current s)))
                             ((some tz)
                               (let (puf' (puf-move-cursor anchor (text-zipper->zipper tz)))
-                                (let (_ (emit-cursor-goto puf' (sc-dims s) (puffer-scroll puf' (sc-dims s))))
+                                (let (_ (isearch-show s puf' query'))
                                   (isearch-loop dir query' anchor puf' s)))))))
                       (k-enter
-                        (resume-normal (sc-with-msg (sc-with-scroll (sc-with-puf s current) (puffer-scroll current (sc-dims s))) "")))
+                        (pf-show s current ""))
                       ((k-ctrl code)
                         (case (=i code 7)
-                          (true (resume-normal (sc-with-msg (sc-with-scroll (sc-with-puf s anchor) (puffer-scroll anchor (sc-dims s))) "")))
+                          (true (pf-show s anchor ""))
                           (false
                             (let (_ (put bel-byte))
                               (isearch-loop dir query anchor current s)))))
                       (k-escape
-                        (resume-normal (sc-with-msg (sc-with-scroll (sc-with-puf s anchor) (puffer-scroll anchor (sc-dims s))) "")))
+                        (pf-show s anchor ""))
                       (_
                         (let (_ (put bel-byte))
                           (isearch-loop dir query anchor current s)))))

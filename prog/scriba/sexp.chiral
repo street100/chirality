@@ -1,0 +1,493 @@
+; scriba/sexp.chiral — s-expression structure over a puffer's flat text.
+;
+; Pure (->) over (Str, cursor offset). Every query scans forward from a point
+; known to sit in code (offset 0, or an open paren this module found), so a
+; paren inside a "string" or after a ; comment never counts. Brackets are ( and
+; ) only: chirality source has no other list delimiter.
+;
+; The effectful shells (the ScribaOps that call these) live in dispatch.chiral.
+; The unit root is prog/scriba/samples/sexp_test.prog.
+
+(import "prelude/prelude")
+
+; ─── char access ────────────────────────────────────────────────────────────
+
+; The byte at i, or -1 outside the text.
+(def sx-at (-> Str I64 I64)
+  (lam (s i)
+    (case (and (<=i 0 i) (<i i (str-len s)))
+      (true (bget (str->bytes s) i))
+      (false -1))))
+
+(def sx-blank? (-> I64 Bool)
+  (lam (c) (or (=i c 32) (or (=i c 9) (or (=i c 10) (=i c 13))))))
+
+(def sx-hspace? (-> I64 Bool)
+  (lam (c) (or (=i c 32) (=i c 9))))
+
+; An atom ends at a blank, a paren, a quote, a comment, or the end of text.
+(def sx-atom-char? (-> I64 Bool)
+  (lam (c)
+    (not (or (<i c 0)
+             (or (sx-blank? c)
+                 (or (=i c 40) (or (=i c 41) (or (=i c 34) (=i c 59)))))))))
+
+; ─── the forward scan ───────────────────────────────────────────────────────
+
+; Scan state after reading a prefix: the open-paren offsets still unmatched
+; (innermost first) and the lexical mode. Mode 0 code, 1 inside a string,
+; 2 just after a backslash inside a string, 3 inside a ; comment.
+(data SxScan ()
+  (sx-scan (stack (List I64)) (mode I64)))
+
+(def sx-pop (-> (List I64) (List I64))
+  (lam (st)
+    (case st
+      (nil nil)
+      ((cons h t) t))))
+
+; Read s[i, to) from `stack` in `mode`.
+(def sx-scan-go (-> Str I64 I64 (List I64) I64 SxScan)
+  (lam (s i to stack mode)
+    (case (<i i to)
+      (false (sx-scan stack mode))
+      (true
+        (let (c (sx-at s i))
+          (case (=i mode 0)
+            (true
+              (case (=i c 40) (true (sx-scan-go s (+ i 1) to (cons i stack) 0))
+                (false (case (=i c 41) (true (sx-scan-go s (+ i 1) to (sx-pop stack) 0))
+                  (false (case (=i c 34) (true (sx-scan-go s (+ i 1) to stack 1))
+                    (false (case (=i c 59) (true (sx-scan-go s (+ i 1) to stack 3))
+                      (false (sx-scan-go s (+ i 1) to stack 0))))))))))
+            (false
+              (case (=i mode 1)
+                (true
+                  (case (=i c 92) (true (sx-scan-go s (+ i 1) to stack 2))
+                    (false (case (=i c 34) (true (sx-scan-go s (+ i 1) to stack 0))
+                      (false (sx-scan-go s (+ i 1) to stack 1))))))
+                (false
+                  (case (=i mode 2)
+                    (true (sx-scan-go s (+ i 1) to stack 1))
+                    (false
+                      (case (=i c 10) (true (sx-scan-go s (+ i 1) to stack 0))
+                        (false (sx-scan-go s (+ i 1) to stack 3))))))))))))))
+
+; State at offset `off`, read from the start of the text.
+(def sx-scan-to (-> Str I64 SxScan)
+  (lam (s off)
+    (sx-scan-go s 0 (min off (str-len s)) nil 0)))
+
+(def sx-list-len (-> (List I64) I64)
+  (lam (l)
+    (case l
+      (nil 0)
+      ((cons h t) (+ 1 (sx-list-len t))))))
+
+(def sx-last (-> (List I64) I64 I64)
+  (lam (l dflt)
+    (case l
+      (nil dflt)
+      ((cons h t) (sx-last t h)))))
+
+; Paren depth at `off`: opens before it that are still unmatched. A paren
+; inside a string or comment does not count.
+(def sexp-depth (-> Str I64 I64)
+  (lam (s off)
+    (case (sx-scan-to s off)
+      ((sx-scan st m) (sx-list-len st)))))
+
+; Is `off` in code (outside every string and comment)?
+(def sexp-in-code? (-> Str I64 Bool)
+  (lam (s off)
+    (case (sx-scan-to s off)
+      ((sx-scan st m) (=i m 0)))))
+
+; ─── element extents ────────────────────────────────────────────────────────
+
+; From i inside a string (just past its opening quote), one past the closing
+; quote; the text length when unterminated.
+(def sx-string-end (-> Str I64 I64)
+  (lam (s i)
+    (let (c (sx-at s i))
+      (case (<i c 0) (true (str-len s))
+        (false (case (=i c 92) (true (sx-string-end s (+ i 2)))
+          (false (case (=i c 34) (true (+ i 1))
+            (false (sx-string-end s (+ i 1)))))))))))
+
+; From a ; at i, the offset of the newline ending the comment (or the end).
+(def sx-comment-end (-> Str I64 I64)
+  (lam (s i)
+    (let (c (sx-at s i))
+      (case (or (<i c 0) (=i c 10)) (true i)
+        (false (sx-comment-end s (+ i 1)))))))
+
+; From i inside a form at nesting `depth` (1 just past its open paren), one
+; past the matching close; the text length when unclosed.
+(def sx-form-end-go (-> Str I64 I64 I64)
+  (lam (s i depth)
+    (let (c (sx-at s i))
+      (case (<i c 0) (true (str-len s))
+        (false
+          (case (=i c 40) (true (sx-form-end-go s (+ i 1) (+ depth 1)))
+            (false
+              (case (=i c 41)
+                (true (case (=i depth 1) (true (+ i 1)) (false (sx-form-end-go s (+ i 1) (- depth 1)))))
+                (false
+                  (case (=i c 34) (true (sx-form-end-go s (sx-string-end s (+ i 1)) depth))
+                    (false
+                      (case (=i c 59) (true (sx-form-end-go s (sx-comment-end s i) depth))
+                        (false (sx-form-end-go s (+ i 1) depth))))))))))))))
+
+(def sx-atom-end (-> Str I64 I64)
+  (lam (s i)
+    (case (sx-atom-char? (sx-at s i))
+      (true (sx-atom-end s (+ i 1)))
+      (false i))))
+
+; One past the end of the form whose open paren is at o.
+(def sexp-form-end (-> Str I64 I64)
+  (lam (s o)
+    (sx-form-end-go s (+ o 1) 1)))
+
+; One past the element starting at i: a form, a string, or an atom. A stray
+; close paren is an element of width one, so a walk never stalls on it.
+(def sx-elem-end (-> Str I64 I64)
+  (lam (s i)
+    (let (c (sx-at s i))
+      (case (=i c 40) (true (sexp-form-end s i))
+        (false (case (=i c 34) (true (sx-string-end s (+ i 1)))
+          (false (case (=i c 41) (true (+ i 1))
+            (false (max (sx-atom-end s i) (+ i 1)))))))))))
+
+; From i, skip blanks and comments to the next element start, a close paren,
+; or the end of text.
+(def sx-skip-blank (-> Str I64 I64)
+  (lam (s i)
+    (let (c (sx-at s i))
+      (case (<i c 0) (true (str-len s))
+        (false
+          (case (sx-blank? c) (true (sx-skip-blank s (+ i 1)))
+            (false
+              (case (=i c 59) (true (sx-skip-blank s (sx-comment-end s i)))
+                (false i)))))))))
+
+; ─── enclosing forms ────────────────────────────────────────────────────────
+
+; Bounds of a form, half-open: the open paren and one past its close.
+(data SxSpan ()
+  (sx-none)
+  (sx-span (start I64) (end I64)))
+
+(def sx-span-of (-> Str I64 SxSpan)
+  (lam (s o)
+    (sx-span o (sexp-form-end s o))))
+
+; The innermost form strictly enclosing `off`: its open paren is before off.
+; A cursor resting ON an open paren is outside that paren's form.
+(def sexp-enclosing (-> Str I64 SxSpan)
+  (lam (s off)
+    (case (sx-scan-to s off)
+      ((sx-scan st m)
+        (case st
+          (nil sx-none)
+          ((cons o rest) (sx-span-of s o)))))))
+
+; The form a cursor names: the one whose open paren it rests on, else the
+; innermost one enclosing it. This is what == and select-enclosing-form act on.
+(def sexp-form-at (-> Str I64 SxSpan)
+  (lam (s off)
+    (case (and (=i (sx-at s off) 40) (sexp-in-code? s off))
+      (true (sx-span-of s off))
+      (false (sexp-enclosing s off)))))
+
+; The top-level form containing `off` (or whose open paren it rests on).
+(def sexp-toplevel-at (-> Str I64 SxSpan)
+  (lam (s off)
+    (case (sx-scan-to s off)
+      ((sx-scan st m)
+        (case st
+          (nil
+            (case (and (=i (sx-at s off) 40) (=i m 0))
+              (true (sx-span-of s off))
+              (false sx-none)))
+          ((cons o rest) (sx-span-of s (sx-last rest o))))))))
+
+; The form enclosing the span [start, end): the next one out.
+(def sexp-parent (-> Str I64 SxSpan)
+  (lam (s start)
+    (sexp-enclosing s start)))
+
+; ─── sibling motion ─────────────────────────────────────────────────────────
+
+; Walk the elements of one list from i (a child position) to `limit`; return
+; the first element start greater than `off`, or -1.
+(def sx-walk-next (-> Str I64 I64 I64 Bool I64)
+  (lam (s i limit off top)
+    (let (j (sx-skip-blank s i))
+      (case (<i j limit)
+        (false -1)
+        (true
+          (case (and (=i (sx-at s j) 41) (not top))
+            (true -1)
+            (false
+              (case (and (<i off j) (not (=i (sx-at s j) 41)))
+                (true j)
+                (false (sx-walk-next s (sx-elem-end s j) limit off top))))))))))
+
+; Same walk; return the last element start less than `off`, or `best`.
+(def sx-walk-prev (-> Str I64 I64 I64 Bool I64 I64)
+  (lam (s i limit off top best)
+    (let (j (sx-skip-blank s i))
+      (case (and (<i j limit) (<i j off))
+        (false best)
+        (true
+          (case (=i (sx-at s j) 41)
+            (true (case top (true (sx-walk-prev s (+ j 1) limit off top best)) (false best)))
+            (false (sx-walk-prev s (sx-elem-end s j) limit off top j))))))))
+
+; The children range of the list holding `off` as an element: (first child
+; position, limit, top?). Top level when no form encloses off.
+(data SxKids ()
+  (sx-kids (from I64) (limit I64) (top Bool)))
+
+(def sx-kids-of (-> Str I64 SxKids)
+  (lam (s off)
+    (case (sexp-enclosing s off)
+      (sx-none (sx-kids 0 (str-len s) true))
+      ((sx-span o e)
+        ; e is one past the close; the close itself bounds the children
+        (sx-kids (+ o 1) (case (=i (sx-at s (- e 1)) 41) (true (- e 1)) (false e)) false)))))
+
+; Start of the next sibling element after the one at or around `off`. No next
+; sibling: `off` unchanged.
+(def sexp-next-sibling (-> Str I64 I64)
+  (lam (s off)
+    (case (sx-kids-of s off)
+      ((sx-kids from limit top)
+        (let (n (sx-walk-next s from limit off top))
+          (case (<i n 0) (true off) (false n)))))))
+
+; Start of the previous sibling element, or of the element `off` is inside.
+(def sexp-prev-sibling (-> Str I64 I64)
+  (lam (s off)
+    (case (sx-kids-of s off)
+      ((sx-kids from limit top)
+        (sx-walk-prev s from limit off top off)))))
+
+; Start of the next top-level form.
+(def sexp-next-toplevel (-> Str I64 I64)
+  (lam (s off)
+    (let (n (sx-walk-next s 0 (str-len s) off true))
+      (case (<i n 0) (true off) (false n)))))
+
+; Start of the top-level form containing `off`, else the previous one.
+(def sexp-prev-toplevel (-> Str I64 I64)
+  (lam (s off)
+    (sx-walk-prev s 0 (str-len s) off true off)))
+
+; ─── indentation ────────────────────────────────────────────────────────────
+
+(def sx-line-start (-> Str I64 I64)
+  (lam (s i)
+    (case (<=i i 0) (true 0)
+      (false (case (=i (sx-at s (- i 1)) 10) (true i) (false (sx-line-start s (- i 1))))))))
+
+(def sx-skip-hspace (-> Str I64 I64)
+  (lam (s i)
+    (case (sx-hspace? (sx-at s i)) (true (sx-skip-hspace s (+ i 1))) (false i))))
+
+; Heads whose remaining elements are a body: they indent two past the open
+; paren whatever the first argument does.
+(def sx-body-head? (-> Str Bool)
+  (lam (h)
+    (or (=i (str-find h "def") 0)
+      (or (str-eq h "declare")
+        (or (str-eq h "lam")
+          (or (str-eq h "let")
+            (or (str-eq h "case")
+              (or (str-eq h "data")
+                (or (str-eq h "if")
+                  (or (str-eq h "do")
+                    (or (str-eq h "cond") (str-eq h "match"))))))))))))
+
+; What indents a line: the column, or no rule because the line starts inside
+; a string, or no enclosing form.
+(data SxIndent ()
+  (sxi-top)
+  (sxi-string)
+  (sxi-col (c I64)))
+
+; Column for the open paren at o, given the line start ls the column is for.
+;   head not on the open line           -> one past the paren
+;   head is a body form (def lam let…)  -> two past the paren
+;   first argument on the open line     -> under the first argument
+;   otherwise                           -> two past the paren
+(def sx-indent-for-open (-> Str I64 I64 I64)
+  (lam (s o ls)
+    (let (col (- o (sx-line-start s o)))
+      (let (h (sx-skip-hspace s (+ o 1)))
+        (let (hc (sx-at s h))
+          (case (or (<=i ls h) (or (<i hc 0) (or (=i hc 10) (or (=i hc 59) (=i hc 41)))))
+            (true (+ col 1))
+            (false
+              (let (he (sx-elem-end s h))
+                (case (and (sx-atom-char? hc) (sx-body-head? (str-sub s h he)))
+                  (true (+ col 2))
+                  (false
+                    (let (a (sx-skip-hspace s he))
+                      (let (ac (sx-at s a))
+                        (case (or (<=i ls a) (or (<i ac 0) (or (=i ac 10) (or (=i ac 59) (=i ac 41)))))
+                          (true (+ col 2))
+                          (false (- a (sx-line-start s a))))))))))))))))
+
+; Indentation for a line beginning at ls; only text before ls is read.
+(def sexp-indent-at (-> Str I64 SxIndent)
+  (lam (s ls)
+    (case (sx-scan-to s ls)
+      ((sx-scan st m)
+        (case (=i m 0)
+          (false (case (=i m 3) (true sxi-top) (false sxi-string)))
+          (true
+            (case st
+              (nil sxi-top)
+              ((cons o rest) (sxi-col (sx-indent-for-open s o ls))))))))))
+
+; ─── rewriting ──────────────────────────────────────────────────────────────
+
+(def sx-spaces (-> I64 Str)
+  (lam (n)
+    (case (<=i n 0) (true "") (false (str-cat " " (sx-spaces (- n 1)))))))
+
+; The text and cursor after an edit.
+(data SxEdit ()
+  (sx-edit (text Str) (off I64)))
+
+; Leading horizontal whitespace width at line start ls.
+(def sx-indent-width (-> Str I64 I64)
+  (lam (s ls)
+    (- (sx-skip-hspace s ls) ls)))
+
+(def sx-trim-back (-> Str I64 I64)
+  (lam (s i)
+    (case (and (<i 0 i) (sx-hspace? (sx-at s (- i 1))))
+      (true (sx-trim-back s (- i 1)))
+      (false i))))
+
+; Newline at `off`, indented by the enclosing form. Trailing blanks before off
+; and leading blanks after it are dropped. Outside any form, and inside a
+; string, the new line starts at column 0, as a bare newline did before.
+(def sexp-newline-indent (-> Str I64 SxEdit)
+  (lam (s off0)
+    (let (off (min off0 (str-len s)))
+      (let (a (sx-trim-back s off))
+        (let (b (sx-skip-hspace s off))
+          (let (pre (str-cat (str-sub s 0 a) "\n"))
+            (let (ls (str-len pre))
+              (let (col (case (sexp-indent-at pre ls)
+                          (sxi-string 0)
+                          (sxi-top 0)
+                          ((sxi-col c) c)))
+                (let (ind (sx-spaces col))
+                  (sx-edit (str-cat pre (str-cat ind (str-sub s b (str-len s))))
+                           (+ ls col)))))))))))
+
+; Re-indent the one line starting at ls. A line inside a string is left; a
+; blank line loses its blanks; a top-level line goes to column 0.
+(def sx-reindent-line (-> Str I64 Str)
+  (lam (s ls)
+    (let (w (sx-indent-width s ls))
+      (let (rest-c (sx-at s (+ ls w)))
+        (case (or (<i rest-c 0) (=i rest-c 10))
+          (true (str-cat (str-sub s 0 ls) (str-sub s (+ ls w) (str-len s))))
+          (false
+            (case (sexp-indent-at s ls)
+              (sxi-string s)
+              (sxi-top (str-cat (str-sub s 0 ls) (str-sub s (+ ls w) (str-len s))))
+              ((sxi-col c)
+                (case (=i c w)
+                  (true s)
+                  (false (str-cat (str-sub s 0 ls) (str-cat (sx-spaces c) (str-sub s (+ ls w) (str-len s))))))))))))))
+
+(def sx-next-line-start (-> Str I64 I64)
+  (lam (s i)
+    (let (c (sx-at s i))
+      (case (<i c 0) (true -1)
+        (false (case (=i c 10) (true (+ i 1)) (false (sx-next-line-start s (+ i 1)))))))))
+
+; Re-indent n lines from line start ls.
+(def sx-reindent-lines (-> Str I64 I64 Str)
+  (lam (s ls n)
+    (case (or (<=i n 0) (<i ls 0))
+      (true s)
+      (false
+        (let (s2 (sx-reindent-line s ls))
+          (sx-reindent-lines s2 (sx-next-line-start s2 ls) (- n 1)))))))
+
+(def sx-count-nl (-> Str I64 I64 I64 I64)
+  (lam (s i to acc)
+    (case (<i i to)
+      (false acc)
+      (true (sx-count-nl s (+ i 1) to (case (=i (sx-at s i) 10) (true (+ acc 1)) (false acc)))))))
+
+; Start of 0-indexed line k.
+(def sx-nth-line-start (-> Str I64 I64 I64)
+  (lam (s i k)
+    (case (<=i k 0) (true i)
+      (false
+        (let (n (sx-next-line-start s i))
+          (case (<i n 0) (true i) (false (sx-nth-line-start s n (- k 1)))))))))
+
+(def sx-line-end (-> Str I64 I64)
+  (lam (s i)
+    (let (c (sx-at s i))
+      (case (or (<i c 0) (=i c 10)) (true i) (false (sx-line-end s (+ i 1)))))))
+
+; Re-indent the lines of a span after its first line, then carry the cursor
+; to the same line, the same distance past the new indentation.
+(def sx-reindent-span (-> Str I64 SxSpan SxEdit)
+  (lam (s off sp)
+    (case sp
+      (sx-none (sx-edit s off))
+      ((sx-span o e)
+        (let (n (sx-count-nl s o (max o (- e 1)) 0))
+          (let (s2 (sx-reindent-lines s (sx-next-line-start s o) n))
+            (let (cl (sx-line-start s off))
+              (let (li (sx-count-nl s 0 cl 0))
+                (let (into (max 0 (- (- off cl) (sx-indent-width s cl))))
+                  (let (nl (sx-nth-line-start s2 0 li))
+                    (let (target (+ (+ nl (sx-indent-width s2 nl)) into))
+                      (sx-edit s2 (min target (sx-line-end s2 nl))))))))))))))
+
+; == : re-indent the form the cursor names.
+(def sexp-reindent-form (-> Str I64 SxEdit)
+  (lam (s off)
+    (sx-reindent-span s off (sexp-form-at s off))))
+
+; =ip : re-indent the top-level form holding the cursor.
+(def sexp-reindent-toplevel (-> Str I64 SxEdit)
+  (lam (s off)
+    (sx-reindent-span s off (sexp-toplevel-at s off))))
+
+; Electric close: a ) typed before a ) moves over it; otherwise it is inserted.
+(def sexp-electric-close (-> Str I64 SxEdit)
+  (lam (s off)
+    (case (=i (sx-at s off) 41)
+      (true (sx-edit s (+ off 1)))
+      (false (sx-edit (str-cat (str-sub s 0 off) (str-cat ")" (str-sub s off (str-len s)))) (+ off 1))))))
+
+; The span select-enclosing-form selects: the form the cursor names, or when
+; the current region [mark, point) already is that form, its parent.
+(def sexp-select-span (-> Str I64 I64 SxSpan)
+  (lam (s mk pt)
+    (let (lo (min mk pt))
+      (let (hi (max mk pt))
+        (case (sexp-form-at s lo)
+          (sx-none sx-none)
+          ((sx-span o e)
+            (case (and (=i o lo) (=i e hi))
+              (true
+                (case (sexp-parent s o)
+                  (sx-none (sx-span o e))
+                  ((sx-span po pe) (sx-span po pe))))
+              (false (sx-span o e)))))))))

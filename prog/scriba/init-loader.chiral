@@ -15,6 +15,7 @@
 (import "scriba/zipper-bridge")  ; zipper->text-zipper, text-zipper->zipper
 (import "scriba/kill-ring")      ; KillRing, kill-ring-push, kill-ring-top
 (import "scriba/mark-region")    ; Mark, mark-at, kill-region, copy-region
+(import "scriba/chiral-mode")    ; chiral-renderer, chiral-mode-faces (the "chirality" mode)
 
 ; ─── define-key ───────────────────────────────────────────────────────────
 
@@ -76,7 +77,7 @@
 (def default-noop-op (=> (Puffer Str) (Puffer Str))
   (lam (p) p))
 
-; ─── demo "chirality" mode: comment + keyword face tagging ─────────────────────
+; ─── line tokenizing, read by the "manas" mode below ─────────────────────────
 
 ; Skip leading opener chars ( (40), space (32), tab (9); return the first
 ; non-opener offset, or str-len if the line is all openers.
@@ -105,71 +106,15 @@
 (def first-token (-> Str Str)
   (lam (s) (read-token s (skip-openers s 0))))
 
-; Is the token one of the chirality binding keywords?
-(def chirality-keyword? (-> Str Bool)
-  (lam (t)
-    (or (str-eq t "def")
-        (or (str-eq t "lam")
-            (or (str-eq t "case")
-                (str-eq t "data"))))))
-
-; Classify a line: "comment" (starts with ;), "keyword" (opens with a binding
-; keyword), or "default".
-(def chirality-line-face (-> Str Str)
-  (lam (line)
-    (let (tok (first-token line))
-      (case (str-eq tok "")
-        (true "default")
-        (false
-          (let (c (bget (str->bytes line) (skip-openers line 0)))
-            (case (=i c 59)
-              (true "comment")
-              (false
-                (case (chirality-keyword? tok)
-                  (true "keyword")
-                  (false "default"))))))))))
-
-(def chirality-line-render (-> Str Rendering)
-  (lam (line)
-    (case (str-eq (chirality-line-face line) "comment")
-      (true (r-face "comment" (r-text line false)))
-      (false
-        (case (str-eq (chirality-line-face line) "keyword")
-          (true (r-face "keyword" (r-text line false)))
-          (false (r-text line false)))))))
-
-(def chirality-lines-render (-> (List Str) (List Rendering))
-  (lam (lines)
-    (case lines
-      (nil nil)
-      ((cons l rest)
-        (cons (chirality-line-render l) (chirality-lines-render rest))))))
-
 ; The face set each mode declares (the renderer emits these faces).
 (def str-mode-faces (List (Pair Str Face))
   (cons (pair "default" (lookup-face default-faces "default")) nil))
 
-(def chirality-mode-faces (List (Pair Str Face))
-  (cons (pair "comment" (lookup-face default-faces "comment"))
-  (cons (pair "keyword" (lookup-face default-faces "keyword"))
-  nil)))
-
-; The chirality mode renderer: split content into lines, tag each, wrap in r-lines
-; (vertical flat list — no indent). r-tree would indent children 2 columns, so
-; the cursor block (computed from the raw text offset) would sit 2 columns left
-; of the rendered text. r-lines renders every child at the same column, which
-; keeps the block and the text aligned one-for-one.
-(def chirality-renderer (-> Str (Pair I64 I64) I64 Rendering)
-  (lam (content dims scroll)
-    (case dims
-      ((pair rows cols)
-        (r-lines (chirality-lines-render (str-split-window content (+ scroll 1) (- rows 1))))))))
-
 ; ─── "manas" mode: color the orchestration .md library (Tier 1) ─────────────
 ; Classifies a manas/orchestration/{agents,processes,configs,SCHEMA}.md line by
 ; schema: firmness tags (WALL/NEAR-WALL/FIRM/UPKEEP), field keys (LENS/GATE/
-; BIND/...), and section headers (##/###). Mirrors chirality-line-face's per-line
-; shape; the renderer below is the same r-lines windowed split as chirality-renderer.
+; BIND/...), and section headers (##/###). One face per line; the renderer
+; below is an r-lines windowed split of the content.
 
 (def manas-tag? (-> Str Bool)
   (lam (t)
@@ -531,6 +476,39 @@
       ((puffer id name type-name handle z dirty u mark kr)
         (puffer id name type-name handle (zb-move flat-doc-bottom z) dirty u mark kr)))))
 
+; } and {: the next and the previous blank line.
+(def op-forward-paragraph (=> (Puffer Str) (Puffer Str))
+  (lam (puf)
+    (case puf
+      ((puffer id name type-name handle z dirty u mark kr)
+        (puffer id name type-name handle (zb-move flat-para-fwd z) dirty u mark kr)))))
+
+(def op-backward-paragraph (=> (Puffer Str) (Puffer Str))
+  (lam (puf)
+    (case puf
+      ((puffer id name type-name handle z dirty u mark kr)
+        (puffer id name type-name handle (zb-move flat-para-back z) dirty u mark kr)))))
+
+; o in Visual: point goes to the mark and the mark to point, so the other end of
+; the region moves. The mark's offset is clamped to the text it now indexes.
+(def op-exchange-point-and-mark (=> (Puffer Str) (Puffer Str))
+  (lam (puf)
+    (case puf
+      ((puffer id name type-name handle z dirty u mark kr)
+        (case mark
+          (none puf)
+          ((some mz)
+            (case z
+              ((zipper focus path)
+                (case focus
+                  (none puf)
+                  ((some text)
+                    (case mz
+                      ((zipper mfocus mpath)
+                        (puffer id name type-name handle
+                          (zipper focus (cons (min (zb-path-offset mpath) (str-len text)) nil))
+                          dirty u (some z) kr)))))))))))))
+
 ; %: jump to the matching bracket.
 (def op-match-bracket (=> (Puffer Str) (Puffer Str))
   (lam (puf)
@@ -610,9 +588,12 @@
         (cons (op "match-bracket" op-match-bracket "jump to matching bracket")
         (cons (op "toggle-case" op-toggle-case "toggle case at point")
         (cons (op "join-line" op-join-line "join current line with next")
-        (cons (op "noop" default-noop-op "no-op") nil)))))))))))))))))))))))))))))))
+        (cons (op "forward-paragraph" op-forward-paragraph "move to the next blank line")
+        (cons (op "backward-paragraph" op-backward-paragraph "move to the previous blank line")
+        (cons (op "exchange-point-and-mark" op-exchange-point-and-mark "swap point and mark: the region's other end")
+        (cons (op "noop" default-noop-op "no-op") nil))))))))))))))))))))))))))))))))))
         (cons (pair "Str" (mode (rf default-str-renderer) str-mode-faces))
-        (cons (pair "chirality" (mode (rf chirality-renderer) chirality-mode-faces))
+        (cons (pair "chirality" (mode (rf chiral-renderer) chiral-mode-faces))
         (cons (pair "manas" (mode (rf manas-renderer) manas-mode-faces)) nil)))))))
 
 ; ─── init-load ────────────────────────────────────────────────────────────

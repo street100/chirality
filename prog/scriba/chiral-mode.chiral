@@ -1,0 +1,595 @@
+; scriba chiral mode: the renderer for chirality source (.chiral puffers).
+;
+; Pure (->) throughout. The renderer walks the buffer's bytes once from offset 0
+; to the top of the viewport to recover the lexer state there (inside a string,
+; and the paren depth), then lexes only the visible lines into face runs.
+;
+; Token classes and the face each draws in (faces in protocol/render's table):
+;   ;... to end of line    comment
+;   "..."                   string (a string may span lines)
+;   def data lam case ...   keyword
+;   -> =>                   arrow
+;   (0 x T) (1 x T)         quantity, the 0/1 that opens a binder
+;   -12 42                  number
+;   ( )                     paren-0 .. paren-4 by depth, error when unbalanced
+;
+; Lexer state is an I64: 0 code, 1 inside a string, 2 inside a comment.
+
+(import "prelude/prelude")
+(import "protocol/render")
+(import "scriba/puffer")          ; Puffer, Zipper (puffer-view reads point and mark)
+
+; ─── data ───────────────────────────────────────────────────────────────────
+
+; The offset where the viewport's first line starts, and the lexer state there.
+(data CmSeek () (cm-seek (off I64) (st I64) (depth I64)))
+
+; One face run over the byte span [lo, hi). `ov` is the overlay face drawn over
+; the syntax face, "" for none.
+(data CmSeg () (cm-seg (face Str) (ov Str) (lo I64) (hi I64)))
+
+; A lexed line: its runs, the lexer state after its newline, and the offset of
+; the next line.
+(data CmLine () (cm-line (segs (List CmSeg)) (st I64) (depth I64) (next I64)))
+
+; What the point and the overlays contribute to one frame: the paren at point
+; `pa` and its match `pb` (-1 for none), the face both draw in, and the overlays.
+(data CmCtx () (cm-ctx (pa I64) (pb I64) (pface Str) (ovs (List Overlay))))
+
+; The lexer state at the point, and the offsets of the parens open there.
+(data CmStack () (cm-stack (st I64) (opens (List I64))))
+
+; A string literal's end: the offset after the closing quote, or the line end
+; when the string runs on to the next line.
+(data CmStrEnd () (cm-strend (j I64) (closed Bool)))
+
+; ─── byte classes ───────────────────────────────────────────────────────────
+
+; Token delimiters: space, tab, LF, CR, ( ) " ;
+(def cm-delim? (-> I64 Bool)
+  (lam (c)
+    (or (=i c 32) (or (=i c 9) (or (=i c 10) (or (=i c 13)
+      (or (=i c 40) (or (=i c 41) (or (=i c 34) (=i c 59))))))))))
+
+(def cm-space? (-> I64 Bool)
+  (lam (c) (or (=i c 32) (or (=i c 9) (=i c 13)))))
+
+(def cm-digit? (-> I64 Bool)
+  (lam (c) (and (<=i 48 c) (<=i c 57))))
+
+; An identifier may open a binder name: a letter or one of _ ? ! * + < = >.
+(def cm-ident-start? (-> I64 Bool)
+  (lam (c)
+    (or (and (<=i 97 c) (<=i c 122))
+        (or (and (<=i 65 c) (<=i c 90)) (=i c 95)))))
+
+(def cm-byte (-> Bytes I64 I64 I64)
+  (lam (bs n i)
+    (case (and (<=i 0 i) (<i i n))
+      (true (bget bs i))
+      (false 32))))
+
+; ─── the lexer step (state and depth only, no token context) ────────────────
+;
+; One step is three functions of the byte at i, so a walk allocates nothing per
+; byte. Every walk below keeps to six arguments: emit-core's tail-call-of
+; (lib/lowering/mach/emit-core.chiral:434) demotes a tail call with more than
+; six to call+ret, and a seven-argument walk over a 135 KB file overflowed the
+; stack (measured SIGSEGV on G in command-loop.chiral).
+
+; The offset after the step. A backslash in a string takes the next byte with
+; it, unless that byte is a newline, which the walk must see to count the line.
+(def cm-step-i (-> Bytes I64 I64 I64 I64)
+  (lam (bs n i st)
+    (case (and (=i st 1) (and (=i (bget bs i) 92) (not (=i (cm-byte bs n (+ i 1)) 10))))
+      (true (min n (+ i 2)))
+      (false (+ i 1)))))
+
+(def cm-step-st (-> I64 I64 I64)
+  (lam (c st)
+    (case (=i st 0)
+      (true (case (=i c 59) (true 2) (false (case (=i c 34) (true 1) (false 0)))))
+      (false
+        (case (=i st 1)
+          (true (case (=i c 34) (true 0) (false 1)))
+          (false (case (=i c 10) (true 0) (false 2))))))))
+
+(def cm-step-depth (-> I64 I64 I64 I64)
+  (lam (c st depth)
+    (case (=i st 0)
+      (true (case (=i c 40) (true (+ depth 1)) (false (case (=i c 41) (true (- depth 1)) (false depth)))))
+      (false depth))))
+
+; Walk bytes [i, end), carrying the lexer state.
+(def cm-walk-to (-> Bytes I64 I64 I64 I64 I64 CmSeek)
+  (lam (bs n i end st depth)
+    (case (<=i end i)
+      (true (cm-seek i st depth))
+      (false
+        (let (c (bget bs i))
+          (cm-walk-to bs n (cm-step-i bs n i st) end (cm-step-st c st) (cm-step-depth c st depth)))))))
+
+; Jump `left` lines from pos with str-find-from, remembering the last line
+; start whose first byte is an open paren. That line opens a top-level form, so
+; the lexer state there is code at depth 0: the convention Emacs names
+; open-paren-in-column-0-is-defun-start. A lexer that started from offset 0
+; instead cost 50 to 100 ms a key at the foot of a 135 KB file (measured).
+(data CmJump () (cm-jump (off I64) (defun I64)))
+
+(def cm-jump-go (-> Str Bytes I64 I64 I64 CmJump)
+  (lam (s bs pos left defun)
+    (let (d2 (case (and (<i pos (str-len s)) (=i (bget bs pos) 40)) (true pos) (false defun)))
+      (case (<=i left 0)
+        (true (cm-jump pos d2))
+        (false
+          (let (nl (str-find-from s "\n" pos))
+            (case (<i nl 0)
+              (true (cm-jump (str-len s) d2))
+              (false (cm-jump-go s bs (+ nl 1) (- left 1) d2)))))))))
+
+; The lexer state at the start of 0-indexed line `line`.
+(def cm-seek-line (-> Str Bytes I64 I64 CmSeek)
+  (lam (s bs n line)
+    (case (cm-jump-go s bs 0 line 0)
+      ((cm-jump off defun) (cm-walk-to bs n defun off 0 0)))))
+
+; Newlines in [pos, end).
+(def cm-count-nl (-> Str I64 I64 I64 I64)
+  (lam (s pos end acc)
+    (let (nl (str-find-from s "\n" pos))
+      (case (or (<i nl 0) (<=i end nl))
+        (true acc)
+        (false (cm-count-nl s (+ nl 1) end (+ acc 1)))))))
+
+; ─── token scanning within one line [i, e) ──────────────────────────────────
+
+(def cm-eol (-> Bytes I64 I64 I64)
+  (lam (bs n i)
+    (case (<i i n)
+      (false n)
+      (true (case (=i (bget bs i) 10) (true i) (false (cm-eol bs n (+ i 1))))))))
+
+(def cm-tok-end (-> Bytes I64 I64 I64)
+  (lam (bs i e)
+    (case (<i i e)
+      (false e)
+      (true (case (cm-delim? (bget bs i)) (true i) (false (cm-tok-end bs (+ i 1) e)))))))
+
+(def cm-space-end (-> Bytes I64 I64 I64)
+  (lam (bs i e)
+    (case (<i i e)
+      (false e)
+      (true (case (cm-space? (bget bs i)) (true (cm-space-end bs (+ i 1) e)) (false i))))))
+
+; From just inside a string, find its end on this line.
+(def cm-str-end (-> Bytes I64 I64 CmStrEnd)
+  (lam (bs i e)
+    (case (<i i e)
+      (false (cm-strend e false))
+      (true
+        (let (c (bget bs i))
+          (case (=i c 34)
+            (true (cm-strend (+ i 1) true))
+            (false
+              (case (=i c 92)
+                (true (cm-str-end bs (min e (+ i 2)) e))
+                (false (cm-str-end bs (+ i 1) e))))))))))
+
+(def cm-all-digits? (-> Bytes I64 I64 Bool)
+  (lam (bs i j)
+    (case (<i i j)
+      (false true)
+      (true (and (cm-digit? (bget bs i)) (cm-all-digits? bs (+ i 1) j))))))
+
+(def cm-number? (-> Bytes I64 I64 Bool)
+  (lam (bs i j)
+    (case (<i i j)
+      (false false)
+      (true
+        (case (=i (bget bs i) 45)
+          (true (and (<i (+ i 1) j) (cm-all-digits? bs (+ i 1) j)))
+          (false (cm-all-digits? bs i j)))))))
+
+(def cm-keywords (List Str)
+  (cons "def" (cons "data" (cons "lam" (cons "case" (cons "let" (cons "import"
+  (cons "extern" (cons "declare" (cons "porttype" (cons "the" (cons "if"
+  (cons "and" (cons "or" (cons "not" nil)))))))))))))))
+
+(def cm-member? (-> Str (List Str) Bool)
+  (lam (t xs)
+    (case xs
+      (nil false)
+      ((cons h r) (case (str-eq t h) (true true) (false (cm-member? t r)))))))
+
+(def cm-keyword? (-> Str Bool)
+  (lam (t) (cm-member? t cm-keywords)))
+
+; A quantity marker is a lone 0 or 1 opening a list, followed by a binder name
+; that is itself followed by a space: (0 x T) and (1 k (=> A B)) qualify, a case
+; arm (0 unit) or (1 "s") does not.
+(def cm-quantity? (-> Bytes I64 I64 I64 I64 Bool)
+  (lam (bs n i j e)
+    (case (and (=i (- j i) 1) (or (=i (bget bs i) 48) (=i (bget bs i) 49)))
+      (false false)
+      (true
+        (case (and (=i (cm-byte bs n (- i 1)) 40)
+                   (and (=i (cm-byte bs n j) 32) (cm-ident-start? (cm-byte bs n (+ j 1)))))
+          (false false)
+          (true (=i (cm-byte bs n (cm-tok-end bs (+ j 1) e)) 32)))))))
+
+(def cm-tok-face (-> Bytes I64 I64 I64 I64 Str)
+  (lam (bs n i j e)
+    (let (t (bytes->str (bslice bs i j)))
+      (case (cm-keyword? t) (true "chiral-keyword")
+        (false (case (or (str-eq t "->") (str-eq t "=>")) (true "arrow")
+          (false (case (cm-quantity? bs n i j e) (true "quantity")
+            (false (case (cm-number? bs i j) (true "number")
+              (false "")))))))))))
+
+(def cm-paren-face (-> I64 Str)
+  (lam (d)
+    (let (k (- d (* 5 (/ d 5))))
+      (case (=i k 0) (true "paren-0")
+        (false (case (=i k 1) (true "paren-1")
+          (false (case (=i k 2) (true "paren-2")
+            (false (case (=i k 3) (true "paren-3") (false "paren-4")))))))))))
+
+; ─── runs ───────────────────────────────────────────────────────────────────
+
+; Push a run, merging it into the previous one when both faces agree and the
+; spans abut.
+(def cm-push (-> Str Str I64 I64 (List CmSeg) (List CmSeg))
+  (lam (f ov lo hi acc)
+    (case (<i lo hi)
+      (false acc)
+      (true
+        (case acc
+          (nil (cons (cm-seg f ov lo hi) nil))
+          ((cons h t)
+            (case h
+              ((cm-seg f0 ov0 lo0 hi0)
+                (case (and (=i hi0 lo) (and (str-eq f0 f) (str-eq ov0 ov)))
+                  (true (cons (cm-seg f ov lo0 hi) t))
+                  (false (cons (cm-seg f ov lo hi) acc)))))))))))
+
+; The overlay face at byte i: the first overlay holding i, else the paren face
+; when i is the paren at point or its match, else none.
+(def cm-ovs-at (-> (List Overlay) I64 Str)
+  (lam (ovs i)
+    (case ovs
+      (nil "")
+      ((cons h t)
+        (case h
+          ((overlay f lo hi)
+            (case (and (<=i lo i) (<i i hi)) (true f) (false (cm-ovs-at t i)))))))))
+
+(def cm-ov-at (-> CmCtx I64 Str)
+  (lam (ctx i)
+    (case ctx
+      ((cm-ctx pa pb pface ovs)
+        (let (o (cm-ovs-at ovs i))
+          (case (str-eq o "")
+            (false o)
+            (true (case (and (<=i 0 i) (or (=i i pa) (=i i pb))) (true pface) (false "")))))))))
+
+(def cm-ov-run (-> CmCtx Str I64 I64 I64)
+  (lam (ctx ov i hi)
+    (case (<i i hi)
+      (false hi)
+      (true (case (str-eq (cm-ov-at ctx i) ov) (true (cm-ov-run ctx ov (+ i 1) hi)) (false i))))))
+
+; Push the span [lo, hi) of syntax face f, cut where the overlay face changes.
+(def cm-put (-> CmCtx Str I64 I64 (List CmSeg) (List CmSeg))
+  (lam (ctx f lo hi acc)
+    (case (<i lo hi)
+      (false acc)
+      (true
+        (let (ov (cm-ov-at ctx lo))
+          (let (j (cm-ov-run ctx ov (+ lo 1) hi))
+            (cm-put ctx f j hi (cm-push f ov lo j acc))))))))
+
+(def cm-rev (-> (List CmSeg) (List CmSeg) (List CmSeg))
+  (lam (xs acc)
+    (case xs
+      (nil acc)
+      ((cons h t) (cm-rev t (cons h acc))))))
+
+; Lex one line from i to its end e, starting in state st at depth `depth`.
+(def cm-lex-line (-> CmCtx Bytes I64 I64 I64 I64 I64 (List CmSeg) CmLine)
+  (lam (ctx bs n i e st depth acc)
+    (case (<i i e)
+      (false
+        ; the newline ends a comment; a string runs on.
+        (cm-line (cm-rev acc nil) (case (=i st 2) (true 0) (false st)) depth (min n (+ e 1))))
+      (true
+        (case (=i st 1)
+          (true
+            (case (cm-str-end bs i e)
+              ((cm-strend j closed)
+                (cm-lex-line ctx bs n j e (case closed (true 0) (false 1)) depth
+                  (cm-put ctx "chiral-string" i j acc)))))
+          (false
+            (case (=i st 2)
+              (true (cm-lex-line ctx bs n e e 2 depth (cm-put ctx "chiral-comment" i e acc)))
+              (false
+                (let (c (bget bs i))
+                  (case (=i c 59)
+                    (true (cm-lex-line ctx bs n e e 2 depth (cm-put ctx "chiral-comment" i e acc)))
+                    (false
+                      (case (=i c 34)
+                        (true
+                          (case (cm-str-end bs (+ i 1) e)
+                            ((cm-strend j closed)
+                              (cm-lex-line ctx bs n j e (case closed (true 0) (false 1)) depth
+                                (cm-put ctx "chiral-string" i j acc)))))
+                        (false
+                          (case (=i c 40)
+                            (true (cm-lex-line ctx bs n (+ i 1) e 0 (+ depth 1)
+                                    (cm-put ctx (cm-paren-face depth) i (+ i 1) acc)))
+                            (false
+                              (case (=i c 41)
+                                (true
+                                  (let (d2 (- depth 1))
+                                    (cm-lex-line ctx bs n (+ i 1) e 0 d2
+                                      (cm-put ctx (case (<i d2 0) (true "chiral-error") (false (cm-paren-face d2)))
+                                               i (+ i 1) acc))))
+                                (false
+                                  (case (cm-space? c)
+                                    (true
+                                      (let (j (cm-space-end bs i e))
+                                        (cm-lex-line ctx bs n j e 0 depth (cm-put ctx "" i j acc))))
+                                    (false
+                                      (let (j (cm-tok-end bs i e))
+                                        (cm-lex-line ctx bs n j e 0 depth
+                                          (cm-put ctx (cm-tok-face bs n i j e) i j acc))))))))))))))))))))))
+
+; ─── Rendering ──────────────────────────────────────────────────────────────
+
+; A tab draws as one space: the cursor geometry counts a tab as one column, and
+; a terminal tab stop would put every later run of the line out of step with it.
+(def cm-detab (-> Str Str)
+  (lam (s)
+    (let (k (str-find s "\t"))
+      (case (<i k 0)
+        (true s)
+        (false (str-cat (str-sub s 0 k)
+                 (str-cat " " (cm-detab (str-sub s (+ k 1) (str-len s))))))))))
+
+(def cm-seg-render (-> Bytes CmSeg Rendering)
+  (lam (bs sg)
+    (case sg
+      ((cm-seg f ov lo hi)
+        (let (t (r-text (cm-detab (bytes->str (bslice bs lo hi))) false))
+          (let (syn (case (str-eq f "") (true t) (false (r-face f t))))
+            (case (str-eq ov "") (true syn) (false (r-face ov syn)))))))))
+
+(def cm-segs-render (-> Bytes (List CmSeg) (List Rendering))
+  (lam (bs segs)
+    (case segs
+      (nil nil)
+      ((cons h t) (cons (cm-seg-render bs h) (cm-segs-render bs t))))))
+
+; ─── the point: the paren under it and its match ───────────────────────────
+
+; Walk [0, p) and return the lexer state at p with the offsets of the parens
+; open there, innermost first.
+(def cm-stack-go (-> Bytes I64 I64 I64 I64 (List I64) CmStack)
+  (lam (bs n i p st opens)
+    (case (<i i p)
+      (false (cm-stack st opens))
+      (true
+        (let (c (bget bs i))
+          (cm-stack-go bs n (cm-step-i bs n i st) p (cm-step-st c st)
+                (case (=i st 0)
+                  (false opens)
+                  (true
+                    (case (=i c 40)
+                      (true (cons i opens))
+                      (false
+                        (case (=i c 41)
+                          (true (case opens (nil nil) ((cons h t) t)))
+                          (false opens))))))))))))
+
+; From just after an open paren, the offset of the paren that closes it, or -1.
+(def cm-fwd (-> Bytes I64 I64 I64 I64 I64)
+  (lam (bs n i st depth)
+    (case (<i i n)
+      (false -1)
+      (true
+        (case (and (=i st 0) (=i (bget bs i) 41))
+          (true (case (=i depth 1) (true i) (false (cm-fwd bs n (+ i 1) 0 (- depth 1)))))
+          (false
+            (let (c (bget bs i))
+              (cm-fwd bs n (cm-step-i bs n i st) (cm-step-st c st) (cm-step-depth c st depth)))))))))
+
+; The frame context for point p: when p sits on a paren in code, that paren and
+; its match draw in paren-match, or the paren alone in error when it has none.
+; `from` is the start of the top-level form holding p, where the lexer is at
+; code and depth 0.
+(def cm-ctx-of (-> Bytes I64 I64 I64 (List Overlay) CmCtx)
+  (lam (bs n from p ovs)
+    (case (and (<=i 0 p) (<i p n))
+      (false (cm-ctx -1 -1 "" ovs))
+      (true
+        (let (c (bget bs p))
+          (case (or (=i c 40) (=i c 41))
+            (false (cm-ctx -1 -1 "" ovs))
+            (true
+              (case (cm-stack-go bs n from p 0 nil)
+                ((cm-stack st opens)
+                  (case (=i st 0)
+                    (false (cm-ctx -1 -1 "" ovs))
+                    (true
+                      (let (m (case (=i c 40)
+                                (true (cm-fwd bs n (+ p 1) 0 1))
+                                (false (case opens (nil -1) ((cons h t) h)))))
+                        (case (<i m 0)
+                          (true (cm-ctx p -1 "chiral-error" ovs))
+                          (false (cm-ctx p m "paren-match" ovs)))))))))))))))
+
+; ─── lines, the gutter, the current line ───────────────────────────────────
+
+(def cm-digits (-> I64 I64)
+  (lam (k) (case (<i k 10) (true 1) (false (+ 1 (cm-digits (/ k 10)))))))
+
+(def cm-spaces (-> I64 Str)
+  (lam (k)
+    (case (<=i k 0)
+      (true "")
+      (false (bytes->str (brepeat (bslice (pack-u32 32) 0 1) k))))))
+
+; The gutter's number width for a buffer of `lines` lines: at least three
+; digits, so it holds still while a short file grows.
+(def cm-gutter-digits (-> I64 I64)
+  (lam (lines) (max 3 (cm-digits lines))))
+
+; chiral-gutter-cols: the columns the gutter takes ahead of the text, the
+; number and one space. A caller placing the terminal cursor adds this to the
+; text column.
+(def chiral-gutter-cols (-> Str I64)
+  (lam (text)
+    (+ 1 (cm-gutter-digits (+ 1 (cm-count-nl text 0 (str-len text) 0))))))
+
+(def cm-gutter (-> I64 I64 Bool Rendering)
+  (lam (ln digits cur)
+    (let (num (i64->str ln))
+      (r-face (case cur (true "line-nr-cur") (false "line-nr"))
+        (r-text (str-cat (cm-spaces (- digits (str-len num))) (str-cat num " ")) false)))))
+
+(def cm-append (-> (List Rendering) (List Rendering) (List Rendering))
+  (lam (xs ys)
+    (case xs
+      (nil ys)
+      ((cons h t) (cons h (cm-append t ys))))))
+
+; One screen row: the gutter, then the line's runs. The current line is laid
+; over the cur-line face and padded to the right edge so its background spans
+; the row.
+(def cm-row (-> Bytes I64 I64 Bool I64 (List CmSeg) Rendering)
+  (lam (bs ln digits cur cols segs)
+    (let (body (cm-segs-render bs segs))
+      (case cur
+        (false (r-row (cons (cm-gutter ln digits false) body)))
+        (true
+          (let (used (+ (+ digits 1) (rnd-cols (r-row body))))
+            (r-row (cons (cm-gutter ln digits true)
+                     (cons (r-face "cur-line"
+                             (r-row (cm-append body (cons (r-text (cm-spaces (- cols used)) false) nil))))
+                           nil)))))))))
+
+; Lex and render `left` lines from offset i, line `ln` (1-indexed) first.
+; `curln` is the point's line, 0 for none.
+(def cm-lines (-> CmCtx Bytes I64 I64 I64 I64 I64 I64 I64 I64 I64 (List Rendering))
+  (lam (ctx bs n i st depth left ln digits curln cols)
+    (case (or (<=i left 0) (<i n i))
+      (true nil)
+      (false
+        (case (cm-lex-line ctx bs n i (cm-eol bs n i) st depth nil)
+          ((cm-line segs st2 d2 next)
+            (cons (cm-row bs ln digits (=i ln curln) cols segs)
+                  (case (<=i n (cm-eol bs n i))
+                    (true nil)
+                    (false (cm-lines ctx bs n next st2 d2 (- left 1) (+ ln 1) digits curln cols))))))))))
+
+; ─── entry points ───────────────────────────────────────────────────────────
+
+; chiral-render-view: the full renderer, given what the editor knows.
+(def chiral-render-view (-> Str (Pair I64 I64) View Rendering)
+  (lam (text dims v)
+    (case dims
+      ((pair rows cols)
+        (case v
+          ((view scroll point ovs)
+            (let (bs (str->bytes text))
+              (let (n (str-len text))
+                (let (digits (cm-gutter-digits (+ 1 (cm-count-nl text 0 n 0))))
+                  (let (pline (case (and (<=i 0 point) (<=i point n))
+                                (true (cm-count-nl text 0 point 0))
+                                (false -1)))
+                    (let (from (case (<i pline 0)
+                                 (true 0)
+                                 (false (case (cm-jump-go text bs 0 pline 0) ((cm-jump off defun) defun)))))
+                      (case (cm-seek-line text bs n scroll)
+                        ((cm-seek off st depth)
+                          (r-lines (cm-lines (cm-ctx-of bs n from point ovs) bs n off st depth (- rows 1)
+                                             (+ scroll 1) digits (+ pline 1) cols)))))))))))))))
+
+; chiral-renderer: the RendererFn for "chirality" puffers. A RendererFn carries
+; no point, so it draws no paren match and no current line.
+(def chiral-renderer (-> Str (Pair I64 I64) I64 Rendering)
+  (lam (text dims scroll)
+    (chiral-render-view text dims (view scroll -1 nil))))
+
+; mode-text-col: the columns a mode's renderer draws ahead of the buffer text,
+; for the caller placing the terminal cursor.
+(def mode-text-col (-> Str Str I64)
+  (lam (type-name text)
+    (case (str-eq type-name "chirality")
+      (true (chiral-gutter-cols text))
+      (false 0))))
+
+; render-with-view: the seam a caller holding a View renders through. A
+; "chirality" puffer gets the point-aware renderer; any other mode gets its own
+; RendererFn with the View's scroll.
+(def render-with-view (-> Str Mode Str (Pair I64 I64) View Rendering)
+  (lam (type-name m text dims v)
+    (case (str-eq type-name "chirality")
+      (true (chiral-render-view text dims v))
+      (false
+        (case m
+          ((mode r faces)
+            (case r
+              ((rf f)
+                (case v
+                  ((view scroll point ovs) (f text dims scroll)))))))))))
+
+; puffer-view: the View for a text puffer. Point is the zipper's offset. With
+; `region` true and a mark set, the region from mark to point is an overlay;
+; `inclusive` extends it over the byte under the later end (vim visual).
+; `extra` overlays (an isearch match) are consulted first.
+(def cm-path-off (-> (List I64) I64)
+  (lam (path) (case path (nil 0) ((cons off rest) off))))
+
+(def cm-ovs-append (-> (List Overlay) (List Overlay) (List Overlay))
+  (lam (xs ys)
+    (case xs
+      (nil ys)
+      ((cons h t) (cons h (cm-ovs-append t ys))))))
+
+(def puffer-view (-> (Puffer Str) I64 Bool Bool (List Overlay) View)
+  (lam (puf scroll region inclusive extra)
+    (case puf
+      ((puffer id name type-name handle z dirty u mark kr)
+        (case z
+          ((zipper focus path)
+            (let (p (cm-path-off path))
+              (case (and region (case mark (none false) ((some mz) true)))
+                (false (view scroll p extra))
+                (true
+                  (case mark
+                    (none (view scroll p extra))
+                    ((some mz)
+                      (case mz
+                        ((zipper mf mpath)
+                          (let (m (cm-path-off mpath))
+                            (let (lo (min m p))
+                              (let (hi (+ (max m p) (case inclusive (true 1) (false 0))))
+                                (view scroll p
+                                  (cm-ovs-append extra (cons (overlay "region" lo hi) nil)))))))))))))))))))
+
+; The face set the renderer emits.
+(def chiral-mode-face-names (List Str)
+  (cons "chiral-comment" (cons "chiral-keyword" (cons "chiral-string" (cons "chiral-error" (cons "number"
+  (cons "arrow" (cons "quantity" (cons "paren-0" (cons "paren-1" (cons "paren-2"
+  (cons "paren-3" (cons "paren-4" (cons "paren-match" (cons "region"
+  (cons "isearch" (cons "line-nr" (cons "line-nr-cur" (cons "cur-line"
+  nil)))))))))))))))))))
+
+(def cm-faces-of (-> (List Str) (List (Pair Str Face)))
+  (lam (ns)
+    (case ns
+      (nil nil)
+      ((cons h t) (cons (pair h (lookup-face default-faces h)) (cm-faces-of t))))))
+
+(def chiral-mode-faces (List (Pair Str Face))
+  (cm-faces-of chiral-mode-face-names))

@@ -74,15 +74,23 @@ states.
 | `scriba/S4` | split the orchestrator into its own node, so the editor stops holding network authority. not started. The checklist measures 87 network references in the editor's blob | authority | primitive | new | 1 | open | `S20b` |
 | `scriba/S5` | the `:` command registry as data. not started. Gated on `S19` | commands | primitive | new | 2 | open | `S21` |
 | `scriba/S6` | init-file load. blocked. `init-loader.chiral` returns a default stub, and the row is gated on E132, runtime dynamic loading, which is unbuilt | config | law | new | 3 | open | `S11` |
+| `scriba/S7` | the puffer ring: open, list and switch puffers, the `pufs` field as `Scriba`'s twelfth. built 2026-11-07 ahead of design, under S2's scope; the `chat` slot has not retired into it, so S2 stays open | buffers | primitive | new | 2 | built, undesigned | none |
+| `scriba/S8` | s-expression editing in `sexp.chiral`: form motions, enclosing-form selection, newline indent, electric close, reindent. built 2026-11-07 ahead of design; `va(`, `vi(` and the other Visual text objects added 2026-11-08 through `pending-textobj` | editing | primitive | new | 2 | built, undesigned | none |
+| `scriba/S9` | the chirality mode's renderer and 256-colour faces in `chiral-mode.chiral` and `render.chiral`. built 2026-11-07 ahead of design. Owed: PRB-157, the renderer reads only `default-faces`. The dead demo renderer in `init-loader.chiral` was removed 2026-11-08 | rendering | primitive | new | 2 | built, undesigned | none |
+| `scriba/S10` | the keybind sheet in `help.chiral`, and `:e`, `:saveas` with errno messages in `file-io.chiral`. built 2026-11-07 ahead of design | commands | primitive | new | 2 | built, undesigned | none |
+| `scriba/S12` | vim motions filled in 2026-11-08: `{` `}` `D` `X` in Normal, `x` `%` `G` `{` `}` `o` in Visual, and charwise Visual's `y` `d` `x` `c` made inclusive as the region is drawn, which they were not. Gate: `tools/scriba-edit-smoke/scriba-motion-smoke.py`, 21 checks | editing | primitive | new | 2 | built, undesigned | none |
+| `scriba/S11` | window splits. not started. Needs a window tree in `Scriba`, one field | buffers | primitive | new | 2 | open | none |
 
 The local id and the `S#` stay paired for the life of the row, which is the
 invariant `docs/decisions/decision-work-ids.md` carries.
 
 ### Coverage
 
-Every requirement is served: 1 by S4, 2 by S2, S3 and S5, 3 by S6, 4 by S1.
-Every row serves one, and every `origin` is `new`. `S6` is blocked on E132,
-which its own cell records.
+Every requirement is served: 1 by S4, 2 by S2, S3, S5, S7 to S12, 3 by S6, 4
+by S1. Every row serves one, and every `origin` is `new`. `S6` is blocked on
+E132, which its own cell records. S7 to S10 and S12 were built before any design, so
+they hold no `S#` until a design run takes each one up. Their gates are the pty
+smokes in `tools/scriba-edit-smoke/` and `prog/scriba/samples/sexp_test.prog`.
 
 ## Resume state
 

@@ -42,6 +42,18 @@
 (data Mode ()
   (mode (renderer RendererFn) (faces (List (Pair Str Face)))))
 
+; A span [lo, hi) of buffer bytes drawn in `face` over the syntax faces: the
+; visual region, an isearch match.
+(data Overlay ()
+  (overlay (face Str) (lo I64) (hi I64)))
+
+; What a renderer may know of the editor beyond the text: the first visible line
+; (0-indexed scroll), the point as a byte offset (-1 when the caller has none),
+; and the overlays. RendererFn carries only the scroll; a renderer that takes a
+; View is reached through prog/scriba/chiral-mode.chiral's render-with-view.
+(data View ()
+  (view (scroll I64) (point I64) (overlays (List Overlay))))
+
 (data Diff ()
   (diff-same)
   (diff-changed (node Rendering)))
@@ -143,9 +155,9 @@
 
 ; ─── Face registry (pure) ─────────────────────────────────────────────────
 
-; The default face table. fg/bg are SGR color indices 0-7, -1 = default.
-; attrs is a bitmask: 1 = bold, 2 = underline, 4 = italic.
-(def default-faces (List (Pair Str Face))
+; The 8-colour face table. fg/bg are SGR color indices 0-7, -1 = default.
+; attrs is a bitmask: 1 = bold, 2 = underline, 4 = italic, 8 = reverse.
+(def faces-8 (List (Pair Str Face))
   (cons (pair "default" (face "default" -1 -1 0))
   (cons (pair "comment" (face "comment" 2 -1 0))
   (cons (pair "keyword" (face "keyword" 1 -1 1))
@@ -159,7 +171,61 @@
   (cons (pair "manas-bad"  (face "manas-bad"  1 -1 2))
   ; N1 outline: the navigable cursor row — reverse video (attr bit 8 = SGR 7).
   (cons (pair "manas-cursor" (face "manas-cursor" -1 -1 8))
-  nil))))))))))))
+  ; chiral mode (prog/scriba/chiral-mode.chiral): the token classes beyond
+  ; comment/keyword/string/error, and five paren depths.
+  (cons (pair "number"   (face "number"   3 -1 0))
+  (cons (pair "arrow"    (face "arrow"    6 -1 1))
+  (cons (pair "quantity" (face "quantity" 5 -1 1))
+  (cons (pair "paren-0"  (face "paren-0"  4 -1 0))
+  (cons (pair "paren-1"  (face "paren-1"  5 -1 0))
+  (cons (pair "paren-2"  (face "paren-2"  2 -1 0))
+  (cons (pair "paren-3"  (face "paren-3"  3 -1 0))
+  (cons (pair "paren-4"  (face "paren-4"  6 -1 0))
+  ; the paren at point and its match; the region; an isearch match.
+  (cons (pair "paren-match" (face "paren-match" -1 -1 9))
+  (cons (pair "region"      (face "region"      -1 -1 8))
+  (cons (pair "isearch"     (face "isearch"      0  3 0))
+  ; the line-number gutter, its current-line number, the current line.
+  (cons (pair "line-nr"     (face "line-nr"      4 -1 0))
+  (cons (pair "line-nr-cur" (face "line-nr-cur"  3 -1 1))
+  (cons (pair "cur-line"    (face "cur-line"    -1 -1 0))
+  nil))))))))))))))))))))))))))
+
+; The 256-colour table: an fg or bg of 8 or more is an xterm-256 index, emitted
+; as 38;5;n / 48;5;n. env-open does not lower, so TERM cannot be read and the
+; renderer assumes a 256-colour terminal; faces-8 is the table to fall back to.
+; A face named here shadows its faces-8 entry in default-faces. The chirality
+; mode's four token classes are named chiral-* so that comment, keyword, string
+; and error keep their faces-8 values for every other caller: Phases 16 and 17
+; pin those bytes, and the manas and Str modes draw with them.
+(def faces-256 (List (Pair Str Face))
+  (cons (pair "chiral-comment" (face "chiral-comment" 245 -1 4))
+  (cons (pair "chiral-keyword" (face "chiral-keyword" 170 -1 1))
+  (cons (pair "chiral-string"  (face "chiral-string"  114 -1 0))
+  (cons (pair "chiral-error"   (face "chiral-error"   203 -1 2))
+  (cons (pair "number"      (face "number"      179 -1 0))
+  (cons (pair "arrow"       (face "arrow"        81 -1 1))
+  (cons (pair "quantity"    (face "quantity"    209 -1 1))
+  (cons (pair "paren-0"     (face "paren-0"      75 -1 0))
+  (cons (pair "paren-1"     (face "paren-1"     213 -1 0))
+  (cons (pair "paren-2"     (face "paren-2"     228 -1 0))
+  (cons (pair "paren-3"     (face "paren-3"     117 -1 0))
+  (cons (pair "paren-4"     (face "paren-4"     216 -1 0))
+  (cons (pair "region"      (face "region"       -1 24 0))
+  (cons (pair "isearch"     (face "isearch"      16 214 0))
+  (cons (pair "line-nr"     (face "line-nr"     241 -1 0))
+  (cons (pair "line-nr-cur" (face "line-nr-cur" 250 -1 1))
+  (cons (pair "cur-line"    (face "cur-line"     -1 235 0))
+  nil))))))))))))))))))
+
+(def face-table-append (-> (List (Pair Str Face)) (List (Pair Str Face)) (List (Pair Str Face)))
+  (lam (xs ys)
+    (case xs
+      (nil ys)
+      ((cons h t) (cons h (face-table-append t ys))))))
+
+(def default-faces (List (Pair Str Face))
+  (face-table-append faces-256 faces-8))
 
 (def lookup-face
   (lam (reg name)
@@ -181,6 +247,21 @@
   (lam (n)
     (str-cat (str-cat (str-cat ansi-esc "[") (i64->str n)) "m")))
 
+; One SGR sequence with a parameter string: ESC[<p>m.
+(def sgr-params (-> Str Str)
+  (lam (p) (str-cat (str-cat (str-cat ansi-esc "[") p) "m")))
+
+; A colour's SGR: none for -1, the plain 30+n / 40+n for 0-7, and the xterm-256
+; form 38;5;n / 48;5;n from 8 up. `base` is 30 for fg and 40 for bg.
+(def color-sgr (-> I64 I64 Str)
+  (lam (base c)
+    (case (<i c 0)
+      (true "")
+      (false
+        (case (<i c 8)
+          (true (sgr-code (+ base c)))
+          (false (sgr-params (str-cat (i64->str (+ base 8)) (str-cat ";5;" (i64->str c))))))))))
+
 ; Build the full SGR prefix for a face (attr codes, then fg, then bg).
 ; attrs bitmask: 1 = bold, 2 = underline, 4 = italic, 8 = reverse video (SGR 7 —
 ; the cursor/selection highlight; reverse renders on any terminal and is visible
@@ -193,8 +274,8 @@
           (let ((u (case (=i (band attrs 2) 2) (true (sgr-code 4)) (false ""))))
             (let ((i (case (=i (band attrs 4) 4) (true (sgr-code 3)) (false ""))))
               (let ((rv (case (=i (band attrs 8) 8) (true (sgr-code 7)) (false ""))))
-                (let ((fc (case (<i fg 0) (true "") (false (sgr-code (+ 30 fg))))))
-                  (let ((bc (case (<i bg 0) (true "") (false (sgr-code (+ 40 bg))))))
+                (let ((fc (color-sgr 30 fg)))
+                  (let ((bc (color-sgr 40 bg)))
                     (str-cat b (str-cat u (str-cat i (str-cat rv (str-cat fc bc)))))))))))))))
 
 ; ─── Pure helpers ───
