@@ -5,7 +5,7 @@ title: `Hbuf`'s 16-bit writes and fills proven in range
 kind: law
 origin: connect
 req: 5
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -84,7 +84,7 @@ compiler (`lower.chiral:238`, `:252`; `lib/lowering/tal/erase.chiral:150-151`;
 `hbuf-put` calls, 9 `hbuf-new`, 1 `hbuf-grow`; one needs a mask, none needs a guard, and
 every fill is the literal 0. The reads, for the read narrowing of §4: `hbuf-get` at
 `b2:7`, `w3:17`, `l10:13`; `harr-get` three times at `r_harr.prog:11`, each passed to an
-`I64` parameter.
+`I64` parameter, and `b2:7`'s returned at its def's `I64` result.
 
 **Probes** (sources in the scratch directory named above, `p/`):
 
@@ -201,18 +201,18 @@ Signedness, the width carrier, the index bound and the handle's life are held al
   `M8` settled that signedness adds no carrier (`M8.md:456`). The census needs one mask
   and no guard. The reads narrow because the load already guarantees the range and a copy
   or a decay between slots needs it (s7, s7i, s8); no caller's verdict moves, since every
-  read reaches an `I64` parameter.
+  read reaches an `I64` parameter or result (probe s14).
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Unsigned 0 to 65535 or signed | RESOLVED: unsigned | the load at `mach.chiral:729`; `E84` SPEC `:285-296` for bytes; `M8.md:456`; R-harr pins 40000 and 65535 read back unsigned and `-1` through `sx16` (`gate-region-buffer.chiral:292`) |
-| 2 | One element with `E84` or its own | RESOLVED: its own | the two touch different carriers and loader rows, and `lxb-hb-*` beside `lxb-nb-*` leaves `E84`'s re-taken lines (`E84` SPEC `:238-239`) unmatched by this change, so the two land in either order. Whichever lands second removes `lxb-nb-*`, then unused. Folding would reopen an audited SPEC that states the opposite (`:296`) |
+| 2 | One element with `E84` or its own | RESOLVED: its own | the two touch different carriers and loader rows, and `lxb-hb-*` beside `lxb-nb-*` leaves `E84`'s re-taken lines (`E84` SPEC `:238-239`) unmatched by this change, so the two land in either order. Neither removes `lxb-nb-*`: `lxb-nb-get` stays live for `bbuf-get` (`loader.chiral:590`), which `E84` leaves, and `lxb-nb-new`, `-put` and `-grow` are the restore text of `E84`'s mutants MB and MB2 (`E84` SPEC `:843-844`) and of this row's. Folding would reopen an audited SPEC that states the opposite (`:296`) |
 | 3 | Wait on `Bits 16` (`E245`) | RESOLVED: no | no element admits width 16 (`E245` SPEC `:155`; `catalog.md:678`); the refinement proves the range on every route by itself, the way `E84` proceeds before `K66` (`docs/banks/attack-position.md:73`). Moving the slot to `Bits 16` is a change of value type with no row; reported as a hole |
-| 4 | Narrow `hbuf-get` and `harr-get` | RESOLVED: yes | the load's range (`mach.chiral:729`); s7, s7i, s8; census reads all reach `I64` parameters |
+| 4 | Narrow `hbuf-get` and `harr-get` | RESOLVED: yes | the load's range (`mach.chiral:729`); s7, s7i, s8; census reads all reach an `I64` parameter or result (s14) |
 | 5 | W3H's rewrite: mask or guard | RESOLVED: `(band x 65535)` | `E84`'s W3 (`E84` SPEC `:300`); a mask adds no branch to the loop rows A2 and W3H measure (`gate-region-buffer.chiral:307`, `:314`). The guard form checks at `HEAD` (s6) |
 | 6 | W3H needs `E275` | DEFERRED(`E275`) | s5: `band`'s range is `E275`'s rule, `design` with SPEC audited (`ledger.md:528`). The build's step 0 stops if `E275` is unbuilt |
-| 7 | A proven signed put, a library def taking `(refine I64 (>= -32768) (< 32768))` | RESOLVED: not built | no census site writes a signed value; a signed writer masks under `E275`, and a guard proves the signed range where a caller wants it |
-| 8 | Where the gate lives | DEFERRED(`E259`'s Phase 61) | the rows are on `Hbuf`, beside B2, L8 to L14, R-harr and W3H (`gate-region-buffer.chiral:257`, `:283-284`, `:292`, `:307`); the SPEC settles it |
+| 7 | A proven signed put, a library def taking `(refine I64 (>= -32768) (< 32768))` | RESOLVED: not built | no census site writes a signed value; a signed writer masks under `E275`, and a guard proves the signed range where a caller wants it. `E84` builds no signed byte put either, reading through `sx8` (`E84` SPEC `:287-296`); signedness adds no carrier (`M8.md:456`) |
+| 8 | Where the gate lives | DEFERRED(`E259`'s Phase 61) | the rows are on `Hbuf`, beside B2, L8 to L14, R-harr and W3H (`gate-region-buffer.chiral:257`, `:283-284`, `:292`, `:307`); the SPEC settles it. Phase 61 resolves its roots once because no mutant edits `memory/buf` (`tools/test/region-buffer.sh:14-15`); this row's mutants edit `buf.chiral` and `loader.chiral` together, so its roots resolve per mutant over the scratch `lib/`, or the gate takes its own phase as `E84`'s Phase 80 does (`E84` SPEC `:301-307`). Its mutant labels avoid Phase 61's MB1 to MB14 |
 | 9 | `hbuf-new` and `hbuf-grow` accept an effectful length (class 20 below) | DEFERRED(`E277`) | PRB-147's owner is `checker-core/CK41` (`records/lenses/problems.md:2064`), minted `E277` |
 
 ### The position sweep: Shard 1 at a 16-bit slot
@@ -253,16 +253,109 @@ No class here is missing from [[bug-classes]]: class 5 is its out-of-range row
 - **Band:** `UNASSIGNED`. The arc's block `E81-E85` is minted
   (`docs/arcs/memory-discipline-arc.md:18`).
 - **Catalog row:**
-  `| E<NN> | **Hbuf's 16-bit stores proven in range**: hbuf-put's value and the hbuf-new and hbuf-grow fills typed (refine I64 (>= 0) (< 65536)), and hbuf-get and harr-get returning it off the zero-extending load, pinned by the loader as closed terms beside E84's lxb-byte; a signed value is masked by the caller under E275 and read through sx16 | law | CWE-197, CVCWECSV:172, FD-159 §5; E84's byte form | internal | the 16-bit store kept the low bits of any I64 with no refusal (PRB-142), the form E84 closes for bytes and leaves on Hbuf | SH |`
+  `| E<NN> | **Hbuf's 16-bit stores proven in range**: hbuf-put's value and the hbuf-new and hbuf-grow fills typed (refine I64 (>= 0) (< 65536)), and hbuf-get and harr-get returning it off the zero-extending load, pinned by the loader as closed terms in the form of E84's lxb-byte; a signed value is masked by the caller under E275 and read through sx16 | law | CWE-197, CVCWECSV:172, FD-159 §5; E84's byte form | internal | the 16-bit store kept the low bits of any I64 with no refusal (PRB-142), the form E84 closes for bytes and leaves on Hbuf | SH |`
 - **Ledger row:**
-  `| E<NN> | region-buffer | design | Hbuf's 16-bit stores proven in range: lxb-half and lxb-hb-new, -put, -get, -grow in the loader; buf.chiral's hbuf-new, hbuf-put, hbuf-get, hbuf-grow, harr-get at (refine I64 (>= 0) (< 65536)); W3H writes (band x 65535). Check: Phase 61 rows, each refused cannot prove refinement: put 65536, put -1, hbuf-new fill 70000, hbuf-grow fill -5; a lie at today's unrefined value seat refused jg-buf-type; admitted and run: a slot copied to a slot, hbuf-grow 2 to 4 reading the fill at slots 2 and 3, R-harr unchanged, W3H 0 B; mutants, each red: the put seat at I64, each fill at I64, the get result at I64; BUILD RULE C1 == C2; waits on E275 | SH |`
+  `| E<NN> | region-buffer | design | Hbuf's 16-bit stores proven in range: lxb-half and lxb-hb-new, -put, -get, -grow in the loader; buf.chiral's hbuf-new, hbuf-put, hbuf-get, hbuf-grow, harr-get at (refine I64 (>= 0) (< 65536)); W3H writes (band x 65535). Check: Phase 61 rows, each refused cannot prove refinement: put 65536, put -1, hbuf-new fill 70000, hbuf-grow fill -5; a lie at today's unrefined value seat refused jg-buf-type; admitted and run: a slot copied to a slot, a frozen slot written back (hbuf-put of harr-get), hbuf-grow 2 to 4 reading the fill at slots 2 and 3, R-harr unchanged, W3H 0 B; mutants, each red, each editing buf.chiral and loader.chiral together: the put seat at I64, each fill at I64, the hbuf-get result at I64, the harr-get result at I64; BUILD RULE C1 == C2; waits on E275 | memory-discipline/M14, E259, E275 | SH |`
 - **Size:** S. Compiler source about 20 lines over 2 files: `buf.chiral` five seats and
   the header's `:6` (6 lines); `loader.chiral` `lxb-half` and four `lxb-hb-*` rows (about 9
   lines) and five `cond` rows (`:578-581`, `:587`). One fixture line (`w3_hbuf_rmw.prog:18`).
-  The gate about 12 judge rows and 3 mutants in `tools/test/region-buffer.sh`, with about 7
+  The gate about 12 judge rows in `prog/gate-region-buffer.chiral` and 5 mutants in `tools/test/region-buffer.sh`, with about 7
   sources of 8 lines each. Basis: `E84`'s step 1 at `E84` SPEC `:285-323`, which makes the
   same change on one carrier and sizes it at about 20 lines over 3 files.
 - **Related:** [[arcs/memory-discipline-arc]], `E84`, `E259`, `E275`, `E277`,
   [[banks/attack-position]], PRB-142, PRB-147.
 
 Every `E#` named here is already minted.
+
+## 7. Design audit, 2026-11-08
+
+`pipeline-audit` at DESIGN level, at `HEAD` `dfe84d03`. `HEAD`'s binary changed at `13238271`
+(`E257` step 2 promoted): `bin/chirality-bin` from `git show HEAD:` is sha256 `2de4de90…`.
+Between `f441d35c`, the commit §2 read, and `HEAD`, no file this design cites under `lib/`,
+`prog/` or `tools/test/` changed; `attack-position.md` and `problems.md` changed, and every
+line cited from them was re-read at `HEAD`. Every probe is one `bin/chirality check` over a
+`git archive` of `bin`, `lib`, `prog` and `tools/test/samples/e259` in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/m14a/`
+(sources in its `p/`). Nothing was compiled to run.
+
+**Verdict: PASS**, with the FIXes below and no blocking FLAG. The flip is not run here: this
+pass writes the design alone, and `--mint` writes the catalog, the ledger and the arc.
+
+**§2's probes, re-run on `2de4de90`.** t1 to t5, s1, s6, s7, s9b, s10, s10b and s12 `OK`; s2,
+s3, s4, s5, s7i, s8, s9a, s10c, s10d and s13 `cannot prove refinement`. Each verdict is the one
+§2 records.
+
+**Unsigned, against the machine, the evaluator and `sx16`.** The store is
+`mov [rax+rcx*2+8], dx` (`mach.chiral:731`), the load `movzx rax, word [rax+rcx*2+8]`
+(`:729`), each picked by `sw16` (`:735`, `:741`). The evaluator agrees: `le-write` stores
+`(band v 255)` then `(shr v 8)` for 2 bytes (`eval.chiral:116-119`, called at `:223`), so any
+`I64` keeps its low 16 bits, and `le-read` assembles them with `bor` and `shl` and no sign
+step (`:111-114`, called at `:212`), so a read is 0 to 65535. `sx16`, `(- (bxor x 32768)
+32768)` (`buf.chiral:74`), maps that range onto -32768 to 32767, and over a value
+`(band v 65535)` wrote it returns `v` for every `v` in the signed range. A write proven in
+`[0, 65536)` round-trips on both cores.
+
+**The narrowing, against the census.** The census was re-taken by `git grep` over `lib/`,
+`prog/` and `tools/test/` and matches §2 call for call. Stand-in probes over §4's types, each
+`OK`: s14, `harr-get`'s narrowed result passed to an `I64` parameter and to `sx16` (R-harr's
+shape), `hbuf-get`'s returned at a def's `I64` result (B2's) and added to a literal; s18, a
+frozen slot written back, `(hs-put … (hr-get …))`. Each truncation probe is refused
+`cannot prove refinement`: s2 (65536), s3 (-1), s10c (grow fill -5), s10d (new fill 70000),
+s15 (`(+ (hs-get …) 1)`), s16 (`(sx16 (hs-get …))`), s17 (2^63 - 1), and s18i (the write-back
+with `harr-get` at `I64`). The load-refusal fixtures L8 to L14 and L23 declare `hbuf-new` at
+today's type beside their subject; once the loader's literal narrows that line is a second lie.
+The loader refuses in declaration order (probe o3: the narrowed `hbuf-new` first reports
+`hbuf-new`; o1: second, it reports `hbuf-snapshot`), and every one of the eight declares its
+subject first, so each row keeps its pinned name.
+
+**Either order, against `E84`'s audited SPEC.** `E84` step 1 re-takes `buf.chiral`'s
+`bbuf-put` line and the loader's `bbuf-put` row by text (`E84` SPEC `:237-240`), inserts
+`lxb-byte` and `lxb-bb-*` after `lxb-nb-grow` (`:290-296`), and changes no `Hbuf` line (`:296`). This
+row changes the four `hbuf` rows and `harr-get` (`loader.chiral:578-581`, `:587`) and inserts
+beside the same anchor; neither change matches the other's re-taken text, so the claim holds.
+The design's second sentence did not: `E84` deletes no `lxb-nb-*`, `bbuf-get` keeps
+`(lxb-nb-get "Bbuf")` (`:590`), and `E84`'s mutants MB and MB2 restore
+`(lxb-nb-put "Bbuf")` and `(lxb-nb-new "Bbuf")` (`E84` SPEC `:843-844`), so a removal would
+leave those mutants failing to build, red for the wrong reason (FIX, question 2). The catalog
+row said "beside E84's lxb-byte", which does not exist if this row lands first (FIX).
+
+**The class table, probed where a verdict shows it.** Class 1: `hbuf-new` at length 2^59
+refused (c1). Class 2: `hbuf-put` at index 4 of 4 refused (c2), index 3 `OK` (c2ok). Class 5:
+the probes above. Class 6: `hbuf-put` from a `->` def, with no `(st s)` row, refused
+`effectful application at a pure seat` (c6). Class 20: the length read twice through an
+effectful term checks on `Hbuf` today (c20b: `hbuf-new s (k s unit) 0` handed to a def whose
+`w n` seat takes `(k s unit)` again, `OK`), so PRB-147 is live on this carrier as the table
+says. Every other answer is a construction, a limit or "does not apply", and each was read at
+its cited line. No class answer is broken.
+
+**Phase 61, against `E259`'s gate.** The rows belong beside B2, L8 to L14, R-harr and W3H
+(`gate-region-buffer.chiral:257`, `:283-284`, `:292`, `:307`). Phase 61's front end resolves its
+roots once, because no mutant of `E259`'s edits `memory/buf` (`tools/test/region-buffer.sh:14-15`).
+This row's mutants must edit `buf.chiral` and `loader.chiral` together, since either alone makes
+the loader refuse every root `jg-buf-type`; so its roots resolve per mutant, or the gate takes its
+own phase as `E84`'s Phase 80 does. Recorded in question 8 for the SPEC (FIX). The ledger row
+named four mutants and the size three, and `harr-get`'s narrowing had no row and no mutant;
+s18 and s18i show the row a mutant reddens (FIX).
+
+**Decision discipline.** Question 7's RESOLVED cited no settled document; it now cites `E84`'s
+byte form and `M8.md:456` (FIX). Every DEFERRED names a minted `E#`.
+
+**Mint packet.** Band `UNASSIGNED` is legal: the arc's block is minted (`:18`). The catalog row
+has the catalog's columns. The ledger row lacked the origin column that recent mints carry
+(`E286`, `E287`, `ledger.md`); it now reads `memory-discipline/M14, E259, E275` (FIX).
+
+**FIXes.** §2's read census, B2's read reaches an `I64` result, not a parameter; §5's call and
+question 4 the same. Question 2, `lxb-nb-*` is kept, with the reason. Question 7, its citations.
+Question 8, the per-mutant root resolution and the mutant labels. §6, the catalog row's
+`lxb-byte` wording; the ledger row's write-back row, the `harr-get` mutant, the paired edit and
+the origin column; the size's five mutants and the judge's file. `status: audited`. No line was
+added above this section.
+
+**Prior art.** §2's statement stands: FD-159 pins the class, and no `FD` row pins how a
+published language types a 16-bit store. Owed to one `research` run: Wasm's `i32.store16`,
+Rust's `as u16` against `u16::try_from`, Zig's `@intCast` against `@truncate`, and an Ada range
+subtype.
+
+**Holes, for the session to row.** `Bits 16`: no element admits width 16, and moving the slot to
+it has no row (question 3). The coupling between `E84`'s mutants and `lxb-nb-new`, `-put`,
+`-grow`: any later cleanup that deletes them breaks MB and MB2 with no gate naming the cause.

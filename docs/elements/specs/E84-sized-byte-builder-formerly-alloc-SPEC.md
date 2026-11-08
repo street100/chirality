@@ -1050,3 +1050,5 @@ an empty list answers `cat-ok` at any ceiling while a list of one empty chunk at
 owed to one `research` run.
 
 ⚑ **2026-11-08, session:** `bytes-concat` on an empty list answers ok at any ceiling while a list of one empty chunk at ceiling 0 answers over (the audit's hole 2); step 3 makes both read the same sum against the same ceiling and pins the boundary in a row.
+
+⚑ **2026-11-08, session (from `memory-discipline/M14`'s audit):** mutants MB and MB2 restore `(lxb-nb-put "Bbuf")` and `(lxb-nb-new "Bbuf")`, so `lxb-nb-new`, `lxb-nb-put` and `lxb-nb-grow` stay defined in `lib/module/loader.chiral` while those mutants exist; a cleanup that deletes them must rewrite MB and MB2 in the same commit.
