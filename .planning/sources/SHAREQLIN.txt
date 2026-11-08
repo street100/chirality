@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/YYxOHVGrjOinHck5yYt7rnBGC4E</id>
+  <title>arXiv Query: search_query=&amp;id_list=1907.06101&amp;start=0&amp;max_results=10</title>
+  <updated>2026-11-08T23:00:47Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=&amp;start=0&amp;max_results=10&amp;id_list=1907.06101" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>10</opensearch:itemsPerPage>
+  <opensearch:totalResults>1</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/1907.06101v1</id>
+    <title>Sharing Equality is Linear</title>
+    <updated>2019-07-13T15:52:06Z</updated>
+    <link href="https://arxiv.org/abs/1907.06101v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1907.06101v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The $λ$-calculus is a handy formalism to specify the evaluation of higher-order programs. It is not very handy, however, when one interprets the specification as an execution mechanism, because terms can grow exponentially with the number of $β$-steps. This is why implementations of functional languages and proof assistants always rely on some form of sharing of subterms. These frameworks however do not only evaluate $λ$-terms, they also have to compare them for equality. In presence of sharing, one is actually interested in the equality---or more precisely $α$-conversion---of the underlying unshared $λ$-terms. The literature contains algorithms for such a sharing equality, that are polynomial in the sizes of the shared terms. This paper improves the bounds in the literature by presenting the first linear time algorithm. As others before us, we are inspired by Paterson and Wegman's algorithm for first-order unification, itself based on representing terms with sharing as DAGs, and sharing equality as bisimulation of DAGs.</summary>
+    <category term="cs.LO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2019-07-13T15:52:06Z</published>
+    <arxiv:primary_category term="cs.LO"/>
+    <author>
+      <name>Andrea Condoluci</name>
+    </author>
+    <author>
+      <name>Beniamino Accattoli</name>
+    </author>
+    <author>
+      <name>Claudio Sacerdoti Coen</name>
+    </author>
+  </entry>
+</feed>
