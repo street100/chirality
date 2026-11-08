@@ -1,0 +1,20 @@
+--- lib/prelude/prelude.chiral	2026-11-06 03:14:04.162415133 -0500
++++ .planning/wip-2026-11-07/scratch/e284-spec-probes/lib-N4W/prelude/prelude.chiral	2026-11-08 01:21:27.320160771 -0500
+@@ -36,7 +36,7 @@
+ (data Op ()
+   (op-add) (op-sub) (op-mul) (op-div) (op-mod)
+   (op-eqi) (op-lti) (op-lei) (op-mulhi) (op-mulhu) (op-sar) (op-shr) (op-band)
+-  (op-bor) (op-bxor) (op-shl))
++  (op-bor) (op-bxor) (op-shl) (op-rotl))
+ 
+ ; the canonical name of an op -- the inverse of op-parse. Used only to rebuild
+ ; the human-readable "bin:<op>"/"bini:<op>" clobber-table keys at the emit site
+@@ -48,7 +48,7 @@
+       ((op-mod) "%")   ((op-eqi) "=i")  ((op-lti) "<i")  ((op-lei) "<=i")
+       ((op-mulhi) "mulhi") ((op-mulhu) "mulhu") ((op-sar) "sar")
+       ((op-shr) "shr") ((op-band) "band")
+-      ((op-bor) "bor") ((op-bxor) "bxor") ((op-shl) "shl"))))
++      ((op-bor) "bor") ((op-bxor) "bxor") ((op-shl) "shl") ((op-rotl) "rotl"))))
+ 
+ ; is this a comparison op (the ops the fused compare-branch path handles)?
+ (def op-cmp? (-> Op Bool)

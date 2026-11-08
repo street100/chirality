@@ -1,0 +1,13 @@
+--- lib/lowering/tal/erase.chiral	2026-11-07 00:30:42.841605873 -0500
++++ .planning/wip-2026-11-07/scratch/e284-spec-probes/lib-MU8/lowering/tal/erase.chiral	2026-11-08 01:21:30.017090841 -0500
+@@ -104,8 +104,8 @@
+   (false (case (str-eq op "band")  (true (some (op-band)))
+   (false (case (str-eq op "bor")   (true (some (op-bor)))
+   (false (case (str-eq op "bxor")  (true (some (op-bxor)))
+-  (false (case (str-eq op "shl")   (true (some (op-shl)))
+-  (false (none)))))))))))))))))))))))))))))))))))
++  (false (case (str-eq op "shl")   (true (some (op-shl))) (false (case (str-eq op "bits") (true (some (op-bits 0)))
++  (false (none)))))))))))))))))))))))))))))))))))))
+ 
+ ; every other lowerable prim is a call into the chirality-authored byte library
+ (declare prim2lib-table (List (Pair Str Str)))

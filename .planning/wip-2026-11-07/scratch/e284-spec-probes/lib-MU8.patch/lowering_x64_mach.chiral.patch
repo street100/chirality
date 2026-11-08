@@ -1,0 +1,20 @@
+--- lib/lowering/x64/mach.chiral	2026-11-07 00:34:17.039605056 -0500
++++ .planning/wip-2026-11-07/scratch/e284-spec-probes/lib-MU8/lowering/x64/mach.chiral	2026-11-08 01:21:30.144814416 -0500
+@@ -388,7 +388,7 @@
+ 
+       ((op-bxor)  x-xor-rcx)
+ 
+-      ((op-shl)   x-shl-cl))))
++      ((op-shl)   x-shl-cl) ((op-bits w) x-shl-cl))))
+ 
+ 
+ 
+@@ -1050,7 +1050,7 @@
+ 
+       ((op-mulhu) (bcat (x-mov-rcx-imm imm) (op-bytes op)))
+ 
+-      ((op-mulhi) (bcat (x-mov-rcx-imm imm) (op-bytes op))))))
++      ((op-mulhi) (bcat (x-mov-rcx-imm imm) (op-bytes op))) ((op-bits w) (bcat (x-mov-rcx-imm imm) (op-bytes op))))))
+ 
+ 
+ 
