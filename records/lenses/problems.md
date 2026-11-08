@@ -2379,3 +2379,16 @@
 - checked:  2026-11-08
 - owner:    `memory-discipline/M14` (`E288`), whose gate adds a row asserting the four defs present while any mutant restores them
 - from:     none
+
+### PRB-172 a constructor given the wrong number of arguments reports that its type parameters cannot be inferred
+
+- state:    OPEN
+- author:   unreviewed
+- level:    kernel
+- about:    `con-with-targs`, `lib/typing/kernel.chiral:1284`; `con-check`, `:1292`
+- claim:    A refusal names the cause.
+- measured: **2026-11-08**, by the `checker-core/CK50` design: `(bx)` refuses with `cannot infer type parameters of bx`, because slots are solved before the argument count is compared; when a slot is solved the arity refusal appears (`(b2 h2)`).
+- evidence: `docs/arcs/parts/checker-core-CK50.md`, probes t10 and H1
+- checked:  2026-11-08
+- owner:    `checker-core/CK52`, opened 2026-11-08
+- from:     none
