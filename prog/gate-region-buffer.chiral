@@ -328,7 +328,7 @@
 ; the pinned wants a row reads by name
 (def grb-want (-> Str Str)
   (lam (w)
-    (cond ((str-eq w "@Q@") "bf3b5591fe9f2fac9d612ed48c2ff532ba5a35bc88d179b2edb7f90c3b8fe1ff")
+    (cond ((str-eq w "@Q@") "4044b18aa6223cd410728edfe2880e3c7f71a7b1e1d1b4571e9b44d0867cf3d0")
           ((str-eq w "@A1@") "==E259== acc go sget64=1 sget16=0 sput64=1 sput16=0 bget=0 bput=0")
           ((str-eq w "@A2@") "==E259== acc go sget64=0 sget16=1 sput64=0 sput16=1 bget=0 bput=0")
           ((str-eq w "@A3@") "==E259== acc go sget64=0 sget16=0 sput64=0 sput16=0 bget=1 bput=1")
