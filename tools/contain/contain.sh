@@ -27,16 +27,38 @@
 # memory let G9 grow to about 6 GB on 2026-11-07 and the VM died with the
 # session inside it, cap or no cap.
 # Inside a contained run CHIRALITY_CONTAINED is set and a nested call execs
-# COMMAND directly. The cap plus 1536 MB for the session must fit in what is
-# available after every other contained run on the VM has grown to its own
-# cap; otherwise the run is refused rather than queued, and the caller retries. Where the cgroup or namespace cannot be made, the run is
-# refused; CHIRALITY_UNCONTAINED=1 runs it bare, on the caller's say-so.
+# COMMAND directly, so a suite's compiles are not counted twice.
+#
+# Several lanes run contained at once. Admission is a budget: this run's cap,
+# plus what every other live contained group on the VM may still grow by (its
+# cap less its current use), plus a reserve for the session, must fit in
+# MemAvailable. When it does not, the run waits for another to end, up to -w
+# seconds, then is refused with exit 125. A finished run's empty group is
+# removed, never counted. Each lane sets its own cap, reserve and wait once in
+# its environment (CHIRALITY_CONTAIN_MB, CHIRALITY_CONTAIN_RESERVE_MB,
+# CHIRALITY_CONTAIN_WAIT) or per call; nothing here is reconfigured per lane.
+# On the 8 GB VM with the 1024 MB reserve: two suites at the 3072 default plus
+# one 1024 compile fit at once; a third suite waits.
+# Where the cgroup or namespace cannot be made, the run is refused;
+# CHIRALITY_UNCONTAINED=1 runs it bare, on the caller's say-so.
 
 set -u
-usage() { echo "usage: tools/contain/contain.sh [-m MB] [-t SECONDS] -- COMMAND [ARGS...]" >&2; exit 2; }
-MEM=""; TMO=""
-while getopts "m:t:" o; do
-  case "$o" in m) MEM="$OPTARG" ;; t) TMO="$OPTARG" ;; *) usage ;; esac
+usage() {
+  cat >&2 <<'U'
+usage: tools/contain/contain.sh [-m MB] [-t SECONDS] [-r MB] [-w SECONDS] -- COMMAND [ARGS...]
+  -m MB       memory cap for this run         (default CHIRALITY_CONTAIN_MB, else 3072)
+  -t SECONDS  kill the run after this long    (default none)
+  -r MB       reserve kept free for the session, outside every cap
+                                              (default CHIRALITY_CONTAIN_RESERVE_MB, else 1024)
+  -w SECONDS  wait this long for the cap to fit beside the other contained runs
+              before refusing with exit 125   (default CHIRALITY_CONTAIN_WAIT, else 1800)
+U
+  exit 2
+}
+MEM="${CHIRALITY_CONTAIN_MB:-}"; TMO=""
+RESERVE="${CHIRALITY_CONTAIN_RESERVE_MB:-1024}"; WAIT="${CHIRALITY_CONTAIN_WAIT:-1800}"
+while getopts "m:t:r:w:" o; do
+  case "$o" in m) MEM="$OPTARG" ;; t) TMO="$OPTARG" ;; r) RESERVE="$OPTARG" ;; w) WAIT="$OPTARG" ;; *) usage ;; esac
 done
 shift $((OPTIND-1))
 [ "${1:-}" = "--" ] && shift
@@ -62,31 +84,42 @@ grep -qw pids "$CG/cgroup.controllers" && ! grep -qw pids "$CG/cgroup.subtree_co
   && echo "+pids" > "$CG/cgroup.subtree_control" 2>/dev/null
 
 [ -z "$MEM" ] && MEM=3072
-# The check runs for an explicit -m too, and it counts the other contained
-# runs on this VM (other sessions included): each may still grow by its cap
-# less its current use, and two 2048 MB runs that both passed a check taken
-# at their own start can together take the 1536 MB the session needs.
-avail=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)
-others=0
-for o in "$CG"/chirality-contain-*; do
-  [ -d "$o" ] || continue
-  omax=$(cat "$o/memory.max" 2>/dev/null); ocur=$(cat "$o/memory.current" 2>/dev/null || echo 0)
-  case "$omax" in ''|max) continue ;; esac
-  room=$(( (omax - ocur) / 1048576 )); [ "$room" -gt 0 ] && others=$(( others + room ))
+# Admission: the budget described in the header, waited for, then refused.
+headroom() {
+  local avail others o omax ocur room
+  avail=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)
+  others=0
+  for o in "$CG"/chirality-contain-*; do
+    [ -d "$o" ] || continue
+    if grep -q '^populated 0' "$o/cgroup.events" 2>/dev/null; then
+      find "$o" -mindepth 1 -depth -type d -exec rmdir {} + 2>/dev/null; rmdir "$o" 2>/dev/null; continue
+    fi
+    omax=$(cat "$o/memory.max" 2>/dev/null); ocur=$(cat "$o/memory.current" 2>/dev/null || echo 0)
+    case "$omax" in ''|max) continue ;; esac
+    room=$(( (omax - ocur) / 1048576 )); [ "$room" -gt 0 ] && others=$(( others + room ))
+  done
+  echo "$(( avail - others )) $avail $others"
+}
+waited=0
+while :; do
+  read -r fit avail others <<<"$(headroom)"
+  [ "$fit" -ge $(( MEM + RESERVE )) ] && break
+  [ "$waited" -lt "$WAIT" ] || refuse "only ${avail} MB available with ${others} MB still claimable by other contained runs, under the ${MEM} MB cap plus the ${RESERVE} MB reserve, after waiting ${waited}s"
+  [ "$waited" -eq 0 ] && echo "contain.sh: waiting for ${MEM} MB to fit beside other contained runs (${others} MB claimable, ${avail} MB available), up to ${WAIT}s" >&2
+  sleep 15; waited=$(( waited + 15 ))
 done
-[ $(( avail - others )) -ge $(( MEM + 1536 )) ] || refuse "only ${avail} MB available with ${others} MB still claimable by other contained runs, under the ${MEM} MB cap plus 1536 MB for the session"
 
 G="$CG/chirality-contain-$$"
 mkdir "$G" 2>/dev/null || refuse "cannot make $G"
 cleanup() {
   [ -f "$G/cgroup.kill" ] && echo 1 > "$G/cgroup.kill" 2>/dev/null
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
+  for _ in $(seq 1 50); do
     grep -q '^populated 0' "$G/cgroup.events" 2>/dev/null && break
     sleep 0.2
   done
   # a gate's own runner may leave cgroups inside this one: deepest first
   find "$G" -mindepth 1 -depth -type d -exec rmdir {} + 2>/dev/null
-  rmdir "$G" 2>/dev/null || echo "contain.sh: could not remove $G" >&2
+  rmdir "$G" 2>/dev/null || echo "contain.sh: could not remove $G; the next run removes it once empty" >&2
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
