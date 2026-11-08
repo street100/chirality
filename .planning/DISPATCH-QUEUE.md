@@ -1177,3 +1177,7 @@ Supersedes the paused block of 2026-11-07. Probe sources through 2026-11-08 are 
 **Added after E275 step 1.** `E275` step 1 landed (`45e285fd`, binary `c529ea96`). `CK52` minted as `E291`. Live: `E275` step 2 docs, `E276`'s build (the heavy job), MO104 (`E291`'s SPEC).
 
 **Added after E275 step 2.** GAP-23's measured line (2026-09-09, "nothing propagates through it") predates `E275`; ledger-lint check AI flags it. Queue: **MO105** `revisit` GAP-23 against `E275`: re-measure, then move `checked:`.
+
+## Punch and memopts claim, build wave opened (2026-11-08, after `45e285fd`)
+
+The author opened the builds for this claim (E260, E261, E269 to E274, E280 to E285). Each build runs in a worktree of HEAD under this session's scratchpad (`w<E#>`), so another lane's working-tree hunks (scriba's `lib/protocol/render.chiral` and `prog/scriba/*`, the `run_phase 46` line) never enter a blob; the result lands by pathspec and a `run-tests.sh` hunk is staged alone. One heavy job at a time. Order: E281, E282 (bench tools, no promotion); E273; E272; E284; E283; then the kernel four (E261, E260, E269, E271, E270) behind the memopts instance's E276 and E277, since all edit `lib/typing/kernel.chiral`; E280; E274 after E262; E285 steps 0 and 1. Suite reds outside this claim at HEAD (Phases 16, 17; PRB-166; PRB-167) are recorded in each baseline, not waited on.
