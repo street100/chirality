@@ -1,0 +1,7 @@
+id: SPCGHCMOD
+url: https://raw.githubusercontent.com/ghc/ghc/master/compiler/GHC/Core/Opt/SpecConstr.hs
+origin: raw
+pinned: 2026-11-08
+sha256: dd513549e7f39863f0c9950ec743bae7c822fd33260c8d27e2998c0a26e0769f
+lines: 2997
+bytes: 127049

@@ -1,0 +1,7 @@
+id: SPCDFLAGS
+url: https://raw.githubusercontent.com/ghc/ghc/master/compiler/GHC/Driver/DynFlags.hs
+origin: raw
+pinned: 2026-11-08
+sha256: d76ea5a69d9fbe89203d95f963927981975a6a7d7857088d763d650dfb9a7daa
+lines: 1598
+bytes: 63801

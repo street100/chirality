@@ -1,0 +1,7 @@
+id: SATGHCMOD
+url: https://raw.githubusercontent.com/ghc/ghc/master/compiler/GHC/Core/Opt/StaticArgs.hs
+origin: raw
+pinned: 2026-11-08
+sha256: 41c68e3cb2d53f962674b21505610dcedb66d4de33c6689248480ea746ef2657
+lines: 437
+bytes: 16750

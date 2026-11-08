@@ -524,3 +524,5 @@ residual on its invariant positions alone:
 
 **Next step.** F1 and F2 to the author, or to `reconcile`; then a DESIGN
 re-audit, which mints on PASS.
+
+⚑ **2026-11-08, MO19 landed.** FD-174 (`records/findings.md:5561`) pins GHC's static argument transformation and SpecConstr. On F2: both passes build the redirect as part of the transformation. On F1: the 2007 SpecConstr paper's rule refuses entry-only shapes, which is this design's option (b); SAT pays only when the inliner later inlines the wrapper and GHC ships it off at every level (#9374); SpecConstr's gates are a 2000 size threshold, 3 copies per function halved per nesting level, priced at 3 to 4% code size, and neither pass weighs time saved against size added. The reconcile of F1 and F2 is still the memopts instance's.

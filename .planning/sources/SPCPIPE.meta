@@ -1,0 +1,7 @@
+id: SPCPIPE
+url: https://raw.githubusercontent.com/ghc/ghc/master/compiler/GHC/Core/Opt/Pipeline.hs
+origin: raw
+pinned: 2026-11-08
+sha256: 9ad7e039d1089374c6ceb3fa08598522f4815677c9f01f069fb1b8b9910159df
+lines: 653
+bytes: 29225
