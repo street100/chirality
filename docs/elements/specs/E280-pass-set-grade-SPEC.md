@@ -115,7 +115,7 @@ two follow from the design's question 4. No outside source bears on them.
   - `sweep.txt`: every `prog/samples/*.prog` compiled by the agreed generation through
     `bin/chirality` with `CHIRALITY_COMPILE` set to it, run twice with stdin from
     `/dev/null` under `timeout 10`, kept when both runs exit and the sha256 of stdout,
-    stderr and exit code agree, an exit being any code and a timeout or signal not one; every build and run under `tools/test/contain.sh` as the suite runs (`run-tests.sh:45`), so no controlling terminal and a memory cap; the kept count is reported beside the design's 24, each root by which they differ named. One repo-relative path per line, sorted. If
+    stderr and exit code agree, an exit being any code and a timeout or signal not one; every build and run under `tools/contain/contain.sh` as the suite runs (`run-tests.sh:45`), so no controlling terminal and a memory cap; the kept count is reported beside the design's 24, each root by which they differ named. One repo-relative path per line, sorted. If
     `prog/samples/t1_child_ctty.prog` is not kept, the run stops and reports: the
     calibration subject of design reading 1 (`:111-122`) would be absent.
   - `ungraded.txt`: §2's question-8 reading re-taken at this commit, one line per row
@@ -225,7 +225,7 @@ two follow from the design's question 4. No outside source bears on them.
     (`tools/test/judge.sh:54`), its inputs as lines on stdin.
   - **Grade mode** (`--grade '<names>' [<phase> …]`): the shipping series and the
     set's series; every `sweep.txt` root through both `G4`s; the named phases, each its
-    script from its `run_phase` line run with `CHIRALITY_COMPILE` set to the set's `G4` under `tools/test/contain.sh`, its log opened by the `=== Phase <n>: <title> ===` line `run_phase` prints (`run-tests.sh:137`), which the judge reads, an inline phase (1, 2, 7) refused by number since it has no script;
+    script from its `run_phase` line run with `CHIRALITY_COMPILE` set to the set's `G4` under `tools/contain/contain.sh`, its log opened by the `=== Phase <n>: <title> ===` line `run_phase` prints (`run-tests.sh:137`), which the judge reads, an inline phase (1, 2, 7) refused by number since it has no script;
     or `run-tests.sh` whole when none is named, each log kept; the census root
     with `(def oc-passes (List Pass) shipping-passes)` replaced by the set, compiled
     by `C4` and run over the compiler blob, its output kept; then the judge in grade

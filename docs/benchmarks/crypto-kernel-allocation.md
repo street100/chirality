@@ -355,7 +355,7 @@ head 657fba4e833db18c31efc47b39354f9fdce8434b
 
 `bin/chirality-bin` sha256 `c529ea961d037a5e12ddfcaef9cadfc7d8680850aa4ab5c418bea78406f631ad`,
 2,044,280 B, in a worktree of `657fba4e` with nothing changed under `lib/` or `prog/`. The run went through
-`tools/test/contain.sh`.
+`tools/contain/contain.sh`.
 
 **Method.** `tools/bench/step-count.py` single-steps a subject under `ptrace`
 from its first entry to `nb-heap-allocated` to its second, the window the

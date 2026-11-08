@@ -60,7 +60,7 @@ at the end of §2 lists them.
 | sites 22, 23, `E260`'s `(qeq m m2)` | `E260`'s step, re-taken with the Pi arms (`checker-core-CK44.md:221`) | `E260` step 2 writes them "so each needle of §4's M4 and M5 occurs once in the file" (`E260` SPEC `:268-270`) and does not fix their form; M4 and M5 remove them (`:480-481`) | constrains: this element replaces each Pi arm's body whole, whatever nesting `E260` gave its five steps, and writes the multiplicity step as its own `case` level directly inside the `qeq q q2` level, each line ending in its own comment so M4 and M5 stay unique, and re-pins M4 and M5 (§3 step 1). `qeq` is first-order and total, so the order of the two quantity steps moves no verdict |
 | site 24, `E278`'s `head-eq` | one row and one mutant once `E278` lands | `E278`'s scrutinee step is `(case (conv lvl s s2)`, its MC3 needle (`E278` SPEC `:630`); `n-kcase` carries `(scrut Value) (env (List Value)) (arms (List KArm)) (dflt (Maybe Term))` (`:293`) | agrees: MS24 widens MC3's needle in a scratch `lib/` of its own, and this element edits nothing in `head-eq` |
 | the witness | a native phase on `E276`'s Phase 73 template, a process per row | `bin/chirality compile` refuses a call through a function held in a list (`extern does not lower: higher-order application`, probe w0), and `c-top` is taken by the linked runtime (`duplicate label`, w0) | constrains: one witness ELF per variant, the row named on stdin and dispatched by a nest of `case` over `str-eq`; the helper is `cn-top` |
-| the gate's memory | a reverted row ends by the deadline or the arena (`checker-core-CK44.md:376-379`) | a divergent row grows past 600 MB in 0.9 to 1.5 s (probe w2), and the suite runs under `tools/test/contain.sh`'s 2048 MB cap (`contain.sh:24-26`) | constrains: a row's deadline is 1 s, against 7 to 17 ms for a row that returns (w4) |
+| the gate's memory | a reverted row ends by the deadline or the arena (`checker-core-CK44.md:376-379`) | a divergent row grows past 600 MB in 0.9 to 1.5 s (probe w2), and the suite runs under `tools/contain/contain.sh`'s 2048 MB cap (`contain.sh:24-26`) | constrains: a row's deadline is 1 s, against 7 to 17 ms for a row that returns (w4) |
 | the phase number | | registered: 81 the highest (`tools/test/run-tests.sh:417` at `HEAD`); claimed: 85 by `E291` (`E291` SPEC `:62-64`); `grep -rE '(Phase\|run_phase) (8[6-9]\|9[0-9])'` over `docs`, `records`, `tools`, `prog` and `.planning` finds nothing | constrains: Phase 86 |
 
 - **Constraints carried into §3:** the build order of §3; every target re-taken by text at step 0;
@@ -637,7 +637,7 @@ red no row here (w3). MS7's needle after `E278` is `(case (head-eq lvl h h2)`, i
 ## Audit, SPEC level, 2026-11-08
 
 **Verdict: PASS.** Read at `HEAD` `14b3885a`. `git diff --stat 4791486a HEAD -- lib prog bin tools/test`
-touches only `tools/test/contain.sh`, whose cap text this SPEC cites at `:24-26` and which still
+touches only `tools/contain/contain.sh`, whose cap text this SPEC cites at `:24-26` and which still
 reads there, and `bin/chirality-bin` is sha256 `c529ea961d037a5e…`, so every kernel and
 `effect-row.chiral` line above holds at this `HEAD`. Probes on that binary over the SPEC
 session's `git archive` tree, one process at a time under its 600 MB watcher, in

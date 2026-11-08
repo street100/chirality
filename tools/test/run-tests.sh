@@ -41,8 +41,8 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # The suite runs contained, whoever starts it: its own cgroup under a memory
-# cap, its own pid namespace, no controlling terminal (contain.sh says why).
-[ -n "${CHIRALITY_CONTAINED:-}" ] || exec "$HERE/contain.sh" -- bash "$HERE/run-tests.sh" "$@"
+# cap, its own pid namespace, no controlling terminal (tools/contain/contain.sh says why).
+[ -n "${CHIRALITY_CONTAINED:-}" ] || exec "$HERE/../contain/contain.sh" -- bash "$HERE/run-tests.sh" "$@"
 REPO="$(cd "$HERE/../.." && pwd)"
 
 CC="${CHIRALITY_COMPILE:-}"

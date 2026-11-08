@@ -23,7 +23,7 @@ figure is the "before" half of every pass measurement the arc owes
 `gcc -O2` block (pooled minima), band **60.2x to 73.9x** over the six per-pass
 ratios, under a load average rising from 1.27 to 1.83. This document states no bar.
 
-Re-run: `tools/test/contain.sh -- tools/bench/crypto-kernel.sh gcc`.
+Re-run: `tools/contain/contain.sh -- tools/bench/crypto-kernel.sh gcc`.
 
 ## Host, date, rig
 
@@ -45,7 +45,7 @@ The run was taken in a clean worktree of `HEAD`, so no dirty path under `lib/` o
 `(cons (fold t) (opt-tfns r))` in `lib/lowering/compile-back.chiral` and the
 `x64-peep` argument of `emit` in `lib/lowering/x64/emit.chiral:11-12`; either needle
 missing or doubled prints `pass-set UNKNOWN` and stops the mode before any run.
-The whole mode ran under `tools/test/contain.sh` at its 2048 MB cap; it peaked at
+The whole mode ran under `tools/contain/contain.sh` at its 2048 MB cap; it peaked at
 1,150 MB, the chirality side's 200,000-block check.
 
 ## Method

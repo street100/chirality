@@ -346,7 +346,7 @@ its needle unchanged (§2).
 ## Audit, SPEC level, 2026-11-08
 
 **Verdict: PASS.** Read at `HEAD` `791b1457`. `git diff --stat 45e285fd HEAD -- lib prog bin tools`
-touches only `tools/test/contain.sh` and `tools/test/matcher.sh`, neither cited here, and
+touches only `tools/contain/contain.sh` and `tools/test/matcher.sh`, neither cited here, and
 `bin/chirality-bin` is sha256 `c529ea961d037a5e…`, so every line above holds at this `HEAD`.
 Probes on that binary over a `git archive` of `bin`, `lib` and `prog`, one `bin/chirality check`
 at a time under the design's watchdog (600 MB, 20 s; 900 MB, 50 s for the kernel), in

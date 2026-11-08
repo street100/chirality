@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # contain.sh -- run one command where it cannot take the sandbox down.
 #
-#   tools/test/contain.sh [-m MB] [-t SECONDS] -- COMMAND [ARGS...]
+#   tools/contain/contain.sh [-m MB] [-t SECONDS] -- COMMAND [ARGS...]
 #
 # The sandbox is an 8 GB microVM with no swap, and every process in it,
 # Claude Code included, sits in the root cgroup and one pid namespace. Two
@@ -21,9 +21,11 @@
 # cgroup is killed and removed and one line reports the exit code, the peak,
 # the cap and any OOM kill.
 #
-# The cap defaults to 2048 MB, three times the largest phase measured
-# (650 MB). A cap sized off the guest's free memory let G9 grow to about 6 GB
-# on 2026-11-07 and the VM died with the session inside it, cap or no cap.
+# The cap defaults to 3072 MB. The largest phase measured is Phase 61 at
+# 2227 MB (2026-11-08, its native judge runs every row in one process and the
+# arena never frees); 2048 MB killed it. A cap sized off the guest's free
+# memory let G9 grow to about 6 GB on 2026-11-07 and the VM died with the
+# session inside it, cap or no cap.
 # Inside a contained run CHIRALITY_CONTAINED is set and a nested call execs
 # COMMAND directly. The cap plus 1536 MB for the session must fit in what is
 # available after every other contained run on the VM has grown to its own
@@ -31,7 +33,7 @@
 # refused; CHIRALITY_UNCONTAINED=1 runs it bare, on the caller's say-so.
 
 set -u
-usage() { echo "usage: tools/test/contain.sh [-m MB] [-t SECONDS] -- COMMAND [ARGS...]" >&2; exit 2; }
+usage() { echo "usage: tools/contain/contain.sh [-m MB] [-t SECONDS] -- COMMAND [ARGS...]" >&2; exit 2; }
 MEM=""; TMO=""
 while getopts "m:t:" o; do
   case "$o" in m) MEM="$OPTARG" ;; t) TMO="$OPTARG" ;; *) usage ;; esac
@@ -59,7 +61,7 @@ grep -qw memory "$CG/cgroup.subtree_control" || echo "+memory" > "$CG/cgroup.sub
 grep -qw pids "$CG/cgroup.controllers" && ! grep -qw pids "$CG/cgroup.subtree_control" \
   && echo "+pids" > "$CG/cgroup.subtree_control" 2>/dev/null
 
-[ -z "$MEM" ] && MEM=2048
+[ -z "$MEM" ] && MEM=3072
 # The check runs for an explicit -m too, and it counts the other contained
 # runs on this VM (other sessions included): each may still grow by its cap
 # less its current use, and two 2048 MB runs that both passed a check taken
@@ -82,6 +84,8 @@ cleanup() {
     grep -q '^populated 0' "$G/cgroup.events" 2>/dev/null && break
     sleep 0.2
   done
+  # a gate's own runner may leave cgroups inside this one: deepest first
+  find "$G" -mindepth 1 -depth -type d -exec rmdir {} + 2>/dev/null
   rmdir "$G" 2>/dev/null || echo "contain.sh: could not remove $G" >&2
 }
 trap cleanup EXIT

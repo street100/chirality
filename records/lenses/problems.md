@@ -2304,12 +2304,13 @@
 
 ### PRB-166 Phase 19's corpus differential runs `prog/prose-lint.prog` past `tools/test/contain.sh`'s memory cap, so the gate reads red at `HEAD`
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
-- level:    gate
+- note:     none
+- level:    source
 - about:    Phase 19 row G9; `tools/test/contain.sh`'s 5,543 MB cap; `prog/prose-lint.prog`
 - claim:    A gate's verdict reads the code under test, not the box's memory.
-- measured: **2026-11-08**, by `E257` step 2's promotion run: G9's prose-lint ELF over the 303-file corpus is OOM-killed (`oom_kill=2` at the cap); built with `HEAD`'s binary and with the promoted one, both die at 6,000 MB with byte-identical partial output (285 lines). Prose-lint never reclaims (`docs/arcs/memory-discipline-arc.md` requirement 1; its 14.4 GB projection). The cap arrived with `contain.sh` in `1c901ab2`.
+- measured: **2026-11-08**, by `E257` step 2's promotion run: G9's prose-lint ELF over the 303-file corpus is OOM-killed (`oom_kill=2` at the cap); built with `HEAD`'s binary and with the promoted one, both die at 6,000 MB with byte-identical partial output (285 lines). Prose-lint never reclaims (`docs/arcs/memory-discipline-arc.md` requirement 1; its 14.4 GB projection). The cap arrived with `contain.sh` in `1c901ab2`. **FIXED 2026-11-08 at `4791486a`**: G9 runs one prose-lint process per corpus file, so the peak is one file's, about 170 MB for the largest; the sums are the same, since the lint's rows are per file. Phase 19 read 20 passed, 0 failed over 308 files in the full suite under the 2048 MB cap. The arena still never frees; that is M2's, and PRB-176 is this row measured a second time
 - evidence: `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e257-promote/suite.log`, the probe files beside it
 - checked:  2026-11-08
 - owner:    `memory-discipline/M2` (`E82`), the scope reset that bounds prose-lint's peak; until it builds, the lane owning `contain.sh` sets the row's cap or its corpus
@@ -2317,12 +2318,13 @@
 
 ### PRB-167 `tools/test/contain.sh` is neither dispatched nor declared out, so the registration witness reads red
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
-- level:    gate
+- note:     none
+- level:    source
 - about:    `tools/test/contain.sh`; `tools/test/registration.sh`
 - claim:    Every script under `tools/test/` is dispatched by a phase or declares why not.
-- measured: **2026-11-08**, by `E257` step 2's promotion run: `contain.sh` is UNWITNESSED, so the base verdict reads G2 bad and G9 `unlisted=1`, and all 16 mutants fail by carrying that token. Committed in `1c901ab2` (2026-11-07) without a registration entry.
+- measured: **2026-11-08**, by `E257` step 2's promotion run: `contain.sh` is UNWITNESSED, so the base verdict reads G2 bad and G9 `unlisted=1`, and all 16 mutants fail by carrying that token. Committed in `1c901ab2` (2026-11-07) without a registration entry. **FIXED 2026-11-08**: `contain.sh` moved to `tools/contain/contain.sh`. It is harness and judges nothing, so it is neither a gate to dispatch nor a shell entry for the census, whose seed is `tools/test/*.sh` at `b1567cb` under `records/author-calls.md:546`; `tools/test/` holds gates alone again
 - evidence: the suite log above
 - checked:  2026-11-08
 - owner:    the lane that committed `contain.sh` in `1c901ab2`; the fix is a declaration line in `contain.sh` or a census entry
@@ -2435,13 +2437,13 @@
 
 ### PRB-176 the matcher suite's corpus check needs about 5.8 GB, because the lint binary holds every byte it reads and its corpus has tripled
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - note:     none
 - level:    source
 - about:    `tools/test/matcher.sh`, the G9 check and the M11 mutant run beside it; `prog/prose-lint.prog`
 - claim:    `tools/test/matcher.sh:62-64`: G9 runs `prose-lint.prog` over "the 80 files below", and the suite finishes in seconds.
-- measured: **2026-11-08**, under `tools/test/contain.sh -m 1024`: the built `prose-lint.prog` peaks at 24 MB on 5 corpus files (33 KB), 251 MB on 20 (353 KB), and passes 1024 MB on 40 (1.3 MB), about 700 bytes held per byte read. The corpus `docs/arcs docs/decisions docs/definitions` is 308 files, 8.2 MB, against 93 files at `d3ab4d39` when the gate was written, so one run needs about 5.8 GB and G9 makes two. The suite died at G9 on 2026-11-07 with the whole VM, under a cap of free memory less 1536 MB. The arena never frees (`records/author-calls.md:749`), so the growth is the language's, and the gate's input is unbounded.
+- measured: **2026-11-08**, under `tools/test/contain.sh -m 1024`: the built `prose-lint.prog` peaks at 24 MB on 5 corpus files (33 KB), 251 MB on 20 (353 KB), and passes 1024 MB on 40 (1.3 MB), about 700 bytes held per byte read. The corpus `docs/arcs docs/decisions docs/definitions` is 308 files, 8.2 MB, against 93 files at `d3ab4d39` when the gate was written, so one run needs about 5.8 GB and G9 makes two. The suite died at G9 on 2026-11-07 with the whole VM, under a cap of free memory less 1536 MB. The arena never frees (`records/author-calls.md:749`), so the growth is the language's, and the gate's input is unbounded. **FIXED at `4791486a`, and a duplicate of PRB-166**, written before that row was read
 - evidence: the three slice runs above; `build/suite-full.log`, which ends at the G9 banner; `tools/test/matcher.sh:460`, `:521`, `:545`
 - checked:  2026-11-08
 - owner:    none. Freeing is `memory-discipline` M2; the gate's corpus size is the harness's
