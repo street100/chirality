@@ -3,7 +3,7 @@ element: E264
 slug: product-unboxing-across-direct-calls
 title: "**Product unboxing across direct calls: one worker/wrapper pass over the typed pool**"
 design: arcs/parts/emitted-speed-X3.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -28,7 +28,7 @@ step 2, `:215-255`); `E265` supplies `data-class` and `class-of` (its step 1, `:
 and its SPEC puts this element after it (`:39-40`, `:374-377`); `E266` puts itself
 before this element, which drops its guard on `E266` (`E266` SPEC `:27-28`); `E280` puts
 itself before `E264`, `X10` and `X11`, each wiring behind its switch (`E280` SPEC
-`:24-25`), which is the arc's precondition for shipping a pass
+`:23-24`), which is the arc's precondition for shipping a pass
 (`docs/arcs/emitted-speed-arc.md:171-176`). Step 0 stops unless all four are built. `E267`
 (`docs/elements/ledger.md:520`, unbuilt) goes in either order: its Check reads "16 B where
 X3 is already built (else that row is X3's)", so step 0 reads its state and §4 row E6
@@ -51,7 +51,8 @@ edit `erase.chiral`. `E281` and `E282` are built and touch no file here.
   over every lowered TFn after `prune-fix` which functions return a single-constructor
   product of two fields or more on every path (`RET`) and which parameters the body only
   takes apart (`FLAT`), rewrites each such function into a worker `f$w` that returns and
-  takes the fields through `E263`'s n-word forms, rewrites every direct call site, keeps `f`
+  takes the fields through `E263`'s n-word forms, rewrites every direct call site, removes
+  each `i-con` its own function cases at once (scalar replacement), keeps `f`
   as a one-word wrapper while a `$applyn` dispatcher calls it, and drops it otherwise, so
   `sD` allocates 0 B per block and `sA`'s ELF holds no `Q4` site and no `St` site.
 - **Chosen shape:** Shape A, one worker/wrapper pass over the typed pool by greatest
@@ -93,8 +94,8 @@ other subjects; no query outside the tree was run.
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | the pool, `lib/lowering/compile-back.chiral:426-440` | the whole typed pool exists after `prune-fix`, the design's `:426` (design `:315-316`) | `back-program-x` binds `pruned` at `:433` and builds `(br-ok (fp-nfns pruned) lits sk)` at `:435`; the dispatcher probe reads `filtered` and `sk` only (`:436-440`) | constrains: the pass runs on `pruned` between `:433` and `:435`, and the probe keeps reading the pre-pass pool. `closure-dispatch.sh`'s M11, M12 and M14 (`:149`, `:150`, `:152`) read text in the probe branch, which no edit touches |
-| the second entry, `lower-defs` `:277-281` | "nothing reaches today" (design `:317`) | `back-program` (`:341-345`) calls it, and `prog/e259-region-buffer.prog:150` calls `back-program` from Phase 61's probe, as `E280`'s SPEC records (`:78`) | constrains: the pass runs at `:280-281` too, so Phase 61's probe sees the same pool the shipping compile ships. A probe subject with a surviving fact changes its listing, which step 1's suite run reads |
-| the entry | "`f` stays as a one-word wrapper for the `$apply_n` arms and the entry" (catalog row) | `back-program-x` takes `defs ndatas nprims dsk` (`:427`) and no entry; `ca-round` holds `entry` (`lib/lowering/compile-all.chiral:35`) and passes it to `emit-elf-m` (`:51`); `back-program` has none, and its one caller passes `"compile-main"` to `compile-front` (`prog/e259-region-buffer.prog:142`) | constrains: `back-program-x`, `lower-defs` and `back-program` take `entry`, `ca-round` passes its own and the probe passes `"compile-main"`. `E280` kept `back-program`'s signature (`E280` SPEC `:78`); this element re-signs it after `E280` lands |
+| the second entry, `lower-defs` `:277-281` | "nothing reaches today" (design `:317`) | `back-program` (`:341-345`) calls it, and `prog/e259-region-buffer.prog:150` calls `back-program` from Phase 61's probe, as `E280`'s SPEC records (`:78`) | constrains: the pass runs at `:280-281` too, so Phase 61's probe sees the same pool the shipping compile ships. A probe subject with a surviving fact changes its listing at step 2, where the pass ships, and step 2's suite run reads it; at step 1 the pass is off and the probe sees today's pool |
+| the entry | "`f` stays as a one-word wrapper for the `$apply_n` arms and the entry" (catalog row) | `back-program-x` takes `defs ndatas nprims dsk` (`:427`) and no entry; `ca-round` holds `entry` (`lib/lowering/compile-all.chiral:35`) and passes it to `emit-elf-m` (`:51`); `back-program` has none, and its one caller passes `"compile-main"` to `compile-front` (`prog/e259-region-buffer.prog:142`) | constrains: `back-program-x` and `lower-defs` take `entry` after `E280`'s `ps`, and `back-program`, which takes no `ps` (`E280` SPEC `:78`, `:144`), takes it first; `ca-round` passes its own and the probe passes `"compile-main"`. `E280` kept `back-program`'s signature and wrote only its body; this element re-signs it after `E280` lands, so `prog/e259-region-buffer.prog:150`'s `(back-program defs datas prims dsk)`, which no `E280` edit touches and no gate's needle reads (a grep of `tools/test/` for `back-program` finds none), becomes `(back-program "compile-main" defs datas prims dsk)` |
 | the dispatcher names | the pass "skips the `$apply_n` defs by name" (`:270-272`) | `disp?` (`compile-back.chiral:361`) tests the prefix `"$applyn"`, which `u-apply-name` builds (`lib/lowering/upper/closconv.chiral:1351`) | constrains: `compile-back` hands the pass the names `disp?` accepts, so the prefix gains no third statement, and the pass module imports nothing from `compile-back`, which imports it |
 | the switch, `E280`'s `lib/lowering/passes.chiral` | the pass ships behind `X4`'s switch (`:323-325`) | `Pass` is `(p-fold) (p-dead) (p-peep) (p-param)` with an exhaustive `pass-tag`, `pass-on?` by tag and `shipping-passes` `(p-fold p-peep)`; "a fifth pass is a fifth constructor" (`E280` SPEC `:134-140`) | constrains: `(p-unbox)` with tag 4, the seat reading `(pass-on? ps (p-unbox))`. Step 1 builds it off, the grade reads it, and step 2 adds it to `shipping-passes` |
 | the typed forms after `E263` | n results on `TFn`, `t-ret`, `i-call` (design `:311-313`) | today `i-call` carries one `dst` (`lib/lowering/tal/ssa.chiral:30`), `t-ret` one `src` (`:41`), `TFn` one `ret` (`:43`); `E263` step 2 makes them `dsts`, `srcs`, `rets` and `i-call` carries `tys` (its SPEC `:222-224`) | agrees after `E263`. A worker's `rets` holds two words or more, since every candidate has two fields or more (row below), which is `E263`'s rule 2 for `ti-retn` (`:139`) and GHC's rule for a single result (GHCWWUTILS:1787) |
@@ -108,22 +109,26 @@ other subjects; no query outside the tree was run.
 | the worker name | `f$w` (`:259`) | outlined blocks are `name$<digits>` (`lower.chiral:363`), dispatchers `$applyn<n>`, probes `$armprobe` (`compile-back.chiral:382`) | constrains: `f$w` collides with none of these forms. The pass refuses candidacy for `f` when `f$w` already names a pool TFn, so a collision costs a gain and no wrong label |
 | the wrapper drop | `f` leaves once no TFn in the pool calls it and it differs from the entry (`:267-269`) | an unreferenced function stays in the image (design probe `u0`/`u1`, `:109-114`); `block-calls` (`compile-back.chiral:159-166`) collects call names | constrains: the pass's own call walk serves the fixpoint's site index and the drop, so the module imports nothing back across the cycle. After the rewrite, a wrapper that no output TFn calls and whose name differs from `entry` leaves the pool |
 | hand-authored TAL | names no lowered def (`:275-279`) | `E204` refuses a `native-lib` call outside `native-lib` (`lib/lowering/compile-emit.chiral:291-315`) | agrees: step 0 re-greps the `ti-call` targets under `lib/lowering/tal/` for a name without the `nb-` prefix |
-| the lowering's n-word skip | `E263` says `E264` "replaces that refusal" (`E263` SPEC `:48-49`) | Shape A creates workers after lowering, and `def-sigs` (`compile-back.chiral:84-93`) states every `NDef` at one word | constrains: `lower.chiral` keeps its text. `sig-ret1`'s skip stays the lowering's statement and no `NDef` reaches it |
-| the tail call | a RET-to-RET tail call stays a pair (`:301-310`) | after `E266`, `tail-pair` matches `(ti-calln ds f a)` then `(ti-retn ds)` with `ds` equal pointwise and no budget (`E266` SPEC `:124-126`) | constrains: a worker's tail call to a worker is `(i-call ds g$w a ts)` then `(t-ret ds)` over the same list, so erasure hands `tail-pair` its pair |
+| the lowering's n-word skip | `E263` says `E264` "replaces that refusal" (`E263` SPEC `:48-49`) | Shape A creates workers after lowering, and `def-sigs` (`compile-back.chiral:84-87`) states every `NDef` at one word | constrains: `lower.chiral` keeps its text. `sig-ret1`'s skip stays the lowering's statement and no `NDef` reaches it |
+| the tail call | a RET-to-RET tail call stays a pair (`:301-310`) | after `E266`, `tail-pair` matches `(ti-calln ds f a)` then `(ti-retn ds)` with `ds` equal pointwise and no budget (`E266` SPEC `:128-130`) | constrains: a worker's tail call to a worker is `(i-call ds g$w a ts)` then `(t-ret ds)` over the same list, so erasure hands `tail-pair` its pair |
 | the arity judge | workers called with their full count (`E263` SPEC `:286-291`) | rule 4 checks a `ti-calln` against its callee's count and rule 5 holds the entry at one (`:144-146`) | agrees: the entry is never a candidate, and a wrapper returns one word |
-| the census, `prog/optimizer-census.prog` | extended past the per-def loop to `ck-fn` every TFn the pass rewrote or made (ledger `:517`) | after `E280`, `cen-one` checks `(opt-tfn oc-passes t)` per TFn (`E280` SPEC `:164-167`); the root imports `lowering/compile-back` (`:51`), which exports `lower-pool` and `prune-fix` | constrains: the census runs `lower-pool`, `prune-fix` and the pass itself at `oc-passes`, and checks each output TFn under a `CEnv` whose `fns` are read off the output TFns, outlined blocks and workers included. A pass output refused where its source TFn was accepted is the defect it counts |
-| the image pins | not stated; `E265` and `E266` each move every image and re-pin all three (`E265` SPEC `:119`, `E266` SPEC `:86`) | the pass touches no hand-TAL file and changes a pool only where a fact survives. Phase 25's R6 fixture `tools/test/samples/e185_apply_word.prog` imports `prelude/prelude` alone and its defs return `I64` (`:19-31`); Phase 61's `Q` subject `tools/test/samples/e259/q_no_buffer.prog` imports `prelude/prelude` and `ports/stdio`; the prelude's eleven defs return `Str`, `Bool`, `I64` or a type variable (`lib/prelude/prelude.chiral:44-182`) and take no product, and `lib/ports/stdio.port` holds externs only. Phase 58's corpus holds roots importing `lowering/compile-all`, `surface/parse` and `text/matcher` (grep of the `compiles` rows of `tools/test/samples/e39/corpus.tsv`) | constrains: this element moves some images and leaves the pool of a fact-free program byte-identical. Step 2 re-records `corpus.tsv` with `tools/test/effect-row.sh --record`, only `elf-sha256` moving and only on roots whose closure holds a fact; Phase 61's `Q` and Phase 25's R6 are read before and after as negative controls and stay green with no re-pin. Either reddening stops the run: the pass changed a pool with no fact |
+| the census, `prog/optimizer-census.prog` | extended past the per-def loop to `ck-fn` every TFn the pass rewrote or made (ledger `:517`) | after `E280`, `cen-one` checks `(opt-tfn oc-passes t)` per TFn (`E280` SPEC `:164-167`); the root imports `lowering/compile-back` (`:51`), which exports `lower-pool` and `prune-fix` | constrains: the census runs `lower-pool`, `prune-fix` and the pass itself at `oc-passes`, and checks each output TFn under a `CEnv` whose `fns` are read off the output TFns, outlined blocks and workers included. A pass output refused where its source TFn was accepted is the defect it counts. Its subject is a compiler blob, and a blob assembled after step 1 carries `unbox.chiral` and so more defs, so every before-and-after reading of the census runs over step 0's saved blob, as `E280`'s does over its own (`E280` SPEC `:183-184`). `tools/test/opt-census.sh` is dispatched by no `run_phase` line (a grep of `tools/test/run-tests.sh`) and pins `defs=1519` and `tfns=1549` (`:143-147`) against the live blob, which every compiler change moves; `E280` leaves that re-pin with the unregistered gate (`E280` SPEC `:349-350`), and this element reads none of rows 1 to 4 |
+| the image pins | not stated; `E265` and `E266` each move every image and re-pin all three (`E265` SPEC `:119`, `E266` SPEC `:86`) | the pass touches no hand-TAL file and changes a pool only where a fact survives or a local `i-con` of a candidate type is taken apart at once (the scalar-replacement row above). Phase 25's R6 fixture `tools/test/samples/e185_apply_word.prog` imports `prelude/prelude` alone and its defs return `I64` (`:19-31`); Phase 61's `Q` subject `tools/test/samples/e259/q_no_buffer.prog` imports `prelude/prelude` and `ports/stdio`; the prelude's eleven defs return `Str`, `Bool`, `I64` or a type variable (`lib/prelude/prelude.chiral:44-182`) and take no product, and `lib/ports/stdio.port` holds externs only. Phase 58's corpus holds roots importing `lowering/compile-all`, `surface/parse` and `text/matcher` (grep of the `compiles` rows of `tools/test/samples/e39/corpus.tsv`) | constrains: this element moves some images and leaves byte-identical the pool of a program with neither, since every TFn it does not change keeps its pair and its position in the pool. Step 2 re-records `corpus.tsv` with `tools/test/effect-row.sh --record`, only `elf-sha256` moving and only on roots whose closure holds either; Phase 61's `Q` and Phase 25's R6 are read before and after as negative controls and stay green with no re-pin. Either reddening stops the run: the pass changed a pool with no fact |
 | the allocation sites | `sites` reads `lea rcx,[rax+sz]` | `tools/bench/crypto-kernel.sh` counts `48 8d 88` and the size as a little-endian `imm32` (`:150-155`), two per site | agrees: the judge counts the same seven bytes in an ELF it reads |
 | `heap-allocated` in a typed pool | not stated | the extern `heap-allocated : (=> Unit I64)` (`lib/ports/process.port:36`) is a crossing to `nb-heap-allocated` (`lib/lowering/tal/crossing-wraps.chiral:57`) | agrees: a hand-built typed pool reads the arena by an `i-prim` on that name, and the generator's fixtures use it |
+| the allocation reading over the suite | the ledger row: `heap-allocated` "never higher on any" suite subject (`docs/elements/ledger.md:517`) | `heap-allocated` is a crossing the program itself calls (`lib/ports/process.port:36`), so a subject that never calls it carries no figure, and nothing reads the arena from outside a run. The suite subjects that call it at this run are the five `tools/test/samples/e259/w*.prog`, each at a 0 B delta in its header, and the two in `tools/test/span-over.sh` (`:352-354`, `:410-412`); `E265`'s R rows join them when it lands (`E265` SPEC `:319-333`) | constrains: the claim is held on every subject that reads the counter and on no other. The existing readers are held equal by "every subject's output unchanged", and a figure of theirs that moves stops the run; §4's U and E rows and the self-heap root read it before and after. A whole-suite reading needs an arena read the subject does not make: a change to the entry stub, which moves every image, or a runner that reads the arena cursor out of a stopped process, which the tree does not hold. Both are instruments of their own and outside this element. The subjects that read no counter rest on the rewrite's construction (design `:280-286`): it never duplicates a call or a prim and removes cells only, which U9's trace equality checks per path |
+| a local `i-con` taken apart at once | the unboxed-register rule's first definition, scalar replacement `A73` (design `:250-255`) | `fold` records a constant only for a nullary `i-con` and dispatches only to a branch with no `dsts` (`lib/lowering/upper/optimize.chiral:100`, `:130-136`), so a fielded `i-con` cased in its own function stays a cell today. `E267` puts `PoolReadR`'s `i-con` in the caller and leaves its removal to this rule (`docs/arcs/parts/emitted-speed-X14.md:265`) | constrains: the body rewrite runs in every TFn the pass does not hold opaque, with a fact or with none: each `tt-case` on an unboxed register becomes its branch under the renaming, and each unboxed `i-con` is deleted. A TFn so rewritten is in the changed list and is re-erased |
 | the namespace | new names are free | `lib/typing/kernel.chiral:1389-1415` defines `ub-at`, `ub-ents` and four more `ub-` names inside the compiler's closure; a grep of `lib/` and `prog/` finds no `ux-` name, no `unbox` name and no `p-unbox` | constrains: the module's names carry the prefix `ux-`, its entry is `unbox-pool`, and step 1 re-greps them against every root that imports `compile-back` |
 
 - **Constraints carried into §3:** the pass sits between `prune-fix` and `fp-nfns` at both
   entries; `back-program-x`, `lower-defs` and `back-program` take `entry`; dispatcher names
   come from `disp?`; `p-unbox` is `E280`'s fifth constructor, off at step 1 and shipped at
   step 2; candidates are `dc-cell` with one constructor; workers renumber through
-  `rmap-block`; `compile-back` re-erases only what the pass changed; no second `fold`; no
-  guard; the census checks pass outputs under a `CEnv` read off the output; `corpus.tsv`
-  re-recorded, `Q` and R6 held green; `ux-` names.
+  `rmap-block`; the body rewrite runs in every TFn not held opaque, fact or none;
+  `compile-back` re-erases only what the pass changed and keeps every other pair in place;
+  no second `fold`; no guard; the census checks pass outputs under a `CEnv` read off the
+  output, over step 0's saved blob; the allocation claim held on the counter's readers;
+  `corpus.tsv` re-recorded, `Q` and R6 held green; `ux-` names.
 - **Refusals:** none. Every target admits Shape A.
 
 ## 3. Change plan (ordered, commit-sized)
@@ -138,7 +143,10 @@ the grade between steps 1 and 2 reads it on; step 2 ships it.
   `ssa.chiral`; `data-class` and `class-of` in `erase.chiral`; `tail-pair` with no budget in
   `lib/lowering/mach/tail-area.chiral`; `Pass` and `pass-on?` in
   `lib/lowering/passes.chiral`; `pass-set.sh --grade` runnable. Any absent stops the run.
-- `E267`'s state read; §4 row E6 is in scope exactly when it is built.
+- `E267`'s state read; §4 row E6 is in scope exactly when it is built. Built, its own phase
+  holds a row at 40 B per read, 24 B of it the cell in the caller
+  (`docs/arcs/parts/emitted-speed-X14.md:265`); step 0 records that row's file, needle and
+  phase number from `E267`'s SPEC as built.
 - Phase 92 free: no `run_phase 92` in `tools/test/run-tests.sh` and no SPEC, arc or record
   naming it (72 to 90 claimed, 91 by `docs/elements/specs/E268-allocation-grid-every-alloc-instance-SPEC.md:129`).
   If taken, the next free number, stated in step 3's commit.
@@ -151,7 +159,8 @@ the grade between steps 1 and 2 reads it on; step 2 ships it.
   (the pass-off reading, which is E1's and E2's mutant run); `tools/bench/crypto-kernel.sh
   alloc` and `sites` recorded; `prog/e265-self-heap.prog` built and fed the compiler's
   blob, its `heap-allocated` figure recorded; the self-compile's wall time, best of five;
-  `prog/optimizer-census.prog`'s output saved.
+  `prog/compiler.prog`'s blob saved, checked non-empty, and `prog/optimizer-census.prog`'s
+  output over it saved.
 
 ### Step 1: the pass, its seats and its census, switched off
 
@@ -184,27 +193,36 @@ the grade between steps 1 and 2 reads it on; step 2 ships it.
     - the call site: in every TFn but the opaque ones, a call to `f` becomes a call to
       `f$w`; an unboxed result binds fresh `dsts`, and a result needing a box binds them and
       is followed by the one `i-con` the callee ran; a boxed argument at a `FLAT` position is
-      taken apart by a `tt-case` split before the call; an unboxed `i-con` is deleted.
+      taken apart by a `tt-case` split before the call.
+    - the body: in every TFn but the opaque ones, workers and callers alike and with a fact
+      or none, each `tt-case` on an unboxed register replaced by its branch under the
+      renaming (or its default where the constructor has no branch), and each unboxed
+      `i-con` deleted. A local `i-con` cased at once is the first of the three definitions
+      (§2, the scalar-replacement row).
     - the wrapper: `f` with its own signature, a `tt-case` on each `FLAT` parameter, the
       call to `f$w`, and the `i-con` when `RET(f)`, the call left as the tail pair when not.
     - the drop: a wrapper that no output TFn calls and whose name differs from the entry
       leaves.
     - `unbox-pool : (List DData) -> Str -> (List Str) -> (List TFn) -> UxR`, the datas, the
       entry, the opaque names and the pool, answering `(ux-out (fns (List TFn)) (changed
-      (List Str)))`: the output pool and every name rewritten or made.
+      (List Str)))`: the output pool and every name rewritten or made. The output keeps the
+      input's order: an unchanged TFn stays at its position, a worker takes its source's
+      position with its wrapper, when kept, after it, and a dropped wrapper leaves its
+      position empty, so a pool with no change comes out equal to its input.
   - `passes.chiral`: `(p-unbox)` after `(p-param)`, `pass-tag` 4, its header line naming
     the seat. `shipping-passes` unchanged.
   - `compile-back.chiral`: `(import "lowering/upper/unbox")`; `unbox-pairs : (List DData)
     Str (List (Pair TFn NFn)) -> UPR`, running `unbox-pool` with the opaque names
     `(filter disp? (fp-names pairs))`, erasing each changed TFn with `erase-fn`, keeping
-    every other pair, answering `(upr-ok pairs)` or `(upr-err m)` with `m` naming the TFn
+    every other pair at its position, answering `(upr-ok pairs)` or `(upr-err m)` with `m` naming the TFn
     and the erase reason; `lower-defs` and `back-program-x` take `entry` after `ps` and
     apply `unbox-pairs` to `pruned` when `(pass-on? ps (p-unbox))`, `upr-err` answering
     `br-err` (in `back-program-x`, `(pair (br-err m) nil)`); `back-program` takes `entry`
-    and passes it; the `declare`s with them; the header above `opt-tfns` gains one paragraph
+    first and passes it; the `declare`s with them; the header above `opt-tfns` gains one paragraph
     naming the pool seat and its switch.
   - `compile-all.chiral`: `ca-round`'s `back-program-x` call (`:39`) passes `entry`.
-  - `prog/e259-region-buffer.prog:150`: `back-program` takes `"compile-main"`.
+  - `prog/e259-region-buffer.prog:150`: `(back-program defs datas prims dsk)` becomes
+    `(back-program "compile-main" defs datas prims dsk)`.
   - `optimizer-census.prog`: after its per-def loop, the pool run at `oc-passes`
     (`lower-pool`, `prune-fix`, and `unbox-pool` when `p-unbox` is on), each changed TFn
     and its source TFn checked by `ck-fn` under one `CEnv` whose `fns` are the output
@@ -222,8 +240,9 @@ the grade between steps 1 and 2 reads it on; step 2 ships it.
   (`docs/definitions/working-discipline.md:35-41`). Before promote, each by `cmp` after a
   non-empty check: the compiler's blob compiled by step 0's promoted binary and by `C2`,
   byte-identical; the suite beside step 0's baseline with every phase as it was, N61, `Q`
-  and R6 green; the census output equal to step 0's but for the new `unbox` line, which
-  reads `changed=0`. Then promote.
+  and R6 green; the census root built from this step's `lib/` and run over step 0's saved
+  blob, its output equal to step 0's but for the new `unbox` line, which reads
+  `changed=0 made=0 dropped=0 ok=0 refused-new=0` with `p-unbox` off. Then promote.
 - **Size:** about 400 lines of `lib/`: `unbox.chiral` about 360 (the predicate and site
   index 50, the register summary 50, the fixpoint and worklist 85, the worker 70, the call
   site 70, the wrapper and drop 35), `compile-back.chiral` about 35, `passes.chiral` 3,
@@ -250,20 +269,27 @@ the grade between steps 1 and 2 reads it on; step 2 ships it.
 ### Step 2: ship it
 
 - **Target:** `lib/lowering/passes.chiral`; `tools/test/samples/e39/corpus.tsv`;
-  `tools/test/opt-census.sh`.
+  `tools/test/opt-census.sh`; when `E267` is built, the file step 0 recorded for its 40 B
+  row.
 - **Change:**
   - `passes.chiral`: `shipping-passes` becomes `(cons (p-fold) (cons (p-peep) (cons
     (p-unbox) nil)))`.
   - `corpus.tsv`: re-recorded by `tools/test/effect-row.sh --record` with the candidate as
     `CHIRALITY_COMPILE`; the diff moves only the `elf-sha256` column, and only on roots whose
-    closure holds a fact. A moved blob hash or observation stops the run.
-  - `opt-census.sh`: the `unbox` line pinned at the candidate's figures with
-    `refused-new=0`, one row reading it, and mutant MU (`unbox-pool` answering its input
-    unchanged) predicted red at that row alone; the existing pins re-read and left as they
-    are, since the per-def census does not see the pool.
+    closure holds a fact or a local `i-con` cased at once. A moved blob hash or observation
+    stops the run.
+  - `opt-census.sh`: one row reading the `unbox` line, `refused-new=0` and `changed` above
+    0, with no figure pinned, since the live blob moves with every compiler change (§2, the
+    census row); mutant MU (`unbox-pool` answering its input unchanged) predicted red at
+    that row alone. Rows 1 to 4 keep the pins that gate holds and this element reads none
+    of them.
+  - When `E267` is built: its 40 B row re-pinned at 16 B, the one row of another phase this
+    element moves, since the 16 B reading belongs to whichever of the two builds second
+    (`docs/arcs/parts/emitted-speed-X14.md:265`, `docs/elements/ledger.md:520`).
 - **Build:** the BUILD RULE in full. Emission changes for the compiler's own functions, so
   the first agreement is `C2 == C3`, and `C1 != C2` on its own reports a correct build.
-- **Before promote:** the suite beside the baseline with every subject's output unchanged,
+- **Before promote:** the suite beside the baseline with every subject's output unchanged but
+  `E267`'s re-pinned row when in scope,
   N61 green against the re-recorded corpus, `Q` and R6 green with no re-pin; the bench's
   `alloc` and `sites` re-run on the same host block as step 0's, `sD` at 0 B; the self-heap
   root rebuilt by the candidate and fed the same blob, its figure at or below step 0's; the
@@ -272,7 +298,8 @@ the grade between steps 1 and 2 reads it on; step 2 ships it.
   re-run after this element (`docs/arcs/emitted-speed-arc.md:275`). A self-heap figure above
   step 0's stops the run unpromoted: some path built more cells. The design sets no bar on
   compile time (`:323-327`), and the figure is recorded as its first measurement.
-- **Size:** 3 lines of `lib/`, the re-recorded corpus, about 15 lines of `opt-census.sh`. S.
+- **Size:** 3 lines of `lib/`, the re-recorded corpus, about 15 lines of `opt-census.sh`,
+  one pin of `E267`'s when in scope. S.
 - **Commit:** one, by pathspec, naming `C2 == C3`, the grade's record row, `sD`'s two
   figures and the self-heap pair.
 
@@ -359,6 +386,10 @@ the grade between steps 1 and 2 reads it on; step 2 ships it.
     - U12 `mk2` called only at sites that store its result: no fact, `mk2` unchanged.
     - U13 `sink(p)` passes its `P` parameter to a function that stores it, and a caller
       passes an `i-con` to `sink`: `FLAT(sink, 0)` false; allocation equal.
+    - U14 `loc(a, b)` builds a `P` by `i-con` and cases it at once in its own body, with no
+      call between: no fact, `loc` in the changed list, its output holding neither the
+      `i-con` nor the `tt-case`; checksums equal, the rewritten allocation 0 B against
+      24,000 B.
   - **L, the real pool**, the generator run on the blob of
     `tools/test/samples/e264/chacha-root.prog`, which imports `crypto/chacha` and returns
     `(bget (chacha-block k v 1) 0)` from fixed bytes: L1 the workers `qround$w` (four
@@ -368,9 +399,9 @@ the grade between steps 1 and 2 reads it on; step 2 ships it.
     dispatcher names them (design census, `:126-127`); L2 `refused-new=0` over that pool.
   - **E, compiled from source by the compiler under test**, subjects in
     `tools/test/samples/e264/`, each run under 8 MB:
-    - E1 `sd.prog`, the bench's `sD` (`tools/bench/crypto-kernel.sh:81-86`) frozen at
+    - E1 `sd.prog`, the bench's `sD` (`tools/bench/crypto-kernel.sh:82-87`) frozen at
       1,000 blocks: 0 B in the window, its checksum equal to step 0's.
-    - E2 `sa.prog`, the bench's `sA` (`:74-79`) frozen, and `sa0.prog`, the same imports
+    - E2 `sa.prog`, the bench's `sA` (`:75-80`) frozen, and `sa0.prog`, the same imports
       less `crypto/chacha` with a `compile-main` returning 0: the judge counts `48 8d 88
       28 00 00 00` equal in the two ELFs and `48 8d 88 88 00 00 00` absent from `sa`'s.
     - E3 `box.prog`, a function returning a two-field product, cased at one site and
@@ -386,14 +417,16 @@ the grade between steps 1 and 2 reads it on; step 2 ships it.
     - E6, when `E267` is built at step 0: the neuron bench's read subject at 16 B per read
       (`docs/elements/ledger.md:520`).
 - **Named phase:** Phase 92, `tools/test/unbox.sh`, judged by `prog/gate-unbox.chiral`.
-- **Mutants, each run:** eleven generator mutants, each the generator rebuilt over a
+- **Mutants, each run:** twelve generator mutants, each the generator rebuilt over a
   scratch `lib/` with one edit to `unbox.chiral`, and the pass-off reading of the E rows.
   - MB, `RET` admitting any returned register of the product type: U3 red (`RET(pick)`
     true, allocation above the original's).
   - MH, the returned parameter read through direct call sites only, the tail-call-away
     clause dropped: U5 red (`RET(r)` true, allocation above the original's).
-  - MT, a RET-to-RET tail call rewritten as a site needing a box: U4 red (exit 139 under
-    8 MB; allocation above 0 B).
+  - MT, the RET-to-RET tail pair emitted as a site needing a box: the call, the callee's
+    `i-con` over the call's `dsts`, and a `t-ret` of those `dsts`, so the `i-con` stands
+    between the call and its return and the pair is no longer a jump. U4 red (exit 139 under
+    8 MB, no checksum printed); the output stays well typed, so U11 holds.
   - MD, a site needing a box emitting its call twice: U2 red (two bytes per call), U9 red.
   - MS, a site needing a box passing the call's first result where the `i-con` stood: U2
     red, U11 red.
@@ -405,6 +438,8 @@ the grade between steps 1 and 2 reads it on; step 2 ships it.
   - MK, `ux-product` testing for one constructor alone: U8 red (a worker for `W`).
   - MG, the gain clause dropped: U12 red (a worker for `mk2`).
   - MF, `FLAT` admitting a parameter passed to a position `FLAT` does not hold: U13 red.
+  - MR, the body rewrite skipping a `tt-case` whose scrutinee an `i-con` in the same TFn
+    defines, and keeping that `i-con`: U14 red (`loc` unchanged, allocation 24,000 B).
   - The pass-off reading: E1 and E2 under step 0's promoted binary, red with the design's
     figures (4,696 B; seven and six, three 136 B sites), and E6 when in scope at E267's
     40 B per read, recorded in step 1's commit.
@@ -414,9 +449,11 @@ the grade between steps 1 and 2 reads it on; step 2 ships it.
   - Each red set is predicted in the judge and compared, as Phase 61's are.
 - **Beside the phase:** every other phase green beside step 0's baseline with every
   subject's output unchanged; N61 green against the corpus step 2 re-recorded; Phase 61's
-  `Q` and Phase 25's R6 green with their pins unmoved; `opt-census.sh` green with the
-  `unbox` row and MU red at it; the grade's record row present.
-- **Done when:** Phase 92 is green with MB, MH, MT, MD, MS, MW, MA, ME, MK, MG and MF each
+  `Q` and Phase 25's R6 green with their pins unmoved; `opt-census.sh`'s `unbox` row green
+  and MU red at it; `E267`'s phase green with its row at 16 B when in scope; the grade's
+  record row present. The allocation claim is read on the subjects that call
+  `heap-allocated` (§2, the suite row).
+- **Done when:** Phase 92 is green with MB, MH, MT, MD, MS, MW, MA, ME, MK, MG, MF and MR each
   reading its predicted red set, the pass-off E readings are in step 1's commit, the grade
   read `refused-new=0` with no `differs` line before step 2, and the promoted binary came
   out of a build that reached `C2 == C3`.
@@ -437,6 +474,9 @@ the grade between steps 1 and 2 reads it on; step 2 ships it.
     amended them (`docs/arcs/emitted-speed-arc.md:256-259`), and nothing here moves them.
   - The erasure bank's shard for the unboxed product, owed since `X2` (design `:55-61`),
     through `doc.py new-bank`.
+  - An allocation reading on a suite subject that never calls `heap-allocated`: no
+    instrument reads the arena from outside a run, and either way of building one is an
+    instrument of its own (§2, the suite row).
 - **Follow-on:** `emitted-speed/X10`, `emitted-speed/X11`, each wired behind `E280`'s switch
   after this element; `E267`.
 - **Related:** [[arcs/parts/emitted-speed-X3]], [[arcs/emitted-speed-arc]],
@@ -444,3 +484,32 @@ the grade between steps 1 and 2 reads it on; step 2 ships it.
   [[benchmarks/OPT-CANDIDATES-2026-09]], [[banks/erasure]], [[working-discipline]],
   `records/findings.md` `FD-153`; `E204`, `E256`, `E259`, `E263`, `E265`, `E266`, `E267`,
   `E280`.
+
+## 6. SPEC audit, 2026-11-08
+
+Read against the working tree at `46df72a5` with other lanes' uncommitted hunks. Every
+`lib/`, `prog/` and `tools/` citation opened, and every cited line of the `E263`, `E265`,
+`E266`, `E267`, `E268` and `E280` SPECs, the design and the arc. No build, phase, suite,
+census or lint but `prose-lint` ran.
+
+**Verdict: PASS.** No author-tier FLAG.
+
+| # | check | finding |
+|---|---|---|
+| 1 | Citation truth | the code citations hold: `back-program-x` `:426-440` with `pruned` at `:433` and the `BR` at `:435`, `lower-defs` `:277-281`, `back-program` `:341-345`, `disp?` `:361`, `u-apply-name` `closconv.chiral:1351`, `seed-env` and its call, `rmap-block`, `outline`, `bind-dsts`, the `E204` walk, `ca-round`'s `entry`, the bench's byte count, the `ub-` names, Phase 92 free. FIXes: `E266` SPEC `:124-126` to `:128-130` for `tail-pair`; `E280` SPEC `:24-25` to `:23-24`; `def-sigs` `:84-93` to `:84-87`; the bench's `sA` `:74-79` to `:75-80` and `sD` `:81-86` to `:82-87` |
+| 2 | Code-forces honesty | the guard's drop holds: design question 6 resolves it "refused until `X13` lifts the demotion" (design `:435`), `E266` is `X13`'s element and puts itself before this one (`E266` SPEC `:27-28`, `:356-357`), and step 0 stops unless `tail-pair` reads with no budget. With the prefilter gone every condition stays positive in the facts, so the termination argument (design `:301-310`) stands. The `entry` re-take holds both ways: `E280` writes `back-program`'s body and keeps its signature (`E280` SPEC `:78`, `:144`), no gate needle reads `prog/e259-region-buffer.prog:150`, and none of `E280`'s seven foreign needles or its mutant texts is written here. FIX: `back-program` takes `entry` first and the `:150` text is stated before and after. The image claim holds for `Q` and R6 by their imports and the prelude's eleven defs. FIX: the claim kept a fact-free pool byte-identical without saying the output keeps the input's order; the order is now stated. FIX: the design's unboxed-register rule names a local `i-con` as its first definition (design `:250-255`) and `E267` leaves `PoolReadR`'s cell to that rule (`emitted-speed-X14.md:265`), while step 1 replaced a `tt-case` by its branch only inside a worker and deleted the `i-con` beside it; the body rewrite now runs in every TFn not held opaque, with a §2 row, U14 and mutant MR. FIX: the `lower-defs` probe changes its listing at step 2, where the pass ships, and step 1's text named step 1 |
+| 3 | Plan sizing | step 1 one commit at `C1 == C2` with the pass off, step 2 one commit at `C2 == C3`, step 3 no compiler source; each `lib/`/`prog/` step carries the build rule. FIX: step 1's census check compared output over the live blob, which the new module grows; both readings now run over step 0's saved blob, as `E280`'s does (`E280` SPEC `:183-184`). FIX: `opt-census.sh` is dispatched by no `run_phase` line and its rows 1 to 4 pin a blob every compiler change moves (`E280` SPEC `:349-350`), so "existing pins left as they are" and "`opt-census.sh` green" claimed what no run can show; the new row reads `refused-new=0` and `changed` above 0, and rows 1 to 4 are read by nothing here. FIX: when `E267` lands first its 40 B row reads 16 B after step 2, which "every phase as it was" would stop on; step 0 records the row and step 2 re-pins it |
+| 4 | Gate soundness | each mutant names its red set and each runs at the U level, the pass-off reading at the E level. MT replaces the guard's mutant and keeps its observable, a 1M-iteration loop under 8 MB. FIX: MT's edit stated as the call, the `i-con` and a `t-ret` of the call's `dsts`, so the output stays well typed and U4 alone reddens; its red set read "allocation above 0 B", which a run that dies at exit 139 never prints. The allocation narrowing is honest: `heap-allocated` is a crossing the subject calls (`lib/ports/process.port:36`), the suite's present readers are the five `e259/w*.prog` subjects and two in `span-over.sh`, all held equal by "output unchanged", and a whole-suite reading needs an arena read from outside the run, which the tree lacks and which would be an instrument of its own. FIX: a §2 row, §4 and §5 state it |
+| 5 | Residue | every `E#` named is minted (`E204` to `E284`); `E267`'s SPEC is a scaffold, which step 0 reads as built or not |
+
+**Prior art.** `FD-153` (`records/findings.md:5119-5140`) pins GHC's worker/wrapper,
+MLton's flattening and flambda 2's reaper. The four forks this SPEC takes are internal; the
+SPEC names GHC's simplifier re-run as unpinned and rests the no-second-`fold` choice on the
+grade's attribution. This audit ran no query outside the tree.
+
+**Not verified here.** That `E266`'s area fixpoint covers U4's shape, nine words in and
+eight out across a self tail call, with one result in the zone (`E263` SPEC `:294-295`);
+`E266`'s gate rows carry a two-word result past six arguments and no stack result. Every
+mutant's red set and every figure by a run. That no phase landing before this element pins
+an allocation figure the pass lowers: step 0's baseline and "every phase as it was" stop
+the run on one.
