@@ -1201,3 +1201,18 @@ The author's direction on the clock, taken in session 294b32ac, and the class it
 **Added after the E268 audit (PASS, audited).** PRB-179: `E84`'s audited SPEC has no steps for `E268` landing first (step 0 records whether Phase 91 is registered; step 2, the `alo-room` commit, makes `E268`'s addendum edits; §4 expects Phase 91 green). Queue: **MO117** `revisit` `E84`'s SPEC against PRB-179.
 
 **Added after E276's first full build.** C1 == C2 at 2,048,376 B; R11 read `cannot infer type parameters of some` through `solve-slots` (PRB-170, `E290`); pinned to that line, and `E290`'s SPEC carries the re-pin. Master moved under the build (`E273` step 1 changed the binary), so steps 0 and 1 redo at the new HEAD.
+
+## Clock track, paused 2026-11-08, resume here
+
+Paused on the author's word (the host was overloaded). Session 795d33d3. Scratch is archived at `records/probes/session-795d33d3.tar.xz`.
+
+**Built and committed:** goal `ambient-primitives` (`f53dd365`), `docs/arcs/clock-arc.md` with rows `TI1` to `TI12` (`8664c70e`), FD-176 the calendar algorithms (`28aeb7a0`, `46df72a5`), `docs/banks/time.md`, and designs for `clock/TI3` (`6fc2b914`), `TI4` (`82fe23af`) and `TI6` (`a8964e87`), each `designed`, none audited.
+
+**Stopped mid-stage, re-run whole:** the DESIGN audit of `clock/TI3` (it had written probes under `p/` in the archive and nothing in the tree), and the `research` run owed by `TI4` §2 on how typed date libraries separate instant, date, duration and period (`java.time`, `chrono`, Haskell `time`, Temporal), which `TI5`'s design needs. Neither left an edit.
+
+**Next, in order:** the TI3 audit, then TI4's and TI6's; mint on each PASS; then the typed-library research and `TI5`'s design; `TI7` and `TI9` need the tzdata and EDTF pins first. `TI1`, `TI2`, `TI12` wait on `:754`.
+
+**For the author:** `:754`, how a `Clock` is obtained. The session recommended (b), the entry hands in the root capabilities, over (c), which mints from `Unit` now and defers the proper shape.
+
+**Also standing from this session:** scriba is committed through `70f908a4` (window splits) and `e66b0eab` (PRB-157, mode faces); side-by-side `:vsplit` is owed (needs per-column clipping). The full suite has not been rerun end to end since `8c95802a`; its four reds were each green run alone. `tools/contain/contain.sh` caps at 3072 MB.
+
