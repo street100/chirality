@@ -4,7 +4,7 @@
 ; subset, sound-incomplete), emptiness decided FIRST so vacuous truth is
 ; structural. Pure, total. refine.py stays the oracle; this PROVIDES
 ; entails/Constraint to E10 (occurrence typing). Kernel untouched.
-; Non-goal: the full-predicate REFACTOR (solver, inter-variable arith) -> E41.
+; Non-goal: the full-predicate REFACTOR (solver, inter-variable arith) -> E41. E275's bitwise rules end the file.
 (import "prelude/prelude")
 
 ; the five predicate operators (refine.py _OPS): >= > <= < <>
@@ -166,3 +166,38 @@
       (g-none env)
       ((g-lt var bnd) (add-atom env var (pick-atom on-true (lt-atom bnd) (ge-atom bnd))))
       ((g-le var bnd) (add-atom env var (pick-atom on-true (le-atom bnd) (gt-atom bnd)))))))
+; ============================================================ E275: bitwise transfer rules
+; checker-core/CK36. The kernel's walk on check-against's refused branch reads each
+; operand as (some h), non-negative with ceiling h >= 0, or none, "may be negative",
+; and each rule answers the same way. Every answer is [0, h] with h >= 0, so none is
+; empty; no rule adds, subtracts or calls c-atom, so none wraps.
+(def bt-top I64 9223372036854775807)
+(def bt-lit (-> I64 (Maybe I64))
+  (lam (k) (case (<i k 0) (true none) (false (some k)))))
+(def bt-nn (-> Constraint (Maybe I64))
+  (lam (c) (case c ((constraint lo hi ex sym)
+    (case lo
+      (none none)
+      ((some l) (case (<i l 0)
+        (true none)
+        (false (case hi
+          (none (some bt-top))
+          ((some h) (case (<i h 0) (true none) (false (some h)))))))))))))
+(def bt-has (-> (Maybe I64) Bool) (lam (a) (case a (none false) ((some x) true))))
+(def bt-c0 (-> (Maybe I64) I64) (lam (a) (case a (none 0) ((some x) x))))
+(def bt-sm (-> I64 I64 I64) (lam (h k) (bor h (shr h k))))
+(def bt-smear (-> I64 I64)
+  (lam (h) (bt-sm (bt-sm (bt-sm (bt-sm (bt-sm (bt-sm h 1) 2) 4) 8) 16) 32)))
+(def bt-band (-> (Maybe I64) (Maybe I64) (Maybe I64))
+  (lam (a b) (case a
+    (none b)
+    ((some x) (case b (none a) ((some y) (case (<i x y) (true a) (false b))))))))
+(def bt-bor (-> (Maybe I64) (Maybe I64) (Maybe I64))
+  (lam (a b) (case (and (bt-has a) (bt-has b))
+    (false none)
+    (true (some (bt-smear (case (<i (bt-c0 a) (bt-c0 b)) (true (bt-c0 b)) (false (bt-c0 a)))))))))
+(def bt-shr (-> (Maybe I64) I64 (Maybe I64))
+  (lam (a s) (case (and (<=i 1 s) (<=i s 63))
+    (false none)
+    (true (case a (none (some (shr -1 s))) ((some h) (some (shr h s))))))))
+(def bt-ceil-c (-> I64 Constraint) (lam (h) (constraint (some 0) (some h) nil nil)))

@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(def p (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+; E275 R2: bor with a bare operand may be negative; refused (MT3)
+(def r2 (-> I64 (refine I64 (>= 0) (< 256))) (lam (v) (bor 128 v)))
+(def compile-main (=> I64 I64) (lam (n) 0))

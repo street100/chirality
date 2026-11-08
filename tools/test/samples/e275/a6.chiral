@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(def p (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+; E275 A6: bor 192 over shr cp 6, cp narrowed to [128, 2047], an argument at p; runs to 195
+(def a6 (-> I64 I64) (lam (cp) (case (<i cp 128) (true 0) (false (case (<i cp 2048) (true (p (bor 192 (shr cp 6)))) (false 0))))))
+(def compile-main (=> I64 I64) (lam (n) (a6 233)))

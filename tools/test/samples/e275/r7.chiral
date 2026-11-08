@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(def p (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+; E275 R7: band over v narrowed to the empty [0, -1]; refused (MT4)
+(def r7 (-> (refine I64 (>= 0)) I64) (lam (v) (case (<i v 0) (true (p (band v 4096))) (false 0))))
+(def compile-main (=> I64 I64) (lam (n) 0))

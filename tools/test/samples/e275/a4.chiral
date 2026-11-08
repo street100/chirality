@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(def p (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+; E275 A4: bxor of two byte binders stays a byte; runs to 165
+(def a4 (-> (refine I64 (>= 0) (< 256)) (refine I64 (>= 0) (< 256)) (refine I64 (>= 0) (< 256))) (lam (a b) (bxor a b)))
+(def compile-main (=> I64 I64) (lam (n) (a4 170 15)))

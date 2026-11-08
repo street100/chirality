@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(def p (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+; E275 R1: band at a negative mask proves nothing; refused (MT1)
+(def r1 (-> I64 (refine I64 (>= 0) (< 256))) (lam (v) (band v -1)))
+(def compile-main (=> I64 I64) (lam (n) 0))

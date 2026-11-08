@@ -1,0 +1,278 @@
+; gate-refine-bits.chiral -- E275's native judge
+; (docs/elements/specs/E275-bitwise-transfer-functions-over-refinement-SPEC.md §3 step 1, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-refine-bits-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/refine-bits.sh, which hands
+; it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where each compile writes its ELF
+;   fx <row> <blob>       a source of tools/test/samples/e275/, resolved under
+;                         lib:prog and not appended (each holds its own
+;                         compile-main)
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                         prog/compiler.prog over a scratch lib/ with one edit
+;                         to typing/refine, the base file and the edited copy
+;
+; Each compile is a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <out>` (prog/gate-region-buffer.chiral's form); an emitted ELF
+; runs through gj-run and its exit is the observation. Every source imports
+; prelude/prelude alone, which no mutant edits, so one blob serves every
+; compiler. Every deadline is here.
+;
+; The rows, each on the meaning of its program (SPEC §4):
+;   A1-A6  a bitwise term checked against a byte refinement is admitted; the
+;          program compiles and its ELF exits the byte (255 240 251 165 169 195)
+;   R1-R8  refused, `load: cannot prove refinement`: a negative mask, an
+;          operand that may be negative, a count outside 1 to 63, a missing
+;          ceiling, a mask one past a byte, an empty narrowed operand, the
+;          smear's top bit
+;   I1     the instruction semantics the rules lean on, run natively, exit 0
+;   M0 and MT1-MT7, each mutant compiler run over every row, its source
+;          asserted to differ from the base, its whole red set pinned. MT1 to
+;          MT5 are SPEC §4's; MT6 and MT7 are the SPEC audit's two probes
+;          (the SPEC's "Holes" list; .planning/DISPATCH-QUEUE.md MO43):
+;   MT1  bt-lit reads a negative literal non-negative             R1
+;   MT2  shr fires at counts 0 and 64                            R3
+;   MT3  bor and bxor fire with one operand non-negative          R2 R4
+;   MT4  bt-nn drops the negative-ceiling test                    R7
+;   MT5  the smear as one OR of shifts of the original ceiling    R8
+;   MT6  bt-nn reads a missing ceiling as 255                     R5
+;   MT7  bt-ceil-c's ceiling one short                            R6 R8
+;
+; The judge declares no extern and no porttype, and its import closure holds
+; neither typing/kernel nor typing/refine.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gbt-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gbt-get key r)))))))
+
+(def gbt-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gbt-all key r)))
+          (false (gbt-all key r)))))))
+
+(def gbt-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gbt-nth (-> I64 (List Str) Str))
+(def gbt-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gbt-nth (- i 1) r)))))))
+
+(def gbt-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one run --------------------------------------------------
+(def gbt-cdl Deadline (dl-ms 120000))
+(def gbt-rdl Deadline (dl-ms 20000))
+
+(def gbt-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+      (cons cc (cons blob (cons out nil)))))) gbt-cdl gr-none)))
+
+; cmp -s of two files: `ran exit 1` when they differ
+(def gbt-cmp (=> Str Str GjRunR)
+  (lam (a b)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec cmp -s \"$0\" \"$1\"" (cons a (cons b nil))))) gbt-rdl gr-none)))
+
+(def gbt-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+; ---- rows ------------------------------------------------------------------
+(data GbtRow () (gbt-row (label Str) (e Expect) (got Obs)))
+
+(def gbt-unproved Str "load: cannot prove refinement")
+
+; the ELF path for row `id` under compiler tag `tag`
+(def gbt-out (-> (List Str) Str Str Str)
+  (lam (ls tag id) (str-cat (gbt-get "tmp" ls) (str-cat "/" (str-cat tag (str-cat "-" id))))))
+
+; a refuse row: the compile fails with the unproved refinement on stderr, or
+; observes `compiled` when it built the program.
+(def gbt-refuse (=> Str Str (List Str) Str Str Str GbtRow)
+  (lam (cc tag ls id title law)
+    (gbt-row (str-cat id (str-cat " " title))
+      (ex-has (obk-given id) (str->bytes gbt-unproved) (pv-meaning law))
+      (let (r (gbt-compile cc (gbt-get (str-cat "fx " id) ls) (gbt-out ls tag id)))
+        (case (str-eq (gbt-show r) "ran exit 0")
+          (true (ob-stderr (str->bytes "compiled")))
+          (false (case r ((gj-ran x out err) err) (_ (ob-stderr (str->bytes (gj-run-show r)))))))))))
+
+; a run row: the program compiles and its ELF exits `want`; a failed compile
+; is observed as `compile: <what the child did>`.
+(def gbt-run (=> Str Str (List Str) Str Str I64 Str GbtRow)
+  (lam (cc tag ls id title want law)
+    (gbt-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes (str-cat "ran exit " (i64->str want)))) (pv-meaning law))
+      (let (out (gbt-out ls tag id))
+        (let (r (gbt-compile cc (gbt-get (str-cat "fx " id) ls) out))
+          (case (str-eq (gbt-show r) "ran exit 0")
+            (true (ob-bytes (str->bytes (gbt-show (gj-run out gbt-rdl gr-none)))))
+            (false (ob-bytes (str->bytes (str-cat "compile: " (gbt-show r)))))))))))
+
+(def gbt-law Str "docs/elements/specs/E275-bitwise-transfer-functions-over-refinement-SPEC.md §4")
+
+; every row, in SPEC §4's order, compiled by `cc`, its ELFs under tag `tag`
+(def gbt-rows (=> Str Str (List Str) (List GbtRow))
+  (lam (cc tag ls)
+    (cons (gbt-run cc tag ls "A1" "(band v 255), v bare, proves a byte; runs to 255" 255
+            "band with one operand non-negative gives [0, min of the non-negative ceilings] (design §4)")
+    (cons (gbt-run cc tag ls "A2" "(band (shr d 8) 255) proves a byte; runs to 240" 240
+            "shr at a literal count reads [0, 2^56 - 1] for a bare operand; band takes the mask's ceiling")
+    (cons (gbt-run cc tag ls "A3" "(band 255 v), the mask on the left; runs to 251" 251
+            "band is symmetric in which operand is non-negative")
+    (cons (gbt-run cc tag ls "A4" "(bxor a b) over two byte binders stays a byte; runs to 165" 165
+            "bxor of two non-negative operands gives [0, smear of the larger ceiling]")
+    (cons (gbt-run cc tag ls "A5" "(bor 128 (band cp 63)) proves a byte; runs to 169" 169
+            "bor of [0, 128] and [0, 63] smears to [0, 255]")
+    (cons (gbt-run cc tag ls "A6" "(p (bor 192 (shr cp 6))), cp narrowed to [128, 2047]; runs to 195" 195
+            "a narrowed binder's ceiling feeds shr: 2047 >> 6 is 31, and bor 192 smears to 255")
+    (cons (gbt-refuse cc tag ls "R1" "(band v -1) is refused: a negative mask proves nothing"
+            "a negative literal may be negative, so band with a bare v reads none")
+    (cons (gbt-refuse cc tag ls "R2" "(bor 128 v), v bare, is refused"
+            "bor needs both operands non-negative: v's bit 63 survives the or")
+    (cons (gbt-refuse cc tag ls "R3" "(shr v 64) against [0, 0] is refused"
+            "shr fires only at a literal count from 1 to 63 (CWE-1335)")
+    (cons (gbt-refuse cc tag ls "R4" "(bxor v 255), v bare, is refused"
+            "bxor needs both operands non-negative")
+    (cons (gbt-refuse cc tag ls "R5" "(p (bor 240 (shr cp 18))), cp floored at 65536, is refused"
+            "a missing ceiling over a non-negative floor reads 2^63 - 1, so shr 18 leaves 2^45 - 1")
+    (cons (gbt-refuse cc tag ls "R6" "(band v 256) is refused: [0, 256] is one past a byte"
+            "the range handed to entails is [0, h] with h the ceiling itself")
+    (cons (gbt-refuse cc tag ls "R7" "(p (band v 4096)), v narrowed to the empty [0, -1], is refused"
+            "an operand counts non-negative only if its ceiling is too (CVE-2021-3490's class)")
+    (cons (gbt-refuse cc tag ls "R8" "(bor a b) over [0, 2^62] twice against [0, 2^63 - 2] is refused"
+            "the six cumulative smear steps reach 2^63 - 1 from 2^62 (design §5.1)")
+    (cons (gbt-run cc tag ls "I1" "the instruction semantics the four rules lean on; runs to 0" 0
+            "design §5.1, Q10, Q12: a nonzero exit names the first failing identity")
+          (the (List GbtRow) nil))))))))))))))))))
+
+(def gbt-pass? (-> GbtRow Bool)
+  (lam (r) (case r ((gbt-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gbt-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gbt-reds (-> (List GbtRow) Str))
+(def gbt-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gbt-pass? r)
+          (true (gbt-reds q))
+          (false (case r ((gbt-row l e g) (str-cat (gbt-first-word l) (str-cat " " (gbt-reds q)))))))))))
+
+(declare gbt-print (=> GjCount (List GbtRow) GjCount))
+(def gbt-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gbt-row l e g) (gbt-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column and the audit's probes.
+(def gbt-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MT1") "R1 ")
+          ((str-eq label "MT2") "R3 ")
+          ((str-eq label "MT3") "R2 R4 ")
+          ((str-eq label "MT4") "R7 ")
+          ((str-eq label "MT5") "R8 ")
+          ((str-eq label "MT6") "R5 ")
+          ((str-eq label "MT7") "R6 R8 ")
+          (else "?"))))
+
+(def gbt-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MT1") "a negative literal reads non-negative: bt-lit answers (some k)")
+          ((str-eq label "MT2") "shr fires at counts 0 and 64, where (shr -1 s) is -1")
+          ((str-eq label "MT3") "bor and bxor fire with one operand non-negative")
+          ((str-eq label "MT4") "bt-nn keeps a negative ceiling, so [0, -1] reads non-negative")
+          ((str-eq label "MT5") "the smear as one OR of shifts of the original ceiling")
+          ((str-eq label "MT6") "bt-nn reads a missing ceiling over a non-negative floor as 255")
+          ((str-eq label "MT7") "bt-ceil-c hands entails [0, h - 1]")
+          (else "an unknown mutant"))))
+
+(def gbt-mut-row (=> GjCount (List Str) Str GjCount)
+  (lam (c ls line)
+    (let (w (gbt-words line))
+      (let (label (gbt-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gbt-what label))))
+          (let (base (gbt-read (gbt-nth 2 w)))
+            (let (mut (gbt-read (gbt-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (blen (gbt-read (gbt-nth 1 w))) 0)
+                    (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                    (false
+                      (case (str-eq (gbt-show (gbt-cmp (gbt-nth 1 w) (gbt-get "cc" ls))) "ran exit 1")
+                        (false (gj-fail c lab "the mutant compiler is not shown to differ from cc (cmp)"))
+                        (true
+                          (let (reds (gbt-reds (gbt-rows (gbt-nth 1 w) label ls)))
+                            (case (=i (str-len reds) 0)
+                              (true (gj-fail c lab "survived: every row green"))
+                              (false
+                                (case (str-eq reds (gbt-pinned label))
+                                  (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                  (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gbt-pinned label) "]")))))))))))))))))))))))
+
+(declare gbt-muts (=> GjCount (List Str) (List Str) GjCount))
+(def gbt-muts
+  (lam (c ls ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gbt-muts (gbt-mut-row c ls m) ls r)))))
+
+(def gbt-mut-names Str "MT1 MT2 MT3 MT4 MT5 MT6 MT7 ")
+
+(declare gbt-labels (-> (List Str) Str))
+(def gbt-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gbt-nth 0 (gbt-words m)) (str-cat " " (gbt-labels r)))))))
+
+(def gate-refine-bits-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gbt-get "cc" ls))
+        (let (rows (gbt-rows cc "cc" ls))
+        (let (c1 (gbt-print gj-zero rows))
+          (let (c2 (case (str-eq (gbt-get "mode" ls) "full")
+                     (true
+                       (let (ms (gbt-all "mut" ls))
+                         (gbt-muts
+                           (gj-row c1 "M0 the seven mutants are each handed in once, and cc's red set is empty"
+                             (ex (obk-given "M0") (ob-bytes (str->bytes (str-cat gbt-mut-names "| "))) (pv-meaning gbt-law))
+                             (ob-bytes (str->bytes (str-cat (gbt-labels ms) (str-cat "| " (gbt-reds rows))))))
+                           ls ms)))
+                     (false c1)))
+            (gj-tally "refine-bits" c2))))))))

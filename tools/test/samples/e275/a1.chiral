@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(def p (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+; E275 A1: band at the mask 255 proves a byte from a bare binder; runs to 255
+(def a1 (-> I64 (refine I64 (>= 0) (< 256))) (lam (v) (band v 255)))
+(def compile-main (=> I64 I64) (lam (n) (a1 -1)))

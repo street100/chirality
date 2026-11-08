@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(def p (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+; E275 R3: shr at the count 64 is outside the window; refused (MT2)
+(def r3 (-> I64 (refine I64 (>= 0) (<= 0))) (lam (v) (shr v 64)))
+(def compile-main (=> I64 I64) (lam (n) 0))

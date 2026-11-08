@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(def p (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+; E275 R5: bor 240 over shr cp 18, cp floored at 65536 with no ceiling; refused (MT6)
+(def r5 (-> I64 I64) (lam (cp) (case (<i cp 65536) (true 0) (false (p (bor 240 (shr cp 18)))))))
+(def compile-main (=> I64 I64) (lam (n) 0))

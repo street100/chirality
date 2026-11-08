@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(def p (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+; E275 A2: band over shr d 8 at the mask 255; runs to 240
+(def a2 (-> I64 (refine I64 (>= 0) (< 256))) (lam (d) (band (shr d 8) 255)))
+(def compile-main (=> I64 I64) (lam (n) (a2 -4096)))

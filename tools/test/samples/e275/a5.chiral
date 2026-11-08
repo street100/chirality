@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(def p (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+; E275 A5: bor 128 over band cp 63 reads 255; runs to 169
+(def a5 (-> I64 (refine I64 (>= 0) (< 256))) (lam (cp) (bor 128 (band cp 63))))
+(def compile-main (=> I64 I64) (lam (n) (a5 233)))

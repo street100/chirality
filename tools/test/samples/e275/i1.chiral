@@ -1,0 +1,42 @@
+; E275 I1: the instruction semantics the four rules lean on (design §5.1, Q10, Q12).
+(import "prelude/prelude")
+
+(def iq (-> I64 I64 I64 I64 I64)
+  (lam (i got want rest) (case (=i got want) (true rest) (false i))))
+
+(def ids (-> I64 I64)
+  (lam (n)
+    (let (z (- n n))
+    (let (m1 (- z 1))
+    (let (m5 (- z 5))
+    (let (mn (- (- z 9223372036854775807) 1))
+    (let (c64 (+ z 64))
+      (iq 1 (band m5 255) 251
+      (iq 2 (band m1 255) 255
+      (iq 3 (band mn 255) 0
+      (iq 4 (% m5 256) 251
+      (iq 5 (% m1 256) 255
+      (iq 6 (% mn 256) 0
+      (iq 7 (% m1 7) 6
+      (iq 8 (shr m1 56) 255
+      (iq 9 (band 255 m5) 251
+      (iq 10 (band m1 2147483648) 2147483648
+      (iq 11 (band 2147483648 m1) 2147483648
+      (iq 12 (band m1 4294967295) 4294967295
+      (iq 13 (band m1 4611686018427387904) 4611686018427387904
+      (iq 14 (band mn 4611686018427387904) 0
+      (iq 15 (band m1 9223372036854775807) 9223372036854775807
+      (iq 16 (band 9223372036854775807 mn) 0
+      (iq 17 (bor z 2147483648) 2147483648
+      (iq 18 (bxor m1 4294967296) -4294967297
+      (iq 19 (bxor m1 2147483648) -2147483649
+      (iq 20 (shr m1 1) 9223372036854775807
+      (iq 21 (shr m1 63) 1
+      (iq 22 (shr m1 0) -1
+      (iq 23 (shr m1 64) -1
+      (iq 24 (shr m1 -1) 1
+      (iq 25 (shr m1 z) -1
+      (iq 26 (shr m1 c64) -1
+        0)))))))))))))))))))))))))))))))))
+
+(def compile-main (=> I64 I64) (lam (n) (ids n)))

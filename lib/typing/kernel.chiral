@@ -560,6 +560,10 @@
 (declare obase-i64?      (-> Value Bool))
 (declare operand-ok?     (-> Value Bool))
 (declare check-against   (-> Sig Ctx Value Term Value Constraint CkR))
+(declare bt-rng          (-> Sig Ctx Value Term (Maybe I64)))
+(declare bt-leaf         (-> Sig Ctx Value Term (Maybe I64)))
+(declare bt-op           (-> Sig Ctx Value Str Term Term Term (Maybe I64)))
+(declare bt-entails?     (-> Sig Ctx Value Term Constraint Bool))
 (declare refine-entails? (-> Value Constraint Bool))
 (declare subtype-into    (-> I64 Value Value Constraint Bool))
 (declare unann-lit       (-> Term (Maybe I64)))
@@ -1641,7 +1645,39 @@
               (true (ck-ok u))
               (false (case (unann-lit t)
                        ((some k) (case (satisfies cns k) (true (ck-ok u)) (false (ck-err (r-judged (subj-none) (jg-refine-unproved))))))
-                       (none (ck-err (r-judged (subj-none) (jg-refine-unproved)))))))))))))
+                       (none (case (bt-entails? sig c amb t cns) (true (ck-ok u)) (false (ck-err (r-judged (subj-none) (jg-refine-unproved)))))))))))))))
+
+; E275 (checker-core/CK36): the bitwise transfer walk, read only on check-against's
+; refused branch, so no inferred type changes. A bare literal is its own point; band,
+; bor, bxor and shr at a bare literal count on the prim spine take typing/refine's rule;
+; any other term infers and reads its refinement, and a failed inference reads none.
+(def bt-rng
+  (lam (sig c amb t)
+    (case t
+      ((t-lit-i k) (bt-lit k))
+      ((t-app g a1) (case g
+                      ((t-app h a0) (case h
+                                      ((t-prim op) (bt-op sig c amb op a0 a1 t))
+                                      (_ (bt-leaf sig c amb t))))
+                      (_ (bt-leaf sig c amb t))))
+      (_ (bt-leaf sig c amb t)))))
+(def bt-leaf
+  (lam (sig c amb t)
+    (case (infer sig c amb t)
+      ((tc-err m) none)
+      ((tc-ok ity iu) (case (base-cns ity) (none none) ((some cc) (bt-nn cc)))))))
+(def bt-op
+  (lam (sig c amb op a0 a1 t)
+    (case (str-eq op "band")
+      (true (bt-band (bt-rng sig c amb a0) (bt-rng sig c amb a1)))
+      (false (case (or (str-eq op "bor") (str-eq op "bxor"))
+        (true (bt-bor (bt-rng sig c amb a0) (bt-rng sig c amb a1)))
+        (false (case (str-eq op "shr")
+          (true (case a1 ((t-lit-i s) (bt-shr (bt-rng sig c amb a0) s)) (_ none)))
+          (false (bt-leaf sig c amb t)))))))))
+(def bt-entails?
+  (lam (sig c amb t cns)
+    (case (bt-rng sig c amb t) (none false) ((some h) (entails (bt-ceil-c h) cns)))))
 
 ; ============================================ E04 #6 R3: the narrow hook (case)
 ; Ports refine.py _narrow: when a case scrutinee is a comparison of a variable

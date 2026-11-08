@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(def p (-> (refine I64 (>= 0) (< 256)) I64) (lam (x) x))
+; E275 R8: bor of two [0, 2^62] operands reaches 2^63 - 1; refused (MT5)
+(def r8 (-> (refine I64 (>= 0) (<= 4611686018427387904)) (refine I64 (>= 0) (<= 4611686018427387904)) (refine I64 (>= 0) (<= 9223372036854775806))) (lam (a b) (bor a b)))
+(def compile-main (=> I64 I64) (lam (n) 0))
