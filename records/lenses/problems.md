@@ -2518,3 +2518,31 @@
 - checked:  2026-11-08
 - owner:    `E267` (FIXED in SPEC), assigned 2026-11-08 by the session: the SPEC's step 1 rewrites `:1243-1244` to `size - off` and `room < len`, with gate row R11 and mutant M-WRAPW (`docs/elements/specs/E267-pool-read-returns-bytes-alone-SPEC.md` §3, §4)
 - from:     none
+
+### PRB-182 a refusal prints a control byte from the source raw, so a checked file writes escape sequences into the terminal that runs `bin/chirality check`
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    the reader's atom end, `lib/surface/sexp.chiral:72-78`; `dg-msg`'s subject names on every `load: ` line (`lib/lowering/compile-front.chiral:514`); `pp-esc1`, `lib/surface/pretty.chiral:259-266`
+- claim:    A diagnostic is evidence a person reads (`lib/typing/diag.chiral:538-542`); [[banks/attack-position]] Shard 3 lists the terminal among the interpreters that read output (`docs/banks/attack-position.md:97-103`).
+- measured: **2026-11-08** at `f05fa943`, one `bin/chirality check` (contained, 1024 MB) over a file holding `(def g I64 zz` ESC `[2Jzz)`: stderr reads `load: unknown name zz\033[2Jzz`, byte 27 raw (`od -c`). The reader ends an atom at whitespace, `(`, `)`, `"` and `;` alone, so a name holds any other byte, and the refusal prints the name as read. Read from source, no run: `pp-quote` escapes newline, tab, `"` and `\` and passes every other byte (`pretty.chiral:259-266`), so a string literal printed through `dg-doc` carries control bytes as well, on no live path today (`dg-doc` has no caller under `lib` or `prog`). Related, same probe session: a source global can be named `#elided` (`(def #elided I64 1)` checks `OK`), so the `#i` fallback and `E278`'s `#unresolved` (`docs/elements/specs/E278-stuck-case-own-neutral-unresolved-SPEC.md:72`) print as text a source name can spell. CWE 150 (`CVCWECSV:128`), 117 (`:100`), 116 (`:99`); [[bug-classes]] holds no row for 150. Found by `checker-core/CK51`'s position sweep.
+- evidence: `docs/arcs/parts/checker-core-CK51.md` §5a and §7, probes x and h, sources at the session scratchpad `ck51/p/esc.chiral`, `ck51/p/hash.chiral`
+- checked:  2026-11-08
+- owner:    `checker-core/CK53`, opened 2026-11-08 from this entry; before that: none. Shard 3 of [[banks/attack-position]] is unswept; its sweep, by the orchestrating session, decides the home: refusal of control bytes in a name at the reader, or neutralization at every egress of a diagnostic
+- from:     `checker-core/CK51` design
+
+### PRB-183 the comparison walks a shared value unshared, so a type built by `let` in a type index costs `2^N` time to check against itself
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    `conv` and `conv-struct` in `lib/typing/kernel.chiral`; `ensure-escapes`' `quote-val`, `kernel.chiral:1456`
+- claim:    A checked program's check terminates in time the user can wait for; requirement 3 of [[arcs/checker-core-arc]] (`docs/arcs/checker-core-arc.md:155`).
+- measured: **2026-11-08** at `f05fa943`, `bin/chirality check` contained at 1024 MB. `(data Tr () (lf) (nd (l Tr) (r Tr)))`, `(data T ((p Tr)) (mk-t (v I64)))`, an extern of type `(T aN)` with `aN` from `(let (a1 (nd a0 a0)) …)` nested `N` deep, checked as `(T aN)` written again: `OK` in 0.47, 0.74 and 2.56 s at `N` 20, 22, 24, 14 to 18 MB; at `N` 40 stopped after 428 s of CPU at 2 MB resident. Forming the type alone is `OK` at 15 MB. The value is one cell per level, and no identity test on values exists under `lib/prelude` or `lib/typing`, so the comparison visits `2^N` nodes. Read from source, no run: `ensure-escapes` quotes every branch-inferred type on success paths, so a branch whose type holds such a value quotes `2^N` nodes in memory. The refusal's read-back of the same value is `checker-core/CK51`'s (`docs/arcs/parts/checker-core-CK51.md` §3).
+- evidence: `docs/arcs/parts/checker-core-CK51.md` §7, probes s20 to s40; sources at the session scratchpad `ck51/p/sn20.chiral` to `sn24.chiral`, `ck51/p/d0s.chiral`
+- checked:  2026-11-08
+- owner:    `checker-core/CK54`, opened 2026-11-08 from this entry; before that: none. A checker-core row is owed, for the comparison and the judgment's own quote, where a budget cannot stand since it would change a verdict
+- from:     `checker-core/CK51` design

@@ -1216,3 +1216,5 @@ Paused on the author's word (the host was overloaded). Session 795d33d3. Scratch
 
 **Also standing from this session:** scriba is committed through `70f908a4` (window splits) and `e66b0eab` (PRB-157, mode faces); side-by-side `:vsplit` is owed (needs per-column clipping). The full suite has not been rerun end to end since `8c95802a`; its four reds were each green run alone. `tools/contain/contain.sh` caps at 3072 MB.
 
+
+**Added after the CK51 design.** Shape B: a weight budget of 4096 on `E289`'s read-back, elided as `(t-global "#(elided)")`; builds after `E289`. H1 is live today without closures (nested shared `let`s, 40 deep, hit the cap in `quote-val`). PRB-182 (control bytes printed raw) owned by `checker-core/CK53`; PRB-183 (`conv` 2^N over shared values) owned by `CK54`. MO12's revisit of `bug-classes.md` gains CWE 407/400 and CWE 150. Queue: **MO118** `pipeline-audit` DESIGN on `CK51`; Shard 3's sweep (mine, inline) before `CK53`'s design.
