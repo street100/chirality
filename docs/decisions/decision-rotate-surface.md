@@ -114,9 +114,9 @@ time; Cryptol's `<<<` takes any finite sequence and never `Integer`; Jasmin's
 add. The verdict stands on the tree's own grounds, as §3 says.
 
 The audit's nearest case, Rust's `i64::rotate_left` beside `u64::rotate_left`
-(`X8.md:526-528`), stays unpinned: the one Rust integer page pinned, `RUSTU64`,
-is `u64`'s. The verdict leans on it in neither direction, so reconcile step 6
-does not stop the run. FD-135 item 3 (`:4436`) pins Rust's bitwise and shift
+(`X8.md:526-528`), is pinned since at FD-173 (RUSTINTMAC:458): `i64::rotate_left`
+casts to `u64`, rotates, and casts back, so Rust keeps one rotate and spells it on
+both types. The verdict leans on it in neither direction. FD-135 item 3 (`:4436`) pins Rust's bitwise and shift
 operations on every signed and unsigned width (RUSTOPSBIT:395, RUSTOPSBIT:518).
 That is Rust's integer types doubling as its bit patterns, the assumption
 `:626` refused when it put bit patterns on `Bits` and signedness in the
