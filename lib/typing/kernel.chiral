@@ -528,7 +528,7 @@
 (declare check-binders   (-> (List Qty) I64 I64 (List (Pair Qty Value)) UR))
 (declare all-covered?    (-> DataDecl (List Str) Bool))
 (declare all-in          (-> (List Str) (List Str) Bool))
-(declare ensure-escapes  (-> Ctx Ctx Value EscR))
+(declare ensure-escapes  (-> Ctx Ctx Value Judg EscR))
 (declare ub-at           (-> I64 I64 Term Bool))
 (declare ub-any          (-> I64 I64 (List Term) Bool))
 (declare ub-arms         (-> I64 I64 (List KArm) Bool))
@@ -541,6 +541,12 @@
 (declare sc-any          (-> I64 I64 (List Term) (List Term)))
 (declare sc-arms         (-> I64 I64 (List KArm) (List KArm)))
 (declare sc-mb           (-> I64 I64 (Maybe Term) (Maybe Term)))
+(declare val-top         (-> Value I64))
+(declare vals-top        (-> (List Value) I64))
+(declare clos-top        (-> Clos I64))
+(declare neut-top        (-> Neut I64))
+(declare vents-top       (-> (List VEnt) I64))
+(declare sym-top         (-> (List (Pair SymOp I64)) I64))
 ; ---- E04 decision #6: the VRefine integration (port refine.py into the kernel) --
 (declare fold-atoms      (-> (List Value) Constraint (List RfAtom) Constraint))
 (declare refine-atoms    (-> I64 Constraint (List RfAtom)))
@@ -1104,14 +1110,19 @@
       (false (case (erased-kind-bad q vty)                ; E39: q must be 0
                (true (tc-err (r-judged (subj-let-binder) (jg-kind-not-erased (erased-kind-name vty)))))
                (false (infer-let3 sig c amb q v b vty uv)))))))
+; E276 (checker-core/CK40): the body's type leaves the binder's scope, so it takes
+; the escape check a case arm's type takes, refused as jg-let-escapes.
 (def infer-let3
   (lam (sig c amb q v b vty uv)
     (case (infer sig (ctx-bind q vty c) amb b)
       ((tc-err m) (tc-err m))
       ((tc-ok bty ub)
-        (case (close-binder ub q uv)
-          ((ck-err m) (tc-err m))
-          ((ck-ok u) (tc-ok bty u)))))))
+        (case (ensure-escapes c (ctx-bind q vty c) bty (jg-let-escapes))
+          ((esc-err m) (tc-err m))
+          ((esc-ok bty2)
+            (case (close-binder ub q uv)
+              ((ck-err m) (tc-err m))
+              ((ck-ok u) (tc-ok bty2 u)))))))))
 
 ; annotation (the ty tm): ty must be a type; eval it; flip to check tm against it.
 (def infer-ann
@@ -1449,14 +1460,45 @@
 (def sc-mb
   (lam (delta depth mb) (case mb (none none) ((some d) (some (sc-at delta depth d))))))
 
+; E276 (checker-core/CK40): one more than the highest level a value holds, closure
+; environments and symbolic facts included. ensure-escapes quotes at or above it, so
+; the type's own binders take levels nothing in the value already names. No `_` arm:
+; a new Value or Neut arm fails to load here until it is walked.
+(def neut-top  (lam (h) (case h ((n-var k) (+ k 1)) ((n-global n) 0) ((n-prim n) 0))))
+(def clos-top  (lam (c) (case c ((clos env bd) (vals-top env)))))
+(def vals-top  (lam (vs) (case vs (nil 0) ((cons x r) (max-lvl (val-top x) (vals-top r))))))
+(def vents-top (lam (es) (case es (nil 0) ((cons e r) (case e ((vent k l as) (max-lvl (vals-top as) (vents-top r))))))))
+(def sym-top   (lam (sym) (case sym (nil 0) ((cons f r) (case f ((pair op k) (max-lvl (+ k 1) (sym-top r))))))))
+(def val-top
+  (lam (v)
+    (case v
+      ((v-type n)        0)
+      ((v-pi q s d c)    (max-lvl (val-top d) (max-lvl (clos-top (vseat-row s)) (clos-top c))))
+      ((v-lam c)         (clos-top c))
+      ((v-ne h sp)       (max-lvl (neut-top h) (vals-top sp)))
+      ((v-primty n)      0)
+      ((v-lit-i n)       0)
+      ((v-lit-s x)       0)
+      ((v-con dn cn as)  (vals-top as))
+      ((v-tcon dn as)    (vals-top as))
+      ((v-refine b cns)  (max-lvl (val-top b) (case cns ((constraint lo hi ex sym) (sym-top sym)))))
+      ((v-row tp es vs)  (max-lvl (vents-top es) (vals-top vs))))))
+
 ; _ensure_escapes: a branch-inferred type must make sense in the outer context.
+; E276: the quote starts at `top`, at or above every level the value holds. A level
+; the inner context lacks reads as an index in [0, top - inner), an inner binder as
+; one in [top - inner, nb): never below 0, never captured by the type's own binder.
+; The first band is refused as jg-esc-dangling, the second with the site's `why`.
 (def ensure-escapes
-  (lam (outer inner tyv)
-    (let (nb (- (ctx-len inner) (ctx-len outer)))
-      (let (term (quote-val (ctx-len inner) tyv))
-        (case (ub-at nb 0 term)
-          (true  (esc-err (r-judged (subj-none) (jg-esc-binders))))
-          (false (esc-ok (eval-term (env-of outer) (sc-at nb 0 term)))))))))
+  (lam (outer inner tyv why)
+    (let (top (max-lvl (ctx-len inner) (val-top tyv)))
+      (let (nb (- top (ctx-len outer)))
+        (let (term (quote-val top tyv))
+          (case (ub-at (- top (ctx-len inner)) 0 term)
+            (true  (esc-err (r-judged (subj-none) (jg-esc-dangling))))
+            (false (case (ub-at nb 0 term)
+                     (true  (esc-err (r-judged (subj-none) why)))
+                     (false (esc-ok (eval-term (env-of outer) (sc-at nb 0 term))))))))))))
 
 ; the per-branch fold, threading (result_ty, joined-usage, covered-set) as CaseSt.
 (def case-branches
@@ -1489,7 +1531,7 @@
         (none (case (infer sig ctx2 amb body)
                 ((tc-err m) (cr-err m))
                 ((tc-ok rt ub)
-                  (case (ensure-escapes c ctx2 rt)
+                  (case (ensure-escapes c ctx2 rt (jg-esc-binders))
                     ((esc-err m) (cr-err m))
                     ((esc-ok rt2) (branch-finish sig c amb scrut rest cn ub fts (some rt2) joined covered decl targs))))))
         ((some rtv) (case (check sig ctx2 amb body rtv)

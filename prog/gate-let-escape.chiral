@@ -1,0 +1,328 @@
+; gate-let-escape.chiral -- E276's native judge
+; (docs/elements/specs/E276-lets-inferred-type-does-not-SPEC.md §3 step 1, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-let-escape-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/let-escape.sh, which hands
+; it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where each compile writes its ELF
+;   fx <row> <blob>       a source of tools/test/samples/e276/, resolved under
+;                         lib:prog and not appended (each holds its own
+;                         compile-main)
+;   wit <label> <elf>     w.chiral blobbed over one variant's lib/ and built by
+;                         $CC: `cc` over lib/, each mutant over its scratch lib/
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                         prog/compiler.prog over a scratch lib/ with one edit
+;                         to typing/kernel, the base file and the edited copy
+;
+; Each compile is a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <out>`; the judge reads its exit, its stderr and the size of
+; what it wrote. Each `wit` ELF runs through gj-run and its exit is the
+; observation. The row sources import prelude/prelude (R14 also memory/buf and
+; memory/seal), which no mutant edits, so one blob serves every compiler.
+; Every deadline is here.
+;
+; The rows (SPEC §4). LET is `load: let body type mentions the let's binder`,
+; CASE `load: case branch type mentions branch binders`.
+;   R1-R15  a let whose inferred type names its binder, in a fact, a data
+;           index or a closure, a codomain or a domain: refused, exit 1, no
+;           output, stderr holds LET. R11 holds `load: cannot infer type
+;           parameters of some` until E290: solve-slots drops the let's
+;           refusal and the constructor reports its parameters unsolved
+;           (PRB-170); MT1 compiles it, so the let check is what refuses it
+;   A1-A3   a let whose type names no leaving binder, a ζ in an argument:
+;           compiled, exit 0, output non-empty
+;   A4      the case arm's own refusal: refused, exit 1, no output, CASE
+;   A5      a fact on an outer binder carried through the quote and the shift:
+;           compiled
+;   L1      the honest annotation: refused, stderr holds L1-LINE, which is LET
+;           (step 0 read `load: cannot prove refinement` on the base binary;
+;           SPEC §4's L1 row and the 2026-11-08 note at step 0)
+;   W1, W2  the clause called directly through w.chiral: a level the inner
+;           context lacks, below 0 (W1) and under the type's own Pi binder
+;           (W2), refused as jg-esc-dangling with each control admitted; W1 is
+;           the exit mod 4, W2 the exit divided by 4, each 0
+;   M0 and MT1-MT5, each mutant compiler run over every row with its own
+;           witness, its source asserted to differ from the base, its whole
+;           red set pinned:
+;   MT1  the let site's check removed                R1-R15 L1
+;   MT2  the check reads a top-level fact only        R7 R8 R10 R12 R13 R15
+;   MT3  the quote at the inner length                W1 W2
+;   MT4  the let site refuses as jg-esc-binders       R1-R10 R12-R15 L1 (R11's
+;        renamed refusal is dropped by solve-slots too, so its line holds)
+;   MT5  the dangling form takes the site's refusal   W1 W2
+;
+; The judge declares no extern and no porttype, and its import closure holds
+; no typing/ module.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gle-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gle-get key r)))))))
+
+(def gle-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gle-all key r)))
+          (false (gle-all key r)))))))
+
+(def gle-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gle-nth (-> I64 (List Str) Str))
+(def gle-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gle-nth (- i 1) r)))))))
+
+(def gle-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one run --------------------------------------------------
+(def gle-cdl Deadline (dl-ms 120000))
+(def gle-rdl Deadline (dl-ms 20000))
+
+(def gle-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+      (cons cc (cons blob (cons out nil)))))) gle-cdl gr-none)))
+
+; cmp -s of two files: `ran exit 1` when they differ
+(def gle-cmp (=> Str Str GjRunR)
+  (lam (a b)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec cmp -s \"$0\" \"$1\"" (cons a (cons b nil))))) gle-rdl gr-none)))
+
+(def gle-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+; ---- rows ------------------------------------------------------------------
+(data GleRow () (gle-row (label Str) (e Expect) (got Obs)))
+
+(def gle-let  Str "load: let body type mentions the let's binder")
+(def gle-case Str "load: case branch type mentions branch binders")
+; L1-LINE, fixed at step 0 (SPEC §3 step 0, §4's L1 row)
+(def gle-l1-line Str "load: let body type mentions the let's binder")
+; R11's line as measured: solve-slots drops the let's refusal and the
+; constructor reports its parameters unsolved (PRB-170, E290)
+(def gle-r11-line Str "load: cannot infer type parameters of some")
+
+; the ELF path for row `id` under compiler tag `tag`
+(def gle-out (-> (List Str) Str Str Str)
+  (lam (ls tag id) (str-cat (gle-get "tmp" ls) (str-cat "/" (str-cat tag (str-cat "-" id))))))
+
+(def gle-err-str (-> GjRunR Str)
+  (lam (r) (case r ((gj-ran x out err) (case err ((ob-stderr b) (bytes->str b)) (_ ""))) (_ ""))))
+
+; a refuse row: the compile exits 1, writes nothing, and its stderr holds
+; `line`. Any other outcome is observed as what the child did, which lacks it.
+(def gle-refuse (=> Str Str (List Str) Str Str Str Str GleRow)
+  (lam (cc tag ls id title line law)
+    (gle-row (str-cat id (str-cat " " title))
+      (ex-has (obk-given id) (str->bytes line) (pv-meaning law))
+      (let (out (gle-out ls tag id))
+        (let (r (gle-compile cc (gle-get (str-cat "fx " id) ls) out))
+          (let (sz (blen (gle-read out)))
+            (case (str-eq (gle-show r) "ran exit 0")
+              (true (ob-stderr (str->bytes (str-cat "compiled, output " (str-cat (i64->str sz) " bytes")))))
+              (false
+                (case (and (str-eq (gle-show r) "ran exit 1") (=i sz 0))
+                  (true (ob-stderr (str->bytes (gle-err-str r))))
+                  (false (ob-stderr (str->bytes (str-cat (gle-show r) (str-cat ", output " (str-cat (i64->str sz) " bytes")))))))))))))))
+
+; a compile row: the compile exits 0 and writes a non-empty ELF.
+(def gle-admit (=> Str Str (List Str) Str Str Str GleRow)
+  (lam (cc tag ls id title law)
+    (gle-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes "compiled, output non-empty")) (pv-meaning law))
+      (let (out (gle-out ls tag id))
+        (let (r (gle-compile cc (gle-get (str-cat "fx " id) ls) out))
+          (let (sz (blen (gle-read out)))
+            (case (and (str-eq (gle-show r) "ran exit 0") (<i 0 sz))
+              (true (ob-bytes (str->bytes "compiled, output non-empty")))
+              (false (ob-bytes (str->bytes (str-cat (gle-show r) (str-cat ", output " (str-cat (i64->str sz) (str-cat " bytes: " (gle-err-str r)))))))))))))))
+
+; the witness's exit under variant `tag`, or -1 when it did not run to an exit
+(def gle-wit-exit (=> (List Str) Str I64)
+  (lam (ls tag)
+    (let (p (gle-get (str-cat "wit " tag) ls))
+      (case (=i (blen (gle-read p)) 0)
+        (true (- 0 1))
+        (false (case (gj-run p gle-rdl gr-none)
+                 ((gj-ran x out err) (case x ((ob-exit c) c) (_ (- 0 1))))
+                 (_ (- 0 1))))))))
+
+; a witness row: `part` of the exit (mod 4 for W1, div 4 for W2) is 0
+(def gle-wit (-> Str Str I64 Str GleRow)
+  (lam (id title v law)
+    (gle-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes "0")) (pv-meaning law))
+      (ob-bytes (str->bytes (case (<i v 0) (true "the witness did not run to an exit") (false (i64->str v))))))))
+
+(def gle-law Str "docs/elements/specs/E276-lets-inferred-type-does-not-SPEC.md §4")
+
+(def gle-rule Str "a let's inferred type is quoted out of the binder's scope by ensure-escapes and refused where it names the binder (SPEC §3 step 1)")
+
+; every row, in SPEC §4's order, compiled by `cc`, its ELFs under tag `tag`
+(def gle-rows (=> Str Str (List Str) (List GleRow))
+  (lam (cc tag ls)
+    (let (we (gle-wit-exit ls tag))
+    (cons (gle-refuse cc tag ls "R1" "a fact onto the outer binder (A01)" gle-let gle-rule)
+    (cons (gle-refuse cc tag ls "R2" "a fact onto a later binder (A03)" gle-let gle-rule)
+    (cons (gle-refuse cc tag ls "R3" "a fact onto a lambda parameter (A08)" gle-let gle-rule)
+    (cons (gle-refuse cc tag ls "R4" "the inner binder at quantity 1 (B01)" gle-let gle-rule)
+    (cons (gle-refuse cc tag ls "R5" "the inner binder at quantity 0 (B02)" gle-let gle-rule)
+    (cons (gle-refuse cc tag ls "R6" "the outer binder at quantity 1 (B04)" gle-let gle-rule)
+    (cons (gle-refuse cc tag ls "R7" "the binder in a Pi codomain (A13)" gle-let gle-rule)
+    (cons (gle-refuse cc tag ls "R8" "the binder in a data index (A14)" gle-let gle-rule)
+    (cons (gle-refuse cc tag ls "R9" "an inferred let in a case arm (A11)" gle-let gle-rule)
+    (cons (gle-refuse cc tag ls "R10" "a scrutinee, the index typing the field (D01)" gle-let gle-rule)
+    ; R11 pinned to the measured line until E290 (PRB-170) re-pins it to the let's own refusal
+    (cons (gle-refuse cc tag ls "R11" "a constructor argument (D03)" gle-r11-line gle-rule)
+    (cons (gle-refuse cc tag ls "R12" "an application head (D05)" gle-let gle-rule)
+    (cons (gle-refuse cc tag ls "R13" "the binder in a Pi domain (D10)" gle-let gle-rule)
+    (cons (gle-refuse cc tag ls "R14" "an E259 Bbuf index inside seal (D08)" gle-let gle-rule)
+    (cons (gle-refuse cc tag ls "R15" "a case arm's Pi codomain the quote would capture (D12)" gle-let gle-rule)
+    (cons (gle-admit cc tag ls "A1" "an inferred let whose type names no binder"
+            "an inferred type that names no leaving binder is unchanged (SPEC §1)")
+    (cons (gle-admit cc tag ls "A2" "an inferred let returning its binder at I64"
+            "a binder's value at a type that does not name it leaves the scope freely")
+    (cons (gle-admit cc tag ls "A3" "a let in an argument reaches check-let (A16)"
+            "a checked let returns no type, so nothing escapes (SPEC §2)")
+    (cons (gle-refuse cc tag ls "A4" "the case arm's own refusal (A10), C26's message" gle-case
+            "the case site passes jg-esc-binders, so its message is byte for byte (SPEC §2)")
+    (cons (gle-admit cc tag ls "A5" "a fact on an outer binder carried through the quote and the shift"
+            "a level below the outer length survives the shift by nb (SPEC §2)")
+    (cons (gle-refuse cc tag ls "L1" "the honest annotation (A09): the binder stays opaque" gle-l1-line
+            "a refined want over a let infers the let whole and refuses at the let site (SPEC §2, L1)")
+    (cons (gle-wit "W1" "a level the inner context lacks, below 0, refused as jg-esc-dangling"
+            (case (<i we 0) (true (- 0 1)) (false (% we 4)))
+            "the dangling band [inner, top) is refused under its own arm (SPEC §2, §3)")
+    (cons (gle-wit "W2" "a level the inner context lacks, under the Pi's own binder, refused as jg-esc-dangling"
+            (case (<i we 0) (true (- 0 1)) (false (/ we 4)))
+            "the quote at top leaves the type's own binder no level to capture (SPEC §2, §3)")
+          (the (List GleRow) nil)))))))))))))))))))))))))))
+
+(def gle-pass? (-> GleRow Bool)
+  (lam (r) (case r ((gle-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gle-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gle-reds (-> (List GleRow) Str))
+(def gle-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gle-pass? r)
+          (true (gle-reds q))
+          (false (case r ((gle-row l e g) (str-cat (gle-first-word l) (str-cat " " (gle-reds q)))))))))))
+
+(declare gle-print (=> GjCount (List GleRow) GjCount))
+(def gle-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gle-row l e g) (gle-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column.
+(def gle-every-r Str "R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 ")
+(def gle-r-not-11 Str "R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R12 R13 R14 R15 ")
+
+(def gle-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MT1") (str-cat gle-every-r "L1 "))
+          ((str-eq label "MT2") "R7 R8 R10 R12 R13 R15 ")
+          ((str-eq label "MT3") "W1 W2 ")
+          ((str-eq label "MT4") (str-cat gle-r-not-11 "L1 "))
+          ((str-eq label "MT5") "W1 W2 ")
+          (else "?"))))
+
+(def gle-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MT1") "the let site's check removed: infer-let3 takes the body's type as is")
+          ((str-eq label "MT2") "the caller's band reads a top-level refinement's facts only")
+          ((str-eq label "MT3") "the quote at the inner length: no dangling clause")
+          ((str-eq label "MT4") "the let site refuses as jg-esc-binders, the case arm's message")
+          ((str-eq label "MT5") "the dangling form falls back to the site's refusal")
+          (else "an unknown mutant"))))
+
+(def gle-mut-row (=> GjCount (List Str) Str GjCount)
+  (lam (c ls line)
+    (let (w (gle-words line))
+      (let (label (gle-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gle-what label))))
+          (let (base (gle-read (gle-nth 2 w)))
+            (let (mut (gle-read (gle-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (blen (gle-read (gle-nth 1 w))) 0)
+                    (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                    (false
+                      (case (str-eq (gle-show (gle-cmp (gle-nth 1 w) (gle-get "cc" ls))) "ran exit 1")
+                        (false (gj-fail c lab "the mutant compiler is not shown to differ from cc (cmp)"))
+                        (true
+                          (let (reds (gle-reds (gle-rows (gle-nth 1 w) label ls)))
+                            (case (=i (str-len reds) 0)
+                              (true (gj-fail c lab "survived: every row green"))
+                              (false
+                                (case (str-eq reds (gle-pinned label))
+                                  (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                  (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gle-pinned label) "]")))))))))))))))))))))))
+
+(declare gle-muts (=> GjCount (List Str) (List Str) GjCount))
+(def gle-muts
+  (lam (c ls ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gle-muts (gle-mut-row c ls m) ls r)))))
+
+(def gle-mut-names Str "MT1 MT2 MT3 MT4 MT5 ")
+
+(declare gle-labels (-> (List Str) Str))
+(def gle-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gle-nth 0 (gle-words m)) (str-cat " " (gle-labels r)))))))
+
+(def gate-let-escape-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gle-get "cc" ls))
+        (let (rows (gle-rows cc "cc" ls))
+        (let (c1 (gle-print gj-zero rows))
+          (let (c2 (case (str-eq (gle-get "mode" ls) "full")
+                     (true
+                       (let (ms (gle-all "mut" ls))
+                         (gle-muts
+                           (gj-row c1 "M0 the five mutants are each handed in once, and cc's red set is empty"
+                             (ex (obk-given "M0") (ob-bytes (str->bytes (str-cat gle-mut-names "| "))) (pv-meaning gle-law))
+                             (ob-bytes (str->bytes (str-cat (gle-labels ms) (str-cat "| " (gle-reds rows))))))
+                           ls ms)))
+                     (false c1)))
+            (gj-tally "let-escape" c2))))))))

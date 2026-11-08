@@ -1,0 +1,31 @@
+; E276 W1, W2: the shared escape check refuses a level the inner context lacks,
+; called directly (no checked program reaches the clause once infer-let3 runs it),
+; under its own message. outer is [u], inner [u, k]; level 2 is past both. Exit
+; w1 + 4 * w2, each 0 when the escape is refused as jg-esc-dangling and its control
+; (level 0) admitted, 1 when the escape is admitted, 2 when the control is refused,
+; 3 when the escape is refused under another message.
+(import "prelude/prelude")
+(import "typing/diag")
+(import "typing/kernel")
+(def w-outer Ctx (ctx-bind (qw) (v-primty "I64") ctx-nil))
+(def w-inner Ctx (ctx-bind (qw) (v-primty "I64") w-outer))
+; W1: a fact on level k, quoted at the inner length as an index below 0 when k is 2
+(def w-fact (-> I64 Value)
+  (lam (k) (v-refine (v-primty "I64") (constraint none none nil (cons (pair (s-lt) k) nil)))))
+; W2: I64 -> {< level k}, the codomain closure holding k, captured by the Pi's own binder when k is 2
+(def w-pi (-> I64 Value)
+  (lam (k) (v-pi (qw) (vseat (clos nil (t-row false nil nil))) (v-primty "I64")
+             (clos (cons (fresh k) (cons (fresh 1) (cons (fresh 0) nil)))
+                   (t-refine (t-primty "I64") (cons (r-atom (s-lt) (t-var 1)) nil))))))
+(def w-esc (-> Value EscR) (lam (v) (ensure-escapes w-outer w-inner v (jg-esc-binders))))
+(def w-verdict (-> EscR EscR I64)
+  (lam (hit ctl)
+    (case hit
+      ((esc-ok v) 1)
+      ((esc-err m) (case ctl
+                     ((esc-err m2) 2)
+                     ((esc-ok v2) (case (str-eq (dg-msg m) "inferred type mentions a binder already out of scope")
+                                    (true 0) (false 3))))))))
+(def compile-main (=> I64 I64)
+  (lam (n) (+ (w-verdict (w-esc (w-fact 2)) (w-esc (w-fact 0)))
+              (* 4 (w-verdict (w-esc (w-pi 2)) (w-esc (w-pi 0)))))))

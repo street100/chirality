@@ -415,6 +415,7 @@ run_phase 60 "the sandboxed seal (E258)"   seal.sh
 run_phase 61 "the region-indexed buffer (E259)"   region-buffer.sh
 run_phase 71 "i64->str over the unsigned magnitude (E273)"   i64-str.sh
 run_phase 72 "bitwise transfer functions over the refinement domain (E275)" refine-bits.sh
+run_phase 73 "a let's inferred type does not outlive its binder (E276)" let-escape.sh
 run_phase 81 "strict positivity over each data's strongly connected component (E7)" positivity.sh
 run_phase 79 "the operation sets agree (E284)" op-agree.sh
 
