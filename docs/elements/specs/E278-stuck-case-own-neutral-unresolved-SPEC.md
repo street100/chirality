@@ -205,7 +205,7 @@ checks each before anything is edited.
 7. One generation chain from `W`'s `lib/` holding both, one agreement, one promotion. Phase 75 and
    `E279`'s phase are green under the candidate and under the promoted binary. Phase 24's arm counts
    move by `E279`'s `Judg` arm alone; this element adds none.
-8. `E279`'s phase takes the first number after 75 that collides with nothing: 77, since `E280`'s SPEC claimed 76 (`docs/elements/specs/E280-pass-set-grade-SPEC.md:245`).
+8. `E279`'s phase takes the first number after 75 that collides with nothing: 77, since `E280`'s SPEC claimed 76 (`docs/elements/specs/E280-pass-set-grade-SPEC.md:245`); ⚑ 2026-11-08, `E279`'s SPEC audit: `E283`'s SPEC also took 77 and moved to 78 (`docs/elements/specs/E283-closed-frame-SPEC.md:68`), so 77 stands.
 9. One land commit naming `E278` and `E279`, `L` the union, `E279`'s front end at mode `100755`.
    The two step 2s may share commit 2.
 10. `E279`'s SPEC measures one route this element does not move:

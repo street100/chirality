@@ -4,7 +4,7 @@ slug: dependent-seat-pure-seat
 title: **A dependent seat is a pure seat**
 design: arcs/parts/checker-core-CK41.md
 status: audited
-updated: 2026-11-07
+updated: 2026-11-08
 ---
 
 # E277 SPEC: **A dependent seat is a pure seat**
@@ -51,7 +51,7 @@ of `bin`, `lib` and `prog` in
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | `infer-app2`, `lib/typing/kernel.chiral:1074-1085`, the refusal's form (design §4 D, *The arm*) | two ways: check at the ambient then re-check at `seat-none`, or a distinct ambient the inner refusal reads | the ambient is read at exactly two places in the kernel, `seat-sub` and `seat-refusal` at `:1082-1083` (every other `amb` occurrence passes it on, or picks `seat-none` by `seat-at` `:601`). So an argument that checks at `amb` and fails at `seat-none` fails only by a membrane refusal, and reporting any failed re-check as `jg-dep-effectful` names the right cause. The second way needs an ambient `seat-refusal` can tell apart: `Value`'s `v-row` (`:35`) has no room for a marker, so it takes a sentinel entry label that `seat-sub`'s `row-vle` must also treat as empty, or a new `Value` arm that every `case` over `Value` (`conv-struct` `:773-803`, `quote-val`, `vrow-of` `:825-826`) must take | constrains: the first way, one call site |
-| the cost of the re-check | "two `ub-at` calls at the same sites" (design §4 D costs) | under the first way, a chain of non-value arguments at dependent seats, `(k (k … (k 0)))`, re-checks each level. With the ambient test the re-check runs at `seat-none`, where the test stops it, so the cost is linear in a pure ambient and quadratic in an effectful one. Without the ambient test both checks recurse and the cost is 2^depth. The test is load-bearing, not a shortcut | constrains: the test kept, its own mutant MK8 and a cost row P1 (§4) |
+| the cost of the re-check | "two `ub-at` calls at the same sites" (design §4 D costs) | under the first way, a chain of non-value arguments at dependent seats, `(k (k … (k 0)))` (P1's chain, written `(k (k … (k 0 tok) … tok) tok)` since 2026-11-08, §4), re-checks each level. With the ambient test the re-check runs at `seat-none`, where the test stops it, so the cost is linear in a pure ambient and quadratic in an effectful one. Without the ambient test both checks recurse and the cost is 2^depth. The test is load-bearing, not a shortcut | constrains: the test kept, its own mutant MK8 and a cost row P1 (§4) |
 | the ambient test, `tools/test/membrane.sh:158-161` | "the ambient is not already `seat-none`" | Phase 36 counts `(seat-sub ` call sites under `lib/` and wants exactly 1. The test is written `(row-vle lvl amb seat-none)` (`row-vle` `:831-839`, the order `seat-sub` itself calls at `:598`): the ambient below the empty row. Phase 36's M2 needle is `seat-at`'s line `:601` and M4's is `(case (infer sig c seat-none ty)`; this change writes neither text | constrains |
 | the cheap tests before the walk | nothing said | `or` and `and` are ordinary strict defs (`lib/prelude/prelude.chiral:169`, `:172`), so `(or a b)` evaluates both. The value, quantity and ambient tests are nested `case`s, and the two `ub-at` walks run only in the last arm | constrains |
 | the value predicate, design §4 D, *Value* | a variable, a literal, a lambda, a global or an extern name | `Term`'s 17 arms (`lib/surface/syntax.chiral:22-39`): `t-var`, `t-lit-i`, `t-lit-s`, `t-lam`, `t-global`, `t-prim` are values; every other arm, `t-ann` and `t-con` included, is checked. A type-former argument (`t-pi`, `t-tcon`, `t-refine`, `t-row`) is pure and passes the re-check | agrees |
@@ -81,7 +81,7 @@ read of design §2 (`heap-allocated` against `t`), refined `(>= 0)` or `(>= 1)`.
 | r10 | R10's source below | `OK` |
 | c01 to c12 | C1's twelve sources below | eleven `OK`; c09 `load: type mismatch` |
 | a2, a4 | A2's and A4's sources below | `OK` |
-| p1 | P1's source below, 40 deep | `OK` |
+| p1 | P1's source below, 40 deep | `OK` (⚑ 2026-11-08: measured on the refined chain P1 then was; the `Tok` chain that replaced it reads `OK` on the same binary, `E279`'s SPEC audit) |
 | k2 | §3's kernel block verbatim, `jg-esc-binders` in place of the new arm, in a root importing `typing/kernel`; then each kernel-side mutant replacement of §4 applied to it | `OK`, and `OK` under each of MK1, MK2, MK3, MK6, MK7, MK8 |
 | k1c | a copy of the block with `(clos-uses0 q)` for `(clos-uses0 cod)` | `load: type mismatch` |
 
@@ -440,7 +440,7 @@ size 1 takes the read.
 | A2 | `HB` below, then S-t8's `fill` declare and def; `Z` | a pure non-value, `(+ c 1)`, at `fill`'s dependent `w c` seat | compiles |
 | A3 | `HB`, then S-t8; `Z` | an effectful argument at `seal-bld2`'s seat, which its arrow never names | compiles |
 | A4 | `(import "prelude/prelude")`, `(import "ports/process")`, `(import "ports/stdio")`, `(def rd (=> I64 I64) (lam (t) (heap-allocated unit)))`, `(def f (=> I64 Unit) (lam (t) (put (i64->str (rd t)))))`; `Z` | a nested effectful call at a non-dependent seat | compiles |
-| P1 | `(import "prelude/prelude")`, `(extern k (-> (w n I64) (refine I64 (>= n))))`, `(def f (-> I64 I64) (lam (x) E))`, `(def g (=> I64 I64) (lam (x) E))`; `Z`; `E` is `k` applied 40 times, `(k (k … (k 0)))` | the re-check's cost on a chain of non-value arguments at dependent seats, pure and effectful ambient | compiles inside the 60 s deadline |
+| P1 | `(import "prelude/prelude")`, `(data Tok ((n I64)) (tok))`, `(extern k (-> (w n I64) (Tok n) I64))`, `(def f (-> I64 I64) (lam (x) E))`, `(def g (=> I64 I64) (lam (x) E))`; `Z`; `E` is `k` applied 40 times, `(k (k … (k 0 tok) … tok) tok)` | the re-check's cost on a chain of non-value arguments at dependent seats, pure and effectful ambient | compiles inside the 60 s deadline. ⚑ 2026-11-08, `E279`'s SPEC audit: P1 was `(extern k (-> (w n I64) (refine I64 (>= n))))` with `E` `(k (k … (k 0)))`. Under `E279` (`checker-core/CK43`) a refinement whose operand is an application reads `unresolved`, so that chain refuses as `type mismatch` at depth 3 under `cc` and every mutant, and MK8 would lose its one witness. `n`'s seat stays dependent through `(Tok n)`, no refinement folds, and the cost shape is P1's: 40 deep it checks `OK` on today's binary, as the refined chain did; `E279` changes no verdict on it; under MK8 each level re-checks its argument at `seat-none`, so `f`'s chain still runs 2^40 checks. `E279` edits none of this element's files |
 | C0 | the judge's census over the `src` files | every `1` or `w` binder named later in its arrow, the row included, of a top-level `extern`, `declare`, or four-item `def` whose type is `->` or `=>` | exactly the twelve seats below, each with its C row; a file `read-all-str` refuses fails the row by name |
 
 **Sources taken verbatim.** The design's probes live only in a session scratchpad, so their
@@ -745,7 +745,7 @@ only, one at a time, on that binary over a `git archive` of `bin`, `lib` and `pr
 
 | # | probe | result |
 |---|---|---|
-| s1 | §4's twenty-nine row sources, extracted from this file's text and headers, on the base binary | R1, R3 to R12, C01 to C08, C10 to C12, A1 to A4, P1 `OK`; C09 `load: type mismatch`; R2 as first written `load: parse: unexpected )`, one `)` too many; with it removed, `load: type mismatch` |
+| s1 | §4's twenty-nine row sources, extracted from this file's text and headers, on the base binary | R1, R3 to R12, C01 to C08, C10 to C12, A1 to A4, P1 `OK` (P1 the refined chain then; the `Tok` chain, ⚑ 2026-11-08, `OK` too); C09 `load: type mismatch`; R2 as first written `load: parse: unexpected )`, one `)` too many; with it removed, `load: type mismatch` |
 | s2 | the four A5 fixtures in place | `b4_negative` `load: cannot prove refinement`; `l01`, `l08`, `l15` `load: a buffer operation must be declared at its fixed type` |
 | k3 | §3's kernel block and `infer-app2` arm and the two diag lines applied to `HEAD`'s files in a scratch `lib/` (each anchor matched once), checked in a root importing `typing/kernel` and `typing/diag` | `OK`; the kernel grows by 33 lines; `(seat-sub ` occurs once; controls `(ck-ok 5)` and `(clos-uses0 q)` answer `load: type mismatch` |
 | k4 | each of MK1 to MK8 applied to k3's kernel by its needle | each needle on one line, matched once (`grep -cF`), in k3's kernel and in none of `E275`'s or `E276`'s SPEC text; each mutant kernel `OK` |

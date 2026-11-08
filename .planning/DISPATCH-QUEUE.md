@@ -1105,3 +1105,5 @@ Every stage this session ran is committed; three stages were stopped before they
 **Author.** `:756` (the `(type 0)` default, CK35's mint waits), `:769` (the `(regs …)` clause, nothing waits). The build wave for the eight punch elements and E280 to E284. The lint question: checks B, G and R against the design form (see the gate note above).
 
 **Tree.** `lib/`, `prog/scriba/*`, `tools/test/run-tests.sh` and `records/lenses/problems.md:1432,1791` carry other instances' uncommitted hunks; a stray file `0` sits at the root, not this session's. FD-160's `BLD*` pins are still untracked.
+
+**Added after the E279 SPEC audit (PASS, audited).** Phase 77 holds (`E283` moved to 78). `E277`'s P1 is the `Tok` chain, so `E279` edits none of `E277`'s files. The `jg-refine-opnd-bind` message reworded to name both fixes. `CK43`'s design takes R11 in MK4's set. `checker-core/CK47` opened (refuse an unresolved Pi domain at formation). `E7`'s SPEC told to move off Phase 80, which `E84` keeps. Queue: **MO77** `element-design` on `CK47`.

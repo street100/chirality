@@ -3,8 +3,8 @@ element: E279
 slug: refined-seats-fact-never-dropped
 title: **A refined seat's fact is never dropped**
 design: arcs/parts/checker-core-CK43.md
-status: draft
-updated: 2026-11-07
+status: audited
+updated: 2026-11-08
 ---
 
 # E279 SPEC: **A refined seat's fact is never dropped**
@@ -32,8 +32,9 @@ built and no program was run.
 - **After this runs:** a refinement whose operand evaluates to anything other than a literal or a bare
   variable is `unresolved` whole, in a got and in a want alike, so no argument form drops a refined
   seat's fact: `(need-lt (+ u 1) 99999)`, a global, closed arithmetic, a `0` seat, a case operand and
-  two different terms refuse at the seat as `load: a refinement in this seat's type names an earlier
-  argument that is neither a literal nor a variable (bind it with let first)`; a data index under an
+  two different terms refuse at the seat as `load: a refinement in this seat's type has an operand
+  that is neither a literal nor a variable (bind the earlier argument with let first, or write the
+  operand in the type as a variable)` (decision 6); a data index under an
   annotation, a function argument's codomain and a type-level beta step refuse as `type mismatch`;
   CK41's c7, an `E259` overrun at exit 65, refuses at check; the `let` spelling, a variable, a literal
   and an operand that evaluates to a literal still compile.
@@ -52,7 +53,8 @@ built and no program was run.
     `jg-refine-opnd-form` (`lib/typing/diag.chiral:106`, `:458`) stay as they are, so `E278`'s R4
     keeps its pinned message (`E278` SPEC `:201-202`, item 6).
   - The kind map's empty environment at lowering, `lib/lowering/compile-front.chiral:77`: PRB-162,
-    measured unreached (§2), not edited here.
+    owned by `lowering-and-emit/LE39` (`docs/arcs/lowering-and-emit-arc.md:673`), measured
+    unreached (§2), not edited here.
   - Representing a non-operand in a got: the two sound programs it now refuses, c06 and c07, have
     the `let` spelling (design §5).
 
@@ -67,10 +69,10 @@ built and no program was run.
 | `Judg`, `lib/typing/diag.chiral:99-116`, renderer `:434-483` | one arm and its message, 2 lines | the renderer is the one exhaustive `case` over `Judg`; with the arm and no message, `load: non-exhaustive case` (control C2). The arm goes on a new line after `:106`, beside the other refinement arms; `:116` is Phase 24's M7 needle and stays. Phase 24 counts the arms (`tools/test/arity.sh:548-549`, M7 `:570-575`): 46 and 47 at `HEAD`, 48 and 49 after `E276`, 49 and 50 after `E277`, unmoved by `E278` (item 7) | constrains: `arity.sh` is a third file, as for `E277` |
 | the joint kernel's line numbers (`E278` SPEC item 2) | read at step 0 | measured here over the composition: `fold-atoms`' declare `:555`, the `t-refine` arm `:758`, `fold-atoms` `:1700`, its bare-head arm `:1708`, `infer-app2` `:1183`, its argument check `:1187`, `E277`'s `dep-pure` `:1166`, `:1064`'s comment at `:1173`; `diag.chiral` `:106` at `:107`, `:458` at `:462` | agrees with item 2's numbers |
 | `E278`'s nine needles, item 5 | none touched | each of `E278`'s eight kernel needles (§4 of its SPEC, MC1 to MQ1 with MD3 this SPEC's) matches one line of the joint kernel after this step 1 (`grep -cF`, 1 each); no replacement text below contains one; MP1's needle sits in `lib/surface/pretty.chiral`, which this element does not edit | agrees |
-| E277's P1 row (`docs/elements/specs/E277-dependent-seat-pure-seat-SPEC.md:443`) | not in the design | P1 is `(extern k (-> (w n I64) (refine I64 (>= n))))` applied 40 deep, `(k (k … (k 0)))`, a got-polarity chain at a refined seat. At `(k (k 0))` the substituted operand is an application, so its type is `unresolved`, and `(k (k (k 0)))` refuses as `type mismatch` at depth 3. P1 is `E277`'s only witness for MK8 (`:693`), the ambient test dropped: with P1 refused at depth 3 the re-check never compounds, MK8's red set is empty, and Phase 74 fails. The census has no other site of this class: the design's 0 got-only sites at `HEAD`, and `E275`'s, `E276`'s and `E278`'s gate sources read here name no binder in a refinement that a non-operand fills. A refinement-free chain keeps P1's shape: `(data Tok ((n I64)) (tok))`, `(extern k (-> (w n I64) (Tok n) I64))`, `(k (k … (k 0 tok) … tok) tok)`, where `n`'s seat stays dependent through `(Tok n)` and no refinement folds; it checks `OK` on the base binary at depth 40 (probe `p1t`), as P1 does (`p1`) | constrains: step 0 reads which P1 landed, and step 1 rewrites it if it is the refined chain (§3) |
-| `compile-front.chiral:77`, the kind map (`E278` SPEC item 10, PRB-162) | not in the design | `kind-univ?` reads a data parameter's kind by `(eval-term nil k)`. A kind refined on an earlier parameter reads that parameter past the end of the empty environment: `stuck`, level 0, at `HEAD`, folded into a `v-refine`; `unresolved` over `E278`, still dropped by `HEAD`'s fold into a `v-refine`; `none`, so `unresolved`, under this element, which `kval-index?` reads as a type argument, and a literal at a kept position lowers to none (`term->ntalty`, `:89-102`). Census (`scripts/kinds.py`, an s-expression walk over every `.chiral`, `.prog` and `.port` under `lib`, `prog` and `tools/test` at `HEAD`): 694 files, 887 `data` and `porttype` declarations, **0** parameters whose kind names an earlier parameter. The route exists: k01 below checks `OK` on the base binary. The line is also the needle of `E243`'s mutants ME and M1 in its Phase 46 gate, uncommitted in another lane (`tools/test/peel-index.sh:113-116` in the working tree) | constrains: not edited here; step 0 re-runs the census and stops on a hit (§3); PRB-162 owns the fix (§5) |
+| E277's P1 row (`docs/elements/specs/E277-dependent-seat-pure-seat-SPEC.md:443`) | not in the design | as `E277` was audited, P1 was `(extern k (-> (w n I64) (refine I64 (>= n))))` applied 40 deep, `(k (k … (k 0)))`, a got-polarity chain at a refined seat. At `(k (k 0))` the substituted operand is an application, so its type is `unresolved`, and `(k (k (k 0)))` refuses as `type mismatch` at depth 3, under `cc` and under every mutant alike: P1 would fail under M0, and MK8, the ambient test dropped (`:693`), would have no witness, so Phase 74 would fail. The census has no other site of this class: the design's 0 got-only sites at `HEAD`, and `E275`'s to `E278`'s gate sources read here (and again by this SPEC's audit) name no binder in a refinement that a non-operand fills. A refinement-free chain keeps P1's shape: `(data Tok ((n I64)) (tok))`, `(extern k (-> (w n I64) (Tok n) I64))`, `(k (k … (k 0 tok) … tok) tok)`, where `n`'s seat stays dependent through `(Tok n)` and no refinement folds; it checks `OK` on the base binary at depth 40 (probe `p1t`), as P1 does (`p1`). `E277`'s SPEC carries that chain since 2026-11-08 (its ⚑ at `:443`) | constrains: this element edits none of `E277`'s files; step 0 checks that the landed P1 is the `Tok` chain (§3) |
+| `compile-front.chiral:77`, the kind map (`E278` SPEC item 10, PRB-162) | not in the design | `kind-univ?` reads a data parameter's kind by `(eval-term nil k)`. A kind refined on an earlier parameter reads that parameter past the end of the empty environment: `stuck`, level 0, at `HEAD`, folded into a `v-refine`; `unresolved` over `E278`, still dropped by `HEAD`'s fold into a `v-refine`; `none`, so `unresolved`, under this element, which `kval-index?` reads as a type argument, and a literal at a kept position lowers to none (`term->ntalty`, `:89-102`). Census (`scripts/kinds.py`, an s-expression walk over every `.chiral`, `.prog` and `.port` under `lib`, `prog` and `tools/test` at `HEAD`): 694 files, 887 `data` and `porttype` declarations, **0** parameters whose kind names an earlier parameter. The route exists: k01 below checks `OK` on the base binary. The line is also the needle of `E243`'s mutants ME and M1 in its Phase 46 gate, uncommitted in another lane (`tools/test/peel-index.sh:113-116` in the working tree) | constrains: not edited here; step 0 re-runs the census and stops on a hit (§3); `lowering-and-emit/LE39` owns the fix (PRB-162's `owner:` line, §5) |
 | the gate's home, design §5 question 7 | deferred here | `records/author-calls.md:546` rules every gate native; `E278`'s Phase 75 is the form (`E278` SPEC §4). Every mutant here moves a row's verdict, so each builds a compiler; none reaches only a witness. `E278`'s MD3 is this SPEC's MK2 | constrains: four compiler mutants beside `E278`'s four |
-| the phase number | the first free after 75 (item 8) | registered at `HEAD`: 61. Claimed: 62 to 71, 72 `E275`, 73 `E276`, 74 `E277`, 75 `E278`, and 76 `E280` (`docs/elements/specs/E280-pass-set-grade-SPEC.md:245`, committed at `6406d28b` while this ran). `grep -rhoE 'run_phase [0-9]+'` over `docs`, `records`, `.planning`, `tools` and `prog` finds nothing above 76 | constrains: Phase 77 |
+| the phase number | the first free after 75 (item 8) | registered at `HEAD`: 61. Claimed by a SPEC: 62 to 71, 72 `E275`, 73 `E276`, 74 `E277`, 75 `E278`, 76 `E280` (`docs/elements/specs/E280-pass-set-grade-SPEC.md:245`); `E283` also took 77 (`b165fcb5`) and moved to 78 at `be5b7235` because this SPEC held 77 (`docs/elements/specs/E283-closed-frame-SPEC.md:68`); `E284` claims 79. A grep of every SPEC under `docs/elements/specs/` at `18e84d28`, the untracked ones included, for `run_phase N` and `Phase N` finds no other claim of 77 (this SPEC's audit) | constrains: Phase 77 |
 | the land's base | one land with `E278` | `E278` SPEC `:458-495`, `E276`'s scratch-index form; `L` the union (item 9) | agrees |
 
 **Probes, this run.** `HB`, `HL`, `HD` and `HH` are §4's headers.
@@ -89,7 +91,7 @@ built and no program was run.
 
 **Constraints carried into §3:** the three arm comments; `seat-check` as a typed helper and a one-line
 edit in `infer-app2`; the `Judg` arm after `:106` and `arity.sh`'s two counts; `E277`'s P1 read at
-step 0 and rewritten if refined; the kind census at step 0; Phase 77; four compiler mutants; every
+step 0 as the `Tok` chain; the kind census at step 0; Phase 77; four compiler mutants; every
 target re-taken by text on the joint kernel.
 
 **Refusals:** none. The code admits Shape A as the audit fixed it.
@@ -132,10 +134,11 @@ are this tree's own facts and lean on no source.
 6. `operand-ok?` and `jg-refine-opnd-form` unchanged (§1).
 7. One generation chain, one agreement, one promotion; Phase 75 and Phase 77 green under the candidate
    and the promoted binary; Phase 24 moves by this element's one arm.
-8. Phase 77 (§2: 76 was claimed by `E280` while this ran).
+8. Phase 77 (§2: 76 is `E280`'s; `E283` moved from 77 to 78).
 9. One land commit naming `E278` and `E279`, `L` the union, `tools/test/refine-seat.sh` at `100755`;
    the two step 2s may share commit 2.
-10. `compile-front.chiral:77` measured (§2): 0 declarations reach it; step 0 re-measures.
+10. `compile-front.chiral:77` measured (§2): 0 declarations reach it; step 0 re-measures;
+    `lowering-and-emit/LE39` owns the fix.
 
 **Decisions this SPEC takes.**
 
@@ -143,9 +146,10 @@ are this tree's own facts and lean on no source.
 |---|---|---|---|
 | 1 | the gate's home (design §5 question 7) | RESOLVED: Phase 77, native, `E278`'s form | `records/author-calls.md:546`; §2 |
 | 2 | the seat refusal's form | RESOLVED: a typed helper `seat-check`, one line of `infer-app2` | §2's `infer-app2` row |
-| 3 | `E277`'s P1, refused by this rule | RESOLVED: rewritten to the refinement-free chain in this build if `E277` landed it refined; MK8's pin re-read on the joint candidate | §2's P1 row; P6. The chain keeps P1's cost shape and leaves the refinement out of a cost row |
-| 4 | the kind map at `compile-front.chiral:77` | DEFERRED to PRB-162, with a stop at step 0 if any declaration reaches it | §2's census: 0 of 887; editing the line refuses two mutants of `E243`'s Phase 46, another lane's gate in progress |
+| 3 | `E277`'s P1, refused by this rule | RESOLVED: `E277`'s SPEC carries the refinement-free chain (amended 2026-11-08 by this SPEC's audit, its ⚑ at `:443`), so this element edits none of `E277`'s files; MK8's pin re-read on the joint candidate | §2's P1 row; P6. The chain keeps P1's cost shape and leaves the refinement out of a cost row |
+| 4 | the kind map at `compile-front.chiral:77` | DEFERRED to `lowering-and-emit/LE39` (PRB-162), with a stop at step 0 if any declaration reaches it | §2's census: 0 of 887; editing the line refuses two mutants of `E243`'s Phase 46, another lane's gate in progress |
 | 5 | A6, the census sites before equal to after | RESOLVED: carried by the check census and the suite, no Phase 77 row | all 87 sites sit in roots that existing phases already gate (`lib/memory/buf.chiral` and `tools/test/samples/e259/`, design §2 census); a Phase 77 row would restate Phase 61 |
+| 6 | `jg-refine-opnd-bind`'s wording | RESOLVED: "a refinement in this seat's type has an operand that is neither a literal nor a variable (bind the earlier argument with let first, or write the operand in the type as a variable)", one arm, where design §5 question 4 wrote "names an earlier argument … (bind it with let first)" | a seat's domain is `unresolved` for two causes: an earlier argument that is a non-operand, or a non-operand written in the domain itself, `(w x ((the (-> I64 (type 0)) (lam (n) (refine I64 (< n)))) (+ y 1)))`, which reads `unresolved` at every call, at a first seat with no earlier argument at all, and which no `let` at the call helps. `seat-check` cannot tell them apart: it sees the domain after the earlier arguments are substituted. A second arm needs a test at formation, a Pi whose domain reads `unresolved` over fresh variables, which is a new rule outside Shape A, with 0 census sites (design §7, `census2.py`). So one message true of both, still naming the `let` fix as question 4's ground requires (`CK41` §5 question 4). Phase 24's counts stay 50 and 51 |
 
 ### Step 0: inside `E278`'s step 0
 - **Target:** none in the tree.
@@ -174,14 +178,13 @@ are this tree's own facts and lean on no source.
        and `        ((jg-refine-opnd-form)  "refinement operand must be a constant or a bare variable")` (`:458`, `:462`)
     10. `arity.sh`: the line holding `if [ "$narm" = "` (`:548`) and the one holding `[ "$m7a" = "`
         (`:571`); record the two counts (49 and 50 after `E277`; more if another element landed an arm).
-  - **`E277`'s P1.** In `W`, find the source under `tools/test/samples/e277/` holding
-    `(extern k (-> (w n I64) (refine I64 (>= n))))`, and every other file under `prog/gate-dep-seat.chiral`
-    and `tools/test/dep-seat.sh` that carries P1's text. If one holds it, record each path for step 1.
-    If none does and the P1 source holds `(extern k (-> (w n I64) (Tok n) I64))`, `E277` landed it
-    amended, and step 1 skips the rewrite.
+  - **`E277`'s P1.** In `W`, the P1 source under `tools/test/samples/e277/` holds
+    `(extern k (-> (w n I64) (Tok n) I64))` and no `(extern k (-> (w n I64) (refine I64 (>= n))))`, as
+    `E277`'s SPEC writes it since 2026-11-08. A refined P1 means `E277` landed off its SPEC: stop and
+    report; this element edits none of `E277`'s files.
   - **The kind census.** Re-run §2's walk (every `data` and `porttype` parameter whose kind names an
     earlier parameter, under `lib`, `prog` and `tools/test` of `W`, tracked files only). A hit stops the
-    build and is reported with its path: PRB-162's fix then comes first or rides in this build, and
+    build and is reported with its path: `LE39`'s fix (PRB-162) then comes first or rides in this build, and
     either is the session's call.
   - Write §4's eighteen sources under `tools/test/samples/e279/` and check each on the base binary:
     R1 to R7, R9 to R12, A1 to A5 and A7 `OK`; R8 `load: cannot prove refinement` (P3, P4). Compile each
@@ -232,36 +235,33 @@ are this tree's own facts and lean on no source.
     included, is untouched.
   - `lib/typing/diag.chiral`, a new line after line 9's first: `  (jg-refine-opnd-bind)`; and after its
     second:
-    `        ((jg-refine-opnd-bind)  "a refinement in this seat's type names an earlier argument that is neither a literal nor a variable (bind it with let first)")`.
+    `        ((jg-refine-opnd-bind)  "a refinement in this seat's type has an operand that is neither a literal nor a variable (bind the earlier argument with let first, or write the operand in the type as a variable)")`.
   - `tools/test/arity.sh`, line 10's two counts each up by one (50 and 51 after `E277`), in the test, the
     `bad` line and the `ok` text, which appends `; E279 added jg-refine-opnd-bind`.
-  - **`E277`'s P1**, only if step 0 recorded paths: in the P1 source, the extern line becomes
-    `(extern k (-> (w n I64) (Tok n) I64))` with `(data Tok ((n I64)) (tok))` on the line above it, and
-    `E` becomes `k` applied 40 times as `(k (k … (k 0 tok) … tok) tok)`, the depth unchanged; any copy
-    of P1's text in `prog/gate-dep-seat.chiral` or `tools/test/dep-seat.sh` follows it; the row's
-    comment line says `E279` moved it. MK8's predicted red set stays P1.
   - Phase 77: `prog/gate-refine-seat.chiral`, new, a raw entry module on
     `lib/evidence/gate-judge.chiral`, its entry `gate-refine-seat-main`, its header listing §4's rows
     and mutants; `tools/test/refine-seat.sh`, new, its front end, its `mutant` applying each needle with
     the `edit` of `tools/test/linear-record.sh:48-57`, one call per needle in order; §4's eighteen
     sources under `tools/test/samples/e279/`. `tools/test/run-tests.sh` gains, after `E278`'s line,
     `run_phase 77 "a refined seat's fact is never dropped (E279)" refine-seat.sh`.
-- **This is half of `E278`'s one build step** (its step 1, last item). The kernel types only with both
-  halves: `E278`'s U4 and U5 read this fold, and this arm names `E278`'s `unresolved`.
+- **This is half of `E278`'s one build step** (its step 1, last item). `E278`'s half type-checks
+  alone (this SPEC's audit, h278), but its U4 and U5 read this fold (W exit 24 over it alone, its
+  audit A6), and this half names `E278`'s `unresolved`, so it does not load without `E278`.
 - **Build, check, promote, land:** `E278` SPEC step 1, once for both. The check adds: Phase 77 green,
   every row `ok`, M0 empty, MK1 to MK4 each pinned (§4); Phase 24 green at step 1's counts; Phase 74
   green with P1 compiled and MK8 red on P1; Phase 75's MD3 at W exit 24 with this SPEC's MK2 text.
   The check census's predicted movers from this element: every new source under
   `tools/test/samples/e279/`, R1 to R12 from `OK` to their refusals (R8 from
-  `cannot prove refinement`); and `E277`'s P1 source, edited between the two readings, `OK` at both.
+  `cannot prove refinement`). `E277`'s P1, the `Tok` chain, reads `OK` at both and does not move.
   Any other mover stops the build. `tools/test/registration.sh` green with `refine-seat.sh`
   dispatched; if its reach census moved, `--record`.
 - **`L`'s share from this element:** `lib/typing/kernel.chiral` (shared), `lib/typing/diag.chiral`,
   `tools/test/arity.sh`, `prog/gate-refine-seat.chiral`, `tools/test/refine-seat.sh` (`100755`), every
-  file under `tools/test/samples/e279/` (`100644`), `tools/test/run-tests.sh` (shared), each path step
-  0 recorded for `E277`'s P1, and `records/census-readings.md` if `--record` wrote it.
-- **Size:** M. Compiler source: `kernel.chiral` 18 lines added and 6 edited in place (P1's diff);
-  `diag.chiral` 2; `arity.sh` 4 edited; P1's source 2 lines if rewritten. The gate about 200 lines of
+  file under `tools/test/samples/e279/` (`100644`), `prog/gate-refine-seat.chiral` new at `100644`,
+  `tools/test/run-tests.sh` (shared), and `records/census-readings.md` if `--record` wrote it. No
+  path of `E277`'s. `L` is this list with `E278`'s (`E278` SPEC step 1, *Land*), `bin/chirality-bin` among them.
+- **Size:** M. Compiler source: `kernel.chiral` 25 lines written for 7, 18 net (probe P1's diff);
+  `diag.chiral` 2; `arity.sh` 4 edited. The gate about 200 lines of
   judge, 120 of front end, about 160 over eighteen sources; one line of `run-tests.sh`. Commit 1, shared
   with `E278`.
 
@@ -277,7 +277,7 @@ are this tree's own facts and lean on no source.
 - **Land:** `E278`'s step 2 land; the two step 2s may share commit 2.
 - **Size:** S, docs only.
 
-**Totals:** three steps, one commit shared with `E278` and one docs commit. Compiler source about 24
+**Totals:** three steps, one commit shared with `E278` and one docs commit. Compiler source about 25
 kernel lines, 2 in `diag.chiral`, against design §6's about 8 and 2; the difference is the helper the
 nested arm forces, the three comments the needles need, and six comment lines. The gate about 480 lines
 against §6's 100 to 130; the difference is the front end and the judge's form.
@@ -300,7 +300,7 @@ against §6's 100 to 130; the difference is the front end and the judge's form.
 - **The sources.** Each is a comment line `; E279 <row>: <route>`, `(import "prelude/prelude")`, the
   header the row names, `(def t (=> I64 I64) (lam (u) BODY))`, then
   `(def compile-main (=> I64 I64) (lam (n) 0))`, so `t` is off the entry's reach. `BIND` is
-  `load: a refinement in this seat's type names an earlier argument that is neither a literal nor a variable (bind it with let first)`;
+  `load: a refinement in this seat's type has an operand that is neither a literal nor a variable (bind the earlier argument with let first, or write the operand in the type as a variable)`;
   `MM` is `load: type mismatch`. A refused row is exit 1, no output, its first `load:` line as pinned;
   an admitted row is exit 0 and a non-empty output.
 
@@ -385,14 +385,19 @@ Needles: `N1` `(_ none)))  ; E279: a bare head, no binder`, `N2` `(_ none)))  ; 
 | MK1 | `N1` → `(_ (fold-atoms env c rest))))  ; E279: a bare head, no binder`; `N2` → `(_ (fold-atoms env c rest))))  ; E279: a spine`; `N3` → `(_ (fold-atoms env c rest)))))))))  ; E279: any other value` | today's drop | R1 to R12, each compiled |
 | MK2 | `N1`'s patch alone; `E278`'s MD3 | a bare head folds on, so only a spine poisons | R2, R6, R8 compiled |
 | MK3 | MK1's three, then `N5` → `(case (case (case a ((t-var i) false) ((t-lit-i k) false) (_ (case (obase-i64? dom) (true (clos-uses0 cod)) (false false)))) (true (ck-err (r-judged (subj-none) (jg-refine-opnd-bind)))) (false (check sig c (seat-at q amb) a dom)))` | Shape C as a stand-in: a syntactic rule at application seats alone, an argument that is neither a literal nor a variable refused at an I64 seat whose arrow names its binder (`E277`'s `clos-uses0`) | R5, R6, R12 compiled; R7, R10 refused as `BIND` in place of `MM`; A7 refused as `BIND` |
-| MK4 | `N4` → `((n-var lvl) none)` | a variable poisons too | A1 to A5 and A7 refused: `HB`'s and `HL`'s own defs refuse under it, their bodies reading an `unresolved` domain; R1 to R4, R8 and R9 read `HB`'s `MM` first, in place of `BIND` |
+| MK4 | `N4` → `((n-var lvl) none)` | a variable poisons too | A1 to A5 and A7 refused: `HB`'s and `HL`'s own defs refuse under it, their bodies reading an `unresolved` domain; R1 to R4, R8 and R9 read `HB`'s `MM` first, in place of `BIND`; R11 refuses at load as `load: a buffer operation must be declared at its fixed type: buf-put`, in place of `BIND` |
 
 MK1 admits R5, R7, R10 and R12 because the poison never forms; R8 because `E278`'s `n-kcase` reaches
-the bare-head arm. Under MK2 the spine routes stay refused. MK3 is `CK43` §5's MK3 written so a type
-argument at a `0` seat, a `t-primty`, is never refused (the `obase-i64?` test); without it every
-polymorphic call in `prelude` would refuse and MK3 would convict nothing. MK4's set is wider than the
-design's "A1, A2, A3 and A5": every header that binds a refined seat over a variable is a site of
-the class MK4 breaks.
+the bare-head arm. Under MK2 the spine routes stay refused. MK3 is `CK43` §5's MK3, Shape C's rule
+at refined seats: a refinement constrains only an `I64` binder, so the `obase-i64?` test with `E277`'s
+`clos-uses0` stands in for "the binder occurs in a later refinement atom", and a type argument at a
+`0` seat, a `t-primty`, is never refused. Over these rows' closure the test moves no verdict: without
+it R11 refuses at `seal`'s `I64` argument instead of at `bbuf-new`, `BIND` either way, and `prelude`
+holds no call it would reach (this SPEC's audit, `mk3scan.py`). MK4's set is wider than the design's
+"A1, A2, A3 and A5": every header that binds a refined seat over a variable is a site of the class
+MK4 breaks, and so is `load-extern-buf`'s comparison (`lib/module/loader.chiral:619`): `buf-put`'s
+index seat reads `unresolved` on both sides of `conv`, and `E278`'s `head-eq` makes two `unresolved`
+unequal, so `memory/buf` refuses at load and R11 with it.
 
 - **Done when:** Phase 77 is green with M0 empty and MK1 to MK4 pinned, each red set as predicted or
   reported; `E278`'s Phase 75 green with MD3 read from MK2; Phase 74 green with P1 compiled; Phase 24
@@ -405,26 +410,137 @@ the class MK4 breaks.
   - A constant global or closed arithmetic as a value: `checker-core/CK37` for arithmetic; the global,
     limit L1, no row (design §5 question 5).
   - A term-keyed fact: `enforcement/N22`, `E41`.
-  - The kind map's empty environment, `compile-front.chiral:77`: PRB-162. The fix reads each
+  - The kind map's empty environment, `compile-front.chiral:77`: PRB-162, `lowering-and-emit/LE39`'s. The fix reads each
     parameter's kind over fresh levels for the earlier ones, as `check-dparams` binds them
     (`lib/module/loader.chiral:680`, `:690`); it moves `E243`'s ME and M1 needles with it.
   - c06 and c07, two sound programs now refused: the `let` spelling.
 - **Holes found, for the session to row:**
-  - `E277`'s SPEC P1 (`:443`) is refused under this element at depth 3, which empties `E277`'s MK8
-    (`:693`) and fails Phase 74 once both are in. Step 1 rewrites it in this build when found refined;
-    amending `E277`'s SPEC before it builds (a `revisit`, this SPEC the trigger) removes the cross-element
-    edit.
-  - PRB-162 holds no roster row; this SPEC defers to it (decision 4).
-  - `jg-refine-opnd-bind`'s message names an earlier argument. A non-operand written in the seat's own
-    domain, `(w x ((the (-> I64 (type 0)) (lam (n) (refine I64 (< n)))) (+ y 1)))`, forms, reads
-    `unresolved` at every call, and refuses with the same message, where no `let` at the call helps.
-    Reasoned from §3's code; the census has no such domain.
-  - Phase 76 was taken by `E280` while this ran, so the number `E278`'s item 8 predicted moved to 77.
+  - `E277`'s SPEC P1 (`:443`) refused under this element at depth 3, which failed `E277`'s Phase 74
+    under M0 and left MK8 (`:693`) no witness once both were in. Closed before either built: this
+    SPEC's audit amended `E277`'s SPEC to the `Tok` chain (its ⚑ at `:443`).
+  - `jg-refine-opnd-bind`'s first wording named an earlier argument. A non-operand written in the
+    seat's own domain, `(w x ((the (-> I64 (type 0)) (lam (n) (refine I64 (< n)))) (+ y 1)))`, forms,
+    reads `unresolved` at every call, and no `let` at the call helps. Answered by decision 6; a
+    formation-time refusal of such a domain would be a new rule, unrostered, 0 census sites.
+  - `E283`'s SPEC also claimed 77 (`b165fcb5`); it moved to 78 at `be5b7235`, so this SPEC keeps 77
+    and `E278`'s item 8 now names both. Two untracked SPECs both claim 80, `E07`'s and `E84`'s
+    (`docs/elements/specs/E07-strict-positivity-over-components-SPEC.md:43`,
+    `docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md:107`), another lane's collision.
   - Design §5's MK4 set names A1, A2, A3 and A5; under §3 every header that binds a refined seat
-    over a variable refuses too, so A4 and A7 join it and six R rows change message (§4).
-- **Follow-on:** `E278` (`checker-core/CK42`), same build. `E277`'s revisit (queue MO53) replacing
-  D2 with D1 after both build. `checker-core/CK37`.
+    over a variable refuses too, so A4 and A7 join it, six R rows change message, and R11 refuses at
+    `memory/buf`'s load (§4).
+- **Follow-on:** `E278` (`checker-core/CK42`), same build. A revisit of `E277` replacing D2 with D1
+  after both build. `checker-core/CK37`. `lowering-and-emit/LE39`.
 - **Related:** [[arcs/checker-core-arc]], [[arcs/parts/checker-core-CK43]],
   [[arcs/parts/checker-core-CK42]], [[arcs/parts/checker-core-CK41]], `E259`, `E275`, `E276`, `E277`,
   `E278`, `E243`, `E280`, `checker-core/CK14`, `checker-core/CK37`, `enforcement/N22`, `E41`,
   `records/lenses/problems.md` PRB-149, PRB-152, PRB-158, PRB-162, [[records/findings]] FD-26.
+
+## 6. SPEC audit, 2026-11-08
+
+Read at `HEAD` `18e84d28`. `lib/`, `bin/`, `prog/` and `tools/test/` are unchanged from `9614751c`, the
+commit that wrote this SPEC, and `bin/chirality-bin` is sha256 `17a6769dc042…`. Every `lib/` and
+`tools/` line was read by `git show HEAD:`. Probes ran under
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e279a/r2/`, each
+one `bin/chirality check` under an 800 MB watchdog: `base/` is a `git archive` of `HEAD`; `joint/` is
+`HEAD`'s `lib/` with `E275` to `E277` composed from their SPECs' step 1 blocks, `E278`'s step 1 from
+its step 0 texts, and this SPEC's step 1 applied twice, by this SPEC's own `apply279.py` and by an
+independent reader of this file's text (`scripts/my279.py` beside it), the two `lib/` trees
+byte-identical; `j3/` is the same derivation re-read from this file after the FIXes below. No
+compiler was built and no program was run.
+
+**Verdict: PASS.** No author-tier FLAG.
+
+| # | check | finding |
+|---|---|---|
+| 1 | Citation truth | every `lib/` and `tools/` citation in §1 to §5 opened at `HEAD` and holds: `kernel.chiral:545`, `:728`, `:1546-1557`, `:1064`, `:1074-1085`, `:1594-1598`; `diag.chiral:99-116`, `:106`, `:458`; `arity.sh:548-549`, `:570-575`; `linear-record.sh:48-57`; `loader.chiral:680`, `:690`; `compile-front.chiral:77`, `:89-102`; `author-calls.md:546`; `peel-index.sh:113-116` in the working tree. FIX: PRB-162 has an owner, `lowering-and-emit/LE39` (`docs/arcs/lowering-and-emit-arc.md:673`, PRB-162's `owner:` line), so §1, §2, decision 4 and §5 name it and the hole "PRB-162 holds no roster row" is gone. FIX: a queue id in §5's follow-on, an agent-tier pointer, removed |
+| 2 | Code-forces honesty | each §2 row re-measured on the composition below. FIX: step 1 said the kernel types only with both halves; `E278`'s half alone type-checks (h278 `OK`), and what needs this half is its U4 and U5 |
+| 3 | Plan sizing | one shared build commit and one docs commit, as `E278`'s. FIX: the kernel diff is 25 lines written for 7, not "18 added and 6 edited"; `E277`'s P1 leaves step 1 and the land list (below) |
+| 4 | Gate soundness | four compiler mutants, each with a needle on one line of the joint kernel, each mutant source type-checking, each red set non-empty. FIX: MK4's set omitted R11, which refuses at `memory/buf`'s load; MK3's reason for its `obase-i64?` test was false (`prelude` holds no call it reaches), restated |
+| 5 | Residue | every `E#` named is minted (`E41`, `E243`, `E259`, `E275` to `E278`, `E280`, `E283`) |
+
+**The ten joint-build items** (`E278` SPEC `:183-215`):
+
+1. One `W` and one step 0. **Met:** this SPEC's step 0 runs inside `E278`'s, on the same base binary,
+   baseline and census.
+2. `E278` first, this element second, targets re-taken by text. **Met:** the composition puts the
+   targets at `:555`, `:758`, `:1700`, `:1708` and `:1183` (argument check `:1187`, diag `:107`,
+   `:462`), item 2's numbers; every re-take line matches once as a whole line.
+3. No poison of its own. **Met:** the one `t-refine` clause reads `none` as `unresolved`; no other
+   poison value is defined.
+4. `none` for every bare head but `n-var`. **Met:** the bare-head arm is `(_ none)` under
+   `(case h ((n-var lvl) …)`.
+5. Needles. **Met:** `E278`'s MC1 to MC4, MD1, MD2 and MQ1 each match one line of the joint kernel and
+   MP1 one line of the joint `pretty.chiral`, none at `HEAD`; MD3 is MK2, `N1` and MK1's first
+   replacement, one line; no replacement text of this SPEC's holds an `E278` needle; `N1` to `N5`
+   match no line `E278` adds. Of 6,219 strings quoted in `HEAD`'s `tools/test/*.sh`, four move a count
+   between `E278`'s kernel and the joint one, each a fragment of a longer needle or a comment
+   (`a spine`, `(subj-none)`, `(lam (sig c `, ` type `); Phase 36's head check reads five named heads,
+   none of them `seat-check`.
+6. `operand-ok?` and `jg-refine-opnd-form` unchanged. **Met:** the diff touches neither.
+7. One chain, one promotion; Phase 24 by this element's arm alone. **Met:** `judg_arms` reads 46 at
+   `HEAD`, 49 after `E275` to `E278`, 50 joint; M7 reads 51.
+8. The phase. **Failed as written, fixed:** `E283`'s SPEC took 77 at `b165fcb5`. At `be5b7235` it
+   moved to 78 because this SPEC held 77. Every SPEC under `docs/elements/specs/`, untracked ones
+   included, was grepped for `run_phase N` and `Phase N` at `18e84d28`. Claims: 76 `E280`, 78 `E283`,
+   79 `E284`, 80 `E07` and `E84`. No claim of 77 but this SPEC's. So 77 stands. §2's row and item 8
+   name the move, and `E278`'s item 8 now names `E283` beside `E280`.
+9. One land commit, `L` the union, the front end at `100755`. **Met:** `L` holds this list and
+   `E278`'s; `prog/gate-refine-seat.chiral` is new at `100644` by `E278`'s rule. FIX: with
+   `E277`'s SPEC amended, no `E277` path enters `L`.
+10. `compile-front.chiral:77`. **Met:** the kind census re-run over `HEAD`'s `lib`, `prog` and
+    `tools/test` reads 694 files, 887 declarations, 0 parameters whose kind names an earlier one;
+    k01 checks `OK` on the base binary, so the route exists; deferred to `LE39` with step 0's stop.
+
+**Probes, this audit.**
+
+| # | probe | result |
+|---|---|---|
+| a1 | the joint kernel, both derivations, in a root importing `typing/kernel`, `typing/diag`, `lowering/tal/erase`, `lowering/tal/reify` | `OK`; `j3/` with the reworded message `OK` |
+| a2 | controls on a1: the declare left at `Constraint`; the renderer line removed (old and new message); `seat-check`'s `check` with `a` and `dom` swapped | `branch names a non-constructor`; `non-exhaustive case`, twice; `type mismatch` |
+| a3 | `E278`'s kernel alone (h278), and `HEAD`'s kernel, in the same root | `OK`, `OK` |
+| a4 | MK1 to MK4 built from §4's text by a reader of this file (`scripts/mut2.py`), each needle once and in order; compared with this SPEC's `mut.py`; each in a1's root | byte-identical to `mut.py`'s; `OK`, all four, with either message |
+| a5 | §4's eighteen sources generated from this file's table and headers, on the base binary | R1 to R7, R9 to R12, A1 to A5, A7 `OK`; R8 `load: cannot prove refinement` (P3, P4 hold) |
+| a6 | `E277`'s P1 as audited, 40 deep, and at depths 2 and 3; the `Tok` chain at depths 1, 3 and 40; k01 | `OK` each, on the base binary |
+| a7 | CK43's census over `HEAD`, and over every row source the `E275` to `E278` SPEC and audit runs extracted (546 files) with `HEAD`'s `lib/` | `HEAD`: 87 sites, 0 non-atom, as the design. The row sources: one non-atom site besides P1's, `E276`'s A3, `(lt-of (let (n 1000) n) 5)`, an operand that evaluates to a literal, A7's class, admitted |
+| a8 | the calls MK3's rule would refuse, over the rows' closure (`prelude`, `memory/seal`, `memory/buf`; `scripts/mk3scan.py`), with and without the `obase-i64?` test | 0 and 0 |
+
+**The red sets, re-derived from the joint kernel.** MK1 and MK2 as §4. MK3 as §4: R5 and R6 meet no
+application seat, R12's codomain `(type 0)` uses no binder, R7 and R10 refuse at `hof`'s first seat,
+A7's `let` is no literal. MK4: §4's set plus R11. `load-extern-buf` compares `buf-put`'s declared type
+with its fixed one by `conv 0` (`lib/module/loader.chiral:619`); the index seat's `(< n)` reads a fresh
+variable, which MK4 folds to `none`, so both sides are `unresolved` and `head-eq` refuses two
+`unresolved`. `memory/buf` refuses at load as
+`load: a buffer operation must be declared at its fixed type: buf-put` before R11's body is read.
+`buf-new`'s literal-only refinement passes first. R5, R6, R7, R10 and R12 read `MM` under MK4 as
+under `cc`.
+
+**`E277`'s P1, moved upstream.** The session asked that this element edit none of `E277`'s files.
+This audit rewrote `E277`'s SPEC row P1 (`:443`) to the `Tok` chain with a dated ⚑ note. It also noted
+the change at `:54`, `:84` and `:748` and left the line count unchanged. `:186`, `:385`, `:693`,
+`:698`, `:789` and `:815` hold for the new chain as written. The chain checks `OK` 40 deep on today's
+binary (a6). Over the joint kernel it holds no refinement, and `prelude` holds none, so the fold never
+runs on it and `seat-check` never sees an `unresolved` domain: its verdict is today's. Under `E277`'s
+MK8 each level's argument is a non-value at a `w` seat whose binder `(Tok n)` uses, so every level
+re-checks at `seat-none` and `f`'s chain runs 2^40 checks, as P1's did. Under `E277`'s MK4 the use
+sits in a Pi domain, so no level re-checks. P1 compiles either way, and MK4's red set does not hold
+it. This SPEC's step 0 now checks that the landed P1 is the `Tok` chain, and step 1 carries no P1 swap.
+
+**The message.** The original wording claimed an earlier argument, which is false for a non-operand
+written in the seat's own domain, which also reaches a first seat that has no earlier argument.
+`seat-check` cannot tell the two causes apart (decision 6). One arm with a reworded message is the
+form that needs no new rule. Phase 24's counts stay at 50 and 51.
+
+**Holes for rows.** The design's §4 MK4 set and its ⚑ (`docs/arcs/parts/checker-core-CK43.md:345`)
+do not name R11. Two untracked SPECs, `E07`'s and `E84`'s, both claim Phase 80. A refusal at
+formation for a Pi domain that is `unresolved` over fresh variables is unrostered, with 0 census
+sites.
+
+**Prior art.** As §2 states. The queries re-run on `records/findings.md` at `18e84d28`, case
+insensitive, return the same counts: `Rondon`, `A-normal` and `fail-closed` 0, `Liquid` 16, `ANF` 9,
+`let-bind` 1, `poison` 7. None bears on a refusal's wording at a refined seat. Decision 6 leans on
+this tree's rule that a refusal names its fix (`CK41` §5 question 4). The `research` run the design
+owes still stands.
+
+**Next step:** `python3 tools/pack/pack.py E279 --mark audited`, run with this audit. The build is
+`E278`'s step 0 and step 1, after `E275`, `E276`, `E277` and `CK14`'s fix land.
