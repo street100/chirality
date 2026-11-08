@@ -2301,3 +2301,55 @@
 - checked:  2026-11-08
 - owner:    `memory-discipline/M4` (`E84`), step 4, whose row S5 passes from that step on
 - from:     none
+
+### PRB-166 Phase 19's corpus differential runs `prog/prose-lint.prog` past `tools/test/contain.sh`'s memory cap, so the gate reads red at `HEAD`
+
+- state:    OPEN
+- author:   unreviewed
+- level:    gate
+- about:    Phase 19 row G9; `tools/test/contain.sh`'s 5,543 MB cap; `prog/prose-lint.prog`
+- claim:    A gate's verdict reads the code under test, not the box's memory.
+- measured: **2026-11-08**, by `E257` step 2's promotion run: G9's prose-lint ELF over the 303-file corpus is OOM-killed (`oom_kill=2` at the cap); built with `HEAD`'s binary and with the promoted one, both die at 6,000 MB with byte-identical partial output (285 lines). Prose-lint never reclaims (`docs/arcs/memory-discipline-arc.md` requirement 1; its 14.4 GB projection). The cap arrived with `contain.sh` in `1c901ab2`.
+- evidence: `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e257-promote/suite.log`, the probe files beside it
+- checked:  2026-11-08
+- owner:    `memory-discipline/M2` (`E82`), the scope reset that bounds prose-lint's peak; until it builds, the lane owning `contain.sh` sets the row's cap or its corpus
+- from:     none
+
+### PRB-167 `tools/test/contain.sh` is neither dispatched nor declared out, so the registration witness reads red
+
+- state:    OPEN
+- author:   unreviewed
+- level:    gate
+- about:    `tools/test/contain.sh`; `tools/test/registration.sh`
+- claim:    Every script under `tools/test/` is dispatched by a phase or declares why not.
+- measured: **2026-11-08**, by `E257` step 2's promotion run: `contain.sh` is UNWITNESSED, so the base verdict reads G2 bad and G9 `unlisted=1`, and all 16 mutants fail by carrying that token. Committed in `1c901ab2` (2026-11-07) without a registration entry.
+- evidence: the suite log above
+- checked:  2026-11-08
+- owner:    the lane that committed `contain.sh` in `1c901ab2`; the fix is a declaration line in `contain.sh` or a census entry
+- from:     none
+
+### PRB-168 `hbuf-grow`, `hbuf-snapshot` and `hbuf-from-arr` never run under any gate
+
+- state:    OPEN
+- author:   unreviewed
+- level:    gate
+- about:    `E259`'s 16-bit carrier; Phase 61
+- claim:    Every operation an element ships runs under a row that would redden on a wrong result.
+- measured: **2026-11-08**, by the `memory-discipline/M14` design: each appears only in a load-refusal fixture (`tools/test/samples/e259/l11`, `l12`, `l13`), so `nb-hbuf-grow`, `nb-hbuf-snap` and `nb-hbuf-from` are never run.
+- evidence: `docs/arcs/parts/memory-discipline-M14.md`
+- checked:  2026-11-08
+- owner:    `memory-discipline/M14` adds a run row for `hbuf-grow`; `memory-discipline/M8` (`E259`) owes run rows for `hbuf-snapshot` and `hbuf-from-arr`
+- from:     none
+
+### PRB-169 `bbuf-get` returns a bare `I64` though its load zero-extends a byte, so once `E84` narrows writes a byte slot cannot be copied to a byte slot
+
+- state:    OPEN
+- author:   unreviewed
+- level:    element
+- about:    `bbuf-get`, `lib/memory/buf.chiral:61`; its lowering `i-bget`, `lib/lowering/upper/lower.chiral:239`
+- claim:    A read's type says what the load can return.
+- measured: **2026-11-08**, read by the `memory-discipline/M14` design: `E84` narrows `bget` and `bbuf-put` to the byte range but leaves `bbuf-get` at `I64`, so `(bbuf-put … (bbuf-get …))` is refused after `E84`; `M14` narrows `hbuf-get` the same way for its carrier.
+- evidence: `docs/arcs/parts/memory-discipline-M14.md`
+- checked:  2026-11-08
+- owner:    `memory-discipline/M4` (`E84`), by a revisit of its SPEC
+- from:     none
