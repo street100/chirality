@@ -59,7 +59,7 @@
 # `gsub` checks, which is what `--summary` / `--worklist` / `--baseline` /
 # `--regress` read; and `cmd_lines` (:164), one hand-merged alternation used by
 # the bare `prose-lint PATH...` per-line form, which omits `parallel-no` outright
-# plus four other alternatives. Over the 80 files below the native tool and
+# plus four other alternatives. Over the 80 files below (308 by 2026-11-08) the native tool and
 # `--summary` agree EXACTLY (em-dash 906, antithesis 392, copula-negation 159,
 # parallel-no 8) while the per-line form reports 1457 against 1465. A gate
 # pointed at the per-line form would fail on an awk reporter defect, and
@@ -455,9 +455,13 @@ fi
 CHECKS="em-dash antithesis copula-negation not-but parallel-no slop-word throat-clearing connective"
 
 # native_totals ELF FILELIST -> "check<TAB>count" for the eight, zeros filled
+# One process per file. The arena never frees and the lint holds about 700
+# bytes per byte read, so one process over the 8.2 MB corpus needs about
+# 5.8 GB (PRB-176). Rows are per file, so the sums are the same.
 native_totals() {
-  local elf="$1" list="$2"
-  ( ulimit -s unlimited; "$elf" <"$list" 2>/dev/null ) \
+  local elf="$1" list="$2" f
+  ( ulimit -s unlimited
+    while IFS= read -r f; do printf '%s\n' "$f" | "$elf" 2>/dev/null; done <"$list" ) \
     | LC_ALL=C awk -F'\t' -v ks="$CHECKS" '
         $1 != "TOTAL" && $1 != "NOT-CHECKED" { h[$2] += $3 }
         END { n = split(ks, k, " "); for (i = 1; i <= n; i++) printf "%s\t%d\n", k[i], h[k[i]] + 0 }'
