@@ -227,15 +227,13 @@
 
 (def gtf-known-accept (List GtfKnown)
   (cons (gtf-ka "reject_partial_app_bound_omega.prog" "PRB-101")
-  (cons (gtf-ka "reject_positivity_the_annotation.prog" "PRB-134")
-  (cons (gtf-ka "reject_positivity_the_in_param.prog" "PRB-134")
   (cons (gtf-ka "reject_refine_lt_int_min.prog" "PRB-17")
   (cons (gtf-ka "reject_unbound_linear_drop_at_omega.prog" "PRB-101")
   (cons (gtf-ka "reject_unbound_linear_used_twice.prog" "PRB-101")
   (cons (gtf-ka "reject_uninhabitable_refinement.prog" "PRB-133")
   (cons (gtf-ka "reject_wildcard_arm_drops_linear.prog" "PRB-130")
   (cons (gtf-ka "reject_wildcard_arm_drops_pool.prog" "PRB-130")
-        (the (List GtfKnown) nil)))))))))))
+        (the (List GtfKnown) nil)))))))))
 
 (data GtfFind () (gtf-found (k GtfKnown)) (gtf-absent))
 

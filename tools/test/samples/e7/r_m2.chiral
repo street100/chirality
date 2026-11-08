@@ -1,0 +1,3 @@
+(data N2 () (mk2 (g N1)))
+(data N1 () (mk1 (f (-> N2 I64))))
+(def compile-main (=> I64 I64) (lam (n) 0))

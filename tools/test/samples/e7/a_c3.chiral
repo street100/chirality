@@ -1,0 +1,3 @@
+(data T () (node (kids F)))
+(data F () (f-nil) (f-cons (t T) (r F)))
+(def compile-main (=> I64 I64) (lam (n) 0))

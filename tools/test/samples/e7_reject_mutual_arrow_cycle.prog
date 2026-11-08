@@ -1,3 +1,7 @@
+; E7 (checker-core/CK14): MUST NOT LOAD. PA holds (-> PB I64) and PB holds PA, one
+; component, PB to the left of an arrow. PRB-16, moved from
+; punch/runs_mutual_arrow_cycle_total_diverges.prog, which compiled and diverged.
+; want: exit 1, `load: not strictly positive: f`
 (target Svc (require run (-> I64 I64)))
 (profile P (ports) (target Svc) (total))
 (data PA () (ma (f (-> PB I64))))

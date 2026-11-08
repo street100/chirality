@@ -1,0 +1,5 @@
+; E7 (checker-core/CK14): MUST NOT LOAD. A field type written under `the`, Bad to the
+; left of an arrow in it. PRB-134, moved from punch/reject_positivity_the_annotation.prog.
+; want: exit 1, `load: not strictly positive: f`
+(data Bad () (mk (f (the (type 0) (-> Bad I64)))))
+(def compile-main (-> I64 I64) (lam (n) 0))

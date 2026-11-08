@@ -1,0 +1,2 @@
+(data A () (mk-a (f (the (type 0) (-> I64 A)))))
+(def compile-main (=> I64 I64) (lam (n) 0))

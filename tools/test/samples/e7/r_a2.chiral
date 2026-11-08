@@ -1,3 +1,3 @@
 (data W ((A (type 0))) (w (f (the (type 0) (-> A I64)))))
 (data Bad () (mk (x (W Bad))))
-(def compile-main (-> I64 I64) (lam (n) 0))
+(def compile-main (=> I64 I64) (lam (n) 0))

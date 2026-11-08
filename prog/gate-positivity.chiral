@@ -1,0 +1,261 @@
+; gate-positivity.chiral -- E7's native judge
+; (docs/elements/specs/E07-strict-positivity-over-components-SPEC.md §3 step 1, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-positivity-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/positivity.sh, which hands
+; it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   fx <row> <blob>       a row source of tools/test/samples/e7/, resolved under
+;                         lib:prog with nothing appended (each holds its own
+;                         compile-main)
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                         prog/compiler.prog over a scratch lib/ with one edit
+;                         to surface/data, and the file it edited
+;
+; Each row compiles as a child through /bin/sh: a gj-run child inherits the
+; judge's stdin, already read to EOF, so the shell opens the blob. The shell
+; keeps the compiler's exit code; on a refusal it passes the compiler's stderr
+; on only when the output is empty, and on exit 0 it fails `empty output` when
+; the output is empty.
+;
+;   R-c1 R-m1..R-m5 R-a1..R-a3 R-s1 R-s4 R-n1 R-n2 R-n3
+;        refused, exit 1, no output, stderr holds `load: not strictly
+;        positive: <field>`, the field that refuses
+;   A-c2 A-c3 A-c4 A-a4 A-v1 A-v2 A-o1 A-o2 A-o3 A-n3c A-buf
+;        compiled, exit 0, output non-empty
+;   M0 and MK1-MK9, each mutant compiler run over every row, its source
+;        asserted to differ from the base, its whole red set pinned (SPEC §4).
+;
+; Each row is docs/arcs/parts/checker-core-CK14.md's probe of the same name.
+; The judge declares no extern and no porttype, and its import closure holds
+; no surface/ or module/ module.
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+(def gps-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gps-get key r)))))))
+(def gps-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gps-all key r)))
+          (false (gps-all key r)))))))
+(def gps-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+(declare gps-nth (-> I64 (List Str) Str))
+(def gps-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gps-nth (- i 1) r)))))))
+(def gps-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile -----------------------------------------------------------
+; exit and stderr are the compiler's, with the output's size folded in: a
+; refusal that wrote output loses its stderr, a compile that wrote nothing
+; fails with `empty output`.
+(def gps-sh Str "t=$(mktemp) u=$(mktemp); \"$0\" <\"$1\" >\"$t\" 2>\"$u\"; e=$?; if [ $e -ne 0 ]; then if [ -s \"$t\" ]; then echo 'refused with output' >&2; else cat \"$u\" >&2; fi; elif [ ! -s \"$t\" ]; then echo 'empty output' >&2; e=3; fi; rm -f \"$t\" \"$u\"; exit $e")
+(def gps-deadline Deadline (dl-ms 120000))
+(def gps-compile (=> Str Str GjRunR)
+  (lam (cc blob)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons gps-sh (cons cc (cons blob nil))))) gps-deadline gr-none)))
+(def gps-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+; what a refuse row observes: the compiler's stderr, or `compiled` when it
+; built the row.
+(def gps-err (-> GjRunR Obs)
+  (lam (r)
+    (case (str-eq (gps-show r) "ran exit 0")
+      (true (ob-stderr (str->bytes "compiled")))
+      (false (case r ((gj-ran x out err) err) (_ (ob-stderr (str->bytes (gj-run-show r)))))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GpsRow () (gps-row (label Str) (e Expect) (got Obs)))
+; a refuse row: the row's compile fails with `needle` on stderr and no output
+(def gps-refuse (=> Str (List Str) Str Str Str Str GpsRow)
+  (lam (cc ls id title needle law)
+    (gps-row (str-cat id (str-cat " " title))
+      (ex-has (obk-given id) (str->bytes needle) (pv-meaning law))
+      (gps-err (gps-compile cc (gps-get (str-cat "fx " id) ls))))))
+; an admit row: the row compiles, exit 0, output non-empty
+(def gps-admit (=> Str (List Str) Str Str Str GpsRow)
+  (lam (cc ls id title law)
+    (gps-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes "ran exit 0")) (pv-meaning law))
+      (ob-bytes (str->bytes (gps-show (gps-compile cc (gps-get (str-cat "fx " id) ls))))))))
+
+; the row sources, in SPEC §4's order, compiled by `cc`
+(def gps-fx-rows (=> Str (List Str) (List GpsRow))
+  (lam (cc ls)
+    (cons (gps-refuse cc ls "R-c1" "(data C () (mk-c (h (-> C I64)))): C left of its own arrow is refused" "load: not strictly positive: h"
+            "the direct case, kept (CK14 probe c1)")
+    (cons (gps-refuse cc ls "R-m1" "N1 holds (-> N2 I64), N2 holds N1: refused at f" "load: not strictly positive: f"
+            "a nullary two-member cycle is one component (CK14 probe m1; PRB-16)")
+    (cons (gps-refuse cc ls "R-m2" "the same cycle declared the other way: refused at f" "load: not strictly positive: f"
+            "the component does not depend on declaration order (CK14 probe m2)")
+    (cons (gps-refuse cc ls "R-m3" "A holds (-> (B I64) I64), B holds A: refused at f" "load: not strictly positive: f"
+            "a sibling applied to a parameter is still a member (CK14 probe m3)")
+    (cons (gps-refuse cc ls "R-m4" "A to B to C to A, B left of A's arrow: refused at f" "load: not strictly positive: f"
+            "a three-member cycle is one component (CK14 probe m4)")
+    (cons (gps-refuse cc ls "R-m5" "A holds (List (-> B I64)), B holds A: refused at f" "load: not strictly positive: f"
+            "a member under a container's arrow (CK14 probe m5)")
+    (cons (gps-refuse cc ls "R-a1" "(the (type 0) (-> Bad I64)) in Bad: refused at f" "load: not strictly positive: f"
+            "a field under `the` is walked as its term (CK14 probe a1; PRB-134)")
+    (cons (gps-refuse cc ls "R-a2" "W's parameter left of an arrow under `the`, Bad through W: refused at x" "load: not strictly positive: x"
+            "variance is measured under `the` (CK14 probe a2; PRB-134)")
+    (cons (gps-refuse cc ls "R-a3" "under `the` and mutual at once: refused at f" "load: not strictly positive: f"
+            "the edge scan reaches under `the` (CK14 probe a3)")
+    (cons (gps-refuse cc ls "R-s1" "T's a negative through a swapped self-occurrence, X through T: refused at x" "load: not strictly positive: x"
+            "a member's own self-occurrence reads the table (CK14 probe s1; PRB-159)")
+    (cons (gps-refuse cc ls "R-s4" "s1 with its closed divergent term: refused at x, never run" "load: not strictly positive: x"
+            "the refusal is the data group's, before any def (CK14 probe s4; PRB-159)")
+    (cons (gps-refuse cc ls "R-n1" "A holds (B A), B a sibling: refused at f" "load: not strictly positive: f"
+            "a member in a sibling's arguments is refused, polarity per argument unbuilt (CK14 probe n1)")
+    (cons (gps-refuse cc ls "R-n2" "B's parameter negative, A through B, X through A: refused at k" "load: not strictly positive: k"
+            "the fixed point falls at round 2 (CK14 probe n2)")
+    (cons (gps-refuse cc ls "R-n3" "a three-member chain, C's parameter negative: refused at k" "load: not strictly positive: k"
+            "the fixed point falls at round 3 (CK14 probe n3)")
+    (cons (gps-admit cc ls "A-c2" "A and B positive and mutual compile"
+            "a positive mutual pair is admitted (CK14 probe c2)")
+    (cons (gps-admit cc ls "A-c3" "T and F, a list shape, compile"
+            "a positive mutual pair through a list shape (CK14 probe c3)")
+    (cons (gps-admit cc ls "A-c4" "A holds (-> B I64), B no member: compiles"
+            "a negative occurrence of a non-member is admitted (CK14 probe c4)")
+    (cons (gps-admit cc ls "A-a4" "(the (type 0) (-> I64 A)) in A compiles"
+            "under `the`, positive (CK14 probe a4)")
+    (cons (gps-admit cc ls "A-v1" "T and U mutual containers, X through T: compiles"
+            "mutual containers read their greatest fixed point (CK14 probe v1; PRB-160)")
+    (cons (gps-admit cc ls "A-v2" "the same declared the other way: compiles"
+            "the table does not depend on declaration order (CK14 probe v2; PRB-160)")
+    (cons (gps-admit cc ls "A-o1" "a rose tree over the prelude's List, X through it: compiles"
+            "a container nested through List is judged by List's variance (CK14 probe o1; PRB-160)")
+    (cons (gps-admit cc ls "A-o2" "Wrap over Box declared before it, X through Wrap: compiles"
+            "a container that uses one declared before it (CK14 probe o2; PRB-160)")
+    (cons (gps-admit cc ls "A-o3" "Wrap over Box declared after it, X through Wrap: compiles"
+            "a container that uses one declared after it (CK14 probe o3)")
+    (cons (gps-admit cc ls "A-n3c" "n3 with C holding c positively: compiles"
+            "the fixed point keeps a positive chain (CK14 probe n3c)")
+    (cons (gps-admit cc ls "A-buf" "(data Buf () (buf (n I64))) compiles"
+            "a Buf with a constructor and no cycle stays legal (M8 and N70's sample)")
+          (the (List GpsRow) nil))))))))))))))))))))))))))))
+
+(def gps-pass? (-> GpsRow Bool)
+  (lam (r) (case r ((gps-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+(def gps-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+(declare gps-reds (-> (List GpsRow) Str))
+(def gps-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gps-pass? r)
+          (true (gps-reds q))
+          (false (case r ((gps-row l e g) (str-cat (gps-first-word l) (str-cat " " (gps-reds q)))))))))))
+(declare gps-print (=> GjCount (List GpsRow) GjCount))
+(def gps-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gps-row l e g) (gps-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column, in row order, measured
+; 2026-11-08 under the candidate: every set as predicted.
+(def gps-pinned (-> Str Str)
+  (lam (label)
+    (cond
+          ((str-eq label "MK1") "R-m1 R-m2 R-m3 R-m4 R-m5 R-a3 R-n1 ")
+          ((str-eq label "MK2") "A-c4 A-v1 A-v2 A-o1 A-o2 A-o3 A-n3c ")
+          ((str-eq label "MK3") "R-a1 R-a2 R-a3 ")
+          ((str-eq label "MK4") "R-s1 R-s4 ")
+          ((str-eq label "MK5") "R-s1 R-s4 R-n2 R-n3 ")
+          ((str-eq label "MK6") "A-o1 A-o2 A-o3 ")
+          ((str-eq label "MK7") "R-n3 ")
+          ((str-eq label "MK8") "R-a3 ")
+          ((str-eq label "MK9") "A-v1 A-v2 A-o1 A-n3c ")
+          (else "?"))))
+(def gps-what (-> Str Str)
+  (lam (label)
+    (cond
+          ((str-eq label "MK1") "the target is the declaration's own name: pos-comp-in answers (cons dn nil)")
+          ((str-eq label "MK2") "every data name a hit: hit? answers true on any t-tcon")
+          ((str-eq label "MK3") "`the`'s term unwalked: walk's t-ann arm answers pos-ok")
+          ((str-eq label "MK4") "each member measured with itself assumed positive at every index")
+          ((str-eq label "MK5") "one round from the seed: sp-fix answers the first round")
+          ((str-eq label "MK6") "components measured before the containers they name: scc-comps unreversed")
+          ((str-eq label "MK7") "the iteration capped at two rounds")
+          ((str-eq label "MK8") "an edge scan blind under `the`: refs-of's t-ann arm answers acc")
+          ((str-eq label "MK9") "the table seeded negative, the least fixed point")
+          (else "an unknown mutant"))))
+(def gps-mut-row (=> GjCount (List Str) Str GjCount)
+  (lam (c ls line)
+    (let (w (gps-words line))
+      (let (label (gps-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gps-what label))))
+          (let (base (gps-read (gps-nth 2 w)))
+            (let (mut (gps-read (gps-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (blen (gps-read (gps-nth 1 w))) 0)
+                    (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                    (false
+                      (case (str-eq (bytes->str (gps-read (gps-nth 1 w))) (bytes->str (gps-read (gps-get "cc" ls))))
+                        (true (gj-fail c lab "the mutant compiler is byte-identical to cc"))
+                        (false
+                          (let (reds (gps-reds (gps-fx-rows (gps-nth 1 w) ls)))
+                            (case (=i (str-len reds) 0)
+                              (true (gj-fail c lab "survived: every row green"))
+                              (false
+                                (case (str-eq reds (gps-pinned label))
+                                  (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                  (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gps-pinned label) "]")))))))))))))))))))))))
+(declare gps-muts (=> GjCount (List Str) (List Str) GjCount))
+(def gps-muts
+  (lam (c ls ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gps-muts (gps-mut-row c ls m) ls r)))))
+(def gps-mut-names Str "MK1 MK2 MK3 MK4 MK5 MK6 MK7 MK8 MK9 ")
+(declare gps-labels (-> (List Str) Str))
+(def gps-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gps-nth 0 (gps-words m)) (str-cat " " (gps-labels r)))))))
+
+(def gate-positivity-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gps-get "cc" ls))
+        (let (c1 (gps-print gj-zero (gps-fx-rows cc ls)))
+          (let (c2 (case (str-eq (gps-get "mode" ls) "full")
+                     (true
+                       (let (ms (gps-all "mut" ls))
+                         (gps-muts
+                           (gj-row c1 "M0 the nine mutants SPEC §4 names are each handed in once"
+                             (ex (obk-given "M0") (ob-bytes (str->bytes gps-mut-names)) (pv-meaning "docs/elements/specs/E07-strict-positivity-over-components-SPEC.md §4 The mutants"))
+                             (ob-bytes (str->bytes (gps-labels ms))))
+                           ls ms)))
+                     (false c1)))
+            (gj-tally "positivity" c2)))))))

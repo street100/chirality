@@ -1,0 +1,4 @@
+(data A () (mk-a (f (-> B I64))))
+(data B () (mk-b (g C)))
+(data C () (mk-c (h A)))
+(def compile-main (=> I64 I64) (lam (n) 0))

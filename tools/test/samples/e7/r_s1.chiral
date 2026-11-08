@@ -1,0 +1,3 @@
+(data T ((a (type 0)) (b (type 0))) (leaf (g (-> a I64))) (swap (f (T b a))))
+(data X () (mkx (x (T I64 X))))
+(def compile-main (=> I64 I64) (lam (n) 0))

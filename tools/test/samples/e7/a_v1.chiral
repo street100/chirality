@@ -1,0 +1,4 @@
+(data T ((a (type 0))) (tn) (tc (x a) (r (U a))))
+(data U ((a (type 0))) (un) (uc (y a) (r (T a))))
+(data X () (mkx (k (T X))))
+(def compile-main (=> I64 I64) (lam (n) 0))

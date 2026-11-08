@@ -1,0 +1,4 @@
+(data Box ((a (type 0))) (box (v a)))
+(data Wrap ((a (type 0))) (wrap (b (Box a))))
+(data X () (mkx (t (Wrap X))))
+(def compile-main (=> I64 I64) (lam (n) 0))

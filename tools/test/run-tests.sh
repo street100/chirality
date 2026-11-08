@@ -413,6 +413,7 @@ run_phase 57 "closure dispatch, one sum (E256)"   closure-dispatch.sh
 run_phase 58 "the effect row on the Pi, first build (E39)"   effect-row.sh
 run_phase 60 "the sandboxed seal (E258)"   seal.sh
 run_phase 61 "the region-indexed buffer (E259)"   region-buffer.sh
+run_phase 81 "strict positivity over each data's strongly connected component (E7)" positivity.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.

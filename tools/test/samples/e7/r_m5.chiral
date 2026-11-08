@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(data A () (mk-a (f (List (-> B I64)))))
+(data B () (mk-b (g A)))
+(def compile-main (=> I64 I64) (lam (n) 0))

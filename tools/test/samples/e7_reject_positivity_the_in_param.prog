@@ -1,0 +1,7 @@
+; E7 (checker-core/CK14): MUST NOT LOAD. W's parameter reaches an arrow's left under
+; `the`, so Bad nested through it is refused. PRB-134, moved from
+; punch/reject_positivity_the_in_param.prog.
+; want: exit 1, `load: not strictly positive: x`
+(data W ((A (type 0))) (w (f (the (type 0) (-> A I64)))))
+(data Bad () (mk (x (W Bad))))
+(def compile-main (-> I64 I64) (lam (n) 0))

@@ -689,9 +689,9 @@
           ((tc-ok pty pu) (case pty
             ((v-type l) (check-dparams s (ctx-bind (q0) (eval-term (env-of ctx) pk) ctx) rest))
             (_ (bad! (r-judged (subj-none) (jg-dparam-nontype)))))))))))
-(declare check-dfields (-> Sig Ctx Str (List (Pair Str (List SP))) (List Field) ChkR))
+(declare check-dfields (-> Sig Ctx (List Str) (List (Pair Str (List SP))) (List Field) ChkR))
 (def check-dfields
-  (lam (s pctx dn spc fields)
+  (lam (s pctx comp spc fields)
     (case fields
       (nil (ok!))
       ((cons f rest) (case f ((field q fname fty)
@@ -699,7 +699,7 @@
           ((tc-err m) (bad! m))
           ((tc-ok fty-ty fu) (case fty-ty
             ((v-type l)
-              (case (walk spc dn (pt-name dn) 0 fty)          ; strict positivity in dn
+              (case (walk spc (pt-name comp) 0 fty)           ; strict positivity in the component
                 ((pos-bad r) (bad! (r-judged (subj-field fname) (jg-not-positive))))
                 ((pos-ok)
                   (let (fv (eval-term (env-of pctx) fty))
@@ -707,24 +707,17 @@
                       (true  (bad! (r-judged (subj-field fname) (jg-linear-field-decl))))
                       (false (case (erased-kind-bad (i->qty q) fv)     ; E39: Region and Row fields at 0
                                (true  (bad! (r-judged (subj-field fname) (jg-kind-not-erased (erased-kind-name fv)))))
-                               (false (check-dfields s pctx dn spc rest)))))))))
+                               (false (check-dfields s pctx comp spc rest)))))))))
             (_ (bad! (r-judged (subj-none) (jg-field-nontype)))))))))))))
-(declare check-dctors (-> Sig Ctx Str (List (Pair Str (List SP))) (List Ctor) ChkR))
+(declare check-dctors (-> Sig Ctx (List Str) (List (Pair Str (List SP))) (List Ctor) ChkR))
 (def check-dctors
-  (lam (s pctx dn spc ctors)
+  (lam (s pctx comp spc ctors)
     (case ctors
       (nil (ok!))
       ((cons c rest) (case c ((ctor cn fields)
-        (case (check-dfields s pctx dn spc fields)
+        (case (check-dfields s pctx comp spc fields)
           ((bad! m) (bad! m))
-          ((ok!)    (check-dctors s pctx dn spc rest)))))))))
-; the per-data sp-cache the positivity walk consults for nested occurrences.
-(declare sp-cache-of (-> (List DataDecl) (List (Pair Str (List SP)))))
-(declare sp-cache-go (-> (List (Pair Str (List SP))) (List DataDecl) (List (Pair Str (List SP)))))
-(def sp-cache-of (lam (datas) (sp-cache-go nil datas)))
-(def sp-cache-go
-  (lam (acc datas) (case datas (nil acc)
-    ((cons d rest) (case d ((data-decl dn ps cs) (sp-cache-go (cons (pair dn (compute-sp acc d)) acc) rest)))))))
+          ((ok!)    (check-dctors s pctx comp spc rest)))))))))
 
 ;; E242: a data type with a field at quantity 1 is linear, registered by
 ;; grp-register before any field of its group is judged. The rule's second
@@ -756,9 +749,10 @@
             ((bad! m) (ld-err m))
             ((ok!)
               (let (s2 (sig-add-data s decl))                 ; visible to its own fields
-                (case (check-dctors s2 (params-ctx (ctx-nil) params) dn (sp-cache-of (sig-datas s2)) ctors)
-                  ((bad! m) (ld-err m))
-                  ((ok!)    (ld-ok s2))))))))))))
+                (let (pl (pos-plan (sig-datas s2)))           ; E7: components and the table
+                  (case (check-dctors s2 (params-ctx (ctx-nil) params) (pos-comp pl dn) (pos-table pl) ctors)
+                    ((bad! m) (ld-err m))
+                    ((ok!)    (ld-ok s2)))))))))))))
 
 ; MUTUALLY-RECURSIVE data (mirrors Python check_data_group): add EVERY decl first
 ; so cross-member field references + positivity see the complete group, then check
@@ -773,18 +767,22 @@
         (case (sig-data s dn)
           ((some x) (ld-err (r-redeclared (subj-data dn) (dc-data x) (dc-data d))))
           (none     (grp-add (sig-add-data s d) rest)))))))))
-(declare grp-check (-> Sig (List DataDecl) ChkR))
-(def grp-check
-  (lam (s decls)
+(declare grp-check-go (-> Sig PosPlan (List DataDecl) ChkR))
+(def grp-check-go
+  (lam (s pl decls)
     (case decls
       (nil (ok!))
       ((cons d rest) (case d ((data-decl dn params ctors)
         (case (check-dparams s (ctx-nil) params)
           ((bad! m) (bad! m))
           ((ok!)
-            (case (check-dctors s (params-ctx (ctx-nil) params) dn (sp-cache-of (sig-datas s)) ctors)
+            (case (check-dctors s (params-ctx (ctx-nil) params) (pos-comp pl dn) (pos-table pl) ctors)
               ((bad! m) (bad! m))
-              ((ok!)    (grp-check s rest)))))))))))
+              ((ok!)    (grp-check-go s pl rest)))))))))))
+; E7: the components and the table once per group, over every data of the
+; signature: the group's members and the indexed porttypes loaded before it.
+(declare grp-check (-> Sig (List DataDecl) ChkR))
+(def grp-check (lam (s decls) (grp-check-go s (pos-plan (sig-datas s)) decls)))
 (def load-data-group (-> Sig (List DataDecl) LoadR)
   (lam (s decls)
     (case (grp-add s decls)

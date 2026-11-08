@@ -1,0 +1,4 @@
+(data A ((a (type 0))) (mk (x (B a))))
+(data B ((t (type 0))) (mb (g (-> t I64)) (y (A t))))
+(data X () (mkx (k (A X))))
+(def compile-main (=> I64 I64) (lam (n) 0))
