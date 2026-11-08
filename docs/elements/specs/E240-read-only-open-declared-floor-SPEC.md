@@ -4,7 +4,7 @@ slug: read-only-open-declared-floor
 title: "**The read-only open declared in the floor: open-ro beside open-rw and open-create in lib/ports/file.port, routed to nb-sys-open-ro, and …"
 design: arcs/parts/tool-authority-TA1.md
 status: audited
-updated: 2026-10-05
+updated: 2026-11-08
 ---
 
 # E240 SPEC: **The read-only open declared in the floor: open-ro beside open-rw and open-create in lib/ports/file.port, routed to nb-sys-open-ro, and …
@@ -115,8 +115,8 @@ between the two (E208 step 1), and its lines are cited at the later state.
 ## 3. Change plan (ordered, commit-sized)
 
 Step 0 is a precondition. Steps 1 to 3 are **one commit**, tied by §2
-constraint 3 and the design's `:264-274`. Step 4 is a later commit that lands
-with E208 step 3.
+constraint 3 and the design's `:264-274`, built 2026-10-05 (`89133aa`, `7c7686e`; C1 == C2 == C3, 1,261,944 B, `fe675d1`). Step 4 is a later
+commit, the gate in a phase of its own. ⚑ *Read "lands with E208 step 3" until 2026-11-08: E208 is built in full (`docs/elements/ledger.md:479`) and its step 3 carried no `open-ro` row.*
 
 ### Step 0: the tool-authority arc revisit (precondition, met)
 - **Target:** [[arcs/tool-authority-arc]], scoped by the design's Q2
@@ -223,18 +223,18 @@ with E208 step 3.
 > blob until two consecutive agree, a non-empty check before every `cmp`, a stop
 > at `C4`. A comment-only edit counts.
 
-### Step 4: the gate (a later commit, with E208 step 3)
-- **Target:** `tools/test/samples/ta1_open_ro_judge.chiral`, new, a native
-  fixture judge on E208's floor, built by the promoted binary and run on that
-  step's phase (`records/author-calls.md:546`, `:698`). No shell gate is
-  written.
-- **Waits on:** E208 step 2
-  (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:337`),
-  which reads through `open-ro`, and E208 step 3 (`:466`), which waits on
-  `enforcement/N52` (`docs/arcs/enforcement-arc.md:606`, `designed`,
-  `unminted`). E208 holds steps 2 and 2b until step 3 can land in the same
-  session (`:411-415`).
-- **Size:** about 60 lines.
+### Step 4: the gate, a phase of its own (a later commit; its waits are met)
+- **Target:** `prog/gate-open-ro.chiral` (new), a raw entry module with entry `gate-open-ro-main`, no `extern` and no `porttype`, built by `tools/test/judge.sh`'s `judge_build` (`:51-58`) with the promoted binary and run last by
+  `tools/test/open-ro.sh` (new), the shell front end, which builds inputs and judges nothing. Every new gate takes this form (`records/author-calls.md:546`, `:547`, `:698`); the templates are `tools/test/linear-record.sh` and
+  `prog/gate-linear-record.chiral`, Phase 45 (`tools/test/run-tests.sh:409`). The phase is a `run_phase` line of its own at the next free number (Phase 79 is the last at `9ed3d5b3`, `:419`), under the registration witness (`:430-456`).
+- **Inputs, handed to the judge on stdin as lines:** `cc`, the compiler under test. `tools/test/samples/e240/open-ro-probe.prog` (new), built by the front end with `$CC` as `linear-record.sh:63-68`'s `fixture` builds; it opens `/proc/self/exe`
+  with `open-ro` and with `open-rw`, reads 4 bytes from the first, and prints the three readings. The judge runs it through `gj-run-argv` (`lib/evidence/gate-judge.chiral:168`) and reads its `out`. `tools/test/samples/e240/redeclare.chiral` (new),
+  row 4's fixture, resolved by the front end and compiled by the judge with `$CC` as a child. Rows 1 to 3 run in the probe and not in the judge, since the judge is built by the promoted binary and M1's compiler must build what rows 1 to 3 observe.
+- **Waits on:** nothing open. E208 steps 2 and 3 are built (`docs/elements/ledger.md:479`, steps 1 to 8, last `8558982`): the floor reads through `open-ro` (`lib/evidence/gate-judge.chiral:88-90`), and `gj-run` runs each child under E241's
+  deadline with stderr apart, its cgroup removed on every path and a host refusal read HOST (E257, `:142-190`). No shell `timeout` and no stderr file.
+- **Size:** about 60 lines of judge, 50 of front end, 30 of probe and fixture. ⚑ *Read "a native fixture judge `tools/test/samples/ta1_open_ro_judge.chiral` run on E208 step 3's phase, waiting on E208 step 2 (`:337`) and step 3 (`:466`), which
+  waits on `enforcement/N52` (`designed`, `unminted`), E208 holding steps 2 and 2b (`:411-415`)" until 2026-11-08: E208 is built in full, `N52` is built as `E241`, `E257` was built 2026-11-06 to 2026-11-08, and phase 41
+  (`tools/test/run-tests.sh:405`) judges the floor itself.*
 
 ## 4. Conformance gate
 
@@ -245,29 +245,29 @@ with E208 step 3.
 
 | row | observes | expected |
 |---|---|---|
-| 1 | `open-ro` on `/proc/self/exe`, the judge's own running image | fd ≥ 0 |
+| 1 | `open-ro` on `/proc/self/exe`, the probe's own running image | fd ≥ 0 |
 | 2 | `open-rw` on the same path, the control that makes row 1 discriminate | -26, `ETXTBSY` |
 | 3 | 4 bytes `read` from row 1's fd | `7f 45 4c 46` |
-| 4 | a fixture importing `ports/file` and declaring `(extern open-ro (=> Bytes I64))`, built through the floor's builder | refused, `extern redeclared: open-ro` |
+| 4 | a fixture importing `ports/file` and declaring `(extern open-ro (=> Bytes I64))`, compiled by the judge with `$CC` as a child | refused, `load: extern redeclared: open-ro` (measured 2026-11-08 on a scratch copy of `prog/wield.prog` with the line added after its `:14`) |
 
 - **Mutants, each run:**
 
 | mutant | tier | turns red |
 |---|---|---|
-| M1: `lib/lowering/tal/sys.chiral:34`'s `ti-const 3 0` changed to `ti-const 3 2` (`O_RDWR`), in a compiler built from the mutated blob, judge rebuilt by it | expensive, a compiler build (`records/author-calls.md:549`) | row 1 reads -26 |
-| M2: `open-ro`'s line deleted from `lib/ports/file.port` in a mutated source tree, judge rebuilt by the promoted binary | cheap | the judge's build fails unbound, and row 4's fixture compiles |
+| M1: `lib/lowering/tal/sys.chiral:34`'s `ti-const 3 0` changed to `ti-const 3 2` (`O_RDWR`) inside `nb-sys-open-ro-t` (`:30-37`), in a compiler the front end builds from `prog/compiler.prog` over a scratch `lib/` (`linear-record.sh:90-106`), the probe rebuilt by it. The line's text occurs 17 times in `sys.chiral`, so the edit is anchored to the def's span and refused unless exactly one line changed, the once-only rule of `linear-record.sh:49-57` | expensive, a compiler build (`records/author-calls.md:549`) | row 1 reads -26 |
+| M2: `open-ro`'s line (`lib/ports/file.port:16`) deleted in a scratch `lib/`, the probe and row 4's fixture resolved over it and compiled with `$CC`; the judge stays built over `lib/` | cheap | the probe's build fails unbound, and row 4's fixture compiles |
 
 - **Uid.** Rows 1 to 3 hold under any uid because root does not bypass the
-  text-busy check (design `:97-100`). The judge's ELF is written by the uid
+  text-busy check (design `:97-100`). The probe's ELF is written by the uid
   that runs it, so the one refusal left to row 2 is `ETXTBSY`. On an ELF the
   runner cannot write, `O_RDWR` is refused `EACCES` first (E208 SPEC `:248`).
 - **Census rule:** the gate holds no count, so
   `docs/decisions/decision-census-gates.md` does not reach it.
-- **Named phase:** E208 step 3's floor phase. Until it lands, E240 reads gated
+- **Named phase:** its own, the `run_phase` line step 4 registers. Until it lands, E240 reads gated
   and unproven under `records/author-calls.md:549`, held by the permanent
-  checks of step 2. Nothing stands in for the gate in the interval.
+  checks of step 2. Nothing stands in for the gate in the interval. ⚑ *Read "E208 step 3's floor phase", with rows 1 to 3 on the judge's own image, M1's compiler rebuilding the judge and M2 failing the judge's build, until 2026-11-08: E208 step 3 landed phase 41 judging the floor itself (`tools/test/run-tests.sh:405`) with no `open-ro` row, and a native gate's judge is built by the promoted binary (`tools/test/judge.sh:51-58`) while the compiler under test builds what it observes.*
 - **Done when:** the step 1 commit lands with step 2's land checks green and its
-  fixpoint named, and E208 step 3 lands the judge with rows 1 to 4 green and M1
+  fixpoint named (landed 2026-10-05), and step 4 lands the judge in its own phase with rows 1 to 4 green and M1
   and M2 each run red.
 
 ## 5. Residue and links
@@ -292,8 +292,8 @@ with E208 step 3.
     the nearest row).
   - FD-124 item 7's unrun queries: owed research with no consumer in this
     element.
-- **Follow-on:** `E208` step 2 reads through `open-ro`, and its step 3 carries
-  this element's gate.
+- **Follow-on:** `E208` step 2 reads through `open-ro`, built. This element's
+  gate is its own phase, step 4. ⚑ *Read "its step 3 carries this element's gate" until 2026-11-08.*
 - **Related:** [[arcs/tool-authority-arc]], [[arcs/parts/tool-authority-TA1]],
   [[banks/port]], [[decisions/decision-tool-capability]],
   [[definitions/working-discipline]], `E208`, `records/findings.md` FD-124.
