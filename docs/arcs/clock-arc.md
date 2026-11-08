@@ -148,7 +148,7 @@ Done when all six hold.
 | `clock/TI3` | `FixedDay`, a signed day count with day 1 Monday 1 January year 1, and the total conversions instant to fixed day to instant, floor division throughout | hinge | primitive | new | 2 | designed | unminted |
 | `clock/TI4` | Gregorian and Julian dates as values in a named calendar, month and day refined, converted through `FixedDay` | calendar | primitive | new | 2, 3 | designed | unminted |
 | `clock/TI5` | `Duration` (exact seconds and nanoseconds) and `Period` (calendar units) as distinct types: a `Duration` moves an instant, a `Period` moves a date in its calendar, and a `Period` on an instant is refused | calendar | law | new | 3 | open | unminted |
-| `clock/TI6` | the ISO week date as a third calendar view over `FixedDay` | calendar | primitive | new | 2 | open | unminted |
+| `clock/TI6` | the ISO week date as a third calendar view over `FixedDay` | calendar | primitive | new | 2 | designed | unminted |
 | `clock/TI7` | the tz database, pinned by release and compiled into a data module by a tool that reads the pinned source | zones | tool | new | 4 | open | unminted |
 | `clock/TI8` | a local time against a named zone, and the conversions instant to zoned time and back over `TI7`'s rules; a zoneless local time is a distinct type and is not an instant | zones | law | new | 3, 4 | open | unminted |
 | `clock/TI9` | spans: a date at a grain (year, month, day, second) with approximate, uncertain and open-ended qualifiers, and intervals between two, translated from EDTF level 0 and level 1 | spans | primitive | new | 5 | open | unminted |
