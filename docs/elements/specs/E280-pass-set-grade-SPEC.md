@@ -3,8 +3,8 @@ element: E280
 slug: pass-set-grade
 title: **The pass set as a value, and a grade that builds a compiler from it**
 design: arcs/parts/emitted-speed-X4.md
-status: draft
-updated: 2026-11-07
+status: audited
+updated: 2026-11-08
 ---
 
 # E280 SPEC: **The pass set as a value, and a grade that builds a compiler from it**
@@ -26,7 +26,7 @@ that moved is re-pinned in the commit, not re-decided.
 `x64/emit.chiral`: at this run `E259` and `E82` (`compile-back.chiral`, design §6),
 `E263` and `E266` (`compile-emit.chiral`'s `emit-elf-m`; `E266`'s SPEC cites
 `x64/emit.chiral:8-15` as unchanged, and that citation re-pins after this element
-lands), `E262` (`compile-emit.chiral`, as `E266`'s SPEC header lists it).
+lands), `E262` (`compile-emit.chiral`, as `E266`'s SPEC header lists it). `tools/test/zero-contract.sh:13-15`'s comment counts "all three entries" of `x64/emit.chiral` and is restated in step 2's commit.
 
 ## 1. Deliverable
 
@@ -41,10 +41,10 @@ lands), `E262` (`compile-emit.chiral`, as `E266`'s SPEC header lists it).
   set, and the sample roots whose output differs from the shipping root's agreed
   generation's build. Phase 76 gates the switch and the grade.
 - **Chosen shape:** Shape B, the set a value the grading root supplies (design §5,
-  `docs/arcs/parts/emitted-speed-X4.md:259-268`), with the twelve dispositions of its
-  table (`:270-283`) as written. The control row compares against the shipping root's
-  agreed generation built from the same tree (question 4, `:275`), and the judge
-  computes every reading while the shell builds and runs (question 6, `:277`;
+  `docs/arcs/parts/emitted-speed-X4.md:248-257`), with the twelve dispositions of its
+  table (`:259-272`) as written. The control row compares against the shipping root's
+  agreed generation built from the same tree (question 4, `:264`), and the judge
+  computes every reading while the shell builds and runs (question 6, `:266`;
   `records/author-calls.md:546`).
 - **Non-goals:** a pool seat function (question 11); any repair of `dead` (question
   12, `E17`'s); a `(passes …)` or `(regs …)` profile clause (question 1); a run-time
@@ -58,7 +58,7 @@ lands), `E262` (`compile-emit.chiral`, as `E266`'s SPEC header lists it).
 
 The design's fork, how the pipeline takes a pass set, has no pinned source: GCC's
 `-fdisable-<pass>`, LLVM's `-passes=` and `-opt-bisect-limit`, GHC's `-fno-*` and
-GCC's staged bootstrap comparison stay owed research (design `:144-153`), and no
+GCC's staged bootstrap comparison stay owed research (design `:133-142`), and no
 claim below rests on them. This run searched `records/findings.md` for `bootstrap`,
 `stage 2`, `stage 3`, `opt-bisect`, `fdisable`, `PassManager` and `-passes`: the
 matches are FD rows on location records, attestation and a region-based self-host
@@ -74,7 +74,7 @@ two follow from the design's question 4. No outside source bears on them.
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | the per-TFn seat, `lib/lowering/compile-back.chiral:250-254` | `opt-tfns` maps `(fold t)`, hard-coded | as assumed; its header `:225-249` records the single-pass grades and the `chk-ok` ruling | constrains: the census (row below) needs the seat per TFn, so a per-TFn `opt-tfn ps t` is added, running `fold` when `p-fold` is in `ps` and then `dead` when `p-dead` is, `optimize`'s order (`lib/lowering/upper/optimize.chiral:269`). `opt-tfns ps` maps it. The header is restated, since the seat no longer names `fold` alone |
-| the threading, `compile-back.chiral` and `lib/lowering/compile-all.chiral` | 17 call sites and 7 definitions (design `:223-227`) | recounted at this run, 17 call sites: `opt-tfns` 3 (`compile-back.chiral:254`, `:275`, `:394`), `lower-pool` 4 (`:273`, `:275`, `:279`, `:432`), `lower-defs` 1 (`:343`), `probe-arms` 2 (`:391`, `:406`), `probe-disps` 4 (`:402`, `:404`, `:406`, `:438`), `back-program-x` 1 (`compile-all.chiral:39`), `ca-round` 2 (`compile-all.chiral:61`, `:69`); 7 definitions. `lower-pool` already takes 7 arguments and `probe-arms` 10, so both recurse past the six-register tail budget today, and an eighth or eleventh argument changes no call's class | agrees |
+| the threading, `compile-back.chiral` and `lib/lowering/compile-all.chiral` | 17 call sites and 7 definitions (design `:212-216`) | recounted at this run, 17 call sites: `opt-tfns` 3 (`compile-back.chiral:254`, `:275`, `:394`), `lower-pool` 4 (`:273`, `:275`, `:279`, `:432`), `lower-defs` 1 (`:343`), `probe-arms` 2 (`:391`, `:406`), `probe-disps` 4 (`:402`, `:404`, `:406`, `:438`), `back-program-x` 1 (`compile-all.chiral:39`), `ca-round` 2 (`compile-all.chiral:61`, `:69`); 7 definitions. `lower-pool` already takes 7 arguments and `probe-arms` 10, so both recurse past the six-register tail budget today, and an eighth or eleventh argument changes no call's class | agrees |
 | `back-program`, `compile-back.chiral:341-345` | keeps its signature | its one caller outside the file is `prog/e259-region-buffer.prog:150` | agrees: it passes `shipping-passes` to `lower-defs` |
 | the emit seat, `lib/lowering/compile-emit.chiral:394` | `emit-elf-m`'s `emit` call takes the set | `emit-elf-m` (`:376`) is called by `ca-round` (`compile-all.chiral:51`) and `emit-elf` (`:415-416`) only; `emit-elf` has no caller in `lib/`, `prog/`, `tools/` or `bin/` | constrains: `emit-elf-m` takes `ps` first, `emit-elf` passes `shipping-passes`, and the call reads `(emit-opt (pass-on? ps (p-peep)) (pass-on? ps (p-param)) image (strs->bytes lits))` |
 | the emit entries, `lib/lowering/x64/emit.chiral:6-15` | `emit-truthful` and `emit-param` retire into one entry; `emit` stays (question 10) | `emit-truthful` is `emit-with-peep … rd-truthful`, `emit` is `emit-with-peep … x64-peep`, `emit-param` is `emit-with-param … x64-peep`; `emit-with-peep` and `emit-with-param` (`lib/lowering/mach/emit-core.chiral:570-579`) differ only in `emit-program`'s last argument. `emit`'s other caller is `prog/zero-subject.chiral:99` | constrains: `emit-opt peep rp` is four arms, each a call of `emit-with-peep` or `emit-with-param` with `x64-peep` or `rd-truthful` written as the argument, the forms the file already holds, so no case returns a function value. `emit` is `(emit-opt true false fns lits)`, the same call it makes today. `rd-truthful` stays as the off position |
@@ -83,8 +83,8 @@ two follow from the design's question 4. No outside source bears on them.
 | the census, `prog/optimizer-census.prog:133-141` | calls the per-TFn seat at `shipping-passes` (question 9) | `cen-one` checks `(fold t)` at `:137` and names it again at `:140`; the header `:30-37` explains why it does not call `opt-tfns` and why it excludes `dead`; it imports `optimize` at `:52` for `fold` | constrains: `cen-one` binds `(opt-tfn oc-passes t)` once and checks it; `(def oc-passes (List Pass) shipping-passes)` stands on its own line, the needle the grade replaces in a scratch census root. The header is restated; `diag.sh:250`'s needle `(chk-err (msg Str))` (`:76`) is kept |
 | the judge floor | the judge computes the three readings (question 6) | the judge reads files (`gj-read-path`, `lib/evidence/gate-judge.chiral:88`) and runs a built ELF whose stdin is the judge's own, already at EOF (`gj-run`, `:137-167`); it cannot pipe a blob into a child. Byte equality and the fixpoint compare exist as `bytes=?` and `fixpoint=?` (`lib/evidence/ddc.chiral:54`, `:62`), a module importing only `prelude/prelude` | constrains: every build (a generation compiling a blob on stdin) is the front end's, so the front end cannot stop at the first agreement without comparing; it builds every series to `G4`, each generation from the one before, a non-empty check before the next. The judge reads all four, computes the first `k` with `G(k) == G(k+1)`, and reads the sweep and fixture ELFs, which it runs itself with stdin closed |
 | the suite under a chosen compiler | phases see `CHIRALITY_COMPILE` (question 7) | `run-tests.sh:48-50` takes it; every phase script reads it into `CC` or compiles through `bin/chirality` (`bin/chirality:21-23`, `:55-59`). `run-tests.sh` selects no phase, so a named phase runs as its script with the variable set | agrees. The default grade runs `run-tests.sh` whole |
-| question 8: phases that do not see the graded pipeline | a count, this SPEC's first measurement | read here from every script `run-tests.sh` dispatches (39 `run_phase` lines plus inline Phases 1, 2 and 7), no phase run. **Rows that compile with something other than `CHIRALITY_COMPILE`:** Phase 2 whole, whose test-runner embeds `compile-all` through `evidence/test-floor` (`prog/test-runner.prog:29`, `lib/evidence/test-floor.chiral:38`, `:144`) and so compiles its samples in-process at `shipping-passes`; Phase 24's G5 and G6, which run a compiler built from `prog/compiler.prog` over the `lib/` under test (`tools/test/arity.sh:318-323`, `:332`); Phase 57's R20, compiled by the judge with the promoted binary (`tools/test/closure-dispatch.sh:15-18`). **Rows fixed to another binary by design:** the base-revision compilers of Phases 25, 27, 28 and 57 (`apply-word.sh:146-155` and its twins, `closure-dispatch.sh:89`), and every mutant compiler in the suite, each built from the shipping root over a scratch `lib/`. Every other row compiles through the variable | constrains: three phases have rows that grade nothing about a set, one of them whole. Step 1 re-reads this at its commit and writes it to a data file the grade prints beside its tally, by phase and row |
-| the sweep's roots | 24 roots under `prog/samples/*.prog` that need no network, pty or child (design `:101-104`) | 59 files; the design names the criterion and not the list | constrains: step 1 freezes the list by measurement, each root kept when the agreed shipping generation's build runs to an exit twice under 10 s with stdin closed and the two hashes of stdout, stderr and exit agree. `t1_child_ctty.prog` must be in it |
+| question 8: phases that do not see the graded pipeline | a count, this SPEC's first measurement | read here from every script `run-tests.sh` dispatches (39 `run_phase` lines plus inline Phases 1, 2 and 7), no phase run. **Rows that compile with something other than `CHIRALITY_COMPILE`:** Phase 2 whole, whose test-runner embeds `compile-all` through `evidence/test-floor` (`prog/test-runner.prog:29`, `lib/evidence/test-floor.chiral:38`, `:144`) and so compiles its samples in-process at `shipping-passes`; Phase 24's G5 and G6, which run a compiler built from `prog/compiler.prog` over the `lib/` under test (`tools/test/arity.sh:318-323`, `:332`); Phase 57's R20, compiled by the judge with the promoted binary (`tools/test/closure-dispatch.sh:15-17`); Phase 12's ten `e168_*`/`e170_*` fixtures that import `evidence/test-floor` and compile their subjects in-process through `compile-all` (`lib/evidence/test-floor.chiral:144`); Phase 56's generators, each a `prog/zero-subject.chiral` entry calling `emit`, the peephole fixed on (`prog/zero-subject.chiral:99`, `tools/test/zero-contract.sh:61-69`); Phase 61's probe `prog/e259-region-buffer.prog`, which calls `back-program` in-process (`:150`), at `shipping-passes` after step 2. **Rows fixed to another binary by design:** the base-revision compilers of Phases 25, 27, 28 and 57 (`apply-word.sh:146-155` and its twins, `closure-dispatch.sh:89`), Phase 76 itself, whose series are built by the promoted binary, and every mutant compiler in the suite, each built from the shipping root over a scratch `lib/`. Every other row compiles through the variable | constrains: six phases have rows that grade nothing about a set, Phase 2 whole. Step 1 re-reads this at its commit and writes it to a data file the grade prints beside its tally, by phase and row |
+| the sweep's roots | 24 roots under `prog/samples/*.prog` that need no network, pty or child (design `:90-93`) | 59 files; the design names the criterion and not the list | constrains: step 1 freezes the list by measurement, each root kept when the agreed shipping generation's build runs to an exit twice under 10 s with stdin closed and the two hashes of stdout, stderr and exit agree. `t1_child_ctty.prog` must be in it |
 | other gates' needles in these files | not named | `closure-dispatch.sh:144` M6 `(case (=i (exn-count ex2) (exn-count ex))` (`compile-all.chiral:60`); `:149`, `:150`, `:152` M11, M12, M14 (`compile-back.chiral:439`, `:421`, `:425`); `extern-honesty.sh:224-226` m2 (`compile-emit.chiral:380`); `region-buffer.sh:143` MB12 (`compile-emit.chiral:370`); `registration.sh:80` (`compile-all.chiral:13`) | constrains: each of the seven needles stays byte-identical and occurs once after step 2. `ca-round`'s recursion and `back-program-x`'s `probe-disps` call change on lines that hold none of them |
 | a root outside `prog/` | the grade writes a scratch root | `chirality_blob_file` resolves a file in no root by its imports (`bin/chirality-resolve.sh:293-294`) | agrees |
 | names | `Pass`, `p-fold`, `p-dead`, `p-peep`, `p-param`, `shipping-passes`, `compile-all-p` | none is defined under `lib/` or `prog/`; nor `opt-tfn`, `emit-opt`, `pass-on?`, `pass-tag` | agrees |
@@ -94,8 +94,8 @@ two follow from the design's question 4. No outside source bears on them.
   four direct arms; the new import in `compile-all.chiral` on its own line; the census
   on `opt-tfn` through `oc-passes`; the front end builds every series to `G4` and the
   judge computes agreement; the grading root and the scratch census root are each one
-  counted needle replaced; the seven foreign needles kept; three phases listed as
-  unable to see a set.
+  counted needle replaced; the seven foreign needles kept; six phases listed as
+  unable to see a set (Phases 2, 12, 24, 56, 57, 61).
 - **Refusals:** none. The code admits Shape B.
 
 ## 3. Change plan (ordered, commit-sized)
@@ -115,12 +115,12 @@ two follow from the design's question 4. No outside source bears on them.
   - `sweep.txt`: every `prog/samples/*.prog` compiled by the agreed generation through
     `bin/chirality` with `CHIRALITY_COMPILE` set to it, run twice with stdin from
     `/dev/null` under `timeout 10`, kept when both runs exit and the sha256 of stdout,
-    stderr and exit code agree. One repo-relative path per line, sorted. If
+    stderr and exit code agree, an exit being any code and a timeout or signal not one; every build and run under `tools/test/contain.sh` as the suite runs (`run-tests.sh:45`), so no controlling terminal and a memory cap; the kept count is reported beside the design's 24, each root by which they differ named. One repo-relative path per line, sorted. If
     `prog/samples/t1_child_ctty.prog` is not kept, the run stops and reports: the
-    calibration subject of design reading 1 (`:122-133`) would be absent.
+    calibration subject of design reading 1 (`:111-122`) would be absent.
   - `ungraded.txt`: §2's question-8 reading re-taken at this commit, one line per row
     set, `<phase> <rows> <why>`, the base-revision and mutant rows on lines of their
-    own marked `fixed`.
+    own marked `fixed`. The reading is a grep over each script a `run_phase` line names and the inline phases for compiler builds not through `CC` or `bin/chirality` (`chirality-bin`, `compiler.prog`, `build_cc`, `mutant_build`, `git show`), and over the roots a phase builds for imports of `lowering/compile-all`, `compile-back`, `compile-emit` or `evidence/test-floor`.
 - **Size:** two data files and one record row. S.
 - **Build:** no compiler source changes. Step 1 resolves `prog/compiler.prog` before
   and after, checks both blobs non-empty and `cmp`s them equal.
@@ -164,18 +164,18 @@ two follow from the design's question 4. No outside source bears on them.
   - `optimizer-census.prog`: `oc-passes` as §2 states; `cen-one` binds `ft` to
     `(opt-tfn oc-passes t)` and checks `ft` where it checked `(fold t)` twice; the
     `optimize` import at `:52` dropped if `fold` has no other use in the file; the two
-    header paragraphs at `:30-37` restated: it calls the per-TFn seat at
+    header paragraphs at `:30-37` and the opening one at `:4-8` restated: it calls the per-TFn seat at
     `oc-passes`, which is `shipping-passes` here and the graded set in a grade's
     scratch copy, and it still keeps both halves of the check itself.
 - **Size:** about 110 lines: `passes.chiral` 25, `compile-back` 40 with the header,
   `compile-all` 12, `compile-emit` 8, `x64/emit` 12, the census 10. M. One commit: the
   seats, the set and the census's shared seat are sound only together (design §6).
 - **Build:** the BUILD RULE in full ([[working-discipline]]). Emission at
-  `shipping-passes` is unchanged, so the first agreement is `C1 == C2` when step 1
-  found the promoted binary equal to the tree's agreed generation. When step 1 found
-  it behind, the tree's other hunks put the first agreement at `C2 == C3` for that
-  reason alone (`docs/definitions/working-discipline.md:36-41`), and the run states
-  which case held.
+  `shipping-passes` is unchanged, so the first agreement is the one step 1's baseline
+  reached on the same tree: `C1 == C2` when step 1's `C1 == C2`, and `C2 == C3` when
+  step 1's `C1` differed from `C2`, the tree's other hunks then moving emission for that
+  reason alone (`docs/definitions/working-discipline.md:36-41`); the promoted binary's
+  byte identity with the agreed generation does not decide it. The run states which held.
 - **Checks before promote, each by `cmp` after a non-empty check:**
   - emission unchanged: step 1's saved blob compiled by step 1's agreed generation and
     by this step's agreed generation, byte-identical; the same for every root in
@@ -225,8 +225,8 @@ two follow from the design's question 4. No outside source bears on them.
     (`tools/test/judge.sh:54`), its inputs as lines on stdin.
   - **Grade mode** (`--grade '<names>' [<phase> …]`): the shipping series and the
     set's series; every `sweep.txt` root through both `G4`s; the named phases, each its
-    script from its `run_phase` line run with `CHIRALITY_COMPILE` set to the set's
-    `G4`, or `run-tests.sh` whole when none is named, each log kept; the census root
+    script from its `run_phase` line run with `CHIRALITY_COMPILE` set to the set's `G4` under `tools/test/contain.sh`, its log opened by the `=== Phase <n>: <title> ===` line `run_phase` prints (`run-tests.sh:137`), which the judge reads, an inline phase (1, 2, 7) refused by number since it has no script;
+    or `run-tests.sh` whole when none is named, each log kept; the census root
     with `(def oc-passes (List Pass) shipping-passes)` replaced by the set, compiled
     by `C4` and run over the compiler blob, its output kept; then the judge in grade
     mode. A misspelt constructor stops at `G1`'s build, and the grade prints the
@@ -251,7 +251,7 @@ two follow from the design's question 4. No outside source bears on them.
   the two, and leaves step 2's promoted binary in place.
 - **Measurement:** the phase's wall time, best of two, written to
   `records/emitted-speed-arc.md` beside step 1's row. The design costs a series at 9
-  to 14 s to `G3` (`:114-118`); this phase builds 27 compiler generations and about
+  to 14 s to `G3` (`:103-107`); this phase builds 27 compiler generations and about
   120 small compiles, about 2.5 to 3.5 min at that rate, which MO54's per-phase suite
   measurement weighs before the line registers (design §6 order). If MO54 has not
   read when this step lands, the line is staged and the step reports the time.
@@ -275,14 +275,16 @@ two follow from the design's question 4. No outside source bears on them.
 
 ## 4. Conformance gate
 
-- **Baseline:** Phase 76 does not exist; no SPEC, arc, record or queue entry names 76
-  at this run (`grep` over `docs/`, `records/`, `.planning/`, `tools/test/`).
-  `run-tests.sh` registers up to 61 (`:416`); 62 to 75 are claimed by the SPECs of
-  `E262`, `E82`, `E260`, `E263`, `E266`, `E269` to `E278`. The header's grades were
+- **Baseline:** Phase 76 does not exist, and the only claim on 76 is this SPEC's: the
+  SPECs of `E279` (`:73`, `:422`) and `E283` (`:67`) name 76 as `E280`'s (`grep` over
+  `docs/`, `records/`, `.planning/`, `tools/test/`). `run-tests.sh` registers up to 61
+  (`:416`); 62 to 75 are claimed by the SPECs of `E262`, `E82`, `E260`, `E263`, `E266`,
+  `E269` to `E273` and `E275` to `E278`; 77 by both `E279` and `E283`, a collision
+  between those two; 79 is proposed for `E284`, a scaffold. The header's grades were
   taken by editing the pipeline (`compile-back.chiral:229-236`,
   `docs/arcs/emitted-speed-arc.md:140`), and design probe `d1` measured `dead` alone
   at `G2 == G3 == G4`, 2,023,800 B, with `t1_child_ctty` writing nothing where the
-  shipping build writes `X` (design `:352-361`).
+  shipping build writes `X` (design `:341-350`).
 - **Expected:** Phase 76 green, every row `ok`, each mutant reading its predicted red
   set.
   - **R1, the control:** `C` and `S` each agree by `G4`, and `S4` compiling
@@ -303,9 +305,9 @@ two follow from the design's question 4. No outside source bears on them.
   - **R7, the tally reading:** `suite-log.txt` read in grade mode gives the three
     pinned `N passed, M failed` lines, one per phase.
 - **Named phase:** Phase 76, `tools/test/pass-set.sh`, judged by
-  `prog/gate-pass-set.chiral`. The fresh scaffolds of `E279`, `E281` and `E282` name no
-  phase yet; a session that registers one of them first moves this number to the next
-  free one by the rule at `run-tests.sh:357-359`.
+  `prog/gate-pass-set.chiral`. `E281` and `E282` name no phase; a session that registers
+  another gate at 76 first moves this number to the next free one by the rule at
+  `run-tests.sh:357-359`.
 - **Mutants, each run:**
   - MT, `opt-tfns`'s `(opt-tfn ps t)` made `(opt-tfn shipping-passes t)`, the per-TFn
     seat ignoring the set: `D` and `N` rebuilt over its scratch `lib/` to `G1`, which
@@ -315,14 +317,17 @@ two follow from the design's question 4. No outside source bears on them.
     (p-peep))`, the emit seat ignoring `p-peep`: `F` rebuilt to `G1`. Red {R4}.
   - MC, the front end's `fx` with `CHIRALITY_COMPILE` set empty, in a scratch copy of
     `pass-set.sh`: the fixtures compiled again through it, every one by
-    `bin/chirality-bin`. Red {R2, R3, R4}. The design named R2 alone (`:306`); R3 and
+    `bin/chirality-bin`. Red {R2, R3, R4}. The design named R2 alone (`:295`); R3 and
     R4 read through the same seam.
   - MR, R1 read with `F4`'s compile of the compiler blob in place of `S4`'s, the
     grading root built at a set other than the one it is compared as. Red {R1}.
   - ML, `suite-log.txt` in a scratch copy with Phase 24's tally line moved under Phase
     57's header. Red {R7}.
   - MJ, the judge rebuilt over a scratch `prog/` with its sweep comparison negated.
-    Red {R5, R6}.
+    Red {R5, R6}. A child judge inherits stdin already at EOF, so the copy carries its
+    inputs as the path of the line file baked in (`tools/test/user-refusal.sh:17-21`,
+    `tools/test/gate-judge.sh:17-21`), and the judge runs it through `gj-run-judge`
+    (`lib/evidence/gate-judge.chiral:187-193`) and reads its rows against the set.
   - Each red set is predicted in the judge and compared.
 - **Beside the phase:** every other phase green beside the saved baseline.
 - **Done when:** Phase 76 is green with MT, MP, MC, MR, ML and MJ each reading its
@@ -347,9 +352,10 @@ two follow from the design's question 4. No outside source bears on them.
   - `ungraded.txt` is data step 1 measured, and no row witnesses that it stays true
     when a phase script changes; the verification bank's next revisit owns the shard
     (design §2 bank note).
-  - Phase 2, Phase 24's G5 and G6 and Phase 57's R20 grade nothing about a set; each is
+  - Phase 2, Phase 12's in-process fixtures, Phase 24's G5 and G6, Phase 56's
+    generators, Phase 57's R20 and Phase 61's probe grade nothing about a set; each is
     listed by the grade and left as it is.
-  - The owed research of design §2 (`:148-153`), a `research` run for the queue.
+  - The owed research of design §2 (`:137-142`), a `research` run for the queue.
 - **Follow-on:** `E264` (`emitted-speed/X3`), `emitted-speed/X10` and
   `emitted-speed/X11`, each graded through this switch before it joins
   `shipping-passes`.
@@ -357,3 +363,28 @@ two follow from the design's question 4. No outside source bears on them.
   [[arcs/parts/emitted-speed-X10]], [[arcs/parts/emitted-speed-X11]],
   [[banks/verification]], `docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md`,
   `records/findings.md` FD-55; `E17`, `E82`, `E259`, `E263`, `E264`, `E266`.
+
+## 6. SPEC audit, 2026-11-08
+
+Read against the working tree at `94108549` with other lanes' uncommitted hunks, the
+design as it stands now, 11 lines shorter ahead of every line this SPEC cited in it. No phase, build or lint ran. `E279`'s SPEC cites this file at `:245`, so every FIX
+above that line edits in place and leaves the `run_phase 76` line where it was.
+
+**Verdict: PASS.** No author-tier FLAG.
+
+| # | check | finding |
+|---|---|---|
+| 1 | Citation truth | every code citation opened and holds: the 17 call sites and 7 definitions recount exactly, the seven foreign needles sit where §2 says, `emit-elf`, `emit-truthful` and `emit-param` have no caller. FIXes: every design citation re-pinned 11 lines up; `closure-dispatch.sh:15-18` to `:15-17`, the R20 sentence |
+| 2 | Code-forces honesty | question 8's reading named three phases and missed three: Phase 12's fixtures that compile in-process through `evidence/test-floor`, Phase 56's generators through `emit`, Phase 61's probe through `back-program`, each fixed at the shipping setting; and Phase 76 itself, built from the promoted binary. FIX in §2, the constraints, §5, and step 1's reading made a named grep. The census's opening paragraph `:4-8` also says it replicates the loop; FIX, restated with `:30-37`. `zero-contract.sh:13-15` counts three emit entries; FIX, re-pinned in step 2 |
+| 3 | Plan sizing | each step one commit; step 2 carries the build rule. FIX: its expected first agreement keyed on step 1's baseline agreement on the same tree. No emitted byte moves at `shipping-passes` (the retired entries are unreached, `emit-opt`'s shipping arm is today's `emit` call, `opt-tfn` at `shipping-passes` is `fold`), so `C1 == C2` follows exactly when step 1 reached `C1 == C2`; the promoted binary's byte identity with the agreed generation does not decide it, since a binary built from a slightly different blob can emit alike. Step 1's sweep FIX: an exit is any code, every build and run under `contain.sh` (the suite's environment; `t1_child_ctty`'s marker depends on a controlling terminal, and an unbounded sample can take the sandbox down), the kept count reported beside 24 |
+| 4 | Gate soundness | R1 compares `S4`'s compile of the blob with `C4`, the shipping root's series from the same tree, agreement by `G4` required, never `bin/chirality-bin`. Each mutant's red set derives from the plan: MT {R2, R3, R5}, MP {R4} (R3 stays green, `N4` still differs from a peephole-on `F`), MC {R2, R3, R4} (only fixtures re-compiled; empty `CHIRALITY_COMPILE` falls to `bin/chirality-bin`, `bin/chirality:55-59`), MR {R1}, ML {R7}, MJ {R5, R6}. FIX: MJ's inputs, since a child judge reads stdin at EOF, baked as the line file's path and run through `gj-run-judge`, the tree's form. FIX: grade mode's named phases print `run_phase`'s header the judge reads tallies off, run contained, and an inline phase is refused. Phase 76 free; FIX: §4's claim list brought current (`E279` and `E283` both claim 77, `E284` proposes 79). The native judge follows `records/author-calls.md:546`; its closure holds no `lowering/` module (`gate-judge`'s imports read) |
+| 5 | Residue | every `E#` named is minted. The prior art stays owed research, as the design left it |
+
+**Prior art.** No `FD` row pins pass selection or staged bootstrap comparison; this audit
+ran no new query beyond the SPEC's, and the owed `research` run stands.
+
+**Not verified here.** The 24-root list: the design's sweep scripts were not archived
+with the scratch residue (its `x4/` tree was not copied), so step 1's measurement is the
+only source of the list. The step 1 count of kept roots, the gate's wall time, and every
+mutant's red set by a run. The `records/author-calls.md:547` citation for deadlines follows
+the tree's own use (`tools/test/test-floor.sh:24-25`).

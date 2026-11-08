@@ -23,7 +23,7 @@ updated: 2026-11-07
   the line on stderr. `lnth` answers `none` for a position below zero, so `env-get` refuses
   an index past a frame lowering built itself, where today it clamps onto the outermost
   binder. Phase 60's MS2 pin moves from `"K3 K4 K6a "` to `"K1 K3 K4 K5a K6a "`. A new
-  native Phase 77 asserts the check at both entries, each binder form, the read, and seven
+  native Phase 78 asserts the check at both entries, each binder form, the read, and seven
   source mutants. A closed program emits the same bytes as today.
 - **Chosen shape:** Shape C, a closedness check at the back entry with the read refusing
   (design §5). Shape A, the read alone, was rejected because an unreached faulty def is
@@ -64,12 +64,12 @@ or `tools/test/seal.sh`. It does list other sessions' edits to `lib/lowering/tal
 | which compiler builds the probe under a mutant | Phase 60 compiles each mutant's probe with that mutant's compiler | M4, M5 and M6 make the walk refuse closed bodies, and compile-back's own defs hold arms that read fields. A compiler carrying one of them refuses to build the probe, and every row reads red for that one cause | constrains: each mutant is a source edit to a scratch `lib/`, the probe resolved over it and compiled by the compiler under test. No mutant compiler is built |
 | `prog/gate-seal.chiral:253-270`, MS2's pin and note | the pin moves to `"K1 K3 K4 K5a K6a "` | the note at `:260-264` says K1 and K5a run to their values and that lowering does not refuse an index out of range. Phase 60's mutant compilers are built over scratch copies of the working tree's `lib/` (`tools/test/seal.sh:104-110`), so after step 1 MS2's compiler carries the check | constrains: the pin and the note move in step 1's commit, or Phase 60 reddens on it |
 | the other gates that mutate the front, closure conversion or lowering | none named | Phases 25 to 28, 46, 57 and 61 build mutant compilers over scratch copies of `lib/` that edit `closconv`, `closconv-driver`, `compile-front`, `compile-back` or `upper/lower` (`grep` over `tools/test/*.sh`). After step 1 each mutant compiler carries the check, so a mutant whose output holds an open body is refused where today it is skipped or clamped | constrains: step 1's check runs each and stops on a moved red set |
-| the phase number, `tools/test/run-tests.sh:408-416` | design §6 named none | `run_phase` lines run to 61. `E269` to `E273` claim 67 to 71, `E275` to `E278` claim 72 to 75, and `E280` claims 76. `E279`, `E282` and `E284` are unfilled scaffolds, and `E281` takes no phase | constrains: Phase 77, re-checked at step 0 |
+| the phase number, `tools/test/run-tests.sh:408-416` | design §6 named none | `run_phase` lines run to 61. `E269` to `E273` claim 67 to 71, `E275` to `E278` claim 72 to 75, and `E280` claims 76. `E279`, `E282` and `E284` are unfilled scaffolds, and `E281` takes no phase | constrains: Phase 78, re-checked at step 0 |
 | `tools/test/run-tests.sh` and the promotion's blob | none named | `run_phase 46` (`:410`) is an uncommitted line for the untracked `tools/test/peel-index.sh`. `chirality_blob_file "lib:prog" prog/compiler.prog` reads the working tree whole (`docs/definitions/working-discipline.md:26-28`), and `lowering/tal/sys.chiral` and `runtime/proc.chiral` carry other sessions' edits | constrains: step 0 stops while another session's `lib/` or `prog/` edit is uncommitted |
 
 - **Constraints carried into §3:** the `cfr-` prefix; `back-program-x`'s lines byte-identical
   under two new lines; the `:90` comment; the probe split; mutants as source edits under one
-  compiler; the MS2 pin in step 1's commit; the other mutating gates run at step 1; Phase 77;
+  compiler; the MS2 pin in step 1's commit; the other mutating gates run at step 1; Phase 78;
   the blob and `run-tests.sh` preconditions.
 - **The gate goes past the design's two mutants.** The design names M1 and M3 and the audit
   asks for one at `back-program` (residue R2), which is M2. The design's rows assert no
@@ -113,7 +113,7 @@ nothing beyond FD-16, so no pin states a scope lint that runs on every compile b
     written.
   - `tools/test/run-tests.sh` carries no uncommitted line that is not this element's
     (`run_phase 46`, `:410`, at this run's start).
-  - Phase 77 is still free: no `run_phase 77` in `run-tests.sh` and no SPEC claiming it. If
+  - Phase 78 is still free: no `run_phase 77` in `run-tests.sh` and no SPEC claiming it. If
     it is taken, use the next free number and say so.
   - `tools/test/closed-frame.sh`, `prog/gate-closed-frame.chiral`,
     `prog/e283-closed-frame-probe.prog` and `tools/test/samples/e283/` do not exist.
@@ -242,7 +242,7 @@ nothing beyond FD-16, so no pin states a scope lint that runs on every compile b
   31, `back-program` 3 changed, `back-program-x` 2 added and 1 changed, comments 3);
   `lower.chiral` 1 changed and 2 of comment. `gate-seal.chiral` 8. Commit 1.
 
-### Step 2: Phase 77
+### Step 2: Phase 78
 - **Targets:**
   - `prog/e283-closed-frame-probe.prog`, new, about 80 lines: a root importing
     `prelude/prelude`, `lowering/compile-back` and `ports/stdio`, in the form of
@@ -271,23 +271,23 @@ nothing beyond FD-16, so no pin states a scope lint that runs on every compile b
     A refused edit hands in the base source as the mutant's, and the judge reads that red.
     No compiler is built.
   - `tools/test/run-tests.sh`, after the last phase line:
-    `run_phase 77 "every def body closed before it lowers, no read past the frame (E283)" closed-frame.sh`.
+    `run_phase 78 "every def body closed before it lowers, no read past the frame (E283)" closed-frame.sh`.
     `registration.sh` reads the new script, judge and probe. If its reach census moves,
     record the move with `--record`.
-- **Check:** Phase 77 green with M0 to M7 pinned. Registration witness green. Every other
+- **Check:** Phase 78 green with M0 to M7 pinned. Registration witness green. Every other
   phase as after step 1. No compiler source changes, so there is no promotion. Record the
   phase's wall time in the commit message: eight probe builds, each a blob holding
   compile-back's closure, which nothing has measured yet.
 - **Size:** M. About 270 lines over three new files. Commit 2.
 
 ### Step 3: the tree reads the change
-- **Targets:** `docs/elements/ledger.md:536` to `built`, naming Phase 77, with its check
+- **Targets:** `docs/elements/ledger.md:536` to `built`, naming Phase 78, with its check
   rewritten to §4's rows and mutants, the probe split in place of the in-process judge, and
   `C1 == C2` with the sizes. `docs/elements/catalog.md:714` is unchanged, since its text
   holds. The roster row `lowering-and-emit/LE37` (`docs/arcs/lowering-and-emit-arc.md:671`)
   to `built`. PRB-141's `state:` and `evidence:` lines (`records/lenses/problems.md:1977`,
   `:1983`) are edited in place with no line added: the state per the problems lens's closed
-  set, and the evidence adds `lib/lowering/compile-back.chiral`'s `cfr-defs`, Phase 77 and
+  set, and the evidence adds `lib/lowering/compile-back.chiral`'s `cfr-defs`, Phase 78 and
   Phase 60's MS2 pin. Its measured line already says K1 and K5a run to their values by luck
   (`:1982`), so audit residue R1 is met and that line is not edited. A row is appended at the
   end of `records/lowering-and-emit.md` with the promotion's sizes, step 0's census counts,
@@ -304,10 +304,10 @@ lines against §6's 90, and the difference is the probe split and the five added
 - **Baseline:** the `gate-check` baseline saved at step 0. Phase 60 green with MS2 pinned
   `"K3 K4 K6a "`. The probe, judge and front end absent. On the promoted binary, MS2's
   compiler runs K3 to 30 and K4 to signal 11 (design §2, §7).
-- **Expected:** Phase 77 green on one line, every row `ok`, every mutant's red set as
+- **Expected:** Phase 78 green on one line, every row `ok`, every mutant's red set as
   pinned. Phase 60 green with MS2 at `"K1 K3 K4 K5a K6a "`. Every other phase as the baseline.
-- **Named phase:** 77,
-  `run_phase 77 "every def body closed before it lowers, no read past the frame (E283)" closed-frame.sh`.
+- **Named phase:** 78,
+  `run_phase 78 "every def body closed before it lowers, no read past the frame (E283)" closed-frame.sh`.
 - **Form:** every verdict is a row of `prog/gate-closed-frame.chiral`, built by `judge_build`
   with the promoted binary and run as the front end's last command
   (`records/author-calls.md:546`). The judge compiles each probe with the compiler under
@@ -359,11 +359,11 @@ A mutant whose red set is empty fails the phase.
 | M6 | `lowering/compile-back.chiral` | `((some e) (cfr-open d e))` becomes `((some e) (cfr-open (+ d 1) e))`: a default counts a binder | B5 (`closed`) |
 | M7 | `lowering/upper/lower.chiral` | `(case (=i i 0) (true (some h))` becomes `(case (=i i 0) (true (none))`: the read refuses at zero too | C2 (`skip unbound var`), C1 (`f` skipped and `compile-main` pruned behind it) |
 
-- **Phase 60's MS2:** not a Phase 77 row. It is the whole-compiler witness that the check
+- **Phase 60's MS2:** not a Phase 78 row. It is the whole-compiler witness that the check
   fires at the shipping entry on a real front defect, and step 0's `chk-ms2` observations
   record the refusal line for each fixture and for U1.
 - **Done when:** the promotion converges at `C1 == C2`; step 0's census found no open body
-  and every root agrees; Phase 77 is green with M0 to M7 pinned and each red set as
+  and every root agrees; Phase 78 is green with M0 to M7 pinned and each red set as
   predicted or reported; Phase 60 is green with MS2 at its new pin; Phases 25 to 28, 46,
   57 and 61 hold their red sets; the registration witness is green; and the suite otherwise
   matches the step 0 baseline.
