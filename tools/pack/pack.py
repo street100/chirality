@@ -273,7 +273,7 @@ def pipeline_artifact(eid, tag):
     is. `origin` is (arc, rid) for a design and None for an example: the design
     tier's registry is the arc roster, not docs/examples/INDEX.md.
     """
-    exs = examples_for(tag)
+    exs = [e for e in examples_for(tag) if not replaced(e)]
     if exs:
         return ("example", os.path.relpath(exs[0], ROOT), open(exs[0]).read(), None)
     for arc, rid, p in design_rows(eid):
@@ -310,13 +310,19 @@ def live_specs(tag):
     """Every SPEC on disk for <tag> whose frontmatter status is not `superseded`.
 
     A reopened element keeps its old SPEC as the record and gets a second one;
-    marking the old one `superseded` takes it out of every stage's pick."""
+    a `replaced_by:` field on the old one takes it out of every stage's pick."""
     out = []
     for f in sorted(glob.glob(os.path.join(SPECDIR, f"{tag}-*-SPEC.md"))):
-        m = re.search(r"^status:\s*(\S+)\s*$", _frontmatter(f), re.M)
-        if not (m and m.group(1) == "superseded"):
+        if not replaced(f):
             out.append(f)
     return out
+
+
+def replaced(path):
+    """A file whose frontmatter names a `replaced_by:` successor inside the same
+    element: a reopened element's earlier SPEC or worked example, kept as the
+    record. It is not `superseded`, which retires the element itself."""
+    return bool(re.search(r"^replaced_by:\s*\S", _frontmatter(path), re.M))
 
 
 def _frontmatter(path):

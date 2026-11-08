@@ -6,6 +6,7 @@ kind: SELF-HOST
 reference_class: PAPER/IMPL
 ours_source: scaffold/chirality/data.py
 status: drafted
+replaced_by: docs/arcs/parts/checker-core-CK14.md
 updated: 2026-07-22
 ---
 

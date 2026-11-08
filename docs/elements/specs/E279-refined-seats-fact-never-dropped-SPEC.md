@@ -532,7 +532,7 @@ written in the seat's own domain, which also reaches a first seat that has no ea
 form that needs no new rule. Phase 24's counts stay at 50 and 51.
 
 **Holes for rows.** The design's §4 MK4 set and its ⚑ (`docs/arcs/parts/checker-core-CK43.md:345`)
-do not name R11. Two untracked SPECs, `E07`'s and `E84`'s, both claim Phase 80. A refusal at
+do not name R11. Two untracked SPECs, `E07`'s and `E84`'s, both claimed Phase 80 (resolved: `E07` took 81). A refusal at
 formation for a Pi domain that is `unresolved` over fresh variables is unrostered, with 0 census
 sites.
 

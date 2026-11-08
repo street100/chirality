@@ -228,7 +228,7 @@ checks each before anything is edited.
     (def compile-main (=> I64 I64) (lam (n) 0))
     ```
     and so do `tools/test/samples/punch/reject_positivity_the_annotation.prog` and
-    `reject_positivity_the_in_param.prog` (PRB-134). If any checks `OK`, stop and report: decision 1.
+    `reject_positivity_the_in_param.prog` (PRB-134). If any checks `OK`, stop and report: decision 1. ⚑ *2026-11-07: `E7`'s SPEC moves these fixtures to `tools/test/samples/e7_reject_*.prog`; read them at their landed paths.*
   - `E279`'s SPEC exists under `docs/elements/specs/` with `status: audited`. If not, stop: the two
     build as one (§2). Read its step 0 and step 1 beside these, and record the bare-head arm's text
     of its `fold-atoms`, MD3's needle (§4). Check *The joint build*'s ten items against it; one that
