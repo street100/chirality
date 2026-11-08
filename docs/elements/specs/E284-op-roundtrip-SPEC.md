@@ -3,7 +3,7 @@ element: E284
 slug: op-roundtrip
 title: **The operation sets agree, and a phase checks it**
 design: arcs/parts/emitted-speed-X9.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -60,12 +60,11 @@ binary design §7 names, sha256 prefix `17a6769dc042`.
 | the gate's form, `records/author-calls.md:546`, `:545`, `:698` | native judge, a raw entry module, closure free of what it judges (design questions 1 and 4) | the floor imports `prelude/prelude` (`lib/evidence/gate-judge.chiral:28`), which defines `Op`, `op-name` and `op-cmp?` | constrains: the judge's source names none of `op-name`, `op-parse`, `op-cmp?` or `op-bytes` outside comments, and imports no `lowering/` module; step 2 checks both by grep |
 | the dispatch witness, `prog/gate-registration.chiral:25-47` | none | G2 wants every `tools/test/*.sh` dispatched or declared out; G7 wants every judge named by a `judge_build` call in a run-set script; G9 lists every non-front-end script in the census; C2 bounds the judge's closure to `prelude/*` and `ports/*` where it meets the compiler's | agrees: `op-agree.sh` is dispatched and calls `judge_build` on the judge, so it is a judge front end and needs no census entry; the probe imports no floor module, and `tools/test/samples/e284/` holds no top-level `prog/*.prog` |
 | the probe's location, Phase 44's live set, `tools/test/user-refusal.sh:62` | `tools/test/samples/e<NN>/` (design §6 ledger row) | Phase 44 globs `tools/test/samples/*.prog` and `*.chiral` at depth one; Phase 12's reject group selects `*_reject_*` | agrees: `tools/test/samples/e284/op-probe.prog` and `subject.prog` are read by neither, as `tools/test/samples/e259/`'s roots are not |
-| the phase number, `tools/test/run-tests.sh:356-358`, `:416` | the first free at SPEC time (design question 2) | `run_phase` lines reach 61 (`:416`). SPECs claim 62 to 77 (`grep -rn 'Phase 6[2-9]\|Phase 7[0-7]'` over `docs/elements/specs/`). `grep -rnE '[Pp]hase 7[89]'` over `docs`, `records` and `tools` finds nothing; `.planning/DISPATCH-QUEUE.md:1101` proposes 79 for this element and reads 78 free | constrains: Phase 79, as the dispatching session set it. Under the ruling's "first number that collides with nothing" 78 also reads free; step 0 re-takes the number |
+| the phase number, `tools/test/run-tests.sh:357-359`, `:416` | the first free at SPEC time (design question 2) | `run_phase` lines reach 61 (`:416`). SPECs under `docs/elements/specs/` claim every number from 62 to 78, 77 by `E279` and 78 by `E283` (`E283-closed-frame-SPEC.md:27`), and 80 by `E84` and `E07`; no SPEC but this one claims 79 (audit re-read, 2026-11-08) | constrains: Phase 79, the first number that collides with nothing; step 0 re-takes the number |
 | the mutant needles | design §5's edits | each needle below occurs once in its file (`grep -cF`, 2026-11-08), and the design audit's scratch copies differ from the live files by exactly those edits (`diff`) | agrees |
-| `E247` step 2 | DEFERRED, the second to land owes the extension (design question 6, `:298`) | `E247` is at `design` in the ledger (`docs/elements/ledger.md:500`), its SPEC audited and unbuilt; its step 2 appends `((op-bits o w) …)` to `op-name` and a final arm to `op-parse` (`docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md:153-177`), which moves the `op-name` needle of MU3, MU4 and MU8 | constrains: step 0 stops if `op-bits` is in the sum, since the extension question 6 gives this element in that case is not specified here |
+| `E247` step 2 | DEFERRED, the second to land owes the extension (design question 6, `:298`) | `E247` is at `design` in the ledger (`docs/elements/ledger.md:500`), its SPEC audited and unbuilt; its step 2 appends `((op-bits o w) …)` to `op-name` and a final arm to `op-parse` (`docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md:153-177`), which moves the `Op` and `op-name` needles of MU3, MU4 and MU8 | constrains: step 0 stops if `op-bits` is in the sum, since the extension question 6 gives this element in that case is not specified here |
 
-**Probes, run 2026-11-08** from scratch copies of the live `lib/` under the session
-scratchpad (`e284-spec-probes/`), one edit set each, with the design audit's probe
+**Probes, run 2026-11-08** from scratch copies of the live `lib/` outside the tree, one edit set each, with the design audit's probe
 (probe b plus an `op-cmp?` column, design §7 `:360-366`) built by
 `bin/chirality-bin` and its lines read by the audit's awk transcription of R0 to
 R4, which tests the rows' arithmetic and not a judge.
@@ -93,10 +92,11 @@ enumeration and its names agreeing, and the design's grep missed it, searching
 for `TableGen`, `X-macro` and `.def file` (design §4, `:240-247`). Its item 4(a)
 (`:307`): LLVM's `Instruction.def` is one table, and both directions of the C
 API's opcode mapping include it, LLVMCOREC:1796 "#define HANDLE_INST(num, opc, clas) case num: return LLVM##opc;",
-so a new row fails to compile at the mapping. GCC's `tree.def` holds a code and
-its spelling in one row, GCCTREEDEF:41 "DEFTREECODE (ERROR_MARK, "error_mark", tcc_exceptional, 0)".
-Both keep the enum and the string side in agreement by generating each from one
-table. This tree has no build-time generation step (design §4, `:240-243`), and
+so a new row fails to compile at the mapping. GCC's `tree.def`, pinned by FD-24 for another
+claim (item 5, `:312`), holds a code and its spelling in one row, GCCTREEDEF:41 "DEFTREECODE (ERROR_MARK, "error_mark", tcc_exceptional, 0)".
+LLVM keeps the enum and the string side in agreement by generating each from one
+table; that GCC expands the same rows into its enum and its name table is read
+off the row's shape, and the expanding sites are not pinned. This tree has no build-time generation step (design §4, `:240-243`), and
 Shape C, its runtime stand-in, was rejected. FD-24 item 9 (`:320`) sorts mirrors
 three ways: inside one module, checked by exhaustiveness; across a boundary with
 one table read from both sides, checked by generation; otherwise unchecked. `Op`
@@ -107,7 +107,7 @@ checks that pair by running both over the compiler's own values. FD-24 item 7
 checks the mapping by construction. Queries run: `grep -nE 'TableGen|X-macro|\.def file|opcode|Instruction\.def'`
 over `records/findings.md`, which found FD-24 and the pins `LLVMINSTDEF`,
 `LLVMCOREC` and `GCCTREEDEF` under `.planning/sources/`. **Owed research,
-narrowed:** LLVM's TableGen, which generates instruction enums, encoders and
+narrowed:** the sites that expand `tree.def` in GCC; LLVM's TableGen, which generates instruction enums, encoders and
 intrinsic names from `.td` records, is unpinned; it bears on whether a generated
 table is the later form for this tree (design question 10), and the gate does not
 wait on it.
@@ -157,7 +157,7 @@ wait on it.
     A type prints as `i64`, `str`, `bytes`, `word` or its data name, by a `case`
     over all five `NTalTy` arms with no wildcard; `args` joins with commas and
     prints `-` for none; `bytes` is `(blen (op-bytes o))`. It exits 0 in every
-    branch. The design audit's probe (session scratchpad, `x9-audit/probe.prog`)
+    branch. The design audit's probe (design §7, `:360-366`, kept outside the tree)
     is the measured ancestor; this one drops its trailing comma in the signature
     and splits `sig` into `args` and `ret`.
   - `tools/test/samples/e284/subject.prog`, two lines:
@@ -202,7 +202,9 @@ wait on it.
     it compiles the probe blob with `cc` as a child (§2's closure-dispatch form,
     deadline 120,000 ms), runs the ELF on the subject blob as a child (§2's
     `exec` form, deadline 20,000 ms), splits stdout into lines and evaluates R0
-    to R4 of §4 from them alone. When R0 is red, R1 to R4 are not evaluated. The
+    to R4 of §4 from them alone. When R0 is red, R1 to R4 are not evaluated. MU4's
+    pin is R0 with the probe build's stderr holding `non-exhaustive case`, and
+    the judge checks both, so a build refused for another cause misses the pin. The
     base leg prints each row in the suite's form; each mutant prints one line with
     its red set against its pin, and a mutant whose set misses its pin prints each
     red row's observation beneath it (`prog/gate-closure-dispatch.chiral:43-46`).
@@ -291,8 +293,8 @@ stand-in. No mutant has met the judge; step 2's first green run is the first.
     turns Phase 79 red at R1 and R4 (design §7, `:377`), fail-closed, and owes
     the extension: the names `bits-name` gives over `bits-op-all` and
     `bits-w-all`, each round-tripping through `op-parse`. Its audited SPEC does
-    not know this element, and its step 2 moves the `op-name` needle MU3, MU4 and
-    MU8 edit. The `revisit` of
+    not know this element, and its step 2 moves the `Op` and `op-name` needles MU3,
+    MU4 and MU8 edit. The `revisit` of
     `docs/elements/specs/E247-bits-n-familys-lowering-width-SPEC.md` against
     `E284` is the session's.
   - The clobber table, a fourth place keyed by `op-name`'s strings with the
@@ -319,3 +321,61 @@ stand-in. No mutant has met the judge; step 2's first green run is the first.
   requirement 5, [[goals/emitted-speed]] condition 6, [[records/findings]] FD-24,
   [[records/author-calls]] `:545`, `:546`, `:698`, [[banks/verification]] Shards 3
   and 7, `E189`, `E208`, `E247`, `E255`, `E256`, [[working-discipline]].
+
+## 6. SPEC audit, 2026-11-08
+
+Read against the bundle (`tools/pack/pack.py E284 --audit spec`) and the working tree.
+`lib/prelude/prelude.chiral`, `lib/lowering/tal/erase.chiral`,
+`lib/lowering/x64/mach.chiral`, `lib/lowering/compile-front.chiral` and
+`lib/lowering/lowspec.chiral` carry no working-tree edit. `bin/chirality-bin` hashes
+`17a6769dc042`, the binary §2 names.
+
+**Verdict: PASS.** No FLAG.
+
+- **Citation truth.** Every `file:line` was opened: `compile-front.chiral:456-458`,
+  `:463-474`, `:521`; `lowspec.chiral:30-33`, `:67`, `:69-70`; `erase.chiral:90-108`, the
+  last line 35 `)`; `prelude.chiral:36-39`, `:44-51`, `:54-55`; `mach.chiral:355`, `:391`,
+  `:987`, `:1053`, `:1463-1484`; `gate-judge.chiral:28`, `:137-139`;
+  `gate-linear-record.chiral:18-20`; `gate-closure-dispatch.chiral:16-27`, `:43-46`,
+  `:101-104`; `gate-registration.chiral:25-47`; `user-refusal.sh:62`;
+  `optimizer-census.prog:24-28`; `zero-contract.sh:38`, `:50-58`; `verification.md:260`;
+  `ledger.md:500`, `:537`; `catalog.md:715`; the `E247` SPEC's `:153-177`; the arc's `:76`,
+  `:141`, `:283`, `:286-287`, `:335`, `:498`; the goal's `:139-140`;
+  `gate-reach.chiral:57`; `opt-census.sh:5-7`; `flook.chiral:241`;
+  `working-discipline.md:72`; `author-calls.md:545`, `:546`, `:698`; FD-24's `:296`,
+  `:307`, `:316`, `:320`; the pins LLVMCOREC:1796 and GCCTREEDEF:41; every design cite. Each
+  §4 needle matches once (`grep -cF`). FIXes: the phase ruling is `run-tests.sh:357-359`,
+  not `:356-358`; the phase row's claim list was stale, since `E283` took 78 after this
+  SPEC was written and `E84` and `E07` claim 80, and it cited `.planning/`, a tier
+  violation, now dropped; GCC's row is pinned in FD-24 for another claim (item 5, `:312`),
+  FD-24 does not say GCC generates its enum and names from `tree.def`, so the sentence now
+  says so and the expanding sites join the owed research; two pointers into the session
+  scratchpad, which no reader can open, now say the probes are kept outside the tree.
+- **Code-forces honesty.** Every target in §2 was opened. MU4's re-aim is reported as a
+  constraint with its measurement, and it keeps design question 3's purpose: `Op` is
+  matched exhaustively in four places only (`op-name`, `op-cmp?` with a wildcard,
+  `op-bytes`, `bini-body`), so with `op-name` and `bini-body` armed the refusal can only be
+  `op-bytes`'s. MU8 holds by reading: the arm in `op-parse` and the extern `bits` keep R1 at
+  17 and 17, `op-name (op-bits 0)` is `"bits"` for R2, `bits` is `I64 I64 -> I64` with
+  `op-cmp?` false for R3, and its one field reddens R4. Re-run here over the archived
+  patches: base 16/35/16/13/3 red none; N4 exit 1, `load: non-exhaustive case`; N4W R1, 17
+  against 16; MU8 R4 alone at 17/36/17/14/3.
+- **Plan sizing.** Three commits, none touching the compiler's closure; `cmp` of the
+  compiler's blob at step 0 and step 2 is the witness that no compiler line moved, so no
+  promotion is owed and the judge is built by the promoted binary. Phase 79 is free: 62 to
+  78 are claimed by SPECs and 79 by this one alone.
+- **Gate soundness.** Fourteen rows: R0 to R4, M0, MU1 to MU8, each red set derivable
+  from the needles. FIX: MU4's stderr clause was in the table and not in step 2, so a probe
+  build refused for any cause would have passed MU4; step 2 now has the judge check
+  `non-exhaustive case` in that build's stderr. The judge follows `author-calls.md:546`:
+  native, a raw entry module on `E208`'s floor, the shell front end judging nothing.
+- **Residue.** `E189`, `E208`, `E247`, `E255` and `E256` are minted. The `E247` SPEC
+  revisit is named as the session's and not performed; FIX: its step 2 moves the `Op`
+  needle as well as `op-name`'s. `opt-census.sh` stays unregistered and unedited, declared
+  out in the census with `enforcement/N39` as owner.
+
+**Not verified here.** The judge, which is unwritten; MU1 to MU3 and MU5 to MU7 under this
+SPEC's probe format, measured by the design audit on the older one; the phase's wall time.
+
+**Next step.** The session runs `python3 tools/pack/pack.py E284 --mark audited`, then the
+`E247` SPEC revisit against this element.
