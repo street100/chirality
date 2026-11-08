@@ -448,3 +448,5 @@ is buildable as written, and a veto reaches it through the `revisit` §1 names.
   `E271` and `E7` are minted.
 
 **Holes, for the session to row.** None opened.
+
+⚑ *2026-11-08, from `E276`'s build: Phase 73's row R11 (`tools/test/let-escape.sh`, `tools/test/samples/e276/`) is refused through `solve-slots`, which drops the let's refusal and reads `load: cannot infer type parameters of some`. `E276` pins R11 to that line. This element's build re-pins R11 to the let's own refusal in its build commit, beside `E289`'s S2, and step 0 re-takes R11's expected line by text.*
