@@ -2546,3 +2546,17 @@
 - checked:  2026-11-08
 - owner:    `checker-core/CK54`, opened 2026-11-08 from this entry; before that: none. A checker-core row is owed, for the comparison and the judgment's own quote, where a budget cannot stand since it would change a verdict
 - from:     `checker-core/CK51` design
+
+### PRB-184 a refusal's read-back cut inside a list of arms, row entries or refinement atoms leaves no marker, so a term whose last part is that list prints as complete
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    the design's elision rule, `docs/arcs/parts/checker-core-CK51.md:120-124`; `rb-arms`, `rb-ents`, `rb-vents`, `rb-ratoms` and `rb-catoms` in `docs/elements/specs/E292-refusals-read-back-spends-weight-SPEC.md` §3 step 1
+- claim:    A diagnostic is evidence a person reads (`lib/typing/diag.chiral:538-542`); an elided output is marked so a reader does not take it for the whole term ([[banks/attack-position]], CWE 116 in `docs/arcs/parts/checker-core-CK51.md` §5a).
+- measured: **2026-11-08** at `318bcf24`, read from source, no run: `E292` is unbuilt. The design's rule ends a list of terms after one marker and any other list at its end with none. `E292`'s row W8, a got Pi whose codomain is a case with one arm of 100,000 pattern variables, reads back as the case with its scrutinee and no arm, which `pp-term` prints as `case` over its scrutinee and nothing after it (`lib/surface/pretty.chiral:348-354`): nothing in the printed refusal says an arm was dropped. The same holds for a refinement whose atoms are cut and for a row whose entries are cut when its variable list is empty, whenever no later position of the term is read.
+- evidence: `docs/elements/specs/E292-refusals-read-back-spends-weight-SPEC.md` §4 row W8 and §5
+- checked:  2026-11-08
+- owner:    a `revisit` of `docs/arcs/parts/checker-core-CK51.md` with `E292`'s SPEC as trigger, opened 2026-11-08 from this entry; before that: none
+- from:     `E292` SPEC
