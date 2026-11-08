@@ -177,6 +177,17 @@
                 (false to-none)))))
           (false to-none))))))
 
+; C-w then s j k w o c q: the window commands, run by command-loop's window-op.
+(def resolve-window (-> Str (Maybe Str))
+  (lam (m)
+    (case (str-eq m "s") (true (some "window-split"))
+    (false (case (str-eq m "j") (true (some "window-down"))
+    (false (case (str-eq m "k") (true (some "window-up"))
+    (false (case (str-eq m "w") (true (some "window-next"))
+    (false (case (str-eq m "o") (true (some "window-only"))
+    (false (case (or (str-eq m "c") (str-eq m "q")) (true (some "window-close"))
+    (false none))))))))))))))
+
 ; ─── resolve-pending ───────────────────────────────────────────────────────
 
 ; (operator, motion) -> composed op name, or none when the motion does not
@@ -215,4 +226,8 @@
                       (false
                         (case (str-eq motion "g") (true (some "goto-top"))
                           (false none)))))
-                  (false (resolve-sexp-pending op motion)))))))))))
+                  (false
+                    (case (str-eq op "w")
+                      (true (resolve-window motion))
+                      (false (resolve-sexp-pending op motion)))))))))))))
+

@@ -69,6 +69,20 @@
 ; Field order is command-loop-inner's historical parameter order, so migrating
 ; that def was a transcription rather than a re-derivation.
 
+; ─── windows ───────────────────────────────────────────────────────────────
+; The windows shown beside the active one when the screen is split. A window is
+; an open puffer, by name, and its first visible row; the active window is `puf`
+; and `scroll` as ever. `above` holds the windows over it, nearest first, and
+; `below` the ones under it, nearest first. Both empty is one window.
+
+(data Win ()
+  (win (name Str) (scroll I64)))
+
+(data WinLayout ()
+  (win-layout (above (List Win)) (below (List Win))))
+
+(def win-layout-none WinLayout (win-layout nil nil))
+
 (data Scriba ()
   (scriba
     (km        Keymap)                     ; active keymap
@@ -82,41 +96,44 @@
     (ops       (List ScribaOp))            ; op registry
     (mode      VimMode)                    ; editing mode
     (pending   Pending)                    ; armed operator
-    (pufs      PufRing)))                  ; the other open puffers, around `puf`
+    (pufs      PufRing)                    ; the other open puffers, around `puf`
+    (wl        WinLayout)))                ; the windows beside the active one
 
 ; ─── accessors ──────────────────────────────────────────────────────────────
 ; House style is <short>-<field> (cv-xs, rv-req, outline-doc, catalog-cursor).
 ; Scriba takes `sc-`.
 
-(def sc-km        (-> Scriba Keymap)                 (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) km))))
-(def sc-puf       (-> Scriba (Puffer Str))           (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) puf))))
-(def sc-chat      (-> Scriba (Maybe (Puffer Str)))   (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) chat))))
-(def sc-dims      (-> Scriba (Pair I64 I64))         (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) dims))))
-(def sc-scroll    (-> Scriba I64)                    (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) scroll))))
-(def sc-msg       (-> Scriba Str)                    (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) msg))))
-(def sc-rendering (-> Scriba Rendering)              (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) rendering))))
-(def sc-renderers (-> Scriba (List (Pair Str Mode))) (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) renderers))))
-(def sc-ops       (-> Scriba (List ScribaOp))        (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) ops))))
-(def sc-mode      (-> Scriba VimMode)                (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) mode))))
-(def sc-pufs      (-> Scriba PufRing)                (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) pufs))))
-(def sc-pending   (-> Scriba Pending)                (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) pending))))
+(def sc-km        (-> Scriba Keymap)                 (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) km))))
+(def sc-puf       (-> Scriba (Puffer Str))           (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) puf))))
+(def sc-chat      (-> Scriba (Maybe (Puffer Str)))   (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) chat))))
+(def sc-dims      (-> Scriba (Pair I64 I64))         (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) dims))))
+(def sc-scroll    (-> Scriba I64)                    (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) scroll))))
+(def sc-msg       (-> Scriba Str)                    (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) msg))))
+(def sc-rendering (-> Scriba Rendering)              (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) rendering))))
+(def sc-renderers (-> Scriba (List (Pair Str Mode))) (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) renderers))))
+(def sc-ops       (-> Scriba (List ScribaOp))        (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) ops))))
+(def sc-mode      (-> Scriba VimMode)                (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) mode))))
+(def sc-pufs      (-> Scriba PufRing)                (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) pufs))))
+(def sc-pending   (-> Scriba Pending)                (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) pending))))
+(def sc-wl        (-> Scriba WinLayout)              (lam (s) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) wl))))
 
 ; ─── updaters ───────────────────────────────────────────────────────────────
 ; One destructure, one re-construction with the named field replaced. `v` is the
 ; new value; every other field rides through untouched.
 
-(def sc-with-km        (-> Scriba Keymap Scriba)                 (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) (scriba v  puf chat dims scroll msg rendering renderers ops mode pending pufs)))))
-(def sc-with-puf       (-> Scriba (Puffer Str) Scriba)           (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) (scriba km v   chat dims scroll msg rendering renderers ops mode pending pufs)))))
-(def sc-with-chat      (-> Scriba (Maybe (Puffer Str)) Scriba)   (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) (scriba km puf v    dims scroll msg rendering renderers ops mode pending pufs)))))
-(def sc-with-dims      (-> Scriba (Pair I64 I64) Scriba)         (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) (scriba km puf chat v    scroll msg rendering renderers ops mode pending pufs)))))
-(def sc-with-scroll    (-> Scriba I64 Scriba)                    (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) (scriba km puf chat dims v      msg rendering renderers ops mode pending pufs)))))
-(def sc-with-msg       (-> Scriba Str Scriba)                    (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) (scriba km puf chat dims scroll v   rendering renderers ops mode pending pufs)))))
-(def sc-with-rendering (-> Scriba Rendering Scriba)              (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) (scriba km puf chat dims scroll msg v         renderers ops mode pending pufs)))))
-(def sc-with-renderers (-> Scriba (List (Pair Str Mode)) Scriba) (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) (scriba km puf chat dims scroll msg rendering v         ops mode pending pufs)))))
-(def sc-with-ops       (-> Scriba (List ScribaOp) Scriba)        (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) (scriba km puf chat dims scroll msg rendering renderers v   mode pending pufs)))))
-(def sc-with-mode      (-> Scriba VimMode Scriba)                (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) (scriba km puf chat dims scroll msg rendering renderers ops v    pending pufs)))))
-(def sc-with-pufs      (-> Scriba PufRing Scriba)                (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) (scriba km puf chat dims scroll msg rendering renderers ops mode pending v)))))
-(def sc-with-pending   (-> Scriba Pending Scriba)                (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs) (scriba km puf chat dims scroll msg rendering renderers ops mode v pufs)))))
+(def sc-with-km        (-> Scriba Keymap Scriba)                 (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) (scriba v  puf chat dims scroll msg rendering renderers ops mode pending pufs wl)))))
+(def sc-with-puf       (-> Scriba (Puffer Str) Scriba)           (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) (scriba km v   chat dims scroll msg rendering renderers ops mode pending pufs wl)))))
+(def sc-with-chat      (-> Scriba (Maybe (Puffer Str)) Scriba)   (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) (scriba km puf v    dims scroll msg rendering renderers ops mode pending pufs wl)))))
+(def sc-with-dims      (-> Scriba (Pair I64 I64) Scriba)         (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) (scriba km puf chat v    scroll msg rendering renderers ops mode pending pufs wl)))))
+(def sc-with-scroll    (-> Scriba I64 Scriba)                    (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) (scriba km puf chat dims v      msg rendering renderers ops mode pending pufs wl)))))
+(def sc-with-msg       (-> Scriba Str Scriba)                    (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) (scriba km puf chat dims scroll v   rendering renderers ops mode pending pufs wl)))))
+(def sc-with-rendering (-> Scriba Rendering Scriba)              (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) (scriba km puf chat dims scroll msg v         renderers ops mode pending pufs wl)))))
+(def sc-with-renderers (-> Scriba (List (Pair Str Mode)) Scriba) (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) (scriba km puf chat dims scroll msg rendering v         ops mode pending pufs wl)))))
+(def sc-with-ops       (-> Scriba (List ScribaOp) Scriba)        (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) (scriba km puf chat dims scroll msg rendering renderers v   mode pending pufs wl)))))
+(def sc-with-mode      (-> Scriba VimMode Scriba)                (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) (scriba km puf chat dims scroll msg rendering renderers ops v    pending pufs wl)))))
+(def sc-with-pufs      (-> Scriba PufRing Scriba)                (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) (scriba km puf chat dims scroll msg rendering renderers ops mode pending v wl)))))
+(def sc-with-pending   (-> Scriba Pending Scriba)                (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) (scriba km puf chat dims scroll msg rendering renderers ops mode v pufs wl)))))
+(def sc-with-wl        (-> Scriba WinLayout Scriba)              (lam (s v) (case s ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl) (scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs v)))))
 
 ; ─── the two combinators ────────────────────────────────────────────────────
 ;
@@ -131,12 +148,12 @@
 (def sc-repaint (-> Scriba (Puffer Str) I64 Rendering Scriba)
   (lam (s p sc r)
     (case s
-      ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs)
-        (scriba km p chat dims sc msg r renderers ops mode pending pufs)))))
+      ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl)
+        (scriba km p chat dims sc msg r renderers ops mode pending pufs wl)))))
 
 ; a mode transition: the new mode and the operator state that goes with it.
 (def sc-enter (-> Scriba VimMode Pending Scriba)
   (lam (s m pn)
     (case s
-      ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs)
-        (scriba km puf chat dims scroll msg rendering renderers ops m pn pufs)))))
+      ((scriba km puf chat dims scroll msg rendering renderers ops mode pending pufs wl)
+        (scriba km puf chat dims scroll msg rendering renderers ops m pn pufs wl)))))

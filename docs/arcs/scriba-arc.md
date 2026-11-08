@@ -79,7 +79,7 @@ states.
 | `scriba/S9` | the chirality mode's renderer and 256-colour faces in `chiral-mode.chiral` and `render.chiral`. built 2026-11-07 ahead of design. PRB-157 fixed 2026-11-08: each mode draws with its own face set. The dead demo renderer in `init-loader.chiral` was removed 2026-11-08 | rendering | primitive | new | 2 | direct | unminted |
 | `scriba/S10` | the keybind sheet in `help.chiral`, and `:e`, `:saveas` with errno messages in `file-io.chiral`. built 2026-11-07 ahead of design | commands | primitive | new | 2 | direct | unminted |
 | `scriba/S12` | vim motions filled in 2026-11-08: `{` `}` `D` `X` in Normal, `x` `%` `G` `{` `}` `o` in Visual, and charwise Visual's `y` `d` `x` `c` made inclusive as the region is drawn, which they were not. Gate: `tools/scriba-edit-smoke/scriba-motion-smoke.py`, 21 checks | editing | primitive | new | 2 | direct | unminted |
-| `scriba/S11` | window splits. not started. Needs a window tree in `Scriba`, one field | buffers | primitive | new | 2 | open | unminted |
+| `scriba/S11` | window splits, stacked: `C-w s j k w o c q`, `:sp`, `:only`, `:close`, and `:q` closing a window on a split screen. Built 2026-11-08 as `Scriba`'s thirteenth field, `wl`, a `WinLayout` of windows above and below the active one; sc-dims is the active window's share, and the terminal's scroll region with origin mode puts every row the editor addresses inside it. Gate: `tools/scriba-edit-smoke/scriba-window-smoke.py`, 15 checks. Owed: side-by-side `:vsplit`, which needs per-column clipping the tree walk does not do | buffers | primitive | new | 2 | direct | unminted |
 
 The local id and the `S#` stay paired for the life of the row, which is the
 invariant `docs/decisions/decision-work-ids.md` carries.

@@ -149,6 +149,8 @@
 
 (declare render-to-ansi-full-faces (=> Rendering (Pair I64 I64) (List (Pair Str Face)) Unit))
 
+(declare render-to-ansi-at (=> Rendering (Pair I64 I64) (List (Pair Str Face)) I64 Unit))
+
 (declare render-to-ansi-delta (=> Rendering Rendering (Pair I64 I64) Unit))
 
 ; ─── Renderer registry (pure) — inline alist lookup, no collections import ───
@@ -894,6 +896,12 @@
     (let ((_ (put ansi-clear)))
       (let ((_ (put ansi-home)))
         (render-to-ansi tree dims none 1 1 1 1 rnd-plain)))))
+
+; A tree drawn from `row`, column 1, with no clear: rows past dims' last but one
+; are clipped as everywhere. A split screen draws each window this way.
+(def render-to-ansi-at
+  (lam (tree dims faces row)
+    (render-to-ansi tree dims none row 1 row 1 (rctx rnd-face-plain faces))))
 
 ; The same, drawn with a mode's face table.
 (def render-to-ansi-full-faces

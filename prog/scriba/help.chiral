@@ -103,6 +103,7 @@
   (cons (pair "vim-register" "named register prefix: \"ayy \"ap")
   (cons (pair "vim-visual-change" "change the region")
   (cons (pair "vim-visual-off" "leave Visual, clear the region")
+  (cons (pair "vim-window" "windows: C-w s split, j k w move, o only, c close")
   (cons (pair "vim-textobj-a" "select around an object: va( vaw va\"")
   (cons (pair "vim-textobj-i" "select inside an object: vi( viw vi\"")
   (cons (pair "find-file" "open a file in a new puffer")
@@ -116,7 +117,7 @@
   (cons (pair "isearch-forward" "incremental search forward")
   (cons (pair "isearch-backward" "incremental search backward")
   (cons (pair "query-replace" "query replace")
-  nil))))))))))))))))))))))))))))))))))))))))
+  nil)))))))))))))))))))))))))))))))))))))))))
 
 (def kh-table-desc (-> (List (Pair Str Str)) Str (Maybe Str))
   (lam (t name)

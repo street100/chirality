@@ -45,6 +45,8 @@
 ; their defs (which live at the end of this file), so declare them up front.
 ; Their defs (below) carry no inline type — the load-finish path pairs with
 ; these declares.
+(declare sc-draw (=> Scriba Rendering (Puffer Str) Unit))
+
 (declare handle-find-file
   (=> Scriba Unit))
 (declare handle-save-buffer
@@ -293,7 +295,7 @@
               ; S18: the external entry is unchanged; it CONSTRUCTS the initial
               ; Scriba here, which is what keeps scriba-main.chiral and
               ; scriba-test-b1.chiral out of this change entirely.
-              (command-loop-inner (scriba km puf' none dims (puffer-scroll puf' dims) "" old-rendering renderers ops vm-normal pending-none pufring-empty)))))))))
+              (command-loop-inner (scriba km puf' none dims (puffer-scroll puf' dims) "" old-rendering renderers ops vm-normal pending-none pufring-empty win-layout-none)))))))))
 
 ; ─── cursor positioning ────────────────────────────────────────────────────
 
@@ -675,7 +677,7 @@
       (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
         (case (render-puffer puf2 (sc-dims s) scroll2 (sc-renderers s))
           ((render-ok new-rendering puf3)
-            (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
+            (let (_ (sc-draw s new-rendering puf3))
               (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) vm-normal pending-none) "")))))))))
 
 ; Re-read the terminal size so a resize is reflected on the next keypress.
@@ -738,7 +740,7 @@
       (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
         (case (render-puffer-v puf2 (sc-dims s) scroll2 (sc-renderers s) (mode-region? mode) true nil)
           ((render-ok new-rendering puf3)
-            (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
+            (let (_ (sc-draw s new-rendering puf3))
               (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) mode pending) "")))))))))
 
 ; Resolve a char-argument op against target `code`, re-render, back to Normal.
@@ -749,7 +751,7 @@
       (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
         (case (render-puffer puf2 (sc-dims s) scroll2 (sc-renderers s))
           ((render-ok new-rendering puf3)
-            (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
+            (let (_ (sc-draw s new-rendering puf3))
               (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) vm-normal pending-none) "")))))))))
 
 ; Apply a registered op n times (counts: 5w, 3dd). n<=0 is a no-op.
@@ -768,7 +770,7 @@
       (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
         (case (render-puffer puf2 (sc-dims s) scroll2 (sc-renderers s))
           ((render-ok new-rendering puf3)
-            (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
+            (let (_ (sc-draw s new-rendering puf3))
               (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) mode pending-none) "")))))))))
 
 ; Resolve+apply a text object, re-render, recurse in `mode` (Insert for c).
@@ -779,7 +781,7 @@
       (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
         (case (render-puffer puf2 (sc-dims s) scroll2 (sc-renderers s))
           ((render-ok new-rendering puf3)
-            (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
+            (let (_ (sc-draw s new-rendering puf3))
               (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) mode pending-none) "")))))))))
 
 ; Re-enter the loop in a new mode/pending (no op, no re-render).
@@ -806,7 +808,7 @@
   (lam (s p msg)
     (case (render-puffer p (sc-dims s) (puffer-scroll p (sc-dims s)) (sc-renderers s))
       ((render-ok r p2)
-        (let (_ (render-to-ansi-full-faces r (sc-dims s) (puf-faces p2 (sc-renderers s))))
+        (let (_ (sc-draw s r p2))
           (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s p2 (puffer-scroll p2 (sc-dims s)) r) vm-normal pending-none) msg)))))))
 
 (def pf-refuse
@@ -1712,7 +1714,7 @@
         (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
           (case (render-puffer puf2 (sc-dims s) scroll2 (sc-renderers s))
             ((render-ok new-rendering puf3)
-              (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
+              (let (_ (sc-draw s new-rendering puf3))
                 (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) vm-insert pending-none) ""))))))))))
 
 ; Run an op, clear the mark, re-render, recurse in `mode` (pending none).
@@ -1724,7 +1726,7 @@
         (let (scroll2 (next-scroll puf3 (sc-dims s) (sc-scroll s)))
           (case (render-puffer puf3 (sc-dims s) scroll2 (sc-renderers s))
             ((render-ok new-rendering puf4)
-              (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf4 (sc-renderers s))))
+              (let (_ (sc-draw s new-rendering puf4))
                 (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf4 scroll2 new-rendering) mode pending-none) ""))))))))))
 
 ; Charwise Visual's region is inclusive, as it is drawn: the char under its later
@@ -1821,7 +1823,7 @@
             (let (scroll2 (next-scroll puf2 (sc-dims s) (sc-scroll s)))
               (case (render-puffer puf2 (sc-dims s) scroll2 (sc-renderers s))
                 ((render-ok new-rendering puf3)
-                  (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf3 (sc-renderers s))))
+                  (let (_ (sc-draw s new-rendering puf3))
                     (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf3 scroll2 new-rendering) vm-insert pending-none) "")))))))))
       (false
         (let (puf1 (try-dispatch s "beginning-of-line"))
@@ -1830,7 +1832,7 @@
               (let (scroll2 (next-scroll puf3 (sc-dims s) (sc-scroll s)))
                 (case (render-puffer puf3 (sc-dims s) scroll2 (sc-renderers s))
                   ((render-ok new-rendering puf4)
-                    (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf4 (sc-renderers s))))
+                    (let (_ (sc-draw s new-rendering puf4))
                       (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s puf4 scroll2 new-rendering) vm-insert pending-none) "")))))))))))))
 
 ; The status sentence for a puffer opened on a path that is not on disk. The
@@ -2199,6 +2201,214 @@
       (true (pf-switch s (pring-count (sc-pufs s))))
       (false (pf-switch s (- (pring-index (sc-pufs s)) 1))))))
 
+; ─── windows: C-w and :split ──────────────────────────────────────────────────
+; The screen stacks windows top to bottom, each an equal share of the rows, the
+; last taking the remainder. A window's last row is its mode line, so a share of
+; h shows h - 1 lines. The active window is `puf` and `scroll`, and sc-dims is
+; its share: every def that sizes a render, a scroll or the status line by
+; sc-dims sizes the active window unchanged. sc-draw puts the other windows
+; where they sit, then sets the terminal's scroll region to the active window
+; with origin mode on, so every row the editor addresses from the top of
+; sc-dims lands inside it.
+
+(def win-len (-> (List Win) I64)
+  (lam (ws) (case ws (nil 0) ((cons h t) (+ 1 (win-len t))))))
+
+(def win-rev-onto (-> (List Win) (List Win) (List Win))
+  (lam (ws acc) (case ws (nil acc) ((cons h t) (win-rev-onto t (cons h acc))))))
+
+(def win-count (-> WinLayout I64)
+  (lam (wl) (case wl ((win-layout above below) (+ 1 (+ (win-len above) (win-len below)))))))
+
+(def win-split? (-> WinLayout Bool)
+  (lam (wl) (<i 1 (win-count wl))))
+
+; Window k's share and first row, k counted from 0 at the top, of n over rows.
+(def win-share (-> I64 I64 I64 I64)
+  (lam (rows n k)
+    (case (=i k (- n 1))
+      (true (- rows (* (/ rows n) (- n 1))))
+      (false (/ rows n)))))
+
+(def win-top (-> I64 I64 I64 I64)
+  (lam (rows n k) (+ 1 (* k (/ rows n)))))
+
+; The active window's dims on a terminal of `term`.
+(def win-active-dims (-> (Pair I64 I64) WinLayout (Pair I64 I64))
+  (lam (term wl)
+    (case wl
+      ((win-layout above below)
+        (pair (win-share (dims-rows term) (win-count wl) (win-len above)) (dims-cols term))))))
+
+; Region off: origin mode off and the scroll region the whole screen.
+(def ansi-region-off Str (str-cat ansi-esc (str-cat "[?6l" (str-cat ansi-esc "[r"))))
+
+; Rows top..bottom become the scroll region, and origin mode addresses from top.
+(def ansi-region (-> I64 I64 Str)
+  (lam (top bot)
+    (str-cat ansi-esc (str-cat "[" (str-cat (i64->str top) (str-cat ";" (str-cat (i64->str bot) (str-cat "r" (str-cat ansi-esc "[?6h")))))))))
+
+(def win-find (-> (List (Puffer Str)) Str (Maybe (Puffer Str)))
+  (lam (xs name)
+    (case xs
+      (nil none)
+      ((cons h t) (case (str-eq (puf-name h) name) (true (some h)) (false (win-find t name)))))))
+
+; The open puffer named `name`: the active one, else one in the ring.
+(def win-puffer (-> Scriba (Puffer Str) Str (Maybe (Puffer Str)))
+  (lam (s cur name)
+    (case (str-eq (puf-name cur) name)
+      (true (some cur))
+      (false (win-find (pring-all (sc-pufs s) (sc-puf s)) name)))))
+
+; A window's mode line: inverse video, its puffer's name, the full width.
+(def win-mode-line (=> I64 I64 Str Unit)
+  (lam (row cols name)
+    (let (_ (put (ansi-goto row 1)))
+      (let (_ (put ansi-inverse))
+        (let (_ (put (str-trunc (str-pad (str-cat " " name) cols " ") cols)))
+          (put ansi-reset))))))
+
+; Draw one inactive window, k from the top, of n on a terminal of term.
+(def win-draw-one (=> Scriba (Puffer Str) Win (Pair I64 I64) I64 I64 Unit)
+  (lam (s cur w term n k)
+    (case w
+      ((win name sc)
+        (let (top (win-top (dims-rows term) n k))
+          (let (share (win-share (dims-rows term) n k))
+            (let (_ (case (win-puffer s cur name)
+                      (none unit)
+                      ((some p)
+                        (case (render-puffer p (pair share (dims-cols term)) sc (sc-renderers s))
+                          ((render-ok t p2)
+                            (render-to-ansi-at t (pair (+ top (- share 1)) (dims-cols term)) (puf-faces p2 (sc-renderers s)) top))))))
+              (win-mode-line (+ top (- share 1)) (dims-cols term) name))))))))
+
+(def win-draw-list (=> Scriba (Puffer Str) (List Win) (Pair I64 I64) I64 I64 Unit)
+  (lam (s cur ws term n k)
+    (case ws
+      (nil unit)
+      ((cons w rest)
+        (let (_ (win-draw-one s cur w term n k))
+          (win-draw-list s cur rest term n (+ k 1)))))))
+
+; Draw the active puffer's tree. One window: the screen is cleared and the tree
+; drawn from (1,1), as ever. Split: the other windows are drawn first, then the
+; active one inside its region.
+(def sc-draw
+  (lam (s tree cur)
+    (case (sc-wl s)
+      ((win-layout above below)
+        (case (win-split? (sc-wl s))
+          (false
+            (let (_ (put ansi-region-off))
+              (render-to-ansi-full-faces tree (sc-dims s) (puf-faces cur (sc-renderers s)))))
+          (true
+            (let (term (fresh-dims (sc-dims s)))
+              (let (n (win-count (sc-wl s)))
+                (let (a (win-len above))
+                  (let (_ (put ansi-region-off))
+                    (let (_ (put ansi-clear))
+                      (let (_ (win-draw-list s cur (win-rev-onto above nil) term n 0))
+                        (let (_ (win-draw-list s cur below term n (+ a 1)))
+                          (let (top (win-top (dims-rows term) n a))
+                            (let (_ (put (ansi-region top (+ top (- (win-share (dims-rows term) n a) 1)))))
+                              (render-to-ansi-at tree (sc-dims s) (puf-faces cur (sc-renderers s)) 1))))))))))))))))
+
+; Repaint after the layout changed: the active window's dims are re-derived.
+(def win-show (=> Scriba Str Unit)
+  (lam (s msg)
+    (let (dims (win-active-dims (fresh-dims (sc-dims s)) (sc-wl s)))
+      (let (s1 (sc-with-dims s dims))
+        (let (sc (next-scroll (sc-puf s1) dims (sc-scroll s1)))
+          (case (render-puffer (sc-puf s1) dims sc (sc-renderers s1))
+            ((render-ok r p2)
+              (let (_ (sc-draw s1 r p2))
+                (command-loop-inner (sc-with-msg (sc-enter (sc-repaint s1 p2 sc r) vm-normal pending-none) msg))))))))))
+
+; Make window w active under layout wl: its puffer is shown at its scroll.
+(def win-focus (=> Scriba Win WinLayout Unit)
+  (lam (s w wl)
+    (case w
+      ((win name sc)
+        (let (s1 (sc-with-wl s wl))
+          (case (str-eq name (puf-name (sc-puf s1)))
+            (true (win-show (sc-with-scroll s1 sc) ""))
+            (false
+              (case (pring-goto (sc-pufs s1) (sc-puf s1) (pring-find-name (pring-all (sc-pufs s1) (sc-puf s1)) name 1))
+                ((pick-none) (win-show s1 (str-cat "no puffer " name)))
+                ((pick-ok r p) (win-show (sc-with-scroll (sc-with-puf (sc-with-pufs s1 r) p) sc) ""))))))))))
+
+; The active window as a Win, to be set beside others.
+(def win-here (-> Scriba Win)
+  (lam (s) (win (puf-name (sc-puf s)) (sc-scroll s))))
+
+; C-w s and :split: the active window halves, both showing its puffer; the top
+; one stays active. Refused when a window would get fewer than three rows.
+(def win-split (=> Scriba Unit)
+  (lam (s)
+    (case (sc-wl s)
+      ((win-layout above below)
+        (case (<i (/ (dims-rows (fresh-dims (sc-dims s))) (+ 1 (win-count (sc-wl s)))) 3)
+          (true (pf-refuse s "no room for another window"))
+          (false (win-show (sc-with-wl s (win-layout above (cons (win-here s) below))) "")))))))
+
+; C-w o and :only.
+(def win-only (=> Scriba Unit)
+  (lam (s) (win-show (sc-with-wl s win-layout-none) "")))
+
+; C-w c, C-w q, :close, and :q on a split screen: the window below takes over,
+; else the one above.
+(def win-close (=> Scriba Unit)
+  (lam (s)
+    (case (sc-wl s)
+      ((win-layout above below)
+        (case below
+          ((cons w rest) (win-focus s w (win-layout above rest)))
+          (nil
+            (case above
+              ((cons w rest) (win-focus s w (win-layout rest nil)))
+              (nil (pf-refuse s "the only window")))))))))
+
+; C-w j and C-w k: the window below or above becomes active.
+(def win-down (=> Scriba Unit)
+  (lam (s)
+    (case (sc-wl s)
+      ((win-layout above below)
+        (case below
+          ((cons w rest) (win-focus s w (win-layout (cons (win-here s) above) rest)))
+          (nil (pf-refuse s "no window below")))))))
+
+(def win-up (=> Scriba Unit)
+  (lam (s)
+    (case (sc-wl s)
+      ((win-layout above below)
+        (case above
+          ((cons w rest) (win-focus s w (win-layout rest (cons (win-here s) below))))
+          (nil (pf-refuse s "no window above")))))))
+
+; C-w w: the next window down, wrapping from the bottom to the top.
+(def win-next (=> Scriba Unit)
+  (lam (s)
+    (case (sc-wl s)
+      ((win-layout above below)
+        (case below
+          ((cons w rest) (win-down s))
+          (nil
+            (case (win-rev-onto above nil)
+              (nil (pf-refuse s "the only window"))
+              ((cons top rest) (win-focus s top (win-layout nil (win-rev-onto (win-rev-onto rest nil) (cons (win-here s) nil))))))))))))
+
+; A C-w command by its resolved name.
+(def window-op (=> Scriba Str Unit)
+  (lam (s name)
+    (case (str-eq name "window-split") (true (win-split s))
+    (false (case (str-eq name "window-only") (true (win-only s))
+    (false (case (str-eq name "window-close") (true (win-close s))
+    (false (case (str-eq name "window-down") (true (win-down s))
+    (false (case (str-eq name "window-up") (true (win-up s))
+    (false (win-next s)))))))))))))
+
 ; :e path and C-x C-f. A path already open is switched to; a file on disk is
 ; read; ENOENT opens a new puffer for it (created on :w); any other refusal
 ; keeps the current puffer and names the cause.
@@ -2305,7 +2515,10 @@
 (def vim-command-run
   (=> Scriba Str Unit)
   (lam (s cmd)
-    (case (str-eq cmd "q") (true (pf-quit s))
+    (case (str-eq cmd "q") (true (case (win-split? (sc-wl s)) (true (win-close s)) (false (pf-quit s))))
+    (false (case (or (str-eq cmd "sp") (str-eq cmd "split")) (true (win-split s))
+    (false (case (or (str-eq cmd "on") (str-eq cmd "only")) (true (win-only s))
+    (false (case (or (str-eq cmd "clo") (str-eq cmd "close")) (true (win-close s))
     (false (case (str-eq cmd "q!") (true unit)
     (false (case (str-eq cmd "qa") (true (pf-quit s))
     (false (case (str-eq cmd "qa!") (true unit)
@@ -2323,7 +2536,7 @@
     (false (case (=i (str-find cmd "b ") 0) (true (pf-buffer s (str-sub cmd 2 (str-len cmd))))
     (false (case (=i (str-find cmd "buffer ") 0) (true (pf-buffer s (str-sub cmd 7 (str-len cmd))))
     (false (case (or (str-eq cmd "keys") (str-eq cmd "help")) (true (handle-keybind-help s))
-    (false (vim-command-run-more s cmd)))))))))))))))))))))))))))))))))))))))
+    (false (vim-command-run-more s cmd)))))))))))))))))))))))))))))))))))))))))))))
 (def vim-command-mode
   (=> Scriba Unit)
   (lam (s)
@@ -2345,7 +2558,7 @@
   (lam (s opname)
     ; = [ ] arm a pending s-expression operator (vim-mode's sexp-operator-letter).
     (case (sexp-operator-letter opname) ((some l) (recurse-mode s vm-normal (pending-op l))) (none
-    (case (str-eq opname "vim-insert") (true (recurse-mode s vm-insert pending-none)) (false (case (str-eq opname "vim-insert-after") (true (run-op-into s "forward-char" vm-insert pending-none)) (false (case (str-eq opname "vim-insert-eol") (true (run-op-into s "end-of-line" vm-insert pending-none)) (false (case (str-eq opname "vim-insert-first-non-blank") (true (run-op-into s "first-non-blank" vm-insert pending-none)) (false (case (str-eq opname "vim-open-line-below") (true (vim-open-line s true)) (false (case (str-eq opname "vim-open-line-above") (true (vim-open-line s false)) (false (case (str-eq opname "vim-visual") (true (recurse-mode (sc-with-puf s (puf-set-mark (sc-puf s))) (vm-visual false) pending-none)) (false (case (str-eq opname "vim-visual-line") (true (recurse-mode (sc-with-puf s (puf-set-mark (sc-puf s))) (vm-visual true) pending-none)) (false (case (str-eq opname "vim-command") (true (vim-command-mode s)) (false (case (str-eq opname "vim-operator-d") (true (recurse-mode s vm-normal (pending-op "d"))) (false (case (str-eq opname "vim-operator-c") (true (recurse-mode s vm-normal (pending-op "c"))) (false (case (str-eq opname "vim-operator-y") (true (recurse-mode s vm-normal (pending-op "y"))) (false (case (str-eq opname "vim-operator-g") (true (recurse-mode s vm-normal (pending-op "g"))) (false (case (str-eq opname "vim-find-f") (true (recurse-mode s vm-normal (pending-char-arg "f"))) (false (case (str-eq opname "vim-find-F") (true (recurse-mode s vm-normal (pending-char-arg "F"))) (false (case (str-eq opname "vim-find-t") (true (recurse-mode s vm-normal (pending-char-arg "t"))) (false (case (str-eq opname "vim-find-T") (true (recurse-mode s vm-normal (pending-char-arg "T"))) (false (case (str-eq opname "vim-replace") (true (recurse-mode s vm-normal (pending-char-arg "r"))) (false (case (str-eq opname "vim-mark-set") (true (recurse-mode s vm-normal (pending-char-arg "m"))) (false (case (str-eq opname "vim-mark-jump") (true (recurse-mode s vm-normal (pending-char-arg "bt"))) (false (case (str-eq opname "vim-register") (true (recurse-mode s vm-normal pending-reg-name)) (false (emacs-op-dispatch s opname)))))))))))))))))))))))))))))))))))))))))))))))
+    (case (str-eq opname "vim-insert") (true (recurse-mode s vm-insert pending-none)) (false (case (str-eq opname "vim-insert-after") (true (run-op-into s "forward-char" vm-insert pending-none)) (false (case (str-eq opname "vim-insert-eol") (true (run-op-into s "end-of-line" vm-insert pending-none)) (false (case (str-eq opname "vim-insert-first-non-blank") (true (run-op-into s "first-non-blank" vm-insert pending-none)) (false (case (str-eq opname "vim-open-line-below") (true (vim-open-line s true)) (false (case (str-eq opname "vim-open-line-above") (true (vim-open-line s false)) (false (case (str-eq opname "vim-visual") (true (recurse-mode (sc-with-puf s (puf-set-mark (sc-puf s))) (vm-visual false) pending-none)) (false (case (str-eq opname "vim-visual-line") (true (recurse-mode (sc-with-puf s (puf-set-mark (sc-puf s))) (vm-visual true) pending-none)) (false (case (str-eq opname "vim-command") (true (vim-command-mode s)) (false (case (str-eq opname "vim-operator-d") (true (recurse-mode s vm-normal (pending-op "d"))) (false (case (str-eq opname "vim-operator-c") (true (recurse-mode s vm-normal (pending-op "c"))) (false (case (str-eq opname "vim-operator-y") (true (recurse-mode s vm-normal (pending-op "y"))) (false (case (str-eq opname "vim-operator-g") (true (recurse-mode s vm-normal (pending-op "g"))) (false (case (str-eq opname "vim-find-f") (true (recurse-mode s vm-normal (pending-char-arg "f"))) (false (case (str-eq opname "vim-find-F") (true (recurse-mode s vm-normal (pending-char-arg "F"))) (false (case (str-eq opname "vim-find-t") (true (recurse-mode s vm-normal (pending-char-arg "t"))) (false (case (str-eq opname "vim-find-T") (true (recurse-mode s vm-normal (pending-char-arg "T"))) (false (case (str-eq opname "vim-replace") (true (recurse-mode s vm-normal (pending-char-arg "r"))) (false (case (str-eq opname "vim-mark-set") (true (recurse-mode s vm-normal (pending-char-arg "m"))) (false (case (str-eq opname "vim-mark-jump") (true (recurse-mode s vm-normal (pending-char-arg "bt"))) (false (case (str-eq opname "vim-register") (true (recurse-mode s vm-normal pending-reg-name)) (false (case (str-eq opname "vim-window") (true (recurse-mode s vm-normal (pending-op "w"))) (false (emacs-op-dispatch s opname)))))))))))))))))))))))))))))))))))))))))))))))))
 (def normal-dispatch
   (=> Scriba Pending KeySeq Unit)
   (lam (s pending ks)
@@ -2379,6 +2592,9 @@
                         (case (str-eq op "c")
                           (true (run-op-into s composed vm-insert pending-none))
                           (false
+                            (case (str-eq op "w")
+                              (true (window-op s composed))
+                              (false
                             (case (str-eq op "g")
                               (true
                                 ; g-prefix: g c -> chat (a mode change), else the resolved
@@ -2386,7 +2602,7 @@
                                 (case (str-eq composed "vim-chat")
                                   (true (chatter-chat s))
                                   (false (run-op-into s composed vm-normal pending-none))))
-                              (false (run-op-into s composed vm-normal pending-none))))))))))))))
+                              (false (run-op-into s composed vm-normal pending-none))))))))))))))))
       ; f/F/t/T/r — the next printable key is the target char, not a command.
       ((pending-char-arg op)
         (case (key-char-code ks)
@@ -2585,7 +2801,7 @@
     ; state `s` is s0 with the FRESH dims already installed. Every arm below
     ; threads `s`; the resize branch (dims changed) repaints before recursing.
     (let (old-dims (sc-dims s0))
-    (let (dims (fresh-dims old-dims))
+    (let (dims (win-active-dims (fresh-dims old-dims) (sc-wl s0)))
     (let (s (sc-with-dims s0 dims))
     (case (dims-eq dims old-dims)
       (true
@@ -2634,7 +2850,7 @@
           (_
             (case (render-puffer (sc-puf s) dims (puffer-scroll (sc-puf s) dims) (sc-renderers s))
               ((render-ok new-rendering puf2)
-                (let (_ (render-to-ansi-full-faces new-rendering dims (puf-faces puf2 (sc-renderers s))))
+                (let (_ (sc-draw s new-rendering puf2))
                   (command-loop-inner (sc-with-msg (sc-repaint s puf2 (puffer-scroll puf2 dims) new-rendering) ""))))))))))))))
 ; resume-normal: re-enter the loop in Normal mode (pending cleared). Every
 ; handler reachable only from Normal mode (find-file/save/chat/isearch/qr/help)
@@ -2709,7 +2925,7 @@
         (let (puf' (puf-retarget (sc-puf s) path))
           (case (render-puffer puf' (sc-dims s) (puffer-scroll puf' (sc-dims s)) (sc-renderers s))
             ((render-ok new-rendering p')
-              (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces p' (sc-renderers s))))
+              (let (_ (sc-draw s new-rendering p'))
                 (resume-normal (sc-with-msg (sc-repaint s p' (puffer-scroll p' (sc-dims s)) new-rendering) "file name set"))))))))))
 
 ; :f / :file with no path — PROMPT for the path to declare (no save). Cancel /
@@ -2759,7 +2975,7 @@
             (let (chat' (chat-send file (sc-puf s)))
               (case (render-puffer chat' (sc-dims s) (puffer-scroll chat' (sc-dims s)) (sc-renderers s))
                 ((render-ok new-rendering chat'')
-                  (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces chat'' (sc-renderers s))))
+                  (let (_ (sc-draw s new-rendering chat''))
                     (resume-normal (sc-with-msg (sc-with-chat (sc-repaint s chat'' (puffer-scroll chat'' (sc-dims s)) new-rendering) (some file)) "")))))))))
       (false
         (let (_ (put bel-byte))
@@ -2775,7 +2991,7 @@
           ((puf-ok c)
             (case (render-puffer c (sc-dims s) 0 (sc-renderers s))
               ((render-ok new-rendering c')
-                (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces c' (sc-renderers s))))
+                (let (_ (sc-draw s new-rendering c'))
                   (resume-normal (sc-with-msg (sc-with-chat (sc-repaint s c' 0 new-rendering) (some (sc-puf s))) ""))))))
           ((puf-err msg)
             (let (_ (put bel-byte))
@@ -2783,7 +2999,7 @@
       ((some other)
         (case (render-puffer other (sc-dims s) (puffer-scroll other (sc-dims s)) (sc-renderers s))
           ((render-ok new-rendering other')
-            (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces other' (sc-renderers s))))
+            (let (_ (sc-draw s new-rendering other'))
               (resume-normal (sc-with-msg (sc-with-chat (sc-repaint s other' (puffer-scroll other' (sc-dims s)) new-rendering) (some (sc-puf s))) "")))))))))
 
 ; ─── the keybind sheet (M-h, :help, :keys) ─────────────────────────────────
@@ -2801,7 +3017,7 @@
   (lam (s)
     (case (render-puffer (sc-puf s) (sc-dims s) (sc-scroll s) (sc-renderers s))
       ((render-ok r p)
-        (let (_ (render-to-ansi-full-faces r (sc-dims s) (puf-faces p (sc-renderers s))))
+        (let (_ (sc-draw s r p))
           (command-loop-inner (sc-with-msg (sc-repaint s p (sc-scroll s) r) "")))))))
 
 ; A key while the filter is being typed: printable keys extend it live.
@@ -2976,7 +3192,7 @@
       (let (lo (zb-path-offset (case (puf-zipper p) ((zipper f path) path))))
         (case (render-puffer-v p (sc-dims s) sc (sc-renderers s) false false (cons (overlay "isearch" lo (+ lo (str-len query))) nil))
           ((render-ok r p2)
-            (let (_ (render-to-ansi-full-faces r (sc-dims s) (puf-faces p2 (sc-renderers s))))
+            (let (_ (sc-draw s r p2))
               (let (_ (vim-prompt-render "I-search: " (sc-dims s) query))
                 (emit-cursor-goto p2 (sc-dims s) sc)))))))))
 
@@ -3076,7 +3292,7 @@
               (let (puf2 (qr-splice puf1 tz needle repl))
                 (case (render-puffer puf2 (sc-dims s) (puffer-scroll puf2 (sc-dims s)) (sc-renderers s))
                   ((render-ok new-rendering puf'')
-                    (let (_ (render-to-ansi-full-faces new-rendering (sc-dims s) (puf-faces puf'' (sc-renderers s))))
+                    (let (_ (sc-draw s new-rendering puf''))
                       (resume-normal (sc-with-msg (sc-repaint s puf'' (puffer-scroll puf'' (sc-dims s)) new-rendering) "")))))))))))))
 
 ; ─── handlers (defs pair with the declares at the top of this file) ──────────
