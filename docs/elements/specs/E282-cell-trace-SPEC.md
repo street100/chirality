@@ -40,9 +40,10 @@ No `FD` row pins `ptrace(2)`, Valgrind, Pin or DynamoRIO. A grep of
 `records/findings.md` on 2026-11-07 for `valgrind`, `cachegrind`, `callgrind`,
 `ptrace`, `single-step`, `singlestep`, `dynamorio` and `objdump` returns two lines,
 both about TRESOR's debug registers (`:3469`, `:4345`), neither about counting. The
-design's owed research stands unpinned: `ptrace(2)` on `PTRACE_SINGLESTEP`, the
-Valgrind manual on Cachegrind's instruction and data reference counts, and Intel
-Pin's instruction-count example. No figure here leans on them: the method is verified
+design's research is pinned since at FD-169 (`records/findings.md:5429`): ptrace
+single-stepping windows by address with no stated per-step cost, Cachegrind counts
+exactly at 20x to 100x keyed by source line, Callgrind and Pin window by address,
+`perf stat` by time only. No figure here leans on them: the method is verified
 by the design's own probe and by the known answers of §4. This SPEC takes three forks
 of its own, each this tree's convention derived from the conformer's encodings, with no
 published source read: the tracer reads the cursor itself at both window entries; a cell
@@ -249,7 +250,7 @@ one after the other in either order, and the second rebases on the first.
   - A cache attribution of the part of the 2.2x that instructions and faults leave
     unexplained: Shape D, waiting on an install and Valgrind's address-space ceiling
     against the 64 GiB reservation, unpinned research.
-  - The owed research of §2: `ptrace(2)`, Cachegrind and Callgrind, Pin.
+  - FD-169 pins §2's research (2026-11-08); Valgrind's 64 GiB ceiling stays unread.
 - **Follow-on:** `E263` to `E266`, whose "after" this is the "before" of; `E281`, the
   sibling bench element on the same driver.
 - **Related:** [[arcs/parts/emitted-speed-X6]], [[arcs/emitted-speed-arc]] requirement 4,

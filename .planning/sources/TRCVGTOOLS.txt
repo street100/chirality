@@ -1,0 +1,227 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" 
+  "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<head>
+ <title>Valgrind: Tool Suite</title>
+ <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+ <meta http-equiv="Content-Style-Type" content="text/css"/>
+ <style type="text/css">@import url('/css/valgrind.css');</style>
+ <link rel="stylesheet" type="text/css" href="/css/valgrind.css" />
+ <link rel="shortcut icon" href="/favicon.ico" />
+ <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+ <meta name="description" content="Official Home Page for valgrind, a suite of tools for debugging and profiling. Automatically detect memory management and threading bugs, and perform detailed profiling.  The current stable version is valgrind-3.28.0."/>
+ <meta name="keywords" content="Valgrind Memcheck Cachegrind Callgrind Massif Helgrind memory-management uninitialised memory memory leaks passing uninitialised memory overlapping pointers misuses of the POSIX pthreads"/>
+</head>
+
+<!-- dont we all just wish IE && Netscape 4.x to /dev/null -->
+<body topmargin="0" leftmargin="0" marginwidth="0" marginheight="0" 
+      bgcolor="#ffffff" text="#202020" 
+      link="#000099" alink="#0000ff" vlink="#000099">
+
+<div class="outer-box">
+<div class="inner-box">
+
+<table width="100%" cellspacing="0" cellpadding="12" border="0">
+<tr>
+ <td width="1%" align="center">
+  <a href="/"><img src="/images/st-george_sm.png" width="121" height="127" alt="Valgrind Home" title="Valgrind Home" border="0" />
+</a>
+ </td>
+ <td width="99%" align="center" valign="middle">
+  <span class="topnav">
+   <span class="crumb"><b>Information</b></span>
+   <a class="crumb" href="/downloads/">Source Code</a>
+   <a class="crumb" href="/docs/">Documentation</a>
+   <a class="crumb" href="/support/">Contact</a>
+   <a class="crumb" href="/help/">How to Help</a>
+   <a class="crumb" href="/gallery/">Gallery</a>
+  </span>
+  <div class="subnav">
+   | <a class="crumb" href="/info/about.html">About</a>
+   | <a class="crumb" href="/info/news.html">News</a>
+   | <span class="crumb"><b>Tool Suite</b></span>
+   | <a class="crumb" href="/info/platforms.html">Supported Platforms</a>
+   | <a class="crumb" href="/info/developers.html">The Developers</a>
+   | 
+  </div>
+ </td>
+</tr>
+<tr>
+ <td colspan="2" valign="top" width="100%">
+  <div id="leaf-page">
+<h1>Valgrind's Tool Suite</h1>
+
+<p>The Valgrind distribution includes the following debugging and
+profiling tools:</p>
+
+<div id="pagemenu">
+<ul>
+  <li>&nbsp;</li>
+  <li><a href="#memcheck">Memcheck</a></li>
+  <li><a href="#cachegrind">Cachegrind</a></li>
+  <li><a href="#callgrind">Callgrind</a></li>
+  <li><a href="#massif">Massif</a></li>
+  <li><a href="#helgrind">Helgrind</a></li>
+  <li><a href="#drd">DRD</a></li>
+  <li><a href="#dhat">DHAT</a></li>
+  <li><a href="#experimental">Experimental Tools</a></li>
+  <li><a href="#others">Other Tools</a></li>
+</ul>
+</div>
+<div style="clear: both;"></div>
+<br />
+
+
+
+<a name="memcheck"></a>
+<h3>Memcheck</h3>
+
+<p>Memcheck detects memory-management problems, and is aimed
+primarily at C and C++ programs. When a program is run under
+Memcheck's supervision, all reads and writes of memory are
+checked, and calls to malloc/new/free/delete are intercepted. As
+a result, Memcheck can detect if your program:</p>
+<ul>
+<li>Accesses memory it shouldn't (areas not yet allocated, areas that have
+    been freed, areas past the end of heap blocks, inaccessible areas of
+    the stack).</li>
+<li>Uses uninitialised values in dangerous ways.</li>
+<li>Leaks memory.</li>
+<li>Does bad frees of heap blocks (double frees, mismatched frees).</li>
+<li>Passes overlapping source and destination memory blocks to memcpy() and
+    related functions.</li>
+</ul>
+
+<p>Memcheck reports these errors as soon as they occur, giving
+the source line number at which it occurred, and also a stack
+trace of the functions called to reach that line. Memcheck tracks
+addressability at the byte-level, and initialisation of values at
+the bit-level. As a result, it can detect the use of single
+uninitialised bits, and does not report spurious errors on
+bitfield operations. Memcheck runs programs about 10--30x slower
+than normal.</p>
+
+
+<a name="cachegrind"></a>
+<h3>Cachegrind</h3>
+
+<p>Cachegrind is a cache profiler. It performs detailed
+simulation of the I1, D1 and L2 caches in your CPU and so can
+accurately pinpoint the sources of cache misses in your code. It
+identifies the number of cache misses, memory references and
+instructions executed for each line of source code, with
+per-function, per-module and whole-program summaries. It is
+useful with programs written in any language. Cachegrind runs
+programs about 20--100x slower than normal.</p>
+
+<a name="callgrind"></a>
+<h3>Callgrind</h3>
+
+Callgrind, by Josef Weidendorfer, is an extension to 
+<a href="#cachegrind">Cachegrind</a>. It provides all the
+information that Cachegrind does, plus extra information about
+callgraphs.  It was folded into the main Valgrind distribution in 
+version 3.2.0.  Available separately is an amazing visualisation tool, 
+<a href="http://kcachegrind.sourceforge.net/cgi-bin/show.cgi/KcacheGrindIndex">KCachegrind</a>, 
+which gives a much better overview of the data that Callgrind collects;
+it can also be used to visualize Cachegrind's output.</p>
+
+
+<a name="massif"></a>
+<h3>Massif</h3>
+
+<p>Massif is a heap profiler. It performs detailed heap profiling
+by taking regular snapshots of a program's heap. It produces a
+graph showing heap usage over time, including information about
+which parts of the program are responsible for the most memory
+allocations. The graph is supplemented by a text or HTML file
+that includes more information for determining where the most
+memory is being allocated. Massif runs programs about 20x slower
+than normal.</p>
+
+
+<a name="helgrind"></a>
+<h3>Helgrind</h3>
+
+<p>Helgrind is a thread debugger which finds data races in
+multithreaded programs. It looks for memory locations which are
+accessed by more than one (POSIX p-)thread, but for which no
+consistently used (pthread_mutex_) lock can be found. Such
+locations are indicative of missing synchronisation between
+threads, and could cause hard-to-find timing-dependent
+problems. It is useful for any program that uses pthreads. It is
+a somewhat experimental tool, so your feedback is especially
+welcome here.</p>
+
+
+<a name="drd"></a>
+<h3>DRD</h3>
+
+<p>DRD is a tool for detecting errors in multithreaded C and C++ programs. The
+tool works for any program that uses the POSIX
+threading primitives or that uses threading concepts built on top of the
+POSIX threading primitives. While Helgrind can detect locking order
+violations, for most programs DRD needs less memory to perform its analysis.
+</p>
+
+
+<a name="lackey"></a>
+<h3>Lackey, Nulgrind</h3>
+
+<p>Lackey and Nulgrind are also included in the
+Valgrind distribution.  They don't do very much, and are there
+for testing and demonstrative purposes.</p>
+
+
+<a name="dhat"></a>
+<h3>DHAT</h3>
+<p>DHAT is a tool for examining how programs use their heap allocations. It
+tracks the allocated blocks, and inspects every memory access to find which
+block, if any, it is to.  It comes with a GUI to facilitate exploring the
+profile results.</p>
+
+
+<a name="experimental"></a>
+<h3>Experimental Tools</h3>
+
+<h4>BBV</h4>
+<p>A basic block is a linear section of code with one entry point and one exit
+point. A basic block vector (BBV) is a list of all basic blocks entered during
+program execution, and a count of how many times each basic block was run.</p>
+
+<p>BBV is a tool that generates basic block vectors for use with the SimPoint
+analysis tool.</p>
+
+<a name="others"></a>
+<h3>Other Tools</h3>
+
+<p>Several other Valgrind tools have been created: you can find a
+list of them on the 
+<a href="/downloads/variants.html">Variants&nbsp;/&nbsp;Patches</a>
+page.</p>
+
+  </div>
+  </td>
+ </tr>    <!-- end contents -->
+ <tr>
+  <td class="gray" colspan="2" align="center">
+  <div class="hr_gray"><hr/></div><br />
+<img src="/images/dragon_sm.png" width="102" height="78" alt="Bad, Bad Bug!" title="Bad, Bad Bug!" border="0" align="right" />
+  <p>Copyright &copy; 2000-2026 
+     <a href="/info/developers.html">Valgrind&trade; Developers</a></p>
+
+  <div style="text-align:left">
+   <div>Hosting kindly provided by <a href="https://sourceware.org/">sourceware.org</a></div>
+   <div><a href="http://www.anybrowser.org/campaign/"><i>Best Viewed With A(ny) Browser</i></a></div>
+   <br />
+  </div>
+
+  </td>
+ </tr>
+</table>
+
+</div>
+</div>
+
+</body>
+</html>

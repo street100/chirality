@@ -1,0 +1,7 @@
+id: TRCPERFSTAT
+url: https://raw.githubusercontent.com/torvalds/linux/master/tools/perf/Documentation/perf-stat.txt
+origin: raw
+pinned: 2026-11-08
+sha256: daa6156adb8067e556946687bc634ced51dc43339e523fe6680d18f566c6bf5e
+lines: 684
+bytes: 25487

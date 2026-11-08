@@ -260,11 +260,13 @@ that does not, the caveat at `docs/benchmarks/crypto-kernel-allocation.md:153-15
 **Prior art.** No `FD` row pins a dynamic instrumentation tool or `ptrace`. A
 grep of `records/findings.md` for `valgrind`, `cachegrind`, `callgrind`,
 `ptrace`, `single-step`, `singlestep`, `DynamoRIO` and `instruction count`
-returns no row about either; its `Pin` matches are "Pins added". Owed research,
-unpinned: `ptrace(2)` on `PTRACE_SINGLESTEP`; the Valgrind manual on
-Cachegrind's instruction and data reference counts and Callgrind's
-per-instruction dump; Valgrind's address-space ceiling against a 64 GiB
-reservation; Intel Pin's instruction-count example as the third published
+returns no row about either; its `Pin` matches are "Pins added". Pinned at FD-169
+(`records/findings.md:5429`, 2026-11-08): `ptrace(2)` single-stepping with `rip`
+read per step windows any address without symbols and states no per-step cost;
+Cachegrind counts exactly at 20x to 100x and keys by source line, so no address
+window; Callgrind's `--dump-instr=yes` records addresses; Pin's per-instruction
+call receives the address; `perf stat` gates by time only. Valgrind's
+address-space ceiling against a 64 GiB reservation stays unread. Pin as the third published
 shape.
 
 ## 5. The call

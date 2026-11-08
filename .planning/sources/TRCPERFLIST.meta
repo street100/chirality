@@ -1,0 +1,7 @@
+id: TRCPERFLIST
+url: https://raw.githubusercontent.com/torvalds/linux/master/tools/perf/Documentation/perf-list.txt
+origin: raw
+pinned: 2026-11-08
+sha256: b997afe635d8057afb8876fdc135893ee116f49af5a91222b0203f0be9b61212
+lines: 413
+bytes: 14298
