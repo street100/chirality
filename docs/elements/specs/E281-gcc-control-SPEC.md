@@ -3,7 +3,7 @@ element: E281
 slug: gcc-control
 title: "**The outside control: ChaCha20's block on bin/chirality-bin against gcc -O2, on one host**"
 design: arcs/parts/emitted-speed-X5.md
-status: draft
+status: audited
 updated: 2026-11-07
 ---
 
@@ -62,9 +62,9 @@ it is this tree's convention and the SPEC names it as such. No pin is owed.
 | `lib/lowering/compile-back.chiral:251-254` | the shipping pass set is `fold` alone (design Shape A, Q9, §7's FIX) | `opt-tfns` maps `fold` over every TFn; the shipping emit is `emit` (`lib/lowering/compile-emit.chiral:394`), which passes `x64-peep` to `emit-with-peep` (`lib/lowering/x64/emit.chiral:11-12`, `lib/lowering/x64/mach.chiral:1341`). `E280`'s catalog row names the same set, `shipping-passes` as `(p-fold p-peep)` (`docs/elements/catalog.md:711`) | constrains: the pass set is `fold` and `x64-peep`. The shape, printing the set, stands; the design's parenthetical is wrong, so the driver reads the set from source and never prints a constant |
 | `tools/bench/crypto-kernel.sh:128-131` | the host block gains the size, `gcc`'s version, the dirty paths and the pass set | prints date, short `HEAD`, vCPU, load, CPU, MHz, `MemTotal` and a 24-hex sha256 prefix, for every mode | constrains: the new lines print inside the `gcc` block, after the shared block, so the other modes' output is unchanged |
 | `tools/bench/crypto-kernel.sh:113-122` | each side timed at two lengths, interleaved | `bench` times one ELF ten times in a row after two warm-ups, through `time` on a subshell with `ulimit -s unlimited` | constrains: the `gcc` mode needs its own timing loop, one round being one run of each of the four ELFs; it keeps `bench`'s subshell form, which the slope cancels as a constant |
-| arena ceiling, P2 and P7 (`emitted-speed-X5.md:92`, `:97`) | the ledger check reads "the mode's two checksums equal at every length" (`docs/elements/ledger.md:534`) | the chirality side allocates 5,776 B per block and reclaims nothing, so 1,000,000 blocks is 5.78 GB on an 8,153,320 kB host | constrains: the cross-check runs both sides at 1, 5,000, 25,000 and 200,000 blocks (200,000 is 1.16 GB); at 1,000,000 the C side alone runs, and every timed run's sink must equal its length's checked value, so a C sink that moves between runs refuses the figure |
+| arena ceiling, P2 and P7 (`emitted-speed-X5.md:92`, `:97`) | the ledger check reads "the mode's two checksums equal at every length" (`docs/elements/ledger.md:534`) | the chirality side allocates 5,776 B per block and reclaims nothing, so 1,000,000 blocks is 5.78 GB on an 8,153,320 kB host, ⚑ 69% of `MemTotal` on a shared guest: it fits on paper and leaves no headroom, which is why it is not run | constrains: the cross-check runs both sides at 1, 5,000, 25,000 and 200,000 blocks (200,000 is 1.16 GB); at 1,000,000 the C side alone runs, and every timed run's sink must equal its length's checked value, so a C sink that moves between runs refuses the figure |
 | `docs/elements/ledger.md:534-535` | the category `bench` is this design's to name, shared with `X6` | both rows already read `bench`, written by the mints | agrees; nothing owed |
-| `docs/benchmarks/README.md:36-39`, `:63-66` | the README gains the entry and its harness line names `tools/bench/` | the list's last entry is `neuron-loop-allocation.md`; `:63-66` names `scaffold/bench/` as a private-only harness | agrees |
+| ⚑ `docs/benchmarks/README.md:37-40`, `:63-66` | the README gains the entry and its harness line names `tools/bench/` | the list's last entry is `neuron-loop-allocation.md`; `:63-66` names `scaffold/bench/` as a private-only harness | agrees |
 
 - **Constraints carried into §3:** the `gcc` block is outside `all`; the subject has its
   own heredoc with `ports/fd` and folds the first word; counts are written without a
@@ -126,7 +126,8 @@ rebases on the first.
      `:98`). Three passes. Each pass prints `pass <p> loadavg <1 5 15>` at its start and
      end, runs one discarded warm-up round, then eleven rounds, a round being one run each
      of C 200,000, C 1,000,000, chirality 5,000, chirality 25,000 in that order. Each run
-     is `{ time ( ulimit -s unlimited; <elf> … > $W/o ); } 2> $W/t` with
+     is `{ time ( ulimit -s unlimited; <elf> … > $W/o ); } 2> $W/t` ⚑ (a C run's `…` is
+     `<N> 0`, a chirality run's is `< $W/n-<N>`, and step 6's runs take the same inputs) with
      `TIMEFORMAT=%3R`, and `$W/o` must equal its length's checked sink, else `UNSTABLE`
      naming the run and exit 1.
   8. **The figure**, by `awk`, in nanoseconds per block. Per pass and side: the minimum
@@ -148,7 +149,7 @@ rebases on the first.
 ### Step 2: the document and the README
 
 - **Target:** new `docs/benchmarks/chacha20-gcc-control.md`; `docs/benchmarks/README.md`
-  after `:39` and at `:63-66`.
+  ⚑ after `:40` and at `:63-66`.
 - **Change:** run step 1's mode once on the shipping binary, its output saved in the
   run's scratchpad. The document carries: what is measured (one kernel, ChaCha20's block,
   `lib/crypto/chacha.chiral:150-155` against a C block from RFC 8439 §2.3, and why this
@@ -162,7 +163,7 @@ rebases on the first.
   (`docs/arcs/emitted-speed-arc.md:176-179`), and no bar, the ratio being
   `records/author-calls.md:54` and `:633`, both `unreviewed`. It names P8 only as the
   design's probe. The re-run line is `tools/bench/crypto-kernel.sh gcc`. The README gains
-  an entry after `:39`, and `:63-66` names `tools/bench/` (`crypto-kernel.sh`,
+  an entry ⚑ after `:40`, the last line of the `neuron-loop-allocation.md` entry, and `:63-66` names `tools/bench/` (`crypto-kernel.sh`,
   `neuron-loop.sh`) as the harness in place of `scaffold/bench/`.
 - **Size:** a document of about 150 lines, 6 README lines. M.
 
@@ -172,7 +173,9 @@ rebases on the first.
   carries the ratio as OWED (`docs/arcs/emitted-speed-arc.md:271-273`), so nothing here
   fails a build, and the author's ruling that every gate is chirality
   (`records/author-calls.md:546`) does not reach a measurement that grades nothing; the
-  design audit settled that reading (`emitted-speed-X5.md:195-201`, `:313-317`). The
+  design audit settled that reading (`emitted-speed-X5.md:195-201`, `:313-317`). ⚑ The
+  ruling hands comparators to `:547`, which ports every comparator a gate holds; the
+  `gcc` side sits in no gate, so `:547` does not reach it either. The
   agreement check of step 1.6 is the measurement's own precondition, run by the mode and
   by no suite. Should a later row turn it into a gate, that row owes it in chirality.
 - **Baseline:** no driver holds a `gcc` ChaCha20 subject (`crypto-kernel.sh:9`), and no
@@ -187,12 +190,20 @@ rebases on the first.
   six per-pass lines, two slope points with bands, one ratio point with its band, three
   context lines; no `UNSTABLE`, `SLOPE<=0` or `UNKNOWN`.
 - **Mutants, each run once by the implementing run on a scratch copy of the driver under
-  its scratchpad, each needle refused unless it matches once:**
+  its scratchpad, each needle refused unless it matches once.** ⚑ The driver finds the
+  tree from its own path (`crypto-kernel.sh:15`), so a copy in the scratchpad finds no
+  `bin/chirality` and no repository, and every mutant would read red for that alone (MP
+  would pass by looking at nothing). The copy's `ROOT=` line is set to the tree's
+  absolute path, and the unmutated copy runs once first and must print the expected lines
+  above; a mutant reading counts only after that control.
   - MC, the C heredoc's double-round bound 10 edited to 0: `VECTOR` at `N = 1` and
-    `DISAGREE` at every check length; exit 1, no timing line.
+    `DISAGREE` at every check length; exit 1, no timing line. ⚑ Derivation: with no
+    rounds word 0 is the constant doubled, `2 * 0x61707865 mod 2^32` = 3269521610 for
+    every counter, so the C fold is 3269521610 at `N = 1` and 0 at 5,000, 25,000 and
+    200,000, the even lengths.
   - MN, the count files written with `printf '%s\n'`: `str->i64` reads 0
     (`prelude.chiral:139-147`), the chirality sink prints 0 at every length; `DISAGREE`
-    at all four, exit 1.
+    at all four, ⚑ `VECTOR` at `N = 1` as well, the chirality side being 0 there; exit 1.
   - MV, the expected vector 3840405776 edited by one: `VECTOR` at `N = 1` with the two
     sides `agree`, which shows the vector test is not the cross-check; exit 1.
   - MP, the `fold` needle edited so it matches nothing: `pass-set UNKNOWN`, exit 3, no
@@ -207,8 +218,11 @@ rebases on the first.
   - The design's pass set reads `fold` alone at §2, Shape A, Q9 and §7
     (`emitted-speed-X5.md:76`, `:159-161`, `:229`, `:326-328`), and so does the catalog row's
     sense of "the shipping pass set"; the shipping emit also runs `x64-peep`. A `revisit`
-    on [[arcs/parts/emitted-speed-X5]] with this run as the trigger, an AMEND of three
-    sentences; it blocks nothing, since the driver reads the set from source.
+    on [[arcs/parts/emitted-speed-X5]] with this run as the trigger, ⚑ an AMEND at those
+    four sites; it blocks nothing, since the driver reads the set from source. ⚑ The same
+    revisit carries §6's ledger check, "equal at every length" (`emitted-speed-X5.md:248`,
+    `docs/elements/ledger.md:534`): this SPEC meets it at the four check lengths, and the
+    1,000,000-block length is C-only under sink constancy (§2).
   - When `E280` lands, `emit` and its siblings retire into one entry
     (`docs/elements/catalog.md:711`) and step 1.5's `emit` needle stops matching, so the
     mode exits 3 until its read moves to `shipping-passes`. That edit is `E280`'s to
@@ -224,3 +238,66 @@ rebases on the first.
 - **Related:** [[arcs/parts/emitted-speed-X5]], [[arcs/emitted-speed-arc]] requirements
   1 and 3, [[benchmarks/crypto-kernel-allocation]], [[benchmarks/neuron-loop-allocation]],
   `records/findings.md` FD-93, `E280`, `E282`.
+
+## 6. SPEC audit, 2026-11-08
+
+Read against the bundle (`tools/pack/pack.py E281 --audit spec`) and the working tree,
+`HEAD` `eefe48df` at the run's start. None of the files the SPEC reads
+(`tools/bench/crypto-kernel.sh`, `lib/crypto/chacha.chiral`, `lib/prelude/prelude.chiral`,
+`lib/ports/fd.port`, `lib/lowering/compile-back.chiral`, `lib/lowering/x64/emit.chiral`,
+`lib/lowering/x64/mach.chiral`) is among the dirty paths, so the working tree is `HEAD`
+for them. The design's probe sources (`cc.c`, `cc.prog`, the count files) were opened
+in the session's archive; the count files carry no newline, as step 1.4 writes them.
+
+**Verdict: PASS.** No FLAG.
+
+- **Citation truth.** Every `file:line` above was opened. The driver's spans (`:5-7`,
+  `:9`, `:15`, `:17`, `:19`, `:25-38`, `:57-72`, `:74-79`, `:113-122`, `:128-131`,
+  `:133-190`) say what §2 says. `prelude.chiral:92`, `:102`, `:139-161`; `fd.port:34`;
+  `chacha.chiral:56`, `:150-155`; `RFC8439:576-577`, whose first word read little-endian
+  is 3840405776; `findings.md:3583`, `:3585`, `:3587`, `:3591`; `author-calls.md:54`,
+  `:546`, `:633`; `working-discipline.md:72`, `:110`; the arc's `:176-179`, `:267-273`;
+  `ledger.md:534-535`; `catalog.md:711`; and the design's lines all hold, apart from the
+  README span fixed below. The probe's `cc-u32` at offset 0 is `unpack-u32`
+  (`chacha.chiral:43-46`), so step 1.4's fold is P1's.
+- **Code-forces honesty.** The pass-set finding holds: `opt-tfns` maps `fold`
+  (`compile-back.chiral:254`, called on both back entries at `:275` and `:394`), and the
+  shipping `emit` (`compile-emit.chiral:394`, imported from `x64/emit` at `:14`) passes
+  `x64-peep` (`x64/emit.chiral:12`). Each needle matches exactly once; `(def emit ` with
+  its space excludes `emit-truthful` and `emit-param`. The SPEC reports the design's
+  error and keeps the shape, and §5 names a `revisit` on the design. It is not silently
+  fixed.
+- **Plan sizing.** Two steps, neither touching `lib/` or `prog/`. The build rule is
+  `build-new → test → promote` over the compiler's sources
+  (`working-discipline.md:15-24`, `:67-68`), and `:72` gives everything else no
+  ceremony, so a change confined to `tools/bench/` and `docs/benchmarks/` owes none.
+- **Gate soundness.** No phase is consistent with requirement 3, which states no ratio
+  (`emitted-speed-arc.md:271-273`), and with `author-calls.md:546`, which rules gates;
+  nothing here is one. Stdin feeding is design Q3, and the interleaved round of four runs
+  is Q5 on FD-93 §1's `PBBENCHSTAT:375`. Four mutants are named, each with a red set now
+  derivable from the text.
+- **Residue.** Every `E#` named is minted (`E263` to `E266`, `E280`, `E282`).
+
+**FIX (applied in place, each marked ⚑ above).**
+1. §2 and step 2: the README's last entry is `:37-40`, so the new entry goes after
+   `:40`; the SPEC read `:36-39` and "after `:39`".
+2. §2, the arena row: 5.78 GB is 69% of `MemTotal`, which fits; the row now says why
+   it is not run.
+3. Step 1.7: the run's inputs named, C by `<N> 0`, chirality by redirect from the count
+   file.
+4. §4, the mutants: a copy under the scratchpad resolves `ROOT` (`crypto-kernel.sh:15`)
+   outside the tree, so every mutant read red for that alone and MP looked at nothing.
+   The copy's `ROOT` is now pinned, and an unmutated control run comes first.
+5. §4, MC: the red set's derivation, 3269521610 at `N = 1` and 0 at the even lengths.
+6. §4, MN: `VECTOR` at `N = 1` added to its red set, the chirality side being 0.
+7. §4, no phase: `:546` defers comparators to `:547`; the SPEC now says `:547` does not
+   reach a comparator outside any gate.
+8. §5: the revisit's sites counted (four, not three sentences), and the ledger check's
+   "every length" added to it, since 1,000,000 blocks is C-only here.
+
+**Not verified.** That the shipping binary is promoted from committed source (step
+1.5's reason for reading `HEAD`) is uncited. No timing or build was run, and no
+`git show HEAD:` was read; the needles were matched in the working tree.
+
+**Next.** The session runs `python3 tools/pack/pack.py E281 --mark audited`; then the
+build of step 1, after or before `E282`'s, one at a time.
