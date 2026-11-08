@@ -2416,5 +2416,5 @@
 - measured: **2026-11-08**, read by the `checker-core/CK52` design: the count check before it already excludes the case, so the arm is dead; it builds its reason with `subj-none`. `tools/test/arity.sh:16-17` also cites `check-tcon` at `:1042` and `con-check` at `:1097`, now `:1231` and `:1287`.
 - evidence: `docs/arcs/parts/checker-core-CK52.md`, H1, H2
 - checked:  2026-11-08
-- owner:    `checker-core/CK52`, whose build removes the dead arm or names why it stays, and re-points `arity.sh`'s header
+- owner:    `checker-core/CK52`, whose build removes the dead arm or names why it stays, and re-points `arity.sh`'s header ⚑ *Twin, found by `CK52`'s DESIGN audit (H3): `check-tparams` has the same dead arm with `subj-none` at `kernel.chiral:1246`, behind `check-tcon`'s count; `CK52` takes it the same way.*
 - from:     none
