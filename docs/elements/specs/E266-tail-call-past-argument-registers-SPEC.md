@@ -4,7 +4,7 @@ slug: tail-call-past-argument-registers
 title: **A tail call past the argument registers stays a jump**
 design: arcs/parts/emitted-speed-X13.md
 status: audited
-updated: 2026-11-07
+updated: 2026-11-08
 ---
 
 # E266 SPEC: **A tail call past the argument registers stays a jump**
@@ -25,7 +25,15 @@ from `6fdc5663`.
 (`lib/lowering/mach/mach.chiral`), `emit-core.chiral`, `x64/mach.chiral` or
 `compile-emit.chiral`, one at a time and in either order, never beside: at this audit
 `E82` (all of the first three), `E261` and `E262` (`compile-emit.chiral`). Before `E264`,
-which drops its guard on this element.
+which drops its guard on this element. `E265` shares no source file with this element and
+goes in either order, one build at a time. Both move every image, so both owe the three
+image pins (§2, the entry stub): `corpus.tsv`'s `elf-sha256` column and Phase 61's `Q` are
+recomputed from the compiler under test and Phase 25's base revision names the promoting
+commit, so whichever lands second re-records and re-pins over the first from its own
+candidate and commit, with nothing to merge, as `E273` step 2 (`4d82c946`) did for all
+three. Between this element's step 2 and step 3 Phase 25 is red at R6, so `E265` starts
+after step 3 lands; this element does not start while `E265` sits between its step 1 and
+its step 2, the commit that moves the base revision.
 
 ## 1. Deliverable
 
@@ -75,7 +83,7 @@ was run for them.
 | residency | rax aliases no argument register (design question 3) | `emit-args-res` loads register arguments by `lda`/`ldr` first, positions in order, so every stack position follows every register position; `ldr` is position-identical (`emit-core.chiral:189-193`) | agrees |
 | the conformer's own calls | `e-call`s at `:522`, `:559`, `:697` reserve nothing | `:522` and `:697` call `arena-grow`, a label of `x-fin` (`:543`, the label at `:545`) and no TIFn; `:559`, inside `x-fin` after eight pushes, calls `nb-arena-grow`, a TIFn (`lib/lowering/tal/sys.chiral:176`) | constrains: the one name to check is `nb-arena-grow`. A list `x64-self-calls`, beside `x-fin`, names it, and emit reads that list |
 | where emit refuses | "emit halts by name" | every emit refusal in the tree is an `elf-err` value in `emit-elf-m` (`lib/lowering/compile-emit.chiral:376-410`: `E204` `:380`, `E76` `:383`, H8 `:386`, duplicates `:391`), and `E263` adds its arity judge after `first-dup-go` | constrains: the refusal is one more `elf-err` in `emit-elf-m`, after `E263`'s judge and before `emit` (`:394`), with the name and its area in the text, so a gate row reads it as a value |
-| the entry stub | `entry-stub-v2 :60-107`, the call at `:106-107` | the stub, 224 B, `xor edi, edi` then `call` with `rel32 = entry-off - 158` (`:105-107`, the offset stated at `:45-46`); `entry-stub-len` `:138`; `assemble-elf` `:143-151` its one caller. After the call the stub moves `eax` to `edi` and calls `exit_group` (`:108-111`), so nothing it pushed is read again. The two arena-failure jumps, `eb 78` at stub offset 45 (`:77`) and `eb 44` at 97 (`:92`), cross the call to the failure tail at 167; read in this audit from `t7v`'s ELF at `e_entry` | constrains: `sub rsp, imm32` (7 B, `48 81 ec`) is the stub's first instruction, with `imm32 = frame(area(entry))`, present in every stub, so the stub is 231 B, `entry-stub-len` 231 and the call's next instruction at 165. At offset 0 every displacement inside the stub stays: placed before `xor edi, edi` (offset 151) it would put both failure jumps on `mov eax, 231` at the old 167, so an `mmap` failure would `exit_group` with `rdi` 0 and print nothing. No `add rsp` follows. `frame` rounds to 16, so `rsp` stays aligned at the call. No test reads the stub's length (`git grep` over `tools/test`), but every ELF's bytes move: Phase 58's N61 compares each corpus root's ELF `sha256` to `tools/test/samples/e39/corpus.tsv` (`prog/gate-effect-row.chiral:43-45`), and `tools/test/effect-row.sh --record` re-records it in the commit that moves it (`:23-25`) |
+| the entry stub | `entry-stub-v2 :60-107`, the call at `:106-107` | the stub, 224 B, `xor edi, edi` then `call` with `rel32 = entry-off - 158` (`:105-107`, the offset stated at `:45-46`); `entry-stub-len` `:138`; `assemble-elf` `:143-151` its one caller. After the call the stub moves `eax` to `edi` and calls `exit_group` (`:108-111`), so nothing it pushed is read again. The two arena-failure jumps, `eb 78` at stub offset 45 (`:77`) and `eb 44` at 97 (`:92`), cross the call to the failure tail at 167; read in this audit from `t7v`'s ELF at `e_entry` | constrains: `sub rsp, imm32` (7 B, `48 81 ec`) is the stub's first instruction, with `imm32 = frame(area(entry))`, present in every stub, so the stub is 231 B, `entry-stub-len` 231 and the call's next instruction at 165. At offset 0 every displacement inside the stub stays: placed before `xor edi, edi` (offset 151) it would put both failure jumps on `mov eax, 231` at the old 167, so an `mmap` failure would `exit_group` with `rdi` 0 and print nothing. No `add rsp` follows. `frame` rounds to 16, so `rsp` stays aligned at the call. No test reads the stub's length (`git grep` over `tools/test`), but every ELF's bytes move, and three gates pin an image. Phase 58's N61 compares each corpus root's ELF `sha256` to `tools/test/samples/e39/corpus.tsv` (`prog/gate-effect-row.chiral:43-45`), and `tools/test/effect-row.sh --record` re-records it in the commit that moves it (`:23-25`). Phase 61's `Q` pins the sha256 of `q_no_buffer`'s ELF under the promoted compiler (`prog/gate-region-buffer.chiral:309`, the want at `:331`, `E273`'s note at `:557-561`). Phase 25's R6 compares the fixture's ELF under the binary at `E185_BASE_REV` with the compiler under test byte for byte (`tools/test/apply-word.sh:147`, `:206-216`), its default naming the commit that holds the last promoted binary to move every image (`:40-46`, the seventh move's note at `:371-382`). The other 64-hex pins under `tools/test/` hash scripts, and `prog/` holds no other (`E265`'s SPEC §2, the every-image row) |
 | the entry's area at the stub | the stub reserves `frame(area(entry))` | `emit-elf-m` holds `entry` (`:377`) and `image` (`:379`), and `assemble-elf` takes offsets only | constrains: `emit-elf-m` computes `tail-areas image` once for the refusal and the entry, and `assemble-elf` takes the entry's area as one more `I64`. `emit-with` computes the same function again from the same list; both read one definition, so they agree by construction |
 | the counts | `need(f)` reads stack result words | `E263` exports `image-arities : (List TIFn) -> (Map Str I64)` from `lib/lowering/tal/ret-arity.chiral` and holds seven result registers (E263 SPEC `:120-131`, `:284-299`) | agrees. A name absent from the map counts `nres = 1` |
 | the walk's coverage | every tail pair in the image | `TCode` is `t-seq`, `ti-ret`, `ti-tcase` (`lib/lowering/tal/ir.chiral:44-50`), and `E263` adds `ti-retn`; `TInstr` holds no indirect call (`:20-37`) | agrees: the edge walk is exhaustive over `TCode` with no `_`, so the next code form is refused at that one site, and every call in the image is direct |
@@ -86,8 +94,9 @@ was run for them.
   `lib/lowering/mach/tail-area.chiral` that `emit-core.chiral` and `compile-emit.chiral`
   import; `lda`'s past-5 arm is the store, with no `Mach` field added; `cal` takes the zone
   words; the map is threaded through seven `emit-core` signatures and Phase 61's generator's
-  one `emit-fn` call; the stub is 231 B, its reservation first, with the call at 165 and
-  N61's record re-recorded; the refusal is an `elf-err` in `emit-elf-m` over
+  one `emit-fn` call; the stub is 231 B, its reservation first, with the call at 165,
+  N61's record re-recorded and Phase 61's `Q` re-pinned in the commit that moves the stub,
+  and Phase 25's base revision moved to that commit in the following one; the refusal is an `elf-err` in `emit-elf-m` over
   `x64-self-calls`; the fixpoint is one pass, sources in descending `need` order, each
   flooding the reverse tail edges and stopping at a function already assigned, which is
   exact (a function reached first from the largest source carries that source's `need`,
@@ -96,6 +105,13 @@ was run for them.
   already covered everything behind it) and visits each function and each edge once
   after the sort by `need`.
 - **Refusals:** none. The code admits Shape B.
+
+⚑ *2026-11-08: this SPEC named Phase 58's `corpus.tsv` as the one record the stub moves
+and planned no move for Phase 61's `Q` or Phase 25's base revision, so step 2 met both red
+with no step. `records/lenses/problems.md` PRB-178 measured the two pins by reading at
+`6a955832`; the stub row, step 2, step 3 and §4 now carry them on `E265`'s pattern
+(`docs/elements/specs/E265-transparent-one-field-type-single-SPEC.md` §2 every image,
+steps 1 and 2).*
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -147,7 +163,10 @@ was run for them.
 - **Target:** `lib/lowering/mach/emit-core.chiral`; `lib/lowering/mach/mach.chiral`;
   `lib/lowering/x64/mach.chiral`; `lib/lowering/listing/mach.chiral`;
   `lib/lowering/compile-emit.chiral`; `prog/e259-region-buffer.prog`;
-  `tools/test/samples/e39/corpus.tsv`.
+  `tools/test/samples/e39/corpus.tsv`; `prog/gate-region-buffer.chiral` (`Q`'s want).
+- **Before the edit:** Phase 25's R6 green at its default with the promoted binary, and
+  Phase 61's `Q` green, each read into the gate-check baseline, since this step moves both.
+  If the other image-moving element (`E265`) has landed, its pins are the ones read.
 - **Change:**
   - `emit-core.chiral`: import `lowering/mach/tail-area`; `tail-call-of` and its comment
     (`:423-446`) removed, the tail arm (`:453`) reading `tail-pair`, the comment restated
@@ -177,17 +196,29 @@ was run for them.
     `emit`, and the entry's area handed to `assemble-elf`.
   - `prog/e259-region-buffer.prog`: `e259-listing` (`:62`) passes `tail-areas` of its
     one function to `emit-fn`. A listing gains a `zone` line only at a call past six
-    arguments or into a positive area, and Phase 61 runs beside its baseline. Any other
+    arguments or into a positive area, and Phase 61 runs beside its baseline save `Q`,
+    re-pinned below. Any other
     caller of a re-signed `emit-core` function that `E263` adds, its generator included,
     is found by `git grep` and takes the same argument.
   - `corpus.tsv`: re-recorded by `tools/test/effect-row.sh --record` with the candidate
     as `CHIRALITY_COMPILE`, since every ELF's bytes move with the stub. Only the
     `elf-sha256` column may move; a moved blob hash or observation stops the run.
+  - `gate-region-buffer.chiral:331`: `Q`'s want set to the sha256 of `q_no_buffer`'s ELF
+    under the candidate, read off Phase 61 run with the candidate as `CHIRALITY_COMPILE`
+    (`tools/test/region-buffer.sh:33`), with a dated note appended at the file's end as
+    `E273`'s (`:557-561`): the ELF's size and both hash prefixes, the promoted binary's and
+    the candidate's.
+- **After the build, before promote:** with the candidate, the suite beside the baseline
+  with every subject's output unchanged, Phase 58 and Phase 61 green against the
+  re-recorded `corpus.tsv` and the re-pinned `Q`, and Phase 25 red at R6 alone, R1 to R5
+  ok, which step 3 closes. A Phase 25 row other than R6 red, or R6 green, stops the run:
+  the stub moves every image, so R6 green means the fixture's ELF came from a compiler without the stub.
 - **Size:** about 115 lines: `emit-core` 45, `mach.chiral` 4, x64 25, listing 4,
-  `compile-emit` 32, the prog 2, the comments with them, and the re-recorded corpus. M.
-  One commit: the store is sound only where the reservation was made (design §6), the
-  stub, `cal` and the store change the same emission, and N61's record moves with the
-  stub.
+  `compile-emit` 32, the prog 2, the comments with them, the re-recorded corpus, and `Q`
+  re-pinned with a six-line note. M. One commit: the store is sound only where the
+  reservation was made (design §6), the stub, `cal` and the store change the same
+  emission, and N61's record and `Q` are hashes of ELFs the stub moves. The base revision
+  names this commit, so it moves in step 3.
 - **Build:** the BUILD RULE in full ([[working-discipline]]). Emission changes, so the
   first agreement is `C2 == C3`, and `C1 != C2` on its own is a correct build.
 - **Measurement, before promote:** the self-compile's wall time, best of five with `C0`
@@ -214,8 +245,9 @@ was run for them.
 - **Target:** new `prog/e266-tail-stack.prog` (the subject generator), new
   `prog/gate-tail-stack.chiral` (the judge), new `tools/test/tail-stack.sh` (the front
   end), new `tools/test/samples/e266/t7v.prog` and `c7.prog`, one line of
-  `tools/test/run-tests.sh`, the ledger row (`docs/elements/ledger.md:519`), the roster row
-  in `docs/arcs/emitted-speed-arc.md`.
+  `tools/test/run-tests.sh`, `tools/test/apply-word.sh` (`E185_BASE_REV`'s default), the
+  ledger row (`docs/elements/ledger.md:519`), the roster row in
+  `docs/arcs/emitted-speed-arc.md`.
 - **Change:** §4's rows and mutants. The generator imports `lowering/compile-emit`,
   `lowering/listing/mach` and `lowering/mach/emit-core`, builds the G subjects as
   hand-written NFns or TIFns, emits each through `emit-elf-m` (the listing row through
@@ -231,9 +263,15 @@ was run for them.
   `ports/stdio` and reads lines on stdin, so its closure holds no module it judges
   (`records/author-calls.md:545-546`). `run_phase 66 "tail calls past the argument
   registers (E266)"   tail-stack.sh` after the last `run_phase` line, staged by itself, as
-  the working tree holds other edits to that file. Ledger and roster rows to `built`,
-  the phase named.
-- **Size:** generator about 170 lines, judge 150, front end 110, roots 20. M.
+  the working tree holds other edits to that file. `apply-word.sh`: `E185_BASE_REV`'s
+  default (`:147`) and the header naming it (`:40-46`) move to step 2's commit, the commit
+  holding the promoted binary, with a note appended below the last command as the seventh
+  move's (`:371-382`): R6 green up to this change (step 2, before the edit) and red only
+  for it (step 2, before promote), the fixture's sizes under both binaries; Phase 25 then
+  runs green. If `E265` landed after this element's step 2 and before this step, the order
+  above is broken and the run stops. Ledger and roster rows to `built`, the phase named.
+- **Size:** generator about 170 lines, judge 150, front end 110, roots 20, the
+  `apply-word.sh` pin and its note about 12. M.
 - **Build:** no compiler source changes. The step checks that none of its files is in
   `prog/compiler.prog`'s closure and leaves step 2's promoted binary in place.
 
@@ -302,10 +340,13 @@ was run for them.
   - Each red set is predicted in the judge and compared, as Phase 61's are.
 - **Beside the phase:** every other phase green beside the saved baseline, the suite's
   subjects' outputs unchanged, Phase 58's N61 green against the `corpus.tsv` step 2
-  re-recorded, its `elf-sha256` column the only one moved.
+  re-recorded, its `elf-sha256` column the only one moved, Phase 61 green against the `Q`
+  step 2 re-pinned, and Phase 25 red at R6 alone after step 2 and green against the base
+  revision step 3 moved.
 - **Done when:** Phase 66 is green with MD, MS, MA, MC, MZ, ME and MH each reading its
   predicted red set, steps 1 and 2's measurements are in `records/emitted-speed-arc.md`,
-  and the promoted binary came out of a build that reached `C2 == C3`.
+  Phase 25's R6 red set (R6 alone) is in step 3's note, and the promoted binary came out
+  of a build that reached `C2 == C3`.
 
 ## 5. Residue and links
 
