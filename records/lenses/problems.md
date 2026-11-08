@@ -1995,7 +1995,7 @@
 - measured: **2026-11-07**, read at `HEAD` `48001166`: `lib/memory/buf.chiral:7` reads `(Bbuf s n)   n byte slots of I64, masked to the slot`, and `bbuf-put` at `:60` takes an unrefined `I64`. CWE-197, `records/findings.md` FD-159 §5. `Hbuf`'s 16-bit slots are masked the same way (`:6`).
 - evidence: `lib/memory/buf.chiral:6-7`, `:51`, `:60`; FD-159
 - checked:  2026-11-07
-- owner:    `memory-discipline/M4` (`E84`), the sized byte builder ruled at `records/author-calls.md:751`, whose position sweep takes the class (`docs/banks/attack-position.md` Shard 1); `Hbuf` with it
+- owner:    `memory-discipline/M4` (`E84`) for bytes, its SPEC narrowing `bbuf-put` and the `bbuf-new`/`bbuf-grow` fills; `memory-discipline/M14` for `Hbuf`'s 16-bit writes and fills, which `E84` leaves masked
 - from:     none
 
 ### PRB-143 the totality gate answers "proven" when no `(total)` profile is present, without classifying anything
@@ -2287,4 +2287,17 @@
 - evidence: the two definitions
 - checked:  2026-11-07
 - owner:    `binary-split/B1`, where the readers live once
+- from:     none
+
+### PRB-165 `recv-all` copies its whole buffer on every 4 KiB chunk, so its 64 MiB `MAX-BODY` refusal can never fire
+
+- state:    OPEN
+- author:   unreviewed
+- level:    element
+- about:    `recv-all`, `lib/protocol/http.chiral:400-410`
+- claim:    A declared ceiling refuses before the arena runs out.
+- measured: **2026-11-08**, read by `E84`'s SPEC audit: each chunk is concatenated onto the whole buffer, so the arena is exhausted at about 24 MB received and the program ends outright; a server sending more never gets "response too large".
+- evidence: `docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md` §6, row S5
+- checked:  2026-11-08
+- owner:    `memory-discipline/M4` (`E84`), step 4, whose row S5 passes from that step on
 - from:     none

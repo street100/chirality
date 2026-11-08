@@ -3,7 +3,7 @@ element: E84
 slug: sized-byte-builder-formerly-alloc
 title: **Sized byte builder (formerly alloc-dps)**
 design: arcs/parts/memory-discipline-M4.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -67,24 +67,24 @@ this file's scaffold and moved the roster cell `memory-discipline/M4`
 |---|---|---|---|
 | the seal arm, `lib/lowering/upper/seal-erase.chiral:36-44` (`sle-here`, `sle-var`), `:45-77` (`sle-sub`), `:97-103` (`sle-arm4`) | a fourth arm binding `m` and `b` by `let` (design §10.3, §11.5 R2) | `seal-bld` takes `n`, `e` and the block, the three arguments `sle-arm4` already matches at `f2` (`:113`). Its block has three binders, `s`, `m`, `b`, so in its body index 0 is `b`, 1 is `m`, 2 is `s`. `sle-var` hard-codes two binders and substitutes closed terms (`:38-44`); every walker passes `d` alone (`:50-77`). The arm must evaluate the caller's `n` once, so `n` is bound first and `no-room` reads that binder | constrains: `sle-sub` and its five walkers take a binder count `k` (2 for `seal` and the `E259` arms, 3 for `seal-bld`), and `sle-var` dispatches on it: at `k = 3`, `d` becomes `t-var d` (the cell's `let`), `d + 1` becomes `t-var (d + 1)` (the length's `let`), `d + 2` the closed `Unit` type, and every index above moves down by one. The arm's term is in §3 step 3 |
 | the lowering of the three operations, `lib/lowering/upper/lower.chiral:232-267` (`mk-slot-get`, `mk-slot-put`, `mk-calls`), `:332-339` (`emit-call`) | `bld-put` lowers to `i-bput` by name in `mk-slot-put`; `bld-cut` is `bbuf-used`'s store; `bld-done` lowers to its argument | a `w` seat is a run-time operand and a `0` seat is erased (`nb-bbuf-new` takes `n` and the fill, `lib/lowering/tal/bytes.chiral:925-926`), so `bld-put`'s sources are `(c b v)`, not `mk-slot-put`'s `(p i v)`, and `bld-cut`'s are `(c b)`. `bld-put` answers the handle, where every slot store answers `Unit` through `mk-unit-after` (`:230-231`). `emit-call` always answers the fresh `d` it hands `mk-calls` (`:337`, `:339`). `Instr` has no move (`lib/lowering/tal/ssa.chiral:27-37`) | constrains: `emit-call` routes the three names before `mk-calls`. `bld-put` emits `(i-bput b c v)` and answers `b`'s own register, typed `Bld`, so a put is one store and nothing else. `bld-cut` emits `bbuf-used`'s store with `c` as the value, then `(i-prim d "bld retype" (b) ret)`; `bld-done` emits that retype alone. `"bld retype"` erases to `nb-id`, one call per fill and never per byte |
-| the failed allocation, `lib/lowering/tal/sys.chiral:133-163` (`nb-arena-commit`), `:176-206` (`nb-arena-grow`); the stub, `lib/lowering/x64/mach.chiral:543-560`; `x-gbnw`, `:691-705`; E204, `lib/lowering/compile-emit.chiral:290-342`; the link, `:369-380`; `link-lib`, `lib/lowering/tal/sys-linkage.chiral:98` | *"the fallible byte-cell allocation and a commit returning its code in `lib/lowering/tal/bytes.chiral` and `sys.chiral`, about 60"* (design §10.7) | the reserve, the committed end and the bump pointer are labels in `x-fin` that only Mach code reads (`mach.chiral:545-560`, `:597`); no TAL instruction names them, and `nb-arena-grow` gets them from the machine stub as arguments (`sys.chiral:166-175`). E204 refuses a `buf-lib` routine that calls outside `native-lib`, and a prim routed outside it (`compile-emit.chiral:310-312`, `:331-336`); the commit's `mprotect` is `nb-sys-mprotect`, in `link-lib`. `native-lib` and `link-lib` are linked whole into every image (`:379`), so a routine added to either, or a change to `nb-arena-commit`, moves every program's bytes. `ti-bnew` reaches the arena as substrate, which E204 does not walk (`:296-297`) | constrains: the room check is a TAL instruction, `ti-broom (dst) (len)`, selected through the `Alloc` seam as `ti-bnew` is (`lib/memory/alloc.chiral`, `alloc-growing.chiral`, `alloc-fixed.chiral`), lowered by two new `Mach` fields (`emit-core.chiral:167`'s form). The growing form calls `nb-arena-try`, a new routine in `sys.chiral` linked only into an image whose code holds a `ti-broom` (the `with-buf-lib` walk's form, `:344-372`). `nb-arena-commit` and `nb-arena-grow` are not touched, so no image that never calls `seal-bld` moves. Size about 190 lines over 13 files, against the design's 60 (§3 step 2) |
-| the pinned names, `lib/module/loader.chiral:509-631` | `Bld` and `Bdone` join `load-extern-buf`'s pinned names with the constructor check, about 15 lines (design §10.7) | `buf-carriers-empty?` (`:606-609`) needs all five `E259` carriers in the `Sig`, and `lxb-empty?` answers `false` for an absent data (`:603-605`), so a module declaring a pinned name without importing `memory/buf` is refused `jg-buf-ctor`. Each pinned type is a hand-built `Term` literal (`:523-602`). `Bld` is a porttype, which the `Sig` holds as a linear atom (`lib/typing/kernel.chiral:233-242`, `latoms`). The arm builds `built` and `no-room` by name, so a `BuildR` declared with other fields would type the arm's result as something it is not, as a lying `Unit` would (`seal-unit-ok?`, `:506-507`). `lxb-nb-put` serves `hbuf-put` and `bbuf-put` alike (`:557-558`, `:578`, `:589`) | constrains: `build.chiral` imports `memory/buf`. A second group, `bld-fixed-ty`, holds the four literals; it requires `Bld` among `sig-latoms` with no data of that name holding a constructor, `Bdone` constructorless, and `BuildR` exactly `built (b Bytes)` then `no-room (n I64)`; any miss refuses as `jg-buf-type` on the name being loaded, so `Judg` gains no arm and Phase 24's counts do not move. `bbuf-put` gets its own literal, its value at the byte range, and `hbuf-put` keeps `lxb-nb-put`. About 75 lines |
+| the failed allocation, `lib/lowering/tal/sys.chiral:133-163` (`nb-arena-commit`), `:176-202` (`nb-arena-grow`); the stub, `lib/lowering/x64/mach.chiral:543-560`; `x-gbnw`, `:691-705`; E204, `lib/lowering/compile-emit.chiral:290-342`; the link, `:369-380`; `link-lib`, `lib/lowering/tal/sys-linkage.chiral:98` | *"the fallible byte-cell allocation and a commit returning its code in `lib/lowering/tal/bytes.chiral` and `sys.chiral`, about 60"* (design §10.7) | the reserve, the committed end and the bump pointer are labels in `x-fin` that only Mach code reads (`mach.chiral:545-560`, `:597`); no TAL instruction names them, and `nb-arena-grow` gets them from the machine stub as arguments (`sys.chiral:166-175`). E204 refuses a `buf-lib` routine that calls outside `native-lib`, and a prim routed outside it (`compile-emit.chiral:310-312`, `:331-336`); the commit's `mprotect` is `nb-sys-mprotect`, in `link-lib`. `native-lib` and `link-lib` are linked whole into every image (`:379`), so a routine added to either, or a change to `nb-arena-commit`, moves every program's bytes. `ti-bnew` reaches the arena as substrate, which E204 does not walk (`:296-297`) | constrains: the room check is a TAL instruction, `ti-broom (dst) (len)`, selected through the `Alloc` seam as `ti-bnew` is (`lib/memory/alloc.chiral`, `alloc-growing.chiral`, `alloc-fixed.chiral`), lowered by two new `Mach` fields (`emit-core.chiral:167`'s form). The growing form calls `nb-arena-try`, a new routine in `sys.chiral`, kept out of `sys-lib` (`sys.chiral:2182-2184`) and so out of `link-lib`, linked only into an image whose code holds a `ti-broom` (the `with-buf-lib` walk's form, `:344-372`). `nb-arena-commit` and `nb-arena-grow` are not touched, so no image that never calls `seal-bld` moves. Size about 190 lines over 13 files, against the design's 60 (§3 step 2) |
+| the pinned names, `lib/module/loader.chiral:509-631` | `Bld` and `Bdone` join `load-extern-buf`'s pinned names with the constructor check, about 15 lines (design §10.7) | `buf-carriers-empty?` (`:611-613`) needs all five `E259` carriers in the `Sig`, and `lxb-empty?` answers `false` for an absent data (`:607-610`), so a module declaring a pinned name without importing `memory/buf` is refused `jg-buf-ctor`. Each pinned type is a hand-built `Term` literal (`:523-602`). `Bld` is a porttype, which the `Sig` holds as a linear atom (`lib/typing/kernel.chiral:233-242`, `latoms`). The arm builds `built` and `no-room` by name, so a `BuildR` declared with other fields would type the arm's result as something it is not, as a lying `Unit` would (`seal-unit-ok?`, `:506-507`). `lxb-nb-put` serves `hbuf-put` and `bbuf-put` alike (`:555-556`, `:579`, `:589`), and `lxb-nb-new` and `lxb-nb-grow` take their fill at `lxb-i64` for `bbuf-new` and `bbuf-grow` (`:553-554`, `:559-560`, `:588`, `:591`) | constrains: `build.chiral` imports `memory/buf`. A second group, `bld-fixed-ty`, holds the four literals; it requires `Bld` among `sig-latoms` with no data of that name holding a constructor, `Bdone` constructorless, and `BuildR` exactly `built (b Bytes)` then `no-room (n I64)`; any miss refuses as `jg-buf-type` on the name being loaded, so `Judg` gains no arm and Phase 24's counts do not move. `bbuf-put` gets its own literal, its value at the byte range, and `hbuf-put` keeps `lxb-nb-put`; `bbuf-new` and `bbuf-grow` get their own literals, the fill at the byte range, and `hbuf-new` and `hbuf-grow` keep theirs (audit, class 5). About 80 lines |
 | `bget`, `lib/prelude/prelude.chiral:97` | narrowed in two lines, after a count of what the narrowing refuses (design §10.3, §11.4 item 4) | `bget` lowers to a zero-extending load (`x-movzx-byte`, `mach.chiral:631`; `n-bget` in `erase.chiral:176-179`). 207 lines in 38 files under `lib/` and `prog/` apply it at `HEAD`. The prelude is source inside every blob, so a scratch `lib/` with only `:97` narrowed is checked by the base binary with no compiler build | constrains: the census runs at step 0 on the base binary over every root, and step 1 rewrites each refused root before the narrowing commits |
-| `bbuf-put`, `lib/memory/buf.chiral:60` | narrowed with its pinned type | `tools/test/samples/e259/w3_bbuf_rmw.prog:16-18` writes `(step (bbuf-get …))`, an unrefined `I64` that is at most 247 by arithmetic, so it is refused once `bbuf-put` narrows. `r_bytes.prog:12-13` writes literals and loads; `bbuf-fill-from` (`buf.chiral:87`) writes `(bget b i)` and loads once `bget` narrows; `l16_bbuf_put.prog` stays refused | constrains: W3 writes `(band x 255)` under `E275`, the same value, in step 1 |
+| `bbuf-put`, `lib/memory/buf.chiral:60` | narrowed with its pinned type | `tools/test/samples/e259/w3_bbuf_rmw.prog:16-18` writes `(step (bbuf-get …))`, an unrefined `I64` that is at most 247 by arithmetic, so it is refused once `bbuf-put` narrows. `r_bytes.prog:12-13` writes literals and loads; `bbuf-fill-from` (`buf.chiral:87`) writes `(bget b i)` and loads once `bget` narrows; `l16_bbuf_put.prog` stays refused. `bbuf-new` and `bbuf-grow` (`buf.chiral:59`, `:62`) take a fill `I64` written into every fresh slot and masked by the same `dl` store; every caller under `lib/`, `prog/` and `tools/test/samples/` passes the literal 0 (audit census: 13 calls in 12 files; each `l1x` loader row declares its subject before its inline `bbuf-new`, so the loader refuses the subject first and no Phase 61 verdict moves) | constrains: W3 writes `(band x 255)` under `E275`, the same value, in step 1; the two fills narrow with `bbuf-put`, so class 5 has no masked route left on `Bbuf` |
 | a long walk, design §10.3 *"a long walk meets `(<i c n)` false with plan left, and that arm answers the same error"* | the arm answers emit's error | inside the block the only ways out are `bld-done` and `bld-cut`, both a `Bdone`. At `c = n` with plan left, `bld-cut` seals `n` bytes, which no `blen` comparison tells from an exact fill. The block's row `{st s, e}` admits `halt` where `e` does, which is a process exit and not a value | constrains: **the guard byte.** A fill checked against a second walk (emit's image, a JSON string, a source literal, `bytes-concat`) allocates its bound plus one and always ends in `bld-cut`; a long walk writes the guard byte and seals `bound + 1`. After the seal emit and `bytes-concat` refuse `blen ≠ bound`, the decoders `blen > bound`. One byte per fill. `chacha-xor`'s cursor is its message index, one walk, so it fills exactly and ends in `bld-done` |
 | one byte per step, design §10.3 and §11.5 R1 | a multi-byte unit carried in loop state, or a continuation weighed against the `n + 8` allocation | a continuation is a closure cell per unit; loop state is two words in registers. `E275` reads a variable through its binder as narrowing left it and loses a `let`-bound intermediate's range (`E275` SPEC §1, non-goals), and `shr` takes a literal count alone | constrains: loop state, no continuation. Each continuation byte is its own `bld-put` with a literal shift, selected by a `case` on the pending count; each lead byte is written inline under the guards that bound its operand |
 | `utf8`, `lib/protocol/json.chiral:161-173`; `hex4`, `:178-182`; `combine-surr`, `:185-186` | written with `bor`, `shr` and `band` under `CK36`, no outer mask (design §10.3) | `(bor 192 (shr cp 6))` is a byte only when `cp` has a floor and a ceiling where it is written, and `E275`'s rules need a non-negative operand with a ceiling (`E275` SPEC §1). `hex4` answers an untyped sum and `combine-surr` a value whose ceiling no type carries, so the 4-byte lead `(bor 240 (shr cp 18))` has no ceiling. After PRB-145's per-digit refusal no negative code point reaches `utf8`, but no type says so | constrains: the decode loop guards `(<i cp 0)` and `(<i cp 1114112)` before a lead byte, each failing arm answering `"bad unicode escape"`, unreachable once the four digits are hex. A continuation byte, `(bor 128 (band (shr cp k) 63))`, needs no guard |
 | `esc-char`, `json.chiral:140-147` and `lib/surface/sexp.chiral:180-186`; `CH-NL`, `CH-TAB`, `sexp.chiral:61-62`; `cc-at`, `lib/crypto/chacha.chiral:35-39` | declared to return a byte under `checker-core/CK39` | each returns its parameter on its last arm (`(else c)`, `(false c)`), so the parameter must be a byte too; `cc-at`'s middle arm is `(bget bs i)`, a byte once `bget` narrows. `CH-NL` and `CH-TAB` are `I64` globals. Probe PA: `(def CH-NL (refine I64 (>= 0) (< 256)) 10)` and its use load; PA2: the same at 300, `load: cannot prove refinement` | constrains: `esc-char` at `(-> Byte Byte)` with `Byte` written out as `(refine I64 (>= 0) (< 256))`; `CH-NL` and `CH-TAB` declared at the byte range in step 6 |
-| `chacha-xor`, `chacha.chiral:157-197`; the module, `:19` | fill at `(blen msg)`, a refusal decided before the fill by `cc-args-ok` on the last block's counter (design §9.2) | the module is `(cat A)`. Probe PA3: a `(cat A)` module importing `memory/buf` and calling `seal-bytes` inside a `->` def loads. Probe PB: a `(cat A)` module over §10.3's declarations on a stand-in porttype loads to lowering (`extern does not lower`); its controls, `(band (bget src c) 255)` and a bare `(bget src c)` at the put, are `cannot prove refinement`, K-a and P5a again. For `n = 0` today's walk answers empty whatever the key (`:184`, `:190`); for `n > 0` a block refuses exactly when `cc-args-ok` fails on its counter, and `cc-args-ok` is monotone in the counter (`:56-59`), so checking the first and the last counter decides the stream. With `ctr <= M32` checked first and `n < 2^59`, `ctr + (n + 63) / 64 - 1` cannot wrap | agrees. `chacha-xor` stays `->` and `(cat A)` |
-| the stream readers: `read-fd-go`, `lib/lowering/compile-all.chiral:72-79`; `read-all`, `prog/scriba/file-io.chiral:42-47`; `fs-read-all`, `prog/shilpa/tools-fs.chiral:37-42`; `oc-read-go`, `prog/optimizer-census.prog:58-63`; `slurp-fd`, `lib/module/resolve.chiral:69-74`; `recv-all`, `lib/protocol/http.chiral:400-410` | each routed to `bytes-concat` (design §10.3) | `slurp-fd` is a right fold, `(bcat chunk (slurp-fd fd))`, not a tail call, so its rewrite also takes its stack depth to constant. Its comment forbids the name `read-fd-all` (`resolve.chiral:63-68`), since two definitions of one name in one blob are `duplicate label`; each copy keeps its own name. `recv-all` refuses when the running total reaches `MAX-BODY` (`:406`) and closes the socket (`:408`). A reader conses each chunk, so its list is reversed, and `reverse` is `lib/prelude/list.chiral:33` | constrains: each reader keeps `(List Bytes)` reversed and a running sum, reverses once at end of stream, and calls `bytes-concat`. `recv-all` keeps its predicate on the running sum per chunk; the file readers pass the seal's floor, 2^59 - 1, as their ceiling |
-| emit's image: `place`, `lib/lowering/mach/asm-reloc.chiral:50-61`; `apply-enc`, `:98-114`; `mat-chunks`, `:119-132`; `assemble`, `:161-166`; `emit-with-peep`, `lib/lowering/mach/emit-core.chiral:569-574`; `emit`, `lib/lowering/x64/emit.chiral:11-12`; `assemble-elf`, `compile-emit.chiral:143-151`; `emit-elf-m`, `:377-410`; `elf-file`, `lib/lowering/x64/elf.chiral:79-82`; `zs-elf`, `prog/zero-subject.chiral:97-102` | the faces hand an unfilled plan, `offs` and the length to `emit-elf-m`; `assemble` keeps its face (design §9.6) | `place` answers `offs` alone (`:53`), so the length needs its final offset returned or a second walk. `mat-chunks`, `resolve-label` and `check-len` halt on an unknown label or a wrong encoder size (`:77-89`). `emit` is called from `emit-elf-m` (`:394`) and `zs-elf` (`:99`) only. The header reads only the code length (`elf.chiral:67-82`), the stub only `offs` (`compile-emit.chiral:143-151`), and `entry-stub-len` is 224 (`:138`). A displacement's byte is `(band (shr d k) 255)`, a byte by `E275` whatever `d`'s sign | constrains: `place-len` answers `(Pair offs len)`; `plan-with-peep` and `emit-plan` hand the peeped chunk list; `emit-elf-m` builds the header and stub as today's pure `Bytes`, allocates their lengths and `len` plus the guard byte, and fills header, stub and plan one byte per step. An unknown label or a wrong encoder size cuts short, and the image is refused as a value, `elf-err`, where today it halts. `emit` and `assemble` stay for `zs-elf` |
+| `chacha-xor`, `chacha.chiral:157-197`; the module, `:19` | fill at `(blen msg)`, a refusal decided before the fill by `cc-args-ok` on the last block's counter (design §9.2) | the module is `(cat A)`. Probe PA3: a `(cat A)` module importing `memory/buf` and calling `seal-bytes` inside a `->` def loads. Probe PB: a `(cat A)` module over §10.3's declarations on a stand-in porttype loads to lowering (`extern does not lower`); its controls, `(band (bget src c) 255)` and a bare `(bget src c)` at the put, are `cannot prove refinement`, K-a and P5a again. For `n = 0` today's walk answers empty whatever the key (`:184`, `:190`); for `n > 0` a block refuses exactly when `cc-args-ok` fails on its counter, and `cc-args-ok` is monotone in the counter (`:56-59`), so checking the first and the last counter decides the stream. With `n` guarded below 2^59 and `ctr <= M32` checked before the last counter is formed, `ctr + (n + 63) / 64 - 1` is below 2^58 and cannot wrap (step 7 orders the guards so) | agrees. `chacha-xor` stays `->` and `(cat A)` |
+| the stream readers: `read-fd-go`, `lib/lowering/compile-all.chiral:72-79`; `read-all`, `prog/scriba/file-io.chiral:42-47`; `fs-read-all`, `prog/shilpa/tools-fs.chiral:37-42`; `oc-read-go`, `prog/optimizer-census.prog:58-63`; `slurp-fd`, `lib/module/resolve.chiral:69-74`; `recv-all`, `lib/protocol/http.chiral:400-410` | each routed to `bytes-concat` (design §10.3) | `slurp-fd` is a right fold, `(bcat chunk (slurp-fd fd))`, not a tail call, so its rewrite also takes its stack depth to constant. Its comment forbids the name `read-fd-all` (`resolve.chiral:63-68`), since two definitions of one name in one blob are `duplicate label`; each copy keeps its own name. `recv-all` refuses when the running total reaches `MAX-BODY` (`:406`) and closes the socket (`:408`). A reader conses each chunk, so its list is reversed, and `reverse` is `lib/prelude/list.chiral:33` | constrains: each reader keeps `(List Bytes)` reversed and a running sum, reverses once at end of stream, and calls `bytes-concat`. `recv-all` keeps its predicate on the running sum per chunk and passes `MAX-BODY` as its ceiling; the file readers pass the seal's floor, 2^59 - 1, as their ceiling |
+| emit's image: `place`, `lib/lowering/mach/asm-reloc.chiral:50-61`; `apply-enc`, `:98-114`; `mat-chunks`, `:119-132`; `assemble`, `:161-166`; `emit-with-peep`, `lib/lowering/mach/emit-core.chiral:569-574`; `emit`, `lib/lowering/x64/emit.chiral:11-12`; `assemble-elf`, `compile-emit.chiral:143-151`; `emit-elf-m`, `:377-410`; `elf-file`, `lib/lowering/x64/elf.chiral:79-82`; `zs-elf`, `prog/zero-subject.chiral:97-102` | the faces hand an unfilled plan, `offs` and the length to `emit-elf-m`; `assemble` keeps its face (design §9.6) | `place` answers `offs` alone (`:53`), so the length needs its final offset returned or a second walk. `mat-chunks`, `resolve-label` and `check-len` halt on an unknown label or a wrong encoder size (`:77-89`). `emit` is called from `emit-elf-m` (`:394`) and `zs-elf` (`:99`) only. The header reads only the code length (`elf.chiral:67-82`), and the code `elf-file` measures is the stub and the plan together, `(bcat (entry-stub-v2 …) code)` (`compile-emit.chiral:145-151`), so the header's length is `(blen stub)` plus `len`; the stub reads only `offs` (`compile-emit.chiral:143-151`), and `entry-stub-len` is 224 (`:138`). A displacement's byte is `(band (shr d k) 255)`, a byte by `E275` whatever `d`'s sign | constrains: `place-len` answers `(Pair offs len)`; `plan-with-peep` and `emit-plan` hand the peeped chunk list; `emit-elf-m` builds the stub, then the header at `(+ (blen stub) len)`, as today's pure `Bytes`, allocates their lengths and `len` plus the guard byte, and fills header, stub and plan one byte per step. An unknown label or a wrong encoder size cuts short, and the image is refused as a value, `elf-err`, where today it halts. `emit` and `assemble` stay for `zs-elf` |
 | the tables the gates patch: `prim2lib-table`'s closing line, `erase.chiral:156`; E204's needle, `compile-emit.chiral:380` | nothing said | Phase 33's M3 rewrites the line `    nil` followed by 39 parentheses by its exact count (`tools/test/span-over.sh:587-589`); Phase 37's M2 patches `(pure-lib-offender (app-tfn native-lib buf-lib) prim2lib-table)` (`tools/test/extern-honesty.sh:224-226`) | constrains: step 3 adds three `prim2lib-table` rows and edits `span-over.sh:589`'s two counts by three in the same commit; `buf-lib` keeps its name and E204's needle its text |
 | the internal prims, `lib/lowering/compile-back.chiral:62-71`, `erase.chiral:149-156`, `lib/lowering/tal/eval.chiral:91-96` | nothing said | each exit is a typed `prim-table` row, a `prim2lib-table` route to `nb-id`, and an `eval-exit?` name, and a space keeps each out of the surface's reach (`erase.chiral:147`) | constrains: `"seal-bld room"`, `"seal-bld new"`, `"seal-bld exit"` and `"bld retype"`, each with a space |
 | names | nothing said | `git grep` finds no definition of `Bld`, `Bdone`, `BuildR`, `CatR`, `bld-put`, `bld-done`, `bld-cut`, `seal-bld`, `bytes-concat`, `no-room`, `cat-ok`, `cat-over`, `cat-no-room`, `ti-broom`, `nb-arena-try`, `nb-bld-new` under `lib/`, `prog/` or `tools/test/samples/` at `HEAD`. `built` occurs once, as a `let` binder in `prog/gate-test-floor.chiral:271`, which imports nothing of this element | agrees |
 | `buf-lib`'s absence from the compiler, `docs/elements/specs/E259-region-indexed-buffer-SPEC.md:108-109` | the compiler gains `buf-lib` the day emit writes a `Bbuf` (design §9.6) | `with-buf-lib` appends on use (`compile-emit.chiral:369-372`) | agrees: from step 4 the compiler's image carries `buf-lib` and `nb-arena-try`; `E259`'s expectation lapses and §5 names the write |
-| the gate's home and number | a native judge and a shell front end (`records/author-calls.md:545`, `:546`) | `run_phase 61` is the highest registered at `HEAD` (`tools/test/run-tests.sh:415`); the working file adds `run_phase 46`, uncommitted. `docs/elements/specs/` claims 62 to 79: 77 by `E279` (`E279-refined-seats-fact-never-dropped-SPEC.md:73`), 78 by `E283` (`E283-closed-frame-SPEC.md:26`, moved there at `be5b7235`), 79 by `E284` (`66dfeab1`). A grep for `Phase 80`, `phase 80` and `run_phase 80` over `docs`, `records`, `tools`, `prog` and `.planning` finds nothing. Two lanes took a number while this ran | constrains: Phase 80, `tools/test/byte-builder.sh` and `prog/gate-byte-builder.chiral`, samples under `tools/test/samples/e84/`; step 0 re-reads the claims |
+| the gate's home and number | a native judge and a shell front end (`records/author-calls.md:545`, `:546`) | `run_phase 61` is the highest registered at `HEAD` (`tools/test/run-tests.sh:415`); the working file adds `run_phase 46`, uncommitted. `docs/elements/specs/` claims 62 to 79: 77 by `E279` (`E279-refined-seats-fact-never-dropped-SPEC.md:75`), 78 by `E283` (`E283-closed-frame-SPEC.md:26`, moved there at `be5b7235`), 79 by `E284` (`66dfeab1`); since then 81 by `E07`, 82 by `E285` and 83 by `E286`, none 80 (audit). A grep for `Phase 80`, `phase 80` and `run_phase 80` over `docs`, `records`, `tools`, `prog` and `.planning` finds nothing. Two lanes took a number while this ran | constrains: Phase 80, `tools/test/byte-builder.sh` and `prog/gate-byte-builder.chiral`, samples under `tools/test/samples/e84/`; step 0 re-reads the claims |
 | the build's sources | nothing said | as `E275` §2 and `E276` §2 measured: the judge imports `runtime/proc` and `evidence/gate-judge`, which carry foreign uncommitted edits, and several suite scripts read `git show "$BASE_REV:…"` | constrains: every build and suite run in a detached worktree (§3) |
-| `E275`, `E276`, `E277`, `checker-core/CK39`, on `lib/typing/kernel.chiral` | taken at step 0 (design §10.8) | `E275`, `E276` and `E277` read `design` at `docs/elements/ledger.md:528-530`, their SPECs `audited`; `CK39` reads `designed`, `unminted`, at `docs/arcs/checker-core-arc.md:657`. None touches a file this element edits except through the kernel's verdicts | constrains: step 0 stops until all four read built |
+| `E275`, `E276`, `E277`, `E286` (`checker-core/CK39`), on `lib/typing/kernel.chiral` | taken at step 0 (design §10.8) | `E275`, `E276` and `E277` read `design` at `docs/elements/ledger.md:528-530`, their SPECs `audited`. `CK39` is minted as `E286` (`ledger.md:539`, roster `docs/arcs/checker-core-arc.md:657` at `specced`, `5e2c7d35`), its SPEC `docs/elements/specs/E286-refined-want-pushed-through-case-SPEC.md` at Phase 83, whose step 0 stops unless `E276` and `E278` are built (`:154`), so `E278` precedes this element through it. None touches a file this element edits except through the kernel's verdicts | constrains: step 0 stops until `E275`, `E276`, `E277` and `E286` read built |
 
 **Probes, this run.** Each one `bin/chirality check` on the binary above.
 
@@ -146,8 +146,10 @@ git -C /workspace/chirality worktree add --detach "$W" HEAD
 
 Every edit, generation, gate run and suite run of steps 1 to 8 happens under `W`, each step
 on the commit the previous step landed (step 1 on `$BASE`). After each land `W` is moved to
-the new master with `git -C "$W" checkout --detach <commit>`, its tree then equal to the
-commit. `git worktree remove "$W"` follows step 9.
+the new master with `git -C "$W" checkout --detach --force <commit>`, its tree then equal to the
+commit. The force is owed: `W` holds the step's edits uncommitted and its new paths untracked, and
+a plain checkout refuses both even when they equal the commit's (audit, measured on a scratch
+repository); every path the force overwrites is in `L` and already equals the commit. `git worktree remove "$W"` follows step 9.
 
 **The byte census**, used at every build step. Every root holding `^(def compile-main` under
 `W`'s `lib/`, `prog/` and `tools/test/samples/`, less symlinks, compiled by the base binary at
@@ -172,7 +174,8 @@ the commit the step built on (`$BASE` for step 1).
 1. `H=$($G rev-parse HEAD)`. `$G symbolic-ref -q HEAD` prints `refs/heads/master`, and
    `$G merge-base --is-ancestor "$P" "$H"` holds; otherwise report both shas, keep `W`, commit
    nothing.
-2. `$G diff --quiet "$P" "$H" -- lib prog bin tools/test` holds, else the build is stale:
+2. `$G diff --quiet "$P" "$H" -- lib prog bin tools/test` and every other path in `L` (`records/census-readings.md`
+   at step 1) holds, else the build is stale:
    rebase `W` onto `$H` by redoing the step from its edits and rebuilding. Holding, `W`'s copy
    of every path in `L` is `$H`'s plus this step's change.
 3. For each `F` in `L`: `$G diff --cached --quiet "$H" -- F` holds, and the shared tree's copy
@@ -196,7 +199,7 @@ the commit the step built on (`$BASE` for step 1).
    move if master is no longer `$H`; report both shas and write nothing else.
 6. For each `F` in `L`, the shared index takes `--cacheinfo "<mode>,<b>,<F>"`; a clean or
    absent path takes `W`'s copy; a path with a foreign edit takes `$G apply "$T/F.patch"`.
-7. `$G rev-parse HEAD^` is `$H`; `$G diff --quiet HEAD --` over the clean and absent paths
+7. `$G rev-parse HEAD^` is `$H`, `$G rev-parse refs/heads/master` is `$G rev-parse HEAD`; `$G diff --quiet HEAD --` over the clean and absent paths
    holds; each foreign-edited path's `$G diff HEAD -- F` shows only that lane's hunks. A
    failure is reported with the commit's sha and master's; keep `W`, write nothing more.
 
@@ -204,17 +207,15 @@ At `4389277a` the foreign edits in files some step's `L` names are `tools/test/r
 (step 1; a `run_phase 46` line for the untracked `peel-index.sh`), `lib/lowering/tal/sys.chiral`
 (step 2), `prog/scriba/file-io.chiral` (step 4) and `records/lenses/problems.md` (step 9);
 step 0 re-reads them. The roster cell this SPEC's scaffold moved,
-`docs/arcs/memory-discipline-arc.md:103`, is uncommitted in the shared tree until the session
-commits this SPEC; step 9 edits the cell after that commit.
+`docs/arcs/memory-discipline-arc.md:103`, reads `specced` at `HEAD` (`e617587e`); step 9 edits it.
 
 ### Step 0: the preconditions, the worktree, the census, the baseline
 - **Target:** none in the tree.
 - **Stop with nothing written on any miss:**
-  - `docs/elements/ledger.md` reads `built` for `E259`, `E275`, `E276` and `E277`, and the
-    roster row `checker-core/CK39` (`docs/arcs/checker-core-arc.md`) reads `built` with its
-    element recorded. On the promoted binary: `(band (bget b i) 255)` checks against
+  - `docs/elements/ledger.md` reads `built` for `E259`, `E275`, `E276`, `E277` and `E286`
+    (`checker-core/CK39`, `docs/arcs/checker-core-arc.md:657`; `E286` itself waits on `E278`). On the promoted binary: `(band (bget b i) 255)` checks against
     `(refine I64 (>= 0) (< 256))` (`E275`); `esc-char` and `cc-at` declared to return that
-    range, with `esc-char`'s parameter at it, check (`CK39`, the form of §2); `E275`'s A1 to A6
+    range, with `esc-char`'s parameter at it, check (`E286`, the form of §2); `E275`'s A1 to A6
     admitted per its SPEC; Phase 61 green with rows R-bytes and K.
   - §10.2's P3d, P3b, P3e2, P3g and P5b, and §11.1's t8 (loads) and t9, s1, s2, s2b, s2e,
     s9b, d1, d6 (refused), rerun with §3 step 3's real names declared as stand-in externs
@@ -283,12 +284,16 @@ commits this SPEC; step 9 edits the cell after that commit.
   - `lib/prelude/prelude.chiral:97`:
     `(extern bget (-> Bytes I64 (refine I64 (>= 0) (< 256))))`, with one comment line above
     it: `; E84: a zero-extending byte load (x-movzx-byte), so its result is a byte.`
-  - `lib/memory/buf.chiral:60`: `bbuf-put`'s value seat `(refine I64 (>= 0) (< 256))`; the
+  - `lib/memory/buf.chiral:60`: `bbuf-put`'s value seat `(refine I64 (>= 0) (< 256))`;
+    `:59` and `:62`: the fill seat of `bbuf-new` and of `bbuf-grow` the same; the
     header's `:7` reads *"(Bbuf s n) n byte slots, each written a byte proven in range"*.
-  - `lib/module/loader.chiral`: after `lxb-nb-put` (`:557-558`),
-    `(def lxb-byte Term (lxb-ref (s-ge) (t-lit-i 0) (s-lt) (t-lit-i 256)))` and
-    `lxb-bb-put`, `lxb-nb-put`'s text with its value `lxb-i64` replaced by `lxb-byte`; `:589`
-    reads `((str-eq n "bbuf-put") (some lxb-bb-put))`. `hbuf-put` keeps `lxb-nb-put`.
+  - `lib/module/loader.chiral`: after `lxb-nb-grow` (`:559-560`),
+    `(def lxb-byte Term (lxb-ref (s-ge) (t-lit-i 0) (s-lt) (t-lit-i 256)))`, a closed term, and
+    `lxb-bb-put`, `lxb-nb-put`'s text (`:555-556`) with its value `lxb-i64` replaced by `lxb-byte`;
+    `lxb-bb-new` and `lxb-bb-grow`, `lxb-nb-new`'s and `lxb-nb-grow`'s texts at `"Bbuf"` with the
+    fill's `lxb-i64` replaced by `lxb-byte`. `:588`, `:589` and `:591` read
+    `((str-eq n "bbuf-new") (some lxb-bb-new))`, `((str-eq n "bbuf-put") (some lxb-bb-put))` and
+    `((str-eq n "bbuf-grow") (some lxb-bb-grow))`. `hbuf-new`, `hbuf-put` and `hbuf-grow` keep theirs.
   - every root the census recorded, rewritten to check under the narrowed `bget`: a let-bound
     `case` mixing a byte with `-1` (n1) checked against `I64` by a `the`, a list of a byte and
     `-1` (n4) by an element `the`. Each rewrite changes no value.
@@ -297,7 +302,7 @@ commits this SPEC; step 9 edits the cell after that commit.
     `lib/evidence/gate-judge.chiral`, its entry `gate-byte-builder-main`, its header listing §4's
     rows by step; `tools/test/byte-builder.sh`, its front end, the form of
     `tools/test/let-escape.sh` (`E276`) with its `mutant` editing a scratch `lib/`;
-    `tools/test/samples/e84/` holding §4's step-1 rows V1 to V6 and N1. `tools/test/run-tests.sh`
+    `tools/test/samples/e84/` holding §4's step-1 rows V1 to V6, V11, V12 and N1. `tools/test/run-tests.sh`
     gains, after the last phase line,
     `run_phase 80 "the sized byte builder, total over Shard 1 (E84)" byte-builder.sh`.
 - **Build, in `W`:** C1 from `W`'s binary over `chirality_blob_file "lib:prog" prog/compiler.prog`,
@@ -315,8 +320,8 @@ commits this SPEC; step 9 edits the cell after that commit.
   `tools/test/samples/e84/`, `tools/test/run-tests.sh`, `tools/test/samples/e39/corpus.tsv`
   (re-recorded: every blob holds the prelude), and `records/census-readings.md` if
   `registration.sh --record` wrote it.
-- **Size:** M. Compiler source 12 lines over 3 files, plus the census rewrites at about 2 lines
-  each. The gate about 200 lines of judge, 110 of front end, 7 sources at about 8 lines each.
+- **Size:** M. Compiler source about 20 lines over 3 files, plus the census rewrites at about 2 lines
+  each. The gate about 210 lines of judge, 110 of front end, 9 sources at about 8 lines each.
   Commit 1.
 
 ### Step 2: the fallible room, `ti-broom`
@@ -349,14 +354,15 @@ commits this SPEC; step 9 edits the cell after that commit.
     statement at `:649-655` gains *"a room check moves neither cursor"*.
   - `lib/lowering/listing/mach.chiral`: two entries, `r<d> = room-fixed len=r<l>` and
     `r<d> = room len=r<l>`.
-  - `lib/lowering/tal/sys.chiral`, after `nb-arena-grow-t` (`:206`): `nb-arena-try-t`,
+  - `lib/lowering/tal/sys.chiral`, after `nb-arena-grow-t` (`:176-202`): `nb-arena-try-t`,
     `(ti-fn "nb-arena-try" 4 …)` over `nb-arena-grow`'s arguments, `(base reserve_end need
     heapend_cell)`, of hand TAL with no `ti-sys`. It reads the committed end as `nb-arena-grow`
     does (`:178-182`), takes `nb-arena-grow`'s target, falls back to the page-rounded need when
     that target passes the reserve, answers 0 when even the page-rounded need passes it (the
     commit's code 1), answers 0 when `nb-sys-mprotect` answers negative (code 2), and otherwise
     publishes the new end through `nb-put-u64` at offset -8 as `nb-arena-commit` does
-    (`:155-159`) and answers 1. `nb-arena-commit` and `nb-arena-grow` are untouched.
+    (`:155-159`) and answers 1. `nb-arena-commit` and `nb-arena-grow` are untouched, and
+    `nb-arena-try-t` is not consed into `sys-lib` (`:2182-2184`), so `link-lib` does not move.
   - `lib/lowering/compile-emit.chiral`, beside `with-buf-lib` (`:344-372`): `broom-code` and
     its branch and fn walks, `blib-code`'s form keyed on `ti-broom`, and `with-arena-try`,
     appending `nb-arena-try-t` after the object when the object holds one; `emit-elf-m`'s image
@@ -417,8 +423,7 @@ commits this SPEC; step 9 edits the cell after that commit.
     (def cat-add (-> I64 I64 I64 I64)
       (lam (acc len ceil)
         (let (t (+ acc len))
-          (case (<i t 0) (true -1)
-            (false (case (<i t ceil) (true t) (false -1)))))))
+          (case (<i t 0) (true -1) (false (case (<i t ceil) (true t) (false -1)))))))
     (declare cat-sum (-> (List Bytes) I64 I64 I64))
     (def cat-sum
       (lam (bs acc ceil)
@@ -448,7 +453,7 @@ commits this SPEC; step 9 edits the cell after that commit.
                   (false (cat-over ceil))
                   (true (case (seal-bld m (row) (lam (s k b) (cat-fill s k 0 b bs 0)))
                     ((no-room q) (cat-no-room q))
-                    ((built x) (case (=i (blen x) t) (true (cat-ok x)) (false (cat-bad (blen x)))))))))))))))))
+                    ((built x) (case (=i (blen x) t) (true (cat-ok x)) (false (cat-bad (blen x))))))))))))))))
     ```
   - `lib/module/loader.chiral`, after `buf-fixed-ty`: `bld-fixed-ty`, the four literals built
     from `lxb-*` (the `Bld` index at `(t-var …)` per binder, `bld-put`'s codomain index
@@ -462,8 +467,9 @@ commits this SPEC; step 9 edits the cell after that commit.
   - `lib/lowering/upper/seal-erase.chiral`: `sle-sub` and its five walkers take `k` before `d`;
     `sle-var (k d i)`: at `k = 2` today's (`:38-44`); at `k = 3`, `i < d` stays, `d` and
     `d + 1` stay, `d + 2` is `(t-tcon "Unit" nil)`, and `i > d + 2` is `t-var (i - 1)`.
-    `sle-block` and `sle-exit` pass 2. `sle-arm4` (`:97-103`) gains `"seal-bld"`, answering
-    `sle-bld t n a`, and `sle-redex`'s `t-app` spine binds the length argument for it. For a
+    `sle-block` and `sle-exit` pass 2. `sle-arm4` (`:97-103`) takes the length `ty` that
+    `sle-redex`'s `t-app` spine already binds (`:111-113`) and gains `"seal-bld"`, answering
+    `sle-bld t ty a`. For a
     block `(t-lam (t-lam (t-lam body)))` and length `len`:
     ```
     (t-let (qw) len
@@ -479,13 +485,15 @@ commits this SPEC; step 9 edits the cell after that commit.
     as today's `seal-bytes` does. The header (`:12-24`) names the arm and the two `let`s.
   - `lib/lowering/upper/lower.chiral`, `emit-call` (`:332-339`): before `mk-calls`, `op` `"prim"`
     and `n` one of the three names route on `srcs`: `bld-put` `(c b v)` answers
-    `(er-ok b ret (l-snoc Instr instrs2 (i-bput b c v)) st2)`; `bld-cut` `(c b)` emits
+    `(er-ok b ret (l-snoc Instr instrs2 (i-bput b c v)) st2)`; `bld-cut` `(c b)` takes a second
+    fresh register `t` as `bbuf-used` does (`:336-339`) and emits
     `(i-const t (tt-i64) -1)`, `(i-sput (sw64) b t c)` and `(i-prim d "bld retype" (b) ret)`;
     `bld-done` `(c b)` emits the retype alone. The comment at `:220-227` names the three.
-  - `lib/lowering/compile-back.chiral`, `prim-table` (`:65-71`): `"seal-bld room"`
-    `(talsig (tt-i64) (tt-i64))`, `"seal-bld new"` `(talsig (tt-i64) (tt-data "Bld" nil))`,
-    `"seal-bld exit"` `(talsig (tt-data "Bdone" nil) (tt-bytes))`, `"bld retype"`
-    `(talsig (tt-data "Bld" nil) (tt-data "Bdone" nil))`.
+  - `lib/lowering/compile-back.chiral`, `prim-table` (`:65-71`), each domain a list as `:68-70`
+    write it: `"seal-bld room"` `(talsig (cons (tt-i64) nil) (tt-i64))`, `"seal-bld new"`
+    `(talsig (cons (tt-i64) nil) (tt-data "Bld" nil))`, `"seal-bld exit"`
+    `(talsig (cons (tt-data "Bdone" nil) nil) (tt-bytes))`, `"bld retype"`
+    `(talsig (cons (tt-data "Bld" nil) nil) (tt-data "Bdone" nil))`.
   - `lib/lowering/tal/erase.chiral`, `prim2lib-table`: `("seal-bld new" "nb-bld-new")`,
     `("seal-bld exit" "nb-id")`, `("bld retype" "nb-id")`, its closing line three parentheses
     longer; `tools/test/span-over.sh:589`'s two counts each three higher.
@@ -529,21 +537,24 @@ commits this SPEC; step 9 edits the cell after that commit.
     comment at `:63-68` keeps its reason for the name and adds that the fold is now a tail
     loop.
   - `lib/protocol/http.chiral:400-410`: `recv-all (s acc)` keeps `MAX-BODY`'s predicate on
-    the running sum per chunk, closing the socket and answering `"response too large"` as
-    today (`:406-408`); at `recv-closed` it answers
-    `(read-all-done s2 b)` on `cat-ok b`, and on any other answer closes `s2` and answers
+    the running sum per chunk, `(<i sum MAX-BODY)` false closing the socket and answering
+    `"response too large"` as today (`:406-408`); at `recv-closed` it calls
+    `(bytes-concat (reverse Bytes cs) MAX-BODY)` and answers `(read-all-done s2 b)` on `cat-ok b`, and on any other answer closes `s2` and answers
     `(read-all-err "response too large")` for `cat-over` and `"response buffer: no room"` for
     `cat-no-room` and `cat-bad`. `recv-err` is unchanged.
-  - Phase 80 gains rows S1 to S4 and mutant MS1 (§4).
+  - Phase 80 gains rows S1 to S5 and mutants MS1 and MS2 (§4). S5 needs `prog/e84-probe.chiral`
+    to import `ports/sock` and `protocol/http`, and the front end to start the serving arm in
+    the background before the reading arm's `run` line and to kill it after.
 - **Build:** `compile-all.chiral` is in the compiler's closure and now holds a `seal-bld`
   site, so the compiler's own code changes; step 3's promoted emitter emits it, so
   **`C1 == C2`**. The compiler's image now carries `buf-lib` and `nb-arena-try`.
-- **Check:** Phase 80 to step 4 green, MS1 pinned. Phase 20 (`transport.sh`, the path through
+- **Check:** Phase 80 to step 4 green, MS1 and MS2 pinned. Phase 20 (`transport.sh`, the path through
   `recv-all`) green. The byte census moves exactly the roots whose closure holds one of the
   six files; each still compiles, and the suite as step 3's. The self-compile through the new
   `read-fd-all` is the build itself.
 - **Land:** `L` is the six files, `bin/chirality-bin`, the judge, the front end, the new samples.
-- **Size:** M. Compiler source about 80 lines over 6 files. The gate about 60 lines. Commit 4.
+- **Size:** M. Compiler source about 80 lines over 6 files. The gate about 110 lines, S5's two
+  arms and the front end's background server included. Commit 4.
 
 ### Step 5: the JSON string, and PRB-145
 - **Targets and change**, `lib/protocol/json.chiral:138-242`:
@@ -557,9 +568,13 @@ commits this SPEC; step 9 edits the cell after that commit.
     surrogate whose following `\u` has a non-hex digit is not paired, as today, and the walk
     continues at `i + 4`, where the next escape refuses.
   - **The fill.** `scan-string (b i)` runs the extent walk; on its index `j` the length
-    `len = j - (i + 1)` is let-bound and guarded `(<i len 0)` then
-    `(<i (+ len 1) 576460752303423488)` under a let-bound `m`, then
-    `(seal-bld m (row) (lam (s mm bb) (str-fill s mm 0 bb b (+ i 1) j 0 0)))`. `str-fill`'s
+    `len = j - (i + 1)` is let-bound and guarded `(<i len 0)`, then `m = (+ len 1)` is
+    let-bound and guarded on `m` itself, `(<i m 0)` then `(<i m 576460752303423488)`, each
+    failing arm answering `(s-err "string too large")`, then
+    `(seal-bld m (row) (lam (s mm bb) (str-fill s mm 0 bb b (+ i 1) j 0 0)))`. A let-bound
+    sum keeps no range, so a guard on `len` alone, or on `(+ len 1)` in place of `m`, leaves
+    `seal-bld`'s `(>= 0)` unproven (audit probes g1 and g3, `cannot prove refinement`; g2,
+    the form above, loads). `str-fill`'s
     state is the cursor, the source index, the end `j`, a pending code point `cp` and a
     pending count `p`, 0 to 3. Each recursion writes one byte: a pending continuation byte
     `(bor 128 (band (shr cp 12) 63))`, `(shr cp 6)` or `cp` by a `case` on `p`, each with its
@@ -567,13 +582,19 @@ commits this SPEC; step 9 edits the cell after that commit.
     else a `\u` unit, whose code point (paired as today) is guarded `(<i cp 0)` and
     `(<i cp 1114112)` and whose lead byte is written under the length guards `(<i cp 128)`,
     `(<i cp 2048)`, `(<i cp 65536)`: `cp`, `(bor 192 (shr cp 6))`, `(bor 224 (shr cp 12))` or
-    `(bor 240 (shr cp 18))`, setting `p` to 0 to 3. At `k = j` with `p = 0` it cuts; `(<i c n)`
-    false with work left cuts at `n`. After the seal: `no-room` answers
+    `(bor 240 (shr cp 18))`, setting `p` to 0 to 3. Every source read is guarded below `j`: a raw
+    byte at `k < j`, an escape at `k + 1 < j`, a `\u` unit at `k + 5 < j` (`k + 11 < j` for its
+    pair). At `k = j` with `p = 0` it cuts; `(<i c n)` false with work left cuts at `n`; a read
+    the guards refuse, or `k` past `j`, means the fill and the extent walk disagree, and the fill
+    then writes zeros to `n` and cuts there, which the length check below refuses. So no
+    disagreement reads the source past `j`. After the seal: `no-room` answers
     `(s-err "string too large")`; `blen > len` answers `(s-err "string decode overran")`;
     otherwise `(s-ok (bytes->str x) (+ j 1))`. `utf8` and `scan-str-go`'s accumulator go;
     `hex-val`, `is-hi-surr`, `is-lo-surr` and `combine-surr` stay.
   - Phase 80 gains rows J1 to J8 and mutants MJ1 to MJ3.
-- **Build:** `json.chiral` is not in the compiler's closure (§2), so C1 equals the promoted
+- **Build:** `json.chiral` is not in the compiler's closure (the audit walked `prog/compiler.prog`'s
+  imports at `HEAD`, 63 files: `sexp`, `compile-all`, `asm-reloc` in, `json`, `chacha`, `resolve`,
+  `http` out), so C1 equals the promoted
   binary byte for byte and nothing is promoted; the build reports `cmp` against it.
 - **Check:** Phase 80 to step 5 green. Phase 20 green. The byte census moves exactly the
   roots importing `protocol/json`, among them `prog/prapanca/backend.chiral` and
@@ -590,8 +611,9 @@ commits this SPEC; step 9 edits the cell after that commit.
   - `read-string` (`:208-209`): an extent walk over `scan-str`'s and `scan-str-escape`'s
     branches with no write, answering `(r-err "unterminated string" i)` or
     `(r-err "unterminated escape" i)` at today's index or the closing quote's `j`; then the
-    guarded length and guard byte as step 5's, a fill of one byte per step from
-    `(bget b k)` or `(esc-char (bget b (+ k 1)))`, cut at `j`, and
+    guarded length, `m` guarded on itself, and the guard byte as step 5's, a fill of one byte per
+    step from `(bget b k)` at `k < j` or `(esc-char (bget b (+ k 1)))` at `k + 1 < j`, cut at `j`,
+    padding to `n` on a disagreement as step 5's, and
     `(r-ok (s-str (bytes->str x)) (+ j 1))`, with `no-room` answering
     `(r-err "string literal too large" i)` and an overrun `(r-err "string literal decode overran" i)`.
     `scan-str` and `scan-str-escape` go.
@@ -606,11 +628,12 @@ commits this SPEC; step 9 edits the cell after that commit.
 
 ### Step 7: the ChaCha stream
 - **Targets and change**, `lib/crypto/chacha.chiral:157-197`:
-  - `cc-at` (`:35-39`) declared to return `(refine I64 (>= 0) (< 256))` (`CK39`).
-  - `chacha-xor (key nonce ctr msg)`: `n = (blen msg)`; `n = 0` answers `cc-empty`, as today;
+  - `cc-at` (`:35-39`) declared to return `(refine I64 (>= 0) (< 256))` (`E286`, `checker-core/CK39`).
+  - `chacha-xor (key nonce ctr msg)`: `n = (blen msg)`, let-bound; `n = 0` answers `cc-empty`, as
+    today; `n` guarded `(<i n 0)` then below 2^59, each failing arm `cc-empty`;
     `(cc-args-ok key nonce ctr)` false answers `cc-empty`; the last counter
     `(+ ctr (- (/ (+ n 63) 64) 1))`, let-bound, failing `cc-args-ok` answers `cc-empty`;
-    otherwise `n`, let-bound, guarded `(<i n 0)` then below 2^59, and
+    otherwise
     `(seal-bld n (row) (lam (s k b) (cx-fill s k 0 b key nonce ctr msg (chacha-block key nonce ctr))))`.
     `cx-fill`'s state is the cursor, the counter and the current block; at `(% c 64) = 0` with
     `c > 0` it takes the next block. Each step writes
@@ -643,8 +666,10 @@ commits this SPEC; step 9 edits the cell after that commit.
     fns lits)`; `emit`, `emit-truthful` and `emit-param` unchanged.
   - `lib/lowering/compile-emit.chiral:377-410`: `emit-elf-m` calls `emit-plan`, then
     `place-len`, looks up the entry and the four cells in `offs` as today, builds
-    `hdr = (bcat (elf-ehdr len) (elf-phdr len))` and today's stub `Bytes`, and fills
-    `(+ (+ (blen hdr) (blen stub)) len)` plus the guard byte: the header's bytes, the stub's,
+    today's stub `Bytes`, then `hdr = (bcat (elf-ehdr k) (elf-phdr k))` at `k = (+ (blen stub) len)`,
+    the length `elf-file` measures today (`elf.chiral:79-82` over `(bcat stub code)`,
+    `compile-emit.chiral:145-151`), and fills `(+ (blen hdr) k)` plus the guard byte, that
+    image length let-bound and guarded on itself as step 5's `m`: the header's bytes, the stub's,
     then `plan-fill`. `built x` with `blen x` equal to the image length answers `(elf-ok x)`;
     a different length answers `(elf-err "emit: image disagrees with its plan")`; `no-room`
     answers `(elf-err "emit: no room for the image")`. `assemble-elf` stays for `zs-elf`.
@@ -724,11 +749,12 @@ about 60 sources.
 | V4 | 1 | `bbuf-put` of `(bget src 0)`, sealed and read back (P5b) | 5 | compiled; the run exits with the byte |
 | V5 | 1 | `(the (refine I64 (>= 0) (< 256)) (bget src 0))` | 5 | compiled |
 | V6 | 1 | `bbuf-put` declared at its pre-step-1 type, no import | 7 | refused, `BUF` |
+| V11, V12 | 1 | `(bbuf-new s 4 256)`; `bbuf-grow` with the fill 256 (audit, class 5) | 5 | refused, `REF` |
 | N1 | 1 | n1's shape written with the census rewrite's `the` | 5 | compiled |
 | RM1 | 2 | `ti-broom` at 16, then `heap-allocated` (`e84-room`) | 9 | 1; the cursor unmoved |
 | RM2 | 2 | `ti-broom` at 2^40, then `ti-bnew` of 16 read byte by byte | 9 | 0; the cursor unmoved by the room and moved by exactly 24 by the cell; every byte 0 |
 | RM3 | 2 | `ti-broom` at 2^59 - 1 | 9 | 0, exit 0 |
-| RM4 | 2 | under `ulimit -d 65536`, `ti-broom` at 128 MiB (the `mprotect` arm), then `ti-bnew` of 16 | 9 | 0, exit 0; the cell's bytes 0. Dropped if step 0's probe failed |
+| RM4 | 2 | under `ulimit -d 65536`, `ti-broom` at 128 MiB (the `mprotect` arm), then `ti-bnew` of 32 MiB, its last byte written and read | 9 | 0; the byte reads back; exit 0. Dropped if step 0's probe failed |
 | RM5 | 2 | `ti-broom` at 32 MiB, then `ti-bnew` of 32 MiB, its last byte written and read | 9 | 1; the byte reads back; exit 0 |
 | B0 | 3 | §11.1's base: a fill to `m` by `bld-done` at a run-time length under nested guards | 4 | compiled |
 | T8 | 3 | `seal-bld` at an effectful `(rd t)`, the block filling to its bound `m` (t8) | 20, 1 | compiled |
@@ -767,6 +793,7 @@ about 60 sources.
 | S2 | 4 | `e84-probe 12`: `read-fd-all`'s `heap-allocated` on 4,000, 8,000 and 16,000 KiB | 8 | each doubling at most 2.1x |
 | S3 | 4 | `e84-probe 13`: `slurp-fd` on S1's inputs | 13, 19 | as S1 |
 | S4 | 4 | `e84-probe 11` on 196,613 B written 512 B at a time through a pipe | 13 | as S1 |
+| S5 | 4 | `e84-probe 14` serving and `e84-probe 15` reading over a `sock-listen` socket at a scratch path both read from stdin: the server, started in the background by the front end, accepts once and sends its body in 64 KiB writes; the reader `sock-connect`s and calls `recv-all`. Bodies: `MAX-BODY` - 1 bytes then close; `MAX-BODY` bytes then close; `MAX-BODY` bytes with the socket held open (a peer that never FINs), the server then waiting in `sock-recv` for the reader's close (audit) | 8, 13 | `read-all-done` with 67,108,863 bytes and the body's `sha256`; `read-all-err response too large`; `read-all-err response too large` with the reader exiting 0 inside the row's timeout and the server seeing `recv-closed` |
 | J1 | 5 | `e84-probe 21`: `json-parse` of a string of 4,000, 8,000, 16,000 B | 8 | each doubling at most 2.1x |
 | J2 | 5 | `e84-probe 22`: ASCII, every simple escape, `é`, `ༀ`, `😀`, `\ud83d` then text, `\ud83dA`, raw UTF-8, `""` | 14, 19 | each decoded string's bytes equal the base's, pinned in the source |
 | J3 | 5 | an unterminated string; an unterminated escape; `"\u12"` | refusal parity | today's three messages |
@@ -796,27 +823,42 @@ the first green run records each set end to end, and a set that differs is repor
 row's cause before it is pinned. A mutant whose own compiler fails to build is reported as
 such and never pinned.
 
+Each needle is one line the file holds once: `edit` counts matching lines with `grep -cF`
+(`tools/test/linear-record.sh:51`), so a needle that spans lines never matches and one that
+two lines share is refused. Where this SPEC writes the code the needle is quoted here; where
+the code is written at its step (`nb-arena-try`, the loader literals, `rel-byte`, the readers,
+the decoders) the step fixes the line and the build reports it.
+
+A red set is pinned per step and moves when a later step puts the patched code inside the
+compiler's own closure (audit): from step 4 `compile-all.chiral`'s `read-fd-all` fills through
+`bytes-concat`, and the mutant compiler reads its own input through it, so MU and MA2 (each
+`cat-bad`, the reader halting) and MC (every input byte replaced by its index) read every row
+red; MN's compiler fails to build from step 4 and MM's from step 6. Each such step re-pins the
+set with each row's cause.
+
 | mutant | step | file: needle → replacement | breaks | predicted red set |
 |---|---|---|---|---|
 | M0 | all | none | nothing | empty |
-| MN | 1 | `prelude.chiral`: `(extern bget (-> Bytes I64 (refine I64 (>= 0) (< 256))))` → `(extern bget (-> Bytes I64 I64))` | the byte range on reads (class 5) | V4, V5; from step 3 V10, R5 and every row copying through `bget`. Once step 5 or 6 lands, the mutant compiler fails to build (`esc-char`, `cc-at`); MN then patches a probe-only `lib/` handed to the row sources and the probe roots, not to `prog/compiler.prog` |
-| MB | 1 | `buf.chiral`'s `bbuf-put` value seat back to `I64`, and `loader.chiral`'s `(some lxb-bb-put)` → `(some (lxb-nb-put "Bbuf"))` | the byte range on `Bbuf` writes (class 5) | V1, V2, V3 and V6 compile |
-| MR1 | 2 | `sys.chiral`: `nb-arena-try`'s code-1 arm answers 1 | the ceiling refusal (class 9) | RM2, RM3; from step 3 R3. Each then reaches `ti-bnew` and exits 1 |
-| MR2 | 2 | `sys.chiral`: `nb-arena-try`'s code-2 arm calls `nb-arena-fail` | the failure answered as a value (class 9, 18) | RM4, R4: exit 1 |
-| MR3 | 2 | `sys.chiral`: `nb-arena-try` publishing the new end before `nb-sys-mprotect` | the cursor moves only after the commit (class 9) | RM4: the next cell lands on `PROT_NONE` pages, exit 139; R4 |
-| MS0 | 3 | `seal-erase.chiral`: the arm's `(t-app (t-prim "seal-bld room") (t-var 0))` → `(t-lit-i 1)` | the room checked before the block (class 9) | R3, R4: exit 1 through `nb-arena-fail` |
-| MU | 3 | `lower.chiral`: the `bld-cut` route's `(i-sput (sw64) b t c)` removed | the sealed length is the cursor (class 3) | R2 reads 16; R5 reads `cat-bad 6`; R9's sixth byte reads its source |
+| MN | 1 | `prelude.chiral`: `(extern bget (-> Bytes I64 (refine I64 (>= 0) (< 256))))` → `(extern bget (-> Bytes I64 I64))` | the byte range on reads (class 5) | V4, V5. From step 3 `build.chiral`'s `cat-fill` puts `(bget x i)` and is refused `REF`, so every row importing `memory/build` reads `REF`: each pinned otherwise reads red, and the probe roots do not build, so every run row from step 3. V10 does not move: `E275`'s `band` with 255 is a byte whatever its operand. From step 4 `compile-all.chiral` imports `memory/build`, so the mutant compiler fails to build; MN then patches a probe-only `lib/` handed to the row sources and the probe roots, not to `prog/compiler.prog` |
+| MB | 1 | `buf.chiral`: `(refine I64 (>= 0) (< n)) (refine I64 (>= 0) (< 256)) Unit))` → `(refine I64 (>= 0) (< n)) I64 Unit))` (the `bbuf-put` line, once), and `loader.chiral`: `(some lxb-bb-put)` → `(some (lxb-nb-put "Bbuf"))` | the byte range on `Bbuf` writes (class 5) | V1, V2, V3 and V6 compile |
+| MB2 | 1 | `loader.chiral`: `(some lxb-bb-new)` → `(some (lxb-nb-new "Bbuf"))`, and `buf.chiral`'s `bbuf-new` line's fill seat back to `I64`, its needle fixed at step 1 (audit) | the byte range on `Bbuf` fills (class 5) | V11 compiles |
+| MR1 | 2 | `sys.chiral`: `nb-arena-try`'s code-1 arm answers 1 | the ceiling refusal (class 9) | RM2 and RM3 read 1; from step 3 R3, whose `seal-bld new` then reaches `x-gbnw`'s grow and exits 1 through `nb-arena-fail` |
+| MR2 | 2 | `sys.chiral`: `nb-arena-try`'s code-2 arm calls `nb-arena-fail` with 2, as `nb-arena-commit`'s does (`sys.chiral:150-153`) | the failure answered as a value (class 9, 18) | RM4, R4: exit 2 |
+| MR3 | 2 | `sys.chiral`: `nb-arena-try` publishing the new end before `nb-sys-mprotect` | the cursor moves only after the commit (class 9) | RM4 alone: the refused room leaves `heapend` published past uncommitted pages, the 32 MiB cell fits under it with no grow, and its last byte lands on `PROT_NONE`, exit 139. R4 still reads `no-room` |
+| MS0 | 3 | `seal-erase.chiral`: the arm's `(t-app (t-prim "seal-bld room") (t-var 0))` → `(t-lit-i 1)` | the room checked before the block (class 9) | R3 exits 1 (the reserve) and R4 exits 2 (the `mprotect` refusal), each through `nb-arena-fail` |
+| MU | 3 | `lower.chiral`: the `bld-cut` route's `(i-sput (sw64) b t c)` removed | the sealed length is the cursor (class 3) | R2 reads 16; R5 reads `cat-bad 6`. R9 does not move: it cuts at its allocated length, which is what the store would write |
 | MC | 3 | `lower.chiral`: the `bld-put` route's `(i-bput b c v)` → `(i-bput b c c)` | the put writes its value at its cursor (class 2, 4) | R1, R2, R5, R9 |
-| MM | 3 | `build.chiral` and `loader.chiral`: `seal-bld`'s block back to `(1 b (Bld s n 0)) (Bdone s n)`, both texts | the block binding its own length (class 20, 1) | T9 compiles; T8, B0 and every run row from step 3 refused, their blocks binding `m` |
-| MA | 3 | `build.chiral`: `cat-add`'s `(case (<i t 0) (true -1)` → `(case (<i t t) (true -1)` | the guard after an add (class 1) | R6 reads a negative sum in place of its first `-1` |
-| MA2 | 3 | `build.chiral`: `cat-sum`'s `(nil acc)` → `(nil (- acc 1))` | a sum and a fill that disagree (class 16) | R5 reads `cat-bad 6` |
+| MM | 3 | `build.chiral`: `(1 b (Bld s m 0)) (Bdone s m))) BuildR))` → `(1 b (Bld s n 0)) (Bdone s n))) BuildR))` (the length binder stays, unused) and `(cat-fill s k 0 b bs 0)` → `(cat-fill s m 0 b bs 0)`; `loader.chiral`: the block's two indices moved from the length binder to the outer `n`, the needle fixed at step 3 | the block binding its own length (class 20, 1) | T8 and B0, each `TM` at HEAD's checker (audit probe on the patched text); T9 compiles at HEAD's checker, and with `E277` built (step 0) T8 and T9 read `load: effectful argument at a dependent seat (bind it with let first)`, since the outer `n` is a dependent seat again; every run row from step 3. Without the `cat-fill` patch `bytes-concat` itself is refused `TM` and T9 reads its own pinned `TM`, which is why the patch is owed. From step 6 `sexp.chiral`'s block binds the length, the mutant compiler fails to build, and MM runs as MN does over a probe-only `lib/` |
+| MA | 3 | `build.chiral`: `(case (<i t 0) (true -1) (false (case (<i t ceil)` → `(case (<i t t) (true -1) (false (case (<i t ceil)` (`cat-add`'s one line; `(case (<i t 0) (true -1)` alone matches two lines, `cat-sum`'s too) | the guard after an add (class 1) | R6 reads a negative sum in place of its first `-1` |
+| MA2 | 3 | `build.chiral`: `cat-sum`'s `(nil acc)` → `(nil (- acc 1))` | a sum and a fill that disagree (class 16) | R5 reads `cat-bad 5`: the sum is 4, the block 5, and the fill writes all five bytes before the list ends |
 | MT | 3 | `x64/mach.chiral`: `x-bpt`'s line `(x-load-rdx val) x-store-byte))))` (`:719`, the needle's one match) → `(x-load-rdx val) (bcat (bcat (bcat (b1 132) (b1 210)) (bcat (b1 116) (b1 0))) x-store-byte)))))`, a `test dl, dl; jz +0` before the store | the put never branches on its value (class 11) | TM2: 29 bytes |
 | MS1 | 4 | `compile-all.chiral`: `read-fd-go` restored to today's `(bcat acc chunk)` body | one sized fill (class 8) | S2 |
+| MS2 | 4 | `http.chiral`: `recv-all`'s running-sum test `(<i sum MAX-BODY)` → `(<i sum (+ MAX-BODY MAX-BODY))`, the line fixed at step 4 | the refusal at `MAX-BODY` (class 8) | S5's third case alone: the reader keeps reading the held-open socket and the row reads its timeout. The second still reads `response too large`, from `bytes-concat`'s ceiling at `MAX-BODY` |
 | MJ1 | 5 | `json.chiral`: `hex4`'s per-digit test removed | PRB-145 refused per digit | J5 only. J4 and J6 still refuse at the code point's floor guard: a floor misses a non-negative sum, the design's j1 |
-| MJ2 | 5 | `json.chiral`: the string's `len` one less | a fill longer than its bound (class 16) | every J2 string but `""`, each `string decode overran` |
+| MJ2 | 5 | `json.chiral`: the string's `len` one less | a fill longer than its bound (class 16) | each J2 string whose decoded length equals its source length (ASCII, raw UTF-8), `string decode overran`; a string holding an escape decodes shorter than its source and does not move |
 | ML1 | 6 | `sexp.chiral`: the literal's `len` one less | the same (class 16) | L2, `string literal decode overran`. The mutant compiler reads every literal of every source that way, so rows whose sources hold a literal also read red, and the judge pins what it reads |
 | MC1 | 7 | `chacha.chiral`: the last counter's `cc-args-ok` test removed | a refusal decided for the whole stream (class 19) | C3's third case: 65 bytes, block 2 xored with an empty keystream, plaintext out |
-| ME1 | 8 | `asm-reloc.chiral`: `place-len`'s `a-align` arm advancing `off` by 0 | a size pass and a fill that disagree (class 16) | every compile under the mutant refused `emit: image disagrees with its plan`, so every row that compiles; E3 to E5, which call the probe's own fill, unchanged |
+| ME1 | 8 | `asm-reloc.chiral`: `place-len`'s `a-align` arm advancing `off` by 0 | a size pass and a fill that disagree (class 16) | every compile under the mutant refused `emit: image disagrees with its plan`, so every row that compiles, and the probe roots do not build, so every run row, E3 to E5 included |
 | ME2 | 8 | `asm-reloc.chiral`: `rel-byte`'s second displacement byte without its shift | the image's bytes | E1, E3, and every run row, whose programs jump wrong |
 | ME3 | 8 | `compile-emit.chiral`: the stub's copy stopping one byte early | an exact site sealed short (class 19) | every compile refused `emit: image disagrees with its plan` |
 
@@ -829,15 +871,15 @@ answers it in Phase 80, or the limit and its owner.
 | 2 | write or read past either end | S1 to S2F, S6, MC. The read half is a **limit**, `bget`'s index (`diagnostics/L7`, `enforcement/N22`); a forged index through a retyped compiler-known extern a **limit** until `E262` |
 | 3 | a length from input trusted | R2, MU, S2, S6 |
 | 4 | a byte nobody wrote | B0, S2D, P3B, S8, S9B, D1, D6, LC1, LC2, R1, MC |
-| 5 | a value truncated into a byte | V1 to V10, N1, MN, MB |
+| 5 | a value truncated into a byte | V1 to V12, N1, MN, MB, MB2 (both `Bbuf` fills narrowed with the put, audit) |
 | 6 | the handle used after the seal, or sealed twice | P3B, S9B; Phase 61's region rows |
 | 7 | the sealed bytes read at another type | LP1 to LP4, LC1 to LC3, V6; `RE1` for a mark of the type a value was made at |
-| 8 | unbounded growth, quadratic building | S2, J1, L1, C1, E2, R5, R7, MS1 |
+| 8 | unbounded growth, quadratic building | S2, J1, L1, C1, E2, R5, R7, MS1, S5, MS2 |
 | 9 | a failed allocation | RM1 to RM5, R3, R4, MR1 to MR3, MS0 |
 | 10 | secret bytes left in released memory | **limit** until `E82` builds (its reset zeroes, mutant MF0); an eager wipe is `crypto-primitives/K68` |
 | 11 | the output's length or a write's timing | TM1, TM2, MT; the length channel is the caller's, `crypto-primitives/K49` |
 | 12 | a speculated write past the check | **limit**, `records/author-calls.md:656` |
-| 13 | a stream's length read twice | R5, S1, S3, S4; T8 |
+| 13 | a stream's length read twice | R5, S1, S3, S4; T8; S5 |
 | 14 | a NUL or multi-byte unit split | J2, surrogates and raw UTF-8 decoding as today; bytes leaving as a C string are the crossing's row |
 | 15 | a builder appended into itself | X1: no operation reads a `Bld` |
 | 16 | a size pass and a fill that disagree | R9, E4, E5, MA2, MJ2, ML1, ME1 |
@@ -893,9 +935,14 @@ answers it in Phase 80, or the limit and its owner.
   - Design §10.7 places the fallible allocation in `lib/lowering/tal/bytes.chiral` and
     `sys.chiral` at about 60 lines. E204 and the whole-image link refuse that home (§2); the
     room is a TAL instruction through the `Alloc` and `Mach` seams at about 190 lines.
-  - `recv-all`'s `MAX-BODY` refusal has no row that reaches it: Phase 20 drives the transport
-    path, and no gate sends a body of 64 MiB. A row over a socket pair (`nb-sys-socketpair`,
-    `link-lib`) is owed.
+  - `recv-all`'s `MAX-BODY` refusal had no row that reaches it: Phase 20 drives the transport
+    path, and no gate sends a body of 64 MiB. The audit added S5 and MS2 at step 4, over a
+    `sock-listen` socket with a background server, since a socket pair in one process blocks
+    once the kernel's buffer fills. At `HEAD` the refusal is unreachable: `recv-all`'s
+    `(bcat acc chunk)` allocates about 4,096 × k²/2 bytes over k chunks and the 64 GiB reserve
+    (`compile-emit.chiral:50`) runs out near 5,800 chunks, about 24 MB, so a peer that sends
+    more ends the process through `nb-arena-fail` before `MAX-BODY` is read. S5 can only be
+    green from step 4.
   - `tools/test/samples/e259/w3_bbuf_rmw.prog` writes an unproven `I64` through `bbuf-put`
     and depends on the mask the narrowing removes (§2); step 1 masks it, and `E259`'s Phase 61
     row text names the change.
@@ -904,7 +951,7 @@ answers it in Phase 80, or the limit and its owner.
   - The design's mutant *"the cursor shifted by one"* (§10.7's ledger row) is MC here, the
     value replaced by the cursor: a shift needs a fresh register and an add the route does not
     hold, and MC reddens the same rows. Step 9's ledger text names MC as built.
-  - `lib/surface/sexp.chiral:273` defines `read-all`, and so does `prog/scriba/file-io.chiral:42`;
+  - `lib/surface/sexp.chiral:269` defines `read-all`, and so does `prog/scriba/file-io.chiral:42`;
     a blob holding both is `duplicate label`. Not this element's; found reading the copies.
 - **Writes owed outside this SPEC, each for the arc owner** (design §10.7): `E85`'s
   *"dps emit"* at `docs/elements/catalog.md:335`; the summary at `records/author-calls.md:751`,
@@ -912,8 +959,8 @@ answers it in Phase 80, or the limit and its owner.
   `docs/definitions/bug-classes.md:54`, now `E277`'s; Shard 1 and [[bug-classes]] holding
   §10.4's row 19 and the effectful length, which the bank holds at `:87-88`; design §9.6's list
   of readings that route to this element.
-- **Follow-on:** `E275`, `E276`, `E277` and `checker-core/CK39` are consumed at step 0; `CK39`
-  has no element yet, so step 0 reads its roster row. `E82`, `E262`, `E245`, `E269` and `E41`
+- **Follow-on:** `E275`, `E276`, `E277` and `E286` (`checker-core/CK39`, minted and specced at
+  `5e2c7d35`, Phase 83, after `E276` and `E278`) are consumed at step 0. `E82`, `E262`, `E245`, `E269` and `E41`
   each retire a named limit above when they build. `E283` and `E284` touch `x64/mach.chiral`,
   `erase.chiral` and `prelude.chiral`; whichever lands after this element's step 0 re-takes
   its lines by text, as step 0 does here.
@@ -924,3 +971,82 @@ answers it in Phase 80, or the limit and its owner.
   [[working-discipline]], `E259`, `E258`, `E275`, `E276`, `E277`, `E82`, `E262`, `E245`,
   `E269`, `E41`, `records/lenses/problems.md` PRB-145, PRB-147, PRB-150,
   `records/findings.md` FD-159, FD-160, FD-145.
+
+## 6. Audit (SPEC level, 2026-11-08)
+
+Run by `pipeline-audit` at `HEAD` `5e2c7d35` (`a30f04b2` when it began; no commit between moved
+`lib`, `prog`, `bin` or `tools`), `bin/chirality-bin` sha256 `17a6769dc042…`, unchanged. Code read
+by `git show HEAD:`. Probes are `bin/chirality check` on that binary over a `git archive` of `bin`,
+`lib` and `prog` under
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e84a2/`, one
+tree as `HEAD` and one with only `prelude.chiral:97` narrowed (step 1's `bget`); §3 step 3's
+`build.chiral` text was extracted from this file and prepended to each probe. No program was run.
+
+**Verdict: PASS.** Every defect was mechanical and is fixed in place; no question needs the author.
+
+**Probes.** The step 3 text as written fails to parse (one `)` too many closing `bytes-concat`);
+fixed, it loads under the narrowed `bget` to lowering (`extern does not lower`, the stand-in) and
+is `cannot prove refinement` under `HEAD`'s `bget` (P5a). Rows re-derived in the block-bound form
+and read as §4 pins them: B0 and T8 load; T9, S1, S6, S8, S9B, D6, S2, S2B, S2C `type mismatch`;
+S2D, S2E, S2F, V7, V8, V9, `(- 0 1)` `cannot prove refinement`; V4's put of a narrowed `bget`
+loads; P3B and K1 `linear binder usage mismatch`; D1 `linear field fst`. Further attacks, each
+refused: a cursor forged by `(the (Bld s n (+ c 3)) b)` (`type mismatch`), the handle returned
+beside a `Bdone` (`pair checked against a different data type`), `seal-bld` at an unguarded
+length (`cannot prove refinement`), `bld-cut` at `m` over the fresh handle (`type mismatch`).
+MM's patched text: T9 loads and T8 and B0 are `type mismatch` at `HEAD`'s checker; without its
+`cat-fill` patch `bytes-concat` is itself refused and T9 reads its own pinned verdict. V10, the
+decoders' bitwise lead bytes, and every loader row (V6, LP, LC) need `E275` or a compiler build
+and were not probed.
+
+**The guard byte holds.** Inside the block the only exits are `bld-done` and `bld-cut`, both a
+payload-free `Bdone s m`, and `bld-put` needs `c < m`, so a walk at `c = m` with plan left can only
+seal `m` bytes, the same value an exact fill seals. Allocating `bound + 1` and always ending in
+`bld-cut`: a walk of at most `bound` bytes seals its own count, and any longer walk writes the guard
+byte and seals `bound + 1`, which `blen ≠ bound` (emit, `bytes-concat`) or `blen > bound` (the
+decoders, whose output never exceeds their source: two escape bytes give one, six give at most
+three, twelve give four) refuses. Bytes past a cut are unwritten and read zero. The audit added
+the decoders' read bound: a fill that disagrees with its extent walk now pads to `n` without
+reading past `j`.
+
+**`nb-arena-try` linked on use leaves other images byte-identical:** it stays out of `sys-lib`
+and so `link-lib`; the image is `native-lib`, `link-lib`, the object, `buf-lib` on use and
+`nb-arena-try` on use, in that order (`compile-emit.chiral:379`); `x-fin` gains no label; the
+`Mach` and `Alloc` fields change the compiler's code and no program's. Step 2's census is the check.
+
+**FIXes.** §2: `sys.chiral` `:176-206` → `:176-202`; loader `:606-609` → `:611-613`, `:603-605` →
+`:607-610`, `:557-558` → `:555-556`, `:578` → `:579`; `E279`'s Phase 77 at `:75`; `sexp.chiral`'s
+`read-all` at `:269`; the ELF header measured over stub and plan (`elf-file` over
+`(bcat stub code)`, `compile-emit.chiral:145-151`): step 8's `(elf-ehdr len)` would have shorted
+`p_filesz` by 224 and moved every image; chacha's wrap argument with its guards ordered so.
+Step 1: `bbuf-new`'s and `bbuf-grow`'s fill seats narrowed with `bbuf-put` (class 5 had a masked
+route left), rows V11, V12, mutant MB2. Step 3: the paren; `cat-add`'s guard on one line so MA's
+needle matches once; `prim-table` domains as lists; `bld-cut`'s second fresh register; `sle-arm4`
+given `ty`. Step 4: `recv-all` passes `MAX-BODY` as its ceiling; row S5 and mutant MS2 reach the
+`MAX-BODY` refusal (the session's FIX). Steps 5, 6, 8: the seal's length guarded on its let-bound
+self (probes g1, g3 refused, g2 loads); reads bounded by `j`. Step 7: `n` guarded before the last
+counter. §4: RM4 allocates 32 MiB so MR3 has something to fault; predicted red sets corrected for
+MN (V10 out, compiler unbuildable from step 4), MB (needle written), MR1, MR2 (exit 2), MR3 (RM4
+alone), MS0 (R4 exits 2), MU (R9 out), MM (three patches, `E277`'s message), MA2 (`cat-bad 5`),
+MJ2, ME1 (E3 to E5 in); the one-line needle rule and per-step re-pinning stated. The land: the
+stale check covers every path in `L`; `master` checked equal to `HEAD`; `W` moved with `--force`,
+since a plain checkout refuses `W`'s own uncommitted and untracked copies (measured). `CK39` named
+as `E286` (Phase 83, after `E276` and `E278`).
+
+**Checked and holding.** Phase 80 is claimed by no other SPEC (77 to 79, 81 to 83 taken).
+`run_phase 61` the highest registered at `HEAD`. Every step 1 to 8 carries the build rule and is
+one commit; steps 5 and 7 promote nothing, their files outside `prog/compiler.prog`'s 63-file
+import closure (`json`, `chacha`, `resolve`, `http` out; `sexp`, `compile-all`, `asm-reloc` in).
+Step 8's `C1 == C2` follows once the header length is right. The land is `E276`'s scratch-index
+form step for step. Step 0's preconditions do not hold at `HEAD`: `E275` to `E277` and `E286`
+read `design`; step 0 stops until they build. Every `E#` in §5 is minted.
+
+**Holes, for the session to row.** `Hbuf`'s writes (`hbuf-put`, the `hbuf-new` and `hbuf-grow`
+fills) mask an `I64` to 16 bits the same silent way; outside Shard 1's bytes. `bytes-concat` on
+an empty list answers `cat-ok` at any ceiling while a list of one empty chunk at ceiling 0 answers
+`cat-over`; harmless, inconsistent. `docs/elements/specs/E285-timing-model-SPEC.md:271` writes
+"phase 80 judges them" where its phase is 82. At `HEAD` `recv-all` cannot reach `MAX-BODY` (§5).
+
+**Prior art.** As §2's: FD-160 and FD-159; the guard byte and the `RLIMIT_DATA` refusal remain
+owed to one `research` run.
+
+⚑ **2026-11-08, session:** `bytes-concat` on an empty list answers ok at any ceiling while a list of one empty chunk at ceiling 0 answers over (the audit's hole 2); step 3 makes both read the same sum against the same ceiling and pins the boundary in a row.
