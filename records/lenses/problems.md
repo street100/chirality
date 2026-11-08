@@ -213,16 +213,16 @@
 
 ### PRB-16 strict positivity accepts a nullary mutual cycle
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - note:     none
 - level:    source
-- about:    lib/surface/data.chiral
+- about:    lib/surface/data.chiral:181-515, the walk over each declaration's strongly connected component
 - claim:    strict positivity is enforced; the row reads `Built - ENFORCED`.
-- measured: two mutually-referencing nullary datatypes are accepted, compile, and diverge at run time. The variance walk at `lib/surface/data.chiral:270`, `:284` recurses into a type constructor's arguments only, and a nullary type constructor has none, so the negative occurrence is never visited. This is a false ENFORCED row rather than a stale one: the check runs and returns the wrong answer. **2026-11-06:** a second miss, a field type written under `the`, is PRB-134.
-- evidence: `lib/surface/data.chiral:247-294`, `:270`, `:284`
-- checked:  2026-09-01
-- owner:    E07 and E79, jointly ⚑ *2026-11-07, `CK42`'s DESIGN audit: mutual negative data is still accepted (v3); a closed divergent term in a type exhausts the checker (v3b, killed at 600 MB); the same term in a case arm on a parameter checks today because `stuck` never evaluates the arm (v3c), and once `CK42` compares arms it does not finish. So `CK14` lands before `CK42`.* ⚑ *Wider than its title, measured by the `CK14` revisit (`records/checker-core.md` CK-13): every cycle whose negative occurrence is written as a sibling's name is missed, a nullary or parametric sibling, in any order, at any length, because the walk targets one name (`lib/surface/data.chiral:188`, `:194`). `CK14` reopened to `open`.*
+- measured: two mutually-referencing nullary datatypes are accepted, compile, and diverge at run time. The variance walk at `lib/surface/data.chiral:270`, `:284` (⚑ `b6a0dae0`'s lines; `E7` rewrote the walk, now `:282-317` with `walk-args` at `:318`) recursed into a type constructor's arguments only, and a nullary type constructor has none, so the negative occurrence is never visited. This is a false ENFORCED row rather than a stale one: the check runs and returns the wrong answer. **2026-11-06:** a second miss, a field type written under `the`, is PRB-134.
+- evidence: `tools/test/samples/e7_reject_mutual_arrow_cycle.prog`, refused by Phase 12; Phase 81 rows R-m1 to R-m5 (`tools/test/samples/e7/`); `lib/surface/data.chiral:282-317`, `:396-468` ⚑ *these lines cited `b6a0dae0`'s `data.chiral:247-294`, `:270`, `:284`, the code `E7` rewrote*
+- checked:  2026-11-08
+- owner:    `E7`, built, Phase 81 its gate (CK16's half folded in; E79 stays built). Before: E07 and E79, jointly ⚑ *2026-11-07, `CK42`'s DESIGN audit: mutual negative data is still accepted (v3); a closed divergent term in a type exhausts the checker (v3b, killed at 600 MB); the same term in a case arm on a parameter checks today because `stuck` never evaluates the arm (v3c), and once `CK42` compares arms it does not finish. So `CK14` lands before `CK42`.* ⚑ *Wider than its title, measured by the `CK14` revisit (`records/checker-core.md` CK-13): every cycle whose negative occurrence is written as a sibling's name is missed, a nullary or parametric sibling, in any order, at any length, because the walk targets one name (`lib/surface/data.chiral:188`, `:194`). `CK14` reopened to `open`.* ⚑ *2026-11-08: FIXED by `E7` at `df2fb833`, gated by Phase 81 (`tools/test/positivity.sh`), 35/0.*
 - from:     BA-27
 
 ### PRB-17 refinement bounds wrap at the I64 extremes
@@ -1875,16 +1875,16 @@
 
 ### PRB-134 strict positivity passes a field type written under `the`, a second miss beside PRB-16
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - note:     none
 - level:    source
-- about:    lib/surface/data.chiral:283, the walk's last arm
+- about:    lib/surface/data.chiral:293-295, the walk's named `t-ann` arm (⚑ `b6a0dae0`'s `:283`, the `_` arm it replaced)
 - claim:    Strict positivity is enforced, the claim PRB-16 measures against (`records/lenses/problems.md:221`).
-- measured: **2026-11-06**, found by the rule probes as E-F10 and E-F11 and re-run at `3c373a40`. `(data Bad () (mk (f (the (type 0) (-> Bad I64)))))` checks clean at exit 0. `(data W ((A (type 0))) (w (f (the (type 0) (-> A I64)))))` with `(data Bad () (mk (x (W Bad))))` checks clean at exit 0, and the probes found the same `W` written without `the` refused. The walk's last arm `(_ (pos-ok))` at `data.chiral:283` takes `t-ann` along with the inert leaves, so the arrow under `the` is never walked. `mentions?` does look inside `t-ann` (`:217`), and the walk calls it only from the arms above `:283`. The probes found the first type fails at lowering once a program builds a self-application from it (`con: unknown data`), which was not re-run here. The two programs are `tools/test/samples/punch/reject_positivity_the_annotation.prog` and `reject_positivity_the_in_param.prog`.
-- evidence: `tools/test/samples/punch/reject_positivity_the_annotation.prog`, `tools/test/samples/punch/reject_positivity_the_in_param.prog`; `lib/surface/data.chiral:217`, `:283`; PRB-16
-- checked:  2026-11-06
-- owner:    `checker-core/CK14`, widened to hold this miss beside PRB-16's
+- measured: **2026-11-06**, found by the rule probes as E-F10 and E-F11 and re-run at `3c373a40`. `(data Bad () (mk (f (the (type 0) (-> Bad I64)))))` checks clean at exit 0. `(data W ((A (type 0))) (w (f (the (type 0) (-> A I64)))))` with `(data Bad () (mk (x (W Bad))))` checks clean at exit 0, and the probes found the same `W` written without `the` refused. The walk's last arm `(_ (pos-ok))` at `data.chiral:283` takes `t-ann` along with the inert leaves, so the arrow under `the` is never walked. `mentions?` does look inside `t-ann` (`:217`), and the walk calls it only from the arms above `:283`. The probes found the first type fails at lowering once a program builds a self-application from it (`con: unknown data`), which was not re-run here. The two programs were `tools/test/samples/punch/reject_positivity_the_annotation.prog` and `reject_positivity_the_in_param.prog`, moved by `E7` to `tools/test/samples/e7_reject_positivity_the_annotation.prog` and `e7_reject_positivity_the_in_param.prog`, and the line numbers above are `b6a0dae0`'s.
+- evidence: `tools/test/samples/e7_reject_positivity_the_annotation.prog`, `tools/test/samples/e7_reject_positivity_the_in_param.prog`, both refused by Phase 12; Phase 81 rows R-a1 to R-a3; `lib/surface/data.chiral:293-295`, `mentions?`'s `t-ann` arm at `:225`; PRB-16 ⚑ *was `b6a0dae0`'s `data.chiral:217`, `:283` and the two `punch/` paths*
+- checked:  2026-11-08
+- owner:    `checker-core/CK14` (`E7`, built, Phase 81), widened to hold this miss beside PRB-16's ⚑ *2026-11-08: FIXED by `E7` at `df2fb833`, gated by Phase 81 (`tools/test/positivity.sh`), 35/0.*
 - from:     none
 
 ### PRB-135 the profile port set is keyed on the wrapper, so a grant of one crossing grants every crossing that shares its wrapper
@@ -2213,28 +2213,28 @@
 
 ### PRB-159 the variance cache assumes a type positive in every parameter at every index, so a type passed with its arguments swapped hides a negative occurrence
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - level:    kernel
-- about:    the variance cache, `lib/surface/data.chiral:250`
+- about:    the variance table, `lib/surface/data.chiral:469-505` (`sp-*`, a greatest fixed point per component) and `sp-in` at `:271` (⚑ `b6a0dae0`'s `:250`, the cache it replaced)
 - claim:    Every accepted data type is strictly positive.
 - measured: **2026-11-07**, found by the `checker-core/CK14` design (probes s1, s4, control s2): with `T a b` holding `(-> a I64)` and `(T b a)`, a type `X` holding `(T I64 X)` checks, and a self-application `(sa (mkx (swap (leaf sa))))` checks (not run).
-- evidence: `docs/arcs/parts/checker-core-CK14.md`, s1, s2, s4; `lib/surface/data.chiral:250`
-- checked:  2026-11-07
-- owner:    `checker-core/CK14` (`E7`), its greatest fixed point per component
+- evidence: `docs/arcs/parts/checker-core-CK14.md`, s1, s2, s4; Phase 81 rows R-s1, R-s4, with MK4 and MK5 red on both; `lib/surface/data.chiral:271`, `:469-505` ⚑ *was `b6a0dae0`'s `data.chiral:250`*
+- checked:  2026-11-08
+- owner:    `checker-core/CK14` (`E7`, built, Phase 81), its greatest fixed point per component ⚑ *2026-11-08: FIXED by `E7` at `df2fb833`, gated by Phase 81 (`tools/test/positivity.sh`), 35/0.*
 - from:     none
 
 ### PRB-160 positivity refuses sound nested types: variance entries are computed newest-first, and mutual containers get no fixed point
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - level:    kernel
-- about:    `lib/module/loader.chiral:722-727`, `sig-datas` built newest first
+- about:    `lib/surface/data.chiral:458-468`, `scc-rev` and `scc-comps` putting every container a component names before it, and `sp-fix` at `:490` (⚑ was `b6a0dae0`'s `lib/module/loader.chiral:722-727`, `sig-datas` built newest first, deleted by `E7`)
 - claim:    A strictly positive data type is accepted.
 - measured: **2026-11-07**, found by the `checker-core/CK14` design: a rose tree over the prelude's `List` cannot be nested inside another type, and a two-container case flips verdict with declaration order (o1, o2 against o3); mutual containers are refused for want of the variance fixed point `docs/elements/catalog.md:109` claims (v1, v2).
-- evidence: `docs/arcs/parts/checker-core-CK14.md`, o1 to o3, v1, v2
-- checked:  2026-11-07
-- owner:    `checker-core/CK14` (`E7`)
+- evidence: `docs/arcs/parts/checker-core-CK14.md`, o1 to o3, v1, v2; Phase 81 rows A-v1, A-v2, A-o1, A-o2, A-o3, A-n3c admitted, MK6 and MK9 red on them
+- checked:  2026-11-08
+- owner:    `checker-core/CK14` (`E7`, built, Phase 81) ⚑ *2026-11-08: FIXED by `E7` at `df2fb833`, gated by Phase 81 (`tools/test/positivity.sh`), 35/0.*
 - from:     none
 
 ### PRB-161 a closed constant of a linear type is rebuilt at every read, so a linear value is used twice, and building it once would free it twice
@@ -2417,4 +2417,18 @@
 - evidence: `docs/arcs/parts/checker-core-CK52.md`, H1, H2
 - checked:  2026-11-08
 - owner:    `checker-core/CK52`, whose build removes the dead arm or names why it stays, and re-points `arity.sh`'s header ⚑ *Twin, found by `CK52`'s DESIGN audit (H3): `check-tparams` has the same dead arm with `subj-none` at `kernel.chiral:1246`, behind `check-tcon`'s count; `CK52` takes it the same way.*
+- from:     none
+
+### PRB-175 `CHIRALITY_COMPILE` does not reach the children a judge spawns through `gj-run-argv`, so Phase 12 runs the promoted compiler under a candidate
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    `prog/gate-test-floor.chiral:173`, `:178`; `lib/evidence/gate-judge.chiral:168`
+- claim:    `tools/test/test-floor.sh:22-24`: each fixture is built through `bin/chirality`, so `CHIRALITY_COMPILE` puts the compiler under test beneath every row.
+- measured: **2026-11-08**, met by `E7`'s step 1 build (`records/checker-core.md` CK-14): run through `tools/test/run-tests.sh` with `CHIRALITY_COMPILE` naming the candidate, Phase 12's rows were built by `bin/chirality-bin`, the promoted binary, so the three moved fixtures read against the old checker; Phase 12 was measured after promotion instead. The judge spawns `bin/chirality compile` and `check` through `gj-run-argv`, and the variable does not reach that child, which reads `bin/chirality:56` and falls back to `bin/chirality-bin`. True at the base, `b6a0dae0`, before `E7`. Which other judges spawn a compiler the same way, and whether the cause is the spawn's environment or the front end's export, was not measured here.
+- evidence: `records/checker-core.md` CK-14, deviation 2; `tools/test/test-floor.sh:22-24`; `bin/chirality:56`; `tools/test/run-tests.sh:48`
+- checked:  2026-11-08
+- owner:    none. The harness's honesty class, beside `records/unit-lane.md:20` (two phases that never read `CHIRALITY_COMPILE`, repaired at `948b64f`)
 - from:     none
