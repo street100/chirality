@@ -25,7 +25,9 @@
 # (650 MB). A cap sized off the guest's free memory let G9 grow to about 6 GB
 # on 2026-11-07 and the VM died with the session inside it, cap or no cap.
 # Inside a contained run CHIRALITY_CONTAINED is set and a nested call execs
-# COMMAND directly. Where the cgroup or namespace cannot be made, the run is
+# COMMAND directly. The cap plus 1536 MB for the session must fit in what is
+# available after every other contained run on the VM has grown to its own
+# cap; otherwise the run is refused rather than queued, and the caller retries. Where the cgroup or namespace cannot be made, the run is
 # refused; CHIRALITY_UNCONTAINED=1 runs it bare, on the caller's say-so.
 
 set -u
@@ -57,11 +59,20 @@ grep -qw memory "$CG/cgroup.subtree_control" || echo "+memory" > "$CG/cgroup.sub
 grep -qw pids "$CG/cgroup.controllers" && ! grep -qw pids "$CG/cgroup.subtree_control" \
   && echo "+pids" > "$CG/cgroup.subtree_control" 2>/dev/null
 
-if [ -z "$MEM" ]; then
-  avail=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)
-  MEM=2048
-  [ "$avail" -ge $(( MEM + 1536 )) ] || refuse "only ${avail} MB available, under the ${MEM} MB cap plus 1536 MB for the session"
-fi
+[ -z "$MEM" ] && MEM=2048
+# The check runs for an explicit -m too, and it counts the other contained
+# runs on this VM (other sessions included): each may still grow by its cap
+# less its current use, and two 2048 MB runs that both passed a check taken
+# at their own start can together take the 1536 MB the session needs.
+avail=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)
+others=0
+for o in "$CG"/chirality-contain-*; do
+  [ -d "$o" ] || continue
+  omax=$(cat "$o/memory.max" 2>/dev/null); ocur=$(cat "$o/memory.current" 2>/dev/null || echo 0)
+  case "$omax" in ''|max) continue ;; esac
+  room=$(( (omax - ocur) / 1048576 )); [ "$room" -gt 0 ] && others=$(( others + room ))
+done
+[ $(( avail - others )) -ge $(( MEM + 1536 )) ] || refuse "only ${avail} MB available with ${others} MB still claimable by other contained runs, under the ${MEM} MB cap plus 1536 MB for the session"
 
 G="$CG/chirality-contain-$$"
 mkdir "$G" 2>/dev/null || refuse "cannot make $G"
