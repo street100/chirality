@@ -1218,3 +1218,5 @@ Paused on the author's word (the host was overloaded). Session 795d33d3. Scratch
 
 
 **Added after the CK51 design.** Shape B: a weight budget of 4096 on `E289`'s read-back, elided as `(t-global "#(elided)")`; builds after `E289`. H1 is live today without closures (nested shared `let`s, 40 deep, hit the cap in `quote-val`). PRB-182 (control bytes printed raw) owned by `checker-core/CK53`; PRB-183 (`conv` 2^N over shared values) owned by `CK54`. MO12's revisit of `bug-classes.md` gains CWE 407/400 and CWE 150. Queue: **MO118** `pipeline-audit` DESIGN on `CK51`; Shard 3's sweep (mine, inline) before `CK53`'s design.
+
+**Added after the CK51 audit (PASS, minted `E292`).** Q5 splits the budget (`want` at most half), the budget charges row labels and pattern variables, rows W5 to W8 and mutants added. For MO51 (stale citations): `docs/arcs/parts/checker-core-CK49.md` cites `tools/test/doc.sh:398` and `tools/test/pretty.sh:593` as `r-mismatch` fixtures and neither line builds one. Queue: **MO119** `design-to-spec` on `E292`.
