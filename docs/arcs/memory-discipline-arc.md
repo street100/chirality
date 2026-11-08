@@ -228,3 +228,11 @@ answered; `substrate-floor/SU15` (`docs/arcs/substrate-floor-arc.md:200`) still 
 collector outside the TCB"*, which CI21 refuses.
 
 **Reclamation's ruling, recorded.** The author ruled on 2026-10-03, queue row CI21 (`.planning/DISPATCH-QUEUE.md:629`): *"dynamimc through careful static is the most faithful description of what we'd do. So basically a but fancy"*. Canonical reclamation is fully static, with no runtime collector and no reference counts: linear values freed or reused in place at their last use (`M3`, `E83`), phase-scoped values in regions freed whole (`M2`, `M9`), freed bytes zeroed (`M2`, `M3`). `E83`'s free compares a cell's address with the current scope mark at run time to pick the list a cell joins, never to decide whether it is live, on `E82`'s precedent; the author keeps a veto on it and on zeroing every freed cell regardless of label (`docs/arcs/parts/memory-discipline-M3.md` §9, §10).
+
+## Roster, rows added 2026-11-08
+
+Appended here so no cited line above moves.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `memory-discipline/M15` | the refined surface over the pool's raw reads and writes: `pool-read` and `pool-write` with offset and length refined against the pool's size, so a literal or provable access is checked at compile, the way `mem-put-checked` sits over `pool-write`. `E267`'s SPEC audit found that a refinement on the raw extern alone refuses every computed length the kernel cannot prove (`lib/typing/kernel.chiral:1636-1648` has no run-time fallback), so the raw extern keeps its run-time arms (negative length, a wrapping sum: PRB-180, PRB-181) and this row adds the compile-time half above it. Shard 6 of `docs/banks/attack-position.md` applies | pool | law | new | 1 | open | |

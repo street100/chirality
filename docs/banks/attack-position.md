@@ -131,7 +131,7 @@ The position `memory-discipline/M3` (`E83`) takes under CI21 (`.planning/DISPATC
 ### Shard 6: the index into a table · **unswept**
 
 CWE 129 (`CVCWECSV:112`), 839 (`:675`), 1342 (`:922`), and a secret index as an
-address, 208 (`:182`).
+address, 208 (`:182`); an offset plus a length that wraps before the bounds comparison, 190 (`:165`), 680 (`:578`), found by `E267`'s sweep (PRB-180, PRB-181).
 
 ### Shard 7: the crossing · **unswept**
 
