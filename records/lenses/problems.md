@@ -1093,7 +1093,7 @@
 
 ### PRB-78 `i64->str` segfaults on `INT64_MIN`, because negation overflows to itself
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - note:     none
 - level:    source
@@ -1104,7 +1104,7 @@
 - checked:  2026-09-23
 - owner:    none
 - from:     none
-- element:  `substrate-floor/SU19`, set 2026-11-06. Before that UNASSIGNED: no roster row held it, re-checked 2026-09-23. **The arc that owes one is [[arcs/substrate-floor-arc]]**: the faulting body is `nb-i64s` in `lib/lowering/tal/bytes.chiral`, which is that arc's S3 group and `substrate-floor/SU8`'s module under `E25`, and the wrap that causes it is the `INT_MIN` case `substrate-floor/SU7` already names as wanted at `docs/arcs/substrate-floor-arc.md:184`. Neither row states the defect. [[arcs/crypto-primitives-arc]] is the first consumer to meet it: requirement 3's vector gate prints lanes and a 64-bit permutation produces this one. `emitted-speed/X8` and `X9` are open and neither reaches the prelude's string layer **2026-11-06:** `tools/test/samples/punch/runs_i64str_int_min_segv.prog` reproduces it at `b2386127`, exit 139, and re-ran at `3c373a40` to print `before` and die with SIGSEGV, exit 139. `substrate-floor/SU19` holds it.
+- element:  `substrate-floor/SU19`, set 2026-11-06. Before that UNASSIGNED: no roster row held it, re-checked 2026-09-23. **The arc that owes one is [[arcs/substrate-floor-arc]]**: the faulting body is `nb-i64s` in `lib/lowering/tal/bytes.chiral`, which is that arc's S3 group and `substrate-floor/SU8`'s module under `E25`, and the wrap that causes it is the `INT_MIN` case `substrate-floor/SU7` already names as wanted at `docs/arcs/substrate-floor-arc.md:184`. Neither row states the defect. [[arcs/crypto-primitives-arc]] is the first consumer to meet it: requirement 3's vector gate prints lanes and a 64-bit permutation produces this one. `emitted-speed/X8` and `X9` are open and neither reaches the prelude's string layer **2026-11-06:** `tools/test/samples/punch/runs_i64str_int_min_segv.prog` reproduces it at `b2386127`, exit 139, and re-ran at `3c373a40` to print `before` and die with SIGSEGV, exit 139. `substrate-floor/SU19` holds it. **FIXED 2026-11-08 by `E273`** (commit 6d9fcd28): `nb-digits` and `nb-fill` take the magnitude as the unsigned word, divided by `mulhu` and `shr` (`lib/lowering/tal/bytes.chiral:257-327`); the fixture, moved to `tools/test/samples/e273_i64str_int_min.prog`, prints `-9223372036854775808` and exits 9, and Phase 71 (`tools/test/i64-str.sh`) asserts it beside the `-9223372036854775807` control, every power of ten and both ends of the range, with three mutants each reddening it (`records/substrate-floor.md` SU-06).
 
 ### PRB-79 `refine.chiral` defers its own second half to `E41`, which is region types
 

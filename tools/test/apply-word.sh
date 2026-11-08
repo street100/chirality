@@ -37,12 +37,12 @@
 #
 # ─── R6 NEEDS A BASELINE BINARY ─────────────────────────────────────────────
 # `bin/chirality-bin` is tracked, so the last promoted compiler is recoverable
-# from git.  E185_BASE_REV names the revision and defaults to `13238271a092d33b8e50057288811cb9878702d3`, E257
-# step 2's promotion (the note at this file's end).  It was `ccff8e8`, the last commit
+# from git.  E185_BASE_REV names the revision and defaults to `6d9fcd28`, E273
+# step 1's promotion (the note at this file's end).  It was `ccff8e8`, the last commit
 # before E185's own promotion, until E200 moved every root's bytes, then
 # `30b288b`, E200's promotion, until E241 step 1 moved them, then `e299c0e` until
-# step 2, `526cab9` until step 3, and `34af25c`, step 3's promotion, until M11
-# moved them, `e8607b9a`, M11's, until E257 step 2 moved them, each the promotion of the change before.  E185_BASE_CC overrides it
+# step 2, `526cab9` until step 3, `34af25c` until M11, `e8607b9a` until E257 step 2,
+# and `13238271`, E257 step 2's, until E273 moved them, each the promotion of the change before.  E185_BASE_CC overrides it
 # with a path.  With neither, R6 scores `nobase` and this script exits 1: an
 # unscored control is not a passing one.
 #
@@ -144,7 +144,7 @@ bad() { echo "  FAIL  $1"; fail=$((fail+1)); }
 
 # ─── the baseline compiler for R6 ───────────────────────────────────────────
 BASE_CC="${E185_BASE_CC:-}"
-BASE_REV="${E185_BASE_REV:-13238271a092d33b8e50057288811cb9878702d3}"
+BASE_REV="${E185_BASE_REV:-6d9fcd28}"
 if [ -z "$BASE_CC" ] && [ -n "$BASE_REV" ]; then
   BASE_CC="$TMP/base-cc"
   if ! ( cd "$REPO" && git show "$BASE_REV:bin/chirality-bin" ) >"$BASE_CC" 2>/dev/null || [ ! -s "$BASE_CC" ]; then
@@ -367,3 +367,16 @@ exit 0
 # under the step 2 candidate: 57,720 and 70,008 bytes. The default moves from `e8607b9a` to
 # `13238271a092d33b8e50057288811cb9878702d3`, the commit holding the promoted binary. This note sits below the
 # last command because the lines above it are cited by number.
+#
+# ⚑ E273 STEP 1 IS THE SEVENTH SUCH CHANGE, AND THE PIN MOVED AGAIN. `nb-digits`,
+# `nb-fill` and `nb-i64s` were rewritten over the unsigned magnitude, the
+# quotient by `mulhu` and `shr`, and they sit mid-chain in `native-lib`, which
+# every image carries, so every later routine's address moved. The compiler
+# kept its size, 2,044,280 bytes, and the fixture's image moved without
+# growing: 70,008 bytes under `13238271`'s binary and under the step 1
+# binary, differing from char 275. Measured 2026-11-08 before the move:
+# `13238271`'s binary and the one E273 replaced emit the fixture byte for byte,
+# so R6 was green up to this change and red only for it. The default moves
+# from `13238271a092d33b8e50057288811cb9878702d3` to `6d9fcd28`, the
+# commit holding the promoted binary. This note sits below the last command
+# because the lines above it are cited by number.

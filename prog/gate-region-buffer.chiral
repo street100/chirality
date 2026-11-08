@@ -328,7 +328,7 @@
 ; the pinned wants a row reads by name
 (def grb-want (-> Str Str)
   (lam (w)
-    (cond ((str-eq w "@Q@") "4044b18aa6223cd410728edfe2880e3c7f71a7b1e1d1b4571e9b44d0867cf3d0")
+    (cond ((str-eq w "@Q@") "b2319c4211827da732d62e0c6c2fffc9453893ff3dce01ebee2d1c70484253d9")
           ((str-eq w "@A1@") "==E259== acc go sget64=1 sget16=0 sput64=1 sput16=0 bget=0 bput=0")
           ((str-eq w "@A2@") "==E259== acc go sget64=0 sget16=1 sput64=0 sput16=1 bget=0 bput=0")
           ((str-eq w "@A3@") "==E259== acc go sget64=0 sget16=0 sput64=0 sput16=0 bget=1 bput=1")
@@ -553,3 +553,9 @@
                                  (true (gj-ok c1 lab))
                                  (false (gj-fail c1 lab (grb-c3 "got [" got (grb-c3 "], want [" grb-mut-names "]"))))))))
                       (gj-tally "region-buffer" (grb-muts c2 cc ls tmp ms)))))))))))))
+
+; ⚑ Q RE-PINNED BY E273 STEP 1 (2026-11-08). Q's want is the sha256 of
+; q_no_buffer's ELF under the promoted compiler, so a change to native-lib, which
+; every image carries, moves it. E273 rewrote nb-digits, nb-fill and nb-i64s
+; mid-chain: the ELF stays 70,008 bytes and differs from char 275, 4044b18a under
+; c7540c46's binary and b2319c42 under E273's. The pin moved in place at :331.
