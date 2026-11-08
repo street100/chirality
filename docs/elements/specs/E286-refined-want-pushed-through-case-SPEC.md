@@ -3,7 +3,7 @@ element: E286
 slug: refined-want-pushed-through-case
 title: **A refined want pushed through case arms and let bodies**
 design: arcs/parts/checker-core-CK39.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -62,7 +62,7 @@ each a single `bin/chirality check`, one at a time. No program was run and nothi
 | the gate's home, design §5 question 6 | deferred to here | `records/author-calls.md:545`, `:546` rule every gate native. The template is `tools/test/linear-record.sh` with `prog/gate-linear-record.chiral`, as `E275` and `E276` follow it. Every verdict here is a checked program's, so there is no witness root; the rows import `prelude/prelude` alone and every mutant edits only `typing/kernel.chiral`, so one blob per row serves every compiler | constrains: Phase 83, §4 |
 | the phase number, `tools/test/run-tests.sh:359` | none | "a gate takes the first number that collides with nothing". Registered at `HEAD`: 61 the highest (`:415`); the working tree adds `run_phase 46`, uncommitted. Claimed in `docs/elements/specs/`, the untracked file included: 62 to 82, 82 by `E285` (`E285-timing-model-SPEC.md:24`). `grep -rnE '(Phase\|phase\|run_phase) 8[3-9]'` over `docs`, `records`, `tools`, `prog` and `.planning` finds nothing | constrains: Phase 83 |
 | names | nothing said | `git grep` finds no `refine-pushes?`, `gate-refine-push`, `refine-push.sh` or `samples/e286` under `lib/`, `prog/`, `tools/` or `docs/` at `HEAD` | agrees |
-| other gates on the kernel's text | nothing said | `arity.sh`, `diag.sh`, `membrane.sh`, `linear-mint.sh` and `effect-row.sh` read or patch `kernel.chiral`; none names `check`'s lines, and no SPEC under `docs/elements/specs/` holds a needle on them (`grep` for the three changed texts: empty). No `Judg` arm is added, so Phase 24's counts stand | agrees |
+| other gates on the kernel's text | nothing said | `arity.sh`, `diag.sh`, `membrane.sh`, `linear-mint.sh`, `effect-row.sh` and `mutant.sh` (`:290-298`) read or patch `kernel.chiral`; none names `check`'s lines, and no SPEC under `docs/elements/specs/` holds a needle on them (`grep` for the three changed texts: empty). No `Judg` arm is added, so Phase 24's counts stand | agrees |
 | the build's sources | nothing said | as `E275` §2 and `E276` §2 measured: the judge imports `runtime/proc` and `evidence/gate-judge`, both carrying foreign uncommitted edits in the shared tree at `cbd1680e`, and several suite scripts read `git show "$BASE_REV:…"` | constrains: every build and suite run in a detached worktree (§3) |
 | emission | nothing said | the change is in the checker. The design's scan (§2) and its audit's walk over 694 files find no def, `the` or argument in `lib/`, `prog/` or `tools/test/` that puts a `case` or `let` at a refinement, so the compiler's own check takes no new branch and its output cannot move | constrains: expect `C1 == C2` |
 | `E276`'s gate, `docs/elements/specs/E276-lets-inferred-type-does-not-SPEC.md:446`, `:526` | if `E276` lands first, this build re-pins its L1 to `load: cannot prove refinement` and drops L1 from its MT1 red set | the same condition is written on `E276`'s MT4 too: "R1 to R15, and L1 when `L1-LINE` is `LET`" (`:529`). With this element in, `E276`'s L1 is a refined want over a `let`, routed to `check-let` and never to `infer-let3`, so it reads `load: cannot prove refinement` under M0, MT1 and MT4 alike (probe X1, by model) | constrains: the re-pin takes L1 out of MT1's and MT4's sets (§3 step 1) |
@@ -125,7 +125,7 @@ refuses the whole case. No verdict in §4 depends on the order; the class is the
 element would widen its reach. `E275`, `E277` and `E279` may stand either side: the edit
 lands by text over any of them (K3), and no row of theirs moves (design §7). The queue already
 runs `E278` and `E279` before this element, and `E84`'s step 0 waits on this one
-(`docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md:213-214` at `cbd1680e`, the line holding "roster row `checker-core/CK39`"; another lane holds an uncommitted edit to that file).
+(`docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md:215-216` at `25191147`, `built` for `E286` among the five it names, since `E84`'s audit `70302af2`).
 
 **Where the build happens.** Never in the shared working tree. Step 0 makes a detached
 worktree of `HEAD` in the session scratchpad, `W`:
@@ -176,7 +176,8 @@ walk). Any other mover stops the build and is reported with its first diagnostic
     needle). With `E275` to `E279` all in, `(def check` reads `:1262` (design §7); with some,
     by their own deltas.
   - **`E276`'s gate, by text.** In `prog/gate-let-escape.chiral`, the constant `L1-LINE`
-    (`E276` SPEC §3 step 1, *Phase 73*) and the pinned red sets of MT1 and MT4
+    (`E276` SPEC `:270`, §3 step 1, *Phase 73*; its value fixed at `E276`'s step 0, `:176`,
+    by L1's rule at `:446`) and the pinned red sets of MT1 and MT4
     (`E276` SPEC `:526`, `:529`), each found once; record the three texts. `L1-LINE` reads
     `load: let body type mentions the let's binder` and both sets hold L1, since `E276`'s
     step 0 read `load: cannot prove refinement` on a base without this element. Any other
@@ -372,11 +373,21 @@ refused edit hands in the base source as its own, which the judge reads red. The
 each mutant compiler differs from `cc` and its source from the base, runs M0 green on every
 row, and pins each mutant's FULL red set. A row reads red when its verdict differs from the
 table's: an A row that is refused, an R or L row that compiles or whose stderr lacks `REF`.
-A mutant whose red set is empty fails the phase. Every mutant kernel loads (K2), and each
-mutant changes only what a check admits, so each still compiles the compiler's own source,
-which reaches none of these branches (§2, emission). The predicted sets were measured at
+A mutant whose red set is empty fails the phase. Every mutant kernel loads (K2), so `$CC`
+builds each mutant compiler; a mutant's own checker runs only over the row blobs. MT2 and MT3
+change the narrowing of every checked arm, a line the compiler's own source reaches, but no
+mutant compiler compiles that source, and the rows' one import, `prelude/prelude`, imports
+nothing and holds no refinement outside a comment (`lib/prelude/prelude.chiral:122`), so its
+check moves under no mutant: narrowing moves a verdict only against a refinement. The
+predicted sets were measured at
 `cbd1680e` on P3's models, not on a built mutant (no build in this stage); `E276` and `E278`
-are in the base at step 0 and no row here reaches what they change (design §7). The first
+are in the base at step 0 and no row here reaches what they change (design §7). `E275`,
+`E277` or `E279` in the base moves no row either: `E275`'s walk hooks only `check-against`'s
+non-literal refusal, and reads a whole `case` or `let` (under MT4, MT5) by its inferred type,
+bare `I64` from every row's first arm or an infer error (A7), and a pushed arm that refuses
+is a literal (decided by `satisfies` before the hook), an unbounded `c`, or an `x` with no
+ceiling, so it rescues nothing under M0 or any mutant; no row puts a term at a dependent seat
+(`E277`) or a want with a non-constant operand (`E279`). The first
 green run records each set end to end, and a set that differs from the prediction is reported
 with each row's cause before it is pinned. The front end builds five mutant compilers,
 serially.
@@ -417,9 +428,9 @@ reads each of the predicate's two patterns.
     narrowed to a `byte`, without which sexp's `esc-char` and the real `cc-at` stay refused:
     `E84`'s rewrite (design §3 item 4).
   - The prior-art sources unpinned in §2: a `research` run, an `FD` row.
-- **Follow-on:** `E84` consumes this rule; its step 0 waits on `checker-core/CK39` reading
-  `built` (`docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md:213-214` at `cbd1680e`), and its
-  §2 still reads the row as `designed`, `unminted` (`:87`). `E275`, `E277` and `E279` cite
+- **Follow-on:** `E84` consumes this rule; its step 0 waits on `E286` reading `built`
+  (`docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md:215-216` at `25191147`), and its
+  §2 names `E286` at Phase 83, after `E276` and `E278` (`:87`). `E275`, `E277` and `E279` cite
   `kernel.chiral` lines past `:460`, which move by 1, and past `:1133` by 8 (K1); each re-takes
   them at its step 0. `E276` and `E278` are in the base before this element builds.
 - **Related:** [[arcs/checker-core-arc]], [[arcs/parts/checker-core-CK39]],
@@ -427,3 +438,67 @@ reads each of the predicate's two patterns.
   `E275`, `E276`, `E277`, `E278`, `E279`, `checker-core/CK10`, `checker-core/CK48`,
   `records/lenses/problems.md` PRB-17, PRB-48, PRB-146, PRB-148, [[banks/erasure]],
   [[banks/attack-position]].
+
+## Audit, SPEC level, 2026-11-08
+
+**Verdict: PASS.** No question goes to the author. Read at `HEAD` `25191147`;
+`git rev-list cbd1680e..HEAD -- lib prog bin tools` is empty, and `bin/chirality-bin` at `HEAD`
+is sha256 `17a6769dc042…`, so every `lib/` and `tools/` line above holds. Code read by
+`git show HEAD:`. Probes on `git show HEAD:bin/chirality-bin` over a `git archive` of `bin`,
+`lib` and `prog`, each one `bin/chirality check`, one at a time, under
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e286a/`.
+No program was run and nothing was built.
+
+**Probes, this audit.**
+
+| # | probe | result |
+|---|---|---|
+| B1 | §4's fifteen row sources, rewritten from the table | byte-identical to §2's; every one exit 1, `load: cannot prove refinement` (P1) |
+| B2 | §2's ninety model sources (pushed, MT1 to MT5), each transformation read against the mutant it models | every verdict P2 and P3 record; every refusal is `load: cannot prove refinement` |
+| B3 | §3's step 1, taken from this file, applied to `HEAD`'s kernel and to the `E279` audit's composed kernel (`scratchpad/e279a/r2/joint/`) | each old text once in each; byte-identical to K1's and K3's; 1729 and 1932 lines; declare `:461` and `:465`, `(def check` `:1136` and `:1268`; `check-let` `:1182`, `proc-branch2` `:1489`, `check-against` `:1640` on K1 |
+| B4 | the five needles, taken from §4's table, `grep -cF` in `HEAD`'s, K1's, the composed and K3's kernel; then each applied by `linear-record.sh`'s `awk` to K1 and K3 | MT1, MT4, MT5: 0, 1, 0, 1. MT2, MT3: 1 in all four. Each patch changes one line. All ten mutant kernels and both K1 and K3 load under a root importing `typing/kernel`, K3's over the composed `lib/`; control, the predicate's pattern at arity 2, `load: branch binds the wrong number of names` |
+| B5 | step 0's four re-take texts, `grep -nF` | `HEAD` `:460`, `:1127`, `:1133`, `:1491`; composed `:464`, `:1259`, `:1265`, `:1659`, once each |
+| B6 | `E276`'s L1 under its full header `H` (`E276` SPEC `:403-418`), base and pushed; `lt-of` pushed | L1 `load: cannot prove refinement` both ways; `lt-of` `OK` (X1) |
+
+**Checked and holding.** Every `kernel.chiral` citation in §1 and §2 at `HEAD`, and
+`surface.chiral:403-416`, `sexp.chiral:61-62`, `linear-record.sh:14-16`, `:48-57`,
+`run-tests.sh:359`, `:415`, `registration.sh:31-33`, `author-calls.md:545`, `:546`,
+`E285` SPEC `:24`, `ledger.md:529`, `:539`, `checker-core-arc.md:657`, `:666`,
+`status-ledger.md:224`, PRB-48's `owner:` at `problems.md:680`, `working-discipline.md:15-72`.
+MT2's replacement names only `proc-branch2`'s parameters, the same in the composed kernel.
+The red sets re-derived by reading the kernel, each matching B2: MT2 sends each arm's body to
+the other polarity, which the swapped model holds pair for pair; MT4 and MT5 send A2, A8 and the
+case rows back to `check-against`, whose whole-term infer gives bare `I64` or, for A7, an
+infer error. Phase 83: across all 195 SPECs (none untracked now) the claims run 62 to 82, and
+83 appears only as this element's, in `E84` `:963`, `:1033` and the queue. The check census
+reads 399 roots at `HEAD`, no symlink. No other SPEC's needle meets this element's added text.
+Gate scripts' embedded sources (`recording.sh:264`, `pretty.sh:191`) hold no `case` or `let`
+at a refined want, beyond the design's 694-file walk. The land is `E276`'s word for word, with
+this element's paths and `prog/gate-let-escape.chiral` added to `L`. The re-pin covers `E276`
+SPEC `:446` (L1's line), `:526` and `:529` (MT1's and MT4's sets): with this element in, L1
+reaches `check-let`, never `infer-let3`, under M0 and every `E276` mutant, and no other
+`E276` row holds a `case` or `let` at a refined want (read across R1 to R15, A1 to A5).
+
+**Fixes in place.**
+
+- `E84`'s step 0 and §2 moved at `70302af2`: §3 *Order* and §5 cite `:215-216`, which reads
+  `built` for `E286`, and `:87`, which names `E286` at Phase 83. The "uncommitted edit" and
+  "still reads `designed`, `unminted`" were stale.
+- §2's gates on the kernel's text add `mutant.sh` (`:290-298`); its two needles do not meet
+  this element's text.
+- Step 0 cites `L1-LINE` at `E276` SPEC `:270`, its value at `:176` by the rule at `:446`.
+- §4: the claim that each mutant "still compiles the compiler's own source, which reaches
+  none of these branches" was false for MT2 and MT3, whose line every checked `case` reaches,
+  and beside the point, since `$CC` builds every mutant compiler. It now says why no mutant
+  moves the rows' one import. §4 also states that `E275`, `E277` and `E279` in the base move
+  no row, which it had said only of `E276` and `E278`.
+
+**Prior art.** Re-queried at `25191147`: `Dunfield`, `Rondon`, `Local Type Inference` 0 in
+`records/findings.md`. The three sources stay owed to a `research` run (§5).
+
+**Holes, each owed a row.** `E276` SPEC `:176` records `L1-LINE` as
+"`load: cannot prove refinement` unless `CK39` landed", where `:446` sets it to `LET` when
+step 0 reads that line, and the base reading is that line whether `CK39` landed or not. The
+⚑ note fixes the order, so `:446`'s value governs; step 0 here stops on any other value.
+
+**Next step:** `implement` `E286` once `E276` and `E278` read `built`.
