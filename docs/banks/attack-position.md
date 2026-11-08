@@ -139,6 +139,39 @@ An extern, a syscall, a port. CWE 843 (`CVCWECSV:678`), 822 (`:658`),
 686 (`:584`), 170 (`:147`). Owners named in [[bug-classes]]: `enforcement/N70`
 for the extern table.
 
+### Shard 8: a program nobody trusted, run against gates · **swept (2026-11-08)**
+
+The position the author's ruling at `records/author-calls.md:758` opens: code whose source is not trusted (a plugin, model-written code, a peer's program) run under fuel (`enforcement/N74`) and an empty or named effect row, and asked everything one would want to know about a program one did not write (`enforcement/N75`, *"gates that test arbitrary programs for all the things you would want to know about a program you dont know about but can run against gates"*). Researched inline, `records/findings.md` FD-175. Two classes fall out of the port boundary and are not this shard's: code that skipped its producer's type system fails the receiver's checker, and bytes ill-typed at the port fail its verify ([[category-bridge]] `:40-43`, `:66-70`; Necula's proof-carrying code, FD-175 §1). What remains is a program that is well typed and still hostile, or whose cost or behaviour no static check reaches.
+
+| class | family | precedent (FD-175) | held by |
+|---|---|---|---|
+| a run that never halts, or exhausts the host | A resources | Wasmtime fuel interrupts at the same point for the same budget; EVM gas, whose per-instruction price diverges from real cost up to 50x (Broken Metre) | `N74`'s fuel, priced from the cost grade's own units (`N30`, `E38`), so the meter and the grade cannot diverge the way gas did |
+| cost that grows faster than its input | A resources | SlowFuzz: resource-guided search finds 41x on insertion sort, 300x on bzip2 | gate: fuzzing guided by steps and peak, and the same program run at several input sizes with the growth fitted |
+| an effect or system call outside the declared row, attempted even when denied | B authority | Wasm modules declare their imports at load | type for the call; gate for the attempt: each denied attempt logged as a verdict |
+| a probe for ambient authority: environment, files, network, clock | B authority | | gate: the run's environment is empty, and each read of an absent source is a verdict |
+| a handle leaked, or closed twice | B authority | | type where handles are linear (`checker-core/CK31`, `E260`); gate at exit for the rest |
+| outputs that vary with a secret input | C flow | secure multi-execution (Devriese and Piessens) runs once per level; hypertesting compares pairs of runs (ICSE 2024); QuickCheck finds noninterference counterexamples | gate: the program run on pairs of inputs that differ only in the secret, public outputs compared |
+| run time that varies with a secret | C flow | dudect: fixed against random classes, Welch's t, \|t\| over about 4.5 to 5 a leak; a pass does not prove constant time | gate: dudect's test over steps and wall time; a pass is recorded as evidence only |
+| an access pattern or allocation size keyed on a secret | C flow | | gate: the address and size trace compared across the pair runs above |
+| a covert output: exit code, allocation size, timing | C flow | | gate: every observable the run has, compared across the pair runs |
+| a different answer on a second run or another host | D behaviour | Wasmtime: fuel alone does not make a program deterministic; NaN payloads and host functions leak | gate: repeated runs and varied environments compared; the evaluator canonicalizes NaN |
+| an output that does not parse at its declared type | D behaviour | | the port's verify ([[category-bridge]] `:40`) |
+| a crash, trap or wrong answer at an edge input | D behaviour | coverage-guided fuzzing | gate: fuzzing under fuel, each trap a verdict |
+| a declared property that does not hold | D behaviour | QuickCheck | gate: the property tested over generated inputs |
+| a construct that triggers an open soundness hole | E malicious use | every open soundness PRB carries its repro (PRB-146 to 149, PRB-177) | gate: one detector per open soundness hole, matching its trigger's shape, retired when the hole's element builds |
+| a checker bomb: a type that doubles under normalization, a deep unfold | E malicious use | `E289`'s rows S0 to S2 hit 1024 MB in the refusal's quote | the checker's own fuel (`v-fuel`, `lib/typing/kernel-core.chiral:18-43`) and `N74` applied to checking itself |
+| an output bomb: a small output that expands downstream | E malicious use | bzip2's 300x (SlowFuzz) | gate: output size against declared bound, and a consumer's expansion ratio |
+| an escape: an unsafe extern, a computed jump, a write to code | E malicious use | Java's complex verifier led to sandbox escapes (Wasm memory-safety verifier paper) | type for externs (`enforcement/N70`); limit today: the image is one read-write-execute segment (MD-17), so a write to code is not refused by the hardware |
+| source written to read differently than it compiles | E malicious use | Trojan Source, CVE-2021-42574 (bidi controls), CVE-2021-42694 (homoglyphs) | the reader refuses them (PRB-102) |
+| a dormant trigger keyed on date, input or environment | E malicious use | | gate: runs under varied clock, inputs and environment compared |
+| behaviour that changes when it detects observation | E malicious use | split personality: Balzarotti et al. record on a reference host and replay in the analysis host, flagging divergence (NDSS 2010) | gate: the instrumented run and an uninstrumented run compared by replay |
+| a speculative-execution gadget: a bounds check, then a load the check should guard | F physical | oo7 (static, all fifteen v1 litmus patterns), SpecFuzz (forced mispredictions), Teapot; pattern scanners are imprecise (Kasper) | gate over the emitted code, static and by forced misprediction |
+| a cache probe loop (flush, then time) | F physical | Flush+Flush evades counter-based detection | gate: the flush instruction's use in emitted code, which chirality's lowering never needs |
+| access patterns that hammer adjacent memory rows | F physical | MASCAT finds rowhammer attributes statically; the clflush pattern is x86's alone | as the row above |
+| a wrong result under an injected bit flip or skipped instruction | F physical | software glitch simulators skip 1 to 10 instructions and flip registers; a countermeasure for one fault model can weaken another (FD-175 §6) | gate: a fault-injection run over the emitted code, several fault models at once |
+| a result that differs across platforms (floating point, overflow) | F physical | Wasmtime's relaxed SIMD and NaN | the evaluator fixes the semantics; gate: two targets compared |
+| a well-typed lie about the outside world | residue | | agreement across independent sources ([[category-bridge]] `:70`), never a check |
+
 ---
 
 ## 3. Cross-cuts
