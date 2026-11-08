@@ -74,3 +74,12 @@ carry arc-local ids `X1` to `X9` per
 - evidence: `docs/arcs/parts/emitted-speed-X5.md:76`, `:160-161`, `:229`, `:248`, `:328`; `docs/elements/specs/E281-gcc-control-SPEC.md:62`, `:65`, `:217-224`; `docs/elements/specs/E280-pass-set-grade-SPEC.md:35`; `lib/lowering/compile-back.chiral:251-254`; `lib/lowering/x64/emit.chiral:11-12`; `lib/lowering/compile-emit.chiral:394`; `docs/elements/ledger.md:534`
 - checked:  2026-11-08
 - element:  `E281` (`emitted-speed/X5`), state unchanged
+
+### ES-07 the shipping compiler's ChaCha20 block against `gcc -O2`, measured
+
+- state:    FIXED
+- claim:    Requirement 3 of `docs/arcs/emitted-speed-arc.md` (`:267-273`) asks for one doc under `docs/benchmarks/` naming `bin/chirality-bin` by sha256, with a host block, a date and the backend, quoting a band against a named outside control. The design's probe P8 put the gap at 72x by minima and 46x to 81x by medians under rising load (`docs/arcs/parts/emitted-speed-X5.md:98`).
+- measured: **The tree moved: `E281` built the figure.** `tools/test/contain.sh -- tools/bench/crypto-kernel.sh gcc`, 2026-11-08, on `bin/chirality-bin` `c529ea961d037a5e12ddfcaef9cadfc7d8680850aa4ab5c418bea78406f631ad`, 2,044,280 B, in a clean worktree of `c7540c46`, `gcc` 12.2.0, pass set `fold x64-peep (read at HEAD)`, 12 vCPU `Intel(R) Xeon(R) Processor`, load 1.27 rising to 1.83. Both sides agree at 1, 5,000, 25,000 and 200,000 blocks and equal 3840405776 at one block (`RFC8439:577`). By the per-block slope over two lengths per side, three interleaved passes of eleven rounds: `gcc -O2` 145.0 ns per block, band 145.0 to 237.5; chirality 10,100.0 ns, band 10,100.0 to 15,050.0; **ratio 69.7x by pooled minima, band 60.2x to 73.9x** over the six per-pass ratios. The four mutants MC, MN, MV and MP each read their predicted output and exit code. Context: 9 packed `xmm` lines in the `-O2` listing where P9 counted 99 over the probe's own C source (`emitted-speed-X5.md:99`), 0 at `-fno-tree-vectorize`, whose 1,000,000-block minimum is 0.193 s against 0.157 s vectorized. P8's 72x by minima falls inside the band and its 46x and 81x by medians outside it. No bar is set; the ratio is `records/author-calls.md:54` and `:633`.
+- evidence: `docs/benchmarks/chacha20-gcc-control.md`; `tools/bench/crypto-kernel.sh:200-373`; `docs/elements/specs/E281-gcc-control-SPEC.md` §3, §4; `docs/arcs/parts/emitted-speed-X5.md:91-99`; `lib/crypto/chacha.chiral:150-155`; `RFC8439:577`
+- checked:  2026-11-08
+- element:  `E281` (`emitted-speed/X5`), built

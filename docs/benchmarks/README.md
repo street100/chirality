@@ -39,6 +39,11 @@ Consolidated speed/scale measurements for chirality. Five docs live here:
   3.3x on a one-load read. Maps every cost to the ask that covers it, and flags
   seven gaps with worked examples. Sets no bar.
 
+- **[chacha20-gcc-control.md](chacha20-gcc-control.md)**: ChaCha20's block on
+  `bin/chirality-bin` `c529ea96…` against `gcc -O2` on 2026-11-08, by the per-block
+  slope over two lengths per side: **69.7x**, band 60.2x to 73.9x. Both sides agree
+  on the folded first word and the RFC 8439 vector. Sets no bar.
+
 ## Shared conventions
 
 These conventions apply to every figure in all four docs; they exist because this
@@ -60,10 +65,10 @@ project has a false-summit history and will not carry an unsourced number.
   results flow into a volatile sink and are cross-checked for equality across
   sides, so a deleted or partially-evaluated kernel fails the equality check
   rather than posting a fake fast number.
-- **Re-runnable where the harness exists.** Scripts are named per doc. Note
-  that the codegen harness (`scaffold/bench/`) is **private-only** — it is
-  stripped from the public mirror by `bin/make-public.sh`; these docs (under
-  `docs/`) are the public record of its results.
+- **Re-runnable where the harness exists.** Scripts are named per doc. The
+  drivers live in `tools/bench/` (`crypto-kernel.sh`, `neuron-loop.sh`). The
+  earlier codegen harness, `scaffold/bench/`, was evicted with the Python backend
+  on 2026-08-31, so the figures it produced cannot be re-run.
 
 *Authority for these docs is the private tree (`/workspace/chirality`);
 they sync to the public mirror via `bin/make-public.sh`. Edit here.*

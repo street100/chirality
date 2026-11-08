@@ -19,7 +19,7 @@ updated: 2026-11-07
 - **The row:** one document under `docs/benchmarks/` carries a band for one
   kernel of this tree's own library, compiled by the shipping
   `bin/chirality-bin` and set beside the same algorithm compiled by `gcc -O2`
-  on the same host, under the conventions `docs/benchmarks/README.md:47-62`
+  on the same host, under the conventions `docs/benchmarks/README.md:52-67`
   states: host and date, the min to max band, a checksum both sides must agree
   on, and inputs that arrive at run time. A driver re-runs it.
 - **Serves:** requirement 3 of [[arcs/emitted-speed-arc]],
@@ -46,7 +46,7 @@ Processor`, 12 vCPU, `MemTotal` 8,153,320 kB, `gcc` 12.2.0.
   control` and `gcc -O2` returns `docs/banks/text.md` alone, and
   `docs/banks/verification.md:189` names `gcc` as a diverse-double-compiling
   leg, which is a different concept. The concept this row touches has one home
-  already, the "Shared conventions" section of `docs/benchmarks/README.md:42-66`,
+  already, the "Shared conventions" section of `docs/benchmarks/README.md:47-71`,
   and two drivers beside it. It has shards elsewhere: `docs/banks/text.md:116`
   owes a wall clock to `docs/benchmarks/`, and [[banks/verification]] places an
   instrument by the stage its branch point sits below, which `emitted-speed/X6`
@@ -57,8 +57,8 @@ Processor`, 12 vCPU, `MemTotal` 8,153,320 kB, `gcc` 12.2.0.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| the conventions: host and date per result, the min to max band with load named, checksum as exit code for scale tests, anti-fold with inputs "at runtime (argv)" and an equality cross-check | `docs/benchmarks/README.md:47-62` | settled text | every doc in the directory |
-| the README's harness line names `scaffold/bench/` as the codegen harness, and `ls scaffold` reports no such directory | `docs/benchmarks/README.md:63-66` | stale text | nothing |
+| the conventions: host and date per result, the min to max band with load named, checksum as exit code for scale tests, anti-fold with inputs "at runtime (argv)" and an equality cross-check | `docs/benchmarks/README.md:52-67` | settled text | every doc in the directory |
+| the README's harness line names `scaffold/bench/` as the codegen harness, and `ls scaffold` reports no such directory | `docs/benchmarks/README.md:68-71` | stale text | nothing |
 | the README lists "Five docs" over six entries, and the directory holds fourteen files | `docs/benchmarks/README.md:10-40`, `ls docs/benchmarks/` | stale text | [[goals/emitted-speed]] condition 5 owns the list |
 | the wall clock recorded rather than gated, the author's 2026-09-01 ruling on `E173`'s matcher, stated in that element's entry and doc | `docs/benchmarks/README.md:28-29`, `docs/benchmarks/text-matcher-prose-lint.md:22-23` | ruled, for that element | the two text-matcher docs |
 | the self-hosted `gcc -O2` driver: C subjects generated in a heredoc, inputs from `argv`, `gcc -O2` builds, a host block naming the compiler's sha256, a min, median, max band with the printed sink | `tools/bench/neuron-loop.sh:132-158`, `:169-175`, `:177-189` | built 2026-10-30 | `docs/benchmarks/neuron-loop-allocation.md` |
@@ -138,7 +138,7 @@ Subtracting §2 leaves four things.
    (`:162-167`). FD-93 reads run-by-run interleaving (§1) on one instance (§2)
    as the reliable form.
 4. **The README's re-run line points at an evicted harness**
-   (`docs/benchmarks/README.md:63-66`), and the new document joins its list.
+   (`docs/benchmarks/README.md:68-71`), and the new document joins its list.
 
 The run-time input the anti-fold convention needs is present: P1 reads `N`
 from stdin through `lib/ports/fd.port:34`, so delta 1's constant-input gap
@@ -220,8 +220,8 @@ not `direct`.
 |---|----------|-------------|-------------------|
 | 1 | Which kernel | RESOLVED: `chacha-block` over counters, the RFC 8439 §2.3.2 key and nonce | requirement 1 (`emitted-speed-arc.md:254-260`) and the back-edge (`:176-179`); §4 |
 | 2 | The control's flags | RESOLVED: `gcc -O2`; the doc prints P9's packed count and one line at `-fno-tree-vectorize` beside it, as context | the row reads `gcc -O2` (`emitted-speed-arc.md:330`); the packed count follows `neuron-loop-allocation.md:94-97` |
-| 3 | How the chirality side gets its input at run time | RESOLVED: stdin, `(read 0 20)` then `str->i64` | `docs/benchmarks/README.md:59-62` asks for inputs at run time and names `argv`; the entry argument carries no command line (P3), `E150` is design (`ledger.md:217`) and the environment does not lower (`render.chiral:195`), so stdin is the run-time path, `fd.port:34` serves it (P1), and the document states the departure from `argv` |
-| 4 | Process start and the arena's ceiling | RESOLVED: each side at two lengths of its own, the figure the slope per block. Each pass yields a slope per side from the minima and one from the medians; the document quotes the minima's ratio over all passes as the point and the min to max of every per-pass ratio, by both statistics, as the band, with the load per pass | P5 to P8; the C lengths clear P5's floor, the chirality lengths stay inside memory at 5,776 B per block; the band and the named load follow `docs/benchmarks/README.md:50-53`, the min-of-11 point with its band `:27` |
+| 3 | How the chirality side gets its input at run time | RESOLVED: stdin, `(read 0 20)` then `str->i64` | `docs/benchmarks/README.md:64-67` asks for inputs at run time and names `argv`; the entry argument carries no command line (P3), `E150` is design (`ledger.md:217`) and the environment does not lower (`render.chiral:195`), so stdin is the run-time path, `fd.port:34` serves it (P1), and the document states the departure from `argv` |
+| 4 | Process start and the arena's ceiling | RESOLVED: each side at two lengths of its own, the figure the slope per block. Each pass yields a slope per side from the minima and one from the medians; the document quotes the minima's ratio over all passes as the point and the min to max of every per-pass ratio, by both statistics, as the band, with the load per pass | P5 to P8; the C lengths clear P5's floor, the chirality lengths stay inside memory at 5,776 B per block; the band and the named load follow `docs/benchmarks/README.md:55-58`, the min-of-11 point with its band `:27` |
 | 5 | Run order | RESOLVED: the four runs (two sides, two lengths) interleave run by run within each pass, three passes, eleven runs per length | `records/findings.md:3583`, `:3585`, FD-93 §1 and §2, `PBBENCHSTAT:375`, `PBLAABER:142` |
 | 6 | The checksum | RESOLVED: the folded first word, printed by both sides and compared; `N = 1` also against `0xe4e7f110` | P1, P4; `README.md:59-62`; `RFC8439:577` |
 | 7 | Where the figures live | RESOLVED: a new `docs/benchmarks/chacha20-gcc-control.md`; the README gains its entry, and its line at `:63-66` names `tools/bench/` in place of the retired Python-oracle bench path | requirement 3 asks for figures naming one sha256 (`emitted-speed-arc.md:267-273`); `crypto-kernel-allocation.md:42` names `7d971a30…`, so a section there would mix two binaries |
@@ -243,7 +243,7 @@ No question needs the author. Audited 2026-11-07, §7.
   (`docs/arcs/emitted-speed-arc.md:16`) and mints the next free number
   tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The outside control: ChaCha20's block on bin/chirality-bin against gcc -O2, on one host.** tools/bench/crypto-kernel.sh gains a gcc mode: a C ChaCha20 block from RFC 8439 §2.3 and a chirality subject over lib/crypto/chacha's chacha-block, each reading its block count at run time (argv for C, stdin for chirality), each printing the first output word folded by xor, compared, and at one block against the RFC 8439 §2.3.2 vector; each side timed at two lengths of its own, the four runs interleaved within each of three passes, eleven runs per length, the figure the per-block slope with its min to max band and the ratio band, the point by the minima and the band over every per-pass ratio by minima and medians; a host block naming the binary by sha256 and size, gcc's version, HEAD, the dirty paths under lib/ and prog/ and the shipping pass set. docs/benchmarks/chacha20-gcc-control.md carries the figures and states no bar | tool | the conventions of docs/benchmarks/README.md:47-62; RFC 8439 §2.3 and its §2.3.2 vector (RFC8439:576-577); a test and a control interleaved on one instance (PBBENCHSTAT:375, PBLAABER:142, FD-93) | published method, adapted | requirement 3 of the emitted-speed arc; every gcc ratio in docs/benchmarks/ before 2026-10-31 measured the evicted backend, and the one since names an earlier binary over a kernel its driver writes; the arc orders this figure before the passes E263 to E266 that move ChaCha's cells | SH |`
+  `| E<NN> | **The outside control: ChaCha20's block on bin/chirality-bin against gcc -O2, on one host.** tools/bench/crypto-kernel.sh gains a gcc mode: a C ChaCha20 block from RFC 8439 §2.3 and a chirality subject over lib/crypto/chacha's chacha-block, each reading its block count at run time (argv for C, stdin for chirality), each printing the first output word folded by xor, compared, and at one block against the RFC 8439 §2.3.2 vector; each side timed at two lengths of its own, the four runs interleaved within each of three passes, eleven runs per length, the figure the per-block slope with its min to max band and the ratio band, the point by the minima and the band over every per-pass ratio by minima and medians; a host block naming the binary by sha256 and size, gcc's version, HEAD, the dirty paths under lib/ and prog/ and the shipping pass set. docs/benchmarks/chacha20-gcc-control.md carries the figures and states no bar | tool | the conventions of docs/benchmarks/README.md:52-67; RFC 8439 §2.3 and its §2.3.2 vector (RFC8439:576-577); a test and a control interleaved on one instance (PBBENCHSTAT:375, PBLAABER:142, FD-93) | published method, adapted | requirement 3 of the emitted-speed arc; every gcc ratio in docs/benchmarks/ before 2026-10-31 measured the evicted backend, and the one since names an earlier binary over a kernel its driver writes; the arc orders this figure before the passes E263 to E266 that move ChaCha's cells | SH |`
 - **Ledger row:**
   `| E<NN> | bench | design | The outside control on ChaCha20: tools/bench/crypto-kernel.sh gcc mode, docs/benchmarks/chacha20-gcc-control.md, two README lines. Check: the mode's two checksums equal at every length both sides run, the C sink constant across runs at the C-only length, and equal to 3840405776 at one block; a run of the mode on today's binary prints a host block naming the pass set, two slopes with bands and a ratio band, and the document's figures are that run's lines; a C subject edited to skip the rounds prints a different checksum and the mode says DISAGREE | SH |` ⚑ 2026-11-08: the check read "the mode's two checksums equal at every length"; `E281`'s SPEC §2 runs both sides at 1, 5,000, 25,000 and 200,000 blocks and C alone at 1,000,000, where the chirality side would allocate 5.78 GB at P2's 5,776 B per block.
   The category `bench` is new to the ledger; the nearest existing ones,
@@ -343,7 +343,7 @@ bank is not: Q13 now names it owed.
   same kind of absence.
 - **R2, one driver, two writers.** `X5`'s `gcc` mode and `X6`'s `trace` mode
   both edit `tools/bench/crypto-kernel.sh`; their builds go one after the other.
-- **R3, the README.** Beyond the two lines §6 changes, `docs/benchmarks/README.md:44`
+- **R3, the README.** Beyond the two lines §6 changes, `docs/benchmarks/README.md:49`
   says "all four docs" and the list omits `crypto-kernel-allocation.md`;
   [[goals/emitted-speed]] condition 5 owns the list.
 
