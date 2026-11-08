@@ -2208,7 +2208,7 @@
 - measured: **2026-11-07**, read by `E278`'s SPEC (`docs/elements/specs/E278-stuck-case-own-neutral-unresolved-SPEC.md`): `and` and `or` are prelude functions under call by value, so both sides evaluate; a Pi comparison evaluates its codomain after its domain failed. Once `E278` compares case arms, that is a second route into PRB-16's divergence, and a cost on every failing comparison. `subsume`'s refusal also quotes both types, evaluating a case's arms, and an `unresolved` value prints as `#-k` in mismatch messages.
 - evidence: the `E278` SPEC; `lib/prelude/prelude.chiral:169`, `:172`
 - checked:  2026-11-07
-- owner:    `checker-core/CK44`, opened 2026-11-07; the printing of an unresolved value is `E278`'s SPEC to give a name
+- owner:    `checker-core/CK44`, opened 2026-11-07; the printing of an unresolved value is `E278`'s SPEC to give a name ⚑ *2026-11-08, split by the `CK44` design (`docs/arcs/parts/checker-core-CK44.md`): 18 strict sites in `lib/typing/kernel.chiral` (15) and `lib/typing/effect-row.chiral` (3), none in `refine.chiral`, stay `CK44`'s; a second route, `subsume`'s refusal quoting both types after the comparison failed (`kernel.chiral:1166-1169`, probe r3: a Pi checked against `I64` still diverges), is the new `checker-core/CK49`'s.*
 - from:     none
 
 ### PRB-159 the variance cache assumes a type positive in every parameter at every index, so a type passed with its arguments swapped hides a negative occurrence
