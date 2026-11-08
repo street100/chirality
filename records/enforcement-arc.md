@@ -798,7 +798,6 @@ narrowed rather than cleared.
 - checked:  2026-11-08
 - element:  none; the register. Pinned 2026-11-08 at FD-172 (`records/findings.md:5503`): glibc's safe-linking keeps the link in the freed cell and XORs it with its address shifted by twelve, aborting on a misaligned pop; jemalloc and musl's mallocng keep no link in any cell; PartitionAlloc keeps the link in the cell byte-reversed with an inverted shadow. A per-region object free list was not searched. Not taken by this run, each its own trigger: q5's linear constant read twice (`LE29`) and q7's default arm of mixed class, which M3 §10 hands its own rows and SPEC. The register's front matter `updated:` and its `## Counts` left as they stand, since no class was added. Nothing under `lib/` or `prog/` changed.
 
-
 ### EN-79 `E240`'s SPEC against `E208` built in full, `E257` built and the native gate rule: steps 1 to 3 built 2026-10-05, step 4's waits met, the gate moves to a phase of its own after the Phase 45 template
 
 - state:    FIXED. The SPEC amended in place, each correction a `⚑` dated 2026-11-08, the file at 299 lines before and after, so `docs/elements/specs/E240-read-only-open-declared-floor-SPEC.md:266` (cited by `docs/elements/specs/E249-keccak-p-1600-inverse-steps-SPEC.md:290`), `:70` and `:119-144` still resolve to the lines they named. `status: audited` and the shape (four rows, two mutants, no count) left as they stand.
