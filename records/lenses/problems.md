@@ -2392,3 +2392,16 @@
 - checked:  2026-11-08
 - owner:    `checker-core/CK52`, opened 2026-11-08
 - from:     none
+
+### PRB-173 after `E288`, six Phase 61 load-refusal fixtures hold two wrong declarations, and their verdicts rest on the loader refusing the first it meets
+
+- state:    OPEN
+- author:   unreviewed
+- level:    gate
+- about:    `tools/test/samples/e259/` fixtures L9 to L13 and L23
+- claim:    A refusal fixture holds one fault, so its verdict names that fault whatever order the loader checks in.
+- measured: **2026-11-08**, by `E288`'s SPEC audit: each declares `hbuf-new` at today's text after its subject; once `E288` narrows `hbuf-new`, that line is a second wrong declaration, and the pinned names hold only because the loader refuses in declaration order (the `M14` design's probes o1, o3).
+- evidence: `docs/elements/specs/E288-hbufs-16-bit-stores-proven-SPEC.md` §6
+- checked:  2026-11-08
+- owner:    `memory-discipline/M14` (`E288`), whose step 1 rewrites the six fixtures' trailing declarations to the narrowed text
+- from:     none
