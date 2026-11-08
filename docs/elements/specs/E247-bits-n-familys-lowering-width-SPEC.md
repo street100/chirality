@@ -56,7 +56,7 @@ measured by the build steps that incur them (§3).
 | `tal-ty=?` (`lib/lowering/tal/check.chiral:68-77`) | one arm, about 3 lines (`K71.md:421`) | exhaustive over its first argument, a default `false` on its second | agrees: `((tt-bits w1) (case b ((tt-bits w2) (bits-w=? w1 w2)) ((tt-word) true) (_ false)))`. A `tt-bits` second argument against `tt-i64` falls to the existing defaults and reads `false` |
 | `const-fits?` (`check.chiral:180`) | nothing; the design names `tal-ty=?` alone in `check.chiral` | ends in `(_ false)`, so an `i-const` at `tt-bits` is refused by `ck-fn` (`:203`). Decision 12 lowers a view of a literal to exactly that constant (`K71.md:355`) | constrains: an arm `((tt-bits w) (bits-fits? w v))`, any value at 64 and `[0, 2^32)` at 32 (decision 4's literal clause, `K71.md:347`) |
 | `lib/lowering/tal/check.chiral` and the closure | nothing | the module is outside `prog/compiler.prog`'s closure: the compiler blob holds no `tal-ty=?` and no `const-fits?` (audit, `grep -c` over the resolved blob), and `ck-fn` runs only in `prog/optimizer-census.prog` and the gate's fixtures (`tools/test/opt-census.sh:37`, `:67-68`) | constrains: the `tal-ty=?` and `const-fits?` arms change no compiler byte, so a mutant there (MT1) builds a compiler equal to its base. Every fixture that imports a compiler module, the TAL fixtures, the agreement fixture and the census, is resolved over the mutant's `JB_LIB` (§4) |
-| `NTalTy`'s matches in `prog/` | nothing | `e185-nt->s` (`prog/e185-apply-word.prog:36-42`) and `e186-nt->s` (`prog/e186-capture-fields.prog:70-75`) match `NTalTy` with no default, and load refuses a non-exhaustive `case` (audit: *"load: non-exhaustive case"* on a three-constructor probe matched over two) | constrains: each gains `((nt-bits w) "nt-bits")` in step 1, or phases `apply-word.sh` and `capture-fields.sh` stop at load. No other match over `NTalTy`, `TalTy` or `Op` outside `lib/` is exhaustive |
+| `NTalTy`'s matches in `prog/` | nothing | `e185-nt->s` (`prog/e185-apply-word.prog:36-42`) and `e186-nt->s` (`prog/e186-capture-fields.prog:70-75`) match `NTalTy` with no default, and load refuses a non-exhaustive `case` (audit: *"load: non-exhaustive case"* on a three-constructor probe matched over two) | constrains: each gains `((nt-bits w) "nt-bits")` in step 1, or phases `apply-word.sh` and `capture-fields.sh` stop at load. No other match over `NTalTy`, `TalTy` or `Op` outside `lib/` is exhaustive. ⚑ 2026-11-08: `E284`'s probe `tools/test/samples/e284/op-probe.prog` prints a type by a `case` over all five `NTalTy` arms with no wildcard (`docs/elements/specs/E284-op-roundtrip-SPEC.md:52`, `:158`), so where `E284` has landed it is a third exhaustive match outside `lib/`, and without a `((nt-bits w) "bits")` arm from step 1 its build fails and phase 79 reads R0 red at the base |
 | `erase-instr`'s `i-const` (`erase.chiral:189-194`) | nothing | an exhaustive match over the constant's `TalTy` | constrains: `((tt-bits w) (xi-ok (n-const dst val)))`, so the emitter's constant env sees the constant and the `bini` forms take it (decision 12) |
 | the signature table (`compile-back.chiral:61-64`, `:327-331`) | generated beside `prim-table`, into the list `lower-defs` receives (`K71.md:346`) | `back-program` appends `prim-table` to the extern table. `prog/optimizer-census.prog:211` rebuilds the same `CEnv` from `prim-table` by name | constrains: the generated table is appended inside `prim-table`'s own definition, so `back-program` and the census read one list with no edit under `prog/`. A table held beside it would leave the census, which is the `ck-fn` row's instrument, typing every `Bits` prim as unknown |
 | the extern refusal at `Bits 32` (`compile-back.chiral:140-141`) | refused *"where its signature is lowered"* (`K71.md:347`) | `nprims->table` returns a list and has no error channel; `back-program` answers `BR`, whose `br-err` is one (`:126`) | constrains: `back-program` answers `(br-err "extern names Bits 32: <name>")` before lowering any def, from a scan of the `NPrim` list; `compile-all` passes a `br-err` out as its error (`lib/lowering/compile-all.chiral:24`). The scan reads every `NTalTy` of a parameter and the result, recursing through `nt-data`'s type arguments, so `(List (Bits 32))` is refused as `(Bits 32)` is. An unused extern is dropped by the peel before it reaches `NPrim` (`E245` C9's reading, `E245 SPEC:162`), so row X1's fixture calls its extern |
@@ -139,7 +139,7 @@ keys. Every other line of steps 2 and 3 reads under any of the three.
   (`:180`); `lib/lowering/tal/erase.chiral` `erase-instr`'s `i-const`
   (`:189-194`). Cross-element: `prog/e185-apply-word.prog`'s `e185-nt->s` and
   `prog/e186-capture-fields.prog`'s `e186-nt->s`, one `nt-bits` arm each (§2),
-  so phases `apply-word.sh` and `capture-fields.sh` still load.
+  so phases `apply-word.sh` and `capture-fields.sh` still load. ⚑ 2026-11-08: where `E284` has landed, the same arm in `tools/test/samples/e284/op-probe.prog`'s type printer (§2).
 - **Change:** §2's arms, each as written there. `BitsW` holds 64 alone here, so
   step 3 adds a width the way the design says one is added, one constructor
   and its arms (`K71.md:323-327`).
@@ -168,7 +168,7 @@ keys. Every other line of steps 2 and 3 reads under any of the three.
   (`:355-391`) and one in `bini-body` (`:967-1033`); `"bin:sar 64"` in
   `x64-clobbers` (`:1443-1465`). Cross-element: `prog/gate-bits.chiral`,
   `E245`'s R15 row, and its fixture under `tools/test/samples/e245/` if the
-  row's fixture must return the value it reads.
+  row's fixture must return the value it reads. ⚑ 2026-11-08: where `E284` has landed, its phase 79 (`docs/elements/specs/E284-op-roundtrip-SPEC.md:240-280`): `tools/test/samples/e284/op-probe.prog`, `prog/gate-op-agree.chiral`, `tools/test/op-agree.sh`.
 - **Change:** `bits-parse` splits at the first space, reads the operation
   by searching `bits-op-all` for the value `bits-op-word` spells as that word
   and the width through `bits-w-of`, and answers `(none)` for anything else,
@@ -182,9 +182,9 @@ keys. Every other line of steps 2 and 3 reads under any of the three.
   imm8 at `w − 1` (`K71.md:352`). The compares' bytes are §2's codes. R15's row
   stops reading `extern does not lower: bits->i64 64` and reads the program's
   exit value, and its mutant ME stays red there, since under ME the stored body
-  holds the bare source names and lowering skips them.
+  holds the bare source names and lowering skips them. ⚑ 2026-11-08: `op-bits` is `Op`'s first fielded constructor. `E284`'s R4 fails closed on it, and R1 counts 17 constructors against 16 accepted externs, since no extern spells a name with a space (`docs/arcs/parts/emitted-speed-X9.md:298`, `:377`, `:390-394`; `E284 SPEC:56`, `:253`, `:256`). Where `E284` has landed, this step owes the extension design question 6 hands the second to land: the probe prints one `bits` line for each name `bits-name` gives over `bits-op-all` and `bits-w-all`, with `op-parse`'s answer and `bits-name` of it; the judge holds each name round-tripping, R4 admits `op-bits` alone at 2 fields, and R1 counts the nullary constructors. This step's edits to `Op`'s sum, `op-name`, `op-parse`'s last line, `op-bytes` and `bini-body` move the needles MU3, MU4 and MU8 match (`E284 SPEC:65`, `:272-273`, `:277`); each is re-pinned to match once, and MU8 takes a fielded constructor other than `op-bits`. Where this element lands first, `E284`'s step 0 stops and its SPEC carries that half (`E284 SPEC:130-132`).
 - **Gate rows:** B1 to B11 at 64, R15 in phase 47. **Mutants:** M-DIG,
-  M-W64, M-FIX, M-CMP32, M-SAR0, M-UNI, M-LTU, M-SIG, ME.
+  M-W64, M-FIX, M-CMP32, M-SAR0, M-UNI, M-LTU, M-SIG, ME. ⚑ 2026-11-08: phase 79 green under the extension, where `E284` has landed.
 - **Build:** the cycle, `C1 == C2`. Then the step's cost: the tracked
   `bin/chirality-bin` and `C1` each compile the new blob fifteen times,
   interleaved in one session, wall clock with `VmHWM` polled at one fixed
@@ -220,7 +220,7 @@ keys. Every other line of steps 2 and 3 reads under any of the three.
   `48 63 C0`, `trunc 64 32` emits `89 C0`. The extern scan refuses an `NPrim`
   whose parameter or result types name `(nt-bits (bw32))` at any depth,
   through `nt-data`'s type arguments, named.
-- **Gate rows:** B1 to B10 at 32, Z1 to Z3, V32, X1, MX, T3.
+- **Gate rows:** B1 to B10 at 32, Z1 to Z3, V32, X1, MX, T3. ⚑ 2026-11-08: where `E284` has landed, phase 79's `bits` lines take width 32 through `bits-w-all` and each conversion at its admitted pairs, outside `bits-op-all`, every name round-tripping (step 2).
   **Mutants:** M-ADD32, M-LTS32, M-PARSE, M-BNOT32, M-NTW, M-VIEW, M-W32,
   M-TRUNC90, M-ZEXT, M-CONV, M-XREF, MT1 at T3, M-UNI at Z3.
 - **Build:** the cycle, `C1 == C2`. `E245`'s phase 47 uses no width 32
