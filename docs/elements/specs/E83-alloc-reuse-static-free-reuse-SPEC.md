@@ -3,7 +3,7 @@ element: E83
 slug: alloc-reuse-static-free-reuse
 title: "**`alloc-reuse`: a static free and reuse for values of a linear type**"
 design: arcs/parts/memory-discipline-M3.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -41,11 +41,11 @@ each again on the commit the build starts from.
   - **The run-time mark compare** (question 3). If vetoed: a cell older than a scope's mark,
     consumed inside it, has no run-time test to keep it off the inner list, so the free
     needs a static region per value (Shape C, `memory-discipline/M12`, `:515`) or a refusal of
-    such a consumption; rows S3 and S7 and mutant MM are the ones that move.
+    such a consumption; rows S3, S7 and S8 and mutant MM are the ones that move.
   - **The zero of every freed word but the link** (question 5). If vetoed: a freed or
     left cell keeps its field bytes until reuse or reset, class 5 rests on the write-every-word
     construction alone, and the zero waits on a secrecy label at the lowering (`M10`, `GS2`,
-    queue `NG5`); rows Z1 and Z2 and mutants MZ and MZA are the ones that move.
+    queue `NG5`); rows Z1, Z2 and Z3 and mutants MZ, MZR, MZRf and MZA are the ones that move.
 - **The security ruling, scoped.** `records/author-calls.md:751` rules `E84` *"secure as shit
   this would be like, a super primitive"*. Applied here to `E83`'s free and reuse alone: every
   Shard 5 class gets its holder named, its row, and a mutant that is run, or the reason none
@@ -71,7 +71,7 @@ are specced to follow.
 |---|---|---|---|
 | the free's site, `ti-tcase` at `lib/lowering/tal/ir.chiral:47-49` | a boxed case binds every field at branch entry through `emit-binds` (§9.2) | `emit-branches` emits `cjne`, then `emit-binds` over the branch's binds, then the body (`lib/lowering/mach/emit-core.chiral:210-235`); `emit-binds` loads field `idx` per bind (`:197-202`). A default arm runs after every branch with no binds (`:514-516`) | agrees: an instruction placed at the head of a branch's code runs after its binds. The table, jump-table and fused paths take an unboxed scrutinee only (`table-of :294`, `jtb-codes :343`, `fused-of :385` each answer none or false on `boxed`), and every linear type is boxed (design §9.3 item 1), so none sees a free |
 | where the marking runs | the free inserted at erase, below every SSA pass (§9.6 row 2) | `erase-term` builds `n-case` from `erase-branches` and `erase-dflt` (`lib/lowering/tal/erase.chiral:256-263`); the data type is the first branch's (`dname-of :64-67`, `boxed-of :79-83`); a constructor erases to `n-cona` when its type is boxed (`:211-215`). `fold` and `dead` run on the typed SSA before erase (`lib/lowering/upper/optimize.chiral:142`, `:196`) | agrees, and so the zero is emitted below both (§9.6 row 5). `erase-fn` holds the function's name (`:291-295`), so a `"scope copy K"` def is told apart at one line by an env with every flag cleared |
-| the linear flag | a flag on `DData`, set at the front from the kernel's registration, at "five `ddata` sites" (§9.3 item 1, §9.7) | `DData` is `(ddata (dn Str) (ctors (List DCtor)))` (`lib/lowering/tal/ssa.chiral:52`), built once from `NData` (`lib/lowering/compile-back.chiral:79-81`), `NData` once at `datas->n-k` (`lib/lowering/compile-front.chiral:390-396`, `lib/lowering/lowspec.chiral:70`). Patterns on `ddata`: `erase.chiral:48`, `:60`, `:66`, `lib/lowering/upper/lower.chiral:168`, `:179`, `lib/lowering/tal/check.chiral:110`, `:134`. Patterns on `ndata` in `prog/`: `prog/e186-capture-fields.prog:130`, `:269`, `prog/e256-closure-dispatch.prog:55`, `:80`, `prog/e258-seal-probe.prog:37`, `:62`. The registry is `sig-ldatas` (`lib/typing/kernel.chiral:248`), read by `is-linear` (`:335-340`) | constrains: `(lin Bool)` last on both `NData` and `DData`, so 7 patterns in `lib/`, 6 in `prog/`, and the two constructions. The flag is narrower than the registry, the row below |
+| the linear flag | a flag on `DData`, set at the front from the kernel's registration, at "five `ddata` sites" (§9.3 item 1, §9.7) | `DData` is `(ddata (dn Str) (ctors (List DCtor)))` (`lib/lowering/tal/ssa.chiral:52`), built once from `NData` (`lib/lowering/compile-back.chiral:79-81`), `NData` once at `datas->n-k` (`lib/lowering/compile-front.chiral:390-396`, `lib/lowering/lowspec.chiral:70`). Patterns on `ddata`: `erase.chiral:48`, `:60`, `:66`, `lib/lowering/upper/lower.chiral:168`, `:179`, `lib/lowering/tal/check.chiral:110`, `:134`. Patterns on `ndata` in `prog/`: `prog/e186-capture-fields.prog:130`, `:269`, `prog/e256-closure-dispatch.prog:55`, `:80`, `prog/e258-seal-probe.prog:37`, `:62`. The registry is `sig-ldatas` (`lib/typing/kernel.chiral:248`), read by `is-linear` (`:335-340`) | constrains: `(lin Bool)` last on both `NData` and `DData`, so 7 patterns in `lib/`, 6 in `prog/`, the two constructions, and three more `ddata` constructions in `tools/test/tal-check.sh` (`:169`, `:175`, `:178`), a script outside the suite (its header, `:1-11`) that stops loading the day `DData` gains a field. The flag is narrower than the registry, the row below |
 | which linear types are reclaimed | "a program with no linear type binds no saved word" (§9.3 item 5), and the ledger's check that self-compile and `prose-lint` emit the same bytes (`docs/elements/ledger.md:174`) | both subjects' import closures declare 30 constructors of linear types and case or build none of them (design §9.2, `:422-429`). A flag keyed on `sig-ldatas` alone would give their scope sites saved words, so their bytes would move once `E82` scopes them | constrains: the reclaimed set `lu` is the linear types (by `sig-ldatas`) that some global's body names in a `t-con` or a `t-case` arm (`lib/surface/syntax.chiral:35`, `:37`, `:40`), less any type with a constructor over 63 fields. `front-load` computes it once and hands the one value to the scope sites and to the flag (row below). On both subjects `lu` is empty |
 | carrying `lu` from the scope walk to the flag | none | `front-load` builds `(fl-ok (seal-erase (specialize-singletons sig)))` (`compile-front.chiral:511-518`); `bridge-sig` builds `NData` after `closconv-sig-x` in `front-round` (`:481-490`, `:519-520`). `FL` is `(fl-ok (sig Sig))` (`:510`), matched at `:525`, `lib/lowering/compile-all.chiral:69` and `prog/e258-seal-probe.prog:57`; `front-round` is called at `compile-all.chiral:36` and `compile-front.chiral:525` | constrains: `fl-ok` gains `(lin (List Str))`, `front-round` and `ca-round` take it, `bridge-sig` sets `NData`'s flag from it. A second computation after `closconv-sig-x` would read a different `Sig`; one value read twice is the structural form |
 | the instructions | "two `TInstr` arms at the three exhaustive sites" (§9.7) | the exhaustive `TInstr` matches are `cenv-step` (`emit-core.chiral:46-61`), `res-def-kill` (`:113-128`) and `emit-instr` (`:150-178`); `reify-instr` maps `NInstr` 1:1 (`lib/lowering/tal/reify.chiral:24-37`) from `lib/typing/erased-nf.chiral:28-40`; `prog/e259-region-buffer.prog:72` ends in a default arm and needs nothing; `ck-ti-instr` passes every arm but `ti-sys` (`lib/lowering/tal/sys-check.chiral:42-45`) | constrains: four arms. `(ti-free (src I64) (cls I64))`, `(ti-conl (dst I64) (tag I64) (fields (List I64)))` the popping constructor, `(ti-reuse (dst I64) (src I64) (tag I64) (fields (List I64)))`, and `(ti-lswap (dst I64) (k I64) (v I64))` for the scope's saved words. The first three have `NInstr` twins; `ti-lswap` is hand TAL only, as `ti-sys` is (`erased-nf.chiral:23-24`) |
@@ -80,7 +80,7 @@ are specced to follow.
 | the free | a zero of `n` words, a load and compare of the mark, a load and two stores (Shape A's cost, `:513`) | a class is a field count, a compile-time constant (`mach.chiral:517`) | agrees: `x-fre src k` stores 0 at `[src + 8i]` for `i` from 1 to `k`, then compares `src` with word 0 of `linheads` and skips on below; otherwise `[src] := head_k`, `head_k := src`. It holds neither a call nor a trap |
 | the pop's fallback | a pop replaces a bump (§9.6 row 9) | `x-galo` bumps, compares with `heapend`, calls `arena-grow` on a miss and retries (`mach.chiral:515-528`), writing tag and every field through `x-alo-fields` (`:465-475`) | agrees: `x-gpop` tries the head, and on an empty list runs `x-galo`'s sequence. Its only call is that existing `arena-grow` |
 | the reuse | a write over the dying cell; a reuse the compare refuses zeroes the dying cell before the constructor allocates (§9.3 items 3, 6) | a same-count value cell is written whole at allocation, with no padding (`mach.chiral:524`, design `:205-209`) | agrees: `x-gruse dst src tag fs` zeroes `src`'s field words, compares `src` with the mark, and at or above it writes tag and fields over `src` with `src` into `dst`; below it runs `x-gpop`'s sequence. The zero precedes the compare in both, as the free's does, so one mutant shape serves both |
-| the emitted listing | the listing machine prints the class (§9.3 item 7) | `lib/lowering/listing/mach.chiral` is the listing instance; the `e259-listing` precedent reads an `emit-fn` under it (`prog/e259-region-buffer.prog:60-61`) | agrees: entries `free r<s> cls=<k>`, `r<d> = pop cls=<k> tag=<t>`, `r<d> = reuse r<s> tag=<t>`, `r<d> = lswap <k> r<v>`, one per `Mach` field |
+| the emitted listing | the listing machine prints the class (§9.3 item 7) | `lib/lowering/listing/mach.chiral` is the listing instance; the `e259-listing` precedent reads an `emit-fn` under it (`prog/e259-region-buffer.prog:61-62`) | agrees: entries `free r<s> cls=<k>`, `r<d> = pop cls=<k> tag=<t>`, `r<d> = reuse r<s> tag=<t>`, `r<d> = lswap <k> r<v>`, one per `Mach` field |
 | reading a freed word | "a mutant without the zero, read by a test-side raw read" (§9.6 row 5) | Phase 56 reads raw arena words from subjects of hand-written TAL that a generator, `prog/zero-subject.chiral`, emits as ELFs under a chosen `lib/` (`tools/test/zero-contract.sh:10-18`); a `ti-tcase` bind loads `[p + 8(i+1)]` whatever the cell holds | constrains: Phase 87's raw rows are hand-TAL subjects from `prog/e83-subject.chiral` in that form: a cell built, freed by `ti-free`, then read through a bind on its old pointer |
 | the clobber table | none | `x64-clobbers` (`mach.chiral:1463`) falls to `clb-rcx` for an unlisted key; `clb-clean?` at `:1447` | constrains: `"cnl"` and `"ruse"` take the entry `"alo"` takes today; `"fre"` and `"lsw"` are listed by the registers their encodings write, read off the encoding at the step |
 | the peephole | the zero is a store no pass may drop (§9.6 row 5) | `x64-peep` rewrites the Asm list before assembly (`mach.chiral:1341`) | constrains: step 0 reads its patterns against the encodings; a pattern that could drop or move a zero store, a link store, or a store into `linheads` is a stop |
@@ -88,7 +88,7 @@ are specced to follow.
 | `E82`'s copy | the copy's generated defs neither free nor pop (§10 FIX, `:658`) | a copy def is named `"scope copy <key>"` and cases its source's constructors (`E82` SPEC `:302-313`) | agrees: `erase-fn` erases a def whose name starts `"scope copy "` against an env with every `lin` flag false, so its cases free nothing and its constructors bump |
 | the hand-TAL constructors of linear records | "build at their declared field counts, which the SPEC checks for all 22" (§9.6 row 3) | 71 `ti-cona` in `lib/lowering/tal/sys.chiral` and 2 in `lib/lowering/tal/bytes.chiral`; the port records among them, such as `(sp-ok fd0 fd1)` at `sys.chiral:930`, `(recv-r bs sock)` at `:1012`, `(pool-r cell fd)` at `:1215`, and `be-peek-r` at `bytes.chiral:37` | constrains: Phase 87's judge lists each linear constructor of the port surface with its declared field count and the hand-TAL `ti-cona` that builds it, and compares the two. Step 0 counts them on its commit |
 | the block's index | none | `"lin swap"`'s `k` arrives in a register | constrains: `x-lsw` masks `k` with 63 before indexing, so no swap writes past the 64-word block whatever `k` holds; `lu` excludes a type with a constructor over 63 fields, so every class fits |
-| the phase number | numbered by `tools/test/run-tests.sh` | registered at `8a5ff774` up to 81, with the working tree's uncommitted `run_phase 46`; claimed under `docs/elements/specs/`: 62 to 85, and 86 by `E287`'s untracked SPEC (`docs/elements/specs/E287-comparison-stops-at-first-failure-SPEC.md:155`). `grep -rhoE '(Phase\|run_phase) (8[6-9]\|9[0-9])\b'` over `docs`, `records`, `.planning`, `tools` and `prog` finds 86 alone | constrains: Phase 87, `tools/test/alloc-reuse.sh` with the judge `prog/gate-alloc-reuse.chiral`; step 0 re-checks and takes the first number that collides with nothing |
+| the phase number | numbered by `tools/test/run-tests.sh` | registered at `8a5ff774` up to 81, with the working tree's uncommitted `run_phase 46`; claimed under `docs/elements/specs/`: 62 to 85, and 86 by `E287`'s SPEC, committed at `14b3885a` and audited at `a27e6ccc` (`docs/elements/specs/E287-comparison-stops-at-first-failure-SPEC.md:157`). `grep -rhoE '(Phase\|run_phase) (8[6-9]\|9[0-9])\b'` over `docs`, `records`, `tools` and `prog` finds 86 alone. `E289`'s SPEC, in drafting beside this one, takes a number of its own | constrains: Phase 87, `tools/test/alloc-reuse.sh` with the judge `prog/gate-alloc-reuse.chiral`; step 0 re-checks and takes the first number that collides with nothing |
 | the order | after `E260`, `CK35`'s element, `E269`, `E277` to `E279` and `E82` (§9.5 question 8, `:537`) | ledger: `E260`, `E269`, `E277`, `E278`, `E279`, `E82` and `E84` at `design` (`docs/elements/ledger.md:513`, `:522`, `:530-532`, `:173`, `:175`); `CK35` unminted, waiting on `records/author-calls.md:756` | constrains: step 0 stops until every one is built. `E84` shares `alloc.chiral`, `mach/mach.chiral`, `x64/mach.chiral`, `listing/mach.chiral`, `ir.chiral`, `erased-nf.chiral`, `reify.chiral` and `emit-core.chiral`, and its `ti-broom` and `room` take the same three sites and the same accessors. `E84` builds first; this SPEC is written on top of it, and step 0 re-takes the field counts it leaves |
 
 ### What this SPEC adds to the design's class answers
@@ -97,15 +97,16 @@ are specced to follow.
   (`mach.chiral:465-475`), and a value cell has no padding (design `:205-209`,
   `docs/arcs/parts/memory-discipline-M10.md:245`), so a reused cell has no byte the new value
   leaves unwritten whatever the zero did. The zero covers the bytes a freed or left cell holds
-  until then. Rows W1 and W2 with mutants MW1 and MW2 gate the write; Z1 and Z2 with MZ and MZA
-  gate the zero.
+  until then. Rows W1 and W2 with mutants MW1 and MW2 gate the write, and their fixed-policy twins W1f and
+  W2f with MW1f and MW2f gate `x-ruse` and `x-pop`; Z1 and Z2 with MZ, Z3 and Z3f with MZR and
+  MZRf, and MZA gate the zero, the refused reuse's included.
 - **The class bound.** The 63-field ceiling on `lu` and `x-lsw`'s mask keep every index inside
-  `linheads` by construction, mutant MK.
+  `linheads` by construction, rows K1 and K2 with mutants MK and MK2.
 - **The census.** `lu` keyed to bodies, so a program that declares linear types and cases
   none emits today's bytes, row S1 with mutant MS.
 
 - **Constraints carried into §3:** `lu` computed once in `front-load` and threaded through `FL`
-  and `front-round`; `(lin Bool)` on `NData` and `DData` at 15 sites; four `TInstr` arms and three
+  and `front-round`; `(lin Bool)` on `NData` and `DData` at 18 sites, `tal-check.sh`'s three among them; four `TInstr` arms and three
   `NInstr` twins; `adrop` at `(src cls)` with `apop` and `areuse` last on `Alloc`; six `Mach`
   fields; the block emitted on use, word 0 the mark; the zero before the compare in free and
   reuse; the class from `DCtor`'s declared count, 1 to 63; `x-lsw` masking `k`; the copy defs
@@ -129,7 +130,13 @@ per constructor, so a mixed-class default arm is left to its region. The compare
 `records/findings.md` for `per-region`, `free list kept per region` and `region free list` finds
 no row beyond MLKit's pages (`:4746`), whose reset returns pages and keeps no object list; a
 published per-region object free list stays owed to `research`, leaned on by nothing here
-(design §10, `:675-678`).
+(design §10, `:675-678`). FD-172 (`records/findings.md:5503`), checked 2026-11-08 after the
+design's audit, answers FD-167's NOT SETTLED for class 4: glibc and PartitionAlloc keep the link
+in the freed cell, as Shape A does, and check it on pop (glibc's `PROTECT_PTR` with an alignment
+test, PartitionAlloc's byte-reversed link with an inverted shadow), while jemalloc and musl
+mallocng keep no link in any cell; its §8 rules nothing on `E83`. The design's class 4 answer
+rests on bounds alone and never weighed a checked pop, so step 0 waits on a `revisit` of
+`memory-discipline/M3`'s class 4 against FD-172.
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -148,9 +155,14 @@ Each step builds in a worktree of the commit the previous step landed, as `E84`'
     and §10 (`Sp` is `(data Sp () (sp (1 st I64)))`): q1 `(twice Sp eat (sp 21))` refused
     (`CK35`); q2e and q2f refused (`E260`); q3 and q7's wildcard over a linear field refused
     where a covered constructor holds a linear field (`E269`); q10's cast refused in the kernel
-    (`E278`); the PRB-149 overrun probe refused (`E279`). q5 `(+ (eat k) (eat k))` over
+    (`E278`); the PRB-147, PRB-148 and PRB-149 repros (`records/lenses/problems.md:2054`,
+    `:2067`, `:2080`) refused (`E277`, `E278`, `E279`), the overrun routes class 4 rests on. q5 `(+ (eat k) (eat k))` over
     `(def k Sp (sp 21))`: record whether it is refused (`CK35`, PRB-161) or runs; a run must
     rebuild the cell per reference.
+  - The `revisit` of `memory-discipline/M3`'s class 4 against FD-172 (§2, Prior art) has
+    returned. HOLDS lets the build start; AMEND or REOPEN sends this SPEC back to
+    `design-to-spec` with the amended answer, and a checked pop would add its row and mutant
+    beside K1 and MK.
   - Phase 87 is free: no `run_phase 87` at `HEAD`, none claimed under `docs/elements/specs/`
     or proposed in `.planning/DISPATCH-QUEUE.md`. Else the next number that collides with
     nothing, said in the step's commit.
@@ -198,7 +210,8 @@ Each step builds in a worktree of the commit the previous step landed, as `E84`'
     `compile-back.chiral:79-81` carries it. The patterns at `erase.chiral:48`, `:60`, `:66`,
     `lower.chiral:168`, `:179`, `check.chiral:110`, `:134` and the six `prog/` patterns take
     one more binder. `compile-all.chiral:36`, `:69` and `prog/e258-seal-probe.prog:57` pass
-    and match the new `FL` field. About 20 lines.
+    and match the new `FL` field. `tools/test/tal-check.sh`'s three `ddata` constructions
+    (`:169`, `:175`, `:178`) take `false`. About 23 lines.
   - `lib/lowering/tal/erase.chiral`, about 90 lines:
     - `dctor-arity (-> (List DData) Str I64)`, the declared field count of a constructor from
       `DCtor`'s `ftys`; `data-lin (-> (List DData) Str Bool)`.
@@ -273,7 +286,13 @@ Each step builds in a worktree of the commit the previous step landed, as `E84`'
 - `docs/elements/ledger.md:174` to `built`, its check text unchanged; the status-ledger rung;
   the roster row's state; `docs/banks/attack-position.md:114-129`'s Shard 5 heading from
   swept to built with Phase 87 named. Each edit cites this SPEC.
-- **Size:** docs only.
+- **Question 9's reach** (design §9.5, `:538`): the instrument of design §2 (`:46-58`)
+  extended with an unpaired-drop count, on a scratch compiler built from the promoted tree,
+  over self-compile and `prog/prose-lint.prog`'s largest path, one run at a time through
+  `tools/test/contain.sh`. The figure between the oracle and the value-cell ceiling goes in an
+  `MD` row appended to `records/memory-discipline.md`, with the command and the sha256 of the
+  probed binary. Nothing promotes from this scratch build.
+- **Size:** docs and one record row.
 
 ## 4. Conformance gate
 
@@ -289,7 +308,11 @@ Each step builds in a worktree of the commit the previous step landed, as `E84`'
 **Rows.** `heap-allocated` (`lib/ports/process.port:36`) reads the cursor; `Ln` is a linear list
 `(data Ln () (ln) (lc (k I64) (1 t Ln)))`, `Sp` as step 0, `T` is q7's
 `(data T () (ta (1 x I64)) (tb) (tc (y I64)))`. "Raw" is a hand-TAL subject of
-`prog/e83-subject.chiral`.
+`prog/e83-subject.chiral`. Rows W1, W2 and Z3 run twice, the second time under a compiler
+from a scratch `lib/` with `lib/memory/alloc-fixed.chiral` copied over
+`lib/memory/alloc-growing.chiral`, as Phase 56 runs its fixed policy
+(`tools/test/zero-contract.sh:13-15`); that twin carries the suffix `f`. `Z1` needs no twin,
+since both policies bind the one `mach-fre`.
 
 | # | row | reads |
 |---|---|---|
@@ -298,25 +321,29 @@ Each step builds in a worktree of the commit the previous step landed, as `E84`'
 | W1 | a 6-field record reused by another of 6 fields with distinct values | every field reads the new value |
 | W2 | a 6-field record freed, then a 6-field linear constructor popping it | every field reads the new value |
 | Z1 | raw: a 4-field cell freed outside any scope, its old pointer read through a bind | fields 1 to 4 read 0; word 0 reads the old head (the link) |
-| B1 | a branch whose prefix builds a 1-field linear record before a same-count constructor | the first record reads whole after the branch; listing: one `reuse`, no `free` |
+| B1 | an `Sp` branch whose prefix builds two 1-field linear records, `a` then `b`, and answers the sum of their fields | the sum reads both values, so `b`'s pop never landed on `a`'s cell; listing: one `reuse` (at `a`), no `free` |
 | N1 | a nullary arm of a boxed linear type consumed 1,000 times | cursor grows 8 B a time; listing holds no `free` and no `reuse` in the arm |
 | D1 | q7 on `(tb)` and `(tc 5)`, then a 1-field linear pop and a neighbour cell read | exit 18 as today; neighbour whole; listing holds no `free` in the default arm |
 | D2 | a default arm covering two constructors of one field each | listing: `free cls=1` in the default arm |
 | H1 | the judge's census: each port-surface linear constructor beside its hand-TAL `ti-cona` | every field count equal |
 | P1 | `prog/samples/e126_socketpair_drain.prog`, `e127_sock_connect_err.prog`, `e129_sock_connect_in_refused.prog` | stdout and exit equal to the base compiler's; listings hold a `free` at each port-record case |
-| L1 | the listings of the free, the pop and the reuse | `free` holds no call and no trap; `pop`'s one call is `arena-grow`; the zero stores precede the compare in `free` and `reuse` |
+| L1 | the judge evaluates `x-fre`, `x-lsw`, `x-gpop`, `x-gruse` and `x-ruse` over fixed registers and reads each `Asm` list (`lib/lowering/mach/asm-reloc.chiral:25-32`); the listing machine prints one line per operation and cannot show this | `x-fre` and `x-lsw` hold no `e-call` relocation and no `x-trap` or `x-trap-if-zero` chunk; `x-gpop`'s one `e-call` names `arena-grow`; in `x-fre`, `x-gruse` and `x-ruse` every zero store precedes the first relocation naming `linheads` |
 | C1 | a copy def generated by a scope returning a linear record | its listing holds no `free`, `pop` or `reuse` |
 | S1 | every root under `prog/` with an empty `lu` | sha256 equal to step 0's; self-compile among them by the build rule |
 | X1 | step 1 only: a root holding a `scope` and an `Sp` case | listing holds no `free` and no `pop` |
-| O1 | q1, q2e, q2f, q3, q10 and the PRB-149 probe | each refused with its owner's text |
-| O2 | q5 | refused, or exit 42 with two `pop` of `sp` in the listing, as step 0 recorded |
+| O1 | q1, q2e, q2f, q3, q10 and the PRB-147, PRB-148 and PRB-149 repros | each refused with its owner's text |
+| O2 | q5 | refused, or exit 42 with `k` lowered to a function whose body pops `sp`'s cell, called once per reference (`docs/arcs/lowering-and-emit-arc.md:306`), and no data-section cell holding it, as step 0 recorded |
 | S2 | step 2: inside a scope, three `Sp` built and consumed; after it, an `Sp` popped and a byte cell bumped | both read whole; no allocation after the reset lands in the zeroed span |
 | S3 | step 2: an `Sp` built before a scope, consumed inside it while an inner `Sp` is built after | the inner `Sp`'s address is at or above the mark (the older cell stayed off the inner list); cursor read |
-| Z2 | step 2, raw: a cell older than the mark consumed inside a scope | its fields read 0 after the consumption, before the reset |
+| Z2 | step 2, raw: a cell older than the mark freed inside a scope | its fields read 0 after the free, before the reset |
+| Z3 | step 2, raw: a cell older than the mark consumed inside a scope by a same-count constructor, the reuse the compare refuses | its fields read 0 after the constructor, before the reset; the new value reads whole |
 | S4 | step 2: an `Sp` freed before a scope; inside it a `Str` and a linear record holding it, returned as the result | the `Str` reads whole after the scope |
 | S5 | step 2: a scope returning a 3-field linear record by the copy | the record reads whole |
 | S6 | step 2: after S5, a 3-field pop and a byte cell bump | both read whole |
 | S7 | step 2: three nested scopes, each freeing and rebuilding `Sp` 1,000 times, and an older `Sp` consumed at each depth | every value whole; cursor flat at each depth across 10 entries |
+| S8 | step 2: `(data Rs () (rs (1 s Str)))`, an `Rs` built before a scope and cased inside it by a branch that builds an `Rs` over a `Str` made inside the scope, returned by the copy | the `Str` reads whole after the scope, since the refused reuse left the older cell out of the window |
+| K1 | raw: `ti-lswap` at a run-time `k` of 64 with value 7, then at `k` 0 with value 0 | the second answers 7: the mask folds 64 onto word 0 and no word past `linheads` is written |
+| K2 | a linear record of 64 fields cased and rebuilt | listing holds no `free` and no `pop` for it; `lu` leaves the type out |
 
 **Mutants, each a compiler from a scratch `lib/` with one edit, each run.** The ledger's twelve
 (`docs/elements/ledger.md:174`) are MF, MR, MZ, MZA, MM, MRS, ME, MCP, MCF, MB, MN, MD.
@@ -326,12 +353,17 @@ Each step builds in a worktree of the commit the previous step landed, as `E84`'
 | MF | `spend` never prepends `n-free` | F1 |
 | MP | `n-conl` reified as `ti-cona` | F1, W2 |
 | MR | `spend` never finds a reuse | U1 |
-| MZ | `x-fre` and `x-gruse` emit no zero | Z1, Z2 |
-| MZA | the zero moved after the compare, so a skipped cell keeps its bytes | Z2 |
-| MM | the mark compare removed, every free pushing and every reuse writing over | S3, S4 |
+| MZ | `x-fre` emits no zero | Z1, Z2 |
+| MZR | `x-gruse` emits no zero | Z3 |
+| MZRf | `x-ruse` emits no zero | Z3f |
+| MZA | the zero moved after the compare in `x-fre` and `x-gruse`, so a skipped cell keeps its bytes | Z2, Z3, L1 |
+| MM | the mark compare removed, every free pushing and every reuse writing over | S3, S8 |
 | MB | `spend` prepends `n-free` beside a reuse | B1 |
 | MW1 | `x-gruse` writes one field fewer | W1 |
+| MW1f | `x-ruse` writes one field fewer | W1f |
 | MW2 | `x-gpop` writes one field fewer | W2 |
+| MW2f | `x-pop` writes one field fewer | W2f |
+| ML | `x-fre` gains `x-galo`'s `arena-grow` call ahead of its stores | L1 |
 | MN | the `k = 0` exclusion dropped | N1 |
 | MD | the default arm spent at the first uncovered constructor's count | D1 |
 | MH | one hand-TAL linear-record `ti-cona` one field short, in a scratch `sys.chiral` | H1 |
@@ -341,26 +373,27 @@ Each step builds in a worktree of the commit the previous step landed, as `E84`'
 | MRS | step 2: the `lin put` chain dropped | S2, S7 |
 | ME | step 2: `(lin swap k 0)` replaced by a read that leaves the head | S4 |
 | MCF | step 2: `unflag` skipped for cases, copy cases free | S6 |
-| MK | `x-lsw`'s mask dropped and `k` set to 64 in one fixture's generated site | S2 (the write lands past `linheads`) |
+| MK | `x-lsw`'s mask dropped | K1 |
+| MK2 | `lin-used` keeps a type with a constructor over 63 fields | K2 |
 
 **Shard 5, class by class** (`docs/banks/attack-position.md:114-129`, FD-167):
 
 | # | class | holder here | row or mutant | why no mutant, where none |
 |---|---|---|---|---|
-| 1 | use after release | type (the licence); for the region half, the compare, the restored heads and the copy by bump | O1, O2, S3/MM, S4/ME | the licence's holes are their owners' rules, gated by their phases (64, 67, 74, 75, 77); O1 rereads each so a revert reddens Phase 87 too |
-| 2 | second release, interrupted | one spend per path; a straight-line free | B1/MB, L1 | an interruption has no subject: L1 reads no call and no trap in the free, and a trap ends the process (`mach.chiral:461`) |
-| 3 | release not handed out | construction: free only at a boxed case of a flagged type; the class from `DCtor`; nullary and mixed default excluded; hand-TAL counts checked | N1/MN, D1/MD, H1/MH | a literal cell of a linear type is q5's, O2 |
-| 4 | metadata overwritten past a cell | bounds, `E277` to `E279` built; `x-lsw`'s mask | O1 (PRB-149), MK | the overrun itself is `E279`'s |
-| 5 | bytes left in a reused cell | the zero before the compare; every word written at reuse | Z1/MZ, Z2/MZA, W1/MW1, W2/MW2 | |
-| 6 | reused cell read before written | construction; Phase 56 unchanged | W1, W2 | |
+| 1 | use after release | type (the licence); for the region half, the compare, the restored heads and the copy by bump | O1, O2, S3/MM, S8/MM, S4/ME | the licence's holes are their owners' rules, gated by their phases (64, 67, 74, 75, 77); O1 rereads each so a revert reddens Phase 87 too |
+| 2 | second release, interrupted | one spend per path; a straight-line free | B1/MB, L1/ML | an interruption has no subject: L1 reads no call and no trap in the free, and a trap ends the process (`mach.chiral:461`) |
+| 3 | release not handed out | construction: free only at a boxed case of a flagged type; the class from `DCtor`; nullary and mixed default excluded; hand-TAL counts checked | N1/MN, D1/MD, H1/MH, O2 | a literal cell of a linear type is q5's, O2. The class read off the bind list instead of `DCtor` moves no row: the kernel refuses an arm whose binder count differs from its constructor's field count (`lib/typing/kernel.chiral:1479-1480`), so on a checked program the two counts agree |
+| 4 | metadata overwritten past a cell | bounds, `E277` to `E279` built; `x-lsw`'s mask; the 63-field ceiling | O1 (PRB-147, PRB-148, PRB-149), K1/MK, K2/MK2 | the overruns themselves are `E277`'s to `E279`'s. A link checked on pop (FD-172) waits on step 0's `revisit` |
+| 5 | bytes left in a reused cell | the zero before the compare, in the free and in the refused reuse; every word written at reuse | Z1/MZ, Z2/MZ, Z3/MZR, Z3f/MZRf, Z2/MZA, Z3/MZA, W1/MW1, W1f/MW1f, W2/MW2, W2f/MW2f | |
+| 6 | reused cell read before written | construction; Phase 56 unchanged | W1/MW1, W1f/MW1f, W2/MW2, W2f/MW2f | |
 | 7 | reused cell read at another type | the licence; reuse within a field count at any type (design §10) | O1 (q10) | a reuse at another type is sound under L-a, so no row reads it as a fault |
-| 8 | held past last use | type; a nullary cell, a mixed default arm and a cell older than the mark left to their region | N1, D1, S3 | the three limits are by design (§9.6 row 8, question 4) |
-| 9 | growth without bound | construction: classes fixed, lists in freed cells | F1, U1, S7 | |
+| 8 | held past last use | type; a nullary cell, a mixed default arm and a cell older than the mark left to their region | N1/MN, D1/MD, S3/MM | the three limits are by design (§9.6 row 8, question 4) |
+| 9 | growth without bound | construction: classes fixed, lists in freed cells | F1/MF, F1/MP, U1/MR, S7/MRS | |
 | 10 | size wraps | construction: sizes constant | none | no size is computed at run time; class 10 for byte cells is `E84`'s |
-| 11 | allocator re-entered | construction: no call in free, swap or reuse but the bump's existing one | L1 | a signal handler is step 0's census limit |
+| 11 | allocator re-entered | construction: no call in free, swap or reuse but the bump's existing one | L1/ML | a signal handler is step 0's census limit |
 | 12 | free list shared by threads | limit | none | one thread; `E26` and `concurrency/CC1` |
 | 13 | count kept wrong | construction, CI21 | none | no count exists to keep |
-| 14 | freed cell crossing a mark | the compare; heads emptied and restored; copy frees and pops nothing | S2/MRS, S3/MM, S4/ME, S5/MCP, S6/MCF, S7 | |
+| 14 | freed cell crossing a mark | the compare; heads emptied and restored; copy frees and pops nothing | S2/MRS, S3/MM, S8/MM, S4/ME, S5/MCP, C1/MCP, S6/MCF, S7/MRS | |
 
 ## 5. Residue and links
 
@@ -369,11 +402,62 @@ Each step builds in a worktree of the commit the previous step landed, as `E84`'
   Shape C (`memory-discipline/M12`); a cell older than a scope reclaimed inside it (design
   §9.5 question 4); the static nullary cell and the three copy edits (design §6 owed rows);
   reuse across a call boundary and a larger cell under a smaller constructor (design §2,
-  `:57-58`); the free's reach under a perfect licence, question 9, which needs §2's instrument
-  extended with an unpaired-drop count and a compiler build, owed to the build run.
+  `:57-58`); a checked pop, pending the class 4 `revisit` against FD-172 that step 0 waits on. Question
+  9's reach is measured at step 3, outside the deliverable.
 - **Follow-on:** `checker-core/CK45` (L-b); `lowering-and-emit/LE29` excluding a constant of a
   linear type; `emitted-speed/X16` already excludes linear types from CI22's sharing.
 - **Related:** [[arcs/memory-discipline-arc]], [[banks/attack-position]], [[banks/memory]],
   `docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md`,
   `docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md`,
   `docs/elements/specs/E260-closure-linear-SPEC.md`, `docs/elements/specs/E269-default-arm-SPEC.md`.
+
+## 6. SPEC audit, 2026-11-08
+
+`pipeline-audit` at SPEC level on `HEAD` `459094e4`, bundle `python3 tools/pack/pack.py E83 --audit spec`.
+`lib/` and the cited `prog/` files are unchanged from `8a5ff774` to `HEAD` (`git diff --stat`),
+so §2's line numbers hold; every code citation in §2 was re-read at `HEAD`. No compiler was built
+and nothing ran.
+
+**Citation truth.** Two FIXes: the listing precedent is `prog/e259-region-buffer.prog:61-62`;
+`E287`'s SPEC is committed and audited, its Phase 86 claim at `:157`. The design citations
+(`:258-272`, `:422-429`, `:469-495`, `:513-539`, `:639-685`) and the ledger, author-call and
+findings lines carry what §1 and §2 say.
+
+**Code-forces honesty.** One site missed: `tools/test/tal-check.sh:169`, `:175`, `:178` build
+`DData` at two fields, outside every phase; FIX in §2's row, step 1 and the site count (18).
+
+**Gate soundness against Shard 5** (`docs/banks/attack-position.md:114-129`). Each class now has a
+row that a run mutant reddens or a stated reason. Six FIXes:
+
+| class | as drafted | FIX |
+|---|---|---|
+| 2, 11 | L1 read the free's internals off the listing machine, which prints one line per operation (`lib/lowering/listing/mach.chiral:1-9`), so it looked at nothing; no mutant reddened it | L1 reads the `Asm` lists of `x-fre`, `x-lsw`, `x-gpop`, `x-gruse`, `x-ruse`; mutant ML; MZA reddens it too |
+| 5 | the refused reuse's zero (design §9.3 item 6) had no row: Z2 consumes by a free, and MZ removed both zeros at once | Z3 and MZR; MZ narrowed to `x-fre` |
+| 5, 6 | `alloc-fixed`'s `x-pop` and `x-ruse` ran under no row | W1f, W2f, Z3f under the fixed policy, Phase 56's form; MW1f, MW2f, MZRf |
+| 1, 14 | MM claimed S4, whose free runs outside any scope; the compare's reuse half had no row | MM reddens S3 and S8, a refused reuse of an older `Rs` over an inner `Str` |
+| 4 | MK forced `k` to 64 and read S2, where a write past `linheads` may land in mapped padding and change nothing; the 63-field ceiling had no mutant | K1, a raw swap at `k` 64 reading the mark back; K2 and MK2 for the ceiling |
+| 4 | O1 reread PRB-149 alone of the three overrun routes the bank names | O1 and step 0 add the PRB-147 and PRB-148 repros |
+
+B1 now builds two linear records so `b`'s pop landing on `a` shows in a value; O2 reads `k`'s one
+pop reached by two calls, as `LE29`'s cell describes the lowering
+(`docs/arcs/lowering-and-emit-arc.md:306`). Class 3 states why the class read off the bind list
+moves no row (`lib/typing/kernel.chiral:1479-1480`).
+
+**Build order.** `E82`, `E84`, `E260`, `E269`, `E277`, `E278` and `E279` each have an `audited`
+SPEC and read `design` in the ledger (`docs/elements/ledger.md:173`, `:175`, `:513`, `:522`,
+`:530-532`); none names `E83` or waits on it. `CK35` is unminted, waiting on
+`records/author-calls.md:756` (`unreviewed`). Step 0 reads the ledger and the probes before
+writing anything, so an unbuilt one stops it cleanly. Step 0 also now waits on the class 4
+`revisit` against FD-172.
+
+**Residue.** Every `E#` named is minted. The mark compare and the zero stay marked open to the
+author's veto (§1), with the rows each moves updated; this audit rules on neither. Question 9's
+reach is a step 3 measurement, with an `MD` row as its home.
+
+**Prior art.** FD-90 §1 and §6(b), FD-145 §3, FD-161 and FD-167 as §2 cites them. FD-172
+(`records/findings.md:5503`) postdates the design: published allocators that keep an in-cell link
+check it on pop, and those that skip the check keep no link in the cell. Shape A keeps the link
+and has no check. `E83` is held until the `revisit` returns. The audit does not pick an answer.
+A published per-region object free list stays owed to `research`.
+
+**Verdict: PASS.** No author-tier FLAG; the FIXes above are carried.
