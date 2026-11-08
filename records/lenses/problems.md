@@ -2479,7 +2479,7 @@
 
 ### PRB-179 `E84`'s audited SPEC adds an `Alloc` hook site and carries no step for `E268`'s grid when `E268` lands first, so its step 2 meets Phase 91 red
 
-- state:    OPEN
+- state:    FIXED (in SPEC)
 - author:   unreviewed
 - note:     none
 - level:    element
@@ -2488,5 +2488,5 @@
 - measured: **2026-11-08**, by reading at `3c99f70c`, no run. `E84` step 2 adds `((alo-room disc) m dst len)` to `emit-instr`. `E268`'s row K counts the `((alo-` sites in `emit-core.chiral` against the hook instructions its two subject roots hold, 4 after `E82`, so with `E268` built first `E84`'s step 2 commit reads 5 and Phase 91 goes red. The two builds are ordered either way (`E268` §2, the build order). `E268`'s step 0 carries the `E84`-first order as its addendum; the `E268`-first order has no carrier.
 - evidence: `docs/elements/specs/E268-allocation-grid-every-alloc-instance-SPEC.md` §3 step 0's addendum and §6's join table; `lib/lowering/mach/emit-core.chiral:155`, `:167`
 - checked:  2026-11-08
-- owner:    `E84`, a `revisit` AMEND of its SPEC with this row as the trigger: step 0 records whether `run_phase 91` is registered and re-takes `E268`'s roots' and judge's needles; step 2, in the commit that adds `alo-room`, takes `E268`'s addendum (both roots gain `(t-seq (ti-broom 6 2) …)` at `nregs` 7, both goldens gain line 7 and read `enter nregs=7`, K wants 5, A0 and B0 want 10 lines, 27 rows, M-MACH's set runs to `A10`); §4 expects Phase 91 green after step 2. `E83`'s re-SPEC after MD-17 carries the same join for its three arms.
+- owner:    `E84`, a `revisit` AMEND of its SPEC with this row as the trigger: step 0 records whether `run_phase 91` is registered and re-takes `E268`'s roots' and judge's needles; step 2, in the commit that adds `alo-room`, takes `E268`'s addendum (both roots gain `(t-seq (ti-broom 6 2) …)` at `nregs` 7, both goldens gain line 7 and read `enter nregs=7`, K wants 5, A0 and B0 want 10 lines, 27 rows, M-MACH's set runs to `A10`); §4 expects Phase 91 green after step 2. `E83`'s re-SPEC after MD-17 carries the same join for its three arms. ⚑ *2026-11-08, `records/memory-discipline.md` MD-18, this revisit: FIXED in SPEC. `E84`'s step 0 records whether `run_phase 91` is registered and re-takes the census at 4 and `E268`'s roots', judge's and front end's texts; its step 2 makes `E268`'s addendum edits in the commit that adds `alo-room` and lands the three files; §4 expects Phase 91 green after every step, 27 rows from step 2. Fixed in the tree when `E84`'s step 2 lands in that order.*
 - from:     `E268` SPEC audit

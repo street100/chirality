@@ -252,13 +252,13 @@ step 0 re-reads them. The roster cell this SPEC's scaffold moved,
     `(def buf-lib (List TIFn)` (`:1008`). `compile-emit.chiral`: `(def with-buf-lib` (`:369`),
     `(case (emit image (strs->bytes lits))` (`:394`). `asm-reloc.chiral`: `(def place` (`:50`),
     `(def assemble` (`:161`). `span-over.sh`: the `M3` sed line (`:589`). If `E82`, `E262`,
-    `E266`, `E270`, `E283` or `E284` landed first, the `Mach`, `Alloc`, loader, stub and
+    `E266`, `E268`, `E270`, `E283` or `E284` landed first, the `Mach`, `Alloc`, loader, stub and
     `prim2lib-table` lines differ by their own deltas; each new field, row and arm is placed
     after theirs, and the build reports the text it found.
   - **Record `E82`'s and `E262`'s states.** Neither blocks. Class 10 stays a limit until `E82`
     builds; the forge through a retyped compiler-known extern (design §10.4 row 2) stays a
     limit until `E262` builds. If `E262` built first, step 3 writes `E84`'s four rows and two
-    carriers into its table instead of `bld-fixed-ty`, and reports the change.
+    carriers into its table instead of `bld-fixed-ty`, and reports the change. **Record `E268`'s state** (PRB-179, `records/lenses/problems.md`). `run_phase 91 "the allocation grid (E268)"` in `W`'s `tools/test/run-tests.sh` means `E268` landed first, so step 2 makes the join with its grid; absent, step 2 makes none, since `E268`'s own step 0 takes `ti-broom` into its subject when it builds after this element (`docs/elements/specs/E268-allocation-grid-every-alloc-instance-SPEC.md` §3 step 0, the `E84` addendum). Registered, these hold or the build stops with nothing written: `grep -o "((alo-" lib/lowering/mach/emit-core.chiral | wc -l` reads 4, at `alo-cell`, `alo-bytes`, `alo-renter` and `alo-rexit` (`E82` built, as `E268` requires); in each of `prog/e268-grid-growing.prog` and `prog/e268-grid-fixed.prog`, `(ti-fn "e268-grid" 1 6`, `(t-seq (ti-bnew 3 2)` and `(ti-ret 1))))))))` each match exactly once (`grep -cF`), their lines recorded; in the judge `prog/gate-alloc-grid.chiral`, the text `E268`'s build wrote for each golden's line 1 `enter nregs=6`, the growing golden's line 6 `r3 = bytes-new-grow len=r2` and the fixed one's `r3 = bytes-new len=r2`, A0's and B0's want of 9 lines, the row count 25, K's want 4 and M-MACH's pin `[A0 A1 A2 A3 A4 A5 A6 A7 A8 A9]`, each found and its line recorded; `tools/test/alloc-grid.sh`'s M-SEAM needle `((alo-bytes disc) m dst len)` matches once in `emit-core.chiral`. Any other census count or a needle found other than once stops the build and is a `revisit` of this SPEC with that reading as trigger; `E83` landed after `E268` (census 7) is that case. The baseline below records Phase 91 green at 25 rows.
   - **The `RLIMIT_DATA` probe.** A root calling `bbuf-new` at 128 MiB, run under
     `(ulimit -d 65536; …)`: it exits through `nb-arena-fail` with code 2, the `mprotect`
     refusal. If it exits otherwise, rows RM4 and R4 and mutants MR2 and MR3 are dropped, the
@@ -373,20 +373,20 @@ step 0 re-reads them. The roster cell this SPEC's scaffold moved,
     form (`:13-102`), emitting an ELF through `emit` and `assemble-elf` with `nb-arena-try-t`
     appended, whose entry runs §4's room rows by its argument and reports by exit code.
   - Phase 80 gains rows RM1 to RM4 and mutants MR1 to MR3 (§4).
+  - **The join with `E268`'s grid**, only when step 0 found Phase 91 registered, in this commit: the `alo-room` site above makes row K's census read 5 against the judge's 4, so Phase 91 goes red in the commit that adds it unless the same commit carries `E268`'s addendum (`docs/elements/specs/E268-allocation-grid-every-alloc-instance-SPEC.md` §3 step 0, the `E84` addendum; §6, the join table). In each of `prog/e268-grid-growing.prog` and `prog/e268-grid-fixed.prog`, `(ti-fn "e268-grid" 1 6` reads `(ti-fn "e268-grid" 1 7`, a line `(t-seq (ti-broom 6 2)` follows `(t-seq (ti-bnew 3 2)`, and `(ti-ret 1))))))))` gains one `)`. In `prog/gate-alloc-grid.chiral`, line 1 of both goldens reads `enter nregs=7`; the growing golden gains `r6 = room len=r2` and the fixed golden `r6 = room-fixed len=r2` as line 7, each a hook line carrying `pv-meaning` (`room` is `mach-grm` in `alloc-growing.chiral` or `mach-frm` in `alloc-fixed.chiral`, reaching `listing`'s two entries above); `r5 = mark`, `zero r4 r5` and `ret r1` move to lines 8 to 10; A0 and B0 want exactly 10 lines; A10 and B10 join the rows, 27 in all; K's want is 5; M-MACH's pin reads `[A0 A1 A2 A3 A4 A5 A6 A7 A8 A9 A10]`. M-ENC's `[A4]` and M-SEAM's `[B6 K]` stand: M-SEAM's needle is not `alo-room`'s line, and its mutant `emit-core` reads 4 against K's 5. `tools/test/alloc-grid.sh` is unchanged.
 - **Build:** emission gains an instruction, and no site in the compiler's own blob holds a
   `ti-broom`, so **`C1 == C2`**.
-- **Check:** Phase 80's rows to step 2 green, M0 empty, MR1 to MR3 pinned. The byte census
-  moves nothing: no root holds a `ti-broom`, and `nb-arena-try` links only on use. The suite as
-  step 1's.
+- **Check:** Phase 80's rows to step 2 green, M0 empty, MR1 to MR3 pinned. The byte census moves nothing: no root holds a `ti-broom`, and `nb-arena-try` links only on use. With the join, the two `E268` roots move too, their sources edited above, and nothing else.
+  The suite as step 1's; with the join, Phase 91 green on one line at 27 rows, its three mutant pins as the join writes them.
 - **Land:** `L` is `ir.chiral`, `erased-nf.chiral`, `reify.chiral`, `erase.chiral`,
   `emit-core.chiral`, `alloc.chiral`, `alloc-growing.chiral`, `alloc-fixed.chiral`,
   `mach/mach.chiral`, `x64/mach.chiral`, `listing/mach.chiral`, `sys.chiral`,
   `compile-emit.chiral`, `bin/chirality-bin`, `prog/e84-room.chiral`, the judge, the front end,
-  the new samples.
+  the new samples; with the join, `prog/e268-grid-growing.prog`, `prog/e268-grid-fixed.prog` and `prog/gate-alloc-grid.chiral`.
 - **Size:** L. Compiler source about 190 lines over 13 files: the `Mach` accessors about 45
   (`E82`'s count for two fields, its SPEC `:316-317`), x64 about 45, `nb-arena-try` about 45,
   the on-use walk about 20, the rest about 35. The probe root about 70, the judge about 60 more.
-  Commit 2.
+  Commit 2. The join, when made, about 14 lines over three files: 3 in each root, 8 in the judge.
 
 ### Step 3: the builder
 - **Targets and change:**
@@ -718,7 +718,7 @@ about 60 sources.
   and the five accumulators grow 4.0x per doubling (design §8).
 - **Expected:** Phase 80 green on one line after each step, every row of that step and the
   steps before it `ok`, M0 empty, each mutant's red set as pinned. Phases 61, 20, 31, 33, 37
-  and 58 green; every other phase as the baseline.
+  and 58 green; when step 0 found Phase 91 registered (`E268` landed first), Phase 91 green on one line after every step, 25 rows after step 1 and 27 from step 2, the commit that adds `alo-room` and the join (PRB-179); every other phase as the baseline.
 - **Named phase:** 80,
   `run_phase 80 "the sized byte builder, total over Shard 1 (E84)" byte-builder.sh`.
 - **Form:** every verdict is a row of `prog/gate-byte-builder.chiral`, built by `judge_build`
@@ -891,7 +891,7 @@ answers it in Phase 80, or the limit and its owner.
 
 - **Done when:** after step 8, Phase 80 is green with M0 empty and every mutant pinned, each
   red set as predicted or reported; the byte census at step 8 reads every ELF identical to
-  step 7's; Phases 61, 20, 31, 33, 37 and 58 are green; the registration witness is green; and
+  step 7's; Phases 61, 20, 31, 33, 37 and 58 are green, and Phase 91 at 27 rows when step 0 found it registered; the registration witness is green; and
   the suite otherwise matches the step 0 baseline, under the candidate and again under the
   promoted binary.
 
@@ -1059,3 +1059,5 @@ owed to one `research` run.
 The census of `bbuf-get` at `HEAD` under `lib/`, `prog/` and `tools/test/` (the working tree's untracked and modified files hold no other): `lib/memory/buf.chiral:61`, the declaration step 1 narrows; `lib/module/loader.chiral:590`, the pinned row step 1 points at `lxb-bb-get`; `lib/lowering/upper/lower.chiral:239`, the lowering, unchanged. `prog/gate-region-buffer.chiral:285` names it as L17's label, a string. `tools/test/samples/e259/b3_bbuf_index.prog:7` reads index 4 of a 4-slot buffer at `seal I64`: refused for the index as today, the narrowed result widening to `I64` as g2 shows. `tools/test/samples/e259/l17_bbuf_get.prog:11`, `:13` declares `bbuf-get` with its index unrefined, no import: refused `jg-buf-type` as today, since it matches neither literal. `tools/test/samples/e259/w3_bbuf_rmw.prog:17` passes the read to `step`, an `I64` parameter: loads as g2; its write is step 1's `(band x 255)` already. No root needs a rewrite, and no Phase 61 verdict moves. `bbuf-fill-from` (`buf.chiral:87`) reads through `bget`, not `bbuf-get`.
 
 Prior art: no `FD` row pins a typed read whose range is its load's width; `records/findings.md` returns 0 for `movzx`, and its `uint8` and `zero-exten` hits are other subjects, FD-129 pinning only that an 8-bit register write leaves the upper bits (X86SDMV1:4340-4341), which is why the byte load is an explicit zero-extend. The narrowing rests on the tree's own lowering (`x-movzx-byte`, §2's `bget` row). Owed to one `research` run: Low*'s `LowStar.Buffer.index` over a `buffer uint8` and Rust's `[u8]` index each answering the element's own width type.
+
+⚑ **2026-11-08, revisit against PRB-179 (`records/lenses/problems.md`), verdict AMEND, record `MD-18` (`records/memory-discipline.md`):** step 0 named `E82`, `E262`, `E266`, `E270`, `E283` and `E284` as possibly landing first and never `E268`, and step 2's check expected *"The suite as step 1's"*. `E268`'s row K counts the `((alo-` sites in `lib/lowering/mach/emit-core.chiral` against its two roots' hook instructions, 4 after `E82` (`docs/elements/specs/E268-allocation-grid-every-alloc-instance-SPEC.md` §3 step 0, §4), so with `E268` built first step 2's `((alo-room disc) m dst len)` reads 5 and turns Phase 91 red. Read at `HEAD` `9cff46ee`, no run. Step 0 now records whether `run_phase 91` is registered and, when it is, re-takes the census at 4 and the roots', judge's and front end's texts; step 2 makes `E268`'s addendum edits in the commit that adds `alo-room` (both roots at `nregs` 7 with `(t-seq (ti-broom 6 2)` after the `ti-bnew`, both goldens at `enter nregs=7` with line 7 `r6 = room len=r2` or `r6 = room-fixed len=r2`, 10 lines each, 27 rows, K at 5, M-MACH to `A10`, M-ENC and M-SEAM unmoved) and lands the three files; §4 expects Phase 91 green after every step, at 27 rows from step 2. Absent, every step reads as before and `E268`'s step 0 carries the other order. No Phase 80 row, mutant, red set or sweep class moved: Shard 1's twenty classes (`docs/banks/attack-position.md:69-88`) read as before, class 9's RM1 to RM5, R3, R4, MR1 to MR3 and MS0 among them, and in the `E268`-first order row K adds a witness that the room leaves `emit-core` only through its `Alloc` hook. Every edit is in place on its own line, so no line this file is cited at moved.
