@@ -2366,3 +2366,16 @@
 - checked:  2026-11-08
 - owner:    `checker-core/CK50`, opened 2026-11-08
 - from:     none
+
+### PRB-171 once `E84` and `E288` are built, `lxb-nb-new`, `-put`, `-get` and `-grow` have no caller and survive only as seven mutants' restore text, which no gate names
+
+- state:    OPEN
+- author:   unreviewed
+- level:    gate
+- about:    `lib/module/loader.chiral`'s `lxb-nb-*`; `E84`'s mutants MB, MB2, MG and `E288`'s MH1 to MH4
+- claim:    A definition a gate depends on is named by that gate.
+- measured: **2026-11-08**, by `E288`'s SPEC: a cleanup deleting the four defs would make seven mutant compilers fail to build, red for a reason no row states.
+- evidence: `docs/elements/specs/E288-hbufs-16-bit-stores-proven-SPEC.md`; `docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md`, its last ⚑ note
+- checked:  2026-11-08
+- owner:    `memory-discipline/M14` (`E288`), whose gate adds a row asserting the four defs present while any mutant restores them
+- from:     none

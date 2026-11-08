@@ -1145,3 +1145,5 @@ Every stage this session ran is committed; three stages were stopped before they
 **Added after the E84 revisit (AMEND, MD-16).** `bbuf-get` narrowed at step 1 (V13, V14, MG); PRB-169 FIXED in SPEC; `M14`'s design notes `lxb-nb-get`'s remaining uses. MO80's research takes a read typed by its load's width (Low*'s `index` over `uint8`, Rust's `[u8]` indexing).
 
 **Added after the CK49 audit (PASS, minted).** Termination and capture proven; mutants MQ7 to MQ11 made live. The unsharing cost (H1) gets `checker-core/CK51`, a lazily built refusal message. Queue: **MO97** `design-to-spec` on `CK49`'s element; **MO98** `element-design` on `CK51`.
+
+**Added after the E288 SPEC.** Phase 84, one build step of 19 lines, either order with `E84`. PRB-171 (`lxb-nb-*` kept alive only by seven mutants) owned by `E288`'s gate. Queue: **MO99** `pipeline-audit` SPEC on `E288`, adding PRB-171's row and running the loader-literal check the SPEC run could not.
