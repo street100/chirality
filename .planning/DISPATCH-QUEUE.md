@@ -1155,3 +1155,15 @@ Every stage this session ran is committed; three stages were stopped before they
 **Added after E257 step 3.** R6's patch applied (`tools/test/apply-word.sh`, `REV257` = `13238271`), Phase 58's corpus re-recorded (15 rows), Phase 61's Q re-pinned (`4044b18a`); Phases 25, 58 and 61 green. The suite's remaining reds are outside `E257`: Phases 16 and 17 (scriba's uncommitted `lib/protocol/render.chiral`), Phase 19 G9 (PRB-166), registration (PRB-167). Next heavy job: `E7`'s build (audited, Phase 81, before `E275`).
 
 **Added after the CK50 audit (PASS, minted).** Field order across slots (t13, t14, M5); M4 and M2 made killable (t18, M6, t19). `CK50`'s build re-pins `E289`'s gate row s2 to `type mismatch` in its own commit. `CK52`'s design owns t15 and t20 as well as t9. Queue: **MO102** `design-to-spec` on `CK50`'s element.
+
+## Memopts track, resume here (2026-11-08)
+
+Supersedes the paused block of 2026-11-07. Probe sources through 2026-11-08 are in `records/probes/session-5ac3cc62.tar.xz` (`records/probes/README.md`). Another session (294b32ac) claims `CK32` to `CK35`, `LE36`, `LE37`, `SU19`, `N71`, `N72`, `X4` to `X6`, `X9` and their elements (its row in that README); do not dispatch those here.
+
+**Built and committed:** `E257` steps 1 to 3 (binary `2de4de90`, `13238271`). The suite's remaining reds are outside this track: Phases 16 and 17 (scriba's uncommitted `lib/protocol/render.chiral`), PRB-166 (Phase 19, prose-lint over `contain.sh`'s cap), PRB-167 (`contain.sh` unregistered).
+
+**Live at this writing:** the `E7` build (the one heavy job; it stops before landing, and the session lands it by the SPEC's scratch-index step and commits), the `CK52` design.
+
+**Audited SPECs, build order:** `E7` (Phase 81, building), then `E275` (72), `E276` (73), `E277` (74), `E278` with `E279` (75, 77), `E286` (83, after `E276` and `E278`), `E84` (80, after `E275` to `E277` and `E286`), `E288` (84, after `E259` and `E275`). Minted, owed a SPEC: `E83` (`M3`, MO71), `E287` (`CK44`, MO92), `E289` (`CK49`, MO97), `E290` (`CK50`, MO102). Audited designs blocked on calls: `X10` (`:765`, `:766`), `X11` (`:767`), `N30` (`:758`, `:759`). Open rows with no design: `CK37`, `CK38`, `CK45` to `CK48`, `CK51`, `CK52` (designing), `EV19`, `LE38`, `LE39`, `X15` to `X18`, `M12`, `M13`. Research owed: MO19, MO29, MO35, MO48, MO64, MO80, MO91. Revisits owed: MO11 (`SU15`), MO12 (`bug-classes` against FD-159, FD-167 and PRB-147's class), MO44 (`working-discipline.md`'s land rule), MO51 (requirement mapping and stale citations in the checker-core arc), MO83 (`E260`, `E269`, `E271` against `E7`), MO90 (`K66` widths 8 and 16), MO94 (a bank for the judgment).
+
+**Author calls open on this list:** `:653`, `:749` (answered by CI21 on the session's reading), `:758` to `:767`. Vetoes the author holds: `E83`'s run-time mark compare and zeroing every freed cell; the wordings `#unresolved` (`E278`), "inferred type mentions a binder already out of scope" (`E276`), the `jg-refine-opnd-bind` message (`E279`); `E84`'s widening to the `bbuf-new`/`bbuf-grow` fills; `E290`'s reading of t19.
