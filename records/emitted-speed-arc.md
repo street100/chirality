@@ -101,3 +101,12 @@ carry arc-local ids `X1` to `X9` per
 - evidence: `docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md:28-37`, `:86`, `:109-114`, `:167-169`, `:206-215`, `:266-272`, `:343-348`; `prog/gate-region-buffer.chiral:309`, `:331`, `:557-561`; `tools/test/apply-word.sh:40-46`, `:147`, `:206-216`, `:371-382`; `git show 4d82c946 --stat`; `git show 155fc89b --stat`
 - checked:  2026-11-08
 - element:  `E266` (`emitted-speed/X13`), state `specced` unchanged
+
+### ES-10 the operation sets agree, and Phase 79 checks it
+
+- state:    FIXED
+- claim:    Requirement 5 of `docs/arcs/emitted-speed-arc.md` (`:281-287`) asks for one registered check over the `Op` sum, the extern block and `op-bytes` that fails when they disagree constructor for constructor. The design measured the round trip by an awk stand-in and left the probe's run time and the phase's cost unmeasured (`docs/arcs/parts/emitted-speed-X9.md:403-405`).
+- measured: **The tree moved: `E284` built the gate.** 2026-11-08, on `bin/chirality-bin` `c529ea961d037a5e…`, 2,044,280 B, in a worktree of `6dfb5353` with nothing changed under `lib/` (the compiler's blob, 1,044,796 B, byte-identical before and after). The probe `tools/test/samples/e284/op-probe.prog` resolves to a 707,058 B blob and builds in 1,989 ms to an 864,632 B ELF, which reads the 8,077 B subject in 15 ms (peak 239 MB). Phase 79 reads `op-agree: 14 passed, 0 failed`: 16 `ctor` lines, all nullary; 35 `extern` lines, 16 accepted, each round-tripping; 13 return `i64`, 3 return `Bool`, the three compares. MU1 and MU3 redden R1 alone, MU2 and MU6 R2 alone, MU5 and MU7 R3 alone, MU4 R0 with `non-exhaustive case` on the build's stderr, MU8 R4 alone. The front end ran in 32.8 s wall under a 1024 MB cap, peak 323 MB, nine probe builds and one judge build. The suite read the baseline plus Phase 79's fourteen rows.
+- evidence: `tools/test/op-agree.sh`; `prog/gate-op-agree.chiral`; `tools/test/samples/e284/op-probe.prog`, `subject.prog`; `tools/test/run-tests.sh` (`run_phase 79`); `docs/elements/specs/E284-op-roundtrip-SPEC.md` §3, §4; `docs/arcs/parts/emitted-speed-X9.md:403-405`
+- checked:  2026-11-08
+- element:  `E284` (`emitted-speed/X9`), built

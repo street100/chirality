@@ -416,6 +416,7 @@ run_phase 61 "the region-indexed buffer (E259)"   region-buffer.sh
 run_phase 71 "i64->str over the unsigned magnitude (E273)"   i64-str.sh
 run_phase 72 "bitwise transfer functions over the refinement domain (E275)" refine-bits.sh
 run_phase 81 "strict positivity over each data's strongly connected component (E7)" positivity.sh
+run_phase 79 "the operation sets agree (E284)" op-agree.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.
