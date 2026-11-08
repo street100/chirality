@@ -272,12 +272,12 @@ from the dependency instead of rediscovering it.
    2026-08-02 band measured a backend absent from this tree, so it is a record
    of something else and sets no target.
 4. **What the change bought is measured on this tree's own terms.** Observed: a
-   dated re-run of `tools/bench/crypto-kernel.sh` on the same host block with
-   the residual attributed, the counter separating `x-alo` traffic from `x-galo`
-   traffic, and the stack-slot traffic the de-boxed lanes take. Both are named
+   dated baseline from `E282`'s trace mode taken before `E264`, `E265` or `E266` promotes, and a dated re-run of `tools/bench/crypto-kernel.sh` on the same host block after them, `E266`'s included because its SPEC carries no trace run, with
+   the residual attributed, the arena bytes per block split into cells (`x-galo`) against byte cells (`x-gbnw`) beside the counter's one sum,
+   and the stack-slot traffic the de-boxed lanes take. Both are named
    in [[benchmarks/crypto-kernel-allocation]] under "What this does not
    establish", and the memory machine puts every virtual register in a slot, so
-   removing a cell moves cost somewhere nothing counts today.
+   removing a cell moves cost somewhere nothing counts today. ⚑ This read "the counter separating `x-alo` traffic from `x-galo` traffic". `lib/lowering/x64/emit.chiral:9-15` binds `alloc-growing` at every entry, so `x-alo` has zero sites in a shipped subject and in `bin/chirality-bin` sha256 prefix `17a6769dc042e467f5fc6345`, and that split reads a zero by construction; `sA` splits 4,832 B of cells from 944 B of byte cells (`docs/arcs/parts/emitted-speed-X6.md` §2 P2, P3).
 5. **The three in-tree operation sets agree, and a gate checks the agreement.**
    Observed: one check over the `Op` sum (`lib/prelude/prelude.chiral:36-39`),
    the extern block (`:59-72`) and `op-bytes`
@@ -329,7 +329,7 @@ from the dependency instead of rediscovering it.
 | `emitted-speed/X3` | the transformation itself: which of scalar replacement, constructed-product-result and argument flattening this is, whether they are one candidate or four, and whether it sits above the erasure seam where `fold` is the only pass today | pass | law | new | 1, 2 | minted | `E264` |
 | `emitted-speed/X4` | the per-pass switch: one transformation turned on alone and graded against the self-hosting fixpoint without editing the pipeline, which is how `dead`'s `33 passed, 9 failed` was taken | grading | tool | new | 2 | specced | `E280` |
 | `emitted-speed/X5` | the outside control: a `gcc -O2` figure for one real kernel measured against `bin/chirality-bin`, under the host-block, honest-spread and anti-fold conventions `docs/benchmarks/README.md` states. The harness behind every earlier ratio, `scaffold/bench/`, was evicted with the Python backend on 2026-08-31 | control | tool | new | 3 | specced | `E281` |
-| `emitted-speed/X6` | the residual instrument: `x-alo` traffic separated from `x-galo` traffic in the counter, and the stack-slot traffic a de-boxed product moves, so the claim about what the cells cost is measured | control | tool | new | 4 | specced | `E282` |
+| `emitted-speed/X6` | the residual instrument: cell traffic (`x-galo`) separated from byte-cell traffic (`x-gbnw`) beside the counter, and the stack-slot traffic a de-boxed product moves, so the claim about what the cells cost is measured. ⚑ This read "`x-alo` traffic separated from `x-galo` traffic in the counter"; `x-alo` has zero sites on the shipping path (`docs/arcs/parts/emitted-speed-X6.md` §2 P2) | control | tool | new | 4 | specced | `E282` |
 | `emitted-speed/X7` | the widening multiply's shape, which is `C33`, `C17` and `C38` as one decision because they cannot be settled apart: the tree's high word is signed (`lib/lowering/x64/mach.chiral:321`) where the workload wants unsigned, and `C38`'s two-slot form is what `B15`'s single-slot return stands against. Unsigned alone, signed and unsigned as two constructors, and one operation defining two slots are the live shapes, and this row names the decision without taking it | operations | decision | new | 5, 6 | built | `E189` |
 | `emitted-speed/X8` | the rotate's name and its width: `C1` and `C2` name a left and a right rotate and the sum names neither, `C35` recognizes the idiom in the emitter and names no operation, and `rotl32` (`lib/crypto/chacha.chiral:28-30`) rotates at 32 bits inside a 64-bit lane, so what width a named rotate carries is open against `C32` and `B8` | operations | primitive | new | 6 | closed | `unminted` |
 | `emitted-speed/X9` | the three-set agreement gate: one check reading the `Op` sum, the extern block and `op-bytes` and failing when they disagree, and whether it reads source text the way `tools/ledger-lint` does or the compiler's own structures the way `prog/optimizer-census.prog` does, given that `tools/test/opt-census.sh` is built and unregistered because it takes no phase number | operations | tool | new | 5 | specced | `E284` |
