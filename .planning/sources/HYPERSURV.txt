@@ -1,0 +1,1898 @@
+arXiv:2501.08063v1  [cs.LO]  14 Jan 2025
+Logics and Algorithms for Hyperproperties
+Bernd Finkbeiner , CISPA Helmholtz Center for Information Security
+System requirements related to concepts like information fl ow, knowledge, and robustness cannot be judged
+in terms of individual system executions, but rather requir e an analysis of the relationship between mul-
+tiple executions. Such requirements belong to the class of h yperproperties, which generalize classic trace
+properties to properties of sets of traces. During the past d ecade, a range of new specification logics has been
+introduced with the goal of providing a unified theory for rea soning about hyperproperties. This paper gives
+an overview on the current landscape of logics for the specifi cation of hyperproperties and on algorithms for
+satisfiability checking, model checking, monitoring, and s ynthesis.
+1. INTRODUCTION
+In 2008, Clarkson and Schneider coined the term hyperproperties for the gen-
+eral class of properties that relate multiple executions of a computer sys-
+tem [Clarkson and Schneider 2008]. In many branches of compu ter science, however,
+the study of hyperproperties began long before that. The lit erature on information
+flow security contains many variations of the noninterference property, which requires
+that for all computations and all sequences of actions of a hi gh-security agent A , the
+resulting observations made by a low-security observer B are identical to B 's obser-
+vations that would result without A 's actions [Goguen and Meseguer 1982]. Nonin-
+terference has been adapted to a variety of scenarios, attac kers, and system mod-
+els (cf. [Sabelfeld and Sands 2009; Mantel and Reinhard 2007 ]). In the design of dis-
+tributed systems , information flow and the resulting knowledge of agents plays a funda-
+mental role [Fagin et al. 2003; Halpern and Moses 1990]. Anot her example of a hyper-
+property that has been studied in many disciplines is the eng ineering notion of robust-
+ness [Dullerud and Paganini 2000], i.e., the guarantee that a sys tem will not deviate
+strongly from its expected trajectory when disturbances en ter the system. Variations
+of robustness have been applied to a wide range of software sy stems, from embedded
+controllers [Barthe et al. 2016] to sorting algorithms [Cha udhuri et al. 2012].
+Despite the strong interest in hyperproperties across many different research ar-
+eas, early proposals for specification languages were limit ed to hyperproperties from
+particular domains. A branch of hyperproperties that has se en active logic devel-
+opment are properties related to knowledge, such as the temporal logic of knowl-
+edge [Fagin et al. 2003]. Reasoning about combinations of programs is possible in re-
+lational logics , such as relational Hoare Logic (RHL), originally introduced by Ben-
+ton [Benton 2004]. Generally, relational logics are restri cted to properties that express
+a condition over a given set of programs or a k -fold self-composition of some program
+for some fixed k ; there are, however, extensions that are directed at specifi c properties
+such as differential privacy [Barthe et al. 2013] and sensit ivity [Barthe et al. 2018].
+A significant step towards a general logic for hyperproperti es was the introduction of
+HyperLTL [Clarkson et al. 2014]. HyperLTL adds universal and existen tial quantifica-
+tion over traces to standard propositional linear-time tem poral logic (LTL). HyperLTL
+can complex information-flow properties like generalized n oninterference, declassifi-
+cation, and quantitative noninterference. Unlike special ized techniques for particular
+hyperproperties, HyperLTL provides a unifying logic for ex pressing and verifying a
+wide range of policies. A key benefit of such a logic is that it c an serve as a common
+input language and semantic framework for a range of algorit hmic tools. In the pa-
+per, we provide an overview on algorithms for satisfiability checking, model checking,
+monitoring, and synthesis with HyperLTL as the common speci fication language.
+ACM SIGLOG News 1 0000, Vol. 0, No. 0
+
+HyperLTL
+FO[ < , E ]
+HyperQPTL
+S1S[ E ]
+HyperCTL
+∗
+MPL[ E ]
+HyperQCTL
+∗
+= MSO[ E ]
+Fig. 1: The hierarchy of hyperlogics [Coenen et al. 2019]. Li near-time logics are shown
+on the left, branching-time logics on the right. The shaded a reas indicate logics with
+decidable model-checking problem.
+While HyperLTL has found many applications, it is perhaps no t surprising that
+there are also numerous hyperproperties that cannot be expr essed in HyperLTL. An
+early observation was that the expressiveness of HyperLTL i s incomparable to epis-
+temic temporal logic [Bozzelli et al. 2015]. To address this lack of expressiveness in
+HyperLTL, a promising idea is to replace LTL with a more power ful logic as the un-
+derlying trace logic of HyperLTL.
+In the realm of trace properties, LTL is the starting point of a well-known hierar-
+chy of logics, where LTL is equivalent, by Kamp's theorem [Ka mp 1968], to monadic
+first-order logic of order FO[ < ]. Extending LTL with quantification over propositions
+leads to the strictly more expressive QPTL [Sistla 1983], wh ich can express all ω -
+regular properties and is also expressively equivalent to m onadic second-order logic
+of one successor (S1S) [Kesten and Pnueli 1995]. Extending L TL to branching time
+leads to the temporal logic CTL
+∗
+, which has been shown to be expressively equiv-
+alent to monadic path logic (MPL) [Abrahamson 1980]. Adding quantification over
+propositions leads to the strictly more expressive quantifi ed computation tree logic
+(QCTL
+∗
+) [French 2001], which is expressively equivalent to monadi c second-order logic
+(MSO) [Laroussinie and Markey 2014].
+Using the extension of LTL to HyperLTL as a blueprint, we exte nd the tem-
+poral logics QPTL, CTL
+∗
+, and QCTL
+∗
+with quantification over traces or paths
+to obtain the corresponding hyperlogics. A different metho d for the construction
+of hyperlogics has been introduced for first-order and secon d-order logics. Here,
+the extension consists of adding the equal-level predicate E (cf. [Thomas 2009;
+Finkbeiner and Zimmermann 2017]), which relates the same ti me points on dif-
+ferent traces. Figure 1 shows the resulting hierarchy of hyp erlogics (introduced
+in [Coenen et al. 2019]). For linear time, the most striking d ifference to the hierarchy
+of the standard logics is that, when lifted to hyperlogics, F O[ < ] is no longer equiva-
+lent to LTL, and S1S is no longer equivalent to QPTL: S1S[ E ] is strictly more expres-
+sive than HyperQPTL; HyperQPTL, in turn, is strictly more ex pressive than FO[ <,E ],
+and FO[ <,E ] is strictly more expressive than HyperLTL. For branching t ime, we have
+that HyperQCTL
+∗
+is still expressively equivalent to MSO [ E ] . However, MPL, which is
+equivalent to CTL
+∗
+in the standard hierarchy, falls strictly between HyperCTL
+∗
+and
+HyperQCTL
+∗
+when equipped with the equal-level predicate (MPL[ E ]).
+The logics in the hierarchy significantly extend the express iveness of HyperLTL.
+Already the extension to QPTL suffices, for example, to subsu me epistemic temporal
+ACM SIGLOG News 2 0000, Vol. 0, No. 0
+
+logic [Rabe 2016]. At the same time, a large part of the hierar chy is still supported
+by algorithmic analysis. The shaded areas of Fig. 1 indicate logics where the model-
+checking problem is decidable.
+The focus of the next sections is on HyperLTL. We introduce th e syntax and seman-
+tics of the logic in Section 2 and discuss the satisfiability, model checking, monitoring,
+and synthesis problems in Sections 36. We return to the hier archy of hyperlogics in
+Section 7, where we also briefly discuss further extensions t o probabilistic, infinite-
+state, and asynchronous hyperproperties.
+2. HYPERLTL
+HyperLTL [Clarkson et al. 2014] is an extension of linear-ti me temporal logic
+(LTL) [Pnueli 1977]. In the following, we briefly define the sy ntax and semantics of
+LTL and then describe the extension to HyperLTL. Let AP be a finite set of atomic
+propositions. A trace over AP is a map t : N → 2
+AP
+, denoted by t (0) t (1) t (2) ··· . Let
+(2
+AP
+)
+?
+denote the set of all traces over AP .
+2.1. LTL
+The formulas of LTL are generated by the following grammar:
+ϕ ::= a | ¬ ϕ | ϕ ∧ ϕ | X ϕ | ϕ U ϕ
+where a ∈ AP is an atomic proposition , the Boolean connectives ¬ and ∧ have the
+usual meaning, X is the temporal next operator, and U is the temporal until operator.
+We also consider the usual derived Boolean connectives, suc h as ∨ , → , and ↔ , and
+the derived temporal operators eventually F ϕ ≡ true U ϕ , globally G ϕ ≡ ¬ F ¬ ϕ , weak
+until ϕ W ψ ≡ ( ϕ U ψ ) ∨ G ϕ , and release ϕ R ψ ≡ ¬ ( ¬ ϕ U ¬ ψ ) . The satisfaction of an
+LTL formula ϕ over a trace t at a position i ∈ N , denoted by t,i | = ϕ , is defined as
+follows:
+t,i | = a iff a ∈ t ( i ) ,
+t,i | = ¬ ϕ iff t,i ?| = ϕ,
+t,i | = ϕ
+1
+∧ ϕ
+2
+iff t,i | = ϕ
+1
+and t,i | = ϕ
+2
+,
+t,i | = X ϕ iff t,i + 1 | = ϕ,
+t,i | = ϕ
+1
+U ϕ
+2
+iff ∃ k ≥ i : t,k | = ϕ
+2
+∧ ∀ i ≤ j < k : t,j | = ϕ
+1
+.
+We say that a trace t satisfies a sentence φ , denoted by t | = φ , if t, 0 | = φ . For example,
+the LTL formula G ( a → F b ) specifies that every position in which a is true must
+eventually be followed by a position where b is true.
+2.2. HyperLTL
+The formulas of HyperLTL are generated by the grammar
+φ ::= ∃ π. φ | ∀ π. φ | ψ
+ψ ::= a
+?
+| ¬ ψ | ψ ∧ ψ | X ψ | ψ U ψ
+where a is an atomic proposition from a set AP and π is a trace variable from a set V .
+Further Boolean connectives and the temporal operators F , G , W , and R are derived
+as for LTL.
+The semantics of HyperLTL is defined with respect to a trace as signment, a partial
+mapping ?: V → (2
+AP
+)
+?
+. The assignment with empty domain is denoted by ?
+∅
+. Given
+a trace assignment ? , a trace variable π , and a trace t , we denote by ?[ π → t ] the
+assignment that coincides with ? everywhere but at π , which is mapped to t . The
+satisfaction of a HyperLTL formula φ over a trace assignment ? and a set of traces T
+at a position i ∈ N , denoted by T, ? ,i | = φ , is defined as follows:
+ACM SIGLOG News 3 0000, Vol. 0, No. 0
+
+T, ? ,i | = a
+?
+iff a ∈ ?( π )( i ) ,
+T, ? ,i | = ¬ ψ iff T, ? ,i ? ψ,
+T, ? ,i | = ψ
+1
+∧ ψ
+2
+iff T, ? ,i | = ψ
+1
+and T, ? ,i | = ψ
+2
+,
+T, ? ,i | = X ψ iff T, ? ,i + 1 | = ψ,
+T, ? ,i | = ψ
+1
+U ψ
+2
+iff ∃ k ≥ i. T, ? ,k | = ψ
+2
+∧∀ i ≤ j < k. T, ? ,j | = ψ
+1
+,
+T, ? ,i | = ∃ π. φ iff ∃ t ∈ T. T, ?[ π → t ] ,i | = φ,
+T, ? ,i | = ∀ π. φ iff ∀ t ∈ T. T, ?[ π → t ] ,i | = φ.
+We say that a set T of traces satisfies a sentence φ , denoted by T | = φ , if T, ?
+∅
+, 0 | = φ .
+A Kripke structure is a tuple K = ( S,s
+0
+,δ, AP ,L ) consisting of a set of states S , an
+initial state s
+0
+, a transition function δ : S → 2
+S
+, a set of atomic propositions AP , and
+a labeling function L : S → 2
+AP
+that assigns to each state a set of atomic propositions
+that are true in the state. We require that each state s has a successor, that is δ ( s ) ?= ∅ ,
+to ensure that every execution of a Kripke structure can alwa ys be continued to infinity.
+In a finite Kripke structure, S is a finite set.
+A path of a Kripke structure is an infinite sequence s
+0
+s
+1
+... ∈ S
+?
+such that s
+0
+is the
+initial state of K and s
+i +1
+∈ δ ( s
+i
+) for all i ∈ N . By Paths ( K ,s ) , we denote the set of all
+paths of K starting in state s ∈ S . A trace of a path σ = s
+0
+s
+1
+... is a sequence of labels
+l
+0
+l
+1
+... with l
+i
+= L ( s
+i
+) for all i ∈ N . Tr ( K,s ) is the set of all traces of paths of a Kripke
+structure K starting in state s . A Kripke structure K with initial state s
+0
+satisfies an
+LTL formula ϕ , denoted by K | = ϕ iff for all traces π ∈ Tr ( K ,s
+0
+) , it holds that π | = ϕ .
+Likewise, the Kripke structure satisfies a HyperLTL formula φ , also denoted by K | = φ ,
+iff Tr ( K ,s
+0
+) | = φ .
+2.3. Examples
+We illustrate the specification of hyperproperties with Hyp erLTL using some promi-
+nent examples from information-flow security.
+ A system satisfies observational determinism [Zdancewic and Myers 2003] if every
+pair of traces with the same low-security input remains indi stinguishable for an
+observer; i.e., the program appears to be deterministic to l ow-security users. For a
+system with low-security input l and output o , observational determinism can be
+expressed in HyperLTL as follows:
+∀ π. ∀ π
+′
+. ( l
+?
+↔ l
+?
+′) → G ( o
+?
+↔ o
+?
+′)
+ Noninference [McLean 1994] specifies that the behavior observable by an ob server
+must not change when all high-security inputs are replaced b y a dummy input. In
+the following HyperLTL formula, we express noninference fo r a high-security input
+h , which we set to false as dummy input, low-security input l , and output o :
+∀ π. ∃ π
+′
+. G ( ¬ h
+?
+′∧ ( l
+?
+↔ l
+?
+′) ∧ ( o
+?
+↔ o
+?
+′))
+ Generalized noninterference [McCullough 1988] is similar to observational determin-
+ism in that it requires that the output ( o ) should not be influenced by high-security
+input ( h ). Unlike observational determinism, it allows, however, f or nondeterministic
+behavior in the low-security input ( l ):
+∀ π. ∀ π
+′
+. ∃ π
+′′
+. G (( h
+?
+↔ h
+?
+′′) ∧ ( l
+?
+′↔ l
+?
+′′) ∧ ( o
+?
+′↔ o
+?
+′′))
+The existentially quantified trace π
+′′
+combines the high-security input of the univer-
+sally quantified trace π with the low-security input and output of the universally
+quantified trace π
+′
+.
+ACM SIGLOG News 4 0000, Vol. 0, No. 0
+
+Table I: Complexity of HyperLTL satisfiability for formulas from the full logic, and
+for the temporal safety and liveness fragments. A HyperLTL f ormula is temporal
+safety (resp. temporal liveness) if its LTL body describes a safety (resp. liveness)
+property. All results denote completeness.
+Full HyperLTLTemporal SafetyTemporal Liveness
+full logic?
+1
+1
+1
+full fragmentcoRE
+3
+full fragment?
+1
+1
+3
+∃
+∗
+∀
+∗
+EXPSPACE
+2
+∀
+∗
+∃
+∗
+G ( X
+∗
+)coRE
+3
+∀∃
+∗
+F ( X
+∗
+)NP
+3
+∃
+∗
+PSPACE
+2
+∀∃
+∗
+GNEXP
+3
+∀∃
+∗
+F ∧ ··· ∧ FNP
+3
+∀
+∗
+PSPACE
+2
+∀
+∗
+∃
+∗
+X
+∗
+NEXP
+3
+1
+[Fortin et al. 2021]
+2
+[Finkbeiner and Hahn 2016]
+3
+[Beutner et al. 2022]
+As discussed in the introduction, hyperproperties have man y applications beyond
+security. An illustrative example is the specification of error resistant codes, which
+transmit data over noisy channels (cf. [Finkbeiner et al. 20 15]). A typical correctness
+condition for such a code is that all code words have a certain minimal Hamming
+distance. The following HyperLTL formula specifies that all code words produced by
+an encoder with input i and output o have a Hamming distance of at least d :
+∀ π. ∀ π
+′
+. ( F ( i
+?
+↔¬ i
+?
+′)) → ¬ Ham ( d − 1 ,π,π
+′
+)
+where the subformula Ham ( d,π,π
+′
+) is defined recursively as follows:
+Ham ( − 1 ,π,π
+′
+) = false
+Ham ( d,π,π
+′
+) = ( o
+?
+↔ o
+?
+′) W (( o
+?
+↔¬ o
+?
+′) ∧ X Ham ( d − 1 ,π,π
+′
+)) .
+The subformula Ham ( d,π,π
+′
+) expresses that the Hamming distance between the out-
+puts on π and π
+′
+is less than d : for d ≥ 0 this means that either π and π
+′
+agree forever
+on the output o , or there is a point in time where they differ and the suffixes f rom that
+point onward have a Hamming distance of less than d − 1 . The full specification thus
+means that on any pair of traces π,π
+′
+where the input eventually differs, the Hamming
+distance must not be less than d .
+3. SATISFIABILITY
+In the HyperLTL satisfiability problem, we decide, for a give n HyperLTL for-
+mula φ , whether or not there exists a set T of traces such that T | =
+φ . Table I gives an overview on the complexity of the satisfiabi lity problem.
+Satisfiability of HyperLTL formulas without quantifier alte rnation is PSPACE-
+complete [Finkbeiner and Hahn 2016], which is the same compl exity as LTL satisfi-
+ability [Sistla and Clarke 1985]. For formulas from the ∃
+∗
+∀
+∗
+fragment, the complexity
+increases to EXPSPACE [Finkbeiner and Hahn 2016]. Formulas of this fragment can
+be translated into equisatisfiable (but exponentially larg er) formulas with only existen-
+tial formulas by explicitly enumerating all possible inter actions between the universal
+and existential quantifiers. Satisfiability of hyperproper ties with ∀
+∗
+∃
+∗
+trace quantifier
+alternation is undecidable [Finkbeiner and Hahn 2016; Fort in et al. 2021].
+3.1. Satisfiability of the ?
+?
+?
+?
+fragment
+The ∀
+∗
+∃
+∗
+fragment contains many interesting hyperproperties, such as noninference
+and generalized noninterference. Despite the general unde cidability, some positive re-
+ACM SIGLOG News 5 0000, Vol. 0, No. 0
+
+sults have been obtained by classifying hyperproperties in to temporal safety and tem-
+poral liveness [Beutner et al. 2022]. A HyperLTL formula is temporal safety (resp. tem-
+poral liveness ) if its LTL body describes a safety (resp. liveness) propert y.
+1
+The restric-
+tion to temporal safety reduces the complexity from ?
+1
+1
+to coRE. While still undecid-
+able, this enables using common first-order techniques such as resolution, tableaux,
+and related methods [Robinson and Voronkov 2001]. In contra st to temporal safety
+properties, the class of temporal liveness formulas is of an alytical complexity. As shown
+in Table I, both temporal safety and temporal liveness conta in decidable fragments. A
+notable difference is that while formulas from the ∀
+∗
+∃
+∗
+G ( X
+∗
+) fragment are undecid-
+able, formulas from the ∀∃
+∗
+F ( X
+∗
+) are decidable [Beutner et al. 2022].
+3.2. Practical algorithms
+Despite the general undecidability, there is significant pr actical interest in algorithms
+that detect satisfiability and unsatisfiability of HyperLTL formulas.
+Decision procedures. The decidability of the ∃
+∗
+∀
+∗
+fragment is particularly useful in
+practice because it allows us to check implications between alternation-free formulas.
+The tool EAHyper implements the decision procedure as a redu ction to LTL satisfia-
+bility [Finkbeiner et al. 2017].
+Finding largest models. For formulas in the ∀∃
+∗
+fragment, an incomplete method to de-
+tect (un)satisfiability is to search for the largest model th at satisfies the formula. For
+satisfiable ∀∃
+∗
+formulas, this model is unique. The algorithm iteratively e liminates
+choices for the ∃
+∗
+quantifiers that admit no witness trace when chosen for the ∀ quan-
+tifier [Beutner et al. 2022].
+Finding smallest models. A method for general HyperLTL formulas is to search for finite
+models of bounded size and then iteratively increase the bou nd [Finkbeiner et al. 2018;
+Mascle and Zimmermann 2020]. Such an approach finds smallest models, but cannot
+determine unsatisfiability.
+4. MODEL CHECKING
+In model checking, we decide, for a given finite Kripke struct ure K and a given Hyper-
+LTL formula φ , whether or not K | = φ . The model-checking problem is decidable. As
+shown in the right-most column of Table II, the complexity is non-elementary in the
+number of quantifier alternations; each quantifier alternat ion causes a further expo-
+nential cost. Fortunately, many hyperproperties of intere st have only a small number
+of quantifier alternations. Observational determinism, fo r example, is a universal for-
+mula and, therefore, only requires nondeterministic logar ithmic space in the size of
+the Kripke structure; noninference and generalized nonint erference both have a sin-
+gle quantifier alternation and, hence, can be checked in PSPA CE. The table further-
+more shows that quantifier alternation is much less costly fo r Kripke structures with
+restricted structures, such as acyclic graphs and trees.
+2
+For acyclic graphs, the com-
+plexity of all model-checking problems is in the polynomial hierarchy within PSPACE,
+for trees even in deterministic logarithmic space. In the fo llowing, we first sketch a
+basic automata-theoretic model-checking procedure, and t hen discuss more practical
+approaches.
+1
+Temporal safety and temporal liveness differ from the notio ns of hypersafety and hyperlive-
+ness [Clarkson and Schneider 2008].
+2
+To satisfy the requirement that every state of a Kripke struc ture has a successor state,
+we assume implicit selfloops on terminal states in tree-shap ed and acyclic Kripke struc-
+tures [Bonakdarpour and Finkbeiner 2018].
+ACM SIGLOG News 6 0000, Vol. 0, No. 0
+
+Table II: Complexity of the HyperLTL model-checking proble m for
+tree-shaped, acyclic, and general Kripke structures. The c omplex-
+ity is given in the size of the Kripke structure, where k is the num-
+ber of quantifier alternations in ( ∀
+∗
+∃
+∗
+)
+∗
+. All results denote com-
+pleteness.
+TreesAcyclic graphsGeneral graphs
+∀
++
+/ ∃
++
+NL
+1
+NL
+2
+∃
++
+∀
++
+/ ∀
++
+∃
++
+L
+1
+NP/coNP
+1
+PSPACE
+3
+( ∀
+∗
+∃
+∗
+)
+∗
+?
+p
+k
+1
+( k − 1) -EXPSPACE
+4
+?
+p
+k
+1
+1
+[Bonakdarpour and Finkbeiner 2018]
+2
+[Finkbeiner et al. 2015]
+3
+[Clarkson et al. 2014]
+4
+[Rabe 2016]
+4.1. The basic algorithm
+The following basic algorithm (described in more detail in [ Finkbeiner et al. 2015])
+reduces the model-checking problem to the language emptine ss problem of a B¨uchi
+automaton: the given Kripke structure satisfies the formula if and only if the language
+of the resulting automaton is empty.
+The construction starts by negating the given formula, so th at the resulting
+formula describes the existence of an error. Let the new form ula have the form
+Q
+n
+π
+n
+Q
+2
+π
+n − 1
+...Q
+1
+π
+1
+. ψ , where Q
+1
+,Q
+2
+,...Q
+n
+are trace quantifiers in {∃ , ∀} , and ψ is a
+quantifier-free formula over atomic propositions indexed b y trace variables { π
+1
+,...π
+n
+} .
+Similar to standard LTL model checking, we convert the LTL fo rmula ψ into an equiv-
+alent B¨uchi automaton A
+0
+over the alphabet (2
+AP
+)
+n
+. Each letter is a tuple of n sets of
+atomic propositions, where the i th element of the tuple represents the atomic proposi-
+tions of trace π
+i
+.
+The algorithm then eliminates the quantifiers one at a time, s tarting with the inner-
+most quantifier. Before the elimination of the i th quantifier, the automaton A
+i − 1
+over
+alphabet (2
+AP
+)
+( n − i )
+has been constructed, and now the first component of the tuple
+corresponds to π
+i
+. We assume that Q
+i
+is an existential quantifier; if Q
+i
+is a universal
+quantifier, we turn it into an existential quantifier by compl ementing A
+i − 1
+, based on
+the equivalence ∀ π.φ = ¬∃¬ φ .
+We then combine A
+i − 1
+with the Kripke structure K to ensure that the first compo-
+nent is chosen consistently with some path in K . Since Q
+i
+is an existential quantifier,
+we eliminate the first component of the tuple by existential p rojection on the automa-
+ton. This results in the next automaton A
+i
+. After n such steps, all quantifiers have
+been eliminated and the language of the resulting automaton is over the one-letter
+alphabet consisting of the empty tuple. The HyperLTL formul a is satisfied if and only
+if the language of automaton A
+n
+is empty.
+ACM SIGLOG News 7 0000, Vol. 0, No. 0
+
+4.2. Practical algorithms
+Because of the expensive automata constructions, it is diffi cult to implement the ba-
+sic algorithm efficiently. In the following, we briefly discu ss some more practical ap-
+proaches.
+Self-composition. For the alternation-free fragment of HyperLTL, the model-c hecking
+problem can be solved by self-composition [Barthe et al. 2011]. If the system is given
+as a circuit C and the HyperLTL formula consists of an LTL formula ψ and a quantifier
+prefix consisting of k exclusively universal quantifiers (the case of exclusively existen-
+tial quantifiers is analogous), then a new circuit can be cons tructed that consists of k
+copies of C and a monitor circuit C
+?
+that recognizes violations of ψ . The HyperLTL
+model-checking problem then reduces to a standard model-ch ecking problem of a trace
+property on the newly constructed circuit. This approach ha s been implemented in the
+HyperLTL model checker MCHyper [Finkbeiner et al. 2015].
+Strategy-based verification. HyperLTL properties with a ∀
+∗
+∃
+∗
+quantifier alternation
+can be verified by finding a winning strategy for the existent ial player in a game
+against a universal player [Coenen et al. 2019]. In this ga me, the existential and
+universal players chose the existential and universal trac es, respectively, by picking
+the successor state on paths through the Kripke structure, o ne position at a time.
+This strategy can be provided manually or synthesized by a ga me-solving algorithm.
+Strategy-based verification is incomplete because the exis tential player must choose
+the next state after observing only a finite prefix of the unive rsal traces. The approach
+can be made complete by adding prophecy variables [Beutner a nd Finkbeiner 2022a].
+Strategy-based verification was originally developed for fi nite-state hardware but has
+been extended to infinite-state software [Beutner and Finkb einer 2022b].
+Bounded Model Checking. In bounded model checking (BMC) for Hyper-
+LTL [Hsu et al. 2021], the system is unfolded up to a fixed depth . Pending obligations
+beyond that depth are either treated pessimistically (to sh ow the satisfaction of a
+formula) or optimistically (to show the violation of a formu la). While BMC for trace
+properties reduces to SAT solving, BMC for hyperproperties naturally reduces to QBF
+solving. As usual for bounded methods, BMC for HyperLTL is in complete.
+Language inclusion. The complementation operation in the basic algorithm, whic h
+is necessary for every quantifier alternation, can be replac ed with language inclu-
+sion [Beutner and Finkbeiner 2023]. To check a HyperLTL form ula φ = ∀ π. ∃ π
+′
+.ψ , we
+first construct an automaton by intersecting a self-composi tion of the Kripke structure
+with the automaton for ψ over the alphabet (2
+AP
+)
+2
+, and then eliminating the second
+component by existential projection, resulting in an autom aton over the alphabet 2
+AP
+.
+The Kripke structure satisfies φ iff its language is contained in the language of this
+automaton. Model checking via language inclusion is a compl ete verification method.
+5. MONITORING
+In monitoring, we determine, at runtime and in an online fash ion, whether a sys-
+tem under observation satisfies a given HyperLTL formula. Fo r trace properties, this
+is typically done by observing growing prefixes of the trace p roduced by a running
+system. Monitoring hyperproperties is more difficult becau se a violation of a hyper-
+property generally involves a set of traces. Two principal w ays in which the traces
+can be presented to the monitor are the parallel and sequenti al monitoring mod-
+els [Finkbeiner et al. 2019] illustrated in Fig. 2. In the parallel model , the assumption
+is that the number of traces is fixed in advance. All traces the n become available simul-
+taneously, one position at a time from left to right. The para llel model occurs, for ex-
+ACM SIGLOG News 8 0000, Vol. 0, No. 0
+
+π
+1
+:π
+1
+(0)π
+1
+(1)π
+1
+(2) ··· π
+1
+:π
+1
+(0)π
+1
+(1)π
+1
+(2)···π
+1
+( | π
+1
+|− 1)
+π
+2
+:π
+2
+(0)π
+2
+(1)π
+2
+(2) ··· π
+2
+:π
+2
+(0)π
+2
+(1)π
+2
+(2)···π
+2
+( | π
+2
+|− 1)
+π
+3
+:π
+3
+(0)π
+3
+(1)π
+3
+(2) ···
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+···
+.
+.
+.
+SM
+→
+π
+n
+:π
+n
+(0)π
+n
+(1)π
+n
+(2) ···
+PM
+→
+Fig. 2: Parallel monitoring (PM) vs. sequential monitoring (SM) of hyperproperties. In
+parallel monitoring, the number of traces is fixed in advance , and the monitor observes
+one position of all traces at a time; in sequential monitorin g, the number of traces is a
+priori unbounded, and the monitor observes one position of o ne trace at a time.
+ample, in secure-multi-execution [Devriese and Piessens 2 010], where several system
+executions are generated by providing different high-secu rity inputs. In the sequential
+model , the traces become available one at a time. In this model, the number of traces
+is a priori unbounded. The sequential model applies, for exa mple, when multiple ses-
+sions of a system are to be monitored one after the other in an o nline fashion. In the
+following, we focus on the sequential model.
+5.1. Finite-trace HyperLTL
+Since the monitoring verdict is based on observing finite tra ces, we adapt the seman-
+tics of HyperLTL to this setting. Let ?
+fin
+: V → (2
+AP
+)
++
+be a partial function mapping
+trace variables to finite traces. By t ∈ ?
+fin
+we denote that trace t is in the image of ?
+fin
+.
+The satisfaction of a HyperLTL formula φ over a finite trace assignment ?
+fin
+and a set
+of finite traces T , denoted by ( T, ?
+fin
+,i ) | = φ , is defined as follows [Brett et al. 2017;
+Hahn et al. 2019]:
+T, ?
+fin
+,i | = a
+?
+iff a ∈ ?
+fin
+( π )( i ) ,
+T, ?
+fin
+,i | = ¬ ψ iff T, ?
+fin
+,i ? ψ,
+T, ?
+fin
+,i | = ψ
+1
+∧ ψ
+2
+iff T, ?
+fin
+,i | = ψ
+1
+and T, ?
+fin
+,i | = ψ
+2
+,
+T, ?
+fin
+,i | = X ψ iff ∀ t ∈ ?
+fin
+. | t | > i + 1 and T, ?
+fin
+,i + 1 | = ψ,
+T, ?
+fin
+,i | = ψ
+1
+U ψ
+2
+iff ∃ k ≥ i. k < min
+t ∈ ?
+fin
+| t | ∧ T, ?
+fin
+,j | = ψ
+2
+∧ ∀ i ≥ j < k. T, ?
+fin
+,j | = ψ
+1
+,
+T, ?
+fin
+,i | = ∃ π.φ iff ∃ t ∈ T. T, ?
+fin
+[ π ?→ t ] ,i | = φ,
+T, ?
+fin
+,i | = ∀ π.φ iff ∀ t ∈ T. T, ?
+fin
+[ π ?→ t ] ,i | = φ.
+Note that the finite traces may differ in length; since the tem poral operators advance
+in all considered traces simultaneously, there is an implic it cut-off at the end of the
+shortest trace.
+5.2. The basic algorithm
+We describe a basic algorithm for sequentially monitoring H yperLTL formulas of the
+form ∀ π
+1
+,...,π
+n
+. ψ , where ψ is an LTL formula expressing a safety property (for a more
+general approach see [Finkbeiner et al. 2019]). From ψ , we construct a deterministic
+finite-word automaton over alphabet (2
+AP
+)
+n
+, which recognizes all sequences such that
+the traces π
+1
+,...,π
+n
+, obtained from the components of the tuples, violate ψ . The moni-
+toring algorithm stores the set T of traces seen so far and a map S that assigns to each
+n -tuple of traces seen so far a state of the automaton. When a ne w trace π starts, S is
+ACM SIGLOG News 9 0000, Vol. 0, No. 0
+
+initialized with all n -tuples from traces in T ∪ { π } that contain the new trace π . When
+the current trace π progresses, we update the state assigned to each tuple with t he
+successor state of the automaton. If the automaton reaches a final state, a violation is
+reported.
+5.3. Practical algorithms
+The currently available algorithms for monitoring hyperpr operties can be grouped into
+two main approaches:
+Combinatorialapproaches. As combinatorial approaches [Agrawal and Bonakdarpour 201 6;
+Finkbeiner et al. 2019] we understand algorithms that store the traces seen so far
+and explicitly iterate over the different combinations of t he traces. Such approaches
+can be optimized with efficient data structures for storing s ets of traces, such as
+prefix trees [Finkbeiner et al. 2020], and by reducing the num ber of tuples that
+need to be considered, for example by recognizing reflexive, symmetric, and tran-
+sitive specifications. Such optimizations are implemented in the monitoring tool
+RVHyper [Finkbeiner et al. 2018].
+Constraint-based approaches. Constraint-based approaches [Brett et al. 2017;
+Hahn et al. 2019] avoid storing the traces explicitly by tran slating the monitor-
+ing task into a constraint system. As new traces arrive, the c onstraint system is
+checked for satisfiabilty and rewritten according to the res ulting requirements on
+future traces.
+6. SYNTHESIS
+In synthesis, we decide whether there exists an implementat ion that satisfies a given
+HyperLTL formula, and, if so, construct such an implementat ion. We refer to the de-
+cision part of synthesis as the realizability problem. We consider HyperLTL formulas
+where the atomic propositions AP = I
+?
+∪ O are partitioned into a set I of inputs and a
+set O of outputs . We are interested in finding implementations, called strategies , which
+observe the inputs and compute the outputs in such a way that t he specification is
+satisfied.
+Formally, a strategy f : (2
+I
+)
+∗
+→ 2
+O
+is a function that maps sequences of input val-
+uations 2
+I
+to an output valuation 2
+O
+. The behavior of a strategy f : (2
+I
+)
+∗
+→ 2
+O
+is
+characterized by an infinite tree, called computation tree , that branches by the val-
+uations of I and whose nodes w ∈ (2
+I
+)
+∗
+are labeled with the strategic choice f ( w ) .
+For an infinite word w = w
+0
+w
+1
+w
+2
+··· ∈ (2
+I
+)
+?
+, the corresponding trace is defined as
+( f ( ǫ ) ∪ w
+0
+)( f ( w
+0
+) ∪ w
+1
+)( f ( w
+0
+w
+1
+) ∪ w
+2
+) ··· ∈ (2
+I ∪ O
+)
+?
+. The set of traces produced by f ,
+written traces ( f ) , is { w | w ∈ f } . We define the satisfaction of a HyperLTL formula φ
+(over propositions I ∪ O ) on strategy f , written f | = φ , as traces ( f ) | = φ . A HyperLTL
+formula φ is realizable if there is a strategy f : (2
+I
+)
+∗
+→ 2
+O
+that satisfies φ .
+The realizability problem is undecidable. As we will see in t he following, already
+the universal fragment suffices to encode the distributed sy nthesis problem, which
+is known to be undecidable [Pnueli and Rosner 1990]. The ∃
+∗
+and ∃
+∗
+∀
+1
+fragments of
+HyperLTL are decidable [Finkbeiner et al. 2020b].
+6.1. Distributed synthesis
+Due to the expressiveness of HyperLTL, the HyperLTL synthes is problem sub-
+sumes various classic synthesis problems. For the fragment of HyperLTL with
+only a single, universal quantifier ∀ π. ψ , the HyperLTL realizability prob-
+lem is exactly the LTL realizability problem of ψ . With two universal quan-
+tifiers, we can express various LTL realizability problems w ith restrictions
+on the flow of information, such as synthesis under incomplet e informa-
+ACM SIGLOG News 10 0000, Vol. 0, No. 0
+
+env
+p
+1
+p
+2
+ab
+cd
+env
+p
+1
+p
+2
+p
+3
+a
+bcd
+envp
+1
+p
+2
+p
+3
+p
+4
+ab
+c
+d
+d
+Fig. 3: Example architectures of distributed systems.
+tion [Kupferman and Vardi 1997], distributed synthesis [Pn ueli and Rosner 1990],
+and fault-tolerant synthesis [Dimitrova and Finkbeiner 20 09]. We illustrate this in the
+following with the classic distributed synthesis problem ( for more details and encod-
+ings of other synthesis problems, see [Finkbeiner et al. 202 0b]).
+The distributed synthesis problem introduces the concept of architectures as a con-
+straint on the information flow. An architecture is a set of pr ocesses P , with distinct
+environment process p
+env
+∈ P , such that the processes produce outputs synchronously,
+but each process bases its decision only on the history of val uation of inputs that it
+observes.
+Formally, a distributed architecture A is a tuple ? P,p
+env
+, I , O? where P is a fi-
+nite set of processes with distinguished environment proce ss p
+env
+∈ P . The functions
+I : P → 2
+AP
+and O : P → 2
+AP
+define the inputs and outputs of processes. While pro-
+cesses may share the same inputs (in case of broadcasting), t he outputs of processes
+must be pairwise disjoint, i.e., for all p ?= p
+′
+∈ P it holds that O ( p ) ∩O ( p
+′
+) = ∅ . W.l.o.g. we
+assume that I ( p
+env
+) = ∅ . We denote by P
+−
+= P \ { p
+env
+} the set of processes excluding
+the environment process. Figure 3 shows several example arc hitectures.
+To encode distributed realizability as a HyperLTL realizab ility problem, we first
+define the notion of independence as a hyperproperty:
+D
+?,?
+′
+A ?→ C
+::=
+?
+?
+a ∈ A
+( a
+?
+? a
+?
+′)
+?
+R
+?
+?
+c ∈ C
+( c
+?
+↔ c
+?
+′)
+?
+D
+?,?
+′
+A ?→ C
+requires that the valuations of propositions C on traces π and π
+′
+have to be
+equal until and including the point in time where there is a di fference in the valua-
+tion of some proposition in A . Prefacing universal quantification, that is, the formula
+∀ π ∀ π
+′
+.D
+?,?
+′
+A ?→ C
+guarantees that every proposition c ∈ C solely depends on propositions
+in A . Distributed realizability of ? ϕ, A? then corresponds to the realizability of the fol-
+lowing HyperLTL formula over inputs O ( p
+env
+) for P
+−
+and outputs
+?
+p ∈ P
+−O ( p ) :
+∀ π ∀ π
+′
+.ϕ [ π ] ∧
+?
+p ∈ P
+−
+D
+?,?
+′
+I ( p ) ?→O ( p )
+6.2. Practical algorithms
+Since the model-checking problem is decidable, the synthes is problem also becomes
+decidable if the set of potential solutions is finite. Bounde d synthesis and controller
+synthesis ensure this by introducing a bound on the size of th e implementation and by
+fixing the state graph of the implementation, respectively.
+Bounded synthesis. In bounded synthesis [Finkbeiner and Schewe 2013], the size of
+the implementation is bounded by a constant, which can be inc reased incrementally.
+For universal HyperLTL formulas, this approach has been use d to find finite gener-
+ators of realizing strategies by encoding this search as a sa tisfiability problem for a
+ACM SIGLOG News 11 0000, Vol. 0, No. 0
+
+decidable constraint system [Finkbeiner et al. 2020b]. In o rder to detect unrealizable
+specifications, the approach simultaneously searches for counterexamples to realizabil-
+ity . For a universal HyperLTL formula φ = ∀ π
+1
+···∀ π
+n
+.ψ over inputs I and outputs O ,
+a counterexample to realizability is a set of input traces T ⊆ (2
+I
+)
+?
+such that for every
+strategy f : (2
+I
+)
+∗
+→ 2
+O
+, the trace set that results from applying f to the input traces
+in T satisfies ¬ φ = ∃ π
+1
+···∃ π
+n
+. ¬ ψ .
+Controller synthesis. The controller synthesis problem is a simpler variant of syn the-
+sis. In addition to the HyperLTL formula, we are given a plant model , which pro-
+vides the state space of the implementation. The transition s of the plant model are
+partitioned into controllable and uncontrollable transit ions. The goal of the controller
+synthesis problem is to eliminate a subset of the controllab le transitions in such a
+way that the specification is satisfied. Controller synthesi s is decidable for Hyper-
+LTL [Bonakdarpour and Finkbeiner 2020]. Controller synthe sis has also been com-
+bined with synthesis from trace properties. In a first step, t he plant is synthesized
+by finding a (most permissive) strategy for a safety trace pro perty that defines the
+desired functionality of the system. In a second step, trans itions that violate a given
+hyperproperty are removed from the plant by controller synt hesis [Coenen et al. 2023].
+7. THE HIERARCHY OF HYPERLOGICS
+HyperLTL is the starting point of the hierarchy of hyperlogics discussed in
+the introduction and shown in Fig. 1. This hierarchy was init ially studied
+in [Coenen et al. 2019]; it adds significant expressiveness t o HyperLTL. Similar to
+the extension of LTL with trace quantification, the temporal logics HyperQPTL,
+HyperCTL
+∗
+, and HyperQCTL
+∗
+are obtained from the standard temporal logics
+QPTL, CTL
+∗
+, and QCTL
+∗
+by adding quantifiers over traces (or, in the case of
+CTL
+∗
+and QCTL
+∗
+, paths), so that the formula can refer to multiple traces or p aths
+at the same time. The other logics in the hierarchy, FO[ <,E ], S1S[ E ], MPL[ E ],
+and MSO[ E ] are obtained from the standard first-order and second-orde r logics
+FO, S1S, MPL, and MSO by adding the equal-level predicate E (cf. [Thomas 2009;
+Finkbeiner and Zimmermann 2017]), which indicates that two points happen at the
+same time.
+7.1. Linear-time hyperlogics
+The logics shown on the left in Fig. 1 are linear-time logics.
+FO[ <,E ]. FO[ <,E ] is a first-order logic for the specification of hyperpropope r-
+ties [Finkbeiner and Zimmermann 2017]. Kamp's theorem [Kam p 1968] (in the formu-
+lation of [Gabbay et al. 1980]) states that linear-time temp oral logic (LTL) is expres-
+sively equivalent to monadic first-order logic of order FO[ < ]. To express hyperproper-
+ties, we add to FO[ < ] the equal-level predicate E . Given a set of atomic propositions
+AP and a set V
+1
+of first-order variables, we define the syntax of FO[ <,E ] formulas as
+follows:
+τ::= P
+a
+( x ) | x < y | x = y | E ( x,y )
+φ::= τ | ¬ φ | φ
+1
+∨ φ
+2
+| ∃ x.φ,
+where a ∈ AP and x,y ∈ V
+1
+. While FO[ < ] formulas are interpreted over a trace t , we
+interpret an FO[ <,E ] formula φ over a set of traces T , writing T | = φ if T satisfies φ .
+We assign first-order variables with elements from the domai n T × N . The < relation
+is defined as the set { ( t,n
+1
+) , ( t,n
+2
+) ∈ ( T × N )
+2
+| n
+1
+< n
+2
+} and the equal-level predicate
+is defined as { ( t
+1
+,n ) , ( t
+2
+,n ) ∈ ( T × N )
+2
+} .
+ACM SIGLOG News 12 0000, Vol. 0, No. 0
+
+FO[ <,E ] can express promptness requirements such as the existence of a common
+deadline over all traces by which a certain predicate a must become true on all traces:
+∃ x. ∀ y. E ( x,y ) → P
+a
+( y )
+Promptness cannot be expressed in HyperLTL [Bozzelli et al. 2015].
+HyperQPTL. HyperQPTL [Rabe 2016] captures the ω -regular hyperproper-
+ties [Finkbeiner et al. 2020a]. HyperQPTL extends HyperLTL with quantification
+over atomic propositions. To easily distinguish quantifica tion over traces ∃ π, ∀ π and
+quantification over propositions ? p, ? p , we use boldface for the latter. The formulas of
+HyperQPTL are generated by the following grammar:
+φ ::= ∃ π. φ | ∀ π. φ | ψ | ? p. φ | ? p. φ
+ψ ::= a
+?
+| p | ¬ ψ | ψ ∧ ψ | X ψ | F ψ
+where a,p ∈ AP and π ∈ V . The semantics of HyperQPTL corresponds to the semantics
+of HyperLTL with additional rules for propositional quanti fication:
+T, ? ,i | = ? q.φ iff ∃ t ∈ (2
+{ q }
+)
+?
+. T, ?[ π
+q
+?→ t ] ,i | = φ,
+T, ? ,i | = ? q.φ iff ∀ t ∈ (2
+{ q }
+)
+?
+. T, ?[ π
+q
+?→ t ] ,i | = φ,
+T, ? ,i | = q iff q ∈ ?( π
+q
+)( i ) .
+HyperQPTL can express all properties expressible in FO[ <,E ], and, additionally, ω -
+regular hyperproperties like on even positions, proposit ion a has the same value on
+all traces. In the following HyperQPTL formula, even posit ions are identified by the
+existentially quantified proposition even :
+? even . ∀ π. ∀ π
+′
+. even ∧ G (( even ↔ X ¬ even ) ∧ ( even → ( a
+?
+↔ a
+?
+′)))
+Another class of properties that can be expressed in HyperQP TL are epistemic proper-
+ties that express that an agent, who can only observe a subset of the atomic proposition
+has the knowledge that some trace property ϕ is true. This is expressed as the require-
+ment that all traces that agree with the current trace on the o bservable propositions
+up to the current point in time satisfy ϕ . HyperQPTL subsumes epistemic temporal
+logic [Rabe 2016].
+S1S[ E ]. S1S[ E ] is monadic second-order logic with one successor (S1S) ext ended with
+the equal-level predicate. Let V
+1
+= { x
+1
+,x
+2
+,... } be a set of first-order variables, and V
+2
+=
+{ X
+1
+,X
+2
+,... } a set of second-order variables. The formulas φ of S1S[ E ] are generated
+by the following grammar:
+τ::= x | min ( x ) | Succ ( τ )
+φ::= τ ∈ X | τ = τ | E ( τ,τ ) | ¬ φ | φ ∨ φ | ∃ x.φ | ∃ X.φ,
+where x ∈ V
+1
+is a first-order variable, Succ denotes the successor relation, and min ( x )
+indicates the minimal element of the trace identified by x . Furthermore, E ( τ,τ ) is the
+equal-level predicate and X ∈ V
+2
+∪ { X
+a
+| a ∈ AP } . We interpret S1S[ E ] formulas over
+a set of traces T . As for FO[ <,E ], the domain of the first-order variables is T × N .
+S1S[ E ] adds significant expressiveness to HyperQPTL. For example , it is pos-
+sible to encode the existence of a terminating computation o f a Turing ma-
+chine [Coenen et al. 2019]. While the model-checking proble m of HyperQPTL is still
+decidable (with a similar algorithm as for HyperLTL), the mo del-checking problem for
+S1S[ E ] is thus undecidable.
+ACM SIGLOG News 13 0000, Vol. 0, No. 0
+
+7.2. Branching-time hyperlogics
+The logics shown on the right in Fig. 1 are branching-time log ics. While the linear-time
+logics are interpreted over sets of traces, we interpret the branching-time logics over
+infinite trees. A Kripke structure satisfies a branching-tim e formula iff its unrolling
+into an infinite tree satisfies the formula.
+HyperCTL
+?
+. Extending HyperLTL to branching time leads to the temporal l ogic
+HyperCTL
+∗
+. HyperCTL
+∗
+[Clarkson et al. 2014] has the same syntax as HyperLTL, ex-
+cept that the quantifiers refer to paths rather than traces, a nd that path quantifiers
+may occur in the scope of temporal modalities. Let π ∈ V be a path variable from an
+infinite supply of path variables V and let ∃ π. φ be the explicit existential path quan-
+tification . HyperCTL
+∗
+formulas are generated by the following grammar:
+φ::= a
+?
+| ¬ φ | φ ∨ φ | X φ | φ U φ | ∃ π. φ.
+The semantics of a HyperCTL
+∗
+formula is defined with respect to an infinite tree-
+shaped Kripke structure T and a path assignment ? : V → Paths ( T ) , which is a partial
+mapping from path variables to paths in the tree. The satisfa ction relation | = is given
+as follows:
+T , ? ,i | = a
+?
+iff a ∈ L (?( π )( i )) ,
+T , ? ,i | = ¬ φ iff ? ,i ?
+T
+φ,
+T , ? ,i | = φ
+1
+∧ φ
+2
+iff T , ? ,i | = φ
+1
+and T , ? ,i | = φ
+2
+,
+T , ? ,i | = X φ iff T , ? ,i + 1 | = φ,
+T , ? ,i | = φ
+1
+U φ
+2
+iff ∃ j ≥ i. T , ? ,j | = φ
+2
+,
+∧ ∀ i ≤ k < j. T , ? ,k | =
+T
+φ
+1
+,
+T , ? ,i | = ∃ π.φ iff ∃ p ∈ Paths ( T ) . p [0 ,i ] = ε [0 ,i ] ,
+∧ T , ?[ π ?→ p,ε ?→ p ] ,i | = φ,
+where we use ε to denote the last path that was added to the path assignment ? . We
+say that a tree T satisfies a HyperCTL
+∗
+formula φ , written as T | = φ , if T , ∅ , 0 | =
+φ , where ∅ denotes the empty path assignment. HyperCTL
+∗
+can express the flow of
+information that appears in different branches of the compu tation tree, as illustrated
+in the following example (taken from [Finkbeiner 2017]):
+s
+0
+:
+a
+.
+.
+.
+a
+.
+.
+.
+.
+.
+.
+.
+.
+.
+An observer who sees a can infer which branch was taken in the first nondeterminis-
+tic choice, but not which branch was taken in the second nonde terministic choice. This
+is expressed by the HyperCTL
+∗
+formula
+∀ π. X ∀ π
+′
+. X ( a
+?
+↔ a
+?
+′) .
+MPL[ E ]. Monadic path logic equipped with the equal-level predicate (MPL[ E ]) is the
+extension of FO[ <,E ] with second-order quantification, where the second-order quan-
+tification is restricted to full paths in the tree.
+Let V
+1
+= { x
+1
+,x
+2
+,... } be a set of first-order variables, and V
+2
+= { X
+1
+,X
+2
+,... } a set
+of second-order variables. The formulas φ of MPL[ E ] are generated by the following
+ACM SIGLOG News 14 0000, Vol. 0, No. 0
+
+grammar:
+φ::= ψ | ¬ φ | φ
+1
+∨ φ
+2
+| ∃ x.φ | ∃ X.φ
+ψ::= P
+a
+( x ) | x < y | x = y | x ∈ X | E ( x,y ) ,
+where a ∈ AP , x,y ∈ V
+1
+, and X ∈ V
+2
+. In the semantics of MPL[ E ], first-order vari-
+ables are assigned to nodes in the tree and second-order vari ables to sets of nodes
+whose elements constitute exactly one path of the tree. P
+a
+evaluates to the set of nodes
+whose label contains a . x < y indicates that x is an ancestor of y . Atomic formulas
+x ∈ X and x = y are interpreted as set membership and equality on nodes, res pec-
+tively. The equal-level predicate E ( x,y ) denotes that two nodes x and y are on the
+same level, i.e., have the same number of ancestors. MPL[ E ] is strictly more expres-
+sive than HyperCTL
+∗
+. Similarily to HyperQPTL, MPL[ E ] can express properties about
+knowledge [Coenen et al. 2019].
+HyperQCTL
+?
+and MSO[ E ]. HyperQCTL
+∗
+[Coenen et al. 2019] extends HyperCTL
+∗
+with
+quantification over atomic propositions. The formulas of Hy perQCTL
+∗
+are generated
+by the following grammar:
+φ ::= a
+?
+| ¬ φ | φ ∨ φ | X φ | φ U φ | ∃ π. φ | ? p. φ
+where a,p ∈ AP and π ∈ V . The semantics of HyperQCTL
+∗
+corresponds to the seman-
+tics of HyperCTL
+∗
+with an additional rule for propositional quantification: ? p.φ is sat-
+isfied iff φ is satisfied after the labeling of the tree has been modified by (re-)assigning
+the valuation of p to the nodes of the tree. HyperQCTL
+∗
+has the same expressiveness as
+second-order monadic logic equipped with the equal-level p redicate (MSO[ E ]), i.e., the
+extension of FO[ <,E ] with second-order quantification [Coenen et al. 2019]. Whi le the
+model-checking problem for MPL[ E ] is still decidable [Finkbeiner 2021], the model-
+checking problems for HyperQCTL
+∗
+and MSO[ E ] are undecidable [Coenen et al. 2019].
+7.3. Further extensions
+In addition to the logics discussed so far, HyperLTL has been extended in numerous
+further directions. In the following, we briefly discuss thr ee major areas of ongoing
+research.
+Probabilistic hyperproperties. To reason about probabilistic hyperproperties of Markov
+decision processes, HyperLTL has been extended with probab ilistic operators and
+strategy quantifiers, resulting in the temporal logic PHL [Dimitrova et al. 2020];
+similar extensions are the logics HyperPCTL [
+´
+Abrah´am and Bonakdarpour 2018;
+´
+Abrah´am et al. 2020] and HyperPCTL
+∗
+[Wang et al. 2021].
+Infinite-state hyperproperties. HyperTSL [Coenen et al. 2023] is a temporal logic for the
+specification of hyperproperties of infinite-state softwar e. It is based on temporal
+stream logic (TSL) [Finkbeiner et al. 2019], which extends l inear temporal logic (LTL)
+with the concept of cells and uninterpreted functions and pr edicates. These mecha-
+nisms separate the temporal control flow from the concrete da ta in the system, which
+enables reasoning about infinite-state systems. First-order HyperLTL extends Hy-
+perLTL with first-order quantifiers over uninterpreted sort s [Finkbeiner et al. 2017].
+For cyber-physical systems, HyperLTL has also been extende d with real-valued sig-
+nals [Nguyen et al. 2017; Wang et al. 2019].
+Asynchronous hyperproperties. While HyperLTL has a strictly synchronous semantics,
+and a general logic for asynchronous hyperproperties has no t been proposed yet, there
+are already two extensions of HyperLTL that go in this direct ion: the extension with
+ACM SIGLOG News 15 0000, Vol. 0, No. 0
+
+trajectory quantifiers [Baumeister et al. 2021] considers multiple schedulings be tween
+the traces; Stuttering HyperLTL [Bozzelli et al. 2021] eliminates stuttering steps from
+the traces. A further big step towards asynchronous hyperpr operties is the temporal
+fixpoint calculus H
+?
+[Gutsfeld et al. 2021], which integrates the quantifiers fro m Hy-
+perLTL into the modal µ -calculus. Many asynchronous hyperproperties can also be
+encoded in HyperATL
+∗
+[Beutner and Finkbeiner 2021], an extension of HyperLTL to
+games with multiple coalitions of players. Asynchronous hy perproperties are increas-
+ingly supported by practical verification approaches such a s bounded model check-
+ing [Hsu et al. 2023].
+8. CONCLUDING REMARKS
+HyperLTL and its extensions are a powerful unifying framewo rk for reasoning about
+hyperproperties. For a wide range of algorithmic problems, including satisfiability,
+model checking, monitoring, and synthesis, the logics prov ide a common specification
+language and semantic foundation. It is encouraging that th e model-checking problem
+remains decidable for a large portion of the hierarchy of hyp erlogics, allowing for the
+development of automated verification techniques that cove r broad classes of hyper-
+properties in a uniform manner.
+Despite the significant progress over the past decade, much w ork remains to
+be done. Many of the currently available algorithms focus on finite-state hard-
+ware; reasoning about hyperproperties of infinite-state so ftware remains a chal-
+lenge. It is also clear that the expressiveness of logics lik e HyperLTL is dwarfed
+by the general power of hyperproperties. Many concepts that relate to concerns
+like privacy [Kalloniatis et al. 2008], explainability [Cl inciu and Hastie 2019], or fair-
+ness [Mehrabi et al. 2021] are arguably covered by Clarkson a nd Schneider's general
+definition of hyperproperties as properties of sets of trace s; yet a specification language
+that would provide a unifying theory for all these notions re mains out of reach for now.
+ACKNOWLEDGMENTS
+This work was partially supported by the European Research C ouncil (ERC) grant HYPER (No. 101055412).
+REFERENCES
+Erika
+´
+Abrah´am, Ezio Bartocci, Borzoo Bonakdarpour, and Oyendri la Dobe. 2020. Probabilistic Hyperprop-
+erties with Nondeterminism. In Automated Technology for Verification and Analysis , Dang Van Hung
+and Oleg Sokolsky (Eds.). Springer International Publishi ng, Cham, 518534.
+Erika
+´
+Abrah´am and Borzoo Bonakdarpour. 2018. HyperPCTL: A Tempo ral Logic for Probabilistic Hyper-
+properties. In Quantitative Evaluation of Systems - 15th International Co nference, QEST 2018, Beijing,
+China, September 4-7, 2018, Proceedings (Lecture Notes in C omputer Science) , Annabelle McIver and
+Andr´as Horv´ath (Eds.), Vol. 11024. Springer, 2035. DOI: http://dx.doi.org/10.1007/978-3-319-99154-22
+Karl Raymond Abrahamson. 1980. Decidability and Expressiveness of Logics of Processes . Ph.D. Disserta-
+tion. Seattle, WA, USA. AAI8109709.
+Shreya Agrawal and Borzoo Bonakdarpour. 2016. Runtime Veri fication of k -Safety Hyperproperties in Hy-
+perLTL. In CSF 2016 . IEEE Computer Society, 239252. DOI: http://dx.doi.org/10.1109/CSF.2016.24
+Gilles Barthe, Pedro R. D'Argenio, Bernd Finkbeiner, and Ho lger Hermanns. 2016. Facets of Software Dop-
+ing. In Leveraging Applications of Formal Methods, Verification an d Validation: Discussion, Dissemina-
+tion, Applications , Tiziana Margaria and Bernhard Steffen (Eds.). Springer In ternational Publishing,
+Cham, 601608.
+Gilles Barthe, Pedro R. D'Argenio, and Tamara Rezk. 2011. Se cure information flow by self-composition.
+Math. Struct. Comput. Sci. 21, 6 (2011), 12071252. DOI: http://dx.doi.org/10.1017/S0960129511000193
+Gilles Barthe, Thomas Espitau, Benjamin Gr´egoire, Justin Hsu, and Pierre-Yves Strub. 2018. Proving ex-
+pected sensitivity of probabilistic programs. Proc. ACM Program. Lang. 2, POPL (2018), 57:157:29.
+DOI: http://dx.doi.org/10.1145/3158145
+ACM SIGLOG News 16 0000, Vol. 0, No. 0
+
+Gilles Barthe, Boris K¨opf, Federico Olmedo, and Santiago Z anella B´eguelin. 2013. Probabilistic Rela-
+tional Reasoning for Differential Privacy. ACM Trans. Program. Lang. Syst. 35, 3 (2013), 9:19:49.
+DOI: http://dx.doi.org/10.1145/2492061
+Jan Baumeister, Norine Coenen, Borzoo Bonakdarpour, Bernd Finkbeiner, and C´esar S´anchez. 2021. A
+Temporal Logic for Asynchronous Hyperproperties. In Computer Aided Verification - 33rd Interna-
+tional Conference, CAV 2021, Virtual Event, July 20-23, 202 1, Proceedings, Part I (Lecture Notes in
+Computer Science) , Alexandra Silva and K. Rustan M. Leino (Eds.), Vol. 12759. S pringer, 694717.
+DOI: http://dx.doi.org/10.1007/978-3-030-81685-833
+Nick Benton. 2004. Simple relational correctness proofs fo r static analyses and program transformations. In
+Proceedings of the 31st ACM SIGPLAN-SIGACT Symposium on Pri nciples of Programming Languages,
+POPL 2004, Venice, Italy, January 14-16, 2004 , Neil D. Jones and Xavier Leroy (Eds.). ACM, 1425.
+DOI: http://dx.doi.org/10.1145/964001.964003
+Raven Beutner, David Carral, Bernd Finkbeiner, Jana Hofman n, and Markus Kr¨otzsch. 2022. Deciding
+Hyperproperties Combined with Functional Specifications. In LICS '22: 37th Annual ACM/IEEE Sym-
+posium on Logic in Computer Science, Haifa, Israel, August 2 - 5, 2022 , Christel Baier and Dana Fisman
+(Eds.). ACM, 56:156:13. DOI: http://dx.doi.org/10.1145/3531130.3533369
+Raven Beutner and Bernd Finkbeiner. 2021. A Temporal Logic f or Strategic Hyperproperties. In 32nd In-
+ternational Conference on Concurrency Theory, CONCUR 2021 , August 24-27, 2021, Virtual Conference
+(LIPIcs) , Serge Haddad and Daniele Varacca (Eds.), Vol. 203. Schloss Dagstuhl - Leibniz-Zentrum f¨ur
+Informatik, 24:124:19. DOI: http://dx.doi.org/10.4230/LIPIcs.CONCUR.2021.24
+Raven Beutner and Bernd Finkbeiner. 2022a. Prophecy Variab les for Hyperproperty Verification. In 35th
+IEEE Computer Security Foundations Symposium, CSF 2022, Ha ifa, Israel, August 7-10, 2022 . IEEE,
+471485. DOI: http://dx.doi.org/10.1109/CSF54842.2022.9919658
+Raven Beutner and Bernd Finkbeiner. 2022b. Software Verific ation of Hyperproperties Beyond k-Safety.
+In Computer Aided Verification - 34th International Conferenc e, CAV 2022, Haifa, Israel, August 7-10,
+2022, Proceedings, Part I (Lecture Notes in Computer Scienc e) , Sharon Shoham and Yakir Vizel (Eds.),
+Vol. 13371. Springer, 341362. DOI: http://dx.doi.org/10.1007/978-3-031-13185-117
+Raven Beutner and Bernd Finkbeiner. 2023. AutoHyper: Expli cit-State Model Checking for HyperLTL. In
+Tools and Algorithms for the Construction and Analysis of Sy stems - 29th International Conference,
+TACAS 2023, Held as Part of the European Joint Conferences on Theory and Practice of Software, ETAPS
+2022, Paris, France, April 2227, 2023, Proceedings, Part I I (Lecture Notes in Computer Science) , Sriram
+Sankaranarayanan and Natasha Sharygina (Eds.), Vol. 13994 . Springer.
+Borzoo Bonakdarpour and Bernd Finkbeiner. 2018. The Comple xity of Monitoring Hyperproperties. In 31st
+IEEE Computer Security Foundations Symposium, CSF 2018, Ox ford, United Kingdom, July 9-12, 2018 .
+IEEE Computer Society, 162174. DOI: http://dx.doi.org/10.1109/CSF.2018.00019
+Borzoo Bonakdarpour and Bernd Finkbeiner. 2020. Controlle r Synthesis for Hyperproperties. In 33rd IEEE
+Computer Security Foundations Symposium, CSF 2020, Boston , MA, USA, June 22-26, 2020 . IEEE,
+366379. DOI: http://dx.doi.org/10.1109/CSF49147.2020.00033
+Laura Bozzelli, Bastien Maubert, and Sophie Pinchinat. 201 5. Unifying Hyper and Epistemic Temporal Log-
+ics. In FoSSaCS 2015 (Lecture Notes in Computer Science) , Andrew M. Pitts (Ed.), Vol. 9034. Springer,
+167182. DOI: http://dx.doi.org/10.1007/978-3-662-46678-011
+Laura Bozzelli, Adriano Peron, and C´esar S´anchez. 2021. A synchronous Extensions of HyperLTL. In 36th
+Annual ACM/IEEE Symposium on Logic in Computer Science, LIC S 2021, Rome, Italy, June 29 - July
+2, 2021 . IEEE, 113. DOI: http://dx.doi.org/10.1109/LICS52264.2021.9470583
+Noel Brett, Umair Siddique, and Borzoo Bonakdarpour. 2017. Rewriting-Based Runtime Verification for
+Alternation-Free HyperLTL. In Tools and Algorithms for the Construction and Analysis of Sy stems ,
+Axel Legay and Tiziana Margaria (Eds.). Springer Berlin Hei delberg, Berlin, Heidelberg, 7793.
+Swarat Chaudhuri, Sumit Gulwani, and Roberto Lublinerman. 2012. Continuity and robustness of pro-
+grams. Commun. ACM 55, 8 (2012), 107115. DOI: http://dx.doi.org/10.1145/2240236.2240262
+M. R. Clarkson, B. Finkbeiner, M. Koleini, K. K. Micinski, M. N. Rabe, and C. S´anchez. 2014. Temporal
+Logics for Hyperproperties. In Proceedings of the 3rd Conference on Principles of Security and Trust
+(POST) . 265284.
+Michael R. Clarkson and Fred B. Schneider. 2008. Hyperprope rties. In 2008 21st IEEE Computer Security
+Foundations Symposium . 5165. DOI: http://dx.doi.org/10.1109/CSF.2008.7
+Miruna A. Clinciu and Helen F. Hastie. 2019. A Survey of Expla inable AI Terminology. In Proceedings of
+the 1st Workshop on Interactive Natural Language Technolog y for Explainable Artificial Intelligence .
+813. 1st Workshop on Interactive Natural Language Technol ogy for Explainable Artificial Intelligence,
+NL4XAI 2019.
+ACM SIGLOG News 17 0000, Vol. 0, No. 0
+
+Norine Coenen, Bernd Finkbeiner, Christopher Hahn, and Jan a Hofmann. 2019. The Hierarchy of Hyper-
+logics. In 34th Annual ACM/IEEE Symposium on Logic in Computer Science , LICS 2019, Vancouver,
+BC, Canada, June 24-27, 2019 . IEEE, 113. DOI: http://dx.doi.org/10.1109/LICS.2019.8785713
+Norine Coenen, Bernd Finkbeiner, Jana Hofmann, and Julia Ti llman. 2023. Smart Contract
+Synthesis Modulo Hyperproperties. In 2023 2023 IEEE 36th Computer Security Founda-
+tions Symposium (CSF) (CSF) . IEEE Computer Society, Los Alamitos, CA, USA, 7994.
+DOI: http://dx.doi.org/10.1109/CSF57540.2023.00006
+Norine Coenen, Bernd Finkbeiner, C´esar S´anchez, and Lean der Tentrup. 2019. Verifying Hyperlive-
+ness. In Computer Aided Verification - 31st International Conferenc e, CAV 2019, Part I (Lecture
+Notes in Computer Science) , Isil Dillig and Serdar Tasiran (Eds.), Vol. 11561. Springe r, 121139.
+DOI: http://dx.doi.org/10.1007/978-3-030-25540-47
+Dominique Devriese and Frank Piessens. 2010. Noninterfere nce through Secure Multi-execution. In Pro-
+ceedings of SP . IEEE Computer Society, 109124. DOI: http://dx.doi.org/10.1109/SP.2010.15
+Rayna Dimitrova and Bernd Finkbeiner. 2009. Synthesis of Fa ult-Tolerant Dis-
+tributed Systems. In Proceedings of ATVA (LNCS) , Vol. 5799. Springer, 321336.
+DOI: http://dx.doi.org/10.1007/978-3-642-04761-924
+Rayna Dimitrova, Bernd Finkbeiner, and Hazem Torfah. 2020. Probabilistic Hyperproperties of Markov
+Decision Processes. In Automated Technology for Verification and Analysis , Dang Van Hung and Oleg
+Sokolsky (Eds.). Springer International Publishing, Cham , 484500.
+Geir Dullerud and Fernando Paganini. 2000. A Course in Robust Control Theory a convex approach .
+DOI: http://dx.doi.org/10.1007/978-1-4757-3290-0
+R. Fagin, J. Y. Halpern, Y. Moses, and M. Y. Vardi. 2003. Reasoning about Knowledge . MIT Press, Cambridge,
+Mass.
+Bernd Finkbeiner. 2017. Temporal Hyperproperties. Bulletin of the EATCS 123 (2017).
+Bernd Finkbeiner. 2021. Model Checking Algorithms for Hype rproperties (Invited Paper). In Veri-
+fication, Model Checking, and Abstract Interpretation - 22n d International Conference, VMCAI
+2021, Copenhagen, Denmark, January 17-19, 2021, Proceedin gs (Lecture Notes in Computer Sci-
+ence) , Fritz Henglein, Sharon Shoham, and Yakir Vizel (Eds.), Vol . 12597. Springer, 316.
+DOI: http://dx.doi.org/10.1007/978-3-030-67067-21
+Bernd Finkbeiner and Christopher Hahn. 2016. Deciding Hype rproperties. In CONCUR 2016 (LIPIcs) , Jos´ee
+Desharnais and Radha Jagadeesan (Eds.), Vol. 59. Schloss Da gstuhl - Leibniz-Zentrum f¨ur Informatik,
+13:113:14. DOI: http://dx.doi.org/10.4230/LIPIcs.CONCUR.2016.13
+Bernd Finkbeiner, Christopher Hahn, and Tobias Hans. 2018. MGHyper: Checking Satisfiability of Hyper-
+LTL Formulas Beyond the ?
+?
+?
+?
+Fragment. In Automated Technology for Verification and Analysis - 16th
+International Symposium, ATVA 2018 (Lecture Notes in Compu ter Science) , Shuvendu K. Lahiri and
+Chao Wang (Eds.), Vol. 11138. Springer, 521527. DOI: http://dx.doi.org/10.1007/978-3-030-01090-431
+Bernd Finkbeiner, Christopher Hahn, Jana Hofmann, and Lean der Tentrup. 2020a. Realizing ? -regular
+Hyperproperties. In Computer Aided Verification . Springer International Publishing, Cham, 4063.
+Bernd Finkbeiner, Christopher Hahn, Philip Lukert, Marvin Stenger, and Leander Ten-
+trup. 2020b. Synthesis from hyperproperties. Acta Informatica 57, 1-2 (2020), 137163.
+DOI: http://dx.doi.org/10.1007/s00236-019-00358-2
+Bernd Finkbeiner, Christopher Hahn, and Marvin Stenger. 20 17. EAHyper: Satisfiability, Implication, and
+Equivalence Checking of Hyperproperties. In Proceedings of CAV (LNCS) , Vol. 10427. Springer, 564
+570. DOI: http://dx.doi.org/10.1007/978-3-319-63390-929
+Bernd Finkbeiner, Christopher Hahn, Marvin Stenger, and Le ander Tentrup. 2018. RVHyper: A Runtime
+Verification Tool for Temporal Hyperproperties. In Proceedings of TACAS (LNCS) , Vol. 10806. Springer,
+194200. DOI: http://dx.doi.org/10.1007/978-3-319-89963-311
+Bernd Finkbeiner, Christopher Hahn, Marvin Stenger, and Le ander Tentrup. 2019.
+Monitoring hyperproperties. Formal Methods Syst. Des. 54, 3 (2019), 336363.
+DOI: http://dx.doi.org/10.1007/s10703-019-00334-z
+Bernd Finkbeiner, Christopher Hahn, Marvin Stenger, and Le ander Tentrup. 2020. Efficient monitor-
+ing of hyperproperties using prefix trees. Int. J. Softw. Tools Technol. Transf. 22, 6 (2020), 729740.
+DOI: http://dx.doi.org/10.1007/s10009-020-00552-5
+Bernd Finkbeiner, Felix Klein, Ruzica Piskac, and Mark Sant olucito. 2019. Temporal Stream Logic:
+Synthesis Beyond the Bools. In Computer Aided Verification - 31st International Conferenc e,
+CAV 2019, New York City, NY, USA, July 15-18, 2019, Proceedin gs, Part I (Lecture Notes
+in Computer Science) , Isil Dillig and Serdar Tasiran (Eds.), Vol. 11561. Springe r, 609629.
+DOI: http://dx.doi.org/10.1007/978-3-030-25540-435
+ACM SIGLOG News 18 0000, Vol. 0, No. 0
+
+Bernd Finkbeiner, Christian M¨uller, Helmut Seidl, and Eug en Zalinescu. 2017. Verifying Security Poli-
+cies in Multi-agent Workflows with Loops. In Proceedings of the 2017 ACM SIGSAC Conference on
+Computer and Communications Security, CCS 2017, Dallas, TX , USA, October 30 - November 03,
+2017 , Bhavani M. Thuraisingham, David Evans, Tal Malkin, and Don gyan Xu (Eds.). ACM, 633645.
+DOI: http://dx.doi.org/10.1145/3133956.3134080
+Bernd Finkbeiner, Markus N. Rabe, and C´esar S´anchez. 2015 . Algorithms for Model Checking HyperLTL
+and HyperCTL
+?
+. In CAV 2015 (Part I) (Lecture Notes in Computer Science) , Daniel Kroening and Co-
+rina S. Pasareanu (Eds.), Vol. 9206. Springer, 3048. DOI: http://dx.doi.org/10.1007/978-3-319-21690-43
+Bernd Finkbeiner and Sven Schewe. 2013. Bounded synthesis. Int. J. Softw. Tools Technol. Transf. 15, 5-6
+(2013), 519539. DOI: http://dx.doi.org/10.1007/s10009-012-0228-z
+Bernd Finkbeiner and Martin Zimmermann. 2017. The First-Or der Logic of Hyperproperties. In 34th Sym-
+posium on Theoretical Aspects of Computer Science, STACS 20 17, March 8-11, 2017, Hannover, Ger-
+many . 30:130:14. DOI: http://dx.doi.org/10.4230/LIPIcs.STACS.2017.30
+Marie Fortin, Louwe B. Kuijer, Patrick Totzke, and Martin Zi mmermann. 2021. HyperLTL Satisfiability
+is ?
+1
+1
+-complete, HyperCTL
+?
+Satisfiability is ?
+2
+1
+-complete. In 46th International Symposium on Mathe-
+matical Foundations of Computer Science, MFCS 2021, August 23-27, 2021, Tallinn, Estonia (LIPIcs) ,
+Filippo Bonchi and Simon J. Puglisi (Eds.), Vol. 202. Schlos s Dagstuhl - Leibniz-Zentrum f¨ur Informatik,
+47:147:19.
+Tim French. 2001. Decidability of Quantifed Propositional Branching Time Logics. In AI 2001: Advances in
+Artificial Intelligence, 14th Australian Joint Conference on Artificial Intelligence, Adelaide, Australia,
+December 10-14, 2001, Proceedings . 165176. DOI: http://dx.doi.org/10.1007/3-540-45656-215
+Dov M. Gabbay, Amir Pnueli, Saharon Shelah, and Jonathan Sta vi. 1980. On the Temporal Basis of Fairness.
+In POPL 1980 , Paul W. Abrahams, Richard J. Lipton, and Stephen R. Bourne ( Eds.). ACM Press, 163
+173. DOI: http://dx.doi.org/10.1145/567446.567462
+Joseph A. Goguen and Jos´e Meseguer. 1982. Security Policie s and Security Models. In IEEE Symposium on
+Security and Privacy . 1120.
+Jens Oliver Gutsfeld, Markus M¨uller-Olm, and Christoph Oh rem. 2021. Automata and Fixpoints for Asyn-
+chronous Hyperproperties. Proc. ACM Program. Lang. 5, POPL, Article 38 (Jan. 2021), 29 pages.
+DOI: http://dx.doi.org/10.1145/3434319
+Christopher Hahn, Marvin Stenger, and Leander Tentrup. 201 9. Constraint-Based Monitoring of Hyper-
+properties. In Tools and Algorithms for the Construction and Analysis of Sy stems - 25th International
+Conference, TACAS 2019, Held as Part of the European Joint Co nferences on Theory and Practice
+of Software, ETAPS 2019, Prague, Czech Republic, April 6-11 , 2019, Proceedings, Part II (Lecture
+Notes in Computer Science) , Tom´as Vojnar and Lijun Zhang (Eds.), Vol. 11428. Springer , 115131.
+DOI: http://dx.doi.org/10.1007/978-3-030-17465-17
+J. Y. Halpern and Y. Moses. 1990. Knowledge and Common Knowle dge in a Distributed Environment. J.
+ACM 37, 3 (1990), 549587.
+Tzu-Han Hsu, Borzoo Bonakdarpour, Bernd Finkbeiner, and C´ esar S´anchez. 2023. Bounded Model Check-
+ing for Asynchronous Hyperproperties. In Tools and Algorithms for the Construction and Analysis of
+Systems - 29th International Conference, TACAS 2023, Held a s Part of the European Joint Conferences
+on Theory and Practice of Software, ETAPS 2022, Paris, Franc e, April 2227, 2023, Proceedings, Part
+II (Lecture Notes in Computer Science) , Sriram Sankaranarayanan and Natasha Sharygina (Eds.), Vo l.
+13994. Springer.
+Tzu-Han Hsu, C´esar S´anchez, and Borzoo Bonakdarpour. 202 1. Bounded Model Checking for Hyperprop-
+erties. In Tools and Algorithms for the Construction and Analysis of Sy stems , Jan Friso Groote and
+Kim Guldstrand Larsen (Eds.). Springer International Publ ishing, Cham, 94112.
+Christos Kalloniatis, Evangelia Kavakli, and Stefanos Gri tzalis. 2008. Addressing privacy re-
+quirements in system design: the PriS method. Requir. Eng. 13, 3 (2008), 241255.
+DOI: http://dx.doi.org/10.1007/s00766-008-0067-3
+Hans W. Kamp. 1968. Tense Logic and the Theory of Linear Order . Ph.D. Dissertation. Computer Science
+Department, University of California at Los Angeles, USA.
+Yonit Kesten and Amir Pnueli. 1995. A Complete Proof Systems for QPTL. In Proceedings, 10th Annual
+IEEE Symposium on Logic in Computer Science, San Diego, Cali fornia, USA, June 26-29, 1995 . 212.
+DOI: http://dx.doi.org/10.1109/LICS.1995.523239
+Orna Kupferman and Moshe Y. Vardi. 1997. Synthesis with inco mplete information. In Temporal Logic, 2nd
+International Conference, ICTL '97, Manchester, England, July 14-18, 1997, Proceedings .
+Franc¸ois Laroussinie and Nicolas Markey. 2014. Quantified CTL: Expressiveness and Complexity. Logical
+Methods in Computer Science 10, 4 (2014). DOI: http://dx.doi.org/10.2168/LMCS-10(4:17)2014
+ACM SIGLOG News 19 0000, Vol. 0, No. 0
+
+Heiko Mantel and Alexander Reinhard. 2007. Controlling the What and Where of Declassifica-
+tion in Language-Based Security. In Programming Languages and Systems , Rocco De Nicola
+(Ed.). Lecture Notes in Computer Science, Vol. 4421. Spring er Berlin Heidelberg, 141156.
+DOI: http://dx.doi.org/10.1007/978-3-540-71316-611
+Corto Mascle and Martin Zimmermann. 2020. The Keys to Decida ble HyperLTL Satisfiability:
+Small Models or Very Simple Formulas. In 28th EACSL Annual Conference on Computer Sci-
+ence Logic, CSL 2020, January 13-16, 2020, Barcelona, Spain (LIPIcs) , Maribel Fern´andez and
+Anca Muscholl (Eds.), Vol. 152. Schloss Dagstuhl - Leibniz- Zentrum f¨ur Informatik, 29:129:16.
+DOI: http://dx.doi.org/10.4230/LIPIcs.CSL.2020.29
+Daryl McCullough. 1988. Noninterference and the composabi lity of security properties. In Proc. IEEE Sym-
+posium on Security and Privacy . 177186.
+John McLean. 1994. A General Theory of Composition for Trace Sets Closed Under Selective Interleaving
+Functions. In Proc. IEEE Symposium on Security and Privacy . 7993.
+Ninareh Mehrabi, Fred Morstatter, Nripsuta Saxena, Kristi na Lerman, and Aram Galstyan. 2021. A Survey
+on Bias and Fairness in Machine Learning. ACM Comput. Surv. 54, 6, Article 115 (July 2021), 35 pages.
+DOI: http://dx.doi.org/10.1145/3457607
+Luan Viet Nguyen, James Kapinski, Xiaoqing Jin, Jyotirmoy V . Deshmukh, and Taylor T. Johnson. 2017.
+Hyperproperties of Real-Valued Signals. In Proceedings of the 15th ACM-IEEE International Confer-
+ence on Formal Methods and Models for System Design (MEMOCOD E '17) . Association for Computing
+Machinery, New York, NY, USA, 104113. DOI: http://dx.doi.org/10.1145/3127041.3127058
+Amir Pnueli. 1977. The Temporal Logic of Programs. In FOCS 1977 . 4657.
+Amir Pnueli and Roni Rosner. 1990. Distributed Reactive Sys tems Are Hard to Synthesize. In 31st Annual
+Symposium on Foundations of Computer Science, St. Louis, Mi ssouri, USA, October 22-24, 1990, Volume
+II . 746757. DOI: http://dx.doi.org/doi:10.1109/FSCS.1990.89597
+Markus N. Rabe. 2016. A Temporal Logic Approach to Information-flow Control . Ph.D. Dissertation. Saar-
+land University.
+John Alan Robinson and Andrei Voronkov (Eds.). 2001. Handbook of Automated Reasoning . Elsevier and
+MIT Press. https://www.sciencedirect.com/book/9780444 508133/handbook-of-automated-reasoning
+Andrei Sabelfeld and David Sands. 2009. Declassification: D imensions and principles. Journal of Computer
+Security 17, 5 (2009), 517548. DOI: http://dx.doi.org/10.3233/JCS-2009-0352
+Aravinda Prasad Sistla. 1983. Theoretical Issues in the Design and Verification of Distrib uted Systems . Ph.D.
+Dissertation.
+A. P. Sistla and E. M. Clarke. 1985. The Complexity of Proposi tional Linear Temporal Logics. J. ACM 32, 3
+(jul 1985), 733749. DOI: http://dx.doi.org/10.1145/3828.3837
+Wolfgang Thomas. 2009. Path Logics with Synchronization. I n Perspectives in Concurrency Theory , Kamal
+Lodaya, Madhavan Mukund, and R. Ramanujam (Eds.). IARCS-Un iversities, Universities Press, 469
+481.
+Yu Wang, Siddhartha Nalluri, Borzoo Bonakdarpour, and Miro slav Pajic. 2021. Statistical Model Checking
+for Hyperproperties. In 34th IEEE Computer Security Foundations Symposium, CSF 202 1, Dubrovnik,
+Croatia, June 21-25, 2021 . IEEE, 116. DOI: http://dx.doi.org/10.1109/CSF51468.2021.00009
+Yu Wang, Mojtaba Zarei, Borzoo Bonakdarpour, and Miroslav P ajic. 2019. Statistical Verification of Hyper-
+properties for Cyber-Physical Systems. ACM Trans. Embed. Comput. Syst. 18, 5s (2019), 92:192:23.
+DOI: http://dx.doi.org/10.1145/3358232
+S. Zdancewic and A. C. Myers. 2003. Observational Determini sm for Concurrent Program Security. In Proc.
+of CSFW'03 .
+ACM SIGLOG News 20 0000, Vol. 0, No. 0
+

@@ -1,0 +1,2311 @@
+A Semantic Model of Types and Machine Instructions for
+Proof-Carrying Code
+Andrew W. Appel
+Bell Laboratories
+?
+and Princeton University
+Amy P. Felty
++
+Bell Laboratories
+Abstract
+Proof-carrying code is a framework for proving the
+safety of machine-language programs with a machine-
+checkable proof. Previous PCC frameworks have de-
+fined type-checking rules as part of the logic. We show
+a universal type framework for proof-carrying code that
+will allow a code producer to choose a programming lan-
+guage, prove the type rules for that language as lemmas
+in higher-order logic, then use those lemmas to prove the
+safety of a particular program. We show how to handle
+traversal, allocation, and initialization of values in a wi de
+variety of types, including functions, records, unions, ex -
+istentials, and covariant recursive types.
+1 Introduction
+When a host computer runs an untrusted program, the
+host may want some assurance that the program does no
+harm: does not access unauthorized resources, read pri-
+vate data, or overwritevaluable data. Proof-carryingcode
+[Nec97] is a technique for providing such assurances.
+With PCC, the host - called the "code consumer" - spec-
+ifies a safety policy , which tells under what conditions a
+word of memory may be read or written or how much of a
+resource (such as CPU cycles) may be used. The provider
+of the program - the "code producer" - must also provide
+a program-verification-styleproof that the program satis-
+fies these conditions. The host computer mechanically
+checks the proof before running the program.
+Two significant advantages of PCC are that (1) these
+proofs can be performed on the native machine code,
+so that no unsoundness can be introduced in translation
+from the proved program to the program that will exe-
+?
+On sabbatical 1998-99.
++
+Current address: University of Ottawa, afelty@site.uotta wa.ca
+In The 27th Annual ACM SIGPLAN-SIGACT Symposium on Principles
+of Programming Languages , pp. 243-253, January 2000,c?ACM.
+cute (in contrast, a JIT compiler can be 10
+6
+lines of code
+and therefore cannot possibly be free of bugs), and (2)
+for sufficiently simple safety policies and for programs
+compiledfrom type-safe source languages, the proofscan
+be constructed fully automatically. Unlike typed assem-
+bly language [MWCG98], PCC can use both types and
+dataflow to prove safety.
+Necula has demonstrated two instances of PCC safety
+policies: one for a subset of C [Nec98] and another for an
+extremely restricted subset of ML [Nec97]. In our work
+we have generalized the approach and removed many re-
+strictions:
+1. Instead of building type-inference rules into the
+safety policy, we model the types via definitions
+from first principles, then prove the typing rules as
+lemmas. This makes the safety policy independent
+of the type system used by the program, so that pro-
+grams compiled from differentsource languages can
+be sent to the same code consumer.
+2. We show how to prove safe the allocation and ini-
+tialization of data structures, not just the traversal of
+data.
+3. We show how to handle a much wider variety of
+types, including records, tagged variants, first-class
+functions, first-class labels, existential types (i.e. ab-
+stract data types), union types, intersection types,
+and covariant recursive types.
+4. We move the machine instruction semantics from
+the verification-condition generator to the safety
+policy; this simplifies the trusted computing base at
+the expense of complicating the proofs, which is the
+right trade-off to make.
+
+updf?d?x?f
+?
+
+def
+?z? dz?f
+?
+
+z x ? d?z?f
+?
+
+z fz
+addd?s
+1
+?s
+2
+r?m?r
+?
+?
+m
+?
+
+def
+updr?d?rs
+1
+ rs
+2
+ ?r
+?
+ ?
+mm
+?
+?
+addid?s?cr?m?r
+?
+?
+m
+?
+
+def
+updr?d?rs c?r
+?
+ ?
+mm
+?
+loadd?s?cr?m?r
+?
+?
+m
+?
+
+def
+readablers c ?updr?d?mrs c ?r
+?
+ ?
+mm
+?
+stores
+1
+?s
+2
+?cr?m?r
+?
+?
+m
+?
+
+def
+writablers
+2
+ c ?updm?rs
+2
+ c?rs
+1
+ ?m
+?
+ ?
+rr
+?
+jumpd?s?cr?m?r
+?
+?
+m
+?
+
+def
+?r
+??
+?
+updr?17?rs c?r
+??
+ ?
+updr
+??
+?
+d?r17 ?r
+?
+ ?
+mm
+?
+bgts
+1
+?s
+2
+?cr?m?r
+?
+?
+m
+?
+
+def
+rs
+1
+ ?rs
+2
+ ?updr?17?r17 c?r
+?
+ ?
+mm
+?
+ ?
+rs
+1
+ ?rs
+2
+ ?rr
+?
+?
+mm
+?
+
+beqs
+1
+?s
+2
+?cr?m?r
+?
+?
+m
+?
+
+def
+rs
+1
+ rs
+2
+ ?updr?17?r17 c?r
+?
+ ?
+mm
+?
+ ?
+rs
+1
+ ?rs
+2
+ ?rr
+?
+?
+mm
+?
+
+Figure 1: Semantic definition of machine instructions.
+2 Example
+To illustrate, we use an imaginary word-addressed ma-
+chine with a simple instruction set and instruction encod-
+ing.
+OPCODE
+add0 d s
+1
+s
+2
+r
+d
+?r
+s
+1
+r
+s
+2
+addi1 d s cr
+d
+?r
+s
+c
+load2 d s cr
+d
+?mr
+s
+c
+store3 s
+1
+s
+2
+cmr
+s
+2
+c ?r
+s
+1
+jump4 d s cr
+d
+?pc ; pc?r
+s
+c
+bgt5 s
+1
+s
+2
+cif r
+s
+1
+?r
+s
+2
+then pc?pcc
+beq6 s
+1
+s
+2
+cif r
+s
+1
+r
+s
+2
+then pc?pcc
+Example 1. We wish to verify the safety of the follow-
+ing short program.
+100 : 2210 r
+2
+?mr
+1
+
+101 : 4070 jumpr
+7
+; r
+0
+?pc
+The code producer will provide the program (i.e., in this
+case the sequence of hexadecimal integers (2210,4070))
+and a proof that if these integers are loaded at address
+100 then it will be safe to jump there. The program's
+precondition is that register 1 points to a record of two
+integers and register 7 points to a return address.
+The logic comprises a set of inference rules and a
+set of axioms. The inference rules are standard natural-
+deduction rules of higher-order logic with natural num-
+ber arithmetic and induction, augmented with just a few
+predicates and rules concerning the readability, writabil -
+ity, and "jumpability" of machine addresses, and the de-
+coding and semantics of machine instructions.
+We refer to the axioms as the safety policy . For Exam-
+ple 1, we will use the following safety policy:
+1? ?v? v?50 ?readablev
+2? ?v? v?100 ?writablev
+3? ?r?m? r17 r
+0
+7 ?safer?m
+4?r
+0
+1 ?50
+5?r
+0
+17 100
+Axioms 1 and 2 describe what addresses are readable
+and writable. Axioms 3-7 describe the initial state of
+the machine, comprising a register-bank r
+0
+and a memory
+m
+0
+, each of which is a function from integers to integers.
+Axiom 3 says that any future state r?m whose program
+counter r17is equal to what's in r
+0
+7is a safe state; or
+in common terms, initially r
+7
+is a valid return address (we
+write r7and r
+7
+interchangeably). Axiom 4 says that r
+0
+1
+is an address in the readable range, and axiom 5 says that
+the program counter r
+17
+is initially 100.
+The predicates readable, writable, and safe are primi-
+tives. They are not defined; instead their meaning is en-
+capsulated by inference rules that are used to build proofs
+aboutthem. A sound safety policy would insure that from
+any machine state r?m , if safer?m, then execution pro-
+ceeding from that state will never load from an unread-
+able location or store to an unwritable location.
+We also include axioms to describe the untrusted code
+that has just been loaded. Although these are not part of
+the predefined safety policy, the code producer and code
+consumer can each calculate these axioms from the code
+itself:
+6?m
+0
+100 2210
+7?m
+0
+101 4070
+We have implemented our logic in Twelf [PS99],
+which is an implementation of the Edinburgh logical
+framework [HHP93]. All the theorems in this paper have
+been checked in Twelf.
+Theorem. safer
+0
+?m
+0
+.
+This theorem is the one that the code producer must
+prove; the code consumer will check the proof before
+jumping to address 100. But before describing the proof,
+we must show the inference rules for reasoning about ma-
+chine instructions.
+3 Instruction execution
+Each instruction defines a relation between the machine
+state (registers, memory) before execution and the ma-
+
+formatw?a?b?c?d
+def
+0?a?16?0?b?16?0?c?16?0?d?16?wa?16
+3
+b?16
+2
+c?16d?
+decodev?m?i
+def
+ ?d?s
+1
+?s
+2
+?formatmv ?0?d?s
+1
+?s
+2
+ ?iaddd?s
+1
+?s
+2
+
+?  ?
+d?s
+1
+?c?formatmv ?1?d?s
+1
+?c ?iaddid?s
+1
+?c ? ???
+Figure 2: Instruction decoding.
+chine state afterwards. We treat the program counter as
+part of the register set ( r
+17
+) even though it's not really
+namable in an instruction opcode. Figure 1 shows the
+definition of this relation for each of the instructions add,
+addi, load, and so on.
+On a von Neumann machine, each instruction is rep-
+resented in memory by an integer. Our decode relation
+(Figure 2) is a predicate on three argumentsv?m?iand
+says that address v in memory m contains the encoding of
+instruction i .
+If our machine permitted execution only of readable
+instructions, or only of instructions in a special text seg-
+ment, we would have to add these conditions on the pa-
+rameter v of the decode relation.
+We can now write the step relationr?m ?? r
+?
+?
+m
+?
+
+(Figure 3) which says that the execution of one instruc-
+tion in stater?mleads to stater
+?
+?
+m
+?
+
+. This holds only
+for safe andlegal instructionexecutions,because the defi-
+nition of the load relation requires that the loaded address
+be readable, and the definition of store requires that the
+stored address be writable, and the decode relation fails
+to hold at all for illegal instructions.
+Finally, we capture the notion of continued execution
+by the inference rule multistep (Figure 3), which is a
+coinduction principle based (loosely) on the Floyd-Hoare
+while rule.
+Our model of instruction semantics differs from the
+"verification-condition generator" of Necula [Nec97].
+Our approachmakes it possible to modelfunction-pointer
+types and moves complexity from the code consumer
+to the prover. Bugs in the code consumer compromise
+safety whereas bugs in the code producer cannot.
+4 The global invariant
+To prove our program safe, we construct an invariant I
+that holds at all times. We start by informally annotating
+each instruction with a precondition.
+I
+100
+r?m jumpabler
+7
+ ?readabler
+1
+
+100 : 2210 r
+2
+?mr
+1
+
+I
+101
+r?m jumpabler
+7
+
+101 : 4070 jumpr
+7
+
+where
+jumpablev
+def
+?r
+?
+?
+m
+?
+?
+r
+?
+
+17 v?safer
+?
+?
+m
+?
+ ?
+Our definitions allow for the possibility that a store in-
+struction will overwrite the program, which allows us to
+prove the safety of self-modifying code. But our simple
+example does not overwrite itself, and this fact is a nec-
+essary part of our invariant:
+progm
+def
+decode100?m?load2?1?0
+?
+decode101?m?jump0?7?0
+Now our global invariant is just the combination of the
+prog invariant with all the local ones:
+Ir?m
+def
+progm ?
+
+r17 100?I
+100
+r?m
+?
+r17 101?I
+101
+r?m
+?
+jumpabler17
+To prove our theorem safer
+0
+?m
+0
+we use the multistep
+rule. First we show Ir
+0
+?m
+0
+, and then that I is preserved
+under the step relation.
+Axioms 6 and 7, along with the definition of the
+decode relation, prove that progm
+0
+holds. Axiom 5
+r
+0
+17 100meansthat the remainingproofobligation
+for Ir
+0
+?m
+0
+is I
+100
+r
+0
+?m
+0
+, which can be proved directly
+from axioms 3, 4, and 1.
+To show that the invariant is conserved, we work by
+cases:
+?r
+1
+17
+100?I
+100
+r
+1
+?m
+1
+ ?By progm
+1
+we have
+decoder
+1
+17
+?m
+1
+?load2?1?0. Letting r
+2
+r
+1
+17??r
+1
+17
+
+1?2??m
+1
+r
+1
+1
+and m
+2
+m
+1
+, and using readabler
+1
+1
+from
+I
+100
+, we haver
+1
+?m
+1
+ ?? r
+2
+?m
+2
+. Since r
+1
+7
+r
+2
+7
+, by I
+100
+we have jumpabler
+2
+7
+. Thus r
+2
+17
+101?I
+101
+r
+2
+?m
+2
+is
+proved. Since m
+1
+m
+2
+, progm
+2
+holds.
+?r
+1
+17
+101?I
+101
+r
+1
+?m
+1
+ ?By progm
+1
+we have
+decoder
+1
+17
+?m
+1
+?jump0?7?0. Letting r
+2
+r
+1
+17??
+r
+1
+7
+?0??r
+1
+17
+, we have jump0?7?0r
+1
+17??r
+1
+17
+
+1 ?m
+1
+?r
+2
+?m
+1
+by the definition of jump. Thus we
+haver
+1
+?m
+1
+ ?? r
+2
+?m
+1
+. We can use the definition
+of the upd relation, along with jumpabler
+1
+7
+, to show
+jumpabler
+2
+17
+, which satisfies one of the disjuncts of the
+I relation.
+?jumpabler
+1
+17
+implies safer
+1
+?m
+1
+directly by the
+definition of jumpable with r
+?
+?
+m
+?
+instantiated by r
+1
+?m
+1
+.
+
+r?m ?? r
+?
+?
+m
+?
+
+def
+?i?r
+??
+?
+decoder17 ?m?i ?updr?17?r17 1?r
+??
+ ?
+ir
+??
+?
+m?r
+?
+?
+m
+?
+
+Invr?m ?r
+1
+?m
+1
+?Invr
+1
+?m
+1
+ ? safer
+1
+?m
+1
+ ?  ?r
+2
+?m
+2
+? r
+1
+?m
+1
+ ?? r
+2
+?m
+2
+ ?Invr
+2
+?m
+2
+
+safer?m
+multistep
+Figure 3: The multistep inference rule of the logic.
+5 Types
+We have demonstrated that it is possible to prove a pro-
+gram safe. But for applications in proof-carrying code,
+it will be necessary to prove safety of large programs
+completely automatically. Such proofs can be based on
+dataflow or on types .
+Although it is possible to construct proofs by purely
+dataflow-based techniques such as software fault isola-
+tion [WLAG93], in this paper we will concentrate on
+types. Necula's PCC logic for an ML subset [Nec97]
+has inference rules such as the following (expressed in
+slightly different notation):
+v :
+m
+t
+1
+?t
+2
+readablev ?readablev1
+?
+mv:
+m
+t
+1
+?mv1:
+m
+t
+2
+record2e
+v :
+m
+listtv?0
+readablev ?readablev1
+?
+mv:
+m
+t?mv1:
+m
+listt
+liste
+These rules relate typing judgements directly to the
+layout of typed values in machine memory, which is es-
+sential to proofs about machine-language programs. We
+write the judgement v :
+m
+t with the colon subscripted by a
+machine memory m , since a judgement that holds in one
+memory state might not hold in another. (Necula writes
+m?v : t .)
+The disadvantage of inference rules for types. Nec-
+ula's PCC system includes typing rules in the safety pol-
+icy, that is, in the trusted computing base. He proves the
+soundness of these rules by a metatheorem. Such a safety
+policy will require the code producer to use a particular
+type system, with values laid out in memory in a particu-
+lar way - in effect, the safety policy will force the use of
+a single programming language and a single compiler.
+Our approach allows each code producer to define the
+type system that its own mobile code uses. Of course, the
+type system must be sound; we allow the code producer
+to prove the typing rules as lemmas (provable in the ob-
+ject logic) rather than define new inference rules with a
+soundness metatheorem (which would be difficult for the
+code consumer to check).
+We view the judgement v :
+m
+t as syntactic sugar for
+tmv, an application of the predicate t to memory m
+and integer (or address) v . To illustrate, we will define
+the untagged integer type, cartesian product type, and list
+type as predicates, and prove (as theorems) the typing
+rules shown above.
+Any one-word bit pattern qualifies as an untagged inte-
+ger, so the int predicate accepts any value in any memory:
+intmv
+def
+true?
+Cartesian products can be defined in terms of the con-
+tents of two adjacent memory words:
+record
+2
+t
+1
+?t
+2
+mv
+def
+readablev ?readablev1
+?
+t
+1
+mmv ?t
+2
+mmv1
+Now the record2e rule shown above can be proved as a
+theorem, directly from the definition of record
+2
+.
+We can go on to define union types, list types, and so
+on, with corresponding traversal theorems. But Necula's
+PCC system gives no rules for creation (i.e., allocation
+and initialization) of data structures such as records and
+lists. From our definition of record
+2
+we could certainly
+prove the theorem,
+readablev ?readablev1
+?
+mv:
+m
+t
+1
+?mv1:
+m
+t
+2
+v :
+m
+t
+1
+?t
+2
+record2i
+But this is not enough! Any program that creates a new
+record value must initialize it by storing two values into
+memory. The step rule for the store instruction is
+stores
+1
+?s
+2
+?cr?m?r
+?
+?
+m
+?
+
+def
+writablers
+2
+ c ?
+updm?rs
+2
+ c?rs
+1
+ ?m
+?
+ ?
+rr
+?
+which relates a memory m (before the store) to a memory
+m
+?
+(after the store). Now suppose we have the following
+program fragment:
+I
+103
+r?m r
+1
+:
+m
+int? int?int ?r
+3
+:
+m
+int
+103 : mr
+2
+ ?r
+3
+I
+104
+r?m r
+1
+:
+m
+int? int?int
+?
+r
+3
+:
+m
+int?mr
+2
+ r
+3
+104 : mr
+2
+1 ?r
+3
+I
+105
+r?m r
+1
+:
+m
+int? int?int ?r
+2
+:
+m
+int?int
+After storing two integers into memory at addresses r
+2
+and r
+2
+1 we can legitimately use the record2i rule to
+
+prove r
+2
+:
+m
+?int?int with respect to the new memory m
+?
+to
+which I
+105
+will be applied. But unfortunately, we cannot
+prove r
+1
+:
+m
+?int? int?int, because I
+103
+establishes that
+fact about r
+1
+in a different version of m . Practically speak-
+ing, we don't know whether one of the store instructions
+overwrites a field of the record at r
+1
+so as to invalidate the
+typing judgement.
+The following theorem is certainly provable:
+v :
+m
+t
+1
+?t
+2
+updm?x?y?m
+?
+
+x?v x?v1
+v :
+m
+?t
+1
+?t
+2
+but how can we organize the proof so as to establish that
+x?v ?
+The solution is to reason carefully about heap alloca-
+tion, distinguishing the allocated region of the heap from
+the unallocated region, as the next section will explain.
+6 Heap Allocation
+A call-by-value pure functional program allocates new
+data-structure values on a heap, and never updates old
+values. (Imperative languages are much harder to reason
+about, so we leave that for future work.) The program
+(and run-time environment) keeps track of which loca-
+tions are allocated and which are free on the heap. In a
+very simple system an allocation pointer - a register or
+memory location - points to the boundary between allo-
+cated and unallocated memory. A more complex system
+might use a data structure to keep track of which blocks
+of memory are allocated.
+The typing judgement v :
+m
+t
+1
+?t
+2
+should imply that
+the addresses v and v1 are in the allocated set. We can
+make this explicit by making the allocated set a a param-
+eter of the typing judgement: v :
+a?m
+t . Now we define
+record types a bit differently than in the previous section
+(where a is an allocation predicate and v?a is syntactic
+sugar for av):
+record
+2
+t
+1
+?t
+2
+ a?mv
+def
+v?a? v1 ?a
+?readablev ?readablev1
+?
+t
+1
+a?m mv ?t
+2
+a?m mv1
+Maintaining the allocation pointer. Consider a pro-
+gram that uses register r
+6
+as an allocation pointer, so that
+the "standard" allocation predicate is
+av
+def
+v?r
+6
+Abstracting over r and m , we say that
+stdar?mv
+def
+v?r6
+If all memory beyond address 100 is readable and
+writable, and the program itself occupies addresses 100-
+299, then we might start with r
+6
+300 and increase r
+6
+as
+the program executes. The program will initialize (i.e.,
+store) new data structures beyond r
+6
+; to ensure that the
+prog invariant holds, we must continually maintain the
+invariant r
+6
+?300.
+Allocating a record. Figure 4 shows a program that
+creates a new record value by storing the two fields at lo-
+cations r
+6
+and r
+6
+1 and then increasing r
+6
+by 2. Clearly,
+at the point I
+109
+r
+2
+satisfies all the conditions in the right-
+hand side of the definition of record
+2
+t?tstdar?m ?m,
+proving the judgement r
+2
+:
+stda?r?m? ?m
+t?t .
+But at the same time, there is a pre-existing record
+value in r
+1
+that will still be needed after the new record is
+created - that is, both the precondition I
+106
+and the post-
+condition I
+110
+mention r
+1
+:
+a?m
+t . The trick is to maintain
+this judgement even as the stores create "different" m 's
+and increasing r
+6
+creates "different" a sets.
+We will define a valid type as one satisfying these con-
+ditions:
+validt
+def
+?a?a
+?
+?
+m?v? a?a
+?
+ ?
+ta?mv?ta
+?
+?
+mv
+? ?a?m?m
+?
+?
+v?  ?x?a?mx m
+?
+
+x ?
+ta?mv?ta?m
+?
+
+v
+The first condition is that a typing judgement v :
+a?m
+t is
+invariant under increasing the size of the allocated set;
+the second is that the judgementis invariantunder storing
+any value at any unallocated location.
+This valid predicate is strong enough to enable safety
+proofs for programs that traverse, allocate, and initial-
+ize data structures built from valid types. On the other
+hand, valid does not guarantee preservation of typing
+judgments through updating of already allocated fields,
+so we are restricted to type systems that use immutable
+data structures.
+If t is a valid type, then the judgement r
+1
+:
+a?m
+t will
+be preserved through all the operations between I
+106
+and
+I
+110
+. Each typing predicate that we wish to use in our
+proof of safety must be proved valid. We will show such
+theorems in the next section.
+Morrisett et al. [MWCG98] show how to prove safety
+of allocation based on a type system for partially initial-
+ized records. We have not chosen to do this; instead,
+the approach we have shown in this section uses dataflow
+analysis to reason about the contents of the partially ini-
+tialized record. We believe this will work well, since
+record initialization is an essentially local phenomenon.
+Heap exhaustion. We can model a bounded-size heap
+as follows. Axiom 2 of the safety policy would be written
+as
+2? ?v? 100?v?1000 ?writablev ?
+At each initializing store, it would be necessary to prove
+that the address is?100 and?1000. The former can be
+
+I
+106
+r?m r
+6
+?300?r
+1
+:
+stda?r?m? ?m
+t
+106 : mr
+6
+ ?r
+1
+I
+107
+r?m r
+6
+?300?r
+1
+:
+stda?r?m? ?m
+t?mr
+6
+:
+stda?r?m? ?m
+t
+107 : mr
+6
+1 ?r
+1
+I
+108
+r?m r
+6
+?300?r
+1
+:
+stda?r?m? ?m
+t?mr
+6
+:
+stda?r?m? ?m
+t?mr
+6
+1:
+stda?r?m? ?m
+t
+108 : r
+2
+?r
+6
+0
+I
+109
+r?m r
+6
+?300?r
+1
+:
+stda?r?m? ?m
+t?mr
+2
+:
+stda?r?m? ?m
+t?mr
+2
+1:
+stda?r?m? ?m
+t?r
+2
+r
+6
+109 : r
+6
+?r
+6
+2
+I
+110
+r?m r
+6
+?300?r
+1
+:
+stda?r?m? ?m
+t?r
+2
+:
+stda?r?m? ?m
+t?t
+Figure 4: A program that allocates and initializes a record.
+proved as before from the invariant (e.g. I
+107
+of Figure 4.
+The latter requires the program to include an instruction
+of the form if r
+6
+2?1000 goto exit . Immediately after
+such an instruction (which is the heap-limit check that
+any reasonable program would have to perform anyway),
+it is easy to establish that r
+6
+?1000.
+7 Type constructors
+Almost all the types used in ML programs can be de-
+fined and provedvalid in our system: record types, tagged
+union datatypes, function types, abstract types, polymor-
+phic types, and covariant recursive types. We have not
+yet succeeded in defining contravariant recursive types,
+as the next section will discuss.
+We start with some primitives:
+constty ia?mv
+def
+vi
+The constant type, that is, 6 :
+a?m
+constty6.
+chara?mv
+def
+0?v?256
+The character (or tiny integer) type.
+boxeda?mv
+def
+v?256
+The type of boxed (noncharacter) values.
+ref ta?mv
+def
+v?a?readablev ?ta?m mv
+The type of (immutable) references to memory
+words containing values of type t .
+aref ta?mv
+def
+v?a?readablev ?
+?
+a
+?
+?
+a
+?
+?
+a?v??a
+?
+?
+ta
+?
+?
+m mv
+The type of acyclic references, that is, the referenced
+data structure does not contain pointers back to ad-
+dress v .
+offset i ta?mv
+def
+ta?m vi
+The type of values v such that vi has type t .
+field i t
+def
+offset iref t
+The type of a record field at offset i containing a
+value of type t . If acyclic records are desired, then
+aref can be used instead of ref .
+uniont
+1
+?t
+2
+ a?mv
+def
+t
+1
+a?mv?t
+2
+a?mv
+The type t
+1
+?t
+2
+of values that belong either to t
+1
+or
+t
+2
+.
+intersectiont
+1
+?t
+2
+ a?mv
+def
+t
+1
+a?mv?t
+2
+a?mv
+The type t
+1
+?t
+2
+.
+record
+2
+t
+1
+?t
+2
+
+def
+field 0 t
+1
+?field 1 t
+2
+A definition of the two-element record type equiva-
+lent to the one given in section 6 but more concise.
+sumt
+1
+?t
+2
+
+def
+record
+2
+constty 0?t
+1
+ ?record
+2
+constty 1?t
+2
+
+A tagged disjoint sum type.
+money
+def
+record
+2
+constty 0?int
+?
+record
+2
+constty 1?int
+?
+record
+3
+constty 2?int?int
+Equivalent to the ML datatype,
+money = COIN of int
+| BILL of int
+| CHECK of int * int
+existentialF a?mv
+def
+?t? F ta?mv?validt
+An existential type, useful in defining abstract data
+types [MP88] and function closures [MMH96].
+universalF a?mv
+def
+?t?validt ? F ta?mv
+An universaltype, useful for polymorphicfunctions.
+Now we must prove all these types and constructors
+valid. The types constty, char, boxed are invariant with
+respect to increasing a or updating m at an unallocated
+location because their definitions don't use the a or m ar-
+gument at all.
+Type reftis valid if t is valid:
+1. a?a
+?
+?
+ta?mw?ta
+?
+?
+mw for all w , so the im-
+plication will hold for the particular wmv.
+2. if mm
+?
+at all allocated locations, then
+ta?mmv ?ta?m
+?
+
+mvby validity of
+t . And since v?a , then mv m
+?
+
+v, so
+ta?m
+?
+
+mv ?ta?m
+?
+
+m
+?
+
+vby congruence.
+
+Offset i t is valid if t is valid by instantiation of vi
+for v in the definition of validity of t .
+Union and intersection types are valid (if their compo-
+nents are valid) by an equally simple argument.
+A valid type constructor is one that preserves validity,
+as do ref and offseti. It is easy to show that the compo-
+sition of valid constructors preserves validity; therefor e,
+field types, record types, and sum types are valid if their
+component types are valid.
+It is trivial to prove that the type existentialFis valid
+if F is a valid constructor.
+From these definitions, we can derive introduction and
+elimination for all of our type constructors. For example,
+v?a?v1?a?
+readablev ?readablev1 ?
+mv:
+a?m
+t
+1
+?mv1:
+a?m
+t
+2
+v :
+a?m
+t
+1
+?t
+2
+record2i
+8 Function types
+We will build function values (and function types) in
+three stages. First-order continuations - that is, machine -
+code addresses with arguments - belong to the codeptr
+type. A continuation closure (cont) is a code pointer with
+an environment. And a function closure (func) is also a
+code pointer with an environment, but the arguments of
+this code pointer include a cont . A compiler could gener-
+ate these closures by following the typed closure conver-
+sion algorithm of Morrisett et al. [MWCG98].
+A codeptr is an address to which controlmay be passed
+provided that its precondition is met. In a type-based
+proof, the precondition is mainly in the form of typing
+judgements. We can take address 106 from Figure 4 as
+an example; we can jump to location 106 from any ma-
+chine state satisfying I
+106
+and the prog invariant. Let us
+separate this invariant into two parts, the "standard" in-
+variant and the part specific to entry-point 106:
+stdpr?m progr?m ?r
+6
+?300
+I
+?
+106
+r?m r
+1
+:
+stda?r?m? ?m
+t
+Notice that entry-point 106 uses the "standard" repre-
+sentation of the allocated set, that is, stdar?m. Not all
+program locations do; a program is free to spill r
+6
+to a
+memory location, or to defer incrementing r
+6
+until a se-
+ries of allocations is complete. In such cases, a program
+point's allocated-set would be represented as v?map
+or v?r
+6
+k instead of stdar?mv v?r6. However,
+we can make the restriction that any address to which we
+attribute the codeptr type must use stda .
+We can abstract stda from I
+?
+106
+to yield the component
+of the invariant that deals just with the formal-parameter
+type(s) of that entry point:
+P
+106
+a?mrr
+1
+:
+a?m
+t
+This predicate has almost the form of a type, except with
+an r parameter instead of v . That is, it specifies the "type"
+of the register bank, or rather, the types of some subset of
+the registers - the formal parameter types.
+For any such parameter-precondition P , we define
+codeptrP a?mv
+def
+?r
+?
+?
+m
+?
+?
+r
+?
+
+17 v
+?stdpr
+?
+?
+m
+?
+
+?
+Pstdar
+?
+?
+m
+?
+ ?
+m
+?
+
+r
+?
+
+?
+safer
+?
+?
+m
+?
+
+This says that v is a codeptr with formal parame-
+ters P if, for any future register-bank r
+?
+and memory
+m
+?
+, if the program-counter is at location v , the standard-
+precondition stdp holds, and the types of the registers sat-
+isfy P , then it's safe to continue.
+In order for codeptrPto be a valid type, P must be
+a valid register-type - that is, it must be invariant with
+respect to increasing the allocated set or modifying mem-
+ory at unallocated locations. It is easy to show that P
+106
+is valid if t is valid. In general if t
+1
+?t
+2
+? ???are valid types,
+then the predicate
+r
+i
+1
+:
+a?m
+t
+1
+? ? ? ?r
+i
+k
+:
+a?m
+t
+k
+is a valid formal-parameters predicate.
+Let us define a family of predicates params
+k
+- for var-
+ious k - as the standard calling sequence of k arguments:
+params
+1
+t
+1
+ a?mr
+def
+r
+1
+:
+a?m
+t
+1
+params
+2
+t
+1
+?t
+2
+ a?mr
+def
+r
+1
+:
+a?m
+t
+1
+?r
+2
+:
+a?m
+t
+2
+params
+3
+t
+1
+?t
+2
+?t
+3
+ a?mr
+def
+r
+1
+:
+a?m
+t
+1
+?r
+2
+:
+a?m
+t
+2
+?r
+3
+:
+a?m
+t
+3
+Thus, with respect to the program of Figure 4 we can
+make the following judgement:
+stdpr?m ?106 :
+stda?r?m? ?m
+codeptrparams
+1
+t ?
+Continuation closures. In a programming language
+with nested lexical scopes for function definitions, an in-
+ner function may have free variables (which are bound
+only in an outer scope). The implementation of such a
+function must include both control (e.g., a code pointer)
+and environment (a data structure in which values for the
+free variables can be found). Since two functions of the
+same type may have different sets of free variables, the
+type of the environment should not be part of the func-
+tion type. We solve this problem in the standard way: we
+use an existential type to hide the type of the environment
+[MMH96].
+A continuation is a function that never returns (or
+rather, its return is the completion of the whole program).
+
+Continuations, like functions, need closures and environ-
+ments. For any type t , conttis the continuation taking
+a t argument in register 1. However, the code entry point
+will also have to take an environment (of type s ) in reg-
+ister 2.
+contt
+def
+existentialls?record
+2
+codeptrparams
+2
+t?s ?s
+To apply a continuationvalue v , one must first fetch the
+codeptr c from mv0and put it in some register, say
+r
+5
+. One must put a value of type t in r
+1
+. One must fetch
+the environment e from mv1into r
+2
+. One must en-
+sure that the standard precondition stdpr?mholds. The-
+orem: Then it is safe to jump to the address contained in
+r
+5
+. Proof: by expansion of definitions.
+Function closures. A function is just a continuation
+with an additional argument that is itself a continuation.
+That is, the function type a?b takes one argument
+that is a value of type a , and another argument of type
+contb. Since functions may have free variables, we
+make function closures in the same way as for continu-
+ations - so the codeptr component of a function has an-
+other argument of type s , the environment type.
+funca?b
+def
+existentialls?
+record
+2
+codeptrparams
+3
+a?contb ?s ?s
+Calling a function is done almost exactly as calling
+a continuation, except that r
+1
+contains the argument, r
+2
+contains the continuation-closure, and r
+3
+contains the
+function environment.
+The type-constructors cont and func are valid because
+they are just compositions of other valid constructors (ex-
+istential, record, codeptr, params).
+We have described functions with heap-allocated con-
+tinuations - not stack-allocated frames - because they are
+easier to reason about, easier to implement, suitably effi-
+cient, and used by a compiler [Sha98] that can plausibly
+serve as a front-end for our PCC system. Of course it is
+also possible to reason effectively about stack-allocated
+frames [MCGW98, KKR
+?
+86].
+9 Recursive Datatypes
+In order to define recursive datatypes, we introducea sub-
+typing relation defined as logical implication:
+subtypet
+1
+?t
+2
+
+def
+?a?m?v?t
+1
+a?mv ?t
+2
+a?mv ?
+We write t
+1
+?t
+2
+to denote this relation. Using this rela-
+tion, we define the following rec predicate:
+recf
+def
+?t?validt ?ft ?t?ta?mv
+The recursivetypesare all typesrecffor whichthe least
+fixed point of the argument function f is recf. It can
+be shown that any function f that preserves validity and
+also satisfies the following monotone predicate has this
+property.
+monotonef
+def
+?t
+1
+?t
+2
+?t
+1
+?t
+2
+?ft
+1
+ ?ft
+2
+
+In particular, we prove that whenever f satisfies these
+properties, both frecf ?recfand recf ?
+frecfhold, and thus the following theorem holds.
+preservesvalidityfmonotonef
+recfa?mv ?frecfa?mv
+rollunroll
+This theorem allows us to fold and unfoldrecursive types.
+Unfolding is useful for proofs of safety for programs that
+traverse recursive datatypes, while folding is useful in
+proofs involving allocation. Using the rec operator we
+can define (for example) polymorphic lists:
+listt
+def
+reclt
+?
+?
+constty 0
+?boxed?record
+2
+int?t
+The address used for pointers to cons cells must not be 0,
+so we use a boxed address to point to cons cells.
+In order to build arbitraryrecursivedatatypesusing any
+of the constructors of section 7, we have proved that they
+preserve both validity and monotonicity. For the con-
+structor ref, for example, we proved monotoneref. For
+constructors that take two arguments, we must show that
+the constructor is monotone in both. For example, we
+showed monotone
+2
+union, where:
+monotone
+2
+f
+def
+?t
+1
+?t
+2
+?t
+?
+1
+?t
+?
+2
+?
+t
+1
+?t
+2
+?t
+?
+1
+?t
+?
+2
+?ft
+1
+?t
+?
+1
+ ?ft
+2
+?t
+?
+2
+
+We want to be able to automate the proofs that show that
+any datatype built from these constructors is monotonic
+and preserves validity. This automation is in fact easy as
+long as we prove the right set of lemmas. The lemmas
+we have proved allow us to structure proofs for arbitrary
+datatypes so that they contain exactly one lemma appli-
+cation for each constructor that appears in the datatype.
+The following lemma about union illustrates the form of
+the lemmas that we use for this purpose:
+validmonofvalidmonog
+validmonolt? f t ? g t
+vmunion
+where validmono is:
+validmonof
+def
+preservesvalidityf ?monotonef ?
+We prove analogous lemmas for ref, aref, offset, field,
+intersection, sum, and records of any number of argu-
+ments.
+Allowing function types in recursive datatypes
+presents a further challenge. Not all types satisfy the
+
+monotone criterion; only covariant types do. In these
+types occurrences of the type being defined can only ap-
+pear positively , that is, they must appear to the left of an
+even number of function arrows in an ML declaration.
+For instance, in the following examples:
+t
+1
+c
+1
+of int?c
+2
+of int?t
+1
+t
+2
+c
+1
+of int?c
+2
+of t
+2
+?int
+t
+3
+c
+1
+of int?c
+2
+oft
+3
+?int ?t
+3
+t
+4
+c
+1
+of int?c
+2
+oft
+4
+?int ?int ? t
+4
+?int
+the first, third, and fourth satisfy the restriction. Prov-
+ing that they do requires proving antimonotonecodeptr,
+where we define:
+antimonotonef
+def
+?t
+1
+?t
+2
+?t
+1
+?t
+2
+?ft
+2
+ ?ft
+1
+ ?
+The antimonotonicity of codeptr results from the appear-
+ance of the argument-type predicate to the left of an im-
+plication arrow in codeptr's definition.
+We prove the composition of a monotone with an an-
+timonotone operator, or vice versa, is antimonotone; and
+that the composition of antimonotone operators is mono-
+tone. Then it follows easily that cont is antimonotone,
+and that funct
+1
+?t
+2
+is monotone in a if t
+1
+is antimono-
+tone in a and t
+2
+is monotone in a . Note that t
+2
+appears
+inside two nested cont operators, establishing its mono-
+tonicity.
+These and similar results allow us to prove the validity
+of the recursive types t
+1
+?t
+2
+?t
+4
+shown above. We must
+prove (anti)monotonicity lemmas for all the constructors
+of section 7. The next section includes an example of
+their use.
+10 Implementation in Twelf
+Our encodingof higher-orderlogic (the object logic) is il-
+lustrated by the following declarations in Twelf (the meta
+logic).
+tp: type.
+int: tp.
+form: tp.
+arrow: tp -> tp -> tp.
+%infix right 14 arrow.
+tm: tp -> type.
+form: tp.
+pf: tm form -> type.
+lam: (tm T -> tm U) -> tm (T arrow U).
+@: tm (T arrow U) -> tm T -> tm U.
+%infix left 20 @.
+and: tm form -> tm form -> tm form.
+%infix right 12 and.
+forall: (tm T -> tm form) -> tm form.
+and_i: pf A -> pf B -> pf (A and B).
+and_e1: pf (A and B) -> pf A.
+and_e2: pf (A and B) -> pf B.
+forall_i: ({X:tm T}pf (A X))
+-> pf (forall A).
+forall_e: pf(forall A)
+-> {X:tm T}pf (A X).
+A metalogic (Twelf) type is a type , an object-logic type
+is a tp , and a programming-languagetype is a ty (which
+is not in the core logic since it is a definition at the dis-
+cretion of the code producer). Object-logic types are con-
+structed from int , the type form of formulas of the ob-
+ject logic, and the arrow constructor. Object-levelterms
+of type T have type (tm T) in the metalogic. Quanti-
+fying at the metalevel allows us to encode polymorphic
+object-level types. Terms of type (pf A) are terms rep-
+resenting proofs of object formula A .
+The declarations beginning with lam introduce con-
+stants for constructing terms and formulas. Note that the
+universal quantifier forall is polymorphic; uppercase
+letters denote variables, and free variables are implicitl y
+quantified at the outermost level. Braces are used for ex-
+plicit quantification. The last five declarations encode the
+introduction and elimination rules of natural deduction
+for conjunction and universal quantification. The com-
+plete encoding (about 100 lines of Twelf) includes the re-
+maining inference rules of higher-order logic, an encod-
+ing of integers(includingarithmetic operatorsand natura l
+number induction), the multistep rule, and the axioms of
+the safety policy. All other objects are definitions and
+theorems built from this core signature.
+The following are the Twelf definitions of some of the
+type constructors as well as the polymorphic lists pre-
+sented in section 9.
+ty : tp = state arrow int arrow form.
+ref : tm (ty arrow ty) =
+lam3 [T][S][V] fst S @ V and
+readable @ V and T @ S @ (snd S @ V).
+offset : tm (int arrow ty arrow ty) =
+lam4 [I][T][S][V](T @ S @ (V + I)).
+field : tm (int arrow ty arrow ty) =
+lam2 [I][T](offset @ I @ (ref @ T)).
+record2 : tm (ty arrow ty arrow ty) =
+lam2 [T][U](intersect @
+(field @ 0 @ T) @ (field @ 1 @ U)).
+listf : tm ty -> tm (ty arrow ty) =
+[T](lam [T'](union @
+(constty @ (const 0)) @
+(intersect @ boxed
+@ (record2 @ T @ T')))).
+list : tm (ty arrow ty) =
+(lam [T](rec @ (listf T))).
+The ty declaration gives the type for predicates repre-
+senting ML types. Some definitions are omitted. For
+
+example lam4 is defined in terms of lam and binds
+4 variables, and state is (pair allocset mem-
+ory) where pair is polymorphic, defined in the usual
+way with l -calculus. The following theorem justifies the
+use of rec in the definition of list .
+vm_listf : pf (validtype @ T) ->
+pf (valid_mono @ (listf T)) =
+[P:pf (validtype @ T)]
+(vm_union vm_constty
+(vm_intersect vm_boxed
+(vm_record2
+(vm_validtype P) vm_id))).
+The vm_ lemmas state that the constructors preserve va-
+lidity and monotonicity. The vm_union theorem, for
+instance, was presented in the previous section.
+11 Conclusion and Future Work
+We have described a framework for proof-carrying code
+which should be sufficiently generalto accommodate real
+programming languages on real machines.
+Any PCC system must be concerned with keeping the
+size of proofs small. Our lemmatization of the typing
+rules adds a constant size to any proof, but no multi-
+plicative factor. Also, instead of expanding out Hoare-
+logic substitutions before proving - as Necula does in
+his verification-condition generator - we avoid this po-
+tentially exponential blowup in theorem size by using a
+step-relation machine semantics. This gives us the poten-
+tial for smaller proofs.
+Future Work
+A variety of directions remain to be explored. We sum-
+marize a few here.
+Machine instruction sets. To handlereal machines, we
+plan to encode instruction set architectures such as the
+Sparc and Pentium; we will have to handle variable size
+instructions and byte addressing.
+Contravariant recursive types. Many real program-
+ming languages-ML, Java, C-have contravariant re-
+cursive types such as this one:
+datatype exp = APP of exp * exp
+| LAM of exp -> exp
+Our current type framework cannot handle this type be-
+cause of the occurrence of exp to the left of the arrow
+in the LAM constructor. We plan to adapt the model of
+types in MacQueen et al. [MPS86] or in Mitchell and
+Viswanathan [MV96] to our notion of types as predicates
+on machine states. Doing so requires the formalization
+of metric spaces or partial equivalence relations, respec-
+tively.
+Mutable fields. We also plan to describe mutable data
+structures, such as ML refs and Java objects. Handling
+references will involve allowing for mutable memory lo-
+cations, which will require a more complex notion of al-
+location, and thus a more complex valid type predicate.
+F
+w
+. Our longer-range plan is to cover more of the types
+used by a production compiler for a language such as
+ML. In particular, we plan to incorporate the type sys-
+tem of the FLINT intermediate language [Sha98] (which
+will also compile Java [LST99]), for which we will have
+to encode the types and kinds of the F
+w
+polymorphic l -
+calculus [Gir72, Rey74].
+Other type systems. To show that our approach to
+safety policies (which moves information from the
+trusted computing base into a semantic model built from
+first principles) is truly universal, we plan to build a
+model of a type system that is possibly quite different
+from that of ML. One possibility is the type system of
+Touchstone [Nec98] which has mutable records, but no
+function types or union types; or the typed assembly lan-
+guage of Morrisett et al. [MWCG98].
+Concurrency. Our model is sequential. Concurrency
+and asynchronous exceptions can be handled by assum-
+ing (in the step relation) that some portions of memory
+can change between successive machine instructions, and
+some portions will not. The safety policy must guarantee
+that certain memory locations (i.e. unshared variables of
+this thread) are preserved unchanged.
+Automating proof. In an earlier version of our system,
+we built a prototype theorem prover which automatically
+proved safety of simple programs that traverse and allo-
+cate lists. We havelots of ideasabouthowto augmentthis
+prover. In doing so, it will be necessary to keep proofs
+small. Our goal is to develop a set of lemmas that allow
+us to build proofs fully automatically that are linear in the
+size of the type-annotated intermediate representation of
+the compiled program; we believe this is possible for the
+kinds of safety proofs we are considering. An example
+illustrating this idea is the vm_list theorem in the pre-
+vious section whose proof uses exactly as many lemma
+constructors as the description of the listf type uses
+type constructors.
+
+Runtime code generation. Because our machine se-
+mantics treats machine instructions as data in the Von
+Neumann style, there is the potential to prove the safety
+of programs that do runtime code generation.
+Garbage collection. We have left garbage collection
+for future work, but the approach of Wang and Ap-
+pel [WA99] looks promising and fits into our framework.
+Acknowledgements. We thank Neophytos Michael for
+assistance in implementing the toy-machine decode func-
+tion in Twelf; Robert Harper, Frank Pfenning, Carsten
+Sch?urmann for advice about encoding logics in Twelf;
+Doug Howe, David MacQueen, and Jon Riecke for ad-
+vice about recursive types; Greg Morrisett for comments
+on an early draft of the paper.
+References
+[Gir72] J.-Y. Girard. Interpr?etation Fonctionnelle et
+Elimination des Coupures dans l'Arithm?etique
+d'Ordre Sup?erieur . PhD thesis, University of
+Paris VII, 1972.
+[HHP93] Robert Harper, Furio Honsell, and Gordon
+Plotkin. A framework for defining logics. Journal
+of the ACM , January 1993. To appear. A prelim-
+inary version appeared in Symposium on Logic in
+Computer Science , pages 194-204, June 1987.
+[KKR
+?
+86] D. Kranz, R. Kelsey, J. Rees, P. Hudak, J. Philbin,
+and N. Adams. ORBIT: An optimizing compiler
+for Scheme. SIGPLAN Notices (Proc. Sigplan '86
+Symp. on Compiler Construction) , 21(7):219-33,
+July 1986.
+[LST99] Christopher League, Zhong Shao, and Valery Tri-
+fonov. Representing java classes in a typed in-
+termediate language. In Proc. 1999 ACM SIG-
+PLAN International Conference on Functional
+Programming (ICFP '99) , pages 183-196, New
+York, 1999. ACM Press.
+[MCGW98] Greg Morrisett, Karl Crary, Neal Glew, and David
+Walker. Stack-based typed assembly language. In
+ACM Workshop on Types in Compilation , Kyoto,
+Japan, March 1998.
+[MMH96] Yasuhiko Minamide, Greg Morrisett, and Robert
+Harper. Typed closure conversion. In POPL
+'96: The 23rd ACM SIGPLAN-SIGACT Sympo-
+sium on Principles of Programming Languages ,
+pages 271-283. ACM Press, January 1996.
+[MP88] John C. Mitchell and Gordon D. Plotkin. Ab-
+stract types have existential type. ACM Trans-
+actions on Programming Languages and Systems ,
+10(3):470-502, July 1988.
+[MPS86] David MacQueen, Gordon Plotkin, and Ravi
+Sethi. An ideal model for recursive polymophic
+types. Information and Computation , 71(1/2):95-
+130, 1986.
+[MV96] J.C. Mitchell and R. Viswanathan. Effective mod-
+els of polymorphism, subtyping and recursion.
+In 23rd International Colloquium on Automata,
+Languages, and Programming . Springer-Verlag,
+1996.
+[MWCG98] Greg Morrisett, David Walker, Karl Crary, and
+Neal Glew. From System F to typed assem-
+bly language. In POPL '98: 25th Annual ACM
+SIGPLAN-SIGACT Symposium on Principles of
+Programming Languages , pages 85-97. ACM
+Press, January 1998.
+[Nec97] George Necula. Proof-carrying code. In 24th
+ACM SIGPLAN-SIGACT Symposium on Princi-
+ples of Programming Languages , pages 106-119,
+New York, January 1997. ACM Press.
+[Nec98] George Ciprian Necula. Compiling with
+Proofs . PhD thesis, School of Computer Sci-
+ence, Carnegie Mellon University, Pittsburgh, PA,
+September 1998.
+[PS99] Frank Pfenning and Carsten Sch?urmann. System
+description: Twelf - a meta-logical framework
+for deductive systems. In The 16th International
+Conference on Automated Deduction . Springer-
+Verlag, July 1999.
+[Rey74] John C. Reynolds. Towards a theory of type struc-
+ture. In Proc. Paris Symp. on Programming , vol-
+ume 19 of Lecture Notes in Computer Science ,
+pages 408-425, Berlin, 1974. Springer.
+[Sha98] Zhong Shao. Typed cross-module compilation.
+In Proc. 1998 ACM SIGPLAN International Con-
+ference on Functional Programming (ICFP '98) ,
+pages 141-152, New York, 1998. ACM Press.
+[WA99] Daniel C. Wang and Andrew W. Appel. Garbage
+collection = regions + intensional types. Technical
+report, Princeton University, October 1999.
+[WLAG93] R. Wahbe, S. Lucco, T. Anderson, and S. Graham.
+Efficient software-based fault isolation. In Proc.
+14th ACM Symposium on Operating System Prin-
+ciples , pages 203-216, New York, 1993. ACM
+Press.
+

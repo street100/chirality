@@ -1,0 +1,2125 @@
+Safe Kernel Extensions Without Run-Time Chec king
+George C. Necula P eter Lee
+Scho ol of Computer Scienc e
+Carne gie Mel lon University
+Pittsbur gh, Pennsylvania 15213?3891
+f necula,p etel g @cs.cm u.edu
+Abstract
+This pap er describ es a mec hanism b y whic h an op er-
+ating system k ernel can determine with certain t y
+that it is safe to execute a binary supplied b yan
+un trusted source. The k ernel ?rst de?nes a safet y
+p olicy and mak es it public. Then, using this p ol-
+icy , an application can pro vide binaries in a sp e-
+cial form called pr o of-c arrying c o de , or simply PCC.
+Eac h PCC binary con tains, in addition to the nativ e
+co de, a formal pro of that the co de ob eys the safet y
+p olicy . The k ernel can easily v alidate the pro of with-
+out using cryptograph y and without consulting an y
+external trusted en tities. If the v alidation succeeds,
+the co de is guaran teed to resp ect the safet y p olicy
+without relying on run-time c hec ks.
+The main practical di?cult y of PCC is in gener-
+ating the safet y pro ofs. In order to gain some prelim-
+inary exp erience with this, w eha v e written sev eral
+net w ork pac k et ?lters in hand-tuned DEC Alpha as-
+sem bly language, and then generated PCC binaries
+for them using a sp ecial protot yp e assem bler. The
+PCC binaries can b e executed with no run-time o v er-
+head, b ey ond a one-time cost of 1 to 3 milliseconds
+for v alidating the enclosed pro ofs. The net result is
+that our pac k et ?lters are formally guaran teed to b e
+safe and are faster than pac k et ?lters created using
+Berk eley P ac k et Filters, Soft w are F ault Isolation, or
+safe languages suc h as Mo dula-3.
+This researc hw as sp onsored in part b y the Adv anced
+Researc h Pro jects Agency CSTO under the title ?The F o x
+Pro ject: Adv anced Languages for Systems Soft w are," ARP A Or-
+der No. C533, issued b y ESC?ENS under Con tract No. F19628-
+95-C-0050. The views and conclusions con tained in this do cumen t
+are those of the authors and should not b e in terpreted as repre-
+sen ting the o?cial p olicies, either expressed or implied, of the
+Adv anced Researc h Pro jects Agency or the U.S. Go v ernmen t.
+T o app ear at the Second Symp osium on Op erating Sys-
+tems Design and Implemen tati on ?OSDI '96?, Seattle,
+W ashington, Octob er 28?31, 1996.
+1 In tro duction
+In this pap er w e address the problem of ho wanop-
+erating-system k ernel or a serv er can determine with
+absolute certain t y that it is safe to execute co de sup-
+plied b y an application or other un trusted source.
+W e prop ose a mec hanism that allo ws a k ernel or
+serv er|from no w on referred to as the c o de c on-
+sumer |to de?ne a safet y p olicy and then v erify that
+the p olicy is resp ected b y nativ e-co de binaries sup-
+plied to it b yanun trusted c o de pr o duc er .
+In con trast to some previous approac hes, w edo
+not rely on the usual authen tication or co de-editing
+mec hanisms. Instead, w e require that the co de pro-
+ducer creates its binaries in a sp ecial form, whic h
+w e call pr o of-c arrying c o de , or simply PCC. A PCC
+binary con tains an enco ding of a formal pro of that
+the enclosed nativ e co de resp ects the safet y p olicy .
+The pro of is structured in suc haw a y that mak es
+it easy and fo olpro of for an y agen t ?and in particu-
+lar, the co de consumer? to v erify its v alidit y without
+using cryptographic tec hniques or consulting with
+external trusted en tities; there is also no need for
+an y program analysis, co de editing, compilation, or
+in terpretation. Besides b eing safe, PCC binaries are
+also extremely fast b ecause the safet yc hec k needs to
+b e conducted only once, after whic h the consumer
+kno ws it can safely execute the binary without an y
+further run-time c hec king.
+In a PCC binary , the pro of is link ed with the na-
+tiv e co de so that its v alidit y guaran tees the co de's
+safet y .F urthermore, pro of-carrying co de is tamp er-
+pro of; the consumer can easily detect most attempts
+b yan y malicious agen t to forge a pro of or mo dify
+the co de. T amp ering can go undetected only if the
+adulterated co de is stil l guaran teed to resp ect the
+consumer-de?ned safet y p olicy . Another feature of
+the PCC metho d is that the pro of c hec king algo-
+rithm is v ery simple, allo wing fast and easy-to-trust
+implem en tations.
+The safet y p olicy is de?ned and published b y
+
+the co de consumer and comprises a set of pro of-
+formation rules, along with a set of preconditions.
+Safet y p olicies can b e de?ned to stipulate standard
+requiremen ts suc h as memory safet y ,as w ell as more
+abstract and ?ne-grained guaran tees ab out the in-
+tegrit y of data-abstraction b oundaries. T o tak ea
+simple example, consider the abstract t yp e of ?le
+descriptors. In this case, a clien t is said to preserv e
+the abstraction b oundaries if it do es not exploit the
+fact that ?le descriptors are represen ted as in tegers
+?b y incremen ting a ?le descriptor, for example?.
+Although w eha v ew ork ed out man y of the theo-
+retical underpinnings for PCC ?and indeed, most of
+the theory is based on old and w ell-kno wn principles
+from logic, t yp e theory ?4 , 11?, and formal v eri?ca-
+tion ?5 , 6, 8??, there are man y di?cult problems that
+remain to b e solv ed. In particular w e do not kno w
+at this p oin t the most practical w a y to generate the
+pro ofs. W eha v eth us set out to gain some prelim-
+inary exp erience, b oth to measure the b ene?ts and
+to iden tify the practical problems.
+In the exp erimen ts rep orted in this pap er, w e
+ha v e in fact ac hiev ed fully automatic pro of genera-
+tion. In general, ho w ev er, this problem is similar to
+program v eri?cation and is not completely automat-
+able. Actually , the problem is somewhat easier than
+v eri?cation b ecause w eha v e the option of inserting
+extra run-time c hec ks ?as is done in Soft w are F ault
+Isolation?, whic hw ould ha v e the e?ect of simplifying
+the pro ving pro cess at the cost of reducing p erfor-
+mance. By ?extra", w e mean run-time c hec ks that
+are not in trinsically a part of the algorithm of the
+extension co de. ?F or example, SFI will actually edit
+the co de and insert ?extra" c hec ks; PCC do es not
+normally do this.? F ortunately ,w eha v e not y et had
+an y need or desire to insert extra run-time c hec ks
+in an y of our PCC examples. Still, automation of
+pro of generation remains as one of the most seri-
+ous obstacles to widespread practical application of
+PCC.
+In our main exp erimen t, w e implemen ted sev eral
+net w ork pac k et ?lters ?12 ,15 ? in DEC Alpha assem-
+bly language ?19 ? and then used a sp ecial protot yp e
+assem bler to create PCC binaries for them. W ew ere
+motiv ated to use an unsafe assem bly language in or-
+der to place equal emphasis on b oth p erformance
+and safet y ,as w ell as to demonstrate the generalit y
+of the PCC approac h. In addition to the assem-
+bler, w e implemen ted a pro of v alidator that accepts
+a PCC binary ,c hec ks its safet y pro of, and if it is
+found to b e v alid, loads the enclosed nativ ecode
+and sets it up for execution.
+The results of this and other exp erimen ts are en-
+couraging. F or our collection of pac k et ?lters, w e
+are able to automate completely the generation of
+the PCC binaries. The one-time cost of loading and
+c hec king the v alidit y of the safet y pro ofs is b et w een
+1 and 3 milliseconds. Because a safet y pro of guar-
+an tees safet y , our hand-tuned pac k et ?lters can b e
+executed safely in the k ernel address space without
+adding an y run-time c hec ks. Predictably , they are
+m uc h faster than safe pac k et ?lters pro duced b yan y
+other means with whic hw e are famili ar.
+W e b eliev e that our early results sho w that pro of-
+carrying co de is a new p oin t in the design space that
+is w orth y of further atten tion and study . This pa-
+p er presen ts an o v erview of the approac h. W e b egin
+with a brief o v erview of the pro cess of generating
+and v alidating the safet y pro ofs. Then, w e mak e
+this more concrete b y sho wing ho w a safet y p olicy
+can b e de?ned and pro ofs created for a generic as-
+sem bly language. This is follo w ed b y a description of
+our main exp erimen tin v olving safe net w ork pac k et
+?lters. The b enc hmark results pro vide some prelim-
+inary indication that the PCC metho dology has the
+p oten tial to surpass traditional approac hes from a
+safet y p oin t of view while main taining or impro v-
+ing p erformance. In particular, w e sho w that PCC
+leads to faster and safer pac k et ?lters than previous
+approac hes to co de safet y in systems soft w are, in-
+cluding Berk eley P ac k et Filters ?12 ?, Soft w are F ault
+Isolation ?23 ?, and programming in the safe subset
+of Mo dula-3 ?1 ,9 ,17 ?. Finally ,w e conclude with a
+discussion of the remaining di?culties and sp eculate
+on what migh t b e necessary to mak e the approac h
+w ork on a practical scale.
+2 Pro of-Carrying Co de
+Figure 1 depicts the pro cess of generating and using
+a PCC binary . The pro cess b egins with the co de con-
+sumer de?ning and publicizing a safet y p olicy . This
+p olicy de?nes formally what is mean tb y ?safet y"
+and also sp eci?es the in terface b et w een the consumer
+and an y binary pro vided b y the pro ducer. T aking
+the p olicy in to accoun t, the co de pro ducer compiles
+?or assem bles? and pro v es the safet y of a source pro-
+gram, through a pro cess whic hw e call certi?cation.
+This results in a PCC binary that can b e deliv ered to
+the co de consumer. Up on receipt, the consumer v al-
+idates the safet y pro of enclosed in the PCC binary .
+Finally , if the pro of is found to b e v alid, the co de
+consumer can safely execute the nativ e-co de part of
+the PCC binary .
+The follo wing subsections describ e eac h of these
+phases in more detail. The whole pro cess is based on
+concepts from logic, seman tics, and t yp e theory , and
+2
+
+op ::= n j r
+i
+i 2 0 ::: 10
+al ::= ADDQ j SUBQ j AND j OR j SLL j SRL
+br ::= BEQ j BNE j BGE j BL T
+instr ::= LDQ r
+d
+;n ? r
+s
+? j STQ r
+s
+;n ? r
+d
+? j al r
+s
+; op; r
+d
+j br r
+s
+;n j RET
+Figure 2: The subset of DEC Alpha assem bly language.
+CPU
+CODE PRODUCER
+USER PROCESS
+UNTRUSTED CLIENT
+CODE CONSUMER
+OS KERNEL
+NETWORK SERVER
+SAFETY
+POLICYPROOF
+ENABLEVALIDATION
+SOURCE  PROGRAM
+COMPILATION
+&
+CODE
+SAFETY
+BINARYSCC
+NATIVE
+CERTIFICATION
+PROOF
+Figure 1: Ov erview of Pro of-Carrying Co de.
+so the rest of this section is necessarily somewhat
+tec hnical, with most details b ey ond the scop e of this
+pap er. W e will th us attempt to explain only the
+basic tec hnicalities and k ey in tuitions here. Those
+readers who w ould lik e more details on the under-
+lying theory can ?nd them in a separate tec hnical
+rep ort ?16 ?. The impatien t reader ma yw an t to skip
+ahead to Section 3 where w e sho w, for the case of
+net w ork pac k et ?lters, that pro of-carrying co de sur-
+passes previous approac hes in b oth safet y and p er-
+formance.
+2.1 De?ning a Safet yP olicy
+The ?rst order of business is to de?ne precisely what
+constitutes safe co de b eha vior. W e do this b y sp ec-
+ifying a safety p olicy in three parts:
+1. A Flo yd-st yle veri?c ation-c ondition gener ator
+?also referred to as the V C generator? ?6 ?, whic h
+is a pro cedure that computes a predicate in
+?rst-order logic based on the co de to b e cer-
+ti?ed. W e will refer to this predicate as the
+safety pr e dic ate .
+2. A set of axioms that can b e used to v alidate
+the safet y predicate.
+3. The pr e c ondition , whic h is essen tially a ?call-
+ing con v en tion" that de?nes ho w the co de con-
+sumer will in v ok e the PCC binaries.
+It is the job of the designer of the co de consumer
+?e.g., the op erating system designer? to de?ne the
+safet y p olicy . In practice, sev eral di?eren t safet y
+p olicies migh t b e used, eac h one tailored to the needs
+of sp eci?c tasks or services.
+W e obtain the V C generator b y ?rst sp ecifying an
+abstr act machine ?also called the op er ational seman-
+tics ?, that sim ulates the execution of safe programs.
+The abstract mac hine is not strictly required but it
+simpli?es the design of the safet y p olicy and pro-
+vides a basis for pro ving the soundness of the whole
+approac h.
+In order to mak e all of this more concrete, w e
+will no w presen t an example of an abstract mac hine
+that sp eci?es a general form of memory safet y for
+the DEC Alpha pro cessor, and then sho who w the
+safet y p olicy of a simple resource access service can
+b e de?ned b y a precondition. The V C generator and
+axioms will then b e giv en in the next subsection.
+An abstract mac hine for memory-safe
+DEC Alpha mac hine co de
+Because the exp erimen ts in this pap er use the DEC
+Alpha assem bly language, our abstract mac hine is
+essen tially a high-lev el formal description of the Al-
+pha arc hitecture ?19 ?. T o see ho w this is done, con-
+sider the subset of the Alpha instruction set sho wn
+in Figure 2. ?Actually ,w e use a larger subset of the
+DEC Alpha assem bly language in our exp erimen ts,
+but this smaller subset will su?ce for presen tation
+purp oses.? In this table, n denotes an in teger con-
+stan t and r
+i
+refers to mac hine register i . All in-
+structions op erate on 64-bit v alues. F or simplicit y
+w e allo w the use of only 11 temp orary and caller-
+sa v e mac hine registers ?whic h, for the purp ose of this
+presen tation, w e rename r
+0
+through r
+10
+?. The con-
+sequence of this is that programs cannot write in to
+reserv ed and callee-sa v e registers ?according to the
+standard C calling con v en tion for the DEC Alpha ar-
+3
+
+c hitecture?, and are th us trivially safe with resp ect
+to these registers.
+T o de?ne ho w programs are executed, w e de?ne
+an abstract mac hine as a state-transition function,
+the essen tial core of whic h is sho wn in Figure 3. In
+this sp eci?cation, the DEC Alpha program is a v ec-
+tor of instructions, ?, and the curren t instruction is
+?
+p c
+, where p c is the program coun ter. The v ariable ?
+denotes the state of the mac hine registers and mem-
+ory . The state-transition function maps a mac hine
+state ? ?; p c ?in to a new state ? ?
+0
+; p c
+0
+?b y executing
+the curren t instruction ?
+p c
+.
+The notation ? ? r
+i
+? ?often abbreviated as r
+i
+? refers
+to the v alue of register r
+i
+in state ? .
+1
+The expres-
+sion ? ? r
+d
+? r
+d
+? 1? denotes the new state obtained
+from state ? b y incremen ting the v alue of register
+r
+d
+. So, for example, the Alpha ?ADDQ r
+s
+; op ; r
+d
+"
+instruction is de?ned b y Figure 3 to ha v e the follo w-
+ing seman tics:
+? ? ? r
+d
+? r
+s
+? op ? ; p c +1?
+where ? is the curren t register and memory state.
+This sp eci?cation states that the ADDQ instruction
+up dates register r
+d
+with the sum of r
+s
+and op , and
+also incremen ts the program coun ter. W e use the
+?circled" op eration ? to denote t w o's-complemen t
+addition on 64 bits. This op eration is de?ned in
+terms of the usual in teger arithmetic op erations as
+e
+1
+? e
+2
+=? e
+1
++ e
+2
+?mod2
+64
+T o mo del the state of memory ,w e use a pseudo
+register, called r
+m
+, that giv es the con ten tofeac h
+memory lo cation. W e write sel ? r
+m
+;a ? for the con-
+ten ts of memory address a , and up d ? r
+m
+;a; r
+s
+? for
+the new memory state resulted from writing register
+r
+s
+to address a . Memory op erations w ork on 64-bits
+and the addresses in v olv ed m ust b e aligned on an
+8-b yte b oundary .
+In the de?nition of the load and store instruc-
+tions, there is a crucial di?erence b et w een the DEC
+Alpha pro cessor and our abstract mac hine. The
+di?erence is that our abstract mac hine p erforms
+the safet yc hec ks that are sho wn in b o xes in Fig-
+ure 3. F or example, consider the de?nition of the
+?LDQ r
+d
+;n ? r
+s
+?" instruction:
+? ? ? r
+d
+? sel ? r
+m
+; r
+s
+? n ?? ; p c +1? ; if
+rd ? r
+s
+? n ?
+1
+V alid register v alues are p ositiv ein tegers in the range 0 to
+2
+64
+, 1. This constrain t is expressed formally b y the equa-
+tion ? r
+i
+mo d 2
+64
+= r
+i
+", whic h is applied to all register v al-
+ues. Negativ ev alues are represen ted using t w o's-complemen t
+represen tation.
+The predicate rd ? a ? is true when it is safe to read
+the w ord at memory address a , whic h for the DEC
+Alpha implies that a is aligned on an 8-b yte b ound-
+ary . Similarly , the predicate wr ? a ? is true when the
+address a denotes an aligned lo cation that can b e
+safely read or written. In essence, these c hec ks de-
+?ne what is mean tb y safet y , and more sp eci?cally
+for this example, memory safet y .F or the purp ose of
+this pap er, the predicates rd ? a ? and wr ? a ? are de-
+?ned b y the safet y p olicy through the precondition,
+as sho wn in the next subsection.
+Mathematically , the abstract mac hine do es not
+return errors when a rd ? a ?or wr ? a ?c hec k fails.
+Instead, the execution blo c ks b ecause there are no
+transition rules co v ering the error cases. In this set-
+ting, a program is safe if and only if it runs without
+blo c king on the abstract mac hine. Of course, the
+presence of these safet yc hec ks means that the ab-
+stract mac hine is not a faithful abstraction of the
+DEC Alpha pro cessor. Ho w ev er, the purp ose of cer-
+ti?cation is to pro v e that all safet yc hec ks alw a ys
+succeed. If w eha v eav alid safet y pro of for a pro-
+gram, w e kno w that w e can safely execute it on a
+real DEC Alpha and get the same b eha vior as on
+our abstract mac hine, ev en though the Alpha do es
+not implemen t the safet yc hec ks.
+There are other notable di?erences b et w een our
+abstract mac hine and a real DEC Alpha. F or ex-
+ample, to simplify the presen tation in this pap er,
+w eha v e restricted all branc hes to b e only forw ard.
+Allo wing bac kw ard branc hes and lo ops in tro duces a
+n um b er of complications, but is handled in a con-
+ceptually straigh tforw ard manner through the addi-
+tion of explicit lo op in v arian ts. As it turns out, the
+pac k et ?lter examples w e use in our exp erimen ts do
+not ha v ean y lo ops, and so it is not incon v enien tto
+eliminate them here. In a later section w e will brie?y
+describ e our exp erimen ts with lo oping programs, in-
+cluding a safe IP-header c hec ksum routine.
+Another in teresting asp ect of the abstract ma-
+c hine is the lev el of abstraction of our sp eci?cation.
+W e migh t try to b e am bitious and mak e a complete
+sp eci?cation of the DEC Alpha pro cessor. Ho w-
+ev er, this w ould b e extremely complex and proba-
+bly di?cult to trust. And, as a practical matter,
+for sp eci?c tasks suc h as the ones w e are consid-
+ering, man y details and features of the Alpha are
+irrelev an t. This justi?es w orking at a higher lev el of
+abstraction ab o v e the details of the pip eline, cac he,
+timing, and in terrupt b eha vior.
+W e can also consider enco ding other kinds of
+safet yc hec ks in to our abstract mac hine. F or the
+sak e of simplicit y ,w eha v e sp eci?ed only a notion of
+?ne-grained memory safet y . With some ingen uit y ,
+4
+
+? ?; p c ? !
+8
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+:
+? ? ? r
+d
+? r
+s
+? op ? ; p c +1? ; if ?
+p c
+= ADDQ r
+s
+; op ; r
+d
+? ? ? r
+d
+? sel ? r
+m
+; r
+s
+? n ?? ; p c +1? ; if ?
+p c
+= LDQ r
+d
+;n ? r
+s
+? and
+rd ? r
+s
+? n ?
+? ? ? r
+m
+? up d ? r
+m
+; r
+d
+? n; r
+s
+?? ; p c +1? ; if ?
+p c
+= STQ r
+s
+;n ? r
+d
+? andwr ? r
+d
+? n ?
+? ?; p c + n +1? ; if ?
+p c
+= BEQ r
+s
+;n and r
+s
+=0
+? ?; p c +1? ; if ?
+p c
+= BEQ r
+s
+;n and r
+s
+6=0
+Figure 3: The Abstract Mac hine.
+VC
+p c
+=
+8
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+?
+:
+VC
+p c +1
+? r
+d
+? r
+s
+? op ? ; if ?
+p c
+= ADDQ r
+s
+; op ; r
+d
+rd ? r
+s
+? n ? ^ VC
+p c +1
+? r
+d
+? sel ? r
+m
+; r
+s
+? n ?? ; if ?
+p c
+= LDQ r
+d
+;n ? r
+s
+?
+wr ? r
+d
+? n ? ^ VC
+p c +1
+? r
+m
+? up d ? r
+m
+; r
+d
+? n; r
+s
+?? ; if ?
+p c
+= STQ r
+s
+;n ? r
+d
+?
+? r
+s
+=0 ? VC
+p c + n +1
+? ^ ? r
+s
+6=0 ? VC
+p c +1
+? ; if ?
+p c
+= BEQ r
+s
+;n
+Post ; if ?
+p c
+= RET
+Figure 4: The V eri?cation-Condition Generator.
+an abstract mac hine designer can de?ne safet y p oli-
+cies in v olving other kinds of safet y , lik e con trol o v er
+resource usage or preserv ation of data-abstraction
+b oundaries. Once a safet y p olicy is de?ned, applica-
+tion writers are free to use it to create PCC binaries
+that guaran tee safet y .
+A sample application and its precondition
+The abstract mac hine as giv en ab o v e describ es safet y
+in terms of the abstract notions of readable and
+writable memory lo cations. F or this to b e useful, the
+co de consumer m ust sp ecify an in terface to PCC bi-
+naries that iden ti?es the readable and writable mem-
+ory lo cations. W e do this b y sp ecifying a pr e c ondi-
+tion , whic h is a predicate in ?rst-order logic that the
+co de consumer guaran tees to b e v alid when the PCC
+binary is in v ok ed.
+Consider the follo wing simple example. Supp ose
+an op erating-system k ernel main tains an in ternal ta-
+ble with data p ertaining to v arious user pro cesses.
+Eac h table en try consists of t w o consecutiv e mem-
+ory w ords|a tag and a data w ord. The tag describ es
+whether the data w ord is user writable or not. The
+k ernel also pro vides a r esour c eac c ess servic e through
+whic h user pro cesses are giv en p ermission to access
+their table en try b y installing nativ e co de in the k er-
+nel. T o mak e this p ossible the k ernel in v ok es the
+user-installed co de with the address of the table en-
+try corresp onding to the paren t pro cess in mac hine
+register r
+0
+. This address is guaran teed b y the k ernel
+to b e v alid and aligned on an 8-b yte b oundary .
+Although this example is somewhat con triv ed, w e
+can imagine that en tries in the table represen t capa-
+bilities ?p erhaps ?le descriptors?, and so w ew ould
+lik e to pro vide user-installed co de with full access to
+the correct table en tries, while main taining the in-
+tegrit y of the rest of the table and other parts of the
+k ernel state.
+Informally , the safet y p olicy for the resource ac-
+cess service requires that: ?1? the user co de cannot
+access other table en tries b esides the one p oin ted to
+b y r
+0
+, ?2? the tag is read only , ?3? the data w ord is
+also read only unless the tag v alue is non zero, and,
+?4? the co de do es not mo dify reserv ed and callee-
+sa v es registers. The last condition ensures that the
+k ernel can safely in v ok e the user co de using a normal
+C function call.
+More formally , the k ernel sp eci?es a precondition
+Pr e
+r
+, whic h states that it is safe to read the tag
+p oin ted to b y r
+0
+, and that it is also safe to write the
+data at o?set 8 from r
+0
+if the con ten ts of the tag is
+not 0. In formal notation, this is written as follo ws:
+Pr e
+r
+= r
+0
+mo d 2
+64
+= r
+0
+^ rd ? r
+0
+? ^ rd ? r
+0
+? 8?
+^ sel ? r
+m
+; r
+0
+? 6
+=0 ? wr ? r
+0
+? 8?
+What remains no wistopro v e for a particular
+clien t of the resource access service that all rd ? a ?
+and wr ? a ?c hec ks will alw a ys succeed, giv en this pre-
+condition and abstract mac hine. In general, w e can
+also sp ecify a p ostcondition as part of the safet y p ol-
+icy , whic hw ould require particular in v arian ts to b e
+v alid when the user co de terminates. Conceptually ,
+in our example the p ostcondition is the predicate
+5
+
+true , meaning that no additional conditions are im-
+p osed on the ?nal mac hine state.
+Before mo ving on to a discussion of the pro of
+generation pro cess, w e note that the safet y p olicy
+w eha v e describ ed here can b e though t of as enforc-
+ing ?ne-grained memory protection. In general, one
+could imagine ha ving m uc h more in v olv ed safet y re-
+quiremen ts. F or example, w e could c hange the tag
+w ord in the table en try to b e a semaphore that the
+user co de m ust acquire ?e.g., atomically test-and-set
+to zero? b efore trying to write the data w ord; fur-
+thermore, w e could also require ?via a simple p ost-
+condition? that the co de releases the semaphore b e-
+fore returning. Again, for purp oses of the curren t
+presen tation, w e stic k to the simpler memory-safet y
+requiremen ts.
+2.2 Certifying the Safet y of Programs
+T o create safet y pro ofs for a program, w em ust pro v e
+that executing it do es not violate an y of the safet y
+c hec ks ?and the p ostcondition, if one is giv en, is
+also satis?ed?. Standard tec hniques exist for build-
+ing suc h pro ofs. Our tec hnique is based on Flo yd's
+v eri?cation conditions ?6 ?, b ecause they are p o w erful
+enough to deal with unstructured assem bly-language
+programs and a broad range of safet yin v arian ts.
+Similar tec hniques ha v e b een used b efore to v erify
+assem bly-language programs ?2, 3?.
+Certi?cation of programs in v olv es t w o steps:
+1. Compute the safety pr e dic ate for the program.
+This essen tially enco des the seman tic meaning
+of the program in logical form and constitutes
+a formal statemen t that the program, when ex-
+ecuted, will not violate an y safet yc hec ks.
+2. Generate a pr o of of the safet y predicate, writ-
+ten out in a c hec k able form.
+Both these steps are describ ed in the follo wing sub-
+sections.
+Computing the safet y predicate
+T o compute the safet y predicate, w e ?rst generate
+av ector VC of predicates, one for eac h instruction
+as sp eci?ed b y the rules in Figure 4. The nota-
+tion VC
+p c
+denotes the predicate for the curren t in-
+struction. Since the rules sp ecify VC
+p c
+in terms of
+VC
+p c +1
+, the v eri?cation-condition VC
+0
+for the b e-
+ginning of the program can b e computed b y starting
+at the end of the program and w orking bac kto w ards
+the b eginning.
+2
+The rules in Figure 4 are deriv ed in a straigh t-
+forw ard manner from the abstract mac hine sp eci?-
+cation of Figure 3; in fact, w e imagine that exp eri-
+enced k ernel and safet y p olicy designers w ould skip
+the abstract mac hine sp eci?cation and giv e only the
+V C generator rules. The notation P ? r
+d
+? r
+s
+? op ?
+stands for the predicate obtained from P b y substi-
+tuting r
+s
+? op for r
+d
+.
+After computing the v ector VC , the safet y pred-
+icate is computed simply b y plugging the program
+?, precondition Pr e , and p ostcondition Post in to
+the follo wing form ula:
+SP ?? ; Pr e ; Post ?= 8 r
+0
+::: 8 r
+10
+8 r
+m
+: Pr e ? VC
+0
+The in tuition b ehind a v alid safet y predicate is that
+for an y initial state that satis?es the precondition
+Pr e , the co de ? starting at the ?rst instruction ex-
+ecutes without failure and, if it terminates, the ?nal
+state satis?es the p ostcondition Post .
+?Address of tag in r
+0
+1 ADDQ r
+0
+,8, r
+1
+?Address of data in r
+1
+2 LDQ r
+0
+,8? r
+0
+? ?Data in r
+0
+3 LDQ r
+2
+, -8? r
+1
+? ?T ag in r
+2
+4 ADDQ r
+0
+,1, r
+0
+?Incremen t Data in r
+0
+5 BEQ r
+2
+,L
+1
+?Skip if tag == 0
+6 STQ r
+0
+,0? r
+1
+? ?W rite bac k data
+L
+1
+RET ?Done
+Figure 5: DEC Alpha assem bly co de for resource
+access. Initially register r
+0
+holds the address of the
+tag. The data is at the o?set 8 from r
+0
+.
+F or a concrete example of clien t co de for the re-
+source access service, consider the small program
+in Figure 5. The o v erall e?ect of this program is
+to incremen t the data w ord if it is writable. W e
+?rst compute VC
+0
+for this program using the rules
+in Figure 4; then w e compute the safet y predicate
+SP
+r
+using the ab o v e form ula with the precondition
+Pr e
+r
+and the p ostcondition true . After a few trivial
+simpli?cations, the resulting safet y predicate is the
+follo wing:
+SP
+r
+= 8 r
+0
+: 8 r
+m
+: Pr e
+r
+? rd ? r
+0
+? 8? ^ rd ? r
+0
+? 8 ? 8?
+^ sel ? r
+m
+; r
+0
+? 8 ? 8? = 0 ? true
+^ sel ? r
+m
+; r
+0
+? 8 ? 8? 6
+=0 ? wr ? r
+0
+? 8?
+Informally , the SP
+r
+predicate sa ys that for all
+v alues of register r
+0
+and states of memory r
+m
+sat-
+isfying the precondition Pr e
+r
+, the memory lo cations
+2
+This simple approac hw orks b ecause all branc hes are re-
+stricted to b e forw ard-only .W e discuss later what happ ens in
+the presence of lo ops.
+6
+
+r
+0
+? 8 and r
+0
+? 8 ? 8m ust b e readable and if the tag
+?at address r
+0
+? 8 ? 8? is non zero, the data ?at ad-
+dress r
+0
+? 8? m ust b e writable. All these conditions
+m ust b e true for the co de to b e safe with resp ect to
+the resource access safet y p olicy .
+Pro ving the safet y predicate
+W eha v ein ten tionally written the program in Fig-
+ure 5 in a sligh tly complicated w a y , to sho w that lo w-
+lev el optimizations do not p ose signi?can t problems
+in generating and v alidating safet y pro ofs. Three
+of the in teresting prop erties of this program are ?1?
+the instructions are somewhat sc heduled, including
+sp eculativ e execution of the load in line 2 and of the
+addition in line 4, to accommo date the DEC Alpha
+pip eline latency
+3
+, ?2? register r
+0
+is reused in line 2 to
+hold the data w ord instead of the tag address, and
+?3? ev en though the precondition is expressed as a
+function of the v alue in register r
+0
+, some of the ac-
+tual memory accesses are done through register r
+1
+.
+In general, w e exp ect sc heduling and register allo ca-
+tion to ha v e no e?ect on the safet y predicate and its
+pro of.
+It is a simple exercise for the reader familiar with
+assem bly-language programmi ng to v erify that this
+co de is indeed correct with resp ect to the safet y p ol-
+icy . The problem, of course, is ho wtocon vince ev en
+the most suspicious k ernel that this co de is abso-
+lutely safe. T o do this, w em ust pro v e the safet y
+predicate according to the rules of ?rst-order predi-
+cate calculus extended with t w o's-complemen tin te-
+ger arithmetic. W e refer to this set of pro of rules
+as ? and w e write `
+?
+SP when the safet y predicate
+SP can b e pro v ed according to the rules in the set
+?. Most of the rules in ? are simple. Belo ww e
+sho wt w o of the rules w e use, the ?rst b eing a clas-
+sical implication-eli m i nation rule from the predicate
+calculus, and the second a rule ab out arithmetic:
+`
+?
+Q; if `
+?
+P ? Q and `
+?
+P
+`
+?
+e
+1
+? e
+2
+? e
+2
+= e
+1
+; if `
+?
+e
+1
+mo d 2
+64
+= e
+1
+The second rule is p erhaps a bit surprising b e-
+cause e
+1
++ e
+2
+, e
+2
+= e
+1
+is unconditionally true in
+in teger arithmetic. Ho w ev er, for the mac hine imple-
+men tation of arithmetic, this statemen t is true only
+if the original v alue of e
+1
+is a v alid register v alue.
+A large fragmen t of the pro of of the safet y pred-
+icate for our example program is sho wn in a pro of-
+tree form in Figure 6. This pro of w as generated
+3
+These op erations are sp eculativ e b ecause they are not re-
+quired if the branc h in line 5 is tak en.
+automatically b y our PCC system, whic h incorp o-
+rates a simple theorem pro v er. W e use v ertical dots
+to stand for extractions of a conjunct from the pre-
+condition. Y ou can read the pro of tree from top to
+b ottom, in terpreting ev ery no de as a v alid inference
+of the predicate b elo w the line using the assumptions
+ab o v e the line. F or example, in the upp er-righ t cor-
+ner of the ?gure the predicate r
+0
+= r
+0
+? 8 ? 8is
+pro v ed using the arithmetic rule w e discussed with
+the assumption r
+0
+mo d 2
+64
+= r
+0
+extracted from the
+precondition. Then wr ? r
+0
+? 8? is pro v ed using the
+implicatio n-elim inati on rule and the h yp othesis u of
+the predicate sel ? r
+m
+; r
+0
+? 8 ? 8? 6
+= 0. This h yp oth-
+esis is in tro duced at a lo w er lev el in the pro of tree,
+at the no de lab eled u , for the purp ose of pro ving the
+predicate sel ? r
+m
+; r
+0
+? 8 ? 8? 6
+=0 ? wr ? r
+0
+? 8?.
+The guaran tee of safet y
+W e use the pro of of the safet y predicate, written out
+in an appropriate language ?to b e describ ed in the
+next section?, as the pro of that the co de ob eys the
+safet y p olicy . This is justi?ed formally b y the safety
+the or em , stated b elo w:
+Theorem 2.1 ?Safet y? F or any pr o gr am ? ,pr e-
+c ondition Pre and p ostc ondition P ost , if
+`
+?
+SP ?? ;Pre;Post ? then for any initial state ?
+0
+that
+satis?es the pr e c ondition and for any abstr act ma-
+chine state ? ?; p c ? originating fr om the initial state
+? ?
+0
+; 0? , one of the fol lowing is true:
+1. The state ? ?; p c ? is a ?nal state ?i.e. ?
+p c
+=
+RET ? satisfying the p ostc ondition P ost ,or
+2. The exe cution is not stuck, i.e., ther e exists a
+new state ? ?
+0
+; p c
+0
+? such that ? ?; p c ? ! ? ?
+0
+; p c
+0
+? .
+Since the abstract mac hine gets stuc k when there
+is an y violation of an rd ? a ?or wr ? a ? safet yc hec k,
+this theorem pro vides an absolute guaran tee that a
+certi?ed program will not ha v e suc h violations, as
+long as its execution is started in a state that satis?es
+the precondition.
+The pro of of the Safet y Theorem is b ey ond the
+scop e of this pap er, but can b e found in a separate
+tec hnical rep ort ?16 ?.
+2.3 V alidating the Safet y Pro ofs
+A PCC binary consists of the assem bled nativ ecode
+together with an enco ding of the pro of of its safet y
+predicate. T ov alidate the binary , the co de consumer
+?rst extracts the nativ e co de and then computes its
+safet y predicate using the V C rules. Then, it c hec ks
+7
+
+Pr e
+r
+.
+.
+.
+Pr e
+r
+Pr e
+r
+u r
+0
+mo d 2
+64
+= r
+0
+Pr e
+r
+.
+.
+.
+.
+.
+.
+sel ? r
+m
+; r
+0
+? 8 ? 8? 6
+=0 r
+0
+= r
+0
+? 8 ? 8
+.
+.
+.
+r
+0
+mo d 2
+64
+= r
+0
+sel ? r
+m
+; r
+0
+? 6
+=0 ? wr ? r
+0
+? 8? sel ? r
+m
+; r
+0
+? 6
+=0
+rd ? r
+0
+? r
+0
+= r
+0
+? 8 ? 8 wr ? r
+0
+? 8?
+u
+rd ? r
+0
+? 8 ? 8? sel ? r
+m
+; r
+0
+? 8 ? 8? 6
+=0 ? wr ? r
+0
+? 8? :::
+rd ? r
+0
+? 8 ? 8? ^ ? sel ? r
+m
+; r
+0
+? 8 ? 8? 6
+=0 ? wr ? r
+0
+? 8?? ^ :::
+Pr e
+r
+Pr e
+r
+? rd ? r
+0
+? 8 ? 8? ^ ? sel ? r
+m
+; r
+0
+? 8 ? 8? 6
+=0 ? wr ? r
+0
+? 8?? ^ :: :
+8 r
+0
+: 8 r
+m
+: Pr e
+r
+? rd ? r
+0
+? 8 ? 8? ^ ? sel ? r
+m
+; r
+0
+? 8 ? 8? 6
+=0 ? wr ? r
+0
+? 8?? ^ :::
+Figure 6: A F ragmen t of the formal safet y pro of of SP
+r
+.
+that the safet y pro of is a v alid pro of of the safet y
+predicate.
+This metho d ensures safet yev en if the nativ e
+co de or the pro of in the PCC binary is tamp ered
+with. If the co de is mo di?ed, then in all lik eliho o d
+its safet y predicate c hanges, so the giv en pro of will
+not corresp ond to it. If the pro of is mo di?ed, then
+either it will b e in v alid, or else not corresp ond to
+the safet y predicate. If the co de is mo di?ed in suc h
+aw a y that the safet y predicate is unc hanged ?for
+example, instruction sc heduling and register allo ca-
+tion migh t do this in t ypical circumstances?, or if
+b oth the co de and the pro of are mo di?ed so that w e
+still ha v ea v alid pro of of the new safet y predicate,
+the v alidation succeeds and w e con tin ue to retain a
+guaran tee of safet y .
+T o automate the v alidation pro cess, w em ust
+?rst c ho ose a concrete represen tation language for
+predicates and their pro ofs. F rom the man ya v ail-
+able c hoices, w eha v e selected the Edin burgh Logical
+F ramew ork ?7 ? ?also called LF? as the represen tation
+framew ork for predicates and pro ofs. LF is an ex-
+tension of the simply t yp ed lam b da calculus and w as
+designed as a meta language for high-lev el sp eci?ca-
+tion of languages in logic and computer science. The
+most attractiv e prop ert y of LF is that it has a p o w-
+erful y et simple t yp ec hec king algorithm, whic hw e
+use to c hec k the v alidit y of pro ofs.
+W e represen t the predicates and the pro ofs in LF
+in suc haw a y that the v alidit y of a pro of is im-
+plied b y the w ell t yp edness of the pro of represen ta-
+tion. Th us, pro of v alidation amoun ts to t yp ec hec k-
+ing. Also, LF allo ws us to represen t in an elegan t
+w a y a few k ey issues in logical pro of correctness,
+suc h as the manipulation of logical parameters and
+assumptions. It is w ell b ey ond the scop e of this pa-
+p er to discuss in detail LF and the t yp ec hec king al-
+gorithm, ho w ev er it is w orth men tioning that t yp e-
+c hec king is decidable and is describ ed b y a few sim-
+ple rules. Indeed, t yp ec hec king is so simple that an y
+programmers who do not trust the publicly a v ailable
+implem en tation can implem en t it easily themselv es.
+Our implem en tation has ab out ?v e pages of C co de,
+ev en though it incorp orates a few optimizations to
+the basic algorithm. With this implemen tation, it
+tak es 1.4 milliseconds to v alidate the pro of of the
+SP
+r
+predicate.
+F or ?exibilit y and to allo w easy exc hange of
+pro ofs b et w een system comp onen ts, w eha v e de-
+signed a binary enco ding of LF represen tations.
+Th us, a t ypical PCC binary con tains a section with
+the nativ e co de ready to b e mapp ed in to memory
+and executed, follo w ed b y a sym b ol table used to
+reconstruct the LF represen tation at the co de con-
+sumer site, and the binary enco ding of the LF repre-
+sen tation of the safet y pro of. The latter comp onen t
+is the safet y pro of. Figure 7 sho ws the sizes of these
+sections for the PCC binary corresp onding to the
+resource access example.
+Curren tly , PCC binaries for standard pac k et ?l-
+ters, including the nativ e co de, safet y pro of, and re-
+lo cation section, are ab out 400 to 1200 b ytes in size,
+with the pro of ab out 3 times larger than the co de.
+The size of the relo cation section increases linearly
+with the n um b er of distinct pro of rules used in the
+pro of. In the case of pac k et ?lter safet y pro ofs, the
+relo cation section is a third of the binary but w e
+exp ect this ratio b e m uc h smaller for larger pro ofs.
+There is a considerable amoun t of design latitude
+in the enco dings of the pro ofs, and w eha v e barely
+scratc hed the surface on what can b e done to reduce
+the size of the binaries as w ell as the time required
+for v alidation. But already , with relativ ely little ef-
+fort, w eha v eac hiev ed acceptably small binaries and
+8
+
+SECTION
+NATIVE CODE
+SECTION
+220
+RELOCATION
+PROOF
+45
+0
+340
+SECTION
+Figure 7: The la y out of the PCC binary for the re-
+source access example. The o?sets are in b ytes.
+lo wv alidation times.
+3 Application: Net w ork P ac k et Filters
+In order to gain more exp erience with PCC and to
+compare it with other approac hes to co de safet y ,w e
+ha v e p erformed a series of exp erimen ts with safe net-
+w ork pac k et ?lters. W e describ e in this section the
+particulars of the PCC approac h to net w ork pac k et
+?lters. Then in Section 3.1, w e compare it with other
+approac hes including in terpreted pac k et ?lters ?as
+exempli?ed b y the BSD P ac k et Filter?, co de editing
+?through Soft w are F ault Isolation?, and using a safe
+programming language ?the approac h tak en in the
+SPIN k ernel?.
+A pac k et ?lter is an application-pro vided subrou-
+tine that scans eac h incoming net w ork pac k et and
+decides whether the user application is in terested
+in receiving it or not. P ac k et ?lters are supp orted
+b y most of to da y's w orkstation op erating systems.
+Since their ?rst in tro duction in ?15 ?, pac k et ?lters
+ha v e b een used successfully in net w ork monitoring
+and diagnosis.
+In the PCC approac h the pac k et ?lter is a PCC
+binary whose nativ e co de comp onen tis in v ok ed b y
+the k ernel on eac h incoming net w ork pac k et. Kernel
+safet y is ensured b yv alidating the safet y pro of.
+F ollo wing the pro cedure describ ed in Section 2
+w e ?rst establish a safet y p olicy .T o allo w for a fair
+comparison w e follo w the BSD P ac k et Filter mo del
+of safet y . The pac k et ?lter co de can examine the
+pac k et at will and can also write to a statically allo-
+cated scratc h memory . Informally , the safet y p olicy
+requires that: ?1? memory reads are restricted to the
+pac k et and the scratc h memory; ?2? memory writes
+are limited to the scratc h memory; ?3? all branc hes
+are forw ard; and ?4? reserv ed and callee-sa v es reg-
+isters are not mo di?ed. These rules establish mem-
+ory safet y and termination assuming that the k ernel
+calls the pac k et ?lter with v alid pac k et and scratc h
+memory addresses.
+W e write the pac k et ?lter co de assuming that the
+return v alue m ust b e in r
+0
+, the aligned address and
+the length of the pac k et ?lter are giv en in r
+1
+and
+r
+2
+resp ectiv ely , and the address of a 16-b yte aligned
+scratc h memory is giv en in r
+3
+. Moreo v er the pac k et's
+length is p ositiv e and at least 64-b ytes ?the mini-
+m um length of an Ethernet pac k et?. F ormally this
+is expressed as the precondition:
+Pre = r
+1
+mo d 2
+64
+= r
+1
+^
+r
+2
+mo d 2
+64
+= r
+2
+^ r
+2
+? 2
+32
+^ r
+2
+? 64 ^
+r
+3
+mo d 2
+64
+= r
+3
+^
+8 i: ? i ? 0 ^ i? r
+2
+^ ? i &7?=0?
+? rd ? r
+1
+? i ? ^
+8 j: ? j ? 0 ^ j? 16 ^ ? j &7?=0?
+? wr ? r
+3
+? j ? ^
+8 i: 8 j: ? i ? 0 ^ i? r
+2
+^ j ? 0 ^ j? 16?
+? ? r
+1
+? i 6
+= r
+3
+? j ?
+The ?rst few conjuncts of the precondition restrict
+the v alues of input registers to v alid mac hine w ord
+v alues. The last term of the precondition rules out
+the p ossibilit y of memory aliasing b et w een pac k ets
+and the scratc h memory . This is useful when reason-
+ing ab out ?lters that write to the scratc h memory .
+The p ostcondition in our pac k et ?lter exp erimen t
+is the predicate true , meaning that no additional
+conditions are placed on the ?nal state.
+W eha v e implemen ted four t ypical pac k et ?lters
+in assem bly language and certi?ed their safet y with
+resp ect to the pac k et ?lter safet y p olicy . Filter 1
+accepts all IP pac k ets. This is done b y comparing
+a 16-bit w ord in the pac k et to a giv en v alue. Fil-
+ter 2 accepts IP pac k ets originating from a giv en
+net w ork. This in v olv es c hec king a 24-bit v alue in
+addition to the w ork done b y Filter 1. Filter 3 ac-
+cepts IP or ARP pac k ets exc hanged b et w een t w o
+giv en net w orks. This includes all the w ork done b y
+Filter 2 with the addition of c hec king the destina-
+tion net w ork address. Extra complexit y is required
+b ecause of di?eren t header la y out of IP and ARP
+pac k ets. Filter 4 accepts all TCP pac k ets with a
+giv en destination p ort. This ?lter has to c hec k that
+the Ethernet pac k et is an IP pac k et, then that it is
+a TCP pac k et, and lastly that the destination p ort
+matc hes a giv en v alue. The o?set of the TCP desti-
+nation p ort is computed based on a b yte in the IP
+header ?the length of the IP header?.
+The e?ort in v olv ed in hand-co ding pac k et ?lters
+in assem bly language is repaid in increased p erfor-
+mance, b ecause pac k et ?lters are usually small and
+9
+
+v ery frequen tly executed. Hand-co ding pro vides the
+opp ortunit y to p erform optimizations that are dif-
+?cult to obtain from an optimizing compiler. The
+imp ortan t p oin t is that these optimizations are not
+an imp edimen t to generation and v alidation of safet y
+pro ofs. Here are a few optimizations that w e incor-
+p orated in our pac k et ?lters:
+? The n um b er of memory op erations is mini-
+mized b y using the DEC Alpha 64-bit load fol-
+lo w ed b yb yte extraction.
+? The TCP p ort n um b er can b e found at pac k et
+o?set ??14?
+8
+& 15? ? 4 + 16, where ?14?
+8
+denotes
+the b yte at o?set 14. If loading 64 bits at a
+time on a little-endian mac hine, the form ula
+b ecomes ????8?
+64
+? 48? & 255? & 15? ? 4 + 16.
+With further simpli?cation w e reduce this to
+???8?
+64
+? 46? & 60? + 16, whic h is exactly ho w
+w e co ded Filter 4.
+After w e write a pac k et ?lter, our protot yp e
+assem bler pro duces its safet y predicate using the
+v eri?cation-condition metho d presen ted in Section 2.
+The safet y predicate is then pro v ed using a theorem
+pro v er. W e curren tly use our o wn theorem pro v er,
+whic h is admittedly a to y . When it gets stuc k, it
+requires in terv en tion from the programmer, mainly
+to learn new axioms ab out arithmetic ?for example,
+to kno w that r
+1
+? 0 ? r
+1
+? 0?. The pro cess is
+easy , and b ecause user-pro vided axioms are remem-
+b ered for future sessions, b yno w our system w orks
+automatically for most practical pac k et ?lters. With
+state-of-the-art theorem pro ving tec hnology w e ex-
+p ect to b e able to pro v e completely automatically
+most arithmetic facts in v olv ed in certifying pac k et
+?lters.
+With our primitiv e theorem-pro v er w e can gen-
+erate safet y pro ofs for pac k et ?lters in ab out 5 to
+10 seconds, in the cases when no user-in terv en tion is
+required.
+3.1 P erformance Comparisons
+All p erformance measuremen ts w ere done on a DEC
+Alpha 3000?600 with a 175-MHz pro cessor, a 2-
+MByte secondary cac he and 64-MByte main mem-
+ory , running OSF?1. All measuremen ts w ere p er-
+formed o?-line using a 200,000-pac k et trace from a
+busy Ethernet net w ork at Carnegie Mellon Univ er-
+sit y .
+W e measured the a v erage p er-pac k et run time
+of the four PCC pac k et ?lters and of function-
+ally equiv alen t ?lters implemen ted using alterna-
+tiv e approac hes: the BSD P ac k et Filter arc hitec-
+ture, Soft w are F ault Isolation and programmi ng in
+2.0
+1.5
+PCC
+1.0
+0.5
+Filter 1 Filter 2 Filter 3 Filter 4
+us
+0.78
+1.92
+0.110.08
+1.46
+0.180.15
+0.24
+0.17
+0.230.17
+1.71
+0.200.25
+0.310.33
+BPF
+SFI
+M3-VIEW
+Figure 8: Comparison of a v erage p er-pac k et run
+time.
+the safe subset of Mo dula-3. In our exp erimen ts
+with Mo dula-3 pac k et ?lters w e use the VIEW ex-
+tension ?9 ? for p oin ter-safe casting. The result of
+the measuremen ts are sho wn in Figure 8. F rom a
+p er-pac k et latency p oin t of view, the PCC pac k et
+?lters outp erform ?lters dev elop ed using an y other
+considered approac h. Ho w ev er, the PCC metho d
+has a startup cost signi?can tly larger than the other
+approac hes. This cost is the pro of v alidation time,
+whic h is presen ted in T able 1 together with the PCC
+binary size for all four ?lters and maxim um heap
+space used for v alidation. The maxim um depth of
+the stac k during v alidation w as under 4 Kb ytes.
+P ac k et Filter1234
+Instructions8154728
+Binary Size ?b ytes?3855161024814
+V alidationTime ? ? s?780107023501710
+CostSpace ?KB?5.58.724.615.1
+T able 1: Pro of size and v alidation cost for PCC
+pac k et ?lters.
+Despite the relativ ely high v alidation cost, the
+run-time b ene?ts of PCC pac k et ?lters are large
+enough to amortize the startup cost after pro cess-
+ing a reasonable n um berofpac k ets. Figure 9 sho ws
+the o v erall running time, including startup cost, as a
+function of the n um b er of pac k ets pro cessed, for Fil-
+ter 4. In this particular case, the cost of pro of v alida-
+tion is amortized after 1200 pac k ets when compared
+to the BPF v ersion of the ?lter, after 10500 pac k ets
+when compared to the Mo dula-3 v ersion and after
+28,000 pac k ets when compared to the SFI pac k et ?l-
+ter. Note that at the time w e collected the pac k et
+trace used for the exp erimen ts w e coun ted ab out
+10
+
+1000 Ethernet pac k ets p er second on the a v erage.
+0
+5
+10
+15
+20
+05101520253035404550
+ms
+thousands of packets
+BPF
+M3-VIEW
+SFI
+PCC
+Figure 9: Startup cost amortization for Filter 4.
+W e pro ceed no w to describ e in more detail eac h
+considered approac h fo cusing on ho w it relates to
+PCC from the safet y p oin t of view, and ho ww e set
+up the p erformance measuremen ts.
+The standard w a y to ensure safe execution of
+pac k et ?lters is to in terpret the ?lter and p erform
+extensiv e run-time c hec ks. This approac h is b est ex-
+empli?ed b y the BSD P ac k et Filter arc hitecture ?13 ?,
+commonly referred to as BPF. In the BPF approac h
+the ?lter is enco ded in a restricted accum ulator-
+based language. According to the BPF seman tics,
+a ?lter that attempts to read outside the pac k et or
+the scratc h memory , or to write outside the scratc h
+memory , is terminated and the pac k et rejected.
+The BPF in terpreter mak es a simple static c hec k
+of the pac k et ?lter co de to v erify that all instruc-
+tion co des are v alid and all branc hes are forw ard
+and within co de limits. W e measured this one-time
+o v erhead to b e a few microseconds, whic h is negligi-
+ble. BPF pac k et ?lters, ho w ev er, are ab out 10 times
+slo w er than our PCC ?lters. In the PCC approac h
+all c hec ks are mo v ed to the v alidation stage, allo wing
+for m uc h faster execution.
+In order to collect data for the BPF pac k et ?lters,
+w e extracted the BPF in terpreter as implem en ted b y
+the OSF?1 k ernel and compiled it as a user library .
+It is p ossible, of course, to eliminate the need for
+in terpretation. F or example, w e could replace the
+pac k et-?lter in terpreter with a compiler. This ap-
+proac histak en b y sev eral researc hers ?10 , 24?. The
+problem here is the startup cost and complexit yof
+compilation, esp ecially if serious optimizations are
+p erformed.
+Another approac h to safe co de execution is Soft-
+w are F ault Isolation ?SFI? ?23 ?. SFI is an inexp ensiv e
+metho d for parsing binaries and inserting run-time
+c hec ks on memory op erations. There are man y ?a-
+v ors of SFI dep ending on the desired lev el of memory
+safet y . If the en tire co de runs in a single protection
+domain whose size is a p o w er of 2, and if only mem-
+ory writes are c hec k ed, then the run-time cost of
+SFI is relativ ely small. If, on the other hand, the
+un trusted co de in teracts frequen tly with the co de
+consumer or other un trusted comp onen ts residing in
+di?eren t protection domains and the read op erations
+m ust b e c hec k ed also, the o v erhead of the run-time
+c hec ks can amoun t to 20? ?23 ?. A more serious dis-
+adv an tage of SFI is that it can only ensure memory
+safet y . W e b eliev e that this lev el of safet y is not
+enough in general, and that it is imp ortan tto be
+able to c hec k abstraction b oundaries and represen-
+tation in v arian ts, as sho wn b y the resource access
+example in Section 2.
+In order to accommo date SFI for pac k et ?lters,
+w e allo w ed some concessions to the pac k et ?lter se-
+man tics. F or example, w e assumed that the k ernel
+allo cates the pac k ets on a 2048-b yte b oundary .F ur-
+thermore, w e assume that the ?lter can safely access
+the en tire segmen t of 2048 b ytes, indep enden tly of
+the pac k et size. Note that the BPF pac k et ?lter se-
+man tics, whic hw e follo w ed for all other exp erimen ts,
+sp eci?es that a ?lter should b e terminated if it tries
+to access b ey ond the pac k et b oundary . This means
+that some w orking pac k et ?lters in the BPF seman-
+tics will not b eha v e as exp ected in the SFI seman tics
+for pac k et ?lters, and vice-v ersa.
+One common w a y of p erforming SFI is at the co de
+pro ducer site, usually as part of the co de-generation
+phase in a compiler. In this case, the co de consumer
+p erforms a load-time c hec king that SFI w as done
+correctly . The load-time SFI v alidator is rep ortedly
+simple if it m ust deal only with binaries for whic h
+run-time c hec ks ha v e b een inserted on ev ery p oten-
+tially dangerous memory op eration ?23 ?. On the
+other hand, in the case where the v alidator m ust
+accept binaries for whic h the n um b er of run-time
+c hec ks has b een optimized through program analy-
+sis, the v alidator itself has to redo the analysis that
+led to the optimization. This means a more com-
+plex and slo w er v alidation, and in fact suc h an SFI
+v alidator do es not presen tly exist.
+W e inserted run-time c hec ks for the memory op-
+erations in the assem bly language pac k et ?lters im-
+plemen ted for the PCC exp erimen t. This pro cess
+can b e done b y a simple and easy-to-trust imple-
+men tation of SFI. In our exp erimen ts, PCC pac k et
+?lters run ab out 25? faster than SFI ?lters.
+As part of our SFI exp erimen t, w e pro duced
+safet y pro ofs attesting that the resulting SFI pac k et
+11
+
+?lter binaries are safe with resp ect to the pac k et ?l-
+ter safet y p olicy .W eac hiev e the same e?ect as an
+SFI load-time v alidator but using the univ ersal t yp e-
+c hec king algorithm and a few application-dep enden t
+pro of rules. The precondition for this exp erimen t
+sa ys that it is safe to read from an y aligned ad-
+dress that is in the same 2048-b yte segmen t with
+the pac k et start address. Pro of sizes and v alidation
+times are v ery similar to those for plain PCC pac k-
+ets.
+Another approac h to safe co de is to use a t yp e-
+safe programming language. This approac histak en
+b y the SPIN extensible op erating system ?1 ?, and
+the language used is Mo dula-3 ?17 ? extended with
+p oin ter-safe casting ?VIEW?. SPIN allo ws applica-
+tions to install extensions in the k ernel but only
+if they are written in the safe subset of Mo dula-
+3. The extensions are compiled b y a trusted com-
+piler and the resulting executable co de is then b e-
+liev ed to b e safe ?at least according to the Mo dula-3
+mo del of safet y?. Note that suc h extensions written
+in Mo dula-3 are in trinsically safe, as an y one who b e-
+liev es in the safet y of Mo dula-3 can c hec k their com-
+pliance with Mo dula-3 syn tactic and t yping rules.
+W e b eliev e that enco ding k ernel extensions as
+PCC binaries instead of Mo dula-3 source co de can
+pro vide imp ortan t b ene?ts. One suc h b ene?t is the
+increased ?exibilit y for extension writers b ecause
+an y nativ e co de extension can b e accepted, inde-
+p enden t of the original source language or ev en the
+compiler used, as long as a v alid safet y pro of accom-
+panies it. Another p oten tial b ene?t is o v ercoming
+the limitations of the Mo dula-3 safet y mo del: the
+PCC safet y pro of should b e able to express prop er-
+ties suc h as disciplined use of lo c ks or arra y b ounds
+compliance with no need for run-time c hec ks.
+W e wrote the four pac k et ?lters in the safe sub-
+set of Mo dula-3 and compiled them with the v er-
+sion 3.5 of the DEC SR C compiler extended with
+the VIEW op eration ?24 ?. VIEW is used to safely
+cast the pac k et ?lter to an arra y of aligned 64-bit
+w ords allo wing few er memory op eration for access-
+ing pac k et ?elds. In con trast, in plain Mo dula-3 the
+pac k et ?elds m ust b e loaded a b yte at a time, and
+a safet y b ounds c hec k is p erformed for eac h suc h
+op eration. The compiler tries to eliminate some of
+these c hec ks statically but it is not v ery successful
+for pac k et ?lters. The main reason is that a criti-
+cal piece of information, the fact that pac k ets are at
+least 64 b ytes long, cannot b e comm unicated to the
+compiler through the Mo dula-3 t yp e system.
+W e measured a 20? impro v emen t in the Mo dula-
+3 pac k et ?lter p erformance when using VIEW. Sim-
+ilar p erformance impro v emen ts o v er the DEC SR C
+Mo dula-3 compiler ha v e b een rep orted ?18 ? for the
+more recen tV ortex compiler. Ho w ev er, since w e
+ha v e not conducted an y exp erimen ts with the V or-
+tex compiler on our pac k et ?lters, it is not clear what
+kind of impro v emen ts w ew ould realize in practice.
+In an alternate implemen tatio nof un trusted co de
+certi?cation using Mo dula-3, the source co de is com-
+piled b y a trusted and secure compiler that signs the
+executable for future use. V alidation then means
+cryptographic signature c hec king and lik e in the
+PCC approac h there is no run-time cost asso ciated
+with it. W e do not ha v e a complete implemen ta-
+tion of suc h a cryptographic v alidation, so w e do not
+kno w exactly ho w large is the startup cost for the
+digital signature approac h. It is lik ely ho w ev er that
+a go o d implemen tatio n of digital signatures w ould
+ac hiev e faster v alidation and signi?can tly faster gen-
+eration of certi?cates. The essen tial dra wbac kof
+cryptographic tec hniques o v er PCC is that v alida-
+tion establishes only a trusted origin of the co de and
+not its absolute safet y relativ e to the safet y p olicy .
+In particular, a digital signature can b e ascrib ed to
+an unsafe program just as easily as to a safe one.
+Also, the cost of managing and transmitting encryp-
+tion k eys is not incurred b y PCC.
+W e should men tion here one more approac hto
+safe co de execution, although w e do not ha v ean
+actual quan titativ e comparison. The Ja v a Virtual
+Mac hine ?21 ? is a prop osed solution to safe in terac-
+tion of distributed, un trusted agen ts. Mobile co de
+is enco ded in the Ja v a Virtual Mac hine Language
+?also referred to as Ja v a Byteco de?, whic h is basi-
+cally a safe lo w-lev el imp erativ e language. Safet yis
+ac hiev ed through a com bination of static t yp ec hec k-
+ing and run-time c hec king.
+Ho w ev er, the Ja v a Byteco de safet y mo del is rel-
+ativ ely limited as a result of limitations of the t yp e
+system. F or example the Ja v a Byteco de t yp e infor-
+mation enco ded in the instruction co des can only
+express a few basic abstract t yp es ?e.g., in tegers,
+ob jects? and has no pro visions for expressing safet y
+p olicies lik e the one for the resource access exam-
+ple in Section 2. Also, in v arian ts in v olving arra y
+b ounds compliance cannot b e expressed in the Ja v a
+Byteco de t yp e system and m ust b e c hec k ed at run
+time.
+Although Ja v a Byteco de is a lo w-lev el language,
+it still requires substan tial pro cessing b efore it can
+b e executed on a general-purp ose pro cessor. In con-
+trast, PCC segregates the safet y pro of from the pro-
+gram co de, allo wing for the co de p ortion to b e en-
+co ded in a v ariet y of languages, including nativ e
+co de, without an y safet y loss.
+12
+
+4 Practical Problems and F uture W ork
+In order to create a safet y pro of, the co de pro ducer
+m ust pro v e a predicate in ?rst-order logic. In gen-
+eral, this problem is undecidable. Ho w ev er, as w e
+men tioned in Section 1, the co de pro ducer can re-
+sort to ?extra" run-time c hec ks inserted in strategic
+lo cations, whic hha v e the tendency to simplify the
+certi?cation.
+F ortunately , in the pac k et-?lter exp erimen ts, the
+certi?cation pro cess is nearly automatic, and w e
+ha v e not b een forced to insert an y extra run-time
+c hec ks in to the co de. In fact, w e ?nd that safet y
+predicates for pac k et ?lters are fairly easy handled
+b y existing theorem-pro ving tec hnology .
+One of the simpli?cations in the pac k et ?lters is
+to restrict programs so that they do not con tain
+lo ops. Although the general framew ork presen ted
+in this pap er is easily extended to accommo date
+lo ops ?5 ?, this in tro duces a n um b er of complications.
+One exp erimen tw e conducted in v olv es an IP-header
+c hec ksum routine, whic h is hand-co ded in 39 DEC
+Alpha instructions. The core lo op con tains 8 instruc-
+tions, and is optimized b y computing the 16-bit IP
+c hec ksum using 64-bit additions follo w ed b y a fold-
+ing op eration. The resulting PCC binary for this
+routine is, as exp ected, quite fast, b eating the stan-
+dard C v ersion in the OSF?1 k ernel b y a factor of
+t w o. The PCC binary itself is 1610 b ytes in size and
+pro of v alidation tak es 3.6 milliseconds.
+This exp erimen t brough t to ligh t sev eral com-
+plications. F or example, the standard approac hof
+v erifying lo ops using Flo yd-st yle v eri?cation condi-
+tions in v olv es in tro ducing lo op in v arian ts explicitly ,
+whic hisac hallenge for an y theorem-pro ving tec h-
+nology and ofter requires user in terv en tion. In fact,
+for general assem bly-language programs this repre-
+sen ts the most imp ortan t problem to b e solv ed, as
+it is the main obstacle in automating the genera-
+tion of pro ofs. Since this is b ey ond the capabilities
+of our system, w e are forced to write the in v arian ts
+out b y hand. This also means that the nativ ecode
+m ust b e accompanied b yaloopin v arian t for ev ery
+lo op. Th us, the PCC binary con tains a mapping b e-
+t w een eac h lo op and its in v arian t. Our con v en tion is
+to ha v e the PCC binary con tain a table that maps
+eac h bac kw ard-branc h target to a lo op in v arian t.
+Besides the problem of ho w to generate the
+pro ofs, there is also the matter of their size. In prin-
+ciple, the pro ofs can b e exp onen tially large ?in the
+size of the program?. This has not b een a prob-
+lem for an y of the examples w eha v e tried th us far,
+ho w ev er. The blo wup w ould tend to o ccur in pro-
+grams that con tain long sequences of conditionals,
+with no in terv ening lo ops. P erhaps w eha v e not y et
+seen the problem in a serious w a y b ecause suc h pro-
+grams tend to b e hard for h umans to understand,
+and w e are writing the programs b y hand. But as
+a general matter, the size of the PCC binaries is
+an issue that m ust b e addressed carefully .W eha v e
+implem en ted sev eral optimizations in the represen-
+tation of the pro ofs, and m uc h more is p ossible here.
+But ultimately ,w e need more practical exp erience to
+kno w if this is a serious obstacle for PCC in practice.
+F or programs with lo ops, the lo op in v arian ts
+break a program with cycles in to a set of acyclic
+co de fragmen ts. W e treat eac h co de fragmen tas a
+separate program, using the in v arian ts as precon-
+ditions for eac h. This has the b ene?cial e?ect of
+partitioning the safet y predicate and its pro of in to
+smaller pieces, and o v erall tends to reduce the size
+of the pro of dramatically .F or this reason, ev en for
+sections of programs that do not con tain lo ops, it
+ma y b e b ene?cial to in tro duce in v arian ts, as a w a y
+of con trolling the gro wth of the PCC binaries.
+In addition to dev eloping b etter certi?cation
+tec hnology ,w e see sev eral other in teresting direc-
+tions for further researc h. One p ossibilit y that w e
+in tend to explore is the application of PCC to more
+dynamic prop erties, suc h as resource-usage guaran-
+tees. One example w ould b e to certify that sp e-
+ci?c sync hronization lo c ks are alw a ys released prior
+to some action. The framew ork w eha v e presen ted
+in this pap er is already expressiv e enough to de?ne
+suc h safet y p olicies, and so what remains no wisto
+try some exp erimen ts.
+Another p ossibilit y is to allo w the consumer and
+pro ducer to ?negotiate" a safet y p olicy at run time.
+This w ould w ork b y allo wing the pro ducer to send
+an enco ding of a prop osed safet y p olicy ?including
+the V C-generation rules, pro of rules, and precon-
+ditions? to the consumer. If the consumer deter-
+mines that the prop osed p olicy implies some basic
+notion of safet y , then it can allo w the pro ducer to
+pro duce PCC binaries using the new p olicy . This
+migh t b e useful in distributed systems, in whic h one
+agen tw an ts to de?ne a language and then transmit
+to other agen ts co de written in that language.
+Finally ,w e b eliev e there w ould b e adv an tages
+to starting with a safe programmi ng language and
+then implemen ting a c ertifying c ompiler that pro-
+duces PCC binaries as target programs. F or the
+safet y prop erties that are implied b y the source lan-
+guage, construction of the pro ofs is, in principle, a
+matter of ha ving the compiler pro v e the correctness
+of the translation to target co de. W eha v e already
+exp erimen ted with a to y compiler of this sort for a
+small t yp e-safe programmi ng language, and hop e to
+13
+
+expand on this in the near future.
+5 Conclusions
+W eha v e describ ed pr o of-c arrying c o de, a mec hanism
+that allo wsak ernel or serv er to in teract safely with
+binaries supplied b yanun trusted source. PCC do es
+not incur an y run-time o v erhead for the k ernel. In-
+stead, the co de pro ducer is required to generate a
+formal pro of that the co de ob eys the safet y p olicy .
+The k ernel can easily c hec k the pro ofs for v alidit y ,
+after whic h it is absolutely certain that the co de re-
+sp ects the safet y p olicy .F urthermore, PCC binaries
+are completely tamp er-pro of; an y attempt to alter
+either the nativ e co de or safet y pro of in a PCC bi-
+nary is either detected or harmless. Our exp erimen ts
+with net w ork pac k et ?lters sho w that PCC can lead
+to signi?can t p erformance adv an tages o v er existing
+approac hes to safe co de, including co de-editing tec h-
+niques suc h as Soft w are F ault Isolation.
+Pro of-carrying co de has the p oten tial to free the
+system designer from relying on run-time c hec king
+as the sole means of ensuring safet y .T raditionally ,
+system designers ha v e alw a ys view ed safet y simply
+in terms of memory protection, ac hiev ed through the
+use of rather exp ensiv e run-time mec hanisms suc has
+hardw are-enforced memory protection and extensiv e
+run-time c hec king of data. By b eing limited to mem-
+ory protection and run-time c hec king, the designer
+m ust imp ose substan tial restrictions on the structure
+and implemen tation of the en tire system, for exam-
+ple b y requiring the use of a restricted application-
+k ernel in teraction mo del ?suc h as a ?xed system call
+or application-program in terface.?
+Pro of-carrying co de, on the other hand, allo ws
+the safet y p olicy to b e de?ned b y the k ernel designer
+and then certi?ed b y eac h application. Not only do es
+this pro vide greater ?exibilit y for designers of b oth
+the system and applications, but also allo ws safet y
+p olicies to b e used that are more abstract and ?ne-
+grained than memory protection. W e b eliev e that
+this has the p oten tial to lead to great impro v emen ts
+in the robustness and end-to-end p erformance of sys-
+tems.
+6 Final Though ts
+The inspiration for pro of-carrying co de comes from
+the realm of static t yp e systems, esp ecially as em-
+b o died b y the language Standard ML ?SML?. In
+the formal de?nition of SML ?14 ?, a formal theorem
+guaran tees the safet yofan yt yp e-correct SML pro-
+gram, for a rigorously de?ned notion of safet y . There
+are, of course, man y other t yp e-safe programmi ng
+languages, for example Mo dula-3 ?17 ? and Ja v a ?20 ?,
+but the use of mathematical formalism sets SML
+apart from the these languages, and as a practical
+matter this rigor pro vides the basic conceptual and
+tec hnical foundations that w e need to create c hec k-
+able pro ofs.
+With t yp e-safe languages lik e SML in mind, w e
+can get an in tuitiv e idea ab out ho w pro of-carrying
+co de w orks. Consider a compiler for SML. Agen t A
+writes an SML program and compiles it to a nativ e-
+co de target program. If w e then thro wa w a y the
+source program, ho w can w e later con vince an agen t
+B that the target program is safe? ?W e are assum-
+ing that agen t B do es not trust agen t A .? One w a y
+to do this is to ha v e the compiler pr ove that the tar-
+get co de correctly corresp onds to the source co de.
+4
+No w, as it turns out, in the t yp e theory of SML, not
+only can suc h a pro of b e written out formally , but in
+fact it can b e written in a t yp ed language with the
+prop ert y that an yw ell-t yp ed pro of is guaran teed to
+be v alid.
+Pro of-carrying co de is th us an application of
+ideas from programmi ng-l anguag e theory , in this
+case used for de?ning notions of safet y that are use-
+ful for op erating systems, and ?exible enough to ac-
+commo date b oth high-lev el and lo w-lev el languages.
+With the gro wth of in terest in highly distributed
+computing, w eb computing, and extensible k ernels,
+it seems clear to us that ideas from programmi ng
+languages are destined to b ecome increasingly criti-
+cal for robust and go o d-p erforming systems.
+7 Ac kno wledgemen ts
+W e thank Rob ert Harp er, Brian Noble, Daniel Jac k-
+son, Edo Biagioni, Greg Morrisett, Scott Dra v es,
+Chris Colb y , Martin Abadi and Da v e Detlefs for
+reading previous v ersions of this pap er and for sug-
+gesting man y impro v emen ts. W e also thank Charles
+Garrett, Brian Bershad, Wilson Hsieh for suggest-
+ing man y impro v em en ts to the metho dology for the
+Mo dula-3 p erformance measuremen ts. Finally ,w e
+thank the anon ymous review ers for their man y sug-
+gestions for impro ving this pap er. In particular w e
+thank our shepherd, Ja y Lepreau, who also sug-
+gested the PCC name.
+4
+This is essen tially the same as ha ving a compiler translate the
+t yp es as w ell as the co de, so that the target program will ha v e
+t yp es that can b e c hec k ed. In fact, this approac h to compiling is
+tak en b y the SML?TIL compiler ?22?.
+14
+
+References
+?1? Bershad, B., Sa v a ge, S., P ard y ak, P.,
+Sirer, E. G., Becker, D., Fiuczynski, M.,
+Chambers, C., and Eggers, S. Extensibil-
+it y , safet y and p erformance in the SPIN op erat-
+ing system. In Symp osium on Op er ating System
+Principles ?Dec. 1995?, pp. 267?284.
+?2? Bo yer, R. S., and Yu, Y. Automated pro ofs
+of ob ject co de for a widely used micropro cessor.
+J. A CM 43 , 1 ?Jan. 1996?, 166?192.
+?3? Clutterbuck, D., and Carr
+?
+e, B. The v er-
+i?cation of lo w-lev el co de. IEEE Softwar e En-
+gine ering Journal 3 , 3 ?Ma y 1988?, 97?111.
+?4? Const able, R. L., Allen, S. F., Br omley,
+H. M., Clea veland, W. R., Cremer, J. F.,
+Harper, R. W., Ho we, D. J., Knoblock,
+T. B., Mendler, N. P., P anangaden, P.,
+Sasaki, J. T., and Smith, S. F. Implement-
+ing Mathematics with the Nuprl Pr o of Develop-
+ment System . Pren tice-Hall, 1986.
+?5? Dijkstra, E. W. Guarded commands, nonde-
+terminancy and formal deriv ation of programs.
+Communic ations of the A CM 18 ?1975?, 453?
+457.
+?6? Flo yd, R. W. Assigning meanings to pro-
+grams. In Mathematic al Asp e cts of Computer
+Scienc e , J.T.Sc h w artz, Ed. American Mathe-
+matical So ciet y , 1967, pp. 19?32.
+?7? Harper, R., Honsell, F., and Plotkin,
+G. A framew ork for de?ning logics. Journal of
+the Asso ciation for Computing Machinery 40 ,1
+?Jan. 1993?, 143?184.
+?8? Ho are, C. A. R. An axiomatic basis for com-
+puter programmi ng. Communic ations of the
+A CM 12 ?1969?, 567?580.
+?9? Hsieh, W. C., Fiuczynski, M. E., Gar-
+rett, C., Sa v a ge, S., Becker, D., and
+Bershad, B. N. Language supp ort for extensi-
+ble op erating systems. In The Inaugur al Work-
+shop on Compiler Supp ort for Systems Softwar e
+?F eb. 1996?, pp. 127?133.
+?10? Lee, P., and Leone, M. Optimizing ML with
+run-time co de generation. In PLDI'96 Confer-
+enc eonPr o gr amming L anguage Design and Im-
+plementation ?Ma y 1996?, pp. 137?148.
+?11? Mar tin-L
+?
+of, P. A theory of t yp es. T ec hni-
+cal Rep ort 71?3, Departmen t of Mathematics,
+Univ ersit y of Sto c kholm, 1971.
+?12? McCanne, S. The Berk eley P ac k et Fil-
+ter man page. BPF distribution a v ailable at
+ftp:??ftp.ee.lbl .gov ,Ma y 1991.
+?13? McCanne, S., and Ja cobson, V. The BSD
+pac k et ?lter: A new arc hitecture for user-lev el
+pac k et capture. In The Winter 1993 USENIX
+Confer enc e ?Jan. 1993?, USENIX Asso ciation,
+pp. 259?269.
+?14? Milner, R., Tofte, M., and Harper, R.
+The De?nition of Standar dML . MIT Press,
+Cam bridge, Massac h usetts, 1990.
+?15? Mogul, J. C., Rashid, R. F., and A ccett a,
+M. J. The pac k et ?lter: An e?cien t mec hanism
+for user-lev el net w ork co de. In A CM Symp osium
+on Op er ating Systems Principles ?No v. 1987?,
+A CM Press, pp. 39?51. An up dated v ersion is
+a v ailable as DEC WRL Researc h Rep ort 87?2.
+?16? Necula, G. C., and Lee, P. Pro of-carrying
+co de. T ec hnical Rep ort CMU-CS-96-165, Com-
+puter Science Departmen t, Carnegie Mellon
+Univ ersit y , Sept. 1996. Also app eared as F O X
+memorandum CMU-CS-F O X-96-03.
+?17? Nelson, G. Systems Pr o gr amming with
+MODULA-3 . Pren tice-Hall, 1991.
+?18? Sirer, E. G., Sa v a ge, S., P ard y ak, P., De-
+F ouw, G. P., and Bershad, B. N. W riting
+an op erating system with Mo dula-3. In The
+Inaugur al Workshop on Compiler Supp ort for
+Systems Softwar e ?F eb. 1996?, pp. 134?140.
+?19? Sites, R. L. A lpha A r chite ctur eR efer enc e
+Manual . Digital Press, 1992.
+?20? Sun Micr osystems . The Ja v a language sp ec-
+i?cation. Av ailable as
+ftp:??ftp.javaso ft.co m?doc s?jav aspec .ps. zip ,
+1995.
+?21? Sun Micr osystems . The Ja v a Virtual Ma-
+c hine sp eci?cation. Av ailable as
+ftp:??ftp.javaso ft.co m?doc s?vms pec.p s.zi p ,
+1995.
+?22? T arditi, D., Morrisett, J. G., Cheng, P.,
+Stone, C., Harper, R., and Lee, P. TIL:
+At yp e-directed optimizing compiler for ML.
+In PLDI'96 Confer enc eon Pr o gr amming L an-
+guage Design and Implementation ?Ma y 1996?,
+pp. 181?192.
+?23? W ahbe, R., Lucco, S., Anderson, T. E.,
+and Graham, S. L. E?cien t soft w are-based
+15
+
+fault isolation. In 14th A CM Symp osium on Op-
+er ating Systems Principles ?Dec. 1993?, A CM,
+pp. 203?216.
+?24? W alla ch, D. A., Engler, D., and
+Kaashoek, M. F. ASHs : Application-
+sp eci?c handlers for high-p erformance messag-
+ing. In A CM SIGCOMM'96 ?Oct. 1996?,
+v ol. 26, A CM.
+16
+

@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en" xml:lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>
+		FIVER – Robust Verification of Countermeasures against Fault Injections
+							| IACR Transactions on Cryptographic Hardware and Embedded Systems
+			</title>
+
+	
+<meta name="generator" content="Open Journal Systems 3.4.0.5">
+<link rel="schema.DC" href="http://purl.org/dc/elements/1.1/" />
+<meta name="DC.Creator.PersonalName" content="Jan Richter-Brockmann"/>
+<meta name="DC.Creator.PersonalName" content="Aein Rezaei Shahmirzadi"/>
+<meta name="DC.Creator.PersonalName" content="Pascal Sasdrich"/>
+<meta name="DC.Creator.PersonalName" content="Amir Moradi"/>
+<meta name="DC.Creator.PersonalName" content="Tim Güneysu"/>
+<meta name="DC.Date.created" scheme="ISO8601" content="2021-08-11"/>
+<meta name="DC.Date.dateSubmitted" scheme="ISO8601" content="2021-08-11"/>
+<meta name="DC.Date.issued" scheme="ISO8601" content="2021-08-11"/>
+<meta name="DC.Date.modified" scheme="ISO8601" content="2021-09-15"/>
+<meta name="DC.Description" xml:lang="en" content="Fault Injection Analysis is seen as a powerful attack against implementations of cryptographic algorithms. Over the last two decades, researchers proposed a plethora of countermeasures to secure such implementations. However, the design process and implementation are still error-prone, complex, and manual tasks which require long-standing experience in hardware design and physical security. Moreover, the validation of the claimed security is often only done by empirical testing in a very late stage of the design process. To prevent such empirical testing strategies, approaches based on formal verification are applied instead providing the designer early feedback.In this work, we present a fault verification framework to validate the security of countermeasures against fault-injection attacks designed for ICs. The verification framework works on netlist-level, parses the given digital circuit into a model based on Binary Decision Diagrams, and performs symbolic fault injections. This verification approach constitutes a novel strategy to evaluate protected hardware designs against fault injections offering new opportunities as performing full analyses under a given fault models.Eventually, we apply the proposed verification framework to real-world implementations of well-established countermeasures against fault-injection attacks. Here, we consider protected designs of the lightweight ciphers CRAFT and LED-64 as well as AES. Due to several optimization strategies, our tool is able to perform more than 90 million fault injections in a single-round CRAFT design and evaluate the security in under 50 min while the symbolic simulation approach considers all 2128 primary inputs."/>
+<meta name="DC.Format" scheme="IMT" content="application/pdf"/>
+<meta name="DC.Identifier" content="9072"/>
+<meta name="DC.Identifier.pageNumber" content="447-473"/>
+<meta name="DC.Identifier.DOI" content="10.46586/tches.v2021.i4.447-473"/>
+<meta name="DC.Identifier.URI" content="https://tches.iacr.org/index.php/TCHES/article/view/9072"/>
+<meta name="DC.Language" scheme="ISO639-1" content="en"/>
+<meta name="DC.Rights" content="Copyright (c) 2021 Jan Richter-Brockmann, Aein Rezaei Shahmirzadi, Pascal Sasdrich, Amir Moradi, Tim Güneysu"/>
+<meta name="DC.Rights" content="https://creativecommons.org/licenses/by/4.0/"/>
+<meta name="DC.Source" content="IACR Transactions on Cryptographic Hardware and Embedded Systems"/>
+<meta name="DC.Source.ISSN" content="2569-2925"/>
+<meta name="DC.Source.URI" content="https://tches.iacr.org/index.php/TCHES"/>
+<meta name="DC.Subject" xml:lang="en" content="FIA"/>
+<meta name="DC.Subject" xml:lang="en" content="Fault Verification"/>
+<meta name="DC.Subject" xml:lang="en" content="Formal Verification"/>
+<meta name="DC.Subject" xml:lang="en" content="BDD"/>
+<meta name="DC.Subject" xml:lang="en" content="Symbolic Simulation"/>
+<meta name="DC.Title" content="FIVER – Robust Verification of Countermeasures against Fault Injections"/>
+<meta name="DC.Type" content="Text.Serial.Journal"/>
+<meta name="DC.Type.articleType" content="Articles"/>
+<meta name="gs_meta_revision" content="1.1"/>
+<meta name="citation_journal_title" content="IACR Transactions on Cryptographic Hardware and Embedded Systems"/>
+<meta name="citation_journal_abbrev" content="TCHES"/>
+<meta name="citation_issn" content="2569-2925"/> 
+<meta name="citation_author" content="Jan Richter-Brockmann"/>
+<meta name="citation_author_institution" content="Ruhr University Bochum, Horst Görtz Institute for IT Security, Bochum, Germany"/>
+<meta name="citation_author" content="Aein Rezaei Shahmirzadi"/>
+<meta name="citation_author_institution" content="Ruhr University Bochum, Horst Görtz Institute for IT Security, Bochum, Germany"/>
+<meta name="citation_author" content="Pascal Sasdrich"/>
+<meta name="citation_author_institution" content="Ruhr University Bochum, Horst Görtz Institute for IT Security, Bochum, Germany"/>
+<meta name="citation_author" content="Amir Moradi"/>
+<meta name="citation_author_institution" content="Ruhr University Bochum, Horst Görtz Institute for IT Security, Bochum, Germany"/>
+<meta name="citation_author" content="Tim Güneysu"/>
+<meta name="citation_author_institution" content="Ruhr University Bochum, Horst Görtz Institute for IT Security, Bochum, Germany; DFKI, Bremen, Germany"/>
+<meta name="citation_title" content="FIVER – Robust Verification of Countermeasures against Fault Injections"/>
+<meta name="citation_language" content="en"/>
+<meta name="citation_date" content="2021/08/11"/>
+<meta name="citation_firstpage" content="447"/>
+<meta name="citation_lastpage" content="473"/>
+<meta name="citation_doi" content="10.46586/tches.v2021.i4.447-473"/>
+<meta name="citation_abstract_html_url" content="https://tches.iacr.org/index.php/TCHES/article/view/9072"/>
+<meta name="citation_abstract" xml:lang="en" content="Fault Injection Analysis is seen as a powerful attack against implementations of cryptographic algorithms. Over the last two decades, researchers proposed a plethora of countermeasures to secure such implementations. However, the design process and implementation are still error-prone, complex, and manual tasks which require long-standing experience in hardware design and physical security. Moreover, the validation of the claimed security is often only done by empirical testing in a very late stage of the design process. To prevent such empirical testing strategies, approaches based on formal verification are applied instead providing the designer early feedback.In this work, we present a fault verification framework to validate the security of countermeasures against fault-injection attacks designed for ICs. The verification framework works on netlist-level, parses the given digital circuit into a model based on Binary Decision Diagrams, and performs symbolic fault injections. This verification approach constitutes a novel strategy to evaluate protected hardware designs against fault injections offering new opportunities as performing full analyses under a given fault models.Eventually, we apply the proposed verification framework to real-world implementations of well-established countermeasures against fault-injection attacks. Here, we consider protected designs of the lightweight ciphers CRAFT and LED-64 as well as AES. Due to several optimization strategies, our tool is able to perform more than 90 million fault injections in a single-round CRAFT design and evaluate the security in under 50 min while the symbolic simulation approach considers all 2128 primary inputs."/>
+<meta name="citation_keywords" xml:lang="en" content="FIA"/>
+<meta name="citation_keywords" xml:lang="en" content="Fault Verification"/>
+<meta name="citation_keywords" xml:lang="en" content="Formal Verification"/>
+<meta name="citation_keywords" xml:lang="en" content="BDD"/>
+<meta name="citation_keywords" xml:lang="en" content="Symbolic Simulation"/>
+<meta name="citation_pdf_url" content="https://tches.iacr.org/index.php/TCHES/article/download/9072/8659"/>
+	<link rel="stylesheet" href="https://tches.iacr.org/index.php/TCHES/$$$call$$$/page/page/css?name=stylesheet" type="text/css" /><link rel="stylesheet" href="https://tches.iacr.org/index.php/TCHES/$$$call$$$/page/page/css?name=font" type="text/css" /><link rel="stylesheet" href="https://tches.iacr.org/lib/pkp/styles/fontawesome/fontawesome.css?v=3.4.0.5" type="text/css" /><link rel="stylesheet" href="https://tches.iacr.org/plugins/generic/citationStyleLanguage/css/citationStyleLanguagePlugin.css?v=3.4.0.5" type="text/css" />
+</head>
+<body class="pkp_page_article pkp_op_view has_site_logo" dir="ltr">
+
+	<div class="pkp_structure_page">
+
+				<header class="pkp_structure_head" id="headerNavigationContainer" role="banner">
+						
+ <nav class="cmp_skip_to_content" aria-label="Jump to content links">
+	<a href="#pkp_content_main">Skip to main content</a>
+	<a href="#siteNav">Skip to main navigation menu</a>
+		<a href="#pkp_content_footer">Skip to site footer</a>
+</nav>
+
+			<div class="pkp_head_wrapper">
+
+				<div class="pkp_site_name_wrapper">
+					<button class="pkp_site_nav_toggle">
+						<span>Open Menu</span>
+					</button>
+										<div class="pkp_site_name">
+																<a href="						https://tches.iacr.org/index.php/TCHES/index
+					" class="is_img">
+							<img src="https://tches.iacr.org/public/journals/7/pageHeaderLogoImage_en_US.png" width="200" height="38" alt="Ruhr-Universität Bochum" />
+						</a>
+										</div>
+				</div>
+
+				
+				<nav class="pkp_site_nav_menu" aria-label="Site Navigation">
+					<a id="siteNav"></a>
+					<div class="pkp_navigation_primary_row">
+						<div class="pkp_navigation_primary_wrapper">
+																				<ul id="navigationPrimary" class="pkp_navigation_primary pkp_nav_list">
+								<li class="">
+				<a href="https://tches.iacr.org/index.php/TCHES/index">
+					Home
+				</a>
+							</li>
+								<li class="">
+				<a href="https://tches.iacr.org/index.php/TCHES/issue/current">
+					Current
+				</a>
+							</li>
+								<li class="">
+				<a href="https://tches.iacr.org/index.php/TCHES/issue/archive">
+					Archives
+				</a>
+							</li>
+								<li class="">
+				<a href="https://tches.iacr.org/index.php/TCHES/submissions1">
+					Submissions
+				</a>
+									<ul>
+																					<li class="">
+									<a href="https://tches.iacr.org/index.php/TCHES/cfp">
+										Call for Papers
+									</a>
+								</li>
+																												<li class="">
+									<a href="https://tches.iacr.org/index.php/TCHES/submission">
+										Paper Submission
+									</a>
+								</li>
+																												<li class="">
+									<a href="https://tches.iacr.org/index.php/TCHES/camera-ready">
+										Camera-ready Submission
+									</a>
+								</li>
+																												<li class="">
+									<a href="https://tches.iacr.org/index.php/TCHES/ethics">
+										Publication Ethics
+									</a>
+								</li>
+																												<li class="">
+									<a href="https://tches.iacr.org/index.php/TCHES/retractions">
+										Retraction Policy
+									</a>
+								</li>
+																		</ul>
+							</li>
+								<li class="">
+				<a href="https://tches.iacr.org/index.php/TCHES/faq">
+					FAQ
+				</a>
+							</li>
+								<li class="">
+				<a href="https://tches.iacr.org/index.php/TCHES/editorial">
+					Editorial Board
+				</a>
+							</li>
+								<li class="">
+				<a href="https://tches.iacr.org/index.php/TCHES/contact">
+					Contact
+				</a>
+							</li>
+								<li class="">
+				<a href="https://ches.iacr.org/">
+					CHES
+				</a>
+							</li>
+			</ul>
+
+				
+
+																						<div class="pkp_navigation_search_wrapper">
+									<a href="https://tches.iacr.org/index.php/TCHES/search" class="pkp_search pkp_search_desktop">
+										<span class="fa fa-search" aria-hidden="true"></span>
+										Search
+									</a>
+								</div>
+													</div>
+					</div>
+					<div class="pkp_navigation_user_wrapper" id="navigationUserWrapper">
+							<ul id="navigationUser" class="pkp_navigation_user pkp_nav_list">
+															<li class="profile">
+				<a href="https://tches.iacr.org/index.php/TCHES/login">
+					Login
+				</a>
+							</li>
+										</ul>
+
+					</div>
+				</nav>
+			</div><!-- .pkp_head_wrapper -->
+		</header><!-- .pkp_structure_head -->
+
+						<div class="pkp_structure_content has_sidebar">
+			<div class="pkp_structure_main" role="main">
+				<a id="pkp_content_main"></a>
+
+<div class="page page_article">
+			<nav class="cmp_breadcrumbs" role="navigation" aria-label="You are here:">
+	<ol>
+		<li>
+			<a href="https://tches.iacr.org/index.php/TCHES/index">
+				Home
+			</a>
+			<span class="separator">/</span>
+		</li>
+		<li>
+			<a href="https://tches.iacr.org/index.php/TCHES/issue/archive">
+				Archives
+			</a>
+			<span class="separator">/</span>
+		</li>
+					<li>
+				<a href="https://tches.iacr.org/index.php/TCHES/issue/view/223">
+					Volume 2021, Issue 4
+				</a>
+				<span class="separator">/</span>
+			</li>
+				<li class="current" aria-current="page">
+			<span aria-current="page">
+									Articles
+							</span>
+		</li>
+	</ol>
+</nav>
+	
+		  	 <article class="obj_article_details">
+
+		
+	<h1 class="page_title">
+		FIVER – Robust Verification of Countermeasures against Fault Injections
+	</h1>
+
+	
+	<div class="row">
+		<div class="main_entry">
+
+							<section class="item authors">
+					<h2 class="pkp_screen_reader">Authors</h2>
+					<ul class="authors">
+											<li>
+							<span class="name">
+								Jan Richter-Brockmann
+							</span>
+															<span class="affiliation">
+									Ruhr University Bochum, Horst Görtz Institute for IT Security, Bochum, Germany
+																	</span>
+																																		</li>
+											<li>
+							<span class="name">
+								Aein Rezaei Shahmirzadi
+							</span>
+															<span class="affiliation">
+									Ruhr University Bochum, Horst Görtz Institute for IT Security, Bochum, Germany
+																	</span>
+																																		</li>
+											<li>
+							<span class="name">
+								Pascal Sasdrich
+							</span>
+															<span class="affiliation">
+									Ruhr University Bochum, Horst Görtz Institute for IT Security, Bochum, Germany
+																	</span>
+																																		</li>
+											<li>
+							<span class="name">
+								Amir Moradi
+							</span>
+															<span class="affiliation">
+									Ruhr University Bochum, Horst Görtz Institute for IT Security, Bochum, Germany
+																	</span>
+																																		</li>
+											<li>
+							<span class="name">
+								Tim Güneysu
+							</span>
+															<span class="affiliation">
+									Ruhr University Bochum, Horst Görtz Institute for IT Security, Bochum, Germany; DFKI, Bremen, Germany
+																	</span>
+																																		</li>
+										</ul>
+				</section>
+			
+																	<section class="item doi">
+					<h2 class="label">
+												DOI:
+					</h2>
+					<span class="value">
+						<a href="https://doi.org/10.46586/tches.v2021.i4.447-473">
+							https://doi.org/10.46586/tches.v2021.i4.447-473
+						</a>
+					</span>
+				</section>
+			
+
+									<section class="item keywords">
+				<h2 class="label">
+										Keywords:
+				</h2>
+				<span class="value">
+											FIA, 											Fault Verification, 											Formal Verification, 											BDD, 											Symbolic Simulation									</span>
+			</section>
+			
+										<section class="item abstract">
+					<h2 class="label">Abstract</h2>
+					<p>Fault Injection Analysis is seen as a powerful attack against implementations of cryptographic algorithms. Over the last two decades, researchers proposed a plethora of countermeasures to secure such implementations. However, the design process and implementation are still error-prone, complex, and manual tasks which require long-standing experience in hardware design and physical security. Moreover, the validation of the claimed security is often only done by empirical testing in a very late stage of the design process. To prevent such empirical testing strategies, approaches based on formal verification are applied instead providing the designer early feedback.<br>In this work, we present a fault verification framework to validate the security of countermeasures against fault-injection attacks designed for ICs. The verification framework works on netlist-level, parses the given digital circuit into a model based on Binary Decision Diagrams, and performs symbolic fault injections. This verification approach constitutes a novel strategy to evaluate protected hardware designs against fault injections offering new opportunities as performing full analyses under a given fault models.<br>Eventually, we apply the proposed verification framework to real-world implementations of well-established countermeasures against fault-injection attacks. Here, we consider protected designs of the lightweight ciphers CRAFT and LED-64 as well as AES. Due to several optimization strategies, our tool is able to perform more than 90 million fault injections in a single-round CRAFT design and evaluate the security in under 50 min while the symbolic simulation approach considers all 2<sup>128</sup> primary inputs.</p>
+				</section>
+			
+			
+
+						
+																																															
+						
+		</div><!-- .main_entry -->
+
+		<div class="entry_details">
+
+						
+										<div class="item galleys">
+					<h2 class="pkp_screen_reader">
+						Downloads
+					</h2>
+					<ul class="value galleys_links">
+													<li>
+								
+	
+													
+
+<a class="obj_galley_link pdf" href="https://tches.iacr.org/index.php/TCHES/article/view/9072/8659">
+		
+	PDF
+
+	</a>
+							</li>
+													<li>
+								
+	
+													
+
+<a class="obj_galley_link file" href="https://tches.iacr.org/index.php/TCHES/article/view/9072/8705">
+		
+	Artifacts
+
+	</a>
+							</li>
+											</ul>
+				</div>
+						
+						<div class="item published">
+				<section class="sub_item">
+					<h2 class="label">
+						Published
+					</h2>
+					<div class="value">
+																			<span>2021-08-11</span>
+																	</div>
+				</section>
+							</div>
+			
+						
+										<div class="item issue">
+
+											<section class="sub_item">
+							<h2 class="label">
+								Issue
+							</h2>
+							<div class="value">
+								<a class="title" href="https://tches.iacr.org/index.php/TCHES/issue/view/223">
+									Volume 2021, Issue 4
+								</a>
+							</div>
+						</section>
+					
+											<section class="sub_item">
+							<h2 class="label">
+								Section
+							</h2>
+							<div class="value">
+								Articles
+							</div>
+						</section>
+					
+									</div>
+			
+						
+										<div class="item copyright">
+					<h2 class="label">
+						License
+					</h2>
+																										<p>Copyright (c) 2021 Jan Richter-Brockmann, Aein Rezaei Shahmirzadi, Pascal Sasdrich, Amir Moradi, Tim Güneysu</p>
+														<a rel="license" href="https://creativecommons.org/licenses/by/4.0/"><img alt="Creative Commons License" src="//i.creativecommons.org/l/by/4.0/88x31.png" /></a><p>This work is licensed under a <a rel="license" href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0 International License</a>.</p>
+																
+				</div>
+			
+				<div class="item citation">
+		<section class="sub_item citation_display">
+			<h2 class="label">
+				How to Cite
+			</h2>
+			<div class="value">
+				<div id="citationOutput" role="region" aria-live="polite">
+					<div class="csl-bib-body">
+  <div class="csl-entry">FIVER – Robust Verification of Countermeasures against Fault Injections. (2021). <i>IACR Transactions on Cryptographic Hardware and Embedded Systems</i>, <i>2021</i>(4), 447-473. <a href="https://doi.org/10.46586/tches.v2021.i4.447-473">https://doi.org/10.46586/tches.v2021.i4.447-473</a></div>
+</div>
+				</div>
+				<div class="citation_formats">
+					<button class="citation_formats_button label" aria-controls="cslCitationFormats" aria-expanded="false" data-csl-dropdown="true">
+						More Citation Formats
+					</button>
+					<div id="cslCitationFormats" class="citation_formats_list" aria-hidden="true">
+						<ul class="citation_formats_styles">
+															<li>
+									<a
+											aria-controls="citationOutput"
+											href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/acm-sig-proceedings?submissionId=9072&amp;publicationId=2433&amp;issueId=223"
+											data-load-citation
+											data-json-href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/acm-sig-proceedings?submissionId=9072&amp;publicationId=2433&amp;issueId=223&amp;return=json"
+									>
+										ACM
+									</a>
+								</li>
+															<li>
+									<a
+											aria-controls="citationOutput"
+											href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/acs-nano?submissionId=9072&amp;publicationId=2433&amp;issueId=223"
+											data-load-citation
+											data-json-href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/acs-nano?submissionId=9072&amp;publicationId=2433&amp;issueId=223&amp;return=json"
+									>
+										ACS
+									</a>
+								</li>
+															<li>
+									<a
+											aria-controls="citationOutput"
+											href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/apa?submissionId=9072&amp;publicationId=2433&amp;issueId=223"
+											data-load-citation
+											data-json-href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/apa?submissionId=9072&amp;publicationId=2433&amp;issueId=223&amp;return=json"
+									>
+										APA
+									</a>
+								</li>
+															<li>
+									<a
+											aria-controls="citationOutput"
+											href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/associacao-brasileira-de-normas-tecnicas?submissionId=9072&amp;publicationId=2433&amp;issueId=223"
+											data-load-citation
+											data-json-href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/associacao-brasileira-de-normas-tecnicas?submissionId=9072&amp;publicationId=2433&amp;issueId=223&amp;return=json"
+									>
+										ABNT
+									</a>
+								</li>
+															<li>
+									<a
+											aria-controls="citationOutput"
+											href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/chicago-author-date?submissionId=9072&amp;publicationId=2433&amp;issueId=223"
+											data-load-citation
+											data-json-href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/chicago-author-date?submissionId=9072&amp;publicationId=2433&amp;issueId=223&amp;return=json"
+									>
+										Chicago
+									</a>
+								</li>
+															<li>
+									<a
+											aria-controls="citationOutput"
+											href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/harvard-cite-them-right?submissionId=9072&amp;publicationId=2433&amp;issueId=223"
+											data-load-citation
+											data-json-href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/harvard-cite-them-right?submissionId=9072&amp;publicationId=2433&amp;issueId=223&amp;return=json"
+									>
+										Harvard
+									</a>
+								</li>
+															<li>
+									<a
+											aria-controls="citationOutput"
+											href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/ieee?submissionId=9072&amp;publicationId=2433&amp;issueId=223"
+											data-load-citation
+											data-json-href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/ieee?submissionId=9072&amp;publicationId=2433&amp;issueId=223&amp;return=json"
+									>
+										IEEE
+									</a>
+								</li>
+															<li>
+									<a
+											aria-controls="citationOutput"
+											href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/modern-language-association?submissionId=9072&amp;publicationId=2433&amp;issueId=223"
+											data-load-citation
+											data-json-href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/modern-language-association?submissionId=9072&amp;publicationId=2433&amp;issueId=223&amp;return=json"
+									>
+										MLA
+									</a>
+								</li>
+															<li>
+									<a
+											aria-controls="citationOutput"
+											href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/turabian-fullnote-bibliography?submissionId=9072&amp;publicationId=2433&amp;issueId=223"
+											data-load-citation
+											data-json-href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/turabian-fullnote-bibliography?submissionId=9072&amp;publicationId=2433&amp;issueId=223&amp;return=json"
+									>
+										Turabian
+									</a>
+								</li>
+															<li>
+									<a
+											aria-controls="citationOutput"
+											href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/vancouver?submissionId=9072&amp;publicationId=2433&amp;issueId=223"
+											data-load-citation
+											data-json-href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/vancouver?submissionId=9072&amp;publicationId=2433&amp;issueId=223&amp;return=json"
+									>
+										Vancouver
+									</a>
+								</li>
+															<li>
+									<a
+											aria-controls="citationOutput"
+											href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/ama?submissionId=9072&amp;publicationId=2433&amp;issueId=223"
+											data-load-citation
+											data-json-href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/get/ama?submissionId=9072&amp;publicationId=2433&amp;issueId=223&amp;return=json"
+									>
+										AMA
+									</a>
+								</li>
+													</ul>
+													<div class="label">
+								Download Citation
+							</div>
+							<ul class="citation_formats_styles">
+																	<li>
+										<a href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/download/ris?submissionId=9072&amp;publicationId=2433&amp;issueId=223">
+											<span class="fa fa-download"></span>
+											Endnote/Zotero/Mendeley (RIS)
+										</a>
+									</li>
+																	<li>
+										<a href="https://tches.iacr.org/index.php/TCHES/citationstylelanguage/download/bibtex?submissionId=9072&amp;publicationId=2433&amp;issueId=223">
+											<span class="fa fa-download"></span>
+											BibTeX
+										</a>
+									</li>
+															</ul>
+											</div>
+				</div>
+			</div>
+		</section>
+	</div>
+
+
+		</div><!-- .entry_details -->
+	</div><!-- .row -->
+
+</article>
+
+	
+
+</div><!-- .page -->
+
+	</div><!-- pkp_structure_main -->
+
+									<div class="pkp_structure_sidebar left" role="complementary">
+				<div class="pkp_block block_custom" id="customblock-iacr-logo">
+	<h2 class="title pkp_screen_reader">iacr-logo</h2>
+	<div class="content">
+		<p><a title="IACR logo" href="https://www.iacr.org"><img src="/public/site/images/jwloka/iacrlogo_trans.png" width="100" height="100"></a></p>
+	</div>
+</div>
+
+			</div><!-- pkp_sidebar.left -->
+			</div><!-- pkp_structure_content -->
+
+<div class="pkp_structure_footer_wrapper" role="contentinfo">
+	<a id="pkp_content_footer"></a>
+
+	<div class="pkp_structure_footer">
+
+					<div class="pkp_footer_content">
+				<p><a title="Imprint" href="/index.php/TCHES/impressum">Imprint</a> | <a title="Personal Data Notice" href="https://ojs.ub.rub.de/index.php/index/PDN">Personal Data Notice</a></p>
+			</div>
+		
+		<div class="pkp_brand_footer">
+			<a href="https://tches.iacr.org/index.php/TCHES/about/aboutThisPublishingSystem">
+				<img alt="More information about the publishing system, Platform and Workflow by OJS/PKP." src="https://tches.iacr.org/templates/images/ojs_brand.png">
+			</a>
+		</div>
+	</div>
+</div><!-- pkp_structure_footer_wrapper -->
+
+</div><!-- pkp_structure_page -->
+
+<script src="https://tches.iacr.org/lib/pkp/lib/vendor/components/jquery/jquery.min.js?v=3.4.0.5" type="text/javascript"></script><script src="https://tches.iacr.org/lib/pkp/lib/vendor/components/jqueryui/jquery-ui.min.js?v=3.4.0.5" type="text/javascript"></script><script src="https://tches.iacr.org/plugins/themes/default/js/lib/popper/popper.js?v=3.4.0.5" type="text/javascript"></script><script src="https://tches.iacr.org/plugins/themes/default/js/lib/bootstrap/util.js?v=3.4.0.5" type="text/javascript"></script><script src="https://tches.iacr.org/plugins/themes/default/js/lib/bootstrap/dropdown.js?v=3.4.0.5" type="text/javascript"></script><script src="https://tches.iacr.org/plugins/themes/default/js/main.js?v=3.4.0.5" type="text/javascript"></script><script src="https://tches.iacr.org/plugins/generic/citationStyleLanguage/js/articleCitation.js?v=3.4.0.5" type="text/javascript"></script>
+
+
+</body>
+</html>

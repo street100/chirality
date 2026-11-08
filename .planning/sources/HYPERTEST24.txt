@@ -1,0 +1,2860 @@
+Hypertesting of Programs: Theoretical Foundation and
+Automated Test Generation
+Michele Pasqua
+michele.pasqua@univr.it
+Dept. of Computer Science
+University of Verona
+Verona, Italy
+Mariano Ceccato
+mariano.ceccato@univr.it
+Dept. of Computer Science
+University of Verona
+Verona, Italy
+Paolo Tonella
+paolo.tonella@usi.ch
+Software Institute
+Università della Svizzera italiana
+Lugano, Switzerland
+ABSTRACT
+Hyperproperties are used to define correctness requirements that
+involve relations between multiple program executions. This allows,
+for instance, to model security and concurrency requirements, which
+cannot be expressed by means of trace properties.
+In this paper, we propose a novel systematic approach for auto-
+mated testing of hyperproperties. Our contribution is both founda-
+tional and practical. On the foundational side, we define a hyper-
+testing framework, which includes a novel hypercoverage adequacy
+criterion designed to guide the synthesis of test cases for hyper-
+properties. On the practical side, we instantiate such framework by
+implementing HyperFuzz and HyperEvo, two test generators target-
+ing the Non-Interference security requirement, that rely respectively
+on fuzzing and search algorithms.
+Experimental results show that the proposed hypercoverage ad-
+equacy criterion correlates with the capability of a hypertest to
+expose hyperproperty violations and that both HyperFuzz and Hy-
+perEvo achieve high hypercoverage and high vulnerability exposure
+with no false alarms (by construction). While they both outperform
+the state-of-the-art dynamic taint analysis tool Phosphor, HyperEvo
+is more effective than HyperFuzz on some benchmark programs.
+CCS CONCEPTS
+• Software and its engineering → Software testing and de-
+bugging; • Security and privacy → Information flow control .
+KEYWORDS
+Search-based testing, Hyperproperties, Information flows, Security
+testing, Code coverage criteria
+ACM Reference Format:
+Michele Pasqua, Mariano Ceccato, and Paolo Tonella. 2024. Hypertesting
+of Programs: Theoretical Foundation and Automated Test Generation. In
+2024 IEEE/ACM 46th International Conference on Software Engineering (ICSE
+’24), April 14–20, 2024, Lisbon, Portugal. ACM, New York, NY, USA, 12 pages.
+https://doi.org/10.1145/3597503.3640323
+1 INTRODUCTION
+In addition to functional correctness, software systems are required
+to respect critical non-functional properties, such as safety (e.g., a
+Permission to make digital or hard copies of part or all of this work for personal or
+classroom use is granted without fee provided that copies are not made or distributed
+for profit or commercial advantage and that copies bear this notice and the full citation
+on the first page. Copyrights for third-party components of this work must be honored.
+For all other uses, contact the owner/author(s).
+ICSE ’24, April 14–20, 2024, Lisbon, Portugal
+© 2024 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-0217-4/24/04.
+https://doi.org/10.1145/3597503.3640323
+program should not threaten human life) and security (e.g., confi-
+dential information should not be leaked publicly). Most existing
+software Verification & Validation (V&V) approaches focus on func-
+tional correctness properties that belong to the family of so called
+trace properties . These correspond to program requirements that
+can be checked by observing single program executions.
+Consider, as an example, a smartphone app and suppose to check
+whether the app crashes or not. If the app can indeed crash, then
+by observing its execution when inputs are smartly selected or
+generated, we can eventually notice the crash. There are, however,
+important program requirements that go beyond the family of trace
+properties. For instance, security requirements may need to com-
+pare more than one execution at a time, in order to spot a defect.
+Consider a smartphone app dealing with users’ confidential infor-
+mation that must not be leaked to public channels (e.g., unsecured
+connections). In order to precisely spot an information leakage, ob-
+serving individual executions in isolation is not sufficient: we need
+to compare pairs of executions. Indeed, checking single executions
+may lead to false alarms , even in the case of dynamic techniques
+that are usually supposed to be precise. For instance, dynamic taint
+analysis may yield false alarms when running a single execution
+and propagating taint tags that reach, but do not have any effect
+on, public outputs. To precisely check information leaks, we have
+to execute the app at least twice, with different confidential infor-
+mation values, to assess whether these executions may generate
+public outputs that also differ, hence leaking information (i.e., in
+a secure program, when only confidential information changes,
+public information must remain the same).
+Other requirements that cannot be expressed as trace proper-
+ties include functional and safety properties of concurrent systems,
+where multiple parallel executions must satisfy atomicity of some
+operations or freedom from deadlock. Other examples comprise:
+security of cryptographic protocols [35]; planning in multi-agents
+systems [5]; robustness of robotic control mechanisms [37]; code
+obfuscation [25] and certified compilation techniques [34].
+Collectively, those complex requirements that involve more than
+one execution trace have been named hyperproperties [11]. Formally,
+while trace properties are defined in terms of sets of executions
+that satisfy a given correctness requirement, hyperproperties are
+defined in terms of sets of sets of program executions, with a specific
+hyperproperty being the set of all sets of executions (i.e., program
+semantics) that satisfy the associated requirement. In other words,
+a hyperproperty stipulates a property over the program semantics
+and not a property over individual program executions (as trace
+properties). This added level of complexity allows to specify rela-
+tions between multiple, different executions of a program, that are
+1405
+2024 IEEE/ACM 46th International Conference on Software Engineering (ICSE)
+
+
+ICSE ’24, April 14–20, 2024, Lisbon, Portugal Pasqua et al.
+not expressible with simple trace properties. Not surprisingly, the
+gained expressiveness requires more complex V&V techniques.
+Current state-of-the-art V&V approaches mainly deal with trace
+properties, thus a lot of crucial program correctness requirements
+are not properly considered. Some progress in such direction has
+been achieved by using static analysis techniques (e.g., based on
+abstract interpretation [2,23]), but these solutions do not scale
+to large and complex software systems. Moreover, such analyses
+return a sound, conservative superset of the possible violations,
+which often includes a large proportion of false positives. Hence,
+the alternative of exposing hyperproperty violations by means of
+dynamic analysis techniques (e.g., automated test case generation)
+is extremely appealing [21].
+In this paper, we aim at answering the following question:
+“ How can we define a systematic framework for the dynamic
+verification of hyperproperties and for the automated generation of
+execution traces that violate them? ”
+We first tackle the problem from a theoretical point of view,
+by developing a foundational theory for the systematic definition
+of testing strategies suitable for hyperproperties verification: the
+hypertesting framework, which includes a novelhypercoveragead-
+equacy criterion as cornerstone. Second, we propose two input
+generation approaches specifically targeting hyperproperties: one
+based on fuzzing, dubbedHyper-Fuzzing, and another based on
+evolutionary search algorithms, dubbedEvolutionary Hypertesting.
+These two approaches are respectively implemented in two tools,
+HyperFuzzandHyperEvo, which instantiate the proposed hyper-
+testing framework to test a specific security hyperproperty,Non-
+Interference(i.e., absence of leakage of confidential information). We
+validated the two tools on a state-of-the-art benchmark for security
+containing vulnerable and non-vulnerable Java programs. Results
+show that our approach is very accurate in detecting hyperproperty
+violations, outperforming the state-of-the-art taint analysis tool
+Phosphor [4] (that can be used to approximate Non-Interference).
+Summary of Contributions.The paper contributes with the fol-
+lowing theoretical and practical results:
+•atheoretical frameworkfor the systematic testing of hyper-
+properties, comprising novelcoverage criterionand struc-
+tural search metaheuristics specific for hyperproperties;
+•twotest input generationapproaches for hyperproperties,
+onebasedonfuzzingandanotherbasedonsearchalgorithms,
+together with novelcrossoverandmutationoperators spe-
+cific for hyperproprties; and
+•twoautomated tools,HyperFuzzandHyperEvo, customized to
+test a given security hyperproperty (Non-Interference).
+Synopsis.In Section 2 we present the proposed hypertesting
+framework. Then, in Section 3, we describe the hypertesting pro-
+cedure, declined in two variants: fuzzing-based and search-based.
+The empirical evaluation of the approach is reported in Section 4,
+together with the collected results. In Section 5 we compare our
+approach with the related work. Finally, in Section 6 we draw con-
+clusions and discuss future research directions.
+2 HYPERTESTING FRAMEWORK
+Given a set of valuesVand a set of variablesX, avariables as-
+signment(often called memory, store or state) is a functionm ∈
+M ≜ X −→ V ∪ {⊥}mapping variables to values (here⊥de-
+notes an undefined value). In the following, we model program
+executionse ∈ Eas finite sequences of memories, namelyE ≜
+Ð
+n ∈ N
+M
+n
+. Given a programP, we denote withinputVars ( P ) ⊆ X
+(resp.outputVars ( P ) ⊆ X)thesetofitsinput(resp.output)variables.
+In this setting, an input (resp. output) forPis a variables assignment
+mthat is defined for all input (resp. output) variables ofP, namely
+such thatdom ( m ) = inputVars ( P )(resp.dom ( m ) = outputVars ( P )),
+wheredom ( m )is the set of all variablesxfor whichm ( x ) , ⊥(the
+domain ofm). Given an executione ∈ EofP, we denote withe
+i
+∈ M
+(resp.e
+o
+∈ M) the input (resp. output) ofe. This means that program
+Pproduces the program executionewhen running starting from
+the (input) memory e
+i
+, yielding the (output) memory e
+o
+.
+TheControl Flow Graph (CFG)of a program is an abstract repre-
+sentation of the program semantics (i.e., of all program executions),
+embedding control and data flow information of program variables.
+The nodes of such graph (usually calledbasic blocks) represent the
+statements of the program, while arcs represent an execution flow
+between statements. For instance, in Figure 1 (on the right) we have
+the CFG of a simple program code snippet (on the left). As we can
+see from the figure, each statement of the program is labeled with
+a uniqueprogram point(the underlined reddish number on the left
+of the statement) and sequential statements (i.e., sequences of as-
+signments that are not interleaved by conditionals) are grouped in
+multi-statement blocks. The program state at each program point
+is the one computedafterthe execution of the command pointed
+by such program point. In a CFG special blocks are added: anentry
+point(entry), indicating the beginning of the program (with typical
+label
+0
+); and anexit point(exit), indicating the end of the program
+(with typical label
+e
+). We assume, w.l.o.g., that each program has
+unique entry and exit points.
+Hyperproperties are in general complex, usually modeled by us-
+ing very expressive logical systems [10]. In this paper we focus on a
+particular subset of hyperproperties, therelational k -bounded[23],
+that are sufficient to express lots of security and concurrency re-
+quirements.Relationalheremeansthatthehyperpropertystipulates
+a relation between the input and the output of a program, while
+k-bounded means that the executions needed to refute the hyper-
+property can be limited to a fixed finite numberk. Ak-bounded
+hyperproperty, k -hyperproperty for short, is hence of the form:
+∀ e
+1
+∈ E . . . ∀ e
+k
+∈ E . P
+i
+( e
+i
+1
+, . . ., e
+i
+k
+) ⇒ P
+o
+( e
+o
+1
+, . . ., e
+o
+k
+) (1)
+such thatP
+i
+⊆ M
+k
+is ak-ary predicate on inputs andP
+o
+⊆ M
+k
+is
+ak-ary predicate on outputs
+1
+. Note that, beinge
+1
+, . . ., e
+k
+∈ E, we
+have that, for instance,e
+1
+is a program execution, modeled as a
+sequence of program memories, wheree
+i
+1
+is the input (memory)
+whilee
+o
+1
+is the output (memory). Given a programP, the input
+predicateP
+i
+and the output predicateP
+o
+of Equation (1) are defined
+forPas predicates onP’s variables at the entry and the exit point
+of P , respectively.
+1
+The notationP ( m
+1
+, . . . , m
+k
+), withP ⊆ M
+k
+, is a shorthand for( m
+1
+, . . . , m
+k
+) ∈ P.
+1406
+
+Hypertesting of Programs: Theoretical Foundation and Automated Test Generation ICSE ’24, April 14–20, 2024, Lisbon, Portugal
+Snippet of code:
+if (key == 0) {
+log = key + 5;
+} else {
+if (log == 0) {
+log = 5;
+} else {
+if (key > 6) {
+log = key;
+} else {
+log = 0;
+key = 1;
+}
+}
+}
+0
+entry
+1
+key == 0
+2
+log = key + 5;
+3
+log == 0
+4
+log = 5;
+5
+key > 6
+6
+log = key;
+7
+log = 0;
+8
+key = 1;
+e
+exit
+T
+F
+T
+F
+T
+F
+2
+log = key + 5;
+4
+log = 5;
+7
+log = 0;
+8
+key = 1;
+Irrelevant goal
+Infeasible goal
+Figure 1: A snippet of code and the corresponding CFG.
+For instance, the classic notion ofNon-Interference[12], that
+requires the lack of (semantic) dependency on confidential infor-
+mation by public/non-confidential resources, is defined as:
+∀ e
+1
+∈ E ∀ e
+2
+∈ E . =
+L
+( e
+i
+1
+, e
+i
+2
+) ⇒ =
+L
+( e
+o
+1
+, e
+o
+2
+) (2)
+where=
+L
+says that two memories agree on the values ofL(i.e.,
+public) variables
+2
+. The idea is that there exists a (possibly harmful)
+information flowfrom a (possibly confidential) variablexto a (pos-
+sibly public) variableyin a programPwhenever a change inxis
+conveyed toyby the execution ofP. Equation (2) models the ab-
+sence of (potentially harmful) information flows from confidential
+to public variables.
+In Figure 1 (on the left) we have a simple snippet of Java-like
+code that does not satisfy Equation (2), whenkeyis considered
+confidential andlogis considered public. Indeed, the predicate=
+L
+checks the value of public, i.e.,L, variables (login this case) at the
+beginning ot the program (before the first line) and at the end of
+the program (after last line). It is easy to find two executions that
+violate the hyperproperty. For instance, take two executions that
+have the following inputs: one havingkeyequal to0and another
+havingkeyequal to1, with both executions havinglogequal to6.
+If we execute the program on those inputs, we obtain the value5for
+login one case and the value1in the other. Thus, Non-Interference
+is violated, sinceL-equivalent input variables are mapped to non
+L -equivalent output variables.
+Syntactic dependencies, exploited by state-of-the-art approaches
+to track information flows (e.g., taint analysis), provide anapprox-
+imationof Non-Interference, that models semantic dependencies.
+This is very often (implicitly) done by existing V&V approaches:
+the verification of a hyperproperty is approximated by consider-
+ing a (simpler) trace properties [23]. Being an approximation, it
+may of course lead to false positives (even in the case of dynamic
+approaches, that are usually supposed to be precise). Imagine to
+remove the program points
+4
+,
+5
+,
+6
+,
+7
+and
+8
+from the CFG of Figure 1,
+and to replace the conditional at
+3
+with the assignmentlog == 5;.
+The resulting program is secure since, independently from the ini-
+tial value ofkey, the final value oflogis always5. Nevertheless,
+we have a syntactic dependency betweenkeyandlog, potentially
+inducing a taint analysis to fire a (false) alarm.
+2
+A mapping between variables and security levels (L, meaning public, andH, meaning
+confidential) is given for a program. Flows from H to L variables are not allowed.
+To be refuted, ak-hyperproperty requireskproperly chosen
+program executions, meaning that atestcasefor ak-hyperproperty
+has necessarily to modelkprogram executions. Hence, we model a
+test input for a k -hyperproperty as a tuple of (input) memories.
+Definition 2.1 (Hypertest Input).Given ak-hyperpropertyhp,
+with input predicateP
+i
+, and a programP, ahypertest inputfor
+hp and P is a tuple ( m
+1
+, . . ., m
+k
+) such that:
+• dom ( m
+i
+) = inputVars ( P ) , for all i ∈ [ 1 .. k ] ; and
+• P
+i
+( m
+1
+, . . ., m
+k
+) .
+To assess whether a testcase is successful or not, we need a
+notion oforacle. In the case ofk-hyperproperties, the oracle has to
+check the satisfaction of the output predicate.
+Definition 2.2 (Hyperoracle).Given ak-hyperpropertyhp, with
+output predicateP
+o
+, ahyperoracleforhpis a functionO
+hp
+∈ E
+k
+−→
+{ 0 , 1 } defined as:
+O
+hp
+( e
+1
+, . . ., e
+k
+) = 1 iff P
+o
+( e
+o
+1
+, . . ., e
+o
+k
+)
+We assumeO
+hp
+computable (and, hence,P
+o
+decidable), meaning
+that we can always define a terminating program able to assess
+whether a testcase is successful or not.
+Definition 2.3 (Hypertest Suite).Given ak-hyperpropertyhpand
+a programP, ahypertest suiteforhpandPis a pair(O
+hp
+, I ), with
+I ⊆ M
+k
+, such that:
+• O
+hp
+is a computable hyperoracle for hp (Definition 2.2);
+• I is a finite non-empty set; and
+•for all( m
+1
+, . . ., m
+k
+) ∈ I,( m
+1
+, . . ., m
+k
+)is a hypertest input
+for hp and P (Definition 2.1).
+2.1 Adequacy Criteria for Hyperproperties
+Although ak-hyperproperty involves universal quantification over
+program executions (conceptually infinite in number), to refute a
+k-hyperproperty it is enough to find afinitesubset of executions
+that can potentially violate it. For instance, if we consider Non-
+Interference (ak-hyperproperty havingk =2), pairs of executions
+suffice.Nevertheless,noteverypairofexecutionishelpfulinfinding
+Non-Interferenceviolations.ConsideragaintheprogramofFigure1.
+The pairs of program points with assignment to theLvariablelog
+which may potentially produce differentLoutput values whenH
+variables change, are a subset of the cartesian product of all program
+pointswherelogisassigned,namely{
+2
+,
+4
+,
+6
+,
+7
+}×{
+2
+,
+4
+,
+6
+,
+7
+}
+(16pairs
+in total). The cartesian product is justified by the fact that for Non-
+Interference pairs of executions suffice to refute it. Among them,
+only four pairs of program points are actually worth checking:(
+2
+,
+6
+)
+,
+(
+2
+,
+7
+)
+,(
+6
+,
+6
+)
+and(
+6
+,
+7
+)
+. In fact, the pair(
+2
+,
+4
+)
+is useless, becauselogis
+assigned the constant value 5 in all possible executions reaching the
+program points
+2
+and
+4
+. For the same reason, the auto-pairs(
+2
+,
+2
+)
+,
+(
+4
+,
+4
+)
+and(
+7
+,
+7
+)
+are useless, because again the same constant value is
+always assigned tologin all paired executions. As the same value
+5 is assigned at
+2
+and
+4
+, we can deem these two program points as
+equivalent for the purpose of Non-Interference confutation. Finally,
+as Non-Interference has a symmetric input predicateP
+i
+, given
+a pair(
+ℓ
+,
+ℓ
+′
+)
+, we do not need to consider its inverse(
+ℓ
+′
+,
+ℓ
+)
+. This
+leaves us with fourinterestingpairs of program points that assign
+1407
+
+ICSE ’24, April 14–20, 2024, Lisbon, Portugal Pasqua et al.
+logto be covered by (paired) executions in order to refute Non-
+Interference for the program in Figure 1. While covering even such
+smaller subset of the pairs of program points that assignlogfor
+all possible input values remains conceptually infeasible, we can
+usecoverageof these interesting assignment pairs as an adequacy
+criterion for the generation of hypertest inputs.
+For a givenk-bounded hyperpropertyhp, we define theinter-
+esting tuples of executions as those in the set
+Core
+hp
+≜
+n
+( e
+1
+, . . ., e
+k
+) ∈ E
+k
+
+
+P
+i
+( e
+i
+1
+, . . ., e
+i
+k
+) ∧ ¬ P
+o
+( e
+o
+1
+, . . ., e
+o
+k
+)
+o
+that is, the set of all counterexample executions (i.e., hyperproperty
+violations) for hp .
+We can define a coverage criterion for a givenk-hyperproperty
+as follows. A variable definition is the program point of an assign-
+ment where the variable is on the left-hand side. We denote with
+defs (G , x )the set of all definitions of the variablexin the CFGG.
+For instance, letG
+ni
+be the CFG of the program in Figure 1, we
+have defs (G
+ni
+, key ) = {
+8
+} and defs (G
+ni
+, log ) = {
+2
+,
+4
+,
+6
+,
+7
+} .
+Given a predicateP, we denote withvars ( P )thescopeofP, that
+is, the set of variables on whichPacts on. Given a variablexand
+a program point
+ℓ
+in the CFGG, we denote withvals ( x ,
+ℓ
+, G)
+the
+set of all possible valuesxmay take at
+ℓ
+inG. Again referring to
+the program in Figure 1, we have thatvals ( log ,
+4
+, G
+ni
+) = {
+5}and
+vals ( log ,
+6
+, G
+ni
+) = { n ∈ Z \ { 0 } | n > 6 } .
+Given a set of program points{
+ℓ
+1
+, . . .,
+ℓn
+}
+of a CFGG, we denote
+withdataSlice (G , {
+ℓ
+1
+, . . .,
+ℓn
+} , d )
+itsd-boundeddata-slice[15] inG,
+that is the set of all program points inGhaving a (transitive) data
+dependency of depth at mostdon statements at program points
+ℓ
+1
+, . . .,
+ℓn
+. A program point
+ℓ
+′
+is data dependent on program point
+ℓ
+when the instruction at
+ℓ
+′
+uses a variablexdefined at
+ℓ
+and a
+path exists in the CFG between
+ℓ
+and
+ℓ
+′
+containing no definition of
+x. A bounded data-slice transitively computes data dependencies
+in the backward direction, starting from the target program points,
+up-to a given threshold d .
+Definition 2.4 (Value-Insensitive Hypercoverage Goal).Given a
+k-hyperpropertyhp, with output predicateP
+o
+, and a program
+P, avalue-insensitive hypercoverage goalforhpandPis a tuple
+( x ,
+ℓ
+1
+, . . .,
+ℓ
+k
+)
+, where
+ℓ
+1
+, . . .,
+ℓ
+k
+are not necessarily different, such
+that:
+•
+ℓ
+1
+, . . .,
+ℓ
+k
+are program points in the CFG G
+P
+of P ; and
+•
+ℓ
+1
+, . . .,
+ℓ
+k
+∈ defs (G
+P
+, x ) ∪ dataSlice (G
+P
+, defs (G
+P
+, x ) , d ) ∪
+{
+e
+} , such that x ∈ vars ( P
+o
+) and d ≥ 1 .
+Consider again the program in Figure 1. Variablelogis in the
+scope of the Non-Interference output predicate=
+L
+, and the program
+points
+6
+and
+7
+are definitions ofloginG
+ni
+. Hence,( log ,
+6
+,
+7
+)
+is a
+value-insensitive hypercoverage goal.
+Given ak-hyperpropertyhp, with output predicateP
+o
+, and a pro-
+gramP, we define thevalue-insensitive hypercoverage criterionfor
+hpandP, writtenVIHCC ( hp , P ), as the set of all value-insensitive
+hypercoverage goals forhpandP. The idea behindhypercoverageis
+that coverage of allk-tuples of output variable definitions observed
+inkdifferent executions ensures that no definition potentially lead-
+ingtoaviolationoftheoutputpredicateisleftuntried.Nevertheless,
+covering allk-tuples of output variable definitions with all possible
+values is unaffordable from a computational point of view, as it rep-
+resents a form of exhaustive testing (hence theoretically intractable
+as computing all possible variable values at a program point is un-
+decidable). For these reason, we rely on avalue-insensitivehyper-
+coverage criterion, providing an over-approximation of all possible
+violations(buteffectivelycomputable).Indeed,thevalue-insensitive
+hypercoverage criterion provides a necessary, but not sufficient,
+condition to expose a k -hyperproperty violation
+3
+.
+Proposition 2.5.If P violates the k -hyperproperty hp , the k ex-
+ecutions ( e
+1
+, . . ., e
+k
+) ∈ Core
+hp
+that witness the violation cover one
+hypercoverage goal in VIHCC ( hp , P ) .
+Among the value-insensitive hypercoverage goals, there arere-
+dundantelements, namely goals that may be ignored without affect-
+ing the possibility of counterexample generation. Dropping such
+elements will produce a narrower search space, hence improving
+the testing performance. In other words, redundant goals represent
+execution tuples that do not belong toCore
+hp
+, hence they do not
+concur to the falsification of the hyperproperty. We can identify
+two sources of redundancy: infeasible goals and irrelevant goals.
+Infeasiblegoals.Theyrepresentprogrampointtuplesthatcannot
+be simultaneously covered by execution tuples inCore
+hp
+. Starting
+from executionse
+1
+, . . ., e
+k
+such thatP
+i
+( e
+i
+1
+, . . ., e
+i
+k
+), the program
+points in infeasible goals are not exercised in any of the possiblek
+executions satisfyingP
+i
+. In Figure 1, infeasible program point pairs
+are linked by red dotted lines (e.g., the goal( log ,
+4
+,
+7
+)
+is infeasible).
+Definition2.6(InfeasibleGoal).Givenak-hyperpropertyhp,with
+input predicateP
+i
+, and a programP, the goal( x ,
+ℓ
+1
+, . . .,
+ℓ
+k
+) ∈
+VIHCC ( hp , P )
+is saidinfeasiblewhen for all executionse
+1
+, . . ., e
+k
+ofPsuch thatP
+i
+( e
+i
+1
+, . . ., e
+i
+k
+)holds, we have that
+ℓ
+1
+, . . .,
+ℓ
+k
+are not
+all reachable in e
+1
+, . . ., e
+k
+.
+Irrelevant goals.They represent program point tuples having
+definitions that do not refute the hyperproperty. This can be seen as
+an output selection: executionse
+1
+, . . ., e
+k
+such thatP
+o
+( e
+o
+1
+, . . ., e
+o
+k
+)
+can be ignored, since they do not provide a counterexample for
+the hyperproperty. In Figure 1, irrelevant program point pairs are
+linked by green dashed lines (e.g., the goal( log ,
+2
+,
+4
+)
+is irrelevant).
+Definition2.7(IrrelevantGoal).Givenak-hyperpropertyhp,with
+output predicateP
+o
+, and a programPwith CFGG
+P
+, the goal
+( x ,
+ℓ
+1
+, . . .,
+ℓ
+k
+) ∈ VIHCC ( hp , P )
+is saidirrelevantwhen for allv
+1
+∈
+vals ( x ,
+ℓ
+1
+, G
+P
+) , . . ., v
+k
+∈ vals ( x ,
+ℓ
+k
+, G
+P
+) we have P
+o
+( v
+1
+, . . ., v
+k
+) .
+Efficient Hypercoverage Goals Computation.Infeasible and irrele-
+vant goals still involve semantic aspects of a program, hence, we
+cannot precisely compute such elements. However, we can settle
+for approximations of such sets that are efficiently computable.
+In particular, we can approximate infeasible goals by computing
+aforward slice[6] of the program, using⟨
+0
+, vars ( P
+i
+)⟩
+, where
+0
+is
+the entry point of the program, as slicing criterion. This means that
+we cover only definitions affected by input variables or by decisions
+that depend on input variables.
+Similarly, we can approximate irrelevant goals by performing a
+constant propagation[38] analysis of the program and excluding all
+program points where output variables are constant. This means
+that we cover only definitions that can potentially lead to different
+3
+Proof omitted due to lack of space.
+1408
+
+Hypertesting of Programs: Theoretical Foundation and Automated Test Generation ICSE ’24, April 14–20, 2024, Lisbon, Portugal
+procedure ValueInsensitiveCriterion( cfg , P
+i
+, P
+o
+, k , d )
+1 inVars ← VarsOf( P
+i
+)
+2 outVars ← VarsOf( P
+o
+)
+3 goals ← 
+4 for x in outVars do
+5 defs ← DefinitionsOf( cfg , x )
+6 deps ← BoundedDataSlice( cfg , defs , d )
+7 locs ← defs ∪ deps ∪ {
+e
+}
+8 for (
+ℓ
+1
+, . . . ,
+ℓ
+k
+) in Combinations( locs , k ) do
+9 goals ← goals ∪ {( x ,
+ℓ
+1
+, . . . ,
+ℓ
+k
+)}
+end
+end
+10 fwSlice ← ForwardSlicing( cfg , ⟨
+0
+, inVars ⟩ )
+11 constVars ← ConstantPropagation( cfg )
+12 redundantGoals ← 
+13 for ( x ,
+ℓ
+1
+, . . . ,
+ℓ
+k
+) in goals do
+14 if {
+ℓ
+1
+, . . . ,
+ℓ
+k
+} ⊈ DefinitionsOf( fwSlice , x ) or x ∈ constVars
+then
+15 redundantGoals ← redundantGoals ∪ {( x ,
+ℓ
+1
+, . . . ,
+ℓ
+k
+)}
+end
+end
+16 return goals \ redundantGoals
+Algorithm 1: Computing hypercoverage goals.
+values for the output variables. This is indeed a very coarse approx-
+imation, since we need such variables to be constant only whenk
+paths satisfying the considered hypercoverage goal are traversed,
+not in the execution ofkarbitrary paths. We plan to find a more
+clever strategy to prune irrelevant goals as a future work.
+Algorithm 1 computes the value-insensitive hypercoverage cri-
+terion (lines3–9). Then, irrelevant and infeasible goals, if any, are
+removed. For the latter purpose, we compute a forward slice (line
+10) and a constant propagation (line11) of the program, in order to
+detect redundant goals (lines12–15). This is done by either check-
+ing that the program points of a goal are not in the slice, or the
+variable of a goal is constant (line14). Redundant goals are removed
+from the value-insensitive hypercoverage criterion (line 16 ).
+Distance Metrics for Hyperproperties.To cover as much as possible
+value-insensitive hypercoverage goals, we define a distance metric
+fork-hyperproperties. The latter measures the distance between the
+execution traces of a candidatek-tuple of hypertests and a target,
+yet uncovered, hypercoverage goal. This distance is used to guide
+test generation, as explained in the next section.
+To define such distance metric fork-hyperproperties, we use
+standard structural search metaheuristics, such asapproach level
+andbranch distance[26], adapted to our setting. In particular, given
+a memorymand a program point
+ℓ
+, belonging to an implicitly
+referenced programP, we denote with:AL (
+ℓ
+, m )
+, the minimum
+number of control nodes between a statement executed byPonm
+and the statement at
+ℓ
+(i.e., approach level); andBD (
+ℓ
+, m )
+, the dis-
+tance, computed according to any branch computation scheme [26],
+between the variable values involved in aconditionwhose truth
+value makes
+ℓ
+unreachable in the given execution and those achiev-
+ing the opposite truth value, which would make
+ℓ
+reachable after
+execution of the givencondition. Such branch distance is 0 if the
+statement at
+ℓ
+has been reached by executingPonm. Here, the
+consideredconditionis the boolean expression corresponding to the
+closest (w.r.t. the statement at
+ℓ
+) control node in a path not leading
+to the statement at
+ℓ
+. Thesingle-run distanceof the statement at
+SRD (
+ℓ
+1
+, m
+1
+)
+SRD (
+ℓ
+2
+, m
+1
+)
+SRD (
+ℓ
+1
+, m
+2
+)
+SRD (
+ℓ
+2
+, m
+2
+)
+ℓ
+1
+ℓ
+2
+m
+1
+m
+2
+Figure 2: Graphical explanation of the Multi-Run Distance.
+ℓ
+w.r.t. the input (memory)m, denoted bySRD (
+ℓ
+, m )
+, is defined as
+AL (
+ℓ
+, m ) + BD (
+ℓ
+, m ) .
+Approach level and branch distance are the basic components
+of the multi-run distance needed fork-hyperproperties. Indeed, to
+satisfy a hypercoverage goal we have to coverkprogram points in
+thekexecutions associated with a hypertest, which consists ofk
+inputs. Hence, we need a distance metric consideringkexecution
+paths, not just one. In Figure 2, we consider the case ofk =2.
+In the picture, we aim at covering two program points,
+ℓ
+1
+and
+ℓ
+2
+, by performing two program executions, one yielding fromm
+1
+and another yielding fromm
+2
+. As we can see, the goal(
+ℓ
+1
+,
+ℓ
+2
+)
+is
+not covered, since we do not encounter
+ℓ
+1
+and
+ℓ
+2
+along the paths
+yielding fromm
+1
+andm
+2
+. To measure how much we are far from
+the goal, we compute the single-run distances of each execution
+from each program point and we take the minimum of the their
+sum. Of course, one execution can cover only one program point,
+hence the only interesting combinations are those with different
+control points and different input memories, namelySRD (
+ℓ
+1
+, m
+1
+)
+paired withSRD (
+ℓ
+2
+, m
+2
+)
+andSRD (
+ℓ
+1
+, m
+2
+)
+paired withSRD (
+ℓ
+2
+, m
+1
+)
+.
+In the example, we considered the case ofk =2for the sake of
+simplicity, but the definition can be given for an arbitrary k > 1 .
+Definition 2.8 (Multi-Run Distance).Given a hypercoverage goal
+д = ( x ,
+ℓ
+1
+, . . .,
+ℓ
+k
+)
+and a hypertest inputt = ( m
+1
+, . . ., m
+k
+), we
+define the multi-run distance of д w.r.t. t , written MRD ( д , t ) , as
+MRD ( д , t ) ≜ min
+(
+Í
+k
+i = 1
+SRD (
+ℓ
+i
+, m
+j
+i
+) +
+P
+x
+(
+ℓ
+1
+⟦ x ⟧ m
+j
+1
+, . . .,
+ℓ
+k
+⟦ x ⟧ m
+j
+k
+)
+
+
+
+
+
+j
+1
+, . . . , j
+k
+)
+where
+ℓ
+⟦ x ⟧ m
+is the value ofxat program point
+ℓ
+obtained by
+executing the program on m .
+For instance, whenk =2, hence whenд = ( x ,
+ℓ
+1
+,
+ℓ
+2
+)
+andt =
+( m
+1
+, m
+2
+) , such definition becomes MRD ( д , t ) ≜
+min
+(
+SRD (
+ℓ
+1
+, m
+1
+) + SRD (
+ℓ
+2
+, m
+2
+) + P
+x
+(
+ℓ
+1
+⟦ x ⟧ m
+1
+,
+ℓ
+2
+⟦ x ⟧ m
+2
+) ,
+SRD (
+ℓ
+1
+, m
+2
+) + SRD (
+ℓ
+2
+, m
+1
+) + P
+x
+(
+ℓ
+1
+⟦ x ⟧ m
+2
+,
+ℓ
+2
+⟦ x ⟧ m
+1
+)
+)
+In Definition 2.8 we insert apenaltycomponentP
+x
+( v
+1
+, . . ., v
+k
+)
+to give more importance to execution pairs that yield values for
+xfalsifying the output predicateP
+o
+. The penalty is defined as
+P
+x
+( v
+1
+, . . ., v
+k
+) ≜ ϵ δ
+x
+( v
+1
+, . . ., v
+k
+), whereϵis an arbitrary small
+constant, while δ
+x
+∈ V
+k
+−→ { 0 , 1 } is a function defined as:
+δ
+x
+( v
+1
+, . . ., v
+k
+) = 1 iff P
+o
+( m
+1
+[
+v
+1
+/
+x
+] , . . ., m
+1
+[
+v
+k
+/
+x
+])
+for some m
+1
+, . . ., m
+k
+such that P
+o
+( m
+1
+, . . ., m
+k
+) .
+For instance, whenk =2andP
+o
+is the equality relation for the
+variablex, the penalty becomesP
+x
+( v
+1
+, v
+2
+) = ϵ δ
+x
+( v
+1
+, v
+2
+), where:
+δ
+x
+( v
+1
+, v
+2
+) = 1 , if v
+1
+= v
+2
+; and δ
+x
+( v
+1
+, v
+2
+) = 0 , otherwise.
+1409
+
+ICSE ’24, April 14–20, 2024, Lisbon, Portugal Pasqua et al.
+procedure HyperTesting( P , P
+i
+, P
+o
+, k , )
+1 cfg ← ComputeCFG( P )
+2 goals ← ValueInsensitiveCriterion( cfg , P
+i
+, P
+o
+, k , DEPTH )
+3 ( covered , hypertest ) ← HyperTester( P , P
+i
+, k , goals )
+4 hypercoverage ←
+| covered |
+/ | goals |
+5 violations ← OracleCheck( P
+o
+, k , hypertest )
+6 if violations ,  then
+7 return ( UNSAFE , violations )
+else
+if hypercoverage ≥ THRESHOLD then
+8 return ( LIKELY _ SAFE , hypercoverage )
+else
+9 return GIVE _ UP
+end
+end
+Algorithm 2: Hypertesting procedure.
+3 HYPERTEST INPUT GENERATION
+To effectively test ak-hyperproperty, by instantiating the frame-
+work proposed in the previous section, we have to:(i)generate
+hypertest inputs that satisfy the hyperproperty input predicate;(ii)
+run thekexecutions for each hypertest input; and(iii)check the
+satisfaction of the hyperproperty output predicate. If check(iii)
+fails, we have a hyperproperty violation, and the corresponding
+hypertest input provides the counterexample.
+To assess how much we have tested a program, we can exploit
+the value-insensitive hypercoverage criterion. Indeed, if we cover a
+large portion of hypercoverage goals but no violation is found, we
+may say with confidence that the program is likely to satisfy the
+hyperproperty. Suchhypertesting procedureis summarized in Algo-
+rithm 2, whereHyperTesteris a suitable strategy to craft hypertest
+inputs. We provide two of such strategies in the following.
+3.1 Fuzzing-based Hypertesting
+A simple way to generate hypertest inputs is based on fuzzing,
+where values for the inputk-tuples of memories are randomly
+generated. We expect this strategy to be sufficient to test simple
+programs, but it may exhibit low detection performance when pro-
+gram complexity increases and, hence, hypercoverage goals are
+harder to cover. We call such approachHyper-Fuzzing, described
+in Algorithm 3. The procedureInputsWithConstraintsgenerates a
+random initial set of inputs, consisting ofkmemories that satisfy
+the input predicateP
+i
+. Given one (e.g., randomly generated) input
+memorym
+1
+, the remainingk −1ones needed to create a hyper-
+test input can be obtained by running an SMT solver that solves
+P
+i
+( m
+1
+, . . ., m
+k
+) , with m
+2
+, . . ., m
+k
+free variables.
+The procedureRunInputsexecutes the generated hypertest in-
+puts. It updates the covered hypercoverage goals and it adds the
+corresponding covering hypertest inputs to the current archive of
+successful inputs (that will be part of the final hypertest suite).
+3.2 Hypertesting as an Optimization Problem
+As there is no analytical solution to the problem of finding the hy-
+pertest inputs that satisfy all hypercoverage goals, we may resort to
+meta-heuristic search-based algorithm [26], by restating hypertest
+input generation as an optimization problem. We will first consider
+its single-objective and then its multi-objective formulation.
+procedure HyperFuzz( P , P
+i
+, k , goals )
+1 inputs ← InputsWithConstraints( P
+i
+, k )
+2 ( covered , hypertest ) ← RunInputs( P , k , goals ,  , inputs ,  )
+3 while TestingBudgetNotExpired() do
+4 inputs ← InputsWithConstraints( P
+i
+, k )
+5 ( covered , hypertest ) ←
+RunInputs( P , k , goals , covered , inputs , hypertest )
+end
+6 return ( covered , hypertest )
+Algorithm 3: Fuzzing-based hyperproperty testing.
+Definition 3.1 (Single-Objective Optimization).
+Given a setGof
+hypercoverage goals, find a setTof hypertest inputs that minimizes
+the fitness function f
+G
+:
+min f
+G
+( T ) ≜
+Í
+д ∈ G
+NMRD ( д , T ) where
+NMRD ( д , T ) ≜
+min { MRD ( д , t ) | t ∈ T }
+/ min { MRD ( д , t ) | t ∈ T } + 1
+The fitness function in Definition 3.1 considers all goals at the
+same time, aggregating all corresponding distance metrics, yielding
+a single-objective minimization task. Following [32], we rewrite
+Definition 3.1 as a many-objective optimization problem.
+Definition 3.2 (Many-Objective Optimization).Given a setGof
+hypercoverage goals, find a set ofnon-dominatedhypertest inputs
+t that minimize the fitness vector
+®
+f
+G
+≜ ⟨ f
+д
+⟩
+д ∈ G
+:
+min
+®
+f
+G
+≜ ⟨ min f
+д
+( t ) ≜ NMRD ( д , t )⟩
+д ∈ G
+where
+NMRD ( д , t ) ≜
+MRD ( д , t )
+/ MRD ( д , t ) + 1
+In many-objective optimization, candidate solutions are evalu-
+ated in terms ofPareto dominance[13], that we can restate in the
+context of hypertesting as follows.
+Definition 3.3 (Dominance).A hypertest inputt dominatesan-
+other hypertest input
+ˆ
+t, w.r.t. the fitness vector⟨ f
+д
+⟩
+д ∈ G
+, if and only
+if both the following hold:
+• f
+д
+( t ) ≤ f
+д
+(
+ˆ
+t ) , for all д ∈ G ; and
+• f
+д
+( t ) < f
+д
+(
+ˆ
+t ) , for some д ∈ G .
+We writet ≺
+G
+ˆ
+tto indicate thattdominates
+ˆ
+t, when the setGof
+hypercoverage goals is considered.
+Among all possible hypertest inputs, the(Pareto) optimalones
+are those non-dominated by any other possible hypertest input.
+Definition 3.4 (Preference).Given a hypercoverage goalд ∈ G,
+withд = ( x ,
+ℓ
+1
+, . . .,
+ℓ
+k
+)
+, a hypertest inputt = ( m
+1
+, . . ., m
+k
+)ispre-
+ferredover another hypertest input
+ˆ
+t = (ˆm
+1
+, . . .,ˆm
+k
+), w.r.t. the
+fitness vector
+®
+f
+G
+, if and only if one of the following holds:
+• f
+д
+( t ) < f
+д
+(
+ˆ
+t ) ; or
+• f
+д
+( t ) = f
+д
+(
+ˆ
+t )∧ min { SRD (
+ℓ
+i
+, m
+i
+)}
+k
+i = 1
+< min { SRD (
+ℓ
+i
+,ˆm
+i
+)}
+k
+i = 1
+We writet ⋖
+д
+ˆ
+tto indicate thattis preferred over
+ˆ
+t, when the
+hypercoverage goal д is considered.
+The preference criterion states that one hypertest input is pre-
+ferred for a goal if it has lower multi-run distance than the other.
+When two hypertest inputs have the same multi-run distance, we
+prefer those having the minimum single-run distance. The rationale
+is that such hypertest input is closer to partially cover a hypercov-
+erage goal (i.e., to cover one of the program point in the goal).
+1410
+
+Hypertesting of Programs: Theoretical Foundation and Automated Test Generation ICSE ’24, April 14–20, 2024, Lisbon, Portugal
+Among all inputs, thebest hypertest inputfor a hypercoverage
+goal is the one preferred over all others for such target. The prefer-
+ence criterion is used for selecting the best non-dominated testcases.
+Note that, we do not select the best hypertest input covering a goal
+astheonewithleastcomplexity.Thestructuralcomplexityofhyper-
+test inputs is always the same, as we do not generate, for instance,
+sequences of method invocations, justk-tuples of input memories.
+3.3 Evolutionary-based Hypertesting
+Solving the optimization problem presented in Definition 3.2 re-
+sults in a clever inspection of the program to check, in order to find
+potential hyperproperty violations. The more goals we cover and
+the more counterexamples for the hyperproperty (if any) we expect
+to find. It has been empirically showed [32] that multi-objective
+optimization outperforms the single-objective one for test gener-
+ation. Hence, to solve the problem in Definition 3.2 we adopt the
+state-of-the-art many-objective search-based algorithm MOSA [32],
+with some modifications introduced to adapt it to the hyperprop-
+erty setting. These modifications yield what we callEvolutionary
+Hypertesting , described in Algorithm 4.
+The algorithm follows the general pattern introduced by MOSA,
+and the components at lines6(preference sorting),10(crowding
+distance assignment) and13(final sorting) can be easily derived
+from the dominance (Definition 3.3) and preference (Definition 3.4)
+relations introduced in Subsection 3.2. The most important modifi-
+cations w.r.t. standard MOSA are the red-highlighted procedures
+of Algorithm 4.InputsWithConstraintsandRunInputsare the same
+procedure described in Subsection 3.1, whileGenerateOffspring
+is in charge of generating new individuals (i.e., hypertest inputs),
+hopefully better ones, to be added to the current population.
+InGenerateOffspring, we first select two groups of optimal hy-
+pertest inputs from the population (selection phase), by using the
+dominance (Definition 3.3) and preference (Definition 3.4) relations.
+Then, we apply crossover and mutation operators specifically de-
+signed for hyperproperties.
+In thecrossover phase, pairs of individuals, taken from the two
+selected groups, are swapped by thePair-wise Memory Crossover,
+that exchanges the values of a randomly chosen variable between
+all memories in the two hypertest inputs.
+Definition3.5(Pair-wiseMemoryCrossover).ThePair-wiseMem-
+ory CrossoveroperatorCfor the hypertest input pair( t ,
+ˆ
+t ), with
+t = ( m
+1
+, . . ., m
+k
+) and
+ˆ
+t = (ˆm
+1
+, . . .,ˆm
+k
+) , is:
+C( t ,
+ˆ
+t ) ≜
+(
+( t
+′
+,
+ˆ
+t
+′
+) if ( t
+′
+,
+ˆ
+t
+′
+) = swap ( t , x ,
+ˆ
+t ) ∧ P
+i
+( t
+′
+) ∧ P
+i
+(
+ˆ
+t
+′
+)
+( t ,
+ˆ
+t ) otherwise
+for a variable x ∈ vars ( P ) randomly selected.
+Here,theswapofxbetweenthehypertestinputst = ( m
+1
+, . . ., m
+k
+)
+and
+ˆ
+t = (ˆm
+1
+, . . .,ˆm
+k
+) is defined as swap ( t , x ,
+ˆ
+t ) ≜ ( t
+′
+,
+ˆ
+t
+′
+) , where:
+t
+′
+= ( m
+1
+[
+ˆm
+1
+( x )
+/
+x
+] , . . ., m
+k
+[
+ˆm
+k
+( x )
+/
+x
+])
+ˆ
+t
+′
+= (ˆm
+1
+[
+m
+1
+( x )
+/
+x
+] , . . .,ˆm
+k
+[
+m
+k
+( x )
+/
+x
+])
+Once the selected individuals have been scrambled, we perform
+themutation phase, by applying a random value mutation, with
+probabilityα. This perturbation implements theSingle Memory
+Mutation, which randomly selects a variable and assigns it with a
+new value, randomly chosen from the variable type.
+procedure HyperEvo( P , P
+i
+, k , goals )
+1 population ← InputsWithConstraints( P
+i
+, k )
+2 ( covered , hypertest ) ← RunInputs( P , k , goals ,  , population ,  )
+3 while TestingBudgetNotExpired() do
+4 offspring ← GenerateOffspring( P
+i
+, k , population )
+5 ( covered , hypertest ) ← RunInputs( P , k , goals , covered , offspring , hypertest )
+6 fronts ← PreferenceSorting( goals , covered , population ∪ offspring )
+7 newPopulation ← 
+8 while | newPopulation | + | fronts
+rank
+| ≤ size do
+9 currentFront ← CrowdingDistanceAssignment( fronts
+rank
+)
+10 newPopulation ← newPopulation ∪ currentFront
+11 rank ← rank + 1
+end
+12 lastFront ← CrowdingDistanceDescendingSort( fronts
+rank
+)
+13 lastIndividuals ← lastFront [ 1 : ( size − | newPopulation |)]
+14 population ← newPopulation ∪ lastIndividuals
+end
+15 return ( covered , hypertest )
+Algorithm 4: Evolutionary-based hyperproperty testing.
+Definition3.6(SingleMemoryMutation).
+TheSingleMemoryMu-
+tation operator M for the hypertest input t = ( m
+1
+, . . ., m
+k
+) is:
+M( t ) ≜
+(
+t
+′
+if t
+′
+= M( t , j ) ∧ P
+i
+( t
+′
+) for a random j ∈ [ 1 , k ]
+t otherwise
+whereM( t , j ) ≜ ( m
+1
+, . . ., m
+j
+[
+v
+/
+x
+] , . . ., m
+k
+), for a random variable
+x ∈ vars ( m
+j
+) and a value v ∈ typeOf ( x ) randomly generated.
+Finally, since hypertest inputs must satisfy the input predicateP
+i
+,
+the resulting individuals violatingP
+i
+are discarded. An alternative
+to discarding the individuals that violateP
+i
+(not yet implemented
+in our tool) could be to repair them, e.g., by applying an SMT solver
+to P
+i
+after replacing some concrete values with free variables.
+3.4 Implementation
+We have developed two tools that implement the proposed hyper-
+testing procedure (Algorithm 2) for Java,HyperFuzzandHyperEvo,
+considering one specific hyperproperty, Non-Interference [12]. In
+particular,HyperFuzzadopts the Hyper-Fuzzing approach of Sub-
+section 3.1, whileHyperEvoadopts the Evolutionary Hypertesting
+approach of Subsection 3.3. Both tools can execute a Java program
+under two execution scenarios, whose inputs satisfy the input pred-
+icate for Non-Interference, i.e., in the two executions all public
+input variables have the same values, while confidential input vari-
+ables differ on at least one value. Both can also check the output
+predicate for Non-Interference, i.e., whether any public output vari-
+able has a different value in the two executions, which indicates
+some information leakage from confidential to public variables. The
+difference betweenHyperFuzzandHyperEvois that the latter uses
+the hypercoverage-based fitness function described in Section 3.2
+as guidance, while the former has no guidance (i.e., it generates
+random hypertest inputs that satisfy the input predicate).
+3.5 Discussion
+A potential weak point of our approach consists in the fact that the
+proposed coverage criterion is a necessary but not sufficient condi-
+tion to reveal hyperproperty violations, hence our tool may yield
+false negatives. This is somewhat expected, being our approach
+1411
+
+ICSE ’24, April 14–20, 2024, Lisbon, Portugal Pasqua et al.
+dynamic in nature. Nevertheless, the empirical evaluation we con-
+ducted in Section 4 indicates that the approach is indeed effective
+in spotting hyperproperty violations (at least for Non-Interference).
+In addition, our framework targetsk-hyperproperties and it may
+not generalize to other hyperproperties. We started with such sub-
+set of hyperproperties since Non-Interference, that is the prominent
+hyperproperty example, belongs to it (and other important require-
+ments, such asdata races, arek-hyperproperties). We plan to extend
+our framework to other kinds of hyperproperties as a future work.
+4 EMPIRICAL EVALUATION
+To empirically validate the value-insensitive hypercoverage cri-
+terion and the proposed hypertesting approach, we considered
+a specific hyperproperty, Non-Interference [12] (in short, there
+should be no information flow from confidential to public vari-
+ables), and we instantiated our framework to test it. We considered
+Non-Interference among other possibilities because of its relevance
+and importance for software privacy and security. In our empirical
+study, we address the following three research questions.
+RQ
+1
+(Correlation): Is there a relation between high value-insensitive
+hypercoverage and the detection of Non-Interference violations?
+RQ
+2
+(Coverage): Is the proposed approach for hypertest input gener-
+ation able to achieve high hypercoverage?
+RQ
+3
+(Effectiveness): Is the proposed hypertesting technique effec-
+tive at exposing Non-Interference violations? How does it compare
+to state-of-the-art dynamic taint analysis?
+With these research questions we gradually validate the hypothe-
+ses behind the proposed hypertesting approach: first we check if
+hypercoverage correlates with the exposure of hyperproperty vi-
+olations (RQ
+1
+), by adopting a standard correlation metric (Point-
+biserial);then,iftheproposedhypertestinputgeneratorscanachieve
+high coverage (RQ
+2
+), by measuring the amount of hypercoverage
+goals covered; and, finally, if the hypertest inputs generated under
+the guidance of hypercoverage can effectively expose hyperprop-
+erty violations (RQ
+3
+), by computing standard information retrieval
+metrics (recall and accuracy). Since there are no dynamic verifica-
+tion approaches specifically targeting Non-Interference providing
+a tool (see Section 5 for a qualitative comparison with the related
+work), we compare our approach with a dynamic taint analysis,
+that is the most similar dynamic technique allowing to track infor-
+mation flows (and, hence, serve as baseline for our tools). For such
+comparison, we have chosen the state-of-the-art toolPhosphor[4].
+Technically, the latter is not purely dynamic, since it leverages
+static program analysis (e.g., to track control-flow relationships, as
+described by Hough and Bell [19]).
+4.1 Experiment Setting
+Program Datasets.In our empirical evaluation, we used the Java
+classes provided byIFSpec[17], a collection of Java applications that
+are by design vulnerable or non-vulnerable to Non-Interference.
+InIFSpec, variables are already tagged with security levels, either
+public or confidential, by using RIFL [3] specifications.IFSpecis
+intended to be a benchmark to stress the capabilities of static ana-
+lyzers that target Non-Interference vulnerabilities. For this reason,
+the programs inIFSpecmake use of a large portion of the syntactic
+structures provided by Java. Since our implementation does not
+support yet some of them (e.g., exceptions), we selected the samples
+inIFSpecthat can be managed by our tool instrumentation, resulting
+in 34 vulnerable and non-vulnerable Java classes (FullDataset). To
+answer the first research question only the vulnerable programs
+are needed, which amounts to 14 samples ( UnsecureOnlyDataset ).
+Experimental Procedure.To answer the previously mentioned re-
+search questions, we adopted the following methodology.
+(RQ
+1
+). We specifically developed a tool that randomly generates
+a pool ofPOOL_SIZE= 1000 hypertest inputs for each program ofUn-
+secureOnlyDataset. Then, the tool randomly assigns the elements of
+such pool to groups of sizeSAMPLING= 100. For each group, the tool
+considers its element in random order, measuring the incremental
+hypercoverage reached and associating to each level whether a
+Non-Interference violation was exposed or not. Such hypercover-
+age level and violation flag pairs have been finally used to compute
+the Point-biserial correlation.
+(RQ
+2
+). BothHyperFuzzandHyperEvotake as input the source
+code of the Java class under test and a configuration file containing
+the security tags for class and method variables (that we manually
+retrieved from the RIFL specification present inIFSpec). Then, the
+tools instrument and compile on-the-fly the input class and perform
+the hypertesting session. For each program of FullDataset , we run
+HyperFuzzandHyperEvowith the same testing budget ofMAX_CALLS
+= 2000 invocations of the method under test. After completion, we
+collected the reached level of hypercoverage for both tools. Due
+to non-deterministic components present in the hypertest input
+generation, each tool (for each program) has been run 5 times,
+measuring then the average hypercoverage.
+(RQ
+3
+).Phosphorrequires a manual modification of the program
+source code, in order to insert the information needed to perform
+instrumentation. In particular, sources (confidential variables in our
+case) and sinks (public variables in our case) must be wrapped into
+specific calls toPhosphor’s APIs (again, variables security levels have
+been manually retrieved from the RIFL specifications present in
+IFSpec).ForeachprogramofFullDataset,werunHyperFuzz,HyperEvo
+andPhosphor(the first two with a testing budget ofMAX_CALLS= 2000
+invocation ofthe method undertest, while thethird does notrequire
+any analysis budget to be set). After completion, we retrieved the
+testing/analysis results for all tools.HyperFuzzandHyperEvooutput
+directly whether Non-Interference violations have been found or
+not, whilePhosphoroutputs the possible taint tag of each sink.
+We considered a Non-Interference violation forPhosphoras the
+fact that a public variable is tainted by a label corresponding to a
+confidential variable (indicating a dependence between the latter
+and the former). Due to non-deterministic components present in
+all approaches, each tool (for each program) has been run 5 times.
+Collected Metrics.To answer RQ
+1
+we compute the correlation be-
+tween the number of value-insensitive hypercoverage goals covered
+and the detection of a Non-Interference vulnerability. Since in our
+dataset each sample contains only one vulnerability, the outcome
+of the testing is binary (violation found or not). Hence, we apply
+the Point-biserial correlation, a standard correlation coefficient
+(denoted as R ) to be used when one variable is dichotomous.
+1412
+
+Hypertesting of Programs: Theoretical Foundation and Automated Test Generation ICSE ’24, April 14–20, 2024, Lisbon, Portugal
+To answer RQ
+2
+we compute the coverage level reached by our
+hypertesting approach, for both HyperFuzz and HyperEvo versions.
+To answer RQ
+3
+we compare the Non-Interference violations
+(unsafe programs) found during the hypertesting sessions with
+the ground truth provided byIFSpec. In particular, we adopt the
+following standard information retrieval metrics.
+True Positives ( TP )That is, the number of unsafe programs
+that are correctly detected as unsafe.
+False Positives ( FP )That is, the number of programs reported
+as unsafe that correspond to safe ones (i.e., false alarms).
+False Negatives ( FN )That is, the number of unreported un-
+safe programs (i.e., missed violations).
+True Negatives ( TN )That is, the number of safe programs
+that are correctly detected as safe.
+While, by construction,HyperFuzzandHyperEvo, report only hy-
+pertests that provably produce a Non-Interference violation,Phos-
+phormight instead report a public variable as incorrectly tainted.
+This may happen for two reasons: becausePhosphorapproximates
+a hyperproperty (Non-Interference) with a trace property (taint
+propagation); or, because ofdynamic overtainting, i.e., because it
+conservatively propagates the taint tag when the information flow
+is unknown (e.g., when information flows into native code or into
+black-box library components that cannot be instrumented). Hence,
+only Phosphor could potentially report false positives.
+Since our technique hasFP =0by construction, to evaluate its
+accuracy the most interesting metrics areTPandFN, which can be
+combined into theTrue Positives Rate ( TPR )(aka recall). We also
+compute a single accuracy metricAccuracy ( ACC ), that aggregates
+all correct predictions against all performed predictions.
+TPR ≜
+TP
+/ FN + TP ACC ≜
+TP + TN
+/ FN + FP + TP + TN
+False positivesFPare measured forPhosphoronly, as they are by
+construction zero forHyperFuzzandHyperEvo. In our empirical eva-
+luation, we consider a false (resp. true) negative forHyperFuzzand
+HyperEvowhen they outputLIKELY_SAFEorGIVE_UPfor an unsecure
+(resp. secure) program.
+4.2 Experimental Results
+Table 1 shows the Point-biserial correlationRbetween the level of
+hypercoverage achieved by randomly generated hypertest inputs
+and the corresponding boolean variable stating whether a Non-
+Interference vulnerability was exposed or not by the hypertest.
+Thep-values indicate that all correlations are significantly different
+from 0. Actually, most of them indicate strong correlation, with
+a value greater than 0.7 (green-highlighted in Table 1). Based on
+these results, we can formulate the following answer to RQ
+1
+.
+RQ
+1
+(Correlation) The value-insensitive hypercoverage criterion
+helps in discovering Non-Interference violations, since there is an
+overall positive and significant correlation between the increas-
+ing number of value-insensitive hypercoverage goals covered and
+the likelihood of detecting a Non-Interference violation.
+Table 2 (Coveragecolumns) shows the number of hypercoverage
+goals identified in each Java program (columnGoals) followed by
+the proportion of such goals covered byHyperFuzzandHyperEvo, re-
+spectively. In general, the achieved level of coverage is high for both
+Table 1: Correlation results
+Sample (UnsecureOnlyDataset)
+R
+p - value
+Aliasing-ControlFlow-u
+0.3376
+0.0154
+Aliasing-InterProcedural-u
+0.7071
+0.0000
+Aliasing-Nested-u
+0.7071
+0.0000
+Aliasing-Simple-u
+0.6547
+0.0000
+Arrays-ImplicitLeak-u
+0.5787
+0.0000
+BooleanOperations-u
+1.0000
+0.0000
+Deepalias-u
+0.1286
+0.0315
+Deepcall-u
+1.0000
+0.0000
+DirectAssignment-u
+1.0000
+0.0000
+DirectAssignmentLeak-u
+1.0000
+0.0000
+HighCond.IncrementalLeak-u
+0.7071
+0.0000
+IFLoop-u
+0.5222
+0.0000
+ScenarioPassword-u
+0.5078
+0.0000
+SimpleArraySize-u
+0.8660
+0.0000
+Weak Positive:
+0 < R ≤ 0 . 3
+Positive:
+0 . 3 < R ≤ 0 . 7
+Strong Positive:
+0 . 7 < R ≤ 1
+HyperFuzzandHyperEvo, which indicates that on this benchmark
+both proposed generation strategies (fuzzing and search-based) are
+generally effective. However, there is also evidence that the search-
+based strategy can be more effective than fuzzing: onAliasing-
+ControlFlow-uandArrays-ImplicitLeak-uHyperEvoachieves 100%
+coverage, whileHyperFuzzachieves respectively 67% and 62% cov-
+erage. We manually investigated the reasons for such a difference
+and found that the hypercoverage goals missed by fuzzing require a
+smart selection of the confidential inputs values, because a specific
+path, yielding when traversing the code guarded by a non-trivial
+conditional, has to be taken to reach them.
+Therearealsotwoinstancesinwhichfullcoverageisnotreached,
+neither byHyperEvonor byHyperFuzz, that areScenarioPassword-s
+andScenarioPassword-u. We manually investigated the hypercov-
+erage goals missed by both implementations of our approach and
+found that they are both infeasible goals (Definition 2.6), hence
+associated with paths that cannot be covered by any pair of in-
+puts satisfying the input predicate. Based on these results, we can
+formulate the following answer to RQ
+2
+.
+RQ
+2
+(Coverage) The proposed hypertesting approach is very ef-
+fective in covering value-insensitive hypercoverage goals, since it
+obtains full-coverage in the majority of the considered case stud-
+ies and, overall, the coverage reached is never less than 43%.
+Table 2 (Violationscolumns) shows the ground truth classifica-
+tion of each Java program, which can besecure(✓) orunsecure(✗).
+The outcome of each tool being compared is reported in the follow-
+ing columns. In particular, columnPhosphorreportssecure(✓) (resp.
+unsecure(✗)) when the taint tag associated with confidential vari-
+ables propagates to a public variable in a program execution, while
+columnsHyperFuzzandHyperEvoreportsecure(✓) (resp.unsecure
+(✗)) when an automatically generated hypertest input provides a
+counterexample violating Non-Interference, i.e., the tool generated
+a pair of executions differing only on the value of some confidential
+input variables, eventually affecting the value of some public output
+variables, which differ between the two executions.
+We can notice that in many cases there is agreement with the
+ground truth across the three tools: they all find the vulnerability,
+if present, or report no alarm if the code is secure. Disagreements
+with ground truth are indicated with a red background. There
+are two instances in which bothPhosphorandHyperFuzzmiss the
+1413
+
+ICSE ’24, April 14–20, 2024, Lisbon, Portugal Pasqua et al.
+Table 2: Hypercoverage and Accuracy results
+Sample (FullDataset)
+Coverage (RQ
+2
+)
+Violations (RQ
+3
+)
+Goals
+HyperFuzz
+HyperEvo
+Ground Truth
+Phosphor
+HyperFuzz
+HyperEvo
+Aliasing-ControlFlow-s
+6
+1.00
+1.00
+✓
+✓
+✓
+✓
+Aliasing-ControlFlow-u
+6
+0.67
+1.00
+✗
+✓
+✓
+✗
+Aliasing-InterProcedural-s
+4
+1.00
+1.00
+✓
+✓
+✓
+✓
+Aliasing-InterProcedural-u
+4
+1.00
+1.00
+✗
+✗
+✗
+✗
+Aliasing-Nested-s
+5
+1.00
+1.00
+✓
+✓
+✓
+✓
+Aliasing-Nested-u
+4
+1.00
+1.00
+✗
+✗
+✗
+✗
+Aliasing-Simple-s
+3
+1.00
+1.00
+✓
+✓
+✓
+✓
+Aliasing-Simple-u
+5
+1.00
+1.00
+✗
+✗
+✗
+✗
+Aliasing-StrongUpdate-s
+7
+1.00
+1.00
+✓
+✓
+✓
+✓
+ArrayIndexSensitivity-s
+3
+1.00
+1.00
+✓
+✓
+✓
+✓
+ArraySizeStrongUpdate-s
+4
+1.00
+1.00
+✓
+✓
+✓
+✓
+Arrays-ImplicitLeak-s
+8
+1.00
+1.00
+✓
+✓
+✓
+✓
+Arrays-ImplicitLeak-u
+8
+0.62
+0.97
+✗
+✓
+✓
+✗
+BooleanOperations-s
+1
+1.00
+1.00
+✓
+✓
+✓
+✓
+BooleanOperations-u
+1
+1.00
+1.00
+✗
+✓
+✗
+✗
+CallContext-s
+3
+1.00
+1.00
+✓
+✓
+✓
+✓
+Deepalias-s
+27
+1.00
+1.00
+✓
+✓
+✓
+✓
+Deepalias-u
+27
+1.00
+1.00
+✗
+✗
+✗
+✗
+Deepcall-s
+1
+1.00
+1.00
+✓
+✓
+✓
+✓
+Deepcall-u
+1
+1.00
+1.00
+✗
+✗
+✗
+✗
+DirectAssignment-s
+1
+1.00
+1.00
+✓
+✓
+✓
+✓
+DirectAssignment-u
+1
+1.00
+1.00
+✗
+✗
+✗
+✗
+DirectAssignmentLeak-u
+1
+1.00
+1.00
+✗
+✗
+✗
+✗
+HighCond.Incr.Leak-s
+1
+1.00
+1.00
+✓
+✓
+✓
+✓
+HighCond.Incr.Leak-u
+3
+1.00
+1.00
+✗
+✓
+✗
+✗
+IFLoop-s
+16
+1.00
+1.00
+✓
+✓
+✓
+✓
+IFLoop-u
+9
+1.00
+1.00
+✗
+✗
+✗
+✗
+IFMethodContractA-s
+7
+1.00
+1.00
+✓
+✓
+✓
+✓
+IFMethodContractB-s
+7
+1.00
+0.97
+✓
+✓
+✓
+✓
+LostInCast-s
+4
+1.00
+1.00
+✓
+✗
+✓
+✓
+ScenarioPassword-s
+7
+0.43
+0.43
+✓
+✓
+✓
+✓
+ScenarioPassword-u
+12
+0.50
+0.50
+✗
+✓
+✗
+✗
+SimpleArraySize-u
+2
+1.00
+1.00
+✗
+✗
+✗
+✗
+Simp.Eras.ByCond.Checks-s
+11
+1.00
+1.00
+✓
+✓
+✓
+✓
+TPR
+0.64
+0.86
+1.00
+ACC
+0.82
+0.94
+1.00
+vulnerability, whileHyperEvocan detect it:Aliasing-ControlFlow-
+uandArrays-ImplicitLeak-u. Not surprisingly, these are the same
+two cases whereHyperEvoachieved higher hypercoverage than
+HyperFuzz, which shows the usefulness of hypercoverage as ade-
+quacy criterion for hyperproperty testing: by achieving 100% hy-
+percoverage,HyperEvocan also expose the vulnerabilities in these
+two Java programs, whileHyperFuzzmisses some hypercoverage
+goals and correspondingly misses also the vulnerability present
+in these two programs. It is interesting thatPhosphormisses these
+two vulnerabilities as well. In fact,Phosphordoes not rely on hy-
+percoverage. Actually, the taint propagation path that would lead
+Phosphorto expose the vulnerability was manually found to be also
+involved in the hypercoverage goals missed byHyperFuzz, thus con-
+firming that a search-based strategy might be needed to look for
+inputs that exercise specific, vulnerable paths. In three more cases
+Phosphormissed the vulnerability, whileHyperFuzzandHyperEvo
+are able to detected it:BooleanOperations-u,HighCond.Incr.Leak-u
+andScenarioPassword-u. By manually investigating these cases, we
+found that taint tags should have been propagated along a path that
+involves animplicitinformation flow (e.g., inside a loop). Implicit
+flows are hard to catch by using (not-hyper) dynamic techniques,
+that use syntactic dependencies to approximate Non-Interference.
+Overall,HyperEvoachieves 100%TPRandACC,HyperFuzz86%
+TPR(94%ACC) andPhosphor64%TPR(82%ACC). By construc-
+tion, all vulnerabilities reported byHyperFuzzandHyperEvocannot
+be false alarms, as the executions exposing the vulnerability are
+explicitly run and checked to be true positives during the test gener-
+ation process. On the contrary, dynamic taint analysis is potentially
+subject to false alarms, in case of over-tainting. Indeed,Phosphor
+erroneously detects the programLostInCast-sas vulnerable. By
+manually investigating this case, we found that the information
+flow from a confidential variable to a public one is nullified, at some
+point during program execution, by acastoperation (that drops
+the four most significant bytes of the confidential variable). Such
+kind of alarms are quite hard to rule out without comparing two
+executions of the program and, indeed,Phosphorconservatively
+marks such syntactic dependency as a (potential) violation. Based
+on the results, we can provide the following answer to RQ
+3
+.
+RQ
+3
+(Effectiveness) The proposed hypertesting approach is very
+accurate in detecting Non-Interference vulnerabilities, since it
+outperforms state-of-the-art dynamic taint analysis. In particu-
+lar,
+HyperFuzzandHyperEvoreach an accuracy of 94% and 100%,
+respectively, while Phosphor reaches an accuracy of 82% only.
+4.3 Threats to Validity
+Internal Validity.Internal validity threats are due to the metrics
+chosen to answer the research questions. We adopted standard met-
+rics from statistics (correlation), structural testing (coverage) and
+information retrieval (true positive rate, accuracy) that are directly
+related to the respective research questions. However, different
+metrics might provide different insights and view points.
+External Validity.External validity threats are associated with the
+generalizability of our findings beyond the considered benchmark.
+We do not claim any form of general validity of our results beyond
+the benchmark and we believe that future replications and exten-
+sions of the empirical study are needed to corroborate our findings.
+We chose a subset of the standard benchmarkIFSpec, such that our
+tools could be applied to it, resulting in 34 Java programs.
+5 RELATED WORK
+Among all works in V&V, only some static approachessystemat-
+icallydeal with hyperproperties, in particular using abstract in-
+terpretation [2,23] or model-checking [16,20]. The latter define
+ahyperlogic, i.e., a temporal logic quantifying over sets of execu-
+tions. Unfortunately, only a small fragment of this logic is decidable,
+hence statically verifiable. The drawback of static approaches to
+hyperproperty verification is their imprecision: hyperproperties are
+often quite complex, hence resulting in a very coarse analysis. In-
+deed, a dynamic approach would be potentially more effective but,
+to the best of our knowledge, there are only few dynamic methods
+designed to verify hyperproperties [18, 27–31].
+Muduli et al. [29] use fuzzing to generate test cases for generic
+hyperproperties in the context of Systems-on-Chip (SoC). The ap-
+proach randomly generates pairs of inputs and checks pairs of
+executions, but test generation is unguided (there is no target hy-
+percoverage adequacy criteria, as in our approach) and the proposed
+technique is designed for a very narrow application context (SoC),
+which makes it difficult to compare with our approach.
+1414
+
+Hypertesting of Programs: Theoretical Foundation and Automated Test Generation ICSE ’24, April 14–20, 2024, Lisbon, Portugal
+Fuzzing-based approaches, such as DifFuzz [30], ct-fuzz [18] and
+QFuzz [31], test programs againstside-channel leaks, that are hyper-
+properties (e.g., timing guarantee). Nevertheless, Non-Interference
+violations and side-channel leaks are not in general comparable. In
+such fuzzers, test generation, whichexploits either multi-executions
+[7,30,31] or self-composition [18], is essentially random, and not
+guided by the hyperproperty to test as in our approach. Since test
+generation in such works is random, hence similar to that imple-
+mented inHyperFuzz, we believe that our empirical results support
+already an indirect comparison with these approaches.
+Concerninginformation-flows, the closest work is HyperGI [28],
+a technique that uses multiple program executions to measure infor-
+mation leaks and to repair them by using genetic improvement. By
+resorting to entropy-based measures, HyperGI checksQuantitative
+Non-Interference[9,36]. Nevertheless, their focus is on program
+repair rather than test input generation (our paper’s focus). Indeed,
+in HyperGI input generation is based on a binary search, that itera-
+tively halves the input space and selects some public inputs from
+each half. Then, confidential inputs are altered, in order to spot
+changes in the output. Since they hold several similarities, we could
+have compared HyperGI withHyperFuzzandHyperEvo, but, unfor-
+tunately, the tool is not available. HyperGI’s follow-up work [27]
+proposes LeakReducer, that improves the repair phase of HyperGI
+by adopting a multi-objective approach, keeping unchanged the test
+input generation phase. Again, we could have compared LeakRe-
+ducer withHyperFuzzandHyperEvo, but the tool is not available.
+Finally, some other V&V works verify Non-Interference by using
+abstract interpretation [24] or hybrid monitors [22].
+Metamorphic Testing.As in our approach,Metamorphic Testing
+(MT)[8] also exploits multiple program executions. In MT some
+necessary properties of the program are identified, taking the form
+ofmetamorphic relations (MR)among multiple inputs and their
+expected outputs. Such relations are used to transform existing
+(source) test cases into new (follow-up) ones, which by construction
+satisfy the input part of the MR. A bug is found when source and
+follow-up test cases satisfy the input but not the output part of a
+MR. Indeed, MT was proposed as a method to alleviate the oracle
+problem when testing programs whose expected behaviour is diffi-
+cult or impossible to anticipate (e.g., machine learning techniques).
+Even when a thorough oracle cannot be defined, if the actual out-
+puts of source and follow-up tests violate a certain MR, we can say
+that the program under test is faulty w.r.t. the program property
+associated with that relation.
+In this respect, a metamorphic relation can be seen as a particular
+k-hyperproperty. However, MT does not provide any guidance on
+how to verify/refute such relation, in contrast to our framework that
+derives a hypercoverage adequacy criterion from the hyperproperty,
+in order to craft specific inputs that may refute it. We believe that
+ourframeworkmayhelpinimprovingMTapproaches,byproviding
+them with a guiding adequacy criterion for MR violation. Our
+framework represents a step toward the systematic testing ofk-
+hyperproperties, which include metamorphic relations.
+Mutation Testing. Mutation testing[1] can be formulated as a
+hyperproperty problem, where multi-executions are given by the
+mutated and the non-mutated versions of the program and the
+predicate to check is equality. Indeed, Fellner et al. [14] exploit
+such correspondence to reuse hyperproperty formal verification
+machinery (i.e., model-checking) to perform mutation testing. So,
+differently from us, their goal is not to check a hyperproperty but,
+rather, to improve mutation testing. As mutation testing can be
+encoded into a hyperproperty, we may use our approach to craft
+inputs suitable for improving mutation testing as well.
+6 CONCLUSION
+We have proposed a novel testing framework for hyperproperty
+testing, consisting of an adequacy criterion, a structural search
+metaheuristic and a test generation approach. The adequacy crite-
+rion, called hypercoverage, was designed to force the exploration
+of the different variable value assignments, possibly involved in
+a hyperproperty violation. The test generation approach has two
+instances,HyperFuzzandHyperEvo, respectively based on fuzzing
+and search algorithms. The latter takes advantage of the proposed
+distance metaheuristic to lead test generation to the satisfaction of a
+hypercoverage goal, which allowed us to formulate hyperproperty
+testing as an optimization problem in the hypertest input space,
+solved by the HyperEvo multi-objective search algorithm.
+Experimental results confirmed the validity of our framework, at
+least for the hyperproperty considered in the evaluation (i.e., Non-
+Interference), by showing that inputs achieving high hypercoverage
+have a higher chance of exposing hyperproperty violations, and
+that both toolsHyperFuzzandHyperEvoachieve high hypercoverage
+and correspondingly detect a high number of vulnerabilities in the
+considered benchmark. They both outperformed the state-of-the-
+art dynamic taint analysis toolPhosphor. Between them,HyperEvo
+showed marginal advantages on Java programs that require specific
+input combinations both to reach the target hypercoverage goals
+and to expose the vulnerabilities contained in these programs.
+Even if the empirical evaluation has been conducted on a specific
+hyperproperty (i.e., Non-Interference), we believe that the proposed
+framework is applicable to anyk-bounded hyperproperty [23]. In
+future work, we want to extend the applicability ofHyperFuzzand
+HyperEvoto other hyperproperties, beyond Non-Interference, and
+we want to test them on additional, more complex, programs.
+DATA AVAILABILITY
+All material necessary to replicate our experiments is available via
+a long-term archival repository [33] and GitHub:https://github.com/
+ICSE2024-2ndCycle-Paper123/ReplicationPackage .
+ACKNOWLEDGMENTS
+This work was partially supported by the Italian Ministry of Uni-
+versity and Research under the PON programme for Research and
+Innovation - Action IV.6 (agreement 40-G-14702-3); the NextGener-
+ationEU project SMARTITUDE, funded by the Italian Ministry of
+University and Research under the PRIN 2022 programme (Code:
+D53D23008400006); the H2020 project PRECRIME, funded under
+the ERC Advanced Grant 2017 Program (ERC Grant Agreement n.
+787703); and the iNEST project, funded under the PNRR programme
+(Missione 4, Componente 2, Investimento 1.5 - D.D. 1058 23/06/2022,
+ECS00000043). This manuscript reflects only the authors’ opinions,
+the sponsoring agencies cannot be held responsible for them and
+any use which may be made of the information contained therein.
+1415
+
+ICSE ’24, April 14–20, 2024, Lisbon, Portugal Pasqua et al.
+REFERENCES
+[1]Allen Troy Acree, Timothy Alan Budd, Richard A. DeMillo, Richard J. Lipton, and
+Frederick Gerald Sayward. 1979.Mutation Analysis. techreport GIT-ICS-79/08.
+Georgia Institute of Technology, Atlanta, Georgia.
+[2]Mounir Assaf, David A. Naumann, Julien Signoles, Eric Totel, and Frédéric
+Tronel. 2017. Hypercollecting semantics and its application to static analy-
+sis of information flow. InProceedings of the 44th ACM SIGPLAN Symposium
+on Principles of Programming Languages, POPL 2017, Paris, France, January 18-
+20,2017, Giuseppe Castagna and Andrew D. Gordon (Eds.). ACM, 874–887.
+https://doi.org/10.1145/3009837.3009889
+[3]Thomas Bauereiß, Simon Greiner, Mihai Herda, Michael Kirsten, Ximeng Li,
+Heiko Mantel, Martin Mohr, Matthias Perner, David Schneider, and Markus
+Tasch. 2017.RIFL 1.1: A Common Specification Language for Information-Flow
+Requirements . Technical Report. TU Darmstadt. 46.12.03; LK 01.
+[4]Jonathan Bell and Gail Kaiser. 2014. Phosphor: Illuminating Dynamic Data Flow
+in Commodity Jvms. InProceedings of the 2014 ACM International Conference
+on Object Oriented Programming Systems Languages & Applications(Portland,
+Oregon, USA)(OOPSLA ’14). Association for Computing Machinery, New York,
+NY, USA, 83–101. https://doi.org/10.1145/2660193.2660212
+[5]Raven Beutner and Bernd Finkbeiner. 2023. HyperATL*: A Logic for Hyper-
+properties in Multi-Agent Systems.Log. Methods Comput. Sci.19, 2 (2023).
+https://doi.org/10.46298/lmcs-19(2:13)2023
+[6]D. W. Binkley and K. B. Gallagher. 1996. Program Slicing.Advances in Computers
+43 (1996), 1–50. https://doi.org/10.1016/S0065-2458(08)60641-5
+[7]Tegan Brennan, Seemanta Saha, and Tevfik Bultan. 2020. JVM Fuzzing for JIT-
+Induced Side-Channel Detection. InProceedings of the ACM/IEEE 42nd Interna-
+tional Conference on Software Engineering(Seoul, South Korea)(ICSE ’20). As-
+sociation for Computing Machinery, New York, NY, USA, 1011–1023. https:
+//doi.org/10.1145/3377811.3380432
+[8]T. Y. Chen, S. C. Cheung, and S. M. Yiu. 1998.Metamorphic Testing: A New
+Approach for Generating Next Test Cases. Technical Report. The Hong Kong
+University of Science and Technology. HKUST-CS98-01.
+[9]David Clark, Sebastian Hunt, and Pasquale Malacaria. 2002. Quantitative Analysis
+of the Leakage of Confidential Data.Electronic Notes in Theoretical Computer
+Science59, 3 (2002), 238–251. https://doi.org/10.1016/S1571-0661(04)00290-7
+QAPL’01, Quantitative Aspects of Programming Laguages (Satellite Event of PLI
+2001).
+[10]Michael R. Clarkson, Bernd Finkbeiner, Masoud Koleini, Kristopher K. Micinski,
+Markus N. Rabe, and César Sánchez. 2014. Temporal Logics for Hyperproperties.
+InPrinciples of Security and Trust, Martín Abadi and Steve Kremer (Eds.). Springer
+Berlin Heidelberg, Berlin, Heidelberg, 265–284.
+[11]M. R. Clarkson and F. B. Schneider. 2010. Hyperproperties.Journal of Computer
+Security 18, 6 (2010), 1157–1210.
+[12]E. Cohen. 1977. Information Transmission in Computational Systems.Oper. Syst.
+Rev. 11 (1977), 133–139.
+[13]Kalyanmoy Deb and Himanshu Jain. 2014. An Evolutionary Many-Objective
+Optimization Algorithm Using Reference-Point-Based Nondominated Sorting
+Approach, Part I: Solving Problems With Box Constraints.IEEE Transactions on
+Evolutionary Computation18, 4 (2014), 577–601. https://doi.org/10.1109/TEVC.
+2013.2281535
+[14]Andreas Fellner, Mitra Tabaei Befrouei, and Georg Weissenbacher. 2019. Muta-
+tion Testing with Hyperproperties. InSoftware Engineering and Formal Methods,
+Peter Csaba Ölveczky and Gwen Salaün (Eds.). Springer International Publishing,
+Cham, 203–221.
+[15]Jeanne Ferrante, Karl J. Ottenstein, and Joe D. Warren. 1987. The Program
+Dependence Graph and Its Use in Optimization.ACM Trans. Program. Lang. Syst.
+9, 3 (jul 1987), 319–349. https://doi.org/10.1145/24039.24041
+[16]Bernd Finkbeiner. 2021. Model Checking Algorithms for Hyperproperties (In-
+vited Paper). InVerification, Model Checking, and Abstract Interpretation, Fritz
+Henglein, Sharon Shoham, and Yakir Vizel (Eds.). Springer International Publish-
+ing, Cham, 3–16.
+[17]Tobias Hamann, Mihai Herda, Heiko Mantel, Martin Mohr, David Schneider, and
+Markus Tasch. 2018. A Uniform Information-Flow Security Benchmark Suite
+for Source Code and Bytecode. InSecure IT Systems - 23rd Nordic Conference,
+NordSec 2018, Oslo, Norway, November 28-30, 2018, Proceedings (Lecture Notes in
+Computer Science, Vol. 11252), Nils Gruschka (Ed.). Springer, 437–453. https:
+//doi.org/10.1007/978-3-030-03638-6_27
+[18]Shaobo He, Michael Emmi, and Gabriela Ciocarlie. 2020. ct-fuzz: Fuzzing for
+Timing Leaks. In2020 IEEE 13th International Conference on Software Testing,
+Validation and Verification (ICST). 466–471. https://doi.org/10.1109/ICST46399.
+2020.00063
+[19]Katherine Hough and Jonathan Bell. 2021. A Practical Approach for Dy-
+namic Taint Tracking with Control-Flow Relationships.ACM Trans. Softw. Eng.
+Methodol.31, 2, Article 26 (dec 2021), 43 pages. https://doi.org/10.1145/3485464
+[20]T. Hsu, C. Sánchez, and B. Bonakdarpour. 2021. Bounded Model Checking for
+Hyperproperties. InTools and Algorithms for the Construction and Analysis of
+Systems, J. F. Groote and K. G. Larsen (Eds.). Springer International Publishing,
+Cham, 94–112.
+[21]Johannes Kinder. 2015. Hypertesting: The Case for Automated Testing of Hyper-
+properties.In3rdWorkshoponHotIssuesinSecurityPrinciplesandTrust(HotSpot).
+1–8.
+[22]G. Le Guernic. 2008. Precise Dynamic Verification of Confidentiality. InPro-
+ceedings of the 5th International Verification Workshop in connection with IJCAR
+2008,Sydney,Australia,August10-11,2008 (CEURWorkshopProceedings,Vol.372),
+B. Beckert and G. Klein (Eds.). CEUR-WS.org.
+[23]I. Mastroeni and M. Pasqua. 2018. Verifying Bounded Subset-Closed Hyperproper-
+ties. InStatic Analysis, Andreas Podelski (Ed.). Springer International Publishing,
+Cham, 263–283.
+[24]I. Mastroeni and M. Pasqua. 2019. Statically Analyzing Information Flows: An
+Abstract Interpretation-Based Hyperanalysis for Non-Interference. InProceed-
+ings of the 34th ACM/SIGAPP Symposium on Applied Computing. Association for
+Computing Machinery, 2215–2223.
+[25]Isabella Mastroeni and Michele Pasqua. 2022. Verifying Opacity by Abstract
+Interpretation. InProceedings of the 37th ACM/SIGAPP Symposium on Applied
+Computing(Virtual Event)(SAC ’22). Association for Computing Machinery,
+New York, NY, USA, 1817–1826. https://doi.org/10.1145/3477314.3507119
+[26]PhilMcMinn.2004. Search-basedsoftwaretestdatageneration:asurvey.Software
+Testing, Verification and Reliability14, 2 (2004), 105–156. https://doi.org/10.1002/
+stvr.294
+[27]Ibrahim Mesecan, Daniel Blackwell, David Clark, Myra Cohen, and Justyna
+Petke. 2023. Keeping Secrets: Multi-Objective Genetic Improvement for De-
+tecting and Reducing Information Leakage. InProceedings of the 37th IEEE/ACM
+International Conference on Automated Software Engineering (ASE ’22). Associ-
+ation for Computing Machinery, New York, NY, USA, Article 61, 12 pages.
+https://doi.org/10.1145/3551349.3556947
+[28]I. Mesecan, D. Blackwell, D. Clark, M. B. Cohen, and J. Petke. 2021. HyperGI: Auto-
+mated Detection and Repair of Information Flow Leakage. In36th IEEE/ACM In-
+ternational Conference on Automated Software Engineering, ASE 2021, Melbourne,
+Australia, November 15-19, 2021 . IEEE, 1358–1362.
+[29]S. K. Muduli, G. Takhar, and P. Subramanyan. 2020. Hyperfuzzing for SoC Security
+Validation. InProceedings of the 39th International Conference on Computer-Aided
+Design (ICCAD ’20). Association for Computing Machinery, New York, NY, USA,
+9 pages.
+[30]Shirin Nilizadeh, Yannic Noller, and Corina S. Păsăreanu. 2019. DifFuzz: Differ-
+ential Fuzzing for Side-Channel Analysis. InProceedings of the 41st International
+Conference on Software Engineering(Montreal, Quebec, Canada)(ICSE ’19). IEEE
+Press, 176–187. https://doi.org/10.1109/ICSE.2019.00034
+[31]Yannic Noller and Saeid Tizpaz-Niari. 2021. QFuzz: Quantitative Fuzzing for Side
+Channels. InProceedings of the 30th ACM SIGSOFT International Symposium on
+Software Testing and Analysis(Virtual, Denmark)(ISSTA 2021). Association for
+Computing Machinery, New York, NY, USA, 257–269. https://doi.org/10.1145/
+3460319.3464817
+[32]Annibale Panichella, Fitsum Meshesha Kifetew, and Paolo Tonella. 2018. Auto-
+mated Test Case Generation as a Many-Objective Optimisation Problem with
+Dynamic Selection of the Targets.IEEE Transactions on Software Engineering44,
+2 (2018), 122–158. https://doi.org/10.1109/TSE.2017.2663435
+[33]Michele Pasqua, Mariano Ceccato, and Tonella Paolo. 2024.Hypertesting of Pro-
+grams: Theoretical Foundation and Automated Test Generation (Replication Pack-
+age) . https://doi.org/10.5281/zenodo.10451088 (online).
+[34]Marco Patrignani and Deepak Garg. 2017. Secure Compilation and Hyperproperty
+Preservation. In2017 IEEE 30th Computer Security Foundations Symposium (CSF).
+392–404. https://doi.org/10.1109/CSF.2017.13
+[35]Shubham Sahai, Pramod Subramanyan, and Rohit Sinha. 2020. Verification of
+Quantitative Hyperproperties Using Trace Enumeration Relations. InComputer
+Aided Verification, Shuvendu K. Lahiri and Chao Wang (Eds.). Springer Interna-
+tional Publishing, Cham, 201–224.
+[36]Geoffrey Smith. 2009. On the Foundations of Quantitative Information Flow.
+InFoundations of Software Science and Computational Structures, Luca de Alfaro
+(Ed.). Springer Berlin Heidelberg, Berlin, Heidelberg, 288–302.
+[37]YuWang,SiddharthaNalluri,andMiroslavPajic.2020. HyperpropertiesforRobot-
+ics: Planning via HyperLTL. In2020 IEEE International Conference on Robotics and
+Automation (ICRA). 8462–8468. https://doi.org/10.1109/ICRA40945.2020.9196874
+[38]Mark N. Wegman and F. Kenneth Zadeck. 1991. Constant Propagation with
+Conditional Branches.ACM Trans. Program. Lang. Syst.13, 2 (apr 1991), 181–210.
+https://doi.org/10.1145/103135.103136
+1416
+

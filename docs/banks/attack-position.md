@@ -145,7 +145,7 @@ The position the author's ruling at `records/author-calls.md:758` opens: code wh
 
 | class | family | precedent (FD-175) | held by |
 |---|---|---|---|
-| a run that never halts, or exhausts the host | A resources | Wasmtime fuel interrupts at the same point for the same budget; EVM gas, whose per-instruction price diverges from real cost up to 50x (Broken Metre) | `N74`'s fuel, priced from the cost grade's own units (`N30`, `E38`), so the meter and the grade cannot diverge the way gas did |
+| a run that never halts, or exhausts the host | A resources | Wasmtime fuel interrupts at the same point for the same budget; EVM gas, whose per-instruction price diverges from real cost, contracts 100x slower on average generated against it (Broken Metre) | `N74`'s fuel, priced from the cost grade's own units (`N30`, `E38`), so the meter and the grade cannot diverge the way gas did |
 | cost that grows faster than its input | A resources | SlowFuzz: resource-guided search finds 41x on insertion sort, 300x on bzip2 | gate: fuzzing guided by steps and peak, and the same program run at several input sizes with the growth fitted |
 | an effect or system call outside the declared row, attempted even when denied | B authority | Wasm modules declare their imports at load | type for the call; gate for the attempt: each denied attempt logged as a verdict |
 | a probe for ambient authority: environment, files, network, clock | B authority | | gate: the run's environment is empty, and each read of an absent source is a verdict |
