@@ -3,7 +3,7 @@ element: E285
 slug: timing-model
 title: **The per-machine timing model**
 design: arcs/parts/enforcement-N72.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -53,12 +53,13 @@ with every reading of every session pooled (row 11, `:312`):
 | `sigma` | the greatest `ceil(1000 · slow b / fast b)` over the fit benchmarks, per mille |
 | point `P_b` | `c_step · S_b + c_word · W_b` |
 | top `T_b` | `ceil(P_b · sigma / 1000)`, the gated projection |
-| verdict | admitted when `T_b >= slow b` for every benchmark, fitted and held out; refused otherwise, naming each `b` |
+| verdict | admitted when `T_b >= slow b` for every benchmark, fitted and held out; refused otherwise, naming each `b`. Every check that fails adds its reason, in the order step 1 lists them, and the verdict carries them all |
 
 Every product goes through `mulhu`'s test (row 5, `lib/prelude/prelude.chiral:74`); a
 product that overflows, or a count with a top part, is unbounded, and a benchmark whose
 projection is unbounded is refused. The renderer shows `T` as the figure, the band `P`
-to `T` beside it, and the count beneath.
+to `T` beside it, and the count beneath. `T` is shown rounded up to the millisecond and `P`
+rounded down, so the printed band encloses the derived one.
 
 The reasoning. (a) The point comes from the fastest runs because the minimum is the
 better predictor of a point, within 6.5% on the held-out kernels
@@ -122,15 +123,15 @@ files are imported by the runner and the judge, and step 0 carries that.
 |---|---|---|---|
 | the profile value, `lib/typing/kernel.chiral:65-66` | one clause on the profile form | `Profile` is `mk-profile` over name, ports, target, `memory (Maybe Str)`, `total Bool`. Four sites destructure it: `kernel.chiral:265`, `lib/typing/totality-check.chiral:134`, `lib/lowering/compile-front.chiral:431`, and the builder at `lib/surface/parse.chiral:1071` | constrains: a sixth field `(timing (Maybe Str))`, and each of the four sites gains one binder |
 | the clause, `parse.chiral:941-944`, `:1025-1041`, `:1047-1073`, `MfErr` `:817-836`, `mf-msg` `:842-865` | the profile names the module "as it names its other modules" (`decision-program-kinds.md:79`) | the built form names no module: `ports`, `target`, `memory`, `total`, looked up by head (`mf-find-clause`, `:972-990`). `(memory d)` resolves its symbol against a closed list at parse (`:1036`). The registry lies outside the compiler, so parse cannot resolve a timing key | constrains: parse checks the shape, one symbol, and stores it; the renderer resolves the key against the registry and refuses an unknown one. One `MfErr` arm, `mf-timing-shape`. The design's phrase describes the unbuilt `.profile` kind, and the shape stands |
-| Phase 4's mutant M3, `tools/test/profile-target.sh:264-270` | not named | M3's needle is the whole text of `mf-known-clause`'s body | constrains: step 5 rewrites the needle to the new body; M3's red set is unchanged |
+| Phase 4's mutant M3, `tools/test/profile-target.sh:265-271` | not named | M3's needle is the whole text of `mf-known-clause`'s body | constrains: step 5 rewrites the needle to the new body; M3's red set is unchanged |
 | B data beside an A mechanism, `lib/lowering/tal/target-linux.manifest:1-18` | the model module as the manifest holds syscall numbers | the manifest imports its mechanism (`sys-check`) and declares `(module lowering/tal/target-linux (cat B) (alt tal))`, holding one typed def | agrees: the model module imports `evidence/timing`, declares `(cat B)` and holds one `TmModel` def |
 | the clock, `lib/ports/clock.port:32` | `time-mono` built (`enforcement-N72.md:67`) | declared and lowered nowhere: `lib/lowering/tal/crossing-wraps.chiral` holds no row for time or a clock; `docs/arcs/sys-face-arc.md:80` lists it among twelve externs with no lowering; the floors `nb-sys-clock-gettime` and `nb-now-ms` exist (`sys.chiral:1377-1393`). No `Clock` can be acquired: `lib/ports/` declares no acquisition, and `prog/samples/e42_supervisor_accept.prog:24-28` stubs `clock-open` "no rung-1 referent yet" | constrains: an ordering. The runner and the sessions wait on `sys-face/SF4` (`docs/arcs/sys-face-arc.md:181`), which wants the routing row and has no `Clock` acquisition named. The design's row at `:67` overstates the rung; the call is unchanged |
 | the spawn, `lib/runtime/proc.chiral:193-231` | the process ports per `records/author-calls.md:698` | `proc-spawn` under a written `Deadline` and `Grace`, `wait` returning a decoded `ExitStatus`; `wait4`'s `rusage` is null (`sys.chiral:465`) | agrees, and it fixes settlement 2's code reason |
 | the overflow test, `prelude.chiral:73-74` | `mulhu` refuses an overflowing product | `mulhu` is the unsigned high half; an `I64` product can carry a zero high half and a set sign bit | constrains: `tm-mul` answers unbounded when `(mulhu a b)` is nonzero or `(* a b)` is negative, operands non-negative |
 | the count source, `E38` | K1: `E38`'s synthesis over the loop template, the self-call priced one step and zero callee (`:259-268`) | `E38` is unbuilt. Its SPEC is triaged dead (`docs/elements/specs/E38-graded-cost-SPEC.md:13-15`); its redesign `enforcement/N30` is `status: blocked` on `records/author-calls.md:758`, `:759` and `enforcement/N56`. The first build's rules: a variable costs nothing, a case costs its scrutinee, one step and the `join` of its arms, an application its arguments, one step and the callee's seat, and "a call into the def's own recursion group costs top" (`docs/arcs/parts/enforcement-N30.md:197-202`); synthesis rides `TcR` and `CkR`, the seat on `t-pi` (`:246-248`) | constrains: an ordering, and K1's obligation stays on `E38`'s first build (design audit check 3, `enforcement-N72.md:396`). Step 3 reads the iteration's cost through `E38`'s own case rule, the false arm replaced by a variable; the self-call priced through a zero seat written on the def's type in the probe's copy of the `Sig`, synthesized outside the def's check |
 | the judge floor, `lib/evidence/gate-judge.chiral`, `tools/test/judge.sh:1-40` | a native judge | `judge_build` builds a raw entry with the promoted binary; `JB_LIB` builds over a scratch `lib/`; `seal.sh:47-104` builds probes over each mutant's scratch `lib/` | agrees: every library mutant is a probe built over a scratch `lib/`, and no mutant compiler is built |
-| the phase number, `tools/test/run-tests.sh:416` | 80 | the last registered phase is 61; 67 to 79 are claimed by SPECs (grep of `docs/elements/specs/`) | agrees: 80 |
-| the compiler closure, `prog/compiler.prog` | not named | `chirality_blob_file "lib:prog" prog/compiler.prog` resolves 72 modules, `typing/kernel` and `surface/parse` among them, no `evidence/` module and not `runtime/proc` | constrains: only step 5 is compiler source; steps 1 to 4 check the closure's blob byte-identical and promote nothing |
+| the phase number, `tools/test/run-tests.sh:416` | 80 | the last registered phase is 61; 62 to 79 are claimed by SPECs, 80 by `E84` and 81 by `E07` (grep of `docs/elements/specs/`; `E279`'s SPEC records the split) | constrains: 82 |
+| the compiler closure, `prog/compiler.prog` | not named | `chirality_blob_file "lib:prog" prog/compiler.prog` resolves 64 modules and the root in the working tree of 2026-11-08, `typing/kernel` and `surface/parse` among them, no `evidence/` module and not `runtime/proc` | constrains: only step 5 is compiler source; steps 1 to 4 check the closure's blob byte-identical and promote nothing |
 | the renderer's order, `enforcement-N72.md:296-298` | "the projection with its band beneath the exact count" | the ruling reads "seconds are always shown as an estimate with its error band, the counted bound beneath them exact" (`records/author-calls.md:770`) | constrains: the ruling's order, seconds above, the count beneath |
 
 - **Constraints carried into §3:** the sixth `Profile` field and four binders; shape-only
@@ -165,14 +166,15 @@ timing analysis for the band; how gas schedules and fuel meters price counted op
 > lie in the compiler's closure. Only step 5 does, and it leaves emission alone, so it
 > should converge at `C1 == C2`. Steps 1 to 4 touch `lib/evidence/`, `prog/` roots outside
 > `prog/compiler.prog`'s closure and `tools/`; each checks the closure's blob
-> byte-identical to step 0's, non-empty before the `cmp`, and promotes nothing.
+> byte-identical to the one its own step 0 run saved, non-empty before the `cmp`, and
+> promotes nothing.
 
 **The waits.**
 
 | step | waits on | compiler closure |
 |---|---|---|
 | 1 the library, the probe, Phase 82 | nothing | no |
-| 2 the runner and the benchmark roots | `sys-face/SF4`: `time-mono` routed and a `Clock` acquirable | no |
+| 2 the runner and the benchmark roots | `time-mono` routed, `sys-face/SF4`'s wanted routing row, and a `Clock` the raw runner can acquire, which `SF4` does not name and no roster row owns: `enforcement/N29` hands caps to `main`, and `env-open` is the interim precedent (`lib/ports/clock.port:35-40`). `SF4`'s state column reads `built` while nothing lowers `time-mono`, so step 0 reads the code, not the row | no |
 | 3 the count | `E38`'s first build promoted: `records/author-calls.md:758` and `:759` ruled, `enforcement/N56` landed, `N30` designed, `E38` re-specced and built | no |
 | 4 the first model module | steps 2 and 3 | no |
 | 5 the clause and the renderer | step 4 (a registry row) and `E38` (a def's cost) | yes, `C1 == C2` |
@@ -199,6 +201,9 @@ row stays below `built` until step 5.
   - Save the closure's blob, `chirality_blob_file "lib:prog" prog/compiler.prog`, its
     sha256 and size; save the `gate-check` baseline and
     `python3 tools/lens/lens.py check`'s count.
+  - Step 0 runs again at the start of every step, and that step compares against its own
+    run: other lanes edit closure files (`lowering/tal/sys`, `lowering/tal/target-linux`
+    today) and promote between steps, and steps 3 to 5 wait months on `E38`.
 - **Size:** 0 lines.
 
 ### Step 1: the library, the probe and Phase 82 (waits on nothing)
@@ -268,7 +273,7 @@ row stays below `built` until step 5.
     with a header naming E285, its kernel's template and its trip count; about 18 lines
     each.
   - `tools/bench/timing/calibrate.sh`, about 70 lines, headed
-    `# not-a-phase: a machine-local timed run; its readings are committed into a model module and phase 80 judges them`
+    `# not-a-phase: a machine-local timed run; its readings are committed into a model module and phase 82 judges them`
     (row 12, `enforcement-N72.md:313`). It resolves and compiles the eight roots with
     `bin/chirality-bin`, builds the runner through `judge_build`, and pipes the lines in;
     it times nothing itself.
@@ -352,7 +357,7 @@ row stays below `built` until step 5.
     `handle-profile-body` (`:1047-1073`) cases `mf-timing-of` after `mf-memory-of` and
     passes the key to `mk-profile`. About 22 lines. The needles of MU13 and MU14 are
     `(str-eq h "timing")` and the `(mf-ok (some k))` arm of `mf-timing-of`.
-  - `tools/test/profile-target.sh`: M3's needle (`:268-269`) set to the new body, its
+  - `tools/test/profile-target.sh`: M3's needle (`:269-270`) set to the new body, its
     replacement and red set unchanged; the grammar comment at `:6` gains `[(timing k)]`.
     3 lines.
   - `prog/timing-render.chiral`, entry `timing-render-main`, about 90 lines: stdin's first
@@ -361,9 +366,10 @@ row stays below `built` until step 5.
     the def's cost as `E38` synthesizes it for a global reference
     (`enforcement-N30.md:249-250`). It prints, in this order of precedence:
     `time: no timing model in profile <p>`; `unknown timing model <key>` with exit 1;
+    `time unbounded: count unbounded`, decided before the model's figures are read, so P4
+    holds whatever verdict this host's module states;
     `time unbounded: model <key> disagrees with its readings` when `tm-agree` fails;
-    `time unbounded: model <key> refused (<reasons>)`; `time unbounded: count unbounded`;
-    else `tm-render`'s first line. Beneath it always
+    `time unbounded: model <key> refused (<reasons>)`; else `tm-render`'s first line. Beneath it always
     `count <S|unbounded> steps <W|unbounded> words`, then the model's host and date line.
   - Phase 82: K1, K2, P1 to P5; five roots under `tools/test/samples/e285/`; MU13, MU14.
 - **Byte census:** `E261`'s form (`docs/elements/specs/E261-port-gate-SPEC.md:120`): every
@@ -371,7 +377,7 @@ row stays below `built` until step 5.
   once from the base commit, compiled serially under the promoted binary and under the
   candidate; every root agrees, refusals included. The record goes in the scratchpad, its
   counts in the commit message.
-- **Build:** `C1 == C2` expected, since emission is untouched. Phases 4 and 80 green, the
+- **Build:** `C1 == C2` expected, since emission is untouched. Phases 4 and 82 green, the
   full suite against step 0's baseline. Promotion.
 - **Size:** M. About 28 lines of compiler source in four files, 3 in `profile-target.sh`,
   about 90 of renderer, about 60 of judge and front end, five roots. Commit 5.
@@ -467,8 +473,8 @@ observation.
 | MU12 `template-off` | `timing-count.chiral`: `(tc-template-ok body)` to `true` | C5 | a branching body is refused, since its count is a bound |
 | MU13 `clause-unknown` | `parse.chiral`: `(str-eq h "timing")` to `false` | P1, P2, P4, P5 | the renderer's front end knows the clause |
 | MU14 `clause-unstored` | `parse.chiral`: `mf-timing-of`'s `(mf-ok (some k))` to `(mf-ok none)` | P1, P2, P4 | the key reaches the `Profile` |
-| MU15 `registry-drop` | `timing-models.chiral`: the `ccbox` row removed | R1, R2, P1 | every model file is registered and judged |
-| MU16 `count-edited` | `timing-model-ccbox.chiral`: k2 at `10^7`'s word count plus 1 | R1, C6 | the module's counts are `E38`'s, re-derived every run |
+| MU15 `registry-drop` | `timing-models.chiral`: the `ccbox` row removed | R2, P1, P4 | every model file is registered and judged |
+| MU16 `count-edited` | `timing-model-ccbox.chiral`: k2 at `10^7`'s word count plus 1 | C6; R1 as step 4 pins | the module's counts are `E38`'s, re-derived every run |
 
 C1 to C4, X5, K1 and K2 are controls with no mutant aimed at them; X5 and N1's sequence
 are green under every mutant but MU11, and K1 and K2 under all, since no mutant compiler
@@ -489,7 +495,8 @@ prints it.
   - `time-mono`'s routing row and a `Clock` acquisition: `sys-face/SF4`, and the profile
     handing caps to `main`: `enforcement/N29`;
   - N72 §2's row at `enforcement-N72.md:67` reads `time-mono` `built`; it is declared
-    and unlowered. A `doc-audit` of the design corrects the rung; the call is unchanged;
+    and unlowered. A `revisit` of the design, this SPEC's §2 clock row the trigger,
+    corrects the rung; the call is unchanged;
   - the step unit's overlap (N72 row 6) and the word once release lands (row 7): `E38`;
   - a model for a second machine (shredtower): one module and one registry row under this
     element, no roster row owed;
@@ -505,3 +512,78 @@ prints it.
   `N29`; [[arcs/sys-face-arc]] `SF4`; [[decisions/decision-timing-gate-run]];
   [[banks/profile]]; [[records/findings]] FD-82, FD-93; `records/author-calls.md:546`,
   `:698`, `:758`, `:759`, `:768`, `:770`; [[working-discipline]].
+
+## 6. SPEC audit, 2026-11-08
+
+Read against the bundle (`tools/pack/pack.py E285 --audit spec`) and the working tree.
+The base `66dfeab1` that §2 names is in the reflog. Of the files this SPEC edits, only
+`tools/test/run-tests.sh` carries another lane's hunk, as §2 says.
+
+**Verdict: PASS.** Two FLAGs, neither blocking.
+
+- **Citation truth.** Every `file:line` was opened: `kernel.chiral:65-66`, `:265`;
+  `totality-check.chiral:134`; `compile-front.chiral:431`; `parse.chiral:817-836`, `:834`,
+  `:842-865`, `:941-944`, `:972-990`, `:1025-1041`, `:1036`, `:1047-1073`, `:1071`, and
+  no other `mk-profile` site in `lib/`, `prog/` or `tools/`; `target-linux.manifest:1-18`;
+  `clock.port:32`; `crossing-wraps.chiral`, no time row; `sys.chiral:465-475`,
+  `:1377-1393`; `e42_supervisor_accept.prog:24-28`; `proc.chiral:193-231`;
+  `prelude.chiral:73-74`; `seal.sh:47-104`; `judge.sh:1-40`; `run-tests.sh:416`;
+  `working-discipline.md:15-50`; `E261`'s `:120`; `E38`'s `:13-15`; N30 `:197-202`,
+  `:246-248`, `:249-250`; N72 `:67`, `:91-96`, `:127-130`, `:135-141`, `:259-268`,
+  `:281-283`, `:292`, `:296-298`, `:305`, `:307`, `:311-313`, `:341-346`, `:396`,
+  `:401-426`; the decision's `:92`, `:101`, `:115`, `:117`, `:156-164`, `:178-190`,
+  `:206-213`; `author-calls.md:55`, `:546`, `:547`, `:698`, `:758`, `:759`, `:768`, `:770`;
+  `findings.md:3356`, `:3360`, `:3583`; `PRINCIPLES.md:67-68`, `:88-90`;
+  `decision-program-kinds.md:79`; `sys-face-arc.md:80`, `:181`; `ledger.md:538`;
+  `enforcement-arc.md:1656`. Settlement 1 (c) recomputed over `raw21.txt` and
+  `raw21p.txt` with N72's hand counts: one, none and one held-out benchmark under, pooled
+  k3 at `2·10^7` 0.686 of 981 ms, as stated. FIXes: the phase row read 80 and its claim
+  list was stale; Phase 82 is unclaimed in `docs/elements/specs/` and `run-tests.sh`
+  (62 to 79 claimed, 80 `E84`, 81 `E07`), and `calibrate.sh`'s header and step 5's
+  Build line said phase 80; the compiler closure resolves 64 modules and the root, not
+  72, a figure `E262`'s SPEC took at `4171db0c`; M3 is `profile-target.sh:265-271` and
+  its needle `:269-270`.
+- **Code-forces honesty.** Every target in §2 was opened. The clock row is the SPEC's own
+  finding: N72 `:67` calls `time-mono` built, nothing lowers it (`sys-face-arc.md:80`) and
+  no `Clock` can be acquired. §5 routed the correction to a `doc-audit`; it is new
+  information against an audited design, so it now names a `revisit` of the design with
+  §2's clock row as the trigger. Neither settlement contradicts the design or the
+  decision: the gate still holds each projection at or above the slowest run pooled over
+  sessions, the band is the decision's check 5 construction, and elapsed `CLOCK_MONOTONIC`
+  is the decision's §6 reading of N72 `:292`. CI17 (`author-calls.md:770`) asks for an
+  error band with the count beneath, as the renderer prints.
+- **Plan sizing.** Seven steps, six commits. Step 1 reads fixtures, no clock and no `E38`,
+  and lands alone. Steps 2 and 4 wait on the clock, steps 3 to 5 on `E38`. Only step 5
+  edits closure files, under the build rule with `C1 == C2` and the byte census. FIX: the
+  waits table named `SF4` for a `Clock` acquisition it does not carry; it now names the
+  acquisition as unowned, N29 and `env-open`'s interim form as the routes, and that `SF4`'s
+  state reads `built` while nothing lowers. FIX: steps 1 to 4 compared the closure's blob
+  to step 0's, which other lanes' closure edits and the months before `E38` would break;
+  step 0 now runs again at each step's start and each step compares against its own run.
+- **Gate soundness.** X1 to X9 recomputed: X1 `200 2800 2000` with tops 400, 600 and 480,
+  X2 and X3 480 under 500, X6 0.240 to 0.480. Each mutant's red set was derived by hand.
+  FIXes: MU1's X7 to X9 hold only when a refusal lists every failing check, now stated in
+  settlement 1's verdict row; MU1's X6 holds only when `P` is shown rounded down (239.55 ms
+  against 240), now stated beside `T` rounded up; P4 printed the refused line whenever the
+  committed model is refused, which the archived readings predict, and MU1 to MU6 would
+  then redden it outside their pins, so the renderer decides an unbounded count before it
+  reads the model; MU15 removes the only registry row, so R1 holds vacuously and P4
+  reddens: `R2, P1, P4`; MU16's one extra word moves no ceiling over a k2 count near
+  `3·10^7`, so R1 joins MU2's form, `C6; R1 as step 4 pins`. The judge is native on
+  `gate-seal.chiral`'s form and the shell front end judges nothing, per `:546`.
+- **Residue.** Every `E#` named is minted: `E38`, `E82`, `E241`, `E258`, `E261`, `E266`,
+  `E282`.
+- **Prior art.** §2 states FD-82 and FD-93, the queries run with no match, and three
+  questions as owed research. Neither settlement leans on them.
+
+FLAG, tier, not blocking: settlement 1 (c) cites the archived readings and step 2 the
+kernels under `.planning/wip-2026-11-07/scratch/n72/`, the session tier. Step 2 carries the
+kernels into `tools/bench/timing/`; the readings have no tracked home. Clerical for the
+session: give them one under `records/` and repoint.
+
+FLAG, not blocking: a `Clock` for the raw runner has no roster owner. Step 2 cannot start
+until one exists. Clerical for the session: amend `SF4`'s wanted line or seat it under
+`enforcement/N29`, then repoint the waits table.
+
+Not verified: the library and runner needles occur once each, since those files do not
+exist yet; MU5's low half, 0 for `2^62 · 200`, assumes the fixture's coefficient.
