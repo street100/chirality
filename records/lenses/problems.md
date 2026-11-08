@@ -2493,7 +2493,7 @@
 
 ### PRB-180 `nb-pool-read` checks its offset from below and never its length, so a negative length passes the bounds check and the read runs past the pool
 
-- state:    OPEN
+- state:    FIXED (in SPEC)
 - author:   unreviewed
 - note:     none
 - level:    source
@@ -2503,4 +2503,18 @@
 - evidence: the probes, kept at the session scratchpad as `e267/neg.chiral` and `e267/neg1.chiral`; `lib/lowering/tal/sys.chiral:1263`; `docs/elements/specs/E267-pool-read-returns-bytes-alone-SPEC.md` §4, the attack position
 - checked:  2026-11-08
 - owner:    `E267`, assigned 2026-11-08: the element already rewrites `nb-pool-read`, so its SPEC audit adds the refusal of a negative length with a gate row and a mutant. `E267` edits `nb-pool-read` and keeps its bounds arms, as its design settles (`docs/arcs/parts/emitted-speed-X14.md`, §5 question 3). Candidates: a third arm exiting on `len < 0` in the wrapper, or a refinement on the extern's length as `sock-recv` refines its count (`lib/ports/sock.port:69`)
+- from:     none
+
+### PRB-181 `nb-pool-write` compares its size with `off + len`, which wraps, so an offset near the top of `I64` passes the bounds check and the write runs at an address past the pool
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    `nb-pool-write-t`, `lib/lowering/tal/sys.chiral:1226-1248`; `lib/ports/pool.port:27`
+- claim:    A program that passes every check stays inside its buffers (PRB-147's claim, here at the extern seam).
+- measured: **2026-11-08** at `4082413a`, one probe compiled by `bin/chirality` (promoted `chirality-bin` sha256 `bb9240af0174b3a6…`, contained, rc 0) and run under `tools/contain/contain.sh -m 1024 -t 60`. It creates a 4,096 B pool, prints `before`, and writes the one byte of `(str->bytes "A")` at offset 9,223,372,036,854,775,807, computed by a helper. It prints `before` and dies of `SIGSEGV`, exit 139; the honest exit of the size arm is 234. The wrapper exits on `off < 0` and on `size < off + len` (`sys.chiral:1237-1248`); `off + len` wraps to a negative word, the second test reads false, and `nb-copy` writes at `base + off`. Read from source alone, with no run: `len` is a `Bytes` length and non-negative, so the wrap needs `off` within `len` of 2^63, and `base + off` then lands outside the canonical user half on x86-64, which is why the probe faults and writes no mapped byte. `E267`'s SPEC audit found it beside the same wrap in `nb-pool-read`, which `E267` closes by comparing `size - off < len` (that SPEC §2, the length's refusal).
+- evidence: the probe, kept at the session scratchpad as `e267/wrapw.chiral`; `lib/lowering/tal/sys.chiral:1243`; `docs/elements/specs/E267-pool-read-returns-bytes-alone-SPEC.md` §4, the attack position
+- checked:  2026-11-08
+- owner:    `E267` (FIXED in SPEC), assigned 2026-11-08 by the session: the SPEC's step 1 rewrites `:1243-1244` to `size - off` and `room < len`, with gate row R11 and mutant M-WRAPW (`docs/elements/specs/E267-pool-read-returns-bytes-alone-SPEC.md` §3, §4)
 - from:     none
