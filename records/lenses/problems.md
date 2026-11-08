@@ -2275,3 +2275,16 @@
 - checked:  2026-11-07
 - owner:    `checker-core/CK46`, opened 2026-11-07
 - from:     none
+
+### PRB-164 `read-all` is defined in both `lib/surface/sexp.chiral` and `prog/scriba/file-io.chiral`, so a blob holding both collides
+
+- state:    OPEN
+- author:   unreviewed
+- level:    module
+- about:    `lib/surface/sexp.chiral:273`; `prog/scriba/file-io.chiral`
+- claim:    A name a module defines for itself cannot be broken by another module (`lowering-and-emit` requirement 5).
+- measured: **2026-11-07**, read by `E84`'s SPEC: both files define `read-all`, so a root importing both fails to link. No root does today.
+- evidence: the two definitions
+- checked:  2026-11-07
+- owner:    `binary-split/B1`, where the readers live once
+- from:     none

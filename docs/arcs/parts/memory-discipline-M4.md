@@ -937,3 +937,5 @@ and `:140` cite into that range.
 - **R2.** `seal-bld`'s arm binds two run-time values; `sle-sub`'s cutoffs (`seal-erase.chiral:22-24`)
   move with the two `let`s.
 - **R3.** `E262` and `E84` order: whichever builds second writes `E84`'s names into the other's check.
+
+⚑ **2026-11-07, `E84`'s SPEC** (`docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md`): §10.3's "a long emit walk answers its error" cannot be expressed, since inside the block a cut at `n` looks like an exact fill; emit, JSON, sexp and `bytes-concat` allocate one guard byte past their bound and refuse a mismatched length after the seal, and ChaCha finishes with `bld-done`. §10.7's failed allocation cannot live in the TAL library files (E204 refuses a library routine reaching link-lib, and either library is linked whole into every image); it is a TAL instruction `ti-broom` with `nb-arena-try` linked only where used, and the build is about 870 compiler lines over 33 files. The mutant "cursor shifted by one" is built as MC, the value replaced by the cursor.

@@ -106,7 +106,7 @@ retype at the same seam, `runST (st >>= unsafeFreezeSTUArray)` (`HSARRAYST:50`, 
 > test, promote, generations from the same blob until two consecutive agree, a
 > non-empty check before every `cmp`, a stop at `C4`. A comment-only edit counts.
 > The compiler's own source names no buffer operation and its image gets no `buf-lib`,
-> so step 1 should converge at `C1 == C2`. Emission is touched, so a `C2 == C3`
+> so step 1 should converge at `C1 == C2`. Emission is touched, so a `C2 == C3` ⚑ *2026-11-07: lapses at `E84`'s step 4, when the compiler's readers route through `bytes-concat`.*
 > agreement is reported with sizes and the first differing byte.
 
 ### Step 0: the precondition and the baseline
