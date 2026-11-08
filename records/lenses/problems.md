@@ -2432,3 +2432,17 @@
 - checked:  2026-11-08
 - owner:    none. The harness's honesty class, beside `records/unit-lane.md:20` (two phases that never read `CHIRALITY_COMPILE`, repaired at `948b64f`)
 - from:     none
+
+### PRB-176 the matcher suite's corpus check needs about 5.8 GB, because the lint binary holds every byte it reads and its corpus has tripled
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    `tools/test/matcher.sh`, the G9 check and the M11 mutant run beside it; `prog/prose-lint.prog`
+- claim:    `tools/test/matcher.sh:62-64`: G9 runs `prose-lint.prog` over "the 80 files below", and the suite finishes in seconds.
+- measured: **2026-11-08**, under `tools/test/contain.sh -m 1024`: the built `prose-lint.prog` peaks at 24 MB on 5 corpus files (33 KB), 251 MB on 20 (353 KB), and passes 1024 MB on 40 (1.3 MB), about 700 bytes held per byte read. The corpus `docs/arcs docs/decisions docs/definitions` is 308 files, 8.2 MB, against 93 files at `d3ab4d39` when the gate was written, so one run needs about 5.8 GB and G9 makes two. The suite died at G9 on 2026-11-07 with the whole VM, under a cap of free memory less 1536 MB. The arena never frees (`records/author-calls.md:749`), so the growth is the language's, and the gate's input is unbounded.
+- evidence: the three slice runs above; `build/suite-full.log`, which ends at the G9 banner; `tools/test/matcher.sh:460`, `:521`, `:545`
+- checked:  2026-11-08
+- owner:    none. Freeing is `memory-discipline` M2; the gate's corpus size is the harness's
+- from:     none

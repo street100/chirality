@@ -21,7 +21,9 @@
 # cgroup is killed and removed and one line reports the exit code, the peak,
 # the cap and any OOM kill.
 #
-# The cap defaults to MemAvailable less 1536 MB of headroom for the session.
+# The cap defaults to 2048 MB, three times the largest phase measured
+# (650 MB). A cap sized off the guest's free memory let G9 grow to about 6 GB
+# on 2026-11-07 and the VM died with the session inside it, cap or no cap.
 # Inside a contained run CHIRALITY_CONTAINED is set and a nested call execs
 # COMMAND directly. Where the cgroup or namespace cannot be made, the run is
 # refused; CHIRALITY_UNCONTAINED=1 runs it bare, on the caller's say-so.
@@ -57,8 +59,8 @@ grep -qw pids "$CG/cgroup.controllers" && ! grep -qw pids "$CG/cgroup.subtree_co
 
 if [ -z "$MEM" ]; then
   avail=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)
-  MEM=$(( avail - 1536 ))
-  [ "$MEM" -ge 512 ] || refuse "only ${avail} MB available, under the 2048 MB a contained run needs"
+  MEM=2048
+  [ "$avail" -ge $(( MEM + 1536 )) ] || refuse "only ${avail} MB available, under the ${MEM} MB cap plus 1536 MB for the session"
 fi
 
 G="$CG/chirality-contain-$$"
