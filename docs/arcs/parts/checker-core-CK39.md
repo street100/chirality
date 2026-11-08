@@ -428,3 +428,5 @@ first-arm join, has no open row (the unrostered table's last row).
 
 **Next step:** the session runs `python3 tools/pack/pack.py checker-core/CK39 --mint`, then
 `design-to-spec` on the new element.
+
+⚑ **2026-11-08, `E286`'s SPEC:** MT2's red set also holds R2 (under the inverted guard the `(else c)` arm learns `c = k` from every guard and is admitted); the SPEC carries the corrected set and adds MT4, MT5, A8, R6.

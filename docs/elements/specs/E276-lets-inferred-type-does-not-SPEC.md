@@ -173,7 +173,7 @@ binder). Any other mover stops the build and is reported with its first diagnost
   - Make `W` (above). In `W`, write §4's twenty-two sources under `tools/test/samples/e276/`
     and check each on the base binary: R1 to R15, A1, A2, A3, A5 `OK`; A4
     `load: case branch type mentions branch binders`; L1 refused, its line recorded as
-    `L1-LINE` (`load: cannot prove refinement` unless `CK39` landed); `w.chiral`
+    `L1-LINE` (`load: cannot prove refinement` unless `CK39` landed); `w.chiral` ⚑ *2026-11-08: `E286`'s SPEC builds only after this element and re-pins L1 to `load: cannot prove refinement` in its own commit, so the other order never arises.*
     `load: cannot apply a non-function` (P3, P4). A different verdict stops the build.
   - Run the check census under the base binary and keep its records.
   - Save the `gate-check` baseline in `W` at the base commit, and record `$BASE`, the commit
