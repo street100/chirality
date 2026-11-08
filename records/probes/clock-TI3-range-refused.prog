@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(data Day () (day (d (refine I64 (>= -100000000000000) (<= 100000000000000)))))
+(def bad (-> I64 Day) (lam (x) (day x)))
+(def compile-main (=> I64 I64) (lam (n) (case (bad n) ((day d) d))))

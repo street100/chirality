@@ -145,7 +145,7 @@ Done when all six hold.
 |---|---|---|---|---|---|---|---|
 | `clock/TI1` | the crossing record: one read returning `at` (signed seconds from 0001-01-01 UTC), `frac` (refined nanoseconds), `mono` (nanoseconds, the clock the design picks between `CLOCK_MONOTONIC` and `CLOCK_BOOTTIME`), `err` (from `adjtimex`) and `sync` (synchronized, free-running, stepped), with the held last instant; routes `clock_gettime` on both clocks, adds the `adjtimex` floor. Waits on `:754` for acquisition | crossing | port | connect | 1 | open | unminted |
 | `clock/TI2` | `sleep-ms` and the monotonic read routed to their floors, so the supervisor and CN-04's scheduler read time through `Timer` and the record | crossing | port | connect | 1, 6 | open | unminted |
-| `clock/TI3` | `FixedDay`, a signed day count with day 1 Monday 1 January year 1, and the total conversions instant to fixed day to instant, floor division throughout | hinge | primitive | new | 2 | open | unminted |
+| `clock/TI3` | `FixedDay`, a signed day count with day 1 Monday 1 January year 1, and the total conversions instant to fixed day to instant, floor division throughout | hinge | primitive | new | 2 | designed | unminted |
 | `clock/TI4` | Gregorian and Julian dates as values in a named calendar, month and day refined, converted through `FixedDay` | calendar | primitive | new | 2, 3 | open | unminted |
 | `clock/TI5` | `Duration` (exact seconds and nanoseconds) and `Period` (calendar units) as distinct types: a `Duration` moves an instant, a `Period` moves a date in its calendar, and a `Period` on an instant is refused | calendar | law | new | 3 | open | unminted |
 | `clock/TI6` | the ISO week date as a third calendar view over `FixedDay` | calendar | primitive | new | 2 | open | unminted |

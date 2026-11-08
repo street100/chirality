@@ -1,0 +1,14 @@
+; probe: floor or truncation, per divisor shape. exit = sum of bits: a bit set means FLOOR for that case
+(import "prelude/prelude")
+(def bit (-> Bool I64 I64) (lam (b v) (case b (true v) (false 0))))
+(def compile-main (=> I64 I64)
+  (lam (x)
+    (let ((d (+ x 3)))
+     (- 200
+      (+ (bit (=i (/ (- 0 7) 2) (- 0 4)) 1)
+      (+ (bit (=i (/ (- 0 7) 3) (- 0 3)) 2)
+      (+ (bit (=i (/ (- 0 7) d) (- 0 3)) 4)
+      (+ (bit (=i (/ (- 0 1) 146097) (- 0 1)) 8)
+      (+ (bit (=i (% (- 0 7) 2) 1) 16)
+      (+ (bit (=i (% (- 0 7) 3) 2) 32)
+         (bit (=i (% (- 0 7) d) 2) 64)))))))))))
