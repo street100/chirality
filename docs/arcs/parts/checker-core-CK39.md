@@ -5,8 +5,8 @@ title: a refined expected type is pushed through a `case`'s arms and a `let`'s b
 kind: law
 origin: new
 req: 3
-status: draft
-updated: 2026-11-07
+status: audited
+updated: 2026-11-08
 ---
 
 # checker-core/CK39: a refined want pushed through `case` arms and `let` bodies
@@ -30,7 +30,7 @@ last changed at `5fb30345`; every line cited in them below is at `HEAD`.
   `cc-at` need.
 - **Boundary:** the check side only. No inferred type changes. An inferred `case`
   (a `let` value, a function argument at a plain type) keeps today's first-arm
-  join, PRB-48's mechanism, which is `checker-core/CK10`'s (`E9`). A let-bound
+  join, PRB-48's mechanism, named in the Wanted of `checker-core/CK10` (`E9`), a row that reads `built` while PRB-48 stays `owner: none`, so the join has no open row (§7). A let-bound
   literal keeps its inferred `I64`, so the row's Q3 as written stays refused (§3).
 - **Serves:** requirement 3 of [[arcs/checker-core-arc]], "A rule the tree records
   as refusing refuses every case it claims to refuse" (`docs/arcs/checker-core-arc.md:155-156`),
@@ -52,7 +52,7 @@ last changed at `5fb30345`; every line cited in them below is at `HEAD`.
 |---|---|---|---|
 | `check` sends every refined want to `check-against` before looking at the term | `lib/typing/kernel.chiral:1130-1134` | IMPLEMENTED | every check against a refinement |
 | `check-body` already pushes a plain want into a let body and into a case's arms | `t-let` to `check-let` at `:1150`; `t-case` to `check-case` with `(some want)` at `:1156` | IMPLEMENTED | every check against a non-refined want |
-| `check-let` infers the value, binds it, and checks the body through `check`, its comment stating the intent "routing through `check` so an expected refinement still fires" | `:1170-1190`, the comment `:1171-1172` | IMPLEMENTED | `check-body` only, so never with a refined want: `check` intercepts it at `:1133` |
+| `check-let` infers the value, binds it, and checks the body through `check`, its comment stating the intent "routing through `check` so an expected refinement still fires" | `:1174-1190`, the comment `:1171-1173` | IMPLEMENTED | `check-body` only, so never with a refined want: `check` intercepts it at `:1133` |
 | `check-case` threads `expected` as the result type of every arm | `:1503-1516`, `(cst expected none nil)` at `:1513` | IMPLEMENTED | `infer` with `none` (`:955`), `check-body` with `some` |
 | each arm is checked against the threaded type in the narrowed, field-bound context | `proc-branch2` `:1481-1493`: `narrow-branch` then `bind-fields`, then `check sig ctx2 amb body rtv` | IMPLEMENTED | `case-branches` |
 | the default arm is checked against the threaded type | `case-with-default` `:1527-1535` | IMPLEMENTED | `finish-case` |
@@ -107,8 +107,8 @@ Shape A's verdict measured on today's binary.
 | P16 | P15's control, the inner `let` dropped: `(let (z (lt-of 1000 5)) (need-lt z z))` | refused | |
 
 P13 is PRB-48's mechanism at a refined want: today `check-against` infers the
-whole case (`:1638`), the first arm gives `nat` with `a < b`, the false arm's `b`
-(`b <= a`) is refused against it, and the infer error is returned at `:1639`.
+whole case (`:1637`), the first arm gives `nat` with `a < b`, the false arm's `b`
+(`b <= a`) is refused against it, and the infer error is returned at `:1638`.
 Pushed, each arm meets `nat` alone.
 
 P15's mechanism, read: the inner let binds `n` at level 1, `lt-of n 5` evaluates
@@ -116,7 +116,7 @@ its codomain with `n` a neutral at level 1, a refinement carrying the fact
 `(< level 1)`. `infer-let3` returns it unchanged (`:1105-1110`); there is no
 `ensure-escapes` as a case arm has (`:1449-1455`). The outer let then binds `z` at
 level 1, so the fact reads "`z < z`", and `need-lt z z` wants exactly
-`(< level 1)`, which `sym-subset` finds (`lib/typing/refine.chiral:102`). The
+`(< level 1)`, which `sym-subset` finds (`lib/typing/refine.chiral:86-89`, called from `entails` at `:102`). The
 program asserts `5 < 5` and checks.
 
 ## 3. The delta
@@ -145,7 +145,7 @@ program asserts `5 < 5` and checks.
    `bget` answers `byte` (P8), which is `E84`'s own narrowed `bget`.
 5. **Hole H1, outside this row.** An inferred `let` leaks a refinement fact about
    its own binder (P15). Not this row's: a let checked against a want binds the
-   body's context correctly, and this row adds no inferred let. It gets a row (§6).
+   body's context correctly, and this row adds no inferred let. Rostered since as `checker-core/CK40`, `E276`, PRB-146.
 
 **Verdict:** a real delta: one dispatch in `check`, plus the gate that pins it.
 
@@ -170,7 +170,7 @@ program asserts `5 < 5` and checks.
 - **Form:** keep `check-against`; where it refuses (`:1643-1644`), retry a `t-case`
   or `t-let` through `check-body` with the refinement.
 - **Costs:** two checks of every refused term; two refusal messages to choose
-  between. P13 refuses inside the whole-term infer at `:1638-1639`, before the
+  between. P13 refuses inside the whole-term infer at `:1637-1638`, before the
   refused branch, so B must hook that error too or keep P13 refused, and hooking it
   retries after genuine errors in a scrutinee. It shares a branch with `CK36`'s
   hook, so the two rules' order becomes a decision.
@@ -224,13 +224,13 @@ Turner, "Local Type Inference" (TOPLAS, 2000); Rondon, Kawaguchi and Jhala,
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | route in `check` or fall back on refusal | RESOLVED: route in `check` | §4 B's costs; §2's scan and §5.1 give A the additivity B buys by construction |
+| 1 | route in `check` or fall back on refusal | RESOLVED: route in `check` | the kernel states the routed form as its intent, `check-let`'s comment at `lib/typing/kernel.chiral:1171-1173`, the port of `kernel.py` check's Let arm; §4 B's costs; §2's scan and §5.1 give A the additivity B buys by construction |
 | 2 | admit Q3, a let-bound literal read as its point | RESOLVED: not in this row | §3 item 3: it changes an inferred type, which `CK36` §5 question 2 refused for the same reason (Q5); no `E84` site needs it. The roster cell's Q3 clause is corrected (§6) |
-| 3 | does this close PRB-48 | RESOLVED: it narrows PRB-48, it does not close it | a case at a refined want stops being inferred, so its first-arm join stops refusing there (P13). PRB-48's own trigger is a case inferred as a `let` value at a plain type (P14), which this row never touches; the join is `checker-core/CK10`'s (`E9`, `docs/arcs/checker-core-arc.md:210`). A join would not subsume this row either: the join of Q2's literal arms is bare `I64` |
-| 4 | order against `CK36` | RESOLVED: independent, composing | `CK36` hooks `check-against`'s refused branch (`:1643-1644`), this row edits `check` (`:1133`). A pushed arm reaches `check-against` alone, so `CK36`'s rules prove a bitwise arm of a pushed case. One file, so the two builds run in series |
+| 3 | does this close PRB-48 | RESOLVED: it narrows PRB-48, it does not close it | a case at a refined want stops being inferred, so its first-arm join stops refusing there (P13). PRB-48's own trigger is a case inferred as a `let` value at a plain type (P14), which this row never touches; the join is named in `checker-core/CK10`'s Wanted (`E9`, `docs/arcs/checker-core-arc.md:210`), a row reading `built`, so it has no open row (§7). A join would not subsume this row either: the join of Q2's literal arms is bare `I64` |
+| 4 | order against `CK36` | RESOLVED: independent, composing | `CK36` (`E275`) hooks `check-against`'s refused branch (`:1643-1644`), this row edits `check` (`:1133`). A pushed arm reaches `check-against` alone, so `CK36`'s rules prove a bitwise arm of a pushed case. One file, so the two builds run in series. `E276` to `E279` are worked in §7, *Composition* |
 | 5 | t-ann over a case | RESOLVED: nothing to add | `infer-ann` checks its term against the annotation through `check` (`:1122`), so the push reaches a case under `the` already |
 | 6 | the gate's home | DEFERRED to the SPEC | as `CK36` §5 question 7 left its own |
-| 7 | H1, the let binder's fact escaping an inferred let | not this row | §6's unrostered table |
+| 7 | H1, the let binder's fact escaping an inferred let | not this row | §6's unrostered table; rostered since as `checker-core/CK40`, `E276` |
 
 No question here is the author's.
 
@@ -254,7 +254,7 @@ against that meet: P4's `x` has the parameter's floor and the guard's ceiling. T
 other polarity gets the complement, so P5's false arm is refused. The mutant that
 must redden is **MT2**, the pushed arm seeing the other arm's guard (the polarity
 at `narrow-branch`'s `(str-eq cn "true")` inverted for the checked path), under
-which P5 is admitted.
+which P5 is admitted and P4 refused.
 
 **What checks today still checks.** Suppose `check-against` accepts a case today.
 Then `check` at `base` passed and the whole-term infer gave `r1`, the first arm's
@@ -262,10 +262,10 @@ type, with `entails r1 cns`, and every later arm and the default arm passed
 `check-against` at `r1`. Pushed, the first arm's infer gives `r1` again and
 `entails r1 cns` holds. A later arm passed at `r1` either by an inferred type
 entailing `r1`, which entails `cns` since `entails` is transitive (interval bounds,
-holes through the bounds, symbolic facts as a subset, `lib/typing/refine.chiral:93-102`),
+holes through the bounds, symbolic facts as a subset, `lib/typing/refine.chiral:93-102`; and through emptiness, since a non-empty type never entails an empty one: its bounds sit inside the empty one's and its own holes must cover them),
 or as a literal satisfying `r1`, which then carries no symbolic fact (`:125-132`),
 so `cns` carries none either and the literal satisfies `cns`. The let is the same
-argument over one body. So a refused push implies a refused `check-against`, and
+argument over one body. A later arm that is itself a `case` or a `let` passed `check-against` at `r1` by its own inferred type, so by transitivity it would pass at `cns` and, by induction on the term, so does its push; `E275`'s rescue composes the same way (§7). So a refused push implies a refused `check-against`, and
 §2's scan shows the case never arises in the tree.
 
 **The checker's own arithmetic.** This row computes nothing: it routes. PRB-17's
@@ -282,7 +282,7 @@ today; no new bound is built.
 - **Catalog row:**
   `| E<NN> | **A refined want pushed through case arms and let bodies**: check routes a t-case or t-let against a v-refine to check-body, which already checks each arm in its guard-narrowed, field-bound context, the default arm, and the let body with its binder bound, against the refinement; every other term keeps check-against; no inferred type changes | law | bidirectional checking, an elimination's branches checked against the context's type; research owed on Dunfield and Krishnaswami 2021, Pierce and Turner 2000, Rondon, Kawaguchi and Jhala 2008 | internal | check sent every refined want to check-against, which infers the whole term, so a cond of literals could not be declared to return byte (CK36 Q2) and a case at a refined want met PRB-48's first-arm join; E84's esc-char and cc-at wait on it | SH |`
 - **Ledger row:**
-  `| E<NN> | kernel | design | A refined want pushed through case arms and let bodies: check's v-refine arm sends t-case and t-let to check-body. Check: admits A1 (case (=i c 110) (true 10) (false 92)) at byte, A2 (let (x c) 10) at byte, A3 x : nat, (case (<i x 256) (false 0) (true x)) at byte, A4 JSON esc-char at (-> byte byte), A5 cc-at over a byte read, A6 (case m ((some v) 10) (_ 20)) at byte, A7 (case (<i a b) (true a) (false b)) at nat; refusals R1 (false 300) arm at byte, R2 esc-char at (-> I64 byte), R3 A3 with the bodies swapped, R4 (let (x c) 300) at byte, R5 default arm 300 at byte; limit L1 (let (x 10) x) at byte stays refused; mutants, each red: MT1 the route passes base for the refinement (R1, R4, R5 admitted), MT2 the pushed arm sees the inverted guard (R3 admitted), MT3 the pushed arms checked unnarrowed (A3 refused); the census of prog/ roots that check, before equal to after; gate home settled in the SPEC; BUILD RULE C1 == C2 | checker-core/CK39 | SH |`
+  `| E<NN> | kernel | design | A refined want pushed through case arms and let bodies: check's v-refine arm sends t-case and t-let to check-body. Check: admits A1 (case (=i c 110) (true 10) (false 92)) at byte, A2 (let (x c) 10) at byte, A3 x : nat, (case (<i x 256) (false 0) (true x)) at byte, A4 JSON esc-char at (-> byte byte), A5 cc-at over a byte read, A6 (case m ((some v) 10) (_ 20)) at byte, A7 (case (<i a b) (true a) (false b)) at nat; refusals R1 (false 300) arm at byte, R2 esc-char at (-> I64 byte), R3 A3 with the bodies swapped, R4 (let (x c) 300) at byte, R5 default arm 300 at byte; limit L1 (let (x 10) x) at byte stays refused; mutants, each red: MT1 the route passes base for the refinement (R1 to R5 and L1 admitted), MT2 the pushed arm sees the inverted guard (R3 admitted, A3 refused), MT3 the pushed arms checked unnarrowed (A3 refused); the census of prog/ roots that check, before equal to after; gate home settled in the SPEC; BUILD RULE C1 == C2 | checker-core/CK39 | SH |`
 - **Size:** 1 compiler file, about 4 lines in `check` (`lib/typing/kernel.chiral:1130-1134`)
   and the `:1127-1129` comment amended to name the two routed forms. The gate: 13
   check rows, three mutants, one census comparison, about 80 to 120 lines wherever
@@ -304,3 +304,127 @@ today; no new bound is built.
 | H1: an inferred `let` returns a body type carrying a fact about its own binder, which the next binder at that level inherits: P15 checks a program asserting `5 < 5` | `infer-let3` (`lib/typing/kernel.chiral:1103-1110`) has no `ensure-escapes` (`:1449-1455`). Every index parameter at `(refine I64 (>= 0) (< n))` (`lib/memory/buf.chiral:42-61`) is a consumer of such a fact; reaching one is unmeasured | a PRB row in `records/lenses/problems.md`, and a `checker-core` row beside `CK10`: the inferred let refuses, or drops, a fact naming its binder |
 | sexp's `CH-NL` and `CH-TAB` declared at `byte` | `lib/surface/sexp.chiral:61-62` declare `I64`, so sexp's `esc-char` stays refused with this row built (§3 item 4) | `E84`'s rewrite, already named by `CK36` §2 |
 | pinned sources on bidirectional checking of branches | §4's prior art names them unpinned | a `research` run, an `FD` row |
+| PRB-48's remainder: an inferred `case` takes its first arm's type and refuses a later arm outside it (P14), with no open row | `checker-core/CK10` (`docs/arcs/checker-core-arc.md:210`) names the `let`-over-`case` case in its Wanted and reads `built`; PRB-48 (`records/lenses/problems.md:669`) is `owner: none`. This row narrows it at refined wants only | a `checker-core` row for the join of an inferred case's arms, and PRB-48's `owner:` line pointed at it |
+
+## 7. Design audit, 2026-11-08
+
+`pipeline-audit` at DESIGN level, at `1486193c`. **Verdict: PASS.** No blocking FLAG. The
+mint is the session's: this run writes neither the arc, the catalog nor the ledger, so
+`python3 tools/pack/pack.py checker-core/CK39 --mint` is owed, and it takes the next number
+free tree-wide, since the arc holds no band. `git rev-list 92e74bd9..HEAD -- lib prog bin` is
+empty, so every `lib/` line §2 read still holds, and `bin/chirality-bin` at `HEAD` is the binary
+§2 probed, sha256 `17a6769dc042…`. Every `lib/` line was read by `git show HEAD:`.
+
+**What holds.** Every §2 citation says what §2 says, apart from the FIXes below: `check` at
+`:1130-1134` and its comment `:1127-1129`; `check-body`'s `t-let` and `t-case` arms at `:1150`,
+`:1156`; `check-let3`'s body check at `:1188`; `infer-let3` `:1103-1110`; `infer-ann` `:1113-1125`
+with its `check` at `:1122`; `ensure-escapes` `:1449-1455`; `proc-branch2` `:1481-1493`, the
+narrowing at `:1483` computed before the `rty` split, so the inferred, the plain-checked and the
+pushed arm share one narrowed context; `check-case` with `(cst expected none nil)` at `:1513`;
+`infer`'s `none` at `:955`; `case-with-default` `:1527-1535`, the default in the unnarrowed `c`
+at `:1533`; `unann-lit`, `check-against` with both refusals at `:1643-1644`; `base-cns`,
+`learn-ops`, `apply-ops`, `narrow-branch` `:1709-1721`; `entails` at `refine.chiral:93-102` and
+`satisfies` at `:125-132`; `sexp.chiral:61-62`; PRB-48 at `problems.md:669`; requirement 3 at
+`checker-core-arc.md:155-156`. The census holds: 35 lines under `lib/` and `prog/` carry
+`(refine `, 31 of them code, as §2 lists; no global type alias names a refinement. Not phantom:
+no bank the arc names builds the push (`capability`, `erasure`, `verification` grepped for the
+check rule), and `E275`'s SPEC lists this row as its non-goal.
+
+**FIXes, in place; no cited line moved, the one new line is the unrostered table's last row.** (1) `check-let` `:1170-1190` to
+`:1174-1190`, the comment `:1171-1173`. (2) P13's infer at `:1637`, its error returned at `:1638`
+(was `:1638`, `:1639`), and Shape B's `:1637-1638`. (3) `sym-subset` cited at its def
+`refine.chiral:86-89`, called at `:102`. (4) Question 1 cites the settled source, `check-let`'s
+comment, the kernel's own statement of the routed form. (5) The ledger row's mutant red sets
+were short: MT1, routing with `base`, checks every routed term at bare `I64`, so it admits R2
+and R3 and the limit L1 as well as R1, R4, R5 (probes `m/`, six sources, each `OK` at `I64`);
+MT2 inverts the guard both ways, so A3 refuses under it as R3 is admitted (P5 and P4 are exactly
+those two arms). MT3's set, A3 alone, holds: no other row's arm needs its guard. (6) PRB-48's
+owner: `CK10` reads `built` and PRB-48 `owner: none`, so §1 and question 3 no longer read the
+join as a live row's, and the unrostered table carries it. (7) H1 rostered as `CK40`, `E276`.
+(8) §5.1's additivity proof named transitivity's emptiness case and the induction over a nested
+`case` or `let` arm, which it used without saying.
+
+**Probes re-run,** one `bin/chirality check` each on that binary over a `git archive` of `bin`,
+`lib` and `prog` at `HEAD`, in
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/ck39a/`
+(sources in `p/`, `h/`, `m/`, each verdict beside it as `.out`). P1 to P16, 26 sources: every
+verdict §2 records. No compiled program was run.
+
+**The proof, checked.** Today's `check-against` on a `case` accepts only through
+`refine-entails?` on the whole term's inferred type, since `unann-lit` of a `case` or `let` is
+`none`. That type is the first arm's `r1`, `ensure-escapes` having refused any `r1` naming a
+field, so the shifted and unshifted `r1` carry one constraint. Pushed, the first arm infers the
+same `r1` in the same `ctx2`. A later arm passed at `r1` by entailment, by a literal (with `r1`
+free of facts, so `cns` too, and the literal off every hole of `cns`, since `holes-ok` puts each
+such hole outside `r1`'s range or among its holes), or, being a `case` or `let`, by its own
+inferred type: each passes at `cns`. `entails` is transitive in all four parts and through
+`is-empty`: a middle type empty by `lo > hi` forces the first empty; one empty by holes forces
+every point of the first into the first's holes, which `is-empty`'s size guard then counts.
+Usage is the same: today's `u` is `check-case` at `base`, each arm's check at `base`; pushed, each
+arm's `check-against` returns its own check at `base`. **Hunt for a loss**, today's verdict
+beside the pushed model (`(the W arm)` on each arm, §2's method): a default arm, h04 `OK`, `OK`;
+a literal later arm, h03 `OK`, `OK`; a nested `case` in a later arm, h05 `OK`, `OK`; a guard
+contradicting the parameter, h01 refused, `OK`, the true arm unreachable and admitted by
+emptiness, sound as `E10`'s narrowing is; a `let` whose body is a `case`, h02 refused, `OK`; the
+three defs the neighbours' gates write that return a refinement through a `case`, `lt-of`
+(`E276`'s header, `E279`'s `ltof`), `lt0-of` (`E276` R14) and `rd` (`E277`'s header): h06, h07,
+h08, each `OK` today and pushed. None lost. **Polarity:** the push adds no narrowing and changes
+only the type an arm is checked against; an arm without a floor, h09, and an arm whose guard
+narrows another variable, h10, refuse, and P5 refuses the wrong arm. The want is a value over
+levels formed in `c`: `ctx2` only replaces types and binds fields at `ctx-len c` and above, and
+a `let`'s binder sits at `ctx-len c`, so `cns` names the same variables in every arm and names no
+binder the push introduces, unless the want itself carries a leaked level (below).
+
+**Sites,** extending §2's scan: an s-expression walk over every `.chiral`, `.prog` and `.port`
+under `lib`, `prog` and `tools/test` at `HEAD`, 694 files, for a def whose final codomain is a
+refinement, a `the` at a refinement, and a `case`, `let`, `cond`, `if` or `when` argument at a
+refined parameter or constructor field (20 names), sanity-checked on a planted file that holds
+one of each: one hit, `tools/test/samples/e259/t2_carried.prog:10`, a def returning a refinement
+through `arr-get`, an application. No gate judge carries a refined source as a string. So no
+root and no gate fixture at `HEAD` reaches the routed branch.
+
+**Composition with `E275` to `E279`.** Composed kernel: the `E279` audit's, `HEAD`'s `lib/` with
+all five SPECs' step 1 applied (`scratchpad/e279a/r2/joint/lib/typing/kernel.chiral`, 1924
+lines). `check` and its comment, `check-body`, `subsume` and `check-let` through `check-let3` are
+byte-identical there to `HEAD`'s `:1127-1190`, at `:1259-1322`; the pushed arm's path in
+`proc-branch2` is unchanged, only its infer arm's `ensure-escapes` call taking `E276`'s fourth
+argument. So this row's edit composes by text in any order. It lands at `:1130` at `HEAD`, `:1134`
+after `E275`, `:1141` after `E276`, `:1145` after both, `:1262` after all five; the SPEC takes it
+by text.
+- `E275`: no row moves. Every A and R row puts a bitwise application, never a `case` or `let`,
+  at the want. Its walk's leaf on a whole `case` or `let` stops being reached at a refined want.
+  Its rescue keeps what it admits: a whole case rescued at `[0, h1]`, `h1` read from `r1`, is
+  pushed as arms each rescued at a ceiling at most `h1`, since an arm entailing `r1` or rescued
+  against it reads within `[0, h1]`, and a bitwise arm reads by `bt-op`, never wider than the
+  leaf it replaces.
+- `E276`: L1 moves. With this row in, in either order, L1 reads `load: cannot prove refinement`
+  (by reading: the body `(lt-of n 5)` infers `(< n)`, which does not entail `(< 1000)`, and `E275`'s walk reads no range from an application of a global). If `E276` lands first, this
+  row's build re-pins Phase 73's L1 from `LET` to that line and takes L1 out of `E276`'s MT1 red
+  set, the two places `E276`'s SPEC conditions on this row (`:446`, `:526`). No other `E276` row
+  holds a `let` or `case` at a refined want. `E276`'s list of positions reaching `infer-let3`
+  (`:65`) loses `check-against`'s whole-term infer of a `let`.
+- `E277`: no row moves. Its re-check at `seat-none` calls `check`, which routes a `case` or `let`
+  argument at a refined dependent seat; the effect verdict is the same, the arms checked at the
+  same ambient. Its header's `rd` is rerouted and still checks (h08).
+- `E278`: no row moves. It changes evaluation and conversion; the pushed path evaluates no term.
+- `E279`: no row moves. A want whose operand would be dropped becomes `unresolved` and never
+  reaches the `v-refine` arm this row edits; `seat-check` wraps `check` unchanged. `ltof` is
+  rerouted and still checks (h06).
+- **Order.** No verdict needs another order, but this row should build after `E276` and `E278`.
+  Before them a want can carry a level past its own context (PRB-146's leak, PRB-148's `stuck`),
+  and a pushed arm whose type names a field at that level could match it where today's
+  `ensure-escapes` refuses the whole case. The class is theirs, not new, and not probed: no
+  source builds such a want without the leak, which `E276` R9 and R15 refuse at the inner `let`.
+  After `E278` and `E279`, then, as the queue already runs them, with the `E276` re-pin in this
+  row's build step. `E84`'s step 0 waits on this row (`E84`'s SPEC `:87`, `:214`): JSON
+  `esc-char` and `cc-at` check after it (P6, P8), sexp's `esc-char` after its globals move to
+  `byte`.
+
+**Prior art** stands as §4 states it: three sources unpinned, owed to a `research` run (the
+unrostered table's third row).
+
+**FLAGs:** none blocking. **Holes, each owed a row:** PRB-48's remainder, the inferred case's
+first-arm join, has no open row (the unrostered table's last row).
+
+**Next step:** the session runs `python3 tools/pack/pack.py checker-core/CK39 --mint`, then
+`design-to-spec` on the new element.
