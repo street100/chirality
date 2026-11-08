@@ -2343,7 +2343,7 @@
 
 ### PRB-169 `bbuf-get` returns a bare `I64` though its load zero-extends a byte, so once `E84` narrows writes a byte slot cannot be copied to a byte slot
 
-- state:    OPEN
+- state:    FIXED (in SPEC)
 - author:   unreviewed
 - level:    element
 - about:    `bbuf-get`, `lib/memory/buf.chiral:61`; its lowering `i-bget`, `lib/lowering/upper/lower.chiral:239`
@@ -2351,7 +2351,7 @@
 - measured: **2026-11-08**, read by the `memory-discipline/M14` design: `E84` narrows `bget` and `bbuf-put` to the byte range but leaves `bbuf-get` at `I64`, so `(bbuf-put … (bbuf-get …))` is refused after `E84`; `M14` narrows `hbuf-get` the same way for its carrier.
 - evidence: `docs/arcs/parts/memory-discipline-M14.md`
 - checked:  2026-11-08
-- owner:    `memory-discipline/M4` (`E84`), by a revisit of its SPEC
+- owner:    `memory-discipline/M4` (`E84`), by a revisit of its SPEC ⚑ *2026-11-08, `records/memory-discipline.md` MD-16: `E84`'s SPEC narrows `bbuf-get` at step 1 (row V13, mutant MG); fixed in the tree when step 1 lands.*
 - from:     none
 
 ### PRB-170 `solve-slots` swallows a constructor argument's refusal and reports that the type parameters cannot be inferred
