@@ -1,0 +1,7 @@
+id: GSWTCONFIG
+url: https://raw.githubusercontent.com/bytecodealliance/wasmtime/31307410b6b909092275e3b9dddf69df7eb9c99f/crates/wasmtime/src/config.rs
+origin: raw
+pinned: 2026-11-08
+sha256: a969199d5fbf3be908cb92d62eda08d6fea354fdcd4bba56c768fbfcdfa58e2d
+lines: 5429
+bytes: 239101

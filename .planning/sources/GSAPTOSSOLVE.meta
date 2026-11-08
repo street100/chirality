@@ -1,0 +1,7 @@
+id: GSAPTOSSOLVE
+url: https://raw.githubusercontent.com/aptos-labs/aptos-core/6137e8f7ee8e8b944568a3faf86c2064440edf17/aptos-move/aptos-gas-calibration/src/solve.rs
+origin: raw
+pinned: 2026-11-08
+sha256: 81874771019bf9630af5ef23308040028c79b99a1d546055f6bfe2f7c239a4c8
+lines: 199
+bytes: 6469

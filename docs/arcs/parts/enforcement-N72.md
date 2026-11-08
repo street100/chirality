@@ -155,11 +155,12 @@ because "variations never" reduce the run time; a cloud machine's min to max
 range is about 150% of the mean. Queries over `records/findings.md` for `gas
 schedule`, `gas cost`, `fuel meter`, `BHive`, `uops`, `icount` and
 `params-estimator` return 0, and `calibrat` and `cost model` return nothing on
-the subject. **Owed research, unpinned:** how published systems price counted
-operations by measured time on a reference machine (Ethereum's gas schedule,
-NEAR's parameter estimator, which is recalled as counting instructions under
-QEMU, and Wasmtime's fuel), and measurement-based probabilistic timing
-analysis for the band. None of it changes §5's call, which rests on the run
+the subject. **Pinned at FD-170** (`records/findings.md:5450`, 2026-11-08): Ethereum
+prices per fork from a target time per block and reprices after measured
+underpricing; NEAR takes the higher of wall time and a QEMU instruction count
+on minimum hardware; Aptos fits least squares over medians; Wasmtime's fuel
+is uncalibrated; none holds a price at or above the slowest run. Still
+unpinned: measurement-based probabilistic timing analysis for the band. None of it changes §5's call, which rests on the run
 above.
 
 **The position sweep does not apply.** This row designs no primitive that

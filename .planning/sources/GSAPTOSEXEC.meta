@@ -1,0 +1,7 @@
+id: GSAPTOSEXEC
+url: https://raw.githubusercontent.com/aptos-labs/aptos-core/6137e8f7ee8e8b944568a3faf86c2064440edf17/aptos-move/e2e-tests/src/executor.rs
+origin: raw
+pinned: 2026-11-08
+sha256: e7944022dbeac6fbd74280b863a4946f24e5de2f6bc0b8b267e178be6eae9ba7
+lines: 1386
+bytes: 51658

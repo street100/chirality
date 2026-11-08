@@ -1,0 +1,7 @@
+id: GSAPTOSMATH
+url: https://raw.githubusercontent.com/aptos-labs/aptos-core/6137e8f7ee8e8b944568a3faf86c2064440edf17/aptos-move/aptos-gas-calibration/src/math.rs
+origin: raw
+pinned: 2026-11-08
+sha256: cc39333a71e579c9c86d132b01739b61437866685fb25654a7004c671841fc7e
+lines: 271
+bytes: 7912

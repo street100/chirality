@@ -156,8 +156,13 @@ figures. Queries over `records/findings.md`: `MBPTA`, `extreme value`,
 `CPU time` (4) and `fuel` (7) match rows on other subjects. **Owed research, unpinned:**
 how published calibrations pick the clock on a virtualized host (elapsed, CPU, CPU less
 steal); measured high-water mark plus margin practice and measurement-based probabilistic
-timing analysis for the band; how gas schedules and fuel meters price counted operations
-(Ethereum, NEAR's parameter estimator, Wasmtime). Neither settlement leans on them.
+timing analysis for the band. The gas and fuel question is pinned since at FD-170
+(`records/findings.md:5450`): Ethereum fixes each price per fork from a target time
+per block and reprices after measurement shows underpricing (EXP by 4 to 8, SLOAD by 4),
+NEAR takes the higher of wall time and a QEMU instruction count against 1 Tgas per ms,
+Aptos fits least squares over median times, Wasmtime's fuel is one per operator and
+never calibrated; none holds a price at or above the slowest run, so this element's
+gate is stricter than every surveyed meter. Neither settlement leans on them.
 
 ## 3. Change plan (ordered, commit-sized)
 

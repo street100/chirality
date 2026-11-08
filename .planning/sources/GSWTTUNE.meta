@@ -1,0 +1,7 @@
+id: GSWTTUNE
+url: https://raw.githubusercontent.com/bytecodealliance/wasmtime/31307410b6b909092275e3b9dddf69df7eb9c99f/crates/environ/src/tunables.rs
+origin: raw
+pinned: 2026-11-08
+sha256: 5ffeeeee2a0b45f5b3aa66684c2ec220f3b6a92b52db62b779c5a308078706d9
+lines: 759
+bytes: 26738
