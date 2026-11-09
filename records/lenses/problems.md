@@ -2829,3 +2829,12 @@
 - checked:  2026-11-09
 - owner:    `checker-core/CK58`, opened 2026-11-09
 
+### PRB-211 the claim that a native-lib routine can end in `nb-arena-fail` (diagnostics L5's Shape E) is refused by `E204`
+
+- state:    OPEN
+- found:    2026-11-09, by `E302`'s SPEC (`docs/elements/specs/E302-splitting-string-costs-length-byte-SPEC.md`)
+- claim:    `docs/arcs/parts/diagnostics-L5.md:332-339` calls Shape E constructible: a run-time arm in a native-lib routine ending in `nb-arena-fail`. `E204` (`lib/lowering/compile-emit.chiral:310-316`, applied at `:380`, pinned by Phase 37 row E1 at `tools/test/extern-honesty.sh:150-154`) refuses any native-lib call to `nb-arena-fail`.
+- measured: By reading the code and the gate. It leaves `E302`'s run-time arms (PRB-206's negative start, PRB-209's end past the length) with no trap to end in until `diagnostics/L6` (`docs/arcs/diagnostics-arc.md:280`) builds.
+- checked:  2026-11-09
+- owner:    `diagnostics/L6` and the decision `decision-bounds-trap-form`, whose text the L5 claim feeds; `E176` re-checks its trap re-point against it
+
