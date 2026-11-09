@@ -1,0 +1,11 @@
+; E277 C09: an effectful length at bbuf-fill-from's w n seat, a dependent seat the census finds
+(import "prelude/prelude")
+(import "memory/seal")
+(import "memory/buf")
+(import "ports/process")
+(def lo (refine I64 (>= 1) (< 576460752303423488)) 1)
+(def hi (refine I64 (>= 1) (< 576460752303423488)) 4000)
+(def rd (=> I64 (refine I64 (>= 1) (< 576460752303423488)))
+  (lam (t) (case (<i (heap-allocated unit) t) (true lo) (false hi))))
+(def c (=> I64 I64) (lam (t) (seal I64 (row top) (lam (s u) (let (bb (bbuf-new s 4 0)) (case (bbuf-fill-from s (rd t) bb (str->bytes "abcd") 0) ((unit) 0)))))))
+(def compile-main (=> I64 I64) (lam (n) 0))

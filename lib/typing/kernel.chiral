@@ -1071,6 +1071,36 @@
                            ((ck-ok ru) (tc-ok (v-type (max-lvl l1 l2)) (uzero (ctx-len c))))))
             (_ (tc-err (r-judged (subj-none) (jg-pi-cod))))))))))
 
+; E277 (checker-core/CK41): a dependent seat is a pure seat. An argument whose text
+; can reach a type is checked at seat-none as well: at a 1 or w seat, in an ambient
+; that is not already pure, when the argument is no value and the rest of the arrow,
+; its codomain or its seat row, uses the binder. ub-at reads the use by syntax, a
+; case's scrutinee and arms included. The ambient is read only by seat-sub and
+; seat-refusal, so a re-check that fails at seat-none fails by an effect.
+(def dep-val? (-> Term Bool)
+  (lam (t)
+    (case t
+      ((t-var i) true) ((t-lit-i v) true) ((t-lit-s v) true)
+      ((t-lam b) true) ((t-global n) true) ((t-prim n) true)
+      (_ false))))
+(def clos-uses0 (-> Clos Bool) (lam (k) (case k ((clos env body) (ub-at 1 0 body)))))
+(def dep-seat? (-> I64 Qty Value VSeat Clos Term Bool)
+  (lam (lvl q amb s cod a)
+    (case (dep-val? a)
+      (true false)
+      (false (case (qeq q (q0))
+        (true false)
+        (false (case (row-vle lvl amb seat-none)
+          (true false)
+          (false (or (clos-uses0 cod) (clos-uses0 (vseat-row s)))))))))))
+(def dep-pure (-> Sig Ctx Value Qty VSeat Clos Term Value CkR)
+  (lam (sig c amb q s cod a dom)
+    (case (dep-seat? (ctx-len c) q amb s cod a)
+      (false (ck-ok nil))
+      (true (case (check sig c seat-none a dom)
+              ((ck-err m) (ck-err (r-judged (subj-none) (jg-dep-effectful))))
+              ((ck-ok u) (ck-ok u)))))))
+
 ; application: f must infer to a Pi; check the arg against the domain; usage is
 ; u_f + q * u_a (the QTT app rule); result type is the codomain at the arg.
 ; E171: a Pi that crosses (`s`) applies only at a seat that does (`seat-sub`).
@@ -1088,10 +1118,13 @@
         (case (check sig c (seat-at q amb) a dom)
           ((ck-err m) (tc-err m))
           ((ck-ok au)
-            (let (av (eval-term (env-of c) a))
-              (case (seat-sub (ctx-len c) (clos-apply (vseat-row s) av) amb)
-                (false (tc-err (r-judged (subj-none) (seat-refusal amb))))
-                (true (tc-ok (clos-apply cod av) (uadd fu (uscale q au)))))))))
+            (case (dep-pure sig c amb q s cod a dom)
+              ((ck-err m) (tc-err m))
+              ((ck-ok du)
+                (let (av (eval-term (env-of c) a))
+                  (case (seat-sub (ctx-len c) (clos-apply (vseat-row s) av) amb)
+                    (false (tc-err (r-judged (subj-none) (seat-refusal amb))))
+                    (true (tc-ok (clos-apply cod av) (uadd fu (uscale q au)))))))))))
       (_ (tc-err (r-judged (subj-none) (jg-apply-nonfn)))))))
 
 ; let (infer mode): infer the val's type + usage in the outer ctx, bind it at q,

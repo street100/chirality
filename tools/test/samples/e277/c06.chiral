@@ -1,0 +1,12 @@
+; E277 C06: an effectful length at hbuf-from-arr's w n seat, a dependent seat the census finds
+(import "prelude/prelude")
+(import "memory/seal")
+(import "memory/buf")
+(import "ports/process")
+(def lo (refine I64 (>= 1) (< 576460752303423488)) 1)
+(def hi (refine I64 (>= 1) (< 576460752303423488)) 4000)
+(def rd (=> I64 (refine I64 (>= 1) (< 576460752303423488)))
+  (lam (t) (case (<i (heap-allocated unit) t) (true lo) (false hi))))
+(extern mk-harr (=> (w n I64) (Harr n)))
+(def c (=> I64 I64) (lam (t) (seal I64 (row top) (lam (s u) (case (hbuf-from-arr s (rd t) (mk-harr (rd t))) (_ 0))))))
+(def compile-main (=> I64 I64) (lam (n) 0))

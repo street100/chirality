@@ -1,0 +1,604 @@
+; gate-dep-seat.chiral -- E277's native judge
+; (docs/elements/specs/E277-dependent-seat-pure-seat-SPEC.md §3 step 1, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-dep-seat-main`, built by tools/test/judge.sh's `judge_build` with the
+; promoted binary and run last by tools/test/dep-seat.sh, which hands it its
+; inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where each compile writes its output, removed unread
+;   fx <row> <blob>       a source of tools/test/samples/e277/, resolved under
+;                         lib:prog and not appended (each holds its own
+;                         compile-main)
+;   src <path>            a file of `git ls-files lib prog`, .chiral, .port or
+;                         .prog: the census reads it
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                         prog/compiler.prog over a scratch lib/ with one edit
+;                         to typing/kernel, the base file and the edited copy
+;
+; Nothing an R or C row builds is run. Each compile is a child,
+; `/bin/sh -c 'ulimit -d 524288; exec "$0" <"$1" >"$2"' <cc> <blob> <out>`,
+; with no chmod, under a 60 s deadline; the judge reads its exit and its stderr and removes <out>.
+; One ELF runs: A1's, built by `cc`, made executable by a separate child keyed
+; to the row id A1 and the tag cc, and run through gj-run at 20 s. R1 under
+; `cc` also asserts <out> holds 0 bytes. No source imports typing/kernel, so
+; one blob serves every compiler.
+;
+; The rows (SPEC §4). M is `load: effectful argument at a dependent seat (bind
+; it with let first)`; a row's verdict is its exit and its first `load:` line.
+;   R1-R12   an effectful non-value at a dependent 1 or w seat: refused with M.
+;            R1 design t7, R2 the consumer seat alone, R3 a region-cell read
+;            (c1), R4 bbuf-grow (c2), R5 a 1 seat (c3), R6 three reads (c4),
+;            R7 a seat typed by a case (a5), R8 a seat named in a later
+;            domain alone (m4b), R9 a partial application (d1), R10 a closure
+;            parameter's seat (d2), R11 the row outside a case (w2), R12 the
+;            row through a case (w3)
+;   C01-C12  each dependent seat the census finds, at an effectful length:
+;            refused with M
+;   A1       t7 with the length let-bound: compiles; its ELF exits 49
+;   A2       a pure non-value at fill's dependent seat: compiles
+;   A3       an effectful argument at a seat its arrow never names: compiles
+;   A4       a nested effectful call at a non-dependent seat: compiles
+;   P1       k applied 40 deep in a pure and an effectful ambient: compiles
+;            inside the deadline and the compile's data limit
+;   C0       the census: every 1 or w binder named later in its arrow, the
+;            row included, of a top-level extern, declare or four-item def
+;            whose type is -> or =>, over the `src` files. Exactly the twelve
+;            seats below, each with its C row handed in. A file read-all-str
+;            refuses fails the row by name.
+;   C0a, C0b the census's own mutants, no compiler: the walk again with
+;            `(extern x-dep (=> (w n I64) (Tok n)))` added reads thirteen,
+;            x-dep among them; with bbuf-new's line cut from memory/buf's text
+;            it reads eleven, bbuf-new not among them
+;   M0 and MK1-MK8, each mutant compiler run over every R, A, C and P row,
+;            its source asserted to differ from the base, the compiler to
+;            differ from cc, its whole red set pinned:
+;   MK1  the test answers false: today's rule           R1-R12 C01-C12
+;   MK2  the test answers true                           A1 A2 A3 A4
+;   MK3  the rule at w alone                             R5
+;   MK4  ub-at skips every Pi domain                     R2 R8 C09
+;   MK5  ub-at skips a case's scrutinee and arms         R7 R12
+;   MK6  the seat row's half dropped                     R11 R12
+;   MK7  a constructor counted as a value                R7
+;   MK8  the ambient test dropped                        P1, by the data limit:
+;        2^40 re-checks exhaust the arena before the deadline
+;
+; The census seats: buf-new n, buf-grow m, buf-from-arr n, hbuf-new n,
+; hbuf-grow m, hbuf-from-arr n, bbuf-new n, bbuf-grow m, bbuf-fill-from n,
+; bbuf-from-bytes n (lib/memory/buf.chiral), pool-create n
+; (lib/ports/pool.port), grid-new n (lib/protocol/grid.chiral).
+;
+; The judge declares no extern and no porttype, and its import closure holds
+; no typing/ module.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+(import "surface/sexp")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gds-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gds-get key r)))))))
+
+(def gds-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gds-all key r)))
+          (false (gds-all key r)))))))
+
+(def gds-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gds-nth (-> I64 (List Str) Str))
+(def gds-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gds-nth (- i 1) r)))))))
+
+(def gds-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one run --------------------------------------------------
+(def gds-cdl Deadline (dl-ms 60000))
+(def gds-rdl Deadline (dl-ms 20000))
+
+; the compile: no chmod, so nothing it writes is executable. Its data limit
+; is 512 MiB: the arena never frees, and P1 under MK8 grows by about 100 MB a
+; second (1024 MB in 10 s, measured 2026-11-08), so under the suite's 3072 MB
+; cap the kernel's OOM kill would land before the deadline and fail the whole
+; suite run. Under the limit the arena's commit fails and the compile exits 2.
+; Every other row's compile peaks under 20 MB.
+(def gds-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "ulimit -d 524288; exec \"$0\" <\"$1\" >\"$2\""
+      (cons cc (cons blob (cons out nil)))))) gds-cdl gr-none)))
+
+(def gds-sh1 (=> Str Str GjRunR)
+  (lam (script p)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons script (cons p nil)))) gds-rdl gr-none)))
+
+(def gds-rm (=> Str Unit)
+  (lam (p) (case (gds-sh1 "exec rm -f \"$0\"" p) (_ unit))))
+
+; cmp -s of two files: `ran exit 1` when they differ
+(def gds-cmp (=> Str Str GjRunR)
+  (lam (a b)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec cmp -s \"$0\" \"$1\"" (cons a (cons b nil))))) gds-rdl gr-none)))
+
+(def gds-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+(def gds-err-str (-> GjRunR Str)
+  (lam (r) (case r ((gj-ran x out err) (case err ((ob-stderr b) (bytes->str b)) (_ ""))) (_ ""))))
+
+(declare gds-load-line (-> (List Str) Str))
+(def gds-load-line
+  (lam (ls)
+    (case ls
+      (nil "no load: line")
+      ((cons l r) (case (str-starts-with "load:" l) (true l) (false (gds-load-line r)))))))
+
+; a compile's verdict: `exit 0`, or `exit <n>: <its first load: line>`, or how
+; the child ended when it did not exit
+(def gds-verdict (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err)
+        (case x
+          ((ob-exit c)
+            (case (=i c 0)
+              (true "exit 0")
+              (false (str-cat "exit " (str-cat (i64->str c) (str-cat ": " (gds-load-line (str-split "\n" (gds-err-str r)))))))))
+          (_ (gds-show r))))
+      (_ (gj-run-show r)))))
+
+; ---- rows ------------------------------------------------------------------
+(data GdsRow () (gds-row (label Str) (e Expect) (got Obs)))
+
+(def gds-m Str "load: effectful argument at a dependent seat (bind it with let first)")
+(def gds-refused Str (str-cat "exit 1: " gds-m))
+(def gds-law Str "docs/elements/specs/E277-dependent-seat-pure-seat-SPEC.md §4")
+(def gds-rule Str "an effectful non-value at a dependent 1 or w seat is refused (SPEC §1, §3 step 1)")
+
+(def gds-out (-> (List Str) Str Str Str)
+  (lam (ls tag id) (str-cat (gds-get "tmp" ls) (str-cat "/" (str-cat tag (str-cat "-" id))))))
+
+; R1 under cc: the refusal leaves <out> empty
+(def gds-r1-tail (-> Str Str I64 Str)
+  (lam (tag id sz)
+    (case (and (str-eq tag "cc") (str-eq id "R1"))
+      (true (case (=i sz 0) (true ", no binary") (false (str-cat ", output " (str-cat (i64->str sz) " bytes")))))
+      (false ""))))
+
+; A1 under cc alone: the ELF made executable by its own child, then run.
+(def gds-a1-run (=> Str Str Str Str)
+  (lam (tag id out)
+    (case (and (str-eq tag "cc") (str-eq id "A1"))
+      (false "")
+      (true
+        (let (m (gds-sh1 "exec chmod +x \"$0\"" out))
+          (case (str-eq (gds-show m) "ran exit 0")
+            (true (str-cat ", its ELF " (gds-show (gj-run out gds-rdl gr-none))))
+            (false (str-cat ", chmod " (gds-show m)))))))))
+
+(def gds-a1-want (-> Str Str Str)
+  (lam (tag id)
+    (case (and (str-eq tag "cc") (str-eq id "A1"))
+      (true ", its ELF ran exit 49")
+      (false ""))))
+
+; one row: compile `id`'s blob with `cc`, read the verdict, remove the output
+(def gds-row-of (=> Str Str (List Str) Str Str Str Str GdsRow)
+  (lam (cc tag ls id title want law)
+    (let (out (gds-out ls tag id))
+      (let (r (gds-compile cc (gds-get (str-cat "fx " id) ls) out))
+        (let (sz (blen (gds-read out)))
+          (let (v (str-cat (gds-verdict r) (gds-r1-tail tag id sz)))
+            (let (ran (case (str-eq (gds-verdict r) "exit 0") (true (gds-a1-run tag id out)) (false "")))
+              (case (gds-rm out)
+                ((unit)
+                  (gds-row (str-cat id (str-cat " " title))
+                    (ex (obk-given id)
+                      (ob-bytes (str->bytes (str-cat want (str-cat (gds-r1-tail tag id 0) (gds-a1-want tag id)))))
+                      (pv-meaning law))
+                    (ob-bytes (str->bytes (str-cat v ran)))))))))))))
+
+(def gds-ref (=> Str Str (List Str) Str Str GdsRow)
+  (lam (cc tag ls id title) (gds-row-of cc tag ls id title gds-refused gds-rule)))
+
+(def gds-adm (=> Str Str (List Str) Str Str Str GdsRow)
+  (lam (cc tag ls id title law) (gds-row-of cc tag ls id title "exit 0" law)))
+
+; every compiled row, in SPEC §4's order
+(def gds-rows (=> Str Str (List Str) (List GdsRow))
+  (lam (cc tag ls)
+    (cons (gds-ref cc tag ls "R1" "design t7: bbuf-new at (rd t) in a seal block, no binary")
+    (cons (gds-ref cc tag ls "R2" "the consumer seat alone (m4a)")
+    (cons (gds-ref cc tag ls "R3" "a region-cell read under a pure clamp (c1)")
+    (cons (gds-ref cc tag ls "R4" "bbuf-grow at (rd2 t) (c2)")
+    (cons (gds-ref cc tag ls "R5" "a 1 seat: stamp at (mint unit) (c3)")
+    (cons (gds-ref cc tag ls "R6" "three reads, one type, refused at two's seat (c4)")
+    (cons (gds-ref cc tag ls "R7" "(box (rd t)) at a seat typed by a case over the binder (a5)")
+    (cons (gds-ref cc tag ls "R8" "with-bbuf's n, named only in its block's domain (m4b)")
+    (cons (gds-ref cc tag ls "R9" "bbuf-new partially applied, then at a region read (d1)")
+    (cons (gds-ref cc tag ls "R10" "a closure parameter's own dependent seat (d2)")
+    (cons (gds-ref cc tag ls "R11" "the row half outside a case, a binder evaluation drops (w2)")
+    (cons (gds-ref cc tag ls "R12" "the row half through a case, an effect on s2 under (st s) (w3)")
+    (cons (gds-ref cc tag ls "C01" "buf-new's w n seat")
+    (cons (gds-ref cc tag ls "C02" "buf-grow's w m seat")
+    (cons (gds-ref cc tag ls "C03" "buf-from-arr's w n seat")
+    (cons (gds-ref cc tag ls "C04" "hbuf-new's w n seat")
+    (cons (gds-ref cc tag ls "C05" "hbuf-grow's w m seat")
+    (cons (gds-ref cc tag ls "C06" "hbuf-from-arr's w n seat")
+    (cons (gds-ref cc tag ls "C07" "bbuf-new's w n seat")
+    (cons (gds-ref cc tag ls "C08" "bbuf-grow's w m seat")
+    (cons (gds-ref cc tag ls "C09" "bbuf-fill-from's w n seat")
+    (cons (gds-ref cc tag ls "C10" "bbuf-from-bytes's w n seat")
+    (cons (gds-ref cc tag ls "C11" "pool-create's w n seat")
+    (cons (gds-ref cc tag ls "C12" "grid-new's w n seat, a -> arrow")
+    (cons (gds-adm cc tag ls "A1" "t7 with the length let-bound (c6)"
+            "a let-bound length is a value at the seat (SPEC §1)")
+    (cons (gds-adm cc tag ls "A2" "a pure non-value, (+ c 1), at fill's dependent w c seat"
+            "a pure argument passes the re-check at seat-none (SPEC §2)")
+    (cons (gds-adm cc tag ls "A3" "an effectful argument at a seat its arrow never names"
+            "a seat no later part of the arrow names is not dependent (SPEC §1)")
+    (cons (gds-adm cc tag ls "A4" "a nested effectful call at a non-dependent seat"
+            "an effectful argument at a non-dependent seat is today's rule (SPEC §1)")
+    (cons (gds-adm cc tag ls "P1" "k 40 deep, pure and effectful ambient, inside the deadline"
+            "the re-check runs at seat-none, where the ambient test stops it (SPEC §2)")
+          (the (List GdsRow) nil))))))))))))))))))))))))))))))))
+
+(def gds-pass? (-> GdsRow Bool)
+  (lam (r) (case r ((gds-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gds-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gds-reds (-> (List GdsRow) Str))
+(def gds-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gds-pass? r)
+          (true (gds-reds q))
+          (false (case r ((gds-row l e g) (str-cat (gds-first-word l) (str-cat " " (gds-reds q)))))))))))
+
+(declare gds-print (=> GjCount (List GdsRow) GjCount))
+(def gds-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gds-row l e g) (gds-print (gj-row c l e g) q)))))))
+
+; ---- the census (C0) -------------------------------------------------------
+; a file's top-level forms, or the reader's refusal
+(data GdsFile () (gds-file (path Str) (r AllR)))
+
+(def gds-sym (-> Sexp Str) (lam (e) (case e ((s-sym n) n) (_ ""))))
+
+(declare gds-mentions (-> Str Sexp Bool))
+(declare gds-mentions-any (-> Str (List Sexp) Bool))
+(def gds-mentions
+  (lam (x e)
+    (case e
+      ((s-sym n) (str-eq n x))
+      ((s-list is) (gds-mentions-any x is))
+      (_ false))))
+(def gds-mentions-any
+  (lam (x es) (case es (nil false) ((cons e r) (or (gds-mentions x e) (gds-mentions-any x r))))))
+
+; a 1 or w binder's name, or "" for anything else
+(def gds-binder (-> Sexp Str)
+  (lam (e)
+    (case e
+      ((s-list is)
+        (case is
+          ((cons q r1)
+            (case r1
+              ((cons nm r2)
+                (case r2
+                  ((cons ty r3)
+                    (case r3
+                      (nil (case (or (case q ((s-i64 v) (=i v 1)) (_ false)) (str-eq (gds-sym q) "w"))
+                             (true (gds-sym nm))
+                             (false "")))
+                      (_ "")))
+                  (nil "")))
+              (nil "")))
+          (nil "")))
+      (_ ""))))
+
+(def gds-row-item? (-> Sexp Bool)
+  (lam (e)
+    (case e
+      ((s-list is) (case is ((cons h r) (str-eq (gds-sym h) "row")) (nil false)))
+      (_ false))))
+
+; the seats among an arrow's items after its head: `name.x ` per seat
+(declare gds-seats-go (-> Str (List Sexp) (List Sexp) Str))
+(def gds-seats-go
+  (lam (fname row items)
+    (case items
+      (nil "")
+      ((cons it rest)
+        (let (x (gds-binder it))
+          (case (and (<i 0 (str-len x)) (or (gds-mentions-any x rest) (gds-mentions-any x row)))
+            (true (str-cat fname (str-cat "." (str-cat x (str-cat " " (gds-seats-go fname row rest))))))
+            (false (gds-seats-go fname row rest))))))))
+
+(def gds-arrow-seats (-> Str Sexp Str)
+  (lam (fname ty)
+    (case ty
+      ((s-list is)
+        (case is
+          ((cons h items)
+            (case (or (str-eq (gds-sym h) "->") (str-eq (gds-sym h) "=>"))
+              (false "")
+              (true (case items
+                      ((cons i0 rest)
+                        (case (gds-row-item? i0)
+                          (true (gds-seats-go fname (cons i0 nil) rest))
+                          (false (gds-seats-go fname nil items))))
+                      (nil "")))))
+          (nil "")))
+      (_ ""))))
+
+; a top-level form's seats: (extern n t), (declare n t), (def n t body)
+(def gds-form-seats (-> Sexp Str)
+  (lam (f)
+    (case f
+      ((s-list is)
+        (case is
+          ((cons h r1)
+            (case r1
+              ((cons nm r2)
+                (case r2
+                  ((cons ty r3)
+                    (let (k (gds-sym h))
+                      (case r3
+                        (nil (case (or (str-eq k "extern") (str-eq k "declare"))
+                               (true (gds-arrow-seats (gds-sym nm) ty))
+                               (false "")))
+                        ((cons body r4)
+                          (case r4
+                            (nil (case (str-eq k "def") (true (gds-arrow-seats (gds-sym nm) ty)) (false "")))
+                            (_ ""))))))
+                  (nil "")))
+              (nil "")))
+          (nil "")))
+      (_ ""))))
+
+(declare gds-forms-seats (-> (List Sexp) Str))
+(def gds-forms-seats
+  (lam (fs) (case fs (nil "") ((cons f r) (str-cat (gds-form-seats f) (gds-forms-seats r))))))
+
+(declare gds-census (-> (List GdsFile) Str))
+(def gds-census
+  (lam (fs)
+    (case fs
+      (nil "")
+      ((cons f r)
+        (case f
+          ((gds-file p a)
+            (case a
+              ((a-ok forms) (str-cat (gds-forms-seats forms) (gds-census r)))
+              ((a-err m q) (gds-census r)))))))))
+
+(declare gds-refusals (-> (List GdsFile) Str))
+(def gds-refusals
+  (lam (fs)
+    (case fs
+      (nil "")
+      ((cons f r)
+        (case f
+          ((gds-file p a)
+            (case a
+              ((a-ok forms) (gds-refusals r))
+              ((a-err m q) (str-cat p (str-cat ": " (str-cat m (str-cat "; " (gds-refusals r)))))))))))))
+
+(declare gds-files (=> (List Str) (List GdsFile)))
+(def gds-files
+  (lam (ps)
+    (case ps
+      (nil (the (List GdsFile) nil))
+      ((cons p r)
+        (let (f (gds-file p (read-all-str (bytes->str (gds-read p)))))
+          (cons f (gds-files r)))))))
+
+(declare gds-nfiles (-> (List GdsFile) I64))
+(def gds-nfiles (lam (fs) (case fs (nil 0) ((cons f r) (+ 1 (gds-nfiles r))))))
+
+(declare gds-count (-> (List Str) I64))
+(def gds-count
+  (lam (ws) (case ws (nil 0) ((cons w r) (case (=i (str-len w) 0) (true (gds-count r)) (false (+ 1 (gds-count r))))))))
+
+(def gds-n-seats (-> Str I64) (lam (s) (gds-count (gds-words s))))
+
+; each census seat and its C row
+(def gds-seat-row (-> Str Str)
+  (lam (s)
+    (cond ((str-eq s "buf-new.n") "C01")
+          ((str-eq s "buf-grow.m") "C02")
+          ((str-eq s "buf-from-arr.n") "C03")
+          ((str-eq s "hbuf-new.n") "C04")
+          ((str-eq s "hbuf-grow.m") "C05")
+          ((str-eq s "hbuf-from-arr.n") "C06")
+          ((str-eq s "bbuf-new.n") "C07")
+          ((str-eq s "bbuf-grow.m") "C08")
+          ((str-eq s "bbuf-fill-from.n") "C09")
+          ((str-eq s "bbuf-from-bytes.n") "C10")
+          ((str-eq s "pool-create.n") "C11")
+          ((str-eq s "grid-new.n") "C12")
+          (else "none"))))
+
+; `seat=row ` per seat; a row id only when its `fx` line was handed in
+(declare gds-rowed (-> (List Str) (List Str) Str))
+(def gds-rowed
+  (lam (ls ws)
+    (case ws
+      (nil "")
+      ((cons w r)
+        (case (=i (str-len w) 0)
+          (true (gds-rowed ls r))
+          (false
+            (let (id (gds-seat-row w))
+              (let (had (case (str-eq id "none") (true "none")
+                          (false (case (=i (str-len (gds-get (str-cat "fx " id) ls)) 0) (true "unhanded") (false id)))))
+                (str-cat w (str-cat "=" (str-cat had (str-cat " " (gds-rowed ls r)))))))))))))
+
+(def gds-twelve Str "buf-new.n=C01 buf-grow.m=C02 buf-from-arr.n=C03 hbuf-new.n=C04 hbuf-grow.m=C05 hbuf-from-arr.n=C06 bbuf-new.n=C07 bbuf-grow.m=C08 bbuf-fill-from.n=C09 bbuf-from-bytes.n=C10 pool-create.n=C11 grid-new.n=C12 ")
+
+(def gds-extra Str "(extern x-dep (=> (w n I64) (Tok n)))")
+
+; memory/buf's text with bbuf-new's line cut
+(declare gds-cut-lines (-> (List Str) Str))
+(def gds-cut-lines
+  (lam (ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with "(extern bbuf-new " l)
+          (true (gds-cut-lines r))
+          (false (str-cat l (str-cat "\n" (gds-cut-lines r)))))))))
+
+(declare gds-cut-buf (=> (List GdsFile) (List GdsFile)))
+(def gds-cut-buf
+  (lam (fs)
+    (case fs
+      (nil (the (List GdsFile) nil))
+      ((cons f r)
+        (case f
+          ((gds-file p a)
+            (case (str-contains p "lib/memory/buf.chiral")
+              (true (cons (gds-file p (read-all-str (gds-cut-lines (str-split "\n" (bytes->str (gds-read p)))))) r))
+              (false (cons f (gds-cut-buf r))))))))))
+
+(def gds-has-seat (-> Str Str Bool)
+  (lam (s seats) (str-contains (str-cat " " seats) (str-cat " " (str-cat s " ")))))
+
+(def gds-census-rows (=> GjCount (List Str) GjCount)
+  (lam (c ls)
+    (let (fs (gds-files (gds-all "src" ls)))
+      (let (seats (gds-census fs))
+        (let (refused (gds-refusals fs))
+          (let (c1 (case (=i (str-len refused) 0)
+                     (true (gj-row c (str-cat "C0 the census reads exactly the twelve dependent seats, each with its C row, over "
+                                       (str-cat (i64->str (gds-nfiles fs)) " files"))
+                             (ex (obk-given "C0") (ob-bytes (str->bytes gds-twelve)) (pv-meaning gds-law))
+                             (ob-bytes (str->bytes (gds-rowed ls (gds-words seats))))))
+                     (false (gj-fail c "C0 the census reads every file" (str-cat "read-all-str refused: " refused)))))
+            (let (more (str-cat seats (gds-census (cons (gds-file "x-dep" (read-all-str gds-extra)) nil))))
+              (let (c2 (gj-row c1 "C0a the census mutant: one dependent extern added, the walk reads thirteen, x-dep among them"
+                         (ex (obk-given "C0a") (ob-bytes (str->bytes "13 true")) (pv-meaning gds-law))
+                         (ob-bytes (str->bytes (str-cat (i64->str (gds-n-seats more))
+                                                 (case (gds-has-seat "x-dep.n" more) (true " true") (false " false")))))))
+                (let (less (gds-census (gds-cut-buf fs)))
+                  (gj-row c2 "C0b the census mutant: bbuf-new's line cut from memory/buf, the walk reads eleven, bbuf-new not among them"
+                    (ex (obk-given "C0b") (ob-bytes (str->bytes "11 false")) (pv-meaning gds-law))
+                    (ob-bytes (str->bytes (str-cat (i64->str (gds-n-seats less))
+                                            (case (gds-has-seat "bbuf-new.n" less) (true " true") (false " false")))))))))))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column.
+(def gds-every-r Str "R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 ")
+(def gds-every-c Str "C01 C02 C03 C04 C05 C06 C07 C08 C09 C10 C11 C12 ")
+
+(def gds-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MK1") (str-cat gds-every-r gds-every-c))
+          ((str-eq label "MK2") "A1 A2 A3 A4 ")
+          ((str-eq label "MK3") "R5 ")
+          ((str-eq label "MK4") "R2 R8 C09 ")
+          ((str-eq label "MK5") "R7 R12 ")
+          ((str-eq label "MK6") "R11 R12 ")
+          ((str-eq label "MK7") "R7 ")
+          ((str-eq label "MK8") "P1 ")
+          (else "?"))))
+
+(def gds-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MK1") "the dependence test answers false: today's rule")
+          ((str-eq label "MK2") "the dependence test answers true: every non-value at a 1 or w seat re-checked")
+          ((str-eq label "MK3") "the rule at w alone")
+          ((str-eq label "MK4") "ub-at skips every Pi domain")
+          ((str-eq label "MK5") "ub-at skips a case's scrutinee and arms")
+          ((str-eq label "MK6") "the seat row's half dropped")
+          ((str-eq label "MK7") "a constructor counted as a value")
+          ((str-eq label "MK8") "the ambient test dropped")
+          (else "an unknown mutant"))))
+
+(def gds-mut-row (=> GjCount (List Str) Str GjCount)
+  (lam (c ls line)
+    (let (w (gds-words line))
+      (let (label (gds-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gds-what label))))
+          (let (base (gds-read (gds-nth 2 w)))
+            (let (mut (gds-read (gds-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (blen (gds-read (gds-nth 1 w))) 0)
+                    (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                    (false
+                      (case (str-eq (gds-show (gds-cmp (gds-nth 1 w) (gds-get "cc" ls))) "ran exit 1")
+                        (false (gj-fail c lab "the mutant compiler is not shown to differ from cc (cmp)"))
+                        (true
+                          (let (reds (gds-reds (gds-rows (gds-nth 1 w) label ls)))
+                            (case (=i (str-len reds) 0)
+                              (true (gj-fail c lab "survived: every row green"))
+                              (false
+                                (case (str-eq reds (gds-pinned label))
+                                  (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                  (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gds-pinned label) "]")))))))))))))))))))))))
+
+(declare gds-muts (=> GjCount (List Str) (List Str) GjCount))
+(def gds-muts
+  (lam (c ls ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gds-muts (gds-mut-row c ls m) ls r)))))
+
+(def gds-mut-names Str "MK1 MK2 MK3 MK4 MK5 MK6 MK7 MK8 ")
+
+(declare gds-labels (-> (List Str) Str))
+(def gds-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gds-nth 0 (gds-words m)) (str-cat " " (gds-labels r)))))))
+
+(def gate-dep-seat-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gds-get "cc" ls))
+        (let (rows (gds-rows cc "cc" ls))
+        (let (c1 (gds-census-rows (gds-print gj-zero rows) ls))
+          (let (c2 (case (str-eq (gds-get "mode" ls) "full")
+                     (true
+                       (let (ms (gds-all "mut" ls))
+                         (gds-muts
+                           (gj-row c1 "M0 the eight mutants are each handed in once, and cc's red set is empty"
+                             (ex (obk-given "M0") (ob-bytes (str->bytes (str-cat gds-mut-names "| "))) (pv-meaning gds-law))
+                             (ob-bytes (str->bytes (str-cat (gds-labels ms) (str-cat "| " (gds-reds rows))))))
+                           ls ms)))
+                     (false c1)))
+            (gj-tally "dep-seat" c2))))))))

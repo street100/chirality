@@ -1,0 +1,18 @@
+; E277 R2: the consumer seat alone (m4a): the length let-bound for bbuf-new, read again at wr's dependent seat
+(import "prelude/prelude")
+(import "memory/seal")
+(import "memory/buf")
+(import "ports/process")
+(def lo (refine I64 (>= 0) (< 576460752303423488)) 1)
+(def hi (refine I64 (>= 0) (< 576460752303423488)) 4000)
+; an effectful length: 1 while the heap is under t, 4000 once it has grown
+(def rd (=> I64 (refine I64 (>= 0) (< 576460752303423488)))
+  (lam (t) (case (<i (heap-allocated unit) t) (true lo) (false hi))))
+(declare wr (=> (row (st s)) (0 s Region) (w n I64) (Bbuf s n) I64 Unit))
+(def wr (lam (s n bb i)
+  (case (<i i 0) (true unit)
+    (false (case (<i i n)
+      (false unit)
+      (true (case (bbuf-put s n bb i 65) ((unit) (wr s n bb (+ i 1))))))))))
+(def f (=> I64 I64) (lam (x) (let (t (+ (heap-allocated unit) 1)) (seal I64 (row top) (lam (s u) (let (n (rd t)) (let (bb (bbuf-new s n 0)) (case (wr s (rd t) bb 0) ((unit) 0)))))))))
+(def compile-main (=> I64 I64) (lam (n) 0))

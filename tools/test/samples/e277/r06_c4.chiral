@@ -1,0 +1,11 @@
+; E277 R6: three reads, one type (c4), refused at two's seat
+(import "prelude/prelude")
+(import "ports/ports")
+(import "ports/process")
+(def lo (refine I64 (>= 0) (< 576460752303423488)) 1)
+(def hi (refine I64 (>= 0) (< 576460752303423488)) 4000)
+(def rd (=> I64 (refine I64 (>= 0) (< 576460752303423488)))
+  (lam (t) (case (<i (heap-allocated unit) t) (true lo) (false hi))))
+(extern two (=> (w n I64) (1 a (PoolR n)) (1 b (PoolR n)) I64))
+(def f (=> I64 I64) (lam (t) (two (rd t) (pool-create (rd t)) (pool-create (rd t)))))
+(def compile-main (=> I64 I64) (lam (n) 0))

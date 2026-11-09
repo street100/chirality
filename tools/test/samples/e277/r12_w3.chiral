@@ -1,0 +1,6 @@
+; E277 R12: the row half through a case: an effect on s2 admitted under (st s) today (w3)
+(import "prelude/prelude")
+(import "memory/buf")
+(extern f (=> (row (st (case b (true r1) (false r2)))) (0 r1 Region) (0 r2 Region) (w b Bool) I64))
+(def g (=> (row (st s)) (0 s Region) (0 s2 Region) (w cell (Buf s I64 1)) I64) (lam (s s2 cell) (f s s2 (=i (buf-get s I64 1 cell 0) 0))))
+(def compile-main (=> I64 I64) (lam (n) 0))

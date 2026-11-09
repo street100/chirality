@@ -423,6 +423,7 @@ run_phase 90 "the transparent one-field type (E265)"   transparent.sh
 run_phase 79 "the operation sets agree (E284)" op-agree.sh
 run_phase 95 "the read-only open opens read-only (E240)"   open-ro.sh
 run_phase 100 "the bounded run: deadline, grace, stderr apart, four outcomes, one core (E241)" run-bounded.sh
+run_phase 74 "a dependent seat is a pure seat (E277)" dep-seat.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.

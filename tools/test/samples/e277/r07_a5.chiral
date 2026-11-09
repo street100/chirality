@@ -1,0 +1,13 @@
+; E277 R7: (box (rd t)) at a seat typed by a case over the binder (a5)
+(import "prelude/prelude")
+(import "ports/process")
+(data Box () (box (k I64)))
+(data Tok ((n I64)) (tok))
+; an effectful read
+(def rd (=> I64 I64) (lam (t) (heap-allocated unit)))
+; two seats whose arrows name the binder only under a case over it
+(extern mk   (=> (w m Box) (case m ((box k) (Tok k)))))
+(extern use2 (=> (w m Box) (case m ((box k) (Tok k))) I64))
+; two reads of (rd t), each inside a box, typed as one index
+(def f (=> I64 I64) (lam (t) (use2 (box (rd t)) (mk (box (rd t))))))
+(def compile-main (=> I64 I64) (lam (n) 0))

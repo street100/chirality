@@ -1,0 +1,11 @@
+; E277 C05: an effectful length at hbuf-grow's w m seat, a dependent seat the census finds
+(import "prelude/prelude")
+(import "memory/seal")
+(import "memory/buf")
+(import "ports/process")
+(def lo (refine I64 (>= 1) (< 576460752303423488)) 1)
+(def hi (refine I64 (>= 1) (< 576460752303423488)) 4000)
+(def rd (=> I64 (refine I64 (>= 1) (< 576460752303423488)))
+  (lam (t) (case (<i (heap-allocated unit) t) (true lo) (false hi))))
+(def c (=> I64 I64) (lam (t) (seal I64 (row top) (lam (s u) (let (h0 (hbuf-new s 1 0)) (case (hbuf-grow s 1 (rd t) h0 0) (_ 0)))))))
+(def compile-main (=> I64 I64) (lam (n) 0))

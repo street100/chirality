@@ -1,0 +1,12 @@
+; E277 C12: an effectful length at grid-new's w n seat, a dependent seat the census finds
+(import "prelude/prelude")
+(import "memory/seal")
+(import "memory/buf")
+(import "ports/process")
+(def lo (refine I64 (>= 1) (< 576460752303423488)) 1)
+(def hi (refine I64 (>= 1) (< 576460752303423488)) 4000)
+(def rd (=> I64 (refine I64 (>= 1) (< 576460752303423488)))
+  (lam (t) (case (<i (heap-allocated unit) t) (true lo) (false hi))))
+(import "protocol/grid")
+(def c (=> I64 I64) (lam (t) (case (grid-new (rd t) 4 4) (_ 0))))
+(def compile-main (=> I64 I64) (lam (n) 0))

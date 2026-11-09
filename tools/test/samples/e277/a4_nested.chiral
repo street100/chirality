@@ -1,0 +1,7 @@
+; E277 A4: a nested effectful call at a non-dependent seat: compiles
+(import "prelude/prelude")
+(import "ports/process")
+(import "ports/stdio")
+(def rd (=> I64 I64) (lam (t) (heap-allocated unit)))
+(def f (=> I64 Unit) (lam (t) (put (i64->str (rd t)))))
+(def compile-main (=> I64 I64) (lam (n) 0))

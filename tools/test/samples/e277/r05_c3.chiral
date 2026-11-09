@@ -1,0 +1,10 @@
+; E277 R5: a 1 seat, stamp at (mint unit) (c3)
+(import "prelude/prelude")
+(porttype Cap)
+(data Tag ((c Cap)) (tag))
+(extern mint (=> Unit Cap))
+(extern stamp (=> (1 c Cap) (Tag c)))
+(extern use (=> (1 c Cap) (Tag c) I64))
+; a Tag stamped for one minted Cap, accepted for a second
+(def f (=> I64 I64) (lam (x) (let (t (stamp (mint unit))) (use (mint unit) t))))
+(def compile-main (=> I64 I64) (lam (n) 0))
