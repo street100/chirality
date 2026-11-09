@@ -1416,3 +1416,5 @@ Supersedes the 2026-11-08 evening block; the "Added after" notes between carry t
 **Added after the E310 SPEC draft.** Phase 112; no image bytes move (only `corpus.tsv`'s prose-lint row); C1 == C2; Phase 70's M3 pin stays, M1 moves, new M4 and M5 restore `$lit`/`$b`. Queue: **MO176** `pipeline-audit` SPEC on `E310`.
 
 NEXT bin/chirality-bin: 5ac3cc62 for E278 with E279 (built in `/workspace/wt-5ac3cc62/w278` at `a8dfad25`: C1 == C2 at 2,068,856 B, census exactly the 21 predicted, Phases 75 and 77 green; the full suite and the land wait for E263's RELEASE).
+
+**Added after the E311 SPEC draft.** Phase 113; three mutant red sets corrected; the build edits E279's Phase 77 judge (`BIND`); R8's source is copied from an untracked `e243` fixture into `samples/e311/`. Queue: **MO177** `pipeline-audit` SPEC on `E311`.
