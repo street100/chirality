@@ -2053,15 +2053,15 @@
 
 ### PRB-147 an effectful argument at a dependent seat is copied into the result type, so a length read twice types as one and a built buffer is overrun
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - level:    kernel
 - about:    `seat-at`, `lib/typing/kernel.chiral:601`; `conv`'s syntactic comparison of type indices
 - claim:    A program that passes every check stays inside its buffers.
 - measured: **2026-11-07**, found by the DESIGN audit of `memory-discipline/M4` (`docs/arcs/parts/memory-discipline-M4.md` §11, probes t4 to t7), on `bin/chirality-bin` `17a6769d…`: an effectful application at a dependent `w` seat is checked at the ambient row and its text enters the codomain, where `conv` compares it by syntax. On `E259`'s built `bbuf-new` at `(rd t)` inside `seal`, a loop to a second `(rd t)` types as the same length: the cell is 16 B, the loop writes 4,000 bytes, and a `Bytes` allocated between reads 65 in its first byte, exit 65. A live out-of-bounds write (CWE-787) in a promoted element, reachable by code that passes the checker.
-- evidence: `docs/arcs/parts/memory-discipline-M4.md` §11, t4 to t9, §10.5 K-g; `lib/typing/kernel.chiral:601`
-- checked:  2026-11-07
-- owner:    `checker-core/CK41`, opened 2026-11-07. `E84` closes its own route by binding the block's length (`m`, probes t8, t9); every other dependent `w` seat stays open until `CK41` ⚑ *Wider, measured by the `CK41` design (`docs/arcs/parts/checker-core-CK41.md`): a region-state read under a pure function overruns the same way with no process effect (c1, exit 65), `bbuf-grow` too (c2, exit 65), and a `1` seat accepts one `Cap`'s `Tag` for another (c3).* ⚑ *Wider again, measured by `CK41`'s DESIGN audit: a declared type that is a `case` over its parameter types two reads of an effectful term as one index (a5), and a partial application (d1) and a closure parameter (d2) reach the seat; `buf-new`, `hbuf-new` and `buf-from-arr` accept an effectful length (b1 to b3).*
+- evidence: `docs/arcs/parts/memory-discipline-M4.md` §11, t4 to t9, §10.5 K-g; `lib/typing/kernel.chiral:601`; `lib/typing/kernel.chiral:1074-1102`, `:1121` (`dep-seat?`, `dep-pure`); `tools/test/dep-seat.sh`
+- checked:  2026-11-09
+- owner:    `checker-core/CK41`, opened 2026-11-07. `E84` closes its own route by binding the block's length (`m`, probes t8, t9); every other dependent `w` seat stays open until `CK41` ⚑ *Wider, measured by the `CK41` design (`docs/arcs/parts/checker-core-CK41.md`): a region-state read under a pure function overruns the same way with no process effect (c1, exit 65), `bbuf-grow` too (c2, exit 65), and a `1` seat accepts one `Cap`'s `Tag` for another (c3).* ⚑ *Wider again, measured by `CK41`'s DESIGN audit: a declared type that is a `case` over its parameter types two reads of an effectful term as one index (a5), and a partial application (d1) and a closure parameter (d2) reach the seat; `buf-new`, `hbuf-new` and `buf-from-arr` accept an effectful length (b1 to b3).* ⚑ *2026-11-09: FIXED by `E277` at `b95fdeef` for every effectful argument, gated by Phase 74 (`tools/test/dep-seat.sh`), 41/0: `infer-app2` re-checks a non-value argument at `seat-none` where the codomain or the seat row uses its binder and refuses an effectful one as `jg-dep-effectful`; t7 is row R1, c1 to c4 are R3 to R6, a5 R7, m4b R8, d1 R9, d2 R10, and b1 to b3 with the other nine dependent seats in `lib/` are C01 to C12. The pure forms stay owned: an index read as `stuck` by `checker-core/CK42` (`E278`), a refined operand's dropped fact by `checker-core/CK43` (`E279`).*
 - from:     none
 
 ### PRB-148 a dangling binder level past the end of the environment is read as the outermost binder
