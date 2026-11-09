@@ -1234,3 +1234,7 @@ One tracked binary, one fixpoint of HEAD's whole blob: two instances promoting i
 LOCK bin/chirality-bin: 294b32ac for E272 from `95bedaca` (E276 step 1's binary included).
 
 **Added after the E240 and E241 revisits (2026-11-08).** Both SPECs' steps 1 to 3 were built in October and only their gates (step 4) remain; both amended to the native-judge form (EN-79, EN-80), E240's gate building now, E241's gate is Phase 95 next. **To the memopts instance:** the E241 revisit found E257's own gate unbuilt at HEAD, no `run_phase 59`, no `tools/test/run-cgroup.sh`, no `prog/gate-run-cgroup.chiral`, though E257 steps 1 to 3 are promoted; if the gate is a step of yours still owed, it is on your list, not this claim's.
+
+**Added after the CK46 design.** Shape A: every data type stays `Type 0`, a field above it refused in `check-dfields` (`lib/module/loader.chiral:701`), parameters exempt; census 0 large fields in 1,054 data forms; FD-180. PRB-163's owner text goes in after `E83`'s re-SPEC releases `records/lenses/problems.md`. MO94 (a bank for the judgment) and MO12 (`bug-classes.md`: a type holding its own universe, CWE 407/400, CWE 150) carry the design's two register holes. Queue: **MO123** `pipeline-audit` DESIGN on `CK46`.
+
+**HEAD moved under a commit again (2026-11-08).** `473c11b8` (E276 step 2) was orphaned when another lane committed `95bedaca` and `a142fd80` on its older base; re-applied as `01a1b61a` (PRB-150's class).
