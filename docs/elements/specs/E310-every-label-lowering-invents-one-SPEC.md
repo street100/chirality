@@ -3,7 +3,7 @@ element: E310
 slug: every-label-lowering-invents-one
 title: **Every label the lowering invents is one no source name can spell**
 design: arcs/parts/lowering-and-emit-LE44.md
-status: draft
+status: audited
 updated: 2026-11-09
 ---
 
@@ -130,7 +130,7 @@ naming an invented label prints it as built whichever lands first.
   (import "prelude/string")
   (def lbl-open (-> Str Str) (lam (k) (str-cat "#(" (str-cat k ":"))))
   (def lbl-kind? (-> Str Str Bool)
-    (lam (k nm) (let (h (lbl-open k)) (and (<=i (str-len h) (str-len nm)) (str-starts-with h nm)))))
+    (lam (k nm) (let (h (lbl-open k)) (case (<=i (str-len h) (str-len nm)) (false false) (true (str-starts-with h nm))))))
   (def lbl-i (-> I64 Str) (lam (i) (str-cat (i64->str i) ":")))
   (def lbl-shut (-> Str Str Str) (lam (k body) (str-cat (lbl-open k) (str-cat body ")"))))
   (def lbl-clo Str "#(clo)")
@@ -144,7 +144,10 @@ naming an invented label prints it as built whichever lands first.
   (def lbl-lit (-> I64 Str) (lam (n) (lbl-shut "lit" (i64->str n))))
   (def lbl-b (-> I64 Str) (lam (n) (lbl-shut "b" (i64->str n))))
   ```
-  The colon ends each head, so `#(p:` and `#(probe:` never prefix one another.
+  The colon ends each head, so `#(p:` and `#(probe:` never prefix one another. `lbl-kind?`
+  guards with `case` because `and` is a function of two evaluated arguments
+  (`lib/prelude/prelude.chiral:169-170`), so `(and (<=i …) (str-starts-with h nm))` would run
+  the unclamped `str-sub` on a short name before `and` saw the length test.
 - **The sites**, each file gaining `(import "lowering/label")`:
   - `closconv.chiral`: `ctor-name`'s body (`:1112`) `(lbl-k i j)`; `gctor-name`'s false arm
     (`:1350`) `(lbl-p i j t)`; `u-apply-name`'s body (`:1351`) `(lbl-applyn n)`; `"$clo"` at
@@ -180,7 +183,10 @@ naming an invented label prints it as built whichever lands first.
   `"a def named $lit0, a literal cell's label, compiles, prints alloc 42 and exits 20" 20
   "alloc 42\n"` and the same for `$b0`, a branch label; `:211`, M1's pin
   `"R1 R2 R3 R4 R5 R6 "`; M3's pin at `:213` unchanged; `gdl-pinned` gains `M4` `"R7 "` and
-  `M5` `"R8 "`, `gdl-what` their texts; the header table (`:34-36`, `:42-51`) restated.
+  `M5` `"R8 "`, `gdl-what` their texts; `gdl-mut-names` (`:253`) becomes
+  `"M0 M1 M2 M3 M4 M5 "`, since the judge's `M` row compares it whole against the labels handed
+  in (`:269-271`), and that row's text names six mutants with M4 and M5's meaning pointing at
+  this SPEC's §3; the header table (`:34-36`, `:42-51`) restated.
   `tools/test/duplicate-label.sh` after `:104`:
   `mutant M4 "lowering/label.chiral" '(lbl-shut "lit" (i64->str n))' '(str-cat "$lit" (i64->str n))'`
   and
@@ -213,8 +219,9 @@ naming an invented label prints it as built whichever lands first.
   `p4_applyn.prog`, `p5_clo.prog`, §2's programs as probed; new `tools/test/label-space.sh` on
   `duplicate-label.sh`'s frame (its `edit`, `blob`, `row`, `mutant`, `judge_build`); new
   `prog/gate-label-space.chiral`, entry `gate-label-space-main`, on
-  `gate-duplicate-label.chiral`'s frame, every def prefixed `gls-`; one line after Phase 111's
-  in `tools/test/run-tests.sh`:
+  `gate-duplicate-label.chiral`'s frame, every def prefixed `gls-`; one line at the end of the
+  `run_phase` block in `tools/test/run-tests.sh` (after `run_phase 74` at `:426` today, or after
+  Phase 111's if `E300` has landed, since `run-tests.sh` holds no `run_phase 111` yet):
   `run_phase 112 "a label the lowering invents is one no source name spells (E310)" label-space.sh`.
 - **Rows:** P1, P2, P4, P5, each a run row: the compile exits 0 and the ELF exits 20 printing
   its control's line (§2).
@@ -279,3 +286,55 @@ naming an invented label prints it as built whichever lands first.
   `lit-label` with no edit of their own; `E294`, `E295` and `E300` per §2's table.
 - **Related:** [[arcs/parts/lowering-and-emit-LE44]], [[arcs/parts/checker-core-CK53]],
   `E272`, `E294`, `E295`, `E297`, `E300`, PRB-196.
+
+## 6. SPEC audit, 2026-11-09
+
+`pipeline-audit` at SPEC level, the working tree at `190e1bfe`. **Verdict: PASS.** No
+blocking FLAG.
+
+**What holds.** Every `lib/`, `prog/` and `tools/test/` line §2 and §3 cite was opened and
+carries what the SPEC says. A grep for string literals opening `$`, for `name "$"`, `#spec`
+and `$armprobe` over `lib` returns the nineteen invented-name lines of the design's census
+(`docs/arcs/parts/lowering-and-emit-LE44.md:50-67`) and no other: `closconv.chiral:1112`,
+`:1350`, `:1351`, `:1440`, `:1475`; `closconv-driver.chiral:243`, `:249`, `:258`;
+`compile-back.chiral:367`, `:388`; `specialize-singleton.chiral:195`; `lower.chiral:363`,
+`:365`, `:369`; `optimize.chiral:262`; `emit-core.chiral:148`, `:219`, `:357`, `:412`, with
+`cap<n>` at `closconv.chiral:1110` and `closconv-driver.chiral:168`, `:231` left by the design.
+§3 step 1 edits each. The two prefix readers outside `lib` (`e256-closure-dispatch.prog:64`,
+`e258-seal-probe.prog:46`) and `disp?` move to `lbl-kind?`. A grep of `tools/test/*.sh` and
+`prog/gate-*.chiral` for the moved code fragments finds `apply-word.sh:310` and
+`opt-census.sh:297` alone, which step 1 moves; Phase 57's M3 (`closure-dispatch.sh:138`)
+needles `u-apply-name`, which keeps its name, and its M11 to M14 (`:149-152`) needle no moved
+line. The old spellings left in gate files sit in row descriptions and comments
+(`prog/gate-closure-dispatch.chiral:198`, `:206-207`, `:393-394`; `capture-fields.sh:152`,
+`:155`; `apply-word.sh:227-231`); no want string names one. No root of
+`tools/test/samples/e39/corpus.tsv` is a file step 1 edits, and `prog/prose-lint.prog:42` is
+the one root importing `lowering/`.
+
+**The image.** A probe with a closure use, a non-tail case and two string literals, compiled by
+`bin/chirality-bin` under `tools/contain/contain.sh -m 1024 -t 60`, printed `v 42 6`, exited
+20, and is 70,008 bytes, the figure §2 records. `readelf` finds no section headers and no
+symbol table, and none of `$applyn`, `$clo`, `$k0`, `$p`, `f$0`, `$lit`, `$b0`, `#spec`,
+`use1`, `compile-main` or `heapptr` occurs in it. `#spec` has no caller
+(`optimize.chiral:270-271` is its one reach) and reaches no string table. No module under
+`lib/lowering` sorts or folds a map in order; the label table is read by
+`m-insert-new` and `m-lookup` alone (`asm-reloc.chiral:79`, `:86`). The listing instance prints
+labels (`lib/lowering/listing/mach.chiral:93`, `:118`) for `prog/e259-region-buffer.prog`
+alone, and `prog/gate-region-buffer.chiral` holds no want on a label.
+
+**Needles.** Each of Phase 112's M1 to M4 and Phase 70's M4 and M5 needles matches the
+module text of step 1 once, and `opt-census.sh`'s new M5 pattern `(lbl-shut "case" ` matches
+once. PRB-196's repros (`records/lenses/problems.md:2688`) are each a row: `$applyn1` P4,
+`$clo` P5, `f$0` P1, `g$0` P2, `$lit0` and `$b0` Phase 70's flipped R7 and R8. Its `#spec`
+clause has no caller to row.
+
+**Fixes.**
+
+| # | where | defect | fix |
+|---|---|---|---|
+| F1 | §3 step 1, `lbl-kind?` | `and` takes two evaluated arguments (`lib/prelude/prelude.chiral:169-170`), so the length test guarded nothing and `str-starts-with` read past a short name, against §2's `disp?` row | the guard is a `case`, with a sentence after the module saying why |
+| F2 | §3 step 1, Phase 70 | `gdl-mut-names` (`prog/gate-duplicate-label.chiral:253`) is `"M0 M1 M2 M3 "`, compared whole by the judge's `M` row (`:269-271`); M4 and M5 handed in without it redden that row | `gdl-mut-names` becomes `"M0 M1 M2 M3 M4 M5 "` and the row's text names six |
+| F3 | §3 step 2 | the `run_phase` line went "after Phase 111's", and `run-tests.sh` holds no `run_phase 111` (`E300` is unbuilt) | the line goes at the end of the block, after Phase 111's once `E300` lands |
+
+**Prior art.** Unpinned, as §2 and the design (`:198-202`) state; the owed `FD` row is §5's
+residue.
