@@ -2745,3 +2745,12 @@
 - checked:  2026-11-08
 - owner:    `checker-core/CK57`, opened 2026-11-08
 
+### PRB-201 the `fcntl`, `mmap` and `mprotect` routing keys hand a program's integer to an address the kernel writes or maps
+
+- state:    OPEN
+- found:    2026-11-08, by `E298`'s SPEC audit (`docs/elements/specs/E298-cell-kernel-writes-region-buffer-SPEC.md`)
+- claim:    Three routing keys pass a program-supplied `I64` to a syscall argument the kernel treats as an address: `fcntl` (an out-struct at `F_GETOWN_EX`), `mmap` (the hint, honoured under `MAP_FIXED`) and `mprotect` (the range).
+- measured: `(fcntl 1 16 <a literal's address>)` returns 0 and the literal's first 8 bytes read NUL (probe `aud298/fc2.prog`; the control `fc1.prog` returns -14 and the literal is intact). `mmap` with `MAP_FIXED` over the image's own page kills the run with SIGSEGV (`aud298/mm2.prog`). Probes under the session scratchpad.
+- checked:  2026-11-08
+- owner:    `memory-discipline/M16` (`E298`), by a revisit of its design: no program integer reaches a kernel pointer seat; each of the three seats takes a typed cell or capability, or its key is cut
+

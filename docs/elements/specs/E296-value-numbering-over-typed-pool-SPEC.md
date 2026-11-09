@@ -3,7 +3,7 @@ element: E296
 slug: value-numbering-over-typed-pool
 title: "**Value numbering over the typed pool: a pure computation is computed once where an earlier copy dominates it**"
 design: arcs/parts/emitted-speed-X16.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -66,15 +66,15 @@ carrier row) and the other reads it.
 | which Sig | "beside `E83`'s `lu`" | `ca-round` holds the Sig `front-load` answered and hands it to `front-round`, which runs the closure pass before the bridge (`lib/lowering/compile-all.chiral:34-39`, `compile-front.chiral:519-520`) | constrains: the set is read off `ca-round`'s `sig`, before `closconv-sig-x`, so a `$applyn` dispatcher (`disp?`, `lib/lowering/compile-back.chiral:361`), a lifted lambda and `E264`'s workers are absent from it and their calls are never keys. That holds the design's dispatcher exclusion by construction |
 | the scope prims | `"scope mark"`, `"scope zero"`, `"scope win"`, `"scope dup"` never keys | `E82`'s SPEC lists six textless rows, `"scope fwd"` and `"scope setfwd"` beside those four (`docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md:228-236`); a textless row carries a TAL signature and no Sig declaration. The seal exits sit in `prim-table` with no Sig either (`compile-back.chiral:62-71`) | constrains: none of them is in the purity set, so all six and the three exits are never keys under rule 2's purity test. A second test by name would carry no run mutant, so the purity test is the one mechanism, and gate row K reddens under its mutant |
 | linearity at the back end | rule 3, "`d`'s type is neither linear (the kernel's registry, `sig-ldatas` with the linear atoms) nor `tt-word`" | a linear data type keeps its name, `tt-data dn` (`lowspec.chiral:30-34`). A linear atom does not: `Sock`, `LSock`, `Fd`, `Clock`, `Timer`, `Env` lower to `nt-i64` and `Backend` to `nt-str` (`compile-front.chiral:42-59`, `:95-96`) | constrains: rule 3 reads `tt-data dn` against `sig-ldatas`, and `tt-word`. An atom result is invisible at `TalTy`. No `->` extern yields an atom: the three pool externs that name `Pool` are `->` over an inner `=>` (`lib/ports/pool.port:27-31`), so `ty-crosses` holds them impure, and `adopt-fd` is `=>` (`lib/ports/fd.port:32`). The one source route is the hole in the next row |
-| a linear element in a region buffer | "a non-linear value never holds a linear one, since the loader refuses a linear value in a field at omega" (design `:290-291`) | `Arr`, `Buf` and their kin are field-less data (`lib/memory/buf.chiral:34-38`), so the field rule never sees `A`. Probe `arrsp.prog`: a linear `Sp` sealed into `(Arr Sp 1)` and read twice by `arr-get` (`->`, `buf.chiral:47`), each read consumed by `get`, checks and exits 40. `arrfd.prog`: the same with `(adopt-fd 7)` checks and closes fd 7 twice | constrains, and a hole the pass does not widen: two `arr-get` reads of one index already return one word. Over `Arr Sp` the read's `ty` is `tt-data "Sp"` and rule 3 refuses the merge (row LA); over `Arr Fd` the word is `tt-i64`. The hole is reported to the caller with both probes; this SPEC opens nothing |
+| a linear element in a region buffer | "a non-linear value never holds a linear one, since the loader refuses a linear value in a field at omega" (design `:290-291`) | `Arr`, `Buf` and their kin are field-less data (`lib/memory/buf.chiral:34-38`), so the field rule never sees `A`. Probe `arrsp.prog`: a linear `Sp` sealed into `(Arr Sp 1)` and read twice by `arr-get` (`->`, `buf.chiral:47`), each read consumed by `get`, checks and exits 40. `arrfd.prog`: the same with `(adopt-fd 7)` checks and closes fd 7 twice | constrains, and a hole the pass does not widen: two `arr-get` reads of one index already return one word. Over `Arr Sp` the read's `ty` is `tt-data "Sp"` and rule 3 refuses the merge (row LA); over `Arr Fd` the word is `tt-i64`, and a merge hands the same fd word to both uses the source already hands it to. The design's sentence is false today and the hole is PRB-200 (`records/lenses/problems.md:2725`), owned by `checker-core/CK57`, whose design refuses a linear element at every copying container through `checker-core/CK35` (`docs/arcs/parts/checker-core-CK57.md:259`); once that builds, `arrsp` no longer checks and row LA retires. This element does not wait on `CK57`: every merge is value-equal, since the dropped instruction's key equals the dominating one's over the same registers, so the merged program reads each linear value as often as the source does. Either form `CK57` names (`docs/arcs/parts/checker-core-CK57.md:4`, an unrestricted element type or a read that moves the element out) changes which programs check, and the pass merges only instructions whose keys agree, so a program `CK57` admits keeps that equality. The route PRB-200 opens past a merge is `E83`'s free at a boxed case of `Sp` reached twice, with or without this pass |
 | the walk | "a scoped table walked down the `Block` tree the way `fold` walks constant facts" | `fold-block` folds the run, then hands its facts to every branch and the default, each from the parent's map (`lib/lowering/upper/optimize.chiral:121-131`, `:139-141`) | agrees: a branch starts from its parent's table and remap, and two siblings share no entry |
 | the renamer | "renaming through the `rmap` renamer" | `rmap-instr` renames `dst` and every source (`optimize.chiral:204-215`); `rmap-block` renames the terminator and recurses into branches with their `dsts` (`:223-227`) | constrains: each instruction is renamed by the accumulated remap before it is keyed, so a chain merges (the second `(mk3 i)` merged makes the second `(sum3 ..)`'s operand equal); a dropped instruction's `(d, d')` joins the remap the rest of the run, the terminator and every branch read. `nregs` stays |
 | the seat | after `prune-fix`, after `X11` and `E264`, before erase (question 6) | `back-program-x` binds `pruned` at `compile-back.chiral:433` and builds `br-ok` from `fp-nfns pruned` at `:435`; `lower-defs` does the same at `:280-281`. The pool is `(TFn, NFn)` pairs, erased before the prune (`filter-erasable`, `:189-197`). `E264` puts its pass between the two lines at both entries and re-erases what it changed (its SPEC `:96`, `:107`) | constrains: `vn-pool` runs after `E264`'s pass at both entries, answers the rewritten TFns and their names, and `compile-back` re-erases those through `erase-fn` in `E264`'s form. An `xf-err` on an output is a defect and answers `br-err` naming the function. The dispatcher probe keeps reading the pre-pass pool |
 | the switch | requirement 2, graded alone | `Pass` gains a constructor per pass with an exhaustive `pass-tag` (`E280` SPEC `:134-140`); `E264` takes `(p-unbox)` at tag 4 (its SPEC `:100`) | constrains: `(p-vn)` at the next free tag after `X11`'s and `E264`'s, re-taken at step 0; the seat reads `(pass-on? ps (p-vn))` |
 | the facts carrier | "Purity per global and prim and the linear set reach the back end as name sets beside `E83`'s `lu`" (catalog row) | `FR` (`compile-front.chiral:456-458`) and `back-program-x`'s four arguments (`compile-back.chiral:427`) carry neither. `E83` adds `(lin (List Str))` to `fl-ok`, its reclaimed set `lu`, narrower than the registry (its SPEC `:74-75`) | constrains: a record `BFacts`, `(bfacts (pure (List Str)) (lin (List Str)))`, in `lowspec.chiral`, the neutral transport (`:59-67`); `back-facts : Sig -> BFacts` in `compile-front.chiral`, the purity set and `sig-ldatas`; `ca-round` hands `(back-facts sig)` to `back-program-x`; `back-program` (`:341-345`) and its one outside caller `prog/e259-region-buffer.prog:150` pass `bfacts-none`, both lists empty, so the pass merges nothing there. `E83`'s `lu` stays its own value |
-| the value check | "each merge a value-checked rewrite under `N23`" (ledger row) | `N23` is unminted; its row quantifies over every pass on the typed pool (`docs/arcs/enforcement-arc.md:577`) | constrains: step 0 reads `N23`'s built entry and step 1 routes `vn-pool`'s per-TFn pair through it as `N23`'s SPEC prescribes for a pool pass |
+| the value check | "each merge a value-checked rewrite under `N23`" (ledger row) | `N23` is unminted; its row quantifies over every pass on the typed pool (`docs/arcs/enforcement-arc.md:577`) | constrains: step 0 reads `N23`'s built entry and step 1 routes `vn-pool`'s per-TFn pair through it as `N23`'s SPEC prescribes for a pool pass. The stop is kept: `N23`'s check runs `tal-eval` over a TFn and its arguments (`lib/lowering/tal/eval.chiral:130`), the pool this pass rewrites, and the ledger row makes each merge a checked rewrite (`docs/elements/ledger.md:549`) |
 | the census | `E264` extends `prog/optimizer-census.prog` to check every TFn its pass rewrote (its SPEC `:115`) | the census imports `lowering/compile-back` | constrains: the census runs `vn-pool` after `E264`'s pass at `oc-passes` and checks each output TFn; every before-and-after reading runs over step 0's saved blob |
-| the phase number | numbered at SPEC | `run_phase` lines at `7c42eec5` end at 100 (`tools/test/run-tests.sh:424`, `E241`); a grep for `Phase 101`, `phase 101` and `run_phase 101` over `docs/`, `records/`, `tools/`, `prog/` and `.planning/` returns nothing; 97 to 100 are named by `E294`, `E295`, `E278` and `E241` | constrains: Phase 101, re-checked at step 0; `E297` takes 102 |
+| the phase number | numbered at SPEC | `run_phase` lines at `7c42eec5` end at 100 (`tools/test/run-tests.sh:424`, `E241`); a grep for `Phase 101`, `phase 101` and `run_phase 101` over `docs/`, `records/`, `tools/`, `prog/` and `.planning/` returns nothing; 97 to 100 are named by `E294`, `E295`, `E278` and `E241` | constrains: Phase 101, re-checked at step 0; `E297` takes 102. At `d334e1e0`, `docs/arcs/parts/memory-discipline-M17.md:297` also names Phase 101, `docs/arcs/parts/lowering-and-emit-LE45.md:438` takes 104 and `E298`'s SPEC 103, so step 0's rule moves this element to the next free number unless `M17`'s claim has gone |
 
 ### Every image
 
@@ -127,6 +127,8 @@ Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
   step 1 builds them.
 - `E82` and `E83` read: rows E, E2 and K are in scope exactly when `E82` is built; with
   `E83` built, M3's red on L3 is also an exit 3.
+- `checker-core/CK35`'s state: built, row LA and M3's LA are left out of the judge; unbuilt,
+  both stay, and `CK35`'s build removes them (`docs/arcs/parts/checker-core-CK57.md:259`).
 - Phase 101 free: no `run_phase 101` and no SPEC, arc or record naming it. If taken, the
   next free number, stated in step 2's commit.
 - Every line cited in §2 re-read; a moved line re-pinned in the commit.
@@ -251,7 +253,7 @@ Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
 | L3 | `lin3` | exit 40; two calls to `mk` |
 | L4 | `lin4` | exit 40; two calls to `app` (result `tt-word`) |
 | LC | `(+ (get (sp x)) (get (sp x)))`, `Sp` linear | exit 40; two `i-con sp` |
-| LA | `arrsp`: two `arr-get` over `(Arr Sp 1)` at index 0 | exit 40; two `i-sget` |
+| LA | `arrsp`: two `arr-get` over `(Arr Sp 1)` at index 0 | exit 40; two `i-sget`; present while `checker-core/CK35` is unbuilt, since its refusal of a linear element at a copying container makes `arrsp` fail to check (`docs/arcs/parts/checker-core-CK57.md:259`) |
 | H | two `(heap-allocated unit)` around a `cons` | the delta prints 16; two calls |
 | P | `(put "a\n")` twice | `a` printed twice |
 | B | inside a seal block, `buf-get b 0`, `buf-put b 0 2`, `buf-get b 0` | reads 1 then 2; two `i-sget` |
@@ -265,7 +267,7 @@ Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
 | mutant | edit | red rows |
 |---|---|---|
 | MO | `(p-vn)` left out of the probe's set | V1, V2, D, C |
-| M3 | rule 3's linear test answers false | L3, LC, LA (listings); with `E83` built, L3 and LC exit 3 |
+| M3 | rule 3's linear test answers false | L3, LC, and LA while it is present (listings); with `E83` built, L3 and LC exit 3 |
 | MW | rule 3's `tt-word` test answers false | L4 |
 | MP | the purity test answers true | H, P, K |
 | MS | `i-sget`'s pointer test answers true | B |
@@ -290,8 +292,57 @@ Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
   roster row in [[arcs/emitted-speed-arc]], reported; an atom result at `TalTy`, the
   arr-get hole below.
 - **Holes reported:** a linear element in a region buffer read twice by `arr-get`
-  (`spec2/arrsp.prog` exit 40; `spec2/arrfd.prog` closes fd 7 twice), owner to be named by
-  the session; `LE29`'s cell owes a revisit naming `E297` (design question 7).
+  (`spec2/arrsp.prog` exit 40; `spec2/arrfd.prog` closes fd 7 twice), PRB-200, owned by
+  `checker-core/CK57`; `LE29`'s cell owes a revisit naming `E297` (design question 7). The
+  raw-address seats open at `E298`'s SPEC §5 write any address the program computes,
+  a merged register's cell among them; this element builds after `E298` and that
+  question's answer reaches it there.
 - **Follow-on:** `E297`; `E280`; `enforcement/N23`, `N43`; `E298`.
 - **Related:** [[arcs/emitted-speed-arc]], [[arcs/memory-discipline-arc]],
   [[arcs/enforcement-arc]], `records/findings.md` FD-184, PRB-195.
+
+## 6. SPEC audit, 2026-11-08
+
+`pipeline-audit` at SPEC level, on the working tree at `d334e1e0`. **Verdict: PASS.**
+
+**What holds.** Check 1: the cited lines were re-opened and carry what §2 says
+(`ssa.chiral:27-37`, `lower.chiral:237-239`, `:259-267`, `:208-212`,
+`prelude.chiral:96-97`, `lowspec.chiral:56-57`, `:67`, `kernel.chiral:323-328`,
+`effect-row.chiral:76-82`, `compile-all.chiral:34-39`, `compile-back.chiral:189-197`,
+`:280-281`, `:341-345`, `:361`, `:427-436`, `optimize.chiral:121-131`, `:204-206`,
+`:223-227`, `buf.chiral:47`, `prog/e259-region-buffer.prog:150`, FD-184 at
+`records/findings.md:5737`). Check 2: each row opened its target; the linear-element row
+reports its hole and re-decides nothing. Check 3: step 1 is one commit with the pass off at
+`C1 == C2`, step 3 the shipping commit at `C2 == C3`. Check 4: every mutant names its red
+rows and the judge runs each; rows E, E2 and K are predicted present only with `E82` built.
+Check 5: §5 names `E297`, `E280` and `E298`, minted, and roster rows by their ids.
+
+**The questions put to this audit.**
+
+1. *`N23`'s stop.* Kept. `N23`'s check evaluates a TFn before and after a rewrite
+   (`lib/lowering/tal/eval.chiral:130`), this pass rewrites TFns on the pool, and the
+   ledger row makes each merge a checked rewrite (`docs/elements/ledger.md:549`).
+2. *PRB-200 and `CK57`.* This element does not wait on `CK57`. A merge is value-equal,
+   so the merged program reads a linear value exactly as often as the source; rule 3 keeps
+   `Arr Sp`'s reads apart (row LA), and an `Arr Fd` read is the same word either way. The
+   design's "a non-linear value never holds a linear one" is false today and the §2 row
+   now says so, with the owner. `CK57`'s design (`f9762c1f`) refuses a linear element at
+   every copying container through `CK35`, which makes `arrsp` fail to check: row LA and
+   M3's LA are now conditional on `CK35` being unbuilt, read at step 0, and whichever of
+   this element and `CK35` builds second removes them.
+3. *Phase 101.* `M17`'s design also names it; step 0's rule already moves this element
+   off a taken number, and §2 names the claim.
+
+**FIXes made here.** §2's linear-element row and §5: PRB-200 and `CK57` named, the reason
+the pass does not wait. §4 and step 0: LA and M3's LA conditional on `CK35`. §2's value-check row: the reason `N23`'s stop is kept. §2's phase
+row: `M17` at 101, `LE45` at 104, `E298` at 103. §5: `E298`'s open raw-address question,
+which reaches this element through its step 0 stop on `E298`.
+
+**FLAGs.** None for this element. Its step 0 stops until `E298` is built, and `E298`'s
+SPEC is blocked on its §5 question.
+
+**Prior art.** FD-184 pins EarlyCSE's scoped table, MLton's admission and GHC's licence, as
+§2 states; Click, AWZ, GVN, NewGVN and GCC FRE stay owed. No published pass found keys
+admission to a static linear free, which is the tree's own rule.
+
+**Next step.** Implement, once step 0's preconditions read built.
