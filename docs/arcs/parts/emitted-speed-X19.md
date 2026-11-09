@@ -5,8 +5,8 @@ title: `rd-packed`, the fourth register discipline: slots retired, every lowered
 kind: primitive
 origin: new
 req: 2, 3, 4
-status: blocked
-updated: 2026-11-08
+status: audited
+updated: 2026-11-09
 ---
 
 # emitted-speed/X19: `rd-packed`, the fourth register discipline
@@ -144,18 +144,38 @@ overcount; the slot pattern is specific enough that the slot counts are not.
   `records/findings.md` FD-19 (`:196`). Its validator works over equations
   between pseudo-registers and locations (`COMPCERTALLOC:363-365`) solved
   backward to a fixpoint, `:1252 "(** The backward dataflow solver is an instantiation of Kildall's algorithm. *)"`,
-  because its code has joins and loops. Those two lines are in the pin and in
-  no FD row yet. The tree's code has neither (fact 1), which is why option A's
-  check is one forward walk with no fixpoint. The Rideau and Leroy paper itself
-  is unpinned, research owed (§7).
+  because its code has joins and loops. The tree's code has neither (fact 1),
+  which is why option A's check is one forward walk with no fixpoint. FD-186
+  pins the Rideau and Leroy paper (`REGALLOCVAL`), `:363` and `:1252`, and
+  Cranelift's checker, the same shape shipped off by default. Both check single
+  moves only, because each allocator sequences its own parallel moves first,
+  and neither validates callee-saved restores or rematerialized constants
+  inside the allocation check. So three things here have no published
+  validator and are this element's own obligations: O5's callee-saved exit
+  check (K9, MC4), the `(l-imm)` source and move (K1, MC2), and the per-def
+  fallback (A2 with MC7).
 - **The SysV callee-saved set**, pinned: `PSABILEVELS:457-459`, "Registers
   \RBP, \RBX and \reg{r12} through \reg{r15} ``belong'' to the calling function
   and the called function is required to preserve their values", with the
-  register table at `:735-770`. No FD row cites `:457-459` yet.
-- Linear scan over SSA or a tree, the Linux kernel's syscall clobbers, LLVM's
-  and GCC's call-clobber tables, a sequential schedule for a parallel move, and
-  Cranelift's allocation checker are unpinned, research owed (§7). No claim
-  below rests on them.
+  register table at `:735-770`. FD-189 cites it with LLVM's `CSR_64` and GCC's
+  `CALL_USED_REGISTERS`: a call also destroys every vector, mask and x87
+  register and the status flags, and the red zone does not survive it. O3's
+  call rule reads FD-189.
+- **The syscall clobbers**, FD-190: `SYSCALL` writes `rcx` and `r11`, the
+  result lands in `rax`, every other register is restored and the user stack
+  is untouched. O3's syscall rule reads FD-190.
+- **Linear scan over SSA and a tree**, FD-187: a tree with no joins meets
+  Wimmer and Franz's order conditions, so liveness is one pass and no
+  resolution phase exists until `X18`; furthest-next-use spilling is a
+  heuristic, since spilling to minimize loads and stores is NP-hard per block.
+  §5c reads FD-187.
+- **Parallel moves**, FD-188: Rideau, Serpette and Leroy sequence any parallel
+  move with distinct destinations through one scratch per class, sound only
+  when the scratch is outside every source and destination of that move. §5a
+  and O3 read FD-188.
+- **Register vaults**, FD-191: TRESOR's debug registers, ring 0 only; the
+  kernel copies the general registers to its stack on every entry. O9 and O10
+  read it through [[decisions/decision-register-schema]].
 
 ## 3. The delta
 
@@ -196,7 +216,7 @@ What is built and reused unchanged: the walk order and its shape predicates
   allocator, and an emit mode that runs the checker on each def's certificate
   and emits it, or emits the def under `rd-param` and records the refusal.
   Built in the order checker, allocator, emission, each step gated.
-- **Costs:** about 2,400 lines over fourteen files and a samples directory
+- **Costs:** about 2,500 lines over eighteen files and a samples directory
   (§6); every image changes once the discipline ships (§5g); compile time grows by an allocator and a checker
   per def, unmeasured.
 - **Forbids:** a placement reaching bytes unchecked; liveness, intervals or
@@ -268,8 +288,8 @@ Two forks sit inside Shape A, and each has its own candidates.
 | 8 | How the discipline is named | RESOLVED: `p-packed` in `E280`'s `Pass` sum and a fifth arm of `emit-opt` | call 3, compile parameter now (`docs/implementation/reg-disciplines.md:52-56`); `E280` is the parameter (`docs/elements/specs/E280-pass-set-grade-SPEC.md:79-80`). The `(regs …)` clause stays `records/author-calls.md:769`'s |
 | 9 | Order against the specced elements | RESOLVED: after `E263`, `E266`, `E265`, `E264` and `E280`; before `X18` | every one edits `emit-core`, a Mach or `x64/mach` (`docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md:24-27`); `X18` lands after this row by its own recommendation (`docs/arcs/parts/emitted-speed-X18.md:269`) |
 | 10 | A bank for register placement | DEFERRED(§7, the session) | the skill builds one before continuing; this run writes one file. `reg-disciplines.md:9-17` stands in |
-| 11 | Which registers form the reserved class O9 keeps from lowered code, and how many | **RESOLVED 2026-11-08** by [[decisions/decision-register-schema]] (`records/author-calls.md:777` ruled): `R` is empty in the general registers; the vault is `DR0` to `DR3` at ring 0, outside the allocator's file, so O9 holds by construction and the prediction stays at 1,920, raised by the DESIGN audit 2026-11-08; blocks the mint | the register schema, `docs/decisions/decision-register-schema.md`, not yet written; the direction is the register root of `ownership-and-trust/O14` (`docs/arcs/ownership-and-trust-arc.md:67`) and the vault proposal at `records/author-calls.md:662`, `unreviewed`. O9 cites the schema by path once it exists. Its size moves §5f's prediction |
-| 12 | Where the secrecy label reaches an erased vreg, so O10 has a set to check | **RESOLVED 2026-11-08** as policy by [[decisions/decision-register-schema]] (`records/author-calls.md:778` ruled): never, under any profile; the mechanism is this design's: a label bit on the lowered type set by the lowering from the surface secrecy type (option a), owed to the SPEC, raised by the DESIGN audit 2026-11-08; blocks the mint | `TIFn` carries no label (`lib/lowering/tal/ir.chiral:51-52`); the label's shape is open at `records/author-calls.md:680` and its interim source, a declared table of secret inputs, at `:726`, both `unreviewed`. Until a producer exists the set is empty and O10 checks nothing |
+| 11 | Which registers form the reserved class O9 keeps from lowered code, and how many | **RESOLVED 2026-11-08** by [[decisions/decision-register-schema]] (`records/author-calls.md:777`, ruled): `R` is empty in the general registers; the vault is `DR0` to `DR3` at ring 0, outside the allocator's file | `docs/decisions/decision-register-schema.md` §0 ruling 1, §1 (the vault row) and §4: the allocator's file is the whole general-purpose set the convention leaves it. O9 holds by construction (§5b) and §5f's prediction stays at 1,920. Raised by the DESIGN audit of §8 |
+| 12 | Where the secrecy label reaches an erased vreg, so O10 has a set to check | **RESOLVED 2026-11-08**: the policy by [[decisions/decision-register-schema]] (`records/author-calls.md:778`, ruled): a secret-labelled value never spills, under any profile or discipline; the mechanism, the decision's to leave to this design (§2, §4), is option (a): a label bit on `TalTy`, set by the lowering from the surface secrecy type, carried through erasure beside the code, read by O10 | §5b O10 states the mechanism and the rule. `TalTy` (`lib/lowering/tal/ssa.chiral:22-23`) is what the lowering produces; erasure drops it (`lib/lowering/tal/erase.chiral:1-4`), and `TIFn` carries no label (`lib/lowering/tal/ir.chiral:51-52`), so the labelled set crosses erasure in `NFn` (`lib/typing/erased-nf.chiral:51`). No surface type carries the label in the tree today (E40's `Secret` is an opaque handle, `lib/capability/secret.chiral:3-12`; E44's labelling is at design, `docs/elements/ledger.md:238`; `records/author-calls.md:680` and `:726` stay `unreviewed`), so every bit is clear and O10 checks an empty set on every def the tree compiles until a producer lands. Raised by the DESIGN audit of §8 |
 
 ### 5a. The certificate: content and grain
 
@@ -309,7 +329,10 @@ and emitter:
   restores callee-saved values. Result `k` past the seventh is placed in
   `(l-inarg (k-1))`, which is `E263`'s `[rbp + 16 + 8(k-7)]`. The parallel
   move is a sequence of single moves, each checked, a cycle broken through a
-  scratch location (`:81-84`).
+  scratch location (`:81-84`). The scratch is picked per move, outside that
+  move's sources and destinations, since the sequencing is sound only then
+  (FD-188): no fixed register serves, because `rcx` is an argument at a call
+  and `rax` and `rcx` are `E263` results at a return.
 - **At entry:** `entry` moves place parameters from their ABI locations and
   save the callee-saved registers the def uses into spill slots, so the tracer
   counts the saves as the slot moves they are.
@@ -352,14 +375,28 @@ index, the vreg and the location, a closed sum like `SkReason`; nothing halts.
   `dsts` are written. No source may lie in the op's own clobber set, which
   covers every scratch an encoding writes before it reads an operand (`rax`
   and `rcx` for every ALU op, `rdx rsi rdi r8` for the division family, `rdx`
-  for `bpt`/`spt`). A call drops every caller-saved register; a syscall drops
-  `rcx`, `r11` and the six syscall argument registers
-  (`lib/lowering/x64/mach.chiral:1407-1409`). Every Mach field the walk emits
+  for `bpt`/`spt`). A call drops every caller-saved register (FD-189). A
+  syscall drops `rcx`, `r11` and the six syscall argument registers
+  (`lib/lowering/x64/mach.chiral:1407-1409`), and `rax` at the step, since the
+  result lands there before the step's `dsts` are written; the kernel restores
+  every other register (FD-190), so the set is a sound superset. At a call
+  into code chirality did not emit, the callee may also destroy every vector,
+  mask and x87 register and the status flags (FD-189). None of them holds a
+  value here: `Loc` names the sixteen general registers alone, so no
+  certificate places a value in a vector register; no value crosses a step in
+  the flags, since a fused compare is one `cmp` and `jcc` pair that consumes
+  them where it sets them (`fused-of`, `lib/lowering/mach/emit-core.chiral:378-385`,
+  emitted through `fcp` and `fjc`); and no spill word
+  lies below `rsp` (O7), so the red zone a call destroys holds nothing. An
+  element that later places a value in a vector register, or carries the flags
+  across a step, owes those registers in the universe and in every call's
+  clobber set. Every Mach field the walk emits
   answers a key, the shape fields (`lsc`, `lsb`, `cjne`, `fld`, `fcp`, `fjc`,
   `ltb`, `jtb`, `ret`, `tca`) included as they are today
   (`lib/lowering/x64/mach.chiral:1427-1429`), and the new `mv` answers its
   own: a move between two memory locations passes through a staging register,
-  which its set names. A step's `dsts` are pairwise distinct, and where the
+  picked per move outside that move's sources and destinations (FD-188), and
+  the `mv` key's set is that register. A step's `dsts` are pairwise distinct, and where the
   encoding writes one `dsts` entry before a later read in the same step (the
   binds of an arm each reading the scrutinee, the zone results a call copies
   out) no earlier `dsts` entry may be a location a later read takes.
@@ -370,7 +407,8 @@ index, the vreg and the location, a closed sum like `SkReason`; nothing halts.
   every callee-saved register holds its own entry value
   `-1 - r`; a tail call's arguments are placed and a write to `(l-inarg k)`
   has overwritten only a word nothing later reads, which O1 then enforces.
-  This one check is all callee-saved homes add.
+  This one check is all callee-saved homes add, and no published validator
+  carries it (FD-186), so its K row and mutant are the whole of its evidence.
 - **O6, truthfulness.** `rd-packed` declares the tier "never"
   (`docs/implementation/reg-disciplines.md:13`): no slot owes the real state at
   a label or a call, so the convention of O4 and O5 is the whole boundary
@@ -397,28 +435,56 @@ index, the vreg and the location, a closed sum like `SkReason`; nothing halts.
   so the spill words are disjoint from both by arithmetic.
 - **O8, the shape.** The step list matches the walk: a short, long or
   mis-shaped list (an arm count, a bind count) is a refusal.
-- **O9, the reserved class.** ⚑ Owed before mint (question 11). The schema
-  names a set R of registers lowered code never touches. Every `(l-reg r)` in
-  a certificate lies outside R, and the checker refuses any def whose steps
-  take an op whose widened clobber set meets R, since an encoding that writes
-  a vault register breaks it whether or not the allocator chose it. So R must
-  be disjoint from every register an encoding writes: today that leaves the
-  callee-saved registers and the register files no encoding names (vector,
-  debug), and row T measures the disjointness. R comes out of the pool before
-  the allocator runs; the checker reads R from the Mach, the one place the
-  schema's register names land.
-- **O10, the never-spill class.** ⚑ Owed before mint (question 12). Given the
-  def's set L of labelled vregs, the checker refuses a certificate that puts a
-  member of L in an `(l-slot s)`, an `(l-inarg k)`, a call's zone or a result
-  past the seventh. The check is not local in two places, and both are part of
-  O10. A callee saves the callee-saved registers it uses into its own frame
-  (§5a, entry), and no callee can see its caller's labels, so a member of L
-  live across a call may sit only in R; in any other callee-saved register a
-  callee would spill it. And the arena grow stub pushes `rcx rsi rdi rdx r8 r9
-  r10 r11` (`lib/lowering/x64/mach.chiral:545-561`), so at an `alo` or `bnw`
-  step no member of L may sit in those registers. A preemption that writes the
-  register file to kernel memory is out of the checker's reach; `O14`'s
-  preemption-disabled critical sections own it.
+- **O9, the reserved class, satisfied by construction.** No general register
+  is reserved for keys ([[decisions/decision-register-schema]] §0 ruling 1,
+  `records/author-calls.md:777`): the allocator's file is the whole
+  general-purpose set the calling convention leaves it, every register but
+  `rsp` and `rbp`, and O7 already bounds every `(l-reg r)` to that universe.
+  The vault is `DR0` to `DR3` at ring 0 (schema §1), and it is not in the file:
+  `Loc` names x86 numbers 0 to 15 and cannot name a debug register, no Mach
+  field encodes a debug-register move, and outside ring 0 every access faults
+  (FD-191). So R is empty in the file the checker sees, and O9 adds no
+  refusal, no checker line, no K row and no mutant (K18 and MC16 are retired,
+  §5h); §5f's callee-saved homes stay free. The schema's scratch row puts
+  `r10` and `r11` dead at every boundary, which O3 enforces at each call,
+  syscall and return; between boundaries they stay homes, as the ratified pool
+  has them (`docs/implementation/rd-packed-cert.md:126-130`). Read strictly,
+  the row's "free within one step" would take them out of the pool between
+  steps; no obligation changes, and §5f's figure does not move, since every
+  home it counts is callee-saved or an argument register.
+- **O10, the never-spill class.** A secret-labelled value has no stack
+  location in any certificate, at any program point, under any discipline
+  ([[decisions/decision-register-schema]] §0 ruling 2 and §2,
+  `records/author-calls.md:778`). **The label's path**, this design's to
+  choose (schema §2): `TalTy` (`lib/lowering/tal/ssa.chiral:22-23`) gains a
+  label bit, set by the lowering (`lib/lowering/upper/lower.chiral`) on a
+  value whose surface type carries the secrecy label. Erasure drops `TalTy`
+  (`lib/lowering/tal/erase.chiral:1-4`), so `erase-fn` collects the def's
+  labelled destinations into a new field of `NFn`
+  (`lib/typing/erased-nf.chiral:51`), and the emit image hands that set, L,
+  beside the reified `TIFn` to the checker. `TIFn` itself is not retyped: of
+  its 172 `ti-fn` constructions under `lib/` and `prog/`, 152 are the hand TAL
+  of `sys.chiral` and `bytes.chiral`, which never reaches the allocator.
+  **The check:** the checker refuses a certificate that puts a member of L in
+  an `(l-slot s)`, an `(l-inarg k)`, a call's zone or a result past the
+  seventh. Two places are not local, and both are part of O10. A callee saves
+  the callee-saved registers it uses into its own frame (§5a, entry), no
+  callee can see its caller's labels, and R is empty (O9), so a member of L
+  live across a call has no legal location and the certificate is refused.
+  And the arena grow stub pushes `rcx rsi rdi rdx r8 r9 r10 r11`
+  (`lib/lowering/x64/mach.chiral:545-561`), so at an `alo` or `bnw` step no
+  member of L sits in those registers. **No fallback for a labelled def:**
+  `rd-cache`, `rd-param` and `rd-truthful` give every vreg a slot, so a def
+  with L non-empty reaches bytes only through an accepted `rd-packed`
+  certificate. A refusal of such a def, or such a def compiled under any other
+  discipline, is a compile-time refusal naming the def and the value (schema
+  §2), never an `rd-param` emission; the guard sits in the emit entry (§5d).
+  **What it does not reach:** the kernel copies the register file to its own
+  stack on every entry (FD-190), out of the checker's reach; on the canonical
+  machine `O14`'s preemption-disabled critical sections own it (schema §3).
+  No surface type carries the label today (§5 row 12), so L is empty on every
+  def the tree compiles; K19 runs on hand-built inputs with L populated, so
+  the check is gated before its producer exists.
 
 Liveness is the allocator's: a value dropped too early fails O1 at the read
 that needed it, with the walk index (`docs/implementation/rd-packed-cert.md:96-100`).
@@ -428,7 +494,11 @@ counted by `wc -l` when built; the reference sizes are the residency map and
 constant env together, about 125 lines (`lib/lowering/mach/emit-core.chiral:18-141`),
 and the typed TAL checker, 357 lines (`lib/lowering/tal/check.chiral`). An
 overrun is reported by the step that causes it and re-sized in the SPEC.
-O9 and O10 add about 40 lines inside the same 460.
+O10 adds about 30 lines inside the same 460, and O9 none. The label's path,
+about 45 lines over `ssa.chiral`, `lower.chiral`, `erase.chiral`,
+`erased-nf.chiral` and `compile-emit.chiral`, and the emit entry's guard for
+labelled defs, about 15, are trusted as the lowering and the emit entry are
+today.
 The checker is not the whole trusted delta. The emission edits of steps 3 and
 4 (about 490 lines over `mach.chiral`, `x64/mach.chiral`,
 `listing/mach.chiral`, `emit-core.chiral` and `emit-packed.chiral`) and the
@@ -449,16 +519,23 @@ and the checker refuses it.
 
 - **Liveness in one pass:** with no joins, live-in of a sequence is the rest's
   live-in less the def plus the uses, and of a case the scrutinee plus each
-  arm's live-in less its binds. One bottom-up pass, no fixpoint. Under `X18`'s
+  arm's live-in less its binds. One bottom-up pass, no fixpoint: a tree meets
+  Wimmer and Franz's order conditions and has no resolution phase (FD-187).
+  Under `X18`'s
   joins, non-recursive and lexically scoped, a join body is analysed before
   its scope and the pass stays single.
 - **Assignment, linear scan over the tree first:** top-down along each path;
   a def takes a free register, hinted toward its next use's ABI position; a
   value live across a call takes a free callee-saved register, else a spill
-  slot; under pressure the value with the furthest next use spills. Each arm
+  slot; under pressure the value with the furthest next use spills, a
+  heuristic and not a minimum of loads and stores (FD-187), which nothing in
+  the checker relies on. Each arm
   starts from its parent's assignment, so no reconciliation exists to get
   wrong. Spill slots are reused across disjoint lifetimes, which is `A92`'s
   frame compaction.
+- **Labels:** never assigns a member of L a stack location; where one would
+  be live across a call, or would have to spill under pressure, it declines
+  the def, which O10's no-fallback rule turns into a compile refusal.
 - **Declines** a def that is not single-assignment. Hand-TAL defs never reach
   it: the emit mode keeps them on their own emission by origin, the ratified
   scope (`docs/implementation/rd-packed-cert.md:40-43`), since a hand def that
@@ -486,7 +563,10 @@ and the checker refuses it.
   allocator and the checker per def and hands an accepted certificate to the
   walker, or emits the def under `rd-param` with the refusal recorded. The
   checker sits inside the consumer, so no route from allocator to bytes skips
-  it. emit-core imports neither new module, so there is no import cycle.
+  it. emit-core imports neither new module, so there is no import cycle. A
+  def whose labelled set L is non-empty takes no fallback: where `emit-opt`
+  dispatches on the discipline, a refusal of it, or the def under `rd-cache`,
+  `rd-param` or `rd-truthful`, is a compile refusal (O10).
 
 ### 5e. Interactions
 
@@ -541,12 +621,12 @@ From Probe 1's model, per quarter round, then per block:
 | **per block** | | **13,680** | **3,040** | **1,920** |
 
 **Prediction: `sB`'s slot moves fall from 13,680 to 1,920 per block, 86%,**
-with four callee-saved homes free. O9 takes R out of the pool first: if R
-leaves fewer than four of `rbx r12 r13 r14 r15`, `arx`'s values live across
-a call spill as under A-ii-1, and the figure lies between 1,920 and 3,040,
-fixed once question 11 names R. `sB`'s lanes carry no label today, so O10
-does not touch the prediction; labelled lanes would have to sit in R across
-every call.
+with four of the five callee-saved registers as homes. R is empty
+(question 11), so O9 takes nothing from the pool. `sB`'s lanes carry no
+label, so O10 does not touch the prediction. Were a surface label to mark
+them, `arx`'s lanes live across eight calls per body and the def would be
+refused, not spilled (O10): a labelled kernel needs its calls inlined (`X11`)
+or its labelled values dead at every call.
 
 Instructions per block stay near 27,360, within 10%: under the staging pair a
 removed slot move becomes a register move, and the saving is memory traffic
@@ -585,23 +665,25 @@ and samples under `tools/test/samples/e<NN>/`, built through `judge_build`
   mutant is the shipping allocator with one decision corrupted, run on a
   hand-built `TIFn` that exhibits the class; the row asserts the refusal's
   constructor and walk index. K1 a source naming a register that holds another
-  vreg. K2 a value left in a caller-saved register across a call. K3 a value
+  vreg, and an `(l-imm)` source the constant env does not hold. K2 a value left in a caller-saved register across a call. K3 a value
   left in `rdx` across `mulhu`, and in `rsi` across a division. K4 an operand
   read from the op's own clobber set. K5 a fill from a slot stored only on the
   other arm. K6 two vregs in one register, the first read after the second's
   def. K7 a call argument outside its argument register. K8 a result outside
   `rax` at a return. K9 a callee-saved register not restored at a return, and
-  at a tail call. K10 a cyclic tail shuffle done as two moves with no scratch.
+  at a tail call. K10 a cyclic tail shuffle done as two moves with no scratch, and a cycle at a
+  call broken through `rcx`, which is an argument there.
   K11 a slot index at `nspill`. K12 a step list one short, and one arm
-  mis-shaped. K13 a value in `r11` across a `ti-sys`. K14 an incoming stack word
+  mis-shaped. K13 a value in `r11` across a `ti-sys`, and one left in `rax`. K14 an incoming stack word
   overwritten while still read, over `E266`'s area, which lands first
   (question 9). K15 a value parked in `rbp`, and one in `rsp`. K16 an
   `(l-inarg k)` past the def's arguments and its `E266` area. K17 a bind
   written over the scrutinee's register while a later bind still reads it.
-  K18 a value placed in a register of R, and a def taking an op whose clobber
-  set meets R. K19 a labelled vreg in a spill slot, in a callee-saved register
-  outside R across a call, in a register the grow stub pushes at an `alo`, and
-  in the zone.
+  K18 is retired: O9 holds by construction and refuses nothing (§5b). K19 a
+  labelled vreg in a spill slot, in any register across a call, in a register
+  the grow stub pushes at an `alo`, and in the zone; and a labelled def the
+  checker refuses, and one compiled under `rd-param`, each a compile refusal
+  with no bytes emitted.
   K8 also carries a result past the seventh left outside its `(l-inarg (k-1))`
   word, and K7 a call's result read from a register other than `E263`'s.
   O6 adds no refusal and carries no K row (§5b).
@@ -647,8 +729,9 @@ and samples under `tools/test/samples/e<NN>/`, built through `judge_build`
   encoding writes reddens T; MC13 the checker's initial map with parameter k
   one register off reddens A1 and A2; MC14 the `(l-slot s)` encoder one word
   off reddens E and B; MC15 a placed register emitted through its slot form
-  reddens S and leaves B green; MC16 O9 skipped reddens K18; MC17 O10 skipped
-  reddens K19. D carries a `no-mutant:` line
+  reddens S and leaves B green; MC16 is retired with K18; MC17 O10 skipped
+  reddens K19's first four cases; MC18 the fallback taken for a labelled def
+  reddens K19's last two. D carries a `no-mutant:` line
   (`records/author-calls.md:549`): the allocator's type is a pure function, so
   no allocator of that type can answer twice differently, and the row is
   gated and unproven.
@@ -667,8 +750,10 @@ frees, indexes and crosses nothing, so [[banks/attack-position]] has no shard
 for it. One class touches it: secret residue in frame words and registers,
 recorded as a limit owed to custody at `docs/banks/unboxed-products.md:176`
 ([[banks/memory]] Shard 9). Under `rd-packed` fewer values reach frame words
-than today, and caller-saved registers carry values past a return. The limit
-is carried unchanged.
+than today, and a labelled value reaches none (O10). Caller-saved registers
+still carry values, labelled ones included, past a return, and the kernel
+copies them on every entry (FD-190); that part of the limit is carried
+unchanged.
 
 ## 6. The mint packet
 
@@ -676,19 +761,20 @@ is carried unchanged.
   each other through the certificate's shape and the walk, and no part buys a
   measured byte alone (Shape B).
 - **Band:** `UNASSIGNED`; the arc holds no reserved block and mints the next
-  free number tree-wide (`docs/arcs/emitted-speed-arc.md`, header; E296 at this
-  reading, if nothing mints first).
+  free number tree-wide (`docs/arcs/emitted-speed-arc.md`, header; E301 at the
+  re-audit's reading, E296 to E300 having minted since §8, if nothing mints
+  first).
 - **Catalog row:**
-  `| E<NN> | **A placement is checked before it is emitted.** rd-packed, the fourth register discipline: an untrusted allocator (lib/lowering/mach/place-alloc.chiral, linear scan over the tree-shaped TCode, caller-saved and callee-saved homes, spill slots reused) proposes a move-script certificate per lowered def; a trusted checker (lib/lowering/mach/place-check.chiral, one forward walk, obligations O1 to O10 with a reserved register class no lowered code touches and a never-spill class for labelled values, at most 460 lines with its types) accepts it or refuses it with the walk index; emission takes Loc operands through the Mach and emits an accepted def from its certificate, a refused one under rd-param with the refusal reported; the frame holds spill words alone. Named p-packed in E280's pass set | primitive | the move-script certificate ratified 2026-08-02 (docs/implementation/rd-packed-cert.md option A); CompCert's a-posteriori allocation validator (COMPCERTALLOC:13, :1355, FD-19); the SysV callee-saved set (PSABILEVELS:457-459) | OURS | requirement 4 of the emitted-speed arc: 13,680 of sB's 27,360 instructions per ChaCha20 block are slot moves (crypto-kernel-allocation.md:383, :397), accounted function by function by the X19 design's Probe 1; predicted 1,920 under this element | SH |`
+  `| E<NN> | **A placement is checked before it is emitted.** rd-packed, the fourth register discipline: an untrusted allocator (lib/lowering/mach/place-alloc.chiral, linear scan over the tree-shaped TCode, caller-saved and callee-saved homes, spill slots reused) proposes a move-script certificate per lowered def; a trusted checker (lib/lowering/mach/place-check.chiral, one forward walk, obligations O1 to O10, O9 met by construction since no general register is reserved for keys (decision-register-schema) and O10 refusing any secret-labelled value in a stack location, the label carried from a bit on TalTy through erasure, at most 460 lines with its types) accepts it or refuses it with the walk index; emission takes Loc operands through the Mach and emits an accepted def from its certificate, a refused one under rd-param with the refusal reported, a refused labelled def refused at compile time instead; the frame holds spill words alone. Named p-packed in E280's pass set | primitive | the move-script certificate ratified 2026-08-02 (docs/implementation/rd-packed-cert.md option A); CompCert's a-posteriori allocation validator (COMPCERTALLOC:13, :1355, FD-19); the SysV callee-saved set (PSABILEVELS:457-459); validated allocation, linear scan, parallel moves, the SysV and syscall clobbers and register vaults (FD-186 to FD-191) | OURS | requirement 4 of the emitted-speed arc: 13,680 of sB's 27,360 instructions per ChaCha20 block are slot moves (crypto-kernel-allocation.md:383, :397), accounted function by function by the X19 design's Probe 1; predicted 1,920 under this element | SH |`
 - **Ledger row:**
-  `| E<NN> | lowering | design | rd-packed: Loc, Mv, Step and Cert in lib/lowering/mach/place.chiral; the trusted checker place-check.chiral (O1 to O10, O9 the reserved class R read from the register schema, O10 the never-spill class); the untrusted allocator place-alloc.chiral; the clobber table over the whole register file with rd-param's kill test mapped through the argument order; Mach slot fields retyped to Loc with mv on both conformers; emit-core's walker on a placement, the identity for rd-cache and rd-param; emit-packed.chiral with the per-def fallback; p-packed in E280's Pass. Check: a native gate at Phase 98, prog/gate-rd-packed.chiral behind tools/test/rd-packed.sh, rows K1 to K19 (one mutant allocator per refusal class), A1 and A2 (identity accepted, zero refusals over the compiler's image), B (program output byte-identical under rd-cache, rd-param and rd-packed over the differential corpus), D (no-mutant line), E (identity walker byte-identical to the promoted binary), S (static slot moves in sB fewer under rd-packed), T (every key's widened clobber set measured against its encoding by sentinels); run mutants MC1 to MC17 each on its predicted red set; the E282 trace before and after recorded against the predicted 1,920 slot moves per block in sB; BUILD RULE at C1 == C2 for steps 1 to 4, and at C2 == C3 when p-packed enters shipping-passes | SH |`
+  `| E<NN> | lowering | design | rd-packed: Loc, Mv, Step and Cert in lib/lowering/mach/place.chiral; the trusted checker place-check.chiral (O1 to O10; O9 met by construction, no general register reserved; O10 the never-spill class, a labelled def refused rather than spilled or sent to the fallback); the secrecy label as a bit on TalTy set by the lowering and carried through erasure in NFn; the untrusted allocator place-alloc.chiral; the clobber table over the whole register file with rd-param's kill test mapped through the argument order; Mach slot fields retyped to Loc with mv on both conformers; emit-core's walker on a placement, the identity for rd-cache and rd-param; emit-packed.chiral with the per-def fallback, withheld from a labelled def; p-packed in E280's Pass. Check: a native gate at Phase 98, prog/gate-rd-packed.chiral behind tools/test/rd-packed.sh, rows K1 to K19, K18 retired (one mutant allocator per refusal class), A1 and A2 (identity accepted, zero refusals over the compiler's image), B (program output byte-identical under rd-cache, rd-param and rd-packed over the differential corpus), D (no-mutant line), E (identity walker byte-identical to the promoted binary), S (static slot moves in sB fewer under rd-packed), T (every key's widened clobber set measured against its encoding by sentinels); run mutants MC1 to MC18, MC16 retired, each on its predicted red set; the E282 trace before and after recorded against the predicted 1,920 slot moves per block in sB; BUILD RULE at C1 == C2 for steps 1 to 4, and at C2 == C3 when p-packed enters shipping-passes | SH |`
 - **Steps, sized** (lines from the reference sizes in §5b and the gates
   `prog/gate-op-agree.chiral` 437 lines, `tools/test/op-agree.sh` 143):
   1. **The checker:** `place.chiral` (about 60), `place-check.chiral` (about
      400), the clobber table widened in `x64/mach.chiral` and its listing twin
      (about 60), `rd-param`'s kill test mapped (about 10). Phase 98 with K1 to
-     K19 over hand-built certificates and MC1 to MC5, MC8 to MC11, MC16, MC17. Emitted
-     bytes unchanged, `C1 == C2`.
+     K17 and K19's first four cases over hand-built certificates, and MC1 to
+     MC5, MC8 to MC11, MC17. Emitted bytes unchanged, `C1 == C2`.
   2. **The allocator:** `place-alloc.chiral` (about 550), caller-saved pool,
      then callee-saved homes. The K rows move onto mutant allocators; A2 added.
      `C1 == C2`.
@@ -699,13 +785,16 @@ is carried unchanged.
      `C1 == C2`.
   4. **The mode:** `emit-packed.chiral` (about 80), `p-packed` and the
      `emit-opt` arm (about 15 over `passes.chiral`, `x64/emit.chiral`,
-     `compile-emit.chiral`). Rows A1, B, D, S, T, MC6, MC7, MC12, MC13, MC15;
-     the trace before and after. `C1 == C2`, since shipping is unchanged.
+     `compile-emit.chiral`), the label's path (about 45 over `ssa.chiral`,
+     `lower.chiral`, `erase.chiral`, `erased-nf.chiral`, `compile-emit.chiral`)
+     and the labelled-def guard (about 15). Rows A1, B, D, S, T, K19's last
+     two, MC6, MC7, MC12, MC13, MC15, MC18; the trace before and after.
+     `C1 == C2`, since shipping is unchanged and no def carries a label yet.
   5. **Shipping**, on question 1's answer: `p-packed` into `shipping-passes`,
      `C2 == C3`, the image pins re-recorded, `crypto-kernel.sh gcc` re-run.
-  Total about 2,400 lines, gate included (code about 1,585; judge about 400,
-  front end 150, samples 300), over fourteen files and a samples directory:
-  four new modules, seven edited ones, the judge, the front end and the
+  Total about 2,500 lines, gate included (code about 1,645; judge about 400,
+  front end 150, samples 300), over eighteen files and a samples directory:
+  four new modules, eleven edited ones, the judge, the front end and the
   `run_phase` line. Row T and the added K rows sit inside the judge's
   estimate, which the SPEC re-sizes.
 - **What the SPEC owes:** the `Loc` encoders byte for byte; how a fused compare,
@@ -718,7 +807,10 @@ is carried unchanged.
   `E263` to `E280` land; the synthesized dead tail after a fused compare,
   which reads a bool nothing wrote (`lib/lowering/mach/emit-core.chiral:380-383`,
   `:469`), stated as a step form that keeps O1 whole; where the emit mode reads
-  which defs are hand TAL; how row T builds a sentinel program per key.
+  which defs are hand TAL; how row T builds a sentinel program per key; the
+  label bit's form on `TalTy` and every case over `TalTy` it reaches
+  (`check.chiral`'s `tal-ty=?` among them); the seat where the emit image
+  hands L beside the reified `TIFn`; the per-move scratch choice (FD-188).
 - **Related:** [[arcs/parts/emitted-speed-X6]], [[arcs/parts/emitted-speed-X11]],
   [[arcs/parts/emitted-speed-X13]], [[arcs/parts/emitted-speed-X18]],
   [[implementation/reg-disciplines]], [[implementation/rd-packed-cert]].
@@ -727,13 +819,11 @@ Every `E#` named above is minted except this row's own, which the mint assigns.
 
 ## 7. Residue for the session
 
-- **NEEDS-AUTHOR 11 and 12, raised by the DESIGN audit, block the mint.**
-  *Which registers form the reserved class lowered code never touches, and how
-  many?* The answer is `docs/decisions/decision-register-schema.md`, not yet
-  written; O9 and §5f cite it by path once it exists. *Where does the secrecy
-  label reach an erased vreg, so O10 has a set to check?* `TIFn` carries none,
-  and `records/author-calls.md:680` and `:726` are `unreviewed`. Rows in
-  `records/author-calls.md`, appended at the end, are owed for both.
+- Questions 11 and 12 are ruled ([[decisions/decision-register-schema]],
+  `records/author-calls.md:777`, `:778`) and nothing of theirs remains here.
+  The row that shows a labelled surface value reaching L end to end is owed by
+  whichever element builds the surface label (`records/author-calls.md:680`,
+  `:726`, `unreviewed`); until then L is empty on every compiled def.
 - **NEEDS-AUTHOR 1, verbatim:** *Does `rd-packed` become the shipping discipline
   for lowered defs once Phase 98 is green?* Recommended yes, with `rd-truthful`
   and `rd-param` kept named in `E280`'s pass set. Registered at
@@ -751,24 +841,13 @@ Every `E#` named above is minted except this row's own, which the mint assigns.
   entry map at the loop head, the same check `X18` owes); reg-reg ALU forms
   dropping the `rcx` staging move; a peephole for `mov rax, r` after
   `mov r, rax`; `M32`-style constant defs as data (`D9`).
-- **Research owed, as FD rows to fetch** (none asserted above):
-  1. How linear scan allocates over a tree-shaped or SSA control-flow graph,
-     and the result that furthest-next-use spilling is optimal on straight-line
-     code: Poletto and Sarkar's linear scan, Wimmer and Franz's linear scan on
-     SSA form, Belady's MIN, Hack, Grund and Goos on SSA allocation. Unpinned.
-  2. How CompCert validates register allocation with a checker: the Rideau and
-     Leroy CC 2010 paper, and `COMPCERTALLOC:363-375`, `:886`, `:925`,
-     `:1077-1088`, `:1252` (equations, callee-save, calls, the solver), which are
-     in the pin and in no FD row. Partly pinned.
-  3. What LLVM's and GCC's calling-convention clobber tables look like: LLVM's
-     `X86CallingConv.td` callee-saved lists, GCC's `CALL_USED_REGISTERS` for
-     i386. Unpinned. `PSABILEVELS:457-459`, `:735-770` pinned and uncited.
-  4. The Linux kernel's syscall clobbers (`rcx`, `r11`), stated in a comment at
-     `lib/lowering/x64/mach.chiral:1407-1409` with no source. Unpinned.
-  5. A sequential schedule for a parallel move: Rideau, Serpette and Leroy on
-     parallel moves. Unpinned.
-  6. Cranelift's allocation checker, a production instance of the same shape.
-     Unpinned.
+- **Research landed.** The six items this list held at §8 are answered: linear
+  scan over SSA and a tree, FD-187, which withdraws the claim that
+  furthest-next-use spilling is optimal on straight-line code; CompCert's
+  validator and Cranelift's checker, FD-186; the SysV clobber tables, FD-189;
+  the syscall clobbers, FD-190; parallel moves, FD-188. FD-191 pins the
+  register vault the schema reads. §2 cites each where the design leans on it,
+  and §5a, §5b and §5c carry what they changed.
 
 ## 8. Design audit, 2026-11-08
 
@@ -856,3 +935,74 @@ as FD rows; nothing in §5 rests on them.
 ⚑ *2026-11-08, pins landed:* FD-189 FD-190 FD-191: a SysV call clobbers `rax`, `rcx`, `rdx`, `rsi`, `rdi`, `r8` to `r11`, every vector, mask and x87 register and the flags, preserves `rbx`, `rbp`, `r12` to `r15`, `rsp`; the red zone does not survive a call, so O3 needs a rule for vector state and flags at a call into a non-chirality callee; `SYSCALL` writes `rcx` and `r11` and the result lands in `rax`, every other register restored and the user stack untouched, so O3's syscall rule is a sound superset once `rax` drops at the step; the debug registers fault outside ring 0, so O9's debug-register option is for the canonical machine alone, and the kernel copies the general registers to its stack on every entry, not only at a context switch, which bounds what a user-space vault defends.
 
 ⚑ *2026-11-08, after the audit:* rows 11 and 12 are ruled in [[decisions/decision-register-schema]]; O9 is satisfied by construction (no general register reserved) and O10 is policy with the label-bit mechanism owed to the SPEC. The design re-enters DESIGN audit for those two rows alone.
+
+## 9. Design re-audit, 2026-11-09
+
+`pipeline-audit` at DESIGN level, scoped to what changed since §8: the two
+blocking rows, ruled since, and the six FD rows that landed after it. At
+`85f84fe4`. **Verdict: PASS.** Nothing under `lib/` moved between `fefd808d`
+and `85f84fe4`, and the working tree holds no `lib/` edit, so §2's `lib/`
+lines and Probe 1 stand as §8 measured them.
+
+**Rows 11 and 12.** Both read RESOLVED, each citing
+[[decisions/decision-register-schema]] and its ruled row
+(`records/author-calls.md:777`, `:778`), which the decision records at its §0
+and §4. Check 4 holds: each RESOLVED cites a settled doc, and neither answer
+was supplied by this run. O9 is satisfied by construction and adds no
+refusal; §5f's prediction stays at 1,920 slot moves per block. O10 carries
+the never-spill rule and its mechanism, a label bit on `TalTy` set by the
+lowering from the surface secrecy type, as a checker obligation with K19 and
+MC17, and a labelled def takes no fallback (K19's last two cases, MC18).
+
+**FIXes made here.**
+- §5 rows 11 and 12: the rationale cells still read the schema as unwritten
+  and the rows as blocking; rewritten against the decision. Row 12 now names
+  where the label crosses erasure: `TalTy` is dropped by `erase.chiral` and
+  `TIFn` has no field, so the set rides in `NFn`
+  (`lib/typing/erased-nf.chiral:51`), and `TIFn` is not retyped, sparing its
+  172 constructions, 152 of them hand TAL.
+- §5b O9: rewritten as satisfied by construction, with the vault outside
+  `Loc`'s range and the debug registers ring 0 only (FD-191). The schema's
+  scratch row for `r10` and `r11` is read as the boundary rule O3 enforces;
+  the strict reading moves no obligation and no figure.
+- §5b O10: the label's path, the check with R empty (a labelled value live
+  across a call is refused), and the withheld fallback. `rd-param` gives every
+  vreg a slot, so falling back on a labelled def would spill it, which the
+  ruling forbids under every discipline.
+- §5b O3: FD-189's vector, mask, x87 and flags clobbers at a call into code
+  chirality did not emit, met because no `Loc` names them, no value crosses a
+  step in the flags, and no spill word lies in the red zone; `rax` drops at a
+  syscall step (FD-190); the `mv` staging register is picked per move
+  (FD-188). §5a's cycle scratch likewise.
+- §5b O5 and §2: callee-saved restores, `(l-imm)` and the fallback have no
+  published validator (FD-186); K1 gains the `(l-imm)` case MC2 already
+  covers.
+- §5c: furthest-next-use is a heuristic (FD-187); §7's "optimal on
+  straight-line code" is withdrawn there. The allocator declines a def it
+  cannot place without spilling a labelled value.
+- §5h: K10 gains the cycle through `rcx` at a call; K13 the value left in
+  `rax`; K18 and MC16 retired with O9's refusal; K19 rewritten for R empty and
+  the withheld fallback; MC18 added.
+- §5f and §5i: R's open range removed; a labelled `sB` would be refused, not
+  spilled; the residue limit narrowed to registers.
+- §2 prior art and §7: the six owed sources cited as FD-186 to FD-191.
+- §4 and §6: the label's path (about 45 lines) and the guard (about 15) join
+  step 4; the total is about 2,500 lines over eighteen files, eleven edited;
+  step 1 carries K19's checker cases and MC17, step 4 K19's emission cases and
+  MC18; the band reads E301, since E296 to E300 minted after §8; the catalog
+  and ledger rows name O9 and O10 as built here.
+
+**What holds.** Phase 98 is free: `run_phase` lines in the working tree's
+`tools/test/run-tests.sh` reach 100 (`E241`), with 96 and 97 claimed by
+`E293` and `E294`, 99 by `E295`, 101 by `E296`, 104 by `E299`; no SPEC under
+`docs/elements/specs/`, no design under `docs/arcs/parts/` but this one, and
+nothing under `.planning/` names Phase 98, and `E295`'s SPEC records it as
+this row's. The roster row reads `designed`. Every `E#` §6 names is minted.
+Nothing else §8 settled regressed: the shapes, the call, §5a's departures, O1
+to O8, the sizes per step, and the K, A, B, D, E, S and T rows read as §8 left
+them, amended only as listed.
+
+**FLAGs.** None. Question 1 (`records/author-calls.md:776`) stays the
+author's and blocks step 5 alone.
+
+**Prior art.** FD-186 to FD-191, cited in §2 where the design leans on each.
