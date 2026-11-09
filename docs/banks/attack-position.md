@@ -183,8 +183,9 @@ The first design to write for this interpreter is `checker-core/CK53`: a refusal
 | a sequence that writes the clipboard or opens a link (OSC 52, OSC 8) | 150 | not pinned by this search | as above |
 | forged lines: a newline or carriage return in a name that makes one message read as two, or overwrites the line | 117 | CWE-117's forged log entries | `CK53`: a carriage return escaped; a newline in a name escaped, so one message stays one line per its own newlines |
 | a fake prompt drawn by stripped or partial escapes | 150 | a Deno advisory: an ANSI-stripping flaw let a fake permission prompt appear | escaping, never stripping: the bytes stay visible as text |
-| source written to read differently than it compiles (bidi controls, homoglyphs) | 150 | Trojan Source, CVE-2021-42574, CVE-2021-42694 (FD-175) | the reader refuses them (PRB-102); `CK53` escapes any that a refusal still echoes |
-| an echoed literal of unbounded length | 400 | | the refusal's budget (`E292`) and the linear renderer (`CK55`) |
+| source written to read differently than it compiles (bidi controls, homoglyphs) | 150 | Trojan Source, CVE-2021-42574, CVE-2021-42694 (FD-175) | the reader is to refuse them (PRB-102, still open); until it does, `CK53` escapes every one a message echoes |
+| an echoed literal of unbounded length | 400 | | the refusal's budget (`E292`) and the linear renderer (`CK55`) for typed messages; the flat `sexp-brief` route (`lib/surface/parse.chiral:463`) is bounded by neither, owned by `CK53`'s design |
+| a source name that spells a printer marker (`#3`, `#unresolved`, `#elided`), so a message names a thing the checker did not mean | 150 | | `CK53`'s DESIGN audit: escape the marker character in names, or give every marker `E292`'s unspellable `#(...)` form (PRB-192) |
 
 ---
 

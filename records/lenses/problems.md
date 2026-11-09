@@ -2530,7 +2530,7 @@
 - measured: **2026-11-08** at `f05fa943`, one `bin/chirality check` (contained, 1024 MB) over a file holding `(def g I64 zz` ESC `[2Jzz)`: stderr reads `load: unknown name zz\033[2Jzz`, byte 27 raw (`od -c`). The reader ends an atom at whitespace, `(`, `)`, `"` and `;` alone, so a name holds any other byte, and the refusal prints the name as read. Read from source, no run: `pp-quote` escapes newline, tab, `"` and `\` and passes every other byte (`pretty.chiral:259-266`), so a string literal printed through `dg-doc` carries control bytes as well, on no live path today (`dg-doc` has no caller under `lib` or `prog`). Related, same probe session: a source global can be named `#elided` (`(def #elided I64 1)` checks `OK`), so the `#i` fallback and `E278`'s `#unresolved` (`docs/elements/specs/E278-stuck-case-own-neutral-unresolved-SPEC.md:72`) print as text a source name can spell. CWE 150 (`CVCWECSV:128`), 117 (`:100`), 116 (`:99`); [[bug-classes]] holds no row for 150. Found by `checker-core/CK51`'s position sweep.
 - evidence: `docs/arcs/parts/checker-core-CK51.md` §5a and §7, probes x and h, sources at the session scratchpad `ck51/p/esc.chiral`, `ck51/p/hash.chiral`
 - checked:  2026-11-08
-- owner:    `checker-core/CK53`, opened 2026-11-08 from this entry; before that: none. Shard 3 of [[banks/attack-position]] is unswept; its sweep, by the orchestrating session, decides the home: refusal of control bytes in a name at the reader, or neutralization at every egress of a diagnostic
+- owner:    `checker-core/CK53`, opened 2026-11-08 from this entry; before that: none. Shard 3 of [[banks/attack-position]] is unswept; its sweep, by the orchestrating session, decides the home: refusal of control bytes in a name at the reader, or neutralization at every egress of a diagnostic ⚑ *Two more routes measured by `CK53`'s design: the shell resolver prints an import key raw (`bin/chirality-resolve.sh:227`), and a string literal's newline in a row item forges a whole line, `chirality check: g.chiral OK`, through `sexp-brief` (`lib/surface/parse.chiral:463`).*
 - from:     `checker-core/CK51` design
 
 ### PRB-183 the comparison walks a shared value unshared, so a type built by `let` in a type index costs `2^N` time to check against itself
@@ -2643,4 +2643,13 @@
 - measured: By reading the code; no source repro yet. `E294` makes erase refuse more (an ambiguous word-typed recovery), so the silence widens once it lands; its step 0 census replicates the per-def loop to see these refusals.
 - checked:  2026-11-08
 - owner:    `lowering-and-emit/LE43`, opened 2026-11-08
+
+### PRB-192 a source name can spell a printer marker, so a refusal names a thing the checker did not mean
+
+- state:    OPEN
+- found:    2026-11-08, by `checker-core/CK53`'s design (`docs/arcs/parts/checker-core-CK53.md`)
+- claim:    The printer marks invented or missing things with `#3` (a fresh name), `#unresolved` (`E278`'s stuck case) and `#elided`; a user may name a binder or global the same, so a message's marker and a source name read alike.
+- measured: By reading the printer and the reader; probe sources in the session scratchpad `ck53/`. `E292` already uses `(t-global "#(elided)")`, which no source can spell.
+- checked:  2026-11-08
+- owner:    `checker-core/CK53`, its DESIGN audit choosing between escaping the marker character in names and giving every marker the unspellable `#(...)` form; the second needs a revisit of `E278`'s `#unresolved` wording, which the author holds open to veto
 
