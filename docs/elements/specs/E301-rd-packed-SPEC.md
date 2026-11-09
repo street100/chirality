@@ -3,7 +3,7 @@ element: E301
 slug: rd-packed
 title: **A placement is checked before it is emitted**
 design: arcs/parts/emitted-speed-X19.md
-status: draft
+status: audited
 updated: 2026-11-09
 ---
 
@@ -58,15 +58,15 @@ every line after they land.
 | the leaf encoders, `lib/lowering/x64/mach.chiral:87-139`, `:635-637`, `:805-807`, `:465-470` | about eight leaf encoders dispatch on `Loc` | seven `slotd` uses (`:89`, `:105`, `:109`, `:135`, `:139`, `:637`, `:807`) and `x-alo-fields` through `x-load-rcx`; every slot form is `REX.W(+R) 8B/89 modrm(10,reg,101) disp32`, and `x-mov-rax-from-arg` (`:1524-1530`) and `x-mov-arg-arg` (`:1538-1543`) are the `89 /r` register form | agrees: two generic encoders, a load and a store of register `r` over a `Loc`, reproduce every slot form byte for byte (`arg-modrm`'s table `:117-129` is `0x85 | lo3(r)<<3`), and the register form of the same opcode serves `(l-reg s)`; the existing names stay as wrappers so `op-bytes` and every op body are untouched |
 | fixed displacements over a slot load, `x-gbnw` `:691-701` and `x-ltb` `:1121-1135` | the op bodies are reused unchanged | `x-gbnw`'s retry is `jmp -41` (`:698`), which counts the 7-byte `x-load-rcx len` inside the loop; `x-ltb`'s `lea rcx, [rip-(8n+14)]` (`:1097`, `:1133`) counts the 7-byte `mov rax, [slot]` before it. `x-galo`'s `jmp -30` (`:523`) spans no operand load | constrains: both displacements are computed from the encoded operand load's length in step 3, the identity's 7 bytes giving today's `-41` and `-(8n+14)` |
 | the clobber table, `x64-clobbers` `:1463-1484` and its sets `:1431-1453` | the face changes from argument indices to machine registers; `rax`, `r10`, `r11`, callee-saved enter the universe | as the design measured; two further facts. `fci` is classed clean (`:1447-1453`) but `x-fci` writes `rcx` when the immediate exceeds 32 bits (`:1209-1212`), and so does `x-fcir`; the walker keys every fused compare as `"fcp"` (`emit-core.chiral:466`), so no lookup reads the `fci` entry today. Three gates read the table's text or answers: Phase 32's M3 rung 3 (`tools/test/mul-widen.sh:352-410`, wants `2,3,`, sed needles on `(or (str-eq k "bin:mulhu")` and `(or (str-eq k "bini:mulhi")`), Phase 61's CL row (`prog/gate-region-buffer.chiral:317`, want `clb sgt 3` / `clb spt 2,3`, through `prog/e259-clobbers.prog:26-27`) and its MB11 needle (`tools/test/region-buffer.sh:142`) | constrains: step 1 widens `fci` to `{rax, rcx}` with the rest, since the checker keys a fused compare with an immediate as `fci` through `step-key`, and re-pins M3's needles and wants, CL's want and MB11's needle in the same commit; `rd-param`'s kills are unchanged |
-| the listing conformer, `lib/lowering/listing/mach.chiral:120` | "its listing twin" of the widened table | the listing's `clb` is `nil` with the comment "this target does not run"; it prints a slot as `r<n>` (`:20`) | constrains: the listing's table stays `nil`; step 3 prints `(l-slot s)` as today's `r<s>`, so every listing under the identity is unchanged |
+| the listing conformer, `lib/lowering/listing/mach.chiral:120` | "its listing twin" of the widened table | the listing's `clb` is `nil` with the comment "this target does not run"; it prints a slot as `r<n>` (`:18`) | constrains: the listing's table stays `nil`; step 3 prints `(l-slot s)` as today's `r<s>`, so every listing under the identity is unchanged |
 | the walker, `lib/lowering/mach/emit-core.chiral:448-522` | `emit-code` takes each instruction's operand locations from the placement; the identity encodes today's bytes | `emit-code` threads `lbl`, the const env and the residency map through a tree walk, results in `EmitR` (`:204`); `emit-fn` (`:530-541`) emits label, `pro nregs`, `store-params` (`:524-528`), the body | constrains: the placement is threaded as the list of steps still to consume, `EmitR` gains that list, and `emit-fn` takes a `Cert`; the identity is a `Cert` built by `cert-id` in `emit-core` from the walker's own predicates, so `rd-cache` and `rd-param` emit through the one consumer the checker's A1 row checks |
-| the clobber key, `emit-instr` `:150-182` | O3 answers the key of every field the walk emits | the key is a string built inside `emit-instr` (`"bin:" (op-name op)` `:164-165`, `"bini:"` `:160-161`, `"alo"` `:155`, …); the choice between `bin` and `bini` reads the const env (`:157-158`) | constrains: step 1 extracts `step-key : TInstr -> (List Loc) -> Str`, `bini` exactly when the second source is `(l-imm)`, and `emit-instr` reads its key from it, so emitter and checker share one key function |
+| the clobber key, `emit-instr` `:150-178` | O3 answers the key of every field the walk emits | the key is a string built inside `emit-instr` (`"bin:" (op-name op)` `:164-165`, `"bini:"` `:160-161`, `"alo"` `:155`, …); the choice between `bin` and `bini` reads the const env (`:157-158`) | constrains: step 1 extracts `step-key : TInstr -> (List Loc) -> Str`, `bini` exactly when the second source is `(l-imm)`, and `emit-instr` reads its key from it, so emitter and checker share one key function |
 | boundary placement, `x-cal` `:1628-1694`, `ret` `:1726`, `lda` `:1710-1712`, `E263`'s `x-caln`/`x-retn` (`docs/elements/specs/E263-n-ary-return-call-hands-SPEC.md:178-188`), `E266`'s `lda` past five (`docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md:77`) | §5a: "the args sit in their argument registers after `pre`", "`dsts` 0 to 6 are the result registers"; §5d and A-i-1: the identity passes `(l-slot r)` "with no moves, which encodes today's bytes" | the encodings place their own operands: `x-cal-regs` loads argument register k from its slot in order (`:1628-1644`), `x-cal-stack` copies arguments past six through `rax` (`:1646-1666`), the result is stored from `rax` (`:1678`); `E263`'s `x-caln` stores `rax` and the register results, then reads each zone result through `rax`; `x-retn` writes the zone through `rax`, loads the register results, loads result 0 last | constrains, and the one place the SPEC reads between two texts of the design: a boundary op's `srcs` and `dsts` name the locations its encoding reads from and writes to, and the checker simulates the encoding's own move sequence one move at a time over its map. A certificate that names the ABI positions themselves (the design's §5a reading) is one such certificate, its encoding moves all zero bytes, so §5f's prediction is unchanged. The literal §5a reading refuses §5d's identity, which has no moves, so A1 and E would need an identity carrying boundary moves that §5d excludes; and as specified it is unsound at a call with results past the seventh: with result 0 in `rax`, `E263`'s zone copies stage through `rax` and destroy it, and design O3's ordering clause looks only at reads. Simulation catches it as a destination the step itself overwrote; K8 carries the case and MC19 proves it. O4 and O5 keep their content: after the simulated sequence, argument k is in its register and the results are where the convention puts them, or the read that fails is named |
 | the fused compare's dead tail, `:378-384`, `:469` | owed: a step form that keeps O1 whole | with no default the tail is `(ti-ret src)` over the comparison's destination, which `fused-of` (`:385-399`) leaves unwritten; Bool arms are nullary and both terminate | constrains: a dead step, below |
 | the table return, `:493-500` | owed | `(mach-ltb m) src src vals` then `(mach-ret m) src`: the scrutinee's slot doubles as the result | constrains: one step, below |
 | hand TAL, `docs/implementation/rd-packed-cert.md:40-43` | the emit mode reads which defs are hand TAL | the emit image is `native-lib ++ link-lib ++ with-buf-lib obj` where `obj` is `reify-all nfns` (`lib/lowering/compile-emit.chiral:376-379`); only `obj` comes from lowering | constrains: one map, def name to labelled set, built from `nfns` in `emit-elf-m`; its domain is the lowered defs and a name outside it is hand TAL |
 | the report seat, `lib/lowering/skip-diag.chiral:15-16`, `lib/lowering/compile-all.chiral:50-64` | a refusal "reported where `E97`'s skips are" | `E97`'s skips reach text only inside a failing compile's message (`:57-64`); `ca-ok` carries bytes and nothing else (`:51`) | constrains: a refusal is a value `PlRef` beside the bytes; a labelled def's refusal is an `elf-err` with its text; any other refusal is returned to the caller of the packed emit, which the gate reads (A2) and `bin/chirality compile` does not print on success, exactly as it prints no skip on success |
-| the label's carrier, `lib/lowering/tal/ssa.chiral:22-23`; `lib/typing/erased-nf.chiral:51`; `lib/lowering/tal/erase.chiral:490-509` | a label bit on `TalTy`, set by `lower.chiral`, collected by `erase-fn` into a new `NFn` field | `TalTy` is five constructors; the cases over it, most with a `_` arm that would read a labelled type as the default, sit at `lib/lowering/tal/check.chiral:68-77` (both sides), `:139-142`, `:180`, `:184-186`, `:214-217`; `erase.chiral:222`, `:299-303`, `:331`; `lib/lowering/upper/lower.chiral:184-185`, `:219`, `:358`, `:401`; `lib/lowering/upper/optimize.chiral:58`. `E265`'s `erase-fn` renames registers before erasure on the transparent path (`erase.chiral:496-509`) and both branches reach `erase-fn-code` (`:490-494`). `n-fn` is built at `erase.chiral:494` and matched at `lib/lowering/tal/reify.chiral:58`, nowhere else. No surface type carries a label (design question 12) | constrains: the bit is one constructor `(tt-sec (t TalTy))`, outermost only, never nested; every listed case reads through `tt-strip`, so a labelled type means what its unlabelled one means everywhere but the collection; `lower.chiral` gets the strip at its four seats and no producer, since a producer with no surface label to read would be a stand-in; the labelled set is collected in `erase-fn-code`, after the renaming; `reify.chiral:58` gains the field's binder, a twentieth file. `check.chiral` and `optimize.chiral` are the twenty-first and twenty-second |
+| the label's carrier, `lib/lowering/tal/ssa.chiral:22-23`; `lib/typing/erased-nf.chiral:51`; `lib/lowering/tal/erase.chiral:490-509` | a label bit on `TalTy`, set by `lower.chiral`, collected by `erase-fn` into a new `NFn` field | `TalTy` is five constructors; the cases over it, most with a `_` arm that would read a labelled type as the default, sit at `lib/lowering/tal/check.chiral:68-77` (both sides), `:139-142`, `:180`, `:184-186`, `:214-217`; `erase.chiral:222`, `:299-303`, `:331`; `lib/lowering/upper/lower.chiral:184-185`, `:219`, `:358`, `:401`; `lib/lowering/upper/optimize.chiral:58`. `E265`'s `erase-fn` renames registers before erasure on the transparent path (`erase.chiral:496-509`) and both branches reach `erase-fn-code` (`:490-494`). `n-fn` is built at `erase.chiral:494` and matched at `lib/lowering/tal/reify.chiral:58` and at `prog/e265-transparent.prog:75` (`E265`'s probe), nowhere else. No surface type carries a label (design question 12) | constrains: the bit is one constructor `(tt-sec (t TalTy))`, outermost only, never nested; every listed case reads through `tt-strip`, so a labelled type means what its unlabelled one means everywhere but the collection; `lower.chiral` gets the strip at its four seats and no producer, since a producer with no surface label to read would be a stand-in; the labelled set is collected in `erase-fn-code`, after the renaming; `reify.chiral:58` gains the field's binder, a twentieth file, and `e265-transparent.prog:75` the same binder, a pin. `check.chiral` and `optimize.chiral` are the twenty-first and twenty-second |
 | the emit entries after `E280`, `lib/lowering/x64/emit.chiral:6-15`; `docs/elements/specs/E280-pass-set-grade-SPEC.md:79-80`, `:159-161` | `p-packed` a fifth arm of `emit-opt` | `E280`'s `emit-opt` takes two Bools and returns `AsmR`, four arms; `emit` is `(emit-opt true false …)` and `prog/zero-subject.chiral:99` calls `emit` | constrains: the fifth arm is `emit-opt-p` beside `emit-opt`, taking the packed flag and the label map and returning `PkR`; the four arms and `emit` keep their types, and the labelled-def guard sits in `emit-opt-p` ahead of them |
 | the checker's home, design question 5 | `lib/lowering/mach/place-check.chiral` in the compiler closure | nothing named `place`, `Loc`, `Cert`, `Step`, `Mv`, `PlRef`, `emit-packed`, `p-packed`, `cert-id`, `step-key` or `tt-sec` is defined under `lib/` or `prog/` | agrees. The closure reaches `place.chiral` from step 1 (through `emit-core`) and `place-check`, `place-alloc` and `emit-packed` from step 4 (through `x64/emit`); until then the judge's probes reach them |
 | the phase, design §5h, §9 | Phase 98 | `run_phase` lines in the working tree reach 100 (`tools/test/run-tests.sh:424`), with 46 newly added by another session; no SPEC, design or `.planning/` file but this element's names 98 | agrees |
@@ -125,9 +125,32 @@ every line after they land.
 
 **Refusals:** none. The boundary row above settles between two texts of the design
 rather than against it: A-i-1, §5d and rows A1 and E on one side, §5a's sentence on
-the other. The SPEC audit should read that row first; if it judges the literal §5a
-reading binding, the trigger for a `revisit` of `emitted-speed/X19` is that row, with
-the `x-caln` staging hazard as the new fact.
+the other. The SPEC audit of 2026-11-09 (§6) read it first and settled it as the
+design's own reading, so no `revisit` is owed. Five texts of the design carry the
+simulation reading and one carries the literal one. §5a itself has the Mach place
+operands inside the call's own sequence at the zone positions: arguments past six
+"in any location, which the Mach copies to the zone", and a result past the seventh
+"read by the Mach out of the zone into its `dsts` location inside the call's own
+sequence" (`docs/arcs/parts/emitted-speed-X19.md:319-327`). O3's ordering clause
+treats one step as a sequence of writes and reads inside one encoding, "the zone
+results a call copies out" (`:399-402`). §5d keeps "`op-bytes` and every op body"
+unchanged and has the identity carry "no moves, which encodes today's bytes"
+(`:553-560`), and rows A1 and E require that identity accepted and byte-identical
+(`:690-691`, `:704-706`). `x-cal`'s body loads each argument from its operand's
+location (`lib/lowering/x64/mach.chiral:1628-1666`), so an unchanged body reads its
+operands where `srcs` names them. Only §5a's "the args sit in their argument
+registers after `pre`" and O4's "`dsts` 0 to 6 are the result registers" read
+literally, and a certificate meeting them is one this SPEC's checker accepts, with
+every encoding move zero bytes. That reading cannot be the design's intent on its
+own terms: under `E263`'s audited `x-caln`, which stores `rax` and the register
+results and then reads each zone result through `x-load-rsp` and `x-store-rax`
+(`docs/elements/specs/E263-n-ary-return-call-hands-SPEC.md:181-184`), a `dsts` keeping
+result 0 in `rax` at a call with more than seven results loses it to the first zone
+copy, and O3's ordering clause tests later reads, not a staging write. The third
+sequence rule above (a `dsts` entry not holding its value when the sequence ends) is
+the clause made sound against that encoding. O4 and O5 keep their content after the
+simulated sequence, §5f's prediction is unchanged, and the 460-line budget carries
+the sequences as data.
 
 **Prior art for what this SPEC settles.** CompCert's validator and Cranelift's checker
 (FD-186) check single moves, with the allocator sequencing every parallel move first;
@@ -168,9 +191,22 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
 
 ### Step 0: preconditions (no commit)
 
-- **The order.** `E263`, `E264`, `E266` and `E280` read `built` in
-  `docs/elements/ledger.md` (`E265` landed at `c3c88e3b`). Until all four do, no step
-  starts (design question 9).
+- **The order, per step.** Design question 9 orders this element after `E263`,
+  `E264`, `E265`, `E266` and `E280` because "every one edits `emit-core`, a Mach or
+  `x64/mach`" (`docs/arcs/parts/emitted-speed-X19.md:289`). By the audited SPECs'
+  targets that holds for `E263` and `E266` (`E265` landed at `c3c88e3b`) and for
+  neither `E264` nor `E280`, which edit none of the three
+  (`docs/elements/specs/E264-product-unboxing-across-direct-calls-SPEC.md:167`, `:271`,
+  `:308`; `docs/elements/specs/E280-pass-set-grade-SPEC.md:130`, `:347`). The code each step
+  reads: step 1 `E263`'s `ti-calln`, `ti-retn`, `"caln"` and `"retn"` and `E266`'s
+  `tail-pair` and `area-of` in `lowering/mach/tail-area` (K8's zone case, K14, MC19,
+  MC21); step 2 the same, through step 1; step 3 `E263`'s list-typed `cal` and `ret`
+  and `E266`'s `lda` past five; step 4 `E280`'s `Pass`, `emit-opt`, `compile-all-p`
+  and `pass-set.sh --grade`, and one line of `passes.chiral` beside `E264`'s pass. No
+  step reads `E264`'s code. So step 1 needs `E263` and `E266` to read `built` in
+  `docs/elements/ledger.md`, and step 4 needs `E280` and `E264` as well. A step 1
+  started before `E264` and `E280` land departs from question 9's letter where its
+  stated reason does not reach, and its commit says so.
 - **The lock.** The promotion lock on `bin/chirality-bin` is agent-tier procedure with
   no human-tier home: `.planning/DISPATCH-QUEUE.md`, section "Promotion lock on
   `bin/chirality-bin`" (`:1230`), with the lanes' agreed order at `:1334`, which puts
@@ -188,7 +224,7 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
   [ -s $S/c0.blob ] && (ulimit -s unlimited; bin/chirality-bin < $S/c0.blob > $S/C0) && chmod +x $S/C0
   [ -s $S/C0 ] && cmp $S/C0 bin/chirality-bin
   ```
-  Identical, or stop. Keep `$S/c0.blob` for step 2's blob check.
+  Identical, or stop.
 - **Every cited line re-taken.** `E263`, `E264`, `E266` and `E280` edit
   `emit-core.chiral`, both Machs, `compile-emit.chiral`, `ir.chiral`,
   `erased-nf.chiral`, `ssa.chiral`, `check.chiral` and `passes.chiral`. Re-open every
@@ -209,7 +245,7 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
   `tools/test/samples/e255/alloc-{rewind,rewind-zero,past,fill}.chiral`,
   `tools/test/mul-widen.sh`, `prog/gate-region-buffer.chiral`,
   `tools/test/region-buffer.sh`, `prog/e259-region-buffer.prog` (`emit-fn`'s
-  signature), `tools/bench/crypto-kernel.sh`; the samples directory
+  signature), `prog/e265-transparent.prog` (`n-fn`'s binder), `tools/bench/crypto-kernel.sh`; the samples directory
   `tools/test/samples/e301/`. Confirm each new path is still free.
 - **Phase 98** re-grepped across `tools/test/run-tests.sh`, `docs/elements/specs/`,
   `docs/arcs/parts/` and `.planning/`; take the next free number if it went, and say so
@@ -217,7 +253,8 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
 - **The trace before**, on the tree the build starts from:
   `tools/bench/crypto-kernel.sh trace` under `tools/contain/contain.sh`, `sB`'s row
   saved (the design's baseline is 27,360 instructions, 6,640 slot loads, 7,040 slot
-  stores per block at `ff0f419d`; `E265` reported its delta 0, `c3c88e3b`).
+  stores per block at `ff0f419d`; `E265` reported its delta 0, `c3c88e3b`). If a
+  promotion lands between step 0 and step 4, the trace is re-taken on step 4's base.
 - **The baseline:** one suite run in the worktree, its totals line saved, and Phases
   32, 56, 61 read into the gate-check baseline, since steps 1 and 3 re-pin them.
 
@@ -227,7 +264,7 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
   `lib/lowering/mach/place-check.chiral`; `lib/lowering/x64/mach.chiral` at the clobber
   table (`:1389-1484`); `lib/lowering/mach/mach.chiral:62`;
   `lib/lowering/mach/emit-core.chiral` at `res-kill-args` (`:93-101`) and
-  `emit-instr` (`:150-182`); `tools/test/mul-widen.sh:352-410`;
+  `emit-instr` (`:150-178`); `tools/test/mul-widen.sh:352-410`;
   `prog/gate-region-buffer.chiral:317`; `tools/test/region-buffer.sh:142`; new
   `prog/gate-rd-packed.chiral`, new `tools/test/rd-packed.sh`, new
   `tools/test/samples/e301/check-probe.prog` and its hand-built inputs;
@@ -320,9 +357,10 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
     its first spill store, run on A2.
 - **Size:** about 750: the allocator 550, the mutant allocators 120, the image probe 60,
   the judge 20. L.
-- **Build:** no module of the compiler's closure changes. Check it: the step's
-  `prog/compiler.prog` blob is byte-identical to the blob step 1's promoted binary was built from; then `C1` is
-  `bin/chirality-bin` by step 0's fixpoint and nothing is promoted, no lock taken. If
+- **Build:** no module of the compiler's closure changes. Check it on the step's own
+  HEAD: the `prog/compiler.prog` blob with the step's edits is byte-identical to the
+  blob without them; then `C1` is `bin/chirality-bin` by the last promotion's fixpoint
+  and nothing is promoted, no lock taken. If
   the blobs differ, the closure reached the allocator and the step stops. The image
   probe imports the compiler's front half, so its build costs about one `C1`; it runs
   under `tools/contain/contain.sh` with the memory the self-build needs.
@@ -371,9 +409,8 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
   - The overlays and `e259-region-buffer.prog`: types and the one `emit-fn` call.
   - The gate: A1 over the compiler's image through `image-probe.prog`; row E; MC13 and
     MC14.
-- **Size:** about 480: `mach.chiral` 40, x64 170, listing 40, `alloc.chiral` 4,
-  `emit-core` 200, overlays and the prog 15, the gate 50 (the judge stays within its
-  step-4 total). L.
+- **Size:** about 520: `mach.chiral` 40, x64 170, listing 40, `alloc.chiral` 4,
+  `emit-core` 200, overlays and the prog 15, the gate 50. L.
 - **Build:** the BUILD RULE under the lock. `C1 == C2` expected and required, as the
   rule's preamble states. Row E is the same fact measured over the compiler's blob
   against the promoted binary's output, and A1 the checker accepting what the walker
@@ -385,9 +422,9 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
   `lib/lowering/x64/emit.chiral`; `lib/lowering/compile-emit.chiral` (`emit-elf-m`,
   `:376-414`); `lib/lowering/tal/ssa.chiral:22-23`; `lib/lowering/tal/erase.chiral`
   (`erase-fn-code` `:490-494` and the strips); `lib/typing/erased-nf.chiral:51`;
-  `lib/lowering/tal/reify.chiral:58`; `lib/lowering/tal/check.chiral`;
+  `lib/lowering/tal/reify.chiral:58`; `prog/e265-transparent.prog:75`; `lib/lowering/tal/check.chiral`;
   `lib/lowering/upper/lower.chiral`; `lib/lowering/upper/optimize.chiral:58`;
-  `tools/bench/crypto-kernel.sh:132`; the judge, front end and samples.
+  `tools/bench/crypto-kernel.sh:132`, `:385`; the judge, front end and samples.
 - **Change:**
   - `emit-packed.chiral`: `emit-packed : Mach -> Alloc -> (-> (List Asm) (List Asm)) -> A ->
     (List (Pair Str (List I64))) -> (List TIFn) -> (List Bytes) -> PkR`, `A` the
@@ -415,10 +452,11 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
     `erased-nf.chiral`'s `n-fn` gains `(secret (List I64))`; `erase-fn-code` collects
     the parameters whose type is labelled, the destinations of `i-const`, `i-prim`,
     `i-call`, `i-con`, `i-sget` whose annotation is, and the bind destinations whose
-    constructor field type is, over the renamed body; `reify.chiral:58` binds the field.
+    constructor field type is, over the renamed body; `reify.chiral:58` and `e265-transparent.prog:75` bind the field.
     No producer: every bit stays clear.
-  - `crypto-kernel.sh:132`: the compiler line names the binary `bin/chirality`
-    resolves, which honours `CHIRALITY_COMPILE`.
+  - `crypto-kernel.sh:132` and `:385` (the trace mode's own binary line): each names
+    the binary `bin/chirality` resolves (`:17`), which honours `CHIRALITY_COMPILE`, so
+    the after-trace records the grade's `G4` and not `bin/chirality-bin`.
   - The gate (§4): the root that reads its discipline,
     `tools/test/samples/e301/rd-root.prog`, a compile root over `E280`'s
     `compile-all-p` whose first input line names the discipline (`rd-cache`,
@@ -428,7 +466,8 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
     `lib/`. The sentinel generator `tools/test/samples/e301/sentinel.prog`, in
     `prog/zero-subject.chiral`'s pattern: per key, a hand `TIFn` and a hand `Cert`
     emitted through the certificate walker with the runtime linked, written as an ELF.
-    Rows B, D, S, T and K19 cases e to g; MC6, MC7's B leg, MC12, MC15, MC18, MC20.
+    Rows B, D, S, T and K19 cases e to h; MC6, MC7's B leg, MC12, MC15, MC18, MC20,
+    MC22.
   - **The trace after and the grade.** `tools/test/pass-set.sh --grade 'p-fold p-peep
     p-packed'` (`E280`), its first agreement predicted at `G2 == G3`, its tally beside
     the shipping set's, and its wall clock beside the shipping self-build's, recorded
@@ -515,7 +554,18 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
     label map, since no compiled program carries a label, and each returning
     `pk-refuse` with no bytes, in the check probe;
     (g) a hand-built `TFn` with `tt-sec` on a parameter, a const and a bind field,
-    through `erase-fn`, giving exactly those three vregs in the `NFn` field [4].
+    through `erase-fn`, giving exactly those three vregs in the `NFn` field [4];
+    (h) hand-built `NFn`s, one with a non-empty `secret` field, through `emit-elf-m`
+    at `shipping-passes`, giving `elf-err` with the `E301 placement REFUSED emit: `
+    text and no bytes, which reads the seat where L leaves `NFn` for the label map
+    (`E263`'s precedent for a subject a judge in `emit-elf-m` must see,
+    `docs/elements/specs/E263-n-ary-return-call-hands-SPEC.md:117`) [4].
+    No lowering seat sets the bit until a surface label exists (§5), so every label
+    the gate sees today is hand-set in a fixture: L in K19 a to d, the label map in e
+    and f, `tt-sec` in g, the `NFn` field in h. Together they cover each link of the
+    path, `TalTy` to `NFn` (g), `NFn` to the label map (h), the map to the guard (e,
+    f) and L to the checker (a to d); the link from a surface type to `tt-sec` is the
+    producer's, and its row is owed with it.
   - A1 `cert-id` accepted on every def of the compiler's image, hand TAL included; a
     refusal is a finding, named by def, and the step stops [3]. A2 the shipping
     allocator's certificate on every def it does not decline, over the corpus and the
@@ -557,7 +607,7 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
   probe's rows (K, A1, A2). Allocator mutants are functions of the allocator's type in the
   probe and in `rd-root.prog`. Emission mutants rebuild `rd-root.prog` and the check
   probe over a scratch `lib/`, about one `C1` each, and are read on B, D, S, T, E and
-  K19 e and f. The design's
+  K19 e to h. The design's
   sets are widened where its numbering met this SPEC's refusal rules, each named:
   - MC1 the clobber drop skipped: {K2, K3, K13}. [1]
   - MC2 the operand and first-read check always true: {K1, K2, K3, K5, K6, K7, K8, K10,
@@ -589,7 +639,9 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
     zone case. [1]
   - MC20 `erase-fn-code` collecting nothing: {K19}, by case g. [4]
   - MC21 the tail-call sequence not simulated: {K14}. K14 had no mutant in the design. [1]
-- **Done when:** Phase 98 reads every row green and MC1 to MC21, MC16 retired, each red
+  - MC22 `emit-elf-m`'s label map built empty: {K19}, by case h. The seat had no row
+    in the design. [4]
+- **Done when:** Phase 98 reads every row green and MC1 to MC22, MC16 retired, each red
   on exactly its set; `C1 == C2` held at steps 1, 3 and 4; step 2's blob matched step
   1's; and the after-trace of `sB` is recorded beside 1,920.
 
@@ -622,3 +674,28 @@ sentinel generator, the rows on mutant allocators and MC19 to MC21.
   [[implementation/reg-disciplines]], [[implementation/rd-packed-cert]],
   [[arcs/parts/emitted-speed-X18]], [[arcs/parts/emitted-speed-X11]],
   [[working-discipline]].
+
+## 6. SPEC audit, 2026-11-09
+
+Read at `3093d049`. Nothing under `lib/` or `prog/` moved between `cc854a79` and
+`3093d049`, and the working tree holds no `lib/` edit, so every code line §2 opened
+stands where it was. No compiler build, probe or suite ran; the predicted red sets
+are read off the plan.
+
+**Verdict: PASS.** No author-tier FLAG.
+
+| # | check | finding |
+|---|---|---|
+| 1 | Citation truth | every code citation in §2 and §3 opened at `3093d049` and holds: the 38 Mach fields, the seven `slotd` uses, `x-gbnw`'s `jmp -41` and `x-ltb`'s `8n+14`, the clobber table and its three foreign readers (`mul-widen.sh:371-372`, `gate-region-buffer.chiral:317`, `region-buffer.sh:142`), `x-cal`'s order (register arguments, then the zone through `rax`, then `rax` stored), `emit-with-peep`'s `false` at `:572`, every `TalTy` case (the other `((tt-` hits are `tt-case` over `TalTerm`). FIXes: `emit-instr` ends at `:178`, not `:182`, twice; the listing prints a slot through `r` at `:18`, not `:20`; `n-fn` is also matched at `prog/e265-transparent.prog:75`, landed with `E265`, so adding `NFn`'s field reaches it: added to §2, the census, step 4's target and change |
+| 2 | Code-forces honesty | the boundary row, read first as the author asked. The simulation reading is the design's own and no `revisit` is owed: the reasons are written into §2's Refusals paragraph. The literal §5a reading is unsound at a call past seven results under `E263`'s `x-caln`, as §2 says, and the third sequence rule makes O3's ordering clause sound against that encoding. FIX in step 0: question 9's stated reason reaches `E263` and `E266` and neither `E264` nor `E280`, so the order is restated per step from the code each step reads. FIX in step 4: `crypto-kernel.sh`'s trace mode prints its own binary line at `:385`, which the after-trace would have recorded as `bin/chirality-bin`; both lines now name the binary `bin/chirality` resolves |
+| 3 | Plan sizing | each step is one commit and each step touching `lib/` or `prog/` carries the build rule against `docs/definitions/working-discipline.md:19-50`: `C1 == C2` at steps 1, 3 and 4, since none moves shipping bytes (step 3's identity is required to reproduce them, and a difference stops the step); step 2 outside the closure, promoting nothing; step 4's grade first agreeing at `G2 == G3`, since `G1` is emitted by the shipping generator; step 5 at `C2 == C3`, waiting on `records/author-calls.md:776`. FIX: step 3's parts sum to about 520, not 480 (the total stays about 3,400). FIX: step 2's blob check compared against step 0's blob, which step 1 already moved; it now compares the blob with and without the step's edits on one HEAD. The growth over the design's 2,500 is real: code about 1,800 against 1,650 (`step-key`, the forced files `alloc.chiral`, the overlays and the three strip seats, the computed displacements, `emit-opt-p`); gate about 1,600 against 850, the parts the design's §5h names and §6 left unsized (the check probe with its hand inputs 250, the image probe 60, the mutant allocators 120, the sentinel generator 120, the discipline root 40, the records 100). The checker sits at its budget, `place.chiral` 80 and `place-check.chiral` 380 |
+| 4 | Gate soundness | O1 to O10 each have a named `PlWhy` arm and a checker mutant with a K row over a bad certificate (O1 `pw-read` and `pw-imm` MC2; O2 MC8; O3 MC1, MC9, and the sequences MC3, MC19, MC21, MC11; O4 and O5 MC3, MC4; O7 MC5, MC11; O8 MC10; O10 MC17), O6 and O9 refusing nothing by the design. FIX: the label's path had no row at the seat where L leaves `NFn` for the label map in `emit-elf-m`, so a map built empty would have passed every row; K19 case h and MC22 added, and K19 now says what the gate tests today, a hand-set label in a fixture at each link. Phase 98 free: `run_phase` lines reach 100, and no SPEC, design or `.planning/` file but this element's and `E295`'s record of the claim names it. The trace before and after is a bench measurement outside the gate, recorded against 1,920; `sB` has no product and five arguments, so `E263`, `E264` and `E266` leave its 13,680 as it is; FIX: re-taken before step 4 if a promotion lands in between |
+| 5 | Residue | every `E#` named is minted. Tier note, not a FLAG: step 0's lock bullet cites `.planning/DISPATCH-QUEUE.md`, which it names as agent-tier procedure with no human-tier home, as `E299`'s audited SPEC does |
+
+**Prior art.** The simulation has no counterpart in FD-186's validators, which check
+single moves after the allocator sequences each parallel move (FD-188); the moves an
+encoding makes inside its own instruction are this element's obligation, as §2 says.
+No further source was needed.
+
+**Next:** step 1 builds once `E263` and `E266` read `built`; step 4 also waits on
+`E280` and `E264`, step 5 on `records/author-calls.md:776`.
