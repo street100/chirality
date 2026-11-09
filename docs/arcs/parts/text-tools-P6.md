@@ -5,7 +5,7 @@ title: find a byte, and split on it, with no suffix copied: `str-split-go` (`lib
 kind: law
 origin: new
 req: 1, 5
-status: draft
+status: audited
 updated: 2026-11-09
 ---
 
@@ -54,10 +54,11 @@ can be repeated from this file.
 | `str-find`, `str-find-from`, externs | `lib/prelude/prelude.chiral:84-85` | IMPLEMENTED | 72 and 36 non-comment lines, in 40 and 15 files |
 | their routines, by name | `lib/lowering/tal/erase.chiral:116` maps them to `nb-bfind` and `nb-bfind-from` | IMPLEMENTED | every compiled call |
 | `nb-bfind-from`: a guard `start + nlen <= hlen`, then `nb-match` at every offset | `lib/lowering/tal/bytes.chiral:354-379`, the sum at `:358`, the compare at `:359`; `nb-match` at `:330-352` reads `ti-bget 8 0 7` at `:338` | IMPLEMENTED | every `str-find`, through `nb-bfind` at `:381-385` |
-| `str-sub` and `bslice`, one routine, `nb-bslice`, an inverted range yielding empty and `j > len` faulting | `erase.chiral:115`; `bytes.chiral:128-162` | IMPLEMENTED; its repair is `E176`, design with no SPEC, the trap ruled at `records/author-calls.md:97` | 135 `str-sub` and 115 `bslice` sites (`docs/elements/ledger.md:318`) |
+| `str-sub` and `bslice`, one routine, `nb-bslice`, an inverted range yielding empty; at `j > len` it copies past the cell, `(blen (bslice "abc" 0 99))` reading 99 (`docs/arcs/parts/enforcement-N20.md:91`, re-run by this audit as `str-len` of the same `str-sub`, exit 99), and faults far past it (`docs/elements/ledger.md:318`, `999995`, exit 139), where the routine's comment reads *"j > len still faults"* (`bytes.chiral:131`) | `erase.chiral:115`; `bytes.chiral:128-162` | IMPLEMENTED; its repair is `E176`, design with no SPEC, the trap ruled at `records/author-calls.md:97` | 135 `str-sub` and 115 `bslice` sites (`docs/elements/ledger.md:318`) |
 | a linear private split: `dt-lines`, one index walked with `str-find-from`, each line sliced once | `lib/evidence/dispatch-table.chiral:38-56`, measured there at 16,671,976 arena bytes against 67,688 on a 40,768 B script (`:41-44`) | IMPLEMENTED | the registration witness |
 | three more linear private splits | `prog/scriba/str-edit.chiral:727-737` (`str-split-n-onto`), `prog/gate-pin.chiral:95-105` (`gp-lines-go`, a `bget` walk dropping a trailing empty piece), `lib/evidence/pin-text.chiral:55-68` (`pt-lines-go`) | IMPLEMENTED | scriba's window, two judges |
-| four private copies of the quadratic | `prog/prapanca/core/flow.chiral:511-519` (`split-nl`), `prog/resolve.prog:39-49` (`split-lines`, `nil` on an empty string), `prog/scriba/chat-view.chiral:96-103` (`split-nl-go`), `prog/scriba/str-edit.chiral:692-706` (`str-split-lines-onto`) | IMPLEMENTED | flow, the resolver, scriba |
+| five private copies of the quadratic | `prog/prapanca/core/flow.chiral:511-519` (`split-nl`), `prog/prapanca/core/match.chiral:39-45` (`split-go`, `str-split-go`'s body token for token, whose comment at `:36-37` calls retiring it onto `str-split` *"a behaviour-neutral cleanup nobody has cataloged"*), `prog/resolve.prog:39-49` (`split-lines`, which recurses to `nil` on the empty suffix, so it drops a trailing empty piece and gives `nil` on `""`; its comment at `:39` reads the opposite), `prog/scriba/chat-view.chiral:96-103` (`split-nl-go`), `prog/scriba/str-edit.chiral:692-706` (`str-split-lines-onto`) | IMPLEMENTED | flow, prapanca's matcher, the resolver, scriba |
+| three walkers that re-copy the suffix and return no list | `prog/e259-region-buffer.prog:93-101` (`e259-lines`, printing each line), `lib/protocol/wire.chiral:64-73` (`line1`, one step of a stream reader), `prog/demo/headless.chiral:11-21` (`drive`, a fold over `","`) | IMPLEMENTED | outside this row: none is a split, and each is a `str-find-byte` consumer once it exists |
 | the `Op` sum: sixteen scalar operations, no word load and no trailing-zero count | `lib/prelude/prelude.chiral:36-39` | IMPLEMENTED | every lowering |
 | a word load at an aligned slot, `ti-sget` at `sw64` | `lib/lowering/tal/ir.chiral:31`; admitted on `Buf` and `Arr` only, `lib/lowering/tal/check.chiral:220-221` | IMPLEMENTED (`E259`) | the region buffer |
 | a word load from `Bytes` at a byte offset that traps past the cell, `(load-le 64 bs off)` | `docs/elements/specs/E250-byte-order-at-every-load-SPEC.md:17-24` | DESIGNED (`E250`, SPEC audited), over `E245` and `E247` | nothing yet |
@@ -78,9 +79,9 @@ cells and copying nothing.
 Today's figure is `L·n/2` to within the length words: 2,000 lines over 160,000
 bytes predict 160,000,000. `docs/benchmarks/text-matcher-allocation.md:246-252`
 summed the same expression over the 2026-09-02 corpus to 69,353,244 B against
-70,074,368 B measured, and `.planning/LANGUAGE-PROFILE-2026-09.md:26-27` read
-539.4 MB for `str-split` in `prose-lint.prog` over 2,541,478 B on 2026-09-29,
-cut to 3.7 MB by a prototype walking with `str-find-from`. The walk costs 112 B
+70,074,368 B measured, and [[records/findings]] `FD-56` records a profiled
+library fix that walks with `str-find-from` taking `str-split` from 539.4 MB to
+3.7 MB (`records/findings.md:1568`). The walk costs 112 B
 a piece on 80-byte lines, a 24 B cons and an 88 B piece cell; the offset cell
 costs 56 B, a cons and a 32 B three-field cell. The wall time of either walk is
 inside process start and the text's construction (0.17 to 0.20 s), so the probe
@@ -96,7 +97,14 @@ a reversed accumulator and reversing once (`p6/t5big.prog`) splits 400,001
 pieces in 54,400,072 B, 136 B a piece, and exits with the piece count. Today's
 `str-split` exhausts the arena before it reaches this depth, so the stack bound
 appears the moment the copy is removed. `docs/definitions/bug-classes.md:312`
-names the class, *"allocation and stack depth carry a bound"*.
+names the class, *"allocation and stack depth carry a bound"*. The 8,192 KB
+limit is the shell's default; `bin/chirality run` lifts it with
+`ulimit -s unlimited` (`bin/chirality:155`), so these rows were run on the
+compiled ELF directly, and a gate row for depth runs the same way. A consumer
+of the list recurses too: `length`, `append`, `map-list` and `filter` are
+non-tail (`lib/prelude/list.chiral:15-49`), so a tail split handed to `length`
+still faults at this depth. That half stays with `substrate-floor/SU17`, as
+`PRB-207`'s owner line reads.
 
 **The find, measured.** `p6/scan<m>.prog` counts the newlines in 32,000,000
 bytes, three runs each, against a build-only baseline of 0.28 to 0.30 s: by
@@ -145,10 +153,11 @@ Four things, none built by any shard in §2:
 
 1. **A split whose allocation is linear and whose stack is constant.** The
    tree holds the linear walk four times privately (`dt-lines`,
-   `str-split-n-onto`, `gp-lines-go`, `pt-lines-go`) and the quadratic five
-   times (`str-split` and four private copies). Every linear copy is non-tail
+   `str-split-n-onto`, `gp-lines-go`, `pt-lines-go`) and the quadratic six
+   times (`str-split` and five private copies). Every linear copy is non-tail
    apart from `gp-lines-go` and `pt-lines-go`, so `dt-lines` faults at the depth
-   measured above.
+   measured above; `str-split-n-onto` recurses at most its `n`, the window's
+   height (`prog/scriba/str-edit.chiral:727-737`).
 2. **A byte find with its bounds in the type.** `str-find-from` takes a start
    the routine trusts: a negative start reads before the cell
    (`docs/arcs/parts/enforcement-N20.md:93`, exit 2 after the read), and a start
@@ -252,8 +261,12 @@ under a fifth of A's cost a piece.
   (`TTMUSLMEMCHR:21`): bytes one at a time up to an 8-aligned offset, then
   words by `(load-le 64 bs off)` (`E250`) while `off + 8 <= n`, each tested by
   the borrow test on the word XOR the broadcast byte, using `E245`'s `bxor`,
-  `band`, `bnot` and wrapping `sub`; the tail and the matching word finished by
-  bytes, as Rust's core does (`TTRSMEMCHR:105`). The broadcast is
+  `band`, `bnot` and wrapping `sub`; the tail after the last whole word
+  finished by bytes, as Rust's core does (`TTRSMEMCHR:105`), and the matching
+  word's position read by the multiply below, where both pins finish that word
+  by bytes too. The aligned head is for speed alone: `E250`'s load reads at any
+  byte offset as one `mov` (`E250 SPEC:22-25`), and `off + 8 <= n` keeps every
+  word inside the payload whatever the alignment. The broadcast is
   `c * 72340172838076673` (`0x0101010101010101`) in `I64` through the view.
   The test flags the first matching byte exactly and may flag later ones
   through the borrow, so the lowest flag is the answer.
@@ -263,7 +276,12 @@ under a fifth of A's cost a piece.
   `((low >> 7) * 283686952306183) >> 56` (`0x0001020304050607`) is its byte
   index, `op-mul` and `op-shr` on `I64`, both in today's sum
   (`prelude.chiral:37-38`). A host check over all eight single-flag words and
-  200,000 random words agreed with a byte scan (`p6`, Python, no chirality run).
+  200,000 random words agreed with a byte scan (`p6`, Python). The audit ran
+  the formula through `bin/chirality` on today's `I64` `band`, `-`, `*`, `shl`
+  and `shr` (`p6/audit/pos.prog`): each single-flag word at byte 0 to 7 gave its
+  index, the same word with byte 7 also flagged gave the lower one, and the
+  broadcasts of 10 and 255 read `723401728380766730` and `-1`, the wrap in
+  place. Its published source is unpinned (question 13).
   A `tzcnt` (`C5`, `docs/benchmarks/OPT-CANDIDATES-2026-09.md:321`) would replace
   the negate, mask, multiply and shift with one instruction; neither pin uses
   one and no `emitted-speed` row holds it.
@@ -273,7 +291,13 @@ under a fifth of A's cost a piece.
   (`docs/arcs/text-tools-arc.md:494-497`).
 - **Forbids:** a word read leaving the cell: `E250`'s load traps past it
   through `E176`'s routine (`E250 SPEC:22-24`), and the loop reads a word only
-  while `off + 8 <= n`.
+  while `off + 8 <= n`, a sum under 2^59 that cannot wrap.
+- **Leaves:** a separator of two or more bytes. W is the one-byte find; a
+  longer separator keeps `nb-bfind-from`, `nb-match` at every offset
+  (`bytes.chiral:354-379`), O(n·m). One split call of 75 takes that arm
+  (`prog/gate-pin.chiral:176`), and 35 of the 56 literal `str-find` needles
+  are longer than a byte. No roster row holds the multi-byte find's algorithm
+  under requirement 5 (§Holes, H4).
 
 ## 5. The call
 
@@ -304,14 +328,15 @@ under a fifth of A's cost a piece.
 | 2 | Pieces identical to today's, a trailing `""` and the empty-separator rule kept | RESOLVED | requirement 4 inherits verification against what is replaced (`docs/arcs/text-tools-arc.md:484-485`); every caller reads today's semantics |
 | 3 | Tail form and the reversal | RESOLVED, tail | `docs/definitions/bug-classes.md:312`; the probe faults between 50,001 and 75,001 pieces non-tail and holds 400,001 tail |
 | 4 | The find's home and seats | RESOLVED, F2 | the refinement precedent of `lib/memory/buf.chiral:17-18`, *"Every index is `(refine I64 (>= 0) (< n))`"* with a runtime value taking guards at the caller |
-| 5 | `nb-bfind-from`'s two open arms, the wrap and the negative start | RESOLVED, repaired here | no row owns them: `E198` measures and repairs nothing (`docs/elements/ledger.md:474`), `E176` repairs `nb-bslice` only. The bound is `E267`'s form, `start < 0` first, then `hlen - start < nlen` (`docs/elements/specs/E267-pool-read-returns-bytes-alone-SPEC.md:159-160`); a start past the end returns `-1` as today |
+| 5 | `nb-bfind-from`'s two open arms, the wrap and the negative start | RESOLVED, repaired here | no row owns them: `E198` measures and repairs nothing (`docs/elements/ledger.md:474`), `E176` repairs `nb-bslice` only. The bound is `E267`'s form, `start < 0` first, then `hlen - start < nlen` (`docs/elements/specs/E267-pool-read-returns-bytes-alone-SPEC.md:203-204`, the arms in that order); with `start >= 0` and `hlen >= 0` the difference cannot wrap; a start past the end returns `-1` as today |
 | 6 | How the negative start ends | RESOLVED: through the bounds class's one fail routine | `records/author-calls.md:96` (every access path traps) and `:97` (*"E: trap"* at `nb-bslice`); `docs/decisions/decision-bounds-trap-form.md` sends a load past its buffer to `E176`'s routine. `E176` has no SPEC, so until it builds the arm ends as `E267`'s bounds arms end, `nb-arena-fail` with -22, and `E176`'s SPEC repoints it beside `nb-bslice` |
 | 7 | The word-wide body | DEFERRED(`E250`) | element two of §6, over `E245` and `E247` |
 | 8 | A `tzcnt` operation | RESOLVED, none owed | §4 Shape W: the multiply reads the position with today's `Op`; both pins resolve by bytes |
-| 9 | The private copies | RESOLVED, retired onto `str-split` | `dt-lines`, `split-nl`, `split-lines` (keeping its `nil` on `""` in a one-line wrapper), `split-nl-go` and `str-split-lines` each read today's pieces; `gp-lines-go` and `pt-lines-go` drop a trailing empty piece and stay; `str-split-n-onto` splits a window and stays |
+| 9 | The private copies | RESOLVED, retired onto `str-split` | `dt-lines`, `split-nl`, prapanca's `split-go`, `split-nl-go` and `str-split-lines` each read `str-split`'s pieces on a non-empty separator, the five checked by body; `split-lines` reads `str-split "\n"` with one trailing `""` dropped, which also gives its `nil` on `""` (the audit's `p6/audit/eqv.prog`: `"abc\n"` gives `[abc]` against `[abc][]`, and `"a\n\n"` gives `[a][]` against `[a][][]`), so its wrapper drops a trailing empty piece. `gp-lines-go` and `pt-lines-go` read the same lines rule and are linear and tail, so they stay; `str-split-n-onto` splits a window and stays |
 | 10 | The byte argument from `str-split`, `(bget (str->bytes sep) 0)` | RESOLVED: two guards until `E84`, none after | `E84` narrows `bget` to the byte range (`docs/elements/ledger.md:175`) |
 | 11 | A separator byte at or above `0x80` | RESOLVED, a named limit | the shelf is byte-level (`lib/prelude/string.chiral:199-200`); no call in the census passes one; a UTF-8-typed text is shard I's (`docs/banks/text.md:55`) |
 | 12 | Why OpenJDK left the shared substring | owed research, recorded unsettled in `FD-194` | it bears on Shape C, which loses on §2's grounds without it |
+| 13 | The published source of the lowest-flag multiply | owed research before element two's SPEC | both `FD-194` pins finish the matching word by bytes, so element two departs from them on a formula this audit ran (§4 Shape W) and no pin carries; requirement 5 asks for the fastest published algorithm (`docs/arcs/text-tools-arc.md:488-489`) |
 
 No NEEDS-AUTHOR.
 
@@ -320,8 +345,9 @@ No NEEDS-AUTHOR.
 A split computes offsets into a string and allocates a cell per piece, so it
 takes two positions: the index into a table ([[banks/attack-position]]
 Shard 6) for every offset, and the byte builder (Shard 1) for every piece cell.
-Shard 6 reads **unswept** in the bank (`docs/banks/attack-position.md:131`); its
-listed classes are answered here and its table is the bank's to write.
+The bank reads Shard 6 as swept by `E267`'s SPEC audit and by this design, each
+class answered in those artifacts (`docs/banks/attack-position.md:131`), and
+lists its classes at `:133-134`; the table below is this design's answer.
 
 ### Shard 6, the index into a table
 
@@ -332,7 +358,7 @@ listed classes are answered here and its table is the bank's to write.
 | an offset plus a length that wraps before the comparison | 190 (`:165`), 680 (`:578`) | `str-find-from "abc" "b"` at start 9,223,372,036,854,775,807 prints `before` and dies of SIGSEGV, exit 139 (H1); `PRB-181` is the same shape at `nb-pool-write` | gate: `hlen - start < nlen` after `start < 0`, `E267`'s form, with a row at `2^63 - 1` returning `-1` and a mutant restoring the sum. `str-find-byte` bounds by `i < n` and holds no sum. The walk's `j + len(sep)` is at most `n` under 2^59 |
 | an index read under speculation past its check | 1342 (`:922`) | no barrier under `lib/lowering` | limit until `records/author-calls.md:656` is ruled |
 | a secret index used as an address | 208 (`:182`) | a separator's position feeds `str-sub`'s copy and the find exits early | limit: the split and the find are variable-time in the separators' positions; a secret string is labelled by `crypto-primitives/K68` and refused where a label reaches this routine |
-| a slice reaching past its source | 125 (`:108`), 787 (`:639`) | `str-sub` at `j > len` faults and at `i < 0` copies from before the cell (`enforcement-N20.md:91`) | construction for the split: each piece is `[i, j)` with `0 <= i <= j <= n`, both read off the walk, and no offset leaves it. Other callers of `str-sub` are `E176`'s |
+| a slice reaching past its source | 125 (`:108`), 787 (`:639`) | `str-sub` at `j > len` copies past the cell, `(blen (bslice "abc" 0 99))` reading 99, and at `i < 0` copies from before it (`enforcement-N20.md:91`); far past the end it faults (`docs/elements/ledger.md:318`) | construction for the split: each piece is `[i, j)` with `0 <= i <= j <= n`, both read off the walk, and no offset leaves it. Other callers of `str-sub` are `E176`'s |
 
 ### Shard 1, the byte builder, for each piece cell
 
@@ -392,13 +418,20 @@ Every class has an answer. The sweep found no class absent from
   `(str-find-from "abc" "b" (far 0))` after a `put "before\n"`: prints
   `before`, then SIGSEGV, exit 139. The honest answer is `-1`. N20 measured the
   negative start; the wrap is a second route past the same compare, the shape
-  of `PRB-181`. Owner: this element, question 5.
+  of `PRB-181`. Recorded as `PRB-206`. Owner: this element, question 5, closed
+  by the wrap row and the sum-restored mutant of element one's ledger row.
 - **H2. A non-tail split faults past about 60,000 pieces.** Repro,
   `p6/t6_75000.prog`: the walk `(cons (str-sub s i j) (walk-go sep s (+ j 1)))`,
   the shape of `dt-lines-go` (`lib/evidence/dispatch-table.chiral:49-54`),
   over 75,000 lines of 80 bytes, counted by a tail loop: SIGSEGV, exit 139;
   50,000 lines exit normally. Today's `str-split` runs out of arena first.
-  Owner: this element, question 3.
+  Recorded as `PRB-207`. Owner: this element, question 3, for the split's own
+  recursion: the depth row and the non-tail mutant close it, and `dt-lines`
+  and the four non-tail quadratic copies retire onto the tail split. What
+  remains is the consumer: `length`, `append`, `map-list` and `filter` recurse
+  once per piece (`lib/prelude/list.chiral:15-49`), so a 400,001-piece list
+  handed to `length` still faults at 8,192 KB. That half is
+  `substrate-floor/SU17`'s, as `PRB-207` reads.
 - **H3. `prog/scriba/render-str.chiral:40` swaps its arguments.**
   `(str-split text (i64->str 10))` splits the two-byte string `"10"` on the
   text, and `(i64->str 10)` is `"10"`, where its comment at `:32` reads it as a
@@ -406,8 +439,25 @@ Every class has an answer. The sweep found no class absent from
   gives one piece, `"10"`. The module is imported by no root and fails
   `bin/chirality check` with *"duplicate label (an object def collides with the
   linked runtime): str-join"*. `E158`'s SPEC records that duplicate alone
-  (`docs/elements/specs/E158-doc-formatter-SPEC.md:442-450`). Owner: this element's caller step, repair or delete
-  the orphan.
+  (`docs/elements/specs/E158-doc-formatter-SPEC.md:442-450`). Recorded as
+  `PRB-208`, owned by the scriba arc (`docs/arcs/scriba-arc.md`): the file
+  fails `check` on a second defect this element does not own, so no gate here
+  can show a repair to it.
+- **H4. No row holds the multi-byte find's algorithm.** `nb-bfind-from` runs
+  `nb-match` at every offset (`bytes.chiral:354-379`), O(n·m) for a needle of
+  `m` bytes, and 35 of the 56 literal `str-find` needles and one split call
+  (`prog/gate-pin.chiral:176`) are longer than a byte. Requirement 5 asks every
+  primitive for the fastest published total algorithm
+  (`docs/arcs/text-tools-arc.md:488-489`); this row holds the one-byte find,
+  `text-tools/P5` holds a literal prefilter over a pattern list
+  (`docs/arcs/text-tools-arc.md:315`), and no roster row holds `str-find` on a
+  longer needle. A residue for the arc, with no repro beyond the routine.
+- **H5. `prog/resolve.prog:39` contradicts its body.** The comment reads *"A
+  trailing newline yields a final "" (arg-blank)"*; the recursion at `:40-49`
+  returns `nil` on the empty suffix, so a trailing newline yields no final
+  piece. Repro, `p6/audit/eqv.prog`: `split-lines` on `"abc\n"` gives `[abc]`.
+  Question 9 keeps the body's pieces; the comment is wrong either way, and the
+  retirement rewrites it.
 
 ## 6. The mint packet
 
@@ -416,31 +466,157 @@ Every class has an answer. The sweep found no class absent from
   the walk can prove), so one element covers both. The word-wide body changes
   no seat and no observable, and waits on `E250`, which the first does not, so
   it is the second.
-- **Band:** `UNASSIGNED`. The arc's `E260-E263` are held by other lanes
-  (`docs/elements/ledger.md:513-516`), and an arc with no band takes the next
-  free number (`docs/decisions/decision-lane-split.md:60`).
+- **Band:** the arc's `E260-E263` is full, every number held by another
+  lane's row (`docs/elements/ledger.md:513-516`). A band is advisory and owns
+  nothing, so the mint takes the next number free tree-wide, the rule
+  `docs/decisions/decision-lane-split.md:60` states for an arc with no band.
 
-**Element one.**
+**Element one, minted `E302`.**
 
 - **Catalog row:**
-  `| E<NN> | **Splitting a string costs its length, and a byte is found with its bounds in the type**: str-split walks one index, a one-byte separator through str-find-byte and a longer one through str-find-from, slices each piece once, conses onto a reversed accumulator and reverses once, pieces byte-identical to today's; str-find-byte (-> Str (refine I64 (>= 0) (<= 255)) (refine I64 (>= 0)) I64) in lib/prelude/string.chiral, a tail loop testing i < n before each read; nb-bfind-from bounds by start < 0 through the bounds routine and hlen - start < nlen; dt-lines, split-nl, split-lines, split-nl-go and str-split-lines retired onto str-split; render-str's swapped call repaired or the orphan deleted | law | musl memchr and Rust core memchr, Go genSplit, OpenJDK substring at 7u6-b01 and 8u412 (FD-194); FD-56 §5 | ENGINEERING | str-split copies the remaining suffix at every separator, L·n/2 bytes: 640,320,032 B at 320,000 B and killed at the 1,024 MB cap at 640,000 B; its linear private copies fault past about 60,000 pieces; str-find-from at start 2^63 - 1 faults (H1) | SH |`
+  `| E<NN> | **Splitting a string costs its length, and a byte is found with its bounds in the type**: str-split walks one index, a one-byte separator through str-find-byte and a longer one through str-find-from, slices each piece once, conses onto a reversed accumulator and reverses once, pieces byte-identical to today's; str-find-byte (-> Str (refine I64 (>= 0) (<= 255)) (refine I64 (>= 0)) I64) in lib/prelude/string.chiral, a tail loop testing i < n before each read; nb-bfind-from bounds by start < 0 through the bounds routine and hlen - start < nlen; dt-lines, split-nl, prapanca's split-go, split-nl-go and str-split-lines retired onto str-split, and resolve's split-lines onto str-split with one trailing empty piece dropped | law | musl memchr and Rust core memchr, Go genSplit, OpenJDK substring at 7u6-b01 and 8u412 (FD-194); FD-56 §5 | ENGINEERING | str-split copies the remaining suffix at every separator, L·n/2 bytes: 640,320,032 B at 320,000 B and killed at the 1,024 MB cap at 640,000 B; its linear private copies fault past about 60,000 pieces; str-find-from at start 2^63 - 1 faults (H1) | SH |`
 - **Ledger row:**
-  `| E<NN> | string | design | Splitting at the input's length and a refined byte find. Check: a native gate with rows: pieces equal to the retired body on "", a separator alone, leading, trailing and doubled separators, no separator, and "a   b" on "  "; dt-lines' pieces equal to str-split's on every run-set script; allocation at most 2.1x per doubling over 40,000 to 320,000 B; 400,001 pieces split under the default stack; str-find-byte equal to str-find-from on every start and byte over a 64-byte table; str-find-from at start 2^63 - 1 returning -1 and at start -5 ending through the bounds routine; a byte of 256 and a literal start of -1 refused at check; prose-lint's G9 totals unchanged; mutants: the suffix copy restored (the doubling row red), the non-tail form restored (the depth row red), the sum restored in nb-bfind-from (the wrap row red), the negative arm dropped (its row red), str-find-byte's i < n dropped (the no-separator row red) | text-tools/P6, E176, E267, E84, E300, FD-194 | SH |`
+  `| E<NN> | string | design | Splitting at the input's length and a refined byte find. Check: a native gate with rows: pieces equal to today's str-split and to each retired body on "", a separator alone, leading, trailing and doubled separators, no separator, a separator longer than the text, and "a   b" on "  "; split-lines' replacement giving nil on "" and [abc] on "abc\n"; dt-lines' pieces equal to str-split's on every run-set script; allocation at most 2.1x per doubling over 40,000 to 320,000 B; 400,001 pieces split and counted by a tail loop with the compiled judge under ulimit -s 8192 (bin/chirality run lifts the limit); str-find-byte equal to str-find-from on every start and byte over a 64-byte table; str-find-from at start 2^63 - 1 returning -1 and at start -5 ending through the bounds routine; a byte of 256 and a literal start of -1 refused at check; prose-lint's G9 totals unchanged; mutants: the suffix copy restored (the doubling row red), the non-tail form restored (the depth row red), the sum restored in nb-bfind-from (the wrap row red), the negative arm dropped (its row red), str-find-byte's i < n dropped (the no-separator row red) | text-tools/P6, E176, E267, E84, E300, FD-194 | SH |`
 - **Size:** `lib/prelude/string.chiral` gains about 35 lines (the walk in two
   arms, the tail accumulator, `str-find-byte`) against the 15 of `:36-50` it
   replaces; `lib/lowering/tal/bytes.chiral` about 10 lines at `:354-379`; the
-  five retired copies remove about 50 lines across five files; a gate of 150 to
+  six retired copies remove about 60 lines across six files; a gate of 150 to
   250 lines. Basis: the line counts of the bodies cited in §2 and the gate size
   of `E267`'s SPEC, which carries the same kind of wrap and negative rows.
 
-**Element two.**
+**Element two, minted `E304`.**
 
 - **Catalog row:**
   `| E<NN> | **str-find-byte reads a word at a time**: bytes to an 8-aligned offset, then (load-le 64 bs off) while off + 8 <= n, each word tested by the borrow test on the word XOR the broadcast byte in Bits 64, the matching word's position by isolating its lowest flag and one I64 multiply and shift, the tail by bytes; no seat and no result changes | law | musl memchr's HASZERO loop and Rust core's memchr_aligned (FD-194) | ENGINEERING | requirement 5 of the text-tools arc: the fastest published total find for the 72 one-byte splits and 21 one-byte finds | SH |`
 - **Ledger row:**
-  `| E<NN> | string | design | The word-wide byte find. Check: equal to element one's byte loop on every start, byte and length 0 to 64 and at every alignment of the source; a word never read past the cell (E250's trap row at off + 8 > n unreachable from the loop); a wall clock against the byte loop over 32,000,000 bytes recorded; mutants: the borrow test without bnot (a row red), the lowest-flag isolation dropped (a two-match word red), the aligned head skipped (an unaligned start red) | E250, E245, E247, element one | SH |`
+  `| E<NN> | string | design | The word-wide byte find. Check: equal to E302's byte loop on every start, byte and length 0 to 64 and at every alignment of the source; a word never read past the cell (E250's trap row at off + 8 > n unreachable from the loop); a wall clock against the byte loop over 32,000,000 bytes recorded; mutants: the borrow test without bnot (a row red), the lowest-flag isolation dropped (a two-match word red), the word loop's bound relaxed from off + 8 <= n to off < n (a length not a multiple of 8 reaches E250's trap, its row red); the aligned head is speed only and carries no correctness mutant | E250, E245, E247, E302 | SH |`
 - **Size:** about 30 lines replacing element one's loop body, and about 60
   gate lines beside element one's. Basis: musl's loop is 13 lines of C
   (`TTMUSLMEMCHR:11-27`), and each `Bits` operation is one call.
 - **Related:** [[arcs/text-tools-arc]], [[banks/text]],
   [[banks/attack-position]], [[records/findings]] `FD-194`, `FD-56`.
+
+## 7. Design audit, 2026-11-09
+
+`pipeline-audit` at DESIGN level, at `HEAD` `11ff1100`. Every probe below ran
+through `bin/chirality` under the 1,024 MB containment; the audit's own probes
+are in the session scratchpad under `p6/audit/`. **Verdict: PASS. Minted
+`E302` (element one) and `E304` (element two).**
+
+**Check 1, citations.** Every `file:line` in §2 was opened. Four were wrong
+and are fixed below; the five `FD-194` pins resolve (`tools/xlat/xlat.sh check`
+on this file: 6 citations, 6 resolved). **Check 2, phantom feature.** No byte
+find exists under `lib/` or `prog/` (no `find-byte`, `memchr` or byte-index
+routine by `grep`); no surface word load from `Bytes` exists beside
+`unpack-u32` (`lib/prelude/prelude.chiral:101`), so element two waiting on
+`E250` is honest. **Check 3, shapes.** A to D are distinct carriers; F1 and F2
+differ in where the seats are refined; W is F2's body. **Check 4.** Every
+RESOLVED cites a settled doc; question 7's DEFERRED names `E250`, minted;
+no NEEDS-AUTHOR. **Check 5.** The band is full and the mint took the next free
+numbers. **Check 6.** Both shards carry a class table with every class
+answered (below).
+
+**FIXes made here.**
+- §2 and the Shard 6 slice row: `str-sub` at `j > len` read as faulting. It
+  copies past the cell: `(str-len (str-sub "abc" 0 99))` exits 99 in
+  `p6/audit/slice.prog`, as `docs/arcs/parts/enforcement-N20.md:91` measured,
+  and faults only far past the end (`docs/elements/ledger.md:318`). The routine's
+  comment at `lib/lowering/tal/bytes.chiral:131` is the source of the error.
+- §2: a fifth private copy of the quadratic, `split-go` in
+  `prog/prapanca/core/match.chiral:39-45`, was missing; it joins the retired
+  copies, and §3, question 9, the catalog row and the size follow. Three
+  suffix-copying walkers that return no list are named and left out.
+- §2: `split-lines` drops a trailing empty piece. Question 9 read it as
+  `str-split` plus `nil` on `""`, which would add an `arg-blank` to every
+  resolver input ending in a newline. Its wrapper now drops one trailing empty
+  piece, and element one's ledger row gains the two rows that show it.
+- §2: a `.planning/` citation for the 539.4 MB profile, a tier violation,
+  replaced by `FD-56` (`records/findings.md:1568`), which carries the figure.
+- The position sweep's opening read Shard 6 as unswept;
+  `docs/banks/attack-position.md:131` now reads it swept by this design.
+- Question 5 cited `E267`'s SPEC at `:159-160`; the arm order is at `:203-204`.
+- §2 the stack: `bin/chirality run` lifts the stack limit (`bin/chirality:155`),
+  so the depth rows hold for a compiled ELF run directly, and element one's
+  depth row says so. The consumer's recursion is named as `SU17`'s.
+- Shape W: the form read the matching word as finished by bytes and by the
+  multiply at once; it now reads the multiply, with the tail by bytes. The
+  aligned head is speed alone, since `E250`'s load reads at any byte offset,
+  so element two's "aligned head skipped" mutant could redden nothing; it is
+  replaced by the loop bound relaxed to `off < n`, which reaches `E250`'s trap.
+- Shape W: the position formula was checked on the host only; the audit ran
+  it through `bin/chirality` (`p6/audit/pos.prog`), and question 13 records its
+  published source as owed.
+- §Holes: H1 to H3 name `PRB-206` to `PRB-208`; H3's owner follows `PRB-208` to
+  the scriba arc, and the catalog row drops "repaired or the orphan deleted",
+  a choice no gate in this element could show; H4 and H5 added.
+- §6: the band line read `UNASSIGNED` for an arc whose band is full.
+
+**The hardest tests.**
+
+1. *`PRB-206` and `PRB-207`.* `PRB-206` closes in `E302`: `nb-bfind-from`
+   tests `start < 0`, then `hlen - start < nlen`, which cannot wrap with both
+   operands non-negative, and the ledger row carries the `2^63 - 1` row and the
+   sum-restored mutant. `wrap.prog` re-ran: `before`, then SIGSEGV, exit 139.
+   `PRB-207` closes for the split's own recursion: `t6_50000` exits with the
+   piece count, `t6_75000` dies of SIGSEGV and `t5big` splits 400,001 pieces
+   tail, all re-run under `ulimit -s 8192`. What remains is the consumer's
+   recursion over the list (§2 the stack), `SU17`'s by `PRB-207`'s owner line.
+2. *W at the end and on a longer separator.* A word is loaded only while
+   `off + 8 <= n`, with `off < n < 2^59`, so no load leaves the payload and the
+   sum cannot wrap; the bytes after the last whole word go through the byte
+   loop; a start at or past `n` ends in the head's `i < n`. `E250`'s trap stays
+   beneath as the second line, and the replaced mutant exercises it. The
+   borrow test flags the lowest matching byte exactly, and a little-endian
+   load puts the lowest address in the lowest byte, so the lowest flag is the
+   first match. A separator of two bytes or more never reaches W: the split
+   dispatches on `str-len sep` and the longer arm keeps `str-find-from`.
+   Overlap is a left-to-right question there, answered in test 3; the
+   multi-byte find's speed is H4.
+3. *Today's pieces.* `p6/audit/eqv.prog` writes Shape A with F2 in source,
+   with the refined seats, the two byte guards and the one guard on the next
+   start, and compares it with today's `str-split` on 17 inputs: `""`,
+   `"\n"`, `"\n\n"`, `"a"`, `"a\n"`, `"\na"`, `"a\n\nb"`, `"a\nb\n"`,
+   `"a   b"`, `"  "` and `"   "` on `"  "`, `"ab"` on `"abc"`, `"abcab"` on
+   `"ab"`, `"abc"` on `""`, `" a  b "` on `" "`, `",,"` on `","`, and `"ab"` on
+   `"ab"`. All 17 agree piece for piece, empty pieces included. Of the six
+   retired copies, `dt-lines`, `split-nl`, `split-go`, `split-nl-go` and
+   `str-split-lines` agree with `str-split` by their bodies on a non-empty
+   separator; `split-lines` differs and is fixed above.
+4. *Shard 1 and Shard 6.* The Shard 1 table carries the bank's twenty classes
+   (`docs/banks/attack-position.md:69-88`) row for row. The Shard 6 table
+   carries the bank's five (`:133-134`) and the slice class. The byte seat's
+   refusals were run: 256 and -1 into `(refine I64 (>= 0) (<= 255))` are
+   refused at load, *"cannot prove refinement"*, and 255 checks.
+5. *The deviation.* Deferring the slice carrier is sound on
+   `docs/decisions/decision-primitive-with-consumer.md`: `text-tools/P5`'s
+   row is the one that hands spans over a source (`docs/arcs/text-tools-arc.md:315`),
+   and no caller of the 75 holds a piece in a form a cut would serve. The
+   longest holder is scriba's zipper, which keeps each line of a buffer as a
+   `Str` for the session (`prog/scriba/str-edit.chiral:684-690`); an edit
+   replaces that `Str`, so a cut there is copied at the first keystroke. The
+   heavy splitters, `prose-lint.prog:206` and `:251`, `paren-audit.prog:218`
+   and `:242` and the judges, read each piece and drop it. The copy's whole
+   cost is one more input's bytes plus a cell header a piece, 112 B against
+   56 B on an 80-byte line and less than a cut on a five-byte word, and the
+   arena never frees either form (`lib/evidence/dispatch-table.chiral:44-45`).
+
+**Left to the SPEC, neither blocking.**
+- The one-byte arm guards the next start once a piece; that guard's other arm
+  is unreachable and still needs a body (`eqv.prog` returns the reversed
+  accumulator there). The SPEC picks it, or has the arm call an unrefined
+  internal loop and keep the refined seats on the surface alone.
+- Question 13 is owed before `E304`'s SPEC.
+
+**Prior art.** `FD-194` and `FD-56` §5, as §2 cites them. Owed: question 12
+(why OpenJDK moved to the copy) and question 13 (the multiply's source).
+
+**The mint.** `pack.py text-tools/P6 --mint` allocated `E302` from element
+one's rows and moved the roster row to `minted`. `--mint` mints one element,
+so element two was minted by hand on the same rule: `E303` was taken by
+another lane between the two runs, so it is `E304`, its rows appended from
+§6 with "element one" read as `E302`, and the roster row's element cell reads
+`` `E302`, `E304` ``. Files written: this design,
+`docs/elements/catalog.md` and `docs/elements/ledger.md` (one row each per
+element, appended at the end for placement by hand), and
+`docs/arcs/text-tools-arc.md` (the roster row). Next: `pack.py E302 --spec
+--start`.

@@ -2802,7 +2802,7 @@
 - found:    2026-11-09, by `text-tools/P6`'s design
 - measured: `dt-lines-go` (`dispatch-table.chiral:49-54`) dies of SIGSEGV at the 8 MB stack on an input of 75,001 lines (probe `p6/t6_75000.prog`); today's `str-split` exhausts memory before reaching that depth.
 - checked:  2026-11-09
-- owner:    `text-tools/P6` retires the private split copies into one tail-form `str-split`; any copy it does not retire stays with `substrate-floor/SU17` (stack depth as a bound)
+- owner:    `text-tools/P6` retires the private split copies into one tail-form `str-split`; any copy it does not retire stays with `substrate-floor/SU17` (stack depth as a bound) ⚑ *Half closed by `E302` (the split's own recursion, tail form); `length`, `map-list`, `filter` and `append` stay non-tail (`list.chiral:15-49`), so a 400,001-piece list still faults at an 8 MB stack, which stays with `substrate-floor/SU17`. The depth shows only on a compiled binary run directly: `bin/chirality run` sets an unlimited stack (`bin/chirality:155`).*
 
 ### PRB-208 `prog/scriba/render-str.chiral` swaps `str-split`'s arguments and does not load
 
@@ -2811,4 +2811,13 @@
 - measured: `prog/scriba/render-str.chiral:40` calls `str-split` with its arguments swapped and returns "10" for any text (probe `p6/swap.prog`); the file is imported by nothing and already fails `check` on a duplicate `str-join`.
 - checked:  2026-11-09
 - owner:    the scriba arc (`docs/arcs/scriba-arc.md`): remove the dead file or fix and import it
+
+### PRB-209 `str-sub` past the string's end copies bytes beyond the cell
+
+- state:    OPEN
+- found:    2026-11-09, by `text-tools/P6`'s DESIGN audit (`docs/arcs/parts/text-tools-P6.md` §7)
+- claim:    `str-sub` with an end index past the string's length copies that many bytes from past the cell; the comment at `lib/lowering/tal/bytes.chiral:131` says it faults.
+- measured: `(str-len (str-sub "abc" 0 99))` exits 99 (probe `slice.prog` under the session scratchpad's `p6/audit/`): an out-of-bounds read returned as a string.
+- checked:  2026-11-09
+- owner:    `text-tools/P6` (`E302`), whose split slices through it: indices refined against the length, and a run-time arm for a computed index past it
 
