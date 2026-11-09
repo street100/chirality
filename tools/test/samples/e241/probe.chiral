@@ -1,0 +1,16 @@
+; probe.chiral -- E241's host precondition (docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md
+; §4, the probe form of E257 SPEC :477-489). Built by the base compiler alone,
+; it spawns /bin/true by proc-spawn and prints its end: `exited 0` on a host
+; that holds a writable cgroup v2 hierarchy, a `refused ...` line or
+; `cgroup-kept` where it does not, which the judge reads as HOST.
+
+(import "prelude/prelude")
+(import "prelude/string")
+(import "ports/stdio")
+(import "runtime/proc")
+(import "e241/common")
+
+(def e241-probe-main (=> I64 I64)
+  (lam (n)
+    (do (put (str-cat (e241-run (cons "/bin/true" nil) (dl-ms 5000) gr-none) "\n"))
+      0)))

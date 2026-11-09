@@ -1,0 +1,17 @@
+; r7.chiral -- E241's gate, row R7 (docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md §4).
+; A signal death no longer reads 0: a compiled child that divides by zero, which
+; traps on ud2 (docs/elements/catalog.md:130), run through run-elf, reads
+; re-ended (signaled 4). Prints `re-ended signaled 4`.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "runtime/proc")
+(import "e241/common")
+
+; the scratch directory, baked by tools/test/run-bounded.sh: markers live in it
+; and the three children one level up (the e208-baked form)
+(def e241-dir Str "")
+
+(def e241-r7-main (=> I64 I64)
+  (lam (n)
+    (e241-report
+      (e241-elf-end (run-elf (e241-read (str-cat e241-dir "../div")) (deadline->ms (dl-ms 2000)) (grace->ms gr-none) cgroup-root)))))

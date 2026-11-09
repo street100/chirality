@@ -1,0 +1,311 @@
+; gate-run-bounded.chiral -- E241's native judge
+; (docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md §3 step 4, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-run-bounded-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/run-bounded.sh, which hands it
+; its inputs on stdin as lines:
+;
+;   cc <path>               the compiler under test ($CC)
+;   probe <elf>             the host probe, tools/test/samples/e241/probe.chiral,
+;                           built by $CC alone
+;   fx <set> <row> <elf>    fixture <row> (R1 to R7) built for <set>: `base` by
+;                           $CC, M1-M5, M7, M8 by that mutant compiler, M6 by $CC
+;                           over that mutant's scratch lib/
+;   mode full               run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src>   a mutant: the compiler that
+;                           built its fixtures, the file it edited and the copy
+;
+; The judge carries the promoted bounded run, so no row observes the judge's
+; own runs: every row is observed inside a fixture the compiler under test
+; built, run through gj-run-argv under an outer deadline, five seconds where a
+; row names none (R6 names 1.2 s), and read from the lines the fixture prints
+; (tools/test/samples/e241/common.chiral). The judge's own runs stop HOST
+; through gj-run-argv; a refusal a fixture asks for (R4) is its printed line.
+;
+;   probe   /bin/true by proc-spawn reads `exited 0`, or the judge stops HOST
+;           with the probe's line (lib/evidence/host-stop.chiral); any other
+;           probe failure is a failing row
+;   R1      a never-exiting child is timed out through both wrappers
+;   R2      stderr returns apart
+;   R3      an escaped grandchild dies with the run, and dl-unbounded waits on it
+;   R4      no writable cgroup is a refusal, and the child never execs
+;   R5      the grace is honoured for a cleaning child
+;   R6      gr-none waits no grace (outer deadline 1.2 s)
+;   R7      a signal death reads signaled 4 through run-elf
+;   R8      every fixture's own run cgroup has nr_descendants 0 after its runs,
+;           and no run of it read cgroup-kept
+;   M0 and M1-M8, each mutant run over every fixture row, its source asserted
+;        to differ from the base, its whole red set pinned (SPEC §4).
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+(import "evidence/host-stop")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def grb-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (grb-get key r)))))))
+
+(def grb-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (grb-all key r)))
+          (false (grb-all key r)))))))
+
+(def grb-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare grb-nth (-> I64 (List Str) Str))
+(def grb-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (grb-nth (- i 1) r)))))))
+
+(def grb-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one fixture's run -------------------------------------------------------
+
+; the outer deadline on a fixture: R6 names 1.2 s, every other row 5 s (SPEC §4)
+(def grb-outer (-> Str Deadline)
+  (lam (row)
+    (case (str-eq row "R6")
+      (true (dl-ms 1200))
+      (false (dl-ms 5000)))))
+
+; what a fixture said: its first line, and its `nrd` line's value
+(data GrbRun () (grb-run (obs Str) (nrd Str)))
+
+(def grb-first (-> (List Str) Str)
+  (lam (ls) (case ls (nil "") ((cons l r) l))))
+
+(declare grb-nrd-of (-> (List Str) Str))
+(def grb-nrd-of
+  (lam (ls)
+    (case ls
+      (nil "missing")
+      ((cons l r)
+        (case (str-starts-with "nrd " l)
+          (true (str-strip-prefix "nrd " l))
+          (false (grb-nrd-of r)))))))
+
+; the fixture at `elf` run under its row's outer deadline. A fixture that did
+; not exit 0 is observed by its outcome, its first line kept beside it.
+(def grb-run-fx (=> Str Str GrbRun)
+  (lam (row elf)
+    (let (r (gj-run-argv (cons elf nil) (grb-outer row) gr-none))
+      (case r
+        ((gj-ran x o e)
+          (let (ls (gj-drop-empty (str-split "\n" (gj-obs-text o))))
+            (case x
+              ((ob-exit code)
+                (case (=i code 0)
+                  (true (grb-run (grb-first ls) (grb-nrd-of ls)))
+                  (false (grb-run (str-cat "fixture exited " (str-cat (i64->str code) (str-cat ": " (grb-first ls)))) "missing"))))
+              (_ (grb-run (gj-run-show r) "missing")))))
+        (_ (grb-run (gj-run-show r) "missing"))))))
+
+(def grb-fx (=> Str (List Str) Str GrbRun)
+  (lam (set ls row)
+    (grb-run-fx row (grb-get (str-cat "fx " (str-cat set (str-cat " " row))) ls))))
+
+; ---- rows ------------------------------------------------------------------
+(data GrbRow () (grb-row (label Str) (e Expect) (got Obs)))
+
+(def grb-obs (-> GrbRun Str) (lam (r) (case r ((grb-run o n) o))))
+
+; a row whose fixture's first line is `want`
+(def grb-mk (-> Str Str Str Str GrbRun GrbRow)
+  (lam (id title want law r)
+    (grb-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes want)) (pv-meaning law))
+      (ob-bytes (str->bytes (grb-obs r))))))
+
+; R8's reading of one fixture: `<row>:<nr_descendants>`, `kept` in its place
+; when a run of it read cgroup-kept
+(def grb-r8-item (-> Str GrbRun Str)
+  (lam (row r)
+    (case r
+      ((grb-run o n)
+        (str-cat row (str-cat ":" (case (str-contains o "cgroup-kept") (true "kept") (false n))))))))
+
+(def grb-r8-want Str "R1:0 R2:0 R3:0 R4:0 R5:0 R6:0 R7:0")
+
+; the rows in SPEC §4's order over the fixtures of `set`, each fixture run once
+(def grb-rows (=> Str (List Str) (List GrbRow))
+  (lam (set ls)
+    (let (r1 (grb-fx set ls "R1"))
+     (let (r2 (grb-fx set ls "R2"))
+      (let (r3 (grb-fx set ls "R3"))
+       (let (r4 (grb-fx set ls "R4"))
+        (let (r5 (grb-fx set ls "R5"))
+         (let (r6 (grb-fx set ls "R6"))
+          (let (r7 (grb-fx set ls "R7"))
+            (cons (grb-mk "R1" "a never-exiting child is timed out through proc-spawn and run-elf, both wrappers of the one core"
+                    "timed-out re-ended timed-out"
+                    "a compiled child looping forever under dl-ms 200, gr-none reads timed-out by both wrappers (SPEC §4 R1)" r1)
+            (cons (grb-mk "R2" "stderr returns apart"
+                    "out [o] err [e] exited 0"
+                    "/bin/sh -c 'printf o; printf e >&2' gives out o and err e (SPEC §4 R2)" r2)
+            (cons (grb-mk "R3" "an escaped setsid grandchild dies with the run; dl-unbounded waits on it"
+                    "timed-out absent exited 0 present"
+                    "cgroup.kill reaches a setsid grandchild, so its marker is absent 2 s on; unbounded, the run waits about 1 s for it (SPEC §4 R3; design §4 answer 6)" r3)
+            (cons (grb-mk "R4" "no writable cgroup is a refusal, and the child never execs"
+                    "refused nocgroup /proc/... errno 2 absent"
+                    "proc-spawn-in under root /proc: mkdirat answers ENOENT, se-nocgroup names the path, no exec writes the marker (SPEC §4 R4; records/author-calls.md:731)" r4)
+            (cons (grb-mk "R5" "the grace is honoured for a cleaning child"
+                    "timed-out present"
+                    "gr-cleans 2000 lets the TERM trap write its marker before cgroup.kill (SPEC §4 R5; FD-126)" r5)
+            (cons (grb-mk "R6" "gr-none waits no grace"
+                    "timed-out"
+                    "a child ignoring SIGTERM under gr-none, dl-ms 200 is killed inside the 1.2 s outer deadline (SPEC §4 R6)" r6)
+            (cons (grb-mk "R7" "a signal death through run-elf reads signaled 4, not 0"
+                    "re-ended signaled 4"
+                    "a division by zero traps on ud2, SIGILL 4, decoded by nb-wait (SPEC §4 R7; docs/elements/catalog.md:130)" r7)
+            (cons (grb-row "R8 every fixture's own run cgroup holds no descendant after its runs, and none read cgroup-kept"
+                    (ex (obk-given "R8") (ob-bytes (str->bytes grb-r8-want))
+                      (pv-meaning "each outcome's path removes its run's cgroup: nr_descendants 0 in the fixture's cgroup.stat (SPEC §4 R8; E257 SPEC C1)"))
+                    (ob-bytes (str->bytes
+                      (str-cat (grb-r8-item "R1" r1) (str-cat " " (str-cat (grb-r8-item "R2" r2) (str-cat " "
+                        (str-cat (grb-r8-item "R3" r3) (str-cat " " (str-cat (grb-r8-item "R4" r4) (str-cat " "
+                          (str-cat (grb-r8-item "R5" r5) (str-cat " " (str-cat (grb-r8-item "R6" r6) (str-cat " "
+                            (grb-r8-item "R7" r7))))))))))))))))
+              (the (List GrbRow) nil))))))))))))))))))
+
+(def grb-pass? (-> GrbRow Bool)
+  (lam (r) (case r ((grb-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def grb-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare grb-reds (-> (List GrbRow) Str))
+(def grb-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (grb-pass? r)
+          (true (grb-reds q))
+          (false (case r ((grb-row l e g) (str-cat (grb-first-word l) (str-cat " " (grb-reds q)))))))))))
+
+(declare grb-print (=> GjCount (List GrbRow) GjCount))
+(def grb-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((grb-row l e g) (grb-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column, measured 2026-11-08.
+;   M1 and M3 leave a run that never ends: R1's looping child and R6's
+;   SIGTERM-ignoring one hang to the outer deadline, R5's `sleep 5` outlives it,
+;   R3's grandchild writes its marker (under M1 the run reads exited 0), and
+;   the three fixtures that hung print no `nrd`, so R8 reds with them.
+;   M6's 10 s grace lets R3's grandchild finish at 1 s, holds R6 past its 1.2 s
+;   outer deadline, and R6 then prints no `nrd`.
+(def grb-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "R1 R3 R5 R6 R8 ")
+          ((str-eq label "M2") "R2 ")
+          ((str-eq label "M3") "R1 R3 R5 R6 R8 ")
+          ((str-eq label "M4") "R4 ")
+          ((str-eq label "M5") "R5 ")
+          ((str-eq label "M6") "R3 R6 R8 ")
+          ((str-eq label "M7") "R7 ")
+          ((str-eq label "M8") "R8 ")
+          (else "?"))))
+
+(def grb-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "the deadline check removed: nb-rb-tmo writes the passed deadline as none in place of its nb-rb-fire call, and answers -1")
+          ((str-eq label "M2") "nb-cmd-child's fd 2 dup2 taken from the stdout pipe: the stderr slot's offset 24 read as stdout's 8")
+          ((str-eq label "M3") "no group kill: nb-rb-killall writes 0 to cgroup.kill, which accepts only 1 (FD-125 §6)")
+          ((str-eq label "M4") "nb-rb-cg's mkdirat failure arm returns placed: the go byte is written and the child runs with no cgroup")
+          ((str-eq label "M5") "the grace skipped: nb-rb-fire reads the grace as 0 and writes cgroup.kill at the deadline")
+          ((str-eq label "M6") "gr-none mapped to 10000 in grace->ms (lib/runtime/proc.chiral)")
+          ((str-eq label "M7") "nb-wait-end's decode restored to byte 1 of the status: every end reads exited")
+          ((str-eq label "M8") "the end path's removal dropped: nb-rb-parent's nb-cg-remove call replaced by 0")
+          (else "an unknown mutant"))))
+
+(def grb-mut-row (=> GjCount (List Str) Str GjCount)
+  (lam (c ls line)
+    (let (w (grb-words line))
+      (let (label (grb-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (grb-what label))))
+          (let (base (grb-read (grb-nth 2 w)))
+            (let (mut (grb-read (grb-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (blen (grb-read (grb-nth 1 w))) 0)
+                    (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                    (false
+                      (let (reds (grb-reds (grb-rows label ls)))
+                        (case (=i (str-len reds) 0)
+                          (true (gj-fail c lab "survived: every row green"))
+                          (false
+                            (case (str-eq reds (grb-pinned label))
+                              (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                              (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (grb-pinned label) "]")))))))))))))))))))))
+
+(declare grb-muts (=> GjCount (List Str) (List Str) GjCount))
+(def grb-muts
+  (lam (c ls ms)
+    (case ms
+      (nil c)
+      ((cons m r) (grb-muts (grb-mut-row c ls m) ls r)))))
+
+(def grb-mut-names Str "M1 M2 M3 M4 M5 M6 M7 M8 ")
+
+(declare grb-labels (-> (List Str) Str))
+(def grb-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (grb-nth 0 (grb-words m)) (str-cat " " (grb-labels r)))))))
+
+; ---- the gate --------------------------------------------------------------
+
+(def grb-gate (=> (List Str) I64)
+  (lam (ls)
+    (let (c1 (grb-print gj-zero (grb-rows "base" ls)))
+      (let (c2 (case (str-eq (grb-get "mode" ls) "full")
+                 (true
+                   (let (ms (grb-all "mut" ls))
+                     (grb-muts
+                       (gj-row c1 "M0 the eight mutants SPEC §4 names are each handed in once, in order"
+                         (ex (obk-given "M0") (ob-bytes (str->bytes grb-mut-names)) (pv-meaning "docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md §4, the mutant column"))
+                         (ob-bytes (str->bytes (grb-labels ms))))
+                       ls ms)))
+                 (false c1)))
+        (gj-tally "run-bounded" c2)))))
+
+; the host precondition (SPEC §4): before any row, the probe spawns /bin/true.
+; A refusal or a kept cgroup there is the host's, and stops the judge HOST with
+; the probe's line; any other failure of the probe is a failing row.
+(def gate-run-bounded-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (p (grb-obs (grb-run-fx "probe" (grb-get "probe" ls))))
+        (case (str-eq p "exited 0")
+          (true (grb-gate ls))
+          (false
+            (case (or (str-starts-with "refused" p) (str-starts-with "cgroup-kept" p))
+              (true (host-stop I64 (str-cat "the host probe, /bin/true by proc-spawn, read: " p)))
+              (false (gj-tally "run-bounded" (gj-fail gj-zero "the host probe" (str-cat "/bin/true by proc-spawn read: " p)))))))))))

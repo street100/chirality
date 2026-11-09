@@ -1,0 +1,36 @@
+; r4.chiral -- E241's gate, row R4 (docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md §4).
+; No writable cgroup is a refusal: proc-spawn-in with root /proc, where mkdirat
+; fails, reads se-nocgroup with its path under /proc, and the child never execs,
+; so the marker M4 its argv would write is absent. The fixture calls
+; proc-spawn-in itself, so the refusal is its observation and never the judge's
+; HOST stop. The path's run name varies by pid and inode, so a path under /proc
+; prints as `/proc/...`. Prints `refused nocgroup /proc/... errno 2 absent`.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "runtime/proc")
+(import "e241/common")
+
+; the scratch directory, baked by tools/test/run-bounded.sh: markers live in it
+; and the three children one level up (the e208-baked form)
+(def e241-dir Str "")
+
+(def e241-r4-main (=> I64 I64)
+  (lam (n)
+    (let (m (str-cat e241-dir "M4"))
+      (let (a (case (proc-spawn-in (e241-sh (str-cat ": > " m)) (dl-ms 2000) gr-none "/proc")
+                ((sp-err e)
+                  (case e
+                    ((se-nocgroup p k)
+                      (str-cat "refused nocgroup "
+                        (str-cat (case (str-starts-with "/proc/" p) (true "/proc/...") (false p))
+                          (str-cat " errno " (i64->str k)))))
+                    (_ (e241-refusal e))))
+                ((sp-ok c)
+                  (case c
+                    ((child r out err)
+                      (case (wait r)
+                        ((exited k)        (str-cat "exited " (i64->str k)))
+                        ((signaled g)      (str-cat "signaled " (i64->str g)))
+                        ((timed-out t)     "timed-out")
+                        ((cgroup-kept w t) "cgroup-kept")))))))
+        (e241-report (str-cat a (str-cat " " (e241-exists m))))))))

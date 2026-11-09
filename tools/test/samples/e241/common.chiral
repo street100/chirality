@@ -1,0 +1,144 @@
+; e241/common -- what every fixture of E241's gate shares
+; (docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md §3 step 4, §4).
+; Each fixture is a program under test: tools/test/run-bounded.sh resolves it
+; under lib:prog:tools/test/samples with its directory baked in, every compiler
+; handed in builds it, and prog/gate-run-bounded.chiral runs it through
+; gj-run-argv under an outer deadline and reads what it prints:
+;
+;   line 1   its typed observation, the rendering below
+;   nrd <n>  `nr_descendants` of its own run cgroup, read after its own runs
+;            end (row R8, E257's C1 reading)
+;
+; A fixture calls proc-spawn, proc-spawn-in and wait directly, so a refusal or
+; a kept cgroup is a value it prints and never stops it.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/fd")                   ; read, adopt-fd, fd-close
+(import "ports/file")                 ; open-ro
+(import "ports/stdio")                ; put
+; not the ports/ports façade: ports/sock declares sp-ok and sp-err too, and a
+; blob holding both sums refuses `sp-err checked against a different data type`
+(import "runtime/proc")               ; proc-spawn, wait, ExitStatus, RunEnd, nul-byte
+
+; run-elf, the bounded core's ELF wrapper (nb-run-elf, crossing-wraps.chiral:22),
+; declared as lib/evidence/test-floor.chiral:97 declares it. That module imports
+; lowering/compile-all, so importing it would compile the whole compiler into
+; every fixture each compiler builds; the crossing is the same name and type.
+(extern run-elf (=> Bytes I64 I64 Str RunEnd))
+
+; ---- files -------------------------------------------------------------------
+
+(def e241-close (=> I64 Unit)
+  (lam (fd)
+    (let ((1 cap (adopt-fd fd)))
+      (fd-close cap))))
+
+(declare e241-chunks (=> I64 Bytes Bytes))
+(def e241-chunks
+  (lam (fd acc)
+    (let (chunk (read fd 65536))
+      (case (=i (blen chunk) 0)
+        (true acc)
+        (false (e241-chunks fd (bcat acc chunk)))))))
+
+; every byte of the file at `path`, or none when it cannot be opened
+(def e241-read (=> Str Bytes)
+  (lam (path)
+    (let (fd (open-ro (bcat (str->bytes path) nul-byte)))
+      (case (<i fd 0)
+        (true (str->bytes ""))
+        (false
+          (let (bs (e241-chunks fd (str->bytes "")))
+            (do (e241-close fd) bs)))))))
+
+; a marker's state: `present` when it opens, `absent` when it does not
+(def e241-exists (=> Str Str)
+  (lam (path)
+    (let (fd (open-ro (bcat (str->bytes path) nul-byte)))
+      (case (<i fd 0)
+        (true "absent")
+        (false (do (e241-close fd) "present"))))))
+
+; ---- the renderings ------------------------------------------------------------
+
+; an end, by its outer constructor; a timed-out end's nested end is not printed
+(def e241-end (-> ExitStatus Str)
+  (lam (st)
+    (case st
+      ((exited c)        (str-cat "exited " (i64->str c)))
+      ((signaled g)      (str-cat "signaled " (i64->str g)))
+      ((timed-out t)     "timed-out")
+      ((cgroup-kept w t) "cgroup-kept"))))
+
+(def e241-refusal (-> SpawnErr Str)
+  (lam (e)
+    (case e
+      ((se-nomem)             "refused nomem")
+      ((se-noexec n)          (str-cat "refused noexec " (i64->str n)))
+      ((se-badargv)           "refused badargv")
+      ((se-nocgroup p n)      (str-cat "refused nocgroup " (str-cat p (str-cat " errno " (i64->str n)))))
+      ((se-cgroup-kept p n w) (str-cat "refused cgroup-kept " (str-cat p (str-cat " errno " (i64->str n))))))))
+
+(def e241-elf-end (-> RunEnd Str)
+  (lam (r)
+    (case r
+      ((re-ended s)   (str-cat "re-ended " (e241-end s)))
+      ((re-refused e) (e241-refusal e)))))
+
+; ---- one run -------------------------------------------------------------------
+
+; argv run by proc-spawn under dl and gr, its end rendered
+(def e241-run (=> (List Str) Deadline Grace Str)
+  (lam (argv dl gr)
+    (case (proc-spawn argv dl gr)
+      ((sp-err e) (e241-refusal e))
+      ((sp-ok c)
+        (case c
+          ((child r out err)
+            ; the end read in tail position: a q1 binder applied as an
+            ; argument is scaled to omega (lib/evidence/test-floor.chiral)
+            (case (wait r)
+              ((exited k)        (str-cat "exited " (i64->str k)))
+              ((signaled g)      (str-cat "signaled " (i64->str g)))
+              ((timed-out t)     "timed-out")
+              ((cgroup-kept w t) "cgroup-kept"))))))))
+
+(def e241-sh (-> Str (List Str))
+  (lam (cmd) (cons "/bin/sh" (cons "-c" (cons cmd nil)))))
+
+; ---- R8: the fixture's own run cgroup ------------------------------------------
+
+; this process's cgroup v2 path: /proc/self/cgroup's `0::` line to its newline
+(def e241-own (=> Unit Str)
+  (lam (u)
+    (let (t (bytes->str (e241-read "/proc/self/cgroup")))
+      (case (str-starts-with "0::" t)
+        (true
+          (let (i (str-find t "\n"))
+            (str-sub t 3 (case (<i i 0) (true (str-len t)) (false i)))))
+        (false "")))))
+
+(declare e241-field (-> (List Str) Str Str))
+(def e241-field
+  (lam (ls key)
+    (case ls
+      (nil "?")
+      ((cons l r)
+        (case (str-starts-with key l)
+          (true (str-strip-prefix key l))
+          (false (e241-field r key)))))))
+
+; nr_descendants of the run cgroup the judge's gj-run-argv made for this fixture
+(def e241-nrd (=> Unit Str)
+  (lam (u)
+    (let (stat (bytes->str (e241-read (str-cat "/sys/fs/cgroup" (str-cat (e241-own unit) "/cgroup.stat")))))
+      (e241-field (str-split "\n" stat) "nr_descendants "))))
+
+; print the observation, then the R8 reading, after every run has ended; exit 0
+(def e241-report (=> Str I64)
+  (lam (obs)
+    (do (put (str-cat obs "\n"))
+      (do (put (str-cat "nrd " (str-cat (e241-nrd unit) "\n")))
+        0))))

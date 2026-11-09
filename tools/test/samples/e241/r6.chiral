@@ -1,0 +1,17 @@
+; r6.chiral -- E241's gate, row R6 (docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md §4).
+; gr-none waits no grace: a compiled child that calls (signal 15 1) and loops,
+; gr-none, dl-ms 200. The fixture returns within 1.2 s, the judge's outer
+; deadline on it. A child left at SIG_DFL would die at a mutant's SIGTERM and
+; let that mutant survive. Prints `timed-out`.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "runtime/proc")
+(import "e241/common")
+
+; the scratch directory, baked by tools/test/run-bounded.sh: markers live in it
+; and the three children one level up (the e208-baked form)
+(def e241-dir Str "")
+
+(def e241-r6-main (=> I64 I64)
+  (lam (n)
+    (e241-report (e241-run (cons (str-cat e241-dir "../ignore") nil) (dl-ms 200) gr-none))))

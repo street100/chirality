@@ -1,0 +1,8 @@
+; div.chiral -- E241's child that divides by zero (row R7). The divisor is
+; computed from the entry argument, so it is zero at run time and the division
+; traps on the deliberate ud2 (docs/elements/catalog.md:130): SIGILL, 4.
+
+(import "prelude/prelude")
+
+(def e241-div-main (=> I64 I64)
+  (lam (n) (/ 1 (- n n))))

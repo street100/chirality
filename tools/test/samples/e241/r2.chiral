@@ -1,0 +1,26 @@
+; r2.chiral -- E241's gate, row R2 (docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md §4).
+; stderr returns apart: `/bin/sh -c 'printf o; printf e >&2'`, out is `o` and
+; err is `e`. Prints `out [o] err [e] exited 0`.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "runtime/proc")
+(import "e241/common")
+
+; the scratch directory, baked by tools/test/run-bounded.sh: markers live in it
+; and the three children one level up (the e208-baked form)
+(def e241-dir Str "")
+
+(def e241-r2-main (=> I64 I64)
+  (lam (n)
+    (e241-report
+      (case (proc-spawn (e241-sh "printf o; printf e >&2") (dl-ms 2000) gr-none)
+        ((sp-err e) (e241-refusal e))
+        ((sp-ok c)
+          (case c
+            ((child r out err)
+              (let (pre (str-cat "out [" (str-cat (bytes->str out) (str-cat "] err [" (str-cat (bytes->str err) "] ")))))
+                (case (wait r)
+                  ((exited k)        (str-cat pre (str-cat "exited " (i64->str k))))
+                  ((signaled g)      (str-cat pre (str-cat "signaled " (i64->str g))))
+                  ((timed-out t)     (str-cat pre "timed-out"))
+                  ((cgroup-kept w t) (str-cat pre "cgroup-kept")))))))))))

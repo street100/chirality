@@ -1,0 +1,20 @@
+; r1.chiral -- E241's gate, row R1 (docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md §4).
+; A compiled child that never exits, dl-ms 200 and gr-none, run once through
+; proc-spawn (nb-run-cmd) and once through run-elf (nb-run-elf): both read
+; timed-out. One edit inside nb-run-bounded reddening both legs is the one-core
+; claim's witness. Prints `timed-out re-ended timed-out`.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "runtime/proc")
+(import "e241/common")
+
+; the scratch directory, baked by tools/test/run-bounded.sh: markers live in it
+; and the three children one level up (the e208-baked form)
+(def e241-dir Str "")
+
+(def e241-r1-main (=> I64 I64)
+  (lam (n)
+    (let (loop (str-cat e241-dir "../loop"))
+      (let (a (e241-run (cons loop nil) (dl-ms 200) gr-none))
+        (let (b (e241-elf-end (run-elf (e241-read loop) (deadline->ms (dl-ms 200)) (grace->ms gr-none) cgroup-root)))
+          (e241-report (str-cat a (str-cat " " b))))))))

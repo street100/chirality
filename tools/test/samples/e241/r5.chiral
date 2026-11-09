@@ -1,0 +1,22 @@
+; r5.chiral -- E241's gate, row R5 (docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md §4).
+; The grace is honoured for a cleaning child:
+; `/bin/sh -c 'trap "sleep 0.1; : > M5; exit 0" TERM; sleep 5 & wait'` under
+; gr-cleans 2000, dl-ms 200. A shell blocked in `wait` runs the trap at once
+; (FD-126, records/findings.md:4224), so M5 is written 0.1 s after SIGTERM; the
+; backgrounded `sleep 5` outlives the trap's `exit 0` until cgroup.kill at the
+; grace's end (FD-126 §4), so the run reads timed-out. Prints `timed-out present`.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "runtime/proc")
+(import "e241/common")
+
+; the scratch directory, baked by tools/test/run-bounded.sh: markers live in it
+; and the three children one level up (the e208-baked form)
+(def e241-dir Str "")
+
+(def e241-r5-main (=> I64 I64)
+  (lam (n)
+    (let (m (str-cat e241-dir "M5"))
+      (let (a (e241-run (e241-sh (str-cat "trap \"sleep 0.1; : > " (str-cat m "; exit 0\" TERM; sleep 5 & wait")))
+                (dl-ms 200) (gr-cleans 2000)))
+        (e241-report (str-cat a (str-cat " " (e241-exists m))))))))

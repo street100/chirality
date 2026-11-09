@@ -1,0 +1,30 @@
+; r3.chiral -- E241's gate, row R3 (and dl-unbounded once) (docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md §4).
+; An escaped grandchild dies with the run: the shell starts a `setsid`
+; grandchild that sleeps 1 s and then writes M3, and exits at once; dl-ms 200,
+; gr-none. The run reads timed-out and 2 s later M3 is absent. The marker is the
+; observation: a killed grandchild left a zombie still answers kill(pid, 0)
+; (LXKILL:127-130). Then the same shell under dl-unbounded writing M3u: exited 0
+; after about 1 s with M3u present, design §4 answer 6's "waits on every
+; descendant". Prints `timed-out absent exited 0 present`.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "runtime/proc")
+(import "e241/common")
+
+; the scratch directory, baked by tools/test/run-bounded.sh: markers live in it
+; and the three children one level up (the e208-baked form)
+(def e241-dir Str "")
+
+(def e241-escape (-> Str (List Str))
+  (lam (m) (e241-sh (str-cat "setsid sh -c 'sleep 1; : > " (str-cat m "' &")))))
+
+(def e241-r3-main (=> I64 I64)
+  (lam (n)
+    (let (m1 (str-cat e241-dir "M3"))
+      (let (m2 (str-cat e241-dir "M3u"))
+        (let (a (e241-run (e241-escape m1) (dl-ms 200) gr-none))
+          (let (w (e241-run (cons "/bin/sleep" (cons "2" nil)) (dl-ms 5000) gr-none))
+            (let (pa (e241-exists m1))
+              (let (b (e241-run (e241-escape m2) dl-unbounded gr-none))
+                (let (pb (e241-exists m2))
+                  (e241-report (str-cat a (str-cat " " (str-cat pa (str-cat " " (str-cat b (str-cat " " pb))))))))))))))))

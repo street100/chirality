@@ -1,0 +1,10 @@
+; loop.chiral -- E241's child that never exits (rows R1): a self tail call
+; with no allocation, so it spins in one frame until it is killed.
+
+(import "prelude/prelude")
+
+(declare e241-spin (-> I64 I64))
+(def e241-spin (lam (n) (e241-spin n)))
+
+(def e241-loop-main (=> I64 I64)
+  (lam (n) (e241-spin n)))
