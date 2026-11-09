@@ -2736,7 +2736,7 @@
 - owner:    none; the quiet-machine baseline of the performance wave measures the refault counters first. Until then the wrapper admits one suite at a time
 - from:     the performance wave, session 294b32ac
 
-### PRB-199 a linear value stored in a buffer is read out twice
+### PRB-200 a linear value stored in a buffer is read out twice ⚑ *numbered PRB-199 until 2026-11-08, when another lane's PRB-199 took that number first*
 
 - state:    OPEN
 - found:    2026-11-08, by the `E296` and `E297` SPECs (`docs/elements/specs/E296-value-numbering-over-typed-pool-SPEC.md`)
