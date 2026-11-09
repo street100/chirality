@@ -96,6 +96,17 @@ rest pass a parameter to `write` 1, `openat` 257 or a setting `ioctl` 16 (`TCSET
 `TIOCSWINSZ`, `TIOCSPTLCK`, `tty.port:28-29`, `pty.port:42`), which the kernel only
 reads, and no `prim2lib-table` target writes a parameter cell.
 
+⚑ The paragraph above said `nb-sys-poll` is the one key target that hands a parameter to
+a syscall seat the kernel writes. Measured 2026-11-08 by `E298`'s SPEC audit, with every
+derivation followed and pointer seats read by position (the audit's `reach_full.py`,
+`docs/elements/specs/E298-cell-kernel-writes-region-buffer-SPEC.md` §2, the reach rule):
+`census.py` counted a register as a pointer only when `ti-bptr` made it, so it missed
+three keys whose wrapper hands a program's `I64` straight to an address seat, `fcntl`
+(`fcntl` 72 argument 2), `mmap` (`mmap` 9 argument 0) and `mprotect` (`mprotect` 10
+argument 0). `fc2` has the first write eight NUL bytes into an interned literal (PRB-201,
+`records/lenses/problems.md:2734`). The read-only seats also include `execve` 59 and
+`connect` 42. §2.5 carries the three address seats.
+
 Two more poll seats are outside the reach of a program value. `nb-rb-loop`'s timeout
 comes from `nb-rb-tmo`, capped at 60000 (`sys.chiral:1480-1484`). `poll2`
 (`sock.port:71`) has no routing key, and its cell would be `nb-pollfd-fill`'s fresh
@@ -117,6 +128,22 @@ comes from `nb-rb-tmo`, capped at 60000 (`sys.chiral:1480-1484`). `poll2`
 
 Re-measured 2026-11-08 at `689ffaa6` by the audit (q2, q3, q4, q5, a1, f1, f2, each
 under 20 MB and 1 s).
+
+The address seats' probes, for §2.5. `fc1`, `fc2`, `mm1` and `mm2` are the SPEC audit's,
+under the session scratchpad's `aud298/`; the rest are this revisit's, under `rev298/`. Each
+ran at `5517d520` through `bin/chirality run`, contained at 1024 MB, under 20 MB and 1 s.
+
+| probe | text | result |
+|---|---|---|
+| fc1 | `(fcntl 1 16 1000000000)`, `F_GETOWN_EX` at an unmapped address | `-14`, the literal intact |
+| fc2 | `(fcntl 1 16 4263021)`, the address of the interned literal `"ZZZZZZZZQQQQQQQQ"`, the literal printed before and after | `0`, and the literal's first eight bytes read NUL after the call |
+| fc3 | `(fcntl 1 4294967297 0)`, `(fcntl 4294967297 1 0)`, `(fcntl 1 3 0)`, `(fcntl 1 1024 0)` | `0 0 164865 -11`: the command and the fd each lose their high 32 bits, so the first two act as `F_GETFD` on fd 1 |
+| fc4 | `(fcntl -4294967295 1 0)`, `(fcntl 999 1 0)`, `(fcntl -1 1 0)` | `0 -9 -9`: a negative word whose low 32 bits are 1 reaches fd 1 |
+| mm1 | `(mmap 1000000000 4096 3 50 -1 0)`, `MAP_FIXED` at an unused address | rc 0, the literal intact |
+| mm2 | `(mmap 4259840 4096 3 50 -1 0)`, `MAP_FIXED` over the image's own page | SIGSEGV, rc 139, at the next instruction fetch |
+| ar1 | `(import "memory/arena")`, the one file in the tree that calls the `mmap` key | `load: unknown name a`, rc 1 |
+| fr1 | the program's own `fcntl` with its command at `(refine I64 (> 0) (< 3))`, called with `F_GETFD` a top-level def of 1 | `load: cannot prove refinement`, rc 1 |
+| fr3 | fr1 with the literal `1` in place of `F_GETFD` | `0 0`, rc 0 |
 
 q3 and f2 are instances of the hole `enforcement/N70` owns: a program declares a
 compiler-known name at a type of its choosing, and it loads.
@@ -160,6 +187,52 @@ count as `size_t` (`:720`) and caps it at `MAX_RW_COUNT`, `INT_MAX & PAGE_MASK`
 (`include/linux/fs.h:2681`). Each was fetched from the `v6.12` tag on 2026-11-08 into
 the session scratchpad's `m16src/`, and the same `FD` row owes their pins.
 
+### 2.5 The raw-address seats
+
+Three keys hand a program's `I64` to an argument the kernel treats as an address (§2.1's
+⚑, PRB-201).
+
+| key | port line | wrapper | address argument | what the kernel does with it | callers in the tree |
+|---|---|---|---|---|---|
+| `fcntl` | `lib/ports/fd.port:36`, `(=> I64 I64 I64 I64)` | `nb-sys-fcntl` (`lib/lowering/tal/sys.chiral:214-217`) passes all three registers unchanged | argument 2, `arg` | an `int` for the integer commands (`argi`, Linux `fs/fcntl.c:445`); a user pointer for `F_GETLK`, `F_SETLK`, `F_SETLKW` and their `F_OFD_` forms (`:477-493`), `F_GETOWN_EX` (`:512`), `F_SETOWN_EX`, `F_GETOWNER_UIDS` (`:518`), `F_GET_RW_HINT` and `F_SET_RW_HINT` (`:544-547`) | `fd-cloexec?` at `F_GETFD` (`lib/protocol/term.chiral:190`); `tools/test/samples/e121_fcntl.prog:41` at `F_SETFD` and `:45` at `F_GETFD`. No pointer command anywhere |
+| `mmap` | `lib/ports/process.port:16` | `nb-sys-mmap` (`sys.chiral:99-102`) | argument 0, `addr` | the exact placement under `MAP_FIXED` (`0x10`, `include/uapi/asm-generic/mman-common.h:22`), replacing whatever was mapped there; a hint without it | `lib/memory/arena.chiral:30` alone, which no file imports and which does not load (ar1) |
+| `mprotect` | `process.port:17` | `nb-sys-mprotect` (`sys.chiral:113-116`) | argument 0, `start` | the first page whose protection changes (`mm/mprotect.c:856`) | none |
+
+Two hand-TAL callers stay and take no program word. `nb-pool-create` calls `nb-sys-mmap`
+with the address a `ti-const 0` (`sys.chiral:1197-1202`). `nb-arena-commit` calls
+`nb-sys-mprotect` on the runtime's own reservation (`:146`), and only the x64 `arena-grow`
+stub reaches it (`lib/lowering/x64/mach.chiral:545-559`), no key.
+
+A literal's address is a number a program can write down: the image loads at the fixed
+`load-base` 4194304 (`lib/lowering/x64/elf.chiral:28`, `:72`) as one read-write-execute
+segment (`records/ledger-reconciliation.md:47`), and fc2's `4263021` was read off the image.
+
+The runtime already issues the two handles a program's memory comes through: the arena,
+behind every allocation, and `Pool n` from `pool-create` (`lib/ports/pool.port:26`), whose
+mapping the kernel places (`ti-const 0`). A region buffer is a `Bbuf` (§2.3).
+
+Kernel lines from Linux `v6.12`, fetched 2026-11-08 into the session scratchpad's
+`m16src/rev/`: `SYSCALL_DEFINE3(fcntl, unsigned int, fd, unsigned int, cmd, unsigned long,
+arg)` (`fs/fcntl.c:571`), so the fd and the command are read at 32 bits (fc3, fc4);
+`F_SETFD` sets `argi & FD_CLOEXEC` (`:465-468`); a command outside the switch leaves
+`-EINVAL` (`:447`, `:550-551`). They are unpinned and owed to §2.4's `FD` row.
+
+**Prior art.** syzkaller's Linux descriptions split `fcntl` into one call per command, each
+argument typed and every pointer marked by direction: `fcntl$setflags` takes
+`cmd const[F_SETFD]` and an integer, `fcntl$getownex` takes `ptr[out, f_owner_ex]`
+(`sys/linux/sys.txt:272-289`, read 2026-11-08). OpenBSD's `mimmutable(2)` marks pages so
+that "most requests to madvise(2), minherit(2), mmap(2), mprotect(2), msync(2), and
+munmap(2) to pages marked immutable will return with error EPERM", the kernel-side form of
+refusing a remap over the image (https://man.openbsd.org/mimmutable.2, read 2026-11-08).
+WebAssembly's `memory.grow` and Java's `FileChannel.map` take no address, and the runtime
+chooses where the pages land. A query of `records/findings.md` for `syzkaller`, `__user`,
+`memory.grow`, `FileChannel`, `mimmutable` and `pledge` finds no row on these forks. Every
+source here is unpinned and owed to an `FD` row with `tools/xlat/xlat.sh` pins:
+https://github.com/google/syzkaller/blob/master/sys/linux/sys.txt,
+https://man.openbsd.org/mimmutable.2,
+https://webassembly.github.io/spec/core/exec/instructions.html and
+https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/channels/FileChannel.html.
+
 ## 3. The delta
 
 1. `nb-poll` takes a `Bytes` and a count. It needs a buffer type at the seat and a count
@@ -175,9 +248,13 @@ the session scratchpad's `m16src/`, and the same `FD` row owes their pins.
    (Shard 7 class 5).
 6. `poll-fds` and `stdin-readable` are rewritten onto the buffer. Shilpa and
    `runtime/proc` pass no cell (§2.3), and they change nothing.
+7. `fcntl`, `mmap` and `mprotect` hand a program's `I64` to an address the kernel writes
+   or maps (§2.5, fc2, mm2). `fcntl`'s fd and command also lose their high 32 bits at the
+   syscall (fc3, fc4).
 
 **Verdict:** a real delta, small. The mechanism exists (`E259`, `E258`, q3). The work is
-one extern's type, one wrapper, two refinements, two callers and a gate.
+one extern's type, one wrapper, two refinements, two callers and a gate. Item 7 adds a
+second wrapper and two cut keys.
 
 ## 4. The shapes
 
@@ -238,8 +315,13 @@ one extern's type, one wrapper, two refinements, two callers and a gate.
 | 7 | Order against `E84` | RESOLVED: independent | `E84`'s builder is append-only, a cursor in its type and each byte written once (`docs/banks/attack-position.md:72`). The kernel writes `revents` over entries the program wrote, so the builder cannot carry this seat. `E84` narrows `bbuf-put` to a byte. `M16`'s fill writes every byte masked `(band x 255)`, so either order checks. Whichever lands second re-checks `poll.chiral` |
 | 8 | Order against `E83` | RESOLVED: independent | Shard 5 names PRB-177 as one overrun route into a freed cell (`docs/banks/attack-position.md:119`). `E83`'s side store holds without this row, so neither blocks the other. Landing `M16` first removes that route from `E83`'s residual |
 | 9 | Order against `X16` | RESOLVED: `M16` first | `X16`'s sharing and constant cells assume no crossing writes a `Bytes` (`emitted-speed-X16.md:150-160`). Its preconditions name `M16` and `E274`'s extern honesty (`:402-403`), which is built on `E262`'s leaf, so question 6's redeclaration hole is closed before `E296` or `E297` builds. `stdin-readable`'s buffer is a literal-built value (`command-loop.chiral:170`) that a constant cell would place in the image |
+| 10 | `fcntl`'s pointer commands | RESOLVED: a closed command table in the wrapper. `nb-sys-fcntl` issues the syscall for `F_GETFD` 1 and `F_SETFD` 2 alone, each arm with its own `ti-const` command register, and answers `-22` with no syscall for every other command word. It answers `-9` with no syscall for an fd outside `[0, 2147483647]` | §1's obligation: a cell the kernel writes is the crossing's own or a region buffer, and a program's integer is neither, so no pointer command stands at this key. The tree's callers need `F_GETFD` and `F_SETFD` alone (§2.5). The table lives in the wrapper because a refinement cannot carry it: the checker proves a literal command and refuses the def constant `F_GETFD` that `term.chiral:190` passes (fr1, fr3). The wrapper also holds under any declaration of the key, a program's own included (question 6). The command is compared at 64 bits, so fc3's `4294967297` is refused where the kernel would read `F_GETFD`. The fd bound is the kernel's: it issues an fd as a non-negative `int` and reads the argument as `unsigned int` (`fs/fcntl.c:571`), so fc3 and fc4 reached fd 1 from `2^32+1` and from `-(2^32)+1`, and `-9` is the code it gives a bad fd. `F_SETFD`'s argument crosses whole: the kernel keeps bit 0 (`:467`), which truncation preserves. A typed out-cell for `F_GETOWN_EX` has no consumer. A later caller of a pointer command takes its own key with a sized seat on Shape A, `(Bbuf s 8)` for `f_owner_ex` or `(Bbuf s 32)` for `flock`, syzkaller's split (§2.5). A command joins this table when the kernel reads its argument as `argi` alone (`:441-551`), with a gate row; a command that reads `argp` never joins |
+| 11 | `mmap` and `mprotect` | RESOLVED: both keys cut, and both externs leave `lib/ports/process.port` | No caller in the tree needs either (§2.5). Every address a program can name lies in the image or the arena, both the runtime's, so `mprotect` has no sound form over a program address, and the image's protection is the W^X work `E20` owns (`records/author-calls.md:111`). An `mmap` refusing `MAP_FIXED` alone still hands the program the mapping's address as an `I64`, a value at a handle's position (Shard 7 class 4) for the next key that takes one. The runtime already issues the handles memory comes through: the arena, `Pool n` with a kernel-placed mapping, and `Bbuf`. A later need for fresh pages takes a handle the runtime issues. A program's own declaration of either name reads `extern does not lower`, as the `poll` cut does (question 2) |
+| 12 | The reach row over the address seats | RESOLVED: default-deny over every pointer position, with a closed admitted table | Question 3 enumerated five floor seats, and the census missed three (§2.1's ⚑). `E298`'s SPEC states the rule over every pointer position of every syscall the floor issues (`docs/elements/specs/E298-cell-kernel-writes-region-buffer-SPEC.md` §3 step 2); question 3's seats are instances. `fcntl` 72 argument 2 is admitted for the key `fcntl` alone, where the command argument of that `ti-sys` is a register the same routine defines by `ti-const` 1 or 2, the form of the `ioctl` clause. No entry admits `mmap` 9 or `mprotect` 10 argument 0 for any key |
+| 13 | Order against `E262`, the row count | RESOLVED: either, one row moves | `E262`'s B0 counts "the 43 `cross` rows in `crossing-wraps`' less `poll`" (`docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md:152`). With `mmap` and `mprotect` cut it is 41. Whichever builds second carries it, as question 6 carries the texts. `fcntl`'s row keeps its port text, since its type does not change |
 
-No NEEDS-AUTHOR.
+No NEEDS-AUTHOR. Questions 10 to 12 settle PRB-201 (`records/lenses/problems.md:2734`)
+from §1's obligation.
 
 ## 5a. Position sweep: Shard 7, the crossing
 
@@ -289,6 +371,25 @@ program writes and the kernel writes, read in place and never sealed into a `Byt
 No class here is missing from [[bug-classes]]. The truncation of a 64-bit argument at the
 crossing is the bank's row, and the register's FFI row carries it.
 
+## 5c. Position sweep: Shard 7 at the raw-address seats
+
+Copied from `docs/banks/attack-position.md`, "Shard 7, the crossing" (`:224-239`, ten
+classes at `5517d520`). Each class answered at `fcntl`, `mmap` and `mprotect` (§2.5,
+questions 10 to 12).
+
+| class | CWE | today at these seats | held by, in this row |
+|---|---|---|---|
+| the kernel writes past the cell it was handed | 787, 120 | live: no cell at all. `F_GETLK` writes a 32 B `flock` and `F_GETOWN_EX` an 8 B `f_owner_ex` at whatever word the program passes (fc2); `MAP_FIXED` replaces a page the program names (mm2) | refusal at the key: no pointer command passes `nb-sys-fcntl`'s table, and the `mmap` and `mprotect` keys are cut (questions 10, 11). The reach row holds it for every key (question 12) |
+| the kernel writes into a cell the program holds as immutable, or into a shared copy | 471 | live: fc2 rewrites an interned literal; mm2 replaces the image's own page | the same refusals. A later pointer command takes a `Bbuf` seat on Shape A, where a `Bytes` is refused at check |
+| an extern declared at a type that differs from what the routine does | 686, 843 | live: `fcntl` is declared with an `I64` third argument (`fd.port:36`) and the routine hands it to the kernel as a pointer for eleven commands (§2.5) | after the table the routine matches its type: both admitted commands read the argument as an integer. A program's own declaration of `fcntl`, `mmap` or `mprotect` is `E262`'s (question 6); the cut keys lower under none |
+| a value forged from an integer at a capability or handle type | 822, 843 | live: a program's integer used as an address is the untrusted pointer CWE 822 names (fc2, mm2) | no program integer reaches a kernel pointer seat: the reach row is default-deny over every pointer position (question 12). Memory comes through handles the runtime issues, the arena, `Pool n` and `Bbuf` (question 11) |
+| an argument truncated at the crossing | 197, 681 | live: `fcntl`'s fd and command lose their high 32 bits (fc3, fc4); `mmap`'s `prot` and `flags` are `unsigned long` at the syscall (`mm/mmap.c:504`) | gate: the command compared at 64 bits against 1 and 2, every other word `-22`; the fd refused outside `[0, 2^31-1]` with `-9` before the call. `F_SETFD`'s argument crosses whole and the kernel keeps bit 0, which truncation preserves (question 10). `mmap` and `mprotect` cross no argument once cut |
+| a string passed without its terminator, or with an interior NUL | 170, 158 | none at these seats | not these seats |
+| a kernel error code read as a value, or one exit code carrying two meanings | 393, 252 | `fcntl` returns the kernel's `-errno`; `fd-cloexec?` passes a negative through as a value (`term.chiral:188-193`) | errors as values, kept. The refusals are `-22` and `-9`, the codes the kernel gives an unknown command (`fs/fcntl.c:447`) and a bad fd, so a caller reads one meaning per code |
+| a value read from shared memory twice | 367 | `mmap` over a program's fd with `MAP_SHARED` would make a new shared mapping | the cut removes that route. The `Pool`'s shared mapping is `E120`'s and outside these seats |
+| a call the program's effect row did not grant | 862 | all three are `=>` | the effect row, kept |
+| a routine on the far side builds its result at the wrong tag, field count or field order | 843 | none: each returns an `I64` | not these seats |
+
 ## 6. The mint packet
 
 - **Elements:** one. The seat type, the derived count, the wrapper and its two callers
@@ -315,6 +416,21 @@ crossing is the bank's row, and the register's FFI row carries it.
   Any image linking `nb-sys-poll` moves. Whether the compiler's own image and the image
   pins (`tools/test/samples/e39/corpus.tsv`, Phase 25's base, Phase 61's `Q`) move is
   the SPEC's measurement, the PRB-178 lesson.
+- ⚑ **The address seats.** The packet above minted `E298` with no row for `fcntl`, `mmap`
+  or `mprotect`; PRB-201 measured all three handing a program's `I64` to a kernel address
+  (2026-11-08, §2.5, questions 10 to 12). The catalog row gains: *`nb-sys-fcntl` issues
+  `F_GETFD` and `F_SETFD` alone, each at a constant command, and refuses every other
+  command with -22 and an fd outside [0, 2^31-1] with -9 before the call; the `mmap` and
+  `mprotect` keys and externs cut; the reach row default-deny over every kernel pointer
+  position.* The ledger row's Check gains: *`F_GETOWN_EX` at an interned literal's
+  address answering -22 with the literal intact (fc2), the truncated fd and command words
+  refused (fc3, fc4), `MAP_FIXED` over the image refused at load (mm2), `mprotect` refused
+  at load, `F_GETFD` and `F_SETFD` controls; mutants: the table dropped, each fd bound
+  dropped, each key restored, a reach row naming a pointer command, `mmap` and `mprotect`
+  routed again.* The size gains `sys.chiral` about 30 lines for `nb-sys-fcntl`,
+  `lib/ports/process.port` two externs and their comments, `crossing-wraps.chiral` two
+  lines, and ten fixtures. `docs/elements/catalog.md`'s and `docs/elements/ledger.md:551`'s
+  rows carry the packet's old text.
 - **Related:** [[arcs/memory-discipline-arc]], [[banks/attack-position]],
   `docs/arcs/parts/memory-discipline-M8.md`, `docs/arcs/parts/emitted-speed-X16.md`,
   `docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md`,
@@ -349,6 +465,9 @@ Shard 1's twenty are copied and each carries an answer.
    form), `read` unrefined, or its own `Bbuf` (f2). `E262` closes all three
    (question 6), and `X16`'s preconditions hold it closed before sharing builds
    (question 9).
+   ⚑ This test passed on `census.py`'s reading. The SPEC audit's walk found `fcntl`,
+   `mmap` and `mprotect` handing a program's word to a kernel address (2026-11-08,
+   PRB-201); §2.1's ⚑ and questions 10 to 12 carry them.
 2. **`Bbuf`'s length word at the crossing.** Trustworthy for every handle the
    operations make: allocation is exact at new and grow, and `bbuf-used` only lowers
    it (Shard 7 class 4). `E84`'s `bld-cut` stores its cursor into a `Bld`, and no

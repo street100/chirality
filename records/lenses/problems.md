@@ -2752,5 +2752,30 @@
 - claim:    Three routing keys pass a program-supplied `I64` to a syscall argument the kernel treats as an address: `fcntl` (an out-struct at `F_GETOWN_EX`), `mmap` (the hint, honoured under `MAP_FIXED`) and `mprotect` (the range).
 - measured: `(fcntl 1 16 <a literal's address>)` returns 0 and the literal's first 8 bytes read NUL (probe `aud298/fc2.prog`; the control `fc1.prog` returns -14 and the literal is intact). `mmap` with `MAP_FIXED` over the image's own page kills the run with SIGSEGV (`aud298/mm2.prog`). Probes under the session scratchpad.
 - checked:  2026-11-08
-- owner:    `memory-discipline/M16` (`E298`), by a revisit of its design: no program integer reaches a kernel pointer seat; each of the three seats takes a typed cell or capability, or its key is cut
+- owner:    `memory-discipline/M16` (`E298`) (FIXED in SPEC), by the revisit MD-20 of its design (`records/memory-discipline.md`), 2026-11-08: no program integer reaches a kernel pointer seat. `nb-sys-fcntl` issues `F_GETFD` and `F_SETFD` alone, each at a constant command register, and refuses every other command word with -22 and an fd outside [0, 2^31-1] with -9 before the call; the `mmap` and `mprotect` keys and their `process.port` externs are cut; the reach row admits `fcntl` 72 argument 2 by that clause alone and no address seat of `mmap` or `mprotect` for any key (`docs/arcs/parts/memory-discipline-M16.md` §2.5, §5 questions 10 to 13; `docs/elements/specs/E298-cell-kernel-writes-region-buffer-SPEC.md` §3 step 1 items 4, 8 and 9, Phase 103 rows X1 to X4 and M1 to M3, mutants MX7 to MX9, MF1 to MF3, MK2, MK3)
+
+### PRB-202 every fd seat reads the fd as a 32-bit unsigned value, so a large integer acts on a small fd
+
+- state:    OPEN
+- found:    2026-11-08, by `memory-discipline/M16`'s revisit (MD-20)
+- claim:    The kernel reads a file descriptor argument as `unsigned int`; the routing keys pass a program's `I64` through unbounded.
+- measured: `(fcntl 4294967297 1 0)` and `(fcntl -4294967295 1 0)` both act on fd 1 (probes `fc3`, `fc4` under the session scratchpad's `aud298/` or `m16/`). `E298` bounds the fd at `fcntl` only.
+- checked:  2026-11-08
+- owner:    `enforcement/N70` and `E262`: every syscall argument's width named in its row and a value outside it refused before the call (Shard 7, the truncation class)
+
+### PRB-203 the `signal` key stores a program word as the handler address the kernel jumps to
+
+- state:    OPEN
+- found:    2026-11-08, by `memory-discipline/M16`'s revisit (MD-20), reasoned from the source and not run
+- claim:    The `signal` routing key writes a program-supplied word into `sa_handler`; any value other than 0 or 1 sends the first signal to that address. The reach rule follows pointer arguments, not values stored into a struct the kernel reads.
+- checked:  2026-11-08
+- owner:    `memory-discipline/M16` (`E298`): no program integer reaches a kernel pointer seat, a stored handler included; the SPEC re-audit takes it
+
+### PRB-204 `lib/memory/arena.chiral` does not load, and several documents cite it as live
+
+- state:    OPEN
+- found:    2026-11-08, by `memory-discipline/M16`'s revisit
+- measured: loading it reports `load: unknown name a`. It holds the tree's only `mmap` caller, so `M16` cut the `mmap` and `mprotect` keys.
+- checked:  2026-11-08
+- owner:    a `doc-audit` of the citing documents (MO150) and a decision on the module itself
 
