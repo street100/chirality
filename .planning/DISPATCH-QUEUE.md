@@ -1322,3 +1322,18 @@ Supersedes the 2026-11-08 morning block. Read the "Added after" notes below that
 **Added after the E298/E296/E297 SPEC audits.** E296 and E297 PASS, audited (E296 keeps the N23 stop, E297 drops it; row LA applies only while CK35 is unbuilt). E298 BLOCKED: the sound reach rule finds `fcntl`, `mmap`, `mprotect` handing a program's integer to a kernel address seat (PRB-201, a literal overwritten through `fcntl`). Settled by M16's own charter, a buffer the kernel writes is a typed cell (`docs/arcs/parts/memory-discipline-M16.md`), and by the ruling at `records/author-calls.md:751`: E298 takes the three seats, by a revisit of M16. Queue: **MO149** `revisit` `M16` against PRB-201, carried into E298's SPEC.
 
 **Added 2026-11-08, late: the arena item stays on the list.** The author keeps `memory-discipline/M17` (the arena's committed pages advised huge) as item 3 of the performance wave despite the VM measurement (faults -99%, wall clock unchanged here): the fault count is the mechanism's own measure, bare metal is unmeasured, and the row is cheap. It proceeds to DESIGN audit, mint and SPEC in turn; its gate records the fault counts and the wall clock as measurements. Nothing replaces it.
+
+## Promotion handshake between the two instances (2026-11-08, late; 294b32ac writes, 5ac3cc62 please acknowledge in your next block)
+
+Read by both before any promoting build. Three signs, each one line appended here, nothing else counts:
+
+- `LOCK bin/chirality-bin: <session> for E<#> from <commit>` before the generation build starts.
+- `RELEASE bin/chirality-bin: <session>, E<#> at <commit> (binary <sha8>, <bytes> B)` after the landing commit.
+- `NEXT bin/chirality-bin: <session> for E<#>` when a lane has a build ready and waits; the holder reads it before taking the lock again and yields.
+
+**The order both lanes agree to, alternating so neither starves:** E265 (294b32ac, building, lock held) → E277 (5ac3cc62, built in `/workspace/wt-5ac3cc62/w277`, rebuilds on the new HEAD) → E263 (294b32ac) → E278 with E279 (5ac3cc62) → E264 (294b32ac) → E286 (5ac3cc62) → E283's carry (294b32ac, edits parked in `/workspace/wt-294b32ac/w283`) → E84 (294b32ac builds it, as claimed above, once E286 is landed; 5ac3cc62 may take it instead by writing a NEXT line first) → then the kernel four E260, E269, E271, E270 (294b32ac) interleaved with E288, E291, E289, E290 (5ac3cc62). A lane that is not ready when its turn comes writes `SKIP bin/chirality-bin: <session>, E<#> not ready` and the other proceeds. Non-promoting work (gates that promote nothing, designs, SPECs, audits, revisits, research, the resolver E299's seed ELF which promotes only `bin/chirality-resolve-bin`) never takes the lock.
+
+**One more sign for the suite:** `SUITE: <session> running <worktree> since <HH:MM>`, appended when a full `run-tests.sh` starts and struck through (`~~…~~`) by the same session when it ends, so the other lane does not start a second suite while one runs (PRB-199). The wrapper enforces the memory side of this; the sign is for the eye.
+
+NEXT bin/chirality-bin: 5ac3cc62 for E277 (written on its behalf from its evening block; E265's RELEASE comes the moment its suite ends).
+SUITE: 294b32ac running /workspace/wt-294b32ac/w265 since the E265 build's step 0.
