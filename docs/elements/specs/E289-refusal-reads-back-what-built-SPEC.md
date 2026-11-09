@@ -100,7 +100,7 @@ a time, and re-takes its lines by text at its step 0.
 | `E7`, `E275` | built (`df2fb833`, `45e285fd`) | no | nothing |
 | `E276` | building in a worktree | `ensure-escapes`' quote, which stays on `quote-val`; six declares above `:900` | the line shift |
 | `E277` | audited | no: `infer-app2`, above `subsume` | the line shift |
-| `E278` with `E279` | audited, one build | `Neut`'s two arms, `quote-arms`, `quote-dflt`, `unresolved`, `#unresolved` in `pretty.chiral` | **required first**: `rb-neut`'s two arms, rows G6, G7, U, mutants MQ7, MQ10, MQ11 |
+| `E278` with `E279` | audited, one build | `Neut`'s two arms, `quote-arms`, `quote-dflt`, `unresolved`, `E278`'s mark in `pretty.chiral`, `#(unresolved)` or `#unresolved` by *The mark's form* (the file's last section) | **required first**: `rb-neut`'s two arms, rows G6, G7, U, mutants MQ7, MQ10, MQ11 |
 | `E286` | audited | no: `check-against`, `check-case`, `check-let`, below `subsume` | the line shift, either order |
 | `E291` | audited, Phase 85 | no: `con-with-targs` | the line shift, either order |
 | `E260` | audited | the `v-pi` and `t-pi` arity | either order (§2); the five-field text below if it landed |
@@ -132,7 +132,7 @@ mover stops the build and is reported with its first diagnostic.
 - **Check:**
   - `E278` and `E279` have landed: `docs/elements/ledger.md` reads `built` on both rows, and
     `git grep -n 'n-kcase' HEAD -- lib/typing/kernel.chiral` prints lines. If not, stop and report
-    with nothing written (P3: this element first would stop `E278`'s build).
+    with nothing written (P3: this element first would stop `E278`'s build). **The mark's form:** run the check in *The mark's form* and record the form it selects; row U, item 6 below and the witness's U are written in it, and a reading it does not name stops the build.
   - Phase 88 is still free: no `run_phase 88` at `HEAD`, and no SPEC under `docs/elements/specs/`
     but this one names Phase 88. If taken, use the next number that collides with nothing and say
     so.
@@ -156,13 +156,13 @@ mover stops the build and is reported with its first diagnostic.
     5. `(declare quote-arms  (-> I64 (List Value) (List KArm) (List KArm)))` and
        `(declare quote-dflt  (-> I64 (List Value) (Maybe Term) (Maybe Term)))` (`E278` SPEC
        `:302-303`), the replacements of MQ10 and MQ11
-    6. in `lib/surface/pretty.chiral`, `          (true "#unresolved")` (`E278` SPEC `:418`), which
+    6. in `lib/surface/pretty.chiral`, `          (true "#(unresolved)")` (`E278` SPEC `:418`), `          (true "#unresolved")` in the old column, which
        row U reads; a landed rename moves U's string with it
   - **Read the arity.** `Value`'s `v-pi` line, `Term`'s `t-pi` line
     (`lib/surface/syntax.chiral:25`) and `Neut`: four Pi fields, or five if `E260` landed; `Neut`
     at five arms. Any other shape, or a `Value` or `Term` arm count other than 11 and 17, is
     reported before going on, and the twin takes the new arm.
-  - In `W`, write §4's witness to `tools/test/samples/e289/w.chiral`, compile it with the base
+  - In `W`, write §4's witness to `tools/test/samples/e289/w.chiral`, U's string in the recorded mark form, compile it with the base
     binary, and run each row under a 1 s deadline: each reads its *base* column in §4. A different
     reading stops the build.
   - In `W`, write §4's three row sources to `tools/test/samples/e289/s0.chiral` to `s2.chiral`, and
@@ -394,7 +394,7 @@ changed in one file.
 | P | the refusal of `(-> (w x I64) (Tag (lam (z) 1)))` against `(-> (w x I64) (Tag (lam (z) 0)))` through `dg-doc` at width 80 equals the rendering of `quote-val`'s two terms and holds `Tag`; 4 and 5 name which failed | exit 0 | exit 0 |
 | E1 | `I64` against a want Pi, codomain `(Tag (lam (z) #2))` over `[7 8]`: the expected term's lam body is `7`; 4 any other literal | exit 0 | exit 0 |
 | E2 | the same in a context of one variable, `#3` over `[7, that variable]`: the body is `(t-var 2)`, the context's variable | exit 0 | exit 0 |
-| U | a got `unresolved` against `I64`: the `dg-doc` text holds `#unresolved` | exit 0 | exit 0 |
+| U | a got `unresolved` against `I64`: the `dg-doc` text holds `#(unresolved)`, `#unresolved` in the old column (*The mark's form*) | exit 0 | exit 0 |
 | S0 | typed source: an extern of type `(-> (w x I64) (Tag (lam (z) X)))` checked as `I64`, `X` the exponential body | does not return (Q3) | `load: type mismatch` |
 | S1 | typed source: an `I64` extern checked as that Pi | does not return (Q4) | `load: type mismatch` |
 | S2 | typed source: S0's extern inside `bx`'s argument, the refusal `solve-slots` discards | does not return (Q6) | `load: cannot infer type parameters of bx` |
@@ -523,12 +523,12 @@ kernel):
       (none 1)
       ((some b) (case b ((t-var k) (case (=i k 2) (true 0) (false 4))) (_ 5))))))
 
-; U: E278's unresolved in a refused got prints as #unresolved
+; U: E278's unresolved in a refused got prints as #(unresolved)
 (def u-exit (-> I64 I64)
   (lam (u)
     (case (check sig0 (ctx-bind (qw) unresolved (ctx-nil)) seat-none (t-var 0) i64)
       ((ck-ok x) 1)
-      ((ck-err m) (case (str-contains (p-text m) "#unresolved") (true 0) (false 4))))))
+      ((ck-err m) (case (str-contains (p-text m) "#(unresolved)") (true 0) (false 4))))))
 
 (def row-exit (-> Str I64)
   (lam (l)
@@ -566,7 +566,7 @@ through the twin.
 | MQ5 | `(t-lam (rb-clos lvl 1 c))` | `(t-lam (rb-val (+ lvl 1) (clos-apply c (fresh lvl))))` | the twin applies a lambda | G4, G5 |
 | MQ6 | `(case c ((clos env body) (rb-at lvl env k body)))` | `(t-global "#closure")` | D1: a marker for every closure | P, E1, E2 |
 | MQ7 | `(rb-spine (t-var -1) lvl sp)` | `(rb-spine (t-var 0) lvl sp)` | `unresolved` read back as a variable | U |
-| MQ8 | `(nth env (- i depth))` | `(nth env (- (+ i 1) depth))` | the environment read one entry off | E1 (prints 8), E2 (past the end, `#unresolved`'s index) |
+| MQ8 | `(nth env (- i depth))` | `(nth env (- (+ i 1) depth))` | the environment read one entry off | E1 (prints 8), E2 (past the end, the index `unresolved` reads back as) |
 | MQ9 | `(rb-val (+ lvl depth) (nth env` | `(rb-val (+ lvl 1) (nth env` | an entry read back at the closure's level | E2 (the Pi's own binder, `(t-var 1)`) |
 | MQ10 | `(rb-arms lvl e 0 ar)` | `(quote-arms lvl e ar)` | `E278`'s arms evaluated | G6 |
 | MQ11 | `(rb-mb lvl e 0 d)` | `(quote-dflt lvl e d)` | `E278`'s default evaluated | G7 |
@@ -668,3 +668,42 @@ that row is outside this pass's write surface and `E290`'s SPEC re-takes it.
 stand); the design's owed `research` run stands and the plan leans on none of it.
 
 **Next:** build after `E278` and `E279` land, from §3 step 0.
+
+## The mark's form
+
+`E295` (`docs/elements/specs/E295-refusals-text-carries-no-control-SPEC.md`; its design
+`docs/arcs/parts/checker-core-CK53.md:284`, audited) closes every printer mark for a thing no source
+wrote in `#(...)`, so `E278`'s `#unresolved` becomes `#(unresolved)`: a source can define a global
+named `#unresolved` (PRB-192), and `(` ends an atom (`lib/surface/sexp.chiral:74-78`). `E295` may
+land before or after this element, and before or after `E278`.
+
+**The rule, shared with `E278`** (`docs/elements/specs/E278-stuck-case-own-neutral-unresolved-SPEC.md`,
+its section of this name). This element's build prints the form `lib/surface/pretty.chiral` prints at
+its step 0. With `E295` landed, either before `E278` or after it and re-pinning `E278`'s line, row U,
+step 0's item 6 and the witness stand as written, the `#(...)` column below. Without it, step 1
+writes the old column in their place, and `E295`'s step 1 re-pins row U's string in
+`tools/test/refusal-readback.sh` and `tools/test/samples/e289/w.chiral` (the order table's `E289` row in
+`E295`'s SPEC §3). The word `unresolved` stays open to the author's veto (`E278` SPEC decision 6;
+`checker-core-CK53.md:284`), and a renaming moves both columns.
+
+**The check, at step 0, after `E278`'s landing is confirmed.**
+`git grep -cF '(true "#(unresolved)")' HEAD -- lib/surface/pretty.chiral` reports 1 and
+`git grep -cF '(str-cat "#(" (str-cat (i64->str i) ")"))' HEAD -- lib/surface/pretty.chiral` reports
+2: the `#(...)` column. `(true "#unresolved")` reports 1 and `(str-cat "#" (i64->str i))` reports 2:
+the old column. Any other reading, a below-0 arm in one form beside fallbacks in the other among
+them, stops the build and is reported with the lines found.
+
+| text | `#(...)` column, `E295` landed | old column |
+|---|---|---|
+| step 0's item 6, the line row U reads | `          (true "#(unresolved)")` | `          (true "#unresolved")` |
+| row U, what the `dg-doc` text holds | `#(unresolved)` | `#unresolved` |
+| the witness's U, its comment and its string | `#(unresolved)`, `"#(unresolved)"` | `#unresolved`, `"#unresolved"` |
+
+Neither column's string occurs in the other column's mark, so a witness written in the wrong column
+reads U red on the base binary at step 0 and stops the build there. MQ7 reads `unresolved` back as
+`(t-var 0)`, which prints as the context's name or as the index fallback (`#(0)`, `#0`), neither mark, so it reddens U in either column.
+
+⚑ *2026-11-08, revisited against `E295` (`records/checker-core.md` CK-20): this SPEC and its catalog
+row read `#unresolved` at the order table, step 0's item 6, row U, the witness's U and MQ8
+(`:103`, `:159`, `:397`, `:526-531`, `:569`); `E295` makes every mark `#(...)`, and those lines now
+carry the `#(...)` column under the rule above.*

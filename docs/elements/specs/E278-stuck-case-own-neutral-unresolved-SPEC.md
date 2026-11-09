@@ -4,7 +4,7 @@ slug: stuck-case-own-neutral-unresolved
 title: **A stuck case is its own neutral, and an unresolved variable equals nothing**
 design: arcs/parts/checker-core-CK42.md
 status: audited
-updated: 2026-11-07
+updated: 2026-11-08
 ---
 
 # E278 SPEC: **A stuck case is its own neutral, and an unresolved variable equals nothing**
@@ -44,7 +44,7 @@ kernel's text. No program was run and no compiler was built.
   `E276`'s `neut-top` walks both. Four things the design left open or could not see are settled in
   §2: the case neutral is spelled `n-kcase` (`n-case` is taken), the refinement poison is `E279`'s
   fold in the same build, the audit's cheap arm comparison is declined, and the term printer names
-  an index below 0, which is how `unresolved` reads back, `#unresolved` (PRB-158).
+  an index below 0, which is how `unresolved` reads back, `#(unresolved)` in `E295`'s mark form and `#unresolved` before it (*The mark's form*, after §5's audit; PRB-158, PRB-192).
 - **Non-goals:**
   - A case operand at a dependent seat, in want polarity (k6, k6c, v2c), and every other pure
     non-operand: `E279` (`checker-core/CK43`, PRB-149), built in the same build (§3).
@@ -69,7 +69,7 @@ kernel's text. No program was run and no compiler was built.
 | the refinement poison, `eval-term` `:728` | `t-refine` returns `unresolved` when any operand is unresolved, about 6 lines | `E279`'s audited design (`docs/arcs/parts/checker-core-CK43.md` §4 Shape A, §5 composition, the audit's composition paragraph) makes `fold-atoms` return `(Maybe Constraint)`, its three drop arms `none`, and `:728` read `none` as `unresolved`. An `n-unresolved` operand reaches the `:1555` bare-head arm, so the fold poisons it in both polarities. Both land in one build (`docs/arcs/parts/checker-core-CK43.md:232`) | constrains: this element writes no `t-refine` clause; its rows U4, U5 witness `E279`'s fold, and its MD3 is `E279`'s bare-head arm folding on (§4) |
 | `E276`'s `neut-top`, its SPEC §3 step 1 | two arms, about 3 lines | a one-line def with no `_` arm. P4: §3's kernel with the `n-kcase` arm of `neut-top` deleted, `load: non-exhaustive case` | agrees: the one line becomes six (§3) |
 | `quote-neut`'s callers | `ensure-escapes` | `quote-val` is also called by `subsume`'s refusal (`:1166-1169`), which quotes the want and the got into `r-mismatch`. So a refused comparison with a case neutral evaluates its arms to print them, and an `unresolved` prints through `pp-name-at` (`lib/surface/pretty.chiral:95-102`), total over any index, as `#-k` for some `k` | agrees; the error path joins PRB-16's reach (below), and the next row names `unresolved` |
-| the printed name of `unresolved`, PRB-158 (`records/lenses/problems.md:2201`, its `owner:` line) | not in the design | `dg-doc` prints `r-mismatch`'s two quoted types through `pp-of` (`lib/typing/diag.chiral:598-616`), which reads a `t-var` through `pp-name-at` (`lib/surface/pretty.chiral:297`, `:94-102`). `t-var -1` passes the in-range test, walks the whole name list and prints the `nil` arm's `#` and the index less the depth: `#-1` at depth 0, `#-3` under two binders, no source and a different spelling at each depth. `check`'s stderr is `dg-msg`, which says only `type mismatch` (`diag.chiral:364`), so the terms are read only where a caller renders `dg-doc`: at `HEAD`, gate fixtures (`tools/test/samples/e158_doc.prog:137`, Phase 14). Under §3 every index below 0 re-evaluates to `unresolved` (`nth` walks past the end), and no Phase 14 or Phase 18 golden prints one (`git grep 't-var -'` under `tools/test`: none) | constrains: `pp-name-at` reads an index below 0 as `#unresolved`, `#` marking it as no source as the `#i` fallback does (§3); U9 pins it through `dg-doc`'s mismatch arm, and MP1 convicts it (§4) |
+| the printed name of `unresolved`, PRB-158 (`records/lenses/problems.md:2201`, its `owner:` line) | not in the design | `dg-doc` prints `r-mismatch`'s two quoted types through `pp-of` (`lib/typing/diag.chiral:598-616`), which reads a `t-var` through `pp-name-at` (`lib/surface/pretty.chiral:297`, `:94-102`). `t-var -1` passes the in-range test, walks the whole name list and prints the `nil` arm's `#` and the index less the depth: `#-1` at depth 0, `#-3` under two binders, no source and a different spelling at each depth. `check`'s stderr is `dg-msg`, which says only `type mismatch` (`diag.chiral:364`), so the terms are read only where a caller renders `dg-doc`: at `HEAD`, gate fixtures (`tools/test/samples/e158_doc.prog:137`, Phase 14). Under §3 every index below 0 re-evaluates to `unresolved` (`nth` walks past the end), and no Phase 14 or Phase 18 golden prints one (`git grep 't-var -'` under `tools/test`: none) | constrains: `pp-name-at` reads an index below 0 as `#(unresolved)`, the `#(...)` mark `E295` gives every output no source wrote, or as `#unresolved` beside the `#i` fallback where `E295` has not landed (*The mark's form*); U9 pins it through `dg-doc`'s mismatch arm, and MP1 convicts it (§4) |
 | `vapp`'s fallback `:762` | `unresolved` | the arm also catches a `v-tcon` at a function seat, which v1 found refused at formation (design §7) | agrees |
 | the fixture, `tools/test/samples/e170_infer_arms.prog:182-187` | "two lines" | `ia-heq?` is the file's own equality and refuses `conv` by design (`:174-177`); its term equality `ia-tsame-ka` is declared at `:535`, below `:182`, so it cannot be reused there (P5). Phase 12 runs the file (`tools/test/test-floor.sh:41`); with `Neut` at five arms and the file unchanged, `load: non-exhaustive case` (P6). No term in its corpus evaluates to a case neutral | constrains: both new arms answer `false`, `n-kcase` because the file judges no case neutral, `n-unresolved` as the kernel does; three lines replace one (P7) |
 | `k5`, design R6 | refused by the poison where `CK40`'s check is absent | `E276` lands first (§3 step 0), and its Phase 73 row R9 is k5 refused at the inner `let` as `let body type mentions the let's binder` before any value reaches `nth` | constrains: k5 leaves this gate; MD1's red set is the witness rows alone |
@@ -122,7 +122,7 @@ environments convert, without evaluating them).
 
 **Constraints carried into §3:** `n-kcase`; sequencing by `case`; `fresh-from`; five declares; the
 caller's level; no `t-refine` clause, the poison being `E279`'s fold; `neut-top`'s two arms; the
-fixture's two `false` arms; k5 out, w3v in; `#unresolved` in the printer; Phase 75; four compiler
+fixture's two `false` arms; k5 out, w3v in; `#(unresolved)` in the printer, in step 0's mark form; Phase 75; four compiler
 mutants and five witness-only;
 targets re-taken by text on a base holding `E275` to `E277`; `CK14`'s fix and `E279`'s audited SPEC
 required at step 0.
@@ -159,7 +159,7 @@ this tree's own facts and lean on no source.
 | 3 | the case neutral's name | RESOLVED: `n-kcase` | §2's first row; `KArm` is the kernel's name for an arm (`lib/surface/syntax.chiral:40`) |
 | 4 | the poison's text | RESOLVED: `E279`'s fold, in this build | §2's `t-refine` row |
 | 5 | the gate's home | RESOLVED: Phase 75, native | §2; `records/author-calls.md:546` |
-| 6 | the printed name of `unresolved` | RESOLVED: `pp-name-at` prints an index below 0 as `#unresolved` | §2's printer row: `t-var -1` is how `quote-neut` reads `unresolved` back, it must stay an index so it re-evaluates to `unresolved` (design §4 Shape A), every index below 0 re-evaluates to it, and `#` is the printer's existing mark for output that is no source (`lib/surface/pretty.chiral:88-93`). The wording is the author's to change; MP1's needle moves with it |
+| 6 | the printed name of `unresolved` | RESOLVED: `pp-name-at` prints an index below 0 as `#(unresolved)`, in the form step 0 selects (*The mark's form*) | §2's printer row: `t-var -1` is how `quote-neut` reads `unresolved` back, it must stay an index so it re-evaluates to `unresolved` (design §4 Shape A), every index below 0 re-evaluates to it, and `#` is the printer's existing mark for output that is no source (`lib/surface/pretty.chiral:88-93`). `E295` closes every such mark in `#(...)`, since a source can define a global named `#unresolved` and `(` ends an atom (PRB-192; `docs/arcs/parts/checker-core-CK53.md:284`). The word `unresolved` is the author's to change and stays open to that veto (`checker-core-CK53.md:284`); MP1's needle moves with it |
 
 **Where the build happens.** Never in the shared working tree. Step 0 makes a detached worktree of
 `HEAD` in the session scratchpad, `W`:
@@ -273,8 +273,8 @@ checks each before anything is edited.
     `(declare pp-name-at (-> (List Str) I64 Str))` (`:94`) and
     `          ((cons x r) (case (=i i 0) (true x) (false (pp-name-at r (- i 1))))))))))` (`:102`).
     If a landed element changed `Neut`, `head-eq`, `quote-neut` or `eval-case` beyond these
-    lines, the build reports the text before going on.
-  - Make `W` (above). In `W`, write §4's thirteen sources under `tools/test/samples/e278/` and check
+    lines, the build reports the text before going on. **The mark's form:** run the check in *The mark's form* (the file's last section) and record the form it selects; step 1's printer block, U9 and MP1 are written in it, and a count it does not name stops the build.
+  - Make `W` (above). In `W`, write §4's thirteen sources under `tools/test/samples/e278/`, `w.chiral`'s U9 in the recorded mark form, and check
     each on the base binary: R1 to R8 and A1 to A4 `OK`; `w.chiral`
     `load: unknown name unresolved` (P8, P9). A different verdict stops the build.
   - Run the check census under the base binary and keep its records.
@@ -406,22 +406,22 @@ checks each before anything is edited.
     ```
     The arms' bodies hold only levels their environment holds, so the scrutinee and the environment
     bound every level the neutral can quote (design §5, composition).
-  - `lib/surface/pretty.chiral:94-102`, `pp-name-at`, replaced by:
+  - `lib/surface/pretty.chiral:94-102` (`:95-103` with `E295` landed), `pp-name-at`, replaced by, in step 0's mark form (*The mark's form*):
     ```
     ; E278: an index below 0 names no binder in any scope. `quote-neut` reads the
     ; kernel's `unresolved` back as `t-var -1`, and any such index re-evaluates to
-    ; `unresolved`, so it prints as that name, `#` marking it as no source.
+    ; `unresolved`, so it prints as that name, `#(...)` marking it as no source.
     (declare pp-name-at (-> (List Str) I64 Str))
     (def pp-name-at
       (lam (ns i)
         (case (<i i 0)
-          (true "#unresolved")
+          (true "#(unresolved)")
           (false
             (case (<i i (length Str ns))
-              (false (str-cat "#" (i64->str i)))
+              (false (str-cat "#(" (str-cat (i64->str i) ")")))
               (true
                 (case ns
-                  (nil (str-cat "#" (i64->str i)))
+                  (nil (str-cat "#(" (str-cat (i64->str i) ")")))
                   ((cons x r) (case (=i i 0) (true x) (false (pp-name-at r (- i 1))))))))))))
     ```
     The recursion only steps an index from 1 or more down to 0, so the new test fires at the top
@@ -503,7 +503,7 @@ checks each before anything is edited.
   `records/lenses/problems.md`, PRB-148's `state:` to `FIXED` and its `owner:` line naming `E278`,
   Phase 75 and w3v, PRB-16's `owner:` line naming the three sites (`head-eq`, `quote-neut`,
   `subsume`'s message) the arms are evaluated at since `E278`, PRB-158's (`:2201`) `owner:` line
-  naming `#unresolved` and U9 as the printing half closed by `E278`, each edited in place, no line
+  naming the mark step 0 selected, `#(unresolved)` or `#unresolved`, and U9 as the printing half closed by `E278`, each edited in place, no line
   added; a row appended at the end of `records/checker-core.md` with the generations' sizes, the
   census's counts and the nine red sets. Each line re-taken by text first.
 - **Land:** step 1's land over these files as `L`, commit 1 in place of `$BASE`, check 2 dropped, each
@@ -595,10 +595,10 @@ sequencing by `case` and 20 comment lines, less the `t-refine` clause `E279` rep
 ; U8: a case neutral converts with itself
 (def u8 Bool (conv 1 (eval-term w-e1 (w-bool (t-var 0) (w-ty "I64") (w-ty "Str")))
                      (eval-term w-e1 (w-bool (t-var 0) (w-ty "I64") (w-ty "Str")))))
-; U9: unresolved, read back into a refused comparison's message, prints as #unresolved
+; U9: unresolved, read back into a refused comparison's message, prints as #(unresolved)
 (def u9 Bool
   (<=i 0 (str-find (doc->str 1000 (dg-doc (r-mismatch (subj-none) (quote-val 1 unresolved) (quote-val 1 (fresh 0)))))
-                   "#unresolved")))
+                   "#(unresolved)")))
 (def compile-main (=> I64 I64)
   (lam (n) (+ (w-bit u1 1) (+ (w-bit u2 2) (+ (w-bit u3 4) (+ (w-bit u4 8)
              (+ (w-bit u5 16) (+ (w-bit u6 32) (+ (w-bit u7 64) (w-bit (and u8 u9) 128))))))))))
@@ -633,7 +633,7 @@ records each set, and a set that differs is reported with each row's cause befor
 | MD2 | witness | `((n-unresolved) false))))` | `((n-unresolved) (case h2 ((n-unresolved) true) (_ false))))))` | `unresolved` equal to itself | W exit 2 (U2) |
 | MD3 | witness | `E279`'s bare-head arm of `fold-atoms`, recorded at step 0 | its `MK2` replacement, the arm folding on | the poison dropped, today's `:1555` | W exit 24 (U4, U5) |
 | MQ1 | witness | `(karm cn nv (quote-val (+ lvl nv)` | `(karm cn nv (quote-val lvl` | an arm quoted at the case's level | W exit 4 (U3) |
-| MP1 | witness | `(true "#unresolved")` | `(true (str-cat "#" (i64->str i)))` | `unresolved` printed as `#-1`, today's fallback | W exit 128 (U9) |
+| MP1 | witness | `(true "#(unresolved)")` | `(true (str-cat "#(" (str-cat (i64->str i) ")")))` | `unresolved` printed as `#(-1)`, the fallback (old form: *The mark's form*) | W exit 128 (U9) |
 
 Under MC1 every R row reads as it does on the base binary (P9), each case aliasing level 0, and A1
 to A4 still compile, both sides aliasing alike. Under MD1 U4 holds: the operand names level 0 and a
@@ -708,7 +708,7 @@ compiler was built. The only program run is §4's witness root, over each varian
 **Fixes in place.**
 
 - **The printed name (session).** PRB-158's owner line hands this SPEC the name `unresolved` prints
-  under. `pp-name-at` now reads an index below 0 as `#unresolved` (§2's new row, decision 6, step 1),
+  under. `pp-name-at` now reads an index below 0 as `#unresolved`, `#(unresolved)` in `E295`'s form (*The mark's form*) (§2's new row, decision 6, step 1),
   U9 pins it through `dg-doc`'s mismatch arm, and MP1 restores today's fallback and reddens it. The
   witness has eight bits, so U9 shares bit 128 with U8. `pretty.chiral` joins step 0's re-take, the
   land's `L`, the size and step 2 (PRB-158's owner line). Five witness-only mutants, ten ELFs.
@@ -763,3 +763,47 @@ folded by line (`neutral` 7, `stuck` 4, `fast path` 6, `conversion` 50; the six 
 
 **Next step.** `pack.py E278 --mark audited` (run with this audit). The build waits on `E275` to
 `E277` landing, `CK14`'s fix, and `E279`'s SPEC audited against §3's ten items.
+
+## The mark's form
+
+`E295` (`docs/elements/specs/E295-refusals-text-carries-no-control-SPEC.md`; its design
+`docs/arcs/parts/checker-core-CK53.md:284`, audited) closes every printer mark for a thing no source
+wrote in `#(...)`: `#(3)`, `#(u)`, `#(unresolved)`. `(` ends an atom (`lib/surface/sexp.chiral:74-78`),
+so no source name holds one; a source can define a global named `#3` or `#unresolved` (PRB-192) and
+reach the elaborator's `#u` binder (PRB-193). `E295` may land before or after this element.
+
+**The rule, shared with `E289`.** This element's build prints the form `lib/surface/pretty.chiral`
+prints at its step 0. With `E295` landed, §3 and §4 stand as written, the `#(...)` column below.
+Without it, step 1 writes the old column in their place, and `E295`'s step 1 re-pins those lines in
+`lib/surface/pretty.chiral`, `tools/test/stuck-case.sh` and `tools/test/samples/e278/` (its order
+table's `E278` row in `E295`'s SPEC §3). The word `unresolved` inside the mark stays open to the author's veto
+(decision 6; `checker-core-CK53.md:284`), and a renaming moves both columns.
+
+**The check, at step 0.** `git grep -cF '(str-cat "#(" (str-cat (i64->str i) ")"))' HEAD --
+lib/surface/pretty.chiral` reports 2: `E295` has landed, the `#(...)` column. It reports nothing and
+`git grep -cF '(str-cat "#" (i64->str i))' HEAD -- lib/surface/pretty.chiral` reports 2: the old
+column. Any other reading stops the build and is reported with the lines found. At `f8b8ddd1` the
+first reports nothing and the second 2.
+
+| text | `#(...)` column, `E295` landed | old column |
+|---|---|---|
+| step 1's printer block, the below-0 arm | `(true "#(unresolved)")` | `(true "#unresolved")` |
+| the block's two fallbacks | `(str-cat "#(" (str-cat (i64->str i) ")"))` | `(str-cat "#" (i64->str i))` |
+| the block's comment, its last clause | `#(...)` marking it as no source. | `#` marking it as no source. |
+| U9's comment and string, §4's witness | `#(unresolved)`, `"#(unresolved)"` | `#unresolved`, `"#unresolved"` |
+| MP1's needle | `(true "#(unresolved)")` | `(true "#unresolved")` |
+| MP1's replacement, and what it prints | `(true (str-cat "#(" (str-cat (i64->str i) ")")))`, `#(-1)` | `(true (str-cat "#" (i64->str i)))`, `#-1` |
+| step 2's PRB-158 owner line | `#(unresolved)` | `#unresolved` |
+
+**The `#(...)` column in `E295`'s tree.** `E295` adds one comment line after `pretty.chiral:93`
+(its SPEC §3 step 1), so `pp-name-at` reads at `:95-103` and step 0's re-take reports the move
+without stopping. `E295`'s Phase 99 mutant MP3 needles
+`      (false (str-cat "#(" (str-cat (i64->str i) ")")))` (`E295` SPEC §4's mutant table), which step 1's block
+keeps on one line, so Phase 99 stays green under step 1's full-suite check. Neither column's U9
+string occurs in the other column's mark, so a block and a witness written in different columns
+read U9 red, and MP1 reddens U9 in either column.
+
+⚑ *2026-11-08, revisited against `E295` (`records/checker-core.md` CK-19): this SPEC printed
+`#unresolved` and the `#i` fallback at decision 6, step 1's printer block, U9 and MP1 (`:162`,
+`:418-424`, `:598-601`, `:636`); `E295` makes every mark `#(...)`, and those lines now carry the
+`#(...)` column under the rule above.*
