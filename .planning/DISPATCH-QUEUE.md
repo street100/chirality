@@ -1418,3 +1418,5 @@ Supersedes the 2026-11-08 evening block; the "Added after" notes between carry t
 NEXT bin/chirality-bin: 5ac3cc62 for E278 with E279 (built in `/workspace/wt-5ac3cc62/w278` at `a8dfad25`: C1 == C2 at 2,068,856 B, census exactly the 21 predicted, Phases 75 and 77 green; the full suite and the land wait for E263's RELEASE).
 
 **Added after the E311 SPEC draft.** Phase 113; three mutant red sets corrected; the build edits E279's Phase 77 judge (`BIND`); R8's source is copied from an untracked `e243` fixture into `samples/e311/`. Queue: **MO177** `pipeline-audit` SPEC on `E311`.
+
+**Added after the CK38 design.** Shape B: `narrow-branch` reads the connective's body from the signature and narrows the one arm that produced the branch (`and` true, `or` false, `not` both); lands after `E307` (wider narrowing exposes PRB-48 otherwise); `E286`'s MT2 re-taken; census 62 `and` and 35 `or` guards gain facts. PRB-196 gains the prelude-redefinition route (`:740`'s subject). Queue: **MO178** `pipeline-audit` DESIGN on `CK38`.
