@@ -164,14 +164,14 @@ declaration as surface text and `known-pins (List KPin)`, `(kx-pin (dname Str)
 declaration of a routed name loads only `conv`-equal to its row, and each type
 the row names, closed under fields, is declared as the tree declares it,
 constructors in order with equal names and fields in order with equal names
-(`:17-25`, `:70`). The pins are 22 (`docs/arcs/parts/enforcement-N70.md:94-98`):
+(`:17-25`, `:70`). The pins counted at `4171db0c` are 22 (`docs/arcs/parts/enforcement-N70.md:94-98`):
 `Bool`, `Unit`, `Cover`, `Pix`, `Fd`, `Sock`, `LSock`, `Pool`, the six `ports/`
 results, `SpawnRes`, `Child`, `Reap`, `SpawnErr`, `ExitStatus`, `RunEnd`,
-`Backend`, `BePeekR`. Every declared type in the census above is among them
-except `CgKept` and `CgFault`: `E257` step 2 added both on 2026-11-08
+`Backend`, `BePeekR`. That count left out two declared types of the census above,
+`CgKept` and `CgFault`: `E257` step 2 added both on 2026-11-08
 (`13238271`), after the census `E262` counted at `4171db0c`, and `ExitStatus`
-(`proc.chiral:81`) and `SpawnErr` (`:54`) now name `CgKept`. A grep of the
-`E262` SPEC and the `N70` design for either name returns nothing.
+(`proc.chiral:81`) and `SpawnErr` (`:54`) now name `CgKept`. `E262`'s revisit (`7283ec0b`) pins
+both, 24 at B0 and 29 under B9 (`E262` SPEC `:79`, `:343-349`), with `T6` holding the closure (`:369-376`).
 
 With `E262` built, a program whose `SockPairR` differs from the pin is refused
 at load, so the program-side routes of q1 and q2 close there. What `E262` leaves
@@ -246,8 +246,8 @@ either.
 5. **The join has no declaration to read.** `emit-elf-m` holds none
    (`compile-emit.chiral:376-377`), and the program's own data list lacks the
    types of every unreached routine it links whole.
-6. **`E262`'s pins lack `CgKept` and `CgFault`.** Both are built by
-   `nb-cg-kept` (`sys.chiral:2459-2473`) and named by pinned types.
+6. **`E262`'s pins lacked `CgKept` and `CgFault`.** Both are built by
+   `nb-cg-kept` (`sys.chiral:2459-2473`); `E262`'s revisit pins both (`E262` SPEC `:362`), so this item is a dependency met and no work of this row.
 
 `E262` supplies the declaration text and fixes the program to it. The delta is
 the routines' side: a form that names the constructor, a resolver at the join,
@@ -275,21 +275,21 @@ declarations for the four internal sums, and the phase.
   instruction. It refuses, as an `elf-err` naming the routine, a type or
   constructor absent, a field named twice or missing, a transparent or carrier
   type in hand TAL, and any literal `ti-con`, `ti-cona` or `ti-tcase` left in a
-  hand library.
+  hand library. The literal-form walk is exhaustive over `TInstr` and `TCode` with no `_` arm, so a later arm carrying a tag, `E83`'s `ti-conm` among them, takes its decision at that site; the walk reads instruction kinds and holds no register's type.
 - **Costs:** the two IR arms, with one refusing arm in each exhaustive walker
   over `TInstr` or `TCode` that can meet an unresolved library
   (`emit-core.chiral:51`, `:119`, `:155`; `compile-emit.chiral`'s `blib-code` and
   `plib-code`; `sys-check`'s walk behind `checked-sys-lib`,
   `sys-linkage.chiral:112`). A resolver of about 150 lines. A mechanical rewrite
-  of about 360 lines of `sys.chiral` and 74 of `bytes.chiral`. Four declaration
-  texts. Resolution at every compile over about 700 named sites against 26
-  texts. Waits on `E262`.
+  of about 360 lines of `sys.chiral` and 74 of `bytes.chiral`. Two generators that link `native-lib` and `link-lib` through `emit` directly, bypassing `emit-elf-m` (`prog/zero-subject.chiral:99`, `prog/e273-i64str-subject.chiral:52`), call the resolver too. Mutant MA's overlay splices literal routines into `bytes.chiral` (`tools/test/i64-str.sh:47`, `:123`), and three needles name literal forms the rewrite removes, `run-bounded.sh`'s M4 (`tools/test/run-bounded.sh:162-164`) and `run-cgroup.sh`'s ME and MD (`tools/test/run-cgroup.sh:239`, `:243`); each is re-aimed with its red set unchanged. Four declaration
+  texts. Resolution at every compile over about 700 named sites against 28
+  texts at B0, 33 under B9 (`E262` SPEC `:79`). Waits on `E262`.
 - **Forbids:** a tag, boxed flag, field position or field count written by hand
-  in a linked library; a hand routine whose constructor drifts from its
+  in a constructing or dispatching instruction of a linked library; a hand routine whose constructor drifts from its
   declaration's order, since both read one text; an internal protocol whose
   two ends disagree, since both name one declaration. Wanted, and the row's
-  title. Moves no program's image: each named form resolves to the instruction
-  written today, 43 of 43 declared constructions agreeing (§2).
+  title. Leaves open a constructor's word made by `ti-const`, arithmetic or a syscall and returned at an enum type: today only `Unit`, `nb-be-close` computing it as `r0 * 0` (`lib/lowering/tal/bytes.chiral:48-51`) and `nb-sys-close` returning `-errno` (§5a), a type whose one constructor no case reads (§6, needed and unrostered). Moves no program's image: each named form resolves to the instruction
+  written today, 43 of 43 declared constructions agreeing (§2), all 8 boxed cases binding every field of their constructor and no case carrying a default, so each bind list resolves to today's list.
 
 ### Shape B: named constructors, resolved against the program's declarations, the runtime linked on use
 - **Form:** Shape A's arms and rewrite, with `emit-elf-m` handed the program's
@@ -335,13 +335,13 @@ declarations for the four internal sums, and the phase.
 | 1 | Which declaration the resolver reads | RESOLVED: `E262`'s `known-pins` text | a routine is reached only through a routed name (§2), and `E262` loads such a name only when every type its row names equals the pin (`E262` SPEC `:17-25`, `:70`), so the pin and the program agree wherever a routine runs; the program's own list lacks every unreached routine's types (`compile-emit.chiral:379`) |
 | 2 | Where it runs | RESOLVED: in `emit-elf-m`, before the join and its three checks | every emit refusal is an `elf-err` there (`E266` SPEC `:85`), and the libraries are values the join appends (`compile-emit.chiral:379`). The pins are constant, so a phase running one compile proves resolution succeeds for every compile of that binary |
 | 3 | The four internal sums | RESOLVED: each gets a declaration text, read by the same resolver | the row's obligation is that tags are read from a declaration; a protocol with two hand ends is the same confusion (§3 item 2). The texts sit in `E262`'s leaf beside `known-pins` as a second list of the same `KPin` form, named by no row and so pinned against no program, and the resolver refuses a name present in both lists. One reader and one list type (`E262` SPEC `:59`, the leaf every reader already imports) |
-| 4 | The 164 compare cases | RESOLVED: written as `Bool` dispatches | they are tags by number in hand TAL; `Bool` is pinned. The encoder's own `setcc` choice (`x64/mach.chiral:371`, `:373`, `:1227-1229`) is outside the hand libraries and stays outside this row (§6, needed and unrostered) |
+| 4 | The 164 compare cases | RESOLVED: written as `Bool` dispatches | they are tags by number in hand TAL; `Bool` is pinned. The word they dispatch on is the encoder's: `setne`, `setge`, `setg` and the fused branches (`x64/mach.chiral:371-375`, `:1227-1231`) put a pair satisfying the compare at 0 by constant, the encoder's statement of `true`'s tag, which `lowering-and-emit/LE47` (`docs/arcs/lowering-and-emit-arc.md:681`) owns. Built alone, this row moves the 164 sites from agreeing with the encoder to agreeing with `Bool`'s pin; the two agree while `true` is tag 0, which `E262`'s `Bool` pin holds for every program. An in-tree reorder of `Bool` with its pin inverts every lowered comparison today (LE47) and, after this row, the 164 hand dispatches with them. This row neither subsumes LE47 nor waits on it: either order is sound, and its phase carries no `Bool` reorder row until LE47 is built |
 | 5 | Fields by name or by position | RESOLVED: by name | the census asks for field counts and positions read from the declaration; `E262` compares field names in its pin (`docs/arcs/parts/enforcement-N70.md` §5 row 10, `:290`), so the pin carries the names the resolver maps to positions |
 | 6 | The IR seat: arms in `TInstr`/`TCode`, or a separate hand-source type | RESOLVED: arms in the shared IR, the literal forms refused in hand libraries | a second instruction type would restate fourteen `TInstr` arms and every arm `E263` adds; two statements of one thing is the defect `docs/definitions/design-principles.md:22-24` ranks worst. The refusal of literal forms makes the number unwritable where it matters, in a linked library |
 | 7 | Transparent and carrier types in hand TAL | RESOLVED: refused by the resolver | after `E265`, `nb-bover-t` takes words (`E265` SPEC `:117`) and no routine builds or cases a one-field type; a routine that does is the case `E265`'s seam names (`:195`), and the resolver sees it directly |
-| 8 | `CgKept` and `CgFault` pinned | DEFERRED(`E262`) | its pin list is the tree's declarations closed under fields (`E262` SPEC `:156`); the two arrived after its census (§2). Owed as a `revisit` of `E262` before its build, or its step 0 re-takes the closure; this row's step 0 stops while either is unpinned |
+| 8 | `CgKept` and `CgFault` pinned | RESOLVED: `E262` pins both | its revisit (`7283ec0b`) re-took the closure after the two arrived (§2): 24 pins at B0 (`E262` SPEC `:79`), the closure judged by `T6` and mutant `MK9` (`:369-376`). This row's step 0 still stops while either is unpinned at the build's HEAD |
 | 9 | `E83`'s `lin-hand-builds` table | DEFERRED(`E83`) | with this row built each construction carries its `dn`, so `lin-mark-lib` reads the type off the instruction and the table restates it. `E83` takes a `revisit` with this row's build as trigger; built first, `E83`'s table is deleted by this row's SPEC |
-| 10 | Test generators writing hand TAL (`prog/zero-subject.chiral`, `prog/e273-i64str-subject.chiral`, `prog/e259-region-buffer.prog`) | RESOLVED: outside the rule | they hand the emitter object code that forges cells on purpose, which Phase 56 and `E83`'s Phase 87 read raw (`E83` SPEC `:84`); the rule binds the three linked libraries |
+| 10 | Test generators writing hand TAL (`prog/zero-subject.chiral`, `prog/e273-i64str-subject.chiral`, `prog/e259-region-buffer.prog`) | RESOLVED: their own routines outside the rule, the libraries they link inside it | they hand the emitter object code that forges cells on purpose, which Phase 56 and `E83`'s Phase 87 read raw (`E83` SPEC `:84`); the rule binds the three linked libraries. Two of them link those libraries through `emit` directly (`prog/zero-subject.chiral:99`, `prog/e273-i64str-subject.chiral:52`), so each calls the resolver on `native-lib` and `link-lib` before `emit`, as `emit-elf-m` does, and its own TIFns pass unresolved |
 
 ## 5a. The crossing, swept
 
@@ -361,10 +361,10 @@ crossing's routine states its result's constructors and adds no crossing.
 | a double fetch from shared memory | 367 | | the bank's limit; untouched here |
 | a call the effect row did not grant | 862 | | `E39`; untouched here |
 
-A class the sweep finds that the bank lacks: **a crossing's routine builds its
+The class this sweep adds to the bank: **a crossing's routine builds its
 result at a tag, field count or field order other than its declaration's**,
-CWE-843 produced on the routine side. PRB-190 is its incident. Named for the
-register.
+CWE-843 produced on the routine side, the row at `docs/banks/attack-position.md:239`.
+PRB-190 is its incident.
 
 ## 6. The mint packet
 
@@ -378,15 +378,15 @@ register.
 - **Catalog row:**
   `| E<NN> | **A hand-written TAL routine names its constructors**: ir gains ti-conn (dst, dn, cn, fields named) and ti-ncase (src, dn, branches named by constructor with binds named); every routine in native-lib, link-lib and buf-lib is written on them, the compare cases as Bool dispatches; emit-elf-m resolves the three libraries before the join against E262's known-pins and four declaration texts for the hand routines' internal sums, the tag the constructor's index in its type, the form by E265's data-class, each field's position by name, refusing a name absent from its type, a field missing or doubled, a transparent or carrier type, and any literal ti-con, ti-cona or ti-tcase in a hand library. Reorders a port and its pin together and the routine follows (PRB-190) | law | runtime constructors stated by name and resolved by the compiler; prior art on GHC's RTS and OCaml's C stubs owed to research | ENGINEERING | PRB-190: 68 hand-TAL constructions and 173 dispatches state their tags by number, and reordering a port's constructors builds the wrong constructor | SH |`
 - **Ledger row:**
-  `| E<NN> | hand-tal | design | **A hand-written TAL routine names its constructors.** ti-conn and ti-ncase in ir.chiral; a resolver over E262's known-pins and the hand-shape texts, called by emit-elf-m on native-lib, link-lib and buf-lib before the join, E204, E76 and H8; sys.chiral, bytes.chiral rewritten onto the named forms; one refusing arm in each exhaustive TInstr or TCode walker. Check: a phase, R1 a compiler built over a scratch lib with sock.port's SockPairR and its pin reordered alike, e126_socketpair_drain exits 42 (today's literal reads 1); R2 to R5 a hand library carrying an absent constructor, a missing field, a doubled field, a literal ti-cona, each refused at emit naming the routine; R6 the internal sums resolved, nb-run-elf and nb-run-cmd's roots run; mutants MT (tag as index plus one: every image moves, R1 red), MF (fields by position: R1 under a field-swapped pin red), ML (literal-form refusal dropped: R5 compiles); S1 every corpus ELF cell equal to step 0's outside roots whose closure holds an edited module; BUILD RULE C1 == C2 | lowering-and-emit/LE41, PRB-190 | SH |`
-- **Size:** about 10 files and 650 lines, 430 of them a scripted rewrite.
+  `| E<NN> | hand-tal | design | **A hand-written TAL routine names its constructors.** ti-conn and ti-ncase in ir.chiral; a resolver over E262's known-pins and the hand-shape texts, called by emit-elf-m on native-lib, link-lib and buf-lib before the join, E204, E76 and H8, and by zero-subject and e273-i64str-subject before emit; sys.chiral, bytes.chiral rewritten onto the named forms; one arm in each exhaustive TInstr or TCode walker. Check: a phase, R0 PRB-190's repro verbatim, e126_socketpair_drain blobbed over a scratch root whose ports/sock.port swaps sp-ok and sp-err, refused at load naming SockPairR by E262's pin (today exit 1); R1 a compiler built over a scratch lib with sock.port's SockPairR and its pin reordered alike, e126_socketpair_drain exits 42 (today's literal reads 1); R2 to R11 a hand library carrying, one per row, an absent type, an absent constructor, a field name its constructor lacks, a missing field, a doubled field, a transparent type, a literal ti-con, a literal ti-cona, a literal ti-tcase, an internal text whose name is also pinned, each refused at emit naming the routine; R12 the internal sums resolved, nb-run-elf and nb-run-cmd's roots run; mutants MT (tag as index plus one: every image moves, R1 red), MF (fields by position: R1 under a field-swapped pin red), and M2 to M11, one per refusal arm, that arm dropped: its row compiles and no other row moves; S1 every corpus ELF cell equal to step 0's outside roots whose closure holds an edited module; BUILD RULE C1 == C2 | lowering-and-emit/LE41, PRB-190 | SH |`
+- **Size:** about 15 files and 740 lines, 500 of them a scripted rewrite.
   `sys.chiral` about 360 lines touched of 2,942 (67 constructions, 151
   dispatches, 300 branch heads, census §2); `bytes.chiral` about 74 of 1,012;
   `ir.chiral` 4; the resolver, a new module beside `ir.chiral`, about 150 by
   `E294`'s lookups and `E265`'s classifier over field counts; `known-externs.chiral`
   about 10 for the four texts; `compile-emit.chiral` about 15; `emit-core.chiral`,
   `sys-check.chiral` and `sys-linkage.chiral` about 10 together; the judge and
-  its script about 150 by `LE40`'s phase. **Images:** no program image moves.
+  its script about 150 by `LE40`'s phase; `prog/zero-subject.chiral` and `prog/e273-i64str-subject.chiral` about 5 each for the resolver call; MA's overlay, 71 lines of literal routines (`tools/test/samples/e273/nb-i64s-today.chiral`), rewritten by the same script; `run-bounded.sh` and `run-cgroup.sh` 3 needles. **Images:** no program image moves, the two generators' subject ELFs among them.
   Each named form resolves to today's instruction, so the linked bytes are
   today's, and a moved byte at step 0 is a literal that was wrong. The compiler
   and every root whose closure holds `sys.chiral`, `bytes.chiral`, `ir.chiral`
@@ -403,7 +403,7 @@ register.
   `ir.chiral` and `emit-elf-m`, either order, one build at a time: second to land
   writes its new hand lines in the named form or adds its arms to the other's
   walkers. `E298`'s judge walks the libraries as values (`E298` SPEC `:92`) and
-  reads them resolved. `E264` shares nothing.
+  reads them resolved. Serial with `E297` on `emit-elf-m`, whose `reify` call it changes (`E297` SPEC `:58-60`), and which adds no `TInstr` arm. `E264` shares nothing. `lowering-and-emit/LE47` in either order (question 4).
 - **Related:** [[arcs/lowering-and-emit-arc]], `lowering-and-emit/LE40` (`E294`),
   `enforcement/N70` (`E262`), `emitted-speed/X1` (`E265`), `memory-discipline/M3`
   (`E83`), `memory-discipline/M16` (`E298`), `records/lenses/problems.md`
@@ -414,7 +414,102 @@ register.
 
 | what | why this row needs it | where it would go |
 |---|---|---|
-| `CgKept` and `CgFault` in `E262`'s pins | the resolver reads the pin for every type a routine builds; `nb-cg-kept` builds both (`sys.chiral:2459-2473`), and `ExitStatus` and `SpawnErr` name `CgKept` (`proc.chiral:81`, `:54`), so `E262`'s closure owes them | a `revisit` of `E262` with `E257` step 2 (`13238271`) as trigger, before its build |
-| the encoder's compare result read from `Bool`'s declaration | `op-eqi` and `op-lti` emit `setne` and `setge` so true reads 0 (`x64/mach.chiral:371`, `:373`), and the branch encodings at `:1227-1229` assume it; `Bool`'s order (`prelude.chiral:18`) is stated by the encoder and by nothing that reads it. A reorder of `Bool` and its pin together inverts every comparison | a roster row in this arc's G3, beside `LE14` |
-| the new class in the register | §5a's routine-side confusion is absent from `docs/banks/attack-position.md:224` and from `docs/definitions/bug-classes.md:468`'s routes | the register |
+| `CgKept` and `CgFault` in `E262`'s pins | the resolver reads the pin for every type a routine builds; `nb-cg-kept` builds both (`sys.chiral:2459-2473`), and `ExitStatus` and `SpawnErr` name `CgKept` (`proc.chiral:81`, `:54`), so `E262`'s closure owes them | met: `E262`'s revisit (`7283ec0b`) pins both (`E262` SPEC `:362`) |
+| the encoder's compare result read from `Bool`'s declaration | `op-eqi`, `op-lti` and `op-lei` emit `setne`, `setge` and `setg` so true reads 0 (`x64/mach.chiral:371-375`), and the branch encodings at `:1227-1231` assume it; `Bool`'s order (`prelude.chiral:18`) is stated by the encoder and by nothing that reads it. A reorder of `Bool` and its pin together inverts every comparison | rostered: `lowering-and-emit/LE47` (`docs/arcs/lowering-and-emit-arc.md:681`); question 4 states the relation |
+| the new class in the register | §5a's routine-side confusion is in the bank (`docs/banks/attack-position.md:239`) and absent from `docs/definitions/bug-classes.md:468`'s routes | the register |
 | prior art on runtime-built constructors | GHC's RTS and OCaml's C stubs build the language's constructors below it; neither is pinned (§2) | a `research` run, an `FD` row |
+| a constructor's word made by `ti-const`, arithmetic or a syscall and returned at an enum type | the literal-form refusal reads instruction kinds and holds no register's type (Shape A's literal-form walk), so a routine returning `(ti-const r 1)` at `Bool` passes it. Today the only instances are `Unit`'s, `nb-be-close` (`bytes.chiral:48-51`), `nb-sys-close` (`sys.chiral:206-209`) and the `wrap-*` returns (`sys-linkage.chiral:30-33`), and `Unit`'s one constructor is never read by tag | a check that every return of a routine whose `E262` row names an enum result other than `Unit` ends in a named construction or a call, unrostered |
+
+## 7. Design audit, 2026-11-08
+
+`pipeline-audit` at DESIGN level, HEAD `5517d520`. **Verdict: PASS, minted as
+`E300`.** No author-tier FLAG.
+
+**What holds.** Every §2 citation re-opened at HEAD says what §2 says, after the
+fixes below: `ir.chiral:9-10`, `:23-24`, `:44-50`; `reify.chiral:29`;
+`emit-core.chiral:51`, `:119`, `:155`; `erase.chiral:47`, `:52`, `:70`, `:134`,
+`:142`; `compile-emit.chiral:344-349`, `:369-372`, `:376-379`;
+`crossing-wraps.chiral:13-58`, `:39`; `resolve.chiral:6-11`;
+`sys.chiral:206-209`, `:494`, `:918`; `sock.port:22-25`, `:31-33`, `:38-40`,
+`:44-46`; `pool.port:15`, `:19`; `proc.chiral:23-90`, each of the eight types at
+its cited span; `backend.chiral:58`; `prelude.chiral:18`, `:128-129`;
+`x64/mach.chiral:371-375`; the arc's `:179`, `:214-219`, `:675`, `:681`;
+`LE40`'s `:30-36`, `:55-60`; PRB-123 at `problems.md:1729` and the claim at
+`:2613`; `bug-classes.md:468`; `attack-position.md:136-140`, `:224`, `:239`;
+FD-151 at `findings.md:5026`, `:5038`; the ledger's `:174`, `:515` to `:520`,
+`:547`, `:551`; the SPEC spans of `E83`, `E262`, `E263`, `E264`, `E265`, `E266`,
+`E267`, `E294` and `E298` named in §2's table; `N70`'s `:94-98`, `:290`.
+
+The census was re-taken by a second S-expression walk (audit scratch
+`le41a/`), written apart from the design's script: 106, 46 and 4 routines; 67 and 1 `ti-cona`, 5
+`ti-con`, 151 and 22 `ti-tcase`. Each of the 68 constructions' tag and field
+count was read against its declaration: 43 declared, all agreeing, and 25
+internal, both tables of §2 site for site. 164 cases dispatch on a compare (145
+and 19) and 9 on a constructor, every case's branches in tag order. The design's
+probe ELFs re-run: q1-plain 42, q1-swap 1, q2 1, q3 139.
+
+**The five hardest tests.**
+
+1. **Every literal form.** `TInstr` has fourteen arms and `TCode` three
+   (`ir.chiral:20-49`); a constructor's tag rides in `ti-con`, `ti-cona` and
+   `ti-tcase` alone. Every byte-cell instruction in the three files, 51 `ti-bget`,
+   35 `ti-blen`, 47 `ti-bptr`, 63 `ti-bput`, 2 `ti-sget` and 4 `ti-sput`, was
+   traced to its pointer's definition: none reads or writes a constructor cell,
+   the one candidate being `nb-bover`'s `ti-blen` on `Cover`'s bound field, a
+   `Bytes` (`bytes.chiral:783`). Two routes sat outside the refusal: an arm added
+   later (`E83`'s `ti-conm`), now caught by the walk's exhaustiveness (FIX 3), and
+   a constructor's word made by `ti-const`, arithmetic or a syscall, which no
+   instruction-kind walk can see (FIX 4). The second has instances for `Unit`
+   alone and is named residue.
+2. **`LE47`.** The 164 compare cases dispatch on a word the encoder makes by
+   constant. This row moves them from agreeing with the encoder to agreeing with
+   `Bool`'s pin, and the two agree while `E262` holds `Bool`'s order. It neither
+   subsumes `LE47` (the encoder is outside the hand libraries) nor waits on it
+   (a `Bool` reorder inverts every lowered comparison before this row too). FIX 5.
+3. **No image moves.** A named form becomes its literal instruction before any
+   emitter reads it, so the bytes are a function of the literal alone. The literal
+   is today's: tags and field counts agree at all 68 sites, all 8 boxed cases bind
+   every field, no case carries a default, and branch order is tag order at all
+   173. The two generators that call `emit` on the libraries directly were
+   unaccounted (FIX 6). Emission and the linked runtime are unchanged, so `C1 ==
+   C2` holds.
+4. **PRB-190 and PRB-123 as gate rows.** PRB-190's program-side route is
+   `E262`'s D7 (`E262` SPEC `:396-400`); the verbatim repro, a shadowing root over
+   `ports/sock.port`, was a row nowhere and is now R0 (FIX 7). PRB-123 is gated by
+   `E262`'s Q1, Q7 and U2 (`E262` SPEC `:402-404`) and stays that element's.
+5. **A mutant per refusal arm.** Shape A names ten refusal arms and the ledger row
+   carried four rows and one refusal mutant. FIX 8.
+
+**FIX, applied in place.**
+
+1. §2's pin paragraph and §3 item 6: `E262`'s revisit (`7283ec0b`) pins `CgKept`
+   and `CgFault`, 24 at B0 and 29 under B9; the grep that found neither is
+   history. §5 row 8 RESOLVED on it, the step-0 stop kept; the needed-and-unrostered
+   row marked met.
+2. Shape A's costs: 28 texts at B0, 33 under B9.
+3. Shape A's form: the literal-form walk exhaustive over `TInstr` and `TCode`
+   with no `_` arm.
+4. Shape A's forbids narrowed to constructing and dispatching instructions, with
+   the immediate-word residual named and a needed-and-unrostered row for it.
+5. §5 row 4: the relation to `LE47`, rostered at `docs/arcs/lowering-and-emit-arc.md:681`;
+   the encoder's spans corrected to `:371-375` and `:1227-1231`, `op-lei`'s
+   `setg` included; the needed-and-unrostered row repointed at `LE47`; §6's order
+   names it.
+6. §5 row 10 and the costs: `prog/zero-subject.chiral:99` and
+   `prog/e273-i64str-subject.chiral:52` link `native-lib` and `link-lib` through
+   `emit` and call the resolver; mutant MA's overlay and the needles of
+   `run-bounded.sh` M4 and `run-cgroup.sh` ME and MD re-aimed; §6's size 15 files.
+7. The ledger row's R0: PRB-190's repro verbatim, refused at load by `E262`'s pin.
+8. The ledger row's R2 to R11, one per refusal arm (absent type, absent
+   constructor, unknown field name, missing field, doubled field, transparent
+   type, literal `ti-con`, literal `ti-cona`, literal `ti-tcase`, an internal name
+   also pinned), and M2 to M11, each dropping one arm so that its row alone
+   compiles.
+9. §5a: the routine-side class is the bank's row at `attack-position.md:239`.
+10. §6's order: serial with `E297` on `emit-elf-m` (`E297` SPEC `:58-60`).
+
+**Prior art.** FD-151 stays the pin for `E262`'s side. How GHC's runtime and
+OCaml's C stubs state a constructor's tag stays unpinned and owed to `research`
+(§6); no decision above rests on either.
+
+**Next.** `design-to-spec` on `E300`, `python3 tools/pack/pack.py E300 --spec --start`.
