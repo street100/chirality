@@ -2838,3 +2838,12 @@
 - checked:  2026-11-09
 - owner:    `diagnostics/L6` and the decision `decision-bounds-trap-form`, whose text the L5 claim feeds; `E176` re-checks its trap re-point against it
 
+### PRB-212 a program that declares its own `Bool` with `false` first gets every unfolded comparison inverted
+
+- state:    OPEN
+- found:    2026-11-09, by `lowering-and-emit/LE47`'s design (`docs/arcs/parts/lowering-and-emit-LE47.md`)
+- claim:    The x64 encoder assumes `true` at tag 0 and reads no declaration, and a program without the prelude may declare `(data Bool () (false) (true))` with `(extern =i (-> I64 I64 Bool))`.
+- measured: `(case (=i n n) (true 42) (false 7))` exits 7, and the same compare through a def exits 7; with the normal order both exit 42. `(=i 3 3)` reads right only because the optimizer folds it by name, which is likely what `docs/arcs/parts/enforcement-N70.md:85` (P6, "A forged `Bool` is loud or harmless today") measured; that claim is wrong for an unfolded compare. Probes `f0`, `f1`, `s0`, `s1`, `b3` under the session scratchpad's `le47/`.
+- checked:  2026-11-09
+- owner:    `E262` closes the program-side route at load (its `Bool` pin); `lowering-and-emit/LE47` closes a reordering of `Bool` and its pin together inside the tree
+
