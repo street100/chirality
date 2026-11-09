@@ -1,0 +1,670 @@
+; gate-run-cgroup.chiral -- E257's native judge, suite phase 59
+; (docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md §3 steps 4 and
+; 5, §4). A raw entry module (records/author-calls.md:698), its entry
+; `gate-run-cgroup-main`, built by tools/test/judge.sh's `judge_build` with the
+; promoted binary and run last by tools/test/run-cgroup.sh, which places itself
+; in a cgroup of its own first and hands this judge its inputs on stdin as lines:
+;
+;   cc <path>          the promoted binary, the base compiler
+;   tmp <dir>          where every compile's ELF is written
+;   repo <dir>         the tree, JB_REPO for the shell readers
+;   fx <name> <blob>   a native fixture tools/test/samples/e257/e257_<name>.prog
+;                      resolved under lib:prog:samples/e257; `f1-inner` is
+;                      compiled once with `cc` to <tmp>/f1-inner, the path the
+;                      front end baked into f1
+;   log last|none <path>  C10's two logs: the reserved line last, and none
+;   jset base <h1> <h2> <h3> <h4> <f6> <f7>   H1 to H4 built over the live lib/,
+;                      and the blobs of F6 and F7 with H5's and H6's paths baked
+;   shset base <judge.sh> <run-tests.sh> <mutant.sh> <dir>   the live shell
+;                      files, and a scratch dir holding copies of judge.sh and
+;                      mutant.sh beside C12's two phase scripts
+;   mut <label> c <compiler> <base-src> <mut-src>
+;   mut <label> j <h1> <h2> <h3> <h4> <f6> <f7> <base-src> <mut-src>
+;   mut <label> s <judge.sh> <run-tests.sh> <mutant.sh> <dir> <base-src> <mut-src>
+;                      a mutant of one family: a compiler built from a scratch
+;                      lib/ whose native library carries one edit (c), the H
+;                      judges and F6, F7 over a scratch lib/ whose judge floor
+;                      carries one (j), or a shell file with one edit (s)
+;
+; Before any row the judge runs four host precondition probes through
+; `gj-run-argv`, each a `/bin/sh -c` of one write in the probe's own run
+; cgroup (SPEC §4, Host precondition): joining its runner's cgroup by
+; cgroup.procs, its own cgroup.max.descendants, a tmpfs `e257` mounted and
+; unmounted on a child cgroup, and prlimit on itself. A probe that does not exit
+; 0 stops this judge HOST through `host-stop`, naming the write.
+;
+; The rows, SPEC §4, each on the meaning of its program:
+;   C1 C2 C3 C4 C5 C14  the native rows: F1 F2 F3 F5 F4 F8, each compiled by
+;        the compiler handed in and run through gj-run; F1 to F5 and F8 spawn
+;        with proc-spawn and wait, so a refusal or a kept cgroup is a value
+;   C6 C7 C9  H1, H2, H4 under a shell writing their run cgroup's
+;        cgroup.max.descendants (0, 0, 1): exit 99 and the reserved line naming
+;        `no cgroup of its own: <path>, errno 11`
+;   C8   H3's two rows green, exit 0
+;   C13  F6 over H5: H5's own kept cgroup on the run's side, its row red and
+;        attributed, no HOST line, the mount cleaned up
+;   C15  F7 over H6: exit 99 and `cgroup not removed: errno 24, then exited 0`
+;   C10  judge.sh's host_stopped and suite_verdict, each run by bash
+;   C11  run_phase, Phase 2 and the verdict of run-tests.sh, and mutant_red of
+;        mutant.sh, read by line
+;   C12  mutant_red over C12's two phase scripts: VOID, RED
+;   M0   the nineteen mutant labels are each handed in once, in order
+;   MW MN MI ME MX MD MF MP MO MB MH MV MS1 MS2 MR MM MK MA MC   each mutant
+;        runs its family's rows (c: C1-C5, C14; j: C6-C9, C13, C15; s: C10-C12),
+;        its source asserted to differ from the base, its whole red set pinned.
+;        A set that misses its pin prints each red row's observation beneath it.
+;
+; The judge declares no extern and no porttype. Every deadline is here.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/host-stop")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def grc-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (grc-get key r)))))))
+
+(def grc-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (grc-all key r)))
+          (false (grc-all key r)))))))
+
+(def grc-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare grc-nth (-> I64 (List Str) Str))
+(def grc-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (grc-nth (- i 1) r)))))))
+
+(declare grc-drop (-> I64 (List Str) (List Str)))
+(def grc-drop
+  (lam (i ls)
+    (case (=i i 0)
+      (true ls)
+      (false (case ls (nil ls) ((cons l r) (grc-drop (- i 1) r)))))))
+
+(def grc-read (=> Str Str)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true "")
+      (false (case (gj-read-path p) ((gj-read-ok b) (bytes->str b)) ((gj-read-err q n) ""))))))
+
+(def grc-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+; ---- lines -----------------------------------------------------------------
+
+(def grc-lines (-> Str (List Str)) (lam (s) (str-split "\n" s)))
+
+(declare grc-last-go (-> (List Str) Str Str))
+(def grc-last-go
+  (lam (ls acc)
+    (case ls
+      (nil acc)
+      ((cons l r) (case (=i (str-len l) 0) (true (grc-last-go r acc)) (false (grc-last-go r l)))))))
+
+; the last non-empty line
+(def grc-last (-> Str Str) (lam (s) (grc-last-go (grc-lines s) "")))
+
+; the text before the first newline
+(def grc-first (-> Str Str)
+  (lam (s) (let (k (str-find s "\n")) (case (<i k 0) (true s) (false (str-sub s 0 k))))))
+
+; the non-empty lines, last first dropped: the second-to-last non-empty line
+(declare grc-before-last-go (-> (List Str) Str Str Str))
+(def grc-before-last-go
+  (lam (ls prev cur)
+    (case ls
+      (nil prev)
+      ((cons l r) (case (=i (str-len l) 0) (true (grc-before-last-go r prev cur)) (false (grc-before-last-go r cur l)))))))
+(def grc-before-last (-> Str Str) (lam (s) (grc-before-last-go (grc-lines s) "" "")))
+
+(def grc-any-line (-> (-> Str Bool) Str Bool)
+  (lam (p s) (any-list Str p (grc-lines s))))
+
+(def grc-ends (-> Str Str Bool)
+  (lam (s suf)
+    (let (n (str-len s)) (let (k (str-len suf))
+      (and (<=i k n) (str-eq (str-sub s (- n k) n) suf))))))
+
+(def grc-flat (-> Str Str) (lam (s) (str-replace s "\n" " / ")))
+
+(def grc-clip (-> Str Str)
+  (lam (o) (case (<i 400 (str-len o)) (true (str-cat (str-sub o 0 400) "...")) (false o))))
+
+; ---- one compile, one run ----------------------------------------------------
+(def grc-cdl Deadline (dl-ms 120000))
+(def grc-rdl Deadline (dl-ms 60000))
+
+(def grc-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+      (cons cc (cons blob (cons out nil)))))) grc-cdl gr-none)))
+
+; a run's outcome: its exit (-1 when it did not exit), its stdout, and how it
+; is shown on a red row
+(data GrcO () (grc-o (code I64) (out Str) (show Str)))
+
+(def grc-o-code (-> GrcO I64) (lam (o) (case o ((grc-o c t s) c))))
+(def grc-o-out  (-> GrcO Str) (lam (o) (case o ((grc-o c t s) t))))
+(def grc-o-show (-> GrcO Str) (lam (o) (case o ((grc-o c t s) s))))
+
+(def grc-of (-> GjRunR GrcO)
+  (lam (r)
+    (case r
+      ((gj-ran x out err)
+        (let (t (gj-obs-text out))
+          (case x
+            ((ob-exit c) (grc-o c t (grc-c3 (obs-show x) ", stdout: " (grc-c3 (grc-flat t) ", stderr: " (grc-flat (gj-obs-text err))))))
+            (_ (grc-o (- 0 1) t (gj-run-show r))))))
+      (_ (grc-o (- 0 1) "" (gj-run-show r))))))
+
+(def grc-fail-o (-> Str GrcO) (lam (why) (grc-o (- 0 1) "" why)))
+
+; a fixture blob compiled by `cc` to <tmp>/<label>.<name>, then run
+(def grc-fx (=> Str Str Str Str GrcO)
+  (lam (cc tmp label blob)
+    (case (=i (str-len blob) 0)
+      (true (grc-fail-o "no blob was handed in"))
+      (false
+        (let (out (grc-c3 tmp "/" (grc-c3 label "." (str-replace blob "/" "_"))))
+          (let (r (grc-compile cc blob out))
+            (case r
+              ((gj-ran x o e)
+                (case (str-eq (obs-show x) "exit 0")
+                  (true (grc-of (gj-run out grc-rdl gr-none)))
+                  (false (grc-fail-o (str-cat "compile refused: " (grc-flat (gj-obs-text e)))))))
+              (_ (grc-fail-o (str-cat "compile " (gj-run-show r)))))))))))
+
+; a shell line through /bin/sh -c, its extra arguments $0 onward
+(def grc-sh (=> Str (List Str) GrcO)
+  (lam (script args)
+    (grc-of (gj-run-argv (cons "/bin/sh" (cons "-c" (cons script args))) grc-rdl gr-none))))
+
+(def grc-bash (=> Str (List Str) GrcO)
+  (lam (script args)
+    (grc-of (gj-run-argv (cons "/bin/bash" (cons "-c" (cons script args))) grc-rdl gr-none))))
+
+; a fixture's one line: its stdout's first line when it exited 0
+(def grc-line (-> GrcO Str)
+  (lam (o) (case (=i (grc-o-code o) 0) (true (grc-first (grc-o-out o))) (false (grc-o-show o)))))
+
+; ---- the host precondition -----------------------------------------------------
+(def grc-self Str "d=\"/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)\"; ")
+
+(data GrcProbe () (grc-probe (what Str) (script Str)))
+
+(def grc-probes (List GrcProbe)
+  (cons (grc-probe "joining its runner's cgroup by cgroup.procs" (str-cat grc-self "echo $$ > \"$d/../cgroup.procs\""))
+  (cons (grc-probe "writing its own cgroup.max.descendants" (str-cat grc-self "echo 5 > \"$d/cgroup.max.descendants\""))
+  (cons (grc-probe "mounting a tmpfs e257 on a child cgroup and unmounting it" (str-cat grc-self "mkdir \"$d/m\" && mount -t tmpfs e257 \"$d/m\" && umount \"$d/m\" && rmdir \"$d/m\""))
+  (cons (grc-probe "lowering its own descriptor limit by prlimit" "prlimit --pid $$ --nofile=64:64")
+        (the (List GrcProbe) nil))))))
+
+(declare grc-precondition (=> (List GrcProbe) I64))
+(def grc-precondition
+  (lam (ps)
+    (case ps
+      (nil 0)
+      ((cons p r)
+        (case p ((grc-probe what script)
+          (let (o (grc-sh script nil))
+            (case (=i (grc-o-code o) 0)
+              (true (grc-precondition r))
+              (false (host-stop I64 (grc-c3 "the host refused a precondition of E257's gate, " what (str-cat ": " (grc-o-show o)))))))))))))
+
+; ---- the rows ------------------------------------------------------------------
+; fam 0: native, under a compiler; 1: the judge floor, under a jset; 2: the shell
+; readers, under a shset. `law` is why the want is right, printed on a red row.
+(data GrcRow () (grc-row (id Str) (fam I64) (title Str) (law Str)))
+
+(def grc-row-id  (-> GrcRow Str) (lam (r) (case r ((grc-row i f t l) i))))
+(def grc-row-fam (-> GrcRow I64) (lam (r) (case r ((grc-row i f t l) f))))
+
+(def grc-rows (List GrcRow)
+  (cons (grc-row "C1" 0 "a killed nested runner's subtree is removed"
+          "F1's runner kills F1-inner at 1000 ms and walks its run directory leaf first: timed-out (signaled 9), its own nr_descendants 0")
+  (cons (grc-row "C2" 0 "a name a later run of the pid cannot meet"
+          "64 planted chirality-run-<n> past the last pid; a run named p<pid>-i<ino> meets none: eight exited 0")
+  (cons (grc-row "C3" 0 "the id is the pidfd's, distinct per run"
+          "each run directory ends -i<digits> from the boot's one pidfs counter, and two runs differ (FD-150)")
+  (cons (grc-row "C4" 0 "a run directory removed from under the runner reads removed"
+          "ENOENT from the run directory's rmdir counts as removed (SPEC §2 K2): exited 0, no cgroup-kept")
+  (cons (grc-row "C5" 0 "a mount in the subtree stops the walk on the run's side and keeps its files"
+          "openat2 under RESOLVE_NO_XDEV refuses the tmpfs at m with EXDEV, the run's own fault, and nothing under it is touched")
+  (cons (grc-row "C6" 1 "a refusal through gj-run stops a judge with 99 and the line"
+          "H1's mkdirat meets EAGAIN under cgroup.max.descendants 0, a host cause: host-stop, exit 99, errno 11 named")
+  (cons (grc-row "C7" 1 "the floor's run-src stops the same way"
+          "H2's run-elf is refused EAGAIN the same way; run-src stops with the line")
+  (cons (grc-row "C8" 1 "a program printing the line and exiting 99 is its own exit, and a fixture fault its own row"
+          "the floor reads a stop only from its own refusals and its own kept cgroup: H3 2 passed, exit 0")
+  (cons (grc-row "C9" 1 "a judge whose child judge stopped for the host stops the same way"
+          "H4 runs H1 through gj-run-judge under cgroup.max.descendants 1; H1 stops errno 11 and H4 relays its line")
+  (cons (grc-row "C10" 2 "the shell reads HOST on the code and the line together, and HOST is never green"
+          "host_stopped: 0 only for 99 with the line last; suite_verdict: PASSED/0, NOT RUN/99, FAILED/1, FAILED then NOT RUN/1")
+  (cons (grc-row "C11" 2 "every shell reader calls it"
+          "run_phase's body and Phase 2's block call host_stopped, the last command is suite_verdict, mutant_red calls host_stopped")
+  (cons (grc-row "C12" 2 "the matrix reads a HOST leg as void"
+          "mutant_red over a leg printing the line with exit 99 and a leg exiting 1: VOID, RED")
+  (cons (grc-row "C13" 1 "a program under test that keeps its own run's cgroup reads red at its row, attributed"
+          "H5's shell leaves a mount in its run cgroup: gj-cg-fault, H5's row FAIL naming the mount, 0 passed 1 failed, exit 1, no HOST line")
+  (cons (grc-row "C14" 0 "a cause outside the run after the child ran is the host's side"
+          "the child lowers F8's descriptor limit to 3: the walk's open of F8's own directory is EMFILE, ck-host 24")
+  (cons (grc-row "C15" 1 "a host cause after the child ran stops a judge with 99 and the line"
+          "H6's walk meets EMFILE at its own directory: host-stop with cgroup not removed: errno 24, then exited 0")
+        (the (List GrcRow) nil)))))))))))))))))
+
+; ---- C3's reading: the digits after the last `-i` -------------------------------
+(declare grc-last-i (-> Str I64 I64 I64))
+(def grc-last-i
+  (lam (s i acc)
+    (let (k (str-find (str-sub s i (str-len s)) "-i"))
+      (case (<i k 0)
+        (true acc)
+        (false (grc-last-i s (+ i (+ k 2)) (+ i (+ k 2))))))))
+
+(declare grc-digits? (-> Bytes I64 I64 Bool))
+(def grc-digits?
+  (lam (b i n)
+    (case (<i i n)
+      (false true)
+      (true (let (c (bget b i)) (case (and (<=i 48 c) (<=i c 57)) (true (grc-digits? b (+ i 1) n)) (false false)))))))
+
+; the run's id: the digits after the last `-i` of its cgroup line, "" when there
+; is no `-i` or a byte after it is other than a digit
+(def grc-id (-> Str Str)
+  (lam (line)
+    (let (k (grc-last-i line 0 (- 0 1)))
+      (case (<i k 0)
+        (true "")
+        (false
+          (let (d (str-sub line k (str-len line)))
+            (case (and (<i 0 (str-len d)) (grc-digits? (str->bytes d) 0 (str-len d)))
+              (true d)
+              (false ""))))))))
+
+(def grc-c3-pass (-> Str Bool)
+  (lam (o)
+    (let (k (str-find o " | "))
+      (case (<i k 0)
+        (false
+          (let (a (grc-id (str-sub o 0 k)))
+            (let (b (grc-id (str-sub o (+ k 3) (str-len o))))
+              (and (and (<i 0 (str-len a)) (<i 0 (str-len b))) (not (str-eq a b))))))
+        (true false)))))
+
+; ---- the native rows ------------------------------------------------------------
+(def grc-c1-want Str "timed-out (signaled 9); nr_descendants 0")
+(def grc-c2-want Str "plant exited 0; true exited 0, exited 0, exited 0, exited 0, exited 0, exited 0, exited 0, exited 0; unplant exited 0")
+(def grc-c4-want Str "exited 0")
+(def grc-c5-want Str "cgroup-kept (ck-run (cf-errno 18)) (timed-out (signaled 9)); foreign/a present")
+(def grc-c14-want Str "cgroup-kept (ck-host 24) (exited 0)")
+
+(def grc-want-eq (-> Str Str (Pair Bool Str))
+  (lam (o want) (pair (str-eq o want) (grc-c3 "got \"" o (grc-c3 "\", want \"" want "\"")))))
+
+; fixture <name>'s one line under the compiler `cc`
+(def grc-fxl (=> (List Str) Str Str Str Str Str)
+  (lam (ls cc tmp label name) (grc-line (grc-fx cc tmp label (grc-get (str-cat "fx " name) ls)))))
+
+(def grc-native (=> (List Str) Str Str Str Str (Pair Bool Str))
+  (lam (ls cc tmp label id)
+    (cond ((str-eq id "C1") (grc-want-eq (grc-fxl ls cc tmp label "f1") grc-c1-want))
+          ((str-eq id "C2") (grc-want-eq (grc-fxl ls cc tmp label "f2") grc-c2-want))
+          ((str-eq id "C3") (let (o (grc-fxl ls cc tmp label "f3")) (pair (grc-c3-pass o) (grc-c3 "got \"" o "\", want two -i<digits> run ids that differ"))))
+          ((str-eq id "C4") (grc-want-eq (grc-fxl ls cc tmp label "f5") grc-c4-want))
+          ((str-eq id "C5") (grc-want-eq (grc-fxl ls cc tmp label "f4") grc-c5-want))
+          ((str-eq id "C14") (grc-want-eq (grc-fxl ls cc tmp label "f8") grc-c14-want))
+          (else (pair false (str-cat "no native row " id))))))
+
+; ---- the judge-floor rows -----------------------------------------------------------
+(def grc-nocg-prefix Str "HOST: not run for a host reason: no cgroup of its own: ")
+
+; exit 99 and a last line naming the refusal of the run's cgroup for EAGAIN
+(def grc-nocg-pass (-> GrcO Bool)
+  (lam (o)
+    (let (l (grc-last (grc-o-out o)))
+      (and (=i (grc-o-code o) 99) (and (str-starts-with grc-nocg-prefix l) (grc-ends l ", errno 11"))))))
+
+; run `prog` under a shell that writes `n` to its own run cgroup's
+; cgroup.max.descendants, then execs it
+(def grc-placed (=> Str Str GrcO)
+  (lam (n prog)
+    (grc-sh (grc-c3 grc-self "echo " (str-cat n " > \"$d/cgroup.max.descendants\" && exec \"$0\"")) (cons prog nil))))
+
+(def grc-show-pair (-> Bool GrcO Str (Pair Bool Str))
+  (lam (ok o want) (pair ok (grc-c3 "got " (grc-o-show o) (str-cat "; want " want)))))
+
+(def grc-c13-want Str "end cgroup-kept (ck-run (cf-errno 18)) (exited 1)")
+(def grc-c15-want Str "HOST: not run for a host reason: cgroup not removed: errno 24, then exited 0")
+
+(def grc-c13-pass (-> GrcO Bool)
+  (lam (o)
+    (let (t (grc-o-out o))
+      (and (and (=i (grc-o-code o) 0) (str-eq (grc-first t) grc-c13-want))
+           (and (and (str-eq (grc-last t) "cleanup ok") (str-eq (grc-before-last t) "e257-h5: 0 passed, 1 failed"))
+                (and (grc-any-line (lam (l) (and (str-starts-with "  FAIL  " l) (str-contains l "a mount in its subtree"))) t)
+                     (not (grc-any-line (lam (l) (str-starts-with "HOST: " l)) t))))))))
+
+(def grc-c15-pass (-> GrcO Bool)
+  (lam (o)
+    (let (t (grc-o-out o))
+      (and (and (=i (grc-o-code o) 0) (str-eq (grc-first t) "end exited 99"))
+           (str-eq (grc-last t) grc-c15-want)))))
+
+; fields: h1 h2 h3 h4 f6-blob f7-blob
+(def grc-floor (=> (List Str) Str Str Str (List Str) Str (Pair Bool Str))
+  (lam (ls cc tmp label fs id)
+    (cond ((str-eq id "C6") (let (o (grc-placed "0" (grc-nth 0 fs))) (grc-show-pair (grc-nocg-pass o) o "exit 99, last line no cgroup of its own: <path>, errno 11")))
+          ((str-eq id "C7") (let (o (grc-placed "0" (grc-nth 1 fs))) (grc-show-pair (grc-nocg-pass o) o "exit 99, last line no cgroup of its own: <path>, errno 11")))
+          ((str-eq id "C8") (let (o (grc-of (gj-run (grc-nth 2 fs) grc-rdl gr-none)))
+                              (grc-show-pair (and (=i (grc-o-code o) 0) (str-eq (grc-last (grc-o-out o)) "e257-h3: 2 passed, 0 failed")) o "exit 0, e257-h3: 2 passed, 0 failed")))
+          ((str-eq id "C9") (let (o (grc-placed "1" (grc-nth 3 fs))) (grc-show-pair (grc-nocg-pass o) o "exit 99, H1's last line no cgroup of its own: <path>, errno 11")))
+          ((str-eq id "C13") (let (o (grc-fx cc tmp (str-cat label "-f6") (grc-nth 4 fs)))
+                               (grc-show-pair (grc-c13-pass o) o (grc-c3 grc-c13-want ", H5's FAIL naming a mount in its subtree, e257-h5: 0 passed, 1 failed, cleanup ok, no HOST line" ""))))
+          ((str-eq id "C15") (let (o (grc-fx cc tmp (str-cat label "-f7") (grc-nth 5 fs)))
+                               (grc-show-pair (grc-c15-pass o) o (str-cat "end exited 99, last line " grc-c15-want))))
+          (else (pair false (str-cat "no floor row " id))))))
+
+; ---- the shell rows ---------------------------------------------------------------
+(def grc-hs Str "JB_REPO=\"$1\"; . \"$0\"; host_stopped \"$2\" \"$3\"; echo $?")
+(def grc-sv Str "JB_REPO=\"$1\"; . \"$0\"; suite_verdict \"$2\" \"$3\"; echo \"rc=$?\"")
+
+(def grc-out-of (-> GrcO Str)
+  (lam (o) (case (=i (grc-o-code o) 0) (true (grc-o-out o)) (false (str-cat (grc-o-show o) "\n")))))
+
+(def grc-c10-want Str (str-cat "0\n1\n1\n"
+  (str-cat "chirality test: gate PASSED\nrc=0\n"
+  (str-cat "chirality test: gate NOT RUN for a host reason (1 phase(s))\nrc=99\n"
+  (str-cat "chirality test: gate FAILED (1 failing check(s)/phase(s))\nrc=1\n"
+           "chirality test: gate FAILED (1 failing check(s)/phase(s))\nchirality test: gate NOT RUN for a host reason (1 phase(s))\nrc=1\n")))))
+
+; one bash run of `script` over judge.sh `js`, the tree, and two arguments
+(def grc-jsh (=> Str Str Str Str Str Str)
+  (lam (script js repo a b) (grc-out-of (grc-bash script (cons js (cons repo (cons a (cons b nil))))))))
+
+(def grc-c10 (=> (List Str) Str Str (Pair Bool Str))
+  (lam (ls js repo)
+    (let (last (grc-get "log last" ls))
+      (let (none (grc-get "log none" ls))
+        (let (o (str-cat (grc-jsh grc-hs js repo "99" last) (str-cat (grc-jsh grc-hs js repo "1" last) (str-cat (grc-jsh grc-hs js repo "99" none)
+                  (str-cat (grc-jsh grc-sv js repo "0" "0") (str-cat (grc-jsh grc-sv js repo "0" "1") (str-cat (grc-jsh grc-sv js repo "1" "0") (grc-jsh grc-sv js repo "1" "1"))))))))
+          (pair (str-eq o grc-c10-want) (grc-c3 "got \"" (grc-flat o) (grc-c3 "\", want \"" (grc-flat grc-c10-want) "\""))))))))
+
+; the lines from the first one whose trim equals `open` up to the next `}`
+(declare grc-body-go (-> (List Str) Bool (List Str)))
+(def grc-body-go
+  (lam (ls in)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case in
+          (true (case (str-eq l "}") (true (the (List Str) nil)) (false (cons l (grc-body-go r true)))))
+          (false (grc-body-go r false)))))))
+
+(declare grc-body (-> Str (List Str) (List Str)))
+(def grc-body
+  (lam (open ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r) (case (str-eq (str-trim l) open) (true (grc-body-go r true)) (false (grc-body open r)))))))
+
+; the lines from the first containing `from` up to the first after it containing `upto`
+(declare grc-span-go (-> (List Str) Str (List Str)))
+(def grc-span-go
+  (lam (ls upto)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r) (case (str-contains l upto) (true (the (List Str) nil)) (false (cons l (grc-span-go r upto))))))))
+
+(declare grc-span (-> Str Str (List Str) (List Str)))
+(def grc-span
+  (lam (from upto ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r) (case (str-contains l from) (true (grc-span-go r upto)) (false (grc-span from upto r)))))))
+
+(def grc-calls (-> (List Str) Bool)
+  (lam (ls) (any-list Str (lam (l) (str-contains l "host_stopped")) ls)))
+
+; the last line that is a command: non-empty after trim, no `#` first
+(declare grc-last-cmd (-> (List Str) Str Str))
+(def grc-last-cmd
+  (lam (ls acc)
+    (case ls
+      (nil acc)
+      ((cons l r)
+        (let (t (str-trim l))
+          (case (or (=i (str-len t) 0) (str-starts-with "#" t))
+            (true (grc-last-cmd r acc))
+            (false (grc-last-cmd r t))))))))
+
+(def grc-yn (-> Str Bool Str) (lam (k b) (str-cat k (case b (true ":y") (false ":n")))))
+
+(def grc-c11-want Str "run_phase:y phase2:y last:y mutant_red:y")
+
+(def grc-c11 (=> Str Str (Pair Bool Str))
+  (lam (rt mt)
+    (let (r (grc-lines (grc-read rt)))
+      (let (m (grc-lines (grc-read mt)))
+        (let (o (grc-c3 (grc-yn "run_phase" (grc-calls (grc-body "run_phase() {" r)))
+                        (str-cat " " (grc-yn "phase2" (grc-calls (grc-span "=== Phase 2:" "Phases 3-6" r))))
+                        (grc-c3 " " (grc-yn "last" (str-starts-with "suite_verdict " (grc-last-cmd r "")))
+                                (str-cat " " (grc-yn "mutant_red" (grc-calls (grc-body "mutant_red() {" m)))))))
+          (pair (str-eq o grc-c11-want) (grc-c3 "got \"" o (grc-c3 "\", want \"" grc-c11-want "\""))))))))
+
+(def grc-c12-script Str "export CHIRALITY_MUTANT_BASE=/bin/true CHIRALITY_MUTANT_DIR=\"$0/work\" JB_REPO=\"$1\"; . \"$0/mutant.sh\"; mutant_red /bin/true e257-host.sh; echo; mutant_red /bin/true e257-red.sh; echo")
+
+(def grc-c12 (=> Str Str (Pair Bool Str))
+  (lam (dir repo)
+    (let (o (grc-out-of (grc-bash grc-c12-script (cons dir (cons repo nil)))))
+      (pair (str-eq o "VOID\nRED\n") (grc-c3 "got \"" (grc-flat o) "\", want \"VOID / RED / \"")))))
+
+; fields: judge.sh run-tests.sh mutant.sh dir
+(def grc-shell (=> (List Str) Str (List Str) Str (Pair Bool Str))
+  (lam (ls repo fs id)
+    (cond ((str-eq id "C10") (grc-c10 ls (grc-nth 0 fs) repo))
+          ((str-eq id "C11") (grc-c11 (grc-nth 1 fs) (grc-nth 2 fs)))
+          ((str-eq id "C12") (grc-c12 (grc-nth 3 fs) repo))
+          (else (pair false (str-cat "no shell row " id))))))
+
+; ---- one row under one set ---------------------------------------------------------
+; `fs` is the set's fields: the compiler (fam 0), the jset (fam 1), the shset (fam 2)
+(def grc-eval (=> (List Str) Str Str (List Str) GrcRow (Pair Bool Str))
+  (lam (ls tmp label fs row)
+    (let (cc (grc-get "cc" ls))
+      (let (id (grc-row-id row))
+        (case (=i (grc-row-fam row) 0)
+          (true (grc-native ls (grc-nth 0 fs) tmp label id))
+          (false
+            (case (=i (grc-row-fam row) 1)
+              (true (grc-floor ls cc tmp label fs id))
+              (false (grc-shell ls (grc-get "repo" ls) fs id)))))))))
+
+(def grc-print-row (=> GjCount GrcRow (Pair Bool Str) GjCount)
+  (lam (c row res)
+    (case row ((grc-row id f t law)
+      (case res ((pair ok why)
+        (let (lab (grc-c3 id " " t))
+          (case ok
+            (true (gj-ok c lab))
+            (false (gj-fail c lab (grc-c3 (grc-clip why) " -- " law)))))))))))
+
+(def grc-base-fields (=> (List Str) I64 (List Str))
+  (lam (ls fam)
+    (cond ((=i fam 0) (cons (grc-get "cc" ls) nil))
+          ((=i fam 1) (grc-drop 1 (grc-words (grc-get "jset" ls))))
+          (else (grc-drop 1 (grc-words (grc-get "shset" ls)))))))
+
+(declare grc-print-rows (=> GjCount (List Str) Str (List GrcRow) GjCount))
+(def grc-print-rows
+  (lam (c ls tmp rs)
+    (case rs
+      (nil c)
+      ((cons row r)
+        (grc-print-rows (grc-print-row c row (grc-eval ls tmp "base" (grc-base-fields ls (grc-row-fam row)) row)) ls tmp r)))))
+
+; ---- the mutants --------------------------------------------------------------------
+; each pinned on its whole red set over its family's rows, measured on the
+; promoted binary. SPEC §4's column names the row each must redden; every pin
+; holds it.
+(def grc-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MW") "C1 C5 C14 ")
+          ((str-eq label "MN") "C2 C3 ")
+          ((str-eq label "MI") "C3 ")
+          ((str-eq label "ME") "C4 ")
+          ((str-eq label "MX") "C5 ")
+          ((str-eq label "MD") "C14 ")
+          ((str-eq label "MF") "C6 C9 ")
+          ((str-eq label "MP") "C6 C7 C9 C15 ")
+          ((str-eq label "MO") "C7 ")
+          ((str-eq label "MB") "C8 ")
+          ((str-eq label "MH") "C8 ")
+          ((str-eq label "MV") "C9 ")
+          ((str-eq label "MS1") "C10 ")
+          ((str-eq label "MS2") "C10 ")
+          ((str-eq label "MR") "C11 ")
+          ((str-eq label "MM") "C11 C12 ")
+          ((str-eq label "MK") "C13 ")
+          ((str-eq label "MA") "C13 ")
+          ((str-eq label "MC") "C15 ")
+          (else "?"))))
+
+(def grc-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MW") "nb-cg-remove answers EBUSY with k 16, the host's side, without walking")
+          ((str-eq label "MN") "the run named chirality-run-<pid> again")
+          ((str-eq label "MI") "the run's <ino> written as 0")
+          ((str-eq label "ME") "ENOENT from the run directory's rmdir read as the host's")
+          ((str-eq label "MX") "openat2 without RESOLVE_NO_XDEV")
+          ((str-eq label "MD") "a failed open of the runner's own directory answered on the run's side")
+          ((str-eq label "MF") "gj-run-argv returns gj-spawn-err for a host refusal")
+          ((str-eq label "MP") "host-stop exits 0")
+          ((str-eq label "MO") "run-src returns ob-ended (re-refused e) for a host refusal")
+          ((str-eq label "MB") "gj-run-argv reads host-stopped? over its child's output")
+          ((str-eq label "MH") "host-spawn-cause reads se-noexec as the host's")
+          ((str-eq label "MV") "gj-run-judge returns the child's gj-ran")
+          ((str-eq label "MS1") "host_stopped tests the code alone")
+          ((str-eq label "MS2") "suite_verdict ignores host")
+          ((str-eq label "MR") "run_phase's host_stopped call removed")
+          ((str-eq label "MM") "mutant_red without the host_stopped read")
+          ((str-eq label "MK") "gj-run-argv reads cgroup-kept on the run's side as its inner end")
+          ((str-eq label "MA") "gj-run-argv stops on the run's side as on the host's")
+          ((str-eq label "MC") "gj-run-argv returns gj-cg-fault on the host's side")
+          (else "an unknown mutant"))))
+
+(def grc-fam-of (-> Str I64)
+  (lam (k) (cond ((str-eq k "c") 0) ((str-eq k "j") 1) ((str-eq k "s") 2) (else (- 0 1)))))
+
+(def grc-nfields (-> I64 I64)
+  (lam (fam) (cond ((=i fam 0) 1) ((=i fam 1) 6) ((=i fam 2) 4) (else 0))))
+
+(declare grc-take (-> I64 (List Str) (List Str)))
+(def grc-take
+  (lam (i ls)
+    (case (=i i 0)
+      (true (the (List Str) nil))
+      (false (case ls (nil (the (List Str) nil)) ((cons l r) (cons l (grc-take (- i 1) r))))))))
+
+(def grc-pcat (-> (Pair Str Str) (Pair Str Str) (Pair Str Str))
+  (lam (a b) (case a ((pair i d) (case b ((pair j e) (pair (str-cat i j) (str-cat d e))))))))
+
+(declare grc-reds-go (=> (List Str) Str Str I64 (List Str) (List GrcRow) (Pair Str Str)))
+(def grc-reds-go
+  (lam (ls tmp label fam fs rs)
+    (case rs
+      (nil (pair "" ""))
+      ((cons row r)
+        (case (=i (grc-row-fam row) fam)
+          (false (grc-reds-go ls tmp label fam fs r))
+          (true
+            (case (grc-eval ls tmp label fs row) ((pair ok why)
+              (grc-pcat (case ok
+                          (true (pair "" ""))
+                          (false (pair (str-cat (grc-row-id row) " ") (grc-c3 "          " (grc-row-id row) (grc-c3 ": " (grc-clip why) "\n")))))
+                        (grc-reds-go ls tmp label fam fs r))))))))))
+
+(def grc-mut-row (=> GjCount (List Str) Str Str GjCount)
+  (lam (c ls tmp line)
+    (let (w (grc-words line))
+      (let (label (grc-nth 0 w))
+        (let (fam (grc-fam-of (grc-nth 1 w)))
+          (let (k (grc-nfields fam))
+            (let (fs (grc-take k (grc-drop 2 w)))
+              (let (lab (grc-c3 label " " (grc-what label)))
+                (let (base (grc-read (grc-nth (+ 2 k) w)))
+                  (let (mut (grc-read (grc-nth (+ 3 k) w)))
+                    (case (or (<i fam 0) (or (=i (str-len base) 0) (str-eq base mut)))
+                      (true (gj-fail c lab "the mutant source is empty or equal to the base, or its family is unknown: the edit changed nothing"))
+                      (false
+                        (case (and (=i fam 0) (=i (blen (str->bytes (grc-read (grc-nth 0 fs)))) 0))
+                          (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                          (false
+                            (case (grc-reds-go ls tmp label fam fs grc-rows) ((pair reds why)
+                              (case (=i (str-len reds) 0)
+                                (true (gj-fail c lab "survived: every row of its family green"))
+                                (false
+                                  (case (str-eq reds (grc-pinned label))
+                                    (true (gj-ok c (grc-c3 lab ": RUN, killed, red set [" (str-cat reds "]"))))
+                                    (false (let (c2 (gj-fail c lab (grc-c3 "red set [" reds (grc-c3 "], pinned [" (grc-pinned label) "]"))))
+                                             (do (put why) c2))))))))))))))))))))))
+
+(declare grc-muts (=> GjCount (List Str) Str (List Str) GjCount))
+(def grc-muts
+  (lam (c ls tmp ms)
+    (case ms
+      (nil c)
+      ((cons m r) (grc-muts (grc-mut-row c ls tmp m) ls tmp r)))))
+
+(def grc-mut-names Str "MW MN MI ME MX MD MF MP MO MB MH MV MS1 MS2 MR MM MK MA MC ")
+
+(declare grc-labels (-> (List Str) Str))
+(def grc-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (grc-c3 (grc-nth 0 (grc-words m)) " " (grc-labels r))))))
+
+; F1-inner, compiled once with the base compiler to the path F1 bakes
+(def grc-inner (=> Str Str (List Str) Unit)
+  (lam (cc tmp ls)
+    (let (r (grc-compile cc (grc-get "fx f1-inner" ls) (str-cat tmp "/f1-inner")))
+      (case r
+        ((gj-ran x o e) (case (str-eq (obs-show x) "exit 0")
+                          (true unit)
+                          (false (put (str-cat "  F1-inner did not compile: " (str-cat (grc-flat (gj-obs-text e)) "\n"))))))
+        (_ (put (str-cat "  F1-inner did not compile: " (str-cat (gj-run-show r) "\n"))))))))
+
+(def gate-run-cgroup-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (grc-get "cc" ls))
+        (let (tmp (grc-get "tmp" ls))
+          (case (or (=i (str-len cc) 0) (=i (str-len tmp) 0))
+            (true (gj-tally "run-cgroup" (gj-fail gj-zero "inputs" "no cc or no tmp line was handed in")))
+            (false
+              (let (p (grc-precondition grc-probes))
+                (do (put "  host precondition: the four writes are permitted\n")
+                  (do (grc-inner cc tmp ls)
+                    (let (c1 (grc-print-rows gj-zero ls tmp grc-rows))
+                      (let (ms (grc-all "mut" ls))
+                        (let (c2 (let (got (grc-labels ms)) (let (lab "M0 the nineteen mutants are each handed in once, in order")
+                                   (case (str-eq got grc-mut-names)
+                                     (true (gj-ok c1 lab))
+                                     (false (gj-fail c1 lab (grc-c3 "got [" got (grc-c3 "], want [" grc-mut-names "]"))))))))
+                          (gj-tally "run-cgroup" (grc-muts c2 ls tmp ms)))))))))))))))

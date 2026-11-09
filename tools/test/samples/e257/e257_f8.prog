@@ -1,0 +1,16 @@
+; F8 (E257 §4, C14): a cause outside the run after the child ran is the host's
+; side. The child shell makes `c`, a child cgroup of its own run directory, and
+; lowers its runner's descriptor limit to 3 with prlimit. F8's first rmdir of the
+; run directory is EBUSY and its walk's open of its own directory is EMFILE, a
+; resource error at the runner's own directory. F8 prints the end, which needs no
+; new descriptor; the judge's own walk then removes the run directory with `c`.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "e257-show")
+
+(def e257-child Str "cd \"/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)\" && mkdir c && prlimit --pid $PPID --nofile=3:3")
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (r (e257-sh e257-child nil (dl-ms 20000)))
+      (e257-say (str-cat (e257-r-end r) (e257-r-err r))))))

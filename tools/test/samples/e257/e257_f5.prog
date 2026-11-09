@@ -1,0 +1,13 @@
+; F5 (E257 §4, C4): a run directory removed from under the runner reads removed.
+; The child shell moves itself to its parent cgroup, F5's own, and removes its
+; own run directory; F5's runner then meets ENOENT, which counts as removed.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "e257-show")
+
+(def e257-child Str "d=\"/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)\"; echo $$ > \"$d/../cgroup.procs\" && rmdir \"$d\"")
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (r (e257-sh e257-child nil (dl-ms 20000)))
+      (e257-say (str-cat (e257-r-end r) (e257-r-err r))))))

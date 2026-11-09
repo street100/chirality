@@ -1,0 +1,9 @@
+; F1-inner (E257 §4, C1): a nested runner. It spawns `/bin/sleep 1000` under
+; no deadline, so its own run cgroup gains a child run directory, and it never
+; returns: F1's runner kills it at F1's deadline and must remove both levels.
+(import "prelude/prelude")
+(import "e257-show")
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (e257-say (e257-r-end (e257-run (cons "/bin/sleep" (cons "1000" nil)) dl-unbounded)))))

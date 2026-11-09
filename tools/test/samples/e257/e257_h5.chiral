@@ -1,0 +1,23 @@
+; H5 (E257 §4, C13): a program under test that keeps its own run's cgroup reads
+; red at its row, attributed, and its judge runs on to its tally. Its one row runs a
+; shell that makes `m` in its own run cgroup and mounts a tmpfs whose source is
+; `e257` on it, and wants `gj-ran (ob-exit 0)`. The walk meets the mount, the
+; run's side: `gj-cg-fault`, a failing row naming `a mount in its subtree`, and
+; H5 exits 1 with `e257-h5: 0 passed, 1 failed`. F6 runs H5 and unmounts.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+(def e257-mount Str "d=\"/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)\"; mkdir \"$d/m\" && mount -t tmpfs e257 \"$d/m\"")
+
+(def e257_h5-main (=> I64 I64)
+  (lam (n)
+    (let (lab "H5 a shell that leaves a mount in its own run cgroup exits 0")
+      (let (r (gj-run-argv (cons "/bin/sh" (cons "-c" (cons e257-mount nil))) (dl-ms 10000) gr-none))
+        (gj-tally "e257-h5"
+          (case r
+            ((gj-ran x o e) (case (str-eq (obs-show x) "exit 0") (true (gj-ok gj-zero lab)) (false (gj-fail gj-zero lab (gj-run-show r)))))
+            (_ (gj-fail gj-zero lab (gj-run-show r)))))))))

@@ -1,0 +1,15 @@
+; F7 (E257 §4, C15): runs H6, whose path the front end bakes into `e257-h6`, by
+; `proc-spawn` and `wait`. H6 stops for the host after its child lowered H6's
+; descriptor limit; F7's own walk removes the directories H6 kept, so H6's end
+; reads `exited 99` with no `cgroup-kept`. It prints `end <H6's end>`, then H6's
+; output.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "e257-show")
+
+(def e257-h6 Str "")
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (r (e257-run (cons e257-h6 nil) (dl-ms 60000)))
+      (e257-say (e257-c3 "end " (e257-r-end r) (str-cat "\n" (e257-r-out r)))))))

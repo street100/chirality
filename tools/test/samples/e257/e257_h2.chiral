@@ -1,0 +1,23 @@
+; H2 (E257 §4, C7): a program over the floor's `run-src`, the primitive
+; `observe` is made of (lib/evidence/test-floor.chiral). It compiles a source
+; whose entry `main` returns 7 and runs it; placed by the main judge under C6's
+; shell, the run meets EAGAIN and `run-src` stops H2 with exit 99 and the
+; reserved line. A mutant floor that returns `ob-ended (re-refused e)` lets H2
+; print the refusal and exit 1. It imports no evidence/gate-judge, so it is a
+; program `judge_build` builds, which the registration witness counts as none
+; of its judges.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/test-floor")
+
+(def e257_h2-main (=> I64 I64)
+  (lam (n)
+    (case (run-src (builder "e257-h2") (str->bytes "(def main (-> I64 I64) (lam (n) 7))"))
+      ((ob-ok o b)     (case b ((builder v) (do (put (str-cat "e257-h2: ran, " (str-cat (obs-show o) "\n"))) 0))))
+      ((ob-nofile p b) (case b ((builder v) (do (put (str-cat "e257-h2: no file " (str-cat p "\n"))) 1))))
+      ((ob-nobuild m b) (case b ((builder v) (do (put (str-cat "e257-h2: no build: " (str-cat m "\n"))) 1))))
+      ((ob-nomatch p b) (case b ((builder v) (do (put (str-cat "e257-h2: no match " (str-cat p "\n"))) 1))))
+      ((ob-ended e b)  (case b ((builder v) (do (put (str-cat "e257-h2: " (str-cat (run-end-show e) "\n"))) 1)))))))

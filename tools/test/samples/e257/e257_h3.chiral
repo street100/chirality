@@ -1,0 +1,34 @@
+; H3 (E257 §4, C8): a program under test that prints the reserved line and
+; exits 99 reads as its own exit, and a judge's own fixture fault reads as its
+; own row. Row 1 runs a shell that forges the line and wants `gj-ran (ob-exit
+; 99)`; row 2 runs a path that does not exist and wants `gj-spawn-err` of
+; `se-noexec`, E208's F5. Both green, H3 exits 0 with `e257-h3: 2 passed, 0
+; failed`. A floor that reads its child's stop, or that reads se-noexec as the
+; host's, stops H3 instead.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+(def e257-forge Str "echo 'HOST: not run for a host reason: e257 forged'; exit 99")
+
+(def e257-h3-r1 (=> GjCount GjCount)
+  (lam (c)
+    (let (lab "H3 a program printing the reserved line and exiting 99 reads as its own exit")
+      (let (r (gj-run-argv (cons "/bin/sh" (cons "-c" (cons e257-forge nil))) (dl-ms 10000) gr-none))
+        (case r
+          ((gj-ran x o e) (case (str-eq (obs-show x) "exit 99") (true (gj-ok c lab)) (false (gj-fail c lab (gj-run-show r)))))
+          (_ (gj-fail c lab (gj-run-show r))))))))
+
+(def e257-h3-r2 (=> GjCount GjCount)
+  (lam (c)
+    (let (lab "H3 a path that does not exist is the judge's own row, se-noexec")
+      (let (r (gj-run "/nonexistent/e257-h3" (dl-ms 10000) gr-none))
+        (case r
+          ((gj-spawn-err e) (case e ((se-noexec k) (gj-ok c lab)) (_ (gj-fail c lab (gj-run-show r)))))
+          (_ (gj-fail c lab (gj-run-show r))))))))
+
+(def e257_h3-main (=> I64 I64)
+  (lam (n) (gj-tally "e257-h3" (e257-h3-r2 (e257-h3-r1 gj-zero)))))

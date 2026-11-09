@@ -452,7 +452,7 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 
 ### GAP-33 a bounded run whose runner is killed between `mkdirat` and `rmdir` leaves its `chirality-run-<pid>` cgroup behind, and nothing sweeps it
 
-- state:    open
+- state:    closed
 - author:   unreviewed
 - note:     none
 - level:    arc
@@ -461,7 +461,7 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - measured: **2026-10-06, E241 step 2 cgroup probe (`fff4526`, binary from `526cab9`).** Four runs through `proc-spawn` were all cleaned up. A normal child gave `exited 3` with stdout `out\n` and stderr `err\n` kept apart in 0.05 s. `sleep 1000` under `dl-ms 500` gave `timed-out` in 0.53 s. A `setsid` grandchild was killed by `cgroup.kill`: its marker was still absent 5 s later, while the same line under `timeout 1` with no cgroup wrote it. A TERM-trapping child under `gr-cleans 2000` wrote its marker. After those runs no `chirality-run-*` was left under `/sys/fs/cgroup` and no `sleep` was still running. The crash path itself was not exercised: the probe never killed a runner part-way through.
 - evidence: `docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md:177-182`, `:370-376`; `lib/lowering/tal/sys.chiral:1660` (the `mkdirat` of `<root><own>/chirality-run-<pid>`); `records/findings.md` FD-125.
 - checked:  2026-10-06
-- owner:    none. Suggested: the arc that next owns `lib/runtime/proc.chiral`, as a sweep of dead-pid `chirality-run-*` directories.
+- owner:    none. Suggested: the arc that next owns `lib/runtime/proc.chiral`, as a sweep of dead-pid `chirality-run-*` directories. ⚑ *2026-11-08: closed by `E257` (`enforcement/N68`), with no sweep (its design §4 1B rejects one): a killed runner's directory is removed by the runner above it, which survives, leaf first (Phase 59 C1), and a run is named `chirality-run-p<pid>-i<ino>`, so a stale directory is never met by a later run (C2). The outermost runner's own death leaves its directory, `tool-authority/TA17`.*
 - from:     none
 
 ### GAP-34 register custody's atomic section leaves the NMI, the SMI and a crash dump open, and no rule keeps a key word out of a general-purpose register

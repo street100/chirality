@@ -411,6 +411,7 @@ run_phase 50 "the pin reader and its SHA-256 (E248)"   pin.sh
 run_phase 56 "the zero contract pinned (E255)"   zero-contract.sh
 run_phase 57 "closure dispatch, one sum (E256)"   closure-dispatch.sh
 run_phase 58 "the effect row on the Pi, first build (E39)"   effect-row.sh
+run_phase 59 "a run's cgroup removed on every path, and HOST its own verdict (E257)"   run-cgroup.sh
 run_phase 60 "the sandboxed seal (E258)"   seal.sh
 run_phase 61 "the region-indexed buffer (E259)"   region-buffer.sh
 run_phase 70 "a label the emitter defines is refused as a def (E272)" duplicate-label.sh

@@ -1,0 +1,25 @@
+; F4 (E257 §4, C5): a mount in the subtree stops the walk on the run's side and
+; keeps its files. The child shell prints its own run directory, makes `m` in
+; it, mounts a tmpfs whose source is `e257` on `m`, makes `m/foreign/a` and
+; sleeps; the 1000 ms deadline kills it. The walk meets the mount at `m` and
+; stops with EXDEV, the run's own fault. F4 prints the end and whether
+; `foreign/a` survived, then unmounts and removes what was kept.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "e257-show")
+
+(def e257-child Str "d=\"/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)\"; echo \"$d\"; mkdir \"$d/m\" && mount -t tmpfs e257 \"$d/m\" && mkdir -p \"$d/m/foreign/a\" && exec /bin/sleep 1000")
+
+(def e257-clean Str "if [ -e \"$0/m/foreign/a\" ]; then echo present; else echo absent; fi; umount \"$0/m\" && rmdir \"$0/m\" \"$0\"")
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (r (e257-sh e257-child nil (dl-ms 1000)))
+      (let (d (e257-line1 (e257-r-out r)))
+        (case (=i (str-len d) 0)
+          (true (e257-say (e257-c3 (e257-r-end r) "; no run directory printed: " (e257-r-err r))))
+          (false
+            (let (c (e257-sh e257-clean (cons d nil) (dl-ms 20000)))
+              (e257-say (e257-c3 (e257-r-end r) "; foreign/a " (e257-c3 (e257-line1 (e257-r-out c))
+                (case (str-eq (e257-r-end c) "exited 0") (true "") (false (e257-c3 "; cleanup " (e257-r-end c) (str-cat " " (e257-r-err c)))))
+                ""))))))))))

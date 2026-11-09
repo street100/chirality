@@ -1,0 +1,18 @@
+; H1 (E257 §4, C6): a judge whose one `gj-run` meets a refusal for a host
+; reason. The main judge runs it under a shell that writes 0 to its own run
+; cgroup's cgroup.max.descendants, so the runner's mkdirat meets EAGAIN and
+; `gj-run-argv` stops H1 with exit 99 and the reserved line naming errno 11. A
+; mutant floor that returns the refusal as a row lets H1 reach its tally, exit 1.
+; Built by tools/test/run-cgroup.sh through `judge_build`, over the live lib/ and
+; over each judge-library mutant's scratch lib/.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+(def e257_h1-main (=> I64 I64)
+  (lam (n)
+    (let (r (gj-run "/bin/true" (dl-ms 10000) gr-none))
+      (gj-tally "e257-h1" (gj-fail gj-zero "H1 /bin/true under a cgroup that admits no descendant" (gj-run-show r))))))

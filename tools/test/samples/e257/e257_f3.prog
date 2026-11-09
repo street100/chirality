@@ -1,0 +1,19 @@
+; F3 (E257 §4, C3): the id is the pidfd's, distinct per run. Two runs of
+; /bin/cat /proc/self/cgroup each print their own run directory; F3 prints the
+; two lines with ` | ` between them, or a run's end where it did not exit 0.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "e257-show")
+
+(def e257-cat (=> Unit Str)
+  (lam (u)
+    (let (r (e257-run (cons "/bin/cat" (cons "/proc/self/cgroup" nil)) (dl-ms 20000)))
+      (case (str-eq (e257-r-end r) "exited 0")
+        (true (e257-line1 (e257-r-out r)))
+        (false (e257-r-end r))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (a (e257-cat unit))
+      (let (b (e257-cat unit))
+        (e257-say (e257-c3 a " | " b))))))

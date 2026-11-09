@@ -1,0 +1,33 @@
+; F2 (E257 §4, C2): a name a later run of the pid cannot meet. One shell plants
+; `chirality-run-<n>` in F2's own cgroup, with one mkdir, for the 64 pids after
+; the last pid allocated in this pid namespace (the last field of /proc/loadavg);
+; F2 then runs /bin/true eight times, each a fork whose pid lands in that range,
+; and a second shell removes the plants. Under the old name `chirality-run-<pid>`
+; each run meets a plant and is refused with EEXIST.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "e257-show")
+
+(def e257-dl Deadline (dl-ms 20000))
+
+(def e257-plant Str "d=$(dirname \"/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)\"); n=$(cut -d' ' -f5 /proc/loadavg); set --; i=1; while [ $i -le 64 ]; do set -- \"$@\" \"$d/chirality-run-$((n+i))\"; i=$((i+1)); done; mkdir \"$@\"")
+
+(def e257-unplant Str "d=$(dirname \"/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)\"); rmdir \"$d\"/chirality-run-[0-9]*")
+
+(declare e257-trues (=> I64 Str))
+(def e257-trues
+  (lam (k)
+    (case (=i k 0)
+      (true "")
+      (false
+        (let (e (e257-r-end (e257-run (cons "/bin/true" nil) e257-dl)))
+          (case (=i k 1) (true e) (false (e257-c3 e ", " (e257-trues (- k 1))))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (p (e257-sh e257-plant nil e257-dl))
+      (let (ts (e257-trues 8))
+        (let (u (e257-sh e257-unplant nil e257-dl))
+          (e257-say (e257-c3 (e257-c3 "plant " (e257-r-end p) (e257-r-err p))
+                             (e257-c3 "; true " ts "; ")
+                             (e257-c3 "unplant " (e257-r-end u) (e257-r-err u)))))))))

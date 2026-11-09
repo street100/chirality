@@ -1,0 +1,24 @@
+; H6 (E257 §4, C15): a host cause after the child ran stops a judge with 99 and
+; the line. Its one row runs C14's shell, which makes `c` in its own run cgroup
+; and lowers H6's descriptor limit to 3; H6's walk then meets EMFILE at its own
+; directory, the host's side, and `gj-run-argv` stops H6 with `cgroup not
+; removed: errno 24, then exited 0`. F7 runs H6 and its walk removes what H6
+; kept. A floor that reads the host's side as the run's scores the row and
+; exits 1.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+(def e257-prlimit Str "cd \"/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)\" && mkdir c && prlimit --pid $PPID --nofile=3:3")
+
+(def e257_h6-main (=> I64 I64)
+  (lam (n)
+    (let (lab "H6 a shell that lowers its runner's descriptor limit exits 0")
+      (let (r (gj-run-argv (cons "/bin/sh" (cons "-c" (cons e257-prlimit nil))) (dl-ms 10000) gr-none))
+        (gj-tally "e257-h6"
+          (case r
+            ((gj-ran x o e) (case (str-eq (obs-show x) "exit 0") (true (gj-ok gj-zero lab)) (false (gj-fail gj-zero lab (gj-run-show r)))))
+            (_ (gj-fail gj-zero lab (gj-run-show r)))))))))

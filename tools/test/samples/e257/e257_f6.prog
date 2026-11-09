@@ -1,0 +1,21 @@
+; F6 (E257 §4, C13): runs H5, whose path the front end bakes into `e257-h5`, by
+; `proc-spawn` and `wait`, so the mount H5's row left reaches F6 as H5's own
+; kept cgroup, `cgroup-kept (ck-run (cf-errno 18)) (exited 1)`. It prints
+; `end <H5's end>`, then H5's output, then unmounts every `e257` tmpfs under its
+; own cgroup, removes the kept directories leaf first, and prints `cleanup ok`.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "e257-show")
+
+(def e257-h5 Str "")
+
+(def e257-clean Str "s=\"/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)\"; o=$(dirname \"$s\"); awk -v o=\"$o/\" '$1==\"e257\" && index($2,o)==1 {print $2}' /proc/self/mounts | sort -r | while read -r m; do umount \"$m\" || exit 1; done && find \"$o\" -mindepth 1 -depth -type d ! -path \"$s\" -exec rmdir {} +")
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (r (e257-run (cons e257-h5 nil) (dl-ms 60000)))
+      (let (c (e257-sh e257-clean nil (dl-ms 20000)))
+        (e257-say (e257-c3 (e257-c3 "end " (e257-r-end r) "\n") (e257-r-out r)
+          (case (str-eq (e257-r-end c) "exited 0")
+            (true "cleanup ok")
+            (false (e257-c3 "cleanup " (e257-r-end c) (str-cat " " (e257-r-err c)))))))))))

@@ -1,0 +1,24 @@
+; H4 (E257 §4, C9): a judge whose child judge stopped for the host stops the
+; same way. The main judge runs it under a shell that writes 1 to its run
+; cgroup's cgroup.max.descendants; H4 runs H1, whose path the front end bakes
+; into `e257-h1`, through `gj-run-judge`. H1's run directory is the one
+; descendant admitted, so H1's own `gj-run` meets errno 11 and stops; H4 reads
+; the stop and stops with H1's cause. Its row wants H1 to exit 0, which only a
+; floor that scores the child's stop as a run reaches; that floor exits 1.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+(def e257-h1 Str "")
+
+(def e257_h4-main (=> I64 I64)
+  (lam (n)
+    (let (lab "H4 its child judge H1 ran to exit 0")
+      (let (r (gj-run-judge e257-h1 (dl-ms 30000) gr-none))
+        (gj-tally "e257-h4"
+          (case r
+            ((gj-ran x o e) (case (str-eq (obs-show x) "exit 0") (true (gj-ok gj-zero lab)) (false (gj-fail gj-zero lab (gj-run-show r)))))
+            (_ (gj-fail gj-zero lab (gj-run-show r)))))))))

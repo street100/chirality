@@ -1,0 +1,17 @@
+; F1 (E257 §4, C1): a killed nested runner's subtree is removed. F1 runs
+; F1-inner, whose path the front end bakes into `e257-inner`, under a 1000 ms
+; deadline; F1-inner's own run directory holds a child run directory when the
+; deadline kills it. F1 prints that run's end and its own cgroup.stat
+; `nr_descendants`: `timed-out (signaled 9); nr_descendants 0` when the walk
+; removed both levels.
+(import "prelude/prelude")
+(import "prelude/string")
+(import "e257-show")
+
+(def e257-inner Str "")
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (r (e257-run (cons e257-inner nil) (dl-ms 1000)))
+      (let (st (e257-line1 (e257-read (str-cat (e257-own-cg unit) "/cgroup.stat"))))
+        (e257-say (e257-c3 (e257-r-end r) "; " st))))))

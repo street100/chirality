@@ -579,3 +579,36 @@ other than the fixture's pinned one fails the row by name.
   [[elements/specs/E208-gate-judge-floor-adopted-native-SPEC]],
   [[elements/specs/E39-effect-row-SPEC]], [[arcs/tool-authority-arc]],
   [[records/findings]], [[banks/verification]].
+
+## Build notes, steps 4 and 5, 2026-11-08
+
+Built on `2ff41167` with the promoted binary, 2,048,376 B; no step builds a
+compiler that promotes, and no image moved. Phase 59 reads 35 passed, 0 failed:
+C1 to C15, M0, and the nineteen mutants, each killed on a red set pinned over
+its family's rows. Drift from the plan, measured by the implement run:
+
+- **Families.** A mutant runs only the rows its edit can reach: the native
+  library's six (MW MN MI ME MX MD) run C1 to C5 and C14 under the compiler they
+  build; the judge floor's nine run C6 to C9, C13 and C15 over H1 to H6 rebuilt
+  on their scratch `lib/`; the shell's four run C10 to C12. An H judge whose blob
+  over the scratch `lib/` equals its live blob keeps its live build.
+- **Red sets wider than §4's column, each measured; the reason read off the
+  edit.** MW C1 C5 C14: its EBUSY answer is `k` 16 on the host's side, which is
+  F4's and F8's first `rmdir` too. MN C2 C3: the old name carries no `-i`. MF C6
+  C9: H4's child H1 returns its refusal as a row and exits 1. MP C6 C7 C9 C15:
+  every stop exits 0. MM C11 C12: C11 reads `mutant_red`'s call too. Every other
+  pin is §4's one row.
+- **Deadlines.** F1 and F4 run their child under 1000 ms, where §4 says 300 and
+  500, so the nested run directory and the mount stand before the kill on a
+  loaded host. A run killed before them would read C1 vacuously green, and MW's
+  pin would then fail by name.
+- **C7.** H2 calls `run-src`, the primitive `observe` is made of, on a source
+  whose `main` returns 7, so no file or working directory enters the row.
+- **The fixtures' shared module.** `tools/test/samples/e257/e257-show.chiral`,
+  resolved as the key `e257-show` under that directory, renders each end in
+  constructor form. A linear `Reap` is consumed only as a case scrutinee there:
+  passing `(wait r)` to a function, or binding it with `let`, is a use at ω and
+  is refused as `load: field binder usage mismatch`.
+- **MD** adds two registers to `nb-cg-remove`'s frame for the sum `8192 +
+  errno`; MN takes five edits inside `nb-rb-cg`, the prefix `chirality-run-`
+  and the leaf without `-i<ino>`.

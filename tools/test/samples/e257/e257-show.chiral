@@ -1,0 +1,106 @@
+; e257-show -- what the native fixtures of E257's gate share (Phase 59,
+; docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md §4). Resolved as
+; the module key `e257-show` under the root tools/test/samples/e257, which
+; tools/test/run-cgroup.sh adds after lib and prog for its fixture blobs.
+;
+; A fixture spawns with `proc-spawn` and `wait` directly, so a refusal and a
+; `cgroup-kept` reach it as values and never stop it (SPEC §4). It prints each
+; end in its constructor form, the form the judge's wants are written in:
+; `exited 0`, `timed-out (signaled 9)`,
+; `cgroup-kept (ck-run (cf-errno 18)) (exited 1)`, `refused (se-nocgroup <path> 17)`.
+; It imports no evidence module: a fixture is a program under test.
+
+(import "prelude/prelude")
+(import "prelude/string")
+(import "ports/ports")                ; put, open-ro, read, adopt-fd, fd-close
+(import "runtime/proc")               ; proc-spawn, wait, ExitStatus, SpawnErr, CgKept
+
+(def e257-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(def e257-fault (-> CgFault Str)
+  (lam (f)
+    (case f
+      ((cf-errno n) (e257-c3 "(cf-errno " (i64->str n) ")"))
+      ((cf-live) "cf-live")
+      ((cf-grew) "cf-grew"))))
+
+(def e257-kept (-> CgKept Str)
+  (lam (k)
+    (case k
+      ((ck-host n) (e257-c3 "(ck-host " (i64->str n) ")"))
+      ((ck-run f)  (e257-c3 "(ck-run " (e257-fault f) ")")))))
+
+(declare e257-end (-> ExitStatus Str))
+(def e257-end
+  (lam (st)
+    (case st
+      ((exited c)   (str-cat "exited " (i64->str c)))
+      ((signaled g) (str-cat "signaled " (i64->str g)))
+      ((timed-out t) (e257-c3 "timed-out (" (e257-end t) ")"))
+      ((cgroup-kept w t) (e257-c3 "cgroup-kept " (e257-kept w) (e257-c3 " (" (e257-end t) ")"))))))
+
+(def e257-refusal (-> SpawnErr Str)
+  (lam (e)
+    (case e
+      ((se-nomem) "se-nomem")
+      ((se-noexec n) (str-cat "se-noexec " (i64->str n)))
+      ((se-badargv) "se-badargv")
+      ((se-nocgroup p n) (e257-c3 "se-nocgroup " p (str-cat " " (i64->str n))))
+      ((se-cgroup-kept p n w) (e257-c3 "se-cgroup-kept " p (e257-c3 " " (i64->str n) (str-cat " " (e257-kept w))))))))
+
+; one run: its end in constructor form, or `refused (<SpawnErr>)`, and what it
+; wrote to stdout and stderr.
+(data E257R () (e257-r (end Str) (out Str) (err Str)))
+
+(def e257-r-end (-> E257R Str) (lam (r) (case r ((e257-r e o x) e))))
+(def e257-r-out (-> E257R Str) (lam (r) (case r ((e257-r e o x) o))))
+(def e257-r-err (-> E257R Str) (lam (r) (case r ((e257-r e o x) x))))
+
+(def e257-fin (-> ExitStatus Bytes Bytes E257R)
+  (lam (st out err) (e257-r (e257-end st) (bytes->str out) (bytes->str err))))
+
+; the linear Reap is consumed as a case scrutinee, its only use the type admits
+; there: each arm rebuilds the end it matched for e257-fin.
+(def e257-run (=> (List Str) Deadline E257R)
+  (lam (argv dl)
+    (case (proc-spawn argv dl gr-none)
+      ((sp-err e) (e257-r (e257-c3 "refused (" (e257-refusal e) ")") "" ""))
+      ((sp-ok c)
+        (case c
+          ((child r out err)
+            (case (wait r)
+              ((exited k)        (e257-fin (exited k) out err))
+              ((signaled g)      (e257-fin (signaled g) out err))
+              ((timed-out t)     (e257-fin (timed-out t) out err))
+              ((cgroup-kept w t) (e257-fin (cgroup-kept w t) out err)))))))))
+
+; a shell line through /bin/sh -c, its extra arguments $0 onward
+(def e257-sh (=> Str (List Str) Deadline E257R)
+  (lam (script args dl)
+    (e257-run (cons "/bin/sh" (cons "-c" (cons script args))) dl)))
+
+; a small file's bytes, "" when it does not open. One read: the files a
+; fixture reads (/proc/self/cgroup, cgroup.stat) are far below 64K.
+(def e257-read (=> Str Str)
+  (lam (path)
+    (let (fd (open-ro (bcat (str->bytes path) nul-byte)))
+      (case (<i fd 0)
+        (true "")
+        (false
+          (let (b (read fd 65536))
+            (let ((1 cap (adopt-fd fd)))
+              (do (fd-close cap) (bytes->str b)))))))))
+
+; the text before the first newline
+(def e257-line1 (-> Str Str)
+  (lam (s)
+    (let (k (str-find s "\n"))
+      (case (<i k 0) (true s) (false (str-sub s 0 k))))))
+
+; this process's own cgroup directory, from the `0::<path>` line
+(def e257-own-cg (=> Unit Str)
+  (lam (u)
+    (str-cat "/sys/fs/cgroup" (str-strip-prefix "0::" (e257-line1 (e257-read "/proc/self/cgroup"))))))
+
+(def e257-say (=> Str I64)
+  (lam (s) (do (put (str-cat s "\n")) 0)))

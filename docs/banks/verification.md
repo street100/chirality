@@ -165,7 +165,7 @@ suite, not a number, and not the fixpoint.
   own inline phases only; five sub-scripts re-derived the compiler and two more
   went through `bin/chirality`, so seven phases silently ran under `B1` during an
   admission run. Fixed at `ce593c4` and mechanized as `ledger-lint` **check P**
-  (a suite script naming `scaffold/build/B1` must consult `CHIRALITY_BIN`).
+  (a suite script naming `scaffold/build/B1` must consult `CHIRALITY_BIN`). A phase's third ending, NOT RUN for a host reason, is Shard 10 (§7).
 
 ### Shard 4 — DDC / diverse double-compilation · **BUILT-compare-core (E53); a second disjoint leg standing (E166)**
 - **What.** Wheeler's construction: two provenance-disjoint legs compile the same
@@ -768,3 +768,38 @@ would have shipped green had it not been run.
 - [[status-ledger]] — build-state authority for every claim in §2.
 - [[banks/evidence-and-split]] — category C, cross-checked truth where proof runs
   out; DDC's quorum shard lives there too.
+
+---
+
+## 7. Shard 10: the HOST verdict, a phase's third ending · **BUILT (E257, 2026-11-08)**
+
+- **What.** A run the host refused, or a cgroup the host kept, says nothing
+  about the program under test, so it ends neither green nor red: exit 99 and
+  one reserved line, `HOST: not run for a host reason: <cause>`, read by the
+  code and the line together. The code alone is a program's own exit. FD-32
+  (`records/findings.md:505`) surveyed the precedent, Automake's hard error and
+  TAP's bail out.
+- **Home.** `lib/evidence/host-stop.chiral`, the one owner of the line, the code
+  and the causes: `host-stop` (`:83`) prints and exits, `host-spawn-cause`
+  (`:71`) reads which refusals are the host's, `host-stopped?` (`:104`) reads a
+  child judge's stop. `gj-run-argv` and `gj-run-judge`
+  (`lib/evidence/gate-judge.chiral:168`, `:193`) and `run-src`
+  (`lib/evidence/test-floor.chiral:142`) stop through it. In the shell,
+  `host_stopped` and `suite_verdict` (`tools/test/judge.sh:62`, `:73`) are read by
+  `run_phase` and Phase 2 (`tools/test/run-tests.sh:139`, `:115`) and by the
+  file's last command, `suite_verdict "$fail" "$host"`, which prints NOT RUN and
+  returns 99 when a phase stopped and nothing failed; `mutant_red` (`tools/test/mutant.sh:174`) marks
+  such a leg VOID, so it neither convicts a mutant nor lets it survive.
+- **Which side a kept cgroup reads.** A cause inside the run's own subtree, a
+  mount, a member moved back in after it emptied, a subtree that kept growing,
+  is the run's own red, `ck-run`, and a judge's row reads it as failing with the
+  cause named. A cause outside it, the runner's own directory or its resources,
+  is `ck-host` and stops the judge (`lib/runtime/proc.chiral`, `CgKept`).
+- **Build-state.** BUILT and GATING. Phase 59 (`tools/test/run-cgroup.sh`,
+  `prog/gate-run-cgroup.chiral`), 35/0, measured on `2ff41167`: sixteen rows and
+  nineteen mutants, each killed on its pinned red set, the HOST rows C6 to C13
+  and C15 among them.
+- **What it does not reach.** A root program under test acting on the host
+  outside its run reads HOST, which is never green and misattributes (Phase 59
+  C14, C15); running it without root is `tool-authority/TA18`. The outermost
+  runner's own death leaves its directory, `TA17`.
