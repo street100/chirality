@@ -413,6 +413,7 @@ run_phase 57 "closure dispatch, one sum (E256)"   closure-dispatch.sh
 run_phase 58 "the effect row on the Pi, first build (E39)"   effect-row.sh
 run_phase 60 "the sandboxed seal (E258)"   seal.sh
 run_phase 61 "the region-indexed buffer (E259)"   region-buffer.sh
+run_phase 70 "a label the emitter defines is refused as a def (E272)" duplicate-label.sh
 run_phase 71 "i64->str over the unsigned magnitude (E273)"   i64-str.sh
 run_phase 72 "bitwise transfer functions over the refinement domain (E275)" refine-bits.sh
 run_phase 73 "a let's inferred type does not outlive its binder (E276)" let-escape.sh

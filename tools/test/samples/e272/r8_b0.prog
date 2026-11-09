@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(import "ports/stdio")
+(def $b0 (-> I64 I64) (lam (n) (+ n 1)))
+(def compile-main (=> I64 I64) (lam (n) (do (put (str-cat "alloc " (str-cat (i64->str ($b0 41)) "\n"))) 20)))

@@ -1,3 +1,5 @@
+; E272: a def named after a label the emitter defines is refused (PRB-131).
+; want: exit 1, `duplicate label (the emitter defines this label for itself): heapptr`
 (import "prelude/prelude")
 (import "ports/stdio")
 (def heapptr (-> I64 I64) (lam (n) (+ n 1)))

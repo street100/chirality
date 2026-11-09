@@ -1833,14 +1833,14 @@
 
 ### PRB-131 a user def named `heapptr` compiles, and the program prints nothing and exits 1
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - note:     none
 - level:    element
 - about:    the duplicate-label gate `first-dup-go`, `lib/lowering/compile-emit.chiral:177-184`, against the heap cell label read at `:369` and by `lib/lowering/x64/mach.chiral:487`, `:503`
 - claim:    A compiled program computes what its checked source means, or stops. A def whose name collides with a runtime label is refused, as `nb-i64s` and `nb-sys-exit-group` are.
 - measured: **2026-11-06**, found by the rule probes as E-F5 and re-run at `3c373a40`. `runs_def_named_heapptr.prog` defines `(def heapptr (-> I64 I64) …)` and puts `alloc 42`. `bin/chirality run` prints nothing and exits 1. `control_def_renamed_heapptr.prog` is the same program with the def renamed `hp-ctl`, and it prints `alloc 42` and exits 20. `first-dup-go` compares object fns against linked `TIFn` names only (`compile-emit.chiral:177-184`). `heapptr` is an assembler data cell: `compile-emit.chiral:399` looks it up and `x64/mach.chiral:487` and `:503` load and store through it. The probes infer that the allocator's cell resolves to the def's code label and did not trace it. They also found `heapbase`, `heapend` and `heapreserve` behave normally as def names, which was not re-run here.
-- evidence: `tools/test/samples/punch/runs_def_named_heapptr.prog`, `tools/test/samples/punch/control_def_renamed_heapptr.prog`; `lib/lowering/compile-emit.chiral:177-184`, `:369`; `lib/lowering/x64/mach.chiral:487`, `:503`
+- evidence: fixed 2026-11-08 by `E272`, which refuses the fixture at `chirality check` with `duplicate label (the emitter defines this label for itself): heapptr`: `tools/test/samples/e272_reject_def_named_heapptr.prog` (Phase 12 reject group, Phase 70 R1), `tools/test/samples/e272/c1_hp_ctl.prog` (Phase 70 C1), `tools/test/duplicate-label.sh`, `prog/gate-duplicate-label.chiral`; `lib/lowering/compile-emit.chiral:177-184`, `:400`; `lib/lowering/x64/mach.chiral:487`, `:503`
 - checked:  2026-11-06
 - owner:    `lowering-and-emit/LE36`
 - from:     none

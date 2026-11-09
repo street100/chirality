@@ -1,0 +1,274 @@
+; gate-duplicate-label.chiral -- E272's native judge, suite phase 70
+; (docs/elements/specs/E272-duplicate-label-SPEC.md §3 step 2, §4). A raw entry
+; module (records/author-calls.md:698), its entry `gate-duplicate-label-main`,
+; built by tools/test/judge.sh's `judge_build` with the promoted binary and run
+; last by tools/test/duplicate-label.sh, which hands it its inputs on stdin as
+; lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where every compile's ELF is written
+;   fx <row> <blob>       a row's source resolved under lib:prog with nothing
+;                         appended (each defines its own compile-main). The
+;                         rows import prelude/prelude and ports/stdio, which no
+;                         mutant edits, so one blob serves every compiler
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                         prog/compiler.prog over a scratch lib/ with one edit
+;                         (none for M0), the file it edited, and the edited copy
+;
+; Each compile is a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <out>` (prog/gate-region-buffer.chiral's form): a gj-run child
+; inherits the judge's stdin, already read to EOF, so the shell opens the blob
+; and the exit code and stderr are the compiler's. C1's ELF runs through gj-run,
+; and its exit and stdout are the observation. Every deadline is here.
+;
+; D is `duplicate label (the emitter defines this label for itself): `. A
+; refused row matches D followed by its own label; a bare `duplicate label`
+; does not count, since that prefix is first-dup-go's too.
+;
+;   R1  tools/test/samples/e272_reject_def_named_heapptr.prog, a def heapptr
+;       (PRB-131)                                    refused, exit 1, D heapptr
+;   R2-R6  e272/r2..r6: a def heapbase, heapend, heapreserve, arena-grow,
+;       nb-heap-allocated, the other five labels x-fin defines
+;                                                    refused, exit 1, D <label>
+;   R7  e272/r7_lit0.prog, a def $lit0 (a literal cell's label)
+;                                                    refused, exit 1, D $lit0
+;   R8  e272/r8_b0.prog, a def $b0 (a branch label)  refused, exit 1, D $b0
+;   C1  e272/c1_hp_ctl.prog, PRB-131's control       compiles; the ELF prints
+;                                                    `alloc 42` and exits 20
+;   C2  e272/c2_nb_bcat.prog, a def nb-bcat          refused, exit 1, with
+;       first-dup-go's message and not D
+;
+; The mutants, each a compiler over a scratch lib/ run over every row, its
+; source asserted to differ from the base (M0 excepted) and its whole red set
+; pinned (SPEC §4):
+;   M0  no edit: the mutants' path itself      red set empty
+;   M1  asm-reloc: m-insert-new back to m-insert, today's replacing insert
+;                                              R1-R8 compile
+;   M2  compile-emit: first-dup-go reads an empty image
+;                                              C2 answers D nb-bcat
+;   M3  asm-reloc: the table refuses on its first insert, naming e272-m3
+;                                              R1-R8 and C1
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gdl-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gdl-get key r)))))))
+
+(def gdl-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gdl-all key r)))
+          (false (gdl-all key r)))))))
+
+(def gdl-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gdl-nth (-> I64 (List Str) Str))
+(def gdl-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gdl-nth (- i 1) r)))))))
+
+(def gdl-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+(def gdl-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+; ---- one compile, one run --------------------------------------------------
+(def gdl-deadline Deadline (dl-ms 120000))
+
+(def gdl-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+                   (cons cc (cons blob (cons out nil))))))
+      gdl-deadline gr-none)))
+
+(def gdl-exit (-> Obs I64) (lam (o) (case o ((ob-exit c) c) (_ (- 0 1)))))
+
+; the first line of a child's stderr, for a failing row's reason
+(def gdl-head (-> Str Str)
+  (lam (s) (let (i (str-find s "\n")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GdlRow () (gdl-row (label Str) (ok Bool) (why Str)))
+
+(def gdl-d Str "duplicate label (the emitter defines this label for itself): ")
+(def gdl-fdg Str "duplicate label (an object def collides with the linked runtime): ")
+
+; where row `id`'s ELF goes when compiler `tag` builds it
+(def gdl-out (-> Str Str Str Str) (lam (tmp tag id) (gdl-c3 tmp "/" (gdl-c3 tag "." id))))
+
+; a refuse row: the compile exits 1 with `want` on stderr and, when `unwanted`
+; is not empty, without it
+(def gdl-refuse (=> Str (List Str) Str Str Str Str Str Str GdlRow)
+  (lam (cc ls tmp tag id title want unwanted)
+    (let (lab (gdl-c3 id " " title))
+      (let (r (gdl-compile cc (gdl-get (str-cat "fx " id) ls) (gdl-out tmp tag id)))
+        (case r
+          ((gj-ran x o e)
+            (let (code (gdl-exit x))
+              (let (err (gj-obs-text e))
+                (case (=i code 1)
+                  (false (gdl-row lab false (gdl-c3 "exit " (i64->str code) (gdl-c3 ", want exit 1; stderr: " (gdl-head err) ""))))
+                  (true
+                    (case (str-contains err want)
+                      (false (gdl-row lab false (gdl-c3 "no \"" want (str-cat "\" on stderr: " (gdl-head err)))))
+                      (true
+                        (case (and (<i 0 (str-len unwanted)) (str-contains err unwanted))
+                          (true (gdl-row lab false (gdl-c3 "stderr holds \"" unwanted (str-cat "\": " (gdl-head err)))))
+                          (false (gdl-row lab true ""))))))))))
+          (_ (gdl-row lab false (gj-run-show r))))))))
+
+; a run row: the compile exits 0, and the ELF exits `code` printing `out`
+(def gdl-runs (=> Str (List Str) Str Str Str Str I64 Str GdlRow)
+  (lam (cc ls tmp tag id title code want)
+    (let (lab (gdl-c3 id " " title))
+      (let (elf (gdl-out tmp tag id))
+        (let (r (gdl-compile cc (gdl-get (str-cat "fx " id) ls) elf))
+          (case r
+            ((gj-ran x o e)
+              (case (=i (gdl-exit x) 0)
+                (false (gdl-row lab false (gdl-c3 "compile exit " (i64->str (gdl-exit x)) (str-cat ": " (gdl-head (gj-obs-text e))))))
+                (true
+                  (let (r2 (gj-run elf gdl-deadline gr-none))
+                    (case r2
+                      ((gj-ran x2 o2 e2)
+                        (let (got (gdl-c3 "exit " (i64->str (gdl-exit x2)) (str-cat ", stdout " (gj-obs-text o2))))
+                          (let (wnt (gdl-c3 "exit " (i64->str code) (str-cat ", stdout " want)))
+                            (case (str-eq got wnt)
+                              (true (gdl-row lab true ""))
+                              (false (gdl-row lab false (gdl-c3 "got " got (str-cat ", want " wnt))))))))
+                      (_ (gdl-row lab false (str-cat "the ELF " (gj-run-show r2)))))))))
+            (_ (gdl-row lab false (gj-run-show r)))))))))
+
+; every row, in SPEC §4's order, compiled by `cc`, ELFs under tmp/<tag>.<row>
+(def gdl-rows (=> Str (List Str) Str Str (List GdlRow))
+  (lam (cc ls tmp tag)
+    (cons (gdl-refuse cc ls tmp tag "R1" "a def named heapptr is refused (PRB-131)" (str-cat gdl-d "heapptr") "")
+    (cons (gdl-refuse cc ls tmp tag "R2" "a def named heapbase is refused" (str-cat gdl-d "heapbase") "")
+    (cons (gdl-refuse cc ls tmp tag "R3" "a def named heapend is refused" (str-cat gdl-d "heapend") "")
+    (cons (gdl-refuse cc ls tmp tag "R4" "a def named heapreserve is refused" (str-cat gdl-d "heapreserve") "")
+    (cons (gdl-refuse cc ls tmp tag "R5" "a def named arena-grow is refused" (str-cat gdl-d "arena-grow") "")
+    (cons (gdl-refuse cc ls tmp tag "R6" "a def named nb-heap-allocated is refused" (str-cat gdl-d "nb-heap-allocated") "")
+    (cons (gdl-refuse cc ls tmp tag "R7" "a def named $lit0, a literal cell's label, is refused" (str-cat gdl-d "$lit0") "")
+    (cons (gdl-refuse cc ls tmp tag "R8" "a def named $b0, a branch label, is refused" (str-cat gdl-d "$b0") "")
+    (cons (gdl-runs cc ls tmp tag "C1" "PRB-131's control compiles, prints alloc 42 and exits 20" 20 "alloc 42\n")
+    (cons (gdl-refuse cc ls tmp tag "C2" "a def named nb-bcat keeps first-dup-go's message" (str-cat gdl-fdg "nb-bcat") gdl-d)
+          (the (List GdlRow) nil)))))))))))))
+
+(declare gdl-reds (-> (List GdlRow) Str))
+(def gdl-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case r
+          ((gdl-row l ok w)
+            (case ok
+              (true (gdl-reds q))
+              (false (gdl-c3 (gdl-nth 0 (gdl-words l)) " " (gdl-reds q))))))))))
+
+(declare gdl-print (=> GjCount (List GdlRow) GjCount))
+(def gdl-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q)
+        (case r
+          ((gdl-row l ok w)
+            (case ok
+              (true (gdl-print (gj-ok c l) q))
+              (false (gdl-print (gj-fail c l w) q)))))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column.
+(def gdl-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M0") "")
+          ((str-eq label "M1") "R1 R2 R3 R4 R5 R6 R7 R8 ")
+          ((str-eq label "M2") "C2 ")
+          ((str-eq label "M3") "R1 R2 R3 R4 R5 R6 R7 R8 C1 ")
+          (else "?"))))
+
+(def gdl-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M0") "the mutants' path over an unedited scratch lib/")
+          ((str-eq label "M1") "offs->tree inserts with m-insert again, today's replacing insert")
+          ((str-eq label "M2") "first-dup-go reads an empty image: (first-dup-go nil nil)")
+          ((str-eq label "M3") "the table refuses on its first insert, naming e272-m3")
+          (else "an unknown mutant"))))
+
+(def gdl-mut-row (=> GjCount (List Str) Str Str GjCount)
+  (lam (c ls tmp line)
+    (let (w (gdl-words line))
+      (let (label (gdl-nth 0 w))
+        (let (lab (gdl-c3 label " " (gdl-what label)))
+          (let (base (gdl-read (gdl-nth 2 w)))
+            (let (mut (gdl-read (gdl-nth 3 w)))
+              (let (m0 (str-eq label "M0"))
+                (case (or (=i (blen base) 0) (and (not m0) (str-eq (bytes->str base) (bytes->str mut))))
+                  (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                  (false
+                    (case (=i (blen (gdl-read (gdl-nth 1 w))) 0)
+                      (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                      (false
+                        (let (reds (gdl-reds (gdl-rows (gdl-nth 1 w) ls tmp label)))
+                          (case (and (not m0) (=i (str-len reds) 0))
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gdl-pinned label))
+                                (true (gj-ok c (gdl-c3 lab ": RUN, red set [" (str-cat reds "]"))))
+                                (false (gj-fail c lab (gdl-c3 "red set [" reds (gdl-c3 "], pinned [" (gdl-pinned label) "]"))))))))))))))))))))
+
+(declare gdl-muts (=> GjCount (List Str) Str (List Str) GjCount))
+(def gdl-muts
+  (lam (c ls tmp ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gdl-muts (gdl-mut-row c ls tmp m) ls tmp r)))))
+
+(def gdl-mut-names Str "M0 M1 M2 M3 ")
+
+(declare gdl-labels (-> (List Str) Str))
+(def gdl-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (gdl-c3 (gdl-nth 0 (gdl-words m)) " " (gdl-labels r))))))
+
+(def gate-duplicate-label-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gdl-get "cc" ls))
+        (let (tmp (gdl-get "tmp" ls))
+          (let (c1 (gdl-print gj-zero (gdl-rows cc ls tmp "base")))
+            (let (c2 (case (str-eq (gdl-get "mode" ls) "full")
+                       (true
+                         (let (ms (gdl-all "mut" ls))
+                           (gdl-muts
+                             (gj-row c1 "M the four mutants SPEC §4 names are each handed in once"
+                               (ex (obk-given "M") (ob-bytes (str->bytes gdl-mut-names)) (pv-meaning "docs/elements/specs/E272-duplicate-label-SPEC.md §4 The mutants"))
+                               (ob-bytes (str->bytes (gdl-labels ms))))
+                             ls tmp ms)))
+                       (false c1)))
+              (gj-tally "duplicate-label" c2))))))))
