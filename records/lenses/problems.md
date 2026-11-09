@@ -2676,7 +2676,7 @@
 - state:    OPEN
 - found:    2026-11-08, by `emitted-speed/X16`'s design (`docs/arcs/parts/emitted-speed-X16.md`)
 - claim:    `nb-poll`, `nb-sys-getdents64` and `nb-sys-wait4` hand the kernel a caller's cell typed as immutable `Bytes` to write into. Literals are interned, so the write lands in the one shared copy.
-- measured: Pass the literal `"00000000"` to `nb-poll`, then print the same literal: it reads `000000 \0`. Probe `p/alias1.prog` under the session scratchpad's `x16/`.
+- measured: Pass the literal `"00000000"` to `nb-poll`, then print the same literal: it reads `000000 \0`. Probe `p/alias1.prog` under the session scratchpad's `x16/`. ⚑ *Narrowed by `memory-discipline/M16`'s design: `nb-sys-getdents64` and `nb-sys-wait4` are reached from no surface name (`extern does not lower`) and every call site hands them a fresh cell, so only `nb-poll` and the `poll` routing key reach a program's `Bytes`; a program declaring `(extern poll (=> Bytes I64 I64 I64))` itself reaches `nb-sys-poll` today (probe `q2-poll.prog`), closed by `E262`'s cut of that key.*
 - checked:  2026-11-08
 - owner:    `memory-discipline/M16`, opened 2026-11-08
 
@@ -2697,4 +2697,13 @@
 - measured: A 40 KB literal costs 779 MB; about 45 KB reaches the 1024 MB cap.
 - checked:  2026-11-08
 - owner:    `surface-syntax/SY7` (the reader's bounds: token length, file size and any expansion bounded, each refusal naming the bound)
+
+### PRB-198 `read` with a negative count crashes a checked program
+
+- state:    OPEN
+- found:    2026-11-08, by `memory-discipline/M16`'s design (`docs/arcs/parts/memory-discipline-M16.md`)
+- claim:    `read` and `read-key` take an unrefined count, and a negative count makes a fresh cell with a negative length word.
+- measured: `(read 0 -16)` in a checked program exits 139, with stdin a terminal or `/dev/null` (probe `q4-read-neg.prog` under the session scratchpad's `m16/`).
+- checked:  2026-11-08
+- owner:    `memory-discipline/M16`: the count refined `(> 0)` below `2^59` at both seats
 
