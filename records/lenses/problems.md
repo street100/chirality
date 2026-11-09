@@ -2625,3 +2625,13 @@
 - measured: With `(data Bx ((A (type 0))) (mk (v A)))` and `(data V () (vv))`, `(def z I64 (case (mk V) ((mk t) 0)))` checks `OK` at `Bx (type 0)`, and `(case (mk (type 0)) ...)` is accepted at `Bx (type 1)`. No route to Girard's paradox was found, since the type `(Bx (type 0))` is refused wherever it is written (the audit's probes r2 and r4).
 - checked:  2026-11-08
 - owner:    `checker-core/CK56`, opened 2026-11-08; composes with `E290` and `E291`, which edit the same function
+
+### PRB-190 the hand-written TAL builders write constructor tags as literals that nothing checks against the declarations
+
+- state:    OPEN
+- found:    2026-11-08, by `lowering-and-emit/LE40`'s design (`docs/arcs/parts/lowering-and-emit-LE40.md`)
+- claim:    67 `ti-cona` instructions in `lib/lowering/tal/sys.chiral` and 1 in `lib/lowering/tal/bytes.chiral` build constructor cells with tags written as numbers. No check compares a literal tag with the position of the constructor in its data declaration.
+- measured: Reorder the two constructors at `lib/ports/sock.port:38-40`: `sys.chiral:930` still builds `sp-ok` at tag 0, which now names the other constructor, and the program's case takes the wrong arm, the same confusion as PRB-188 reached from the builder.
+- checked:  2026-11-08
+- owner:    `lowering-and-emit/LE41`, opened 2026-11-08
+
