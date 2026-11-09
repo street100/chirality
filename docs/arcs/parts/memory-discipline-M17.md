@@ -262,7 +262,7 @@ No NEEDS-AUTHOR.
 ## 5c. The gate
 
 Every gate is chirality, judge native, front end shell (`records/author-calls.md:546`, `:547`);
-every row owes a run mutant (`:549`). Phase 101, `tools/test/arena-huge.sh` and
+every row owes a run mutant (`:549`). Phase 105, `tools/test/arena-huge.sh` and
 `prog/gate-arena-huge.chiral`, on the Phase 61 judge pattern.
 
 - **The host row first.** The front end reads `/sys/kernel/mm/transparent_hugepage/enabled`.
