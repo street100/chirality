@@ -1392,3 +1392,5 @@ LOCK bin/chirality-bin: 294b32ac for E263 from `3b3356f8` (binary `725b93d8`).
 SUITE: 294b32ac running /workspace/wt-294b32ac/w263 from the E263 build's step 0.
 
 **Added after the E300 SPEC draft.** Phase 111; pin reader `pin-decl` in a new `lib/lowering/tal/hand-resolve.chiral` (E309's step 0 waits on it); internal sums `HRbOwn`, `HRbLoop`, `HRbCg`, `HRbEnd`; blocked until `E262` builds; R1 needs one compiler build inside the phase under 2048 MB; `sys-check`'s walker gains a walking arm (a refusing arm would flag the tree's own `sys-lib`; `checked-sys-lib` has no readers). Owed: research pinning the GHC and OCaml prior art (MO170). Queue: **MO171** `pipeline-audit` SPEC on `E300`.
+
+**Added after the E309 SPEC audit (PASS, audited).** A tenth `bt` carrier (`emit-jtb-bodies`); `bool-true-tag` moves to an x64-free `lib/lowering/tal/bool-tag.chiral`. E309's step 0 waits on E300's reader: `pin-decl` with `hdecl-dctors` in `lib/lowering/tal/hand-resolve.chiral` (E300 SPEC `3f4b245a`, x64-free), which the E300 audit (MO171, running) confirms returns the constructor list E309 needs.
