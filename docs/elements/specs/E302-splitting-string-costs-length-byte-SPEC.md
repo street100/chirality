@@ -3,7 +3,7 @@ element: E302
 slug: splitting-string-costs-length-byte
 title: **Splitting a string costs its length, and a byte is found with its bounds in the type**
 design: arcs/parts/text-tools-P6.md
-status: draft
+status: audited
 updated: 2026-11-09
 ---
 
@@ -18,7 +18,7 @@ prefix `c455d4ad46b474a3`. Every `lib/` and `prog/` line cited below was re-read
 design measured at `85f84fe4` and its audit at `11ff1100`; the lines it cites in
 `lib/prelude/string.chiral` and `lib/lowering/tal/bytes.chiral` are unchanged here. No
 compile, build, suite or census ran in this run; static reads and greps only. The probes
-the design and its audit ran sit in the session scratchpad under `p6/` and `p6/audit/`,
+the design and its audit ran sit in the session scratchpad under `p6/` and `p6/audit/`, the re-audit's under `e302pin/`,
 and step 3 restates each one it relies on as a tracked subject.
 
 **Revisited, for re-audit.** The negative-start arm of `nb-bfind-from` (design question 6)
@@ -52,6 +52,13 @@ it the tracked `bin/chirality-resolve-bin`; step 1 edits `split-lines` in the sa
 so the two go one at a time, and if `E299` lands first, step 1 rebuilds and promotes the
 resolver binary as `E299`'s promotion does. `E277` holds the `bin/chirality-bin` lock as
 this is written (commit `615c894e`); every build here waits on it.
+`E262` (`docs/elements/ledger.md:515`, unbuilt) moves every compiler-known name's fixed type
+into one leaf and retires `E259`'s per-name pins into it
+(`docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md:74`, `:76`). If `E262` lands
+first, step 2's pin is the edit of `str-find-from`'s row text to the refined declaration and
+adds no `Judg` arm; if this element lands first, `E262` takes the pin into its leaf as it takes
+`E259`'s 23. Both edit `lib/module/loader.chiral` and `lib/typing/diag.chiral`, one writer at
+a time.
 
 ## 1. Deliverable
 
@@ -116,8 +123,8 @@ program runs (`FD-137`).
 | `nb-bfind-from`, `lib/lowering/tal/bytes.chiral:354-379` | `start < 0` through the bounds routine, then `hlen - start < nlen` returning `-1` (design question 5, `E267`'s arm order) | the sum at `:358`, the compare at `:359`, the `-1` arm at `:373-377`, `nregs` 15. The routine is a member of `native-lib`, which every image carries whole (`lib/lowering/compile-emit.chiral:345-346`) | agrees: the wrap half needs no fail, and the negative half is refused at check by the seat (rows below), so the routine holds no negative arm. ⚑ *TT-04: read "the negative half: **refuses**"* |
 | the ending, `E204`'s pure library | the negative arm ends *"as `E267`'s bounds arms end, `nb-arena-fail` with -22"* until `E176` builds (design question 6) | `pure-lib-offender` refuses at emit a `native-lib` routine whose `ti-call` names a routine outside `native-lib`, or which holds a `ti-sys` (`lib/lowering/compile-emit.chiral:291-299`, `:310-316`, applied at `:380-381`). `nb-arena-fail` is one `ti-sys 231` (`lib/lowering/tal/sys.chiral:118-123`) in `sys-lib` (`:2939`). Phase 37 pins the refusal by name: row E1 builds a compiler whose `nb-id` calls `nb-arena-fail` and wants *"nb-id calls nb-arena-fail outside native-lib"* (`tools/test/extern-honesty.sh:150-154`). `E267`'s arms are in `sys.chiral`, outside `native-lib`, which is why they may call it. `TInstr` holds no trapping instruction (`lib/lowering/tal/ir.chiral:21-37`) | not reached: no arm in this element ends the process (TT-04). It still refuses `E176`'s own trap inside `native-lib`, PRB-211's |
 | `str-find-from`'s declaration, `lib/prelude/prelude.chiral:85` | the start refined `(>= 0)` (design question 6 as amended) | `(extern str-find-from (-> Str Str I64 I64))`; a refinement atom is a constant or an operand level (`:122-127`), so `(>= 0)` is spellable; `E259`'s refined extern seats (`lib/memory/buf.chiral:41-47`) are the precedent | agrees: `(extern str-find-from (-> Str Str (refine I64 (>= 0)) I64))` |
-| the pin | a declaration at another type refused, as `E259`'s 23 names are | `load-extern-buf` keys a fixed type by name and refuses a mismatch with `jg-buf-type` (`lib/module/loader.chiral:614-625`, the refusal at `:620`), whose message names a buffer operation (`lib/typing/diag.chiral:483`); `erase.chiral:162` maps the name to `nb-bfind-from` whatever type declared it | constrains: a fixed-type entry for `str-find-from` and a judgment arm of its own beside `jg-buf-type` (`diag.chiral:116`, `:483`); the re-audit reads whether `diagnostics/V4`'s pinned files move with a new arm |
-| the callers | each start shown `(>= 0)` | 36 calls in 15 files (grep over `lib/`, `prog/`, `tools/`, comment lines excluded): one literal 0 (`prog/prose-lint.prog:189`), 12 sums, 23 binders. `E275`'s rules do not add (`lib/typing/refine.chiral:169-173`), so a sum into the seat is refused and the same sum let-bound and guarded once checks (`q6/sum.prog`, `q6/guard.prog`, design question 6). Step 1 removes `dispatch-table.chiral:51` and adds `su-splitn-go`'s call | constrains: step 2's caller rule |
+| the pin | a declaration at another type refused, as `E259`'s 23 names are | `load-extern-buf` keys a fixed type by name and refuses a mismatch with `jg-buf-type` (`lib/module/loader.chiral:614-625`, the refusal at `:620`), whose message names a buffer operation (`lib/typing/diag.chiral:483`); `erase.chiral:162` maps the name to `nb-bfind-from` whatever type declared it | constrains: a stage `load-extern-find` ahead of `load-extern-seal` in `load-extern`'s chain (`:626-646`, the call at `:646`), comparing a declaration of `str-find-from` by `conv` to the fixed type and refusing a mismatch with a judgment arm of its own beside `jg-buf-type` (`diag.chiral:116`, `:483`), every other name falling through; `E259`'s carrier and `Unit` tests do not apply to it. The pin is the only route left: `load-extern` refuses a second declaration of a name already in scope (`:639`), and a program whose closure lacks `prelude/prelude` declaring `(extern str-find-from (-> Str Str I64 I64))` compiles today and runs a start of -5 (session probe `e302pin/ownbare2.prog`, exit 1). With the refined declaration, `str-find-from` passed to a parameter at `(-> Str Str I64 I64)` and annotated at that type are refused, *"type mismatch"*, and let-bound then applied at -5 refused, *"cannot prove refinement"* (`e302pin/hof.prog`, `the.prog`, `letb.prog`); a program's own `(extern nb-bfind-from …)` is refused at compile, *"extern does not lower"* (`e302pin/nbown2.prog`), since `erase-prim` routes by the surface name alone (`erase.chiral:162`, `:280-281`). `diagnostics/V4`'s pinned files, `tools/test/diag.sh` and `tools/test/samples/e157_diag.prog` (`tools/test/doc.sh:598-601`), enumerate `Reason` and do not move; Phase 24 counts `Judg`'s arms, 48 (`tools/test/arity.sh:548`), and its M7 restores an arm by matching the declaration's last line (`:566-572`, wanting 49 at `:571`) |
+| the callers | each start shown `(>= 0)` | 36 calls in 15 files (grep over `lib/`, `prog/`, `tools/`, comment lines excluded): one literal 0 (`prog/prose-lint.prog:189`), 12 sums, 23 binders. `E275`'s rules do not add (`lib/typing/refine.chiral:169-173`), so a sum into the seat is refused and the same sum let-bound and guarded once checks (`q6/sum.prog`, `q6/guard.prog`, design question 6). Step 1 removes `dispatch-table.chiral:51` and adds `su-splitn-go`'s call | constrains: step 2's caller rule and its census table, which lists every site. Two binders are a find's hit under its own `(<i _ 0)` false arm (`prog/gate-shamir.chiral:268`, `prog/prapanca/core/flow.chiral:630`) and check at the refined seat as they stand (`e302pin/hit.prog`, the form). `flat-next-line` and `flat-end-of-line` reach `flat-line-end`'s parameter and are passed as values to `zb-move` at `(-> Str I64 I64)` (`prog/scriba/init-loader.chiral:232`, `:256`; `prog/scriba/command-loop.chiral:328`), so their parameter cannot take the refined seat without moving `zb-move`'s type |
 | the hand-TAL callers | not named | `nb-rb-own` (`lib/lowering/tal/sys.chiral:1678`) calls `nb-bfind-from` at `:1726` with a hit plus 4, and `:2122` with a record offset plus 19, by name below the surface seat | agrees: neither passes through the seat; their starts are non-negative by their routines, and `enforcement/N19`'s trapping byte instructions are the floor's line beneath them |
 | `nb-bslice`, `bytes.chiral:128-162` | out of this element's scope: *"Other callers of `str-sub` are `E176`'s"* (design §Position sweep, the slice row) | `PRB-209`'s owner line, written after the audit, assigned this element *"a run-time arm for a computed index past it"*; TT-04 returned it to `E176` (`records/lenses/problems.md` PRB-209). The routine tests `j < i` alone (`:150-151`) and copies `j - i` bytes (`:156-158`); the comment at `:131-132` says `j > len` faults and that `str-starts-with` depends on it | out of scope: `E176`'s beyond the split's own slices, which P1 holds by construction (TT-04) |
 | the end arm's reach | not named | `docs/arcs/diagnostics-arc.md:280` holds `diagnostics/L6`, open and unminted: *"every call through `nb-bslice` whose range rests on a local guard is shown in range or repaired before `E176`'s trap ships"*. `str-starts-with` reads `(str-sub s 0 (str-len prefix))` (`lib/prelude/string.chiral:14-17`) and `complete-prefix` the same (`prog/scriba/completion.chiral:5-10`), each past the subject's end on a longer prefix (`docs/arcs/parts/diagnostics-L5.md:110-113`) | out of scope with the end arm: `E176`'s, `L6` before it |
@@ -152,8 +159,11 @@ Three commits and two promotions. Steps 1 and 2 are compiler source; step 3 is t
 
 - Phase 106 free: no `run_phase 106` in `tools/test/run-tests.sh`, and no SPEC, arc part
   or record naming it.
-- `E299`, `E300`, `E267` and `E176` read in `docs/elements/ledger.md`; a built `E300` puts
-  step 2 in its named forms, a built `E299` adds the resolver binary's rebuild to step 1.
+- `E299`, `E300`, `E267`, `E176` and `E262` read in `docs/elements/ledger.md`; a built `E300`
+  puts step 2 in its named forms, a built `E299` adds the resolver binary's rebuild to step 1,
+  a built `E262` makes step 2's pin a row edit in its leaf (Order).
+- Phase 24's `Judg` count read off `tools/test/arity.sh:548` and M7's at `:571`; `E277`, or
+  any element landing first, may have moved both.
 - Every line cited in §2 re-read; a moved line is re-pinned in the commit and not
   re-decided.
 - The `str-split` census re-taken by grep over `lib/`, `prog/` and `tools/` for `.chiral`
@@ -252,13 +262,16 @@ Three commits and two promotions. Steps 1 and 2 are compiler source; step 3 is t
   `prog/gate-i64-str.chiral`, `prog/scriba/str-edit.chiral`,
   `prog/scriba/chiral-mode.chiral`, `prog/prapanca/chatter/orchestrate.chiral`,
   `prog/prapanca/chatter/egress.chiral` and `prog/prapanca/core/flow.chiral`;
-  `tools/test/samples/e39/corpus.tsv`; `prog/gate-region-buffer.chiral` (`Q`'s want and a
+  `tools/test/arity.sh` (Phase 24's two counts); `tools/test/samples/e39/corpus.tsv`; `prog/gate-region-buffer.chiral` (`Q`'s want and a
   note at its end).
 - **Change:**
   - `prelude.chiral:85` reads `(extern str-find-from (-> Str Str (refine I64 (>= 0)) I64))`.
   - `loader.chiral`: `str-find-from` gets a fixed type and is refused at any other by a
-    judgment of its own beside `jg-buf-type`, in `load-extern-buf`'s form (`:614-625`);
-    `diag.chiral` gains the arm at `:116` and its message beside `:483`.
+    judgment of its own beside `jg-buf-type`, in `load-extern-buf`'s form (`:614-625`), as
+    the stage `load-extern-find` §2 names; `diag.chiral` gains the arm on its own line above
+    `:117`, so M7's needle on the declaration's last line still matches once, and its message
+    beside `:483`. `arity.sh`'s count at `:548` reads 49 and M7's want at `:571` 50, each
+    message naming this element's arm, or one more than step 0 read.
   - `nb-bfind-from-t` (`:354-379`): the sum at `:358` and the compare at `:359` become
     `hlen - start` by `op-sub` and `op-lti` against `nlen`, true answering `-1` as
     `:373-377` does; else the match walk at `:361-372` unchanged. No `start < 0` arm: the
@@ -275,7 +288,21 @@ Three commits and two promotions. Steps 1 and 2 are compiler source; step 3 is t
     the refined seat on its def, and that def's callers are classified by this rule in
     turn. A parameter one of whose callers can pass a negative value is a reachable
     negative start, `PRB-206`'s route, and stops the step for a `revisit`; it is never
-    answered by a guard returning not-found.
+    answered by a guard returning not-found. A def passed as a value at an unrefined function
+    type keeps its parameter plain, since the refined arrow is refused there (§2, the pin
+    row); its call into the next def is guarded only where the consumer's value is shown
+    non-negative at the consumer, and otherwise stops the step the same way.
+  - The census at `a7c6c699`, 36 calls, the form each takes:
+
+    | class | sites | form |
+    |---|---|---|
+    | literal | `prog/prose-lint.prog:189` (`0`) | stays |
+    | a hit under its own `(<i _ 0)` false arm | `prog/gate-shamir.chiral:268`, `prog/prapanca/core/flow.chiral:630` | stays; checks as it stands |
+    | a sum at the call | `lib/protocol/wire.chiral:93`; `lib/evidence/pin-text.chiral:391`, `:476`; `prog/gate-test-floor.chiral:149`; `prog/scriba/str-edit.chiral:669`; `prog/prapanca/chatter/egress.chiral:98`; `prog/prapanca/core/flow.chiral:722`, `:726`, `:730`, `:842`, `:846`, `:850` | let-bound and guarded |
+    | a let-bound sum | `prog/scriba/str-edit.chiral:830` (`next-start`), `prog/prapanca/core/flow.chiral:635` (`start`) | guarded at the binder |
+    | a parameter whose callers pass `0` or a sum | `su-replace-go` (`lib/prelude/string.chiral:180`, callers `:183`, `:190`); `pt-ticks-go` (`lib/evidence/pin-text.chiral:387`, `:397`, `:401`); `gj-count-from` (`lib/evidence/gate-judge.chiral:374`, `:377`, `:392`); `text-data-go` (`prog/shape-census.prog:450`, `:453`, `:457`); `gsh-braces` (`prog/gate-shamir.chiral:265`, `:270`, `:379`); `gtf-exit-at` (`prog/gate-test-floor.chiral:116`, `:123`, `:134`); `gi-exit-at` (`prog/gate-i64-str.chiral:108`, `:115`, `:124`); `str-search-backward-from` (`prog/scriba/str-edit.chiral:665`, `:658`, `:672`); `line-start-offset` (`:717`, `:720`, `:744`); `cm-jump-go` (`prog/scriba/chiral-mode.chiral:125`, `:128`, `:133`, `:511`); `cm-count-nl` (`:139`, `:142`, `:451`, `:505`, `:507`); `last-index-go` (`prog/prapanca/chatter/orchestrate.chiral:140`, `:143`, `:151`); `pure-count` (`prog/prapanca/core/flow.chiral:424`, `:427`, `:469`, `:470`); `last-quote-go` (`:709`, `:712`, `:732`); `bodies-scan-go` (`:718`, `:742`, `:743`); step 1's `su-splitn-go` | refined seat; each sum guarded at its call |
+    | a parameter whose callers pass another def's value | `str-split-n-onto` (`prog/scriba/str-edit.chiral:732`), fed `line-start-offset`'s result at `:745`; `next-field` (`prog/prapanca/core/flow.chiral:838`), fed `recover-key`'s parameter at `:857`, itself fed `0` at `:881`, `:883` and `next-field`'s own offset at `:859`; `flat-line-end` (`prog/scriba/str-edit.chiral:809`), fed by `flat-end-of-line` (`:818`) and `flat-next-line` (`:824`), both values to `zb-move` (§2), by `flat-join-line` (`:988`), `flat-blank-line?` (`:1233`) and two sums (`:1243`, `:1247`) | refined seat, traced by the rule one def further; `zb-move`'s `zb-path-offset` (`prog/scriba/command-loop.chiral:335`) is the value to show non-negative or stop on |
+    | removed by step 1 | `lib/evidence/dispatch-table.chiral:51` | goes |
   - A census before the edit, in the commit message: every `str-find-from` call after
     step 1 (36 at `a7c6c699`, less `dispatch-table.chiral:51`, plus `su-splitn-go`'s), its
     start classified as a literal, a sum, a local binder or a parameter, each parameter
@@ -286,7 +313,8 @@ Three commits and two promotions. Steps 1 and 2 are compiler source; step 3 is t
   2. Guard the callers under today's unrefined declaration. Every root importing an edited
      file compiles, and its subjects' output is unchanged.
   3. Refine the declaration and add the pin. `bin/chirality check` on every root; a
-     refusal is a caller step 2 missed, classified by the same rule. Step 3's N rows run.
+     refusal is a caller step 2 missed, classified by the same rule. Step 3's N and C rows
+     run.
   4. Run the BUILD RULE to gen3: `C1`, `C2`, `C3`, a non-empty check before every `cmp`,
      `C2 == C3` the expected first agreement, and gen2 compared with gen3 whatever it reads
      (`bytes.chiral:134-146`).
@@ -306,8 +334,8 @@ Three commits and two promotions. Steps 1 and 2 are compiler source; step 3 is t
 - **Target:** new `prog/gate-split.chiral` (the judge), new `tools/test/split.sh` (the
   driver), new `tools/test/samples/e302/` (the subjects), one line of
   `tools/test/run-tests.sh`, `tools/test/apply-word.sh` (`E185_BASE_REV`'s default, after
-  step 2), the ledger row at `docs/elements/ledger.md:555` and `E302`'s catalog row, both
-  rewritten to the amended packet (design §6, ⚑ TT-04), the roster row in
+  step 2), the ledger row at `docs/elements/ledger.md:555` (its rung; the re-audit wrote its
+  text and the catalog row's to the amended packet, design §6), the roster row in
   `docs/arcs/text-tools-arc.md`, rows appended at the end of
   `records/text-tools.md`.
 - **Change:** §4's rows and mutants. The subjects import `prelude/prelude`,
@@ -376,11 +404,20 @@ live.
     at start 2, `hlen - nlen`, answers `-1` for `"b"` and 2 for `"c"`.
   - **N, the negative start (`PRB-206`, needs step 2):** N1 `(str-find-from "abc" "b" -5)`
     and the same at `-1` refused by `bin/chirality check` with *"cannot prove
-    refinement"*, and at `0` checking; N2 a program declaring
-    `(extern str-find-from (-> Str Str I64 I64))` refused at load with the pin's message;
-    N3 a start bound by a guarded sum, the form step 2 writes, checking and answering as
-    today. Today `-5` answers 2 after reading before the cell
-    (`docs/arcs/parts/enforcement-N20.md:93`).
+    refinement"*, and at `0` checking; N2 a program whose closure lacks
+    `prelude/prelude` declaring `(extern str-find-from (-> Str Str I64 I64))` refused at load
+    with the pin's message, where today it compiles and runs a start of -5
+    (`e302pin/ownbare2.prog`); N3 a start bound by a guarded sum, the form step 2 writes,
+    checking and answering as today; N4 `str-find-from` passed to a parameter at
+    `(-> Str Str I64 I64)` and annotated at that type refused, *"type mismatch"*, and
+    let-bound then applied at -5 refused, *"cannot prove refinement"* (`e302pin/hof.prog`,
+    `the.prog`, `letb.prog`); N5 a program's own `(extern nb-bfind-from (-> Str Str I64 I64))`
+    refused at compile, *"extern does not lower"* (`e302pin/nbown2.prog`). Today `-5`
+    answers 2 after reading before the cell (`docs/arcs/parts/enforcement-N20.md:93`).
+  - **C, the callers (needs step 2):** `bin/chirality check` on each root whose closure
+    holds a file of step 2's census, the driver listing the roots by import closure, each
+    `OK`; the list's file set equals the census's 14 files after step 1, read off the
+    driver's own grep, so a new caller fails the row until it is classified.
   - **P, the slice (`PRB-209`):** P1, by construction: for every S input, the pieces'
     lengths plus the separator's length times the piece count less one equal `str-len s`,
     and every piece equals `ref-str-split`'s, so no piece reads past its source.
@@ -406,6 +443,9 @@ live.
     scratch `lib/`: N1 red, `-5` checking and answering 2.
   - MN2 (needs step 2), the pin dropped, a compiler: N2 red, the bare declaration
     loading.
+  - MG (needs step 2), the guard at `lib/protocol/wire.chiral:93` dropped back to the bare
+    sum over a scratch tree: C red on that file's roots, *"cannot prove refinement"*, and no
+    other C row moves.
   - The one-byte dispatch carries no correctness mutant: sent to `su-splitn-go`, every
     piece is the same and only speed moves, as `E304`'s aligned head carries none
     (`docs/elements/ledger.md:557`). A wall clock over 32,000,000 bytes is recorded beside
@@ -416,7 +456,7 @@ live.
   Phase 61 green against `Q` (unchanged after step 1, re-pinned after step 2), Phase 25
   green against the moved base revision after step 3.
 - **Done when:** Phase 106 is green with MS, MT, MR, MB, ML and MP each reading its
-  predicted red set; W and N green with MW, MN1 and MN2 reading theirs;
+  predicted red set; W, N and C green with MW, MN1, MN2 and MG reading theirs;
   step 1's promoted binary came out of `C1 == C2` and step 2's out of `C2 == C3` with gen3
   run; the A figures before and after are in `records/text-tools.md`.
 
