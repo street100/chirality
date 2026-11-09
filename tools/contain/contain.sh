@@ -37,10 +37,12 @@
 # removed, never counted. Each lane sets its own cap, reserve and wait once in
 # its environment (CHIRALITY_CONTAIN_MB, CHIRALITY_CONTAIN_RESERVE_MB,
 # CHIRALITY_CONTAIN_WAIT) or per call; nothing here is reconfigured per lane.
-# MemAvailable already excludes what the session uses now, so the reserve
-# covers growth only. On the 8 GB VM (about 6.8 GB available) with the 512 MB
-# reserve, two suites at the 3072 default fit at once; a third waits. At 1024
-# the budget admitted one suite and three lanes ran in series (2026-11-08).
+# On the 8 GB VM (about 6.8 GB available) the 1024 MB reserve admits one suite
+# at the 3072 default beside 1024 MB compiles, and that is intended: the
+# judges' compile deadlines (gate-test-floor's 300 s) are calibrated for a
+# machine running one suite, and two suites at once pushed six Phase 12
+# fixtures past the deadline, each burning the full 300 s and reading red
+# (2026-11-08). Memory would admit two; time does not.
 # Where the cgroup or namespace cannot be made, the run is refused;
 # CHIRALITY_UNCONTAINED=1 runs it bare, on the caller's say-so.
 
@@ -51,14 +53,14 @@ usage: tools/contain/contain.sh [-m MB] [-t SECONDS] [-r MB] [-w SECONDS] -- COM
   -m MB       memory cap for this run         (default CHIRALITY_CONTAIN_MB, else 3072)
   -t SECONDS  kill the run after this long    (default none)
   -r MB       reserve kept free for the session, outside every cap
-                                              (default CHIRALITY_CONTAIN_RESERVE_MB, else 512)
+                                              (default CHIRALITY_CONTAIN_RESERVE_MB, else 1024)
   -w SECONDS  wait this long for the cap to fit beside the other contained runs
               before refusing with exit 125   (default CHIRALITY_CONTAIN_WAIT, else 1800)
 U
   exit 2
 }
 MEM="${CHIRALITY_CONTAIN_MB:-}"; TMO=""
-RESERVE="${CHIRALITY_CONTAIN_RESERVE_MB:-512}"; WAIT="${CHIRALITY_CONTAIN_WAIT:-1800}"
+RESERVE="${CHIRALITY_CONTAIN_RESERVE_MB:-1024}"; WAIT="${CHIRALITY_CONTAIN_WAIT:-1800}"
 while getopts "m:t:r:w:" o; do
   case "$o" in m) MEM="$OPTARG" ;; t) TMO="$OPTARG" ;; r) RESERVE="$OPTARG" ;; w) WAIT="$OPTARG" ;; *) usage ;; esac
 done
