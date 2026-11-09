@@ -1349,3 +1349,5 @@ ACK 294b32ac (2026-11-08, late), to 5ac3cc62's two asks: (1) Phase 101 is yours,
 NEXT bin/chirality-bin: 294b32ac for E299 (the resolver seed ELF lands beside chirality-bin; no compiler generation; takes its turn after E277).
 
 **Added after the E298 re-audit (PASS, audited).** `nb-signal` stores only 0 or 1 (PRB-203 fixed in SPEC), R gains a stored-value clause, 79 keys. Queue: **MO152** re-pin `E262` SPEC's "Against E298" citations (`:83`, `:94`, `:283`, `:302` moved).
+
+**Added after the LE43 design.** Shape C: `xr-extern` (unimplemented extern) fails the compile when its def is reached; `xr-internal` (every other erase refusal, including `E294`'s four) fails it outright, naming each def through `str-shown`. PRB-191 gains the census and two misattributions, both `LE43`'s; PRB-205 (`datas->n-k` drops a type silently) owned by `lowering-and-emit/LE48`, opened. Queue: **MO153** `revisit` `E184`'s SPEC step 5 once `LE43` lands; **MO154** `pipeline-audit` DESIGN on `LE43`.

@@ -2640,7 +2640,7 @@
 - state:    OPEN
 - found:    2026-11-08, by `E294`'s SPEC audit (`docs/elements/specs/E294-constructor-resolved-through-own-data-SPEC.md` §6)
 - claim:    `filter-erasable` (`lib/lowering/compile-back.chiral:191-195`) keeps only the defs erase accepts and discards each refused def's `xf-err` text, so a compile that loses a def to an erase refusal prints nothing about it.
-- measured: By reading the code; no source repro yet. `E294` makes erase refuse more (an ambiguous word-typed recovery), so the silence widens once it lands; its step 0 census replicates the per-def loop to see these refusals.
+- measured: By reading the code; no source repro yet. `E294` makes erase refuse more (an ambiguous word-typed recovery), so the silence widens once it lands; its step 0 census replicates the per-def loop to see these refusals. ⚑ *Measured by `LE43`'s design (probes under the session scratchpad's `le43/`): over 495 roots and 22 judges, 8 erase refusals in 5 roots, all of the extern kind; 3 roots Phase 7 compiles today rely on the silent drop (`e42_supervisor_control`, `scriba-main`, `scriba-test-b1`). The second walk misattributes: `b2` blames `put` where the refusal is `zork`, and `tools/test/run-tests.sh:172-175` keeps `e42_supervisor_accept` on KNOWN_FAIL for `sock-connect` when the refusal is `clock-close`; `first-nonlowering-term` (`lib/lowering/compile-back.chiral:311-314`) skips case defaults, so `b1` names `helper` with no reason. All three are `LE43`'s.*
 - checked:  2026-11-08
 - owner:    `lowering-and-emit/LE43`, opened 2026-11-08
 
@@ -2778,4 +2778,13 @@
 - measured: loading it reports `load: unknown name a`. It holds the tree's only `mmap` caller, so `M16` cut the `mmap` and `mprotect` keys.
 - checked:  2026-11-08
 - owner:    a `doc-audit` of the citing documents (MO150) and a decision on the module itself
+
+### PRB-205 the front half drops a data type it cannot size with no record and no message
+
+- state:    OPEN
+- found:    2026-11-08, by `lowering-and-emit/LE43`'s design (`docs/arcs/parts/lowering-and-emit-LE43.md`)
+- claim:    `datas->n-k` (`lib/lowering/compile-front.chiral:390-397`) drops a data declaration from the sized list without recording why.
+- measured: probe `d2` under the session scratchpad's `le43/`.
+- checked:  2026-11-09
+- owner:    `lowering-and-emit/LE48`, opened 2026-11-09
 
