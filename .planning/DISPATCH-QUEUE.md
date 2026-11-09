@@ -1258,3 +1258,16 @@ LOCK bin/chirality-bin: 294b32ac for E272 from `95bedaca` (E276 step 1's binary 
 **Added after the E294 audit (PASS, audited).** Phase 58's blob re-recorded at steps 1 and 2; the census replicates the per-def loop and names the judges; Phase 97 gates MK by K1 to K3. PRB-191 (an erase-refused def dropped silently) owned by `lowering-and-emit/LE43`. For EN-25's owner: `run-tests.sh:366-368`'s reason for keeping `tal-check.sh` off the suite is stale (G18 green, no `def ck-prog` in the compiler blob).
 
 **Added after the CK53 design.** Shape C: one escaper `str-shown`, `\\xHH` beside `\\n \\t \\" \\\\`, on seven routes; order E292, CK53, CK55. PRB-182 gains the resolver and `sexp-brief` routes; PRB-192 (a name spelling a printer marker) owned by `CK53`'s audit; Shard 3 corrected (PRB-102 open; `sexp-brief` unbounded; the marker class). MO12 gains CWE-150 and `bug-classes.md:505`'s unmeasured terminal claim; MO51 gains `lib/surface/pretty.chiral:256`'s stale `render.chiral:175-176`. Queue: **MO132** `pipeline-audit` DESIGN on `CK53`.
+
+## Performance wave, six items (2026-11-08, session 294b32ac, at the author's direction)
+
+The author: *"pick 6 items total to build. idc from what. Whatever is going to do the highest value amount of optimization is all the concern. Our mem handling is most the reason we're 70x."* The hole wave on this claim stops after E272 and E241 land; E283's finished edits stay in `/workspace/wt-294b32ac/w283` for a later carry. The measured ground (`docs/benchmarks/crypto-kernel-allocation.md` §4, E282's trace): half of every retired instruction is a stack-slot load or store, serialization through byte cells is 43% of the block, product cells 11%. The six, in the order their value and readiness put them:
+
+1. **`emitted-speed/X19`**, `rd-packed`: slots retired, a register allocator outside the TCB proposing placements that a small checker verifies (the ratified `rd-packed-cert.md`). The 50% item. Rostered today; design, audit, mint, SPEC, audit, then build.
+2. **E265** (`X1`), the transparent one-field type. Audited, ready.
+3. **E263** (`X2`), the n-ary return. Audited, ready; E264 builds on it.
+4. **E264** (`X3`), product unboxing across direct calls: `Q4`'s four lanes in slots, the cell never built (D1). Audited, ready.
+5. **`emitted-speed/X11`**, called-once inlining, RESCOPED around `:767`: a one-site callee whose caller recurses through a non-tail call is refused until X19 lands (every call boundary spills every live vreg today). Design audited; a revisit writes the rescope, then mint and SPEC.
+6. **The native import resolver in the fixture and build path** (PRB-59): fifteen shell files still fork the bash provider, measured at 82% of the September suite; every measurement of items 1 to 5 runs through it.
+
+**Claimed from the memopts instance's list:** E263, E264, E265 (its block named "E263 -> E266 (lowering)"); E266, E267, E268 and the kernel series stay theirs. **Order of promotion** under the lock above: E265, E263, E264, then X11's element, then X19's steps; the resolver promotes nothing. **Measurement:** a baseline on a quiet machine first (one floor-sized fixture's compile split into resolve, check, full; the self-build; the suite wall clock), re-taken after every landing, recorded in `docs/benchmarks/`.
