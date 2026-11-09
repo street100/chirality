@@ -1231,4 +1231,4 @@ Paused on the author's word (the host was overloaded). Session 795d33d3. Scratch
 
 One tracked binary, one fixpoint of HEAD's whole blob: two instances promoting in the same window each ship a binary without the other's change, and the second to land rebuilds (E272 was rebuilt on `9cff46ee` while E276 step 1 promoted `05e5a733` at `51641795`; its `06659755` is discarded). From here: **before starting a generation build that will promote, append one line here, `LOCK bin/chirality-bin: <session> for E<#> from <HEAD>`; land, then append `RELEASE bin/chirality-bin: <session>, E<#> at <commit>`.** An instance that finds a live LOCK (no RELEASE after it) builds nothing that promotes until the release appears; non-promoting work (bench tools, judge-only gates, designs, SPECs, revisits) runs freely. A build for one element's step counts as one lock; a kernel series takes and releases per step.
 
-LOCK bin/chirality-bin: 294b32ac for E272 from `HEAD` at this writing (E276 step 1's binary included).
+LOCK bin/chirality-bin: 294b32ac for E272 from `95bedaca` (E276 step 1's binary included).
