@@ -1390,3 +1390,5 @@ LOCK bin/chirality-bin: 5ac3cc62 for E277 from `fe255002`.
 RELEASE bin/chirality-bin: 5ac3cc62, E277 at `b95fdeef` (binary `725b93d8`, 2,060,664 B). E263 (294b32ac) is next per the agreed order; this lane's next is E278 with E279.
 LOCK bin/chirality-bin: 294b32ac for E263 from `3b3356f8` (binary `725b93d8`).
 SUITE: 294b32ac running /workspace/wt-294b32ac/w263 from the E263 build's step 0.
+
+**Added after the E300 SPEC draft.** Phase 111; pin reader `pin-decl` in a new `lib/lowering/tal/hand-resolve.chiral` (E309's step 0 waits on it); internal sums `HRbOwn`, `HRbLoop`, `HRbCg`, `HRbEnd`; blocked until `E262` builds; R1 needs one compiler build inside the phase under 2048 MB; `sys-check`'s walker gains a walking arm (a refusing arm would flag the tree's own `sys-lib`; `checked-sys-lib` has no readers). Owed: research pinning the GHC and OCaml prior art (MO170). Queue: **MO171** `pipeline-audit` SPEC on `E300`.
