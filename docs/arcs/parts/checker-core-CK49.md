@@ -81,8 +81,8 @@ name `Value`, which the kernel defines (`kernel.chiral:25-35`). Two renderers re
 | `dg-doc`, `diag.chiral:576`, mismatch arm `:598-616` | yes: both through `pp-of` over one `pp-safe-prefix` | none under `lib` or `prog`; gate fixtures only (`tools/test/doc.sh:398`, `tools/test/pretty.sh:593`) |
 
 So on every live path the quoted terms are built and dropped. A refusal is also absorbed on one
-search path: `solve-slots` (`kernel.chiral:1323-1338`) infers a constructor argument to solve a
-type parameter and, on `tc-err`, moves on (`:1338`). The argument's refusal, quote included, is
+search path: `solve-slots` (`kernel.chiral:1371-1386`) infers a constructor argument to solve a
+type parameter and, on `tc-err`, moves on (`:1386`). The argument's refusal, quote included, is
 computed and discarded, and the program's reported reason is another one (probe s2c: `cannot
 infer type parameters of bx`).
 
@@ -298,7 +298,7 @@ lambda at a function-typed index, so loading never evaluates it (`CK44` r0).
 | s0c | s0 with `(lam (z) 1)` | `load: type mismatch`, 0.24 s | control; the quoted terms are dropped |
 | s1 | `(extern e I64)`, `(def h (-> (w x I64) (Tag (lam (z) Ω))) e)` | **killed, 626 MB, 1.4 s** | the `want` quote does the same |
 | s1c | s1 with `(lam (z) 1)` | `load: type mismatch`, 0.28 s | control |
-| s2 | s0's `e`, `(def h2 (-> (w y I64) I64) (lam (y) y))`, `(def b I64 (case (bx (h2 e)) ((bx v) v)))` | **killed, 626 MB, 1.3 s** | the refusal inside `solve-slots`' inference of `bx`'s argument (`kernel.chiral:1338`) quotes too |
+| s2 | s0's `e`, `(def h2 (-> (w y I64) I64) (lam (y) y))`, `(def b I64 (case (bx (h2 e)) ((bx v) v)))` | **killed, 626 MB, 1.3 s** | the refusal inside `solve-slots`' inference of `bx`'s argument (`kernel.chiral:1386`) quotes too |
 | s2c | s2 with `(lam (z) 1)` | `load: cannot infer type parameters of bx`, 0.25 s | control: the argument's mismatch was absorbed and another reason reported |
 | s3 | s0's `e`, `(def h (-> (w x I64) (Tag (lam (z) Ω))) e)` | **killed, 653 MB, 1.1 s** | no refusal: the comparison of two equal codomains enters `Ω` (`CK44` r1's eta). The comparison's route, `E7`'s; this row does not change it |
 | s3c | s3 with `(lam (z) 1)` on both sides | `OK`, 0.58 s | control |

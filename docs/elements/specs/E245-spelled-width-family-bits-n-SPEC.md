@@ -1363,7 +1363,7 @@ lines and `:571-572` read 39 on both, M7's needle at `:567` is the text of
 declaration at `:99`, its arms on `:100-113`; fixed from `:101-113` at
 `:1219`). Plus one, three, one, one and two reads 39 and 40, 42 and 43, 43 and
 44, 44 and 45, 46 and 47, as `:286`, `:340`, `:731`, `:1003` and `:365` say.
-`dg-judg-msg`'s arms run from `:436`, beside `(jg-pure-crossing)`'s at `:470`;
+`dg-judg-msg`'s arms run from `:436`, beside `(jg-pure-crossing)`'s at `:477`;
 the new message shares no needle another row reads.
 
 **`E250`'s reuse.** `E250` step 1's load sits in the same `Bits` rule and calls
