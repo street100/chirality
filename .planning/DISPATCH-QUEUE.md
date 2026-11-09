@@ -1420,3 +1420,5 @@ NEXT bin/chirality-bin: 5ac3cc62 for E278 with E279 (built in `/workspace/wt-5ac
 **Added after the E311 SPEC draft.** Phase 113; three mutant red sets corrected; the build edits E279's Phase 77 judge (`BIND`); R8's source is copied from an untracked `e243` fixture into `samples/e311/`. Queue: **MO177** `pipeline-audit` SPEC on `E311`.
 
 **Added after the CK38 design.** Shape B: `narrow-branch` reads the connective's body from the signature and narrows the one arm that produced the branch (`and` true, `or` false, `not` both); lands after `E307` (wider narrowing exposes PRB-48 otherwise); `E286`'s MT2 re-taken; census 62 `and` and 35 `or` guards gain facts. PRB-196 gains the prelude-redefinition route (`:740`'s subject). Queue: **MO178** `pipeline-audit` DESIGN on `CK38`.
+
+**Added after the CK38 audit (PASS, minted `E312`).** The recursion reads each argument once (row B1 and a mutant cover the 2^d shape); census recounted to 44 `and` guards in 22 files and 19 `or` in 10; rows for `not`'s false branch and parameter order. Owed: research on Typed Racket and TypeScript narrowing.

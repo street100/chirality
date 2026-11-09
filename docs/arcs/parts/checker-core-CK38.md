@@ -78,8 +78,8 @@ comparison `case` directly in an arm of another on a shared variable:
 
 | shape | count | relies on narrowing today |
 |---|---|---|
-| `(case (and C1 C2) …)` | 62 in 29 files, 31 with a shared variable | none: all check today, so CK38 adds facts to their true branches and refuses none of them once `E307` stands |
-| `(case (or C1 C2) …)` | 35, 18 with a shared variable | none, the same, false branches |
+| `(case (and C1 C2) …)` | 62 in 29 files, 31 with a shared variable. The audit's recount over the same files reads 60 in 29 with any operand, and 44 in 22 with every operand a literal or a bare name | none: all check today. The 44 gain a fact from each conjunct in their true branches; a conjunct with a computed operand gains nothing (`oper-of` `lib/typing/kernel.chiral:1764-1768`), so the rest gain at most one. None is refused once `E307` stands |
+| `(case (or C1 C2) …)` | 35, 18 with a shared variable. Recount: 35 in 19 files with any operand, 19 in 10 with atom operands | none, the same, false branches |
 | nested comparison guards giving a lower and an upper bound on one variable | 20 paths in 12 files | one carries a refined seat: `bbuf-fill-from` (`lib/memory/buf.chiral:79-88`) nests `(<i i 0)` false inside-out to `(<i i n)` true to reach `bbuf-put`'s index `(refine I64 (>= 0) (< n))` (`:60`). The other 19 clamp a value (`lib/protocol/vt-parser.chiral:321-322`) or order two values; no refined seat sits under them |
 
 So the tree holds one caller written around the gap, and the memory arc's G5
@@ -153,6 +153,39 @@ inline arm's body), recurse on it under `cn`. If two arms survive, learn
 nothing. Each recursion is on a strict subterm of the guard, since a body's
 results are parameters or literals, so it terminates without fuel.
 
+**Each argument is read at most once.** A surviving arm whose result is the
+same parameter its case scrutinizes, `(lam (x) (case x (true x) (false false)))`,
+would send two recursions into one argument, and a guard nesting that
+connective `d` deep would cost `2^d` reads: the checker-bomb class of
+[[banks/attack-position]] Shard 8 (`docs/banks/attack-position.md:162`). The
+rule recurses once there. The two readings name one fact when the arm's
+constructor is the branch's, and when it is the other the branch is dead and
+either reading is vacuous. Distinct parameters bind distinct argument
+positions and an inline case's scrutinee and arm body are disjoint, so the
+work is linear in the guard's size, plus one `sig-global-body` lookup per
+spine (`lib/typing/kernel.chiral:400-401`), the same lookup the spine's
+inference already pays for its type.
+
+**Which body is read.** The body bound to the name when the use is checked,
+the newest `sig-add-global` entry (`lib/module/loader.chiral:79-80`). Three
+cases read nothing and narrow nothing:
+
+| head | why nothing |
+|---|---|
+| a forward-declared global between its `declare` and its `def` | its stored body is the placeholder `(t-type 0)` (`lib/module/loader.chiral:415-428`), no lambda |
+| a connective bound to a variable, `(let (f and) (case (f a b) …))`, or a partial application bound by `let` | the head is a `t-var`, outside the spine arm |
+| a body whose arm result is a call, a recursive or effectful connective | outside the arm condition |
+
+The body that runs is the one read, because `bin/chirality check` links: probe
+`dup`, a def `myand` with the prelude `and`'s body, a use, then a second
+`myand` whose body is `true`, is refused as `duplicate label (an object def
+collides with the linked runtime): myand`, the refusal at
+`lib/lowering/compile-emit.chiral:391-392`. So a program with two bodies under
+one name never checks, and the earlier use narrowed by the first body is never
+run against the second. The kernel itself admits the redefinition; a refusal
+there is `records/author-calls.md:740`'s open question and PRB-196's route,
+outside this row.
+
 The prelude's bodies give: `and` true, one arm (`true`, result `y`): both
 conjuncts true. `or` false, one arm (`false`, result `y`): both false. `not`
 either branch: its one arm, the operand at the opposite constructor. `and`
@@ -225,21 +258,32 @@ strict `and` with a costly right side.
 - **Gate,** for the SPEC to fix: accept rows A1 `and`, A2 `andrev`, A3 `or`,
   A4 `not`, A5 `cc`, A6 `(and (<=i 0 k) (and (<i k 4096) (<i 0 m)))`, A7 a
   symbolic bound `(and (<=i 0 k) (<i k n))` to `need2`, A8 a user `myand` with
-  the prelude's body; refuse rows R1 `and`'s false branch calling `need`, R2
+  the prelude's body, A9 an asymmetric connective `imp`, `(lam (x y) (case x (true y) (false true)))`,
+  whose false branch gives `(<=i 0 k)` true and `(<i k 4096)` false and reaches
+  a seat refined `(>= 4096)`, A10 `not`'s false branch, `(case (not (<i k 4096)) (true 0) (false …))`
+  reaching a seat refined `(>= 4096)`; refuse rows R1 `and`'s false branch calling `need`, R2
   `or`'s true branch calling `need`, R3 a user Bool function whose body is
-  `true` used as the connective, R4 `if1`, R5 an inline case with a default;
-  non-regression N1 `j2` checks (after `E307`), N2 `nest` and `orn` check.
-  Mutants: the spine arm returning `c` reddens A1 to A8; counting every arm as
+  `true` used as the connective, R4 `if1`, R5 an inline case with a default,
+  R6 `imp`'s false branch calling a seat refined `(< 0)`, which the reversed
+  reading would prove; bound row B1 a guard nesting `(lam (x) (case x (true x) (false false)))`
+  40 deep checks under `tools/contain/contain.sh -m 1024 -t 60`;
+  non-regression N1 `j2` checks (after `E307`), N2 `nest` and `orn` check, N3
+  the compiler and every suite root check as before, which carries the
+  census's 97 connective guards.
+  Mutants: the spine arm returning `c` reddens A1 to A10; counting every arm as
   surviving reddens A1; ignoring which arm survived (narrowing by every arm's
-  constructor) admits R1.
+  constructor) admits R1; reading the parameters in reverse admits R6 and
+  reddens A9; a surviving arm with a literal result skipping its scrutinee
+  reddens A4 and A10; recursing twice into a self-result argument exceeds
+  B1's cap.
 - **Catalog row:**
-  `| E<NN> | **A guard built by a connective narrows by what the connective computes**: narrow-branch in lib/typing/kernel.chiral takes sig and reads a Bool case scrutinee that is a global spine whose body is lambdas around a case on one parameter (Bool arms, no fields, no default, results a parameter or a Bool literal), or an inline case meeting the same arm condition; an arm whose literal result is the other constructor cannot have produced the branch, and when one arm survives its scrutinee is narrowed at its constructor and its result at the branch, recursively; two survivors teach nothing. The prelude's and narrows both conjuncts when true, and or narrows both disjuncts when false | law | occurrence typing through connectives: Typed Racket's propositions through and (a macro over if), TypeScript's narrowing on && and ||; research owed, unpinned | internal | a guard under and narrowed nothing, so (and (<=i 0 k) (<i k 4096)) true could not reach a seat refined to [0, 4096) and callers nested two guards instead (probe P7, docs/arcs/parts/memory-discipline-M4.md §10; lib/memory/buf.chiral:79-88) | SH |`
+  `| E<NN> | **A guard built by a connective narrows by what the connective computes**: narrow-branch in lib/typing/kernel.chiral takes sig and reads a Bool case scrutinee that is a global spine whose body is lambdas around a case on one parameter (Bool arms, no fields, no default, results a parameter or a Bool literal), or an inline case meeting the same arm condition; an arm whose literal result is the other constructor cannot have produced the branch, and when one arm survives its scrutinee is narrowed at its constructor and its result at the branch, recursively, each argument read at most once; two survivors teach nothing. The prelude's and narrows both conjuncts when true, and or narrows both disjuncts when false | law | occurrence typing through connectives: Typed Racket's propositions through and (a macro over if), TypeScript's narrowing on && and ||; research owed, unpinned | internal | a guard under and narrowed nothing, so (and (<=i 0 k) (<i k 4096)) true could not reach a seat refined to [0, 4096) and callers nested two guards instead (probe P7, docs/arcs/parts/memory-discipline-M4.md §10; lib/memory/buf.chiral:79-88) | SH |`
 - **Ledger row:**
-  `| E<NN> | kernel | design | A guard built by a connective narrows by what the connective computes: narrow-branch takes sig and reads a global's body or an inline case by the one-surviving-arm rule. Check: admits A1 to A8, refuses R1 to R5, N1 j2 after E307 | checker-core/CK38 | SH |`
+  `| E<NN> | kernel | design | A guard built by a connective narrows by what the connective computes: narrow-branch takes sig and reads a global's body or an inline case by the one-surviving-arm rule. Check: admits A1 to A10, refuses R1 to R6, B1 a 40-deep guard under the 1024 MB cap, N1 j2 after E307 | checker-core/CK38 | SH |`
 - **Size:** one compiler file, `lib/typing/kernel.chiral`: the body recognizer
   (about 14 lines), `narrow-guard`'s three arms and the case rule (about 20),
   declarations and the `proc-branch2` call (about 4). One gate script and about
-  15 sample roots under `tools/test/samples/`, about 80 lines, and one
+  19 sample roots under `tools/test/samples/`, about 80 lines, and one
   `run_phase` line in `tools/test/run-tests.sh`. The basis is `narrow-2` and
   `narrow-branch` at 18 lines (`:1815-1832`) for one comparison form.
 - **Follow-on:** `lib/memory/buf.chiral:79-88` can flatten to one `and` once
