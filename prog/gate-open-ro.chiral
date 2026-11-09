@@ -1,0 +1,285 @@
+; gate-open-ro.chiral -- E240's native judge
+; (docs/elements/specs/E240-read-only-open-declared-floor-SPEC.md §3 step 4, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-open-ro-main`, built by tools/test/judge.sh's `judge_build` with the
+; promoted binary and run last by tools/test/open-ro.sh, which hands it its
+; inputs on stdin as lines:
+;
+;   cc <path>            the compiler under test ($CC)
+;   probe <path>         tools/test/samples/e240/open-ro-probe.prog's ELF,
+;                        built by $CC; absent when that build failed
+;   probe-blob <path>    the probe resolved under lib:prog, compiled here only
+;                        when no ELF was handed in, to read why
+;   fx4 <path>           tools/test/samples/e240/redeclare.chiral resolved
+;                        under lib:prog with a compile-main appended
+;   mode full            run the mutant rows
+;   mut <label> <cc> <probe> <probe-blob> <fx4> <base-src> <mut-src>
+;                        one mutant: the compiler it runs, the probe built
+;                        under it, the two blobs, the file it edited and a
+;                        copy of the edited file
+;
+; Rows 1 to 3 are observed in the probe and not in this judge: the judge is
+; built by the promoted binary, and M1's compiler must build what rows 1 to 3
+; observe. The probe runs through gj-run under the judge's deadline; row 4's
+; fixture compiles as a child, `/bin/sh -c 'exec "$0" <"$1" >/dev/null' <cc>
+; <blob>`, since a gj-run child inherits the judge's stdin, already read to EOF.
+;
+;   1  open-ro on /proc/self/exe returns a descriptor            fd >= 0
+;   2  open-rw on the same path is refused                       -26, ETXTBSY
+;   3  4 bytes read from row 1's descriptor                      7f 45 4c 46
+;   4  a second declaration of open-ro beside ports/file         refused,
+;                                       `load: extern redeclared: open-ro`
+;   M0 the two mutants SPEC §4 names are each handed in once
+;   M1 the flag constant inside nb-sys-open-ro-t made O_RDWR, in a compiler
+;      built over a scratch lib/: pinned red set [1 3]
+;   M2 open-ro's line deleted from a scratch lib/ports/file.port, the probe and
+;      the fixture resolved over it: pinned red set [1 2 3 4], the probe's
+;      build refused `load: unknown name open-ro` (measured 2026-11-08; SPEC §4
+;      reads "fails unbound")
+;
+; The judge declares no extern and no porttype. Its closure holds ports/file,
+; through the floor's own reads (lib/evidence/gate-judge.chiral:88-90), and no
+; row reads the judge's own open: each is the probe's, or a compile's stderr.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gor-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gor-get key r)))))))
+
+(def gor-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gor-all key r)))
+          (false (gor-all key r)))))))
+
+(def gor-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gor-nth (-> I64 (List Str) Str))
+(def gor-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gor-nth (- i 1) r)))))))
+
+(def gor-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one probe run --------------------------------------------
+(def gor-compile-dl Deadline (dl-ms 120000))
+(def gor-probe-dl Deadline (dl-ms 20000))
+
+(def gor-compile (=> Str Str GjRunR)
+  (lam (cc blob)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" <\"$1\" >/dev/null" (cons cc (cons blob nil))))) gor-compile-dl gr-none)))
+
+(def gor-exit0? (-> GjRunR Bool)
+  (lam (r) (str-eq (gj-run-show r) "ran, exit 0")))
+
+; what a refuse row observes: the compiler's stderr, or `compiled` when it
+; built the input.
+(def gor-err (-> GjRunR Obs)
+  (lam (r)
+    (case (gor-exit0? r)
+      (true (ob-stderr (str->bytes "compiled")))
+      (false (case r ((gj-ran x out err) err) (_ (ob-stderr (str->bytes (gj-run-show r)))))))))
+
+; the probe's stdout lines, or why there are none. With no ELF handed in, the
+; blob is compiled with `cc` to read the refusal.
+(data GorProbe () (gp-out (lines (List Str))) (gp-none (why Str)))
+
+(def gor-probe (=> Str Str Str GorProbe)
+  (lam (cc elf blob)
+    (let (r (gj-run elf gor-probe-dl gr-none))
+      (case (gor-exit0? r)
+        (true (case r
+                ((gj-ran x out err) (gp-out (gj-drop-empty (str-split "\n" (gj-obs-text out)))))
+                (_ (gp-none (gj-run-show r)))))
+        (false
+          (case r
+            ((gj-spawn-err e)
+              (let (c (gor-compile cc blob))
+                (case (gor-exit0? c)
+                  (true (gp-none "no probe ELF was handed in, and its blob compiles"))
+                  (false (gp-none (str-cat "the probe did not build: " (gj-obs-text (gor-err c))))))))
+            (_ (gp-none (str-cat "the probe " (gj-run-show r))))))))))
+
+(def gor-int? (-> Str Bool)
+  (lam (s) (and (<i 0 (str-len s)) (str-eq (i64->str (str->i64 s)) s))))
+
+(def gor-got-ro (-> GorProbe Str)
+  (lam (p)
+    (case p
+      ((gp-none why) why)
+      ((gp-out ls)
+        (let (v (gor-get "ro" ls))
+          (case (and (gor-int? v) (not (<i (str->i64 v) 0)))
+            (true "fd >= 0")
+            (false (str-cat "ro " v))))))))
+
+(def gor-got-line (-> Str GorProbe Str)
+  (lam (key p)
+    (case p
+      ((gp-none why) why)
+      ((gp-out ls) (str-cat key (str-cat " " (gor-get key ls)))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GorRow () (gor-row (label Str) (e Expect) (got Obs)))
+
+(def gor-rows (=> Str Str Str Str (List GorRow))
+  (lam (cc elf pblob fx4)
+    (let (p (gor-probe cc elf pblob))
+      (cons (gor-row "1 open-ro on /proc/self/exe, the probe's running image, returns a descriptor"
+              (ex (obk-given "1") (ob-bytes (str->bytes "fd >= 0"))
+                (pv-meaning "a read-only open of a running executable is admitted under any uid (docs/arcs/parts/tool-authority-TA1.md:93-100)"))
+              (ob-bytes (str->bytes (gor-got-ro p))))
+      (cons (gor-row "2 open-rw on the same path is refused ETXTBSY, the control that makes row 1 discriminate"
+              (ex (obk-given "2") (ob-bytes (str->bytes "rw -26"))
+                (pv-meaning "the kernel refuses a write open of a running image ETXTBSY, and root does not bypass the text-busy check (TA1 design :97-100)"))
+              (ob-bytes (str->bytes (gor-got-line "rw" p))))
+      (cons (gor-row "3 4 bytes read from row 1's descriptor are the ELF magic"
+              (ex (obk-given "3") (ob-bytes (str->bytes "head 7f 45 4c 46"))
+                (pv-meaning "an ELF file begins with e_ident's magic 0x7f 'E' 'L' 'F', and row 1's descriptor reads"))
+              (ob-bytes (str->bytes (gor-got-line "head" p))))
+      (cons (gor-row "4 a fixture importing ports/file and declaring open-ro again is refused"
+              (ex-has (obk-given "4") (str->bytes "load: extern redeclared: open-ro")
+                (pv-meaning "a second declaration of a name the closure already declares is refused (lib/module/loader.chiral, r-redeclared)"))
+              (gor-err (gor-compile cc fx4)))
+            (the (List GorRow) nil))))))))
+
+(def gor-pass? (-> GorRow Bool)
+  (lam (r) (case r ((gor-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gor-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gor-reds (-> (List GorRow) Str))
+(def gor-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gor-pass? r)
+          (true (gor-reds q))
+          (false (case r ((gor-row l e g) (str-cat (gor-first-word l) (str-cat " " (gor-reds q)))))))))))
+
+; a failing equality row shows both texts: gj-row prints an ob-bytes as its length.
+(def gor-one (=> GjCount GorRow GjCount)
+  (lam (c r)
+    (case r
+      ((gor-row l e g)
+        (case e
+          ((ex what want src)
+            (case (ex-check e g)
+              ((ck-pass) (gj-ok c l))
+              (_ (gj-fail c l (str-cat "got \"" (str-cat (gj-obs-text g) (str-cat "\", want \"" (str-cat (gj-obs-text want) "\""))))))))
+          ((ex-has what needle src) (gj-row c l e g)))))))
+
+(declare gor-print (=> GjCount (List GorRow) GjCount))
+(def gor-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (gor-print (gor-one c r) q)))))
+
+; row 1's observed text, where a mutant's refusal shows
+(def gor-first-got (-> (List GorRow) Str)
+  (lam (rs) (case rs (nil "") ((cons r q) (case r ((gor-row l e g) (gj-obs-text g)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, and M2 on the probe's refusal as well,
+; measured 2026-11-08.
+;   M1 leaves the redeclaration check alone, so row 4 holds under it; row 3
+;   reads `none` once row 1's open fails, and row 2's open-rw is unchanged.
+(def gor-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "1 3 ")
+          ((str-eq label "M2") "1 2 3 4 ")
+          (else "?"))))
+
+(def gor-needle (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M2") "load: unknown name open-ro")
+          (else ""))))
+
+(def gor-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "open-ro opens O_RDWR: nb-sys-open-ro-t's (ti-const 3 0) becomes (ti-const 3 2)")
+          ((str-eq label "M2") "open-ro undeclared: its line in lib/ports/file.port deleted")
+          (else "an unknown mutant"))))
+
+(def gor-has (-> Str Str Bool)
+  (lam (hay n) (ex-bytes-has-from (str->bytes hay) (str->bytes n) 0)))
+
+(def gor-mut-row (=> GjCount Str GjCount)
+  (lam (c line)
+    (let (w (gor-words line))
+      (let (label (gor-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gor-what label))))
+          (let (base (gor-read (gor-nth 5 w)))
+            (let (mut (gor-read (gor-nth 6 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (blen (gor-read (gor-nth 1 w))) 0)
+                    (true (gj-fail c lab "no compiler was handed in; an unbuilt mutant measures nothing"))
+                    (false
+                      (let (rs (gor-rows (gor-nth 1 w) (gor-nth 2 w) (gor-nth 3 w) (gor-nth 4 w)))
+                        (let (reds (gor-reds rs))
+                          (case (=i (str-len reds) 0)
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gor-pinned label))
+                                (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gor-pinned label) "]"))))))
+                                (true
+                                  (let (got1 (gor-first-got rs))
+                                    (case (gor-has got1 (gor-needle label))
+                                      (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds (str-cat "], row 1 read: " got1))))))
+                                      (false (gj-fail c lab (str-cat "red set as pinned, but row 1 read \"" (str-cat got1 (str-cat "\", not \"" (str-cat (gor-needle label) "\"")))))))))))))))))))))))))
+
+(declare gor-muts (=> GjCount (List Str) GjCount))
+(def gor-muts
+  (lam (c ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gor-muts (gor-mut-row c m) r)))))
+
+(def gor-mut-names Str "M1 M2 ")
+
+(declare gor-labels (-> (List Str) Str))
+(def gor-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gor-nth 0 (gor-words m)) (str-cat " " (gor-labels r)))))))
+
+(def gate-open-ro-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (c1 (gor-print gj-zero (gor-rows (gor-get "cc" ls) (gor-get "probe" ls) (gor-get "probe-blob" ls) (gor-get "fx4" ls))))
+        (let (c2 (case (str-eq (gor-get "mode" ls) "full")
+                   (true
+                     (let (ms (gor-all "mut" ls))
+                       (gor-muts
+                         (gj-row c1 "M0 the two mutants SPEC §4 names are each handed in once"
+                           (ex (obk-given "M0") (ob-bytes (str->bytes gor-mut-names)) (pv-meaning "docs/elements/specs/E240-read-only-open-declared-floor-SPEC.md §4 Mutants"))
+                           (ob-bytes (str->bytes (gor-labels ms))))
+                         ms)))
+                   (false c1)))
+          (gj-tally "open-ro" c2))))))

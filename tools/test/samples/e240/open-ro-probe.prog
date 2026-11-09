@@ -1,0 +1,47 @@
+; open-ro-probe.prog -- E240's probe, rows 1 to 3 of
+; docs/elements/specs/E240-read-only-open-declared-floor-SPEC.md §4.
+;
+; Built by tools/test/open-ro.sh with the compiler under test ($CC, or a mutant
+; compiler), run by the judge prog/gate-open-ro.chiral through gj-run, which
+; reads these three lines from its stdout:
+;
+;   ro <n>      open-ro on /proc/self/exe, this program's own running image
+;   rw <n>      open-rw on the same path, the control: the kernel refuses a
+;               write open of a running image ETXTBSY (-26), root included
+;               (docs/arcs/parts/tool-authority-TA1.md:93-100)
+;   head <hex>  the first 4 bytes read from the `ro` descriptor, or `none`
+;               when that open failed
+;
+; The probe judges nothing and exits 0 whatever it read; every verdict is the
+; judge's. The descriptors stay open until exit.
+(import "prelude/prelude")
+(import "ports/file")
+(import "ports/fd")
+(import "ports/stdio")
+
+(def self-exe Bytes (bcat (str->bytes "/proc/self/exe") (bslice (pack-u32 0) 0 1)))
+
+(def hex-digit (-> I64 Str)
+  (lam (d) (str-sub "0123456789abcdef" d (+ d 1))))
+
+(def hex-byte (-> I64 Str)
+  (lam (b) (str-cat (hex-digit (band (shr b 4) 15)) (hex-digit (band b 15)))))
+
+; the bytes of `bs` from `i` on, two hex digits each, space-separated
+(declare hex-bytes (-> Bytes I64 Str))
+(def hex-bytes
+  (lam (bs i)
+    (case (<i i (blen bs))
+      (true (str-cat (case (=i i 0) (true "") (false " "))
+              (str-cat (hex-byte (bget bs i)) (hex-bytes bs (+ i 1)))))
+      (false ""))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (ro (open-ro self-exe))
+      (let (rw (open-rw self-exe))
+        (do (print (str-cat "ro " (i64->str ro)))
+          (do (print (str-cat "rw " (i64->str rw)))
+            (case (<i ro 0)
+              (true (do (print "head none") 0))
+              (false (do (print (str-cat "head " (hex-bytes (read ro 4) 0))) 0)))))))))

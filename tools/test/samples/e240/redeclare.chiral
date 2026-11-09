@@ -1,0 +1,15 @@
+; redeclare.chiral -- E240's row 4 fixture
+; (docs/elements/specs/E240-read-only-open-declared-floor-SPEC.md §4).
+;
+; It imports ports/file, which declares open-ro, and declares open-ro again.
+; The loader refuses the second declaration of one name (lib/module/loader.chiral,
+; r-redeclared), so a compile fails `load: extern redeclared: open-ro`. Under
+; the SPEC's M2, open-ro's line deleted from a scratch lib/ports/file.port,
+; this line is the only declaration and the fixture compiles.
+;
+; tools/test/open-ro.sh resolves it under lib:prog and appends a compile-main;
+; the judge prog/gate-open-ro.chiral compiles that blob with $CC as a child.
+(import "prelude/prelude")
+(import "ports/file")
+
+(extern open-ro (=> Bytes I64))

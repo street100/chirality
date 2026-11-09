@@ -3,7 +3,7 @@ element: E240
 slug: read-only-open-declared-floor
 title: "**The read-only open declared in the floor: open-ro beside open-rw and open-create in lib/ports/file.port, routed to nb-sys-open-ro, and …"
 design: arcs/parts/tool-authority-TA1.md
-status: audited
+status: implemented
 updated: 2026-11-08
 ---
 
