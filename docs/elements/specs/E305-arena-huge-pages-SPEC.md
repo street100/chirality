@@ -3,7 +3,7 @@ element: E305
 slug: arena-huge-pages
 title: **The arena's committed pages advised huge**
 design: arcs/parts/memory-discipline-M17.md
-status: draft
+status: audited
 updated: 2026-11-09
 ---
 
@@ -34,17 +34,25 @@ cites moved. Three probes ran, one at a time, through
   predict from is the one the shipped bytes carry.
 - **S3, the kernel's text.** `mm/huge_memory.c`, `mm/memcontrol.c` and
   `Documentation/admin-guide/mm/transhuge.rst` fetched from the stable tree at `v6.12.109`
-  (sha256 prefixes `f8b4eafe31457f0a`, `71194ea09344219f`, `ff0abb800e10c4f7`), unpinned.
-  Every kernel line the design cites at that tag reads as cited. §5 lists the pins owed.
+  (sha256 prefixes `f8b4eafe31457f0a`, `71194ea09344219f`, `ff0abb800e10c4f7`). Every
+  kernel line the design cites at that tag reads as cited. FD-196 (`records/findings.md:5873`)
+  now pins the three files at those hashes as KEHUGEMEMC, KEMEMCGC and KETHPRST, with
+  `include/linux/huge_mm.h` as KEHUGEMMH, and this SPEC cites the pins.
 
 **This host.** `/sys/kernel/mm/transparent_hugepage/hpage_pmd_size` reads 2097152,
 `hugepages-2048kB/enabled` reads `always [inherit] madvise never`, the top-level `enabled`
 reads `always [madvise] never`, `defrag` reads `always defer defer+madvise [madvise] never`,
-`use_zero_page` reads 1.
+`use_zero_page` reads 1, `khugepaged/max_ptes_none` reads 511.
+
+**Re-read by the SPEC audit** 2026-11-09 at `HEAD` `38b45363`. Nothing under `lib/`, `prog/`,
+`bin/`, `tools/bench/` or `tools/contain/` changed since `3093d049`, and every `lib/` line
+cited below reads as cited; `docs/elements/ledger.md` gained `E306` and `E307` below `:558`.
+`tools/test/run-tests.sh` carries another session's uncommitted edit to its dispatch table, so
+step 2 finds its anchor by text (§2, the last row).
 
 **Order.** Independent of `E268` (`docs/elements/ledger.md:521`, `design`): whichever builds
 second runs the other's gate (design §5 question 1). Every image moves (§2), so this element
-owes the three image pins `E265` re-pinned (§3 step 1), and whichever image-moving build lands
+owes the three image pins `E265` re-pinned (§3 steps 1 and 2), and whichever image-moving build lands
 second re-records and re-pins over the first from its own candidate, as `E298`'s SPEC states
 for its own.
 
@@ -73,17 +81,39 @@ for its own.
 | `lib/lowering/tal/crossing-wraps.chiral:13-27` | no row | `mprotect` and `mmap` rows at `:26-27` route program externs; `manifest-offender` scans the object program's own routines only (`lib/lowering/compile-emit.chiral:205-211`, `:261`) | agrees: no row, and no profile needs to list `madvise` |
 | `lib/lowering/compile-emit.chiral:60-128`, the entry stub | unchanged | the stub is `entry-stub-v2` at `:60`, 224 bytes (`:138`); its `mprotect` at `:83-89`; it embeds the `call` rel32 and four `48 a3` moffs64 addresses, all of which move when the code grows | constrains: "unchanged" is shown by an empty diff of this file and by the 224 stub bytes of one fixture image agreeing under the base and the candidate outside those five operands |
 | `lib/lowering/x64/mach.chiral:559`, `:457`, `:483` | growth reaches `nb-arena-commit` only from `x-fin`'s `arena-grow`; `alloc-fixed` traps | as cited | agrees |
-| the x64 encodings the mutants patch | the SPEC finds the byte pattern | `ti-const` is `mov rax, imm64; mov [rbp+slotd], rax` (`lib/lowering/x64/mach.chiral:1713`, `x-mov-rax-imm` `:111`, `x-store-rax` `:103`, `slotd` `:45`); a call loads its arguments from slots (`x-cal` `:1668`, `x-load-arg` `:137`); a syscall loads its arguments, then `mov rax, nr; syscall` (`x-sys` `:827`). The peephole touches only `rax` and `rcx` reloads (`:1249-1305`). S2 reads this model off the shipped bytes | constrains: the two patterns are fixed in §4, each proved to occur once per image |
-| `tools/bench/step-count.py:57-62`, `:70-79` | extend the `--faults` line by `ru_maxrss` and pass the subject's arguments | `spawn` execs `[elf]` with stdin inherited (`:61`); the `--faults` loop prints `minflt min= max= printed=` (`:79`) and refuses a nonzero exit with code 8 (`:77`). Neither subject reads an argument: `sA`'s N is substituted into its source (`tools/bench/crypto-kernel.sh:125-126`), and the compiler reads its blob on fd 0 (`tools/test/judge.sh:54`, `bin/chirality:76`). A shared stdin would be drained by the first of five runs. The image check needs one `PT_LOAD` (`:42-48`); the compiler has one (S2) | constrains: the pass-through the rows need is the subject's input, so the extension is `--stdin FILE`, opened afresh in each child, and argv stays `[elf]`. E282's one caller reads only `min=` and `max=` (`tools/bench/crypto-kernel.sh:384`, `:407-410`), so appended keys keep it working |
-| `/sys/kernel/mm/transparent_hugepage/enabled` as the host row's one read | the mode is the top-level file | at 6.12 the PMD size has its own control, `hugepages-<size>kB/enabled`, which may read `inherit` (transhuge.rst:108-142 at `v6.12.109`, S3); this host's reads `[inherit]` | constrains: the front end reads `hpage_pmd_size`, then that size's `enabled`, and the top-level file only on `inherit` or when the per-size file is absent |
-| the host rule at `always` | `HOST` at `never` or absent | under `always` the kernel backs every eligible anonymous range huge with no advice (transhuge.rst:111-113, the mode that enables THP system wide), so M-ADVICE and M-NOCALL read as green as the advised build, and no mutant can be caught | constrains: `always` is a host stop too. The design's own rule, "a mutant run that reads `HOST` is inconclusive", carried to the mode that makes every mutant inconclusive. A judged run needs mode `madvise` |
+| the x64 encodings the mutants patch | the SPEC finds the byte pattern | `ti-const` is `mov rax, imm64; mov [rbp+slotd], rax` (`lib/lowering/x64/mach.chiral:1714`, the `con` hook, `x-mov-rax-imm` `:111`, `x-store-rax` `:103`, `slotd` `:45`); a call loads its arguments from slots (`x-cal` `:1668`, `x-load-arg` `:137`); a syscall loads its arguments, then `mov rax, nr; syscall` (`x-sys` `:827`). The peephole touches only `rax` and `rcx` reloads (`:1249-1305`). S2 reads this model off the shipped bytes | constrains: the two patterns are fixed in §4, each proved to occur once per image |
+| `tools/bench/step-count.py:57-64`, `:70-79` | extend the `--faults` line by `ru_maxrss` and pass the subject's arguments | `spawn` execs `[elf]` with stdin inherited (`:63`); the `--faults` loop prints `minflt min= max= printed=` (`:79`) and refuses a nonzero exit with code 8 (`:77`). Neither subject reads an argument: `sA`'s N is substituted into its source (`tools/bench/crypto-kernel.sh:125-126`), and the compiler reads its blob on fd 0 (`tools/test/judge.sh:54`, `bin/chirality:76`). A shared stdin would be drained by the first of five runs. The image check needs one `PT_LOAD` (`:42-48`); the compiler has one (S2) | constrains: the pass-through the rows need is the subject's input, so the extension is `--stdin FILE`, opened afresh in each child, and argv stays `[elf]`. E282's one caller reads only `min=` and `max=` (`tools/bench/crypto-kernel.sh:384`, `:407-410`), so appended keys keep it working |
+| `/sys/kernel/mm/transparent_hugepage/enabled` as the host row's one read | the mode is the top-level file | at 6.12 the PMD size has its own control, `hugepages-<size>kB/enabled`, which may read `inherit` and defaults to it (KETHPRST:108-142, `:142`; the fault's order mask, KEHUGEMMH:301-307; FD-196 §3); this host's reads `[inherit]` | constrains: the front end reads `hpage_pmd_size`, then that size's `enabled`, and the top-level file only on `inherit` or when the per-size file is absent |
+| the host rule at `always` | `HOST` at `never` or absent | under `always` the kernel backs every eligible anonymous range huge with no advice (KETHPRST:111-113, the mode that enables THP system wide; KEHUGEMMH:301 per size, `:305` through `inherit`; FD-196 §3), so M-ADVICE and M-NOCALL read as green as the advised build, and no mutant can be caught | constrains: `always` is a host stop too. The design's own rule, "a mutant run that reads `HOST` is inconclusive", carried to the mode that makes every mutant inconclusive. A judged run needs mode `madvise` |
 | the F2 blob | "the SPEC picks the blob" | every compile of a program over the prelude peaks near 650 MB: S1 reads 665,344 kB for `e168_cap_thread.prog`, the wall-clock baseline's own fixture (`docs/benchmarks/compile-wall-clock.md:19`), against 650,356 kB for `prose-lint.prog` (design P2). A smaller compile would weigh the fixed faults (stack, binary, the stub's first 2 MiB) against a small resident set and push the ratio up with no defect present | agrees with the design's ratio: F2 compiles `tools/test/samples/e168_cap_thread.prog`, ratio 0.105 after (S1) against the 1/4 bound |
-| `tools/test/run-tests.sh:423-424` | Phase 105 free | `run_phase` ends at 100 (`:424`); 101 to 104 are named by `E296`, `E297`, `E262` and `E298`, `E299` and `LE45` SPECs and designs; a grep of `docs/`, `tools/`, `records/`, `prog/` and `.planning/` for `Phase 105` and `phase 105` at `3093d049` finds the design, the ledger row and the queue's ACK line only | agrees |
+| `tools/test/run-tests.sh:424-425` | Phase 105 free | at `HEAD` `38b45363` the table's `run_phase 100` line is `:425`, after 79 and 95 at `:423-424`; the working tree holds another session's uncommitted edit that adds Phase 46 and moves Phase 81 below 100, so line numbers there are not stable; 101 to 104 are named by `E296`, `E297`, `E262` and `E298`, `E299` and `LE45` SPECs and designs, 106 by `E302`'s, 107 by `E306`'s; a grep of `docs/`, `tools/`, `records/`, `prog/`, `lib/` and `.planning/` for `Phase 105` and `phase 105` at `38b45363` finds this SPEC, the design, the ledger row and the queue's ACK line only | agrees: step 2 inserts its `run_phase` line after the line that reads `run_phase 100`, found by text |
 
 - **Constraints carried into §3:** the manifest row and the wrapper land together; two
   instructions at registers 16 and 17, frame 18; `C2 == C3` is the expected first agreement
   and `C1` is never measured; the three image pins move in step 1; `step-count.py` gains
-  `--stdin`; the host read resolves `inherit`, and `always` stops as `never` does.
+  `--stdin`; the host read resolves `inherit`, and `always` stops as `never` does; Phase 25's
+  base revision names the promoting commit, so it moves in step 2, the first commit after it.
+- **The zero contract, at FD-196's lines.** A fresh huge page is zeroed before its PMD is set:
+  KEHUGEMEMC:1182 "folio_zero_user(folio, vmf->address);", ordered by KEHUGEMEMC:1185. A read
+  fault allocates nothing and maps the shared huge zero page (KEHUGEMEMC:1302, `:1312`;
+  KETHPRST:192). A fault that falls back takes the PTE path FD-147 pins (KEMEMORYC:4717). Every
+  path a fresh arena byte can take reads zero, and Phase 56 (`E255`) stays the zero row.
+- **The cgroup cap, at FD-196's lines, stated plainly.** The fault charges the whole 2 MiB
+  folio (KEMEMCGC:4490). If it does not fit, the advised fault first reclaims inside the
+  cgroup, since `defrag=madvise` gives it `__GFP_DIRECT_RECLAIM` (KEHUGEMEMC:1267, KEMEMCGC:2216,
+  `:2223`), so near `memory.max` a fault can stall in memcg reclaim. It then gets no OOM kill
+  at that order (KEMEMCGC:1621), counts `thp_fault_fallback` and `thp_fault_fallback_charge`
+  (KEHUGEMEMC:1166-1172) and falls back to a 4 KiB page charged as today. The huge page at the
+  cursor that did fit is charged up to 2 MiB less 4 KiB ahead of its touch. **A run whose peak
+  today is within 2 MiB of its cgroup's `memory.max` can be killed after this element**, by a
+  later 4 KiB charge that no longer fits; every other run is killed, if at all, at the same
+  touch as today. The kill is a SIGKILL, so `nb-arena-fail`'s codes 1 and 2 cannot report it,
+  and none is added. **Who owns it:** whoever sets the cap. The tree's caps are
+  `bin/chirality:43` (`CHIRALITY_CONTAIN_MB`, 1024 MB by default) and `contain.sh`'s own default
+  of 3072 MB (`tools/contain/contain.sh:90`); the report is `contain.sh`'s `oom_kill` line and
+  exit 137 (`:140-144`). The measured subjects peak at 666 MB and 565 MB, so neither cap is
+  within 2 MiB of a peak today. The statement goes into the build's `MD` row as a named limit
+  (§5).
 - **Refusals:** none.
 
 ## 3. Change plan (ordered, commit-sized)
@@ -102,7 +132,7 @@ for its own.
   If it differs, an unpromoted change sits in the tree: stop and report. Keep a copy of the
   base binary as `base-bin` for §3 step 2's record.
 - **Host precondition.** Record `hpage_pmd_size`, `hugepages-<kB>kB/enabled`, the top-level
-  `enabled`, `defrag` and `use_zero_page`. The resolved mode must be `madvise` for Phase 105
+  `enabled`, `defrag`, `use_zero_page` and `khugepaged/max_ptes_none`. The resolved mode must be `madvise` for Phase 105
   to judge; at `never`, `always` or absent the element cannot be shown built on that host, and
   the run stops with the reading.
 - **Baseline.** One suite through the `gate-check` skill, its baseline saved, under the
@@ -144,17 +174,20 @@ for its own.
   - the `thp_fault_alloc` delta in `/proc/vmstat` around one run of Phase 56's subject that
     holds Z6, recorded: the 8 MiB need-arm commit contains whole aligned 2 MiB blocks, so a
     write into one allocates a huge page; a read of an unwritten advised page maps the huge
-    zero page (transhuge.rst:192-193), which reads zero and counts no `thp_fault_alloc`. A
-    measurement, not a row.
-- **Re-pins in the same commit,** the three `E265` moved: Phase 58's corpus re-recorded
+    zero page (KETHPRST:192-193, KEHUGEMEMC:1312), which reads zero and counts no
+    `thp_fault_alloc`. A measurement, not a row.
+- **Re-pins in the same commit,** two of the three `E265` moved: Phase 58's corpus re-recorded
   (`tools/test/effect-row.sh --record`, `tools/test/samples/e39/corpus.tsv`); Phase 61's `Q`
-  re-pinned at `prog/gate-region-buffer.chiral:331` to the candidate's `q_no_buffer` ELF;
-  Phase 25's `E185_BASE_REV` default (`tools/test/apply-word.sh:40`) moved to the commit that
-  holds the binary this build replaces, with a `⚑` note appended at that file's end in the
-  form of its predecessors (the fixture's two sizes, the census count).
+  re-pinned at `prog/gate-region-buffer.chiral:331` to the candidate's `q_no_buffer` ELF.
+  The third, Phase 25's base revision, names the commit that holds the promoted binary, whose
+  hash exists only once this step lands, so it moves in step 2 (as `E265` step 2, `03b22f6a`,
+  and `E257` step 3, `155fc89b`, each did after its promoting commit).
 - **After promotion:** Phase 56 green and unchanged. `E268` at `design`: no grid to re-run; if
-  it has built by then, run its phase. The candidate suite equals the step 0 baseline.
-- **Size:** `sys.chiral` about 12 lines, the manifest 2; the three re-pins. S.
+  it has built by then, run its phase. The candidate suite equals the step 0 baseline except
+  Phase 25's R6, which compares the fixture's image under `c3c88e3b`'s binary against the
+  candidate's and reads red for this change alone, R1 to R5 ok: record that reading, as the
+  `⚑` note at `tools/test/apply-word.sh`'s end records `E265`'s.
+- **Size:** `sys.chiral` about 12 lines, the manifest 2; two re-pins. S.
 
 > A step touching `lib/` or `prog/` is compiler source and owes the build rule in
 > [[working-discipline]]: build-new, test, promote, generations from the same blob until two
@@ -165,18 +198,23 @@ for its own.
 
 - **Target:** `tools/bench/step-count.py`; `tools/test/arena-huge.sh` (new);
   `prog/gate-arena-huge.chiral` (new); `tools/test/samples/e305/` (new);
-  `tools/test/run-tests.sh`; `docs/benchmarks/crypto-kernel-allocation.md`;
-  `docs/benchmarks/compile-wall-clock.md`.
+  `tools/test/run-tests.sh`; `tools/test/apply-word.sh`;
+  `docs/benchmarks/crypto-kernel-allocation.md`; `docs/benchmarks/compile-wall-clock.md`.
 - **Build rule.** `prog/gate-arena-huge.chiral` is a judge that `prog/compiler.prog` does not
   import: the compiler's blob before and after the step is byte-identical by `cmp`, so no
   generation is built. A blob that differs puts the step under the rule.
 - **Change:**
+  0. **Phase 25's base.** `BASE_REV`'s default at `tools/test/apply-word.sh:147`, and the
+     comment naming it at `:40`, move from `c3c88e3b` to step 1's commit, the one holding the
+     promoted binary; a `⚑` note appended at that file's end in the form of its predecessors
+     (the fixture's two sizes and first differing char, R6 red only for this change before the
+     move). Phase 25 green after it.
   1. `step-count.py`: `--stdin FILE`, opened and `dup2`'d onto fd 0 in each child in `spawn`
-     (`:57-62`); the `--faults` line (`:79`) gains, after `printed=`, `maxrss_min=`,
+     (`:57-64`); the `--faults` line (`:79`) gains, after `printed=`, `maxrss_min=`,
      `maxrss_max=` from `ru.ru_maxrss` (`:76`), and `wall_med=`, `user_med=`, `sys_med=`
      (monotonic time around each spawn, `ru_utime`, `ru_stime`); the usage lines at `:5` and
-     `:37` name both. About 10 lines. `crypto-kernel.sh`'s trace mode runs unchanged.
-  2. `tools/test/samples/e305/sA.prog`: the subject `crypto-kernel.sh` generates at `:75-79`,
+     `:38` name both. About 10 lines. `crypto-kernel.sh`'s trace mode runs unchanged.
+  2. `tools/test/samples/e305/sA.prog`: the subject `crypto-kernel.sh` generates at `:75-80`,
      substituted at N = 100,000 by its `build` (`:125-126`); its sha256 in the front end's
      header. Host fixtures, each a directory standing in for the sysfs root:
      `thp-never/` (`enabled` reading `always madvise [never]`, no per-size file),
@@ -188,18 +226,25 @@ for its own.
      - **host:** the root is `AH_THP_ROOT`, default `/sys/kernel/mm/transparent_hugepage`;
        the PMD size from `hpage_pmd_size` (absent: 2048 kB); the mode is the bracketed token
        of `hugepages-<kB>kB/enabled`, or of `enabled` when that reads `inherit` or is absent;
-       `absent` when neither exists. Prints `H mode=<m>`. The F and M runs below run only at
+       `absent` when neither exists. Prints `H mode=<m>`, then `H defrag=<d>` and
+       `H max_ptes_none=<n>`, recorded and not judged. The F and M runs below run only at
        `madvise`.
      - **subjects:** `sA` compiled from the fixture by `CC` (the blob piped in as
        `judge_build` does, `tools/test/judge.sh:51-58`); a copy of `CC`; the blob of
        `tools/test/samples/e168_cap_thread.prog` from `chirality_blob_file "lib:prog"`.
      - **patterns:** `LC_ALL=C grep -obUaP` over the `sA` ELF and the compiler copy for the
        two patterns of §4; prints `U <image> <pattern> count=<n>`. Mutant copies are made by
-       a one-byte `dd conv=notrunc` at the match offset plus 2.
+       a one-byte `dd conv=notrunc` at the match offset plus 2, and both patterns are counted
+       again on each copy, printed `UM <mutant> <image> <pattern> count=<n>`.
      - **runs:** for each of base, M-ADVICE, M-NOCALL, and each of F1 (the `sA` ELF) and F2
-       (the compiler copy with `--stdin` the blob): read `thp_fault_fallback` from
-       `/proc/vmstat`, run `(ulimit -s unlimited; python3 -I tools/bench/step-count.py <elf> --faults 5 [--stdin <blob>])`,
-       read it again; prints `F <row> <variant> minflt_max=<n> maxrss_min=<kB> fallback=<delta>`.
+       (the compiler copy with `--stdin` the blob): read `thp_fault_fallback`,
+       `thp_fault_fallback_charge` and `compact_stall` from `/proc/vmstat`, run
+       `(ulimit -s unlimited; python3 -I tools/bench/step-count.py <elf> --faults 5 [--stdin <blob>])`,
+       read them again; prints
+       `F <row> <variant> minflt_max=<n> maxrss_min=<kB> fallback=<d> fallback_charge=<d> stall=<d>`.
+       The judge reads `fallback` for the host rule and names `fallback_charge` in the `HOST`
+       line (the charge share against the fragmentation share, FD-196 §2); `stall` is printed
+       and not judged.
      - **M-HOST:** the host reading repeated with `AH_THP_ROOT` at each fixture; prints
        `MH <fixture> mode=<m>`.
      - the lines go to the judge, built by `judge_build`; the judge's exit is the phase's.
@@ -207,15 +252,17 @@ for its own.
      pattern, about 150 lines. The rows are §4's. A host stop prints the
      `HOST: not run for a host reason: ` line `lib/evidence/host-stop.chiral` prints and
      exits 99 (`tools/test/judge.sh:26-35`, `:60-70`); any failed row exits 1; else 0.
-  5. `tools/test/run-tests.sh`, after `:424`:
+  5. `tools/test/run-tests.sh`, after the line that reads `run_phase 100` (`:425` at
+     `38b45363`; found by text, since the table is being edited in the working tree):
      `run_phase 105 "the arena's committed pages advised huge (E305)" arena-huge.sh`.
   6. **The record,** run outside the suite, one job at a time under `contain.sh`, after the
      phase is green. Nine interleaved reps of `base-bin` against the promoted binary, each
      rep one `--faults 1` call per variant: `sA` (each compiler's own `sA` ELF) and one
      compile (each compiler on the `e168` blob through `--stdin`). Per variant: faults,
      `ru_maxrss`, wall, user and sys medians; per set: load average before and after, the
-     host's five THP readings, and the `/proc/vmstat` deltas of `thp_fault_alloc`,
-     `thp_fault_fallback` and `compact_stall`. Then the promoted binary's self-build wall
+     host's six THP readings, and the `/proc/vmstat` deltas of `thp_fault_alloc`,
+     `thp_fault_fallback`, `thp_fault_fallback_charge` and `compact_stall`. `compact_stall`
+     beside the sys median is the reading that would show Go's 61718 stall here (§5). Then the promoted binary's self-build wall
      clock over nine runs. The expectation is the design's null: medians within noise
      (design P2 and P3: compile 3.122 against 3.124 s, `sA` 0.772 against 0.765 s), `sA`'s
      sys bimodal on this VM, bare metal unmeasured. Appended to
@@ -224,8 +271,8 @@ for its own.
      once" and `crypto-kernel.sh` trace mode's `pages` column describe the pre-E305
      arena; the self-build figure appended to `docs/benchmarks/compile-wall-clock.md` beside
      its 2.556 s median.
-- **Size:** step-count 10 lines, front end 110, judge 150, fixtures 4 files, one `run_phase`
-  line, two record sections. M.
+- **Size:** Phase 25's base and its note, step-count 10 lines, front end 115, judge 150,
+  fixtures 4 files, one `run_phase` line, two record sections. M.
 
 ## 4. Conformance gate
 
@@ -244,11 +291,11 @@ for its own.
 
 | row | reads | ok when |
 |---|---|---|
-| H | the resolved mode | `madvise`; `never`, `always` or `absent` is a host stop: the phase prints `HOST` with the mode and no pass |
+| H | the resolved mode | `madvise`; `never`, `always` or `absent` is a host stop: the phase prints `HOST` with the mode and no pass. `defrag` and `max_ptes_none` are printed beside it and not judged |
 | U1 to U4 | P-NR and P-ADVICE in the `sA` ELF and in the compiler copy | `count=1` each |
-| F1 | `sA` at N = 100,000, five untraced runs | `16 × minflt_max ≤ maxrss_min`, faults per resident 4 KiB page at or below 1/4; a nonzero `fallback` makes the row `HOST` with the delta, never green |
+| F1 | `sA` at N = 100,000, five untraced runs | `16 × minflt_max ≤ maxrss_min`, faults per resident 4 KiB page at or below 1/4; a nonzero `fallback` makes the row `HOST` with the delta and its `fallback_charge` share, never green; `stall` printed, not judged |
 | F2 | the compiler compiling the `e168` blob, five runs | as F1 |
-| M-ADVICE·F1, M-ADVICE·F2, M-NOCALL·F1, M-NOCALL·F2 | the same reading on the patched image | caught when `16 × minflt_max > maxrss_min`; a mutant reading at or below 1/4 survived and fails the phase |
+| M-ADVICE·F1, M-ADVICE·F2, M-NOCALL·F1, M-NOCALL·F2 | the `UM` counts and the F reading on the patched image | the patch landed (the mutant's own pattern `count=0`, the other `count=1`, so the U rows' reader reads red on the copy), and caught when `16 × minflt_max > maxrss_min`; a mutant reading at or below 1/4 survived and fails the phase |
 | MH1 to MH3 | `thp-never`, `thp-inherit-never`, `thp-always` | each resolves to a stopping mode and the judge's host rule gives `HOST` for it; MH2 catches a front end that reads only the top-level file or ignores `inherit` |
 
 - **Baseline:** Phase 105 does not exist. Its F rows at `HEAD` would read 166,034 faults
@@ -261,10 +308,13 @@ for its own.
 - **Mutant:** M-ADVICE and M-NOCALL are run on F1 and F2 each, by byte patches of the built
   images, so neither needs a compiler build. M-ADVICE breaks the flag and M-NOCALL drops
   the call; MH1 to MH3 break the host. A mutant run that stops on the host is inconclusive
-  and is not counted as caught.
+  and is not counted as caught. Predicted red sets, read on the patched copies:
+  M-ADVICE, U on P-ADVICE in both images (`count=0`) and F1, F2; M-NOCALL, U on P-NR in both
+  images (`count=0`) and F1, F2; MH1 to MH3, H alone, as `HOST`. A mutant whose red set
+  differs from its prediction fails the phase.
 - **Done when:** on a host whose PMD-size THP mode resolves to `madvise`, Phase 105 prints
-  14/0 with every mutant caught, Phase 56 is green, and the suite equals the step 0 baseline
-  plus Phase 105.
+  14/0 with every mutant caught, Phase 56 is green, Phase 25 is green on its moved base, and
+  the suite equals the step 0 baseline plus Phase 105.
 
 ## 5. Residue and links
 
@@ -272,22 +322,30 @@ for its own.
   `:384-390`), `mmap(2)` (KEMMAP2:175, `:376-387`) and `mm/memory.c` at `v6.12.109`
   (KEMEMORYC), whose `:4717` "folio_zero_user(folio, vmf->address);" zeroes a large folio on
   the PTE path and whose `:5988-5991` count a fault taken for populate as `min_flt`, which is
-  the design's §7 item 4, already pinned. The JVM's `-XX:+UseTransparentHugePages` and Go's
-  marking of heap memory and its 1.21 retreat (design §2.4) met the same fork; both are read,
-  unpinned.
-- **The FD row owed before this SPEC's audit,** through `research`, pinned with
-  `tools/xlat/xlat.sh`: `Documentation/admin-guide/mm/transhuge.rst` at `v6.12.109`, lines
-  104-140 (the per-size `enabled` and `inherit`), 164-189 (the `defrag` modes, direct reclaim
-  under `madvise`), 192-193 (the huge zero page on a read fault), 425-442
-  (`thp_fault_alloc`, `thp_fault_fallback`, `thp_fault_fallback_charge`);
-  `mm/huge_memory.c` at the same tag, `:1166-1172` (a charge that fails falls back, counting
-  `THP_FAULT_FALLBACK_CHARGE`), `:1182` (`folio_zero_user` before the PMD maps), `:1265-1267`
-  (`__GFP_DIRECT_RECLAIM` for an advised VMA under `defrag=madvise`), `:1088-1140`
-  (`__thp_get_unmapped_area`, the 2 MiB alignment, design §7 item 5); `mm/memcontrol.c:1621`
-  (no memcg OOM above `PAGE_ALLOC_COSTLY_ORDER`); Shipilëv's THP note, Go issues 63335 and
-  64332, Go design 59960. The zero contract (design §5 question 2) and the cgroup-cap
-  statement (question 3) rest on these lines until the row lands. Free page reporting as
-  the cause of `sA`'s split (design §7 item 6) stays a hypothesis in that row.
+  the design's §7 item 4. FD-196 (`records/findings.md:5873`), landed 2026-11-09 with
+  fourteen pins, carries the rest, and §2's zero and cap statements rest on it.
+  - **The kernel promises no time.** It documents one fault per 2 MiB, which it calls "almost
+    completely irrelevant" (KETHPRST:24-30), and TLB reach (`:36`). This element gates the
+    fault count, leaves the TLB unmeasured, and claims no wall-clock gain.
+  - **The JVM** ships `UseTransparentHugePages` off by default for "known performance issues"
+    and discards `madvise`'s result (JDKGLBLNX21:50-51, JDKOSLNX21:2826-2828, `:3745-3746`);
+    the discarded result is this element's choice too (design §5 question 4).
+  - **Go's retreat is this shape.** Go 1.21.0 advised all new heap memory on growth; 1.21.1
+    removed it after advised faults under `defrag=madvise` stalled 100+ ms in direct reclaim
+    on a fragmented host (GOI61718:184, GOI61718C:877, `:1159`). The design's 63335 is the
+    `MADV_COLLAPSE` backport of 63334 (FD-196 bearing). This VM showed no such stall
+    (design P2, `compact_stall` 0), and the answer here is to watch for it: Phase 105 prints
+    `compact_stall` per run and `defrag` beside the host row, the step 2 record carries the
+    `compact_stall` delta beside each sys and wall median, and nothing promises a time gain, so
+    a stall shows as a measurement and moves no verdict. Go's second retreat, khugepaged
+    refilling memory the heap returned under `max_ptes_none` 511 (GOI64332C:2007, `:454`),
+    needs memory given back; this arena never frees (`records/author-calls.md:749` open), and
+    a range that fell back to 4 KiB pages, the one place khugepaged could fill, turns its F row
+    `HOST`.
+  - **Not settled in FD-196,** and not leaned on here: the 2 MiB alignment of the anonymous
+    reserve (design §7 item 5; measured aligned on every run, unpinned), `MAX_RECLAIM_RETRIES`,
+    and free page reporting as the cause of `sA`'s split (design §7 item 6), which stays a
+    hypothesis.
 - **Deliberately unbuilt:**
   - the populate shapes A, B and D, measured worse (design §5); no home, rejected;
   - the reclaim half of row D6 (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:378`), the open
@@ -298,13 +356,18 @@ for its own.
     record's section in `docs/benchmarks/crypto-kernel-allocation.md`;
   - the refresh of `records/probes/session-294b32ac.tar.xz` to carry `m16p/` and this run's
     probes, owed before the scratchpad goes (design header).
-- **Owed on the way out, by the build:** `docs/elements/ledger.md:558` `design` to `built`,
+- **Owed on the way out, by the build:** the catalog row's prior-art cell
+  (`docs/elements/catalog.md`, `E305`) brought to FD-196: Go's issues 61718 and 64332, pinned,
+  in place of "63335, 64332; unpinned, owed to an FD row";
+  `docs/elements/ledger.md:558` `design` to `built`,
   its check line naming 14 rows and `C2 == C3`; the roster row at
   `docs/arcs/memory-discipline-arc.md:239` to `built`, its text brought to the advice shape
   (it still reads "populated" and cites `sys.chiral:125-165`); a row in the table of
   `docs/definitions/status-ledger.md` beside `E265`'s at `:215`; a new `MD` row appended at
   the end of `records/memory-discipline.md` with the claim (faults per resident page at or
-  below 1/4) beside the measured F1 and F2 figures and the null wall clock; the RELEASE line.
+  below 1/4) beside the measured F1 and F2 figures and the null wall clock, and the cgroup
+  limit of §2 named in it (a run within 2 MiB of `memory.max` can now be killed; the cap's
+  setter owns it); the RELEASE line.
 - **Follow-on:** `E268` (the allocation grid) runs this element's Phase 105 if it builds
   second.
 - **Related:** [[arcs/parts/memory-discipline-M17]], [[arcs/memory-discipline-arc]],
