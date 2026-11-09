@@ -422,7 +422,6 @@ run_phase 81 "strict positivity over each data's strongly connected component (E
 run_phase 79 "the operation sets agree (E284)" op-agree.sh
 run_phase 95 "the read-only open opens read-only (E240)"   open-ro.sh
 run_phase 100 "the bounded run: deadline, grace, stderr apart, four outcomes, one core (E241)" run-bounded.sh
-run_phase 81 "strict positivity over each data's strongly connected component (E7)" positivity.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.
