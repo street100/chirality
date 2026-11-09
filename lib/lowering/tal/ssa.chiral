@@ -27,7 +27,7 @@
 (data Instr ()
   (i-const (dst I64) (ty TalTy) (val I64))
   (i-prim  (dst I64) (op Str) (srcs (List I64)) (ty TalTy))
-  (i-call  (dst I64) (f Str) (srcs (List I64)) (ty TalTy))
+  (i-call  (dsts (List I64)) (f Str) (srcs (List I64)) (tys (List TalTy)))   ; E263: n results, one type each
   (i-con   (dst I64) (dn Str) (cn Str) (srcs (List I64)) (ty TalTy))
   (i-bnew  (dst I64) (len I64))
   (i-bget  (dst I64) (ptr I64) (idx I64))
@@ -38,13 +38,14 @@
 ; a block is a straight-line instruction run ending in a terminator; a `case`
 ; terminator branches per constructor, each branch binding fields into dsts.
 (data Block  () (block (instrs (List Instr)) (term TalTerm)))
-(data TalTerm   () (t-ret (src I64)) (tt-case (src I64) (branches (List Branch)) (dflt (Maybe Block))))
+(data TalTerm   () (t-ret (srcs (List I64))) (tt-case (src I64) (branches (List Branch)) (dflt (Maybe Block))))
 (data Branch () (branch (cn Str) (dsts (List I64)) (body Block)))
-(data TFn    () (tfn (name Str) (params (List TalTy)) (ret TalTy) (body Block) (nregs I64)))
+(data TFn    () (tfn (name Str) (params (List TalTy)) (rets (List TalTy)) (body Block) (nregs I64)))
 (data Prog   () (prog (fns (List TFn))))
 
-; a tal function signature (arg types -> return type), for the prim/fn tables.
-(data TalSig () (talsig (args (List TalTy)) (ret TalTy)))
+; a tal function signature (arg types -> return types), for the prim/fn tables.
+; E263: a function returns a list of words, one result the list of length one.
+(data TalSig () (talsig (args (List TalTy)) (rets (List TalTy))))
 
 ; data declarations the checker/emitter read: a ctor's field types, the ctor
 ; list of a data type, and the check environment (extern + fn sigs + datas).

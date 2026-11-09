@@ -179,8 +179,8 @@ cat >"$FIXTURE" <<'CHIRAL'
 
 ; "inner" takes two I64; "consume" takes a List carrying an argument.
 (def tk-fns (List (Pair Str TalSig))
-  (cons (pair "inner"   (talsig (cons (tt-i64) (cons (tt-i64) nil)) (tt-i64)))
-  (cons (pair "consume" (talsig (cons (tt-data "List" (cons (tt-word) nil)) nil) (tt-i64)))
+  (cons (pair "inner"   (talsig (cons (tt-i64) (cons (tt-i64) nil)) (cons (tt-i64) nil)))
+  (cons (pair "consume" (talsig (cons (tt-data "List" (cons (tt-word) nil)) nil) (cons (tt-i64) nil)))
         nil)))
 
 (def tk-ce CEnv
@@ -188,10 +188,10 @@ cat >"$FIXTURE" <<'CHIRAL'
 
 ; ---- shared bodies ----------------------------------------------------------
 (def tk-lnil-arm Branch
-  (branch "lnil" nil (block (cons (i-const 5 (tt-i64) 0) nil) (t-ret 5))))
+  (branch "lnil" nil (block (cons (i-const 5 (tt-i64) 0) nil) (t-ret (cons 5 nil)))))
 (def tk-lcons-arm Branch
   (branch "lcons" (cons 1 (cons 2 nil))
-    (block (cons (i-const 5 (tt-i64) 1) nil) (t-ret 5))))
+    (block (cons (i-const 5 (tt-i64) 1) nil) (t-ret (cons 5 nil)))))
 (def tk-arms (List Branch) (cons tk-lnil-arm (cons tk-lcons-arm nil)))
 
 ; ---- ACCEPT rows ------------------------------------------------------------
@@ -199,97 +199,97 @@ cat >"$FIXTURE" <<'CHIRAL'
 ; (tt-data "Lst" nil).  A1C is EN-09's one-change control: respelling the
 ; declared return with no arguments accepted before the repair too.
 (def tk-a1 TFn
-  (tfn "a1" nil (tt-data "Lst" (cons (tt-i64) nil))
-    (block (cons (i-con 0 "Lst" "lnil" nil (tt-data "Lst" nil)) nil) (t-ret 0)) 1))
+  (tfn "a1" nil (cons (tt-data "Lst" (cons (tt-i64) nil)) nil)
+    (block (cons (i-con 0 "Lst" "lnil" nil (tt-data "Lst" nil)) nil) (t-ret (cons 0 nil))) 1))
 (def tk-a1c TFn
-  (tfn "a1c" nil (tt-data "Lst" nil)
-    (block (cons (i-con 0 "Lst" "lnil" nil (tt-data "Lst" nil)) nil) (t-ret 0)) 1))
+  (tfn "a1c" nil (cons (tt-data "Lst" nil) nil)
+    (block (cons (i-con 0 "Lst" "lnil" nil (tt-data "Lst" nil)) nil) (t-ret (cons 0 nil))) 1))
 
 ; A2 / EN-11: a tt-word scrutinee cased over Lst arms.  A2C is EN-11's
 ; one-change control: the identical body under a (tt-data "Lst" nil) parameter.
 (def tk-a2 TFn
-  (tfn "a2" (cons (tt-word) nil) (tt-i64) (block nil (tt-case 0 tk-arms (none))) 6))
+  (tfn "a2" (cons (tt-word) nil) (cons (tt-i64) nil) (block nil (tt-case 0 tk-arms (none))) 6))
 (def tk-a2c TFn
-  (tfn "a2c" (cons (tt-data "Lst" nil) nil) (tt-i64)
+  (tfn "a2c" (cons (tt-data "Lst" nil) nil) (cons (tt-i64) nil)
     (block nil (tt-case 0 tk-arms (none))) 6))
 
 ; A3 / EN-10: the field check.  The inner con's register is (tt-data "Lst" nil)
 ; and Box's field is declared (tt-data "Lst" (tt-word)).
 (def tk-a3 TFn
-  (tfn "a3" nil (tt-data "Box" nil)
+  (tfn "a3" nil (cons (tt-data "Box" nil) nil)
     (block (cons (i-con 0 "Lst" "lnil" nil (tt-data "Lst" nil))
            (cons (i-con 1 "Box" "bx" (cons 0 nil) (tt-data "Box" nil)) nil))
-      (t-ret 1)) 2))
+      (t-ret (cons 1 nil))) 2))
 
 ; A4 / EN-12's 73: the same erased list reaching ck-app through ck-args.
 (def tk-a4 TFn
-  (tfn "a4" nil (tt-i64)
+  (tfn "a4" nil (cons (tt-i64) nil)
     (block (cons (i-con 0 "List" "lempty" nil (tt-data "List" nil))
-           (cons (i-call 1 "consume" (cons 0 nil) (tt-i64)) nil))
-      (t-ret 1)) 2))
+           (cons (i-call (cons 1 nil) "consume" (cons 0 nil) (cons (tt-i64) nil)) nil))
+      (t-ret (cons 1 nil))) 2))
 
 ; A5: BOTH sides carry an argument and the two are word-compatible.  The
 ; pre-existing elementwise relation, unchanged by the repair.
 (def tk-a5 TFn
-  (tfn "a5" nil (tt-data "Lst" (cons (tt-word) nil))
+  (tfn "a5" nil (cons (tt-data "Lst" (cons (tt-word) nil)) nil)
     (block (cons (i-con 0 "Lst" "lnil" nil (tt-data "Lst" (cons (tt-i64) nil))) nil)
-      (t-ret 0)) 1))
+      (t-ret (cons 0 nil))) 1))
 
 ; ---- REJECT rows: the shapes the repaired checker must still refuse ---------
 ; R1 / EN-12: register 2 is bound by nothing.  R1C inserts its definition.
 (def tk-r1 TFn
-  (tfn "r1" (cons (tt-i64) nil) (tt-i64)
-    (block (cons (i-call 1 "inner" (cons 0 (cons 2 nil)) (tt-i64)) nil) (t-ret 1)) 3))
+  (tfn "r1" (cons (tt-i64) nil) (cons (tt-i64) nil)
+    (block (cons (i-call (cons 1 nil) "inner" (cons 0 (cons 2 nil)) (cons (tt-i64) nil)) nil) (t-ret (cons 1 nil))) 3))
 (def tk-r1c TFn
-  (tfn "r1c" (cons (tt-i64) nil) (tt-i64)
+  (tfn "r1c" (cons (tt-i64) nil) (cons (tt-i64) nil)
     (block (cons (i-const 2 (tt-i64) 0)
-           (cons (i-call 1 "inner" (cons 0 (cons 2 nil)) (tt-i64)) nil))
-      (t-ret 1)) 3))
+           (cons (i-call (cons 1 nil) "inner" (cons 0 (cons 2 nil)) (cons (tt-i64) nil)) nil))
+      (t-ret (cons 1 nil))) 3))
 
 ; R2 / EN-13: ground against data.  tt-i64 in a position declared
 ; (tt-data "List" (tt-word)).  The repair leaves tal-ty=?'s ground arms alone.
 (def tk-r2 TFn
-  (tfn "r2" nil (tt-i64)
+  (tfn "r2" nil (cons (tt-i64) nil)
     (block (cons (i-const 0 (tt-i64) 7)
-           (cons (i-call 1 "consume" (cons 0 nil) (tt-i64)) nil))
-      (t-ret 1)) 2))
+           (cons (i-call (cons 1 nil) "consume" (cons 0 nil) (cons (tt-i64) nil)) nil))
+      (t-ret (cons 1 nil))) 2))
 
 ; R3: a tt-i64 scrutinee.  The B1 recovery is scoped to tt-word, so this is
 ; still a case on a non-data register.
 (def tk-r3 TFn
-  (tfn "r3" (cons (tt-i64) nil) (tt-i64) (block nil (tt-case 0 tk-arms (none))) 6))
+  (tfn "r3" (cons (tt-i64) nil) (cons (tt-i64) nil) (block nil (tt-case 0 tk-arms (none))) 6))
 
 ; R4: the data NAME still has to match.
 (def tk-r4 TFn
-  (tfn "r4" nil (tt-data "Box" (cons (tt-word) nil))
-    (block (cons (i-con 0 "Lst" "lnil" nil (tt-data "Lst" nil)) nil) (t-ret 0)) 1))
+  (tfn "r4" nil (cons (tt-data "Box" (cons (tt-word) nil)) nil)
+    (block (cons (i-con 0 "Lst" "lnil" nil (tt-data "Lst" nil)) nil) (t-ret (cons 0 nil))) 1))
 
 ; R5: a tt-word scrutinee covering only one of Lst's two constructors.  It
 ; reaches the exhaustiveness rule only BECAUSE the recovery found "Lst"; before
 ; the repair this row refused with "case on non-data register".
 (def tk-r5 TFn
-  (tfn "r5" (cons (tt-word) nil) (tt-i64)
+  (tfn "r5" (cons (tt-word) nil) (cons (tt-i64) nil)
     (block nil (tt-case 0 (cons tk-lnil-arm nil) (none))) 6))
 
 ; R6: a tt-word scrutinee whose first arm names no constructor of any declared
 ; data type.  The recovery does not invent one.
 (def tk-r6 TFn
-  (tfn "r6" (cons (tt-word) nil) (tt-i64)
+  (tfn "r6" (cons (tt-word) nil) (cons (tt-i64) nil)
     (block nil (tt-case 0
-      (cons (branch "nosuchctor" nil (block (cons (i-const 5 (tt-i64) 0) nil) (t-ret 5))) nil)
+      (cons (branch "nosuchctor" nil (block (cons (i-const 5 (tt-i64) 0) nil) (t-ret (cons 5 nil)))) nil)
       (none))) 6))
 
 ; R7: BOTH sides carry an argument and the two disagree.  An empty list is the
 ; wildcard; a present one is still checked.
 (def tk-r7 TFn
-  (tfn "r7" nil (tt-data "Lst" (cons (tt-str) nil))
+  (tfn "r7" nil (cons (tt-data "Lst" (cons (tt-str) nil)) nil)
     (block (cons (i-con 0 "Lst" "lnil" nil (tt-data "Lst" (cons (tt-i64) nil))) nil)
-      (t-ret 0)) 1))
+      (t-ret (cons 0 nil))) 1))
 
 ; R8: field arity.  Box's constructor takes one field and is given none.
 (def tk-r8 TFn
-  (tfn "r8" nil (tt-data "Box" nil)
-    (block (cons (i-con 0 "Box" "bx" nil (tt-data "Box" nil)) nil) (t-ret 0)) 1))
+  (tfn "r8" nil (cons (tt-data "Box" nil) nil)
+    (block (cons (i-con 0 "Box" "bx" nil (tt-data "Box" nil)) nil) (t-ret (cons 0 nil))) 1))
 
 ; ---- printing ---------------------------------------------------------------
 (declare tk-verdict (-> TckR Str))

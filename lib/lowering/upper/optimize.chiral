@@ -92,13 +92,17 @@
               ((some cn) (pair (cons (i-con dst "Bool" cn nil ty) nil) (cenv-set cenv dst (cv-c cn))))
               (none (pair (cons i nil) (cenv-pop cenv dst))))))))))))))))
 
+; E263: an n-result call pops every dst's fact
+(declare cenv-pop-all (-> (List (Pair I64 CVal)) (List I64) (List (Pair I64 CVal))))
+(def cenv-pop-all (lam (cenv ds) (case ds (nil cenv) ((cons d rest) (cenv-pop-all (cenv-pop cenv d) rest)))))
+
 (declare fold-instr (-> Instr (List (Pair I64 CVal)) (Pair (List Instr) (List (Pair I64 CVal)))))
 (def fold-instr (lam (i cenv)
   (case i
     ((i-const dst ty val) (case (tt-i64? ty) (true (pair (cons i nil) (cenv-set cenv dst (cv-i val)))) (false (pair (cons i nil) (cenv-pop cenv dst)))))
     ((i-prim dst op srcs ty) (fold-prim-instr i dst op srcs ty cenv))
     ((i-con dst dn cn srcs ty) (case srcs (nil (pair (cons i nil) (cenv-set cenv dst (cv-c cn)))) (_ (pair (cons i nil) (cenv-pop cenv dst)))))
-    ((i-call dst f srcs ty) (pair (cons i nil) (cenv-pop cenv dst)))
+    ((i-call dsts f srcs tys) (pair (cons i nil) (cenv-pop-all cenv dsts)))
     ((i-bnew dst len) (pair (cons i nil) (cenv-pop cenv dst)))
     ((i-bget dst ptr idx) (pair (cons i nil) (cenv-pop cenv dst)))
     ((i-bput ptr idx v) (pair (cons i nil) cenv))
@@ -162,7 +166,7 @@
 (declare uses-dflt (-> (Maybe Block) (List I64) (List I64)))
 (def uses-block (lam (instrs term acc)
   (case term
-    ((t-ret src) (uses-instrs instrs (cons src acc)))
+    ((t-ret srcs) (uses-instrs instrs (oapp I64 srcs acc)))
     ((tt-case src branches dflt) (uses-dflt dflt (uses-branches branches (uses-instrs instrs (cons src acc))))))))
 (def uses-branches (lam (branches acc) (case branches (nil acc) ((cons br rest) (case br ((branch cn dsts body) (case body ((block bi bt) (uses-branches rest (uses-block bi bt acc))))))))))
 (def uses-dflt (lam (dflt acc) (case dflt (none acc) ((some d) (case d ((block bi bt) (uses-block bi bt acc)))))))
@@ -206,7 +210,7 @@
     ((i-const dst ty val) (i-const (rf remap dst) ty val))
     ((i-prim dst op srcs ty) (i-prim (rf remap dst) op (rmap-srcs remap srcs) ty))
     ((i-con dst dn cn srcs ty) (i-con (rf remap dst) dn cn (rmap-srcs remap srcs) ty))
-    ((i-call dst f srcs ty) (i-call (rf remap dst) f (rmap-srcs remap srcs) ty))
+    ((i-call dsts f srcs tys) (i-call (rmap-srcs remap dsts) f (rmap-srcs remap srcs) tys))
     ((i-bnew dst len) (i-bnew (rf remap dst) (rf remap len)))
     ((i-bget dst ptr idx) (i-bget (rf remap dst) (rf remap ptr) (rf remap idx)))
     ((i-bput ptr idx v) (i-bput (rf remap ptr) (rf remap idx) (rf remap v)))
@@ -223,7 +227,7 @@
 (def rmap-block (lam (remap blk)
   (case blk ((block instrs term)
     (case term
-      ((t-ret src) (block (rmap-instrs remap instrs) (t-ret (rf remap src))))
+      ((t-ret srcs) (block (rmap-instrs remap instrs) (t-ret (rmap-srcs remap srcs))))
       ((tt-case src branches dflt) (block (rmap-instrs remap instrs) (tt-case (rf remap src) (rmap-branches remap branches) (rmap-dflt remap dflt)))))))))
 (def rmap-branches (lam (remap branches) (case branches (nil nil) ((cons br rest) (case br ((branch cn dsts body) (cons (branch cn (rmap-dsts remap dsts) (rmap-block remap body)) (rmap-branches remap rest))))))))
 (def rmap-dflt (lam (remap dflt) (case dflt (none (none)) ((some d) (some (rmap-block remap d))))))

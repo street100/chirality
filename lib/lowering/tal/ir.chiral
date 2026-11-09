@@ -24,6 +24,7 @@
   (ti-con (dst I64) (tag I64))                   ; dst := enum constructor, immediate tag
   (ti-cona (dst I64) (tag I64) (fields (List I64))) ; dst := pointer to fresh cell [tag][fields]
   (ti-call (dst I64) (fname Str) (args (List I64)))
+  (ti-calln (dsts (List I64)) (fname Str) (args (List I64)))  ; E263: n results, two or more, rax rdx rdi rsi rcx r8 r9 then the zone
   (ti-lit (dst I64) (lit I64))                   ; dst := pointer to literal cell #lit
   (ti-bnew (dst I64) (len I64))                  ; dst := fresh byte cell, length from slot
   (ti-bget (dst I64) (ptr I64) (idx I64))        ; dst := one byte of the cell
@@ -45,9 +46,32 @@
 (data TCode ()
   (t-seq (i TInstr) (rest TCode))
   (ti-ret (src I64))
+  (ti-retn (srcs (List I64)))                    ; E263: return n words, two or more
   (ti-tcase (src I64) (boxed Bool)
           (branches (List (Pair (Pair I64 (List I64)) TCode)))
           (dflt (Maybe TCode))))
 
 (data TIFn ()
   (ti-fn (name Str) (nparams I64) (nregs I64) (code TCode)))
+
+; E263: the callee a call instruction names, or none. Exhaustive with no `_`,
+; so the next call form is read here before any walk that judges calls
+; (H8's manifest, E204's pure library, E259's buf-lib link) can pass it.
+(def ti-callee (-> TInstr (Maybe Str))
+  (lam (i)
+    (case i
+      ((ti-const dst val) (none))
+      ((ti-prim dst op a b) (none))
+      ((ti-con dst tag) (none))
+      ((ti-cona dst tag fields) (none))
+      ((ti-call dst fname args) (some fname))
+      ((ti-calln dsts fname args) (some fname))
+      ((ti-lit dst lit) (none))
+      ((ti-bnew dst len) (none))
+      ((ti-bget dst ptr idx) (none))
+      ((ti-bput ptr idx val) (none))
+      ((ti-blen dst src) (none))
+      ((ti-sget dst w ptr idx) (none))
+      ((ti-sput w ptr idx val) (none))
+      ((ti-sys dst nr args) (none))
+      ((ti-bptr dst src) (none)))))

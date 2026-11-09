@@ -42,7 +42,9 @@
           (case (=i k r) (true (some v)) (false (cenv-get rest r)))))))))
 
 ; the fact update an instruction imposes: a const defines one; every other
-; defining instruction kills its dst's stale fact
+; defining instruction kills its dst's stale fact (an n-result call, E263,
+; kills every dst's)
+(declare cenv-del-all (-> (List (Pair I64 I64)) (List I64) (List (Pair I64 I64))))
 (def cenv-step (-> (List (Pair I64 I64)) TInstr (List (Pair I64 I64)))
   (lam (c i)
     (case i
@@ -59,9 +61,10 @@
       ((ti-bptr dst src) (cenv-del c dst))
       ((ti-sget dst w ptr idx) (cenv-del c dst))
       ((ti-sput w ptr idx val) c)
-      ((ti-call dst fname args) (cenv-del c dst)))))
+      ((ti-call dst fname args) (cenv-del c dst))
+      ((ti-calln dsts fname args) (cenv-del-all c dsts)))))
 
-(def cenv-del-all (-> (List (Pair I64 I64)) (List I64) (List (Pair I64 I64)))
+(def cenv-del-all
   (lam (c rs)
     (case rs
       (nil c)
@@ -109,6 +112,11 @@
           (case (=i v r) (true (res-kill-vreg rest r))
             (false (cons p (res-kill-vreg rest r))))))))))
 
+; E263: an n-result call defines every one of its dsts
+(def res-kill-vregs (-> (List (Pair I64 I64)) (List I64) (List (Pair I64 I64)))
+  (lam (res rs)
+    (case rs (nil res) ((cons r rest) (res-kill-vregs (res-kill-vreg res r) rest)))))
+
 ; the dst a TInstr defines (bput defines none)
 (def res-def-kill (-> (List (Pair I64 I64)) TInstr (List (Pair I64 I64)))
   (lam (res i)
@@ -126,7 +134,8 @@
       ((ti-bptr dst sr) (res-kill-vreg res dst))
       ((ti-sget dst w pp ii) (res-kill-vreg res dst))
       ((ti-sput w pp ii vv) res)
-      ((ti-call dst f as) (res-kill-vreg res dst)))))
+      ((ti-call dst f as) (res-kill-vreg res dst))
+      ((ti-calln ds f as) (res-kill-vregs res ds)))))
 
 (def res-init-go (-> I64 I64 (List (Pair I64 I64)))
   (lam (i n)
@@ -175,7 +184,8 @@
       ((ti-call dst fname args)
         ; the target owns the whole call -- register args AND, past its
         ; register budget, a bracketed stack zone no per-arg hook can express
-        (emit-i ((mach-cal m) dst fname args) "cal")))))
+        (emit-i ((mach-cal m) (cons dst nil) fname args) "cal"))
+      ((ti-calln dsts fname args) (emit-i ((mach-cal m) dsts fname args) "cal")))))
 
 ; tail-call argument placement with residency: a pass-through param (arg r
 ; already resident at its own position) places for FREE; everything else
@@ -431,6 +441,16 @@
 ; calls keep the constant-stack jump. The budget (6) is the register-arg
 ; count shared by the conforming register targets; a per-target budget field
 ; on Mach is deliberate residue, not yet paid for.
+; E263: a (t-seq (ti-calln ds f args) (ti-retn ds)) pair is a tail call under
+; the same budget. The callee writes its zone results into the words our own
+; caller reserved, which hold our result count, and the arity judge holds the
+; callee's count equal to it.
+(def regs-eq? (-> (List I64) (List I64) Bool)
+  (lam (xs ys)
+    (case xs
+      (nil (case ys (nil true) ((cons y yr) false)))
+      ((cons x xr) (case ys (nil false) ((cons y yr) (case (=i x y) (true (regs-eq? xr yr)) (false false))))))))
+
 (def tail-call-of (-> TInstr TCode (Maybe (Pair Str (List I64))))
   (lam (i rest)
     (case rest
@@ -443,12 +463,22 @@
                 (false none)))
               (false none)))
           (_ none)))
+      ((ti-retn srcs)
+        (case i
+          ((ti-calln dsts fname args)
+            (case (regs-eq? dsts srcs)
+              (true (case (<=i (length I64 args) 6)
+                (true (some (pair fname args)))
+                (false none)))
+              (false none)))
+          (_ none)))
       (_ none))))
 
 (def emit-code
   (lam (m disc c lbl ce res)
     (case c
-      ((ti-ret src) (the EmitR (emit-r ((mach-ret m) src) lbl)))
+      ((ti-ret src) (the EmitR (emit-r ((mach-ret m) (cons src nil)) lbl)))
+      ((ti-retn srcs) (the EmitR (emit-r ((mach-ret m) srcs) lbl)))
       ((t-seq i rest)
         (case (tail-call-of i rest)
           ((some fa)
@@ -496,7 +526,7 @@
             ; all-const tail case: one table load, then return. The scrut
             ; slot doubles as the result slot -- it is dead after dispatch.
             (the EmitR (emit-r
-              (cat2 ((mach-ltb m) src src vals) ((mach-ret m) src)) lbl)))
+              (cat2 ((mach-ltb m) src src vals) ((mach-ret m) (cons src nil))) lbl)))
           (none
             (case (jtb-codes boxed branches dflt)
               ((some codes)

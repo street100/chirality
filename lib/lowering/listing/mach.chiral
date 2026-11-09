@@ -29,6 +29,13 @@
       (nil "")
       ((cons f rest) (str-cat " " (str-cat (r f) (slots rest)))))))
 
+; E263: the slots of a call's results or a return, "r1" for one, "r1 r4" for two
+(def rlist (-> (List I64) Str)
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons x rest) (str-cat (r x) (slots rest))))))
+
 (def lbl-list (-> (List Str) Str)
   (lam (ls)
     (case ls
@@ -64,10 +71,10 @@
     (lam (op dst a b)                                                      ; bin
       (line (str-cat (r dst) (str-cat " = " (str-cat (r a)
               (str-cat " " (str-cat (op-name op) (str-cat " " (r b)))))))))
-    (lam (dst fname args) (lcat (l-args args 0)                            ; cal
+    (lam (dsts fname args) (lcat (l-args args 0)                           ; cal
                             (cons (a-rel 0 e-noenc fname)
-                              (line (str-cat (r dst) (str-cat " = call " fname))))))
-    (lam (slot) (line (str-cat "ret " (r slot))))                          ; ret
+                              (line (str-cat (rlist dsts) (str-cat " = call " fname))))))
+    (lam (slots) (line (str-cat "ret " (rlist slots))))                    ; ret
     (lam (slot) (line (str-cat "test " (r slot))))                         ; lsc
     (lam (tag skip) (cons (a-bytes (str->bytes                             ; cjne
                             (str-cat "  if != tag " (i64->str tag))))

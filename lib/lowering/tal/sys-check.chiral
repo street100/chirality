@@ -45,7 +45,7 @@
     ((ti-sys dst nr args) (ck-sys reg fn nr))
     (_ (sok)))))
 
-; walk a code chain: t-seq / ti-ret / ti-tcase (branches + optional default).
+; walk a code chain: t-seq / ti-ret / ti-retn / ti-tcase (branches + optional default).
 (declare ck-ti-code (-> SysReg Str TCode SysR))
 (declare ck-ti-branches (-> SysReg Str (List (Pair (Pair I64 (List I64)) TCode)) SysR))
 (def ck-ti-code (lam (reg fn code)
@@ -54,6 +54,7 @@
       ((sbad m) (sbad m))
       ((sok) (ck-ti-code reg fn rest))))
     ((ti-ret src) (sok))
+    ((ti-retn srcs) (sok))
     ((ti-tcase src boxed branches dflt) (case (ck-ti-branches reg fn branches)
       ((sbad m) (sbad m))
       ((sok) (case dflt (none (sok)) ((some d) (ck-ti-code reg fn d)))))))))

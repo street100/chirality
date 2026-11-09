@@ -155,15 +155,26 @@
         (none false)
         ((some got) (case (tal-ty=? got e) (true (ck-args env er sr)) (false false))))))))))
 
-; ck-app: args typed against the sig, sig.ret must equal the annotation, dst set
-(declare ck-app (-> REnv TalSig (List I64) I64 TalTy TckR))
-(def ck-app (lam (env sig srcs dst ty)
-  (case sig ((talsig argtys sigret)
+; ck-app: args typed against the sig, sig.rets must equal the annotations
+; pointwise, dsts bound. E263: the counts of sig.rets, the annotations and the
+; dsts agree first, since tys=? reads a count mismatch as a type mismatch and
+; bind-dsts stops at the shorter list.
+(declare tys-len=? (-> (List TalTy) (List TalTy) Bool))
+(def tys-len=? (lam (xs ys)
+  (case xs (nil (case ys (nil true) (_ false)))
+    ((cons a ar) (case ys (nil false) ((cons b br) (tys-len=? ar br)))))))
+(declare len=? (-> (List I64) (List TalTy) Bool))
+(declare bind-dsts (-> REnv (List I64) (List TalTy) REnv))
+(declare ck-app (-> REnv TalSig (List I64) (List I64) (List TalTy) TckR))
+(def ck-app (lam (env sig srcs dsts tys)
+  (case sig ((talsig argtys sigrets)
     (case (ck-args env argtys srcs)
       (false (tck-err "argument arity or type mismatch"))
-      (true (case (tal-ty=? sigret ty)
-        (false (tck-err "return type annotation does not match signature"))
-        (true (tck-ok (renv-cons dst ty env))))))))))
+      (true (case (and (tys-len=? sigrets tys) (len=? dsts tys))
+        (false (tck-err "call: result count does not match signature"))
+        (true (case (tys=? sigrets tys)
+          (false (tck-err "return type annotation does not match signature"))
+          (true (tck-ok (bind-dsts env dsts tys))))))))))))
 
 ; ck-src / ck-void: the byte-floor arg check, with / without a dst
 (declare ck-src (-> REnv (List TalTy) (List I64) I64 TalTy TckR))
@@ -240,11 +251,11 @@
         (false (tck-err "const: literal does not inhabit its annotation"))))
     ((i-prim dst op srcs ty)
       (case (tck-sig-assoc (tck-ce-prims ce) op)
-        ((some sig) (ck-app env sig srcs dst ty))
+        ((some sig) (ck-app env sig srcs (cons dst nil) (cons ty nil)))
         (none       (tck-err "prim: no tal signature"))))
-    ((i-call dst f srcs ty)
+    ((i-call dsts f srcs tys)
       (case (tck-sig-assoc (tck-ce-fns ce) f)
-        ((some sig) (ck-app env sig srcs dst ty))
+        ((some sig) (ck-app env sig srcs dsts tys))
         (none       (tck-err "call: unknown tal function"))))
     ((i-con dst dn cn srcs ty) (ck-con ce env dst dn cn srcs ty))
     ((i-bnew dst n)     (ck-src env (cons (tt-i64) nil) (cons n nil) dst (tt-bytes)))
@@ -264,9 +275,9 @@
 
 ; ---- blocks / terminators / fn / prog ----------------------------------------
 (declare ck-instrs   (-> CEnv REnv (List Instr) TckR))
-(declare ck-block    (-> CEnv REnv Block TalTy TckR))
-(declare ck-term     (-> CEnv REnv TalTerm TalTy TckR))
-(declare ck-branches (-> CEnv REnv (List DCtor) (List Branch) TalTy TckCovR))
+(declare ck-block    (-> CEnv REnv Block (List TalTy) TckR))
+(declare ck-term     (-> CEnv REnv TalTerm (List TalTy) TckR))
+(declare ck-branches (-> CEnv REnv (List DCtor) (List Branch) (List TalTy) TckCovR))
 (def ck-instrs (lam (ce env instrs)
   (case instrs
     (nil (tck-ok env))
@@ -279,12 +290,10 @@
       ((tck-err m) (tck-err m))
       ((tck-ok env2) (ck-term ce env2 term ret)))))))
 
-(declare bind-dsts (-> REnv (List I64) (List TalTy) REnv))
 (def bind-dsts (lam (env dsts ftys)
   (case dsts
     (nil env)
     ((cons d dr) (case ftys (nil env) ((cons t tr) (bind-dsts (renv-cons d t env) dr tr)))))))
-(declare len=? (-> (List I64) (List TalTy) Bool))
 (def len=? (lam (xs ys)
   (case xs (nil (case ys (nil true) (_ false)))
     ((cons a ar) (case ys (nil false) ((cons b br) (len=? ar br)))))))
@@ -298,9 +307,11 @@
 
 (def ck-term (lam (ce env term ret)
   (case term
-    ((t-ret src) (case (renv-get env src)
-      ((some got) (case (tal-ty=? got ret) (true (tck-ok env)) (false (tck-err "ret: type does not match declared return"))))
-      (none (tck-err "ret: type does not match declared return"))))
+    ((t-ret srcs) (case (len=? srcs ret)
+      (false (tck-err "ret: result count does not match declared return"))
+      (true (case (ck-args env ret srcs)
+        (true (tck-ok env))
+        (false (tck-err "ret: type does not match declared return"))))))
     ((tt-case src branches dflt) (case (renv-get env src)
       (none (tck-err "case on non-data register"))
       ((some sty) (case (ck-scrut-dn (tck-ce-datas ce) sty branches)
@@ -333,7 +344,9 @@
   (case ptys (nil (renv-nil)) ((cons t rest) (renv-cons i t (seed-params (+ i 1) rest))))))
 (declare ck-fn (-> CEnv TFn TckR))
 (def ck-fn (lam (ce fn)
-  (case fn ((tfn name params ret body nregs) (ck-block ce (seed-params 0 params) body ret)))))
+  (case fn ((tfn name params ret body nregs) (case ret
+    (nil (tck-err "fn: declares no result"))
+    (_ (ck-block ce (seed-params 0 params) body ret)))))))
 
 (declare prog-fns (-> (List TFn) (List (Pair Str TalSig))))
 (def prog-fns (lam (fns)

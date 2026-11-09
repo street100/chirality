@@ -243,8 +243,8 @@
   ((cons p r) (case p ((pair op sig)
     (case (and (seam-lowered? op) (not (str-mem op field-word-rows)))
       (false (seam-offender r ds))
-      (true (case sig ((talsig args ret)
-        (case (nt-walk ds nil (cons ret args))
+      (true (case sig ((talsig args rets)
+        (case (nt-walk ds nil (tp-app-tys rets args))
           (true (some op))
           (false (seam-offender r ds)))))))))))))
 
@@ -302,7 +302,12 @@
       ((tt-bytes)   (xi-ok (n-lit dst val)))
       ((tt-data d a) (xi-err "const of a data type does not erase"))))
     ((i-prim dst op srcs ty) (erase-prim dst op srcs))
-    ((i-call dst f srcs ty)  (xi-ok (n-call dst f srcs)))
+    ; E263: one result erases to n-call, two or more to n-calln
+    ((i-call dsts f srcs tys) (case dsts
+      (nil (xi-err (str-cat "call: no result register for " f)))
+      ((cons d more) (case more
+        (nil (xi-ok (n-call d f srcs)))
+        (_ (xi-ok (n-calln dsts f srcs)))))))
     ; a constructor: immediate enum tag, or a boxed cell carrying its fields. A
     ; transparent constructor erases to nothing in erase-instr-onto (E265) and a
     ; carrier has no constructor, so neither reaches here.
@@ -362,7 +367,11 @@
 
 (def erase-term (lam (env t)
   (case t
-    ((t-ret src) (xc-ok (n-ret src)))
+    ((t-ret srcs) (case srcs
+      (nil (xc-err "ret: no result register"))
+      ((cons s more) (case more
+        (nil (xc-ok (n-ret s)))
+        (_ (xc-ok (n-retn srcs)))))))
     ; E265: a case on a transparent type is its one branch, the field register
     ; renamed to the scrutinee by erase-fn; a default beside it is dead
     ((tt-case src branches dflt) (case (is-transparent (branch-class env branches))
@@ -424,7 +433,7 @@
   (case i
     ((i-const dst ty val) (tp-def dst acc))
     ((i-prim dst op srcs ty) (tp-def dst acc))
-    ((i-call dst f srcs ty) (tp-def dst acc))
+    ((i-call dsts f srcs tys) (tp-defs dsts acc))
     ((i-con dst dn cn srcs ty) (case (is-transparent (class-or env dn (dc-cell)))
       (false (tp-def dst acc))
       (true (case srcs

@@ -77,6 +77,7 @@
   (case code
     ((t-seq i rest) (e259-acc-code rest (e259-acc-instr i c)))
     ((ti-ret s) c)
+    ((ti-retn ss) c)
     ((ti-tcase s bx brs dflt)
       (let (c2 (e259-acc-brs brs c))
         (case dflt (none c2) ((some d) (e259-acc-code d c2))))))))

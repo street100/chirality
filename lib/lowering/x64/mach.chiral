@@ -100,6 +100,13 @@
 
 (def stk-arg-disp (-> I64 I64) (lam (i) (+ 16 (* 8 (- i 6)))))
 
+; E263: mov [rbp + d], rax, the store twin of x-load-rax-rbp. A callee writes
+; its results past r9 into the zone its caller reserved, from the same base.
+
+(def x-store-rax-rbp (-> I64 Bytes)
+
+  (lam (d) (bc3 (b1 72) (bcat (b1 137) (b1 133)) (b4 d))))
+
 (def x-store-rax (-> I64 Bytes)
 
   (lam (r) (bc3 (b1 72) (bcat (b1 137) (b1 133)) (b4 (slotd r)))))
@@ -1428,6 +1435,10 @@
 
 ;     fjc ret stp tca pro
 
+;   ret is the one-result return (E263). A return of several results loads
+
+;     rdx and the other result registers; it is no instruction and carries no key.
+
 (def clb-none (List I64) (the (List I64) nil))
 
 (def clb-rcx (List I64) (cons 3 (the (List I64) nil)))
@@ -1623,6 +1634,10 @@
 
   (lam (d) (bcat (bc3 (b1 72) (b1 137) (b1 132)) (bcat (b1 36) (b4 d)))))
 
+(def x-load-rsp (-> I64 Bytes)                                   ; mov rax, [rsp+d] (E263)
+
+  (lam (d) (bcat (bc3 (b1 72) (b1 139) (b1 132)) (bcat (b1 36) (b4 d)))))
+
 
 
 (def x-cal-regs (-> (List I64) I64 (List Asm))
@@ -1665,7 +1680,7 @@
 
 
 
-(def x-cal (-> I64 Str (List I64) (List Asm))
+(def x-cal1 (-> I64 Str (List I64) (List Asm))
 
   (lam (dst fname args)
 
@@ -1692,6 +1707,162 @@
                     (cons (a-bytes (x-add-rsp s))
 
                       (wrap (x-store-rax dst)))))))))))))
+
+; E263: the n-result convention. Result 0 is rax and result 1 rdx, as the
+; psABI returns two words; results 2 to 6 are rdi rsi rcx r8 r9, the other
+; argument registers in argument order (res-argreg maps a result index to its
+; arg-modrm index); results 7 and past go in the outgoing zone, result k at
+; the callee's [rbp + 16 + 8(k-7)], stk-arg-disp's base, which is the caller's
+; [rsp + 8(k-7)]. The caller reserves the larger of its stack argument words
+; and its zone result words, stores every result, and pops last. Every result
+; register is one a call already clobbers (clb-all).
+
+(def res-argreg (-> I64 I64)
+
+  (lam (k) (case (=i k 1) (true 2)
+
+    (false (case (=i k 2) (true 0)
+
+      (false (case (=i k 3) (true 1) (false (- k 1)))))))))
+
+(def x-caln-zone (-> (List I64) I64 (List Asm))
+
+  (lam (dsts k)
+
+    (case dsts
+
+      (nil (the (List Asm) nil))
+
+      ((cons d rest)
+
+        (cons (a-bytes (bcat (x-load-rsp (* 8 (- k 7))) (x-store-rax d)))
+
+          (x-caln-zone rest (+ k 1)))))))
+
+(def x-caln-regs (-> (List I64) I64 (List Asm))
+
+  (lam (dsts k)
+
+    (case dsts
+
+      (nil (the (List Asm) nil))
+
+      ((cons d rest)
+
+        (case (<=i k 6)
+
+          (true (cons (a-bytes (x-store-arg (res-argreg k) d)) (x-caln-regs rest (+ k 1))))
+
+          (false (x-caln-zone dsts k)))))))
+
+(def x-caln (-> (List I64) Str (List I64) (List Asm))
+
+  (lam (dsts fname args)
+
+    (case dsts
+
+      (nil (append Asm (x-cal-regs args 0) (cons (a-rel 5 e-call fname) (the (List Asm) nil))))   ; no result: erasure and the arity judge refuse it first
+
+      ((cons d0 more)
+
+        (let (stores (cons (a-bytes (x-store-rax d0)) (x-caln-regs more 1)))
+
+          (let (z (max (- (length I64 args) 6) (- (length I64 dsts) 7)))
+
+            (case (<=i z 0)
+
+              (true (append Asm (x-cal-regs args 0) (cons (a-rel 5 e-call fname) stores)))
+
+              (false
+
+                (let (s (frame z))
+
+                  (append Asm (x-cal-regs args 0)
+
+                    (cons (a-bytes (x-sub-rsp s))
+
+                      (append Asm (x-cal-stack args 0)
+
+                        (cons (a-rel 5 e-call fname)
+
+                          (append Asm stores (wrap (x-add-rsp s))))))))))))))))
+
+; the conformer's cal: one result keeps x-cal1's bytes, two or more take x-caln
+
+(def x-cal (-> (List I64) Str (List I64) (List Asm))
+
+  (lam (dsts fname args)
+
+    (case dsts
+
+      (nil (append Asm (x-cal-regs args 0) (cons (a-rel 5 e-call fname) (the (List Asm) nil))))   ; no result: erasure and the arity judge refuse it first
+
+      ((cons dst more)
+
+        (case more
+
+          (nil (x-cal1 dst fname args))
+
+          ((cons d1 rest) (x-caln dsts fname args)))))))
+
+; E263: the n-result return. The zone results first, with rax as scratch, then
+; the register results, then result 0 into rax, then the epilogue.
+
+(def x-retn-zone (-> (List I64) I64 (List Asm))
+
+  (lam (srcs k)
+
+    (case srcs
+
+      (nil (the (List Asm) nil))
+
+      ((cons r rest)
+
+        (case (<=i 7 k)
+
+          (true (cons (a-bytes (bcat (x-load-rax r) (x-store-rax-rbp (+ 16 (* 8 (- k 7))))))
+
+                  (x-retn-zone rest (+ k 1))))
+
+          (false (x-retn-zone rest (+ k 1))))))))
+
+(def x-retn-regs (-> (List I64) I64 (List Asm))
+
+  (lam (srcs k)
+
+    (case srcs
+
+      (nil (the (List Asm) nil))
+
+      ((cons r rest)
+
+        (case (<=i k 6)
+
+          (true (cons (a-bytes (x-load-arg (res-argreg k) r)) (x-retn-regs rest (+ k 1))))
+
+          (false (the (List Asm) nil)))))))
+
+(def x-ret (-> (List I64) (List Asm))
+
+  (lam (slots)
+
+    (case slots
+
+      (nil (wrap x-epilogue))   ; no word: erasure and the arity judge refuse it first
+
+      ((cons slot more)
+
+        (case more
+
+          (nil (wrap (bcat (x-load-rax slot) x-epilogue)))
+
+          ((cons s1 rest)
+
+            (append Asm (x-retn-zone slots 0)
+
+              (append Asm (x-retn-regs more 1)
+
+                (wrap (bcat (x-load-rax slot) x-epilogue))))))))))
 
 
 
@@ -1723,7 +1894,7 @@
 
     x-cal                                                            ; cal
 
-    (lam (slot) (wrap (bcat (x-load-rax slot) x-epilogue)))          ; ret
+    x-ret                                                            ; ret (E263: one slot keeps its bytes)
 
     (lam (slot) (wrap (x-load-rax slot)))                            ; lsc
 

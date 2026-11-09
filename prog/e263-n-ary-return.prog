@@ -1,0 +1,292 @@
+; e263-n-ary-return.prog -- E263's generator, suite phase 65
+; (docs/elements/specs/E263-n-ary-return-call-hands-SPEC.md §3 step 3, §4). It
+; imports what it measures, judges nothing, and prints one line per row, `<id>
+; <result>`, for prog/gate-n-ary-return.chiral to judge. Each subject ELF it
+; emits through emit-elf-m is written to `<id>.elf` in its working directory;
+; the judge runs each one. tools/test/n-ary-return.sh resolves it through
+; tools/test/judge.sh's `judge_blob` with e263-n-ary-return-main as compile-main,
+; over lib/, over the two fixture lib/s W2 and W3 read, and over each mutant's
+; scratch lib/.
+;
+;   T1-T5  ck-fn on hand-typed functions: `ok`, or `err <the checker's text>`
+;   I1     tal-eval of the callee and the caller at 5: `interp <values>`
+;   I1e    the same two erased by erase-fn, reified and emitted with an entry
+;          that compares against the interpreter's values: `ok` and I1e.elf
+;   A0-A5  emit-elf-m on hand-written NFns: `ok`, or `err <the refusal>`
+;   W1-W3  the call-reading walks at emit, the same form; W2 is read off the
+;          run over the W2 fixture lib/, W3 off the run over the W3 one
+;   E1a-E5 subjects emitted for the judge to run: `ok` and <id>.elf, whose exit
+;          status is a bitset below 128, 0 when every check held
+;   E2     the counts of the n-result return run and call run in E1b's ELF and
+;          in E1a's: `ret=<n> call=<n> base-ret=<n> base-call=<n>`
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")             ; open-create, write-fd, adopt-fd, fd-close, put
+(import "lowering/tal/ssa")
+(import "lowering/tal/check")
+(import "lowering/tal/eval")
+(import "lowering/tal/erase")
+(import "lowering/tal/reify")
+(import "lowering/compile-emit")
+
+; a subject's bytes written whole to `path` in the working directory: 0, or not
+(def na-write (=> Str Bytes I64)
+  (lam (path b)
+    (let (fd (open-create (bcat (str->bytes path) (bslice (pack-u32 0) 0 1))))
+      (case (<i fd 0)
+        (true fd)
+        (false
+          (let (n (write-fd fd b))
+            (let ((1 cap (adopt-fd fd)))
+              (do (fd-close cap)
+                (case (=i n (blen b)) (true 0) (false (- 0 5)))))))))))
+
+(def na-say (=> Str Str Unit) (lam (id s) (put (str-cat id (str-cat " " (str-cat s "\n"))))))
+
+(def na-l1 (-> I64 (List I64)) (lam (a) (cons a nil)))
+(def na-l2 (-> I64 I64 (List I64)) (lam (a b) (cons a (cons b nil))))
+(def na-l3 (-> I64 I64 I64 (List I64)) (lam (a b c) (cons a (na-l2 b c))))
+; n registers from lo, one apart, and two apart
+(declare na-range (-> I64 I64 (List I64)))
+(def na-range (lam (lo n) (case (<=i n 0) (true nil) (false (cons lo (na-range (+ lo 1) (- n 1)))))))
+(declare na-step2 (-> I64 I64 (List I64)))
+(def na-step2 (lam (lo n) (case (<=i n 0) (true nil) (false (cons lo (na-step2 (+ lo 2) (- n 1)))))))
+(declare na-seq (-> (List NInstr) NCode NCode))
+(def na-seq (lam (is t) (case is (nil t) ((cons i r) (n-seq i (na-seq r t))))))
+(def na-app (-> (List NInstr) (List NInstr) (List NInstr)) (lam (a b) (append NInstr a b)))
+(declare na-ints (-> (List I64) Str))
+(def na-ints (lam (xs) (case xs (nil "") ((cons x r) (case r (nil (i64->str x)) (_ (str-cat (i64->str x) (str-cat " " (na-ints r)))))))))
+(def na-nth (-> (List I64) I64 I64)
+  (lam (xs i) (case xs (nil (- 0 1)) ((cons x r) (case (=i i 0) (true x) (false (na-nth r (- i 1))))))))
+
+; ---- T: the typed checker ------------------------------------------------------
+(def na-i (List TalTy) (cons (tt-i64) nil))
+(def na-ii (List TalTy) (cons (tt-i64) (cons (tt-i64) nil)))
+(def na-w (List TalTy) (cons (tt-word) nil))
+(def na-binop TalSig (talsig na-ii na-i))
+; t-mk x = (x + 7, x * 3)
+(def na-mk-body (-> TalTerm Block)
+  (lam (t) (block (cons (i-const 1 (tt-i64) 7) (cons (i-prim 2 "+" (na-l2 0 1) (tt-i64))
+                  (cons (i-const 3 (tt-i64) 3) (cons (i-prim 4 "*" (na-l2 0 3) (tt-i64)) nil)))) t)))
+(def na-t-mk TFn (tfn "t-mk" na-i na-ii (na-mk-body (t-ret (na-l2 2 4))) 5))
+(def na-t-mk2 TFn (tfn "t-mk" na-i na-ii (na-mk-body (t-ret (na-l1 2))) 5))
+; t-use x = 100 * fst (t-mk x) + snd (t-mk x)
+(def na-t-use TFn (tfn "t-use" na-i na-i
+  (block (cons (i-call (na-l2 1 2) "t-mk" (na-l1 0) na-ii)
+         (cons (i-const 3 (tt-i64) 100) (cons (i-prim 4 "*" (na-l2 1 3) (tt-i64)) (cons (i-prim 5 "+" (na-l2 4 2) (tt-i64)) nil))))
+    (t-ret (na-l1 5))) 6))
+(def na-t-use3 TFn (tfn "t-use" na-i na-i (block (cons (i-call (na-l1 1) "t-mk" (na-l1 0) na-i) nil) (t-ret (na-l1 1))) 2))
+(def na-t-use3b TFn (tfn "t-use" na-i na-i (block (cons (i-call (na-l1 1) "t-mk" (na-l1 0) na-ii) nil) (t-ret (na-l1 1))) 2))
+; a one-word wrapper stated as a $apply_n dispatcher's return is (E256), calling t-mk
+(def na-t-wrap TFn (tfn "t-wrap" na-i na-w (block (cons (i-call (na-l1 1) "t-mk" (na-l1 0) na-w) nil) (t-ret (na-l1 1))) 2))
+(def na-t-none TFn (tfn "t-none" na-i nil (block nil (t-ret (na-l1 0))) 1))
+(def na-ce CEnv
+  (cenv (cons (pair "+" na-binop) (cons (pair "*" na-binop) (cons (pair "-" na-binop) nil)))
+        (cons (pair "t-mk" (talsig na-i na-ii)) (cons (pair "t-use" (talsig na-i na-i)) (cons (pair "t-wrap" (talsig na-i na-w)) nil)))
+        nil nil))
+(def na-tck (-> TckR Str) (lam (r) (case r ((tck-ok e) "ok") ((tck-err m) (str-cat "err " m)))))
+(def na-ck (-> TFn Str) (lam (f) (na-tck (ck-fn na-ce f))))
+
+; ---- I: the interpreter ----------------------------------------------------------
+(def na-prog Prog (prog (cons na-t-mk (cons na-t-use nil))))
+(def na-vi (-> Val I64) (lam (v) (case v ((v-i64 n) n) (_ (- 0 1)))))
+(declare na-vals (-> (List Val) (List I64)))
+(def na-vals (lam (vs) (case vs (nil nil) ((cons v r) (cons (na-vi v) (na-vals r))))))
+(def na-eval (-> TFn (List I64))
+  (lam (f) (case (tal-eval 1000 na-prog (st-nil) f (cons (v-i64 5) nil))
+    ((r-ok vs st) (na-vals vs))
+    ((r-err m) nil)
+    ((r-oot) nil))))
+
+; ---- the bitset helpers every subject links ----------------------------------------
+; e263-nz v bit = 0 when v is 0, else bit; e263-ne a b bit = 0 when a = b, else bit
+(def na-nz NFn (n-fn "e263-nz" 2 4
+  (n-seq (n-const 2 0) (n-seq (en-prim 3 (op-eqi) 0 2)
+    (n-case 3 false (cons (pair (pair 0 nil) (n-ret 2)) (cons (pair (pair 1 nil) (n-ret 1)) nil)) (none))))))
+(def na-ne NFn (n-fn "e263-ne" 3 5
+  (n-seq (en-prim 3 (op-sub) 0 1) (n-seq (n-call 4 "e263-nz" (na-l2 3 2)) (n-ret 4)))))
+(def na-helpers (List NFn) (cons na-nz (cons na-ne nil)))
+
+; emit one subject; `ok` and <id>.elf, or the refusal
+(def na-emit-b (=> Str Str (List NFn) (Maybe (List Str)) (Maybe Bytes))
+  (lam (id entry fns ports)
+    (case (emit-elf-m fns nil entry ports)
+      ((elf-err m) (do (na-say id (str-cat "err " m)) (the (Maybe Bytes) none)))
+      ((elf-ok b) (case (=i (na-write (str-cat id ".elf") b) 0)
+        (true (do (na-say id "ok") (some b)))
+        (false (do (na-say id "err the ELF was not written") (the (Maybe Bytes) none))))))))
+(def na-emit (=> Str Str (List NFn) Unit)
+  (lam (id entry fns) (case (na-emit-b id entry fns (none)) ((some b) unit) (none unit))))
+
+; the I1 entry: t-mk 5 and t-use 5 against the interpreter's a, b and u
+(def na-i1-main (-> I64 I64 I64 NFn)
+  (lam (a b u) (n-fn "i1-main" 1 16 (na-seq
+    (cons (n-const 1 5) (cons (n-calln (na-l2 2 3) "t-mk" (na-l1 1)) (cons (n-call 4 "t-use" (na-l1 1))
+    (cons (n-const 5 a) (cons (n-const 6 1) (cons (n-call 7 "e263-ne" (na-l3 2 5 6))
+    (cons (n-const 8 b) (cons (n-const 9 2) (cons (n-call 10 "e263-ne" (na-l3 3 8 9))
+    (cons (n-const 11 u) (cons (n-const 12 4) (cons (n-call 13 "e263-ne" (na-l3 4 11 12))
+    (cons (en-prim 14 (op-bor) 7 10) (cons (en-prim 15 (op-bor) 14 13) nil))))))))))))))
+    (n-ret 15)))))
+
+(def na-i1e (=> (List I64) (List I64) Unit)
+  (lam (mk use)
+    (case (erase-fn nil na-t-mk)
+      ((xf-err r) (na-say "I1e" (str-cat "err erase t-mk: " r)))
+      ((xf-ok nmk) (case (erase-fn nil na-t-use)
+        ((xf-err r) (na-say "I1e" (str-cat "err erase t-use: " r)))
+        ((xf-ok nuse) (na-emit "I1e" "i1-main"
+          (cons nmk (cons nuse (cons (na-i1-main (na-nth mk 0) (na-nth mk 1) (na-nth use 0)) na-helpers))))))))))
+
+; ---- A: the arity judge at emit ----------------------------------------------------
+(def na-ret0 (-> Str NFn) (lam (nm) (n-fn nm 1 1 (n-ret 0))))
+; a1-f returns x on one path and (x, 1) on the other
+(def na-a1 (List NFn)
+  (cons (n-fn "a1-f" 1 4 (n-seq (n-const 1 0) (n-seq (en-prim 2 (op-eqi) 0 1)
+          (n-case 2 false (cons (pair (pair 0 nil) (n-ret 0))
+                          (cons (pair (pair 1 nil) (n-seq (n-const 3 1) (n-retn (na-l2 0 3)))) nil)) (none)))))
+  (cons (n-fn "a1-main" 1 2 (n-seq (n-call 1 "a1-f" (na-l1 0)) (n-ret 1))) nil)))
+(def na-two (-> Str NFn) (lam (nm) (n-fn nm 1 2 (n-seq (n-const 1 1) (n-retn (na-l2 0 1))))))
+(def na-a2 (List NFn) (cons (na-two "a2-mk") (cons (n-fn "a2-main" 1 2 (n-seq (n-call 1 "a2-mk" (na-l1 0)) (n-ret 1))) nil)))
+(def na-a3 (List NFn) (cons (na-ret0 "a3-one") (cons (n-fn "a3-main" 1 3 (n-seq (n-calln (na-l2 1 2) "a3-one" (na-l1 0)) (n-ret 1))) nil)))
+(def na-a4 (List NFn) (cons (n-fn "a4-main" 1 3 (n-seq (n-calln (na-l2 1 2) "a4-nowhere" (na-l1 0)) (n-ret 1))) nil))
+(def na-a5 (List NFn) (cons (na-two "a5-main") nil))
+
+; ---- W: the call-reading walks -----------------------------------------------------
+(def na-w1 (List NFn) (cons (n-fn "w1-main" 1 3 (n-seq (n-calln (na-l2 1 2) "wrap-put" (na-l1 0)) (n-ret 1))) nil))
+(def na-w2 (List NFn) (cons (na-ret0 "w2-main") nil))
+; w3-main: (r, s) = e263-w3-leaf 41, exit r - 41 (the W3 lib/'s buf-lib routine)
+(def na-w3 (List NFn) (cons (n-fn "w3-main" 1 5 (na-seq
+  (cons (n-const 1 41) (cons (n-calln (na-l2 2 3) "e263-w3-leaf" (na-l1 1)) (cons (en-prim 4 (op-sub) 2 1) nil))) (n-ret 4))) nil))
+
+; ---- E: the emitted runs -------------------------------------------------------------
+; E1a: e1a-mk i = a cell (i, 2i); the loop takes it apart, 1M calls
+(def na-e1a (List NFn)
+  (cons (n-fn "e1a-mk" 1 4 (na-seq (cons (n-const 1 2) (cons (en-prim 2 (op-mul) 0 1) (cons (n-cona 3 0 (na-l2 0 2)) nil))) (n-ret 3)))
+  (cons (n-fn "e1a-loop" 3 12 (n-seq (en-prim 3 (op-eqi) 0 1) (n-case 3 false
+    (cons (pair (pair 0 nil) (n-ret 2))
+    (cons (pair (pair 1 nil) (n-seq (n-call 4 "e1a-mk" (na-l1 0))
+      (n-case 4 true (cons (pair (pair 0 (na-l2 5 6))
+        (na-seq (cons (en-prim 7 (op-add) 2 5) (cons (en-prim 8 (op-add) 7 6) (cons (n-const 9 1)
+                (cons (en-prim 10 (op-add) 0 9) (cons (n-call 11 "e1a-loop" (na-l3 10 1 8)) nil))))) (n-ret 11))) nil) (none)))) nil)) (none))))
+  nil)))
+; E1b: the same work, e1b-mk i = (i, 2i) in two words
+(def na-e1b (List NFn)
+  (cons (n-fn "e1b-mk" 1 3 (na-seq (cons (n-const 1 2) (cons (en-prim 2 (op-mul) 0 1) nil)) (n-retn (na-l2 0 2))))
+  (cons (n-fn "e1b-loop" 3 11 (n-seq (en-prim 3 (op-eqi) 0 1) (n-case 3 false
+    (cons (pair (pair 0 nil) (n-ret 2))
+    (cons (pair (pair 1 nil) (na-seq (cons (n-calln (na-l2 4 5) "e1b-mk" (na-l1 0)) (cons (en-prim 6 (op-add) 2 4) (cons (en-prim 7 (op-add) 6 5)
+                (cons (n-const 8 1) (cons (en-prim 9 (op-add) 0 8) (cons (n-call 10 "e1b-loop" (na-l3 9 1 7)) nil)))))) (n-ret 10))) nil)) (none))))
+  nil)))
+; the E1 entry: the arena's growth across the loop against `bytes` (bit 1), the
+; sum of 3i over i < 1M, 1,499,998,500,000, against the loop's (bit 2)
+(def na-e1-main (-> Str Str I64 NFn)
+  (lam (name loop bytes) (n-fn name 1 14 (na-seq
+    (cons (n-call 1 "nb-heap-allocated" nil) (cons (n-const 2 0) (cons (n-const 3 1000000) (cons (n-call 4 loop (na-l3 2 3 2))
+    (cons (n-call 5 "nb-heap-allocated" nil) (cons (en-prim 6 (op-sub) 5 1) (cons (n-const 7 bytes) (cons (n-const 8 1) (cons (n-call 9 "e263-ne" (na-l3 6 7 8))
+    (cons (n-const 10 1499998500000) (cons (n-const 11 2) (cons (n-call 12 "e263-ne" (na-l3 4 10 11)) (cons (en-prim 13 (op-bor) 9 12) nil)))))))))))))
+    (n-ret 13)))))
+
+; E3: a callee of np parameters and nine results, result k = param (k mod np) + 1000 (k + 1)
+(declare na-e3-instrs (-> I64 I64 (List NInstr)))
+(def na-e3-instrs (lam (k np) (case (<i k 9) (false nil)
+  (true (cons (n-const (+ 10 (* 2 k)) (* 1000 (+ k 1)))
+        (cons (en-prim (+ 11 (* 2 k)) (op-add) (% k np) (+ 10 (* 2 k))) (na-e3-instrs (+ k 1) np)))))))
+(def na-e3-mk (-> Str I64 NFn) (lam (name np) (n-fn name np 30 (na-seq (na-e3-instrs 0 np) (n-retn (na-step2 11 9))))))
+; the weighted sum of results 0..8, d_k at 20 + k, the running sum at 29 + 3k, 56 at the end
+(declare na-wsum (-> I64 (List NInstr)))
+(def na-wsum (lam (k) (case (<i k 9) (false nil)
+  (true (cons (n-const (+ 30 (* 3 k)) (+ k 1)) (cons (en-prim (+ 31 (* 3 k)) (op-mul) (+ 20 k) (+ 30 (* 3 k)))
+        (cons (en-prim (+ 32 (* 3 k)) (op-add) (+ 29 (* 3 k)) (+ 31 (* 3 k))) (na-wsum (+ k 1)))))))))
+; an entry that runs `pre`, takes nine results of mk on args, and compares their weighted sum (bit 1)
+(def na-sum-main (-> Str (List NInstr) Str (List I64) I64 NFn)
+  (lam (name pre mk args expect) (n-fn name 1 60 (na-seq
+    (na-app pre (cons (n-calln (na-range 20 9) mk args) (cons (n-const 29 0)
+      (na-app (na-wsum 0) (cons (n-const 57 expect) (cons (n-const 58 1) (cons (n-call 59 "e263-ne" (na-l3 56 57 58)) nil)))))))
+    (n-ret 59)))))
+(declare na-consts (-> I64 I64 (List NInstr)))
+(def na-consts (lam (i n) (case (<i i n) (false nil) (true (cons (n-const (+ i 1) (+ i 1)) (na-consts (+ i 1) n))))))
+(declare na-e3-expect (-> I64 I64 I64))
+(def na-e3-expect (lam (k np) (case (<i k 9) (false 0)
+  (true (+ (* (+ k 1) (+ (+ (% k np) 1) (* 1000 (+ k 1)))) (na-e3-expect (+ k 1) np))))))
+(def na-e3 (-> Str I64 (List NFn))
+  (lam (tag np) (cons (na-e3-mk (str-cat tag "-mk") np)
+    (cons (na-sum-main (str-cat tag "-main") (na-consts 0 np) (str-cat tag "-mk") (na-range 1 np) (na-e3-expect 0 np)) nil))))
+
+; E4: a self tail call through (ti-calln ds f a) (ti-retn ds), nine results, three
+; arguments; at i = n result k is acc + k, acc the sum of i below n
+(declare na-e4-fin (-> I64 (List NInstr)))
+(def na-e4-fin (lam (k) (case (<i k 9) (false nil)
+  (true (cons (n-const (+ 4 (* 2 k)) k) (cons (en-prim (+ 5 (* 2 k)) (op-add) 2 (+ 4 (* 2 k))) (na-e4-fin (+ k 1))))))))
+(def na-e4-acc I64 (/ (* 1000000 999999) 2))
+(def na-e4 (List NFn)
+  (cons (n-fn "e4-loop" 3 34 (n-seq (en-prim 3 (op-eqi) 0 1) (n-case 3 false
+    (cons (pair (pair 0 nil) (na-seq (na-e4-fin 0) (n-retn (na-step2 5 9))))
+    (cons (pair (pair 1 nil) (na-seq (cons (en-prim 22 (op-add) 2 0) (cons (n-const 23 1) (cons (en-prim 24 (op-add) 0 23)
+                (cons (n-calln (na-range 25 9) "e4-loop" (na-l3 24 1 22)) nil))))
+      (n-retn (na-range 25 9)))) nil)) (none))))
+  (cons (na-sum-main "e4-main" (cons (n-const 1 0) (cons (n-const 2 1000000) nil)) "e4-loop" (na-l3 1 2 1) (+ (* 45 na-e4-acc) 240))
+    nil)))
+
+; E5: a ti-calln's dst held a constant before the call; the result is read as a
+; ti-prim's second operand, the one emit-instr folds from its constant facts
+(def na-e5 (List NFn)
+  (cons (n-fn "e5-mk" 1 3 (na-seq (cons (n-const 1 7) (cons (en-prim 2 (op-add) 0 1) nil)) (n-retn (na-l2 2 1))))
+  (cons (n-fn "e5-main" 1 9 (na-seq (cons (n-const 1 10) (cons (n-const 3 100) (cons (n-calln (na-l2 3 4) "e5-mk" (na-l1 1))
+    (cons (en-prim 5 (op-add) 1 3) (cons (n-const 6 27) (cons (n-const 7 1) (cons (n-call 8 "e263-ne" (na-l3 5 6 7)) nil)))))))
+    (n-ret 8)))
+  nil)))
+
+; ---- E2: the n-result runs in the emitted bytes -------------------------------------
+(def na-any4 (-> (List I64) (List I64)) (lam (r) (cons (- 0 1) (cons (- 0 1) (cons (- 0 1) (cons (- 0 1) r))))))
+; 48 8b 95 <d32> 48 8b 85 <d32> 48 89 ec 5d c3: rdx, rax, the epilogue
+(def na-ret-pat (List I64)
+  (cons 72 (cons 139 (cons 149 (na-any4 (cons 72 (cons 139 (cons 133 (na-any4 (cons 72 (cons 137 (cons 236 (cons 93 (cons 195 nil))))))))))))))
+; e8 <rel32> 48 89 85 <d32> 48 89 95 <d32>: the call, rax stored, rdx stored
+(def na-call-pat (List I64)
+  (cons 232 (na-any4 (cons 72 (cons 137 (cons 133 (na-any4 (cons 72 (cons 137 (cons 149 (na-any4 nil)))))))))))
+(declare na-match-at (-> Bytes I64 (List I64) Bool))
+(def na-match-at (lam (b i pat) (case pat (nil true)
+  ((cons p r) (case (<i i (blen b)) (false false)
+    (true (case (or (<i p 0) (=i (bget b i) p)) (true (na-match-at b (+ i 1) r)) (false false))))))))
+(declare na-count (-> Bytes I64 (List I64) I64 I64))
+(def na-count (lam (b i pat acc) (case (<i i (blen b)) (false acc)
+  (true (na-count b (+ i 1) pat (case (na-match-at b i pat) (true (+ acc 1)) (false acc)))))))
+(def na-runs (-> (Maybe Bytes) Str Str)
+  (lam (mb pre) (case mb
+    (none (str-cat pre (str-cat "ret=- " (str-cat pre "call=-"))))
+    ((some b) (str-cat pre (str-cat "ret=" (str-cat (i64->str (na-count b 0 na-ret-pat 0))
+                (str-cat " " (str-cat pre (str-cat "call=" (i64->str (na-count b 0 na-call-pat 0))))))))))))
+
+(def e263-n-ary-return-main (=> I64 I64)
+  (lam (n)
+    (let (mk (na-eval na-t-mk))
+      (let (use (na-eval na-t-use))
+        (do (na-say "T1" (str-cat (na-ck na-t-mk) (str-cat " " (na-ck na-t-use))))
+            (na-say "T2" (na-ck na-t-mk2))
+            (na-say "T3" (na-ck na-t-use3))
+            (na-say "T3b" (na-ck na-t-use3b))
+            (na-say "T4" (na-ck na-t-wrap))
+            (na-say "T5" (na-ck na-t-none))
+            (na-say "I1" (str-cat "interp " (na-ints (append I64 mk use))))
+            (na-i1e mk use)
+            (na-emit "A1" "a1-main" na-a1)
+            (na-emit "A2" "a2-main" na-a2)
+            (na-emit "A3" "a3-main" na-a3)
+            (na-emit "A5" "a5-main" na-a5)
+            (case (na-emit-b "W1" "w1-main" na-w1 (some (cons "print" nil))) ((some b) unit) (none unit))
+            (na-emit "W2" "w2-main" na-w2)
+            (let (ba (na-emit-b "E1a" "e1a-main" (append NFn na-e1a (cons (na-e1-main "e1a-main" "e1a-loop" 24000000) na-helpers)) (none)))
+              (let (bb (na-emit-b "E1b" "e1b-main" (append NFn na-e1b (cons (na-e1-main "e1b-main" "e1b-loop" 0) na-helpers)) (none)))
+                (do (na-say "A0" (case bb ((some b) "ok") (none "err E1b's subject did not emit")))
+                    (na-say "E2" (str-cat (na-runs bb "") (str-cat " " (na-runs ba "base-"))))
+                    (na-emit "E3" "e3-main" (append NFn (na-e3 "e3" 8) na-helpers))
+                    (na-emit "E3b" "e3b-main" (append NFn (na-e3 "e3b" 3) na-helpers))
+                    (na-emit "E4" "e4-main" (append NFn na-e4 na-helpers))
+                    (na-emit "E5" "e5-main" (append NFn na-e5 na-helpers))
+                    ; last, the two whose callee is no label outside the W3 fixture:
+                    ; with the judge off (MN4) the assembler halts on e263-w3-leaf
+                    ; over lib/ and on a4-nowhere, and the generator stops there
+                    (na-emit "W3" "w3-main" (append NFn na-w3 na-helpers))
+                    (na-emit "A4" "a4-main" na-a4)
+                    0))))))))

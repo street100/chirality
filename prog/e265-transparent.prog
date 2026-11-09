@@ -59,6 +59,7 @@
   (case code
     ((n-seq i rest) (g-cnt-code rest (g-cnt-instr i c)))
     ((n-ret src) (case c ((gcnt a b k s bx r) (case (<i r 0) (true (gcnt a b k s bx src)) (false c)))))
+    ((n-retn srcs) c)
     ((n-case src bx brs md)
       (let (c1 (case c ((gcnt a b k s bx0 r)
                  (gcnt a b (+ k 1) s (case (str-eq bx0 "-") (true (g-bool bx)) (false bx0)) r))))
@@ -74,37 +75,37 @@
     ((xf-err r) (str-cat "err " r))
     ((xf-ok nf) (case nf ((n-fn nm np nr code) (g-show (g-cnt-code code (gcnt 0 0 0 0 "-" (- 0 1)))))))))))
 
-(def g-ret (-> I64 Block) (lam (r) (block nil (t-ret r))))
+(def g-ret (-> I64 Block) (lam (r) (block nil (t-ret (cons r nil)))))
 (def g-case1 (-> I64 Str I64 Block (Maybe Block) Block)
   (lam (src cn d body dflt) (block nil (tt-case src (cons (branch cn (cons d nil) body) nil) dflt))))
 
 ; E1 r1 = w r0; ret r1
-(def g-e1 TFn (tfn "e1" (g-one (tt-i64)) (g-t "W")
-  (block (cons (i-con 1 "W" "w" (cons 0 nil) (g-t "W")) nil) (t-ret 1)) 2))
+(def g-e1 TFn (tfn "e1" (g-one (tt-i64)) (cons (g-t "W") nil)
+  (block (cons (i-con 1 "W" "w" (cons 0 nil) (g-t "W")) nil) (t-ret (cons 1 nil))) 2))
 ; E2 case r0 of w r1 -> ret r1
-(def g-e2 TFn (tfn "e2" (g-one (g-t "W")) (tt-i64) (g-case1 0 "w" 1 (g-ret 1) (none)) 2))
+(def g-e2 TFn (tfn "e2" (g-one (g-t "W")) (cons (tt-i64) nil) (g-case1 0 "w" 1 (g-ret 1) (none)) 2))
 ; E3 r1 = w r0; r2 = w2 r1; case r2 of w2 r3 -> case r3 of w r4 -> ret r4
-(def g-e3 TFn (tfn "e3" (g-one (tt-i64)) (tt-i64)
+(def g-e3 TFn (tfn "e3" (g-one (tt-i64)) (cons (tt-i64) nil)
   (block (cons (i-con 1 "W" "w" (cons 0 nil) (g-t "W")) (cons (i-con 2 "W2" "w2" (cons 1 nil) (g-t "W2")) nil))
     (tt-case 2 (cons (branch "w2" (cons 3 nil) (g-case1 3 "w" 4 (g-ret 4) (none))) nil) (none))) 5))
 ; E4 r2 = p r0 r1; ret r2
-(def g-e4 TFn (tfn "e4" (g-two (tt-i64) (tt-i64)) (g-t "P")
-  (block (cons (i-con 2 "P" "p" (cons 0 (cons 1 nil)) (g-t "P")) nil) (t-ret 2)) 3))
+(def g-e4 TFn (tfn "e4" (g-two (tt-i64) (tt-i64)) (cons (g-t "P") nil)
+  (block (cons (i-con 2 "P" "p" (cons 0 (cons 1 nil)) (g-t "P")) nil) (t-ret (cons 2 nil))) 3))
 ; E5 r1 = s1 r0; ret r1
-(def g-e5 TFn (tfn "e5" (g-one (tt-i64)) (g-t "S")
-  (block (cons (i-con 1 "S" "s1" (cons 0 nil) (g-t "S")) nil) (t-ret 1)) 2))
+(def g-e5 TFn (tfn "e5" (g-one (tt-i64)) (cons (g-t "S") nil)
+  (block (cons (i-con 1 "S" "s1" (cons 0 nil) (g-t "S")) nil) (t-ret (cons 1 nil))) 2))
 ; E6 case r0 of w r1 -> ret r1, default r2 = 9; ret r2
-(def g-e6 TFn (tfn "e6" (g-one (g-t "W")) (tt-i64)
-  (g-case1 0 "w" 1 (g-ret 1) (some (block (cons (i-const 2 (tt-i64) 9) nil) (t-ret 2)))) 3))
+(def g-e6 TFn (tfn "e6" (g-one (g-t "W")) (cons (tt-i64) nil)
+  (g-case1 0 "w" 1 (g-ret 1) (some (block (cons (i-const 2 (tt-i64) 9) nil) (t-ret (cons 2 nil))))) 3))
 ; E7 case r0 (a W) with a default alone: r1 = 7; ret r1
-(def g-e7 TFn (tfn "e7" (g-one (g-t "W")) (tt-i64)
-  (block nil (tt-case 0 nil (some (block (cons (i-const 1 (tt-i64) 7) nil) (t-ret 1))))) 2))
+(def g-e7 TFn (tfn "e7" (g-one (g-t "W")) (cons (tt-i64) nil)
+  (block nil (tt-case 0 nil (some (block (cons (i-const 1 (tt-i64) 7) nil) (t-ret (cons 1 nil)))))) 2))
 ; E8 r1 = w r0; r1 = 5; ret r1
-(def g-e8 TFn (tfn "e8" (g-one (tt-i64)) (tt-i64)
-  (block (cons (i-con 1 "W" "w" (cons 0 nil) (g-t "W")) (cons (i-const 1 (tt-i64) 5) nil)) (t-ret 1)) 2))
+(def g-e8 TFn (tfn "e8" (g-one (tt-i64)) (cons (tt-i64) nil)
+  (block (cons (i-con 1 "W" "w" (cons 0 nil) (g-t "W")) (cons (i-const 1 (tt-i64) 5) nil)) (t-ret (cons 1 nil))) 2))
 ; E9 r0 = e1; ret r0
-(def g-e9 TFn (tfn "e9" nil (g-t "E")
-  (block (cons (i-con 0 "E" "e1" nil (g-t "E")) nil) (t-ret 0)) 1))
+(def g-e9 TFn (tfn "e9" nil (cons (g-t "E") nil)
+  (block (cons (i-con 0 "E" "e1" nil (g-t "E")) nil) (t-ret (cons 0 nil))) 1))
 
 ; ---- S: the seam -------------------------------------------------------------
 (def g-s (=> Str Str TalSig Unit)
@@ -123,11 +124,11 @@
         (g-c "C7" (cons (dctor "f" (g-one (tt-i64))) (cons (dctor "g" nil) nil)))
         (g-e "E1" g-e1) (g-e "E2" g-e2) (g-e "E3" g-e3) (g-e "E4" g-e4) (g-e "E5" g-e5)
         (g-e "E6" g-e6) (g-e "E7" g-e7) (g-e "E8" g-e8) (g-e "E9" g-e9)
-        (g-s "S1" "bover" (talsig (cons (tt-bytes) (g-two (g-t "Cover") (g-t "Pix"))) (tt-bytes)))
-        (g-s "S2" "str->bytes" (talsig (g-one (g-t "W")) (tt-bytes)))
-        (g-s "S3" "buf-new" (talsig (g-two (tt-i64) (tt-i64)) (g-t "Buf")))
-        (g-s "S4" "be-peek" (talsig (g-one (tt-str)) (g-t "T2")))
-        (g-s "S5" "str->bytes" (talsig (g-one (tt-data "List" (g-one (g-t "W")))) (tt-bytes)))
-        (g-s "S6" "read" (talsig (g-one (tt-i64)) (g-t "W")))
-        (g-s "S7" "secret-reveal" (talsig nil (g-t "RevealR")))
+        (g-s "S1" "bover" (talsig (cons (tt-bytes) (g-two (g-t "Cover") (g-t "Pix"))) (cons (tt-bytes) nil)))
+        (g-s "S2" "str->bytes" (talsig (g-one (g-t "W")) (cons (tt-bytes) nil)))
+        (g-s "S3" "buf-new" (talsig (g-two (tt-i64) (tt-i64)) (cons (g-t "Buf") nil)))
+        (g-s "S4" "be-peek" (talsig (g-one (tt-str)) (cons (g-t "T2") nil)))
+        (g-s "S5" "str->bytes" (talsig (g-one (tt-data "List" (g-one (g-t "W")))) (cons (tt-bytes) nil)))
+        (g-s "S6" "read" (talsig (g-one (tt-i64)) (cons (g-t "W") nil)))
+        (g-s "S7" "secret-reveal" (talsig nil (cons (g-t "RevealR") nil)))
         0)))

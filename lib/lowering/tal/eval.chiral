@@ -31,7 +31,7 @@
   (v-cell (id I64))
   (v-con  (cn Str) (fields (List Val))))
 (data Store () (st-nil) (st-cons (id I64) (b Bytes) (rest Store)))    ; cell id -> Bytes
-(data RunR () (r-ok (v Val) (st Store)) (r-err (msg Str)) (r-oot))     ; r-oot = fuel out
+(data RunR () (r-ok (vs (List Val)) (st Store)) (r-err (msg Str)) (r-oot))     ; r-oot = fuel out; E263: n results
 (data ER   () (e-ok (rf (List (Pair I64 Val))) (st Store)) (e-err (msg Str)) (e-oot))
 
 ; ---- register file (assoc I64 -> Val), store, small helpers ------------------
@@ -66,7 +66,7 @@
 ; byte helpers (prelude bytes ops). A fresh cell is zero-init; bput writes the
 ; low byte of v (tal.py: v & 255), returning a NEW Bytes (no in-place mutation).
 (def onezero Bytes (bslice (pack-u16 0) 0 1))
-(def zeros (-> I64 Bytes) (lam (n) (brepeat onezero n)))
+(def ev-zeros (-> I64 Bytes) (lam (n) (brepeat onezero n)))   ; E263: was `zeros`, which asm-reloc.chiral:46 defines; the emitter and this module now load together
 (def byte-of (-> I64 Bytes) (lam (v) (bslice (pack-u16 v) 0 1)))
 (declare bput-bytes (-> Bytes I64 I64 Bytes))
 (def bput-bytes (lam (old idx v) (bcat (bcat (bslice old 0 idx) (byte-of v)) (bslice old (+ idx 1) (blen old)))))
@@ -136,6 +136,10 @@
 (declare bind-vals     (-> (List (Pair I64 Val)) (List I64) (List Val) (List (Pair I64 Val))))
 (declare seed-args     (-> I64 (List Val) (List (Pair I64 Val))))
 
+(declare vals-len=? (-> (List I64) (List Val) Bool))
+(def vals-len=? (lam (xs ys)
+  (case xs (nil (case ys (nil true) ((cons y yr) false)))
+    ((cons x xr) (case ys (nil false) ((cons y yr) (vals-len=? xr yr)))))))
 (def seed-args (lam (i args) (case args (nil nil) ((cons a rest) (cons (pair i a) (seed-args (+ i 1) rest))))))
 (def bind-vals (lam (rf dsts fields)
   (case dsts (nil rf) ((cons d dr) (case fields (nil rf) ((cons v vr) (bind-vals (reg-set rf d v) dr vr)))))))
@@ -164,14 +168,16 @@
     ((i-prim dst op srcs ty) (case (gather rf srcs)
       (none (e-err "prim: unbound source register"))
       ((some vals) (e-ok (reg-set rf dst (eval-prim op vals)) store))))
-    ((i-call dst f srcs ty) (case (<=i fuel 0)
+    ((i-call dsts f srcs tys) (case (<=i fuel 0)
       (true (e-oot))
       (false (case (find-tfn (prog-fns-of prog) f)
         (none (e-err "call: unknown tal function"))
         ((some callee) (case (gather rf srcs)
           (none (e-err "call: unbound argument register"))
           ((some argvals) (case (tal-eval (- fuel 1) prog store callee argvals)
-            ((r-ok rv st2) (e-ok (reg-set rf dst rv) st2))
+            ((r-ok rvs st2) (case (vals-len=? dsts rvs)
+              (true (e-ok (bind-vals rf dsts rvs) st2))
+              (false (e-err "call: result count does not match the callee's return"))))
             ((r-err m) (e-err m))
             ((r-oot) (e-oot))))))))))
     ((i-con dst dn cn srcs ty) (case (gather rf srcs)
@@ -179,7 +185,7 @@
       ((some vals) (e-ok (reg-set rf dst (v-con cn vals)) store))))
     ((i-bnew dst len) (case (idx-of rf len)
       (none (e-err "bnew: unbound or non-i64 length"))
-      ((some n) (e-ok (reg-set rf dst (v-cell (store-count store))) (st-cons (store-count store) (zeros n) store)))))
+      ((some n) (e-ok (reg-set rf dst (v-cell (store-count store))) (st-cons (store-count store) (ev-zeros n) store)))))
     ((i-bget dst ptr idx) (case (cell-id rf ptr)
       (none (e-err "bget: not a cell"))
       ((some id) (case (store-get store id)
@@ -224,7 +230,7 @@
 
 (def eval-term (lam (fuel prog store rf term)
   (case term
-    ((t-ret src) (case (reg-get rf src) ((some v) (r-ok v store)) (none (r-err "ret: unbound register"))))
+    ((t-ret srcs) (case (gather rf srcs) ((some vs) (r-ok vs store)) (none (r-err "ret: unbound register"))))
     ((tt-case src branches dflt) (case (reg-get rf src)
       (none (r-err "case: unbound scrutinee"))
       ((some v) (case v

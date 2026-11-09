@@ -31,6 +31,7 @@
   (n-con   (dst I64) (tag I64))                    ; -> ti-con   (immediate enum tag)
   (n-cona  (dst I64) (tag I64) (fields (List I64)))  ; -> ti-cona (boxed cell)
   (n-call  (dst I64) (fname Str) (args (List I64)))  ; -> ti-call
+  (n-calln (dsts (List I64)) (fname Str) (args (List I64)))  ; -> ti-calln (E263)
   (n-lit   (dst I64) (lit I64))                    ; -> ti-lit
   (n-bnew  (dst I64) (len I64))                    ; -> ti-bnew
   (n-bget  (dst I64) (ptr I64) (idx I64))          ; -> ti-bget
@@ -44,6 +45,7 @@
 (data NCode ()
   (n-seq (i NInstr) (rest NCode))
   (n-ret (src I64))
+  (n-retn (srcs (List I64)))                       ; -> ti-retn (E263)
   (n-case (src I64) (boxed Bool)
           (branches (List (Pair (Pair I64 (List I64)) NCode)))
           (dflt (Maybe NCode))))

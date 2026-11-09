@@ -1,0 +1,121 @@
+; E263: the result-arity judge, run once over the whole erased image at emit.
+;
+; A function hands back as many words as its return terminators say: ti-ret
+; one, ti-retn the length of its srcs. Nothing in the erased image carried a
+; result count before ti-calln and ti-retn, and the typed checker that states
+; one is off the compile path, so this walk is the judge that runs on every
+; compile. It reads lowered and hand-authored code alike. Its rules:
+;   1. every return terminator of one function states the same count, and a
+;      function with no return terminator counts one;
+;   2. a ti-retn and a ti-calln carry at least two registers;
+;   3. a ti-call names a function of count one, or a name outside the image (a
+;      label the conformer emits itself, which returns one word, or no label,
+;      which the assembler refuses);
+;   4. a ti-calln names a function in the image whose count is its dsts' length;
+;   5. the entry counts one: the entry stub reads rax alone and reserves no zone.
+; image-arities is exported for E266, which sizes each function's stack area
+; from the same table.
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/map")
+(import "prelude/string")
+(import "lowering/tal/ir")
+
+; the count the first return terminator states, or none for a code with none
+(declare ra-first (-> TCode (Maybe I64)))
+(declare ra-first-brs (-> (List (Pair (Pair I64 (List I64)) TCode)) (Maybe I64)))
+(def ra-first (lam (c)
+  (case c
+    ((t-seq i rest) (ra-first rest))
+    ((ti-ret s) (some 1))
+    ((ti-retn srcs) (some (length I64 srcs)))
+    ((ti-tcase s bx brs dflt)
+      (case (ra-first-brs brs)
+        ((some n) (some n))
+        (none (case dflt (none (none)) ((some d) (ra-first d)))))))))
+(def ra-first-brs (lam (brs)
+  (case brs (nil (none)) ((cons b r) (case b ((pair hd code)
+    (case (ra-first code) ((some n) (some n)) (none (ra-first-brs r)))))))))
+
+(def ra-count (-> TCode I64) (lam (c) (case (ra-first c) (none 1) ((some n) n))))
+
+; rule 1's table, one pass over the image
+(declare image-arities-go (-> (List TIFn) (Map Str I64) (Map Str I64)))
+(def image-arities-go (lam (fs m)
+  (case fs (nil m) ((cons f r) (case f ((ti-fn nm np nr code)
+    (image-arities-go r (m-insert Str I64 str-cmp nm (ra-count code) m))))))))
+(def image-arities (-> (List TIFn) (Map Str I64))
+  (lam (fs) (image-arities-go fs (m-empty Str I64))))
+
+(def ra-words (-> I64 Str)
+  (lam (n) (str-cat (i64->str n) (case (=i n 1) (true " word") (false " words")))))
+
+; rules 3 and 4, and rule 2 for a call
+(def ra-takes (-> Str I64 Str Str Str)
+  (lam (fn k g by) (str-cat fn (str-cat " takes " (str-cat (ra-words k) (str-cat " from " (str-cat g (str-cat " by " by))))))))
+(def ra-mism (-> Str I64 Str Str I64 (Maybe Str))
+  (lam (fn k g by c)
+    (case (=i c k)
+      (true (none))
+      (false (some (str-cat (ra-takes fn k g by) (str-cat ", and " (str-cat g (str-cat " returns " (ra-words c))))))))))
+(declare ra-instr (-> (Map Str I64) Str TInstr (Maybe Str)))
+(def ra-instr (lam (ar fn i)
+  (case i
+    ((ti-call d g a)
+      (case (m-lookup Str I64 str-cmp g ar)
+        (none (none))
+        ((some c) (ra-mism fn 1 g "ti-call" c))))
+    ((ti-calln ds g a)
+      (let (k (length I64 ds))
+        (case (<i k 2)
+          (true (some (str-cat fn (str-cat " holds a ti-calln to " (str-cat g (str-cat " taking " (str-cat (ra-words k) ", fewer than two")))))))
+          (false (case (m-lookup Str I64 str-cmp g ar)
+            (none (some (str-cat (ra-takes fn k g "ti-calln") ", and it is outside the image")))
+            ((some c) (ra-mism fn k g "ti-calln" c)))))))
+    (_ (none)))))
+
+; rule 1 at one return terminator, against the function's count
+(def ra-ret (-> Str I64 I64 (Maybe Str))
+  (lam (fn own n)
+    (case (=i own n)
+      (true (none))
+      (false (some (str-cat fn (str-cat " returns " (str-cat (ra-words own)
+               (str-cat " on one path and " (str-cat (ra-words n) " on another"))))))))))
+
+(declare ra-code (-> (Map Str I64) Str I64 TCode (Maybe Str)))
+(declare ra-brs (-> (Map Str I64) Str I64 (List (Pair (Pair I64 (List I64)) TCode)) (Maybe Str)))
+(def ra-code (lam (ar fn own c)
+  (case c
+    ((t-seq i rest) (case (ra-instr ar fn i) ((some m) (some m)) (none (ra-code ar fn own rest))))
+    ((ti-ret s) (ra-ret fn own 1))
+    ((ti-retn srcs)
+      (let (n (length I64 srcs))
+        (case (<i n 2)
+          (true (some (str-cat fn (str-cat " holds a ti-retn of " (str-cat (ra-words n) ", fewer than two")))))
+          (false (ra-ret fn own n)))))
+    ((ti-tcase s bx brs dflt)
+      (case (ra-brs ar fn own brs)
+        ((some m) (some m))
+        (none (case dflt (none (none)) ((some d) (ra-code ar fn own d)))))))))
+(def ra-brs (lam (ar fn own brs)
+  (case brs (nil (none)) ((cons b r) (case b ((pair hd code)
+    (case (ra-code ar fn own code) ((some m) (some m)) (none (ra-brs ar fn own r)))))))))
+
+(declare ra-fns (-> (Map Str I64) (List TIFn) (Maybe Str)))
+(def ra-fns (lam (ar fs)
+  (case fs (nil (none)) ((cons f r) (case f ((ti-fn nm np nr code)
+    (case (ra-code ar nm (ra-count code) code) ((some m) (some m)) (none (ra-fns ar r)))))))))
+
+; the first offender in the image, rules 1 to 4, then rule 5 at the entry
+(def ra-offender (-> (Map Str I64) (List TIFn) Str (Maybe Str))
+  (lam (ar image entry)
+    (case (ra-fns ar image)
+      ((some m) (some m))
+      (none (case (m-lookup Str I64 str-cmp entry ar)
+        (none (none))
+        ((some c) (case (=i c 1)
+          (true (none))
+          (false (some (str-cat "entry " (str-cat entry (str-cat " returns " (str-cat (ra-words c)
+                   ", and the entry stub reads 1 word")))))))))))))
+(def arity-offender (-> (List TIFn) Str (Maybe Str))
+  (lam (image entry) (ra-offender (image-arities image) image entry)))

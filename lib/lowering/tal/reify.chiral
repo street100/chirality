@@ -28,6 +28,7 @@
     ((n-con   dst tag)        (ti-con dst tag))
     ((n-cona  dst tag fields) (ti-cona dst tag fields))
     ((n-call  dst fname args) (ti-call dst fname args))
+    ((n-calln dsts fname args) (ti-calln dsts fname args))
     ((n-lit   dst lit)        (ti-lit dst lit))
     ((n-bnew  dst len)        (ti-bnew dst len))
     ((n-bget  dst ptr idx)    (ti-bget dst ptr idx))
@@ -40,6 +41,7 @@
   (case c
     ((n-seq i rest)            (t-seq (reify-instr i) (reify-code rest)))
     ((n-ret src)               (ti-ret src))
+    ((n-retn srcs)             (ti-retn srcs))
     ((n-case src boxed brs df) (ti-tcase src boxed (reify-branches brs) (reify-dflt df))))))
 
 (def reify-branches (lam (brs)

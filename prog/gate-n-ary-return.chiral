@@ -1,0 +1,365 @@
+; gate-n-ary-return.chiral -- E263's native judge, suite phase 65
+; (docs/elements/specs/E263-n-ary-return-call-hands-SPEC.md §3 step 3, §4). A raw
+; entry module (records/author-calls.md:698), its entry `gate-n-ary-return-main`,
+; built by tools/test/judge.sh's `judge_build` with the promoted binary and run
+; last by tools/test/n-ary-return.sh, which hands it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where every compile's ELF and every generator run goes
+;   gen <lib> <blob>      prog/e263-n-ary-return.prog resolved with
+;                         e263-n-ary-return-main as compile-main over lib/ (b),
+;                         over the W2 fixture lib/ (w2) and the W3 one (w3)
+;   mut <label> <base-src> <mut-src> <b> <w2> <w3>   the generator over three
+;                         scratch lib/s with one edit each, the file it edited,
+;                         and the edited copy
+;
+; Its closure holds no module it judges (records/author-calls.md:545-546): the
+; generator imports the checker, the interpreter, the erasure and the emitter,
+; compiled by the compiler under test and run as a child in a directory of its
+; own; this file reads the generator's lines and runs the ELFs it wrote. Each
+; compile is a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"' <cc>
+; <blob> <out>` (prog/gate-region-buffer.chiral's form). A subject runs under
+; `ulimit -s 8192`. Every deadline is here.
+;
+; The rows, SPEC §4, each off a generator line or a subject's exit status:
+;   T1-T5  ck-fn: a two-result callee and its caller accepted; a t-ret of one
+;          register under two rets, an i-call of one dst and one ty, one dst and
+;          two tys, and a one-word wrapper calling the two-word callee, each
+;          refused by count; a function declaring no result refused
+;   I1     tal-eval: t-mk 5 = (12, 15), t-use 5 = 100 * 12 + 15 = 1215
+;   I1e    the same two erased, reified, emitted, run against I1's values
+;   A0-A5  the arity judge at emit: E1b's subject passes; one word on one path and
+;          two on another, a ti-call into a two-word callee, a ti-calln into a
+;          one-word callee, a ti-calln outside the image, an entry of two words,
+;          each refused naming the function and both counts
+;   W1-W3  a ti-calln into a wrapper the ports do not permit refused by H8; a
+;          native-lib routine's ti-calln outside it refused by E204 (W2 lib/); a
+;          ti-calln alone links buf-lib's two-word leaf and runs (W3 lib/)
+;   E1a    a two-field cell per call, 1M calls: 24,000,000 B and the sum exact
+;   E1b    the same work through ti-calln and ti-retn: 0 B and the sum exact
+;   E2     E1b's ELF holds the return run rdx, rax, epilogue once and the call
+;          run e8, rax stored, rdx stored once; E1a's holds neither
+;   E3     nine results from eight arguments, 7 and 8 out of the zone before the
+;          pop, the weighted sum exact; E3b the same from three arguments
+;   E4     a self tail call ti-calln/ti-retn of nine results, 1M iterations under
+;          an 8 MB stack, called by a ti-calln reserving the zone
+;   E5     a ti-calln's dst that held a constant, read as a prim's second operand
+;
+; The mutants, each the generator over scratch lib/s with one edit, its source
+; asserted to differ from the base and its whole red set pinned. Where the pin
+; differs from SPEC §4's column it says why:
+;   MN1   x-retn skips the rdx load             I1e E1b E2 E3 E3b E4
+;   MN2   x-caln pops before it reads the zone  E3 E3b E4
+;   MN3   the callee's zone base one word high  E3 E3b E4
+;   MN4   arity-offender answers none           A1 A2 A3 A4 A5
+;   MN5   ti-callee answers none for ti-calln   W1 W2 W3
+;   MN6   ck-term's count check dropped         T2
+;   MN7   ck-app's count check dropped          T3 T3b T4
+;   MN8   tail-call-of's ti-retn arm none       E4
+;   MN9   erasure maps i-call to n-call         I1e
+;   MN10  cenv-step's ti-calln arm keeps facts  E5
+;   MN11  x-retn swaps results 2 and 3          E3 E3b E4
+; E4's nine results cross the return in rdx, rdi, rsi and the zone and its
+; checksum weighs each, so every mutant of the register or zone convention
+; reddens it; SPEC §4 lists it under MN3 alone.
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gn-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gn-get key r)))))))
+
+(def gn-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gn-all key r)))
+          (false (gn-all key r)))))))
+
+(def gn-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gn-nth (-> I64 (List Str) Str))
+(def gn-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gn-nth (- i 1) r)))))))
+
+(def gn-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+(declare gn-last-of (-> (List Str) Str Str))
+(def gn-last-of (lam (ls acc) (case ls (nil acc) ((cons l r) (gn-last-of r (case (=i (str-len l) 0) (true acc) (false l)))))))
+(def gn-last (-> Str Str) (lam (t) (gn-last-of (str-split "\n" t) "")))
+(def gn-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(def gn-head (-> Str Str)
+  (lam (s) (let (i (str-find s "\n")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+; ---- compiles and runs ------------------------------------------------------
+(def gn-cdeadline Deadline (dl-ms 300000))
+(def gn-gdeadline Deadline (dl-ms 300000))
+(def gn-rdeadline Deadline (dl-ms 60000))
+
+(def gn-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+                   (cons cc (cons blob (cons out nil))))))
+      gn-cdeadline gr-none)))
+
+; the generator runs in a directory of its own, where it writes its subjects
+(def gn-gen-run (=> Str Str GjRunR)
+  (lam (elf dir)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "mkdir -p \"$1\" && cd \"$1\" && exec \"$0\"" (cons elf (cons dir nil)))))
+      gn-gdeadline gr-none)))
+
+(def gn-run (=> Str GjRunR)
+  (lam (elf)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "chmod +x \"$0\" && ulimit -s 8192 && exec \"$0\"" (cons elf nil))))
+      gn-rdeadline gr-none)))
+
+(def gn-exit (-> Obs I64) (lam (o) (case o ((ob-exit c) c) (_ (- 0 1)))))
+
+; a generator compiled and run: ok with its exit and stdout, or the reason
+(data GnOut () (gn-out (ok Bool) (code I64) (text Str)))
+
+(def gn-gen (=> Str Str Str Str GnOut)
+  (lam (cc blob elf dir)
+    (case (=i (blen (gn-read blob)) 0)
+      (true (gn-out false 0 "the blob is empty: its source did not resolve"))
+      (false
+        (let (r (gn-compile cc blob elf))
+          (case r
+            ((gj-ran x o e)
+              (case (=i (gn-exit x) 0)
+                (false (gn-out false 0 (gn-c3 "compile exit " (i64->str (gn-exit x)) (str-cat ": " (gn-head (gj-obs-text e))))))
+                (true
+                  (let (r2 (gn-gen-run elf dir))
+                    (case r2
+                      ((gj-ran x2 o2 e2) (gn-out true (gn-exit x2) (gj-obs-text o2)))
+                      (_ (gn-out false 0 (str-cat "the generator " (gj-run-show r2)))))))))
+            (_ (gn-out false 0 (str-cat "the compile " (gj-run-show r))))))))))
+
+; the three generator runs of one variant and the directories they wrote into
+(data GnVar () (gn-var (b GnOut) (w2 GnOut) (w3 GnOut) (dir Str)))
+
+(def gn-variant (=> Str Str Str Str Str Str GnVar)
+  (lam (cc tmp tag bb w2b w3b)
+    (let (dir (gn-c3 tmp "/" tag))
+      (gn-var (gn-gen cc bb (str-cat dir ".b.gen") (str-cat dir "/b"))
+              (gn-gen cc w2b (str-cat dir ".w2.gen") (str-cat dir "/w2"))
+              (gn-gen cc w3b (str-cat dir ".w3.gen") (str-cat dir "/w3"))
+              dir))))
+
+(def gn-src-out (-> GnVar Str GnOut)
+  (lam (v src) (case v ((gn-var b w2 w3 dir)
+    (cond ((str-eq src "w2") w2) ((str-eq src "w3") w3) (else b))))))
+
+(def gn-src-dir (-> GnVar Str Str)
+  (lam (v src) (case v ((gn-var b w2 w3 dir) (gn-c3 dir "/" src)))))
+
+; ---- rows ------------------------------------------------------------------
+(data GnRow () (gn-row (label Str) (ok Bool) (why Str)))
+; kind "line": the generator's line for id equals want; kind "run": the line is
+; `ok` and the subject <id>.elf the generator wrote exits 0
+(data GnSpec () (gn-spec (id Str) (title Str) (kind Str) (src Str) (want Str)))
+
+(def gn-ar Str "err E263 result arity REFUSED emit: ")
+(def gn-cnt Str "err call: result count does not match signature")
+
+(def gn-specs (List GnSpec)
+  (cons (gn-spec "T1" "a callee returning two registers under rets of two and its caller binding both are accepted" "line" "b" "ok ok")
+  (cons (gn-spec "T2" "the callee's t-ret of one register under rets of two is refused by count" "line" "b" "err ret: result count does not match declared return")
+  (cons (gn-spec "T3" "an i-call of one dst and one ty against two rets is refused by count" "line" "b" gn-cnt)
+  (cons (gn-spec "T3b" "an i-call of one dst and two tys against two rets is refused by count" "line" "b" gn-cnt)
+  (cons (gn-spec "T4" "a one-word wrapper stated as $apply_n's are, calling the two-word callee, is refused by count" "line" "b" gn-cnt)
+  (cons (gn-spec "T5" "a function declaring no result is refused" "line" "b" "err fn: declares no result")
+  (cons (gn-spec "I1" "tal-eval: t-mk 5 is (12, 15), t-use 5 is 1215" "line" "b" "interp 12 15 1215")
+  (cons (gn-spec "I1e" "t-mk and t-use erased, reified and emitted agree with I1's values" "run" "b" "ok")
+  (cons (gn-spec "A0" "E1b's subject passes the arity judge" "line" "b" "ok")
+  (cons (gn-spec "A1" "a function returning one word on one path and two on another is refused" "line" "b"
+          (str-cat gn-ar "a1-f returns 1 word on one path and 2 words on another"))
+  (cons (gn-spec "A2" "a ti-call into a two-word callee is refused" "line" "b"
+          (str-cat gn-ar "a2-main takes 1 word from a2-mk by ti-call, and a2-mk returns 2 words"))
+  (cons (gn-spec "A3" "a ti-calln into a one-word callee is refused" "line" "b"
+          (str-cat gn-ar "a3-main takes 2 words from a3-one by ti-calln, and a3-one returns 1 word"))
+  (cons (gn-spec "A4" "a ti-calln naming a function outside the image is refused" "line" "b"
+          (str-cat gn-ar "a4-main takes 2 words from a4-nowhere by ti-calln, and it is outside the image"))
+  (cons (gn-spec "A5" "an entry returning two words is refused by rule 5" "line" "b"
+          (str-cat gn-ar "entry a5-main returns 2 words, and the entry stub reads 1 word"))
+  (cons (gn-spec "W1" "a ti-calln into a crossing wrapper the ports do not permit is refused by H8" "line" "b"
+          "err E76 profile REFUSED emit: crossing put (wrap-put) is outside the declared profile port set")
+  (cons (gn-spec "W2" "a native-lib routine's ti-calln outside native-lib is refused by E204" "line" "w2"
+          "err E204 pure library REFUSED emit: e263-w2 calls e263-nowhere outside native-lib")
+  (cons (gn-spec "W3" "a ti-calln alone links buf-lib's two-word leaf, emits and runs" "run" "w3" "ok")
+  (cons (gn-spec "E1a" "a two-field cell per call: 24,000,000 B over 1M calls and the sum exact" "run" "b" "ok")
+  (cons (gn-spec "E1b" "the same work through ti-calln and ti-retn: 0 B and the sum exact" "run" "b" "ok")
+  (cons (gn-spec "E2" "E1b's ELF holds the return run and the call run once each, E1a's neither" "line" "b" "ret=1 call=1 base-ret=0 base-call=0")
+  (cons (gn-spec "E3" "nine results from eight arguments, 7 and 8 read out of the zone before the pop" "run" "b" "ok")
+  (cons (gn-spec "E3b" "nine results from three arguments, the zone reserved for the results alone" "run" "b" "ok")
+  (cons (gn-spec "E4" "a ti-calln/ti-retn self tail call of nine results runs 1M iterations under 8 MB" "run" "b" "ok")
+  (cons (gn-spec "E5" "a ti-calln's dst that held a constant is read as a prim's second operand fresh" "run" "b" "ok")
+    (the (List GnSpec) nil))))))))))))))))))))))))))
+
+(def gn-want (-> Str Str Str GnRow)
+  (lam (lab want got)
+    (case (str-eq got want)
+      (true (gn-row lab true ""))
+      (false (gn-row lab false (gn-c3 "got \"" got (gn-c3 "\", want \"" want "\"")))))))
+
+(def gn-row-of (=> GnVar GnSpec GnRow)
+  (lam (v s)
+    (case s
+      ((gn-spec id title kind src want)
+        (let (lab (gn-c3 id " " title))
+          (case (gn-src-out v src)
+            ((gn-out ok code text)
+              (case ok
+                (false (gn-row lab false (str-cat "the generator: " text)))
+                ; a generator that halts part way (MN4: the assembler refuses an
+                ; unknown label) still vouches for the lines it printed first; a
+                ; row whose line is missing is red with the exit beside it
+                (true (case (and (not (=i code 0)) (=i (str-len (gn-get id (str-split "\n" text))) 0))
+                  (true (gn-row lab false (gn-c3 "the generator exited " (i64->str code) (str-cat " before this row's line; last line " (gn-last text)))))
+                  (false
+                    (let (got (gn-get id (str-split "\n" text)))
+                      (case (str-eq kind "run")
+                        (false (gn-want lab want got))
+                        (true (case (str-eq got "ok")
+                          (false (gn-want lab "ok" got))
+                          (true
+                            (let (r (gn-run (gn-c3 (gn-src-dir v src) "/" (str-cat id ".elf"))))
+                              (case r
+                                ((gj-ran x o e)
+                                  (case (=i (gn-exit x) 0)
+                                    (true (gn-row (str-cat lab ": exit 0") true ""))
+                                    (false (gn-row lab false (gn-c3 "the subject exited " (i64->str (gn-exit x)) (str-cat " " (obs-show x)))))))
+                                (_ (gn-row lab false (str-cat "the subject " (gj-run-show r))))))))))))))))))))))
+
+(declare gn-rows (=> GnVar (List GnSpec) (List GnRow)))
+(def gn-rows
+  (lam (v sp)
+    (case sp
+      (nil (the (List GnRow) nil))
+      ((cons s rest) (let (row (gn-row-of v s)) (cons row (gn-rows v rest)))))))
+
+; ---- tallies -----------------------------------------------------------------
+(declare gn-reds (-> (List GnRow) Str))
+(def gn-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case r
+          ((gn-row l ok w)
+            (case ok
+              (true (gn-reds q))
+              (false (gn-c3 (gn-nth 0 (gn-words l)) " " (gn-reds q))))))))))
+
+(declare gn-print (=> GjCount (List GnRow) GjCount))
+(def gn-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q)
+        (case r
+          ((gn-row l ok w)
+            (case ok
+              (true (gn-print (gj-ok c l) q))
+              (false (gn-print (gj-fail c l w) q)))))))))
+
+; ---- the mutants -----------------------------------------------------------
+(def gn-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MN1") "I1e E1b E2 E3 E3b E4 ")
+          ((str-eq label "MN2") "E3 E3b E4 ")
+          ((str-eq label "MN3") "E3 E3b E4 ")
+          ((str-eq label "MN4") "A1 A2 A3 A4 A5 ")
+          ((str-eq label "MN5") "W1 W2 W3 ")
+          ((str-eq label "MN6") "T2 ")
+          ((str-eq label "MN7") "T3 T3b T4 ")
+          ((str-eq label "MN8") "E4 ")
+          ((str-eq label "MN9") "I1e ")
+          ((str-eq label "MN10") "E5 ")
+          ((str-eq label "MN11") "E3 E3b E4 ")
+          (else "?"))))
+
+(def gn-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MN1") "x-retn skips the rdx load")
+          ((str-eq label "MN2") "x-caln pops the zone before it reads the zone results")
+          ((str-eq label "MN3") "the callee's zone base one word high")
+          ((str-eq label "MN4") "arity-offender answers none")
+          ((str-eq label "MN5") "ti-callee answers none for ti-calln")
+          ((str-eq label "MN6") "ck-term's result count check dropped")
+          ((str-eq label "MN7") "ck-app's result count check dropped")
+          ((str-eq label "MN8") "tail-call-of's ti-retn arm answers none")
+          ((str-eq label "MN9") "erasure maps every i-call to n-call with its first dst")
+          ((str-eq label "MN10") "cenv-step's ti-calln arm keeps the constant facts")
+          ((str-eq label "MN11") "x-retn alone loads result 2 into rsi and result 3 into rdi")
+          (else "an unknown mutant"))))
+
+(def gn-mut-row (=> GjCount Str Str Str GjCount)
+  (lam (c cc tmp line)
+    (let (w (gn-words line))
+      (let (label (gn-nth 0 w))
+        (let (lab (gn-c3 label " " (gn-what label)))
+          (let (base (gn-read (gn-nth 1 w)))
+            (let (mut (gn-read (gn-nth 2 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (let (v (gn-variant cc tmp label (gn-nth 3 w) (gn-nth 4 w) (gn-nth 5 w)))
+                    (let (reds (gn-reds (gn-rows v gn-specs)))
+                      (case (=i (str-len reds) 0)
+                        (true (gj-fail c lab "survived: every row green"))
+                        (false
+                          (case (str-eq reds (gn-pinned label))
+                            (true (gj-ok c (gn-c3 lab ": RUN, red set [" (str-cat reds "]"))))
+                            (false (gj-fail c lab (gn-c3 "red set [" reds (gn-c3 "], pinned [" (gn-pinned label) "]"))))))))))))))))))
+
+(declare gn-muts (=> GjCount Str Str (List Str) GjCount))
+(def gn-muts
+  (lam (c cc tmp ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gn-muts (gn-mut-row c cc tmp m) cc tmp r)))))
+
+(def gn-mut-names Str "MN1 MN2 MN3 MN4 MN5 MN6 MN7 MN8 MN9 MN10 MN11 ")
+
+(declare gn-labels (-> (List Str) Str))
+(def gn-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (gn-c3 (gn-nth 0 (gn-words m)) " " (gn-labels r))))))
+
+(def gate-n-ary-return-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gn-get "cc" ls))
+        (let (tmp (gn-get "tmp" ls))
+          (let (v (gn-variant cc tmp "base" (gn-get "gen b" ls) (gn-get "gen w2" ls) (gn-get "gen w3" ls)))
+            (let (c1 (gn-print gj-zero (gn-rows v gn-specs)))
+              (let (ms (gn-all "mut" ls))
+                (let (c2 (gj-row c1 "M the eleven mutants SPEC §4 names are each handed in once"
+                           (ex (obk-given "M") (ob-bytes (str->bytes gn-mut-names)) (pv-meaning "docs/elements/specs/E263-n-ary-return-call-hands-SPEC.md §4 Mutants"))
+                           (ob-bytes (str->bytes (gn-labels ms)))))
+                  (gj-tally "n-ary-return" (gn-muts c2 cc tmp ms)))))))))))

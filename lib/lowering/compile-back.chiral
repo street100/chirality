@@ -58,16 +58,16 @@
 
 ; ---- the fixed prim table (the pure I64 externs, mirroring native._PRIM_SIGS) -
 ; lowering looks a used prim up in the CEnv; these are builtin, not Sig-declared.
-(def i64-binop TalSig (talsig (cons (tt-i64) (cons (tt-i64) nil)) (tt-i64)))
+(def i64-binop TalSig (talsig (cons (tt-i64) (cons (tt-i64) nil)) (cons (tt-i64) nil)))
 ; E259: the seal's three exits, which lowering/upper/seal-erase.chiral wraps
 ; around a buffer block's result. No Sig declares them and no source can name
 ; one; each retypes one word and erases to nb-id (erase.chiral prim2lib-table).
 (def prim-table (List (Pair Str TalSig))
   (cons (pair "+" i64-binop) (cons (pair "-" i64-binop) (cons (pair "*" i64-binop)
     (cons (pair "/" i64-binop) (cons (pair "%" i64-binop)
-    (cons (pair "seal-arr exit" (talsig (cons (tt-data "Buf" nil) nil) (tt-data "Arr" nil)))
-    (cons (pair "seal-harr exit" (talsig (cons (tt-data "Hbuf" nil) nil) (tt-data "Harr" nil)))
-    (cons (pair "seal-bytes exit" (talsig (cons (tt-data "Bbuf" nil) nil) (tt-bytes)))
+    (cons (pair "seal-arr exit" (talsig (cons (tt-data "Buf" nil) nil) (cons (tt-data "Arr" nil) nil)))
+    (cons (pair "seal-harr exit" (talsig (cons (tt-data "Hbuf" nil) nil) (cons (tt-data "Harr" nil) nil)))
+    (cons (pair "seal-bytes exit" (talsig (cons (tt-data "Bbuf" nil) nil) (cons (tt-bytes) nil)))
       nil)))))))))
 
 ; ---- neutral NData -> lower.chiral's DData (the tag/boxing + ctor-field env) ---
@@ -84,7 +84,7 @@
 (declare def-sigs (-> (List NDef) (List (Pair Str TalSig))))
 (def def-sigs (lam (defs)
   (case defs (nil nil) ((cons d r) (case d ((ndef name params ret erased body)
-    (cons (pair name (talsig (ntalty->talty-list params) (ntalty->talty ret))) (def-sigs r))))))))
+    (cons (pair name (talsig (ntalty->talty-list params) (cons (ntalty->talty ret) nil))) (def-sigs r))))))))
 
 ; ---- erase a list of SSA TFns (with the real data env) to neutral NFns --------
 ; XF errors -> br-err. `datas` is the whole-program env (never nil now), so a
@@ -143,7 +143,7 @@
 ; nprim transport -> a prim-table entry; the whole extern table for the program.
 (declare nprim->ts (-> NPrim (Pair Str TalSig)))
 (def nprim->ts (lam (np) (case np ((nprim nm params ret)
-  (pair nm (talsig (ntalty->talty-list params) (ntalty->talty ret)))))))
+  (pair nm (talsig (ntalty->talty-list params) (cons (ntalty->talty ret) nil)))))))
 (declare nprims->table (-> (List NPrim) (List (Pair Str TalSig))))
 (def nprims->table (lam (ps) (case ps (nil nil) ((cons p r) (cons (nprim->ts p) (nprims->table r))))))
 (declare app-ts (-> (List (Pair Str TalSig)) (List (Pair Str TalSig)) (List (Pair Str TalSig))))

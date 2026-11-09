@@ -256,10 +256,14 @@
           (_ none)))
         (_ none)))
       (_ none))))
+; E263: the one type a one-word callee returns, or none for a callee of several.
+; The lowering stays one result; an n-word callee is a named skip (E264's seam).
+(def sig-ret1 (-> (List TalTy) (Maybe TalTy))
+  (lam (rets) (case rets (nil none) ((cons t more) (case more (nil (some t)) (_ none))))))
 (def mk-calls (-> Str I64 I64 Str (List I64) TalTy (List Instr))
   (lam (op d t n srcs ret)
     (case (str-eq op "prim")
-      (false (cons (i-call d n srcs ret) nil))
+      (false (cons (i-call (cons d nil) n srcs (cons ret nil)) nil))
       (true (case (mk-slot-get d t n srcs ret)
         ((some is) is)
         (none (case (mk-slot-put d n srcs)
@@ -291,9 +295,11 @@
         (er-ok d (tt-str) (l-snoc Instr instrs (i-const d (tt-str) ix)) st1))))))
     ((lc-global n) (case (sig-assoc (st-fns st) n)
       (none (er-skip (str-cat "reference stays upper: " n)))
-      ((some sig) (case sig ((talsig args ret) (case args
-        (nil (case (ssa-fresh st) ((pair d st1) (er-ok d ret (l-snoc Instr instrs (i-call d n nil ret)) st1))))
-        (_ (er-skip (str-cat "reference stays upper: " n)))))))))
+      ((some sig) (case sig ((talsig args rets) (case (sig-ret1 rets)
+        (none (er-skip "call returns several words: no one-word lowering"))
+        ((some ret) (case args
+          (nil (case (ssa-fresh st) ((pair d st1) (er-ok d ret (l-snoc Instr instrs (i-call (cons d nil) n nil (cons ret nil))) st1))))
+          (_ (er-skip (str-cat "reference stays upper: " n)))))))))))
     ((lc-prim n) (er-skip "prim stays upper"))
     ((lc-lam b) (er-skip "lambda stays upper"))
     ((lc-ann e) (expr ce env e instrs expected st))
@@ -330,13 +336,13 @@
     (_ (er-skip "higher-order application")))))))
 
 (def emit-call (lam (ce env op n sig args instrs st)
-  (case sig ((talsig doms ret) (case (expr-args ce env args doms instrs st)
+  (case sig ((talsig doms rets) (case (sig-ret1 rets) (none (er-skip "call returns several words: no one-word lowering")) ((some ret) (case (expr-args ce env args doms instrs st)
     ((ea-skip r) (er-skip r))
     ((ea-ok srcs instrs2 st2) (case (ssa-fresh st2) ((pair d st3)
       (case (and (str-eq op "prim") (str-eq n "bbuf-used"))
         (false (er-ok d ret (snoc-instrs instrs2 (mk-calls op d d n srcs ret)) st3))
         (true (case (ssa-fresh st3) ((pair t st4)
-          (er-ok d ret (snoc-instrs instrs2 (mk-calls op d t n srcs ret)) st4)))))))))))))
+          (er-ok d ret (snoc-instrs instrs2 (mk-calls op d t n srcs ret)) st4)))))))))))))))
 
 (def expr-con (lam (ce env dn cn args instrs exty st)
   (case (find-data (ce-datas ce) dn)
@@ -362,11 +368,11 @@
   (case s0 ((st nreg extra fns ncase name)
     (case (build-outline ce (str-cat (str-cat name "$") (i64->str ncase))
                          (l-snoc TalTy (map-snd env) sty) exty sty arms dflt
-                         (cons (pair (str-cat (str-cat name "$") (i64->str ncase)) (talsig (l-snoc TalTy (map-snd env) sty) exty)) fns))
+                         (cons (pair (str-cat (str-cat name "$") (i64->str ncase)) (talsig (l-snoc TalTy (map-snd env) sty) (cons exty nil))) fns))
       ((bo-skip r) (er-skip r))
       ((bo-ok ofn oextra ofns)
         (er-ok nreg exty
-               (l-snoc Instr instrs (i-call nreg (str-cat (str-cat name "$") (i64->str ncase)) (l-snoc I64 (map-fst env) src) exty))
+               (l-snoc Instr instrs (i-call (cons nreg nil) (str-cat (str-cat name "$") (i64->str ncase)) (l-snoc I64 (map-fst env) src) (cons exty nil)))
                (st (+ nreg 1) (lapp2 TFn (l-snoc TFn extra ofn) oextra) ofns (+ ncase 1) name))))))))
 
 (def build-outline (lam (ce nm params exty sty arms dflt fns0)
@@ -378,7 +384,7 @@
         ((tb-ok branches st1) (case (tail-default ce (drop-last-env senv) dflt (some exty) st1)
           ((td-skip r) (bo-skip r))
           ((td-ok default st2)
-            (bo-ok (tfn nm params exty (block nil (tt-case (last-reg senv) branches default)) (st-nreg st2))
+            (bo-ok (tfn nm params (cons exty nil) (block nil (tt-case (last-reg senv) branches default)) (st-nreg st2))
                    (st-extra st2) (st-fns st2))))))))))))
 
 (def tail (lam (ce env core expected instrs st)
@@ -392,7 +398,7 @@
         ((er-ok r ty instrs2 st2) (tail ce (l-snoc (Pair I64 TalTy) env (pair r ty)) body expected instrs2 st2))))))
     (_ (case (expr ce env core instrs expected st)
       ((er-skip r) (tr-skip r))
-      ((er-ok r ty instrs2 st2) (tr-ok (block instrs2 (t-ret r)) st2)))))))
+      ((er-ok r ty instrs2 st2) (tr-ok (block instrs2 (t-ret (cons r nil))) st2)))))))
 
 (def tail-case (lam (ce env scrut arms dflt expected instrs st)
   (case (expr ce env scrut instrs (none) st)
@@ -467,4 +473,4 @@
         (none (le-skip "body is not a lambda chain"))
         ((some sp) (case (tail ce env sp (some ret) defs st2)
           ((tr-skip r) (le-skip r))
-          ((tr-ok blk st3) (le-ok (tfn name ptys ret blk (st-nreg st3)) (st-extra st3)))))))))))))
+          ((tr-ok blk st3) (le-ok (tfn name ptys (cons ret nil) blk (st-nreg st3)) (st-extra st3)))))))))))))
