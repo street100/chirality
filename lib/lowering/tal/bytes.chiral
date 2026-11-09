@@ -641,14 +641,14 @@
 ; nb-copy-t (:60) is the recursion precedent. ONE ti-bnew, of the destination's
 ; own length, and one pass over the pixels.
 ;
-; THIS IS THE FIRST HAND-AUTHORED TAL TO DESTRUCTURE A BOXED CELL. Every other
-; ti-tcase in this file, in sys.chiral and in sys-linkage.chiral reads an
-; immediate tag (boxed = false). Cover and Pix are one-constructor data with one
-; field each, so both are pointers to a [tag][field] cell: the tag is at [ptr]
-; and the field at [ptr+8]. `ti-tcase src true` is the door -- emit-core.chiral
-; loads the tag through mach-lsb (:514) rather than mach-lsc, and emit-binds
-; (:193-196) issues the field load through mach-fld. One branch, tag 0, one
-; bind, field index 0.
+; Cover and Pix arrive as their Bytes words (E265). Each is a one-constructor
+; data type with one field, which erasure represents as that field's word with
+; no tag and no cell, so r1 is the mask's bytes and r2 the pixel's four, and the
+; routine destructures nothing. Its extern row is listed in erase.chiral's
+; field-word-rows as written for the field word; an extern lowered by a hand
+; routine whose signature meets a transparent type is refused at compile
+; otherwise. The ti-tcase reads with boxed = true in sys.chiral are E241's
+; runners over sums, none of them transparent.
 ;
 ; The arithmetic, per channel, with a the coverage byte, s the colour channel,
 ; sA the colour's alpha channel (byte 3, DRM memory order) and d the
@@ -775,12 +775,8 @@
 ; when the mask is shorter than the span.
 (def nb-bover-t TIFn
   (ti-fn "nb-bover" 3 22
-    (ti-tcase 1 true                              ; unwrap Cover: tag 0, field 0
-      (cons (pair (pair 0 (cons 3 nil))
-        (ti-tcase 2 true                          ; unwrap Pix: tag 0, field 0
-          (cons (pair (pair 0 (cons 4 nil))
             (t-seq (ti-blen 5 0)                  ; ld = blen dst
-            (t-seq (ti-blen 6 3)                  ; lm = blen mask
+            (t-seq (ti-blen 6 1)                  ; lm = blen mask (Cover is its Bytes, E265)
             (t-seq (ti-const 7 4)
             (t-seq (ti-prim 8 (op-div) 5 7)       ; ld4 = ld / 4
             (t-seq (ti-prim 9 (op-lti) 6 8)       ; lm < ld4 ?  (true = tag 0)
@@ -788,7 +784,7 @@
                 (cons (pair (pair 0 nil)          ; the mask is shorter: n = lm
                   (t-seq (ti-bnew 10 5)
                   (t-seq (ti-const 11 0)
-                  (t-seq (ti-call 12 "nb-bover-go" (cons 10 (cons 0 (cons 3 (cons 4 (cons 11 (cons 6 nil)))))))
+                  (t-seq (ti-call 12 "nb-bover-go" (cons 10 (cons 0 (cons 1 (cons 2 (cons 11 (cons 6 nil)))))))
                   (t-seq (ti-prim 13 (op-mul) 6 7)
                   (t-seq (ti-prim 14 (op-sub) 5 13)
                   (t-seq (ti-call 15 "nb-copy" (cons 12 (cons 0 (cons 13 (cons 13 (cons 14 nil))))))
@@ -796,17 +792,13 @@
                 (cons (pair (pair 1 nil)          ; the span is shorter: n = ld4
                   (t-seq (ti-bnew 16 5)
                   (t-seq (ti-const 17 0)
-                  (t-seq (ti-call 18 "nb-bover-go" (cons 16 (cons 0 (cons 3 (cons 4 (cons 17 (cons 8 nil)))))))
+                  (t-seq (ti-call 18 "nb-bover-go" (cons 16 (cons 0 (cons 1 (cons 2 (cons 17 (cons 8 nil)))))))
                   (t-seq (ti-prim 19 (op-mul) 8 7)
                   (t-seq (ti-prim 20 (op-sub) 5 19)
                   (t-seq (ti-call 21 "nb-copy" (cons 18 (cons 0 (cons 19 (cons 19 (cons 20 nil))))))
                     (ti-ret 21))))))))
                 nil))
-                none)))))))
-          nil)
-          none))
-      nil)
-      none)))
+                none))))))))
 
 ; the whole library, in emission order
 (def native-lib (List TIFn)

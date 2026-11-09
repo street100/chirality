@@ -1,0 +1,24 @@
+; e265-self-heap.prog -- E265's measuring root: the self-compile's heap figure.
+;
+; A root supplying its own `compile-main` beside lowering/compile-all, as
+; prog/compiler.prog's header permits. It reads a source on stdin (the blob the
+; BUILD RULE feeds, docs/definitions/working-discipline.md), compiles it as the
+; compiler does, and prints `heap-allocated` read before and after compile-all
+; as a delta, with the ELF's size, in place of the ELF. It imports nothing the
+; compiler does not (ports/process is in compile-all's closure).
+;
+; Run by hand at docs/elements/specs/E265-transparent-one-field-type-single-SPEC.md
+; step 0 and step 1, never by a phase: a phase running it would compile the
+; compiler on every suite run. tools/test/census/gate-reach.chiral lists it.
+(import "lowering/compile-all")
+(import "ports/process")
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (src (bytes->str (read-fd-all 0)))
+      (let (a0 (heap-allocated unit))
+        (case (compile-all src "compile-main")
+          ((ca-ok elf) (let (a1 (heap-allocated unit))
+            (do (put (str-cat "self-heap " (str-cat (i64->str (- a1 a0))
+                       (str-cat " elf " (str-cat (i64->str (blen elf)) "\n"))))) 0)))
+          ((ca-err m) (do (trace m) 1)))))))

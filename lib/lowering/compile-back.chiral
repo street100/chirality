@@ -340,9 +340,15 @@
 ; closconv's stated causes reach the message without reaching past this entry.
 (def back-program (-> (List NDef) (List NData) (List NPrim) (List SkRec) BR)
   (lam (defs ndatas nprims dsk)
+    ; E265: an extern the program declares, lowered by a hand routine, that meets
+    ; a transparent type is refused. prim-table's rows are the compiler's own,
+    ; stated over its carriers, and no source names one.
+    (case (seam-offender (nprims->table nprims) (ndatas->ddatas ndatas))
+      ((some m) (br-err (seam-refusal m)))
+      (none
     (lower-defs (program-lits defs)
                 (app-ts (nprims->table nprims) prim-table)
-                (def-sigs defs) (ndatas->ddatas ndatas) defs nil dsk)))
+                (def-sigs defs) (ndatas->ddatas ndatas) defs nil dsk)))))
 
 ; ---- E256 step 3(f): the lowering decides closure admission -----------------
 ; `back-program-x` is `back-program`, and beside the BR it answers which arms
@@ -429,6 +435,10 @@
   (let (prims (app-ts (nprims->table nprims) prim-table))
   (let (fnsigs (def-sigs defs))
   (let (datas (ndatas->ddatas ndatas))
+    ; E265: the seam check back-program makes, before anything lowers
+    (case (seam-offender (nprims->table nprims) datas)
+      ((some m) (pair (br-err (seam-refusal m)) nil))
+      (none
     (case (lower-pool lits prims fnsigs datas defs nil dsk) ((pair fe lsk) (case fe ((pair filtered fskips)
       (case (prune-fix (prim-names prims) filtered) ((pair pruned pskips)
         (let (sk (lapp-skip lsk (lapp-skip fskips pskips)))
@@ -437,4 +447,4 @@
             (false (pair br nil))
             (true (case (probe-disps (cenv prims fnsigs datas lits) datas sk defs (prr nil nil nil)) ((prr fails pool live)
               (case (prune-fix (app-str (prim-names prims) (disp-names defs)) (fp-app pool (drop-disp-fns filtered))) ((pair kept2 psk2)
-                (pair br (probe-pruned (fp-names kept2) (skip-nodefunc (lapp-skip psk2 sk)) live fails))))))))))))))))))))))
+                (pair br (probe-pruned (fp-names kept2) (skip-nodefunc (lapp-skip psk2 sk)) live fails))))))))))))))))))))))))

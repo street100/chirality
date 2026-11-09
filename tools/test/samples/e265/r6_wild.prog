@@ -1,0 +1,13 @@
+; r6_wild.prog -- E265 Phase 90, row R6: a case on W with its arm and a _ arm,
+; summed over the loop (500500), and a case on W with _ alone answering 7
+; (docs/elements/specs/E265-transparent-one-field-type-single-SPEC.md §4).
+; tools/test/transparent.sh hands it to prog/gate-transparent.chiral.
+(import "prelude/prelude")
+(import "ports/stdio")
+(data W () (w (x I64)))
+(def pick (-> W I64) (lam (v) (case v ((w x) x) (_ 0))))
+(def seven (-> W I64) (lam (v) (case v (_ 7))))
+(declare go (-> I64 I64 I64))
+(def go (lam (n acc) (case (=i n 0) (true acc) (false (go (- n 1) (+ acc (pick (w n))))))))
+(def compile-main (=> I64 I64) (lam (arg)
+  (do (put (str-cat "sum=" (str-cat (i64->str (go 1000 0)) (str-cat " seven=" (str-cat (i64->str (seven (w 3))) "\n"))))) 0)))

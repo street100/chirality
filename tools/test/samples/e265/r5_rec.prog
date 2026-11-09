@@ -1,0 +1,16 @@
+; r5_rec.prog -- E265 Phase 90, row R5: the recursive one-field R over
+; (List R), a complete binary tree of depth 10, counts 2,047 nodes
+; (docs/elements/specs/E265-transparent-one-field-type-single-SPEC.md §4).
+; tools/test/transparent.sh hands it to prog/gate-transparent.chiral.
+(import "prelude/prelude")
+(import "ports/stdio")
+(data R () (r (kids (List R))))
+(declare build (-> I64 R))
+(def build (lam (d) (case (=i d 0) (true (r nil))
+  (false (r (cons (build (- d 1)) (cons (build (- d 1)) nil)))))))
+(declare count (-> R I64))
+(declare count-all (-> (List R) I64))
+(def count (lam (t) (case t ((r ks) (+ 1 (count-all ks))))))
+(def count-all (lam (ts) (case ts (nil 0) ((cons h q) (+ (count h) (count-all q))))))
+(def compile-main (=> I64 I64) (lam (arg)
+  (do (put (str-cat "nodes=" (str-cat (i64->str (count (build 10))) "\n"))) 0)))

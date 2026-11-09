@@ -1,0 +1,27 @@
+; r3_chain.prog -- E265 Phase 90, row R3: a (List W2) of W2 over W over I64
+; allocates what the same list over I64 allocates; both sums 500500
+; (docs/elements/specs/E265-transparent-one-field-type-single-SPEC.md §4).
+; tools/test/transparent.sh hands it to prog/gate-transparent.chiral.
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/process")
+(data W () (w (x I64)))
+(data W2 () (w2 (y W)))
+(def unw2 (-> W2 I64) (lam (v) (case v ((w2 y) (case y ((w x) x))))))
+(declare build-w2 (-> I64 (List W2) (List W2)))
+(def build-w2 (lam (n acc) (case (=i n 0) (true acc) (false (build-w2 (- n 1) (cons (w2 (w n)) acc))))))
+(declare sum-w2 (-> (List W2) I64 I64))
+(def sum-w2 (lam (xs acc) (case xs (nil acc) ((cons h t) (sum-w2 t (+ acc (unw2 h)))))))
+(declare build-i (-> I64 (List I64) (List I64)))
+(def build-i (lam (n acc) (case (=i n 0) (true acc) (false (build-i (- n 1) (cons n acc))))))
+(declare sum-i (-> (List I64) I64 I64))
+(def sum-i (lam (xs acc) (case xs (nil acc) ((cons h t) (sum-i t (+ acc h))))))
+(def num (-> Str I64 Str) (lam (k v) (str-cat k (str-cat "=" (i64->str v)))))
+(def compile-main (=> I64 I64) (lam (arg)
+  (let (a0 (heap-allocated unit))
+  (let (s1 (sum-w2 (build-w2 1000 nil) 0))
+  (let (a1 (heap-allocated unit))
+  (let (s2 (sum-i (build-i 1000 nil) 0))
+  (let (a2 (heap-allocated unit))
+    (do (put (str-cat (num "listW2" (- a1 a0)) (str-cat " " (str-cat (num "listI64" (- a2 a1))
+          (str-cat " " (str-cat (num "sumW2" s1) (str-cat " " (str-cat (num "sumI64" s2) "\n")))))))) 0))))))))

@@ -4,7 +4,8 @@
 ; an immediate tag, calls, case, recursion. Milestone 2 spends the memory
 ; decision (the region discipline of memory-model.md, at the metal): data
 ; with fields is BOXED -- a pointer to a bump-allocated cell [tag][field...]
-; in an arena -- while I64 and all-nullary "enum" data stay immediate words.
+; in an arena -- while I64 and all-nullary "enum" data stay immediate words, and
+; a one-constructor one-field type is its field's word (E265, decided at erasure).
 ; The representation is static: tal is typed, so no runtime tagging exists.
 ; Constructor names arrive as tag numbers (declaration order); only function
 ; names survive as strings, because they become labels.

@@ -1,0 +1,18 @@
+; r7_capture.prog -- E265 Phase 90, row R7: the program's one lambda captures
+; one I64 and is applied through a higher-order function in the loop; sum
+; 500500, its allocation printed
+; (docs/elements/specs/E265-transparent-one-field-type-single-SPEC.md §4).
+; tools/test/transparent.sh hands it to prog/gate-transparent.chiral.
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/process")
+(declare hof (-> (-> I64 I64) I64 I64))
+(def hof (lam (f x) (f x)))
+(declare go (-> I64 I64 I64))
+(def go (lam (n acc) (case (=i n 0) (true acc) (false (go (- n 1) (+ acc (hof (lam (y) (+ y n)) 0)))))))
+(def num (-> Str I64 Str) (lam (k v) (str-cat k (str-cat "=" (i64->str v)))))
+(def compile-main (=> I64 I64) (lam (arg)
+  (let (a0 (heap-allocated unit))
+  (let (s (go 1000 0))
+  (let (a1 (heap-allocated unit))
+    (do (put (str-cat (num "capture" (- a1 a0)) (str-cat " " (str-cat (num "sum" s) "\n")))) 0))))))

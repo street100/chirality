@@ -1,0 +1,20 @@
+; r2_closure.prog -- E265 Phase 90, row R2: mkw passed as a value and called
+; through $apply allocates 0 B in the loop; sum 500500
+; (docs/elements/specs/E265-transparent-one-field-type-single-SPEC.md §4).
+; tools/test/transparent.sh hands it to prog/gate-transparent.chiral.
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "ports/process")
+(data W () (w (x I64)))
+(def mkw (-> I64 W) (lam (x) (w x)))
+(def unw (-> W I64) (lam (v) (case v ((w x) x))))
+(declare app (-> (-> I64 W) I64 W))
+(def app (lam (f x) (f x)))
+(declare go (-> (-> I64 W) I64 I64 I64))
+(def go (lam (f n acc) (case (=i n 0) (true acc) (false (go f (- n 1) (+ acc (unw (app f n))))))))
+(def num (-> Str I64 Str) (lam (k v) (str-cat k (str-cat "=" (i64->str v)))))
+(def compile-main (=> I64 I64) (lam (arg)
+  (let (a0 (heap-allocated unit))
+  (let (s (go mkw 1000 0))
+  (let (a1 (heap-allocated unit))
+    (do (put (str-cat (num "closure" (- a1 a0)) (str-cat " " (str-cat (num "sum" s) "\n")))) 0))))))

@@ -2,9 +2,12 @@
 ; neutral erased normal form. This is the step lib/tal-ssa.chiral's header names
 ; ("the two IRs join by ERASURE") but which had no implementation: it drops the
 ; TalTy annotations, flattens Block/TalTerm into the seq-structured code, resolves
-; each constructor NAME to its declaration-order tag, decides the immediate-vs-
-; boxed representation (an all-nullary data type is an immediate tag; any fielded
-; constructor boxes the whole type), and classifies prim ops. The Python oracle
+; each constructor NAME to its declaration-order tag, decides each data type's
+; representation by its constructor list (E265: a carrier has no constructor and
+; erases to nothing; an enum, every constructor nullary, is an immediate tag; a
+; transparent type, one constructor of one field, is its field's word with no tag
+; and no cell; any other fielded type is a boxed cell), and classifies prim ops.
+; The Python oracle
 ; is scaffold/chirality/native.py `_conv_code` / `tal_to_tfn` (the TalFn -> tal-ir
 ; shuttle); this is its chirality port over lib/tal-ssa.chiral values.
 ;
@@ -21,6 +24,7 @@
 (import "lowering/tal/ssa")
 (import "typing/erased-nf")
 (import "lowering/tal/crossing-wraps")       ; E70: the bound-crossing -> wrapper routing table
+(import "lowering/upper/optimize")          ; E265: rmap-block, the register renamer the transparent erasure applies
 
 ; ---- result carriers (errors-as-values) ------------------------------------
 (data XI  () (xi-ok  (i NInstr)) (xi-err  (reason Str)))
@@ -66,21 +70,63 @@
   ((cons d r) (case d ((ddata dn cs) (case (dctor-index cs cn 0)
     ((some i) (some dn)) (none (dname-of r cn)))))))))
 
+; ---- the representation classifier (E265) ----------------------------------
+; Each data type is one of four classes, read off its constructor list itself:
+; a carrier has no constructor (a porttype, E259's buffers: the word is whatever
+; routine made it); an enum has at least one constructor and every one nullary
+; (an immediate tag); a transparent type has exactly one constructor of exactly
+; one field (the field's word: no tag, no cell); a cell is every other type.
+(data DClass () (dc-carrier) (dc-enum) (dc-transparent) (dc-cell))
+
 (declare all-nullary (-> (List DCtor) Bool))
 (def all-nullary (lam (cs) (case cs (nil true)
   ((cons c r) (case c ((dctor cn ftys) (case ftys (nil (all-nullary r)) (_ false))))))))
 
-; _is_enum: the data exists and every constructor is nullary -> immediate tags
-(declare is-enum (-> (List DData) Str Bool))
-(def is-enum (lam (ds dn) (case (find-ddata ds dn) (none false) ((some cs) (all-nullary cs)))))
+; exactly one constructor, and it has exactly one field type
+(declare dctor-one-field (-> DCtor Bool))
+(def dctor-one-field (lam (c) (case c ((dctor cn ftys) (case ftys (nil false)
+  ((cons f more) (case more (nil true) (_ false))))))))
+(declare one-field-one-ctor (-> (List DCtor) Bool))
+(def one-field-one-ctor (lam (cs) (case cs (nil false)
+  ((cons c r) (case r (nil (dctor-one-field c)) (_ false))))))
 
-; a case scrutinee is boxed iff its data type is not an enum (all branches
-; share one data type, so the first branch decides -- native.py:245-248)
+(declare data-class (-> (List DCtor) DClass))
+(def data-class (lam (cs) (case cs
+  (nil (dc-carrier))
+  (_ (case (all-nullary cs)
+    (true (dc-enum))
+    (false (case (one-field-one-ctor cs) (true (dc-transparent)) (false (dc-cell)))))))))
+
+(declare class-of (-> (List DData) Str (Maybe DClass)))
+(def class-of (lam (ds dn) (case (find-ddata ds dn) (none (none)) ((some cs) (some (data-class cs))))))
+
+; the walk's own readings: the class of a declared name, or of the data a
+; constructor belongs to, `d` when none is declared. They allocate nothing, since
+; the walk asks at every i-con and every case.
+(declare class-or (-> (List DData) Str DClass DClass))
+(def class-or (lam (ds dn d) (case ds (nil d)
+  ((cons x r) (case x ((ddata dn2 cs) (case (str-eq dn2 dn) (true (data-class cs)) (false (class-or r dn d)))))))))
+(declare ctor-in (-> (List DCtor) Str Bool))
+(def ctor-in (lam (cs cn) (case cs (nil false)
+  ((cons c r) (case c ((dctor cn2 ftys) (case (str-eq cn2 cn) (true true) (false (ctor-in r cn)))))))))
+(declare ctor-class (-> (List DData) Str DClass DClass))
+(def ctor-class (lam (ds cn d) (case ds (nil d)
+  ((cons x r) (case x ((ddata dn cs) (case (ctor-in cs cn) (true (data-class cs)) (false (ctor-class r cn d)))))))))
+(declare is-cell (-> DClass Bool))
+(def is-cell (lam (c) (case c ((dc-cell) true) (_ false))))
+(declare is-transparent (-> DClass Bool))
+(def is-transparent (lam (c) (case c ((dc-transparent) true) (_ false))))
+
+; the class of a case's data type (all branches share one data type, so the
+; first branch decides -- native.py:245-248); a case with no branch, or on a
+; constructor no data declares, reads as neither transparent nor a cell
+(declare branch-class (-> (List DData) (List Branch) DClass))
+(def branch-class (lam (ds brs) (case brs (nil (dc-enum))
+  ((cons b rest) (case b ((branch cn dsts body) (ctor-class ds cn (dc-enum))))))))
+
+; a case scrutinee is boxed iff its data type is a cell
 (declare boxed-of (-> (List DData) (List Branch) Bool))
-(def boxed-of (lam (ds brs) (case brs (nil false)
-  ((cons b rest) (case b ((branch cn dsts body)
-    (case (dname-of ds cn) (none false)
-      ((some dn) (case (is-enum ds dn) (true false) (false true))))))))))
+(def boxed-of (lam (ds brs) (is-cell (branch-class ds brs))))
 
 ; ---- prim classification (native.py _PRIMS / PRIM2LIB, same precedence) -----
 ; the machine-native binary ops the emitter's op table implements directly.
@@ -156,6 +202,56 @@
     nil)))))))))))))))))))))))))))))))))))))))
 (def prim2lib (-> Str (Maybe Str)) (lam (op) (str-assoc op prim2lib-table)))
 
+; ---- the seam: a hand routine meets the field word (E265) -------------------
+; A hand routine (a prim2lib row or a crossing-wraps wrapper) cannot see the
+; representation rule, so an extern it lowers whose signature reaches a
+; transparent type, directly, as a type argument or through a cell type's field,
+; is refused at compile unless its row is listed here as written for the field
+; word. nb-bover-t reads Cover and Pix as their Bytes words.
+(def field-word-rows (List Str) (cons "bover" nil))
+
+(declare tp-app-tys (-> (List TalTy) (List TalTy) (List TalTy)))
+(def tp-app-tys (lam (xs ys) (case xs (nil ys) ((cons h t) (cons h (tp-app-tys t ys))))))
+(declare ctor-ftys (-> (List DCtor) (List TalTy) (List TalTy)))
+(def ctor-ftys (lam (cs acc) (case cs (nil acc)
+  ((cons c r) (case c ((dctor cn ftys) (ctor-ftys r (tp-app-tys ftys acc))))))))
+
+; a worklist over types with one visited list, so each data type is opened once
+(declare nt-walk (-> (List DData) (List Str) (List TalTy) Bool))
+(def nt-walk (lam (ds seen work) (case work (nil false)
+  ((cons t rest) (case t
+    ((tt-data dn args) (case (str-mem dn seen)
+      (true (nt-walk ds seen (tp-app-tys args rest)))
+      (false (case (find-ddata ds dn)
+        (none (nt-walk ds (cons dn seen) (tp-app-tys args rest)))
+        ((some cs) (case (data-class cs)
+          ((dc-transparent) true)
+          ((dc-cell) (nt-walk ds (cons dn seen) (tp-app-tys args (ctor-ftys cs rest))))
+          (_ (nt-walk ds (cons dn seen) (tp-app-tys args rest)))))))))
+    (_ (nt-walk ds seen rest)))))))
+
+(declare names-transparent? (-> (List DData) (List Str) TalTy Bool))
+(def names-transparent? (lam (ds seen t) (nt-walk ds seen (cons t nil))))
+
+(declare seam-lowered? (-> Str Bool))
+(def seam-lowered? (lam (op) (case (prim2lib op)
+  ((some l) true)
+  (none (case (cw-lookup crossing-wraps op) ((some w) true) (none false))))))
+
+(declare seam-offender (-> (List (Pair Str TalSig)) (List DData) (Maybe Str)))
+(def seam-offender (lam (tbl ds) (case tbl (nil (none))
+  ((cons p r) (case p ((pair op sig)
+    (case (and (seam-lowered? op) (not (str-mem op field-word-rows)))
+      (false (seam-offender r ds))
+      (true (case sig ((talsig args ret)
+        (case (nt-walk ds nil (cons ret args))
+          (true (some op))
+          (false (seam-offender r ds)))))))))))))
+
+(declare seam-refusal (-> Str Str))
+(def seam-refusal (lam (op) (str-cat "extern " (str-cat op
+  " meets a transparent type at a hand routine: its row must be written for the field word (E265)"))))
+
 ; erase one i-prim, in native.py's precedence: native binary op, then the
 ; inlined bget / blen machine ops, then the byte-library call rewrite.
 ; two operands off a src list (patterns are one level deep, so peel twice)
@@ -207,12 +303,16 @@
       ((tt-data d a) (xi-err "const of a data type does not erase"))))
     ((i-prim dst op srcs ty) (erase-prim dst op srcs))
     ((i-call dst f srcs ty)  (xi-ok (n-call dst f srcs)))
-    ; a constructor: immediate enum tag, or a boxed cell carrying its fields
+    ; a constructor: immediate enum tag, or a boxed cell carrying its fields. A
+    ; transparent constructor erases to nothing in erase-instr-onto (E265) and a
+    ; carrier has no constructor, so neither reaches here.
     ((i-con dst dn cn srcs ty) (case (ctor-tag env cn)
       (none (xi-err (str-cat "con: unknown constructor " cn)))
-      ((some tag) (case (is-enum env dn)
-        (true  (xi-ok (n-con  dst tag)))
-        (false (xi-ok (n-cona dst tag srcs)))))))
+      ((some tag) (case (class-or env dn (dc-carrier))
+        ((dc-enum)        (xi-ok (n-con  dst tag)))
+        ((dc-cell)        (xi-ok (n-cona dst tag srcs)))
+        ((dc-transparent) (xi-err (str-cat "con: a transparent constructor reached erase-instr: " cn)))
+        ((dc-carrier)     (xi-err (str-cat "con: no declared data of " (str-cat dn (str-cat " has the constructor " cn)))))))))
     ((i-bnew dst len)     (xi-ok (n-bnew dst len)))
     ((i-bget dst ptr idx) (xi-ok (n-bget dst ptr idx)))
     ((i-bput ptr idx val) (xi-ok (n-bput ptr idx val)))
@@ -241,6 +341,13 @@
       (none (case (erase-instr env i)
         ((xi-err r) (xc-err r))
         ((xi-ok ni) (xc-ok (n-seq ni tail)))))))
+    ; E265: a transparent constructor is no instruction; erase-fn has already
+    ; renamed its dst to its one source
+    ((i-con dst dn cn srcs ty) (case (is-transparent (class-or env dn (dc-cell)))
+      (true (xc-ok tail))
+      (false (case (erase-instr env i)
+        ((xi-err r) (xc-err r))
+        ((xi-ok ni) (xc-ok (n-seq ni tail)))))))
     (_ (case (erase-instr env i)
       ((xi-err r) (xc-err r))
       ((xi-ok ni) (xc-ok (n-seq ni tail))))))))
@@ -256,11 +363,17 @@
 (def erase-term (lam (env t)
   (case t
     ((t-ret src) (xc-ok (n-ret src)))
-    ((tt-case src branches dflt) (case (erase-branches env branches)
-      ((xbr-err r) (xc-err r))
-      ((xbr-ok brs) (case (erase-dflt env dflt)
-        ((xd-err r) (xc-err r))
-        ((xd-ok md) (xc-ok (n-case src (boxed-of env branches) brs md))))))))))
+    ; E265: a case on a transparent type is its one branch, the field register
+    ; renamed to the scrutinee by erase-fn; a default beside it is dead
+    ((tt-case src branches dflt) (case (is-transparent (branch-class env branches))
+      (true (case branches
+        (nil (xc-err "case: a transparent case with no branch"))
+        ((cons b rest) (case b ((branch cn dsts body) (erase-block env body))))))
+      (false (case (erase-branches env branches)
+        ((xbr-err r) (xc-err r))
+        ((xbr-ok brs) (case (erase-dflt env dflt)
+          ((xd-err r) (xc-err r))
+          ((xd-ok md) (xc-ok (n-case src (boxed-of env branches) brs md))))))))))))
 
 (def erase-branches (lam (env brs)
   (case brs
@@ -287,12 +400,111 @@
       ((xc-err r) (xc-err r))
       ((xc-ok tail) (erase-instrs env instrs tail)))))))
 
+; ---- the transparent renaming (E265) ----------------------------------------
+; Per function, before it erases: a transparent i-con renames its dst to its one
+; source, and a case on a transparent type renames its branch's one field
+; register to the scrutinee. tp-collect answers the pairs and every register
+; defined; tp-resolve chases chains (W2 over W over I64) to the innermost source.
+; The renaming rests on single assignment (lower.chiral:110), which nothing
+; checks, so a renamed register defined twice is refused.
+; `want` is false on the first pass, which gathers the pairs alone; only a
+; function with a pair is walked again for its defined registers.
+(data TpR () (tp-ok (pairs (List (Pair I64 I64))) (defs (List I64)) (want Bool)) (tp-err (reason Str)))
+
+(declare tp-def (-> I64 TpR TpR))
+(def tp-def (lam (r acc) (case acc ((tp-err m) acc)
+  ((tp-ok ps ds w) (case w (false acc) (true (tp-ok ps (cons r ds) w)))))))
+(declare tp-defs (-> (List I64) TpR TpR))
+(def tp-defs (lam (rs acc) (case rs (nil acc) ((cons r rest) (tp-defs rest (tp-def r acc))))))
+(declare tp-pair (-> I64 I64 TpR TpR))
+(def tp-pair (lam (k v acc) (case acc ((tp-err m) acc) ((tp-ok ps ds w) (tp-ok (cons (pair k v) ps) ds w)))))
+
+(declare tp-instr (-> (List DData) Instr TpR TpR))
+(def tp-instr (lam (env i acc)
+  (case i
+    ((i-const dst ty val) (tp-def dst acc))
+    ((i-prim dst op srcs ty) (tp-def dst acc))
+    ((i-call dst f srcs ty) (tp-def dst acc))
+    ((i-con dst dn cn srcs ty) (case (is-transparent (class-or env dn (dc-cell)))
+      (false (tp-def dst acc))
+      (true (case srcs
+        (nil (tp-err (str-cat "erase: transparent constructor " (str-cat cn " takes one register"))))
+        ((cons s more) (case more
+          (nil (tp-pair dst s (tp-def dst acc)))
+          (_ (tp-err (str-cat "erase: transparent constructor " (str-cat cn " takes one register"))))))))))
+    ((i-bnew dst len) (tp-def dst acc))
+    ((i-bget dst ptr idx) (tp-def dst acc))
+    ((i-bput ptr idx val) acc)
+    ((i-blen dst src) (tp-def dst acc))
+    ((i-sget dst w ptr idx ty) (tp-def dst acc))
+    ((i-sput w ptr idx val) acc))))
+
+(declare tp-instrs   (-> (List DData) (List Instr) TpR TpR))
+(declare tp-collect    (-> (List DData) Block TpR TpR))
+(declare tp-branches (-> (List DData) (List Branch) TpR TpR))
+(def tp-instrs (lam (env is acc) (case is (nil acc) ((cons i rest) (tp-instrs env rest (tp-instr env i acc))))))
+(def tp-branches (lam (env brs acc) (case brs (nil acc)
+  ((cons b rest) (case b ((branch cn dsts body)
+    (tp-branches env rest (tp-collect env body (tp-defs dsts acc)))))))))
+; the pair a transparent case adds, or a refusal
+(declare tp-case (-> (List DData) I64 (List Branch) TpR TpR))
+(def tp-case (lam (env src branches acc)
+  (case (is-transparent (branch-class env branches))
+    (false acc)
+    (true (case branches
+      (nil acc)
+      ((cons br more) (case more
+        (nil (case br ((branch cn dsts body) (case dsts
+          (nil acc)
+          ((cons d ds) (case ds
+            (nil (tp-pair d src acc))
+            (_ (tp-err (str-cat "erase: a transparent case on " (str-cat cn " binds more than one register"))))))))))
+        (_ (tp-err "erase: a transparent case has a second branch")))))))))
+(def tp-collect (lam (env b acc)
+  (case b ((block instrs term)
+    (let (acc2 (tp-instrs env instrs acc))
+      (case term
+        ((t-ret src) acc2)
+        ((tt-case src branches dflt)
+          (let (acc3 (tp-branches env branches (tp-case env src branches acc2)))
+            (case dflt (none acc3) ((some d) (tp-collect env d acc3)))))))))))
+
+(declare tp-len (-> (List (Pair I64 I64)) I64))
+(def tp-len (lam (ps) (case ps (nil 0) ((cons p r) (+ 1 (tp-len r))))))
+(declare tp-chase (-> (List (Pair I64 I64)) I64 I64 I64))
+(def tp-chase (lam (ps r fuel) (case (<=i fuel 0) (true r)
+  (false (case (iassoc ps r) (none r) ((some s) (tp-chase ps s (- fuel 1))))))))
+(declare tp-resolve-go (-> (List (Pair I64 I64)) (List (Pair I64 I64)) I64 (List (Pair I64 I64))))
+(def tp-resolve-go (lam (all ps n) (case ps (nil nil)
+  ((cons p r) (case p ((pair k s) (cons (pair k (tp-chase all s n)) (tp-resolve-go all r n))))))))
+(declare tp-resolve (-> (List (Pair I64 I64)) (List (Pair I64 I64))))
+(def tp-resolve (lam (ps) (tp-resolve-go ps ps (tp-len ps))))
+
+; the first renamed register defined more than once
+(declare tp-count (-> I64 (List I64) I64 I64))
+(def tp-count (lam (r ds n) (case ds (nil n) ((cons d rest) (case (=i d r) (true (tp-count r rest (+ n 1))) (false (tp-count r rest n)))))))
+(declare tp-twice (-> (List (Pair I64 I64)) (List I64) (Maybe I64)))
+(def tp-twice (lam (ps ds) (case ps (nil (none))
+  ((cons p r) (case p ((pair k v) (case (<i 1 (tp-count k ds 0)) (true (some k)) (false (tp-twice r ds)))))))))
+
+(declare erase-fn-code (-> (List DData) Str (List TalTy) I64 Block XF))
+(def erase-fn-code (lam (env name params nregs body)
+  (case (erase-block env body)
+    ((xc-err r) (xf-err r))
+    ((xc-ok code) (xf-ok (n-fn name (nlen TalTy params) nregs code))))))
+
 ; erase one typed-SSA function: drop param/return types, keep the arity
 (def erase-fn (lam (env f)
   (case f ((tfn name params ret body nregs)
-    (case (erase-block env body)
-      ((xc-err r) (xf-err r))
-      ((xc-ok code) (xf-ok (n-fn name (nlen TalTy params) nregs code))))))))
+    (case (tp-collect env body (tp-ok nil nil false))
+      ((tp-err r) (xf-err r))
+      ((tp-ok ps0 ds0 w0) (case ps0
+        (nil (erase-fn-code env name params nregs body))
+        (_ (case (tp-collect env body (tp-ok nil nil true))
+          ((tp-err r) (xf-err r))
+          ((tp-ok ps ds w) (case (tp-twice ps ds)
+            ((some r) (xf-err (str-cat "erase: register " (str-cat (i64->str r) " is defined twice under the transparent renaming"))))
+            (none (erase-fn-code env name params nregs (rmap-block (tp-resolve ps) body))))))))))))))
 
 (def erase-prog (lam (env fns)
   (case fns

@@ -1,0 +1,422 @@
+; gate-transparent.chiral -- E265's native judge, suite phase 90
+; (docs/elements/specs/E265-transparent-one-field-type-single-SPEC.md §3 step 2,
+; §4). A raw entry module (records/author-calls.md:698), its entry
+; `gate-transparent-main`, built by tools/test/judge.sh's `judge_build` with the
+; promoted binary and run last by tools/test/transparent.sh, which hands it its
+; inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where every compile's ELF is written
+;   fx <row> <blob>       an R subject (tools/test/samples/e265/) resolved under
+;                         lib:prog; each defines its own compile-main
+;   gen base <blob>       prog/e265-transparent.prog resolved over lib/ with
+;                         e265-transparent-main as compile-main
+;   mut <label> <blob> <base-src> <mut-src>   the generator resolved over a
+;                         scratch lib/ with one edit to lowering/tal/erase, the
+;                         file it edited, and the edited copy
+;
+; Its closure holds no module it judges (records/author-calls.md:545-546): the
+; generator imports the erasure, compiled by the compiler under test and run as a
+; child; this file reads the generator's lines. Each compile is a child,
+; `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"' <cc> <blob> <out>`
+; (prog/gate-region-buffer.chiral's form). An R subject runs under
+; `ulimit -s 8192`, as SPEC §3 step 2 says. Every deadline is here.
+;
+; The rows, SPEC §4:
+;   C1-C7  data-class: carrier, enum, enum, transparent, cell, cell, cell
+;   E1-E9  erase-fn: a transparent i-con and case erase to no node and no case,
+;          a chain of two to the innermost source, a two-field and a sum's
+;          constructor to one n-cona, a dead default dropped, a default alone
+;          kept as one immediate case, a renamed register defined twice refused,
+;          an enum constructor to one n-con
+;   S1-S7  seam-offender: bover exempt, str->bytes over W refused, a carrier
+;          result passes, a sum with a W field refused, List W refused, read (a
+;          crossing-wraps row) refused, secret-reveal (no row) passes
+;   R1-R8  end to end under the compiler under test, each loop 1,000 iterations
+;          with heap-allocated read around it: R1 List W allocates what List I64
+;          does; R2 mkw through $apply allocates 0 B; R3 List W2 (W2 over W over
+;          I64) allocates what List I64 does; R4 a one-field BH over a q1 Backend
+;          handle prints its base; R5 a recursive one-field R counts 2,047
+;          nodes; R6 a case with a _ arm sums 500500 and a _ alone answers 7; R7
+;          one lambda of one capture sums 500500; R8 List P allocates List I64
+;          plus 24,000 B and List S plus 16,000 B
+;
+; The mutants, each the generator over a scratch lib/ with one edit to
+; lowering/tal/erase, its source asserted to differ from the base and its whole
+; red set over C, E and S pinned (SPEC §4; MR's set holds E6, which the SPEC's
+; column omits: E6's branch returns its field register, unrenamed under MR):
+;   MW  one constructor of one or two fields transparent   C6 E4
+;   MR  the collector adds no pair at a transparent case   E2 E3 E6
+;   MT  nil read as transparent                            C1 S3
+;   MN  nil read as enum                                   C1
+;   MC  the first constructor's field count alone          C5 C7 E5
+;   MS  seam-offender answers none                         S2 S4 S5 S6
+;   MF  field-word-rows emptied                            S1
+;   MQ  seam-lowered? asks prim2lib alone                  S6
+;   MX  seam-offender skips the lowered test               S7
+;   MD  the defined-twice refusal removed                  E8
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gt-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gt-get key r)))))))
+
+(def gt-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gt-all key r)))
+          (false (gt-all key r)))))))
+
+(def gt-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gt-nth (-> I64 (List Str) Str))
+(def gt-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gt-nth (- i 1) r)))))))
+
+(def gt-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+(def gt-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))
+
+(def gt-head (-> Str Str)
+  (lam (s) (let (i (str-find s "\n")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+; ---- one compile, one run --------------------------------------------------
+(def gt-cdeadline Deadline (dl-ms 300000))
+(def gt-rdeadline Deadline (dl-ms 60000))
+
+(def gt-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+                   (cons cc (cons blob (cons out nil))))))
+      gt-cdeadline gr-none)))
+
+(def gt-run (=> Str GjRunR)
+  (lam (elf)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "ulimit -s 8192; exec \"$0\"" (cons elf nil))))
+      gt-rdeadline gr-none)))
+
+(def gt-exit (-> Obs I64) (lam (o) (case o ((ob-exit c) c) (_ (- 0 1)))))
+
+; a compile then a run: ok with the run's exit and stdout, or the reason
+(data GtOut () (gt-out (ok Bool) (code I64) (text Str)))
+
+(def gt-build-run (=> Str Str Str GtOut)
+  (lam (cc blob elf)
+    (case (=i (blen (gt-read blob)) 0)
+      (true (gt-out false 0 "the blob is empty: its source did not resolve"))
+      (false
+        (let (r (gt-compile cc blob elf))
+          (case r
+            ((gj-ran x o e)
+              (case (=i (gt-exit x) 0)
+                (false (gt-out false 0 (gt-c3 "compile exit " (i64->str (gt-exit x)) (str-cat ": " (gt-head (gj-obs-text e))))))
+                (true
+                  (let (r2 (gt-run elf))
+                    (case r2
+                      ((gj-ran x2 o2 e2) (gt-out true (gt-exit x2) (gj-obs-text o2)))
+                      (_ (gt-out false 0 (str-cat "the ELF " (gj-run-show r2)))))))))
+            (_ (gt-out false 0 (str-cat "the compile " (gj-run-show r))))))))))
+
+; ---- reading a program's output ----------------------------------------------
+(declare gt-digits (-> Bytes I64 I64 I64))
+(def gt-digits
+  (lam (b i acc)
+    (case (<i i (blen b))
+      (false acc)
+      (true (let (c (bget b i))
+        (case (and (<=i 48 c) (<=i c 57))
+          (true (gt-digits b (+ i 1) (+ (* acc 10) (- c 48))))
+          (false acc)))))))
+
+; the decimal after `key=` in text, -1 when absent
+(def gt-kv (-> Str Str I64)
+  (lam (key text)
+    (let (nd (str-cat key "="))
+      (let (i (str-find text nd))
+        (case (<i i 0)
+          (true (- 0 1))
+          (false (case (<i (+ i (str-len nd)) (str-len text))
+            (false (- 0 1))
+            (true (gt-digits (str->bytes text) (+ i (str-len nd)) 0)))))))))
+
+; the rest of the line starting `id ` in a generator's output, or "" when none
+(def gt-line (-> Str (List Str) Str) (lam (id ls) (gt-get id ls)))
+
+; ---- rows ------------------------------------------------------------------
+(data GtRow () (gt-row (label Str) (ok Bool) (why Str)))
+
+(def gt-want (-> Str Str Str Str GtRow)
+  (lam (lab want got why)
+    (case (str-eq got want)
+      (true (gt-row lab true ""))
+      (false (gt-row lab false (gt-c3 "got \"" got (gt-c3 "\", want \"" want (str-cat "\"" why))))))))
+
+; ---- C, E, S: the generator's lines --------------------------------------------
+(data GtSpec () (gt-spec (id Str) (title Str) (want Str)))
+
+(def gt-e0 Str "cona=0 con=0 case=0 const=0 boxed=- ret=0")
+
+(def gt-specs (List GtSpec)
+  (cons (gt-spec "C1" "no constructor is a carrier" "carrier")
+  (cons (gt-spec "C2" "two nullary constructors are an enum" "enum")
+  (cons (gt-spec "C3" "one nullary constructor is an enum" "enum")
+  (cons (gt-spec "C4" "one constructor of one field is transparent" "transparent")
+  (cons (gt-spec "C5" "two constructors of one field each are a cell" "cell")
+  (cons (gt-spec "C6" "one constructor of two fields is a cell" "cell")
+  (cons (gt-spec "C7" "one fielded and one nullary constructor are a cell" "cell")
+  (cons (gt-spec "E1" "a transparent i-con erases to no node, its dst renamed to its source" gt-e0)
+  (cons (gt-spec "E2" "a case on W erases to its branch, the field renamed to the scrutinee" gt-e0)
+  (cons (gt-spec "E3" "W2 over W over I64 built and taken apart erases to the innermost source" gt-e0)
+  (cons (gt-spec "E4" "a two-field P erases to one n-cona" "cona=1 con=0 case=0 const=0 boxed=- ret=2")
+  (cons (gt-spec "E5" "a sum's one-field s1 erases to one n-cona" "cona=1 con=0 case=0 const=0 boxed=- ret=1")
+  (cons (gt-spec "E6" "a default beside the transparent branch is dead and drops" gt-e0)
+  (cons (gt-spec "E7" "a case on W with a default alone stays one immediate case" "cona=0 con=0 case=1 const=1 boxed=false ret=1")
+  (cons (gt-spec "E8" "a renamed register defined twice is refused" "err erase: register 1 is defined twice under the transparent renaming")
+  (cons (gt-spec "E9" "an enum constructor erases to one n-con" "cona=0 con=1 case=0 const=0 boxed=- ret=0")
+  (cons (gt-spec "S1" "bover, a listed field-word row, passes over Cover and Pix" "none")
+  (cons (gt-spec "S2" "str->bytes stated over W is refused" "some str->bytes")
+  (cons (gt-spec "S3" "buf-new returning a carrier passes" "none")
+  (cons (gt-spec "S4" "be-peek returning a sum with a W field is refused" "some be-peek")
+  (cons (gt-spec "S5" "str->bytes stated over List W is refused" "some str->bytes")
+  (cons (gt-spec "S6" "read, a crossing-wraps row, returning W is refused" "some read")
+  (cons (gt-spec "S7" "secret-reveal, which no row lowers, passes over RevealR" "none")
+    (the (List GtSpec) nil)))))))))))))))))))))))))
+
+(declare gt-ces (-> GtOut (List GtSpec) (List GtRow)))
+(def gt-ces
+  (lam (g sp)
+    (case sp
+      (nil (the (List GtRow) nil))
+      ((cons s rest)
+        (case s
+          ((gt-spec id title want)
+            (let (lab (gt-c3 id " " title))
+              (cons
+                (case g
+                  ((gt-out ok code text)
+                    (case ok
+                      (false (gt-row lab false (str-cat "the generator: " text)))
+                      (true (case (=i code 0)
+                        (false (gt-row lab false (str-cat "the generator exited " (i64->str code))))
+                        (true (gt-want lab want (gt-line id (str-split "\n" text)) "")))))))
+                (gt-ces g rest)))))))))
+
+; ---- R: end to end ---------------------------------------------------------------
+(def gt-r-out (=> Str (List Str) Str Str Str GtOut)
+  (lam (cc ls tmp tag id)
+    (gt-build-run cc (gt-get (str-cat "fx " id) ls) (gt-c3 tmp "/" (gt-c3 tag "." id)))))
+
+(def gt-n (-> I64 Str) (lam (v) (i64->str v)))
+
+; a row over one run: its exit 0 and `pred` over its stdout, `why` naming what pred saw
+(def gt-r-row (-> Str GtOut Bool Str GtRow)
+  (lam (lab o pred seen)
+    (case o
+      ((gt-out ok code text)
+        (case ok
+          (false (gt-row lab false text))
+          (true (case (=i code 0)
+            (false (gt-row lab false (gt-c3 "exit " (gt-n code) (str-cat ", stdout " (gt-head text)))))
+            (true (case pred
+              (true (gt-row (gt-c3 lab ": " seen) true ""))
+              (false (gt-row lab false (gt-c3 seen "; stdout " (gt-head text)))))))))))))
+
+(def gt-sums (-> Str (List Str) Bool)
+  (lam (text ks)
+    (case ks
+      (nil true)
+      ((cons k r) (and (=i (gt-kv k text) 500500) (gt-sums text r))))))
+
+(def gt-text (-> GtOut Str) (lam (o) (case o ((gt-out ok code text) text))))
+
+(def gt-r1 (-> GtOut GtRow)
+  (lam (o) (let (t (gt-text o)) (let (a (gt-kv "listW" t)) (let (b (gt-kv "listI64" t))
+    (gt-r-row "R1 a List of a one-field W allocates what the List over I64 does" o
+      (and (=i a b) (and (<i 0 b) (gt-sums t (cons "sumW" (cons "sumI64" nil)))))
+      (gt-c3 "listW " (gt-n a) (gt-c3 " B, listI64 " (gt-n b) " B"))))))))
+
+(def gt-r2 (-> GtOut GtRow)
+  (lam (o) (let (t (gt-text o)) (let (a (gt-kv "closure" t))
+    (gt-r-row "R2 mkw through $apply allocates 0 B in the loop" o
+      (and (=i a 0) (gt-sums t (cons "sum" nil)))
+      (gt-c3 "closure " (gt-n a) " B"))))))
+
+(def gt-r3 (-> GtOut GtRow)
+  (lam (o) (let (t (gt-text o)) (let (a (gt-kv "listW2" t)) (let (b (gt-kv "listI64" t))
+    (gt-r-row "R3 a List of W2 over W over I64 allocates what the List over I64 does" o
+      (and (=i a b) (and (<i 0 b) (gt-sums t (cons "sumW2" (cons "sumI64" nil)))))
+      (gt-c3 "listW2 " (gt-n a) (gt-c3 " B, listI64 " (gt-n b) " B"))))))))
+
+(def gt-r4 (-> GtOut GtRow)
+  (lam (o) (gt-r-row "R4 a one-field BH over a q1 Backend handle prints its base and exits 0" o
+    (str-eq (gt-text o) "http://h:1\n") "prints http://h:1")))
+
+(def gt-r5 (-> GtOut GtRow)
+  (lam (o) (gt-r-row "R5 a recursive one-field R over List R counts 2047 nodes at depth 10" o
+    (str-eq (gt-text o) "nodes=2047\n") "nodes=2047")))
+
+(def gt-r6 (-> GtOut GtRow)
+  (lam (o) (gt-r-row "R6 a case on W with a _ arm sums 500500 and a _ alone answers 7" o
+    (str-eq (gt-text o) "sum=500500 seven=7\n") "sum=500500 seven=7")))
+
+(def gt-r7 (-> GtOut GtRow)
+  (lam (o) (let (t (gt-text o))
+    (gt-r-row "R7 one lambda of one I64 capture through a higher-order function sums 500500" o
+      (gt-sums t (cons "sum" nil))
+      (gt-c3 "capture " (gt-n (gt-kv "capture" t)) " B")))))
+
+(def gt-r8 (-> GtOut GtRow)
+  (lam (o)
+    (let (t (gt-text o))
+      (let (p (gt-kv "listP" t))
+        (let (s (gt-kv "listS" t))
+          (let (i (gt-kv "listI64" t))
+            (gt-r-row "R8 a two-field P and a two-constructor S each keep a cell of 8 * (1 + fields) B" o
+              (and (<i 0 i)
+                (and (=i p (+ i 24000))
+                  (and (=i s (+ i 16000))
+                    (gt-sums t (cons "sumP" (cons "sumS" (cons "sumI64" nil)))))))
+              (gt-c3 "listP " (gt-n p) (gt-c3 " B, listS " (gt-n s) (gt-c3 " B, listI64 " (gt-n i) " B"))))))))))
+
+(def gt-rrows (=> Str (List Str) Str Str (List GtRow))
+  (lam (cc ls tmp tag)
+    (cons (gt-r1 (gt-r-out cc ls tmp tag "R1"))
+    (cons (gt-r2 (gt-r-out cc ls tmp tag "R2"))
+    (cons (gt-r3 (gt-r-out cc ls tmp tag "R3"))
+    (cons (gt-r4 (gt-r-out cc ls tmp tag "R4"))
+    (cons (gt-r5 (gt-r-out cc ls tmp tag "R5"))
+    (cons (gt-r6 (gt-r-out cc ls tmp tag "R6"))
+    (cons (gt-r7 (gt-r-out cc ls tmp tag "R7"))
+    (cons (gt-r8 (gt-r-out cc ls tmp tag "R8"))
+      (the (List GtRow) nil)))))))))))
+
+; ---- tallies -----------------------------------------------------------------
+(declare gt-reds (-> (List GtRow) Str))
+(def gt-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case r
+          ((gt-row l ok w)
+            (case ok
+              (true (gt-reds q))
+              (false (gt-c3 (gt-nth 0 (gt-words l)) " " (gt-reds q))))))))))
+
+(declare gt-print (=> GjCount (List GtRow) GjCount))
+(def gt-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q)
+        (case r
+          ((gt-row l ok w)
+            (case ok
+              (true (gt-print (gj-ok c l) q))
+              (false (gt-print (gj-fail c l w) q)))))))))
+
+; ---- the mutants -----------------------------------------------------------
+(def gt-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MW") "C6 E4 ")
+          ((str-eq label "MR") "E2 E3 E6 ")
+          ((str-eq label "MT") "C1 S3 ")
+          ((str-eq label "MN") "C1 ")
+          ((str-eq label "MC") "C5 C7 E5 ")
+          ((str-eq label "MS") "S2 S4 S5 S6 ")
+          ((str-eq label "MF") "S1 ")
+          ((str-eq label "MQ") "S6 ")
+          ((str-eq label "MX") "S7 ")
+          ((str-eq label "MD") "E8 ")
+          (else "?"))))
+
+(def gt-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MW") "data-class answers transparent for one constructor of one or two fields")
+          ((str-eq label "MR") "the collector adds no pair at a transparent case")
+          ((str-eq label "MT") "nil read as dc-transparent")
+          ((str-eq label "MN") "nil read as dc-enum")
+          ((str-eq label "MC") "data-class reads the first constructor's field count alone")
+          ((str-eq label "MS") "seam-offender answers none")
+          ((str-eq label "MF") "field-word-rows emptied to nil")
+          ((str-eq label "MQ") "seam-lowered? asks prim2lib alone, the cw-lookup half dropped")
+          ((str-eq label "MX") "seam-offender skips the lowered test")
+          ((str-eq label "MD") "the collector's defined-twice refusal removed")
+          (else "an unknown mutant"))))
+
+(def gt-mut-row (=> GjCount Str Str Str GjCount)
+  (lam (c cc tmp line)
+    (let (w (gt-words line))
+      (let (label (gt-nth 0 w))
+        (let (lab (gt-c3 label " " (gt-what label)))
+          (let (base (gt-read (gt-nth 2 w)))
+            (let (mut (gt-read (gt-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (let (g (gt-build-run cc (gt-nth 1 w) (gt-c3 tmp "/gen." label)))
+                    (case g
+                      ((gt-out ok code text)
+                        (case ok
+                          (false (gj-fail c lab (str-cat "the mutant generator did not run: " text)))
+                          (true
+                            (let (reds (gt-reds (gt-ces g gt-specs)))
+                              (case (=i (str-len reds) 0)
+                                (true (gj-fail c lab "survived: every row green"))
+                                (false
+                                  (case (str-eq reds (gt-pinned label))
+                                    (true (gj-ok c (gt-c3 lab ": RUN, red set [" (str-cat reds "]"))))
+                                    (false (gj-fail c lab (gt-c3 "red set [" reds (gt-c3 "], pinned [" (gt-pinned label) "]"))))))))))))))))))))))
+
+(declare gt-muts (=> GjCount Str Str (List Str) GjCount))
+(def gt-muts
+  (lam (c cc tmp ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gt-muts (gt-mut-row c cc tmp m) cc tmp r)))))
+
+(def gt-mut-names Str "MW MR MT MN MC MS MF MQ MX MD ")
+
+(declare gt-labels (-> (List Str) Str))
+(def gt-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (gt-c3 (gt-nth 0 (gt-words m)) " " (gt-labels r))))))
+
+(def gate-transparent-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gt-get "cc" ls))
+        (let (tmp (gt-get "tmp" ls))
+          (let (g (gt-build-run cc (gt-get "gen base" ls) (str-cat tmp "/gen.base")))
+            (let (c1 (gt-print gj-zero (gt-ces g gt-specs)))
+              (let (c2 (gt-print c1 (gt-rrows cc ls tmp "base")))
+                (let (ms (gt-all "mut" ls))
+                  (let (c3 (gj-row c2 "M the ten mutants SPEC §4 names are each handed in once"
+                             (ex (obk-given "M") (ob-bytes (str->bytes gt-mut-names)) (pv-meaning "docs/elements/specs/E265-transparent-one-field-type-single-SPEC.md §4 Mutants"))
+                             (ob-bytes (str->bytes (gt-labels ms)))))
+                    (gj-tally "transparent" (gt-muts c3 cc tmp ms))))))))))))
