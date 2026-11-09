@@ -31,7 +31,8 @@ updated: 2026-11-09
   and every extern that fills or reads one, is the unrestricted universe, so `CK57`'s
   `arrsp`, `arrfd`, `p1_newdup`, `p2_putdrop`, `p3_snapdup`, `p4b_mapfd_poly` and
   `p5b_listwrap_poly` are refused at the type-argument check. A global whose type is
-  linear is refused at its `def`, so `p6_globaldef` is refused. Each refusal is read
+  linear is refused at its `def`, so `p6_globaldef` is refused, and at its `declare`, so
+  `p6b_declaredef` is refused (⚑ *2026-11-09, DESIGN audit*). Each refusal is read
   by an assertion with an admit control beside it.
 - **Boundary:** PRB-127 (`records/lenses/problems.md:1781`) and the no-closure
   half of PRB-101 (`:1420`, the dated paragraph at `:1429`), split from
@@ -185,6 +186,7 @@ and `lib/` carries no working-tree edit.
 | eight externs bind `(0 A (type 0))`: `buf-new`, `buf-put` and `buf-grow` take an `A` at an unwritten seat; `buf-get`, `buf-snapshot`, `buf-from-arr` and `arr-get` copy out or across; `seal-arr` retypes a block's buffer | `buf.chiral:41-47`, `:67` | ENFORCED, Phase 61 | every buffer program |
 | the trust root: `buf-fixed-ty` holds each buffer name's type as a literal, the eight `A` binders as `(lxb-p0 (t-type 0) …)`, and `load-extern-buf` refuses a declaration `conv 0` disagrees with (`jg-buf-type`); `lxb-empty?` checks each carrier has no constructor and reads no parameter kind | `lib/module/loader.chiral:561-606`, `:607-613`, the `conv` at `:619` | ENFORCED, Phase 61 | every load of `memory/buf` |
 | `load-def` infers a global's type and keeps only `(v-type l)` before checking the body; no linearity question is asked of the type | `lib/module/loader.chiral:392-405`, the match at `:398` | IMPLEMENTED | every `def` |
+| ⚑ *2026-11-09, DESIGN audit.* `load-declare` does the same for `(declare name ty)`, and `load-finish` checks a later body-only `def` against the stored type and asks nothing of the type | `load-declare`, `loader.chiral:420-428`, the match at `:427`; `load-finish`, `:435-444` | IMPLEMENTED | every `declare`, 1,892 lines in `lib/` and `prog/` |
 
 The field rule fires only at a declared field, so a carrier with no constructor offers
 it nothing, and its externs bind the element at a universe that carries no linearity.
@@ -221,6 +223,20 @@ at `f91daa76` exactly; the script is in the session scratchpad and is not tracke
 | a buffer extern instantiated at a linear type | absent | **0**: every call passes `I64` or a refined `I64`, one forwards a variable (`CK57` §2) |
 | a `def` whose type is a linear type and no arrow | not counted | **0**, at both commits |
 | universe construction or match lines (`git grep '(t-type \|(v-type \|(s-type \|(c-type '`) | 50 over 11 files | **62 over 11 files**, 16 of them in `lib/module/loader.chiral`, eight of those `buf-fixed-ty`'s |
+
+⚑ *2026-11-09, DESIGN audit at HEAD `cd43a827`.* The `def` row covered `(def name ty body)`
+alone. The second binding form checks the same program: `p6b_declaredef`, `(declare k Sp)`
+then `(def k (sp 20))` read twice through a `(1 x Sp)` reader, `check` OK under
+`tools/contain/contain.sh -m 1024 -t 600`, peak 17 MB, beside `p6_globaldef` OK at 18 MB.
+A reader over the `def` and `declare` heads of every tracked `.chiral`, `.prog` and `.port`
+under `lib/` and `prog/` from `git show` (4,727 `def` lines, 1,892 `declare` lines, a type
+on the following line read too), against every `porttype` and every data type holding a
+field at quantity 1, finds **0** `def` and **0** `declare` at a linear type that is no
+arrow, so rule 8 at both forms refuses nothing in the tree. A `bin/chirality check` over
+the compiler root cannot answer this while rule 8 is unbuilt. The same reader reproduces
+the 24 linear sites above: `halt` 21, `exit` 1, `host-stop` 2, at nine data types
+(`AllocR`, `CfgR`, `EnumR`, `FwdR`, `St`, `WPB`, `WPR`, `WlUp`, and `ObsR` for `host-stop`).
+The script is in the audit's scratchpad and is not tracked.
 
 The binder figure at ω (§2's 115 of 129) was not re-taken: this reader counts a binder
 by its variable appearing at any non-1 seat and reads 122 of 129 at `f91daa76`, so its
@@ -296,9 +312,14 @@ universe `(type 0)` (`:950`, `:1252-1258`). Missing:
 7. ⚑ *2026-11-09, from `CK57` §3; the list held six items.* The trust-root literals:
    `buf-fixed-ty` writes the eight `A` binders as `(t-type 0)`, which rule 1's field
    forces to change, and the literal must state the unrestricted universe so that a
-   module redeclaring `arr-get` at `(type1 0)` fails `jg-buf-type`.
+   module redeclaring `arr-get` at `(type1 0)` fails `jg-buf-type`. ⚑ *DESIGN audit:* such
+   a module must also declare its own `Arr` over a `(type1 0)` parameter, since under arm
+   (a) `(Arr A n)` over a linear-capable `A` is refused at `check-tparams` before the
+   literal is read; `lxb-empty?` reads no parameter kind (`loader.chiral:607-610`).
 8. ⚑ *2026-11-09, from `CK57` question 11.* A global of a linear type refused at its
    `def`: rules 1 to 6 name no global, so their build leaves `p6_globaldef` checking.
+   ⚑ *DESIGN audit:* and at its `declare`, which binds a global by the second form and
+   leaves `p6b_declaredef` checking (§2, the folded census).
 9. ⚑ *2026-11-09.* The assertions for roads (i), (ii) and (iv), and the two gates that
    lean on road (i) (`E296`'s LA, `E83`'s step 0).
 
@@ -420,17 +441,29 @@ container, each on top of G1.
    Linearity of a data type stays per name, `E242`'s rule.
 6. **Refusal.** A type argument at a universe whose qualifier does not fit is
    refused in `subsume` as `(r-linear (subj-type-arg) q)`, the evidence shape
-   `E157` gave the Pi and let binder rules (`kernel.chiral:361-367`).
+   `E157` gave the Pi and let binder rules (`kernel.chiral:361-367`). ⚑ *DESIGN audit,
+   at HEAD `cd43a827`:* a data type given as the argument reaches no `subsume`: `check`
+   sends `t-tcon` to `check-tcon` (`kernel.chiral:1169`), whose `finish-tcon` compares
+   `(v-type 0)` with the wanted universe by `subtype` (`:1271`), so the refusal is built
+   at both sites. `Sp` against an extern's `A` takes the second.
 7. ⚑ *2026-11-09, from `CK57`; the rules stopped at 6.* **Trust root.** Each of
    `buf-fixed-ty`'s eight `A` binders is `(t-type 0 qw)`, so `jg-buf-type` refuses a
    redeclaration at the linear-capable universe, and the carriers' externs refuse a
    linear element at rule 6's check. `Buf`, `Arr`, `List`, `Maybe`, `Pair` and `Map`
-   need no rule of their own.
+   need no rule of their own. ⚑ *DESIGN audit:* the literal guards a redeclaration only.
+   The tree's own externs could not be linear-capable in any case: `buf-new`, `buf-put`
+   and `buf-grow` take an `A` at an unwritten seat (`buf.chiral:41-42`, `:44`), which rule
+   4 refuses at formation over a `q1` variable, and under (a) every carrier over `A` meets
+   a `qw` parameter at `check-tparams`. So R9 to R13 are refused at the type-argument
+   check, and the mutant that shows it is the qualifier left out of `subtype`.
 8. ⚑ *2026-11-09, from `CK57` question 11.* **Global.** A global is read at every
    reference, so it binds at ω. `load-def` already infers the def's type
    (`loader.chiral:395-398`), the match rule 1 forces to read `(v-type l q)`; a `q1`
    universe there is refused as `(r-linear (subj-global) qw)`, E159's binder rule at the
-   one binding form rules 1 to 6 do not reach. Under rule 2 a global at a marked arrow is
+   binding form rules 1 to 6 do not reach. ⚑ *DESIGN audit:* the global has two binding
+   forms, and `load-declare`'s match (`loader.chiral:427`) is the second, read by
+   `load-finish` with no question of the type; one refusal serves both matches, each a
+   line rule 1 already edits. Under rule 2 a global at a marked arrow is
    refused too once `E260` lands; none exists at HEAD.
 
 **Container scope.** ⚑ *2026-11-09.* Every container in the tree holds copyable
@@ -442,7 +475,11 @@ low-ceremony thing, and the risky shape the one you opt into loudly"
 (`PRINCIPLES.md:127-129`).
 
 **Scope.** Under rule 5 a data type over a linear-capable parameter is linear
-whatever its argument, F°'s conservative reading; Alms's qualifier that follows
+whatever its argument, F°'s conservative reading; ⚑ *DESIGN audit:* that reading is
+`E242`'s per-name registration, so it holds for a type that keeps the parameter in a
+field at quantity 1 (`Ln`). A parameter held in no field (`Arr`, `Buf`, `TextZipper`)
+leaves its type unregistered and unrestricted, `qw` under rule 2, which is what keeps
+`(Arr I64 n)` copyable under (a-i) and question 11's `(Arr Sp 1)` formable there; Alms's qualifier that follows
 the argument (`(LBox I64)` unrestricted) is not built, and no consumer of it
 exists: §2's census finds no data type applied to a linear type outside two
 rejection fixtures.
@@ -464,17 +501,20 @@ rejection fixtures.
 | 13 | ⚑ *2026-11-09, `CK57` question 7.* `E83` | RESOLVED: its step 0 gains `arrsp` refused at check | through road (i) two destructive cases receive one cell; with a same-class constructor between them the second frees a live cell undetected. Its step 0 already requires this row built (`E83` SPEC `:151-161`), so the row is a probe beside q1; q5 already reads rule 8's refusal |
 | 14 | ⚑ *2026-11-09, `CK57` question 8.* `E296` | RESOLVED: LA retires when this row builds | `E296`'s SPEC already conditions LA and M3's LA on this row (`:130`, `:256`, `:270`); whichever of `E296` and this element builds second leaves LA out. Rule 3's linear test stays for `i-con` and `i-call` |
 | 15 | ⚑ *2026-11-09, `CK57` question 10.* `E293` (`CK46`) shares `finish-tcon` | RESOLVED: whichever builds second carries both fields | `E293` moves a data type's level off its fields at `finish-tcon`, the function rule 2 edits for the qualifier. `E290`, `E291` and `CK56` solve constructor parameters, and the carriers have none |
-| 16 | ⚑ *2026-11-09, `CK57` question 11.* A global of a linear type | RESOLVED: rule 8, in this element | PRB-161's owner cell names this row; the refusal reads the universe `load-def` already infers, at a line rule 1 already edits. §2: no `def` at a linear non-arrow type at HEAD, so it refuses nothing in the tree. It makes `LE29`'s premise true |
+| 16 | ⚑ *2026-11-09, `CK57` question 11.* A global of a linear type | RESOLVED: rule 8, in this element | PRB-161's owner cell names this row; the refusal reads the universe `load-def` and `load-declare` already infer, at lines rule 1 already edits. §2: no `def` and no `declare` at a linear non-arrow type at HEAD `cd43a827`, so it refuses nothing in the tree. It makes `LE29`'s premise true |
 
 **Which folded parts wait on `:756`.** ⚑ *2026-11-09.* The call has narrowed to (a)
 and (a-i), and under both a signature's unwritten `(type 0)` is the unrestricted
 universe; they differ at a `data` parameter. Under either survivor: rules 7 and 8, rows
-R9 to R13, R15 to R17, A5, A6, G6, mutants MB and MG, and the `E83` and `E296`
-dispositions; `buf.chiral`'s eight externs keep their spelling and the literal's term is
+R9 to R13, R15 to R19, A5, A6, G6, mutants MB, MG and MD, and the `E83` and `E296`
+dispositions (R19 writes its `Arr` parameter `(type1 0)` so that it reads the same under
+both); `buf.chiral`'s eight externs keep their spelling and the literal's term is
 `(t-type 0 qw)`. Under (a-i) against (a): R14 alone, through question 11. Arm (b), which
 the call's text eliminates and the author has not reviewed, would keep the refusal and
-the literal's term and would write `(typew 0)` on the seven buffer externs that bind `A`, or a carrier
-over it, at an unwritten seat, among the 91 of 99.
+the literal's term and would write `(typew 0)` on all eight buffer externs: seven by formation, as they bind
+`A`, or a carrier over it, at an unwritten seat, among the 91 of 99, and `seal-arr` by
+`jg-buf-type`, since its unwritten `(type 0)` would read linear-capable against the
+literal's `qw` (⚑ *DESIGN audit*; the paragraph read "the seven").
 
 ### The fork, as it goes to the author
 
@@ -510,8 +550,8 @@ stand for a linear type. One of the two spellings has to be the plain
 "87 of 93", at `f91daa76`.* At HEAD `3aeb504c` (§2, the folded census) arm (a) changes
 3 signatures at 24 sites: `halt`, `exit` and the `def` `host-stop`, whose body calls
 `exit` at its own `A` and which `lib/evidence/test-floor.chiral` instantiates at the
-linear `ObsR` twice. Arm (b) re-marks 91 of 99 signatures, the seven buffer externs
-among the eight new ones. The parametric data types number 17; `Arr` and `Buf` hold
+linear `ObsR` twice. Arm (b) re-marks 91 of 99 signatures at formation, the seven buffer externs
+among the eight new ones, and `seal-arr` by `jg-buf-type`, 92 in all (⚑ *DESIGN audit*). The parametric data types number 17; `Arr` and `Buf` hold
 their parameter in no field, so under (b) neither needs a mark. `:756`'s text carries
 the `f91daa76` figures.
 
@@ -528,21 +568,24 @@ which side carries the mark. The author call is `records/author-calls.md:756`,
   rule 4 the linear-capable body drops what it holds.
 - **Band:** `UNASSIGNED`. The arc reserves no block.
 - **Catalog row:**
-  `| E<NN> | **A type variable states its linearity**: a universe carries a quantity, `(type n q)` with `q1` for a universe whose types may be linear and `qw` for an unrestricted one; a registered atom, a registered data type and a marked arrow inhabit the `q1` universe; cumulativity admits `qw` below `q1`, so a linear type given to an unrestricted type binder or data parameter is refused at the check that instantiates it; `is-linear` answers true for a variable bound at `q1`, so E159's binder rules, the constructor and data field rules and E260's capture rule hold inside a polymorphic body. Every buffer carrier's element (`E259`) is refused at a linear type through the eight trust-root literals at the unrestricted universe, and a global of a linear type is refused at its `def`. Refuses PRB-127, PRB-200, PRB-161, the no-closure half of PRB-101 (`reject_unbound_linear_drop_at_omega.prog`, `reject_unbound_linear_used_twice.prog`) and CK-11's `mk`. The default spelling is the author call at `records/author-calls.md:756` | design; `lib/surface/syntax.chiral`, `lib/surface/surface.chiral`, `lib/surface/parse.chiral`, `lib/surface/pretty.chiral`, `lib/typing/kernel.chiral`, `lib/typing/diag.chiral`, `lib/module/loader.chiral`, `lib/ports/process.port`, `lib/evidence/host-stop.chiral` | linear and unrestricted kinds, System F°, Alms (law) | SH |`
+  `| E<NN> | **A type variable states its linearity**: a universe carries a quantity, `(type n q)` with `q1` for a universe whose types may be linear and `qw` for an unrestricted one; a registered atom, a registered data type and a marked arrow inhabit the `q1` universe; cumulativity admits `qw` below `q1`, so a linear type given to an unrestricted type binder or data parameter is refused at the check that instantiates it; `is-linear` answers true for a variable bound at `q1`, so E159's binder rules, the constructor and data field rules and E260's capture rule hold inside a polymorphic body. Every buffer carrier's element (`E259`) is refused at a linear type through the eight trust-root literals at the unrestricted universe, and a global of a linear type is refused at its `def` and at its `declare`. Refuses PRB-127, PRB-200, PRB-161, the no-closure half of PRB-101 (`reject_unbound_linear_drop_at_omega.prog`, `reject_unbound_linear_used_twice.prog`) and CK-11's `mk`. The default spelling is the author call at `records/author-calls.md:756` | design; `lib/surface/syntax.chiral`, `lib/surface/surface.chiral`, `lib/surface/data.chiral`, `lib/surface/parse.chiral`, `lib/surface/pretty.chiral`, `lib/lowering/compile-front.chiral`, `lib/lowering/upper/closconv.chiral`, `lib/lowering/upper/closconv-driver.chiral`, `lib/lowering/upper/seal-erase.chiral`, `lib/typing/kernel.chiral`, `lib/typing/diag.chiral`, `lib/module/loader.chiral`, `lib/ports/process.port`, `lib/evidence/host-stop.chiral` | linear and unrestricted kinds, System F°, Alms (law) | SH |`
 - **Ledger row:**
-  `| E<NN> | kernel | design | A type variable states its linearity: the universe's quantity, the kind of a linear constant, the order `qw` below `q1`, `is-linear` over a variable, the type-argument refusal. Check: a gate phase with R1 `reject_unbound_linear_drop_at_omega.prog`, R2 `reject_unbound_linear_used_twice.prog`, R3 `mk` at `Fd`, R4 `mk` written linear-capable (its `drop A` refused), R5 an ω binder of a linear-capable variable, R6 an ω let of a value of that variable's type, R7 `(Maybe Fd)` written as a type with no value of it built, `(w m (Maybe Fd))` on a def's binder (it checks today, §2; the constructor form `(some (adopt-fd 5))` is refused today by `load: linear field val` and stands beside it as a control under every mutant), R8 a data declaration with a linear-capable parameter in an ω field, each refused; A1 `(drop I64 5)`, A2 a linear-capable `use1` applied once at `Fd`, A3 the same `use1` at `I64`, A4 `halt` at a linear data type, each admitted; G4 a capture of a variable of linear-capable type into an unmarked closure refused and a partial application over such a variable bound at an ω let refused (E260's rules 1 and 3 given the context), G5 a marked closure given to `drop` refused (E260's unbuilt list, its SPEC `:410-414`), both carried by whichever of this element and E260 builds second, with the mutant `infer-pi2` giving a marked arrow `qw` (G5 checks); four mutants, each with its pinned red set: the qualifier left out of `subtype` (R1, R2, R3, R4, R7 check), `infer` giving a registered atom `qw` (R1, R2, R3, R7 check, and Phase 6's ω Pi-binder rows over a porttype, since rule 4 has the Pi rule read the domain's universe), `is-linear`'s variable arm removed (R6 checks), the field rule ignoring the field's universe (R8 checks); the two punch fixtures given `; want:` lines and their `gtf-ka` rows (`prog/gate-test-floor.chiral:233-234`) removed, Phase 12 reading them refused; the census of targets that check today unchanged but for the sites §5's arm names; ⚑ 2026-11-09, from `checker-core/CK57`: R9 `arrsp`, R10 `arrfd`, R11 `p1_newdup`, R12 `p2_putdrop`, R13 `p3_snapdup`, each refused at the type-argument check; R14 `(w a (Arr Sp 1))` on a def's binder with no value built, refused under arm (a) and admitted under (a-i); R15 `p4b_mapfd_poly` and R16 `p5b_listwrap_poly`, refused at `m-insert`'s and `push`'s binder; R17 `p6_globaldef`, refused at its `def` (rule 8); A5 `c3_arr_i64` and A6 an `I64` global read twice, admitted; G6 a marked closure given to `buf-new`, refused, under the later of E260 and this element; mutant MB, the eight `A` binders written linear-capable in both `lib/memory/buf.chiral` and `buf-fixed-ty` (R9 to R13 check); mutant MG, `load-def` keeping the level alone (R17 checks); `E296`'s LA and M3's LA left out once this element builds; `E83`'s step 0 gaining `arrsp` refused; BUILD RULE `C1 == C2` | `checker-core/CK35` | SH |`
+  `| E<NN> | kernel | design | A type variable states its linearity: the universe's quantity, the kind of a linear constant, the order `qw` below `q1`, `is-linear` over a variable, the type-argument refusal. Check: a gate phase with R1 `reject_unbound_linear_drop_at_omega.prog`, R2 `reject_unbound_linear_used_twice.prog`, R3 `mk` at `Fd`, R4 `mk` written linear-capable (its `drop A` refused), R5 an ω binder of a linear-capable variable, R6 an ω let of a value of that variable's type, R7 `(Maybe Fd)` written as a type with no value of it built, `(w m (Maybe Fd))` on a def's binder (it checks today, §2; the constructor form `(some (adopt-fd 5))` is refused today by `load: linear field val` and stands beside it as a control under every mutant), R8 a data declaration with a linear-capable parameter in an ω field, each refused; A1 `(drop I64 5)`, A2 a linear-capable `use1` applied once at `Fd`, A3 the same `use1` at `I64`, A4 `halt` at a linear data type, each admitted; G4 a capture of a variable of linear-capable type into an unmarked closure refused and a partial application over such a variable bound at an ω let refused (E260's rules 1 and 3 given the context), G5 a marked closure given to `drop` refused (E260's unbuilt list, its SPEC `:410-414`), both carried by whichever of this element and E260 builds second, with the mutant `infer-pi2` giving a marked arrow `qw` (G5 checks, and G6); four mutants, each with its pinned red set: the qualifier left out of `subtype` (R1, R2, R3, R4, R7 check, and R9 to R13, R15, R16, and R14 under arm (a)), `infer` giving a registered atom `qw` (R1, R2, R3, R7 check, and Phase 6's ω Pi-binder rows over a porttype, since rule 4 has the Pi rule read the domain's universe), `is-linear`'s variable arm removed (R6 checks), the field rule ignoring the field's universe (R8 checks); the two punch fixtures given `; want:` lines and their `gtf-ka` rows (`prog/gate-test-floor.chiral:231-232`) removed, Phase 12 reading them refused; the census of targets that check today unchanged but for the sites §5's arm names; ⚑ 2026-11-09, from `checker-core/CK57`: R9 `arrsp`, R10 `arrfd`, R11 `p1_newdup`, R12 `p2_putdrop`, R13 `p3_snapdup`, each refused at the type-argument check; R14 `(w a (Arr Sp 1))` on a def's binder with no value built, refused under arm (a) and admitted under (a-i); R15 `p4b_mapfd_poly` and R16 `p5b_listwrap_poly`, refused at `m-insert`'s and `push`'s binder; R17 `p6_globaldef`, refused at its `def` (rule 8); R18 `p6b_declaredef`, `(declare k Sp)` then `(def k (sp 20))` read twice, refused at its `declare` (rule 8); R19 a module declaring the five carriers with `Arr`'s parameter `(type1 0)` and `arr-get` at `(type1 0)`, refused by `jg-buf-type` (rule 7); A5 `c3_arr_i64` and A6 an `I64` global read twice, and the same through `declare`, admitted; G6 a marked closure given to `buf-new`, refused, under the later of E260 and this element; mutant MB, `buf-fixed-ty`'s eight `A` literals written `q1` with `lib/memory/buf.chiral` unchanged (R19 checks; the tree's own eight externs fail `jg-buf-type`, so A5 and every Phase 61 row are refused); mutant MG, `load-def` keeping the level alone (R17 checks); mutant MD, `load-declare` keeping the level alone (R18 checks); `E296`'s LA and M3's LA left out once this element builds; `E83`'s step 0 gaining `arrsp` refused; BUILD RULE `C1 == C2` | `checker-core/CK35` | SH |`
 - **Size:** about 14 files and 190 lines under arm (a). The universe field is 50
   pattern lines over 11 files (measured, §4), about one line each. `infer`'s two
   arms, `finish-tcon` and the universe's own universe about 10. The order in
   `subtype` and `conv` about 4. `is-linear`'s context over its seven call lines
   (`kernel.chiral:371`, `:1047`, `:1098`, `:1181`, `:1223`;
-  `loader.chiral:557`, `:588`) about 12, and `check-dparams` and `check-dfields`
+  `loader.chiral:557`, `:588` at `f91daa76`; ⚑ at HEAD `cd43a827` the six lines
+  `kernel.chiral:371`, `:1057`, `:1108`, `:1196`, `:1238` and `loader.chiral:706`, beside
+  the wrapper `linear-bad?` at `:674-675`) about 12, and `check-dparams` and `check-dfields`
   keeping the qualifier about 6. The `Subject` arm and its rows in the
   `diag.chiral` tables about 8, as `CK20` sized its own. The spelling in
   `parse-type` about 6 and the printer about 3. `halt` and `exit` 2 lines, P4 1.
   A gate script with eight refusals, four admits and four mutants, and committing
   the two punch fixtures, which are untracked today, about 100, plus one
-  `run_phase` line. Their two `gtf-ka` rows leave `prog/gate-test-floor.chiral`
+  `run_phase` line. ⚑ *DESIGN audit:* both fixtures are tracked at HEAD `cd43a827`
+  (`git ls-files tools/test/samples/punch`), so that share is the script alone. Their two `gtf-ka` rows leave `prog/gate-test-floor.chiral`
   and the fixtures gain `; want:` lines, about 4. Arm (b) replaces the 3 signature and fixture lines with 87
   signature lines over 21 files and 14 data declarations, about 100 more lines.
   ⚑ *2026-11-09: the universe-site count was 50 lines over 11 files at `f91daa76`;
@@ -552,7 +595,12 @@ which side carries the mark. The author call is `records/author-calls.md:756`,
   global's `Subject` and its `diag.chiral` rows (about 4), ten fixtures of 6 to 10 lines
   under `tools/test/samples/` from `CK57` §2's probes (about 85), the rows and two
   mutants in the gate script (about 18), and `host-stop`'s binder under arm (a), 1.
-  Basis: the probe sources and `CK57` §6.
+  Basis: the probe sources and `CK57` §6. ⚑ *DESIGN audit:* rule 8's second match in
+  `load-declare` (about 3), R18, R19 and the declared A6 as three more fixtures (about
+  25), and mutant MD with the three rows (about 8) bring the folded share to about 155
+  lines over the same 4 files, and the element to about 16 files: the 11 that construct or
+  match a universe (four of them lowering files, 13 lines at HEAD), `diag.chiral`,
+  `process.port`, `host-stop.chiral`, the gate script and its fixtures.
 - **Related:** [[arcs/checker-core-arc]], `checker-core/CK20` (`E260`),
   `checker-core/CK31` (`E242`), `checker-core/CK15`, `checker-core/CK18`,
   `memory-discipline/M9` (`E258`), `records/lenses/problems.md` PRB-101 and
@@ -571,7 +619,7 @@ which side carries the mark. The author call is `records/author-calls.md:756`,
 | `E258`'s seal over a linear result | question 7 | `E258`'s own row when a block must return a linear value; nothing in the tree asks today |
 | the capability bank's shard B.3 sentence | "A held port cannot be *copied* into two authorities" (`docs/banks/capability.md:150`) is false through a seat a type variable opens until this row builds | the `doc-audit` of [[banks/capability]] `CK20` §6 already names |
 | `:756`'s census re-taken at HEAD | its figures are `f91daa76`'s: `Arr` and `Buf`, which (a) and (a-i) read differently, and `host-stop`, a third arm-(a) signature and a `def`, are uncounted (§2, the folded census) | the author-call row, by the session |
-| a DESIGN audit of the folded piece | `CK57` carried no audit section (`status: draft`), and §2's folded subsection, rules 7 and 8 and questions 10 to 16 are unaudited | a `pipeline-audit` DESIGN run on this file, before mint |
+| ~~a DESIGN audit of the folded piece~~ | discharged 2026-11-09 by a `pipeline-audit` DESIGN run at HEAD `cd43a827`: rule 8 extended to `declare` (R18, MD), rule 6 placed at `finish-tcon` too, MB's red set corrected and R19 added, the arm-(b) count and the stale lines fixed | nothing |
 | `E83`'s step 0 gaining `arrsp` | question 13; its probe list holds no buffer probe (`E83` SPEC `:151-161`) | a `revisit` of that SPEC |
 | pinned sources for a global of a non-copyable type | rule 8's prior art: Rust's E0507 on a `static` and Linear Haskell's top-level `Many`, neither pinned | a `research` run, an `FD` row |
 | the probe sources | `CK57` §2's probes sit in another session's scratchpad; this run's `arrsp` and `p6_globaldef` in its own; none tracked | the build's fixtures, R9 to R17 |
