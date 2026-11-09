@@ -360,7 +360,10 @@ fresh variables at every node it visits (`lib/typing/kernel.chiral:926-935`), on
 grows fourfold for every two levels, so those applications stay live to the end of the check. h
 walks as many paths through `conv-spine` (`:860-866`), which allocates nothing, and holds at 15 MB.
 hp is today's, of `checker-core/CK54`'s class (a walk once per path through a shared value), and
-§8.3 bounds what this element adds to it.
+§8.3 bounds what this element adds to it. A `let` is one route to the shared skeleton. A lambda
+applied in a type is another: b`N` writes `((the (-> (type 0) (type 0)) (lam (p) (-> p p))) …)`
+nested `N` deep over `I64`, and b16 and b18 check `OK` at peaks of 43 MB and 121 MB, hp's figures,
+while b18 under `(let (x e) 0)` peaks at 17 MB (§9's probes).
 
 ### 8.2 The form
 
@@ -549,7 +552,7 @@ shell needle on it sits in single quotes. Its wording is open to the author's ve
 | `E277` | `jg-dep-effectful`, a new line after `jg-row-exceeds`' line (today `:114`), renderer after its message (today `:478`) (`docs/elements/specs/E277-dependent-seat-pure-seat-SPEC.md:62`, `:248-252`) | text-disjoint anchors |
 | `E279` | `jg-refine-opnd-bind`, after `jg-refine-opnd-form`'s line (today `:107`), renderer after its message (today `:461`) (`docs/elements/specs/E279-refined-seats-fact-never-dropped-SPEC.md:69`, `:236-238`) | text-disjoint anchors |
 | `E293` | `jg-field-large`, a new line before `:117`, renderer before `:486` (`docs/elements/specs/E293-data-types-universe-bounds-fields-SPEC.md:52-53`) | text-disjoint anchors |
-| Phase 24 | `judg_arms` counts every `(jg-` head inside `(data Judg ()` (`tools/test/arity.sh:537-546`); `:548` wants 48 and M7 `:571` wants 49 at `HEAD`. M7 patches `:117`'s text verbatim (`:567`) | `:117` and `:486` stay byte-identical. Each element raises both counts by one, so after the four in any order they read 52 and 53; whichever lands later re-takes both counts and its anchors by text. `arity.sh` is a third file of this build |
+| Phase 24 | `judg_arms` counts every `(jg-` head inside `(data Judg ()` (`tools/test/arity.sh:537-546`); `:548` wants 48 and M7 `:571` wants 49 at `HEAD`. M7 patches `:117`'s text verbatim (`:567`) | `:117` and `:486` stay byte-identical. Each of the four raises both counts by one, so after the four alone they read 52 and 53. `E245`, `E270` and `E271` add arms to the same sum (`docs/elements/specs/E245-spelled-width-family-bits-n-SPEC.md:286`, `docs/elements/specs/E270-entry-type-SPEC.md:59`, `docs/elements/specs/E271-refine-empty-SPEC.md:53`), so the end value is 48 and 49 plus one per arm landed first; whichever lands later re-takes both counts and its anchors by text. `arity.sh` is a third file of this build |
 | Phase 13 | eight `(why Reason)` containers (`tools/test/diag.sh:286-288`); every `diag.chiral` name defined once (`:304-327`) | `check-solved-tparams` returns `(Maybe Reason)`, a container of no new data type. `jg-ctor-param-kind`, `fits-in`, `fits-in-head`, `fits-in-spine` and `check-solved-tparams` have no hit under `lib`, `prog` or `tools` (`git grep -w`, 2026-11-08) |
 
 No needle under `tools/test/` sits on `con-with-targs`' `none` arm: `slots-all`, `some targs` and
@@ -576,7 +579,7 @@ its refusal text, its wall time and `contain.sh`'s peak; the judge compares.
 | M2 | the `v-pi` arm skips its domain | k10, k12 |
 | M3 | the `v-pi` arm skips its codomain | k11 |
 | M4 | the `v-ne` arm answers `true` | k5, k13 |
-| M5 | the `v-type` arm compares `n` with `l` | k1 |
+| M5 | the `v-type` arm compares `n` with `l` | k1, k3, k8, k9, each a solved `(v-type 0)` |
 | M6 | a walk binder looked up in the context | a9, a11 |
 | M7 | the check stops after the first parameter | k7 |
 | M8 | Shape A's `quote-args` and `check-tcon` in place of the walk | h22 and h24 killed at the cap or past 10 s; k1 to k13's texts |
@@ -596,7 +599,7 @@ checker makes on that source:
 | class | today | how this element holds it |
 |---|---|---|
 | a construct that triggers an open soundness hole (`:161`) | PRB-189: k1 to k13 check OK (`lib/typing/kernel.chiral:1296-1301`) | construction: `check-solved-tparams` before `con-check`; gate rows k1 to k13 with their twins |
-| a checker bomb, a type that doubles under normalization (`:162`) | h22 and h24 OK at 15 MB; hp22 killed at the cap by the recheck (§8.1); `E289`'s S0 to S2 in the refusal's quote | §8.3: no read-back and no `v-tcon` argument read, gate rows h22 and h24 with mutant M8. Limit: a let-shared Pi skeleton is walked per path, as the recheck walks it today; `CK54` |
+| a checker bomb, a type that doubles under normalization (`:162`) | h22 and h24 OK at 15 MB; hp22 killed at the cap by the recheck (§8.1); `E289`'s S0 to S2 in the refusal's quote | §8.3: no read-back and no `v-tcon` argument read, gate rows h22 and h24 with mutant M8. Limit: a Pi skeleton shared through an environment (a `let`, a lambda applied) is walked per path, as the recheck walks it today; `CK54` |
 | cost that grows faster than its input (`:149`) | as the row above, for the checker | the same bound and the same limit |
 | a run that never halts, or exhausts the host (`:148`) | the checker runs under `contain.sh`'s cap; its own fuel `v-fuel` is reserved and unwired (`lib/typing/kernel-core.chiral:18-22`, `:43`) | the walk terminates: it descends a formed value's Pi skeleton, applies each closure once per visit, and globals stay stuck (`lib/typing/kernel.chiral:730`). Limit: no fuel; `enforcement/N74` |
 | an output bomb (`:163`) | Shape A's refusal would print a read-back | construction: the refusal carries two names and two integers (§8.5) |
@@ -616,3 +619,117 @@ only inside types, purely, with globals stuck (`:730`), so none reaches this ele
   waits on `CK54`'s author call (`records/author-calls.md:773`). This element does not wait on it.
 - **Order.** After `E291`, `E289` and `E290`, as §5 question 6 holds; `E277`, `E279` and `E293` in
   any order, by §8.5.
+
+## 9. Design audit of §8, 2026-11-08
+
+`pipeline-audit` at DESIGN level over §8 and the rewritten §5 and §6, at `HEAD` `00da84dd`;
+`git diff --stat HEAD -- lib bin` is empty and `bin/chirality-bin` is sha256 `05e5a73390ca9ce6…`,
+the binary §2, §7 and §8 probed. Each probe is one `bin/chirality check` under its automatic
+1024 MB containment, sources at the session scratchpad `ck56e/`; the longest ran 5.7 s. Nothing was
+compiled. **Verdict: BLOCKED.** Nothing was minted, and the roster row stays `designed`.
+
+**What holds.**
+
+- §8.2's level arms read `infer`'s: `(type n)` at `n + 1` (`lib/typing/kernel.chiral:952`), a prim
+  type at 0 (`:960`), a data type at 0 whatever its arguments (`finish-tcon`, `:1267-1273`), a
+  refinement only over `I64` (`check-refine`, `:1645-1657`), a Pi at the larger of its parts
+  (`:1071`), a spine's level read after its codomain is applied (`:1094`). The language holds no
+  universe variable: `v-type` carries an `I64` (`:26`) and `t-type` a literal.
+- **Skipping a `v-tcon`'s arguments is sound** (hardest test 3). `finish-tcon` answers `(v-type 0)`
+  for every formed data type (`:1267-1273`), so `fits-in`'s `true` is `infer`'s answer with or
+  without the arguments. Their kinds are checked where the value is made. A `v-tcon` has two
+  producers: `eval-term`'s `t-tcon` arm (`:736`), over a term that passed `check-tcon` in `infer`
+  (`:963`), in `check` (`:1169`) or at a loader site (§2's table); and `con-check` (`:1311`), whose
+  list is a formed want's (§7, check mode) or this element's solved list. A value reaches a formed
+  `t-tcon`'s argument through a binder whose argument was checked against its domain
+  (`infer-app2`, `:1088`) or through `ctor-field-types` over a formed scrutinee's list (`:1231`,
+  `check-case` `:1549-1560`). An inner `(mk V)` inside `(mk (mk V))` is inferred by `solve-slots`
+  (`:1352`) before the outer list exists, so its refusal comes first.
+- **The arm's anchors hold** (hardest test 4). `lib/typing/diag.chiral:107`, `:110`, `:114`, `:117`,
+  `:461`, `:468`, `:478` and `:486` read as §8.5 says. `tools/test/arity.sh:548` wants 48 and `:571`
+  wants 49, and M7's needle at `:567` is `:117`'s text. `E291` writes no `diag.chiral` line and
+  edits `arity.sh` in place at `:16-17`, `:418` and `:424` (`docs/elements/specs/E293-data-types-universe-bounds-fields-SPEC.md:94`);
+  `E290` and `E278` leave `diag.chiral` untouched (`:93`, `:90`). A `Judg` arm whose field `kind`
+  is an `I64` beside `jg-kind-not-erased`'s `Str` field of the same name loads (probe fld). Phase
+  73's R11 (`prog/gate-let-escape.chiral:132`) wants `jg-ctor-infer-params` from an unsolved slot,
+  which never reaches the new check.
+- **Rows and mutants** (hardest test 5). k1, k2, k5, k9, h22 and h24 each hold a row in §8.6. k1
+  and k2 redden under M1 (k1 under M5 and M9 as well), k5 under M1 and M4, k9 under M1 and M5 (FIX
+  below), h22 and h24 under M8.
+- The binder rule holds for every binder the walk itself makes: a neutral headed by one is a type
+  only when the binder's domain ends in a universe, and that domain is judged in the same
+  conjunction (§8.2).
+
+**FIX.**
+
+- §8.5's Phase 24 row said the counts end at 52 and 53. That is the value after the four checker
+  elements alone; `E245`, `E270` and `E271` add `Judg` arms too, and the row now says so.
+- §8.6's M5 listed k1 alone. Every row whose solved value is `(v-type 0)` reddens: k1, k3, k8, k9.
+- §8.1 and §8.7 named only `let` as the route to a shared Pi skeleton. A lambda applied in a type
+  is a second (probes b16, b18 at hp's 43 MB and 121 MB); §8.3 item 2 already states the bound over
+  the skeleton, whatever built it.
+
+**Hole 1: `fits-in` misjudges a stuck case in both directions** (hardest test 1). `eval-case`
+returns `stuck`, `(v-ne (n-var 0) nil)`, for any scrutinee that is no constructor
+(`lib/typing/kernel.chiral:718`, `:585`). The written route infers the term and decides it;
+`fits-in` reads the value. The header is §2's with `(extern e Bo)`.
+
+| probe | source | today | under §8.2, read from source |
+|---|---|---|---|
+| s1 | `(extern y (case e ((tt) (type 0)) ((ff) (type 0))))` `(def z I64 (case (mk y) ((mk t) 0)))` | OK | OK: at `ctx-len` 0, `n-var 0` passes as a walk binder |
+| s1w | s1's `y`, `(def z (Bx (case e ((tt) (type 0)) ((ff) (type 0)))) (mk y))` | `load: type mismatch` | the same |
+| s3 | `(extern h (-> (0 b Bo) (case b ((tt) (type 0)) ((ff) (type 0)))))` and `(mk h)` | OK | OK: the codomain at `fresh 0` is `stuck`, read as the walk binder `b` |
+| s3w | s3's `h`, `(def z (Bx (-> (0 b Bo) (case b ((tt) (type 0)) ((ff) (type 0))))) (mk h))` | `load: type mismatch` | the same |
+| s2 | `(extern y (case e ((tt) I64) ((ff) I64)))` `(def f (-> I64 I64) (lam (n) (case (mk y) ((mk t) 0))))` | OK | refused, `jg-ctor-param-kind`: `n-var 0` is `n`, whose type `I64` is no universe |
+| s2wl | s2's `y`, `(lam (n) (let (q (the (Bx (case e ((tt) I64) ((ff) I64))) (mk y))) 0))` | OK | OK |
+
+s1 and s3 solve a type of `(type 1)` into a `(type 0)` parameter and pass, each beside a refused
+written twin. s2 checks today beside a twin that checks, and is refused. §8.2's "What it inherits"
+holds that this element neither widens nor closes the residue; the written judgment decides all
+six correctly, so `fits-in` widens it. `E278` (`docs/elements/ledger.md:531`, design) replaces
+`stuck` with `n-kcase` and `n-unresolved`, and `fits-in-head`'s `case` over three `Neut` arms then
+fails to load, as `E278`'s P4 measured for `neut-top` (`docs/elements/specs/E278-stuck-case-own-neutral-unresolved-SPEC.md:114`).
+An `n-kcase` holds its scrutinee, environment and arms and no type (`:293`), so the walk has no
+level to read off it. §5's order table does not name `E278`.
+
+**FLAG 3, blocking.** *What does `fits-in` answer for a stuck case? Before `E278` a stuck case is
+`n-var 0` and no walk over values can tell it from a variable, so the element orders after `E278`
+whatever the answer. Then: (a) `n-kcase` and `n-unresolved` fail closed, which refuses s2, a
+program that checks today beside a written twin that checks, and breaks §8.4's pairing; (b)
+`n-kcase` carries the case's type, an amendment to `E278` through `revisit`, so the walk reads its
+level; or (c) another form.* Prior art, owed research and unpinned: Rocq's `Case` term carries its
+return predicate, and Lean 4's `casesOn` takes its motive as an argument, so in both a stuck
+eliminator carries what its type is computed from (`pretyping/retyping.ml`,
+`src/Lean/Meta/InferType.lean`), which is (b)'s shape.
+
+**Hole 2: a shared neutral leaf, walked once per visit** (hardest test 2). Formation applies a
+head's codomain once per written occurrence (`infer-app2`, `:1094`); `fits-in-head` applies it once
+per visit. In r`L`,`M`, `g : (-> I64 (let (q (refine I64 (< 1) … (< M))) (type 0)))`; the shared
+form is `(extern e (let (X (g 3)) (-> X (-> X … I64))))`, `L` domains, and
+`(def z I64 (case (mk e) ((mk t) 0)))`; the written form spells each domain `(g 3)`. `S(v)` is a
+chain with no Pi node reached twice, §8.3 item 1's regime. On the shared form the walk evaluates
+`g`'s type and applies its codomain at every domain, `L × M` atoms folded, where the recheck's
+`conv-neut` compares `(g 3)` with itself in constant work per domain (`:823-828`, `:860-866`). The
+written form makes today's checker do the same `L × M` at formation, so it is the measured stand-in.
+
+| L, M | shared, today | written, today (`L × M` codomain applications) |
+|---|---|---|
+| 300, 20000 | OK, 0.41 s, peak 47 MB | OK, 0.72 s, peak 464 MB |
+| 300, 80000 | OK, 0.53 s, peak 118 MB | killed at 1024 MB |
+
+A 792 KB source that checks today at 118 MB is predicted killed at the cap under §8.2. §8.3 item 1
+calls this regime linear in the shared graph, and item 2's "never sets the order of any input's
+cost" fails on it. The class is Shard 8's checker bomb (`docs/banks/attack-position.md:162`).
+
+**FLAG 4, blocking.** *How is a neutral leaf's work bounded? The level at a spine's end must be read
+after its codomain is applied where it depends on an argument (k12's `T`, §8.2), and an
+identity-free walk re-derives it per visit. Options: (a) a memo on the leaf by cell identity, which
+waits on `CK54`'s author call (`records/author-calls.md:773`); (b) a form whose work per leaf does not
+grow with the head's codomain term, such as each head's end level computed once per check where
+its codomain does not mention its binder; (c) another.* Whichever is chosen, the gate carries r300,80000 as an `OK` row under a peak bound.
+
+**Not measured.** The census of infer-mode constructors under `lib/` and `prog/` stays owed to the
+SPEC; after Hole 1 it also looks for a solved value that is a stuck case.
+
+**Next step.** An `element-design` rework of §5 and §8 against FLAG 3 and FLAG 4. It reaches the
+author only if FLAG 3 lands on (b), which reopens `E278`, or FLAG 4 on (a), which waits on `CK54`.
