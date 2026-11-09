@@ -5,7 +5,7 @@ title: a data type's universe bounds its fields
 kind: law
 origin: new
 req: 3, 1, 6
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -77,7 +77,7 @@ and instantiated at `(type 0)`, u6 a field two levels up in `Type 0`. u7 and u8
 are the controls §4 reads.
 
 **Census: what in the tree breaks if the rule lands.** A reader over every tracked
-`.chiral`, `.prog`, `.port` and `.manifest` file (the three extensions `MAP.md:20`
+`.chiral`, `.prog`, `.port` and `.manifest` file (the three extensions `MAP.md:9-11`
 names plus `.manifest`) found **1,054 `(data …)` forms**. A field was flagged
 when its type held a `(type …)` form or named a parameter whose kind is not
 `(type 0)`. **35 flags, none a large field**:
@@ -137,7 +137,8 @@ type remains `Type 0`, and the rule makes that answer true.
 ### Shape A: the fixed universe, checked
 - **Form:** every data type is `Type 0`, as today. `check-dfields` refuses a field
   whose type infers at `(type l)` with `l > 0`, before the positivity walk, the
-  order of FD-180 §1. The check reads fields only. This is Agda's rule against a
+  order of FD-180 §1. The refusal names its field, `(subj-field fname)`, as the
+  positivity refusal at `lib/module/loader.chiral:703` does. The check reads fields only. This is Agda's rule against a
   written `Set` (FD-180 §4), with the universe fixed instead of written.
 - **Costs:** about 6 lines in `lib/module/loader.chiral`, 2 in `lib/typing/diag.chiral`,
   and the gate. The carrier, the kernel and the surface syntax stay unchanged.
@@ -179,9 +180,12 @@ extensions of A, and A carries the whole soundness obligation.
 
 ## 5. The call
 
-- **Chosen:** Shape A. It closes PRB-163 completely: a data type at `Type 0` with
-  only small fields is the predicative rule FD-180 §1 to §4 pin, with nothing
-  deferred for soundness. B and C add large data types, which no program in the
+- **Chosen:** Shape A. It closes PRB-163's route, a large field: a data type at
+  `Type 0` with only small fields is the predicative rule FD-180 §1 to §4 pin.
+  The parameter exemption (question 1) rests on every type argument meeting its
+  parameter's kind; `check-tparams` enforces that for every written type, and a
+  constructor's solved type arguments escape it (§7, question 10), a separate hole
+  this row does not close. B and C add large data types, which no program in the
   tree uses (§2 census, 0 of 1,054), and either one lands later without changing
   a verdict A gives on an accepted program. `docs/decisions/decision-primitive-with-consumer.md`
   schedules a primitive with the thing that uses it, and `PRINCIPLES.md:35-36`
@@ -189,7 +193,7 @@ extensions of A, and A carries the whole soundness obligation.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Do parameters count toward the data type's universe? | RESOLVED: no | Lean 4 and Rocq exempt them (FD-180 §1, §3). Chirality's parameters are uniform: `con-check` returns `(v-tcon dn targs)` at the targs it was given (`con-check`, `lib/typing/kernel.chiral:1302-1311`), so no index exists to count. u8 stays accepted |
+| 1 | Do parameters count toward the data type's universe? | RESOLVED: no | Lean 4 and Rocq exempt them (FD-180 §1, §3). Chirality's parameters are uniform: `con-check` returns `(v-tcon dn targs)` at the targs it was given (`con-check`, `lib/typing/kernel.chiral:1302-1311`), so no index exists to count. A field is judged with each parameter a variable of its kind (`params-ctx`, `lib/module/loader.chiral:677-680`), so a field naming a parameter of kind `(type 1)` infers at `(type 1)` and refuses (u4, q7, q8 in §7). The exemption is sound where a type argument meets its kind: `check-tparams` checks each written one (`lib/typing/kernel.chiral:1263`), and q1, t1 and q6 refuse there. u8 stays accepted |
 | 2 | Where the check sits | RESOLVED: `check-dfields`, the `(v-type l)` arm at `lib/module/loader.chiral:701`, before `walk` at `:702` | the one site both install paths reach (§3); Lean 4 checks the universe and then positivity in one loop (FD-180 §1) |
 | 3 | Is a universe-polymorphic data declaration needed? | RESOLVED: out of scope | no field in the tree is large and `(type N>0)` is written in no tracked source (§2). Polymorphism over levels is wanted only once a large data type exists, Shape B or C, and neither has a consumer. Rocq's per-instance cumulativity is a property of polymorphic inductives only (FD-180 §7), so it has nothing to act on here |
 | 4 | Cumulativity's interaction with data | RESOLVED: none beyond `subtype` | a data type at `Type 0` is below every `Type n` by `lib/typing/kernel.chiral:919-920`; argument spines stay invariant (`conv-spine`, `:806-807`). FD-180 §7 |
@@ -198,6 +202,7 @@ extensions of A, and A carries the whole soundness obligation.
 | 7 | The order behind `E276` to `E287` | RESOLVED: kept | this row shares one file with those elements, `lib/typing/diag.chiral`, where each adds `Judg` arms (`E276`'s `jg-let-escapes` at `:104`); no semantic dependence, so the order is the queue's merge order |
 | 8 | A field written `(the (type 1) I64)` | RESOLVED: refused, a named limit | the universe read is the one `infer` returns; the census holds no annotated field above `(type 0)`. Lean 4's kernel reads the inferred sort the same way (FD-180 §1) |
 | 9 | Is a divergent closed term shown? | RESOLVED: not needed | Rocq's `TypeNeqSmallType` names u1's context sufficient (FD-180 §6); CK14 §7 found the retraction did not reduce in a type here (`docs/arcs/parts/checker-core-CK14.md:442-447`). The rule removes the context, so the term's existence decides nothing |
+| 10 | A constructor's type arguments solved from its arguments meet no kind check | RESOLVED: outside this row, reported as its own hole | `con-with-targs` solves them through `solve-con-params` (`lib/typing/kernel.chiral:1299`) and hands them to `con-check` unchecked; `docs/arcs/parts/checker-core-CK35.md:244-246` records the same. So `(mk V)` over `(data Bx ((A (type 0))) (mk (v A)))` is accepted at `Bx (type 0)` (t4 in §7), a value at a type argument above its parameter's kind. It is the constructor-application judgment, a different site from this row's declaration rule, and under Shape A the type it builds cannot be written: `(Bx (type 0))` refuses at `check-tparams` as a def's type, a Pi's domain, or a function's result (r2, r4 in §7), so u1's projection cannot be rebuilt through it. `check-tparams`' own comment records the rule it escapes (`lib/typing/kernel.chiral:1244-1246`), which makes it a requirement 3 case of its own |
 
 **PRB-163's owner text**, for the session that holds `records/lenses/problems.md`:
 `checker-core/CK46`, designed 2026-11-08 (`docs/arcs/parts/checker-core-CK46.md`):
@@ -212,17 +217,114 @@ row id at mint.
 - **Band:** `UNASSIGNED`. The arc reserves no block (`docs/arcs/checker-core-arc.md`,
   reserved element block: none).
 - **Catalog row:**
-  `| E<NN> | **A data type's universe bounds its fields**: every data type is Type 0, and check-dfields in lib/module/loader.chiral refuses a constructor field whose type infers at (type l) with l above 0, before the positivity walk, at the one site load-data and grp-check-go share; parameters are not read, so a parameter of kind (type 1) used only as an index stays accepted. Refuses PRB-163's (data V () (mk (t (type 0)))), a field (-> (type 0) I64), and a parameter of kind (type 1) used as a field; a new Judg arm names the refusal | law | Lean 4 kernel check_constructors, Rocq indTyping, Agda's universe check (FD-180) | PAPER | PRB-163: a data type holding a type sits in its own universe, the context Hurkens's paradox needs (checker-core/CK14 §7) | SH |`
+  `| E<NN> | **A data type's universe bounds its fields**: every data type is Type 0, and check-dfields in lib/module/loader.chiral refuses a constructor field whose type infers at (type l) with l above 0, before the positivity walk, at the one site load-data and grp-check-go share; parameters are not read, so a parameter of kind (type 1) that no field names outside another data type's application stays accepted. Refuses PRB-163's (data V () (mk (t (type 0)))), a field (-> (type 0) I64), and a parameter of kind (type 1) used as a field; a new Judg arm names the refusal | law | Lean 4 kernel check_constructors, Rocq indTyping, Agda's universe check (FD-180) | PAPER | PRB-163: a data type holding a type sits in its own universe, the context Hurkens's paradox needs (checker-core/CK14 §7) | SH |`
 - **Ledger row:**
-  `| E<NN> | kernel | design | A data type's universe bounds its fields: check-dfields (lib/module/loader.chiral:701) compares the field type's level against 0 before walk (:702) and refuses with a new Judg arm (lib/typing/diag.chiral:117, render beside :486). Check: refusals u1 (data V () (mk (t (type 0)))), u2 a field (-> (type 0) I64), u4 a parameter of kind (type 1) as a field, a mutual pair whose second member holds (type 0); admits L over (A (type 0)), a phantom parameter of kind (type 1) (u8), an e7 field (the (type 0) (-> I64 A)), (the (type 1) (L I64)) by cumulativity; mutants the comparison removed, the bound at 1, parameters read | checker-core/CK46 | SH |`
-- **Size:** about 10 files and 300 lines. The rule is about 6 lines in
+  `| E<NN> | kernel | design | A data type's universe bounds its fields: check-dfields (lib/module/loader.chiral:701) compares the field type's level against 0 before walk (:702) and refuses with a new Judg arm (lib/typing/diag.chiral:117, render beside :486). Check: refusals u1 (data V () (mk (t (type 0)))), u2 a field (-> (type 0) I64), u4 a parameter of kind (type 1) as a field, a mutual pair whose second member holds (type 0) (q9), a field (F 3) under a parameter F of kind (-> I64 (type 1)) (q5); admits L over (A (type 0)), a phantom parameter of kind (type 1) (u8), an e7 field (the (type 0) (-> I64 A)), (def k (type 1) (L I64)) by cumulativity; the named limit (the (type 1) I64) as a field refused (u7); mutants the comparison removed, the bound at 1, parameters read | checker-core/CK46 | SH |`
+- **Size:** about 16 files and 300 lines. The rule is about 6 lines in
   `lib/module/loader.chiral` (one case arm around the walk at `:702`) and 2 in
   `lib/typing/diag.chiral` (the arm and its render). The rest is the gate,
   modelled on Phase 81: `prog/gate-positivity.chiral` is 261 lines over 25 rows
   and 9 mutants and `tools/test/positivity.sh` is 101, so a judge of about 150
-  lines over eight rows and three mutants, a driver of about 80, eight sample
+  lines over ten rows and three mutants, a driver of about 80, ten sample
   sources of two or three lines, and one `run_phase` line. `docs/definitions/bug-classes.md`
   holds no row for a type that holds its own universe; the build adds one beside
   `:83`.
 - **Related:** [[arcs/checker-core-arc]] `CK14` (`E7`), `CK16`, `CK35`;
   `records/lenses/problems.md` PRB-163; [[records/findings]] FD-180.
+
+## 7. Design audit, 2026-11-08
+
+At `HEAD` `6790af7b`. `lib/` and `bin/` there are byte-identical to `a142fd80`, where §2
+measured (`git diff --stat a142fd80 HEAD -- lib bin` is empty, and neither has a working-tree
+change); `bin/chirality-bin` sha256 `05e5a73390ca9ce6…`. Each probe is one `bin/chirality check`,
+contained at 1024 MB; every one finished under 1 s with a peak under 17 MB. No compiler was
+built and nothing compiled was run.
+
+**The probes.** u1 to u9, u3 and ctl re-read as §2 says. The new ones:
+
+| id | source | today | under Shape A |
+|---|---|---|---|
+| q1 | `(data Bx ((A (type 0))) (mk (v A)))` `(def b (Bx (type 0)) (mk I64))` | FAILED, `type mismatch` at `check-tparams` | the same |
+| q3 | `(data Ph ((A (type 1))) (mkph (x I64)))` `(data D ((A (type 1))) (mkd (y (Ph A))))` `(def d (D (type 0)) (mkd (mkph 3)))` | OK | OK: `(Ph A)` is `Type 0` and `Ph`'s own field is small |
+| q4 | `(data D ((A (type 2)) (a A)) (mkd (x a)))` | FAILED, `field type is not a type` | the same |
+| q5 | `(data D ((F (-> I64 (type 1)))) (mkd (x (F 3))))` | OK | refused: `(F 3)` infers at `(type 1)` |
+| q6 | `(data D ((F (-> (type 1) (type 0)))) (mkd (x (F (type 0)))))` `(def d (D (lam (t) t)) (mkd 3))` | FAILED, `type mismatch` at the argument | the same |
+| q7 | `(data D ((A (type 1))) (mkd (x (-> A I64))))` | OK | refused: `infer-pi2` takes the max |
+| q8 | `(data E ((A (type 1))) (mke (x (-> I64 A))))` `(def e (E (type 0)) (mke (lam (n) I64)))` | OK | refused |
+| q9 | `(data M1 () (m1 (x M2)))` `(data M2 () (m2 (t (type 0))) (m0))` | OK | refused at `M2`'s field |
+| q11 | `(data Bx ((A (type 0))) (mk (v A)))` `(data V () (mkv (t (type 0))))` `(def b (Bx V) (mk (mkv I64)))` | OK | refused at `V`'s field |
+| q12 | `(data D ((A (type 1))) (mkd (x (the (type 0) A))))` | FAILED, `type mismatch` | the same: an annotation cannot lower a level |
+| q2 | `(declare T (type 1))` `(data Q () (mkq (t T)))` | FAILED, `unknown name T` | the same: a `declare` reaches no field |
+| t1 | `Bx` and `(data D ((A (type 1))) (mkd (x (Bx A))))` | FAILED, `type mismatch` at `check-tparams` | the same |
+| t3 | `(data Bo () (tt) (ff))` `(data D ((b Bo)) (mkd (x (case b ((tt) (type 0)) ((ff) (type 0))))))` `(def d (D (tt)) (mkd I64))` | OK | refused: the `case` infers at `(type 1)` before any substitution |
+| t4 | `Bx`, `(data V () (vv))`, `(def z I64 (case (mk V) ((mk t) 0)))` | OK | OK: the hole of question 10 |
+| r1 | `Bx` and `(def z I64 (case (mk (type 0)) ((mk v) 0)))` | OK | OK: the same hole, solved at `Bx (type 1)` |
+| r2 | `Bx` and `(def z (-> (Bx (type 0)) I64) (lam (b) 0))` | FAILED, `type mismatch` | the same |
+| r4 | `Bx`, `(def g (-> (type 0) (type 0)) (lam (T) (Bx T)))` `(def z (g (type 0)) (mk I64))` | FAILED, `type mismatch` | the same |
+| c1 | `ctl`'s `L` and `(def k (type 1) (L I64))` | OK | OK, by cumulativity |
+| c2 | `L` and `(data P () (mkp (f (the (type 1) (L I64)))))` | OK | refused: the named limit of question 8 |
+| c3 | `(data N () (mkn (f (-> N (type 0)))))` | FAILED, `not strictly positive: f` | refused at the universe, the message changes |
+
+**Hard test 1, the parameter exemption.** A field naming a large parameter refuses (u4, q7,
+q8), since `params-ctx` binds each parameter at its kind (`lib/module/loader.chiral:677-680`).
+A family parameter whose application lands above `Type 0` refuses (q5). A field whose type
+reaches a universe only after substitution infers at that universe before it, because each
+branch or result is already a universe's element (t3); a type that is small under a variable
+stays small under any argument that meets the variable's kind, and `check-tparams` checks every
+written argument (q1, t1, q6, r2, r4). Chirality has no index: the data form writes no return
+type, and an indexed porttype installs with no constructors (`lib/surface/parse.chiral:791`),
+so no field reads its parameters. One route instantiates a parameter without its kind check:
+the hole of question 10, t4 and r1.
+
+**Hard test 2, every route through `check-dfields`.** The top-level heads are `def`, `declare`,
+`data`, `extern`, `porttype`, `target`, `profile`, `module`, `end-module` and `import`
+(`lib/surface/parse.chiral:1363-1390`); no `record` head exists. `load-source` and
+`load-source-batched` install every `data` of the blob as one group through `load-data-group`
+(`lib/surface/parse.chiral:1533`, `lib/module/load-batch.chiral:112`), `.port` and `.prog` files
+included, so a hand-written port data and a mutual block under `E7` reach `grp-check-go`, which
+judges each member's constructors (q9). The indexed porttype goes through `load-data` with no
+constructors (`lib/surface/parse.chiral:791`). `load-items` reaches `load-data` and has no caller
+outside the loader. The one data built by the compiler, `$clo` (`lib/lowering/upper/closconv-driver.chiral:258`),
+is made after the judgment by lowering and is never checked as a type, so the rule does not
+reach it and no source can write it.
+
+**Hard test 3, the order.** The new comparison sits inside the `(v-type l)` arm at
+`lib/module/loader.chiral:701`, ahead of `walk` at `:702`, on the same `fty`, and a field it
+admits continues to `walk` unchanged. The order moves a message only for a field both large and
+non-positive (c3). Every field in an `E7` refusal sample infers at `Type 0`
+(`tools/test/samples/e7/r_*.chiral` and the two `e7_reject_*` samples hold `(type 0)` only as a
+parameter kind or as `(the (type 0) …)`), so no Phase 81 row moves.
+
+**Hard test 4, `(mk V)` and the projection.** Under Shape A, u1's `V` fails to install, the
+whole group with it, so neither `(mk V)` nor `proj` can be written; neither needs its own rule.
+The one constructor application that packs a type into a `Type 0` data without a large field is
+question 10's.
+
+**Hard test 5, the extension claim.** Every program A accepts has every field at level 0, so
+Shape B computes level 0 for every data type and `finish-tcon` answers what it answers today;
+Shape C unwritten is A. Neither refuses anything A accepts. The claim holds for accepted programs,
+which is how §4 and §5 scope it.
+
+**Prior art.** FD-180 (`records/findings.md:5669`) carries every system the call leans on; the
+exemption's reliance on kind-checked arguments is the substitution property, and no new outside
+claim is made.
+
+**FIXes made in place.**
+
+- §2: the extensions are named at `MAP.md:9-11`; the design cited `:20`, which names none.
+- §4 Shape A: the refusal names its field, as the positivity refusal at `:703` does.
+- §5 the call and question 1: the exemption is stated with its premise, `check-tparams` at
+  `lib/typing/kernel.chiral:1263`, and "closes PRB-163 completely" narrowed to the large-field
+  route. Question 10 records the solved-argument hole outside the row.
+- §6 catalog row: "used only as an index" named a construct chirality lacks; it now reads as a
+  parameter no field names outside another data type's application.
+- §6 ledger row: the admit `(the (type 1) (L I64))` refuses under the rule (c2, question 8);
+  replaced by `(def k (type 1) (L I64))` (c1), the named limit added as a refusal, and q5 and q9
+  added. The size moves to ten rows and about 16 files.
+
+**Charter.** Citation truth holds after the fixes. No phantom feature: no `Judg` arm or
+comparison reads the level today (`lib/module/loader.chiral:701`, `lib/typing/diag.chiral:117`).
+The three shapes differ in storage and surface, and §4's extension relation is checked above.
+Every RESOLVED cites its ground, and no NEEDS-AUTHOR is open. §6 holds both rows, no band (pack's
+rule takes the next free number), and names no unminted `E#`. The position sweep is not
+applicable. **PASS.**
