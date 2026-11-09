@@ -5,7 +5,7 @@ title: the called-once slice: a function whose call sites number exactly one, in
 kind: law
 origin: new
 req: 2, 7
-status: designed
+status: audited
 updated: 2026-11-09
 ---
 
@@ -30,9 +30,12 @@ step boundaries of K2's probe, since the lowering outlines each `let` of a
 No NEEDS-AUTHOR was raised by the design run; the DESIGN audit raised one, F1,
 on the stack frame an inline adds to a recursive caller (§8).
 
-⚑ **RESCOPED 2026-11-09 against the author's direction of 2026-11-08
-(`.planning/DISPATCH-QUEUE.md:1270`) and `E301`'s design
-(`docs/arcs/parts/emitted-speed-X19.md` §5e).** The rule took every tail or
+⚑ **RESCOPED 2026-11-09 by the session, for the performance wave the author
+asked for on 2026-11-08, against `E301`'s design
+(`docs/arcs/parts/emitted-speed-X19.md:599-608`, §5e).** The rescope is the
+session's interim and not a ruling: it keeps today's call at every contested
+site, which leaves `:767` open, and it is the structural test `:767`'s option
+(b) names, without that option's hand-off to `X15`. The rule took every tail or
 one-leaf site and left F1 to `records/author-calls.md:767`. It now also refuses
 a site whose caller sits in a call cycle holding a non-tail call, a structural
 test with no number, and leaves that site a call. The refusal is a named limit
@@ -221,7 +224,17 @@ GCC's called-once stage runs `can_inline_edge_by_limits_p`, whose
 `CIF_LARGE_FUNCTION_GROWTH_LIMIT`; LLVM refuses "recursive and allocates too
 much stack space" past `TotalAllocaSizeRecursiveCaller = 1024` whatever the
 sole-call bonus. `FD-51` §2 reads the rule as unconditional, and these two
-want pinning beside it.
+want pinning beside it. ⚑ *DESIGN re-audit, 2026-11-09:* both are in the
+tree's pins, at master as of 2026-09-24 rather than the release tags above.
+GCC's called-once worker `inline_to_all_callers_1` refuses on
+`can_inline_edge_by_limits_p` (GCCIPAINLINE:2615-2617), which calls
+`caller_growth_limits` (`:557`), which sets
+`CIF_LARGE_STACK_FRAME_GROWTH_LIMIT` (`:269`). LLVM refuses
+`IsCallerRecursive && AllocatedSize > RecurStackSizeThreshold`
+(LLVMINLCOST:2810-2812), the threshold defaulting to
+`TotalAllocaSizeRecursiveCaller` (`:162-166`), and sets `IsCallerRecursive`
+only when the caller calls itself directly (`:2926-2931`). What stays owed is
+the `records/findings.md` row beside `FD-51` §2.
 
 ## 3. The delta
 
@@ -256,14 +269,34 @@ Subtract §2 from §1.
 4. **The refusal, stated.** A non-tail site whose callee has two leaves or more
    stays a call (187 in the compiler).
    ⚑ *2026-11-09, the rescope:* a second refusal. A site whose caller lies in
-   a strongly connected component of the pool's call graph that holds a
-   non-tail `i-call` (one `tail-call-of` does not match,
-   `lib/lowering/mach/emit-core.chiral:434-441`) stays a call. The test is
-   read on the current pool before each inline, as the count is. Under
-   inlining it only gains sites: a splice moves the callee's edges into its
-   one caller, so no cycle appears or vanishes, and a one-leaf splice can turn
-   a callee's tail call non-tail but never the reverse. A site refused once
-   stays refused, and visit order cannot readmit one.
+   a cyclic strongly connected component of the pool's call graph (two
+   members or more, or one member that calls itself) with a non-tail edge
+   between two of its members stays a call. A non-tail call from a member to a
+   function outside the component does not count: it returns before the
+   component recurses. An edge is tail when `tail-call-of` matches it
+   (`lib/lowering/mach/emit-core.chiral:423-446`), read on the pool pair's
+   `NFn` half, the `TCode` emit reads, so a tail call past six arguments,
+   which emit demotes to `call` and `ret` today (`:427-433`, `:441`), is a
+   non-tail edge. The test is read on the current pool before each inline, as
+   the count is.
+   Why it is exactly F1's case. The lowering emits a call in tail position as
+   `i-call d f xs; t-ret d` (`tail`, `lib/lowering/upper/lower.chiral:384-395`),
+   and emit turns that pair into `mov rsp, rbp; pop rbp; jmp`
+   (`x-tca`, `lib/lowering/x64/mach.chiral:1075-1081`), so the caller's frame,
+   whatever its `nregs`, is gone before the callee's is built. A caller in no
+   cycle has at most one activation on the stack, and pays the added slots
+   once. A caller in a cycle whose internal edges are all tail replaces its
+   frame at every step of the cycle. Only a non-tail edge inside the cycle
+   stacks one frame per level, which is the growth F1 measures.
+   The refused set is fixed by the input pool. Splicing `f` into its one
+   caller `c` keeps reachability among the other functions, so no component
+   gains or loses a member but `f`. A tail splice changes no edge's flag. A
+   one-leaf splice turns `f`'s tail edges non-tail, each now from `c`; such an
+   edge `c -> x` lies inside a cycle only if `x` reaches `c`, and then `f` was
+   in `c`'s component with the non-tail edge `c -> f`, so `c` was refused.
+   `f`'s own sites move to `c`, and `c` was admitted, so their verdict holds.
+   Reading the test once before the pass and before each inline gives the same
+   set, and visit order cannot change it; the SPEC chooses the cheaper.
 5. **Re-erasure** of each rewritten TFn through `filter-erasable`, as `X10`
    does (`docs/arcs/parts/emitted-speed-X10.md` §5 question 7). A rewritten
    caller that fails to erase refuses that inline and keeps the input pair, as
@@ -349,7 +382,8 @@ stays reproducible. The cell's ancestor check returns with R1 (§5 question 9).
   The DESIGN audit FLAGs it (§8, F1). ⚑ *2026-11-09, the rescope:* the
   admission now refuses that caller, §3 item 4. A site it takes sits in a
   caller that does not recurse, whose added slots are paid once per
-  activation, or recurses only through tail calls, which reuse the frame.
+  activation, or recurses only through tail calls, which tear the frame down
+  before the jump (`lib/lowering/x64/mach.chiral:1075-1081`; §3 item 4).
 
 ## 5. The call
 
@@ -381,7 +415,7 @@ stays reproducible. The cell's ancestor check returns with R1 (§5 question 9).
 | 12 | The value check | DEFERRED(`enforcement/N23`, `enforcement/N43`) | the pair is the caller TFn before and after; a failure refuses the compile (`records/author-calls.md:558`) |
 | 13 | Does it read `Qty` or the effect row? | RESOLVED: neither | `X12` closed, questions 1 and 3 |
 | 14 | Requirement 7's second half, read literally | RESOLVED: it counts calls to pool functions, a cell allocation's runtime call not counted, as amended at `37ed7203` | `docs/arcs/emitted-speed-arc.md:309-310`; §7 R-a |
-| 15 | A one-site callee whose caller recurses through a non-tail call (§8 F1) | ⚑ *Added 2026-11-09, the rescope.* DEFERRED(`E301`, then `records/author-calls.md:767`): refused here, a named limit; `:767` re-asked or dissolved once `E301` lands | the author's direction, `.planning/DISPATCH-QUEUE.md:1270`. Under `rd-packed` a value live across a call costs a callee-saved register, saved once per activation, or one spill word, and an inline into a recursive caller grows the frame only by the spill words its merged body adds beyond those registers (`docs/arcs/parts/emitted-speed-X19.md` §5e). F1's premise is the slot-per-register frame (`lib/lowering/x64/mach.chiral:7`, `:43-45`), which `E301` retires |
+| 15 | A one-site callee whose caller recurses through a non-tail call (§8 F1) | ⚑ *Added 2026-11-09, the rescope.* DEFERRED(`E301`, then `records/author-calls.md:767`): refused here, a named limit; `:767` re-asked or dissolved once `E301` lands | the session's interim, which keeps today's call at every contested site and so leaves `:767` open; the structural test is `:767`'s option (b) without its hand-off to `X15`. Under `rd-packed` a value live across a call costs a callee-saved register, saved once per activation, or one spill word, and an inline into a recursive caller grows the frame only by the spill words its merged body adds beyond those registers (`docs/arcs/parts/emitted-speed-X19.md:599-608`). F1's premise is the slot-per-register frame (`lib/lowering/x64/mach.chiral:7`, `:43-45`), which `E301` retires |
 
 **Named limit, the recursive caller.** ⚑ *2026-11-09, the rescope.* The
 rule leaves a call at every site of question 15. Re-measured with the design's
@@ -401,7 +435,12 @@ reads 435, 108, 140, 187, 248 and 105 as §2 and §8 do. The compiler's blob is
 The chain F1 names, `check-let3` into `check-let2` into `check-let` into
 `check-body`, and `strip-binder` into `check-body`, are among the 115. The
 instrument reads a `cond` as one opaque leaf with its arms non-tail, as the
-design's did; the pool's count, pinned at build, is the measure. K2's probe
+design's did, and reads tail position from the source, where the pool's test
+reads `tail-call-of` and counts a demoted tail call past six arguments as
+non-tail; the pool's count, pinned at build, is the measure. Re-run by the
+DESIGN re-audit at `70dcdc03`, where no file under `lib/` or `prog/` differs
+from `074481a2`: the blob byte-identical, every figure in the right column
+reproduced (§9). K2's probe
 and requirement 7 are untouched, since `s-round`'s caller `go` recurses
 through a tail call alone (§8 F1). The limit is counted, not inferred: the
 gate pins the refusals beside the inlines (§6).
@@ -415,9 +454,9 @@ gate pins the refusals beside the inlines (§6).
   (`docs/arcs/emitted-speed-arc.md:16-20`), so the mint takes the next number
   free tree-wide.
 - **Catalog row:**
-  `| E<NN> | **Called-once inlining over the typed pool: a function with one call site is spliced into it and deleted.** After prune-fix, after X10's specializer and before E264, the pass counts i-calls per pool function across the pool. A function with exactly one site, outside itself and other than the entry, is inlined when the site is a tail call, its body replacing the call and the return, or when its body has one return leaf, the caller's remaining instructions and terminator placed in that leaf. Beta is a register renaming: parameters to the argument registers, the callee's other registers past the caller's, the caller's result to the leaf's register. The callee and its erased form are then dropped, so each inline shrinks the pool by one and the pass terminates with no ancestor check. A non-tail site whose callee returns from two leaves or more stays a call, and so does a site whose caller lies in a call cycle holding a non-tail call, until E301 lands and records/author-calls.md:767 is re-asked. No quantity, row or size is read, and no execution is duplicated, dropped or reordered | law | GCC's called-once stage (GCCIPAINLINE:88), LLVM's sole call to a local function (LLVMINLCOST:2197-2200), Chez's single-reference inline at zero effort (CHEZCP0:3040-3041), Go's once-called closure (GOINLGO:60); FD-51, FD-55 | published-pattern | requirement 7 of the emitted-speed arc, both halves: a rule seven of eight surveyed inliners ship reaches the shipping path, and the five-step probe's round loses all five step boundaries (4 calls and a tail jmp on 17a6769d, measured 2026-11-07); requirement 2 through X4's switch. Reach by source census at 074481a2: 148 of the compiler's 452 called-once functions taken, 115 refused in a caller that recurses through a non-tail call until E301 (records/author-calls.md:767), 189 refused for want of a join (B5, emitted-speed/X18); all five Keccak steps. Candidate A55 (docs/benchmarks/OPT-CANDIDATES-2026-09.md:179); designed by emitted-speed/X11 | SH |`
+  `| E<NN> | **Called-once inlining over the typed pool: a function with one call site is spliced into it and deleted.** After prune-fix, after X10's specializer and before E264, the pass counts i-calls per pool function across the pool. A function with exactly one site, outside itself and other than the entry, is inlined when the site is a tail call, its body replacing the call and the return, or when its body has one return leaf, the caller's remaining instructions and terminator placed in that leaf. Beta is a register renaming: parameters to the argument registers, the callee's other registers past the caller's, the caller's result to the leaf's register. The callee and its erased form are then dropped, so each inline shrinks the pool by one and the pass terminates with no ancestor check. A non-tail site whose callee returns from two leaves or more stays a call, and so does a site whose caller lies in a call cycle with a non-tail call between two of its members, until E301 lands and records/author-calls.md:767 is re-asked. No quantity, row or size is read, and no execution is duplicated, dropped or reordered | law | GCC's called-once stage (GCCIPAINLINE:88), LLVM's sole call to a local function (LLVMINLCOST:2197-2200), Chez's single-reference inline at zero effort (CHEZCP0:3040-3041), Go's once-called closure (GOINLGO:60); the recursive-caller refusal after LLVM's stack guard on a recursive caller (LLVMINLCOST:2810-2812, :2926-2931), widened to mutual recursion and narrowed to non-tail with no byte threshold; FD-51, FD-55 | published-pattern | requirement 7 of the emitted-speed arc, both halves: a rule seven of eight surveyed inliners ship reaches the shipping path, and the five-step probe's round loses all five step boundaries (4 calls and a tail jmp on 17a6769d, measured 2026-11-07); requirement 2 through X4's switch. Reach by source census at 074481a2: 148 of the compiler's 452 called-once functions taken, 115 refused in a caller that recurses through a non-tail call until E301 (records/author-calls.md:767), 189 refused for want of a join (B5, emitted-speed/X18); all five Keccak steps. Candidate A55 (docs/benchmarks/OPT-CANDIDATES-2026-09.md:179); designed by emitted-speed/X11 | SH |`
 - **Ledger row:**
-  `| E<NN> | lowering | design | Called-once inlining on the typed pool: a pool-wide i-call count, the tail-or-one-leaf admission with the recursive-caller refusal (a caller in a call-graph SCC holding a non-tail i-call keeps its call, read on the current pool before each inline, until E301 and records/author-calls.md:767), the splice by rmap-block renaming, the callee's (TFn, NFn) pair dropped, re-erasure of each rewritten TFn, wired after X10 and before E264 at lower-defs and back-program-x behind X4's switch. Check: a native gate, its judge built by the promoted binary through judge_build (records/author-calls.md:545-546), with rows: K2's five-step probe re-disassembled with no call to a pool function in the round and its allocation unchanged (2,400,000,048 B over 10M rounds); a tail site and a one-leaf non-tail site each spliced, read in the listing; a two-leaf non-tail site left a call; a one-site callee whose caller recurses through a non-tail call left a call, at a tail site and at a one-leaf non-tail site; the pass's inline count and its recursive-caller refusal count on the compiler, both pinned at build from the pool and printed side by side (115 of 263 by source census at 074481a2); every suite subject's output equal with the pass off and on through X4's switch; mutants for a callee kept as a candidate while called from itself (emit refuses the missing label), a two-leaf non-tail site admitted (the static instruction count rises above the input's), a callee dropped while still called (emit refuses the missing label), the result renamed to the wrong register (an output differs) and the callee's map left partial over its non-parameter registers (an output differs, on a fixture whose caller reads after the call a register number the callee also defines), the recursive-caller test dropped (the refused fixtures' sites spliced, read in the listing, and the refusal count reads zero), and the test computed once before the pass instead of on the current pool (a fixture whose one-leaf splice turns a tail edge of the cycle non-tail is spliced), each convicted; prog/optimizer-census.prog extended to run ck-fn over every TFn the pass rewrote, and re-pinned; BUILD RULE to its first agreement at C2 == C3 (docs/definitions/working-discipline.md:36-41) | SH |`
+  `| E<NN> | lowering | design | Called-once inlining on the typed pool: a pool-wide i-call count, the tail-or-one-leaf admission with the recursive-caller refusal (a caller in a cyclic call-graph SCC with a non-tail edge between two members, the tail flag from tail-call-of on the NFn, keeps its call, until E301 and records/author-calls.md:767), the splice by rmap-block renaming, the callee's (TFn, NFn) pair dropped, re-erasure of each rewritten TFn, wired after X10 and before E264 at lower-defs and back-program-x behind X4's switch. Check: a native gate, Phase 107, its judge built by the promoted binary through judge_build (records/author-calls.md:545-546), with rows: K2's five-step probe re-disassembled with no call to a pool function in the round and its allocation unchanged (2,400,000,048 B over 10M rounds); a tail site and a one-leaf non-tail site each spliced, read in the listing; a two-leaf non-tail site left a call; a one-site callee whose caller recurses through a non-tail call left a call, at a tail site and at a one-leaf non-tail site; the pass's inline count and its recursive-caller refusal count on the compiler, both pinned at build from the pool and printed side by side (115 of 263 by source census at 074481a2); every suite subject's output equal with the pass off and on through X4's switch; mutants for a callee kept as a candidate while called from itself (emit refuses the missing label), a two-leaf non-tail site admitted (the static instruction count rises above the input's), a callee dropped while still called (emit refuses the missing label), the result renamed to the wrong register (an output differs) and the callee's map left partial over its non-parameter registers (an output differs, on a fixture whose caller reads after the call a register number the callee also defines), the recursive-caller test dropped (the two refused fixtures' sites spliced, read in the listing, and the refusal count reads zero), and the test counting every non-tail call a member holds rather than only those between members (the refusal count rises past its pinned figure, and the five-step probe's go, which tail-calls itself and calls s-round non-tail, keeps its call to s-round), each convicted; prog/optimizer-census.prog extended to run ck-fn over every TFn the pass rewrote, and re-pinned; BUILD RULE to its first agreement at C2 == C3 (docs/definitions/working-discipline.md:36-41) | SH |`
 - **Size:** five `lib/` and `prog/` files and a gate. A new module under
   `lib/lowering/upper/` of about 240 lines: the pool count about 25, the
   admission (tail site and leaf count) about 30, the recursive-caller test
@@ -432,7 +471,9 @@ gate pins the refusals beside the inlines (§6).
   the entry name as a new parameter of each; `lib/lowering/compile-all.chiral`
   and `prog/e259-region-buffer.prog` one line each, passing it (§3 item 6).
   `prog/optimizer-census.prog` about 20, re-pinned. A gate of about 240 lines
-  and its phase registration. The basis is `specialize-raw` with its renamer at
+  and its registration as Phase 107, the next free: `run_phase` ends at 100
+  in `tools/test/run-tests.sh`, 101 to 105 are named by SPECs and designs,
+  and `E302`'s SPEC takes 106 (`docs/elements/specs/E302-splitting-string-costs-length-byte-SPEC.md:117`). The basis is `specialize-raw` with its renamer at
   65 lines over the same IR (`optimize.chiral:199-263`), which already does the
   parameter-to-register binding, against this pass's pool walk and splice. Both
   `lib/` files sit in the compiler's blob, so the full BUILD RULE applies, to
@@ -440,6 +481,17 @@ gate pins the refusals beside the inlines (§6).
   seat order and not a build dependency: nothing here reads `X10`'s output, so
   if this lands first, `X10`'s wiring goes in ahead of it and this gate's
   pinned inline count re-pins. `E264` sits after it and wants its output.
+  ⚑ *DESIGN re-audit, 2026-11-09:* `E301` is neither a build nor a seat
+  dependency: nothing here reads a placement, and the refusal stands until
+  `:767` is ruled, whether or not `E301` has landed. What `X11` gains from it
+  is the re-ask: under `rd-packed` the 115 refused sites cost spill words
+  beyond the callee-saved registers rather than `nregs` slots
+  (`docs/arcs/parts/emitted-speed-X19.md:599-608`), and a labelled def live
+  across a call is refused by `E301`'s O10 unless its calls are inlined
+  (`:627-629`), which this pass does for one-site callees. `E266` moves the
+  pinned refusal count: it takes the six-argument demotion out of
+  `tail-call-of`, so a cycle that is non-tail only through a demoted call
+  turns tail and its sites are admitted, and the count re-pins.
 - **Related:** [[arcs/emitted-speed-arc]], [[arcs/enforcement-arc]] `N23`,
   `N30`, `N43`, [[arcs/lowering-and-emit-arc]] `LE19`, `LE30`,
   [[benchmarks/OPT-CANDIDATES-2026-09]] (`A55`, `B5`), [[records/findings]]
@@ -644,9 +696,9 @@ row beside `FD-51` §2, whose "unconditional" these qualify.
 **Next step.** F1 to the author, or to `reconcile`; then a DESIGN re-audit,
 which mints on PASS.
 
-⚑ *2026-11-09, the rescope.* F1 is not answered. The author's direction of
-2026-11-08 (`.planning/DISPATCH-QUEUE.md:1270`) takes option (b)'s structural
-refusal for now, without its hand-off to `X15`: the 115 sites at `074481a2`
+⚑ *2026-11-09, the rescope.* F1 is not answered. The session, for the
+performance wave the author asked for on 2026-11-08, takes option (b)'s
+structural refusal for now, without its hand-off to `X15`: the 115 sites at `074481a2`
 stay calls under §3 item 4 and §5 question 15, counted by the gate, and
 `records/author-calls.md:767` is deferred to after `E301`. `E301`'s design
 states the condition (`docs/arcs/parts/emitted-speed-X19.md` §5e): once it
@@ -657,5 +709,88 @@ the refusal stays until `:767` is ruled. The block on F1 is lifted by the
 rescope. The research above is still owed (`records/findings.md` holds no
 row for `caller_growth_limits` or `TotalAllocaSizeRecursiveCaller`, grepped
 2026-11-09); the refusal has the shape of LLVM's recursive-caller guard,
-narrowed to non-tail recursion and with no byte threshold. Next: a DESIGN re-audit of the rescope's delta, which mints on
+widened from a direct self-call to a cycle, narrowed to non-tail recursion,
+and with no byte threshold (§2 prior art, where the pins are now cited). Next: a DESIGN re-audit of the rescope's delta, which mints on
 PASS.
+
+## 9. Design re-audit, 2026-11-09
+
+`pipeline-audit` at DESIGN level, at `70dcdc03`, scoped to the rescope's ⚑
+notes. **Verdict: PASS.** Minted as `E306`. No file under `lib/` or `prog/`
+differs between `074481a2`, where the rescope measured, and `70dcdc03`.
+
+**Census re-run**, once, under `tools/contain/contain.sh -m 1024 -t 600`: the
+rescope's instrument (`census.py` with `OC=1`, in session `294b32ac`'s
+scratchpad `x11r/`) over `chirality_blob_file lib:prog prog/compiler.prog`
+built at `70dcdc03`, 21,859 lines and 1,060,315 B, byte-identical to the
+rescope's blob. It printed 1,911 defs, 1,728 reachable, 452 one-site
+functions, 116 tail, 147 non-tail one leaf, 189 non-tail multi-leaf, 263
+tail or one-leaf, **115 refused (66 tail, 49 non-tail)**, 148 taken, every
+figure of §5's right column. The instrument's cycle test is the one §3 item 4
+now states: a component of two members or more, or one with a self-edge, and
+a non-tail edge with both ends inside it.
+
+**What holds.**
+- **The test is F1's case and no wider.** A caller outside every cycle has one
+  activation on the stack at a time; a tail-only cycle replaces its frame at
+  each step, since a tail pair lowers to `i-call; t-ret`
+  (`lib/lowering/upper/lower.chiral:384-395`) and emits as `mov rsp, rbp;
+  pop rbp; jmp` (`lib/lowering/x64/mach.chiral:1075-1081`). Today's demotion
+  past six arguments (`lib/lowering/mach/emit-core.chiral:427-433`, `:441`) is
+  a call that stacks, and reading the flag through `tail-call-of` on the `NFn`
+  counts it non-tail, so the test refuses it. Under `E266`'s area it stays a
+  jump and the count re-pins (§6).
+- **A named limit the gate measures.** The catalog row states the refusal and
+  its 115; the ledger row carries the refusal count pinned at build beside the
+  inline count, two refused fixtures (a tail site and a one-leaf non-tail site
+  in a caller that recurses non-tail), and two mutants with predicted red
+  sets. The limit cannot grow unseen: a wider test raises the pinned count.
+- **`E301` both ways.** What `X11` gains is the re-ask of `:767` on a frame of
+  spill words and the O10 interaction; nothing in its build reads a
+  placement (§6, size).
+- **§8's PASS conditions did not regress.** Termination by the pool's size
+  under deletion, with the count and the self-site test re-read on the current
+  pool, stands in §3 and question 7, beside `FD-51` §3's ancestor check
+  (`records/findings.md:1185`), which returns only with `X15`. The use count
+  the tree lacks (`optimize.chiral`'s `dead` answers "used at all") is computed
+  as §3 item 1 says, `block-calls` totalled over the pool. The renaming's
+  three conditions, the re-erasure refusal, the entry threading and the seat
+  order are unchanged.
+- **Decision discipline.** `:767` stays `unreviewed`; the refusal keeps
+  today's call at every contested site and decides none of its options.
+  Question 15 defers to `E301`, minted at `design` (`docs/elements/ledger.md:554`).
+
+**FIXes made here.**
+- Tier: the rescope cited a line of the session's dispatch queue as the author's
+  direction in three places. The cited line is session text under the author's
+  instruction to pick six performance items, and quotes no ruling on `X11`.
+  The verdict paragraph, question 15 and §8's note now read the rescope as the
+  session's interim, with no `.planning/` citation.
+- §3 item 4: "a component that holds a non-tail `i-call`" read on every
+  singleton refuses any caller with a non-tail call. Made exact: a cyclic
+  component, an edge between two members. The tail flag is read on the `NFn`,
+  with the demotion stated; the citation widened from `:434-441` to
+  `:423-446`; the frame argument cited.
+- §3 item 4: "under inlining it only gains sites" is stronger: the refused set
+  is invariant under every admitted inline, proved in place. The ledger row's
+  mutant "the test computed once before the pass" was therefore equivalent:
+  no fixture can show it. Replaced by a mutant that counts every non-tail call
+  a member holds, convicted by the pinned count and by `go`'s call to
+  `s-round`.
+- §2 prior art: the owed research is in the pins (GCCIPAINLINE:269, :557,
+  :2615-2617; LLVMINLCOST:162-166, :2810-2812, :2926-2931), and LLVM's guard
+  reads a direct self-call only. The catalog row cites it as the refusal's
+  precedent.
+- §6: Phase 107 named; `E301` stated as no dependency; `E266`'s effect on the
+  pinned count stated. §5's limit: the source census reads tail syntactically,
+  the pool through `tail-call-of`.
+
+**Residue for the session.**
+- The roster cell at `docs/arcs/emitted-speed-arc.md:337` carries the
+  2026-11-07 rule and not the rescope's refusal.
+- If the rescope is to cite an author direction, the session records it in
+  `records/author-calls.md`, appended, as it did for `:621` and `:629` on
+  2026-11-08.
+- The `FD` row beside `FD-51` §2 on the two stack guards, from the pins above.
+
+**Next step.** `design-to-spec` on `E306`.
