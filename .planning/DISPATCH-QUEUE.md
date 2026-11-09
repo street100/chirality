@@ -1412,3 +1412,5 @@ Supersedes the 2026-11-08 evening block; the "Added after" notes between carry t
 **Author calls:** `:759` asked and open (call 3 of the batch); then `:760` to `:767`, `:772` to `:775`. Choices open to veto: `E83`'s mark compare, freed-cell zero and absent pop verify; the wordings in `E276`, `E278` (`#(unresolved)`), `E279`; `E84`'s fill widening; `E290`'s t19; `E291`'s c2/c3.
 
 **Added after the CK47 design.** Shape C: `infer-pi-lin`/`infer-pi2` quote each non-Pi domain and codomain and refuse a normal form holding `unresolved` (new arms `jg-pi-dom-unresolved`, `jg-pi-cod-unresolved`, messages in the `#(unresolved)` form, the word open to veto); after `E278`/`E279`. Open for its audit: f11 (a nested Pi domain reached by a beta step), f10 (an extern whose codomain reads unresolved), f6 (a data field type cannot name a primitive), a census that skips multi-line signatures. Queue: **MO175** `pipeline-audit` DESIGN on `CK47`.
+
+**Added after the E310 SPEC draft.** Phase 112; no image bytes move (only `corpus.tsv`'s prose-lint row); C1 == C2; Phase 70's M3 pin stays, M1 moves, new M4 and M5 restore `$lit`/`$b`. Queue: **MO176** `pipeline-audit` SPEC on `E310`.
