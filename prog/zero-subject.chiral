@@ -97,7 +97,8 @@
 (def zs-elf (=> (List TIFn) I64)
   (lam (fns)
     (case (emit (app-tfn fns (app-tfn native-lib link-lib)) nil)
-      ((pair code offs)
+      ((asm-dup l) (do (trace (str-cat "duplicate label: " l)) 1))
+      ((asm-ok code offs)
         (do (put (bytes->str (assemble-elf code (zs-off (offs-lookup offs "zs-entry")) (zs-off (offs-lookup offs "heapptr"))
               (zs-off (offs-lookup offs "heapbase")) (zs-off (offs-lookup offs "heapend")) (zs-off (offs-lookup offs "heapreserve"))))) 0)))))
 

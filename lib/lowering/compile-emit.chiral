@@ -11,7 +11,7 @@
 ; tal-ssa (the TIFn/ti-tcase name collision), hence it takes NFns, not SSA TFns.
 ; ===========================================================================
 
-(import "lowering/x64/emit")            ; emit : (List TIFn) (List Bytes) => (Pair Bytes offsets)
+(import "lowering/x64/emit")            ; emit : (List TIFn) (List Bytes) => AsmR (bytes + offsets, or a duplicate label)
 (import "lowering/tal/reify")           ; reify-fn : NFn -> tal-ir TIFn ; NFn (erased-nf)
 (import "lowering/tal/bytes")           ; native-lib : the byte/string runtime routines
 (import "lowering/tal/sys-linkage")         ; E70: link-lib -- the wrap-* E51 wrappers + sys-lib crossings
@@ -150,7 +150,7 @@
                         (+ (+ load-base code-off) (+ entry-stub-len heapreserve-off)))
             code))))
 
-; ---- the offsets lookup (emit returns (List (Pair Str I64))) ------------------
+; ---- the offsets lookup (emit's asm-ok carries (List (Pair Str I64))) ----------
 (declare offs-lookup (-> (List (Pair Str I64)) Str (Maybe I64)))
 (def offs-lookup (lam (os name)
   (case os (nil (none))
@@ -158,7 +158,7 @@
 
 ; THE EMIT ENTRY: reify NFns -> emit -> stub + elf-file -> the executable bytes.
 ; `=>` because `emit` is effectful (the process arrow); the composition is pure
-; codegen otherwise. elf-ok bytes / elf-err msg (entry label missing from emit).
+; codegen otherwise. elf-ok bytes / elf-err msg (no entry label, or a duplicate label).
 (data ElfR () (elf-ok (bytes Bytes)) (elf-err (msg Str)))
 (declare strs->bytes (-> (List Str) (List Bytes)))
 (def strs->bytes (lam (xs) (case xs (nil nil) ((cons x r) (cons (str->bytes x) (strs->bytes r))))))
@@ -392,7 +392,8 @@
       ((some d) (elf-err (str-cat "duplicate label (an object def collides with the linked runtime): " d)))
       (none
     (case (emit image (strs->bytes lits))
-      ((pair code offs)
+      ((asm-dup l) (elf-err (str-cat "duplicate label (the emitter defines this label for itself): " l)))
+      ((asm-ok code offs)
         (case (offs-lookup offs entry)
           (none      (elf-err (str-cat "no emitted label for entry " entry)))
           ((some off)

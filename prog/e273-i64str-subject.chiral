@@ -50,6 +50,7 @@
 (def e273-i64str-subject (=> I64 I64)
   (lam (n)
     (case (emit (app-tfn (cons e273s-entry nil) (app-tfn native-lib link-lib)) nil)
-      ((pair code offs)
+      ((asm-dup l) (do (trace (str-cat "duplicate label: " l)) 1))
+      ((asm-ok code offs)
         (do (put (bytes->str (assemble-elf code (e273s-off (offs-lookup offs "e273s-entry")) (e273s-off (offs-lookup offs "heapptr"))
               (e273s-off (offs-lookup offs "heapbase")) (e273s-off (offs-lookup offs "heapend")) (e273s-off (offs-lookup offs "heapreserve"))))) 0)))))

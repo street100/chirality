@@ -53,8 +53,9 @@
       (nil acc)
       ((cons a rest)
         (case a
-          ; labels are globally unique (emit-elf REFUSES duplicates), so a
-          ; plain cons builds the table -- the old alist-put replace scan was
+          ; a plain cons builds the list, in placement order reversed; each
+          ; label's uniqueness is checked where the list becomes the table, in
+          ; offs->tree (E272) -- the old alist-put replace scan was
           ; O(labels^2) across a self-compile-sized program
           ((a-label l) (place rest off (cons (pair l off) acc)))
           ((a-align n) (place rest (align-off off n) acc))
@@ -63,15 +64,21 @@
 ; resolution runs once per relocation (~15k on a self-compile) against ~6k
 ; labels: the linear alist scan was the emit's dominant cost (~10^8
 ; interpreted string compares). An E27 ordered Map (log n) replaces it; the
-; RETURNED offs table stays a list (compile-emit + the python harness read it).
+; RETURNED offs table stays a list (`emit-elf-m` and `zero-subject` read it).
 
-(def offs->tree (-> (List (Pair Str I64)) (Map Str I64) (Map Str I64))
+; E272: each label enters the table once. A label already held comes back
+; as a value, so every caller of `assemble` reports it where it reports a
+; failed emit; the table never keeps one definition and drops the other.
+(data TblR () (tbl-ok (t (Map Str I64))) (tbl-dup (label Str)))
+(def offs->tree (-> (List (Pair Str I64)) (Map Str I64) TblR)
   (lam (xs acc)
     (case xs
-      (nil acc)
+      (nil (tbl-ok acc))
       ((cons p rest)
         (case p ((pair l o)
-          (offs->tree rest (m-insert Str I64 str-cmp l o acc))))))))
+          (case (m-insert-new Str I64 str-cmp l o acc)
+            ((some t) (offs->tree rest t))
+            (none (tbl-dup l)))))))))
 
 ; an unknown label is the assembler's alarm, not a guess
 (def resolve-label (=> Str (Map Str I64) I64)
@@ -157,13 +164,15 @@
   (lam (xs off offs)
     (bcat-all (mat-chunks xs off offs))))
 
-; assemble a chunk list into (machine code, label offset table)
-(def assemble (=> (List Asm) (Pair Bytes (List (Pair Str I64))))
+(data AsmR () (asm-ok (code Bytes) (offs (List (Pair Str I64)))) (asm-dup (label Str)))
+; assemble a chunk list into (machine code, label offset table), or the
+; first label it finds defined twice
+(def assemble (=> (List Asm) AsmR)
   (lam (xs)
     (let (offs (place xs 0 (the (List (Pair Str I64)) nil)))
-      (let (tree (offs->tree offs (m-empty Str I64)))
-        (the (Pair Bytes (List (Pair Str I64)))
-          (pair (materialize xs 0 tree) offs))))))
+      (case (offs->tree offs (m-empty Str I64))
+        ((tbl-dup l) (asm-dup l))
+        ((tbl-ok tree) (asm-ok (materialize xs 0 tree) offs))))))
 
 ; small helper the codegen and machines share
 (def one-b (-> Bytes (List Asm))

@@ -559,7 +559,7 @@
 
 ; the whole codegen, for any conforming machine; literal cells then the
 ; machine's once-per-program trailing material land after all code
-(def emit-with (=> Mach Alloc (List TIFn) (List Bytes) (Pair Bytes (List (Pair Str I64))))
+(def emit-with (=> Mach Alloc (List TIFn) (List Bytes) AsmR)
   (lam (m disc fns lits)
     (assemble (cat2 (emit-program m disc fns 0 false)
                     (cat2 (emit-data m lits 0) (mach-fin m))))))
@@ -567,13 +567,13 @@
 ; same, with a target-supplied peephole over the Asm list before assembly
 ; (the x64 machine passes its byte-level residency pass; a target with no
 ; peephole uses plain emit-with)
-(def emit-with-peep (=> Mach Alloc (-> (List Asm) (List Asm)) (List TIFn) (List Bytes) (Pair Bytes (List (Pair Str I64))))
+(def emit-with-peep (=> Mach Alloc (-> (List Asm) (List Asm)) (List TIFn) (List Bytes) AsmR)
   (lam (m disc peep fns lits)
     (assemble (peep (cat2 (emit-program m disc fns 0 false)
                           (cat2 (emit-data m lits 0) (mach-fin m)))))))
 
 ; rd-param: same, with param-register residency ON during emission
-(def emit-with-param (=> Mach Alloc (-> (List Asm) (List Asm)) (List TIFn) (List Bytes) (Pair Bytes (List (Pair Str I64))))
+(def emit-with-param (=> Mach Alloc (-> (List Asm) (List Asm)) (List TIFn) (List Bytes) AsmR)
   (lam (m disc peep fns lits)
     (assemble (peep (cat2 (emit-program m disc fns 0 true)
                           (cat2 (emit-data m lits 0) (mach-fin m)))))))

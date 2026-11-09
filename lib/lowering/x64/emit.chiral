@@ -5,11 +5,11 @@
 
 (def rd-truthful (-> (List Asm) (List Asm)) (lam (a) a))
 
-(def emit-truthful (=> (List TIFn) (List Bytes) (Pair Bytes (List (Pair Str I64))))
+(def emit-truthful (=> (List TIFn) (List Bytes) AsmR)
   (lam (fns lits) (emit-with-peep x64 alloc-growing rd-truthful fns lits)))
 
-(def emit (=> (List TIFn) (List Bytes) (Pair Bytes (List (Pair Str I64))))
+(def emit (=> (List TIFn) (List Bytes) AsmR)
   (lam (fns lits) (emit-with-peep x64 alloc-growing x64-peep fns lits)))
 
-(def emit-param (=> (List TIFn) (List Bytes) (Pair Bytes (List (Pair Str I64))))
+(def emit-param (=> (List TIFn) (List Bytes) AsmR)
   (lam (fns lits) (emit-with-param x64 alloc-growing x64-peep fns lits)))
