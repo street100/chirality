@@ -1282,3 +1282,5 @@ RELEASE bin/chirality-bin: 294b32ac, E272 at `58fc1e25` (binary `ff0f419d`, 2,04
 LOCK bin/chirality-bin: 294b32ac for E265 from `58fc1e25`.
 
 **Added after the X16 design.** Two elements: value numbering on the typed pool after `X11` and `E264` (no linear or `tt-word` result, emptied at a region scope), and constant cells in the data section (GHC's static closures); FD-184. Measured 191 repeated pure-call sites, 394 closed constructor values, 1,303 nullary references. PRB-195 (the kernel writes into an immutable interned literal) owned by `memory-discipline/M16`, opened; it blocks `X16`. `X21` (loop-invariant hoisting) opened. `:773`'s row gains the key contract. MO12 gains CWE 471 and 1037. Queue: **MO136** `revisit` `LE29`'s cell to name the shared constant cell; **MO137** a bank for identity and sharing (`tools/doc/doc.py new-bank`); **MO138** `pipeline-audit` DESIGN on `X16`.
+
+**Added after Shard 7's sweep.** `docs/banks/attack-position.md` "Shard 7, the crossing" (nine classes) and FD-185, for `memory-discipline/M16`. Queue: **MO139** pin FD-185's sources.

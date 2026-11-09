@@ -133,7 +133,7 @@ The position `memory-discipline/M3` (`E83`) takes under CI21 (`.planning/DISPATC
 CWE 129 (`CVCWECSV:112`), 839 (`:675`), 1342 (`:922`), and a secret index as an
 address, 208 (`:182`); an offset plus a length that wraps before the bounds comparison, 190 (`:165`), 680 (`:578`), found by `E267`'s sweep (PRB-180, PRB-181).
 
-### Shard 7: the crossing · **unswept**
+### Shard 7: the crossing · **swept (2026-11-08), table at "Shard 7, the crossing" after Shard 8**
 
 An extern, a syscall, a port. CWE 843 (`CVCWECSV:678`), 822 (`:658`),
 686 (`:584`), 170 (`:147`). Owners named in [[bug-classes]]: `enforcement/N70`
@@ -220,3 +220,20 @@ profile choices there; the classes a free draws are listed here.
 
 - [[bug-classes]]: the register a class found here joins.
 - `.claude/skills/element-design/SKILL.md`: the position sweep that reads this bank.
+
+### Shard 7, the crossing: a value handed to the kernel or an extern, and what comes back · **swept (2026-11-08)**
+
+The position `memory-discipline/M16` designs first: a cell passed to a system call that writes it, and every extern whose declared type is the only thing standing between a program and the host. Researched inline, `records/findings.md` FD-185. `enforcement/N70`'s extern table carries the types; `E262` (a compiler-known name loads only at its fixed type) is the precedent for a checked signature.
+
+| class | CWE | incident | held by |
+|---|---|---|---|
+| the kernel writes past the cell it was handed (an out-buffer length larger than the cell) | 787, 120 | PRB-177: `nb-poll` takes a count unrelated to its cell | `M16`: the out-buffer is a sized mutable type and the length passed is the type's, never a separate argument |
+| the kernel writes into a cell the program holds as immutable, or into a shared copy | 471 | PRB-195: an interned literal changed by `nb-poll` | `M16`: `Bytes` unconstructible at an out-buffer seat; the out-buffer a fresh mutable cell |
+| an extern declared at a type that differs from what the routine does | 686, 843 | Rust FFI: a mismatched `extern` signature is undefined behaviour the compiler cannot catch (FD-185) | `E262`'s fixed-type table for compiler-known names; `N70` for every extern |
+| a value forged from an integer at a capability or handle type | 822, 843 | `E262`'s probe P1 forged an `Fd` from an integer (exit 139) | the atom pin of `E262`; handles linear (`E260`, `checker-core/CK31`) |
+| an argument truncated at the crossing (a 64-bit value read as 32) | 197, 681 | a seccomp-bpf bypass from 32-bit arguments passed in 64-bit registers (oss-security, October 2026, FD-185) | gate: every syscall argument's width named in its row, and a value above it refused before the call |
+| a string passed without its terminator, or with an interior NUL | 170, 158 | | type: a path or name crosses as a counted string the routine terminates; interior NUL refused |
+| a kernel error code read as a value, or one exit code carrying two meanings | 393, 252 | `E83`'s audit: exit 233 was also `-ENFILE` passed through by `nb-arena-fail` | errors as values (`errors-as-values` arc); exit codes unique per meaning, checked by the gate that names them |
+| a value read from shared memory twice, changed between the reads (double fetch) | 367 | not pinned by this search | limit: no shared-memory crossing exists today; the first design that adds one sweeps it |
+| a call the program's effect row did not grant | 862 | | the effect row (`E39`), and `unknown-program/UP` rows for code nobody trusted |
+
