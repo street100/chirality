@@ -2843,7 +2843,7 @@
 - state:    OPEN
 - found:    2026-11-09, by `lowering-and-emit/LE47`'s design (`docs/arcs/parts/lowering-and-emit-LE47.md`)
 - claim:    The x64 encoder assumes `true` at tag 0 and reads no declaration, and a program without the prelude may declare `(data Bool () (false) (true))` with `(extern =i (-> I64 I64 Bool))`.
-- measured: `(case (=i n n) (true 42) (false 7))` exits 7, and the same compare through a def exits 7; with the normal order both exit 42. `(=i 3 3)` reads right only because the optimizer folds it by name, which is likely what `docs/arcs/parts/enforcement-N70.md:85` (P6, "A forged `Bool` is loud or harmless today") measured; that claim is wrong for an unfolded compare. Probes `f0`, `f1`, `s0`, `s1`, `b3` under the session scratchpad's `le47/`.
+- measured: `(case (=i n n) (true 42) (false 7))` exits 7, and the same compare through a def exits 7; with the normal order both exit 42. `(=i 3 3)` reads right only because the optimizer folds it by name, which is likely what `docs/arcs/parts/enforcement-N70.md:85` (P6, "A forged `Bool` is loud or harmless today") measured; that claim is wrong for an unfolded compare. Probes `f0`, `f1`, `s0`, `s1`, `b3` under the session scratchpad's `le47/`. ⚑ *Wider, measured by `LE47`'s DESIGN audit: a `Bool` with a third constructor inverts (`x3`, exit 7), renamed constructors invert (`x6`, `(no) (yes)`, exit 7), and a `Bool` with a field segfaults (`x4`, exit 139). `E262`'s gate holds no `Bool` row, so `E309`'s phase carries these as load refusals.*
 - checked:  2026-11-09
 - owner:    `E262` closes the program-side route at load (its `Bool` pin); `lowering-and-emit/LE47` closes a reordering of `Bool` and its pin together inside the tree
 

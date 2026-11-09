@@ -5,7 +5,7 @@ title: the x64 encoder takes the word a satisfied comparison writes, and the tag
 kind: law
 origin: new
 req: 1
-status: draft
+status: audited
 updated: 2026-11-09
 ---
 
@@ -29,7 +29,9 @@ census ran.
   built-in tag outside the hand libraries, the `Unit` a bound crossing writes in
   erase, is resolved through `Unit`'s declaration. A phase builds a generation
   with `Bool`'s constructors swapped in its declaration and its pin and reads
-  every comparison right.
+  every comparison right. The generation is built in two steps, because a
+  compiler refuses a program whose `Bool` differs from the pin compiled into it
+  (§5 question 8).
 - **Serves:** requirement 1 of [[arcs/lowering-and-emit-arc]], *"Every root that
   verifies an element of this arc is dispatched by a phase"*
   (`docs/arcs/lowering-and-emit-arc.md:179`), the row's own `req` cell at `:681`.
@@ -54,14 +56,14 @@ as a string, for `op-eqi`, `op-lti`, `op-lei`, `setcc` and `tag 0`, then read.
 | site | what it states | source of the fact |
 |---|---|---|
 | `lib/lowering/x64/mach.chiral:371`, `:373`, `:375` (`op-bytes`, `:355`) | register compare: `setne` (149), `setge` (157), `setg` (159), so a satisfied compare writes 0; `true` at tag 0 and `Bool` an immediate word | the comment at `:347`, *"Bool is tag 0 = true"* |
-| `mach.chiral:1025`, `:1029`, `:1033` (`bini`) | immediate compare, the same three setcc bytes; the non-imm32 arms at `:1027`, `:1031`, `:1035` fall back to `op-bytes` | the same. The row's text names `:371`, `:373` and `:1227-1229`; these three and `:375`, `:1231` are the rest |
+| `mach.chiral:1025`, `:1029`, `:1033` (`bini-body`, `:987`, shared by `x-bini` at `:1057` and `x-binir` at `:1562`) | immediate compare, the same three setcc bytes; the non-imm32 arms at `:1027`, `:1031`, `:1035` fall back to `op-bytes`. Nine arms over the three compares, six of them writing a setcc byte | the same. The row's text names `:371`, `:373` and `:1227-1229`; these three and `:375`, `:1231` are the rest |
 | `mach.chiral:1221-1231` (`fjc-cc`) | fused branch: `(=i tag 0)` picks the negated jcc, any other tag the direct one | the comment at `:1218-1219`, *"(true = tag 0)"* |
 | `lib/lowering/tal/erase.chiral:338` | a bound crossing typed `Unit` overwrites `dst` with `(n-con dst 0)`: `unit` at tag 0, `Unit` an enum | the comment at `:325`, *"declared Unit result (tag 0)"* |
 | `lib/lowering/upper/seal-erase.chiral:37`, `lib/lowering/upper/lower.chiral:231` | `Unit`/`unit` by name | erase's lookup (`erase.chiral:309`, `ctor-tag`; under `E294`, `find-ddata` and `dctor-index`, `:51`, `:55`) |
 | `lib/lowering/upper/optimize.chiral:59`, `:92` | a folded comparison builds `Bool`/`true` or `false` by name | the same lookup |
 | `erase.chiral:331` (`is-unit-ty`) | tests the type's name, no tag | none needed |
 | `lib/lowering/tal/sys.chiral`, `lib/lowering/tal/bytes.chiral` | 68 constructions and 164 compare cases by number | `E300` (`docs/arcs/parts/lowering-and-emit-LE41.md` §2) |
-| `lib/lowering/tal/eval.chiral:97-106` | no comparison at all: `=i` answers `(v-i64 0)`, a word no case reads | an evaluator with no importer, kept by name (`E294` SPEC `:73`) |
+| `lib/lowering/tal/eval.chiral:97-106` | no comparison at all: `=i` answers `(v-i64 0)`, a word no case reads | an evaluator with no importer, kept by name (`E294` SPEC `:74`) |
 
 `Maybe`, `List` and `Ord` appear in no site of the lowering outside the hand
 libraries. `Ord` (`lib/prelude/ord.chiral:14`) is built in source
@@ -71,13 +73,30 @@ tag, resolved at erase, into `fjc` (`lib/lowering/mach/emit-core.chiral:418`),
 so the tag is declaration-derived and only the polarity `fjc-cc` maps it to is
 assumed.
 
+Every other reader of a compare result was checked for a polarity of its own.
+`fused-of` admits a fused branch only for an `op-cmp?` instruction followed by
+an unboxed case on its destination (`emit-core.chiral:385-399`), and every
+fused jcc is `x-fjc`'s, which calls `fjc-cc` (`mach.chiral:1241-1245`); `e-jcc`
+has no other producer (`lib/lowering/mach/asm-reloc.chiral:121`). The
+materialized word is `setcc al; movzx` (`x-setcc`, `mach.chiral:153-155`), so it
+is 0 or 1 and the dense-tag readers, the `cjne` chain and the lookup tables
+(`emit-core.chiral:225`, `:233-256`), read it against tags erase resolved.
+`x64-peep` matches store and load pairs only (`peep-hit`, `mach.chiral:1265`).
+The optimizer's fold builds `true` or `false` from the host's own `=i` by name
+(`bool->cn`, `optimize.chiral:59`; `fold-cmp`, `:69-73`), so it states no tag.
+
+Two readers outside `lib/lowering/` apply `op-bytes` by its one-argument face:
+`E284`'s probe (`tools/test/samples/e284/op-probe.prog:83`) and the mutant
+needles of `tools/test/op-agree.sh:104-137`, which `edit` refuses when a needle
+matches no line (`:51-57`).
+
 ### Where the declaration lives
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
 | `Bool`, `Unit`, `Maybe`, `List` declared | `lib/prelude/prelude.chiral:17`, `:18`, `:23-28` | built | every program importing the prelude |
 | the compare externs typed `Bool` | `prelude.chiral:64-66` | built | `op-parse` at erase (`erase.chiral:143-145`) |
-| `E262`: 16 op rows, `=i`, `<i`, `<=i` among them, and `Bool` pinned | `docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md:151`, `:17-25`; `lib/lowering/tal/known-externs.chiral` does not exist yet | design (`docs/elements/ledger.md:515`) | nothing |
+| `E262`: 16 op rows, `=i`, `<i`, `<=i` among them, and `Bool` pinned | `docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md:151`, `:17-25`; `Bool` and `Unit` among the pins at `docs/arcs/parts/enforcement-N70.md:95-96`; `lib/lowering/tal/known-externs.chiral` does not exist yet | design (`docs/elements/ledger.md:515`) | nothing |
 | `E294`: a constructor resolved inside its named type | `docs/elements/specs/E294-constructor-resolved-through-own-data-SPEC.md:59-65` | design (`ledger.md:547`) | nothing |
 | `E265`: `data-class` reads a constructor list as carrier, enum, transparent or cell | `erase.chiral:79`, `:94` | built (`ledger.md:518`) | erase |
 | `E300`: a resolver over `E262`'s `known-pins`, called in `emit-elf-m`, tag as the constructor's index | `docs/arcs/parts/lowering-and-emit-LE41.md:260-292` | design (`ledger.md:553`) | nothing |
@@ -91,12 +110,16 @@ declarations. The encoder runs after erase and holds no declaration list, so
 
 | # | subject | result |
 |---|---|---|
+| `b0` | prelude imported, `(case (=i 3 3) (true 42) (false 1))` | exit 42 |
 | `b2` | prelude imported, then `(data Bool () (false) (true))` | refused at load, `data redeclared: Bool` |
 | `f0` | no prelude; `(data Bool () (true) (false))`, `(extern =i (-> I64 I64 Bool))`, `(case (=i n n) (true 42) (false 7))` | exit 42 |
 | `f1` | `f0` with `(data Bool () (false) (true))` | **exit 7.** The fused branch reads `n == n` as false |
 | `s0` | `f0`'s `Bool`, the compare passed to `(pick b)`, a def casing `true` to 42 | exit 42 |
 | `s1` | `s0` with the swapped `Bool` | **exit 7.** The materialized setcc word reads as `false` |
 | `b3` | `f1` with `(=i 3 3)` in place of `(=i n n)` | exit 42: `optimize.chiral:92` folds the compare to `true` by name |
+| `x3` | `f1` with a third constructor, `(data Bool () (false) (true) (maybe))`, and a `maybe` arm | **exit 7**, inverted |
+| `x4` | `s1` with `(data Bool () (true (w I64)) (false))`, `pick` binding `w` | **exit 139.** The setcc word is read as a cell |
+| `x6` | `f1` with the constructors renamed, `(data Bool () (no) (yes))`, arms `yes` 42 and `no` 7 | **exit 7**, inverted; with `(yes) (no)` it reads 42 |
 
 `docs/arcs/parts/enforcement-N70.md:85` records P6, a swapped `Bool` with no
 prelude, as reading right both ways and concludes *"A forged `Bool` is loud or
@@ -104,8 +127,12 @@ harmless today"*. `f1` and `s1` contradict that for every comparison the
 optimizer does not fold; `b3` shows the folded case reads right, which is the
 likely reading P6 took. With `E262` built the program-side route closes at load,
 since `=i`'s row names `Bool` and a program's `Bool` must equal the pin
-(`E262` SPEC `:17-25`). The in-tree route stays open: `prelude.chiral:18` and
-the pin reordered together load cleanly and every compiled comparison inverts.
+(`E262` SPEC `:17-25`); `x3`, `x4` and `x6` close the same way, each `Bool`
+differing from the pin. `E262`'s gate carries no `Bool` row: its pin rows name
+`Fd`, `BePeekR`, `Reap` and `Pool` (`E262` SPEC `:263-277`), so this element's
+phase carries `f1`, `s1`, `x3`, `x4` and `x6` as refusals. The in-tree route
+stays open: `prelude.chiral:18` and the pin reordered together load cleanly and
+every compiled comparison inverts.
 
 ### Prior art
 
@@ -145,15 +172,17 @@ leans on either.
   resolver for `Bool` in `E262`'s `known-pins`, refuses an `elf-err` naming the
   pin unless its constructors are exactly `true` and `false` and its class is
   `dc-enum`, and passes `true`'s index `bt` into `emit`. `x64` becomes
-  `(x64-at bt)`; `op-bytes` and `bini` choose setcc by `(op, bt)`: `bt` 0 gives
+  `(x64-at bt)`; `op-bytes` and `bini-body` choose setcc by `(op, bt)`: `bt` 0 gives
   `setne`/`setge`/`setg` (today's), `bt` 1 gives `sete`/`setl`/`setle`
   (148/156/158). `fjc-cc` tests `(=i tag bt)`. The three `emit.chiral` entries
   and the two generators that call `emit` directly
   (`prog/zero-subject.chiral:99`, `prog/e273-i64str-subject.chiral:52`) pass the
   same `bt` from the same call, as `E300` question 10 has them call its
-  resolver. `erase.chiral:338` builds `(i-con dst "Unit" "unit" nil ty)` and
-  erases it through the `i-con` arm.
-- **Costs:** about 70 lines over six files (§6). The `x64` constant becomes a
+  resolver. `E284`'s probe passes `bt` where it applies `op-bytes`
+  (`op-probe.prog:83`), and the three `op-agree.sh` needles that quote
+  `(op-bytes op)` (`:104-137`) are respelled to match. `erase.chiral:338` builds
+  `(i-con dst "Unit" "unit" nil ty)` and erases it through the `i-con` arm.
+- **Costs:** about 75 lines over eight files (§6). The `x64` constant becomes a
   function of one word. Waits on `E262` and `E300`.
 - **Forbids:** a tag written in the encoder; a `Bool` reorder that inverts
   comparisons, since the setcc and the pin read one text; a `Bool` with a field
@@ -196,8 +225,11 @@ leans on either.
 | 3 | What `Bool` must be for the encoder | RESOLVED: exactly `true` and `false`, both nullary, class `dc-enum` | the setcc word is a bare tag (§3 item 2); `E265`'s `data-class` (`erase.chiral:94`) answers the form, and any other shape is refused naming the pin |
 | 4 | The `Unit` literal at `erase.chiral:338` | RESOLVED: folded into this element | it is the census's one other built-in tag written outside the hand libraries, same law; three lines through the `i-con` arm `E294` rewrites (`E294` SPEC `:190-197`); a separate element would be ceremony over one constructor |
 | 5 | The hand libraries' literals and the 164 compare cases | DEFERRED(`E300`) | `E300` question 4 (`LE41.md:338`) rewrites them as `Bool` dispatches against the same pin |
-| 6 | `tal/eval`'s missing comparisons | RESOLVED: outside this row | `eval.chiral` states no tag (`:97-106`), has no importer, and `E294` keeps its dispatch by name (`E294` SPEC `:73`) |
+| 6 | `tal/eval`'s missing comparisons | RESOLVED: outside this row | `eval.chiral` states no tag (`:97-106`), has no importer, and `E294` keeps its dispatch by name (`E294` SPEC `:74`) |
 | 7 | Order against `E294`, `E300`, `E265` | RESOLVED: after `E262`, `E294` and `E300`; `E265` is built | §6 |
+| 8 | How the swapped generation is built | RESOLVED: two steps. G1 is the committed compiler run over source with only the pin swapped; G2 is G1 run over source with the pin and `prelude.chiral:18` swapped, and G2 rebuilt by itself equals itself | the load check compares a program's `Bool` with the table compiled into the running compiler (`E262` SPEC `:17-25`, `:150`), so the committed compiler refuses a swapped prelude. G1 holds the swapped pin and the unswapped prelude, which the committed compiler loads, and reads `bt` 1 from its own pin; a prelude-free subject whose `Bool` is `false` first is G1's program-side match. This is the stage split GHC uses for a change to a wired-in type, and it is unpinned and owed to `research` with §2's prior art; nothing here leans on it |
+| 9 | Where the form refusal is reachable | RESOLVED: through the refusal function over a constructed pin list | a pin with a field, a third constructor or renamed constructors needs a prelude that agrees, and a compiler source whose cases over that `Bool` load (`x3` needed a third arm to load); the phase applies the refusal to a pin list built in the probe, the way `E284`'s probe applies `op-parse` and `op-bytes` |
+| 10 | PRB-212's program-side repros | RESOLVED: rows of this element's phase | `E262` closes them at load and its gate has no `Bool` row (§2 Probes); the phase reads `f1`, `s1`, `x3`, `x4` and `x6` refused at load naming `Bool` under the unswapped compiler, and `f0`, `s0` refused under G1, where `f1`, `s1` and `b3` read 42 |
 
 ## 6. The mint packet
 
@@ -208,14 +240,16 @@ leans on either.
 - **Band:** `UNASSIGNED`. The arc reserves no block (the arc's preamble,
   *reserved element block: none*).
 - **Catalog row:**
-  `| E<NN> | **The encoder reads Bool's true tag from its declaration**: emit-elf-m reads Bool through E300's resolver over E262's pin, refuses unless it is exactly true and false, nullary, dc-enum, and passes true's index bt to emit; x64 becomes x64-at bt, op-bytes and bini choose setcc by op and bt, fjc-cc tests the branch tag against bt; erase's bound Unit crossing builds unit through the i-con arm | law | none | own | the encoder stated true at tag 0 in nine setcc arms and fjc-cc with no reader of Bool; a Bool declared (false) (true) inverts every unfolded comparison (probes f1, s1) | lowering-and-emit |`
+  `| E<NN> | **The encoder reads Bool's true tag from its declaration**: emit-elf-m reads Bool through E300's resolver over E262's pin, refuses unless it is exactly true and false, nullary, dc-enum, and passes true's index bt to emit; x64 becomes x64-at bt, op-bytes and bini-body choose setcc by op and bt, fjc-cc tests the branch tag against bt; erase's bound Unit crossing builds unit through the i-con arm | law | none | own | the encoder stated true at tag 0 in nine setcc arms and fjc-cc with no reader of Bool; a Bool declared (false) (true) inverts every unfolded comparison (probes f1, s1) | lowering-and-emit |`
 - **Ledger row:**
-  `| E<NN> | encoder | design | **The encoder reads Bool's true tag from its declaration.** bt from E262's Bool pin through E300's resolver in emit-elf-m, refused unless true and false nullary dc-enum; x64-at bt; op-bytes, bini, fjc-cc by bt; erase.chiral:338 through i-con. Check: a phase, a generation built with Bool and its pin swapped reads f0's and s0's subjects at 42, a pin with a field refused naming Bool, C1 == C2 unchanged | lowering-and-emit |`
-- **Size:** about 70 lines over six files. `mach.chiral` about 30: nine setcc
+  `| E<NN> | encoder | design | **The encoder reads Bool's true tag from its declaration.** bt from E262's Bool pin through E300's resolver in emit-elf-m, refused unless true and false nullary dc-enum; x64-at bt; op-bytes, bini-body, fjc-cc by bt; erase.chiral:338 through i-con. Check: a phase; under the unswapped compiler f0, s0, b0 at 42 and f1, s1, b3, x3, x4, x6 refused at load naming Bool; G1 (pin swapped) reads f1, s1, b3 at 42 and refuses f0, s0; G2 (pin and prelude swapped) rebuilds to itself and reads the same; the refusal over a pin list with a field, a third constructor, renamed constructors answers elf-err naming Bool; mutant MB, bt held at 0 in emit-elf-m, turns G1's f1 and s1 to 7; mutant MR, the refusal deleted, lets the fielded pin through; C1 == C2 unchanged | lowering-and-emit |`
+- **Size:** about 75 lines over eight files. `mach.chiral` about 30: nine setcc
   arms, `fjc-cc`, `x64-at` and its two comments (`:347`, `:1218-1219`) restated;
   `emit.chiral` about 6 for three entries; `compile-emit.chiral` about 15 for
-  `bt` and its refusal; the two generators about 2 each; `erase.chiral` about 4.
-  The phase and its swap overlay about 60 by `LE41`'s reorder phase. **Images:**
+  `bt` and its refusal; the two generators about 2 each; `erase.chiral` about 4; `op-probe.prog`
+  about 1 and `op-agree.sh`'s three needles about 3.
+  The phase, its two swap overlays and the refusal probe about 90, scaled from
+  `LE41`'s reorder phase. **Images:**
   no program image moves (§4 A). The compiler and every root whose closure holds
   `mach.chiral`, `emit.chiral`, `compile-emit.chiral` or `erase.chiral` move
   because their own source moves, so the BUILD RULE converges at `C1 == C2`
@@ -231,3 +265,25 @@ leans on either.
 - **Related:** [[arcs/lowering-and-emit-arc]], `lowering-and-emit/LE41`
   (`E300`), `lowering-and-emit/LE40` (`E294`), `enforcement/N70` (`E262`),
   `emitted-speed/X1` (`E265`), [[records/findings]] FD-151.
+
+## 7. DESIGN audit, 2026-11-09
+
+Measured at `HEAD` `3d8adcca`. Probes are single `bin/chirality run` calls under
+`tools/contain/contain.sh -m 1024 -t 60`, run one at a time, subjects at this
+session's scratchpad `le47/`. No compiler build, suite or census ran.
+
+**Verdict: PASS.** No author-tier FLAG.
+
+| # | check | finding |
+|---|---|---|
+| 1 | Citation truth | `mach.chiral:347`, `:371-375`, `:1025-1035`, `:1218-1231`, `:1700`, `erase.chiral:143-145`, `:325-338`, `prelude.chiral:17-28`, `:64-66`, `compile-emit.chiral:376`, the two generator lines, `E262` SPEC `:17-25`, `:151`, `E294` SPEC `:59-65`, `:190-197`, `LE41.md:324-330`, `:335`, `:338`, `:406` read as stated. FIX: the immediate arms live in `bini-body` (`:987`), shared by `x-bini` and `x-binir`; `Bool`'s place among the pins cited at `enforcement-N70.md:95-96`; `tal/eval`'s dispatch by name is `E294` SPEC `:74`, which the design cited as `:73` |
+| 2 | Phantom feature | nothing reads `Bool` in `lib/lowering/x64/` or `lib/lowering/mach/`; `f1`, `s1`, `x3`, `x6` invert and `x4` faults at `HEAD`. The delta is real. FIX: §2 now records the readers of a compare result checked for a polarity of their own (fused branch, `e-jcc`, `x-setcc`, `cjne`, lookup tables, `x64-peep`, the optimizer's fold) and found none outside the nine arms and `fjc-cc` |
+| 3 | Shape honesty | three distinct shapes; B refused on `LE41`'s own ground, C as A plus every image |
+| 4 | Decision discipline | #1 and #2 rest on `E262` SPEC and `LE41` §5; #5 defers to `E300`, minted. FIX: #8 to #10 added, each a consequence of a cited mechanism; none answers an author question |
+| 5 | Mint packet | band `UNASSIGNED` matches the arc; every `E#` named is minted. FIX: the check read `f0` and `s0` at 42 under a generation whose pin is swapped, where `E262` refuses both at load; the generation as stated is unbuildable from the committed compiler in one step (#8); `E284`'s probe and `op-agree.sh`'s needles break on `op-bytes`' new arity and were missing from the file count; no mutant was named. The check now carries the two-step generation, PRB-212's repros as refusals, the refusal probe, and mutants MB and MR |
+| 6 | Position sweep | the row builds no exposed-position primitive; it moves where an encoder constant comes from |
+
+**Prior art.** FD-151 pins `E262`'s side. GHC's comparison primops and OCaml's
+fixed immediates, and GHC's stage split for a wired-in change, stay unpinned and
+owed to `research`; no decision leans on them.
+
