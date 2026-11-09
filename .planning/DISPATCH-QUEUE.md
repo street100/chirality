@@ -1277,3 +1277,6 @@ The author: *"pick 6 items total to build. idc from what. Whatever is going to d
 **Added after the X18 design (blocked on `:775`).** Shape A: lexically scoped non-recursive joins in `TalTerm`, `NCode`, `TCode`, checked once under the binding's register file; Shape C refused. Measured 89 non-tail case sites outlined in the compiler, about 1,873 instructions, 41 spills. `emitted-speed/X20` (recursive joins, loops) opened. A bank for IR control flow is owed (`tools/doc/doc.py new-bank`): **MO133**.
 
 **Added after the CK53 audit (PASS, minted `E295`).** Every printer mark takes the `#(...)` form (`#(3)`, `#(u)`, `#(unresolved)`); "unresolved" stays open to the author's veto. PRB-192 settled; PRB-193 (`#u` capture) owned by `E295`; PRB-194 (shell resolver against the reader) owned by `file-types/K7`, opened. Queue: **MO134** `revisit` `E278`'s SPEC (`:162`, `:418`, `:601`, `:636`) and `E289`'s SPEC and catalog row for the `#(...)` marks; **MO135** `design-to-spec` on `E295`, its step 0 also measuring whether a source name can spell a lowering label (`$clo`, `$applyn`, `#spec`).
+
+RELEASE bin/chirality-bin: 294b32ac, E272 at `58fc1e25` (binary `ff0f419d`, 2,048,376 B).
+LOCK bin/chirality-bin: 294b32ac for E265 from `58fc1e25`.
