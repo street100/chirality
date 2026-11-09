@@ -128,7 +128,7 @@ The position `memory-discipline/M3` (`E83`) takes under CI21 (`.planning/DISPATC
 | a count kept wrong | 911 (`:684`) | | construction: no reference counts (CI21) |
 | a freed cell crossing a region mark | none pinned | | construction: a cell below the current mark is left to its region, `E82`'s enter and exit save and restore the list heads, `E82`'s enter empties the heads it saves, and `E82`'s copy neither frees nor pops (`M3` §9, §10) |
 
-### Shard 6: the index into a table · **unswept**
+### Shard 6: the index into a table · **swept by `E267`'s SPEC audit and `text-tools/P6`'s design (2026-11-08), each class answered in those artifacts**
 
 CWE 129 (`CVCWECSV:112`), 839 (`:675`), 1342 (`:922`), and a secret index as an
 address, 208 (`:182`); an offset plus a length that wraps before the bounds comparison, 190 (`:165`), 680 (`:578`), found by `E267`'s sweep (PRB-180, PRB-181).

@@ -1,0 +1,7 @@
+id: TTMUSLMEMCHR
+url: https://git.musl-libc.org/cgit/musl/plain/src/string/memchr.c?h=v1.2.5
+origin: raw
+pinned: 2026-11-09
+sha256: 9c641c12fbcc6acd2cc18f6d969d9ccdcf11b27fdfb1f47b8804206bbef05581
+lines: 27
+bytes: 697

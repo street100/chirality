@@ -1,0 +1,7 @@
+id: TTRSMEMCHR
+url: https://raw.githubusercontent.com/rust-lang/rust/1.82.0/library/core/src/slice/memchr.rs
+origin: raw
+pinned: 2026-11-09
+sha256: 2ead5cb28ce4e056b54c84cf6c21f554fd09bf774279111d49e9e3eff95f41db
+lines: 160
+bytes: 5792

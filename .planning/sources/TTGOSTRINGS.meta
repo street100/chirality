@@ -1,0 +1,7 @@
+id: TTGOSTRINGS
+url: https://raw.githubusercontent.com/golang/go/go1.23.0/src/strings/strings.go
+origin: raw
+pinned: 2026-11-09
+sha256: 829f0b0af2869d7158d59f5a5d7946273d01fe4952c04b623b65c7b6e0563993
+lines: 1246
+bytes: 32019
