@@ -5,7 +5,7 @@ title: closed arithmetic in a type index is normalized before comparison: `(+ 0 
 kind: law
 origin: new
 req: 3
-status: draft
+status: audited
 updated: 2026-11-09
 ---
 
@@ -24,7 +24,7 @@ updated: 2026-11-09
 
 Measured 2026-11-09 at `c1002ddf`, each probe one `bin/chirality check` under the containment cap; probe files in this session's scratchpad `ck37/`.
 
-- **Bank:** [[banks/verification]] carries the kernel as a whole and holds no shard for evaluation of primitives. [[banks/attack-position]] Shard 8 (`docs/banks/attack-position.md:142-173`) is the position: checking is run on code nobody trusted, and its checker-bomb row (`:166`) names "a type that doubles under normalization". No bank holds conversion's reduction rules; the shard census below is the kernel's own outline.
+- **Bank:** [[banks/verification]] carries the kernel as a whole and holds no shard for evaluation of primitives. [[banks/attack-position]] Shard 8 (`docs/banks/attack-position.md:142-173`) is the position: checking is run on code nobody trusted, and its checker-bomb row (`:162`) names "a type that doubles under normalization". No bank holds conversion's reduction rules; the shard census below is the kernel's own outline.
 
 ### 2.1 Where type-level terms meet
 
@@ -61,6 +61,8 @@ Measured 2026-11-09 at `c1002ddf`, each probe one `bin/chirality check` under th
 | b22, b26, b30 | `(Ix T)` to `(Ix T)` where `T` is 22, 26, 30 nested lets each doubling the last, from `(+ 1 1)` | OK in 0.75 s, 9.11 s, 137.16 s |
 | m22, m26 | the same `T` at 22 and 26, wanted at `(Ix 0)` | `type mismatch` at 646 MB peak; killed at the 1024 MB cap in 1.28 s |
 | ob24 | b-shape at 24 levels from `(+ n 1)`, `n` a dependent binder | OK in 2.49 s |
+| s1 | `bin/chirality run` of a program computing each of the 13 over operands offset by a run-time zero: wrap of `+`, `-`, `*`; `/` and `%` at `-7 2`, `7 -2`, `INT_MIN -1`; `band 7 3`, `bor 5 2`, `bxor 7 2`; `shl 1 63`; `shr -8 1` against `sar -8 1`; `mulhi -1 2` against `mulhu -1 2`; counts and divisors as run-time values too | exits 0: `INT_MIN`, `MAX`, `INT_MIN`, -4, 1, -3, 1, `INT_MIN`, 0, 3, 7, 5, `INT_MIN`, 9223372036854775804, -4, -1, 1. One expected value flipped exits at that row (15) |
+| s2 | the same `/`, `%`, `shr`, `sar`, `mulhi`, `mulhu` rows over literal operands, the optimizer's and the immediate-form path | exits 0 |
 
 q16 is PRB-149's drop (`fold-atoms`' arms at `lib/typing/kernel.chiral:1601-1603`) reached through closed arithmetic: `9 < 4` is false and the call checks. b30 ran past the 60 s probe limit: `timeout` did not reach the contained process, and it finished on its own.
 
@@ -87,7 +89,7 @@ q16 is PRB-149's drop (`fold-atoms`' arms at `lib/typing/kernel.chiral:1601-1603
 2. **The operation table and its edges.** Thirteen names. Overflow wraps, the run-time semantics (`docs/definitions/bug-classes.md:86`). A zero divisor and a shift count outside 0 to 63 stay stuck.
 3. **The gate.** Nothing asserts conversion over an index. A phase is owed with admits, refusals, the bomb rows and mutants (§6).
 
-Three gaps stay with other owners: term-level `check-against` over a closed sum (t1), the open doubling bomb (ob24), and PRB-17's extremes (§5.2).
+Three gaps stay with other owners: term-level `check-against` over a closed sum (t1), the open doubling bomb (ob24), which is `checker-core/CK54`'s (`docs/arcs/checker-core-arc.md:672`), and PRB-17's extremes (§5.2).
 
 **Verdict:** a real delta, one rule of about 30 lines in `lib/typing/kernel.chiral` and its gate.
 
@@ -139,12 +141,12 @@ A fold replaces a two-literal spine by the word the same-named primitive compute
 
 | class (Shard 8 row) | today | how the shape holds it |
 |---|---|---|
-| a checker bomb: a type that doubles under normalization (`:166`) | b30 takes 137 s on 1.6 KB of source and m26 is killed at 1024 MB on 0.7 KB, closed doubling through `let` (§2.2) | **construction**: each fold maps a spine of two words to one word in O(1), so a value never grows and closed doubling collapses to one literal per level. Gate rows A9, A10. Lean needs LEAN_NAT_MAX_SIZE (LEANTC:31-36) because GMP numerals grow; a word does not |
-| the same, open: doubling from a variable (ob24) | 2.49 s at 24 levels, exponential with b22 to b26 | **limit L3**: no fold applies to an open term. `conv` walks shared values as trees; `E289`/`E292` own the read-back half (m-shape), and the success half has no owner. Reported as a hole |
-| a crash or trap at an edge input (`:162`) | | **construction**: divisor 0 and out-of-range shifts never reach the checker's primitive (#3); `INT_MIN / -1` takes the guarded branch (`lib/lowering/x64/mach.chiral:299-300`). Gate rows R3, R4 run each and require a refusal, no trap |
-| a construct that triggers an open soundness hole (`:165`) | PRB-149 via q16; PRB-17 at both extremes | q16 closes for closed operands (R1). PRB-17: `(refine I64 (> 9223372036854775807))` and `(refine I64 (< -9223372036854775808))` each check at a value outside them (measured 2026-11-09); the fold adds spellings that reach the same bounds (`(+ MAX 1)`) and no new reach, since the literal is writable directly. `E09` owns it |
-| a result that differs across platforms (overflow) (`:172`) | | **construction**: the fold is the run's own instruction, by name |
-| the checker's own fuel (`:166`, held-by) | `v-fuel` reserved and unreached (§2.1) | the fold adds no unbounded step, so it owes no fuel; the bank's held-by cell names an unbuilt mechanism |
+| a checker bomb: a type that doubles under normalization (`:162`) | b30 takes 137 s on 1.6 KB of source and m26 is killed at 1024 MB on 0.7 KB, closed doubling through `let` (§2.2) | **construction**: each fold maps a spine of two words to one word in O(1), so a value never grows and closed doubling collapses to one literal per level. Gate rows A9, A10. Lean needs LEAN_NAT_MAX_SIZE (LEANTC:31-36) because GMP numerals grow; a word does not |
+| the same, open: doubling from a variable (ob24) | 2.49 s at 24 levels, exponential with b22 to b26 | **limit L3**: no fold applies to an open term. `conv` walks shared values as trees; `E289`/`E292` own the read-back half (m-shape), and `checker-core/CK54` (`docs/arcs/checker-core-arc.md:672`, PRB-183) owns the success half, the memo the shard's held-by cell names (`:162`) |
+| a crash or trap at an edge input (`:159`) | | **construction**: divisor 0 and out-of-range shifts never reach the checker's primitive (#3); `INT_MIN / -1` and `INT_MIN % -1` take the guarded branch (`lib/lowering/x64/mach.chiral:299-306`, s1). Gate rows R3 and R8 run each zero divisor, R4 and R9 to R11 each count outside 0 to 63, and each requires a refusal with no trap; A15 and A16 admit the two `INT_MIN` by -1 folds |
+| a construct that triggers an open soundness hole (`:161`) | PRB-149 via q16; PRB-17 at both extremes | q16 closes for closed operands (R1). PRB-17: `(refine I64 (> 9223372036854775807))` and `(refine I64 (< -9223372036854775808))` each check at a value outside them (measured 2026-11-09); the fold adds spellings that reach the same bounds (`(+ MAX 1)`) and no new reach, since the literal is writable directly. `E09` owns it |
+| a result that differs across platforms (overflow) (`:172`) | | **construction**: the fold is the run's own instruction, by name; gate row A24 runs every folded expression natively and compares (s1's shape) |
+| the checker's own fuel (`:162`, held-by) | `v-fuel` reserved and unreached (§2.1) | the fold adds no unbounded step, so it owes no fuel; the bank's held-by cell names an unbuilt mechanism |
 
 ## 6. The mint packet
 
@@ -153,12 +155,37 @@ A fold replaces a two-literal spine by the word the same-named primitive compute
 - **Catalog row:**
   `| E<NN> | **Closed integer arithmetic in a type folds at evaluation**: vapp computes an I64 primitive applied to two literals, by the same-named primitive, so (+ 0 1) converts with 1, a dependent seat at a literal yields a literal index, and a closed refinement operand is a constant bound; thirteen operations, overflow wraps, a zero divisor and a shift count outside 0 to 63 stay stuck, comparisons stay stuck; no open term, global or identity is touched | law | closed literal reduction in conversion: Lean 4's reduce_nat on literal arguments in whnf and closed lazy delta, with its numeral size cap; Agda's closed-term primitives for bound Nat built-ins; FD-198 | internal | a closed index was a stuck spine, so (Ix (+ 0 1)) met (Ix 1) as a type mismatch and M4's builder had to avoid arithmetic at literal cursors (P3a, P3c); (need-lt (+ 3 1) 9) checked through fold-atoms' drop (PRB-149); 30 doubling lets took 137 s to check and 26 hit 1024 MB in a refusal | SH |`
 - **Ledger row:**
-  `| E<NN> | kernel | design | Closed integer arithmetic in a type folds at evaluation: vapp's v-ne arm (lib/typing/kernel.chiral:771) calls prim-fold over the snocced spine; thirteen names; stuck at divisor 0 and shift count outside 0 to 63. Lands after E279, before E286; retargets E279's R3 to cannot prove refinement. Check: admits A1 (Ix (+ 0 1)) at (Ix 1), A2 (+ 1 0) against (+ 0 1), A3 (* 2 2), A4 (+ MAX 1) at INT_MIN, A5 (step 0 x) at (Ix 1), A6 two steps at (Ix 2), A7 (band 7 3), A8 (need-lt (+ 3 1) 2), A9 b30 under a 5 s bound, A10 m-shape at 30 levels refused under 64 MB, A11 (refine I64 (< (+ 3 1))) at 2; refusals R1 (need-lt (+ 3 1) 9) cannot prove refinement, R2 (+ n 0) against n, R3 (/ 1 0) against 0 with no trap, R4 (shl 1 64) against 1, R5 a global constant against its literal, R6 e259 B4 still refused, R7 (refine I64 (< (+ 3 1))) at 9; mutants MK1 the fold off, MK2 the fold at a non-literal argument, MK3 divisor 0 folded (the checker traps), MK4 the shift range dropped, MK5 + computed as -, each red | checker-core/CK37 | SH |`
-- **Size:** `lib/typing/kernel.chiral` about 30 lines (one arm, `prim-fold`, a 13-row name dispatch in the style of `fold-prim`, `lib/lowering/upper/optimize.chiral:60-66`); a phase script and a native judge in the shape of Phase 72 (`tools/test/refine-bits.sh`, `prog/gate-refine-bits.chiral`), about 80 and 150 lines; about 20 fixtures of under 10 lines each from §2.2; the E279 gate's R3 fixture retargeted. Basis: Phase 72 carries 23 rows over a rule of similar size (`docs/elements/ledger.md:528`).
+  `| E<NN> | kernel | design | Closed integer arithmetic in a type folds at evaluation: vapp's v-ne arm (lib/typing/kernel.chiral:771) calls prim-fold over the snocced spine; thirteen names; stuck at divisor 0 and shift count outside 0 to 63. Lands after E279, before E286; retargets E279's R3 to cannot prove refinement. Check: admits A1 (Ix (+ 0 1)) at (Ix 1), A2 (+ 1 0) against (+ 0 1), A3 (* 3 5) at 15, A4 (+ MAX 1) at INT_MIN, A5 (step 0 x) at (Ix 1), A6 two steps at (Ix 2), A7 (band 7 3) at 3, A8 (need-lt (+ 3 1) 2), A9 b30 under a 5 s bound, A10 m-shape at 30 levels refused under 64 MB, A11 (refine I64 (< (+ 3 1))) at 2, A12 (- INT_MIN 1) at MAX, A13 (/ -7 2) at -4, A14 (% -7 2) at 1, A15 (/ INT_MIN -1) at INT_MIN, A16 (% INT_MIN -1) at 0, A17 (bor 6 3) at 7, A18 (bxor 6 3) at 5, A19 (shl 1 63) at INT_MIN, A20 (shr -8 1) at 9223372036854775804, A21 (sar -8 1) at -4, A22 (mulhi -1 2) at -1, A23 (mulhu -1 2) at 1, A24 a native program computing each expression of A1 to A23 over operands offset by a run-time zero exits 0, so every admitted literal is the run's word; refusals R1 (need-lt (+ 3 1) 9) cannot prove refinement, R2 (+ n 0) against n, R3 (/ 1 0) against 0 with no trap, R4 (shl 1 64) against 1, R5 a global constant against its literal, R6 e259 B4 still refused, R7 (refine I64 (< (+ 3 1))) at 9, R8 (% 1 0) against 0 with no trap, R9 (shl 1 -1) against INT_MIN, R10 (shr 1 64) against 1, R11 (sar -8 -1) against -1, each of R4 and R9 to R11 wanted at the word the machine's count masking computes; mutants MK1 the fold off, MK2 the fold at a non-literal argument, MK3 divisor 0 folded for / (the checker traps), MK4 divisor 0 folded for %, MK5 the count's upper bound dropped, MK6 its lower bound dropped, and MT1 to MT13 one per table name, each name dispatched to another primitive of the table (+ to -, - to +, * to +, / to %, % to /, band to bor, bor to bxor, bxor to bor, shl to shr, shr to sar, sar to shr, mulhi to mulhu, mulhu to mulhi), each red on its own row | checker-core/CK37 | SH |`
+- **Size:** `lib/typing/kernel.chiral` about 30 lines (one arm, `prim-fold`, a 13-row name dispatch in the style of `fold-prim`, `lib/lowering/upper/optimize.chiral:60-66`); a phase script and a native judge in the shape of Phase 72 (`tools/test/refine-bits.sh`, `prog/gate-refine-bits.chiral`), about 120 and 200 lines; about 35 fixtures of under 10 lines each from §2.2 and s1; the E279 gate's R3 fixture retargeted. Basis: Phase 72 carries 23 rows over a rule of similar size (`docs/elements/ledger.md:528`).
 - **Related:** [[arcs/parts/checker-core-CK43]], [[arcs/parts/memory-discipline-M4]], [[banks/attack-position]], `records/findings.md` FD-198.
 
 ### Limits
 
 - **L1** comparisons stay stuck until `E278` settles the stuck case (§5 #4).
 - **L2** a closed sum checked against a refinement at term level (t1) is refused; `check-against` reads the term (`lib/typing/kernel.chiral:1678-1690`). The arc holds no row for it.
-- **L3** open doubling (ob24) stays exponential in `conv`; no row owns the success half.
+- **L3** open doubling (ob24) stays exponential in `conv` until `checker-core/CK54` (`docs/arcs/checker-core-arc.md:672`) builds the memo over shared values.
+
+## 7. DESIGN audit, 2026-11-09
+
+Measured at `HEAD` `a2daf0fb`, `bin/chirality-bin` sha256 `c455d4ad46b4…`. Probes are single `bin/chirality check` or `run` calls under `tools/contain/contain.sh -m 1024 -t 60`, run one at a time, files in `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/ck37/`.
+
+**Verdict: PASS.** No author-tier FLAG. Every FIX edits a line in place, so no citation into this file moves.
+
+| # | check | finding |
+|---|---|---|
+| 1 | Citation truth | §2.1's kernel spans (`:727`, `:730`, `:731`, `:738`, `:767-772`, `:777`, `:823`, `:860`, `:906`, `:916`, `:1593`, `:1640-1644`, `:1658`, `:1678`, `:1696`), `diag.chiral:461`, `prelude.chiral:59-76`, `compile-back.chiral:59-71`, `erase.chiral:141-153`, `optimize.chiral:60-66`, `mach.chiral:173`, `:299-306`, `:325-337`, `tal-spec.md:78-85`, `bug-classes.md:86`, `kernel-core.chiral:43` and the ledger rows `:528`, `:531`, `:532`, `:540`, `:542`, `:545` say what the design says. FIX: Shard 8's rows sat four lines off, the bomb at `:162`, the trap at `:159`, the soundness hole at `:161`; four cites corrected |
+| 2 | Phantom feature | `vapp`'s `v-ne` arm only snocs (`lib/typing/kernel.chiral:771`); `eval-case` reduces a `v-con` scrutinee only (`:712-718`), so no literal reaches a `case`. The delta is real. FIX: §3, §5.2 and L3 said the open doubling success half has no owner, while `checker-core/CK54` (`docs/arcs/checker-core-arc.md:672`) is that row and Shard 8's held-by cell names its memo (`docs/banks/attack-position.md:162`) |
+| 3 | Shape honesty | four distinct shapes, each refused on a case the row names |
+| 4 | Decision discipline | #4 defers to `E278`, minted. #1 and #3 rest on `tal-spec.md:84-85` and `optimize.chiral:65-66`. #8 retargets `E279`'s R3 (`E279` SPEC `:332`); no needle in `E278`'s or `E279`'s SPEC matches the `vapp` line this row edits, and `E278`'s R4 is a `case` operand (`E278` SPEC `:548`), untouched. No `E28x` to `E30x` SPEC or `CK4x`/`CK5x` design holds a closed arithmetic fixture other than `CK43`'s c04, which is `E279`'s R3 |
+| 5 | Mint packet | band `UNASSIGNED` matches the arc; every `E#` named is minted. FIX: the gate named five of the 13 operations and none of `-`, `/` at a value, `%`, `bor`, `bxor`, `shr`, `sar`, `mulhi`, `mulhu`; MK5 alone could not tell `*` from `+` at A3's `(* 2 2)`, nor `bor` from `bxor` at disjoint bits. Added A12 to A24, R8 to R11, MK4 to MK6 and MT1 to MT13, A3 moved to `(* 3 5)`, operands chosen so each swap mutant moves exactly its row, and the size re-taken |
+| 6 | Position sweep | Shard 8 swept with a class table; every class answered by construction, a gate row or a limit with an owner |
+
+**Wrapping agrees with the run.** s1 computes all 13 natively over operands the optimizer cannot see, and s2 over literals: `/` and `%` Euclidean at mixed signs, `INT_MIN / -1` = `INT_MIN`, `INT_MIN % -1` = 0, `shr -8 1` zero-fills to 9223372036854775804 and `sar -8 1` sign-fills to -4, `mulhi -1 2` = -1 and `mulhu -1 2` = 1. The binary holds one floor (`grep op-sar` over `lib/` lands in `prelude`, `erase` and `mach` only), so the checker's own `/` is `x-div-guarded` (`mach.chiral:299`), the instruction the program runs. The fold must test the divisor and the count before calling the primitive; MK3 to MK6 hold that order. A24 pins agreement per row, which covers a lowering change landing before the next fixpoint.
+
+**Refinements read the same.** A folded operand reaches `fold-atoms` through its literal arm (`:1599`) and the decision procedure is untouched, so PRB-149's `(need-lt (+ 3 1) 9)` reads `(< 4)` and refuses (R1), `(+ 3 1) 2` checks (A8), and q5's declaration checks at 2 and refuses at 9 (A11, R7). A wrapped bound such as `(< (+ MAX 1))` reads `(< INT_MIN)`, PRB-17's extreme, reachable today as the literal; `E09` owns it.
+
+**Nothing else exposed.** A folded value is a `v-lit-i`; `conv-struct` compares it with a literal only (`:800`), `conv-neut` never sees it, and `eval-case` stays stuck on it. A refusal prints the literal where it printed the spine; no tracked test pins a message over a closed index (`grep` for `refine-opnd` and `operand must be` over `tools/test` returns nothing). `E289`'s bombs are closures over open arguments (`E289` SPEC `:403`), outside the fold.
+
+**Probes re-run.** q1, q5, q10, q13 refuse as §2.2 records, q16 and q11 check, q17 reads `cannot prove refinement`.
+
+**Prior art.** FD-198 pins Lean 4 and Agda; both fold only on literal arguments, which the design follows.
