@@ -85,7 +85,7 @@ files it cites is unverified.
 - checked:  2026-11-08
 - element:  `lowering-and-emit/LE26`, `unminted`, state `open`; waits on `E294` built, then `element-design` after `E294`'s binary re-measures the walk it leaves. The owed-revisit lines in `E294`'s SPEC (`:338-339`) and the LE40 design (`:401`) are discharged by this row and still read as owed.
 
-### LE-08 `E272` built: every label the emitted image defines is defined once, PRB-131 refused
+### LE-09 `E272` built: every label the emitted image defines is defined once, PRB-131 refused
 
 - state:    FIXED
 - claim:    `docs/elements/specs/E272-duplicate-label-SPEC.md` §3 and §4: the label table refuses a label it already holds and the refusal reaches `emit-elf-m` as `elf-err`; no emitted byte moves, so the promotion converges at `C1 == C2`; Phase 70 is green with R1 to R8, C1 and C2, and the mutants M1, M2 and M3 each turn their predicted rows red; the suite otherwise matches the step 0 baseline.
