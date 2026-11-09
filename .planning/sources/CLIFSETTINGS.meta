@@ -1,0 +1,7 @@
+id: CLIFSETTINGS
+url: https://raw.githubusercontent.com/bytecodealliance/wasmtime/31307410b6b909092275e3b9dddf69df7eb9c99f/cranelift/codegen/meta/src/shared/settings.rs
+origin: raw
+pinned: 2026-11-09
+sha256: c1e090b5157db5f6b514e1c35032dfc27d487242436c74fd7a799a7c6c13ce51
+lines: 380
+bytes: 14744

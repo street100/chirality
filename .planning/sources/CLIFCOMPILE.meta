@@ -1,0 +1,7 @@
+id: CLIFCOMPILE
+url: https://raw.githubusercontent.com/bytecodealliance/wasmtime/31307410b6b909092275e3b9dddf69df7eb9c99f/cranelift/codegen/src/machinst/compile.rs
+origin: raw
+pinned: 2026-11-09
+sha256: 366a720aa11dd7ca394a53cbd259640e81afc689ff0372124b31a33b4f7a9173
+lines: 97
+bytes: 3160

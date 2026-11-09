@@ -1,0 +1,7 @@
+id: RA2CHECKER
+url: https://raw.githubusercontent.com/bytecodealliance/regalloc2/4a233442f781dd7b84d5ea40504d3be07263b3e3/src/checker.rs
+origin: raw
+pinned: 2026-11-09
+sha256: b12693909108cce3d47efd416e32a564a4b9dcb7e34ffa2514123c704d44d01f
+lines: 1011
+bytes: 36205

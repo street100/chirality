@@ -850,3 +850,5 @@ quoted at `COMPCERTALLOC:13`, `:1355`; `:363-365` and `:1252` are in the pin
 and in no FD row. The SysV callee-saved set is pinned at
 `PSABILEVELS:457-459`, uncited by any FD row. The six sources at §7 are owed
 as FD rows; nothing in §5 rests on them.
+
+⚑ *2026-11-08, pins landed:* FD-186 FD-187 FD-188 in `records/findings.md`: CompCert and regalloc2 validate single moves and the allocator sequences its own parallel moves, so O5's callee-saved homes, the immediate rematerialization and the per-def fallback have no published validator and are this element's own obligations; a tree with no joins meets Wimmer and Franz's conditions, liveness in one pass, no resolution phase until X18; furthest-next-use is a heuristic (spilling is NP-hard per block), so §7's "optimal on straight-line code" is withdrawn; a parallel move needs one scratch per class outside its sources and destinations, picked per move since `rcx` is an argument at a call and `rax`, `rcx` are E263 results at a return.

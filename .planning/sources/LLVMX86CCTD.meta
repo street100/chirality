@@ -1,0 +1,7 @@
+id: LLVMX86CCTD
+url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.0/llvm/lib/Target/X86/X86CallingConv.td
+origin: raw
+pinned: 2026-11-09
+sha256: e19ba7b23e723642bf002d2c566776643f30fe96eba2c65bd948f977f626a0b5
+lines: 1243
+bytes: 51176

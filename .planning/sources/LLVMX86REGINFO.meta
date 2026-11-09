@@ -1,0 +1,7 @@
+id: LLVMX86REGINFO
+url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.0/llvm/lib/Target/X86/X86RegisterInfo.cpp
+origin: raw
+pinned: 2026-11-09
+sha256: 7cbf37ccd4a21a91c0a35b794a2e0a69e653df42a3ab26e93f4301072bb50497
+lines: 1124
+bytes: 40277

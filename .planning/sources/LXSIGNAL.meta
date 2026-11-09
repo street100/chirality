@@ -1,0 +1,7 @@
+id: LXSIGNAL
+url: https://raw.githubusercontent.com/torvalds/linux/v6.12/arch/x86/kernel/signal.c
+origin: raw
+pinned: 2026-11-09
+sha256: 2d2ffe66b706dd6acbbcebfe6272888eb05fe61bb43e3e2b32b054a238fe5f77
+lines: 439
+bytes: 12380

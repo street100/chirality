@@ -1,0 +1,7 @@
+id: RA2FUZZION
+url: https://raw.githubusercontent.com/bytecodealliance/regalloc2/4a233442f781dd7b84d5ea40504d3be07263b3e3/src/fuzzing/ion.rs
+origin: raw
+pinned: 2026-11-09
+sha256: 80973bad36eaa3e135511e94dc35ccd06ece07587389499089c73a590d29dfa1
+lines: 90
+bytes: 2530

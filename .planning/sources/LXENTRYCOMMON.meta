@@ -1,0 +1,7 @@
+id: LXENTRYCOMMON
+url: https://raw.githubusercontent.com/torvalds/linux/v6.12/arch/x86/entry/common.c
+origin: raw
+pinned: 2026-11-09
+sha256: 3ef7cf112e6d3840da20c525af84644a2a45570f6ddf0cfb31bd7ad282d89e99
+lines: 523
+bytes: 14839

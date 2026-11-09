@@ -1,0 +1,7 @@
+id: LXENTRY64
+url: https://raw.githubusercontent.com/torvalds/linux/v6.12/arch/x86/entry/entry_64.S
+origin: raw
+pinned: 2026-11-09
+sha256: 53dcd69ceeb16b2a1b9f588dbc3ceb3f5ac30ddfe4d91fee63adfe152d8b0698
+lines: 1554
+bytes: 44051

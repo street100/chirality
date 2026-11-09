@@ -1,0 +1,7 @@
+id: PSABIKERNEL
+url: https://gitlab.com/x86-psABIs/x86-64-ABI/-/raw/master/x86-64-ABI/kernel.tex
+origin: raw
+pinned: 2026-11-09
+sha256: f4756c5f1103de96e0f91fc663d7f089b06789d9a8d796ec0b3e5097f368f1c7
+lines: 67
+bytes: 2740
