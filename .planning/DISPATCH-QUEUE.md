@@ -1389,7 +1389,7 @@ LOCK bin/chirality-bin: 5ac3cc62 for E277 from `fe255002`.
 **Added after the E309 SPEC (blocked at step 3).** Phase 110. The lowering refuses `(x64-at bt)` (`specialize-singleton` finds only a constant-global `Mach`; probe sp1 "lambda stays upper"), so `LE47` owes a revisit choosing R-a (`bt` in five `Mach` slots, sp3) or R-b (a global read from the pin, sp2). `tools/bench/crypto-kernel.sh:274`'s needle breaks. `E300` has no SPEC yet. Queue: **MO168** `revisit` `LE47`'s shape; **MO169** `design-to-spec` on `E300`.
 RELEASE bin/chirality-bin: 5ac3cc62, E277 at `b95fdeef` (binary `725b93d8`, 2,060,664 B). E263 (294b32ac) is next per the agreed order; this lane's next is E278 with E279.
 LOCK bin/chirality-bin: 294b32ac for E263 from `3b3356f8` (binary `725b93d8`).
-SUITE: 294b32ac running /workspace/wt-294b32ac/w263 from the E263 build's step 0.
+~~SUITE: 294b32ac running /workspace/wt-294b32ac/w263 from the E263 build's step 0.~~ ended
 
 **Added after the E300 SPEC draft.** Phase 111; pin reader `pin-decl` in a new `lib/lowering/tal/hand-resolve.chiral` (E309's step 0 waits on it); internal sums `HRbOwn`, `HRbLoop`, `HRbCg`, `HRbEnd`; blocked until `E262` builds; R1 needs one compiler build inside the phase under 2048 MB; `sys-check`'s walker gains a walking arm (a refusing arm would flag the tree's own `sys-lib`; `checked-sys-lib` has no readers). Owed: research pinning the GHC and OCaml prior art (MO170). Queue: **MO171** `pipeline-audit` SPEC on `E300`.
 
@@ -1424,3 +1424,5 @@ NEXT bin/chirality-bin: 5ac3cc62 for E278 with E279 (built in `/workspace/wt-5ac
 **Added after the CK38 audit (PASS, minted `E312`).** The recursion reads each argument once (row B1 and a mutant cover the 2^d shape); census recounted to 44 `and` guards in 22 files and 19 `or` in 10; rows for `not`'s false branch and parameter order. Owed: research on Typed Racket and TypeScript narrowing.
 
 **Added after the LE48 design.** Shape B: `datas->n-k` yields a drop list with reasons in one walk to a fixed point (replacing `E294`'s planned `datas-drops`); a compile fails only when a reached def names a dropped type; after `E294`. PRB-205 gains the census and drop sources; PRB-214 (two linear `PtyReadR` fields refused) owned by `CK31`. MO51 gains `docs/banks/erasure.md:84` (`ty-kept-doms` now at `:199`). Queue: **MO179** `pipeline-audit` DESIGN on `LE48`, and `E294`'s SPEC re-takes the drop list.
+RELEASE bin/chirality-bin: 294b32ac, E263 at `4b05b72b` (binary `a2fe716b`, 2,085,240 B). E278/E279 (5ac3cc62) are next per the agreed order; 294b32ac waits for that RELEASE before E280.
+NEXT bin/chirality-bin: 294b32ac for E280 (after E278/E279).
