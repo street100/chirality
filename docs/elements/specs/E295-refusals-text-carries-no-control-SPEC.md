@@ -3,7 +3,7 @@ element: E295
 slug: refusals-text-carries-no-control
 title: **A refusal's text carries no control byte from the source**
 design: arcs/parts/checker-core-CK53.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -49,7 +49,12 @@ rows were run (S2, S3).
   - The `Doc` path's cost and size: `checker-core/CK55` and `E292`. This element escapes the
     leaves and leaves `pp-quote`'s accumulation (`lib/surface/pretty.chiral:269-278`) to `CK55`.
   - A path the person types on the command line, and programs that print source by purpose
-    (`prog/scriba`, `prog/prose-lint.prog`, the `tools/` scripts): design `:341-347`.
+    (`prog/scriba`, `prog/prose-lint.prog`, the `tools/` scripts): design `:341-347`. The
+    tree's own census programs print tracked source by purpose as well: `prog/paren-audit.prog`
+    a form's name in its row (`:194-200`), `prog/shape-census.prog` a def name (`:521`), and
+    `prog/optimizer-census.prog` a def name beside a checker message (`:198`). A third writer
+    of compile refusals, `prog/wield.prog` (`(trace m)` at `:44`), prints `compile-all`'s
+    message as `prog/compiler.prog:20` does, so the joins reach it.
   - The lowering's invented labels a source name can spell: measured in §2 (S5), returned, unfixed.
 
 **If this lands before `E292` and `CK55`.** Both are blocked: `E292`'s SPEC on `CK55`, and `CK55`
@@ -90,7 +95,7 @@ on `records/author-calls.md:774`. This element needs neither and builds whole wi
 | R2, the brief's mark | `#(elided)`, `E292`'s marker | `E292`'s SPEC spells it as a literal in its own block (`:213`) | constrains: `refusal-elided` is defined once beside `refusal-budget`, and `E292`'s re-take reads it (§1) |
 | R2, `sexp-brief`'s callers | `ritem-bad` | the one caller (`lib/surface/parse.chiral:469`); `git grep sexp-brief` finds no other | agrees: `sexp-brief` keeps its name and type as the entry over the budgeted walk, and `ritem-bad` is unedited |
 | R4, the skip channel | escape in `why-ty`, `why-targs`, `defunc-lines`, `leaf-label`, `blame-chain`, `format-blame`, and `compile-back.chiral:393`, `:425` (design `:71`) | a record's strings are of two kinds. The name fields (`skrec-name`, `sk-callee`'s name, the `sk-defunc` and `sk-peel` names, `sk-extern`'s op) are raw and read as lookup keys (`find-skip`, `lib/lowering/skip-diag.chiral:81-90`; `blame-chain`'s callee arm, `:113-114`). `sk-extern`'s op is a prim name from `compile-back.chiral:195` or a whole `le-skip` sentence from `:274`, built raw by `lib/lowering/upper/lower.chiral:293`, `:296`, `:325`, `:328` (S3, h2: `extern does not lower: reference stays upper: inc`). The detail fields of `sk-defunc` and `sk-peel` hold built text: `sk-peel`'s from `peel-why` through `peel-pp`, whose leaves R6 escapes, and `sk-defunc`'s from `closconv-driver.chiral:192` (a literal) or from the `fails` strings of `compile-back.chiral:393` and `:425` | constrains, the design's list kept: every renderer escapes each name field it joins (`leaf-label` both its operands, `blame-chain` each element it conses, `format-blame` the entry, `defunc-lines` the record's name); the two detail fields are built escaped at their joins (`why-ty`, `why-targs`, `:393`'s `er`, and `:425` through `blame-chain`) and `defunc-lines` relays them. `lower.chiral` is unedited: its sentences are raw payload, escaped by `leaf-label` or by `:393`. `compile-back.chiral:425` is unedited: `blame-chain` escapes inside it |
-| R5, the profile crossing | a profile omitting an extern `p` ESC `x` the entry crosses (design `:328`) | the crossing's name comes from `cw-extern-of crossing-wraps` (`lib/lowering/compile-emit.chiral:387-389`), the compiler's own table; a source extern `p` ESC `x` at `=>` stops at the peel first, `extern does not lower: p` ESC `x` (S3, r5p). `E204`'s and `E76`'s chokepoint texts (`:381`, `:384`) come from `native-lib` and `sys-check.chiral:35-39` | constrains: `:387-389`, `:381`, `:384` join no source text and stay; R5's fixture is the duplicate def at `:392`; `:395` joins a label equal to one the emitter defines for itself (`$lit0`, `$b0`, Phase 70's R7, R8), printable, and takes `str-shown` for the rule; `:398` joins the entry, always `compile-main` (`prog/compiler.prog:18`) |
+| R5, the profile crossing | a profile omitting an extern `p` ESC `x` the entry crosses (design `:328`) | the crossing's name comes from `cw-extern-of crossing-wraps` (`lib/lowering/compile-emit.chiral:387-389`), the compiler's own table; a source extern `p` ESC `x` at `=>` stops at the peel first, `extern does not lower: p` ESC `x` (S3, r5p). `E204`'s and `E76`'s chokepoint texts (`:381`, `:384`) come from `native-lib` and `sys-check.chiral:35-39` | constrains: `:387-389`, `:381`, `:384` join no source text and stay. The crossing's text is unreachable by construction and leaves no route unguarded: `xw-instr` returns a callee only when `names-mem cw f` holds over `cw-wrappers crossing-wraps` (`compile-emit.chiral:232-237`, `:264`), so `w` equals a table entry byte for byte, and a source extern with no wraps row stops at the peel, where its name reaches R4's `leaf-label` (B12, M10). R5's fixture is the duplicate def at `:392`; `:395` joins a label equal to one the emitter defines for itself (`$lit0`, `$b0`, Phase 70's R7, R8), printable, and takes `str-shown` for the rule; `:398` joins the entry, and `compile-front.chiral:485`, `:488` join it as well, always the constant `compile-main` (`prog/compiler.prog:18`) or `main` (`lib/evidence/test-floor.chiral:144`) |
 | R5, `erase.chiral` | each of four sites takes `str-shown`, fixture or named unreached (design `:335-337`) | `erase-fn`'s reason reaches one consumer, `filter-erasable`, which drops it (`lib/lowering/compile-back.chiral:192`), and `erase-fns` has no caller under `lib/` or `prog/` | constrains: the four sites take `str-shown` and print nowhere today; named unreached |
 | R6, the name leaves | `:328-330`, `:337-338`, `:341-342`, `:376`, `:416` | so; a `t-var` leaf prints a `pp-fresh` name or the mark (`pretty.chiral:84-101`); source text reaches no `t-var` leaf | agrees |
 | R6, Phase 18 | `w6-12` byte-identical; the `t-lit-s` mutant re-pinned by whoever builds second (design `:217-218`, `:285`) | `w6-12` byte-identical (S2: `a\nb\"c\\d\te`). Five Phase 18 mutants needle a line this element edits: M18, M19, M20 (`tools/test/pretty.sh:264`, `:268`, `:272`), M23, M24 (`:292`, `:296`). The golden `w6-17` (`:185-190`) prints `#0`; run over the edited `lib/`, `e181_pretty.prog` differs from today's output at `w6-17` and `w12-17` alone (S2), and `w12-17` is read by token sequence against `w6-17` (`:313`), which splits `#(0)` alike on both | constrains: §3 step 1 re-pins those five needles and `w6-17`'s golden; M22 is untouched |
@@ -101,7 +106,7 @@ on `records/author-calls.md:774`. This element needs neither and builds whole wi
 | test needles on edited lines | not in the design | beyond Phase 18: `tools/test/check-cli.sh:175` M4, `(str-cat "unknown name " name)`; `tools/test/peel-index.sh:118` ML, `(true (cons dn nil))`, untracked at `fefd808d` (`E243`'s gate, another lane). Intact: `closure-dispatch.sh:152` M14 (`compile-back.chiral:425`, unedited), `defunc-blame.sh:332`, `:349`, `duplicate-label.sh:103`, `diag.sh:105-123`, `peel-index.sh:117` | constrains: §3 step 1 re-pins M4, and ML if `peel-index.sh` is tracked when this builds |
 | goldens holding an escaped byte | none expected | `tools/test/samples/` holds no control byte in a `.chiral` or `.prog` (`grep -rlP '[\x00-\x08\x0b-\x1f\x7f]'`), and no name under `lib/`, `prog/` or `tools/` holds a backslash (`grep -rlP '\(def [^ ()]*\\'` finds only `prog/scriba/samples/sexp_test.prog`, whose match is inside a string). Phase 14's `e158_doc.prog` prints identically over the edited `lib/` (S2) | agrees; the check census confirms |
 | Phase 58's corpus | not in the design | `tools/test/samples/e39/corpus.tsv` records each root's ELF sha256; a root whose closure holds `prelude/string` links the new definitions | constrains: its moved rows are re-recorded with `tools/test/effect-row.sh --record`, as `E293`'s step 1 does |
-| the phase number | none | `run_phase` at `fefd808d` ends at 95 (`tools/test/run-tests.sh:423`); `Phase 98` is claimed by `emitted-speed/X19` (`docs/arcs/parts/emitted-speed-X19.md:482`); `grep -rhoE 'Phase (99\|1[0-9][0-9])'` over `docs`, `records`, `tools`, `.planning`, `prog` finds nothing | constrains: Phase 99 |
+| the phase number | none | `run_phase` at `fefd808d` ends at 95 (`tools/test/run-tests.sh:422` there, `:423` at `a6f2a224`); `Phase 98` is claimed by `emitted-speed/X19` (`docs/arcs/parts/emitted-speed-X19.md:576`); `grep -rhoE 'Phase (99\|1[0-9][0-9])'` over `docs`, `records`, `tools`, `.planning`, `prog` finds nothing | constrains: Phase 99 |
 | names | none | `git grep -w` under `lib`, `prog`, `tools`, `bin` for `str-shown`, `str-byte-shown`, `su-hex-at`, `su-shown-plain`, `su-shown-go`, `refusal-budget`, `refusal-elided`, `sexp-brief-go`, `sexp-briefs-go`, `sexp-brief-cost`, `_chir_shown`: none. `prog/gate-refusal-bytes.chiral`, `tools/test/refusal-bytes.sh`, `tools/test/samples/e295/` are absent | agrees |
 | the lock | none | the queue's last binary line is `LOCK bin/chirality-bin: 294b32ac for E265 from 58fc1e25` | constrains: step 0 waits for the release |
 
@@ -202,14 +207,14 @@ backslash in a name (§2), and every refusal text a root reads today is printabl
     *today* column. A different reading stops the build.
   - **Re-measure S5**: the three label probes of §2. If a label probe's verdict moved, report it.
   - Measure one mutant compiler's build (prog/compiler.prog over a scratch `lib/` with M1) for
-    time and peak under `tools/contain/contain.sh -m 2048`, before the gate runs twenty of them.
+    time and peak under `tools/contain/contain.sh -m 2048`, before the gate runs twenty-one of them.
     A build past 300 s or past 2048 MB stops the build and is reported.
   - Run the check census under the base binary and keep its records. Save the `gate-check`
     baseline in `W` and record `$BASE`, the commit `W` was made at.
 - **Size:** 0 lines.
 
 ### Step 1: the escaper, its joins, the bound, the marks, Phase 99
-- **One build step.** Every row of §4 but three controls is red on the base binary, so the
+- **One build step.** Every row of §4 but two controls, K1 and K3, is red on the base binary, so the
   library change, the gate and the re-pins land together.
 - **`lib/prelude/string.chiral`**, appended after its last definition (`:228` at `fefd808d`):
   ```
@@ -399,7 +404,10 @@ backslash in a name (§2), and every refusal text a root reads today is printabl
   - `tools/test/peel-index.sh:118`, if tracked: ML's needle `(true (cons (str-shown dn) nil))`,
     its replacement unchanged.
   - The `E278` and `E289` re-pins of the order table, if those landed first.
-- **Phase 99**: `tools/test/samples/e295/`, §4's sources and `pp.chiral`;
+- **Phase 99**: `tools/test/samples/e295/`, §4's sources and `pp.chiral`. B14 to B17 and B19
+  are respelled copies written there whole: B14's and B15's originals under
+  `tools/test/samples/e243/` are untracked at `a6f2a224` (`E243`'s gate, another lane), so a
+  worktree of `HEAD` holds neither, and the gate reads no other gate's samples;
   `prog/gate-refusal-bytes.chiral`, new, a raw entry module on `lib/evidence/gate-judge.chiral`, its
   entry `gate-refusal-bytes-main`, every name `grb-` prefixed, its header listing §4's rows and
   mutants, on the frame of `prog/gate-duplicate-label.chiral` (each compile a `/bin/sh -c` child of
@@ -407,7 +415,7 @@ backslash in a name (§2), and every refusal text a root reads today is printabl
   32 to 126, the count of byte 10, and `ex-has` of its text, each mutant's full red set pinned, M0
   empty; `tools/test/refusal-bytes.sh`, new, mode `100755`, on the frame of
   `tools/test/duplicate-label.sh` (its `edit` refusing a needle that matches other than once or
-  changes nothing, `:21-28`, and its `mutant` building a compiler over a scratch `lib/`, `:83-99`),
+  changes nothing, `:46-54`, and its `mutant` building a compiler over a scratch `lib/`, `:83-99`),
   extended with `libmut LABEL MOD NEEDLE REPLACEMENT`, which builds `pp.chiral` and
   `prog/resolve.prog` over a scratch `lib/` with the base compiler, and `shmut`, which edits a
   scratch copy of `bin/chirality-resolve.sh`. `tools/test/run-tests.sh` gains, after the last
@@ -444,7 +452,7 @@ backslash in a name (§2), and every refusal text a root reads today is printabl
   `compile-back.chiral`, `compile-emit.chiral`, `erase.chiral`, `asm-reloc.chiral`,
   `resolve.chiral` 1 to 5 lines each and five imports; the shell resolver +20 lines and 4 edited.
   The gate: about 300 lines of judge (`gate-duplicate-label.chiral` is 274 over ten rows and four
-  mutants), about 200 of front end, 31 sources of 1 to 9 lines, one line of `run-tests.sh`; five
+  mutants), about 200 of front end, 32 sources of 1 to 25 lines, one line of `run-tests.sh`; five
   needles and one golden in `pretty.sh`, two lines in `check-cli.sh`. Commit 1.
 
 ### Step 2: the tree reads the change
@@ -513,12 +521,13 @@ ESC stands for byte 27; `\x1b` in a text column is the four printed bytes.
 | B17 | `tools/test/samples/e256_chain_blame.prog` with `mid` spelled `mi`ESC`d` and `hh` spelled `h`ESC`h` | `reference stays upper: h\x1bh \| defunctionalization refused: h\x1bh: its arm calls mi\x1bd <- sh: extern does not lower: body is not a lambda chain` | raw |
 | B18 | `(def a`ESC`b I64 1)` `(def a`ESC`b I64 2)` | `duplicate label (an object def collides with the linked runtime): a\x1bb` | raw |
 | B19 | `tools/test/samples/e256_dispatch_args.prog` with `use41` spelled `us`ESC`e41` | `reference stays upper: us\x1be41 \| defunctionalization refused: us\x1be41: its arm does not lower: higher-order application` | raw |
-| L1 | `(def g (=> (row (1 "`20,000 × `a")) (1 x I64) I64) (lam (x) x))` | `load: row item: (1 #(elided))`, stderr 31 bytes | 20,000 bytes echoed |
+| L1 | `(def g (=> (row (1 "`20,000 × `a")) (1 x I64) I64) (lam (x) x))` | `load: row item: (1 #(elided))`, stderr 30 bytes | 20,000 bytes echoed |
 | L2 | the same with `(1 s0 s1 … s4999)` | ends `#(elided))`, 840 symbols, stderr 4,120 bytes | 28,9xx bytes (`bs`) |
 | L3 | the same with `(1` and 5,000 literals each one ESC byte `)` | ends `#(elided))`, 2,046 literals, stderr 14,352 bytes and at most 17,000 | raw, about 25,000 bytes |
 | O1a | `(def g I64 zz\x1bzz)`, a backslash in the name | `load: unknown name zz\\x1bzz` | `zz\x1bzz` |
 | O1b | `(def g I64 zz`ESC`zz)` | `load: unknown name zz\x1bzz`, and O1a's text differs from it | raw |
 | O2 | B17's source with `mid` spelled `mi\d` (a backslash) in place of the ESC | `its arm calls mi\\d <- sh` | `mi\d` |
+| O3 | `(def g (=> (row "a`CR`b`U+202E`c`0x9B`[31m`0x9D`52;c;`BEL`d`DEL`") (1 x I64) I64) (lam (x) x))`: a carriage return, a bidi override, the one-byte CSI and OSC, BEL, DEL | `load: row item: "a\x0db\xe2\x80\xaec\x9b[31m\x9d52;c;\x07d\x7f"` | raw (measured at `a6f2a224`) |
 | K1 | `(def g I64 #3)` | `load: unknown name #3` (control) | the same |
 | K2 | `(data Unit () (unit))` `(def g I64 (do unit #u))` (probe g) | `load: unknown name #u` | `load: type mismatch` |
 | K3 | `(def #3 I64 5)` `(def g I64 #3)` (probe f) | exit 0 (control: source still names `#3`) | exit 0 |
@@ -531,7 +540,7 @@ ESC stands for byte 27; `\x1b` in a text column is the four printed bytes.
 | R7s | `chirality_blob_file` of the candidate `bin/chirality-resolve.sh` over `(import "zz`ESC`[2Jzz")` | stderr's first line `chirality-resolve: no module 'zz\x1b[2Jzz'`, three lines, every byte 10 or 32 to 126 | raw |
 | R7n | `prog/resolve.prog` built over the candidate `lib/` with the base compiler, stdin `-L <dir>` and `m`, where `<dir>/m.chiral` imports `zz`ESC`[2Jzz` | stdout `resolve: module not found: zz\x1b[2Jzz` and one byte 10 | raw |
 
-**Mutants.** M1 to M20 are compilers built from `prog/compiler.prog` over a scratch `lib/` with one
+**Mutants.** M1 to M21 are compilers built from `prog/compiler.prog` over a scratch `lib/` with one
 edit; MP1 to MR1 rebuild `pp.chiral` and `resolve.prog` over a scratch `lib/` with the base
 compiler; MS1 edits a scratch `bin/chirality-resolve.sh`. Each needle matches once in the edited
 tree (S6). The red sets are reasoned; the judge pins each measured set, and a measured set
@@ -543,7 +552,7 @@ missing a reasoned row stops the build.
 | M1 | `diag.chiral` | `(str-cat "data redeclared: " (str-shown n))` → `(str-cat "data redeclared: " n)` | R1, the redeclared arm | B1 |
 | M2 | `diag.chiral` | `    (let (n (str-shown (dg-subject-name w)))` → `    (let (n (dg-subject-name w))` | R1, `dg-judg-msg` | B2 |
 | M3 | `surface.chiral` | `(str-cat "unknown name " (str-shown name))` → `(str-cat "unknown name " name)` | R2, the resolver's sentence | B3, O1a, O1b |
-| M4 | `parse.chiral` | `(str-cat "\"" (str-cat (str-shown t) "\""))` → `(str-cat "\"" (str-cat t "\""))` | R2, the brief's literal | B4, L3 |
+| M4 | `parse.chiral` | `(str-cat "\"" (str-cat (str-shown t) "\""))` → `(str-cat "\"" (str-cat t "\""))` | R2, the brief's literal | B4, L3, O3 |
 | M5 | `parse.chiral` | `(str-cat "module " (str-cat (str-shown n) (str-cat ": unknown typeability category "` → the same with `n` | R2, `k-msg` | B5 |
 | M6 | `parse.chiral` | `(str-cat "unknown profile clause " (str-shown h))` → `(str-cat "unknown profile clause " h)` | R2, `mf-msg` | B6 |
 | M7 | `loader.chiral` | `(str-cat (str-shown x) " (a crossing is an admitted hole` → `(str-cat x " (a crossing is an admitted hole` | R2, `sh-msg` | B7 |
@@ -557,9 +566,10 @@ missing a reasoned row stops the build.
 | M15 | `compile-emit.chiral` | `collides with the linked runtime): " (str-shown d))` → `collides with the linked runtime): " d)` | R5 | B18 |
 | M16 | `parse.chiral` | `      (case (<i w c)` (a whole line) → `      (case false` | the bound | L1, L2, L3 |
 | M17 | `string.chiral` | `            ((=i c 92) "\\\\")` → `            ((=i c 92) "\\")` | injectivity, the `\\` row | O1a, O2 |
-| M18 | `diag.chiral` | `      ((rl-batch)  m)` → `      ((rl-batch)  (str-shown m))` | once, a relay escaping | O1a, O1b, and every B row relayed as `rl-batch` (B2 to B6, B8 to B10), pinned as measured |
+| M18 | `diag.chiral` | `      ((rl-batch)  m)` → `      ((rl-batch)  (str-shown m))` | once, a relay escaping | O1a, O1b, L3, O3, and every B row relayed as `rl-batch` (B2 to B6, B8 to B10), pinned as measured |
 | M19 | `skip-diag.chiral` | `(str-cat (str-shown (skwhy-name w)) (str-cat ": " (skwhy-detail w)))` → `(str-cat (str-shown (skwhy-name w)) (str-cat ": " (str-shown (skwhy-detail w))))` | once, the defunc detail escaped twice | B17, O2 |
 | M20 | `surface.chiral` | `(sent "#(u)" (ks-other))` → `(sent "#u" (ks-other))` | the binder's mark | K2 |
+| M21 | `string.chiral` | `((and (<=i 32 c) (<=i c 126)) (bytes->str (bslice b i (+ i 1))))` → `((<=i 32 c) (bytes->str (bslice b i (+ i 1))))` | the table's upper bound, bytes 127 to 255 | O3 |
 | MP1 | `pretty.chiral` | `((t-global n)  (d-tag "term-name" (d-text (str-shown n))))` → `((t-global n)  (d-tag "term-name" (d-text n)))` | R6, a name leaf | P1 |
 | MP2 | `pretty.chiral` | `  (lam (b i) (str-byte-shown b i)))` → `  (lam (b i) (bytes->str (bslice b i (+ i 1)))))` | R6, `pp-esc1` | P2 |
 | MP3 | `pretty.chiral` | `      (false (str-cat "#(" (str-cat (i64->str i) ")")))` → `      (false (str-cat "#" (i64->str i)))` | the printer's mark | P4 |
@@ -573,7 +583,7 @@ ones above, `compile-back.chiral:393`'s `er` (B19 reaches the line with an `er` 
 resolvers' collision and `cannot read` lines. Each takes the same one call as a fixtured join on
 the same route.
 
-- **Done when:** Phase 99 prints thirty-four green rows and its twenty-five mutants each killed on
+- **Done when:** Phase 99 prints thirty-five green rows and its twenty-six mutants each killed on
   its pinned red set, Phase 18 and every phase in step 1's check list are green, and the suite
   matches step 0's baseline plus Phase 99.
 
@@ -591,8 +601,11 @@ the same route.
   - The command line, and programs that print source by purpose: design `:341-347`.
 - **Found while speccing, returned unfixed:**
   - S5: a source def `$applyn1` or data type `$clo` captures the closure pass's synthesized name
-    and the program is refused under a cause that names neither (the two repros in §2).
-  - A NUL byte anywhere in a source file blinds the shell resolver's import scan:
+    and the program is refused under a cause that names neither (the two repros in §2):
+    PRB-196, owner `lowering-and-emit/LE44`.
+  - A 40,000-byte literal costs 779 MB to check: PRB-197, owner `surface-syntax/SY7`.
+  - A NUL byte anywhere in a source file blinds the shell resolver's import scan, recorded on
+    PRB-194:
     `(import "prelude/prelude")` `(def g Str "a`NUL`b")` `(def h I64 (str-len g))` refuses
     `load: unknown name str-len`; the blob is 70 bytes and holds no prelude, since
     `_chirality_deps` (`bin/chirality-resolve.sh:130-145`) greps a binary file for nothing.
@@ -601,3 +614,106 @@ the same route.
   (pinning FD-182's and the prior art's sources); `checker-core/CK55`; `E292`; `E278`; `E289`.
 - **Related:** [[arcs/parts/checker-core-CK53]], [[arcs/checker-core-arc]], [[banks/attack-position]],
   [[banks/render]], PRB-182, PRB-192, PRB-193, PRB-194, PRB-102, PRB-185, FD-182.
+
+## Audit, SPEC level, 2026-11-08
+
+**Verdict: PASS.** No blocking question. The word inside `#(unresolved)` stays open to the
+author's veto (design §5 question 8, `docs/arcs/parts/checker-core-CK53.md:284`); the build does
+not wait on it, since `E278` carries the mark and MO134 the text. Read at `a6f2a224`. `git diff
+--stat fefd808d a6f2a224 -- lib bin prog` shows only `prog/gate-run-cgroup.chiral` (new, `E257`),
+so every `lib/`, `bin/` and `prog/` citation above holds. `tools/test/run-tests.sh` gained Phase 59
+(`36c3f70c`), which moved Phase 95 to `:423`. Probes ran `HEAD`'s `bin/chirality-bin` through
+`bin/chirality check` under its automatic 1024 MB containment, one at a time, sources under
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/aud/`. No
+compiler was built and no suite or census ran.
+
+**Probes, this audit.**
+
+| # | probe | result |
+|---|---|---|
+| A1 | `diff -r` of `lib/` against the drafter's edited tree `e295s/w/lib` | fourteen files differ, the fourteen §3 names; each edited line is a join of §3's table, an import, the brief, `pp-esc1`, a leaf or a mark |
+| A2 | each §4 needle, M21 added, counted in `e295s/w` (`e295s/scripts/mutants.py`, then `grep -cF`) | every needle once |
+| A3 | `_chir_shown` of §3 over `a` ESC `[2Jb` CR 0x01 DEL U+202E 0xFF `z"q\r` LF TAB `A ~`, bash 5.2, the caller's locale `C.UTF-8` | `a\x1b[2Jb\x0d\x01\x7f\xe2\x80\xae\xffz\"q\\r\n\tA ~`, the form `str-shown` prints (S2) |
+| A4 | O3's source on the base binary | `load: row item: "a`, CR, `b`, bytes E2 80 AE, `c`, 9B, `[31m`, 9D, `52;c;`, BEL, `d`, 7F, `"`, all raw |
+| A5 | B1 and B12 on the base binary | `load: data redeclared: a` ESC `b`; `… compile-main <- h` ESC `x: extern does not lower: zo` ESC `rk`, as §4's today column reads |
+| A6 | `(import "prelude/pr*")` checked from a directory holding `prelude/prXYZ` | `chirality-resolve: no module 'prelude/prXYZ'` (below) |
+
+**The census, re-run.** Every error constructor in the compiler's closure (the 72 modules of
+`chirality_blob_file "lib:prog" prog/compiler.prog`) whose argument is computed text was listed by
+`grep` and read: `p-err`, `step-err`, `r-err`, `a-err`, `fl-err`, `fr-err`, `ca-err`, `elf-err`,
+`er-skip`, `le-skip`, `xi-err`, `xbr-err`, `sbad`, `mf-bad`, `k-msg`'s callers, `close-err`,
+`tot-holdout` and `halt`, beside every `str-cat` in those modules. Each site joining source text
+is in §3's table or §2's skip-channel row. The texts left unedited join no source text:
+`sexp.chiral:220-243` (positions), `sys-check.chiral:35-39` (literals), `totality.chiral:340`,
+`:387` (literals; `tot-holdout-msg`'s `why` is one of them), `closconv.chiral:653` and
+`closconv-driver.chiral:192` (literal causes), `compile-emit.chiral:315`, `:337` (over
+`native-lib` and `buf-lib` alone, `:380`), the crossing at `:387-389`, and the entry at
+`compile-front.chiral:485`, `:488` and `compile-emit.chiral:398`. The probe triples in
+`compile-back.chiral:393` carry the constructor `cn` as a key into `ex` (`closconv-driver.chiral:188-189`),
+which no message prints. Outside the compiler, `bin/chirality` prints only its own command line,
+`bin/chirality-resolve.sh` prints at `:192-194` and `:227-230` and nowhere else, and the
+programs under `prog/` that read source are the compiler, `resolve.prog`, `wield.prog` and the
+census and lint programs named in §1's non-goals.
+
+**The skip channel, verified.** No raw path remains with `lower.chiral` and
+`compile-back.chiral:425` unedited. `blame-chain` escapes every element it conses
+(`skip-diag.chiral:101`, `:103`, `:112`, `:114`) and its extern leaf through `leaf-label` (`:110`),
+which escapes both operands; `format-blame` escapes the entry; `defunc-lines` escapes each record's
+name and relays its detail. Each detail is built escaped: `sk-peel`'s through `why-ty`,
+`why-targs` and `peel-pp`'s escaped leaves, `sk-defunc`'s from the literal causes above or from
+`fails`, whose two texts are `:393`'s escaped `er` and `:425`'s `blame-chain`. `find-skip` and
+`compile-back.chiral:367` keep reading the raw names as keys.
+
+**The design's R5 crossing.** Unreachable by construction, and no route is left unguarded:
+the crossing's text equals a `crossing-wraps` entry byte for byte (§2's R5 row,
+`compile-emit.chiral:232-237`), and a source extern with no wraps row reaches the terminal through
+R4's `leaf-label`, which B12 and M10 hold.
+
+**The Shard 3 classes** (`docs/banks/attack-position.md:179-188`), each against a row or mutant.
+
+| class | rows | mutants |
+|---|---|---|
+| a control sequence the terminal executes | B1 to B19, P1 to P3, R7s, R7n | M1 to M15, MP1, MP2, MR1, MS1 |
+| a sequence that makes the terminal answer back | the same rows: each opens with ESC, which the table escapes in every context | the same |
+| a sequence that writes the clipboard or opens a link (OSC 52, OSC 8) | the ESC rows, and O3's one-byte OSC 0x9D and BEL | M21 |
+| forged lines, a newline or carriage return | B4 (LF and the forged `chirality check: g.chiral OK` line), O3 (CR); every compile row counts its byte 10 | M4, M21 |
+| a fake prompt drawn by stripped or partial escapes | O1a, O1b, O2: the escape is injective and removes no byte | M17, M18, M19 |
+| source written to read differently (bidi, homoglyphs) | O3's U+202E, printed as `\xe2\x80\xae` | M21 |
+| an echoed literal of unbounded length | L1 to L3 | M16 |
+| a source name that spells a printer mark | K1, K2 (PRB-193's `#u` capture), K3, P4 | M20, MP3 |
+
+**The escape, checked.** Each output `\` opens one of `\n`, `\t`, `\"`, `\\`, `\xHH`; the five are
+prefix-free, the hex is two lowercase digits, and each byte has one form, so the output reads back
+to one byte string. The brief's own quotes delimit a literal whose `"` prints `\"`, and no name
+holds `"` or `(` (`lib/surface/sexp.chiral:74-78`), so a printed name, literal and mark stay
+apart.
+
+**Fixes in place.**
+
+- §1 non-goals: the census programs `prog/paren-audit.prog`, `prog/shape-census.prog` and
+  `prog/optimizer-census.prog`, and `prog/wield.prog` as a third writer the joins reach.
+- §2, R5: why the crossing is unreachable, cited at `compile-emit.chiral:232-237`, `:264`; the
+  entry joins at `compile-front.chiral:485`, `:488` named beside `:398`.
+- §2, the phase number: X19's claim on Phase 98 moved to `emitted-speed-X19.md:576`; Phase 95 is
+  `:422` at `fefd808d` and `:423` at `a6f2a224`.
+- §3: B14 and B15 read `tools/test/samples/e243/`, untracked at `a6f2a224`, so the gate writes
+  its own respelled copies of B14 to B17 and B19; the sources are 32 of 1 to 25 lines;
+  `duplicate-label.sh`'s `edit` is `:46-54`; the controls are two, K1 and K3; twenty-one mutant
+  compilers.
+- §4: L1's stderr is 30 bytes, 29 of text and the newline. O3 and M21 added: no row sent a byte
+  above 0x7E or a carriage return through a refusal, and no mutant broke the table's upper bound,
+  so the bidi class and the one-byte C1 controls had neither. M4's and M18's reasoned sets gain
+  the rows the brief's literal reaches. Thirty-five rows, twenty-six mutants.
+- §5: S5 is PRB-196 (`lowering-and-emit/LE44`), the 40 KB literal PRB-197 (`surface-syntax/SY7`),
+  the NUL route recorded on PRB-194.
+
+**Found while auditing, returned unfixed.** The shell resolver expands an import key as a
+pathname glob against the caller's directory: `_CHIR_DEPS=( $out )` (`bin/chirality-resolve.sh:143`,
+and `:135` from the cache) is unquoted, so `(import "prelude/pr*")` checked from a directory
+holding `prelude/prXYZ` refuses `no module 'prelude/prXYZ'` (A6), and `(import "a b")` reads two
+keys. The reader reads one key. A second route of PRB-194's differential, `file-types/K7`; it
+prints no control byte once `_chir_shown` lands.
+
+**Owed research.** FD-182's sources and the prior art of §2 stay unpinned (MO130).
+
+**Next step:** implement, §3 step 0, when the binary lock is free.
