@@ -46,7 +46,7 @@ and §5, `:3587`, `:3591`). This SPEC takes three smaller forks of its own: the 
 statistics per pass (min and median, after `benchstat`'s median summary, FD-93 §1), one
 discarded warm-up round per pass (after `crypto-kernel.sh:115`'s two warm-ups), and a
 checksum checked on every timed run (after the anti-fold convention,
-`docs/benchmarks/README.md:64-67`). No published source was read for the warm-up count;
+`docs/benchmarks/README.md:71-74`). No published source was read for the warm-up count;
 it is this tree's convention and the SPEC names it as such. No pin is owed.
 
 ### The targets

@@ -67,7 +67,7 @@ updated: 2026-11-08
 | a monotonic clock in milliseconds | `time-mono` at `lib/ports/clock.port:32` | declared; ⚑ 2026-11-08 nothing under `lib/lowering/` lowers it and no `Clock` can be acquired (GAP-36, CN-04), so E285's step 1 names its own clock | its consumers |
 | a widening unsigned multiply, the overflow test for a product | `mulhu` at `lib/prelude/prelude.chiral:74` (`E189`) | built | its consumers |
 | a timing harness: two warm-ups, ten runs, min/median/max of real, user and sys, host header | `tools/bench/crypto-kernel.sh:113-122`, `:128-131` | tool, outside dispatch | by hand |
-| the benchmark conventions: host and date on every figure, the min to max band reported | `docs/benchmarks/README.md:52`, `:50` | settled | n-a |
+| the benchmark conventions: host and date on every figure, the min to max band reported | `docs/benchmarks/README.md:59`, `:50` | settled | n-a |
 | the wall clock as a recorded number that sets no bar, the author's 2026-09-01 ruling | `docs/benchmarks/README.md:29` | ruled | n-a |
 | a tracer counting retired instructions per block under ptrace | `docs/arcs/parts/emitted-speed-X6.md:106-107`, packet `:307` | DESIGNED, minted `E282`, specced | nothing |
 | a reference evaluator | `lib/evidence/interp.chiral:17-20`: the pure core over its own `Term`, globals and primitives deferred | SEEDED | nothing |

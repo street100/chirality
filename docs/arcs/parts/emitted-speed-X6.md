@@ -149,7 +149,7 @@ from `wait4`: `sB` 107 to 109, `sD` 114,748 to 114,754, `sA` 141,117 to 141,118.
 once. That is the `sys` share the doc saw at `:215-219`, now a count stable to
 a few pages. The same runs' timings stay out of this design: `/proc/loadavg` read 1.60 and
 `sB`'s user time ran 0.316 to 0.677 s, outside the doc's quiet band, so another
-lane held the machine (`docs/benchmarks/README.md:55-58`, the load named with
+lane held the machine (`docs/benchmarks/README.md:62-65`, the load named with
 any ratio).
 
 **P5, the slot class is complete on this conformer.** A byte scan of `sB`'s

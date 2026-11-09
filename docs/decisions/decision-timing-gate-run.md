@@ -92,7 +92,7 @@ check 2 places it.
   (PBBENCHTOOLS:410). The absolute step budgets this model serves are read "at a
   percentile or near-worst", which FD-93 §5 says "fits a worst-case bound".
 - **The benchmark conventions.** "Report the real min–max *band*"
-  (`docs/benchmarks/README.md:55`), for every figure in the benchmark docs (`:44`).
+  (`docs/benchmarks/README.md:62`), for every figure in the benchmark docs (`:44`).
 
 ## 2. Eliminations
 
@@ -113,7 +113,7 @@ benchmark's measured runs, over every session the model module records.
 | P2, `PRINCIPLES.md:67-68` | a projection at or above the slowest run over-approximates every run |
 | P6, `:255` | the slowest run bounds every run, so the claim is checked against all 21 readings of a session |
 | P3, `:88-90`, `:105-106` | what a run spends on a machine includes that machine's interruptions, and the ruling calibrates "on the real machine" |
-| `docs/benchmarks/README.md:55` | the band from fastest to slowest is the claim, and its top is the gated figure |
+| `docs/benchmarks/README.md:62` | the band from fastest to slowest is the claim, and its top is the gated figure |
 | the consumers | the tool budget and the per-step budgets are met or missed in elapsed time, read near-worst (FD-93 §5); an upper projection serves a budget at any statistic at or under it |
 | `enforcement-N72.md:312`, row 11 | the module pools sessions, so it records the slowest run so far; a later run over the projection refutes the model, which is the ruling's "or the model is wrong" |
 | `enforcement-N72.md:313`, row 12 | the dispatched judge reads committed readings and stays deterministic; a slow run reaches it as a new reading, written by the machine-local run |

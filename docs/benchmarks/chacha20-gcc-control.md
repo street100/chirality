@@ -60,7 +60,7 @@ The whole mode ran under `tools/contain/contain.sh` at its 2048 MB cap; it peake
   side reads `N` from stdin by `(str->i64 (bytes->str (read 0 20)))`
   (`lib/ports/fd.port:34`), the count written with no newline because `str->i64`
   reads `"5000\n"` as 0 (`lib/prelude/prelude.chiral:139-161`). This departs from
-  the README's `argv` convention (`docs/benchmarks/README.md:64-67`): the entry
+  the README's `argv` convention (`docs/benchmarks/README.md:71-74`): the entry
   argument carries no command line, the `/proc/self/cmdline` route `E150` is
   design, and the environment does not lower, so stdin is the run-time path
   (`docs/arcs/parts/emitted-speed-X5.md` Q3).

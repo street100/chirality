@@ -21,7 +21,7 @@ updated: 2026-11-08
 > an outside control, a tracer inside the shipped bytes, a grade per pass set, a
 > per-machine timing model with its gate, and a rule for which run a figure is.
 > Two designs owed this bank: `docs/arcs/parts/emitted-speed-X5.md:233` (Q13)
-> found the conventions at `docs/benchmarks/README.md:47-71` with no bank, and
+> found the conventions at `docs/benchmarks/README.md:54-78` with no bank, and
 > `docs/arcs/parts/emitted-speed-X6.md:39-44` found no bank that holds a cost
 > instrument. The recurring misfire is a ratio quoted without its control, its
 > binary, its pass set or the run it was read from. Build-state: none of the five shards' elements
@@ -100,10 +100,10 @@ and `docs/benchmarks/chacha20-gcc-control.md` do not exist (`ls`, 2026-11-08).
 
 ### Shard 1: the conventions and the two drivers · **BUILT (tools, no element)**
 - **What.** The rules every figure under `docs/benchmarks/` keeps: host and date
-  per result (`docs/benchmarks/README.md:52-54`); the min to max band with the
+  per result (`docs/benchmarks/README.md:59-61`); the min to max band with the
   load named (`:50-53`); a checksum as exit code for scale tests (`:54-58`);
   inputs at run time and a sink cross-checked across sides (`:59-62`).
-- **Home.** `docs/benchmarks/README.md:47-71`; the drivers under `tools/bench/`.
+- **Home.** `docs/benchmarks/README.md:54-78`; the drivers under `tools/bench/`.
 - **Build-state.** Built and run by hand. `crypto-kernel.sh` was built
   2026-09-07 and `neuron-loop.sh` 2026-10-30
   (`docs/arcs/parts/emitted-speed-X5.md:64`, `:68`). Stale text: the README says
@@ -345,7 +345,7 @@ the registry lies outside the compiler (`docs/elements/specs/E285-timing-model-S
   (`docs/arcs/parts/enforcement-N72.md:314`).
 - **"Report the minimum of N; the rest is noise."** → Correction: the minimum is
   the point of a comparison and the band is the claim
-  (`docs/benchmarks/README.md:55-58`); the text-matcher doc quotes "min-of-11,
+  (`docs/benchmarks/README.md:62-65`); the text-matcher doc quotes "min-of-11,
   band 7.8x to 18.5x" (`:27`). A gate over seconds holds the slowest run
   (Shard 6), since a projection at the fastest sits under 20 of 21 measured runs
   (`docs/decisions/decision-timing-gate-run.md:101`).

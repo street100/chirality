@@ -44,6 +44,14 @@ Consolidated speed/scale measurements for chirality. Five docs live here:
   slope over two lengths per side: **69.7x**, band 60.2x to 73.9x. Both sides agree
   on the folded first word and the RFC 8439 vector. Sets no bar.
 
+- **[compile-wall-clock.md](compile-wall-clock.md)**: the performance wave's
+  baseline on `bin/chirality-bin` `ff0f419d…`, 2026-11-08. A floor-sized fixture
+  compile takes **4.18 s** median (band 3.34 to 5.27 s): the shell resolver 27.5 %,
+  the load 40.8 %, lower and emit 25.5 %; the native streamed resolver does the same
+  resolve in 0.15 s, byte-identical. The self-build 2.56 s, 91 % user time. The suite
+  30 m 45 s, Phase 61 slowest at 10.7 %. One compile beside the suite ran 1.5x, with
+  no refaults. Sets no bar.
+
 ## Shared conventions
 
 These conventions apply to every figure in all four docs; they exist because this
