@@ -1354,3 +1354,6 @@ NEXT bin/chirality-bin: 294b32ac for E299 (the resolver seed ELF lands beside ch
 
 **Added after the text-tools/P6 design.** Split Shape A (one index, each piece sliced once, tail form; 640 MB to 448 KB at 320 KB) plus `str-find-byte`; element two the word-wide body over `E250`'s `load-le 64`; the slice carrier goes to `P5`. FD-194. PRB-206 (`str-find-from` wrap), PRB-207 (non-tail split stack overflow), PRB-208 (scriba `render-str` swapped and dead, the scriba arc's) opened; Shard 6's heading marked swept. Queue: **MO155** `pipeline-audit` DESIGN on `text-tools/P6`.
 RELEASE bin/chirality-bin: 294b32ac, E265 at `c3c88e3b` (binary `c455d4ad`, 2,060,664 B). E277 (5ac3cc62) is next per its NEXT line; 294b32ac waits for that RELEASE before E263.
+
+LOCK bin/chirality-bin: 5ac3cc62 for E277 from `fe255002`.
+SUITE: 5ac3cc62 running /workspace/wt-5ac3cc62/w277 from the E277 rebuild's step 0 (baseline and candidate suites, one at a time).
