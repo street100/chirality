@@ -1398,3 +1398,15 @@ SUITE: 294b32ac running /workspace/wt-294b32ac/w263 from the E263 build's step 0
 **Added after E277 step 2.** Stale citations left, for **MO172**: `docs/arcs/parts/checker-core-CK49.md:84` (`:1323-1338`) and `:301` (`:1338`), now `:1371`; `E245` SPEC `:1366` `(jg-pure-crossing)` `:470`, now `:477`; the status-ledger membrane row's `jg-pure-crossing` "line 900", now 610.
 
 **Added after MO172 and the LE44 design.** Four citations re-pointed. LE44 Shape A: every invented label takes `#(<kind>:<fields>)` from one x64-free module; Phase 70's R7 and R8 become accepted rows; no build order with E295, E294, E297, E300. Read, not probed: the specialize-singleton lift and the outline use one naming scheme, so two invented names may collide (the kind tag closes it). Queue: **MO173** FD row pinning LE44's prior art; **MO174** `pipeline-audit` DESIGN on `LE44`.
+
+## Memopts track, resume here (2026-11-09)
+
+Supersedes the 2026-11-08 evening block; the "Added after" notes between carry the detail.
+
+**Built and landed:** `E275`, `E276`, `E257` (full), `E277` (`b95fdeef`, docs `a8dfad25`). **Building, prepared without promoting:** `E278` with `E279` in `/workspace/wt-5ac3cc62/w278` (stops before the suite; this lane's turn comes after 294b32ac's `E263`, LOCK held now, SUITE running). Write `NEXT bin/chirality-bin: 5ac3cc62 for E278` when its prep returns green.
+
+**Audited SPECs this lane builds, in its alternation slots** (`E263`, `E264`, `E84`, `E265` are 294b32ac's): `E278`/`E279`, `E286`, `E308` (after `E279`, before `E286`), `E307` (after `E286`), `E291`, `E289`, `E290`, `E293`, `E295`, `E302` (after `E300`), `E294`, `E298` (after `E262`), `E300` (after `E262`), `E309` (after `E262`, `E294`, `E300`), `E296`, `E297` (after `E298`), `E83` (after `E84`, `E268`, `E294`), `E287`, `E268`, `E266`, `E267`, `E82`, `E288`. **Blocked on another lane's element:** everything after `E262` (`design` at the ledger). **In audit:** `LE44` (MO174). **Blocked on author calls:** `CK54`, `CK56` (`:773`), `CK55` then `E292` (`:774`), `X18`, `X20` (`:775`), `N30` and its dependents (`:759`), `M5`, `M6`, `M12`, `X10`, `X11` (`:761` to `:767`); goal for the unknown-program arc (`:772`).
+
+**Open rows owed a design (unblocked):** `CK38`, `CK45`, `CK47`, `CK59`, `EV19`, `LE38`, `LE39`, `LE42`, `LE48`, `X21`, `M15`, `text-tools/P2`-`P5`, `P7`, `P8`, `A2`, `file-types/K7`, `K8`, `unknown-program/UP1`-`UP23`, `memory-discipline/M13`. **Owed research:** MO19, MO29, MO35, MO48, MO64, MO80, MO91, MO156 (E304's multiply), MO170 (E300 prior art), MO173 (LE44 prior art). **Revisits owed:** MO12 (`bug-classes.md`: CWE 150, 400/407, 471, 1037, 843 routine-side, a type holding its own universe), MO44, MO51, MO70, MO83, MO90, MO94, MO133, MO136, MO137, MO150, MO152, MO153. **Asks of 294b32ac outstanding:** a `CK35` revisit carrying `CK57`; Phase 101.
+
+**Author calls:** `:759` asked and open (call 3 of the batch); then `:760` to `:767`, `:772` to `:775`. Choices open to veto: `E83`'s mark compare, freed-cell zero and absent pop verify; the wordings in `E276`, `E278` (`#(unresolved)`), `E279`; `E84`'s fill widening; `E290`'s t19; `E291`'s c2/c3.
