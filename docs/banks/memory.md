@@ -4,7 +4,7 @@ layer: bank
 tier: depth
 related: [memory-model, decision-graded-kernel, modules-substrate, modules-custody, permission-model, banks/profile, banks/capability, banks/port, banks/evidence-and-split, vocabulary, glossary, status-ledger, open-edges]
 status: draft
-updated: 2026-09-04
+updated: 2026-11-08
 ---
 
 # Bank: memory
@@ -82,7 +82,7 @@ by nothing").
 ## 2. The refraction — the shards, their homes, their build-state
 
 Each shard is a facet the conventional "memory management" monolith fuses; in
-chirality each has its own principled home and its own honest build-state.
+chirality each has its own principled home and its own honest build-state. Shard 10, the region-indexed buffer (`E259`), is §7.
 
 ### Shard 1 — the arena (mmap'd anonymous span as a bump region) · **BUILT / CONFORMS (E21, E25)**
 - **What.** A raw span acquired from the substrate and consumed by advancing a
@@ -427,3 +427,82 @@ mechanism (E9, E38, E42/custody), none from zero.
 - [[open-edges]] — edge 2 (membrane reach), edge 3 (cost gradient / E9 symbolic
   bounds), edge 4 (default custody tier), edge 15 + G4 (substrate write-and-read
   detect-vs-prevent seam), edge 18 (whole-assembly memory bounds).
+
+---
+
+## 7. Shard 10: the region-indexed buffer · **BUILT (E259)**
+
+- **What.** A table written in place inside one seal block and frozen on the way
+  out with no copy. Five carriers, each declared with no constructor at
+  `lib/memory/buf.chiral:34-38`: `(Buf s A n)` of one-word slots, `(Hbuf s n)` of
+  16-bit slots, `(Bbuf s n)` of byte slots, and the frozen `(Arr A n)` and
+  `(Harr n)`; a frozen byte buffer is `Bytes`. With no constructor, only one of the
+  23 externs at `buf.chiral:41-69` makes a handle, and the handle itself is
+  unrestricted (`:9-11`). Nothing frees (`:15`).
+- **The region index.** Every operation on a live carrier is a `=>` at
+  `(row (st s))` over an erased `(0 s Region)` (`buf.chiral:41-64`). The seal block
+  binds the region: `seal-arr`, `seal-bytes` and `seal-harr` each take a block
+  `(=> (row (st s) e) (0 s Region) Unit (Buf s A n))`, or its `Bbuf` or `Hbuf`
+  form, and answer the frozen carrier (`:67-69`), so a type naming `s` stays in
+  the block. Phase 61 refuses an inner block at `(row)` writing the outer block's
+  buffer (`prog/gate-region-buffer.chiral:263`) and a handle returned through
+  `seal` as `unknown name s` (`:265`). Each arm is a rewrite on `E258`'s pass
+  (`lib/lowering/upper/seal-erase.chiral:99-102`, `:116`) into an exit prim typed
+  `Buf` to `Arr`, `Hbuf` to `Harr` and `Bbuf` to `Bytes`
+  (`lib/lowering/compile-back.chiral:68-70`) and erased to `nb-id`
+  (`lib/lowering/tal/erase.chiral:154-155`), so a freeze costs one identity call
+  per seal.
+- **Indices and lengths.** Every index is `(refine I64 (>= 0) (< n))`, every
+  length is under 2^59, and a grow's new length is at least the old
+  (`buf.chiral:41-44`). `bbuf-used` takes a length at most `n` (`:64`) and stores
+  it into the length word, slot -1 of the word face
+  (`lib/lowering/upper/lower.chiral:240`). The kernel proves each at compile time:
+  Phase 61's B1 refuses index 4 on a 4-slot `Buf`
+  (`prog/gate-region-buffer.chiral:256`).
+- **The element-type rule today.** `Buf` and `Arr` bind the element at
+  `(0 A (type 0))` on all seven of their externs (`buf.chiral:41-47`), so any type
+  of universe 0 fills a slot: an `I64`, a boxed value's pointer, a refinement
+  (Phase 61's T1 feeds an element under 4 straight to an index under 4,
+  `prog/gate-region-buffer.chiral:299`), and a linear type, PRB-200 below. The
+  element is invariant: a table under 5 at a parameter under 10 is refused
+  (`:271`). `Hbuf`, `Harr` and `Bbuf` hold `I64` at an unrefined value seat
+  (`buf.chiral:51`, `:60`), masked to the slot (`:6-7`), and `sx8` and `sx16` read
+  a slot signed (`:73-74`). `load-extern-buf`
+  (`lib/module/loader.chiral:614-625`) holds the rule fixed: each of the 23 names
+  loads only where `conv 0` agrees with its literal in `buf-fixed-ty` (`:561-603`),
+  each carrier has no constructor (`buf-carriers-empty?`, `:611-613`), and, for the
+  four stores and the three seal arms, `Unit` is one field-less `unit`.
+- **What reads copy an element out.** `buf-get` and `arr-get` lower to one
+  `i-sget` at `sw64`, `hbuf-get` and `harr-get` to one at `sw16`, and `bbuf-get`
+  to one `i-bget` (`lower.chiral:237-239`). The slot keeps its word, so each read
+  hands out a copy. `arr-get` is a `->` (`buf.chiral:47`) and reads a frozen array
+  any number of times outside a block. `buf-snapshot`, `buf-from-arr` and
+  `buf-grow` copy every slot through `nb-wcopy`
+  (`lib/lowering/tal/bytes.chiral:878-890`), called from `nb-buf-snap`
+  (`:965-972`), `nb-buf-from` (`:990-997`) and `nb-buf-grow` (`:932-942`).
+  `buf-new` and `buf-grow` write one fill word into every new slot through
+  `nb-wfill` (`:837-849`). `buf-put` stores over the slot (`lower.chiral:251`) and
+  reads the old element nowhere, so that element is dropped. `Bbuf` has no
+  from-array extern; `bbuf-from-bytes` fills one from `Bytes` by a loop over
+  `bget` (`buf.chiral:76-92`).
+- **At the floor.** Each carrier is an ordinary `[len][payload]` cell
+  (`buf.chiral:4`), Shard 6's form. The allocating routines are `buf-lib`
+  (`lib/lowering/tal/bytes.chiral:1007-1012`), appended after the object only when
+  the object names one of them (`with-buf-lib`,
+  `lib/lowering/compile-emit.chiral:369-372`), so a program naming no buffer
+  operation emits the bytes it emitted before (Phase 61's Q,
+  `prog/gate-region-buffer.chiral:309`).
+- **Build-state.** BUILT (`docs/elements/ledger.md:512`), gated by Phase 61:
+  `tools/test/region-buffer.sh` and its judge `prog/gate-region-buffer.chiral`.
+  `rmw` allocates 0 B per update at 1,000,000 and 10,000,000 updates on each
+  carrier (`prog/gate-region-buffer.chiral:306-308`), one access instruction per
+  read and per write (`:313-315`). Design `docs/arcs/parts/memory-discipline-M8.md`,
+  SPEC `docs/elements/specs/E259-region-indexed-buffer-SPEC.md`.
+- **Open edges.**
+
+| edge | today | owner |
+|---|---|---|
+| a linear element read out twice | the field rule never sees `A` on a carrier with no constructor, so `(Arr Sp 1)` checks, two `arr-get` reads consume one `Sp` twice (exit 40), and `(Arr Fd 1)` closes fd 7 twice (PRB-200, `records/lenses/problems.md:2725`) | `checker-core/CK57`, Shape A: a linear element refused at the binder through `checker-core/CK35`'s universe (`docs/arcs/parts/checker-core-CK57.md:252-253`). The row has no element of its own and takes `CK35`'s number when that mints (`:266`) |
+| the kernel-written buffer | `nb-poll` takes a `Bytes` the kernel writes (`lib/ports/sock.port:74`), so an interned literal changes (PRB-195, `records/lenses/problems.md:2674`) | `memory-discipline/M16`, `E298`: `nb-poll` over a `(Bbuf s n)` (`docs/elements/specs/E298-cell-kernel-writes-region-buffer-SPEC.md:39-40`). At `design` (`docs/elements/ledger.md:551`), its SPEC audit BLOCKED on PRB-201's address seats (`records/lenses/problems.md:2734`) |
+| the sized byte builder | `bbuf-put`'s value seat is `I64` masked to the byte, so a value past 255 is cut with no refusal | `E84`, which needs `E259` (`docs/elements/ledger.md:175`): a linear `Bld` with its cursor in its type, and `bget` and `bbuf-put` narrowed to the byte range (`docs/elements/catalog.md:334`). At `design`. `E288` narrows `Hbuf`'s seats to 16 bits the same way (`docs/elements/ledger.md:541`) |
+| the refined pool surface | `pool-read` and `pool-write` copy with `nb-copy` (`docs/arcs/parts/memory-discipline-M16.md:77-79`) and check offset and length at run time, where this shard's index is proven at compile time | `memory-discipline/M15`, open (`docs/arcs/memory-discipline-arc.md:238`): offset and length refined against the pool's size, above the raw externs |
