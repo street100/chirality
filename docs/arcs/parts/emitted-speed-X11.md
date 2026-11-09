@@ -794,3 +794,5 @@ a non-tail edge with both ends inside it.
 - The `FD` row beside `FD-51` §2 on the two stack guards, from the pins above.
 
 **Next step.** `design-to-spec` on `E306`.
+
+⚑ *2026-11-09, pin landed:* FD-197 corrects the precedent this design leaned on. GCC's called-once stage keeps its stack guard (a merged frame past 256 B, eleven times the largest frame on the chain, or the caller's own estimate) and caps the callee at 4000 insns and loop depth 6, so FD-51 §2's "no size budget" overstates GCC; it never asks whether the caller recurses, so it would admit most of the 115 refused sites. LLVM's sole-call bonus only lowers the cost and its stack refusal fires past 1024 B of callee allocas only when the caller calls itself directly, admitting 52 of the 115. rustc has no called-once rule and refuses a callee that can reach its caller, 49 of the 115. The rescope's cycle test is therefore stricter than every published guard; the SPEC audit weighs whether a byte measure replaces it once E301 lands, and the mint packet's precedent sentence reads FD-197, not FD-51 alone.
