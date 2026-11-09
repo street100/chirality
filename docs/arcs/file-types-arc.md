@@ -530,3 +530,11 @@ width will be surprised.
 - **Files Lane B may write**: `lib/manifest/**` (new),
   `lib/protocol/{json,http,wire,apc,vt-parser}.chiral`, `prog/` emitters, new
   Lane-B gates.
+
+## Roster, rows added 2026-11-08
+
+Appended here so no cited line above moves.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `file-types/K7` | one reading of an import key: the shell resolver (`bin/chirality-resolve.sh:139`) ignores the reader's string escapes, so `(import "zz\")` and `(import "zz\n")` resolve to the keys `zz\` and `zz\n` while the reader sees an unterminated string and `zz` plus a line feed (PRB-194, measured by `checker-core/CK53`'s DESIGN audit). Two parsers of one input that disagree is a parse differential (Shard 4 of `docs/banks/attack-position.md`): the resolver reads the key the reader produced, or is replaced by the native resolver | key | law | new | 1 | open | |

@@ -2653,3 +2653,21 @@
 - checked:  2026-11-08
 - owner:    `checker-core/CK53`, its DESIGN audit choosing between escaping the marker character in names and giving every marker the unspellable `#(...)` form; the second needs a revisit of `E278`'s `#unresolved` wording, which the author holds open to veto
 
+### PRB-193 source can name the elaborator's own `#u` binder and capture it
+
+- state:    OPEN
+- found:    2026-11-08, by `checker-core/CK53`'s DESIGN audit (`docs/arcs/parts/checker-core-CK53.md` §7)
+- claim:    The elaborator introduces a binder named `#u` (`lib/surface/surface.chiral:393`), and a source name may spell `#u`, so a program's reference resolves to the elaborator's binder.
+- measured: `(data Unit () (unit)) (def g I64 (do unit #u))` reports `load: type mismatch` where `load: unknown name #u` is expected: the source `#u` is captured. Probe in the session scratchpad `ck53a/`.
+- checked:  2026-11-08
+- owner:    `checker-core/CK53` (`E295`): every invented name takes the `#(...)` form, which no source name can spell, so the binder becomes `#(u)`
+
+### PRB-194 the shell resolver and the reader read an import key differently
+
+- state:    OPEN
+- found:    2026-11-08, by `checker-core/CK53`'s DESIGN audit
+- claim:    `bin/chirality-resolve.sh:139` takes an import key's bytes without the reader's string escapes.
+- measured: `(import "zz\")` and `(import "zz\n")` resolve to the keys `zz\` and `zz\n`; the reader sees an unterminated string and `zz` plus a line feed. Probe in the session scratchpad `ck53a/`.
+- checked:  2026-11-08
+- owner:    `file-types/K7`, opened 2026-11-08
+
