@@ -2784,7 +2784,7 @@
 - state:    OPEN
 - found:    2026-11-08, by `lowering-and-emit/LE43`'s design (`docs/arcs/parts/lowering-and-emit-LE43.md`)
 - claim:    `datas->n-k` (`lib/lowering/compile-front.chiral:390-397`) drops a data declaration from the sized list without recording why.
-- measured: probe `d2` under the session scratchpad's `le43/`.
+- measured: probe `d2` under the session scratchpad's `le43/`. ⚑ *Measured by `LE48`'s design (probes under the session scratchpad's `le48/`): 141 of 504 roots drop types, 130 compile today, `prog/compiler.prog` among them (139 drop `PtyAcqR`/`PtyReadR`: `Pty` has no carrier); the drop sources are S2 `field-tys->n` ignoring a field's quantity (an erased `(0 t (type 0))` field drops its type, `le43/d1.prog`), S3 `Pty` and `Secret` missing from both stopgap port lists (`lib/lowering/compile-front.chiral:42-59`, `e1.prog`), S5 `term->ntalty` with no `the` arm (`tools/test/samples/e7/a/a4.chiral`); `prog/scriba/samples/t7_pty_cap.prog` compiles with three defs silently missing from its image; `e258/v_variable_block` hits unknown-data skips while dropping no declared type. All `LE48`'s.*
 - checked:  2026-11-09
 - owner:    `lowering-and-emit/LE48`, opened 2026-11-09
 
@@ -2854,4 +2854,12 @@
 - measured: `(def Idt (-> (type 0) (type 0)) (lam (t) t))` then `(data Bx () (bx (k (Idt I64))))` reads `load: data-group: unknown name Idt` (probe f12 under the session scratchpad's `p/`). The data group is elaborated from `base-senv` (`lib/surface/parse.chiral:505`) before any def (`lib/module/load-batch.chiral:101-109`).
 - checked:  2026-11-09
 - owner:    `checker-core/CK60`, opened 2026-11-09
+
+### PRB-214 a user data type with two linear `PtyReadR` fields is refused at load
+
+- state:    OPEN
+- found:    2026-11-09, by `lowering-and-emit/LE48`'s design
+- measured: probe `e2.prog` under the session scratchpad's `le48/` reads "linear field declared non-1", then "field binder usage mismatch". Not dug further.
+- checked:  2026-11-09
+- owner:    `checker-core/CK31` (records with a quantity-1 field registered linear), to determine whether the refusal is right
 
