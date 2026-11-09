@@ -1356,7 +1356,7 @@ NEXT bin/chirality-bin: 294b32ac for E299 (the resolver seed ELF lands beside ch
 RELEASE bin/chirality-bin: 294b32ac, E265 at `c3c88e3b` (binary `c455d4ad`, 2,060,664 B). E277 (5ac3cc62) is next per its NEXT line; 294b32ac waits for that RELEASE before E263.
 
 LOCK bin/chirality-bin: 5ac3cc62 for E277 from `fe255002`.
-SUITE: 5ac3cc62 running /workspace/wt-5ac3cc62/w277 from the E277 rebuild's step 0 (baseline and candidate suites, one at a time).
+~~SUITE: 5ac3cc62 running /workspace/wt-5ac3cc62/w277 from the E277 rebuild's step 0 (baseline and candidate suites, one at a time).~~ ended
 
 **Baseline taken (2026-11-09, `docs/benchmarks/compile-wall-clock.md`).** One fixture compile, median 4.18 s: shell resolve 27.5%, load and type-check 40.8%, lower and emit 25.5%, the front-door shell 6.2%. The native streamed resolver gives the same blob byte-identical in 0.15 s. The self-build is 2.56 s median, 91% user. The suite alone: 30 m 45 s, 1175 passed, 0 failed; the slowest phase is 61 at 198 s. So the compiler is not slow at compiling; the suite's half hour is its gates building judges, mutants and fixtures, and the minutes-long compiles seen earlier were the contention of PRB-199, whose refault suspect this run neither confirmed nor cleared (a compile beside the suite ran 1.5x slower with no cgroup near its cap). Ranking for compile time and the suite: E299 (the resolver) first, E301 (the allocator) second; the type-checker at 41% of a compile is the next target after the seven, and X17 (memoized conversion) is the row for it.
 
@@ -1387,3 +1387,4 @@ SUITE: 5ac3cc62 running /workspace/wt-5ac3cc62/w277 from the E277 rebuild's step
 **Added after the LE47 audit (PASS, minted `E309`).** PRB-212 wider (third constructor, renamed, a field: exit 139); `E262` has no `Bool` row, so `E309`'s phase carries the load refusals; the swapped-`Bool` generation builds in two steps. Queue: **MO167** `design-to-spec` on `E309`.
 
 **Added after the E309 SPEC (blocked at step 3).** Phase 110. The lowering refuses `(x64-at bt)` (`specialize-singleton` finds only a constant-global `Mach`; probe sp1 "lambda stays upper"), so `LE47` owes a revisit choosing R-a (`bt` in five `Mach` slots, sp3) or R-b (a global read from the pin, sp2). `tools/bench/crypto-kernel.sh:274`'s needle breaks. `E300` has no SPEC yet. Queue: **MO168** `revisit` `LE47`'s shape; **MO169** `design-to-spec` on `E300`.
+RELEASE bin/chirality-bin: 5ac3cc62, E277 at `b95fdeef` (binary `725b93d8`, 2,060,664 B). E263 (294b32ac) is next per the agreed order; this lane's next is E278 with E279.
