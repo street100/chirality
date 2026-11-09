@@ -171,8 +171,15 @@ leans on either.
 - **Form:** `emit-elf-m` (`lib/lowering/compile-emit.chiral:376`) asks `E300`'s
   resolver for `Bool` in `E262`'s `known-pins`, refuses an `elf-err` naming the
   pin unless its constructors are exactly `true` and `false` and its class is
-  `dc-enum`, and passes `true`'s index `bt` into `emit`. `x64` becomes
-  `(x64-at bt)`; `op-bytes` and `bini-body` choose setcc by `(op, bt)`: `bt` 0 gives
+  `dc-enum`, and passes `true`'s index `bt` into `emit`. `x64` stays one
+  constant record. `Mach`'s `bin`, `bini`, `binr`, `binir` and `fjc` slots
+  (`lib/lowering/mach/mach.chiral:31-64`) take `bt` as their first argument, and
+  `emit-core` carries `bt` beside the `Mach` from `emit-with`, `emit-with-peep`
+  and `emit-with-param` (`lib/lowering/mach/emit-core.chiral:562-580`) through
+  `emit-program`, `emit-fn`, `emit-code`, `emit-branches`,
+  `emit-fused-branches` and `emit-instr` to the five slot calls (`:160-165`,
+  `:418`); the listing instance (`lib/lowering/listing/mach.chiral`) takes `bt`
+  and writes no byte from it. `op-bytes` and `bini-body` choose setcc by `(op, bt)`: `bt` 0 gives
   `setne`/`setge`/`setg` (today's), `bt` 1 gives `sete`/`setl`/`setle`
   (148/156/158). `fjc-cc` tests `(=i tag bt)`. The three `emit.chiral` entries
   and the two generators that call `emit` directly
@@ -182,14 +189,22 @@ leans on either.
   (`op-probe.prog:83`), and the three `op-agree.sh` needles that quote
   `(op-bytes op)` (`:104-137`) are respelled to match. `erase.chiral:338` builds
   `(i-con dst "Unit" "unit" nil ty)` and erases it through the `i-con` arm.
-- **Costs:** about 75 lines over eight files (§6). The `x64` constant becomes a
-  function of one word. Waits on `E262` and `E300`.
+- **Costs:** about 125 lines over twelve files (§6). `Mach`'s interface grows by
+  `bt` on five slots, and every emit entry takes it. Waits on `E262` and `E300`.
 - **Forbids:** a tag written in the encoder; a `Bool` reorder that inverts
   comparisons, since the setcc and the pin read one text; a `Bool` with a field
   reaching the encoder; a `Unit` tag written in erase. Wanted, and the row's
   title. **Moves no program's image:** the pin places `true` at index 0, so `bt`
   is 0 and every setcc and jcc byte is today's; `unit` resolves to 0, so `:338`
   writes today's `n-con`. The compiler moves because its own source moves.
+
+⚑ 2026-11-09: §4 A said "`x64` becomes `(x64-at bt)`", a function of one word.
+`E309`'s SPEC §2 measured the lowering refusing it: `specialize-singleton` finds a
+`Mach` only as a global whose body is the constructor
+(`lib/lowering/upper/specialize-singleton.chiral:65-75`), and a record built under
+a lambda fails with *"lambda stays upper"* (probe `sp1`). §5 question 11 takes the
+slot arity, probe `sp3` exiting 42. Record `LE-10` in
+`records/lowering-and-emit.md`.
 
 ### Shape B: the literal kept once, pinned and checked
 - **Form:** one named constant `x64-true-tag 0` in `mach.chiral`, read by the
@@ -230,6 +245,7 @@ leans on either.
 | 8 | How the swapped generation is built | RESOLVED: two steps. G1 is the committed compiler run over source with only the pin swapped; G2 is G1 run over source with the pin and `prelude.chiral:18` swapped, and G2 rebuilt by itself equals itself | the load check compares a program's `Bool` with the table compiled into the running compiler (`E262` SPEC `:17-25`, `:150`), so the committed compiler refuses a swapped prelude. G1 holds the swapped pin and the unswapped prelude, which the committed compiler loads, and reads `bt` 1 from its own pin; a prelude-free subject whose `Bool` is `false` first is G1's program-side match. This is the stage split GHC uses for a change to a wired-in type, and it is unpinned and owed to `research` with §2's prior art; nothing here leans on it |
 | 9 | Where the form refusal is reachable | RESOLVED: through the refusal function over a constructed pin list | a pin with a field, a third constructor or renamed constructors needs a prelude that agrees, and a compiler source whose cases over that `Bool` load (`x3` needed a third arm to load); the phase applies the refusal to a pin list built in the probe, the way `E284`'s probe applies `op-parse` and `op-bytes` |
 | 10 | PRB-212's program-side repros | RESOLVED: rows of this element's phase | `E262` closes them at load and its gate has no `Bool` row (§2 Probes); the phase reads `f1`, `s1`, `x3`, `x4` and `x6` refused at load naming `Bool` under the unswapped compiler, and `f0`, `s0` refused under G1, where `f1`, `s1` and `b3` read 42 |
+| 11 | How `bt` reaches the encoder's arms | RESOLVED: as an argument to `Mach`'s five comparing slots, threaded through `emit-core` from `emit` (R-a) | `x64` must stay a global whose body is the constructor (`specialize-singleton.chiral:65-75`; `sp0` 42, `sp1` refused). The other spelling that lowers, R-b, holds `bt` in a global computed from the pin (`sp2` 42); that global's answer for a refused pin has to be some word, which is a literal tag kept beside a check in `emit-elf-m` that every caller of `emit` must run first, and `emit-elf-m`'s refusal and the global read the pin twice. Under R-a `bt` exists only as the `bt-ok` value `emit-elf-m` cased, the value refused is the value encoded, and `emit` cannot be called without one, so `lib/` holds no tag literal and the two generators read the pin by construction. R-a costs more edited lines in `emit-core` and the `Mach` interface, each one an arity the checker holds at every call |
 
 ## 6. The mint packet
 
@@ -243,15 +259,26 @@ leans on either.
   `| E<NN> | **The encoder reads Bool's true tag from its declaration**: emit-elf-m reads Bool through E300's resolver over E262's pin, refuses unless it is exactly true and false, nullary, dc-enum, and passes true's index bt to emit; x64 becomes x64-at bt, op-bytes and bini-body choose setcc by op and bt, fjc-cc tests the branch tag against bt; erase's bound Unit crossing builds unit through the i-con arm | law | none | own | the encoder stated true at tag 0 in nine setcc arms and fjc-cc with no reader of Bool; a Bool declared (false) (true) inverts every unfolded comparison (probes f1, s1) | lowering-and-emit |`
 - **Ledger row:**
   `| E<NN> | encoder | design | **The encoder reads Bool's true tag from its declaration.** bt from E262's Bool pin through E300's resolver in emit-elf-m, refused unless true and false nullary dc-enum; x64-at bt; op-bytes, bini-body, fjc-cc by bt; erase.chiral:338 through i-con. Check: a phase; under the unswapped compiler f0, s0, b0 at 42 and f1, s1, b3, x3, x4, x6 refused at load naming Bool; G1 (pin swapped) reads f1, s1, b3 at 42 and refuses f0, s0; G2 (pin and prelude swapped) rebuilds to itself and reads the same; the refusal over a pin list with a field, a third constructor, renamed constructors answers elf-err naming Bool; mutant MB, bt held at 0 in emit-elf-m, turns G1's f1 and s1 to 7; mutant MR, the refusal deleted, lets the fielded pin through; C1 == C2 unchanged | lowering-and-emit |`
-- **Size:** about 75 lines over eight files. `mach.chiral` about 30: nine setcc
-  arms, `fjc-cc`, `x64-at` and its two comments (`:347`, `:1218-1219`) restated;
-  `emit.chiral` about 6 for three entries; `compile-emit.chiral` about 15 for
-  `bt` and its refusal; the two generators about 2 each; `erase.chiral` about 4; `op-probe.prog`
-  about 1 and `op-agree.sh`'s three needles about 3.
+
+  ⚑ 2026-11-09: both rows above minted with "`x64-at bt`"; §5 question 11
+  replaced it with `bt` on five `Mach` slots, and the live rows
+  (`docs/elements/catalog.md:740`, `docs/elements/ledger.md:562`) still carry the
+  minted text.
+- **Size:** about 125 lines over twelve files. `lib/lowering/x64/mach.chiral`
+  about 35: nine setcc arms, `fjc-cc`, `bt` first in the five encoder functions
+  and `x-fjc`, `x64`'s five comparing slots, and the two comments (`:347`,
+  `:1218-1219`) restated; `emit.chiral` about 6 for three entries;
+  `compile-emit.chiral` about 20 for `bt` and its refusal; the two generators
+  about 2 each; `erase.chiral` about 5; `lib/lowering/mach/mach.chiral` about 10
+  for five slot types and their accessors; `emit-core.chiral` about 40 for nine
+  signatures, fifteen calls and five slot calls; `lib/lowering/listing/mach.chiral`
+  about 5; `op-probe.prog` about 1, `op-agree.sh`'s six needle lines about 6, and
+  `tools/bench/crypto-kernel.sh:274`'s `PEEPN`, which quotes `emit`'s body, about 1.
   The phase, its two swap overlays and the refusal probe about 90, scaled from
   `LE41`'s reorder phase. **Images:**
   no program image moves (§4 A). The compiler and every root whose closure holds
-  `mach.chiral`, `emit.chiral`, `compile-emit.chiral` or `erase.chiral` move
+  `mach.chiral`, `emit-core.chiral`, `emit.chiral`, `compile-emit.chiral` or
+  `erase.chiral` move
   because their own source moves, so the BUILD RULE converges at `C1 == C2`
   (`docs/definitions/working-discipline.md:35-41`).
 - **Order:** after `E262` (blocking: the pin). After `E300`, whose resolver

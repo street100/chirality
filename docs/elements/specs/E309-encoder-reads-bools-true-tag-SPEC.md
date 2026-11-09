@@ -3,7 +3,7 @@ element: E309
 slug: encoder-reads-bools-true-tag
 title: **The encoder reads Bool's true tag from its declaration**
 design: arcs/parts/lowering-and-emit-LE47.md
-status: blocked
+status: draft
 updated: 2026-11-09
 ---
 
@@ -18,10 +18,11 @@ calls under `tools/contain/contain.sh -m 1024 -t 60`, each under 20 MB peak, sub
 beside the design's in this session's scratchpad `le47/`. No compiler build, suite or
 census ran.
 
-**Blocked.** The lowering refuses the `Mach` value the design's Shape A builds: §2's first
-row. That is a `revisit` on `docs/arcs/parts/lowering-and-emit-LE47.md` with this run as
-its trigger. Every other target admits the shape, and §3 carries the plan with the one
-step that waits on the revisit marked.
+The lowering refuses the `Mach` value the design's Shape A first named, `(x64-at bt)`:
+§2's first row. The `revisit` on `docs/arcs/parts/lowering-and-emit-LE47.md` with this
+run as its trigger answered AMEND (`records/lowering-and-emit.md` `LE-10`): `bt` reaches
+the arms as an argument to `Mach`'s five comparing slots (R-a, LE47 §5 question 11), and
+§3 step 3 is spelled to it. Every other target admits the shape.
 
 ## 1. Deliverable
 
@@ -55,11 +56,11 @@ step that waits on the revisit marked.
 | `tools/bench/crypto-kernel.sh:274-283` | absent from the design | the needle `PEEPN` quotes `emit.chiral:12`'s body, `(emit-with-peep x64 alloc-growing x64-peep fns lits)`, and the bench prints `pass-set UNKNOWN` and exits 3 unless it matches once | constrains: respelled to `emit`'s new body |
 
 - **Constraints carried into §3:** `bt` as the first parameter of every encoder function
-  it reaches; the pin reader named from `E300`'s build at step 0; the `Unit` step through
-  `erase-instr`; four test-side edits, one the design missed (`crypto-kernel.sh`).
-- **Refusal:** `x64-at`. `lowering-and-emit/LE47` owes a `revisit` with this run as the
-  trigger. Two spellings keep Shape A's law and both lower; each moves a boundary the
-  design did not cost, so neither is taken here:
+  it reaches and of `Mach`'s five comparing slots; `x64` kept a constant record; the pin
+  reader named from `E300`'s build at step 0; the `Unit` step through `erase-instr`; four
+  test-side edits, one the design missed (`crypto-kernel.sh`).
+- **Refusal:** `x64-at`. Two spellings keep Shape A's law and both lower. The LE47
+  revisit (`LE-10`) took R-a:
   - **R-a, slot arity.** `Mach`'s `bin`, `bini`, `binr`, `binir` and `fjc` slots
     (`lib/lowering/mach/mach.chiral:31-64`) take `bt`; `emit-core`'s five slot calls pass
     it, threaded from `emit-with-peep`; the second instance
@@ -69,7 +70,8 @@ step that waits on the revisit marked.
     `known-pins`, read by the arms; `x64` stays a constant; `emit-elf-m` refuses as
     designed. Probe `sp2`, a constant record whose field reads a computed global, exits
     42. `emit` then takes no `bt`, which changes LE47 §4 A's "passes `true`'s index `bt`
-    into `emit`" and the generator edits.
+    into `emit`" and the generator edits. Declined: the global's answer for a refused pin
+    is a literal tag, and its correctness rests on every caller of `emit` refusing first.
 
 ## 3. Change plan (ordered, commit-sized)
 
@@ -81,7 +83,7 @@ step that waits on the revisit marked.
   the design's subjects `f0`, `f1`, `s0`, `s1`, `b0`, `b3`, `x3`, `x4`, `x6` copied to
   `tools/test/samples/e309/` and read under the promoted compiler (with `E262` built,
   `f1`, `s1`, `b3`, `x3`, `x4`, `x6` refused at load naming `Bool`); every corpus root's
-  ELF sha256 recorded for S1; the LE47 revisit's verdict read, and step 3 spelled to it.
+  ELF sha256 recorded for S1.
 - **Size:** S
 
 ### Step 1: the `Unit` crossing through the `i-con` arm
@@ -106,30 +108,46 @@ step that waits on the revisit marked.
   so the phase applies it to a built list (LE47 §5 question 9).
 - **Size:** M, about 20 lines
 
-### Step 3: the encoder by `bt` (waits on the LE47 revisit)
+### Step 3: the encoder and the `Mach` slots by `bt`
 - **Target:** `lib/lowering/x64/mach.chiral` `op-bytes`, `bini-body`, `x-bini`, `x-binr`,
-  `x-binir`, `fjc-cc`, `x-fjc`, `x64`, comments `:347`, `:1218-1219`;
-  `lib/lowering/x64/emit.chiral`; under R-a also `lib/lowering/mach/mach.chiral`,
-  `lib/lowering/mach/emit-core.chiral`, `lib/lowering/listing/mach.chiral`.
-- **Change, shape-independent:** `bt` first in the five functions of §2 and in `fjc-cc`
-  and `x-fjc`. `bt` 0 gives setcc 149, 157, 159 and jcc 133/132, 141/140, 143/142 as today;
-  `bt` 1 gives setcc 148, 156, 158 and the jcc pairs swapped. The two comments state the
-  polarity as read from `bt`.
-- **Change, by the revisit:** how `bt` reaches the arms. Under R-a, the five slots and
-  their five calls; under R-b, `x64-bt` beside `x64`. `x64`'s inline `bin` slot `:1722`
-  follows. `emit`'s callers follow: `emit-elf-m` passes `bt` from step 2, and the
-  generators `prog/zero-subject.chiral:99` and `prog/e273-i64str-subject.chiral:52` call
-  `bool-true-tag known-pins` first and exit 1 on `bt-err`.
-- **Size:** M, about 35 lines in `mach.chiral` and 6 in `emit.chiral`; R-a adds about 20
-  over the three `mach` modules.
+  `x-binir`, `fjc-cc`, `x-fjc`, `x64`'s `bin`, `bini`, `binr`, `binir` and `fjc` slots,
+  comments `:347`, `:1218-1219`; `lib/lowering/mach/mach.chiral` the five slot types
+  (`:31-64`) and their accessors `mach-bin` `:81`, `mach-bini` `:115`, `mach-fjc` `:125`,
+  `mach-binr` `:131`, `mach-binir` `:133`; `lib/lowering/mach/emit-core.chiral`
+  `emit-instr` `:150`, `emit-branches` `:210`, `emit-fused-branches` `:403`, `emit-code`
+  `:448`, `emit-fn` `:530`, `emit-program` `:543`, `emit-with` `:562`, `emit-with-peep`
+  `:570`, `emit-with-param` `:576`; `lib/lowering/listing/mach.chiral` its five slot
+  lambdas (`:64`, `:100`, `:112`, `:121`, `:124`); `lib/lowering/x64/emit.chiral`;
+  `emit-elf-m`'s call at `compile-emit.chiral:394`; `prog/zero-subject.chiral:99`,
+  `prog/e273-i64str-subject.chiral:52`. `emit`'s new body breaks the needle at
+  `tools/bench/crypto-kernel.sh:274`, respelled in step 4.
+- **Change:** `bt` first in the five functions of §2 and in `fjc-cc` and `x-fjc`. `bt` 0
+  gives setcc 149, 157, 159 and jcc 133/132, 141/140, 143/142 as today; `bt` 1 gives setcc
+  148, 156, 158 and the jcc pairs swapped. The two comments state the polarity as read
+  from `bt`. `Mach`'s `bin`, `bini`, `binr`, `binir` and `fjc` slots take `bt` first;
+  `x64` stays the constant record at `:1700`, its five slots taking `bt` and passing it
+  to the functions above (the inline `bin` slot `:1722` among them); the listing
+  instance takes `bt` and leaves its text unchanged. `emit-core` carries `bt` right after
+  the `Mach` through the nine functions named, and the five slot calls (`:160-165`,
+  `:418`) pass it. `emit-truthful`, `emit` and `emit-param` take `bt` first and pass it
+  to `emit-with-peep` or `emit-with-param`, so `emit`'s body reads
+  `(emit-with-peep x64 bt alloc-growing x64-peep fns lits)`. `emit-elf-m` passes the
+  `bt` its `bt-ok` arm from step 2 binds, and the generators call
+  `bool-true-tag known-pins` first, exit 1 on `bt-err`, and pass the `bt-ok` value. No
+  call in `lib/` or `prog/` passes a literal `bt`.
+- **Size:** M, about 35 lines in `x64/mach.chiral`, 6 in `emit.chiral`, 10 in
+  `mach/mach.chiral`, 40 in `emit-core.chiral`, 5 in `listing/mach.chiral`, and 2 in
+  each generator.
 
 ### Step 4: test-side readers
 - **Target:** `tools/test/samples/e284/op-probe.prog:83`, `tools/test/op-agree.sh:104-105`,
-  `:111-112`, `:136-137`, `tools/bench/crypto-kernel.sh:274`.
+  `:111-112`, `:136-137`, `tools/bench/crypto-kernel.sh:274` (`PEEPN`).
 - **Change:** `(op-bytes 0 o)`, the byte count being equal at either tag; the six
   `op-agree.sh` lines respelled to `(op-bytes bt op)`; `PEEPN` respelled to `emit`'s new
-  body. `E284` is another instance's built element. These edits keep Phase 79's rows,
-  outputs and red sets as they read at step 0.
+  body, `(emit-with-peep x64 bt alloc-growing x64-peep fns lits)`, which matches once in
+  `x64/emit.chiral` and inside `(def emit ` only, `emit-truthful` passing `rd-truthful`.
+  `E284` is another instance's built element. These edits keep Phase 79's rows, outputs
+  and red sets as they read at step 0.
 - **Size:** S, about 8 lines
 
 ### Step 5: the phase
@@ -173,7 +191,7 @@ step that waits on the revisit marked.
   - **S1:** every corpus ELF sha256 equal to step 0's outside roots whose closure holds an
     edited module.
   - **Phase 79** reads as at step 0.
-- **Mutants:** MB, `bt` held at 0 at its one read: G1's `f1` and `s1` exit 7, no other
+- **Mutants:** MB, `bt` held at 0 where `emit-elf-m`'s `bt-ok` arm passes it: G1's `f1` and `s1` exit 7, no other
   row moves. MR, the refusal arms of `bool-true-tag` deleted: F1 answers `bt-ok`, no other
   row moves. Each mutant builds G1 again, so MB is the costlier run.
 - **Named phase:** `run_phase 110`, `bool-tag`.
@@ -185,9 +203,9 @@ step that waits on the revisit marked.
 
 - **Deliberately unbuilt:** the hand compare cases and literals (`E300`); `tal/eval`
   (LE47 §5 question 6).
-- **Owed:** the `revisit` on `lowering-and-emit/LE47` with this run as trigger, choosing
-  between R-a, R-b or another spelling; this SPEC's step 3 and its sizes follow the
-  verdict. PRB-212 closes on Phase 110, recorded by the run that builds it.
+- **Owed:** PRB-212 closes on Phase 110, recorded by the run that builds it. The minted
+  catalog and ledger rows (`docs/elements/catalog.md:740`, `docs/elements/ledger.md:562`)
+  still say `x64-at bt`, the spelling `LE-10` replaced.
 - **Prior art:** FD-151 (`records/findings.md:5026`) pins `E262`'s side. GHC's comparison
   primops, OCaml's fixed immediates and GHC's stage split for a wired-in change stay
   unpinned and owed to `research` (LE47 §2). The revisit's fork, a backend dictionary
