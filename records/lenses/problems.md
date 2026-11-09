@@ -2667,7 +2667,7 @@
 - state:    OPEN
 - found:    2026-11-08, by `checker-core/CK53`'s DESIGN audit
 - claim:    `bin/chirality-resolve.sh:139` takes an import key's bytes without the reader's string escapes.
-- measured: `(import "zz\")` and `(import "zz\n")` resolve to the keys `zz\` and `zz\n`; the reader sees an unterminated string and `zz` plus a line feed. Probe in the session scratchpad `ck53a/`.
+- measured: `(import "zz\")` and `(import "zz\n")` resolve to the keys `zz\` and `zz\n`; the reader sees an unterminated string and `zz` plus a line feed. Probe in the session scratchpad `ck53a/`. ⚑ *A second route, measured by `E295`'s SPEC: a NUL byte anywhere in a source file blinds the shell resolver's import scan, so `(import "prelude/prelude") (def g Str "a<NUL>b") (def h I64 (str-len g))` reports `load: unknown name str-len` with a 70-byte blob.*
 - checked:  2026-11-08
 - owner:    `file-types/K7`, opened 2026-11-08
 
@@ -2679,4 +2679,22 @@
 - measured: Pass the literal `"00000000"` to `nb-poll`, then print the same literal: it reads `000000 \0`. Probe `p/alias1.prog` under the session scratchpad's `x16/`.
 - checked:  2026-11-08
 - owner:    `memory-discipline/M16`, opened 2026-11-08
+
+### PRB-196 a source name can spell a lowering label, and the collision is reported as something else
+
+- state:    OPEN
+- found:    2026-11-08, by `E295`'s SPEC (`docs/elements/specs/E295-refusals-text-carries-no-control-SPEC.md`)
+- claim:    The lowering invents labels such as `$applyn1` and `$clo` from the same symbol space source names use.
+- measured: `(def $applyn1 …)` beside a closure use `(use1 inc)` is refused as "partial application"; `(data $clo () (zz))` as "branch not a ctor". `$lit0` and `$b0` are refused already by `E272`'s Phase 70; `#spec` has no caller; `f$0` runs.
+- checked:  2026-11-08
+- owner:    `lowering-and-emit/LE44`, opened 2026-11-08
+
+### PRB-197 checking a 40 KB string literal costs 779 MB
+
+- state:    OPEN
+- found:    2026-11-08, by `E295`'s SPEC
+- claim:    The reader and checker spend memory superlinear in a string literal's length.
+- measured: A 40 KB literal costs 779 MB; about 45 KB reaches the 1024 MB cap.
+- checked:  2026-11-08
+- owner:    `surface-syntax/SY7` (the reader's bounds: token length, file size and any expansion bounded, each refusal naming the bound)
 

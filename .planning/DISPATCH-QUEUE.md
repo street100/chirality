@@ -1286,3 +1286,5 @@ LOCK bin/chirality-bin: 294b32ac for E265 from `58fc1e25`.
 **Added after Shard 7's sweep.** `docs/banks/attack-position.md` "Shard 7, the crossing" (nine classes) and FD-185, for `memory-discipline/M16`. Queue: **MO139** pin FD-185's sources.
 
 **Added after E257 steps 4 and 5 (`36c3f70c`).** E257 built in full. Run alone under `contain -m 1024`, the registration witness is killed at M9; inside the suite it passes 25/0 (unchecked at HEAD; the suite's 3072 cap hides it).
+
+**Added after the E295 SPEC draft.** Phase 99 (`X19` took 98). PRB-194 gains the NUL-byte route; PRB-196 (lowering labels spellable) owned by `lowering-and-emit/LE44`, opened; PRB-197 (a 40 KB literal costs 779 MB) owned by `surface-syntax/SY7`. Re-pins owed at build: Phase 18 M18 to M20, M23, M24, the w6-17 golden, `check-cli.sh` M4. Queue: **MO140** `pipeline-audit` SPEC on `E295`.
