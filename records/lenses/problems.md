@@ -1429,7 +1429,7 @@
 - measured: **narrowed 2026-11-06 by `records/concurrency.md` CN-02.** With the handle bound to a binder the grade holds and `(twice (mk a))` refuses with `field binder usage mismatch`; the escape is a closure over a call result that is never bound, as the probe above's `(backend-open …)` was **2026-11-06, later: the narrowing is falsified.** At `3c373a40`, `bin/chirality check` prints OK at exit 0 on `tools/test/samples/punch/reject_unbound_linear_drop_at_omega.prog`, where `(drop Fd (adopt-fd 5))` takes the fresh `Fd` at an ω type parameter and drops it, on `reject_unbound_linear_used_twice.prog`, where `use2` applies a linear consumer twice to one `(adopt-fd 5)`, and on `reject_partial_app_bound_omega.prog`, where `(cl2 (adopt-fd 5))` is bound at an ω let and applied twice. The first two build no closure at all, and the third is a partial application. The shape is any never-bound call result at an ω seat, including a type variable instantiated at a linear type, which is PRB-127's case.
 - evidence: re-runnable: the two probes above, fed to `bin/chirality check`. `prog/prapanca/backend.chiral:44`, `docs/arcs/parts/memory-discipline-M8.md` §2 S14 and S16, `docs/examples/E39-effect-row.md:157-159`
 - checked:  2026-09-30
-- owner:    `checker-core/CK20`, unminted, homed 2026-09-30 by `records/checker-core.md` CK-05. Every linear handle (`Backend` and the other linear porttypes) can be used twice through a returned closure until it is fixed. ⚑ Corrected 2026-09-30: `memory-discipline/M8` now carries an unrestricted region handle under `M9`'s seal, so neither waits on this row
+- owner:    `checker-core/CK20`, unminted, homed 2026-09-30 by `records/checker-core.md` CK-05. Every linear handle (`Backend` and the other linear porttypes) can be used twice through a returned closure until it is fixed. ⚑ Corrected 2026-09-30: `memory-discipline/M8` now carries an unrestricted region handle under `M9`'s seal, so neither waits on this row. ⚑ 2026-11-07: RESCOPED by `records/checker-core.md` CK-11; `CK20` keeps the closure half and `checker-core/CK35` takes the no-closure half with PRB-127
 - from:     none
 
 ### PRB-102 the reader accepts bidirectional controls, invisible characters and confusable letters in source
@@ -1788,7 +1788,7 @@
 - measured: **2026-10-31**, compiler sha256 `6bdc4d38…`, found by the DESIGN audit of `memory-discipline/M3` as its probe L11 and reproduced by the orchestrator. With `(data Sp () (sp (1 st I64)))`, `un` taking `(1 y Sp)`, and `(def twice (-> (0 A (type 0)) (-> (1 y A) I64) A I64) (lam (A f x) (+ (f x) (f x))))`, the root `(twice Sp un (sp 21))` compiles and runs to exit 42. The audit also reads `(twice Backend backend-close (backend-open "http://h:1"))` as checking, which closes one handle twice. A variable bound at 1 and passed at the same parameter is refused, so the hole is a fresh value at an instantiated binder. Which binders and how many tracked roots reach it was not measured. `docs/arcs/parts/checker-core-CK31.md:264-269` argues per-name registration suffices from a field's case, and this is not a field.
 - evidence: `docs/arcs/parts/memory-discipline-M3.md:122`, `:132`, `:287`, `:315`
 - checked:  2026-10-31
-- owner:    none. [[arcs/checker-core-arc]] is the candidate, beside `CK20` and `CK31`
+- owner:    none. [[arcs/checker-core-arc]] is the candidate, beside `CK20` and `CK31`. ⚑ 2026-11-07: `checker-core/CK35`, opened by the revisit at `records/checker-core.md` CK-11
 - from:     none
 
 ### PRB-128 `pack.py --spec --start` cannot re-spec an element whose old example still exists, so the stage's writes are done by hand
@@ -2707,3 +2707,17 @@
 - checked:  2026-11-08
 - owner:    `memory-discipline/M16`: the count refined `(> 0)` below `2^59` at both seats
 
+
+### PRB-199 a fixture compile that takes about four seconds alone takes more than 300 seconds beside another lane's suite, and the judges' deadlines read it as red
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    `tools/contain/contain.sh`, `prog/gate-test-floor.chiral` (`gtf-cc-deadline` 300 s), every native judge's compile deadline
+- claim:    a judge's compile deadline bounds a compile that is slow for the tree's own reasons; the suite's wall clock is the sum of its phases' work
+- measured: 2026-11-08. One fixture compile measured 4.2 to 4.5 s on a quiet VM (LE45 design probe, `docs/arcs/parts/lowering-and-emit-LE45.md` §2). With two or three suites contained at once on the 8 GB VM, Phase 12's `e168_*` rows read `did not build: timed out` at the 300 s deadline six times in one run (E272's rebuild, 33 of the run's 58 minutes) and eight times in another (E241's gate, a 2 h 4 min run), and Phase 71 read six the same way (E240's gate); each phase read green run alone (Phase 12 40/0 in 97 s). A 75x slowdown under a twofold load is not CPU contention on 12 vCPUs. The suspect is the memory cgroup: with no swap, a contained run near its `memory.max` reclaims file-backed pages, the 2 MB binary and the sources among them, and re-faults them in a loop; the arena never frees (`records/author-calls.md:749`), so a judge's children push the group toward the cap. Not yet measured: `memory.events` `high`/`max` counts and `memory.stat` `workingset_refault_file` inside a contained suite while a second runs.
+- evidence: /tmp scratch reports of session 294b32ac (w272c, w241, w240), archived under records/probes at the session's end; `docs/arcs/parts/lowering-and-emit-LE45.md` §2; `.planning/DISPATCH-QUEUE.md` §Suite concurrency
+- checked:  2026-11-08
+- owner:    none; the quiet-machine baseline of the performance wave measures the refault counters first. Until then the wrapper admits one suite at a time
+- from:     the performance wave, session 294b32ac
