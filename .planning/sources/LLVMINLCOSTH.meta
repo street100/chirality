@@ -1,0 +1,7 @@
+id: LLVMINLCOSTH
+url: https://raw.githubusercontent.com/llvm/llvm-project/main/llvm/include/llvm/Analysis/InlineCost.h
+origin: raw
+pinned: 2026-11-09
+sha256: 64750e2cafcca8a4543b66467460005415440c7d682b2916d105e4e2096526ed
+lines: 372
+bytes: 15022

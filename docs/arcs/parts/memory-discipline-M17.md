@@ -181,12 +181,12 @@ its remedy. This row takes the fault half of D6 and none of its reclaim.
   the kernel's `madvise` mode over `always`.
 - **Go** marked all new heap memory `MADV_HUGEPAGE` on Linux, then stopped mutating huge
   page state in the 1.21 series: `MADV_COLLAPSE`, and faults on `MADV_HUGEPAGE` memory under
-  the `madvise` defrag mode, can enter direct reclaim (issue 63335), and a heap that returns
+  the `madvise` defrag mode, can enter direct reclaim (issue 61718, the 1.21.1 retreat; 63335 is the `MADV_COLLAPSE` backport; FD-196), and a heap that returns
   memory grew under `max_ptes_none` (issue 64332). The first applies here. The second needs
   frees, which this arena does not do (§2.2).
 
 Unpinned, read 2026-11-08 through web search: https://shipilev.net/jvm/anatomy-quarks/2-transparent-huge-pages,
-https://golang.org/issue/63335, https://golang.org/issue/64332,
+https://golang.org/issue/61718, https://golang.org/issue/63335, https://golang.org/issue/64332,
 https://go.googlesource.com/proposal/+/refs/heads/master/design/59960-heap-hugepage-util.md,
 https://www.kernel.org/doc/html/v6.17/admin-guide/mm/transhuge.html. Owed to an `FD` row
 (§7).
@@ -268,7 +268,7 @@ the huge-page advice alone.
 | 5 | The kernel floor and the profile | RESOLVED: no new floor, the THP mode stated | `MADV_HUGEPAGE` is in Linux since 2.6.38 (KEMADVISE2:308). The manifest row for 28 carries a comment naming the dependency: `enabled` at `always` or `madvise` gives the gain, `never` gives today's faults. The benchmark record names the mode it ran under |
 | 6 | Advise per chunk, or the whole reservation once | RESOLVED: per chunk | Per chunk is stateless and needs no new cell. The whole reservation at the stub would advise the first 256 KiB too and win one PMD, at the price of re-laying the 224-byte stub, whose jumps and `call` offset are hand-counted (`compile-emit.chiral:41-49`) |
 | 7 | `M11`'s 4 KiB rounding on the need arm | RESOLVED: kept | A need-arm target ending inside a 2 MiB page leaves that page's head in 4 KiB pages, at most 511 extra faults per need-arm growth. The doubling arm's targets are `base + 256 KiB * 2^k`, whole huge pages from 2 MiB up. Rounding the need arm to 2 MiB buys under 2 MiB of faults and is not taken |
-| 8 | Direct reclaim under `defrag=madvise` | RESOLVED: measured, not gated | Go's issue 63335. P2's run read `compact_stall` 0. The step 2 record carries `compact_stall` and `thp_fault_fallback` beside each wall-clock figure |
+| 8 | Direct reclaim under `defrag=madvise` | RESOLVED: measured, not gated | Go's issue 61718 (FD-196; 63335 is the collapse backport). P2's run read `compact_stall` 0. The step 2 record carries `compact_stall` and `thp_fault_fallback` beside each wall-clock figure |
 | 9 | The row's value on this VM | RESOLVED: the row claims the fault count and no time gain | §2.3: median wall clock unchanged here (compile 3.122 against 3.124 s, `sA` 0.772 against 0.765 s), bimodal on `sA` by free page reporting, unmeasured on bare metal. The gate holds the fault count; wall clock is recorded beside it as a measurement (§5c). Where the row ranks in the performance wave is the queue's order, not this design's |
 
 No NEEDS-AUTHOR.

@@ -1,0 +1,7 @@
+id: LLVMTTIIMPL
+url: https://raw.githubusercontent.com/llvm/llvm-project/main/llvm/include/llvm/Analysis/TargetTransformInfoImpl.h
+origin: raw
+pinned: 2026-11-09
+sha256: e1e5593141f8bc896e3240ecbe18fdf78ea25d1dfb492809c47d488727ad30a7
+lines: 1807
+bytes: 68505

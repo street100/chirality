@@ -1,0 +1,7 @@
+id: JDKGLBLNX21
+url: https://raw.githubusercontent.com/openjdk/jdk/jdk-21-ga/src/hotspot/os/linux/globals_linux.hpp
+origin: raw
+pinned: 2026-11-09
+sha256: 22172072327f5ba97cf63b3adac2a5c129a8864137bd336172fb3918351bec96
+lines: 93
+bytes: 5345

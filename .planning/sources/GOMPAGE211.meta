@@ -1,0 +1,7 @@
+id: GOMPAGE211
+url: https://raw.githubusercontent.com/golang/go/go1.21.1/src/runtime/mpagealloc.go
+origin: raw
+pinned: 2026-11-09
+sha256: 7d52571ba282b574ff5748f20958087397d70e0340127382f06c09f410489c4b
+lines: 1077
+bytes: 40120

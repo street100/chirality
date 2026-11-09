@@ -1,0 +1,7 @@
+id: JDKOSLNX21
+url: https://raw.githubusercontent.com/openjdk/jdk/jdk-21-ga/src/hotspot/os/linux/os_linux.cpp
+origin: raw
+pinned: 2026-11-09
+sha256: c9724c2da99ed489ce960ff842e6b10c4a6c5a63da08e8c38ca7788b556a27e2
+lines: 5545
+bytes: 200845
