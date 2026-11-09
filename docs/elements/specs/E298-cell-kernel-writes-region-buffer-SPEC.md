@@ -3,7 +3,7 @@ element: E298
 slug: cell-kernel-writes-region-buffer
 title: **A cell the kernel writes is a region buffer or the crossing's own**
 design: arcs/parts/memory-discipline-M16.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -686,3 +686,74 @@ argument type and direction, and the `sparse` checker's `__user` keeps a kernel 
 apart from an integer; both unpinned, owed to the `FD` row §2 already owes. A query of
 `records/findings.md` for `MAP_FIXED`, `F_GETOWN_EX` and `fcntl` finds `MAP_FIXED` once, in
 a row on page protection (`:4954`), and no row on a program word at an address seat.
+
+## 7. SPEC re-audit, 2026-11-09
+
+`pipeline-audit` at SPEC level after the revisit MD-20 of design §5, on the working tree at
+`2c415c22`. **Verdict: PASS.** Marked audited.
+
+**Check 1, citation truth.** No `lib/` or `prog/` file changed between `d334e1e0` and
+`2c415c22`, so §2's earlier lines hold. Re-opened for the amendment: `sys.chiral:211-217`
+(`nb-sys-fcntl`, the `ti-sys` at `:216`), `:99-102`, `:113-116`, `:1197-1202` (the address a
+`ti-const 0` at `:1198`), `:146`, `:857` (`op-eqi`), `:723-737`; `crossing-wraps.chiral:23`,
+`:26-27`, `:45`, `:56`, the literal 44 rows at `:14-57`; `process.port:1`, `:16-18`,
+`:32-35`; `ports.chiral:24`; `fd.port:36`; `term.chiral:185-193`;
+`e121_fcntl.prog:41`, `:45`, which no script under `tools/test/` or `prog/` names;
+`arena.chiral:30`, the tree's one `mmap` call; design `:93-97`, `:99-108`, `:261-275`,
+`:298-324`, `:311`, `:314`, `:318-320`, `:338`, `:340`; `E262-…-SPEC.md:151-152`;
+`problems.md:2452`, `:2674`, `:2701`, `:2711`, `:2734`, `:2743`, `:2752`, read on the working
+tree, whose uncommitted hunk from another lane removes a duplicated PRB-199 (at `HEAD`
+PRB-201 sits at `:2748`). FIXed: the phase row, which named M17 at 101 (`M17` now names 105,
+`memory-discipline-M17.md:265`); the `E262` count row, whose quote is now 41.
+
+**Check 2, code-forces honesty.** Every new target was opened. The `nb-sys-fcntl` body
+issues each syscall with a command register its own `ti-const` defines (registers 8 and 11),
+the form question 12 admits; the `-9` and `-22` arms reuse register 5 across siblings, as
+`nb-pool-read` does (`sys.chiral:1263`). The design settled the three seats and the SPEC
+carries them unchanged. The `signal` seat is this SPEC's own fork, taken from design §5c
+class 4's rule, and reported as such in §1 and §2.
+
+**Check 3, plan sizing.** Step 1 stays one commit of compiler source at `C2 == C3`, now with
+item 10 (`nb-signal`, about 22 lines more) and `process.port:18`'s comment. Step 2 stays one
+commit outside the compiler's closure.
+
+**Check 4, gate soundness.** Every new row has a measured *today*: X1 to X4 and M1 to M3
+from the revisit's probes (design §2.2), G1 to G3 from `sg1` and `sg4`
+(`aud298b/p/`, at `2c415c22`, each under 60 MB and 1 s; `sg2` and `sg3` are G3's
+handler-alone and `SIG_IGN` readings). Every mutant names its edit, its build and its red,
+and each red lands on a row: MX7 to MX10 on R, MF1 to MF3 on X1, X2 and X4, MK2 and MK3 on
+M1 to M3, MG1 on G1 and G3. R's *after* was measured on source: the rule's direct and
+stored scripts over a scratch copy of `lib/lowering/tal/` carrying step 1 items 4, 8 and 10
+read 79 keys, every direct reach inside the admitted table with `fcntl` through its clause,
+and the stored reach `run-elf`, `raw-proc-spawn` and `sock-connect` alone, each admitted.
+No compiler was built, so the *after* columns of X, M and G stand on the bodies' text until
+step 1's candidate pins them.
+
+**Check 5, residue.** §5 names `E262`, `E261`, `E265`, `E84`, `E83`, `E296`, `E297`, `E21`,
+`E200`, `E272`, each minted; `enforcement/N70` is a roster row, specced as `E262`.
+
+**The asks put to this audit.**
+
+1. *The amendment.* Questions 10 to 13 and §5c are carried: the closed table at constant
+   command registers, `-22` and `-9` before the call, the fd bound at `[0, 2^31-1]`; the
+   two keys and externs cut with their comments; R's clause for `fcntl` 72 argument 2 and
+   no entry for `mmap` 9 or `mprotect` 10; R at 79; rows X1 to X4, M1 to M3; mutants MX7 to
+   MX9, MF1 to MF3, MK2, MK3. FIXed: branch B's "their pins" (neither row names a type) and
+   its count, now that `E262`'s text reads 41.
+2. *PRB-203.* Taken both ways: the handler closed by construction (step 1 item 10) and R
+   extended to stored values (step 2), with G1 to G3, MX10 and MG1. The stored rule over
+   today's source finds `signal` and three read-only seats, which its table admits by key.
+3. *PRB-202.* Consistent: `fcntl`'s bound is the kernel's issue range with the kernel's
+   code, which the general width rule must take at every fd seat (§5).
+4. *The order with `E262`.* Either order holds. `E262`'s B0 now writes 41 cross rows and 82
+   in all (`E262-…-SPEC.md:151-152`, and `:417`'s restatement), so whichever builds first
+   cuts `mmap` and `mprotect`; their `process.port` externs then go uncalled until this
+   element removes them, and an uncalled extern with no row loads (`N71`'s non-goal,
+   `E262-…-SPEC.md:33`). `fcntl`'s and `signal`'s rows keep their port texts, since neither
+   type changes. `E262`'s §"Against `E298`" cites this file by line (`:83`, `:94`, `:283`,
+   `:302`) and those lines have moved; that is `E262`'s text to re-pin.
+
+**Prior art.** nix's `SigHandler` closes the handler to four variants with no integer
+route (read 2026-11-09, unpinned, owed to §2's `FD` row with the reach rule's and the address
+seats' sources). A query of `records/findings.md` for `SigHandler` and `sa_handler` finds no
+row; `rt_sigaction` appears only in FD rows on process groups (`:4011`, `:4023`).

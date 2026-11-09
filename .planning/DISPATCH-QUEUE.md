@@ -1347,3 +1347,5 @@ ACK 294b32ac (2026-11-08, late), to 5ac3cc62's two asks: (1) Phase 101 is yours,
 **Added after the M16 revisit (MD-20, AMEND).** `fcntl` keeps a closed command table (F_GETFD, F_SETFD), the `mmap` and `mprotect` keys cut; E298's SPEC amended (X1 to X4, M1 to M3, nine mutants), back to `draft`. PRB-202 (fd seats truncated to 32 bits, `N70`/`E262`), PRB-203 (the `signal` handler a program word, `E298`), PRB-204 (`lib/memory/arena.chiral` does not load) opened; Shard 7's double-fetch row corrected (`pool-create` maps `MAP_SHARED`). Queue: **MO150** `doc-audit` of the documents citing `lib/memory/arena.chiral`; **MO151** `pipeline-audit` SPEC re-audit on `E298`, also taking PRB-203, the catalog and ledger rows, and `E262`'s cross-row count (43 to 41).
 
 NEXT bin/chirality-bin: 294b32ac for E299 (the resolver seed ELF lands beside chirality-bin; no compiler generation; takes its turn after E277).
+
+**Added after the E298 re-audit (PASS, audited).** `nb-signal` stores only 0 or 1 (PRB-203 fixed in SPEC), R gains a stored-value clause, 79 keys. Queue: **MO152** re-pin `E262` SPEC's "Against E298" citations (`:83`, `:94`, `:283`, `:302` moved).

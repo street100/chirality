@@ -148,8 +148,8 @@ boundaries and text markers, none on a type pin. Nothing beyond FD-151 bears on 
   `KFam`, `KRow`, `KPin` (`(kx-pin (dname Str) (text Str))`), `known-externs (List KRow)`,
   `known-pins (List KPin)`, and the readers `kx-row-of (-> Str (Maybe KRow))`,
   `kx-cross-pairs`, `kx-lib-pairs`, `kx-pass? (-> Str Str Bool)`, `kx-pin-of`.
-  - B0: 84 `kx-typed` rows, in this order: the 16 `op` rows in `op-parse`'s order, the 24
-    `lib` rows in `prim2lib-table`'s, the 43 `cross` rows in `crossing-wraps`' less `poll`,
+  - B0: 82 `kx-typed` rows, in this order: the 16 `op` rows in `op-parse`'s order, the 24
+    `lib` rows in `prim2lib-table`'s, the 41 `cross` rows in `crossing-wraps`' less `poll`, `mmap` and `mprotect`,
     and `seal` at `kf-pass` with `jg-seal-type`'s type text. Each text is the declaring
     module's own, from the census (design §2), `ports/` and `runtime/proc` for the
     crossings, `prog/prapanca/backend.chiral` for the four `Backend` names, the prelude for
@@ -414,7 +414,7 @@ and D's first row; `LE41`'s `socketpair` instance is Q7 and U2. Step 3 closes it
   `E298` built first, step 2 re-pins Phase 103's F1 from its pinned hole to that line in step
   2's commit, and step 1 writes the `nb-poll`, `read` and `read-key` rows at `E298`'s texts
   (`:26-31`). With `E262` first, `E298`'s branch B carries both (`:94`).
-- The `poll` key: with `E298` first it is already gone, and step 1's 43 crossing rows are the
+- The `poll` key: with `E298` first it is already gone, and step 1's 41 crossing rows are the
   list as it stands. `E298`'s S3, a declared `poll` (`:283`), reads
   `extern does not lower: poll` under either order, probe A's reading (§2).
 - `E298` imports `memory/buf` into `lib/ports/sock.port`, which puts it in the compiler's own

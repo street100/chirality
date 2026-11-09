@@ -2769,7 +2769,7 @@
 - found:    2026-11-08, by `memory-discipline/M16`'s revisit (MD-20), reasoned from the source and not run
 - claim:    The `signal` routing key writes a program-supplied word into `sa_handler`; any value other than 0 or 1 sends the first signal to that address. The reach rule follows pointer arguments, not values stored into a struct the kernel reads.
 - checked:  2026-11-08
-- owner:    `memory-discipline/M16` (`E298`): no program integer reaches a kernel pointer seat, a stored handler included; the SPEC re-audit takes it
+- owner:    `memory-discipline/M16` (`E298`) (FIXED in SPEC), by its SPEC re-audit, 2026-11-09: `nb-signal` stores `SIG_DFL` or `SIG_IGN` from its own `ti-const` by arm and answers -22 with no syscall for every other handler word; the reach row's stored clause refuses a parameter's value stored into a cell that crosses at a kernel pointer seat outside a closed table (admitted: `execve` 59 argument 1 for `run-elf` and `raw-proc-spawn`, `connect` 42 argument 1 for `sock-connect`). Measured since: `sg4`, `(signal 10 1)` then `(signal 10 4194304)` with SIGUSR1 delivered, ends at SIGSEGV, rc 139 (`docs/elements/specs/E298-cell-kernel-writes-region-buffer-SPEC.md` §2 the `nb-signal` row, §3 step 1 item 10 and step 2, Phase 103 rows G1 to G3, mutants MX10 and MG1)
 
 ### PRB-204 `lib/memory/arena.chiral` does not load, and several documents cite it as live
 
