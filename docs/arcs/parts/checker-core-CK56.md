@@ -5,7 +5,7 @@ title: a constructor's solved type parameters pass the check a written type pass
 kind: law
 origin: new
 req: 3, 6
-status: draft
+status: blocked
 updated: 2026-11-08
 ---
 
@@ -47,7 +47,7 @@ projection, so a field is read only by `case`.
 | path | where | compares the kind? | rung |
 |---|---|---|---|
 | a type written `(Bx …)`, infer and check mode | `infer`'s arm `:963` and `check`'s `:1169` call `check-tcon` (`:1247-1254`), which counts and then runs `check-tparams` (`:1255-1266`): each argument checks against its parameter's kind evaluated in the environment of the arguments before it (`:1262-1265`); `finish-tcon` answers `Type 0` (`:1267-1273`) | yes | IMPLEMENTED |
-| the written type's sites | a def's type, `the`, an extern's type (`lib/module/loader.chiral:646`), a data field (`check-dfields` infers it, `:693-702`), a parameter's kind (`params-ctx`, `:678-680`) | each through `check-tcon` | IMPLEMENTED |
+| the written type's sites | a def's type, `the`, an extern's type (`lib/module/loader.chiral:646`), a data field (`check-dfields` infers it, `:693-702`), a parameter's kind (`check-dparams` infers it, `:682-691`; `params-ctx`, `:678-680`, only binds it) | each through `check-tcon` | IMPLEMENTED |
 | a constructor in check mode | `con-with-targs`' `(some e)` arm takes the parameters off the want's `v-tcon` (`lib/typing/kernel.chiral:1287-1295`) | no own comparison; the want was formed by a path in this table | IMPLEMENTED |
 | a constructor in infer mode, one or more parameters | `con-with-targs`' `none` arm (`:1296-1301`) calls `solve-con-params` (`:1327-1329`); `solve-slots` (`:1338-1354`) infers the argument at each bare-parameter field and stores its type in the slot (`:1351-1354`); `slots-all` (`:1355`) hands the list to `con-check`, which builds `(v-tcon dn targs)` at `:1311` | **no**. PRB-189 | IMPLEMENTED, unsound |
 | a constructor with no parameter | `con-check` with `nil` (`:1298`) | nothing to compare | IMPLEMENTED |
@@ -128,9 +128,11 @@ an infer-mode constructor made one. The rest is the gate requirement 6 asks for,
   term.
 - **Costs:** about 8 lines in `lib/typing/kernel.chiral`. A read-back and a check per infer-mode
   constructor application with a parameter; for `(cons x xs)` that is one quoted type of `x`
-  checked against `(type 0)`. The read-back of a type built through nested `let`s is unshared, the
-  cost `checker-core/CK54` measures for `conv` (PRB-183); `con-check` already pays that on the same
-  input when it compares the argument with its field.
+  checked against `(type 0)`. The read-back of a type built through nested `let`s is unshared and
+  held in memory: `2^N` term nodes for a type `N` lets deep, then `check-tparams` checks that term
+  and evaluates it again (`lib/typing/kernel.chiral:1262-1265`). `con-check` pays `2^N` in time on
+  the same input when `conv` compares the argument with its field, in constant memory (§7, h20 to
+  h24 at 15 MB), so the read-back is a new memory cost on an accepted path (§7, the blocking hole).
 - **Forbids:** a solved parameter outside its kind (k1 to k9). It forbids nothing a written type
   admits, since the judgment is the same one.
 
@@ -220,3 +222,90 @@ reaches checks OK today.
 - **Related:** [[arcs/checker-core-arc]] `CK46` (`E293`), `CK50` (`E290`), `CK52` (`E291`),
   `CK49` (`E289`), `CK51` (`E292`), `CK54`; `records/lenses/problems.md` PRB-189; [[records/findings]]
   FD-180, FD-181.
+
+## 7. Design audit, 2026-11-08
+
+`pipeline-audit` at DESIGN level, at `HEAD` `796dc275`; `git diff --stat HEAD -- lib bin` is empty
+and `bin/chirality-bin` is sha256 `05e5a73390ca9ce6…`, the binary §2 probed. Each probe is one
+`bin/chirality check` under its automatic 1024 MB containment, sources at the session scratchpad
+`ck56a/`. Nothing was compiled. **Verdict: BLOCKED.** Nothing was minted, and the roster row stays
+`designed`.
+
+**What holds.**
+
+- Every §2 citation into `lib/typing/kernel.chiral`, `lib/module/loader.chiral`,
+  `lib/surface/syntax.chiral`, `lib/surface/data.chiral`, the arc and PRB-189 was opened and says
+  what §2 says, apart from the FIX below. `infer-ctor-params` (`lib/surface/data.chiral:175`) has
+  no caller under `lib/`, `prog/` or `tools/test/`.
+- **Check mode and the scrutinee are covered.** Every want a constructor meets in check mode is a
+  written type or a type an inferred term carries. Each written site refuses an ill-kinded
+  parameter today: c1 `(the (Bx (type 0)) (mk V))`, c2 `(the (Bx X) (mk x))` under
+  `X : (type 1)`, c3 an annotated first arm, c4 a function's domain, c5 a domain under a binder of
+  kind `(type 1)`, c6 a `declare`, c7 an extern, c8 a data field `(Bx A)` with `A : (type 1)`, each
+  `load: type mismatch`. A type an inferred term carries is built by evaluation from checked terms,
+  and the one producer of a `v-tcon` outside `eval-term` is `con-check` (`:1311`), whose infer-mode
+  input is the path this row closes; k9 is that path seen from the second arm. §5 question 2 holds.
+- **The E06 claim is wrong, and the doc step is this element's.** `docs/elements/specs/E06-data-ctors-coverage-SPEC.md:46-48`
+  calls the recheck the proof. `con-check` checks each argument against its field instantiated at
+  the solved list (`lib/typing/kernel.chiral:1302-1311`), and for a bare-parameter field that
+  type is the solved value itself, so the recheck compares the argument's type with itself and
+  reaches no kind. k1 to k9 check `OK` today with the recheck in place (k1, k5, k9 re-run).
+- **The insertion point exists.** `E290`'s SPEC keeps `((some targs) (con-check …))` under
+  `(case (slots-all slots)` (`docs/elements/specs/E290-constructor-arguments-refusal-reaches-user-SPEC.md:173-177`).
+- `quote-args` terminates: `quote-val` recurses on the value's structure and applies each closure
+  once (`lib/typing/kernel.chiral:871-884`), and globals stay stuck (`:730`).
+
+**FIX.**
+
+- §2's table cited `params-ctx` (`lib/module/loader.chiral:678-680`) for a parameter's kind.
+  `params-ctx` binds the kind; `check-dparams` (`:682-691`) infers it.
+- §4 Shape A's costs said `con-check` already pays the read-back's cost on the same input. It
+  pays the time and none of the memory; the line now says so.
+
+**The hole: Shape A turns an accepted program into a kill at the cap.** h`N` is PRB-183's type
+under §2's header: `(data Tr () (lf) (nd (l Tr) (r Tr)))`, `(data T ((p Tr)) (mk-t (v I64)))`,
+`(extern e (T aN))` with `aN` from `(let (a1 (nd a0 a0)) …)` nested `N` deep, and
+`(def z I64 (case (mk e) ((mk t) 0)))`.
+
+| probe | today | under §5's shape |
+|---|---|---|
+| h20 | `OK`, 0.46 s, peak 16 MB | the read-back of `(T a20)` |
+| h22 | `OK`, 0.94 s, peak 15 MB | killed at 1024 MB |
+| h24 | `OK`, 2.25 s, peak 15 MB | killed at 1024 MB |
+| `checker-core/CK54`'s es20 | `OK`, peak 400 MB, re-run here | `ensure-escapes`' `quote-val` of the same `(T a20)` |
+
+The last column is read from source and from es: es20 and h20 differ in the read-back alone, and
+`CK54` measured es22 killed at the cap (`docs/arcs/parts/checker-core-CK54.md:340`). Under Shape A
+`quote-args` of the solved `(T aN)` is that read-back, then `check-tparams` checks `aN`'s `2^N`
+term against `Tr` and evaluates it again into an unshared value (`lib/typing/kernel.chiral:1262-1265`),
+though `finish-tcon` answers `Type 0` for any formed `v-tcon` (`:1267-1273`). `CK54`'s shape
+memoizes `conv` and `subtype` and drops `ensure-escapes`' read-back (its §6 catalog row,
+`docs/arcs/parts/checker-core-CK54.md:269`); it holds no sharing read-back, so it would not reach
+a new `quote-val` site. The class is [[banks/attack-position]] Shard 8's checker bomb
+(`docs/banks/attack-position.md:162`), and §4 carries no position table for it (charter check 6).
+
+**FLAG 1, blocking.** *The shape call is reopened on cost. Shape A as written regresses h22 and
+h24 from 15 MB to the cap. Which form does the check take: (a) Shape D, a sort over values, which
+answers `Type 0` for a `v-tcon` without reading its arguments and states the universe judgment a
+second time (`docs/definitions/design-principles.md:19-22`); (b) Shape A over a read-back that
+keeps sharing, which needs cell identity and so waits on `CK54`'s open author call (its §5
+question 1); or (c) another form that reads no `v-tcon`'s arguments? Whichever is chosen, §4
+carries the Shard 8 class table, and the gate carries h22 and h24 as `OK` rows under the cap.*
+This goes back to an `element-design` rework of §4 and §5; it reaches the author only if the answer
+is (b) or rests on the regularity trade in (a).
+
+**FLAG 2, non-blocking.** *The reused refusal names neither the constructor nor the parameter, and states no kind.
+Under Shape A, k1 refuses with `subsume`'s `r-mismatch (subj-none)` over want `(type 0)` and got
+`(type 1)` (`lib/typing/kernel.chiral:1182-1184`), a term the user never wrote: the source reads
+`(mk V)`. `checker-core/CK50`'s precedent (`docs/arcs/parts/checker-core-CK50.md:188`, `:210`)
+reports a refused argument the user wrote. Does a solved parameter's refusal need a subject
+naming the constructor and the parameter, as `jg-ctor-infer-params` names `cn`?* §5 question 3
+cites a settled doc for a case that doc does not reach.
+
+**Gate residue, for the rework.** k1, k2 (PRB-189's pair), k5 and k9 each hold a row in §6, and
+the mutant "the check removed" reddens all four. None of §6's three mutants separates k5 or k9
+from k1. Owed beside them: a mutant that skips a neutral solved value (reddens k5 and k6 alone);
+a mutant that reads back at level 0 in place of `(ctx-len c)` (reddens a4 and a5, whose solved
+types are variables); and h22, h24 as admit rows with a peak bound. Not measured here: whether any
+infer-mode constructor under `lib/` or `prog/` solves a parameter outside its kind, which the
+SPEC's census owes.
