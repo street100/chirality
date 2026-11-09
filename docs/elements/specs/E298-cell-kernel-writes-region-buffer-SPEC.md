@@ -1,0 +1,377 @@
+---
+element: E298
+slug: cell-kernel-writes-region-buffer
+title: **A cell the kernel writes is a region buffer or the crossing's own**
+design: arcs/parts/memory-discipline-M16.md
+status: draft
+updated: 2026-11-08
+---
+
+# E298 SPEC: **A cell the kernel writes is a region buffer or the crossing's own**
+
+> The build half, produced by the `design-to-spec` run. The design at
+> `docs/arcs/parts/memory-discipline-M16.md` made the design decisions and an audit gated
+> them before this element minted. An implementation run follows THIS file.
+
+Code read at `HEAD` `caab75a0`, every cited `lib/` and `prog/` line re-read there. Seven
+compile probes ran with the promoted binary, each through `bin/chirality run` contained at
+1024 MB, each under 65 MB peak and 1 s, kept under the session scratchpad's `m16/spec/`:
+`p5-pollfd.prog` (§3 step 1's `poll.chiral` rewrite on today's floor), `p6-today.prog`
+(today's `poll-fds` over the same list), `p7-sentinel-1.prog` and `p7-sentinel-3.prog` (an
+8 B poll buffer beside a sentinel, the count at the cell's own and at PRB-177's shape),
+`p8-t<timeout>.prog` (six timeouts), `r4-<count>.prog` (`read`'s refined count at -16, 0
+and 65536) and `k4-with-buf.prog` (the import collision, §2). The design's probes q1 to q5,
+a1, f1 and f2 are under `m16/` beside them.
+
+**Order.** With `E262` either way (`docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md`,
+audited, at `design` in `docs/elements/ledger.md:515`; `lib/lowering/tal/known-externs.chiral`
+does not exist at `caab75a0`). Whichever builds second carries this element's text in the
+leaf's `nb-poll`, `read` and `read-key` rows and their pinned fixtures (design §5 question
+6), and the forged-declaration row F1 (§4) flips from its pinned hole to `E262`'s refusal in
+that build. Before `E296` and `E297` (design question 9). Independent of `E84` (question 7)
+and `E83` (question 8). Every image moves (§2, every image), so this element owes the three
+image pins `E265` and `E266` owe, and whichever of the image-moving builds lands second
+re-records and re-pins over the first from its own candidate, as `E273` step 2
+(`4d82c946`) did.
+
+## 1. Deliverable
+
+- **After this runs:** `nb-poll` is declared
+  `(=> (0 s Region) (0 n I64) (Bbuf s n) I64 I64)` in `lib/ports/sock.port`; `nb-sys-poll`
+  takes the cell and the timeout, reads `nfds` as the cell's length word over 8, and
+  answers `-22` with no syscall for a timeout outside `[-1, 2147483647]`; the routing key
+  `poll` is cut; `read` and `read-key` take a count refined
+  `(refine I64 (> 0) (< 576460752303423488))`; `poll-fds` and scriba's `stdin-readable`
+  fill and scan the poll buffer in place inside a seal; `wait-ms` clamps its timeout to
+  `2147483647`; and Phase 103 holds each repro as a row with a run mutant, including a
+  reach row that refuses any routing key whose wrapper hands one of its own parameters to
+  a seat the kernel writes.
+- **Chosen shape:** Shape A, the out-buffer a region buffer and the count read off it
+  (`docs/arcs/parts/memory-discipline-M16.md:196-210`, the call at `:235-254`). The
+  alloc-inside wrappers keep their form (`:238-240`).
+- **Non-goals:** the five other caller-cell floor wrappers keep `Bytes` cells and are held
+  by reach (question 3, `:246`). A program's own declaration of `nb-poll`, `read`,
+  `read-key` or a constructor-bearing `Bbuf` is `E262`'s to refuse (question 6, `:249`).
+  `poll2` stays unwired (design §2.1). The path seats' terminator is outside this position
+  (Shard 7 class 6, `:268`). A crossing whose kernel write outlives the call is a limit
+  (class 8, `:270`).
+
+## 2. What the code forces
+
+### Prior art for the forks this SPEC takes
+
+The design's prior art is pinned now: `records/findings.md` FD-192 (`:5829`) pins OCaml
+4.06's `Unix.read` over `bytes`, Xen's `Bytes.of_string` read seat, nix's `poll` over
+`&mut [PollFd]` with the slice's length as `nfds`, and Linux v6.12's `fs/select.c`,
+`fs/read_write.c` and `include/linux/fs.h`, with no pin contradicting design §2.4. FD-185
+(`:5760`) pins the crossing's classes.
+
+This SPEC takes one fork of its own: the reach row is stated default-deny over the kernel's
+pointer arguments (the reach row of the table below). Two published shapes meet that fork:
+the Linux `sparse` checker's `__user` address space, which refuses a kernel pointer and a
+user pointer mixed without a cast, and syzkaller's syscall descriptions, which mark each
+pointer argument `in`, `out` or `inout`. A query of `records/findings.md` for `sparse`,
+`__user`, `syzkaller` and `taint` finds no row. Both are unpinned and owed to an `FD` row
+with `tools/xlat/xlat.sh` pins: `https://www.kernel.org/doc/html/v6.12/dev-tools/sparse.html`
+and `https://github.com/google/syzkaller/blob/master/docs/syscall_descriptions_syntax.md`.
+The judge's rule stands on the tree's own census and does not lean on either.
+
+### The targets
+
+| target | the design assumed | the file admits | verdict |
+|---|---|---|---|
+| the seat, `lib/ports/sock.port:72-74` | `nb-poll` at Shape A's text, plus an import of `memory/buf`, "which the name `Bbuf` needs" (design §6, `:317-318`) | `sock.port` imports `prelude/prelude` and `ports/fd` (`:13-14`). `ports/sock` is imported by the façade `lib/ports/ports.chiral:33`, and 168 files under `lib/`, `prog/` and `tools/test/samples/` outside `_wip/` import the façade or `ports/sock`, `lib/module/resolve.chiral` among them, so `memory/buf` enters the compiler's own closure and every program that names the port floor. `memory/buf`'s five carriers, 23 externs and four defs become names those programs cannot declare. One collision measured: `tools/test/samples/e243/k4_mixed_alias.prog:4` declares `(data Buf …)` and imports `capability/secret`, which imports the façade; with `memory/buf` imported it reads `load: data redeclared: Buf` where Phase 46 expects the peel's line (probe `k4-with-buf.prog`). The fixture is untracked, another lane's Phase 46 (`tools/test/run-tests.sh:410` in the working tree). A census of every top-level `data`, `def`, `declare` and `extern` under `lib/`, `prog/` and `tools/test/samples/` (outside `_wip/`, `e258/` and `e259/`) for memory/buf's 32 names finds no other collision in a file that reaches the port floor | constrains: step 0 re-runs the census; a tracked collision is renamed in the step's commit, an untracked one is reported to its lane by name. The namespace cost is reported as an open point (§5) |
+| `nb-sys-poll`, `lib/lowering/tal/sys.chiral:308-312` | `nfds` the length word over 8, the timeout checked before the call, two run-time arguments (design §4 Shape A, question 5) | three parameters today, `(ti-bptr 3 0)` then `(ti-sys 4 7 (cons 3 (cons 1 (cons 2 nil))))`. The pieces the new body needs are in the file: `ti-blen` reading a cell's length word as a syscall count in `nb-sys-getdents64` (`:645`), `(op-div)` (`:326`), and the two-arm `ti-tcase` on a comparison with tag 0 the true arm (`nb-sys-read`, `:44-47`; `Bool` declares `true` first, `lib/prelude/prelude.chiral:18`) | agrees. The body is in step 1 |
+| `nb-rb-loop`'s poll, `sys.chiral:1588-1589` | drops its count argument (design §6, `:321`) | `(ti-const 24 3)` then `(ti-call 25 "nb-sys-poll" (cons 23 (cons 24 (cons 16 nil))))`; the cell is `nb-pollfd3-fill`'s 24 B (`:373-374`), so the length word over 8 is 3, the count it passes today; its timeout is `nb-rb-tmo`'s, `-1` or at most 60000 (`:1480-1484`), inside the bound | agrees. Phase 100 (`tools/test/run-tests.sh:424`) runs this loop and stays green as its regression |
+| the `poll` key, `lib/lowering/tal/crossing-wraps.chiral:23` | cut (design question 2) | one line, `(cons (pair "poll"   "nb-sys-poll")`. Its one declaration in the tree is `tools/test/samples/punch/runs_profile_wrapper_alias_poll.prog:2`, `E261`'s P4-4 row (`E262-…-SPEC.md:62`); `E261` is at `design` (`docs/elements/ledger.md:514`) | agrees. With `E262` built the key is gone and the line is no edit. With `E261` built when step 1 runs, step 1 re-pins P4-4 to `extern does not lower` in its commit; otherwise `E261`'s SPEC takes the `revisit`, as `E262-…-SPEC.md:62` records |
+| `read`, `lib/ports/fd.port:34`; `read-key`, `lib/ports/tty.port:25` | refined `(> 0)` under `2^59`; every call site a literal (design question 4) | each `(=> I64 I64 Bytes)`. Census at `caab75a0`: 22 `read` sites under `lib/`, `prog/` and `tools/test/` outside `_wip/` (65536 at 19, 4 at `tools/test/samples/e240/open-ro-probe.prog`, 1 at `prog/samples/t1_child_wiring.prog` and `prog/samples/e103_pty_roundtrip.prog`), and `read-key` at 32 at three sites in `prog/scriba/command-loop.chiral` (`:144`, `:189`, `:202`), every one a literal. The refined text refuses `(read 0 -16)` and `(read 0 0)` with `load: cannot prove refinement` and admits `(read 0 65536)` on today's floor (probes `r4-*`) | agrees |
+| `lib/runtime/poll.chiral:43-91` | `build-pollfds`, `fill-fds`, `scan-ready`, `scan-go` and `poll-fds` rewritten onto the buffer in a seal, `=>` over `(st s)` (design §6, `:322-324`) | probe `p5-pollfd.prog` carries step 1's rewrite on today's floor, with `nb-poll` at q3's three-argument form since today's wrapper takes `nfds`, and prints `3 ready 3:in 999999:err` over an `/dev/null` fd, the fd 999999 and the fd -1; today's `poll-fds` prints the same line (`p6-today.prog`). Each index is guarded twice at the caller as `bbuf-fill-from` guards (`lib/memory/buf.chiral:78-88`), and the length guarded twice before `bbuf-new` (`:18`, `:59`). The names: `pf-` is taken in scriba (`prog/scriba/command-loop.chiral:821`, `prog/scriba/flow-view.chiral:32`), and `bit?` is `lib/protocol/grid.chiral:57`'s as well as `poll.chiral:28`'s, so scriba cannot import `runtime/poll` and its seat is rewritten in place | constrains: the new helpers are named `pfd-put`, `pfd-get`, `pfd-fill` and `pfd-scan`, a prefix no file uses; `stdin-readable` keeps its own eight-byte buffer, as the design sized it |
+| `stdin-readable`, `prog/scriba/command-loop.chiral:168-172` | about 6 lines, a seal around an 8 B buffer (design §6, `:324`) | the module imports the façade (`:16`), so `Bbuf` would arrive through `sock.port`; it imports neither `memory/buf` nor `memory/seal` (`:15-41`). `poll.chiral:9-14` records the class of a module that calls a name it never imported | constrains: `command-loop.chiral` imports `memory/buf` and `memory/seal` by name |
+| `wait-ms`, `lib/runtime/supervisor.chiral:58-63` | a clamp at the caller (design question 5) | `(- ms now)` unbounded above; `poll-fds`' only caller is `:120` | agrees |
+| every image | "Any image linking `nb-sys-poll` moves", the rest the SPEC's measurement (design §6, `:327-329`) | `link-lib` is the four `wrap-*` routines and `sys-lib` whole (`lib/lowering/tal/sys-linkage.chiral:98-99`), appended to every image by `emit-elf-m` (`lib/lowering/compile-emit.chiral:379`), and `nb-sys-poll-t` sits mid-list (`sys.chiral:2938`), so every byte after it moves in every image, the compiler's own included. The three image pins: Phase 58's `corpus.tsv` `elf-sha256` column (`tools/test/effect-row.sh:39`, `--record`), Phase 61's `Q` (`prog/gate-region-buffer.chiral:331`), Phase 25's `E185_BASE_REV` default `6d9fcd28` (`tools/test/apply-word.sh:147`) | constrains: the change touches emission and the compiler's blob holds `sys-lib`, so the first agreement is `C2 == C3` (`docs/definitions/working-discipline.md:35-41`). The ledger row's "BUILD RULE C1 == C2" (`docs/elements/ledger.md:551`) is wrong for this change; the row's text is the session's edit |
+| the reach row's inputs | a judge row reading `crossing-wraps` and `prim2lib-table` and walking each key's wrapper through the TAL call graph, as `census.py` does (design question 3, `:246`) | the tables are importable values: `crossing-wraps` (`crossing-wraps.chiral:13`), `prim2lib-table` (`lib/lowering/tal/erase.chiral:111-156`), `link-lib` (`sys-linkage.chiral:98`), `native-lib` (`lib/lowering/tal/bytes.chiral:812`) and `buf-lib` (`:1007`), each a `List TIFn` over `lib/lowering/tal/ir.chiral:20-55`. A probe program importing them walks the same data the compiler links, and re-resolved over a mutant's scratch `lib/` it walks the mutant's, the way Phase 61 re-resolves `prog/e259-region-buffer.prog` (`tools/test/region-buffer.sh:13-16`) | agrees on the mechanism, and constrains the rule (next row) |
+| the reach rule | refused: a key whose wrapper hands a parameter to the written seat of `nb-sys-getdents64`, `nb-sys-wait4`, `nb-sys-clock-gettime`, `nb-sys-pipe` or `nb-sys-nanosleep`, or to a `ti-bput` or `ti-sput`, and any key other than `nb-poll` reaching `nb-sys-poll` with a parameter | the five seats are each a `ti-bptr` of a parameter into a `ti-sys` pointer argument (`sys.chiral:470-476`, `:642-647`, `:223-227`, `:1355-1359`, `:232-237`). An enumeration of those five misses a key wrapper that issues its own `ti-sys` into its parameter. The census's own rule (design §2.1, `:103-109`) marks every parameter reaching a `ti-sys` pointer argument and then reads which syscalls only read; run at `caab75a0` over the 82 keys, the only syscalls a key's parameter reaches are `write` 1, `openat` 257, `ioctl` 16 at the requests 21506, 21524 and 1074025521 (`TCSETS`, `TIOCSWINSZ`, `TIOCSPTLCK`, constants at `sys.chiral:548`, `:560`, `:783`) and `poll` 7 through `poll` and `nb-poll` | constrains: the judge states the census's rule default-deny. A parameter reaching a `ti-bput`, a `ti-sput`, or a `ti-sys` pointer argument outside that read-only set is refused, and `poll` 7 is admitted for the key `nb-poll` alone. The design's five seats and its `nb-sys-poll` clause are each an instance, and its two mutants (a key to `nb-sys-getdents64`, a composite to `nb-sys-wait4`) stay. This is the design's rule made complete over the case its enumeration left out, and the SPEC audit reads it as such |
+| `E262`'s state | either order (question 6) | `E262` at `design`, its leaf absent | constrains: step 0 reads the state and picks branch A (`E262` not built) or branch B (built). Branch B edits the leaf's three rows in place of the port lines alone, skips the `crossing-wraps` line, and writes F1 as `E262`'s refusal from the start |
+| the phase number | the next free | `run_phase` ends at 100 (`tools/test/run-tests.sh:424`); Phase 101 is named by `docs/arcs/parts/lowering-and-emit-LE45.md` and `docs/arcs/parts/memory-discipline-M17.md`, and Phases 101 and 102 by the `E296` and `E297` SPECs; no file names Phase 103 | constrains: Phase 103, re-checked at step 0 as the lowest number above every claim in `docs/`, `records/`, `tools/`, `.planning/` and `prog/` |
+| registration | the gate is a new phase | `prog/gate-registration.chiral:43-49`: G9 lists every top-level `prog/*.prog` no phase reaches | agrees: the front end names `prog/e298-reach.prog`, which is the reach G9 reads |
+
+- **Constraints carried into §3:** the namespace census at step 0; the `pfd-` names; scriba
+  imports `memory/buf` and `memory/seal` by name; the build rule's first agreement at
+  `C2 == C3`; the three image pins; the reach rule default-deny; the branch on `E262`; the
+  `E261` P4-4 re-pin if `E261` is built; Phase 103.
+- **Refusals:** none.
+
+## 3. Change plan (ordered, commit-sized)
+
+Two commits and one promotion. Step 1 is compiler source; step 2 is the gate and the doc
+tier and touches no file in `prog/compiler.prog`'s closure. The build runs in a worktree of
+`HEAD` under the session scratchpad, so another lane's working-tree hunks
+(`tools/test/run-tests.sh:410`, `tools/test/samples/e243/`) never enter it.
+
+### Step 0: re-checks, no commit
+
+- Phase 103 free, by the rule in §2.
+- `E262`'s and `E261`'s states in `docs/elements/ledger.md`, and whether
+  `lib/lowering/tal/known-externs.chiral` exists: branch A or B.
+- The namespace census of §2's first row re-run over the build's `HEAD`; each hit named.
+- Every line cited in §2 re-read; a moved line is re-pinned in the commit and not
+  re-decided.
+- Phase 25's R6, Phase 61's `Q` and Phase 58 green with the promoted binary, read into the
+  baseline, since step 1 moves all three.
+- The gate-check baseline saved for the suite, ledger-lint and the lens check.
+- With the promoted binary: §4's subjects compiled and run, each reading its *today*
+  column. This is the run of the mutant "this element absent" for every S, N, Q and T row.
+  The scriba fixture's peak memory and time recorded beside Phase 7's scriba root.
+
+### Step 1: the seat, the wrapper, the refinements, the callers, the key
+
+- **Target:** `lib/ports/sock.port`, `lib/ports/fd.port`, `lib/ports/tty.port`,
+  `lib/lowering/tal/sys.chiral`, `lib/lowering/tal/crossing-wraps.chiral` (branch A),
+  `lib/lowering/tal/known-externs.chiral` (branch B), `lib/runtime/poll.chiral`,
+  `lib/runtime/supervisor.chiral`, `prog/scriba/command-loop.chiral`,
+  `tools/test/samples/e39/corpus.tsv`, `prog/gate-region-buffer.chiral` (`Q`'s want).
+- **Change:**
+  1. `sock.port`: `(import "memory/buf")` after `:14`; `:72-74` becomes
+     `(extern nb-poll (=> (0 s Region) (0 n I64) (Bbuf s n) I64 I64))` under a comment
+     naming the arguments (buffer, timeout) and the count read off the buffer.
+  2. `fd.port:34`: `(extern read (=> I64 (refine I64 (> 0) (< 576460752303423488)) Bytes))`.
+     `tty.port:25`: `read-key` the same.
+  3. `sys.chiral:308-312`, the header comment rewritten and the body:
+     ```
+     (def nb-sys-poll-t TIFn
+       (ti-fn "nb-sys-poll" 2 12
+         (t-seq (ti-const 2 -1)
+         (t-seq (ti-prim 3 (op-lti) 1 2)
+         (ti-tcase 3 false
+           (cons (pair (pair 0 nil) (t-seq (ti-const 4 -22) (ti-ret 4)))
+           (cons (pair (pair 1 nil)
+             (t-seq (ti-const 5 2147483647)
+             (t-seq (ti-prim 6 (op-lti) 5 1)
+             (ti-tcase 6 false
+               (cons (pair (pair 0 nil) (t-seq (ti-const 4 -22) (ti-ret 4)))
+               (cons (pair (pair 1 nil)
+                 (t-seq (ti-blen 7 0)
+                 (t-seq (ti-const 8 8)
+                 (t-seq (ti-prim 9 (op-div) 7 8)
+                 (t-seq (ti-bptr 10 0)
+                 (t-seq (ti-sys 11 7 (cons 10 (cons 9 (cons 1 nil))))
+                   (ti-ret 11)))))))
+               nil))
+               none))))
+           nil))
+           none)))))
+     ```
+     The register count is the body's; `lib/lowering/tal/check.chiral` reads it at step 1's
+     candidate. `nb-rb-loop` (`:1588-1589`): `(t-seq (ti-const 24 3)` removed and the call
+     reads `(cons 23 (cons 16 nil))`.
+  4. Branch A: `crossing-wraps.chiral:23` removed. Branch B: the leaf's `nb-poll`, `read`
+     and `read-key` rows take the texts of items 1 and 2 and their pinned fixtures move
+     with them. With `E261` built: P4-4 re-pinned to `extern does not lower: poll`.
+  5. `poll.chiral`: `(import "memory/buf")` and `(import "memory/seal")`; `build-pollfds`,
+     `fill-fds`, `scan-ready` and `scan-go` (`:40-77`) replaced by `pfd-put`, `pfd-get`,
+     `pfd-fill` and `pfd-scan`; `poll-fds` (`:81-91`) rewritten. The text is probe
+     `p5-pollfd.prog`'s, with `nb-poll`'s call at the new arity, `(nb-poll s nb bb timeout)`:
+     - `pfd-put (=> (row (st s)) (0 s Region) (w n I64) (Bbuf s n) I64 I64 Unit)`: index
+       `j` guarded `(<i j 0)` and `(<i j n)`, then `(bbuf-put s n bb j (band v 255))`.
+     - `pfd-get`, the same guards, `(bbuf-get s n bb j)`, else 0.
+     - `pfd-fill` writes entry `i` at `off = 8i`: the four bytes of `(band fd 4294967295)`
+       little-endian by division, so a negative fd is its two's-complement word as
+       `pack-u32` writes it today, and `events` 1 at `off + 4`.
+     - `pfd-scan` walks while `(<i (+ off 7) n)`, reads the fd from four bytes and
+       `revents`' low byte at `off + 6` as `scan-go` does (`:66-77`), and keeps
+       `decode-revents`.
+     - `poll-fds` binds `nb` as `(* 8 (length I64 fds))` once, guards it `(<i nb 0)` and
+       `(<i nb 576460752303423488)`, each refused arm `(poll-err 22)`, then
+       `(seal PollR (row top) (lam (s u) …))` holding `bbuf-new`, the fill, the call and
+       the scan. The header comment (`:1-4`, `:40-41`, `:55-56`, `:79-80`) is rewritten to
+       say the buffer is written in place by the program and the kernel; the
+       `lowering/tal/bytes` import stays, since importers may lean on it.
+  6. `supervisor.chiral:58-63`: the positive arm returns `(- ms now)` clamped to
+     `2147483647`, with a comment naming poll's `int` and the wrapper's refusal.
+  7. `command-loop.chiral`: `(import "memory/buf")` and `(import "memory/seal")` beside
+     `:15-16`; `stdin-readable` (`:168-172`) becomes a seal at `(row top)` holding
+     `(bbuf-new s 8 0)`, `(bbuf-put s 8 bb 4 1)` (fd 0 is the zero fill), the call
+     `(nb-poll s 8 bb ms)` and `(<i 0 rc)`; its comment keeps the pollfd layout.
+- **Order inside the step:**
+  1. Edit items 1 to 7 and the `nb-rb-loop` line, in one tree.
+  2. Run the BUILD RULE in full ([[working-discipline]]): `C1` from the
+     promoted binary, then `C2`, `C3`, a non-empty check before every `cmp`, a stop at
+     `C4`. The first agreement expected is `C2 == C3` (§2, every image).
+  3. With the candidate: Phase 7 green (every root compiles, scriba's and the `e42`
+     supervisor samples among them); Phase 100 green; `effect-row.sh --record` re-records
+     `corpus.tsv` and the diff moves only `elf-sha256`; `Q` re-pinned from the candidate
+     with a note in the `E273` form (`gate-region-buffer.chiral:557-561`); §4's subjects
+     each reading their *after* column; the suite green beside step 0's baseline, Phase 25
+     alone red and at R6 alone, which step 2 closes.
+  4. Promote.
+- **Size:** `sock.port` 3 lines, `fd.port` 1, `tty.port` 1, `sys.chiral` about 22
+  (`nb-sys-poll` from 5 lines to about 20, `nb-rb-loop` 2), `crossing-wraps.chiral` 1,
+  `poll.chiral` about 55 of its lines replaced, `supervisor.chiral` 3, `command-loop.chiral`
+  about 10; `corpus.tsv` re-recorded; `Q` re-pinned with a note. M.
+- **Commit:** one, by pathspec, naming `C2 == C3`, the branch taken and the namespace
+  census.
+
+> A step touching `lib/` or `prog/` is compiler source and owes the build rule in
+> [[working-discipline]]: build-new, test, promote, generations from the same blob until two
+> consecutive agree, a non-empty check before every `cmp`, a stop at `C4`. A comment-only
+> edit counts.
+
+### Step 2: Phase 103, the base revision, the doc tier
+
+- **Target:** `tools/test/kernel-out-buffer.sh` (new), `prog/gate-kernel-out-buffer.chiral`
+  (new), `prog/e298-reach.prog` (new), `tools/test/samples/e298/*.prog` (new),
+  `tools/test/run-tests.sh` (one `run_phase 103` line), `tools/test/apply-word.sh`
+  (`E185_BASE_REV`'s default `:147` and the header naming it, `:36-41`); the doc tier
+  below.
+- **Change:**
+  - The front end on Phase 61's pattern (`tools/test/region-buffer.sh:30-150`): fixtures
+    resolved once under `lib:prog`; `prog/e298-reach.prog` resolved over `lib/` and over
+    each reach mutant's scratch `lib/`; the lib-only mutants (§4) re-resolve their
+    fixtures over a scratch `lib/` and compile with the compiler under test; the five
+    compiler mutants each build a compiler from `prog/compiler.prog` over a scratch `lib/`
+    with its edit, through the same `edit` helper that refuses a needle matching other
+    than once (`:59-67`).
+  - `prog/e298-reach.prog` imports `lowering/tal/sys-linkage`, `lowering/tal/erase` and
+    `lowering/tal/bytes`; it builds one table of routines from `link-lib`, `native-lib` and
+    `buf-lib`, a summary per routine as a fixpoint over `ti-call`s (the set of its
+    parameter indices that reach a written seat, each with its seat), and prints one line
+    per key of `crossing-wraps` and `prim2lib-table`, then `reach ok keys=<k>` or
+    `reach bad <key> -> <routine>: param <i> to <seat>` for each offender. A register
+    derives from a parameter through `ti-bptr`, through `ti-prim` `op-add` or `op-sub`
+    with a derived operand, and through a `ti-call`'s result from each derived argument;
+    the rule is §2's reach rule. A key whose routine is in no table is `reach bad <key>:
+    no routine`.
+  - The judge, `prog/gate-kernel-out-buffer.chiral`, on `prog/gate-region-buffer.chiral`'s
+    form: every row, every mutant and every red set predicted in its header and compared,
+    every deadline through `gj-run`.
+  - `apply-word.sh`'s default moved to step 1's commit, with the note naming the eighth
+    image-moving promotion.
+  - Doc tier: `docs/elements/ledger.md:551` to `built`, its Check re-read against §4 and the
+    build rule's `C2 == C3`; `docs/definitions/status-ledger.md` the rung; PRB-177, PRB-195
+    and PRB-198 in `records/lenses/problems.md` (`:2452`, `:2674`, `:2701`) each with its
+    `owner:` naming `E298` and Phase 103, PRB-195's state stating the declaration route
+    that stays open until `E262` in branch A; `docs/banks/attack-position.md` Shard 7
+    classes 1, 2 and 5 re-pointed to Phase 103; the roster row
+    (`docs/arcs/memory-discipline-arc.md:240`) to `built`.
+- **Size:** front end about 160 lines, judge about 380, reach probe about 160, 26 fixtures
+  of 8 to 25 lines each; `apply-word.sh` 4; doc rows. M.
+- **Commit:** one, by pathspec, naming every row's result and every mutant's red set.
+
+## 4. Conformance gate
+
+- **Baseline:** no Phase 103. Each subject reads its *today* column on the promoted binary
+  (step 0); the measured ones are marked with their probe.
+- **Expected:** Phase 103 green on one line, every row `ok`, every mutant at its red set;
+  Phases 7, 25, 58, 61 and 100 green with the promoted candidate; every other phase at its
+  baseline.
+- **Named phase:** Phase 103, "a cell the kernel writes is a region buffer or the
+  crossing's own (E298)", `tools/test/kernel-out-buffer.sh`, judged by
+  `prog/gate-kernel-out-buffer.chiral`.
+
+Every fixture opens `/dev/null` with `open-ro` where it polls, an fd the kernel reports
+`POLLIN` ready at once, so no row waits on its timeout; a fixture prints `S` for its own
+opened fd, so the row does not depend on the child's fd numbering. "Refused" is exit 1, no
+stdout, and stderr holding the line named, measured on step 1's candidate and pinned.
+
+| row | subject | today (promoted binary) | after | Shard |
+|---|---|---|---|---|
+| S1 | PRB-195's literal: X16's `alias1`, `ports/sock` imported, `(nb-poll (str->bytes "00000000") 1 0)` then the literal printed | compiles, prints `000000 \0` (`docs/arcs/parts/emitted-speed-X16.md:146`) | refused at check | 7.2 |
+| S2 | a `Bytes` at the seat at the new arity, `(nb-poll s 8 (str->bytes "00000000") 0)` inside a seal | refused (arity) | refused at check, the type line | 7.2 |
+| S3 | q2: `(extern poll (=> Bytes I64 I64 I64))` declared, called on `"00000000"`, the literal printed | rc 0, `000000 ^@` (design §2.2) | refused, `extern does not lower: poll` in the skip chain | 7.2 |
+| N1 | PRB-177's count: an 8 B `Bbuf` with the `/dev/null` entry, then a 16 B sentinel filled with `A`, both in one seal; `(nb-poll s 8 bb 0)`; prints `rc`, `revents` and the sentinel | at q3's form with the count 1: `rc=1 rev=1 sentinel=AAAAAAAAAAAAAAAA` (`p7-sentinel-1`) | `rc=1 rev=1 sentinel=AAAAAAAAAAAAAAAA` | 7.1, 1.2, 1.3 |
+| N2 | `bbuf-used` to 0 before the call | not expressible today | `rc=0 rev=0` | 7.1, 1.4 |
+| Q1 | PRB-198: `(read 0 -16)` | exit 139 (q4) | refused, `load: cannot prove refinement` (`r4--16`) | 7.1 |
+| Q2 | `(read 0 0)` | compiles | refused, the same line (`r4-0`) | 7.1 |
+| Q3 | `(read-key 0 -16)` | compiles | refused, the same line | 7.1 |
+| Q4 | `(read-key 0 0)` | compiles | refused, the same line | 7.1 |
+| QC | controls: `(read 0 65536)` and `(read-key 0 32)`, stdin at end of file | `len=0` (`r4-65536`) | `len=0` each | |
+| T1 | timeout -2 over the ready entry | `rc=1 rev=1` (`p8-t-2`) | `rc=-22 rev=0`: no syscall, since a ready fd's `revents` stays 0 | 7.5 |
+| T2 | timeout 2147483648 | `rc=1 rev=1` (`p8-t2147483648`) | `rc=-22 rev=0` | 7.5 |
+| T3 | timeout 4294967296 | `rc=1 rev=1` (`p8-t4294967296`) | `rc=-22 rev=0` | 7.5 |
+| T4 | timeouts -1, 0 and 2147483647 | `rc=1 rev=1` each (`p8-*`) | `rc=1 rev=1` each | 7.5 |
+| P1 | `poll-fds` over the `/dev/null` fd, 999999 and -1, timeout 0 | `ready S:in 999999:err` (`p6-today`) | the same line | 1.5, 1.16 |
+| P2 | `poll-fds` over the `/dev/null` fd alone, timeout 4294967296 | `ready S:in` | `err 22`: the refusal reaches the caller as `poll-err 22` | 7.5, 7.7 |
+| P3 | scriba's `stdin-readable 0`, the fixture importing `scriba/command-loop`, stdin at end of file (`POLLHUP`) | `true` | `true` | |
+| W1 | `wait-ms` over one alarm at 1099511627776 with `now` 0 | 1099511627776 | 2147483647 | 7.5 |
+| W2 | controls: an alarm at 5000 with `now` 1000; no alarm | 4000; -1 | 4000; -1 | |
+| E1 | `nb-poll` called inside a seal in a `->` def | refused (row) | refused, the effect line | 7.9 |
+| R | `prog/e298-reach.prog` over `lib/` | `reach bad poll -> nb-sys-poll: param 0 to poll 7` | `reach ok keys=<k>`, `k` the key count at step 1 (81 at `caab75a0`) | 7.2 |
+| F1 | the forged declaration, probe `f2-forge-own.prog` at the new text: no `memory/buf`, the program's own `(data Bbuf ((s Region) (n I64)) (mkbb (b Bytes)))` and `nb-poll` at item 1's text, `(nb-poll s 1000 (mkbb (str->bytes "00000000")) 0)` in a seal, the literal printed | loads and runs, rc 0 (design §2.2) | branch A: pinned to the outcome measured on step 1's candidate, the load being the hole, with the comment form `prog/gate-let-escape.chiral:204` uses ("pinned … until E262 re-pins it"). Branch B: refused at load with `E262`'s pin line | 7.3, 7.4 |
+
+`R`'s *today* line is the design's census at `caab75a0`; step 0 reads it from the probe.
+F1's after column in branch A depends on `mkbb`'s representation: a boxed one-field cell
+has its tag word where the wrapper reads the length, so the kernel polls 0 entries, and
+under `E265`'s transparent type the cell is the literal's own and the kernel writes it. The
+pin is what the candidate prints.
+
+**Mutants.** Each is run, and each red set is predicted in the judge and compared.
+
+| mutant | edit | builds | red |
+|---|---|---|---|
+| MS1 | `sock.port`'s `nb-poll` back at `(=> Bytes I64 I64 I64)` | fixtures over a scratch `lib/` | S1 compiles |
+| MS2 | `sock.port`'s seat at `Bytes` with the new arity, `(=> (0 s Region) (0 n I64) Bytes I64 I64)` | the same | S2 compiles |
+| MR1 | `fd.port`'s refinement dropped | the same | Q1, Q2 compile |
+| MR2 | `tty.port`'s refinement dropped | the same | Q3, Q4 compile |
+| MP1 | `pfd-fill` writes `events` at `off + 5` | the same | P1 reads `ready 999999:err`: `/dev/null`'s `POLLWRNORM` lands at byte 7 |
+| MP2 | `pfd-scan` reads `revents` at `off + 7` | the same | P1 reads `ready ` with no entry: both `revents` sit in the low byte, so the high byte reads 0 while `rc` is 2 |
+| MW1 | `wait-ms`'s clamp dropped | the same | W1 reads 1099511627776 |
+| MC1 | `stdin-readable` compares `(<i 1 rc)` | the same | P3 reads `false` |
+| MX1 | a `crossing-wraps` row `("nb-dents" "nb-sys-getdents64")` | `e298-reach` over a scratch `lib/` | R names `nb-dents`, param 1 to `getdents64` 217 |
+| MX2 | a row `("nb-cgw" "nb-cgw-pass")`: the composite of `sys.chiral:2413`, its parameter passed down through `nb-cgw-scan` | the same | R names `nb-cgw` through two calls |
+| MX3 | a row `("nb-reap" "nb-sys-wait4")` | the same | R names `nb-reap`, param 1 to `wait4` 61 |
+| MX4 | a second key to `nb-sys-poll`, `("poll3" "nb-sys-poll")` | the same | R names `poll3`, poll 7 outside `nb-poll` |
+| MX5 | `nb-sys-tcsets`' request constant (`sys.chiral:548`) at 21505, `TCGETS` | the same | R names `nb-tcsets`, `ioctl` 16 at a request outside the read-only set |
+| MK1 | the `poll` key restored (branch B: the leaf's row restored) | a compiler | S3 compiles and prints `000000 ^@`; R names `poll` |
+| MN1 | `nb-sys-poll`'s count `(ti-prim 9 (op-div) 7 8)` replaced by `(ti-const 9 3)`, PRB-177's shape | a compiler | N1 exits 1 with no output (`p7-sentinel-3`: the kernel's `revents` lands in the sentinel's length word); N2 reads a nonzero `rc`, its line measured on the mutant at step 2 and pinned |
+| MT1 | the timeout check dropped, the outer `ti-tcase` going straight to the call | a compiler | T1, T2, T3 and P2 read `rc=1 rev=1` / `ready S:in` |
+| MT2 | the upper bound at 2147483648 | a compiler | T2 reads `rc=1 rev=1` |
+| MT3 | the lower bound at -2 | a compiler | T1 reads `rc=1 rev=1` |
+
+E1's mechanism is `E258`'s K5b, and its mutant is Phase 60's. F1's red, in branch B, is
+`E262`'s mutants on the pin. The five compiler mutants are the phase's wall-clock cost;
+step 0 records one compiler build's time beside Phase 61's fourteen, and PRB-199's note
+on judge deadlines under a concurrent suite applies to each.
+
+**The design's position sweeps, by row.** Shard 7 (design §5a): class 1 the kernel writing
+past the cell, N1, N2, Q1 to Q4; class 2 a write into an immutable or shared cell, S1, S2,
+S3, R; class 3 a declared type differing from the routine, F1 and `E262`; class 4 a forged
+handle, F1 beside Phase 61's C row (`tools/test/samples/e259/c_forged_ctor.prog`); class 5
+truncation at the crossing, T1 to T4, P2, W1; class 7 an error code as a value, P2; class 9
+the effect row, E1. Classes 6 and 8 hold no seat here (design `:268`, `:270`). Shard 1
+(design §5b): a size by wrapping arithmetic, `poll-fds`' two length guards, reached by no
+row since a list of `2^56` entries cannot be built; a write or read past an end, N1; a
+length taken from input, N1; a byte nobody wrote, N2 and T1's `rev=0`; truncation into a
+byte, P1's fds 999999 and -1; a size pass and a fill that disagree, N1 and P1. The
+quadratic fill that `bput-u8` paid (`poll.chiral:52-53`) leaves with the rewrite and no row
+times it.
+
+- **Done when:** Phase 103 prints every row `ok` and every mutant on its predicted red set,
+  Phases 7, 25, 58, 61 and 100 are green with the promoted binary, and every other phase
+  reads its step 0 baseline.
+
+## 5. Residue and links
+
+- **Deliberately unbuilt:**
+  - A program's own `nb-poll`, `read`, `read-key` or `Bbuf`: `E262` (F1 flips there in
+    branch A).
+  - The other caller-cell floor wrappers keep `Bytes`: held by the reach row R.
+  - `poll2`'s wrapper: no routing key exists; the first design wiring it passes R and
+    inherits the timeout check in `nb-sys-poll`.
+  - The path seats' terminator: no roster row owns it (design `:268`); reported for one.
+  - A kernel write that outlives the call: a limit, swept by the first design adding one.
+  - The prior art for the reach rule's form (`sparse`'s `__user`, syzkaller's pointer
+    directions): owed to an `FD` row, unpinned (§2).
+- **Open point for the session:** importing `memory/buf` into `sock.port` reserves its 32
+  names in every module that reaches the port floor, 168 direct importers of the façade or
+  `ports/sock` at `caab75a0`, the compiler's closure among them, and collides today with one untracked fixture (Phase 46's K4). The
+  design measured the import as needed and sized it at one line. Declaring `nb-poll` in a
+  port the façade does not import would keep the floor's namespace as it is and puts the
+  façade's "names the whole floor" (`lib/ports/ports.chiral:11-12`) in question; that
+  placement is a `revisit` of design §6, which this SPEC does not take.
+- **Follow-on:** `E262` (either order, one row moves), `E296` and `E297` after this element,
+  `E84` and `E83` independent; `emitted-speed/X16`'s sharing waits on this and `E262`.
+- **Related:** [[arcs/memory-discipline-arc]], [[banks/attack-position]],
+  `docs/arcs/parts/memory-discipline-M16.md`, `docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md`,
+  `docs/elements/specs/E259-region-indexed-buffer-SPEC.md`,
+  `docs/elements/specs/E265-transparent-one-field-type-single-SPEC.md`,
+  [[working-discipline]].
