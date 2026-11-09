@@ -3,7 +3,7 @@ element: E299
 slug: one-import-provider
 title: "**One import provider: every build resolves through the native resolver**"
 design: arcs/parts/lowering-and-emit-LE45.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -13,8 +13,9 @@ updated: 2026-11-08
 > `docs/arcs/parts/lowering-and-emit-LE45.md` made the design decisions and an audit gated
 > them before this element minted. An implementation run follows THIS file.
 
-Every line cited below was re-opened at HEAD `72478a26` on 2026-11-08. Where the
-working tree differs from HEAD in a cited file, the note says so.
+Every line cited below was re-opened at HEAD `72478a26` on 2026-11-08, and again by the
+SPEC audit at `5517d520` (§6). Where the working tree differs from HEAD in a cited
+file, the note says so.
 
 ## 1. Deliverable
 
@@ -57,24 +58,26 @@ working tree differs from HEAD in a cited file, the note says so.
 | `lib/module/resolve.chiral:400-406`, `lib/evidence/test-floor.chiral:572` | `observe` keeps its call | `bundle-src` takes `(List Str)` roots | constrains: `bundle` and `bundle-src` keep their signatures and map each `Str` root to a pair whose two forms are equal |
 | `lib/module/resolve.chiral:425-439`; `lib/ports/stdio.port:11-12`; `lib/lowering/tal/sys-linkage.chiral:53-62` | refusals go through `trace` to stderr | `res-err-msg` ends every text in `"\n"`; `trace` writes its payload to fd 2 and then one `"\n"` of its own | constrains: `res-err-msg` returns its lines joined by `"\n"` with no final newline. `observe`'s `ob-nobuild` text changes with it; no row compares it (design §2, "Which diagnostics are pinned") |
 | `lib/module/resolve.chiral:44`, `lib/ports/ports.chiral:38` | `put` and `trace` are reachable | `ports/ports` imports `ports/stdio` | agrees: no new import |
-| `lib/module/resolve.chiral:54-68` | new defs land in the library | the library meets `runtime/proc` and `compile-all` in `test-floor`'s blob, where two defs of one name is `duplicate label` | constrains: every new top-level name starts `res-`, and each is grepped against `lib/` and `prog/` before the build |
+| `lib/module/resolve.chiral:54-68` | new defs land in the library | the library meets `runtime/proc` and `compile-all` in `test-floor`'s blob, where two defs of one name is `duplicate label` | constrains: every new top-level def starts `res-`, the new `ResErr` arms `re-`, the new type is `ResRoot`, and each is grepped against `lib/` and `prog/` before the build (all free at HEAD, the SPEC audit's grep) |
 | the compiler's closure | the compiler never reads the resolver | the shell's blob of `prog/compiler.prog`, 1,048,174 B (re-taken this run under `tools/contain/contain.sh -m 1024 -t 600`, peak 10 MB), holds no `(end-module "module/resolve")` and does hold `surface/sexp`, `ports/stdio`, `prelude/string` | constrains: every edit stays in `lib/module/resolve.chiral` and `prog/resolve.prog`; a helper wanted in `prelude/` or `surface/` is written locally instead, so the compiler's blob and `bin/chirality-bin` stay byte-identical |
 | `prog/resolve.prog:24-32`, `:70-89`, `:94-104` | the driver gains `-C`, `-F`, many keys, stderr | as cited; its header at `:29` still says the default is `lib` alone where `:85-89` give `lib` then `prog` | agrees; the header is rewritten with the protocol |
 | `bin/chirality:43`, `:48`, `:50-51`, `:52-59`, `:74-76`, `:99` | the CLI keeps its call | `ROOTSPEC` is absolute (`:48`); the comment at `:50-51` names `chirality_imports`, which this element deletes; the recipe at `:74-76` still works under the kept name | constrains: `:50-51` rewritten in two lines, so `:74-76` and `:99` keep their numbers |
 | `tools/test/judge.sh:43`, `:45-48`, `:51-57` | the judge is built by the promoted binary | `judge_blob` resolves through the sourced provider, so after the cut every judge's blob passes through the seed | agrees: a broken seed fails every judge build, which fails closed |
 | `tools/test/mutant.sh:136`, `:145-146` | a mutant tree gets the seed through `cp -a … bin` | as cited, and the copy's wrapper is sourced by an absolute path, so its ELF path resolves inside the copy | agrees |
-| callers' shell options | the wrapper is sourced anywhere | `tools/test/doc.sh`, `check-cli.sh` and `arity.sh` run under `set -u`; no caller runs `set -e` | constrains: the wrapper is nounset-clean and its source-time code ends in status 0 |
-| `tools/test/run-tests.sh:48-49`, `:53-56`, `:101`, `:190`, `:424`, `:469` | Phase 104 goes beside the other front ends; the Phase 11 notice drops its resolver clause | as cited at HEAD. The working tree holds another lane's uncommitted hunk (a `run_phase 46` line and the `run_phase 81` move, `.planning/DISPATCH-QUEUE.md:1292`), which puts the notice at `:470` | constrains: the implement run edits from its own worktree of HEAD and never stages the shared tree's hunk |
+| callers' shell options | the wrapper is sourced anywhere | 54 scripts under `tools/test/` run under `set -u` (most as `set -uo pipefail`, `doc.sh`, `check-cli.sh` and `arity.sh` among them); none runs `set -e` (`grep -l '^set -[a-z]*u'`, re-counted by the SPEC audit) | constrains: the wrapper is nounset-clean and its source-time code ends in status 0 |
+| `tools/test/run-tests.sh:48-49`, `:53-56`, `:101`, `:190`, `:424`, `:469` | Phase 104 goes beside the other front ends; the Phase 11 notice drops its resolver clause | as cited at HEAD. The working tree holds another lane's uncommitted hunk (a `run_phase 46` line and the `run_phase 81` move), which puts the notice at `:470` | constrains: the implement run edits from its own worktree of HEAD and never stages the shared tree's hunk |
 | `tools/ledger-lint/ledger-lint.py:880-901` (check P) | P12 builds with the compiler | a suite script naming `bin/chirality-bin` as a candidate must consult `CHIRALITY_COMPILE` | constrains: `provider.sh` sets `CC="${CHIRALITY_COMPILE:-$REPO/bin/chirality-bin}"`, as `tools/test/run-bounded.sh:38-39` does |
-| `tools/test/census/gate-reach.chiral:35`, `:9-11`, `:24` | the entry is removed once the root is reached | G9 blocks on a stale entry; a `prog/*.prog` is reached when a run-set script names it on a non-comment line (`:14-16`), which `provider.sh` does; the header's owner line for `LE16` (`:24`) serves only this entry | constrains: the entry and its owner line leave in the same commit as `provider.sh` |
+| `tools/test/census/gate-reach.chiral:35`, `:9-11`, `:25` | the entry is removed once the root is reached | G9 blocks on a stale entry; a `prog/*.prog` is reached when a run-set script names it on a non-comment line (`:14-16`), which `provider.sh` does; the header's owner line for `LE16` (`:25`; `:24` is `zero-python/Z6`'s) serves only this entry | constrains: the entry and its owner line leave in the same commit as `provider.sh` |
 | `lib/evidence/gate-judge.chiral:137-139`, `:165-191` | each row runs the resolver with a directive text | `gj-run` and `gj-run-argv` give the child the judge's stdin, already read to EOF | constrains: the judge runs a row as `gj-run-argv` over `/bin/sh -c 'exec "$0" < "$1"' <elf> <directive-file>`, the directive files written by the front end |
 | `.gitignore:20-24` | the seed is tracked | `*.elf` does not match `chirality-resolve-bin`; the comment names only `bin/chirality-bin` as committed | agrees; the comment is edited in place, three lines |
 | `docs/definitions/working-discipline.md:19-50` | the recipe and a promotion line | the recipe at `:27-28` runs under the kept name unchanged; the section is cited by line across the tree | constrains: the promotion rule is appended as a new section at the end of the file, so no cited line moves |
 | `docs/elements/ledger.md:139`, `:548`, `:552`; `docs/elements/catalog.md:120`, `:730` | `E87` built with no phase; `E295` unbuilt | as cited: `E295` reads `design` | agrees; step 0 reads `:548` again to pick the branch |
 | `docs/elements/specs/E295-refusals-text-carries-no-control-SPEC.md:102-103`, `:164-165`, `:372-377`, `:420-421`, `:540-541`, `:577` | `E295` pins both resolvers' texts | as cited; its phase is 99 and its front end `tools/test/refusal-bytes.sh` | agrees |
-| `docs/arcs/lowering-and-emit-arc.md:293`, `:294`, `:678`, `:680` | `LE16`, `LE17`, the row, `LE46` | `LE16` moved from `:292` to `:293` (the census header at `gate-reach.chiral:24` still says `:292`); the row's cells at `:678` now read `G4 | tool | connect | 1 | specced | E299`, so the design's clerical item (§7) is done | agrees |
+| `docs/arcs/lowering-and-emit-arc.md:293`, `:294`, `:678`, `:680` | `LE16`, `LE17`, the row, `LE46` | `LE16` moved from `:292` to `:293` (the census header at `gate-reach.chiral:25` still says `:292`); the row's cells at `:678` now read `G4 | tool | connect | 1 | specced | E299`, so the design's clerical item (§7) is done | agrees |
 | the callers | 85 calls, 48 files, seven `CHIRALITY_NO_CACHE` files | `git grep` at HEAD: 87 non-comment lines outside the provider, 48 files; the seven files hold the export and its comment at `effect-row.sh:47-48`, `i64-str.sh:39-40`, `op-agree.sh:37-38`, `region-buffer.sh:39-40`, `seal.sh:37-38`, `zero-contract.sh:37-38`, and `pin.sh:22-24` with the inline prefix at `:88`. The working tree adds one untracked caller, another lane's `tools/test/peel-index.sh` | agrees |
 | Phase 104 | free | no `Phase 104` or `run_phase 104` in `tools/test/run-tests.sh` (HEAD or working tree), `docs/elements/specs/`, `docs/arcs/parts/` outside this design, `.planning/` or `records/` | agrees: **104 stands** |
+| the generation-0 agreement (§3, build rule) | the native emits the shell's bytes on the arbitrary-path arm | re-run by the SPEC audit at `5517d520`, each step under `tools/contain/contain.sh -m 1024 -t 600` with the stack at 8 MB: the design's `stream` driver rebuilt (102,776 B, byte-identical to the design audit's), then the shell's `chirality_blob_file lib:prog` against `stream` on `prog/compiler.prog` (1,048,174 B) and on `prog/resolve.prog` (71,731 B, the seed's own bundle): **byte-identical on both**; the compiler's blob holds no `(end-module "module/resolve")` | agrees: `R1 == R0` is the expected outcome of step 2, and the unlimited stack is not needed for the resolve |
+| `re-parse-err` on the suite's roots | a parse refusal fires only where a compile would fail | the SPEC audit ran `read-all-str` over the 815 tracked `.chiral`, `.port`, `.manifest` and `.prog` files under `lib/`, `prog/` and `tools/test/`: one refuses, `tools/test/samples/shape-census-unreadable.chiral`, malformed on purpose, which no provider call names (it is read by `shape-census`'s census list, `tools/test/shape-census.sh:73`, `:257`, and skipped by `prog/gate-user-refusal.chiral:102`) | agrees: no tracked root reaches the new refusal; sources a script writes at run time are step 1's to count |
 
 - **Constraints carried into §3:** a root as a spelled and joined pair; the first
   root in order for the in-root test; `-F` opened first; the scan as a sum refused in
@@ -92,8 +95,10 @@ and owe `docs/definitions/working-discipline.md:19-50`. The compiler's sources d
 change and the compiler's closure holds no `module/resolve` (§2), so the compiler's
 blob is the same bytes before and after, from either provider. With the base binary
 its own fixpoint (step 0), `C1` built from that blob is byte-identical to
-`bin/chirality-bin`: **`bin/chirality-bin` does not change and is not promoted.** The
-only new binary is `bin/chirality-resolve-bin`. Its generations start from the shell
+`bin/chirality-bin`: **`bin/chirality-bin` does not change and is not promoted, so no
+`C1`/`C2` generation build of the compiler is owed by this element.** Step 3 re-checks
+the compiler's blob through the new provider against step 0's. The only new binary is
+`bin/chirality-resolve-bin`. Its generations start from the shell
 walk's blob, and since the native emits the shell's bytes (design §2, the probe), the
 seed's bundle of `prog/resolve.prog` equals the shell's: **the first agreement is at
 generation 0's blob, so `R1` is byte-identical to `R0`** and `R1` is the seed. A
@@ -102,8 +107,10 @@ differing byte, and stop.
 
 ### Step 0: preconditions (no commit)
 
-- **The lock.** `.planning/DISPATCH-QUEUE.md:1232` is the protocol. At this writing
-  `:1282` holds a live `LOCK bin/chirality-bin` for `E265` with no `RELEASE` after it.
+- **The lock.** The promotion lock on `bin/chirality-bin` is agent-tier procedure with no
+  human-tier home: `.planning/DISPATCH-QUEUE.md`, section "Promotion lock on
+  `bin/chirality-bin`". At this writing that section holds a live `LOCK` for `E265` with
+  no `RELEASE` after it.
   Steps 0 and 1 run freely (they promote nothing). Before step 2, wait for the release,
   then append `LOCK bin/chirality-bin: <session> for E299 from <HEAD> (adds
   bin/chirality-resolve-bin)`, and hold it until step 5 lands green; append the
@@ -128,9 +135,8 @@ differing byte, and stop.
   commit message.
 - **The baseline:** one suite run in the worktree through `tools/test/run-tests.sh`
   (it contains itself), its totals line and Phase 7's `compiled, failed` line saved.
-  The last recorded figure, 1114 assertions and 0 failed at `51641795`
-  (`.planning/DISPATCH-QUEUE.md:1250`), predates later landings and is not the
-  baseline.
+  The last figure the queue records, 1114 assertions and 0 failed at `51641795`,
+  predates later landings and is not the baseline.
 
 ### Step 1: the native resolver (`lib/module/resolve.chiral`, `prog/resolve.prog`)
 
@@ -147,7 +153,9 @@ differing byte, and stop.
   2. The scan as a sum: `res-scan` returns the import list or the reader's `a-err`
      message and position. `resolve-all` and `bundle-src` refuse on the error arm with
      `(re-parse-err (path Str) (msg Str) (pos I64))`, `path` the module's
-     `shown/<key><ext>` or the `-F` file as spelled. `collect-imports` is kept.
+     `shown/<key><ext>` or the `-F` file as spelled; `bundle-src`, whose caller holds
+     no path, refuses with `path` empty, and no row compares `observe`'s text (§2).
+     `collect-imports` is kept.
   3. In `resolve-all`, before `resolve-mod`: a key holding byte 0 is
      `re-not-found` with its importer, and nothing is opened.
   4. `res-norm`: join with `-C` when relative, split on `/`, drop empty and `.`
@@ -170,7 +178,11 @@ differing byte, and stop.
      `bundle-src` stay for `observe`, signatures unchanged (§2).
   9. `res-err-msg` rewritten to the texts of §4's table, lines joined by `"\n"`, no
      final newline. **Branch E:** every join of a key or a path goes through
-     `str-shown`; the `searched:` roots and the reader's message pass as given, as
+     `str-shown`, whose home is `lib/prelude/string.chiral` (`E295` SPEC `:85`); the
+     resolver's closure holds no `prelude/string` today (the seed bundle's markers, the
+     SPEC audit), so `lib/module/resolve.chiral` gains `(import "prelude/string")`, a line
+     inside the file, and `prelude/string` is a compiler module left untouched. Its defs
+     share no name with `prog/resolve.prog`'s; the `searched:` roots and the reader's message pass as given, as
      `E295`'s SPEC treats the shell's `searched:` line (`:102`). **Branch T:** no
      escaper; P16's expected line holds the raw byte (§4), and `E295`'s revisit
      re-pins it.
@@ -226,8 +238,9 @@ differing byte, and stop.
   Record the seed's size and sha256. It is larger than the 102,776 B the design
   measured for today's driver, by the step-1 code.
 - **Size:** S, one binary and three comment lines.
-- **Commit:** lands with step 3 in one push under the same lock. Alone it changes no
-  behaviour: nothing runs the seed yet.
+- **Commit:** its own, the binary and `.gitignore`, under the step-0 lock; step 3's commit
+  follows it directly under the same lock, and step 3's test gates both. Alone it changes
+  no behaviour: nothing runs the seed yet.
 
 ### Step 3: the cut (`bin/chirality-resolve.sh` rewritten, the shell walk deleted)
 
@@ -303,8 +316,11 @@ differing byte, and stop.
   > the two bundles agree and `R1` is promoted. When they changed, build `R2` from
   > `R1`'s bundle and compare bundles again; the later of the first two consecutive
   > generations whose bundles agree is promoted, each artifact checked non-empty
-  > first, and a pair still differing at `R4` is a defect. Phase 104's P12 is red
-  > while the tracked resolver is not the tracked compiler's build of its own bundle.
+  > first, and a pair still differing at `R4` is a defect. A change to the resolver's
+  > sources or to any module in its closure, with no compiler promotion, promotes the
+  > resolver alone by the same steps, `/tmp/CN` then being `bin/chirality-bin`, under
+  > the same promotion lock. Phase 104's P12 is red while the tracked resolver is not
+  > the tracked compiler's build of its own bundle.
 - **Change, branch E only, `tools/test/refusal-bytes.sh`:** R7s runs the candidate
   wrapper with the candidate ELF beside it, its expected text unchanged; R7n
   (`E295` SPEC `:541`) is re-pinned on stderr in the shell form,
@@ -319,7 +335,8 @@ differing byte, and stop.
   the step-0 baseline, phase by phase. Branch E: Phase 99 green with its re-pinned
   rows and MS1 red on R7s and R7n. Then the compiler's blob through the new provider:
   `cmp` against `$S/c0.blob`, identical.
-- **Commit:** steps 2 and 3 land together, under the lock.
+- **Commit:** its own, directly after step 2's, under the same lock: the wrapper,
+  `bin/chirality:50-51`, the appended section, and on branch E `refusal-bytes.sh`.
 
 ### Step 4: the callers' residue
 
@@ -327,10 +344,13 @@ differing byte, and stop.
   `region-buffer.sh:39-40`, `seal.sh:37-38`, `zero-contract.sh:37-38` (the export and
   its comment citing `bin/chirality-resolve.sh:80-82`, deleted); `pin.sh:22-24` (the
   clause about `CHIRALITY_NO_CACHE` dropped from the comment) and `:88` (the
-  `CHIRALITY_NO_CACHE=1` prefix dropped); `tools/README.md:52` (the provider is a run
-  of the tracked ELF).
-- **Size:** S, about -16 and +3.
-- **Test:** the seven phases the seven scripts dispatch, equal to the baseline.
+  `CHIRALITY_NO_CACHE=1` prefix dropped); `tools/test/shape-census.sh:144` (its comment
+  cites `bin/chirality-resolve.sh:293-305`, the foreign arm the cut deletes, and names
+  the provider instead); `tools/README.md:52` (the provider is a run of the tracked ELF).
+- **Size:** S, about -16 and +4.
+- **Test:** the seven phases the seven scripts dispatch, and `shape-census.sh` run alone,
+  equal to the baseline.
+- **Commit:** the nine files, comments and one prefix; no `lib/`, `prog/` or binary.
 
 ### Step 5: the gate, Phase 104
 
@@ -340,7 +360,7 @@ differing byte, and stop.
   rows and its seed (E299)" provider.sh`, after `run_phase 100` at `:424`, and the
   Phase 11 notice at `:469` rewritten to point at Phase 104 for the resolver),
   `tools/test/census/gate-reach.chiral` (the `:35` entry and the `LE16` owner line at
-  `:24` deleted), `docs/elements/ledger.md:552` (`E299` to `built`, Phase 104).
+  `:25` deleted; `:24`, `zero-python/Z6`'s, stays), `docs/elements/ledger.md:552` (`E299` to `built`, Phase 104).
 - **Fixtures** (`tools/test/samples/le45/`; the front end copies the tree into `$S`
   and runs every row with `-C $S`, `-L ra`, `-L rb`, so texts read the relative
   spellings):
@@ -383,6 +403,9 @@ differing byte, and stop.
   with one byte flipped (`dd conv=notrunc` at offset 4096); MR14 a scratch copy of
   the wrapper in a scratch `bin/` without the ELF, whose `_chirality_run` refusal
   block is replaced by `return 0`. No mutant compiler is built.
+- **Build rule:** `prog/gate-provider.chiral` is a judge, built at run time by
+  `judge_build` with the promoted `bin/chirality-bin`; it is not in the compiler's or the
+  resolver's closure, and no binary is promoted by this step.
 - **Size:** L, about +520: judge ~260, front end ~150, fixtures ~20 small files,
   `run-tests.sh` +2 -1, census -2, ledger one cell.
 - **Commit:** fixtures, judge, front end, dispatch line, census and ledger together:
@@ -428,6 +451,7 @@ Design §5 q11 gives each to a `revisit`, never edited by the build:
   mismatches written beside them. No total-to-total drop is read as this element's
   effect alone (`:104-138`).
 - **Size:** S, about +40.
+- **Commit:** the benchmark page alone.
 
 ## 4. Conformance gate
 
@@ -500,18 +524,23 @@ Design §5 q11 gives each to a `revisit`, never edited by the build:
 - **Deliberately unbuilt:**
   - `concat-mods` for `observe`, quadratic: `lowering-and-emit/LE46`
     (`docs/arcs/lowering-and-emit-arc.md:680`).
-  - The symlink limit: text normalisation parts from `readlink -f` across a symlink,
-    and the in-root file then goes foreign silently (design §7). The tree holds none
-    today; step 1's differential is the evidence for every call the suite makes.
+  - A named limit, the symlink: text normalisation parts from `readlink -f` across a
+    symlink, and the in-root file then goes foreign silently (design §7). The tree holds
+    none today (`find lib prog tools/test -type l` is empty, the SPEC audit); step 1's
+    differential is the evidence for every call the suite makes. Owner: this arc,
+    group G4, no row drawn, since no work is owed while no symlink exists.
+  - A named limit, the directory: one named `<key>.chiral`, `.port` or `.manifest` is a
+    miss to the shell's `[ -f ]` and an opened empty module to the native (§2); closing
+    it needs a file-type query no port offers. None exists (the SPEC audit's `find`).
     Owner: this arc, group G4, no row drawn.
-  - A directory named `<key>.chiral`, `.port` or `.manifest` is a miss to the shell's
-    `[ -f ]` and an opened empty module to the native (§2). None exists. Owner: this
-    arc, group G4, no row drawn.
   - The line protocol cannot spell a root or path holding a newline, nor a key that
     begins `-C `, `-L ` or `-F `. No in-tree path or key does. Ungated.
   - The two usage refusals of the driver (no root; `-F` beside a key) have no row.
   - Every lane's compiler promotion after this lands rebuilds the resolver ELF
-    (step 3's appended section, P12). The orchestrator relays that to the lanes
+    (step 3's appended section, P12), and so does any edit in the resolver's closure
+    (`module/resolve`, `surface/sexp`, `prelude/prelude`, `prelude/list`, `prelude/ord`,
+    `ports/ports` and the nine port modules it imports, `prelude/string` on branch E; the
+    seed bundle's markers), compiler promotion or not. The orchestrator relays that to the lanes
     holding promotions; the queue is not this SPEC's to write.
 - **Prior art:** the design searched `records/findings.md` for bundler, import and
   module resolution, `--make`, `go list`, Kalyn, `posix_spawn`, fork and process
@@ -528,3 +557,76 @@ Design §5 q11 gives each to a `revisit`, never edited by the build:
   `LE16`, `LE17`, `LE24`, `LE46`; [[elements/specs/E295-refusals-text-carries-no-control-SPEC]];
   [[benchmarks/test-suite-wall-clock]]; [[definitions/working-discipline]]; PRB-59;
   PRB-194. Minted elements named: `E84`, `E87`, `E155`, `E241`, `E265`, `E295`.
+
+## 6. SPEC audit, 2026-11-08
+
+`pipeline-audit` at SPEC level, HEAD `5517d520` (no cited file moved since `72478a26`:
+the arc gained `E300` at `:675` in place, the ledger and catalog gained rows at their
+ends), compiler sha256 `ff0f419d6e19…`. **Verdict: PASS.**
+
+**What holds.** Check 1: §2's citations re-opened at HEAD and carry what the rows say:
+`bin/chirality-resolve.sh` `:88-90`, `:108-121`, `:131-145`, `:174-199`, `:181`,
+`:192-194`, `:209-259`, `:225-233`, `:269-306`, `:273`, `:304`; `lib/module/resolve.chiral`
+`:44`, `:54-68`, `:106-111`, `:117-118`, `:203-206`, `:217-221`, `:235`, `:239`, `:246`,
+`:275-279`, `:298`, `:303`, `:400-406`, `:425-439`; `lib/surface/sexp.chiral` `:24-26`,
+`:137-138`, `:151-152`, `:164-166`, `:191-199`, `:228-230`; `test-floor.chiral:572-573`;
+`stdio.port:11-12`; `sys-linkage.chiral:53-62`; `ports.chiral:38`; `parse.chiral:1520`;
+`prog/resolve.prog` `:24-32`, `:29`, `:70-89`, `:94-104`; `bin/chirality` `:43`, `:48`,
+`:50-51`, `:52-59`, `:74-76`, `:99`; `judge.sh:43-57`; `mutant.sh:136`, `:145-146`;
+`run-tests.sh` `:48-49`, `:53-56`, `:101`, `:181-201`, `:424`, `:469` at HEAD;
+`ledger-lint.py:880-901`; `run-bounded.sh:38-39`; `gate-judge.chiral:137-139`,
+`:165-191`; `gate-run-bounded.chiral:42-49`; `.gitignore:20-24`;
+`working-discipline.md:19-50`, `:27-28`; `ledger.md:139`, `:548`, `:552`;
+`catalog.md:120`, `:730`; the arc's `:293`, `:294`, `:678`, `:680`; PRB-59 and PRB-194;
+`author-calls.md:545`, `:546`, `:549`; `E295`'s SPEC `:85`, `:102-103`, `:164-165`,
+`:372-377`, `:420-421`, `:540-541`, `:577`. Counts reproduce: 87 lines in 48 files,
+no symlink and no directory named with an importable extension.
+
+Check 2, against the live code: the library and driver admit Shape A as §5 settles it,
+and §2's constraints are the shell's own behaviour, not new choices. The in-root test
+takes the first root holding the file because the shell loop does (`:275-292`); `-F` is
+opened first because the design names the unopenable root `re-read-err`; the scan
+becomes a sum because the design names `re-parse-err` for the arm `:109` swallows;
+`ResRoot` carries the spelling because the design prints roots as spelled. The new
+refusals (`re-root-shadowed`, `re-parse-err`, the NUL key, the unopenable root) are the
+design's four. **The bootstrap re-run** (§2's new rows): the shell blob and the native
+stream are byte-identical on `prog/compiler.prog` and on `prog/resolve.prog`, the seed's
+own bundle, under an 8 MB stack, so step 2's `R1 == R0` is the expected outcome and the
+generations are only a fallback. **`bin/chirality-bin`** is untouched: no source in the
+compiler's closure is edited and the compiler's blob holds no `module/resolve`, so no
+compiler generation build is owed and step 3 re-checks the blob. **A later resolver
+change** is rebuilt by generations capped at `R4`, promoted alone or with the compiler,
+and P12 holds the rule. `re-parse-err` fires on no tracked root (one malformed fixture,
+named by no provider call), so step 1's stop on a designed refusal is a guard and not
+an expected outcome.
+
+Check 3: every step one commit; steps 1 to 3 owe the build rule and state it; step 5's
+judge states it. Check 4: seventeen rows, seventeen mutants, each run, each with its red
+set; the sets were recomputed against the fixture tree and the design's rows and hold
+(MR3 on P1 and P14 by the duplicated `c`, MR5 on P10 by the reversed in-root test, MR7 on
+P9 by `self` emitted twice). Pinned texts are the shell's where the shell has one, and
+`E295`'s two branches are both written. Check 5: every `E#` named is minted (`E84`, `E87`,
+`E155`, `E241`, `E265`, `E295`); `LE46` is a drawn row.
+
+**FIXes made here.** The `LE16` owner line in `gate-reach.chiral` is `:25`, three sites
+(deleting `:24` would have taken `zero-python/Z6`'s). The `set -u` row: 54 scripts, not
+three. Branch E: `(import "prelude/string")` in `resolve.chiral`, `str-shown`'s home,
+outside the resolver's closure today. Step 4: `tools/test/shape-census.sh:144`, a comment
+citing the deleted foreign arm, and a commit line. Steps 2 and 3: one commit each,
+back to back under one lock. Step 5: its build-rule line. Step 7: its commit line.
+`bundle-src`'s parse refusal names an empty path. The naming row names the `re-` arms
+and `ResRoot`. The appended promotion section: a resolver-only promotion when its
+sources or closure change. §5: the closure whose edits redden P12, and both limits
+stated as named limits. §2: the bootstrap re-run and the parse sweep as rows. The
+`.planning/` line citations replaced by the lock section's name, labelled agent tier:
+the lock has no human-tier home, so step 0 still points there.
+
+**FLAGs.** None.
+
+**Prior art.** As §5 states: no FD row on seeding a helper a self-hosting compiler needs
+before it can rebuild it (`records/findings.md` searched again for `stage0`, `cmd/dist`,
+`zig1`, bootstrap seed; the one `cmd/dist` hit is its test runner's compile-only mode,
+`records/findings.md:5173`, unrelated). The `research` run stays owed; Shape A rests on
+the tree's own precedent.
+
+**Next step.** Implement, from step 0: the lock waits on `E265`'s `RELEASE`.
