@@ -3,7 +3,7 @@ element: E293
 slug: data-types-universe-bounds-fields
 title: **A data type's universe bounds its fields**
 design: arcs/parts/checker-core-CK46.md
-status: draft
+status: audited
 updated: 2026-11-08
 ---
 
@@ -25,7 +25,7 @@ compiler was built.
 - **After this runs:** `check-dfields` refuses a constructor field whose type infers at
   `(type l)` with `l` above 0, before the positivity walk, as
   `load: field type is above (type 0), the universe of every data type: <field>`, and Phase 96
-  reads that refusal on fifteen rows, keeps nine other rows at their verdicts, and runs six
+  reads that refusal on fifteen rows, keeps ten other rows at their verdicts, and runs six
   mutants, each red.
 - **Chosen shape:** Shape A, every data type stays `Type 0` and the rule makes that answer true
   (design §4 Shape A, §5 the call; audited PASS at §7).
@@ -47,19 +47,19 @@ compiler was built.
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | `check-dfields`, `lib/module/loader.chiral:692-711` | the field's level is bound as `l` at `:701` and dropped; `walk` at `:702` | as stated: `((v-type l)` alone on `:701`, `(case (walk spc (pt-name comp) 0 fty)` on `:702`, the arm's nine closing parens on `:710`, `jg-field-nontype` on `:711`. `l` is an `I64` (`v-type (n I64)`, `lib/typing/kernel.chiral:26`), so the comparison is one `<=i` against a literal, with no level variable to solve | agrees |
-| both install paths | one site, `check-dctors` from `load-data` and `grp-check-go` | `load-data` (`:742`) calls `check-dctors` at `:753`; `grp-check-go` (`:771`) calls it at `:779`; `check-dctors` (`:712-721`) calls `check-dfields` at `:718` | agrees |
+| both install paths | one site, `check-dctors` from `load-data` and `grp-check-go` | `load-data` (`:742`) calls `check-dctors` at `:753`; `grp-check-go` (`:771`) calls it at `:779`; `check-dctors` (`:712-720`) calls `check-dfields` at `:718` | agrees |
 | the parameter exemption | `check-dparams` (`:682-691`) is left alone | `check-dparams` binds `l` at `:690` and reads nothing else from it; `params-ctx` (`:677-680`) binds each parameter at its kind, so a field naming a parameter of kind `(type 1)` infers at `(type 1)` | agrees |
 | the `Judg` sum, `lib/typing/diag.chiral:99-117` | one arm added "at `:117`" (ledger row, `docs/elements/ledger.md:546`) | `:117` is `  (jg-not-positive)       (jg-linear-field-decl) (jg-field-nontype))`, the line that closes the form, and Phase 24's M7 patches that exact text (`tools/test/arity.sh:567`). `E277` and `E279` keep the line for the same reason (`docs/elements/specs/E277-dependent-seat-pure-seat-SPEC.md:62`, `docs/elements/specs/E279-refined-seats-fact-never-dropped-SPEC.md:69`) | constrains: the arm goes on a new line between `:116` and `:117`, and `:117` stays byte-identical |
-| the renderer, `dg-judg-msg`, `lib/typing/diag.chiral:435-486` | the message "beside `:486`" | the one exhaustive `case` over `Judg` (`:433-434` say a missing arm does not compile); `:486` is the last arm and closes the form. No other `case` over `Judg` exists under `lib/`, `prog/` or `tools/` (`git grep` for `jg-dparam-nontype` and `jg-buf-unit` lists only `diag.chiral`, `loader.chiral`, `lib/memory/buf.chiral` comments, `prog/gate-region-buffer.chiral` needles and `arity.sh`). `subj-field n` renders `n` (`:177`), `subj-none` renders `""` (`:170`) | constrains: the message goes on a new line before `:486`, which stays byte-identical |
-| Phase 24, `tools/test/arity.sh` | the design names no gate on the arm count | `judg_arms` counts every `(jg-` head inside `(data Judg ()` (`:535-546`); `:548` wants `48` and `:571` wants M7's `49` | constrains: `arity.sh` is a third file; its two counts rise by one in place |
+| the renderer, `dg-judg-msg`, `lib/typing/diag.chiral:435-486` | the message "beside `:486`" | the one exhaustive `case` over `Judg` (`:433-434` say a missing arm does not compile); `:486` is the last arm and closes the form. No other `case` over `Judg` exists under `lib/`, `prog/` or `tools/` (`git grep` for `jg-dparam-nontype` and `jg-buf-unit` lists only `diag.chiral`, `loader.chiral`, `lib/memory/buf.chiral` comments, `prog/gate-region-buffer.chiral` needles, the header comments of two `tools/test/samples/e259/` sources, and `arity.sh`). `subj-field n` renders `n` (`:177`), `subj-none` renders `""` (`:170`) | constrains: the message goes on a new line before `:486`, which stays byte-identical |
+| Phase 24, `tools/test/arity.sh` | the design names no gate on the arm count | `judg_arms` counts every `(jg-` head inside `(data Judg ()` (`:537-546`); `:548` wants `48` and `:571` wants M7's `49` | constrains: `arity.sh` is a third file; its two counts rise by one in place |
 | a free name | `jg-` plus a field word | `git grep` for `jg-field-large` and `field-large` under `lib/`, `prog/`, `tools/`, `docs/`: empty | agrees: `jg-field-large` |
 | `<=i` and `or` in the loader | a comparison | `<=i` is a primitive (`lib/prelude/prelude.chiral:48`, `op-lei`); `or` is already called in the loader (`lib/module/loader.chiral:605`) | agrees |
 | E39's erased-kind check, `:708` | untouched | `Region` and `Row` are each `Type 0` (probes k1 `(def a (type 0) Region)` and k2 the same with `Row`: OK; k3 `(data D () (mk (0 r Region)))` and k4 with `Row`: OK), so a Region or Row field passes the comparison and reaches `:708` as today | agrees |
-| the gate's form | "modelled on Phase 81" | `records/author-calls.md:546` rules every new gate native; Phase 81 is a front end that judges nothing (`tools/test/positivity.sh:5-9`) and a native judge (`prog/gate-positivity.chiral:1-33`), its mutants compilers over a scratch `lib/` with one edit to one module (`positivity.sh:68-88`) | constrains: this gate's mutants edit two modules, so the front end's `mutant` takes the module as an argument |
+| the gate's form | "modelled on Phase 81" | `records/author-calls.md:546` rules every new gate native; Phase 81 is a front end that judges nothing (`tools/test/positivity.sh:5-9`) and a native judge (`prog/gate-positivity.chiral:1-33`), its mutants compilers over a scratch `lib/` with one edit to one module (`positivity.sh:65-86`) | constrains: this gate's mutants edit two modules, so the front end's `mutant` takes the module as an argument |
 | the phase number | none | registered phases end at 81 (`tools/test/run-tests.sh`, `run_phase` lines); 72 to 94 are claimed in `docs/elements/specs/`, and Phase 95 by `E241` (`docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md:287`); no file under `docs/`, `records/` or `tools/` names 96 | constrains: Phase 96, re-checked at step 0 |
 
 **The order of the two checks, and the messages.** Per field, in field order, constructor
-order and member order (`check-dctors` `:712-721`, `grp-check-go` `:771-783`), the first refusal
+order and member order (`check-dctors` `:712-720`, `grp-check-go` `:771-781`), the first refusal
 stops the group:
 
 | # | check | site after this build | message |
@@ -91,8 +91,13 @@ moves: every field in `tools/test/samples/e7/` infers at `Type 0` (design §7, h
 | `E286` | audited | none: "No `Judg` arm is added, so Phase 24's counts stand" (`E286` SPEC `:65`) | no ordering here |
 | `E289` | audited | none: `r-mismatch` keeps its two `Term`s (`E289` SPEC `:40`) | no ordering here |
 | `E290` | audited | none: "`lib/typing/diag.chiral` is untouched" (`E290` SPEC `:28`) | no ordering here |
-| `E291` | audited | none: "Any `Reason` or `Judg` arm, any `lib/typing/diag.chiral` edit, any change to a Phase 24 assertion" are its non-goals (`E291` SPEC `:36`) | no ordering here |
+| `E291` | audited | no `diag.chiral` edit and no Phase 24 count: "Any `Reason` or `Judg` arm, any `lib/typing/diag.chiral` edit, any change to a Phase 24 assertion" are its non-goals (`E291` SPEC `:36`). It edits `arity.sh` in place at `:16-17`, `:418` and `:424`, two comments and M5's label, keeping the line count (`E291` SPEC `:59`, `:60`), and appends `run_phase 85` (`E291` SPEC `:236`) | either order. Its `arity.sh` lines are text-disjoint from the two count lines, and both elements keep the file's line count, so neither moves the other's anchors |
 | `E292` | draft | none: `diag.chiral` and `pretty.chiral` unedited (`E292` SPEC `:45`) | no ordering here |
+
+`E276` is built and already in `HEAD`'s counts: the `ok` texts at `arity.sh:548` and `:572` name
+`jg-let-escapes` and `jg-esc-dangling`. In any order, the builds above leave Phase 24 at 51 and M7
+at 52: 48 and 49 at `HEAD`, one each for `E277`, `E279` and this element, none for `E278` and
+`E291`.
 
 None of the eight edits `lib/module/loader.chiral`. All but `E277`'s and `E279`'s diag lines
 edit `lib/typing/kernel.chiral`, which this element reads and does not edit, so the remaining
@@ -165,25 +170,27 @@ diagnostic and its repro.
     nothing and say so.
   - **Re-take the targets by text.** Each line matches exactly once in `W`'s file (`grep -nxF`),
     its number recorded beside the `8fe4d65c` number here; a line matching other than once stops
-    the build. `loader.chiral`: `            ((v-type l)` (`:701`);
+    the build. `loader.chiral`: the banner's second line
+    `; field strictly positive in the type, linear-kind judged where concrete --------` (`:673`);
     `              (case (walk spc (pt-name comp) 0 fty)           ; strict positivity in the component`
-    (`:702`); `                               (false (check-dfields s pctx comp spc rest)))))))))`
+    (`:702`), and the line above it, which reads `            ((v-type l)` (`:701`). That text
+    also stands at `:399`, so it is checked at its place above `:702` and not by a whole-file
+    match; `                               (false (check-dfields s pctx comp spc rest)))))))))`
     (`:710`). `diag.chiral`: `  (jg-buf-type)           (jg-buf-ctor)          (jg-buf-unit)`
     (`:116`); `  (jg-not-positive)       (jg-linear-field-decl) (jg-field-nontype))` (`:117`);
     `        ((jg-field-nontype)     "field type is not a type")))))` (`:486`). Record Phase 24's
     two counts (`arity.sh`, the lines holding `if [ "$narm" = "` and `[ "$m7a" = "`).
-  - In `W`, write §4's twenty-four sources under `tools/test/samples/e293/` and check each on the
+  - In `W`, write §4's twenty-five sources under `tools/test/samples/e293/` and check each on the
     base binary: each reads its *today* column. A different reading stops the build.
   - `docs/definitions/bug-classes.md` holds no row for a type holding its own universe
-    (`grep -n 'universe' docs/definitions/bug-classes.md`; at `8fe4d65c` the only hits are
-    outside the class tables). If one exists, step 2 cites it in place of adding one.
+    (`grep -n 'universe' docs/definitions/bug-classes.md`; at `8fe4d65c` it prints nothing). If one exists, step 2 cites it in place of adding one.
   - Run the check census under the base binary and keep its records. Save the `gate-check`
     baseline in `W` and record `$BASE`, the commit `W` was made at.
 - **Size:** 0 lines.
 
 ### Step 1: the comparison, the arm, Phase 96
 - **Targets and change** (numbers at `8fe4d65c`; use step 0's):
-  - `lib/module/loader.chiral`, `check-dfields`' `(v-type l)` arm (`:701-710`): two lines inserted
+  - `lib/module/loader.chiral`, `check-dfields`' `(v-type l)` arm (`:701-710`): three lines inserted
     after `:701`, the nine lines `:702-710` moved four columns right under a new `true` arm, two
     parens added at `:710`'s end. In full, `:701` to the line before `:711`:
     ```
@@ -219,7 +226,7 @@ diagnostic and its repro.
     `tools/test/data-universe.sh`, new, mode `100755`, on the frame of
     `tools/test/positivity.sh`, its `mutant` taking `LABEL MOD NEEDLE REPLACEMENT` with `MOD`
     `module/loader.chiral` or `typing/diag.chiral`, each edit refused unless its needle matches
-    once and the file changed (`positivity.sh:41-49`). `tools/test/run-tests.sh` gains, after
+    once and the file changed (`positivity.sh:42-51`). `tools/test/run-tests.sh` gains, after
     the last phase line:
     `run_phase 96 "a data type's universe bounds its fields (E293)" data-universe.sh`.
 - **One build step.** Fifteen of the judge's rows are red on the base binary, so the gate and the
@@ -247,10 +254,10 @@ diagnostic and its repro.
   `tools/test/samples/e39/corpus.tsv` if re-recorded, and `records/census-readings.md` if
   `--record` wrote it; `-m "E293"` on the `update-ref`; `100755` for
   `tools/test/data-universe.sh`. Then `git worktree remove "$W"`.
-- **Size:** S in source. `loader.chiral` 3 lines added (two inserted, one banner), 9 moved four
+- **Size:** S in source. `loader.chiral` 4 lines added (three inserted, one banner), 9 moved four
   columns, one line's parens; `diag.chiral` 2 added; `arity.sh` 2 lines in place. The gate:
   about 230 lines of judge (`gate-positivity.chiral` is 261 over 25 rows and 9 mutants), about
-  100 of front end (`positivity.sh` is 101), twenty-four sources of 2 to 4 lines, one line of
+  100 of front end (`positivity.sh` is 101), twenty-five sources of 2 to 4 lines, one line of
   `run-tests.sh`. Commit 1.
 
 ### Step 2: the tree reads the change
@@ -270,7 +277,10 @@ diagnostic and its repro.
   - A row appended at the end of `records/checker-core.md`, after CK-18, with the generations'
     sizes, the census's counts and movers, and the six red sets.
   - `tools/ledger-lint/ledger-lint.py` once over the tree; any check R or G finding on a
-    citation into `loader.chiral:701-711` or `diag.chiral:116-117`, `:485-487` is re-pointed.
+    citation into `loader.chiral` at or past `:674` or into `diag.chiral` at or past `:117` is
+    re-pointed. The banner line moves every loader line below `:673` by one and the arm moves every
+    line past `:701` by three more; the two `diag.chiral` lines move `:117` to `:485` by one and
+    everything from `:486` by two.
 - **Land:** step 1's land over these files as `L`, commit 1 in place of `$BASE`, with check 2
   dropped and each blob built from `$H`'s version with this step's edit made to it in a scratch
   directory, as `E276`'s step 2 lands (its `:357-363`).
@@ -281,9 +291,9 @@ diagnostic and its repro.
 ## 4. Conformance gate
 
 - **Baseline:** no Phase 96. Phase 24 green at step 0's counts. Phase 81 green, 35/0. The
-  twenty-four sources read the *today* column below on the base binary (measured 2026-11-08 at
+  twenty-five sources read the *today* column below on the base binary (measured 2026-11-08 at
   `8fe4d65c`, `bin/chirality check`).
-- **Expected:** Phase 96 green on one line: twenty-four rows `ok`, M0 empty, MU1 to MU6 at their
+- **Expected:** Phase 96 green on one line: twenty-five rows `ok`, M0 empty, MU1 to MU6 at their
   red sets. Phase 24 green at its counts plus one. Phase 81 unchanged.
 - **Named phase:** Phase 96, `tools/test/data-universe.sh`, judged by
   `prog/gate-data-universe.chiral`.
@@ -318,10 +328,23 @@ diagnostic and its repro.
 | A-q3 | `(data Ph ((A (type 1))) (mkph (x I64)))` `(data D ((A (type 1))) (mkd (y (Ph A))))` `(def d (D (type 0)) (mkd (mkph 3)))` | q3, a large parameter under another data type's application | compiled | the same |
 | A-c1 | `(data L ((A (type 0))) (nl) (cs (h A) (t (L A))))` `(def k (type 1) (L I64))` | c1, cumulativity | compiled | the same |
 | A-a4 | `(data A () (mk-a (f (the (type 0) (-> I64 A)))))` | `E7`'s a4, an arrow annotated at `Type 0` | compiled | the same |
+| A-pt1 | `(porttype P (A (type 1)))` | pt1, the porttype route: a parameter above `Type 0` on a data with no constructor | compiled | the same |
 
 The four probe families the audit ran are covered: the large field (R-u1 to R-q8, R-u7, R-c2),
 a field reaching a universe after substitution (R-t3, R-q5), the mutual block (R-q9, R-q11), and
 the record form (R-k1 the head chirality lacks, R-l1 and R-e0 the record as chirality writes one).
+
+Every route that makes a data type has a row. `git grep '(data-decl '` under `lib/` and `prog/`
+finds three construction sites. The `data` head (`elab-data-decl`, `lib/surface/parse.chiral:1457`)
+feeds the one group both loaders install (`lib/surface/parse.chiral:1533`,
+`lib/module/load-batch.chiral:112`) whatever file of the blob the form came from, so a `.port` or
+`.prog` file's `data` takes this route, and every row with two data forms is its mutual case. The
+indexed `porttype` installs through `load-data` with no constructor
+(`lib/surface/parse.chiral:791`), so it has no field to compare and only its parameters are
+judged; A-pt1 pins that exemption and MU3 reddens it. `$clo`
+(`lib/lowering/upper/closconv-driver.chiral:258`) is made by lowering after the judgment, and no
+source writes it (design §7, hard test 2). A-pt1 was measured `OK` under `bin/chirality check` at
+`HEAD` `88ce5ad6`, whose `lib/` and `bin/` are `8fe4d65c`'s.
 u9, u3, q2, q6, q12, r2 and r4 refuse today at a site this element does not reach and are left to
 the design's §7; t4 and r1 are `CK56`'s (§2 decision 4).
 
@@ -335,7 +358,7 @@ build and is reported beside its prediction.
 |---|---|---|---|---|
 | MU1, the comparison removed | `module/loader.chiral` | `(case (<=i l 0)` to `(case (<=i 0 0)` | every field passes check 3 | R-u1 R-u2 R-u4 R-u6 R-q5 R-q7 R-q8 R-q9 R-q11 R-t3 R-u7 R-c2 R-c3 R-l1 R-e0 |
 | MU2, the bound at 1 | `module/loader.chiral` | `(case (<=i l 0)` to `(case (<=i l 1)` | a field at level 1 passes | MU1's set less R-u6 |
-| MU3, parameters read | `module/loader.chiral` | `((v-type l) (check-dparams s (ctx-bind (q0) (eval-term (env-of ctx) pk) ctx) rest))` to `((v-type l) (case (<=i l 1) (false (bad! (r-judged (subj-none) (jg-field-large)))) (true (check-dparams s (ctx-bind (q0) (eval-term (env-of ctx) pk) ctx) rest))))` | a parameter whose kind lies above `Type 0` counts toward the data type's universe, Lean's and Rocq's exemption dropped (FD-180 §1, §3) | R-u4 R-q5 R-q7 R-q8 R-t1 R-q4 A-u8 A-q3 |
+| MU3, parameters read | `module/loader.chiral` | `((v-type l) (check-dparams s (ctx-bind (q0) (eval-term (env-of ctx) pk) ctx) rest))` to `((v-type l) (case (<=i l 1) (false (bad! (r-judged (subj-none) (jg-field-large)))) (true (check-dparams s (ctx-bind (q0) (eval-term (env-of ctx) pk) ctx) rest))))` | a parameter whose kind lies above `Type 0` counts toward the data type's universe, Lean's and Rocq's exemption dropped (FD-180 §1, §3) | R-u4 R-q5 R-q7 R-q8 R-t1 R-q4 A-u8 A-q3 A-pt1 |
 | MU4, the walk first | `module/loader.chiral` | `(case (<=i l 0)` to `(case (or (<=i l 0) (case (walk spc (pt-name comp) 0 fty) ((pos-bad r) true) ((pos-ok) false)))` | a non-positive field skips check 3 and reads check 4's message | R-c3 |
 | MU5, the message | `typing/diag.chiral` | `(str-cat "field type is above (type 0), the universe of every data type: " n)` to `"field type is not a type"` | the arm renders as check 2's | MU1's set |
 | MU6, the field unnamed | `module/loader.chiral` | `(false (bad! (r-judged (subj-field fname) (jg-field-large))))` to `(false (bad! (r-judged (subj-none) (jg-field-large))))` | the refusal names no field | MU1's set |
@@ -367,3 +390,39 @@ needle unchanged (§2).
   [[records/findings]] FD-180, FD-152; `docs/elements/specs/E07-strict-positivity-over-components-SPEC.md`
   (Phase 81), `docs/elements/specs/E182-arity-evidence-SPEC.md` (Phase 24), `E276`, `E277`,
   `E279`; `records/lenses/problems.md` PRB-163, PRB-175.
+
+## 6. SPEC audit, 2026-11-08
+
+Read at `HEAD` `88ce5ad6`. `git diff --stat 8fe4d65c HEAD -- lib bin` is empty and neither has a
+working-tree change, so `bin/chirality-bin` is sha256 `05e5a73390ca9ce6…`, the binary §2 measured.
+Probes ran under the session scratchpad's `rows/` and `a293/`, each `bin/chirality check` or one
+`bin/chirality-bin` run under `tools/contain/contain.sh -m 1024 -t 60`, each under 60 s with a peak
+of 107 MB or less. `a293/lib/` is `HEAD`'s `lib/` with step 1's loader block, banner line and two
+diag lines applied by a script that reads them out of this file (`a293/apply.py`), each anchor
+matched once. No compiler was built, no suite or census ran, and nothing compiled was executed.
+
+**Verdict: PASS.** No author-tier FLAG.
+
+| # | check | finding |
+|---|---|---|
+| 1 | Citation truth | opened at `HEAD` and holding: `loader.chiral:672-673`, `:677-680`, `:682-691`, `:690`, `:701`, `:702`, `:706`, `:708`, `:710`, `:711`, `:718`, `:742`, `:753`, `:771`, `:779`, `:605`; `diag.chiral:99-117`, `:116`, `:117`, `:170`, `:177`, `:433-434`, `:435-486`, `:474`, `:486`; `kernel.chiral:26`, `:1267-1273`, `:1299`; `data.chiral:34`; `prelude.chiral:48`; `arity.sh:548`, `:567`, `:571`; `positivity.sh:5-9`; `gate-positivity.chiral:1-33`; `author-calls.md:546`; FD-180 `:5669`, `:5673`; FD-152 `:5045`; `checker-core-arc.md:68`, `:664`, `:674`; `bug-classes.md:83`; `status-ledger.md:223`, `:226`; `E276` SPEC `:289-338`, `:357-363`; `E277` SPEC `:62`, `:177`; `E279` SPEC `:69`, `:179`, `:239`; `E286` `:65`, `E289` `:40`, `E290` `:28`, `E291` `:36`, `E292` `:45`, `E241` `:287`. FIX: `check-dctors` is `:712-720`, `grp-check-go` `:771-781`, `judg_arms` `:537-546`, `positivity.sh`'s `edit` `:42-51` and `mutant` `:65-86`. FIX: the `jg-dparam-nontype`/`jg-buf-unit` grep also lists two `tools/test/samples/e259/` header comments. FIX: `grep -n 'universe' docs/definitions/bug-classes.md` prints nothing |
+| 2 | Code-forces honesty | every §2 target opened. Phase 96 is free: `run_phase` at `HEAD` and in the working tree ends at 81; across `docs/`, `records/`, `tools/` and `.planning/`, `Phase 95` is `E241`'s and `records/enforcement-arc.md`'s, and `Phase 96` occurs in this file alone. The step 1 loader block is paren-balanced, its nine moved lines are `:702-710` shifted four columns, and its last line is `:710` plus two parens. FIX: `            ((v-type l)` matches `:399` and `:701` as a whole line, so step 0's re-take would have stopped every build; `:701` is now checked as the line above `:702`, and the banner anchor `:673` joins the re-take list |
+| 3 | Plan sizing | one build commit, one docs commit. FIX: the block inserts three lines where the plan said two, so the loader gains four with the banner. FIX: step 2's lint re-point covered only the edited spans; the banner moves every loader line past `:673` and the diag lines every line past `:116`, so the scope now names both |
+| 4 | Gate soundness | all twenty-four §4 sources re-read their *today* column on the base binary. The edited `lib/` type-checks (a root importing `module/loader`, `OK`), and a control replacing `(<=i l 0)` with `(<=i l fname)` reads `load: type mismatch`, so the check reaches the new arm. MU1, MU3, MU4, MU5 and MU6 each match once over the whole blob of that root and each mutant source type-checks; MU2 shares MU1's needle. The red sets follow from the levels: every R row through R-e0 infers at 1 and R-u6 at 2; under MU3 a kind `(type 0)` sits at level 1 and passes, `(type 1)` at 2 and `(type 2)` at 3 refuse with an empty subject, which no `M: <field>` needle contains. FIX: the `porttype` route had no row; A-pt1 added (`(porttype P (A (type 1)))`, `OK` today, red under MU3 alone, since `handle-porttype` reaches `check-dparams` through `load-data`), with the route paragraph after the sources; counts move to twenty-five rows and ten kept |
+| 5 | Residue | every `E#` named is minted (`E7`, `E39`, `E182`, `E241`, `E242`, `E276` to `E279`, `E286`, `E289` to `E292`). `CK56`'s gap is held out: §1 non-goals and §5 name PRB-189 with `checker-core/CK56`, decision 4 keeps t4 and r1 out of the gate, and step 2 marks PRB-163 fixed for the large-field route only, whose claim (a data type's universe at least every field's) this rule makes true while PRB-189 stays `OPEN` |
+
+**The `arity.sh` composition.** `HEAD` reads 48 and 49 with `E276`'s two arms in them. `E277` and
+`E279` each add one arm on a line of their own, at anchors (`:114`, `:107`) text-disjoint from this
+element's (`:116`, `:117`, `:486`), and each re-takes the counts from the file. `E278` adds no arm
+(`E278` SPEC `:207`). FIX: `E291` edits `arity.sh` at `:16-17`, `:418` and `:424` in place, which
+§2's table had as no edit; those lines are text-disjoint from the two count lines and both
+elements keep the line count. Any order ends at 51 and 52, now stated under the table.
+
+**Routes.** Three sites construct a `DataDecl` (`lib/surface/parse.chiral:791`, `:1457`;
+`lib/lowering/upper/closconv-driver.chiral:258`), and two add one to the signature
+(`loader.chiral:751`, `:769`), each followed by `check-dctors`. The `data` head reaches the one
+group per blob in both loaders, so `.port`, `.prog`, mutual and record-shaped data are one route
+with rows R-q9, R-q11, R-l1, R-e0; the `record` head is refused (R-k1); `porttype` is A-pt1;
+`$clo` is unjudged and unwritable. Other gates' needles on the moved lines: `git grep` over
+`tools/` and `prog/gate-*.chiral` for the moved loader texts finds none, and `arity.sh:567` keeps
+its line.
