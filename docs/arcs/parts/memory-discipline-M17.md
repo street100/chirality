@@ -6,7 +6,7 @@ kind: law
 origin: new
 req: 1
 status: draft
-updated: 2026-11-08
+updated: 2026-11-09
 ---
 
 # memory-discipline/M17: the arena's committed pages advised huge
@@ -15,20 +15,27 @@ updated: 2026-11-08
 > the row has an element number. §6 is the packet the mint executes.
 
 **The row's id.** The roster carries this row at `docs/arcs/memory-discipline-arc.md:239`
-under the id `memory-discipline/M16`, and the next line, `:240`, carries the kernel-buffer
-row under the same id. That row is designed and minted (`docs/arcs/parts/memory-discipline-M16.md`,
-`E298` at the last row of `docs/elements/catalog.md`). This design takes `M17`, the next
-free id (`M1` to `M16` are rostered at `:100-110`, `:206-208`, `:238-240`), and the arc
-row at `:239` owes the renumbering. This run does not edit the arc.
+as `memory-discipline/M17`. It was opened as `M16` and renumbered when the kernel-buffer row
+at `:240` took `M16` first (`docs/arcs/parts/memory-discipline-M16.md`, minted as `E298`,
+`docs/elements/catalog.md:729`).
 
 Measured 2026-11-08 at `HEAD` `689ffaa6` to `d5270151` (other lanes committed during the
 run; nothing under `lib/lowering/tal`, `lib/lowering/x64` or `lib/lowering/compile-emit.chiral`
 cited here moved), against `bin/chirality-bin` sha256 `ff0f419d6e1920a4…`. Probes live in
-the session scratchpad's `m16p/`: `probe.py` (64 GiB `PROT_NONE` reserve and a commit, in
+`m16p/`: `probe.py` (64 GiB `PROT_NONE` reserve and a commit, in
 the entry stub's shape), `cap.py` (the same under a cgroup cap), `inject.py` (the shipped
 compiler and a ChaCha ELF run under `ptrace`, a `madvise` injected after each `PROT_RW`
 `mprotect`, then the program left to run). Every probe ran through `tools/contain/contain.sh`,
-peak 1,105 MB, load average 1.4 to 3.0 from other lanes throughout.
+peak 1,105 MB, load average 1.4 to 3.0 from other lanes throughout. The probe sources sit at
+`/tmp/claude-0/-workspace-chirality/294b32ac-ed81-436c-ae2b-3410918ebd27/scratchpad/m16p/`,
+a path `records/probes/README.md` maps into `records/probes/session-294b32ac.tar.xz`. The archive
+predates them, so its refresh is owed before the scratchpad goes. P1 is
+`tools/contain/contain.sh -m 1024 -t 600 -- python3 m16p/probe.py <MiB> <reps>`, five shapes
+interleaved per rep, faults from `/proc/self/stat` field 10.
+
+Re-checked by the design audit 2026-11-09 at `HEAD` `cc854a79`. No file cited under `lib/`,
+`tools/bench/`, `tools/contain/` or `bin/` changed since `d5270151`. The shipped compiler is now
+`c455d4ad` (E265, promoted), so P2 and P3 describe `ff0f419d` and the SPEC measures again.
 
 ## 1. The obligation
 
@@ -37,8 +44,8 @@ peak 1,105 MB, load average 1.4 to 3.0 from other lanes throughout.
   mechanism buys, read through the column E282's tracer already prints, with the zero
   contract kept and no new way for a run to fail.
 - **Serves:** the author's direction of 2026-11-08 to build the highest-value
-  optimizations first (`.planning/DISPATCH-QUEUE.md:1262`, re-ranked at `:1296`, where this
-  row is item 3). Within [[arcs/memory-discipline-arc]] it is held to requirement 1
+  optimizations first, recorded on the roster row (`docs/arcs/memory-discipline-arc.md:239`,
+  "Opened 2026-11-08 at the author's direction"). Within [[arcs/memory-discipline-arc]] it is held to requirement 1
   (`docs/arcs/memory-discipline-arc.md`, requirement 1, peak bounded): the mechanism may
   raise peak by at most one 2 MiB tail, and §2.3 measures that. Requirement 4 places it:
   the change is a Linux crossing in the target floor (`lib/lowering/tal/sys.chiral`), and
@@ -63,7 +70,7 @@ the zero promise on the arena's path.
 | reserve, once, in the entry stub | `lib/lowering/compile-emit.chiral:62-74`, `reserve-bytes` at `:50` | `mmap(0, 64 GiB, PROT_NONE, MAP_PRIVATE\|MAP_ANONYMOUS = 0x22, -1, 0)`. No `MAP_NORESERVE` (FD-147 §0) |
 | first commit, in the entry stub | `:83-89`, `init-commit` at `:51` | `mprotect(base, 256 KiB, PROT_READ\|PROT_WRITE)` |
 | every later commit | `nb-arena-commit`, `lib/lowering/tal/sys.chiral:133-164` | ceiling test, then `mprotect(from, to - from, 3)` at `:146`; a refusal exits 2 through `nb-arena-fail` (`:120-123`, `exit_group`), an overrun of the reservation exits 1; success publishes `to` into `heapend` (`:159`) |
-| growth | `nb-arena-grow`, `:176-204`, called from x64's `arena-grow` stub in `x-fin` (`lib/lowering/x64/mach.chiral:559`) when a bump passes `heapend` | the doubling arm (`:197-200`) commits up to `end + (end - base)`; the need arm (`:189-196`) commits `end + need` rounded up to 4 KiB, `M11`'s rounding |
+| growth | `nb-arena-grow`, `:176-202`, called from x64's `arena-grow` stub in `x-fin` (`lib/lowering/x64/mach.chiral:559`) when a bump passes `heapend` | the doubling arm (`:197-200`) commits up to `end + (end - base)`; the need arm (`:189-196`) commits `end + need` rounded up to 4 KiB, `M11`'s rounding |
 
 Nothing populates and nothing advises. Each committed page takes its first write as a page
 fault. Under `alloc-fixed` the arena never grows: `x-alo` traps past `heapend`
@@ -86,7 +93,10 @@ for 577,600,000 B allocated. Commit runs from equal to touch up to just under tw
 - **The zero contract.** `E255`, built, Phase 56 (`docs/elements/ledger.md:508`), pins a
   fresh cell reading zero past a growth under both policies. FD-147 grounds it on
   KEMMAP2:175 "its contents are initialized to zero." for `MAP_ANONYMOUS`, with no
-  qualifier on page size. `E82`'s reset zeroes by a fill (`rep stosq`,
+  qualifier on page size. For a huge page the kernel zeroes the folio before it maps it:
+  `folio_zero_user(folio, vmf->address);` in `__do_huge_pmd_anonymous_page`
+  (`mm/huge_memory.c:1182` at `v6.12.109`, read 2026-11-09, unpinned, owed to §7 item 3).
+  `E82`'s reset zeroes by a fill (`rep stosq`,
   `docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md:511`) and never calls
   `madvise`, so no reset splits a huge page.
 - **The arena never frees.** `records/author-calls.md:749` is open with (a) recommended: bulk
@@ -112,7 +122,11 @@ byte written; medians; faults from `/proc/self/stat`, the counter `ru_minflt` su
 | `MADV_HUGEPAGE` then `MADV_POPULATE_WRITE` | 32, 13.4 | 146, 53.0 |
 
 Both huge rows read `AnonHugePages` equal to the whole range. Every populated range read
-zero on a sampled page per 61. The reserve's base came back 2 MiB-aligned in every run.
+zero on a sampled page per 61. The probe samples only when the setup call faulted, so the two
+lazy rows are unsampled; the lazy huge fault and the populated one take the same
+`__do_huge_pmd_anonymous_page` path (§2.2). Re-run by the audit, 2026-11-09, 256 MiB, 5 reps:
+today 65,536 faults, 100.6 ms; `MADV_HUGEPAGE` lazy 128 faults, 36.3 ms; the populate rows
+65,536 to 65,537 faults, 66.8 and 75.1 ms; peak 271 MB. The reserve's base came back 2 MiB-aligned in every run.
 **Populated faults are counted.** The kernel charges each page a populate call faults in to
 the task's minor-fault count, so under either populate shape the tracer's column does not
 move.
@@ -181,7 +195,7 @@ https://www.kernel.org/doc/html/v6.17/admin-guide/mm/transhuge.html. Owed to an 
 
 1. `nb-arena-commit` asks the kernel for nothing beyond `PROT_RW`, so every arena page
    faults alone: 141,147 faults for `sA`, 162,289 for one large compile (§2.3).
-2. No `madvise` crossing exists: `lib/lowering/tal/target-linux.manifest:26-30` registers
+2. No `madvise` crossing exists: `lib/lowering/tal/target-linux.manifest:27-29` registers
    `mmap` 9, `mprotect` 10 and `munmap` 11, and no number 28.
 3. No gate reads the fault count. §4 of the benchmark is a measurement run by hand.
 4. The THP setting the gain depends on is written nowhere in the tree.
@@ -248,14 +262,14 @@ the huge-page advice alone.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Which policy of E268's grid takes it | RESOLVED: `alloc-growing` | The advice sits in `nb-arena-commit`, which only the growing path reaches (`mach.chiral:559`). `alloc-fixed` lives in the stub's 256 KiB (§2.1), smaller than one huge page, so it changes nothing there. No `Alloc` field and no `Mach` hook changes, so `E268`'s goldens, which are hook emissions, do not move. `E268` is at `design` (`docs/elements/ledger.md:521`); whichever builds second re-runs the other's gate |
-| 2 | The zero contract | RESOLVED: kept | KEMMAP2:175 carries no page-size qualifier, and P1 read zero across fully huge-backed ranges. Phase 56 (`E255`) re-runs unchanged after promotion. Its Z6 cell is 8 MiB past a growth, so after this row it lands in huge pages on a host whose mode is not `never`; the SPEC shows that with `thp_fault_alloc` around Z6 |
-| 3 | The failure under a cgroup cap | RESOLVED: unchanged, a kill at first touch | P4 measures it. The populate shapes would move it to commit and enlarge it, still a SIGKILL (KEMADVISE2:675), so `nb-arena-fail` could not report it under any shape. Its codes 1 and 2 stay as they are. A huge charge that fails falls back to 4 KiB pages (`transhuge.rst`, owed in §7), so no new failure exists. The honest report is the harness's: `contain.sh` prints `oom_kill` (`tools/contain/contain.sh:140-143`) |
+| 2 | The zero contract | RESOLVED: kept | KEMMAP2:175 carries no page-size qualifier, P1 read zero across fully huge-backed populated ranges, and the kernel zeroes a fresh anonymous huge page before mapping it (`mm/huge_memory.c:1182`, §2.2; the pin is owed, §7 item 3). Phase 56 (`E255`) re-runs unchanged after promotion. Its Z6 cell is 8 MiB past a growth, so after this row it lands in huge pages on a host whose mode is not `never`; the SPEC shows that with `thp_fault_alloc` around Z6 |
+| 3 | The failure under a cgroup cap | RESOLVED: a kill at first touch as today, the margin one huge page narrower | P4 measures it. A huge page is charged whole, 2 MiB, at its first touch. A charge that does not fit is not an OOM kill: `mem_cgroup_oom` returns at once for an order above `PAGE_ALLOC_COSTLY_ORDER` (`mm/memcontrol.c:1621`), and the fault counts `THP_FAULT_FALLBACK_CHARGE` and falls back to 4 KiB pages (`mm/huge_memory.c:1166-1172`), after memcg reclaim, since the advised VMA's gfp carries `__GFP_DIRECT_RECLAIM` under `defrag=madvise` (`:1265-1267`); all at `v6.12.109`, unpinned, owed to §7 item 3. The arena only grows, so only the huge page at the cursor is charged ahead of its touch, by under 2 MiB (measured +340 kB and +1,292 kB). A run that peaks within 2 MiB of `memory.max` today can be killed after this row; any other run is killed at the same touch. The populate shapes would move the kill to commit and enlarge it, still a SIGKILL (KEMADVISE2:675), so `nb-arena-fail` could not report it under any shape. Its codes 1 and 2 stay as they are. The honest report is the harness's: `contain.sh` prints `oom_kill` (`tools/contain/contain.sh:140-143`) |
 | 4 | `madvise`'s result | RESOLVED: discarded | It is advice. `EINVAL` on a kernel without `CONFIG_TRANSPARENT_HUGEPAGE` (KEMADVISE2:388-389) costs speed and no byte. The gate's host verdict (§5c) is where a missing gain becomes visible |
 | 5 | The kernel floor and the profile | RESOLVED: no new floor, the THP mode stated | `MADV_HUGEPAGE` is in Linux since 2.6.38 (KEMADVISE2:308). The manifest row for 28 carries a comment naming the dependency: `enabled` at `always` or `madvise` gives the gain, `never` gives today's faults. The benchmark record names the mode it ran under |
 | 6 | Advise per chunk, or the whole reservation once | RESOLVED: per chunk | Per chunk is stateless and needs no new cell. The whole reservation at the stub would advise the first 256 KiB too and win one PMD, at the price of re-laying the 224-byte stub, whose jumps and `call` offset are hand-counted (`compile-emit.chiral:41-49`) |
 | 7 | `M11`'s 4 KiB rounding on the need arm | RESOLVED: kept | A need-arm target ending inside a 2 MiB page leaves that page's head in 4 KiB pages, at most 511 extra faults per need-arm growth. The doubling arm's targets are `base + 256 KiB * 2^k`, whole huge pages from 2 MiB up. Rounding the need arm to 2 MiB buys under 2 MiB of faults and is not taken |
 | 8 | Direct reclaim under `defrag=madvise` | RESOLVED: measured, not gated | Go's issue 63335. P2's run read `compact_stall` 0. The step 2 record carries `compact_stall` and `thp_fault_fallback` beside each wall-clock figure |
-| 9 | The row's value on this VM | carried to the orchestrator, not this design's | §2.3: neutral wall clock in median here, bimodal on `sA` by free page reporting, unmeasured on bare metal. Where the row ranks in the performance wave is the queue's order (`.planning/DISPATCH-QUEUE.md:1296`), and this design reports the measurement to it |
+| 9 | The row's value on this VM | RESOLVED: the row claims the fault count and no time gain | §2.3: median wall clock unchanged here (compile 3.122 against 3.124 s, `sA` 0.772 against 0.765 s), bimodal on `sA` by free page reporting, unmeasured on bare metal. The gate holds the fault count; wall clock is recorded beside it as a measurement (§5c). Where the row ranks in the performance wave is the queue's order, not this design's |
 
 No NEEDS-AUTHOR.
 
@@ -265,28 +279,60 @@ Every gate is chirality, judge native, front end shell (`records/author-calls.md
 every row owes a run mutant (`:549`). Phase 105, `tools/test/arena-huge.sh` and
 `prog/gate-arena-huge.chiral`, on the Phase 61 judge pattern.
 
-- **The host row first.** The front end reads `/sys/kernel/mm/transparent_hugepage/enabled`.
-  At `never`, or with the file absent, every fault row prints `HOST` with the mode read and
-  the phase does not print a pass. `E257`'s host refusal as its own verdict is the precedent.
-- **The reading.** For each subject, `ru_minflt` and `ru_maxrss` from `wait4`, five untraced
-  runs, min and max, as `step-count.py --faults` does. The ratio is faults per resident
-  4 KiB page, `faults / (maxrss_kb / 4)`. It needs no constant: today it reads 0.998 on the
-  compile and 0.999 on `sA`; after, 0.106 and 0.0065 (§2.3).
+- **The host row first.** The THP mode is a host precondition, never a red row. The front
+  end reads `/sys/kernel/mm/transparent_hugepage/enabled`. At `never`, or with the file
+  absent, every fault row prints `HOST` with the mode read and the phase prints no pass. A
+  second read brackets each run with `/proc/vmstat`: a nonzero `thp_fault_fallback` delta
+  means the host could not supply huge pages (fragmentation, a charge that did not fit),
+  and that row prints `HOST` with the delta, not a fail. `E257`'s host refusal as its own
+  verdict is the precedent. The counter is system-wide, so another lane's fallbacks can turn
+  a row `HOST`, never green.
+- **The reading.** E282's fault column: `tools/bench/step-count.py <subject> --faults 5`,
+  `ru_minflt` from `wait4` over five untraced runs, min and max (`step-count.py:70-79`). The
+  SPEC extends that one line by `ru_maxrss` min and max from the same `ru`
+  (`step-count.py:76`) and by the subject's arguments, which `--faults` does not pass today
+  (`os.execv(elf, [elf])`, `:61`), so both rows read one instrument. The ratio is faults per
+  resident 4 KiB page, `faults / (maxrss_kb / 4)`. It needs no constant: today it reads
+  0.998 on the compile and 1.001 on `sA`; after, 0.106 and 0.0065 (§2.3).
 - **Row F1, `sA`:** the ChaCha subject at N = 100,000 reads a ratio at or below 1/4.
 - **Row F2, one compile:** the compiler under test compiling a fixed blob reads a ratio at or
   below 1/4. The SPEC picks the blob; P2's `prose-lint.prog` peaks at 650 MB, and a blob
   the suite already compiles is kinder to a loaded box.
-- **Run mutants,** each red on F1 and F2. Both patch bytes of the built subject ELF and of a
-  copy of the compiler binary, so neither needs a compiler build:
-  M-ADVICE, the advice immediate 14 rewritten to 0 (`MADV_NORMAL`), the flag removed;
+- **Run mutants,** one or more per row (`records/author-calls.md:549`). M-ADVICE and M-NOCALL
+  are each red on F1 and F2. Both patch bytes of the built subject ELF and of a copy of the
+  compiler binary, so neither needs a compiler build:
+  M-ADVICE, the advice immediate 14 rewritten to 0 (`MADV_NORMAL`), the flag wrong;
   M-NOCALL, the syscall number 28 rewritten to 39 (`getpid`), the madvise dropped. The SPEC
-  finds the byte pattern and proves it unique in each image.
+  finds the byte pattern and proves it unique in each image. A mutant run that reads `HOST`
+  is inconclusive and is not counted as caught. M-HOST, for the host row: the front end's
+  mode path pointed at a fixture reading `always madvise [never]`; the row must print `HOST`
+  and the phase no pass, so a front end that ignored the mode is caught here.
 - **The zero row** is Phase 56, unchanged and green.
-- **Measured, not gated:** wall, user and sys medians before and after for `sA` and the
-  compile, interleaved, with load average, the THP mode, `thp_fault_alloc`,
+- **Measured, not gated:** the row promises no time gain. On this VM the median wall clock
+  did not move (compile 3.122 against 3.124 s, `sA` 0.772 against 0.765 s, §2.3), and bare
+  metal is unmeasured. The record carries wall, user and sys medians before and after for
+  `sA` and the compile, interleaved, with load average, the THP mode, `thp_fault_alloc`,
   `thp_fault_fallback` and `compact_stall` deltas, recorded in
   `docs/benchmarks/crypto-kernel-allocation.md` beside §4, and the self-build's wall clock
   beside the performance wave's baseline.
+
+### The position sweep: Shard 7, the crossing
+
+`nb-sys-madvise` is a value handed to the kernel. [[banks/attack-position]] Shard 7 is swept
+(2026-11-08, FD-185); each class against this crossing:
+
+| class (Shard 7) | answer here |
+|---|---|
+| the kernel writes past the cell it was handed | construction: `madvise` writes no cell; it takes an address range and returns a word |
+| the kernel writes into a cell the program holds as immutable | construction: advice 14 changes no content, contents unchanged (§5 Q2). The one call site passes the constant 14, and the wrapper gets no `crossing-wraps` row (`lib/lowering/tal/crossing-wraps.chiral:13-27` routes `mprotect` and `mmap`, and §6's files do not touch it), so no program supplies an advice such as `MADV_DONTNEED` that would zero its cells |
+| an extern declared at a type that differs from the routine | construction: no extern names it, as above; `E262` and `enforcement/N70` hold the ones that exist |
+| a value forged at a handle type | none: no handle crosses |
+| an argument truncated at the crossing | `from` and `to - from` are the commit's own 64-bit words, already passed whole to `mprotect` at `sys.chiral:146`, and the wrapper takes them in registers as `nb-sys-mprotect-t` does (`:113-116`); the advice 14 fits any width |
+| a string without its terminator | none: no string crosses |
+| a kernel error read as a value, or one exit code with two meanings | the result is discarded (§5 Q4); no exit code is added, and `nb-arena-fail`'s 1 and 2 keep their meanings |
+| a double fetch from shared memory | none: the arena is `MAP_PRIVATE` (`lib/lowering/compile-emit.chiral:70`, `0x22`) |
+| a call the effect row did not grant | the substrate's, as `mprotect` is: the arena machinery is not charged to the composition (`lib/lowering/compile-emit.chiral:208-211`) |
+| a result built at the wrong tag | none: a raw word returns, no constructor |
 
 ## 6. The mint packet
 
@@ -294,29 +340,34 @@ every row owes a run mutant (`:549`). Phase 105, `tools/test/arena-huge.sh` and
   change; the gate is its check.
 - **Band:** `UNASSIGNED`. The arc's `E81-E85` are minted ([[decisions/decision-lane-split]]);
   the next free number at mint.
-- **Phase:** 101. `tools/test/run-tests.sh:423-424` registers 95 and 100; 96 to 99 are named
-  in specs and parts; no file under `docs/`, `.planning/`, `tools/` or `records/` names 101
-  today (grep, 2026-11-08). The mint re-checks, since other lanes are designing in parallel.
+- **Phase:** 105. `tools/test/run-tests.sh:423-424` registers 95 and 100; 101 is named by
+  `E296`'s SPEC, 102 by `E297`'s, 103 by `E262`'s and `E298`'s, 104 by `E299`'s and
+  `lowering-and-emit/LE45`; 105 is named only here and in `E298`'s SPEC table as this row's
+  (`docs/elements/specs/E298-cell-kernel-writes-region-buffer-SPEC.md:117`), grep of `docs/`,
+  `tools/`, `records/`, `prog/` and `.planning/`, 2026-11-09.
 - **Catalog row:**
-  `| E<NN> | **The arena's committed pages advised huge.** nb-arena-commit follows each successful PROT_RW mprotect with madvise(from, to - from, MADV_HUGEPAGE), its result discarded, through a new nb-sys-madvise wrapper (nr 28) and its target-linux.manifest row, so a fresh arena page faults once per 2 MiB where THP is in always or madvise mode; contents, protection and failure unchanged; alloc-growing only, alloc-fixed never commits past the stub | law | madvise(2) MADV_HUGEPAGE (KEMADVISE2:308-346, pinned at FD-147's source); JVM -XX:+UseTransparentHugePages; Go's heap marking and its 1.21 retreat (issues 63335, 64332; unpinned, owed to an FD row) | published-pattern | the performance wave's item 3 (2026-11-08); row D6's fault half; sA 141,147 faults to 919 and one compile 162,289 to 17,242, measured; populate shapes measured worse on the doubling curve | SH |`
+  `| E<NN> | **The arena's committed pages advised huge.** nb-arena-commit follows each successful PROT_RW mprotect with madvise(from, to - from, MADV_HUGEPAGE), its result discarded, through a new nb-sys-madvise wrapper (nr 28) and its target-linux.manifest row, so a fresh arena page faults once per 2 MiB where THP is in always or madvise mode; contents and protection unchanged, a cgroup kill at first touch as today with the margin one huge page narrower; alloc-growing only, alloc-fixed never commits past the stub | law | madvise(2) MADV_HUGEPAGE (KEMADVISE2:308-346, pinned at FD-147's source); JVM -XX:+UseTransparentHugePages; Go's heap marking and its 1.21 retreat (issues 63335, 64332; unpinned, owed to an FD row) | published-pattern | the performance wave's item 3 (2026-11-08); row D6's fault half; sA 141,147 faults to 919 and one compile 162,289 to 17,242, measured; median wall clock unchanged on this VM (3.122 against 3.124 s compile, 0.772 against 0.765 s sA), bare metal unmeasured, no time gain claimed; populate shapes measured worse on the doubling curve | SH |`
 - **Ledger row:**
-  `| E<NN> | arena-huge | design | Check: a native gate, phase 101, with a host row reading transparent_hugepage/enabled (HOST at never); rows F1 (sA at N=100000) and F2 (one compile) each reading ru_minflt over ru_maxrss/4 at or below 1/4 over five untraced runs; mutants M-ADVICE (advice 14 to 0) and M-NOCALL (syscall 28 to 39), byte patches of the subject ELF and of a compiler copy, each red on F1 and F2; Phase 56 unchanged and green; wall clock recorded, not gated; BUILD RULE converging, since every image linking nb-arena-grow moves | memory-discipline/M17, E255, E90 | SH |`
+  `| E<NN> | arena-huge | design | Check: a native judge with a shell front end, phase 105, with a host row reading transparent_hugepage/enabled (HOST at never or absent, and on a nonzero thp_fault_fallback delta); rows F1 (sA at N=100000) and F2 (one compile) each reading E282's step-count.py --faults column, ru_minflt over ru_maxrss/4 at or below 1/4 over five untraced runs; mutants M-ADVICE (advice 14 to 0) and M-NOCALL (syscall 28 to 39), byte patches of the subject ELF and of a compiler copy, each red on F1 and F2, and M-HOST (a never fixture prints HOST); Phase 56 unchanged and green; wall clock recorded, not gated, its median unchanged on this VM and bare metal unmeasured; BUILD RULE converging, since every image linking nb-arena-grow moves | memory-discipline/M17, E255, E90 | SH |`
 - **Steps:** two. Step 1: `nb-sys-madvise-t` in `sys.chiral` (about 5 lines with its
   comment, beside `nb-sys-mprotect-t` at `:113`), its registration in the table at `:2939`,
   three instructions in `nb-arena-commit`'s success arm between `:146` and `:159`, one
   manifest row with its comment; build, fixpoint and promotion. Step 2: the gate phase, a
-  front end of about 90 lines and a judge of about 150, the `run_phase` line, and the
+  front end of about 90 lines and a judge of about 150, `step-count.py`'s `--faults` line
+  extended by `ru_maxrss` and the subject's arguments, the `run_phase` line, and the
   benchmark record.
-- **Size:** 6 files: `lib/lowering/tal/sys.chiral` (about 10 lines),
+- **Size:** 7 files: `lib/lowering/tal/sys.chiral` (about 10 lines),
   `lib/lowering/tal/target-linux.manifest` (2), `tools/test/arena-huge.sh` (new),
   `prog/gate-arena-huge.chiral` (new), `tools/test/run-tests.sh` (1),
-  `docs/benchmarks/crypto-kernel-allocation.md` (a section). Basis: the wrapper copies
+  `docs/benchmarks/crypto-kernel-allocation.md` (a section), `tools/bench/step-count.py`
+  (about 4 lines). Basis: the wrapper copies
   `nb-sys-mprotect-t`'s three-argument form; the gate copies Phase 61's layout.
 - **What the SPEC owes:** the exact TAL of the call and its register numbering inside
   `nb-arena-commit`'s frame (16 registers today, `:134`); whether the compiler's image and the
   image pins move (`tools/test/samples/e39/corpus.tsv`, Phase 25's base, Phase 61's `Q`), the
   PRB-178 lesson; the entry stub unchanged, by byte comparison; `E268`'s grid re-run if it has built; the
-  mutants' byte patterns and their uniqueness; the F2 blob; the Z6 huge-page reading; and
+  mutants' byte patterns and their uniqueness; the F2 blob; the Z6 huge-page reading;
+  `step-count.py`'s extension kept compatible with E282's existing callers; and
   the `FD` row of §7 landed before its own audit.
 - **Related:** [[arcs/memory-discipline-arc]], `docs/arcs/parts/memory-discipline-M10.md`,
   `docs/elements/specs/E255-zero-contract-pinned-SPEC.md`,
@@ -326,7 +377,11 @@ every row owes a run mutant (`:549`). Phase 105, `tools/test/arena-huge.sh` and
 
 ## 7. Research owed
 
-One `FD` row, through `research`, with `tools/xlat/xlat.sh` pins:
+One `FD` row, through `research`, with `tools/xlat/xlat.sh` pins. **The question:** on
+Linux 6.12, what does `MADV_HUGEPAGE` on a private anonymous range do to a fresh page's
+contents, its fault count, its memcg charge and the fault's latency, and how have the JVM and
+Go met the same choice? The kernel facts below were read from source at `v6.12.109` on
+2026-11-09 and are unpinned until this row lands; the SPEC's audit needs it.
 
 1. `MADV_HUGEPAGE`'s semantics and its cost, already in the pinned KEMADVISE2 at
    `:308-346` and `:384-390`: the waste sentence (`:325-326`), the alignment condition
@@ -335,9 +390,13 @@ One `FD` row, through `research`, with `tools/xlat/xlat.sh` pins:
    for the rejected shapes' record.
 3. `Documentation/admin-guide/mm/transhuge.rst` at 6.12, unpinned: the `enabled` and
    `defrag` modes, direct reclaim under `madvise`, the memcg charge fallback
-   (`thp_fault_fallback_charge`), and the zeroing of an anonymous huge page.
+   (`thp_fault_fallback_charge`), and the zeroing of an anonymous huge page. With it,
+   `mm/huge_memory.c` at the same tag: `:1166-1172` (charge failure falls back), `:1182`
+   (`folio_zero_user`), `:1265-1267` (the `madvise` defrag gfp); and `mm/memcontrol.c:1621`
+   (no memcg OOM above the costly order).
 4. `mm/memory.c` at 6.12, unpinned: `mm_account_fault` charging a fault taken for GUP,
-   populate's path, to the task's `min_flt`, which P1 measures.
+   populate's path, to the task's `min_flt` (`:5992`, ahead of the GUP return at `:5995`),
+   which P1 measures.
 5. The anonymous-mapping alignment to 2 MiB (`thp_get_unmapped_area` for anonymous memory),
    measured here on every run, unpinned.
 6. Free page reporting at `page_reporting_order` 9, the balloon's `REPORTING` feature, as the
