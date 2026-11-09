@@ -4,7 +4,7 @@ slug: one-table-every-compiler-known
 title: **One table of every compiler-known extern's type, fixed at load**
 design: arcs/parts/enforcement-N70.md
 status: audited
-updated: 2026-11-07
+updated: 2026-11-08
 ---
 
 # E262 SPEC: **One table of every compiler-known extern's type, fixed at load**
@@ -76,7 +76,7 @@ HEAD. Probes A and P1 ran on `4171db0c`'s `bin/chirality-bin` (sha256 `17a6769d�
 | the count pins, `tools/test/arity.sh` | `arity.sh`'s `Reason` count (design §6) | no count of `Reason` arms exists; G1 joins one value of each of ten arms against `G1_WANT` (`:197-213`, `:261`). `Judg` reads 43 at `:548` | constrains: G1 grows to twelve values and `G1_WANT` gains `fixed-type,fixed-data,` in declaration order; `Judg` reads 41 at `:548` and M7's count 42, in the build commit, whichever order `E259` took (43 less 2, or `E259`'s 46 less 5) |
 | two anchors that quote list text | Phase 37's E2 poison (`extern-honesty.sh:155-158`) and `span-over.sh` M3 (`:586-587`) move with the list (§4 B costs) | E2 replaces `(cons (pair "brepeat" "nb-brepeat")` in `erase.chiral`; M3 deletes the `bover` row and rewrites the closing-paren line | agrees: both re-aim at the leaf's `brepeat` and `bover` rows in the commit that moves them, M3 deleting one row of a list whose close no longer counts parentheses per row |
 | Phase 7, `tools/test/run-tests.sh:175-195` | three roots refuse and are repaired (§3 item 5) | Phase 7 compiles every `compile-main` root under `lib/` and `prog/` but `*_reject_*` and its `KNOWN_FAIL` (`:174`), so `e123_porttype_carrier.prog`, `shilpa-probe.prog` and `self-extend-probe.prog` are gated by it | constrains: the three repairs land in the commit that adds the check |
-| the census | four names at two types, `poll` undeclared; data `Reap` and `ExitStatus` at a second text (§2) | re-run at `99cbb5bf`: the same four, plus `write-fd` at `(=> I64 Bytes (refine I64 (> 0)))` in `tools/test/samples/punch/runs_extern_refined_result_trusted.prog:4`, an unregistered fixture added at `a5915f04`; gate inline roots: Phase 37's L2 and L3 alone; data at a second text: the two in `turn.chiral` and `Unit` in `tools/test/samples/e258/u_unit_field.prog`, Phase 60's U | agrees. The refined `write-fd` fixture is refused at load once this lands. Its subject, a refined extern result taken on trust (E-F8, `records/findings.md:5073`), does not stay live outside the rows: once this lands no extern without a row lowers, so the subject survives only where a row's own text carries a refinement, the tree's trust in its own declaration (§5). The pins, re-counted by script at `4171db0c` over the rows' declarations closed under fields: 22 at B0, `Bool`, `Unit`, `Cover`, `Pix`; `Fd`, `Sock`, `LSock`, `Pool`; six `lib/ports/` results, `ConnR`, `PoolR`, `PoolReadR`, `RecvR`, `SendR`, `SockPairR`; six in `lib/runtime/proc.chiral`; `Backend`, `BePeekR`. B9 adds `E259`'s five carriers, 27. The design's 23 and its enumeration (`:95-98`), which sums to 25, are both off |
+| the census | four names at two types, `poll` undeclared; data `Reap` and `ExitStatus` at a second text (§2) | re-run at `99cbb5bf`: the same four, plus `write-fd` at `(=> I64 Bytes (refine I64 (> 0)))` in `tools/test/samples/punch/runs_extern_refined_result_trusted.prog:4`, an unregistered fixture added at `a5915f04`; gate inline roots: Phase 37's L2 and L3 alone; data at a second text: the two in `turn.chiral` and `Unit` in `tools/test/samples/e258/u_unit_field.prog`, Phase 60's U | agrees. The refined `write-fd` fixture is refused at load once this lands. Its subject, a refined extern result taken on trust (E-F8, `records/findings.md:5073`), does not stay live outside the rows: once this lands no extern without a row lowers, so the subject survives only where a row's own text carries a refinement, the tree's trust in its own declaration (§5). The pins, re-counted by script at `48d292d9` over the rows' declarations closed under fields: 24 at B0, `Bool`, `Unit`, `Cover`, `Pix`; `Fd`, `Sock`, `LSock`, `Pool`; six `lib/ports/` results, `ConnR`, `PoolR`, `PoolReadR`, `RecvR`, `SendR`, `SockPairR`; eight in `lib/runtime/proc.chiral`, `SpawnErr`, `Reap`, `Child`, `SpawnRes`, `ExitStatus`, `RunEnd`, `CgKept`, `CgFault` (§6); `Backend`, `BePeekR`. B9 adds `E259`'s five carriers, `Buf`, `Bbuf`, `Hbuf`, `Arr`, `Harr`, 29. The design's 23 and its enumeration (`:95-98`), which sums to 25, are both off |
 | the phase number | 62 (design §6) | registered at HEAD: 56, 57, 58, 60 (`run-tests.sh:403-406`); `E257` claims 59, `E259` 61 (its working-tree line `:408`), `E82` 63, `E260` 64; `E82`'s step 0 already reads "Phase 62 is green" for this element (`E82-alloc-region-named-scope-reset-SPEC.md:194`); no other SPEC, record or script names 62 | agrees: Phase 62, `tools/test/known-extern.sh` |
 
 - **Constraints carried into §3:** four families as constructors with string fields;
@@ -153,13 +153,13 @@ boundaries and text markers, none on a type pin. Nothing beyond FD-151 bears on 
     and `seal` at `kf-pass` with `jg-seal-type`'s type text. Each text is the declaring
     module's own, from the census (design §2), `ports/` and `runtime/proc` for the
     crossings, `prog/prapanca/backend.chiral` for the four `Backend` names, the prelude for
-    the operators and byte names. 22 pins, each the tree's declaration text, as §2's census
-    lists them, `lib/runtime/proc.chiral:36-56`'s six with their refinements.
+    the operators and byte names. 24 pins, each the tree's declaration text, as §2's census
+    lists them, `lib/runtime/proc.chiral:23-90`'s eight with their refinements (§6).
   - B9 adds `E259`'s rows, each text `lib/memory/buf.chiral`'s: its 11 routines at `kf-lib`
     with their targets from `prim2lib-table` (`erase.chiral:148-153`), the nine names
     `lower.chiral` lowers by spelling and `seal-arr`, `seal-bytes` and `seal-harr` at
     `kf-pass`, its three exits as `kx-made` rows at `(kf-lib "nb-id")`, and its five
-    carriers as pins with no constructor, linear bit clear, 27 pins in all.
+    carriers as pins with no constructor, linear bit clear, 29 pins in all.
 - **Target:** `lib/lowering/tal/crossing-wraps.chiral`: the 46-line literal (`:13-58`)
   becomes `(def crossing-wraps (List (Pair Str Str)) (kx-cross-pairs known-externs))`, the
   import added, the header's invariant re-pointed at the leaf; `cw-lookup` stays.
@@ -215,7 +215,7 @@ boundaries and text markers, none on a type pin. Nothing beyond FD-151 bears on 
   `r-fixed-data`'s, and its mutants on `load-extern-buf` re-aim at `load-extern-fixed`.
 - **Target, `prog/`:** `prog/samples/e123_porttype_carrier.prog` at the fixed names (P2 of
   the design, exit 42), its two old declarations kept as gate rows Q5 and Q6;
-  `prog/shilpa/turn.chiral:33-46` with `lib/runtime/proc.chiral`'s three refinements
+  `prog/shilpa/turn.chiral:43-57` with `lib/runtime/proc.chiral`'s three refinements
   written in (design P8). About 9 lines.
 - **Target, gates:** Phase 60's `prog/gate-seal.chiral:158` (`gsl-unit`) and `seal.sh`'s
   MS3 and MS4 (`:107-108`), per §2. `tools/test/arity.sh`: G1 at twelve, `Judg` at 41, M7
@@ -332,10 +332,115 @@ boundaries and text markers, none on a type pin. Nothing beyond FD-151 bears on 
   program's scope, both sides read `t-tcon "Fd"`, and the forged `Fd` runs to exit 139. The
   atom case of §2 is the repair, and the sentence takes a `revisit` with this SPEC as
   trigger. The same `revisit` carries §5 row 6's "the buffer routines at `lib`", which
-  `E259`'s nine by-name lowerings refuse (§2), and the census's 23, which reads 22 (§2).
+  `E259`'s nine by-name lowerings refuse (§2), and the census's 23, which reads 24 (§2, §6).
 - **For the next build of each, whichever lands second:** `E259` under B0, its `revisit`
   (§3 step 0); B9 is the branch open at `4171db0c`.
 - **Follow-on:** `E82` adds `scope` at `cross` and `"scope mark"` as a `kx-made` row at the
   same wrapper, after `scope` (design §5 row 7). `enforcement/N29` retypes by rename.
 - **Related:** [[arcs/parts/enforcement-N70]], [[arcs/parts/memory-discipline-M2]] §8,
   [[arcs/enforcement-arc]], [[banks/port]], `E204`, `E258`, `E259`, `E82`, `E261`, FD-151.
+
+## 6. The pin census at HEAD
+
+⚑ *2026-11-08: §2's census row (`:79`) and step 1 (`:156-157`, `:162`) read 22 pins at B0
+and 27 under B9, counted at `4171db0c` with six types in `lib/runtime/proc.chiral`. `E257`
+step 2 (`13238271`) added `CgFault` and `CgKept` (`lib/runtime/proc.chiral:23-34`) and gave
+`SpawnErr` the arm `se-cgroup-kept` (`:54`) and `ExitStatus` the arm `cgroup-kept` (`:81`),
+each naming `CgKept`. Re-counted by script at `48d292d9`: 24 at B0, 29 under B9.
+`lowering-and-emit/LE41`'s design found the gap
+(`docs/arcs/parts/lowering-and-emit-LE41.md:171-174`). Step 2's `turn.chiral` target read
+`:33-46`; the same commit grew that copy, and its three refinements now fall at `:44`, `:54`
+and `:55`.*
+
+The census read the working tree at `48d292d9`, whose tracked `lib/` and `prog/` carry no
+modification, by script over every `.chiral`, `.port` and `.prog` file under them.
+
+| what | at `48d292d9` | against this SPEC |
+|---|---|---|
+| routing keys | `op-parse` 16 (`lib/lowering/tal/erase.chiral:91-108`); `prim2lib-table` 38, the 24, `E259`'s 11 and its three exits (`:112-156`); `crossing-wraps` 44, `poll` among them (`lib/lowering/tal/crossing-wraps.chiral:13-58`); `prim-table`'s five operators and three exits (`lib/lowering/compile-back.chiral:65-72`); `lower.chiral`'s nine by-name tests (`lib/lowering/upper/lower.chiral:237-253`, `:336`) and `seal-erase.chiral`'s four (`lib/lowering/upper/seal-erase.chiral:99-116`) | unchanged. No commit in `4171db0c..48d292d9` touches `crossing-wraps.chiral`, `erase.chiral`, `compile-back.chiral`, `lower.chiral` or `seal-erase.chiral`, so step 1's row counts stand |
+| the rows' texts | no `(extern` line under `lib/` or `prog/` changed in `4171db0c..48d292d9`; every key but the three exits has a declaration; four keep two texts, `print`, `exit`, `close` and `open-rw`, the `E204` rejects and `e123` §2 already names | agrees |
+| the closure | `raw-proc-spawn` reaches `SpawnRes`, then `SpawnErr`, then `CgKept` (`proc.chiral:54`), then `CgFault` (`:34`); `wait` reaches `ExitStatus`, then `CgKept` (`:81`); `run-elf` reaches `RunEnd`, then both | two pins added. Each is a `(data …)` pin with no `1` field, so its linear bit is clear and no new pin case arises |
+| hand-TAL constructions | `LE41`'s census: 43 constructions of declared types, each agreeing with its declaration (`LE41.md:91-112`); `nb-cg-kept` builds `CgKept` and `CgFault` (`lib/lowering/tal/sys.chiral:2448-2475`) | every declared type a routine builds is among the 29 |
+| pin texts that moved | `SpawnErr` (`proc.chiral:49-54`) and `ExitStatus` (`:77-81`); no commit since `4171db0c` touches `lib/prelude/prelude.chiral`, `lib/ports/`, `lib/memory/buf.chiral` or `prog/prapanca/backend.chiral`, so the other 25 of the 27 read as they did | step 1 takes each pin's text from its declaring module when it runs, so the count and the enumeration were the stale part |
+| second texts of the new pins | `prog/shilpa/turn.chiral:27-34` declares `CgFault` and `CgKept` equal to `proc.chiral`'s, and `:36-41` `SpawnErr` equal; its `Reap` and `ExitStatus` differ by the three refinements alone; no other file under `lib/`, `prog/` or `tools/test/samples/` declares either name | step 2's repair keeps its size, re-cited at `:43-57` |
+
+### Rows and mutants the census adds to §4
+
+T5 reads only the names a row's own text spells (`:288-289`), and `CgKept` and `CgFault`
+appear in no row's text: each is reached through another pin's fields. A leaf missing both
+passes T1 to T5, which is the state this census found. The closure becomes a judged property:
+
+- **T6:** every type name a pin's text spells, the five core atoms aside, has a pin, so
+  `known-pins` is closed under fields, read off the leaf's text.
+- **MK9:** the judge over the leaf's text with `CgFault`'s pin deleted, as MK7 and MK8 run:
+  T6 red alone. `CgFault` is spelled by `CgKept`'s pin and by no row, so T5 holds.
+- **The load side:** `handle-extern`'s closure, meeting a type name with no `kx-pin-of`
+  answer, passes `(fx-unread <row text>)`, refused with `r-fixed-type` behind honesty. A leaf
+  T6 would refuse then fails closed at load too.
+
+Four more roots under `tools/test/samples/e262/`, beside step 2's about 28:
+
+- **Q7**, PRB-123's crash at a crossing: `LE41`'s q3 (`LE41.md:191`) with `ports/sock`
+  imported, so `SockPairR` is declared. `(data Mine () (m-a (s Str)) (m-b (y I64) (z I64)))`
+  and `(extern socketpair (=> Unit Mine))`: `r-fixed-type`, `conv`'s refusal against
+  `(=> Unit SockPairR)` (`lib/ports/sock.port:63`). MK1 turns it red with the other Q rows.
+- **U2**, q3 as `LE41` ran it, the prelude its one import: `SockPairR` is undeclared, the
+  row's text does not elaborate, and the refusal is `r-fixed-type` for the unread row. At
+  `48d292d9` `bin/chirality check` passes this root (probe `q3.prog`, under
+  `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e262-revisit/`),
+  and `LE41` measured it at exit 139. It holds under MK1, as U does.
+- **D6**, the closure at depth three: the root declares `proc.chiral`'s eight types at their
+  texts except `CgKept`, written with `ck-run` first, and `raw-proc-spawn` and `wait` at
+  their row texts: `r-fixed-data` naming `CgKept`. No D row before it reaches a pin only
+  through two other pins' fields. MK2 turns it red.
+- **D7**, `LE41`'s q1-swap from the program's side (`LE41.md:189`): `ports/sock` not
+  imported, the prelude imported, the root's own `(porttype Sock)` and a `SockPairR` with
+  `sp-err` first, `socketpair` at its row text: `r-fixed-data` naming `SockPairR`. `LE41`
+  rests its q1-swap closure on this refusal (`LE41.md:195-196`). MK2 turns it red; MK3 and
+  MK4 leave it.
+
+PRB-123 (`records/lenses/problems.md:1729`) is covered: its own root,
+`(extern bget (-> I64 I64 I64))` with no import, is Q1 (`:265`); MD-09's instances are Q2, Q4
+and D's first row; `LE41`'s `socketpair` instance is Q7 and U2. Step 3 closes it (`:251`).
+
+### Against `E298` and `LE41`
+
+`E298` (`docs/elements/specs/E298-cell-kernel-writes-region-buffer-SPEC.md`):
+
+- `nb-poll`'s new text names `Region` and `Bbuf` (`:39-40`), a core atom and a B9 pin, so the
+  29 hold under either order.
+- F1, a program's own `Bbuf` with a constructor beside `nb-poll` at that text (`:302`), is
+  refused by `Bbuf`'s pin, the case of D's last row: `r-fixed-data` naming `Bbuf`. With
+  `E298` built first, step 2 re-pins Phase 103's F1 from its pinned hole to that line in step
+  2's commit, and step 1 writes the `nb-poll`, `read` and `read-key` rows at `E298`'s texts
+  (`:26-31`). With `E262` first, `E298`'s branch B carries both (`:94`).
+- The `poll` key: with `E298` first it is already gone, and step 1's 43 crossing rows are the
+  list as it stands. `E298`'s S3, a declared `poll` (`:283`), reads
+  `extern does not lower: poll` under either order, probe A's reading (§2).
+- `E298` imports `memory/buf` into `lib/ports/sock.port`, which puts it in the compiler's own
+  closure (`:83`). With `E298` first, `E259`'s 23 typed rows and its five carrier pins fall
+  under the bootstrap limit (§3, `:120-128`), and the rows outside the closure under B9 are
+  B0's nine in place of 32.
+
+`LE41` (`docs/arcs/parts/lowering-and-emit-LE41.md`):
+
+- Its resolver reads `known-pins` for every type a routine builds (`:335`); the declared
+  types of its census (`:94-112`) are all among the 29, `CgKept` and `CgFault` included. Its
+  step 0 stop on the two (`:342`, `:417`) is met by this count, and T6 holds it at the build's
+  own HEAD.
+- It resolves constructors and fields by name against the pin. `dd-equal?` compares
+  constructor names in order and field names (§2 `:70`), so a pin a program passes carries
+  the names the resolver reads.
+- Its four internal sums' texts sit in the leaf as a second `KPin` list named by no row
+  (`:337`), added by its own build. T5 and T6 read `known-pins` alone, so a type in that list
+  alone satisfies neither.
+
+### Prior art
+
+FD-151 (2) (`records/findings.md:5026`): Rust keeps its intrinsic type table, its safety
+list and its codegen in step by hand, under an upkeep comment whose own path had drifted
+(`RUSTHIRINTR:216-217`). A pin list counted once by script at a commit is that class, and
+`E257` step 2 is its measured case here; T6 puts the closure in the judge. GHC keeps its
+primitive types in a second hand list it means to generate (`GHCPRIMOPS:82-84`), and the
+data pin has no precedent among the three (FD-151's bearing). Queried over
+`records/findings.md`: `wired-in` and `closed under fields`, no hit. No research is owed.

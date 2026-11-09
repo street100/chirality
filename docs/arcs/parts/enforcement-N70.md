@@ -95,7 +95,7 @@ type, Phase 37's L2 `put` and L3 `read` (`extern-honesty.sh:105`, `:108`), each 
 The data and porttypes the 83 declared types name, closed under fields: 22, of which `Bool`,
 `Unit`, `Cover`, `Pix` in the prelude, `Fd`, `Sock`, `LSock`, `Pool` and six results in
 `lib/ports/` (`ConnR`, `PoolR`, `PoolReadR`, `RecvR`, `SendR`, `SockPairR`), `SpawnRes`, `Child`, `Reap`, `SpawnErr`, `ExitStatus`, `RunEnd` in
-`lib/runtime/proc.chiral`, and `Backend`, `BePeekR` in `prog/prapanca/backend.chiral`. ⚑ *2026-11-07: this read 23 with nine `lib/ports/` results, an enumeration summing to 25; re-counted by script at `4171db0c` over the rows' declarations closed under fields, 22 at B0, and `E259`'s five carriers make 27 under its branch B9 (`E262-one-table-every-compiler-known-SPEC.md:79`, `:156`, `:162`).* Two have
+`lib/runtime/proc.chiral`, and `Backend`, `BePeekR` in `prog/prapanca/backend.chiral`. ⚑ *2026-11-07: this read 23 with nine `lib/ports/` results, an enumeration summing to 25; re-counted by script at `4171db0c` over the rows' declarations closed under fields, 22 at B0, and `E259`'s five carriers make 27 under its branch B9 (`E262-one-table-every-compiler-known-SPEC.md:79`, `:156`, `:162`).* Two have ⚑ *2026-11-08, `records/enforcement-arc.md` EN-83: `E262`'s pins are 29 under B9 and 24 at B0 at `48d292d9`, after `CgKept` and `CgFault`.*
 a second text: `Reap` and `ExitStatus` in `prog/shilpa/turn.chiral:33-46`, which drop all three
 refinements of `lib/runtime/proc.chiral:36-56`. Its comment says it redeclares because
 `tools-fs.chiral` and `proc.chiral` both define `nul-byte`, and claims "the native layout
