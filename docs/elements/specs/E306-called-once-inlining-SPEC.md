@@ -3,7 +3,7 @@ element: E306
 slug: called-once-inlining
 title: "**Called-once inlining over the typed pool: a function with one call site is spliced into it and deleted**"
 design: arcs/parts/emitted-speed-X11.md
-status: draft
+status: audited
 updated: 2026-11-09
 ---
 
@@ -26,23 +26,46 @@ recursive-caller test over the whole graph, over the compiler blob the re-audit 
 (byte-identical to HEAD's) and over the 18 roots §2's image table names. Kept in session
 `294b32ac`'s scratchpad `e306spec/`. No compiler build and no suite ran.
 
-**Order.** `E280` is a build dependency: the pass sits behind its switch (design §6). `E263`,
-`E266` and `E264` precede this element in the lanes' promotion order, "E265, E263, E264, then
-X11's element" (`.planning/DISPATCH-QUEUE.md:1273`, session text and no ruling), and each
-rewrites a form this element reads: `E263` makes `i-call`'s result and `t-ret`'s source lists
-(`docs/elements/specs/E263-n-ary-return-call-hands-SPEC.md:222-224`); `E266` removes
-`tail-call-of` and states the tail pair as `tail-pair` and `tail-edges` in
-`lib/lowering/mach/tail-area.chiral` with no argument budget
-(`docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md:124-127`, `:171-172`);
-`E264` writes the post-prune seat and threads `entry` through `back-program-x`, `lower-defs`,
-`back-program` and their callers (`docs/elements/specs/E264-product-unboxing-across-direct-calls-SPEC.md:214-225`),
-and its own step 0 needs `E263`, `E265`, `E266` and `E280` built (`:141-145`). This SPEC is
-written against those four as their audited SPECs state them. **Step 0 stops unless `E280`,
-`E263`, `E266` and `E264` all read built.** A reorder that puts this element before any of
-them is a `revisit` trigger on this SPEC, its seat, renaming and tail rows. `emitted-speed/X10`
-is a seat order only (design §6) and unminted. `enforcement/N23` is not a precondition: the
-design defers the value check to it (§5 question 12). `E301` is no dependency (design §6,
-re-audit note).
+**Order.** The session's promotion order (agent tier, no ruling) puts `E263` and `E264` before
+this element, and `E264`'s own step 0 needs `E263`, `E265`, `E266` and `E280` built
+(`docs/elements/specs/E264-product-unboxing-across-direct-calls-SPEC.md:141-145`). This SPEC is
+written against those four as their audited SPECs state them. What each one carries, and what
+breaks without it:
+
+- **`E280`, hard.** `Pass`, `pass-on?`, `shipping-passes` and `pass-set.sh --grade` are its
+  (`docs/elements/specs/E280-pass-set-grade-SPEC.md:134-139`, `:226-233`). Without them
+  `(p-once)` has no switch to sit behind and no grade to read it alone (design §6, requirement
+  2), so steps 3 to 5 have nothing to write against. Steps 1 and 2 read none of it.
+- **`E263`, a form, not a need.** It makes `i-call`'s result and `t-ret`'s source lists
+  (`docs/elements/specs/E263-n-ary-return-call-hands-SPEC.md:222-224`). The pass needs no n-ary
+  return: before it, every walk here reads the scalar `i-call dst` and `t-ret src`
+  (`lib/lowering/tal/ssa.chiral:30`, `:41`) and the result rename is `d ↦ m(r)`. What breaks is
+  `E263`'s own build: its audited SPEC rewrites the readers of those forms it lists, this module
+  is not among them, and landing this element first is a `revisit` of `E263`'s SPEC.
+- **`E266`, a form and a count.** It removes `tail-call-of` and states the tail pair as
+  `tail-pair` and `tail-edges` in `lib/lowering/mach/tail-area.chiral` with no argument budget
+  (`docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md:124-127`, `:171-172`).
+  Before it, the cycle test's flag would read `tail-call-of`
+  (`lib/lowering/mach/emit-core.chiral:434-446`), which counts a tail pair past six arguments
+  non-tail (`:441`): the refusal is wider by the demoted sites and stays sound, since a demoted
+  call stacks a frame (design §9). What breaks: `E266`'s step deletes `tail-call-of` and does
+  not name this module, so `E266`'s SPEC needs a `revisit`, and row C re-pins when it lands.
+- **`E264`, a seat and two shared edits, not a form this pass reads.** It writes
+  `unbox-pairs` on `pruned`, threads `entry` through `lower-defs`, `back-program-x`,
+  `back-program` and their callers, and adds the census's pool run
+  (`docs/elements/specs/E264-product-unboxing-across-direct-calls-SPEC.md:214-226`).
+  Before it, step 3 would thread `entry` itself (design §3 item 6) and add the pool run itself,
+  handing `once-pool`'s pairs straight to `fp-nfns`; `E264`'s audited SPEC, which writes those
+  same lines against a tree without this pass, then needs a `revisit` to read `once-pairs`'s
+  output and drop its own threading. This element can build before `E264` at that price, a
+  `revisit` of both SPECs; it cannot build before `E280`. Steps 1 and 2 read only `E263`'s and
+  `E266`'s forms and touch no file `E264` edits.
+
+**Step 0 stops unless `E280`, `E263`, `E266` and `E264` all read built.** A reorder that puts
+this element before any of them is a `revisit` trigger on this SPEC, its seat, renaming and
+tail rows. `emitted-speed/X10` is a seat order only (design §6) and unminted.
+`enforcement/N23` is not a precondition: the design defers the value check to it (§5 question
+12). `E301` is no dependency (design §6, re-audit note).
 
 ## 1. Deliverable
 
@@ -74,13 +97,13 @@ re-audit note).
 | the use count, `lib/lowering/upper/optimize.chiral` | the tree computes no "used once"; `dead`'s fixpoint answers "used at all" (design §1, catalog) | `uses-instr` (`:145-157`) accumulates source registers and `droppable?` (`:170-177`) asks `(not (imem dst used))`, so `dead` (`:196`) reads registers inside one TFn and never function sites. `dead` is off the shipping path by measurement (`lib/lowering/compile-back.chiral:229-236`). `block-calls` (`compile-back.chiral:155-166`) lists one block's call names with multiplicity and nothing totals them | constrains: the module walks calls itself, as `E264`'s does, since `compile-back` will import it and it cannot import back (`E264` SPEC `:110`). The walk keeps multiplicity, totals into a `Map Str I64` from `prelude/map`, and records each count-1 callee's caller. Only names of pool TFns count; hand-TAL routines and crossing wrappers sit outside the pool. `dead` is not used |
 | the IR, `lib/lowering/tal/ssa.chiral` | a `Block` is instructions and one terminator; only `i-call` names a function (design §8) | `Instr` `:27-37`, `i-call` `:30`, `Block` `:40`, `TalTerm` `:41`, `TFn` `:43`. After `E263`, `(i-call (dsts ..) (f ..) (srcs ..) (tys ..))` and `(t-ret (srcs ..))` | constrains: the result rename maps the call's `dsts` pointwise onto the leaf's renamed `srcs`, lengths equal by `ck-fn`'s call rule; the tail pair is `i-call ds f xs tys` then `t-ret ds` with `ds` equal pointwise |
 | the tail site the splice reads | `i-call d f xs; t-ret d` (design §3 item 2) | the lowering emits a tail call as that pair (`tail`, `lib/lowering/upper/lower.chiral:384-395`). Since `E265` a transparent `i-con` between call and return is erased to nothing (`lib/lowering/tal/erase.chiral:344-347`, the renaming `:403-410`), so a TFn site `i-call d f; i-con d2 T [d]; t-ret d2` is non-tail on the TFn and tail on the erased form | constrains: two readings for two purposes. The splice's case comes from the TFn; such a site is admitted only with a one-leaf callee, and the transparent `i-con` goes into the leaf. The cycle test's flag comes from the erased form, the frame emit builds |
-| the tail flag of the cycle test | `tail-call-of` on the pool pair's `NFn` half, a demoted call past six arguments non-tail (design §3 item 4) | at HEAD `tail-call-of` (`lib/lowering/mach/emit-core.chiral:434-446`, demotion `:441`) reads `TInstr`/`TCode` (`lib/lowering/tal/ir.chiral:21-50`); the pool's `NFn` is `lib/typing/erased-nf.chiral:51` over `NInstr`/`NCode` (`:28-46`), reified by `reify-fn` (`lib/lowering/tal/reify.chiral:57-59`). After `E266`, `tail-call-of` is gone, `tail-pair` has no budget and `tail-edges : TCode -> List Str` lists every tail callee of a body (`E266` SPEC `:124-127`, `:171-172`) | constrains: the flag is read through `reify-fn` and the emitter's own predicate, `tail-edges`, so the tail rule has one statement and a later change to it moves this pass's count with it. A non-tail edge `c -> x` exists exactly when `c`'s body calls `x` more times than `tail-edges` lists `x`. With `E266` built no demotion remains, so the pool's tail reading agrees with the source census's syntactic one on that axis |
+| the tail flag of the cycle test | `tail-call-of` on the pool pair's `NFn` half, a demoted call past six arguments non-tail (design §3 item 4) | at HEAD `tail-call-of` (`lib/lowering/mach/emit-core.chiral:434-446`, demotion `:441`) reads `TInstr`/`TCode` (`lib/lowering/tal/ir.chiral:21-50`); the pool's `NFn` is `lib/typing/erased-nf.chiral:51` over `NInstr`/`NCode` (`:28-46`), reified by `reify-fn` (`lib/lowering/tal/reify.chiral:57-59`). After `E266`, `tail-call-of` is gone, `tail-pair` has no budget and `tail-edges : TCode -> List Str` lists every tail callee of a body (`docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md:124-127`, `:171-172`) | constrains: the flag is read through `reify-fn` and the emitter's own predicate, `tail-edges`, so the tail rule has one statement and a later change to it moves this pass's count with it. A non-tail edge `c -> x` exists exactly when `c`'s body calls `x` more times than `tail-edges` lists `x`. With `E266` built no demotion remains, so the pool's tail reading agrees with the source census's syntactic one on that axis |
 | the frame argument | a tail pair tears the frame down before the jump; every register has its own slot | `x-tca` (`lib/lowering/x64/mach.chiral:1075-1081`) emits `mov rsp, rbp; pop rbp; jmp`; slot `[rbp - 8*(r+1)]` (`:43-45`), the prologue's `sub rsp` over `nregs` (`:73`), `mach-pro` at `nregs` (`emit-core.chiral:539`) | agrees |
 | the strongly connected components | one Tarjan walk (design §6 size) | no graph over the pool exists. `E7`'s Tarjan scan (`lib/surface/data.chiral:405-460`) threads its state in association lists (`scc-get`, `:410-414`), linear per lookup, sized for a signature's data declarations; the pool holds 1,911 defs on the compiler | constrains: the same scan, its state keyed on `Map Str` from `prelude/map`, in the new module. One walk over the input pool: the refused set is invariant under every admitted inline (design §3 item 4), so the cheaper reading is taken |
-| the renamer | `rmap-block` with a map total over the callee's `nregs` (design §3 item 2) | `rf` is the identity off its map (`optimize.chiral:199-200`); `rmap-instr` renames `dst` and sources (`:203-215`); `rmap-block` the terminator and each branch's `dsts` (`:218-229`). Its callers are `specialize-raw` (`:254-266`) and, since `E265`, `erase-fn`'s transparent renaming (`erase.chiral:27`, `:507`). `prepend` places a run before a block (`optimize.chiral:120`) | agrees, with the order fixed: the callee's map `m` sends parameter `i` to the call's `i`th source and register `j >= k` to the caller's `nregs + j`; the caller's continuation is renamed by `ds ↦ m(rs)` alone; the result's `nregs` is the caller's plus the callee's |
+| the renamer | `rmap-block` with a map total over the callee's `nregs` (design §3 item 2) | `rf` is the identity off its map (`optimize.chiral:199-200`); `rmap-instr` renames `dst` and sources (`:203-215`); `rmap-block` the terminator and each branch's `dsts` (`:218-229`). Its callers are `specialize-raw` (`:254-266`) and, since `E265`, the transparent renaming in `erase-fn` (`erase.chiral:497-507`), which applies `rmap-block` at `:507` and imports it at `:27`. `prepend` places a run before a block (`optimize.chiral:120`) | agrees, with the order fixed: the callee's map `m` sends parameter `i` to the call's `i`th source and register `j >= k` to the caller's `nregs + j`; the caller's continuation is renamed by `ds ↦ m(rs)` alone; the result's `nregs` is the caller's plus the callee's |
 | the parameter layout | kept parameters are registers `0` to `k-1` | `seed-env` (`lower.chiral:211-212`) under `compile-fn` (`:462-463`); `seed-args 0` (`lib/lowering/tal/eval.chiral:137-139`) | agrees |
-| re-erasure | each rewritten TFn through erasure; a caller that fails keeps the input pair (design §3 item 5) | `filter-erasable` (`compile-back.chiral:187-197`) drops a failing TFn silently into a skip; `erase-fn` (`erase.chiral:291`, `:497-507`) answers `xf-ok` or `xf-err` | constrains: the module calls `erase-fn` on each new caller itself, as `E264`'s imports `erase` (`E264` SPEC `:171-172`); an `xf-err` keeps both input pairs and is counted as an erase refusal, printed beside the other counts, want 0 on the compiler, so the fallback cannot hide a defect |
-| the seat | after `prune-fix`, after `X10`, before `E264`, at both entries | `lower-defs` binds `pruned` at `compile-back.chiral:280` and builds `br-ok` at `:281`; `back-program-x` at `:443` and `:445`. `E264` puts `unbox-pairs` between them at both entries and threads `entry` after `ps` (`E264` SPEC `:214-225`) | constrains: `once-pairs` runs on `pruned` and hands its pairs to `E264`'s `unbox-pairs`, at both entries; the entry comes from `E264`'s threading, so design §3 item 6's threading is already in the tree and this element adds none. The dispatcher probe keeps reading `filtered` |
+| re-erasure | each rewritten TFn through erasure; a caller that fails keeps the input pair (design §3 item 5) | `filter-erasable` (`compile-back.chiral:187-197`) drops a failing TFn, recording a skip only when it holds a non-lowering op (`:192-195`); `erase-fn` (`erase.chiral:291`, `:497-507`) answers `xf-ok` or `xf-err` | constrains: the module calls `erase-fn` on each new caller itself, as `E264`'s imports `erase` (`E264` SPEC `:171-172`); an `xf-err` keeps both input pairs and is counted as an erase refusal, printed beside the other counts, want 0 on the compiler, so the fallback cannot hide a defect |
+| the seat | after `prune-fix`, after `X10`, before `E264`, at both entries | `lower-defs` (`compile-back.chiral:278`) binds `pruned` at `:280` and builds `br-ok` at `:281`; `back-program-x` (`:433`) binds it at `:443` and builds `br` at `:445`. `E264` puts `unbox-pairs` between them at both entries and threads `entry` after `ps` (`E264` SPEC `:214-225`) | constrains: `once-pairs` runs on `pruned` and hands its pairs to `E264`'s `unbox-pairs`, at both entries; the entry comes from `E264`'s threading, so design §3 item 6's threading is already in the tree and this element adds none. The dispatcher probe keeps reading `filtered` |
 | the switch | requirement 2, graded alone | `Pass` gains a constructor per pass with an exhaustive `pass-tag` (`E280` SPEC `:134-140`); `E264` takes `(p-unbox)` at tag 4 (`E264` SPEC `:212-213`) | constrains: `(p-once)` at the next free tag, re-taken at step 0; the seat reads `(pass-on? ps (p-once))` |
 | the census | `prog/optimizer-census.prog` runs `ck-fn` over every TFn the pass rewrote | `cen-one` (`prog/optimizer-census.prog:133-141`); `E280` binds it to the per-TFn seat at `oc-passes`, and `E264` adds the pool run after the per-def loop with `refused-new=0` (`E264` SPEC `:226`, step 2's `opt-census.sh` row `:281-285`) | constrains: the pool run calls `once-pool` before `E264`'s pass and checks every TFn it changed. A result register typed `tt-word` where the call said a data type is accepted by `tal-ty=?`'s word compatibility (design §8) |
 | the listing | "read in the listing" (ledger row) | the second Mach renders `rN = call f` (`lib/lowering/listing/mach.chiral:67-69`) and `tailcall f` (`:104-105`); `prog/e259-region-buffer.prog:51-62`, `:103-109` renders one object function's listing in-process | constrains: the gate counts listing lines naming a pool label, in the e259 probe's form |
@@ -104,7 +127,7 @@ nothing prunes by reachability. By `pool-census.py` at HEAD (source syntax: a `c
   the census counts only those; the pool adds 213 reached constants read once (a constant
   read is a zero-argument `i-call`, `lower.chiral:292-296`). So the compiler's own emission
   changes at several hundred sites the moment `(p-once)` ships, and the shipping step's
-  first agreement is `C2 == C3` (`docs/definitions/working-discipline.md:34-40`): `C1`
+  first agreement is `C2 == C3` (`docs/definitions/working-discipline.md:35-41`): `C1`
   carries the pass and was emitted without it.
 - **The byte pins.** Ten corpus roots move their `elf-sha256` (`holds`, `prose-lint`,
   `c01_effect`, `c02_top`, `c03_rd`, `c06_mk`, `c07_mk_the`, `c15_written`,
@@ -122,15 +145,29 @@ sole call to a local function (`LLVMINLCOST:2197-2200`), Chez's single reference
 inliners (`:1171`); termination by (a) an ancestor check, (b) a structural refusal computed
 once, GHC's loop breakers over SCCs, or (c) a growth cap that terminates nothing
 (`:1185-1191`). This pass terminates by a measure, the pool's size, and its refusal is (b)'s
-kind: a graph property of the input. The recursive-caller refusal follows LLVM's
-`IsCallerRecursive && AllocatedSize > RecurStackSizeThreshold` (`LLVMINLCOST:2810-2812`,
-threshold `:162-166`, a direct self-call only `:2926-2931`), widened to a cycle, narrowed to
-non-tail recursion, with no byte threshold. GCC's called-once worker refuses on
-`can_inline_edge_by_limits_p` and on a recursive edge (`GCCIPAINLINE:2615-2617`), reaching
-`caller_growth_limits` (`:557`) and `CIF_LARGE_STACK_FRAME_GROWTH_LIMIT` (`:269`). All six
-lines were re-read in `.planning/sources/` for this SPEC. **Owed:** the `records/findings.md`
-row beside FD-51 §2 on the two stack guards; `records/findings.md` holds none (design §8,
-re-audit residue).
+kind: a graph property of the input.
+
+FD-197 (`records/findings.md:5894-5903`) corrects FD-51 §2 on the guard, and the refusal's
+precedent reads FD-197, not FD-51 alone. Neither GCC nor LLVM exempts a called-once callee
+from its stack guard, and rustc has none. GCC's called-once stage runs `can_inline_edge_by_limits_p` and with it
+`caller_growth_limits` (`GCCIPAINLINE:1224`, `:557`, `:2616-2617`), which refuses a merged
+frame past 256 B, eleven times the largest frame on the inline chain and the caller's own
+estimate together (`:266-269`), and caps the callee at 4,000 insns and loop depth 6
+(`:1229`, `:1234`), so FD-51's "no size budget" overstates GCC; its recursion test is a
+self-edge only and its stack guard reads no recursion fact. LLVM's sole-call rule is a cost
+discount (`LLVMINLCOST:2200-2201`); its stack refusal is separate and fires only when the
+caller calls itself directly and the callee's static allocas pass 1,024 B
+(`LLVMINLCOST:2810-2812`, `:2930`, `LLVMINLCOSTH:58`). rustc's MIR inliner has no
+called-once rule and refuses a callee from which its caller is reachable (`RUSTMIRINL:385`,
+`:780-788`). On the 115 refused sites, by FD-197's census: GCC would admit most, LLVM would
+admit the 52 whose caller recurses only through other functions and test the 63 direct
+self-callers against 1,024 B, and rustc would refuse the 49 whose callee lies in the caller's
+component. This pass's refusal follows LLVM's in kind, widened from a direct self-call to any
+cycle, narrowed to non-tail recursion, with no byte threshold, so it is stricter on recursion
+than every published guard. FD-197 leaves the byte mapping unsettled: GCC and LLVM count stack
+variables and allocas, this backend's frame is a slot per register, and no per-site register
+count was taken. Whether a byte measure replaces the cycle test is the `E301` revisit's
+question (§5), not this build's.
 
 - **Constraints carried into §3:** the module's own call walk with multiplicity; the tail
   flag through `reify-fn` and `tail-edges`; the Map-keyed Tarjan scan over the input pool;
@@ -207,7 +244,7 @@ gates it; step 5 ships it and promotes; step 6 writes the records.
     refused for leaves, for self, for the entry. It asserts nothing and exits 0.
 - **Size:** module about 70 lines, probe about 60. S.
 - **Build:** no compiler source in the closure changes, so the build rule's generations are
-  not owed (`docs/definitions/working-discipline.md:22-23` conditions them on the
+  not owed (`docs/definitions/working-discipline.md:23-24` conditions them on the
   compiler's own sources changing), as `E266`'s step 1 reads it (its SPEC `:150-156`). The
   step resolves `prog/compiler.prog`'s blob before writing either file and after, checks
   both non-empty and `cmp`s them equal, then compiles the probe once with the promoted
@@ -216,6 +253,8 @@ gates it; step 5 ships it and promotes; step 6 writes the records.
   one-site, 490 admitted; the pool differs by the lowering's `$k` outlines and the closure
   pass's names, and the difference is the record. Written to
   `records/emitted-speed-arc.md` as a measurement row.
+- **Commit:** one, by pathspec: the module, the probe and the record row, naming the two equal
+  blob hashes.
 
 ### Step 2: the cycle test and the refusal counter, unwired
 
@@ -240,6 +279,8 @@ gates it; step 5 ships it and promotes; step 6 writes the records.
   (115 of 263 among reached functions). **Stop:** if `check-let3`, `check-let2`,
   `check-let` or `strip-binder` reads admitted, or K2's `s-round` reads refused, the test is
   not the design's (§3 item 4, §5's limit) and the run stops and reports.
+- **Commit:** one, by pathspec: the module, the probe and the record row, naming the two equal
+  blob hashes.
 
 ### Step 3: the splice, the deletion, re-erasure and the seat, switched off
 
@@ -303,7 +344,7 @@ gates it; step 5 ships it and promotes; step 6 writes the records.
   It must read: agreement by `G4`; every phase tally equal to the shipping series'; no
   `differs` line, which is the design's row "every suite subject's output equal with the pass
   off and on"; the census line `refused-new=0`. Recorded in `records/emitted-speed-arc.md`
-  with the commit, host and wall time. Any other reading stops the run before step 4, and
+  with the commit graded, host and wall time, the row landing in step 4's commit. Any other reading stops the run before step 4, and
   the fix is a new step 3 commit graded again.
 
 ### Step 4: Phase 107, the pass still off in shipping
@@ -327,7 +368,7 @@ gates it; step 5 ships it and promotes; step 6 writes the records.
     (`CHIRALITY_COMPILE` or the promoted binary), run per subject at `shipping-passes` and
     at `shipping-passes` plus `(p-once)`; each mutant's probe the same over its scratch
     `lib/`, no compiler built; every row's red set under each mutant predicted in the judge
-    and compared (`:549`, the witness native).
+    and compared (the witness native, `:548`; a run mutant owed by every row, `:549`).
   - `run-tests.sh`: `run_phase 107 "called-once inlining over the typed pool (E306)"
     called-once.sh`, and the registration witness's entry.
 - **Size:** judge about 260 lines, front end 90, subjects about 10 files. M.
@@ -335,6 +376,8 @@ gates it; step 5 ships it and promotes; step 6 writes the records.
 - **Check:** Phase 107 green with every mutant red exactly on its predicted rows; a row red
   wider than predicted is recorded in the commit with the reason (`E265`'s practice); the
   suite at step 3's reading plus Phase 107.
+- **Commit:** one, by pathspec: the judge, the front end, the subjects, `counts.tsv`, the
+  `run-tests.sh` line and the grade's record row, naming the two equal blob hashes.
 
 ### Step 5: ship
 
@@ -380,8 +423,7 @@ gates it; step 5 ships it and promotes; step 6 writes the records.
   5 read R6 red alone, its default moved to step 5's commit with the header note in its form
   (`:38-53`).
 - **Check:** ledger-lint at baseline; Phase 25 green at the new default.
-- **Owed and listed, not written here:** the `records/findings.md` row on GCC's and LLVM's
-  stack guards, a `research` run (§5).
+- **Commit:** one, by pathspec, no source.
 
 > A step touching `lib/` or `prog/` is compiler source and owes the build rule in
 > [[working-discipline]]: build-new, test, promote, generations from the same
@@ -425,7 +467,7 @@ gates it; step 5 ships it and promotes; step 6 writes the records.
 | MO | `(p-once)` left out of the probe's set | K2, T, N, S |
 | MS | the self test answers admitted | S (emit refuses the missing label), C (18 functions in the compiler's pool have their only site in themselves, by source) |
 | M2 | the leaves test answers admitted | L2 (the call gone, the static instruction count above pass-off's), C; if re-erasure refuses the copies instead, L2 reads green and C's refused-erase moves, still C |
-| MD | a refused callee's pair dropped as though spliced | L2, RT, RN (emit refuses the missing label) |
+| MD | a callee refused for `leaves` or `recursive` has its pair dropped as though spliced | L2, RT, RN (emit refuses the missing label) |
 | MR | the caller's `dsts` left unrenamed | N, P, K2 (an output differs) |
 | MP | `co-map` mapping the parameters alone | P; K2, since `go`'s `n` (register 1) is read after `s-round`'s splice and `s-round` defines a register 1 |
 | MC | the recursive-caller test answers admitted | RT, RN (spliced, read in the listing), C (refused-recursive 0) |
@@ -450,12 +492,14 @@ gates it; step 5 ships it and promotes; step 6 writes the records.
   trigger:** `E301` step 5 landing, after which F1's premise, a slot per register
   (`lib/lowering/x64/mach.chiral:43-45`), no longer describes the frame. `E301`'s SPEC names
   this revisit (`docs/elements/specs/E301-rd-packed-SPEC.md:668`). The revisit re-asks `:767`
-  on spill-word frames with peak stack measurable, or dissolves it; a ruling that drops or
-  bounds the refusal changes `co-rec-callers` and re-pins row C. No step here.
-- **Owed research:** the `records/findings.md` row beside FD-51 §2 on GCC's
-  `caller_growth_limits` path and recursive-edge refusal (`GCCIPAINLINE:269`, `:557`,
-  `:2615-2617`) and LLVM's recursive-caller guard (`LLVMINLCOST:162-166`, `:2810-2812`,
-  `:2926-2931`), which qualify FD-51 §2's "unconditional"; a `research` run.
+  on spill-word frames with peak stack measurable, or dissolves it, and weighs FD-197's byte
+  guards (LLVM's 1,024 B on a direct self-caller, GCC's 256 B and elevenfold chain growth)
+  against the cycle test; a ruling that drops or bounds the refusal changes `co-rec-callers`
+  and re-pins row C. No step here.
+- **Research landed:** FD-197 (`records/findings.md:5894-5903`), the stack guards of GCC,
+  LLVM and rustc beside FD-51 §2, carried into §2's prior art. Still open in it: the byte
+  figures each guard compares were not computed for any site, and the release tags were not
+  pinned.
 - **Reported:** this module's Map-keyed Tarjan scan beside `E7`'s association-list scan
   (`lib/surface/data.chiral:405-460`) is one algorithm stated twice; folding them into one
   needs a home the session names.
