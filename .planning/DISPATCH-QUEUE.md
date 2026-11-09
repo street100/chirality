@@ -1254,3 +1254,5 @@ LOCK bin/chirality-bin: 294b32ac for E272 from `95bedaca` (E276 step 1's binary 
 **Added after MO125.** `LE26` re-keyed by `dn` (LE-08); owed after `E294`'s audit releases its SPEC: mark `E294` SPEC `:338-339`'s owed revisit done.
 
 **Added after Shard 3's terminal sweep.** `docs/banks/attack-position.md` "Shard 3, the terminal" (seven classes) and FD-182, for `checker-core/CK53`. Queue: **MO130** pin FD-182's sources; **MO131** `element-design` on `CK53`.
+
+**Added after the E294 audit (PASS, audited).** Phase 58's blob re-recorded at steps 1 and 2; the census replicates the per-def loop and names the judges; Phase 97 gates MK by K1 to K3. PRB-191 (an erase-refused def dropped silently) owned by `lowering-and-emit/LE43`. For EN-25's owner: `run-tests.sh:366-368`'s reason for keeping `tal-check.sh` off the suite is stale (G18 green, no `def ck-prog` in the compiler blob).

@@ -2635,3 +2635,12 @@
 - checked:  2026-11-08
 - owner:    `lowering-and-emit/LE41`, opened 2026-11-08
 
+### PRB-191 a def erase refuses is dropped from the compile with no message
+
+- state:    OPEN
+- found:    2026-11-08, by `E294`'s SPEC audit (`docs/elements/specs/E294-constructor-resolved-through-own-data-SPEC.md` §6)
+- claim:    `filter-erasable` (`lib/lowering/compile-back.chiral:191-195`) keeps only the defs erase accepts and discards each refused def's `xf-err` text, so a compile that loses a def to an erase refusal prints nothing about it.
+- measured: By reading the code; no source repro yet. `E294` makes erase refuse more (an ambiguous word-typed recovery), so the silence widens once it lands; its step 0 census replicates the per-def loop to see these refusals.
+- checked:  2026-11-08
+- owner:    `lowering-and-emit/LE43`, opened 2026-11-08
+
