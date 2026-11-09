@@ -2794,7 +2794,7 @@
 - found:    2026-11-09, by `text-tools/P6`'s design (`docs/arcs/parts/text-tools-P6.md`)
 - measured: `(str-find-from "abc" "b" 9223372036854775807)` dies of SIGSEGV, exit 139, where -1 is right: `start + nlen` wraps at `lib/lowering/tal/bytes.chiral:358`, PRB-181's shape (probe `p6/wrap.prog` under the session scratchpad).
 - checked:  2026-11-09
-- owner:    `text-tools/P6`: the find routines take `E267`'s wrap-free bound (`size - off < len`)
+- owner:    `text-tools/P6`: the find routines take `E267`'s wrap-free bound (`size - off < len`) ⚑ *2026-11-09, `records/text-tools.md` TT-04: the negative start (`docs/arcs/parts/enforcement-N20.md:93`) closes in the same `E302` step: `str-find-from`'s start is `(refine I64 (>= 0))` with its declaration pinned at load, so a negative start is refused at check and needs no trap (`docs/elements/specs/E302-splitting-string-costs-length-byte-SPEC.md` step 2)*
 
 ### PRB-207 a non-tail split recursion overflows the stack between 50,001 and 75,001 pieces
 
@@ -2819,7 +2819,7 @@
 - claim:    `str-sub` with an end index past the string's length copies that many bytes from past the cell; the comment at `lib/lowering/tal/bytes.chiral:131` says it faults.
 - measured: `(str-len (str-sub "abc" 0 99))` exits 99 (probe `slice.prog` under the session scratchpad's `p6/audit/`): an out-of-bounds read returned as a string.
 - checked:  2026-11-09
-- owner:    `text-tools/P6` (`E302`), whose split slices through it: indices refined against the length, and a run-time arm for a computed index past it
+- owner:    `text-tools/P6` (`E302`), whose split slices through it: indices refined against the length, and a run-time arm for a computed index past it ⚑ *2026-11-09, `records/text-tools.md` TT-04: `E302` holds the split's own slices by construction, each piece `[i, j)` with `0 <= i <= j <= n` (its SPEC's row P1). Every other `str-sub` or `bslice` past the length is `E176`'s (`diagnostics/L5`, the trap ruled at `records/author-calls.md:97`), after `diagnostics/L6`'s guard audit (`docs/arcs/diagnostics-arc.md:280`); where that trap's ending sits under `E204` is PRB-211's. A length bound in the type has no spelling (`lib/prelude/prelude.chiral:122-127`), and an error value at `str-sub` is a third shape at the site `:97` ruled*
 
 ### PRB-210 a constructor's type parameter is fixed at its first argument's refined type, refusing a later argument outside it
 
@@ -2827,7 +2827,7 @@
 - found:    2026-11-09, by `checker-core/CK48`'s design (`docs/arcs/parts/checker-core-CK48.md`)
 - measured: With `(data P ((A (type 0))) (mk (l A) (r A)))` and `x : (refine I64 (>= 0) (<= 9))`, `(mk x 50)` is refused (probe j13 under the session scratchpad's `ck48/p/`).
 - checked:  2026-11-09
-- owner:    `checker-core/CK58`, opened 2026-11-09
+- owner:    `E307` (`checker-core/CK48` with `CK58` folded in, `docs/arcs/parts/checker-core-CK48.md`): a later argument at a refined slot is checked against it first and the slot widens by the join only when that check refuses
 
 ### PRB-211 the claim that a native-lib routine can end in `nb-arena-fail` (diagnostics L5's Shape E) is refused by `E204`
 

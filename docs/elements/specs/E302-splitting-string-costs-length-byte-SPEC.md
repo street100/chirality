@@ -3,7 +3,7 @@ element: E302
 slug: splitting-string-costs-length-byte
 title: **Splitting a string costs its length, and a byte is found with its bounds in the type**
 design: arcs/parts/text-tools-P6.md
-status: blocked
+status: draft
 updated: 2026-11-09
 ---
 
@@ -21,12 +21,17 @@ compile, build, suite or census ran in this run; static reads and greps only. Th
 the design and its audit ran sit in the session scratchpad under `p6/` and `p6/audit/`,
 and step 3 restates each one it relies on as a tracked subject.
 
-**Blocked.** The negative-start arm of `nb-bfind-from` (design question 6) and the
-run-time arm `PRB-209` asks of `nb-bslice` both end the process from inside `native-lib`,
-and `E204` refuses any `native-lib` routine that calls outside it or holds a `ti-sys`
-(§2, the refusal row). That is a `revisit` of the design with this run as the trigger.
-Steps 1 and 3 touch no refused target and are specced in full; step 2 holds its two
-ending arms until the revisit names an ending `native-lib` can reach.
+**Revisited, for re-audit.** The negative-start arm of `nb-bfind-from` (design question 6)
+and the run-time arm `PRB-209` asked of `nb-bslice` both ended the process from inside
+`native-lib`, and `E204` refuses any `native-lib` routine that calls outside it or holds a
+`ti-sys` (§2, the refusal row). The revisit on PRB-211 (`records/text-tools.md` TT-04)
+amended question 6: a negative start is refused at check by `str-find-from`'s refined seat,
+pinned at load, so no arm in this element ends the process, and `str-sub` past its end
+outside the split's own slices is `E176`'s. Step 2 waits on nothing outside this file.
+⚑ *2026-11-09, TT-04: this SPEC was `blocked`, step 2 held two ending arms, and §4 carried
+row P2 and mutant MA for `nb-bslice`'s end arm and row N and mutant MN for a negative start
+ending through the revisit's ending. P2 and MA left with the end arm; N and MN became the
+seat's refusal rows.*
 
 **Order.** Before `text-tools/P7`: both write `lib/prelude/string.chiral`, one writer at a
 time, and `P7` builds on `E84` while this element waits on nothing
@@ -35,8 +40,12 @@ time, and `P7` builds on `E84` while this element waits on nothing
 go one at a time and the second writes its arms in whichever form is live. `E267` writes
 `lib/lowering/tal/sys.chiral` alone (`docs/elements/specs/E267-pool-read-returns-bytes-alone-SPEC.md`
 step 1) and shares no file here, but it moves every image too, so the two builds go one
-at a time and the second re-records the image pins over the first. `E176`'s SPEC, when
-written, re-points the negative-start arm and the end arm beside `nb-bslice`'s other two.
+at a time and the second re-records the image pins over the first. `E176` re-points
+nothing here: this element writes no ending, and `nb-bslice`'s end arm is `E176`'s. Step 2
+edits call sites in 13 files outside `string.chiral`, across `lib/evidence`,
+`lib/protocol`, `prog/scriba`, `prog/prapanca` and four judges, and
+`lib/module/loader.chiral` and `lib/typing/diag.chiral`; each goes one writer at a time
+with its lane.
 `E299`'s audited SPEC edits `prog/resolve.prog` at `Arg`, `classify-line`, `parse-args`
 and `compile-main` (`docs/elements/specs/E299-one-import-provider-SPEC.md:146`) and makes
 it the tracked `bin/chirality-resolve-bin`; step 1 edits `split-lines` in the same file,
@@ -52,21 +61,23 @@ this is written (commit `615c894e`); every build here waits on it.
   outside 0 to 255 or a negative literal start is refused at check; `str-find-from` at a
   start near `2^63` returns `-1` where today it faults (`PRB-206`); the six private split
   copies call `str-split`; every piece the split cuts lies inside its source by
-  construction (`PRB-209`'s half this element owns by construction).
+  construction (`PRB-209`'s half this element owns); a negative literal start into
+  `str-find-from` is refused at check and a declaration of it at a bare `I64` start is
+  refused at load (`PRB-206`'s negative half).
 - **Chosen shape:** Shape A for the split, F2 for the find
   (`docs/arcs/parts/text-tools-P6.md` §5, questions 1 to 4), the wrap-free bound of
-  question 5, the retirements of question 9. Of the two forms §7 left to the SPEC for the
+  question 5, the refined start of question 6 as amended (TT-04), the retirements of
+  question 9. Of the two forms §7 left to the SPEC for the
   one-byte arm, this SPEC takes the second: the split's walk calls the unrefined loop
   `str-find-byte` wraps, and the refined seats stay on the surface (§2, the guard row).
-- **Held by the refusal (§2):** the negative start of `str-find-from` ending through the
-  bounds class (design question 6, the ledger row's start `-5` row and its mutant), and the
-  run-time arm for `str-sub` past its end (`PRB-209`'s owner line,
-  `records/lenses/problems.md` PRB-209).
+- **Left to `E176`:** the run-time arm for `str-sub` past its end outside the split's own
+  slices (`PRB-209`'s owner line, `records/lenses/problems.md` PRB-209), after
+  `diagnostics/L6`; where its ending sits under `E204` is PRB-211's.
 - **Non-goals:**
   - The word-wide body, `E304`, over `E250`.
   - An offsets-over-source carrier, `text-tools/P5`'s (design question 1).
   - The multi-byte find's algorithm, `text-tools/P8`.
-  - `nb-bslice`'s start arm and inverted arm, `E176`'s (design §2, the Shard 6 slice row).
+  - `nb-bslice`'s three arms, `E176`'s (design §2, the Shard 6 slice row).
   - The consumer's recursion over a long list, `substrate-floor/SU17` (`PRB-207`).
   - `prog/scriba/render-str.chiral`, the scriba arc's (`PRB-208`).
 
@@ -81,9 +92,11 @@ it reads test the remaining length before each byte read, musl at
 (`TTGOSTRINGS:259 "s = s[m+len(sep):]"`); a Go slice shares its source, so the step costs
 nothing there, and `FD-194` records that as why the same recursion is quadratic here. The
 SPEC's own forks, the unrefined internal loop and the private reversal, are settled by the
-tree's naming rule and the design's §7 and needed no outside source. The revisit this run
-triggers owes its own outward look at how a closed pure library reports a bounds violation
-it cannot end itself; this run fetched nothing for it.
+tree's naming rule and the design's §7 and needed no outside source. The revisit's fork, a
+negative start refused at check, carries its prior art at design question 6: OpenJDK reads a
+negative `fromIndex` as zero (`TTJDK7STR:1560-1562`), Go's find takes no start
+(`TTGOSTRINGS:1220`), and HACL\* and Jasmin refuse the out-of-range access before the
+program runs (`FD-137`).
 
 ### The targets
 
@@ -100,10 +113,14 @@ it cannot end itself; this run fetched nothing for it.
 | `split-nl-go`, `prog/scriba/chat-view.chiral:97-103` | retired | imports `prelude/prelude` and `prelude/list` and no `prelude/string` (`:21-25`); one caller at `:114` | constrains: the file gains `(import "prelude/string")`. No `def`, `declare` or `data` name in `prog/scriba/` collides with `string.chiral`'s or `ord.chiral`'s but `str-join` in `prog/scriba/render-str.chiral:22`, a file no root imports (`PRB-208`); `prog/scriba/command-loop.chiral` already imports `prelude/string`, so scriba's roots hold it today |
 | `str-split-lines`, `prog/scriba/str-edit.chiral:92-93`, `:694-707` | retired | imports `prelude/prelude` alone (`:16`); one caller at `:686` | constrains: the file gains `(import "prelude/string")`; `str-split-lines` keeps its name and calls `(str-split "\n" s)`; `str-split-lines-onto` and its declaration at `:93` go |
 | `split-lines`, `prog/resolve.prog:39-49` | `str-split "\n"` with one trailing empty piece dropped, `nil` on `""` (design question 9, as fixed by the audit) | its one caller is `:97`; the comment at `:39` reads the opposite of the body (design H5); the closure is `module/resolve`, `surface/sexp`, `ports/ports`, `ports/file` and `prelude/list`, and no top-level name in `prog/resolve.prog`, `lib/module/resolve.chiral`, `lib/surface/sexp.chiral` or `lib/ports/ports.chiral` collides with `string.chiral`'s (grep) | constrains: the file gains `(import "prelude/string")`; `split-lines` calls `str-split` and drops exactly one trailing `""`, written with the file's `rev-strs` (`:64`); the comment states that rule. `E299` serializes with this file (Order) |
-| `nb-bfind-from`, `lib/lowering/tal/bytes.chiral:354-379` | `start < 0` through the bounds routine, then `hlen - start < nlen` returning `-1` (design question 5, `E267`'s arm order) | the sum at `:358`, the compare at `:359`, the `-1` arm at `:373-377`, `nregs` 15. The routine is a member of `native-lib`, which every image carries whole (`lib/lowering/compile-emit.chiral:345-346`) | the wrap half agrees and needs no fail. The negative half: **refuses**, next row |
-| the ending, `E204`'s pure library | the negative arm ends *"as `E267`'s bounds arms end, `nb-arena-fail` with -22"* until `E176` builds (design question 6) | `pure-lib-offender` refuses at emit a `native-lib` routine whose `ti-call` names a routine outside `native-lib`, or which holds a `ti-sys` (`lib/lowering/compile-emit.chiral:291-299`, `:310-316`, applied at `:380-381`). `nb-arena-fail` is one `ti-sys 231` (`lib/lowering/tal/sys.chiral:118-123`) in `sys-lib` (`:2939`). Phase 37 pins the refusal by name: row E1 builds a compiler whose `nb-id` calls `nb-arena-fail` and wants *"nb-id calls nb-arena-fail outside native-lib"* (`tools/test/extern-honesty.sh:150-154`). `E267`'s arms are in `sys.chiral`, outside `native-lib`, which is why they may call it. `TInstr` holds no trapping instruction (`lib/lowering/tal/ir.chiral:21-37`) | **refuses**: §2 Refusals |
-| `nb-bslice`, `bytes.chiral:128-162` | out of this element's scope: *"Other callers of `str-sub` are `E176`'s"* (design §Position sweep, the slice row) | `PRB-209`'s owner line, written after the audit, assigns this element *"a run-time arm for a computed index past it"* (`records/lenses/problems.md` PRB-209). The routine tests `j < i` alone (`:150-151`) and copies `j - i` bytes (`:156-158`); the comment at `:131-132` says `j > len` faults and that `str-starts-with` depends on it | **refuses** on the same ending, and is ordered after `diagnostics/L6`, next rows |
-| the end arm's reach | not named | `docs/arcs/diagnostics-arc.md:280` holds `diagnostics/L6`, open and unminted: *"every call through `nb-bslice` whose range rests on a local guard is shown in range or repaired before `E176`'s trap ships"*. `str-starts-with` reads `(str-sub s 0 (str-len prefix))` (`lib/prelude/string.chiral:14-17`) and `complete-prefix` the same (`prog/scriba/completion.chiral:5-10`), each past the subject's end on a longer prefix (`docs/arcs/parts/diagnostics-L5.md:110-113`) | constrains: when the end arm lands, both consumers are rewritten to test the lengths first in the same commit, and `L6` is built before it (step 2) |
+| `nb-bfind-from`, `lib/lowering/tal/bytes.chiral:354-379` | `start < 0` through the bounds routine, then `hlen - start < nlen` returning `-1` (design question 5, `E267`'s arm order) | the sum at `:358`, the compare at `:359`, the `-1` arm at `:373-377`, `nregs` 15. The routine is a member of `native-lib`, which every image carries whole (`lib/lowering/compile-emit.chiral:345-346`) | agrees: the wrap half needs no fail, and the negative half is refused at check by the seat (rows below), so the routine holds no negative arm. ⚑ *TT-04: read "the negative half: **refuses**"* |
+| the ending, `E204`'s pure library | the negative arm ends *"as `E267`'s bounds arms end, `nb-arena-fail` with -22"* until `E176` builds (design question 6) | `pure-lib-offender` refuses at emit a `native-lib` routine whose `ti-call` names a routine outside `native-lib`, or which holds a `ti-sys` (`lib/lowering/compile-emit.chiral:291-299`, `:310-316`, applied at `:380-381`). `nb-arena-fail` is one `ti-sys 231` (`lib/lowering/tal/sys.chiral:118-123`) in `sys-lib` (`:2939`). Phase 37 pins the refusal by name: row E1 builds a compiler whose `nb-id` calls `nb-arena-fail` and wants *"nb-id calls nb-arena-fail outside native-lib"* (`tools/test/extern-honesty.sh:150-154`). `E267`'s arms are in `sys.chiral`, outside `native-lib`, which is why they may call it. `TInstr` holds no trapping instruction (`lib/lowering/tal/ir.chiral:21-37`) | not reached: no arm in this element ends the process (TT-04). It still refuses `E176`'s own trap inside `native-lib`, PRB-211's |
+| `str-find-from`'s declaration, `lib/prelude/prelude.chiral:85` | the start refined `(>= 0)` (design question 6 as amended) | `(extern str-find-from (-> Str Str I64 I64))`; a refinement atom is a constant or an operand level (`:122-127`), so `(>= 0)` is spellable; `E259`'s refined extern seats (`lib/memory/buf.chiral:41-47`) are the precedent | agrees: `(extern str-find-from (-> Str Str (refine I64 (>= 0)) I64))` |
+| the pin | a declaration at another type refused, as `E259`'s 23 names are | `load-extern-buf` keys a fixed type by name and refuses a mismatch with `jg-buf-type` (`lib/module/loader.chiral:614-625`, the refusal at `:620`), whose message names a buffer operation (`lib/typing/diag.chiral:483`); `erase.chiral:162` maps the name to `nb-bfind-from` whatever type declared it | constrains: a fixed-type entry for `str-find-from` and a judgment arm of its own beside `jg-buf-type` (`diag.chiral:116`, `:483`); the re-audit reads whether `diagnostics/V4`'s pinned files move with a new arm |
+| the callers | each start shown `(>= 0)` | 36 calls in 15 files (grep over `lib/`, `prog/`, `tools/`, comment lines excluded): one literal 0 (`prog/prose-lint.prog:189`), 12 sums, 23 binders. `E275`'s rules do not add (`lib/typing/refine.chiral:169-173`), so a sum into the seat is refused and the same sum let-bound and guarded once checks (`q6/sum.prog`, `q6/guard.prog`, design question 6). Step 1 removes `dispatch-table.chiral:51` and adds `su-splitn-go`'s call | constrains: step 2's caller rule |
+| the hand-TAL callers | not named | `nb-rb-own` (`lib/lowering/tal/sys.chiral:1678`) calls `nb-bfind-from` at `:1726` with a hit plus 4, and `:2122` with a record offset plus 19, by name below the surface seat | agrees: neither passes through the seat; their starts are non-negative by their routines, and `enforcement/N19`'s trapping byte instructions are the floor's line beneath them |
+| `nb-bslice`, `bytes.chiral:128-162` | out of this element's scope: *"Other callers of `str-sub` are `E176`'s"* (design §Position sweep, the slice row) | `PRB-209`'s owner line, written after the audit, assigned this element *"a run-time arm for a computed index past it"*; TT-04 returned it to `E176` (`records/lenses/problems.md` PRB-209). The routine tests `j < i` alone (`:150-151`) and copies `j - i` bytes (`:156-158`); the comment at `:131-132` says `j > len` faults and that `str-starts-with` depends on it | out of scope: `E176`'s beyond the split's own slices, which P1 holds by construction (TT-04) |
+| the end arm's reach | not named | `docs/arcs/diagnostics-arc.md:280` holds `diagnostics/L6`, open and unminted: *"every call through `nb-bslice` whose range rests on a local guard is shown in range or repaired before `E176`'s trap ships"*. `str-starts-with` reads `(str-sub s 0 (str-len prefix))` (`lib/prelude/string.chiral:14-17`) and `complete-prefix` the same (`prog/scriba/completion.chiral:5-10`), each past the subject's end on a longer prefix (`docs/arcs/parts/diagnostics-L5.md:110-113`) | out of scope with the end arm: `E176`'s, `L6` before it |
 | every image | the edits reach every image | step 2's routines sit mid-chain in `native-lib`, so every byte after them moves in every image (`compile-emit.chiral:345-346`). Phase 58's N61 compares each corpus root's `elf-sha256` to `tools/test/samples/e39/corpus.tsv`, re-recorded by `tools/test/effect-row.sh --record` (`:23-25`, `:88-89`); Phase 61's `Q` pins `q_no_buffer`'s ELF under the promoted compiler (`prog/gate-region-buffer.chiral:309`, the want at `:331`, `E265`'s note at `:563-567`); Phase 25's R6 compares the fixture's ELF under `E185_BASE_REV` byte for byte (`tools/test/apply-word.sh:147`, the header at `:38-46`, `E265`'s note at `:383`). Step 1 moves only the images whose closure holds `prelude/string` | constrains: step 1 re-records `corpus.tsv` for the rows it moves and expects `Q` and R6 unchanged, read off its own run; step 2 re-records `corpus.tsv`, re-pins `Q` and moves `E185_BASE_REV`'s default, as `E265` steps 1 and 2 do (`docs/elements/specs/E265-transparent-one-field-type-single-SPEC.md` §2, every image) |
 | `nb-bslice`'s arm tags | not named | the comment at `bytes.chiral:134-146` records that swapped `ti-tcase` arms on a comparison survive two generations and collapse at gen3 | constrains: step 2 builds to gen3 and compares gen2 with gen3 whatever the first agreement reads |
 | Phase 19's G9 | prose-lint's totals unchanged | `tools/test/matcher.sh:518-539` compares `prog/prose-lint.prog`'s eight totals over `docs/arcs`, `docs/decisions` and `docs/definitions` to the awk tool's, and `prog/prose-lint.prog` splits at `:206` and `:251` | agrees: G9 green beside the baseline is the row |
@@ -112,31 +129,24 @@ it cannot end itself; this run fetched nothing for it.
 
 - **Constraints carried into §3:** the reversal is a private `su-rev-onto`; the walk calls
   the unrefined loop and the refined seats stay on the surface; three retiring files gain
-  `(import "prelude/string")`; step 1 converges at `C1 == C2` and step 2 at `C2 == C3`
+  `(import "prelude/string")`; `str-find-from`'s start is refined and pinned, each
+  computed start let-bound and guarded once or its parameter's seat refined; step 1
+  converges at `C1 == C2` and step 2 at `C2 == C3`
   with gen3 run; the image pins move with the step that moves them; `E299` and `E300` are
   one writer at a time with this element; Phase 106.
-- **Refusals:** the bounds ending inside `native-lib`. Design question 6 resolves the
-  negative start of `nb-bfind-from` to end through the bounds class's one fail routine,
-  `E176`'s, and in the interim through `nb-arena-fail` with -22. `E204` (built
-  2026-09-30, `491936ed`) refuses that call from a `native-lib` routine at emit
-  (`compile-emit.chiral:310-316`, `:380-381`), and `nb-arena-fail` cannot join
-  `native-lib` because it holds a `ti-sys` (`sys.chiral:121-123`). The end arm
-  `PRB-209` asks of `nb-bslice` meets the same refusal, and so does `E176`'s own trap:
-  `docs/arcs/parts/diagnostics-L5.md:332-339` reads Shape E as constructible because a
-  `ti-call` by name out of `native-lib` resolves, a measurement of 2026-09-10 that `E204`
-  overtook. Not re-decided here. The `revisit` is on `docs/arcs/parts/text-tools-P6.md`
-  question 6, trigger this run; the same ground moves under `diagnostics-L5.md`'s Shape E
-  and `docs/decisions/decision-bounds-trap-form.md`, which sends a `Bits` load past its
-  buffer to that routine. The forms the tree already admits: a `TInstr` that ends the
-  process inline (none exists, `ir.chiral:21-37`); `E204` admitting the class's fail
-  routine as substrate, as it admits arena growth (`compile-emit.chiral:296-297`); the fail
-  routine built inside `native-lib` by a form `E204` reads as pure. Each is a decision
-  outside this element.
+- **Refusals:** none left in this element. ⚑ *2026-11-09, TT-04: this bullet held the
+  bounds ending inside `native-lib`. Design question 6 ended the negative start of
+  `nb-bfind-from` through `E176`'s routine and in the interim through `nb-arena-fail` with
+  -22; `E204` (built 2026-09-30, `491936ed`) refuses that call from a `native-lib` routine
+  at emit (`compile-emit.chiral:310-316`, `:380-381`), and `nb-arena-fail` cannot join
+  `native-lib` because it holds a `ti-sys` (`sys.chiral:121-123`). The revisit refused the
+  negative start at check and returned `nb-bslice`'s end arm to `E176`. The same refusal
+  still meets `E176`'s own trap, `docs/arcs/parts/diagnostics-L5.md:332-339`'s Shape E and
+  `docs/decisions/decision-bounds-trap-form.md`, which PRB-211 holds.*
 
 ## 3. Change plan (ordered, commit-sized)
 
 Three commits and two promotions. Steps 1 and 2 are compiler source; step 3 is the gate.
-Step 2 is held until the revisit settles its two ending arms and `diagnostics/L6` is built.
 
 ### Step 0: re-checks, no commit
 
@@ -231,48 +241,64 @@ Step 2 is held until the revisit settles its two ending arms and `diagnostics/L6
 > consecutive agree, a non-empty check before every `cmp`, a stop at `C4`. A comment-only
 > edit counts.
 
-### Step 2: `bytes.chiral`, the wrap-free bound and the two ending arms (HELD)
+### Step 2: the find's start seat, its pin, the callers' guards, the wrap-free bound
 
-Held until the revisit of design question 6 names an ending `native-lib` can reach, and
-until `diagnostics/L6` is built (`docs/arcs/diagnostics-arc.md:280`). The wrap half needs
-neither and lands in this same build, so `nb-bfind-from` is edited once.
-
-- **Target:** `lib/lowering/tal/bytes.chiral`; `lib/prelude/string.chiral`
-  (`str-starts-with`); `prog/scriba/completion.chiral` (`complete-prefix`);
-  `tools/test/samples/e39/corpus.tsv`; `prog/gate-region-buffer.chiral` (`Q`'s want and
-  a note at its end).
+- **Target:** `lib/prelude/prelude.chiral` (`str-find-from`'s declaration at `:85`);
+  `lib/module/loader.chiral` (the pin); `lib/typing/diag.chiral` (its judgment);
+  `lib/lowering/tal/bytes.chiral` (`nb-bfind-from-t`); the call sites step 2's census
+  lists, at `a7c6c699` in `lib/prelude/string.chiral`, `lib/protocol/wire.chiral`,
+  `lib/evidence/pin-text.chiral`, `lib/evidence/gate-judge.chiral`,
+  `prog/shape-census.prog`, `prog/gate-shamir.chiral`, `prog/gate-test-floor.chiral`,
+  `prog/gate-i64-str.chiral`, `prog/scriba/str-edit.chiral`,
+  `prog/scriba/chiral-mode.chiral`, `prog/prapanca/chatter/orchestrate.chiral`,
+  `prog/prapanca/chatter/egress.chiral` and `prog/prapanca/core/flow.chiral`;
+  `tools/test/samples/e39/corpus.tsv`; `prog/gate-region-buffer.chiral` (`Q`'s want and a
+  note at its end).
 - **Change:**
-  - `nb-bfind-from-t` (`:354-379`): `start < 0` first, ending through the ending the
-    revisit names; then `hlen - start` by `op-sub` and `op-lti` against `nlen`, true
-    answering `-1` as `:373-377` does; else the match walk at `:361-372` unchanged. With
-    `start >= 0` and `hlen >= 0` the difference cannot wrap, so `2^63 - 1` answers `-1`.
-    The comment above the routine states the two arms and their order, `E267`'s
-    (`docs/elements/specs/E267-pool-read-returns-bytes-alone-SPEC.md:203-204`).
-  - `nb-bslice-t` (`:147-162`): `j > len`, with `len` from `ti-blen` of the subject,
-    tested before the copy and ending through the same ending; the inverted arm and the
-    copy arm unchanged. The comment at `:128-132` is rewritten to state the end arm and
-    that the start and inverted arms are `E176`'s.
-  - `str-starts-with` (`string.chiral:14-17`) and `complete-prefix`
-    (`completion.chiral:5-10`) answer `false` when the prefix is longer than the subject
-    before they slice, and their comments drop the clamp claim.
-  - A census before the edit, in the commit message: every `str-find-from` call
-    (40 non-comment lines today, grep) with its start classified as a literal at or
-    above 0, a hit plus a positive length, or guarded, so no suite path reaches the
-    negative arm by an unguarded value.
+  - `prelude.chiral:85` reads `(extern str-find-from (-> Str Str (refine I64 (>= 0)) I64))`.
+  - `loader.chiral`: `str-find-from` gets a fixed type and is refused at any other by a
+    judgment of its own beside `jg-buf-type`, in `load-extern-buf`'s form (`:614-625`);
+    `diag.chiral` gains the arm at `:116` and its message beside `:483`.
+  - `nb-bfind-from-t` (`:354-379`): the sum at `:358` and the compare at `:359` become
+    `hlen - start` by `op-sub` and `op-lti` against `nlen`, true answering `-1` as
+    `:373-377` does; else the match walk at `:361-372` unchanged. No `start < 0` arm: the
+    seat holds the floor for every admitted call and the two hand-TAL callers pass
+    non-negative starts (§2). With `start >= 0` and `hlen >= 0` the difference cannot wrap,
+    so `2^63 - 1` answers `-1`. The comment above the routine states the bound, `E267`'s
+    form (`docs/elements/specs/E267-pool-read-returns-bytes-alone-SPEC.md:203-204`), and
+    that the start's floor is the declaration's.
+  - The callers, by one rule. A literal at or above 0 stays. A sum, each in the tree a hit
+    or a hit plus a positive literal or a `str-len`, is let-bound and guarded once,
+    `(case (<i k 0) (true …) (false …))`; it is under 2^59, so the true arm cannot run, and
+    its body is the caller's own not-found answer (design §7, "Left to the SPEC"). A
+    binder bound in the same def to such a value is guarded the same way. A parameter takes
+    the refined seat on its def, and that def's callers are classified by this rule in
+    turn. A parameter one of whose callers can pass a negative value is a reachable
+    negative start, `PRB-206`'s route, and stops the step for a `revisit`; it is never
+    answered by a guard returning not-found.
+  - A census before the edit, in the commit message: every `str-find-from` call after
+    step 1 (36 at `a7c6c699`, less `dispatch-table.chiral:51`, plus `su-splitn-go`'s), its
+    start classified as a literal, a sum, a local binder or a parameter, each parameter
+    traced to its def's callers.
 - **Order inside the step:**
-  1. Edit `bytes.chiral`'s wrap half alone and build `C1`; run step 3's W rows with `C1`
-     as the compiler under test: W green. `C1` is discarded.
-  2. Complete the edit. Run the BUILD RULE to gen3: `C1`, `C2`, `C3`, a non-empty check
-     before every `cmp`, `C2 == C3` the expected first agreement, and gen2 compared with
-     gen3 whatever it reads (`bytes.chiral:134-146`).
-  3. With the candidate: `effect-row.sh --record` re-records `corpus.tsv`, its diff
-     moving `elf-sha256` alone; `Q` re-pinned at `gate-region-buffer.chiral:331` from the
+  1. Edit `bytes.chiral`'s bound alone and build `C1`; run step 3's W rows with `C1` as the
+     compiler under test: W green. `C1` is discarded.
+  2. Guard the callers under today's unrefined declaration. Every root importing an edited
+     file compiles, and its subjects' output is unchanged.
+  3. Refine the declaration and add the pin. `bin/chirality check` on every root; a
+     refusal is a caller step 2 missed, classified by the same rule. Step 3's N rows run.
+  4. Run the BUILD RULE to gen3: `C1`, `C2`, `C3`, a non-empty check before every `cmp`,
+     `C2 == C3` the expected first agreement, and gen2 compared with gen3 whatever it reads
+     (`bytes.chiral:134-146`).
+  5. With the candidate: `effect-row.sh --record` re-records `corpus.tsv`, its diff moving
+     `elf-sha256` alone; `Q` re-pinned at `gate-region-buffer.chiral:331` from the
      candidate, with a dated note appended at the file's end as `E265`'s; Phase 25 red at
-     R6 alone, R1 to R5 ok, which step 3 closes; the suite otherwise green beside step 1's
-     state with every subject's output unchanged.
-  4. Promote.
-- **Size:** `bytes.chiral` about 15 lines; two consumers 4 lines each; `corpus.tsv`
-  re-recorded; `Q` re-pinned with a six-line note. S.
+     R6 alone, R1 to R5 ok, which step 3 closes; Phase 37 green; the suite otherwise green
+     beside step 1's state with every subject's output unchanged.
+  6. Promote.
+- **Size:** `bytes.chiral` about 8 lines; the declaration one; the pin and its judgment
+  about 15; about 35 call sites at 2 to 4 lines each; `corpus.tsv` re-recorded; `Q`
+  re-pinned with a six-line note. M.
 - **Commit:** one, by pathspec, naming `C2 == C3`, gen2 against gen3, and the census.
 
 ### Step 3: Phase 106
@@ -280,7 +306,8 @@ neither and lands in this same build, so `nb-bfind-from` is edited once.
 - **Target:** new `prog/gate-split.chiral` (the judge), new `tools/test/split.sh` (the
   driver), new `tools/test/samples/e302/` (the subjects), one line of
   `tools/test/run-tests.sh`, `tools/test/apply-word.sh` (`E185_BASE_REV`'s default, after
-  step 2), the ledger row at `docs/elements/ledger.md:555`, the roster row in
+  step 2), the ledger row at `docs/elements/ledger.md:555` and `E302`'s catalog row, both
+  rewritten to the amended packet (design §6, ⚑ TT-04), the roster row in
   `docs/arcs/text-tools-arc.md`, rows appended at the end of
   `records/text-tools.md`.
 - **Change:** §4's rows and mutants. The subjects import `prelude/prelude`,
@@ -306,9 +333,8 @@ neither and lands in this same build, so `nb-bfind-from` is edited once.
 - **Build:** no compiler source changes. The step re-checks that none of its files is in
   `prog/compiler.prog`'s closure.
 
-Rows that need step 2 (W, N, P2) are written in step 3 and run once step 2 lands; until
-then the driver prints them `held` with the revisit named, and the phase is not
-registered.
+Rows W and N need step 2, and step 3 lands after it, so the phase registers with every row
+live.
 
 ## 4. Conformance gate
 
@@ -316,7 +342,7 @@ registered.
   160,160,032 B at 160,000 B and 640,320,032 B at 320,000 B, and the 1,024 MB cap kills it
   at 640,000 B (design §2, `p6/split-cost.prog`); `str-find-from "abc" "b"` at
   `9223372036854775807` dies of SIGSEGV, exit 139 (`p6/wrap.prog`); `(str-len (str-sub
-  "abc" 0 99))` exits 99 (`p6/audit/slice.prog`).
+  "abc" 0 99))` exits 99 (`p6/audit/slice.prog`), which this element leaves to `E176`.
 - **Expected:** Phase 106 green with every row `ok` and each mutant's red set as predicted.
   - **S, today's pieces over every caller** (the census row): for each distinct literal
     separator step 0 counted (`"\n"`, `" "`, `"\t"`, `","`, `"\""`, `` "`" ``, `"  "`)
@@ -348,15 +374,16 @@ registered.
   - **W, the wrap (`PRB-206`, needs step 2):** `str-find-from "abc" "b"` at
     `9223372036854775807` and at `9223372036854775806` answers `-1`; at start 1 answers 1;
     at start 2, `hlen - nlen`, answers `-1` for `"b"` and 2 for `"c"`.
-  - **N, the negative start (needs step 2):** `str-find-from "abc" "b"` at `-5` ends
-    through the ending the revisit names, its status and stderr as that ending states;
-    today it answers 2 after reading before the cell (`docs/arcs/parts/enforcement-N20.md:93`).
+  - **N, the negative start (`PRB-206`, needs step 2):** N1 `(str-find-from "abc" "b" -5)`
+    and the same at `-1` refused by `bin/chirality check` with *"cannot prove
+    refinement"*, and at `0` checking; N2 a program declaring
+    `(extern str-find-from (-> Str Str I64 I64))` refused at load with the pin's message;
+    N3 a start bound by a guarded sum, the form step 2 writes, checking and answering as
+    today. Today `-5` answers 2 after reading before the cell
+    (`docs/arcs/parts/enforcement-N20.md:93`).
   - **P, the slice (`PRB-209`):** P1, by construction: for every S input, the pieces'
     lengths plus the separator's length times the piece count less one equal `str-len s`,
-    and every piece equals `ref-str-split`'s, so no piece reads past its source. P2 (needs
-    step 2): `(str-len (str-sub "abc" 0 99))` ends through the ending the revisit names,
-    and `str-starts-with "abcd" "ab"` and `complete-prefix "abcd" "ab"` answer `false`
-    with exit 0.
+    and every piece equals `ref-str-split`'s, so no piece reads past its source.
   - **G, the consumers:** Phase 19's G9 green, prose-lint's eight totals unchanged over
     its corpus (`tools/test/matcher.sh:518-539`).
 - **Named phase:** Phase 106, `tools/test/split.sh`, judged by `prog/gate-split.chiral`.
@@ -375,8 +402,10 @@ registered.
     over `str-len s`.
   - MW (needs step 2), the sum restored in `nb-bfind-from`, a compiler built by
     `mutant_build`: W red, SIGSEGV exit 139.
-  - MN (needs step 2), the negative arm dropped, a compiler: N red, answering 2.
-  - MA (needs step 2), `nb-bslice`'s end arm dropped, a compiler: P2 red, exit 99.
+  - MN1 (needs step 2), the refinement dropped from `str-find-from`'s declaration, over a
+    scratch `lib/`: N1 red, `-5` checking and answering 2.
+  - MN2 (needs step 2), the pin dropped, a compiler: N2 red, the bare declaration
+    loading.
   - The one-byte dispatch carries no correctness mutant: sent to `su-splitn-go`, every
     piece is the same and only speed moves, as `E304`'s aligned head carries none
     (`docs/elements/ledger.md:557`). A wall clock over 32,000,000 bytes is recorded beside
@@ -387,19 +416,20 @@ registered.
   Phase 61 green against `Q` (unchanged after step 1, re-pinned after step 2), Phase 25
   green against the moved base revision after step 3.
 - **Done when:** Phase 106 is green with MS, MT, MR, MB, ML and MP each reading its
-  predicted red set; after step 2, W, N and P2 green with MW, MN and MA reading theirs;
+  predicted red set; W and N green with MW, MN1 and MN2 reading theirs;
   step 1's promoted binary came out of `C1 == C2` and step 2's out of `C2 == C3` with gen3
   run; the A figures before and after are in `records/text-tools.md`.
 
 ## 5. Residue and links
 
 - **Deliberately unbuilt:**
-  - The ending of the negative-start arm and of `nb-bslice`'s end arm: the `revisit` of
-    `docs/arcs/parts/text-tools-P6.md` question 6 this run triggers, with
-    `diagnostics-L5.md`'s Shape E and `docs/decisions/decision-bounds-trap-form.md` on
-    the same ground (§2 Refusals).
-  - The guard audit the end arm pulls in: `diagnostics/L6`, open and unminted
-    (`docs/arcs/diagnostics-arc.md:280`).
+  - `nb-bslice`'s end arm, `str-sub` past its end outside the split's own slices
+    (`PRB-209`): `E176`, after `diagnostics/L6` (`docs/arcs/diagnostics-arc.md:280`);
+    where its ending sits under `E204` is PRB-211's, with `diagnostics-L5.md`'s Shape E
+    and `docs/decisions/decision-bounds-trap-form.md` on the same ground.
+  - `diagnostics/L8`'s `nb-bfind-from` item (`docs/arcs/diagnostics-arc.md:282`):
+    discharged by the seat for every call the loader admits; the row's edit is the
+    diagnostics arc's.
   - `nb-bslice`'s start and inverted arms, and the bounds routine itself: `E176`.
   - The word-wide find: `E304`, over `E250`, `E245` and `E247`.
   - A type-level bound tying a `str-sub` index to its string's length: `Str` carries no
