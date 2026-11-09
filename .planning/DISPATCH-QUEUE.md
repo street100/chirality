@@ -1388,3 +1388,5 @@ LOCK bin/chirality-bin: 5ac3cc62 for E277 from `fe255002`.
 
 **Added after the E309 SPEC (blocked at step 3).** Phase 110. The lowering refuses `(x64-at bt)` (`specialize-singleton` finds only a constant-global `Mach`; probe sp1 "lambda stays upper"), so `LE47` owes a revisit choosing R-a (`bt` in five `Mach` slots, sp3) or R-b (a global read from the pin, sp2). `tools/bench/crypto-kernel.sh:274`'s needle breaks. `E300` has no SPEC yet. Queue: **MO168** `revisit` `LE47`'s shape; **MO169** `design-to-spec` on `E300`.
 RELEASE bin/chirality-bin: 5ac3cc62, E277 at `b95fdeef` (binary `725b93d8`, 2,060,664 B). E263 (294b32ac) is next per the agreed order; this lane's next is E278 with E279.
+LOCK bin/chirality-bin: 294b32ac for E263 from `3b3356f8` (binary `725b93d8`).
+SUITE: 294b32ac running /workspace/wt-294b32ac/w263 from the E263 build's step 0.
