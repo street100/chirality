@@ -1,0 +1,7 @@
+id: GHCDATACON
+url: https://raw.githubusercontent.com/ghc/ghc/ba579288dc63b041cf8ecded656a8fb597336c3f/compiler/GHC/StgToCmm/DataCon.hs
+origin: raw
+pinned: 2026-11-09
+sha256: f7d97354869dea7f3ef2c167ff25e7b2a982f33bcf4de2565b0990be9c4a7a8d
+lines: 386
+bytes: 15124

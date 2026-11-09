@@ -1,0 +1,7 @@
+id: GHCCSE
+url: https://raw.githubusercontent.com/ghc/ghc/ba579288dc63b041cf8ecded656a8fb597336c3f/compiler/GHC/Core/Opt/CSE.hs
+origin: raw
+pinned: 2026-11-09
+sha256: e09226e5f07c45f5c78938920b23f583d6f8475ddafefb92513b942441358ed0
+lines: 937
+bytes: 35063

@@ -2671,3 +2671,12 @@
 - checked:  2026-11-08
 - owner:    `file-types/K7`, opened 2026-11-08
 
+### PRB-195 the kernel writes into a caller's immutable `Bytes`, and an interned literal changes
+
+- state:    OPEN
+- found:    2026-11-08, by `emitted-speed/X16`'s design (`docs/arcs/parts/emitted-speed-X16.md`)
+- claim:    `nb-poll`, `nb-sys-getdents64` and `nb-sys-wait4` hand the kernel a caller's cell typed as immutable `Bytes` to write into. Literals are interned, so the write lands in the one shared copy.
+- measured: Pass the literal `"00000000"` to `nb-poll`, then print the same literal: it reads `000000 \0`. Probe `p/alias1.prog` under the session scratchpad's `x16/`.
+- checked:  2026-11-08
+- owner:    `memory-discipline/M16`, opened 2026-11-08
+

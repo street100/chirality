@@ -1,0 +1,7 @@
+id: GHCCOREUTILS
+url: https://raw.githubusercontent.com/ghc/ghc/ba579288dc63b041cf8ecded656a8fb597336c3f/compiler/GHC/Core/Utils.hs
+origin: raw
+pinned: 2026-11-09
+sha256: 3ee19bf187f9f2eca0cc43e29b9f477236761ede3bd6e92b0710f4cae04f5449
+lines: 3554
+bytes: 142785

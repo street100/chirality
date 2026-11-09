@@ -1,0 +1,7 @@
+id: LLVMEARLYCSE
+url: https://raw.githubusercontent.com/llvm/llvm-project/805a81bd50ea1134f9816e4f328f5242a36a767b/llvm/lib/Transforms/Scalar/EarlyCSE.cpp
+origin: raw
+pinned: 2026-11-09
+sha256: caf3d288d41e69ffda35f2f5cf0fdc18a5e6744aca4e2e5759d0baae60aa8c8f
+lines: 1858
+bytes: 73311
