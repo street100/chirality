@@ -32,7 +32,7 @@ are under the session scratchpad's `m16/`, each one `bin/chirality run` containe
   this seat (`lib/runtime/supervisor.chiral:120`).
 - **Unblocks:** `emitted-speed/X16`'s sharing. A pure computation numbered once or a
   constant cell placed in the image is sound only if no crossing writes a `Bytes`
-  (`docs/arcs/parts/emitted-speed-X16.md:142-150`).
+  (`docs/arcs/parts/emitted-speed-X16.md:150-160`).
 
 ## 2. What the tree holds
 
@@ -79,22 +79,46 @@ with `nb-copy` and issue no syscall on the buffer (`:1229-1263`), so they belong
 Shard 6 and `memory-discipline/M15`, outside this row's position.
 
 **What the census corrects.** PRB-195 names `nb-sys-getdents64` and `nb-sys-wait4`
-beside `nb-poll`, following `emitted-speed-X16.md:144-148`. Both wrappers do take a
+beside `nb-poll`, following `emitted-speed-X16.md:150-154`. Both wrappers do take a
 caller's cell, but no surface name reaches either (q1), and every call site in the tree
 hands them a cell allocated in the same hand-TAL chain. The routes from a program's
 `Bytes` to a kernel write are two: `nb-poll` and the undeclared key `poll`.
+
+The census is closed under the call graph. A program extern lowers only through a
+routing key: a `crossing-wraps` row (`lib/lowering/tal/crossing-wraps.chiral:13-58`), a
+`prim2lib-table` row (`lib/lowering/tal/erase.chiral:112-156`) or a native operator,
+and every other name reads `extern does not lower` (probe a1, the wrapper name
+`nb-sys-poll` itself). The scratchpad's `m16/census.py` walks every `ti-fn` under
+`lib/lowering/tal/` and marks each parameter a routine hands to a `ti-bput`, a
+`ti-sput` or a pointer argument of a `ti-sys`, directly or through a callee. Of the
+keys' targets, only `nb-sys-poll` hands a parameter to a syscall that writes it. The
+rest pass a parameter to `write` 1, `openat` 257 or a setting `ioctl` 16 (`TCSETS`,
+`TIOCSWINSZ`, `TIOCSPTLCK`, `tty.port:28-29`, `pty.port:42`), which the kernel only
+reads, and no `prim2lib-table` target writes a parameter cell.
+
+Two more poll seats are outside the reach of a program value. `nb-rb-loop`'s timeout
+comes from `nb-rb-tmo`, capped at 60000 (`sys.chiral:1480-1484`). `poll2`
+(`sock.port:71`) has no routing key, and its cell would be `nb-pollfd-fill`'s fresh
+16 B (`sys.chiral:316-317`).
 
 ### 2.2 Probes
 
 | probe | text | result |
 |---|---|---|
-| X16's `p/alias1` | the literal `"00000000"` to `nb-poll`, the literal printed again | `000000 \0` (`emitted-speed-X16.md:142`) |
+| X16's `p/alias1` | the literal `"00000000"` to `nb-poll`, the literal printed again | `000000 \0` (`emitted-speed-X16.md:146`) |
 | q1 | `(extern nb-sys-getdents64 (=> I64 Bytes I64))` called on a literal | `extern does not lower: nb-sys-getdents64`, rc 1 |
 | q2 | `(extern poll (=> Bytes I64 I64 I64))` declared by the program, called on `"00000000"`, the literal printed | `000000 ^@`, rc 0: the undeclared key rewrites a literal as `nb-poll` does |
 | q3 | Shape A on today's floor: `nb-poll` declared at `(=> (0 s Region) (0 n I64) (Bbuf s n) I64 I64 I64)`, an 8 B `Bbuf` filled with fd 0 and POLLIN inside `(seal I64 (row top) …)` in a `=>` def, `revents` read with `bbuf-get` | `r=1001` under `< /dev/null`: one fd ready, POLLIN read back. The quantity-0 binders erase, so `nb-sys-poll` received `(cell, 1, ms)` unchanged |
 | q4 | `(read 0 -16)` in a checked program | SIGSEGV, rc 139, with 200 B of stdin and with `/dev/null` alike: the crash is the fresh cell's negative length, before any byte arrives |
+| q5 | q4 at a count of 2^58 and of 2^40 | rc 1 with no output, each: the arena refuses the allocation, the named limit `bbuf-new`'s ceiling leaves |
+| a1 | `(extern nb-sys-poll (=> Bytes I64 I64 I64))`, the wrapper's own name, called on a literal | `extern does not lower: nb-sys-poll`, rc 1 |
+| f1 | `memory/buf` imported, then `(data Bbuf ((s Region) (n I64)) (mkbb (b Bytes)))` | `load: data redeclared: Bbuf`, rc 1 |
+| f2 | no `memory/buf`: the program's own `Bbuf` with the constructor `mkbb`, its own `nb-poll` at Shape A's text, called in a seal on `(mkbb literal)` at `n` 1000 | loads and runs, rc 0, the literal intact: the kernel wrote into the constructor's cell. A forged buffer reaches the seat through a program's own declaration |
 
-q3 is also an instance of the hole `enforcement/N70` owns: a program declares a
+Re-measured 2026-11-08 at `689ffaa6` by the audit (q2, q3, q4, q5, a1, f1, f2, each
+under 20 MB and 1 s).
+
+q3 and f2 are instances of the hole `enforcement/N70` owns: a program declares a
 compiler-known name at a type of its choosing, and it loads.
 
 ### 2.3 The pieces this row composes
@@ -128,6 +152,14 @@ https://docs.rs/nix/latest/nix/poll/fn.poll.html, each read 2026-11-08. They are
 to an `FD` row with `tools/xlat/xlat.sh` pins. FD-185 covers the classes and leaves this
 fork out.
 
+The kernel limits §5 leans on are unpinned too. Linux v6.12 `fs/select.c` declares
+`SYSCALL_DEFINE3(poll, struct pollfd __user *, ufds, unsigned int, nfds, int,
+timeout_msecs)` (`:1068-1069`), refuses `nfds > rlimit(RLIMIT_NOFILE)` (`:987`) and
+treats every negative timeout as none (`:1074`). `fs/read_write.c` takes `read`'s
+count as `size_t` (`:720`) and caps it at `MAX_RW_COUNT`, `INT_MAX & PAGE_MASK`
+(`include/linux/fs.h:2681`). Each was fetched from the `v6.12` tag on 2026-11-08 into
+the session scratchpad's `m16src/`, and the same `FD` row owes their pins.
+
 ## 3. The delta
 
 1. `nb-poll` takes a `Bytes` and a count. It needs a buffer type at the seat and a count
@@ -138,7 +170,7 @@ fork out.
    program (q4). This is the alloc-inside half of Shard 7's first class.
 4. Nothing pins the floor seats as unreachable. The six caller-cell wrappers other than
    `nb-poll`'s are safe because every call site in `sys.chiral` hands a fresh cell and no
-   routing key names them. No gate reddens if a key is added.
+   routing key reaches them (§2.1's census). No gate reddens if a key is added.
 5. `nb-poll`'s timeout goes to the kernel's `int` with nothing checking its width
    (Shard 7 class 5).
 6. `poll-fds` and `stdin-readable` are rewritten onto the buffer. Shilpa and
@@ -199,13 +231,13 @@ one extern's type, one wrapper, two refinements, two callers and a gate.
 |---|----------|-------------|-------------------|
 | 1 | The count: refined against the size, or derived from the cell? | RESOLVED: derived | A refinement on a computed count is refused when the kernel cannot prove it, with no run-time fallback (`lib/typing/kernel.chiral:1636-1648`, cited at `docs/arcs/memory-discipline-arc.md:238`). `poll-fds` computes its count. Derived is construction, `nix`'s form. `nfds` reads the length word, which is the used length after `bbuf-used` (`buf.chiral:7-8`) and never above `n` |
 | 2 | The key `poll` | RESOLVED: cut | `E262` step 1 already cuts it (`E262-…-SPEC.md:62`). If `M16` builds first it makes the cut, and `E261`'s P4-4 fixture reads `extern does not lower` as `E262`'s SPEC records |
-| 3 | The caller-cell floor wrappers other than poll's | RESOLVED: kept, pinned unreachable | The TAL floor carries no `Bytes`/`Bbuf` distinction to type. Every call site hands a fresh cell (§2.1), so the hold is reach: a judge row reads `crossing-wraps` and `prim2lib-table` and refuses any key routed to `nb-sys-getdents64`, `nb-sys-wait4`, `nb-sys-clock-gettime`, `nb-sys-pipe` or `nb-sys-nanosleep`, and any key other than `nb-poll` routed to `nb-sys-poll` |
+| 3 | The caller-cell floor wrappers other than poll's | RESOLVED: kept, pinned unreachable | The TAL floor carries no `Bytes`/`Bbuf` distinction to type. Every call site hands a fresh cell (§2.1), so the hold is reach: a judge row reads `crossing-wraps` and `prim2lib-table` and walks each key's wrapper through the TAL call graph, as `census.py` does (§2.1). It refuses a key whose wrapper hands one of its own parameters to the written seat of `nb-sys-getdents64`, `nb-sys-wait4`, `nb-sys-clock-gettime`, `nb-sys-pipe` or `nb-sys-nanosleep`, or to a `ti-bput` or `ti-sput`, and any key other than `nb-poll` that reaches `nb-sys-poll` with a parameter. A direct-route check alone misses a routed composite that passes its parameter down, the shape of `nb-cgw-pass` (`sys.chiral:2413`, §2.1) |
 | 4 | `read` and `read-key`'s count | RESOLVED: refined `(refine I64 (> 0) (< 576460752303423488))` | `sock-recv`'s precedent (`sock.port:69`), with `bbuf-new`'s ceiling (`buf.chiral:59`). Every call site in `lib/` and `prog/` passes a literal: 65536 at 15 sites (`lib/lowering/compile-all.chiral:74` and `prog/shilpa/tools-fs.chiral:39` among them), 32 at 3, 1 at 2, so no caller changes. q4 is the hole it closes |
-| 5 | The timeout's width | RESOLVED: refused before the call | Shard 7 class 5 (`docs/banks/attack-position.md`, "Shard 7, the crossing") says "a value above refused before the call". `nb-sys-poll` returns `-22` for a timeout outside `[-1, 2147483647]` and issues no syscall. `wait-ms` (`lib/runtime/supervisor.chiral:58-63`) can exceed the bound for an alarm 25 days out. Its fix is a clamp at the caller, which knows waking early is harmless, and the SPEC carries it |
-| 6 | Order against `E262` | RESOLVED: either, one row moves | `E262`'s leaf pins `nb-poll` at its port text. Whichever builds second carries `M16`'s text in that row and its pinned fixture. Until `E262` builds, a program may redeclare `nb-poll` at `Bytes` (q3's form), so PRB-195 closes for every program only once both have built |
+| 5 | The timeout's width | RESOLVED: refused before the call | Shard 7 class 5 (`docs/banks/attack-position.md`, "Shard 7, the crossing") says "a value above refused before the call". `nb-sys-poll` returns `-22` for a timeout outside `[-1, 2147483647]` and issues no syscall. The kernel reads the low 32 bits as an `int` and treats any negative one as none (`fs/select.c:1068-1074`, §2.4), so 4294967296 would poll with no wait. The tree writes none as `-1` (`lib/runtime/supervisor.chiral:57`), and refusing the other negatives costs no caller. The check lives in the wrapper, so `nb-rb-loop` and a later `poll2` wrapper carry it too, and `nb-rb-tmo`'s cap of 60000 keeps it from firing in the bounded run (§2.1). `wait-ms` (`lib/runtime/supervisor.chiral:58-63`) can exceed the bound for an alarm 25 days out. Its fix is a clamp at the caller, which knows waking early is harmless, and the SPEC carries it |
+| 6 | Order against `E262` | RESOLVED: either, one row moves | `E262`'s leaf pins `nb-poll` at its port text. Whichever builds second carries `M16`'s text in that row and its pinned fixture. Until `E262` builds, a program may redeclare `nb-poll` at `Bytes` (q3's form), or `read` and `read-key` unrefined, or declare its own constructor-bearing `Bbuf` with its own `nb-poll` (f2). `E262` step 1 pins all 43 crossing rows at their port texts and its B9 pins `E259`'s five carriers with no constructor (`docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md:151-162`), which closes all three. PRB-195 and PRB-198 close for every program only once both have built; until then they close for every program that takes the names from `lib/ports/` |
 | 7 | Order against `E84` | RESOLVED: independent | `E84`'s builder is append-only, a cursor in its type and each byte written once (`docs/banks/attack-position.md:72`). The kernel writes `revents` over entries the program wrote, so the builder cannot carry this seat. `E84` narrows `bbuf-put` to a byte. `M16`'s fill writes every byte masked `(band x 255)`, so either order checks. Whichever lands second re-checks `poll.chiral` |
 | 8 | Order against `E83` | RESOLVED: independent | Shard 5 names PRB-177 as one overrun route into a freed cell (`docs/banks/attack-position.md:119`). `E83`'s side store holds without this row, so neither blocks the other. Landing `M16` first removes that route from `E83`'s residual |
-| 9 | Order against `X16` | RESOLVED: `M16` first | `X16`'s sharing and constant cells assume no crossing writes a `Bytes` (`emitted-speed-X16.md:144-150`). `stdin-readable`'s buffer is a literal-built value (`command-loop.chiral:170`) that a constant cell would place in the image |
+| 9 | Order against `X16` | RESOLVED: `M16` first | `X16`'s sharing and constant cells assume no crossing writes a `Bytes` (`emitted-speed-X16.md:150-160`). Its preconditions name `M16` and `E274`'s extern honesty (`:402-403`), which is built on `E262`'s leaf, so question 6's redeclaration hole is closed before `E296` or `E297` builds. `stdin-readable`'s buffer is a literal-built value (`command-loop.chiral:170`) that a constant cell would place in the image |
 
 No NEEDS-AUTHOR.
 
@@ -218,9 +250,9 @@ class is answered at `M16`'s seats.
 |---|---|---|---|
 | the kernel writes past the cell it was handed | 787, 120 | live: `nb-poll` takes `nfds` unrelated to its cell (PRB-177, `sock.port:74`, `sys.chiral:308-312`). `read` and `read-key` crash on a negative size (q4) | construction for poll: `nfds` is the cell's length over 8, and no count argument exists. Type for the alloc-inside seats: the count refined `(> 0)` under `2^59` (question 4). The fixed-size floor seats write their syscall's fixed width into a cell of that width (§2.1) |
 | the kernel writes into a cell the program holds as immutable, or into a shared copy | 471 | live: X16's `alias1`, q2 | type: the seat is `(Bbuf s n)`, with no constructor and its names trust roots, so a `Bytes` is refused at check. The `poll` key is cut. The floor wrappers are pinned unreachable (question 3) |
-| an extern declared at a type that differs from what the routine does | 686, 843 | live: q3 loads `nb-poll` at a program's own type | `E262`'s leaf row for `nb-poll` at this row's text (question 6). Not this row's mechanism |
-| a value forged from an integer at a capability or handle type | 822, 843 | a `Bbuf` cannot be built from an integer: no constructor, `load-extern-buf` refuses a carrier with one (`buf.chiral:27-30`) | type, kept. A redeclared buffer name is `E262`'s and `load-extern-buf`'s |
-| an argument truncated at the crossing | 197, 681 | live: `nb-poll`'s timeout reaches the kernel's `int` unchecked | gate: `nb-sys-poll` refuses a timeout outside `[-1, 2^31-1]` with `-22` before the call (question 5). `nfds` is `nfds_t`, a full word. An fd above 2^31 is a limit: the kernel never issues one under `RLIMIT_NOFILE` |
+| an extern declared at a type that differs from what the routine does | 686, 843 | live: q3 and f2 load `nb-poll` at a program's own type | `E262`'s leaf row for `nb-poll` at this row's text, and for `read` and `read-key` at theirs (question 6). Not this row's mechanism |
+| a value forged from an integer at a capability or handle type | 822, 843 | a `Bbuf` cannot be built from an integer: no constructor, `load-extern-buf` refuses a carrier with one (`buf.chiral:27-30`), and a program importing `memory/buf` cannot redeclare it (f1). Every `Bbuf` the operations make has a length word at or below its allocation: `nb-bbuf-new` and `nb-bbuf-grow` allocate exactly `n` and `m` (`lib/lowering/tal/bytes.chiral:924-929`, `:954-961`), and `bbuf-used` stores a value refined `(<= n)` (`buf.chiral:64`). `E84`'s `Bld` is its own carrier with no route to a `Bbuf`. Live: a program's own carrier named `Bbuf` with a constructor, beside its own `nb-poll` (f2) | type, kept. The forge through a program's own declaration is `E262`'s pins (question 6) |
+| an argument truncated at the crossing | 197, 681 | live: `nb-poll`'s timeout reaches the kernel's `int` unchecked | gate: `nb-sys-poll` refuses a timeout outside `[-1, 2^31-1]` with `-22` before the call (question 5). `nfds` is `unsigned int` at the syscall (`fs/select.c:1068`, §2.4), so the kernel reads the low 32 bits of `blen / 8`, a count never above the cell's. A cell past 2^35 bytes would poll fewer entries than the scan walks, and the arena refuses that allocation first (q5). A count above `RLIMIT_NOFILE` is `-22` from the kernel (`:987`). An fd above 2^31 is a limit: the kernel never issues one under `RLIMIT_NOFILE` |
 | a string passed without its terminator, or with an interior NUL | 170, 158 | none crosses at this row's seats. The path seats (`file.port:14-16`) take a path the caller must terminate (`sys.chiral:27-29`) | not this position's seats. Reported for a roster row: no row owns the path seats' terminator |
 | a kernel error code read as a value, or one exit code carrying two meanings | 393, 252 | `nb-poll` returns `-errno` and `poll-fds` maps it to `poll-err` (`poll.chiral:87-91`) | errors as values, kept. The new `-22` refusal arrives as `poll-err 22`, the code the kernel gives for `EINVAL` |
 | a value read from shared memory twice | 367 | no shared-memory crossing. poll is synchronous, so the kernel writes nothing after the call returns | limit: a crossing whose kernel write outlives the call (aio, io_uring) would outlive the seal, and the first design adding one sweeps it |
@@ -267,10 +299,11 @@ crossing is the bank's row, and the register's FFI row carries it.
 - **Band:** `UNASSIGNED`. The arc's `E81-E85` are minted
   ([[decisions/decision-lane-split]]), so the next free number at mint.
 - **Catalog row:**
-  `| E<NN> | **A cell the kernel writes is a region buffer or the crossing's own.** nb-poll takes (Bbuf s n), the count read off the cell's length word in nb-sys-poll and the timeout refused outside [-1, 2^31-1] before the call; the poll key cut; read and read-key's count refined (> 0) under 2^59; poll-fds and scriba's stdin-readable filled and scanned in place inside a seal; a judge row pins the five other caller-cell floor wrappers unreachable from any routing key | law | OCaml 4.06 safe-string Unix.read over bytes; nix poll over &mut [PollFd] (unpinned, owed to an FD row) | shape | requirement 5 and 6 of the memory-discipline arc; PRB-195, PRB-177; Shard 7 classes 1, 2, 5 of attack-position; unblocks emitted-speed/X16 | SH |`
+  `| E<NN> | **A cell the kernel writes is a region buffer or the crossing's own.** nb-poll takes (Bbuf s n), the count read off the cell's length word in nb-sys-poll and the timeout refused outside [-1, 2^31-1] before the call; the poll key cut; read and read-key's count refined (> 0) under 2^59; poll-fds and scriba's stdin-readable filled and scanned in place inside a seal; a judge row pins the five other caller-cell floor wrappers unreachable from any routing key, directly or through the TAL call graph | law | OCaml 4.06 safe-string Unix.read over bytes; nix poll over &mut [PollFd] (unpinned, owed to an FD row) | shape | requirement 5 and 6 of the memory-discipline arc; PRB-195, PRB-177, PRB-198; Shard 7 classes 1, 2, 5 of attack-position; unblocks emitted-speed/X16 | SH |`
 - **Ledger row:**
-  `| E<NN> | kernel-out-buffer | design | Check: a native gate with rows: the literal of X16's alias1 passed to nb-poll refused at check, a Bytes at the seat refused, read at 0 and at -16 refused, read at 65536 a control; an 8 B Bbuf beside a sentinel cell polled with every fd ready, the sentinel intact; a Bbuf after bbuf-used 0 polling no entry; poll-fds over three pipe ends returning today's ready list; stdin-readable under /dev/null true; a timeout of 4294967296 answering poll-err 22 with no syscall; the poll key reading extern does not lower; a routing key added to nb-sys-getdents64 red at the reach row; mutants, each red: nfds read from an argument again, the timeout check dropped, the poll key restored, read's refinement dropped; BUILD RULE C1 == C2 | memory-discipline/M16, E259, E258, E262 | SH |`
-- **Size:** 6 to 7 files. Measured basis: `lib/ports/sock.port` 1 line (`:74`),
+  `| E<NN> | kernel-out-buffer | design | Check: a native gate with rows: the literal of X16's alias1 passed to nb-poll refused at check, a Bytes at the seat refused, read and read-key each at 0 and at -16 refused, read at 65536 a control; an 8 B Bbuf beside a sentinel cell polled with every fd ready, the sentinel intact; a Bbuf after bbuf-used 0 polling no entry; poll-fds over three pipe ends returning today's ready list; stdin-readable under /dev/null true; a timeout of 4294967296 answering poll-err 22 with no syscall; the poll key reading extern does not lower; the reach row green over today's keys; mutants, each red: nfds read from an argument again, the timeout check dropped, the poll key restored, sock.port's nb-poll back at Bytes, read's refinement dropped, read-key's refinement dropped, a key routed to nb-sys-getdents64, a routed wrapper handing its parameter to nb-sys-wait4 through a callee; a program's own nb-poll at Bytes and its own constructor-bearing Bbuf (probes q3, f2) are E262's rows; BUILD RULE C1 == C2 | memory-discipline/M16, E259, E258, E262 | SH |`
+- **Size:** 6 to 7 files. Measured basis: `lib/ports/sock.port` 2 lines, `:74` and an
+  import of `memory/buf`, which the name `Bbuf` needs,
   `lib/ports/fd.port` 1 (`:34`), `lib/ports/tty.port` 1 (`:25`). `sys.chiral` about 15:
   `nb-sys-poll` grows from 5 lines (`:308-312`) by a length read, a divide and a two-arm
   range check, and `nb-rb-loop`'s call (`:1589`) drops its count argument.
@@ -286,3 +319,76 @@ crossing is the bank's row, and the register's FFI row carries it.
   `docs/arcs/parts/memory-discipline-M8.md`, `docs/arcs/parts/emitted-speed-X16.md`,
   `docs/elements/specs/E262-one-table-every-compiler-known-SPEC.md`,
   `docs/elements/specs/E84-sized-byte-builder-formerly-alloc-SPEC.md`.
+
+## 7. Design audit, 2026-11-08
+
+`pipeline-audit` at DESIGN level, at `689ffaa6`. **Verdict: PASS.** Every §2 line
+this design cites was re-opened at `689ffaa6`, and probes q2 to q5, a1, f1 and f2 were
+run there (§2.2).
+
+**What holds.** Check 1: the `sys.chiral` spans, the port lines, the callers and the
+`buf.chiral` lines carry what §2 says, with the FIXes below. Check 2: no gate under
+`tools/test/` or `prog/gate-*.chiral` names `nb-sys-getdents64` or `nb-sys-wait4`, no
+timeout bound exists in `nb-sys-poll` (`sys.chiral:308-312`), and `read` is unrefined
+(`fd.port:34`), so the delta is real. Check 3: Shapes A, B and C differ in seat, in
+copy and in carrier. Check 4: each RESOLVED cites a settled doc or the live source,
+and question 6 defers the redeclaration hole to `E262`, minted. Check 5: the band is
+`UNASSIGNED` as the arc's spent `E81-E85` requires, both rows are complete, and they
+name `E258`, `E259` and `E262`, each minted. Check 6: Shard 7's nine classes and
+Shard 1's twenty are copied and each carries an answer.
+
+**The five hard tests.**
+
+1. **`Bytes` at a kernel-writing seat after the change.** None from `lib/ports/`.
+   A program extern lowers only through a routing key (a1), and `census.py` finds
+   `nb-sys-poll` the one key target that hands a parameter to a syscall that writes
+   it. The five other caller-cell wrappers are reached by no key, directly or
+   through a callee, and every hand-TAL `ti-bput` into a parameter (`nb-fill`,
+   `nb-copy`, `nb-cell-put-i64` and their callers) is reached only with a fresh cell.
+   The live route left is a program's own declaration: `nb-poll` at `Bytes` (q3's
+   form), `read` unrefined, or its own `Bbuf` (f2). `E262` closes all three
+   (question 6), and `X16`'s preconditions hold it closed before sharing builds
+   (question 9).
+2. **`Bbuf`'s length word at the crossing.** Trustworthy for every handle the
+   operations make: allocation is exact at new and grow, and `bbuf-used` only lowers
+   it (Shard 7 class 4). `E84`'s `bld-cut` stores its cursor into a `Bld`, and no
+   operation turns a `Bld` into a `Bbuf`. f1 refuses a redeclared carrier beside
+   `memory/buf`; f2 is the one forge, through `E262`'s hole.
+3. **Kernel limits.** The timeout bound matches the kernel's `int` (question 5). The
+   kernel reads `nfds` as `unsigned int`, which only shrinks the count (class 5). A
+   `read` count under 2^59 and above `MAX_RW_COUNT` allocates its count and receives
+   at most `MAX_RW_COUNT` bytes; at 2^40 and 2^58 the arena refuses with rc 1 (q5),
+   the limit Shard 1 names.
+4. **Repros as gate rows.** q2 is the `poll` key row, its mutant the key restored; q4
+   is `read` and `read-key` at -16, their mutants the refinements dropped; alias1 is
+   the seat row, its mutant `sock.port` back at `Bytes`; the reach row's mutants add a
+   direct key to `nb-sys-getdents64` and a composite reaching `nb-sys-wait4`. q3 and
+   f2 are `E262`'s rows and §6 says so.
+5. **Order.** `E262` either way, one row moves; `E84` independent since `E275`
+   proves `(band x 255)` a byte (`docs/elements/ledger.md:528`); `E83` independent;
+   `X16` after both `M16` and `E262` (through `E274`).
+
+**FIXes made here.**
+- §1, §2.1, §2.2, question 9: `emitted-speed-X16.md` citations re-aimed after
+  `f8b8ddd1` moved its lines (`:146`, `:150-154`, `:150-160`).
+- §2.1: the census closed under the call graph, with `census.py`; `nb-rb-tmo`'s cap
+  and `poll2`'s unwired seat added.
+- §2.2: probes q5, a1, f1 and f2 added.
+- §2.4: the Linux limits named as unpinned.
+- Question 3: the reach row walks the call graph; a direct-route check missed a
+  composite.
+- Question 5: the kernel's own reading of the timeout stated.
+- Question 6: `read`, `read-key` and the carrier forge added to `E262`'s hole.
+- Shard 7, classes 3, 4 and 5: f2 and f1; the length word's bound; `nfds` corrected
+  from `nfds_t` to the syscall's `unsigned int`.
+- §6: PRB-198 in the catalog row; the reach row's call-graph clause; four mutants
+  and the `E262` rows in the ledger row; `sock.port`'s import in the size.
+
+**Prior art.** OCaml 4.06's `bytes` and `nix`'s `&mut [PollFd]` are stated in §2.4,
+both unpinned, beside the Linux v6.12 sources fetched for the limits. No `FD` row pins
+any of them; the row is owed (MO141).
+
+**The roster id.** `d6fc0f4f` inserted a second `memory-discipline/M16` row (the
+arena's page population) above this one at `docs/arcs/memory-discipline-arc.md:239`.
+`pack.py`'s `roster_row` takes the first match, so the mint ran with its lookup bound to
+this row's text, and the other row still needs its own id.
