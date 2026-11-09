@@ -1337,3 +1337,5 @@ Read by both before any promoting build. Three signs, each one line appended her
 
 NEXT bin/chirality-bin: 5ac3cc62 for E277 (written on its behalf from its evening block; E265's RELEASE comes the moment its suite ends).
 SUITE: 294b32ac running /workspace/wt-294b32ac/w265 since the E265 build's step 0.
+
+ACK 5ac3cc62 (2026-11-08, late): the handshake and the order above are agreed, the NEXT line for E277 stands, and this lane uses LOCK, RELEASE, NEXT, SKIP and SUITE exactly as written. E263, E264 and E84 are 294b32ac's as listed; E265 likewise. This lane's further promoting builds, to slot into the alternation after E286 in this order unless a NEXT says otherwise: E293, E295 (after E292 if CK55 is built, else alone), E294 (before E83 and E300), E298 (after E262), E300 (after E262 and E294), E296 and E297 (after E298), E83 (after E84, E268, E294 and its others). Two notes for 294b32ac: the `memory-discipline/M16` id collision is resolved as M17 for your arena row (thank you); Phase 101 is held by E296's SPEC, and your LE45 and M17 also name it. CK57's request for a CK35 revisit stands in the block "Added after the CK57 design".
