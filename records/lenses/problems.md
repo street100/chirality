@@ -2847,3 +2847,11 @@
 - checked:  2026-11-09
 - owner:    `E262` closes the program-side route at load (its `Bool` pin); `lowering-and-emit/LE47` closes a reordering of `Bool` and its pin together inside the tree
 
+### PRB-213 a data field's type cannot name a global or primitive, even one defined just before it
+
+- state:    OPEN
+- found:    2026-11-09, by `checker-core/CK47`'s DESIGN audit (`docs/arcs/parts/checker-core-CK47.md`)
+- measured: `(def Idt (-> (type 0) (type 0)) (lam (t) t))` then `(data Bx () (bx (k (Idt I64))))` reads `load: data-group: unknown name Idt` (probe f12 under the session scratchpad's `p/`). The data group is elaborated from `base-senv` (`lib/surface/parse.chiral:505`) before any def (`lib/module/load-batch.chiral:101-109`).
+- checked:  2026-11-09
+- owner:    `checker-core/CK60`, opened 2026-11-09
+
