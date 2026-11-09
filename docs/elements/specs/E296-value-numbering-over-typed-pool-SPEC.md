@@ -1,0 +1,297 @@
+---
+element: E296
+slug: value-numbering-over-typed-pool
+title: "**Value numbering over the typed pool: a pure computation is computed once where an earlier copy dominates it**"
+design: arcs/parts/emitted-speed-X16.md
+status: draft
+updated: 2026-11-08
+---
+
+# E296 SPEC: **Value numbering over the typed pool: a pure computation is computed once where an earlier copy dominates it**
+
+> The build half, produced by the `design-to-spec` run. The design at
+> `docs/arcs/parts/emitted-speed-X16.md` made the design decisions and an audit gated
+> them before this element minted. An implementation run follows THIS file.
+
+Code read on the working tree at `7c42eec5`. Three probes ran through `bin/chirality`
+(contained, 1024 MB), each under 60 s, kept in this session's scratchpad `spec2/`:
+`arrfd.prog` and `arrsp.prog` (§2, the linear-element row) and a source census over the
+import closures of every compiling `corpus.tsv` root, Phase 61's `Q` subject and Phase 25's
+fixture, run with the design's `census.py` and `nullary.py` (§2, the image row). No
+compiler build, suite or census over the compiler ran.
+
+**Order.** Every element this one builds on is unbuilt at `7c42eec5`, so their forms are
+written from their audited SPECs and step 0 re-reads each built file before any edit.
+`memory-discipline/M16`, minted as `E298` (`docs/elements/ledger.md:551`, its SPEC in draft
+at `docs/elements/specs/E298-cell-kernel-writes-region-buffer-SPEC.md`), closes PRB-195; the design makes it a precondition of both elements
+(`docs/arcs/parts/emitted-speed-X16.md:402-403`) and `M16`'s own question 9 puts itself
+first (`docs/arcs/parts/memory-discipline-M16.md:240`). `E274` supplies extern honesty, on
+which the purity set rests (design §5 question 5). `E280` supplies the switch
+(`docs/elements/specs/E280-pass-set-grade-SPEC.md:128-160`). `E264` is last of its five
+(`E263`, `E265`, `E266`, `E280` before it, `docs/elements/specs/E264-product-unboxing-across-direct-calls-SPEC.md:26-35`)
+and writes the post-prune seat this pass extends. `E294` puts `dn` on `tt-case`
+(`docs/elements/specs/E294-constructor-resolved-through-own-data-SPEC.md:190`), which the
+register-type map reads. `emitted-speed/X11`'s element (designed, unminted,
+`docs/arcs/emitted-speed-arc.md:337`) inlines before `E264` (`docs/arcs/parts/emitted-speed-X11.md`
+§5 question 8). `enforcement/N23` (designed, unminted, `docs/arcs/enforcement-arc.md:577`)
+is the per-rewrite value check the ledger row names. **Step 0 stops unless `E298`,
+`E274`, `E280`, `E264`, `E294`, `X11`'s element and `N23`'s element are all built.**
+`E297` goes in either order; whichever lands first builds the facts carrier (§2, the
+carrier row) and the other reads it.
+
+## 1. Deliverable
+
+- **After this runs:** behind `p-vn`, graded alone and then shipped, one pass over the
+  typed pool after `prune-fix`, `X11`'s inliner and `E264`'s unboxing walks each TFn's
+  block tree with a scoped table and drops an instruction whose key an earlier dominating
+  instruction already holds, renaming its register to the earlier one, under the four rules
+  of `docs/arcs/parts/emitted-speed-X16.md:262-285`. `call2` then allocates 80 B per
+  iteration where it allocated 160 B, `prim2` runs `prim1`'s instruction count, and
+  `lin3`, `lin4`, two `heap-allocated` reads, a `buf-get` pair across a `buf-put` and a
+  sibling pair keep both copies.
+- **Chosen shape:** Shape A's pass half, the call at `docs/arcs/parts/emitted-speed-X16.md:254-260`,
+  with the admission rule at `:262-285` and the linearity argument at `:287-305`.
+- **Non-goals:** constant cells (`E297`); hoisting out of a loop (`emitted-speed/X21`,
+  design question 2); run-time sharing (`emitted-speed/X17`, question 3); a merge across
+  sibling arms or onto a path that did not run the computation; join points
+  (`emitted-speed/X18`).
+
+## 2. What the code forces
+
+| target | the design assumed | the file admits | verdict |
+|---|---|---|---|
+| the instruction set, `lib/lowering/tal/ssa.chiral:27-37` | keys over `i-const`, `i-prim`, `i-call`, `i-con`, `i-blen`, `i-bget`, `i-sget`; never `i-bnew`, `i-bput`, `i-sput` | ten arms. `i-bput` and `i-sput` define no register, so nothing can take one. `i-bnew` and `i-blen` are built by no lowering: `lib/lowering/upper/lower.chiral` holds neither, and `blen` and `bget` lower as `i-prim` by name (`mk-calls`, `:259-267`; `lib/prelude/prelude.chiral:96-97` declares both `->`). `i-bget` comes only from `bbuf-get` (`lower.chiral:239`), on a `Bbuf` operand | constrains: the key function has no `i-bnew` arm, so rule 4's `i-bnew` clause holds by construction; the `i-blen` and `i-bget` arms keep the design's operand test and no source reaches them on `tt-bytes` or `tt-str` today, which §4 states; a `Bytes` read is an `i-prim "bget"` keyed under rule 2's prim clause |
+| operand types | "`i-bget` on an operand typed `tt-bytes` or `tt-str`; `i-sget` on `Arr` or `Harr` alone" | an instruction carries its result type and no operand type (`ssa.chiral:27-37`). `buf-get` and `arr-get` both lower to `i-sget (sw64)`, `hbuf-get` and `harr-get` to `i-sget (sw16)` (`lower.chiral:237-238`). A TFn's kept parameters are registers `0` to `k-1` (`seed-env`, `:211-212`); a branch binds `dsts` at the constructor's field types (`tail-branches`, `:410-420`, `append-binders` at `:208`) | constrains: the pass builds a register-type map per TFn from the parameters, each instruction's `ty` (`I64` for `i-bget`, `i-blen`) and each branch's `dsts` typed from the field list of the data `tt-case`'s `dn` names (`E294`). An operand absent from the map is never a key |
+| purity at the back end | "the kernel's arrow per global and per extern, carried front to back as one name set" (question 5) | `NDef` carries no arrow (`lib/lowering/lowspec.chiral:56-57`); `NPrim` carries name, params and return (`:67`), and `prims->n` drops a prim whose type does not lower (`lib/lowering/compile-front.chiral:461-475`). `ty-crosses` answers whether any arrow of a type's Pi spine is effectful (`lib/typing/kernel.chiral:323-328`), and `row-crosses` reads any entry or row variable as crossing (`lib/typing/effect-row.chiral:76-82`), so `(st s)` crosses and `buf-get` is impure | constrains: the purity set is every name in `sig-globals` and `sig-prims` whose type has `ty-crosses` false, computed from the Sig `front-load` answers |
+| which Sig | "beside `E83`'s `lu`" | `ca-round` holds the Sig `front-load` answered and hands it to `front-round`, which runs the closure pass before the bridge (`lib/lowering/compile-all.chiral:34-39`, `compile-front.chiral:519-520`) | constrains: the set is read off `ca-round`'s `sig`, before `closconv-sig-x`, so a `$applyn` dispatcher (`disp?`, `lib/lowering/compile-back.chiral:361`), a lifted lambda and `E264`'s workers are absent from it and their calls are never keys. That holds the design's dispatcher exclusion by construction |
+| the scope prims | `"scope mark"`, `"scope zero"`, `"scope win"`, `"scope dup"` never keys | `E82`'s SPEC lists six textless rows, `"scope fwd"` and `"scope setfwd"` beside those four (`docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md:228-236`); a textless row carries a TAL signature and no Sig declaration. The seal exits sit in `prim-table` with no Sig either (`compile-back.chiral:62-71`) | constrains: none of them is in the purity set, so all six and the three exits are never keys under rule 2's purity test. A second test by name would carry no run mutant, so the purity test is the one mechanism, and gate row K reddens under its mutant |
+| linearity at the back end | rule 3, "`d`'s type is neither linear (the kernel's registry, `sig-ldatas` with the linear atoms) nor `tt-word`" | a linear data type keeps its name, `tt-data dn` (`lowspec.chiral:30-34`). A linear atom does not: `Sock`, `LSock`, `Fd`, `Clock`, `Timer`, `Env` lower to `nt-i64` and `Backend` to `nt-str` (`compile-front.chiral:42-59`, `:95-96`) | constrains: rule 3 reads `tt-data dn` against `sig-ldatas`, and `tt-word`. An atom result is invisible at `TalTy`. No `->` extern yields an atom: the three pool externs that name `Pool` are `->` over an inner `=>` (`lib/ports/pool.port:27-31`), so `ty-crosses` holds them impure, and `adopt-fd` is `=>` (`lib/ports/fd.port:32`). The one source route is the hole in the next row |
+| a linear element in a region buffer | "a non-linear value never holds a linear one, since the loader refuses a linear value in a field at omega" (design `:290-291`) | `Arr`, `Buf` and their kin are field-less data (`lib/memory/buf.chiral:34-38`), so the field rule never sees `A`. Probe `arrsp.prog`: a linear `Sp` sealed into `(Arr Sp 1)` and read twice by `arr-get` (`->`, `buf.chiral:47`), each read consumed by `get`, checks and exits 40. `arrfd.prog`: the same with `(adopt-fd 7)` checks and closes fd 7 twice | constrains, and a hole the pass does not widen: two `arr-get` reads of one index already return one word. Over `Arr Sp` the read's `ty` is `tt-data "Sp"` and rule 3 refuses the merge (row LA); over `Arr Fd` the word is `tt-i64`. The hole is reported to the caller with both probes; this SPEC opens nothing |
+| the walk | "a scoped table walked down the `Block` tree the way `fold` walks constant facts" | `fold-block` folds the run, then hands its facts to every branch and the default, each from the parent's map (`lib/lowering/upper/optimize.chiral:121-131`, `:139-141`) | agrees: a branch starts from its parent's table and remap, and two siblings share no entry |
+| the renamer | "renaming through the `rmap` renamer" | `rmap-instr` renames `dst` and every source (`optimize.chiral:204-215`); `rmap-block` renames the terminator and recurses into branches with their `dsts` (`:223-227`) | constrains: each instruction is renamed by the accumulated remap before it is keyed, so a chain merges (the second `(mk3 i)` merged makes the second `(sum3 ..)`'s operand equal); a dropped instruction's `(d, d')` joins the remap the rest of the run, the terminator and every branch read. `nregs` stays |
+| the seat | after `prune-fix`, after `X11` and `E264`, before erase (question 6) | `back-program-x` binds `pruned` at `compile-back.chiral:433` and builds `br-ok` from `fp-nfns pruned` at `:435`; `lower-defs` does the same at `:280-281`. The pool is `(TFn, NFn)` pairs, erased before the prune (`filter-erasable`, `:189-197`). `E264` puts its pass between the two lines at both entries and re-erases what it changed (its SPEC `:96`, `:107`) | constrains: `vn-pool` runs after `E264`'s pass at both entries, answers the rewritten TFns and their names, and `compile-back` re-erases those through `erase-fn` in `E264`'s form. An `xf-err` on an output is a defect and answers `br-err` naming the function. The dispatcher probe keeps reading the pre-pass pool |
+| the switch | requirement 2, graded alone | `Pass` gains a constructor per pass with an exhaustive `pass-tag` (`E280` SPEC `:134-140`); `E264` takes `(p-unbox)` at tag 4 (its SPEC `:100`) | constrains: `(p-vn)` at the next free tag after `X11`'s and `E264`'s, re-taken at step 0; the seat reads `(pass-on? ps (p-vn))` |
+| the facts carrier | "Purity per global and prim and the linear set reach the back end as name sets beside `E83`'s `lu`" (catalog row) | `FR` (`compile-front.chiral:456-458`) and `back-program-x`'s four arguments (`compile-back.chiral:427`) carry neither. `E83` adds `(lin (List Str))` to `fl-ok`, its reclaimed set `lu`, narrower than the registry (its SPEC `:74-75`) | constrains: a record `BFacts`, `(bfacts (pure (List Str)) (lin (List Str)))`, in `lowspec.chiral`, the neutral transport (`:59-67`); `back-facts : Sig -> BFacts` in `compile-front.chiral`, the purity set and `sig-ldatas`; `ca-round` hands `(back-facts sig)` to `back-program-x`; `back-program` (`:341-345`) and its one outside caller `prog/e259-region-buffer.prog:150` pass `bfacts-none`, both lists empty, so the pass merges nothing there. `E83`'s `lu` stays its own value |
+| the value check | "each merge a value-checked rewrite under `N23`" (ledger row) | `N23` is unminted; its row quantifies over every pass on the typed pool (`docs/arcs/enforcement-arc.md:577`) | constrains: step 0 reads `N23`'s built entry and step 1 routes `vn-pool`'s per-TFn pair through it as `N23`'s SPEC prescribes for a pool pass |
+| the census | `E264` extends `prog/optimizer-census.prog` to check every TFn its pass rewrote (its SPEC `:115`) | the census imports `lowering/compile-back` | constrains: the census runs `vn-pool` after `E264`'s pass at `oc-passes` and checks each output TFn; every before-and-after reading runs over step 0's saved blob |
+| the phase number | numbered at SPEC | `run_phase` lines at `7c42eec5` end at 100 (`tools/test/run-tests.sh:424`, `E241`); a grep for `Phase 101`, `phase 101` and `run_phase 101` over `docs/`, `records/`, `tools/`, `prog/` and `.planning/` returns nothing; 97 to 100 are named by `E294`, `E295`, `E278` and `E241` | constrains: Phase 101, re-checked at step 0; `E297` takes 102 |
+
+### Every image
+
+The pass fires only where an admitted dominated repeat exists, so it moves exactly the
+images whose code holds one. The prelude closure alone holds none: 12 defs, no dominated
+repeat (census over `prelude/prelude`'s closure). Over the import closures at `7c42eec5`, by
+source census before inlining:
+
+| pin | subject | source repeats | prediction |
+|---|---|---|---|
+| Phase 58's N61, `tools/test/samples/e39/corpus.tsv` (`tools/test/effect-row.sh:23-25`) | 16 compiling roots | `holds` 60 rewrite sites, `prose-lint` 610, `c19_mem_region` 1, the other 13 none | the rows of `holds`, `prose-lint` and `c19_mem_region` move; the other 13 move only where `X11`'s inlining exposes a repeat |
+| Phase 61's `Q`, `prog/gate-region-buffer.chiral:309`, want at `:331` | `tools/test/samples/e259/q_no_buffer.prog`, 12 defs | none | unmoved |
+| Phase 25's R6, `tools/test/apply-word.sh:147`, `:206-216` | `tools/test/samples/e185_apply_word.prog`, 16 defs | none | unmoved |
+
+The census counts source applications before inlining, so a prediction is a floor read at
+the step. Step 3 handles each pin as `E265` does (its SPEC `:119`): `effect-row.sh --record`
+re-records `corpus.tsv` in the commit that moves it, the `elf-sha256` column the only one
+moved and the moved rows named in the commit; `Q` is read green at step 3 and re-pinned from
+the candidate in the same commit if it moved; R6 is read at step 3, and if it reads red alone
+(R1 to R5 ok) step 4 moves `E185_BASE_REV`'s default (`apply-word.sh:147`, the header at
+`:38-46`) to step 3's commit with a note in the header's form.
+
+- **Constraints carried into §3:** the register-type map; the purity set from the
+  pre-closure Sig; the facts carrier; the remap applied before keying; the seat after
+  `E264`'s pass at both entries with re-erasure; `(p-vn)`'s tag; `N23`'s route; Phase 101.
+- **Refusals:** none. The arr-get hole is pre-existing and the pass does not widen it.
+
+### Prior art
+
+`records/findings.md` FD-184 (`:5737`) pins the fork. LLVM's EarlyCSE merges a later
+instruction into a dominating one and admits a call only when it reads no memory
+(`LLVMEARLYCSE:9`, `:92`, `:122`); MLton's commonSubexp admits a primitive declared
+functional (`MLTONCSE:161`) and every constructor application (`:165`); GHC's
+ok-for-speculation is the licence this pass does not take (`GHCCOREUTILS:2136-2150`).
+The pass takes EarlyCSE's scoped-table form over a dominator walk, here the block tree.
+No pinned source keys admission to a static linear free; that rule is the tree's own.
+Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
+(POPL 1988), LLVM GVN and NewGVN, GCC FRE (FD-184 NOT SETTLED).
+
+## 3. Change plan (ordered, commit-sized)
+
+### Step 0: re-checks, no commit
+
+- `docs/elements/ledger.md` reads `built` for `E298`, `E274`, `E280`, `E263`,
+  `E265`, `E266`, `E264`, `E294`, `X11`'s element and `N23`'s element; their forms are in
+  the files: `Pass` and `pass-on?` in `lib/lowering/passes.chiral`; `E264`'s pass call
+  between `prune-fix` and `fp-nfns` at both entries; `tt-case`'s `dn` in `ssa.chiral`;
+  `X11`'s inliner on the pool; `N23`'s check entry. Any absent stops the run.
+- `E297`'s state: built, `BFacts` and `back-facts` exist and step 1 reads them; unbuilt,
+  step 1 builds them.
+- `E82` and `E83` read: rows E, E2 and K are in scope exactly when `E82` is built; with
+  `E83` built, M3's red on L3 is also an exit 3.
+- Phase 101 free: no `run_phase 101` and no SPEC, arc or record naming it. If taken, the
+  next free number, stated in step 2's commit.
+- Every line cited in §2 re-read; a moved line re-pinned in the commit.
+- The gate-check baseline saved: the suite, ledger-lint, the lens check. Phase 25's R6,
+  Phase 58's N61 and Phase 61's `Q` read green into it.
+- With the promoted binary, each run through `bin/chirality` or `tools/contain/contain.sh
+  -m 1024 -t 900`, one at a time: `call1`, `call2`, `prim1`, `prim2` at N = 1 and 3
+  (`gen.sh`'s subjects, copied into `tools/test/samples/e296/` at step 2) stepped by
+  `tools/bench/step-count.py` and their `heap-allocated` deltas recorded; `alias2.prog`
+  compiled, its `M16` refusal text recorded as row A's want; `lin3` and `lin4` run, each
+  40; `prog/compiler.prog`'s blob saved and checked non-empty, `prog/optimizer-census.prog`'s
+  output over it saved; the self-compile's wall time, best of five.
+
+### Step 1: the facts carrier, the pass and its seat, switched off
+
+- **Target:** `lib/lowering/lowspec.chiral`; `lib/lowering/compile-front.chiral`;
+  `lib/lowering/compile-all.chiral`; `lib/lowering/compile-back.chiral`;
+  `lib/lowering/passes.chiral`; new `lib/lowering/upper/vnum.chiral`;
+  `prog/e259-region-buffer.prog`; `prog/optimizer-census.prog`.
+- **Change:**
+  - When `E297` has not built it: `lowspec.chiral` gains `(data BFacts () (bfacts (pure
+    (List Str)) (lin (List Str))))` and `bfacts-none`; `compile-front.chiral` gains
+    `back-facts : Sig -> BFacts`, the purity set (every `sig-globals` and `sig-prims` name
+    whose type answers `ty-crosses` false) and `sig-ldatas`, with a comment naming both
+    readers.
+  - `compile-all.chiral`: `ca-round` passes `(back-facts sig)` to `back-program-x`.
+  - `compile-back.chiral`: `back-program-x` and `lower-defs` take `BFacts` after the pass
+    set; after `E264`'s pass, at both entries, `(pass-on? ps (p-vn))` runs `vn-pool facts
+    datas pool` and re-erases the TFns it names in `E264`'s form; `back-program` passes
+    `bfacts-none`.
+  - `passes.chiral`: `(p-vn)` at the next tag; its seat named in the header.
+    `shipping-passes` unchanged.
+  - `vnum.chiral`, importing `prelude/prelude`, `lowering/tal/ssa`, `lowering/lowspec` and
+    `lowering/upper/optimize`, every top-level name prefixed `vn-` but `vn-pool`:
+    - `vn-tymap : TFn -> (List DData) -> (List (Pair I64 TalTy))`, the map of §2.
+    - `vn-key : BFacts -> tymap -> Instr -> (Maybe VKey)`, one arm per instruction, rule 2
+      over registers already renamed: `i-const` by type and value; `i-prim` by op and
+      sources with the op in `pure`; `i-call` by callee and sources with the callee in
+      `pure`; `i-con` by `dn`, `cn` and sources; `i-blen` and `i-bget` with the operand
+      mapped to `tt-bytes` or `tt-str`; `i-sget` by width and sources with the pointer
+      mapped to `tt-data "Arr"` or `tt-data "Harr"`; every other arm `none`. Rule 3 inside
+      it: a result `tt-word`, or `tt-data dn` with `dn` in `lin`, answers `none`.
+    - `vn-block : BFacts -> tymap -> table -> remap -> Block -> (Pair Block Bool)`: renames
+      each instruction by the remap, empties the table after an `i-prim` named `"scope
+      mark"` or `"scope zero"` (rule 4), keys it, drops it on a hit and adds `(d, d')`,
+      records it on a miss; then renames the terminator and walks each branch and the
+      default from the table and remap the run ended with. The flag says whether anything
+      dropped.
+    - `vn-pool : BFacts -> (List DData) -> (List (Pair TFn NFn)) -> (Pair (List TFn) (List
+      Str))`, the rewritten TFns and their names.
+  - `N23`: each changed TFn's pair goes through `N23`'s entry as its SPEC prescribes.
+  - `prog/e259-region-buffer.prog:150`: `back-program`'s call unchanged; its header notes
+    the pass merges nothing under `bfacts-none`.
+  - `prog/optimizer-census.prog`: runs `vn-pool` after `E264`'s pass and checks each output.
+- **Size:** about 330 lines: `vnum.chiral` 190, `compile-back` 30, `compile-front` 25,
+  `lowspec` 5, `compile-all` 3, `passes` 4, census 25, the carrier halved when `E297` built
+  it.
+- **Check:** the build rule; the pass is off, so the first agreement is `C1 == C2`. The
+  full suite matches step 0's baseline; the census over step 0's blob matches.
+
+> A step touching `lib/` or `prog/` is compiler source and owes the build rule in
+> [[working-discipline]]: build-new, test, promote, generations from the same
+> blob until two consecutive agree, a non-empty check before every `cmp`, a stop
+> at `C4`. A comment-only edit counts.
+
+### Step 2: Phase 101, the probe and the grade, the pass still off in shipping
+
+- **Target:** new `tools/test/value-number.sh`; new `prog/gate-value-number.chiral`; new
+  `prog/e296-vn-probe.prog`; new `tools/test/samples/e296/`; `tools/test/run-tests.sh`.
+- **Change:**
+  - `prog/e296-vn-probe.prog`: reads a source blob, an entry and a pass set; answers, per
+    named TFn, its `i-call`s by callee, `i-prim`s by op, `i-con`s by constructor and
+    `i-sget`/`i-bget` counts after the pool passes; on a second mode writes the ELF
+    `compile-all-p` answers, in `prog/zero-subject.chiral`'s form.
+  - The samples of §4, each with a header naming its row.
+  - The judge, in `prog/gate-region-buffer.chiral`'s form: the promoted compiler at
+    `shipping-passes` for the pass-off figures; the probe at `shipping-passes` plus
+    `(p-vn)` for the pass-on figures; one probe per mutant resolved over a scratch `lib/`
+    with one needle edit, the needle refused unless it occurs once. Every row's red set
+    under each mutant predicted in the judge and compared.
+  - `run-tests.sh`: `run_phase 101 "value numbering over the typed pool (E296)"
+    value-number.sh`, and the registration witness's census entry.
+  - `E280`'s grade of `(p-vn)` alone, `pass-set.sh --grade`, recorded in the commit.
+- **Size:** judge about 260 lines, probe 70, front end 90, samples about 20 files.
+- **Check:** Phase 101 green with every mutant's red set equal to its prediction; the
+  suite at baseline plus Phase 101; the grade's tally recorded.
+
+### Step 3: ship
+
+- **Target:** `lib/lowering/passes.chiral`; `tools/test/samples/e39/corpus.tsv`;
+  `prog/gate-region-buffer.chiral` only if `Q` moved.
+- **Change:** `(p-vn)` joins `shipping-passes` after `(p-unbox)`. `corpus.tsv` re-recorded
+  by `effect-row.sh --record` with the candidate. `Q` read; re-pinned from the candidate
+  only if it moved.
+- **Check:** the build rule, first agreement `C2 == C3`, since the pass changes the
+  compiler's own emission (Probe 1: 191 sites in 90 functions). Phase 101 green through the
+  promoted binary as well as the probe; Phase 58 green against the re-recorded record with
+  only `elf-sha256` moved; Phase 61 green; Phase 25 read, R6 red alone or green; the suite at
+  step 2's reading; the self-compile's wall time beside step 0's.
+
+### Step 4: records
+
+- **Target:** `docs/elements/ledger.md` (`E296` to `built`, Phase 101 named);
+  `docs/definitions/status-ledger.md`; `tools/test/apply-word.sh` only if step 3 read R6 red
+  alone (the default to step 3's commit, the header note in its form).
+- **Check:** ledger-lint at baseline; Phase 25 green at the new default.
+
+## 4. Conformance gate
+
+- **Named phase:** Phase 101, `tools/test/value-number.sh`, judged by
+  `prog/gate-value-number.chiral`.
+- **Baseline:** Phase 101 absent. Step 0's figures on the promoted binary: `call2` 160 B
+  and `call1` 80 B per iteration, `call2` 346 and `call1` 187 instructions per iteration,
+  `prim2` 38 and `prim1` 33 (design Probe 2, re-read at step 0).
+
+| row | subject (`tools/test/samples/e296/`) | want |
+|---|---|---|
+| V1 | `call2` and `call1` at N = 1 and 3 | pass on: `call2`'s bytes and instructions per iteration equal `call1`'s; listing: one `mk3` and one `sum3` in `lp`'s run |
+| V2 | `prim2` and `prim1` | equal instructions per iteration; one `+` in `lp` |
+| D | `(f x)` before a case and again inside one branch | one call; the branch reads the earlier register |
+| C | `(+ (sum3 (cons x nil)) (sum3 (cons x nil)))` | one `cons` built: 16 B per evaluation where pass-off builds 32 B |
+| L3 | `lin3` | exit 40; two calls to `mk` |
+| L4 | `lin4` | exit 40; two calls to `app` (result `tt-word`) |
+| LC | `(+ (get (sp x)) (get (sp x)))`, `Sp` linear | exit 40; two `i-con sp` |
+| LA | `arrsp`: two `arr-get` over `(Arr Sp 1)` at index 0 | exit 40; two `i-sget` |
+| H | two `(heap-allocated unit)` around a `cons` | the delta prints 16; two calls |
+| P | `(put "a\n")` twice | `a` printed twice |
+| B | inside a seal block, `buf-get b 0`, `buf-put b 0 2`, `buf-get b 0` | reads 1 then 2; two `i-sget` |
+| BB | the same over `Bbuf` with `bbuf-get` and `bbuf-put` | reads 1 then 2; two `i-bget` |
+| S | `(case c (true (f x)) (false (f x)))` | one call in each arm; both values right for `c` true and false |
+| A | `alias2` | refused at check with step 0's recorded text (`M16`'s seat type) |
+| E | `E82`'s row E, a `str-cat` pair across the scope's zero (`E82` SPEC `:466`) | 11, then `OTHER-thing` whole; present when `E82` is built |
+| E2 | `(str-cat a b)` before the mark and inside the block | one `str-cat` inside the block's run; present when `E82` is built |
+| K | two scopes in sequence | two `"scope mark"` prims; both blocks' results right; present when `E82` is built |
+
+| mutant | edit | red rows |
+|---|---|---|
+| MO | `(p-vn)` left out of the probe's set | V1, V2, D, C |
+| M3 | rule 3's linear test answers false | L3, LC, LA (listings); with `E83` built, L3 and LC exit 3 |
+| MW | rule 3's `tt-word` test answers false | L4 |
+| MP | the purity test answers true | H, P, K |
+| MS | `i-sget`'s pointer test answers true | B |
+| MB | `i-bget`'s operand test answers true | BB |
+| MD | each branch starts from the previous sibling's table | S |
+| MZ | the table kept across `"scope zero"` | E |
+| MM | the table kept across `"scope mark"` | E2 |
+| MA | `lib/ports/sock.port`'s `nb-poll` back at `Bytes` in a scratch `lib/`, the sample blob resolved over it, no compiler built | A compiles; its output under the pass is recorded beside pass-off's (`first=48 second=32 fresh=48`) |
+
+- **Expected:** Phase 101 green, every row at its want, each mutant's red set equal to its
+  prediction; the build rule at `C2 == C3` in step 3.
+- **Done when:** Phase 101 prints one green line on the promoted binary with `(p-vn)` in
+  `shipping-passes`, every mutant red exactly on its predicted rows, and the compiler at
+  `C2 == C3`.
+
+## 5. Residue and links
+
+- **Deliberately unbuilt:** hoisting (`emitted-speed/X21`); run-time sharing
+  (`emitted-speed/X17`); join points (`emitted-speed/X18`, whose SPEC writes the table at
+  the join's binding point into `vn-block`); calls to closure-pass names and `E264`'s
+  workers, absent from the purity set; a widening that reads their stated types is owed a
+  roster row in [[arcs/emitted-speed-arc]], reported; an atom result at `TalTy`, the
+  arr-get hole below.
+- **Holes reported:** a linear element in a region buffer read twice by `arr-get`
+  (`spec2/arrsp.prog` exit 40; `spec2/arrfd.prog` closes fd 7 twice), owner to be named by
+  the session; `LE29`'s cell owes a revisit naming `E297` (design question 7).
+- **Follow-on:** `E297`; `E280`; `enforcement/N23`, `N43`; `E298`.
+- **Related:** [[arcs/emitted-speed-arc]], [[arcs/memory-discipline-arc]],
+  [[arcs/enforcement-arc]], `records/findings.md` FD-184, PRB-195.

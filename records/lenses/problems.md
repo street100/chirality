@@ -2721,3 +2721,27 @@
 - checked:  2026-11-08
 - owner:    none; the quiet-machine baseline of the performance wave measures the refault counters first. Until then the wrapper admits one suite at a time
 - from:     the performance wave, session 294b32ac
+
+### PRB-199 a fixture compile that takes about four seconds alone takes more than 300 seconds beside another lane's suite, and the judges' deadlines read it as red
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    `tools/contain/contain.sh`, `prog/gate-test-floor.chiral` (`gtf-cc-deadline` 300 s), every native judge's compile deadline
+- claim:    a judge's compile deadline bounds a compile that is slow for the tree's own reasons; the suite's wall clock is the sum of its phases' work
+- measured: 2026-11-08. One fixture compile measured 4.2 to 4.5 s on a quiet VM (LE45 design probe, `docs/arcs/parts/lowering-and-emit-LE45.md` §2). With two or three suites contained at once on the 8 GB VM, Phase 12's `e168_*` rows read `did not build: timed out` at the 300 s deadline six times in one run (E272's rebuild, 33 of the run's 58 minutes) and eight times in another (E241's gate, a 2 h 4 min run), and Phase 71 read six the same way (E240's gate); each phase read green run alone (Phase 12 40/0 in 97 s). A 75x slowdown under a twofold load is not CPU contention on 12 vCPUs. The suspect is the memory cgroup: with no swap, a contained run near its `memory.max` reclaims file-backed pages, the 2 MB binary and the sources among them, and re-faults them in a loop; the arena never frees (`records/author-calls.md:749`), so a judge's children push the group toward the cap. Not yet measured: `memory.events` `high`/`max` counts and `memory.stat` `workingset_refault_file` inside a contained suite while a second runs.
+- evidence: /tmp scratch reports of session 294b32ac (w272c, w241, w240), archived under records/probes at the session's end; `docs/arcs/parts/lowering-and-emit-LE45.md` §2; `.planning/DISPATCH-QUEUE.md` §Suite concurrency
+- checked:  2026-11-08
+- owner:    none; the quiet-machine baseline of the performance wave measures the refault counters first. Until then the wrapper admits one suite at a time
+- from:     the performance wave, session 294b32ac
+
+### PRB-199 a linear value stored in a buffer is read out twice
+
+- state:    OPEN
+- found:    2026-11-08, by the `E296` and `E297` SPECs (`docs/elements/specs/E296-value-numbering-over-typed-pool-SPEC.md`)
+- claim:    A buffer type accepts a linear element, and `arr-get` copies the element out without consuming the slot.
+- measured: `arrsp.prog` consumes a linear `Sp` twice through `(Arr Sp 1)` and exits 40; `arrfd.prog` closes fd 7 twice. Probes under the session scratchpad's `spec2/`.
+- checked:  2026-11-08
+- owner:    `checker-core/CK57`, opened 2026-11-08
+
