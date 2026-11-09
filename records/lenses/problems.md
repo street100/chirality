@@ -2821,3 +2821,11 @@
 - checked:  2026-11-09
 - owner:    `text-tools/P6` (`E302`), whose split slices through it: indices refined against the length, and a run-time arm for a computed index past it
 
+### PRB-210 a constructor's type parameter is fixed at its first argument's refined type, refusing a later argument outside it
+
+- state:    OPEN
+- found:    2026-11-09, by `checker-core/CK48`'s design (`docs/arcs/parts/checker-core-CK48.md`)
+- measured: With `(data P ((A (type 0))) (mk (l A) (r A)))` and `x : (refine I64 (>= 0) (<= 9))`, `(mk x 50)` is refused (probe j13 under the session scratchpad's `ck48/p/`).
+- checked:  2026-11-09
+- owner:    `checker-core/CK58`, opened 2026-11-09
+
