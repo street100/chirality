@@ -3,7 +3,7 @@ element: E307
 slug: inferred-case-takes-join-arms
 title: **An inferred case takes the join of its arms' types**
 design: arcs/parts/checker-core-CK48.md
-status: draft
+status: audited
 updated: 2026-11-09
 ---
 
@@ -76,16 +76,17 @@ fields; `E286`'s native gate), so no outside source was owed.
 | `solve-slots`' solved-slot arm, `:1351` | a later argument at a slot holding a refinement is checked first, then widened by the same join on refusal | `((some x) (solve-slots sig c amb np frest arest slots))`; the empty-slot arm infers at `(seat-at (i->qty q) amb)` (`:1352-1354`) | constrains: on `x = (v-refine …)`, `check sig c (seat-at (i->qty q) amb) arg x`; on `ck-ok` the slot stays; on `ck-err`, `infer` at the same seat, and a type `base-cns` reads joins into the slot through the widen's join and drop; an `infer` refusal or a `none` leaves the slot as it is, so `con-check` (`:1302`) returns today's refusal. Any other `x` skips, as today |
 | `E290` at `:1353` | `E290` keeps an argument's refusal at an empty slot; this edit is the solved-slot arm beside it | `E290` unbuilt (`docs/elements/ledger.md:543`) | constrains: step 0 re-takes `:1351`'s arm by text after `E290` |
 | `E291` | moves the arity comparison ahead of `solve-con-params` | unbuilt (`:544`) | agrees: it leaves `solve-slots`' arms |
-| `E286`'s MT5 | its red set loses A7 (design §6, the `E286` row) | `docs/elements/specs/E286-refined-want-pushed-through-case-SPEC.md:402` predicts MT5 reds A1, A3 to A8; its judge is `prog/gate-refine-push.chiral` (`:158`), Phase 83 | constrains: step 3 edits the judge's MT5 prediction to drop A7, beside a dated note, as the build lands |
-| the compiler's own source | holds no inferred case that widens (design §2's census) | the census is the design's, 285 inferred cases, none with a refined first arm | constrains: step 1 runs the BUILD RULE, and the expected first agreement is `C1 == C2` |
+| `E286`'s MT5 | its red set loses A7 (design §6, the `E286` row) | `docs/elements/specs/E286-refined-want-pushed-through-case-SPEC.md:402` predicts MT5 reds A1, A3 to A8; its judge is `prog/gate-refine-push.chiral` (`:158`), Phase 83. Of those rows only A7 (`:359`) has a first arm that is a variable; A1, A3, A4, A5, A6 and A8 (`:352-358`) open on a literal, which infers at `I64` and never widens | constrains: step 3 edits the judge's MT5 prediction to drop A7, beside a dated note, as the build lands |
+| `E286`'s MT2 and MT3 needles | untouched | both take `((some rtv) (case (check sig ctx2 amb body rtv)` as their needle (`E286` SPEC `:398`, `:400`), the line step 1 edits below | constrains: step 1 keeps that text verbatim and once in `kernel.chiral`, and edits only the `ck-err` arm under it; step 3 re-checks both needles match once on the built source |
+| the compiler's own source | holds no inferred case that widens (design §2's census) | the census is the design's: an s-expression walk over 845 files under `lib/`, `prog/` and `tools/test/` finds 285 inferred cases, zero first arms narrowed by an enclosing guard, and four bare-variable first arms each read as unrefined (design §2, "Census over the tree") | constrains: step 0 re-runs the walk over the base, and step 1 runs the BUILD RULE with `C1 == C2` expected |
 | the gate's home, design question 9 | as `E286`'s | `records/author-calls.md:545-546` rule every gate native; `E286` uses `prog/gate-refine-push.chiral` with a driver (`E286` SPEC `:62`, `:158`) | constrains: `prog/gate-case-join.chiral` (judge), `tools/test/case-join.sh` (driver), `tools/test/samples/e307/` (subjects); `git grep` finds none of `case-join`, `samples/e307` or `c-join` under `lib/`, `prog/` or `tools/` |
-| the phase number | the next free | `run_phase` reaches 106 in the working tree (`tools/test/run-tests.sh`), 106 is `E302`'s (`docs/elements/specs/E302-splitting-string-costs-length-byte-SPEC.md` step 3) and 107 `E306`'s (commit `ccd99c70`) | constrains: Phase 108, re-checked at step 0 |
+| the phase number | the next free | the highest `run_phase` is 100 (`tools/test/run-tests.sh:424`); drafted SPECs claim 101 to 107, 106 `E302`'s (`docs/elements/specs/E302-splitting-string-costs-length-byte-SPEC.md:143`) and 107 `E306`'s (commit `ccd99c70`); `git grep "Phase 108"` finds only this file | constrains: Phase 108, re-checked at step 0 |
 
 - **Constraints carried into §3:** `CaseSt` gains `inf` at its four sites; `proc-branch2` and
   `case-with-default` take it as an argument; the widen is one helper called from both and
   from `solve-slots`' solved-slot arm, sharing the join and the drop; every failure inside it
-  returns the refusal the check produced; `E286`'s MT5 prediction moves with the build;
-  Phase 108.
+  returns the refusal the check produced; `E286`'s MT5 prediction moves with the build and its
+  MT2 and MT3 needle survives it; Phase 108.
 - **Refusals:** none.
 
 ## 3. Change plan (ordered, commit-sized)
@@ -105,6 +106,13 @@ own rows.
   `OK`, `j13` refused, `s1m`, `s2m`, `s6t`, `o2m`, `g1e` `OK`, `s6a`, `o1m`, `g1m`, `e2`
   refused *"cannot prove refinement"*, `e1` refused *"case branch type mentions branch
   binders"*. A verdict that moved is a kernel element landing in between, read before step 1.
+- The design's census re-run over the base: the s-expression walk (`ck48/tools/scan.py`,
+  run with `python3 -I` against the tree root) reports 285 inferred cases over 845 files, zero
+  first arms narrowed by an enclosing guard, and the four bare-variable first arms
+  (`lib/surface/parse.chiral:265`, `prog/scriba/command-loop.chiral:598`, `:1445`,
+  `prog/prapanca/core/flow.chiral:692`) still unrefined; none moves. A count that moved is
+  read case by case before step 1: an inferred case with a refined first arm in the compiler's
+  closure changes the expected first agreement from `C1 == C2`.
 - The gate-check baseline saved for the suite, ledger-lint and the lens check; the census of
   roots that check, by `bin/chirality check` on every root under `prog/` and every gate
   subject, saved as the before half of row S.
@@ -118,7 +126,8 @@ own rows.
   - `refine.chiral`, after `entails`: `c-join : (-> Constraint Constraint Constraint)`. `is-empty`
     of either side answers the other. Else the floor is none when either is none, otherwise the
     lower; the ceiling none when either is none, otherwise the higher; the holes, each of either
-    side's holes the other side holds as a hole or lies outside the other's floor and ceiling;
+    side's holes the other side holds as a hole or lies strictly below the other's floor or
+    strictly above its ceiling, a none bound admitting nothing past it;
     the facts, those of the left `fact-mem` finds in the right. A comment states that the join
     is least under `entails` up to the gap between two ranges, which `checker-core/CK59` owns.
   - `kernel.chiral`: `CaseSt` gains `(inf Bool)`; `:1559` seeds `(cst expected none nil
@@ -142,7 +151,8 @@ own rows.
   2. Run the BUILD RULE in full ([[working-discipline]]): `C1` from the promoted binary, `C2`,
      a non-empty check before every `cmp`, a stop at `C4`; the expected first agreement is
      `C1 == C2`.
-  3. With the candidate: step 4's A1 to A12, R1 to R8, R11, C1 to C3, C5 and L1 subjects, by
+  3. With the candidate: step 4's A1 to A12, A16, R1 to R8, R11 to R14, C1 to C3, C5, L1 and
+     L2 subjects, by
      hand, each at its predicted verdict; `j12` refused (the case half alone, design §2's
      census), which step 2 closes; Phase 83 red at MT5 alone if `E286` is built, closed by
      step 3; the suite otherwise green beside step 0's baseline.
@@ -176,7 +186,8 @@ own rows.
   SPEC carries the want when it builds after this element.
 - **Change:** MT5's predicted red set drops A7, since under MT5 the whole case goes to
   `check-against`'s `infer` (`kernel.chiral:1683`) and the join answers `N` (design `j18`);
-  a dated note appended at the file's end names this element.
+  a dated note appended at the file's end names this element. The step also confirms MT2's and
+  MT3's needle (`E286` SPEC `:398`, `:400`) matches once in the built `kernel.chiral`.
 - **Build:** a judge, outside the compiler's closure, built by `judge_build`. Phase 83 green.
 - **Size:** about 8 lines. S. One commit, or folded into step 4's.
 
@@ -197,7 +208,7 @@ own rows.
   each red set is predicted in the judge and compared, as Phase 61's are. `run_phase 108 "an
   inferred case takes the join of its arms (E307)"   case-join.sh` after the last line of the
   dispatch table, staged alone, since the working tree holds other lanes' lines there.
-- **Size:** about 450 lines: judge 170, driver 120, 38 subjects about 160. M.
+- **Size:** about 480 lines: judge 185, driver 120, 42 subjects about 175. M.
 - **Build:** no compiler source changes. The step re-checks that none of its files is in
   `prog/compiler.prog`'s closure.
 
@@ -208,7 +219,12 @@ own rows.
   that check is step 0's.
 - **Expected:** Phase 108 green, every row at its verdict, each mutant at its predicted red
   set. `N` is `(refine I64 (>= 0))`, `Y` `(refine I64 (>= 5) (<= 20))`, byte `(refine I64 (>=
-  0) (< 256))`; each source is the design probe named, restated.
+  0) (< 256))`; each source is the design probe named, restated. A subject is the probe's
+  unascribed spelling, the one the design's *today* column measured. A probe file whose first
+  arm is ascribed to `J` is a model (design §2, "A *model* measures the join") and is never a
+  subject: `j07b`, `j08b`, `j09b`, `k02` and every `…m` file under `ck48/p/` are models. So R2,
+  R3 and R4 are `j07`, `j08` and `j09` with the consumer swapped, and A12 is `k02t`. The rows
+  the audit added sit under `ck48/v/`, each beside its model.
 
   | row | subject (design probe) | today | after |
   |---|---|---|---|
@@ -223,14 +239,15 @@ own rows.
   | A9 | an empty first arm joined to `I64` (`j15`) | refused | `OK` |
   | A10 | the e173 inline spelling (`ck48/t/e173_inline.prog`) | refused | `OK` |
   | A11 | an empty first arm the join's identity, into `(>= 5)` (`k03`) | refused | `OK` |
-  | A12 | a top join dropped to `I64` under a `List` parameter (`k02`) | refused | `OK` |
+  | A12 | a top join dropped to `I64` under a `List` parameter (`k02t`; `k02` is its model) | refused | `OK` |
   | A13 | the case ahead of `50` at one slot (`j12`, model `s2m`) | `OK` | `OK` |
   | A14 | `(mk x 50)`, `x : [0, 9]` (`j13`, model `s1m`) | refused | `OK` |
   | A15 | `(mk x y)`, `x : [0, 9]`, `y : [5, 20]`, the field into byte (`s3m`) | refused | `OK` |
+  | A16 | `x : (<> 0) (<= 100)`, `y : [101, 200]`, `(case g …)` into `need-nz`: the hole lies below `y`'s floor and is kept (`ck48/v/a16`, model `a16m`) | refused | `OK` |
   | R1 | the `[0, 20]` join into `(< 10)` (`j06`) | refused | refused, *"cannot prove refinement"* |
-  | R2 | a join to `I64` into byte (`j07b`) | refused | refused, the same |
-  | R3 | the holes join into `(< 10)` (`j08b`) | refused | refused, the same |
-  | R4 | the facts join into byte (`j09b`) | refused | refused, the same |
+  | R2 | a join to `I64` into byte: `j07`'s arms, `x : N` narrowed to `[0, 9]` and `z : I64`, into `need-b` (`ck48/v/r2`, model `j07b`) | refused | refused, the same |
+  | R3 | the holes join into `(< 10)`: `j08`'s arms into `need-lt10` (model `j08b`) | refused | refused, the same |
+  | R4 | the facts join into byte: `j09`'s arms, `x : (< n) (<= 10)`, `y : (< n) (>= 0)`, into `need-b` (`ck48/v/r4`, model `j09b`) | refused | refused, the same |
   | R5 | a case pushed at byte with an arm at 300 (`k06`, needs `E286`) | refused | refused, the same |
   | R6 | a `Str` arm against a refined first arm (`k01`) | refused | refused, *"type mismatch"* |
   | R7 | facts on one side only (`k04`) | refused | refused, *"cannot prove refinement"* |
@@ -238,6 +255,9 @@ own rows.
   | R9 | A15's field into `(< 10)` (`s4m`) | refused | refused, the same |
   | R10 | `(mk x "s")` (`s5t`) | refused | refused, *"type mismatch"* |
   | R11 | a widened arm naming its field, `(pick-lt v)` (`e2`) | refused | refused, *"cannot prove refinement"* |
+  | R12 | the floor half: `j05`'s arms, `[0, 9]` and `[5, 20]`, into `need-ge5` (`ck48/v/r12`, model `r12m`) | refused | refused, the same |
+  | R13 | a hole at the other side's floor: `x : (<> 0)`, `y : [0, 9]`, into `need-nz` (`ck48/v/r13`, model `r13m`) | refused | refused, the same |
+  | R14 | an empty first arm and `y : [5, 20]`, `k03`'s arms into `need-lt10` (`ck48/v/r14`, model `r14m`) | refused | refused, the same |
   | L1 | a literal first arm fixes `I64`, into byte (`j16`) | refused | refused, the same |
   | L2 | three arms across a gap into `need-ne5`, orders `a b c` and `c a b` (`o1m`, `o2m`); `checker-core/CK59`'s | refused, refused | refused, `OK` |
   | L3 | a slot solved at a gap join into `need-ne1` (`g1m`, needs `E286`); `checker-core/CK59`'s | refused | refused, *"cannot prove refinement"* |
@@ -257,23 +277,36 @@ own rows.
 
   | mutant | edit | red |
   |---|---|---|
-  | MJ1 | the case widen off: `proc-branch2`'s and `case-with-default`'s `ck-err` back to the refusal | A1 to A12 refused |
+  | MJ1 | the case widen off: `proc-branch2`'s and `case-with-default`'s `ck-err` back to the refusal | A1 to A12 and A16 refused; L2's order `c a b` refused; L3 `OK` (needs `E286`) |
   | MJ2 | the widen in check mode: `inf` read as true | R5 `OK` (needs `E286`) |
-  | MJ3 | the floor and ceiling met for hull: the higher floor, the lower ceiling | R1 and R4 `OK` |
+  | MJ3 | the floor and ceiling met for hull: the higher floor and the lower ceiling where both sides hold one, the none rule kept | R1 and R12 `OK`; A15 refused; L2's order `a b c` `OK`; L3 `OK` (needs `E286`) |
   | MJ4 | facts united | R7 `OK` |
-  | MJ5 | holes united | R8 `OK` |
+  | MJ5 | holes united | R8 and R13 `OK` |
   | MJ6 | `c-join`'s emptiness test off | A11 refused |
   | MJ7 | top kept as a refinement in `widen-ty` | A12 refused, *"type mismatch"* |
   | MJ8 | the slot widen off: `solve-slots`' solved-slot arm back to the skip | A13, A14, A15 refused |
   | MJ9 | the slot joined without its check: the `check` skipped, the `infer` and join always run | C4 refused (`s6a`) |
   | MJ10 | the widen's `ensure-escapes` skipped | R11 `OK` |
+  | MJ11 | the none rule off: a side's none floor or ceiling read as the other side's bound | R2 and R4 `OK`; A12 refused, *"type mismatch"*; A13 and A14 refused |
+  | MJ12 | the hole test inclusive: a hole at the other side's floor or ceiling read as outside | R13 `OK` |
+  | MJ13 | the outside clause off: a hole kept only where both sides hold it | A16 refused; L2's order `c a b` refused |
+  | MJ14 | the emptiness test answers the empty side | R14 `OK` |
 
   MJ1's set holds A13 at `OK`: with the case widen off, its slot comes from `50` as today
-  (design §7, FIX 5). Each mutant's needle is one line of the built source, read at step 4 off
+  (design §7, FIX 5). Under MJ1, L3's case is refused at the empty slot, `z` solves the slot,
+  and `E286` pushes `z`'s type through the case at `con-check`, so the field reads `z` and
+  `need-ne1` checks, as `g1e` models; `E290` reports a kept refusal only when the slot stays
+  empty, so its order leaves this. MJ3's empty join `[2, 0]` is the identity at the next arm or
+  argument, which moves L2's `a b c` and L3 to `OK`, and the slot's empty-then-widened type no
+  longer holds `x` at `con-check`, which refuses A15. MJ11 and MJ7 differ on A12: a join with
+  `I64` that keeps the other side's bounds stays a refinement under `List`. MJ3's R12 and A15,
+  MJ11's R2, R4 and A12, MJ12's R13 and MJ14's R14 were measured on a model at the mutant's
+  `J` (`ck48/v/mj*`); MJ11's A13 and A14 are `j12`'s and `j13`'s measured refusals at a slot
+  of `[0, 20]` and `[0, 9]`; the L2 and L3 entries are by reading. Each mutant's needle is one line of the built source, read at step 4 off
   the promoted file.
 - **Beside the phase:** every other phase green beside step 0's baseline; Phase 83 green with
   MT5's set less A7 (step 3).
-- **Done when:** Phase 108 is green with every row at its verdict and MJ1 to MJ10 reading their
+- **Done when:** Phase 108 is green with every row at its verdict and MJ1 to MJ14 reading their
   sets; row S equal; step 1's and step 2's promoted binaries each came out of `C1 == C2`.
 
 ## 5. Residue and links
@@ -292,3 +325,29 @@ own rows.
 - **Related:** [[arcs/parts/checker-core-CK48]], [[arcs/checker-core-arc]],
   `records/lenses/problems.md` PRB-29, PRB-48, PRB-210, `records/findings.md` FD-02, FD-195;
   `E276`, `E277`, `E278`, `E279`, `E286`, `E289`, `E290`, `E291`.
+
+## 6. SPEC audit, 2026-11-09
+
+Verdict **PASS**. Code read at `HEAD` `4a52d15b`; `git log 85e054fa..HEAD -- lib bin` is empty,
+so §2's lines hold. Every cited `kernel.chiral` line was re-read by text: `CaseSt` `:433`, the
+two `check-case` callers `:965` and `:1171`, the solved-slot arm `:1351`, `ensure-escapes`
+`:1492`, `case-branches` `:1504`, `proc-branch2` `:1527`, `branch-finish` `:1547`,
+`check-case` `:1559`, `finish-case` `:1565`, `case-with-default` `:1573`, `c-is-top` `:1629`,
+`check-against`'s `infer` `:1683`, `base-cns` `:1744`. Audit probes sit under `ck48/v/`, each a
+`.chiral` beside its `.out`, run on the promoted binary.
+
+| # | check | finding | action |
+|---|---|---|---|
+| 1 | citation truth | the phase row said `run_phase` reaches 106; the highest is 100 (`tools/test/run-tests.sh:424`) and 101 to 107 are claimed by drafted SPECs | FIX, §2 |
+| 2 | code-forces honesty | `E286`'s MT2 and MT3 needle is the line step 1 edits (`E286` SPEC `:398`, `:400`); the SPEC did not keep it | FIX, a §2 row, step 3 re-checks it |
+| 2 | code-forces honesty | `E286`'s MT5 rows re-read: only A7 opens on a variable, so A7 alone leaves MT5's set | holds |
+| 3 | plan sizing | step 0 re-ran the root census for row S and skipped the design's 285-case walk, the measurement behind `C1 == C2` | FIX, step 0 re-runs the walk |
+| 4 | gate soundness | R2, R3, R4 and A12 named model files (`j07b`, `j08b`, `j09b`, `k02`), whose first arm is ascribed to `J`; restated, they never reach `c-join`, and A12's model checks today | FIX, §4 names the unascribed subjects |
+| 4 | gate soundness | with the real R4, MJ3 as one edit in the both-sides branch leaves R4 refused, and no row held a floor that one arm proves | FIX, R12, MJ3's set corrected |
+| 4 | gate soundness | four join clauses had no killing row: the none rule, the hole test's strictness, the outside clause, the emptiness identity's side | FIX, R13, R14, A16, MJ11 to MJ14 |
+| 4 | gate soundness | MJ1's and MJ3's sets omitted L2, L3 and A15, which they move | FIX, sets extended |
+| 4 | gate soundness | slot half: `con-check` re-checks every argument at the final type parameters (`:1302`), so a slot widen cannot admit an argument outside the slot; A13 to A15, C4 (`s6a` under MJ9) and MJ8 hold | holds |
+| 5 | residue | `checker-core/CK59` is a roster row (`docs/arcs/checker-core-arc.md:677`); every `E#` named is minted | holds |
+
+Prior art: the join's shape rests on `FD-195` (design §5); the audit's forks are internal to
+the tree, so no outside source was owed.
