@@ -1,0 +1,371 @@
+<!-- MHonArc v2.6.19+ -->
+<!--X-Subject: [Xen&#45;devel] [PATCH 1/2] make xen ocaml safe&#45;strings compliant -->
+<!--X-From-R13: [vpunry Kbhat &#60;z.n.lbhatNqheunz.np.hx> -->
+<!--X-Date: Tue, 30 Jan 2018 22:56:01 +0000 -->
+<!--X-Message-Id: alpine.LFD.2.21.1801302254440.2952@austen3.home -->
+<!--X-Content-Type: text/plain -->
+<!--X-Head-End-->
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>Xen project Mailing List</title>
+</head>
+<body bgcolor="#E9EAEA">
+        
+<link href="/archives/html/images/favicon.ico" rel="shortcut icon" type="image/vnd.microsoft.icon" />
+
+<link href="/archives/html/css/layout.css" rel="stylesheet" type="text/css"/>
+
+<link href="/archives/html/css/base.css" rel="stylesheet" type="text/css"/>
+<link href="/archives/html/css/style1.css" rel="stylesheet" type="text/css"/>
+<link href="/archives/html/css/menus.css" rel="stylesheet" type="text/css"/>
+<link href="/archives/html/css/menus1.css" rel="stylesheet" type="text/css"/>
+<link href='https://fonts.googleapis.com/css?family=Lato:400,700' rel='stylesheet' type='text/css'> 
+
+
+<div class="green-header">
+	<div class="mywrapper myclearfix">
+		<img alt="" src="/archives/html/images/linux-foundation.png">
+	</div>
+</div>
+
+
+<div class="myclearfix" id="mytoolbar">
+	<div class="mywrapper myclearfix">
+		<div class="float-left">				
+			<div class="module smalltopmenu  deepest">
+			<ul class="menu menu-line">
+				<li class="level1 item435 active current"><a class="level1 active current" href="http://www.xenproject.org/"><span>Home</span></a></li>
+				<li class="level1 item506"><a href="http://wiki.xenproject.org" class="item1 level1"><span>Wiki</span></a></li>
+				<li class="level1 item507"><a href="http://blog.xenproject.org" class="item2 level1"><span>Blog</span></a></li>
+				<li class="level1 item517"><a href="http://lists.xenproject.org" class="item3 level1"><span>Lists</span></a></li>
+				<li class="level1 item508"><a href="http://xenorg.uservoice.com" class="item4 level1"><span>User Voice</span></a></li>
+				<li class="level1 item509"><a href="http://www.xenproject.org/downloads.html" class="item5 level1"><span>Downloads</span></a></li>
+				<li class="level1 item510"><a href="http://www.xenproject.org/xen-planet.html" class="item6 level1"><span>Xen Planet</span></a></li></ul>		
+			</div>				
+		</div>
+							
+		<div class="float-right"><div class="module socialmenu  deepest">
+			<ul class="menu menu-line">
+				<li class="level1 item511"><a href="https://twitter.com/xen_org" class="twitter level1"><span><span style="background-image: url('/archives/html/images/twitter-icon.png');" class="icon"> </span>Twitter</span></a></li>
+				<li class="level1 item512"><a href="https://www.facebook.com/pages/The-Xen-Project/181712638644349" class="facebook level1"><span><span style="background-image: url('/archives/html/images/facebook-icon.png');" class="icon"> </span>Facebook</span></a></li>
+				<li class="level1 item513"><a href="http://www.linkedin.com/groups?home=&amp;gid=167190" class="linkedin level1"><span><span style="background-image: url('/archives/html/images/linkedin-icon.png');" class="icon"> </span>LinkedIn</span></a></li>
+				<li class="level1 item514"><a href="http://vimeo.com/channels/xen" class="vimeo level1"><span><span style="background-image: url('/archives/html/images/vimeo-icon.png');" class="icon"> </span>Vimeo</span></a></li>
+				<li class="level1 item515"><a href="https://plus.google.com/b/109906712194947644104/109906712194947644104/about" class="googleplus level1"><span><span style="background-image: url('/archives/html/images/googleplus-icon.png');" class="icon"> </span>Google Plus</span></a></li>
+				<li class="level1 item516"><a href="http://slideshare.net/xen_com_mgr/presentations" class="slideshare level1"><span><span style="background-image: url('/archives/html/images/slideshare-icon.png');" class="icon"> </span>Slideshare</span></a></li>
+			</ul>		
+			</div>
+		</div>
+	</div>
+</div>
+    
+
+<p>&nbsp;</p>
+<table cellpadding="0" align="center" width="970px">
+  <tr>
+    <td>
+    <!-- start main -->
+
+
+
+<div class="metaIdxNav">
+<nobr>[<a href="../">Top</a>]</nobr>
+<nobr>[<a href="/archives/html/">All Lists</a>]</nobr>
+</div>
+</center>
+<!--X-Body-Begin-->
+<!--X-User-Header-->
+<!--X-User-Header-End-->
+<!--X-TopPNI-->
+<hr>
+[<a href="msg02777.html">Date Prev</a>][<a href="msg02779.html">Date Next</a>][<a href="msg02776.html">Thread Prev</a>][<a href="msg02779.html">Thread Next</a>][<a href="index.html#02778">Date Index</a>][<a href="threads.html#02778">Thread Index</a>]
+<!--X-TopPNI-End-->
+<!--X-MsgBody-->
+<!--X-Subject-Header-Begin-->
+<h1>[Xen-devel] [PATCH 1/2] make xen ocaml safe-strings compliant</h1>
+<hr>
+<!--X-Subject-Header-End-->
+<!--X-Head-of-Message-->
+<ul>
+<li><em>To</em>: <a href="mailto:xen-devel@DOMAIN.HIDDEN">xen-devel@xxxxxxxxxxxxxxxxxxxx</a></li>
+<li><em>From</em>: Michael Young &lt;<a href="mailto:m.a.young@DOMAIN.HIDDEN">m.a.young@xxxxxxxxxxxx</a>&gt;</li>
+<li><em>Date</em>: Tue, 30 Jan 2018 22:55:47 +0000 (GMT)</li>
+<li><em>Authentication-results</em>: spf=none (sender IP is ) smtp.mailfrom=<a href="mailto:m.a.young@DOMAIN.HIDDEN">m.a.young@xxxxxxxxxxxx</a>; </li>
+<li><em>Cc</em>: Marcello Seri &lt;<a href="mailto:marcello.seri@DOMAIN.HIDDEN">marcello.seri@xxxxxxxxxx</a>&gt;, Wei Liu &lt;<a href="mailto:wei.liu2@DOMAIN.HIDDEN">wei.liu2@xxxxxxxxxx</a>&gt;, Christian Lindig &lt;<a href="mailto:christian.lindig@DOMAIN.HIDDEN">christian.lindig@xxxxxxxxxx</a>&gt;, John Thomson &lt;<a href="mailto:git@DOMAIN.HIDDEN">git@xxxxxxxxxxxxxxxxxxxxxxxxxxx</a>&gt;, David Scott &lt;<a href="mailto:dave@DOMAIN.HIDDEN">dave@xxxxxxxxxx</a>&gt;</li>
+<li><em>Delivery-date</em>: Tue, 30 Jan 2018 22:56:11 +0000</li>
+<li><em>List-id</em>: Xen developer discussion &lt;xen-devel.lists.xenproject.org&gt;</li>
+<li><em>Spamdiagnosticmetadata</em>: NSPM</li>
+<li><em>Spamdiagnosticoutput</em>: 1:99</li>
+</ul>
+<!--X-Head-of-Message-End-->
+<!--X-Head-Body-Sep-Begin-->
+<hr>
+<!--X-Head-Body-Sep-End-->
+<!--X-Body-of-Message-->
+<pre style="margin: 0em;">
+Xen built with ocaml 4.06 gives errors such as
+Error: This expression has type bytes but an expression was
+        expected of type string
+as Byte and safe-strings which were introduced in 4.02 are the
+default in 4.06.
+This patch which is partly by Richard W.M. Jones of Red Hat
+from <a  rel="nofollow" href="https://bugzilla.redhat.com/show_bug.cgi?id=1526703">https://bugzilla.redhat.com/show_bug.cgi?id=1526703</a>
+fixes these issues.
+
+Signed-off-by: Michael Young &lt;m.a.young@xxxxxxxxxxxx&gt;
+Reviewed-by: Christian Lindig &lt;christian.lindig@xxxxxxxxxx&gt;
+---
+ tools/ocaml/libs/xb/xb.ml        |  6 +++---
+ tools/ocaml/libs/xc/xenctrl.ml   |  2 +-
+ tools/ocaml/xenstored/logging.ml | 22 +++++++++++-----------
+ tools/ocaml/xenstored/stdext.ml  |  2 +-
+ tools/ocaml/xenstored/utils.ml   | 18 +++++++++---------
+ 5 files changed, 25 insertions(+), 25 deletions(-)
+
+diff --git a/tools/ocaml/libs/xb/xb.ml b/tools/ocaml/libs/xb/xb.ml
+index 50944b5fd6..aa2cf98223 100644
+--- a/tools/ocaml/libs/xb/xb.ml
++++ b/tools/ocaml/libs/xb/xb.ml
+@@ -84,7 +84,7 @@ let read_mmap back con s len =
+
+ let read con s len =
+        match con.backend with
+-       | Fd backfd     -&gt; read_fd backfd con s len
++       | Fd backfd     -&gt; read_fd backfd con (Bytes.of_string s) len
+        | Xenmmap backmmap -&gt; read_mmap backmmap con s len
+
+ let write_fd back con s len =
+@@ -98,7 +98,7 @@ let write_mmap back con s len =
+
+ let write con s len =
+        match con.backend with
+-       | Fd backfd     -&gt; write_fd backfd con s len
++       | Fd backfd     -&gt; write_fd backfd con (Bytes.of_string s) len
+        | Xenmmap backmmap -&gt; write_mmap backmmap con s len
+
+ (* NB: can throw Reconnect *)
+@@ -147,7 +147,7 @@ let input con =
+        | NoHdr (i, buf)      -&gt;
+                (* we complete the partial header *)
+                if sz &gt; 0 then
+-                       String.blit s 0 buf (Partial.header_size () - i) sz;
++                       String.blit s 0 (Bytes.of_string buf) 
+(Partial.header_size () - i) sz;
+                con.partial_in &lt;- if sz = i then
+                        HaveHdr (Partial.of_string buf) else NoHdr (i - sz, buf)
+        );
+diff --git a/tools/ocaml/libs/xc/xenctrl.ml b/tools/ocaml/libs/xc/xenctrl.ml
+index 9116aa222c..31b13f4bbd 100644
+--- a/tools/ocaml/libs/xc/xenctrl.ml
++++ b/tools/ocaml/libs/xc/xenctrl.ml
+@@ -292,7 +292,7 @@ external marshall_core_header: core_header -&gt; string = 
+&quot;stub_marshall_core_heade
+ (* coredump *)
+ let coredump xch domid fd =
+        let dump s =
+-               let wd = Unix.write fd s 0 (String.length s) in
++               let wd = Unix.write fd (Bytes.of_string s) 0 (String.length s) 
+in
+                if wd &lt;&gt; String.length s then
+                        failwith &quot;error while writing&quot;;
+                in
+diff --git a/tools/ocaml/xenstored/logging.ml b/tools/ocaml/xenstored/logging.ml
+index 0c0d03d0c4..d24abf8a3a 100644
+--- a/tools/ocaml/xenstored/logging.ml
++++ b/tools/ocaml/xenstored/logging.ml
+@@ -60,11 +60,11 @@ type logger =
+ let truncate_line nb_chars line =
+        if String.length line &gt; nb_chars - 1 then
+                let len = max (nb_chars - 1) 2 in
+-               let dst_line = String.create len in
+-               String.blit line 0 dst_line 0 (len - 2);
+-               dst_line.[len-2] &lt;- '.';
+-               dst_line.[len-1] &lt;- '.';
+-               dst_line
++               let dst_line = Bytes.create len in
++               Bytes.blit_string line 0 dst_line 0 (len - 2);
++               Bytes.set dst_line (len-2) '.';
++               Bytes.set dst_line (len-1) '.';
++               Bytes.to_string dst_line
+        else line
+
+ let log_rotate ref_ch log_file log_nb_files =
+@@ -252,13 +252,13 @@ let string_of_access_type = function
+        *)
+
+ let sanitize_data data =
+-       let data = String.copy data in
+-       for i = 0 to String.length data - 1
++       let data = Bytes.copy data in
++       for i = 0 to Bytes.length data - 1
+        do
+-               if data.[i] = '\000' then
+-                       data.[i] &lt;- ' '
++               if Bytes.get data i = '\000' then
++                       Bytes.set data i ' '
+        done;
+-       String.escaped data
++       String.escaped (Bytes.to_string data)
+
+ let activate_access_log = ref true
+ let access_log_destination = ref (File (Paths.xen_log_dir ^ 
+&quot;/xenstored-access.log&quot;))
+@@ -291,7 +291,7 @@ let access_logging ~con ~tid ?(data=&quot;&quot;) ~level access_type =
+                                let date = string_of_date() in
+                                let tid = string_of_tid ~con tid in
+                                let access_type = string_of_access_type 
+access_type in
+-                               let data = sanitize_data data in
++                               let data = sanitize_data (Bytes.of_string data) 
+in
+                                let prefix = prefix !access_log_destination 
+date in
+                                let msg = Printf.sprintf &quot;%s %s %s %s&quot; prefix 
+tid access_type data in
+                                logger.write ~level msg)
+diff --git a/tools/ocaml/xenstored/stdext.ml b/tools/ocaml/xenstored/stdext.ml
+index b8a8fd00e1..d05155c97e 100644
+--- a/tools/ocaml/xenstored/stdext.ml
++++ b/tools/ocaml/xenstored/stdext.ml
+@@ -122,7 +122,7 @@ let pidfile_write filename =
+                let pid = Unix.getpid () in
+                let buf = string_of_int pid ^ &quot;\n&quot; in
+                let len = String.length buf in
+-               if Unix.write fd buf 0 len &lt;&gt; len
++               if Unix.write fd (Bytes.of_string buf) 0 len &lt;&gt; len
+                then failwith &quot;pidfile_write failed&quot;;
+        )
+        (fun () -&gt; Unix.close fd)
+diff --git a/tools/ocaml/xenstored/utils.ml b/tools/ocaml/xenstored/utils.ml
+index e89c1aff04..c96def7bee 100644
+--- a/tools/ocaml/xenstored/utils.ml
++++ b/tools/ocaml/xenstored/utils.ml
+@@ -45,23 +45,23 @@ let get_hierarchy path =
+
+ let hexify s =
+        let hexseq_of_char c = sprintf &quot;%02x&quot; (Char.code c) in
+-       let hs = String.create (String.length s * 2) in
++       let hs = Bytes.create (String.length s * 2) in
+        for i = 0 to String.length s - 1
+        do
+                let seq = hexseq_of_char s.[i] in
+-               hs.[i * 2] &lt;- seq.[0];
+-               hs.[i * 2 + 1] &lt;- seq.[1];
++               Bytes.set hs (i * 2) seq.[0];
++               Bytes.set hs (i * 2 + 1) seq.[1];
+        done;
+-       hs
++       Bytes.to_string hs
+
+ let unhexify hs =
+        let char_of_hexseq seq0 seq1 = Char.chr (int_of_string (sprintf 
+&quot;0x%c%c&quot; seq0 seq1)) in
+-       let s = String.create (String.length hs / 2) in
+-       for i = 0 to String.length s - 1
++       let s = Bytes.create (String.length hs / 2) in
++       for i = 0 to Bytes.length s - 1
+        do
+-               s.[i] &lt;- char_of_hexseq hs.[i * 2] hs.[i * 2 + 1]
++               Bytes.set s i (char_of_hexseq hs.[i * 2] hs.[i * 2 + 1])
+        done;
+-       s
++       Bytes.to_string s
+
+ let trim_path path =
+        try
+@@ -85,7 +85,7 @@ let create_unix_socket name =
+ let read_file_single_integer filename =
+        let fd = Unix.openfile filename [ Unix.O_RDONLY ] 0o640 in
+        let buf = String.make 20 (char_of_int 0) in
+-       let sz = Unix.read fd buf 0 20 in
++       let sz = Unix.read fd (Bytes.of_string buf) 0 20 in
+        Unix.close fd;
+        int_of_string (String.sub buf 0 sz)
+
+--
+2.14.3
+
+_______________________________________________
+Xen-devel mailing list
+Xen-devel@xxxxxxxxxxxxxxxxxxxx
+<a  rel="nofollow" href="https://lists.xenproject.org/mailman/listinfo/xen-devel">https://lists.xenproject.org/mailman/listinfo/xen-devel</a></pre>
+<!--X-Body-of-Message-End-->
+<!--X-MsgBody-End-->
+<!--X-Follow-Ups-->
+<hr>
+<!--X-Follow-Ups-End-->
+<!--X-References-->
+<!--X-References-End-->
+<!--X-BotPNI-->
+<ul>
+<li>Prev by Date:
+<strong><a href="msg02777.html">Re: [Xen-devel] [PATCH] ARM: GICv3: copy Dom0 GICv3 reg property	from host DT</a></strong>
+</li>
+<li>Next by Date:
+<strong><a href="msg02779.html">[Xen-devel] [PATCH 2/2] update the minimal ocaml version to 4.02</a></strong>
+</li>
+<li>Previous by thread:
+<strong><a href="msg02776.html">[Xen-devel] [xen-unstable-smoke test] 118460: tolerable all pass -	PUSHED</a></strong>
+</li>
+<li>Next by thread:
+<strong><a href="msg02779.html">[Xen-devel] [PATCH 2/2] update the minimal ocaml version to 4.02</a></strong>
+</li>
+<li>Index(es):
+<ul>
+<li><a href="index.html#02778"><strong>Date</strong></a></li>
+<li><a href="threads.html#02778"><strong>Thread</strong></a></li>
+</ul>
+</li>
+</ul>
+
+<!--X-BotPNI-End-->
+<!--X-User-Footer-->
+<!--X-User-Footer-End-->
+
+    <!-- end main -->
+    </td>
+  </tr>
+</table>
+<p>&nbsp;</p>
+
+<div class="green-footer">
+    <div class="mywrapper myclearfix">
+    	<p>&copy;2013 Xen Project, A Linux Foundation Collaborative Project. All Rights Reserved. <br>
+    Linux Foundation is a registered trademark of The Linux Foundation. <br>
+    Xen Project is a trademark of The Linux Foundation.</p>		 
+    </div> 
+</div>
+
+<link href="/archives/html/css/copyright.css" rel="stylesheet" type="text/css"/>
+<hr>
+<table cellpadding="0" align="center" width="970px">
+  <tr valign="top">
+    <td width="70px"><img src="/archives/html/images/rackspace.png" alt="Rackspace"></td>
+    <td class="footnote">        
+        <p>Lists.xenproject.org is hosted with <a href="http://www.rackspace.com/">RackSpace</a>, monitoring our<br>
+           servers 24x7x365 and backed by RackSpace's Fanatical Support&reg;.</p>
+    </td>
+  </tr>
+</table>
+
+<!-- Asynchronous tracking code for Xen Project  -->
+<script type="text/javascript">
+
+var _gaq = _gaq || [];
+_gaq.push(['_setAccount', 'UA-40152447-1']);
+_gaq.push(['_setDomainName', 'xenproject.org']);
+_gaq.push(['_trackPageview']);
+
+(function() {
+var ga = document.createElement('script'); ga.type = 'text/javascript'; ga.async = true;
+ga.src = ('https:' == document.location.protocol ? 'https://ssl' : 'http://www') + '.google-analytics.com/ga.js';
+var s = document.getElementsByTagName('script')[0]; s.parentNode.insertBefore(ga, s);
+})();
+
+</script>
+
+
+</body>
+</html>
+

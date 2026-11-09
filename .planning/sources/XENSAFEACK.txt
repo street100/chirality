@@ -1,0 +1,262 @@
+<!-- MHonArc v2.6.19+ -->
+<!--X-Subject: Re: [Xen&#45;devel] [PATCH 1/2] make xen ocaml safe&#45;strings compliant -->
+<!--X-From-R13: Quevfgvna Zvaqvt &#60;puevfgvna.yvaqvtNpvgevk.pbz> -->
+<!--X-Date: Mon, 12 Mar 2018 11:29:58 +0000 -->
+<!--X-Message-Id: ebb1373d&#45;3996&#45;ed88&#45;bb50&#45;30fea8186487@citrix.com -->
+<!--X-Content-Type: text/plain -->
+<!--X-Reference: alpine.LFD.2.21.1801302254440.2952@austen3.home -->
+<!--X-Reference: 1518112198.5629.68.camel@suse.com -->
+<!--X-Reference: 20180208180348.moi3fujoq22fkkqg@citrix.com -->
+<!--X-Reference: 20180208182400.g4qlkiaetnvqhuo6@citrix.com -->
+<!--X-Reference: EAB71B74&#45;BDA5&#45;49CD&#45;9C55&#45;6BB3BCDC3FB1@citrix.com -->
+<!--X-Reference: 20180212145519.ovy6zfusvhsd24s7@citrix.com -->
+<!--X-Reference: alpine.LFD.2.21.1803092248590.3092@austen3.home -->
+<!--X-Head-End-->
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>Xen project Mailing List</title>
+</head>
+<body bgcolor="#E9EAEA">
+        
+<link href="/archives/html/images/favicon.ico" rel="shortcut icon" type="image/vnd.microsoft.icon" />
+
+<link href="/archives/html/css/layout.css" rel="stylesheet" type="text/css"/>
+
+<link href="/archives/html/css/base.css" rel="stylesheet" type="text/css"/>
+<link href="/archives/html/css/style1.css" rel="stylesheet" type="text/css"/>
+<link href="/archives/html/css/menus.css" rel="stylesheet" type="text/css"/>
+<link href="/archives/html/css/menus1.css" rel="stylesheet" type="text/css"/>
+<link href='https://fonts.googleapis.com/css?family=Lato:400,700' rel='stylesheet' type='text/css'> 
+
+
+<div class="green-header">
+	<div class="mywrapper myclearfix">
+		<img alt="" src="/archives/html/images/linux-foundation.png">
+	</div>
+</div>
+
+
+<div class="myclearfix" id="mytoolbar">
+	<div class="mywrapper myclearfix">
+		<div class="float-left">				
+			<div class="module smalltopmenu  deepest">
+			<ul class="menu menu-line">
+				<li class="level1 item435 active current"><a class="level1 active current" href="http://www.xenproject.org/"><span>Home</span></a></li>
+				<li class="level1 item506"><a href="http://wiki.xenproject.org" class="item1 level1"><span>Wiki</span></a></li>
+				<li class="level1 item507"><a href="http://blog.xenproject.org" class="item2 level1"><span>Blog</span></a></li>
+				<li class="level1 item517"><a href="http://lists.xenproject.org" class="item3 level1"><span>Lists</span></a></li>
+				<li class="level1 item508"><a href="http://xenorg.uservoice.com" class="item4 level1"><span>User Voice</span></a></li>
+				<li class="level1 item509"><a href="http://www.xenproject.org/downloads.html" class="item5 level1"><span>Downloads</span></a></li>
+				<li class="level1 item510"><a href="http://www.xenproject.org/xen-planet.html" class="item6 level1"><span>Xen Planet</span></a></li></ul>		
+			</div>				
+		</div>
+							
+		<div class="float-right"><div class="module socialmenu  deepest">
+			<ul class="menu menu-line">
+				<li class="level1 item511"><a href="https://twitter.com/xen_org" class="twitter level1"><span><span style="background-image: url('/archives/html/images/twitter-icon.png');" class="icon"> </span>Twitter</span></a></li>
+				<li class="level1 item512"><a href="https://www.facebook.com/pages/The-Xen-Project/181712638644349" class="facebook level1"><span><span style="background-image: url('/archives/html/images/facebook-icon.png');" class="icon"> </span>Facebook</span></a></li>
+				<li class="level1 item513"><a href="http://www.linkedin.com/groups?home=&amp;gid=167190" class="linkedin level1"><span><span style="background-image: url('/archives/html/images/linkedin-icon.png');" class="icon"> </span>LinkedIn</span></a></li>
+				<li class="level1 item514"><a href="http://vimeo.com/channels/xen" class="vimeo level1"><span><span style="background-image: url('/archives/html/images/vimeo-icon.png');" class="icon"> </span>Vimeo</span></a></li>
+				<li class="level1 item515"><a href="https://plus.google.com/b/109906712194947644104/109906712194947644104/about" class="googleplus level1"><span><span style="background-image: url('/archives/html/images/googleplus-icon.png');" class="icon"> </span>Google Plus</span></a></li>
+				<li class="level1 item516"><a href="http://slideshare.net/xen_com_mgr/presentations" class="slideshare level1"><span><span style="background-image: url('/archives/html/images/slideshare-icon.png');" class="icon"> </span>Slideshare</span></a></li>
+			</ul>		
+			</div>
+		</div>
+	</div>
+</div>
+    
+
+<p>&nbsp;</p>
+<table cellpadding="0" align="center" width="970px">
+  <tr>
+    <td>
+    <!-- start main -->
+
+
+
+<div class="metaIdxNav">
+<nobr>[<a href="../">Top</a>]</nobr>
+<nobr>[<a href="/archives/html/">All Lists</a>]</nobr>
+</div>
+</center>
+<!--X-Body-Begin-->
+<!--X-User-Header-->
+<!--X-User-Header-End-->
+<!--X-TopPNI-->
+<hr>
+[<a href="msg01133.html">Date Prev</a>][<a href="msg01135.html">Date Next</a>][<a href="msg01047.html">Thread Prev</a>][<a href="msg01210.html">Thread Next</a>][<a href="index.html#01134">Date Index</a>][<a href="threads.html#01134">Thread Index</a>]
+<!--X-TopPNI-End-->
+<!--X-MsgBody-->
+<!--X-Subject-Header-Begin-->
+<h1>Re: [Xen-devel] [PATCH 1/2] make xen ocaml safe-strings compliant</h1>
+<hr>
+<!--X-Subject-Header-End-->
+<!--X-Head-of-Message-->
+<ul>
+<li><em>To</em>: Michael Young &lt;<a href="mailto:m.a.young@DOMAIN.HIDDEN">m.a.young@xxxxxxxxxxxx</a>&gt;, Wei Liu &lt;<a href="mailto:wei.liu2@DOMAIN.HIDDEN">wei.liu2@xxxxxxxxxx</a>&gt;</li>
+<li><em>From</em>: Christian Lindig &lt;<a href="mailto:christian.lindig@DOMAIN.HIDDEN">christian.lindig@xxxxxxxxxx</a>&gt;</li>
+<li><em>Date</em>: Mon, 12 Mar 2018 11:29:48 +0000</li>
+<li><em>Cc</em>: Marcello Seri &lt;<a href="mailto:marcello.seri@DOMAIN.HIDDEN">marcello.seri@xxxxxxxxxx</a>&gt;, Xen-devel &lt;<a href="mailto:xen-devel@DOMAIN.HIDDEN">xen-devel@xxxxxxxxxxxxxxxxxxxx</a>&gt;, David Scott &lt;<a href="mailto:dave@DOMAIN.HIDDEN">dave@xxxxxxxxxx</a>&gt;, John Thomson &lt;<a href="mailto:git@DOMAIN.HIDDEN">git@xxxxxxxxxxxxxxxxxxxxxxxxxxx</a>&gt;, Dario Faggioli &lt;<a href="mailto:dfaggioli@DOMAIN.HIDDEN">dfaggioli@xxxxxxxx</a>&gt;</li>
+<li><em>Delivery-date</em>: Mon, 12 Mar 2018 11:29:58 +0000</li>
+<li><em>List-id</em>: Xen developer discussion &lt;xen-devel.lists.xenproject.org&gt;</li>
+</ul>
+<!--X-Head-of-Message-End-->
+<!--X-Head-Body-Sep-Begin-->
+<hr>
+<!--X-Head-Body-Sep-End-->
+<!--X-Body-of-Message-->
+<blockquote style="border-left: #5555EE solid 0.2em; margin: 0em; padding-left: 0.85em"><tt>The problem with the old patch is illustrated by the following section 
+</tt><tt>from the old patch for tools/ocaml/xenstored/utils.ml
+</tt><pre style="margin: 0em;">
+@@ -85,7 +85,7 @@ let create_unix_socket name =
+&#xA0;let read_file_single_integer filename =
+&#xA0;&#xA0;&#xA0;&#xA0;&#xA0;&#xA0;&#xA0; let fd = Unix.openfile filename [ Unix.O_RDONLY ] 0o640 in
+&#xA0;&#xA0;&#xA0;&#xA0;&#xA0;&#xA0;&#xA0; let buf = String.make 20 (char_of_int 0) in
+-&#xA0;&#xA0;&#xA0;&#xA0;&#xA0;&#xA0; let sz = Unix.read fd buf 0 20 in
++&#xA0;&#xA0;&#xA0;&#xA0;&#xA0;&#xA0; let sz = Unix.read fd (Bytes.of_string buf) 0 20 in
+&#xA0;&#xA0;&#xA0;&#xA0;&#xA0;&#xA0;&#xA0; Unix.close fd;
+&#xA0;&#xA0;&#xA0;&#xA0;&#xA0;&#xA0;&#xA0; int_of_string (String.sub buf 0 sz)
+
+</pre><tt>where the patch makes Unix.read write to a Bytes copy of buf and buf 
+</tt><tt>itself is unchanged, so int_of_string sees a string of null characters 
+</tt><tt>rather than a string to convert into a number.
+</tt></blockquote><pre style="margin: 0em;">
+
+</pre><tt>Good analysis. (Bytes.of_string buf) created a buffer for the result 
+</tt><tt>from read() for which we have no handle.
+</tt><pre style="margin: 0em;">
+
+</pre><tt>Reviewing the new patch I believe it is sound. The (new) signature of 
+</tt><tt>read_mmap is
+</tt><pre style="margin: 0em;">
+
+</pre><blockquote style="border-left: #5555EE solid 0.2em; margin: 0em; padding-left: 0.85em"><pre style="margin: 0em;">
+val read_mmap : backend_mmap -&gt; 'a -&gt; bytes -&gt; int -&gt; int
+</pre></blockquote><pre style="margin: 0em;">
+
+</pre><tt>The new implementation is below - argument s used to be a string value 
+</tt><tt>and is now a bytes value. I would suggest to reflect this in the names 
+</tt><tt>(using b instead of s) as this is about conversion between strings and 
+</tt><tt>bytes.
+</tt><blockquote style="border-left: #5555EE solid 0.2em; margin: 0em; padding-left: 0.85em"><pre style="margin: 0em;">
+  let read_mmap back con s len =
+-       let rd = Xs_ring.read back.mmap s len in
++       let stmp = String.make len (char_of_int 0) in
++       let rd = Xs_ring.read back.mmap stmp len in
++       Bytes.blit_string stmp 0 s 0 rd;
+        back.work_again &lt;- (rd &gt; 0);
+        if rd &gt; 0 then
+                back.eventchn_notify ();
+</pre></blockquote><pre style="margin: 0em;">
+
+</pre><tt>Below are the functions that changed their type and where this also 
+</tt><tt>should be considered:
+</tt><blockquote style="border-left: #5555EE solid 0.2em; margin: 0em; padding-left: 0.85em"><pre style="margin: 0em;">
+-val read_fd : backend_fd -&gt; 'a -&gt; string -&gt; int -&gt; int
+-val read_mmap : backend_mmap -&gt; 'a -&gt; string -&gt; int -&gt; int
+-val read : t -&gt; string -&gt; int -&gt; int
+-val write_fd : backend_fd -&gt; 'a -&gt; string -&gt; int -&gt; int
++val read_fd : backend_fd -&gt; 'a -&gt; bytes -&gt; int -&gt; int
++val read_mmap : backend_mmap -&gt; 'a -&gt; bytes -&gt; int -&gt; int
++val read : t -&gt; bytes -&gt; int -&gt; int
++val write_fd : backend_fd -&gt; 'a -&gt; bytes -&gt; int -&gt; int
+</pre></blockquote><pre style="margin: 0em;">
+
+-- Christian
+
+
+_______________________________________________
+Xen-devel mailing list
+Xen-devel@xxxxxxxxxxxxxxxxxxxx
+<a  rel="nofollow" href="https://lists.xenproject.org/mailman/listinfo/xen-devel">https://lists.xenproject.org/mailman/listinfo/xen-devel</a></pre>
+<!--X-Body-of-Message-End-->
+<!--X-MsgBody-End-->
+<!--X-Follow-Ups-->
+<hr>
+<ul><li><strong>Follow-Ups</strong>:
+<ul>
+<li><strong><a name="01210" href="msg01210.html">Re: [Xen-devel] [PATCH 1/2] make xen ocaml safe-strings compliant</a></strong>
+<ul><li><em>From:</em> Michael Young</li></ul></li>
+</ul></li></ul>
+<!--X-Follow-Ups-End-->
+<!--X-References-->
+<ul><li><strong>References</strong>:
+<ul>
+<li><strong><a name="01044" href="msg01044.html">Re: [Xen-devel] [PATCH 1/2] make xen ocaml safe-strings compliant</a></strong>
+<ul><li><em>From:</em> Michael Young</li></ul></li>
+</ul></li></ul>
+<!--X-References-End-->
+<!--X-BotPNI-->
+<ul>
+<li>Prev by Date:
+<strong><a href="msg01133.html">Re: [Xen-devel] [PATCH 09/17] ARM: VGIC: change to level-IRQ compatible IRQ injection interface</a></strong>
+</li>
+<li>Next by Date:
+<strong><a href="msg01135.html">Re: [Xen-devel] [PATCH 14/17] ARM: Implement vcpu_kick()</a></strong>
+</li>
+<li>Previous by thread:
+<strong><a href="msg01047.html">Re: [Xen-devel] [PATCH 1/2] make xen ocaml safe-strings compliant</a></strong>
+</li>
+<li>Next by thread:
+<strong><a href="msg01210.html">Re: [Xen-devel] [PATCH 1/2] make xen ocaml safe-strings compliant</a></strong>
+</li>
+<li>Index(es):
+<ul>
+<li><a href="index.html#01134"><strong>Date</strong></a></li>
+<li><a href="threads.html#01134"><strong>Thread</strong></a></li>
+</ul>
+</li>
+</ul>
+
+<!--X-BotPNI-End-->
+<!--X-User-Footer-->
+<!--X-User-Footer-End-->
+
+    <!-- end main -->
+    </td>
+  </tr>
+</table>
+<p>&nbsp;</p>
+
+<div class="green-footer">
+    <div class="mywrapper myclearfix">
+    	<p>&copy;2013 Xen Project, A Linux Foundation Collaborative Project. All Rights Reserved. <br>
+    Linux Foundation is a registered trademark of The Linux Foundation. <br>
+    Xen Project is a trademark of The Linux Foundation.</p>		 
+    </div> 
+</div>
+
+<link href="/archives/html/css/copyright.css" rel="stylesheet" type="text/css"/>
+<hr>
+<table cellpadding="0" align="center" width="970px">
+  <tr valign="top">
+    <td width="70px"><img src="/archives/html/images/rackspace.png" alt="Rackspace"></td>
+    <td class="footnote">        
+        <p>Lists.xenproject.org is hosted with <a href="http://www.rackspace.com/">RackSpace</a>, monitoring our<br>
+           servers 24x7x365 and backed by RackSpace's Fanatical Support&reg;.</p>
+    </td>
+  </tr>
+</table>
+
+<!-- Asynchronous tracking code for Xen Project  -->
+<script type="text/javascript">
+
+var _gaq = _gaq || [];
+_gaq.push(['_setAccount', 'UA-40152447-1']);
+_gaq.push(['_setDomainName', 'xenproject.org']);
+_gaq.push(['_trackPageview']);
+
+(function() {
+var ga = document.createElement('script'); ga.type = 'text/javascript'; ga.async = true;
+ga.src = ('https:' == document.location.protocol ? 'https://ssl' : 'http://www') + '.google-analytics.com/ga.js';
+var s = document.getElementsByTagName('script')[0]; s.parentNode.insertBefore(ga, s);
+})();
+
+</script>
+
+
+</body>
+</html>
+

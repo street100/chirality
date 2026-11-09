@@ -1,0 +1,7 @@
+id: LXSELECT
+url: https://raw.githubusercontent.com/torvalds/linux/v6.12/fs/select.c
+origin: raw
+pinned: 2026-11-09
+sha256: 72c1bc009a59831c31af544cbc5f1aef0dde6e0b647522349bb08f7e1936de9c
+lines: 1449
+bytes: 35656

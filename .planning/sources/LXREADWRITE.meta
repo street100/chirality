@@ -1,0 +1,7 @@
+id: LXREADWRITE
+url: https://raw.githubusercontent.com/torvalds/linux/v6.12/fs/read_write.c
+origin: raw
+pinned: 2026-11-09
+sha256: 81883d53d3c5fc03f6bc96c3dc9ca85418f792f3aee698e8452c1da56753dbfc
+lines: 1847
+bytes: 44700

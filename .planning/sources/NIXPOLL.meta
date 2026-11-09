@@ -1,0 +1,7 @@
+id: NIXPOLL
+url: https://raw.githubusercontent.com/nix-rust/nix/v0.31.3/src/poll.rs
+origin: raw
+pinned: 2026-11-09
+sha256: 920880a9023a356ff0bb10c51ef0eb5768310bf98d70cde4b387623d2eb693fc
+lines: 269
+bytes: 10884
