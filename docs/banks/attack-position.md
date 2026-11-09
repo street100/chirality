@@ -94,7 +94,7 @@ Held by construction: rendering is the pure `Doc` algebra and no routine reads a
 run-time string as directives (`docs/definitions/bug-classes.md`, the format-string
 row). The classes a formatter's *output* draws are the next shard's.
 
-### Shard 3: output read by an interpreter downstream · **unswept**
+### Shard 3: output read by an interpreter downstream · **swept for the terminal (2026-11-08), table at "Shard 3, the terminal" after Shard 8**
 
 JSON, HTTP headers, shell arguments, logs, paths. CWE 74 (`CVCWECSV:60`),
 116 (`:99`), 838 (`:674`), 93 (`:78`), 113 (`:96`), 117 (`:100`), 88 (`:74`),
@@ -171,6 +171,20 @@ The position the author's ruling at `records/author-calls.md:758` opens: code wh
 | a wrong result under an injected bit flip or skipped instruction | F physical | software glitch simulators skip 1 to 10 instructions and flip registers; a countermeasure for one fault model can weaken another (FD-175 §6) | gate: a fault-injection run over the emitted code, several fault models at once |
 | a result that differs across platforms (floating point, overflow) | F physical | Wasmtime's relaxed SIMD and NaN | the evaluator fixes the semantics; gate: two targets compared |
 | a well-typed lie about the outside world | residue | | agreement across independent sources ([[category-bridge]] `:70`), never a check |
+
+### Shard 3, the terminal: text a program prints that a terminal reads · **swept (2026-11-08)**
+
+The first design to write for this interpreter is `checker-core/CK53`: a refusal message carries names and literals from the source, and the terminal reading it interprets control bytes (PRB-182 measured `load: unknown name zz\033[2Jzz` clearing the screen). Researched inline, `records/findings.md` FD-182. The JSON, HTTP, shell and path writers named above stay unswept, each swept by the first design that writes for it.
+
+| class | CWE | incident (FD-182) | held by |
+|---|---|---|---|
+| a control sequence in printed text that the terminal executes (clear, move, recolour) | 150 | a RubyGems advisory: gem specifications whose escapes ran when printed; a 2025 CVE: ANSI sequences in logged input reaching terminal output | `CK53`: every byte outside printable ASCII and the newline is escaped where text enters the message, before any measuring (`CK55` composes) |
+| a sequence that makes the terminal answer back, typing into its own input (title or status reporting) | 150 | iTerm2 CVE-2019-9535 (window-name sequence through tmux integration, remote command execution) and CVE-2024-38396 (window title reporting) | as the row above: no escape byte reaches the terminal unescaped |
+| a sequence that writes the clipboard or opens a link (OSC 52, OSC 8) | 150 | not pinned by this search | as above |
+| forged lines: a newline or carriage return in a name that makes one message read as two, or overwrites the line | 117 | CWE-117's forged log entries | `CK53`: a carriage return escaped; a newline in a name escaped, so one message stays one line per its own newlines |
+| a fake prompt drawn by stripped or partial escapes | 150 | a Deno advisory: an ANSI-stripping flaw let a fake permission prompt appear | escaping, never stripping: the bytes stay visible as text |
+| source written to read differently than it compiles (bidi controls, homoglyphs) | 150 | Trojan Source, CVE-2021-42574, CVE-2021-42694 (FD-175) | the reader refuses them (PRB-102); `CK53` escapes any that a refusal still echoes |
+| an echoed literal of unbounded length | 400 | | the refusal's budget (`E292`) and the linear renderer (`CK55`) |
 
 ---
 

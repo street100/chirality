@@ -1252,3 +1252,5 @@ LOCK bin/chirality-bin: 294b32ac for E272 from `95bedaca` (E276 step 1's binary 
 **Added after the CK56 §8 audit (BLOCKED).** `fits-in` reads a stuck variable as a binder (admits s1, s3, a `(type 1)` value in a `(type 0)` parameter; refuses s2) and walks a shared neutral leaf's head codomain on every visit (r300,80000 at 118 MB today, its written stand-in killed at the cap), so §8.3's linearity claim fails; it does not load after `E278`. Both answers need a neutral's kind computed once per cell, the memo `CK54` keys on cell identity: `CK56` now waits on `records/author-calls.md:773` beside `CK54`, and its next design run takes `E278`'s neutrals into its order table. No further shape run until `:773` is ruled.
 
 **Added after MO125.** `LE26` re-keyed by `dn` (LE-08); owed after `E294`'s audit releases its SPEC: mark `E294` SPEC `:338-339`'s owed revisit done.
+
+**Added after Shard 3's terminal sweep.** `docs/banks/attack-position.md` "Shard 3, the terminal" (seven classes) and FD-182, for `checker-core/CK53`. Queue: **MO130** pin FD-182's sources; **MO131** `element-design` on `CK53`.
