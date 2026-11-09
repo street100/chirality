@@ -4,7 +4,7 @@ slug: bounded-run-one-core-sys
 title: "**The bounded run: one core in sys.chiral that nb-run-cmd and nb-run-elf both call**"
 design: arcs/parts/enforcement-N52.md
 status: audited
-updated: 2026-10-05
+updated: 2026-11-08
 ---
 
 # E241 SPEC: **The bounded run: one core in sys.chiral that nb-run-cmd and nb-run-elf both call**
@@ -284,19 +284,19 @@ grace (§5), and FD-125 for every `cgroup.events`, `mkdirat`, `rmdir`,
 - **Build rule:** C4, first agreement predicted `C2 == C3`.
 - **Size:** M. About 30 TAL lines and 50 chirality lines.
 
-### Step 4: the gate
+### Step 4: the gate, Phase 95, a native judge with a shell front end (its waits are met)
 - **Precondition:** a `research` run has pinned the shell standard's clause on
   when a trap action runs during `wait`, as an `FD` row in
   `records/findings.md`, and R5's fixture cites it. Until that row exists, R5
-  does not land, and this step does not land without R5.
-- **Target:** a judge on `E208`'s floor, a phase of its own in
-  `tools/test/run-tests.sh`. It lands with `E208`'s step 3 or after, since it
-  takes the floor through `E208`'s step 2 and calls the bounded run itself
-  (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:466`).
-- **Change:** the eight rule/mutant pairs of §4, each mutant a scratch `lib/`
-  with the named edit, built, and judged under an outer deadline by the
-  unmutated floor.
-- **Size:** M. About 200 chirality lines and the fixtures.
+  does not land, and this step does not land without R5. ⚑ *Paid by FD-126 (`records/findings.md:4224`), pinned 2026-10-05: a shell blocked in `wait` runs the trap at once, and R5's verbatim script exited 0 about 0.115 s after SIGTERM with `M` written, under dash and bash.*
+- **Target:** `prog/gate-run-bounded.chiral` (new), a raw entry module with entry `gate-run-bounded-main`, no `extern` and no `porttype`, built by `tools/test/judge.sh`'s `judge_build` (`:51-58`) with the promoted binary and run last by `tools/test/run-bounded.sh` (new), the shell front end, which builds inputs and judges nothing; its fixtures under `tools/test/samples/e241/` (new). Every new gate takes this form (`records/author-calls.md:546`, `:547`, `:698`). The templates are `tools/test/linear-record.sh` and `prog/gate-linear-record.chiral`, Phase 45 (`tools/test/run-tests.sh:409`), and the nearest sibling is `E240`'s step 4 (`docs/elements/specs/E240-read-only-open-declared-floor-SPEC.md:226-237`).
+  The phase is `run_phase 95 "the bounded run: deadline, grace, stderr apart, four outcomes, one core (E241)" run-bounded.sh`, under the registration witness (`tools/test/run-tests.sh:422-456`). 95 is the lowest number that no file in `docs/`, `records/`, `.planning/` or `tools/` names as a phase at `a142fd80` (59 is `E257`'s; measured 2026-11-08 by grep); the build re-reads and takes the next free number if 95 is claimed by then. It edits only its own line of `run-tests.sh` and commits only that hunk (`docs/elements/specs/E257-runs-cgroup-removed-on-every-SPEC.md:251-256`).
+- **Inputs, on stdin as lines:** `cc`; the fixture ELFs, built by the front end with each compiler handed in, the base `$CC` and the mutant compilers of §4, as `linear-record.sh:63-68`'s `fixture` builds; the three children they run (the looping child, the child that ignores SIGTERM, the child that divides by zero), built once by `$CC`. Each fixture is a chirality program that calls `proc-spawn`, `proc-spawn-in` and `wait` directly, R1's second leg and R7 calling `run-elf` from `evidence/test-floor` (`lib/evidence/test-floor.chiral:97`); its paths are baked constants (the `e208-baked` form), and it prints its typed observation as one line. The judge runs each through `gj-run-argv` (`lib/evidence/gate-judge.chiral:168`) under an outer deadline and reads that line. This is `E257`'s fixture form (`E257` SPEC `:443-451`): the judge is built by the promoted binary and carries the promoted bounded run, so no row observes the judge's own runs, and every row is observed inside a fixture the compiler under test builds.
+- **Waits on:** nothing open. `E208` is built in full (`docs/elements/ledger.md:479`), and `E257` steps 1 to 3 are built (`13238271`, `155fc89b`): `gj-run-argv` stops HOST through `host-stop` on a host refusal or a cgroup kept on the host's side (`lib/evidence/gate-judge.chiral:168-185`), so a host fault in the judge's own runs stops the phase HOST, and a refusal a fixture asks for (R4) is its printed observation and never stops the judge (`docs/arcs/parts/enforcement-N68.md:460-462`).
+- **Change:** §4's rows R1 to R8 and M0 with their mutants. Seven mutants edit `lib/lowering/tal/sys.chiral`, each a compiler built from `prog/compiler.prog` over a scratch `lib/` (`linear-record.sh:90-106`), which carries the mutated native library into every fixture it builds (`E257` SPEC `:427-428`). R6's edits `lib/runtime/proc.chiral`, outside the compiler's closure, so its fixture is resolved over the scratch `lib/` and built by `$CC`.
+  ⚑ *Read "a judge on `E208`'s floor" landing "with `E208`'s step 3 or after" (`E208` SPEC `:466`), each mutant "judged under an outer deadline by the unmutated floor", until 2026-11-08: `E208` is built in full, `E257` steps 1 to 3 named a run past its pid and made a host refusal HOST, and a native judge is built by the promoted binary (`tools/test/judge.sh:51-58`) while the compiler under test builds what it observes.*
+- **Beside `E257`'s Phase 59,** unbuilt at `a142fd80` (its steps 4 and 5; no `run_phase 59` line): its rows C1 to C5 witness removal on the paths its fixtures place and C6 to C15 the HOST verdict, and none of its nineteen mutants edits the deadline, the grace, stderr, the status decode or the four outcomes. No row here is carried there. R8 shares C1's reading; R8's paths are each outcome's own where C1's is a nested runner's, and R8's mutant drops the end path's removal where C1's MW skips the walk. Seven compiler builds per run, `records/author-calls.md:549`'s expensive tier, beside `E257`'s six.
+- **Size:** M. About 250 lines of judge, 100 of front end and 150 of fixtures. ⚑ *Read "about 200 chirality lines and the fixtures" until 2026-11-08.*
 
 > A step touching `lib/` or `prog/` is compiler source and owes the build rule in
 > [[working-discipline]]: build-new, test, promote, generations from the same
@@ -319,36 +319,36 @@ grace (§5), and FD-125 for every `cgroup.events`, `mkdirat`, `rmdir`,
   the ruling at `records/author-calls.md:549`, which counts an unmutated gate
   as the basic layer and reports it that way. The ledger row stays below
   `built` until step 4 runs its mutants.
-- **Named phase, step 4:** a new phase, "bounded run (E241, native judge)",
-  added by `run_phase` (`run-tests.sh:125`), running on `E208`'s floor.
-- **The eight rules and their run mutants.** Each mutant is a scratch `lib/`
-  with the named edit, built, and judged by the unmutated floor under an outer
-  deadline, so a mutant that hangs reads red at the outer `timed-out`, as
-  `E208`'s M-T does
-  (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:511-517`).
+- **Named phase, step 4:** Phase 95, "the bounded run: deadline, grace, stderr apart, four outcomes, one core (E241)", `tools/test/run-bounded.sh`, judged by `prog/gate-run-bounded.chiral` (step 4).
+  ⚑ *Read "a new phase, 'bounded run (E241, native judge)', added by `run_phase` (`run-tests.sh:125`), running on `E208`'s floor" until 2026-11-08; `run_phase` is at `:132`.*
+- **The eight rules and their run mutants.** Each mutant but R6's is a compiler the front end builds over a scratch `lib/` with the named edit, anchored to its def's span and refused unless exactly one line changed (`linear-record.sh:49-57`), handed in as a `mut` line; R6's is a scratch `lib/` its fixture is resolved over. Every fixture is rebuilt by each compiler and run by the judge, built by the promoted binary, under an outer deadline,
+  five seconds where a row names none, so a mutant that hangs reads red at the outer `gj-timed-out`, as
+  `E208`'s M-T does (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:511-517`).
+  Each mutant is killed on its pinned red set (`prog/gate-closure-dispatch.chiral:363-380`, `:401-421`); M0 reads the labels R1 to R8 each handed in once, in order (`prog/gate-linear-record.chiral:248`), and a mutant whose edit was refused or whose compiler did not build fails its own row (`:205-216`).
+  ⚑ *Read "a scratch `lib/` with the named edit, built, and judged by the unmutated floor under an outer deadline" until 2026-11-08 (step 4's ⚑).*
 
   | # | rule | fixture | mutant that must redden it |
   |---|---|---|---|
-  | R1 | a child that never exits is timed out | a compiled child looping forever, `dl-ms 200`, `gr-none` | the deadline check removed from the loop of step 2.6 |
-  | R2 | stderr returns apart | `/bin/sh -c 'printf o; printf e >&2'`; `out` is `o` and `err` is `e` | `nb-cmd-child`'s fd 2 `dup2` taken from the stdout pipe |
-  | R3 | an escaped grandchild dies with the run | `/bin/sh -c` starting `setsid sh -c 'sleep 1; : > M'` in the background and exiting at once, `dl-ms 200`, `gr-none`; the run reads `timed-out`, and 2 s later the marker `M` is absent. The marker is the observation, since a killed grandchild left as a zombie still answers `kill(pid, 0)` (`LXKILL:127-130`) | the `cgroup.kill` write replaced by `nb-sys-kill (pid 9)` on the direct child |
-  | R4 | no writable cgroup is a refusal | `proc-spawn-in` with root `/proc`, where `mkdirat` fails; the run reads `sp-err (se-nocgroup path e)` with `path` under `/proc` and the child never execs, so a marker its argv would write is absent | the `mkdirat` failure arm routed to the go byte: fork, exec and reap with no cgroup |
-  | R5 | the grace is honoured for a cleaning child | `/bin/sh -c 'trap "sleep 0.1; : > M; exit 0" TERM; sleep 5 & wait'` under `gr-cleans 2000`, `dl-ms 200`; `M` exists after the run. The shell waits in `wait` because POSIX runs a trap only once a foreground command ends, and `wait` is interrupted by a trapped signal. The implement pins that clause of the shell standard before the fixture lands | the grace skipped: `cgroup.kill` written at the deadline |
-  | R6 | `gr-none` waits no grace | a compiled child that calls `(signal 15 1)` and loops, `gr-none`, `dl-ms 200`; the run returns within 1.2 s. A child left at `SIG_DFL` would die at the mutant's SIGTERM and let the mutant survive | `gr-none` mapped to 10000 |
-  | R7 | a signal death no longer reads 0 | a compiled child that divides by zero, trapping on `ud2` (`docs/elements/catalog.md:130`), through `run-elf`; it reads `re-ended (signaled 4)` | `nb-wait`'s decode, and `nb-run-elf`'s, restored to byte 1 of the status |
-  | R8 | the cgroup is removed | after R1 to R7, an `openat` on each run's `<root><own>/chirality-run-<pid>` answers `ENOENT`, the pid taken from the `Reap` | the `nb-sys-rmdir` call removed |
+  | R1 | a child that never exits is timed out, through both wrappers of the one core | a compiled child looping forever, `dl-ms 200`, `gr-none`, run twice by the fixture, once by `proc-spawn` (`nb-run-cmd`) and once by `run-elf` (`nb-run-elf`); both read `timed-out`. One edit inside `nb-run-bounded` reddening both legs is the one-core claim's witness | the deadline check removed from the loop of step 2.6: `nb-rb-tmo` (`sys.chiral:1480-1506`) answers -1 in place of its `nb-rb-fire` call, and both legs hang to the outer deadline |
+  | R2 | stderr returns apart | `/bin/sh -c 'printf o; printf e >&2'`; `out` is `o` and `err` is `e` | `nb-cmd-child`'s fd 2 `dup2` taken from the stdout pipe (`sys.chiral:2511-2515`, the stderr slot's offset 24 read as stdout's 8) |
+  | R3 | an escaped grandchild dies with the run | `/bin/sh -c` starting `setsid sh -c 'sleep 1; : > M'` in the background and exiting at once, `dl-ms 200`, `gr-none`; the run reads `timed-out`, and 2 s later the marker `M` is absent. The marker is the observation, since a killed grandchild left as a zombie still answers `kill(pid, 0)` (`LXKILL:127-130`) | the `cgroup.kill` write of `nb-rb-killall` (`sys.chiral:1429`) replaced by `nb-sys-kill (pid 9)` on the direct child |
+  | R4 | no writable cgroup is a refusal | `proc-spawn-in` with root `/proc`, where `mkdirat` fails; the run reads `sp-err (se-nocgroup path e)` with `path` under `/proc` and the child never execs, so a marker its argv would write is absent. The fixture calls `proc-spawn-in` itself, so the refusal is its observation and never the judge's HOST stop | `nb-rb-cg`'s `mkdirat` failure arm (`sys.chiral:1860`) routed to the go byte: fork, exec and reap with no cgroup |
+  | R5 | the grace is honoured for a cleaning child | `/bin/sh -c 'trap "sleep 0.1; : > M; exit 0" TERM; sleep 5 & wait'` under `gr-cleans 2000`, `dl-ms 200`; `M` exists after the run. The shell waits in `wait` because POSIX runs a trap only once a foreground command ends, and `wait` is interrupted by a trapped signal. That clause is pinned by FD-126 (`records/findings.md:4224`). The run reads `timed-out`: the backgrounded `sleep 5` outlives the trap's `exit 0` until `cgroup.kill` at the grace's end (FD-126 §4) | the grace skipped: `nb-rb-fire` (`sys.chiral:1452`) writes `cgroup.kill` at the deadline whatever the grace |
+  | R6 | `gr-none` waits no grace | a compiled child that calls `(signal 15 1)` and loops, `gr-none`, `dl-ms 200`; the run returns within 1.2 s, the judge's outer deadline on the fixture. A child left at `SIG_DFL` would die at the mutant's SIGTERM and let the mutant survive | `gr-none` mapped to 10000 in `grace->ms` (`lib/runtime/proc.chiral:125`), the scratch-`lib/` tier: the 10 s grace ends at the outer `gj-timed-out` |
+  | R7 | a signal death no longer reads 0 | a compiled child that divides by zero, trapping on `ud2` (`docs/elements/catalog.md:130`), through `run-elf`; it reads `re-ended (signaled 4)` | `nb-wait-end`'s decode (`sys.chiral:2864-2888`) restored to byte 1 of the status, one edit since both wrappers decode through `nb-wait` (`:2890-2894`; `nb-run-elf` at `:488-497`). ⚑ *Read "`nb-wait`'s decode, and `nb-run-elf`'s" until 2026-11-08* |
+  | R8 | the cgroup is removed on each outcome's path | each fixture of R1 to R7, after its own runs end, reads `nr_descendants` from the `cgroup.stat` of its own run cgroup (the directory `/proc/self/cgroup` names, which the judge's `gj-run-argv` made) and prints it; want 0, each run's end read with no `cgroup-kept`. `E257`'s C1 reading (`E257` SPEC `:455`, `:576`): a run is named `chirality-run-p<pid>-i<ino>` since `E257` step 2, and no path is derived from the `Reap` | the end path's removal dropped: `nb-rb-parent`'s `(ti-call 92 "nb-cg-remove" …)` (`sys.chiral:2705`) replaced by `(ti-const 92 0)`, so the run reads clean and its directory stays. ⚑ *Read "an `openat` on each run's `<root><own>/chirality-run-<pid>` answers `ENOENT`, the pid taken from the `Reap`", mutant "the `nb-sys-rmdir` call removed", until 2026-11-08: `E257` named the run past its pid and moved removal into `nb-cg-remove` (`sys.chiral:2291-2310`), whose first call is the `rmdir`* |
 
   R3 and R8 also check `dl-unbounded` once: the R3 fixture under
   `dl-unbounded` returns `exited 0` after about 1 s with `M` present, which is
   the "waits on every descendant" clause of design §4 answer 6.
-- **Host precondition:** the phase reads `/proc/self/cgroup` and probes
-  `mkdirat` under its own cgroup first. On a host where it fails the phase
-  prints the refusal with its errno and stops red. It does not skip, since
-  `records/author-calls.md:731` makes a host without the hierarchy a refusal
-  and not a pass.
-- **Done when:** the new phase prints eight green rules and eight reddened
-  mutants on `E208`'s floor, every earlier phase stays green, and Phase 5
-  counts 44 rows.
+- **Host precondition:** before any row the judge runs a probe fixture, built by the base compiler, that spawns `/bin/true` by `proc-spawn` and prints its end; a refusal or a kept cgroup there stops the judge HOST through `host-stop` with the probe's line, exit 99 and the reserved line last (`lib/evidence/host-stop.chiral:18-20`), which `run_phase` and the suite's verdict read as a host phase, never green (`E257` SPEC `:477-489`, the probe form).
+  A fixture's refusal after the probe passed reads red, since only a change of host between the two separates them. The judge's own runs need no probe: `gj-run-argv` stops HOST on them already (step 4).
+  It does not skip, since `records/author-calls.md:731` makes a host without the hierarchy a refusal and not a pass, and `E257` gives that refusal its own verdict.
+  ⚑ *Read "on a host where it fails the phase prints the refusal with its errno and stops red" until 2026-11-08: `E257` step 1 made a host cause HOST, a third ending that is never green (`docs/arcs/parts/enforcement-N68.md:487`, row 8).*
+  No mutant compiler rebuilds the probe, since only the base's run reads the host.
+- **Done when:** Phase 95 prints nine green rows, R1 to R8 and M0, and eight mutants each killed on its pinned red set, every earlier phase stays green,
+  the suite's last line reads `gate PASSED` with 0 host phases, and Phase 5 counts 50 rows (`lib/lowering/tal/target-linux.manifest:22-71`; `E257` widened it from 44).
+  ⚑ *Read "eight green rules and eight reddened mutants on `E208`'s floor" and "Phase 5 counts 44 rows" until 2026-11-08.*
 
 ## 5. Residue and links
 
