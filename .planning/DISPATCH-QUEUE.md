@@ -1430,3 +1430,5 @@ NEXT bin/chirality-bin: 294b32ac for E280 (after E278/E279).
 **Added after `:759` ruled (a).** The cost spelling is settled: `(cost …)`, `(cost-step …)`, `(cost-fuel k)` after any `(row …)` item. `N30`'s SPEC (`E38`) and `N73`, `N74`, `X15`, `X17`, `M13` unblock on this call; `N30` still waits on `N56` (the grade-signature note) per its design question 2.
 
 **Added after `:760` ruled (b).** `emitted-speed/X12` reopens on that ruling and the new FD row; `X11` and `X15` re-read the grade. Queue: **MO180** pin the FD row's sources; **MO181** `pack.py emitted-speed/X12 --reopen open` then `element-design` on `X12` (the usage grade on globals, the inliner reading it, the re-check after inlining), then revisits of `X11` and `X15`.
+
+**Added after the author's direction on `:760`.** Every optimisation pass keeps the program checkable (grades, quantities, linearity), re-checked after the pass; Linear Core (POPL 2026) is the starting precedent. `X12`'s re-design carries it; MO182 researches it first (the Linear Core paper in depth, typed and graded intermediate languages that survive optimisation, translation validation), then MO181 designs.
