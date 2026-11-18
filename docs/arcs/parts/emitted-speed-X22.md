@@ -223,7 +223,9 @@ function, the loop's back edge a local `jmp`.
 the same blob rebuilt at HEAD `e72d35b8` (`lib/` and `prog/` unchanged since
 `bacbaf98`; `dom.py`'s Probe 1 figures reproduce there, peak 34 MB), under
 `tools/contain/contain.sh -m 1024 -t 900`, peak 46 MB. The script and its helper
-`wide.py` sit in the session scratchpad, owed to the archive above. Terms:
+`wide.py` are in the archive above under `scripts/`; `frame.py` loads `dom.py`
+from its own directory, so a re-run copies `x22/dom.py` beside it, and its run
+labelled `F3 refuse off-path (C2)` is Shape F4. Terms:
 
 - **final host** `K(f)`: `A` followed from `f` until a function the analysis
   keeps; `K`'s merged body is `K` and every function whose final host is `K`.
@@ -241,6 +243,30 @@ point (`mach.chiral:43-45`). A C2 function adds its non-parameter registers to
 every level of `K`'s recursion. A C1 function adds none: its frame was on the
 stack beside `K`'s at every level, and now the two are one. A C0 function moves
 the stack's peak at most once, since no level repeats it.
+
+Two premises the test leans on, both checked by the DESIGN re-audit (§9).
+
+- **The pool is first-order.** Closure conversion's dispatchers `$applyn<n>` and
+  its lifted functions are ordinary pool functions
+  (`lib/lowering/compile-emit.chiral:283-285`), the typed level has no indirect
+  call (`i-call` names its callee, `lib/lowering/tal/ssa.chiral:30`), and
+  native-lib calls no routine outside it (`compile-emit.chiral:296`). A host that
+  recurses through a closure recurses through a dispatcher, whose arms are
+  ordinary calls the call graph holds, every arm reached. The census reads
+  source and has no dispatcher node; with one added, entered from the 16 reached
+  defs that apply a bound name and reaching the 37 value-referenced functions and
+  the 6 defs holding an inner `lam`, every figure below is unchanged.
+- **A tail pair keeps no frame.** Today the emitter demotes a tail call of more
+  than six arguments to a call and a return
+  (`lib/lowering/mach/emit-core.chiral:437-443`, `:454-476`), and erasure keeps a
+  call's sources one for one (`lib/lowering/tal/erase.chiral:306-310`), so a
+  host recursing through a tail pair past six sources carries its frame at every
+  level. `E266` removes the demotion (`docs/elements/ledger.md:519`) and `E319`
+  builds after it (`docs/arcs/parts/lowering-and-emit-LE52.md:393`), so no build
+  of this element meets it. Counted against today's emitter, such a pair a
+  recursive site, F4 takes 351 functions (224 one-site, 127 several-entry) and
+  212 constants, 8 functions fewer, `probe-name` in `probe-arms`'s ten-argument
+  self tail recursion among them; `sA`, `rmw` and `K2`'s probe are unchanged.
 
 | class, the analysis's 671 and 213 | one-site | several-entry | constants |
 |---|---|---|---|
@@ -500,7 +526,7 @@ constants, where no level of any recursion repeats the moved frame.
   allocation and does not try. Nothing on `sA`, `rmw` or `K2`'s probe.
 - **Holds under both disciplines.** Under `rd-param` it is exact up to a C2
   body that defines no register past its parameters, which the SPEC's census
-  counts: a C2 function adds every such register to every level, and a C1 or C0
+  counts, with every tail pair a jump once `E266` lands (Probe 6, premises): a C2 function adds every such register to every level, and a C1 or C0
   function none. Under `rd-packed` a C0 or C1 move adds no word to any
   level beyond what the allocator's heuristic does to a merged body (Probe 6,
   limits). It reads the return graph and nothing below the pool, so it needs no
@@ -521,8 +547,10 @@ constants, where no level of any recursion repeats the moved frame.
   because each entry passes different sources.
 - **F4**, because space is on the membrane (`PRINCIPLES.md:88-91`), so a pass
   may not add words to every level of a recursion with nothing at a port saying
-  so, and F4 is the shape that refuses exactly those moves and no other under
-  the discipline every def ships under today. F2 adds them (396 functions and 4
+  so, and F4 is the shape that refuses exactly those moves under `rd-param`, the
+  discipline every def ships under today, up to a C2 body that defines no
+  register past its parameters (Probe 6, limits), once `E266` has removed the
+  tail-call demotion this element builds after (Probe 6, premises). F2 adds them (396 functions and 4
   constants under `rd-param`). F3 cannot read its own key at the seat, and where
   it can it refuses the 17 C1 functions that add nothing and takes, under
   `p-packed`, the C2 moves whose growth it was meant to stop. F1 refuses those
@@ -591,7 +619,7 @@ constants, where no level of any recursion repeats the moved frame.
 | 8 | Seat | RESOLVED: after `E318`'s `csp-seat`, before `E264`'s `unbox-pairs`, at both entries | `E318` SPEC `:64-66` places contification after its seat and a copy is an ordinary TFn; `X11`'s seat before `E264` (`docs/arcs/parts/emitted-speed-X11.md:471`), since a moved body puts construction and case in one TFn (`X11` probe 1) |
 | 9 | Order against `X15` | DEFERRED(`emitted-speed/X15`) | MLton runs contification after its leaf inliner (MLTONSSA:50-54) and again before and after its non-recursive inliner (:90-95). This seat precedes `X15`'s; whether the pass runs a second time after `X15`, as MLton's `contify3`, is `X15`'s design to decide, and `:781` gives `X15` the splice |
 | 10 | Order against `X18` | RESOLVED: after `X18` (minted `E320`), serial on shared files | `docs/arcs/parts/emitted-speed-X18.md:441`. With `X18`'s switch off each `name$k` outline is a one-site function this pass takes; with it on there is none |
-| 11 | Build order | RESOLVED: after `E319`, so after `E301`; after `E280`; `E318` and `E264` a pipeline order with no build order | `:775`; `LE52` `:390`, `:393`; `E318` SPEC `:58-66` |
+| 11 | Build order | RESOLVED: after `E319`, so after `E301` and `E266`; after `E280`; `E318` and `E264` a pipeline order with no build order | `:775`; `LE52` `:390`, `:393`; `E318` SPEC `:58-66`. `E266` removes the six-argument tail-call demotion (`docs/elements/ledger.md:519`), which the frame test's reading of a tail pair leans on (Probe 6, premises) |
 | 12 | The type re-check `:760` directs | DEFERRED(`enforcement/N8`) | the census runs `ck-fn` over every rewritten host (`prog/optimizer-census.prog`, `E318` SPEC `:111`) from outside the closure; running it inside the compile is the wiring PRB-70 cut (`E318` SPEC `:67-83`); so the steps before shipping land with the switch off and the shipping step waits on `N8` |
 | 13 | The grade re-check | DEFERRED(`enforcement/N84`), cited only | another lane's row, unminted (`docs/arcs/enforcement-arc.md:1691`). The pass moves code and copies none, so every binder's use count stands; that preservation is FD-201's inference and no pin proves it |
 | 14 | `E264` through a continuation parameter | RESOLVED: outside this row | a product returned through `K`'s parameter crosses a jump; `E264`'s walkers gain `E319`'s arms under `E319`, and whether its facts read through a jump is `E264`'s |
@@ -632,6 +660,7 @@ parses, frees, indexes and crosses nothing ([[banks/attack-position]]).
   | RT, RN | a one-site callee at the tail pair, and at an inner one-leaf site, of a caller recursing through a non-tail self call elsewhere in its body, 100,000 levels deep (`E306`'s refusals, kept by F4) | not contified: the callee keeps its label and its call; frame refusals 2; the host's frame words in its prologue equal pass-off's; the recursion completes under `ulimit -s 8192` with the pass on, as with it off |
   | RP | a one-site callee at an inner non-tail site whose body holds the host's only recursive call, 100,000 levels deep (C1) | contified; the host's frame words with the pass on at most the host's and the callee's with it off; the recursion completes under `ulimit -s 8192`, as with it off |
   | RH | `f` called once at an inner site of a host recursing through a non-tail self call elsewhere; `g` called once from `f`; neither recurs | `f` keeps its label and its call; `g` contified into `f`, whose host now carries no recursion; frame refusals 1, frame rounds 2; output right |
+  | RC | a host that recurses only through a closure it builds and applies, its one call to itself inside the lambda, with a one-site callee at an inner site off that path, 100,000 levels deep | the callee keeps its label and its call; frame refusals 1; the recursion completes under `ulimit -s 8192`, as with it off |
   | S | an unreached function whose only site is itself, and an unreached pair `f -> g -> f` | compiles; output right; the self-only function present; `f` present |
   | P | the partial-map witness: the caller reads after the call a register number the callee also defines | output right |
   | P2 | a temporary defined before an inner two-leaf call and read after it, in no binder environment | the census's `ck-fn` accepts the host; output right |
@@ -654,6 +683,7 @@ parses, frees, indexes and crosses nothing ([[banks/attack-position]]).
   | MG | the frame test removed (F2) | RT, RN (the callee contified, the frame words grow), RH (`f` contified), C |
   | MQ | a C1 function refused as well (F1) | RP (the callee keeps its label), C |
   | MT | every failing function refused in one round, those below the topmost of a chain with it | RH (`g` refused with `f`), C |
+  | MC | the frame test's call graph leaving out the `$applyn<n>` dispatchers' calls | RC (the callee contified), C |
   | MF | the frame test reading the immediate caller's call-graph component (`X11`'s) in place of the final host and the recursion path | RP (the caller recurs, so the callee is refused), C |
   | ML | entry types read from the callee's declaration in place of the host's registers at the site, so the host's mark is dropped | LN (`ck-fn`: "jump: linear values unused at the jump differ from the entry") |
 
@@ -662,14 +692,14 @@ parses, frees, indexes and crosses nothing ([[banks/attack-position]]).
   trace` before and after on the six subjects, the byte columns unchanged and
   `instr` and the slot columns falling on `sA`, `sD`, `sR1` and `sF`; the
   self-compile's wall time, best of five, base and candidate interleaved.
-- **Size:** about 460 lines of `lib/` over four files and a gate of about 575.
+- **Size:** about 460 lines of `lib/` over four files and a gate of about 590.
   Basis: a new `lib/lowering/upper/contify.chiral`, about 420 (the graph 50, the
   dominators 90 over `Map Str`, `A` 15, the frame test 60: the call graph left
   after contification and its reachability 25, stack sets 15, refusal rounds 20;
   the placement walk 120, the free-register walk with types 45, renaming and the
   pool's drop 40); `compile-back.chiral` 15 for the seat at both entries;
   `passes.chiral` 5; `prog/optimizer-census.prog` 20. Gate: script 170, judge
-  160 (frame words read from a prologue), 17 fixtures 245, LN's hand-built pool
+  160 (frame words read from a prologue), 18 fixtures 260, LN's hand-built pool
   among them. `E306`'s rescope estimated
   200 and 200 for the narrower rule (`docs/arcs/parts/emitted-speed-X11.md:481`);
   `E319` carries the forms, walker arms, checker and emitter. The compiler's own
@@ -685,10 +715,8 @@ Every `E#` named here is already minted. For the arc, outside this run's write:
 `X20`'s roster row should carry question 6's measured need, 12 functions past six
 parameters with several entries, 5 of them no loop; `E306`'s SPEC
 residue names `E296` as waiting on `E306` (`docs/elements/specs/E306-called-once-inlining-SPEC.md:519-520`),
-a wait that transfers to this row's element; the `x11r/` probes
-`records/author-calls.md:781` cites are archived nowhere; and Probe 6's
-`frame.py` and `wide.py` are owed to `records/probes/session-5ac3cc62-x22.tar.xz`
-beside `dom.py`.
+a wait that transfers to this row's element; and the `x11r/` probes
+`records/author-calls.md:781` cites are archived nowhere.
 
 ## 7. DESIGN audit, 2026-11-18
 
@@ -824,3 +852,95 @@ no row here. Cooper, Harvey and Kennedy's algorithm stays owed research
 (question 3). A stack grade the cost analysis (`records/author-calls.md:770`)
 could carry would let a frame change be reported at a port;
 no element or row holds it.
+
+## 9. DESIGN re-audit, 2026-11-18
+
+Run by `pipeline-audit` at HEAD `8d59bdfa` against the bundle of
+`tools/pack/pack.py emitted-speed/X22 --audit design`, over §8's revision.
+Verdict: **PASS**. No blocking FLAG. This run wrote only this file; the flip is
+the next step.
+
+**Probe 6, re-run.** From `records/probes/session-5ac3cc62-x22.tar.xz`, `dom.py`
+copied beside `scripts/frame.py`, over `chirality_blob_file lib:prog
+prog/compiler.prog` at `8d59bdfa` (22,376 lines, `lib/` and `prog/` unchanged
+since `e72d35b8`), `WIDE=1 POOL=1`, under `tools/contain/contain.sh -m 1024 -t
+900`, peak 47 MB. Every figure reproduces: the class table (158, 6, 297; 100,
+11, 99; 209, 0, 4), the 76 and the 1 against `X11`'s test, F4 at 359 (229, 130)
+and 212 with 313 refusals in 4 analyses, F1 at 340 and 212, F2 at 671 and 213,
+the four-way roots table, and `wide.py`'s classes for the 12. `sA`, `rmw` and
+`K2`'s probe, rebuilt from `p/`, take 8, 4 and 8 under every rule, all C0.
+
+**Is the recursive path defined at the seat, and complete?** Defined: the pool
+holds every call as an `i-call` naming its callee, so the call graph left after
+contification and its reachability are computable from the pool alone. Closure
+recursion is complete: the pool is first-order, a closure application an
+ordinary call of a `$applyn<n>` dispatcher whose arms are ordinary calls (Probe
+6, premises). The census has no dispatcher node, so a variant of `frame.py`
+added one, entered from the 16 reached defs that apply a bound name and
+reaching the 37 value-referenced functions and the 6 defs holding an inner
+`lam`; no figure moved. Row RC and mutant MC now gate it. One hole, closed by
+the build order: the emitter demotes a tail call past six arguments to a call
+and a return (`lib/lowering/mach/emit-core.chiral:437-443`, `:454-476`), so a
+host recursing through one carries its frame per level and F4's tail pairs miss
+it. Counted as recursive sites, F4 takes 351 and 212, 8 functions fewer:
+`probe-name` placed in `probe-arms` (`lib/lowering/compile-back.chiral:393-397`,
+ten arguments to itself), `all-covered?` and `all-in` in `finish-case`, `spine`
+and `ce-prims` in `expr-app`, `check-binders` in `branch-finish`,
+`solve-con-params` in `check-con`, `u-apply-body` and `u-apply-ty` in `u-globs`,
+net 8 after the refusal rounds re-place. `E266` lifts the demotion
+(`docs/elements/ledger.md:519`) and `E319` builds after `E266`
+(`docs/arcs/parts/lowering-and-emit-LE52.md:393`), so this element never meets
+it. A FIX: the premise is stated in Probe 6 and question 11, with the
+counterfactual figure. The design's `probe-arms` C0 in Probe 6 stays true under
+the build order.
+
+**Does F4 refuse anything that adds no frame word?** Nothing like F1's 17: a C1
+or C0 function is never refused, and every refusal is a C2 function, whose
+non-parameter registers sit in every level of its host under `rd-param`. The
+residue is the one Probe 6's limits name, a C2 body that defines no register
+past its parameters (a one-site body; a several-entry body's parameters are
+fresh registers), which the source census cannot count and the SPEC's census
+reads from `nregs`. An SSA body defines a register for every call result,
+constant and field, so the class is near empty, and §5's "exactly those moves
+and no other" overstated it. A FIX: §5 now carries the qualifier.
+Under `rd-packed` the C2 moves whose spills fit the host's peak stay §8's
+residue.
+
+**Question 5.** RESOLVED cites `PRINCIPLES.md:88-91`, a root-spine principle,
+and says the author keeps a veto; the choice among F1 to F4 follows from it by
+measurement, and no author call is answered in the row. Decision discipline
+holds.
+
+**Citations.** Re-read at `8d59bdfa`: `PRINCIPLES.md:88-91`; `E301` SPEC `:29-31`,
+`:174-175`, `:338`, `:340-346`, `:433-438`, `:447-448`, `:488-490`;
+`compile-emit.chiral:10-11`; `ir.chiral:54-55`; `mach.chiral:43-45`; ledger
+`:519`, `:533`, `:554`, `:572-573`; `records/author-calls.md:545-546`, `:760`,
+`:767`, `:770`, `:775`, `:776`, `:781`; `ssa.chiral:27-43`; `lower.chiral:211-212`,
+`:296-302`, `:390-401`; `compile-back.chiral:162`, `:209-224`, `:218`,
+`:229-249`, `:278-281`, `:433`, `:443-445`; `optimize.chiral:124`, `:150`,
+`:163`, `:227`; `E318` SPEC `:58-83`, `:109-113`; `X11` `:30-44`, `:102-108`,
+`:150-151`, `:443-446`, `:471`, `:481`, `:740-742`; `LE52` `:41-47`,
+`:196-206`, `:306-321`, `:353-356`, `:387`, `:390-393`, `:506-507`; the arc
+`:261`, `:304-320`; `enforcement-arc.md:562`, `:1691`; `E306` SPEC `:134`,
+`:454-466`, `:519-520`; `X13` `:28-29`; `K2` `:132-135`; `X18` `:441`; the two
+bench scripts; `working-discipline.md:35-41`; FD-197's three guards; and the
+pins FLUETCONTIFY `:124-126`, `:1886`, `:1965`, `:2051`, MLTONCONTIFY
+`:298-313`, `:418`, MLTONSSA `:50-54`, `:90-95`, KENNCPS07 `:1646`, `:1663`,
+JOINPLDI17 `:1429-1432`, TALTOPLAS `:201`. Each says what the design says.
+
+**FIXes made in place.** Probe 6 named `frame.py` and `wide.py` as owed to the
+archive; they are in it under `scripts/`, and §6's owed clause is gone. Probe 6
+gains its two premises, the first-order pool and the tail-call demotion, with
+the counterfactual 351. Shape F4 and §5 carry the register qualifier and the
+`E266` premise. Question 11 names `E266`. The gate gains row RC and mutant MC,
+and the size 15 lines of gate.
+
+**Prior art.** No new query. F4 has no pinned precedent (§2, FD-197's three
+guards); Cooper, Harvey and Kennedy stays owed before the SPEC picks a
+dominator algorithm (question 3).
+
+Every charter check passed: citations resolve, the delta is real, the shapes
+are distinct, every RESOLVED cites a settled doc and every DEFERRED something
+that exists, the band reads `UNASSIGNED` against an arc with no reserved block,
+the packet's rows are complete and name only minted elements, and the position
+sweep is rightly not applicable.
