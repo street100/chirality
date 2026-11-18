@@ -3,7 +3,7 @@ element: E323
 slug: every-def-lowers-at-types
 title: "**Every def lowers at its type's arity and no call has a lambda at its head: eta-expansion at the def, a let at the redex, re-checked by …"
 design: arcs/parts/lowering-and-emit-LE57.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -24,16 +24,16 @@ updated: 2026-11-18
   `e256_chain_blame` exits 9, and `e256_callee_fails` exits 3 with `hh`'s arm admitted. The
   compiler blob compiles in one `ca-round` with `mach-galo` and `mach-gbnw` expanded and lowered.
 - **Chosen shape:** Shape A, eta at the def and a let at the redex as one Term pass after
-  `specialize-singletons` and `seal-erase`, with `LE61` folded (design §5, `:372-386`), the
-  change set widened as the DESIGN audit found (design `:211-216`, question 4 `:393`).
+  `specialize-singletons` and `seal-erase`, with `LE61` folded (design §5, `:358-386`), the
+  change set widened as the DESIGN audit found (design `:199-204`, question 4 `:381`).
 - **Non-goals:**
   - The prototype's measurement devices: `libPX/`'s hold-out of the two Mach projectors by name
     (`le57a/libPW/lowering/upper/eta-def.chiral:157`) and `libPN/`'s skip of a global whose
     input already refuses (`etd-ok?`, `etd-keep`, `:202-208`). Neither ships (design question 5
-    `:394`, question 6 `:395`).
+    `:382`, question 6 `:383`).
   - A def whose computed prefix is shared across calls (`LE29`).
   - An application whose head is a let or a case over a non-variable argument: it keeps today's
-    `higher-order application` refusal (design Shape A, Forbids, `:341-344`). §4 makes it the
+    `higher-order application` refusal (design Shape A, Forbids, `:328-332`). §4 makes it the
     surviving refusal the re-pointed gate rows read.
   - Removing the closure pass's short-chain cause (`closconv-driver.chiral:192`); §2 records
     that no program reaches it after this build, and §5 names its home.
@@ -41,7 +41,7 @@ updated: 2026-11-18
 
 ## 2. What the code forces
 
-Read against `HEAD` at `ab81cf74` (`lib/` unchanged through `e60c2936`). The prototype was re-measured on `HEAD`'s `lib/` this run:
+Read against `HEAD` at `ab81cf74` (`lib/` unchanged through `d38d3e98`). The prototype was re-measured on `HEAD`'s `lib/` this run:
 `lib/` copied to scratch with `libPW/`'s `eta-def.chiral` added and its `compile-front.chiral`
 hunk applied (the tracked file is clean against `HEAD`), C1 built by `bin/chirality-bin` under
 `tools/contain/contain.sh -m 1024 -t 900`: rc 0, 2,113,912 B, peak 657 MB, the size the audit
@@ -57,11 +57,11 @@ measured on `libPW/`.
 | the loader's check, `lib/module/loader.chiral:402` | one call over a global, by its type | `(check s2 (ctx-nil) seat-none bodyt (eval-term nil tyt))`; the prototype's `etd-recheck` makes the same call over the rewritten `Sig` (`eta-def.chiral:195-201`) | agrees |
 | names | `etd-*`, `eta-defs`, `EtdArg` free | no match in `lib/` or `prog/` | agrees |
 | the refusal string | "naming the def" | the prototype prints `LE57 eta-defs broke a checked def: <def>: <msg>`; `E316` sets the house form `specialize-singletons broke a checked def:\n<msg>` | constrains: the message is `eta-expansion broke a checked def: <def>: <msg>` |
-| Phase 27, `tools/test/defunc-blame.sh` | R1 to R5 need a new breaker; R6 does not move (design `:124-131`) | one breaker, `BREAKER` at `:132`, judged once in `measure` (`:199-238`); R6 runs `BASE_CC` (pinned `1a1734eb`, `:152`) over the same blob and expects `D_BASE`, `add2: family arity disagrees with the global's` (`:148`), which only `e256_short_chain` produces on that binary. M2 and M5 (`:330-360`) edit the short-chain path, which the new breaker never reaches | constrains: R1 to R5 read the new breaker; R6 keeps `e256_short_chain` as its own blob, judged as today; M2 and M5 are re-aimed at the arm cause; R5's `SYMPTOM` (`:146`) and R4's discriminant (`:147`) move with the breaker |
-| Phase 57, `prog/gate-closure-dispatch.chiral:190`, `:200`, `:208`, fixtures `tools/test/closure-dispatch.sh:97-102` | R17, R24, R28 re-pointed at refusals that survive | each row is `(gcd-row id fixture status needle note)`; fixtures resolve from `tools/test/samples/<name>.prog` by the loop at `:97-102`; the mutant red sets naming R17, R24, R28 are `M6`, `M7`, `M10`, `M12`, `M14` (`:370-378`) | constrains: three new fixtures appended to the loop, three rows rewritten, those five red sets re-pinned from the run |
+| Phase 27, `tools/test/defunc-blame.sh` | R1 to R5 need a new breaker; R6 does not move (design `:112-119`) | one breaker, `BREAKER` at `:132`, judged once in `measure` (`:199-238`); R6 runs `BASE_CC` (pinned `1a1734eb`, `:152`) over the same blob and expects `D_BASE`, `add2: family arity disagrees with the global's` (`:148`), which only `e256_short_chain` produces on that binary. M2 and M5 (`:330-360`) edit the short-chain path, which the new breaker never reaches | constrains: R1 to R5 read the new breaker; R6 keeps `e256_short_chain` as its own blob, judged as today; M2 and M5 are re-aimed at the arm cause; R5's `SYMPTOM` (`:146`) and R4's discriminant (`:147`) move with the breaker |
+| Phase 57, `prog/gate-closure-dispatch.chiral:190`, `:200`, `:208`, fixtures `tools/test/closure-dispatch.sh:97-102` | R17, R24, R28 re-pointed at refusals that survive | each row is `(gcd-row id fixture status needle note)`; fixtures resolve from `tools/test/samples/<name>.prog` by the loop at `:97-102`; the mutant red sets naming R17, R24, R28 are `M6`, `M7`, `M9`, `M10`, `M12`, `M14` (`:370-378`; `M9` at `:373` names R24) | constrains: three new fixtures appended to the loop, three rows rewritten, those six red sets re-pinned from the run |
 | R24's subject, `prog/samples/e315/e256-callee-sh.chiral` | an arm calling a def that does not lower | `E315` step a4 moved `sh` there so the root's own extent holds no unlowerable def; `E315`'s refusal (step c, E315 SPEC `:200-245`) refuses a root def at `higher-order application` when the closure pass declined a form in its body | constrains: the re-pointed R24 fixture keeps its non-lowering def in a module under `prog/samples/e323/`, on `E315`'s precedent; `e256_callee_fails` and its module stay as they are and become an admission row |
-| `E315` step c, item 6 (E315 SPEC `:235-236`) | not named by the design | `body is not a lambda chain` refuses a non-projector root def; after this build no def reaches `lower.chiral:473` short | constrains: whichever of `E315` c and this element lands second states item 6 as having no reachable subject; no Phase 114 row (E315 SPEC `:339-354`) names it, so no row moves |
-| `E316` Phase 117 R14 | moves to exit 42 here (design question 9 `:398`) | Phase 117 is unbuilt at `HEAD`; its R14 reads `fx7` refused by the lowerer (`docs/elements/ledger.md:569`) | constrains: step 3 flips R14 in `E316`'s judge once it exists |
+| `E315` step c, item 6 (E315 SPEC `:235-236`) | not named by the design | `body is not a lambda chain` refuses a non-projector root def; after this build no def reaches `lower.chiral:473` short | constrains: whichever of `E315` c and this element lands second states item 6 as having no reachable subject; no Phase 114 row (E315 SPEC `:330-348`) names it, so no row moves |
+| `E316` Phase 117 R14 | moves to exit 42 here (design question 9 `:386`) | Phase 117 is unbuilt at `HEAD`; its R14 reads `fx7` refused by the lowerer (`docs/elements/ledger.md:569`) | constrains: step 3 flips R14 in `E316`'s judge once it exists |
 
 **The surviving refusals, measured this run.** Three fixtures, each a let-headed call over a
 non-variable argument at the bottom of the shape a moved row read, compiled under
@@ -78,7 +78,7 @@ lower: reference stays upper: sh` under both.
 
 - **Constraints carried into §3:** the build starts on `E316`'s promoted tree and edits its
   `spr-ok` arm; the refusal string above; the two measurement devices dropped; R6 split from
-  the breaker; the re-pointed R24 def in a module; five Phase 57 red sets re-pinned; `E316`'s R14
+  the breaker; the re-pointed R24 def in a module; six Phase 57 red sets re-pinned; `E316`'s R14
   flipped; Phase 123.
 - **Refusals:** none. The code admits Shape A as designed.
 
@@ -89,14 +89,17 @@ lower: reference stays upper: sh` under both.
   `tools/test/run-tests.sh`. Otherwise stop; the row waits (design §6, blocking condition).
 - **Question 6, the build condition.** On `E316`'s promoted tree, copy `lib/` to scratch, add
   `libPW/`'s `eta-def.chiral` **without** the hold-out (`etd-def ty b1` at `:157`, as `libPNt/`
-  has it) and the `front-load` call in `E316`'s `spr-ok` arm, plus `libPNt/`'s stage marks in
+  has it) and the `front-load` call in `E316`'s `spr-ok` arm as step 1 writes it, with no
+  `etd-keep` (a kept skip would pass a global the build refuses), plus `libPNt/`'s stage marks in
   `compile-all.chiral` (`LE57-FRONTLOAD-DONE`, `LE57-ROUND`, `LE57-EXCL`). Build C1 with the
   promoted binary, then run C1 over the compiler blob with `le57a/trace.sh`, one compile, under
   `tools/contain/contain.sh -m 1024 -t 900`. Probes: `records/probes/session-5ac3cc62-le57.tar.xz`,
-  `le57a/` (`trace.sh`, `libPNt/`, `libPW/`).
+  `le57a/` (`trace.sh`, `libPNt/`, `libPW/`). The trace's ELF is C2 of the marked tree: its
+  size and a `cmp` against C1 are recorded, and they set where step 1 expects its first
+  agreement.
   - **Build:** exactly one `LE57-ROUND`, no `LE57-EXCL` line, rc 0, and the trace's `pj`-shaped
     reading holds for the projectors: no dispatcher arm of `mach-galo` or `mach-gbnw` refuses.
-  - **Stop:** a second `LE57-ROUND`, or any `LE57-EXCL` naming a dispatcher arm built for
+  - **Stop:** anything short of the build line: a second `LE57-ROUND`, any `LE57-EXCL` naming a dispatcher arm built for
     `mach-galo` or `mach-gbnw` (today `$p1_5_3`, `$p0_10_2`, `branch not a ctor` at
     `lower.chiral:420`; the names follow `E310`'s labels after it lands), or the 1,024 MB cap.
     Then this SPEC goes to `status: blocked` and the row to `revisit` against the design, the
@@ -128,8 +131,9 @@ lower: reference stays upper: sh` under both.
     gains one line naming the pass.
 - **Build rule:** build-new from the promoted binary, test, promote. Generations from the same
   blob until two consecutive agree, a non-empty check before every `cmp`, a stop at `C4`. The
-  two Mach projectors now expand, so the compiler's own emission moves (design `:262-272`,
-  4,096 B on today's singleton pass) and the first agreement is expected at `C2 == C3`.
+  two Mach projectors now expand, so the compiler's own emission moves (design `:250-260`,
+  4,096 B on today's singleton pass) and the first agreement is expected at `C2 == C3`, or at
+  `C1 == C2` where step 0's `cmp` found the trace's ELF equal to C1.
 - **Size:** M, about 175 lines new, about 8 in `compile-front`.
 
 ### Step 2: Phase 123 and its fixtures
@@ -151,7 +155,7 @@ lower: reference stays upper: sh` under both.
     by the re-check naming `compile-main`, `let binds a linear value at quantity omega`; R11
     (`f8`) exit 124. **M3** the inner term unshifted: R4 (`pj`) and R15 refused by the re-check
     naming `get-f` and `pick`. M2's `L4` pin is the falsifier of the widened change set: on the
-    prototype's narrower set `L4` compiled under M2 (design `:246-250`).
+    prototype's narrower set `L4` compiled under M2 (design `:234-238`).
   - `run-tests.sh`: `run_phase 123 "every def lowers at its type's arity, re-checked (E323)"
     eta-def.sh`.
 - **Build rule:** `prog/gate-eta-def.chiral` is outside `prog/compiler.prog`'s import closure;
@@ -162,7 +166,8 @@ lower: reference stays upper: sh` under both.
 - **Target:** `tools/test/defunc-blame.sh`; `prog/gate-closure-dispatch.chiral`;
   `tools/test/closure-dispatch.sh`; `tools/test/samples/e323_arm_refused.prog`,
   `e323_chain_blame.prog`, `e323_callee_fails.prog` (new); `prog/samples/e323/e323-callee-let.chiral`
-  (new); `tools/test/samples/e256_short_chain.prog` (header); `E316`'s Phase 117 judge.
+  (new); `tools/test/samples/e256_short_chain.prog` (header); `E316`'s Phase 117 judge,
+  `prog/gate-singleton-pass.chiral` (E316 SPEC step 2).
 - **Change:**
   - New fixtures: `e323_arm_refused` is §2's `g2`, `e323_chain_blame` is `g1`, and
     `e323_callee_fails` is `g3` with `sh` imported from `prog/samples/e323/e323-callee-let.chiral`.
@@ -178,13 +183,13 @@ lower: reference stays upper: sh` under both.
     higher-order application`; R24 reads `e323_callee_fails`, `exit 3`; R28 reads
     `e323_chain_blame`, status 1, `hh: its arm calls mid <- sh: extern does not lower:
     higher-order application`. The three fixtures appended to `closure-dispatch.sh:97-102`.
-    The red sets of M6, M7, M10, M12 and M14 re-pinned from the run, with one condition: a
+    The red sets of M6, M7, M9, M10, M12 and M14 re-pinned from the run, with one condition: a
     mutant that reddened R17, R24 or R28 before reddens its re-pointed row, or the row has lost
     its falsifier and the step stops.
   - `e256_short_chain.prog:1-15`: the header states that the fixture emits since E323 and is
     Phase 123's R15, R6's control blob in Phase 27, and no longer Phase 57's.
   - `E316`'s Phase 117 R14 reads `fx7` exit 42 (design question 9).
-- **Build rule:** the two `prog/` files are outside `prog/compiler.prog`'s closure; the blob's
+- **Build rule:** the three `prog/` files are outside `prog/compiler.prog`'s closure; the blob's
   sha256 checked unchanged.
 - **Size:** M, three fixtures and one module of 3 to 10 lines, about 30 lines across the two
   gates and the judge.
@@ -238,3 +243,28 @@ lower: reference stays upper: sh` under both.
   `E322` (Phase 122).
 - **Related:** [[arcs/parts/lowering-and-emit-LE57]], [[arcs/lowering-and-emit-arc]],
   [[goals/enforcement]], [[banks/erasure]], `E256`, `E187`, `E188`, `LE61`, `LE60`.
+
+## 6. SPEC audit, 2026-11-18
+
+Verdict PASS. Read against `HEAD` `d38d3e98`, `lib/` unchanged since `ab81cf74`, and the
+archive `records/probes/session-5ac3cc62-le57.tar.xz`, `le57a/`.
+
+- **Fixed.** Every design citation sat 12 lines low and now resolves (`:358-386`,
+  `:199-204`, `:381` to `:383`, `:386`, `:328-332`, `:112-119`, `:250-260`, `:234-238`). E315's
+  Phase 114 rows are `:330-348`. `M9` (`gate-closure-dispatch.chiral:373`) names R24, so six
+  Phase 57 red sets are re-pinned. Step 0 runs step 1's `front-load` call with no `etd-keep`, and
+  its trace ELF, which is C2, is compared with C1 to set step 1's agreement point. Step 3 names
+  `E316`'s judge, so it touches three `prog/` files.
+- **The re-check set.** `etd-rw-spine` calls the normaliser only under an annotated lambda head,
+  so R2, R3 and R4 fire only inside an R1 rewrite or `etd-def`'s output. `etd-redex?` walks every
+  position `etd-rw` rewrites (`t-app`, `t-lam`, `t-let`, `t-ann`'s term, `t-con`, `t-case`), and
+  `etd-changed` reads the pass's input. Every global the pass changes is in the set, `L4` among
+  them; M2 on `L4` is its falsifier.
+- **Self-compile.** C1 is 2,113,912 B with the projectors held out, converged at C1 == C2 == C3.
+  With them expanded the compiler's own code is expected to move. Step 0 now measures that
+  before step 1 builds, and the build rule stops at C4.
+- **Moved rows.** R3, R4 and R17, R24, R28 each read a let-headed refusal that a change
+  admitting that form reddens. Phase 27 R1 and R5 stay reddened by no mutant, the shortfall
+  `defunc-blame.sh:96-108` already states; step 3 re-measures that header.
+- **Phase 123** is free: no `run_phase` above 100 in `run-tests.sh`, and no SPEC or part but
+  this one names it; `E325`'s SPEC names no phase yet.
