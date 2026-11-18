@@ -1596,3 +1596,8 @@ Supersedes the 2026-11-09 block for what moved; every "Added after" note since s
 - **MO210**: DESIGN audit of `X22`.
 
 **Added after E319's SPEC audit: PASS, audited.** The seventh-parameter gap closes inside E319, where `ti-cont` halts by name past six. The comment at `lib/lowering/x64/mach.chiral:35`, which says `stp` "may halt", is false on x64. A comment-only edit owes the rebuild, so it rides the next build that touches that file. Commit `35714ecb`'s "26 walkers" re-measures at 22 sites plus two inner matches.
+
+**Added after E321's SPEC.**
+- **MO211**: `revisit` of E296's SPEC, whose step 0 stop list and three other places (`:34-38`, `:45`, `:72-73`, `:121-125`) read "X11's element"; that element is now E321.
+- **MO212**: `research` pinning Lengauer and Tarjan and MLton's `Graph.dominators` source for E321.
+- E321 and E296 both need a register-type map built outside `check.chiral` (PRB-70). One shared module is owed, so the two do not each build their own.
