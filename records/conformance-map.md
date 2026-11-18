@@ -24,8 +24,8 @@ recomputed with its method beside it.
 five figures are historical and are not maintained; they describe the pass, not
 the file's present contents.
 
-**Live, recounted 2026-08-25 at `37102ac`.** The file holds **82 conformance
-rows**, tallying **CONFORMS 35 · EXTEND 6 · REFACTOR 7 · BUILD 28 · DECISION 6**
+**Live, recounted 2026-11-18 over `f68e4aae`.** The file holds **82 conformance
+rows**, tallying **CONFORMS 34 · EXTEND 6 · REFACTOR 7 · BUILD 29 · DECISION 6**
 (sum 82). These six figures are mechanized: `ledger-lint` **check Q** recounts
 them from this file and fails on drift, so a newly minted row breaks the gate
 instead of rotting the header the way the snapshot line rotted. Recompute by
@@ -105,7 +105,7 @@ figures stand, each labelled with its date and its method.
 
 | Element | Principle | Planned end-state | Current state | Class | Size | E# | Blast radius / notes |
 |---|---|---|---|---|---|---|---|
-| Lowering connector + preserve-check | P1,P2 | pure→tal, reg/slot alloc, non-tail case outlining, re-check at floor | Fully built; monotonic single-assignment slots, `lower_all` holds body to declared type via `tal.check_fn` | CONFORMS | S | E16 | Narrow eligibility (pure, non-dependent, ground) is the honest scaffold slice; widening (closures/HO) is separate forward work |
+| Lowering connector + preserve-check | P1,P2 | pure→tal, reg/slot alloc, non-tail case outlining, re-check at floor | Lowering built and on the shipping path: `lib/lowering/compile-back.chiral:15` imports `lowering/upper/lower` for `compile-fn` (`lib/lowering/upper/lower.chiral:468`). Slots are one stack slot per SSA register and no register allocator exists: `nregs` (`lib/lowering/tal/ssa.chiral:43`) is a high-water count that `lib/lowering/mach/emit-core.chiral:569` hands to `mach-pro` (LIM-19, `records/lenses/limits.md:257`). The re-check is built and **unadopted**: `ck-fn` and `ck-prog` (`lib/lowering/tal/check.chiral:346`, `:367`) have no caller under `lib/`, because PRB-70 keeps the checker outside the compiler closure (`records/lenses/problems.md:982-990`). It runs in gates only: `tools/test/tal-check.sh` at 21 of 21, and `ck-fn` accepting 1,928 of 1,984 of the compiler's own functions in `prog/optimizer-census.prog:78` (`docs/arcs/parts/lowering-and-emit-LE51.md:101-102`) | BUILD | M | E16 | Owed: the per-compile check, `enforcement/N8` (`docs/arcs/enforcement-arc.md:562`, open), which `docs/decisions/decision-floor-check-per-compile.md`, draft, places in a checker process of its own; the census's 56 refusals, one class, which E320 retires; register allocation (LIM-19). The narrow-eligibility slice (`skip-reason`, `eligible?`, `lower-all`, `lib/lowering/upper/lower.chiral:83-104`) has no caller outside its file. `docs/banks/verification.md` Shard 2 and §8 carry the evidence. ⚑ *Read `Fully built`, CONFORMS and size S through the oracle's `tal.check_fn` until 2026-11-18; the Python oracle is cut.* |
 | Optimizer: fold/DCE/specialize/pregen | P2,P1 | Each a tal→tal transform re-run through preserve-check | Built; fold/dead/specialize fixpoint, SSA guard, folds bit-identical to runtime | CONFORMS | S | E17 | Meaning-preserving only, NO graded-cost claim — cost-typed account is E38, not a defect here |
 | TAL floor: checker + trusted interpreter | P1,P5 | Typed TAL checked independently of kernel; reference = full Typed Assembly | Built; `check_fn` types every instr, `TalMachine` trusted drop, sysface marked | CONFORMS | S | E18,E19 | One honest soundness limit vs Morrisett: no typed-init on byte cells (authored lib only writes fresh) — bounded hardening, not owed by E18 |
 | x86-64 as modular Mach | P4,P1 | Encoding/SysV/reloc behind frozen Mach; new target = conforming value | Built in chirality; emit-core ISA-agnostic, mach-x64 + mach-listing two conforming targets, asm-reloc target-independent | CONFORMS | S | E19 | Strongest P4 exemplar. Diverges from decision-backend's LLVM/Cranelift (see DECISION) |

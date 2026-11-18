@@ -1623,3 +1623,10 @@ Supersedes the 2026-11-09 block for what moved; every "Added after" note since s
 - An untraced finding: expanding the two Mach projectors pushed any root importing the Mach past 1024 MB, re-measured after E316 lands.
 - Phases 27 (R3, R4) and 57 (R17, R24, R28) assert today's refusal and get re-pointed in the build.
 - **MO219**: DESIGN audit of `LE57`.
+
+**Added after the preserve-check rows (MO214 to MO216 done).** The conformance map's row now reads BUILD, size M, with the Q tally recounted. The status ledger and catalog E18 rows were re-measured. Still stale:
+- **MO220**: conformance-map rows 109 (E17) and 110 (E18/E19).
+- **MO221**: the E16 SPEC's line 43.
+- `enforcement/N8`'s "187 L, zero importers" for `eval` belongs to the enforcement lane.
+
+Observed and not touched: an uncommitted `tools/test/run-tests.sh` edit in the working tree, not this lane's, removes Phases 65 and 90.
