@@ -245,3 +245,12 @@ its FLAGs as measurements it bears.
 - evidence: `2409f649`; `tools/test/closure-linear.sh`; `prog/gate-closure-linear.chiral`; `tools/test/samples/e260/`; `tools/test/run-tests.sh` Phase 64; build report `/tmp/claude-0/-workspace-chirality/294b32ac-ed81-436c-ae2b-3410918ebd27/scratchpad/w260-report.md`
 - checked:  2026-11-18
 - element:  `E260`, `built` (ledger), roster `checker-core/CK20` to `built`; PRB-101's closure half FIXED, its no-closure half `checker-core/CK35`'s. Owed: `checker-core/CK44`'s design (`docs/arcs/parts/checker-core-CK44.md:114`, `:121-122`) reads `(qeq m m2)` in both Pi arms, and `subtype`'s is `(qeq ma mb)`; its SPEC re-takes the sites by exact text. `lib/evidence/blob-owner.chiral` does not read `->1` or `=>1` as arrow heads, PRB-225. The SPEC §5 residue (the `E82` and `M9` revisits, three doc-audits) stands.
+
+### CK-26 `E269`'s SPEC revisited against `E7`: MK's base moves to a CK35 fixture
+
+- state:    FIXED
+- claim:    `docs/elements/specs/E269-default-arm-SPEC.md` (audited 2026-11-07) put Phase 12's mutant MK on `reject_positivity_the_annotation.prog`, with `reject_positivity_the_in_param.prog` as the fallback at step 0.
+- measured: **AMEND.** The `E269` build's step 0 at `bbdb7fdb` found both fixtures moved out of `punch/` by `E7` (`df2fb833`) and refused, the SPEC's own stop condition. Of the punch rejects left accepted after `E269`, `reject_uninhabitable_refinement` leaves with `E271`, `reject_refine_lt_int_min` is `E9`'s, and the two `unbound_linear_*` are `checker-core/CK35`'s, which waits on `records/author-calls.md:756`, so they stay accepted longest. `reject_unbound_linear_used_twice.prog` checks OK on binary `b86dbacf`, and with `(adopt-fd 5)) 0)` edited to `(adopt-fd 5)) "x")` it is refused with `load: type mismatch` at exit 1. The SPEC's MK cells (§2 table, the probe note, step 0, step 2, the gate, the residue) now name that fixture and needle; line count unchanged.
+- evidence: the SPEC's ⚑ notes dated 2026-11-18; build report `/tmp/claude-0/-workspace-chirality/294b32ac-ed81-436c-ae2b-3410918ebd27/scratchpad/w269-report.md`
+- checked:  2026-11-18
+- element:  `E269`, SPEC `audited` with this amendment; the build resumes at step 0.

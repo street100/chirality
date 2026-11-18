@@ -4,7 +4,7 @@ slug: default-arm
 title: **A default arm is judged as the named arms it stands for**
 design: arcs/parts/checker-core-CK32.md
 status: audited
-updated: 2026-11-07
+updated: 2026-11-18
 ---
 
 # E269 SPEC: **A default arm is judged as the named arms it stands for**
@@ -55,7 +55,7 @@ another session's working-tree edit; its line numbers below are the working tree
 | Phase 24's Subject census, `tools/test/samples/e182_arity.prog:57-71`, `tools/test/arity.sh:240-264`, `:491-517` | "the subject list in Phase 24's M10 loop, about 2" (design §6) | `ar-nouns` lists all twelve arms (`e182_arity.prog:59-70`), `G3_WANT` holds twelve nouns (`arity.sh:264`), and M10 flips each `dg-arity-noun` arm in turn, its head built by `printf '(%-20s' "$spec"` "PADDED to column 21" (`:494-501`), its count asserted at 11 (`:515-516`). `(subj-default-arm n)` is 20 characters, so the padded head carries no space before the noun | constrains: the fixture gains the arm, `G3_WANT` a thirteenth `arguments,`, M10's list the spec, and M10's head one space after a spec of 20 characters or more; the count reads 12 and the four `TWELVE`/`twelve` comments (`:240`, `:242`, `:253`, `:491`) read thirteen. Were `E260` built first, its `subj-lam-capture` is the thirteenth and this the fourteenth (step 0) |
 | Phase 12's groups, `tools/test/test-floor.sh:41-44` | design §6: "the two punch fixtures given `; want:` lines and moved into Phase 12's reject group, their gtf-ka rows ... removed and mutant MK retargeted" | the reject group is `find tools/test/samples -type f -name '*_reject_*.prog'` (`:43`), the punch group `ls tools/test/samples/punch/reject_*.prog` (`:44`). `-name` matches the basename, so `punch/reject_wildcard_arm_drops_linear.prog` holds no `_reject_` and is read by the punch group alone. The punch row `gtf-acc-row` (`prog/gate-test-floor.chiral:327-341`) never reads a `; want:` line: a punch file with no `gtf-ka` row is red, "unlisted" (`:331`), and a listed one refused is red, "refused now" (`:341`) | constrains: a `; want:` line on a file left in `punch/` with its row removed reddens Phase 12. Each fixture is renamed out of `punch/` to `tools/test/samples/e269_reject_wildcard_arm_drops_linear.prog` and `e269_reject_wildcard_arm_drops_pool.prog`, inside the reject glob and outside the punch and run globs (`:41-42` read `e168_*` and `e170_*`), the precedent `E260`'s SPEC §3 step 3 sets for its fixture. Phase 44 also reads every `tools/test/samples/*.prog` as a live root by its blob (`tools/test/user-refusal.sh:62`), beside the `e170_reject_*` fixtures already there, and pins no count of roots; step 1's suite comparison reads it |
 | the two `gtf-ka` rows, `prog/gate-test-floor.chiral:236-237` | removed | the list closes on `(the (List GtfKnown) nil)` and eleven parentheses at `:238`; `gj-residue` reddens an entry whose site is gone (header `:34-36`) | constrains: both rows go and `:238` loses two parentheses, in the commit whose promotion makes the fixtures refuse, since the base row reddens the moment they are refused |
-| mutant MK, `prog/gate-test-floor.chiral:463-466`, header `:55-56` | retargeted to a punch row still accepted | MK's base is the linear fixture, its needle `(_ 0)`, its pin `refused now (exit 1: load:`. Of the seven punch rejects left, `reject_partial_app_bound_omega` is `E260`'s, the two `unbound_linear_*` are `CK35`'s (named in `docs/arcs/parts/checker-core-CK20.md` and `-CK35.md`), `uninhabitable_refinement` is `CK34`'s (`E271`), and `refine_lt_int_min` is `checker-core/CK10`'s (`E9`), deferred there by `docs/arcs/parts/checker-core-CK34.md:226` and kept in `punch/` by `E271`'s SPEC (`docs/elements/specs/E271-refine-empty-SPEC.md:33-34`). ⚑ *This cell gave `refine_lt_int_min` to `CK34` until 2026-11-07.* `reject_positivity_the_annotation.prog` (PRB-134, owner `checker-core/CK14`) is named by no design or SPEC, and holds `(lam (n) 0)` once | constrains: MK's base is `reject_positivity_the_annotation.prog`, its needle `(lam (n) 0)` to `(lam (n) "x")`, its pin unchanged. The edited text answers `load: type mismatch` at exit 1 (probe below) |
+| mutant MK, `prog/gate-test-floor.chiral:463-466`, header `:55-56` | retargeted to a punch row still accepted | MK's base is the linear fixture, its needle `(_ 0)`, its pin `refused now (exit 1: load:`. Of the seven punch rejects left, `reject_partial_app_bound_omega` is `E260`'s, the two `unbound_linear_*` are `CK35`'s (named in `docs/arcs/parts/checker-core-CK20.md` and `-CK35.md`), `uninhabitable_refinement` is `CK34`'s (`E271`), and `refine_lt_int_min` is `checker-core/CK10`'s (`E9`), deferred there by `docs/arcs/parts/checker-core-CK34.md:226` and kept in `punch/` by `E271`'s SPEC (`docs/elements/specs/E271-refine-empty-SPEC.md:33-34`). ⚑ *This cell gave `refine_lt_int_min` to `CK34` until 2026-11-07.* `reject_positivity_the_annotation.prog` (PRB-134, owner `checker-core/CK14`) is named by no design or SPEC, and holds `(lam (n) 0)` once | constrains: MK's base is `reject_unbound_linear_used_twice.prog` (PRB-101's no-closure half, `checker-core/CK35`, which waits on the open call at `records/author-calls.md:756`), its needle `(adopt-fd 5)) 0)` to `(adopt-fd 5)) "x")`, its pin unchanged. The edited text answers `load: type mismatch` at exit 1 (probe below). ⚑ *This cell put MK on `reject_positivity_the_annotation.prog` until 2026-11-18: `E7` (`df2fb833`) moved both positivity fixtures out of `punch/` and both are now refused* |
 | the gate's form, `records/author-calls.md:546` | "Phase 6 rows" in `tools/test/linear-mint.sh` (design §6, the ledger row) | Phase 6 is a shell gate that judges in shell (`tools/test/linear-mint.sh:1-60`, its `mut_row`s at `:489-498`). `:546` rules every gate chirality and strikes the clause that let a new gate land in shell: "No new gate is written in shell", and gates already in shell port under `enforcement/N39`. Eleven rows and three mutants added to Phase 6 would grow the shell tier `:546` freezes. The native pair `tools/test/linear-record.sh` over `prog/gate-linear-record.chiral` (Phase 45, `E242`) judges the same kind of load refusal | constrains: the rows land as a new phase with a native judge after Phase 45's form, and Phase 6 is not edited. Design §1's citation of Phase 6 row E is the usage merge it leaves alone. The judge's import closure holds neither `typing/kernel` nor `typing/diag` (`:545`'s condition) |
 | the phase number, `tools/test/run-tests.sh:406-413` | none | `run_phase` lines read to 61; 59 `E257`, 62 `E262`, 63 `E82`, 64 `E260`, 65 `E263` (`E260`'s SPEC §2), 66 `E266` (`docs/elements/specs/E266-tail-call-past-argument-registers-SPEC.md:212`). `grep -rn 'Phase 67'` over `docs`, `records`, `tools`, `.planning`, `lib` and `prog` finds nothing; `tools/test/default-arm.sh` and `prog/gate-default-arm.chiral` do not exist | constrains: Phase 67. `E270`'s SPEC takes 68 and leaves 67 to this element (`docs/elements/specs/E270-entry-type-SPEC.md:120`, `:189`), and `E271`'s takes 69 (`docs/elements/specs/E271-refine-empty-SPEC.md:160`); no other file claims 67. Step 0 re-takes it. ⚑ *This cell read `E270`'s SPEC as unfilled and its number open until 2026-11-07.* |
 | unreached defs | refusals read at load | the loader judges every def and lowering drops one `compile-main` does not reach (`E260`'s SPEC §2); `bin/chirality check` refused P9's unreached `f` (probe below) | constrains: each new sample holds its judged def off `compile-main`'s reach, so a refusal is the loader's and an admit reads `compiled` with nothing lowered from the def |
@@ -67,14 +67,14 @@ from sources written afresh in the session scratchpad, each importing `prelude/p
 `ports/ports` (P11 the prelude alone). P1, P2, P5, P7, P8, P10 and P11 print OK at exit 0; P3
 refuses with `load: field binder usage mismatch` and P9 with `load: linear field val`, each at
 exit 1, as design §2. MK's retargeted text,
-`reject_positivity_the_annotation.prog` with `(lam (n) "x")`, refuses with
-`load: type mismatch` at exit 1.
+`reject_unbound_linear_used_twice.prog` with `(adopt-fd 5)) "x")`, refuses with
+`load: type mismatch` at exit 1 (re-probed 2026-11-18 at `bbdb7fdb`, binary `b86dbacf`).
 
 - **Constraints carried into §3:** `targs` on `finish-case` at three lines; `decl` opened for
   `cs`; the walk returns `UR` and carries its own audit, `check-binders` unedited; the walk's
   binders `kn` and `cov`; `(subj-default-arm (n Str))` in seven tables and Phase 24's fixture,
   want, M10 list and head padding; the fixtures renamed to `e269_reject_*` under
-  `tools/test/samples/`, their rows and two parentheses gone, MK on the positivity fixture, all
+  `tools/test/samples/`, their rows and two parentheses gone, MK on `reject_unbound_linear_used_twice.prog`, all
   in the promotion's commit; the rows in Phase 67 with a native judge, Phase 6 untouched; the
   judged defs off `compile-main`'s reach; a check census over every source.
 - **Refusals:** none. Every target admits Shape B. The gate's phase is the SPEC's to place,
@@ -122,9 +122,9 @@ claim at `records/lenses/problems.md:1827` decides the row without them.
   - If `E270` or another element has registered or claimed Phase 67, take the next number
     free in `run-tests.sh`, `docs/`, `records/` and `.planning/`, and use it wherever this file
     says 67.
-  - If `checker-core/CK14` has built and `reject_positivity_the_annotation.prog` is refused,
-    MK takes `reject_positivity_the_in_param.prog` (PRB-134), needle `(lam (n) 0)`, if it is
-    still accepted; otherwise stop and report.
+  - MK's base, `reject_unbound_linear_used_twice.prog`, checks OK and its needle
+    `(adopt-fd 5)) 0)` occurs once; if not, stop and report.
+    ⚑ *Until 2026-11-18 this read the CK14 positivity fallback; E7 refused both.*
   - Save the `gate-check` baseline at the base commit.
   - Rerun P1 to P11 of design §2 on the base binary; each answers as §2 records.
   - Record the base check census: every `.chiral` and `.prog` under `lib/`, `prog/` and
@@ -198,9 +198,9 @@ claim at `records/lenses/problems.md:1827` decides the row without them.
       `tools/test/samples/e269_reject_wildcard_arm_drops_pool.prog`, gaining
       ``; want: exit 1, `load: default arm leaves a field of pool-r unused` ``;
     - `prog/gate-test-floor.chiral`: the rows at `:236-237` go and `:238` loses two
-      parentheses; MK (`:463-466`) reads base `(str-cat gtf-pd "reject_positivity_the_annotation.prog")`,
+      parentheses; MK (`:463-466`) reads base `(str-cat gtf-pd "reject_unbound_linear_used_twice.prog")`,
       what "the known-accept made ill-typed, its compile-main returning a Str", from
-      `(lam (n) 0)`, to `(lam (n) "x")`, pin `refused now (exit 1: load:`; the header's MK
+      `(adopt-fd 5)) 0)`, to `(adopt-fd 5)) "x")`, pin `refused now (exit 1: load:`; the header's MK
       lines (`:55-56`) name that fixture. `tools/test/samples/punch/README.md` names neither
       moved fixture, so it is not edited.
 - **Check:** promotion, `C1 == C2`. The byte census, after `E260`'s SPEC §3: every root
@@ -272,7 +272,7 @@ growth, forced by `records/author-calls.md:546` (§2).
 - **Expected:** Phase 67 green on one line, every row `ok`, every mutant's red set as pinned.
   Phase 12 green with `e269_reject_wildcard_arm_drops_linear.prog` and
   `e269_reject_wildcard_arm_drops_pool.prog` in its reject group on their `; want:` lines, no
-  PRB-130 row in `KNOWN_ACCEPT`, MK killed on `reject_positivity_the_annotation.prog`. Phase 24
+  PRB-130 row in `KNOWN_ACCEPT`, MK killed on `reject_unbound_linear_used_twice.prog`. Phase 24
   at thirteen arms. Every other phase as the baseline.
 - **Named phase:** 67,
   `run_phase 67 "a default arm judged as the named arms it stands for (E269)" default-arm.sh`.
@@ -323,7 +323,7 @@ empty fails the phase.
   5). A parametric type applied to a linear argument and written only as a type is
   `checker-core/CK35`'s R7; once it builds, `(Maybe Fd)` is refused at the parameter's check
   and R4's text moves to `CK35`'s, which re-pins R4 and M2 in `CK35`'s commit (design
-  question 6). MK sits on a PRB-134 fixture that `checker-core/CK14` owns; the commit that
+  question 6). MK sits on a PRB-101 fixture that `checker-core/CK35` owns; the commit that
   makes it refuse retargets MK, as this one does.
 - **Owed outside this SPEC:** the `doc-audit`
   of `docs/definitions/bug-classes.md:75`, the handle-leak row's owner cell, citing E269, and
