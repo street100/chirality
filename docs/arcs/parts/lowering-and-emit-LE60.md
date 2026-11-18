@@ -125,7 +125,11 @@ position lowers nowhere, as `f8` shows.
 - A dispatcher's arm already reads nothing at an erased domain: `u-args`
   addresses an erased stored argument to the closure binder, and a supplied
   one reaches the callee, where the global head's map drops it
-  (`u-args`, `closconv.chiral:1399-1407`).
+  (`u-args`, `closconv.chiral:1399-1407`). An arm that runs a lambda site's
+  body substitutes the supplied word for the lambda's binder, which the kernel
+  lets the body read only at erased positions, and an arm that stores a
+  partial application drops an erased supplied argument from the new `$clo`
+  (`u-arm`, `:1430-1440`; `u-avars`, `:1418-1421`).
 
 ### The constructor transport
 
@@ -137,8 +141,9 @@ inside the data type its scrutinee's type names (`find-data`, then
 and `tail-branches` binds one fresh register per arm variable and passes every
 one to `branch` (`:420-426`). A Term-level case carries no data type (`LE42`,
 open), so the lowering is the first place a case arm is resolved through its
-own type. Patterns and constructions, counted: `dctor` 1 construction and 9
-patterns in `lib/`, 15 in `prog/e265-transparent.prog`, 4 in
+own type. Patterns and constructions, counted: `dctor` 1 construction and 8
+patterns in `lib/` beside its declaration, 21 constructions on 15 lines in
+`prog/e265-transparent.prog`, 4 in
 `tools/test/tal-check.sh`; `ndctor` 1 construction and 1 pattern in `lib/`, 7
 in `prog/e186-capture-fields.prog`, 1 each in `prog/e256-closure-dispatch.prog`,
 `prog/e258-seal-probe.prog` and `tools/test/samples/e284/op-probe.prog`.
@@ -257,7 +262,7 @@ at a quantity-ω domain is charged by the kernel and refuses with its name
   erased binder's register by `i-const 0` at `tt-word` ahead of the arm's body,
   `build-binders`' form.
 - **Costs:** one field on two transports, every pattern and construction listed
-  in §2 (11 in `lib/`, 29 in `prog/` and `tools/`). A constructor whose fields
+  in §2 (11 in `lib/`, 35 on 29 lines in `prog/` and `tools/`). A constructor whose fields
   are all `q0` becomes nullary, and a type whose constructors all become
   nullary becomes immediate (`all-nullary`, `lib/lowering/tal/erase.chiral:81-83`),
   so its cases take the unboxed paths; `f9` exits 7 that way.
@@ -340,13 +345,123 @@ changes what a translation emits. No sweep.
   `lib/lowering/lowspec.chiral`, `lib/lowering/compile-back.chiral`,
   `lib/lowering/tal/ssa.chiral`, `lib/lowering/tal/erase.chiral`,
   `lib/lowering/tal/check.chiral` and `lib/lowering/upper/lower.chiral`. 29
-  one-line edits for the new field in `prog/e265-transparent.prog` (15),
+  one-line edits for the new field, 35 constructions, in `prog/e265-transparent.prog` (15 lines, 21 constructions),
   `prog/e186-capture-fields.prog` (7), `tools/test/tal-check.sh` (4),
   `prog/e256-closure-dispatch.prog`, `prog/e258-seal-probe.prog` and
-  `tools/test/samples/e284/op-probe.prog` (1 each). Fifteen fixtures of three
-  to five lines, from the probes of §2. A front end under `tools/test/`, about
+  `tools/test/samples/e284/op-probe.prog` (1 each). Seventeen fixtures of three
+  to five lines, the fifteen exit rows and the refusals `f8` and `tw`, from the probes of §2. A front end under `tools/test/`, about
   100 lines, with three mutant compiler builds, and one `run_phase` line.
 - **Related:** [[banks/erasure]] shard A, whose "built" reading becomes true of
   the emitted code and is named for a `doc-audit`;
   [[arcs/parts/emitted-speed-X12]] §8; `LE35`, folded; `LE42`; `E256`; `E100`;
   `E294`; `E300`; `E83`.
+
+## 7. Design audit, 2026-11-18
+
+`pipeline-audit` at DESIGN level, on `7013c660`, `bin/chirality-bin` sha256
+prefix `5c559476497caa011f07296f`. Every compile and run below went through
+`tools/contain/contain.sh -m 1024 -t 900`, one at a time, peak 20 MB. The
+probes are in the session scratchpad under `le60a/`, beside §2's `le60/`.
+
+**Verdict: BLOCKED.** One finding, below. Nothing mints.
+
+### Re-runs
+
+- `f13` re-run on the prototype `F1` and on mutant `M3`: both compile and exit
+  7, as §6 records. The cause is now read off the code: with `erq` nil, `M3`
+  binds every arm register by position and drops the last binder from the
+  environment, so a de Bruijn read of a kept field lands one binder early on a
+  register that holds the field one slot early. The two shifts cancel for every
+  kept field. `f14`, the erased field in the middle (`(tri (b I64) (0 a I64) (c
+  I64))`, the case returning `c`), runs 124 on the shipped binary, 7 on `F1`,
+  and 7 under `M3` too. `M2` reddens `f13`, so the row has a falsifier;
+  `M3`'s are the rows that read the erased binder (`f10`) or take the immediate
+  path (`f9`).
+- `c4`, a closure stored in a data field and applied at its `q0` domain
+  (`(data FB () (fb (f (-> (0 y I64) I64 I64))))`, `(case b ((fb f) (f (g n)
+  7)))`): 124 shipped, 7 on `F1`. The case binder's type reaches `rw-app-disp`
+  through `arm-ctx` (`closconv.chiral:884-888`), a route none of §2's probes
+  exercised.
+
+### Finding 1, blocking: the placeholder reaches a closure that reads it
+
+§2 and question 1 rest L1 on the kernel's `qeq` (`kernel.chiral:813`,
+`:1002`): every closure reaching the site was checked at the site's
+quantities. That holds of the kernel's type. L1 reads closconv's, `ty-of`
+(`closconv.chiral:490-499`), and for a case binder `ty-of` reads `arm-ctx`,
+which takes the field types of the first constructor of that name in a list
+kept most recent first (`sv-ctor-fields`, `:873-878`; `d-datas->ctors`,
+`closconv-driver.chiral:87-92`; `sig-add-data`, `lib/module/loader.chiral:95-96`)
+and pushes one entry per field it found, whatever the arm binds. Where two
+loaded types share a constructor name at different field counts, the arm's
+type context is shifted, and every outer variable read inside that arm gets a
+neighbour's type. Before this row a wrong type only changed whether an
+application routed through `$applyn<n>`, with every argument still computed.
+Under L1 a wrong `q0` writes the literal 0 at a position the kernel grades ω.
+
+Measured. `s1` imports `prelude/prelude`, `ports/ports` and `runtime/proc`,
+the order that loads (PRB-187's re-runnable program, `records/lenses/problems.md`),
+so `sp-ok` is `SockPairR`'s at two fields (`lib/ports/sock.port:39`) and
+`SpawnRes`'s at one (`lib/runtime/proc.chiral:68`). Inside the arm `((sp-ok a b)
+… (kw 7 2))`, `kw : (-> I64 I64 I64)` holds a function returning its first
+argument, and the parameter beside it is `kz : (-> (0 y I64) I64 I64)`. The
+shipped binary exits 7. `F1` exits 0: `kw`'s index read `kz`'s type, the
+first argument became 0, and the closure returned it. `s1c`, the same without
+the `runtime/proc` import, exits 7 on both. The kernel accepts both.
+
+So the answer to "can any closure reaching a dispatcher read a `q0` slot" is
+yes, in a checked program built from `lib/` modules alone. PRB-188's tag half
+(`E294`, design) misroutes erase by the same name lookup, but `E294`'s
+SPEC touches erase and leaves `arm-ctx` as it is, so this survives `E294`.
+
+**For the session.** L1 has to rest on a type the kernel agrees with. The
+question to answer in the revision: does `arm-ctx` answer `none` (and push
+exactly as many entries as the arm binds) wherever a constructor name is
+declared by more than one loaded data type, so that `ty-of` fails closed and
+the application stays unrewritten and refuses by name, or does the case carry
+its data type into closconv (`LE42`), the way GHC's alternative holds its
+`DataCon` (FD-16, `records/findings.md:161`)? Either way §3 gains the site,
+§2 its probe (`s1`, with `c4` and `f14` beside it as gate rows), §6 a mutant
+that drops the guard and reddens `s1`, and the BUILD RULE re-measures `C1 ==
+C2`, since `lib/` declares shared constructor names (PRB-187 counts six).
+
+### FIXes applied
+
+1. §2, the constructor transport: `dctor` is 1 construction, 8 patterns and
+   the declaration in `lib/`; `prog/e265-transparent.prog` holds 21
+   constructions on 15 lines. §4 F1's cost and §6's size carry 35 on 29 lines.
+2. §2, what the lowering does with an erased binder: the dispatcher sentence
+   covered a global site only. It now names the lambda arm, which substitutes
+   the word into the body, and the storing arm, which drops it (`u-arm`,
+   `u-avars`).
+3. §6, size: the gate names `f8` and `tw` beside the fifteen exit rows, so
+   seventeen fixtures.
+
+### Checked and holding
+
+- Citations of §2 to §5 resolve, `records/author-calls.md:708` inside its long
+  row. The arc's requirement 8 cites `compile-front.chiral:72`, `:120-121` and
+  `:134` from 2026-10-07; those lines moved, and they are the arc's to repair,
+  outside this artifact.
+- Phantom feature: none. Shard A's lowering half is absent at a local head and
+  a field, as §2 measures.
+- Shapes: L1, L2 and L3 differ in where the quantity is read; F1, F2 and F3
+  differ in where the field goes. None is one shape twice.
+- The field half's readers on the compiler: `lower.chiral`'s `expr-con`
+  (`:306`) and `tail-branches`, `check.chiral`'s `tck-find-ctor` and coverage,
+  `erase.chiral`'s five walks, and `optimize.chiral`'s known-constructor fold,
+  which fires only on a branch with no registers (`:136-142`) and so meets the
+  arm's `i-const` placeholders inside the body it keeps. A non-tail case is
+  outlined into `tail-case` (`lower.chiral:357-381`). `$clo` declares no `q0`
+  field (`closconv-driver.chiral:160-169`, `:227-231` write the kept fields at
+  their own quantity or 2), so `field-tys->n` drops nothing twice. No other
+  code synthesizes a `field`. A recursive census of every `data` form under
+  `lib/`, `prog/` and `tools/` finds §2's four `q0` fields and no other.
+- Immediates: a type turned immediate is laid out by `DCtor` on both the
+  construction and the case, and no hand-written builder or port record
+  declares a `q0` field, so no cell of such a type is built elsewhere.
+- Band `UNASSIGNED`, matching the arc. The mint packet names `E256`, `E100`,
+  `E294`, `E300` and `E83`, all minted.
+
+**Next step.** The session revises §3 to §6 against Finding 1
+(`element-design`), and the design comes back to this gate.
