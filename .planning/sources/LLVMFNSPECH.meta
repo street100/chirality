@@ -1,0 +1,7 @@
+id: LLVMFNSPECH
+url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-22.1.0/llvm/include/llvm/Transforms/IPO/FunctionSpecialization.h
+origin: raw
+pinned: 2026-11-18
+sha256: 3151d6ad5ea80f2a5bcc9602e426dc851d9d95c7fcdc773a76b2035511f84420
+lines: 329
+bytes: 13327

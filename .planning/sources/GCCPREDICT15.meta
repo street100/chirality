@@ -1,0 +1,7 @@
+id: GCCPREDICT15
+url: https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-15.2.0/gcc/predict.cc
+origin: raw
+pinned: 2026-11-18
+sha256: d7ff537a65303c6faff8e487913fb21f995334fdb35a13c3f87cab831121196c
+lines: 4810
+bytes: 140113

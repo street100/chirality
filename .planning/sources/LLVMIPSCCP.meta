@@ -1,0 +1,7 @@
+id: LLVMIPSCCP
+url: https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-22.1.0/llvm/lib/Transforms/IPO/SCCP.cpp
+origin: raw
+pinned: 2026-11-18
+sha256: f1d5649cec6609755561a6d6a0ca01202d31945b9628ceeec1d350281ee34f17
+lines: 395
+bytes: 15110

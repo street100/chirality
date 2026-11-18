@@ -1,0 +1,7 @@
+id: GCCPREDDEF15
+url: https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-15.2.0/gcc/predict.def
+origin: raw
+pinned: 2026-11-18
+sha256: 68e92406b15fb079b9789dde7fd54dc191dee4d7010de2624f70fd39cd058558
+lines: 248
+bytes: 10625
