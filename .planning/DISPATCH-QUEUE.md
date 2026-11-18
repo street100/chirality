@@ -1535,3 +1535,9 @@ The author's order (2026-11-17): close important holes, home every minor one, th
 - Elsewhere: E274 waits on 5ac3cc62's E262; PRB-112 goes to `enforcement/N53` in the enforcement phase; PRB-127 waits on `:756`; PRB-177 is 5ac3cc62's E298.
 
 **Then the enforcement arc** (`docs/arcs/enforcement-arc.md`): 11 rows built, 3 specced, 6 minted, 12 designed, 49 open after N78 to N83 were opened for minor holes.
+
+**Added 2026-11-18, evening.**
+- `E316` minted from `LE50` (`2191d528`) after five DESIGN audits. Its SPEC is being written, and it builds after `E310`.
+- `CK54` now rests on `enforcement/N54`, the control that keeps a constructor inside its module (GAP-28). The stamp lives only in a `Tagged` record the seat alone builds. **Request to the enforcement lane:** `N54`'s row now names `CK54` as a consumer, with two needs: a kept constructor on a parameterised data type, and fully abstract types.
+- `CK54`'s third DESIGN audit is running.
+- `:765` is with the author.
