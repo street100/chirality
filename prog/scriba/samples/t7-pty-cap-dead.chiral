@@ -1,0 +1,25 @@
+; t7-pty-cap-dead.chiral -- the two dead defs of prog/scriba/samples/t7_pty_cap.prog,
+; moved here by E315 step a1 so the root's own extent holds only defs that lower.
+; t7_pty_cap.prog imports this module; the linearity checker still loads both
+; defs, which is that row's subject. No compile-main, no (module ...) form.
+(import "prelude/prelude")
+(import "ports/ports")
+(import "capability/session")
+
+; the full cap discipline, type-checked (unreachable => DCE, no native emit):
+; acquire a master as a Pty, then thread it through the reader (read-once closes
+; it exactly once on every arm). Every Pty is moved exactly once — the checker
+; accepts this and rejects any double-use / drop / let-thread variant.
+(def acquire-then-read (=> Unit Bytes)
+  (lam (u)
+    (case (open-pty-cap unit)
+      ((pty-err-c e)          (str->bytes ""))
+      ((pty-ok-c p slave-fd)  (read-once p)))))            ; slave-fd is raw (D4)
+
+; PtyVec discipline proof, type-checked: push a minted cap into the linear vector
+; (both cons fields quantity-1 => the vector threads move-only for free).
+(def one-vec (=> Unit PtyVec)
+  (lam (u)
+    (case (open-pty-cap unit)
+      ((pty-err-c e)          pv-nil)
+      ((pty-ok-c p slave-fd)  (pv-push p pv-nil)))))

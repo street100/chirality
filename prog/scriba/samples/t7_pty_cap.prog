@@ -23,23 +23,8 @@
 (import "prelude/prelude")
 (import "ports/ports")
 (import "capability/session")
+(import "scriba/samples/t7-pty-cap-dead")
 
-; the full cap discipline, type-checked (unreachable => DCE, no native emit):
-; acquire a master as a Pty, then thread it through the reader (read-once closes
-; it exactly once on every arm). Every Pty is moved exactly once — the checker
-; accepts this and rejects any double-use / drop / let-thread variant.
-(def acquire-then-read (=> Unit Bytes)
-  (lam (u)
-    (case (open-pty-cap unit)
-      ((pty-err-c e)          (str->bytes ""))
-      ((pty-ok-c p slave-fd)  (read-once p)))))            ; slave-fd is raw (D4)
-
-; PtyVec discipline proof, type-checked: push a minted cap into the linear vector
-; (both cons fields quantity-1 => the vector threads move-only for free).
-(def one-vec (=> Unit PtyVec)
-  (lam (u)
-    (case (open-pty-cap unit)
-      ((pty-err-c e)          pv-nil)
-      ((pty-ok-c p slave-fd)  (pv-push p pv-nil)))))
+; acquire-then-read and one-vec live in scriba/samples/t7-pty-cap-dead (E315 step a1).
 
 (def compile-main (=> I64 I64) (lam (n) 42))

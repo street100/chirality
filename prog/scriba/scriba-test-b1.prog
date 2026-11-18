@@ -11,7 +11,7 @@
 ; ── TEST 2: alist-get (2 type params + fn param) — must pass ──
 (def test2-alist-get (=> I64 (Maybe Str))
   (lam (n)
-    (alist-get Str Str str-eq (cons (pair "a" "A") (cons (pair "b" "B") nil)) "a")))
+    (alist-get Str Str (lam (a b) (str-eq a b)) (cons (pair "a" "A") (cons (pair "b" "B") nil)) "a")))
 
 ; ── TEST 3: minimal 2-type-param + fn-param repro — must pass ──
 (def test3-two-type (-> (0 K (type 0)) (0 V (type 0))
