@@ -55,8 +55,8 @@ Measured 2026-11-18 at the working tree over `c95724d4`.
 | what exists | where | rung | reached by |
 |---|---|---|---|
 | the bounded run's child, mode 0: execve with envp one NULL word | `lib/lowering/tal/sys.chiral:2540-2544` in `nb-cmd-child` (`:2487`) | IMPLEMENTED | every `proc-spawn` (`lib/runtime/proc.chiral:222`), so every `gj-run-argv` |
-| mode 1, ELF bytes: execveat with envp `[NULL]` | `lib/lowering/tal/sys.chiral:295-301` in `nb-sys-exec-elf` (`:277`) | IMPLEMENTED | `gj-run` of a built ELF |
-| the judge floor's spawn, no env parameter | `gj-run-argv`, `lib/evidence/gate-judge.chiral:164`, `:168-183` | IMPLEMENTED (E208, E241, E257) | 25 judges under `prog/gate-*.chiral` |
+| mode 1, ELF bytes: execveat with envp `[NULL]` | `lib/lowering/tal/sys.chiral:295-301` in `nb-sys-exec-elf` (`:277`) | IMPLEMENTED | `nb-run-elf` (`:489`), the test floor's `run-elf` (`lib/evidence/test-floor.chiral:97`); `gj-run` takes mode 0, through `gj-run-argv` (`lib/evidence/gate-judge.chiral:165-167`) |
+| the judge floor's spawn, no env parameter | `gj-run-argv`, `lib/evidence/gate-judge.chiral:164`, `:168-183` | IMPLEMENTED (E208, E241, E257) | 24 of the 25 judges under `prog/gate-*.chiral`; `prog/gate-registration.chiral` spawns nothing |
 | the empty envp as stated policy | `docs/elements/specs/E33-process-spawn-SPEC.md:190`, residue: "validated `envp` parameter" | DESIGNED, unminted | nothing |
 | the front door's compiler choice | `bin/chirality:61-65`, `CHIRALITY_COMPILE` else `bin/chirality-bin` | IMPLEMENTED | every `bin/chirality compile/check/run` |
 | Phase 12's front end: no `CC`, requires the promoted binary | `tools/test/test-floor.sh:30`, `:38-46`; its claim at `:22-24` | IMPLEMENTED | `run_phase 12`, `tools/test/run-tests.sh:156` |
@@ -85,7 +85,7 @@ claiming the candidate.** Read 2026-11-18 over the 48 `run_phase` lines of
 
 | class | phases | how the candidate reaches the compile |
 |---|---|---|
-| the front end compiles with `$CC` itself | 3 to 6, 13 to 20, 24 to 33, 36 to 38 (shell) | `CC="${CHIRALITY_COMPILE:-…}"` in each script; Phases 36 and 37 also `export CHIRALITY_COMPILE` (`tools/test/membrane.sh:11`) |
+| the front end compiles with `$CC` itself | 3 to 6, 13 to 20, 24 to 33, 36 to 38 (shell) | `CC="${CHIRALITY_COMPILE:-…}"` in each script; Phases 36 and 37 also `export CHIRALITY_COMPILE` (`tools/test/membrane.sh:27`) |
 | the front end hands the judge a `cc` line and the judge spawns that path | 41 to 46, 57 to 61, 70, 72, 73, 74, 79, 81, 95, 100; unregistered `n-ary-return.sh`, `transparent.sh` | `echo "cc $CC"`, e.g. `tools/test/positivity.sh:57`; the judge's child is `"$0" <blob` with `$0` the path (`prog/gate-positivity.chiral:80`) |
 | the front end builds the ELFs with `$CC` and the judge only runs them | 42, 43, 44, 50, 56 | `"$CC" <blob`, e.g. `tools/test/pin.sh:71` |
 | the judge spawns `bin/chirality` and names the compiler | 71 | `CHIRALITY_COMPILE="$3" exec "$0" compile`, `prog/gate-i64-str.chiral:220` |
@@ -126,10 +126,41 @@ entry is one route to the hole and the hole is wider than the stub.
 | caller | what it checks | relies on |
 |---|---|---|
 | Phase 3, `tools/test/check-cli.sh:60-79` | 7 rows, every source entry-less | the stub; its 3 OK rows (`:60-65`) need it, the 4 refusals happen at load |
-| Phase 4, `tools/test/profile-target.sh:74-150` | 34 `check` rows, one with a `compile-main` (`:93`) | the stub, for every OK row |
+| Phase 4, `tools/test/profile-target.sh:74-173` | 34 `check` rows, one with a `compile-main` (`:93`) | the stub, for every OK row |
 | Phase 15, `tools/test/row.sh:346-350` | `lib/protocol/apc.chiral`, `lib/protocol/render.chiral` as roots | the stub, as a library check |
-| Phase 12 reject and punch rows | every `*_reject_*.prog` and `punch/reject_*.prog` | nothing: each carries `^(def compile-main`, measured by grep |
+| Phase 12 reject and punch rows | every `*_reject_*.prog` and `punch/reject_*.prog` | nothing: each carries `^(def compile-main`, measured by grep, and none carries a skipped root def (census below) |
+| Phase 12 run rows | `tools/test/samples/e170_port_twin.prog`, compiled and run to its header's exit | the skip silence: `pe-secret-out` (`:74`) is dropped at peel and never called |
+| Phase 57, `prog/gate-closure-dispatch.chiral:186-211` | R15, R22, R24, R25, R26, R27, R29 compile and run fixtures that carry a def which does not lower | the skip silence, as E256's stated law: R15 reads "a closure whose arm does not lower refuses only what uses it" (`:186`) |
 | Phase 7, `tools/test/run-tests.sh:181-203` | every root with a `compile-main`, compiled by `$CC` directly | the skip silence, for any root def unreachable from its entry |
+
+**Census at audit, 2026-11-18, over `d929df7e`.** A probe compiler built by the
+promoted binary from `lib/lowering/compile-all.chiral`'s own pieces (`front-load`,
+`front-round`, `back-program-x`) printed the first round's skip list for every
+`.chiral` and `.prog` file under `lib/`, `prog/` and `tools/test/samples/`, each
+blobbed as `chirality check` blobs it, under `tools/contain/contain.sh -m 1024 -t 600`,
+peak 390 MB. A skip is counted against the root when its name, or its prefix
+before `$`, is a `def` of the root file.
+
+| measured | count |
+|---|---|
+| files | 867: 111 under `lib/`, 248 under `prog/`, 508 under `tools/test/samples/` |
+| refused before the back (resolve, load, front) | 249 |
+| reach the back's skip list | 618 |
+| of those, carrying at least one skipped root def | **82**: 12 `lib/`, 13 `prog/`, 57 samples |
+| skipped root defs, by reason | 371: 206 `callee`, 141 `extern`, 23 `peel`, 1 `defunc` |
+| `check` rows newly refusing | 0 of Phase 3's 7, 0 of Phase 4's 34 (each run with a logging compiler as `CHIRALITY_COMPILE`), 0 of Phase 15's 3, 0 of Phase 12's 22 reject and punch rows |
+| `compile` rows newly refusing | Phase 7: `prog/scriba/samples/t7_pty_cap.prog`, `prog/scriba/scriba-test-b1.prog` (and `e42_supervisor_accept.prog`, already known-failing); Phase 12: `e170_port_twin.prog`; Phase 57: 7 rows |
+
+What the 82 hold. Higher-order and polymorphic library defs, which lower only
+where a use specializes them: `map-list`, `filter`, `foldl` and the rest of
+`lib/prelude/list.chiral`, with `map.chiral`, `maybe.chiral`, `alist.chiral`,
+`set.chiral`, `lib/typing/effect-row.chiral` (`extern: higher-order application`).
+Record projections returning functions, `lib/lowering/mach/mach.chiral` and
+`lib/memory/alloc.chiral` (`body is not a lambda chain`). `Secret` and refined
+defs dropped at peel, `lib/capability/secret.chiral:53`, `tools/test/samples/e276/a1.chiral:3`.
+Type-level defs dropped at peel, `SecT` in `tools/test/samples/e243/audit_a6.prog:5`.
+Invented names seen: `<def>$<n>` (`emit-code$1`, `win-draw-one$0`) and the
+program-wide dispatchers `$applyn1` to `$applyn3`, which no root def owns.
 
 ## 3. The delta
 
@@ -167,7 +198,7 @@ Two defects, independent in files, gate and cost.
   marshalled like argv into `nb-cmd-child`'s envp, as E33's residue proposes
   (`docs/elements/specs/E33-process-spawn-SPEC.md:190`).
 - **Costs:** `lib/lowering/tal/sys.chiral`, `lib/runtime/proc.chiral`, the
-  judge floor and every one of 25 judges' call sites; a compiler promotion.
+  judge floor and the call sites of the 24 judges that spawn; a compiler promotion.
 - **Forbids:** nothing more than A1. It is the general form, and no consumer in
   the tree needs it: A1 reaches the child with an argument.
 
@@ -235,8 +266,9 @@ Two defects, independent in files, gate and cost.
 | 9 | PRB-01, no emit-stage refusal in Phase 3 | DEFERRED(`baseline-alignment/AL3`) | homed on AL1 by the triage; outside this dispatch; it is residue of the repaired check gate, AL3's subject |
 | 10 | No bank for "a gate reaches its subject" | reported | the session decides whether a bank is owed; this design names no feature, only two measured defects |
 | 11 | Imported non-lowering defs, e.g. the env family | DEFERRED(`sys-face/SF4`) | PRB-89's owner; B2 does not reach them by design (Q5) |
+| 12 | B2's predicate against the audit census (§2b): a def that lowers only where a use specializes it, and E256's law that a def which does not lower "refuses only what uses it" | NEEDS-AUTHOR, raised by the design audit 2026-11-18 | as stated, B2 refuses `chirality check lib/prelude/list.chiral` and 11 other `lib/` roots, and turns 7 Phase 57 rows red |
 
-No NEEDS-AUTHOR.
+One NEEDS-AUTHOR, Q12, raised at audit.
 
 **Position sweep.** Not applicable: neither part designs a primitive that
 builds, formats, parses, frees, indexes or crosses. A1 edits a judge's child
