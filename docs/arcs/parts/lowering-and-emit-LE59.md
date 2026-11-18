@@ -44,7 +44,7 @@ Measured 2026-11-18. `lib/` is unchanged from `24fcd78a` to `bacbaf98`
 | what exists | where | rung | reached by |
 |---|---|---|---|
 | the register file: `REnv`, register to type, threaded down the tree; `renv-get` answers the newest binding | `lib/lowering/tal/check.chiral:46`, `:56-60` | IMPLEMENTED | every arm |
-| every destination is consed with no lookup: `i-const` `:250`, `ck-src` `:182` (`i-bnew`, `i-bget`, `i-blen`, `i-sget`), `ck-con` `:205`, `bind-dsts` `:293-296` (`i-prim`, `i-call` through `ck-app` `:169-178`, and every branch field binder through `ck-branches` `:328-340`) | `check.chiral` as cited | IMPLEMENTED | `ck-instr` `:246`, `ck-term` `:308` |
+| every destination is consed with no lookup: `i-const` `:250`, `ck-src` `:182` (`i-bnew`, `i-bget`, `i-blen`, `i-sget`), `ck-con` `:205`, `bind-dsts` `:293-296` (`i-prim`, `i-call` through `ck-app` `:169-177`, and every branch field binder through `ck-branches` `:328-340`) | `check.chiral` as cited | IMPLEMENTED | `ck-instr` `:246`, `ck-term` `:308` |
 | parameters seeded as registers `0` to `n-1` | `seed-params` `:343-344`, `ck-fn` `:346-349` | IMPLEMENTED | `ck-fn` |
 | the relation every arm compares by: `tal-ty=?`, `tt-word` matching any type, an empty argument list matching any | `:68-77`, `:90-95` | IMPLEMENTED; ruled to become one-directional with written casts (`records/author-calls.md:541`, `enforcement/N15`) | `ck-args` `:149`, every arm |
 | `ck-fn` off the shipping path | PRB-70; `docs/arcs/parts/lowering-and-emit-LE51.md:101` | IMPLEMENTED, off the path | Phase 61 (`prog/e259-region-buffer.prog:135`), Phase 65 (`prog/e263-n-ary-return.prog:89`), unregistered `tools/test/tal-check.sh` and `tools/test/opt-census.sh` |
@@ -108,7 +108,10 @@ prototype, each under `contain.sh`.
 
 The census over the compiler's pool reads `tfns=1990 ok=1934 err=56`, one
 class, under both, and `tal-check.sh`'s sixteen fixtures and `e263`'s T1 to T5
-print byte-identical output under both. The census ran 2.04, 2.20 and 2.33 s
+print byte-identical output under both. ⚑ *Audit note, §7: the prototype
+compares `(tal-ty=? old t)`, the bound type in the `got` position, the reverse
+of §4's text; `tal-ty=?` is symmetric today, so no verdict here moves, and the
+order matters only once `enforcement/N15` lands.* The census ran 2.04, 2.20 and 2.33 s
 at base and 2.10, 2.43 and 2.12 s with the rule, 335 MB peak each: the
 difference sits inside the spread. Three mutants on the prototype, each
 separated by the fixtures: the lookup dropped (`renv-get` over an empty file)
@@ -124,8 +127,13 @@ which is the value the register holds at run time. So `p1` and `p2` are
 well-typed executions, and the forward walk as built does not rest on single
 assignment. What reads a register as having one type is outside the walk:
 `LE52`'s rejected Shape A (`docs/arcs/parts/lowering-and-emit-LE52.md:73-83`),
-which §5 there declined, and the per-def labelled set `E301` collects, which a
-redefinition across the label makes conservative.
+which §5 there declined. ⚑ *Corrected by the design audit, §7: this read that
+`E301`'s per-def labelled set also reads one type per register. It does not
+read it from `ck-fn`: `E301`'s allocator declines a def that is not
+single-assignment (`docs/elements/specs/E301-rd-packed-SPEC.md:347-348`,
+`docs/arcs/parts/emitted-speed-X19.md:539`), its checker assumes none (`X19`
+question 7, `:287`), and `check.chiral` reads the label through `tt-strip`
+(`E301-rd-packed-SPEC.md:69`), so no rule here sees it.*
 
 ### Prior art
 
@@ -177,7 +185,7 @@ as built.
 ### Shape B: a register keeps the type of its first definition on the path
 - **Form:** a destination looks up its register. Unbound, it binds as today.
   Bound, the new type must be related to the bound one by `tal-ty=?`, the new
-  type in the `got` position as `ck-args` (`:149-160`) orders it; then the file
+  type in the `got` position as `ck-args` (`:149-156`) orders it; then the file
   is left as it stands, so the first binding answers every later read. Related
   by nothing, it refuses, naming the register, both types and both definitions.
 - **Costs:** one `renv-get` per destination, the scan each source already pays;
@@ -185,7 +193,11 @@ as built.
   site. Zero sites refuse in the compiler's pool (Probe 2). `LE56` renumbers the
   four retyping hand functions.
 - **Forbids:** a register changing type along a path, including by a chain of
-  steps each word-compatible with the last (`k1`).
+  steps each word-compatible with the last (`k1`). ⚑ *Measured by the design
+  audit, §7: at a first binding of `tt-word` or of an empty argument list it
+  forbids nothing, and it admits what `ck-fn` refuses today. The kept binding is
+  the wildcard, so a later read passes at a seat the new type would fail: `w2`,
+  `d2` and `w3` accept under the prototype and refuse at base.*
 
 ### Shape C: Shape B, the newest binding answering
 - **Form:** as B, but a passing redefinition conses the new type.
@@ -257,3 +269,99 @@ pinned precedents type a register once per function.
 
 Every `E#` named here is already minted. No follow-on row is owed: question 6
 lands on `LE56` as it stands.
+
+## 7. Design audit, 2026-11-18
+
+`pipeline-audit` at DESIGN level, at HEAD `14951320`. **Verdict: BLOCKED.** Two
+blocking findings; nothing minted. `git diff --stat bacbaf98 HEAD -- lib` is
+empty and the working tree holds no `lib/` edit, so every `lib/` line §2 read
+holds; each was re-opened, as were `docs/banks/verification.md:126-135`,
+`docs/banks/erasure.md:83`, `LE51` `:101`, `:102`, `:156`, `:158`, `LE52`
+`:73-83`, `:305-318`, `:387`, `:394`, `:504-507`, the arc row at `:700`,
+`records/author-calls.md:540-541`, PRB-74, PRB-221, `records/findings.md:147`
+and the pinned quotes COMPCERTRTL:58, :103 and WASMVALALG:130, :346-347.
+
+**Re-run** under `tools/contain/contain.sh -m 1024 -t 900` from
+`records/probes/session-5ac3cc62-le59.tar.xz`. Probe 1's walker over a fresh
+compiler blob of 1,082,479 B, 2.44 s, 576 MB peak: `sys-lib` 106 functions, 9
+redefining, 74 sites; `native-lib` 30, 3, 90 with 8 at a parameter; `buf-lib`
+16, 0, 0; the compiler's 1,990 `TFn`s 0 folded and 0 unfolded. Probe 2's
+census, base and the archived prototype `check.chiral` over the same blob:
+`tfns=1990 ok=1934 err=56`, outputs `cmp`-identical, 331 MB and 334 MB peak.
+Every figure §2 states reproduces.
+
+**The walk's soundness, PRB-221's correction.** Holds. `ck-branches` hands each
+arm the parent's file (`check.chiral:336`, `:338`), no form merges two files,
+and `renv-get` answers the newest binding (`:57-60`), which is the slot the
+emitter last wrote. `E319`'s jump checks each read against its declared entry
+(`LE52` `:312-315`), so continuations add no merge either.
+
+**Blocking 1: Shape B inherits PRB-74, through the kept binding.** Three
+fixtures added to Probe 2's ten, built against base and against the archived
+prototype, 28 MB peak each:
+
+| fixture | base | prototype |
+|---|---|---|
+| `w2` a `tt-word` parameter redefined `Lst`, returned where `tt-i64` is declared | reject: ret: type does not match declared return | accept |
+| `d2` a `(Lst)` parameter redefined `(Lst i64)`, returned where `(Lst str)` is declared | reject: ret: type does not match declared return | accept |
+| `w3` a `tt-word` parameter redefined `Lst`, passed to `inc`'s `tt-i64` seat | reject: argument arity or type mismatch | accept |
+
+The redefinition is compared with the first binding, and so is every later
+read, so the two comparisons chain through the wildcard: `Lst` meets `tt-word`,
+`tt-word` meets `tt-i64`, `Lst` does not meet `tt-i64` (`check.chiral:70`,
+`:76`), the triple PRB-74 measured. The checker as built compares the read with
+the new type and refuses. Shape B therefore admits a program `ck-fn` refuses
+today, so it weakens the checker it was drawn to strengthen, and question 3's
+reason for B over C rests on `k1` alone. Shape C has no such case and admits
+`k1`. A shape that checks a redefinition against the first binding and answers
+reads by the newest refuses `k1` and keeps `w2`, `d2` and `w3` refused; §4 does
+not list it. Under `enforcement/N15`'s preorder (`records/author-calls.md:540`)
+the chain closes, since `tt-word` sits above `tt-i64` only; Shape B built
+before `N15` opens it.
+
+**Blocking 2: no consumer reads the rule.** With PRB-221 corrected the walk
+needs no rule, so the law must earn its keep by a reader
+(`PRINCIPLES.md:223-224`, `docs/decisions/decision-primitive-with-consumer.md`).
+None is found. `E301` tests single assignment itself and never sees the label
+here (§2, as corrected). `E319` reads no single-assignment fact (`LE52`
+question 12, `:394`). `emit-core` kills a parameter's residency at any
+redefinition (`lib/lowering/mach/emit-core.chiral:73-76`) and its constant
+environment deletes a destination's fact at each definition (`:18-23`), so
+neither rests on the lowering's single assignment; the census row would pin a
+comment. Question 5 is honest with no rule: base accepts `p4`. What the rule
+refuses, `p1`, `p2`, `b1`, `c1` and `k1`, are well-typed runs by §2's own
+finding, and its cost lands on `LE56`, which renumbers four functions the
+walk accepts.
+
+**FIXes, in place.** (1) `ck-app` `:169-178` to `:169-177`. (2) `ck-args`
+`:149-160` to `:149-156`. (3) §2's claim that `E301`'s labelled set reads one
+type per register, corrected with its citations. (4) Probe 2 notes that the
+prototype compares the bound type in the `got` position, the reverse of §4,
+invisible while `tal-ty=?` is symmetric. (5) Shape B's Forbids states the
+wildcard case and the three fixtures.
+
+**For the re-design, non-blocking.** The prototype's ordinal counts
+bindings in the file, and a passing redefinition adds none, so `k1` prints
+"Lst at definition 1" for the path's second definition; question 4's "ordinal
+among the definitions on the path" needs its own counter. `tools/test/run-tests.sh`
+in the working tree drops Phase 65 (`e263`), another lane's uncommitted edit;
+§2 reads HEAD, where `:417` registers it.
+
+**Outside this file's write.** PRB-221's correction note
+(`records/lenses/problems.md:2923`) carries the same `E301` claim as §2 did.
+
+**FLAGs, verbatim.**
+
+1. *For the design session:* Shape B accepts `w2`, `d2` and `w3`, which
+   `ck-fn` refuses today, because the kept first binding is a wildcard that
+   chains a read past the new type. Which shape replaces it: C, or a check
+   against the first binding with reads answered by the newest, or B held
+   until `enforcement/N15`'s preorder lands?
+2. *For the design session, and the author if it is contested:* with the walk
+   sound under redefinition and no element reading one type per register, does
+   `LE59` close on `PRINCIPLES.md` §6, with `emit-core.chiral:76`'s comment
+   corrected in the build that next touches it, or does a named consumer keep
+   the law?
+
+**Next step:** `element-design` on `lowering-and-emit/LE59`, answering both
+FLAGs, then this audit again.
