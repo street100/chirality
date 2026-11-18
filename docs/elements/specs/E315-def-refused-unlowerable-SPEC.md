@@ -147,6 +147,20 @@ fixture module holds no `compile-main` and no `(module …)` form.
 - **Check per step:** the phase green on the base with its row count unchanged;
   for a4 to a6, each phase's mutants keep their pinned red sets.
 
+**Built 2026-11-18** (`198b42c6` to `4609783f`), blob byte-identical at every
+step, suite equal to its baseline row for row (1,254/13, the same deadline reds in
+Phases 12 and 71, each green alone). Two departures, both to keep a phase green:
+
+- a4's modules sit in `prog/samples/e315/`, and `closure-dispatch.sh` is unchanged.
+  Phase 44's live set (`tools/test/user-refusal.sh:62`) resolves every
+  `tools/test/samples/*.prog` under `lib:prog` alone, so a module imported by a
+  top-level `tools/test/samples` root must sit under `prog`. The row above put it
+  under `tools/test/samples/e256-mods/` and turned Phase 44 16/11. Steps c and d
+  face the same constraint for any fixture a top-level root imports.
+- a5 re-records the blob-sha cells of C9, C15b and C22b in
+  `tools/test/samples/e39/corpus.tsv` (row N61 pins each root's blob); their ELF sha,
+  verdict and observation are unchanged.
+
 ### Step b: the two record repairs (T1), promotes
 
 - **Target:** `lib/lowering/compile-front.chiral`, `peel-globals` (`:360-370`);
