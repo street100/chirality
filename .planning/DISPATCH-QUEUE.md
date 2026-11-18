@@ -1691,3 +1691,6 @@ NEXT bin/chirality-bin: 5ac3cc62 for E322 (SPEC audited at `ee67d7aa`; about 60 
   3. E327, after E322;
   4. E310's chain, then E316, E323, E325, E326;
   5. E266, E318, E264, E319, E320, E321, E296, which also need E280 and E301 from other lanes.
+
+**E261 (294b32ac), under the lock:** built, C1 == C2 at step 1 and C2 == C3 at step 2 (binary `5a688421`, 2,101,624 B), Phases 4 46/0 and 5 19/0, M1 to M7 red where pinned. Rebased onto HEAD in `/workspace/wt-294b32ac/w261h` (lib/ unchanged since its base; four doc and corpus files merged clean). Its first suite read 1,318/17: Phase 65's W1 pinned H8's old text (re-pinned, 36/0 alone) and Phase 71's six compile timeouts beside another suite (12/0 alone, PRB-223). One clean suite on the rebased tree runs when the machine has no other suite; then land and RELEASE.
+SUITE: 294b32ac queued /workspace/wt-294b32ac/w261h for E261 (starts when no other run-tests.sh is live)
