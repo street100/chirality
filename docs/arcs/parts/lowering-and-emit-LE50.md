@@ -5,7 +5,7 @@ title: `specialize-singletons` keeps every body the kernel accepted acceptable
 kind: law
 origin: new
 req: 8
-status: blocked
+status: draft
 updated: 2026-11-18
 ---
 
@@ -13,36 +13,52 @@ updated: 2026-11-18
 
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
+>
+> **Revised 2026-11-18 against §7's FLAG 1.** The first draft chose Shape A,
+> the projector guard; the DESIGN audit measured `fx2`, a non-projector the
+> guard leaves retyped, compiling and segfaulting (PRB-216,
+> `records/lenses/problems.md:2861`). §1 to §6 now take the whole class. §7 is
+> the audit of the first draft and stands as written.
 
 ## 1. The obligation
 
-- **The row:** every global body the raw load accepts is still accepted by the
-  loader's own check after `specialize-singletons` rewrites the `Sig`, and a
-  suite phase re-runs that check after the pass, with a mutant that reddens it.
+- **The row:** for every program the raw load accepts, `specialize-singletons`
+  sets a dict binder to `q0` only where the rewritten body uses that binder at
+  quantity 0, and the compile itself re-runs the kernel's check over the `Sig`
+  the pass returns and refuses, naming each def, when a body no longer checks.
+  A suite phase convicts the shipping pass on `fx2` and carries a mutant per
+  rule.
 - **Serves:** requirement 8 of [[arcs/lowering-and-emit-arc]], "Every def that
-  loads lowers, or the refusal names why." A body the pass makes ill-typed
-  still lowers today with no refusal, so the def that lowers is one the kernel
-  no longer accepts and nothing says so.
+  loads lowers, or the refusal names why"
+  (`docs/arcs/lowering-and-emit-arc.md:245`). `fx2` loads, compiles with exit 0
+  and dies on SIGSEGV under the shipping binary (§7), so it gets neither half.
 - **Goal:** [[goals/enforcement]], condition 2, the goal requirement 8 serves
   (`records/author-calls.md:708`).
 - **Blocks:** `enforcement/N84` (`docs/arcs/enforcement-arc.md:1691`), whose
-  blocking condition names this row: the self-compile fails the re-check while
-  PRB-215 stands. That row belongs to the enforcement lane and this design
-  edits nothing of it.
+  blocking condition names this row. This design cites that row and edits
+  nothing of it.
 
 ## 2. What the tree holds
 
-Measured 2026-11-18 at HEAD `b894f292`. Probes under the session scratchpad
-`le50/`: `p1.prog` (the four re-checks below), `libA/` and `libB/` (shapes A
-and B as scratch library copies), each compile and run through
-`tools/contain/contain.sh -m 1024 -t 900`.
+Measured 2026-11-18. First pass at HEAD `b894f292`; the revision at HEAD
+`dc830258`, with `git diff --stat b894f292 HEAD -- lib prog/compiler.prog bin`
+empty, so every `lib/` line below reads the same at both. Probes under the
+session scratchpad `le50/`, each compile and run one at a time through
+`tools/contain/contain.sh -m 1024 -t 900`: `p1.prog` (the first pass's four
+re-checks), `libA/` and `libB/` (Shapes A and B), and for the revision
+`libD/` (Shape D below as a scratch library), `p2.prog` (Shape D and three
+mutant retypes through D's re-check), `p3k0`, `p3k5`, `p3k10` (the re-check
+run 0, 5 and 10 times over the compiler's blob), `libM1/` (Shape D with the
+fixpoint disabled, a mutant compiler), and fixtures `fx`, `fx2`, `fx3`,
+`fx4`, `fx5`.
 
-- **Bank:** no bank names `specialize-singletons` as a shard. [[banks/erasure]]
-  places the q0 drop at the peel and the closure pass; [[banks/verification]]
-  cites the pass once, for its count-1 gate (`docs/banks/verification.md:447`).
-  The concept here is narrower than either bank: one front translation that
-  retypes a binder's quantity, and the kernel's re-check of the result. No new
-  bank is warranted for one pass; the shard census below is the measurement.
+- **Bank:** no bank names `specialize-singletons` as a shard.
+  [[banks/erasure]] places the q0 drop at the peel and the closure pass;
+  [[banks/verification]] cites the pass once, for its count-1 gate
+  (`docs/banks/verification.md:447`). The concept is one front translation
+  that retypes a binder's quantity, and the kernel's re-check of the result.
+  No new bank is warranted for one pass; the shard census below is the
+  measurement.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
@@ -50,201 +66,317 @@ and B as scratch library copies), each compile and run through
 | the projector recognizer: a body `(t-lam (t-case (t-var 0) [one arm (t-var k)]))`, so a projector's body scrutinizes its own dict binder by construction | `specialize-singleton.chiral:98-115` | IMPLEMENTED | `find-projs`, `:197` |
 | the prune list: the singleton global plus every projector of its dict | `process-mk`, `:202` | IMPLEMENTED | `sp-finish`, `:230-232` |
 | the prune keeps a name any surviving body still references, so a projector named bare survives | `prune-live`, `:227`, and its comment at `:207-210` | IMPLEMENTED | `sp-finish`, `:232` |
-| the retype: `q0-dom` sets every Pi binder whose domain is a specialized dict type to `q0`, applied by `sp-one` to **every** global, survivors of the prune list included | `dom-q0` `:148-153`, `q0-dom` `:154-158`, `sp-one` `:206` | IMPLEMENTED | `sp-rw-only`, `:205` |
-| the rewrite: `(t-app (t-global proj) m)` becomes the field's target, head first; a projector named as a value is left as it is | `sp-rw`, `:124-141` | IMPLEMENTED | `sp-one`, `:206` |
+| the retype: `q0-dom` sets every Pi binder whose domain is a specialized dict type to `q0`, applied by `sp-one` to **every** program global whatever its body does with the binder | `dom-q0` `:148-153`, `q0-dom` `:154-158`, `sp-one` `:206` | IMPLEMENTED | `sp-rw-only`, `:205` |
+| the lifted field bodies: appended after the retype, at their field's declared type | `lift-lifted` `:195`; `app-g ... lifted` `:231` | IMPLEMENTED | `sp-finish` |
+| the rewrite: `(t-app (t-global proj) m)` becomes the field's target, head first; a projector named as a value is left as it is. It removes exactly one kind of dict use | `sp-rw`, `:124-141` | IMPLEMENTED | `sp-one`, `:206` |
 | the two Mach projectors the compiler names bare: `alloc-growing`'s first two fields are `mach-galo` and `mach-gbnw`, unapplied | `lib/memory/alloc-growing.chiral:18-24`; projectors at `lib/lowering/mach/mach.chiral:141-144` | IMPLEMENTED | `alloc-growing` passed whole at `lib/lowering/x64/emit.chiral:9-15` |
-| the `Alloc` field types the two projectors fill, `Mach` at quantity many | `lib/memory/alloc.chiral:18-24` | IMPLEMENTED | the kernel's check of `alloc-growing` |
 | the binder audit: a lambda's binder used more than its declared quantity refuses as `r-usage`, printed "linear binder usage mismatch" whatever the quantity | `lib/typing/kernel.chiral:681-685`; `lib/typing/diag.chiral:371`; `qfits` `lib/typing/qtt.chiral:40-44` | ENFORCED at load | `check` |
-| Pi conversion compares quantities | `conv-struct`, `lib/typing/kernel.chiral:787-789` (`qeq q q2` at `:789`) | ENFORCED at load | `conv` |
+| Pi conversion compares quantities | `conv-struct`, `qeq q q2` at `lib/typing/kernel.chiral:789` | ENFORCED at load | `conv` |
+| the loader's own per-def check, the call the re-check repeats | `load-def` at `lib/module/loader.chiral:402`, `load-finish` at `:441` | ENFORCED at load | every `def` |
+| the front entry's refusal channel | `fl-err` at `compile-front.chiral:510`; `front-load` `:511-518` | IMPLEMENTED | `compile-front`, `compile-all` |
 | the re-check after the pass: none in the tree. X12's mode 7 ran it once by hand | `docs/arcs/parts/emitted-speed-X12.md:189-203`; PRB-215 at `records/lenses/problems.md:2853` | absent | nothing |
+| the other callers of the pass, two probes in `prog/` composing it with `closconv-sig` | `prog/e186-capture-fields.prog:286`, `prog/e256-closure-dispatch.prog:76` | IMPLEMENTED | their phases |
 
-**The three refusals, dug.** `p1.prog` prints each global's Pi quantities
-before and after the pass and every refusal with its reason, over
-`prog/compiler.prog`:
+**The first pass's three refusals.** `p1.prog` over `prog/compiler.prog`
+reads `mach-galo` raw `w w w w` and `0 w w w` after the pass, `mach-gbnw` `w w
+w` and `0 w w`, both refused on linear binder usage, and `alloc-growing`
+refused on a type mismatch. None is a double use. Each linear refusal is one
+use against a binder `q0-dom` retyped; `alloc-growing` stores the two retyped
+projectors in fields typed `(-> Mach ...)` at many
+(`lib/memory/alloc.chiral:20-21`), and `conv-struct` compares quantities.
 
-| def | raw Pi quantities | after the pass | refusal | root cause |
-|---|---|---|---|---|
-| `mach-galo` | `w w w w` | `0 w w w` | linear binder usage mismatch | retyped. A projector survives the prune through `alloc-growing`'s bare reference, and `sp-one` sets its `Mach` binder to `q0` while its body still scrutinizes that binder once (`mach.chiral:141-142`). One use against a declared 0. |
-| `mach-gbnw` | `w w w` | `0 w w` | linear binder usage mismatch | the same, `mach.chiral:143-144` |
-| `alloc-growing` | none (type `Alloc`) | none | type mismatch | a consequence of the two above. Its body stores `mach-galo` and `mach-gbnw` in fields typed `(-> Mach ...)` at `Mach` many (`alloc.chiral:20-21`); their retyped `(0 Mach) -> ...` no longer converts, since `conv-struct` compares quantities |
+**The class, measured by the audit.** `fx2`, seven lines, a global `ops-apply`
+that runs `case` on the singleton `Ops` it takes: the raw load accepts 16 of
+16, the shipping pass leaves 15 and refuses `ops-apply` on linear binder usage,
+and the compiled program exits 139 under today's binary and under Shape A's
+(§7). Control `fx3`, the same program over a record with no function field,
+exits 42. The rewrite removes a projector applied to the dict and no other
+use, and `q0-dom` retypes every dict binder, so any global that uses the dict
+another way keeps the use and loses the quantity.
 
-None of the three is a double use. Each linear refusal is one use against a
-binder the rewrite retyped to `q0`; the pass changed the quantity in the type
-and kept the body that uses the binder. The prune survivors over the compiler
-are `alloc-growing`, `x64`, `mach-gbnw` and `mach-galo`, and only the two
-projectors carry a Pi binder `q0-dom` touches. `mach-alo`, every other Mach
-projector, is pruned (`p1` reads it `absent` after the pass).
+**The revision's measurements.**
 
-Over three roots, with the miniature beside them:
+- *A dict threaded at many lowers today, for this shape.* `fx4` is `fx2` with
+  `Ops` built twice, so `find-singleton`'s count gate (`:92`) leaves it
+  unspecialized and `ops-apply` takes the dict at its declared many. It
+  compiles and exits 42 under today's binary. So a binder the retype leaves
+  at its declared quantity costs `fx2` nothing it needs, and the header's
+  claim that a threaded dict "blocks the lowerer" (`:6-9`) does not hold for
+  a direct `case` on a function-bearing record.
+- *Shape D over three roots and the fixtures* (`p2`):
 
-| root | raw | after the pass | shape A | shape B |
-|---|---|---|---|---|
-| `prog/compiler.prog` | 1,945 ok, 0 bad | 1,912 ok, 3 bad | 1,915 ok, 0 bad | 1,913 ok, 0 bad |
-| `prog/test-runner.prog` | 2,062 ok, 0 bad | 2,029 ok, 3 bad (the same three) | 2,032 ok, 0 bad | 2,030 ok, 0 bad |
-| `prog/scriba/scriba-runview-test.prog` | 506 ok, 0 bad | 506 ok, 0 bad | 506 | 506 |
-| scratch `fx.prog`, 12 lines: a projector `ops-f` of a singleton `Ops` stored bare in a second singleton `the-pol` | 19 ok, 0 bad | 16 ok, 2 bad: `ops-f` linear binder usage mismatch, `the-pol` type mismatch | 18 ok, 0 bad | 17 ok, 0 bad |
+| input | dict binders the rule could retype | kept at `q0` | held at declared | D's re-check | M1 (HEAD rule) | M2 (scrutinee read as erased) | M3 (unused only) |
+|---|---|---|---|---|---|---|---|
+| `prog/compiler.prog` | 76 | 27 | 49, every one on a projector: 39 `mach-*` and 5 `alo-*` (two binders each) | accepts all 1,915 | refuses `alloc-growing` type mismatch; `mach-gbnw`, `mach-galo` linear binder usage | the same three | accepts; keeps 0 of 76 at `q0` |
+| `prog/test-runner.prog` | 76 | 27 | the same 49 | accepts all 2,032 | the same three | the same three | accepts |
+| `fx` (bare projector stored in a second singleton) | 5 | 2 | `ops-f`, `pol-h` | accepts 18; `ops-f` reads `w w` | refuses `the-pol` type mismatch, `ops-f` linear binder usage | the same two | accepts; keeps 0 |
+| `fx2` (direct `case` on the dict) | 1 | 0 | `ops-apply` | accepts 16; `ops-apply` reads `w w` | refuses `ops-apply` linear binder usage | the same | accepts |
+| `fx5` (dict threaded through two mutually recursive drivers to a projector) | 3 | 2 | `ops-f` | accepts 17; `drv-a` and `drv-b` read `0 w` | accepts | accepts | accepts; `drv-a`, `drv-b` held at `w w` |
+| `prog/scriba/scriba-runview-test.prog` | no singleton | | | | | | |
 
-The miniature reproduces both reasons with nothing of the compiler in it, and
-compiles and exits 42 under the promoted binary and under shape A's.
+  Over the compiler the fixpoint settles on its second pass. The 27 binders
+  D keeps at `q0` are the drivers' binders HEAD's rule retypes as well, and
+  the 1,915 survivors match Shape A's count from the first pass.
+- *The emitted compiler.* `libD/` built by today's binary (C1) and by itself
+  (C2), `ccT.sh`: C1 == C2, 2,097,528 bytes. So over the compiler's blob the
+  revised pass emits what the shipping pass emits. A first build that let the
+  rule retype the lifted field bodies as well gave C1 != C2: three lifted
+  `alloc-growing$k` bodies earn `q0` on their `Mach` binder and their callers
+  change. The revision keeps the rule on `sp-one`'s domain, the program's own
+  globals, as HEAD does.
+- *The fixtures under the revised compiler.* `D.c1` compiles `fx`, `fx2`,
+  `fx3` and `fx5`; each exits 42. `fx5` exits 42 under today's binary too.
+- *The refusal through the compile.* `libM1/` is `libD/` with the fixpoint
+  replaced by the identity, so every dict binder goes to `q0` as at HEAD. Its
+  compiler refuses `fx2` with exit 1 and `specialize-singletons broke a
+  checked def: ops-apply: linear binder usage mismatch`, and refuses `fx`
+  naming `the-pol` and `ops-f`.
+- *The re-check's cost over the compiler's blob* (1,915 globals, `p3k*`):
+  peak 117 MB with no re-check, 304 MB with five, 491 MB with ten, so one
+  re-check adds 37 MB, linear in the count, since the arena never frees
+  (`records/author-calls.md:749`). The full compile of the compiler: `D.c1`
+  peaks at 686 to 687 MB, today's binary over the same blob at 643 to 648 MB.
+  Time is noisy on this VM: ten re-checks added 0.3 to 5.2 s of user time
+  over four paired runs, and the least of each set gives about 0.26 s per
+  re-check; four paired full compiles of the same blob read 4.9 to 6.1 s of
+  user time for today's binary and 4.9 to 8.2 s for `D.c1`, ranges that
+  overlap. The load with its own check and the pass, `p3k0`, took 2.3 to
+  5.4 s.
 
 **Outside this row.** P4's fourth line, 27 refusals after `closconv-sig-x`
-(`emitted-speed-X12.md:198`), is the closure pass writing bodies the kernel
-cannot type by construction, which X12 records at `:200-204` with the TAL
-checker as the judge below the peel. The three above are the only refusals
-`specialize-singletons` itself introduces. The dead projectors still reach
-`front-round`'s `NDef` list (`p1`: `mach-galo`, `mach-gbnw`, `alloc-growing`
-all present); emitting what the entry cannot reach is `lowering-and-emit/LE30`'s.
-`lowering-and-emit/LE42` works the projector match at `:99-110` for constructor
-resolution by type and leaves the retype alone.
+(`emitted-speed-X12.md:198`), is the closure pass, recorded by X12 at
+`:200-204` with the TAL checker as the judge below the peel. The dead
+projectors still reach `front-round`'s `NDef` list (`p1`); emitting what the
+entry cannot reach is `lowering-and-emit/LE30`'s. `lowering-and-emit/LE42`
+works the projector match at `:99-110` for constructor resolution and leaves
+the retype alone. A rewrite that is type-correct and value-wrong, a field
+index swapped between two fields of one type, passes any type re-check; the
+value-agreement evidence for a translation is `enforcement/N50`
+(`docs/arcs/enforcement-arc.md:604`), widened to translations by the author at
+`records/author-calls.md:556`.
 
 **Prior art.** `records/findings.md` `FD-200` (`:5925`): Linear Core re-types
-every intermediate program of every GHC pass for linearity, from scratch, and
-GHC's own lint drops linearity after desugaring because passes do not keep it
-(GHCLINT:3077, quoted at `emitted-speed-X12.md:221-222`). The defect here is
-that class in one pass: a translation that changes a binder's quantity in a
-type without the body's usage behind it. The gate shape is the same
-precedent, a type re-check after the pass. No new pin is owed; `FD-200`'s
-sources stand pinned.
+every intermediate program of every GHC pass for linearity, from scratch;
+GHC's lint, FLINT, MLton and TIL re-check types after each pass behind a flag;
+translation validation re-checks each run at a factor of two to four; no
+pinned compiler re-checks only the rewritten region. The re-check here is that
+precedent on one pass, on by default, over every global. The retype's rule,
+a parameter is dropped where every use of it reaches a callee's dropped
+parameter, settled as a greatest fixpoint over recursive groups, is the shape
+of dead-argument elimination over a call graph. The queries `deadarg`,
+`absence analysis` and `absent arg` match nothing in `records/findings.md` or
+`.planning/sources/`; LLVM's DeadArgumentElimination and the absence half of
+GHC's demand analyser are the published sites, unpinned, and that `FD` row is
+owed research, returned with this run. `FD-199` names GHC's occurrence
+analyser with its sources unpinned.
 
 ## 3. The delta
 
-1. `sp-one` retypes a projector that survives the prune. The projector
-   recognizer guarantees the body uses the binder, so `q0` on a projector is
-   false by the pass's own rule, and the holder of that projector then
-   mismatches its field type.
-2. Nothing re-runs the loader's check after the pass. The three refusals
-   were found only when X12 ran mode 7 by hand, and a fourth would land the
-   same way.
+1. **The retype has no reading of the body.** `sp-one` retypes every dict
+   binder (`:206`); the rewrite removes one kind of use (`:124-141`). Any
+   other use survives at `q0`: a projector named bare (PRB-215), a direct
+   `case` (PRB-216), a dict stored, returned or handed to a callee's binder at
+   many.
+2. **Nothing in the compile re-checks the pass's output.** The three
+   refusals of PRB-215 surfaced only through X12's mode 7 by hand, and `fx2`
+   compiles with exit 0 and segfaults.
+3. **The gate lacks a non-projector row**, and its M2 never fired (§7).
 
 The position sweep does not apply: the row repairs a translation pass and
 designs no primitive that builds, formats, parses, frees, indexes or crosses.
 
-**Verdict:** a real delta, two parts, one pass edit and one gate.
+**Verdict:** a real delta, three parts: the retype's rule, the in-compile
+re-check, and the gate.
 
 ## 4. The shapes
 
 ### Shape A: the retype skips the prune list
 
-- **Form:** `sp-one` takes the prune list the pass already builds
-  (`SpAccR`'s `prune`) and leaves a listed name's type as it was. The list is
-  the singleton globals and their projectors; a singleton's type is its data
-  type, which `q0-dom` already leaves alone (`alloc-growing` reads no Pi
-  binder before or after), so the guard acts on projectors alone. Measured as
-  `libA/`: 5 changed lines in `specialize-singleton.chiral`, the two declares,
-  `sp-rw-only`, `sp-one` and the call in `sp-finish`.
-- **Costs:** one `mem-str` per global over the prune list, whose length is
-  the specialized dicts' projectors plus their singletons. **Moves no emitted byte of the compiler's own lowering:** the
-  compiler built over `libA/` by the promoted binary (C1) is byte-identical to
-  the one it then builds of itself (C2), so the old pass and the new pass emit
-  the same code over that blob. C1 against the committed binary differs by 56
-  added instruction lines in one span with every address masked, consistent
-  with the guard's own new code, and every other instruction is identical.
-- **Forbids:** a `q0` on any projector. A surviving projector keeps its dict
-  binder at its declared quantity, which is what its body uses.
-- **Leaves:** a non-projector global whose rewritten body still uses its dict
-  binder relevantly would still be retyped. None exists today (0 refusals on
-  three roots under A), and the gate below refuses the first one.
-  ⚑ *The design audit of 2026-11-18 measured one outside the gate's inputs:
-  a non-projector that cases directly on the dict compiles with exit 0 and
-  segfaults under Shape A, and no gate row reads it. §7, FLAG 1.*
+- **Form:** `sp-one` leaves every name on the prune list at its own type.
+  Measured as `libA/`, 5 changed lines; C1 == C2.
+- **Costs:** one `mem-str` per global over the prune list.
+- **Forbids:** a `q0` on a projector.
+- **Leaves:** every non-projector use. ⚑ *The design audit of 2026-11-18
+  measured one: `fx2` compiles with exit 0 and segfaults under Shape A, and no
+  gate row reads it. §7, FLAG 1.* Superseded by the revision.
 
 ### Shape B: a projector named as a value is rewritten too
 
-- **Form:** `sp-rw` rewrites a bare `(t-global proj)` in value position to
-  `(t-lam (t-global target))`, a lambda that ignores its dict argument, and
-  keeps the head path as it is. The projectors lose their last reference and
-  `prune-live` deletes them. Measured as `libB/`: two arms added to `sp-rw`.
-- **Costs:** moves emitted code. `libB/`'s C1 against its C2 differs by 1,054
-  normalized instruction lines, and the fixpoint lands at generation three
-  (C2 == C3). It adds a term shape, an eta lambda, inside bodies that the
-  closure pass then converts, and a bare projector in any position, a type
-  included, is now rewritten.
-- **Forbids:** a surviving projector at all. Dead code shrinks by two
-  functions, which is `LE30`'s territory taken from the side.
+- **Form:** `sp-rw` rewrites a bare `(t-global proj)` to `(t-lam (t-global
+  target))`, and the projectors lose their last reference. Measured as
+  `libB/`.
+- **Costs:** 1,054 normalized instruction lines moved between C1 and C2; the
+  fixpoint lands at generation three. An eta lambda enters bodies the closure
+  pass then converts.
+- **Forbids:** a surviving projector. It leaves `fx2`'s direct `case` retyped,
+  so it closes PRB-215 and leaves PRB-216.
 
-### Shape C: the retype follows the rewritten body's usage
+### Shape C: the retype counts the rewritten body's usage
 
 - **Form:** `q0-dom` sets a binder to `q0` only where the rewritten body uses
-  it at quantity 0, counting a use passed to a callee's retyped `q0` binder as
-  0. The rule is exact for every global, projectors and drivers alike.
-- **Costs:** the pass computes usage with callee quantities, a second copy of
-  the kernel's usage rule inside a translation, iterated to a fixpoint since
-  drivers pass the dict to each other. A wrong count leaves a driver's dict at
-  many, which the header at `specialize-singleton.chiral:6-9` says blocks the
-  lowerer. The kernel re-check would then judge a pass that reimplements the
-  kernel, the self-check `docs/arcs/enforcement-arc.md:496` quotes the author
-  against.
-- **Forbids:** every unearned `q0`, the projectors' included.
+  it at quantity 0, counted with callee quantities, iterated to a fixpoint.
+- **Costs:** a second copy of the kernel's usage accounting, multiplicities
+  and context splitting included, inside a translation.
+- **Forbids:** every unearned `q0`.
+
+### Shape D: the retype reads each binder's occurrences, and the pass re-checks its own output with the kernel
+
+- **Form, the retype.** After `sp-rw`, a dict binder of a program global is a
+  candidate for `q0`. A candidate stays one while every occurrence of its
+  variable in the rewritten body is an argument at a slot whose callee binder
+  is `q0`, a callee's declared `q0` or a candidate still standing, or sits in
+  a position the kernel erases, the type of a `t-ann` or the value of a `q0`
+  `t-let`. Any other occurrence, a scrutinee, a constructor field, an operand
+  of a local application, a body whose leading lambdas stop short of the
+  binder, drops the candidate. Candidates only ever drop, so the iteration is
+  the greatest fixpoint and ends in at most one pass more than there are candidates; mutually recursive drivers keep `q0` through each other (`fx5`).
+  The pass then writes `q0` at the surviving candidates and leaves every other
+  binder at its declared quantity. Lifted field bodies keep their field's
+  declared type, as at HEAD (§2, the C1 != C2 build).
+- **Form, the re-check.** The pass ends in the kernel: every global of the
+  `Sig` it returns goes through the same `check` the loader runs
+  (`loader.chiral:402`), and the pass returns either the `Sig` or a refusal
+  carrying every def that fails with its diagnostic. The composition is one
+  function taking the retype as its argument, `sp-run`, and
+  `specialize-singletons` is `sp-run` at the occurrence rule, so a suite row
+  can hand it a wrong retype and read the refusal. `front-load` turns the
+  refusal into `fl-err`, so the compile exits non-zero and prints each def.
+- **Costs:** about 95 lines in `specialize-singleton.chiral` measured as
+  `libD/`'s diff (107 changed lines, the scratch probe's own names
+  included), 4 in `front-load`, two callers adapted. One kernel check per
+  global per compile: 37 MB and about 0.26 s by the least run over the
+  compiler's 1,915 globals, within the compile's run-to-run spread, and 43 MB
+  on the compile's peak. Moves no emitted byte of the compiler (C1 == C2).
+- **Forbids:** a `q0` on any binder with a relevant occurrence, by
+  construction; and a `Sig` the kernel refuses leaving the pass, whatever the
+  retype computes. The rule decides and the kernel judges, so the pass checks
+  nothing of its own: the shape the author gave for translations at
+  `records/author-calls.md:556`, "Nothing should ever check itself". The rule
+  carries no multiplicity and no context split, which is what separates it
+  from Shape C; where it is coarser than the kernel it holds a binder at its
+  declared quantity, and `fx4` measures that a dict at many lowers.
+
+### Shape E: the rewrite also removes a direct `case` on the dict, with D for the rest
+
+- **Form:** the audit's candidate (b). `sp-rw` replaces `(t-case (t-var i)
+  [one arm of the singleton's constructor])` on a dict binder with the arm's
+  body, its field variables substituted by the field targets; D handles what
+  remains.
+- **Costs:** de Bruijn substitution with shifts inside the pass, a second
+  rewrite rule, and emitted code moved for every program with such a `case`.
+  None exists in the compiler: the 49 binders D holds there are all on
+  projectors.
+- **Forbids:** nothing D leaves open. It makes `fx2`'s dict erasable, where D
+  threads it at many and `fx2` exits 42 either way. That is a capability of the
+  monomorphizer and no requirement asks for it.
+
+### Shape F: Shape A plus the re-check
+
+- **Form:** the audit's candidate (a): keep `q0-dom` as it is outside the
+  prune list and refuse in the compile when the kernel rejects the result.
+- **Costs:** the projector guard and the re-check.
+- **Forbids:** every silent miscompile of the class. It refuses `fx2`, a
+  program the kernel accepted and that lowers and exits 42 once its binder
+  keeps its quantity (D, `fx4`). The refusal names the pass's wrong retype as
+  the program's defect.
 
 ## 5. The call
 
-- **Chosen:** Shape A, because the pass's own recognizer settles the case it
-  covers: `proj-idx` (`:98-115`) admits only a body that scrutinizes binder 0,
-  so every name in the prune list either has no Pi binder or uses its dict
-  binder, and `q0` is wrong for each. It moves no byte the compiler emits for
-  itself, measured. B deletes the survivors instead, which reaches into
-  reachability (`LE30`) and moves 1,054 instruction lines for two dead
-  functions. C covers globals no measurement shows failing, at the price of a
-  second usage rule; the gate below catches that class when it first appears,
-  and the per-pass grade re-check that would generalise it is
-  `enforcement/N84`'s.
+- **Chosen: Shape D.** Under `.planning/protocol/reconcile.md` §Proper or
+  not at all (`:102-127`), the proper answer is the one that holds for every
+  program the raw load accepts. D's retype is right by construction, since a
+  binder reaches `q0` only when every occurrence sits where the kernel erases
+  it, and D's re-check makes a fault in that rule a named refusal instead of a
+  segfault. Requirement 8 then holds for the class: a def that loads lowers
+  (`fx`, `fx2`, `fx5` exit 42 under `D.c1`), and were the rule wrong, the
+  compile refuses naming the def (`libM1/`). F refuses programs that lower,
+  so it ships a refusal in place of the repair. A and B close one instance
+  each. C buys exactness D does not need, at the price of a second usage
+  accounting. E adds erasure no requirement asks for.
+- **The direction of `records/author-calls.md:760`** is scoped to
+  optimisation passes; the author's words are "everything must retain the
+  checkability" for "our language to be optimized". `specialize-singletons`
+  is the monomorphization that lets a function-bearing dict lower
+  (`specialize-singleton.chiral:6-9`), so this row takes its re-check from
+  requirement 8 and §1 and cites `:760` as the same practice on the
+  optimisation side. The re-check above the peel, over the `Sig` after this
+  pass, is this row's. `enforcement/N84` re-derives grades over TFns below the
+  peel (`docs/arcs/enforcement-arc.md:1691`); this design cites it and edits nothing of it.
 
 **The gate.** A suite phase with a native judge, on the shape every judge in
-`prog/gate-*.chiral` takes through `tools/test/judge.sh`'s `judge_build`:
+`prog/gate-*.chiral` takes through `tools/test/judge.sh`'s `judge_build`. The
+judge links the pass in-process, as `p2` does, so a mutant rebuilds the judge
+over its scratch `lib/` and no compiler.
 
 | row | input | holds when |
 |---|---|---|
-| R1 | the compiler's blob, raw load | the kernel's `check` accepts every global body, and the count is above zero (the control: the check is live and the input loads) |
-| R2 | the compiler's blob after `specialize-singletons` | `check` accepts every global body |
-| R3 | the fixture, raw load | every body accepted |
-| R4 | the fixture after the pass | `ops-f` survives the prune, its first Pi binder still `w`, and every body accepted (the witness: the survivor path is exercised whatever the compiler's own sources later do) |
-| R5 | the fixture compiled by the promoted binary | it exits 42 (a control: it exits 42 under today's binary as well, and no mutant reddens it) |
+| R1 | the compiler's blob, raw load | the loader accepts every global, and the count is above zero (the control: the check is live and the input loads) |
+| R2 | the compiler's blob through `specialize-singletons` | it returns the `Sig`; `mach-galo` and `mach-gbnw` survive at `w` on their first binder; at least one driver binder reads `0` (the retype still fires) |
+| R3 | `fx`, the bare projector stored in a second singleton | it returns the `Sig`; `ops-f`'s first binder reads `w` |
+| R4 | `fx2`, the direct `case` on the dict | it returns the `Sig`; `ops-apply`'s first binder reads `w` |
+| R5 | `fx5`, the dict threaded through two mutually recursive drivers | it returns the `Sig`; `drv-a` and `drv-b` read `0` on their first binder |
+| R6 | `sp-run` handed HEAD's rule, every candidate at `q0` | it refuses `fx2` naming exactly `ops-apply`, `fx` naming exactly `ops-f` and `the-pol`, and the compiler's blob naming exactly `mach-galo`, `mach-gbnw` and `alloc-growing` |
+| R7 | `fx2` compiled by the promoted binary and run | it exits 42. Red on today's binary, which exits 139 (§7): the row that convicts the shipping pass |
+| R8 | `fx3` compiled and run | it exits 42 (a control, untouched by the pass) |
 
-| mutant | edit, in a scratch `lib/` | reddens |
-|---|---|---|
-| M1 | `sp-one` retypes every global again, the line at HEAD | R2 (`mach-galo`, `mach-gbnw` linear binder usage; `alloc-growing` type mismatch) and R4 (`ops-f`, `the-pol`), each measured by `p1` as the shipping column above |
-| M2 | the guard reads the dict names in place of the prune list | R2 and R4, the same refusals, since no projector is a dict name. No global is named for a data type, so the guard never fires and M2 is M1 reached by another edit |
+| mutant | edit, in a scratch `lib/` | reddens | basis |
+|---|---|---|---|
+| M1 | the fixpoint returns its input, so every dict binder goes to `q0`: HEAD's rule | R2, R3, R4 | measured, `p2` column M1 and `libM1/` |
+| M2 | the occurrence walk reads a `case` scrutinee as erased | R2, R3, R4 | measured, `p2` column M2 |
+| M3 | a candidate stays only when its variable does not occur at all, with no callee credit | R5 (`drv-a`, `drv-b` at `w w`) and R2's driver read (0 of 76 at `q0`) | measured, `p2` column M3 |
+| M4 | `sp-run` returns the retyped `Sig` without the re-check | R6, every refusal read as an accept | by construction of R6; R6's refusals measured under M1 |
+| M5 | the re-check visits only the globals whose type the pass changed | R6: `the-pol` and `alloc-growing` go unnamed, since a type with no Pi binder is one the retype never changes | by reading the retype, which rewrites Pi binders alone; the holders' refusals measured under M1 |
 
-The judge links the pass in-process, as `p1` does, so a mutant rebuilds the
-judge over its scratch `lib/` and no compiler. Measured for `p1`: 263 MB peak
-to build, 465 MB to run over the compiler's blob, 483 MB over
-`prog/test-runner.prog`; wall time unmeasured.
+M1 to M3 test the retype's rule and M4, M5 the re-check, a mutant per rule.
+`front-load`'s refusal arm is one line that no runtime row reaches while the
+retype is right by construction; `libM1/`'s compiler measured it once, and the
+SPEC audit reads it.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Real double use, or a binder retyped without its usage, for each of the three | RESOLVED | measured in §2: `mach-galo` and `mach-gbnw` retyped to `q0` with one use left; `alloc-growing` the field type mismatch that follows. No double use |
-| 2 | Guard on the prune list or on the projector names alone | RESOLVED | the same set of Pi-typed names: a singleton's type is its data type and `q0-dom` is the identity on it (`:154-158`; `alloc-growing` reads no Pi binder in `p1`) |
-| 3 | Re-check on every compile, inside the compiler, after every pass | DEFERRED(`enforcement/N84`) | that row re-derives grades after every pass on every compile and names this row as its blocker (`docs/arcs/enforcement-arc.md:1691`). This row's gate is one suite phase over one pass. ⚑ *Audit 2026-11-18: `N84`'s checker runs over every TFn at pool build and every TFn a pass rewrote, below the peel; a check of the `Sig` after `specialize-singletons` on every compile is in its text nowhere. §7, FLAG 1* |
-| 4 | The dead survivors `mach-galo`, `mach-gbnw` still lowered and emitted | DEFERRED(`lowering-and-emit/LE30`) | the reachability prune before lowering |
-| 5 | The closure pass's 24 further refusals after `closconv-sig-x` | DEFERRED(`emitted-speed/X12`) | recorded by X12 at `emitted-speed-X12.md:198-204` as by construction, with the TAL checker the judge below the peel |
-| 6 | The phase number and the fixture's tracked name | RESOLVED | assigned at implement as every phase is: the next free number in `tools/test/run-tests.sh` and a `tools/test/samples/le50_*` fixture |
+| 1 | Real double use, or a binder retyped without its usage, for PRB-215's three | RESOLVED | measured in §2: retyped binders with one use left, and the holder's field mismatch that follows |
+| 2 | Close the class, or narrow §1 to the projector instance | RESOLVED | close it: requirement 8 (`docs/arcs/lowering-and-emit-arc.md:245`) covers every def that loads, and `reconcile.md:102-127` refuses a narrowed scope that leaves a stated requirement unmet. FLAG 1's question placed only the narrowing with the author |
+| 3 | Re-check on every compile, inside the compiler, after this pass | RESOLVED | this row's, on requirement 8: `sp-run` ends in the kernel and `front-load` refuses. `enforcement/N84` covers TFns below the peel and its text names no check of the `Sig` after this pass (§7) |
+| 4 | Re-check every global, or only the changed defs and their referrers | RESOLVED | every global: a holder whose own type did not change fails on conversion (`the-pol`, `alloc-growing`), so a changed-only set needs a referrer walk to be sound, and the whole check costs 37 MB and about 0.26 s over the compiler. `FD-200` finds no pinned compiler re-checking a region alone |
+| 5 | Retype the lifted field bodies as well | RESOLVED | no: HEAD leaves them at the field's declared type (`:195`, `:231`), and including them moves the compiler's emitted code (§2). Erasing more is an optimisation with no requirement behind it here |
+| 6 | Remove a direct `case` on the dict in the rewrite (Shape E) | RESOLVED | no: D meets requirement 8 for `fx2`, measured; no roster row is owed for a capability nobody asked for |
+| 7 | The dead survivors `mach-galo`, `mach-gbnw` still lowered and emitted | DEFERRED(`lowering-and-emit/LE30`) | the reachability prune before lowering |
+| 8 | The closure pass's further refusals after `closconv-sig-x` | DEFERRED(`emitted-speed/X12`) | recorded by X12 at `emitted-speed-X12.md:198-204` as by construction, with the TAL checker the judge below the peel |
+| 9 | A type-correct, value-wrong rewrite | DEFERRED(`enforcement/N50`) | the per-translation value check (`docs/arcs/enforcement-arc.md:604`) |
+| 10 | The header comment at `:6-9`, "the threaded param blocks the lowerer" | RESOLVED | measured false for `fx4`'s shape; the implement step rewrites the comment beside the code it describes |
+| 11 | The phase number and the fixtures' tracked names | RESOLVED | assigned at implement as every phase is: the next free number in `tools/test/run-tests.sh` and `tools/test/samples/le50_*` |
 
 No NEEDS-AUTHOR.
 
 ## 6. The mint packet
 
-- **Elements:** one. The pass edit and its gate constrain each other: M1 is
-  the edit reverted, and R4 reads the quantity the edit preserves.
+- **Elements:** one. The retype and the re-check constrain each other: the
+  re-check is what makes a fault in the rule a refusal, R6 hands `sp-run` a
+  wrong rule, and M1 is the rule disabled.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/lowering-and-emit-arc.md`, reserved element block: none).
 - **Catalog row:**
-  `| E<NN> | **A projector the singleton pass keeps keeps its dict binder's quantity**: specialize-singletons' sp-one leaves every name on the prune list (the singleton globals and their projectors) at its own type, so q0-dom retypes only the drivers whose dict use the rewrite removed; a suite phase re-runs the kernel's check over every global after the pass, on the compiler's blob and a bare-projector fixture | law | per-pass type re-check (GHC -dcore-lint; Linear Core re-typing every pass for linearity, FD-200) | PAPER | PRB-215: after the pass the kernel refuses mach-galo and mach-gbnw on linear binder usage, each a projector retyped to q0 that still scrutinizes its binder once, and alloc-growing on the field type mismatch that follows; the raw load accepts all 1,945; blocks enforcement/N84 | SH |`
+  `| E<NN> | **The singleton pass retypes only the dict binders a body never reads, and the compile re-checks what it returns**: specialize-singletons keeps a dict binder at q0 only while every occurrence in the rewritten body reaches a callee's q0 binder or an erased position, settled as a greatest fixpoint over the program's globals; sp-run then runs the loader's kernel check over every global of the returned Sig and front-load refuses, naming each def, when one fails | law | per-pass type re-check (Linear Core re-typing every pass for linearity, GHC -dcore-lint, FD-200); dead-argument elimination over a call graph (LLVM DeadArgElim, GHC absence analysis; unpinned, research owed) | PAPER | PRB-215 and PRB-216: the shipping pass retypes every dict binder whatever the body does; mach-galo, mach-gbnw and alloc-growing fail the re-check over the compiler, and fx2, seven lines the loader accepts, compiles and segfaults; blocks enforcement/N84 | SH |`
 - **Ledger row:**
-  `| E<NN> | lowering | design | A projector the singleton pass keeps keeps its dict binder's quantity: sp-one skips the prune list in q0-dom. Check: a native gate, R1 raw compiler blob all accepted, R2 the blob after specialize-singletons all accepted, R3 and R4 a bare-projector fixture before and after with the survivor's binder at w, R5 the fixture exits 42; M1 (retype every global) and M2 (guard on the dict names) redden R2 and R4 | lowering-and-emit/LE50 | SH |`
-- **Size:** four files written and one edited. `lib/lowering/upper/specialize-singleton.chiral`,
-  5 changed lines, measured as `libA/`'s diff. A judge
-  `prog/gate-<name>.chiral`, about 200 lines on the basis of the smallest
-  judges in the tree (`gate-zero-contract` 206, `gate-linear-record` 253),
-  with `p1.prog`'s 122 lines holding the re-check and the survivor read. A
-  front end under `tools/test/`, about 100 lines on the basis of
-  `duplicate-label.sh` 109 and `dep-seat.sh` 107. The fixture, 12 lines. One
-  `run_phase` line in `tools/test/run-tests.sh`. The pass edit moves no byte
-  of the compiler's own lowering (§4 Shape A), so a promotion rebuilds
+  `| E<NN> | lowering | design | The singleton pass retypes only unread dict binders and re-checks its output: occurrence fixpoint in specialize-singletons, sp-run ends in the kernel's check, front-load refuses naming each def. Check: a native gate, R1 the raw compiler blob accepted, R2 the blob through the pass returns its Sig with the two survivors at w, R3 to R5 fixtures fx, fx2, fx5 read w, w and 0, R6 sp-run handed HEAD's rule refuses naming exactly the failing defs, R7 fx2 compiled exits 42, R8 control; M1 (fixpoint off), M2 (scrutinee erased), M3 (no callee credit), M4 (re-check skipped), M5 (changed defs only) each redden a named row | lowering-and-emit/LE50 | SH |`
+- **Size:** two library files edited, two probes adapted, four files written,
+  one line added. `lib/lowering/upper/specialize-singleton.chiral`, about 95
+  lines added and 3 changed, measured as `libD/`'s diff with `sp-run`'s
+  argument still to add; `lib/lowering/compile-front.chiral`, 4 lines in
+  `front-load`, measured. `prog/e186-capture-fields.prog:286` and
+  `prog/e256-closure-dispatch.prog:76`, a `case` on the pass's result each. A
+  judge `prog/gate-<name>.chiral`, about 250 lines on the basis of
+  `gate-zero-contract` 206 and `gate-linear-record` 253, with `p2.prog`'s
+  core holding R2 to R6. A front end under `tools/test/`, about 100 lines on
+  the basis of `duplicate-label.sh` 109 and `dep-seat.sh` 107. Four fixtures,
+  `fx`, `fx2`, `fx3` and `fx5`, 7 to 12 lines each. One `run_phase` line in
+  `tools/test/run-tests.sh`. The pass moves no byte of the compiler's own
+  lowering (C1 == C2 on `libD/`), so a promotion rebuilds
   `bin/chirality-bin` for the pass's own new code and the fixpoint holds at
   generation one.
-- **Related:** PRB-215 (`records/lenses/problems.md:2853`),
-  [[arcs/parts/emitted-speed-X12]] P4, `enforcement/N84`,
-  `lowering-and-emit/LE30`, `lowering-and-emit/LE42`, `FD-200`.
+- **Related:** PRB-215 (`records/lenses/problems.md:2853`), PRB-216 (`:2861`),
+  [[arcs/parts/emitted-speed-X12]] P4, `enforcement/N84`, `enforcement/N50`,
+  `lowering-and-emit/LE30`, `lowering-and-emit/LE42`, `FD-200`, `FD-199`.
 
 ## 7. Design audit, 2026-11-18
 
