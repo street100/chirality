@@ -2931,3 +2931,11 @@
 - measured: probes `s2` and `s5` (`records/probes/session-5ac3cc62-le42.tar.xz`) load `ports/ports` then `runtime/proc`, which both declare `sp-ok` and `sp-err` at different field counts. The kernel accepts each program; closure conversion's `arm-ctx` looks the constructor up by name, newest type first (`lib/lowering/upper/closconv.chiral:873-888`), gives the arm the wrong binder types, and the compile refuses with "higher-order application". `s2` without `runtime/proc` exits 7. Census: 18 constructor names shared across `lib/`, 8 under distinct types, only `sp-ok`/`sp-err` loaded together by any root.
 - checked:  2026-11-18
 - owner:    `lowering-and-emit/LE42`
+
+### PRB-223 a phase reds on machine load: contain's admission wait counts against a compile deadline, and its stderr lines are read as a fixture's diagnostic
+
+- state:    OPEN
+- found:    2026-11-18, by the `E313` and `E315` builds (session 294b32ac), each run beside another worktree's suite
+- measured: two suites were admitted at once (`chirality-contain-1432` and `-4782`, each capped at 3072 MB, with 7,265,860 kB available), so admission did not serialize them. Child compiles under `bin/chirality` then waited for their own 1024 MB admission, and the wait ran inside the phase's deadline: Phase 71 R1 to R6 and Phase 12 S1 to S3 read "did not build: timed out" and are green when run alone. Phase 12's `gtf-diag` (`prog/gate-test-floor.chiral:182-189`) takes the first stderr line as the fixture's diagnostic, and that line can be `contain.sh: waiting for 1024 MB to fit ...` (`tools/contain/contain.sh:112`), so a KNOWN_RED pin reads as changed. Both reds come from the machine's load, not from the code
+- checked:  2026-11-18
+- owner:    `baseline-alignment/AL13`
