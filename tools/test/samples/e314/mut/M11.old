@@ -1,0 +1,3 @@
+(def dec-str (lam (src pos)                                ; str-sub = [start,end)
+  (case (read-len src pos)
+    ((pair len p2) (s-ok (str-sub src p2 (+ p2 len)) (+ p2 len))))))

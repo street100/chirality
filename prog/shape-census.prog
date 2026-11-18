@@ -108,7 +108,7 @@
   (lam (suf s)
     (let (ls (str-len s))
       (let (lf (str-len suf))
-        (and (<=i lf ls) (str-eq (str-sub s (- ls lf) ls) suf))))))
+        (case (<=i lf ls) (false false) (true (str-eq (str-sub s (- ls lf) ls) suf)))))))
 
 ; an err-side head ends -err, -bad or -fail, or is bad!
 (def err-side? (-> Str Bool)

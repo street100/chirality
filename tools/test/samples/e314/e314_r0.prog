@@ -1,0 +1,10 @@
+; e314_r0.prog -- E314 Phase 116's binary probe, R0
+; (docs/elements/specs/E314-guard-audit-SPEC.md §4). It evaluates
+; (str-sub "abc" 2 1), a reversed range: a silent binary prints [] and exits
+; 0; a trapping one exits 70 with a `bounds:` line. The judge picks every
+; mutant's prediction by which.
+(import "prelude/prelude")
+(import "ports/stdio")
+(def e314-r0-hi I64 1)
+(def compile-main (=> I64 I64)
+  (lam (n) (do (put "[") (put (str-sub "abc" 2 e314-r0-hi)) (put "]\n") 0)))

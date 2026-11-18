@@ -109,7 +109,9 @@
 
 (def gur-own-key (-> Str Str)
   (lam (root)
-    (str-cat "crypto/" (str-sub root (str-len "lib/crypto/") (- (str-len root) (str-len ".chiral"))))))
+    (case (<=i 18 (str-len root))
+      (false "crypto/")
+      (true (str-cat "crypto/" (str-sub root (str-len "lib/crypto/") (- (str-len root) (str-len ".chiral"))))))))
 
 (declare gur-live-go (=> (List Str) GurLive GurLive))
 (def gur-live-go
@@ -126,7 +128,7 @@
                     (gur-live-go r (gur-live (+ n 1) (cons root bad) (str-cat why (str-cat root (str-cat ": " (str-cat m "; ")))) refused own nc nl)))
                   ((gur-ok ks rs)
                     (let (lib (str-starts-with "lib/crypto/" root))
-                      (let (own2 (case (and lib (not (bo-mem (gur-own-key root) ks)))
+                      (let (own2 (case (case lib (true (not (bo-mem (gur-own-key root) ks))) (false false))
                                    (true (str-cat own (str-cat root " ")))
                                    (false own)))
                         (gur-live-go r (gur-live (+ n 1) bad why

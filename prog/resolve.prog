@@ -18,6 +18,7 @@
 ;   B1 < blob.chiral > program.elf
 
 (import "module/resolve")
+(import "prelude/string")
 
 ; ── stdin protocol ──
 ;
@@ -50,7 +51,7 @@
 
 (def classify-line (-> Str Arg)
   (lam (l)
-    (case (str-eq (str-sub l 0 3) "-L ")
+    (case (str-starts-with "-L " l)
       (true  (arg-libdir (str-sub l 3 (str-len l))))
       (false (case (str-eq l "")
                (true  (arg-blank))

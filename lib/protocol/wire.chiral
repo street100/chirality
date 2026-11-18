@@ -38,7 +38,7 @@
         (let ((szop (unpack-u32 buf 4))
               (size (/ szop 65536))
               (op (% szop 65536)))
-          (case (<=i size (blen buf))
+          (case (and (<=i 8 size) (<=i size (blen buf)))
             (false (the WSplit (wsplit (the (Maybe WMsg) none) buf)))
             (true
               (the WSplit (wsplit
@@ -51,7 +51,9 @@
 (def glob-iface (-> Bytes Str)
   (lam (b)
     (let (n (unpack-u32 b 4))          ; length including NUL
-      (bytes->str (bslice b 8 (+ 8 (- n 1)))))))
+      (case (and (<=i 1 n) (<=i (+ 7 n) (blen b)))
+        (true (bytes->str (bslice b 8 (+ 8 (- n 1)))))
+        (false "")))))
 
 ; wl_registry.bind request body: name u32 | interface string | version | new id
 (def wbind (-> I64 Str I64 I64 Bytes)
@@ -81,7 +83,10 @@
         (str-cat " code "
           (str-cat (i64->str (unpack-u32 b 4))
             (str-cat ": "
-              (bytes->str (bslice b 12 (+ 12 (- (unpack-u32 b 8) 1)))))))))))
+              (let (m (unpack-u32 b 8))
+                (case (and (<=i 1 m) (<=i (+ 11 m) (blen b)))
+                  (true (bytes->str (bslice b 12 (+ 12 (- m 1)))))
+                  (false "<message length past the body>"))))))))))
 
 ; the outer key of a one-key JSON object: {"WorkspaceActivated":...} -> that name
 (def ev-name (-> Str Str)

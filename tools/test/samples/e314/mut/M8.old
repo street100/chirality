@@ -1,0 +1,6 @@
+(def gsh-layout-ok (-> Bytes Bool)
+  (lam (o)
+    (and (gsh-mlines-ok o 0)
+      (and (str-eq (bytes->str (bslice o gsh-invoff (+ gsh-invoff 4))) "inv ")
+        (and (gsh-allhex o (+ gsh-invoff 4) (- gsh-tailoff 1))
+             (=i (gsh-at o (- gsh-tailoff 1)) 10))))))

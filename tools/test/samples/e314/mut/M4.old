@@ -1,0 +1,10 @@
+(def gi-exit-at
+  (lam (l from)
+    (let (j (str-find-from l "exit " from))
+      (case (<i j 0)
+        (true (- 0 1))
+        (false
+          (let (k1 (gi-digits l (+ j 5)))
+            (case (and (<i (+ j 5) k1) (str-eq (str-sub l k1 (+ k1 2)) " ="))
+              (true (str->i64 (str-sub l (+ j 5) k1)))
+              (false (gi-exit-at l (+ j 1))))))))))

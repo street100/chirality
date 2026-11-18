@@ -1,0 +1,5 @@
+(def rg-top-prog? (-> Str Bool)
+  (lam (rel)
+    (and (str-starts-with rg-prog-dir rel)
+         (and (rg-ends? rel ".prog")
+              (<i (str-find (str-sub rel (str-len rg-prog-dir) (str-len rel)) "/") 0)))))

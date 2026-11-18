@@ -1,0 +1,2 @@
+(def dec-rends (lam (src pos)
+  (case (read-count src pos) ((pair n p1) (dec-rends-n src p1 n)))))

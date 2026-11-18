@@ -1,0 +1,19 @@
+; e314_wire.prog -- E314 Phase 116 subject (docs/elements/specs/E314-guard-audit-SPEC.md §4).
+; R19 to R22, lib/protocol/wire.chiral
+; Each line is a row id and the repaired function's answer on the input that
+; leaves its buffer before E314; prog/gate-guard-audit.chiral holds the goldens.
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "protocol/wire")
+(def e314-say (=> Str Str Unit) (lam (r v) (do (put r) (put " ") (put v) (put "\n"))))
+(def e314-at (-> Str Str I64 Str) (lam (k m p) (str-cat k (str-cat " " (str-cat (i64->str p) (str-cat " " m))))))
+(def e314-u32s (-> I64 I64 I64 Bytes) (lam (a b c) (bcat (bcat (pack-u32 a) (pack-u32 b)) (pack-u32 c))))
+(def e314-ws (-> WSplit Str)
+  (lam (w) (case w ((wsplit m rest) (case m ((none) (str-cat "none " (i64->str (blen rest)))) ((some x) (str-cat "some " (i64->str (blen rest)))))))))
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (do (e314-say "R19" (e314-ws (wsplit1 (bcat (pack-u32 1) (pack-u32 (+ (* 4 65536) 3))))))
+        (e314-say "R20" (str-cat "[" (str-cat (glob-iface (e314-u32s 1 100 0)) "]")))
+        (e314-say "R21" (str-cat "[" (str-cat (glob-iface (e314-u32s 1 0 0)) "]")))
+        (e314-say "R22" (err-msg (e314-u32s 9 2 100)))
+        0)))

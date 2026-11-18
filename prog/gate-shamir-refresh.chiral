@@ -232,10 +232,18 @@
 
 (def gsr-layout-ok (-> Bytes Bool)
   (lam (o)
-    (and (<i gsr-tailoff (blen o))
-      (and (str-eq (bytes->str (bslice o 0 5)) "dsec ")
-        (and (gsr-dsec-ok o 0)
-          (and (=i (gsr-at o 517) 10) (gsr-lines-ok o 0)))))))
+    (case (<i gsr-tailoff (blen o))
+      (false false)
+      (true
+        (case (str-eq (bytes->str (bslice o 0 5)) "dsec ")
+          (false false)
+          (true
+            (case (gsr-dsec-ok o 0)
+              (false false)
+              (true
+                (case (=i (gsr-at o 517) 10)
+                  (false false)
+                  (true (gsr-lines-ok o 0)))))))))))
 
 (def gsr-tail (-> Bytes (List Str))
   (lam (o)

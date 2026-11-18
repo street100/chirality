@@ -1,0 +1,22 @@
+(def gur-live-go
+  (lam (ls acc)
+    (case ls
+      (nil acc)
+      ((cons l r)
+        (let (w (gur-words l))
+          (let (root (gur-nth 0 w))
+            (case acc
+              ((gur-live n bad why refused own nc nl)
+                (case (gur-read (gur-nth 1 w))
+                  ((gur-bad m)
+                    (gur-live-go r (gur-live (+ n 1) (cons root bad) (str-cat why (str-cat root (str-cat ": " (str-cat m "; ")))) refused own nc nl)))
+                  ((gur-ok ks rs)
+                    (let (lib (str-starts-with "lib/crypto/" root))
+                      (let (own2 (case (and lib (not (bo-mem (gur-own-key root) ks)))
+                                   (true (str-cat own (str-cat root " ")))
+                                   (false own)))
+                        (gur-live-go r (gur-live (+ n 1) bad why
+                                         (case rs (nil refused) (_ (str-cat refused (str-cat root (str-cat ": " (ur-shows rs))))))
+                                         own2
+                                         (case ks (nil nc) (_ (+ nc 1)))
+                                         (case lib (true (+ nl 1)) (false nl))))))))))))))))

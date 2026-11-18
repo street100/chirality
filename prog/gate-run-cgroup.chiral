@@ -142,7 +142,7 @@
 (def grc-ends (-> Str Str Bool)
   (lam (s suf)
     (let (n (str-len s)) (let (k (str-len suf))
-      (and (<=i k n) (str-eq (str-sub s (- n k) n) suf))))))
+      (case (<=i k n) (false false) (true (str-eq (str-sub s (- n k) n) suf)))))))
 
 (def grc-flat (-> Str Str) (lam (s) (str-replace s "\n" " / ")))
 

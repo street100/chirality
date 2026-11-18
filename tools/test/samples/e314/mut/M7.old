@@ -1,0 +1,6 @@
+(def gsr-layout-ok (-> Bytes Bool)
+  (lam (o)
+    (and (<i gsr-tailoff (blen o))
+      (and (str-eq (bytes->str (bslice o 0 5)) "dsec ")
+        (and (gsr-dsec-ok o 0)
+          (and (=i (gsr-at o 517) 10) (gsr-lines-ok o 0)))))))

@@ -1,0 +1,17 @@
+; e314_eval.prog -- E314 Phase 116 subject (docs/elements/specs/E314-guard-audit-SPEC.md §4).
+; R23 the evaluator's i-bput arm (lib/lowering/tal/eval.chiral)
+; Each line is a row id and the repaired function's answer on the input that
+; leaves its buffer before E314; prog/gate-guard-audit.chiral holds the goldens.
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "lowering/tal/eval")
+(def e314-say (=> Str Str Unit) (lam (r v) (do (put r) (put " ") (put v) (put "\n"))))
+(def e314-at (-> Str Str I64 Str) (lam (k m p) (str-cat k (str-cat " " (str-cat (i64->str p) (str-cat " " m))))))
+(def e314-er (-> ER Str)
+  (lam (r) (case r ((e-ok rf st) "e-ok") ((e-err m) (str-cat "e-err " m)) ((e-oot) "e-oot"))))
+(def e314-rf (List (Pair I64 Val))
+  (cons (pair 1 (v-cell 1)) (cons (pair 2 (v-i64 5)) (cons (pair 3 (v-i64 7)) nil))))
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (do (e314-say "R23" (e314-er (eval-instr 10 (prog (the (List TFn) nil)) (st-cons 1 (str->bytes "abcde") (st-nil)) e314-rf (i-bput 1 2 3))))
+        0)))

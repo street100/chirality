@@ -1,0 +1,17 @@
+; e314_gsh.prog -- E314 Phase 116 subject (docs/elements/specs/E314-guard-audit-SPEC.md §4).
+; R8 gsh-layout-ok on 256 well-formed m-lines and nothing after (prog/gate-shamir.chiral)
+; Each line is a row id and the repaired function's answer on the input that
+; leaves its buffer before E314; prog/gate-guard-audit.chiral holds the goldens.
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "gate-shamir")
+(def e314-b (-> Bool Str) (lam (b) (case b (true "true") (false "false"))))
+(def e314-say (=> Str Str Unit) (lam (r v) (do (put r) (put " ") (put v) (put "\n"))))
+(declare e314-rep (-> Str I64 Str))
+(def e314-rep (lam (s k) (case (<i k 1) (true "") (false (str-cat s (e314-rep s (- k 1)))))))
+(def e314-mline Str (str-cat "m " (str-cat (e314-rep "0123456789abcdef" 64) "\n")))
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (o (str->bytes (e314-rep e314-mline 256)))
+      (do (e314-say "R8" (str-cat (i64->str (blen o)) (str-cat " " (e314-b (gsh-layout-ok o)))))
+          0))))

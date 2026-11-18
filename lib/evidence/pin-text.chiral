@@ -304,18 +304,21 @@
       (nil (case acc (nil (pin-bytes-no (pw-none))) (_ (pin-bytes (pt-bcat-all (reverse Bytes acc))))))
       ((cons l r)
         (let (t (str-trim l))
-          (let (off (pt-dec (str-sub t 0 3)))
-            (case (=i off (* 16 row))
-              (false (pin-bytes-no (pw-field k (str-cat "offset " (i64->str (* 16 row))))))
-              (true
-                (let (b (str->bytes t))
-                  (let (m (pt-dump-n b 0))
-                    (case (=i m 0)
-                      (true (pin-bytes-no (pw-width k 0)))
-                      (false
-                        (case (pt-strided b k 5 3 32 m)
-                          ((pin-bytes-no w) (pin-bytes-no w))
-                          ((pin-bytes v) (pt-dump-go r (+ k 1) (+ row 1) (cons v acc))))))))))))))))
+          (case (<i (str-len t) 3)
+            (true (pin-bytes-no (pw-field k (str-cat "offset " (i64->str (* 16 row))))))
+            (false
+              (let (off (pt-dec (str-sub t 0 3)))
+                (case (=i off (* 16 row))
+                  (false (pin-bytes-no (pw-field k (str-cat "offset " (i64->str (* 16 row))))))
+                  (true
+                    (let (b (str->bytes t))
+                      (let (m (pt-dump-n b 0))
+                        (case (=i m 0)
+                          (true (pin-bytes-no (pw-width k 0)))
+                          (false
+                            (case (pt-strided b k 5 3 32 m)
+                              ((pin-bytes-no w) (pin-bytes-no w))
+                              ((pin-bytes v) (pt-dump-go r (+ k 1) (+ row 1) (cons v acc))))))))))))))))))
 
 (def pin-dump (-> PinLines I64 I64 PinBytesR)
   (lam (p lo hi) (pt-dump-go (pin-span p lo hi) lo 0 (the (List Bytes) nil))))

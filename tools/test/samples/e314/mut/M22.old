@@ -1,0 +1,8 @@
+(def err-msg (-> Bytes Str)
+  (lam (b)
+    (str-cat "object "
+      (str-cat (i64->str (unpack-u32 b 0))
+        (str-cat " code "
+          (str-cat (i64->str (unpack-u32 b 4))
+            (str-cat ": "
+              (bytes->str (bslice b 12 (+ 12 (- (unpack-u32 b 8) 1)))))))))))

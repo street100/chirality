@@ -1,0 +1,331 @@
+; gate-guard-audit.chiral -- E314's native judge, suite Phase 116
+; (docs/elements/specs/E314-guard-audit-SPEC.md §4). A raw entry module
+; (records/author-calls.md:698), its entry `gate-guard-audit-main`, built by
+; tools/test/judge.sh's `judge_build` with the promoted binary and run last by
+; tools/test/guard-audit.sh, which builds every subject and mutant and hands
+; this judge their paths on stdin as lines:
+;
+;   r0 <elf>                    the binary probe, tools/test/samples/e314/e314_r0.prog
+;   subject <name> <elf>        a subject built over lib/ and prog/: reg, grc,
+;                               gi, gtf, gsr, gsh, gur, gp, apc, wire, eval
+;                               and pin from tools/test/samples/e314/, and
+;                               resolve and shape, prog/resolve.prog and
+;                               prog/shape-census.prog themselves
+;   shape-args <repo> <list>    shape's working directory and its input list
+;   mut <M> <subject> <base-src> <mut-src> <elf>   one per mutant: the subject
+;                               rebuilt with one function's pre-E314 body
+;                               restored in a scratch copy of its file
+;   census <tsv>                tools/bounds-census/census.tsv
+;   census-mc1 <tsv>            a copy of it with one extra C3 row
+;   record <md>                 records/bounds-census.md
+;   trees <lib> <prog> <t1> <t2>  the tree ids the table names and what
+;                               `git cat-file -t` printed for each
+;
+; The rows:
+;
+;   R0      the probe evaluates (str-sub "abc" 2 1): ran, exit 0 printing []
+;           reads the binary as silent; exit 70 with a `bounds:` line reads it
+;           as trapping. It chooses every mutant's prediction
+;   R1-R27  each repaired function's own answer on the input that left its
+;           buffer before E314, a golden spelled here (the SPEC's §4 table).
+;           R25 is prog/resolve.prog on a blank line, its output today, a
+;           constant labelled with its origin (records/author-calls.md:547).
+;           R27 is prog/shape-census.prog over two tracked modules whose heads
+;           are shorter than `-fail`: exit 0 and its `census` line. R26, wl-path, is absent: no native build
+;           reaches it, its env-open extern does not lower. R28, str-trunc, is
+;           absent: its repair is under prog/scriba, held for the scriba lane as
+;           scriba/S15 (records/bounds-census.md)
+;   M0      the mutants handed in, in the table's order
+;   M1-M27  24 mutants (no M12, M21, M26, M28), each mutant's run against its base subject's run (outcome and
+;           stdout). Under a silent R0 11 are required red: the SPEC's 12 less
+;           M18, whose old dec-frame hands the repaired dec an empty slice on
+;           every frame under four bytes, so its answer is the new one (first
+;           run, 2026-11-18);
+;           the others may survive and are reported gated and unproven, owed
+;           to E176 step 3 (records/author-calls.md:549); one the run kills
+;           anyway reads killed early. Under a trapping R0 all are required red
+;   RC1     no C3 row of the census outside the allowed list: L5's two
+;           (str-starts-with, complete-prefix) and rows the record assigns to
+;           an open scriba/S# row
+;   MC1     RC1 over a copy with one extra C3 row reads red
+;   RC2     the record's `census counts:` line equals the table's tally
+;   RC3     the table's header names the lib and prog trees handed in, both
+;           are trees in the repository, and the record holds census mutants
+;           A and B, each exit 1 on its planted site
+;
+; The judge imports the floor it runs on and the preludes, and nothing of what
+; it judges. It declares no extern and no porttype.
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- input lines -------------------------------------------------------------
+(declare ga-all (-> Str (List Str) (List Str)))
+(def ga-all
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (ga-all key r)))
+          (false (ga-all key r)))))))
+(def ga-get (-> Str (List Str) Str)
+  (lam (key ls) (case (ga-all key ls) (nil "") ((cons h t) h))))
+(declare ga-nth (-> I64 (List Str) Str))
+(def ga-nth
+  (lam (k ls) (case ls (nil "") ((cons h t) (case (=i k 0) (true h) (false (ga-nth (- k 1) t)))))))
+(def ga-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+(def ga-read (=> Str Str)
+  (lam (p) (case (gj-read-path p) ((gj-read-ok b) (bytes->str b)) ((gj-read-err q n) ""))))
+(declare ga-has-line (-> Str (List Str) Bool))
+(def ga-has-line
+  (lam (w ls) (case ls (nil false) ((cons l r) (case (str-eq l w) (true true) (false (ga-has-line w r)))))))
+(declare ga-has-prefix (-> Str (List Str) Bool))
+(def ga-has-prefix
+  (lam (w ls) (case ls (nil false) ((cons l r) (case (str-starts-with w l) (true true) (false (ga-has-prefix w r)))))))
+(declare ga-subject (-> Str (List Str) Str))
+(def ga-subject
+  (lam (name ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (let (w (ga-words l))
+          (case (str-eq (ga-nth 0 w) name) (true (ga-nth 1 w)) (false (ga-subject name r))))))))
+
+; ---- running one subject -------------------------------------------------------
+(data GaOut () (ga-out (seen Str) (out Str)))
+(def ga-outcome (-> GjRunR GaOut)
+  (lam (r)
+    (case r
+      ((gj-ran x o e) (ga-out (gj-run-show r) (gj-obs-text o)))
+      ((gj-signaled s o e) (ga-out (gj-run-show r) (bytes->str o)))
+      ((gj-timed-out o e) (ga-out (gj-run-show r) (bytes->str o)))
+      (_ (ga-out (gj-run-show r) "")))))
+(def ga-deadline Deadline (dl-ms 120000))
+(def ga-shape-deadline Deadline (dl-ms 600000))
+
+; the argv a subject runs under: wl in an emptied environment, resolve on one
+; blank line, shape over the input list from the repository root
+(def ga-argv (-> Str Str Str Str (List Str))
+  (lam (name elf repo list)
+    (case (str-eq name "wl")
+      (true (cons "/usr/bin/env" (cons "-i" (cons "WAYLAND_DISPLAY=" (cons "XDG_RUNTIME_DIR=/r" (cons elf nil))))))
+      (false
+        (case (str-eq name "resolve")
+          (true (cons "/bin/sh" (cons "-c" (cons "printf '\\n' | \"$0\"" (cons elf nil)))))
+          (false
+            (case (str-eq name "shape")
+              (true (cons "/bin/sh" (cons "-c" (cons "cd \"$1\" && exec \"$0\" <\"$2\"" (cons elf (cons repo (cons list nil)))))))
+              (false (cons elf nil)))))))))
+(def ga-run (=> Str Str Str Str GaOut)
+  (lam (name elf repo list)
+    (ga-outcome (gj-run-argv (ga-argv name elf repo list)
+                  (case (str-eq name "shape") (true ga-shape-deadline) (false ga-deadline)) gr-none))))
+(def ga-os (=> Str (List Str) Str Str GaOut)
+  (lam (s subs repo list) (ga-run s (ga-subject s subs) repo list)))
+(def ga-show (-> GaOut Str)
+  (lam (o) (case o ((ga-out seen out) (str-cat seen (str-cat ", stdout " (str-cat "[" (str-cat (str-replace out "\n" " / ") "]"))))))))
+
+; ---- R0 ----------------------------------------------------------------------
+; 0 silent, 1 trapping, -1 neither
+(def ga-mode (-> GaOut I64)
+  (lam (o)
+    (case o
+      ((ga-out seen out)
+        (case (case (str-eq seen "ran, exit 0") (true (str-eq out "[]\n")) (false false))
+          (true 0)
+          (false (case (str-eq seen "ran, exit 70") (true 1) (false (- 0 1)))))))))
+
+; ---- R1-R27 ------------------------------------------------------------------
+(def ga-line-row (=> GjCount GaOut Str Str GjCount)
+  (lam (c o label want)
+    (case o
+      ((ga-out seen out)
+        (case (case (str-eq seen "ran, exit 0") (true (ga-has-line want (str-split "\n" out))) (false false))
+          (true (gj-ok c (str-cat label (str-cat ": " want))))
+          (false (gj-fail c label (str-cat "want the line [" (str-cat want (str-cat "]; got " (ga-show o)))))))))))
+
+; R25's golden: prog/resolve.prog built at HEAD 7297844e (before E314) and run
+; 2026-11-18 on one blank line: exit 1 and this stdout, whole. A blank line is
+; neither `-L ` nor a root, so the resolver refuses; the answer is constant
+; across the repair (records/author-calls.md:547, a constant labelled with its
+; origin).
+(def ga-r25-seen Str "ran, exit 1")
+(def ga-r25-out Str "resolve: no root module on stdin\n")
+(def ga-r25-row (=> GjCount GaOut GjCount)
+  (lam (c o)
+    (case o
+      ((ga-out seen out)
+        (case (case (str-eq seen ga-r25-seen) (true (str-eq out ga-r25-out)) (false false))
+          (true (gj-ok c "R25 prog/resolve.prog on a blank line: exit 1, its refusal, as before E314"))
+          (false (gj-fail c "R25 prog/resolve.prog on a blank line" (str-cat "want exit 1 and its refusal; got " (ga-show o)))))))))
+
+; ---- mutants -------------------------------------------------------------------
+(def ga-mut-order Str "M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M13 M14 M15 M16 M17 M18 M19 M20 M22 M23 M24 M25 M27 ")
+(def ga-silent-red Str " M10 M11 M13 M14 M15 M16 M17 M19 M20 M22 M23 ")
+(def ga-pred-red (-> I64 Str Bool)
+  (lam (mode m) (case (=i mode 1) (true true) (false (str-contains ga-silent-red (str-cat " " (str-cat m " ")))))))
+(declare ga-labels (-> (List Str) Str))
+(def ga-labels (lam (ms) (case ms (nil "") ((cons m r) (str-cat (ga-nth 0 (ga-words m)) (str-cat " " (ga-labels r)))))))
+
+(def ga-same (-> GaOut GaOut Bool)
+  (lam (a b) (case a ((ga-out s1 o1) (case b ((ga-out s2 o2) (case (str-eq s1 s2) (true (str-eq o1 o2)) (false false))))))))
+
+(def ga-mut (=> GjCount I64 Str Str (List Str) Str GjCount)
+  (lam (c mode repo list subs m)
+    (let (w (ga-words m))
+      (let (l (ga-nth 0 w))
+        (let (sub (ga-nth 1 w))
+          (let (label (str-cat l (str-cat " (" (str-cat sub ")"))))
+            (let (base (ga-read (ga-nth 2 w)))
+              (let (mut (ga-read (ga-nth 3 w)))
+                (case (case (=i (str-len base) 0) (true true) (false (case (=i (str-len mut) 0) (true true) (false (str-eq base mut)))))
+                  (true (gj-fail c label "the mutant source is empty or equal to the base"))
+                  (false
+                    (let (bo (ga-run sub (ga-subject sub subs) repo list))
+                      (let (mo (ga-run sub (ga-nth 4 w) repo list))
+                        (let (killed (not (ga-same bo mo)))
+                          (case (ga-pred-red mode l)
+                            (true
+                              (case killed
+                                (true (gj-ok c (str-cat label (str-cat ", killed as predicted: " (ga-show mo)))))
+                                (false (gj-fail c label (str-cat "predicted red, survived: " (ga-show mo))))))
+                            (false
+                              (case killed
+                                (true (gj-ok c (str-cat label (str-cat ", killed early: " (ga-show mo)))))
+                                (false (gj-ok c (str-cat label ", survived: gated and unproven, owed to E176 step 3")))))))))))))))))))
+(declare ga-muts (=> GjCount I64 Str Str (List Str) (List Str) GjCount))
+(def ga-muts
+  (lam (c mode repo list subs ms) (case ms (nil c) ((cons m r) (ga-muts (ga-mut c mode repo list subs m) mode repo list subs r)))))
+
+; ---- the census rows -------------------------------------------------------------
+(def ga-cols (-> Str (List Str)) (lam (l) (str-split "\t" l)))
+(def ga-allowed (-> (List Str) Bool)
+  (lam (k)
+    (let (f (ga-nth 5 k))
+      (let (d (ga-nth 7 k))
+        (case (case (str-eq f "lib/prelude/string.chiral") (true (str-eq d "str-starts-with")) (false false))
+          (true true)
+          (false
+            (case (case (str-eq f "prog/scriba/completion.chiral") (true (str-eq d "complete-prefix")) (false false))
+              (true true)
+              (false (str-starts-with "scriba/S" (ga-nth 2 k))))))))))
+(declare ga-outside (-> (List Str) Str))
+(def ga-outside
+  (lam (ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (let (k (ga-cols l))
+          (case (case (str-eq (ga-nth 0 k) "C3") (true (not (ga-allowed k))) (false false))
+            (true (str-cat (ga-nth 5 k) (str-cat ":" (str-cat (ga-nth 6 k) (str-cat " " (ga-outside r))))))
+            (false (ga-outside r))))))))
+(declare ga-count (-> Str (List Str) I64))
+(def ga-count
+  (lam (cls ls)
+    (case ls
+      (nil 0)
+      ((cons l r) (+ (case (str-eq (ga-nth 0 (ga-cols l)) cls) (true 1) (false 0)) (ga-count cls r))))))
+(def ga-tally (-> (List Str) Str)
+  (lam (ls)
+    (str-cat "C1 " (str-cat (i64->str (ga-count "C1" ls))
+      (str-cat " C2 " (str-cat (i64->str (ga-count "C2" ls))
+        (str-cat " C3 " (i64->str (ga-count "C3" ls)))))))))
+(declare ga-rows (-> (List Str) (List Str)))
+(def ga-rows
+  (lam (ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (case (=i (str-len l) 0) (true true) (false (str-starts-with "#" l)))
+          (true (ga-rows r))
+          (false (cons l (ga-rows r))))))))
+(def ga-head (-> (List Str) Str) (lam (ls) (case ls (nil "") ((cons h t) h))))
+
+(def ga-census (=> GjCount (List Str) GjCount)
+  (lam (c ls)
+    (let (tl (str-split "\n" (ga-read (ga-get "census" ls))))
+      (let (rows (ga-rows tl))
+        (let (mc (ga-rows (str-split "\n" (ga-read (ga-get "census-mc1" ls)))))
+          (let (rec (str-split "\n" (ga-read (ga-get "record" ls))))
+            (let (tr (ga-words (ga-get "trees" ls)))
+              (let (out (ga-outside rows))
+                (let (c1 (case (case (=i (str-len out) 0) (true (<i 0 (ga-count "C1" rows))) (false false))
+                           (true (gj-ok c (str-cat "RC1 no C3 row outside L5's two and open scriba rows (" (str-cat (i64->str (ga-count "C3" rows)) " C3 rows)"))))
+                           (false (gj-fail c "RC1 no C3 row outside the allowed list" (str-cat "outside: [" (str-cat out "]"))))))
+                  (let (c2 (case (=i (str-len (ga-outside mc)) 0)
+                             (true (gj-fail c1 "MC1 an extra C3 row reddens RC1" "the copy reads green"))
+                             (false (gj-ok c1 (str-cat "MC1 an extra C3 row reddens RC1: " (ga-outside mc))))))
+                    (let (want (str-cat "census counts: " (ga-tally rows)))
+                      (let (c3 (case (ga-has-line want rec)
+                                 (true (gj-ok c2 (str-cat "RC2 the record's counts equal the table's tally: " (ga-tally rows))))
+                                 (false (gj-fail c2 "RC2 the record's counts equal the table's tally" (str-cat "the record holds no line [" (str-cat want "]"))))))
+                        (let (hd (str-cat "# bounds census over lib " (str-cat (ga-nth 0 tr) (str-cat " prog " (str-cat (ga-nth 1 tr) ";")))))
+                          (case (case (str-starts-with hd (ga-head tl))
+                                  (true (case (str-eq (ga-nth 2 tr) "tree")
+                                          (true (case (str-eq (ga-nth 3 tr) "tree")
+                                                  (true (case (ga-has-prefix "census mutant A: exit 1" rec)
+                                                          (true (ga-has-prefix "census mutant B: exit 1" rec))
+                                                          (false false)))
+                                                  (false false)))
+                                          (false false)))
+                                  (false false))
+                            (true (gj-ok c3 (str-cat "RC3 the table names lib " (str-cat (ga-nth 0 tr) (str-cat " and prog " (str-cat (ga-nth 1 tr) ", both trees; census mutants A and B recorded, exit 1"))))))
+                            (false (gj-fail c3 "RC3 the table names two repository trees and the record holds census mutants A and B"
+                                     (str-cat "header [" (str-cat (ga-head tl) (str-cat "], trees " (ga-get "trees" ls))))))))))))))))))))
+
+; ---- entry ---------------------------------------------------------------------
+(def gate-guard-audit-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (subs (ga-all "subject" ls))
+        (let (sa (ga-words (ga-get "shape-args" ls)))
+          (let (repo (ga-nth 0 sa))
+            (let (list (ga-nth 1 sa))
+              (let (r0 (ga-run "r0" (ga-get "r0" ls) repo list))
+                (let (mode (ga-mode r0))
+                  (let (c0 (case (<i mode 0)
+                             (true (gj-fail gj-zero "R0 the binary probe reads silent or trapping" (ga-show r0)))
+                             (false (gj-ok gj-zero (str-cat "R0 the binary probe reads " (case (=i mode 0) (true "silent") (false "trapping")))))))
+                      (let (reg (ga-os "reg" subs repo list)) (let (gtf (ga-os "gtf" subs repo list)) (let (apc (ga-os "apc" subs repo list)) (let (wire (ga-os "wire" subs repo list))
+                      (let (c1 (ga-line-row c0 reg "R1 rg-ends? \"a\" \".prog\"" "R1 false"))
+                      (let (c2 (ga-line-row c1 reg "R2 rg-top-prog? \"x\"" "R2 false"))
+                      (let (c3 (ga-line-row c2 (ga-os "grc" subs repo list) "R3 grc-ends \"a\" \".x.y\"" "R3 false"))
+                      (let (c4 (ga-line-row c3 (ga-os "gi" subs repo list) "R4 gi-exit-at \"exit 5\" 0" "R4 -1"))
+                      (let (c5 (ga-line-row c4 gtf "R5 gtf-exit-at \"exit 5\" 0" "R5 none"))
+                      (let (c6 (ga-line-row c5 gtf "R6 gtf-rej-line \"; want: exit 7\"" "R6 none"))
+                      (let (c7 (ga-line-row c6 (ga-os "gsr" subs repo list) "R7 gsr-layout-ok on 3 bytes" "R7 false"))
+                      (let (c8 (ga-line-row c7 (ga-os "gsh" subs repo list) "R8 gsh-layout-ok on 256 m-lines and nothing after" "R8 262912 false"))
+                      (let (c9 (ga-line-row c8 (ga-os "gur" subs repo list) "R9 gur-own-key \"lib/crypto/x\"" "R9 crypto/"))
+                      (let (c10 (ga-line-row c9 (ga-os "gp" subs repo list) "R10 gp-cut \"64\" \"ab\"" "R10 ab"))
+                      (let (c11 (ga-line-row c10 apc "R11 dec-str \"5\", no delimiter" "R11 s-err 0 no length delimiter"))
+                      (let (c12 (ga-line-row c11 apc "R12 dec-str \"9:ab\"" "R12 s-err 2 string past the frame"))
+                      (let (c13 (ga-line-row c12 apc "R13 dec-strs \"2\"" "R13 sl-err 0 no count delimiter"))
+                      (let (c14 (ga-line-row c13 apc "R14 dec-rends \"2\"" "R14 rl-err 0 no count delimiter"))
+                      (let (c15 (ga-line-row c14 apc "R15 dec-rows \"2\"" "R15 rr-err 0 no count delimiter"))
+                      (let (c16 (ga-line-row c15 apc "R16 dec-bool \"\" 0" "R16 b-err 0 short frame"))
+                      (let (c17 (ga-line-row c16 apc "R17 dec \"\" 0" "R17 p-err 0 short frame"))
+                      (let (c18 (ga-line-row c17 apc "R18 dec-frame \"ab\"" "R18 p-err 0 short frame"))
+                      (let (c19 (ga-line-row c18 wire "R19 wsplit1, 8 bytes, size field 4" "R19 none 8"))
+                      (let (c20 (ga-line-row c19 wire "R20 glob-iface, length field 100" "R20 []"))
+                      (let (c21 (ga-line-row c20 wire "R21 glob-iface, length field 0" "R21 []"))
+                      (let (c22 (ga-line-row c21 wire "R22 err-msg, length field 100" "R22 object 9 code 2: <message length past the body>"))
+                      (let (c23 (ga-line-row c22 (ga-os "eval" subs repo list) "R23 i-bput, a 5-byte cell at index 5" "R23 e-err bput: index outside the cell"))
+                      (let (c24 (ga-line-row c23 (ga-os "pin" subs repo list) "R24 pt-dump-go, first trimmed line \"ab\"" "R24 pin-bytes-no line 7: not the field offset 0"))
+                      (let (c25 (ga-r25-row c24 (ga-os "resolve" subs repo list)))
+                      (let (sh (ga-os "shape" subs repo list))
+                      (let (c27 (case sh
+                                  ((ga-out seen out)
+                                    (case (case (str-eq seen "ran, exit 0") (true (ga-has-prefix "census " (str-split "\n" out))) (false false))
+                                      (true (gj-ok c25 "R27 prog/shape-census.prog over prelude and wire: exit 0, its census line"))
+                                      (false (gj-fail c25 "R27 prog/shape-census.prog over prelude and wire" (str-cat seen ", no census line")))))))
+                      (let (ms (ga-all "mut" ls))
+                      (let (cm (case (str-eq (ga-labels ms) ga-mut-order)
+                                 (true (gj-ok c27 "M0 the 24 mutants are handed in, in the table's order"))
+                                 (false (gj-fail c27 "M0 the mutants handed in" (str-cat "got " (str-cat (ga-labels ms) (str-cat ", want " ga-mut-order)))))))
+                      (let (cmm (case (<i mode 0) (true cm) (false (ga-muts cm mode repo list subs ms))))
+                        (gj-tally "guard-audit" (ga-census cmm ls))))))))))))))))))))))))))))))))))))))))))))))

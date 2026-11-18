@@ -1,0 +1,11 @@
+; e314_grc.prog -- E314 Phase 116 subject (docs/elements/specs/E314-guard-audit-SPEC.md §4).
+; R3 grc-ends (prog/gate-run-cgroup.chiral)
+; Each line is a row id and the repaired function's answer on the input that
+; leaves its buffer before E314; prog/gate-guard-audit.chiral holds the goldens.
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "gate-run-cgroup")
+(def e314-b (-> Bool Str) (lam (b) (case b (true "true") (false "false"))))
+(def e314-say (=> Str Str Unit) (lam (r v) (do (put r) (put " ") (put v) (put "\n"))))
+(def compile-main (=> I64 I64)
+  (lam (n) (do (e314-say "R3" (e314-b (grc-ends "a" ".x.y"))) 0)))

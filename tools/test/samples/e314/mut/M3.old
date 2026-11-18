@@ -1,0 +1,4 @@
+(def grc-ends (-> Str Str Bool)
+  (lam (s suf)
+    (let (n (str-len s)) (let (k (str-len suf))
+      (and (<=i k n) (str-eq (str-sub s (- n k) n) suf))))))

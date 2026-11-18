@@ -1,0 +1,2 @@
+(def dec-strs (lam (src pos)
+  (case (read-count src pos) ((pair n p1) (dec-strs-n src p1 n)))))

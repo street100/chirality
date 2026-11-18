@@ -147,9 +147,15 @@
         (true (gtf-want-none))
         (false
           (let (k1 (gtf-digits l (+ j 5)))
-            (case (and (<i (+ j 5) k1) (str-eq (str-sub l k1 (+ k1 2)) " ="))
-              (true (gtf-want (str->i64 (str-sub l (+ j 5) k1)) "" (str-trim l)))
-              (false (gtf-exit-at l (+ j 1))))))))))
+            (case (<i (+ j 5) k1)
+              (false (gtf-exit-at l (+ j 1)))
+              (true
+                (case (<=i (+ k1 2) (str-len l))
+                  (false (gtf-exit-at l (+ j 1)))
+                  (true
+                    (case (str-eq (str-sub l k1 (+ k1 2)) " =")
+                      (true (gtf-want (str->i64 (str-sub l (+ j 5) k1)) "" (str-trim l)))
+                      (false (gtf-exit-at l (+ j 1))))))))))))))
 
 (declare gtf-run-want (-> (List Str) GtfWant))
 (def gtf-run-want
@@ -172,7 +178,11 @@
   (lam (l)
     (let (k0 (str-len gtf-want-pre))
       (let (k1 (gtf-digits l k0))
-        (case (and (<i k0 k1) (str-eq (str-sub l k1 (+ k1 3)) ", `"))
+        (case (case (<i k0 k1)
+                (false false)
+                (true (case (<=i (+ k1 3) (str-len l))
+                        (false false)
+                        (true (str-eq (str-sub l k1 (+ k1 3)) ", `")))))
           (false (gtf-want-none))
           (true
             (let (e (str-find-from l "`" (+ k1 3)))

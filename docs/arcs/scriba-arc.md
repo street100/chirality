@@ -106,3 +106,18 @@ schedule.
 touched none of the manas, catalog, runview or chat defs, because those need a
 live endpoint. A green S-series gate is therefore a claim about the editor's own
 state and says little about a run.
+
+### Rows opened by the guard audit, 2026-11-18
+
+`E314` step 5 read every producer of an offset the cursor slices read
+(`docs/elements/specs/E314-guard-audit-SPEC.md` §3 step 5; the reading is in
+`records/bounds-census.md`). Two producers break `0 <= off <= len text`, and the
+one `prog/scriba` repair the SPEC names was held for this lane. The sites resting
+on each stay C3 in `tools/bounds-census/census.tsv` with the row as owner, and
+`E176` step 3 waits on all three. No `prog/scriba` file was edited.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `scriba/S13` | `region-between` (`prog/scriba/mark-region.chiral:106-123`) slices the mark's snapshot text at point's offset in the current text. A mark set at offset 0 of an empty buffer, then `abc` inserted and the region taken, slices `""` from 0 to 3. Sites: `mark-region.chiral:115`, `:121` | marks | law | new | 2 | open | unminted |
+| `scriba/S14` | the named-mark jump `` `{c} `` (`prog/scriba/command-loop.chiral:573-575`) puts the point at the offset `m{c}` stored (`:567`, `kill-ring.chiral:115-119`), which no edit moves. `ma` at offset 5 of `hello world`, `dd`, then `` `a `` leaves the point at 5 in an empty text, and the next insert slices `""` from 0 to 5. Every slice that reads the point's offset rests on it: the 20 other scriba cursor sites and `lib/protocol/render.chiral:712`, 21 C3 rows | marks | law | new | 2 | open | unminted |
+| `scriba/S15` | `str-trunc` (`prog/scriba/command-loop.chiral:473-477`) slices `(str-sub s 0 n)` with `n = cols - 1`, so a terminal below one column reads `n < 0`. The repair `E314` specified, `(<i n 0)` answering `""` first, was held because `prog/scriba` carries another lane's uncommitted edits | render | law | new | 2 | open | unminted |

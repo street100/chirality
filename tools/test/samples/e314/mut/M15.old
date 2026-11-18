@@ -1,0 +1,2 @@
+(def dec-rows (lam (src pos)
+  (case (read-count src pos) ((pair n p1) (dec-rows-n src p1 n)))))

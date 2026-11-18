@@ -408,7 +408,7 @@
 (def rg-ends? (-> Str Str Bool)
   (lam (s suf)
     (let (n (str-len s)) (let (k (str-len suf))
-      (and (<=i k n) (str-eq (str-sub s (- n k) n) suf))))))
+      (case (<=i k n) (false false) (true (str-eq (str-sub s (- n k) n) suf)))))))
 
 ; the floor import at a line start.
 (def rg-imports? (-> Str Bool)
@@ -880,9 +880,11 @@
 
 (def rg-top-prog? (-> Str Bool)
   (lam (rel)
-    (and (str-starts-with rg-prog-dir rel)
-         (and (rg-ends? rel ".prog")
-              (<i (str-find (str-sub rel (str-len rg-prog-dir) (str-len rel)) "/") 0)))))
+    (case (str-starts-with rg-prog-dir rel)
+      (false false)
+      (true (case (rg-ends? rel ".prog")
+              (false false)
+              (true (<i (str-find (str-sub rel (str-len rg-prog-dir) (str-len rel)) "/") 0)))))))
 
 ; the run set's non-comment lines, trimmed, read once per census.
 (def rg-code-lines (-> (List Str) (List Str))

@@ -157,15 +157,28 @@
 (def read-len   (lam (src pos) (read-num src pos ":" 0)))
 (def read-count (lam (src pos) (read-num src pos ";" 0)))
 
+; read-num reads one byte per step until `delim`, so every decoder that calls it
+; first shows the delimiter at or after pos: then each step reads pos <= d < len.
 (def dec-str (lam (src pos)                                ; str-sub = [start,end)
-  (case (read-len src pos)
-    ((pair len p2) (s-ok (str-sub src p2 (+ p2 len)) (+ p2 len))))))
+  (case (<i (str-find-from src ":" pos) 0)
+    (true (s-err "no length delimiter" pos))
+    (false
+      (case (read-len src pos)
+        ((pair len p2)
+          (case (and (<=i 0 len) (<=i (+ p2 len) (str-len src)))
+            (true (s-ok (str-sub src p2 (+ p2 len)) (+ p2 len)))
+            (false (s-err "string past the frame" p2)))))))))
 (def dec-bool (lam (src pos)
-  (let ((c (str-sub src pos (+ pos 1))))
-    (case (str-eq c "1") (true (b-ok true (+ pos 1))) (false (b-ok false (+ pos 1)))))))
+  (case (<i pos (str-len src))
+    (false (b-err "short frame" pos))
+    (true
+      (let ((c (str-sub src pos (+ pos 1))))
+        (case (str-eq c "1") (true (b-ok true (+ pos 1))) (false (b-ok false (+ pos 1)))))))))
 
 (def dec-strs (lam (src pos)
-  (case (read-count src pos) ((pair n p1) (dec-strs-n src p1 n)))))
+  (case (<i (str-find-from src ";" pos) 0)
+    (true (sl-err "no count delimiter" pos))
+    (false (case (read-count src pos) ((pair n p1) (dec-strs-n src p1 n)))))))
 (def dec-strs-n (lam (src pos n)
   (case (=i n 0)
     (true (sl-ok nil pos))
@@ -178,7 +191,9 @@
         ((s-err m p) (sl-err m p)))))))
 
 (def dec-rends (lam (src pos)
-  (case (read-count src pos) ((pair n p1) (dec-rends-n src p1 n)))))
+  (case (<i (str-find-from src ";" pos) 0)
+    (true (rl-err "no count delimiter" pos))
+    (false (case (read-count src pos) ((pair n p1) (dec-rends-n src p1 n)))))))
 (def dec-rends-n (lam (src pos n)
   (case (=i n 0)
     (true (rl-ok nil pos))
@@ -191,7 +206,9 @@
         ((p-err m p) (rl-err m p)))))))
 
 (def dec-rows (lam (src pos)
-  (case (read-count src pos) ((pair n p1) (dec-rows-n src p1 n)))))
+  (case (<i (str-find-from src ";" pos) 0)
+    (true (rr-err "no count delimiter" pos))
+    (false (case (read-count src pos) ((pair n p1) (dec-rows-n src p1 n)))))))
 (def dec-rows-n (lam (src pos n)
   (case (=i n 0)
     (true (rr-ok nil pos))
@@ -205,6 +222,9 @@
 
 ; ─── dec: tag → reconstruct the SAME sum; s/h re-verify their block-id ──────────
 (def dec (lam (src pos)
+  (case (<i pos (str-len src))
+  (false (p-err "short frame" pos))
+  (true
   (let ((tag (str-sub src pos (+ pos 1))))
     (cond
       ((str-eq tag "t")
@@ -280,7 +300,10 @@
         (case (dec-rends src (+ pos 1))
           ((rl-ok children p2) (p-ok (r-row children) p2))
           ((rl-err m p) (p-err m p))))
-      (else (p-err (str-cat "bad tag " tag) pos))))))     ; malformed = a VALUE
+      (else (p-err (str-cat "bad tag " tag) pos))))))))     ; malformed = a VALUE
 
 (def dec-frame (lam (frame)                                ; strip APC intro (2) + ST (2)
-  (let ((n (str-len frame))) (dec (str-sub frame 2 (- n 2)) 0))))
+  (let ((n (str-len frame)))
+    (case (<=i 4 n)
+      (false (p-err "short frame" 0))
+      (true (dec (str-sub frame 2 (- n 2)) 0))))))

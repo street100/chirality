@@ -1,0 +1,15 @@
+; e314_pin.prog -- E314 Phase 116 subject (docs/elements/specs/E314-guard-audit-SPEC.md §4).
+; R24 pt-dump-go (lib/evidence/pin-text.chiral)
+; Each line is a row id and the repaired function's answer on the input that
+; leaves its buffer before E314; prog/gate-guard-audit.chiral holds the goldens.
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "evidence/pin-text")
+(def e314-say (=> Str Str Unit) (lam (r v) (do (put r) (put " ") (put v) (put "\n"))))
+(def e314-at (-> Str Str I64 Str) (lam (k m p) (str-cat k (str-cat " " (str-cat (i64->str p) (str-cat " " m))))))
+(def e314-pb (-> PinBytesR Str)
+  (lam (r) (case r ((pin-bytes b) (str-cat "pin-bytes " (i64->str (blen b)))) ((pin-bytes-no w) (str-cat "pin-bytes-no " (pin-why-show w))))))
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (do (e314-say "R24" (e314-pb (pt-dump-go (cons "  ab  " nil) 7 0 (the (List Bytes) nil))))
+        0)))

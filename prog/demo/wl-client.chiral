@@ -9,6 +9,7 @@
 
 (import "prelude/prelude")
 (import "ports/ports")
+(import "prelude/string")
 (import "protocol/wire")
 (import "demo/mood")
 (import "demo/sprites")
@@ -146,7 +147,7 @@
       (case (env-view e0 "WAYLAND_DISPLAY")
         ((env-none e1) (do (env-close e1) (halt Str "WAYLAND_DISPLAY not set")))
         ((env-r wd e1)
-          (case (str-eq (str-sub wd 0 1) "/")
+          (case (str-starts-with "/" wd)
             (true (do (env-close e1) wd))
             (false
               (case (env-view e1 "XDG_RUNTIME_DIR")

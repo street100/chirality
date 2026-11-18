@@ -1,0 +1,16 @@
+; e314_gtf.prog -- E314 Phase 116 subject (docs/elements/specs/E314-guard-audit-SPEC.md §4).
+; R5 gtf-exit-at, R6 gtf-rej-line (prog/gate-test-floor.chiral)
+; Each line is a row id and the repaired function's answer on the input that
+; leaves its buffer before E314; prog/gate-guard-audit.chiral holds the goldens.
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "gate-test-floor")
+(def e314-b (-> Bool Str) (lam (b) (case b (true "true") (false "false"))))
+(def e314-say (=> Str Str Unit) (lam (r v) (do (put r) (put " ") (put v) (put "\n"))))
+(def e314-w (-> GtfWant Str)
+  (lam (w) (case w ((gtf-want-none) "none") ((gtf-want c nd lw) (str-cat "want " (i64->str c))))))
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (do (e314-say "R5" (e314-w (gtf-exit-at "exit 5" 0)))
+        (e314-say "R6" (e314-w (gtf-rej-line "; want: exit 7")))
+        0)))

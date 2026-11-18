@@ -1,0 +1,26 @@
+; e314_apc.prog -- E314 Phase 116 subject (docs/elements/specs/E314-guard-audit-SPEC.md §4).
+; R11 to R18, the decoders of lib/protocol/apc.chiral
+; Each line is a row id and the repaired function's answer on the input that
+; leaves its buffer before E314; prog/gate-guard-audit.chiral holds the goldens.
+(import "prelude/prelude")
+(import "ports/stdio")
+(import "protocol/apc")
+(def e314-say (=> Str Str Unit) (lam (r v) (do (put r) (put " ") (put v) (put "\n"))))
+(def e314-at (-> Str Str I64 Str) (lam (k m p) (str-cat k (str-cat " " (str-cat (i64->str p) (str-cat " " m))))))
+(def e314-sr (-> SR Str) (lam (r) (case r ((s-ok v p) (e314-at "s-ok" v p)) ((s-err m p) (e314-at "s-err" m p)))))
+(def e314-br (-> BR Str) (lam (r) (case r ((b-ok v p) (e314-at "b-ok" "-" p)) ((b-err m p) (e314-at "b-err" m p)))))
+(def e314-slr (-> SLR Str) (lam (r) (case r ((sl-ok v p) (e314-at "sl-ok" "-" p)) ((sl-err m p) (e314-at "sl-err" m p)))))
+(def e314-rlr (-> RLR Str) (lam (r) (case r ((rl-ok v p) (e314-at "rl-ok" "-" p)) ((rl-err m p) (e314-at "rl-err" m p)))))
+(def e314-rrr (-> RRR Str) (lam (r) (case r ((rr-ok v p) (e314-at "rr-ok" "-" p)) ((rr-err m p) (e314-at "rr-err" m p)))))
+(def e314-pr (-> PR Str) (lam (r) (case r ((p-ok v p) (e314-at "p-ok" "-" p)) ((p-err m p) (e314-at "p-err" m p)))))
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (do (e314-say "R11" (e314-sr (dec-str "5" 0)))
+        (e314-say "R12" (e314-sr (dec-str "9:ab" 0)))
+        (e314-say "R13" (e314-slr (dec-strs "2" 0)))
+        (e314-say "R14" (e314-rlr (dec-rends "2" 0)))
+        (e314-say "R15" (e314-rrr (dec-rows "2" 0)))
+        (e314-say "R16" (e314-br (dec-bool "" 0)))
+        (e314-say "R17" (e314-pr (dec "" 0)))
+        (e314-say "R18" (e314-pr (dec-frame "ab")))
+        0)))
