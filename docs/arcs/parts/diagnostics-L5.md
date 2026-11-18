@@ -901,3 +901,5 @@ names the orphan, with the mint declared a no-op. This is that run.
 
 Every `E#` named here is already minted. The one deferral, question 4, names a
 roster row that is **owed and not opened**, per the deferral rule.
+
+⚑ *2026-11-18, session reading on question 7:* the author's direction of 2026-11-17 (`.planning/DISPATCH-QUEUE.md`, the hole track block) puts the important holes first, and `str-sub` and `bslice` reading outside their buffer is one (PRB-47, PRB-116), so this session sequences `E176` now, ahead of the other Lane A candidate; the reading is the session's and open to the author's veto. `j < i` trapping is covered by the ruling at `records/author-calls.md:97`: an out-of-range request stops the program and never returns a wrong value.
