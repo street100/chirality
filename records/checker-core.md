@@ -262,3 +262,17 @@ its FLAGs as measurements it bears.
 - evidence: `docs/elements/specs/E271-refine-empty-SPEC.md` §2 table, step 0, step 1, §4 M1/R3/R4, §5 (10 ⚑ lines); `lib/typing/kernel.chiral:560`, `:793`, `:1754-1764`, `:1806-1832`; `lib/typing/diag.chiral:100-119`, `:457-510`; `tools/test/arity.sh:549-550`, `:562-577`; `prog/gate-test-floor.chiral:299-306`; `tools/test/test-floor.sh:108-111`; probe sources in the session scratchpad `w271p/`.
 - checked:  2026-11-18
 - element:  `checker-core/CK34` (`E271`)
+
+### CK-28 `E270`'s SPEC revisited against the drift since its audit: the `v-pi` pattern takes `E260`'s mark, and `port-gate` is built
+
+- state:    FIXED
+- claim:    `docs/elements/specs/E270-entry-type-SPEC.md` (audited 2026-11-07 at `ed7c0c9c`) cased the entry's type as `(v-pi q s d c)`, read `port-gate` as unbuilt, `Judg` at 46 arms with M7's needle at `diag.chiral:116`, Phase 12's selectors at `test-floor.sh:42-44` with nine `gtf-ka` rows and eleven reject files, and four `compile-front` callers.
+- measured: **AMEND.** At `1e4fa624`, `E260` gave `v-pi` a fifth field, the mark (`lib/typing/kernel.chiral:27`, `:778`). The judgment's pattern becomes `(v-pi q s d c m)` with the mark unread, and a new admitted row A7, `(=>1 I64 I64)`, checks OK and runs to exit 9 on `b86dbacf`. `port-gate` is in `front-load` (`lib/lowering/compile-front.chiral:525-526`, `E261`), and the order is unchanged. `Judg` reads 50 (`tools/test/arity.sh:549`), M7 51 (`:572`), the needle at `diag.chiral:120`, so after `E271` this element moves them to 52 and 53. Phase 12's reject selector is `test-floor.sh:110`, with sixteen files, nineteen after `E269` and `E271`, and twenty after this element, and `gtf-known-accept` holds six rows (`prog/gate-test-floor.chiral:299-306`), none naming the fixture. `tools/test/samples/e284/op-probe.prog:100` is a fifth `compile-front` caller over an admitted `(=> I64 I64)`. Phase 68 is unclaimed. The entry reader finds the same six shapes over 585 files. P1, P5, P7, R5 to R7, A5 and A6 re-run on `b86dbacf` all check OK. The SPEC side moved and the design's rule holds.
+- evidence: the SPEC's ⚑ notes dated 2026-11-18 (§1, §2 table, step 0, step 1, §4 A7, §5); `lib/typing/kernel.chiral:27`, `:778`, `:1024-1051`; `lib/lowering/compile-front.chiral:517-534`; `lib/typing/diag.chiral:100-120`, `:457-510`; `tools/test/arity.sh:549`, `:568`, `:572`; `tools/test/test-floor.sh:108-111`; `prog/gate-test-floor.chiral:299-306`; probe log `/tmp/claude-0/-workspace-chirality/294b32ac-ed81-436c-ae2b-3410918ebd27/scratchpad/w270/probes.log`
+- checked:  2026-11-18
+- element:  `E270`, SPEC `audited` with this amendment. It builds after `E269`, `E322` and `E271`, and step 0 re-takes the order-conditional counts.
+
+## Notes for the caller
+- Prior art: FD-162 (`records/findings.md:5298`) is unchanged by the trigger. For the mark, FD-158 (`:5226`) bounds a closure's qualifier by its captures, and nothing published refuses a linear closure called once. GHC/Rust research is still owed, as the SPEC already states.
+- The design `docs/arcs/parts/checker-core-CK33.md:216` still spells `v-pi q s D C` with "`q` and `s` are unread". It is not edited (out of scope). A later doc-audit could add the mark.
+- Nothing committed, nothing under records/ written, /workspace/chirality untouched.
