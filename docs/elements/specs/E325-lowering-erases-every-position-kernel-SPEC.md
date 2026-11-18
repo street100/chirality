@@ -3,7 +3,7 @@ element: E325
 slug: lowering-erases-every-position-kernel
 title: "**The lowering erases every position the kernel erases: an argument at a q0 domain of a local head and a q0 constructor field compute …"
 design: arcs/parts/lowering-and-emit-LE60.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -31,7 +31,7 @@ compiler and its Phase 122. `s1` exits 0 without it (design §2, the case binder
   `f2`, `f4`, `f6`, `f9`, `f10`, `f12`, `f13`, `f14`, `c4`, `q4` exit 7 where the shipped binary
   runs `g` until `timeout 5` kills it (124); GAP-32's case (`g32`, `g32l`) exits 4 where it is
   refused; `s1` exits 7; the compiler's own bytes do not move.
-- **Chosen shape:** L1 with F1 (design §5, `docs/arcs/parts/lowering-and-emit-LE60.md:368-378`).
+- **Chosen shape:** L1 with F1 (design §5, `docs/arcs/parts/lowering-and-emit-LE60.md:358-366`).
   At `rw-app-disp`'s local-head arm each argument at a `q0` domain of `hty` becomes
   `(c-lit-i 0)`. `NDCtor` and `DCtor` carry every field's declared quantity, `(qs (List I64))`,
   beside `ftys` over the kept fields; `field-tys->n` lowers only fields of non-zero quantity;
@@ -44,7 +44,7 @@ compiler and its Phase 122. `s1` exits 0 without it (design §2, the case binder
   `LE57` folds `LE61`); a type argument at a quantity-ω domain (`tw`, charged by the kernel,
   refused by name); typing a nested case's or an inner lambda's binders (`LE62`); dispatchers
   keyed by erased mask (Shape L2) and the slot that stays and holds 0 (Shape F2), both rejected
-  at design `:374-377`; a per-pass value check (`enforcement/N23`).
+  at design `:362-364`; a per-pass value check (`enforcement/N23`).
 
 **Prior art.** `records/findings.md` FD-64 (`:2037`): Idris 2's quantity 0, Agda, Rocq, F* and
 Dependent Haskell keep data their erasure discipline marks irrelevant out of run-time code. Lean
@@ -57,17 +57,17 @@ the kernel's `qeq` (`lib/typing/kernel.chiral:813`, `:1002`) under `E322`'s case
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| `rw-app-disp`, `lib/lowering/upper/closconv.chiral:1250-1262`; the dispatched spine `:1259` | `hty` is in hand at the local-head arm and the spine is built there | `ty-of` answers `hty` at `:1254`; `:1259` builds `(cspine (c-global an) (cons (app-head t) rspine))`; Core's Pi is `(c-pi q e n dom cod)` with an `I64` quantity (`:72`) | agrees: the blank wraps `rspine` at `:1259` alone, in place |
+| `rw-app-disp`, `lib/lowering/upper/closconv.chiral:1250-1262`; the dispatched spine `:1259` | `hty` is in hand at the local-head arm and the spine is built there | `ty-of` answers `hty` at `:1254`; `:1259` builds `(cspine (c-global an) (cons (app-head t) rspine))`; Core's Pi is `(c-pi (q I64) (eff Core) (bname Str) (dom Core) (cod Core))` (`lib/surface/surface.chiral:61`) | agrees: the blank wraps `rspine` at `:1259` alone, in place |
 | a helper's declare in `closconv.chiral` | the prototype inserted five lines at `:1219` | no def in the file is used above its definition without a `declare` (scan of all 150 defs, 107 declares); line citations into these files are dense (`E322` SPEC §2 counts 81 files citing its own ranges) | constrains: `q0-blank`'s def is appended after the file's last line, and its declare joins the line of `(declare u-akey (-> I64 Core))` (`:1218`), so no line below moves |
 | Phase 57's mutant M5, `tools/test/closure-dispatch.sh:141` | not named | its needle is the `<=i` line `:1256`, which this build leaves alone | agrees |
-| Phase 57's row R19, `prog/gate-closure-dispatch.chiral:194-195`, header `:34` | not named | R19 records `e256_erased_arg` as refused, "usep does not lower", under the law "a closure applied to an erased argument is refused before the closure pass"; the fixture is GAP-32's shape, `(f I64 7)` at `f : (-> (0 A (type 0)) A A)`. Run at `9b21fc0a`: refused on the shipped binary (`call target not lowered: usep`), **exit 7 on `G1`** | constrains: the build re-records R19 as status 0, `exit 7`, with its law restated; R20's coupling (`:330`) keys on the id and is kept. R29 (`e256_erased_unused`) exits 21 on both, unchanged |
-| the peel's map, `lib/lowering/compile-front.chiral:128-145`, `:309-312`, `:344`, `:360`, `:263` | a map keyed by data type and constructor replaces the prototype's string key `"#c" dn "#" cn` | `#` is an atom character (`lib/surface/sexp.chiral:72-74` ends an atom only at whitespace, parentheses, `"` and `;`), so the string key collides: type `A` with constructor `b#c` and type `A#b` with `c` give one key. `em` is `(List (Pair Str (List I64)))` in thirteen declares (`:131`, `:141-145`, `:263`, `:309-312`, `:344`, `:360`); line `:128` is the comment `ErMap = (List (Pair Str (List I64)))` | constrains: `:128` becomes the declaration of `ErMap`, two fields, the globals' list and a list keyed by `(Pair Str Str)`; the thirteen declares retype `em` in place; `emap-get` takes `ErMap` and reads the first field, so its four call sites (`:160-161`, `:320`) stay as written |
+| Phase 57's row R19, `prog/gate-closure-dispatch.chiral:194-195`, header `:34` | not named | R19 records `e256_erased_arg` as refused, "usep does not lower", under the law "a closure applied to an erased argument is refused before the closure pass"; the fixture is GAP-32's shape, `(f I64 7)` at `f : (-> (0 A (type 0)) A A)`. Run at `9b21fc0a`: refused on the shipped binary (`call target not lowered: usep`), **exit 7 on `G1`** | constrains: the build re-records R19 as status 0, `exit 7`, with its law restated; R20's couplings (`:330`, `:343`) key on the id and are kept. R29 (`e256_erased_unused`) exits 21 on both, unchanged. Each of Phase 57's fifteen mutants is pinned on its whole red set (`:44-47`, the pins `:365-379`), and R19 now runs through `$applyn2`'s exact arm: on a mutant built from `G1`, M1 (the exact arm reads its supplied arguments in reverse) makes R19 exit 0 and M13 leaves it at 7 (§6) | constrains: R19 joins at least M1's red set; the build measures R19 under all fifteen mutants and re-pins each set it joins, the comment above the pins (`:348-362`) naming the change as it names the 2026-11-06 measurement |
+| the peel's map, `lib/lowering/compile-front.chiral:128-145`, `:309-312`, `:344`, `:360`, `:263` | a map keyed by data type and constructor replaces the prototype's string key `"#c" dn "#" cn` | `#` is an atom character (`lib/surface/sexp.chiral:72-74` ends an atom only at whitespace, parentheses, `"` and `;`), so the string key collides: type `A` with constructor `b#c` and type `A#b` with `c` give one key. `em` is `(List (Pair Str (List I64)))` in thirteen declares (`:131`, `:141-145`, `:263`, `:309-312`, `:344`, `:360`); line `:128` is the comment `ErMap = (List (Pair Str (List I64)))` | constrains: `:128` becomes the declaration of `ErMap`, two fields, the globals' list and a list keyed by `(Pair Str Str)`; the thirteen declares retype `em` in place; `emap-get` takes `ErMap` and reads the first field, so its four call sites (`:160-161`, `:320`) stay as written; its def at `:132` recurses on the list's tail, so the walk moves to an appended list walker and `:132` unwraps `gs` into it |
 | the `t-con` arm `:169` and its mirror `ncore-blame` `:325` | both drop a `q0` field's argument | `tnc-keep` (`:174-182`) and `ncore-blame-keep` (`:335-339`) already drop by a position list | agrees: each arm calls the keeper with `(fmap-get em dn cn)`, one line each, in place |
 | `field-tys->n` `:374-380`, `ctors->n` `:388` | lowers kept fields; `ndctor` gains the quantities | `Field` is `(field (q I64) fname fty)` (`lib/surface/data.chiral:32`); a field written without a quantity parses at 2 (`lib/surface/parse.chiral:586`); `qty->i` encodes ω as 2 (`compile-front.chiral:31`) | agrees: `field-tys->n` skips `q = 0` inside its existing lines; `ctors->n` passes `(field-qs fields)` |
 | the bridge, `compile-front.chiral:486` | the map is built from `sig-datas` beside the globals' and prims' | one line builds `(emap-app (build-emap …) (build-pmap …))` | constrains: a new `build-ermap sig` builds the `ErMap`, called at `:486` and by the layout unit program (§3 step 3), so both read one construction |
 | `NDCtor`, `lib/lowering/lowspec.chiral:69`; `DCtor`, `lib/lowering/tal/ssa.chiral:52`; `ndctors->dctors`, `lib/lowering/compile-back.chiral:76-77` | a third field on each | one line each; one construction of each in `lib/` (`compile-front.chiral:388`, `compile-back.chiral:77`) | agrees |
 | the `dctor` patterns: `check.chiral:115`, `:306`; `erase.chiral:57`, `:83`, `:87`, `:111`, `:217`; `lower.chiral:170` | each gains a binder | eight patterns, each one line | agrees |
-| `tail-branches`, `lower.chiral:416-426` | binds kept registers, defines erased ones by `i-const 0` | `tail` takes a leading instruction list (`:282`, `:390`), which the prototype passed as the placeholders; `append-binders` (`:208`) pairs registers with field types | agrees: three appended helpers walk `qs` beside the registers; `lower.chiral` cannot import `compile-front` (`compile-front.chiral:11-12`), so they read `qs` directly. Their names avoid `E322`'s `arm-keep`, `arm-survivors`, `arm-head-dn`, `arm-dn`, `arm-ctx`, which load into the same compiler |
+| `tail-branches`, `lower.chiral:416-426` | binds kept registers, defines erased ones by `i-const 0` | `tail` takes a leading instruction list (`:282`, `:390`), which the prototype passed as the placeholders; `append-binders` (`:208`) pairs registers with field types | agrees: three appended helpers walk `qs` beside the registers; `lower.chiral` and `compile-front` share no import across the `Term` name collision (`compile-front.chiral:11-12`), so they read `qs` directly. Their names avoid `E322`'s `arm-keep`, `arm-survivors`, `arm-head-dn`, `arm-dn`, `arm-ctx`, which load into the same compiler |
 | the `ndctor` patterns in `prog/` and `tools/` | design §2: 35 constructions on 29 lines beside 11 in `lib/` | every `ndctor` occurrence outside `lib/` is a pattern: `prog/e186-capture-fields.prog:171`, `:180`, `:213`, `:231`, `:246`, `:259` (and the comment `:18`), `prog/e256-closure-dispatch.prog:63`, `prog/e258-seal-probe.prog:45`, `tools/test/samples/e284/op-probe.prog:63`; the `dctor` constructions are `prog/e265-transparent.prog` (21 on 15 lines from `:29`) and `tools/test/tal-check.sh:170-178` (4) | constrains: a pattern gains a binder; a construction gains a `qs` holding one `2` per field type, the quantity of a field declared without one |
 | the corpus, `tools/test/samples/e39/corpus.tsv` | `c22_written`'s ELF unmoved (design §2) | `prose-lint` loads `closconv.chiral` (`E322` SPEC §2), so its blob moves with any edit there | constrains: `prose-lint`'s `blob-sha256` and `elf-sha256` cells are re-recorded in the build commit, verdict and observation unchanged; `c22_written`'s cells hold |
 | the phase number | design: one `run_phase` line | `tools/test/run-tests.sh` holds phases up to 100 (and an uncommitted Phase 46 from another lane); SPECs claim 101 to 123, `E322` Phase 122 and `E323` Phase 123 (`docs/elements/specs/E323-every-def-lowers-at-types-SPEC.md`); nothing in `docs`, `records`, `.planning` or `tools` names 124 | constrains: Phase 124 |
@@ -98,7 +98,7 @@ build rule, and whichever lands second re-reads the lines it edits at its own st
 |---|---|---|---|
 | `E322` (SPEC audited, unbuilt; **lands first**) | `closconv.chiral`, `corpus.tsv`'s `prose-lint` row, `run-tests.sh` | `:25-26`, `:418`, `:437-438`, `:734-743`, `:767-776`, `:861-888`, `:1224`, `:1238-1239`, `:1329-1335`, appended defs | `:1218`, `:1259`, an appended def |
 | `E294` (audited, unbuilt) | `ssa.chiral`, `erase.chiral`, `check.chiral`, `lower.chiral`, `compile-front.chiral`, `compile-back.chiral`, `op-probe.prog`, `tal-check.sh`, `corpus.tsv` | `tt-case` gains `dn`; `erase.chiral:56-67`, `:73-83` rewritten; `case-sty` re-signed with the count above | the patterns of §2, `DCtor`'s line, `tail-branches` |
-| `E323` (SPEC audited, unbuilt) | `compile-front.chiral`, `prog/gate-closure-dispatch.chiral`, `run-tests.sh` | Phase 57 rows R17, R24, R28 (`:190`, `:200`, `:208`) | R19 (`:194-195`) and `:34` |
+| `E323` (SPEC audited, unbuilt) | `compile-front.chiral`, `prog/gate-closure-dispatch.chiral`, `run-tests.sh` | Phase 57 rows R17, R24, R28 (`:190`, `:200`, `:208`); six red sets re-pinned, M6, M7, M9, M10, M12, M14 (`:370-378`) | R19 (`:194-195`), `:34`, and the red sets R19 joins in the same pin lines `:365-379` and comment `:348-362`: whichever lands second re-measures all fifteen sets on its own candidate |
 | `E83` (audited) | `lowspec.chiral`, `ssa.chiral`, `compile-back.chiral`, `check.chiral`, `erase.chiral`, `lower.chiral`, the three `prog/` probes, `tal-check.sh` | reads a cell's size class from `DCtor`'s field count (E83 SPEC `:112`, `:221`) | after this build that count is `ftys`' length, the kept fields, which is the cell's size; its word "declared" at `:112` then names `qs` and is its step 0's to re-read |
 | `E300` (audited) | `ssa.chiral`, `erase.chiral`, `compile-front.chiral`, `closconv.chiral` | `hdecl-dctors` builds `dctor` from a hand-written declaration (E300 SPEC `:130`) | whichever lands second gives that construction a `qs`, one `2` per field |
 | `E310`, `E316` (audited) | `closconv.chiral`, `lower.chiral`, `compile-front.chiral`, the `prog/` probes | `closconv.chiral:1112`, `:1350-1351`, `:1440`, `:1475` (E310); `lower.chiral` and `compile-front.chiral` per their SPECs | disjoint lines; appended defs land after whatever is last |
@@ -141,7 +141,8 @@ carrier (design §5 question 4).
     `(dctor (cn Str) (ftys (List TalTy)) (qs (List I64)))`; `ndctors->dctors` carries `qs`.
   - `compile-front.chiral:128`: `(data ErMap () (ermap (gs (List (Pair Str (List I64)))) (fs (List (Pair (Pair Str Str) (List I64))))))`,
     the comment at `:129-130` kept. The thirteen declares take `ErMap` for `em`. `emap-get m g`
-    reads `gs`. Appended: `fmap-get em dn cn`, the positions stored under the pair, `nil` when
+    reads `gs` through an appended list walker holding `:132`'s present recursion, and `:132`
+    becomes the unwrap, one line. Appended: `fmap-get em dn cn`, the positions stored under the pair, `nil` when
     absent; `field-qs fs`, each field's `q`; `fq-erased qs pos`, the positions holding 0;
     `build-fmap ds`, one entry per constructor holding a `q0` field; `build-ermap sig`,
     `(ermap (emap-app (build-emap (sig-globals sig)) (build-pmap (sig-prims sig))) (build-fmap (sig-datas sig)))`.
@@ -163,15 +164,19 @@ carrier (design §5 question 4).
 - **Target:** `prog/e186-capture-fields.prog`, `prog/e256-closure-dispatch.prog`,
   `prog/e258-seal-probe.prog`, `tools/test/samples/e284/op-probe.prog` (patterns);
   `prog/e265-transparent.prog`, `tools/test/tal-check.sh` (constructions);
-  `prog/gate-closure-dispatch.chiral:34`, `:194-195`; `tools/test/samples/e39/corpus.tsv`.
+  `prog/gate-closure-dispatch.chiral:34`, `:194-195`, the pins `:365-379` and their comment
+  `:348-362`; `tools/test/samples/e256_erased_arg.prog:1`; `tools/test/samples/e39/corpus.tsv`.
 - **Change:** each pattern gains a binder. Each construction gains a `qs` with one `2` per field
   type: in `tal-check.sh`, `lnil` and `lempty` `nil`, `lcons` two, `bx` one. R19 becomes
   `(gcd-row "R19" "e256_erased_arg" 0 "exit 7" "h2: a closure applied at an erased domain runs with the argument blanked, 7" "…")`,
-  its law naming this element, and `:34` moves R19 to the running rows. `prose-lint`'s two hash
-  cells are re-recorded from the candidate.
+  its law naming this element; `:34` reads R18 alone as refused and names R19 as running to 7,
+  in place, so no other header line moves; the fixture's header line `:1` says it runs. Every
+  pin R19 joins on the candidate gains it (M1 at least, measured), and the comment records the
+  measurement. `prose-lint`'s two hash cells are re-recorded from the candidate.
 - **Size:** S, about 40 one-line edits.
 
-Steps 1 to 3 are one build: `build-new`, the gate, promote, generations from the same blob, a
+Steps 1 to 3 are one build: `build-new`, the gate (step 4's Phase 124 written and run against
+the candidate, Phase 57 with its re-pinned sets, Phase 58 with the new corpus cells), promote, generations from the same blob, a
 non-empty check before every `cmp`, a stop at `C4`
 (`docs/definitions/working-discipline.md:19-53`). A comment-only edit counts. The design
 measured `C1 == C2` on the prototype (`F1 == F2`, and `G1 == G2` with `E322`'s shape), because
@@ -231,7 +236,7 @@ a later `C2 == C3` would otherwise read as a correct build.
   cells the ledger row names: M1 `f2`, `f6`, `f12`, `c4`, `g32`, `g32l`; M2 `f4`, `f9`, `f10`,
   `f13`, `f14`, `q4`; M3 `f4`, `f9`, `f10`; M4 `s1`; M5 the layout row. Other mutant cells are
   the design's prediction; a mutant meeting its named cells and differing elsewhere is reported
-  and the phase stays green. Phase 57 reads green with R19 at exit 7.
+  and the phase stays green. Phase 57 reads green with R19 at exit 7 and its red sets re-pinned on the candidate.
 - **Named phase:** Phase 124, `tools/test/erase-q0.sh`.
 - **Mutant:** M1 puts back the computed argument at a local head and reddens the dispatch
   rows; M2 keeps every constructor argument against the kept field types and refuses every
@@ -242,7 +247,7 @@ a later `C2 == C3` would otherwise read as a correct build.
   by refusal; the layout row and M5 close them as layout rows, since a slot kept at 0 passes
   every run row and fails the layout reading.
 - **Done when:** Phase 124 reads green on the promoted compiler with all five mutants red on
-  their named cells, Phase 57 green with R19 re-recorded, the build converged at `C1 == C2`, and
+  their named cells, Phase 57 green with R19 re-recorded and every red set it joins re-pinned, the build converged at `C1 == C2`, and
   `prose-lint`'s corpus row holds new hash cells with its verdict and observation unchanged.
 
 ## 5. Residue and links
@@ -263,3 +268,58 @@ a later `C2 == C3` would otherwise read as a correct build.
   (`E322`), [[arcs/parts/lowering-and-emit-LE40]] (`E294`), [[arcs/parts/emitted-speed-X12]],
   [[arcs/lowering-and-emit-arc]], [[banks/erasure]], `E256`, `E100`, `E300`, `E83`, `E310`,
   `E316`, `E323`, GAP-32, PRB-188, [[working-discipline]].
+
+## 6. SPEC audit, 2026-11-18
+
+`pipeline-audit` at SPEC level, on `a3e42ece`. `lib/` is unchanged since `887ce564` (`git diff
+--stat 887ce564..HEAD -- lib` is empty). Every compile and run went through
+`tools/contain/contain.sh -m 1024`, one at a time.
+
+**Verdict: PASS.** No blocking finding.
+
+### Re-runs
+
+- The build rule on the prototype. `G1` rebuilt from `le60b/tree/` over HEAD's `lib/` (the
+  archive holds the nine changed files and omits ten `.port` and other unchanged files) by the
+  shipped binary: 2,101,624 B, peak 649 MB, as design §2 records. `G1` compiling the same blob
+  gives `G2`, non-empty, `cmp` equal, peak 651 MB. `C1 == C2` holds on the prototype.
+- On `G1`: `s1`, `q4`, `f14`, `c4` and Phase 57's R19 fixture `e256_erased_arg` each exit 7.
+- Phase 57's pins against R19. Mutant compilers built from `G1`'s tree with Phase 57's own
+  needles (`tools/test/closure-dispatch.sh:136`, `:151`): under M1 R19 exits 0, under M13 it
+  exits 7. Phase 57 pins every mutant on its whole red set (`prog/gate-closure-dispatch.chiral:44-47`),
+  so R19 running reddens M1's pin unless the build re-pins it. The other thirteen are unmeasured
+  here and the build measures them.
+
+### FIXes applied
+
+1. §1: design §5 is `:358-366` and the rejections of L2 and F2 `:362-364`; the SPEC cited the
+   question table.
+2. §2: Core's Pi is declared at `lib/surface/surface.chiral:61`; `closconv.chiral:72` is a pattern
+   in a walk.
+3. §2: `compile-front.chiral:11-12` says `compile-front` cannot import `lower`; the row now names
+   the `Term` collision both ways.
+4. §2 and step 2: `emap-get`'s def at `:132` recurses on the list's tail, so retyping it to
+   `ErMap` takes an appended list walker.
+5. §2, step 3, §4 and the sibling table: R19's Phase 57 red sets, the fixture's header line, and
+   `:34` edited in place. `E323` re-pins six sets in the same pin lines `:370-378`, so the two
+   SPECs share `:348-379` and whichever lands second re-measures all fifteen sets.
+6. The build paragraph names what "the gate" runs before promote.
+
+### Checked and holding
+
+- Hand-written readers of a constructor's fields by position: the eight `dctor` patterns and one
+  construction in `lib/`, six `ndctor` patterns in `prog/e186-capture-fields.prog`, one each in
+  `e256-closure-dispatch.prog`, `e258-seal-probe.prog` and `op-probe.prog`, 21 constructions in
+  `e265-transparent.prog` and four in `tal-check.sh`, all named in step 3; a grep of `lib`, `prog`
+  and `tools` finds no other. `tools/test/transparent.sh:102` names `dctor-one-field` at a call
+  site the build leaves alone. `e186-r4` pairs source fields with `ftys` by position, on `$clo`
+  alone, which declares no `q0` field. No mutant needle under `tools/test/` matches a line this
+  SPEC edits; Phase 57's M5 needle `:1256` is untouched.
+- Phase 124 is free: `run-tests.sh` stops at 100 (the working tree adds 46), and nothing under
+  `docs`, `records`, `tools` or `.planning` names 124 outside this SPEC.
+- `run-tests.sh` against `E322` (122) and `E323` (123): one appended line each, no collision.
+- Gate rows and mutants against design §6: every cell of §4's table matches the design's
+  measured or predicted reading; M5 adds the layout row the design's §7 left as a pass under M3.
+- Citations of §1, §2, §3 and §5 resolve, with the five FIXed above.
+- Residue: `E322`, `E294`, `E323`, `E326`, `E83`, `E300`, `E310`, `E316`, `E256`, `E100` are minted.
+
