@@ -1509,3 +1509,10 @@ Queue, this lane:
 - SNIP 2024: a spill can leak under speculation.
 
 **MO203**: a `research` run pins these into one FD row before `:769` is recorded.
+
+**Added 2026-11-18, later.**
+- `:774` DISSOLVED to (a), `prelude/doc` imports `memory/build` (`01481686`); its adversarial check runs next, and it reads `decision-lane-split.md:309`.
+- `LE50` redesigned to shape D (PRB-215 and PRB-216 as one class); the DESIGN re-audit runs next.
+- **MO204**: `research` pinning LE50's prior art for its retype, LLVM dead-argument elimination and GHC absence analysis.
+- `X11`'s SUPERSEDE is the author's call at `:781`.
+- `:773` NARROWED to (b) stamps or (a′) a typed address read, and is with the author.
