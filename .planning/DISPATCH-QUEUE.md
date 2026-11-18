@@ -1541,3 +1541,5 @@ The author's order (2026-11-17): close important holes, home every minor one, th
 - `CK54` now rests on `enforcement/N54`, the control that keeps a constructor inside its module (GAP-28). The stamp lives only in a `Tagged` record the seat alone builds. **Request to the enforcement lane:** `N54`'s row now names `CK54` as a consumer, with two needs: a kept constructor on a parameterised data type, and fully abstract types.
 - `CK54`'s third DESIGN audit is running.
 - `:765` is with the author.
+
+LOCK bin/chirality-bin: 5ac3cc62, E278 with E279, rebuilt on HEAD in a fresh worktree (`/workspace/wt-5ac3cc62/w278h`); the full suite will carry its own SUITE line; RELEASE follows the land. 294b32ac's NEXT E261 follows.
