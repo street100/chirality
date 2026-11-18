@@ -5,7 +5,7 @@ title: `specialize-singletons` keeps every body the kernel accepted acceptable
 kind: law
 origin: new
 req: 8
-status: blocked
+status: draft
 updated: 2026-11-18
 ---
 
@@ -30,13 +30,22 @@ updated: 2026-11-18
 >
 > **Re-audited 2026-11-18, §9: BLOCKED.** H refuses `fx13`, a program today's
 > binary compiles to exit 42 and Shape G accepts. §9 stands as written.
+>
+> **Revised a third time 2026-11-18 against §9's FLAG 1 and `FD-203`.** H's
+> fixpoint credited a use inside an application its escape reading counted as
+> an escape. §2 adds the third revision's measurements and corrects Shape G's
+> reading of LLVM, §4 H makes the call one rule read by the credit, the escape
+> walk and the redirect, §5 adds `fx13`, a credit-at-escape mutant, a
+> split-readings mutant and a row for a global every binder of which reaches
+> `q0`, and §6 is re-sized.
 
 ## 1. The obligation
 
 - **The row:** for every program the raw load accepts, `specialize-singletons`
   sets a dict binder to `q0` only where the rewritten body uses that binder at
   quantity 0, keeps the declared signature wherever the retyped global is used
-  other than as a call that supplies its retyped slots, and the compile itself
+  other than as a call that supplies its retyped slots, credits a use at a
+  retyped slot only inside such a call, and the compile itself
   re-runs the kernel's check over the `Sig` the pass returns and refuses,
   naming each def, when a body no longer checks. A suite phase convicts the
   shipping pass on `fx2` and `fx9` and carries a mutant per rule.
@@ -212,6 +221,73 @@ label Shape G `E`; the column below headed G is `p5`'s row `E`.
   and split about 3 MB. `libW/`'s diff against `lib/` is 211 changed lines,
   106 of them over `libD/`, the probe-only G and mutant switches included.
 
+**The third revision's measurements.** HEAD `a4db96ec`: `git diff --stat
+1d9a4df4 HEAD -- lib prog/compiler.prog bin` is empty, and
+`bin/chirality-bin` is byte-identical to `base.c1`. New: `le50/libX/`, Shape
+H with the one call rule of §4 as a scratch library, carrying the probe
+switches for G and the mutants; `le50x/p6.prog`, which runs D, G, H and the
+mutants through one re-check over `libX/`; fixtures `fx17`, `fx18`, `fx19` in
+`le50x/` beside copies of `fx` to `fx16`; compilers `X.c1` (H) and `XM11.c1`
+(mutant M11 over `libX/`); `libXM2/`, mutant M2 over `libX/`. In `p6`, `D` is
+§4's Shape D, the credit read at every application and no split, and `H1` is
+H.
+
+- *The fixpoint and the escape reading, read off one rule* (`p6`):
+
+| input | H as built (§9) | H | M12, credit at an escape | M13, the readings split |
+|---|---|---|---|---|
+| `fx13` | refuses `g2` on linear binder usage | accepts 19; `g2` reads `w w`, `h` reads `w w w`, `h$w` reads `0 w 0` | refuses `g2` on linear binder usage | accepts |
+| `fx15` | accepts 21 | accepts 21; `drv-a$w`, `drv-b$w` read `0 w`, both wrappers `w w` | accepts | refuses `drv-b$w` on linear binder usage |
+| `fx11` | accepts; `drv` reads `0 w` | the same, no worker | the same | accepts; `drv` reads `w w`, `drv$w` minted |
+| `fx`, `fx2`, `fx5`, `fx6`, `fx7`, `fx8`, `fx9`, `fx10`, `fx12`, `fx14`, `fx16` | accepts | accepts, every binder §2 and §9 report read the same | accepts | accepts |
+| `prog/compiler.prog`, `prog/test-runner.prog` | accepts; 24 of 73 at `q0` | accepts 1,915 and 2,032; 24 of 73 at `q0`; no global escapes, no worker | accepts | accepts |
+
+  So the rule moves `fx13` from a refusal to an accept, where `g2` keeps its
+  dict at many and `h` splits, and changes nothing else measured. M13 is the
+  escape walk reading the type's Pi count while the credit reads the retyped
+  slots: `fx15`'s `drv-b` passes its dict into the partial `(drv-a o)`, which
+  the credit counts a call and the escape walk an escape.
+- *The mutants re-run on the rule.* Over `fx`, `fx2`, `fx5`, `fx6` to `fx12`,
+  the compiler and the test runner, through `p6`: M1 refuses
+  `mach-galo$w`, `mach-gbnw$w` (R2), `ops-f$w` (R3), `ops-apply` (R4); M3
+  holds `fx5`'s `drv-a`, `drv-b` at `w w` (R5); M6 refuses `fx9`'s `drv-c`
+  (R6); D (M7) refuses `compile-main` on `fx6`, `fx8`, `fx10`, `fx12` and
+  `drv2` on `fx7`; M8 refuses `fx10`'s `drv-d`; M9, now applied to both
+  readings, refuses `fx12`'s `compile-main`; M10, applied to both, mints
+  `drv$w` on `fx11`. `p6` built over `libXM2/` refuses `ops-f$w` on `fx`,
+  `ops-apply` on `fx2`, and `mach-galo$w`, `mach-gbnw$w` on the compiler, with
+  68 of 73 at `q0`. `XM11.c1` refuses `fx6`, `fx8` and `fx10` with
+  `defunctionalization refused: drv: lambda chain shorter than its type`.
+- *A global every binder of which reaches `q0`* (`FD-203`'s open question,
+  GHCWWUTILS:419). `fx17`: `k0 : (-> Ops I64)` reaches its dict through a
+  projector alone and is called directly; H retypes it in place and it reads
+  `0`. `fx18`: the same `k0` passed bare to `app-k`, and `k1 : (-> Ops I64)`
+  calling it; H splits, `k0` reads `w`, `k0$w` and `k1` read `0`. Today's
+  binary, `W3.c1` and `X.c1` compile each and each exits 42. The worker keeps
+  its Pi chain at `q0`, so it stays a function type and the lowerer erases
+  the binder at the call, as it does today, where HEAD's rule already retypes
+  such a global. In the compiler the pass leaves no such global: the one
+  global whose every binder reads `0` after the pass is `m-empty`, whose type
+  binders are declared `0` (`lib/prelude/map.chiral:23`).
+- *The precision the rule gives up.* `fx19`: `h : (-> Ops I64 Ops I64)`
+  scrutinizes its second dict and reaches its first through a projector;
+  `g2` passes `(h o x)` on, two arguments. The first round drops `h`'s slot 2
+  and, with the threshold still 3, `g2`'s credit; the second round has
+  threshold 1 and nothing left to restore. H reads `h` `0 w w`, `g2` `w w`, no
+  worker; D's reading, which the re-check accepts here, keeps `g2` at `0 w`.
+  Compiled, `X.c1` and `W3.c1` exit 42 and today's binary dies on SIGSEGV, a
+  further PRB-216 instance. Today's binary also compiles `fx13` to `fx16` and
+  each exits 42.
+- *The emitted compiler and the cost.* `libX/` built by today's binary (C1)
+  and by itself (C2): C1 == C2 at 2,113,912 bytes. `X.c1` compiles `fx` to
+  `fx19` and each exits 42, except `fx7`, refused by `compile-fn` as in §2.
+  Three paired full compiles of `X.blob`, one at a time: today's binary peaks
+  at 650 to 653 MB, `W3.c1` at 692 to 695 MB, `X.c1` at 692 to 695 MB; user
+  time 2.86 to 3.74 s, 3.62 to 4.09 s and 2.92 to 3.35 s, ranges that overlap.
+  So H adds 39 to 45 MB to the compile's peak, as before. `libX/`'s
+  `specialize-singleton.chiral` diff against `lib/` is 216 lines added and 6
+  removed, 11 more than `libW/`'s.
+
 **Outside this row.** P4's fourth line, 27 refusals after `closconv-sig-x`
 (`emitted-speed-X12.md:198`), is the closure pass, recorded by X12 at
 `:200-204` with the TAL checker as the judge below the peel. The dead
@@ -234,26 +310,30 @@ a parameter is dropped where every use of it reaches a callee's dropped
 parameter, settled as a greatest fixpoint over recursive groups, is the shape
 of dead-argument elimination over a call graph. The queries `deadarg`,
 `absence analysis` and `absent arg` match nothing in `records/findings.md` or
-`.planning/sources/`; LLVM's DeadArgumentElimination and the absence half of
-GHC's demand analyser are the published sites, unpinned, and that `FD` row is
-owed research, returned with this run. `FD-199` names GHC's occurrence
-analyser with its sources unpinned.
+`.planning/sources/` at the first pass; LLVM's DeadArgumentElimination and
+the absence half of GHC's demand analyser are the published sites, and
+`FD-203` (`records/findings.md:5986`) now pins both, closing MO204. `FD-199`
+names GHC's occurrence analyser with its sources unpinned.
 
-*The escape case, read 2026-11-18 from the two sources and not pinned;*
-*MO204 still owes the `FD` row.* LLVM's
-`lib/Transforms/IPO/DeadArgumentElimination.cpp` (tag `llvmorg-18.1.8`)
-opens "This pass deletes dead arguments from internal functions", and
-`surveyFunction` marks a function live, "meaning that it cannot be changed",
-when it has non-local linkage or when any use is other than a direct call:
-"If the function is PASSED IN as an argument, its address has been taken."
-GHC's `compiler/GHC/Core/Opt/WorkWrap.hs` (tag `ghc-9.10.1-release`) splits a
-function into a worker and a wrapper; `mkWWBindPair` keeps the original
-binder as the wrapper with a new unfolding, so every use the simplifier does
-not inline still names the original identifier at its original type, and the
-worker takes the new type. That the wrapper inlines only where it is applied
-is GHC's general unfolding rule, which that file leaves unstated. LLVM drops
-the escaping function from the rewrite (Shape G below); GHC keeps the
-rewrite for the calls and the signature for the rest (Shape H).
+*The escape case, pinned by `FD-203`.* LLVM's rule has three parts. A
+function with any use other than a direct call is live and cannot be changed
+in any way (LLVMDAE:563, LLVMDAE:684); a caller's parameter that flows into a
+live callee's argument is live, so the drop climbs the call graph
+(LLVMDAE:459); and at the direct calls of an escaping function, a parameter
+with no use at all in the body (LLVMDAE:301) receives poison, with the slot
+and the signature kept (LLVMDAE:326). GHC splits a function into a worker at
+the new type (GHCWORKWRAP:838) and a wrapper that is the original binder at
+its original type (GHCWORKWRAP:876), so every escaping use keeps its type;
+calls reach the worker by inlining the wrapper (GHCWORKWRAP:461). Where every
+value argument is absent, GHC adds a void argument so the worker stays a
+function (GHCWWUTILS:419). Shape G below is LLVM's first two parts. The
+poison part would not restore what G gives up: `fx10`'s `drv-d` passes its
+dict into `drv`'s slot, so that parameter has a use and LLVMDAE:301 fails, and
+the slot stays at many in either case. Poison also has no carrier in a
+quantity kernel: the kernel types every argument, so a filler would be a term
+it types and whose non-use nothing checks, GHC's rubbish literal and its
+run-time risk (`FD-203`, bearing (b)). GHC keeps the rewrite for the calls and
+the signature for the rest (Shape H).
 
 ## 3. The delta
 
@@ -272,13 +352,18 @@ rewrite for the calls and the signature for the rest (Shape H).
    carries a type the holder did not declare: `fx6`, `fx8`, `fx10` and `fx12`
    compile today and are refused under D. And the gate as drawn cannot tell
    the fixpoint from one round (`fx9`).
+5. **The credit and the call threshold were two readings** (§9). H as built
+   credited a use at a retyped slot whatever the application's length, and
+   split on a threshold, so `fx13`'s `(h o x)` was credited and then left
+   naming the wrapper. The gate had no fixture with two retyped slots on one
+   global, and none with every binder of a global at `q0`.
 
 The position sweep does not apply: the row repairs a translation pass and
 designs no primitive that builds, formats, parses, frees, indexes or crosses.
 
 **Verdict:** a real delta, three parts: the retype's rule, read over the
-binder's uses and the global's own uses, the in-compile re-check, and the
-gate.
+binder's uses and the global's own uses through one call rule, the
+in-compile re-check, and the gate.
 
 ## 4. The shapes
 
@@ -376,7 +461,7 @@ gate.
   keeps its quantity (D, `fx4`). The refusal names the pass's wrong retype as
   the program's defect.
 
-### Shape G: D, and a global that escapes keeps every binder (LLVM's rule)
+### Shape G: D, and a global that escapes keeps every binder (LLVM's rule less its poison part)
 
 - **Form:** before the fixpoint, every candidate global that occurs other than
   as the head of an application of at least its Pi count of arguments leaves
@@ -389,17 +474,35 @@ gate.
   climbs the call graph: in `fx10` one bare `drv` passed to `app2` holds
   `drv-d`, which only calls `drv` directly, at many; in `fx11` a partial
   application holds `drv`. Both are erased at HEAD, so G passes a dict that
-  today's pass removes.
+  today's pass removes. LLVM's third part, poison at the direct calls of an
+  escaping function into a parameter with no use, recovers neither: `drv-d`'s
+  dict has a use, and the slot keeps its quantity either way. It has no
+  carrier here short of a filler term the kernel types and nothing checks
+  unused (§2, `FD-203`).
 
 ### Shape H: D, with a worker and wrapper for every global that escapes (GHC's split)
 
-- **Form, the retype.** D's greatest fixpoint, unchanged, settles which
-  binders reach `q0`. Then the pass reads where each global with a surviving
-  candidate occurs. An occurrence is a *call* when it heads an application
-  that supplies every surviving retyped slot, at least the highest such slot
-  plus one arguments; every other occurrence, a bare name, a field value, an
-  application that stops short, is an *escape*. The walk covers types too; a
-  call inside a type is left naming `h`, which is valid at the declared type. A global with no escape is retyped in place, as D does. A
+- **Form, the call rule.** One predicate decides what a call is, and three
+  readers consult it. Given a candidate set, a global `h` with surviving
+  candidates has a *threshold*, its highest surviving slot plus one; an
+  occurrence of `h` heading an application of `n` arguments is a *call* when
+  `n` reaches that threshold, or when `h` has no surviving candidate. Every
+  other occurrence, a bare name, a field value, an application that stops
+  short, is an *escape*. One function builds the threshold table from a
+  candidate set, and one predicate reads it (`z-arm` and `thr-call` in
+  `libX/`).
+- **Form, the retype.** D's occurrence walk, with one change: an occurrence
+  of a candidate's variable as argument `k` of an application headed by `h`
+  is credited when `h`'s binder `k` is declared `q0`, or when `(h, k)` is a
+  candidate still standing *and the application is a call* under the current
+  set's table. An escaping application credits nothing, since it will name
+  the wrapper at the declared quantity. Each round rebuilds the table from
+  the round's set, candidates only drop, and the iteration stops in at most
+  one pass more than there are candidates, at a set every member of which is
+  credited under that set's own table. Then the pass reads where each global
+  with a surviving candidate occurs, against the same table. The walk covers
+  types too; a call inside a type is left naming `h`, which is valid at the
+  declared type. A global with no escape is retyped in place, as D does. A
   global `h` with an escape is split: a fresh global, `h$w` with a further
   `$w` while that name is taken, gets `h`'s body and the retyped type; `h`
   keeps its declared type and its body becomes a wrapper, a lambda chain as
@@ -413,20 +516,48 @@ gate.
   wait for a full call, since their worker drops the argument from the
   calling convention; here the lowerer erases a `q0` binder at a partial
   application already (`fx11` under `D.c1`).
+- **Why one rule.** ⚑ *The third audit measured H as built with the credit
+  and the threshold read apart: `fx13`'s `g2` credited at `h`'s slot 0 inside
+  an application of two arguments against a threshold of 3, then left naming
+  the wrapper, and the re-check refused `g2` (§9, FLAG 1).* With the credit
+  read off the predicate the split reads, a credited use is a call under the
+  table the split applies, since the iteration stops only when every
+  surviving candidate is credited under the final set's table. The two
+  readings cannot disagree without one of them leaving that predicate, and
+  M12 and M13 are the two ways of leaving it.
+- **The rule's precision.** The credit can grow as the candidate set
+  shrinks: a drop lowers a threshold, and a lower threshold turns an escape into a
+  call. So the iteration from the full set reaches a set each member of which
+  is credited, and no largest such set need exist. `fx19` measures the cost:
+  `h`'s slot 2 and `g2`'s credit drop in the same round, and `g2` keeps its
+  dict at many where D's reading erased it (§2). Two other forms were
+  weighed. Seeding the iteration with D's survivors recovers `fx19`, since
+  D's set is consistent there, at the price of a second fixpoint; a seed is
+  incomparable with the full set in general, since a slot D keeps can raise a
+  threshold the full-set run had lowered (inference). Letting a short
+  application drop `h`'s slots at or past its length turns it into a call and
+  keeps the caller's erasure, at the price of `h`'s: `fx12`'s `drv` would lose
+  the `q0` its worker reads today, which is G's trade. The program lowers
+  under every form, and requirement 8 asks for that alone.
 - **Form, the re-check.** D's: `sp-run` ends in the kernel's `check` over
   every global of the returned `Sig`, and `front-load` refuses naming each
   def.
-- **Costs:** about 85 lines over D, measured as `libW/`'s diff less the
-  probe-only switches: the escape walk, the split, the redirect and the fresh
-  name. One extra global per escaping survivor, none in the compiler. 39 to
-  46 MB on the compile's peak against the shipping pass, about 3 MB of it
-  over D, and time within the spread (§2). Moves no emitted byte of the
-  compiler (C1 == C2).
+- **Costs:** about 95 lines over D, measured as `libX/`'s diff less the
+  probe-only switches: the call rule, the escape walk, the split, the
+  redirect and the fresh name. One extra global per escaping survivor, none
+  in the compiler. 39 to 45 MB on the compile's peak against the shipping
+  pass, about 3 MB of it over D, and time within the spread (§2). Moves no
+  emitted byte of the compiler (C1 == C2).
 - **Forbids:** a retyped signature at any escape, by construction, since an
-  escape names the wrapper at the declared type; a `q0` on a binder with a
-  relevant use, by D's rule; and a `Sig` the kernel refuses leaving the pass.
-  It keeps every `q0` HEAD's pass delivers to a direct call (`fx10`'s
-  `drv-d`, `fx11`'s `drv`), which G gives up.
+  escape names the wrapper at the declared type; a credit at an escape, by
+  the one call rule; a `q0` on a binder with a relevant use, by D's walk; and
+  a `Sig` the kernel refuses leaving the pass. It keeps every `q0` HEAD's pass
+  delivers to a direct call (`fx10`'s `drv-d`, `fx11`'s `drv`), which G gives
+  up.
+- **A global every binder of which reaches `q0`.** GHC adds a void argument
+  there, since its worker drops absent arguments from the convention
+  (GHCWWUTILS:419). H's worker keeps every binder in its Pi chain at `q0`, so
+  it stays a function type, and `fx17` and `fx18` lower and exit 42 (§2).
 - **The kernel does not judge lowerability.** An eta-short wrapper checks and
   then fails defunctionalization (`W2.c1`, §2), so the wrapper's length is a
   rule of its own and a compile-and-run row holds it.
@@ -435,23 +566,26 @@ gate.
 
 - **Chosen: Shape H.** Under `.planning/protocol/reconcile.md` §Proper or
   not at all (`:102-127`), the proper answer is the one that holds for every
-  program the raw load accepts. H keeps D's rule, so a binder reaches `q0`
+  program the raw load accepts. H keeps D's walk, so a binder reaches `q0`
   only when every occurrence of it sits where the kernel erases it, and adds
   the reading D lacked: wherever the retyped global is itself used other than
-  as a call, that use names a wrapper at the declared type. The re-check makes
-  a fault in either reading a named refusal instead of a segfault.
-  Requirement 8 then holds for the class: a def that loads lowers (`fx`,
-  `fx2`, `fx5`, `fx6`, `fx8`, `fx9`, `fx10`, `fx11`, `fx12` exit 42 under
-  `W3.c1`), `fx7` gets the lowerer's own named refusal, as today, and were the
+  as a call, that use names a wrapper at the declared type. What counts as a
+  call is one predicate, read by the credit, the escape walk and the
+  redirect, so a use is credited only where it will reach the retyped
+  signature. The re-check makes a fault in any reading a named refusal
+  instead of a segfault. Requirement 8 then holds for the class: a def that
+  loads lowers (`fx`, `fx2`, `fx5`, `fx6`, `fx8` to `fx19` exit 42 under
+  `X.c1`), `fx7` gets the lowerer's own named refusal, as today, and were the
   rule wrong the compile refuses naming the def (`libM1/`).
 - **H over G.** Both are complete and both meet requirement 8 on every
-  fixture. G drops an escaping global from the retype, and the drop climbs to
+  fixture, `fx13` included (§2). G drops an escaping global from the retype, and the drop climbs to
   every driver that calls it: one higher-order use of `drv` in `fx10` holds
   `drv-d` at many though `drv-d` only calls `drv` directly, and a partial
   application holds `fx11`'s `drv`. Both binders are erased by HEAD's pass
-  and by H. G is LLVM's rule for a pass that cannot clone; the split is how
-  GHC keeps the rewrite for the calls and the signature for everything else
-  (§2, prior art). Over the compiler the two agree, since no global with a
+  and by H. G is LLVM's rule less its poison part, which recovers neither
+  binder and has no carrier in the kernel; the split is how GHC keeps the
+  rewrite for the calls and the signature for everything else (§2, prior
+  art, `FD-203`). Over the compiler the two agree, since no global with a
   surviving candidate escapes there.
 - **The rest.** D is H without the escape reading and refuses `fx6`, `fx8`,
   `fx10` and `fx12`, programs that compile today (§8). F refuses programs
@@ -493,7 +627,7 @@ gate.
 
 **The gate.** A suite phase with a native judge, on the shape every judge in
 `prog/gate-*.chiral` takes through `tools/test/judge.sh`'s `judge_build`. The
-judge links the pass in-process, as `p5` does, so a mutant of the pass's
+judge links the pass in-process, as `p6` does, so a mutant of the pass's
 rules rebuilds the judge over its scratch `lib/` and no compiler. The
 compile-and-run rows use the promoted binary, and M11's run rebuilds a
 compiler over the mutant `lib/`.
@@ -512,26 +646,31 @@ compiler over the mutant `lib/`.
 | R10 | `fx12`, an application that stops short of the dict slot | it returns the `Sig`; `drv` reads `w w` and `drv$w` reads `w 0` |
 | R11 | `fx7`, an eta-reduced alias of the driver | it returns the `Sig`; `drv$w` reads `0 w` |
 | R12 | `sp-run` handed HEAD's rule, every candidate at `q0` and no split | it refuses `fx2` naming exactly `ops-apply`, `fx` naming exactly `ops-f` and `the-pol`, and the compiler's blob naming exactly `mach-galo`, `mach-gbnw` and `alloc-growing` |
-| R13 | `fx`, `fx2`, `fx5`, `fx6`, `fx8`, `fx9`, `fx10`, `fx11`, `fx12` compiled by the promoted binary and run | each exits 42. Red on today's binary for `fx2` and `fx9`, which exit 139: the row that convicts the shipping pass |
+| R13 | `fx`, `fx2`, `fx5`, `fx6`, `fx8` to `fx19` compiled by the promoted binary and run | each exits 42. Red on today's binary for `fx2`, `fx9` and `fx19`, which exit 139: the row that convicts the shipping pass |
 | R14 | `fx7` compiled by the promoted binary | the compile exits 1 naming `drv2` and `body is not a lambda chain`, with no `specialize-singletons broke a checked def` line: the refusal is the lowerer's and names why |
 | R15 | `fx3` and `fx4` compiled and run | each exits 42 (controls: the pass leaves `fx3` alone, and `fx4`'s dict is no singleton) |
+| R16 | `fx13`, two retyped slots on `h` and an application supplying the lower one only; `fx15`, two escaping drivers, one calling the other by an application at its threshold | it returns the `Sig`; `fx13`'s `g2` reads `w w` and `h$w` reads `0 w 0`; `fx15`'s `drv-a$w` and `drv-b$w` read `0 w` |
+| R17 | `fx17`, a global every binder of which reaches `q0`, called directly; `fx18`, the same global escaping, with a caller every binder of which reaches `q0` | it returns the `Sig`; `fx17`'s `k0` reads `0` and no `k0$w` exists; `fx18`'s `k0` reads `w`, `k0$w` and `k1` read `0`. R13 runs both |
 
 | mutant | edit, in a scratch `lib/` | reddens | basis |
 |---|---|---|---|
-| M1 | the fixpoint returns its input, so every candidate goes to `q0`; the split still runs | R2 (`mach-galo$w`, `mach-gbnw$w` refused), R3 (`ops-f$w`), R4 (`ops-apply`) | measured, `p5` row `M1-fix-off` |
-| M2 | the occurrence walk reads a `case` scrutinee as erased | R2, R3, R4 | measured on D's fixpoint, which H keeps unchanged: `p2` column M2, whose copy also drops the Pi, `t-tcon`, refinement and row arms (§8) |
-| M3 | a candidate stays only when its variable does not occur at all, with no callee credit | R5 (`drv-a`, `drv-b` at `w w`) and R2's driver read (0 of 73 at `q0`) | measured, `p5` row `M3-no-credit` on `fx5`, `p2` column M3 on the compiler |
+| M1 | the fixpoint returns its input, so every candidate goes to `q0`; the split still runs | R2 (`mach-galo$w`, `mach-gbnw$w` refused), R3 (`ops-f$w`), R4 (`ops-apply`) | measured, `p5` and `p6` row `M1-fix-off` |
+| M2 | the occurrence walk reads a `case` scrutinee as erased | R2, R3, R4 | measured, `p6` over `libXM2/` row `H1` (§2), and earlier on D's fixpoint, `p2` column M2 (§8) |
+| M3 | a candidate stays only when its variable does not occur at all, with no callee credit | R5 (`drv-a`, `drv-b` at `w w`) and R2's driver read (0 of 73 at `q0`) | measured, `p5` and `p6` row `M3-no-credit` on `fx5`, `p2` column M3 on the compiler |
 | M4 | `sp-run` returns the retyped `Sig` without the re-check | R12, every refusal read as an accept | by construction of R12; its refusals measured under `libM1/` and `p2` |
 | M5 | the re-check visits only the globals whose type the pass changed | R12: `the-pol` and `alloc-growing` go unnamed, since a type with no Pi binder is one the retype never changes | by reading the retype, which rewrites Pi binders alone; the holders' refusals measured under `libM1/` |
-| M6 | the fixpoint runs one round | R6 (`drv-c` refused on linear binder usage) | measured, `p5` row `M6-one-round` |
-| M7 | no escape reading, so every survivor is retyped in place: Shape D | R7, R8, R10, R11 (`compile-main` or `drv2` refused on type mismatch) and R13 on `fx6`, `fx8`, `fx10`, `fx12` | measured, `p5` row `D` and `D.c1` (§2, §8) |
-| M8 | the split runs and every call still names the wrapper | R8 (`drv-d` refused on linear binder usage) | measured, `p5` row `M8-no-redirect` |
-| M9 | only a bare name escapes; any application is a call | R10 (`compile-main` refused on type mismatch) | measured, `p5` row `M9-bare-only` |
-| M10 | a call must supply the type's full Pi count | R9 (`drv` reads `w w`, `drv$w` minted) | measured, `p5` row `M10-full-arity` |
-| M11 | the wrapper's lambda chain is as long as the call threshold instead of the type's Pi count | R13 on `fx6`, `fx8`, `fx10` (`defunctionalization refused: drv: lambda chain shorter than its type`); every kernel row stays green | measured, `W2.c1` (§2) |
+| M6 | the fixpoint runs one round | R6 (`drv-c` refused on linear binder usage) | measured, `p5` and `p6` row `M6-one-round` |
+| M7 | no escape reading and the credit read at every application, so every survivor is retyped in place: Shape D | R7, R8, R10, R11 (`compile-main` or `drv2` refused on type mismatch) and R13 on `fx6`, `fx8`, `fx10`, `fx12` | measured, `p5` and `p6` row `D` and `D.c1` (§2, §8) |
+| M8 | the split runs and every call still names the wrapper | R8 (`drv-d` refused on linear binder usage) | measured, `p5` and `p6` row `M8-no-redirect` |
+| M9 | the call rule counts any application a call, so only a bare name escapes | R10 (`compile-main` refused on type mismatch) | measured, `p6` row `M9-bare-only`, the rule edited for every reader, and `p5`, the escape walk alone |
+| M10 | the call rule asks for the type's full Pi count | R9 (`drv` reads `w w`, `drv$w` minted) | measured, `p6` row `M10-full-arity`, the rule edited for every reader, and `p5`, the escape walk alone |
+| M11 | the wrapper's lambda chain is as long as the call threshold instead of the type's Pi count | R13 on `fx6`, `fx8`, `fx10` (`defunctionalization refused: drv: lambda chain shorter than its type`); every kernel row stays green | measured, `W2.c1` and `XM11.c1` (§2) |
+| M12 | the credit ignores the call rule, so a use inside an escaping application is credited: H as built | R16 (`fx13`'s `g2` refused on linear binder usage) | measured, `p6` row `M12-credit-at-escape`; the re-check of §9 |
+| M13 | the escape walk and the redirect read their own threshold, the type's Pi count, while the credit reads the call rule | R16 (`fx15`'s `drv-b$w` refused on linear binder usage) and R9 (`drv$w` minted) | measured, `p6` row `M13-split-readings` |
 
 M1 to M3 and M6 test the fixpoint, M7 to M11 the escape reading and the
-split, and M4, M5 the re-check, a mutant per rule. M11 is the reason R13 is
+split, M12 and M13 the call rule's one reading, and M4, M5 the re-check, a
+mutant per rule. M3 also reddens R17 (`fx17`'s `k0` reads `w`). M11 is the reason R13 is
 in a pass-level gate: the kernel accepts the mutant's wrappers.
 `front-load`'s refusal arm is one line that no runtime row reaches while the
 retype is right by construction; `libM1/`'s compiler measured it once, and the
@@ -550,10 +689,13 @@ SPEC audit reads it.
 | 9 | A type-correct, value-wrong rewrite | DEFERRED(`enforcement/N50`) | the per-translation value check (`docs/arcs/enforcement-arc.md:604`) |
 | 10 | The header comment at `:6-9`, "the threaded param blocks the lowerer" | RESOLVED | measured false for `fx4`'s shape; the implement step rewrites the comment beside the code it describes |
 | 11 | The phase number and the fixtures' tracked names | RESOLVED | assigned at implement as every phase is: the next free number in `tools/test/run-tests.sh` and `tools/test/samples/le50_*` |
-| 12 | An escaping global: drop it from the retype (G) or split it (H) | RESOLVED | H, measured in §2: G holds `fx10`'s `drv-d` and `fx11`'s `drv` at many, binders HEAD erases, and the two agree over the compiler. Above |
-| 13 | What counts as a call | RESOLVED | an application that supplies every surviving retyped slot: the retype changes no Pi past the highest one, so such an application's type is unchanged; `fx11` measures it accepted and lowered, `fx12` measures a shorter one refused. §4 H |
+| 12 | An escaping global: drop it from the retype (G) or split it (H) | RESOLVED | H, measured in §2: G holds `fx10`'s `drv-d` and `fx11`'s `drv` at many, binders HEAD erases, and the two agree over the compiler. LLVM's poison part recovers neither and has no carrier in the kernel (`FD-203`). Above |
+| 13 | What counts as a call | RESOLVED | an application that supplies every surviving retyped slot: the retype changes no Pi past the highest one, so such an application's type is unchanged; `fx11` measures it accepted and lowered, `fx12` measures a shorter one refused. §4 H. The credit reads the same predicate, question 16 |
 | 14 | The re-check inside the compiler against PRB-70 and `records/author-calls.md:558` (§8, FLAG 2) | RESOLVED | it stays: no module enters the closure, since the loader's `check` already runs in every compile (`loader.chiral:402`); the type checker has no process of its own (`bin/chirality:161-165`); PRB-70's subject is the TAL checker and `:558`'s a value check. Derived above, open to veto |
 | 15 | `fx7`, a def whose body stops short of a lambda chain, refused at lowering | RESOLVED | not this row's: `compile-fn` refuses it (`lower.chiral:473`) under every shape and under today's binary, after the pass accepts it, and the refusal names the def and why, which is requirement 8's second half. Making such a def lower is `lowering-and-emit/LE57` (`docs/arcs/lowering-and-emit-arc.md:698`) |
+| 16 | Does the fixpoint credit a use at a retyped slot only inside an application the escape reading counts as a call (§9, FLAG 1) | RESOLVED | yes: one threshold table built from the round's set and one predicate, read by the credit, the escape walk and the redirect; `fx13` accepted with `g2` at `w w` and lowered to 42, M12 and M13 red, measured in §2 |
+| 17 | A global every binder of which reaches `q0` (`FD-203`, GHCWWUTILS:419) | RESOLVED | no void argument: the worker keeps its Pi chain at `q0` and stays a function type; `fx17` and `fx18` lower to 42 under today's binary and under H, and R17 holds them |
+| 18 | The rule's precision: the full set, D's survivors as a seed, or a short application dropping the callee's higher slots | RESOLVED | the full set, one fixpoint: every form is sound and lowers `fx19`, the seed costs a second fixpoint and is incomparable in general, and the slot drop trades the callee's erasure for the caller's as G does. `fx19`'s `g2` at many is the measured cost. §4 H |
 
 No NEEDS-AUTHOR.
 
@@ -562,35 +704,36 @@ No NEEDS-AUTHOR.
 - **Elements:** one. The retype, the split and the re-check constrain each
   other: the split exists because the retype changes a signature, the
   re-check is what makes a fault in either a refusal, R12 hands `sp-run` a
-  wrong rule, and M1 and M7 are the rule's two readings disabled.
+  wrong rule, M1 and M7 are the rule's two readings disabled, and the call
+  rule is read by both, so M12 and M13 cut across them.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/lowering-and-emit-arc.md`, reserved element block: none).
 - **Catalog row:**
-  `| E<NN> | **The singleton pass retypes only the dict binders a body never reads, keeps every escaping signature in a wrapper, and the compile re-checks what it returns**: specialize-singletons keeps a dict binder at q0 only while every occurrence in the rewritten body reaches a callee's q0 binder or an erased position, settled as a greatest fixpoint over the program's globals; a retyped global used other than as a call that supplies its retyped slots splits into a worker at the new type and a wrapper at the declared type, with every call redirected to the worker; sp-run then runs the loader's kernel check over every global of the returned Sig and front-load refuses, naming each def, when one fails | law | per-pass type re-check (Linear Core re-typing every pass for linearity, GHC -dcore-lint, FD-200); dead-argument elimination over a call graph and GHC's worker/wrapper split (LLVM DeadArgumentElimination, GHC WorkWrap; read 2026-11-18, unpinned, MO204 owed) | PAPER | PRB-215 and PRB-216: the shipping pass retypes every dict binder whatever the body does; mach-galo, mach-gbnw and alloc-growing fail the re-check over the compiler, and fx2 and fx9, programs the loader accepts, compile and segfault; a rule over the binder alone refuses fx6, fx8, fx10 and fx12, which compile today; blocks enforcement/N84 | SH |`
+  `| E<NN> | **The singleton pass retypes only the dict binders a body never reads, keeps every escaping signature in a wrapper, and the compile re-checks what it returns**: specialize-singletons keeps a dict binder at q0 only while every occurrence in the rewritten body reaches a callee's q0 binder or an erased position, settled by a fixpoint over the program's globals in which a use at a retyped slot is credited only inside a call; one call rule, an application supplying every surviving retyped slot, is read by that credit, by the escape walk and by the redirect; a retyped global used other than as a call splits into a worker at the new type and a wrapper at the declared type, with every call redirected to the worker; sp-run then runs the loader's kernel check over every global of the returned Sig and front-load refuses, naming each def, when one fails | law | per-pass type re-check (Linear Core re-typing every pass for linearity, GHC -dcore-lint, FD-200); dead-argument elimination over a call graph and GHC's worker/wrapper split (LLVM DeadArgumentElimination, GHC WorkWrap, FD-203) | PAPER | PRB-215 and PRB-216: the shipping pass retypes every dict binder whatever the body does; mach-galo, mach-gbnw and alloc-growing fail the re-check over the compiler, and fx2 and fx9, programs the loader accepts, compile and segfault; a rule over the binder alone refuses fx6, fx8, fx10 and fx12, and a credit read apart from the call threshold refuses fx13, each of which compiles today; blocks enforcement/N84 | SH |`
 - **Ledger row:**
-  `| E<NN> | lowering | design | The singleton pass retypes only unread dict binders, splits every escaping retyped global into worker and wrapper, and re-checks its output: occurrence fixpoint and escape split in specialize-singletons, sp-run ends in the kernel's check, front-load refuses naming each def. Check: a native gate, R1 the raw compiler blob accepted, R2 the blob through the pass returns its Sig with the two survivors at w and no worker, R3 to R11 fixtures fx, fx2, fx5, fx9, fx6 and fx8, fx10, fx11, fx12, fx7 read their binders, R12 sp-run handed HEAD's rule refuses naming exactly the failing defs, R13 nine fixtures compiled exit 42, R14 fx7 refused by the lowerer naming why, R15 controls; M1 (fixpoint off), M2 (scrutinee erased), M3 (no callee credit), M4 (re-check skipped), M5 (changed defs only), M6 (one round), M7 (no escape reading), M8 (no redirect), M9 (bare names only), M10 (full arity), M11 (short wrapper) each redden a named row | lowering-and-emit/LE50 | SH |`
-- **Size:** two library files edited, two probes adapted, fourteen files
+  `| E<NN> | lowering | design | The singleton pass retypes only unread dict binders, splits every escaping retyped global into worker and wrapper, and re-checks its output: occurrence fixpoint and escape split in specialize-singletons, sp-run ends in the kernel's check, front-load refuses naming each def. Check: a native gate, R1 the raw compiler blob accepted, R2 the blob through the pass returns its Sig with the two survivors at w and no worker, R3 to R11 fixtures fx, fx2, fx5, fx9, fx6 and fx8, fx10, fx11, fx12, fx7 read their binders, R12 sp-run handed HEAD's rule refuses naming exactly the failing defs, R13 sixteen fixtures compiled exit 42, R14 fx7 refused by the lowerer naming why, R15 controls, R16 fx13 and fx15 read the call rule, R17 fx17 and fx18 every binder at q0; M1 (fixpoint off), M2 (scrutinee erased), M3 (no callee credit), M4 (re-check skipped), M5 (changed defs only), M6 (one round), M7 (no escape reading), M8 (no redirect), M9 (bare names only), M10 (full arity), M11 (short wrapper), M12 (credit at an escape), M13 (readings split) each redden a named row | lowering-and-emit/LE50 | SH |`
+- **Size:** two library files edited, two probes adapted, twenty-one files
   written, one line added. `lib/lowering/upper/specialize-singleton.chiral`,
-  about 180 lines added and 3 changed, measured as `libW/`'s 211 changed
-  lines less the probe-only Shape G and mutant switches, with `sp-run`'s
+  about 190 lines added and 3 changed, measured as `libX/`'s 216 added and 6
+  removed less the probe-only Shape G and mutant switches, with `sp-run`'s
   argument still to add; `lib/lowering/compile-front.chiral`, 4 lines in
   `front-load`, measured. `prog/e186-capture-fields.prog:286` and
   `prog/e256-closure-dispatch.prog:76`, a `case` on the pass's result each. A
   judge `prog/gate-<name>.chiral`, about 350 lines on the basis of
-  `gate-zero-contract` 206 and `gate-linear-record` 253, with `p5.prog`'s
-  core holding R2 to R12. A front end under `tools/test/`, about 130 lines on
+  `gate-zero-contract` 206 and `gate-linear-record` 253, with `p6.prog`'s
+  core holding R2 to R12, R16 and R17. A front end under `tools/test/`, about 130 lines on
   the basis of `duplicate-label.sh` 109 and `dep-seat.sh` 107, with R13 to
-  R15's compiles and M11's compiler build. Twelve fixtures, `fx` and `fx2` to
-  `fx12`, 7 to 12 lines each. One `run_phase` line in
+  R15's compiles and M11's compiler build. Nineteen fixtures, `fx` and `fx2`
+  to `fx19`, 6 to 14 lines each. One `run_phase` line in
   `tools/test/run-tests.sh`. The pass moves no byte of the compiler's own
-  lowering (C1 == C2 on `libW/`), so a promotion rebuilds
+  lowering (C1 == C2 on `libX/`), so a promotion rebuilds
   `bin/chirality-bin` for the pass's own new code and the fixpoint holds at
   generation one.
 - **Related:** PRB-215 (`records/lenses/problems.md:2853`), PRB-216 (`:2861`),
   PRB-70 (`:982`), `records/author-calls.md:558`,
   [[arcs/parts/emitted-speed-X12]] P4, `enforcement/N84`, `enforcement/N50`,
   `lowering-and-emit/LE30`, `lowering-and-emit/LE42`, `FD-200`, `FD-199`,
-  MO204.
+  `FD-203`.
 
 ## 7. Design audit, 2026-11-18
 
