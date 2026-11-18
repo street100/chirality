@@ -5,7 +5,7 @@ title: `specialize-singletons` keeps every body the kernel accepted acceptable
 kind: law
 origin: new
 req: 8
-status: draft
+status: blocked
 updated: 2026-11-18
 ---
 
@@ -27,6 +27,9 @@ updated: 2026-11-18
 > exit 42 to a refusal. §2 adds the escape measurements, §4 adds Shapes G and
 > H, §5 takes Shape H (D's rule, a worker and wrapper split for every global
 > that escapes, and the re-check) and settles FLAG 2, and §6 is re-sized.
+>
+> **Re-audited 2026-11-18, §9: BLOCKED.** H refuses `fx13`, a program today's
+> binary compiles to exit 42 and Shape G accepts. §9 stands as written.
 
 ## 1. The obligation
 
@@ -162,7 +165,8 @@ dc830258 HEAD -- lib prog/compiler.prog bin` is empty at `53dcde30`, and
 `le50/`: `libW/`, Shape H below as a scratch library, which also carries
 Shape G and the mutants' switches; `p5.prog`, which runs D, G, H and the
 mutants through one re-check; fixtures `fx10`, `fx11`, `fx12`; compilers
-`W3.c1` (Shape H) and `W2.c1` (mutant M11).
+`W3.c1` (Shape H) and `W2.c1` (mutant M11). `p5` and `libW/`'s comments
+label Shape G `E`; the column below headed G is `p5`'s row `E`.
 
 - *Where the retyped global itself occurs.* §8's `fx6`, `fx7`, `fx8` name
   `drv` bare. `fx10` passes `drv` bare to `app2` and calls it directly from a
@@ -549,7 +553,7 @@ SPEC audit reads it.
 | 12 | An escaping global: drop it from the retype (G) or split it (H) | RESOLVED | H, measured in §2: G holds `fx10`'s `drv-d` and `fx11`'s `drv` at many, binders HEAD erases, and the two agree over the compiler. Above |
 | 13 | What counts as a call | RESOLVED | an application that supplies every surviving retyped slot: the retype changes no Pi past the highest one, so such an application's type is unchanged; `fx11` measures it accepted and lowered, `fx12` measures a shorter one refused. §4 H |
 | 14 | The re-check inside the compiler against PRB-70 and `records/author-calls.md:558` (§8, FLAG 2) | RESOLVED | it stays: no module enters the closure, since the loader's `check` already runs in every compile (`loader.chiral:402`); the type checker has no process of its own (`bin/chirality:161-165`); PRB-70's subject is the TAL checker and `:558`'s a value check. Derived above, open to veto |
-| 15 | `fx7`, a def whose body stops short of a lambda chain, refused at lowering | RESOLVED | not this row's: `compile-fn` refuses it (`lower.chiral:473`) under every shape and under today's binary, after the pass accepts it, and the refusal names the def and why, which is requirement 8's second half. A home for making such a def lower is owed outside this run |
+| 15 | `fx7`, a def whose body stops short of a lambda chain, refused at lowering | RESOLVED | not this row's: `compile-fn` refuses it (`lower.chiral:473`) under every shape and under today's binary, after the pass accepts it, and the refusal names the def and why, which is requirement 8's second half. Making such a def lower is `lowering-and-emit/LE57` (`docs/arcs/lowering-and-emit-arc.md:698`) |
 
 No NEEDS-AUTHOR.
 
@@ -868,3 +872,111 @@ the session's.
 **Next step.** The session re-runs `element-design` on this row against FLAG 1
 and FLAG 2, with `fx6.prog`, `fx8.prog` and `fx9.prog` as inputs, and this
 design is re-audited.
+
+## 9. Design re-audit, 2026-11-18, third
+
+`pipeline-audit` at DESIGN level on Shape H, at `ee7f3a73`. **Verdict:
+BLOCKED.** Nothing is minted and the roster row stays `designed`.
+`git diff --stat ee7f3a73 HEAD -- lib prog/compiler.prog bin` is empty,
+`bin/chirality-bin` is byte-identical to §2's `base.c1`, and the compiler's
+blob regenerated over `libW/` is byte-identical to `W3.blob`. Each compile and
+run went one at a time under `tools/contain/contain.sh -m 1024 -t 900`. New
+fixtures sit in the session scratchpad `le50/a3/`: `fx13.prog` to `fx16.prog`,
+with `run.sh` beside them.
+
+**What holds.** Every citation §1 to §6 carries reads as stated, the new ones
+included: `le-skip "body is not a lambda chain"` inside `compile-fn` at
+`lower.chiral:473`; `"lambda chain shorter than its type"` at
+`closconv-driver.chiral:192`; `cmd_check` and its comment at
+`bin/chirality:161-165`; PRB-70, PRB-215 and PRB-216 at `problems.md:982`,
+`:2853` and `:2861`; `"Nothing should ever check itself"` at
+`author-calls.md:556`, the ruling (a) at `:558`, requirement 8's grant at
+`:708`, the direction at `:760`; requirement 8 at
+`lowering-and-emit-arc.md:245`; `N84` at `enforcement-arc.md:1691` with this
+row in its blocking condition, and `N50` at `:604`; `FD-200` and `FD-199` at
+`findings.md:5925` and `:5916`; the `Term` constructors at
+`syntax.chiral:22-39`; the size bases 206, 253, 109 and 107 lines.
+`libW/`'s `specialize-singleton.chiral` diff against `lib/` is 205 added and 6
+removed, the 211 §2 states, and 106 over `libD/`. `W3.c1` and `W3.c2` are
+byte-identical at 2,113,912 B. Not phantom: no root in `prog/` or `tools/`
+re-checks the `Sig` after the pass, as §7 and §8 found. No position sweep
+applies. The tier note of §8 on `.planning/protocol/reconcile.md:102-127`
+stands unchanged.
+
+**Re-run.**
+
+| run | result | peak |
+|---|---|---|
+| `fx10` by `W3.c1` | compile exit 0; exit 42 | 18 MB |
+| `fx12` by `W3.c1` | compile exit 0; exit 42 | 17 MB |
+| `fx6` by `W2.c1`, mutant M11 | compile exit 1, `defunctionalization refused: drv: lambda chain shorter than its type` | 17 MB |
+
+**The attacks.**
+
+| fixture | the program | `W3.c1` | today's binary |
+|---|---|---|---|
+| `fx13` | `h : (-> Ops I64 Ops I64)` reaches neither dict binder, so both survive and the call threshold is 3; `g2` passes `(h o x)`, two arguments, to `app-o : (-> (-> Ops I64) Ops I64)` | compile exit 1, `specialize-singletons broke a checked def: g2: linear binder usage mismatch` | compile exit 0; exit 42 |
+| `fx14` | `drv` escapes to `app2`; `cap` captures its dict in a local closure `(lam (y) (drv o y))` | exit 42 | |
+| `fx15` | `drv-a` and `drv-b` both escape and recurse through each other, `drv-b` by the partial `(drv-a o)` at the threshold | exit 42; `p5` reads 21 globals, both wrappers `w w` | |
+| `fx16` | `drv` stored in a field of a field, `(box2 (box1 drv))`, neither type a singleton | exit 42 | |
+
+`p5` over `fx13`: D refuses `g2` on type mismatch, G accepts all 18
+globals, H refuses `g2` on linear binder usage, and M3 (no callee credit)
+accepts.
+
+**The credit and the threshold disagree, measured.** D's fixpoint credits an
+occurrence of `g2`'s `o` at slot 0 of `h` because `(h, 0)` survives
+(`occ-args`, `slot-q0`), whatever the application's length. The escape reading
+then counts `(h o x)` as an escape, since it supplies 2 arguments against a
+threshold of the highest surviving slot plus one, 3, and leaves it naming the
+wrapper `h`, whose slot 0 is `w`. `g2`'s `o` is `q0` and is passed at `w`. The
+gap opens wherever a global keeps two retyped slots and an application
+supplies the lower and stops short of the higher; every fixture in §2 has one
+retyped slot per global, so no row reaches it. §4 H's "Forbids: a `q0` on a
+binder with a relevant use, by D's rule" does not hold for a use inside an
+escape, and §5's "H over G. Both are complete and both meet requirement 8"
+does not hold for `fx13`, which G accepts.
+
+**Nothing else broke.** The wrapper passes each binder once at its declared
+quantity and passes the retyped ones into the worker's `q0` slots, which the
+kernel allows for any binder; the worker carries D's settled body.
+Escapes through a closure capture, a nested field, and mutual recursion
+between two split globals hold (`fx14` to `fx16`). One reading is left to the
+SPEC audit: `ww-rw` leaves a `t-refine`, `t-row`, `t-tcon` or `t-pi` in term
+position untouched while `occ-ok` credits occurrences inside them; no fixture
+puts a driver call there.
+
+**FIXes, in place.**
+- Question 15 cites `lowering-and-emit/LE57` (`lowering-and-emit-arc.md:698`)
+  for making `fx7` lower, in place of a home owed.
+- §2 says `p5` and `libW/` label Shape G `E`.
+- Frontmatter `status: draft` to `blocked`; the header notes this section.
+
+**FLAGs.**
+
+FLAG 1, for the session, blocking. **H refuses `fx13`, an accepted program
+that lowers today, and no gate row reaches it.** The fixpoint's callee credit
+and the escape reading's call threshold must be one rule: an occurrence earns
+credit at `(h, k)` only where its application is a call under the threshold
+the split will apply. One sound form, the session's to measure: `occ-args`
+grants `slot-q0` only when the application supplies at least `h`'s current
+threshold, recomputed each round inside the same fixpoint; a drop only lowers
+a threshold, so a credit granted under a higher one stays a call and the
+iteration still ends. The gate owes a row for `fx13` reading `g2` at `w` and
+exiting 42, and a mutant that grants credit at an escape (H as built).
+*Question, verbatim:* "Does the fixpoint credit an occurrence at a retyped
+slot only inside an application the escape reading counts as a call, and do
+`fx13` and a credit-at-escape mutant join the gate?"
+
+**Prior art.** Unchanged since §2: `FD-200` pins the re-check's precedent;
+LLVM DeadArgumentElimination and GHC WorkWrap are read and unpinned, queued as
+research MO204, and nothing here waits on it. Both published passes key the
+rewrite to a call that saturates the function, so neither credits an argument
+inside a partial application; the threshold here departs from them by design
+(§4 H), and `fx13` is the edge that departure has to answer.
+
+**Owed outside this run.** `enforcement/N84` stays blocked on this row and is
+cited only. PRB-216's evidence lacks `fx13`; adding it is the session's.
+
+**Next step.** The session re-runs `element-design` on this row against FLAG 1,
+with `fx13.prog` as input, and this design is re-audited.
