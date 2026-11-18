@@ -75,9 +75,9 @@ updated: 2026-11-18
   `E310`'s constructor module `lowering/label`, which its SPEC adds
   (`docs/elements/specs/E310-every-label-lowering-invents-one-SPEC.md`, §3
   step 1) and which the tree does not hold yet (§2, the fourth revision). The
-  roster row at `docs/arcs/lowering-and-emit-arc.md:691` still reads "none";
-  this run writes the part file alone, so carrying `E310` into the row is the
-  session's.
+  roster row at `docs/arcs/lowering-and-emit-arc.md:691` carries `E310` in its
+  blocking condition; it names `checker-core/CK62` there too, which this row
+  cites and does not wait on (§5).
 
 ## 2. What the tree holds
 
@@ -1376,3 +1376,101 @@ the session's.
 
 **Next step.** The session re-runs `element-design` on this row against FLAG 1,
 with `fx25.prog` as input, and this design is re-audited.
+
+## 11. Design re-audit, 2026-11-18, fifth
+
+`pipeline-audit` at DESIGN level on Shape H with workers named by `E310`'s
+form, at `b5d8bee4`. **Verdict: PASS.** No blocking FLAG. `git diff --stat
+1d9a4df4 HEAD -- lib prog/compiler.prog bin` is empty, `bin/chirality-bin` is
+byte-identical to §2's `base.c1`, and the saved `Y.c1` and `Y.c2` are
+byte-identical at 2,118,008 B (compared with `cmp`, left unbuilt). Each compile and
+run went one at a time under `tools/contain/contain.sh -m 1024 -t 900`. New
+fixtures sit in the session scratchpad `le50y/a5/`: `fx26.prog`, `fx27.prog`,
+a copy of `fx25.prog`, and `run5.sh`.
+
+**What holds.** Every citation §1 to §6 carries reads as stated, the new ones
+included: `E310`'s SPEC at `:6` (`status: audited`), `:20` (the form), `:48`
+(the lifted-field site), `:126-127` (the module comment), `:158` (`lbl-lift`
+at `:195`) and `:284` (a new kind as the way a later invention joins);
+`lib/lowering/label.chiral` absent at HEAD; the delimiter set at
+`lib/surface/sexp.chiral:72-78`, `(` among it; `lift-lifted` at
+`specialize-singleton.chiral:195` and `app-g ... lifted` at `:231`; PRB-196,
+PRB-220 at `problems.md:2683`, `:2911`; `CK62` at `checker-core-arc.md:680`;
+`FD-203`'s "mkWorkerId work_uniq fn_id" at `findings.md:5992`, and its claim
+now citing this design at `:328-361`, which still lands on §2's prior-art
+paragraph. Every citation §7 to §10 held, re-read where a doc moved since
+`d0941879` (`findings.md`, `problems.md`, `checker-core-arc.md`), reads the
+same. `libY/lowering/label.chiral` is `E310`'s step 1 text verbatim plus the
+one `lbl-w` line, and `libY/`'s `specialize-singleton.chiral` differs from
+`libX/`'s by the import, `ww-fresh` removed and `ww-map` calling `(lbl-w nm)`,
+215 added and 6 removed against `lib/`, as §2 states. R13's list is
+seventeen fixtures and §6's twenty-two files count true. Not phantom: no root
+in `prog/` or `tools/` re-checks the `Sig` after the pass. The tier note of
+§8 on `.planning/protocol/reconcile.md:102-127` stands unchanged.
+
+**The dependency on `E310`.** Honest. The split calls `lbl-w`, which lives in
+a module the tree does not hold until `E310`'s step 1 lands, and §1, §5 and
+§6 each say the implement step waits on it while the mint does not. `lbl-w`
+keeps `E310`'s form: kind `w`, zero numeric fields, the one source name last,
+built by `lbl-shut`. None of `E310`'s mutant needles (Phase 112's M1 to M4,
+Phase 70's M4 and M5, `opt-census.sh`'s `(lbl-shut "case" `) matches the
+added line, so each still matches the module once, and no reader of the
+module (`disp?`, the `e256` and `e258` prefix tests) tests a head `#(w:`
+could open. `E310` edits `specialize-singleton.chiral:195`, the file this
+row edits, and the blocking order serializes the two. The roster row at
+`lowering-and-emit-arc.md:691` already carries `E310`; §1's sentence saying
+it read "none" was stale.
+
+**Re-run.**
+
+| run | result | peak |
+|---|---|---|
+| `fx25` by `Y.c1` | compile exit 0; exit 42 | 19 MB |
+| `fx25` by `X.c1`, M14 | compile exit 1, `duplicate label (an object def collides with the linked runtime): drv$w$w` | 11 MB |
+| `fx25` by today's binary | compile exit 0; exit 42 | 18 MB |
+| `p7` over `fx25` (`libY/`) | H accepts 20; `#(w:drv)` and `#(w:drv$w)` `0 w`, `drv` and `drv$w` `w w`, no name repeated; output identical to §2's saved run | 9 MB |
+| `p7x` over `fx25` (`libX/`), M14 | H accepts 20; no `#(w:` global; `drv$w$w` repeated | 10 MB |
+
+**The attacks on the name.**
+
+| fixture | the program | result |
+|---|---|---|
+| `fx26` | `fx25`'s frame with a source `(def #(w:drv) ...)` beside an escaping `drv` | `Y.c1` compile exit 1 at load, `(def name ty body) or (def name body)`: the reader ends the atom `#` at `(`, so the def has the wrong shape |
+| `fx27` | source globals `#`, `#w` and `w:drv` beside `drv`, each passed bare to `app2` | `Y.c1` and today's binary exit 42; `p7` reads 24 globals and four workers `#(w:drv)`, `#(w:#)`, `#(w:#w)`, `#(w:w:drv)`, none repeated |
+
+So a source name cannot spell a worker, and a source name holding `#` or `:`
+yields a distinct worker. The worker of a worker does not arise: `ww-map`
+walks the threshold table built from the program's globals once, so a worker
+is never a split candidate, the lifted field bodies stay outside the
+candidate domain as at HEAD, and `front-load` runs the pass once per compile
+(`compile-front.chiral:518`; the probe callers compose it once). Were a name
+field itself a label, `#(w:` plus the field plus `)` is still one-to-one in
+the field, and every kind in the module is colon-free, so the first colon
+after `#(` fixes the kind and `#(w:...)` equals no other invention
+(inference from the module text). A source program with two globals of one
+name is the loader's and `CK62`'s, upstream of this pass.
+
+**Position sweep.** The row now formats a label through `lbl-w`. The
+position's class, a source name that spells an invented label (PRB-196), is
+answered by construction in `E310`'s form and measured above by `fx26` and
+`fx27`; `lbl-w` adds a kind to that primitive and designs none of its own.
+
+**Prior art.** GHC's worker identity is a fresh unique (GHCWORKWRAP:838,
+`FD-203`); `E310` gets distinctness by form. `E310`'s own prior art stays
+unpinned and owed by its SPEC §5; nothing here waits on it.
+
+**FIXes, in place.**
+- §1's blocking-condition bullet says the roster row carries `E310` and names
+  `CK62`, in place of the stale "still reads none", with the line count held
+  so `FD-203`'s `:328-361` still resolves.
+
+**FLAGs.** None blocking.
+
+**Owed outside this run.** The roster row at `lowering-and-emit-arc.md:691`
+puts `checker-core/CK62` inside its blocking-condition cell, while §5 says
+this row does not wait on it; the cell is the session's to word. PRB-220's
+evidence lacks `fx26` and `fx27`; adding them is the session's.
+`enforcement/N84` stays blocked on this row and is cited only.
+
+**Next step.** The session runs `python3 tools/pack/pack.py
+lowering-and-emit/LE50 --mint`; this run wrote the design file alone.
