@@ -1,0 +1,8 @@
+; e39-c09.chiral -- the body of tools/test/samples/e39/c09_seal_pure.prog, moved out by E315 step a5:
+; `c9` hands seal a literal the closure pass declines (head not a name, literal with no arrow type),
+; so it lowers under no use and leaves the root's own extent. The effect-row
+; judgment still runs on it at load, through the root's import.
+; No compile-main, no (module ...) form.
+(import "prelude/prelude")
+(extern seal (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit A)) A))
+(def c9 (=> I64 I64) (lam (n) ((seal (=> I64 I64) (row) (lam (s u) (lam (x) (+ x 1)))) n)))

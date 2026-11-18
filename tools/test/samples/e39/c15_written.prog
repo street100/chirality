@@ -2,8 +2,5 @@
 ; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
 ; hands it to prog/gate-effect-row.chiral.
 (import "prelude/prelude")
-(data Buf ((s Region)) (buf (v I64)))
-(def buf-get (=> (0 s Region) (Buf s) I64) (lam (s b) (case b ((buf v) v))))
-(def id (-> (0 A (type 0)) A A) (lam (A x) x))
-(def c15 (-> I64 I64) (lam (n) (let (g (id (-> (0 s Region) (Buf s) (=> I64 I64)) (lam (s b) (the (=> (row top (st s)) I64 I64) (lam (x) (buf-get s b)))))) n)))
+(import "e39-c15")   ; the row's body, E315 step a5, resolved over tools/test/samples/e39/mods
 (def compile-main (=> I64 I64) (lam (n) 0))

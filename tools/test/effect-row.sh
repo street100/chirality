@@ -91,7 +91,7 @@ else echo "corpus $FX/corpus.tsv" >>"$LINES"; fi
 # fx NAME SRC -> `fx` and `src` lines; a root that does not resolve hands in
 # an empty blob, which the judge reads red
 fx() {
-  blob "$REPO/lib" "$2" "$S/$1.blob" 2>/dev/null || { : >"$S/$1.blob"; say "$1 did not resolve"; }
+  blob "$REPO/tools/test/samples/e39/mods:$REPO/lib" "$2" "$S/$1.blob" 2>/dev/null || { : >"$S/$1.blob"; say "$1 did not resolve"; }
   echo "fx $1 $S/$1.blob" >>"$LINES"
   echo "src $1 ${2#"$REPO"/}" >>"$LINES"
 }
@@ -119,7 +119,7 @@ mutant() {
     cp "$REPO/lib/$mod" "$S/$name.src"
   fi
   for r in laws holds; do
-    blob "$L" "$FX/$r.prog" "$S/$name.$r.blob" 2>/dev/null || { : >"$S/$name.$r.blob"; say "$r did not resolve over $name's lib/"; }
+    blob "$REPO/tools/test/samples/e39/mods:$L" "$FX/$r.prog" "$S/$name.$r.blob" 2>/dev/null || { : >"$S/$name.$r.blob"; say "$r did not resolve over $name's lib/"; }
     echo "mfx $name $r $S/$name.$r.blob" >>"$LINES"
   done
   echo "mut $name $S/$name $REPO/lib/$mod $S/$name.src" >>"$MUTS"

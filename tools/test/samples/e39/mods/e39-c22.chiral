@@ -1,0 +1,8 @@
+; e39-c22.chiral -- the body of tools/test/samples/e39/c22_written.prog, moved out by E315 step a5:
+; `c22` takes Region as a type argument, which has no runtime carrier,
+; so it lowers under no use and leaves the root's own extent. The effect-row
+; judgment still runs on it at load, through the root's import.
+; No compile-main, no (module ...) form.
+(import "prelude/prelude")
+(data Box ((A (type 0))) (box (0 x A)))
+(def c22 (=> (Box Region) I64 I64) (lam (bx n) (case bx ((box x) (let (g (the (=> (row top (st x)) I64 I64) (lam (k) (+ k 1)))) n)))))
