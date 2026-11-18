@@ -2857,3 +2857,11 @@
 - measured: re-running the loader's own check on every global body after `specialize-singletons` accepts 1,912 of 1,915 where the raw load accepts 1,945 of 1,945. The three refused: `mach-gbnw` and `mach-galo` on linear binder usage mismatch, `alloc-growing` on a type mismatch. Probe under the session scratchpad's `x12r/`. Whether the linear refusals mark a real double use in the emitted code or a binder the rewrite renames without its quantity is not dug.
 - checked:  2026-11-17
 - owner:    `emitted-speed/X12` (the pool-build walk judges the maps `specialize-singletons` writes); the per-translation value check is `enforcement/N50`, that lane's, named there as a request
+
+### PRB-216 a seven-line program the loader accepts compiles and segfaults: `specialize-singletons` erases a binder a non-projector still scrutinizes
+
+- state:    OPEN
+- found:    2026-11-18, by the DESIGN audit of `lowering-and-emit/LE50` (`docs/arcs/parts/lowering-and-emit-LE50.md` §7, FLAG 1)
+- measured: probe `fx2.prog` under the session scratchpad's `le50/`: a global `ops-apply` that runs `case` directly on a singleton dictionary `the-ops`. The raw load accepts it, the compile exits 0, and the binary segfaults, under the shipping binary and under LE50's shape A. Shape A fixes the projector case of PRB-215 and leaves this class open. The gate as designed does not catch it.
+- checked:  2026-11-18
+- owner:    `lowering-and-emit/LE50`, redesigned to the whole class: the pass's retype is checked after the pass in the compile itself, refusing on failure
