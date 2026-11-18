@@ -9,6 +9,8 @@ updated: 2026-11-18
 
 # E318 SPEC: **Call-site specialization over the typed pool: a residual per distinct static binding, kept only where its fold applies on every …
 
+> ⚑ 2026-11-18: `records/author-calls.md:780` is dissolved (`docs/decisions/decision-global-grade-quantity.md`, settled): the grade is the kernel's usage alone. Where this SPEC reads `:780` as open, read it as settled.
+
 > The build half, produced by the `design-to-spec` run. The design at
 > `docs/arcs/parts/emitted-speed-X10.md` made the design decisions and an audit gated
 > them before this element minted. An implementation run follows THIS file.

@@ -5,7 +5,7 @@ title: whether the inliner reads `Qty`: the quantity a binder declares **is** th
 kind: decision
 origin: new
 req: 7
-status: blocked
+status: draft
 updated: 2026-11-18
 ---
 
@@ -18,14 +18,20 @@ updated: 2026-11-18
 way it charges a reference to a local, so every checked body yields a usage
 grade for each global it names, scaled by the same `uscale` and zeroed in an
 erased position. The grade a global carries is the sum of those charges over
-the program, and the inliner reads it: `q1` is `X11`'s one site, `qw` is
-`X15`'s admission, `q0` is dead. The grades travel from the kernel's `Sig`
+the bodies that lower, the bodies `specialize-singletons` and `closconv-sig`
+write included, and it is the only usage source: `X15` drops a callee when the
+grade re-derived after its rewrite is `q0` and keeps it otherwise, and its
+admission reads the cost grade alone. ⚑ *This read "`q1` is `X11`'s one site,
+`qw` is `X15`'s admission, `q0` is dead". `X11` is superseded by `X22` at
+`records/author-calls.md:781`, and `docs/decisions/decision-global-grade-quantity.md`
+§6 (settled 2026-11-18, `:780` dissolved to (d)) has `X15` read zero alone.* The grades travel from the kernel's `Sig`
 through the peel to `NDef`, and from there into the typed pool, where every
 binder already lowered keeps the quantity the kernel gave it. After every pass
 the rewritten TFns are re-derived at their grades by the TAL checker, in the
 checker's process, on every compile, and a failure refuses the compile. That
 re-check is `T0` of `docs/decisions/decision-preserve-check.md` extended to
-grades, which belongs to the enforcement lane and is requested in §5. Measured
+grades, which belongs to the enforcement lane and is its row `enforcement/N84`
+(`docs/arcs/enforcement-arc.md:1691`). Measured
 2026-11-17 on the compiler's own pool: one graded use walk over all 1,984 TFns,
 its parameter half, costs about 0.06 s of a 1.92 s self-compile, and every one of the 51 `q1`
 parameters on four linear-heavy roots is read exactly once in the lowered TAL,
@@ -283,10 +289,15 @@ citation.
   map with the def; the grade is the sum of maps over the program, plus 1 for
   the entry. *Costs:* the usage type changes at about fifty kernel sites
   (§2's census), and every front translation that writes a body must write
-  its map. A reference inside a lambda passed at ω grades ω where the pool's
-  call count after closure conversion may read 1, so `K` admits fewer
-  one-site inlines than a pool count; the size of that gap is unmeasured.
-  *Forbids:* a grade the kernel did not derive.
+  its map. The kernel's join and scaling compute path-linear usage, which
+  differs from a site count between `q1` and `qw` and agrees with it on zero
+  (`decision-global-grade-quantity` §1, by `qtt.chiral:17-37`); no reader
+  reads `q1` against `qw` on a global, so the gap costs nothing.
+  *Forbids:* a grade the kernel did not derive. ⚑ *This said `K` admits fewer
+  one-site inlines than a pool count, the gap unmeasured. §7 measured it, 704
+  of 746 one-site globals graded ω in the fuller approximation, and with `X11`
+  superseded (`:781`) and `X15` reading zero (`decision-global-grade-quantity`
+  §6) it has no reader, 2026-11-18.*
 - **Shape P, the pool counts it.** After `prune-fix` the pool builder counts
   `i-call`s per name and writes the count on each function; the checker
   re-derives it. *Costs:* `E306`'s `co-index` moved one step earlier, a
@@ -335,10 +346,13 @@ re-derives them on every compile, in its own process, after every pass.
   of usage and has the grade re-derived after every inline; `K` makes the
   kernel's derivation that source for globals as it already is for locals, and
   the TAL checker's re-derivation the second axis `:556` asks for. `P` is the
-  separate count `:760` set aside. `D` declares nothing the kernel cannot
-  derive and gives up `X11`'s measured reach. `K`'s conservatism under an
-  ω-scaled lambda is a grade that fits (`qfits` admits ω over any derived
-  use), so it costs inlines and no soundness; the SPEC measures the gap.
+  separate count `:760` set aside, and a usage count carried beside the grade
+  for an inliner is a second source (`decision-global-grade-quantity` §2). `D`
+  declares nothing the kernel cannot derive. `K`'s conservatism is a grade
+  that fits (`qfits` admits ω over any derived use), and since `X15` reads
+  only zero it costs no inline and no soundness. ⚑ *This said `D` gives up
+  `X11`'s reach and `K`'s conservatism costs inlines; `X11` is superseded at
+  `:781` and `X15` reads zero alone, 2026-11-18.*
 - **F over S.** A grade the pool cannot drop is the structural form; the side
   table holds the invariant only while every pass remembers it.
 - **R over L.** The direction asks that every pass keep the program
@@ -357,36 +371,54 @@ re-derives them on every compile, in its own process, after every pass.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Where does a global's grade live? | RESOLVED: a per-body map of global charges from the kernel, stored per def in `Sig`; the global's grade is the program sum plus 1 for the entry | `records/author-calls.md:760`; `kernel.chiral:1027-1031`, `:1127`; §4a |
-| 2 | Where do binder grades live through lowering? | RESOLVED: kept `Pi` quantities and the global map on `NDef`, field quantities on `NData`, `nc-let`'s `q` as today; from `NDef` into the pool as F | `records/author-calls.md:760` (the inliner reads the grade) and `X11`'s pool-level count (`docs/elements/specs/E306-called-once-inlining-SPEC.md:231-232`), so the grade must reach the typed pool; §2 stage table; §4b |
-| 3 | How does the inliner read it? | RESOLVED: the pool grade of a function is the sum of the carried maps of the pool's bodies, read once per pass; `q1` admits `X11`'s splice, `qw` is `X15`'s, `q0` is dead. No pass counts `i-call`s | `:760`; `E306` SPEC `:231-232` revised by a `revisit` (§6) |
-| 4 | What does an inline write? | RESOLVED: `X11` drops the callee and adds its map into the caller's, `qadd` per entry; no other grade moves, since every callee of the inlined body is now called from the caller once instead of from the callee once. `X15` writes the caller's map the same way and keeps the callee, so each global the copied body names rises by `qadd`, which is LINCOREPOPL:1051's duplication case | `uadd`, `qadd`, `lib/typing/qtt.chiral:17-22`, `:56-63` |
-| 5 | Which IR is re-checked? | RESOLVED: the typed SSA TAL of `lib/lowering/tal/ssa.chiral`, the pool every listed pass rewrites | `docs/arcs/emitted-speed-arc.md` rows `X10`, `X11`, `X15`, `X16`, `X18`, `X3` |
-| 6 | The re-check's rule | RESOLVED for what X12 hands it: per register, reads summed per path and joined with `qjoin`; an `i-call` argument scaled by the callee's parameter grade; a register outside the graded table at its type's grade; per TFn, each global's derived charge against the carried map; `qfits(derived, carried)` everywhere, the kernel's own test. Its build is the enforcement lane's | P2, P3; `qtt.chiral:32-46`; the request below |
+| 2 | Where do binder grades live through lowering? | RESOLVED: kept `Pi` quantities and the global map on `NDef`, field quantities on `NData`, `nc-let`'s `q` as today; from `NDef` into the pool as F | `records/author-calls.md:760` (the inliner reads the grade), and `X15` and `enforcement/N84` both read the typed pool (`docs/arcs/emitted-speed-arc.md:578`, `docs/arcs/enforcement-arc.md:1691`), so the grade must reach it; §2 stage table; §4b |
+| 3 | How does the inliner read it? | RESOLVED: the pool grade of a function is the sum of the carried maps of the bodies the pool holds, `closconv-sig`'s and `specialize-singletons`' included, never the source maps alone, read once per pass. `X15` reads one bit of it: after its rewrite, the grade re-derived over the rewritten bodies is `q0` and the callee is dropped, or it is not and the callee is kept. Its admission reads `enforcement/N30`'s cost grade alone. No pass counts `i-call`s, and no reader reads `q1` against `qw` on a global | `:760`; `docs/decisions/decision-global-grade-quantity.md` §1, §6, §8 (the dispatch body closure conversion builds for a global referenced only at an erased domain, which only `closconv-sig`'s map counts) |
+| 4 | What does an inline write? | RESOLVED: `X15` writes the rewritten caller's map by the kernel's rules over its new body. The copied body's references sit where the call sat, so they enter as the callee's map scaled by the site's quantity, `uscale`, combined by the caller's own `uadd` and `ujoin` at that position, and the call's own charge to the callee leaves with the call. The callee's map is unchanged and the callee's grade is re-summed; each global the copied body names rises by `qadd`, which is LINCOREPOPL:1051's duplication case, safe here since a global body is closed (`decision-global-grade-quantity` §1) | `uscale`, `uadd`, `qadd`, `lib/typing/qtt.chiral:17-22`, `:56-69` |
+| 5 | Which IR is re-checked? | RESOLVED: the typed SSA TAL of `lib/lowering/tal/ssa.chiral`, the pool every listed pass rewrites | `docs/arcs/emitted-speed-arc.md` rows `X10` (`E318`), `X22`, `X15`, `X16`, `X18`, `X3` |
+| 6 | The re-check's rule | RESOLVED for what X12 hands it: per register, reads summed per path and joined with `qjoin`; an `i-call` argument scaled by the callee's parameter grade; a register outside the graded table at its type's grade; per TFn, each global's derived charge against the carried map; `qfits(derived, carried)` everywhere, the kernel's own test, so the carried grade is the kernel's usage and the re-derivation on the TAL is what it is compared with. Its build is `enforcement/N84`'s | P2, P3; `qtt.chiral:32-46`; `decision-global-grade-quantity` §7; `docs/arcs/enforcement-arc.md:1691` |
 | 7 | On the shipping path or behind a flag? | RESOLVED: every compile, in the checker's process, failure refuses | the direction; `records/author-calls.md:558`; `FD-200` §2; P1 |
 | 8 | Where the shipping call site comes from | DEFERRED(`enforcement/N8`) | `ck-prog`'s call site on the shipping path (`docs/arcs/enforcement-arc.md:562`); the graded walk runs beside it |
 | 9 | Value agreement per rewrite | DEFERRED(`enforcement/N23`, `N43`) | grades say nothing about values; `T1` per pass is theirs (`:577`, `:597`) |
 | 10 | The front translations' maps | RESOLVED: each writes the map of each body it rewrites; judged at pool build by R | P4; `:556` |
-| 11 | How large is K's gap against a pool count? | NEEDS-AUTHOR, the audit's FLAG 1 (§7): measured at the audit by an approximation of K over source, and the gap is the grade's meaning as well as its reach. Its `records/author-calls.md` row is the session's to open | §4a; §7 |
+| 11 | How large is K's gap against a pool count, and which quantity is the grade? | RESOLVED: the grade is the kernel's usage and the only usage source; the gap lies between `q1` and `qw`, where no reader reads, and the two agree on zero, the one value `X15` reads. §7 measured it, 704 of 746 one-site globals graded ω in the fuller approximation | `records/author-calls.md:780`, dissolved to (d) by `docs/decisions/decision-global-grade-quantity.md` §6; §7 FLAG 1 |
+
+⚑ *Questions 3, 4, 6 and 11 read, until 2026-11-18: `q1` admits `X11`'s
+splice, `qw` is `X15`'s, `q0` is dead; `X11` drops the callee and adds its map
+into the caller's; question 6's build "the enforcement lane's"; question 11
+NEEDS-AUTHOR. `:781` superseded `X11` by `X22`, `:780` dissolved to (d), and
+`enforcement/N84` opened.*
 
 **Table 2: per pass, what holds its grades** (`FD-200` bearing (c)). The last
-column reads once R1 ships. Today nothing holds any row's grades, the shipping
-rows included.
+column reads once R1, `enforcement/N84`, ships. Today nothing holds any row's
+grades, the shipping rows included.
 
-| pass | state | what it does to grades | held by, once R1 ships |
+| pass | state | what it does to grades | held by, once `N84` ships |
 |---|---|---|---|
 | `fold` (`opt-tfns`) | shipping | propagates constants; reads no binder | the re-check alone; P3 measures 51 of 51 kept |
 | lowering, `compile-fn` | shipping | writes the grades into the pool | the pool-build walk; P2 measures 51 of 51 |
 | outlining | shipping | passes the whole env to `<name>$<n>`; must grade each passed binder by its use inside the block, 0 for an unused one or an erased placeholder, and must split the parent body's global map between the parent TFn and each block, since question 6 checks the map per TFn | the pool-build walk |
 | `specialize-singletons`, `closconv-sig` | shipping | rewrite bodies above the peel; write their maps | the pool-build walk; P4 shows the kernel cannot judge them |
-| `X10`, `specialize` | designed | binds parameters to constants and renames | the re-check alone; no published proof (`FD-200`) |
-| `X11`, `E306` | specced | inlining plus beta | proved, LINCOREPOPL:1008; and the re-check |
-| `X15` | open | copies a body to several sites | LINCOREPOPL:1051's case; the re-check |
+| `X10`, `E318` | specced | adds a residual per (callee, binding), a closed constant substituted for each bound parameter, and rewrites each site of a kept pair; drops no original. The residual carries its callee's parameter grades less the bound positions and its callee's map, since a constant names no global and the substitution is grade-preserving under `uscale`; a rewritten caller's map moves the site's charge from the callee to the residual at the same scale | the re-check alone; no published proof (`FD-200`); `docs/elements/specs/E318-call-site-specialization-over-typed-SPEC.md` §1 |
+| `X22` | designed | makes a function whose every call returns to one continuation a checked continuation of that site, its calls jumps; decides by return location and reads in-degree off the return graph it builds, structure and no grade (`decision-global-grade-quantity` §2). Must move the contified function's map into its host TFn's, since question 6 checks the map per TFn | the re-check alone, once the checker reads `E319`'s continuations |
+| `X15` | open | copies a body to several sites; writes question 4's map and drops the callee at a re-derived `q0` | LINCOREPOPL:1051's case; the re-check |
+
+⚑ *Table 2 carried `X11` (`E306`, inlining plus beta, proved at
+LINCOREPOPL:1008) and `X10` at `designed` with no write stated. `E306` is
+superseded by `X22` at `records/author-calls.md:781`, and `X10` is specced as
+`E318` (`docs/elements/ledger.md:571`), 2026-11-18.*
 | `X16`, `E296` | specced | one result, several uses | its admission excludes a linear result (`docs/elements/catalog.md:727`); F's type grade makes the re-check enforce it |
 | `X3`, `E264` | specced | flattens products; worker parameters take field grades | the re-check alone |
 | `X18` | designed | a join's parameters are binders, each jump a call | the re-check alone, once the checker reads joins |
 
 **Requests to the enforcement lane.** Neither is written into
-[[arcs/enforcement-arc]] by this run.
+[[arcs/enforcement-arc]] by this run. ⚑ *R1 is now `enforcement/N84`
+(`docs/arcs/enforcement-arc.md:1691`), another lane's open row that this
+element's mint unblocks; it is cited here and its design is its own. Its
+carrier list names parameter grades, the per-TFn global map, `TalSig` and
+`DCtor` grades and the linear data set, and omits R1's graded register table
+for the `let` binders a TFn lowered, which P2 shows are where the compiler's
+own linear binders sit. R2 is carried by `lowering-and-emit/LE50` (`E316`),
+which `N84` names as its blocking condition beside this mint, 2026-11-18.*
 
 - **R1, `T0` for grades.** Requirement 7's typed rung carried to quantities:
   the typed pool carries the grades X12 delivers to `NDef` (Shape F: `TFn`
@@ -404,22 +436,24 @@ rows included.
   kernel refuses on linear binder usage, `mach-gbnw` and `mach-galo`, and one
   on type, `alloc-growing` (P4). Measured; not stretched into any ruling.
 
-No NEEDS-AUTHOR at design time; the audit raised one, question 11 (§7). Every
-other disposition derives from `:760`, the author's direction
-on it, `:558`, `:556`, `FD-199`, `FD-200` or P1 to P4.
+No NEEDS-AUTHOR. The audit raised one, question 11 (§7), dissolved at
+`records/author-calls.md:780` to (d). Every disposition derives from `:760`,
+the author's direction on it, `:558`, `:556`, `:780`, `:781`, `FD-199`,
+`FD-200` or P1 to P4.
 
 ## 6. The mint packet
 
 - **Elements:** one. The kernel's charge and the transport to `NDef`
   constrain each other through the map's form, and neither is useful alone:
   the kernel's grade has no reader until `NDef` carries it. The TAL carrier
-  and the re-check are R1's, so this element stops at `NDef` and `NData`.
+  and the re-check are R1's, now `enforcement/N84`, so this element stops at
+  `NDef` and `NData`, and `N84` is the reader `NDef` hands the grade to.
 - **Band:** `UNASSIGNED`; the arc holds none (`docs/decisions/decision-lane-split.md`),
   so it mints the next free number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **A global carries the usage grade the kernel derives, and the peel hands every binder's quantity to the back end.** infer-global charges q1 to the named global in a per-body map beside the local usage vector; uadd, uscale and ujoin act on both halves, so an erased position charges 0 and a lambda bound or passed at w scales by w. The loader stores each def's map in Sig; specialize-singletons and closconv-sig write the map of every body they rewrite by the same rules. The peel puts the map and the kept Pi quantities on NDef and each field's quantity on NData; nc-let keeps its q. A global's grade is the sum of the maps of the bodies that lower plus 1 for the entry, and it is what X11 and X15 read | law | Linear Core's per-binding re-typing for linearity (LINCOREPOPL:1057, :1086); QTT's usage scaling (records/findings.md FD-51 §4); no published compiler grades a global (FD-200 §3) | novel | records/author-calls.md:760 ruled (b): the quantity is the single source of usage for the inliner, and globals gain a checked grade re-derived after every inline; the author's direction on it, every optimisation pass keeps the program checkable; emitted-speed requirement 7 through X11 and X15 | SH |`
+  `| E<NN> | **A global carries the usage grade the kernel derives, and the peel hands every binder's quantity to the back end.** infer-global charges q1 to the named global in a per-body map beside the local usage vector; uadd, uscale and ujoin act on both halves, so an erased position charges 0 and a lambda bound or passed at w scales by w. The loader stores each def's map in Sig; specialize-singletons and closconv-sig write the map of every body they rewrite by the same rules. The peel puts the map and the kept Pi quantities on NDef and each field's quantity on NData; nc-let keeps its q. A global's grade is the sum of the maps of the bodies that lower plus 1 for the entry, the only usage source, and X15 drops a callee when it is q0 after its rewrite | law | Linear Core's per-binding re-typing for linearity (LINCOREPOPL:1057, :1086); QTT's usage scaling (records/findings.md FD-51 §4); no published compiler grades a global (FD-200 §3) | novel | records/author-calls.md:760 ruled (b): the quantity is the single source of usage for the inliner, and globals gain a checked grade re-derived after every inline; the author's direction on it, every optimisation pass keeps the program checkable; :780 dissolved to (d), docs/decisions/decision-global-grade-quantity.md; emitted-speed requirement 7 through X15, and enforcement/N84's re-check of every pass | SH |`
 - **Ledger row:** category CK, checker core:
-  `| E<NN> | kernel | design | The usage grade on globals: a per-body global charge map in the kernel's usage judgement (lib/typing/kernel.chiral, lib/typing/qtt.chiral), stored per def by the loader (lib/module/loader.chiral), written by specialize-singletons and closconv-sig for the bodies they rewrite, carried with the kept Pi and field quantities onto NDef and NData by the peel (lib/lowering/compile-front.chiral, lib/lowering/lowspec.chiral). Check: the grade of every global on the compiler printed from Sig beside the pool's i-call count per name, each kernel grade fitting its pool count under qfits; a reference in an erased argument charged 0; a mutant that charges a global nothing convicted by the first row | emitted-speed/X12 | SH |`
+  `| E<NN> | kernel | design | The usage grade on globals: a per-body global charge map in the kernel's usage judgement (lib/typing/kernel.chiral, lib/typing/qtt.chiral), stored per def by the loader (lib/module/loader.chiral), written by specialize-singletons and closconv-sig for the bodies they rewrite, carried with the kept Pi and field quantities onto NDef and NData by the peel (lib/lowering/compile-front.chiral, lib/lowering/lowspec.chiral). Check: the grade of every global on the compiler, summed over the maps of the bodies the pool holds after prune-fix plus 1 for the entry, printed beside the pool's i-call count per name, the two agreeing on zero and compared on nothing else; a reference in an erased argument charged 0; a global passed only at an erased domain, of a global head and of a local head, graded above q0 through the dispatch body closconv-sig writes; a mutant that charges a global nothing and a closconv-sig that writes no map for a body it builds, each convicted by the zero comparison | emitted-speed/X12 | SH |`
 - **Size:** about 14 files under `lib/` and `prog/`. New lines about 300:
   the map half of the usage type and its three combinators in `qtt.chiral`
   (40), the kernel's charge and its eleven combining sites (80), the loader's
@@ -427,22 +461,57 @@ on it, `:558`, `:556`, `FD-199`, `FD-200` or P1 to P4.
   a gate root (30). Mechanical edits at the 15 `ndef` sites and the `NData`
   constructor sites. Basis: the `grep -c` census in §2 and §4b; the SPEC
   re-measures.
-- **Its gate, for the SPEC to fix:** the grade of every global on the compiler
-  printed from `Sig` beside the pool's `i-call` count per name, with every
-  kernel grade fitting its pool count under `qfits`; a reference in an erased
-  argument charged 0; a mutant that charges a global nothing convicted by the
-  first row.
-- **Order.** It lands before `X11` reads a grade. `X11` and `X15` ship reading
-  grades only once R1's re-check is on the shipping path, since `:760` has the
-  grade re-derived and checked after every inline.
-- **Carried to existing rows, each by a `revisit`:** `X11`'s SPEC
-  (`docs/elements/specs/E306-called-once-inlining-SPEC.md`), whose `co-index`
-  count becomes the read of question 3 and whose inline writes question 4's
-  maps; `X15`'s cell, which reads `qw` and writes risen grades; `X16`/`E296`,
-  whose linear exclusion R1 enforces; `X3`/`E264`, `X10` and `X18`, each
-  resting on the re-check alone (table 2).
+- **Its gate, for the SPEC to fix:**
+  - **Zero agreement.** The grade of every global on the compiler, the sum of
+    the maps of the bodies the pool holds after `prune-fix`, `closconv-sig`'s
+    and `specialize-singletons`' included, plus 1 for the entry, printed from
+    `Sig` beside the pool's `i-call` count per name. The two agree on zero: a
+    grade is `q0` exactly when no pool body calls the name, the entry excepted.
+    Nothing else is
+    compared, since the kernel's join and scaling make them differ between
+    `q1` and `qw` by design and no reader reads that (`decision-global-grade-quantity`
+    §1, §6). Unreached defs (`q0`, no call) and a dead recursive group (non-zero
+    from its own calls, called) agree.
+  - **Erasure.** A reference in an erased argument charged 0. A global passed
+    only at an erased domain, of a global head and of a local head (the
+    note's §8 probes), graded above `q0` through the dispatch body
+    `closconv-sig` writes, while the pool calls it. Should the local-head case
+    leave a name the pool calls at `q0`, the lowering keeps a reference the
+    kernel erased; whether closure conversion and the peel then erase what the
+    kernel erases is the DESIGN re-audit's to settle (note §7).
+  - **Mutants.** `infer-global` charging nothing, and a `closconv-sig` that
+    writes no map for a body it builds, each convicted by the zero row.
+  - **Not this gate's.** The kernel's grade against question 6's re-derivation
+    on the TAL, `qfits(derived, carried)`, is `enforcement/N84`'s gate, since
+    the TAL carries no grade until `N84` builds Shape F.
+
+  ⚑ *The gate read "every kernel grade fitting its pool count under
+  `qfits`". Read as `qfits(kernel, pool)` it refuses every one-site global
+  the kernel grades ω, `op-cmp?` the plain case and 704 of 746 in §7's fuller
+  approximation; read as `qfits(pool, kernel)` it refuses `x-epilogue`'s `q1`
+  against three sites, which only §7's arm-only mode gives, the fuller mode
+  lifting it to ω. Either way it refuses a correct grade. Corrected to the
+  comparison on zero that (d) fits, `docs/decisions/decision-global-grade-quantity.md`
+  §7 and §8, 2026-11-18.*
+- **Order.** It lands before `X15` reads a grade, and before `enforcement/N84`
+  builds, which waits on this mint and on `lowering-and-emit/LE50`
+  (`docs/arcs/enforcement-arc.md:1691`). `X15` ships reading the grade only
+  once `N84`'s re-check is on the shipping path, since `:760` has the grade
+  re-derived and checked after every inline.
+- **Carried to existing rows, each by a `revisit`:** `X15`'s cell, which
+  drops a callee at a re-derived `q0` and writes question 4's map;
+  `E318`'s SPEC (`docs/elements/specs/E318-call-site-specialization-over-typed-SPEC.md`
+  §1, §5), which reads the re-checked quantity as `:780`, open, and whose
+  residuals and rewritten callers carry table 2's grades; `X22`'s design,
+  which moves a contified function's map into its host TFn; `X16`/`E296`,
+  whose linear exclusion `N84` enforces; `X3`/`E264` and `X18`, each resting
+  on the re-check alone (table 2). ⚑ *This carried `X11`'s SPEC
+  (`docs/elements/specs/E306-called-once-inlining-SPEC.md`), its `co-index`
+  replaced by question 3's read, and `X15` reading `qw`. `E306` is superseded
+  at `:781` and `X15` reads zero, 2026-11-18.*
 - **New roster rows:** none in [[arcs/emitted-speed-arc]]. The owed work
-  outside this element is R1 and R2, both in the enforcement lane.
+  outside this element is `enforcement/N84` (R1) and `lowering-and-emit/LE50`
+  (R2), each another lane's row, cited only.
 - **Related:** [[arcs/emitted-speed-arc]], [[arcs/enforcement-arc]] `N6`, `N8`,
   `N13`, `N14`, `N15`, `N23`, `N43`, `N50`, [[decisions/decision-preserve-check]],
   [[banks/erasure]], [[records/findings]] `FD-51`, `FD-199`, `FD-200`.
@@ -563,6 +632,14 @@ the TAL, which is what `X11` and `X15` act on?" Whichever is ruled, §4a's
 costs, §5's K-over-P reasoning, questions 3, 4 and 6, the catalog row and the
 gate change with it, and `:760`'s "single source" reads on the answer.
 
+⚑ *Answered 2026-11-18: `records/author-calls.md:780` dissolved to (d),
+`docs/decisions/decision-global-grade-quantity.md` (settled). The grade is the
+kernel's usage and the only usage source; `X11`, the one reader of `q1`
+against `qw`, is superseded by `X22` at `:781`; `X15` reads `q0` of the grade
+re-derived after its rewrite, summed over the bodies that lower. §4a, §5, table
+1 questions 3, 4, 6 and 11, table 2, the catalog and ledger rows and the gate
+are corrected in place.*
+
 FLAG 2, for the session, blocking. **R1 has no roster row, and §6's split reason
 does not hold without it.** The ruling at `:760` has the grade re-derived and
 checked after every inline, and its direction has every pass re-checked. §5
@@ -576,6 +653,12 @@ extend through lowering into Shape F's fields on `TFn`, `TalSig` and `DCtor`,
 so that `X11` has its input in this lane and R1 keeps only the checker, or does
 the enforcement lane open R1, carrier and checker, as a roster row before
 `X12` mints?"
+
+⚑ *Answered 2026-11-18 by the second branch: the enforcement lane opened
+`enforcement/N84` (`docs/arcs/enforcement-arc.md:1691`), carrier into `TFn`,
+`TalSig` and `DCtor` and checker both, blocked on this mint and on
+`lowering-and-emit/LE50`. §6's split stands, with `N84` the reader of what
+`NDef` carries. `N84` is cited here and its design is its own.*
 
 **On the re-check and `enforcement/N8`, under
 `.planning/protocol/reconcile.md` §Proper or not at all.** The minted element
@@ -593,8 +676,10 @@ one more reason R1 must exist before the grade does. R1's refusal also cannot
 ship while PRB-215 stands (`records/lenses/problems.md:2853`), since the
 pool-build walk would refuse `mach-gbnw` and `mach-galo` in the self-compile;
 PRB-215 names `X12` its owner and §6 schedules no repair, so R1's row, or this
-element, owes it.
+element, owes it. ⚑ *`lowering-and-emit/LE50` (`E316`) now holds PRB-215's
+repair (`docs/arcs/lowering-and-emit-arc.md:691`), and `N84` names it as a
+blocking condition, 2026-11-18.*
 
-**Next step.** The session puts FLAG 1 to the author, or to `reconcile` if it
-derives, and settles FLAG 2 with the enforcement lane; then this design is
-re-audited.
+**Next step.** ⚑ *Both FLAGs are answered (2026-11-18, `records/emitted-speed-arc.md`
+ES-17); the frontmatter moves `blocked` to `draft`.* This design is re-audited
+at DESIGN level on the delta ES-17 names.
