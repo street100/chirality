@@ -975,7 +975,7 @@ argument mentions none.
     `:698`, `check-dfields`' `infer`, keeps its text).
   - `E260`, `E269` and `E271` each remove a row of Phase 12's `KNOWN_ACCEPT` list and a
     parenthesis of its closing run. `E271`'s step 0 re-takes the list if `E260` or `E269`
-    landed (`E271-refine-empty-SPEC.md:125-128`) and does not name this element; each of the
+    landed (`E271-refine-empty-SPEC.md:132-136`) and does not name this element; each of the
     three re-takes it after this lands, nine rows having become seven.
 - **Related:** [[arcs/checker-core-arc]], [[arcs/parts/checker-core-CK14]], `E79`, `E242`,
   `E245`, `E260`, `E269`, `E275`, `E276`, `E277`, `E278`, `E279`, `checker-core/CK16`,

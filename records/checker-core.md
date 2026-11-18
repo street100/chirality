@@ -254,3 +254,11 @@ its FLAGs as measurements it bears.
 - evidence: the SPEC's ⚑ notes dated 2026-11-18; build report `/tmp/claude-0/-workspace-chirality/294b32ac-ed81-436c-ae2b-3410918ebd27/scratchpad/w269-report.md`
 - checked:  2026-11-18
 - element:  `E269`, SPEC `audited` with this amendment; the build resumes at step 0.
+
+### CK-27 E271's SPEC re-taken against E275 to E279, E261, E7, E260 and the queued E269 and E322
+- state:    FIXED
+- claim:    `docs/elements/specs/E271-refine-empty-SPEC.md` §2 read `fold-atoms` as skipping an operand it cannot represent, and step 1 asked `(is-empty (fold-atoms (env-of c) c-top atoms))`; Phase 24's G7 at 46 arms; nine `gtf-ka` rows with the fixture at `prog/gate-test-floor.chiral:235`; an uncommitted `run_phase 46` as a stop at step 0 (read 2026-11-07 at `24b3d8d0`).
+- measured: **2026-11-18** at `1e4fa624`, the tree moved and the SPEC's shape held. Since E279, `fold-atoms` answers `(Maybe Constraint)` and is `none` on such an operand (`lib/typing/kernel.chiral:1754-1764`, declared `:560`), so step 1 now cases the Maybe and M1's needle is `(is-empty fc)`; the `none` arm is unreachable after `check-ratoms`'s `tc-ok` (`:1828-1830`). G7 reads 50 (E276 two, E277 and E279 one each), and E271 writes 51. Six `gtf-ka` rows, the fixture at `:303`, closed at `:306`; four after E269. Every other cited site has been repointed. Phase 69 is still free. The worktree build is not blocked by the main tree's hunks. On `bin/chirality-bin` b86dbacf (2,109,816 B), R1 to R4 still check OK at exit 0, A1 and A2 still exit 42, and `jg-refine-i64` still renders at a def domain, a data field and an extern codomain at exit 1.
+- evidence: `docs/elements/specs/E271-refine-empty-SPEC.md` §2 table, step 0, step 1, §4 M1/R3/R4, §5 (10 ⚑ lines); `lib/typing/kernel.chiral:560`, `:793`, `:1754-1764`, `:1806-1832`; `lib/typing/diag.chiral:100-119`, `:457-510`; `tools/test/arity.sh:549-550`, `:562-577`; `prog/gate-test-floor.chiral:299-306`; `tools/test/test-floor.sh:108-111`; probe sources in the session scratchpad `w271p/`.
+- checked:  2026-11-18
+- element:  `checker-core/CK34` (`E271`)
