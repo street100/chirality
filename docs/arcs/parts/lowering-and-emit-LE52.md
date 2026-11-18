@@ -5,7 +5,7 @@ title: the checked continuation, a primitive of the lower level
 kind: primitive
 origin: new
 req: 4
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -281,10 +281,23 @@ label to entry, innermost first, and `L`, the marked registers not yet consumed.
 - **Use.** A marked register used at a position typed `tt-lin` (a call argument,
   a constructor field, a return source, a call's source, a marked case
   scrutinee) leaves `L`; one absent from `L` refuses, "linear register used
-  twice". A marked destination enters `L`; a destination already in `L` refuses,
+  twice". A marked destination enters `L`. Any destination already in `L`,
+  marked or unmarked, an instruction's or a branch's field binder, refuses,
   "linear register overwritten". A marked register at a byte or slot handle
   refuses, since those faces carry state-row handles (`buf.chiral:78`, `:89`) and
   no linear threading. Every other position refuses a marked register by type.
+- **Containment.** A type that holds `tt-lin`, through a type argument or
+  through a field its data declares, is well-formed only under `tt-lin`. `ck-fn`
+  checks every annotation, signature, entry and `DData` field type by that rule,
+  and checking the declarations makes it transitive through nested data.
+  `targs=?`'s empty-list wildcard (`check.chiral:78-95`, an author call of
+  2026-09-03 that predates the mark) never matches a list that holds `tt-lin`;
+  the field path needs no type argument, since a case resolves its data by name
+  (`:84-85`). Without the rule the use rule is void: an `i-con`
+  consumes a marked source into an unmarked `tt-data`, which `t-ret` then drops
+  with `L` empty, or which two nested cases each open, binding the same marked
+  field twice. Linear Haskell reaches the same end through the multiplicity of
+  the context; a mark carried on types needs it stated as a rule.
 - **`t-ret`.** After its sources are used, `L` must be empty, else "linear value
   dropped".
 - **`tt-case`.** The scrutinee is used if marked; each branch and the default
@@ -314,8 +327,9 @@ disagreeing call refuses.
 ### The evaluator
 
 `eval-term` threads a label environment, label to parameters and body.
-`t-cont` evaluates the scope with the group added; `t-jump` binds the
-parameters to the sources' values in the register file and evaluates the body.
+`t-cont` evaluates the scope with the group added; `t-jump` reads every
+source's value before it binds any parameter, the parallel move the emitter
+makes, then binds the parameters in the register file and evaluates the body.
 A jump decreases fuel as a call does (`eval.chiral:7`), so a loop that never
 exits ends as `r-oot` and the evaluator stays total.
 
@@ -370,13 +384,14 @@ With `E301` landed (`docs/elements/specs/E301-rd-packed-SPEC.md:273-298`):
 | 2 | Recursion | RESOLVED: groups (Shape R2) | `:775`'s consumer list (`X20`, `X22`); FLUETCONTIFY:239-241; JOINPLDI17:425 |
 | 3 | The linear carrier | RESOLVED: `tt-lin` on `TalTy` (Shape L1) | the binders' annotations (`ssa.chiral:25-26`); `:769`'s value grain on `TalTy` (`LE51` §2, `:208-211`) |
 | 4 | Where the binding sits | RESOLVED: a `TalTerm` | a terminator owns its blocks today (`ssa.chiral:41`), so every walker already recurses there |
-| 5 | Parameters past six | RESOLVED: refused by name | `mach.chiral:35-36`; reads carry the rest. A two-phase move through scratch slots is `X20`'s to add if a loop measures the need |
+| 5 | Parameters past six | RESOLVED: refused by name | `mach.chiral:35-36`; reads carry the rest. The refusal is honest because a read may be redefined in place at its declared type before a jump, so a loop carries any value past six as a read updated in its own register at no move; `ck-fn` updates a register's type at each definition (the probe's `p4`, re-run by this design's audit, §7), TAL's register-file rule (TALTOPLAS:201-202). A two-phase move through scratch slots is `X20`'s to add if a loop measures the need |
 | 6 | The body's entry facts | RESOLVED: constants empty, parameters resident as at a function entry | every jump loads argument register k before its store, as `store-params` follows a call (`emit-core.chiral:554-558`, `:146-150`) |
 | 7 | `ck-fn` on the shipping path | DEFERRED(`enforcement/N8`) | PRB-70 keeps it outside the closure (`lib/lowering/compile-back.chiral:239-249`); the continuation is checked wherever `ck-fn` runs (`LE51` §2, `:199-203`) |
 | 8 | The certificate's entry | RESOLVED: this element extends `E301`'s files, landing after it | `:775`'s option (a), "landing after X19, which then owes the entry map"; `X19` is another lane's, cited only |
 | 9 | Marking the lowering's linear binders and porttype values `tt-lin` | RESOLVED: outside this element, a roster row owed for the arc to open | the producer preserves the kernel's quantities through every lowered function, beyond continuations, and its effect on the 1,984-function census is unmeasured. Until it lands lowered code carries no mark, and the rule checks every marked block: hand-built fixtures, `LE56`'s blocks, the consumers' hand paths. `E301` takes the same course for `tt-sec` (`E301-rd-packed-SPEC.md:456`) |
 | 10 | `X18`'s design, which builds this primitive itself as its Shape A | RESOLVED: a `revisit` of `emitted-speed/X18` owed | `:775` moves the primitive here; `X18` keeps the lowering's non-tail case, declaring the binder environment as reads |
-| 11 | Build order | RESOLVED: after `LE51`, `E301`, and the unbuilt elements sharing these files, `E294`, `E266`, `E267`, `E280`, `E264`, `E83` | `docs/arcs/parts/emitted-speed-X18.md:282-302`; `E263` and `E265` are built (`docs/elements/ledger.md`) |
+| 11 | Build order | RESOLVED: after `LE51`, `E301`, and the unbuilt elements sharing these files, `E294`, `E266`, `E267`, `E280`, `E264`, `E83`, and the five minted since `X18`'s order: `E303` (`erase.chiral`'s refusal carrier, which the six-parameter refusal rides), `E309` (`emit-core`, `erase.chiral`), `E310` (every invented label from one constructor module, so `$k<n>` takes its spelling there), `E316` (lowering), `E318` (`optimize`'s walkers) | `docs/arcs/parts/emitted-speed-X18.md:282-302`; `E263` and `E265` are built; the five by their rows in `docs/elements/ledger.md`, each `design` |
+| 12 | Whether this element waits on `LE59` (PRB-221) | RESOLVED: no | the body is checked under exactly its entry and each read is type-checked at the jump, so no rule here reads single assignment; PRB-221 breaks Shape A only, which §5 rejects. `LE59`'s row (`docs/arcs/lowering-and-emit-arc.md:700`) says these continuations rest on it, and as worded, a second definition refused on one path, it would refuse this element's accept row of a read redefined at its type and remove what keeps question 5's refusal honest. `LE59`'s design keeps a redefinition at the register's own type legal, or reopens question 5 |
 
 RESOLVED cites a settled doc. DEFERRED points at something that already exists.
 No question here needs the author: `:775` settles the primitive, and `:782`, the
@@ -399,9 +414,9 @@ drop.
   `docs/decisions/decision-primitive-with-consumer.md:89-91`, `X18` first.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block.
 - **Catalog row:**
-  `| E<NN> | **The checked continuation, a primitive of the lower level**: a recursive group of continuations bound at a terminator (t-cont, n-cont, ti-cont) and a jump to one (t-jump, n-jump, ti-jump). Each declares its entry, parameters and reads with their types, the linear values still unused being its tt-lin registers. The label is scoped lexically and never a value; the jump is a terminator. ck-fn threads a label environment and a linear set: each jump is checked against its entry, each body once under exactly its entry, so the checked program stays a tree and the check one forward walk. TalTy gains tt-lin, related only to itself. The evaluator decreases fuel at a jump. The emitter lowers a jump to loads, stores and a jmp, a parallel move with no scratch, and Mach gains jmp. The placement certificate carries each entry and compares at each jump | primitive | GHC join points (Maurer, Downen, Ariola and Peyton Jones, PLDI 2017); Kennedy's letcont (ICFP 2007); TAL's register-file precondition at a label (Morrisett et al., TOPLAS 1999); Linear Core's usage environments (Mesquita and Toninho, POPL 2026); Fluet and Weeks's simultaneous continuations (ICFP 2001); FD-183, FD-200, FD-201, FD-202 | PAPER | records/author-calls.md:775: the lower level keeps its no-rejoin rule and gains a continuation that never escapes, is tail-called only, is scoped lexically and declares its entry. Measured 2026-11-18: ck-fn admits a register redefined at another type, so the entry is the body's whole register file; the level carries no linear mark. Consumers emitted-speed/X18, X20, X22, enforcement/N76, errors-as-values/EV21. Designed by lowering-and-emit/LE52 | SH |`
+  `| E<NN> | **The checked continuation, a primitive of the lower level**: a recursive group of continuations bound at a terminator (t-cont, n-cont, ti-cont) and a jump to one (t-jump, n-jump, ti-jump). Each declares its entry, parameters and reads with their types, the linear values still unused being its tt-lin registers. The label is scoped lexically and never a value; the jump is a terminator. ck-fn threads a label environment and a linear set: each jump is checked against its entry, each body once under exactly its entry, so the checked program stays a tree and the check one forward walk. TalTy gains tt-lin, related only to itself and held only under itself. The evaluator decreases fuel at a jump. The emitter lowers a jump to loads, stores and a jmp, a parallel move with no scratch, and Mach gains jmp. The placement certificate carries each entry and compares at each jump | primitive | GHC join points (Maurer, Downen, Ariola and Peyton Jones, PLDI 2017); Kennedy's letcont (ICFP 2007); TAL's register-file precondition at a label (Morrisett et al., TOPLAS 1999); Linear Core's usage environments (Mesquita and Toninho, POPL 2026); Fluet and Weeks's simultaneous continuations (ICFP 2001); FD-183, FD-200, FD-201, FD-202 | PAPER | records/author-calls.md:775: the lower level keeps its no-rejoin rule and gains a continuation that never escapes, is tail-called only, is scoped lexically and declares its entry. Measured 2026-11-18: ck-fn admits a register redefined at another type, so the entry is the body's whole register file; the level carries no linear mark. Consumers emitted-speed/X18, X20, X22, enforcement/N76, errors-as-values/EV21. Designed by lowering-and-emit/LE52 | SH |`
 - **Ledger row:**
-  `| E<NN> | lower-level | design | Checked continuations: Cont and t-cont/t-jump in ssa.chiral, tt-lin on TalTy; n-cont/n-jump and ti-cont/ti-jump in erased-nf and ir as nested pairs; ck-block, ck-term and ck-branches threading a label environment and a linear set, the body checked under exactly its entry, the jump by ck-args over the parameters, a type check per read and equality of the linear set left with the entry's marked reads; tal-ty=? relating tt-lin only to itself, tt-word included; every TalTy case reading tt-lin; erase, reify, eval (fuel at a jump), fold, dead, uses, rmap, block-calls, bterm-calls, first-nonlowering-term, eff-lower, sys-check, ret-arity, compile-emit's walkers and the census walker each two arms; emit-code with a label map, ti-jump as emit-args-res, stp per parameter and Mach jmp, bodies after their scope with empty constants and parameter residency; jmp on x64 and listing; place.chiral's Cert carrying entries, place-check comparing at each jump with refusal class pw-entry and walking each body from its entry, place-alloc reading live-in off the entry, cert-id giving slots. Check: a native gate, its judge built by the promoted binary through judge_build (records/author-calls.md:545-546), rows as §6 lists; BUILD RULE to its first agreement at C1 == C2 (docs/definitions/working-discipline.md:35-41) | FD-183, FD-202, lowering-and-emit/LE52 | SH |`
+  `| E<NN> | lower-level | design | Checked continuations: Cont and t-cont/t-jump in ssa.chiral, tt-lin on TalTy; n-cont/n-jump and ti-cont/ti-jump in erased-nf and ir as nested pairs; ck-block, ck-term and ck-branches threading a label environment and a linear set, the body checked under exactly its entry, the jump by ck-args over the parameters, a type check per read and equality of the linear set left with the entry's marked reads; tal-ty=? relating tt-lin only to itself, tt-word included; a type holding tt-lin through a type argument or a declared field well-formed only under tt-lin, targs=?'s empty-list wildcard excepting it; every TalTy case reading tt-lin; erase, reify, eval (fuel at a jump), fold, dead, uses, rmap, block-calls, bterm-calls, first-nonlowering-term, eff-lower, sys-check, ret-arity, compile-emit's walkers and the census walker each two arms; emit-code with a label map, ti-jump as emit-args-res, stp per parameter and Mach jmp, bodies after their scope with empty constants and parameter residency; jmp on x64 and listing; place.chiral's Cert carrying entries, place-check comparing at each jump with refusal class pw-entry and walking each body from its entry, place-alloc reading live-in off the entry, cert-id giving slots. Check: a native gate, its judge built by the promoted binary through judge_build (records/author-calls.md:545-546), rows as §6 lists; BUILD RULE to its first agreement at C1 == C2 (docs/definitions/working-discipline.md:35-41) | FD-183, FD-202, lowering-and-emit/LE52 | SH |`
 - **The gate.** Typed fixtures print `ck-fn`'s verdict, compared in the gate,
   the `tools/test/tal-check.sh` idiom; erased fixtures run as ELFs through the
   `prog/zero-subject.chiral` generator pattern.
@@ -423,16 +438,25 @@ drop.
     it, refused against an entry naming it and, mirrored, against one omitting
     it. Also: a declared linear read the body never consumes; a linear register
     passed where `tt-word` is expected; two labels alike in one group.
-  - Checker mutants, on a scratch `lib/` as `tal-check.sh:89-99` does for a
+    *Containment*: a marked register packed by `i-con` into an unmarked type and
+    dropped; an unmarked register of that type cased twice in nesting, its
+    marked field bound twice; `(tt-data "Lst" nil)` met by a list type holding
+    `tt-lin`; a `DData` whose field holds such a type unmarked. A destination
+    overwriting a register in `L`, unmarked and as a branch's field binder.
+  - Checker mutants, on a scratch `lib/` as `tal-check.sh:98-104` does for a
     module outside the closure, each convicted: the label found in every group of
     the function (the sibling-arm escape admitted); the body checked under the
     binding's register file (the outside-read refusal admitted); the reads
     skipped at a jump (the retyped read admitted); the linear equality weakened
     to inclusion (the omitting entry admitted); `tt-word` matching `tt-lin` (the
     laundering admitted); outermost-first lookup (the rebound label refused); a
-    use not removed from `L` (the one-path case admitted).
+    use not removed from `L` (the one-path case admitted); the containment check
+    dropped (the double-case fixture admitted); the evaluator binding each
+    parameter as it reads its source (the swap's evaluator answer differs from
+    the emitter's).
   - Emitter rows: a two-arm join, a loop swapping two parameters each
-    iteration, a mutual pair, a body reading a register the scope reused; each
+    iteration, a loop carrying seven values, six as parameters and one as a read
+    redefined at its type each iteration, a mutual pair, a body reading a register the scope reused; each
     exit equal to the evaluator's answer on the same typed fixture after erase
     and reify. Mutants through `tools/test/mutant.sh`, each convicted: stores
     interleaved with loads (the swap's exit differs); the body given the scope's
@@ -443,15 +467,15 @@ drop.
     source location refuses as `pw-entry`; a body walked from the scope's map
     admits a refusal fixture and is convicted; a secret parameter's entry in a
     slot refuses under `O10`.
-- **Size:** about 480 lines of `lib/` over 21 files and a gate of about 520.
+- **Size:** about 495 lines of `lib/` over 21 files and a gate of about 540.
   Basis, by arm and site counted in §2 and the `X18` design's walker census:
-  `ssa`, `erased-nf`, `ir` 14; `check` 110 (Δ, `L`, two rules, entry
-  well-formedness, `tal-ty=?`); `TalTy` case sites 20; `erase` 25; `reify` 8;
+  `ssa`, `erased-nf`, `ir` 14; `check` 125 (Δ, `L`, two rules, entry
+  well-formedness, containment, `tal-ty=?`); `TalTy` case sites 20; `erase` 25; `reify` 8;
   `eval` 35; `optimize`'s four walkers 30; `compile-back` 10; `eff-lower`,
   `sys-check`, `ret-arity`, `compile-emit`'s walkers 20; `emit-core` 75 (the label
   map through `emit-code`, `emit-branches`, `emit-fused-branches`,
   `emit-jtb-bodies`, `emit-fn`, and two arms); `mach` and its two instances 48;
-  `place`, `place-check`, `place-alloc` 85. Gate: checker fixtures 250, emitter
+  `place`, `place-check`, `place-alloc` 85. Gate: checker fixtures 270, emitter
   generator 120, script 150. One promotion converging at `C1 == C2`; no emitted
   byte of an existing program moves, since nothing produces the forms until
   `X18`.
@@ -465,3 +489,56 @@ Every `E#` named here is already minted. Two follow-ons have no row and are
 reported for the arc: the producer that marks the lowering's linear binders
 `tt-lin` (question 9), and the `revisit` of `X18` against this design
 (question 10).
+
+## 7. Design audit, 2026-11-18
+
+`pipeline-audit` at DESIGN level, at HEAD `db6a23f3`. **Verdict: PASS.** No
+FLAG. `git diff a0ba11ef..HEAD -- lib prog bin` touches only
+`lib/surface/pretty.chiral`, `lib/typing/diag.chiral`, `lib/typing/kernel.chiral`
+and two gate programs, none cited here, so every `lib/` line §2 read holds; each
+was re-opened at HEAD, as were the pinned quotes (JOINPLDI17, KENNCPS07,
+FLUETCONTIFY with `:242`, TALTOPLAS, WASMVALALG, LINCOREPOPL), FD-183 §1 to §5
+and its NOT SETTLED, FD-202's "no pinned source proves it", and
+`records/author-calls.md:769`, `:775`, `:782`, `:545-546`.
+
+**Probe re-run** under `tools/contain/contain.sh -m 1024 -t 900`, 26 MB peak:
+`p1` accept, `p2` accept, `p3` reject "ret: type does not match declared
+return", as §2 reads; and a fourth, `p4`, a parameter register redefined at its
+own type and returned, accept. `p4` is what question 5 leans on.
+
+**Soundness, case by case.** *Escape*: a label is an `I64` in Δ, no operand
+reads Δ, and a register numbered as a label is a register. *Non-tail*: the jump
+is a terminator in every form. *Linear on one path*: every leaf compares `L`, a
+`t-ret` against empty and a jump against the entry, and no merge exists in the
+check. *Recursion*: every entry is declared before any body is checked and a
+body is checked once, so a mutual or irreducible group adds no iteration to the
+check, the evaluator (fuel at a jump) or the certificate (each body from its
+entry); the back edge exists only in machine code, as `:775` puts it. *Parallel
+move*: `emit-args-res` (`emit-core.chiral:190-204`) loads from slots, or from
+argument register k into itself, and writes only argument registers, and the
+`stp` stores follow every load, so a cycle needs no scratch; the slots are the
+source buffer. *Arity*: honest, question 5.
+
+**FIXes, in place.** (1) The containment rule: a marked value packed into an
+unmarked constructor was droppable and, cased twice, duplicable; the use rule
+now has its containment bullet, catalog and ledger rows name it, the gate
+refuses four shapes and a mutant drops the check. (2) Any destination already
+in `L`, unmarked or a branch's field binder, refuses; the text read as a marked
+destination only. (3) The evaluator reads every source before binding, the
+emitter's parallel move; a mutant binds as it reads. (4) Question 5 states why
+the six-parameter refusal is honest. (5) Question 11 adds `E303`, `E309`,
+`E310`, `E316`, `E318`, minted since `X18`'s order. (6) Question 12: this
+element does not wait on `LE59`. (7) `tal-check.sh:89-99` to `:98-104`, where
+the scratch `lib/` mechanism is. (8) A seven-value loop among the emitter rows.
+(9) Size 480 to 495 and gate 520 to 540.
+
+**For the arc, outside this file's write.** `LE59`'s row
+(`docs/arcs/lowering-and-emit-arc.md:700`) says `LE52`'s continuations rest on
+it; question 12 says they do not, and that `LE59` as worded would refuse a
+same-type redefinition this element needs.
+
+**Owed research**, added to §2's: a pinned statement of the containment rule
+for a linear mark on types (Walker's substructural containment, ATTAPL
+chapter 1), so FIX (1) stands on a source beside the counterexample.
+
+**Next step:** `python3 tools/pack/pack.py lowering-and-emit/LE52 --mint`.
