@@ -177,6 +177,6 @@ keeps its state. Each child serves requirement 1.
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `baseline-alignment/AL11` | Phase 12 runs the candidate compiler: the judge passes `CHIRALITY_COMPILE` on each child's command, the bounded run keeping its empty envp. Owns PRB-175. Design [[arcs/parts/baseline-alignment-AL11]], audited | gates | tool | new | 1 | minted | `E313` |
+| `baseline-alignment/AL11` | Phase 12 runs the candidate compiler: the judge passes `CHIRALITY_COMPILE` on each child's command, the bounded run keeping its empty envp. Owns PRB-175. Design [[arcs/parts/baseline-alignment-AL11]], audited. Built 2026-11-18: Phase 12 reads 45 passed under the promoted binary and 3 passed, 42 failed under a stub candidate; M-ENV killed on S1 and S2 | gates | tool | new | 1 | built | `E313` |
 | `baseline-alignment/AL12` | a def that cannot lower under any use is refused, in check and compile alike. Owns PRB-90. Design [[arcs/parts/baseline-alignment-AL12]], Q12 settled by the session's narrowing, audit owed | gates | law | new | 1 | specced | `E315` |
 | `baseline-alignment/AL13` | a phase's verdict does not depend on what else the machine runs: `contain.sh`'s admission-wait and exit lines never reach a judged diagnostic, and a child's compile deadline does not count the time it waits for admission. Owns PRB-223. Opened 2026-11-18 by session 294b32ac | gates | tool | new | 1 | open | `unminted` |

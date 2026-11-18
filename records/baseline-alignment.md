@@ -519,3 +519,14 @@ closed, or a recorded reason that the file it cites contradicts.
 - evidence: `docs/arcs/presentability-arc.md:55-56`, `:66-67`, `:79-82`, `:96-131`; `tools/ledger-lint/ledger-lint.py:2373-2374`; `.planning/archive/enforcement-2026-10-01/orientation-2faa028.md:261`; `.planning/archive/enforcement-2026-10-01/cascade-D-apparatus.md:13`; `docs/arcs/enforcement-arc.md:580`; `docs/goals/enforcement.md:45-53`; `docs/arcs/baseline-alignment-arc.md:95`; `records/author-calls.md:553`; `.planning/protocol/tone.md:132-133`; `docs/definitions/verification-coverage.md:157`, `:322`; `docs/definitions/bug-classes.md:332`, `:380`
 - checked:  2026-10-01
 - element:  `presentability/D7`, `presentability/D8`, both `open`, `unminted`
+
+## Phase 12 reaches the candidate, 2026-11-18
+
+### BA-48 Phase 12 judged the promoted binary under any candidate, and now builds under the compiler it names
+
+- state:    FIXED
+- claim:    `tools/test/test-floor.sh:22-24` at `ca71ea70`: each fixture is built through `bin/chirality`, so `CHIRALITY_COMPILE` puts the compiler under test beneath every row. PRB-175 measured the claim false on 2026-11-08; `docs/arcs/parts/baseline-alignment-AL11.md` probes P1 and P2 found the cause, the bounded run's child starting with envp `[NULL]`, so the child `bin/chirality` falls back to `bin/chirality-bin`.
+- measured: `E313` built 2026-11-18 over `ca71ea70`, two files, no `lib/` edit and no promotion. The front end hands `compiler`, `stub` and `mutant-env` lines; `gtf-compile` and `gtf-check` write `CHIRALITY_COMPILE` into each child's `/bin/sh -c` command, Phase 71's form, the bounded run keeping its empty envp. Each run below went through `tools/contain/contain.sh -m 1024 -t 900`. Under the promoted binary Phase 12 reads `test-floor: 45 passed, 0 failed`, its 41 earlier rows the same labels and verdicts as the baseline, plus S1, S2, S3 and M-ENV (peak 72 MB). With `CHIRALITY_COMPILE` naming a two-line script that exits 1 it reads `3 passed, 42 failed`: S3, all 15 run rows, all 15 reject rows, all 7 punch rows and the four fixture mutants (their base rows red) fail; S1, S2 and M-ENV pass (peak 57 MB). The judge with the prefix dropped from both commands, run under the same stub, reads `42 passed, 3 failed`: every run, reject and punch row green again, which is PRB-175 restored, and S1 red on a 2,150,776-byte ELF built by `bin/chirality-bin`, S2 red on a check that answered OK (peak 90 MB). Inside the phase M-ENV is that judge, built by the front end and run through `gj-run-judge` in `mode stub`, killed on red set `[S1 S2]`.
+- evidence: `prog/gate-test-floor.chiral` (`gtf-compile`, `gtf-check`, `gtf-s-rows`, `gtf-menv`); `tools/test/test-floor.sh`; `docs/arcs/parts/baseline-alignment-AL11.md` §2a, §6; `records/lenses/problems.md` PRB-175
+- checked:  2026-11-18
+- element:  `baseline-alignment/AL11`, `E313`, `built`

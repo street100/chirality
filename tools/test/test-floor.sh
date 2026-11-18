@@ -17,26 +17,71 @@
 #     refused by `chirality check` at its header's exit and diagnostic;
 #   - `punch`: every tools/test/samples/punch/reject_*.prog, accepted today
 #     and carried as KNOWN_ACCEPT rows with their PRB ids;
-#   - `scratch`: the directory the judge writes ELFs and mutant copies to.
+#   - `scratch`: the directory the judge writes ELFs and mutant copies to;
+#   - `compiler`: $CC, the compiler under test ($CHIRALITY_COMPILE, else
+#     bin/chirality-bin). A child of gj-run inherits no environment, so the
+#     judge writes it into each child's command as CHIRALITY_COMPILE
+#     (PRB-175, the form of tools/test/i64-str.sh);
+#   - `stub`: a two-line script exiting 1, the compiler of rows S1 and S2;
+#   - `mutant-env`: M-ENV, the judge built from a copy whose two child
+#     commands lack the CHIRALITY_COMPILE prefix, wrapped to run on its own
+#     inputs in `mode stub`. The line is empty when an edit was refused or the
+#     build failed, which the judge reads red.
 #
-# Each fixture is built through bin/chirality, so CHIRALITY_COMPILE puts the
-# compiler under test beneath every row while the judge itself stays built by
-# the promoted binary. No `timeout` and no stderr file: every deadline is the
-# judge's, through gj-run (records/author-calls.md:546, :547).
+# Each fixture is built through bin/chirality with the compiler line named in
+# the child's command, while the judge itself stays built by the promoted
+# binary. No `timeout` and no stderr file: every deadline is the judge's,
+# through gj-run (records/author-calls.md:546, :547).
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 [ -x "$REPO/bin/chirality-bin" ] || { echo "no compiler found (bin/chirality-bin)"; exit 2; }
+CC="${CHIRALITY_COMPILE:-}"
+[ -n "$CC" ] || CC="$REPO/bin/chirality-bin"
+[ -x "$CC" ] || { echo "no compiler found ($CC)"; exit 2; }
 JB_REPO="$REPO"
 # shellcheck disable=SC1091
 . "$HERE/judge.sh"
 
+JUDGE="$REPO/prog/gate-test-floor.chiral"
 S="$(mktemp -d)"
 trap 'rm -rf "$S"' EXIT
 
+printf '#!/bin/sh\nexit 1\n' >"$S/stub" && chmod +x "$S/stub"
+
+# edit FILE NEEDLE REPLACEMENT -> 0 when the needle matched once and FILE changed
+edit() {
+  local f="$1" n="$2" r="$3" k
+  k="$(grep -cF -- "$n" "$f")"
+  [ "$k" = 1 ] || { echo "  build M-ENV refused: needle matched $k time(s) in $f: $n"; return 1; }
+  cp "$f" "$f.orig"
+  NEEDLE="$n" REPL="$r" awk '{ i = index($0, ENVIRON["NEEDLE"]); if (i) $0 = substr($0, 1, i-1) ENVIRON["REPL"] substr($0, i + length(ENVIRON["NEEDLE"])); print }' "$f.orig" >"$f"
+  if cmp -s "$f" "$f.orig"; then echo "  build M-ENV refused: the edit changed nothing in $f"; return 1; fi
+  rm -f "$f.orig"
+}
+
+# M-ENV: the judge without the compiler named in its two child commands
+MENV=""
+cp "$JUDGE" "$S/menv.chiral"
+if edit "$S/menv.chiral" 'CHIRALITY_COMPILE=\"$3\" exec \"$0\" compile' 'exec \"$0\" compile' \
+  && edit "$S/menv.chiral" 'CHIRALITY_COMPILE=\"$2\" exec \"$0\" check' 'exec \"$0\" check'; then
+  if judge_build "$S/menv.chiral" gate-test-floor-main "$S/menv"; then
+    mkdir -p "$S/menv.d"
+    printf 'chirality %s\ncompiler %s\nstub %s\nscratch %s\nmode stub\n' \
+      "$REPO/bin/chirality" "$CC" "$S/stub" "$S/menv.d" >"$S/menv.in"
+    printf '#!/bin/sh\nexec "%s" <"%s"\n' "$S/menv" "$S/menv.in" >"$S/menv.run" && chmod +x "$S/menv.run" \
+      && MENV="$S/menv.run"
+  else
+    echo "  build M-ENV did not build"
+  fi
+fi
+
 {
   echo "chirality $REPO/bin/chirality"
+  echo "compiler $CC"
+  echo "stub $S/stub"
+  echo "mutant-env $MENV"
   echo "scratch $S"
   ( cd "$REPO" && ls tools/test/samples/e168_*.prog tools/test/samples/e170_*.prog ) \
     | grep -v '_reject_' | LC_ALL=C sort | sed 's/^/run /'
@@ -46,6 +91,6 @@ trap 'rm -rf "$S"' EXIT
 } >"$S/inputs"
 
 # the judge, last
-judge_build "$REPO/prog/gate-test-floor.chiral" gate-test-floor-main "$S/judge" \
+judge_build "$JUDGE" gate-test-floor-main "$S/judge" \
   || { echo "  FAIL  the judge did not build"; echo "test-floor: 0 passed, 1 failed"; exit 1; }
 cd "$REPO" && ( ulimit -s unlimited; "$S/judge" <"$S/inputs" )

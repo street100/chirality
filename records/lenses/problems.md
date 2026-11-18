@@ -2423,16 +2423,16 @@
 
 ### PRB-175 `CHIRALITY_COMPILE` does not reach the children a judge spawns through `gj-run-argv`, so Phase 12 runs the promoted compiler under a candidate
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - note:     none
 - level:    source
 - about:    `prog/gate-test-floor.chiral:173`, `:178`; `lib/evidence/gate-judge.chiral:168`
 - claim:    `tools/test/test-floor.sh:22-24`: each fixture is built through `bin/chirality`, so `CHIRALITY_COMPILE` puts the compiler under test beneath every row.
-- measured: **2026-11-08**, met by `E7`'s step 1 build (`records/checker-core.md` CK-14): run through `tools/test/run-tests.sh` with `CHIRALITY_COMPILE` naming the candidate, Phase 12's rows were built by `bin/chirality-bin`, the promoted binary, so the three moved fixtures read against the old checker; Phase 12 was measured after promotion instead. The judge spawns `bin/chirality compile` and `check` through `gj-run-argv`, and the variable does not reach that child, which reads `bin/chirality:56` and falls back to `bin/chirality-bin`. True at the base, `b6a0dae0`, before `E7`. Which other judges spawn a compiler the same way, and whether the cause is the spawn's environment or the front end's export, was not measured here.
+- measured: **2026-11-08**, met by `E7`'s step 1 build (`records/checker-core.md` CK-14): run through `tools/test/run-tests.sh` with `CHIRALITY_COMPILE` naming the candidate, Phase 12's rows were built by `bin/chirality-bin`, the promoted binary, so the three moved fixtures read against the old checker; Phase 12 was measured after promotion instead. The judge spawns `bin/chirality compile` and `check` through `gj-run-argv`, and the variable does not reach that child, which reads `bin/chirality:56` and falls back to `bin/chirality-bin`. True at the base, `b6a0dae0`, before `E7`. Which other judges spawn a compiler the same way, and whether the cause is the spawn's environment or the front end's export, was not measured here. RE-MEASURED 2026-11-18: the cause is the spawn's environment, the child's envp `[NULL]` (`docs/arcs/parts/baseline-alignment-AL11.md` probe P1), and Phase 12 alone among the judges spawns `bin/chirality` naming no compiler. **Fixed by `E313`**: `tools/test/test-floor.sh` hands a `compiler` line and the judge writes `CHIRALITY_COMPILE` into each child's `/bin/sh` command, the bounded run keeping its empty envp. Under a stub candidate exiting 1, Phase 12 reads 3 passed, 42 failed, every run, reject and punch row red; under the promoted binary 45 passed, 0 failed. The judge without the prefix reads every such row green again under the same stub, and rows S1 and S2 catch it (mutant M-ENV, run in the phase).
 - evidence: `records/checker-core.md` CK-14, deviation 2; `tools/test/test-floor.sh:22-24`; `bin/chirality:56`; `tools/test/run-tests.sh:48`
-- checked:  2026-11-08
-- owner:    `baseline-alignment/AL1` (design in progress), witnessed by `AL10`, homed 2026-11-18 by the minor-hole triage as a soundness hole; was none. The harness's honesty class, beside `records/unit-lane.md:20` (two phases that never read `CHIRALITY_COMPILE`, repaired at `948b64f`)
+- checked:  2026-11-18
+- owner:    `baseline-alignment/AL11`, `E313`, built 2026-11-18; was `baseline-alignment/AL1`, witnessed by `AL10`, homed 2026-11-18 by the minor-hole triage as a soundness hole; was none. The harness's honesty class, beside `records/unit-lane.md:20` (two phases that never read `CHIRALITY_COMPILE`, repaired at `948b64f`)
 - from:     none
 
 ### PRB-176 the matcher suite's corpus check needs about 5.8 GB, because the lint binary holds every byte it reads and its corpus has tripled

@@ -7,14 +7,36 @@
 ; stdin as lines:
 ;
 ;   chirality <path>   bin/chirality, the front door each fixture is built and
-;                      checked through; it compiles with the compiler under
-;                      test (bin/chirality:46-52)
+;                      checked through
+;   compiler <path>    the compiler under test, $CHIRALITY_COMPILE or
+;                      bin/chirality-bin. A child of gj-run starts with an
+;                      empty environment (the spawn's execve passes envp
+;                      [NULL], lib/lowering/tal/sys.chiral's nb-cmd-child), so
+;                      the judge names it to the front door as an assignment
+;                      in each child's /bin/sh command, prog/gate-i64-str.chiral's
+;                      form (PRB-175)
+;   stub <path>        a two-line script exiting 1, the S rows' compiler
+;   mutant-env <path>  M-ENV's runner: the judge built from a copy whose two
+;                      child commands lack the CHIRALITY_COMPILE prefix, run on
+;                      its own inputs in `mode stub`. Empty when its edit was
+;                      refused or it did not build
 ;   scratch <dir>      where the judge writes ELFs and mutant copies
 ;   run <path>         every tools/test/samples/e168_*.prog and e170_*.prog
 ;                      that is not a `_reject_` fixture
 ;   reject <path>      every `*_reject_*` fixture under tools/test/samples/
 ;   punch <path>       every tools/test/samples/punch/reject_*.prog
 ;   mode full          run the mutant rows
+;   mode stub          run group 0 alone, the form M-ENV's judge runs in
+;
+; Group 0, the compiler under test, run first in every mode, over
+; tools/test/samples/e168_empty_floor.prog. A `compiler` line that is absent
+; or empty is red, since the children would then build with whatever
+; bin/chirality falls back to.
+;
+;   S1  under the stub, `chirality compile` refuses and leaves no ELF bytes
+;   S2  under the stub, `chirality check` refuses
+;   S3  under the compiler line, the fixture builds and runs to its header's
+;       exit, so S1 and S2 are red for the stub's reason alone
 ;
 ; Every expectation is read from the fixture's own header, never from a table
 ; of what chirality printed (rank 3, `pv-meaning`):
@@ -54,6 +76,13 @@
 ;       reject group asserts WHY, not only THAT
 ;   MK  punch/reject_wildcard_arm_drops_linear made ill-typed: a refused
 ;       known-accept row goes red
+;
+; and one mutant of the judge itself, built by the front end and run here
+; through gj-run-judge (prog/gate-run-cgroup.chiral's H4 form):
+;
+;   M-ENV  the two child commands without the CHIRALITY_COMPILE prefix: the
+;          child's bin/chirality falls back to bin/chirality-bin, so the
+;          mutant judge exits 1 with exactly S1 and S2 red
 ;
 ; The judge imports the floor it runs on and the preludes, and nothing of what
 ; it judges: the fixtures are built by children. It declares no extern and no
@@ -166,16 +195,17 @@
 (def gtf-cc-deadline Deadline (dl-ms 300000))
 (def gtf-run-deadline Deadline (dl-ms 120000))
 
-; `chirality compile SRC -o OUT`. The child shell is handed the paths as
-; arguments; it opens nothing the judge reads.
-(def gtf-compile (=> Str Str Str GjRunR)
-  (lam (bin src out)
-    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" compile \"$1\" -o \"$2\" >/dev/null" (cons bin (cons src (cons out nil))))))
+; `CHIRALITY_COMPILE=CC chirality compile SRC -o OUT`. The child shell is
+; handed the paths as arguments; it opens nothing the judge reads. The
+; compiler reaches the front door only through the assignment in the command.
+(def gtf-compile (=> Str Str Str Str GjRunR)
+  (lam (bin cc src out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "CHIRALITY_COMPILE=\"$3\" exec \"$0\" compile \"$1\" -o \"$2\" >/dev/null" (cons bin (cons src (cons out (cons cc nil)))))))
       gtf-cc-deadline gr-none)))
 
-(def gtf-check (=> Str Str GjRunR)
-  (lam (bin src)
-    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" check \"$1\"" (cons bin (cons src nil)))))
+(def gtf-check (=> Str Str Str GjRunR)
+  (lam (bin cc src)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "CHIRALITY_COMPILE=\"$2\" exec \"$0\" check \"$1\"" (cons bin (cons src (cons cc nil))))))
       gtf-cc-deadline gr-none)))
 
 ; the first stderr line that is not the front door's own banner
@@ -256,8 +286,8 @@
 
 ; a run row: NAME is the fixture's tree path (the tables' key), PATH the file
 ; built, which a mutant points at its copy
-(def gtf-run-row (=> Str Str Str Str GtfRow)
-  (lam (bin scratch name path)
+(def gtf-run-row (=> Str Str Str Str Str GtfRow)
+  (lam (bin cc scratch name path)
     (let (text (gtf-read path))
       (case (=i (str-len text) 0)
         (true (gtf-red (str-cat "run " name) "unreadable or empty"))
@@ -266,7 +296,7 @@
             ((gtf-want-none) (gtf-una name))
             ((gtf-want code nd law)
               (let (out (str-cat scratch (str-cat "/" (str-cat (str-replace name "/" "_") ".elf"))))
-                (let (built (gtf-compile bin path out))
+                (let (built (gtf-compile bin cc path out))
                   (let (seen (case built
                                ((gj-ran x o e)
                                  (case (=i (gtf-exit-of x) 0)
@@ -298,8 +328,8 @@
                             (_ (gtf-red lab seen))))))))))))))))
 
 ; a reject row: refused at the header's exit, the header's needle on stderr
-(def gtf-rej-row (=> Str Str Str GtfRow)
-  (lam (bin name path)
+(def gtf-rej-row (=> Str Str Str Str GtfRow)
+  (lam (bin cc name path)
     (let (text (gtf-read path))
       (case (=i (str-len text) 0)
         (true (gtf-red (str-cat "reject " name) "unreadable or empty"))
@@ -308,7 +338,7 @@
             ((gtf-want-none) (gtf-una name))
             ((gtf-want code nd law)
               (let (lab (str-cat "reject " (str-cat name (str-cat " refused, exit " (i64->str code)))))
-                (let (r (gtf-check bin path))
+                (let (r (gtf-check bin cc path))
                 (case r
                   ((gj-ran x o e)
                     (let (d (gtf-diag e))
@@ -322,8 +352,8 @@
                   (_ (gtf-red lab (gj-run-show r)))))))))))))
 
 ; a known-accept row: `chirality check` still answers OK at exit 0
-(def gtf-acc-row (=> Str Str Str GtfRow)
-  (lam (bin name path)
+(def gtf-acc-row (=> Str Str Str Str GtfRow)
+  (lam (bin cc name path)
     (case (gtf-lookup name gtf-known-accept)
       ((gtf-absent)
         (gtf-red (str-cat "punch " name) "unlisted: a punch reject with no KNOWN_ACCEPT row naming its PRB"))
@@ -331,7 +361,7 @@
         (case k
           ((gtf-known site pin why prb)
             (let (lab (str-cat "KNOWN_ACCEPT " (str-cat name (str-cat " " prb))))
-              (let (r (gtf-check bin path))
+              (let (r (gtf-check bin cc path))
               (case r
                 ((gj-ran x o e)
                   (case (=i (gtf-exit-of x) 0)
@@ -341,26 +371,26 @@
 
 ; ---- the groups ----------------------------------------------------------------
 
-(declare gtf-map-run (=> Str Str (List Str) (List GtfRes)))
+(declare gtf-map-run (=> Str Str Str (List Str) (List GtfRes)))
 (def gtf-map-run
-  (lam (bin scratch ps)
+  (lam (bin cc scratch ps)
     (case ps
       (nil (the (List GtfRes) nil))
-      ((cons p r) (let (row (gtf-run-row bin scratch p p)) (cons (gtf-res p row) (gtf-map-run bin scratch r)))))))
+      ((cons p r) (let (row (gtf-run-row bin cc scratch p p)) (cons (gtf-res p row) (gtf-map-run bin cc scratch r)))))))
 
-(declare gtf-map-rej (=> Str (List Str) (List GtfRes)))
+(declare gtf-map-rej (=> Str Str (List Str) (List GtfRes)))
 (def gtf-map-rej
-  (lam (bin ps)
+  (lam (bin cc ps)
     (case ps
       (nil (the (List GtfRes) nil))
-      ((cons p r) (let (row (gtf-rej-row bin p p)) (cons (gtf-res p row) (gtf-map-rej bin r)))))))
+      ((cons p r) (let (row (gtf-rej-row bin cc p p)) (cons (gtf-res p row) (gtf-map-rej bin cc r)))))))
 
-(declare gtf-map-acc (=> Str (List Str) (List GtfRes)))
+(declare gtf-map-acc (=> Str Str (List Str) (List GtfRes)))
 (def gtf-map-acc
-  (lam (bin ps)
+  (lam (bin cc ps)
     (case ps
       (nil (the (List GtfRes) nil))
-      ((cons p r) (let (row (gtf-acc-row bin p p)) (cons (gtf-res p row) (gtf-map-acc bin r)))))))
+      ((cons p r) (let (row (gtf-acc-row bin cc p p)) (cons (gtf-res p row) (gtf-map-acc bin cc r)))))))
 
 ; the residue of a table against the sites handed in: a stale entry is red
 ; (an unlisted punch site is already red in its own row)
@@ -481,8 +511,8 @@
       ((ed-repeated n k) (str-cat "refused: needle occurs " (str-cat (i64->str k) (str-cat " times: " n))))
       ((ed-unchanged) "refused: the edit changed nothing"))))
 
-(def gtf-mut-row (=> Str Str (List GtfRes) GtfMut GtfRes)
-  (lam (bin scratch base-rows m)
+(def gtf-mut-row (=> Str Str Str (List GtfRes) GtfMut GtfRes)
+  (lam (bin cc scratch base-rows m)
     (case m
       ((gtf-mut label group base what from to pin)
         (let (lab (str-cat label (str-cat " " (str-cat base (str-cat ": " what)))))
@@ -496,9 +526,9 @@
                       (case (=i (gj-write-path copy text) 0)
                         (false (gtf-res label (gtf-red lab (str-cat "the mutant copy was not written: " copy))))
                         (true
-                          (let (row (cond ((str-eq group "run") (gtf-run-row bin scratch base copy))
-                                          ((str-eq group "reject") (gtf-rej-row bin base copy))
-                                          (else (gtf-acc-row bin base copy))))
+                          (let (row (cond ((str-eq group "run") (gtf-run-row bin cc scratch base copy))
+                                          ((str-eq group "reject") (gtf-rej-row bin cc base copy))
+                                          (else (gtf-acc-row bin cc base copy))))
                             (case row
                               ((gtf-red l w)
                                 (case (str-contains w pin)
@@ -508,14 +538,115 @@
                               ((gtf-una l) (gtf-res label (gtf-red lab "RUN, the row became unasserted: the header no longer parses")))))))))
                   (_ (gtf-res label (gtf-red lab (gtf-edit-show ed)))))))))))))
 
-(declare gtf-mut-rows (=> Str Str (List GtfRes) (List GtfMut) (List GtfRes)))
+(declare gtf-mut-rows (=> Str Str Str (List GtfRes) (List GtfMut) (List GtfRes)))
 (def gtf-mut-rows
-  (lam (bin scratch base-rows ms)
+  (lam (bin cc scratch base-rows ms)
     (case ms
       (nil (the (List GtfRes) nil))
       ((cons m r)
-        (let (x (gtf-mut-row bin scratch base-rows m))
-          (cons x (gtf-mut-rows bin scratch base-rows r)))))))
+        (let (x (gtf-mut-row bin cc scratch base-rows m))
+          (cons x (gtf-mut-rows bin cc scratch base-rows r)))))))
+
+; ---- group 0: the compiler under test ----------------------------------------------
+
+(def gtf-s-fixture Str "tools/test/samples/e168_empty_floor.prog")
+
+; the bytes at P, 0 when there is no file
+(def gtf-bytes-at (=> Str I64)
+  (lam (p)
+    (case (gj-read-path p)
+      ((gj-read-ok b) (blen b))
+      ((gj-read-err q n) 0))))
+
+(def gtf-s1 (=> Str Str Str GtfRes)
+  (lam (bin stub scratch)
+    (let (lab "S1 under a stub compiler exiting 1, chirality compile of e168_empty_floor refuses and leaves no ELF bytes")
+      (case (=i (str-len stub) 0)
+        (true (gtf-res "S1" (gtf-red lab "no stub line was handed in")))
+        (false
+          (let (out (str-cat scratch "/S1.elf"))
+            (let (r (gtf-compile bin stub gtf-s-fixture out))
+              (case r
+                ((gj-ran x o e)
+                  (let (k (gtf-bytes-at out))
+                    (case (and (not (=i (gtf-exit-of x) 0)) (=i k 0))
+                      (true (gtf-res "S1" (gtf-ok (str-cat lab (str-cat ": refused, " (obs-show x))))))
+                      (false (gtf-res "S1" (gtf-red lab (str-cat "built under the stub: " (str-cat (obs-show x) (str-cat ", " (str-cat (i64->str k) " ELF bytes; the child compiled with a compiler other than the one named"))))))))))
+                (_ (gtf-res "S1" (gtf-red lab (gj-run-show r))))))))))))
+
+(def gtf-s2 (=> Str Str GtfRes)
+  (lam (bin stub)
+    (let (lab "S2 under the stub, chirality check of e168_empty_floor refuses")
+      (case (=i (str-len stub) 0)
+        (true (gtf-res "S2" (gtf-red lab "no stub line was handed in")))
+        (false
+          (let (r (gtf-check bin stub gtf-s-fixture))
+            (case r
+              ((gj-ran x o e)
+                (case (=i (gtf-exit-of x) 0)
+                  (false (gtf-res "S2" (gtf-ok (str-cat lab (str-cat ": refused, " (obs-show x))))))
+                  (true (gtf-res "S2" (gtf-red lab "answered OK under the stub: the child checked with a compiler other than the one named")))))
+              (_ (gtf-res "S2" (gtf-red lab (gj-run-show r)))))))))))
+
+(def gtf-s3 (=> Str Str Str GtfRes)
+  (lam (bin cc scratch)
+    (let (lab "S3 under the compiler line, e168_empty_floor builds and runs to its header's exit")
+      (case (gtf-run-row bin cc scratch gtf-s-fixture gtf-s-fixture)
+        ((gtf-ok l) (gtf-res "S3" (gtf-ok (str-cat lab (str-cat ": " l)))))
+        ((gtf-red l w) (gtf-res "S3" (gtf-red lab (str-cat l (str-cat ": " w)))))
+        ((gtf-una l) (gtf-res "S3" (gtf-red lab "the fixture's header no longer states an exit")))))))
+
+; group 0: a `compiler` line that names nothing is red, then S1 to S3
+(def gtf-s-rows (=> Str Str Str Str (List GtfRes))
+  (lam (bin cc stub scratch)
+    (let (named (case (=i (str-len cc) 0)
+                  (true (cons (gtf-res "compiler" (gtf-red "compiler line" "absent or empty: the children would build with whatever bin/chirality falls back to")) nil))
+                  (false (the (List GtfRes) nil))))
+      (let (r1 (gtf-s1 bin stub scratch))
+        (let (r2 (gtf-s2 bin stub))
+          (let (r3 (gtf-s3 bin cc scratch))
+            (append GtfRes named (cons r1 (cons r2 (cons r3 nil))))))))))
+
+; ---- M-ENV, the judge's own mutant -------------------------------------------------
+
+(def gtf-menv-deadline Deadline (dl-ms 1200000))
+
+; the first word of every `  FAIL  ` line of a judge's stdout, each followed by
+; a space (tools/test/samples/e208_floor_judge.chiral's reading)
+(declare gtf-fail-labels (-> (List Str) Str))
+(def gtf-fail-labels
+  (lam (ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with "  FAIL  " l)
+          (false (gtf-fail-labels r))
+          (true
+            (let (rest (str-sub l 8 (str-len l)))
+              (let (i (str-find rest " "))
+                (str-cat (case (<i i 0) (true rest) (false (str-sub rest 0 i)))
+                         (str-cat " " (gtf-fail-labels r)))))))))))
+
+; killed when the mutant judge exits 1, prints its tally, and its red set is
+; exactly S1 and S2
+(def gtf-menv (=> Str GtfRes)
+  (lam (p)
+    (let (lab "M-ENV the judge's two child commands without the CHIRALITY_COMPILE prefix")
+      (case (=i (str-len p) 0)
+        (true (gtf-res "M-ENV" (gtf-red lab "no mutant judge was handed in: its edit was refused or it did not build, and an unbuilt mutant measures nothing")))
+        (false
+          (let (r (gj-run-judge p gtf-menv-deadline gr-none))
+            (case r
+              ((gj-ran x o e)
+                (let (text (gj-obs-text o))
+                  (let (reds (gtf-fail-labels (str-split "\n" text)))
+                    (case (str-contains text "test-floor: ")
+                      (false (gtf-res "M-ENV" (gtf-red lab (str-cat "no tally; " (str-cat (obs-show x) (str-cat ", stderr " (gj-obs-text e)))))))
+                      (true
+                        (case (and (=i (gtf-exit-of x) 1) (str-eq reds "S1 S2 "))
+                          (true (gtf-res "M-ENV" (gtf-ok (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]"))))))
+                          (false (gtf-res "M-ENV" (gtf-red lab (str-cat "survived or red for another reason: " (str-cat (obs-show x) (str-cat ", red set [" (str-cat reds "], pinned [S1 S2 ]")))))))))))))
+              (_ (gtf-res "M-ENV" (gtf-red lab (gj-run-show r)))))))))))
 
 ; ---- the entry --------------------------------------------------------------------
 
@@ -525,28 +656,43 @@
       (nil (gj-fail c (str-cat g " group") "no fixture was handed in: a group over nothing asserts nothing"))
       (_ c))))
 
+; groups 1 to 3 and, in mode full, the mutants, after group 0's rows G0 and count C
+(def gtf-groups (=> GjCount (List GtfRes) (List Str) Str Str Str GjCount)
+  (lam (c g0 ls bin cc scratch)
+    (let (runs (gtf-all "run" ls))
+      (let (rejs (gtf-all "reject" ls))
+        (let (pun (gtf-all "punch" ls))
+          (let (c0 (gtf-nonempty (gtf-nonempty (gtf-nonempty c "run" runs) "reject" rejs) "punch" pun))
+            (let (u1 (gtf-head "group 1: run fixtures, built and run to their header's exit"))
+              (let (g1 (append GtfRes (gtf-map-run bin cc scratch runs) (gtf-table-rows "KNOWN_RED" gtf-known-red runs)))
+                (let (c1 (gtf-print c0 g1))
+                  (let (u2 (gtf-head "group 2: reject fixtures, refused by chirality check at their header's exit and diagnostic"))
+                    (let (g2 (gtf-map-rej bin cc rejs))
+                      (let (c2 (gtf-print c1 g2))
+                        (let (u3 (gtf-head "group 3: punch rejects, accepted today, each with its PRB"))
+                          (let (g3 (append GtfRes (gtf-map-acc bin cc pun) (gtf-table-rows "KNOWN_ACCEPT" gtf-known-accept pun)))
+                            (let (c3 (gtf-print c2 g3))
+                              (let (g4 (case (str-eq (gtf-get "mode" ls) "full")
+                                         (true (do (gtf-head "the mutants, each run")
+                                                 (let (ms (gtf-mut-rows bin cc scratch (append GtfRes g1 (append GtfRes g2 g3)) gtf-muts))
+                                                   (append GtfRes ms (cons (gtf-menv (gtf-get "mutant-env" ls)) nil)))))
+                                         (false (the (List GtfRes) nil))))
+                                (let (c4 (gtf-print c3 g4))
+                                  (do (put (str-cat "groups: " (str-cat (gtf-tally-show "compiler" g0) (str-cat " · " (str-cat (gtf-tally-show "run" g1) (str-cat " · " (str-cat (gtf-tally-show "reject" g2) (str-cat " · " (str-cat (gtf-tally-show "punch" g3) (str-cat " · " (str-cat (gtf-tally-show "mutants" g4) "\n")))))))))))
+                                    c4))))))))))))))))))
+
 (def gate-test-floor-main (=> I64 I64)
   (lam (n)
     (let (ls (gj-stdin-lines unit))
       (let (bin (gtf-get "chirality" ls))
-        (let (scratch (gtf-get "scratch" ls))
-          (let (runs (gtf-all "run" ls))
-            (let (rejs (gtf-all "reject" ls))
-              (let (pun (gtf-all "punch" ls))
-                (let (c0 (gtf-nonempty (gtf-nonempty (gtf-nonempty gj-zero "run" runs) "reject" rejs) "punch" pun))
-                  (let (u1 (gtf-head "group 1: run fixtures, built and run to their header's exit"))
-                    (let (g1 (append GtfRes (gtf-map-run bin scratch runs) (gtf-table-rows "KNOWN_RED" gtf-known-red runs)))
-                      (let (c1 (gtf-print c0 g1))
-                        (let (u2 (gtf-head "group 2: reject fixtures, refused by chirality check at their header's exit and diagnostic"))
-                          (let (g2 (gtf-map-rej bin rejs))
-                            (let (c2 (gtf-print c1 g2))
-                              (let (u3 (gtf-head "group 3: punch rejects, accepted today, each with its PRB"))
-                                (let (g3 (append GtfRes (gtf-map-acc bin pun) (gtf-table-rows "KNOWN_ACCEPT" gtf-known-accept pun)))
-                                  (let (c3 (gtf-print c2 g3))
-                                    (let (g4 (case (str-eq (gtf-get "mode" ls) "full")
-                                               (true (do (gtf-head "the mutants, each run")
-                                                       (gtf-mut-rows bin scratch (append GtfRes g1 (append GtfRes g2 g3)) gtf-muts)))
-                                               (false (the (List GtfRes) nil))))
-                                      (let (c4 (gtf-print c3 g4))
-                                        (do (put (str-cat "groups: " (str-cat (gtf-tally-show "run" g1) (str-cat " · " (str-cat (gtf-tally-show "reject" g2) (str-cat " · " (str-cat (gtf-tally-show "punch" g3) (str-cat " · " (str-cat (gtf-tally-show "mutants" g4) "\n")))))))))
-                                          (gj-tally "test-floor" c4))))))))))))))))))))))
+        (let (cc (gtf-get "compiler" ls))
+          (let (scratch (gtf-get "scratch" ls))
+            (let (u0 (gtf-head "group 0: the compiler under test, named in every child's command"))
+              (let (g0 (gtf-s-rows bin cc (gtf-get "stub" ls) scratch))
+                (let (c0 (gtf-print gj-zero g0))
+                  (case (str-eq (gtf-get "mode" ls) "stub")
+                    (true (do (put (str-cat "groups: " (str-cat (gtf-tally-show "compiler" g0) "\n")))
+                            (gj-tally "test-floor" c0)))
+                    (false
+                      (let (c5 (gtf-groups c0 g0 ls bin cc scratch))
+                        (gj-tally "test-floor" c5)))))))))))))
