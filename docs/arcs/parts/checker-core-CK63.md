@@ -30,7 +30,13 @@ updated: 2026-11-18
 
 ## 2. What the tree holds
 
-Measured 2026-11-18 at `d68e5c20`.
+Measured 2026-11-18 at `d68e5c20`. Re-measured at the design audit, `99e85bf1`,
+under `tools/contain/contain.sh -m 1024 -t 900` in a scratch copy of `lib/`,
+`prog/` and `bin/`: the resolved compiler blob is 1,082,479 bytes (ten commits
+moved it from 1,082,528), still one `def seat-at` and none of the removed names;
+the four importers check OK before and after the cut; the kernel-beside-effects
+probe turns from `load: q1 checked against a different data type` to OK; the blob
+is byte-identical across the cut.
 
 - **Bank:** [[banks/erasure]] shard B, erased-position purity
   (`docs/banks/erasure.md:79`): `seat-at` carries the rule over the row since
@@ -79,7 +85,7 @@ reads its inputs and computes its answer apart from the kernel.
    and the same ambient. The one defect it could witness is a wrong body in
    `seat-at`, and M2 already runs that mutant against real programs.
 3. **`on-binder-ok` takes `is-linear`'s verdict as an argument**
-   (`effects.chiral:42-45`). Its body is `linear-binder-bad`'s with the call
+   (`effects.chiral:42-46`). Its body is `linear-binder-bad`'s with the call
    lifted out. The defects measured in this rule's territory sit in that input
    or at a call site: a type variable carries no linearity (`CK35`, PRB-127),
    and `infer-app2` checks an instantiated domain without asking
@@ -93,6 +99,17 @@ reads its inputs and computes its answer apart from the kernel.
    (`docs/arcs/parts/enforcement-N26.md:163-171`); E171 was built on Shape A. A
    projection from the kernel's row into names is new code whose disagreements
    over regions hold by construction.
+5. **No form of these rules is an independent witness.** The tree's route to a
+   second opinion on the typing judgment is "N semantically distinct judgment
+   cores that must agree", whose criterion is "different FORMULATIONS", because
+   "three encodings of one rule set would be worth nothing"
+   (`docs/decisions/decision-self-verification.md:23-26`). Each rule here is the
+   kernel's case table re-encoded over a names-list carrier: one rule set, two
+   encodings. A form fed its own inputs would need its own reading of quantity,
+   ambient and linearity from the source, which is a second judgment core, and
+   these three case tables would be the smallest part of it. The precedent is
+   E166, dropped as "a second **target** under one formulation"
+   (`docs/examples/INDEX.md:155`).
 
 **Prior art.** [[records/findings]] FD-152 row 26 (`records/findings.md:5078`)
 pins Rocq's independent checker, `rocqchk`, accepting a proof of False because it
@@ -104,7 +121,8 @@ from the kernel, takes the kernel's intermediate. Queries over
 `records/findings.md` for `leveson`, `n-version`, `de bruijn criterion` and
 `mutation testing` matched nothing. Owed research: the correlated-failure
 measurement for independently written versions (Knight and Leveson, 1986),
-unpinned; the call below does not rest on it.
+which the tree states at `docs/decisions/decision-self-verification.md:185-187`
+without a pin; the call below does not rest on it.
 
 **Position sweep.** Not applicable: the row builds, formats, parses, frees,
 indexes and crosses nothing.
@@ -113,10 +131,13 @@ indexes and crosses nothing.
 
 A second witness here would share the kernel's inputs: the quantity, the
 ambient and the linearity verdict all come from the kernel's reading at the
-kernel's call sites. PRINCIPLES §5's T1 rung names that failure, "One writer
-updating all N gets agreement that is all wrong" (`PRINCIPLES.md:173`), and §5 places
-a single source where the thing is provable (`:155-157`); the typing judgment is
-that region. The witness §6 asks of the work, "a gate names the mutant that
+kernel's call sites. §5 places a single source where the thing is provable
+(`PRINCIPLES.md:155-157`), and the typing judgment is that region; the second
+opinion it does take is a semantically distinct judgment core, a different
+formulation (`docs/decisions/decision-self-verification.md:23-26`), which a
+re-encoded case table is not (§2 point 5). §5's T1 rung states the same failure
+for the untypeable region, "One writer updating all N gets agreement that is all
+wrong" (`PRINCIPLES.md:173`). The witness §6 asks of the work, "a gate names the mutant that
 falsifies it and the mutant is run" (`PRINCIPLES.md:256`), exists for two of the
 three twins as M1 and M2 in Phase 36.
 
@@ -175,17 +196,18 @@ row is `direct`.
 ## 5. The call
 
 - **Chosen:** Shape C. §2 measures each rule as a restatement fed the kernel's
-  own inputs, which PRINCIPLES §5's T1 catch rules out as a witness
-  (`PRINCIPLES.md:173`); the work's second witness is the run mutant, present as
+  own inputs, one rule set in a second encoding, which the self-verification
+  criterion rules out as a witness (`docs/decisions/decision-self-verification.md:23-26`,
+  and PRINCIPLES §5's T1 rung at `PRINCIPLES.md:173` for the untypeable case); the work's second witness is the run mutant, present as
   M1 and M2 (`tools/test/membrane.sh:231-243`); and §6 cuts a rule that does not
   earn its keep (`PRINCIPLES.md:221-224`).
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Call the rules as a second witness, or remove them? | RESOLVED: remove | `PRINCIPLES.md:155-157`, `:173`, `:221-224`, `:256`; §2's four measurements; the call gate already refused Shape D (`docs/arcs/parts/enforcement-N26.md:163-171`) |
+| 1 | Call the rules as a second witness, or remove them? | RESOLVED: remove | `PRINCIPLES.md:155-157`, `:173`, `:221-224`, `:256`; `docs/decisions/decision-self-verification.md:23-26`; §2's five measurements; the call gate already refused Shape D (`docs/arcs/parts/enforcement-N26.md:163-171`) |
 | 2 | Do `row-empty` and `row-pure?` go with them? | RESOLVED: yes | §2: their only users are `erased-allow` and `row-pure?` itself; the same §6 test |
-| 3 | What happens to E12's ledger row? | RESOLVED: `superseded`, Title naming E171 and E39 | `docs/elements/ledger.md:29-34` defines `superseded` as an element whose work was reshaped into another element named in the Title cell; the rules' work is the kernel's seat under E171 and E39 (`docs/banks/erasure.md:79`). The row stays. `docs/examples/INDEX.md:62` moves with it so ledger-lint check N agrees |
-| 4 | Does `linear-binder-bad`'s body want a named mutant in Phase 6? | outside this row | §2: rows B and C read its refusal text, and no mutant of its body is named. Reported to the orchestrator for the register; `checker-core/CK26` quantifies over `Judg` arms, and `r-linear` is a `Reason` |
+| 3 | What happens to E12's ledger row? | RESOLVED: stays `built`, its Title narrowed to the names-list row algebra and naming E<NN> for the removal and E171 and E39 as the rules' home | `docs/elements/ledger.md:29-34` defines `superseded` as an element whose work was reshaped into a different element named in the Title cell. The three rules' work is the kernel's seat under E171 and E39 (`docs/banks/erasure.md:79`), but E12's row algebra (`mem-str`, `row-sub`, `row-join`) survives the cut, is imported by `row-infer` and `eff-lower`, and `lib/lowering/upper/eff-lower.chiral:17` names it "E12's effects.chiral"; no element takes that work over. The tree's precedent keeps the state when no element took the work: E166 "stays `implemented`: no element took the work over" (`docs/examples/INDEX.md:155`). `docs/examples/INDEX.md:62` keeps `implemented` and its text moves with the ledger row so ledger-lint check N agrees |
+| 4 | Does `linear-binder-bad`'s body want a named mutant in Phase 6? | outside this row | §2: rows B and C read its refusal text, and no mutant of its body is named. Registered as `enforcement/N85` (`docs/arcs/enforcement-arc.md:1692`), another lane's row; `checker-core/CK26` quantifies over `Judg` arms, and `r-linear` is a `Reason` |
 
 No NEEDS-AUTHOR.
 
@@ -196,22 +218,30 @@ No NEEDS-AUTHOR.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block (bundle header); the
   mint takes the next free number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The three uncalled membrane rules removed: on-apply-ok, erased-allow and on-binder-ok leave lib/typing/effects.chiral with the second quantity sum Qtt, row-empty and row-pure?.** The kernel holds each rule at its seat (seat-sub, seat-at, linear-binder-bad) under E171 and E39, gated by Phase 36's M1 and M2. Each removed rule, called from the kernel, would read the kernel's own quantity, ambient and linearity verdict, and Qtt made the module unloadable beside the kernel. The module keeps mem-str, row-sub and row-join for row-infer and eff-lower, its header rewritten. | law | PRINCIPLES §6 regularity and §5's T1 rung; Rocq's independent checker re-derives from source (FD-152 row 26, ROCQCRIT:1307-1326) | internal | checker-core/CK63. Measured at d68e5c20: zero callers; the compiler blob (1,082,528 B) holds none of the names; importing typing/kernel beside typing/effects is refused at load; the four modules over the cut module check OK | SH |`
+  `| E<NN> | **The three uncalled membrane rules removed: on-apply-ok, erased-allow and on-binder-ok leave lib/typing/effects.chiral with the second quantity sum Qtt, row-empty and row-pure?.** The kernel holds each rule at its seat (seat-sub, seat-at, linear-binder-bad) under E171 and E39, gated by Phase 36's M1 and M2. Each removed rule, called from the kernel, would read the kernel's own quantity, ambient and linearity verdict, and Qtt made the module unloadable beside the kernel. The module keeps mem-str, row-sub and row-join for row-infer and eff-lower, its header rewritten. | law | PRINCIPLES §6 regularity; decision-self-verification's different-formulations criterion, and §5's T1 rung for the untypeable case; Rocq's independent checker re-derives from source (FD-152 row 26, ROCQCRIT:1307-1326) | internal | checker-core/CK63. Measured at d68e5c20: zero callers; the compiler blob (1,082,528 B) holds none of the names; importing typing/kernel beside typing/effects is refused at load; the four modules over the cut module check OK | SH |`
 - **Ledger row:**
-  `| E<NN> | effects | design | the three uncalled membrane rules removed from lib/typing/effects.chiral with Qtt, row-empty and row-pure?; header rewritten; E12 superseded by E171 and E39; doc sites moved | checker-core/CK63, E12, E171, E39 | SH |`
-  and E12's row at `docs/elements/ledger.md:113` moves to `superseded`, its
-  Title naming E171 and E39 as the work's home.
+  `| E<NN> | effects | design | the three uncalled membrane rules removed from lib/typing/effects.chiral with Qtt, row-empty and row-pure?; header rewritten; E12 narrowed to the row algebra; doc sites moved | checker-core/CK63, E12, E171, E39 | SH |`
+  and E12's row at `docs/elements/ledger.md:113` stays `built`, its Title
+  narrowed to the names-list row algebra `row-infer` and `eff-lower` import,
+  naming E<NN> for the removal and E171 and E39 as the three rules' home.
 - **Size:** one file under `lib/`, 46 lines to about 23 (20 measured after the
   cut, plus a three-line header). Doc moves, the sites that present the rules
-  as existing: `docs/banks/erasure.md:79`, `:121-125`, `:246-251`, `:274`;
+  as existing: `docs/banks/erasure.md:18-19`, `:79`, `:121-125`, `:246-251`, `:274`;
   `docs/banks/effect-and-alarm.md:122-150`, `:304-308`, `:402-405`, `:438-440`,
   `:543-545`; `docs/banks/capability.md:294-299`, `:505-509`;
   `docs/banks/port.md:158-161`; `docs/definitions/status-ledger.md:244`;
   `docs/elements/catalog.md:106`, `:623`; `docs/elements/ledger.md:113`;
-  `docs/examples/INDEX.md:62`. Line counts that name the module's 46 lines
-  (`docs/arcs/checker-core-arc.md:365`, `docs/arcs/module-split-arc.md:50`,
-  `records/lane-a-record.md:173`) fall to ledger-lint. Seventeen doc sites in
-  eight files, by this run's grep for the three names and the module path.
+  `docs/examples/INDEX.md:62`; `docs/goals/enforcement.md:173-174` ("still have
+  no caller"); `docs/arcs/enforcement-arc.md:948`, the register row 59 that
+  defers the stale header at `lib/typing/effects.chiral:1-6` to `N25`'s SPEC or
+  a `doc-audit`, which the header rewrite discharges. Line counts that name the
+  module's 46 lines (`docs/arcs/checker-core-arc.md:365`,
+  `docs/arcs/module-split-arc.md:50`, `records/lane-a-record.md:173`,
+  `docs/definitions/bug-classes.md:177`, `docs/goals/self-hosting.md:186`) fall
+  to ledger-lint. Twenty doc sites in ten files: the design's grep found
+  seventeen in eight, and the audit's grep for the six names and the module path
+  over `docs/` and `records/` added three. Sites in SPECs, examples, other rows'
+  designs and `records/` that report what was true when written stay as record.
 - **The gate,** native, no compiler rebuild:
   1. a word grep for the six removed names over `lib/`, `prog/` and
      `tools/test/` returns nothing; mutant: a probe file under `prog/` that
