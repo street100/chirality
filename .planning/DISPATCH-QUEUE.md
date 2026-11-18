@@ -1601,3 +1601,5 @@ Supersedes the 2026-11-09 block for what moved; every "Added after" note since s
 - **MO211**: `revisit` of E296's SPEC, whose step 0 stop list and three other places (`:34-38`, `:45`, `:72-73`, `:121-125`) read "X11's element"; that element is now E321.
 - **MO212**: `research` pinning Lengauer and Tarjan and MLton's `Graph.dominators` source for E321.
 - E321 and E296 both need a register-type map built outside `check.chiral` (PRB-70). One shared module is owed, so the two do not each build their own.
+
+**Added after E296's revisit (ES-18).** E296 now waits on E321, strictly. It carries its own `t-cont` arm (rows J and J2), and one shared `lib/lowering/tal/reg-types.chiral` replaces both its map and E321's; E321's SPEC audit was told to adopt the module. **MO213**: E296's SPEC delta re-audit. The ledger and catalog rows are re-pointed from X11 to E321; the X16 design still reads X11 and owes the same re-point.

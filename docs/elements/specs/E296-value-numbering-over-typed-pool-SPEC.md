@@ -3,8 +3,8 @@ element: E296
 slug: value-numbering-over-typed-pool
 title: "**Value numbering over the typed pool: a pure computation is computed once where an earlier copy dominates it**"
 design: arcs/parts/emitted-speed-X16.md
-status: audited
-updated: 2026-11-08
+status: draft
+updated: 2026-11-18
 ---
 
 # E296 SPEC: **Value numbering over the typed pool: a pure computation is computed once where an earlier copy dominates it**
@@ -31,18 +31,35 @@ which the purity set rests (design §5 question 5). `E280` supplies the switch
 (`E263`, `E265`, `E266`, `E280` before it, `docs/elements/specs/E264-product-unboxing-across-direct-calls-SPEC.md:26-35`)
 and writes the post-prune seat this pass extends. `E294` puts `dn` on `tt-case`
 (`docs/elements/specs/E294-constructor-resolved-through-own-data-SPEC.md:190`), which the
-register-type map reads. `emitted-speed/X11`'s element (designed, unminted,
-`docs/arcs/emitted-speed-arc.md:337`) inlines before `E264` (`docs/arcs/parts/emitted-speed-X11.md`
-§5 question 8). `enforcement/N23` (designed, unminted, `docs/arcs/enforcement-arc.md:577`)
+register-type map reads. `E321` (`emitted-speed/X22`, contification, its SPEC at
+`docs/elements/specs/E321-contification-over-typed-pool-function-SPEC.md`) runs its
+`cfy-seat` after `E318`'s `csp-seat` and ahead of `E264`'s pass (its SPEC `:21-25`,
+`:69-74`), and its one-entry placement moves a callee's body into its caller's TFn (`:229-237`),
+which is where this pass meets the repeats a call boundary hid. This element lands after
+`E321`, strict: the two seats share `compile-back.chiral`'s seat lines, `passes.chiral`'s
+tags, `optimizer-census.prog`, `run-tests.sh` and `corpus.tsv`; this element reads the
+register-type module `E321` builds (§2, the operand row); and its walker meets
+`E321`'s `t-cont` (§2, the walk row). Through `E321` it lands after `E319` and `E320`,
+both strict before `E321` (`:61-68`). `E318` has no build order against this element:
+its `csp-seat` runs earlier in the pipeline, and its copies `#(spec:<k>:<name>)` are
+absent from the pre-closure Sig, so a call to one is never a key, as with `E264`'s
+workers. `enforcement/N23` (designed, unminted, `docs/arcs/enforcement-arc.md:577`)
 is the per-rewrite value check the ledger row names. **Step 0 stops unless `E298`,
-`E274`, `E280`, `E264`, `E294`, `X11`'s element and `N23`'s element are all built.**
+`E274`, `E280`, `E264`, `E294`, `E321` and `N23`'s element are all built.**
 `E297` goes in either order; whichever lands first builds the facts carrier (§2, the
 carrier row) and the other reads it.
+
+⚑ 2026-11-18: this paragraph, §1, the seat and switch rows and step 0 named
+`emitted-speed/X11`'s element, the called-once inliner, as the pass this one follows.
+`X11` (`E306`) is superseded by `X22` (`E321`), `records/author-calls.md:781`. The wait
+was on the inliner's position, design question 6 (`docs/arcs/parts/emitted-speed-X16.md:327`),
+and on the shared files (`:393`); no rule of this pass reads `X11`'s splice, so the wait
+moves to `E321` whole (`records/emitted-speed-arc.md` ES-18).
 
 ## 1. Deliverable
 
 - **After this runs:** behind `p-vn`, graded alone and then shipped, one pass over the
-  typed pool after `prune-fix`, `X11`'s inliner and `E264`'s unboxing walks each TFn's
+  typed pool after `prune-fix`, `E321`'s contification and `E264`'s unboxing walks each TFn's
   block tree with a scoped table and drops an instruction whose key an earlier dominating
   instruction already holds, renaming its register to the earlier one, under the four rules
   of `docs/arcs/parts/emitted-speed-X16.md:262-285`. `call2` then allocates 80 B per
@@ -53,24 +70,24 @@ carrier row) and the other reads it.
   with the admission rule at `:262-285` and the linearity argument at `:287-305`.
 - **Non-goals:** constant cells (`E297`); hoisting out of a loop (`emitted-speed/X21`,
   design question 2); run-time sharing (`emitted-speed/X17`, question 3); a merge across
-  sibling arms or onto a path that did not run the computation; join points
-  (`emitted-speed/X18`).
+  sibling arms or onto a path that did not run the computation; building join points
+  (`emitted-speed/X18`, `E320`), whose bodies this pass walks under §2's walk row.
 
 ## 2. What the code forces
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
 | the instruction set, `lib/lowering/tal/ssa.chiral:27-37` | keys over `i-const`, `i-prim`, `i-call`, `i-con`, `i-blen`, `i-bget`, `i-sget`; never `i-bnew`, `i-bput`, `i-sput` | ten arms. `i-bput` and `i-sput` define no register, so nothing can take one. `i-bnew` and `i-blen` are built by no lowering: `lib/lowering/upper/lower.chiral` holds neither, and `blen` and `bget` lower as `i-prim` by name (`mk-calls`, `:259-267`; `lib/prelude/prelude.chiral:96-97` declares both `->`). `i-bget` comes only from `bbuf-get` (`lower.chiral:239`), on a `Bbuf` operand | constrains: the key function has no `i-bnew` arm, so rule 4's `i-bnew` clause holds by construction; the `i-blen` and `i-bget` arms keep the design's operand test and no source reaches them on `tt-bytes` or `tt-str` today, which §4 states; a `Bytes` read is an `i-prim "bget"` keyed under rule 2's prim clause |
-| operand types | "`i-bget` on an operand typed `tt-bytes` or `tt-str`; `i-sget` on `Arr` or `Harr` alone" | an instruction carries its result type and no operand type (`ssa.chiral:27-37`). `buf-get` and `arr-get` both lower to `i-sget (sw64)`, `hbuf-get` and `harr-get` to `i-sget (sw16)` (`lower.chiral:237-238`). A TFn's kept parameters are registers `0` to `k-1` (`seed-env`, `:211-212`); a branch binds `dsts` at the constructor's field types (`tail-branches`, `:410-420`, `append-binders` at `:208`) | constrains: the pass builds a register-type map per TFn from the parameters, each instruction's `ty` (`I64` for `i-bget`, `i-blen`) and each branch's `dsts` typed from the field list of the data `tt-case`'s `dn` names (`E294`). An operand absent from the map is never a key |
+| operand types | "`i-bget` on an operand typed `tt-bytes` or `tt-str`; `i-sget` on `Arr` or `Harr` alone" | an instruction carries its result type and no operand type (`ssa.chiral:27-37`). `buf-get` and `arr-get` both lower to `i-sget (sw64)`, `hbuf-get` and `harr-get` to `i-sget (sw16)` (`lower.chiral:237-238`). A TFn's kept parameters are registers `0` to `k-1` (`seed-env`, `:211-212`); a branch binds `dsts` at the constructor's field types (`tail-branches`, `:410-420`, `append-binders` at `:208`) | constrains: the pass builds a register-type map per TFn from the parameters, each instruction's `ty` (`I64` for `i-bget`, `i-blen`) and each branch's `dsts` typed from the field list of the data `tt-case`'s `dn` names (`E294`). An operand absent from the map is never a key. The map is the one `E321` builds as `cfy-rtys`, mirroring `ck-fn` because PRB-70 keeps `check.chiral` out of the compiler (E321 SPEC `:108`, `:225`), and it is already the fuller of the two: `tys` on `i-call`, `tt-bytes` for `i-bnew`, scope-aware under `t-cont` with each `Cont` entry at its declared types. One module carries it, `lib/lowering/tal/reg-types.chiral`, beside `ssa.chiral` and `ret-arity.chiral`, importing `prelude/prelude` and `lowering/tal/ssa` and never `lowering/tal/check`, every name `rty-`; `contify.chiral` and `vnum.chiral` both import it. ⚑ 2026-11-18: this row built the map inside this pass as `vn-tymap`; two mirrors of `ck-fn` already differ on four arms, so the map is one module (ES-18) |
 | purity at the back end | "the kernel's arrow per global and per extern, carried front to back as one name set" (question 5) | `NDef` carries no arrow (`lib/lowering/lowspec.chiral:56-57`); `NPrim` carries name, params and return (`:67`), and `prims->n` drops a prim whose type does not lower (`lib/lowering/compile-front.chiral:461-475`). `ty-crosses` answers whether any arrow of a type's Pi spine is effectful (`lib/typing/kernel.chiral:323-328`), and `row-crosses` reads any entry or row variable as crossing (`lib/typing/effect-row.chiral:76-82`), so `(st s)` crosses and `buf-get` is impure | constrains: the purity set is every name in `sig-globals` and `sig-prims` whose type has `ty-crosses` false, computed from the Sig `front-load` answers |
 | which Sig | "beside `E83`'s `lu`" | `ca-round` holds the Sig `front-load` answered and hands it to `front-round`, which runs the closure pass before the bridge (`lib/lowering/compile-all.chiral:34-39`, `compile-front.chiral:519-520`) | constrains: the set is read off `ca-round`'s `sig`, before `closconv-sig-x`, so a `$applyn` dispatcher (`disp?`, `lib/lowering/compile-back.chiral:361`), a lifted lambda and `E264`'s workers are absent from it and their calls are never keys. That holds the design's dispatcher exclusion by construction |
 | the scope prims | `"scope mark"`, `"scope zero"`, `"scope win"`, `"scope dup"` never keys | `E82`'s SPEC lists six textless rows, `"scope fwd"` and `"scope setfwd"` beside those four (`docs/elements/specs/E82-alloc-region-named-scope-reset-SPEC.md:228-236`); a textless row carries a TAL signature and no Sig declaration. The seal exits sit in `prim-table` with no Sig either (`compile-back.chiral:62-71`) | constrains: none of them is in the purity set, so all six and the three exits are never keys under rule 2's purity test. A second test by name would carry no run mutant, so the purity test is the one mechanism, and gate row K reddens under its mutant |
 | linearity at the back end | rule 3, "`d`'s type is neither linear (the kernel's registry, `sig-ldatas` with the linear atoms) nor `tt-word`" | a linear data type keeps its name, `tt-data dn` (`lowspec.chiral:30-34`). A linear atom does not: `Sock`, `LSock`, `Fd`, `Clock`, `Timer`, `Env` lower to `nt-i64` and `Backend` to `nt-str` (`compile-front.chiral:42-59`, `:95-96`) | constrains: rule 3 reads `tt-data dn` against `sig-ldatas`, and `tt-word`. An atom result is invisible at `TalTy`. No `->` extern yields an atom: the three pool externs that name `Pool` are `->` over an inner `=>` (`lib/ports/pool.port:27-31`), so `ty-crosses` holds them impure, and `adopt-fd` is `=>` (`lib/ports/fd.port:32`). The one source route is the hole in the next row |
 | a linear element in a region buffer | "a non-linear value never holds a linear one, since the loader refuses a linear value in a field at omega" (design `:290-291`) | `Arr`, `Buf` and their kin are field-less data (`lib/memory/buf.chiral:34-38`), so the field rule never sees `A`. Probe `arrsp.prog`: a linear `Sp` sealed into `(Arr Sp 1)` and read twice by `arr-get` (`->`, `buf.chiral:47`), each read consumed by `get`, checks and exits 40. `arrfd.prog`: the same with `(adopt-fd 7)` checks and closes fd 7 twice | constrains, and a hole the pass does not widen: two `arr-get` reads of one index already return one word. Over `Arr Sp` the read's `ty` is `tt-data "Sp"` and rule 3 refuses the merge (row LA); over `Arr Fd` the word is `tt-i64`, and a merge hands the same fd word to both uses the source already hands it to. The design's sentence is false today and the hole is PRB-200 (`records/lenses/problems.md:2725`), owned by `checker-core/CK57`, whose design refuses a linear element at every copying container through `checker-core/CK35` (`docs/arcs/parts/checker-core-CK57.md:259`); once that builds, `arrsp` no longer checks and row LA retires. This element does not wait on `CK57`: every merge is value-equal, since the dropped instruction's key equals the dominating one's over the same registers, so the merged program reads each linear value as often as the source does. Either form `CK57` names (`docs/arcs/parts/checker-core-CK57.md:4`, an unrestricted element type or a read that moves the element out) changes which programs check, and the pass merges only instructions whose keys agree, so a program `CK57` admits keeps that equality. The route PRB-200 opens past a merge is `E83`'s free at a boxed case of `Sp` reached twice, with or without this pass |
-| the walk | "a scoped table walked down the `Block` tree the way `fold` walks constant facts" | `fold-block` folds the run, then hands its facts to every branch and the default, each from the parent's map (`lib/lowering/upper/optimize.chiral:121-131`, `:139-141`) | agrees: a branch starts from its parent's table and remap, and two siblings share no entry |
+| the walk | "a scoped table walked down the `Block` tree the way `fold` walks constant facts" | `fold-block` folds the run, then hands its facts to every branch and the default, each from the parent's map (`lib/lowering/upper/optimize.chiral:121-131`, `:139-141`) | agrees: a branch starts from its parent's table and remap, and two siblings share no entry. `E319` adds `t-cont` and `t-jump` to `TalTerm` (E319 SPEC `:65`), every walker over it exhaustive (`:67`), and `E321` binds each continuation and each several-entry group as a `t-cont` whose bodies are entered from several jumps (E321 SPEC `:229-242`). Constrains: a `t-cont` walks its scope from the current table and remap, and each body from the table and remap at the binding point, the run the `t-cont` ends, which every jump into the body follows (the dominator walk of LLVMEARLYCSE:9; `E319`'s `fold` hands a body an empty environment, E319 SPEC `:69`, a coarser form of the same rule). Each `Cont`'s `reads` are renamed by the remap; a merge inside a body whose earlier register its `Cont` does not read adds that register to `reads` at its type from the map; a `t-jump` is renamed as a terminator. Rows J and J2, mutants MJ and MR. ⚑ 2026-11-18: §5 left this arm to `X18`'s SPEC to write into `vn-block`; `E320` (`X18`) lands before `E321` and so before this element, when `vn-block` does not exist, and its SPEC carries no such write, so the arm is this element's (ES-18) |
 | the renamer | "renaming through the `rmap` renamer" | `rmap-instr` renames `dst` and every source (`optimize.chiral:204-215`); `rmap-block` renames the terminator and recurses into branches with their `dsts` (`:223-227`) | constrains: each instruction is renamed by the accumulated remap before it is keyed, so a chain merges (the second `(mk3 i)` merged makes the second `(sum3 ..)`'s operand equal); a dropped instruction's `(d, d')` joins the remap the rest of the run, the terminator and every branch read. `nregs` stays |
-| the seat | after `prune-fix`, after `X11` and `E264`, before erase (question 6) | `back-program-x` binds `pruned` at `compile-back.chiral:433` and builds `br-ok` from `fp-nfns pruned` at `:435`; `lower-defs` does the same at `:280-281`. The pool is `(TFn, NFn)` pairs, erased before the prune (`filter-erasable`, `:189-197`). `E264` puts its pass between the two lines at both entries and re-erases what it changed (its SPEC `:96`, `:107`) | constrains: `vn-pool` runs after `E264`'s pass at both entries, answers the rewritten TFns and their names, and `compile-back` re-erases those through `erase-fn` in `E264`'s form. An `xf-err` on an output is a defect and answers `br-err` naming the function. The dispatcher probe keeps reading the pre-pass pool |
-| the switch | requirement 2, graded alone | `Pass` gains a constructor per pass with an exhaustive `pass-tag` (`E280` SPEC `:134-140`); `E264` takes `(p-unbox)` at tag 4 (its SPEC `:100`) | constrains: `(p-vn)` at the next free tag after `X11`'s and `E264`'s, re-taken at step 0; the seat reads `(pass-on? ps (p-vn))` |
+| the seat | after `prune-fix`, after `X11` and `E264`, before erase (question 6); `X11` is now `E321`, `records/author-calls.md:781` | `back-program-x` binds `pruned` at `compile-back.chiral:433` and builds `br-ok` from `fp-nfns pruned` at `:435`; `lower-defs` does the same at `:280-281`. The pool is `(TFn, NFn)` pairs, erased before the prune (`filter-erasable`, `:189-197`). `E264` puts its pass between the two lines at both entries and re-erases what it changed (its SPEC `:96`, `:107`) | constrains: `vn-pool` runs after `E264`'s pass at both entries, which runs after `E321`'s `cfy-seat` and `E318`'s `csp-seat` (E321 SPEC `:24`, `:69-74`); `E321` threads `entry` into `back-program-x`, `back-program` and `lower-defs` after `ps` and moves these lines (its SPEC `:103` reads `:443`, `:445`), so step 0 re-takes the seat by text. `vn-pool` answers the rewritten TFns and their names, and `compile-back` re-erases those through `erase-fn` in `E264`'s form. An `xf-err` on an output is a defect and answers `br-err` naming the function. The dispatcher probe keeps reading the pre-pass pool |
+| the switch | requirement 2, graded alone | `Pass` gains a constructor per pass with an exhaustive `pass-tag` (`E280` SPEC `:134-140`); `E264` takes `(p-unbox)` at tag 4 (its SPEC `:100`) | constrains: `(p-vn)` at the next free tag at landing, after `E264`'s 4, `E318`'s 5 and the tags `E320`'s `p-cont` and `E321`'s `p-contify` take (E321 SPEC `:120`), re-taken at step 0; the seat reads `(pass-on? ps (p-vn))` |
 | the facts carrier | "Purity per global and prim and the linear set reach the back end as name sets beside `E83`'s `lu`" (catalog row) | `FR` (`compile-front.chiral:456-458`) and `back-program-x`'s four arguments (`compile-back.chiral:427`) carry neither. `E83` adds `(lin (List Str))` to `fl-ok`, its reclaimed set `lu`, narrower than the registry (its SPEC `:74-75`) | constrains: a record `BFacts`, `(bfacts (pure (List Str)) (lin (List Str)))`, in `lowspec.chiral`, the neutral transport (`:59-67`); `back-facts : Sig -> BFacts` in `compile-front.chiral`, the purity set and `sig-ldatas`; `ca-round` hands `(back-facts sig)` to `back-program-x`; `back-program` (`:341-345`) and its one outside caller `prog/e259-region-buffer.prog:150` pass `bfacts-none`, both lists empty, so the pass merges nothing there. `E83`'s `lu` stays its own value |
 | the value check | "each merge a value-checked rewrite under `N23`" (ledger row) | `N23` is unminted; its row quantifies over every pass on the typed pool (`docs/arcs/enforcement-arc.md:577`) | constrains: step 0 reads `N23`'s built entry and step 1 routes `vn-pool`'s per-TFn pair through it as `N23`'s SPEC prescribes for a pool pass. The stop is kept: `N23`'s check runs `tal-eval` over a TFn and its arguments (`lib/lowering/tal/eval.chiral:130`), the pool this pass rewrites, and the ledger row makes each merge a checked rewrite (`docs/elements/ledger.md:549`) |
 | the census | `E264` extends `prog/optimizer-census.prog` to check every TFn its pass rewrote (its SPEC `:115`) | the census imports `lowering/compile-back` | constrains: the census runs `vn-pool` after `E264`'s pass at `oc-passes` and checks each output TFn; every before-and-after reading runs over step 0's saved blob |
@@ -81,15 +98,15 @@ carrier row) and the other reads it.
 The pass fires only where an admitted dominated repeat exists, so it moves exactly the
 images whose code holds one. The prelude closure alone holds none: 12 defs, no dominated
 repeat (census over `prelude/prelude`'s closure). Over the import closures at `7c42eec5`, by
-source census before inlining:
+source census before contification:
 
 | pin | subject | source repeats | prediction |
 |---|---|---|---|
-| Phase 58's N61, `tools/test/samples/e39/corpus.tsv` (`tools/test/effect-row.sh:23-25`) | 16 compiling roots | `holds` 60 rewrite sites, `prose-lint` 610, `c19_mem_region` 1, the other 13 none | the rows of `holds`, `prose-lint` and `c19_mem_region` move; the other 13 move only where `X11`'s inlining exposes a repeat |
+| Phase 58's N61, `tools/test/samples/e39/corpus.tsv` (`tools/test/effect-row.sh:23-25`) | 16 compiling roots | `holds` 60 rewrite sites, `prose-lint` 610, `c19_mem_region` 1, the other 13 none | the rows of `holds`, `prose-lint` and `c19_mem_region` move; the other 13 move only where `E321`'s contification exposes a repeat |
 | Phase 61's `Q`, `prog/gate-region-buffer.chiral:309`, want at `:331` | `tools/test/samples/e259/q_no_buffer.prog`, 12 defs | none | unmoved |
 | Phase 25's R6, `tools/test/apply-word.sh:147`, `:206-216` | `tools/test/samples/e185_apply_word.prog`, 16 defs | none | unmoved |
 
-The census counts source applications before inlining, so a prediction is a floor read at
+The census counts source applications before contification, so a prediction is a floor read at
 the step. Step 3 handles each pin as `E265` does (its SPEC `:119`): `effect-row.sh --record`
 re-records `corpus.tsv` in the commit that moves it, the `elf-sha256` column the only one
 moved and the moved rows named in the commit; `Q` is read green at step 3 and re-pinned from
@@ -97,9 +114,9 @@ the candidate in the same commit if it moved; R6 is read at step 3, and if it re
 (R1 to R5 ok) step 4 moves `E185_BASE_REV`'s default (`apply-word.sh:147`, the header at
 `:38-46`) to step 3's commit with a note in the header's form.
 
-- **Constraints carried into §3:** the register-type map; the purity set from the
-  pre-closure Sig; the facts carrier; the remap applied before keying; the seat after
-  `E264`'s pass at both entries with re-erasure; `(p-vn)`'s tag; `N23`'s route; Phase 101.
+- **Constraints carried into §3:** the register-type map from `reg-types.chiral`; the
+  `t-cont` arm; the purity set from the pre-closure Sig; the facts carrier; the remap
+  applied before keying; the seat after `E264`'s pass at both entries with re-erasure; `(p-vn)`'s tag; `N23`'s route; Phase 101.
 - **Refusals:** none. The arr-get hole is pre-existing and the pass does not widen it.
 
 ### Prior art
@@ -119,10 +136,15 @@ Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
 ### Step 0: re-checks, no commit
 
 - `docs/elements/ledger.md` reads `built` for `E298`, `E274`, `E280`, `E263`,
-  `E265`, `E266`, `E264`, `E294`, `X11`'s element and `N23`'s element; their forms are in
-  the files: `Pass` and `pass-on?` in `lib/lowering/passes.chiral`; `E264`'s pass call
-  between `prune-fix` and `fp-nfns` at both entries; `tt-case`'s `dn` in `ssa.chiral`;
-  `X11`'s inliner on the pool; `N23`'s check entry. Any absent stops the run.
+  `E265`, `E266`, `E264`, `E294`, `E319`, `E320`, `E321` and `N23`'s element; their forms
+  are in the files: `Pass` and `pass-on?` in `lib/lowering/passes.chiral`; `E321`'s
+  `cfy-seat` and then `E264`'s pass call between `prune-fix` and `fp-nfns` at both entries,
+  with `entry` after `ps`; `tt-case`'s `dn`, `Cont`, `t-cont` and `t-jump` in `ssa.chiral`;
+  `N23`'s check entry. Any absent stops the run.
+- The register-type map's home: `lib/lowering/tal/reg-types.chiral` present, step 1
+  imports it; `E321` landed with the map as `cfy-rtys` inside `contify.chiral`, step 1
+  moves it to `reg-types.chiral` under `rty-` and points `contify.chiral` at it, the
+  census over step 0's blob unchanged.
 - `E297`'s state: built, `BFacts` and `back-facts` exist and step 1 reads them; unbuilt,
   step 1 builds them.
 - `E82` and `E83` read: rows E, E2 and K are in scope exactly when `E82` is built; with
@@ -147,7 +169,9 @@ Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
 - **Target:** `lib/lowering/lowspec.chiral`; `lib/lowering/compile-front.chiral`;
   `lib/lowering/compile-all.chiral`; `lib/lowering/compile-back.chiral`;
   `lib/lowering/passes.chiral`; new `lib/lowering/upper/vnum.chiral`;
-  `prog/e259-region-buffer.prog`; `prog/optimizer-census.prog`.
+  `lib/lowering/tal/reg-types.chiral` and `lib/lowering/upper/contify.chiral` only when
+  step 0 found the map inside `contify.chiral`; `prog/e259-region-buffer.prog`;
+  `prog/optimizer-census.prog`.
 - **Change:**
   - When `E297` has not built it: `lowspec.chiral` gains `(data BFacts () (bfacts (pure
     (List Str)) (lin (List Str))))` and `bfacts-none`; `compile-front.chiral` gains
@@ -155,15 +179,15 @@ Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
     whose type answers `ty-crosses` false) and `sig-ldatas`, with a comment naming both
     readers.
   - `compile-all.chiral`: `ca-round` passes `(back-facts sig)` to `back-program-x`.
-  - `compile-back.chiral`: `back-program-x` and `lower-defs` take `BFacts` after the pass
-    set; after `E264`'s pass, at both entries, `(pass-on? ps (p-vn))` runs `vn-pool facts
+  - `compile-back.chiral`: `back-program-x` and `lower-defs` take `BFacts` after
+    `E321`'s `entry`; after `E264`'s pass, at both entries, `(pass-on? ps (p-vn))` runs `vn-pool facts
     datas pool` and re-erases the TFns it names in `E264`'s form; `back-program` passes
     `bfacts-none`.
   - `passes.chiral`: `(p-vn)` at the next tag; its seat named in the header.
     `shipping-passes` unchanged.
-  - `vnum.chiral`, importing `prelude/prelude`, `lowering/tal/ssa`, `lowering/lowspec` and
-    `lowering/upper/optimize`, every top-level name prefixed `vn-` but `vn-pool`:
-    - `vn-tymap : TFn -> (List DData) -> (List (Pair I64 TalTy))`, the map of §2.
+  - `vnum.chiral`, importing `prelude/prelude`, `lowering/tal/ssa`, `lowering/tal/reg-types`,
+    `lowering/lowspec` and `lowering/upper/optimize`, every top-level name prefixed `vn-`
+    but `vn-pool`; the map of §2 is `reg-types.chiral`'s, scope-aware under `t-cont`.
     - `vn-key : BFacts -> tymap -> Instr -> (Maybe VKey)`, one arm per instruction, rule 2
       over registers already renamed: `i-const` by type and value; `i-prim` by op and
       sources with the op in `pure`; `i-call` by callee and sources with the callee in
@@ -175,7 +199,10 @@ Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
       each instruction by the remap, empties the table after an `i-prim` named `"scope
       mark"` or `"scope zero"` (rule 4), keys it, drops it on a hit and adds `(d, d')`,
       records it on a miss; then renames the terminator and walks each branch and the
-      default from the table and remap the run ended with. The flag says whether anything
+      default from the table and remap the run ended with. At a `t-cont` it walks the scope
+      from the run's table and remap and each body from the same pair, renames each
+      `Cont`'s `reads`, and adds to a body's `reads` each earlier register a merge in that
+      body reads, typed by the map; a `t-jump` is renamed. The flag says whether anything
       dropped.
     - `vn-pool : BFacts -> (List DData) -> (List (Pair TFn NFn)) -> (Pair (List TFn) (List
       Str))`, the rewritten TFns and their names.
@@ -183,7 +210,7 @@ Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
   - `prog/e259-region-buffer.prog:150`: `back-program`'s call unchanged; its header notes
     the pass merges nothing under `bfacts-none`.
   - `prog/optimizer-census.prog`: runs `vn-pool` after `E264`'s pass and checks each output.
-- **Size:** about 330 lines: `vnum.chiral` 190, `compile-back` 30, `compile-front` 25,
+- **Size:** about 330 lines: `vnum.chiral` 190, the map moved out and the `t-cont` arm in, `compile-back` 30, `compile-front` 25,
   `lowspec` 5, `compile-all` 3, `passes` 4, census 25, the carrier halved when `E297` built
   it.
 - **Check:** the build rule; the pass is off, so the first agreement is `C1 == C2`. The
@@ -259,6 +286,8 @@ Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
 | B | inside a seal block, `buf-get b 0`, `buf-put b 0 2`, `buf-get b 0` | reads 1 then 2; two `i-sget` |
 | BB | the same over `Bbuf` with `bbuf-get` and `bbuf-put` | reads 1 then 2; two `i-bget` |
 | S | `(case c (true (f x)) (false (f x)))` | one call in each arm; both values right for `c` true and false |
+| J | hand-built in `E321`'s row LD form: a host computes `(f x)`, then a `t-cont` whose scope branches to two `t-jump K` and whose body `K` computes `(f x)` again | one call in the host; `K`'s `reads` hold the earlier register; `ck-fn` accepts the output from the gate program; `tal-eval` equals the input on both jumps |
+| J2 | the same with `(g y)` computed in one arm of the scope and again in `K` | two calls; the value right through either arm |
 | A | `alias2` | refused at check with step 0's recorded text (`M16`'s seat type) |
 | E | `E82`'s row E, a `str-cat` pair across the scope's zero (`E82` SPEC `:466`) | 11, then `OTHER-thing` whole; present when `E82` is built |
 | E2 | `(str-cat a b)` before the mark and inside the block | one `str-cat` inside the block's run; present when `E82` is built |
@@ -273,6 +302,8 @@ Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
 | MS | `i-sget`'s pointer test answers true | B |
 | MB | `i-bget`'s operand test answers true | BB |
 | MD | each branch starts from the previous sibling's table | S |
+| MJ | a `t-cont` body starts from the table the scope's last-walked leaf ended with | J2 |
+| MR | a merge in a body leaves its `Cont`'s `reads` as they were | J (`ck-fn` refuses) |
 | MZ | the table kept across `"scope zero"` | E |
 | MM | the table kept across `"scope mark"` | E2 |
 | MA | `lib/ports/sock.port`'s `nb-poll` back at `Bytes` in a scratch `lib/`, the sample blob resolved over it, no compiler built | A compiles; its output under the pass is recorded beside pass-off's (`first=48 second=32 fresh=48`) |
@@ -286,9 +317,9 @@ Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
 ## 5. Residue and links
 
 - **Deliberately unbuilt:** hoisting (`emitted-speed/X21`); run-time sharing
-  (`emitted-speed/X17`); join points (`emitted-speed/X18`, whose SPEC writes the table at
-  the join's binding point into `vn-block`); calls to closure-pass names and `E264`'s
-  workers, absent from the purity set; a widening that reads their stated types is owed a
+  (`emitted-speed/X17`); building join points (`emitted-speed/X18`, `E320`, built before
+  this element; `vn-block`'s `t-cont` arm is this element's, §2's walk row); calls to
+  closure-pass names, `E264`'s workers and `E318`'s copies, absent from the purity set; a widening that reads their stated types is owed a
   roster row in [[arcs/emitted-speed-arc]], reported; an atom result at `TalTy`, the
   arr-get hole below.
 - **Holes reported:** a linear element in a region buffer read twice by `arr-get`
@@ -297,9 +328,15 @@ Unpinned and owed to an `FD` row: Click (PLDI 1995), Alpern, Wegman and Zadeck
   raw-address seats open at `E298`'s SPEC §5 write any address the program computes,
   a merged register's cell among them; this element builds after `E298` and that
   question's answer reaches it there.
-- **Follow-on:** `E297`; `E280`; `enforcement/N23`, `N43`; `E298`.
+- **Owed outside this file:** `E321`'s SPEC builds the map as `cfy-rtys` inside
+  `contify.chiral` (`:225`); it owes the move to `lib/lowering/tal/reg-types.chiral` (§2,
+  the operand row), and step 0 covers the case where it lands first without it. The
+  ledger row (`docs/elements/ledger.md:549`), the catalog row (`docs/elements/catalog.md:727`)
+  and the design (`docs/arcs/parts/emitted-speed-X16.md:87`, `:217`, `:327`, `:393`) still
+  read `X11`.
+- **Follow-on:** `E297`; `E280`; `enforcement/N23`, `N43`; `E298`; `E321`.
 - **Related:** [[arcs/emitted-speed-arc]], [[arcs/memory-discipline-arc]],
-  [[arcs/enforcement-arc]], `records/findings.md` FD-184, PRB-195.
+  [[arcs/enforcement-arc]], `records/findings.md` FD-184, PRB-195; `records/author-calls.md:781`.
 
 ## 6. SPEC audit, 2026-11-08
 
