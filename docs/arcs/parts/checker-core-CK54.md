@@ -1,12 +1,12 @@
 ---
 row: checker-core/CK54
 arc: checker-core
-title: the comparison and the escape check visit each pair of shared cells once, keyed by cell identity, and accept a pair of closures with one body over convertible captured entries without evaluating either
+title: the comparison and the escape check visit each pair of shared cells once, keyed by stamps the evaluator threads, and accept a pair of closures with one body over convertible captured entries without evaluating either
 kind: law
 origin: new
 req: 3
-status: blocked
-updated: 2026-11-08
+status: draft
+updated: 2026-11-18
 ---
 
 # checker-core/CK54: the comparison and the escape check visit each pair of shared cells once
@@ -20,8 +20,14 @@ neither). Every probe is one `bin/chirality check` under its automatic 1024 MB c
 `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/ck54/`.
 Nothing was compiled to run.
 
-**Blocked on one author call (§5, question 1):** whether the kernel may read a cell's identity
-through one primitive used only as a memo key.
+**Question 1 ruled (b), stamps.** `records/author-calls.md:773`, ruled 2026-11-18: stamps threaded
+by the evaluator key the memo, each an opaque identity whose one contract is distinctness, so a
+keyed permutation of the counter (`key-custody/KC81`'s navigation under a key) replaces the plain
+counter later without touching the checker. §3 to §6 carry Shape D. The counts of §4 and §5 are
+taken at `HEAD` `53dcde30`, where `lib/typing/kernel.chiral` is `53898e2d`'s.
+
+⚑ *2026-11-18: this design said "Blocked on one author call" and chose Shape C, a primitive
+`cell-key` reading a cell's word. The call is ruled (b), and the chosen shape is D.*
 
 ## 1. The obligation
 
@@ -106,6 +112,16 @@ and Sacerdoti Coen give the first linear-time algorithm for equality on λ-terms
 bisimulation of DAGs (`SHAREQLIN:16`). Owed: that paper's algorithm read past its abstract; FD-177
 names what else it did not settle.
 
+**Prior art for stamps.** None of FD-177's three kernels numbers its values: each reads its host's
+pointer. Rocq hash-conses its terms with an incremental hash (`ROCQCONSTR:1036`), a table, which
+§4's Shape D sets aside as a map step per value built. `records/findings.md` holds no row for a
+counter threaded through a pure evaluator: a search of it for `hash-cons`, `hashcons`, `name
+supply`, `unique supply`, `splittable`, `gensym`, `Filli` and `Conchon` returns only FD-177's own
+line that Filliâtre and Conchon's hash-consing paper was not consulted (`records/findings.md:5638`).
+Owed research, unpinned: that paper, the published form nearest a per-value tag drawn from one
+counter; and Augustsson, Rittri and Synek's splittable name supply, the form §5 question 11 sets
+aside.
+
 **The ledger.** `docs/definitions/status-ledger.md:216` records the kernel as the trusted judgment
 and says nothing of what a comparison costs. No rung moves.
 
@@ -116,22 +132,29 @@ graph as the tree it unfolds to, and no identity test exists to do otherwise (§
 
 **The delta is four pieces, one mechanism.**
 
-1. **A cell key.** One primitive answering an `I64` for a cell, such that two live cells with one
-   key are one cell. It lowers to `nb-id`, the value's own word (§2, the identity peel).
-2. **A memo of completed successes per top-level comparison.** `conv` and `subtype` keep their
-   signatures and start an empty map; their bodies thread it, keyed by the relation and the two
-   cells' keys. A pair already proven answers `true` without a walk. Atomic arms (`v-type`,
-   `v-primty`, the two literals, a neutral with an empty spine) are compared directly and never
-   enter the map. A failure goes unrecorded: after `E287` a failure ends the conjunctive walk,
+1. **A stamp.** Every value with a child value carries a stamp taken at its construction from one
+   counter, and two values that can meet carry one stamp only if they are one value. The stamp is
+   a seat, `lib/typing/stamp.chiral`, whose types are opaque to the checker and whose one contract
+   is distinctness (§5, questions 11 to 13). Nothing reads memory.
+   ⚑ *2026-11-18: piece 1 was "a cell key", a primitive answering a cell's word through `nb-id`,
+   and piece 3 memoized the body test by the terms' keys. `:773` ruled stamps.*
+2. **A memo of completed successes per top-level comparison.** `conv` and `subtype` take the
+   counter and answer `Bool`; each starts an empty map, and their bodies thread the map and the
+   counter together, keyed by the relation and the two stamps. A pair already proven answers
+   `true` without a walk. A value with no child value (`v-type`, `v-primty`, the two literals, a
+   neutral with an empty spine, a constructor or data type with no arguments, a row with no entry
+   and no variable) carries the seat's leaf stamp, is compared directly and never enters the map.
+   A failure goes unrecorded: after `E287` a failure ends the conjunctive walk,
    and the one disjunctive site, a row's inclusion search, calls the public `conv` per entry pair
    with a fresh map, which is FD-177 §2's placement of Lean 4's failure cache.
 3. **A closure fast path.** Before applying two closures at a fresh level (`:774`, `subtype`'s Pi
-   codomains, a Pi's row closures), compare their bodies as terms, memoized by the terms' keys,
-   and the captured entries each body references, through the memoized `conv`. Equal bodies over
+   codomains, a Pi's row closures), compare their bodies as terms, by structural equality, and the
+   captured entries each body references, through the memoized `conv`. Equal bodies over
    convertible referenced entries answer `true`, by congruence of evaluation; anything else falls
    through to the application, which is today's path. Rocq's `compare_under` is the precedent.
-4. **The escape check on the graph.** `ensure-escapes` walks the value once per cell, memoized by
-   key, returning which free levels it holds against the outer and inner context lengths; a
+   A term carries no stamp, so the body test is unmemoized (§5, question 15).
+4. **The escape check on the graph.** `ensure-escapes` walks the value once per stamp, memoized by
+   it, returning which free levels it holds against the outer and inner context lengths; a
    closure is applied at a fresh level above every level its environment holds, as `E276`'s quote
    starts above every level held. Both of `E276`'s refusals keep their arms. A type that passes is
    returned as it is: levels are absolute, so a value naming only outer levels is already the
@@ -157,10 +180,15 @@ graph as the tree it unfolds to, and no identity test exists to do otherwise (§
   size `g` costs `e² g`. A named limit.
 - Recursion depth follows the value's depth, which no step of this row changes; a value of depth
   `D` took at least `D` evaluation steps to build, so `UP13` bounds it.
+- The stamps cost on every check, the ones that finish today included: one word in each value
+  with a child value, and each result that can hold a value travels beside its counter, a
+  two-field cell per evaluation step until `emitted-speed`'s product unboxing (`E264`, ledger
+  `design`) returns the two words with no cell. A named cost, which the SPEC measures as the
+  suite's wall time and the fixpoint's size before and after.
 - No verdict moves on a program the check finishes today: the memo returns only answers already
-  computed on the same cells, the fast path answers `true` only where application would, and the
-  escape walk refuses exactly where the quote would. The programs that move are the ones the cap
-  or the clock killed.
+  computed on the same two values, the fast path answers `true` only where application would, and
+  the escape walk refuses exactly where the quote would. A stamp is read by nothing but the
+  map's lookup. The programs that move are the ones the cap or the clock killed.
 
 **Verdict:** a real delta.
 
@@ -183,7 +211,7 @@ graph as the tree it unfolds to, and no identity test exists to do otherwise (§
   makes the terms differ while the values agree, and the fallback is the tree walk. Captured
   entries are values, so the closure test meets route s again inside them.
 
-### Shape C: memo keyed by cell identity, with B's closure test (the delta of §3)
+### Shape C: memo keyed by cell identity, with B's closure test (removed at `records/author-calls.md:773`)
 - **Form:** §3's four pieces. One primitive, `cell-key`, bound by the kernel alone.
 - **Costs:** the conv family threads a map (`conv`, `conv-struct`, `conv-neut`, `conv-spine`,
   `subtype`), over `E287`'s text; a term equality and a referenced-index walk for the fast path
@@ -193,50 +221,71 @@ graph as the tree it unfolds to, and no identity test exists to do otherwise (§
 - **Forbids:** a comparison or escape check re-walking a cell pair, on every route of §2's table.
   It admits a primitive that reads identity, which a program could use to observe allocation; the
   kernel's use is answer-invariant (§3), and the binding's scope is §5's question.
+  The reconcile on `:773` removed it: a cell's word is a pointer that B names, under a pure arrow
+  whose quarantine is a one-module binding nothing checks (`docs/decisions/decision-b-in-type.md:29`,
+  `:37`), and under `checker-core/CK45`'s static free its soundness rests on a clause no type
+  carries.
 
-### Shape D: C's walks over stamps the evaluator threads
-- **Form:** every composite value carries a stamp from a counter (or an interning table, Rocq's
-  hash-consing, `ROCQCONSTR:1036`) threaded through evaluation; the memo keys on stamps. Pure, and
-  no primitive.
-- **Costs:** `eval-term` and `clos-apply` return the counter beside the value, at 29 and 17 call
-  sites in `kernel.chiral` (counted 2026-11-08), and `infer`, `check` and the conv family thread
-  it, so the lines of every pending kernel element (`E276` to `E292`) move; an interning table
-  costs a map step per value built on every compile.
+### Shape D: C's walks over stamps the evaluator threads (the delta of §3)
+- **Form:** every value with a child value carries a stamp from one counter (or an interning
+  table, Rocq's hash-consing, `ROCQCONSTR:1036`) threaded through evaluation; the memo keys on
+  stamps. Pure, and no primitive. The counter, chosen over the table, is §5's questions 11 to 14.
+- **Costs, counted at `53dcde30`.** The 46 evaluation sites in `kernel.chiral` are 29 `eval-term`
+  and 17 `clos-apply` (the 32 and 19 occurrences `grep -o` returns, less the `declare`, the `def`
+  and one comment line): 16 in the evaluator itself (`eval-term` 8, `eval-case` 2, `eval-args`,
+  `eval-row-vars`, `fold-atoms`, `clos-apply`, `vapp`, `app-either` 1 each), 8 in the comparison
+  (`conv-struct` 4, `subtype` 4), 4 in the read-back (`quote-val` 3, `normalize` 1), 18 in the
+  judgments. What reaches them is wider. A walk of the call graph over `kernel.chiral`,
+  `loader.chiral`, `effect-row.chiral` and `compile-front.chiral` from `eval-term`, `clos-apply`,
+  `vapp` and the three builders outside evaluation (`row-add`, `vrow-of`, `narrow-side`) finds 106
+  functions behind 358 call sites, each site counted in the file that holds it: in `kernel.chiral` 46 whose result type can hold a value, at
+  134 sites, and 36 whose result type holds none, at 114; in `loader.chiral` one of the first kind
+  (`params-ctx`) and 16 of the second, at 101 sites; in `compile-front.chiral` 7 functions at 9.
+  `Value` gains the stamp in seven arms, met at 58 arm patterns and 18 construction sites in
+  `kernel.chiral` and 2 patterns in `compile-front.chiral` (`:73-74`). The lines of every pending
+  kernel element move (§6, *Composition*). An interning table would cost a map step per value
+  built on every compile.
 - **Forbids:** what C forbids, with no identity read. A stamp at `let` alone misses f, whose
-  sharing enters through `clos-apply`.
+  sharing enters through `clos-apply`; a stamp on every value built covers it.
 
 ## 5. The call
 
-- **Chosen:** Shape C, blocked on question 1. A is the fallback the ruling orders after the honest
-  case. B misses x. D buys purity at the cost of threading state through every evaluation site and
-  every pending kernel element, where C reads the same identity each surveyed kernel reads
-  (FD-177) and changes no verdict. The memo, the fast path and the escape walk follow from the
-  measured routes; only the primitive is a fork the tree does not settle.
+- **Chosen:** Shape D, at `records/author-calls.md:773`, ruled (b). A is the fallback the ruling
+  at `:758` orders after the honest case. B misses x. C was removed by the reconcile on `:773`.
+  The memo, the fast path and the escape walk follow from the measured routes as before; the
+  stamp seat, the counter's path and the order are questions 11 to 16.
+  ⚑ *2026-11-18: the call was "Shape C, blocked on question 1".*
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | may the kernel read a cell's identity through one primitive, `cell-key`, used only as a memo key | **NEEDS-AUTHOR** | below |
+| 1 | may the kernel read a cell's identity through one primitive, `cell-key`, used only as a memo key | RESOLVED by the author: no; (b), stamps | `records/author-calls.md:773`, ruled 2026-11-18; below |
 | 2 | the memo's lifetime | RESOLVED: one map per top-level `conv` or `subtype` call | the level argument stays local: a cell reached from the call's arguments holds only levels below the call's level, and a pair's answer is the same at every level above its free levels; a longer-lived map would also hold cells from closed scopes |
 | 3 | successes, failures, or both | RESOLVED: successes | FD-177 §2: Lean 4 records failures only where a failure does not end the comparison; after `E287` that is the row search alone, which starts fresh per entry pair |
 | 4 | union-find over proven pairs | RESOLVED: no; pair memo | `LEANTCH:36-39`; `conv`'s transitivity is unproven; the product bound is a named limit (§3) |
-| 5 | the map | RESOLVED: `lib/prelude/map.chiral`, keyed by relation and the two keys, lexicographic | the tree's ordered map (§2); no hash table exists, so the logarithm is a named limit |
+| 5 | the map | RESOLVED: `lib/prelude/map.chiral`, keyed by relation and the two stamps, lexicographic under `stamp-cmp` | the tree's ordered map (§2); no hash table exists, so the logarithm is a named limit; `lowering-and-emit/LE53`'s hashed map is the seat that would replace it, a change to the map alone |
 | 6 | which captured entries the fast path compares | RESOLVED: those the body references | comparing every entry would send a pair with a differing dead entry to evaluation; gate row R3 |
 | 7 | what `ensure-escapes` returns | RESOLVED: the type itself | levels are absolute (§3, piece 4); builds after `E278`, whose case neutral carries its arms |
 | 8 | evaluation's own cost | DEFERRED(`unknown-program/UP13`) | `docs/arcs/unknown-program-arc.md:164`; exhaustion answers `v-fuel`, an inconclusive verdict apart from a mismatch (`LEANEQFN:127-128`) |
 | 9 | rows' fresh map per entry pair | RESOLVED: a named limit, `e² g` | the row algebra takes `conv` as a `Bool` function (`:835-852`); threading the map through `lib/typing/effect-row.chiral` is outside this row |
-| 10 | the order against the kernel elements in flight | RESOLVED: after `E287`, and after `E276` and `E278` | §6, *Composition* |
+| 10 | the order against the kernel elements in flight | RESOLVED: after `E287`, `E278` with `E279`, and `E308`, which change text this row rewrites; and after every other kernel or loader element whose SPEC exists when this row's SPEC is written, at 2026-11-18 `E260`, `E269`, `E270`, `E271`, `E286`, `E289`, `E290`, `E291`, `E292`, `E293`, `E307` and `E311`. `design-to-spec` runs on this row after the last of them is promoted | the counter re-takes every line it reaches whichever goes first: last, one SPEC is written against the final text; first, twelve SPECs already written go back through `revisit` for their lines. The cost is time: the bombs of §2 stay live meanwhile, and `UP13`'s fuel is unbuilt too. §6, *Composition*. ⚑ *2026-11-18: this row read "after `E287`, and after `E276` and `E278`"; `E276` and `E277` have built since (`51641795`, `b95fdeef`)* |
+| 11 | where the one counter lives and how it threads | RESOLVED: born once, `stamp-origin` at `load-unit` (`lib/module/loader.chiral:809`), and handed as an argument to every call that evaluates. A function whose result type can hold a value (`Value`, `TcR`, `FtR`, `EscR`, `CaseR`, `Ctx`, a list of values) returns the counter beside its result; one whose result type holds none (`CkR`, `Bool`, `Term`, `Constraint`, `ChkR`, `LoadR`) drops it at return. A call is handed the counter after every value it receives was built | a result type that holds no value proves nothing built inside reaches the caller, and every memo is built and dropped inside one comparison, so a dropped counter is drawn again only over values nothing reaches. A `Sig` holds terms (`lib/typing/kernel.chiral:233-243`), so no value crosses from one loader item to the next, and each item's judgment starts from the origin; `lib/lowering/compile-front.chiral:77` evaluates a kind alone and starts there too. `:773`'s reason, two counters restarting at zero giving two values one stamp, is the case this excludes: every evaluation feeding one judgment draws from that judgment's counter. A counter that only rises over the run would return it from the second kind too, changing the result types of 52 functions in `kernel.chiral` and `loader.chiral` at 179 sites, and `conv` handed to the row algebra as `(-> V V Bool)` (`lib/typing/effect-row.chiral:70-73`; `kernel.chiral:847`, `:856`) could return none without changing that generic module. A splittable supply passed down and never returned halves an `I64` range per split and runs out at depth 63, or grows a path whose comparison costs its length. ⚑ This reading of the row's "for the whole run" is the design's; the audit tests it against `:773` |
+| 12 | what a stamp's type is | RESOLVED: `lib/typing/stamp.chiral` declares `(data Stamp () (mk-stamp (w I64)))` and `(data StampCounter () (mk-stamp-counter (i I64)))` and exports five names: `stamp-origin : StampCounter`, `stamp-at : (-> StampCounter Stamp)`, `stamp-after : (-> StampCounter StampCounter)`, `stamp-leaf : Stamp`, `stamp-cmp : (-> Stamp Stamp Ord)` (`lib/prelude/ord.chiral:14`). The checker names those five alone; no `I64` leaves a stamp and none becomes one. Plain form: the origin's index 1, `stamp-at` the index, `stamp-after` the index plus one, the leaf 0. `KC81`'s form: `stamp-at` a keyed permutation of the index, the leaf its image at 0, the key carried in the counter from the origin | one constructor and one field each, so each erases to its word (`lib/lowering/tal/erase.chiral:94-98`). Distinctness in both forms: `stamp-at` is injective, `stamp-after` never revisits an index on one thread, and the leaf lies outside `stamp-at`'s image from index 1; a wrap needs more than 2^62 constructions. The order `stamp-cmp` gives means nothing, rows I and K. The origin is the one line where `KC81`'s key enters; how the key reaches it is `KC81`'s and `key-custody/KC62`'s. No form keeps a constructor in its module today (`records/lenses/gaps.md` GAP-28); `enforcement/N54` builds one. Until it lands, gate row O refuses `mk-stamp` or `mk-stamp-counter` named outside `stamp.chiral`; after, row O reads `N54`'s refusal at load |
+| 13 | which values carry a stamp | RESOLVED: a value with a child value: `v-pi`, `v-lam`, `v-refine` always, `v-ne` with a spine, `v-con` and `v-tcon` with arguments, `v-row` with an entry or a variable, the stamp their first field. Every other value carries `stamp-leaf`. Of the 18 construction sites in `kernel.chiral` five are childless (`fresh` `:584`, `stuck` `:585`, `seat-none` `:606`, `t-global` `:730`, `t-prim` `:731`) and take no counter, so `env-of` and the constants need none; `conv-neut` (`:827`) rebuilds a neutral it destructured and passes the original instead; twelve take a stamp | the leaf is safe only where the map never looks, and the map admits by shape (§3, piece 2), so the leaf goes to exactly the shapes it shuts out; gate row R8, mutant MS3 |
+| 14 | a value built inside the row algebra | RESOLVED: `row-add` (`:758`) instantiates `row-lub`'s result at the row's parts and builds the `v-row` itself under a stamp it takes | a stamp captured by a closure labels as many values as the closure is called; `row-lub` calls its builder once (`lib/typing/effect-row.chiral:68`), and nothing in its type says so. The SPEC's rule: a stamp is taken at the construction it labels, and no closure holds one |
+| 15 | the closure test's body comparison with no identity on terms | RESOLVED: a structural term equality, unmemoized, run once per closure pair, since a pair's success is memoized under the two closures' stamps | terms are built by the reader and the loader, outside evaluation, and carry no stamp; Shape B's term check is linear in the source on s, f and cs written twice (§4). A named limit: a body whose term shares a subterm is walked per occurrence |
+| 16 | what the gate reads of the seat | RESOLVED: row O, the constructors confined; row I, the comparator reversed; row K, `stamp-at` a fixed bijection of the index | `KC81`'s form must leave every verdict where it was, and K builds the compiler once more to show it does |
 
-**Question 1, plainly.** Linear comparison of shared values needs to recognize a cell met twice.
-The tree has no way to, and in a pure language there are two: read the cell's identity from the
-runtime, or have the evaluator number every value it builds. (a) Admit `cell-key`, an `extern`
-of type `(-> (0 A (type 0)) A I64)` lowering to `nb-id`, bound by the kernel alone and used only
-as a map key, as Lean 4, Rocq and Agda read their host's pointers (FD-177). Its contract, two live
-cells with one key are one cell, is the allocator property every immutable value already rests
-on; a future static free (`checker-core/CK45`) keeps it if the map holds the cells it keys, which
-§6's packet writes. (b) Shape D: no primitive; every value carries a stamp the evaluator threads,
-at 46 evaluation call sites and through every pending kernel element. (c) Neither: fuel alone,
-which refuses cs26 and es22, programs the rule accepts. The design recommends (a), with the
-binding confined to `lib/typing/kernel.chiral`.
+**Question 1, as ruled.** Linear comparison of shared values needs to recognize a cell met twice.
+In a pure language there are two ways: read the cell's identity from the runtime, or have the
+evaluator number every value it builds. The author ruled the second (`records/author-calls.md:773`),
+with the direction that identities, hashes and navigation be built as seats a keyed form replaces
+later. Each value with a child value carries a stamp from one counter; the memo keys on stamps;
+the stamp's type is opaque to the checker, whose code holds no arithmetic on it, so the plain
+counter gives way to `KC81`'s keyed permutation by a change inside `lib/typing/stamp.chiral` and
+the origin's one line. The clause Shape C needed, that the map hold every cell it keys under
+`checker-core/CK45`'s static free, has no counterpart: a stamp is a number in the value, and the
+memo never outlives the comparison that built it.
+⚑ *2026-11-18: this paragraph put options (a), (b) and (c) and recommended (a), `cell-key`.*
 
 ### 5a. The position sweep
 
@@ -246,36 +295,41 @@ in Shard 8 (`docs/banks/attack-position.md:142-176`) and draws Shard 1's growth 
 
 | class | CWE | today, at `file:line` | held by, in this shape |
 |---|---|---|---|
-| a checker bomb: a type that doubles under comparison (Shard 8, `:162`) | 407 (`:352`), 1176 (`:804`) | s40 428 s, x26 8.0 s, f26 6.6 s (§2) | construction: each composite cell pair walked once per comparison; gate rows S, X, F and mutant MC1 |
+| a checker bomb: a type that doubles under comparison (Shard 8, `:162`) | 407 (`:352`), 1176 (`:804`) | s40 428 s, x26 8.0 s, f26 6.6 s (§2) | construction: each pair of stamped values walked once per comparison; gate rows S, X, F and mutant MC1 |
 | a checker bomb through the escape check (Shard 8, `:162`) | 400 (`:345`), 770 (`:622`), 1325 (`:907`) | es22 killed at the cap (§2) | construction: the escape walk memoized and nothing read back; rows ES, EL, mutant MC6 |
 | a checker bomb through closures compared (Shard 8, `:162`) | 400 (`:345`) | cs26 killed at the cap (§2) | construction where the bodies agree (row CS, mutant MC5); `UP13`'s fuel where they differ, a named limit |
 | cost that grows faster than its input, polynomially (Shard 8, `:149`) | 407 (`:352`) | the product bound and the rows' `e² g` (§3) | limit, named with its reason; `UP13`'s fuel above it |
 | a run that never halts or exhausts the host (Shard 8, `:148`) | 674 (`:575`), 400 (`:345`) | evaluation is unmetered (`lib/typing/kernel-core.chiral:18-22`); recursion follows value depth | `UP13`, exhaustion an inconclusive verdict; `tools/contain/contain.sh` around every check |
-| a construct that triggers a soundness hole (Shard 8, `:161`): a memo answering `true` for a pair it never proved | none in the view for a cache; 697 (`:595`, incorrect comparison) is the nearest | none: no memo exists | construction: the key is both cells' keys and the relation, an entry is written only after a walk returns `true`; gate rows R4, R6 and mutants MC2, MC8; the fast path answers `true` only by congruence, row R2 and mutant MC4 |
-| a different answer on a second run or another host (Shard 8, `:157`) | 1176 (`:804`) is cost only; the answer class has no CWE in the view | addresses differ per run | construction: the map is never iterated, so a key's value orders only lookups; gate row I runs every row under a reversed comparator and must stay green |
+| a construct that triggers a soundness hole (Shard 8, `:161`): a memo answering `true` for a pair it never proved | none in the view for a cache; 697 (`:595`, incorrect comparison) is the nearest | none: no memo exists | construction: the key is both stamps and the relation, an entry is written only after a walk returns `true`, and two values that can meet share a stamp only if they are one value (§5, questions 11 to 14); gate rows R4, R6, R7, R8, R9 and mutants MC2, MC8, MS1 to MS4; the fast path answers `true` only by congruence, row R2 and mutant MC4 |
+| the same hole through a forged identity: a stamp built or opened outside its seat | 697 (`:595`), the nearest, as above | none: no stamp exists | gate row O and mutant MS5 until `enforcement/N54` refuses it at load (§5, question 12) |
+| a different answer on a second run or another host (Shard 8, `:157`) | 1176 (`:804`) is cost only; the answer class has no CWE in the view | addresses differ per run | construction: the plain counter gives every run the same stamps, and the map is never iterated, so a stamp orders only lookups; gate row I runs every row under a reversed comparator and row K under a permuted `stamp-at`, `KC81`'s form, and both must stay green |
 
 No class the sweep finds is missing from [[bug-classes]] beyond the two `CK51` already sent to the
 register (unbounded growth on the checker's own inputs; control sequences to a terminal).
 
 ## 6. The mint packet
 
-- **Elements:** one. The key, the memo, the closure test and the escape walk constrain each other:
-  the escape walk and the comparison share the primitive and the map, and the closure test calls
-  the memoized `conv`.
-- **Not `direct`:** the primitive's binding, the memo's threading over `E287`'s text and a new
-  gate are choices the SPEC makes. `design-to-spec` follows the mint.
+- **Elements:** one. The stamps, the memo, the closure test and the escape walk constrain each
+  other: the escape walk and the comparison share the stamps and the map, and the closure test
+  calls the memoized `conv`. The SPEC may take it in two steps, the seat and the threading first
+  with every verdict of the suite unchanged, then the memo, the closure test and the escape walk.
+- **Not `direct`:** the counter's threading over 358 call sites, the memo's over `E287`'s text and
+  a new gate are choices the SPEC makes. `design-to-spec` follows the mint, at the point §5
+  question 10 names.
 - **Band:** `UNASSIGNED`. The checker-core arc reserves no block (`docs/arcs/checker-core-arc.md:25`).
 - **Catalog row:**
-  `| E<NN> | **The comparison and the escape check visit each pair of shared cells once**: a primitive cell-key (extern, (-> (0 A (type 0)) A I64), lowered to nb-id, bound by lib/typing/kernel.chiral alone); conv and subtype keep their signatures and thread a map of completed successes keyed by relation and both cells' keys over lib/prelude/map.chiral, one map per top-level call, atomic arms outside it; a closure pair with equal bodies over convertible referenced captured entries answers true without application; ensure-escapes walks the value once per cell against E276's two refusals and returns the type unshifted. The map holds the cells it keys. Evaluation's cost stays UP13's | law | how a kernel compares terms with sharing: Lean 4's pointer-pair cache and success and failure pair caches, Rocq's physical equality and closure fast test, Agda's pointer short cut and fuel (FD-177); linear sharing equality, Condoluci, Accattoli, Sacerdoti Coen (SHAREQLIN) | PAPER | PRB-183: conv, subtype and ensure-escapes walk the value graph as a tree; s40 428 s, x26 8.0 s, f26 6.6 s, cs26 and es22 killed at 1024 MB, each on a program the rule accepts | SH |`
+  `| E<NN> | **The comparison and the escape check visit each pair of shared cells once**: a stamp seat, lib/typing/stamp.chiral (Stamp and StampCounter, one field each, constructors named in that module alone; stamp-origin, stamp-at, stamp-after, stamp-leaf, stamp-cmp); one counter born at load-unit, handed to every call that evaluates and returned beside every result that can hold a value; each value with a child value carries a stamp taken at its construction, a childless value the leaf; conv and subtype take the counter and thread a map of completed successes keyed by relation and both stamps over lib/prelude/map.chiral, one map per top-level call, childless values outside it; a closure pair with equal bodies over convertible referenced captured entries answers true without application; ensure-escapes walks the value once per stamp against E276's two refusals and returns the type unshifted. A keyed permutation of the counter (key-custody/KC81) replaces stamp-at with no change to the checker. Evaluation's cost stays UP13's | law | how a kernel compares terms with sharing: Lean 4's pointer-pair cache and success and failure pair caches, Rocq's physical equality, hash-consing and closure fast test, Agda's pointer short cut and fuel (FD-177); linear sharing equality, Condoluci, Accattoli, Sacerdoti Coen (SHAREQLIN); tagged hash-consing, Filliâtre and Conchon, unpinned | PAPER | PRB-183: conv, subtype and ensure-escapes walk the value graph as a tree; s40 428 s, x26 8.0 s, f26 6.6 s, cs26 and es22 killed at 1024 MB, each on a program the rule accepts | SH |`
 - **Ledger row:**
-  `| E<NN> | kernel | design | Shared cells compared once: cell-key (extern + prim2lib-table row to nb-id); conv family and subtype thread a success map (lib/typing/kernel.chiral:771-934 at HEAD, after E287); closure fast path; ensure-escapes (:1453-1459, after E276) a memoized walk returning the type | checker-core/CK54 | SH |`
-- **Size:** 3 source files beside the gate. `lib/typing/kernel.chiral`: the conv family and
-  `subtype` threaded (about 100 lines touched, growing by 50 to 70), the memo's comparator and two
-  wrappers (about 20), the term equality over seventeen arms and the referenced-index walk (about
-  60 to 80), the escape walk replacing seven lines (about 50 to 70), an import of
-  `prelude/map`: about 180 to 240 lines added. One `extern` line and one `prim2lib-table` row
-  (`lib/lowering/tal/erase.chiral:113-120`). Basis: the walks' arm counts in §2 and `ub-at`'s
-  length as the shape of the index walk.
+  `| E<NN> | kernel | design | Shared cells compared once: lib/typing/stamp.chiral, the seat; a stamp in seven Value arms (lib/typing/kernel.chiral:25-35); the counter through eval-term, clos-apply and every caller (kernel.chiral, module/loader.chiral, lowering/compile-front.chiral); conv family and subtype thread a success map (kernel.chiral:777-942 at 53dcde30, after E287); closure fast path; ensure-escapes (:1525-1534, after E278) a memoized walk returning the type | checker-core/CK54 | SH |`
+- **Size:** 4 source files and one new beside the gate. `lib/typing/stamp.chiral`, new: two data
+  declarations and five definitions, about 20 lines. `lib/typing/kernel.chiral`: the stamp in
+  seven arms at 58 patterns and 18 construction sites; the counter at 248 call sites, 134 of them
+  unpacking a result beside it; the memo, its comparator and wrappers, the term equality over
+  seventeen arms and the referenced-index walk, and the escape walk as before (about 180 to 240
+  lines). About 450 to 550 lines touched, growing by 300 to 450. `lib/module/loader.chiral`: the
+  counter at 101 sites, about 60 lines touched. `lib/lowering/compile-front.chiral`: the two
+  patterns at `:73-74` and the origin at `:77`. Basis: §4's counts, one line per site where a
+  site sits on its own line, and two more per site that unpacks a pair.
 - **The gate:** a phase of typed-source rows compiled by the compiler under test at a 2 s deadline
   each, on `E289`'s Phase 88 form (`docs/elements/specs/E289-refusal-reads-back-what-built-SPEC.md:355-379`):
 
@@ -296,34 +350,47 @@ register (unbounded growth on the checker's own inputs; control sequences to a t
   | E1 | a branch type naming a branch binder through a closure's captured entry (C26's form, `prog/gate-effect-row.chiral:262`) | refused, `case branch type mentions branch binders` | the same |
   | E2 | `E276`'s dangling form | refused under `jg-esc-dangling` | the same |
   | E3 | a branch type holding a closure that captures a branch binder its body never reads, then compared under a new binder at that level | `OK` | `OK` |
+  | R7 | `(D (k 1) (k 2))` wanted, `(D (k 1) (k 1))` got | `load: type mismatch` | `load: type mismatch` |
+  | R8 | two parameters `x` and `y`; `(D x x)` wanted, `(D x y)` got | `load: type mismatch` | `load: type mismatch` |
+  | R9 | an application whose codomain builds a value beside its argument, `(D x (nd x (lf)))` at `(nd (nd (lf) (lf)) (lf))`, checked against a want sharing one cell in two places, `(D (nd p (lf)) p)` under `(let (p (nd (lf) (lf))) …)` | `load: type mismatch` | `load: type mismatch` |
+  | O | `mk-stamp` and `mk-stamp-counter` named outside `lib/typing/stamp.chiral`, over `lib/` | no seat | none |
   | I | every row above under the map's comparator reversed | | each row's verdict unchanged |
+  | K | every row above under a compiler built with `stamp-at` a fixed bijection of the index (the SPEC picks one, an odd multiplier modulo the word) | | each row's verdict unchanged |
 
   **The mutant that must redden:** **MC1**, the memo never consulted: S, X, F past the deadline.
   **MC2**, the key built from the wanted side alone: R4 `OK`. **MC4**, the fast path answering
   `true` on equal bodies alone: R2 `OK`. **MC5**, the fast path comparing every captured entry:
   R3 killed. **MC6**, the escape walk unmemoized: ES and EL killed. **MC7**, the escape walk not
-  entering closures: E1 `OK`. **MC8**, the key without the relation: R6 `OK`. Red sets are
-  reasoned from the rows; the SPEC pins them by the first green run. About 150 to 200 lines of
-  generator and judge.
+  entering closures: E1 `OK`. **MC8**, the key without the relation: R6 `OK`. **MS1**, `stamp-after` returning its
+  argument, so every value takes one stamp: R4, R7 `OK`. **MS2**, `eval-args` evaluating every
+  argument from one counter: R7 `OK`. **MS3**, a childless value admitted to the map: R8 `OK`.
+  **MS4**, `infer-app2` evaluating the codomain from the counter it handed the argument: R9 `OK`.
+  **MS5**, one kernel line opening a stamp to its word: O reddens. Red sets are reasoned from the
+  rows; the SPEC pins them by the first green run. About 200 to 260 lines of generator and judge,
+  and one more compiler build for K.
 - **Composition, in the build order on `kernel.chiral`.**
 
   | element | touches what this row reads or edits | this row re-takes |
   |---|---|---|
-  | `E276` (building) | `ensure-escapes`: a refusal parameter, the `let` site, the dangling clause quoting above every level held | **required first**: the walk keeps both refusals and the parameter and replaces the quote |
-  | `E277` | `infer-app2`, a `Judg` arm | the line shift |
-  | `E278` with `E279` | `n-kcase` and `n-unresolved`; `head-eq` takes the level | **required first**: the conv family's neutral arms threaded; the escape walk enters `n-kcase`'s arms |
-  | `E286`, `E291` | `check-against`, `con-with-targs` | the line shift |
-  | `E289`, `E292` | `subsume`'s refusal read-back and its budget | nothing: the refusal stays theirs; `cell-key` is a revisit trigger for `CK51`'s Shape C, sharing kept in the printed term (`docs/arcs/parts/checker-core-CK51.md:184-190`) |
-  | `E290` | `solve-slots` | nothing |
-  | `E287` | every step of `conv-struct`, `conv-neut`, `vent-eq`, `conv-spine` and `subtype` becomes a `case` | **required first**: the map threads through `E287`'s text; Phase 58's ME and MH needles on those lines (`tools/test/effect-row.sh:143`, `:148`) re-taken, red sets kept |
+  | `E276` (built, `51641795`) | `ensure-escapes`: a refusal parameter, the `let` site, the dangling clause quoting above every level held | the walk keeps both refusals and the parameter and replaces the quote, at `HEAD`'s text |
+  | `E277` (built, `b95fdeef`) | `infer-app2`, a `Judg` arm | the counter through `infer-app2`'s two evaluations |
+  | `E278` with `E279` | `n-kcase` and `n-unresolved`; `head-eq` takes the level; `fold-atoms` returns a `Maybe` | **required first**: `eval-case`'s neutral arm is one more construction taking a stamp; the conv family's neutral arms threaded; the escape walk enters `n-kcase`'s arms |
+  | `E287` | every step of `conv-struct`, `conv-neut`, `vent-eq`, `conv-spine` and `subtype` becomes a `case` | **required first**: the map and the counter thread through `E287`'s text; Phase 58's ME and MH needles on those lines (`tools/test/effect-row.sh:143`, `:148`) re-taken, red sets kept |
+  | `E308` | `vapp`'s `v-ne` arm folds closed arithmetic | **required first**: `vapp` is a site of the counter; a folded literal is childless, a kept neutral takes a stamp |
+  | `E286`, `E291` | `check-against`, `con-with-targs` | builds first; the counter through both |
+  | `E289`, `E292` | `subsume`'s refusal read-back and its budget | builds first; the refusal stays theirs, and its read-back meets the stamp in each arm pattern; the stamp is a revisit trigger for `CK51`'s Shape C, sharing kept in the printed term (`docs/arcs/parts/checker-core-CK51.md:184-190`) |
+  | `E290` | `solve-slots`, whose result holds values | builds first; it returns the counter |
+  | `E260`, `E269`, `E270`, `E271`, `E293`, `E307`, `E311` | specced kernel and loader rows (`docs/elements/specs/`) | build first; the line shift, and the counter through what each adds |
+  | `E312`, and any kernel element specced after this row's SPEC | | written against the threaded text, after this row builds |
 
   The build edits neither `diag.chiral` nor `pretty.chiral`.
 - **Roster cell,** for the arc's owner: the scaffolder moved `docs/arcs/checker-core-arc.md:672`
   from `open` to `designed`. Its text names the comparison; the mint's catalog row adds the escape
   check, which PRB-183's owner line gives this row.
 - **Related:** `UP13`, `E287` (`checker-core/CK44`), `E276` (`CK40`), `E278` (`CK42`), `E292`
-  (`CK51`), `CK45`, [[banks/attack-position]], `records/findings.md` FD-177,
-  `records/lenses/problems.md` PRB-183.
+  (`CK51`), `CK45`, `key-custody/KC81`, `enforcement/N54`, `lowering-and-emit/LE53`,
+  [[banks/attack-position]], `records/findings.md` FD-177, `records/lenses/problems.md` PRB-183,
+  `records/author-calls.md:773`.
 
 ## 7. Probes
 
@@ -340,5 +407,6 @@ at 1024 MB, stopped at 60 s; peaks are `contain.sh`'s. Sources in `ck54/p/`, gen
 | es2 to es24 | `(def g (-> Tr I64) (lam (t) (let (y (case t ((lf) e) ((nd l r) e))) 0)))`, `e : (T aN)` | `OK` to 20, peak 17, 40, 402 MB at 2, 16, 20; **22 and 24 killed, 1024 MB** | `ensure-escapes`' quote on an accepted program |
 | r2 to r26 | s's type against a writing whose `a0` is `(nd (lf) (lf))` | r2 `load: type mismatch`; **r22, r24, r26 killed, 1024 MB** | the refusal's quote, `CK51`'s route d, which `E292` bounds; R1 needs both rows |
 
-**Next:** the author call of §5, question 1; then `pipeline-audit` at DESIGN level on this file,
-then `python3 tools/pack/pack.py checker-core/CK54 --mint`.
+**Next:** `pipeline-audit` at DESIGN level on this file, question 11's reading of `:773` among
+what it tests; then `python3 tools/pack/pack.py checker-core/CK54 --mint`; `design-to-spec` at the
+point §5 question 10 names.
