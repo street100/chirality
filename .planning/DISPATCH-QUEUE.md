@@ -1543,3 +1543,9 @@ The author's order (2026-11-17): close important holes, home every minor one, th
 - `:765` is with the author.
 
 LOCK bin/chirality-bin: 5ac3cc62, E278 with E279, rebuilt on HEAD in a fresh worktree (`/workspace/wt-5ac3cc62/w278h`); the full suite will carry its own SUITE line; RELEASE follows the land. 294b32ac's NEXT E261 follows.
+~~SUITE: 5ac3cc62 running /workspace/wt-5ac3cc62/w278h for E278/E279~~ ended
+
+**Added after `LE51`'s DESIGN audit: PASS pending `:782`.**
+- `LE58` opened for `:769`'s program grain.
+- **MO207**: a `doc-audit` of `docs/banks/erasure.md:152-169`, which still states the ssa/ir constructor collision as live; the audit measured no shared constructor at HEAD.
+- `E318` minted from `X10` (`b28a1d79`); its SPEC is being written.
