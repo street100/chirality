@@ -2928,6 +2928,6 @@
 
 - state:    OPEN
 - found:    2026-11-18, by the `lowering-and-emit/LE42` design (`docs/arcs/parts/lowering-and-emit-LE42.md`)
-- measured: probes `s2` and `s5` (`records/probes/session-5ac3cc62-le42.tar.xz`) load `ports/ports` then `runtime/proc`, which both declare `sp-ok` and `sp-err` at different field counts. The kernel accepts each program; closure conversion's `arm-ctx` looks the constructor up by name, newest type first (`lib/lowering/closconv.chiral:873-888`), gives the arm the wrong binder types, and the compile refuses with "higher-order application". `s2` without `runtime/proc` exits 7. Census: 18 constructor names shared across `lib/`, 8 under distinct types, only `sp-ok`/`sp-err` loaded together by any root.
+- measured: probes `s2` and `s5` (`records/probes/session-5ac3cc62-le42.tar.xz`) load `ports/ports` then `runtime/proc`, which both declare `sp-ok` and `sp-err` at different field counts. The kernel accepts each program; closure conversion's `arm-ctx` looks the constructor up by name, newest type first (`lib/lowering/upper/closconv.chiral:873-888`), gives the arm the wrong binder types, and the compile refuses with "higher-order application". `s2` without `runtime/proc` exits 7. Census: 18 constructor names shared across `lib/`, 8 under distinct types, only `sp-ok`/`sp-err` loaded together by any root.
 - checked:  2026-11-18
 - owner:    `lowering-and-emit/LE42`

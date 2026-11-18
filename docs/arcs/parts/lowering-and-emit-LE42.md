@@ -38,7 +38,9 @@ updated: 2026-11-18
 
 Measured 2026-11-18 at `651f77c2`, `bin/chirality-bin` as shipped. Every compile,
 run and count below went through `tools/contain/contain.sh -m 1024 -t 900`, one
-at a time, peak 19 MB. Probes are in the session scratchpad under `le42/`.
+at a time, peak 19 MB. Probes are archived in
+`records/probes/session-5ac3cc62-le42.tar.xz` under `le42/`. The finding is
+PRB-222 (`records/lenses/problems.md`).
 
 - **Bank:** [[banks/erasure]] shard E places closure conversion, the pass that
   builds `$clo` and rewrites applications through `$applyn<n>`, at
@@ -63,7 +65,7 @@ at a time, peak 19 MB. Probes are in the session scratchpad under `le42/`.
 | kernel, per arm | refuses an arm name its type lacks (`jg-branch-nonctor`) and a binder count other than the field count (`jg-branch-arity`) | `kernel.chiral:1636-1637`, `:1644-1645` | the arms' names and counts are the checked type's |
 | `specialize-singletons`, Term | runs before closconv, after the load | `lib/lowering/compile-front.chiral:518` | its projector's own declared type holds the domain |
 | closconv, Core | `term->core` copies `t-case` field for field | `lib/lowering/upper/closconv-driver.chiral:59`, `:62` | best effort, `ty-of` (`closconv.chiral:490-499`) |
-| the lowering, TAL | `tail-case` holds the scrutinee register's `tt-data` | `lib/lowering/upper/lower.chiral:397-408` | yes, after closconv; `E294` writes it on `tt-case` (SPEC step 1) |
+| the lowering, TAL | `tail-case` holds the scrutinee register's `tt-data` | `lib/lowering/upper/lower.chiral:403-408` | yes, after closconv; `E294` writes it on `tt-case` (SPEC step 1) |
 
 The type reaches no stage below the kernel as data. The lowering knows it from
 register types, and closconv runs before the lowering exists.
@@ -149,7 +151,7 @@ fn-bearing singleton in `lib/` shares its constructor's name, and
 ### Prior art
 
 GHC's Core case holds a typed case binder and its result type, `Case (Expr b) b
-Type [Alt b]` (`.planning/sources/GHCCORE.txt:269`, pinned by FD-14 and FD-16),
+Type [Alt b]` (`.planning/sources/GHCCORE.txt:269`, pinned by FD-16 and FD-17),
 and each alternative holds the constructor object itself, `DataAlt DataCon`
 (`:296`): the renamer resolves the name once and no later stage looks a
 constructor up by its spelling. That is Shape A2 below, with GHC's type checker
@@ -221,7 +223,10 @@ is derived from the arms (`E294`).
   loaded types declare, where the scrutinee is a form the derivation does not
   type (a nested case, a primitive's application, an inner lambda's binder,
   which closconv pushes as `none` at `closconv.chiral:764`). There the binders
-  are untyped, and an application of one is left unrewritten and refused.
+  are untyped, and an application of one is left unrewritten and refused. That
+  includes programs that run today because the right type happens to load last:
+  `s8` and `s9` (§7) exit 7 on the shipped binary and are refused under B.
+  `LE62` owns the forms (`docs/arcs/lowering-and-emit-arc.md:703`).
 
 ### Shape C: refuse to type any shared name
 - **Form:** `arm-ctx` answers `none` for every constructor name more than one
@@ -236,17 +241,36 @@ is derived from the arms (`E294`).
   arm checks leave one candidate, and `E294` audited that rule. A1 carries the
   same answer through 52 sites and a kernel judgment with no reader above the
   lowering. A2 alone has no residual, and it turns the derivation checker into
-  an elaborator. C refuses programs that run today. B's residual fails closed,
-  and no root in the tree reaches it (§2 census: no `lib/` type sharing a name
-  has an arrow field; the compiler's closure shares none).
+  an elaborator. C refuses programs that run today on a typed scrutinee (`s4`,
+  `s6`); B refuses them only on an untyped one (`s8`, `s9`), which `LE62`
+  widens. B's residual fails closed, and no root in the tree reaches it (§2
+  census: no `lib/` type sharing a name has an arrow field; the compiler's
+  closure shares none).
+- **A1 against PRINCIPLES §5.** Under B a tie is decided by one witness,
+  closconv's `ty-of`, for a type the kernel already proved, and §5 holds one
+  proven copy right where the thing is provable (`PRINCIPLES.md:155-158`). That
+  witness is the one closconv already rests every typed read on: each
+  application head's routing and `LE60`'s quantities read `ty-of` over the same
+  context (`closconv.chiral:490-499`). A1 completed, the loader also deriving
+  the tie from the def's declared type and `check-case` refusing a
+  disagreement, would make this one read kernel-checked and leave the others as
+  they are. The tree places closconv among the untrusted producers whose output
+  a check re-reads (`docs/decisions/decision-split-checker.md:56-58`), and that
+  check over what lowering produces is `enforcement/N6`, `N13` and `N14`
+  (`docs/arcs/lowering-and-emit-arc.md:166`), whose interpreter-against-target
+  differential sees a misrouted application as a changed value, the way `F1`
+  turned `s1`'s 7 into 0. That check is unbuilt: its two evaluators have no
+  importer (`docs/arcs/lowering-and-emit-arc.md:121`, G5). So the agreement §5
+  asks of closconv belongs to that check, whole, and A1 buys it for one read at
+  52 sites.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Where does the type enter: a field on Core's case, or a derivation at the case in closconv | RESOLVED: derivation (B) | `E294` SPEC `:251-262`, the rule audited PASS; `decision-split-checker.md:51-58` keeps `kernel-core` a derivation checker, which A2 breaks and A1 grows by a judgment over a lowering annotation. The row's title named A1; the title above is restated to the obligation |
+| 1 | Where does the type enter: a field on Core's case, or a derivation at the case in closconv | RESOLVED: derivation (B) | `E294` SPEC `:251-262`, the rule audited PASS; `decision-split-checker.md:51-58` keeps `kernel-core` a derivation checker, which A2 breaks; A1's kernel check covers one of closconv's typed reads, where `:56-58` and `docs/arcs/lowering-and-emit-arc.md:166` put the agreement for all of them at the preserve-check (the A1 paragraph above). The row's title named A1; the title above is restated to the obligation |
 | 2 | Which types survive an arm set | RESOLVED: every type declaring every arm's name at the arm's binder count | `kernel.chiral:1636-1637`, `:1644-1645`: the checked type is always among them. The data list closconv reads (`sig-datas` after the whole load) holds every type the kernel saw at each def's check, so the survivors include it |
-| 3 | Does the scrutinee's type break a tie | RESOLVED: yes, when it is a `c-tcon` among the survivors, a `c-con`'s `home`, or a `c-let`'s body by the same steps | `s4`: two survivors (`Sh` and `SockPairR` at one field), today 7; without the tiebreak the arm is untyped and the application refused. A derived type outside the survivors contradicts the kernel and is dropped, so the arm fails closed |
+| 3 | Does the scrutinee's type break a tie | RESOLVED: yes, when it is a `c-tcon` among the survivors, a `c-con`'s `home`, or a `c-let`'s body by the same steps | `s4`: two survivors (`Sh` and `SockPairR` at one field), today 7; without the tiebreak the arm is untyped and the application refused. `s7` (§7): two program types declare `mk` at one field each, an arrow in the older and `I64` in the newer, and a case on the older is refused today; the counts cannot separate them, and the parameter's declared type picks the older. A derived type outside the survivors contradicts the kernel and is dropped, so the arm fails closed |
 | 4 | What an arm with no single type binds | RESOLVED: exactly as many `none` entries as it names | The defect is the shift (`s2`, `s5`); `push-nones` already does this for an unknown name (`closconv.chiral:868-869`, `:887`) |
-| 5 | Widening `ty-of` to a primitive's application, a nested case and an inner lambda's binder | RESOLVED: outside this row | `ty-of` is also `LE60`'s source for a local head's quantities (`docs/arcs/parts/lowering-and-emit-LE60.md` §7). Widening it is its own work, and owed as a roster row the session opens; here the residual is named and fails closed |
+| 5 | Widening `ty-of` to a primitive's application, a nested case and an inner lambda's binder | RESOLVED: outside this row | `ty-of` is also `LE60`'s source for a local head's quantities (`docs/arcs/parts/lowering-and-emit-LE60.md` §7). Widening it is its own work, roster row `LE62` (`docs/arcs/lowering-and-emit-arc.md:703`), open and blocked on this row; here the residual is named and fails closed |
 | 6 | The residual's refusal text | RESOLVED: today's, a named limit | An untyped binder applied falls to `extern does not lower: higher-order application`, which names the def and leaves the shared constructor unnamed. Requirement 8's naming is the arc's open work (`docs/arcs/lowering-and-emit-arc.md:245`); no root reaches this refusal |
 | 7 | Which type a projector belongs to | RESOLVED: its own declared domain | The kernel checked the projector's body against `ty`, so a case on its parameter is a case on `ty`'s first domain; a domain other than a `t-tcon` makes it no projector, the fail-closed path `specialize-singleton.chiral:78-84` already describes |
 | 8 | Share `E294`'s code | RESOLVED: the rule is shared and the code is closconv's own | `E294` filters lowered `DData`, which drop types that do not lower (its `drops`); closconv reads `DataDecl` fields as Core |
@@ -260,27 +284,122 @@ is derived from the arms (`E294`).
 - **Catalog row:**
   `| E<NN> | **A case arm is resolved inside its scrutinee's own data type above erase**: closconv's SigV maps a constructor name to its declaring types and their field types; at each case cwalk-struct and rw take the types declaring every arm's name at the arm's binder count, choose among them by the scrutinee's head data name (ty-of, a constructor's home, a let's body), and give each arm its type's field types or exactly as many untyped entries as it binds; specialize-singleton's find-projs admits a projector only when its declared domain is the singleton's type | law | type-preserving translation, each phase carrying the type down (FD-15); GHC Core's DataAlt holds the constructor itself (GHCCORE:296); research owed on OCaml's type-directed disambiguation | PAPER | requirement 5 and 8 of the lowering-and-emit arc; unblocks LE60. Measured at 651f77c2: s2 and s5, ports/ports then runtime/proc, are refused because arm-ctx shifts the arm's context by SpawnRes's sp-ok; s2c without runtime/proc exits 7; lib/ holds 8 constructor names under distinct type names, the compiler's closure none | SH |`
 - **Ledger row:**
-  `| E<NN> | closconv | design | **A case arm is resolved inside its scrutinee's own data type above erase.** SigV's ctors a Map Str to declaring types with field Cores, built in build-sigv; arm-ctx by E294's survivor rule with the scrutinee's head data name as tiebreak, else exactly n none entries; find-projs passes ty and requires its first domain to be t-tcon dname. Check: a native gate, rows s2, s5 (refused today, exit 7), s4, s4l, s6, s1, s2c (exit 7), a unit row building a Sig in which a projector-shaped global of another type sharing the singleton's constructor stays unrewritten; mutants MN arm-ctx by name alone (s2, s5 refused), MC survivors by name without counts (s6 refused), MT no tiebreak (s4 refused), MS projector match by name alone (the unit row rewrites); the BUILD RULE converging at C1 == C2. | lowering-and-emit/LE42, PRB-188, LE60 | SH |`
-- **The gate.** Seven fixtures from §2's probes under
+  `| E<NN> | closconv | design | **A case arm is resolved inside its scrutinee's own data type above erase.** SigV's ctors a Map Str to declaring types with field Cores, built in build-sigv; arm-ctx by E294's survivor rule with the scrutinee's head data name as tiebreak, else exactly n none entries; find-projs passes ty and requires its first domain to be t-tcon dname. Check: a native gate, rows s2, s5 (refused today, exit 7), s7 (refused today, exit 3), s4, s4l, s6 with a nested case on unit as its scrutinee, s1, s2c (exit 7), a unit row building a Sig in which a projector-shaped global of another type sharing the singleton's constructor stays unrewritten; mutants MN arm-ctx by name alone (s2, s5, s7 refused), MC survivors by name without counts (s6 refused), MT no tiebreak (s4, s7 refused), MS projector match by name alone (the unit row rewrites); the BUILD RULE converging at C1 == C2. | lowering-and-emit/LE42, PRB-222, PRB-188, LE60, LE62 | SH |`
+- **The gate.** Eight fixtures from §2's and §7's probes under
   `tools/test/samples/le42/`, the unit row as a program importing
   `lowering/upper/specialize-singleton`, a front end under `tools/test/` with
   four mutant compiler builds, one `run_phase` line. `s6`'s scrutinee has to
   reach closconv as a form the derivation does not type, or the tiebreak masks
-  MC: the SPEC's step 0 prints closconv's Core for `s6` and, if `let` arrives
-  folded, takes a nested case on `unit` for the scrutinee. `s1` stays at 7 here
-  and is carried into `LE60`'s gate, where on `F1` with MN it exits 0.
+  MC, and B's tiebreak types `(let (t s) t)` whether the `let` arrives folded
+  (a variable) or not (a `let` body), so the fixture takes `(case unit (unit
+  s))` for the scrutinee (`s6n`, §7, exit 7 today); the SPEC's step 0 prints
+  closconv's Core for it to confirm the nested case arrives. `s4l` keeps the
+  `let` form for the tiebreak's `let` step. `s1` stays at 7 here and is carried
+  into `LE60`'s gate, where on `F1` with MN it exits 0.
 - **Image.** The compiler's closure shares no constructor name, so every case in
-  it resolves to the type it resolves to today; the BUILD RULE expects `C1 ==
-  C2`, and a phase's program that loads no shared name emits the bytes it emits
-  today.
+  it resolves to the type it resolves to today. Every projector-shaped global
+  over a fn-bearing constructor in that closure, 44 of them, is `Mach`'s or
+  `Alloc`'s and declares its domain as the bare type name, a `t-tcon`, so the
+  projector match admits each one it admits today (§7). The BUILD RULE expects
+  `C1 == C2`, and a phase's program that loads no shared name emits the bytes
+  it emits today.
 - **Size:** `lib/lowering/upper/closconv-driver.chiral` (the map in
   `d-datas->ctors` and `build-sigv`, about 12 lines, two imports),
   `lib/lowering/upper/closconv.chiral` (`SigV`'s field and `sv-ctors`, the
   survivor set, the tiebreak, `arm-ctx`, and the two `c-case` sites passing the
   type, about 40), `lib/lowering/upper/specialize-singleton.chiral` (`find-projs`
   and `find-projs-add` with `ty`, about 8). Basis: the three reads in §2 and
-  `E294` SPEC's step 2 at a comparable rule. The gate: seven fixtures of five to
+  `E294` SPEC's step 2 at a comparable rule. The gate: eight fixtures of five to
   ten lines, a unit program of about 50, a front end of about 80.
 - **Related:** [[arcs/parts/lowering-and-emit-LE40]] (`E294`), whose §2 named
-  these two reads; [[arcs/parts/lowering-and-emit-LE60]] §7; `E256`, which built
-  the dispatch these types steer; `E300`; PRB-187, PRB-188.
+  these two reads; [[arcs/parts/lowering-and-emit-LE60]] §7; `LE62`; `E256`,
+  which built the dispatch these types steer; `E300`; PRB-187, PRB-188, PRB-222.
+
+## 7. Design audit, 2026-11-18
+
+`pipeline-audit` at DESIGN level, on `4cfd7de1`, `bin/chirality-bin` sha256
+prefix `5c559476497caa011f07296f`. Every compile and run below went through
+`tools/contain/contain.sh -m 1024 -t 900`, one at a time, peak 17 to 20 MB.
+
+**Verdict: PASS.** No blocking finding; the FIXes below are applied above.
+
+### Re-runs
+
+`s1` exits 7, `s2` is refused (`compile-main <- go: extern does not lower:
+higher-order application`), `s4` exits 7, each from the archive. The census
+script re-run over `lib/` reads 424 types, 1,096 names, 18 shared.
+
+### Two types, one name, one count, different field types
+
+Each program imports `prelude/prelude`, declares `k1 : (-> I64 I64 I64)`
+returning its first argument, and cases on a parameter.
+
+| probe | program | today | under B |
+|---|---|---|---|
+| `s7` | `(data B () (mk (f (-> I64 I64 I64))) (bb))` then `(data A () (mk (x I64)) (aa))`; `use : (-> B I64)` cases `((mk f) (f 7 2)) (_ 3)`, called on `bb` | refused, `higher-order application`: `arm-ctx` takes `A`'s `mk`, the newer | survivors `A` and `B`; `ty-of` of the parameter is `(c-tcon B)`, so `f` takes `B`'s arrow and the program exits 3 |
+| `s8` | `A` then `B`, `use` called on `(mk k1)`, scrutinee `(case unit (unit b))` | 7, `B` loaded last | refused: a nested case is untyped, two survivors |
+| `s9` | `ports/ports`; `(data Sh () (sp-ok (f (-> I64 I64 I64)) (g I64)) (sp-err (m Str)))`, arms `sp-ok`/2 and `sp-err`/1 both match `SockPairR`'s counts, scrutinee `(case unit (unit s))` | 7 | refused, the same |
+| `t2` | `s9` with the scrutinee `s` | 7 | `ty-of` gives `Sh`; 7 |
+| `t3` | `s9`'s `Sh` loaded, a case on `(socketpair unit)` with `((sp-ok a b) …(kw 7 2))` | 7 | `a`, `b` untyped (a primitive's application); `kw`, an outer variable, keeps its own type; 7 |
+| `s6n` | `s6` with the scrutinee `(case unit (unit s))` | 7 | one survivor by count, 7; MC refuses it |
+
+The tiebreak cannot pick a wrong survivor while closconv's context holds the
+kernel's binders in order. A data name in a type is a constant, so the head
+`ty-of` returns is the declared one wherever it is a `c-tcon`: a parameter's
+declared type, a global's codomain after `peel-n-pi`, an annotation the kernel
+checked, a constructor's `home`, which the kernel inferred the scrutinee's type
+from. A type variable, an alias or a computed type answers no `c-tcon` and
+breaks no tie. The context stays in order because every arm under B pushes
+exactly the binders Core names (`tc-arms` gives `nnames nv`,
+`closconv-driver.chiral:62`; the kernel's arity check fixes `nv`), as `c-lam`
+and `c-let` already do. A `c-tcon` outside the survivors is dropped. So the
+tiebreak is total (one type or none) and right on the same premise every other
+typed read in closconv rests on.
+
+"Exactly its named count, untyped" shifts no neighbour: the arm pushes as many
+entries as it binds on every path. An untyped binder's `ty-of` is `none`, so
+`LE60`'s L1 reads no quantity at it, and its application is refused before any
+dispatcher. No placeholder reaches a reader through it. Under B `s1`'s `kw`
+reads its own type, so `F1` returns 7. `s9` and `s8` show the cost, named in
+§4 B and owned by `LE62`. A build of B was not run; these are read off the
+design and the code it changes.
+
+### The projector match against the image
+
+A parser over the 64 files of the compiler's closure finds two fn-bearing
+types, `Mach` (`lib/lowering/mach/mach.chiral`) and `Alloc`
+(`lib/memory/alloc.chiral`), and 44 projector-shaped globals over them
+(39 `mach-*`, 5 `alo-*`), each typed with the bare type
+name as its first domain. Three files did not parse
+(`lib/lowering/skip-diag.chiral`, `lib/lowering/x64/mach.chiral`,
+`lib/surface/parse.chiral`); none declares a one-line `data` form with an arrow
+field.
+
+### FIXes applied
+
+- §2: the probes' home is the archive, and PRB-222 is named.
+- §2: `lower.chiral:397-408` read `tail`'s last lines; `tail-case` is `:403-408`.
+- §2 prior art: `GHCCORE` is pinned by FD-16 and FD-17; FD-14 cites no GHC Core.
+- §4 B and §5: B, too, refuses programs that run today, on an untyped
+  scrutinee (`s8`, `s9`); stated beside C's.
+- §5: A1's rejection argued on PRINCIPLES §5, with question 1 re-cited.
+- §5 question 3: `s7`, the equal-count tie, added.
+- §5 question 5: the owed row is `LE62`.
+- §6: `s6`'s scrutinee is a nested case unconditionally, since B's tiebreak
+  types the `let` form either way and MC would pass it; `s7` added to the gate
+  under MN and MT; PRB-222 and `LE62` in the refs; the image paragraph carries
+  the projector count.
+
+### Checked and holding
+
+Every other §2 citation opens on what it claims, including `kernel.chiral:1636-1637`,
+`:1644-1645`, `:1672-1685`, `closconv.chiral:418`, `:490-499`, `:764`, `:767`,
+`:861-888`, `:1238-1239`, `:1329-1335`, `specialize-singleton.chiral:78-84`,
+`:95`, `:99-115`, `:197-201`, `E294` SPEC `:251-262`,
+`decision-split-checker.md:51-58`, and the `t-case`/`c-case` counts (37 in 13
+files, 15 in 4). The band reads `UNASSIGNED`, the rows have the catalog's and
+ledger's column counts, and no unminted `E#` is named.
+
+Off this file, for the session: PRB-222's `measured` line and the roster row
+both cite `lib/lowering/closconv.chiral:873-888`; the file is
+`lib/lowering/upper/closconv.chiral`.
