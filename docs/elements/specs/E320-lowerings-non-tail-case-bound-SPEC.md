@@ -3,7 +3,7 @@ element: E320
 slug: lowerings-non-tail-case-bound
 title: **The lowering's non-tail case bound as a checked continuation, the outline removed**
 design: arcs/parts/emitted-speed-X18.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -36,11 +36,14 @@ the design are the file's own.
   holds one continuation with one parameter, so `emit-code`'s halt on a `ti-cont` past six
   parameters (`docs/elements/specs/E319-checked-continuation-primitive-lower-level-SPEC.md:186-191`)
   and the erasure refusal past six (R7, `:275-277`) are unreachable from it. The 32
-  outlines that pass more than six arguments today pass none: their binder environment
-  and scrutinee become reads or drop out, and reads have no cap (design `:195-196`,
+  outlines that pass more than six arguments today become jumps that each pass one
+  source, the arm's result: their binder environment and scrutinee become reads or drop
+  out, and reads have no cap (design `:195-196`,
   `docs/arcs/parts/lowering-and-emit-LE52.md:353-356`). Ten continuations declare more
-  than six reads, at most 19 (Probe 3), and a read costs no move at a jump (LE52 `:349`,
-  "Reads cost nothing").
+  than six reads, at most 19 (Probe 3; the one nested site's undercount, §2, leaves both
+  figures as they are, since its outer label reads one register). On the slot path a
+  read costs no move at a jump (LE52 `:349`, "Reads cost nothing"); under `E301`'s
+  `p-packed`, off the shipping set, the certificate places each read (`E319` step 6).
 - **Non-goals:** the primitive, its checker, evaluator, emitter, `Mach.jmp` and
   certificate (`E319`); contification of a called-once function (`E321`, `emitted-speed/X22`, minted at `7dda471a`);
   loops (`emitted-speed/X20`, on `E319`'s recursive groups); `ck-fn` on the shipping path
@@ -57,15 +60,15 @@ the design are the file's own.
 | `lower.chiral:357-365` `expr-case`; `:378-388` `build-outline` | the non-tail arm opens a continuation | the arm resolves the data by `case-sty` and hands every case to `outline`; `build-outline` finds the constructors by `find-data` and compiles the arms by `tail-branches` and `tail-default` at `(some exty)` | constrains: under the switch the arm does what `build-outline` does in place, with the jump mode, and never reaches `outline`; the label and the parameter are drawn before the arms, so the arms can jump and every register of an arm or of the body numbers above the parameter |
 | `lower.chiral:372-376`, `:379`, `:469` `ncase` | a label is an `I64` local to the function (design question 5) | `ncase` counts outlines per function from 0 | agrees: under the switch no outline draws from it, so the label does, unique in its `TFn` |
 | `lower.chiral:390-401` `tail`; `:416-431` `tail-branches`, `tail-default` | `tail` and its two helpers carry the jump mode and close the continuations opened since their entry | `tail`'s `_` arm is the only place a terminator other than `tt-case` is made; the helpers reach every arm and the default through `tail` (`:422`, `:431`); `tail` recurses on `lc-let` and `lc-ann` | constrains: the mode is `(Maybe I64)` on `tail`, `tail-case`, `tail-branches` and `tail-default`, and `tail`'s `_` arm ends in `t-jump j` under `(some j)`; the close lives in `tail` alone, reached for every arm by both helpers, comparing the open stack's length against its length at entry, so a recursive `tail` closes nothing its caller opened |
-| the reads "computed when `tail` closes the continuation" (question 13) | each close computes its reads | a non-tail case inside an arm of another non-tail case closes inside that arm, and its body ends in `t-jump` to the outer label, whose reads `E319` checks at that jump in the inner body's register file (LE52 `:312-317`); the outer label's body is the rest of the enclosing expression, unlowered when the inner closes. Probe 3 meets one such site, `ncore-blame$0$0` (`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/x18w/probe.out`) | constrains, the value unchanged: a close builds the `t-cont` with empty reads, and one pass over the function's finished block, run by `compile-fn` after its `tail` returns, fills them. At a `t-cont` it fills the body first under the outer labels, takes the reads, then fills the scope with the label added; a jump uses its sources and its target's reads. So the set is question 13's, computed at the last close. Probe 3 counted that nested site's reads without the outer label's, a lower bound |
-| the reads' types | "each at its type" | `St` keeps no register's type; a temporary's type lives in the `ExprR` that made it and is dropped once its register is placed (`:317-326`) | constrains: the fill pass reads each type from the definition, this tree's route of a type per definition (`records/findings.md` FD-19): parameters at `ptys` from register 0, as `seed-env` draws them (`:211-212`) and `seed-params` checks them (`lib/lowering/tal/check.chiral:342-344`); an instruction's destination at its annotation; a branch's fields at the constructor's field types through the case's data, as `tail-branches` binds them (`:416-426`); a continuation's parameter at its declared type. The prefix before the case sits in the block that holds the `t-cont`, ahead of the binding, so every read is defined on the path the pass walks; the scope is the bare `tt-case`. The checker sees the prefix's registers at every jump either way, and the emitter writes the prefix, then the scope, then the body either way, so the placement moves no check and no byte |
+| the reads "computed when `tail` closes the continuation" (question 13) | each close computes its reads | a non-tail case inside an arm of another non-tail case closes inside that arm, and its body ends in `t-jump` to the outer label, whose reads `E319` checks at that jump in the inner body's register file (LE52 `:312-317`); the outer label's body is the rest of the enclosing expression, unlowered when the inner closes. Probe 3 meets one such site, `ncore-blame$0$0`, 3 reads inside an outline whose own site reads 1 (`x18w/probe.out` in `records/probes/session-5ac3cc62-x18.tar.xz`) | constrains, the value unchanged: a close builds the `t-cont` with empty reads, and one pass over the function's finished block, run by `compile-fn` after its `tail` returns, fills them. At a `t-cont` it fills the body first under the outer labels, takes the reads, then fills the scope with the label added; a jump uses its sources and its target's reads. So the set is question 13's, computed at the last close. Probe 3 counted that nested site's reads without the outer label's, a lower bound |
+| the reads' types | "each at its type" | `St` keeps no register's type; a temporary's type lives in the `ExprR` that made it and is dropped once its register is placed (`:317-326`) | constrains: the fill pass reads each type from the definition, this tree's route of a type per definition (`records/findings.md` FD-19): parameters at `ptys` from register 0, as `seed-env` draws them (`:211-212`) and `seed-params` checks them (`lib/lowering/tal/check.chiral:342-344`); an instruction's destination at its annotation, and the three forms that carry none at the type `ck-instr` gives them, `i-bnew` at `tt-bytes`, `i-bget` and `i-blen` at `tt-i64` (`check.chiral:261-268`), `i-bget` being what `bbuf-get` lowers to (`lower.chiral:239`); a branch's fields at its own constructor's field types in the data the case names (`E294`'s `dn` on the landing tree; at HEAD the scrutinee's `tt-data`, else the data holding the branch's constructor, `ck-scrut-dn`, `check.chiral:138-145`), as `tail-branches` binds them (`:416-426`); a continuation's parameter at its declared type. The prefix before the case sits in the block that holds the `t-cont`, ahead of the binding, so every read is defined on the path the pass walks; the scope is the bare `tt-case`. The checker sees the prefix's registers at every jump either way, and the emitter writes the prefix, then the scope, then the body either way, so the placement moves no check and no byte |
 | "does not define" | the registers the body defines | the lowering draws every register from one counter in order (`ssa-fresh`, `:161`), so a body's definitions and every arm's number above the parameter, and Probe 3's root used exactly this rule (`x18w/reads.prog:3-8`) | agrees: a read is a register the body uses numbered below the parameter, ascending and without duplicates, so the declaration is the same on every build |
 | `lower.chiral:468-476` `compile-fn` and its callers `lib/lowering/compile-back.chiral:267`, `:398`; `prog/optimizer-census.prog:160`; `prog/e259-region-buffer.prog:126` | the switch reaches the lowering | four callers, three of which `E280` hands the pass set (`docs/elements/specs/E280-pass-set-grade-SPEC.md:140-144`, `:165-170`) | constrains: `compile-fn` takes the switch first as a `Bool`, each caller passing `(pass-on? <set> (p-cont))` on its own set and `e259-region-buffer.prog` on `shipping-passes`, as its `back-program` call does; `lower.chiral` never names a `Pass` |
 | `lib/lowering/passes.chiral` (`E280`) | a constructor for the switch | `E280` defines `Pass` with `pass-tag` exhaustive and no `_` arm, so a new constructor is refused until tagged, and the header names each constructor's seat (`E280-pass-set-grade-SPEC.md:134-139`) | constrains: `p-cont` appended with the next tag after `E301`'s `p-packed`, the header naming `compile-fn` as its seat |
 | `lower.chiral:17`, `:21`; `lib/lowering/upper/optimize.chiral:149-161` `uses-instr` | the fill pass reads uses | `lower.chiral` imports `prelude` and `ssa`; `optimize.chiral` imports the same two (`:28-29`) and only `compile-back.chiral` imports `lower`, which already imports `optimize` | agrees: `lower.chiral` imports `lowering/upper/optimize` for `uses-instr`, no blob gains a module, and the terminator walk is the fill pass's own, since `E319`'s `uses` adds a body's declared reads where this pass computes them |
-| `tt-case`'s fields (`lib/lowering/tal/ssa.chiral:41`) | `E294`'s `dn` and `E83`'s flag carried into the case it builds | three fields at HEAD; `E294` adds `(dn Str)` set at `tail-case` and `build-outline`, and `E83` a `dn` set by `tail-case` and by `build-outline` from `expr-case`'s flag (`docs/elements/specs/E83-alloc-reuse-static-free-reuse-SPEC.md:271`), both ahead of this element (design `:444-471`) | constrains: the scope's `tt-case` is built as `tail-case` builds it on the tree this lands on, `E83`'s flag set on it by `expr-case` directly |
+| `tt-case`'s fields (`lib/lowering/tal/ssa.chiral:41`) | `E294`'s `dn` and `E83`'s flag carried into the case it builds | three fields at HEAD; `E294` adds `(dn Str)` set at `tail-case` and `build-outline`; `E83` specs a `(dn (Maybe Str))` set by `tail-case` and by `build-outline` from `expr-case`'s flag (`docs/elements/specs/E83-alloc-reuse-static-free-reuse-SPEC.md:271`), and `E294`, which builds first, stops `E83` at its step 0 for a revisit in which that field and flag give way to `(dn Str)` (`docs/elements/specs/E294-constructor-resolved-through-own-data-SPEC.md:30-39`); both are ahead of this element (design `:444-471`) | constrains: the scope's `tt-case` is built as `tail-case` builds it on the tree this lands on, with whatever `E83`'s revisit leaves of the flag set on it by `expr-case` directly; step 0 re-reads the shape |
 | `lib/lowering/compile-back.chiral:367-377` `disp?`, `drop-disp-fns` | | eight of the 69 outlines are named `$applyn<n>$<k>` and so answer `disp?` | agrees: with the switch on no such function exists, and the drop sees only dispatchers |
-| `tools/test/opt-census.sh:294-297` M5 | | its needle is `outline`'s name, `(str-cat (str-cat name "\$") (i64->str ncase))`, run under the census at the shipping set | constrains: step 1 leaves `outline`'s text whole; after step 3 the census at the shipping set never reaches `outline`, so M5 moves R3 no longer and step 3 retires it with R3's outline class and adds a mutant on the new path |
+| `tools/test/opt-census.sh:292-298` M5 | | its needle is `outline`'s name, `(str-cat (str-cat name "\$") (i64->str ncase))`, run under the census at the shipping set | constrains: step 1 leaves `outline`'s text whole; after step 3 the census at the shipping set never reaches `outline`, so M5 moves R3 no longer and step 3 retires it with R3's outline class and adds a mutant on the new path |
 | `lib/lowering/compile-back.chiral:239-249` (PRB-70) | `ck-fn` off the shipping path | the census runs `ck-fn` from outside the closure, its refusals on the compiler all one class, a `TFn` calling its own outline (`tools/test/opt-census.sh:73-87`) | agrees; §4 states what the gate proves before `N8` |
 
 - **Constraints carried into §3:** `St`'s two fields; the open drawing label and parameter
@@ -74,7 +77,10 @@ the design are the file's own.
   prefix ahead of the binding; `compile-fn`'s `Bool` and its four callers; `p-cont`'s
   tag; the `optimize` import; the `tt-case` fields of the landing tree; M5's retirement
   at step 3.
-- **Refusals:** none. Every target admits Shape A′.
+- **Refusals:** one, of timing, the value kept. Question 13 computes the reads "when
+  `tail` closes the continuation"; at a nested close the outer label's body is unlowered,
+  so the reads come from the fill pass after the last close (the reads row above). Every
+  target admits Shape A′.
 - **Prior art for the build's forks.** Binding the case's continuation as a join where
   the case is translated is Kennedy's (FD-183 §3, KENNCPS07:481) and GHC's (FD-183 §1,
   JOINPLDI17:22). Declaring the entry's types at the join is what every pinned typed CFG
@@ -117,7 +123,8 @@ stopped and reported with the sizes and the first differing byte.
   (120 free at this HEAD: the lines end at 100 and no doc claims a number past 119).
 - **Baseline.** The suite's totals line; Phases 58, 61, 76 (`E280`) and 119 (`E319`) green
   on their pins; `tools/test/opt-census.sh` run directly, its output saved; Probe 3's root
-  (`x18w/reads.prog`) rebuilt and run on the landing tree's blob under
+  (`x18w/reads.prog` in `records/probes/session-5ac3cc62-x18.tar.xz`, extracted to a
+  scratch directory) rebuilt and run on the landing tree's blob under
   `tools/contain/contain.sh -m 1024 -t 900`, its summary line saved beside
   `sites=69 with-temp=37 temps=54 reads-total=235 reads-max=19 reads-over-6=10`; the
   census's outline class counted (31 pinned at `tools/test/opt-census.sh:296`, 56 `TFn`s
@@ -167,6 +174,10 @@ stopped and reported with the sizes and the first differing byte.
   under `contain.sh`: `tools/test/mutant.sh` builds the shipping compiler, which never
   turns `p-cont` on before step 3.
 - **Size:** L, about 350 lines with fixtures.
+- **Build:** no compiler source moves: `prog/gate-cont-case.chiral` is in no corpus
+  root's closure and `prog/compiler.prog` does not reach it, so no generations run
+  (`docs/definitions/working-discipline.md:72`). The judge is built by `judge_build` with
+  the binary step 1 promoted, and every mutant build runs alone under `contain.sh`.
 
 ### Step 3: the grade, then `p-cont` ships
 - **Target:** `lib/lowering/passes.chiral` (`shipping-passes`);
@@ -230,14 +241,24 @@ stopped and reported with the sizes and the first differing byte.
     finds the temporary's register among them at `tt-i64`; `ck-fn` accepts. Mutant M1:
     the fill pass's bound is the function's parameter count in place of the parameter,
     so the reads are cut to the function's parameters, inside the binder environment the
-    outline passes; `ck-fn` refuses the body's read of the temporary.
+    outline passes; on C2, whose binder environment is exactly `g`'s parameters, this is
+    the ledger row's cut to the binder environment; `ck-fn` refuses the body's read of
+    the temporary.
   - C3, nesting: (a) two non-tail cases in sequence, `(+ (case a ...) (case b ...))`, the
     second group inside the first's body; (b) a non-tail case inside an arm of another,
-    its body ending in a jump to the outer label, the judge finding the outer's reads
-    among the inner's; (c) a non-tail case as the scrutinee of a non-tail case. `ck-fn`
-    accepts each, exits equal. Mutant M3: `tail` closes down to an empty stack in place
-    of its entry length, so a continuation opened in an arm closes at an outer tail; (b)
-    is refused by `ck-fn` or its exit differs.
+    its body ending in a jump to the outer label, the outer's body reading a parameter
+    the inner's body reads nowhere else, the judge finding the outer's reads among the
+    inner's; (c) a non-tail case as the scrutinee of a non-tail case. `ck-fn` accepts
+    each, exits equal. Mutant M3, the ledger row's: `tail` closes nothing in jump mode,
+    so a continuation opened in an arm stays open and closes at an outer tail; (b) is
+    refused by `ck-fn` or its exit differs. Mutant M3e: `tail` closes down to an empty
+    stack in place of its entry length, so an arm's tail closes a continuation opened
+    before the arm; (a) and (c) are refused by `ck-fn`, since the second case's arms in
+    (a) and the outer arms in (c) are lowered with the first continuation open, and (b),
+    with nothing open at its outer case, leaves M3e inert. Mutant M8: the fill pass takes
+    a jump's sources and drops its target's reads, which is what reads computed at each
+    close would give, the outer's body being unlowered there; (b)'s inner entry lacks the
+    outer's parameter and `ck-fn` refuses the jump.
   - C4, reads at their types: a continuation reading a `Str` binder, a data binder and a
     branch field, the judge printing each read's type against the definition's; `ck-fn`
     accepts. Mutant M4: the fill pass types a branch field by the first constructor of
@@ -271,12 +292,11 @@ stopped and reported with the sizes and the first differing byte.
     `lowering-and-emit`. When it lands, the fill pass reads a marked type off its
     definition with no change, and C4 gains a marked read.
   - a read's `tt-word` type unproved by the checker (PRB-74): `enforcement/N15`.
-  - Probe 3's sources (`x18w/reads.prog`, `x18w/reads.py`, `x18w/probe.out`,
-    `x18w/out.txt` under this session's scratchpad,
-    `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/`)
-    are in no `records/probes/` archive; the design reads them as gone (`:36-40`) and
-    they are present. Archiving them is a session's clerical step; Probe 1's fixtures and
-    `ntcase.py` are gone, and C1 rebuilds Probe 1 from the design.
+  - Probe 3's sources (`x18w/reads.prog`, `x18w/reads.py`, `x18w/remap.py`,
+    `x18w/probe.out`, `x18w/out.txt`) are archived in
+    `records/probes/session-5ac3cc62-x18.tar.xz` at `d4c0f2ac`, beside `x18old/`, the
+    re-audit's blob and roots at `14d653d2`. Probe 1's fixtures and `ntcase.py` are gone
+    (design `:36-40`), and C1 rebuilds Probe 1 from the design.
   - owed research, for `research` runs: how `javac` or ASM's `COMPUTE_FRAMES` derives a
     method's stack map frames from the finished body; how GHC's occurrence analyser
     settles a join point's free variables (FD-201 pins `GHCOCCANAL`, unread for this).
@@ -287,3 +307,66 @@ stopped and reported with the sizes and the first differing byte.
   2 and 7; [[arcs/parts/lowering-and-emit-LE52]] (`E319`); `E280`, `E294`, `E83`, `E301`;
   [[arcs/enforcement-arc]] `N8`, `N15`; `records/findings.md` FD-19, FD-183, FD-201;
   `records/author-calls.md:545-546`, `:549`, `:551`, `:775`, `:776`, `:781`.
+
+## 6. SPEC audit, 2026-11-18
+
+`pipeline-audit` at SPEC level, at `HEAD` `d4c0f2ac`. **Verdict: PASS.** No blocking FLAG.
+`git diff --stat bacbaf98 d4c0f2ac -- lib prog bin` is empty, so §2's reading and Probe 3
+stand. Nothing is built: `lib/lowering/passes.chiral`, `tools/test/cont-case.sh` and
+`prog/gate-cont-case.chiral` are absent.
+
+- **Probe 3 was captured.** `records/probes/session-5ac3cc62-x18.tar.xz` holds `x18w/`
+  (`reads.prog`, `reads.py`, `remap.py`, `probe.out`, `out.txt`), and `probe.out`'s summary
+  line is step 0's. §5 read the probes as unarchived and §2 cited a session scratchpad;
+  both now cite the archive.
+- **The fill pass on nested cases.** Traced on the three shapes of C3 against
+  `lower.chiral:357-431`. The label and the parameter are drawn before the arms and the
+  body is lowered after the push, so "below the parameter" is "drawn before the case";
+  an arm's registers of an earlier sibling sit below a later parameter and are never
+  read past their arm. Bodies are filled before scopes, and a jump only names a label
+  whose scope encloses it, so every target's reads exist when the jump is met, at any
+  depth. The timing change from question 13 is now listed as §2's one refusal. The
+  type rule named three instructions with no annotation (`i-bnew`, `i-bget`, `i-blen`):
+  as written, a read of a `bbuf-get` result had no type and its def would have skipped
+  under `p-cont`. FIX: the checker's types for the three, and the branch's data named
+  through `E294`'s `dn`.
+- **No cap on reads.** Held against `E319`'s SPEC: the halts at `ti-cont` and erasure
+  count parameters (`:186-191`, `:275-277`); a jump loads one source and stores one
+  parameter by `emit-args-res` and `stp`, so the parallel move has one element and no
+  cycle; `store-params` writes every function parameter's slot at entry
+  (`emit-core.chiral:554-558`, `:570`), so a read in a slot holds on the slot path under
+  `rd-truthful` and `rd-param`. FIX: "a read costs no move" scoped to the slot path,
+  `p-packed` placing reads by the certificate; the 32 outlines past six now read as jumps
+  of one source.
+- **Step sizing and the build rule.** Each of steps 1 to 3 is one commit; steps 1 and 3
+  carry the rule and their first agreement, `C1 == C2` with emission shown unchanged and
+  `C2 == C3`. FIX: step 2 states why it runs no generations.
+- **Phase 120.** Free: `run_phase` lines end at 100 at `HEAD` and in the working copy,
+  whose uncommitted hunk (`run_phase 46`, another lane's) claims nothing past it; 117,
+  118 and 119 are `E316`'s, `E318`'s and `E319`'s; `E321`'s SPEC, untracked, claims no
+  phase.
+- **Gate rows and mutants against the design.** The ledger row's checks map to C1, C2,
+  C3, C5, step 3's grade and image figures; its three mutants to M1, M2 and M3. FIX: M3
+  as drafted closed too early, convicted on (a) and (c) and inert on (b); the ledger's
+  mutant closes too late, so M3 is now that one on (b), the drafted one stays as M3e on
+  (a) and (c), and M8 convicts the fill pass dropping a target's reads on (b), whose
+  fixture now has the outer reading a register the inner does not. M1's cut equals the
+  binder environment on C2, said so.
+- **Before `N8`.** §4 states it: `ck-fn` reaches only Phase 120's fixtures and C5's
+  census copy, as `E319`'s SPEC leaves to this producer (`:235-237`).
+- **Citation truth.** Opened at `HEAD`: `lower.chiral:17`, `:21`, `:108-115`, `:124`,
+  `:158-161`, `:211-212`, `:239`, `:288-476`; `optimize.chiral:28-29`, `:149-172`;
+  `check.chiral:138-145`, `:261-268`, `:305-344`; `ssa.chiral:15-52`;
+  `compile-back.chiral:15-21`, `:137`, `:239-249`, `:267`, `:367-377`, `:398`;
+  `prog/optimizer-census.prog:160`; `prog/e259-region-buffer.prog:52-63`, `:126`;
+  `tools/test/opt-census.sh:59-62`, `:73-87`, `:292-298` (FIX from `:294-297`);
+  `judge.sh:51`; `tal-check.sh:98-104`; `working-discipline.md:15-50`, `:35-41`, `:72`;
+  `E280` SPEC `:134-144`, `:165-170`; `E319` SPEC `:121-131`, `:186-191`, `:235-237`,
+  `:275-277`; `E83` SPEC `:271`; `E294` SPEC `:30-39`; LE52 `:306-317`, `:349`,
+  `:353-356`; the design's `:36-40`, `:81`, `:96-125`, `:156-196`, `:273-289`,
+  `:392-424`, `:440-471`; `records/author-calls.md:545-546`, `:549`, `:551`, `:775`,
+  `:776`, `:781`; FD-19's route, FD-183's pins as quoted, FD-201's `GHCOCCANAL`. FIX: the
+  `tt-case` row read `E83`'s field as landing beside `E294`'s, where `E294` stops `E83`
+  for a revisit in which it gives way.
+- **Prior art.** §2 names FD-183 and FD-19 and the queries run for when a producer
+  computes a frame; the owed research stays §5's.
