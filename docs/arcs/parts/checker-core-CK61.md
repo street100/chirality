@@ -60,7 +60,7 @@ peak 16 MB.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| `load-def`, the four-item form: infers the type a universe, conses a new entry with `sig-add-global`, checks the body. Reads no existing entry | `lib/module/loader.chiral:392-405`, `:79-80` | IMPLEMENTED | `handle-def4`, `lib/surface/parse.chiral:651-668`; `load-items`, `loader.chiral:803` |
+| `load-def`, the four-item form: infers the type a universe, conses a new entry with `sig-add-global`, checks the body. Reads no existing entry | `lib/module/loader.chiral:392-405`, `:79-80` | IMPLEMENTED | `handle-def4`, `lib/surface/parse.chiral:651-668`; `load-items`, `loader.chiral:797-805` |
 | `load-declare`: installs `name:ty` with the placeholder body `(t-type 0)`. Reads no existing entry | `lib/module/loader.chiral:420-428` | IMPLEMENTED | `handle-declare`, `lib/surface/parse.chiral:693-712` |
 | `load-finish`: looks the type up, checks the body, replaces the body in place. Cannot tell a pending declare from a defined name | `lib/module/loader.chiral:435-443`, `sig-set-global-body` `:93-94` | IMPLEMENTED | `handle-finish`, `lib/surface/parse.chiral:676-685` |
 | every lookup takes the first entry, the newest | `sig-global-ty`, `lib/typing/kernel.chiral:402-403` | IMPLEMENTED | `infer` on every `t-global` |
