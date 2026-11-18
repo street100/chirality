@@ -56,7 +56,7 @@ arc's `goal` field as `UNWRITTEN`, and it is an author call.
 | [[goals/local-ai]] | stated 2026-09-01, unbuilt in this tree | [[arcs/transport-arc]], [[arcs/scriba-arc]], [[arcs/tuning-arc]], [[arcs/unit-lane-arc]], [[arcs/orchestration-engine-arc]], [[arcs/memory-discipline-arc]], [[arcs/runtime-loading-arc]] |
 | [[goals/native-stack]] | in flight: all four conditions hold an arc | [[arcs/native-protocol-arc]], [[arcs/native-window-arc]], [[arcs/native-document-arc]] |
 | [[goals/display]] | stated 2026-09-04, unbuilt: two arcs opened, three conditions unopened | [[arcs/display-calculus-arc]], [[arcs/terminal-arc]] |
-| [[goals/own-web]] | stated 2026-09-05, unbuilt: three arcs opened, two conditions unopened | [[arcs/vocabulary-arc]], [[arcs/canvas-arc]], [[arcs/crypto-primitives-arc]] |
+| [[goals/own-web]] | stated 2026-09-05, unbuilt: three arcs opened, two conditions unopened; condition 3 named shrednet 2026-11-18 | [[arcs/vocabulary-arc]], [[arcs/canvas-arc]], [[arcs/crypto-primitives-arc]] |
 | [[goals/emitted-speed]] | stated 2026-09-08, unbuilt: one arc opened, four conditions unopened | [[arcs/emitted-speed-arc]] |
 | [[goals/coding-agent]] | stated 2026-09-08, half built: two arcs opened, three conditions unopened | [[arcs/coding-turn-arc]], [[arcs/tool-authority-arc]] |
 | [[goals/ownership-and-trust]] | deferred out of scope 2026-08-31 | [[arcs/ownership-and-trust-arc]], deferred with the track |
