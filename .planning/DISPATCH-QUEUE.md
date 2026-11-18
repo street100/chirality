@@ -1630,3 +1630,5 @@ Supersedes the 2026-11-09 block for what moved; every "Added after" note since s
 - `enforcement/N8`'s "187 L, zero importers" for `eval` belongs to the enforcement lane.
 
 Observed and not touched: an uncommitted `tools/test/run-tests.sh` edit in the working tree, not this lane's, removes Phases 65 and 90.
+
+**Added after LE57's DESIGN audit: PASS.** The re-check widens to every def holding a lambda-headed call. The memory finding is traced: two closure arms refusing make `ca-round` run a second whole compile round, and since the arena never frees, the peak doubles (1,110 MB against 662 MB). The compile completes. LE57's SPEC re-runs the trace on E316's output. Whether a refused arm should cost a second round at all is a memory-discipline question: `memory-discipline/M2` (E82's phase scope) is where a round's allocations would be freed, so it is recorded against M2 and gets no new row.
