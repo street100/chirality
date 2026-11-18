@@ -334,7 +334,7 @@ Docs only, after step 3's gate:
     `profile-target.sh`, `row.sh`, `syscall-manifest.sh`). No judge deadline is
     involved, and inside the suite no line is written. Home:
     `baseline-alignment/AL14` (`docs/arcs/baseline-alignment-arc.md:183`),
-    which owns PRB-224 (`records/lenses/problems.md:2943`). Step 2's two lines
+    which owns PRB-224 (`records/lenses/problems.md:2944`). Step 2's two lines
     are the pattern.
   - A cap of a nested run's own. The design ruled it out (Q2). It would need a
     leaf for contain's payload and for E241's caller, which is a `lib/` change
