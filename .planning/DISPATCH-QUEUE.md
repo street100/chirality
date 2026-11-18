@@ -1516,3 +1516,10 @@ Queue, this lane:
 - **MO204**: `research` pinning LE50's prior art for its retype, LLVM dead-argument elimination and GHC absence analysis.
 - `X11`'s SUPERSEDE is the author's call at `:781`.
 - `:773` NARROWED to (b) stamps or (a′) a typed address read, and is with the author.
+
+**Added after `:773` ruled (b), stamps** (direction quoted on the row). Every identity, hash or navigation a primitive needs today is built as a seat with one contract, so a keyed instance from the crypto line drops in later: `key-custody/KC81`'s navigation under a key, the memory-encryption research `KC6`, and the CHERI floor `ownership-and-trust/O11`. The seats named so far:
+- `CK54`'s stamp: its contract is distinctness, and a keyed permutation of the counter can replace it.
+- `LE53`'s hash: a keyed hash.
+- `LE55`'s residency: zeroization.
+
+**MO205**: `revisit` of `CK54` onto Shape D (stamps), carrying the seat. **MO206**: `LE50` redesign, the third pass. A function passed as a value or stored in a field keeps its signature, through a wrapper for escaping uses; that is LLVM dead-argument elimination's rule for functions whose address is taken, and GHC's worker/wrapper. The gate must also tell the fixpoint from one pass (`fx9`). §5 cites PRB-70 and `:558`.
