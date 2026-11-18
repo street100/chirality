@@ -1589,3 +1589,8 @@ Supersedes the 2026-11-09 block for what moved; every "Added after" note since s
 **Running:** the X22 design, the LE59 design, the X18 revisit.
 
 **Owed:** E319 SPEC, LE51 mint after `:782`, MO207 erasure bank, the guard set's designs (other lanes), the KC95 research.
+
+**Added after `X22` designed** (contification over return locations, on the typed pool between E318 and E264; 671 of 1,499 compiler functions plus 213 of 269 constants contified, against E306's 148 plus 213).
+- `E296`'s wait on `E306` transfers to X22's element at its mint.
+- The `x11r/` probe cited by `:781` and E306's SPEC is in no archive; X22 re-derived its figures (`records/probes/session-5ac3cc62-x22.tar.xz`).
+- **MO210**: DESIGN audit of `X22`.
