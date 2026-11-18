@@ -1419,7 +1419,7 @@
 
 ### PRB-101 a closure returned across a def boundary drops its captured linear value to ω
 
-- state:    OPEN
+- state:    OPEN for the no-closure half; the closure half FIXED 2026-11-18 by `E260` (`2409f649`, Phase 64 R1, R2, R3)
 - author:   unreviewed
 - note:     none
 - level:    element
@@ -1429,7 +1429,7 @@
 - measured: **narrowed 2026-11-06 by `records/concurrency.md` CN-02.** With the handle bound to a binder the grade holds and `(twice (mk a))` refuses with `field binder usage mismatch`; the escape is a closure over a call result that is never bound, as the probe above's `(backend-open …)` was **2026-11-06, later: the narrowing is falsified.** At `3c373a40`, `bin/chirality check` prints OK at exit 0 on `tools/test/samples/punch/reject_unbound_linear_drop_at_omega.prog`, where `(drop Fd (adopt-fd 5))` takes the fresh `Fd` at an ω type parameter and drops it, on `reject_unbound_linear_used_twice.prog`, where `use2` applies a linear consumer twice to one `(adopt-fd 5)`, and on `reject_partial_app_bound_omega.prog`, where `(cl2 (adopt-fd 5))` is bound at an ω let and applied twice. The first two build no closure at all, and the third is a partial application. The shape is any never-bound call result at an ω seat, including a type variable instantiated at a linear type, which is PRB-127's case.
 - evidence: re-runnable: the two probes above, fed to `bin/chirality check`. `prog/prapanca/backend.chiral:44`, `docs/arcs/parts/memory-discipline-M8.md` §2 S14 and S16, `docs/examples/E39-effect-row.md:157-159`
 - checked:  2026-09-30
-- owner:    `checker-core/CK20`, unminted, homed 2026-09-30 by `records/checker-core.md` CK-05. Every linear handle (`Backend` and the other linear porttypes) can be used twice through a returned closure until it is fixed. ⚑ Corrected 2026-09-30: `memory-discipline/M8` now carries an unrestricted region handle under `M9`'s seal, so neither waits on this row. ⚑ 2026-11-07: RESCOPED by `records/checker-core.md` CK-11; `CK20` keeps the closure half and `checker-core/CK35` takes the no-closure half with PRB-127
+- owner:    `checker-core/CK20`, unminted, homed 2026-09-30 by `records/checker-core.md` CK-05. Every linear handle (`Backend` and the other linear porttypes) can be used twice through a returned closure until it is fixed. ⚑ Corrected 2026-09-30: `memory-discipline/M8` now carries an unrestricted region handle under `M9`'s seal, so neither waits on this row. ⚑ 2026-11-07: RESCOPED by `records/checker-core.md` CK-11; `CK20` keeps the closure half and `checker-core/CK35` takes the no-closure half with PRB-127 ⚑ 2026-11-18: `E260` built the closure half and the partial-application fixture; the no-closure half, a type variable carrying no linearity, stays with `checker-core/CK35`
 - from:     none
 
 ### PRB-102 the reader accepts bidirectional controls, invisible characters and confusable letters in source
@@ -2935,6 +2935,7 @@
 ### PRB-223 a phase reds on machine load: contain's admission wait counts against a compile deadline, and its stderr lines are read as a fixture's diagnostic
 
 - state:    FIXED
+- author:   unreviewed
 - found:    2026-11-18, by the `E313` and `E315` builds (session 294b32ac), each run beside another worktree's suite
 - measured: two suites were admitted at once (`chirality-contain-1432` and `-4782`, each capped at 3072 MB, with 7,265,860 kB available), so admission did not serialize them. Child compiles under `bin/chirality` then waited for their own 1024 MB admission, and the wait ran inside the phase's deadline: Phase 71 R1 to R6 and Phase 12 S1 to S3 read "did not build: timed out" and are green when run alone. Phase 12's `gtf-diag` (`prog/gate-test-floor.chiral:253-264`) takes the first stderr line as the fixture's diagnostic, and that line can be `contain.sh: waiting for 1024 MB to fit ...` (`tools/contain/contain.sh:112`), so a KNOWN_RED pin reads as changed. Both reds come from the machine's load, not from the code. Fixed 2026-11-18 by `E329`: the child is spawned with an empty envp, and `contain.sh` now reads nesting from the caller's `/proc/self/cgroup` path, so the compile execs in place under the judge's group, waits for no admission and writes no line. Beside a 2048 MB contained run, where a bare 1024 MB call is refused, Phase 12 reads 49 passed, 0 failed and Phase 71 12 passed, 0 failed (`records/baseline-alignment.md` BA-50)
 - checked:  2026-11-18
@@ -2943,7 +2944,17 @@
 ### PRB-224 a shell phase run alone captures contain.sh's exit line in the stderr it judges
 
 - state:    OPEN
+- author:   unreviewed
 - found:    2026-11-18, by the `baseline-alignment/AL13` design (`docs/arcs/parts/baseline-alignment-AL13.md:169-175`)
 - measured: seven phases under `tools/test/` capture the front door's stderr: `check-cli.sh`, `extern-honesty.sh`, `membrane.sh`, `linear-mint.sh`, `profile-target.sh`, `row.sh`, `syscall-manifest.sh`. Inside the suite they inherit `CHIRALITY_CONTAINED` and no contain line is written. Run bare, as a build agent re-runs one phase alone, each compile is contained on its own and its `contain.sh: rc=... peak=...` line lands in the captured stderr, so a pinned diagnostic can read as changed. No deadline is involved
 - checked:  2026-11-18
 - owner:    `baseline-alignment/AL14`
+
+### PRB-225 the blob reader walks a marked arrow's binder names as references
+
+- state:    OPEN
+- author:   unreviewed
+- found:    2026-11-18, by the `E260` build (session 294b32ac)
+- measured: `bo-w` in `lib/evidence/blob-owner.chiral:331` sends only `->` and `=>` heads to `bo-w-arrow`, which binds each `(q x T)` binder's name before walking the rest. Since `E260` the surface also spells `->1` and `=>1`; those fall to `bo-ws`, which walks every item, so a marked arrow's binder names are read as references to definitions of the same name. No phase reddened (Phase 44, `user-refusal.sh`, green at `2409f649`); a binder named like a def would draw a false edge.
+- checked:  2026-11-18
+- owner:    `crypto-primitives/K76`
