@@ -1594,3 +1594,5 @@ Supersedes the 2026-11-09 block for what moved; every "Added after" note since s
 - `E296`'s wait on `E306` transfers to X22's element at its mint.
 - The `x11r/` probe cited by `:781` and E306's SPEC is in no archive; X22 re-derived its figures (`records/probes/session-5ac3cc62-x22.tar.xz`).
 - **MO210**: DESIGN audit of `X22`.
+
+**Added after E319's SPEC audit: PASS, audited.** The seventh-parameter gap closes inside E319, where `ti-cont` halts by name past six. The comment at `lib/lowering/x64/mach.chiral:35`, which says `stp` "may halt", is false on x64. A comment-only edit owes the rebuild, so it rides the next build that touches that file. Commit `35714ecb`'s "26 walkers" re-measures at 22 sites plus two inner matches.
