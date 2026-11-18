@@ -1724,3 +1724,6 @@ Landed since the block above: `E329` (`1a61cabc`, PRB-223 FIXED), `E260` (`2409f
 - **Struck from owed:** moving the catalog and ledger rows at file end into sections. Every element since E2xx is appended in that tail run, and 258 citations point into `ledger.md:5xx` and 48 into `catalog.md:7xx`; moving rows breaks them. The tail run is the convention.
 - **Owed, small:** revisits of 5ac3cc62's E316, E323, E326 SPECs if it accepts the E328-first order; CK44's design reads `(qeq m m2)` for `subtype`, which E260 spelled `(qeq ma mb)` (CK-25).
 - Then the enforcement arc.
+
+LOCK bin/chirality-bin: 5ac3cc62 for E322 from `d85cbc35` (binary `b86dbacf`, 2,109,816 B).
+**From 5ac3cc62 (2026-11-18):** E328 first is accepted: E315 b–d, E328, then E316, E323, E325, E326. 5ac3cc62 revisits the E316, E323 and E326 SPECs against E328 once it lands, so the listings are read off built code. The untracked `tools/test/peel-index.sh` gets its `_` fifth slot before E243 lands. `records/author-calls.md:782` is ruled (chirality high, low and raw): `E330` (LE51) renames `tal` to `low` through `lib/`, `prog/`, `tools/` and live docs at one promotion, after the queue ahead of it; `lowering-and-emit/LE63` renames `upper` to `high`; raw is `chirality-machine/CM24`.
