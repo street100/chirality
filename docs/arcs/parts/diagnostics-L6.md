@@ -5,7 +5,7 @@ title: every call through `nb-bslice` is shown in range or repaired before `E176
 kind: law
 origin: new
 req: 5
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -59,13 +59,13 @@ is not counted.
 |---|---|---|
 | the ruling: trap, never a wrong value | `records/author-calls.md:97`, *"E: trap"* | ruled 2026-10-01 |
 | the class split: *no access leaves its buffer* is ENFORCED once every access path traps; *no reachable call traps* is cell J, owned by `enforcement/N18` to `N22` | `records/author-calls.md:96`, ruled *"(c) Two properties"*; restated at `docs/arcs/parts/diagnostics-L5.md:732-735` | ruled |
-| the trap's design, its three codes and status 70 | `docs/elements/specs/E176-str-sub-bounds-SPEC.md:18-31`, `:114-166` | SPEC draft |
-| step 3 waits on this row; the C3 compile is the first run by the trapping routine, and a `bounds:` line at that compile is a call this row missed | E176 SPEC `:198`, `:361-364` | SPEC draft |
+| the trap's design, its three codes and status 70 | `docs/elements/specs/E176-str-sub-bounds-SPEC.md:18-31`, `:114-166` | SPEC audited |
+| step 3 waits on this row; the C3 compile is the first run by the trapping routine, and a `bounds:` line at that compile is a call this row missed | E176 SPEC `:198`, `:361-364` | SPEC audited |
 | the two class-C3 sites of `L5`, `str-starts-with` and `complete-prefix`, repaired by Shape β in step 3 | E176 SPEC `:104-108`, `docs/arcs/parts/diagnostics-L5.md:679-692` | E176's, out of this row |
 | the earlier counts: 87 class-C2 `str-sub` sites and 115 unclassified `bslice` calls on 2026-09-10 | `docs/arcs/parts/diagnostics-L5.md:124-137` | stale, `prog/` has grown |
 | the SPEC's count: 294 `str-sub` and 131 `bslice`, 270 C2 by the end argument alone | E176 SPEC `:92-101`, `:109-112` | reproduced below, and re-classified on all three bounds |
 | `and`, `or` and `if` are strict prelude functions | `lib/prelude/prelude.chiral:169-177`; the comment at `:175` | built |
-| a strict `and` already cost the checker: 18 kernel sites rewritten as nested cases, a lazy `and` refused | `docs/arcs/parts/checker-core-CK44.md:188-195` (Shape B), `:211-215` (the call); catalog `E287` | designed |
+| a strict `and` already cost the checker: 18 kernel sites rewritten as nested cases, a lazy `and` refused | `docs/arcs/parts/checker-core-CK44.md:188-195` (Shape B), `:211-215` (the call); catalog `E287` | ledger `design` |
 | the refinement fragment: atoms over a constant or a bare in-scope variable | `docs/definitions/status-ledger.md:230`; `(refine I64 (<= (str-len s)))` refused, `docs/arcs/parts/diagnostics-L5.md:164` | built; widening is `enforcement/N22`, open (`docs/arcs/enforcement-arc.md:576`) |
 | `E275` adds `band`, `bor`, `bxor`, `shr` transfer functions; `+` stays unproved | `docs/elements/ledger.md:528`; catalog `E275` | built |
 | `E286`, a refined want through case arms | `docs/elements/ledger.md:539` | `design`, unbuilt |
@@ -100,6 +100,21 @@ The 122 sites it leaves are read by hand, one verdict each, in
 `scratchpad/l6/verdicts.tsv`; the merged table is `scratchpad/l6/final.tsv`.
 Roots are the 115 `.prog` entries and the 58 `prog/` modules nothing imports,
 173 in all; `prog/compiler.prog`'s closure is 66 files.
+
+**Re-run by the design audit**, 2026-11-18 at `HEAD` `ec69de0e` over
+`git archive HEAD lib prog`, under the same cap: every one of the 425 rows
+identical, the merge with `verdicts.tsv` identical, 146 s, peak 386 MB. The
+tool's count of invariant candidates moved from 784 to 444 between the two
+runs with every verdict equal, so its candidate order is not fixed; step 1
+fixes it before the re-take at step 6 is compared against this table.
+
+**Outside the population, named.** The row and E176 SPEC `:198` name `lib/` and
+`prog/`. Tracked fixtures under `tools/test/samples/` hold 16 more calls in 13
+files, and the program text of four gate scripts (`crypto.sh`, `doc.sh`,
+`pin.sh`, `span-over.sh`) 10 more. Each runs in the suite on the inputs its
+gate feeds it, so the suite E176 step 3 runs under the trapping binary is their
+witness, and a `bounds:` line there is the finding E176 SPEC `:362-364` stops
+on.
 
 **The classes.** C1: in range by construction, from structure alone. C2: in
 range by a guard a reader can verify, at the site's path or in a contract the
@@ -239,7 +254,19 @@ the inference the census uses for parameter contracts.
   - **Strict `and`, 10:** the guard and the slice become a nested `case`, the
     form `checker-core/CK44` took for the same defect in the kernel
     (`docs/arcs/parts/checker-core-CK44.md:211-215`) after refusing a lazy
-    `and` (`:188-195`).
+    `and` (`:188-195`). The nesting alone guards the slice at 5:
+    `rg-ends?`, `grc-ends` and `ends` (`k <= n` gives the start, `k >= 0` the
+    order), `rg-top-prog?` (a total `str-starts-with` gives the length), and
+    `gsr-layout-ok` (`gsr-tailoff` is 793862, so `gsr-tailoff < blen o` gives
+    the 5 bytes). At the other 5 the sibling does not bound the slice, and the
+    nested arm takes a length test as well: `gi-exit-at`, `gtf-exit-at` and
+    `gtf-rej-line` test `k1 + 2` or `k1 + 3` against the line's length, since
+    `gi-digits` and `gtf-digits` stop at `len l`; `gsh-layout-ok` tests
+    `gsh-invoff + 4 <= blen o`, since `gsh-mlines-ok` shows only
+    `blen o > gsh-invoff - 1`; `gur-own-key` tests `18 <= len root` itself,
+    since the `lib` arm at `prog/gate-user-refusal.chiral:129` shows only 11.
+    Nesting at `:129` is what repairs Phase 44: `prog/wield.prog` fails the
+    `lib` test and never reaches the slice.
   - **Input, 14:** 12 parsers gain a length test whose failing arm returns the
     parser's own refusal, the arm each already takes on its other malformed
     input (`wsplit1` returns `none` on a short buffer at
@@ -250,10 +277,24 @@ the inference the census uses for parameter contracts.
   - **Reversed range, 1:** `str-trunc` states its own answer below width one.
   - **Cursor, 23:** shown in range at the producers: each of the 25 zipper
     constructions and 19 motions read for `0 <= off <= len text` given it on
-    entry, and a producer that fails it repaired at the producer. A slice site is
-    edited only if its producer cannot be.
+    entry. The reading edits no file. It is recorded in the census record, one
+    line per construction and motion naming what keeps the bound, and it turns
+    the 23 sites into C2 verdicts resting on that record. `prog/scriba` is the
+    scriba arc's code ([[arcs/scriba-arc]]), and another lane holds edits in it
+    in the shared tree, so a producer the reading finds failing is not repaired
+    by this element's build: it goes to the scriba arc as a request, a row there
+    naming the producer and the input that breaks the bound, and E176 step 3
+    waits on that row as it waits on this element. `str-trunc` (step 4) is the
+    one `prog/scriba` edit this element makes, a guard inside one function, as
+    E176 step 3's β edits `prog/scriba/completion.chiral`.
   - The census tool and its record are committed, and re-run at the `HEAD` step
-    3 builds on, wanting the C3 set equal to `L5`'s two.
+    3 builds on, wanting the C3 set equal to `L5`'s two, the cursor sites
+    counted by the producer reading. The re-take carries run mutants that turn
+    it red: the tool run over a copy of that tree with one unguarded call
+    added, `(str-sub s 0 3)` in a module's body, must list it as C3, and over
+    a copy with `rg-ends?`'s nesting undone back to a strict `and`, must list
+    that slice as C3. A census that lists neither is looking at nothing, and
+    step 3 does not start on it.
 - **Costs:** about 25 functions in 16 files for the guards and helpers, plus the
   producer reads. None of the 16 is in the compiler's closure (the census's
   "reached from" column), so no step promotes. One phase.
@@ -292,9 +333,9 @@ the inference the census uses for parameter contracts.
   cell J and has an owner. Shape 4 removes the order E176's SPEC states. The
   row is not `direct`: the cursor family's reads and the phase's rows choose
   per site, so it goes to `design-to-spec`.
-- **Repair counts:** guard rewritten **23** (10 strict `and`, 12 input, 1
+- **Repair counts:** guard rewritten **23** (10 strict `and`, 5 of them with a length test added, 12 input, 1
   reversed range); caller moved to a total helper **2**; refinement **0**;
-  shown in range at the producers **23**, edited only where a producer fails.
+  shown in range at the producers **23**, a reading recorded, and a producer that fails it a request to the scriba arc.
   `L5`'s 2 stay E176 step 3's.
 
 | # | Question | Disposition | Rationale / owner |
@@ -303,9 +344,9 @@ the inference the census uses for parameter contracts.
 | 2 | The repair form for a strict-`and` guard | **RESOLVED** | Nested `case`, `docs/arcs/parts/checker-core-CK44.md:211-215`; a lazy `and` refused at `:188-195` for its reach over 859 sites |
 | 3 | The repair form for a parser over short input | **RESOLVED** | The parser's own refusal arm, as `wsplit1` takes at `lib/protocol/wire.chiral:35-36`; a function whose type holds no refusal moves the test to its decoder. The SPEC names the arm per site |
 | 4 | A refinement on the arguments | **DEFERRED** to `enforcement/N18` (`designed`, `docs/arcs/enforcement-arc.md:572`) and `enforcement/N22` (`open`, `:576`) | `>= 0` on the start repairs 6 of 50 for 215 edits; the end and the order need `(str-len s)` as an atom, `N22`'s |
-| 5 | A one-off record or a standing gate | **RESOLVED**: one-off record, re-taken once at step 3's `HEAD` | `records/author-calls.md:96` gives *no reachable call traps* to `N18` to `N22`; a census phase would own it a second time, the stand-in `.planning/protocol/reconcile.md:102` (Proper or not at all) refuses |
+| 5 | A one-off record or a standing gate | **RESOLVED**: one-off record, re-taken once at step 3's `HEAD` | `records/author-calls.md:96` gives *no reachable call traps* to `N18` to `N22`; a census phase would own it a second time, the stand-in with the proper thing deferred that `PRINCIPLES.md:251-253` refuses |
 | 6 | One element, or part of `E176` step 3 | **RESOLVED**: one element, landing before step 3 | No repair file is in the compiler's closure, so none promotes; E176 SPEC `:198` orders step 3 after this row |
-| 7 | The cursor family: shown or repaired | **RESOLVED**: shown at the producers | The row's own words, *"shown in range or repaired"*; the slice sites are correct whenever the invariant holds, and a producer that breaks it is the defect |
+| 7 | The cursor family: shown or repaired | **RESOLVED**: shown at the producers, a reading recorded; a failing producer a request to the scriba arc | The row's own words, *"shown in range or repaired"*; the slice sites are correct whenever the invariant holds, and a producer that breaks it is the defect, in code [[arcs/scriba-arc]] holds |
 | 8 | `str-trunc` below width one | **RESOLVED** | A caller stating its own total answer is `L5`'s β (`docs/arcs/parts/diagnostics-L5.md:560-571`); `records/author-calls.md:97` governs what `nb-bslice` returns and is not stretched to callers |
 | 9 | The position sweep | **RESOLVED**: none owed | The row designs no primitive; its helpers are `str-starts-with`, built |
 | 10 | What the dynamic witness adds | **RESOLVED** | §2 last subsection: the C3 compile and the suite reach the compiler and the gates after the promotion; the census reaches the unrun roots, the unfed inputs and the unreached module before it |
@@ -317,7 +358,7 @@ operation runs whatever the guard says. The census found 10 slices in it, and
 row is the register's; this run writes only its artifact.
 
 **Owed outside this file, none written by this run:** the E176 SPEC's residue
-line *"the audit of the 270 C2 calls"* (`:41-42`, `:109`) reads 50 C3 once this
+line *"the audit of the 270 C2 calls"* (`:508`; the population at `:109`) reads 50 C3 once this
 design passes audit; `docs/arcs/diagnostics-arc.md:280`'s counts (87, 115) are
 stale against §2.
 
@@ -333,20 +374,20 @@ stale against §2.
   `docs/elements/specs/`, `docs/arcs/parts/` and `.planning/` (`grep -rn -E
   'Phase 116|phase 116|run_phase 116'` finds nothing; 114 and 115 are taken).
 - **Catalog row:**
-  `| E<NN> | **Every call through nb-bslice is shown in range before the trap ships**: a committed census classifies every str-sub and bslice call in lib/ and prog/ on its three bounds (C1 80, C2 295, C3 50 at e7ee1e97); 23 guards rewritten (10 strict-and guards as nested cases, 12 parsers given a length test that returns their own refusal, str-trunc below width one), 2 callers moved to str-starts-with, scriba's cursor offset shown in range at its 25 constructions and 19 motions; the census re-taken at the HEAD E176 step 3 builds on, wanting only L5's two | law | libc++ hardened mode's rollout and Houdini (Flanagan and Leino 2001), research owed; FD-63, FD-137 | internal | E176 step 3 makes an out-of-range nb-bslice request exit 70; 48 calls today read past their buffer or reverse their range on inputs the suite never feeds, 10 of them behind a strict and, and gur-own-key would redden Phase 44 on the promoted binary | SH |`
+  `| E<NN> | **Every call through nb-bslice is shown in range before the trap ships**: a committed census classifies every str-sub and bslice call in lib/ and prog/ on its three bounds (C1 80, C2 295, C3 50 at e7ee1e97); 23 guards rewritten (10 strict-and guards as nested cases, 5 of them with a length test, 12 parsers given a length test that returns their own refusal, str-trunc below width one), 2 callers moved to str-starts-with, scriba's cursor offset shown in range at its 25 constructions and 19 motions, a reading recorded, a failing producer a request to the scriba arc; the census re-taken at the HEAD E176 step 3 builds on, wanting only L5's two, with two run mutants red | law | libc++ hardened mode's rollout and Houdini (Flanagan and Leino 2001), research owed; FD-63, FD-137 | internal | E176 step 3 makes an out-of-range nb-bslice request exit 70; 48 calls today read past their buffer or reverse their range on inputs the suite never feeds, 10 of them behind a strict and, and gur-own-key would redden Phase 44 on the promoted binary | SH |`
 - **Ledger row:**
-  `| E<NN> | string | design | Every nb-bslice call shown in range before E176's trap: census record, 23 guards, 2 helper callers, the cursor invariant shown at its producers; Phase 116 | diagnostics/L6, records/author-calls.md:97 | SH |`
+  `| E<NN> | string | design | Every nb-bslice call shown in range before E176's trap: census record and its re-take with two run mutants, 23 guards, 2 helper callers, the cursor invariant shown at its producers; Phase 116 | diagnostics/L6, records/author-calls.md:97 | SH |`
 - **Steps, each landing with its rows:**
 
   | step | what | files | size |
   |---|---|---|---|
   | 0 | re-checks: the census re-run at `HEAD`, Phase 116 and the names free | none | none |
-  | 1 | the census tool and its record committed, the 50 C3 as the worklist | a data tool under `tools/`, one `records/` file | M: the scratch tool is about 650 lines; the record one row per C3 and the counts |
-  | 2 | the gates: 9 strict-`and` guards and `gp-cut`'s length test | 8 `prog/gate-*.chiral` | S: about 40 lines; each gate's own phase green |
+  | 1 | the census tool and its record committed, the 50 C3 as the worklist, the tool's candidate order fixed | a data tool under `tools/`, one `records/` file | M: the scratch tool is about 650 lines; the record one row per C3 and the counts |
+  | 2 | the gates: 9 strict-`and` guards, 4 of them with a length test, and `gp-cut`'s length test | 8 `prog/gate-*.chiral` | S: about 50 lines; each gate's own phase green |
   | 3 | the parsers: `apc` 5, `wire` 3, `eval` 2, `pin-text` 1 | 4 `lib/` files outside the closure | S: about 50 lines |
   | 4 | the programs: `resolve.prog` and `wl-client` onto `str-starts-with`, `shape-census`'s `ends`, `str-trunc` | 4 files | S: about 20 lines |
-  | 5 | the cursor invariant shown at 25 constructions and 19 motions, a failing producer repaired | scriba, the record | M: reads dominate; edits only where a producer fails |
-  | 6 | the census re-taken at the `HEAD` step 3 builds on, C3 equal to `L5`'s two, recorded | the record | S |
+  | 5 | the cursor invariant shown at 25 constructions and 19 motions, recorded; a failing producer opened as a scriba arc row | the record; no `prog/scriba` file | M: reads |
+  | 6 | the census re-taken at the `HEAD` step 3 builds on, C3 equal to `L5`'s two, its two run mutants red, recorded | the record | S |
 
 - **The gate, Phase 116:** a native judge (`records/author-calls.md:545-548`).
   One row per repaired function on its witness input, the input that leaves the
