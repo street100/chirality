@@ -250,8 +250,11 @@ peels the shadowed placeholder, fails, and writes `peel ... body: (type 0)`
 under the live def's name. The placeholder is reached by no reference; the
 record describes no global of the program as compiled. Tree-wide, 30 files
 carry the pattern (`git ls-files lib prog tools/test/samples`, a declare and
-a typed def of one name), among them `lib/lowering/tal/erase.chiral`
-(`prim2lib-table`) and `lib/typing/kernel.chiral` (`stuck`); in the 81
+a typed def of one name), among them `lib/typing/kernel.chiral` (`stuck`).
+⚑ *2026-11-18: this also named `lib/lowering/tal/erase.chiral`'s
+`prim2lib-table`, whose def is three-item and completes its declare
+(`erase.chiral:157-158`); `checker-core/CK61` counts 27 restatement sources
+at `a7abc7c8` (`docs/arcs/parts/checker-core-CK61.md` §2).* In the 81
 roots the record lands on root defs only in Phase 73's four `e276` roots
 (P4).
 
