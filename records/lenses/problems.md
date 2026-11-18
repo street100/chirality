@@ -2891,7 +2891,7 @@
 - measured: 2026-11-18, the AL12 design's probes (`docs/arcs/parts/baseline-alignment-AL12.md`, its census section): a `def` whose type contradicts the `declare` before it loads without refusal, and the compiled program segfaults. A soundness hole: the checker accepts a program whose definitions disagree with their declared types.
 - evidence: /tmp scratch al12q of session 294b32ac, archived under records/probes; `docs/arcs/parts/baseline-alignment-AL12.md`
 - checked:  2026-11-18
-- owner:    none yet; the loader's pairing, `checker-core` or `baseline-alignment`, to be homed by this session's hole track (important)
+- owner:    `checker-core/CK61`, opened 2026-11-18 by the hole track (important)
 - from:     the AL12 design, session 294b32ac
 
 ### PRB-219 `filter-erasable` records the wrong operation when erase refuses a def
