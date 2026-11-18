@@ -2939,3 +2939,11 @@
 - measured: two suites were admitted at once (`chirality-contain-1432` and `-4782`, each capped at 3072 MB, with 7,265,860 kB available), so admission did not serialize them. Child compiles under `bin/chirality` then waited for their own 1024 MB admission, and the wait ran inside the phase's deadline: Phase 71 R1 to R6 and Phase 12 S1 to S3 read "did not build: timed out" and are green when run alone. Phase 12's `gtf-diag` (`prog/gate-test-floor.chiral:182-189`) takes the first stderr line as the fixture's diagnostic, and that line can be `contain.sh: waiting for 1024 MB to fit ...` (`tools/contain/contain.sh:112`), so a KNOWN_RED pin reads as changed. Both reds come from the machine's load, not from the code
 - checked:  2026-11-18
 - owner:    `baseline-alignment/AL13`
+
+### PRB-224 a shell phase run alone captures contain.sh's exit line in the stderr it judges
+
+- state:    OPEN
+- found:    2026-11-18, by the `baseline-alignment/AL13` design (`docs/arcs/parts/baseline-alignment-AL13.md:169-175`)
+- measured: seven phases under `tools/test/` capture the front door's stderr: `check-cli.sh`, `extern-honesty.sh`, `membrane.sh`, `linear-mint.sh`, `profile-target.sh`, `row.sh`, `syscall-manifest.sh`. Inside the suite they inherit `CHIRALITY_CONTAINED` and no contain line is written. Run bare, as a build agent re-runs one phase alone, each compile is contained on its own and its `contain.sh: rc=... peak=...` line lands in the captured stderr, so a pinned diagnostic can read as changed. No deadline is involved
+- checked:  2026-11-18
+- owner:    `baseline-alignment/AL14`
