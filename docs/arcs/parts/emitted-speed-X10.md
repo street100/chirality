@@ -5,7 +5,7 @@ title: adopting `specialize`, by call-site constants, as a pool pass beside `X3`
 kind: law
 origin: connect
 req: 2, 7
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -26,7 +26,7 @@ the 342; the other 238 fold nothing and are pure growth. On ChaCha it takes the
 `(- 32 n)` out of each of the 320 rotates per block. It removes no call in any
 subject. The shape chosen is call-site cloning with a keep rule (a residual
 survives only when its fold applies on every execution), a self-call redirect
-for invariant positions, a fixed point over the pairs kept residuals expose,
+for a call that brings the binding back, a fixed point over the pairs kept residuals expose,
 `fold` alone, sitting on the typed pool after `prune-fix` ahead of `E264`.
 Every residual and rewritten caller is re-checked after the pass
 (`records/author-calls.md:760`). Grading waits on `X4`, the value check on
@@ -35,8 +35,12 @@ Every residual and rewritten caller is re-checked after the pass
 level of copies, which the DESIGN audit (§7) measured keeping 90 first-iteration
 peels among the compiler's 104. Ruled 2026-11-18, `records/author-calls.md:765`
 and `:766`, option (b): recursion closure (the redirect, built), a fixed point,
-no benefit bar; 14 residuals kept on the compiler, 12 on ChaCha, 0 on the
-neuron loop (`records/findings.md` FD-204).
+no benefit bar (`records/findings.md` FD-204). Re-measured by the DESIGN
+re-audit (§8) on HEAD `65ae032f`: 17 residuals kept on the compiler at the
+first round and none after it, 12 on ChaCha at the first round and 33 at the
+second, 0 on the neuron loop. The ruling's 14 counted three residuals that
+recurse through another member of their SCC, which the rule refuses, and the
+redirect's register test missed five that the ruled closure keeps (§8).
 
 ## 1. The obligation
 
@@ -46,12 +50,12 @@ neuron loop (`records/findings.md` FD-204).
 - **Serves:** requirement 7 of [[arcs/emitted-speed-arc]], "A transformation
   this tree has already written, or one every surveyed compiler ships, reaches
   the shipping path, and what it did to the emitted code is read out of the
-  emitted code" (`docs/arcs/emitted-speed-arc.md:303-305`), first half; and
+  emitted code" (`docs/arcs/emitted-speed-arc.md:304-306`), first half; and
   requirement 2, "Every transformation this arc adds is graded alone before it
   ships, and the compiler still reproduces itself" (`:261-262`).
 - **Goal:** [[goals/emitted-speed]] condition 1 (`docs/goals/emitted-speed.md:52`),
   which requirement 7 measures toward and cannot grade.
-- **Rulings it sits under.** `CI20`, recorded at `docs/arcs/emitted-speed-arc.md:573`, option
+- **Rulings it sits under.** `CI20`, recorded at `docs/arcs/emitted-speed-arc.md:574`, option
   (a), ruled by the author 2026-10-03: `X10` to `X12` move into phase 1. Every
   rewrite is value-checked per rewrite in the checker's process, outside the
   compiler, and a failed rewrite refuses the compile (`records/author-calls.md:558`),
@@ -82,17 +86,17 @@ the session scratchpad, one compile at a time.
 | what exists | where | rung | reached by |
 |---|---|---|---|
 | `SVal`, the static-argument value: an `I64` or a nullary constructor | `lib/lowering/upper/optimize.chiral:33` | IMPLEMENTED | `specialize-raw` |
-| `specialize-raw`: renumbers parameters so unbound come first (`mk-remap`), renames the body (`rmap-block`), prepends one `i-const` or nullary `i-con` per bound position (`mk-entry`), names the result `<name>#spec`, then runs `dead (fold …)` | `optimize.chiral:254-263`; `mk-entry` `:244-250`; `#spec` and `dead` at `:262` | built, unadopted | nothing |
-| `specialize`, the entry point, which is `specialize-raw` | `optimize.chiral:270-271` | built, unadopted | nothing. The row cites `:270-271` since `560c12d1` |
-| `rmap-instr` renames registers and leaves the callee name of an `i-call` as it was | `optimize.chiral:209` | IMPLEMENTED | `specialize-raw` |
-| `fold`'s constant environment: an `i-const` at `tt-i64` and a nullary `i-con` enter it, a call kills its destination | `optimize.chiral:96-107` | IMPLEMENTED, shipping | `opt-tfns` |
+| `specialize-raw`: renumbers parameters so unbound come first (`mk-remap`), renames the body (`rmap-block`), prepends one `i-const` or nullary `i-con` per bound position (`mk-entry`), names the result `<name>#spec`, then runs `dead (fold …)` | `optimize.chiral:258-267`; `mk-entry` `:248-254`; `#spec` and `dead` at `:266` | built, unadopted | nothing |
+| `specialize`, the entry point, which is `specialize-raw` | `optimize.chiral:274-275` | built, unadopted | nothing. The row cites `:270-271`, where the entry point stood at `560c12d1` |
+| `rmap-instr` renames registers and leaves the callee name of an `i-call` as it was | `optimize.chiral:213` | IMPLEMENTED | `specialize-raw` |
+| `fold`'s constant environment: an `i-const` at `tt-i64` and a nullary `i-con` enter it, a call kills its destinations | `optimize.chiral:99-111` | IMPLEMENTED, shipping | `opt-tfns` |
 | `fold-prim` refuses division and remainder by zero, so folding is total on what it folds | `optimize.chiral:61-67` | IMPLEMENTED | `fold` |
 | `dead`, excluded from the shipping path as a miscompile: wired whole the compiler runs `293 passed, 98 failed`, `dead` alone `33 passed, 9 failed` | header at `lib/lowering/compile-back.chiral:229-237` | IMPLEMENTED, unwired | `optimize`, `specialize-raw` |
-| `opt-tfns`, `fold` per def over that def's own TFns | `compile-back.chiral:250-254`, called at `:275` and `:394` | IMPLEMENTED | `lower-pool`, `probe-arms`. The row and requirement 7 cite `:251-254` since `560c12d1` |
-| the whole typed pool, which exists only after `lower-pool`, then `filter-erasable` pairs each TFn with its NFn, then `prune-fix` | `lower-pool` `:260-275`, `filter-erasable` `:188-199`, `back-program-x` `:427-440` (the shipping entry), `lower-defs` `:278-281` | IMPLEMENTED | `ca-round` |
-| `E264`'s pool pass, minted: a fixpoint over the typed pool after `prune-fix` at both back entries, re-erasing what it rewrote | `docs/elements/catalog.md:695`; placement at `docs/arcs/parts/emitted-speed-X3.md:311-319` | design | nothing yet |
+| `opt-tfns`, `fold` per def over that def's own TFns | `compile-back.chiral:250-254`, called at `:275` and `:400` | IMPLEMENTED | `lower-pool`, `probe-arms`. The row and requirement 7 cite `:251-254` since `560c12d1` |
+| the whole typed pool, which exists only after `lower-pool`, then `filter-erasable` pairs each TFn with its NFn, then `prune-fix` | `lower-pool` `:260-275`, `filter-erasable` `:188-197`, `back-program-x` `:432-450` (the shipping entry), `lower-defs` `:278-281` | IMPLEMENTED | `ca-round` |
+| `E264`'s pool pass, minted: a fixpoint over the typed pool after `prune-fix` at both back entries, re-erasing what it rewrote | `docs/elements/catalog.md:695`; placement at `docs/arcs/parts/emitted-speed-X3.md:311-319`; `docs/elements/specs/E264-product-unboxing-across-direct-calls-SPEC.md`, `status: audited` | specced | nothing yet |
 | `specialize-singletons`, a different specializer: a record-of-functions type built exactly once and threaded as a parameter is monomorphized to its one value, on kernel terms before the peel. It binds no `I64` or nullary constant and reads no call site | `lib/lowering/upper/specialize-singleton.chiral:1-14`, `:187`; called at `lib/lowering/compile-front.chiral:518` | IMPLEMENTED, shipping | `front-load`. The in-place form of Shape B, for one value of a function-record type. ⚑ 2026-11-18: `E316` (`lowering-and-emit/LE50`, specced) ends the pass in the loader's kernel check over every global it returns, `front-load` refusing on failure (`docs/elements/catalog.md:747`), the first pass to carry `:760`'s re-check; it runs above the peel, so X10's re-check is the TAL's (§2, grade preservation) |
-| the status line | `docs/definitions/status-ledger.md:228`, "built and unadopted", and "meaning-preserving", which `specialize-raw` is not while it runs `dead` | recorded | |
+| the status line | `docs/definitions/status-ledger.md:234`, "built and unadopted", and "meaning-preserving", which `specialize-raw` is not while it runs `dead` | recorded | |
 
 ### The grade and the check
 
@@ -100,7 +104,7 @@ the session scratchpad, one compile at a time.
 |---|---|---|
 | `uscale`, `q · Γ` | `lib/typing/qtt.chiral:65-69` | IMPLEMENTED |
 | `qmul q q0 = q0` for every `q`: `q0` annihilates on the left, `q1` is the unit, and `qw` times `q0` is `q0` | `qtt.chiral:24-29` | IMPLEMENTED |
-| the application rule scales the argument's usage by the callee's quantity | `lib/typing/kernel.chiral:1084` | IMPLEMENTED |
+| the application rule scales the argument's usage by the callee's quantity | `lib/typing/kernel.chiral:1127` | IMPLEMENTED |
 | a tal `TFn` carries no quantity and no row | `lib/lowering/tal/ssa.chiral:43`; `X12` §2 | IMPLEMENTED |
 | the per-pass switch | `emitted-speed/X4` | open |
 | the per-rewrite value check, its gate and its in-compile half | `enforcement/N23` designed; `enforcement/N43` open (`docs/arcs/enforcement-arc.md:597`) | unbuilt |
@@ -156,7 +160,10 @@ What the kept residuals are, read from the probe's lines:
   each still calls the original from its recursive arm, so the base test goes
   for the first iteration only. Those are three of the 90 peels; the 14
   residuals of non-recursive callees, the message selectors among them, are the
-  ones whose fold applies on every call.
+  ones whose fold applies on every call. ⚑ The probe read a callee as recursive
+  only when it calls itself. Three of the 14, `parse-arrow` twice and
+  `read-form*`, recurse through another member of their SCC, so §5 question 3's
+  rule refuses them and keeps 11 at this commit (§8).
   `b1` (`lib/lowering/x64/mach.chiral:27`) is called with 105 distinct byte
   constants and folds nothing, since `pack-u32` is no `fold-prim` operation: 105
   of the 238 discards.
@@ -211,12 +218,14 @@ applies it to every residual. Two halves exist on paper. Types: `ck-fn`
 (`lib/lowering/tal/check.chiral:346`), `T0` as built, off the shipping path
 until `enforcement/N8` gives it a call site. Grades: `X12` (§4c Shape R, §5
 table 2, where `X10` rests on "the re-check alone") requests a graded re-check
-of every TFn a pass rewrote as its R1, which no roster row carries (`X12` §7
-FLAG 2), and which quantity it re-derives is `records/author-calls.md:780`,
-open. X10 reads no grade, so neither answer changes what it builds; both
-change what checks it. Until R1 is a row, X10's grades are held as `fold`'s
-are, by nothing, and its own gate re-checks types over every residual and
-rewritten caller.
+of every TFn a pass rewrote as its R1. ⚑ This read "which no roster row carries
+(`X12` §7 FLAG 2)". R1 is `enforcement/N84` (`docs/arcs/enforcement-arc.md:1691`,
+in the table of 2026-11-18, second), another lane's row, open and unminted,
+whose checker re-derives grades over every TFn a pass rewrote on every compile.
+Which quantity it re-derives is `records/author-calls.md:780`, open. X10 reads
+no grade, so neither answer changes what it builds; both change what checks it.
+Until `N84` is built, X10's grades are held as `fold`'s are, by nothing, and its
+own gate re-checks types over every residual and rewritten caller.
 
 ### Prior art
 
@@ -242,7 +251,7 @@ static argument and a termination guard" (`records/findings.md:2097`), and reads
 `rounds`'s literal `10` as the worked case (`:2091`), which needs early
 evaluation licensed by totality, `enforcement/N32` (`:2100`).
 
-**Research owed, not blocking.** GHC's static argument transformation and
+**Research owed, and it blocks nothing.** GHC's static argument transformation and
 call-pattern specialisation (`SpecConstr`) are the closest published forms of
 the self-call redirect and are unpinned. A query of `records/findings.md` for
 `SpecConstr`, `static argument` and `call-pattern` returns nothing. §5's
@@ -254,7 +263,15 @@ SpecConstr each redirect a copy's self-call that brings the constant back,
 iterate over the call patterns copies expose under a bound (GHC 3 rounds,
 LLVM 10, GCC depth 8), and keep a copy past a benefit test whose bar is a
 constant no source derives (GCC's 500 at 15.2, 1100 on master). None
-re-checks a copy's meaning against its original.
+re-checks a copy's meaning against its original. ⚑ 2026-11-18, the DESIGN
+re-audit (§8): in GCC a self-call brings the value in two ways. A
+pass-through at the same formal is one (`GCCIPACP:5274-5287`). A constant
+argument is a value source with no source value
+(`GCCIPACP15:2343-2348`), and such an edge brings the value
+(`GCCIPACP15:4294`), so a self-call passing a literal equal to the clone's
+value is among the clone's callers (`GCCIPACP15:5209`) and is redirected to
+it (`GCCIPACP15:5260`). Across an SCC, `perhaps_add_new_callers`
+"can therefore redirect the final edge in a SCC" (`GCCIPACP15:5795`).
 
 ## 3. The delta
 
@@ -264,7 +281,7 @@ Subtract §2 from the obligation.
    constant fact". That holds only for the in-place shape, which reaches 15
    positions in the compiler and none in either kernel. Call-site bindings come
    from the caller's own constant environment, which `fold` already computes
-   (`optimize.chiral:96-107`). The collection walk is absent.
+   (`optimize.chiral:99-111`). The collection walk is absent.
 2. **A driver.** Absent: collecting each call site's bindings over the pool,
    deduplicating by (callee, binding), building and keeping or discarding each
    residual, rewriting each caller's `i-call` to name the residual with the
@@ -274,10 +291,10 @@ Subtract §2 from the obligation.
    something fold a recursive callee's first iteration only.
 3a. **A fixed point.** Absent: the pairs a kept residual's own folded calls
    expose are built and judged like the pool's (§5 question 15).
-4. **Residual names.** `<name>#spec` (`optimize.chiral:262`) gives every
+4. **Residual names.** `<name>#spec` (`optimize.chiral:266`) gives every
    residual of one callee the same name, and the compiler would produce 105
    `b1#spec` before any filter.
-5. **`dead` out of `specialize-raw`.** It runs `dead (fold …)` (`:262`), and
+5. **`dead` out of `specialize-raw`.** It runs `dead (fold …)` (`:266`), and
    `dead` is the excluded miscompile (`compile-back.chiral:229-237`).
 6. **A self-call redirect.** Without it a residual of a recursive function peels
    one iteration and returns to the original: `go` and `rounds` above.
@@ -287,7 +304,8 @@ Subtract §2 from the obligation.
 8. **The grade and the value check.** `X4`, `enforcement/N23` and
    `enforcement/N43`, all rostered and unbuilt. The re-check after the pass
    (`:760`): `enforcement/N8` for `ck-fn`'s shipping call site, and the graded
-   re-check `X12` requests as R1, unrostered (§2, grade preservation).
+   re-check `X12` requests as R1, `enforcement/N84`, another lane's open row
+   (§2, grade preservation).
 
 The row's phrase "no new pass" stands for the residual builder and fails for
 everything around it: items 2, 3, 3a, 4 and 6 are new code.
@@ -302,9 +320,11 @@ everything around it: items 2, 3, 3a, 4 and 6 are new code.
   binding) with `fold` alone; keep it iff its fold applies on every execution
   (§5 question 3); rewrite the sites of every kept pair; repeat over the kept
   residuals' own calls to a fixed point (§5 question 15).
-- **Costs:** the driver and the rule, sized in §6. Measured at the first
-  round, 14 residuals kept on the compiler, 12 on ChaCha and 0 on the neuron
-  loop, and the originals stay while any site still calls them.
+- **Costs:** the driver and the rule, sized in §6. Measured on HEAD
+  `65ae032f` (§8): 17 residuals kept on the compiler, 12 on ChaCha and 0 on
+  the neuron loop at the first round; the second round adds 0, 33 and 0, and
+  no third round seeds anything. The originals stay while any site still
+  calls them.
 - **Forbids:** clones that buy nothing, which is 238 of 342 on the compiler,
   and first-iteration peels, 90 more. It forbids unrolling, which leaves
   `rounds`'s `10` to `enforcement/N32`, as `FD-64` §7 reads it.
@@ -348,10 +368,15 @@ everything around it: items 2, 3, 3a, 4 and 6 are new code.
   15), so no chain through a changing argument is built and nothing unrolls.
 
 **A refinement every shape can take: the self-call redirect.** In a residual, a
-call to its own callee that passes each bound position its own parameter
-register unchanged is redirected to the residual with those arguments dropped.
-It evaluates nothing early and cannot diverge, since the residual's binding
-never changes. Measured, it fires on no kept residual in any subject. Under
+call to its own callee that brings the binding back, passing at each bound
+position its own parameter register or a register `fold`'s constant
+environment holds at the bound value, is redirected to the residual with those
+arguments dropped. It evaluates nothing early and cannot diverge, since the
+residual's binding never changes. ⚑ The test read "its own parameter register
+unchanged" alone until the DESIGN re-audit (§8); GCC redirects a self-call
+passing a literal equal to the value as well (§2, prior art). The figures
+from here to the end of the paragraph are the register test's, at
+`4a2256d6`. Measured, it fires on no kept residual in any subject. Under
 Shape A's binding it applies to 10 compiler residuals, all discarded since they
 fold nothing; `go`'s residual binds positions the self-call changes, so it does
 not apply. Restricting a recursive callee's binding to its invariant positions
@@ -359,47 +384,50 @@ gives 13 compiler residuals and 1 neuron-loop residual (`go` with `lim` alone),
 and none folds a primitive or a case (§7). Built under `:766` (b): with it, a
 recursive callee's residual is kept when its fold applies, and without it no
 such residual is ever kept, since every execution past the first would be the
-original's.
+original's. With the value half of the test it keeps five residuals of
+recursive callees on HEAD's compiler (§8): list walkers whose recursive arm
+passes a fresh `nil` or `none` at the bound position, `spine-args` among them.
 
 ## 5. The call
 
 - **Chosen:** Shape A with the self-call redirect and the fixed point, `fold`
   alone, on the typed pool after `prune-fix` at both back entries and before
-  `E264`'s pass. A is the shape that reaches what the probe found: 14 kept
+  `E264`'s pass. A is the shape that reaches what the probe found: 17 kept
   residuals on the compiler, 12 on ChaCha and 0 on the neuron loop at the
-  first round, where B reaches 15, 0 and 0, C reaches nothing until a language
-  change, and D needs `N32`. The keep rule is structural and carries no
-  number (`:765`). ⚑ This read 104, 16 and 3, the counts of the keep rule
-  before `:765` was ruled.
+  first round on HEAD `65ae032f` (§8), where B reaches 15, 0 and 0 at
+  `4a2256d6`, C reaches nothing until a language change, and D needs `N32`.
+  The keep rule is structural and carries no number (`:765`). ⚑ This read
+  104, 16 and 3, the counts of the keep rule before `:765` was ruled, then 14,
+  12 and 0, which §8 corrects.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Where do the bindings come from? | RESOLVED: the caller's constant environment, built as `fold-instr` builds it, kept only where it types against the callee's parameter | `optimize.chiral:96-107`; the probe, 840 sites |
+| 1 | Where do the bindings come from? | RESOLVED: the caller's constant environment, built as `fold-instr` builds it, kept only where it types against the callee's parameter | `optimize.chiral:99-111`; the probe, 840 sites at `4a2256d6`, 879 on HEAD `65ae032f` (§8) |
 | 2 | Does the row wait on an interprocedural constant fact? | RESOLVED: no. That fact serves Shape B, which is not taken | §4 Shape B; `OPT-CANDIDATES` enabler 1 stays condition 3's |
-| 3 | Which residuals survive? | RESOLVED by `records/author-calls.md:765`, option (b): a residual whose fold applies on every execution. It holds fewer primitives or fewer cases than its callee, and every call it makes into its callee's call-graph SCC is a redirected self-call (question 9), so no execution returns to the original. A residual of a non-recursive callee, or one whose recursion folded away, passes on the first clause alone. A first-iteration peel fails. ⚑ This read "those with fewer primitives or fewer cases than the callee", which the DESIGN audit (§7, F1) measured keeping 90 peels among the compiler's 104 | measured at the first round: 14, 12 and 0 kept, the 14 and 12 all of non-recursive callees (`cc-u32`, `rotl32` on ChaCha), the same as GCC IPA-CP's full rule (FD-204 bearing (b)). 238 of 342 fold nothing; LLVM's floor of 500 instructions (`LLVMFNSPEC:62`) aims at that waste with a number this tree does not hold |
-| 4 | A growth budget or clone cap | RESOLVED by `:765`: none. A benefit bar would need code size in the cost type and a number from the author, and every precedent's bar is a constant no source derives (FD-204 §3, NOT FOUND). The fixed point's bound is structural (question 15). ⚑ This read DEFERRED(`enforcement/N30`), citing `X12` §5 question 7, which `X12`'s redesign renumbered | measured at the first round: 14 kept residuals on the compiler, at most 4 per callee before the rule (`mf-msg`) |
+| 3 | Which residuals survive? | RESOLVED by `records/author-calls.md:765`, option (b): a residual whose fold applies on every execution. It holds fewer primitives or fewer cases than its callee, and every call it makes into its callee's call-graph SCC is a redirected self-call (question 9), so no execution returns to the original. A residual of a non-recursive callee, or one whose recursion folded away, passes on the first clause alone. A first-iteration peel fails. ⚑ This read "those with fewer primitives or fewer cases than the callee", which the DESIGN audit (§7, F1) measured keeping 90 peels among the compiler's 104 | measured at the first round on HEAD `65ae032f` (§8): 17, 12 and 0 kept. On the compiler 12 are of callees outside any recursion and 5 of recursive callees the redirect closes; ChaCha's 12 are `cc-u32` and `rotl32`. ⚑ This read "14, 12 and 0 kept, the 14 and 12 all of non-recursive callees, the same as GCC IPA-CP's full rule (FD-204 bearing (b))"; the 14 held three residuals recursing through their SCC, and GCC's closure keeps the five as well (§2, prior art). 238 of 342 fold nothing at `4a2256d6`, 256 of 366 on HEAD; LLVM's floor of 500 instructions (`LLVMFNSPEC:62`) aims at that waste with a number this tree does not hold |
+| 4 | A growth budget or clone cap | RESOLVED by `:765`: none. A benefit bar would need code size in the cost type and a number from the author, and every precedent's bar is a constant no source derives (FD-204 §3, NOT FOUND). The fixed point's bound is structural (question 15). ⚑ This read DEFERRED(`enforcement/N30`), citing `X12` §5 question 7, which `X12`'s redesign renumbered | measured on HEAD (§8): 17 kept residuals on the compiler at the first round and none after it, 45 on ChaCha over two rounds, at most 4 per callee on the compiler (`mf-msg`) and 32 on ChaCha (`cc-at`, one per byte offset) |
 | 5 | `dead` inside `specialize-raw` | RESOLVED: removed; the residual takes `fold` alone | `compile-back.chiral:229-237`; `dead`'s repair is E17's, and the probe shows a discarded or kept residual's entry constant costs one instruction when unused |
-| 6 | Residual names | RESOLVED: a deterministic function of callee and binding, so two bindings never share a name and the fixpoint stays reproducible | `optimize.chiral:262`; the 105 `b1` pairs. ⚑ 2026-11-18: `E310` (design) owns the constructor every invented lowering label takes, specialized copies named among its kinds (`docs/elements/catalog.md:741`), and `E316` names its workers by it; the residual's name is `E310`'s kind, and the spelling of its fields is the SPEC's |
-| 7 | Where it sits | RESOLVED: the typed pool after `prune-fix`, at `back-program-x` (`compile-back.chiral:427-440`) and `lower-defs` (`:278-281`), re-erasing the TFns it adds or rewrites | `opt-tfns` sees one def (`:250-254`); `E264`'s placement (`docs/arcs/parts/emitted-speed-X3.md:311-319`); `X12` §5 question 5, the typed SSA pool as the IR every listed pass rewrites and the re-check reads. ⚑ This cited `X12` §5 question 9, renumbered by its redesign |
+| 6 | Residual names | RESOLVED: a deterministic function of callee and binding, so two bindings never share a name and the fixpoint stays reproducible | `optimize.chiral:266`; the 105 `b1` pairs. ⚑ 2026-11-18: `E310` (specced, its SPEC `status: audited`) owns the constructor every invented lowering label takes, specialized copies named among its kinds (`docs/elements/catalog.md:741`), and `E316` names its workers by it; the residual's name is `E310`'s kind, and the spelling of its fields is the SPEC's |
+| 7 | Where it sits | RESOLVED: the typed pool after `prune-fix`, at `back-program-x` (`compile-back.chiral:432-450`, its `prune-fix` at `:443`) and `lower-defs` (`:278-281`), re-erasing the TFns it adds or rewrites | `opt-tfns` sees one def (`:250-254`); `E264`'s placement (`docs/arcs/parts/emitted-speed-X3.md:311-319`); `X12` §5 question 5, the typed SSA pool as the IR every listed pass rewrites and the re-check reads. ⚑ This cited `X12` §5 question 9, renumbered by its redesign |
 | 8 | Before or after `E264`? | RESOLVED: before, so `E264`'s fixpoint sees residuals as ordinary TFns | `FD-51` §6, specialise then inline, the composing direction; `E264` reads the whole pool. The same direction puts it before `X22`'s contification and `X15`'s budgeted inliner, neither yet sited. ⚑ This read "before `X11`'s inliner, whose seam `X11` sets"; `X11` (`E306`) is superseded by `X22` (`records/author-calls.md:781`) |
-| 9 | The self-call redirect | RESOLVED by `records/author-calls.md:766`, option (b): built, as the recursion closure of the full rule. A residual's call to its own callee that passes every bound position its own parameter register names the residual with those arguments dropped; any other call into the callee's SCC names the original. ⚑ The DESIGN audit FLAGged it (§7, F2): it fires on no kept residual measured, and reaches 10 compiler residuals, all discarded for folding nothing | it evaluates nothing early and its binding is fixed; GCC redirects a clone's self-recursive edges when the argument passes through unchanged (`GCCIPACP:5274-5287`, `:5213-5220`), and LLVM and GHC build the same step with their passes (FD-204 §1) |
+| 9 | The self-call redirect | RESOLVED by `records/author-calls.md:766`, option (b): built, as the recursion closure of the full rule. A residual's call to its own callee that brings the binding back, passing at every bound position its own parameter register or a register `fold`'s constant environment holds at the bound value, names the residual with those arguments dropped; any other call into the callee's SCC names the original. ⚑ The DESIGN audit FLAGged it (§7, F2): under the register test alone it fires on no kept residual measured, and reaches 10 compiler residuals, all discarded for folding nothing. The re-audit (§8) adds the value half, which FD-204 (a)'s closure, "a self-call bringing the constant back", holds: on HEAD it keeps 5 residuals the register test discards. Named limit: a call to another member of the callee's SCC names the original, where GCC can redirect the final edge in an SCC (`GCCIPACP15:5795`); measured, that closure keeps nothing more on any subject (§8) | it evaluates nothing early and its binding is fixed, so `residual(ys) = callee(ys with the binding)` covers the redirected call by fixpoint induction whichever register carries the value (§7); GCC redirects a clone's self-recursive edges when the argument passes through unchanged (`GCCIPACP:5274-5287`, `:5213-5220`) or is a constant equal to the value (`GCCIPACP15:2343-2348`, `:4294`, `:5209`, `:5260`), and LLVM and GHC build the same step with their passes (FD-204 §1) |
 | 10 | Unrolling, `rounds` at `10` | DEFERRED(`enforcement/N32`) | early evaluation of a call reads totality (`docs/arcs/enforcement-arc.md:586`); `FD-64` §7 |
 | 11 | Graded alone without editing the pipeline | DEFERRED(`emitted-speed/X4`) | requirement 2 (`docs/arcs/emitted-speed-arc.md:261-262`) |
 | 12 | The per-rewrite value check | DEFERRED(`enforcement/N23`, `enforcement/N43`) | each kept residual is one rewrite: the obligation is `residual(xs) = callee(xs with the binding)` for every input, a before-and-after pair as `records/author-calls.md:558` asks; a failure refuses the compile |
 | 13 | Grade preservation under `uscale` | RESOLVED: preserved at every quantity, since the substituted term is closed | `qtt.chiral:24-29`, `:65-69`; §2 |
 | 14 | Calls removed | RESOLVED: none, measured, as `FD-51` §6 finds everywhere. Requirement 7's second half, fewer `call`s in the five-step probe, is `X22`'s, which carries `X11`'s gate row K2 for it (`records/author-calls.md:781`; `records/emitted-speed-arc.md` ES-14). ⚑ This named `X11` | the probe, 0 in all three subjects |
-| 15 | The fixed point | RESOLVED by `:765`, option (b). Round 0 seeds pairs from the pool's call sites. Each later round walks the residuals the last round kept, under the constant environment `fold` leaves, and seeds a pair from each call that binds a constant and leaves the residual's callee's call-graph SCC; a pair already built is named and never rebuilt. A call inside the SCC seeds nothing (question 9). The pass stops when a round seeds no new pair. A seeded callee lies strictly below its seeder's callee in the SCC condensation, so the rounds number at most its height, and no count bounds it | FD-204 §2: GHC iterates to no new pattern (`SPCPAPER:737-738`) and argues termination structurally (`SPCPAPER:746-747`) beside counts of 3, 10 and 8; GHC's inliner bounds itself by SCC decomposition and a loop breaker per cycle (FD-51 §3 (b), `GHCOCCANAL:446`). No pinned specialiser restricts seeding to SCC-leaving calls; that form follows from the ruled closure. FD-204 bearing (d): no probe has counted the rounds past the first; the DESIGN re-audit's probe owes the count |
-| 16 | The re-check after the pass | RESOLVED for what X10 hands it: every residual and every rewritten caller re-checked once the pass ends, a failure refusing the compile (`records/author-calls.md:760`, `:765`, `:558`). Types by `ck-fn`, grades by `X12`'s requested R1. DEFERRED(`enforcement/N8`) for the shipping call site; the grade half has no row (`X12` §7 FLAG 2), and its quantity is `:780`, open | §2, grade preservation; `X12` §5 table 2. FD-204 §5: GHC lints a copy's types behind a flag, GCC and LLVM check structure, and none re-checks meaning, which `N23` holds here |
+| 15 | The fixed point | RESOLVED by `:765`, option (b). Round 0 seeds pairs from the pool's call sites. Each later round walks the residuals the last round kept, under the constant environment `fold` leaves, and seeds a pair from each call that binds a constant and leaves the residual's callee's call-graph SCC; a pair already built is named and never rebuilt. A call inside the SCC seeds nothing (question 9). The pass stops when a round seeds no new pair. A seeded callee lies strictly below its seeder's callee in the SCC condensation, so the rounds number at most its height, and no count bounds it | FD-204 §2: GHC iterates to no new pattern (`SPCPAPER:737-738`) and argues termination structurally (`SPCPAPER:746-747`) beside counts of 3, 10 and 8; GHC's inliner bounds itself by SCC decomposition and a loop breaker per cycle (FD-51 §3 (b), `GHCOCCANAL:446`). No pinned specialiser restricts seeding to SCC-leaving calls; that form follows from the ruled closure. A call inside the SCC either brings the binding back, which question 9 redirects, or carries a changed constant, which is unrolling and `N32`'s (question 10), or carries none. Counted by the re-audit (§8): rounds past the first add 0 on the compiler, 33 on ChaCha (`cc-at` at its 32 byte offsets from `cc-u32`'s residuals, and `and` at `true`) and 0 on the neuron loop, and a third round seeds nothing; the condensation's height is 23 on the compiler and 8 on ChaCha. The pair count is finite and has no linear bound: a round can seed a pair per call site of each residual the last round kept |
+| 16 | The re-check after the pass | RESOLVED for what X10 hands it: every residual and every rewritten caller re-checked once the pass ends, a failure refusing the compile (`records/author-calls.md:760`, `:765`, `:558`). Types by `ck-fn`. DEFERRED(`enforcement/N8`) for the shipping call site. The grade half is `X12`'s R1, carried by `enforcement/N84` (`docs/arcs/enforcement-arc.md:1691`), another lane's open row, whose checker covers every TFn a pass rewrote; X10 takes no deferral on it, and its quantity is `:780`, open. ⚑ This read "the grade half has no row (`X12` §7 FLAG 2)" | §2, grade preservation; `X12` §5 table 2. FD-204 §5: GHC lints a copy's types behind a flag, GCC and LLVM check structure, and none re-checks meaning, which `N23` holds here |
 
 **Two findings for the arc, carried at `560c12d1`.** Requirement 7's first
 half now reads "the shipping path running something besides `fold`"
-(`docs/arcs/emitted-speed-arc.md:306-308`), which the seam after `prune-fix`
+(`docs/arcs/emitted-speed-arc.md:307-308`), which the seam after `prune-fix`
 meets. The roster cell now names "a new driver, about 175 lines over two
-files" (`:335`). Its second block, "where a `(List (Pair I64 SVal))` comes
-from, since nothing in the tree computes an interprocedural constant fact",
-still stands in the cell, and question 2 above answers it: the bindings come
-from the caller's constant environment. The cell's "meaning-preserving" holds
-for `specialize-raw` only once `dead` leaves it (§3 item 5).
+files" (`:336`). ⚑ Both of the cell's older blocks are carried too: it reads
+that the interprocedural constant fact "is no block", the bindings coming from
+the caller's folded constants (question 2), and that `specialize` is
+meaning-preserving "only once its `specialize-raw` stops running `dead`" (§3
+item 5).
 
 No NEEDS-AUTHOR was raised by the design run. Every disposition derives from
 the tree, the probe, a standing ruling or a rostered row. The DESIGN audit
@@ -415,9 +443,9 @@ ruling's fixed point and `:760`'s re-check.
 - **Band:** `UNASSIGNED`. The arc holds no block (`docs/arcs/emitted-speed-arc.md`
   header), so it mints the next free number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **Call-site specialization over the typed pool: a residual per distinct static binding, kept only where its fold applies on every execution.** After prune-fix at both back entries and before E264's pass, every i-call's arguments that are a tt-i64 constant or a nullary constructor in the caller's constant environment, and that type against the callee's parameter, form a binding; each distinct (callee, binding) gets one residual from specialize-raw with fold alone and a name from E310's label constructor that is a function of both; a residual's self-call that passes each bound position its own parameter is redirected to the residual, and any other call into the callee's SCC names the original; a residual is kept iff it holds fewer primitives or fewer cases than its callee and no call it makes reaches the original's recursion; every site of a kept pair names the residual with the bound arguments dropped; the kept residuals' own calls that bind a constant and leave the callee's SCC seed the next round, until a round seeds no new pair; every TFn added or rewritten is re-erased and re-checked after the pass. No benefit bar. Removes no call. Unrolling waits on N32 | law | GCC IPA-CP, LLVM FunctionSpecialization and GHC SpecConstr, each with recursion closure and a fixed point (FD-204); Truffle splitting (FD-51 §6) | published-pattern | requirement 7's first half: specialize is written and reached by nothing; records/author-calls.md:765 and :766 ruled (b), the full rule without a number; measured on HEAD 4a2256d6 at the first round, 14 of 342 distinct bindings on the compiler kept, 12 on ChaCha including the (- 32 n) of all 320 rotates a block, 0 on the neuron loop | SH |`
+  `| E<NN> | **Call-site specialization over the typed pool: a residual per distinct static binding, kept only where its fold applies on every execution.** After prune-fix at both back entries and before E264's pass, every i-call's arguments that are a tt-i64 constant or a nullary constructor in the caller's constant environment, and that type against the callee's parameter, form a binding; each distinct (callee, binding) gets one residual from specialize-raw with fold alone and a name from E310's label constructor that is a function of both; a residual's self-call that passes at each bound position its own parameter or a register fold holds at the bound value is redirected to the residual, and any other call into the callee's SCC names the original; a residual is kept iff it holds fewer primitives or fewer cases than its callee and no call it makes reaches the original's recursion; every site of a kept pair names the residual with the bound arguments dropped; the kept residuals' own calls that bind a constant and leave the callee's SCC seed the next round, until a round seeds no new pair; every TFn added or rewritten is re-erased and re-checked after the pass. No benefit bar. Removes no call. Unrolling waits on N32 | law | GCC IPA-CP, LLVM FunctionSpecialization and GHC SpecConstr, each with recursion closure and a fixed point (FD-204); Truffle splitting (FD-51 §6) | published-pattern | requirement 7's first half: specialize is written and reached by nothing; records/author-calls.md:765 and :766 ruled (b), the full rule without a number; measured on HEAD 65ae032f, 17 of 366 distinct bindings on the compiler kept at the first round and none after it, 12 on ChaCha at the first round including the (- 32 n) of all 320 rotates a block and 33 at the second, 0 on the neuron loop | SH |`
 - **Ledger row:**
-  `| E<NN> | lowering | design | Call-site specialization over the typed pool: a binding walk over each caller's constant environment, one fold-only residual per distinct (callee, binding) under E310's label for a specialized copy, the every-execution keep rule, the self-call redirect, the fixed point over SCC-leaving calls, dead out of specialize-raw, every site of a kept pair rewritten, at both back entries after prune-fix and before E264's pass, with re-erasure. Check: the probe's counts re-taken on the built pass, 14, 12 and 0 at the first round and every later round counted; the per-rewrite value check of enforcement/N23 on every kept residual, residual(xs) = callee(xs with the binding), a failure refusing the compile (records/author-calls.md:558); ck-fn over every residual and rewritten caller after the pass (records/author-calls.md:760), from prog/optimizer-census.prog, re-pinned; X4's switch grading the pass alone; every suite subject's output unchanged with the pass off and on; mutants for a residual whose entry constant differs from its sites' binding and a redirect taken on a position the self-call changes, each convicted by the value check, and a keep rule admitting a first-iteration peel, convicted by the count; BUILD RULE to C2 == C3, since the pass changes the compiler's own emission (docs/definitions/working-discipline.md:36-41) | SH |`
+  `| E<NN> | lowering | design | Call-site specialization over the typed pool: a binding walk over each caller's constant environment, one fold-only residual per distinct (callee, binding) under E310's label for a specialized copy, the every-execution keep rule, the self-call redirect, the fixed point over SCC-leaving calls, dead out of specialize-raw, every site of a kept pair rewritten, at both back entries after prune-fix and before E264's pass, with re-erasure. Check: the probe's counts re-taken on the built pass, 17, 12 and 0 at the first round and 0, 33 and 0 at the second on 65ae032f, re-pinned on the build's HEAD; the per-rewrite value check of enforcement/N23 on every kept residual, residual(xs) = callee(xs with the binding), a failure refusing the compile (records/author-calls.md:558); ck-fn over every residual and rewritten caller after the pass (records/author-calls.md:760), from prog/optimizer-census.prog, re-pinned; X4's switch grading the pass alone; every suite subject's output unchanged with the pass off and on; mutants for a residual whose entry constant differs from its sites' binding and a redirect taken on a position the self-call changes, each convicted by the value check, a keep rule admitting a first-iteration peel and a redirect test reading the register alone, each convicted by the count; BUILD RULE to C2 == C3, since the pass changes the compiler's own emission (docs/definitions/working-discipline.md:36-41) | SH |`
 - **Size:** two files. `lib/lowering/upper/optimize.chiral`, about 190 lines:
   the binding walk (the probe's is 30), deduplication by key (15), the keep rule
   over a primitive and case count and the SCC test (35), the call-graph SCCs
@@ -429,11 +457,14 @@ ruling's fixed point and `:760`'s re-check.
   residual; the SCC and round lines are estimates with no probe behind them,
   the SCCs on the form of the Tarjan scan `lib/surface/data.chiral` runs over
   data declarations (`:187`, `:395-400`).
-  The pass fires on the compiler's own source, 14 residuals at the first
-  round, so it owes a full BUILD RULE cycle and `X4`'s grade. ⚑ This read
-  about 160 lines and 104 residuals, before `:765` and `:766`.
+  The pass fires on the compiler's own source, 17 residuals at the first
+  round on HEAD `65ae032f` (§8), so it owes a full BUILD RULE cycle and `X4`'s
+  grade. The redirect's value half reads the environment the binding walk
+  already builds, so it adds no line to the estimate. ⚑ This read about 160
+  lines and 104 residuals, before `:765` and `:766`, then 14 residuals.
 - **Related:** [[arcs/emitted-speed-arc]], [[records/findings]] FD-49, FD-51,
-  FD-64, FD-174, FD-204, [[arcs/enforcement-arc]] `N8`, `N23`, `N32`, `N43`;
+  FD-64, FD-174, FD-204, [[arcs/enforcement-arc]] `N8`, `N23`, `N32`, `N43`,
+  `N84`;
   `E264`, `E310`, `E316`; `docs/arcs/parts/emitted-speed-X12.md`;
   `records/author-calls.md:760`, `:765`, `:766`, `:780`, `:781`.
 
@@ -589,8 +620,150 @@ re-audit, which mints on PASS. ⚑ 2026-11-18: F1 and F2 ruled (b) at
 3, 4, 9, 15 and 16 (`records/emitted-speed-arc.md` ES-15). The DESIGN
 re-audit is next; its probe owes the rounds past the first (question 15),
 and its citation pass meets `optimize.chiral` moved since `fcf1c9ae`
-(`specialize-raw` now `:258-268`, `#spec` and `dead` at `:266`, `specialize`
+(`specialize-raw` now `:258-267`, `#spec` and `dead` at `:266`, `specialize`
 `:274-275`) and `back-program-x`'s `prune-fix` now at
 `compile-back.chiral:443`.
 
 ⚑ **2026-11-08, MO19 landed.** FD-174 (`records/findings.md:5561`) pins GHC's static argument transformation and SpecConstr. On F2: both passes build the redirect as part of the transformation. On F1: the 2007 SpecConstr paper's rule refuses entry-only shapes, which is this design's option (b); SAT pays only when the inliner later inlines the wrapper and GHC ships it off at every level (#9374); SpecConstr's gates are a 2000 size threshold, 3 copies per function halved per nesting level, priced at 3 to 4% code size, and neither pass weighs time saved against size added. The reconcile of F1 and F2 is still the memopts instance's.
+
+## 8. Design re-audit, 2026-11-18
+
+`pipeline-audit` at DESIGN level, at HEAD `65ae032f`, after the revisit of
+ES-15 (`records/emitted-speed-arc.md`). **Verdict: PASS.** No author-tier
+question stands. The status is `audited`; the mint is the session's step.
+
+**Probe.** One root, `x10-rounds.chiral`, in the session scratchpad
+(`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/x10r/`),
+built and run against a `git archive` copy of each commit's `lib/`, `prog/` and
+`bin/`, every compile and run under `tools/contain/contain.sh -m 1024 -t 900`,
+the largest at a peak of 418 MB. Its pool is the design's seam: `lower-pool`
+(`compile-fn`, `fold` per def, `filter-erasable`), then `prune-fix`. It walks
+each call under `fold-instr`'s constant environment, binds a constant where it
+types against the callee's parameter, builds each distinct pair's residual by
+`specialize-raw`'s steps with `fold` alone, and prints every residual's counts
+and every call it makes, with that call's binding and the register test's
+verdict. The SCCs, the keep rule and the rounds are computed from those lines,
+and each round's new pairs are fed back to the root until a round seeds
+nothing. At `4a2256d6` (`bin/chirality-bin` sha256 prefix
+`17a6769dc042e467f5fc6345`, compiler blob 992,961 B, prefix
+`506ad79fd88af6f272a42d62`) it reproduces §2's 1,844 TFns, 840 binding sites,
+342 pairs and 104 folding residuals. At `65ae032f` the binary's prefix is
+`a2fe716b5717543011fb281d` and the compiler blob is 1,077,110 B, prefix
+`c922c3c399687df21604cf26`. ChaCha is `chacha-block` called once from
+`compile-main`, the same 17,604 B blob at both commits; `read` is regenerated
+from `tools/bench/neuron-loop.sh:65-74` with `LIM=100000` and
+`UPDATES=10000000`, over HEAD's `Pool`.
+
+| figure | compiler `4a2256d6` | compiler `65ae032f` | chacha | read |
+|---|---|---|---|---|
+| TFns in the pool after `prune-fix` | 1,844 | 1,984 | 34 | 16 |
+| call sites binding a constant | 840 | 879 | 20 | 3 |
+| distinct (callee, binding) pairs | 342 | 366 | 17 | 3 |
+| pairs whose fold removes a primitive or a case | 104 | 110 | 16 | 3 |
+| kept by question 3's rule with the register test alone | 11 | 12 | 12 | 0 |
+| kept by question 3's rule with the redirect as amended here | 16 | 17 | 12 | 0 |
+| of those, residuals of recursive callees the redirect closes | 5 | 5 | 0 | 0 |
+| folding residuals refused only for a call to another member of their SCC | 3 | 3 | 0 | 0 |
+| second round: pairs seeded, and kept | | 0, 0 | 33, 33 | 0, 0 |
+| third round: pairs seeded | | | 0 | |
+| height of the SCC condensation | 23 | 23 | 8 | 3 |
+| instructions in the kept residuals, all rounds | | 106 | 481 | 0 |
+
+**FIXes made here.**
+- **The keep count.** §2's probe read a callee as recursive only when it calls
+  itself. Three of its 14 recurse through another member of their SCC:
+  `parse-arrow` at `proc` 0 and 1, in the parser's SCC of 27, and `read-form*`
+  at depth 0, which passes depth 1 to `read-list*`, its SCC's other member.
+  Question 3's rule refuses all three, since their recursion returns to the
+  original, so the rule as ruled keeps 11 at `4a2256d6` with the register test.
+  The rule is the ruling's and the figure is a measurement, so the figure
+  moves: §0, §4, §5 questions 1, 3 and 4, and §6 now carry HEAD's counts.
+- **The redirect's test.** Question 9 redirected a self-call only when it
+  passes each bound position its own parameter register. `:766` builds "the
+  recursion closure of the full rule (FD-204)", and FD-204's bearing (a)
+  states that closure as "a self-call bringing the constant back goes to the
+  copy". GCC's pinned source brings a value by a constant argument as well as
+  by a pass-through (`GCCIPACP15:2343-2348`, `:4294`), and redirects every
+  self-recursive caller that brings it (`:5209`, `:5260`). Five compiler
+  residuals call themselves with a fresh `nil` or `none` at the bound
+  position: `build-binders`, `mk-pi`, `scan-fvargs`, `spine-args` and
+  `vars-of-kept`. With the value half each folds on every execution and is
+  kept; with the register alone each is discarded, and the redirect keeps
+  nothing on any subject. The value half is sound by the same induction as the
+  register half (§7, "The redirect is sound"): the call's arguments at the
+  bound positions equal the binding, so the residual's equation covers it.
+  Carried into §4's refinement, question 9 and §6's two rows, with a mutant
+  for a register-only test. This is a derivation from the ruling's own
+  authority, open to the author's veto.
+- **Question 16 and §2.** R1 has a roster row: `enforcement/N84`
+  (`docs/arcs/enforcement-arc.md:1691`, under "Roster, rows added 2026-11-18,
+  second", `:1685`), another lane's row, open and unminted. Question 16 defers
+  to `enforcement/N8` alone (`E18`, `:562`) and names `N84` as the grade
+  half's carrier; §2's paragraph and §3 item 8 read the same.
+- **Question 15.** The rounds past the first are counted: 0 on the compiler,
+  33 on ChaCha, 0 on the neuron loop.
+- **Citations moved since `fcf1c9ae`.** `optimize.chiral`: `fold-instr`
+  `:99-111`, the `i-call` arm of `rmap-instr` `:213`, `mk-entry` `:248-254`,
+  `specialize-raw` `:258-267` with `#spec` and `dead` at `:266`, `specialize`
+  `:274-275`. `compile-back.chiral`: `filter-erasable` `:188-197`, the second
+  call of `opt-tfns` `:400`, `back-program-x` `:432-450` with its `prune-fix`
+  at `:443`. `lib/typing/kernel.chiral:1127` for the application rule.
+  `docs/arcs/emitted-speed-arc.md`: requirement 7 `:304-306`, its first half
+  `:307-308`, the roster cell `:336`, `CI20`'s record `:574`.
+  `docs/definitions/status-ledger.md:234` for the status line. `E264` and
+  `E310` are specced, their SPECs `status: audited`. The paragraph on the
+  arc's findings now reports the roster cell's two older blocks as carried.
+
+**What holds.**
+- Every other citation opened at `65ae032f` says what the design says:
+  `optimize.chiral:33`, `:61-67`, `compile-back.chiral:229-237`, `:250-254`,
+  `:260-275`, `:278-281`, `ssa.chiral:43`, `qtt.chiral:24-29`, `:65-69`,
+  `check.chiral:346`, `mach.chiral:27`, `chacha.chiral:28-29`,
+  `keccak-p.chiral:6-7`, `specialize-singleton.chiral:187`,
+  `compile-front.chiral:518`, `data.chiral:187`, `:395-400`,
+  `catalog.md:199`, `:695`, `:741`, `:747`, `enforcement-arc.md:562`, `:577`,
+  `:586`, `:597`, `emitted-speed-arc.md:261-262`, `X3`'s `:311-319`, `X12`'s
+  Shape R (`:317`), question 5 (`:363`), table 2 (`:375-386`) and FLAG 2
+  (`:566`), `records/author-calls.md:118`, `:556`, `:558`, `:760`, `:765`,
+  `:766`, `:780`, `:781`, `records/findings.md` FD-51 §6 `:1218-1227`, FD-64
+  `:2037`, `:2091`, `:2097`, `:2100`, FD-174 `:5561`, and the pins
+  `GCCIPACP:5213-5220`, `:5274-5287`, `GCCPARAMSOPT:266`, `LLVMFNSPEC:62`,
+  `SPCPAPER:737-738`, `:746-747` and `GHCOCCANAL:446`.
+- **The fixed point terminates.** A later round seeds a pair only from a call
+  that leaves the residual's callee's SCC, and a residual's calls are its
+  callee's, so the seeded callee sits strictly lower in the condensation, a
+  DAG. A chain of rounds descends it, so the rounds number at most its height,
+  23 on the compiler, and each round is finite. Measured, the compiler stops
+  after the first round and ChaCha after the second.
+- **It is complete against the ruled closure, up to two classes it names.** A
+  call inside the SCC that carries a changed constant is unrolling, deferred to
+  `enforcement/N32` (question 10). A call that carries the binding to another
+  member of the SCC is the closure across an SCC, which GCC can build
+  (`GCCIPACP15:5795`) and the ruled words, a copy's self-call, do not reach; it
+  is named in question 9 as a limit. Its measured reach is nothing: of the
+  three residuals refused only for such a call, `read-form*` carries a changed
+  depth, and `parse-arrow`'s chain reaches `parse-arrow-go`, whose call to
+  `parse` carries no binding and stays a call into the SCC however the rest
+  closes. Two more folding residuals, `digits->i64` and `infer-trow`, are
+  refused for a call into their SCC that binds nothing; the probe cannot tell
+  whether the binding flows into it, and the rule refuses on the safe side.
+- **Growth.** §7's "an input program grows the output at most linearly" was
+  the one-level form's and no longer holds: a round can seed a pair per call
+  site of each residual the last round kept, so the bound is a product along
+  a descending chain. Measured, 106 instructions on the compiler and 481 on
+  ChaCha. The track compiles the tree's own source
+  (`docs/decisions/decision-scope.md`), and no benefit bar is ruled (`:765`).
+- The `uscale` argument, the placement between `prune-fix` (`:443`) and the
+  `br-ok` (`:445`) in `back-program-x`, the absence of any driver, keep rule,
+  name scheme or redirect in `lib/` (`specialize` is reached by nothing), check
+  6's inapplicability, band `UNASSIGNED` and both §6 rows' `| E<NN> |` shape
+  stand as §7 found them.
+
+**Outside this file, for the session.** `records/author-calls.md:765` and the
+roster cell at `docs/arcs/emitted-speed-arc.md:336` say 14 copies on the
+compiler; the cell also cites `optimize.chiral:270-271`, now `:274-275`.
+FD-204's bearing (b), "on the measured subjects the full rule keeps what (b)
+keeps, 14, 12 and 0", and its §1, which reads a self-call as bringing the
+value only by a pass-through, miss the constant argument GCC also counts.
+
+**Next step.** `python3 tools/pack/pack.py emitted-speed/X10 --mint`.
