@@ -34,9 +34,10 @@ updated: 2026-11-18
 
 Measured 2026-11-18 at `9e16ebce`, `bin/chirality-bin` sha256 `5c559476497caa01…`.
 Every compile, run and count below went through `tools/contain/contain.sh -m 1024
--t 900`, one at a time, peak 56 MB. The census script and the probes are kept in
-the session scratch directory and are listed in §6 for archiving with the SPEC's
-probes; `records/probes/session-5ac3cc62-le42.tar.xz` holds `s1` to `s6` and the
+-t 900`, one at a time, peak 56 MB. The probes `s8`, `s9`, `l1`, `l1a`, `l1n`,
+`l2` and `l3` are archived in `records/probes/session-5ac3cc62-le62.tar.xz`; the
+census script is not, and is owed to the SPEC's probe tarball (§6).
+`records/probes/session-5ac3cc62-le42.tar.xz` holds `s1` to `s6` and the
 LE42 census, and holds no file for `s7`, `s8` or `s9`, which were rebuilt here from
 the design's table (`docs/arcs/parts/lowering-and-emit-LE42.md:339-341`).
 
@@ -71,8 +72,8 @@ indices.
 
 | form | the kernel's rule | where |
 |---|---|---|
-| a primitive | its stored type, `sig-prim-ty` | `lib/typing/kernel.chiral:1033`, `:1108-1111`, `:406` |
-| a case, inferred | infers the scrutinee, then the first arm's body; every later arm is checked against that type; with no arm typed, the default is inferred | `:1039`, `:1652-1663`, `:1672-1685`, `:1687-1700` |
+| a primitive | its stored type, `sig-prim-ty` | `lib/typing/kernel.chiral:1033`, `:1106-1110`, `:406` |
+| a case, inferred | infers the scrutinee, then the first arm's body; every later arm is checked against that type; with no arm typed, the default is inferred | `:1039`, `:1650-1662`, `:1672-1685`, `:1686-1701` |
 | a case as a scrutinee | inferred in every position: `check-case` takes the scrutinee by `infer` | `:1674` |
 | a lambda | never inferred (`jg-infer-lam`); checked against a Pi, so its domain is the Pi's | `:1028`, `:1271` |
 
@@ -113,8 +114,12 @@ two forms.
 | `s9` | `ports/ports`; `Sh` declares `(sp-ok (f (-> I64 I64 I64)) (g I64))` and `(sp-err (m Str))`, both counts matching `SockPairR`'s; the same nested scrutinee | 7 | refused, the same (`:341`) |
 | `t3` | `Sh` loaded, a case on `(socketpair unit)` | 7 | 7, `a` and `b` untyped (`:343`) |
 | `q4n` | `LE60`'s `q4` with the scrutinee `(case unit (unit b))` | 124 | refused on `E322` with `LE60` (`docs/arcs/parts/lowering-and-emit-LE60.md:204`) |
+| `s8c` | `s8`'s types; `use : (-> I64 I64)` cases `(case unit (unit (mk k1)))`, a nested case whose only arm body is a constructor | 7 | refused, the same: `ty-of` answers no `c-con` |
+| `pid` | `s8`'s types and `idt : (-> (0 T (type 0)) T T)`; `use` cases `(idt B b)` | 7 | refused, the same: `peel-n-pi` answers the variable `T` (`closconv.chiral:477-484`) |
+| `tv` | `use : (-> (0 T (type 0)) T I64)` cases its parameter of type `T` | refused at load, `case scrutinee has a non-data type` (`jg-scrut-nondata`, `kernel.chiral:1685`) | the same |
 
-`s8` and `s9` were re-run here and exit 7.
+`s8` and `s9` were re-run here and exit 7. `s8c`, `pid` and `tv` were added by
+the design audit, 2026-11-18, same binary, same cap.
 
 ### The census
 
@@ -161,7 +166,7 @@ this row takes and what it costs: `exprType` of a case could read the first
 alternative's right-hand side, and the stored field is preferred because it works
 with no alternatives, is faster deep in nesting, and avoids a right-hand side's
 type mentioning a variable the alternative binds, which would be out of scope at
-the case (`.planning/sources/GHCCORE.txt:226-256`, pinned by FD-16 and FD-17,
+the case (GHCCORE:226-256, pinned by FD-16 and FD-17,
 `records/findings.md:161`, `:172`). Each cost is read against this tree in §4.
 
 ## 3. The delta
@@ -174,7 +179,12 @@ Three additions, each a read of what the kernel already decided:
    context, which `E322`'s resolution builds, else the default's; `ty-of` of a
    `c-let` answers its body under the value's type. `E322`'s tiebreak takes the
    `let` step today inside its own derivation (`docs/arcs/parts/lowering-and-emit-LE42.md:213-215`);
-   in `ty-of` it serves every reader.
+   in `ty-of` it serves every reader. The tiebreak's derivation also takes a
+   `c-con`'s `home`, a data name `ty-of` cannot answer as a type, since a
+   `c-con` carries no type arguments; at a `c-case` scrutinee the derivation
+   takes the first arm body, in order, that its own steps name, else the
+   default's. Without that step `s8c`, whose nested case returns a constructor,
+   stays refused though the kernel inferred its type from that constructor.
 3. No code for the lambda: once 1 and 2 type a primitive head and a local bound
    by a resolved arm, `callee-doms` gives the argument's expected arrow and
    `lam-lit` types its binders by the path that types every other argument
@@ -196,8 +206,11 @@ no root in the tree changing its output.
   `(cons (ty-of v) ctx)`. `(c-case sc arms df)` takes the arms in order, builds
   each arm's context with `E322`'s resolution (survivors, tiebreak on `ty-of sc`,
   field types or exactly the arm's count of `none`), and answers the first arm
-  body whose `ty-of` is some; with none, `ty-of` of the default. `ty-of` and
-  `E322`'s resolver become mutually recursive, declared together.
+  body whose `ty-of` is some; with none, `ty-of` of the default. `E322`'s
+  tiebreak derivation keeps its `c-con` `home` step and gains the same `c-case`
+  step over its own three steps, so a nested case whose first named arm is a
+  constructor names that constructor's home. `ty-of` and `E322`'s resolver
+  become mutually recursive, declared together.
 - **Costs:** about 40 lines in `closconv.chiral` and 8 in `closconv-driver.chiral`,
   and the six `sigv` sites take a fourth field. A case under a scrutinee is
   walked twice, once by `ty-of` and once by `cwalk`; the tree's deepest such
@@ -210,9 +223,15 @@ no root in the tree changing its output.
   reader reads its indices (§2). A head that is a type variable, an alias or a
   computed type still answers no data name and breaks no tie. Taking the first
   arm `ty-of` types, where the kernel took the first arm, is sound for both
-  readers: every arm was checked against the kernel's type, two convertible
-  types with a data-name head share that name, and a reader of a Pi reads
-  quantities the kernel's conversion compared.
+  readers: every later arm and the default were checked against the kernel's
+  type by `subtype` (`kernel.chiral:1298`, `:990-1014`), so an arm's type is a
+  subtype of the kernel's. Two data heads related by `subtype` are convertible
+  and share a name; a refinement over one answers no data name and breaks no
+  tie; the kernel itself refuses a scrutinee whose type is no data type
+  (`:1685`). A Pi's quantities are compared by `qeq` in both `conv` and
+  `subtype` (`:813`, `:1002`), so a reader of a Pi reads the kernel's
+  quantities. What can differ is a domain: `subtype` is contravariant there, so
+  a later arm's domain may be the kernel's with a refinement forgotten.
 
 ### Shape B: the kernel hands the inferred types down
 - **Form:** `check-case` and `infer-prim` return their type into the term, as a
@@ -222,7 +241,8 @@ no root in the tree changing its output.
 - **Forbids:** keeping `kernel-core` a derivation checker that writes no term.
   The tree keeps elaboration among the untrusted producers
   (`docs/decisions/decision-split-checker.md:51-58`), and `LE42` rejected the same
-  move as its Shape A2 (`docs/arcs/parts/lowering-and-emit-LE42.md:271`). Rejected
+  move as its Shape A2 (`docs/arcs/parts/lowering-and-emit-LE42.md:198-205`,
+  rejected at `:242-244`). Rejected
   by the dispatch.
 
 ### Shape C: closconv synthesizes types bottom-up once
@@ -244,22 +264,29 @@ no root in the tree changing its output.
 ## 5. The call
 
 - **Chosen:** Shape A. Each new arm reads one fact the kernel stored or decided by
-  the same rule (`kernel.chiral:1108-1111` for a primitive, `:1652-1663` and
-  `:1687-1700` for a case), so `ty-of` stays the witness closconv rests every
-  typed read on, and grows by the kernel's own inference order. B is the
+  the same rule (`kernel.chiral:1106-1110` for a primitive, `:1650-1662` and
+  `:1686-1701` for a case), so `ty-of` stays the witness closconv rests every
+  typed read on, and grows by the kernel's own inference order. It adds no
+  second witness under PRINCIPLES §5: it re-derives a type the kernel proved,
+  by the kernel's rule over the term the kernel checked, so it is correlated
+  with the kernel by construction and detects nothing the kernel missed. That
+  is the standing `LE42` argued for the tiebreak, one copy of a proven type,
+  with the agreement §5 asks of closconv owed whole to the lowering
+  differential, `enforcement/N6`, `N13` and `N14`
+  (`docs/arcs/parts/lowering-and-emit-LE42.md:249-265`). B is the
   re-elaboration the dispatch keeps rejected. C buys a walk at four sites for a
   re-spec of two elements. D leaves programs the kernel typed refused.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Where a primitive's type comes from | RESOLVED: `sig-prims`, through a `prims` field on `SigV` | The kernel types a primitive by `sig-prim-ty` alone (`kernel.chiral:1108-1111`). A field apart from `tys` keeps `c-prim` and `c-global` lookups distinct, as the surface keeps them (`lib/surface/surface.chiral:192-195`) |
-| 2 | Which arm types a nested case | RESOLVED: the first arm, in order, whose body `ty-of` types; else the default | The kernel's own order (`kernel.chiral:1652-1663`, `:1687-1700`); every arm was checked against that type, so a later arm's data-name head is the same name (§4 A) |
-| 3 | Does `let` move into `ty-of` | RESOLVED: yes | `E322`'s tiebreak already takes it (`docs/arcs/parts/lowering-and-emit-LE42.md:213-215`); in `ty-of` it also reaches `LE60`'s quantity read and `callee-doms`. `E322`'s tiebreak then reads `ty-of` alone |
+| 1 | Where a primitive's type comes from | RESOLVED: `sig-prims`, through a `prims` field on `SigV` | The kernel types a primitive by `sig-prim-ty` alone (`kernel.chiral:1106-1110`). A field apart from `tys` keeps `c-prim` and `c-global` lookups distinct, as the surface keeps them (`lib/surface/surface.chiral:192-195`) |
+| 2 | Which arm types a nested case | RESOLVED: the first arm, in order, whose body `ty-of` types; else the default. The tiebreak's name derivation takes the first arm its own steps name, `c-con` `home` included | The kernel's own order (`kernel.chiral:1650-1662`, `:1686-1701`); every later arm was checked by `subtype` against that type, so a later arm's data-name head is the same name and its Pi quantities the same (§4 A). `s8c` measures the `c-con` step |
+| 3 | Does `let` move into `ty-of` | RESOLVED: yes | `E322`'s tiebreak already takes it (`docs/arcs/parts/lowering-and-emit-LE42.md:213-215`); in `ty-of` it also reaches `LE60`'s quantity read and `callee-doms`. `E322`'s tiebreak then reads `ty-of` for the `let` step and keeps its `c-con` `home` step, which no `ty-of` arm can answer as a type (§3 item 2) |
 | 4 | An inner lambda's binder | RESOLVED: typed through its head, no code of its own | §2: the only route that lowers is an argument under a head `ty-of` cannot type, and items 1 and 2 type those heads; a constructor field (`l1`) and an arm body (`l2`) are refused upstream today, whatever the binder's type |
 | 5 | Does `LE62` land with `E322`, or must `E322`'s SPEC keep `s8` and `s9` compiling | RESOLVED: `E322` lands alone and refuses them, as its SPEC already records (`docs/elements/specs/E322-case-arm-resolved-inside-scrutinees-SPEC.md:238-241`); `LE62` builds next, on `E322`'s head | Keeping them compiling under `E322` takes today's pick, the last-loaded type, for an untyped scrutinee: the shift `LE42` exists to remove, which `s2`, `s5` and `s7` measure. No root in the tree reaches the residual (§2 census), so the window regresses only probes, and it fails closed. `LE62`'s gate rows `s8` and `s9` turn 7 again. Promotions are serialized and a build on an older base re-runs on the head |
-| 6 | `E322`'s `MC` witness | RESOLVED: `LE62`'s SPEC replaces `s6`'s scrutinee with a form `ty-of` still leaves untyped, a parameter whose type is a type variable instantiated at the call, and re-runs `E322`'s four mutants on `LE62`'s build | `E322`'s SPEC `:106` makes the witness depend on an untyped scrutinee; §2 |
+| 6 | `E322`'s `MC` witness | RESOLVED: `LE62`'s SPEC replaces `s6`'s scrutinee with a form `ty-of` still leaves untyped, an application of a polymorphic global whose codomain is its type parameter (`pid`'s `(idt B b)`, which `peel-n-pi` answers as the variable `T`), and re-runs `E322`'s four mutants on `LE62`'s build | `E322`'s SPEC `:106` makes the witness depend on an untyped scrutinee; §2. A parameter whose type is a type variable cannot serve: the kernel refuses a case on it at load (`tv`) |
 | 7 | `E325`'s placeholder | RESOLVED: unchanged code; its rows on the forms re-measure | `E325` reads `ty-of` for a local head's quantities (`docs/arcs/parts/lowering-and-emit-LE60.md:370`); a head typed here gives it quantities where it took the placeholder. `q4n` joins `LE62`'s gate. Whichever of `E325` and `LE62` lands second re-measures `q4n` |
-| 8 | The residual's refusal text | RESOLVED: today's, a named limit | The residual after this row is a scrutinee whose type has no data-name head and two survivors; the text stays `LE42`'s (`docs/arcs/parts/lowering-and-emit-LE42.md:274`), and requirement 8's naming is the arc's open work (`docs/arcs/lowering-and-emit-arc.md:245`) |
+| 8 | The residual's refusal text | RESOLVED: today's, a named limit | The residual after this row is a scrutinee the kernel typed as a data type for which `ty-of` and the tiebreak answer no data name, with two survivors: a polymorphic application peeled to a variable (`pid`), or a type reached only through the kernel's evaluation; the text stays `LE42`'s (`docs/arcs/parts/lowering-and-emit-LE42.md:274`), and requirement 8's naming is the arc's open work (`docs/arcs/lowering-and-emit-arc.md:245`) |
 | 9 | A lambda in a constructor field | RESOLVED: outside this row | `l1`, `l1a`, `l1n` are refused with `lambda stays upper` whether annotated or applied; that refusal is the lowering's, before any binder type is read. 83 sites in the tree, 12 in the compiler's closure, none applying a binder |
 
 No NEEDS-AUTHOR.
@@ -273,18 +300,24 @@ No NEEDS-AUTHOR.
 - **Catalog row:**
   `| E<NN> | **Closure conversion's ty-of answers the type the kernel inferred for a primitive's application, a nested case and a let**: SigV carries the primitives' stored types from sig-prims; ty-of of a c-prim reads them, of a c-let reads the body under the value's type, and of a c-case reads the first arm body it types under the arm context E322's resolution builds, else the default, the kernel's inference order; a lambda argument under such a head takes its domain through callee-doms | law | type-preserving translation, each phase carrying the type down (FD-15); GHC's exprType of a case, the stored field against the first alternative's type (GHCCORE:226-256, FD-16) | compiler pass | E322 refuses s8 and s9, which run today, because a nested case is untyped; the kernel inferred the type, and the pass below it reads it by the kernel's rule | lowering |`
 - **Ledger row:**
-  `| E<NN> | closconv | design | **ty-of answers the kernel's inferred type for a primitive's application, a nested case and a let.** SigV gains prims from sig-prims by term->core; ty-of arms for c-prim, c-let and c-case, the last mutually recursive with E322's resolver. Check: a native gate, rows s8 and s9 (refused under E322, exit 7), t3 with a binder applied, q4n, a lambda argument under a primitive, a case on a type-variable scrutinee kept refused; E322's MC witness moved to that scrutinee and its four mutants re-run; mutants MP (no prims field), MK (nested case answers none), ML (last arm in place of first) | lowering |`
+  `| E<NN> | closconv | design | **ty-of answers the kernel's inferred type for a primitive's application, a nested case and a let.** SigV gains prims from sig-prims by term->core; ty-of arms for c-prim, c-let and c-case, the last mutually recursive with E322's resolver. Check: a native gate, rows s8 and s9 (refused under E322, exit 7), s8c (a nested case returning a constructor, exit 7), t3 with a binder applied, q4n, a lambda argument under a primitive, pid (a case on a polymorphic application peeled to a variable) kept refused; E322's MC witness moved to pid's scrutinee and its four mutants re-run; mutants MP (no prims field), MK (nested case answers none), ML (last arm in place of first) | lowering |`
 - **Size:** two library files, about 50 lines: `ty-of`'s three arms and a helper
   over the arms in `lib/lowering/upper/closconv.chiral`, the field and its builder
   in `lib/lowering/upper/closconv-driver.chiral`, and the six `sigv` sites. The
-  gate: six fixtures under `tools/test/samples/le62/`, a front end under
+  gate: seven fixtures under `tools/test/samples/le62/`, a front end under
   `tools/test/` with three mutant compiler builds, one `run_phase` line, and
   `E322`'s `s6` fixture re-pointed. Basis: `ty-of` is 10 lines (`:489-499`),
   `build-sigv` one (`closconv-driver.chiral:94`), and `E322`'s gate is the
   pattern.
 - **Order:** after `E322` (blocking condition, roster `:703`). Against `E325`,
   either order, the second re-measuring `q4n`.
-- **Archive:** the census script and the probes `s8`, `s9`, `l1`, `l1a`, `l1n`,
-  `l2`, `l3` go into the SPEC's probe tarball.
+- **Archive:** the probes `s8`, `s9`, `l1`, `l1a`, `l1n`, `l2`, `l3` are in
+  `records/probes/session-5ac3cc62-le62.tar.xz`. The census script and the
+  audit's probes `s8c`, `pid` and `tv` go into the SPEC's probe tarball.
+- **Measure first:** delta item 1 hands `callee-doms` an arrow at every
+  primitive head, so the 17 lambda arguments under a primitive outside the seal
+  family (§2 census) reach `lam-lit` typed where they reached `cwalk-struct`
+  untyped. The verdict's "no root changing its output" is a prediction until
+  the SPEC re-runs the roots holding them, beside the `C1 == C2` compare.
 - **Related:** [[arcs/parts/lowering-and-emit-LE42]], [[arcs/parts/lowering-and-emit-LE60]],
   `E322`, `E325`, `E294`.
