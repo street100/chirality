@@ -3,7 +3,7 @@ element: E314
 slug: guard-audit
 title: **Every call through nb-bslice is shown in range before the trap ships**
 design: arcs/parts/diagnostics-L6.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -46,19 +46,19 @@ below are `HEAD`'s.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| `scratchpad/l6/census.py:631-648`, the target sets | the candidate count moved 784 to 444 between runs because the order is not fixed (`:107-109`) | the count moves with `L6_DEPTH`, read from the environment at `:646` with default 1. Probe this run, `L6_DEPTH=2 PYTHONHASHSEED=0` over the audit's `git archive`: `targets inv 784`, and its TSV is byte-identical to both the design's run and the audit's (`cmp` equal three ways). The design's "two levels of callers deep" (`:96`) is depth 2 | constrains: depth becomes a constant 2, no environment read |
-| `census.py:563-591`, `fixpoint` | a greatest fixpoint (`:95`) | the loop stops after `rounds=15` and returns whatever candidates survive, with no check that the last round changed nothing. A candidate kept by the cap is an unproved invariant used as a fact | constrains: run to no change, and exit 2 if a bound on rounds is ever hit |
+| `scratchpad/l6/census.py:630-649`, the target sets (the scratch tool at `/tmp/claude-0/-workspace-chirality/294b32ac-ed81-436c-ae2b-3410918ebd27/scratchpad/l6/`, design `:76-77`; every `scratchpad/l6/` path below is under it) | the candidate count moved 784 to 444 between runs because the order is not fixed (`:107-109`) | the count moves with `L6_DEPTH`, read from the environment at `:645` with default 1. Probe this run, `L6_DEPTH=2 PYTHONHASHSEED=0` over the audit's `git archive`: `targets inv 784`, and its TSV is byte-identical to both the design's run and the audit's (`cmp` equal three ways). The design's "two levels of callers deep" (`:96`) is depth 2 | constrains: depth becomes a constant 2, no environment read |
+| `census.py:550-591`, `fixpoint` | a greatest fixpoint (`:95`) | the loop stops after `rounds=15` (`:550`) and returns whatever candidates survive, with no check that the last round changed nothing. A candidate kept by the cap is an unproved invariant used as a fact. Latent at these trees: the SPEC audit's contained run (`L6_DEPTH=2 PYTHONHASHSEED=1`, a copy instrumented to print the round) converged at round index 4 with `targets inv 784` and a TSV byte-identical to the design's, so no row today rests on the cap | constrains: run to no change, and exit 2 if a bound on rounds is ever hit |
 | `census.py:229-234`, `implied`'s memo | a pure cache | the key holds `id(posts)`; `posts_index()` builds a fresh dict each round, and a freed dict's id can be reused, so a later round can read an answer computed under an earlier round's postconditions | constrains: key on the round number and the postcondition content |
 | `scratchpad/l6/merge.py:12-25`, verdicts keyed by `file:line` | verdicts survive the repairs | every repair in steps 2 to 4 shifts lines below it in its file, so hand verdicts under the edit stop matching and fall to `UNREAD` | constrains: key on file, enclosing def, site text and ordinal among equal texts in that def; the line is a display column |
 | `merge.py:39`, unused verdicts | a stale verdict is caught | printed and ignored, exit 0 | constrains: an unused verdict or an `UNREAD` site exits 1 |
-| `census.py:551`, a def with no caller | mutant A's planted def gets no invariant | `not self.callers(d)` gives it none, so an unguarded `(str-sub s 0 3)` in a fresh def stays unproved | agrees |
+| `census.py:555`, a def with no caller | mutant A's planted def gets no invariant | `not self.callers(d)` gives it none, so an unguarded `(str-sub s 0 3)` in a fresh def stays unproved | agrees |
 
 ### The 25 repaired sites
 
 | site | live text | what the code forces | verdict |
 |---|---|---|---|
 | `prog/gate-registration.chiral:411`, `rg-ends?` | `(and (<=i k n) (str-eq (str-sub s (- n k) n) suf))` | `(case (<=i k n) (false false) (true (str-eq …)))`; `k >= 0` from `str-len` gives the order | agrees |
-| `prog/gate-registration.chiral:885`, `rg-top-prog?` | `(and (str-starts-with rg-prog-dir rel) (and (rg-ends? rel ".prog") (<i (str-find (str-sub rel …) "/") 0)))` | nest all three. The start bound rests on `str-starts-with` being total, which holds only from `E176` step 3's β (`lib/prelude/string.chiral:15-17` slices `s` to the prefix's length today). β and the trap land in one commit, so the bound holds whenever the trap does | constrains: the record names the dependency |
+| `prog/gate-registration.chiral:885`, `rg-top-prog?` | `(and (str-starts-with rg-prog-dir rel) (and (rg-ends? rel ".prog") (<i (str-find (str-sub rel …) "/") 0)))` | nest all three. The start bound rests on `str-starts-with` being total, which holds only from `E176` step 3's β (`lib/prelude/string.chiral:15-17` slices `s` to the prefix's length today). β and the trap land in one commit (E176 SPEC `:88`, `:210-212`), so the bound holds whenever the trap does | constrains: the record names the dependency |
 | `prog/gate-run-cgroup.chiral:145`, `grc-ends` | as `rg-ends?` | as `rg-ends?` | agrees |
 | `prog/gate-i64-str.chiral:113`, `gi-exit-at` | `(case (and (<i (+ j 5) k1) (str-eq (str-sub l k1 (+ k1 2)) " ="))` | nest, and test `(<=i (+ k1 2) (str-len l))` before the slice; both false arms take the existing `(gi-exit-at l (+ j 1))` at `:115`. `gi-digits` stops at `len l` (`:101-103`) | agrees |
 | `prog/gate-test-floor.chiral:121`, `gtf-exit-at` | as `gi-exit-at` | as `gi-exit-at`, false arm `(gtf-exit-at l (+ j 1))` at `:123` | agrees |
@@ -66,7 +66,7 @@ below are `HEAD`'s.
 | `prog/gate-shamir-refresh.chiral:236`, `gsr-layout-ok` | `(and (<i gsr-tailoff (blen o)) (and (str-eq (bytes->str (bslice o 0 5)) "dsec ") …))` | nest the whole chain. `gsr-tailoff` is 793862 (`:198`), so the first test gives the 5 bytes. The nesting also stops `gsr-dsec-ok` and `gsr-at` running on a short buffer, `bget` reads that are `diagnostics/L7`'s | agrees |
 | `prog/gate-shamir.chiral:187`, `gsh-layout-ok` | `(and (gsh-mlines-ok o 0) (and (str-eq (bytes->str (bslice o gsh-invoff (+ gsh-invoff 4))) "inv ") …))` | nest, and test `(<=i (+ gsh-invoff 4) (blen o))` after `gsh-mlines-ok`, which shows only `blen o > gsh-invoff - 1` (`gsh-invoff` 262912, `:153`) | agrees |
 | `prog/gate-user-refusal.chiral:112` and `:129`, `gur-own-key` | `(str-sub root (str-len "lib/crypto/") (- (str-len root) (str-len ".chiral")))`; called inside `(and lib (not (bo-mem (gur-own-key root) ks)))` | `gur-own-key` tests `(<=i 18 (str-len root))` and below 18 returns `"crypto/"`, the answer the reversed range gives today; `:129` becomes `(case lib (true (not (bo-mem …))) (false false))`, so `prog/wield.prog` (15 bytes) never reaches it | agrees |
-| `prog/gate-pin.chiral:212`, `gp-cut` | `(case (<i n 8) (true "-") (false (str-sub msg 0 (* 2 (/ n 8)))))` | test `(<=i (* 2 (/ n 8)) (str-len msg))`; a shorter `msg` returns `msg` whole, the digits the record holds. `"-"` already means *no message* (`:206-207`) and is not reused | agrees |
+| `prog/gate-pin.chiral:212`, `gp-cut` | `(case (<i n 8) (true "-") (false (str-sub msg 0 (* 2 (/ n 8)))))` | test `(<=i (* 2 (/ n 8)) (str-len msg))`; a shorter `msg` returns `msg` whole, the digits the record holds. `"-"` already means *no message* (`:205-206`) and is not reused | agrees |
 | `lib/protocol/apc.chiral:153`, `read-num` | `(str-sub src pos (+ pos 1))`, recursing until `delim` | `read-num` returns a `pair`, which holds no refusal, so the test moves to its decoders (Q3): `dec-str`, `dec-strs`, `dec-rends` and `dec-rows` each test `(<i (str-find-from src <delim> pos) 0)` first and refuse with their own `*-err` (`:19-24`). Given a delimiter at `d >= pos`, every step reads `pos <= d < len`. `str-find-from` is the prelude extern (`lib/prelude/prelude.chiral:85`) | constrains: four decoders edited, `read-num` unchanged, its verdict a caller contract by hand |
 | `apc.chiral:162`, `dec-str` | `(s-ok (str-sub src p2 (+ p2 len)) (+ p2 len))` | test `(<=i 0 len)` and `(<=i (+ p2 len) (str-len src))`, else `(s-err "string past the frame" p2)`. `read-num` can return a negative `len` on a non-digit (`digit-val`, `:150`) | agrees |
 | `apc.chiral:164`, `dec-bool` | `(str-sub src pos (+ pos 1))` | test `(<i pos (str-len src))`, else `(b-err "short frame" pos)`; `BR` holds `b-err` (`:21`) | agrees |
@@ -75,7 +75,7 @@ below are `HEAD`'s.
 | `lib/protocol/wire.chiral:46`, `wsplit1` | `(case (<=i size (blen buf)) … (bslice buf 8 size) …)` | the test becomes `(and (<=i 8 size) (<=i size (blen buf)))`, both plain comparisons; the false arm is the existing `none` at `:42` and `:35-36`. A size field below the 8-byte header is a violation no compositor sends, and `none` leaves the reader waiting where today it re-reads the header | agrees |
 | `wire.chiral:54`, `glob-iface` | `(bytes->str (bslice b 8 (+ 8 (- n 1))))` | returns `Str` with no refusal; its one caller files the name in a table of globals (`prog/demo/wl-client.chiral:103`). Test `(<=i 1 n)` and `(<=i (+ 7 n) (blen b))`, else `""`, a name that matches no interface the client binds | agrees |
 | `wire.chiral:84`, `err-msg` | `(bslice b 12 (+ 12 (- (unpack-u32 b 8) 1)))` | an alarm string; test the same two bounds on `(unpack-u32 b 8)`, else the message part reads `"<message length past the body>"` | agrees |
-| `lib/lowering/tal/eval.chiral:72`, `bput-bytes` (two sites) | `(bcat (bcat (bslice old 0 idx) (byte-of v)) (bslice old (+ idx 1) (blen old)))` | `Bytes`, no refusal: the test moves to the evaluator's `i-bput` arm (`:197-204`), which tests `(<=i 0 ix)` and `(<i ix (blen bytes))` and else returns `(e-err "bput: index outside the cell")`. The other caller, `le-write` (`:119`), is reached only through `slot-off` (`:121`, `:226`), which bounds it | constrains: the edit is at `:204`; `bput-bytes` unchanged, its verdict a caller contract by hand |
+| `lib/lowering/tal/eval.chiral:72`, `bput-bytes` (two sites) | `(bcat (bcat (bslice old 0 idx) (byte-of v)) (bslice old (+ idx 1) (blen old)))` | `Bytes`, no refusal: the test moves to the evaluator's `i-bput` arm (`:196-204`), which tests `(<=i 0 ix)` and `(<i ix (blen bytes))` and else returns `(e-err "bput: index outside the cell")`. The other caller, `le-write` (`:119`), is reached only through `slot-off` (`:121`; its test at `:225` before the call at `:229`), which bounds it | constrains: the edit is at `:204`; `bput-bytes` unchanged, its verdict a caller contract by hand |
 | `lib/evidence/pin-text.chiral:307`, `pt-dump-go` | `(let (off (pt-dec (str-sub t 0 3))) …)` | test `(<=i 3 (str-len t))`, else the existing refusal at `:309`, `(pin-bytes-no (pw-field k (str-cat "offset " …)))` | agrees |
 | `prog/resolve.prog:53`, `classify-line` | `(str-eq (str-sub l 0 3) "-L ")` | `(str-starts-with "-L " l)`. `prelude/string` is outside `resolve.prog`'s closure, so the file gains `(import "prelude/string")`; no name it defines collides with the closure (measured this run) | constrains: one import added |
 | `prog/demo/wl-client.chiral:149`, `wl-path` | `(str-eq (str-sub wd 0 1) "/")` | `(str-starts-with "/" wd)`, and `(import "prelude/string")`, which also brings `prelude/ord`; no collision | constrains: one import added |
@@ -86,11 +86,21 @@ Both moved callers and `rg-top-prog?` are in range once `str-starts-with` is
 total. Until `E176` step 3, the call lands in `str-starts-with`'s own slice,
 `L5`'s site, which is the allowed C3.
 
+**The ordering this rests on.** These three calls are in range only from β,
+and β rides the trap's commit (E176 SPEC `:88`; `:210-212` forbids landing it
+ahead of the trap). So no binary ever traps while β is absent: from step 4
+until `E176` step 3 the two moved callers over-read inside `str-starts-with`
+silently, as their open-coded slices do today, and from `E176` step 3 they are
+in range. The record names all three as resting on β, owner `E176` step 3. If
+`E176` step 3 is ever split so the trap lands in a commit without β, these
+three sites are out of range under it, and step 6 does not clear `E176` step 3
+to start (§3 step 6).
+
 ### The 23 cursor sites
 
 The design's sites (`:162`) re-read at `HEAD`: every line holds the slice the
 census lists. One producer reads as likely to fail, and step 5 settles it.
-`region-between` (`prog/scriba/mark-region.chiral:107-123`) takes `full` from
+`region-between` (`prog/scriba/mark-region.chiral:106-123`) takes `full` from
 the mark's zipper `a` (`:110`) and `off-b` from point, and its callers pass
 `(region-between mk-z pt)` (`:132`, `:148`). The mark stores the whole buffer
 as it was when set (`:18-21`), so point's offset after an insertion can exceed
@@ -136,7 +146,7 @@ step builds no compiler and promotes nothing; the step's commit message says so.
 A step that finds them unequal stops: it has edited a closure file the
 measurement says it does not touch, and before going on it takes the
 promotion lock (one lib-touching build in flight) and runs the build rule of
-`docs/definitions/working-discipline.md:20-50` from `build-new`, first
+`docs/definitions/working-discipline.md:15-73` from `build-new`, first
 agreement at `C1 == C2` since no step edits emission.
 
 **Every repair step, the census.** The step re-runs the committed tool over
@@ -161,10 +171,17 @@ verdict is unused and no site is unread.
   50 C3 rows as the worklist, each with `file:line`, family, the step that
   repairs it and its owner (`docs/decisions/decision-census-gates.md`, every
   site accounted for); the open-step table.
-- **Checks:** two runs with `PYTHONHASHSEED` 1 and 2 print byte-identical
-  output with `targets inv 784`; the merged table's class column equals
+- **Checks:** two runs with `PYTHONHASHSEED` 1 and 2, each under
+  `tools/contain/contain.sh -m 1024 -t 600` and one at a time, print
+  byte-identical output with `targets inv 784`; the merged table's class column equals
   `scratchpad/l6/final.tsv` row for row (C1 80, C2 295, C3 50); mutants A and
-  B of §4 run, each red as predicted, and recorded.
+  B of §4 run, each red as predicted, and recorded. A row that moves from
+  `final.tsv` under the fixed tool is one the scratch census proved by an
+  unsound step: it is read by hand, given a verdict, and named in the record,
+  and the counts move by those rows alone. The scratch tool lives only in the
+  session directory named in §2; if it is gone when step 1 runs, the step
+  stops and reports it, since the `final.tsv` comparison has nothing to
+  compare against.
 - **Size:** M, about 700 lines of tool, 123 verdicts, the record.
 
 ### Step 2: the gates
@@ -202,7 +219,9 @@ verdict is unused and no site is unread.
   `prog/demo/wl-client.chiral` (`wl-path`, one import),
   `prog/shape-census.prog` (`ends`), `prog/scriba/command-loop.chiral`
   (`str-trunc`, the one `prog/scriba` edit, design `:287-289`).
-- **Change:** as §2; rows `R25`-`R28` and their mutants.
+- **Change:** as §2; rows `R25`-`R28` and their mutants. The record row of
+  each moved caller names its range as resting on β, which lands with the
+  trap (§2, *The ordering this rests on*).
 - **Re-run green:** Phase 7, Phase 116; `shape-census.sh` directly, output
   equal to its run before the step.
 - **Size:** S, about 20 lines.
@@ -218,7 +237,7 @@ verdict is unused and no site is unread.
   `flat-line-end`), read for `0 <= off <= len text` given it on entry. One line
   each in the record naming what keeps the bound. A site whose producers all
   hold becomes C2 by hand verdict, citing the line. A producer that fails gets
-  a row appended to the roster at `docs/arcs/scriba-arc.md:70-82`, `scriba/S13`
+  a row appended to the roster at `docs/arcs/scriba-arc.md:70-81`, `scriba/S13`
   and up, naming the producer and the input that breaks the bound, state
   `open`; the sites resting on it stay C3 with that row as owner, and
   `E176` step 3 waits on it. No `prog/scriba` file is edited.
@@ -234,7 +253,10 @@ verdict is unused and no site is unread.
 - **Order:** the last commit before `E176` step 3. If a commit that touches
   `lib/` or `prog/` lands between this step and step 3's start, this step runs
   again. `E176` step 3 starts only when the record's tree hashes equal those of
-  its base and the C3 set is `L5`'s two (E176 SPEC `:198-217`).
+  its base and the C3 set is `L5`'s two (E176 SPEC `:198-217`), and only
+  while β still rides the trap's commit (E176 SPEC `:88`, `:210-212`): a
+  step 3 that lands the trap without β leaves `rg-top-prog?` and step 4's
+  two callers out of range, and this step records that it does not clear it.
 - **Size:** S.
 
 ## 4. Conformance gate
@@ -305,14 +327,18 @@ hands RC1 a copy of `census.tsv` with one extra C3 row. Predicted red sets:
 
 | binary (`R0`) | red | surviving |
 |---|---|---|
-| silent, steps 2 to 6 | M10, M11, M13 to M20, M22, M23 (12: the old body returns a different value, loops past the input, or segfaults), MC1 | M1 to M9, M24 to M28 (14: the old body's answer equals the new one, or differs only by bytes past the buffer). Reported by name as surviving until the trap, never counted killed |
+| silent, steps 2 to 6 | M10, M11, M13 to M20, M22, M23 (12: the old body returns a different value, loops past the input, or segfaults), MC1 | M1 to M9, M24 to M28 (14: the old body's answer equals the new one, or differs only by bytes past the buffer). Each is reported by name with its outcome. One that survives is gated and unproven and is never counted killed; one the run kills anyway (`M7` and `M8` read hundreds of kilobytes past a short buffer through `gsr-lines-ok` and `gsh-allhex`, and may fault) is reported killed early, and the phase stays green. Only the 12 are required red |
 | trapping, from `E176` step 3 | all 26, each exit 70 with a `bounds:` line, and MC1 | none |
 
-Per `records/author-calls.md:549`, a row whose mutant survives is reported as
-gated and unproven. Until `E176` step 3, 14 function rows read that way, and
-the run of Phase 116 inside `E176` step 3's suite is where all 26 are first
-killed. A survivor there is a finding for step 3 to stop on (E176 SPEC
-`:361-364`).
+Per `records/author-calls.md:549`, only a row with a run mutant that the run
+kills reads as enforced; a row whose mutant survives is reported as gated and
+unproven. Until `E176` step 3, 14 function rows read that way, and the record
+lists them by name with that state, owner `E176` step 3. The debt is carried
+by the phase itself, not by a promise: the judge picks its predictions by
+`R0`, so the first run of Phase 116 under the trapping binary, inside `E176`
+step 3's suite, requires all 26 red, and a survivor turns that suite red. That
+is a finding for step 3 to stop on (E176 SPEC `:361-364`). E314's ledger row
+does not read the 14 rows as enforced before that run.
 
 **Census mutants**, run by the tool at step 1 and step 6 and recorded:
 
@@ -352,8 +378,11 @@ not start on it (design `:290-297`).
   sites, `diagnostics/L7`; any failing scriba producer, a `scriba/S13` row
   opened in step 5 if the reading finds one; the strict-`and` bug class,
   reported for the register by the design (`:354-358`).
-- **Owed outside this file:** E176 SPEC `:508`'s *"the audit of the 270 C2
-  calls"* reads 50 C3 now; `docs/arcs/diagnostics-arc.md:280`'s counts (87,
+- **Owed outside this file:** E176 SPEC `:507`'s *"the audit of the 270 C2
+  calls"* reads 50 C3 now; E176 SPEC step 3's gate names Phase 116 under
+  the trapping `R0`, where the 14 function rows unproven before the trap are
+  first killed, and names β as what keeps `rg-top-prog?` and step 4's two
+  callers in range, a `revisit` line for that SPEC; `docs/arcs/diagnostics-arc.md:280`'s counts (87,
   115) are stale; the design's `:107-109` names the candidate order where the
   cause is `L6_DEPTH` (§2), a `revisit` line for the design when convenient.
 - **Follow-on:** `E176` step 3, which waits on step 6.
@@ -362,3 +391,27 @@ not start on it (design `:290-297`).
   [[arcs/parts/checker-core-CK44]] · [[arcs/scriba-arc]] ·
   [[working-discipline]] · [[records/author-calls]] `:96`, `:97`, `:546` to
   `:549`.
+
+## 6. SPEC audit, 2026-11-18
+
+At `HEAD` `c2e79b75`; `lib` and `prog` still hold `37769889` and `d21f8e02`.
+
+- **Closure, re-taken.** The resolver's blob of `prog/compiler.prog` over
+  `git archive HEAD lib prog bin` is 1077110 bytes, sha256
+  `c922c3c3…b249c8de`, byte-identical to §2's; its 65 `(end-module …)` keys
+  plus the root are the 66 files, and none of the 16 files steps 2 to 4 edit
+  is among them. `prelude/string` is in the closure and no step edits it.
+- **Census tool.** One contained run (`L6_DEPTH=2 PYTHONHASHSEED=1`) gave
+  `targets inv 784`, the fixpoint converged at round index 4, and a TSV
+  byte-identical to the design's; with §2's seed 0 run, two seeds agree.
+- **Fixed in place.** Citations re-pointed at `HEAD`: `census.py` `:630-649`,
+  `:645`, `:550-591`, `:555`; `eval.chiral` `:196-204` and `:225`/`:229`;
+  `gate-pin.chiral:205-206`; `mark-region.chiral:106-123`;
+  `scriba-arc.md:70-81`; `working-discipline.md:15-73`; E176 SPEC `:507`. The
+  β ordering stated with its citations (§2, steps 4 and 6); step 1's runs
+  contained and its outcome on a moved row stated; a predicted survivor the
+  run kills reads killed early; the 14 unproven rows recorded as owed to
+  `E176` step 3 and carried by the phase under the trapping `R0`.
+- **Phase 116** is free across `tools/test/run-tests.sh`,
+  `docs/elements/specs/`, `docs/arcs/parts/` and `.planning/` (the one hit is
+  the queue naming this element's phase).
