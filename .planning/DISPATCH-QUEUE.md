@@ -1523,3 +1523,15 @@ Queue, this lane:
 - `LE55`'s residency: zeroization.
 
 **MO205**: `revisit` of `CK54` onto Shape D (stamps), carrying the seat. **MO206**: `LE50` redesign, the third pass. A function passed as a value or stored in a field keeps its signature, through a wrapper for escaping uses; that is LLVM dead-argument elimination's rule for functions whose address is taken, and GHC's worker/wrapper. The gate must also tell the fixpoint from one pass (`fx9`). §5 cites PRB-70 and `:558`.
+
+## Hole track, resume here (294b32ac, 2026-11-18)
+
+The author's order (2026-11-17): close important holes, home every minor one, then the enforcement arc. **Minors: done.** Every OPEN row in `records/lenses/problems.md` names an owner (`598cb373`, `6a02ef7b`, `1b561d16`); six stale rows set FIXED or RETIRED (`93155a99`).
+
+**Majors, by state** (the promotion lock: 5ac3cc62 holds the turn for E278/E279 since 294b32ac's RELEASE of E263 on 2026-11-09; 294b32ac's NEXT is E261):
+- At the lock, audited SPECs: E261 (PRB-135), E260 (PRB-101), E269 (PRB-130), E271 (PRB-133), E270 (PRB-132), E266 (PRB-156), E176 steps 1 and 2 (PRB-47, 116; step 3 after E314), E283's carry (parked in `/workspace/wt-294b32ac/w283`, rebuild on HEAD).
+- Building now, no lock (harness only): E313 (`baseline-alignment/AL11`, PRB-175, Phase 12 runs the candidate compiler), in `/workspace/wt-294b32ac/w313`.
+- In the pipeline: E314 (`diagnostics/L6`, the guard audit before E176's trap, Phase 116) SPEC being written; `baseline-alignment/AL12` (PRB-90, a def that cannot lower under any use is refused, Phase 114; its narrowing is the session's call, open to veto) at DESIGN audit; `checker-core/CK61` (PRB-218, a def contradicting its own declare loads and segfaults) open, design next.
+- Elsewhere: E274 waits on 5ac3cc62's E262; PRB-112 goes to `enforcement/N53` in the enforcement phase; PRB-127 waits on `:756`; PRB-177 is 5ac3cc62's E298.
+
+**Then the enforcement arc** (`docs/arcs/enforcement-arc.md`): 11 rows built, 3 specced, 6 minted, 12 designed, 49 open after N78 to N83 were opened for minor holes.
