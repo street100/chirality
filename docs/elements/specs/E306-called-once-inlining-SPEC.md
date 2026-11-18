@@ -3,7 +3,8 @@ element: E306
 slug: called-once-inlining
 title: "**Called-once inlining over the typed pool: a function with one call site is spliced into it and deleted**"
 design: arcs/parts/emitted-speed-X11.md
-status: audited
+status: superseded
+superseded_by: emitted-speed/X22
 updated: 2026-11-09
 ---
 
