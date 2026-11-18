@@ -399,3 +399,11 @@ citation `supersedes sexp.py` that both the catalog's inspiration row and
 nothing: `sexp.py` is gone, the self-hosted reader took its place at
 `lib/surface/sexp.chiral`, and what `E49` supersedes is now a chirality file
 inside the compiler blob.
+
+## Roster, row added 2026-11-18
+
+One row, opened by the minor-hole triage of `records/lenses/problems.md` for problem rows no roster row owned. Appended here so no cited line above moves.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `surface-syntax/SY13` | whether `do` is the linear sequencer by design with a non-linear sibling, or a general sequencer, and in either case its refusals name `do` and `<-`. Today `do` binds every `<-` linearly, every plain step must return Unit, and its refusals name constructs the writer never wrote. Owns PRB-105; opened 2026-11-18 by the minor-hole triage | G2 | decision | new | 2 | open | `unminted` |

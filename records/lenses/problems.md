@@ -350,7 +350,7 @@
 - measured: RE-MEASURED 2026-09-07: unchanged in shape, and the SPEC's three line citations drifted by one. `HANDOFF-DIAGNOSTICS-ARC.md` is still absent from the working tree and from `git ls-files`. Six citations of it survive, three per artifact. The example holds at `:188` (the blob-size quote), `:199` (a binding decision) and `:661` (the empty-`cmp` trap). The SPEC moved to `:455` (the status table and Lane A queue), `:466` (a promotion step) and `:682` (the chain and the arc's binding decisions), one line past the `:454`, `:465`, `:681` this row recorded, after `b08d94f` (2026-09-04) repointed sixteen other citations across nine docs and left these six alone. Still not repaired, and for the reason first recorded: both artifacts are frozen-rationale tier and `records/consolidation-handoff.md` §2 binds this class to record-do-not-chase, the same stance BA-22 takes for the other 34.
 - evidence: re-runnable: `grep -c HANDOFF-DIAGNOSTICS-ARC docs/examples/E181-pretty-term-doc.md docs/elements/specs/E181-pretty-term-doc-SPEC.md` returns 3 and 3, and `git ls-files | grep HANDOFF-DIAGNOSTICS` returns nothing. `records/consolidation-handoff.md`
 - checked:  2026-09-07
-- owner:    none
+- owner:    `presentability/D9`, opened 2026-11-18 by the minor-hole triage; was none
 - from:     BA-37
 
 ### PRB-26 eleven citations point into another repository's untracked working material
@@ -448,7 +448,7 @@
 - measured: RE-MEASURED 2026-09-06: unchanged. `.gitignore:1` is still the banner "the agent tier is tracked", so the five documents citing `.gitignore:12` as the line excluding `.planning/` cite a line that says no such thing. `.planning/` has been tracked since 2026-09-01.
 - evidence: re-runnable: `head -1 .gitignore` prints the agent-tier-is-tracked banner. `.gitignore`, `docs/decisions/decision-ai-tier.md`
 - checked:  2026-09-06
-- owner:    none
+- owner:    `presentability/D9`, opened 2026-11-18 by the minor-hole triage; was none
 - from:     BA-44
 
 ### PRB-33 the lowered/skipped ratio is unmeasured, and `skip-reason` is not the mechanism
@@ -693,7 +693,7 @@
 - evidence: re-runnable: `printf '(data Box () (bx (f (-> I64 I64))))
 (def compile-main (-> I64 I64) (lam (n) (case (bx (lam (x) x)) ((bx g) (g 7)))))' > /tmp/t.chiral && ORIG_DIR=/tmp bin/chirality compile /tmp/t.chiral` exits 1; binding the lambda to a def first exits 0. `lib/lowering/upper/closconv.chiral`, `.planning/FINDING-captured-closures-2026-08-30.md`, `.planning/USER-LAYER-GAP.md` §10
 - checked:  2026-09-06
-- owner:    none
+- owner:    `enforcement/N78`, opened 2026-11-18 by the minor-hole triage; was none
 - from:     FD-03
 
 ### PRB-50 whether to condense the five principles to "everything is a port boundary"
@@ -707,7 +707,7 @@
 - measured: RE-MEASURED 2026-09-06: **unchanged in substance and still author-tier, with one citation that no longer resolves and one of the finding's two offered outcomes already taken.** `PRINCIPLES.md` still carries five principles, at `:23`, `:51`, `:76`, `:123` and `:149`, and nothing in it names the boundary as the atom. The 2026-09-04 pass at `32823ee` is the author's own and decided nothing here: it cut the seven-to-five crosswalk section entire and shortened the draft note to two lines, 2 insertions against 31 deletions. ⚑ **The `CLAUDE.md` citation has drifted off its target.** The root `CLAUDE.md` holds no doctrine under [[decisions/decision-ai-tier]] and states this rule nowhere. The sentence this row quotes is the finding's own at `.planning/FINDING-ports-role-2026-08-31.md:72-73`, and its tracked restatement is `docs/definitions/altitude-errors.md:197`. ⚑ **The finding's cheaper alternative was taken.** It offered a fork: earn the condensation by deciding two or three more open questions, or correct `MAP.md`'s sentence and leave the principles alone. `MAP.md:58-84` now carries the section ``ports/` holds declarations, not code about ports`` with the mint test the finding proposed, landed 2026-08-31 at `e1d0c91` and `0aefbc1`. The condensation itself stays untouched and unruled, which is what this row is about. The second half holds: `.planning/DOC-AUDIT-QUEUE.md:72` queues `PRINCIPLES.md` under the accuracy charter, and the three `PRINCIPLES.md` rows opened 2026-09-06 as `presentability/D4`, `D5` and `D6` carry accuracy claims about P1, P3 and P5. No entry anywhere asks whether the five are the right five. RE-VERIFIED 2026-09-07 after `MAP.md` gained a `docs/translations/` row: the insertion lands at `:144`, below the cited span, and `MAP.md:58` still carries the `ports/` section title this row cites. Substance unchanged.
 - evidence: re-runnable: `grep -c '^## [1-5]\. ' PRINCIPLES.md` returns 5. `git show --stat 32823ee -- PRINCIPLES.md` reads 2 insertions, 31 deletions. `grep -c 'constrain' CLAUDE.md` returns 0 and `grep -n 'does not constrain is overhead' docs/definitions/altitude-errors.md` returns 197. `grep -n 'holds declarations, not code about ports' MAP.md` returns 58. `PRINCIPLES.md:23`, `:51`, `:76`, `:123`, `:149`; `MAP.md:58-84`; `.planning/FINDING-ports-role-2026-08-31.md:54-92`; `.planning/DOC-AUDIT-QUEUE.md:72`; `docs/arcs/presentability-arc.md:60`, `:87`; commits `32823ee`, `e1d0c91`, `0aefbc1`
 - checked:  2026-09-07
-- owner:    none
+- owner:    the register row at `records/author-calls.md:779`, opened 2026-11-18 by the minor-hole triage; was none
 - from:     FD-06
 
 ### PRB-51 the secure-datum model's threat split is drawn in the wrong place
@@ -1018,7 +1018,7 @@
 - measured: **The citation resolves, and it resolves into a retired document.** `docs/examples/C01-typed-style-value.md` carries `status: superseded` at `:8` and `superseded_by: C1C2` at `:9`, under a "SUPERSEDED 2026-09-04 by C1C2" banner at `:15`. The quoted phrase appears **once** across `docs/examples/`, at `C01:138`, and once more in the whole tree at `.planning/CRYPTO-MODEL.md:377` where it is being quoted. The successor `docs/examples/C1C2-style-round-trip.md` is `status: reviewed` at `:8` and returns **0** for the phrase; its nearest line, `:21-22`, reads "C2 is the cascade as a total ordered fold with a stated law", which restates the shape and drops the word *incremental* along with the definitional framing. So **this tree's only stated definition of one of its own terms of art sits inside a document its own front matter retires**, and a design document one day old now rests on it. A reader who follows the supersession pointer to C1C2 finds no definition waiting there. Which side moves, the definition to the live document or the citation to the superseded one, is an author call.
 - evidence: re-runnable: `grep -rn 'ordered, incremental fold' docs/examples/*.md` returns exactly one line, `docs/examples/C01-typed-style-value.md:138`. `grep -n '^status:\|^superseded_by:' docs/examples/C01-typed-style-value.md` returns `8:status: superseded` and `9:superseded_by: C1C2`. `grep -c 'ordered, incremental fold' docs/examples/C1C2-style-round-trip.md` returns 0. `docs/examples/C01-typed-style-value.md:8-9`, `:15`, `:138-139`; `docs/examples/C1C2-style-round-trip.md:8`, `:21-22`; `.planning/CRYPTO-MODEL.md:375-381`; commit `c763f11`
 - checked:  2026-09-07
-- owner:    none
+- owner:    `presentability/D9`, opened 2026-11-18 by the minor-hole triage; was none
 - from:     none
 
 ### PRB-73 ck-instrs stops at the first refusal, so no census can see past it
@@ -1204,7 +1204,7 @@
 - measured: **Ruled by the author 2026-09-10: elements do not belong to only one arc.** Two of the three homes were repaired 2026-09-13. The prose home now reads at-least-one, and `docs/goals/README.md:32` states the plural case outright with `E44` as its worked example, which dissolves the author call the old sentence created instead of answering it. The **48 `claim` fields** in `records/lenses/unspoken.md` re-quote the corrected sentence and all 48 rows stay open: each measures an element that no arc names at all, and zero arcs fails at-least-one as surely as it failed exactly-one. No `measured` field moved. The remaining home is `ledger-lint` check AE, where the defect is prose and never was behaviour: `check_ae` refuses only silence and carries no multiplicity test, so what still states the overturned invariant is the sentence quoted in its docstring at `tools/ledger-lint/ledger-lint.py:1868`. This row's count of three homes is low. `README.md:177` states the old rule live and outside the repair's write surface; `docs/decisions/decision-four-lenses.md:24` and `:60`, `records/author-calls.md:367`, `.planning/README-PLAN.md:108` and `.planning/BOUNDS-AUTHOR-CALLS.md:566` carry it as the argument of their own day. ⚑ **The tool home is repaired 2026-09-13, and it was two statements rather than the one this row counted.** `check_ae`'s docstring (`tools/ledger-lint/ledger-lint.py:1906`) now quotes `docs/goals/README.md:27` at its corrected wording and carries `:32`'s plural case in its own words, and `ledger-lint`'s `GUIDE` row for AE (`:2616-2621`), which restated the same invariant one screen away and which this row never named, was corrected in the same edit. `grep -rn 'exactly one arc' tools/` now returns nothing. The repair is prose only: `check_ae` never tested multiplicity, and the rewritten predicate passes E183 on two rosters. ⚑ **The row stays OPEN on one LIVE carrier, and `revisit` is the instrument for it.** `docs/decisions/decision-primitive-with-consumer.md:125-128` reads *"[[goals/README]] `:27` makes an element belong to exactly one arc, so the seat has to be picked and this document does not pick it"*, present tense, in a settled decision under `## What this does not rule on`. It states the dead rule and reasons from it, so a current decision document still carries the invariant and an open question of its own rests on a premise the ruling dissolved. ⚑ **And the last repair of that paragraph is now stale.** `records/bounds-residue.md:29-31` fixed it on 2026-09-10 by repointing it at `docs/goals/README.md:27`, which is the sentence overturned that same day, so that row's `FIXED` names a citation that no longer says what it was repointed to say. Neither document was in this unit's write scope. What closes this row is one `revisit` of [[decisions/decision-primitive-with-consumer]] against the ruling.
 - evidence: `docs/goals/README.md:27`, `docs/goals/README.md:32`, `tools/ledger-lint/ledger-lint.py:1906-1915` and `:2616-2621` as repaired (at `5ab2c28` the docstring line was `:1868`), `docs/decisions/decision-primitive-with-consumer.md:125-128`, `records/bounds-residue.md:29-31`, `records/lenses/unspoken.md` (48 rows re-quoted), `README.md:177`, `records/homing-triage.md` question G, `README.md:177` (corrected on merge 2026-09-13), `docs/decisions/decision-primitive-with-consumer.md:125-128`, which is a LIVE dependency where the other five are history: it leaves "which arc holds a pair whose halves sit in different arcs" open **because** the invariant forced a single seat, so the ruling dissolves its premise and that open question is owed a `revisit`)
 - checked:  2026-11-08
-- owner:    none
+- owner:    `presentability/D9`, opened 2026-11-18 by the minor-hole triage; was none
 - from:     none
 
 ### PRB-86 nothing measures the goal-arc-element chain
@@ -1288,7 +1288,7 @@
 - measured: **It never reaches the ceiling.** Reproduced 2026-09-15 through Phase 7's own route: `bin/chirality check prog/demo/_recurse-ceiling.prog` fails at exit 1 with `load: arrow needs at least a domain and codomain`, a load-time refusal on the root's own signature. `prog/demo/_recurse-ceiling.prog:15` declares `(def compile-main (-> I64)`, one type where the arrow demands a domain and a codomain, so the file is refused before any recursion runs and `recurse-n 500` at `:16` is never reached. The exclusion stays correct and the reason attached to it is wrong, which makes the entry unfalsifiable: repair the arrow and the root still fails, for a cause the comment does not describe. `tools/test/run-tests.sh:154-155` states the property this breaks, that a KNOWN root which starts passing is reported so the list cannot rot silently. **The owner is absent.** No roster row holds the suite's exclusion list.
 - evidence: re-runnable: `ORIG_DIR=$PWD bin/chirality check prog/demo/_recurse-ceiling.prog` exits 1 printing `load: arrow needs at least a domain and codomain`. `prog/demo/_recurse-ceiling.prog:15-16`, `tools/test/run-tests.sh:154-155`, `:159-162`, `:173`
 - checked:  2026-09-15
-- owner:    none
+- owner:    `enforcement/N79`, opened 2026-11-18 by the minor-hole triage; was none
 - from:     none
 
 ### PRB-92 the suite documents five excluded roots and excludes three
@@ -1302,7 +1302,7 @@
 - measured: **`KNOWN_FAIL` carries three of the five.** `tools/test/run-tests.sh:173` reads `KNOWN_FAIL=" t5_utf8.prog _recurse-ceiling.prog e42_supervisor_accept.prog "`. `t5_vt_parser.prog` and `t6_apc_roundtrip.prog` are absent from it and both exist as sweepable roots: `grep -rl '^(def compile-main' lib prog` returns `prog/scriba/samples/t5_vt_parser.prog` and `prog/scriba/samples/t6_apc_roundtrip.prog`. Phase 7 matches by basename, `rb="$(basename "$rootf")"` at `:178` and `case "$KNOWN_FAIL" in *" $rb "*)` at `:183-184`, so a name the comment documents and the variable omits is silently inert: those two roots are graded as ordinary roots, and whether they pass or fail, no NEWPASS line can ever fire for them. Which side moves, the comment down to three or the variable up to five, turns on whether the two roots still break, which this row does not measure. **The owner is absent.** No roster row holds the suite's exclusion list.
 - evidence: re-runnable: `grep -c 't5_vt_parser' tools/test/run-tests.sh` returns 1, the comment line; `grep -n 'KNOWN_FAIL=' tools/test/run-tests.sh` returns `:173` with three entries; `grep -rl '^(def compile-main' lib prog | grep -E 't5_vt_parser|t6_apc_roundtrip'` returns both files. `tools/test/run-tests.sh:153-155`, `:157-166`, `:173`, `:178`, `:183-184`, `prog/scriba/samples/t5_vt_parser.prog`, `prog/scriba/samples/t6_apc_roundtrip.prog`
 - checked:  2026-09-15
-- owner:    none
+- owner:    `enforcement/N79`, opened 2026-11-18 by the minor-hole triage; was none
 - from:     none
 
 ### PRB-93 a ruled question is still documented as a standing author call
@@ -1316,7 +1316,7 @@
 - measured: **It was ruled nine days before this row, and the ruling names this file.** `tools/test/run-tests.sh:348-354` carries it: *"RULED 2026-09-06 by the author: native tests and harnesses, and this file is the only authority for a phase number"*, with the rule that a gate takes the first number colliding with nothing, 8 to 12 owed to unported old-tree phases and 21 to 23 held for Lane B. `records/author-calls.md:64` files the row `ruled` under the same date and quotes the same sentence. The comment at `:352-354` states the repair this row records as unmade: *"tal-check.sh, crypto.sh and testing-floors.md each stated a different answer for 21-23; they are corrected to point here rather than restate it"*. Two of the three were corrected and the third was left. `.planning/protocol/workflow.md` fixes the direction: source with its tests outranks a decision doc, so `testing-floors.md:69` is repointed at `run-tests.sh:348-354` and the standing-call sentence goes. **The owner is absent.** `presentability/D3` (`docs/arcs/presentability-arc.md:59`) covers `chirality verify` and its citations, one of which sits in this same file, and reaches no further; no row holds this sentence.
 - evidence: re-runnable: `grep -n 'standing author call' docs/definitions/testing-floors.md` returns 69. `docs/definitions/testing-floors.md:69`, `tools/test/run-tests.sh:348-354`, `:352-354`, `records/author-calls.md:64`, `docs/arcs/presentability-arc.md:59`
 - checked:  2026-09-15
-- owner:    none
+- owner:    `presentability/D9`, opened 2026-11-18 by the minor-hole triage; was none
 - from:     none
 
 ### PRB-94 nine port signatures declare no module coordinate, so the B quarantine binds nothing
@@ -1358,7 +1358,7 @@
 - measured: **The pinned specification says the opposite about the authorised half of that precedent.** `.planning/sources/TORRENDV3.txt:2122` reads *"Users SHOULD NOT use the same public key with multiple hidden services."*, advice that exists because the key is stable and per-client: v3 client authorisation hands the service one public key it matches on every visit, so the service tells its authorised callers apart and links one caller's visits to each other. `records/findings.md` FD-46 scored the same system on the four properties and its table row `Tor v3 onion, client authorisation` reads `ident` **yes** and `link` **yes**, against `Grant`'s stated `never proves identity`. So the two positions the model calls *same anonymity* differ in exactly the property the sentence above them asserts, and the citation refutes the claim it was put there to carry. FD-46 recorded the defect in its own `element:` field, citing the paragraph at `.planning/REACH-MODEL.md:130-134` as it stood that day, and its write surface reached no `.planning/` document, which is why it stood.
 - evidence: `.planning/REACH-MODEL.md:115-117`, `:129-132`, `.planning/sources/TORRENDV3.txt:2122`, `records/findings.md` FD-46 §1 table row `Tor v3 onion, client authorisation` and its `element:` field
 - checked:  2026-09-23
-- owner:    none. `.planning/REACH-MODEL.md` is an agent-tier document and no roster row anywhere takes its prose. `crypto-primitives/K31` at `docs/arcs/crypto-primitives-arc.md:192` is the row that reads from it, citing §4 as requiring permission proved without identity, so the repair changes what `K31` inherits and `K31` does not own the document
+- owner:    `crypto-primitives/K75`, opened 2026-11-18 by the minor-hole triage; was none. `.planning/REACH-MODEL.md` is an agent-tier document and no roster row anywhere takes its prose. `crypto-primitives/K31` at `docs/arcs/crypto-primitives-arc.md:192` is the row that reads from it, citing §4 as requiring permission proved without identity, so the repair changes what `K31` inherits and `K31` does not own the document
 - from:     FD-46
 
 ### PRB-97 the reach model prices a signature on one side of the fetch path and claims it touches neither
@@ -1372,7 +1372,7 @@
 - measured: **The same document's own walkthrough puts a verification on every first fetch.** `:689` is step 3 of *Reaching a public site, first time*, *"verify the signature against the seal"*, run by the asker before it will read the index, and `:693-696` makes that the general case: *"A signed pointer is itself a value, so anyone can cache and serve it and the signature makes an untrusted holder as good as the party."* An untrusted holder is exactly what forces the asker to verify. The wire budget prices the other half alone: `:612` bills `sign a pointer` at *"per publication"* for one signature and `~3.3 KB`, and no row of that table bills a verification. Verification is the cheap half of a signature scheme and the claim is stated over the whole fetch path, so it is wrong as written and the correction is a narrowing rather than a new cost. ⚑ **The claim has already propagated into a roster row.** `docs/arcs/crypto-primitives-arc.md:170` carries `crypto-primitives/K9`'s 2026-09-21 amendment, *"§11 puts the signature on the mutable pointer layer alone, so it never touches the fetch path and a large signature is affordable"*, and sizes a hash-based staircase against the receiver's ~3.3 KB publication budget alone. A per-fetch verification on the asker's side is a second budget that amendment never priced.
 - evidence: `.planning/REACH-MODEL.md:522`, `:612`, `:689`, `:693-696`, `docs/arcs/crypto-primitives-arc.md:170`
 - checked:  2026-09-23
-- owner:    none. No roster row takes this document's prose. `crypto-primitives/K8` and `K9` at `docs/arcs/crypto-primitives-arc.md:169-170` are the rows that read from the signature row of the primitive table at `.planning/REACH-MODEL.md:515-524`, and `K9` already reasons from the wrong half
+- owner:    `crypto-primitives/K75`, opened 2026-11-18 by the minor-hole triage; was none. No roster row takes this document's prose. `crypto-primitives/K8` and `K9` at `docs/arcs/crypto-primitives-arc.md:169-170` are the rows that read from the signature row of the primitive table at `.planning/REACH-MODEL.md:515-524`, and `K9` already reasons from the wrong half
 - from:     none
 
 ### PRB-98 the bank count is restated in six documents and three of them still read twelve
@@ -1386,7 +1386,7 @@
 - measured: **`docs/banks/INDEX.md` holds thirteen rows**, counted by `grep -c '^| \[\[' docs/banks/INDEX.md` on 2026-09-23, and the thirteenth is `[[banks/unit]]`, whose `INDEX.md` row landed at `ce397ee` on 2026-09-04. Six tracked statements of the count were found and three read `twelve` after that date, so each was already wrong when it was written. Three were corrected on 2026-09-23: `docs/definitions/working-discipline.md:105`, `docs/arcs/_TEMPLATE.md:23` and `docs/arcs/README.md:50`. Three stand. `.planning/protocol/placement.md` is outside the doc tier's write surface. `docs/arcs/coding-turn-arc.md:44` reads *"Measured 2026-09-08. [[banks/INDEX]] holds twelve banks"* and `docs/arcs/errors-as-values-arc.md:54` reads *"[[banks/INDEX]] holds twelve."*; both are a dated §3 measurement inside a live arc, so correcting the number without re-running that section's sweep would leave a measurement carrying a date that belongs to a different sweep. `docs/banks/unit.md:21` reads `listed twelve banks` about the state before its own bank existed and is correct history. The `_TEMPLATE.md` line is why the wrong number propagates: every arc opened from it copies the count as prose instead of reading `INDEX.md`.
 - evidence: re-runnable: `grep -c '^| \[\[' docs/banks/INDEX.md` returns 13; `grep -rn 'INDEX]] holds twelve\|twelve banks' docs/ .planning/` lists the survivors. `docs/banks/INDEX.md:25-37`, `docs/definitions/working-discipline.md:105`, `docs/arcs/_TEMPLATE.md:23`, `docs/arcs/README.md:50`, `.planning/protocol/placement.md`, `docs/arcs/coding-turn-arc.md:44`, `docs/arcs/errors-as-values-arc.md:54`, commit `ce397ee`
 - checked:  2026-09-23
-- owner:    none. The three survivors are one edit each and no roster row takes them. A count copied into six documents is the single-source defect `records/findings.md` FD-28 surveyed, and `docs/banks/INDEX.md` is the one authority every copy should point at rather than restate
+- owner:    `presentability/D9`, opened 2026-11-18 by the minor-hole triage; was none. The three survivors are one edit each and no roster row takes them. A count copied into six documents is the single-source defect `records/findings.md` FD-28 surveyed, and `docs/banks/INDEX.md` is the one authority every copy should point at rather than restate
 - from:     none
 
 ### PRB-99 check AM read a timeout as an absent subject, and its QUOTED column was a race
@@ -1485,7 +1485,7 @@
 - measured: **2026-10-01.** `(do (<- a (+ 3 4)) (put (i64->str a)) (put "\n") 0)` is refused `let binder usage mismatch`: `a` is bound at quantity 1 and passed to `i64->str`, an ordinary function, so an integer bound by `<-` cannot reach a function call. The same body under `let` runs. `(do (report x) (report y))` with `report` returning `I64` is refused `case scrutinee has a non-data type`, because each plain step is cased on `unit`. The writer wrote no `let` and no `case`, and neither refusal names `do`, `<-` or `a`.
 - evidence: re-runnable: the two programs above over `prelude/prelude` and `ports/ports`. `lib/surface/surface.chiral:265-286`.
 - checked:  2026-10-01
-- owner:    none. Suggested [[arcs/surface-syntax-arc]]: whether `do` is the linear sequencer by design and wants a non-linear sibling, or a general sequencer.
+- owner:    `surface-syntax/SY13`, opened 2026-11-18 by the minor-hole triage; was none. Suggested [[arcs/surface-syntax-arc]]: whether `do` is the linear sequencer by design and wants a non-linear sibling, or a general sequencer.
 - from:     none
 
 ### PRB-106 a refinement atom with an operator outside four spellings silently means not-equal
@@ -1667,7 +1667,7 @@
 - measured: **2026-10-14.** The E248 judge's RSS read 49,296 KB after loading its pins, 1,224,348 KB after one probe run whose stdout is 3.1 MB, and 3,552,964 KB after the base run and two mutant runs; the fourth child then failed to fork with `se-nomem`. Growth is far beyond linear in the captured bytes; the capture sits in the runtime extern `raw-proc-spawn`, whose source was not read, so the cause is unconfirmed. Worked around by writing the large output to a file through `gj-write-path`.
 - evidence: `tools/test/pin.sh`; `prog/gate-pin.chiral`; `tools/test/samples/e248_text_probe.chiral`; `lib/runtime/proc.chiral:168`
 - checked:  2026-10-14
-- owner:    none. E248 step 3's H1 to H3 and the KATSHAKE256 cost run print large outputs and will meet it; `enforcement/E241`'s spawn path (the bounded run) is the likely home. ⚑ *2026-10-14: E205's checks 4 and 6 (about 680 KB each) and E244's row 9 meet it too; both SPECs route large records through `gj-write-path` to a file, E248's form, and `crypto-primitives/K72`'s design carries the route. The defect stays owned by none until the enforcement lane takes it (cross-lane ask).*
+- owner:    `enforcement/N80`, opened 2026-11-18 by the minor-hole triage; was none. E248 step 3's H1 to H3 and the KATSHAKE256 cost run print large outputs and will meet it; `enforcement/E241`'s spawn path (the bounded run) is the likely home. ⚑ *2026-10-14: E205's checks 4 and 6 (about 680 KB each) and E244's row 9 meet it too; both SPECs route large records through `gj-write-path` to a file, E248's form, and `crypto-primitives/K72`'s design carries the route. The defect stays owned by none until the enforcement lane takes it (cross-lane ask).*
 - from:     none
 
 ### PRB-119 a `"\r"` string literal matches no carriage return
@@ -1801,7 +1801,7 @@
 - measured: **2026-11-06**, at `b8053669`. `E39` was re-minted from the design `docs/arcs/parts/enforcement-N25.md`, and its old SPEC was DEAD, built for the evicted Python oracle. `pack.py E39 --spec --start` bundled the retired example `docs/examples/E39-effect-row.md` as the stage's input, left the dead SPEC in place, left the INDEX row in place, and did not move the roster cell. The `design-to-spec` run overwrote the dead SPEC in place and moved the cell with pack's own `set_roster_state`. A second SPEC file would make every later stage bundle the dead one. The run reports 15 other DEAD SPECs with an example beside them, uncounted here. The SPEC audit then ran `pack.py E39 --mark audited`: it set the SPEC to `audited` and exited 1 at `docs/examples/INDEX.md:83`, which reads `audited` from the old example where the flip expects `specced` (`tools/pack/pack.py:825`). The row's state already matches the end state, so it was left as it stands.
 - evidence: `docs/elements/specs/E39-effect-row-SPEC.md` at `b8053669`; the dead text at `f8018eef`
 - checked:  2026-11-06
-- owner:    none. The pipeline tooling, beside `tools/pack/pack.py`'s mint mode
+- owner:    `enforcement/N81`, opened 2026-11-18 by the minor-hole triage; was none. The pipeline tooling, beside `tools/pack/pack.py`'s mint mode
 - from:     `E39`'s `design-to-spec` run
 
 ### PRB-129 a synthesized dispatcher case with no matching arm runs on with a wrong value, where it should trap or refuse
@@ -1814,7 +1814,7 @@
 - measured: **2026-11-06**, at `32a0d187`, found by `E256`'s step 4 under its mutant M10, which drops a dispatcher arm. With the arm gone, R8, R9, R12, R13 and R23 each run to another value (43, 14, 150, 8, 96) and do not trap, and R28's fixture, refused by the base, runs to 11. Source cases are exhaustive by the kernel's check, so only a synthesized case can lack an arm, and today only a compiler fault makes one. The fall-through is that fault's silent face.
 - evidence: `prog/gate-closure-dispatch.chiral` M10's pinned red set; scratch at `/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/e256-impl/step4/`
 - checked:  2026-11-06
-- owner:    none. [[arcs/enforcement-arc]] requirement 7 is the candidate, beside `E256`
+- owner:    `enforcement/N82`, opened 2026-11-18 by the minor-hole triage; was none. [[arcs/enforcement-arc]] requirement 7 is the candidate, beside `E256`
 - from:     `E256` step 4
 
 ### PRB-130 a wildcard arm over a linear sum drops the fields of the constructors it covers, and it checks
@@ -1926,7 +1926,7 @@
 - measured: 2026-11-06. `tools/test/samples/_wip/cn-field-lam-bare.prog` stores `(lam (c) …)` bare in a `(1 k (=> Cond Step))` field of `Susp`; the loader checks it against the field type and it type-checks, and the compile refuses at the application site with `extern does not lower: higher-order application`. `cn-field-lam-the.prog` is the same program with `(the (=> Cond Step) (lam (c) …))` and runs to 42. `cn-sched.prog` ascribes for the same reason. The expected type the loader checked the lambda against is not what closure conversion reads
 - evidence: tools/test/samples/_wip/cn-field-lam-bare.prog; tools/test/samples/_wip/cn-field-lam-the.prog; lib/lowering/upper/closconv.chiral:993-1000; lib/lowering/upper/lower.chiral:283; records/concurrency.md CN-05
 - checked:  2026-11-06
-- owner:    none. Beside `enforcement/N64` to `N66`, the safe programs closure dispatch still refuses; `E256`'s arc row is the nearest home
+- owner:    `enforcement/N78`, opened 2026-11-18 by the minor-hole triage; was none. Beside `enforcement/N64` to `N66`, the safe programs closure dispatch still refuses; `E256`'s arc row is the nearest home
 - from:     none
 
 ### PRB-138 a lambda literal inside a stored lambda stays upper, so a continuation cannot create the next one inline
@@ -1940,7 +1940,7 @@
 - measured: 2026-11-06. `tools/test/samples/_wip/cn-nested-lam-bare.prog`: a continuation stored in a `Susp` field whose body builds the next suspension with a lambda literal, ascribed, refuses at compile with `extern does not lower: lambda stays upper` naming the enclosing def. `cn-nested-lam-hoisted.prog` is the same program with the inner lambda returned by a def `after : (-> I64 (=> I64 Step))` and runs to 42. A continuation chain written in the natural nested form does not lower; each link must be a def that returns the next
 - evidence: tools/test/samples/_wip/cn-nested-lam-bare.prog; tools/test/samples/_wip/cn-nested-lam-hoisted.prog; lib/lowering/upper/closconv-driver.chiral:200-202; lib/lowering/upper/lower.chiral:251; records/concurrency.md CN-06
 - checked:  2026-11-06
-- owner:    none. Beside `enforcement/N64` to `N66`; the `await` elaboration of `.planning/ASYNC-PLAN.md` L8 would produce exactly this nesting, so it is on that lesson's path
+- owner:    `enforcement/N78`, opened 2026-11-18 by the minor-hole triage; was none. Beside `enforcement/N64` to `N66`; the `await` elaboration of `.planning/ASYNC-PLAN.md` L8 would produce exactly this nesting, so it is on that lesson's path
 - from:     none
 
 ### PRB-139 two comments say the port registries' crossings sit on their own module sheets, and no registry opens a coordinate
@@ -2022,7 +2022,7 @@
 - measured: 2026-11-07 by reading, from the design run of `substrate-floor/SU19` (`docs/arcs/parts/substrate-floor-SU19.md` §5 question 6). `s2i-fold` accumulates `(+ (* acc 10) (- c 48))` with no bound, so a twenty-digit input wraps silently; a byte outside `48..57` returns `0` for the whole string (`:147-148`), the same answer as the input `"0"`; `"-"` alone and `""` return `0` (`:155-160`). No caller can tell a parse failure from a zero. `lib/protocol/json.chiral:355` and `lib/evidence/dispatch-table.chiral:129,153` consume it
 - evidence: lib/prelude/prelude.chiral:139-162; docs/arcs/parts/substrate-floor-SU19.md §5 question 6
 - checked:  2026-11-07
-- owner:    none; a parser's class, `docs/banks/attack-position.md:103-107` Shard 4, unswept. `SU19` names it outside its row; a `Maybe I64` or refined result is `checker-core`'s or `substrate-floor`'s to roster
+- owner:    `substrate-floor/SU20`, opened 2026-11-18 by the minor-hole triage; was none; a parser's class, `docs/banks/attack-position.md:103-107` Shard 4, unswept. `SU19` names it outside its row; a `Maybe I64` or refined result is `checker-core`'s or `substrate-floor`'s to roster
 - from:     none
 
 ### PRB-145 the JSON decoder turns a `\u` escape with non-hex digits into a byte and reports no error
@@ -2139,7 +2139,7 @@
 - measured: **2026-11-07**, read by `E276`'s SPEC audit: the comment says matching a `Reason`, `Subject`, `Judg`, `Decl` or `Relay` inside a case arm "triggers a real compiler 'unknown name' bug", and every diagnostic sum is written around it. The audit's witness matches the kernel type `EscR` inside an arm and builds and runs, so whether the bug still exists, and for which sums, is unknown.
 - evidence: `lib/typing/diag.chiral:20-25`; `docs/elements/specs/E276-lets-inferred-type-does-not-SPEC.md`, its audit section
 - checked:  2026-11-07
-- owner:    none until reproduced; a reproduction is queued (MO57), and the owner follows from where it lands
+- owner:    `diagnostics/L10`, opened 2026-11-18 by the minor-hole triage; was none until reproduced; a reproduction is queued (MO57), and the owner follows from where it lands
 - from:     none
 
 ### PRB-154 the bounded runner sends SIGTERM to a pid read from its state cell with no check that the pid is positive
@@ -2719,7 +2719,7 @@
 - measured: 2026-11-08. One fixture compile measured 4.2 to 4.5 s on a quiet VM (LE45 design probe, `docs/arcs/parts/lowering-and-emit-LE45.md` §2). With two or three suites contained at once on the 8 GB VM, Phase 12's `e168_*` rows read `did not build: timed out` at the 300 s deadline six times in one run (E272's rebuild, 33 of the run's 58 minutes) and eight times in another (E241's gate, a 2 h 4 min run), and Phase 71 read six the same way (E240's gate); each phase read green run alone (Phase 12 40/0 in 97 s). A 75x slowdown under a twofold load is not CPU contention on 12 vCPUs. The suspect is the memory cgroup: with no swap, a contained run near its `memory.max` reclaims file-backed pages, the 2 MB binary and the sources among them, and re-faults them in a loop; the arena never frees (`records/author-calls.md:749`), so a judge's children push the group toward the cap. Not yet measured: `memory.events` `high`/`max` counts and `memory.stat` `workingset_refault_file` inside a contained suite while a second runs.
 - evidence: /tmp scratch reports of session 294b32ac (w272c, w241, w240), archived under records/probes at the session's end; `docs/arcs/parts/lowering-and-emit-LE45.md` §2; `.planning/DISPATCH-QUEUE.md` §Suite concurrency
 - checked:  2026-11-08
-- owner:    none; the quiet-machine baseline of the performance wave measures the refault counters first. Until then the wrapper admits one suite at a time
+- owner:    `enforcement/N83`, opened 2026-11-18 by the minor-hole triage; was none; the quiet-machine baseline of the performance wave measures the refault counters first. Until then the wrapper admits one suite at a time
 - from:     the performance wave, session 294b32ac
 
 ### PRB-200 a linear value stored in a buffer is read out twice ⚑ *numbered PRB-199 until 2026-11-08, when another lane's PRB-199 took that number first*

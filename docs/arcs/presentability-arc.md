@@ -187,3 +187,11 @@ them:
 [[goals/presentability]]'s outside-reader criteria cannot be finished from inside
 the repo. This arc holds the part that can be: making the documents true,
 findable and consistent.
+
+## Roster, row added 2026-11-18
+
+One row, opened by the minor-hole triage of `records/lenses/problems.md` for problem rows no roster row owned. Appended here so no cited line above moves.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `presentability/D9` | the doc-tier sentences the problem lens measures wrong, each repaired, dated, or accepted as a limit row: the two E181 artifacts cite the deleted `HANDOFF-DIAGNOSTICS-ARC.md`, a record-do-not-chase case under `records/consolidation-handoff.md:159` (PRB-25); `docs/elements/README.md:16` and `docs/benchmarks/test-suite-wall-clock.md:11` cite `.gitignore:12` as excluding `.planning/` (PRB-32); the tree's only definition of `cascade` sits in the superseded C01 example while `docs/definitions/glossary.md:25` uses the word in another sense, owed a glossary entry in a live document (PRB-72); `docs/decisions/decision-primitive-with-consumer.md:127` reasons from the overturned one-arc rule, owed one `revisit` against the 2026-09-10 ruling (PRB-85); `docs/definitions/testing-floors.md:69` calls phase numbering a standing author call, ruled 2026-09-06 (PRB-93); the bank count is restated in four documents against the 20 rows of `docs/banks/INDEX.md`, each copy owed a pointer to INDEX in place of the figure (PRB-98). Owns PRB-25, PRB-32, PRB-72, PRB-85, PRB-93 and PRB-98; opened 2026-11-18 by the minor-hole triage | claims | decision | new | 2 | open | `unminted` |

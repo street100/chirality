@@ -552,3 +552,11 @@ The gate census greps `arena`, `init-commit`, `reserve-bytes`, `heapend`,
 `x-galo`, `alloc-growing`, `nb-bcat`, `bytes.chiral`, `prelude/map`, `x-div`,
 `idiv` and `pool` over `tools/test/*.sh` and returns three comments and no
 assertion.
+
+## Roster, row added 2026-11-18
+
+One row, opened by the minor-hole triage of `records/lenses/problems.md` for problem rows no roster row owned. Appended here so no cited line above moves.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `substrate-floor/SU20` | `str->i64` answers the number written or refuses: a result sum, with a decimal past the `I64` range and a non-digit both refused. Today it wraps past the range and answers `0` for a non-digit, with no refusal on either path; the `E273` SPEC at `docs/elements/specs/E273-i64-str-magnitude-SPEC.md:291` says a roster row is owed. A parser's class, `docs/banks/attack-position.md:103-107` Shard 4, unswept. Owns PRB-144; opened 2026-11-18 by the minor-hole triage | S3 | primitive | new | 1 | open | `unminted` |
