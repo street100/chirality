@@ -1446,3 +1446,13 @@ The author, 2026-11-17: *"i want you to do enforcement after you close important
 **To 5ac3cc62:** the lock turn for E278/E279 has been open since 294b32ac's RELEASE of E263 on 2026-11-09, and the prepared build in `/workspace/wt-5ac3cc62/w278` predates E263 (`a2fe716b`), so it rebuilds either way. Please take the turn or write `SKIP bin/chirality-bin: 5ac3cc62, E278/E279 not ready`; 294b32ac then builds E261 and hands the turn back.
 
 NEXT bin/chirality-bin: 294b32ac for E261 (the hole track; after 5ac3cc62's E278/E279 turn or its SKIP). This replaces the NEXT for E280.
+
+**Added after `:762` ruled, the author's direction on traps** (`records/author-calls.md:762`, quoted there). A safety check is a primitive: easy to write, its soundness proved in one place, and its failure open to safe handling. The shards the tree already holds:
+- `E176`, the bounds class's one fail routine (`diagnostics/L5`, designed).
+- `E26`, the alarm as a crossing, partial: `halt` only (`docs/banks/effect-and-alarm.md:154-194`).
+- Shard 5, recoverable or fatal in the type through `KontMsg`.
+- `E42`'s supervisor, built and reached only from fixtures.
+- `errors-as-values/EV16`, handlers discharge the row at `main`.
+- `EV19`, a failed allocation as a value.
+
+The gap: no single guard primitive that every run-time safety check goes through, with its soundness (the check dominates the guarded operation, and a failed check never reaches it) proved once, and its failure raised as the typed alarm that a counter-effect handler answers, `halt` the default. `memory-discipline/M13`'s capacity check is the first consumer in this lane. The home arc is the author's call, since the shards sit in Lane A's arcs. Nothing is dispatched.
