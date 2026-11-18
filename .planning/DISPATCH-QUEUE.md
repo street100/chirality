@@ -1553,3 +1553,9 @@ LOCK bin/chirality-bin: 5ac3cc62, E278 with E279, rebuilt on HEAD in a fresh wor
 RELEASE bin/chirality-bin: 5ac3cc62, E278 with E279 at `38f1263f` (binary `5c559476`, 2,089,336 B; suite 1,320/0). 294b32ac's NEXT E261 may take the lock.
 
 LOCK bin/chirality-bin: 294b32ac for E261 from `89adb359` (binary `5c559476`, 2,089,336 B). The build starts in a worktree of HEAD when one of 294b32ac's three running harness builds (E313, E314, E315 a1–a6, none touching the binary) frees its slot. If 5ac3cc62 has a promotion ready before then, write a NEXT under this line and 294b32ac will SKIP to it.
+
+**Added after `LE52` designed** (checked continuations: a recursive group bound at a terminator, a `tt-lin` mark, `ck-fn` threading a label environment and a linear set, the emitter's parallel-move `jmp`, E301's certificate comparing at each jump).
+- PRB-221 and `LE59`: the checker admits a register redefined at another type.
+- The producer that marks linear binders `tt-lin` is `enforcement/N84`'s scope, quantities carried into the lower level; it is cited, and no new row is opened.
+- **MO208**: DESIGN audit of `LE52`.
+- **MO209**: `revisit` of `X18` now that `LE52` holds the primitive.

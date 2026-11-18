@@ -2915,3 +2915,11 @@
 - measured: fixture `fx25` under the session scratchpad's `le50x/a4/` has two escaping globals named `drv` and `drv$w`. Shape H mints both workers as `drv$w$w`, because `ww-fresh` checks a new name against program globals and not against workers already minted. The kernel re-check accepts the `Sig` with the duplicate, and the emitter refuses with "duplicate label ... collides with the linked runtime". Today's binary compiles `fx25` to exit 42.
 - checked:  2026-11-18
 - owner:    `checker-core/CK62` (the check refuses a repeated name); `lowering-and-emit/LE50` mints worker names through `E310`'s unspellable label constructor, so no collision is possible by construction
+
+### PRB-221 the lower level's checker admits a register redefined at another type
+
+- state:    OPEN
+- found:    2026-11-18, by the `lowering-and-emit/LE52` design, probe "what `ck-fn` admits about a redefined register" (`docs/arcs/parts/lowering-and-emit-LE52.md:73-83`)
+- measured: `ck-instr` conses each destination with no lookup (`lib/lowering/tal/check.chiral:248-251`), and `renv-get` answers the newest binding (`:57-60`). So a register defined `tt-i64` and redefined as a `Lst` is accepted (p1), and so is a `Lst` parameter redefined `tt-i64` in one arm (p2). Only a mismatch at the declared return is refused (p3). The single-assignment fact the checker's forward walk relies on is assumed and never checked.
+- checked:  2026-11-18
+- owner:    `lowering-and-emit/LE59`
