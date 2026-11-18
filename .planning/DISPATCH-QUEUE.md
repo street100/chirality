@@ -1610,3 +1610,9 @@ Supersedes the 2026-11-09 block for what moved; every "Added after" note since s
 - **MO216**: the catalog E18 row's stale counts.
 - **The enforcement lane's** `N8` owes `tal-check.sh` registration and census re-pins (cited only).
 - Rules 1 and 2 of `docs/banks/verification.md` argue from 2026-08-23 line counts.
+
+**Added after the erasure bank's doc-audit (MO207 closed).**
+- **MO217**: the capability bank still calls shard B's prerequisite "written and unreached" (`docs/banks/capability.md:294-297`, `:507`).
+- **MO218**: the K36 design reads E171 as unbuilt (`docs/arcs/parts/crypto-primitives-K36.md:52`, `:305`); that is the crypto lane's.
+- The `erased-allow` rules have a new `checker-core` row.
+- The status ledger's `arm-body` citation is re-pointed to `:1063`.
