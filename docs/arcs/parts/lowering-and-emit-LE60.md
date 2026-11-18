@@ -174,6 +174,68 @@ compiler holds no local head called at a `q0` domain and no `q0` field. The
 dispatch-site half alone, built first, measured the same (`A1 == A2`, and `A1`
 on HEAD's blob equal to the shipped binary).
 
+### The case binder's type, on `E322`'s shape
+
+Measured 2026-11-18 at `d68e5c20`, after §7. `lib/` is unchanged from `887ce564`
+(`git diff 887ce564..d68e5c20 -- lib` is empty) and `bin/chirality-bin` carries
+the same sha256 prefix. Every compile and run went through `tools/contain/contain.sh
+-m 1024 -t 900`, one at a time. Probes and the prototype are in the session
+scratchpad under `le60b/`.
+
+L1 reads closconv's `ty-of` (`closconv.chiral:490-499`), and for a case binder
+that is `arm-ctx` (`:884-888`), which §7's finding convicted. `E322`, minted
+from `lowering-and-emit/LE42` (`docs/elements/ledger.md:575`, design
+`docs/arcs/parts/lowering-and-emit-LE42.md`, audited PASS), replaces it: the
+case's type is the one loaded type declaring every arm's name at the arm's
+binder count, the scrutinee's declared head data name breaking a tie, and an
+arm with no single type binds exactly its own binders, each untyped. `G1` is
+§5's prototype with `E322`'s shape written into `closconv.chiral` and
+`closconv-driver.chiral` (each constructor entry tagged with its data name, the
+type chosen at both `c-case` sites).
+
+| probe | what it holds | shipped | `F1`, LE60 alone | `G1`, LE60 on `E322` |
+|---|---|---|---|---|
+| `s1` | §7's: `ports/ports` then `runtime/proc`; inside `((sp-ok a b) …)`, `kw` beside `kz : (-> (0 y I64) I64 I64)` | 7 | 0 | 7 |
+| `s1c` | `s1` without `runtime/proc` | 7 | 7 | 7 |
+| `t3` | `LE42`'s: a program `Sh` declares `sp-ok`/2 and `sp-err`/1 at `SockPairR`'s counts; two survivors, the scrutinee a primitive's application, so `a` and `b` stay untyped and `kw` keeps its own type | 7 | 7 | 7 |
+| `c4` | §7's closure in a data field, applied at its `q0` domain | 124 | 7 | 7 |
+| `f14` | §7's erased middle field | 124 | 7 | 7 |
+| `q4` | `A` declares `(mk (y I64) (f (-> (0 z I64) I64 I64)))`, `B` after it `(mk (0 x I64) (f (-> I64 I64 I64)))`; a case on a `B` parameter applies `f` to 7 and 2, the `q0` field built from `(g n)` | 124 | 7 | 7 |
+| `q4n` | `q4` with the scrutinee `(case unit (unit b))` | 124 | 7 | refused, `higher-order application` |
+| `q3b` | the two field lists swapped between `A` and `B`; a case on `B` applies its `q0`-domain `f` to `(g n)` | 124 | 7 | 7 |
+
+`LE42`'s rows on `G1`: `s2` and `s5` exit 7 (refused on the shipped binary and
+on `F1`), `s4`, `s4l`, `s6`, `s6n` and `t2` exit 7, and `s8` and `s9` are
+refused, the cost `LE42` §4 B names and `LE62` owns. The rest of §2's probes give
+on `G1` what they give on `F1`.
+
+`q4` is the interaction of the two changes. `E322` reads the declared field
+list in closconv, above the peel, so its count holds `B`'s `q0` field and both
+types survive at two; the parameter's type breaks the tie. The peel then drops
+`x` from `B`'s cell, and `tail-branches` finds `B` through the scrutinee
+register's own `tt-data` and binds `x` to a placeholder. Neither change reads
+what the other writes.
+
+The lowering resolves a case a second way, by name: a scrutinee typed `tt-word`
+takes the first loaded type declaring its first arm's constructor (`case-sty`
+and `ctor-data`, `lib/lowering/upper/lower.chiral:171-191`), and under F1 that
+type's erased positions decide which registers are placeholders. The list
+answers the most recently loaded type, and the loader refuses a source
+construction of any other type's constructor of that name (`jg-ctor-other-data`,
+`lib/typing/diag.chiral:469`), so every source-built value is resolved to its
+own type. `w2`, `w4`, `w6` and `w7` pass a value of either declaration order
+through `Maybe` or a generic unwrap, one of the two types holding a `q0` field,
+and exit 7 on all three compilers. A value of a shadowed type comes only from a
+port, and `w8`, `SockPairR` through `Maybe`, is refused at load, `linear field
+val` (`diag.chiral:466`). The name lookup is PRB-188's lowering half, which
+`E294` closes.
+
+`G1`, 2,101,624 B, was built by the shipped binary from the combined library's
+blob, peak 649 MB. `G1` compiling that blob gives `G2` equal to `G1`, and `G1`
+compiling HEAD's blob gives a binary byte-identical to `bin/chirality-bin`,
+2,089,336 B, peak 646 MB. The compiler holds no shared constructor name
+(`LE42` §2), and no self-compile byte moves.
+
 **Ledger rung.** Shard A is IMPLEMENTED in the kernel; at the lowering it is
 IMPLEMENTED at a global and primitive head and at a `let`, and absent at a local
 head and at a field.
@@ -203,6 +265,10 @@ Two sites, one law.
    `f13`.
 3. **The diagnostic mirror.** `ncore-blame` (`compile-front.chiral:313-344`, read by `peel-why` at `:345`)
    restates `term->ncore` to explain a refusal; it changes with the `t-con` arm.
+4. **The case binder's type, a dependency.** L1 is sound only where `ty-of`
+   answers the type the kernel checked, and at a case binder it answers
+   `arm-ctx`'s (§7). That site is `E322`'s, and this row waits on it: `s1`
+   exits 0 on `F1` and 7 on `G1` (§2, the case binder's type).
 
 Out of the delta: a lambda-headed redex lowers nowhere (`f8`); a type argument
 at a quantity-ω domain is charged by the kernel and refuses with its name
@@ -301,15 +367,16 @@ at a quantity-ω domain is charged by the kernel and refuses with its name
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | How does the lowering learn a local head's domain quantities? | RESOLVED | From the head's checked type at the one place it is still known, `rw-app-disp`'s `ty-of` (`closconv.chiral:1254`), before the head becomes `$applyn<n>`. When `ty-of` answers `none` the application is left unrewritten and refused at `lower.chiral:336`, a named refusal. |
+| 1 | How does the lowering learn a local head's domain quantities? | RESOLVED | From the head's checked type at the one place it is still known, `rw-app-disp`'s `ty-of` (`closconv.chiral:1254`), before the head becomes `$applyn<n>`. When `ty-of` answers `none` the application is left unrewritten and refused at `lower.chiral:336`, a named refusal. A parameter's, a global's and an annotation's type is one the kernel checked; a case binder's is `E322`'s (question 10); a lambda's binder and a nested case's binders answer `none`, which `LE62` widens. |
 | 2 | And a lambda head's? | RESOLVED | A lambda in head position lowers nowhere (`f8`, `lower.chiral:336`); `f6` is a local head carrying a lambda's closure and is question 1. A row that later lowers a redex reads its head's annotation, since the kernel infers no bare lambda, and inherits this row's gate. |
 | 3 | What does an erased argument become at the dispatch site? | RESOLVED | `(c-lit-i 0)`, by `build-binders` (`lower.chiral:454-467`) and `lc-let` (`:309-310`); checked at `nt-word` by `tal-ty=?` (`check.chiral:68`). |
 | 4 | What carries a field's erasure to the case? | RESOLVED | The declared quantity of every field on `NDCtor` and `DCtor`, so `enforcement/N84`'s `DCtor` field grades (`docs/arcs/enforcement-arc.md:1691`) read the same carrier and add none. The prototype carried the erased positions alone; the list of quantities names the same positions, so the build re-measures and expects the same bytes. |
 | 5 | Which layout does each reader see? | RESOLVED | The kept fields, through `DCtor`'s `ftys`: `erase.chiral`'s tag, boxedness and field types, `check.chiral`'s constructor lookup and coverage, the emitter through the erased IR. A type can turn immediate (§4 F1). Hand-written builders write no `q0` field (§2 census); `E300` and `E83`'s Phase 87 judge read the kept count. |
 | 6 | Is a type argument at a quantity-ω domain in scope? | RESOLVED | No: the kernel charges it, and it refuses with its name (`tw`). Requirement 8 holds there. |
 | 7 | How does this translation stay checkable (`records/author-calls.md:556`, `:760`)? | RESOLVED | Three instruments, none of them the pass: the run (each probe's exit under a timeout); `X12`'s comparison of the kernel's grade on zero against the lowered references, which convicts `f2`, `f4` and `f6` today (`docs/arcs/parts/emitted-speed-X12.md` §8) and is that row's; and the lower level's checker over the output, run outside the compiler (`lib/lowering/upper/optimize.chiral:15-27`), for which the placeholder is a `tt-word` constant. A per-pass value check is `enforcement/N23`'s, cited and not waited on. |
-| 8 | Order against `E294`, `E300` and `E83`, which also touch `DData` and `DCtor` | RESOLVED | One library-touching build at a time; whichever lands second rebases onto the first and re-reads the patterns of §2 on its own base. No ordering between them is forced. |
+| 8 | Order against `E294`, `E300` and `E83`, which also touch `DData` and `DCtor` | RESOLVED | One library-touching build at a time; whichever lands second rebases onto the first and re-reads the patterns of §2 on its own base. No ordering between them is forced. Against `E294` one count is fixed: its recovery admits the types whose constructor holds every arm's name "with `nvars` fields (`l-find-ctor`, and the length of its `ftys`)" (`docs/elements/specs/E294-constructor-resolved-through-own-data-SPEC.md:255-256`), and under F1 `ftys` holds the kept fields only. Whichever of the two lands second reads that count as the declared one, the length of `qs`: read as the kept count, a type with a `q0` field drops out and another type declaring the name at that kept count is admitted alone. |
 | 9 | Does the field half need `LE42`? | RESOLVED | No: F1 resolves the arm in the lowering through the scrutinee's type. `LE42` stays the condition for F3 only. |
+| 10 | What makes `ty-of`'s answer at a case binder the kernel's? | RESOLVED: `E322`, built first | `E322` (`docs/elements/ledger.md:575`, from `docs/arcs/parts/lowering-and-emit-LE42.md`, audited PASS) types each arm by the loaded types declaring every arm's name at the arm's binder count, the kernel's checked type always among them (`kernel.chiral:1636-1637`, `:1644-1645`), with the scrutinee's declared head data name as tie-break, and binds an arm it cannot settle to exactly its own binders, untyped. **Blocking condition: `E322` built.** Measured on `G1` (§2): `s1` exits 7, where `F1` exits 0. |
 
 **What moves.** On the compiler, nothing (§2): the build converges at
 `C1 == C2`. On the phase corpora, `c22_written`'s ELF is unmoved. Outside
@@ -328,15 +395,19 @@ changes what a translation emits. No sweep.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/lowering-and-emit-arc.md`, reserved element block: none).
 - **Catalog row:**
-  `| E<NN> | **The lowering erases every position the kernel erases: an argument at a q0 domain of a local head and a q0 constructor field compute nothing and name no global.** At the rewrite of a local head's application to $applyn<n>, each argument at a q0 domain of the head's checked type becomes the literal 0, the placeholder build-binders and lc-let already give an erased binder; a q0 field leaves the cell, NDCtor and DCtor carry every field's declared quantity beside the kept field types, the peel drops each q0 field's argument by a map keyed by data type and constructor, and each case arm defines the erased binder's register by i-const 0. Takes LE35 (GAP-32). | law | Idris 2 quantity 0, Agda, Rocq and F* keep erased data out of run-time code (FD-64); Lean 4 counts run-time relevant fields (emitted-speed/X1 §5 row 5) | PAPER | requirement 8 of the lowering-and-emit arc; unblocks emitted-speed/X12, X15 and enforcement/N84. Measured at 887ce564: x12rr/f2, f4, f6 and this design's f6, f9, f10, f12, f13 run g (124) on the shipped binary and exit 7 on the prototype; GAP-32's case refuses and exits 4; the compiler's own bytes do not move (C1 == C2). | SH |`
+  `| E<NN> | **The lowering erases every position the kernel erases: an argument at a q0 domain of a local head and a q0 constructor field compute nothing and name no global.** At the rewrite of a local head's application to $applyn<n>, each argument at a q0 domain of the head's checked type becomes the literal 0, the placeholder build-binders and lc-let already give an erased binder; a q0 field leaves the cell, NDCtor and DCtor carry every field's declared quantity beside the kept field types, the peel drops each q0 field's argument by a map keyed by data type and constructor, and each case arm defines the erased binder's register by i-const 0. A case binder's type is E322's. Takes LE35 (GAP-32). | law | Idris 2 quantity 0, Agda, Rocq and F* keep erased data out of run-time code (FD-64); Lean 4 counts run-time relevant fields (emitted-speed/X1 §5 row 5) | PAPER | requirement 8 of the lowering-and-emit arc; unblocks emitted-speed/X12, X15 and enforcement/N84. Measured at 887ce564: x12rr/f2, f4, f6 and this design's f6, f9, f10, f12, f13 run g (124) on the shipped binary and exit 7 on the prototype; GAP-32's case refuses and exits 4; the compiler's own bytes do not move (C1 == C2). Re-measured at d68e5c20 on E322's shape: s1, a case binder typed by constructor name alone, exits 0 without E322 and 7 with it; c4, f14 and q4 exit 7. Waits on E322 built. | SH |`
 - **Ledger row:**
-  `| E<NN> | lowering | design | The lowering erases every position the kernel erases: closconv's rw-app-disp blanks each argument at a q0 domain of a local head's type, NDCtor and DCtor carry each field's quantity with the kept field types, compile-front drops q0 fields and their arguments, lower's tail-branches binds an i-const 0 placeholder for an erased field's binder. Check: a native gate over fixtures f2, f6, f12, f4, f9, f10, f13 (exit 7 under a 5 s timeout), g32 and g32l (exit 4), their six controls (exit 7), and the named refusals f8 and tw unchanged; mutants M1 the blank removed (f2, f6, f12 time out, g32 and g32l refuse), M2 every constructor argument kept (f4, f9, f10, f13 refuse over-application), M3 no arm placeholder (f4, f10 refuse, f9 exits 139); the BUILD RULE converging at C1 == C2. | lowering-and-emit/LE60 | SH |`
+  `| E<NN> | lowering | design | The lowering erases every position the kernel erases: closconv's rw-app-disp blanks each argument at a q0 domain of a local head's type, NDCtor and DCtor carry each field's quantity with the kept field types, compile-front drops q0 fields and their arguments, lower's tail-branches binds an i-const 0 placeholder for an erased field's binder. Check: a native gate over fixtures f2, f6, f12, f4, f9, f10, f13 (exit 7 under a 5 s timeout), g32 and g32l (exit 4), their six controls (exit 7), s1, c4, f14 and q4 (exit 7), and the named refusals f8 and tw unchanged; mutants M1 the blank removed (f2, f6, f12, c4 time out, g32 and g32l refuse), M2 every constructor argument kept (f4, f9, f10, f13, f14, q4 refuse over-application), M3 no arm placeholder (f4, f10 refuse, f9 exits 139), M4 E322's arm typing by constructor name alone (s1 exits 0); the BUILD RULE converging at C1 == C2. Blocking condition: E322 built. | lowering-and-emit/LE60, E322 | SH |`
 - **The gate's mutants, measured on the prototype.** M2 and M3 were built as
   compilers from the prototype library with one edit each, 651 MB peak, and
   reddened as the ledger row says. M1 is the shipped binary's behavior at that
   site, measured above; the build makes it a compiler of its own. `f13` passes
   under M3, because the misaligned environment reads the same value, so it is a
-  layout row and M3's falsifiers are `f4`, `f9` and `f10`.
+  layout row and M3's falsifiers are `f4`, `f9` and `f10`; `f14` and `q4` pass
+  under M3 the same way and are refused under M2. `c4` times out under M1, the
+  shipped binary's behavior at that site. M4 is `F1` itself, LE60 with closconv's
+  arm typing as it is today, on which `s1` exits 0 (§2, the case binder's type);
+  the build makes it a compiler over `E322`'s code.
 - **Size:** eight library files, measured at 79 changed lines in the prototype;
   the build adds the diagnostic mirror in `ncore-blame` (about 6 lines), the
   map keyed by data type and constructor in place of the prototype's string key
@@ -348,13 +419,13 @@ changes what a translation emits. No sweep.
   one-line edits for the new field, 35 constructions, in `prog/e265-transparent.prog` (15 lines, 21 constructions),
   `prog/e186-capture-fields.prog` (7), `tools/test/tal-check.sh` (4),
   `prog/e256-closure-dispatch.prog`, `prog/e258-seal-probe.prog` and
-  `tools/test/samples/e284/op-probe.prog` (1 each). Seventeen fixtures of three
-  to five lines, the fifteen exit rows and the refusals `f8` and `tw`, from the probes of §2. A front end under `tools/test/`, about
-  100 lines, with three mutant compiler builds, and one `run_phase` line.
+  `tools/test/samples/e284/op-probe.prog` (1 each). Twenty-one fixtures of three
+  to fifteen lines, the nineteen exit rows and the refusals `f8` and `tw`, from the probes of §2. A front end under `tools/test/`, about
+  100 lines, with four mutant compiler builds, and one `run_phase` line.
 - **Related:** [[banks/erasure]] shard A, whose "built" reading becomes true of
   the emitted code and is named for a `doc-audit`;
-  [[arcs/parts/emitted-speed-X12]] §8; `LE35`, folded; `LE42`; `E256`; `E100`;
-  `E294`; `E300`; `E83`.
+  [[arcs/parts/emitted-speed-X12]] §8; `LE35`, folded; `LE42` and its element
+  `E322`, which this row waits on; `LE62`; `E256`; `E100`; `E294`; `E300`; `E83`.
 
 ## 7. Design audit, 2026-11-18
 
@@ -465,3 +536,78 @@ C2`, since `lib/` declares shared constructor names (PRB-187 counts six).
 
 **Next step.** The session revises §3 to §6 against Finding 1
 (`element-design`), and the design comes back to this gate.
+
+## 8. Design re-audit, 2026-11-18
+
+`pipeline-audit` at DESIGN level, on `d68e5c20`, `bin/chirality-bin` sha256
+prefix `5c559476497caa011f07296f`, after `E322` was minted from `LE42`. Every
+compile and run went through `tools/contain/contain.sh -m 1024 -t 900`, one at a
+time, peak 649 MB for a compiler build and 21 MB for a probe.
+
+**Verdict: PASS.** §7's finding is answered by `E322`, and nothing else blocks.
+The row mints with its blocking condition `E322` built.
+
+### §7's finding against `E322`
+
+- **`s1` under LE60 and `E322`.** Exits 7 on `G1`, the combined prototype, and 0
+  on `F1`. Under `E322` the arm `((sp-ok a b) …)` beside `((sp-err m) …)` has one
+  survivor, `SockPairR`, since `SpawnRes` declares `sp-ok` at one field; `kw`
+  reads its own type, carries no `q0` domain, and L1 writes no literal.
+- **Can a closure still read a `q0` placeholder?** Not through any route this
+  audit found. L1 writes the literal where `ty-of` marks a domain `q0`, and the
+  kernel's `qeq` (`kernel.chiral:813`, `:1002`) makes every closure reaching the
+  site share the site's quantities wherever `ty-of`'s type is the kernel's. A
+  parameter's, a global's and an annotation's type is the checked one. A `let`
+  binder's is `ty-of` of its value, whose application case peels a checked type
+  by the spine length; a quantity in `c-pi` is a literal, so an unsubstituted
+  index leaves the quantities as checked, and a codomain that is a type variable
+  is no `c-pi`, which leaves the application unrewritten and refused. A case
+  binder's is `E322`'s, the checked type or none, with exactly the arm's binders
+  pushed, so no neighbour's type shifts onto an outer variable (`s1`, `t3`). A
+  lambda's binder and a nested case's binders answer `none` (`q4n`, `s8`, `s9`
+  refused). In the lowering, F1's arm placeholder is read only where the kernel
+  grades the binder `q0` (`qfits`, `kernel.chiral:1483-1513`), and the one
+  name-based resolution left there, `case-sty`, resolves every source-built value
+  to its own type (§2, `w2` to `w8`).
+- **The field layout and `E322`'s resolution.** No interaction. `E322` counts
+  the declared fields in closconv, where Core still binds every field, and LE60
+  drops `q0` fields at the peel and in `tail-branches`, below it, through the
+  scrutinee register's own type. `q4` puts a `q0` field and a `q0` domain on two
+  types sharing `mk` at one count, resolved by the tie-break, and exits 7 on
+  `G1`. The count that does interact is `E294`'s, below closconv: its recovery
+  reads the length of `DCtor`'s `ftys`, which F1 shortens. §5 question 8 now fixes
+  that count as the declared one, for whichever of the two lands second.
+- **`f14` and `c4` in the gate.** They were absent from §6. Both are now gate
+  rows, with `s1` and `q4`: `c4` falsified by M1, `f14` and `q4` by M2, and `s1`
+  by a fourth mutant, M4, `E322`'s arm typing by constructor name alone, measured
+  as `F1`.
+
+### FIXes applied
+
+1. §2 gains the case binder's type on `E322`'s shape: the combined prototype
+   `G1`, eight probe rows, `LE42`'s rows on `G1`, the lowering's name recovery
+   (`w2` to `w8`), and the BUILD RULE re-measured (`G1 == G2`; `G1` on HEAD's
+   blob equal to the shipped binary).
+2. §3 gains item 4, the case binder's type, as a dependency on `E322`.
+3. §5 question 1 names where `ty-of`'s answer comes from at each binder;
+   question 8 fixes `E294`'s count; question 10 is new, resolved by `E322`, and
+   carries the blocking condition.
+4. §6: the catalog row names `E322` and the re-measure; the ledger row adds
+   `s1`, `c4`, `f14`, `q4`, M4 and the blocking condition; the mutant paragraph,
+   the size (twenty-one fixtures, four mutant builds) and the related list
+   follow.
+
+### Outside this artifact
+
+- The roster row (`docs/arcs/lowering-and-emit-arc.md:701`) reads "**Blocking
+  condition**: `LE42`". With `LE42` minted as `E322`, it reads `E322` built.
+- `E322`'s ledger row gates `s7` at "refused today, exit 3". On `G1`, which
+  carries `E322`'s arm typing, `s7` is refused, and so is `x1`, the same program
+  with one type, while `x3`, which builds `(mk k1)`, exits 7: `s7` builds no
+  closure, so no `$applyn2` dispatcher exists. Its SPEC gives the fixture a
+  closure of that arity.
+- `E322`'s catalog row says "research owed on OCaml's type-directed
+  disambiguation". This row leans on no outside system for the dependency; its
+  prior art is §2's `FD-64`.
+
+**Next step.** Mint the row; then `design-to-spec`, whose build waits on `E322`.
