@@ -1,0 +1,513 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<title>Gagallium : Register allocation in CompCert</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"></meta>
+<link rel="stylesheet" type="text/css" href="https://cambium.inria.fr/blog/style.css"></link>
+<link rel="stylesheet" type="text/css" href="https://cambium.inria.fr/blog/pygments.css"></link>
+
+</head>
+
+<body>
+<header id="header"><div id="header_inner" class="fixed">
+    <div id="logo">
+      <h1>
+        <a class="intitle" href="https://cambium.inria.fr/blog">
+          <span id="ga1">Ga</span><span id="ga2">ga</span><span id="garest">llium</span>
+        </a>
+      </h1>
+    </div>
+    
+</div></header>
+
+<div id="main"><div id="main_inner" class="fixed">
+    <aside id="aside">
+  <div class="sidebar">
+    <div id="archives">Archives: <ul><li>2025<ul><li><a href="https://cambium.inria.fr/blog/2025_11.html">November</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2025_01.html">January</a>(2)</li></ul></li><li>2023<ul><li><a href="https://cambium.inria.fr/blog/2023_12.html">December</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2023_09.html">September</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2023_07.html">July</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2023_06.html">June</a>(3)</li><li><a href="https://cambium.inria.fr/blog/2023_05.html">May</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2023_04.html">April</a>(5)</li><li><a href="https://cambium.inria.fr/blog/2023_03.html">March</a>(1)</li></ul></li><li>2021<ul><li><a href="https://cambium.inria.fr/blog/2021_09.html">September</a>(1)</li></ul></li><li>2019<ul><li><a href="https://cambium.inria.fr/blog/2019_12.html">December</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2019_04.html">April</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2019_02.html">February</a>(1)</li></ul></li><li>2018<ul><li><a href="https://cambium.inria.fr/blog/2018_12.html">December</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2018_11.html">November</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2018_05.html">May</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2018_04.html">April</a>(1)</li></ul></li><li>2017<ul><li><a href="https://cambium.inria.fr/blog/2017_07.html">July</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2017_03.html">March</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2017_02.html">February</a>(1)</li></ul></li><li>2015<ul><li><a href="https://cambium.inria.fr/blog/2015_08.html">August</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2015_07.html">July</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2015_06.html">June</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2015_05.html">May</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2015_03.html">March</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2015_01.html">January</a>(2)</li></ul></li><li>2014<ul><li><a href="https://cambium.inria.fr/blog/2014_12.html">December</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2014_11.html">November</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2014_07.html">July</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2014_06.html">June</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2014_05.html">May</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2014_04.html">April</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2014_03.html">March</a>(4)</li><li><a href="https://cambium.inria.fr/blog/2014_02.html">February</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2014_01.html">January</a>(7)</li></ul></li><li>2013<ul><li><a href="https://cambium.inria.fr/blog/2013_12.html">December</a>(5)</li><li><a href="https://cambium.inria.fr/blog/2013_11.html">November</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2013_09.html">September</a>(1)</li><li><a href="https://cambium.inria.fr/blog/2013_07.html">July</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2013_06.html">June</a>(3)</li><li><a href="https://cambium.inria.fr/blog/2013_05.html">May</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2013_04.html">April</a>(3)</li><li><a href="https://cambium.inria.fr/blog/2013_03.html">March</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2013_02.html">February</a>(4)</li><li><a href="https://cambium.inria.fr/blog/2013_01.html">January</a>(2)</li></ul></li><li>2012<ul><li><a href="https://cambium.inria.fr/blog/2012_12.html">December</a>(7)</li><li><a href="https://cambium.inria.fr/blog/2012_11.html">November</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2012_10.html">October</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2012_09.html">September</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2012_08.html">August</a>(2)</li><li><a href="https://cambium.inria.fr/blog/2012_07.html">July</a>(3)</li><li><a href="https://cambium.inria.fr/blog/2012_06.html">June</a>(4)</li><li><a href="https://cambium.inria.fr/blog/2012_05.html">May</a>(3)</li></ul></li></ul></div>
+  </div>
+</aside>
+
+    <div id="section"><div id="section_inner">
+        <div id="nav_header">
+  <div class="article-navbar">
+      <div class="navleft"><a href="https://cambium.inria.fr/blog/hevea-a-new-rope">HeVeA : a new Rope</a></div>
+      <div class="navright"><a href="https://cambium.inria.fr/blog/comments-on-merge-right">Comments on Matías Giovannini's &quot;Merge Right&quot;</a></div>
+    </div>
+</div>
+
+        
+        <div itemscope="" itemtype="http://schema.org/BlogPosting" id="article" class="post">
+          <header>
+<h2 class="article-title">
+  <link itemprop="url" href="https://cambium.inria.fr/blog/register-allocation"></link>
+  <a class="intitle" href="https://cambium.inria.fr/blog/register-allocation">
+    <span itemprop="name">Register allocation in CompCert</span>
+  </a>
+</h2>
+<ul class="post_info">
+  <li class="date">August 2, 2012</li>
+  
+    <li class="author">By <span class="author">Joseph Tassarotti</span></li>
+  
+  
+</ul>
+</header>
+
+          <div itemprop="articleBody" class="article-body">
+            
+<p>I am an intern at Gallium this summer. I arrived a week too late to
+be featured in the <a href="http://gallium.inria.fr/~scherer/gagallium/students-at-gallium">Students
+at Gallium</a> post, so I’ll start by introducing myself. In the fall,
+I’ll be a fourth year undergraduate at Harvard. Back home, I work with
+<a href="http://www.eecs.harvard.edu/~greg/">Greg Morrisett</a> as part
+of the <a href="http://sos.cse.lehigh.edu/gonative/">GoNative</a>
+project. This summer I’m working on optimizations in CompCert. For the
+past few weeks, I’ve been experimenting with changing the register
+allocator in CompCert.</p>
+
+
+<h1 id="register-allocation-in-compcert">Register Allocation in
+CompCert</h1>
+<p>At present, CompCert uses a graph-coloring register allocator to
+convert from the <a href="http://compcert.inria.fr/doc/html/RTL.html">RTL</a> intermediate
+language, which has an unlimited number of pseudo-registers, to the <a href="http://compcert.inria.fr/doc/html/LTL.html">LTL</a> intermediate
+language, which uses stack locations and a finite number of machine
+registers. Briefly put, the compiler generates a graph where the nodes
+are pseudo-registers and machine registers. If there is an edge between
+two pseudo-register nodes <code>r1</code> and <code>r2</code>, this
+means that <code>r1</code> and <code>r2</code> cannot be assigned to the
+same machine register. Similarly, an edge between the pseudo-register
+<code>r1</code> and the machine register <code>mr1</code> indicates that
+<code>r1</code> cannot be assigned to <code>mr1</code>. Next, we
+associate a color with each machine register. Then, the compiler
+attempts to color the graph using this palette of colors. That is, it
+tries to find a way to assign colors to each node in the graph such that
+no adjacent nodes have the same color. Any such coloring corresponds to
+a valid assignment of pseudo-registers to machine registers. However,
+it’s not always possible to find such a coloring. In this case, the
+compiler needs to spill some pseudo-registers. These pseudo-registers
+are stored on the stack instead of being assigned to machine
+registers.</p>
+<p>This is a very elegant way to formulate the problem of register
+allocation. However, finding a valid coloring of a graph is NP-complete!
+This might seem alarming at first, but the problem of register
+allocation is itself NP-complete (via a reduction from the other
+direction), so we’re no worse off. Anyway, this means we need to resort
+to heuristics to find a coloring. Specifically, CompCert uses Iterated
+Register Coalescing (IRC) [George and Appel 1996]. This algorithm is
+very effective, but it’s also quite complicated. In CompCert, this
+algorithm is not proven correct. Instead, after generating the graph,
+the compiler calls an OCaml implementation of IRC and then checks that
+the coloring is valid. If the checker confirms that the coloring is
+valid, the compiler uses it and proceeds along. If it does not confirm
+that it’s valid, compilation is aborted. This checker is proven correct,
+and because it is simpler, its proof of correctness is easier. One other
+benefit of this design is that one could swap in a different coloring
+algorithm without having to reprove anything. The flip side is that the
+compilation process may simply abort if the OCaml code does not find a
+coloring that satisfies the checker. Although no wrong code will be
+generated in this case, it might still be frustrating if the compiler
+fails to compile something.</p>
+<p>A few years ago, Blazy, Robillard, and Appel formally verified the
+correctness of an implementation of IRC in Coq and used it in CompCert
+[Blazy et al. 2010]. This approach avoids the downside I just described,
+but it also required an impressive effort: the proof is 4,800 lines
+long. Around the same time, Rideau and Leroy implemented a translation
+validator for register allocation [Rideau and Leroy 2010]. Instead of
+just validating that the graph is colored correctly, here the entire
+translation from RTL to LTL can be performed by some unproven piece of
+code, and then a validator checks that the translation was correct. This
+allows an even more flexible approach, whereby a variety of different
+algorithms can be used for register allocation without needing to do new
+proofs. Previously, Tristan and Leroy explored the use of translation
+validation for a variety of optimizations [Tristan and Leroy 2008;
+Tristan and Leroy 2009; Tristan and Leroy 2010]. At present, neither the
+implementation of IRC in Coq nor the translation validator from RTL to
+LTL are used in the official release of CompCert.</p>
+<h1 id="an-example">An Example</h1>
+<p>So, why bother changing the register allocator? As I mentioned above,
+the LTL intermediate language uses machine registers and stack locations
+as operands in its instructions. In reality, not all architectures let
+you use memory locations as operands in all istructions. Even on CISC
+architectures like x86, often only one operand may be a location in
+memory. CompCert’s intermediate language <a href="http://compcert.inria.fr/doc/html/Linear.html">Linear</a> reflects
+this constraint. Therefore, when translating down to Linear, the
+compiler inserts instructions to load stack slot operands into temporary
+registers, uses these temporary registers in the computation, and then
+stores the contents of these temporary registers back on the stack (if
+necessary).</p>
+<p>Because the inserted loads and stores happen right before and after
+the instruction where the stack slot operand is used, this can
+potentially lead to inefficiencies. Consider the following piece of C
+code:</p>
+<pre><code>int evil(int x1, int x2, int x3, int x4, int x5, int x6, int x7, int x8) {
+  int i;
+  int y = 0;
+  int times = x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8;
+  for(i = 0; i &lt; times; i++) x1 += x1;
+  for(i = 0; i &lt; times; i++) x2 += x2;
+  for(i = 0; i &lt; times; i++) x3 += x3;
+  for(i = 0; i &lt; times; i++) x4 += x4;
+  for(i = 0; i &lt; times; i++) x5 += x5;
+  for(i = 0; i &lt; times; i++) x6 += x6;
+  for(i = 0; i &lt; times; i++) x7 += x7;
+  for(i = 0; i &lt; times; i++) x8 += x8;
+  return x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8;
+}</code></pre>
+<p>Now let’s examine the RTL that CompCert 1.10 generates from this C
+code.</p>
+<pre><code>f(x8, x7, x6, x5, x4, x3, x2, x1) {
+     64: x10 = 0
+     63: x24 = x8 + x7 + 0
+     62: x23 = x24 + x6 + 0
+     61: x22 = x23 + x5 + 0
+     60: x21 = x22 + x4 + 0
+     59: x20 = x21 + x3 + 0
+     58: x19 = x20 + x2 + 0
+     57: x9 = x19 + x1 + 0
+     56: x11 = 0
+     55: nop
+     54: if (x11 &lt;s x9) goto 53 else goto 50
+     53: x8 = x8 + x8 + 0
+     52: x11 = x11 + 1
+     51: goto 54
+     50: x11 = 0
+     49: nop
+...
+     14: x11 = 0
+     13: nop
+     12: if (x11 &lt;s x9) goto 11 else goto 8
+     11: x1 = x1 + x1 + 0
+     10: x11 = x11 + 1
+      9: goto 12
+      8: x18 = x8 + x7 + 0
+      7: x17 = x18 + x6 + 0
+      6: x16 = x17 + x5 + 0
+      5: x15 = x16 + x4 + 0
+      4: x14 = x15 + x3 + 0
+      3: x13 = x14 + x2 + 0
+      2: x12 = x13 + x1 + 0
+      1: return x12
+}</code></pre>
+<p>We see here that the pseudo-register <code>x9</code> stores the value
+of the <code>times</code> variable. Lines 56-51 and 14-9 correspond to
+the first and last of the for loops in the original C program. Now, what
+happens when CompCert translates this into LTL? On x86-32, because of
+the limited number of registers it will need to spill some of the
+pseudo-registers. Examining the LTL output, we see:</p>
+<pre><code>f(local(int,3), SI, local(int,0), local(int,1), local(int,4), DI, local(int,2), BP) {
+  AX = local(int,3) + SI + 0
+  AX = AX + local(int,0) + 0
+  AX = AX + local(int,1) + 0
+  AX = AX + local(int,4) + 0
+  AX = AX + DI + 0
+  AX = AX + local(int,2) + 0
+  BX = AX + BP + 0
+  AX = 0
+  54:
+  if (AX &gt;=s BX) goto 50
+  local(int,3) = local(int,3) + local(int,3) + 0
+  AX = AX + 1
+  goto 54
+  50:
+  AX = 0
+...
+  14:
+  AX = 0
+  12:
+  if (AX &gt;=s BX) goto 8
+  BP = BP + BP + 0
+  AX = AX + 1
+  goto 12
+  8:
+  AX = local(int,3) + SI + 0
+  AX = AX + local(int,0) + 0
+  AX = AX + local(int,1) + 0
+  AX = AX + local(int,4) + 0
+  AX = AX + DI + 0
+  AX = AX + local(int,2) + 0
+  AX = AX + BP + 0
+  return AX
+}</code></pre>
+<p>Pseudo-registers <code>x9</code> and <code>x1</code> have been
+assigned to registers <code>BX</code> and <code>BP</code> respectively.
+However, pseudo-register <code>x8</code> has been stored in stack slot
+<code>local(int,3)</code>. We can’t examine the Linear intermediate
+language output, which is where the spills and reloads are inserted, but
+we can examine the <a href="http://compcert.inria.fr/doc/html/Mach.html">Mach</a> output,
+which is the subsequent phase. Let’s just focus on the first for loop,
+since this phase is more verbose:</p>
+<pre><code>  AX = 0
+  54:
+  if (AX &gt;=s BX) goto 50
+  DX = stack(16, int)
+  CX = DX
+  DX = DX + CX + 0
+  stack(16, int) = DX
+  AX = AX + 1
+  goto 54
+  50:
+  AX = 0</code></pre>
+<p>What happens is that for every iteration of the loop, the value of
+stack slot 16 is loaded into <code>DX</code>. This is then doubled, and
+the result is stored back into stack slot 16. However, this is somewhat
+silly, we could instead move <code>stack(16, int)</code> into
+<code>DX</code> once before the loop starts, and then store
+<code>DX</code> back into <code>stack(16, int)</code> after the loop is
+over like so:</p>
+<pre><code>  DX = stack(16, int)
+  AX = 0
+  54:
+  if (AX &gt;=s BX) goto 50
+  CX = DX
+  DX = DX + CX + 0
+  AX = AX + 1
+  goto 54
+  50:
+  stack(16, int) = DX
+  AX = 0</code></pre>
+<p>This would eliminate many memory accesses. In fact, this is what gcc
+and clang do when compiling on -O1. With <code>x1</code> through
+<code>x8</code> set to 10,000,000, this takes 1.3 seconds when compiled
+with CompCert 1.10. In contrast, using gcc -01, it only takes .269s.
+Now, naturally there are many other optimizations that gcc is performing
+here, so not all of this can be attributed to the register allocation.
+Also, this is not at all a realistic benchmark, but it does illustrate a
+potential source of improvement.</p>
+<h1 id="alternatives">Alternatives</h1>
+<p>A common technique that solves the above problem is live-range
+splitting [Cooper and Simpson 1998]. For some reason, instead of
+implementing this standard, well accepted solution (which would have
+made a lot of sense), I decided to try using something crazy and more
+experimental.</p>
+<p>As I mentioned earlier, finding an optimal register allocation is
+NP-complete. A number of papers have tried to solve register allocation
+by formulating it as an integer linear program and then throwing an
+integer linear program solver at it [Goodwin and Wilken 1996].</p>
+<p>I decided to try this approach as well. At first I used the
+formulation in SARA [Nandivada and Palsberg 2006], but I had trouble
+getting the constraints to work. I switched over to an approach by Appel
+and George which splits the register allocation problem into two parts
+[Appel and George 2001]. In the first phase, an integer linear program
+is formulated to find where to spill and reload pseudo-registers, with
+the goal of minimizing the number of spills and reloads. In other words,
+this just decides which pseudo-registers should be stored in the stack
+and which should be in machine registers at each point, but not which
+machine registers they should use. The constraints ensure that at each
+point, the number of pseudo-registers that are supposed to be mapped to
+machine registers is no more than the number of machine registers
+available.</p>
+<p>In the next phase, these loads and stores are inserted, and then the
+problem of deciding which pseudos are put in which machine registers is
+solved by graph coloring.</p>
+<p>However, even though the loads and stores have been inserted so as to
+guarantee that the number of live pseudo-registers is less than or equal
+to the number of machine registers, this doesn’t mean the graph is
+colorable! Consider the following example, which is based off of one in
+the paper. Suppose there are only two machine registers and our program
+looks like this:</p>
+<pre><code>1: y = x + 1;
+2: if(x &gt; y) return 0
+3: z = 2;
+4: if(z &gt; y) return 1
+5: x = z + 3 
+6: return x &gt; z</code></pre>
+<p>Ignore the fact that some of this is dead code that could be
+eliminated. Note that at each point, at most two registers are live at a
+time (assuming I haven’t made a mistake…). However, <code>x</code>
+interferes with <code>y</code> and <code>z</code>, <code>y</code>
+interferes with <code>x</code> and <code>z</code>, and <code>z</code>
+interferes with <code>x</code> and <code>y</code>. The resulting
+interference graph is a triangle, and it is impossible to color it with
+only two colors.</p>
+<p>To get around this, at each point in the program, Appel and George
+create a new fresh pseudo-register for each live pseudo-register and use
+a parallel move to copy the contents of the old pseudo-registers into
+these new fresh pseudo-registers. This is enough to guarantee that the
+degree of each node in the interference graph is less than the number of
+colors available, which ensures that the graph is colorable.</p>
+<p>The problem is now of course that we’ve added in all of these extra
+moves. One detail I omitted in my description of IRC above is the idea
+of coalescing. If there is a move between pseudo <code>x1</code> and
+<code>x2</code>, and <code>x1</code> and <code>x2</code> don’t
+interfere, the coloring algorithm tries to assign them the same color.
+If it successfully does this, say by assigning them to register
+<code>AX</code>, then the move instruction <code>x1 = x2</code> turns
+into <code>AX = AX</code>, and it may be eliminated. The algorithm
+coalesces two nodes in the graph in this manner when it can be certain
+that by doing so it will not render the graph uncolorable. So, in the
+Appel and George approach, the key in the second phase is to get a high
+degree of coalescing so that many of these extra moves can be
+removed.</p>
+<h1 id="implementing-the-algorithm">Implementing the algorithm</h1>
+<p>In order to implement this I had to first change the syntax and
+semantics of the LTL language so that it was closer to the Linear
+language: operands would have to be machine registers, instructions to
+load and store stack slots were added, and parameters for functions
+would be stored according to calling conventions. Next I fixed up the
+translation from LTL to Linear (in Compcert 1.10 and 1.11 there is
+another intermediate language called LTLin in between these two, which I
+removed) and the corresponding proofs.</p>
+<p>I decided to re-use the translation validator of Rideau and Leroy. In
+order to do so, I had to update it because a number of details have
+changed in CompCert since that work was done: instructions for
+jumptables and builtin functions have been added to RTL and LTL, the
+memory model has changed, and the semantics of temporary machine
+registers are different in LTL. In addition, I had just made my own
+changes to LTL, so I needed to add support for that as well.</p>
+<p>Finally, I had to implement the unproven algorithm in Ocaml and
+remove plenty of bugs in it (which would have triggered alarms by the
+validator). I reused the IRC implementation in CompCert for the second
+phase. In order to fix bugs, I used the Creduce tool [Regehr et al.
+2012], and it worked very well for reducing the programs in CompCert’s
+test and benchmark suite that I was miscompiling.</p>
+<h1 id="results">Results</h1>
+<p>After all that work, let’s look at the results. Compiling the
+motivating example from before we get (with x1 through x8 =
+10,000,000):</p>
+<p><img src="bench1.png"></img></p>
+<p>Note that in the above graph, the runtimes are normalized so that
+CompCert 1.10 has a value of 1. So, the new register allocator is not
+enough to give performance as good as gcc -O1, but still a vast speedup.
+Of course, as I said earlier, this is an unrealistic example. How does
+it fare with the standard benchmarks that are distributed with
+CompCert?</p>
+<p><img src="bench2.png"></img></p>
+<p>Well, not so impressive. First, note that some benchmarks are
+excluded here because GLPK ran out of memory while trying to solve the
+associated integer linear program. Second, it took about 5 minutes (of
+clock time) to compile all of these programs, whereas CompCert 1.10
+takes 2 seconds on the same machine. So, why aren’t the results so
+great?</p>
+<ol type="1">
+<li><p>Not enough coalescing: Appel and George argue that IRC is just
+too conservative in its coalescing to eliminate enough of the extra
+moves that are inserted. They propose using optimistic coalescing [Park
+and Moon 2004] and even held a contest for better coalescing algorithms.
+Grund and Hack proposed a method to optimally solve the coalescing
+problem via integer linear programming with more reasonable runtimes
+than a naive formulation [Grund and Hack 2007]. I implemented optimal
+coalescing with ILP, but without the techniques proposed by Grund and
+Hack, so it was quite slow. It reduced the gap on the qsort benchmark,
+but CompCert 1.10 still performed better.</p></li>
+<li><p>Edge splitting: We need to insert the parallel move code to copy
+contents of pseudo-registers before every instruction. But what happens
+when there is a merge point in the control flow graph? We need to copy
+over different pseudos for each of the predecessors of the merge point.
+Normally we can just put the copy directly after the predecessor itself
+- but what if the predecessor is itself a branch? Then we need to insert
+a new basic block that does the parallel move, and then jump back to
+where we are supposed to go. This is called edge splitting. If we’re not
+clever with where we place this new block, the extra jumps and
+indirection could slow things down. I experimented with a bunch of
+different heuristics for CompCert to use when it linearizes this code,
+and sometimes the performance on various benchmarks could swing
+dramatically.</p></li>
+<li><p>Stack frame sizes: CompCert 1.10’s register allocator tries to
+assign non-interfering spilled pseudo-registers to use the same stack
+slots in order to cut down on the number of stack slots needed. At
+present, my implementation uses one stack slot for each pseudo-register
+in the original RTL function. In theory this could lead to worse cache
+performance if the stack frame is huge. To see if this was a factor I
+made CompCert use much larger stack frames than usual, but this had
+little impact.</p></li>
+<li><p>Cost objective: The ILP tries to minimize the “cost” of the
+spills and reloads it uses. Of course, one has to choose some way to
+assign costs to the insertion of spills and reloads. I used a simple
+model where each spill and reload cost 1 unit if it was outside of a
+loop, and 10 units if it was located inside of a loop. A more precise
+estimate of execution frequencies (or the use of profile information)
+might yield better results. Of course, this same data could also be used
+to improve the current register allocator for CompCert as well.</p></li>
+</ol>
+<p>There could be some other factors I am missing. So to summarize: so
+far my implementation of this allocator does better on some pathological
+extreme cases, but results on real benchmarks are more mixed. Moreover,
+register allocation is another problem where translation validation can
+effectively reduce proof burden and allow for experimentation with
+different heuristics.</p>
+<h2 id="references">References:</h2>
+<p>Appel, A.W. and George, L., 2001. Optimal spilling for CISC machines
+with few registers. In <em>Proceedings of the ACM SIGPLAN 2001
+conference on Programming language design and implementation</em>. New
+York, NY, USA: ACM, pp. 243–253.</p>
+<p>Blazy, S., Robillard, B. and Appel, A.W., 2010. Formal verification
+of coalescing graph-coloring register allocation. In <em>Proceedings of
+the 19th European conference on Programming Languages and Systems</em>.
+Berlin, Heidelberg: Springer-Verlag, pp. 145–164.</p>
+<p>Cooper, K.D. and Simpson, L.T., 1998. Live Range Splitting in a Graph
+Coloring Register Allocator. In <em>Proceedings of the 7th International
+Conference on Compiler Construction</em>. London, UK, UK:
+Springer-Verlag, pp. 174–187.</p>
+<p>George, L. and Appel, A.W., 1996. Iterated register coalescing.
+<em>ACM Trans. Program. Lang. Syst.</em>, 18, pp.300–324.</p>
+<p>Goodwin, D.W. and Wilken, K.D., 1996. Optimal and Near-optimal Global
+Register Allocation Using 0–1 Integer Programming. <em>Software:
+Practice and Experience</em>, 26, pp.929–965.</p>
+<p>Grund, D. and Hack, S., 2007. A fast cutting-plane algorithm for
+optimal coalescing. In <em>Proceedings of the 16th international
+conference on Compiler construction</em>. Berlin, Heidelberg:
+Springer-Verlag, pp. 111–125.</p>
+<p>Nandivada, V.K. and Palsberg, J., 2006. SARA: combining stack
+allocation and register allocation. In <em>Proceedings of the 15th
+international conference on Compiler Construction</em>. Berlin,
+Heidelberg: Springer-Verlag, pp. 232–246.</p>
+<p>Park, J. and Moon, S.-M., 2004. Optimistic register coalescing.
+<em>ACM Trans. Program. Lang. Syst.</em>, 26, pp.735–765.</p>
+<p>Regehr, J., Chen, Y., Cuoq, P., Eide, E., Ellison, C. and Yang, X.,
+2012. Test-case reduction for C compiler bugs. In <em>Proceedings of the
+33rd ACM SIGPLAN conference on Programming Language Design and
+Implementation</em>. New York, NY, USA: ACM, pp. 335–346.</p>
+<p>Rideau, S. and Leroy, X., 2010. Validating register allocation and
+spilling. In <em>Compiler Construction (CC 2010)</em>. Springer,
+pp. 224–243.</p>
+<p>Tristan, J.-B. and Leroy, X., 2010. A simple, verified validator for
+software pipelining. In <em>37th symposium Principles of Programming
+Languages</em>. ACM Press, pp. 83–92.</p>
+<p>Tristan, J.-B. and Leroy, X., 2008. Formal verification of
+translation validators: A case study on instruction scheduling
+optimizations. In <em>35th symposium Principles of Programming
+Languages</em>. ACM Press, pp. 17–27.</p>
+<p>Tristan, J.-B. and Leroy, X., 2009. Verified Validation of Lazy Code
+Motion. In <em>Programming Language Design and Implementation 2009</em>.
+ACM Press, pp. 316–326.</p>
+
+
+          </div>  
+          <div class="comments">
+            <div id="disqus_thread">
+<script type="text/javascript">
+    /* * * CONFIGURATION VARIABLES: EDIT BEFORE PASTING INTO YOUR WEBPAGE * * */
+    var disqus_title = 'Register allocation in CompCert' ;
+    var disqus_identifier = 'register-allocation' ;
+    var disqus_shortname = 'gagallium';
+    var disqus_url = 'https://cambium.inria.fr/blog/register-allocation' ;
+    /* * * DON'T EDIT BELOW THIS LINE * * */
+    (function() {
+        var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
+        dsq.src = 'https://' + disqus_shortname + '.disqus.com/embed.js';
+        (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
+    })();
+</script>
+<noscript>Please enable JavaScript to view the <a href="http://disqus.com/?ref_noscript">comments powered by Disqus.</a></noscript>
+<a href="http://disqus.com" class="dsq-brlink">blog comments powered by <span class="logo-disqus">Disqus</span></a>
+</div>
+
+          </div>
+        </div>
+    </div></div>
+    <br class="clear"></br>
+</div></div>
+<footer id="footer" class="fixed">
+<ul>
+<li>
+  A static blog generated by <a href="http://zoggy.github.com/stog/">Stog</a>
+</li>
+<li>
+  Design by <a href="http://www.nodethirtythree.com">NodeThirtyThree Design</a>
+</li>
+</ul>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,7 @@
+id: WTFUZZCFG
+url: https://raw.githubusercontent.com/bytecodealliance/wasmtime/31307410b6b909092275e3b9dddf69df7eb9c99f/crates/fuzzing/src/generators/config.rs
+origin: raw
+pinned: 2026-11-18
+sha256: 4a32c618b9dad251d552e002a206857467efe60ef53dd6a89ba0a6d5b2705403
+lines: 1004
+bytes: 44256

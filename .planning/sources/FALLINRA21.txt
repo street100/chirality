@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="/minima/initialize.css">
+    <link type="application/atom+xml" rel="alternate" href="https://cfallin.org/feed.xml" title="Chris Fallin" />
+    <title>
+Cranelift, Part 3: Correctness in Register Allocation
+</title>
+  </head>
+
+  <body>
+    <header class="site-header">
+      <div class="wrapper">
+        <a class="site-title" rel="author" href="/">Chris Fallin</a>
+        <nav class="site-nav">
+          <input type="checkbox" id="nav-trigger" class="nav-trigger" />
+          <label for="nav-trigger">
+            <span class="menu-icon">
+              <svg viewBox="0 0 18 15" width="18px" height="15px">
+                <path d="M18,1.484c0,0.82-0.665,1.484-1.484,1.484H1.484C0.665,2.969,0,2.304,0,1.484l0,0C0,0.665,0.665,0,1.484,0 h15.032C17.335,0,18,0.665,18,1.484L18,1.484z M18,7.516C18,8.335,17.335,9,16.516,9H1.484C0.665,9,0,8.335,0,7.516l0,0 c0-0.82,0.665-1.484,1.484-1.484h15.032C17.335,6.031,18,6.696,18,7.516L18,7.516z M18,13.516C18,14.335,17.335,15,16.516,15H1.484 C0.665,15,0,14.335,0,13.516l0,0c0-0.82,0.665-1.483,1.484-1.483h15.032C17.335,12.031,18,12.695,18,13.516L18,13.516z"/>
+              </svg>
+            </span>
+          </label>
+
+          <div class="trigger">
+            <a class="page-link" href="/blog/">Blog</a>
+            <a class="page-link" href="/about/">About</a>
+            <a class="page-link" href="/projects/">Projects</a>
+            <a class="page-link" href="/academics/">Academics & Publications</a>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <main class="page-content" aria-label="Content">
+      <div class="wrapper">
+        
+
+<article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+
+  <header class="post-header">
+    <h1 class="post-title p-name" itemprop="name headline">Cranelift, Part 3: Correctness in Register Allocation</h1><h2 class="post-subtitle p-name">Or: How I Learned to Stop Worrying and Fuzz with a Symbolic Checker</h2><p class="post-meta">
+      <time class="dt-published" datetime="2021-03-15" itemprop="datePublished">
+        Mar 15, 2021
+      </time>
+    </p>
+  </header>
+
+  <div class="post-content e-content" itemprop="articleBody">
+    <p>This post is the last in a three-part series about
+<a rel="external" href="https://github.com/bytecodealliance/wasmtime/tree/main/cranelift">Cranelift</a>.
+In the <a href="/blog/2020/09/18/cranelift-isel-1/">first post</a>, I covered
+overall context and the instruction-selection problem; in the <a href="/blog/2021/01/22/cranelift-isel-2/">second
+post</a>, I took a deep dive into
+compiler performance via careful algorithmic design.</p>
+<p>In this post, I want to dive into how we engineer for and work to
+ensure <em>correctness</em>, which is perhaps the most important aspect of
+any compiler project. A compiler is usually a complex beast: to obtain
+reasonable performance, one must perform quite complex analyses and
+carefully transform an arbitrary program in ways that preserve its
+meaning. It is likely that one will make mistakes and miss subtle
+corner cases, especially in the cracks and crevices between
+components. Despite all of that, correct code generation is <em>vital</em>
+because the consequences of miscompilation are potentially so severe:
+basically any guarantee (security-related or otherwise) that we make
+at a higher level of the system stack relies on the (quite
+reasonable!) assumption that the computer will execute the source code
+we have written faithfully. If the compiler translates our code to
+something else, then all bets are off.</p>
+<p>There are ways that one can apply good engineering principles to
+reduce this risk. An extremely powerful technique derives from the
+insight that <em>checking a result</em> is usually easier than <em>computing</em>
+it, and if we randomly generate many inputs, run our compiler (or
+other program) on these inputs, and check its output, we can get to a
+<em>statistical approximation</em> of the claim "for all inputs, the compiler
+generates the correct output". The more random inputs we try, the
+stronger this statement becomes. This technique is known as
+<em><a rel="external" href="https://en.wikipedia.org/wiki/Fuzzing">fuzzing</a></em> with a
+<em>program-specific
+<a rel="external" href="https://en.wikipedia.org/wiki/Test_oracle">oracle</a></em>, and I could
+write a lengthy ode to its uncanny power to find bugs (many others
+have, already).</p>
+<p>In this post, I will cover how we worked to ensure correctness in our
+register allocator,
+<a rel="external" href="https://github.com/bytecodealliance/regalloc.rs">regalloc.rs</a>, by
+developing a <a rel="external" href="https://github.com/bytecodealliance/regalloc.rs/tree/main/lib/src/checker.rs">symbolic
+checker</a>
+that uses abstract interpretation to prove correctness for a specific
+register allocation result. By using this checker as a fuzzing oracle,
+and driving just the register allocator with a focused fuzzing target,
+we have been able to uncover some very interesting and subtle bugs,
+and achieve a fairly high confidence in the allocator's robustness.</p>
+<h2 id="what-is-register-allocation">What is Register Allocation?</h2>
+<p>Before we dive in, we need to cover a few basics. Most importantly:
+what is the <a rel="external" href="https://en.wikipedia.org/wiki/Register_allocation">register allocation
+problem</a>, and what
+makes it hard?</p>
+<p>In a typical programming language, a program can have an arbitrary
+number of variables or values in scope. This is a very useful
+abstraction: it is easiest to describe an algorithm when one does not
+have to worry about where to store the values.</p>
+<p>For example, one could write the program:</p>
+<pre class="giallo z-code" ><code data-lang="plain"><span class="giallo-l"><span>void f() {</span></span>
+<span class="giallo-l"><span>    int x0 = compute(0);</span></span>
+<span class="giallo-l"><span>    int x1 = compute(1);</span></span>
+<span class="giallo-l"><span>    // ...</span></span>
+<span class="giallo-l"><span>    int x99 = compute(99);</span></span>
+<span class="giallo-l"><span>    </span></span>
+<span class="giallo-l"><span>    // ---</span></span>
+<span class="giallo-l"><span>    </span></span>
+<span class="giallo-l"><span>    consume(x0);</span></span>
+<span class="giallo-l"><span>    consume(x1);</span></span>
+<span class="giallo-l"><span>    // ...</span></span>
+<span class="giallo-l"><span>    consume(x99);</span></span>
+<span class="giallo-l"><span>}</span></span></code></pre>
+<p>At the midpoint of the program (the <code>---</code> mark), there are 100
+<code>int</code>-sized values that have been computed and are later used. When
+the compiler produces machine code for this function, where are those
+values stored?</p>
+<p>For small functions with only a few values, it is easy to place every
+value in a CPU register. But most CPUs do not have 100 general-purpose
+registers for storing integers<sup class="footnote-reference"><a href="#1">1</a></sup>; and in general, most languages
+either do not place limits on the number of local variables or else
+impose limits that are much, much higher than the typical number of
+CPU registers. So we need some approach that scales beyond, say, about
+16 values (x86-64) or about 32 values (aarch64) in use at once.</p>
+<p>A very simple answer is to allocate a <em>memory</em> location for each local
+variable. In fact this is exactly what the C programming model
+provides: all of the <code>xN</code> variables above <em>semantically</em> live in
+memory, and we can take the address <code>&amp;xN</code>. If one does this, one will
+find that the addresses are part of the <em>stack</em>. When the function is
+called, it allocates a new area on the stack called the <em>stack frame</em>
+and uses it to store local variables.</p>
+<p>This is far from the best we can do, though! Consider what this means
+when we actually perform some operation on the locals. If we read two
+locals, perform an addition, and store the result in a third, like so:</p>
+<pre class="giallo z-code" ><code data-lang="plain"><span class="giallo-l"><span>x0 = x1 + x2;</span></span></code></pre>
+<p>then in machine code, because most CPUs do not have instructions that
+can read two in-memory values and write back a third in-memory result,
+we would need to emit something like the following:</p>
+<pre class="giallo z-code" ><code data-lang="plain"><span class="giallo-l"><span>ld r0, [address of x1]</span></span>
+<span class="giallo-l"><span>ld r1, [address of x2]</span></span>
+<span class="giallo-l"><span>add r0, r0, r1  // r0 := r0 + r1</span></span>
+<span class="giallo-l"><span>st r0, [address of x0]</span></span></code></pre>
+<p>Compiling code in this way is very <em>fast</em> because we need to make
+almost no decisions: a variable reference <em>always</em> becomes a memory
+load, for example. This is how a "baseline <a rel="external" href="https://en.wikipedia.org/wiki/Just-in-time_compilation">JIT
+compiler</a>"
+typically works, actually: for example, in the SpiderMonkey JS and
+Wasm JIT compiler, the baseline JIT tier -- which is meant to produce
+passable code very, very quickly -- actually keeps a stack of values
+in memory that correspond one-to-one to the JS bytecode or Wasm
+bytecode's value stack. (You can read the code
+<a rel="external" href="https://searchfox.org/mozilla-central/rev/38ed718a101aca27db25984413c052ccd8c0ceda/js/src/jit/CacheIRCompiler.h#301">here</a>:
+it actually keeps a few of the most recent values, at the top of
+operand stack, in fixed registers and the rest in memory.)</p>
+<p>Unfortunately, accessing memory multiple times for every operation is
+very slow. What's more, it is often the case that values are <em>reused
+soon after being produced</em>: for example, we might have</p>
+<pre class="giallo z-code" ><code data-lang="plain"><span class="giallo-l"><span>x0 = x1 + x2;</span></span>
+<span class="giallo-l"><span>x3 = x0 * 2;</span></span></code></pre>
+<p>When we compute <code>x3</code> using <code>x0</code>, do we reload <code>x0</code>'s value from memory
+immediately after storing it? A smarter compiler should be able to
+remember that it had just computed the value, and should keep it in a
+register, avoiding the round-trip through memory altogether.</p>
+<p>This is <em>register allocation</em>: it is assigning a value in the program
+to a register for storage. What makes register allocation interesting
+is that (as noted above) there are fewer CPU registers than the number
+of allowable program values, so we have to choose some subset of
+values to keep in registers. This is often constrained in certain
+ways: for example, an <code>add</code> instruction on RISC-like CPUs can only
+read from, and write to, registers, so a value's storage location must
+be a register immediately before it is used by a <code>+</code>
+operator. Fortunately, the location assignments can change over time,
+so that at different points in the machine code, a register can be
+assigned to hold different values. The job of the register allocator
+is to decide how to shuffle values between memory and registers, and
+between registers, so that at any given time the values that need to
+be in registers are so.</p>
+<p>In our design, the register allocator will accept as input a type of
+almost-machine-code called "virtual-register code", or <code>VCode</code>. This
+has a sequence of machine instructions, but registers named in the
+instructions are <em>virtual</em> registers: the compiler can use as many of
+them as it needs. The register allocator will (i) rewrite the register
+references in the instructions to be actual machine register names,
+and (ii) insert instructions to shuffle data as needed. These
+instructions are called <em>spills</em> when they move a value from a
+register to memory; <em>reloads</em> when the move a value from memory back
+to a register; and <em>moves</em> when they move values between
+registers. The memory locations where values are stored when not in
+registers are called <em>spill slots</em>.</p>
+<p>An example of the register-allocation problem is shown below on a
+program with four instructions:</p>
+<p><img src="/assets/2020-12-23-regalloc-web.svg" alt="Figure: Register allocation" /></p>
+<p>This allocation is performed onto a machine with two registers (<code>r0</code>
+and <code>r1</code>). On the left, the original program is written in an
+assembly-like form with <em>virtual registers</em>. On the right, the program
+has been modified to use only <em>real registers</em>.</p>
+<p>Between each instruction, we have written a mapping from virtual
+registers to real registers. The register allocator's task is just
+("just"!) to compute these mappings and then edit the instructions,
+taking their register references through these mappings.</p>
+<p>Note that the program, at one point, has <em>three</em> live values, or
+values that still must be preserved because they will be used later:
+between the first and second instructions, all of <code>v0</code>, <code>v1</code> and <code>v2</code>
+are live.  The machine has only two registers, so it cannot hold all
+live values in them; it must spill at least one. This is the reason
+for the <em>spill instruction</em>, written as a store to the stack slot
+<code>[sp+0]</code>.</p>
+<h2 id="how-hard-is-register-allocation">How Hard is Register Allocation?</h2>
+<p>In general, the register allocator will first analyze the program to
+work out which values are live at which program points. This liveness
+information and related constraints specify a <a rel="external" href="https://en.wikipedia.org/wiki/Combinatorial_optimization">combinatorial
+optimization</a>
+problem: certain values must be stored <em>somewhere</em> at each point,
+constraints limit which choices can be made and some choices will
+conflict with some others (e.g., two values cannot occupy a register
+at the same time), and a set of choices implies some cost (in data
+movement). The allocator will solve this optimization problem as well
+as it can using heuristics of some sort, depending on the register
+allocator.</p>
+<p>Is this a hard problem? In fact, it is not only hard in a colloquial sense,
+but <a rel="external" href="https://en.wikipedia.org/wiki/NP-completeness">NP-complete</a>: this
+means that it is as hard as any other NP problem, for which we know only
+exponential-time brute-force algorithms in the worst case.<sup class="footnote-reference"><a href="#2">2</a></sup> <sup class="footnote-reference"><a href="#3">3</a></sup> The
+reason is that the problem does not have <a rel="external" href="https://en.wikipedia.org/wiki/Optimal_substructure">optimal
+substructure</a>: it
+cannot be decomposed into non-interacting parts that can each be solved
+separately and then built up into an overall solution; rather, decisions at
+one point affect decisions elsewhere, potentially anywhere else in the
+function body. Thus, in the worst case, we can't do better than a
+brute-force search if we want an optimal solution.</p>
+<p>There are many good <em>approximations</em> to optimal register allocation. A
+common one is <a rel="external" href="https://dl.acm.org/doi/10.1145/330249.330250">linear-scan register
+allocation</a>, which can run in
+almost-linear time (with respect to the code size). Allocators that can
+afford to spend more time are more complex: for example, in
+<a rel="external" href="https://github.com/bytecodealliance/regalloc.rs">regalloc.rs</a>, in addition
+to the <a rel="external" href="https://github.com/bytecodealliance/regalloc.rs/tree/main/lib/src/linear_scan">linear-scan
+implementation</a>
+(written by my brilliant colleague Benjamin Bouvier), we have a
+<a rel="external" href="https://github.com/bytecodealliance/regalloc.rs/blob/main/lib/src/bt_main.rs">"backtracking"
+algorithm</a>
+(written by my other brilliant colleague Julian Seward) that can edit and
+improve its choices as it discovers higher-priority uses for registers.</p>
+<p>The details of how these algorithms work do not really matter here,
+except to say that they are <em>very</em> complicated and hard to get
+right. An algorithm that appears relatively simple at the conceptual
+level or in pseudocode quickly runs into interesting and subtle
+considerations as real-world constraints creep in. The regalloc.rs
+codebase is about 25K lines of deeply-algorithmic Rust code; any
+reasonable engineer would expect this to include at least several
+bugs! Compounding the urgency here, a register-allocation bug can
+result in <em>arbitrary</em> incorrect results, because the register
+allocator is in charge of "wiring up" all of the dataflow in the
+program. If we exchange one arbitrary value with another arbitrary
+value in the program, anything could happen.</p>
+<h2 id="how-to-verify-correctness">How to Verify Correctness</h2>
+<p>So we want to write a correct register allocator. How do we even start
+on a task like this?</p>
+<p>It might help to break down what we mean by "correct". Note that the
+register allocation problem has a nice property: the programs both
+<em>before</em> and <em>after</em> allocation have a well-defined semantics. In
+particular, we can think of register allocation as a transformation
+that converts programs running on an <em>infinite-register machine</em>
+(where we can use as many virtual registers as we want) to a
+<em>finite-register machine</em> (where the CPU has a fixed set of
+registers). If the original program on the infinite-register machine
+yields the same result as the transformed (register-allocated) program
+on the finite-register machine, then we have achieved a correct
+register allocation.</p>
+<p>How do we test this equivalence?</p>
+<h3 id="single-program-single-input-equivalence">Single-Program, Single-Input Equivalence</h3>
+<p>The simplest way to test whether two programs are equivalent is to run
+them and compare the results! Let's say we do this: for a single
+program, choose some random inputs, and run the virtual-registerized
+program alongside its register-allocated version on the appropriate
+interpreters. Compare register and memory state at the end.</p>
+<p>What does it mean if the final machine states match? It means that
+<em>for this one program</em>, our register allocator produces a transformed
+program that is correct <em>for this one program input</em>. Note the two
+qualifications here. First, we have not necessarily shown that the
+register allocation is correct given another program input. Perhaps a
+different input causes a branch to go down another program path, and
+the register allocator introduced an error on that path. Second, we
+have not shown anything for any other program; we have only tested a
+single program and its register-allocated output.</p>
+<p>We can attempt to address the first limitation -- correctness only
+under one input -- by taking more sample points. For example, we could
+choose a thousand random program inputs, and even drive this random
+choice with some sort of feedback that tries to maximize control-flow
+coverage or other "interesting" behavior (as fuzzers do). We could
+probably achieve reasonable confidence that this single register
+allocation result is correct, given enough test cases.</p>
+<p><img src="/assets/2021-03-10-single-program-single-input-web.svg" alt="Figure: Checking a program with concrete inputs" /></p>
+<p>However, this is still very <em>expensive</em>: we are asking to run the
+whole program N times to get a sample size of N. Even a single
+execution may be expensive: the program on which we have performed
+register allocation might be a compiler, or a videogame, for example.</p>
+<h3 id="single-program-for-all-input-equivalence">Single-Program, For-all-Input Equivalence</h3>
+<p>Can we avoid the need to run the program <em>at all</em> to test that its
+register-allocated version is correct?</p>
+<p>The answer is surprisingly simple: yes, we can, by simply altering the
+<em>domain</em> that the program executes on. Ordinarily we think of CPU
+registers as containing concrete numbers -- say, 64-bit values. What
+if they contained <em>symbols</em> instead?</p>
+<p>By generalizing over program values with symbols, we can often
+represent the state of the system in terms of inputs without caring
+what those inputs are. For example, given the program:</p>
+<pre class="giallo z-code" ><code data-lang="plain"><span class="giallo-l"><span>ld v0, [A]</span></span>
+<span class="giallo-l"><span>ld v1, [B]</span></span>
+<span class="giallo-l"><span>ld v2, [C]</span></span>
+<span class="giallo-l"><span>add v3, v0, v1</span></span>
+<span class="giallo-l"><span>add v4, v2, v3</span></span>
+<span class="giallo-l"><span>return v4</span></span></code></pre>
+<p>register-allocated to:</p>
+<pre class="giallo z-code" ><code data-lang="plain"><span class="giallo-l"><span>ld r0, [A]</span></span>
+<span class="giallo-l"><span>ld r1, [B]</span></span>
+<span class="giallo-l"><span>ld r2, [C]</span></span>
+<span class="giallo-l"><span>add r0, r0, r1</span></span>
+<span class="giallo-l"><span>add r0, r2, r0</span></span>
+<span class="giallo-l"><span>return r0</span></span></code></pre>
+<p>without symbolic reasoning, we could store arbitrary integers to
+memory locations <code>A</code>, <code>B</code> and <code>C</code> and simulate the program's execution
+before and after register allocation, never seeing a mismatch, but
+this would not prove anything unless we iterated through all possible
+values. However, if we suppose that after the three loads, <code>r0</code>
+contains <code>v0</code> (as a symbolic value, whatever it is), <code>r1</code> contains
+<code>v1</code>, and <code>r2</code> contains <code>v2</code>, and that <code>r0</code> contains <code>v3</code> after the
+first add and <code>v4</code> after the second add, we can see the correspondence
+by matching up the symbols.</p>
+<p><img src="/assets/2021-03-10-single-program-symbolic-web.svg" alt="Figure: Checking a program with symbolic values" /></p>
+<p>This is a very simple example, and perhaps under-sells the insight and
+power of this approach; we will come back to it later when we talk
+about <em>Abstract Interpretation</em> below.</p>
+<p>In any case, what we have shown is that for a single instance of the
+register-allocation problem, we can <em>prove</em> that it transformed the
+program in a correct way. Concretely, this means that the machine code
+that we generate will execute just as if we were interpreting the
+virtual-register code; if we can correctly generate virtual-register
+code, then our compiler is correct. That's excellent! Can we go
+further?</p>
+<h3 id="for-all-programs-equivalence">For-all-Programs Equivalence</h3>
+<p>We could prove a-priori that the register allocator will <em>always</em>
+transform <em>any</em> program in a way that is correct. In other words, we
+could abstract not only over the input values to the program, but over
+the <em>program</em> itself.</p>
+<p>If we can prove this, then we have no need to run any sort of check at
+runtime. Abstracting over program inputs lets us avoid the need to run
+the program; we know the register allocation is correct for all
+inputs. In an analogous way, abstracting over the program to be
+register-allocated would let us avoid the need to run the register
+allocator; we know the register <em>allocator</em> is correct for all
+<em>programs</em> and for all <em>inputs</em> to those programs.</p>
+<p>One can imagine that this is much harder. In fact, it has been done,
+but is a significant proof-engineering effort, and is a realm of
+active research: this basically requires writing a machine-verifiable
+proof that one's compiler algorithms are correct. Such proven-correct
+compilers exist: e.g., <a rel="external" href="https://compcert.org/">CompCert</a> has been
+proven to compile C correctly to machine code for several
+platforms. Unfortunately, such efforts are strongly limited by the
+proof-engineering effort that is required, and thus this approach is
+unlikely to be feasible for a compiler unless it is their primary
+goal.</p>
+<h3 id="our-approach-allocator-with-checker">Our Approach: Allocator with Checker</h3>
+<p>Given all of the above, we choose what we believe is the most
+reasonable tradeoff: we build a <em>symbolic checker</em> for the <em>output</em> of
+the register allocator. This does not let us make a static claim that
+our register allocator is correct, but it <em>does</em> let us <em>prove</em> that
+it is correct for any given compiler run; and if we use this as a
+fuzzing oracle, we can build <em>statistical confidence</em> that it is
+correct for all compiler runs.</p>
+<h2 id="checking-the-register-allocator">Checking the Register Allocator</h2>
+<p>Our overall flow is pictured below:</p>
+<p><img src="/assets/2021-03-10-checker-web.svg" alt="Figure: Augmenting register allocation with a checker" /></p>
+<p>There are two ways in which we can add a
+register-allocator checker into the system. The first, on the left, we call
+"runtime checking": in this mode, every register allocator execution is checked
+and the machine code using the allocations is not permitted to execute (i.e.
+the compiler does not return a result) until the checker verifies equivalence.
+This is the safest mode: it provides the same guarantees as a proven-correct
+allocator ("for-all-programs equivalence" above). However, it imposes some
+overhead on every compilation, which may not be desirable. For this reason,
+while running the register allocator with the checker is a supported option in
+Cranelift, it is not the default.</p>
+<p>The second mode is one in which we apply the checker to a <em>fuzzing</em> workflow,
+and is the approach we have generally preferred (we have a <a rel="external" href="https://github.com/bytecodealliance/regalloc.rs/blob/main/fuzz/fuzz_targets/bt.rs">fuzz
+target</a>
+in regalloc.rs that generates arbitrary input programs and runs the
+checker on each one; and we are <a rel="external" href="https://github.com/google/oss-fuzz/blob/4a6021021043bddfa017df7d0aea26ad76edbba0/projects/wasmtime/build.sh#L59">running this
+continuously</a>
+as part of Wasmtime's membership in Google's
+<a rel="external" href="https://github.com/google/oss-fuzz/">oss-fuzz</a> continuous-fuzzing
+initiative). In this mode, we use the checker as an
+application-specific oracle for a fuzzing engine: as the fuzzing engine
+generates random programs (test cases), we run the register allocator over
+these programs, run the checker on the result, and tell the engine whether the
+register allocator passed or failed.  The fuzzer will flag any failing test
+cases for a human developer to debug. If the fuzzer runs for a long time
+without finding any issues, we can then have more confidence that the register
+allocator is correct, even without running the checker; and the longer the
+fuzzer runs, the greater our confidence becomes. The application-specific
+oracle sigificantly improves over more generic fuzzer feedback mechanisms, such
+as program crashes or incorrect output: a register-allocator bug may not
+immediately manifest in incorrect execution, or when it does, the resulting
+crash may have no obvious connection to the actual mis-allocated register. The
+checker is able to point to a specific register use at a specific instruction
+and say "this register is wrong". Such a result makes for much smoother
+debugging!</p>
+<p>Let's now walk through how we build the "checker" whose goal is to
+verify a particular register allocation is correct. We will come at
+the solution in stages, first reasoning about the easiest case --
+straight-line code -- and then introducing control flow. At the end,
+we'll have a simple algorithm that runs in linear time (relative to
+code size) and whose simplicity allows us to be reasonably confident
+in its guarantees.</p>
+<h3 id="symbolic-equivalence-and-abstract-interpretation">Symbolic Equivalence and Abstract Interpretation</h3>
+<p>Recall that we described above a sort of symbolic interpretation of
+execution: one can reason about CPU registers containing "symbolic"
+values, where each symbol represents a virtual register in the
+original code. For example, we can take the code</p>
+<pre class="giallo z-code" ><code data-lang="plain"><span class="giallo-l"><span>mov v0, 1</span></span>
+<span class="giallo-l"><span>mov v1, 2</span></span>
+<span class="giallo-l"><span>add v2, v0, v1</span></span>
+<span class="giallo-l"><span>return v2</span></span></code></pre>
+<p>and a register-allocated form of that code</p>
+<pre class="giallo z-code" ><code data-lang="plain"><span class="giallo-l"><span>mov r0, 1</span></span>
+<span class="giallo-l"><span>mov r1, 2</span></span>
+<span class="giallo-l"><span>add r0, r0, r1</span></span>
+<span class="giallo-l"><span>return r0</span></span></code></pre>
+<p>and <em>somehow</em> find a set of substitutions that makes them equivalent:</p>
+<pre class="giallo z-code" ><code data-lang="plain"><span class="giallo-l"><span>mov r0, 1</span></span>
+<span class="giallo-l"><span>      [ r0 = v0 ]</span></span>
+<span class="giallo-l"><span>mov r1, 2</span></span>
+<span class="giallo-l"><span>      [ r1 = v1 ]</span></span>
+<span class="giallo-l"><span>add r0, r0, r1</span></span>
+<span class="giallo-l"><span>      [ r0 = v2 ]</span></span>
+<span class="giallo-l"><span>return r0</span></span></code></pre>
+<p>But how do we solve for these substitutions? Recall that above we
+hinted at a form of execution that operates on symbols rather than
+values. We can simply take the semantics of the original instruction
+set, and reformulate it to operate on symbolic values instead, and
+then step through the code to find a representation of <em>all
+executions</em> at once. This is called symbolic execution, and
+with some enhancements described below, is the basis of <a rel="external" href="https://en.wikipedia.org/wiki/Abstract_interpretation">abstract
+interpretation</a><sup class="footnote-reference"><a href="#4">4</a></sup>.
+It is a very powerful technique!</p>
+<p>What are the semantics of the instruction set that are relevant here?
+It turns out, because the register allocator does not modify any of
+the program's original instructions<sup class="footnote-reference"><a href="#5">5</a></sup>, we can understand each
+instruction as <em>mostly</em> an arbitrary, opaque operator. The only
+important pieces of information are which registers it <em>reads</em> (before
+its operation) and which it <em>writes</em> (after its operation).<sup class="footnote-reference"><a href="#6">6</a></sup></p>
+<p>It turns out that to verify the output of the register allocator when
+it <em>spills</em> values, and when it <em>moves</em> values between registers, we
+need to have special knowledge of spills, reloads, and moves. Hence,
+we can reduce the input program to a sort of minimal ISA that captures
+only what is important for symbolic reasoning (the real definition is
+<a rel="external" href="https://github.com/bytecodealliance/regalloc.rs/blob/109455ce4cea07a6e8d87e06d200c1318605c0ea/lib/src/checker.rs#L393-L430">here</a>;
+we simplify a bit for this post):</p>
+<ul>
+<li>
+<p><code>Spill &lt;spillslot&gt;, &lt;CPU register&gt;</code>: copy data (symbol representing
+virtual register) from a register to a spill slot.</p>
+</li>
+<li>
+<p><code>Reload &lt;CPU register&gt;, &lt;spillslot&gt;</code>: copy data from a spill slot to
+a register.</p>
+</li>
+<li>
+<p><code>Move &lt;CPU register&gt;, &lt;CPU register&gt;</code>: move data from one CPU
+register to another (N.B.: <em>only</em> regalloc-inserted moves are
+recognized as a <code>Move</code>, not moves in the original input program.)</p>
+</li>
+<li>
+<p><code>Op read:&lt;CPU register list&gt;, read_orig:&lt;virtual register list&gt; write:&lt;CPU register list&gt; write_orig:&lt;virtual register list&gt;</code>: some
+arbitrary operation that reads some registers and writes some other
+registers.</p>
+</li>
+</ul>
+<p>The last instruction is the most interesting: notice that it carries
+the <em>original</em> virtual registers as well as the
+<em>post-register-allocation CPU registers</em> for the instruction. The need
+for this will become clearer below, but the intuition is that we
+need to see <em>both</em> in order to establish the <em>correspondence</em> between
+the two.</p>
+<p>We can produce the above instructions while the register allocator is
+scanning over the code and editing it; that part is a <a rel="external" href="https://github.com/bytecodealliance/regalloc.rs/blob/d1956e08b5a3d6759bccf067c9739cd1a8c23be9/lib/src/checker.rs#L16-L42">straightforward
+translation</a>. Once
+we have the <em>abstracted</em> program, we can "execute" it over the domain
+of symbols. How do we do this? With the following rules:</p>
+<ul>
+<li>
+<p>We maintain some <em>state</em>, just as a real CPU does: for each CPU
+register, and for each location in the stack frame, we track a
+<em>symbol</em> (rather than an integer value). This symbol can be a
+virtual-register name, if we know that the storage location
+currently contains that register's value. It can also be <code>Unknown</code>,
+if the checker doesn't know, or <code>Conflicted</code>, if the value could be
+one of several virtual registers. (The difference between the latter
+two will become clear when we discuss control-flow below. For now
+it's enough to see that we abstract the state to: either we know the
+slot contains a program value, symbolically, or we know nothing.)</p>
+</li>
+<li>
+<p>When we see a <code>Spill</code>, <code>Reload</code>, or <code>Move</code>, we copy the symbolic
+state from the source location (register or spill slot) to the
+destination location. In other words, we know that these
+instructions always move the integer value of a register or memory
+word, whatever it may be; so if we have knowledge about the source
+location, symbolically for all possible executions, then we can
+extend that knowledge to the destination as well.</p>
+</li>
+<li>
+<p>When we see an <code>Op</code>, we do some checks then some updates:</p>
+<ul>
+<li>
+<p>For each <em>read</em> (input) register, we examine the symbolic value
+stored in the given CPU register (post-allocation location). If
+that symbol matches the virtual register that the original
+instruction used, then the allocator has properly conveyed the
+virtual register's value to its use here, and thus the allocation
+is <em>correct</em> (preserves program dataflow). If not, we can signal a
+checker error, and look for the bug in our register allocator. We
+know <em>for sure</em> it must be a bug (i.e., there are no false
+positives), because we only track a symbol for a storage location
+when we have proven (for all executions!) that that storage must
+contain that virtual register.</p>
+</li>
+<li>
+<p>For each <em>write</em> (output) register, we set the symbolic value
+stored in the given CPU register to be the given (pre-allocation)
+virtual register. In other words, each write <em>produces</em> a
+symbol. This symbol then flows through the program, moving via
+spills/reloads/moves, until it reaches consumers.</p>
+</li>
+</ul>
+</li>
+</ul>
+<p>And that's it! We can prove in a fairly straightforward way that this
+is exactly correct -- produces no false positives or false negatives
+-- for straight-line code (code with no jumps). We can do this by
+induction: if the symbolic state is correct before an instruction,
+then the above rules just encode the data movement that the concrete
+program performs, and the symbolic state will be updated in the same
+way, so the symbolic state after the instruction is also correct.</p>
+<p>Note that this is <em>linear</em> as well -- so it's very fast, with a single
+scan over straight-line code. This is possible because we have <em>help</em>
+from the register allocator: we know about spills, reloads, and
+register allocator-inserted moves, and we have pre- and
+post-allocation registers for all other instructions. Consider what we
+would have to do if we did not know about these, but only saw machine
+instructions. In that case, any load, store or move instruction could
+have come from the allocator or from the original program. We would
+have nothing but a graph of operators with connectivity between them,
+and we would have to solve a <em>graph isomorphism</em> problem. That is much
+harder, and much slower!</p>
+<p>So are we done? Not quite: we have only considered straight-line
+code. What happens when we encounter a jump?</p>
+<h3 id="control-flow-joins-lattices-and-iterative-dataflow-analysis">Control-Flow Joins, Lattices, and Iterative Dataflow Analysis</h3>
+<p>Control-flow makes analysis interesting because it allows for
+<em>multiple possibilities</em>. Consider a simple program with an
+if-then-else pattern (a "control-flow diamond", as it is sometimes
+called, due to its shape):</p>
+<p><img src="/assets/2021-03-10-diamond-predicate-web.svg" alt="Figure: A control-flow diamond and symbolic analysis" /></p>
+<p>Let's say that a symbolic analysis decides that on the left branch,
+<code>r0</code> has symbolic state <code>A</code>, and on the right branch, it has symbolic
+state <code>B</code>. What state does it have in the lower block, after the two
+paths re-join?</p>
+<p>We can give a precise answer if we are allowed to "predicate", or make
+the answer conditional on some other program state. For example, if we
+knew that the if-condition were represented by some symbol <code>C</code> that
+has a boolean type, we could invent an abstract expression language
+and then write <code>if C { A } else { B }</code>.</p>
+<p>However, this quickly becomes untenable. We will find that programs
+with loops lead to <em>unbounded</em> symbolic expressions. (To see this,
+consider that a symbolic representation can have a size larger than
+its inputs. Any cyclic data dependency around a loop could thus
+generate an infinitely-large symbolic representation.) Even with only
+acyclic control flow, path-sensitive symbolic expressions can grow
+exponentially with program size: consider that a program with <code>N</code>
+basic blocks and no loops can have <code>O(2^N)</code> paths through those
+blocks, and fully precise symbolic expressions would need to capture
+the effects of each of those paths.</p>
+<p>We thus need some way to <em>approximate</em>. Note that an abstract
+interpretation of a program need not precisely capture all of the
+program's behavior losslessly. For example, we might perform a simple
+abstract interpretation analysis that only tracks possible numeric
+signs (positive, negative, unknown) for integer variables. So it is
+always fine to "summarize" and drop detail to remain tractable. Let us
+thus consider how we might "merge" state when multiple possibilities
+exist.</p>
+<p>It turns out that there is a very nice mathematical object that
+captures the notion of "merging" in a way that is very useful: the
+<a rel="external" href="https://en.wikipedia.org/wiki/Lattice_(order)">lattice</a>.  A lattice
+consists of a set of elements and a <em>partial order</em> between them,
+together with a least element "bottom" and a greatest element "top",
+an operator called "meet" that finds the "greatest lower bound" for
+any two elements (the largest element that is less than its two
+operands) and a "join" that finds the "least upper bound" (the dual of
+the above).</p>
+<p><img src="/assets/Hasse_diagram_of_powerset_of_3.svg" alt="Figure: A lattice" /></p>
+<p>(Figure credit:
+<a rel="external" href="https://commons.wikimedia.org/wiki/File:Hasse_diagram_of_powerset_of_3.svg">Wikimedia</a>,
+<a rel="external" href="https://creativecommons.org/licenses/by-sa/3.0/deed.en">CC BY-SA
+3.0</a>)</p>
+<p>An extremely useful property of lattices is that their merging operations
+of meet and join are <em>commutative, associative and reflexive</em>. This is a
+formal way of saying that the result only depends on the set of elements
+"thrown into the mix", in any order and with any repetition. In other
+words, the meet of many elements is a function only of the set of elements,
+not of the order in which we process them.</p>
+<p>How is this useful? If we define particular analysis states -- and as
+a reminder, in our specific case, these are maps from CPU registers
+and spillslots to symbolic virtual registers -- to be lattice
+elements, and define a "meet function" that somehow merges the states
+-- then we can use this merging behavior to implement a sort of
+program analysis over all programs, <em>including</em> those with loops,
+without unbounded analysis growth! This is called the
+"meet-over-all-paths" solution and is a standard way that compilers
+perform <a rel="external" href="https://en.wikipedia.org/wiki/Data-flow_analysis">dataflow
+analysis</a> today.<sup class="footnote-reference"><a href="#7">7</a></sup></p>
+<p>To understand how a lattice describes "merging" in a program analysis in a
+useful way, one can see the lattice ordering relation (the arrows in the
+figure above) as denoting that one state is more or less refined (contains
+more or less knowledge) than another. One starts at the "greatest" or
+"top" element: anything could be true; we know nothing. We then move to
+progressively more refined states.  One analysis state is ordered "less
+than" another if it captures all the constraints we have learned in the
+other state, plus some new ones. The "meet" operator, which computes the
+greatest lower bound, will thus give us an analysis state that captures all
+of the knowledge in both inputs, and no more.<sup class="footnote-reference"><a href="#8">8</a></sup></p>
+<p>The general approach to performing an analysis on an arbitrary CFG
+is as follows:</p>
+<ol>
+<li>
+<p>We define our analysis state as a <em>lattice</em>.</p>
+</li>
+<li>
+<p>We trace the current analysis state at each <em>program point</em>, or
+point between instructions. Initially, the state at every program
+point is the "top" lattice element; as values meet, they move
+"down" the lattice, toward the "bottom" element.</p>
+</li>
+<li>
+<p>We process the effect of each instruction, computing the state at
+its post-program-point from its pre-program-point.</p>
+</li>
+<li>
+<p>When analysis state reaches a control-flow edge, we propagate the
+state across the edge, and <em>meet</em> it with the incoming state from
+all other edges. This may then lead us to recompute states in the
+destination block.</p>
+</li>
+<li>
+<p>We run a "fixpoint" loop, processing updates as analysis states at
+block entries change, until no more changes occur.</p>
+</li>
+</ol>
+<p>In this way, we find a solution to the dataflow problem that satisfies
+all of the instruction semantics for <em>any</em> path through the
+program. It may not be fully precise (i.e., it may not answer every
+question) -- because it is often impossible to capture a fully precise
+answer for executions that include loops, and impractical for programs
+with significant control-flow -- but it is <em>sound</em>, in the sense that
+any claims we make from the analysis result will be <em>correct</em>.</p>
+<h2 id="a-register-checker-as-a-dataflow-analysis-problem">A Register Checker as a Dataflow Analysis Problem</h2>
+<p>We now have all of the pieces that we need in order to check the
+register-allocator output for any program. We saw above that we could
+model the machine state symbolically for any straight-line code, which
+allows us to detect register allocator errors exactly (no false
+negatives and no false positives) as long as there is no control
+flow. We then discussed the usual static analysis approach to control
+flow. How can we combine the two?</p>
+<p>The answer is that we define a <em>lattice</em> of <em>symbolic register state</em>,
+and then walk through the same per-instruction semantics as above in a
+fixpoint dataflow analysis. Put simply, for each storage location (CPU
+register or spill slot), we have a lattice:</p>
+<p><img src="/assets/2020-12-23-lattice.svg" alt="Figure: Abstract value lattice" /></p>
+<p>The "unknown" state is the "top" lattice value. This means simply that
+we don't know what is in the register because the analysis hasn't
+converged yet (or no write has occurred).</p>
+<p>The "conflicted" state is the "bottom" lattice value. This means that
+two or more symbolic definitions have merged. Rather than try to
+represent a superposition of both with some sort of predication or
+loop summary, we simply give up and move to a state that indicates
+"bad value". This is not a checker error <em>as long as it is never
+used</em>, and it can be overwritten with a good value at any time; but if
+the value is used as an instruction source, then we flag an error.</p>
+<p>The meet function, then, is <a rel="external" href="https://github.com/bytecodealliance/regalloc.rs/blob/109455ce4cea07a6e8d87e06d200c1318605c0ea/lib/src/checker.rs#L144-L155">very
+simple</a>:
+two registers meet to "conflicted" unless they are the same register;
+"unknown" meets with anything to produce that anything; and
+"conflicted" is contagious, in the sense that meeting any other state
+with "conflicted" remains "conflicted".</p>
+<p>Note that we said above that our analysis state is a <em>map</em> from
+registers and spill slots to symbolic states; not just a single
+symbolic state. So our lattice is actually a
+<a rel="external" href="https://en.wikipedia.org/wiki/Product_order">product</a> of each
+individual storage location's state, and we meet symbols
+piecewise. (The resulting map contains entries only for keys that
+appear in all meet-inputs; i.e. we take the intersection of the
+domains.)</p>
+<p>With the analysis state and its meet-function defined, we run a
+dataflow analysis loop, allow it to converge, and look for errors; and
+we're done!</p>
+<p>And that's it!<sup class="footnote-reference"><a href="#9">9</a></sup></p>
+<h2 id="effectiveness-can-it-find-bugs">Effectiveness: Can it Find Bugs?</h2>
+<p>The short answer is that yes, it can find some <a rel="external" href="https://github.com/bytecodealliance/regalloc.rs/pull/86">pretty subtle
+bugs</a>!</p>
+<p>The benefit of the regalloc.rs checker is twofold:</p>
+<ul>
+<li>
+<p>It has found real bugs. In the above example, there was a conceptual
+error in the reference-types (precise GC rooting) support: in
+certain cases where a spillslot was allocated for a pointer-typed
+value but never used, it could be added to the stackmap (list of
+pointer-typed spillslots) provided to the GC. This bug needs a
+specific set of circumstances to happen: we have to have enough
+register pressure that we decide to allocate a spillslot for a
+virtual register, but then hit the (rare) code-path in which we
+don't actually need to do the spill because a register became
+available. We never hit this in our other, hand-written tests of GC
+(Wasm reference types), despite some
+<a rel="external" href="https://searchfox.org/mozilla-central/source/js/src/jit-test/tests/wasm/ref-types/stackmaps1.js">pretty</a>
+<a rel="external" href="https://searchfox.org/mozilla-central/source/js/src/jit-test/tests/wasm/ref-types/stackmaps2.js">extensive</a>
+<a rel="external" href="https://searchfox.org/mozilla-central/source/js/src/jit-test/tests/wasm/ref-types/stackmaps3.js">tests</a>
+at least in SpiderMonkey's WebAssembly test suite driving the
+Cranelift backend. The fuzzer was able to drive toward full
+coverage, hit this rare code-path, and then allow the checker to
+discover the error.</p>
+</li>
+<li>
+<p>It serves as a gold-standard test while developing <em>new</em> register
+allocators. Feedback while developing the linear-scan allocator
+(whose reference-type / precise GC rooting support came a bit later
+than the backtracking allocator's) indicated that the checker found
+many real issues and allowed for faster and more confident progress.</p>
+</li>
+</ul>
+<h2 id="related-work">Related Work</h2>
+<p>It's surprisingly difficult to find prior work on checkers that
+validate individual runs of a register allocator.  There are several
+fully-verified compilers in existence;
+<a rel="external" href="https://compcert.org/">CompCert</a> and <a rel="external" href="https://cakeml.org/">CakeML</a>
+are two that can compile realistic languages (C and ML,
+respectively). These compilers have fully verified register allocators
+in the sense that the algorithm itself is proven correct; there is no
+need to run a checker on an individual compilation result. The
+engineering effort to achieve this is much higher than to write a
+checker, however (in the latter case, ~700 lines of Rust).</p>
+<p>CakeML's approach to proving the register allocator correct is
+described by Tan et al. in "<a rel="external" href="https://kar.kent.ac.uk/71304/1/paper.pdf">The Verified CakeML Compiler
+Backend</a>" (J. Func Prog 29,
+2019). They appear to have nicely factored the problem so that the
+compilation is correct as long as a valid graph coloring or
+"permutation" (mapping of program values to storage slots) is
+provided. This allows reasoning about the core issue (dataflow
+equivalence before and after allocation) separately from the details
+of the allocator (graph coloring algorithm).</p>
+<p>Proof-producing compilers exist as well: for example,
+<a rel="external" href="https://dl.acm.org/doi/abs/10.1145/3192366.3192377">Crellvm</a> is a
+recent extension of several LLVM passes that generates a
+(machine-checkable) correctness proof alongside the transformed
+program. This approach is conceptually at the same level as our
+register-allocator checker: it results in the validation of a single
+compiler run, but is much easier to build than a full a-priori
+correctness proof. This effort does not yet appear to address register
+allocation, however.</p>
+<p>Rideau and Leroy in "<a rel="external" href="https://xavierleroy.org/publi/validation-regalloc.pdf">Validating Register Allocation and
+Spilling</a>" (CC
+2010) describe a similar taxonomy to ours, separating "once and for
+all" correctness proofs from "translation validation checks" and
+providing the latter. Their validator, however, defines a fairly
+complex transfer function that builds a set of equality constraints
+that must be solved. It appears that the validator does not leverage
+hints from the allocator, specifically w.r.t. spills, reloads and
+inserted moves as distinguished from stores, loads and moves in the
+original program; without these hints, a much more general and complex
+dataflow-equivalence scheme is needed.</p>
+<p>Nandivada et al. in "<a rel="external" href="https://homepages.dcc.ufmg.br/~fernando/publications/papers/SAS07.pdf">A Framework for End-to-End Verification andEvaluation of
+Register
+Allocators</a>"
+(SAS 2007) describe a system very similar to our checker in which physical
+register contents (as virtual-register or "pseudo" symbols) are encoded into a
+post-regalloc IR that is then typechecked. Their typechecker can uncover the
+same sorts of regalloc errors that our checker can. Thus, their approach is
+largely equivalent to ours; the main difference is that we do not encode the
+problem as typechecking on a dedicated IR but rather a standalone static
+analysis.</p>
+<h2 id="conclusion">Conclusion</h2>
+<p>This post concludes the three-post series
+(<a href="/blog/2020/09/18/cranelift-isel-1/">one</a>,
+<a href="/blog/2021/01/22/cranelift-isel-2/">two</a>) describing the work we've
+done to develop all the pieces of Cranelift's new backend over the
+past year!  It has been a very interesting and educational ride for me
+personally; I discovered an entirely new world of interesting problems
+to solve in the compiler backend, as distinct from the "middle end"
+(IR-level optimizations) that is more commonly taught and
+studied. Additionally, the focus on <em>fast</em> compilation is an
+interesting twist, and one that I believe is not studied enough. It is
+easy to justify higher analysis precision and better generated code
+through ever-more-complex techniques; the benefit to be found in
+design tradeoffs for fast compilation is more subjective and more
+dependent on workload.</p>
+<p>It is my hope that these writeups have illuminated some of the
+thinking that went into our design decisions. Our work is by no means
+done, however! The <a rel="external" href="https://github.com/bytecodealliance/rfcs/pull/8">roadmap for Cranelift work in
+2021</a> lists a number
+of ideas that we've discussed to achieve higher compiler performance
+and better code quality. I am excited to explore these more in the
+coming year; they may even result in more blog posts. Until then,
+happy compiling!</p>
+<p><em>For discussions about this post, please feel free to join us on our Zulip
+instance in <a rel="external" href="https://bytecodealliance.zulipchat.com/#narrow/stream/217117-cranelift/topic/blog.20post.20on.20regalloc.20checker">this
+thread</a>.</em></p>
+<hr />
+<p><em>Thanks to <a rel="external" href="https://www.reddit.com/u/po8">/u/po8</a> on Reddit for <a rel="external" href="https://www.reddit.com/r/rust/comments/m5w3y4/cranelift_part_3_correctness_in_register/gr2w3i5/">several
+suggestions</a>
+which I have incorporated. Thanks also to bjorn3 for several suggestions.
+Finally, thanks to <a rel="external" href="https://homepages.dcc.ufmg.br/~fernando/">Fernando M Q
+Pereira</a> for bringing my attention to
+his
+<a rel="external" href="https://homepages.dcc.ufmg.br/~fernando/publications/papers/SAS07.pdf">paper</a>
+in SAS 2007 that proposes a very similar idea, which I've added to the related
+work section. Any and all feedback is welcome!</em></p>
+<div class="footnote-definition" id="1"><sup class="footnote-definition-label">1</sup>
+<p>Why do CPUs have a limited number of registers? The bound is
+mostly due to <em>ISA encoding limitations</em>: there are only so many
+bits in an instruction to name a particular register source or
+destination. When the CPU designer chooses how many registers to
+define, providing more will improve performance (up to a point)
+because the CPU can hold more state at one time, but will also
+impose an increasing cost in code size and CPU
+complexity.</p>
+<p>Computer architect's tangent: due to <a rel="external" href="https://en.wikipedia.org/wiki/Register_renaming">register
+renaming</a>, a
+modern high-performance out-of-order CPU will have many more
+<em>physical</em> registers, with architectural register names mapped
+to physical registers at any given program point by the
+register-renaming hardware (in common parlance, the register
+allocation table or RAT), but the ISA encoding restrictions
+limit the number that have architectural names at any time. The
+existence of register renaming sometimes causes confusion in
+discussions of register allocation -- why rename onto so few
+registers when we have so many? -- well, we could do much better
+if we had more bits to refer to them all! Architectural
+standardization is another reason for this: we would not want to
+recompile code every time the PRF (physical register file)
+became larger. Simpler to say "x86-64 has 16 integer registers"
+and be done with it.<sup class="footnote-reference"><a href="#10">10</a></sup></p>
+</div>
+<div class="footnote-definition" id="2"><sup class="footnote-definition-label">2</sup>
+<p>We don't know if exponential time is the <em>best</em> we can do in the
+worst case, though most computer scientists suspect so. This is
+the famous <code>P=NP</code> problem, and if you can solve it, you <a rel="external" href="https://en.wikipedia.org/wiki/Millennium_Prize_Problems#P_versus_NP">win a
+million
+dollars</a>.</p>
+</div>
+<div class="footnote-definition" id="3"><sup class="footnote-definition-label">3</sup>
+<p>A slight correction from <a rel="external" href="https://www.reddit.com/r/rust/comments/m5w3y4/cranelift_part_3_correctness_in_register/gr2w3i5/">/u/po8's
+comment</a>:
+register allocation on <a rel="external" href="https://en.wikipedia.org/wiki/Structured_programming">structured
+programs</a> <a rel="external" href="https://link.springer.com/chapter/10.1007/978-3-642-37051-9_1">can be
+done</a> in
+polynomial time, i.e., better than an exponential brute-force search.
+However, the problem remains quite complex!</p>
+</div>
+<div class="footnote-definition" id="4"><sup class="footnote-definition-label">4</sup>
+<p>Abstract interpretation was introduced by Radhia and Patrick
+Cousot in their seminal 1977 POPL paper "Abstract
+interpretation: A Unified Lattice Model for Static Analysis of
+Programs by Construction or Approximation of Fixpoints"
+(<a rel="external" href="https://www.di.ens.fr/~cousot/publications.www/CousotCousot-POPL-77-ACM-p238--252-1977.pdf">pdf</a>).</p>
+</div>
+<div class="footnote-definition" id="5"><sup class="footnote-definition-label">5</sup>
+<p>Except for move elimination, but we can ignore that for now --
+it is possible to adapt the abstract interpretation rules to
+account for it later.</p>
+</div>
+<div class="footnote-definition" id="6"><sup class="footnote-definition-label">6</sup>
+<p>In regalloc.rs we also have a notion of an instruction that
+"modifies" a register, which is like a combined read and write
+except that the value must be mapped to the <em>same</em> register for
+both. This isn't fundamental to the point we're illustrating so
+we'll skip over it for now.</p>
+</div>
+<div class="footnote-definition" id="7"><sup class="footnote-definition-label">7</sup>
+<p>This dataflow analysis approach was proposed by <a rel="external" href="https://en.wikipedia.org/wiki/Gary_Kildall">Gary
+Kildall</a> in the POPL
+1973 paper "<a rel="external" href="https://dl.acm.org/doi/10.1145/512927.512945">A unified approach to global program
+optimization</a>". (He
+is perhaps better-known for writing the microcomputer OS
+<a rel="external" href="https://en.wikipedia.org/wiki/CP/M">CP/M</a>, a predecessor to
+DOS.) Kildall's Dataflow analysis builds on the control-flow
+graph ideas invented several years prior by <a rel="external" href="https://en.wikipedia.org/wiki/Frances_Allen">Fran
+Allen</a>; in her 1970
+paper <a rel="external" href="https://www.cs.columbia.edu/~suman/secure_sw_devel/p1-allen.pdf">Control Flow
+Analysis</a>,
+she proposes interval-based dataflow analysis, which is the
+other main approach known and used today.</p>
+</div>
+<div class="footnote-definition" id="8"><sup class="footnote-definition-label">8</sup>
+<p>Note that we have been somewhat vague here about directionality.
+What does "more constrained" or "more refined" mean? There are actually
+two directions an analysis may work, and these have to do with how it
+handles imprecision. A "may-analysis", or "widening analysis", computes
+what the program may do. It generally begins with an "empty set" of sorts
+-- a variable has no possible values, a statement has no side-effects, a
+register contains nothing -- and then uses a <em>union</em>-like meet operator
+to aggregate all <em>possibilities</em>. The real program behavior will be some
+subset of these possibilities. In contrast, a "must-analysis", or
+"narrowing analysis", computes only what we know the program <em>must</em> do.
+It generally begins with the "universe set" and then uses
+<em>intersection</em>-like meet operators. The real program's behavior is a
+superset of this analysis's description. We can't have both, usually,
+because an analysis cannot generally be fully precise.</p>
+<p>By convention, we always start analysis values at "top" and use
+"meet" to move down the lattice as the analysis converges, though
+we could just as well start at "bottom" and move up with "join",
+since flipping the lattice's order relation and swapping meet and
+join produces another lattice.</p>
+</div>
+<div class="footnote-definition" id="9"><sup class="footnote-definition-label">9</sup>
+<p>Well, not quite, as you might have guessed. One significant
+detail I've omitted is how we handle <em>reference types</em> and
+<em>precise garbage collection</em>. Precise GC rooting entails tracking
+a specific kind of <em>type information</em> for each register and
+spillslot: specifically, whether each storage location contains a
+<em>pointer</em> that the GC should observe when it performs a garbage
+collection. It is important in many applications for this to be
+"precise", which means that we can only say that a register
+contains a pointer if it <em>actually</em> does, and we <em>must</em> include
+all registers that contain pointers. Precision is important
+because the GC will assume any root pointer it traces points to a
+valid object (so false positives are bad); and must know about
+every pointer in case it is a moving GC and relocates an object
+(so false negatives are bad).</p>
+<p>In our particular variant of the problem, we need this information at
+<em>safepoints</em>: these are points at which the GC could be invoked. (It
+would be too expensive to plan for a GC invocation at every point in
+the program.) Furthermore, we needed to support GCs that could only
+trace pointers on the stack (hence, spillslots), not in registers. So
+we needed to induce <em>additional spills</em> around safepoints to ensure
+pointers were only live on the stack, not in registers.</p>
+<p>To check this, we extended the abstract value lattice to note whether
+each virtual register is a pointer-typed value or not. Then, at every
+safepoint, we (i) ensure that every actual pointer-typed value in a
+spillslot is listed in the stackmap provided to the GC, and (ii)
+<em>clear</em> any other pointer-typed stack location not listed in the
+stack map to an <code>Unknown</code> state. Why the latter? Because an actual
+pointer-typed value in a stack slot might be "dead" (not used again),
+and so is legal to omit from the stackmap; instead of immediately
+flagging an error when one is excluded, we simply ensure that a
+later use of it is invalid.</p>
+</div>
+<div class="footnote-definition" id="10"><sup class="footnote-definition-label">10</sup>
+<p>Note that some computer architectures <em>do</em> task the compiler
+with some form of register renaming. For example, the Intel
+Itanium (<a rel="external" href="https://en.wikipedia.org/wiki/IA-64">IA-64</a>) had a
+novel sort of "rotating register reference" feature for loops,
+and trusted the compiler with managing a full 128 integer and
+128 floating-point registers. Modern GPUs also have thousands
+of "registers" managed by the compiler.</p>
+</div>
+
+  </div>
+</article>
+
+
+      </div>
+    </main>
+
+    <footer class="site-footer h-card">
+      <data class="u-url" href="/"></data>
+      <div class="wrapper">
+        <div class="footer-col-wrapper">
+          <div class="footer-col" style="display: block;">
+            <div style="display: inline-block; vertical-align: top;">
+              <img style="width: 124px; height: 124px; margin: 0px; padding: 0px; margin-right: 10px;" src="/assets/cfallin5-small.jpg" alt="cfallin headshot"/>
+            </div>
+            <div style="display: inline-block; vertical-align: top;">
+              <ul class="contact-list" style="display: inline-block;">
+                <li class="p-name">Chris Fallin</li>
+                <li><a class="u-email" href="mailto:chris@cfallin.org"><svg class="svg-icon grey"><use xlink:href="/assets/cfallin-icons.svg#email"></use></svg> chris@cfallin.org</a></li>
+                <li><a class="p-url" href="https://cfallin.org/"><svg class="svg-icon grey"><use xlink:href="/assets/cfallin-icons.svg#homepage"></use></svg> https://cfallin.org/</a></li>
+                <li><a rel="me" href="https://github.com/cfallin" title="cfallin"><svg class="svg-icon grey"><use xlink:href="/assets/minima-social-icons.svg#github"></use></svg> GitHub</a></li>
+                <li><a rel="me" href="https://mastodon.world/@cfallin" title="@cfallin@mastodon.world"><svg class="svg-icon grey"><use xlink:href="/assets/cfallin-icons.svg#mastodon"></use></svg> Mastodon</a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

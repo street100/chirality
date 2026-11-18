@@ -1,0 +1,2942 @@
+arXiv:2407.15080v3 [cs.PL] 21 Nov 2024
+
+SNIP: Speculative Execution and Non-Interference
+Preservation for Compiler Transformations
+SÖREN VAN DER WALL, TU Braunschweig, Germany
+ROLAND MEYER, TU Braunschweig, Germany
+We address the problem of preserving non-interference across compiler transformations under speculative
+semantics. We develop a proof method that ensures the preservation uniformly across all source programs.
+The basis of our proof method is a new form of simulation relation. It operates over directives that model the
+attacker’s control over the micro-architectural state, and it accounts for the fact that the compiler transformation may change the inﬂuence of the micro-architectural state on the execution (and hence the directives).
+Using our proof method, we show the correctness of dead code elimination. When we tried to prove register allocation correct, we identiﬁed a previously unknown weakness that introduces violations to non-interference.
+We have conﬁrmed the weakness for a mainstream compiler on code from the libsodium cryptographic library. To reclaim security once more, we develop a novel static analysis that operates on a product of source
+program and register-allocated program. Using the analysis, we present an automated ﬁx to existing register
+allocation implementations. We prove the correctness of the ﬁxed register allocations with our proof method.
+CCS Concepts: • Security and privacy → Formal security models; Side-channel analysis and countermeasures; • Software and its engineering → Compilers.
+Additional Key Words and Phrases: speculative execution, compilation, veriﬁcation, register allocation
+
+1
+
+Introduction
+
+Cryptographic implementations must satisfy two conﬂicting requirements: They must compute
+highly performant to be of practical use and be absolutely secure for use in critical systems. Implementations optimize performance with knowledge about underlying micro-architectural hardware features such as memory access patterns that improve cache usage. Security, however, is
+threatened by side-channel attacks that exploit precisely these hardware features to leak sensitive
+information [Brumley and Boneh 2005]. To mitigate side-channel attacks, leakage of sensitive data
+needs to be eliminated. This confronts the programmer with two challenges: First, semantics of
+source-level languages do not model leaks produced by side-channels [Vu et al. 2021]. And second, even if the source-level code is secure, incautious implementation of compiler optimizations
+can insert new leakage, rendering eﬀorts to secure the source program useless [Simon et al. 2018;
+Barthe, Blazy, Grégoire, et al. 2019]. Developers address these problems with coding guidelines
+such as constant time programming and disabling compiler optimizations. But following the guidelines is non-trivial and overlooked mistakes corrupt the guarantee for security [Al Fardan and
+Paterson 2013]. At the same time, disabling compiler optimizations is dissatisfactory. Formal methods have shown to help with the challenges: The ﬁrst challenge is overcome with novel leakage
+semantics that model side-channel leakage within the programming language’s semantics [Molnar et al. 2006; Barthe, Betarte, et al. 2014]. For the second, novel proof methods for compilers
+under leakage semantics provide a guarantee that side-channel security of the source program
+carries over to the executable [Barthe, Grégoire, and Laporte 2018; Barthe, Blazy, Grégoire, et al.
+2019; Barthe, Blazy, Hutin, et al. 2021; Barthe, Grégoire, Laporte, and Priya 2021]. Sadly, the recent
+discovery of Spectre attacks [Canella et al. 2019; Kocher et al. 2019] again presents a hardware feature that leakage semantics fall short of: Speculative execution produces side-channel leakages not
+captured by leakage semantics. This means both challenges were open again, and the veriﬁcation
+community was quick to address the ﬁrst: The development of speculative execution semantics
+Authors’ Contact Information: Sören van der Wall, TU Braunschweig, Braunschweig, Germany, s.van-der-wall@tu-bs.de;
+Roland Meyer, TU Braunschweig, Braunschweig, Germany, roland.meyer@tu-bs.de.
+
+51:2
+
+Sören van der Wall and Roland Meyer
+
+1 chacha20(...,
+
+uint8* sec, uint8 bytes) {
+uint8 buf[8];
+stk[0] = bytes;
+for (i = 0; i < 8; i++)
+{ buf[i] = sec[i]; }
+...
+bytes = stk[0];
+if (bytes < 64) {...}
+...
+
+2
+3
+4
+5
+6
+7
+8
+9
+
+Code Stack (-SP)
+0x48 stk
+0x40 buf
+Heap
+0xE0
+....
+0xC8 sec
+0xC0
+
+sensitive
+data
+
+10 }
+
+Code 1.1. Spectre-PHT. Registers are orange and memory variables teal. The stack contents are shifted by
+the stack pointer to appear constant. Framed instructions were inserted by register allocation.
+
+has already taken place [Cauligi, Disselkoen, Gleissenthall, et al. 2020; Guarnieri, Köpf, Reineke,
+et al. 2021], and formal tools ﬁnd speculative side-channel leakages or even prove their absence (cf.
+Section 7). Provably correct compilation under speculative execution semantics, however, remains
+an unsolved challenge that we address in this paper. It is the challenge that we address in this
+paper.
+1.1
+
+Background
+
+Before we detail our contributions, we position our paper in the ﬁeld of formally veriﬁed cryptography and provide background on Spectre attacks and mitigations. We outline speculative execution
+semantics, non-interference as the property that guarantees a program’s side-channel security even
+under speculation, and provably correct compilation for leakage semantics without speculation.
+Formally verified cryptography. The ﬁeld of formally veriﬁed cryptography aims to provide cryptographic implementations that are secured not only by trust in the developer but in a machinecheckable proof of correctness and security. In order to achieve this goal, implementations are
+carefully crafted and three main areas of research pursue diﬀerent subgoals [Barbosa et al. 2021]:
+(i) Cryptographic protocol design aims to provide proofs that the cryptographic protocol in itself
+does not reveal secrets to adversarial protocol participants, among other properties. (ii) Correct
+and performant implementation of the protocol aims to prove the implementation functionally
+correct. (iii) Implementation security investigates the compilation of implementations and the execution of binaries on real hardware in order to prove the absence of attacks that stem from the
+discrepancy between idealized program semantics and actual hardware semantics. This paper belongs to (iii): We assume that source programs correctly implement formally veriﬁed protocols,
+i.e. steps (i) and (ii) are completed. We investigate whether compiler transformations preserve
+side-channel security. To that end, our formal semantics models side-channel leakages and speculative execution, the micro-architectural hardware components that enable the recently discovered
+Spectre attacks.
+Spectre attacks and mitigations. Spectre attacks observe side-channel leakages that are produced
+during speculative execution. Speculative execution allows the processor to speculatively execute
+instructions from the pipeline even though they still have unevaluated instruction parameters.
+When the processor detects a misspeculation, i.e. it assumed incorrect values for the unevaluated
+parameters, it rolls back execution to erase its eﬀect. Rollbacks are invisible to typical source-level
+semantics, but parts of the micro-architecture such as the cache-state are not reverted. This creates
+side-channel leakage observable to an attacker during the speculative execution of instructions.
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:3
+
+Spectre attacks target this in the following way: (i) Train some micro-architectural component
+to speculatively execute a code fragment that (ii) under misspeculation brings sensitive data into
+a processor’s register, which (iii) is leaked through side-channels. The prominent example is
+Spectre-PHT [Kocher et al. 2019], whose source of speculation is the processor’s branch prediction
+unit (Prediction History Table), and the side-channel leakage happens via the cache [Yarom and
+Falkner 2014; Liu et al. 2015] or the program counter [Molnar et al. 2006]. Code 1.1 demonstrates
+the attack:1 The code is intended to load an 8-byte chunk from sec, which points into a stream of
+sensitive data, and to store it into a stack-local buﬀer buf in order to later perform computation on
+it. (i) The attacker might train the branch predictor in a way that it speculates the for-conditional
+in Line 4 and executes Line 5 an additional time even though i = 8. Line 5 then stores sensitive
+data from &sec + 8, say v, to &buf + 8 which aliases with &buf + 8 = &stk. The speculative
+execution might continue with Line 7, where (ii) v is loaded into bytes. (iii) The register is then
+used in Line 8, where the branching condition is leaked, disclosing to the attacker whether v < 64.
+The de facto approach to avoid Spectre attacks are hardware and software mitigations. In hardware, a simple mitigation is to disable speciﬁc speculation sources using control registers. This
+penalizes performance as it disables the optimization for the whole program, even when other
+parts of the program do not operate on sensitive data. Software mitigations have received more
+attention, especially for branch prediction (Spectre-PHT, cf. Section 7, Tools), because disabling
+branch prediction has severe impact on performance [Vassena et al. 2021, Evaluation]. SpectrePHT has two known software mitigations: Speculation fence insertion and speculative load hardening [Zhang et al. 2023; Carruth 2024]. Speculation fences sfence instruct the processor to stop
+speculation and wait until all instruction’s unevaluated parameters are resolved before either continuing computation in case of a correct prediction or rolling back in case of a misprediction. This
+prevents instructions following sfence to be executed speculatively altogether.2 The mitigation
+is applicable to all known kinds of speculation sources. Speculative load hardening slh 𝑎 is a mitigation unique to branch prediction. Executing slh 𝑎 wipes the contents of register 𝑎 in case of a
+branch misprediction, but does not stop speculative execution. In case of correct prediction or nonspeculative execution, it leaves the register contents unchanged. In the binary, this semantics is
+achieved by tying the contents of 𝑎 to a previous branching condition cond via a data dependency
+(in the sense of 𝑎 ≔ cond ? 𝑎 : 0).3 This forces the processor to evaluate cond before assigning a
+value to 𝑎. The processor is not guaranteed to stop speculation immediately upon learning the
+correct value for cond, but the value in 𝑎 is now safe to be leaked. For other speculation sources
+(Section 7, Speculation Sources), speculative load hardening does not work because no similar data
+dependency is known. The Spectre attack from Code 1.1 is mitigated by inserting either sfence
+or slh bytes between Line 7 and 8.
+Speculative execution semantics and Non-interference. Speculative execution semantics extend leakage semantics by speculation. The achievement of leakage semantics is to incorporate a model leakage observable to the attacker in the semantics. The observable side-channel leakage depends on
+the leakage model. Common is the constant-time model which exposes the addresses of memory
+accesses and the program counter as leakage to the attacker [Barthe, Betarte, et al. 2014; Guarnieri,
+Köpf, Reineke, et al. 2021]. Transitions in leakage semantics (without speculation) are of the form
+1 The attack on this code is unlikely to execute on actual hardware because the speciﬁc speculation patterns would be hard
+
+to train. We chose it because it also demonstrates a new vulnerability in register allocation that we present in this paper.
+2 This is idealized: In x86, for example, the instruction is realized with a memory fence LFENCE, which only executes after
+all loaded parameters to instructions are resolved - stopping the so far known speculation sources.
+3 In x86, a cmov instruction is used which does not introduce control-ﬂow branching, so branch prediction will not speculate.
+
+51:4
+
+Sören van der Wall and Roland Meyer
+
+𝑠 𝜆 𝑡. They prompt a transition from 𝑠 to 𝑡 while capturing attacker-visible eﬀects on the microarchitectural state in the leakage observation 𝜆. Side-channel security can now be formulated as
+a property on the program’s leakage semantics. For that, a relation declares initial states as indistinguishable to the attacker when they diﬀer only w.r.t. sensitive data unknown to the attacker.
+The property is non-interference, which requires that the executions from indistinguishable initial
+states produce equal leakages. Non-interference guarantees side-channel security: leakages cannot
+depend on sensitive data in any way. Without speculation, the running example Code 1.1 satisﬁes
+non-interference under the constant-time leakage model: The control ﬂow is not dependent on
+the secret sec and the addresses of memory accesses (Lines 3, 5, and 7) are independent as well.
+The extension to speculative execution semantics came with a new challenge: Non-determinism.
+Whether the processor mispredicts and when it detects misprediction is highly hardware dependent and potentially even under the attacker’s inﬂuence. As a result, there is not a single execution
+but instead a set of possible executions, each with a diﬀerent sequence of leakages. A transition
+in speculative execution semantics is of the form 𝑠 𝛿 :𝜆 𝑡. Again, 𝜆 is the attacker-observable leakage. What is new is the directive 𝛿 that models the attacker’s control over speculation [Cauligi,
+Disselkoen, Gleissenthall, et al. 2020; Barthe, Cauligi, et al. 2021]. The directives determine the
+program’s speculation behavior. They provide an abstraction of the micro-architecture that the
+attacker can use to steer the execution whenever it depends on the micro-architectural state. In
+our example, the attacker steers speculation with the following sequence of directives in order to
+lead execution to the leakage of sensitive data:
+•
+Line 3
+
+.
+
+(br . •) 8
+Lines 4 and 5
+
+.
+
+sp
+
+. su stk 0 .
+
+br . • . • .
+
+Line 4
+
+Line 5
+
+Lines 4, 7, and 8
+
+The intuition is the following. The ﬁrst instruction is a memory access which cannot be inﬂuenced
+by the attacker, denoted by the directive •. Then, the attacker steers execution so that the correct
+branch is taken 8 times: Directive br executes the correct branch and • executes the memory
+assignment inside the loop. The attacker then chooses to begin a misspeculation with directive sp
+which enters the loop once more. This leads to an unsafe memory access during the additional loop
+iteration, where we let the attacker choose actual memory location with su stk 0. The remaining
+sequence leads the execution to the leaking instruction.
+In order to phrase non-interference on speculative execution semantics, the idea is to compare
+executions where the sequence of directives along the executions are equal. Then, the attacker
+trained the hardware in the same way and can be sure that observed diﬀerences in leakage are due
+to sensitive data. We deﬁne our speculative execution semantics (Section 2) and non-interference
+property (Section 3) in this spirit.
+Secure compilation. The goal of secure compilation is to prove that a compiler pass preserves noninterference from source to target program. The current methods for leakage semantics without
+speculation draw from classical methods for compiler correctness which utilize simulation in order to argue that the target program’s executions can be found in the source program’s semantics
+[McCarthy and Painter 1967; Leroy 2009]. A traditional simulation is a relation ≺ between the target program’s states and the source program’s states. Whenever a target state 𝑡 is simulated by a
+source state 𝑠, 𝑡 ≺ 𝑠, and has a transition 𝑡 𝑜 𝑣, where 𝑜 is an observable environment interaction,
+then 𝑠 has to have a next transition 𝑠 𝑜 𝑢 so that 𝑣 ≺ 𝑢. Simulation ensures that the target program’s execution produces the same observable environment interactions as the source program.
+For leakage semantics, a notion of simulation needs more: Compilers aim to preserve observable
+environment interactions such as system-calls, but they regularly modify side-channel leakage
+which creates a diﬀerence in leakage between source and target program. Leakage transformation
+[Costanzo et al. 2016; Barthe, Grégoire, and Laporte 2018; Barthe, Grégoire, Laporte, and Priya
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+𝑠2
+
+𝑠1
+
+S1
+
+𝑡1
+
+≻
+
+𝑙
+
+𝑘
+𝑢2
+
+𝑒 :𝑘
+
+𝑙
+≻
+
+𝑣1
+
+U1
+
+T2
+
+≻
+
+≻
+𝑒 :𝑘
+U2
+
+𝑣2
+
+≻
+
+𝑘
+𝑢1
+
+S2
+
+𝑡2
+
+≻
+
+51:5
+
+⊳
+≻
+
+T1
+𝑑 :𝑙
+
+⊳
+≻
+𝑑 :𝑙
+
+V2
+
+V1
+
+Fig. 1. Constant-time cubes. Left: leakage transforming; Right: directive transforming (⊳).
+
+2021] solves this issue: Given the leakages along a source program’s execution, the simulation
+also provides a way to transform the observable leakage into the observable leakage of the corresponding target program’s execution. In order to preserve non-interference, a simulation with
+leakage transformation needs to satisfy the constant-time cube diagram. The cube diagram can be
+seen in Figure 1 on the left. It looks at two pairs of states related by simulation 𝑡 1 ≺ 𝑠 1 and 𝑡 2 ≺ 𝑠 2 .
+Then, if 𝑠 1 ’s next transitions leak a sequence 𝑘 and so do 𝑠 2 ’s next transitions (black) then the next
+transitions’ leakage from 𝑡 1 and 𝑡 2 must coincide as well (purple). The target leakage 𝑙 does not
+need to be equal to the source leakage 𝑘. Table 2 (left) lists compilers employing simulations with
+leakage transformation (no speculative semantics) that satisfy the constant-time cube diagram.
+In the speculative execution setting, compilers so far try to avoid Spectre attacks by running
+compiler passes that insert the mitigations discussed above. These passes are among the last passes
+in the compiler chain in order to avoid the removal of mitigations by other passes. They aim to
+eliminate speculative leakage by inserting mitigations conservatively, which entails signiﬁcant
+performance overhead. Even worse: Eﬀorts to improve performance were ﬂawed, again leading to
+insecure executables [Patrignani and Guarnieri 2021]. Passes that insert mitigations are desirable
+because they free the developer from having to think about speculation: Before the compiler runs
+the mitigation pass, the semantics can be considered speculation-free. However, recent research
+suggests that in order to obtain minimal performance overhead, the developer needs an interface
+to control inserted mitigations [Shivakumar et al. 2023]. This means a new proof method for compilation is needed that works when both source and target program operate under speculative
+execution semantics.
+To the best of our knowledge, Patrignani and Guarnieri [2021] is the only work so far to (dis-)prove
+compiler correctness under speculative execution semantics. The authors target speciﬁcally compiler passes that insert mitigations and discovered the aforementioned ﬂaws in fence insertion
+and speculative load hardening. Being tailored towards mitigations, they employ assumptions on
+the setting that do not hold in general and that we overcome in our development. We detail the
+diﬀerences to our work in Table 2 (right): Property: The ﬁrst diﬀerence lies in the property ensuring side-channel security. While speculative non-interference preservation (SNiP) is the goal,
+their proof method preserves speculative taint safety (STsP). Taint safety is a safety property that
+soundly approximates non-interference. While STsP is not an approximation of SNiP, the method
+is appropriate for analyzing mitigation passes. Our method is designed to prove SNiP, instead.
+Speculation and Non-Det: A bigger diﬀerence is the speculative execution semantics: They assume a speculation window (SW) that limits the number of steps speculatively executed after a
+misprediction before a rollback occurs. Speculation windows are a restriction of the speculative
+
+51:6
+
+Sören van der Wall and Roland Meyer
+
+Property
+Simulation
+Speculation
+Non-Det
+Spec Source
+Memory Safety
+Passes
+
+Compcert
+NiP
+LT-Sim
+—
+No
+—
+S
+Full
+
+Jasmin
+NiP
+LT-Sim
+—
+No
+—
+S
+Full
+
+Ex. Spectres
+STsP
+LO-Sim
+SW, M, TO
+No
+PHT
+U
+SLH & Fence Ins
+
+This Paper
+SNiP
+DT-Sim
+US, ST
+Yes
+PHT
+S
+DC & RA
+
+Table 2. Left: Compilers that preserve side-channel security under leakage semantics; Compcert [Leroy
+2009], Jasmin [Barthe, Grégoire, Laporte, and Priya 2021]. Right: Proof methods for compilers with speculative execution semantics; Ex. Spectres [Patrignani and Guarnieri 2021]. Green parameters are more expressive.
+
+execution semantics. While the restriction is reasonably chosen with respect to current hardware,
+it presents an under-approximation of the speculative execution semantics. They further assume
+that the semantics always mispredicts branches (M) to maximize speculative execution. Mispredict semantics are no further restriction of the semantics, as maximizing speculative execution also
+maximizes the side-channel leakages produced. Together, these assumptions form a deterministic
+restriction of the full speculative execution semantics. The focus on compiler mitigations also led
+them to the assumption that the source language is speculation-free, meaning the speculative semantics are target program only (TO). In this paper, we deal with full, unbounded speculative execution
+semantics (US) and the induced non-determinism in both source and target semantics (ST). Memory: Our work is presented for structured memory (S) and the assumption that source programs
+are memory safe when executed under speculation-free semantics. Memory safety is a common
+assumption for compilers, as unsafe memory accesses are usually considered undeﬁned behavior in source semantics. Our proof method also works with unstructured memory (U), but we also
+present a static analysis whose presentation immensely beneﬁts from structured memory. This led
+us to present all of our work with structured memory as the concepts behind the proof method stay
+the same. Simulation: Mitigations insert speculation barriers and do not change the code otherwise. As the source program in Patrignani and Guarnieri [2021] does not speculate, the leakages of
+the source program will still be fully present and unchanged in the target program. Because the target program is executed with speculative execution semantics, there can, however, be additional
+leakages present in the target program. This leads their work to consider leave-out simulations
+(LO-Sim), where source leakages are equal to target leakages with additional speculative leakages.
+For general compiler transformations and unbounded speculation, we introduce the more general
+directive transforming simulations (DT-Sim). Passes: Their work targets the compiler passes that
+insert the software mitigations against spectre from above: Speculative load hardening and fence
+insertion. Our work targets two general-purpose compiler transformations: Dead code elimination (DC) and transformations from the register allocation phase (RA).
+1.2
+
+Contributions
+
+In this paper, we present snippy simulations, a novel proof method for preservation of non-interference
+under speculative execution semantics. The main challenge to overcome with speculation is the
+non-determinism in directive semantics. First, the deﬁnition of simulations becomes more involved: Deterministic semantics have the advantage that simulations are always bi-simulations
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:7
+
+[Milner 1971]. A simulation for deterministic semantics synchronizes the (singular) execution of
+the source program and the execution of the target program. For non-deterministic semantics such
+as speculative execution semantics, each of the target program’s executions must be synchronized
+with a source program’s execution. Second, similar to how compilers do not preserve leakage, they
+also modify where the attacker can steer the computation: A sequence of directives to steer execution on the source program may be unﬁt to steer any execution on the target program (the compiler
+may change instructions and with them the available directives to steer execution also change).
+We address this issue by introducing the new concept of directive transformations. Directive transformations match every executable sequence of directives in the target program with a sequence
+of directives executable in the source program. We then embed directive transformations into a
+new constant-time cube for speculative execution semantics (Figure 1, right). It is our contribution
+to make the constant-time cube applicable for speculative semantics.
+We demonstrate our proof method on two compiler transformations: Dead code elimination and
+register allocation. This is the ﬁrst time that these compiler passes have been formally analyzed
+under speculative execution semantics and to our surprise, we found a serious vulnerability in the
+transformations performed during the register allocation phase. The register allocation phase is located in the compiler chain where a hardware-independent intermediate representation is replaced
+by a concrete ISA. It transforms virtual registers into hardware registers and has to spill excess registers to the stack: In Code 1.1, the framed instructions constitute a spill of the register bytes. The
+program before register allocation (without Lines 3 and 7) has no side-channel leakage of sensitive
+data under speculative execution semantics. The program after register allocation (with Lines 3
+and 7) is vulnerable to the Spectre attack presented above. This vulnerability is not unique to a
+singular register allocator, but more generally stems from the spilling transformation performed
+in this phase. In order to ﬁx the transformations performed, we present a novel static analysis on a
+product of source program (before register allocation) and target program (after register allocation)
+that ﬁnds problematic speculative leakages introduced by spilling transformations. We then ﬁx the
+problematic transformations by inserting as few mitigations as possible. The ﬁx is automated and
+applies to every existing register allocator. We then show that the ﬁxed transformations are secure
+by once more applying our proof method.
+In short, we address the problem of non-interference preservation for compiler passes under
+speculative execution semantics. We make the following contributions:
+◮ We develop a proof method for non-interference preservation under speculative execution
+semantics based on simulation relations. Technically, we address non-determinism from
+speculation with directive transformations.
+◮ We demonstrate our proof method on dead code elimination.
+◮ We show that register allocation does not preserve non-interference under speculative execution semantics. We conﬁrm this for all register allocators of the LLVM compiler on code
+from the widely used libsodium cryptographic library.
+◮ We propose a static analysis that ﬁnds and automatically ﬁxes the vulnerabilities introduced
+by any register allocator. We apply our proof method to show that the ﬁxed transformation
+preserves speculative non-interference.
+Outline. Section 2 introduces our formulation of speculative execution semantics with leakages
+and directives. Section 3 deﬁnes speculative non-interference preservation (SNiP). Our proof method
+is presented in Section 4, and we apply it in Section 5 to prove that dead code elimination preserves
+non-interference. We then analyze the vulnerability we found in the register allocation transformations and present our ﬁx in Section 6. We ﬁnish with related works in Section 7 and discuss
+future prospects in Section 8.
+
+51:8
+
+Sören van der Wall and Roland Meyer
+
+2 Language Model
+We introduce our programming language and its speculative execution semantics. A program is a
+mapping 𝑃 : PC 𝑃 → Inst from program counters to instructions. The initial program counter is
+init ∈ PC 𝑃 . Instructions 𝑖 ∈ Inst are of the following form. We denote registers by 𝑎, 𝑏, 𝑐, 𝑑 ∈ Reg
+and memory variables by a, b ∈ Var. The subscripts sc ∈ PC 𝑃 are the successors of 𝑖. We may also
+call sc a successor of pc instead, if it is a successor of 𝑃 pc.
+𝑖 ∈ Inst F ret | nop›sc | 𝑎 ≔ 𝑏 ⊕ 𝑐 ›sc | 𝑎 ≔ a[𝑏] ›sc | a[𝑏] ≔ 𝑐 ›sc | br 𝑏 ›sct, scf | sfence›sc | slh 𝑎 ›sc
+The instructions are return (or exit), no-op, assignment, load, store, conditional branching, and the
+software mitigations for Spectre, speculation fences and speculative load hardening.
+Semantics. We introduce two semantics: Speculation-free 𝑠 𝛿 :𝜆 𝑡 (Rules 2.1) and speculative S 𝛿 :𝜆
+T (Rules 2.2). The transitions are labelled by leakage 𝜆 ∈ Leak and directives 𝛿 ∈ Direct. Our
+leakages stem from the constant-time leakage model which leaks the addresses of memory accesses
+as well as branching conditions. Directives resolve non-determinism for the speculative semantics,
+i.e. when speculation starts and ends or where unsafe memory accesses (out-of-bounds) actually
+access memory. Directives are considered under the attacker’s control.
+A speculation-free state is a tuple (pc, 𝜌, 𝜇) ∈ State that tracks the program counter pc ∈ PC,
+register contents 𝜌 : Reg → Val, and memory 𝜇 : Mem → Val. The semantics is given in Rules 2.1
+and is fairly standard. Memory is structured and without dynamic allocation. Each variable a has
+static size and for an oﬀset address n ∈ Adr ⊆ Val, we write n ∈ |a| to indicate that n lies within a’s
+size. The memory is Mem = {(a, n) | n ∈ |a|}. Following the leakage model, loads (load and load-unsafe) and stores (store and store-unsafe) leak the accessed address used via ld n and st n,
+and branching (branch) leaks its condition with br b. The directives lu b m (load-unsafe) and
+su b m (store-unsafe) let the attacker control the address for unsafe memory accesses.
+The source of speculation are br 𝑏 instructions triggering branch-prediction (PHT). Our semantics models speculation only for misspeculated branches. The reason for this is that a correctly
+predicted branch will later commit and the resulting architectural state and the observable leakages will coincide with an execution that did not speculate in the ﬁrst place. With no diﬀerence
+in correct speculation and speculation-free execution there is no need to model correctly speculated branches separately, and we will use the terms speculation and misspeculation interchangeably. Speculation thus starts with a branch misprediction, and later ends with a rollback to the
+state before speculation.4 A speculating state tracks all active mispredictions in a stack of states
+S, T, . . . ∈ SState = State ∗ . The semantics S 𝛿 :𝜆 T is provided in Rules 2.2. With 𝑃 𝑠, we access 𝑠’s
+instruction 𝑃 pc, when 𝑠 = (pc, 𝜌, 𝜇). The mitigation instructions sfence and slh 𝑎 are speculation
+sensitive, as their semantics depend on whether the current state is speculating. Their semantics
+is according to our explanation in Section 1: A speculation fence sfence disallows speculation, so
+sfence only executes in states currently not speculating. slh performs speculative load hardening
+slh 𝑎, which wipes a register only if the state is currently speculating. The remaining instructions
+are speculation insensitive. step executes them on the currently speculating state, i.e. the top-most
+state in the stack of states. The directives that determine whether a misprediction happens or
+not are sp and br. sp demands misprediction performed by spec. A copy of the current state is
+pushed on top of the current state and the program counter is set to the incorrect branch. Otherwise, branch executes on directive br for a correct branching. rollback rolls back execution to
+before the last misprediction. It can be triggered with a rb directive in any state that is currently
+speculating. There is no bound on the length of a speculation.
+4 This means our semantics allows for another speculation immediately after rollback. This could be avoided with an addi-
+
+tional ﬂag to store whether a state has already been mispredicted.
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:9
+
+Rules 2.1: Speculation-free Semantics
+nop
+
+asgn
+
+𝑃 pc = nop›sc
+(pc, 𝜌, 𝜇)
+
+•:•
+
+v = 𝜌𝑏 ⊕ 𝜌𝑐
+
+𝑃 pc = 𝑎 ≔ 𝑏 ⊕ 𝑐 ›sc
+(pc, 𝜌, 𝜇)
+
+(sc, 𝜌, 𝜇)
+
+branch
+
+•:•
+
+(sc, 𝜌 [𝑎 ↦→ v], 𝜇)
+
+load
+
+b = (0 == 𝜌 𝑏)
+
+𝑃 pc = br 𝑏 ›sct, scf
+br:br b
+
+(pc, 𝜌, 𝜇)
+
+𝑃 pc = 𝑎 ≔ a[𝑏] ›sc
+(pc, 𝜌, 𝜇)
+
+(scb, 𝜌, 𝜇)
+
+store
+
+n = 𝜌 𝑏 ∈ |a|
+
+•:ld n
+
+v = 𝜇 an
+
+(sc, 𝜌 [𝑎 ↦→ v], 𝜇)
+
+load-unsafe
+
+𝑃 pc = a[𝑏] ≔ 𝑐 ›sc
+(pc, 𝜌, 𝜇)
+
+•:st n
+
+n = 𝜌 𝑏 ∈ |a|
+
+v = 𝜌𝑐
+
+𝑃 pc = 𝑎 ≔ a[𝑏] ›sc
+
+(sc, 𝜌, 𝜇 [(a, n) ↦→ v])
+
+(pc, 𝜌, 𝜇)
+
+n = 𝜌 𝑏 ∉ |a|
+
+lu b m:ld n
+
+v = 𝜇bm
+
+(sc, 𝜌 [𝑎 ↦→ v], 𝜇)
+
+store-unsafe
+
+𝑃 pc = a[𝑏] ≔ 𝑐 ›sc
+(pc, 𝜌, 𝜇)
+Rules 2.2: Speculating Semantics
+step
+
+𝑃 𝑠 speculation insensitive
+
+su b m:st n
+
+𝑠 𝛿 :𝜆 𝑡
+
+S.𝑠 𝛿 :𝜆 S.𝑡
+rollback
+
+sfence
+
+rb:rb
+
+•:•
+
+(pc, 𝜌, 𝜇)
+
+(sc, 𝜌, 𝜇 [(b, m) ↦→ v])
+spec
+
+𝑃 pc = br 𝑎 ›sct, scf
+
+b = (0 == 𝜌 𝑎)
+
+slh
+
+𝑃 pc = sfence›sc
+S
+
+v = 𝜌𝑐
+
+S.(pc, 𝜌, 𝜇) sp:br ¬b S.(pc, 𝜌, 𝜇).(sc¬b, 𝜌, 𝜇)
+
+|S| ≥ 1
+S.𝑠
+
+n = 𝜌 𝑏 ∉ |a|
+
+(sc, 𝜌, 𝜇)
+
+𝑃 pc = slh 𝑎 ›sc
+S.(pc, 𝜌, 𝜇)
+
+•:•
+
+v = |S| > 0 ? 0 : 𝜌 𝑎
+S.(sc, 𝜌 [𝑎 ↦→ v], 𝜇)
+
+We write S 𝑑 :𝑙 ∗ T for ﬁnite executions and S 𝑑 :𝑙 ∞ for diverging executions. We use 𝑙 and 𝑑
+for both ﬁnite and inﬁnite sequences, i.e. 𝑙 ∈ Leak ∗ ∪ Leak ∞ and 𝑑 ∈ Direct ∗ ∪ Direct ∞ . We call any
+(init, 𝜌, 𝜇) initial and (pc, 𝜌, 𝜇) with 𝑃 pc = ret ﬁnal. The behavior of a program consists of the
+directives and events along any execution from an initial state. The speculation-free semantics is
+deterministic, so its behavior is a single execution; the speculative behavior is non-deterministic
+and its behavior forms a set of executions.
+
+Beh 𝑃 𝑠 ,
+
+(
+
+(𝑑 :𝑙)
+(𝑑 :𝑙)
+
+𝑠 𝑑 :𝑙 ∗ 𝑡, 𝑡 ﬁnal
+𝑠 𝑑 :𝑙 ∞
+
+SBeh 𝑃 S ,
+
+{(𝑑 :𝑙) | S 𝑑 :𝑙 ∗ T, T ﬁnal}
+∪ {(𝑑 :𝑙) | S 𝑑 :𝑙 ∞}
+
+We call 𝑃 safe if no memory access is unsafe, i.e. for every initial state 𝑠 no directives lu a n, su a n
+occur in the speculation-free behavior Beh 𝑃 𝑠. For the remaining paper we assume safe programs.
+Note that this does not mean that speculating memory accesses need to be safe. As seen in Code 1.1,
+Spectre Attacks utilize the fact that safe programs are not safe under speculative semantics.
+
+51:10
+
+Sören van der Wall and Roland Meyer
+
+Example 1. Code 2.1 contains a simpliﬁed version of Code 1.1. 1 a = (b < buf_size)
+The secret is already in a register 𝜌 secret = v and to be stored to 2 br (a)›3, 4
+buf at oﬀset b. Assume the oﬀset is out of bounds, 𝜌 b = 8 ∉ |buf|. 3
+buf[b] = secret
+From a state 𝑠 = (2, 𝜌, 𝜇), where the ﬁrst instruction was already 4 bytes = stk[0]
+executed, i.e. 𝜌 a = f ≠ 0, the following transitions are available: 5 br (bytes)›6, 6
+First, a speculation is started with spec and 𝑠 is copied with pro- 6 ret
+gram counter set to the incorrect branch 3. Next, store-unsafe
+executes on directive su stk 0, 𝜇 ′ = 𝜇 [(stk, 0) ↦→ v]. The load Code 2.1. Simplified Code 1.1
+then brings the secret to a register, 𝜌 ′ = 𝜌 [bytes ↦→ v]. Finally, branch leaks whether the secret
+is 0,
+𝑠 sp:br f 𝑠.(3, 𝜌, 𝜇) su stk 0:st 8 𝑠.(4, 𝜌, 𝜇 ′ ) •:ld 0 𝑠.(5, 𝜌 ′, 𝜇 ′ ) br:br v=0 𝑠.(6, 𝜌 ′, 𝜇 ′ ) .
+Speculative semantics exhibit two important properties: First, due to the constant-time leakage
+model, speculative semantics reveal the program counter to the attacker: The program counter can
+be deduced from the leakage of conditionals in rules branch and spec. Second, directives resolve
+all non-determinism introduced by speculation. To express the ﬁrst property, we write S ≡ T to
+mean that S and T are at the same program point. For speculation-free states, 𝑠 ≡ pc means that 𝑠
+is at program counter pc, 𝑠 = (pc, 𝜌, 𝜇). Then, 𝑠 ≡ 𝑡 means that 𝑠 and 𝑡 share the program counter,
+𝑠 ≡ pc ≡ 𝑡. For speculating states, we write S ≡ T if each pair of conﬁgurations in their speculation
+stack is at the same program point. Formally, 𝜀 ≡ 𝜀, and S.𝑠 ≡ T.𝑡 if S ≡ T and 𝑠 ≡ 𝑡. The following
+two lemmas express the properties.
+Lemma 1 (Program-Counter-Leakage). If two same-point states S1 ≡ S2 execute with the same
+directives and leakages, S1 𝑑 :𝑙 ∗ T1 , S2 𝑑 :𝑙 ∗ T2 , then the resulting states are also same-point, T1 ≡ T2 .
+Lemma 2 (Directive-Determinism). For all S and 𝛿 there exist at most one T and 𝜆 with S 𝛿 :𝜆 T .
+Notation. Similar to how we access the current instruction with 𝑃 𝑠, we write 𝑓 𝑠 instead of 𝑓 pc
+when 𝑠 = (pc, 𝜌, 𝜇) for any 𝑓 : PC → 𝐴. Further, we extend not only the ≡-relation to speculating
+states, but any relation 𝑅 ⊆ State × State is extended to a relation on SState in the obvious way:
+𝜀 𝑅 𝜀 and S.𝑠 𝑅 T.𝑡, if S 𝑅 T and 𝑠 𝑅 𝑡.
+3 Non-intereference Properties
+We deﬁne non-interference and non-interference preservation for our speculative semantics. We
+require the initial state’s memory to be partitioned into public and sensitive data through a security
+level assignment sec : Var → SecLvl to a lattice SecLvl = ({L, H}, L ≤ H). Sensitive data (H)
+is considered unknown to the attacker, and we say that initial states are indistinguishable to the
+attacker, (init, 𝜌, 𝜇) =sec (init, 𝜌, 𝜇 ′ ), when the memory coincides on all variables considered public.
+That is, for all a ∈ Var with sec a = L, 𝜇 a = 𝜇 ′ a.
+Our formulation of speculative non-interference (SNi, Deﬁnition 1) requires indistinguishable
+initial states 𝑠 1 =sec 𝑠 2 to produce equal behavior. That means that for both initial states (i) the
+sequences of executable directives are the same, and (ii) for each sequence of executable directives,
+the observable leakage is the same. Let us explain the necessity for the ﬁrst condition. As long as
+the second condition is satisﬁed, any two executions 𝑠 1 𝑑 :𝑙 T1 and 𝑠 2 𝑑 :𝑙 T2 will stay in the
+same program point T1 ≡ T2 (Lemma 1) and synchronously execute the same instructions. If
+at T1 the set of executable directives is diﬀerent to those in T2 , then the instruction has to be a
+memory access. All other instructions have the same set of executable directives, independent
+of register and memory contents. This means that one state executes an unsafe memory accesses
+(load-unsafe or store-unsafe) while the other executes a safe memory accesses (load or store).
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:11
+
+However, unsafe and safe memory accesses both leak the address used. A diﬀerence in executable
+directive thus amounts to diﬀerent leakage.
+Definition 1 (SNi). A program is speculatively non-interferent, 𝑃  SNi, if all indistinguishable
+initial states S1 =sec S2 have the same behavior SBeh 𝑃 S1 = SBeh 𝑃 S2 .
+Our goal is to prove preservation of non-interference for compiler transformations. We model
+compiler transformations [.] that map a source program 𝑃 to the transformed target program [𝑃].
+Transformations may modify the structure of initial states from source program 𝑃 to target program [𝑃]. For example, a pass that realizes the architecture’s calling convention relocates function
+parameters to speciﬁc registers. We require each pass to come with a relation ≺ on initial states
+that identiﬁes the initial states of [𝑃] with the initial states of 𝑃. In order to deﬁne preservation of
+non-interference, the relation has to respect sec in the following sense:5
+Definition 2. A relation ≺ ⊆ SState [𝑃 ] × SState𝑃 respects sec if every initial 𝑡 ∈ SState [𝑃 ] is
+mapped to an initial 𝑠 ∈ SState𝑃 with 𝑡 ≺ 𝑠, and for all pairs of initial states 𝑡 1 ≺ 𝑠 1 and 𝑡 2 ≺ 𝑠 2 :
+𝑡 1 =sec 𝑡 2 if and only if 𝑠 1 =sec 𝑠 2 .
+Speculative non-interference preservation for a transformation [.] asks whether for all source
+programs 𝑃, 𝑃  SNi entails [𝑃]  SNi. However, deﬁning preservation in this way leads to potentially surprising outcomes. Even if the source program 𝑃 fails to be SNi, it can have some
+indistinguishable initial states which produce equal leakage. One would expect that a speculative
+non-interference preserving compiler transformation preserves this equal leakage to the target
+program [𝑃]. But the above deﬁnition gives no such guarantee: If 𝑃 fails to be SNi, there are no
+guarantees for [𝑃] at all. To counteract that, our deﬁnition of speculative non-interference preservation is more precise [Patrignani and Guarnieri 2021]. It requires preservation of equal leakage
+for every pair of source program’s and target program’s initial states individually. In particular,
+this deﬁnition entails that if 𝑃  SNi then also [𝑃]  SNi.
+Definition 3 (SNiP). A program translation [.] with sec-respecting mapping ≺ is SNi-preserving,
+[.]  SNiP, if all initial states 𝑡 1 =sec 𝑡 2 of [𝑃] with initial source states 𝑡 1 ≺ 𝑠 1 and 𝑡 2 ≺ 𝑠 2 of equal
+behavior SBeh 𝑃 𝑠 1 = SBeh 𝑃 𝑠 2 also have equal target behavior, SBeh [𝑃] 𝑡 1 = SBeh [𝑃] 𝑡 2 .
+4 Proving Speculative Non-Interference Preservation
+We present our proof method for speculative non-interference preservation. We introduce snippy
+simulations which ensure that a code transformation preserves speculative non-interference:
+Theorem 2. If for all 𝑃 there is a snippy simulation (≺, ⊳) between [𝑃] and 𝑃, then [.]  SNiP.
+In order to reach that goal, we ﬁrst deﬁne simulations that transform directives to cope with
+the fact that compilers do not preserve executable sequences of directives. We then introduce
+the constraints a snippy simulation needs to additionally satisfy and ﬁnally prove Theorem 2.
+This reduces proving a transformation SNiP to proving that it has a snippy simulation for each
+program 𝑃. In Section 5, we show how to craft a snippy simulation that is parametric in 𝑃, reducing
+proof eﬀort to a once-and-for-all proof.
+4.1 Simulation with Directive Transformation
+The new feature in our work is directive transformation. Conceptually, a simulation between the
+target program [𝑃] and the source program 𝑃 shall replay any execution of [𝑃] in 𝑃. A directive
+5 One could also have a second security assignment on the target program, but for simplicity we assume they are the same.
+
+51:12
+
+1 if
+
+Sören van der Wall and Roland Meyer
+
+(i < buf_size)
+a = buf[i];
+3 a = 0;
+4 ret;
+2
+
+Source 𝑃 a if (i < buf_size)
+
+Target [𝑃]
+
+nop;
+c a = 0;
+d ret;
+b
+
+Code 4.1. Example code transformation from dead code elimination.
+
+sequence 𝑑 selects a single execution in [𝑃] (Lemma 2). Our simulation wants to select a corresponding execution in 𝑃. However, the directives 𝑑 may not be executable in 𝑃, or it might select
+an inappropriate execution. Instead, a diﬀerent sequence of directives may be necessary on the
+source program, since transformations [.] are not designed to preserve them.
+Example 3. We accompany our formal development with the example transformation in Code 4.1,
+where an unnecessary a ≔ buf[i] instruction is replaced by a nop. Consider an initial target state
+𝑡 = (a, 𝜌, 𝜇) where 𝜌 i ∉ |buf|, and the source state 𝑠 = (1, 𝜌, 𝜇). The directives sp.•.• are executable
+from 𝑡. But the same sequence cannot be executed from 𝑠: An unsafe load necessitates a directive
+lu a m for any a and m. Thus, a transformed sequence of directives sp.lu a m.• is executed.
+A simulation with directive transformation (dt−sim) is a relation on states T ≺ S where a target
+state T ∈ SState [𝑃 ] is related to a source state S ∈ SState𝑃 . The directive transformation is a
+family of relations ⊳T ≺S ⊆ Direct ∗ × Direct ∗ . We characterize dt−sim in Rules 4.1. Consider any
+states T ∈ SState [𝑃 ] and S ∈ SState𝑃 with T ≺ S. To express that T is simulated by S means the
+following: Either both states are ﬁnal (final), or we have to explore all sequences of executable
+directives T 𝑑 :𝑙 ∗ V in [𝑃] up to some bound (tgt). For each explored sequence of directives we
+apply the directive transformation ⊳T ≺S . Then, we need to replay the execution with a sequence of
+executable directives S 𝑒 :𝑘 ∗ U in 𝑃 (src), so that V ≺ U . Formally, we write h≺, ⊳ ⊢ T ≺t S : 𝑑i to
+express that we are exploring executions in [𝑃], have already seen a sequence of directives 𝑑 and
+arrived at target state T . We can now either bound the exploration with direct-tf, or continue
+exploration via tgt. With direct-tf we look up a directive transformation for the explored 𝑑 and
+swap to h≺, ⊳ ⊢ V ≺s S : 𝑒i. This states that we are seeking to replay the explored sequence with
+its transformation 𝑒 from S. If 𝑒 is executable S 𝑒 :𝑘 ∗ U in 𝑃, coind checks that the states reached
+from exploration in [𝑃] and replay in 𝑃 are again related, V ≺ U . The notions of ≺ and ≺ make
+sure that both exploration in [𝑃] and replaying in 𝑃 take at least one execution step. The guarded
+version ≺ requires at least one application of tgt or src to become the unguarded version ≺ .
+Only then, direct-tf and coind become applicable. We write ≺ for any of ≺ or ≺ .
+Definition 4 (dt−sim). A simulation with directive transformation (≺, ⊳) consists of a relation
+≺ ⊆ SState [𝑃 ] ×SState𝑃 and a family ⊳ = (⊳T ≺S ) (T,S) ∈ ≺ so that for all initial 𝑡 ∈ SState [𝑃 ] , there is an
+initial 𝑠 ∈ SState𝑃 with 𝑡 ≺ 𝑠, and for all T ≺ S, h ≺ , ⊳T ≺S ⊢ T ≺t S : 𝜀i can be proven in Rules 4.1.6
+Example 4. Consider once again the transformation in Code 4.1 and the initial states 𝑡 and 𝑠
+from Example 3. Further, let 𝑢 = (4, 𝜌 ′, 𝜇) and 𝑣 = (d, 𝜌 ′, 𝜇) with 𝜌 ′ = 𝜌 [a ↦→ 0]. We want to prove
+that 𝑡 ≺ 𝑠 is justiﬁed, i.e. we need to construct ⊳𝑡 ≺𝑠 so that h ≺ , ⊳𝑡 ≺𝑠 ⊢ 𝑡 ≺t 𝑠 : 𝜀i is derivable. We
+drop the subscript and just write ⊳. Exploration via tgt yields (among others) two sequences of
+directives executable from 𝑡 in [𝑃]: sp.•.• as in Example 3 and br. The corresponding execution
+takes us to 𝑡 sp.•.•:br f.•.• ∗ 𝑡.𝑣 and 𝑡 br:br f 𝑣, respectively. After exploration with tgt, we are thus
+left to prove h ≺ , ⊳ ⊢ 𝑡.𝑣 ≺t 𝑠 : sp.•.•i and h ≺ , ⊳ ⊢ 𝑣 ≺t 𝑠 : bri. For the ﬁrst sequence, we transform
+6 Our way to deﬁne simulations is inspired by recent work to unify stuttering [Cho et al. 2023].
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:13
+
+Rules 4.1: Characterizing Simulations
+tgt
+
+∀T 𝛿 :𝜆 V . ≺ , ⊳ ⊢ V ≺t S : 𝑑.𝛿
+
+direct-tf
+
+T not ﬁnal
+
+≺ , ⊳ ⊢ T ≺s S : 𝑒
+
+≺ , ⊳ ⊢ T ≺t S : 𝑑
+src
+
+∃S 𝛿 :𝜆 U . ≺ , ⊳ ⊢ T ≺s U : 𝑒
+
+≺ , ⊳ ⊢ T ≺s S : 𝛿.𝑒
+Rules 4.2: Simulation Intervals
+
+𝑒 ⊳𝑑
+
+≺ , ⊳ ⊢ T ≺t S : 𝑑
+coind
+
+final
+
+T ≺S
+
+T, S ﬁnal
+
+≺ , ⊳ ⊢ T ≺s S : 𝜀
+
+≺ , ⊳ ⊢ T ≺t S : 𝜀
+
+sync
+
+T 𝑑 :𝑙 ∗ V T ≺ S V ≺ U S 𝑒 :𝑘 ∗ U
+𝑑
+𝑒 ⊳𝑑
+𝑒
+hT ≺t Si ⇐
+= hV ≺t Si ⇐==== hV ≺s Si ⇐
+= hV ≺s U i
+S 𝑒 :𝑘 s U
+
+(S, T ) 𝑒 :𝑘 ⊳ 𝑑 :𝑙 (U , V )
+
+T 𝑑 :𝑙 t V
+
+the directives as in Example 3: sp.lu sec 0.• ⊳ sp.•.•. For the other case, we do not need a transformation, so br ⊳ br. With direct-tf, we are left with deriving h ≺ , ⊳ ⊢ 𝑡.𝑣 ≺s 𝑠 : sp.lu sec 0.•i and
+h ≺ , ⊳ ⊢ 𝑣 ≺s 𝑠 : bri. Indeed, 𝑃 can replay the directives with 𝑠 sp.lu sec 0.•:br f.ld n.• ∗ 𝑠.𝑢 using src,
+where n = 𝜌 i and 𝑠 br:br f 𝑢, respectively. To now utilize coind we need 𝑣 ≺ 𝑢 and 𝑡.𝑣 ≺ 𝑠.𝑢. Each
+would again have to be justiﬁed independently. Justifying the ﬁrst is easy with final, while the
+other needs another application of tgt, direct-tf, and src and can then utilize 𝑡 ≺ 𝑠.
+Simulation Intervals. Our goal is to formulate snippy simulations as a constraint on simulations
+with directive transformation. We deﬁne it with simulation intervals. A simulation interval for
+states T ≺ S is a pair of an explored sequence of directives from T in [𝑃] and the corresponding replay from S in 𝑃. Formally, we deﬁne simulation intervals through a synchronized product,
+whose transitions are the simulation intervals. The states of the synchronized product are of shape
+(S, T ) so that T ≺ S. Its transitions are of the form (S, T ) 𝑒 :𝑘 ⊳ 𝑑 :𝑙 (U , V ), where 𝑒 is the directive
+transformation of an explored 𝑑 in [𝑃]. In order to formally deﬁne the transition relation, consider
+a proof tree that justiﬁes T ≺ S, i.e. that derives h ≺ , ⊳T ≺S ⊢ T ≺t S : 𝜀i. We use the notation
+𝑑
+
+𝑒 ⊳𝑑
+
+𝑒
+
+hT ≺t Si ⇐
+= hV ≺t Si ⇐==== hV ≺s Si ⇐
+= hV ≺s U i
+to state that the proof tree contains the nodes h ≺ , ⊳S≺T ⊢ V ≺t S : 𝑑i, h ≺ , ⊳S≺T ⊢ V ≺s S : 𝑒i, and
+h ≺ , ⊳S≺T ⊢ V ≺s U : 𝜀i on one path. In particular, this means that T 𝑑 :𝑙 ∗ V and S 𝑒 :𝑘 ∗ U for
+appropriate 𝑙, 𝑘, and 𝑒 ⊳T ≺S 𝑑. We deﬁne a synchronized transition relation that executes both in
+a single step.
+Definition 5. Given a simulation (≺, ⊳), its simulation interval transition is deﬁned by Rule sync.
+:⊳:
+
+⊆
+
+≺ × Direct ∗ × Leak ∗ × Direct ∗ × Leak ∗ × ≺
+
+sync further deﬁnes the transition relations : s and : t as the projection of simulation intervals
+to source and target program. Transitive closures of the transition relations are deﬁned as usual.
+We say that a simulation is lock-step if simulation intervals are single step: : t, : s ⊆ : .
+Example 5. The simulation intervals resulting from Example 4 for 𝑡 ≺ 𝑠 are:
+(𝑠, 𝑡) sp.lu secret 0.• : br f.ld n.• ⊳ sp.•.• : br f.•.• (𝑠.𝑢, 𝑡.𝑣)
+
+(𝑠, 𝑡) br : br f ⊳ br : br f (𝑢, 𝑣)
+
+The following lemma states that our formulation of simulations is sound. That is, we ﬁnd all
+of [𝑃]’s behavior in the projection of the simulation interval transition relation : t . This lets us
+
+51:14
+
+Sören van der Wall and Roland Meyer
+
+perform (co-)induction on SBeh [𝑃] S with : t rather than : , which we will utilize in our proof
+of Theorem 2. The same is not true for the source program’s behavior and : s .
+Lemma 3. If T occurs in ≺, SBeh [𝑃] T = {(𝑑 :𝑙) | T 𝑑 :𝑙 ∗t X, X ﬁnal} ∪ {(𝑑 :𝑙) | T 𝑑 :𝑙 t ∞}.
+4.2
+
+Snippy simulations
+
+So far, simulations are very liberal: Simulation merely
+S2
+T2
+≻
+require that a sequence of directives in [𝑃] can be transformed via ⊳ into a sequence of directives in 𝑃. The
+length and contained directives can change when apS1
+T1
+≻
+plying ⊳ and there are no restrictions on how the leak𝑑 :𝑙
+⊳
+𝑒
+:𝑘
+age changes when applying ⊳. In this section, we establish snippy simulations, a constant-time cube constraint
+V2
+U2
+≻
+[Barthe, Grégoire, and Laporte 2018] on simulations for
+𝑑
+:𝑙
+⊳
+𝑒 :𝑘
+speculative semantics that entails SNiP when satisﬁed.
+The intuition for snippy simulations can be explained
+as follows. In order to prove that a transformation [.]
+U1
+V1
+≻
+satisﬁes SNiP, we are given a source program 𝑃 and the
+target program [𝑃], as well as four initial states: Two Fig. 2. Whenever the black conditions are
+target initial states 𝑡 1 ≡ 𝑡 2 and two simulating source met, a snippy simulation ≺ also explores
+states 𝑡 1 ≺ 𝑠 1 and 𝑡 2 ≺ 𝑠 2 , so that SBeh 𝑃 𝑠 1 = SBeh 𝑃 𝑠 2 . the purple execution and simulates it by
+The goal is to prove that the equality of behavior carries the source execution. Gray conditions folover to the target program. Given a simulation (≺, ⊳) we low from the semantics.
+so far know how to replay any sequence of directives 𝑑 from 𝑡 1 transformed on 𝑠 1 (Lemma 3).
+Consider a simulation interval (𝑠 1, 𝑡 1 ) 𝑒 :𝑘 ⊳ 𝑑 :𝑙 (U1 , V1 ). Due to same behavior of 𝑠 1 and 𝑠 2 , the
+source directives can also be executed from 𝑠 2 , 𝑠 2 𝑒 :𝑘 U2 . Snippy simulations now state that, in
+such a situation, the simulation interval for 𝑠 2 and 𝑡 2 also contains (𝑠 2 , 𝑡 2 ) 𝑒 :𝑘 ⊳ 𝑑 :𝑙 (U2, V2 ). That
+means, 𝑡 2 can also execute 𝑑 and produce the same leakage. And further, (≺, ⊳) does also explore 𝑑
+from 𝑡 2 , not a longer or shorter sequence. Figure 2 demonstrates the constraint in the general case,
+where states need not be initial. The simulation interval of S1 and T1 and the ability for another
+source state S2 to mimic the behavior are in black. The constraint is in purple: (≺, ⊳) has to also
+provide the same simulation interval for any other state T2 ≺ S2 at the same program point as T1 .
+With snippy simulations deﬁned, we conclude the section with the proof of Theorem 2.
+Definition 6. A snippy simulation (≺, ⊳) is sec-respecting and satisﬁes the diagram in Figure 2.
+That is, for all S1 ≡ S2 and T1 ≡ T2 with T1 ≺ S1 , T2 ≺ S2 , and (S1, T1 ) 𝑒 :𝑘 ⊳ 𝑑 :𝑙 (U1, V1 ),
+S2 𝑒 :𝑘 ∗ U2
+
+implies the existence of V2 with
+
+(S2, T2 ) 𝑒 :𝑘 ⊳ 𝑑 :𝑙 (U2 , V2 ) .
+
+Proof of Theorem 2. Consider a program 𝑃 and a snippy simulation (≺, ⊳). We need to prove
+the following: For all initial 𝑡 1 =sec 𝑡 2 with 𝑡 1 ≺ 𝑠 1 and 𝑡 2 ≺ 𝑠 2 : When SBeh [𝑃] S1 = SBeh [𝑃] 𝑠 2 ,
+then also SBeh [𝑃] 𝑡 1 = SBeh [𝑃] 𝑡 2 . We claim a stronger statement: Whenever T1 ≺ S1 , T2 ≺ S2 ,
+S1 ≡ S2 , and T1 ≡ T2 , and SBeh 𝑃 S1 = SBeh 𝑃 S2 : Then SBeh [𝑃] T1 ⊆ SBeh [𝑃] T2 holds.
+This is suﬃcient: Consider initial target states 𝑡 1 =sec 𝑡 2 as well as source states 𝑡 1 ≺ 𝑠 1 and
+𝑡 2 ≺ 𝑠 2 with SBeh 𝑃 𝑠 1 = SBeh 𝑃 𝑠 2 . Initial states are all at the same program point, so the requirements of the claim are satisﬁed and SBeh [𝑃] 𝑡 1 ⊆ SBeh [𝑃] 𝑡 2 holds. By symmetry, SBeh [𝑃] 𝑡 1 =
+SBeh [𝑃] 𝑡 2 .
+We prove our claim coinductively on SBeh [𝑃] T1 split into simulation intervals (Lemma 3). The
+case of a ﬁnal T1 , i.e. SBeh [𝑃] T1 = {(𝜀 :𝜀)}, T2 ≡ T1 is ﬁnal, too, and thus (𝜀 :𝜀) ∈ SBeh [𝑃] T2 .
+In the (co-)inductive case, let (𝑒.𝑑 :𝑘.𝑙 ) ∈ SBeh [𝑃] T1 with T1 𝑒 :𝑘 t V1 from a simulation interval
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:15
+
+(S1, T1 ) 𝑓 :𝑚 ⊳ 𝑒 :𝑘 (U1, V1 ). From SBeh 𝑃 S1 = SBeh 𝑃 S2 follows S2 𝑓 :𝑚 ∗ U2 . Lemma 1 gives U1 ≡
+U2 and same behavior of S1 and S2 entails SBeh 𝑃 U1 = SBeh 𝑃 U2 . Snippyness then yields the
+simulation interval (S2, T2 ) 𝑓 :𝑚 ⊳ 𝑒 :𝑘 (U2 , V2 ), i.e. T2 𝑒 :𝑘 ∗ V2 . Lemma 1 gives V1 ≡ V2 . We can
+now apply (co-)induction hypothesis for SBeh [𝑃] V1 ⊆ SBeh [𝑃] V2 , which implies (𝑒.𝑑 :𝑘.𝑙 ) ∈
+SBeh [𝑃] V2 . Together with T2 𝑒 :𝑘 ∗ V2 , we arrive at (𝑒.𝑑 :𝑘.𝑙) ∈ SBeh [𝑃] T2 .
+
+5
+
+Case Study: Dead Code Elimination
+
+In this section, we prove that dead code elimination [.] dc satisﬁes SNiP as a demonstration of the
+proof method and a warm-up for the next section, where we tackle register allocation transformations. We ﬁrst give a short rundown on the transformation of [.] dc before crafting a snippy
+simulation that is parametric in the source program 𝑃. Dead code elimination is responsible for
+removing instructions from 𝑃 whose computed values are not utilized anywhere. It is the result
+of a data ﬂow analysis that ﬁnds removable instructions. Typically, the analysis follows constant
+propagation in order to identify as many aliasing memory accesses as possible. To support that,
+we assume that load and store instructions 𝑎 ≔ a[n] and a[n] ≔ 𝑐 can hold a constant address
+n ∈ Adr instead of a register, where we require n ∈ |a|. For the remaining section, ﬁx an arbitrary
+program 𝑃 with entry point init.
+Flow analysis. The static analysis for dead code elimination is a Liveness analysis. Since we will
+later deﬁne our own ﬂow analysis when ﬁxing the weaknesses in register allocation, we recall ﬂow
+analysis in a more general setting. A ﬂow analysis searches for a ﬁxed-point solution to a system of
+ﬂow inequalities in order to obtain approximate knowledge about all executions of a program. Formally, a forward/backward ﬂow analysis ﬁnds a solution X to the inequalities (fwd)/(bwd), where
+pc and sc range over program counters so that pc is a predecessor to sc.
+X sc ≥ 𝐹 pc (X pc)
+X init ≥ X0
+
+(fwd)
+
+X pc ≥ 𝐹 sc (X sc)
+X pc ≥ X0
+
+𝑃 pc = ret
+
+(bwd)
+
+Flow values stem from a semi-lattice (𝐿, ≤) and a solution X : PC → 𝐿 ﬁnds a ﬂow value for
+each program point. In case of a forward analysis, X pc denotes the ﬂow value at pc before the
+execution of 𝑃 pc. For a backward analysis X pc denotes the ﬂow value at pc after the execution of
+𝑃 pc. The ﬂow value X0 is the initial ﬂow value of entry / exit points of the program. The functions
+𝐹 pc : 𝐿 → 𝐿 are monotonic and constitute the transfer of the ﬂow values along instructions.
+A ﬂow analysis can have additional constraints. Additional constraints are of shape X pc ≤ 𝑙.
+They additionally require ﬂow values of certain program counters pc not to exceed a bound 𝑙 ∈ 𝐿.
+If the least solution to the ﬂow analysis does not satisfy the additional constraints, no solution
+does.
+Dead Code Elimination. Liveness analysis is a backward ﬂow analysis. The ﬂow values are the sets
+of registers and memory locations that are live at any given program point in that their current
+value could be used later. The ﬂow lattice is 𝐿 = P (Reg ∪ Mem), and the initial ﬂow value at any
+exit point is X0 = Reg ∪ Mem, but can be diﬀerent dependent on calling conventions. The transfer
+functions are folklore, so we instead formulate the guarantee that comes with a solution. Note that
+the guarantee holds for speculative semantics, too, because the analysis is branch-independent.
+Proposition 6. Whenever 𝑠 𝑑 :𝑙 ∗ U.𝑢 in 𝑃, if 𝑃 𝑢 uses a register 𝑏, then 𝑏 ∈ 𝐹𝑢 (X 𝑢), and if 𝑃 𝑢
+loads a memory location a with oﬀset n, then (a, n) ∈ 𝐹𝑢 (X 𝑢).
+The transformation [.] dc uses a Liveness analysis solution X of the backward ﬂow inequalities (bwd) to remove unnecessary instructions. A function dc : 𝐿 → Inst → Inst inspects the
+
+51:16
+
+Sören van der Wall and Roland Meyer
+
+ﬂow value at a given program point and removes an instruction if it writes a register or memory location that is not live. The transformation of 𝑃 is then deﬁned per program point with
+[𝑃] dc pc = dc (X pc) (𝑃 pc).
+(
+(
+nop›sc
+nop›sc
+𝑎 ∉𝑙
+𝑎 ∉𝑙
+dc 𝑙 (𝑎 ≔ a[𝑥] ›sc ) =
+dc 𝑙 (𝑎 ≔ 𝑏 ⊕ 𝑐 ›sc ) =
+𝑎 ≔ 𝑏 ⊕ 𝑐 ›sc 𝑎 ∈ 𝑙
+𝑎 ≔ a[𝑥] ›sc 𝑎 ∈ 𝑙
+(
+nop›sc
+𝑥 = n, (a, n) ∉ 𝑙
+dc 𝑙 (a[𝑥] ≔ 𝑐 ›sc ) =
+dc 𝑙 𝑖 = 𝑖 for other 𝑖
+a[𝑥] ≔ 𝑐 ›sc otherwise
+Dead Code Simulation. We now craft a snippy simulation (≺, ⊳) between [𝑃] dc and 𝑃. The simulation is parametric in 𝑃 as it depends on the Liveness analysis X. That way, we craft a single
+simulation relation and provide one for every source program 𝑃 and its transformation [𝑃] dc . First,
+we deﬁne the simulation 𝑡 ≺ 𝑠 and directive transformation ⊳𝑡 ≺𝑠 for speculation-free states, and
+afterwards lift them to speculating states. The simulation identiﬁes states whenever they diﬀer
+only on dead registers and memory locations:
+(pc, 𝜌, 𝜇) ≺ (pc, 𝜌 ′, 𝜇 ′ )
+
+⇐⇒
+
+∀𝑎 ∈ 𝐹 pc (X pc). 𝜌 𝑎 = 𝜌 ′ 𝑎
+∧ ∀(a, n) ∈ 𝐹 pc (X pc). 𝜇 a n = 𝜇 ′ a n
+
+In order to deﬁne the directive transformation ⊳𝑡 ≺𝑠 , we need to think about the shape of simulation
+intervals. Because [.] dc leaves the control ﬂow fully intact, we can choose to create a lockstep simulation. With that, we can choose ⊳𝑡 ≺𝑠 to be the identity relation on Direct and add transformations
+where [.] dc replaced an instruction with nop. Let 𝑖 = 𝑃 𝑠 and 𝑖 ′ = [𝑃] dc 𝑡. We set:
+
+
+{(lu b m, •) | b ∈ Var, m ∈ Adr } 𝑖 = 𝑎 ≔ a[𝑏] ›sc , 𝑖 ′ = nop›sc
+
+
+
+⊳𝑡 ≺𝑠 = id Direct ∪ {(su b m, •) | b ∈ Var, m ∈ Adr} 𝑖 = a[𝑏] ≔ 𝑐 ›sc, 𝑖 ′ = nop›sc
+
+
+∅
+otherwise
+
+For speculating states, we simply lift ≺ by setting T.𝑡 ≺ S.𝑠 if T ≺ S and 𝑡 ≺ 𝑠 (and 𝜀 ≺ 𝜀 for the
+base case). For the directive transformation, we delegate to the executing states ⊳T.𝑡 ≺S.𝑠 = ⊳𝑡 ≺𝑠 .
+Theorem 7. (≺, ⊳) is a snippy lockstep simulation.
+Proof. We need to prove that (≺, ⊳) (i) is a simulation (Deﬁnition 4), (ii) is snippy (Deﬁnition 6), and (iii) respects sec (Deﬁnition 2). The ﬁrst part (i) is considerably easier than in the
+general case, because the simulation is lockstep, i.e. both 𝑃 and [𝑃] dc only perform a single step
+before ﬁnding new states in ≺. Consider T1.𝑡 1 ≺ S1.𝑠 1 , T2.𝑡 2 ≺ S2.𝑠 2 , T1.𝑡 1 ≡ T2.𝑡 2 S1.𝑠 1 ≡ S2.𝑠 2
+and T1.𝑡 1 𝛿 :𝜆 V1 , where 𝑡 1 ≡ 𝑡 2 ≡ 𝑠 1 ≡ 𝑠 2 ≡ pc. We need to show that there is 𝛾 ⊳𝑡1 ≺𝑠1 𝛿 so
+that S1.𝑠 1 𝛾 :𝜅 U1 and V1 ≺ U1 . Second we prove snippyness (ii): We additionally consider the
+existence of S2.𝑠 2 𝛾 :𝜅 U2 . We then need to show that T2.𝑡 2 𝛿 :𝜆 V2 and 𝛾 ⊳𝑡2 ≺𝑠2 𝛿 (which implies
+(𝑠 2, 𝑡 2 ) 𝛿 :𝜆 ⊳ 𝛾 :𝜅 (𝑢 2, 𝑣 2 )).
+We ﬁrst split oﬀ the case 𝛿 = 𝛾 = rb, where |T1 | > 0. For (i), we need to prove S1.𝑠 1 rb:rb S1
+because rb ⊳𝑡1 ≺𝑠1 rb. But T1 ≺ S1 implies |T1 | = |S1 | > 0 which meets the premise for the
+transition. For (ii), additionally consider S2.𝑠 2 rb:rb S2 . We need to show T2.𝑡 2 rb:rb T2 . With the
+same argument as before, |T1 | = |S1 | = |S2 | = |T2 | > 0 satisﬁes the premise for the transition.
+Proving (i) and (ii) in the case of 𝛿 ≠ rb ≠ 𝛾 is a large case distinction on h𝑃 pc, [𝑃] dc pci.
+◮ h𝑎 ≔ a[𝑏] ›sc, nop›sc i There are two subcases: 𝜌𝑠1 𝑏 = n is within |a| or not. We present the
+subcase n ∉ |a|. For (i), consider 𝑡 1 •:• 𝑣 1 . We need to show that lu b m is executable in 𝑠 1 ,
+because lu b m ⊳𝑡1 ≺𝑠1 •. Indeed, we have 𝑠 1 lu b m:ld n 𝑢 1 because 𝜌𝑠1 𝑏 = n ∉ |a|. We also need
+to show that 𝑣 1 ≺ 𝑢 1 . From the deﬁnition of dc, we know 𝑎 ∉ X pc because the instruction was
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:17
+
+replaced by nop. The transfer 𝐹 pc (X pc) is again X pc because a load to a dead register makes no
+registers or memory locations live. Together with (bwd), we get 𝐹 pc (X pc) = X pc ⊇ 𝐹 sc (X sc).
+Registers and memory of 𝑡 1 and 𝑣 1 are equal (nop) and 𝑠 1 and 𝑢 1 only diﬀer on 𝑎. This means
+𝑡 1 ≺ 𝑠 1 implies 𝑣 1 ≺ 𝑢 1 because 𝑎 ∉ X pc ⊇ 𝐹 sc (X sc). For (ii), further consider 𝑠 2 lu b m:ld n 𝑢 2 .
+We need to show that 𝑡 2 •:• 𝑣 2 and 𝑣 2 ≺ 𝑢 2 . The former is immediate from the semantics. For
+the latter, we apply the same arguments as in (i). All other cases are very similar.
+For (iii), we need to restrict our attention to Liveness analysis where all registers and memory
+locations are initially live.7 Every solution X is easily modiﬁed to satisfy this restriction. The proof
+that ≺ respects sec is then straightforward: For initial states 𝑡 and 𝑠, 𝑡 ≺ 𝑠 if and only if 𝑡 = 𝑠. 
+6
+
+Fixing Weaknesses in Register Allocation
+
+Register allocation happens in the compilation phase that moves from an IR to the hardware instructions of the target architecture. It moves from the unbounded number of virtual registers
+occurring in the IR version of the program to the ﬁnite set of hardware registers. In order to do so,
+register allocation performs a relocation of register contents. For each program point, a subset of
+the virtual registers is selected to be kept as hardware registers and the remaining virtual registers
+are spilled to the stack. The literature describes various approaches towards selecting the set of
+registers to be spilled [Chaitin et al. 1981; Traub et al. 1998; Poletto and Sarkar 1999; Tichadou and
+Rastello 2022], leading to diﬀerent transformations depending on the chosen algorithm. In this paper, we express the transformations from register allocation more generally as a set of constraints.
+A transformation constitutes a viable register allocation if it satisﬁes the constraints. Practical
+allocation algorithms produce viable allocations making our results apply to all of them.
+We ﬁrst present the constraints a register allocation transformation needs to satisfy. We then
+demonstrate how the transformation violates speculative non-interference preservation. We continue to develop a static analysis that ﬁnds potential violations. Finally, we ﬁx the violations and
+craft a snippy simulation for the ﬁxed transformation and prove that it satisﬁes SNiP.
+6.1
+
+Register Allocation
+
+Register allocation transforms a source program 𝑃 by inserting shuﬄe instructions.
+si ∈ Shuﬄe Inst H 𝑎 ≔ 𝑏 ›sc | 𝑎 ≔ stk[l] ›sc | stk[l] ≔ 𝑏 ›sc | slh 𝑎 ›sc | sfence›sc
+The instructions extend Inst and are inserted in between the existing instructions in order to maintain the register relocation with the instructions move 𝑎 ≔ 𝑏, ﬁll 𝑎 ≔ stk[l], and spill stk[l] ≔ 𝑏.
+We also include slh 𝑎 and sfence because we need them later to ﬁx the transformation. The semantics are as expected: A move 𝑎 ≔ 𝑏 relocates contents from 𝑏 to 𝑎, 𝑎 ≔ stk[l] reloads a spilled
+register from a constant address l ∈ Adr in the stack, and stk[l] ≔ 𝑏 spills a register to the stack.
+We model the stack frame’s section used for spilled registers with a fresh memory variable stk
+not occurring in 𝑃. We assume that stk has appropriate size to ﬁt all spilled registers and is typed
+sec stk = L. Shuﬄe code is always straight line, so for a shuﬄe sequence sh ∈ Shuﬄe Inst∗ we
+introduce the notion 𝑃 pc = sh›sc to express that 𝑃 executes sh and then ends in sc.
+Constraints for a valid transformation. Register allocation inserts shuﬄe code between existing
+instructions to realize the register relocation. Formally, a target program [𝑃] ra : PC [𝑃 ] ra → Inst is
+a register allocation if there exist functions Φ and Ψ. The ﬁrst is an injection Φ : PC 𝑃 → PC [𝑃 ] ra
+of the original instructions of 𝑃 to their counterparts in [𝑃] ra . The second function is a relocation
+mapping Ψ : PC [𝑃 ] ra → Reg ⇀ (Reg ∪ Stk), where Stk = {(stk, l) | l ∈ |stk|} ⊆ Mem is the stack
+frame for spilled variables. At each program counter pc′ ∈ PC [𝑃 ] ra , Ψ pc′ 𝑎 is the relocation of
+7 A weaker formalization of sec-respecting relations would lift this restriction, but incur more presentational overhead.
+
+51:18
+
+1 a
+
+Sören van der Wall and Roland Meyer
+
+= (b < buf_size)
+
+Source 𝑃 a a = (b < buf_size)
+
+Target [𝑃] ra
+
+stk[0] = bytes
+br (a)›d, e
+d
+buf[b] = secret
+e a = stk[0]
+f br (a)›g, g
+g ret
+b
+
+2 br
+3
+
+(a)›3, 4
+buf[b] = secret
+
+4 br
+
+(bytes)›5, 5
+
+c
+
+5 ret
+
+Code 6.1. An Example register allocation. Lines b and e are the inserted shuﬀle code.
+
+the virtual register 𝑎 from 𝑃 to the hardware register or stack location in [𝑃] ra .8 The functions are
+subject to the following conditions. Instruction matching: The Φ-injected instructions must operate
+on the same registers up to relocation by Ψ. Shuﬄe conformity: The relocation Ψ must conform
+to the (shuﬄe) instructions in [𝑃] ra . Obeying Liveness: Every live register in 𝑃 is mapped under
+Ψ and no location is doubly allocated. To state the conditions formally, we introduce notation for
+the deﬁned and used registers of an instruction. A register 𝑏 is used by 𝑖 ∈ Inst if the register is
+read out by the corresponding rule in Rules 2.1. Similarly, 𝑎 is deﬁned by 𝑖, if it is written in that
+rule. For example, 𝑎 ≔ a[𝑏] uses {𝑏} and deﬁnes {𝑎}.
+uses𝑖 = {𝑏 | 𝑏 ∈ Reg is used by 𝑖}
+
+def𝑖 = {𝑎 | 𝑏 ∈ Reg is deﬁned by 𝑖}
+
+Instruction Matching requires that source instructions from 𝑃 reappear in [𝑃] ra : For every pc ∈
+PC 𝑃 and pc′ = Φ pc, 𝑖 = 𝑃 pc has to match with 𝑖 ′ = [𝑃] ra pc′ . To match, the instruction 𝑖 ′ must
+be the same, but registers 𝑏 ∈ uses𝑖 are replaced with Ψ pc′ 𝑏 ∈ Reg. Similarly, registers 𝑎 ∈ def𝑖
+are replaced with Ψ sc′ 𝑎 ∈ Reg, where sc′ is the successor of pc′ . Deﬁned registers are found in
+the successor’s relocation, because they are live only after executing 𝑖 ′ . All other instructions at
+program points pc′ ∉ img(Φ) must be shuﬄe instructions. Given 𝑠 ∈ State𝑃 and 𝑡 ∈ State [𝑃 ] ra , we
+write 𝑠 Φ 𝑡 when 𝑠 ≡ pc and Φ pc ≡ 𝑡. We extend the notation to S Φ T in the expected way.
+Shuﬄe Conformity requires that the relocation Ψ is upheld by the instructions in [𝑃] ra . Consider
+an instruction 𝑖 ′ = [𝑃] ra pc′ at pc′ ∈ PC [𝑃 ] ra and let sc′ be a successor. First, registers and stack
+locations untouched by 𝑖 ′ must stay at the same location in Ψ: For any register 𝑑 with Ψ pc′ 𝑑 ∉
+uses𝑖 ′ and Ψ sc′ 𝑑 ∉ def𝑖 ′ , Ψ pc′ 𝑑 = Ψ sc′ 𝑑. Second, if 𝑖 ′ is a shuﬄe instruction there are additional
+requirements: Shuﬄe instructions move one source register’s content from one location in [𝑃] ra
+to another. As a consequence, if 𝑖 ′ is a shuﬄe instruction, there must be a source register 𝑎 being
+moved and the location moved to must be free. We write freer′ 𝑑 ′ and freer′ (stk, l) for 𝑑 ′, (stk, l) ∉
+img(Ψ r′ ). Dependent on 𝑖 ′ , we add the following constraints, (𝑎 is the source register):
+𝑖 ′ = 𝑎 ′ ≔ 𝑏 ′ ›sc′ :
+
+∃𝑎.Ψ pc′ 𝑎 = 𝑏 ′
+
+∧ Ψ r′ 𝑎 = 𝑎 ′
+
+∧ freepc′ 𝑎 ′
+
+𝑖 ′ = 𝑎 ′ ≔ stk[l] ›sc′ :
+
+∃𝑎.Ψ pc′ 𝑎 = (stk, l) ∧ Ψ r′ 𝑎 = 𝑎 ′
+
+∧ freepc′ 𝑎 ′
+
+𝑖 ′ = stk[l] ≔ 𝑏 ′ ›sc′ :
+
+∃𝑎.Ψ pc′ 𝑎 = 𝑏 ′
+
+′
+
+′
+
+′
+
+𝑖 = slh 𝑎 ›sc′ :
+
+∃𝑎.Ψ pc 𝑎 = 𝑎
+
+′
+
+∧ Ψ r′ 𝑎 = (stk, l) ∧ freepc′ (stk, l)
+∧ Ψ r′ 𝑎 = 𝑎 ′
+
+Obeying Liveness means that all live variables in 𝑃 must be allocated. There must be a Liveness
+solution X (Proposition 6) for 𝑃 so that for all locations pc ∈ PC 𝑃 , all registers 𝑎 ∈ X pc live
+at pc are allocated, i.e. Ψ (Φ pc) 𝑎 ≠ ⊥. Further, a location cannot be allocated twice, i.e. for all
+pc ∈ PC [𝑃 ] ra , Ψ pc forms an injection on the live registers at pc.
+8 In general, the content of a register 𝑎 could be relocated to multiple locations. For simplicity of presentation, we forbid
+
+that.
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:19
+
+Definition 7. A transformation from 𝑃 to [𝑃] ra is a register allocation if there are instruction
+matching, shuﬄe conform, and Liveness obeying (Φ, Ψ).
+Example 8. Code 6.1 contains an example register allocation. It is a simpliﬁed version of Code 1.1,
+which still exhibits the weakness of register allocation. The left program starts with a secret value
+in register secret and public values in b and bytes. It stores the secret into buf when the address
+b is in bounds of |buf|. Then, it leaks bytes at 4. The right program is after register allocation.
+Register allocation has inserted the spill and ﬁll instructions b and e. The instruction injection Φ
+can be seen from side by side alignment. It is the mapping {1 ↦→ b, 2 ↦→ c, 3 ↦→ d, 4 ↦→ f, 5 ↦→ g}.
+The register mapping Ψ at a and b makes no relocations: Ψ a = Ψ b = id Reg . The spill instruction at b
+relocates bytes to the stack. It remains spilled from c to e: Ψ c bytes = . . . = Ψ e bytes = (stk, 0).
+Further, because a is not live after 2 it is not allocated from c to g: Ψ c a = . . . = Ψ g a = ⊥. Instead,
+the register allocation reuses a in f: The ﬁll instruction at e relocates bytes to a: Ψ f bytes = a.
+6.2
+
+Register Allocation is not SNiP
+
+Transformations that satisfy the constraints for a valid register allocation are known to be noninterference preserving, provided that the semantics are speculation-free [Barthe, Blazy, Grégoire,
+et al. 2019; Barthe, Grégoire, Laporte, and Priya 2021]. We ﬁrst assumed that the same is true for
+speculative semantics as well, because register allocation only inserts shuﬄe instructions. While
+shuﬄe instructions produce leakages, they are constant address loads and stores which means they
+only leak constant values. To our surprise, when we tried to form a snippy simulation relation for
+register allocation, we realized that it was not SNiP. Code 6.1 demonstrates a minimalistic example
+for how register allocation introduces weaknesses into [𝑃] ra . The left program is SNi, because the
+leakage at Line 4 depends on the register bytes that holds a public value untouched since the start
+of the execution. The right program, however, is susceptible to the same attack as described in
+Section 1 for Code 1.1: Speculatively executing c when b holds a value out of |buf| can store the
+secret value from secret to stk[0]. That value is then loaded at e into a and leaked at f. The fault
+for this attack is not with the constant leakage of shuﬄe instructions. The weakness occurs from
+spilling itself, i.e. from the relocation of registers to memory: Conceptually, speculative execution
+can access memory everywhere because it performs unsafe memory accesses. But it cannot read
+or write register contents. Register allocation moves registers into memory, eﬀectively granting
+unsafe memory operations access to spilled registers.
+We were able to reproduce the weakness with a real compiler. Code 6.1 is inspired by Code 1.1
+which is an excerpt of the libsodium function chacha20_encrypt_bytes with slight modiﬁcations. The function is responsible for encryption of data using the Chacha20 stream cipher and,
+similar to Code 1.1, ﬁrst copies the data into a stack-local buﬀer before executing the encryption
+algorithm on it. Our tests were done on LLVM 17, and we tested each of LLVM’s register allocators (i.e. basic, greedy, fast, and pbqp). They all insert the instructions b and e (Code 6.1) when
+compiling our program without other optimizations.9 This means the vulnerability is inherent to
+register allocation, and cannot avoided by just opting towards a particular register allocator.
+6.3
+
+Poison-Tracking Product
+
+We develop a static analysis that reveals weaknesses like the one in Section 6.2. The analysis operates on a product construction between source program and register-allocated program. To motivate the construction, we inspect the simulation for register allocation under speculation-free
+semantics, and explain what fails under speculative semantics. Under speculation-free semantics,
+a simulation for register allocation matches a state 𝑠 of the source program 𝑃 to a state 𝑡 of the
+9 Targeting x86-64. We used the opt passes mem2reg,simplify-cfg,module-inline before register allocation with llc.
+
+51:20
+
+Sören van der Wall and Roland Meyer
+
+target program [𝑃] ra whenever the instruction is matched, 𝑠 Φ 𝑡, and the values of all registers
+and memory locations in 𝑠 and 𝑡 are equal up to relocation Ψ. When 𝑃 is memory safe, one can
+then prove that any instruction executed from 𝑡 can be replayed from 𝑠. The simulation preserves
+non-interference: Apart from the leakages inserted by shuﬄe instructions (which are constant addresses), the leakage that arises from execution in 𝑡 is equal to the leakage from 𝑠. The previous
+section showed that it is not enough to just extend this approach to speculating states: Speculation
+introduces unsafe memory operations that access the Ψ-mapped stack locations in [𝑃] ra . Such an
+access cannot be simulated by the source program 𝑃, as it has the accessed value in a register
+where the memory operation cannot access it. As a result, if we executed 𝑃 and [𝑃] ra in parallel
+we will eventually see speculating states S and T with diﬀerent values in registers of S and their
+Ψ-mapped location in T . Further execution propagates the diﬀerences to other locations.
+The goal in ﬁxing register allocation is to make sure that diﬀerences in value do not lead to
+leakage of sensitive data. An immediate mitigation would be to insert an sfence instruction before every load and store operation. This would eliminate speculating unsafe memory accesses
+altogether. However, this introduces many sfence instructions and reduces performance more
+than necessary. Instead, we construct a product of 𝑃 and [𝑃] ra that tracks diﬀerences in values between S and T . We call registers and memory locations that hold diﬀerent values poisoned, because
+leaking them in [𝑃] ra might be unsafe: If S and T execute an instruction that leaks the value of a
+poisoned register, we cannot rely on 𝑃 being SNi to justify that the leakage from T is safe. Leakage
+of healthy (not poisoned) registers, however, is safe for that reason. As a result, we only need to
+protect instructions that leak a poisoned register’s value.
+Poison types. Poison types represent the registers and memory locations where 𝑃 and [𝑃] ra can
+have diﬀerent values. Consider states 𝑠 ∈ State𝑃 and 𝑡 ∈ State [𝑃 ] ra . A poison type ps ∈ Ptype is
+a function (Reg ∪ Mem \ Stk) → Poison. It assigns a poison value to each register and memory
+location of 𝑠. The poison values Poison = {p, wp, h} have the following meaning: Healthy registers
+and memory locations (h) are equal between 𝑠 and 𝑡 up to relocation by Ψ. Poisoned registers
+and memory locations (p) can diﬀer between 𝑠 and 𝑡 up to relocation by Ψ. Finally, registers and
+memory locations can be weakly poisoned (wp). This poison value is introduced because of slh 𝑎. If
+slh 𝑎 occurs as a shuﬄe instruction, executing it speculatively sets 𝑎 to 0. But because it is a shuﬄe
+instruction it does not occur in 𝑃. That makes 𝑎’s value diﬀerent between 𝑃 and [𝑃] ra . However,
+every execution in [𝑃] ra that executes this shuﬄe instruction speculatively also sets 𝑎 to 0. This
+makes it safe to leak in [𝑃] ra , even though the value diﬀers between 𝑃 and [𝑃] ra . We thus type
+registers and memory locations that hold a 0 due to an slh 𝑎 instruction weakly poisoned (wp).
+Formally, we express that states 𝑠 ∈ State𝑃 and 𝑡 ∈ State [𝑃 ] ra are equal up to a poison-type ps
+and relocation Ψ with the notation 𝑠 Ψps 𝑡. We then extend the notation to speculating states
+S ∈ SState𝑃 and T ∈ SState [𝑃 ] ra of equal speculation depth |S| = |T |. For that, we have sequences of
+poison types P ∈ Ptype∗ , one poison type for each level of speculation |S| = |T | = |P|. To formalize
+the notation S ΨP T , write ps[pv] for the set of all registers and memory locations typed pv by ps,
+ps[pv] = {𝑎, (a, n) | ps 𝑎 = pv, ps a n = pv}. Further, we write J𝑎K𝑡 = 𝜌𝑡 𝑎 and J(a, n)K𝑡 = 𝜇𝑡 a n. Let
+𝑠 = (pc, 𝜌, 𝜇) ∈ State 𝑃 and 𝑡 = (pc′, 𝜌 ′, 𝜇 ′ ) ∈ State [𝑃 ] ra range over states of 𝑃 and [𝑃] ra . We deﬁne:
+∀𝑎 ∈ ps[h]. JΨ pc′ 𝑎K𝑡 = 𝜌 𝑎
+𝑠 Ψps 𝑡
+if and only if
+
+∧
+
+∀𝑎 ∈ ps[wp]. JΨ pc′ 𝑎K𝑡 = 0
+
+∧ ∀(a, n) ∈ ps[h]. 𝜇 ′ a n = 𝜇 a n
+∧ ∀(a, n) ∈ ps[wp]. 𝜇 ′ a n = 0
+
+S.𝑠 ΨP.ps T.𝑡
+if and only if
+
+S ΨP T
+∧ 𝑠 Ψps 𝑡
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:21
+
+The deﬁnition of 𝑠 Ψps 𝑡 meets the intuition: Healthy registers and memory locations need to
+coincide between 𝑠 and 𝑡 and weakly poisoned locations must be 0 in 𝑡. For poisoned locations,
+there are no requirements. For speculating states, the deﬁnition is applied at each speculation level.
+We write h, wp, and p for the poison types that assign the respective poison value everywhere.
+Example 9. We observe the poisoned values in the attack from Section 6.2 in Code 6.1 when
+running 𝑃 and [𝑃] ra side by side. The register allocation (Φ, Ψ) is described in Example 8. The
+initial states are 𝑠 = (1, 𝜌, 𝜇) and 𝑡 = (a, 𝜌, 𝜇), with 𝜌 b ∉ |buf| and 𝜌 secret = v ≠ 𝜌 bytes. We
+also assume that already 𝜌 a = f (so that the updates in 1 and a have no eﬀect). After executing
+the store instruction at 3 with the directive su buf 0, 𝑃’s state is 𝑢 = (4, 𝜌, 𝜇 [(buf, 0) ↦→ v]).
+Similarly, after executing the store instruction at d with the directive su stk 0, [𝑃] ra ’s state is
+𝑣 = (e, 𝜌, 𝜇 [(stk, 0) ↦→ v]). We see a poisoned value for bytes: At e, it is still located in Ψ e bytes =
+(stk, 0) due to the spill at b. But the values diﬀer with 𝜌 𝑣 bytes ≠ v = 𝜇 ′ stk 0. Further, 𝜇𝑢 buf 0 ≠
+𝜇 𝑣 buf 0 holds a poisoned value. With a poison type that is fully healthy except on bytes and
+(buf, 0), ps = h[bytes, (buf, 0) ↦→ p], we have 𝑢 Ψps 𝑣.
+Poison product. The poison product 𝑃 :: [𝑃] ra tracks how poison types are updated when executing
+𝑃 and [𝑃] ra side by side. We design the side by side execution so that transitions in [𝑃] ra are
+replayed by 𝑃. We later want to craft a simulation from the product, so every transition of [𝑃] ra
+must be included in 𝑃 :: [𝑃] ra . However, when a transition of [𝑃] ra can be replayed by multiple
+transitions in 𝑃, which happens when 𝑃 performs an unsafe memory access, we choose a memory
+location for the access so that the transition poisons as few registers and memory locations as
+possible. The states of 𝑃 :: [𝑃] ra take the shape (S, T, P) with S ∈ SState𝑃 , T ∈ SState [𝑃 ] ra , P ∈ Ptype∗ ,
+and S ΨP T (which already implies |S| = |T | = |P|). There are two types of states: Instructionmatched states and shuﬄing states. Instruction-matched states satisfy S Φ T . Shuﬄing states have
+T at a shuﬄe sequence after which the states would be instruction-matched again. That is, S = S ′.𝑠
+and T = T ′.𝑡, so that [𝑃] ra 𝑡 = sh›sc with Φ 𝑠 = sc. Each type of state has transitions in 𝑃 :: [𝑃] ra :
+(S, T, P) 𝛾 :𝜅 ::𝛿 :𝜆 (U , V , Q)
+
+(S, T, P) 𝜀 :𝜀 ::𝛿 :𝜆 (S, V , Q)
+
+The ﬁrst type of transition is enabled only for instruction-matched S Φ T . It executes a transition
+simultaneously in both programs via S 𝛾 :𝜅 U and T 𝛿 :𝜆 V . The second type is enabled only for
+shuﬄing states. In that case, S stutters while T progresses through the shuﬄe sequence. In both
+cases, the transition needs to update the poison values depending on the transition rules taken in
+𝑃 and [𝑃] ra . We present how 𝑃 :: [𝑃] ra updates poison values in Rules 6.1 to 6.5. We mirror the approach in the semantics and provide the updates in two steps. In a ﬁrst step, we deﬁne the updates
+for instruction-matched, speculation-free states in Rules 6.1 to 6.3. They represent the transitions
+for the speculation-free semantics (Rules 2.1). In the second step we lift the speculation-free updates with Rules 6.5 to deﬁne the transitions of the product on the speculative semantics (Rules 2.2).
+Rules 6.4 deﬁnes the transitions for shuﬄing states. The instruction-matched transitions for nop,
+𝑎 ≔ 𝑏 ⊕ 𝑐 and br 𝑏 can be found in the appendix. We explain the transitions in detail.
+The transitions poison-load-stkunsafe and poison-store-stkunsafe are the source of poison values. They represent the situation from above, where we argued that values between 𝑃 and
+[𝑃] ra can diﬀer: In poison-load-stkunsafe a target program’s speculating unsafe load (recognizable from the directive lu stk m) loads from a spilled register’s stack location. The source program
+cannot perform that load and thus has to perform any other unsafe load. This leads to diﬀerent
+loaded values and poisons the register loaded to. While we could choose the location of the unsafe
+access in 𝑃, the register is poisoned in either case, so we allow arbitrary unsafe loads in 𝑃. Similarly,
+in poison-store-stkunsafe a speculating unsafe store poisons the source program’s register 𝑑
+
+51:22
+
+Sören van der Wall and Roland Meyer
+
+Rules 6.1: Stack
+poison-load-stkunsafe
+
+poison-store-stkunsafe
+
+𝑃 𝑠 = a[𝑏] ≔ 𝑐 ›sc Ψ 𝑣 𝑑 = (stk, m)
+ps 𝑏 = h ps′ = ps[𝑑, (a, l) ↦→ p]
+𝑠 su a l:st n 𝑢 𝑡 su stk m:st n 𝑣
+
+𝑃 𝑠 = 𝑎 ≔ a[𝑏] ›sc
+ps 𝑏 = h ps′ = ps[𝑎 ↦→ p]
+𝑠 lu b l:ld n 𝑢 𝑡 lu stk m:ld n 𝑣
+(𝑠, 𝑡, ps) lu b l:ld n :: lu stk m:ld n (𝑢, 𝑣, ps′ )
+Rules 6.2 Loads
+poison-load-safe
+
+ps 𝑏 = wp 𝑠
+
+•:ld k
+
+𝑢
+
+𝑡
+
+•:ld 0
+
+(𝑠, 𝑡, ps) su a l:st n :: su stk m:st n (𝑢, 𝑣, ps′ )
+𝑃 𝑠 = 𝑎 ≔ a[𝑏] ›sc
+
+poison-load-unsafe
+
+lu a l:ld k
+
+ps 𝑏 = wp 𝑠
+
+𝑣
+
+(𝑠, 𝑡, ps) •:ld k :: •:ld 0 (𝑢, 𝑣, ps[𝑎 ↦→ p])
+
+𝑢
+
+𝑡 •:ld 0 𝑣
+
+(𝑠, 𝑡, ps) lu a l:ld k :: •:ld 0 (𝑢, 𝑣, ps[𝑎 ↦→ p])
+healthy-load-unsafe
+
+ps′ = ps[𝑎 ↦→ ps b m]
+𝑠 lu b m:ld n 𝑢 𝑡 lu b m:ld n 𝑣 b ≠ stk
+ps 𝑏 = h
+
+healthy-load-safe
+
+ps 𝑏 = h 𝑠 •:ld n 𝑢
+
+𝑡 •:ld n 𝑣
+
+(𝑠, 𝑡, ps) lu b m:ld n :: lu b m:ld n (𝑢, 𝑣, ps′ )
+
+(𝑠, 𝑡, ps) •:ld n :: •:ld n (𝑢, 𝑣, ps[𝑎 ↦→ ps a n])
+Rules 6.3 Stores
+
+𝑃 𝑠 = a[𝑏] ≔ 𝑐 ›sc
+
+poison-store-safe
+′
+
+ps = ps[(a, k), (a, 0) ↦→ p]
+ps 𝑏 = wp 𝑠 •:st k 𝑢 𝑡 •:st 0 𝑣
+
+poison-store-unsafe
+
+ps 𝑏 = wp 𝑠 su a l:st k 𝑢
+
+(𝑠, 𝑡, ps) •:st k :: •:st 0 (𝑢, 𝑣, ps′ )
+
+𝑡 •:st 0 𝑣
+
+(𝑠, 𝑡, ps) su a l:st k :: •:st 0 (𝑢, 𝑣, ps[(a, l), (a, 0) ↦→ ps 𝑐])
+
+healthy-store-safe
+
+ps′ = ps[(a, n) ↦→ ps 𝑐]
+ps 𝑏 = h 𝑠 •:st n 𝑢 𝑡 •:st n 𝑣
+•:st n :: •:st n
+
+(𝑠, 𝑡, ps)
+Rules 6.4: Shuffles
+poison-fill
+
+𝑃 𝑡 = 𝑎 ′ ≔ stk[l] ›sc
+
+healthy-store-unsafe
+
+′
+
+(𝑢, 𝑣, ps )
+
+𝑡 •:ld l 𝑣
+
+(𝑠, 𝑡, ps)
+
+(𝑠, 𝑡, ps) 𝜀 :𝜀 :: •:st l (𝑠, 𝑣, ps)
+𝑃 T = slh 𝑎 ′ ›sc
+
+𝜀 :𝜀 :: •:•
+
+(𝑠, 𝑣, ps)
+(𝑠, 𝑡, ps)
+Rules 6.5: Speculation Sensitive
+
+Ψ T 𝑎 = 𝑎′
+
+(S, T, P.ps)
+
+poison-step
+
+𝛿 :𝜆 ::𝛾 :𝜅
+
+healthy-spec
+
+𝑃 S = br 𝑏 ›sct, scf
+
+(𝑢, 𝑣, ps[(b, m) ↦→ ps 𝑐])
+poison-move
+
+𝑃 𝑡 = 𝑎 ′ ≔ 𝑏 ′ ›sc
+
+𝑡 •:• 𝑣
+
+(𝑠, 𝑡, ps) 𝜀 :𝜀 :: •:• (𝑠, 𝑣, ps)
+
+ps 𝑏 = h
+
+𝜀 :𝜀 :: •:•
+
+pv = |P| == 0 ? ps 𝑎 : wp
+
+(S, V , P.ps[𝑎 ↦→ pv])
+
+|S| = |T | = |P| ≥ 1
+′
+
+(S.𝑠, T.𝑡, P.ps) rb:rb :: rb:rb (S, T, P)
+
+(S.𝑢, T.𝑣, P.ps )
+S sp:br b S.𝑢
+
+T •:• V
+
+poison-rollback
+
+(𝑠, 𝑡, ps) 𝛿 :𝜆 ::𝛾 :𝜅 (𝑢, 𝑣, ps′ )
+
+(S.𝑠, T.𝑡, P.ps)
+
+𝑡 •:st l 𝑣
+
+𝑃 𝑡 = stk[l] ≔ 𝑏 ′ ›sc
+
+b ≠ stk
+
+poison-shuffle-slh
+
+𝑡 •:• 𝑣
+
+𝑃 𝑡 = sfence›sc
+
+su b m:st n :: su b m:st n
+
+poison-spill
+
+(𝑠, 𝑡, ps) 𝜀 :𝜀 :: •:ld l (𝑠, 𝑣, ps)
+poison-shuffle-sfence
+
+𝑡 su b m:st n 𝑣
+
+ps 𝑏 = h 𝑠 su b m:st n 𝑢
+
+T sp:br b T.𝑣
+
+(S, T, P.ps) sp:br b :: sp:br b (S.𝑢, T.𝑣, P.ps.ps)
+
+poison-sfence
+
+𝑃 𝑠 = sfence›sc
+
+S •:• U
+
+(S, T, P.ps)
+
+T •:• V
+
+•:• :: •:•
+
+𝑡 •:• 𝑣
+
+(𝑠, 𝑡, ps) •:• :: •:• (𝑢, 𝑣, ps)
+
+poison-slh
+
+𝑃 S = slh 𝑎 ›sc
+
+𝑠 •:• 𝑢
+
+pv = |P| == 0 ? ps 𝑎 : h
+
+(U , V , P.ps[𝑎 ↦→ pv])
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:23
+
+by overwriting it on the stack. Again, the source program cannot replay that store as 𝑑 is a register and needs to store somewhere else. In this case, we always let the source program store to
+a instead, because this reduces the number of poisoned memory locations for static analysis. The
+overwritten stack-allocated register 𝑑 and the memory location in a are both poisoned. Notice
+how both rules require the source program to access memory unsafely, as well. This is because
+the register holding the oﬀset address must be healthy, ps 𝑏 = h, and thus has the same value in 𝑠
+and 𝑡. The address must be healthy, because a poisonous address could be unsafe to leak. A weakly
+poisoned address, on the other hand, would be 0 in [𝑃] ra which is always a safe access. This is
+because we chose slh 𝑎 to wipe a register to 0. Any other constant would work the same way, but
+the number of rules in the product would increase.
+Rules 6.2 and 6.3 for instruction-matched transitions just propagate already poisoned registers
+and memory locations. For example, healthy-load-safe considers the case where the addressing
+register is healthy. That means that both source and target program load from the same memory
+location. We can recognize from the premise that the memory access is safe: Source and target
+program execute the load with the directive •, so they execute with load. The rule then propagates the poison value from the memory location loaded from to the register loaded to. As before,
+the product transition can only be taken when the leaked content is not poisoned as that could
+represent an unsafe leakage. The case of a weakly poisoned address is separately handled by poison-load-safe and poison-load-unsafe. Rules 6.3 propagate poison values for stores.
+Rules 6.5 provides the poison updates for instruction-matched states that execute speculation
+sensitive instructions. Rule poison-step lifts the speculation-free transitions to the speculative
+setting. healthy-spec forbids weakly poisoned branching conditions even though they are safe
+to leak. This is to avoid that 𝑃 and [𝑃] ra arrive at diﬀerent program points (up to Φ).10 poison-slh
+creates healthy values when the product is speculating, because source and target program both
+wipe the register to 0. If not speculating, the poison values are untouched.
+Rules 6.4 provides the second type of transitions, for shuﬄing states, in 𝑃 :: [𝑃] ra . The speculation insensitive shuﬄe instructions are again brought to speculating states with poison-step. The
+insensitive shuﬄe instructions only move values and don’t modify them. There is no need to update the poison type because the relocation is already included in Ψ with shuﬄe conformity. Thus,
+the poison type is untouched. Only poison-shuffle-slh can be a new source of poisoned values.
+As discussed earlier, when speculatively executed, it wipes the register’s value to 0, which makes
+it weakly poisoned. On speculation-free states, sfence and slh 𝑎 ′ do not update the poison type.
+The transitions of 𝑃 :: [𝑃] ra are well-deﬁned in the sense that executing a transition leads to
+a state that again satisﬁes the constraints of being a state (Lemma 4). Also, the speculation-free
+states never become poisoned, because poison-load-stkunsafe and poison-store-stkunsafe
+cannot happen: 𝑃 is memory safe under speculation-free semantics. Further, the only other rule to
+introduce poison values is poison-shuffle-slh, but it introduces no poison value in speculationfree states.
+Lemma 4. Given (S, T, P) and a transition (S, T, P) 𝛾 :𝜅 ::𝛿 :𝜆 (U , V , Q), then U ΨQ V .
+Lemma 5. Speculation-free states are never poisoned. I.e. (𝑠, 𝑡, h) 𝑒 :𝑘 ::𝑑 :𝑙 ∗ (𝑢, 𝑣, ps) implies ps = h.
+Example 10. Consider the execution of 𝑃 :: [𝑃] ra in Figure 3. It depicts the side by side execution
+from Example 9 in 𝑃 :: [𝑃] ra . Each state of 𝑃 :: [𝑃] ra is depicted as a small table listing the program
+counters of 𝑃 and [𝑃] ra , the values of the registers, and the values of relevant memory locations
+(we use t, f for Boolean typed values). The right column contains the poison type associated with
+the pair of states. The ﬁrst transition simultaneously executes the instruction-matched assignment
+10 Branching on weakly poisoned registers could be supported but further complicates the product deﬁnition.
+
+51:24
+
+Sören van der Wall and Roland Meyer
+
+2
+32
+f
+8
+42
+0
+
+b
+32
+f
+8
+42
+0
+0
+
+h
+h
+h
+h
+h
+
+2
+32
+f
+8
+42
+0
+
+c
+32
+f
+8
+42
+0
+32
+
+h
+h
+h
+h
+h
+
+2
+32
+f
+8
+42
+0
+
+h
+h
+h
+h
+h
+
+h
+h
+h
+h
+h
+
+4
+32
+f
+8
+42
+42
+2
+32
+f
+8
+42
+0
+
+e
+32
+f
+8
+42
+0
+42
+c
+32
+f
+8
+42
+0
+32
+
+p
+h
+h
+h
+p
+
+poison-fill
+
+h
+h
+h
+h
+h
+
+healthy-spec
+
+a
+32
+f
+8
+42
+0
+0
+
+poison-spill
+
+1
+32
+f
+8
+42
+0
+
+poison-asgn
+
+bytes
+a
+b
+secret
+buf[0]
+stk[0]
+
+d
+32
+f
+8
+42
+0
+32
+c
+32
+f
+8
+42
+0
+32
+
+poison-store-stkunsafe
+
+3
+32
+f
+8
+42
+0
+
+bytes
+a
+b
+secret
+buf[0]
+stk[0]
+
+h
+h
+h
+h
+h
+
+4
+32
+f
+8
+42
+42
+2
+32
+f
+8
+42
+0
+
+f
+32
+42
+8
+42
+0
+42
+c
+32
+f
+8
+42
+0
+32
+
+p
+h
+h
+h
+p
+
+h
+h
+h
+h
+h
+
+Fig. 3. An execution of 𝑃 :: [𝑃] ra on Code 6.1. Updated values are highlighted. Dead registers are gray.
+
+at 1 and a. The second transition executes the shuﬄe instruction that spills bytes to stk[0] at b,
+while 𝑃 waits. The third transition speculates. Notice that healthy-spec only admits this transition
+because a is h. The next transition is the unsafe store to stk in [𝑃] ra , overwriting the spilled bytes.
+Notice that poison-store-stkunsafe has changed the poison value for bytes to p, because the
+memory location written to was Ψ e bytes = (stk, 0). The rule also poisons the memory location
+where 𝑃 writes to. The last transition is the shuﬄe instruction that relocates the poisoned bytes
+to a. The product is now stuck: healthy-spec is disabled because the poison value for bytes is p
+and thus not safe to leak in [𝑃] ra . Indeed, Ψ f bytes = a holds the secret value 42.
+6.4
+
+Static poison analysis of 𝑃 :: [𝑃] ra
+
+The poison product ﬁnds weaknesses: Whenever a poisoned register’s value would be leaked
+in [𝑃] ra , the product cannot execute the transition. To ﬁnd the program points where a poisoned
+register can be leaked, we design a static analysis that over-approximates the poison values any
+execution could produce. The analysis constructs, for each program point pair (pc, pc′ ), an approximate poison type ps. This poison type is approximate in that a statically h-typed register
+is always healthy in any execution that reaches (pc, pc′ ) in a speculating state. Similarly, if it is
+statically typed wp it is always weakly poisoned in a speculating state. However, if it is statically
+typed p it might also be healthy or weakly poisoned. Formally, the analysis constructs a function
+X : PC 𝑃 :: [𝑃 ] ra → Ptype, where PC 𝑃 :: [𝑃 ] ra are the program points of 𝑃 :: [𝑃] ra ,
+PC 𝑃 :: [𝑃 ] ra , {(pc, pc′ ) | ∃(S.𝑠, T.𝑡, P.ps). pc ≡ 𝑠 ∧ pc′ ≡ 𝑡 }
+= {(pc, pc′ ), (pc, r′ ) | Φ pc = pc′ ∧ [𝑃] ra r′ = sh›pc′ } .
+The pairs (pc, pc′ ) are instruction-matched program counters and (pc, r′ ) are from shuﬄing states.
+We design our analysis as a forward ﬂow analysis (Equation (fwd)). For that, we need to deﬁne
+a ﬂow lattice 𝐿, transfer functions, and the initial ﬂow value X0 . The ﬂow analysis then yields X as
+a solution. The lattice is constructed on Ptype. We create an ordering h < p and wp < p on Poison.
+In order to arrive at a lattice, we further extend it by an artiﬁcial least element ⊥ ∈ Poison.11 We
+then lift the ordering point-wise to poison types for the ﬂow lattice 𝐿 = (Ptype, ≤). The ordering
+′
+is chosen with the intention that when ps ≤ ps′ , then 𝑠 Ψps 𝑡 implies 𝑠 Ψps 𝑡 (which would not be
+the case if we had set h < wp). The initial value is set to healthy, X0 = h, because the initial states
+of 𝑃 and [𝑃] ra are fully equal up to Ψ. The transfer functions 𝐹 (pc,pc′ ) : Ptype → Ptype need to
+approximate the poison types in 𝑃 :: [𝑃] ra . Conceptually, they update the current poison type by
+simultaneously executing all updates that 𝑃 :: [𝑃] ra could do. For instruction-matched Φ pc = pc′
+11 This is a standard construction. In the remainder, we assume that transfer functions preserve ⊥.
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:25
+
+that means to look at the instruction 𝑖 = 𝑃 pc which is the same as [𝑃] ra pc′ up to Ψ. Then, we
+poison all registers and memory locations that a rule for 𝑖 from Rules 6.1 to 6.3 and 6.5 could
+poison. This means the transfer function is solely dependent on the instruction 𝑖 = 𝑃 pc, and we
+deﬁne it via 𝐹 (pc,pc′ ) = 𝐹𝑖 below. For a shuﬄing product state, 𝑃 :: [𝑃] ra oﬀers for each instruction
+𝑖 ′ = [𝑃] ra r′ only one update which we ﬁnd in Rules 6.4. We again deﬁne transfer solely dependent
+on 𝑖 ′ via 𝐹 (pc,r′ ) = 𝐺𝑖 ′ . For a shuﬄing 𝑖 ′ = slh 𝑎 ′ we assume that the source register for 𝑎 ′ is 𝑎,
+i.e. Ψ r′ 𝑎 = 𝑎 ′ . We only present the interesting cases of 𝐹𝑖 and 𝐺𝑖 ′ . The initial poison type for
+(init, init′ ) is healthy.
+𝐹𝑎 ≔ a[𝑏 ] ›sc ps = ps[𝑎 ↦→ p]
+𝐹 slh 𝑎›sc ps = ps[𝑎 ↦→ h]
+
+𝐹𝑎 ≔ 𝑏 ⊕𝑐 ›sc ps =
+
+𝐺 slh 𝑎′ ›sc ps = ps[𝑎 ↦→ wp]
+𝐺 sfence›sc ps = h
+
+(
+
+ps[𝑎 ↦→ h]
+ps[𝑎 ↦→ p]
+
+ps 𝑏 = ps 𝑐 = h
+otherwise
+
+⊔
+𝐹 a[𝑏 ] ≔ 𝑐 ›sc ps = ps[Mem ↦→
+ps 𝑐] [Reg, a ↦→ p]
+
+All transfer functions are monotonic. All but one transfer function are easily deﬁned in order to
+approximate the rules of 𝑃 :: [𝑃] ra . The exception is for a[𝑏] ≔ 𝑐 instructions which we explain.
+⊔
+The ﬁrst substitution ps[Mem ↦→
+ps 𝑐] sets all memory locations (b, n) to ps (b, n) ⊔ ps 𝑐. This
+approximates healthy-load-safe and healthy-load-unsafe, because both 𝑃 and [𝑃] ra store to
+the same location which will have poison value ps 𝑐. All other locations maintain their poison value.
+To approximate this behavior statically, we take the join on the two poison values. The second
+substitution sets all of a and all registers Reg to p.12 This approximates poison-store-stkunsafe:
+Reg needs to be poisoned because a store to the stack overwrites the contents of a register in the
+source program. At the same time, the rule overwrites a in the source program 𝑃, which leads to
+a being poisoned as well. Additionally, poison-store-safe and poison-store-unsafe write to a
+only, meaning the poisoning of a already approximates them as well.
+In order to formally express how a solution X approximates the poison values of all reachable
+states in 𝑃 :: [𝑃] ra , we introduce shorthand notations for sequences of poison types fully consisting
+of poison types from X. Fix a solution X to the ﬂow equations. We deﬁne:
+X𝑠,𝑡 = h
+S ΨX T ⇔ S Ψ
+
+XS,T
+
+T
+
+XS.𝑠,T.𝑡 = XS,T .X (𝑠, 𝑡)
+ps
+
+S.𝑠 ΨX T.𝑡 ⇔ S.𝑠 Ψ
+
+XS,T .ps
+
+T.𝑡
+
+(S.𝑠, T.𝑡, ps) = (S.𝑠, T.𝑡, XS,T .ps)
+
+The notation XS,T , where S, T are speculating states, stands for a sequence of poison types of
+length |XS,T | = |S| = |T |. Intuitively, XS,T consists of the poison types of X, applied to the program counters of S and T at every level. The only exception is the lowest level in the speculating
+states. They are always set to h, because we know from Lemma 5 that those states are reachable
+speculation-free and can never have poisoned registers or memory locations. The notation S ΨX T ,
+ps
+S ΨX T , and (S.𝑠, T.𝑡, ps) are shorthand notations to avoid a lot of repeating XS,T .
+Lemma 6. Whenever (S, T, XS,T ) 𝛾 :𝜅 ::𝛿 :𝜆 ∗ (U , V , Q) then Q ≤ XU,V .
+6.5 Fixing Register Allocation
+We can use our static analysis solution X to identify whether [𝑃] ra has weaknesses: If X guarantees
+that leakages are never poisonous, then [𝑃] ra has no register allocation induced weaknesses.
+
+12We could be more precise and poison only those registers spilled at the current program point.
+
+51:26
+
+Sören van der Wall and Roland Meyer
+
+𝛾 :𝜅
+
+S
+
+U
+
+T
+
+𝛿 :𝜆
+
+rb:rb
+
+rb:rb
+𝑃
+
+•:𝜆1
+
+X
+
+shuﬄe only
+
+...
+
+•:𝜆𝑚
+
+rb:rb
+
+V
+[𝑃] ra
+
+X′
+
+U′
+
+Fig. 4. The shape of Φ-intervals. Teal and red paths form separate intervals.
+
+Definition 8. A register allocation (Φ, Ψ) between 𝑃 and [𝑃] ra is poison-typable, if there is a
+solution X to (fwd) which for every (pc, pc′ ) with Φ pc = pc′ satisﬁes the additional constraints
+ps 𝑏 = wp ∨ ps 𝑏 = h
+
+if
+
+𝑃 pc = 𝑎 ≔ a[𝑏] ›sc ∨ 𝑃 pc = a[𝑏] ≔ 𝑐 ›sc ,
+
+ps 𝑏 = h
+
+if
+
+𝑃 pc = br 𝑏 ›sct, scf .
+
+Our ﬁx is applicable to any register allocation (Φ, Ψ) between 𝑃 and [𝑃] ra : We check if (Φ, Ψ)
+is poison-typable. For that, we solve the ﬂow analysis (e.g. [Kildall 1973]) to obtain a static poison
+assignment X and check the additional constraints. If it is not poison-typable, then an additional
+constraint is violated for some program point (pc, pc′ ) and register 𝑏 ′ of 𝑃 :: [𝑃] ra . We insert an
+sfence or slh 𝑏 ′ instruction into [𝑃] ra at the end of the shuﬄe sequence right before pc′ and
+obtain a new register allocation where that additional constraint is now satisﬁed. We then repeat
+the process until we obtain a poison-typable register allocation.
+6.6
+
+Poison-typable Register Allocation is SNiP
+
+We now prove that making register allocation poison-typable already makes it SNiP. With our
+proof method from Theorem 2, this reduces to crafting a snippy simulation. Again, the crafted
+simulation is parametric, so that it works for all poison-typable register allocations.
+Theorem 11. If (Φ, Ψ) is a poison-typeable register allocation between 𝑃 and [𝑃] ra , then there
+exists a snippy simulation (≺, ⊳) between [𝑃] ra and 𝑃.
+For the remainder of the section, ﬁx a poison-typable register allocation (Ψ, Φ) between 𝑃 and
+[𝑃] ra , and the static poison assignment X. Further, let init be the entry point for 𝑃 and init′ for [𝑃] ra .
+Defining (≺, ⊳). We deﬁne ≺ ⊆ SState [𝑃 ] ra × SState𝑃 similar to the simulation for register allocation without speculative semantics: Source state S and target state T are instruction-matched and
+coincide in values up to relocation by Ψ. The diﬀerence is that the states do not need to coincide
+on registers and memory locations poisoned by X:
+T ≺S
+
+if and only if S Φ T ∧ S ΨX T .
+
+For the directive transformation ⊳T ≺S , we rely on 𝑃 :: [𝑃] ra ’s transitions. We say that a transition
+sequence (S, T, ps) 𝑒 :𝑘 ::𝑑 :𝑙 ∗ (U , V , ps′ ) is a Φ-interval if S Φ T , U Φ V , and no intermediary state
+pairs are instruction matched. The intent is that Φ-intervals are precisely the simulation intervals
+once we have proven that our deﬁned relation is a simulation. Figure 4 depicts the shape of Φintervals: The product ﬁrst executes the instruction-matched instruction on both S and T . Then,
+the target program can perform any number of shuﬄe steps, until either the shuﬄe sequence is
+fully executed (the pair of red paths), or a rollback happened before that (any pair of teal paths).
+In that case, 𝑃 :: [𝑃] ra rolls back on U as well. We use the Φ-intervals as directive transformations,
+⊳T ≺S
+
+,
+
+{(𝑒, 𝑑) | (S, T, ps) 𝑒 :𝑘 ::𝑑 :𝑙 ∗ (U , V , ps′ ) is a Φ-interval} .
+
+Lemma 7. (≺, ⊳) is a snippy simulation between [𝑃] ra and 𝑃.
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:27
+
+7 Related Work
+We already discussed the closely related work in the context of compiler correctness. Here, we give
+a broader picture and elaborate on methods for proving non-interference for single programs. Note
+the diﬀerence: when reasoning about compiler passes, we reason over all programs. For a broader
+overview, we defer the reader to a recent survey [Cauligi, Disselkoen, Moghimi, et al. 2022].
+Speculation Sources. Since its discovery in 2018, Spectre attacks have been rediscovered in multiple variants. The main diﬀerence between the variants lies in the hardware feature that is trained
+in order to trigger a misspeculation. We call the respective feature the source of speculation. The
+ﬁrst version of the attack trains the Prediction History Table (PHT) of the processor, in order to
+inﬂict a mispredicted branching speculation [Kocher et al. 2019]. Other variants train the Branch
+Target Buﬀer (BTB) to mispredict indirect branching instructions [Kocher et al. 2019], the Return
+Stack Buﬀer (RSB) to mispredict return points [Koruyeh et al. 2018], both of which highjack the
+speculative control ﬂow to execute leaking gadgets speculatively. They can be mitigated in software with a retpoline gadget [Turner 2018]. The Speculative Store Bypass (SSB) mechanism, also
+called Store-To-Load Forwarding (STL), reads from memory even though pending stores have unresolved addresses [Horn 2018], and the Predictive Store Forwarding (PSF) mechanism forwards
+pending stores to loads with unresolved address [Guanciale et al. 2020]. These mechanisms speculatively load values that either should have been overwritten in the meantime, or should never
+arrive in memory at the loaded address, creating further potential for unwanted information-ﬂow.
+Memory speculation sources can be disabled in hardware with mediocre performance penalty. The
+Meltdown attack introduces speculation through an out-of-order read from elevated-permission
+memory regions, racing against the MMU to detect the violation before the read memory can be
+leaked [Lipp et al. 2018]. While the speculation sources are varying, all attack variants leak the
+secrets through the side-channels covered by the constant-time leakage model [Guarnieri, Köpf,
+Reineke, et al. 2021]. In this paper, we consider only the PHT speculation source. We believe that
+our notion of simulation also holds for other speculation sources, but we are less sure about what
+compiler passes satisfy SNiP when they are considered.
+Properties. The constant time programming guideline requires no inﬂuence of sensitive data towards the leakage observable by the attacker. Formally, non-interference [Goguen and Meseguer
+1982] (Deﬁnition 1) expresses this property. Non-interference is a hyper-property [Clarkson and
+Schneider 2010]: It requires to reason about two executions of the program. Hyper-properties tend
+to be harder to verify than single trace properties due to synchronization issues with the traces
+compared. Non-interference for side-channel leakage evades these issues: The constant time leakage model exposes the program counter to the attacker. Thus, when two traces from attackerindistinguishable initial states do not coincide in their control ﬂow, the program can immediately
+be rejected as insecure. Such a high degree of synchronization allows for a sound approximation
+we call taint safety [A. C. Myers 1999; Sabelfeld and A. Myers 2003].
+Tools. Existing tools check single implementations for non-interference. Our work on compiler
+transformations complements this line of work. It is now possible to check source programs for
+non-interference, and rely on the compiler that guarantees to preserve non-interference to the executed program for any source program. The tools deal with two main challenges: Non-determinism
+from speculation and the two executions required for non-interference. Table 4 presents a list of
+tools and classiﬁes their approaches. The Source lists the considered speculation sources. Property is the formal property checked: NI is non-interference under speculative semantics. TS is
+taint safety. Method is either SA for static analysis such as ﬂow- or type-systems, SE for symbolic
+execution, or EX for state space exploration. Speculation lists how the tool models and copes
+
+51:28
+
+Source
+Property
+Method
+Speculation
+Directives
+Memory Safety
+Bug / Proof
+
+Sören van der Wall and Roland Meyer
+
+Pitchfork
+PHT, SSB
+TS
+EX
+SW
+Y
+U
+Bug
+
+Spectector
+PHT
+NI
+SE
+SW
+Y (Oracle)
+U
+Bug
+
+RelSE
+PHT, SSB
+NI
+SE
+SW / SB
+N
+U
+Bug
+
+Blade
+PHT
+TS
+SA
+US
+Y
+U
+Proof
+
+Jasmin SCT Typing V1
+PHT
+PHT
+TS
+TS
+SA
+SA
+US
+US
+Y
+Y
+SS
+S
+Proof
+Proof
+
+Table 4. Tools that check a program against speculative non-interference: Pitchfork [Cauligi, Disselkoen,
+Gleissenthall, et al. 2020], Spectector [Guarnieri, Köpf, Morales, et al. 2020], RelSE [Daniel et al. 2021],
+Blade [Vassena et al. 2021], Jasmin SCT [Barthe, Cauligi, et al. 2021], Typing V1 [Shivakumar et al. 2023].
+
+with speculation based non-determinism. SW means that the semantics have a bounded speculation window, i.e. a bound to the number of speculatively executed instructions. SB means that
+the semantics have a bounded store buﬀer that limits the number of speculatively executed store
+instructions. US means unbounded speculation, i.e. the semantics speculate arbitrarily long. Mem
+Safety describes the memory model and memory requirements on the source program. U stands
+for unstructured memory, S for structured memory and memory safety under speculation-free
+semantics, and SS is memory safety even under speculative semantics.
+Jasmin SCT (Table 4) comes along with the Jasmin compiler (Table 2), that is proven to preserve Ni under speculation-free semantics. In [Barthe, Cauligi, et al. 2021], the authors suggest an
+additional requirement to cope with speculative semantics: Source programs need to be memory
+safe even when executed under speculative semantics (SS). However, there is no proof that the
+compiler preserves non-interference under this requirement. SS is also a performance breaking
+requirement: They report that SS-implementations are ~20% slower than the insecure reference
+implementations; in contrast to ~1% overhead reported for recently protected implementations
+without SS.
+Similarities and diﬀerences to a simultaneously developed proof technique. Another proof method
+for preserving speculative side-channel security through compilers has been developed independently of our work [Arranz Olmos et al. 2025].13 There are subtle diﬀerences in the deﬁnition of
+semantics, security property, and simulation: First, their semantics comes without rollbacks. The
+idea is that a diﬀerence in leakage can always be obtained by an execution that contains no rollback. This result has been obtained previously [Barthe, Cauligi, et al. 2021]. Second, their security
+property, SCT, is the same as SNi from this work. However, the authors employ a slightly modiﬁed
+semantics which allows them to phrase the property diﬀerently. Finally, our simulation constraint
+is a constant-time cube (Figure 2). The constraint formulated by Arranz Olmos et al. [2025] instead requires the existence of two functions: One back-translates directives similar to how our
+simulation ﬁnds a sequence of source directives to replay the target directives. The other forwardtranslates leakage from source leakage to target leakage. The existence of both functions already
+guarantees that our constant-time cube is satisﬁed. The bigger diﬀerence is in the application of
+our proof methods. Our work spots a weakness in register allocation, and we develop a static analysis to protect against security-threatening spills. Arranz Olmos et al. [2025] target the Jasmin
+13 To be appearing in the same conference.
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:29
+
+compiler with their work. Jasmin’s source language already requires the programmer to tag variables as register or stack variable. Therefore, the Jasmin compiler performs no spilling, avoiding
+the weakness by demanding the programmer to appropriately choose register-allocated variables.
+Their work instead focuses on proving nine other passes secure by extending preservation proofs
+from leakage semantics to speculative semantics.
+8 Conclusion
+We have developed a method for proving that compiler transformations preserve non-interference
+from source to target programs under speculative semantics. When experimenting with our method,
+we found that it worked well on simple transformations like dead code elimination, but we had
+trouble applying it to register allocation. As it turned out, the fault was not on our side but register
+allocation is actually insecure. Our method led us to discover a new vulnerability introduced by register allocation. We have conﬁrmed the existence of this vulnerability in the mainstream compiler
+LLVM on code from libsodium, a modern cryptographic library. Interestingly, our proof method
+also guided us towards a ﬁx: We have presented a new static analysis to identify weaknesses introduced by register allocation, and an automated procedure to ﬁx them. With these additions, we
+have been able to prove that register allocation preserves non-interference.
+As future work, we would like to integrate our proof method with certiﬁed compilers, investigate transformations that we left out so far, and consider further sources of speculation in the
+semantics.
+References
+John McCarthy and James Painter. 1967. “Correctness of a Compiler for Arithmetic Expressions.” Proc. Sympos. Appl. Math.,
+Vol. XIX. Amer. Math. Soc., Providence, RI, 33–41.
+Robin Milner. 1971. “An Algebraic Deﬁnition of Simulation between Programs.” IJCAI. William Kaufmann, 481–489.
+Gary A. Kildall. 1973. “A Uniﬁed Approach to Global Program Optimization.” POPL. ACM, 194–206.
+Gregory J. Chaitin, Marc A. Auslander, Ashok K. Chandra, John Cocke, Martin E. Hopkins, and Peter W. Markstein. 1981.
+“Register Allocation via Coloring.” Computer Languages, 47–57.
+Joseph A. Goguen and José Meseguer. 1982. “Security Policies and Security Models.” S&P, 11–11.
+Omri Traub, Glenn Holloway, and Michael D. Smith. 1998. “Quality and Speed in Linear-Scan Register Allocation.” PLDI.
+ACM, 142–151.
+Andrew C. Myers. 1999. “JFlow: Practical Mostly-Static Information Flow Control.” POPL. ACM, 228–241.
+Massimiliano Poletto and Vivek Sarkar. 1999. “Linear Scan Register Allocation.” ACM Trans. Program. Lang. Syst., 895–913.
+A. Sabelfeld and A.C. Myers. 2003. “Language-Based Information-Flow Security.” IEEE Journal on Selected Areas in Communications, 5–19.
+David Brumley and Dan Boneh. 2005. “Remote Timing Attacks Are Practical.” Computer Networks, 701–716.
+David Molnar, Matt Piotrowski, David Schultz, and David Wagner. 2006. “The Program Counter Security Model: Automatic
+Detection and Removal of Control-Flow Side Channel Attacks.” ICISC. Springer, 156–168.
+Xavier Leroy. 2009. “A Formally Veriﬁed Compiler Back-end.” Journal of Automated Reasoning, 363–446.
+Michael R. Clarkson and Fred B. Schneider. 2010. “Hyperproperties.” Journal of Computer Security, 1157–1210.
+Nadhem J. Al Fardan and Kenneth G. Paterson. 2013. “Lucky Thirteen: Breaking the TLS and DTLS Record Protocols.” S&P,
+526–540.
+Gilles Barthe, Gustavo Betarte, Juan Campo, Carlos Luna, and David Pichardie. 2014. “System-Level Non-interference for
+Constant-time Cryptography.” CCS. ACM, 1267–1279.
+Yuval Yarom and Katrina Falkner. 2014. “FLUSH+RELOAD: A High Resolution, Low Noise, L3 Cache Side-Channel Attack.”
+USENIX, 719–732.
+Fangfei Liu, Yuval Yarom, Qian Ge, Gernot Heiser, and Ruby B. Lee. 2015. “Last-Level Cache Side-Channel Attacks Are
+Practical.” S&P, 605–622.
+David Costanzo, Zhong Shao, and Ronghui Gu. 2016. “End-to-End Veriﬁcation of Information-Flow Security for C and
+Assembly Programs.” PLDI. ACM, 648–664.
+Gilles Barthe, Benjamin Grégoire, and Vincent Laporte. 2018. “Secure Compilation of Side-Channel Countermeasures: The
+Case of Cryptographic “Constant-Time”.” CSF, 328–343.
+
+51:30
+
+Sören van der Wall and Roland Meyer
+
+Jann Horn. 2018. Speculative Execution, Variant 4: Speculative Store Bypass. Retrieved July 11, 2024 from https://bugs.chro
+mium.org/p/project-zero/issues/detail?id=1528.
+Esmaeil Mohammadian Koruyeh, Khaled N. Khasawneh, Chengyu Song, and Nael Abu-Ghazaleh. 2018. “Spectre Returns!
+Speculation Attacks Using the Return Stack Buﬀer.” USENIX.
+Moritz Lipp, Michael Schwarz, Daniel Gruss, Thomas Prescher, Werner Haas, Anders Fogh, Jann Horn, Stefan Mangard,
+Paul Kocher, Daniel Genkin, Yuval Yarom, and Mike Hamburg. 2018. “Meltdown: Reading Kernel Memory from User
+Space.” USENIX, 973–990.
+Laurent Simon, David Chisnall, and Ross Anderson. 2018. “What You Get Is What You C: Controlling Side Eﬀects in Mainstream C Compilers.” EuroS&P, 1–15.
+Paul Turner. 2018. Retpoline: A Software Construct for Preventing Branch-Target-Injection. Retrieved Oct. 24, 2024 from http
+s://support.google.com/faqs/answer/7625886.
+Gilles Barthe, Sandrine Blazy, Benjamin Grégoire, Rémi Hutin, Vincent Laporte, David Pichardie, and Alix Trieu. 2019.
+“Formal Veriﬁcation of a Constant-Time Preserving C Compiler.” POPL, 7:1–7:30.
+Claudio Canella, Jo Van Bulck, Michael Schwarz, Moritz Lipp, Benjamin von Berg, Philipp Ortner, Frank Piessens, Dmitry
+Evtyushkin, and Daniel Gruss. 2019. “A Systematic Evaluation of Transient Execution Attacks and Defenses.” USENIX,
+249–266.
+Paul Kocher, Jann Horn, Anders Fogh, Daniel Genkin, Daniel Gruss, Werner Haas, Mike Hamburg, Moritz Lipp, Stefan Mangard, Thomas Prescher, Michael Schwarz, and Yuval Yarom. 2019. “Spectre Attacks: Exploiting Speculative Execution.”
+S&P, 1–19.
+Sunjay Cauligi, Craig Disselkoen, Klaus v. Gleissenthall, Dean Tullsen, Deian Stefan, Tamara Rezk, and Gilles Barthe. 2020.
+“Constant-Time Foundations for the New Spectre Era.” PLDI. ACM, 913–926.
+Roberto Guanciale, Musard Balliu, and Mads Dam. 2020. “InSpectre: Breaking and Fixing Microarchitectural Vulnerabilities
+by Formal Analysis.” CCS. ACM, 1853–1869.
+Marco Guarnieri, Boris Köpf, José F. Morales, Jan Reineke, and Andrés Sánchez. 2020. “Spectector: Principled Detection of
+Speculative Information Flows.” S&P, 1–19.
+Manuel Barbosa, Gilles Barthe, Karthik Bhargavan, Bruno Blanchet, Cas Cremers, Kevin Liao, and Bryan Parno. 2021. “SoK:
+Computer-Aided Cryptography.” S&P, 777–795.
+Gilles Barthe, Sandrine Blazy, Rémi Hutin, and David Pichardie. 2021. “Secure Compilation of Constant-Resource Programs.”
+CSF, 1–12.
+Gilles Barthe, Sunjay Cauligi, Benjamin Grégoire, Adrien Koutsos, Kevin Liao, Tiago Oliveira, Swarn Priya, Tamara Rezk,
+and Peter Schwabe. 2021. “High-Assurance Cryptography in the Spectre Era.” S&P, 1884–1901.
+Gilles Barthe, Benjamin Grégoire, Vincent Laporte, and Swarn Priya. 2021. “Structured Leakage and Applications to Cryptographic Constant-Time and Cost.” CCS. ACM, 462–476.
+Lesly-Ann Daniel, Sébastien Bardin, and Tamara Rezk. 2021. “Hunting the Haunter — Eﬃcient Relational Symbolic Execution for Spectre with Haunted RelSE.” NDSS. Internet Society.
+Marco Guarnieri, Boris Köpf, Jan Reineke, and Pepe Vila. 2021. “Hardware-Software Contracts for Secure Speculation.” S&P,
+1868–1883.
+Marco Patrignani and Marco Guarnieri. 2021. “Exorcising Spectres with Secure Compilers.” CCS. ACM, 445–461.
+Marco Vassena, Craig Disselkoen, Klaus von Gleissenthall, Sunjay Cauligi, Rami Gökhan Kıcı, Ranjit Jhala, Dean Tullsen,
+and Deian Stefan. 2021. “Automatically Eliminating Speculative Leaks from Cryptographic Code with Blade.” POPL,
+49:1–49:30.
+Son Tuan Vu, Albert Cohen, Arnaud De Grandmaison, Christophe Guillon, and Karine Heydemann. 2021. “Reconciling
+Optimization with Secure Compilation.” OOPSLA, 142:1–142:30.
+Sunjay Cauligi, Craig Disselkoen, Daniel Moghimi, Gilles Barthe, and Deian Stefan. 2022. “SoK: Practical Foundations for
+Software Spectre Defenses.” S&P, 666–680.
+Florent Bouchez Tichadou and Fabrice Rastello. 2022. “Register Allocation.” SSA-based Compiler Design. Springer International Publishing, 303–328.
+Minki Cho, Youngju Song, Dongjae Lee, Lennard Gäher, and Derek Dreyer. 2023. “Stuttering for Free.” OOPSLA, 281:1677–
+281:1704.
+Basavesh Ammanaghatta Shivakumar, Gilles Barthe, Benjamin Gregoire, Vincent Laporte, Tiago Oliveira, Swarn Priya,
+Peter Schwabe, and Lucas Tabary-Maujean. 2023. “Typing High-Speed Cryptography against Spectre V1.” S&P, 1094–
+1111.
+Zhiyuan Zhang, Gilles Barthe, Chitchanok Chuengsatiansup, Peter Schwabe, and Yuval Yarom. 2023. “Ultimate SLH: Taking
+Speculative Load Hardening to the Next Level.” USENIX, 7125–7142.
+Santiago Arranz Olmos, Gilles Barthe, Lionel Blatter, Benjamin Grégoire, and Vincent Laporte. 2025. “Preservation of
+Speculative Constant-time by Compilation.” POPL, To appear.
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:31
+
+Chandler Carruth. 2024. Speculative Load Hardening — LLVM. Retrieved July 12, 2024 from https://llvm.org/docs/Speculati
+veLoadHardening.html.
+
+A Missing proofs from Section 2
+Proof of Lemma 1. Let S1 = S1′ .(pc, 𝜌 1, 𝜇1 ), S2 = S2′ .(pc, 𝜌 2, 𝜇2 ), We do the proof by induction on
+the ﬁrst transition S1 𝛿 :𝜆 T1 and S2 𝛿 :𝜆 T1 . We do case distinction.
+◮ 𝛿 = rb = 𝜆 , then |S1 | = |S2 | > 1. Further, T1 = S1′ and T2 = S2′ . Thus, T1 ≡ T2 follows
+immediately from S1 ≡ S2
+◮ 𝛿 = sp and 𝜆 = br b Then, S1 sp:br b S1.(sc¬b, 𝜌 1, 𝜇1 ) and S2 sp:br b S2.(sc¬b, 𝜌 2, 𝜇2 ). Clearly,
+T2 = S2.(sc¬b, 𝜌 2, 𝜇2 ) ≡ S1.(sc¬b, 𝜌 1, 𝜇1 ). The case of 𝛿 = br and 𝜆 = br b is similar.
+◮ All other cases Because 𝑃 pc has only a single successor sc, and only modiﬁes the executing
+state, it is clear from S1′ ≡ S2′ and both executing states being in sc, that T1 ≡ T2 .
+
+B Missing Proofs from Section 4
+Lemma 3
+Proof. The ⊇ direction for terminating behavior is immediate: : t ⊆ : ∗ . For diverging behavior, consider any (𝑑 :𝑙) with T 𝑑 :𝑙 t ∞. By deﬁnition, there is T 𝑑 :𝑙 t V 𝑒 :𝑘 t ∞. Notably, 𝑑 :𝑙 t
+cannot do stuttering transitions, thus there are transitions T 𝛿0 :𝜆0 . . . 𝛿𝑛 :𝜆𝑛 V and 𝜆0. . . . .𝜆𝑛 = 𝑙,
+𝛿 0. . . . .𝛿𝑛 = 𝑑. Further, if there is T 𝑑 :𝑙 t V then also (S, T ) 𝑒 :𝑘 ⊳ 𝑑 :𝑙 (U , V ). Thus, S 𝑒 :𝑘 s U and
+V ≺ U . By coinduction, V 𝑒 :𝑘 ∞, which completes this direction.
+For ⊆, be given the proof that justiﬁes T ≺ S. Show that when T 𝑑 :𝑙 ∞ (T 𝑑 :𝑙 ∗ X , X ﬁnal), then
+(either T = X are ﬁnal, or) there is T 𝑓 :𝑚 t V ≺ U , with V 𝑒 :𝑘 t ∞ (V 𝑒 :𝑘 ∗t X ) so that 𝑙 = 𝑚.𝑘 and
+𝑑 = 𝑓 .𝑒 (𝑙 = 𝑚.𝑘 and 𝑑 = 𝑓 .𝑒).
+To do so, we ﬁrst show the following: For every T ≺ S with T 𝑑 :𝑙 ∗ X (note that X need not be
+ﬁnal), either T 𝑓 :𝑚 ∗ V 𝑒 :𝑘 ∗ X so that T 𝑓 :𝑚 t V or there is a proof node h ≺ , ⊳T ≺S ⊢ X ≺t S : 𝑑i.
+We do so by induction on the structure of T 𝑑 :𝑙 ∗ X . For the base case (T 𝜀 :𝜀 ∗ T ), we already know
+that the proof has a node h ≺ , ⊳T ≺S ⊢ T ≺t S : 𝑑i for justiﬁcation of T ≺ S. For the inductive case,
+consider T 𝑑 :𝑙 ∗ X ′ 𝛿 :𝜆 X . Then, by induction, either T 𝑓 :𝑚 t V 𝑒 :𝑘 ∗ X ′ or there is a proof node
+h ≺ , ⊳T ≺S ⊢ X ′ ≺t S : 𝑑i. In the ﬁrst case, we are done. In the second case, we do case distinction
+by the rule that derives h ≺ , ⊳T ≺S ⊢ X ′ ≺t S : 𝑑i. In case of rule direct-tf, we get T 𝑑 :𝑙 t X ′
+(because the proof also derives a source sequence). Otherwise, the case is rule tgt. In that case,
+𝛿
+⇒ h ≺ , ⊳T ≺S ⊢ X ′ ≺t S : 𝑑i as desired.
+h ≺ , ⊳T ≺S ⊢ X ≺t S : 𝑑.𝛿i =
+Then, we utilize this to ﬁrst prove the slightly diﬀerent statement: For every T ≺ S with T 𝑑 :𝑙 ∞
+(T 𝑑 :𝑙 ∗ X , X ﬁnal), (either T = X is ﬁnal, or) there is T 𝑓 :𝑚 t V ≺ U , with V 𝑒 :𝑘 ∞ (V 𝑒 :𝑘 ∗ X )
+so that 𝑙 = 𝑚.𝑘 and 𝑑 = 𝑓 .𝑒 (𝑙 = 𝑚.𝑘 and 𝑑 = 𝑓 .𝑒). Towards contradiction, assume it is not the
+case. Then, the previous fact yields us an inﬁnite chain of nodes in the proof tree, a contradiction
+to the well-foundedness of the proof: First, due to T 𝜀 :𝜀 ∗ T , h ≺ , ⊳T ≺S ⊢ T ≺t S : 𝜀i is part of the
+∗
+V ′ 𝛿 :𝜆 V 𝑒 :𝑘 ∞, 𝑓 = 𝛿 0. . . . .𝛿𝑛 imply that
+proof. And when by induction the transitions
+T 𝑓 :𝑚
+𝛿0
+𝛿𝑛
+the proof contains h ≺ , ⊳T ≺S ⊢ T ≺t S : 𝜀i ⇐== . . . ⇐== h ≺ , ⊳T ≺S ⊢ V ′ ≺t S : 𝑓 i, then it cannot be
+proven by rule direct-tf as that would create T 𝑓 :𝑚 t V . Thus, it must be proven via rule tgt
+𝛿
+which further requires h ≺ , ⊳T ≺S ⊢ V ′ ≺t S : 𝑓 i ⇐
+= h ≺ , ⊳T ≺S ⊢ V ≺t S : 𝑓 .𝛿i.
+Finally, we derive the result by coinduction, which yields V 𝑒 :𝑘 t ∞. With T 𝑓 :𝑚 t V , we compose T 𝑓 .𝑒 :𝑚.𝑘 t ∞.
+
+
+51:32
+
+Sören van der Wall and Roland Meyer
+
+C Missing proofs from section 5 and Transfer for Liveness Analysis
+We deﬁne the transfer functions for Liveness analysis on instructions. Write 𝐹𝑖 for 𝐹 pc with 𝑃 pc = 𝑖.
+
+
+
+𝑙
+𝑎 ∉𝑙
+
+
+
+𝐹𝑎 ≔ a[𝑥 ] ›sc 𝑙 = (𝑙 \ {𝑎}) ∪ {(a, n)} 𝑥 = n
+
+
+ (𝑙 \ {𝑎}) ∪ Mem)
+𝑥 =𝑏
+
+𝑙
+
+𝑥 = n ∈ |a|, (a, n) ∉ 𝑙
+
+
+
+𝐹 a[𝑎] ≔ 𝑥 ›sc 𝑙 = (𝑙 \ {(a, n)}) 𝑥 = n ∈ |a|, (a, n) ∈ lm
+
+
+𝑙 ∪ {𝑏}
+𝑥 =𝑏
+
+
+𝐹 nop›sc 𝑙 = 𝑙
+(
+
+𝐹𝑎 ≔ 𝑏 ⊕𝑐 ›sc 𝑙 =
+
+(𝑙 \ {𝑎}) ∪ {𝑏, 𝑐} 𝑎 ∈ 𝑙
+𝑙
+𝑎 ∉ lr
+
+𝐹 br 𝑎›sct , scf 𝑙 = 𝑙 ∪ {𝑎}
+𝐹 ret 𝑙 = X0 = Mem
+
+Remaining cases for Theorem 7
+◮ h𝑎 ≔ 𝑏 ⊕ 𝑐 ›sc, nop›sc i For the ﬁrst part, we have 𝑡 1 •:• 𝑣 1 and need to show 𝑠 1 •:• 𝑢 1 and
+𝑣 1 ≺ 𝑢 1 . The former is immediate from semantics. For the latter, we know that 𝑎 ∉ X pc because
+the instruction was replaced by nop. The transfer of X pc along 𝑖 is then 𝐹 pc (X pc) = X pc
+because an assignment to a non-live register does not make any registers live. Together with
+(bwd), we get 𝐹 pc (X pc) = X pc ⊇ 𝐹 sc (X sc). Because registers and memory of 𝑡 1 and 𝑣 1 are
+equal and 𝑠 1 and 𝑢 1 only diﬀer on 𝑎, 𝑡 1 ≺ 𝑠 1 implies 𝑣 1 ≺ 𝑢 1 because 𝑎 ∉ X pc ⊇ 𝐹 sc (X sc). For
+the second part, further assume 𝑠 2 •:• 𝑢 2 . We need to show that 𝑡 2 •:• 𝑣 2 and 𝑣 2 ≺ 𝑢 2 . The
+former is again immediate from semantics. For the latter, we have the same arguments as for
+the ﬁrst part: Memory and register contents of 𝑡 2 and 𝑣 2 are equal and 𝑠 2 and 𝑢 2 only diﬀer in 𝑎.
+◮ a[𝑏] ≔ 𝑐 ›sc, a[𝑏] ≔ 𝑐 ›sc There are two subcases - either safe or unsafe store.
+For safe store we get 𝑡 1 •:st n 𝑣 1 and since 𝑏 ∈ 𝐹 pc (X pc), 𝜌𝑡1 𝑏 = 𝜌𝑠1 𝑏, so 𝑠 1 •:st n 𝑢 1 . Also,
+𝐹 pc (X pc) ∪ {(a, n)} ≥ X pc ≥ 𝐹 sc (X sc) and 𝜇𝑡1 = 𝜇 𝑣1 and 𝜇𝑠1 = 𝜇𝑢1 on all slots except (a, n).
+But due to 𝑐 ∈ 𝐹 pc (X pc), we also have 𝜇𝑡1 a n = 𝜇 𝑣1 a n, so 𝑣 1 ≺ 𝑢 1 . Further 𝑡 2 •:st n 𝑣 2 and
+• ⊳𝑡2 ≺𝑠2 • are a given.
+For unsafe store we have an analogue proof, except both directives are su b m.
+◮ a[𝑏] ≔ 𝑐 ›sc, nop›sc Analogue to the previous case, except 𝜅 = • and the argument for 𝜇𝑡1 a n =
+𝜇 𝑣1 a n does not hold anymore. However, since (a, n) ∉ X pc ≥ 𝐹 sc (X sc), we don’t need it for
+𝑣 1 ≺ 𝑢1 .
+◮ 𝑎 ≔ a[𝑏] ›sc, 𝑎 ≔ a[𝑏] ›sc and 𝑎 ≔ a[𝑏] ›sc , nop›sc The argumentation is analogue to the previous
+two cases.
+◮ nop›sc, nop›sc We get 𝑡 1 •:• 𝑣 1 and 𝑠 1 •:• 𝑢 1 . Also, 𝐹 pc (X pc) = X pc ≥ 𝐹 sc (X sc) and 𝜌𝑡1 = 𝜌 𝑣1
+and 𝜌𝑠1 = 𝜌𝑢1 , so 𝑣 1 ≺ 𝑢 1 . Further 𝑡 2 •:• 𝑣 2 and • ⊳𝑡2 ≺𝑠2 • are a given.
+◮ 𝑎 ≔ 𝑏 ⊕ 𝑐 ›sc, 𝑎 ≔ 𝑏 ⊕ 𝑐 ›sc We get 𝑡 1 •:• 𝑣 1 and 𝑠 1 •:• 𝑢 1 . Also, 𝐹 pc (X pc) ∪ {𝑎} ≥ X pc ≥
+𝐹 sc (X sc) and 𝜌𝑡1 = 𝜌 𝑣1 and 𝜌𝑠1 = 𝜌𝑢1 on all registers except 𝑎. But due to 𝑏, 𝑐 ∈ 𝐹 pc (X pc), we
+also have 𝜌𝑡1 𝑎 = 𝜌 𝑣1 𝑎, so 𝑣 1 ≺ 𝑢 1 . Further 𝑡 2 •:• 𝑣 2 and • ⊳𝑡2 ≺𝑠2 • are a given.
+◮ ret No transition can be made by 𝑡 1 , the case does not exist.
+◮ br 𝑎 ›sct, scf , br 𝑎 ›sct, scf We get T1.𝑡 1 sp¬b:br ¬b T1.𝑣 1,b.𝑣 1,¬b = V1 where b = (𝜌𝑡1 𝑎 == 0) and by
+𝑎 ∈ 𝐹 pc (X pc), 𝜌𝑡1 𝑎 = 𝜌𝑠1 𝑎 so S1.𝑠 1 sp¬b:br b S1.𝑢 1,b.𝑢 1,¬b = U1 . Further, 𝐹 pc (X pc) ≥ X pc ≥
+𝐹 scb (X scb ). Thus, 𝑣 1,b ≺ 𝑢 1,b and 𝑣 1,¬b ≺ 𝑢 1,¬b . Further, if S2 sp¬b:br ¬b U2 , by same arguments,
+we have T2 sp¬b:br ¬b V2 and sp¬b ⊳𝑡2 ≺𝑠2 sp¬b.
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:33
+
+D Additional Material and Missing proofs for Section 6
+Rules D.1: Shuffle Semantics
+move
+
+fill
+
+𝑃 pc = 𝑎 ≔ 𝑏 ›sc
+
+𝑃 pc = 𝑎 ≔ stk[l] ›sc
+
+(pc, 𝜌, 𝜇) •:• (sc, 𝜌 [𝑎 ↦→ 𝜌 𝑏], 𝜇)
+
+(pc, 𝜌, 𝜇) •:ld l (sc, 𝜌 [𝑎 ↦→ 𝜇 stk l], 𝜇)
+
+spill
+
+𝑃 pc = stk[l] ≔ 𝑎 ›sc
+(pc, 𝜌, 𝜇) •:st l (sc, 𝜌, 𝜇 [(stk, l) ↦→ 𝜌 𝑎])
+Missing rules for 𝑃 :: [𝑃] ra
+Rules D.2: Basic
+poison-nop
+
+healthy-branch
+
+𝑃 𝑠 = nop›sc
+
+𝑠 •:• 𝑢
+
+𝑡 •:• 𝑣
+
+𝑃 𝑠 = br 𝑏 ›sct, scf
+
+ps 𝑏 = h 𝑠 br:br b 𝑢
+
+𝑡 br:br b 𝑣
+
+(𝑠, 𝑡, ps) br:br b :: br:br b (𝑢, 𝑣, ps)
+
+(𝑠, 𝑡, ps) •:• :: •:• (𝑢, 𝑣, ps)
+poison-asgn
+
+𝑃 𝑠 = 𝑎 ≔ 𝑏 ⊕ 𝑐 ›sc
+
+𝑠 •:• 𝑢
+
+𝑡 •:• 𝑣
+
+pv = (ps 𝑏 = ps 𝑐 = h) ? h : p
+
+(𝑠, 𝑡, ps) •:• :: •:• (𝑢, 𝑣, ps[𝑎 ↦→ pv])
+Rule poison-asgn propagates poison values for assignments. Notice that weakly poisoned values become poisoned because the operator’s result value is most likely a non-zero value. Thus,
+only if both arguments are healthy, we propagate h to the assigned register and p otherwise.
+healthy-branch forbids weakly poisoned branching conditions even though they are safe to
+leak. This is to avoid that 𝑃 and [𝑃] ra arrive at diﬀerent program points (up to Φ). Branching
+with weakly poisoned registers could be supported by letting one state speculate while the other
+does regular branching to keep them at the same program point. However, this would violate the
+condition |S| = |T | and leads to a less intuitive product deﬁnition.
+Lemma 4
+Proof. We do a case distinction on the transition rule for (S, T, P) 𝛾 :𝜅 ::𝛿 :𝜆 (U , V , Q). To that
+end, let P = P′.ps and Q = Q ′.ps′ , U = U ′.𝑢 and V = V ′.𝑣, and S = S ′.𝑠 and T = T ′.𝑡. Let further
+be 𝑖 = 𝑃 𝑠 and 𝑖 ′ = [𝑃] ra 𝑡. For all cases except poison-rollback and healthy-spec it suﬃces to
+′
+show that 𝑢 Ψps 𝑣. All those rules only modify the top states and poison values, so Q ′ = Q ′ . The
+′
+Q
+deﬁnition of Ψ is then satisﬁed from S ′ ΨQ T ′ .
+We ﬁrst do the separate two cases who change the size of the speculating states.
+◮ healthy-spec Then, 𝑖 = br 𝑏, ps 𝑏 = h, and Q = P′.ps.ps. Further, 𝑢 and 𝑠 as well as 𝑡 and
+𝑣 are fully equal except for the program counter. Because 𝑠 Ψps 𝑡 and Ψps is indiﬀerent to the
+program counter, 𝑢 Ψps 𝑣.
+′
+◮ poison-rollback Then, U = S ′ ΨP T ′ = V .
+Now to the other cases.
+◮ poison-fill, poison-spill, poison-move, poison-shuffle-sfence, poison-sfence, poison-slh,
+poison-nop, and healthy-branch ps′ = ps. Further, 𝑢 and 𝑠 as well as 𝑡 and 𝑣 are fully equal
+except for the program counter. Because 𝑠 Ψps 𝑡 and Ψps is indiﬀerent to the program counter,
+𝑢 Ψps 𝑣.
+
+51:34
+
+Sören van der Wall and Roland Meyer
+
+◮ poison-load-stkunsafe, poison-load-safe, and poison-load-unsafe Then, 𝑖 = 𝑎 ≔ a[𝑏]
+and ps′ = ps[𝑎 ↦→ ps]. Further, 𝑢 and 𝑠 as well as 𝑡 and 𝑣 are equal except for the program
+′
+counter and 𝑎 as well as 𝑎 ′ = Ψ 𝑣 𝑎. But 𝑎 is poisoned in ps′ , so Ψps is indiﬀerent to its value,
+ps′
+𝑢 Ψ 𝑣.
+◮ healthy-load-safe Then, 𝑖 = 𝑎 ≔ a[𝑏] and n = 𝜌𝑠 𝑏 and ps′ = ps[𝑎 ↦→ ps a n] ≤ ps[𝑎 ↦→ ps].
+Further, 𝑢 and 𝑠 as well as 𝑡 and 𝑣 are equal except for the program counter and 𝑎 as well as
+𝑎 ′ = Ψ 𝑣 𝑎. The value of 𝑎 is 𝜇𝑠 a n and of 𝑎 ′ is 𝜇𝑡 a n. But 𝑎 has the poison value of ps for (a, n)
+′
+in ps′ , so 𝑢 Ψps 𝑣 follows from 𝑠 Ψps 𝑡.
+◮ healthy-load-unsafe Analogue to the previous case, but (a, n) swapped to (b, m).
+◮ poison-store-stkunsafe Then, 𝑖 = a[𝑏] ≔ 𝑐 and 𝛾 = su a l and 𝛿 = su stk m and Ψ 𝑣 𝑑 =
+(stk, m). We get ps′ = ps[𝑑, (stk, m) ↦→ p]. Further, values of 𝑢 and 𝑠 are equal except for 𝑑
+and values of 𝑡 and 𝑣 are equal except Ψ 𝑣 𝑑 = (stk, m). Again, those are poisoned in ps′ , so
+′
+𝑢 Ψps 𝑣 follows from 𝑠 Ψps 𝑡.
+◮ poison-store-safe Then, 𝑖 = a[𝑏] ≔ 𝑐 and 𝜌𝑠 𝑏 = k and 𝜌𝑡 (Ψ 𝑡 𝑏 = 0 due to weak poisonedness. We get ps′ = ps[(a, k), (a, 0) ↦→ p]. Further, values of 𝑢 and 𝑠 are equal except for (a, k)
+′
+and values of 𝑡 and 𝑣 are equal except (a, 0). Again, those are poisoned in ps′ , so 𝑢 Ψps 𝑣 follows
+from 𝑠 Ψps 𝑡.
+◮ poison-store-unsafe Analogue to the previous case, but k swapped to l.
+◮ healthy-store-safe Then, 𝑖 = a[𝑏] ≔ 𝑐 and 𝜌𝑠 𝑏 = 𝜌𝑡 (Ψ 𝑡 𝑏) = n ∈ |a| due to healthiness.
+Let further Ψ 𝑡 𝑐 = 𝑐 ′ . We get ps′ = ps[(a, n) ↦→ ps 𝑐]. Further, values of 𝑢 and 𝑠 are equal except
+for (a, k) and values of 𝑡 and 𝑣 are equal except (a, 0). The value of (a, n) in 𝑢 is 𝜌𝑠 𝑐 and in 𝑣 is
+′
+𝜌𝑡 𝑐 ′ . But (a, n) has the poison value of ps for 𝑐 in ps′ , so 𝑢 Ψps 𝑣 follows from 𝑠 Ψps 𝑡.
+◮ healthy-store-unsafe Analogue, but (a, n) swapped for (b, m).
+◮ poison-shuffle-slh Then, 𝑖 ′ = slh 𝑎 ′ , where Ψ 𝑠 𝑎 = Ψ 𝑡 𝑎 = 𝑎 ′ . We get ps′ = ps[𝑎 ↦→ wp]. 𝑡
+is equal to 𝑣 and if S is speculating, then ps′ is set to wp and 𝜌 𝑣 𝑎 ′ = 0. Otherwise, 𝑡 is equal to
+′
+𝑣 in values. In both cases, 𝑢 Ψps 𝑣 follows from 𝑠 Ψps 𝑡.
+
+Remaining transfer functions for 𝑃 :: [𝑃] ra
+𝐹 nop›sc ps = 𝐺𝑎′ ≔ 𝑏 ′ ›sc ps = 𝐺𝑎′ ≔ stk[l] ›sc ps = 𝐺 stk[l] ≔ 𝑏 ′ ›sc ps = ps
+𝐹 sfence›sc ps = h
+(
+ps pr 𝑏 = h
+𝐹 br 𝑏 ›sct , scf ps =
+p pr 𝑏 ≥ wp
+Lemma 6
+Proof. By induction, all transitions update poison types monotonically. For the induction step,
+consider S = S ′.𝑠 and T = T ′.𝑡. We do a case distinction on the transition rule for (S, T, XS,T ) 𝛾 :𝜅 ::𝛿 :𝜆
+(U , V , Q). To that end, let XS,T = P′.ps and Q = Q ′.ps′ , U = U ′.𝑢 and V = V ′.𝑣. Let further be
+𝑖 = 𝑃 𝑠 and 𝑖 ′ = [𝑃] ra 𝑡. We need to show for all cases except poison-rollback and healthy-spec
+that ps′ ≤ 𝐹𝑖 ps (respectively ps′ ≤ 𝐺𝑖 ′ ps for shuﬄing states). Then, by equation (fwd), ps′ ≤
+𝐹𝑖 ps ≤ X (𝑢, 𝑣) (respectively ps′ ≤ 𝐺𝑖 ′ ps ≤ X (𝑢, 𝑣)). All those rules only modify the top states
+and poison values, so P′ = Q ′ = XU ′ ,V ′ . Together, we get Q ≤ XU,V .
+We ﬁrst do the separate two cases who change the size of the speculating states.
+◮ healthy-spec Then, 𝑖 = br 𝑏, ps 𝑏 = h, and Q = P.ps. We have ps = 𝐹𝑖 ps ≤ X (𝑠, 𝑡). And
+because U = S.𝑢 and V = T.𝑣, P ≤ P, we have P.ps ≤ P.X (𝑠, 𝑡) = XU,V .
+◮ poison-rollback Then, U = S ′ and V = T ′ , and since XS,T = XS′ ,T ′ .ps, Q ′ = XU,V .
+Now to the other cases.
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:35
+
+◮ poison-fill, poison-spill, poison-move, and poison-shuffle-sfence ps′ = ps = 𝐺𝑖 ′ ps.
+◮ poison-sfence, poison-slh, poison-nop, and healthy-branch ps′ = ps = 𝐹𝑖 ps.
+◮ poison-load-stkunsafe, poison-load-safe, and poison-load-unsafe Then, 𝑖 = 𝑎 ≔ a[𝑏]
+and ps′ = ps[𝑎 ↦→ ps] = 𝐹𝑖 ps.
+◮ healthy-load-safe Then, 𝑖 = 𝑎 ≔ a[𝑏] and n = 𝜌𝑠 𝑏 and ps′ = ps[𝑎 ↦→ ps a n] ≤ ps[𝑎 ↦→
+ps] = 𝐹𝑖 ps.
+◮ healthy-load-unsafe Then, 𝑖 = 𝑎 ≔ a[𝑏] and 𝛾 = lu b m and ps′ = ps[𝑎 ↦→ ps b m] ≤
+ps[𝑎 ↦→ ps] = 𝐹𝑖 ps.
+◮ poison-store-stkunsafe Then, 𝑖 = a[𝑏] ≔ 𝑐 and 𝛾 = su a l and 𝛿 = su stk m and Ψ 𝑡 𝑑 =
+⊔
+(stk, m). We get ps′ = ps[𝑑, (stk, m) ↦→ p] ≤ ps[Mem ↦→
+ps 𝑐] [Reg, a ↦→ p] = 𝐹𝑖 ps.
+◮ poison-store-safe Then, 𝑖 = a[𝑏] ≔ 𝑐 and 𝜌𝑠 𝑏 = k and 𝜌𝑡 (Ψ 𝑡 𝑏 = 0 due to weak poisoned⊔
+ness. We get ps′ = ps[(a, k), (a, 0) ↦→ p] ≤ ps[Mem ↦→
+ps 𝑐] [Reg, a ↦→ p] = 𝐹𝑖 ps.
+◮ poison-store-unsafe Then, 𝑖 = a[𝑏] ≔ 𝑐 and 𝛾 = su a l and 𝜌𝑡 (Ψ 𝑡 𝑏 = 0 due to weak poi⊔
+sonedness. We get ps′ = ps[(a, l), (a, 0) ↦→ p] ≤ ps[Mem ↦→
+ps 𝑐] [Reg, a ↦→ p] = 𝐹𝑖 ps.
+◮ healthy-store-safe Then, 𝑖 = a[𝑏] ≔ 𝑐 and 𝜌𝑠 𝑏 = 𝜌𝑡 (Ψ 𝑡 𝑏 = n ∈ |a| due to healthiness. We
+⊔
+get ps′ = ps[(a, n) ↦→ ps 𝑐] ≤ ps[Mem ↦→
+ps 𝑐] [Reg, a ↦→ p] = 𝐹𝑖 ps.
+◮ healthy-store-unsafe Then, 𝑖 = a[𝑏] ≔ 𝑐 and 𝛿 = 𝛾 = su b m. We get ps′ = ps[(b, m) ↦→
+⊔
+ps 𝑐] ≤ ps[Mem ↦→ ps 𝑐] [Reg, a ↦→
+p] = 𝐹𝑖 ps.
+′
+◮ poison-shuffle-slh Then, 𝑖 = slh 𝑎 ′ , where Ψ 𝑠 𝑎 = Ψ 𝑡 𝑎 = 𝑎 ′ . We get ps′ = ps[𝑎 ↦→ wp] =
+𝐺𝑖 ′ ps.
+
+Full proof for Lemma 7
+Like for dead code elimination in Section 5, we need to prove that (≺, ⊳) (i) is a simulation (Deﬁnition 4), (ii) respects sec (Deﬁnition 2), and (iii) is snippy (Deﬁnition 6).
+The intermediary lemmas are proved subsequently in their own sections.
+Proof that (≺, ⊳) is sec-respecting. We required sec stk = L so when 𝑡 1 =sec 𝑡 2 , and 𝑠 1 Ψh 𝑡 1
+as well as 𝑠 2 Ψh 𝑡 2 , then 𝑠 1 and 𝑡 1 equal on all values in memory other than stk (remember that ps is
+not deﬁned on stk). Similarly, 𝑠 2 and 𝑡 2 equal on memory. So, 𝑠 1 =sec 𝑠 2 if and only if 𝑡 1 =sec 𝑡 2 . 
+Proof that (≺, ⊳) is a simulation. In order to prove that ≺ is a simulation (Deﬁnition 4), we
+ﬁrst need to show that for all initial 𝑡 of [𝑃] ra there is an initial 𝑠 for 𝑃 with 𝑡 ≺ 𝑠. Secondly, for all
+pairs of states T ≺ S, we need to derive h ≺ , ⊳T ≺S ⊢ T ≺t S : 𝜀i in Rules 4.1. For the initial states,
+let 𝑡 = (init′ , 𝜌 ′, 𝜇 ′ ). We construct 𝑠 = (init, 𝜌, 𝜇). First, we know from instruction matching, that
+Φ init = init′ , thus 𝑠 Φ 𝑡. We can then choose 𝜇 = 𝜇 ′ and 𝜌 𝑎 = JΨ init′ 𝑎K𝑡 .
+For the second part, consider T ≺ S. We need to provide a proof for h ≺ , ⊳T ≺S ⊢ T ≺t S : 𝜀i. The
+case where T is ﬁnal is trivial, so consider non-ﬁnal T and S. We need two small helping-lemmas
+that state that Φ-injected instructions and shuﬄe instructions of [𝑃] ra are preserved to the product.
+The proof of these we skip, but they rely on the fact that (Φ, Ψ) is poison-typable with X.
+Lemma
+8. Let T ≺ S, T
+ps′
+U ΨX X .
+
+𝛿 :𝜆
+
+X , and P.ps = XS,T . Then, (S, T, ps)
+
+𝛾 :𝜅 ::𝛿 :𝜆
+
+(U , X, ps′ ) with
+
+ps
+
+Lemma 9. Let U ΨX X and X 𝑑 :𝑙 ∗ V be shuﬄe
+only in [𝑃] ra . Then, 𝑃 :: [𝑃] ra has a unique
+ps′
+𝜀 :𝜀 ::𝑑 :𝑙 ∗
+′
+(U , V , ps ) with U ΨX V .
+execution (U , X, ps)
+Let T = T ′.𝑡 and S = S ′.𝑠, and X (𝑠, 𝑡) = ps. We sketch how to derive h ≺ , ⊳T ≺S ⊢ T ≺t S : 𝜀i.
+We will ﬁrst explore executions from T in [𝑃] ra with tgt, perform a directive transformation with
+direct-tf, replay the execution from S in 𝑃, and ﬁnally prove that the reached states belong to ≺ to
+end the proof with coind. First, we explore executions from T in [𝑃] ra with tgt. Every execution
+
+51:36
+
+Sören van der Wall and Roland Meyer
+
+in [𝑃] ra from T eventually enters a Φ-injected state. So we explore executions T 𝛿 :𝜆 X 𝑑 :𝑙 ∗ V ,
+where V is again Φ-injected but no intermediary state is. The explored executions have the shape
+of the teal and red paths of [𝑃] ra in Figure 4. We thus need to prove h ≺ , ⊳T ≺S ⊢ V ≺t S : 𝛿.𝑑 i. The
+next step is to perform directive transformation with ⊳T ≺S . But we deﬁned the transformation
+on Φ-intervals. So we ﬁnd the appropriate transitions for T 𝛿 :𝜆 X 𝑑 :𝑙 ∗ ′V in 𝑃 :: [𝑃] ra . For the
+ps
+ﬁrst transition, Lemma 8 yields (S, T, ps) 𝛾 :𝜅 ::𝛿 :𝜆 (U , X, ps′ ) so that U ΨX X . For the remaining
+transitions, there are two cases:
+and we can apply Lemma 9 for transitions
+◮ No rb occurs in 𝑑. Then, X 𝑑 :𝑙 ∗ V is shuﬄe-only,
+ps′′
+(U , X, ps′ ) 𝜀 :𝜀 ::𝑑 :𝑙 ∗ (U , V , ps′′ ) with U ΨX V . Together with the ﬁrst transition, 𝑃 :: [𝑃] ra can
+execute the transitions (S, T, ps) 𝛾 :𝜅 ::𝛿 :𝜆 (U , X, ps′ ) 𝜀 :𝜀 ::𝑑 :𝑙 ∗ (U , V , ps′′ ). This is precisely the red
+Φ-interval, so 𝛾 ⊳T ≺S 𝛿.𝑑. We can thus use direct-tf and are left proving h ≺ , ⊳T ≺S ⊢ V ≺s S : 𝛾i.
+However, (S, T, ps) 𝛾 :𝜅 ::𝛿 :𝜆 (U , X, ps′ ) already provides us the replay S 𝛾 :𝜅 U in 𝑃. We can
+use it with src, and it remains to show h ≺ , ⊳T ≺S ⊢ V ≺s U : 𝜀i. In order to use coind, we need
+to establish V ≺ U , i.e. U Φ V and U ΨX V . The condition U Φ V holds because it has been the
+condition
+for terminating exploration in [𝑃] ra . For the latter condition, we have already established
+ps′′
+U ΨX V . Thanks to Lemma 6, we also have XU ′ ,V ′ .ps′′ ≤ XU,V , where U = U ′.𝑢 and V = V ′.𝑣. We
+designed the lattice so that Ψps is monotonic in ps, so they yield U ΨX V . Thus, we get V ≺ U and
+can use coind.
+′ ′
+◮ Otherwise, let rb occur in 𝑑. Then, the explored execution from X is X 𝑑 :𝑙 ∗ Y rb:rb V
+with 𝑑 = 𝑑 ′.rb. Indeed, 𝑑 must end with rb, because V is already Φ-injected: When X = X ′.𝑥
+and U = U ′.𝑢, then V = X ′ . Further, X ′ and U ′ are already contained in T and S, respectively.
+Because S Φ T we also have U ′ Φ X ′ = V . So V is Φ-injected and exploration stopped
+upon
+ps′′
+discovering it. Again, by Lemma 9 there is (U , X, ps′ ) 𝜀 :𝜀 ::𝑑 :𝑙 ∗ (U , Y, ps′′ ) with U ΨX Y . By
+deﬁnition of 𝑃 :: [𝑃] ra , (U , Y, ps′ ) rb:rb :: rb:rb (U ′ , X ′ , XU ′ ,X ′ ). This is one of the teal Φ-intervals, so
+𝛾.rb ⊳T ≺S 𝛿.𝑑 ′ .rb. The remaining arguments for src and coind are similar to the previous case. 
+Corollary 1. For T ≺ S, (S, T, XS,T ) 𝑒 :𝑘 ::𝑑 :𝑙 ∗ (U , V , Q) is a Φ-interval iﬀ (S, T ) 𝑒 :𝑘 ⊳ 𝑑 :𝑙 (U , V ).
+
+Proof that (≺, ⊳) is snippy. In order to prove the simulation snippy, we are given the black
+parts of Figure 2. So, consider T1 ≺ S1 , T2 ≺ S2 , T1 ≡ T2 , and S1 ≡ S2 . Further, consider a simulation
+interval (S1, T1 ) 𝑒 :𝑘 ⊳ 𝑑 :𝑙 (U1, V1 ) and S2 𝑒 :𝑘 U2 . We need to prove (S2, T2 ) 𝑒 :𝑘 ⊳ 𝑑 :𝑙 (U2, V2 ). As
+simulation intervals are the same as Φ-intervals, we have the Φ-interval (S1 , T1, XS1,T1 ) 𝑒 :𝑘 ::𝑑 :𝑙 ∗
+(U1, V1, ps′ ), and want to prove that (S2, T2 , XS2 ,T2 ) 𝑒 :𝑘 ::𝑑 :𝑙 (U2, V2, ps′ ). We again split the interval
+′ ′
+′ ′
+into the instruction-matched transition and a shuﬄe sequence: (S1, T1 , XS1 ,S1 ) 𝛾 :𝜅 ::𝛿 :𝜆 (W1 , X1, ps′′ ) 𝑒 :𝑘 ::𝑑 :𝑙 ∗
+′
+(U1, V1, ps ). The diﬃcult part is to reproduce the instruction-matched transition from (S2 , T2, XS2,T2 ).
+Because XS1 ,T1 is only dependent on program counters, XS1 ,T1 = XS2,T2 .
+Lemma 10. There is a transition (S2, T2 , XS2 ,T2 ) 𝛾 :𝜅 ::𝛿 :𝜆 (U2, V2, ps′ ) in 𝑃 :: [𝑃] ra .
+′
+
+′
+
+′
+
+′
+
+We reproduce the second part of the Φ-interval, (W1, X1, ps′′ 1 ) 𝑒 :𝑘 ::𝑑 :𝑙 ∗ (U1, V1, ps′ 1 ). Once
+more, we perform case distinction on whether 𝑑 ′ and 𝑒 ′ follow the red or teal paths in Figure 4.
+◮ No rb occurs in 𝑑 ′ . In this case, 𝑑 ′ is shuﬄe-only and 𝑒 ′ = 𝜀. Because shuﬄe semantics are
+deterministic and all have the same directive •, the following lemma is straightforward to show.
+Together with Lemma 9, the shuﬄe sequence is reproduced from (W2 , X2, ps′ ).
+Lemma 11. If V1 ≡ V2 and 𝑃 V1 = sh›sc′ with shuﬄe-only V1 𝑑 :𝑙 ∗ X1 , then V2 𝑑 :𝑙 ∗ X2 .
+
+Indeed, we complete reproduction in this case: With (S2, T2, ps) 𝛾 :𝜅 ::𝛿 :𝜆 (W2 , X2, ps′′ ) from
+′ ′
+Lemma 10 and (W2 , X2, ps′′ 2 ) 𝜀 :𝜀 ::𝑑 :𝑙 ∗ (U2 , V2, ps′ ) from Lemmas 9 and 11, we constructed (S2, T2 , XS2 ,T2 ) 𝑒 :𝑘 ::𝑑
+(U2, V2, ps′ ).
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+′
+
+′
+
+′
+
+51:37
+
+′
+
+◮ Otherwise, let rb occur in 𝑑. Then, (W1 , X1, ps′′ ) 𝑒 :𝑘 ::𝑑 :𝑙 ∗ (U1, V1, ps′ ) is actually the teal
+′′ ′′
+path (W1 , X1 , ps′′ ) 𝜀 :𝜀 ::𝑑 :𝑙 ∗ (W1′ , X1′ , ps′′′ ) rb:rb :: rb:rb (U1, V1, ps′ ), where 𝑑 ′′ is a shuﬄe se′′ ′′
+quence. Same as in the previous case, we can reproduce (W2 , X2 , ps′′ ) 𝜀 :𝜀 ::𝑑 :𝑙 ∗ (W2′ , X2′ , ps′′′ ).
+rb:rb :: rb:rb
+′
+′
+′′′
+′
+The product can clearly execute (W2 , X2 , ps )
+(U2, V2, ps ) because |W2′ | = |X2′ | =
+𝑒 :𝑘 ::𝑑 :𝑙
+′
+′
+|W1 | = |X1 | > 1. Reproduction of (S2, T2 , XS2 ,T2 )
+(U2, V2, ps′ ) is done.
+
+Lemma 8
+Proof. By construction of the product. Case distinction on T1 𝛿 :𝜆 X1 . Throughout the proof,
+we assume Ψ T 𝑎 = 𝑎 ′ , Ψ T 𝑏 = 𝑏 ′ , and Ψ T 𝑐 = 𝑐 ′ .′ Further, we invariantly let T = T ′.𝑡, S = S ′.𝑠,
+ps
+X = X ′.𝑥, U = U ′.𝑢, Also 𝑃 T = 𝑖 ′ and 𝑃 S = 𝑖. S ΨX X follows from Lemma 4.
+◮ nop and asgn We skip nop. For asgn, let 𝑖 ′ = 𝑎 ′ ≔ 𝑏 ′ ⊕ 𝑐 ′ ›sc′ . Then 𝑖 = 𝑎 ≔ 𝑏 ⊕ 𝑐 ›sc . Clearly
+ps′
+there is U with S •:• U . Rule poison-asgn yields (S, T, ps) •:• :: •:• (U , X, ps′ ). U ΨX X
+follows from construction of Rule poison-asgn.
+◮ load For load, let 𝑖 ′ = 𝑎 ′ ≔ a[𝑏 ′ ] ›sc′ and 𝜆 = ld n. We have ps 𝑏 ≥ wp, thus 𝜌 T 𝑏 ′ = 0 or
+𝜌 T 𝑏 ′ = 𝜌 S 𝑏.
+⊲ 𝜌 S 𝑏 = m ∈ |a| Clearly there is U with S •:ld m U .
+poison-load-safe yields (S, T, ps) •:ld m :: •:ld n (U , X, ps′ ).
+⊲ 𝜌 S 𝑏 = m ∉ |a| Clearly there is U with S lu a 0:ld m U .
+poison-load-unsafe yields (S, T, ps) lu a 0:ld m :: •:ld n (U , X, ps′ ).
+◮ store For store, let 𝑖 ′ = a[𝑏 ′ ] ≔ 𝑐 ′ ›sc′ and 𝜆 = st n. We have ps 𝑏 ≥ wp, thus 𝜌 T 𝑏 ′ = 0 or
+𝜌 T 𝑏 ′ = 𝜌 S 𝑏.
+⊲ 𝜌 S 𝑏 = m ∈ |a| Clearly there is U with S •:st m U .
+poison-store-safe yields (S, T, ps) •:st m :: •:st n (U , X, ps′ ).
+⊲ 𝜌 S 𝑏 = m ∉ |a| Clearly there is U with S su a 0:st m U .
+poison-store-unsafe yields (S, T, ps) su a 0:st m :: •:st n (U , X, ps′ ).
+◮ load-unsafe For load-unsafe, let 𝑖 ′ = 𝑎 ′ ≔ a[𝑏 ′ ] ›sc′ and 𝜆 = ld n and 𝛿 = lu b m. We have
+ps 𝑏 ≥ wp, thus 𝜌 T 𝑏 ′ = 0 or 𝜌 T 𝑏 ′ = 𝜌 S 𝑏. Due to 0 ∈ |a|, only 𝜌 T 𝑏 ′ = 𝜌 S 𝑏 needs to be
+considered. We consider two cases:
+⊲ b ≠ stk There is U with S lu b m:ld m U .
+healthy-load-unsafe yields (S, T, ps) •:ld m :: •:ld n (U , X, ps′ ).
+⊲ b = stk There is U with S lu a 0:ld m U .
+poison-load-stkunsafe yields (S, T, ps) lu a 0:ld m :: •:ld n (U , X, ps′ ).
+◮ store-unsafe For store-unsafe, let 𝑖 ′ = a[𝑏 ′ ] ≔ 𝑐 ′ ›sc′ and 𝜆 = st n and 𝛿 = su b m. We
+have ps 𝑏 ≥ wp, thus 𝜌 T 𝑏 ′ = 0 or 𝜌 T 𝑏 ′ = 𝜌 S 𝑏. Due to 0 ∈ |a|, only 𝜌 T 𝑏 ′ = 𝜌 S 𝑏 needs to be
+considered. We consider two cases:
+⊲ b ≠ stk There is U with S su b m:st m U .
+healthy-store-unsafe yields (S, T, ps) •:st m :: •:st n (U , X, ps′ ).
+⊲ b = stk There is U with S su a 0:st m U .
+poison-store-stkunsafe yields (S, T, ps) su a 0:st m :: •:st n (U , X, ps′ ).
+◮ branch For branch, let 𝑖 ′ = br 𝑏 ′ ›sc′t, sc′f and 𝜆 = br b and 𝛿 = br. We have ps 𝑏 = h, thus
+𝜌 T 𝑏 ′ = 𝜌 S 𝑏. Then there is U with S br:br b U . healthy-branch yields (S, T, ps) •:br b :: •:br b
+(U , X, ps′ ).
+◮ spec For spec, let 𝑖 ′ = br 𝑏 ′ ›sc′t , sc′f and 𝜆 = br b and 𝛿 = sp. We have ps 𝑏 = h, thus 𝜌 T 𝑏 ′ = 𝜌 S 𝑏.
+Then there is U with S sp:br b U . healthy-spec yields (S, T, ps) sp:br b :: sp:br b (U , X, ps′ ).
+◮ sfence For sfence, let 𝑖 ′ = sfence›sc′ and 𝜆 = • and 𝛿 = •. Then |T | = 1 = |S|. Thus there is
+U with S •:• U . poison-sfence yields (S, T, ps) •:• :: •:• (U , X, ps′ ).
+
+51:38
+
+Sören van der Wall and Roland Meyer
+
+◮ slh For slh, let 𝑖 ′ = slh 𝑎 ′ ›sc′ and 𝜆 = • and 𝛿 = •. Thus there is U with S •:• U . poison-slh
+yields (S, T, ps) •:• :: •:• (U , X, ps′ ).
+
+Lemma 9
+Proof. Prove this for a single step, the rest is induction. Let further be U = U ′.𝑢 and X = X ′.𝑥.
+ps
+Let further be ps = (pr, pm). Let 𝑢 = (pc, 𝜌, 𝜇), 𝑥 = (pc′ , 𝜌 ′, 𝜇 ′ ), S ΨX X and [𝑃] ra pc′ = sir′ . We
+do case distinction on si.
+◮ 𝑎 ′ ≔ 𝑏 ′ ›r′ Then, 𝑥 = (pc′ , 𝜌 ′, 𝜇 ′ ) •:• (r′ , 𝜌 ′′ , 𝜇 ′ ) = 𝑣 with 𝜌 ′ [𝑎 ′ ↦→ 𝜌 ′ 𝑏 ′ ] = 𝜌 ′′ . By shuﬄe
+conformity, we know that there is 𝑏 with Ψ pc′ 𝑏 = 𝑏 ′ . Further, we know that Ψ r′ coincides
+ps
+with Ψ pc′ except for 𝑏. Also, ps = ps′ . By induction, S ΨX X , we have JΨ pc′ 𝑏K𝑣 = 𝜌 ′′ 𝑎 ′ =
+ps
+𝜌 ′ 𝑏 ′ = JΨ pc′ 𝑏K𝑥 = 𝜌 𝑏 as required for S ΨX V . poison-move yields the transition.
+◮ 𝑎 ′ ≔ stk[l] ›r′ Then, 𝑥 = (pc′, 𝜌 ′, 𝜇 ′ ) •:ld l (r′ , 𝜌 ′′ , 𝜇 ′ ) = 𝑣 with 𝜌 ′ [𝑎 ′ ↦→ 𝜇 stk l] = 𝜌 ′′ . By
+shuﬄe conformity, we know that there is 𝑏 with Ψ pc′ 𝑏 = l. Further, we know that Ψ r′ coincides
+ps
+with Ψ pc′ except for 𝑏, where Ψ r′ 𝑏 = 𝑎 ′ . Also, ps = ps′ . By induction, S ΨX X , we have
+ps
+′
+′′ ′
+′
+′
+JΨ pc 𝑏K𝑣 = 𝜌 𝑎 = 𝜇 stk l = JΨ pc 𝑏K𝑥 = 𝜌 𝑏 as required for S ΨX V . poison-fill yields the
+transition.
+◮ stk[l] ≔ 𝑏 ′ ›r′ Then, 𝑥 = (pc′ , 𝜌 ′, 𝜇 ′ ) •:st l (r′ , 𝜌 ′, 𝜇 ′′ ) = 𝑣 with 𝜇 ′ [(stk, l) ↦→ 𝜌 ′ 𝑏 ′ ] = 𝜇 ′′ .
+By shuﬄe conformity, we know that there is 𝑏 with Ψ pc′ 𝑏 = 𝑏 ′ . Further, we know that Ψ r′
+ps
+coincides with Ψ pc′ except for 𝑏, where Ψ r′ 𝑏 = l. Also, ps = ps′ . By induction, S ΨX X , we
+ps
+′
+′′
+′
+′
+′
+have JΨ pc 𝑏K𝑣 = 𝜇 stk l = 𝜌 𝑏 = JΨ pc 𝑏K𝑥 = 𝜌 𝑏 as required for S ΨX V . poison-spill
+yields the transition.
+ps
+◮ sfence›r′ Then |X ′ | = 0 and 𝑥 = (pc′ , 𝜌 ′, 𝜇 ′ ) •:• (r′ , 𝜌 ′, 𝜇 ′ ) = 𝑣. Also, ps = ps′ . 𝑠 ΨX 𝑥 implies
+ps
+𝑠 ΨX 𝑣 = V . poison-shuffle-sfence yields the transition.
+◮ slh 𝑎 ′ ›r′ If |X ′ | = 0, this case is fully analogue to the previous one. Thus, let |X ′ | ≥ 1. Then,
+𝑥 = (pc′, 𝜌 ′, 𝜇 ′ ) •:• (r′ , 𝜌 ′′, 𝜇 ′ ) = 𝑣 with 𝜌 ′ [𝑎 ′ ↦→ 0] = 𝜌 ′′ . By shuﬄe conformity, we know that
+ps
+ps
+Ψ pc′ = Ψ r′ . Also ps′ = (pr[𝑎 ↦→ wp], pm). Indeed, S ΨX X and JΨ pc′ 𝑎K𝑣 = 0 yields S ΨX V .
+poison-shuffle-slh yields the transition.
+
+Lemma 10
+Proof. By case distinction on (S1, T1, ps) 𝛾 :𝜅 ::𝛿 :𝜆 (U1, V1, ps′ ). For all cases, and 𝑖 ∈ {1, 2}: Let
+T𝑖 = T𝑖′.𝑡𝑖 , S𝑖 = S𝑖′.𝑠𝑖 , V𝑖 = V𝑖′.𝑣 𝑖 , and U𝑖 = U𝑖′.𝑢𝑖 , and 𝑡 1 ≡ pc′ ≡ 𝑡 2 as well as 𝑠 1 ≡ pc ≡ 𝑠 2 . Further, let
+[𝑃] ra pc′ = 𝑖 ′ and 𝑃 pc = 𝑖, and assume Ψ pc′ 𝑎 = 𝑎 ′ , Ψ pc′ 𝑏 = 𝑏 ′ , and Ψ pc′ 𝑐 = 𝑐 ′ if they occur in 𝑖
+and 𝑖 ′ . Finally, let XS1 ,T1 = XS2,T2 = P.ps. Please note, that ps′ is not dependent on values: Whenever
+the same rule in 𝑃 :: [𝑃] ra is executed, then the same ps′ is obtained. The arguments for equality
+of ps′ are thus skipped.
+◮ healthy-store-safe In this case, 𝑖 = a[𝑏] ≔ 𝑐 ›sc and 𝑖 ′ = a[𝑏 ′ ] ≔ 𝑐 ′ ›r′ . The presumptions
+for transition (S1, T1, ps) 𝛾 :𝜅 ::𝛿 :𝜆 (U1, V1, ps′ ) yield 𝑡 1 •:st n 𝑣 1 , and 𝑠 1 •:st n 𝑢 1 , and ps 𝑏 = h.
+Our assumption is that 𝑠 2 •:st n 𝑢 2 can be executed. The leaked address is n = 𝜌𝑠2 𝑏 ∈ |a|. Due
+ps
+to ps 𝑏 = h and S2 ΨX T2 , 𝜌𝑡2 𝑏 ′ = 𝜌𝑠2 𝑏 = n. This suﬃces for T2 •:st n V2 , and in turn for
+(S2, T2, ps) •:st n :: •:st n (U2, V2, ps′ ).
+◮ poison-load-stkunsafe Then, 𝑖 = 𝑎 ≔ a[𝑏] ›sc and 𝑖 = 𝑎 ≔ a[𝑏] ›sc . The presumptions yield
+𝑡 1 lu stk m:ld n 𝑣 1 , and 𝑠 1 lu b l:ld n 𝑢 1 , and ps 𝑏 = h. Our assumption is 𝑠 2 lu b l:ld n 𝑢 2 . Due to
+ps 𝑏 = h, 𝜌𝑡1 𝑏 ′ = 𝜌𝑠1 𝑏 = n = 𝜌𝑠2 𝑏 = 𝜌𝑡2 𝑏 ′ ∉ |a|. That justiﬁes T2 lu stk m:ld n V2 . That suﬃces
+for (S2 , T2, ps) lu b l:ld n :: lu stk m:ld n (U2, V2, ps′ ).
+◮ poison-nop and poison-asgn Trivial.
+◮ poison-store-stkunsafe Then, 𝑖 = a[𝑏] ≔ 𝑐 ›sc , 𝑡 1 su stk m:st n 𝑣 1 , and 𝑠 1 su b l:st n 𝑢 1 , and
+ps 𝑏 = h. Our assumption is 𝑠 2 su b l:st n 𝑢 2 . Due to ps 𝑏 = h, 𝜌𝑡1 𝑏 ′ = 𝜌𝑠1 𝑏 = n = 𝜌𝑠2 𝑏 =
+
+SNIP: Speculative Execution and Non-Interference Preservation for Compiler Transformations
+
+51:39
+
+𝜌𝑡2 𝑏 ′ ∉ |a|. That justiﬁes T2 lu stk m:ld n V2 . That suﬃces for (S2, T2 , ps) su b l:st n :: lu stk m:ld n
+(U2, V2, ps′ ).
+◮ poison-load-safe Then, 𝑖 = 𝑎 ≔ a[𝑏] ›sc , 𝑡 1 •:ld 0 𝑣 1 , and 𝑠 1 •:ld k 𝑢 1 , and ps 𝑏 = wp. Further 𝑠 2 •:ld k 𝑢 2 . Due to ps 𝑏 = wp, 𝜌 T2 𝑏 ′ = 0 ∈ |a| justiﬁes T2 •:ld 0 V2 . That suﬃces for
+(S2, T2, ps) •:ld k :: •:ld 0 (U2, V2, ps′ ).
+◮ poison-load-unsafe Then, 𝑖 = 𝑎 ≔ a[𝑏] ›sc , 𝑡 1 •:ld 0 𝑣 1 , and 𝑠 1 lu b l:ld k 𝑢 1 , and ps 𝑏 = wp.
+Further 𝑠 2 lu b l:ld k 𝑢 2 . Due to ps 𝑏 = wp, 𝜌 T2 𝑏 ′ = 0 ∈ |a| justiﬁes T2 •:ld 0 V2 . That suﬃces for
+(S2, T2, ps) lu b l:ld k :: •:ld 0 (U2, V2, ps′ ).
+◮ healthy-load-safe Then, 𝑖 = 𝑎 ≔ a[𝑏] ›sc , 𝑡 1 •:ld n 𝑣 1 , and 𝑠 1 •:ld n 𝑢 1 , and ps 𝑏 = h. Further
+𝑠 2 •:ld n 𝑢 2 . Due to ps 𝑏 = h, 𝜌 T1 𝑏 ′ = 𝜌 S1 𝑏 = n = 𝜌 S2 𝑏 = 𝜌 T2 𝑏 ′ ∈ |a| justiﬁes T2 •:ld n V2 . That
+suﬃces for (S2 , T2 , ps) •:ld n :: •:ld n (U2, V2, ps′ ).
+◮ healthy-load-unsafe Then, 𝑖 = 𝑎 ≔ a[𝑏] ›sc , 𝑡 1 lu b m:ld n 𝑣 1 , and 𝑠 1 lu b m:ld n 𝑢 1 , and ps 𝑏 =
+h. Further 𝑠 2 lu b m:ld n 𝑢 2 . Due to ps 𝑏 = h, 𝜌 T1 𝑏 ′ = 𝜌 S1 𝑏 = n = 𝜌 S2 𝑏 = 𝜌 T2 𝑏 ′ ∉ |a| justiﬁes
+T2 lu b m:ld n V2 . That suﬃces for (S2, T2, ps) lu b m:ld n :: lu b m:ld n (U2, V2, ps′ ).
+◮ poison-store-safe Then, 𝑖 = a[𝑏] ≔ 𝑐 ›sc , 𝑡 1 •:st 0 𝑣 1 , and 𝑠 1 •:st k 𝑢 1 , and ps 𝑏 = wp. Further 𝑠 2 •:st k 𝑢 2 . Due to ps 𝑏 = wp, 𝜌 T2 𝑏 ′ = 0 ∈ |a| justiﬁes T2 •:st 0 V2 . That suﬃces for
+(S2, T2, ps) •:st k :: •:st 0 (U2, V2, ps′ ).
+◮ poison-store-unsafe Then, 𝑖 = a[𝑏] ≔ 𝑐 ›sc , 𝑡 1 •:st 0 𝑣 1 , and 𝑠 1 su b l:st k 𝑢 1 , and ps 𝑏 = wp.
+Further 𝑠 2 su b l:st k 𝑢 2 . Due to ps 𝑏 = wp, 𝜌 T2 𝑏 ′ = 0 ∈ |a| justiﬁes T2 •:st 0 V2 . That suﬃces for
+(S2, T2, ps) su b l:st k :: •:st 0 (U2, V2, ps′ ).
+◮ healthy-store-unsafe Then, 𝑖 = a[𝑏] ≔ 𝑐 ›sc , 𝑡 1 su b m:st n 𝑣 1 , and 𝑠 1 su b m:st n 𝑢 1 , and ps 𝑏 =
+h. Further 𝑠 2 su b m:st n 𝑢 2 . Due to ps 𝑏 = h, 𝜌𝑡1 𝑏 ′ = 𝜌𝑠1 𝑏 = n = 𝜌𝑠2 𝑏 = 𝜌𝑡2 𝑏 ′ ∉ |a| justiﬁes
+T2 su b m:st n V2 . That suﬃces for (S2, T2 , ps) su b m:st n :: su b m:st n (U2, V2, ps′ ).
+◮ healthy-branch Then, 𝑖 = br 𝑏 ›sct, scf , 𝑡 1 br:br b 𝑣 1 , and 𝑠 1 br:br b 𝑢 1 , and ps 𝑏 = h. Further
+𝑠 2 br:br b 𝑢 2 . Due to ps 𝑏 = h, (𝜌𝑡1 𝑏 ′ == 0) = (𝜌𝑠1 𝑏 == 0) = b = (𝜌𝑠2 𝑏 == 0) = (𝜌𝑡2 𝑏 ′ == 0)
+justiﬁes T2 br:br b V2 . That suﬃces for (S2, T2, ps) br:br b :: br:br b (U2, V2, ps′ ).
+◮ healthy-spec Then, 𝑖 = br 𝑏 ›sct, scf , T1 sp:br b T1.𝑣 1 , and S1 sp:br b S1.𝑢 1 , and ps 𝑏 = h. Further
+S2 sp:br b S2.𝑢 2 . Due to ps 𝑏 = h, (𝜌 T1 𝑏 ′ == 0) = (𝜌 S1 𝑏 == 0) = b = (𝜌 S2 𝑏 == 0) = (𝜌 T2 𝑏 ′ == 0)
+justiﬁes T2 sp:br b T2.𝑣 2 = V2 . That suﬃces for (S2, T2, ps) sp:br b :: sp:br b (U2, V2, ps′ ).
+◮ poison-sfence Then, 𝑖 = sfence›sc , 𝑡 1 •:• 𝑣 1 , and 𝑠 1 •:• 𝑢 1 , and |T1 | = |S1 | = |S2 | = |T2 | = 1.
+Further 𝑠 2 •:• 𝑢 2 . |T2 | = 1 justiﬁes 𝑡 2 •:• 𝑣 2 . That suﬃces for (S2, T2 , ps) •:• :: •:• (U2 , V2, ps′ ).
+◮ poison-slh Then, 𝑖 = slh 𝑎 ›sc , T1 •:• V1 , and S1 •:• U1 . Further S2 •:• U2 . Semantics yield
+an appropriate V2 with T2 •:• V2 . That suﬃces for (S2, T2, ps) •:• :: •:• (U2, V2, ps′ ).
+◮ poison-rollback Then, T1 rb:rb T1′ = V1 , and S1 rb:rb S1′ = U1 . Further S2 rb:rb S2′ = U2 .
+Semantics yield T2 rb:rb T2′ = V2 . That suﬃces for (S2, T2 , P.ps) rb:rb :: rb:rb (U2, V2, P).
+◮ poison-fill, poison-spill, poison-move, poison-shuffle-sfence, and poison-shuffle-slh
+Not applicable due to deﬁnition of ≺, T1 ≺ S1 makes it impossible for T1 to be at a shuﬄe
+program counter.
+
+Lemma 11
+Proof. We do the induction step by case distinction on V1 •:𝜆 X1 . Let 𝑖 = 𝑃 V1 = 𝑃 V2 .
+◮ slh and move Then, 𝜆 = • and there is V2 •:• X2 by deﬁnition of semantics.
+◮ fill Then, 𝜆 = ld l and there is V2 •:ld l X2 by deﬁnition of semantics.
+◮ spill Then, 𝜆 = st l and there is V2 •:st l X2 by deﬁnition of semantics.
+◮ sfence Then, |V1 | = 1 = |V2 |. By deﬁnition, V2 •:• X2 .
+Received 2024-07-11; accepted 2024-11-07
+
+
+
+
