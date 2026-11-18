@@ -5,7 +5,7 @@ title: `specialize-singletons` keeps every body the kernel accepted acceptable
 kind: law
 origin: new
 req: 8
-status: draft
+status: blocked
 updated: 2026-11-18
 ---
 
@@ -18,7 +18,8 @@ updated: 2026-11-18
 > the projector guard; the DESIGN audit measured `fx2`, a non-projector the
 > guard leaves retyped, compiling and segfaulting (PRB-216,
 > `records/lenses/problems.md:2861`). §1 to §6 now take the whole class. §7 is
-> the audit of the first draft and stands as written.
+> the audit of the first draft and stands as written. §8 is the re-audit of
+> the revision, BLOCKED on its FLAG 1.
 
 ## 1. The obligation
 
@@ -244,9 +245,9 @@ re-check, and the gate.
 - **Costs:** about 95 lines in `specialize-singleton.chiral` measured as
   `libD/`'s diff (107 changed lines, the scratch probe's own names
   included), 4 in `front-load`, two callers adapted. One kernel check per
-  global per compile: 37 MB and about 0.26 s by the least run over the
-  compiler's 1,915 globals, within the compile's run-to-run spread, and 43 MB
-  on the compile's peak. Moves no emitted byte of the compiler (C1 == C2).
+  global per compile: 37 MB and 0.26 to 0.32 s over the compiler's 1,915
+  globals (the least run, and the re-audit's single run, §8), within the
+  compile's run-to-run spread, and 38 to 43 MB on the compile's peak. Moves no emitted byte of the compiler (C1 == C2).
 - **Forbids:** a `q0` on any binder with a relevant occurrence, by
   construction; and a `Sig` the kernel refuses leaving the pass, whatever the
   retype computes. The rule decides and the kernel judges, so the pass checks
@@ -322,7 +323,7 @@ over its scratch `lib/` and no compiler.
 | mutant | edit, in a scratch `lib/` | reddens | basis |
 |---|---|---|---|
 | M1 | the fixpoint returns its input, so every dict binder goes to `q0`: HEAD's rule | R2, R3, R4 | measured, `p2` column M1 and `libM1/` |
-| M2 | the occurrence walk reads a `case` scrutinee as erased | R2, R3, R4 | measured, `p2` column M2 |
+| M2 | the occurrence walk reads a `case` scrutinee as erased | R2, R3, R4 | measured, `p2` column M2, whose copy of the walk also drops the Pi, `t-tcon`, refinement and row arms (§8) |
 | M3 | a candidate stays only when its variable does not occur at all, with no callee credit | R5 (`drv-a`, `drv-b` at `w w`) and R2's driver read (0 of 76 at `q0`) | measured, `p2` column M3 |
 | M4 | `sp-run` returns the retyped `Sig` without the re-check | R6, every refusal read as an accept | by construction of R6; R6's refusals measured under M1 |
 | M5 | the re-check visits only the globals whose type the pass changed | R6: `the-pol` and `alloc-growing` go unnamed, since a type with no Pi binder is one the retype never changes | by reading the retype, which rewrites Pi binders alone; the holders' refusals measured under M1 |
@@ -499,3 +500,162 @@ session's.
 
 **Next step.** The session re-runs `element-design` on this row against FLAG 1,
 with `fx2.prog` and `fx3.prog` as inputs, and this design is re-audited.
+
+## 8. Design re-audit, 2026-11-18
+
+`pipeline-audit` at DESIGN level on the revision, at `8198972e`. **Verdict:
+BLOCKED.** Nothing is minted and the roster row stays `designed`.
+`git diff --stat 309d3d31 HEAD -- lib prog/compiler.prog bin` is empty,
+`bin/chirality-bin` is byte-identical to §2's `base.c1`, and the compiler's
+blob regenerated over `libD/` is byte-identical to §2's `D.blob`, so every
+probe below runs on what §2 measured. Each compile and run went one at a time
+under `tools/contain/contain.sh -m 1024 -t 900`. New probes sit beside §2's in
+the session scratchpad `le50/`: `fx6.prog`, `fx7.prog`, `fx8.prog`,
+`fx9.prog`, and `p4.prog`, which runs Shape D's pass beside a one-round
+mutant.
+
+**What holds.** Every citation §1 to §6 carries reads as stated:
+`specialize-singleton.chiral` at `:6-9`, `:92`, `:98-115`, `:124-141`,
+`:148-153`, `:154-158`, `:195`, `:197`, `:202`, `:205`, `:206`, `:207-210`,
+`:227`, `:229`, `:230-232`; `alloc-growing.chiral:18-24`,
+`mach.chiral:141-144`, `emit.chiral:9-15`, `alloc.chiral:20-21`;
+`strip-binder` at `kernel.chiral:681-685`, `qeq` at `:789`, `diag.chiral:371`,
+`qfits` at `qtt.chiral:40-44` with its `q0` arm at `:45`; `check` inside
+`load-def` at `loader.chiral:402` and inside `load-finish` at `:441`;
+`front-load` at `compile-front.chiral:510-518`; the probes' calls at
+`e186-capture-fields.prog:286` and `e256-closure-dispatch.prog:76`;
+`emitted-speed-arc.md:134`; X12's P4 at `emitted-speed-X12.md:189-204` with
+the closure line at `:198`; requirement 8 at `lowering-and-emit-arc.md:245`;
+its grant inside the 2026-10-07 note of `author-calls.md:708`; `:556`, `:749`
+and `:760` in `records/author-calls.md`; `N84` at `enforcement-arc.md:1691`
+and `N50` at `:604`; PRB-215 and PRB-216 at `problems.md:2853` and `:2861`;
+`verification.md:447`; `FD-200` at `findings.md:5925` and `FD-199` at
+`:5916`; `libD/`'s diff at 107 changed lines; the size bases 206, 253, 109
+and 107 lines. Not phantom: no root in `prog/` or `tools/` re-checks the
+`Sig` after the pass, as §7 found. The occurrence walk covers every `Term`
+constructor that carries a subterm (`lib/surface/syntax.chiral:22-39`), so
+its default arm reaches leaves alone. No position sweep applies.
+
+**Re-run.**
+
+| run | result | peak |
+|---|---|---|
+| `fx2` by `D.c1` | compile exit 0; exit 42 | 18 MB |
+| `fx2` by today's binary | compile exit 0; SIGSEGV, exit 139 | 17 MB |
+| `p2` over `fx2`, `fx5`, `fx` | each column as §2's table reads it | 16 MB |
+| `M1.c1` over `fx2` | compile exit 1, `ops-apply: linear binder usage mismatch` | 8 MB |
+| `p3k0`, `p3k10` over the compiler's blob | 1,915 globals; user 1.80 s and 4.95 s, so 0.32 s a re-check | 118 MB, 491 MB |
+| full compile of `D.blob`, today's binary and `D.c1` | user 3.17 s and 3.67 s | 643 MB, 681 MB |
+
+So the re-check costs 37 MB, and 0.32 s in this single run against §2's
+least-of-four 0.26 s; the compile's peak rises 38 MB here against §2's 43.
+§4 D's costs now carry both.
+
+**The retype gets accepted programs wrong, measured.** The rule reads every
+occurrence of a candidate's variable inside its own global's body. It never
+reads where that global is itself named as a value. Once a binder of `drv`
+earns `q0`, a bare `drv`, or an application of `drv` that stops short of the
+retyped slot, carries a Pi at `q0` into a position typed at the declared
+quantity, and `qeq` at `kernel.chiral:789` refuses the holder.
+
+| probe | the program | raw load | `p2`: D | `D.c1` | today's binary |
+|---|---|---|---|---|---|
+| `fx6` | `drv` reaches the dict only through a projector, and `compile-main` passes `drv` bare to `app2 : (-> (-> Ops I64 I64) Ops I64 I64)` | accepts | refuses `compile-main` on type mismatch | compile exit 1, `compile-main: type mismatch` | compile exit 0; exit 42 |
+| `fx8` | the same `drv` stored bare in a field of `Box`, built twice so `Box` is no singleton | accepts | refuses `compile-main` on type mismatch | compile exit 1, the same | compile exit 0; exit 42 |
+| `fx7` | `(def drv2 (-> Ops I64 I64) drv)`, an alias | accepts | refuses `drv2` on type mismatch | compile exit 1, `drv2: type mismatch` | compile exit 1, `extern does not lower: body is not a lambda chain` |
+
+`fx6` and `fx8` lower and exit 42 under the shipping pass and are refused
+under Shape D. The refusal names the holder and a type mismatch; the cause is
+the pass's retype of `drv`, and the program lowers once `drv` keeps its
+quantity. §5 turned down Shape F because it "refuses programs that lower";
+Shape D does the same for this class, and §4 D's "Forbids: a `q0` on any
+binder with a relevant occurrence, by construction" does not hold, since a
+bare reference to the retyped global is a relevant use the rule never reads.
+No gate row reaches it: R1 to R8 pass on `libD/` as it stands.
+
+**The fixpoint's iteration has no falsifier.** Over the compiler and every
+fixture the fixpoint drops its candidates in its first round and stops in its
+second (§2; `p2` reads `rounds 2` on each). `fx9` makes a drop propagate:
+`use-d` scrutinizes the dict, and `drv-c` passes the dict to `use-d`. `p4`'s
+mutant M6 runs one round and stops.
+
+| input | D | M6, one round |
+|---|---|---|
+| `prog/compiler.prog` | accepts | accepts |
+| `fx`, `fx2`, `fx5` | accepts | accepts |
+| `fx9` | accepts | refuses `drv-c` on linear binder usage |
+
+`fx9` by `D.c1` exits 42 and by today's binary exits 139, a further PRB-216
+instance Shape D repairs. M6 is red on `fx9` alone, which no row holds, so
+the gate as drawn passes a rule that refuses `fx9`. M1 (zero rounds) is the
+only iteration mutant §5 carries.
+
+**The mutants.** M1 reddens R2 to R4 and R6's compile-side reading, re-run
+above through `p2` and `M1.c1`. `p2`'s M1 column retypes the lifted field
+bodies too (`head-all` over the list with `lifted` appended), so `libM1/` is
+the faithful HEAD rule and R6's expected names rest on it and on §7's `p1`
+shipping column. M2 reddens R2 to R4 as stated; `p2`'s copy of the walk also
+drops the Pi, `t-tcon`, refinement and row arms, and the scrutinee is the edit
+every reddened row turns on, so the basis cell now says so. M3 reddens R5 and
+R2's driver read as stated. M4 and M5 redden R6 by the reading §5 gives:
+without the re-check R6 reads an accept, and a re-check over changed types
+alone misses `the-pol` and `alloc-growing`, whose types carry no Pi the
+retype rewrites.
+
+**FIXes, in place.**
+- §4 D's costs: 0.26 to 0.32 s a re-check and 38 to 43 MB on the peak.
+- The M2 basis cell names what `p2`'s copy drops beyond the scrutinee.
+- Frontmatter `status: draft` to `blocked`; the header notes this section.
+
+**FLAGs.**
+
+FLAG 1, for the session, blocking. **Shape D's retype refuses accepted
+programs that lower today, and the gate cannot see it.** `fx6` and `fx8` exit
+42 under the shipping binary and fail to compile under `D.c1`. The rule needs
+a second reading: a candidate `(h, k)` also drops wherever `h` occurs other
+than as the head of an application reaching slot `k`. That reading, applied
+inside the same greatest fixpoint, covers `fx6`, `fx7` and `fx8`; it is the
+session's to measure over the compiler (the 27 binders kept at `q0`,
+`C1 == C2`) and the fixtures. The gate owes a row for a bare reference
+(`fx6` or `fx8`) with a mutant that drops the new reading, and a row for a
+propagated drop (`fx9`) with M6. *Question, verbatim:* "Does the redesigned
+retype drop a candidate wherever its global is named other than as an
+application head reaching that slot, and do `fx6`, `fx8` and `fx9` with M6
+and a bare-reference mutant join the gate?"
+
+FLAG 2, for the session to reconcile, non-blocking on its own. **The
+re-check's placement inside the compiler engages two settled rows §5 does
+not cite.** PRB-70 (`records/lenses/problems.md:982`), ruled 2026-09-08 by the
+author, keeps the TAL checker outside the compiler closure and removed the
+optimizer's in-compiler `re-check`. `records/author-calls.md:558`, ruled (a)
+on 2026-10-03, places the in-compile value check in the checker's process on
+the derivation "a value check inside the compiler judges its own rewrites,
+against the author's *Nothing should ever check itself* (`:556`)". Shape D
+calls the kernel's `check` from inside the compiler and reads `:556` as
+supporting that. The kernel already runs inside the compiler at load
+(`loader.chiral:402`), so the re-check adds no module to the closure; that
+distinction is the design's to state. *Question, verbatim:* "Does the
+in-compiler kernel re-check stand against PRB-70's ruling and the derivation
+recorded at `:558`, on the ground that the loader's own check already runs in
+the compiler, or does it move to the checker's process?"
+
+**Tier.** §5 and question 2 cite `.planning/protocol/reconcile.md:102-127`
+for the 2026-09-29 ruling, an agent-tier citation in a human-tier artifact.
+The same citation stands in at least nine decision docs under
+`docs/decisions/` and no human-tier home of that ruling was found by `grep`
+over `docs/` and `records/`; noted, and left for the tree-wide fix.
+
+**Prior art.** Unchanged since §2: `FD-200` pins the re-check's precedent;
+the retype's rule as dead-argument elimination over a call graph (LLVM
+DeadArgumentElimination, the absence half of GHC's demand analyser) stays
+unpinned, queued as research MO204, and nothing here waits on it. The bare
+reference of FLAG 1 is the case those passes answer by keeping a function's
+signature whenever its address escapes, unverified until MO204 pins it.
+
+**Owed outside this run.** `enforcement/N84` stays blocked on this row and is
+cited only. PRB-216's evidence lacks `fx6`, `fx8` and `fx9`; adding them is
+the session's.
+
+**Next step.** The session re-runs `element-design` on this row against FLAG 1
+and FLAG 2, with `fx6.prog`, `fx8.prog` and `fx9.prog` as inputs, and this
+design is re-audited.
