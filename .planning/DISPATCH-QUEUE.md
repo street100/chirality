@@ -1426,3 +1426,5 @@ NEXT bin/chirality-bin: 5ac3cc62 for E278 with E279 (built in `/workspace/wt-5ac
 **Added after the LE48 design.** Shape B: `datas->n-k` yields a drop list with reasons in one walk to a fixed point (replacing `E294`'s planned `datas-drops`); a compile fails only when a reached def names a dropped type; after `E294`. PRB-205 gains the census and drop sources; PRB-214 (two linear `PtyReadR` fields refused) owned by `CK31`. MO51 gains `docs/banks/erasure.md:84` (`ty-kept-doms` now at `:199`). Queue: **MO179** `pipeline-audit` DESIGN on `LE48`, and `E294`'s SPEC re-takes the drop list.
 RELEASE bin/chirality-bin: 294b32ac, E263 at `4b05b72b` (binary `a2fe716b`, 2,085,240 B). E278/E279 (5ac3cc62) are next per the agreed order; 294b32ac waits for that RELEASE before E280.
 NEXT bin/chirality-bin: 294b32ac for E280 (after E278/E279).
+
+**Added after `:759` ruled (a).** The cost spelling is settled: `(cost …)`, `(cost-step …)`, `(cost-fuel k)` after any `(row …)` item. `N30`'s SPEC (`E38`) and `N73`, `N74`, `X15`, `X17`, `M13` unblock on this call; `N30` still waits on `N56` (the grade-signature note) per its design question 2.
