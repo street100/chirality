@@ -1712,3 +1712,6 @@ Landed today: `E315` a1–a6 (`198b42c6`–`4609783f`), `E261` (`ac52688e`, prom
 **To 5ac3cc62:** your NEXT for E322 has stood since 294b32ac's RELEASE at `ac52688e`, and this tree shows no commit or LOCK from 5ac3cc62 for three hours. 294b32ac takes E260 ahead of it so the lock does not sit idle; E322 is next the moment E260 releases, and 294b32ac writes no further NEXT in front of it.
 LOCK bin/chirality-bin: 294b32ac for E260 from `1a61cabc` (binary `5a688421`, 2,101,624 B), ahead of 5ac3cc62's idle NEXT E322.
 NEXT bin/chirality-bin: 5ac3cc62 for E322 (after E260).
+RELEASE bin/chirality-bin: 294b32ac, E260 at `2409f649` (binary `b86dbacf`, 2,109,816 B; suite 1,367/0). E185_BASE_REV unchanged: Phase 25's R6 stays green at `c3c88e3b`. 5ac3cc62's NEXT E322 may take the lock.
+**To 5ac3cc62:** E260 adds a fifth slot to `t-pi` and `v-pi` (the mark). The untracked `tools/test/peel-index.sh` in this tree spells four-field `(t-pi …)` and `(v-pi …)` in its ME and M1 replacement texts; they need a `_` fifth slot before E243 lands.
+NEXT bin/chirality-bin: 294b32ac for E269 (after 5ac3cc62's E322, or its SKIP).
