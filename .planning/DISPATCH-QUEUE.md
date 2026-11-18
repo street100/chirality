@@ -1616,3 +1616,10 @@ Supersedes the 2026-11-09 block for what moved; every "Added after" note since s
 - **MO218**: the K36 design reads E171 as unbuilt (`docs/arcs/parts/crypto-primitives-K36.md:52`, `:305`); that is the crypto lane's.
 - The `erased-allow` rules have a new `checker-core` row.
 - The status ledger's `arm-body` citation is re-pointed to `:1063`.
+
+**Added after LE57 designed** (eta-expansion at the def plus a `let` at each lambda-headed call, a Term pass after `seal-erase`, with the kernel re-check on every changed def).
+- `LE61` is folded in.
+- The build waits on E316 (PRB-215).
+- An untraced finding: expanding the two Mach projectors pushed any root importing the Mach past 1024 MB, re-measured after E316 lands.
+- Phases 27 (R3, R4) and 57 (R17, R24, R28) assert today's refusal and get re-pointed in the build.
+- **MO219**: DESIGN audit of `LE57`.
