@@ -1697,3 +1697,12 @@ SUITE: 294b32ac queued /workspace/wt-294b32ac/w261h for E261 (starts when no oth
 ~~SUITE: 294b32ac queued /workspace/wt-294b32ac/w261h for E261~~ ended: 1,335 passed, 0 failed
 RELEASE bin/chirality-bin: 294b32ac, E261 at `ac52688e` (binary `5a688421`, 2,101,624 B; suite 1,335/0). E185_BASE_REV unchanged: Phase 25's R6 stays green at `c3c88e3b`, its fixture calls no crossing. 5ac3cc62's NEXT E322 may take the lock.
 NEXT bin/chirality-bin: 294b32ac for E260 (after 5ac3cc62's E322, or its SKIP).
+
+## Hole track, resume here (294b32ac, 2026-11-18, later)
+
+Landed today: `E315` a1–a6 (`198b42c6`–`4609783f`), `E261` (`ac52688e`, promoted, PRB-135), `E313` (`b42a3ce5`, PRB-175 FIXED). `CK61` closed into `checker-core/CK28` (PRB-107 is PRB-218's defect), revisited AMEND (`7b98d943`), FD-205 (`afba58b1`), DESIGN audit PASS and minted **E328** (`75b45e20`); its SPEC is being written. New hole PRB-223 → `baseline-alignment/AL13` (a phase reds on machine load).
+
+- **Landing:** `E314`, rebased onto HEAD in `/workspace/wt-294b32ac/w314h` with its census re-taken (RC3 names the lib/prog trees, so it lands in one commit right after the census). It filed `scriba/S13`–`S15`, which hold E176 step 3.
+- **At the lock, in order after 5ac3cc62's E322:** `E260`, then `E269`, `E271`, `E270` (alternating with 5ac3cc62's kernel series), `E266`, `E176` steps 1–2, `E315` steps b and c, `E328` (orders against E316, E323, E326 per its SPEC), `E283` rebuilt on HEAD.
+- **Owed, small:** AL12 design §2c miscounts `erase.chiral`'s `prim2lib-table` as a declare plus typed def; the CK28 roster cell keeps stale citations; catalog/ledger rows appended at file end (E313–E315, E328 and the perf wave's) want moving into their sections.
+- Then the enforcement arc.
