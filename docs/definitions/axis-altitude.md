@@ -21,6 +21,12 @@ down is a connector. See [[joining-law]].
 
 Top to bottom, with a drop between each.
 
+⚑ *2026-11-18: the levels are named by `records/author-calls.md:782`, ruled:
+one language, chirality high (here `upper`), chirality low (here `tal`), and a
+future chirality raw, an instruction level on specialized hardware
+(`docs/arcs/chirality-machine-arc.md` `CM24`). `E330` renames `tal` and
+`lowering-and-emit/LE63` renames `upper`; this section is restated by them.*
+
 - upper. Intent facing. Where a process is expressed: the calculus, the types,
   the effects, the custody declarations. The what.
 - tal. The typed assembly floor. Still fully typed, human writable, with its own
