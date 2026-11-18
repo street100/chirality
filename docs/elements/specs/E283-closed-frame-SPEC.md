@@ -4,7 +4,7 @@ slug: closed-frame
 title: **No variable read in lowering lands past its frame**
 design: arcs/parts/lowering-and-emit-LE37.md
 status: audited
-updated: 2026-11-07
+updated: 2026-11-18
 ---
 
 # E283 SPEC: **No variable read in lowering lands past its frame**
@@ -42,7 +42,7 @@ updated: 2026-11-07
 
 ## 2. What the code forces
 
-Read 2026-11-07 in the working tree. The session's opening `git status` lists no edit to
+Read 2026-11-07 in the working tree; ⚑ every citation below re-taken 2026-11-18 at `b3b5770b` (binary `b86dbacf`, 2,109,816 B), and a span that moved carries its new number. The session's opening `git status` lists no edit to
 `lib/lowering/compile-back.chiral`, `lib/lowering/upper/lower.chiral`,
 `lib/lowering/lowspec.chiral`, `lib/lowering/compile-all.chiral`, `prog/gate-seal.chiral`
 or `tools/test/seal.sh`. It does list other sessions' edits to `lib/lowering/tal/sys.chiral`,
@@ -54,19 +54,19 @@ or `tools/test/seal.sh`. It does list other sessions' edits to `lib/lowering/tal
 |---|---|---|---|
 | `lib/lowering/compile-back.chiral:103-118`, `clits-nc` and its helpers | the walk sits beside `clits-nc`, same shape | `clits-nc` cases all eleven `NCore` constructors (`lib/lowering/lowspec.chiral:38-49`) and recurses through `nc-con`'s list, both arms of `nc-let` and `nc-app`, and `nc-case`'s scrutinee, arms and default (`:116-118`). `narm` carries `nvars` (`lowspec.chiral:50`) | agrees |
 | the walk's names | none named | `cf-at` is a constructor at `lib/evidence/test-floor.chiral:629`. No `cfr-` name exists under `lib/` or `prog/` (grep, 2026-11-07) | constrains: the walk takes the prefix `cfr-` |
-| `compile-back.chiral:341-345`, `back-program` | the check runs before `lower-pool` | the body is one `lower-defs` call | constrains: the body is wrapped in a case on the check, its first line carrying the whole refusing arm so mutant M2's needle sits on one line (the edit helper matches within a line, `tools/test/seal.sh:50-58`) |
-| `compile-back.chiral:426-440`, `back-program-x` | the check runs before `lower-pool` | a nest of `let`s ending in one line of closers at `:440`. Phase 57's mutants M11, M12 and M14 are needles on `:439`, `:421` and `:425` (`tools/test/closure-dispatch.sh:149-152`) | constrains: two lines go in above `(let (lits (program-lits defs))`, every existing line stays byte-identical, and `:440` gains two closers |
-| `lib/lowering/compile-all.chiral:39-41`, the stop | `br-err` stops the compile | `((br-err m) (ca-err m))` at `:41`. No producer of `br-err` exists today: grep finds the declaration (`compile-back.chiral:133`), this arm, and `prog/e259-region-buffer.prog:151`. `prog/compiler.prog:20` traces `ca-err` and answers 1 | agrees: the check is `br-err`'s first producer. A refused first round never reaches `ca-round`'s retry (`:61-64`) |
-| `compile-back.chiral:90` | none named | the comment says "XF errors -> br-err". `filter-erasable` answers erase failures as skip records (`:188`), and `br-err` will have one producer, this check | constrains: step 1 rewrites the comment. A comment edit counts as a change |
-| `lib/lowering/upper/lower.chiral:154`, `lnth` | `(<=i i 0)` becomes a refusal below zero | one caller, `env-get` (`:198`), which has one caller, the `lc-var` read at `:286` (design audit). The read's `none` arm is `er-skip "unbound var"` | agrees: `lnth` refuses below zero and answers the head at zero. The audit's probe measured exactly this form, `(<i i 0)` answering `none` then `(=i i 0)` answering the head |
-| `lower.chiral:447-460`, `build-binders`, and `:208`, `append-binders` | one short frame lowering builds itself, at `:457` | `:457` skips a position when the parameter list runs out, which an `erased` list naming a position past `total` or naming one twice reaches. `append-binders` (`:208`) also stops at the shorter of an arm's `nvars` and its constructor's field types (`tail-branches`, `:410-421`), so an arm with more variables than fields builds a frame shorter than the walk counts | constrains: both are frames lowering builds, held by the read as a skip. Row R5 pins `:457`'s. `:208`'s is reached by no row and goes to §5 |
+| `compile-back.chiral:341-351` (⚑ `:341-345` until 2026-11-18), `back-program` | the check runs before `lower-pool` | ⚑ this read "the body is one `lower-defs` call" until 2026-11-18: since `E265` (`c3c88e3b`) the body is a case on `seam-offender` (`:346-348`, its comment `:343-345`) whose `none` arm is the `lower-defs` call (`:349-351`) | constrains: the body is wrapped in a case on the check, its first line carrying the whole refusing arm so mutant M2's needle sits on one line (the edit helper matches within a line, `tools/test/seal.sh:50-58`). The check's case is the outer one and the seam case sits whole in its `none` arm, so an open body, a compiler pass's fault, is named before a program's seam offender, and `back-program-x` keeps the same order |
+| `compile-back.chiral:432-450` (⚑ `:426-440` until 2026-11-18), `back-program-x` | the check runs before `lower-pool` | a nest of `let`s ending in one line of closers at `:450`; since `E265` the nest holds the seam case after `(let (datas …))` (`:437-441`). Phase 57's mutants M11, M12 and M14 are needles on `:449`, `:427` and `:431` (⚑ `:439`, `:421`, `:425` until 2026-11-18) (`tools/test/closure-dispatch.sh:149-152`) | constrains: two lines go in above `(let (lits (program-lits defs))` (`:434`), every existing line stays byte-identical, and `:450` gains two closers |
+| `lib/lowering/compile-all.chiral:39-41`, the stop | `br-err` stops the compile | `((br-err m) (ca-err m))` at `:41`. ⚑ This read "no producer of `br-err` exists today" until 2026-11-18: `E265`'s seam check produces it at `compile-back.chiral:347` and `:440`; grep also finds the declaration (`:133`), this arm, and `prog/e259-region-buffer.prog:152` (`:151` until 2026-11-18). `prog/compiler.prog:20` traces `ca-err` and answers 1 | agrees: the check is `br-err`'s second producer, beside the seam check. A refused first round never reaches `ca-round`'s retry (`:61-64`) |
+| `compile-back.chiral:90` | none named | the comment says "XF errors -> br-err". `filter-erasable` answers erase failures as skip records (`:188`), and `br-err` will have two producers, this check and `E265`'s seam check (⚑ "one producer" until 2026-11-18) | constrains: step 1 rewrites the comment to name both. A comment edit counts as a change |
+| `lib/lowering/upper/lower.chiral:154`, `lnth` | `(<=i i 0)` becomes a refusal below zero | one caller, `env-get` (`:198`), which has one caller, the `lc-var` read at `:290` (⚑ `:286` until 2026-11-18; `E263` added lines above it) (design audit). The read's `none` arm is `er-skip "unbound var"` | agrees: `lnth` refuses below zero and answers the head at zero. The audit's probe measured exactly this form, `(<i i 0)` answering `none` then `(=i i 0)` answering the head |
+| `lower.chiral:453-466`, `build-binders`, and `:208`, `append-binders` (⚑ `:447-460` and `:457` until 2026-11-18, `E263`) | one short frame lowering builds itself, at `:463` | `:463` skips a position when the parameter list runs out, which an `erased` list naming a position past `total` or naming one twice reaches. `append-binders` (`:208`) also stops at the shorter of an arm's `nvars` and its constructor's field types (`tail-branches`, `:416-427`), so an arm with more variables than fields builds a frame shorter than the walk counts | constrains: both are frames lowering builds, held by the read as a skip. Row R5 pins `:463`'s. `:208`'s is reached by no row and goes to §5 |
 | a negative `nc-var` index | none named | the walk's test is the design's, index `>=` depth. A negative index passes it, and `env-get` then asks a position past the list's end, which `lnth`'s `nil` arm answers `none` | constrains: held by the read as a skip. No pass produces one and the kernel refuses one at load. §5 |
 | the design's judge, "an in-process judge through `back-program-x`" (design §6, ledger row) | the judge builds `NDef`s and calls `back-program-x` and `compile-fn` itself | `records/author-calls.md:545` holds a native judge's import closure to no module that defines what it judges, and `:546` rules every gate native. A judge that calls `back-program-x` imports `lowering/compile-back` and `lowering/upper/lower`. Phase 60 splits the same need: a probe program imports the front end and prints, and the judge compiles and runs it as a child and reads its stdout (`prog/gate-seal.chiral:130-151`, `tools/test/region-buffer.sh:84-104`) | constrains: the in-process calls move into a probe, `prog/e283-closed-frame-probe.prog`, and the judge reads its lines. The rows are the design's, with additions in §4 |
 | which compiler builds the probe under a mutant | Phase 60 compiles each mutant's probe with that mutant's compiler | M4, M5 and M6 make the walk refuse closed bodies, and compile-back's own defs hold arms that read fields. A compiler carrying one of them refuses to build the probe, and every row reads red for that one cause | constrains: each mutant is a source edit to a scratch `lib/`, the probe resolved over it and compiled by the compiler under test. No mutant compiler is built |
 | `prog/gate-seal.chiral:253-270`, MS2's pin and note | the pin moves to `"K1 K3 K4 K5a K6a "` | the note at `:260-264` says K1 and K5a run to their values and that lowering does not refuse an index out of range. Phase 60's mutant compilers are built over scratch copies of the working tree's `lib/` (`tools/test/seal.sh:104-110`), so after step 1 MS2's compiler carries the check | constrains: the pin and the note move in step 1's commit, or Phase 60 reddens on it |
-| the other gates that mutate the front, closure conversion or lowering | none named | Phases 25 to 28, 46, 57 and 61 build mutant compilers over scratch copies of `lib/` that edit `closconv`, `closconv-driver`, `compile-front`, `compile-back` or `upper/lower` (`grep` over `tools/test/*.sh`). After step 1 each mutant compiler carries the check, so a mutant whose output holds an open body is refused where today it is skipped or clamped | constrains: step 1's check runs each and stops on a moved red set |
-| the phase number, `tools/test/run-tests.sh:408-416` | design §6 named none | `run_phase` lines run to 61. `E269` to `E273` claim 67 to 71, `E275` to `E278` claim 72 to 75, `E280` claims 76, `E279` claims 77 and `E284` claims 79 (both specced 2026-11-07), and `E281` and `E282` take no phase (each SPEC's §4, "Phase: none"). No SPEC names 78 (grep, 2026-11-08) | constrains: Phase 78, re-checked at step 0 |
-| `tools/test/run-tests.sh` and the promotion's blob | none named | `run_phase 46` (`:410`) is an uncommitted line for the untracked `tools/test/peel-index.sh`. `chirality_blob_file "lib:prog" prog/compiler.prog` reads the working tree whole (`docs/definitions/working-discipline.md:26-28`), and `lowering/tal/sys.chiral` and `runtime/proc.chiral` carry other sessions' edits | constrains: step 0 stops while another session's `lib/` or `prog/` edit is uncommitted |
+| the other gates that mutate the front, closure conversion or lowering | none named | Phases 25 to 28, 46, 57 and 61 (⚑ at `b3b5770b` Phase 46 is not registered, its script another lane's untracked file; the builds queued ahead of this one add Phase 122, `E322`'s mutants of `closconv`, and Phase 114, `E315`'s of `compile-back`'s `filter-erasable` family; no phase registered since the audit edits these modules) build mutant compilers over scratch copies of `lib/` that edit `closconv`, `closconv-driver`, `compile-front`, `compile-back` or `upper/lower` (`grep` over `tools/test/*.sh`). After step 1 each mutant compiler carries the check, so a mutant whose output holds an open body is refused where today it is skipped or clamped | constrains: step 1's check runs each and stops on a moved red set |
+| the phase number, `tools/test/run-tests.sh:408-416` | design §6 named none | `run_phase` lines run to 61. `E269` to `E273` claim 67 to 71, `E275` to `E278` claim 72 to 75, `E280` claims 76, `E279` claims 77 and `E284` claims 79 (both specced 2026-11-07), and `E281` and `E282` take no phase (each SPEC's §4, "Phase: none"). No SPEC names 78 (grep, 2026-11-08). ⚑ Re-checked 2026-11-18 at `b3b5770b`: `run-tests.sh` registers 64, 65, 70 to 75, 77, 79, 81, 90, 95, 100 and 116 beside the older lines and no `run_phase 78`, and no SPEC but this one claims 78 | constrains: Phase 78, re-checked at step 0 |
+| `tools/test/run-tests.sh` and the promotion's blob | none named | ⚑ until 2026-11-18 this row read the uncommitted `run_phase 46` as this element's blocker. At `b3b5770b` HEAD's file holds no `run_phase 46`; the main tree's uncommitted hunks (46 added for the untracked `peel-index.sh`, 65, 81 and 90 moved) are another lane's, and the build runs in a worktree of HEAD. At the audit, `run_phase 46` (`:410`) was an uncommitted line for the untracked `tools/test/peel-index.sh`. `chirality_blob_file "lib:prog" prog/compiler.prog` reads the working tree whole (`docs/definitions/working-discipline.md:26-28`), and `lowering/tal/sys.chiral` and `runtime/proc.chiral` carry other sessions' edits | constrains: step 0 stops while another session's `lib/` or `prog/` edit is uncommitted |
 
 - **Constraints carried into §3:** the `cfr-` prefix; `back-program-x`'s lines byte-identical
   under two new lines; the `:90` comment; the probe split; mutants as source edits under one
@@ -75,7 +75,7 @@ or `tools/test/seal.sh`. It does list other sessions' edits to `lib/lowering/tal
 - **The gate goes past the design's two mutants.** The design names M1 and M3 and the audit
   asks for one at `back-program` (residue R2), which is M2. The design's rows assert no
   binder form, so a walk that forgot `nvars` would pass them. §4 adds five binder rows, the
-  `:457` row, and mutants M4 to M7 so every row has a mutant that reddens it
+  `:463` row (⚑ `:457` until 2026-11-18), and mutants M4 to M7 so every row has a mutant that reddens it
   (`records/author-calls.md:549`).
 - **Refusals:** none. The status stays `draft`.
 
@@ -110,11 +110,11 @@ nothing beyond FD-16, so no pin states a scope lint that runs on every compile b
 ### Step 0: the preconditions, the census and the baseline
 - **Target:** none in the tree. Everything below is built in the scratchpad.
 - **Check:**
-  - No uncommitted edit by another session under `lib/` or `prog/` (§2's list at this run's
+  - No uncommitted edit by another session under `lib/` or `prog/` (§2's list at this run's ⚑ start; since 2026-11-18 the build runs in a worktree of HEAD, where this holds by construction and the main tree's hunks never enter the blob)
     start). The blob takes the tree whole. Until those land, stop and report, with nothing
     written.
   - `tools/test/run-tests.sh` carries no uncommitted line that is not this element's
-    (`run_phase 46`, `:410`, at this run's start).
+    (`run_phase 46`, `:410`, at this run's start; ⚑ the worktree's own file, since 2026-11-18).
   - Phase 78 is still free: no `run_phase 78` in `run-tests.sh` and no SPEC claiming it. If
     it is taken, use the next free number and say so.
   - The promoted binary is the base's fixpoint: `B1` built from the base blob by
@@ -130,6 +130,16 @@ nothing beyond FD-16, so no pin states a scope lint that runs on every compile b
     held.
   - `tools/test/closed-frame.sh`, `prog/gate-closed-frame.chiral`,
     `prog/e283-closed-frame-probe.prog` and `tools/test/samples/e283/` do not exist.
+  - ⚑ Added 2026-11-18: the builds queued ahead of this one are `E322`, `E269`, `E271`,
+    `E270`, `E266`, `E176` steps 1 and 2, `E315` b and c, and `E328`. Of these only `E315`
+    edits a file this SPEC edits: `compile-back.chiral`'s `filter-erasable` (`:187-197`)
+    and `first-nonlowering-op` with its helpers (`:285-333`), below the walk's insertion
+    and above both entries, so `back-program`'s and `back-program-x`'s numbers move again
+    and the step re-takes them. `E266` edits `prog/e259-region-buffer.prog`, whose
+    `br-err` arm §2 cites at `:152`. `E322` changes `closconv`, whose output the census
+    below reads. `E270` edits `compile-front.chiral`'s entry judgment and not
+    `term->ncore`. `E269` and `E271` edit the kernel, `E176` the prelude's `str-sub`
+    callers, `E328` neither entry. None claims Phase 78.
   - **The census** (design, *Needed and unrostered*). Copy `lib/` to a scratch tree, apply
     step 1's `lib/` edits to it, and build `chk` from `prog/compiler.prog` over it with the
     promoted binary. Build `chk-ms2` the same way with `tools/test/seal.sh:106`'s MS2 edit
@@ -160,8 +170,9 @@ nothing beyond FD-16, so no pin states a scope lint that runs on every compile b
 - **Targets and change:**
   - `lib/lowering/compile-back.chiral`:
     - The comment at `:90` becomes: erase failures come back as skip records
-      (`filter-erasable`); `br-err` is the closedness check's alone (`back-program`,
-      `back-program-x`).
+      (`filter-erasable`); `br-err` is the entries' refusals alone, each at `back-program`
+      and `back-program-x`: the closedness check (`cfr-defs`) and the seam check
+      (`seam-offender`, `E265`). ⚑ It read "the closedness check's alone" until 2026-11-18.
     - After `program-lits` (`:131`) and before `(data BR …)` (`:133`), the walk:
       ```
       ; E283: every def body that reaches lowering is closed. The walk counts a
@@ -203,19 +214,30 @@ nothing beyond FD-16, so no pin states a scope lint that runs on every compile b
       The parentheses balance per form (counted in the scratchpad). The needles
       `(cfr-open (+ d nv) b)` (M4), `(cfr-open d v) (cfr-open (+ d 1) b)` (M5) and
       `((some e) (cfr-open d e))` (M6) each occur once in the file.
-    - `back-program` (`:341-345`) becomes:
+    - `back-program` (`:341-351`) becomes the following, the seam case of `:343-351`
+      unchanged inside the check's `none` arm. ⚑ Until 2026-11-18 this block wrapped a bare
+      `lower-defs` call, the body before `E265` added the seam case:
       ```
       (def back-program (-> (List NDef) (List NData) (List NPrim) (List SkRec) BR)
         (lam (defs ndatas nprims dsk)
           (case (cfr-defs defs) ((some m) (br-err m))
-            ((none) (lower-defs (program-lits defs)
+            ((none)
+          ; E265: an extern the program declares, lowered by a hand routine, that meets
+          ; a transparent type is refused. prim-table's rows are the compiler's own,
+          ; stated over its carriers, and no source names one.
+          (case (seam-offender (nprims->table nprims) (ndatas->ddatas ndatas))
+            ((some m) (br-err (seam-refusal m)))
+            (none
+          (lower-defs (program-lits defs)
                       (app-ts (nprims->table nprims) prim-table)
-                      (def-sigs defs) (ndatas->ddatas ndatas) defs nil dsk)))))
+                      (def-sigs defs) (ndatas->ddatas ndatas) defs nil dsk)))))))
       ```
       The needle `(case (cfr-defs defs) ((some m) (br-err m))` (M2) occurs once.
-    - `back-program-x`: after `(def back-program-x (lam (defs ndatas nprims dsk)` (`:427`),
+    - `back-program-x`: after `(def back-program-x (lam (defs ndatas nprims dsk)` (`:433`),
       two lines, `  (case (cfr-defs defs) ((some m) (pair (br-err m) nil))` and `    ((none)`.
-      Lines `:428` to `:439` are byte-identical, and `:440` gains two closing parentheses.
+      Lines `:434` to `:449` are byte-identical, the seam case at `:438-441` among them, and
+      `:450` gains two closing parentheses (⚑ `:427`, `:428` to `:439` and `:440` until
+      2026-11-18).
       The needle `(case (cfr-defs defs) ((some m) (pair (br-err m) nil))` (M1) occurs once.
       If the empty `fails` list needs its type, write it `(the (List (Pair Str (Pair I64 Str))) nil)`.
     - The comment above `back-program` (`:334-340`) gains one line: the entry refuses an
@@ -250,14 +272,15 @@ nothing beyond FD-16, so no pin states a scope lint that runs on every compile b
   `C1`. Under the candidate (`CHIRALITY_COMPILE`):
   - Phase 60 green with MS2 at the new pin. If the first run's set differs from step 0's
     measurement, report each row's cause before pinning.
-  - Phases 25, 26, 27, 28, 46, 57 and 61 green with every mutant's red set unchanged. A
+  - Phases 25, 26, 27, 28, 46, 57 and 61 green with every mutant's red set unchanged, ⚑ and
+    Phases 114 and 122 once `E315` and `E322` have landed; Phase 46 only if registered. A
     moved set means a mutant there produces an open body that was skipped or clamped
     before. Stop and report the mutant, the row and the refusal line. The re-pin, with
     its cause beside it, is the session's to dispatch.
   - Phase 2 green, since `run-src` reaches `back-program-x`.
   - Every other phase as the step 0 baseline.
 - **Size:** M. Compiler source about 49 lines in 2 files: `compile-back` about 46 (the walk
-  36, six of them comment, `back-program` 3 changed and 1 added, `back-program-x` 2 added
+  36, six of them comment, `back-program` 2 added and 1 changed (⚑ 3 changed and 1 added before `E265`), `back-program-x` 2 added
   and 1 changed, comments 3);
   `lower.chiral` 1 changed and 2 of comment. `gate-seal.chiral` 8. Commit 1.
 
@@ -354,15 +377,15 @@ reads a variable, so no mutant can name it first. `ce` is `(cenv prim-table nil 
 | B4 | `cfr-defs` | B3 with `(nc-var 3)` | `open ` + `F(3, 3)` |
 | B5 | `cfr-defs` | `f` = `(nc-lam (nc-case (nc-var 0) nil (some (nc-var 1))))`, a default binds nothing | `open ` + `F(1, 1)` |
 | R3 | `compile-fn` | `ce "g" (lc-lam (lc-var 1)) (cons (tt-i64) nil) nil (tt-i64)` | `skip unbound var` |
-| R5 | `compile-fn` | `ce "h" (lc-lam (lc-lam (lc-var 1))) (cons (tt-i64) nil) (cons 5 nil) (tt-i64)`: position 1 is neither erased nor a parameter, so `build-binders`' arm at `:457` builds a frame of one under two lambdas | `skip unbound var` |
+| R5 | `compile-fn` | `ce "h" (lc-lam (lc-lam (lc-var 1))) (cons (tt-i64) nil) (cons 5 nil) (tt-i64)`: position 1 is neither erased nor a parameter, so `build-binders`' arm at `:463` (⚑ `:457` until 2026-11-18) builds a frame of one under two lambdas | `skip unbound var` |
 | C2 | `compile-fn` | `ce "g" (lc-lam (lc-var 0)) (cons (tt-i64) nil) nil (tt-i64)` | `ok` |
 
 R1, R2 and C1 are the design's R1, R2 and C1, and R3 and C2 its R3 and C2. R4 is audit
-residue R2. B1 to B5 assert each binder form. R5 shows that `:457`'s short frame is held by the
+residue R2. B1 to B5 assert each binder form. R5 shows that `:463`'s short frame is held by the
 read as a skip and not a `br-err`, the limit §5 states. R3 and R5 build frames the walk never
 sees, since `compile-fn` is called directly, so they stand for a frame lowering builds wrong.
 If the base run's C1 reads anything but `ok skipped:` (a probe def that does not lower with
-empty `ndatas`), the step stops and reports the observation before any pin.
+empty `ndatas`), the step stops and reports the observation before any pin. ⚑ Measured 2026-11-18: the probe resolved over `b3b5770b`'s `lib/` with step 1's edits, compiled by `b86dbacf` and run, prints all twelve rows at their wants, C1 `ok skipped:` among them; no mutant and no judge ran.
 
 **The mutants.** Each is a literal patch to one module of a scratch `lib/`, refused unless its
 needle occurs once and the file changed. The probe is resolved over that `lib/` and compiled by
@@ -388,7 +411,7 @@ A mutant whose red set is empty fails the phase.
 - **Done when:** the promotion converges at `C1 == C2`; step 0's census found no open body
   and every root agrees; Phase 78 is green with M0 to M7 pinned and each red set as
   predicted or reported; Phase 60 is green with MS2 at its new pin; Phases 25 to 28, 46,
-  57 and 61 hold their red sets; the registration witness is green; and the suite otherwise
+  57 and 61 hold their red sets (⚑ with 114 and 122 once landed, 46 only if registered); the registration witness is green; and the suite otherwise
   matches the step 0 baseline.
 
 ## 5. Residue and links
@@ -398,7 +421,7 @@ A mutant whose red set is empty fails the phase.
     (`E169`), design question 4.
   - The read's skip labelled `sk-extern`: `lowering-and-emit/LE7` (`E97`), design question 5.
   - Frames lowering builds short itself stay skips (audit residue R3). There are two:
-    `build-binders`' arm at `lower.chiral:457`, reached by an `erased` list naming a position
+    `build-binders`' arm at `lower.chiral:463` (⚑ `:457` until 2026-11-18), reached by an `erased` list naming a position
     past `total` or naming one twice, which R5 pins; and `append-binders` (`:208`), which
     stops at the shorter of an arm's `nvars` and its constructor's fields, reached by no
     row. The read refuses both. The def is dropped onto the skip list, which Shape A was
