@@ -88,7 +88,7 @@ assignment, and the hand-written code at the level reuses registers
 under the register file at its binding is unsound here: the scope redefines a
 register at another type, jumps, and the body reads it at the old one. The
 `X18` design's Shape A checks the body that way
-(`docs/arcs/parts/emitted-speed-X18.md:186-195`).
+(`docs/arcs/parts/emitted-speed-X18.md` §4 (cited at `:186-195` before E263 moved it)`).
 
 ### Prior art
 
@@ -389,7 +389,7 @@ With `E301` landed (`docs/elements/specs/E301-rd-packed-SPEC.md:273-298`):
 | 7 | `ck-fn` on the shipping path | DEFERRED(`enforcement/N8`) | PRB-70 keeps it outside the closure (`lib/lowering/compile-back.chiral:239-249`); the continuation is checked wherever `ck-fn` runs (`LE51` §2, `:199-203`) |
 | 8 | The certificate's entry | RESOLVED: this element extends `E301`'s files, landing after it | `:775`'s option (a), "landing after X19, which then owes the entry map"; `X19` is another lane's, cited only |
 | 9 | Marking the lowering's linear binders and porttype values `tt-lin` | RESOLVED: outside this element, a roster row owed for the arc to open | the producer preserves the kernel's quantities through every lowered function, beyond continuations, and its effect on the 1,984-function census is unmeasured. Until it lands lowered code carries no mark, and the rule checks every marked block: hand-built fixtures, `LE56`'s blocks, the consumers' hand paths. `E301` takes the same course for `tt-sec` (`E301-rd-packed-SPEC.md:456`) |
-| 10 | `X18`'s design, which builds this primitive itself as its Shape A | RESOLVED: a `revisit` of `emitted-speed/X18` owed | `:775` moves the primitive here; `X18` keeps the lowering's non-tail case, declaring the binder environment as reads |
+| 10 | `X18`'s design, which builds this primitive itself as its Shape A | RESOLVED: a `revisit` of `emitted-speed/X18` owed | `:775` moves the primitive here; `X18` keeps the lowering's non-tail case, declaring the binder environment as reads ⚑ 2026-11-18, X18's DESIGN audit (Probe 3): the binder environment does not serve as a continuation's reads. 37 of the 69 outlined continuations read a temporary no binder environment holds, so the reads are every register the body reads and does not define (X18 question 13). |
 | 11 | Build order | RESOLVED: after `LE51`, `E301`, and the unbuilt elements sharing these files, `E294`, `E266`, `E267`, `E280`, `E264`, `E83`, and the five minted since `X18`'s order: `E303` (`erase.chiral`'s refusal carrier, which the six-parameter refusal rides), `E309` (`emit-core`, `erase.chiral`), `E310` (every invented label from one constructor module, so `$k<n>` takes its spelling there), `E316` (lowering), `E318` (`optimize`'s walkers) | `docs/arcs/parts/emitted-speed-X18.md:282-302`; `E263` and `E265` are built; the five by their rows in `docs/elements/ledger.md`, each `design` |
 | 12 | Whether this element waits on `LE59` (PRB-221) | RESOLVED: no | the body is checked under exactly its entry and each read is type-checked at the jump, so no rule here reads single assignment; PRB-221 breaks Shape A only, which §5 rejects. `LE59`'s row (`docs/arcs/lowering-and-emit-arc.md:700`) says these continuations rest on it, and as worded, a second definition refused on one path, it would refuse this element's accept row of a read redefined at its type and remove what keeps question 5's refusal honest. `LE59`'s design keeps a redefinition at the register's own type legal, or reopens question 5 |
 
