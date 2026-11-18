@@ -2,9 +2,9 @@
 node: banks/verification
 layer: bank
 tier: depth
-related: [testing-floors, floor-agreement, certificate-discipline, split-role, decision-split-checker, axis-altitude, modules-lowering, trust-boundary, status-ledger, banks/evidence-and-split, open-edges]
+related: [testing-floors, floor-agreement, certificate-discipline, split-role, decision-split-checker, axis-altitude, modules-lowering, trust-boundary, status-ledger, banks/evidence-and-split, open-edges, decision-floor-check-per-compile]
 status: draft
-updated: 2026-09-05
+updated: 2026-11-18
 ---
 
 # Bank: verification
@@ -123,16 +123,16 @@ suite, not a number, and not the fixpoint.
   limit: a *reversed-but-total* comparator passed the fixpoint at identical byte
   size. A fixpoint check is not a correctness check.
 
-### Shard 2 — `preserve-check` (types held to the floor) · **CONFORMS (E16)**
-- **What.** Every compiled body is re-checked against its declared type at the tal
-  floor; every optimizer pass is a tal→tal transform re-run through it.
-- **Home.** [[modules-lowering]] — `lower_all` / `tal.check_fn`.
-- **Build-state.** BUILT and ENFORCED (`CONFORMANCE-MAP.md:65`, "Fully built";
-  optimizer row :66). **And it is already a translation validator** — it re-checks
-  each compilation's output against a specification of that output, per
-  compilation, which is structurally CompCert's own technique for its hard passes.
-  Two caveats, both load-bearing: it checks **types, not behaviour**, and **the
-  checker itself is unverified**.
+### Shard 2: `preserve-check` (types held to the floor) · **BUILT, UNADOPTED (E16, E18); the per-compile check is `enforcement/N8`, open**
+- **What.** Every compiled body re-checked against its declared type at the lower level, "tal" in
+  the tree (its name is `records/author-calls.md:782`, open); every optimisation pass re-run through it.
+- **Home.** [[modules-lowering]]; `ck-fn` and `ck-prog`, `lib/lowering/tal/check.chiral:346`, `:367`.
+- **Build-state.** BUILT, and **no shipping compile runs it**. PRB-70 keeps the checker outside the
+  compiler closure (`records/lenses/problems.md:982-990`), as [[axis-altitude]] `:39-46` says. It runs in
+  gates only: `tal-check.sh` at 21 of 21, and `ck-fn` accepting 1,928 of 1,984 of the compiler's own
+  functions in the census. It has the shape of a translation validator, CompCert's technique, unadopted;
+  it checks **types only**, and **the checker itself is unverified**. The evidence, this session's
+  rulings and the owed work are §8. ⚑ *Read "BUILT and ENFORCED, CONFORMS" until 2026-11-18.*
 
 ### Shard 3 — the native behavioural suite · **BUILT**
 - **What.** `.chiral` programs whose *meaning* fixes an exit code, run natively.
@@ -466,8 +466,8 @@ suite, not a number, and not the fixpoint.
   session, as capping `arena-grow` to hide a boundary that belonged visible.
 
 ### Shard 9 — upper→tal behavioural coverage · **DESIGN (E169)**
-- **What.** The first *behavioural* instrument over `lower.chiral` (407 L), whose
-  only current instrument is `preserve-check`'s **type** argument.
+- **What.** The first *behavioural* instrument over `lower.chiral` (476 L at `ca24667b`), whose
+  only instrument is `preserve-check`'s **type** argument, run in gates and not in the compile.
 - **Home.** In-house half: `lib/evidence/interp.chiral` (E15, "the golden reference
   interpreter") evaluating upper terms vs `lib/lowering/tal/eval.chiral` running the
   lowered tal. External half: `preserve-check` verified in Rocq.
@@ -479,12 +479,12 @@ suite, not a number, and not the fixpoint.
 
 ### The coverage map, and the two rules that generate it
 
-| stage | lines | in-house instrument | external instrument |
+| stage | lines, `wc -l` at `ca24667b` (2026-08-23's in brackets, the figures Rules 1 and 2 use) | in-house instrument | external instrument |
 |---|---|---|---|
-| upper → tal | `lower.chiral` **407** | `interp` vs `tal-eval` (not built — E169) | Rocq-verified `preserve-check` (E169) |
-| tal → `Mach` ops | `emit-core.chiral` **573** | `tal-eval` vs a native run | tal→C leg (E167) |
-| `Mach` ops → machine | `mach-x64.chiral` **1,737** | — | `Mach`→C leg (E166) — **BUILT + GATED**, `ddc.chiral:162` |
-| the checker | — | — | Rocq spec (`rocq/`) |
+| upper → tal | `lib/lowering/upper/lower.chiral` **476** (407) | `interp` vs `tal-eval`, unbuilt (E169) | Rocq-verified `preserve-check` (E169); ⚑ `rocq/` is cut (Shard 6) |
+| tal → `Mach` ops | `lib/lowering/mach/emit-core.chiral` **609** (573) | `tal-eval` vs a native run | tal→C leg (E167), unbuilt |
+| `Mach` ops → machine | `lib/lowering/x64/mach.chiral` **1,959** (1,737) | none | `Mach`→C leg (E166); ⚑ built and gated, then dropped 2026-09-01 (Shard 8) |
+| the checker | none | `ck-fn` in `tal-check.sh` and the census, outside the compile (Shard 2) | Rocq spec; ⚑ cut with `rocq/` (Shard 6) |
 
 **RULE 1 — a differential only covers what is BELOW its branch point.** Everything
 above the branch is common-mode: both legs run the same code, so both are wrong
@@ -514,14 +514,14 @@ shared-`emit-core` localization.
 
 **C1 · The whole ladder is certificate-discipline (Shards 2, 6, 9 ↔ [[certificate-discipline]]).**
 The house pattern is *untrusted producer + small trusted checker*.
-**`preserve-check` IS that pattern** — the 407-line lowering is the untrusted
-producer, the tal type-checker is the small trusted checker. So is the Rocq hammer
-loop: the model proposes, `coqc` is the trusted checker. And so is the *third rung*
-of E169's ladder — verifying `preserve-check` in Rocq means proving a **small
-checker**, not a 407-line compiler pass. That is why the ladder reads (1) types
-checked today, (2) verify the checker, (3) extend the certificate from types to
-behavioural refinement: it is certificate-discipline applied one level out, to the
-checker itself.
+**`preserve-check` IS that pattern**: the 476-line lowering is the untrusted
+producer, the tal type-checker is the small trusted checker. So was the Rocq hammer
+loop, cut with `rocq/`: the model proposes, `coqc` is the trusted checker. And so is
+the *third rung* of E169's ladder: verifying `preserve-check` means proving a **small
+checker** in place of a compiler pass. The ladder reads (1) types checked, today in gates
+and on no shipping compile (Shard 2, §8), (2) verify the checker, (3) extend the
+certificate from types to behavioural refinement: certificate-discipline applied
+one level out, to the checker itself.
 
 **C2 · DDC's quorum IS split-role's quorum (Shard 4 ↔ [[split-role]], [[banks/evidence-and-split]]).**
 P5 is "several independent representations, require agreement." DDC is that
@@ -533,7 +533,7 @@ cross-checked truth — it borrows evidence-and-split's, and inherits its limit
 axis stays *recorded, not laundered*).
 
 **C3 · The verification architecture mirrors the altitude architecture, because it is the same seam (Shards 6+8 ↔ [[axis-altitude]]).**
-`docs/axis-altitude.md:43` — *"tal is the floor and it is typed. Below tal is the
+`docs/definitions/axis-altitude.md:49`: *"tal is the floor and it is typed. Below tal is the
 single trusted drop to the metal."* That drop is exactly what the C legs shorten:
 E166 takes the trusted chirality codegen from 1,737 L down to a ~1:1 op translation
 plus the freestanding C shim (Shard 8) — and, built, that drop *moves* rather
@@ -634,8 +634,8 @@ would have shipped green had it not been run.
 
 ## 5. What's genuinely new / unbuilt — the honest residue
 
-1. **`lower.chiral` (407 L) has only a *type* argument — BUILD, E169.** No
-   behavioural instrument exists over the upper→tal stage at all. Both halves are
+1. **`lower.chiral` (476 L) has only a *type* argument, run in gates and on no
+   shipping compile (Shard 2), BUILD, E169.** No behavioural instrument covers upper→tal. Both halves are
    design: the in-house `interp` vs `tal-eval` differential, and the Rocq-verified
    `preserve-check`. Neither subsumes the other — types are not behaviour, and an
    unverified checker checking types is not a proof.
@@ -803,3 +803,81 @@ would have shipped green had it not been run.
   outside its run reads HOST, which is never green and misattributes (Phase 59
   C14, C15); running it without root is `tool-authority/TA18`. The outermost
   runner's own death leaves its directory, `TA17`.
+
+---
+
+## 8. Shard 2 in full: the lower level's checker, built and unadopted · **2026-11-18**
+
+Shard 2 keeps its ten lines so every `verification.md:NNN` citation below it still
+lands. This section holds what those lines summarise.
+
+- **The state, measured at `ca24667b`.** No module under `lib/` calls `ck-fn` or
+  `ck-prog`. `lib/lowering/compile-back.chiral:242` and
+  `lib/lowering/upper/optimize.chiral:17` name `lowering/tal/check` in comments
+  only. The cut is PRB-70's ruling of 2026-09-08 (`records/lenses/problems.md:986`):
+  the checker stays outside the compiler closure, `re-check` left `optimize.chiral`
+  at `b613a8f`, and a compiler with `re-check` forced to answer `chk-ok` had emitted
+  a byte-identical blob, so the wiring bought no shipped byte. [[axis-altitude]]
+  (`docs/definitions/axis-altitude.md:39-46`) and the catalog's E16 and E18 rows
+  carry the same state. ⚑ The conformance-map row Shard 2 cited, "Lowering connector
+  + preserve-check", still reads `Fully built ... CONFORMS` through the oracle's
+  `tal.check_fn`; the code and the rows above disagree with it, and the map's owner
+  corrects it.
+- **Where it runs.** Three places, none of them a shipping compile.
+  - `tools/test/tal-check.sh` over its own fixtures: **21 ok, 0 FAIL**, G18
+    confirming the checker outside the blob, run 2026-11-18 and re-taken under
+    `tools/contain/contain.sh` (`docs/arcs/parts/lowering-and-emit-LE51.md:101`,
+    `:412-413`). Unregistered in the suite; its header still reads `20 ok, 1 FAIL`,
+    and registering it is `enforcement/N8`'s.
+  - `prog/optimizer-census.prog:78` under `tools/test/opt-census.sh`, over every
+    function the compiler lowers from its own source: **1,984, 1,928 accepted, 56
+    refused, one class** (LE51 `:102`). E320's catalog row reads the class: each
+    refusal is a function calling its own outlined continuation. The gate's pins
+    read `1549/1518/31` and go red by drift. Unregistered.
+  - Phases 61 and 65, over fixture functions (`prog/e259-region-buffer.prog:135`,
+    `prog/e263-n-ary-return.prog:89`).
+  The five judges that do run on every compile read the erased image's structure,
+  and none reads a type (LE51 §2).
+- **The translation-validator claim, priced.** Re-checking each run's output against
+  a specification of that output is the shape of translation validation. FD-200
+  (`records/findings.md:5925`) surveys it: Linear Core's plugin re-types every
+  intermediate program, GHC Lint and others re-check behind a flag, translation
+  validation costs two to four times a run, and no pinned compiler re-checks
+  quantities through its whole pipeline. Unadopted, `ck-fn` validates fixtures and
+  the census, and no shipped compile.
+- **What the author ruled it must become.** None of it is built.
+  - **Every optimisation pass re-checked.** `records/author-calls.md:760`, ruled
+    2026-11-17, and the direction recorded in that row: each rewrite keeps the
+    program checkable at its grades and quantities and is re-checked after the
+    pass, Linear Core the starting precedent (FD-199, FD-200).
+  - **On every compile, from outside the closure.** `enforcement/N8`
+    (`docs/arcs/enforcement-arc.md:562`, open) holds the call site.
+    [[decision-floor-check-per-compile]], `draft`, places it in a checker process of
+    its own over each shipping compile's output, the output withheld on a refusal
+    (its option 3).
+  - **Checked continuations.** `:775`, ruled 2026-11-18: the lower level keeps its
+    no-rejoin rule and gains a continuation that never escapes, is tail-called
+    only, is scoped lexically and declares its entry, so the checked program stays
+    a tree and the check one forward walk. E319 carries the forms and the `ck-fn`
+    extension, SPEC audited (`e7a12d9f`) and unbuilt; E320 and E321 consume it.
+  - **Placement checked by certificate.** `:769`, ruled 2026-11-18: an untrusted
+    allocator hands a certificate of every move and spill to a small trusted
+    checker, requirements composed at value, function, block and program grain
+    (`lowering-and-emit/LE55`, `LE54`, `LE56`, `LE58`), the certificate E301's.
+    FD-202 (`records/findings.md:5961`): CompCert has run its allocation checker on
+    every compile since 2.0. `lib/lowering/mach/place-check.chiral` does not exist.
+- **The passes now waiting on it.** E318, call-site specialization, re-checks every
+  function it adds or rewrites, and its SPEC holds shipping, step 3, until `N8` is
+  built, because `ck-fn` inside the compile is the wiring PRB-70 cut
+  (`docs/elements/specs/E318-call-site-specialization-over-typed-SPEC.md:69-80`);
+  until then the re-check runs in the census. E316 takes the other route, one level
+  up: the singleton pass re-runs the loader's kernel check over every global it
+  returns, inside the compile, where the kernel already lives, and front-load
+  refuses naming each failing def. Both SPECs are audited (`db6a23f3`, `21798b4d`)
+  and neither is built. So the upper level's check can run inside the compile today,
+  and the lower level's waits on a process of its own.
+- **Owed, each larger than a sitting.** `N8`, the per-compile call site and the
+  registration of `tal-check.sh` and the census with re-taken pins. The 56 refusals,
+  which E320 retires by removing the outline. The lower level's definition and
+  name, `lowering-and-emit/LE51` with `:782` open. The checker's own soundness,
+  which lost its Rocq leg with `rocq/` (Shard 6, C4).

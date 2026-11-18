@@ -1603,3 +1603,10 @@ Supersedes the 2026-11-09 block for what moved; every "Added after" note since s
 - E321 and E296 both need a register-type map built outside `check.chiral` (PRB-70). One shared module is owed, so the two do not each build their own.
 
 **Added after E296's revisit (ES-18).** E296 now waits on E321, strictly. It carries its own `t-cont` arm (rows J and J2), and one shared `lib/lowering/tal/reg-types.chiral` replaces both its map and E321's; E321's SPEC audit was told to adopt the module. **MO213**: E296's SPEC delta re-audit. The ledger and catalog rows are re-pointed from X11 to E321; the X16 design still reads X11 and owes the same re-point.
+
+**Added after the verification bank's doc-audit (MO189 done).** Shard 2 now reads BUILT, UNADOPTED, citing PRB-70, with a new §8. Owed, each larger than a sitting:
+- **MO214**: the `records/conformance-map.md` row "Lowering connector + preserve-check", which still says CONFORMS via the oracle.
+- **MO215**: the status-ledger preserve-check row (`:253`), which names `optimize.chiral`'s `re-check` as the caller.
+- **MO216**: the catalog E18 row's stale counts.
+- **The enforcement lane's** `N8` owes `tal-check.sh` registration and census re-pins (cited only).
+- Rules 1 and 2 of `docs/banks/verification.md` argue from 2026-08-23 line counts.
