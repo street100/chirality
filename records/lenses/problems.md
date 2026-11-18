@@ -2923,3 +2923,11 @@
 - measured: `ck-instr` conses each destination with no lookup (`lib/lowering/tal/check.chiral:248-251`), and `renv-get` answers the newest binding (`:57-60`). So a register defined `tt-i64` and redefined as a `Lst` is accepted (p1), and so is a `Lst` parameter redefined `tt-i64` in one arm (p2). Only a mismatch at the declared return is refused (p3). The single-assignment fact the checker's forward walk relies on is assumed and never checked. ⚑ *Corrected 2026-11-18 by `lowering-and-emit/LE59`'s design: as built, the forward walk does not rely on single assignment, since each branch starts from its own copy of the register file and nothing merges, so p1 and p2 are well-typed runs. What reads one type per register sits outside the walk: E301's per-def labelled set, and LE52's rejected Shape A. The compiler's 1,990 TFns redefine no register; 12 of the 152 hand-written functions do, at 164 sites.*
 - checked:  2026-11-18
 - owner:    `lowering-and-emit/LE59`
+
+### PRB-222 two loaded types sharing a constructor name shift a case arm's types, and a well-typed program is refused
+
+- state:    OPEN
+- found:    2026-11-18, by the `lowering-and-emit/LE42` design (`docs/arcs/parts/lowering-and-emit-LE42.md`)
+- measured: probes `s2` and `s5` (`records/probes/session-5ac3cc62-le42.tar.xz`) load `ports/ports` then `runtime/proc`, which both declare `sp-ok` and `sp-err` at different field counts. The kernel accepts each program; closure conversion's `arm-ctx` looks the constructor up by name, newest type first (`lib/lowering/closconv.chiral:873-888`), gives the arm the wrong binder types, and the compile refuses with "higher-order application". `s2` without `runtime/proc` exits 7. Census: 18 constructor names shared across `lib/`, 8 under distinct types, only `sp-ok`/`sp-err` loaded together by any root.
+- checked:  2026-11-18
+- owner:    `lowering-and-emit/LE42`
