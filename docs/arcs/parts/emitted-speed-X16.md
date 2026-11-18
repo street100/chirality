@@ -84,7 +84,7 @@ or census ran.
 | `E82`'s copy leaves a pointer outside its window in place, "whether a literal or an older cell", and each reset zeroes only its own span of the arena | `docs/arcs/parts/memory-discipline-M2.md:184-185`; `docs/elements/catalog.md:332` | design | `E82`, unbuilt |
 | a crossing writes into a caller's cell typed `Bytes`: PRB-195, owned by `memory-discipline/M16`, whose design file is still the unfilled template | `records/lenses/problems.md:2674-2681`; `docs/arcs/memory-discipline-arc.md:239`; `docs/arcs/parts/memory-discipline-M16.md` | open | nothing |
 | totality licenses evaluation at generation time; termination refuses only under `(total)` | `docs/definitions/totality.md:21`, `:38`, `:46` | IMPLEMENTED (classifier) | every compile |
-| the seat a typed-pool pass takes: after `prune-fix`, where `N23`'s evaluator can run | `docs/arcs/parts/emitted-speed-X11.md:348`, `:358` | designed | `X11` |
+| the seat a typed-pool pass takes: after `prune-fix`, where `N23`'s evaluator can run | `docs/elements/specs/E321-contification-over-typed-pool-function-SPEC.md:21-25` | design, SPEC audited | `E321` (`emitted-speed/X22`), which superseded `X11` (`records/author-calls.md:781`) |
 
 ### Probe 1: what repeats in the compiler's own source
 
@@ -94,8 +94,8 @@ reached after every earlier test ran). An application counts when its head is a
 global the blob declares `->` or a fielded constructor. A **dominated** repeat
 is a later copy whose earlier copy's path is a prefix of its own, so every path
 reaching it ran the earlier one; a **sibling** repeat sits in another arm, so no
-path runs both. Source level, before lowering, with no inliner: `X11` is
-unbuilt, so what inlining exposes is unmeasured.
+path runs both. Source level, before lowering, with no contification: `E321` is
+unbuilt, so what contification exposes is unmeasured.
 
 | count | value |
 |---|---|
@@ -214,7 +214,7 @@ Runtime hash-consing is outside the delta (§5 question 3).
 ## 4. The shapes
 
 ### Shape A: value numbering over the typed pool, and constant cells at erase
-- **Form:** one pass after `X11`'s inliner on the typed pool, admitting by the
+- **Form:** one pass after `E321`'s contification on the typed pool, admitting by the
   rule below; and constant cells introduced at erase, where `i-con` already
   becomes `n-cona` (`lib/lowering/tal/erase.chiral:211-215`), into a table built
   beside `program-lits`.
@@ -241,7 +241,7 @@ Runtime hash-consing is outside the delta (§5 question 3).
 ### Shape C: CSE on the neutral core before lowering
 - **Form:** let-introduce repeated expressions on `NCore`, where every binder's
   quantity is visible (`nc-let q`, `lib/lowering/compile-back.chiral:113`).
-- **Costs:** it runs before `X10` and `X11`, so it sees nothing inlining
+- **Costs:** it runs before `X10` and `E321`, so it sees nothing inlining or contification
   exposes; `NCore`'s variables carry an index alone and an annotation drops its
   type (`lib/lowering/lowspec.chiral:38-46`), and `NDef` carries no purity.
 - **Forbids:** the post-inlining repeats the row names.
@@ -324,9 +324,9 @@ Allocation is visible through
 | 3 | Run-time sharing of equal values the compiler cannot prove equal | DEFERRED(`emitted-speed/X17`) | a constructor is a pure, total function, so a run-time table of its results is `X17`'s memo, under its cost grade, the cache law and `CL7`'s rule (`docs/arcs/emitted-speed-arc.md:580`); no pinned compiler hash-conses implicitly, `HASHCONS06` being a library a program opts into (`:80`) |
 | 4 | Sharing across compartments (`records/author-calls.md:635`) | RESOLVED: never reached | every merge and every constant cell stays inside one image and one run; a compartment is a custody boundary (`docs/decisions/decision-ceremony.md:195-201`), and sharing across programs is `X17`'s ("across programs under the mark of the function", `docs/arcs/emitted-speed-arc.md:580`) |
 | 5 | Where purity comes from at the back end | RESOLVED: the kernel's arrow per global and per extern, carried front to back as one name set beside `E83`'s `lu` | the arrow is checked (`docs/definitions/bug-classes.md:64`, probe `eff1`); the footprint derivation is unreached (§2). Its soundness for externs is `E274`'s (`docs/arcs/enforcement-arc.md:625`) |
-| 6 | The seat | RESOLVED: the typed pool after `prune-fix`, after `X11`'s inliner and `E264`'s unboxing, before erase | the row says after inlining; `X11`'s seat (`docs/arcs/parts/emitted-speed-X11.md:348`); after `E264` so sharing sees only the cells that survive it |
+| 6 | The seat | RESOLVED: the typed pool after `prune-fix`, after `E321`'s contification and `E264`'s unboxing, before erase | the row says after inlining, and `E321` moves a callee's body into its caller (`docs/elements/specs/E321-contification-over-typed-pool-function-SPEC.md:237-243`), superseding `X11` (`records/author-calls.md:781`); `E321`'s seat (its SPEC `:21-25`); after `E264` so sharing sees only the cells that survive it |
 | 7 | One data-section mechanism with `LE29` | RESOLVED: this row builds the constant cell for constructor values of literals; `LE29` keeps closed defs whose bodies need evaluation and uses the same cell for constructor-only bodies | one mechanism stated once, the regularity test of `docs/definitions/design-principles.md:19-22`; `LE29`'s cell leaves "the data section or on first use" to its design (`docs/arcs/lowering-and-emit-arc.md:306`). `LE29`'s cell owes a revisit naming this. Reported |
-| 8 | The value check | DEFERRED(`enforcement/N23`, `enforcement/N43`) | each merge is a before-and-after pair on one TFn; a failure refuses the compile (`records/author-calls.md:558`), as `X11` defers it (`docs/arcs/parts/emitted-speed-X11.md:358`) |
+| 8 | The value check | DEFERRED(`enforcement/N23`, `enforcement/N43`) | each merge is a before-and-after pair on one TFn; a failure refuses the compile (`records/author-calls.md:558`), as `E321` defers its re-check to `enforcement/N8` (`docs/elements/specs/E321-contification-over-typed-pool-function-SPEC.md:75-82`) |
 | 9 | The grade | DEFERRED(`E280`) | requirement 2, the pass graded alone |
 | 10 | A crossing writing into a value typed immutable (Probe 3, `alias1`, `alias2`) | DEFERRED(`memory-discipline/M16`), a precondition of both builds | PRB-195 (`records/lenses/problems.md:2674`) and its owner row (`docs/arcs/memory-discipline-arc.md:239`), "a buffer the kernel writes is a mutable cell type, never `Bytes`". Sharing widens the hole from interned literals to every merged read and every merged `Bytes` result (`alias2`). Neither element mints a repair of its own |
 | 11 | `cell-key` (`records/author-calls.md:773`) | input to that call; this row waits on no answer | the call's text already carries the contract `OCAMLREPR:27-29` states, equal values may or may not share a key. Under option (a) a shared key means one cell, hence equal values, so a merge adds hits to `CK54`'s memo and never a wrong hit; a constant cell is never reset, so it never hands its address to another value. Under (b) or (c) nothing reads a cell's word (§2). No other primitive reads identity: every `nb-id` row retypes a pointer (`lib/lowering/tal/erase.chiral:119-126`, `:154-155`) |
@@ -371,9 +371,9 @@ would do to any recomputation kept as a fault check, and a grep of `lib/` and
 - **Band:** `UNASSIGNED`. The arc holds no reserved block and mints the next
   free number tree-wide.
 - **Catalog row (pass):**
-  `| E<NN> | **Value numbering over the typed pool: a pure computation is computed once where an earlier copy dominates it.** One pass after X11's inliner and E264's unboxing walks each TFn's block tree with a scoped table, a branch inheriting its parent's, siblings sharing nothing; an instruction takes an earlier register when keys agree (i-const; i-prim of a prim declared ->; i-call of a global declared -> with closure dispatchers excluded; i-con by data name and constructor; i-blen and i-bget over tt-bytes or tt-str; i-sget over Arr or Harr) and its result is neither linear nor tt-word, renaming through the rmap renamer. Never i-bnew, i-bput, i-sput; the table emptied at E82's scope mark and scope zero, which are never keys. Purity per global and prim and the linear set reach the back end as name sets beside E83's lu. No computation moves to a path that did not run it | law | LLVM EarlyCSE (LLVMEARLYCSE:9, :92, :122); MLton commonSubexp (MLTONCSE:161, :165); GHC CSE (GHCCSE:174-177); GHC ok-for-speculation as the licence not taken (GHCCOREUTILS:2136-2150); FD-184 | published-pattern | requirement 7 of the emitted-speed arc, a transformation every surveyed compiler ships; requirement 2, firing on 191 rewrite sites in 90 of the compiler's functions by a source census; a repeated pure call building four cells measured at 159 instructions and 80 B, a repeated i-prim at 5 instructions, 2026-11-08; candidates A1, A2 (docs/benchmarks/OPT-CANDIDATES-2026-09.md:100-101); designed by emitted-speed/X16 | SH |`
+  `| E<NN> | **Value numbering over the typed pool: a pure computation is computed once where an earlier copy dominates it.** One pass after E321's contification (which superseded X11's inliner) and E264's unboxing walks each TFn's block tree with a scoped table, a branch inheriting its parent's, siblings sharing nothing; an instruction takes an earlier register when keys agree (i-const; i-prim of a prim declared ->; i-call of a global declared -> with closure dispatchers excluded; i-con by data name and constructor; i-blen and i-bget over tt-bytes or tt-str; i-sget over Arr or Harr) and its result is neither linear nor tt-word, renaming through the rmap renamer. Never i-bnew, i-bput, i-sput; the table emptied at E82's scope mark and scope zero, which are never keys. Purity per global and prim and the linear set reach the back end as name sets beside E83's lu. No computation moves to a path that did not run it | law | LLVM EarlyCSE (LLVMEARLYCSE:9, :92, :122); MLton commonSubexp (MLTONCSE:161, :165); GHC CSE (GHCCSE:174-177); GHC ok-for-speculation as the licence not taken (GHCCOREUTILS:2136-2150); FD-184 | published-pattern | requirement 7 of the emitted-speed arc, a transformation every surveyed compiler ships; requirement 2, firing on 191 rewrite sites in 90 of the compiler's functions by a source census; a repeated pure call building four cells measured at 159 instructions and 80 B, a repeated i-prim at 5 instructions, 2026-11-08; candidates A1, A2 (docs/benchmarks/OPT-CANDIDATES-2026-09.md:100-101); designed by emitted-speed/X16 | SH |`
 - **Ledger row (pass):**
-  `| E<NN> | lowering | design | Value numbering over the typed pool after prune-fix, after X11 and E264, under the admission rule of docs/arcs/parts/emitted-speed-X16.md §5; purity and linear name sets front to back; behind E280's switch and shipped after its grade; each merge a value-checked rewrite under N23. Check: a native gate with rows: call2 against call1 at equal instructions and bytes, prim2 against prim1, lin3 and lin4 unmerged and exiting 40, heap-allocated twice unmerged, a buf-get pair across a buf-put unmerged, a sibling pair unmerged, Probe 3's alias2 refused at load under M16's type, E82's row E (a str-cat pair across the mark) unmerged; mutants dropping rule 3, rule 4 and the purity test each red, rule 4's on row E; the BUILD RULE converging at C2 == C3, since the pass changes the compiler's own emission | emitted-speed/X16, FD-184, PRB-195 | SH |`
+  `| E<NN> | lowering | design | Value numbering over the typed pool after prune-fix, after E321 (contification, which superseded X11) and E264, under the admission rule of docs/arcs/parts/emitted-speed-X16.md §5; purity and linear name sets front to back; behind E280's switch and shipped after its grade; each merge a value-checked rewrite under N23. Check: a native gate with rows: call2 against call1 at equal instructions and bytes, prim2 against prim1, lin3 and lin4 unmerged and exiting 40, heap-allocated twice unmerged, a buf-get pair across a buf-put unmerged, a sibling pair unmerged, Probe 3's alias2 refused at load under M16's type, E82's row E (a str-cat pair across the mark) unmerged; mutants dropping rule 3, rule 4 and the purity test each red, rule 4's on row E; the BUILD RULE converging at C2 == C3, since the pass changes the compiler's own emission | emitted-speed/X16, FD-184, PRB-195 | SH |`
 - **Catalog row (constant cell):**
   `| E<NN> | **Constant cells: a constructor value built of literals, and a nullary constructor of a cell type, is one cell in the image.** At erase an i-con of a non-linear data type whose operands are literals or constant cells, or which is nullary in a type erase boxes, becomes a reference to one data-section cell per distinct data name, constructor and field words, laid out [tag][fields] at an absolute address beside the literal table, deduplicated program-wide as program-lits is; the erased TAL gains one reference form and each Mach conformer its emit. A case reads it as it reads an arena cell; no free reaches it | law | GHC precomputed static closures (GHCDATACON:217-220, :310); MLton globals in scope everywhere (MLTONCSE:169); this tree's interned literals (lib/lowering/compile-back.chiral:130-131); FD-184 | published-pattern | goal condition 2 of emitted-speed: a closed three-element list rebuilt costs 48 instructions and 80 B per evaluation, its nil an 8 B cell, measured 2026-11-08; 394 closed constructor values and 1,303 nullary cell references in the compiler's functions by a source census; consumed by lowering-and-emit/LE29; candidate A25 (docs/benchmarks/OPT-CANDIDATES-2026-09.md:124); designed by emitted-speed/X16 | SH |`
 - **Ledger row (constant cell):**
@@ -390,7 +390,7 @@ would do to any recomputation kept as a fault check, and a grep of `lib/` and
 - **Order against the specced lowering elements sharing files:** `E263`,
   `E265`, `E266` and `E280`, then `E264`, last of its five with `E267` in
   either order (`docs/elements/specs/E264-product-unboxing-across-direct-calls-SPEC.md:26-35`),
-  and `E294`, then `X11`'s element, then the pass; the
+  and `E294`, then `E318`, `E319`, `E320` and `E321`, then the pass; the
   constant cell after `E294` and `E265`, since its erase arm reads `E294`'s
   constructor resolution (its tag, PRB-188 until then) and `E265`'s classifier;
   the pass's key reads `i-con`'s own data name and needs nothing from `E294`,
@@ -404,7 +404,7 @@ would do to any recomputation kept as a fault check, and a grep of `lib/` and
   switch; `N23` for the value check. The rows on `E82`'s scope and `E83`'s free
   run once those elements are built; neither is a precondition, since without
   them no scope prim and no free exists.
-- **Related:** [[arcs/emitted-speed-arc]] `X11`, `X17`, `X18`, `X21`;
+- **Related:** [[arcs/emitted-speed-arc]] `X22` (`E321`), `X17`, `X18`, `X21`;
   [[arcs/lowering-and-emit-arc]] `LE29`; [[arcs/memory-discipline-arc]] `M2`
   (`E82`), `M3` (`E83`), `M16`; `E294`;
   [[arcs/enforcement-arc]] `N23`, `N71`; `records/findings.md` FD-184.
@@ -489,3 +489,9 @@ ledger rows of §6. The second element is minted by hand under the same rule:
 the next number free in the catalog and ledger, its two rows appended at the
 end of each, and the roster's element cell listing both numbers, the form
 `row_elements` reads (`tools/pack/pack.py:220-231`, precedent `bridge/C4`).
+
+**Re-pointed 2026-11-18.** `X11`'s element `E306` is superseded by `X22`'s `E321`
+(`records/author-calls.md:781`), and `E296`'s SPEC moved its wait there (revisit ES-18,
+`records/emitted-speed-arc.md:177`). Its SPEC audit of that delta re-pointed this file's
+§2 seat row, the Shape A form, Shape C's cost, questions 6 and 8, the mint packet's pass
+rows (matching the live catalog and ledger rows) and the order line from `X11` to `E321`.
