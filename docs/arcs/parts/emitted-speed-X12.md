@@ -5,400 +5,430 @@ title: whether the inliner reads `Qty`: the quantity a binder declares **is** th
 kind: decision
 origin: new
 req: 7
-status: audited
-updated: 2026-11-07
+status: draft
+updated: 2026-11-17
 ---
 
-# emitted-speed/X12: the inliner reads no quantity past the one the peel already applies
+# emitted-speed/X12: globals carry a kernel usage grade, the inliner reads it, and every pass is re-checked at its grades
 
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
 
-**Verdict in one paragraph.** The row's premise does not hold, and the decision
-closes as a recorded refusal with one constraint handed to `X11`. The count
-`X11` needs is the call-site count of a top-level `def`, and a top-level `def`
-carries no quantity: the kernel charges a global reference nothing
-(`lib/typing/kernel.chiral:1017-1021`). Quantities sit on `Pi`, `let` and field
-binders. Inlining written as beta reduction to a `let` at the callee's declared
-quantity duplicates no execution and reorders no effect at any quantity, and the
-kernel already accounts that `let` with the `uscale` it applied to the call. The
-one step that would read `q1` against `qw`, substituting a `let`'s right-hand
-side at its uses, buys nothing at a `q1` binder in this backend, and substituting
-at some uses and not others is what breaks the check. Probes on the HEAD binary
-reproduce GHC's "Problem 3" in this kernel and show the beta form passing.
-Quantity 0 is the one quantity an inline reads, and the peel applies it today.
-The effect row gates no inline. It gates duplicating, dropping or precomputing
-an execution, which no pass in phase 1 does. The cost threshold is
-`enforcement/N30`'s grade, and the budgeted inline that would read it has no
-row: `X11` is the called-once slice with no budget consulted (§7).
+**Verdict in one paragraph.** The kernel charges a reference to a global the
+way it charges a reference to a local, so every checked body yields a usage
+grade for each global it names, scaled by the same `uscale` and zeroed in an
+erased position. The grade a global carries is the sum of those charges over
+the program, and the inliner reads it: `q1` is `X11`'s one site, `qw` is
+`X15`'s admission, `q0` is dead. The grades travel from the kernel's `Sig`
+through the peel to `NDef`, and from there into the typed pool, where every
+binder already lowered keeps the quantity the kernel gave it. After every pass
+the rewritten TFns are re-derived at their grades by the TAL checker, in the
+checker's process, on every compile, and a failure refuses the compile. That
+re-check is `T0` of `docs/decisions/decision-preserve-check.md` extended to
+grades, which belongs to the enforcement lane and is requested in §5. Measured
+2026-11-17 on the compiler's own pool: a graded use walk over all 1,984 TFns
+costs about 0.06 s of a 1.92 s self-compile, and every one of the 51 `q1`
+parameters on four linear-heavy roots is read exactly once in the lowered TAL,
+before and after `fold`, while a mutant that doubles each block's instructions
+pushes 38 of them to `qw`. One element mints, the grade and its transport; no
+NEEDS-AUTHOR.
+
+**What the first design concluded, and why it is superseded.** The design of
+2026-11-07 closed the row as a recorded refusal: a global carries no quantity
+(`lib/typing/kernel.chiral:1027-1031`), declared quantities 1 and ω emit
+byte-identical code, and so the inliner read quantity 0 at the peel and nothing
+else, with `X11` counting call sites and `X15` admitting by counted cost. Its
+probes stand as measurements: `q1` and `qw` callees compiled to identical
+ELFs, the beta form at the callee's quantity passed the kernel, and a partial
+substitution was refused as GHC's "Problem 3". The author's ruling at
+`records/author-calls.md:760`, option (b), reverses the premise: the quantity
+is the single source of usage for the inliner, globals gain a checked grade,
+and the grade is re-derived and must check after every inline. The author's
+direction on the same call, *"Linear core is a good start because we need our
+language to be optimized but everything must retain the checkability"*,
+widens the re-check to every optimisation pass. The refusal is withdrawn; the
+probes are carried into §2.
 
 ## 1. The obligation
 
-- **The row:** decide whether an inlining decision or rewrite reads a binder's
-  declared `Qty`, and settle the quantity-and-row half of the inline policy the
-  session drew under queue row `CI20` (`.planning/DISPATCH-QUEUE.md:628`), with
-  the cost threshold as the one input left to `enforcement/N30`. The row is a
-  decision. Its outcome is a shape `X11`'s pass takes, or a refusal recorded with
-  its reason.
+- **The row, as reopened:** decide where the usage grade lives on globals and
+  on binders through lowering, how the inliner reads it, where the program is
+  re-checked at its grades after a pass, what that costs, and which passes it
+  covers.
 - **Serves:** requirement 7 of [[arcs/emitted-speed-arc]], "A transformation
   this tree has already written, or one every surveyed compiler ships, reaches
-  the shipping path, and what it did to the emitted code is read out of the
-  emitted code" (`docs/arcs/emitted-speed-arc.md:303-305`).
-- **Goal:** [[goals/emitted-speed]] condition 1, the cost figure against an
-  outside control, which requirement 7 measures toward and cannot grade
-  (`docs/arcs/emitted-speed-arc.md:463-468`).
-- **Ruling it sits under.** The author ruled `CI20` option (a) on 2026-10-03:
-  inlining moves into phase 1. The policy text in that row is marked as the
-  session's design, so this run tests it clause by clause (§5 table 2). The
-  author's ruling at `records/author-calls.md:558` binds: every rewrite is
-  value-checked per rewrite in the checker's process, outside the compiler, and a
-  failed rewrite refuses the compile.
+  the shipping path" (`docs/arcs/emitted-speed-arc.md:304-305`), and
+  requirement 2, every
+  transformation graded alone before it ships. The inliner `X11` and `X15`
+  serve 7; this row decides what they read.
+- **Rulings it sits under, each scoped to its subject.**
+  - `records/author-calls.md:760`, ruled (b), on the inliner (`X11`, `X15`):
+    the quantity a binder declares is the single source of usage, and the
+    inliner reads the quantity grade instead of recounting uses.
+  - The author's direction on that call, on every optimisation pass: each
+    rewrite keeps the program checkable at its grades, quantities and
+    linearity, and the program is re-checked after the pass.
+  - `records/author-calls.md:558`, ruled (a), on the in-compile value check:
+    it runs in the checker's process outside the compiler, and a failed
+    rewrite refuses the compile. PRB-70 keeps `lowering/tal/check` outside the
+    compiler closure (`records/lenses/problems.md:982`).
+  - `records/author-calls.md:556`, on requirement 7 of the enforcement arc:
+    translations carry their own evidence, checked by something other than the
+    pass that produced it.
 
 ## 2. What the tree holds
 
-Measured 2026-11-07. Code read at HEAD `c2ad5479` with `git show`, since the
-working tree's `lib/` holds an uncommitted build. Probes ran on that commit's
-`bin/chirality-bin`, sha256 prefix `17a6769dc042e467f5fc6345`, under a
-`git archive` copy of `lib/`, `prog/` and `bin/` in the session scratchpad, one
-compile at a time.
+Measured 2026-11-17 at `8bfae176`, `lib/` clean against HEAD, on
+`bin/chirality-bin` sha256 prefix `a2fe716b5717543011fb281d`, one contained
+run at a time under `tools/contain/contain.sh -m 1024 -t 900`. Probe sources
+and outputs sit in the session scratchpad at
+`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/x12r/`.
 
-- **Bank:** [[banks/erasure]]. Shard A, quantity erasure, is built: a `q=0`
-  binder has no runtime presence (`docs/banks/erasure.md:78`). Shard G, kept
-  against erased domains at the peel, is built: `ty-kept-doms` drops every
-  domain at quantity 0 (`docs/banks/erasure.md:84`). The bank holds no shard for
-  a quantity read below the peel, and §2 below finds no consumer that would need
-  one. [[banks/effect-and-alarm]] holds the row as a concept; the built row
-  algebra is `E39` (`lib/typing/effect-row.chiral`). No bank names inlining.
-  [[banks/INDEX]] lists none, and this run builds none, since §3 closes the row.
+### Banks
 
-### Where a quantity survives, stage by stage
+- [[banks/erasure]] shard A, quantity erasure, built: a `q=0` binder has no
+  runtime presence (`docs/banks/erasure.md:78`); shard G, kept against erased
+  domains at the peel, built (`:84`). Neither carries a quantity other than 0
+  below the peel, and the bank names no grade on a global.
+- [[banks/verification]] Shard 2 reads `preserve-check` as "BUILT and ENFORCED",
+  every optimizer pass "re-run through it" (`docs/banks/verification.md:126-135`).
+  That is stale: PRB-70 took `ck-fn` off the shipping path on 2026-09-08 and
+  `opt-tfns` adopts `(fold t)` with no verdict (`lib/lowering/compile-back.chiral:242-254`).
+  Named for a `doc-audit`; nothing here rests on the bank's reading.
+- No bank names inlining or a usage grade on a global. [[banks/INDEX]] lists
+  none; this row's concept is one shard of the quantity system, and the
+  element in §6 adds it to [[banks/erasure]]'s neighbour rows when it builds.
+
+### Where a quantity lives, stage by stage
 
 | stage | what carries a quantity | where | rung |
 |---|---|---|---|
-| kernel `Term` | `t-pi` carries `q` and a `Seat` whose row is an effect row; `t-let` carries `q` | `lib/surface/syntax.chiral:25`, `:28`, `Seat` at `:14` | IMPLEMENTED |
-| kernel, let rule | `close-binder` checks the body's use of the binder against `q` with `qfits`, then adds the value's usage scaled by `q` | `lib/typing/kernel.chiral:683-687` | IMPLEMENTED |
-| kernel, application rule | the argument's usage enters scaled by the callee's `Pi` quantity, `(uadd fu (uscale q au))` | `lib/typing/kernel.chiral:1084` | IMPLEMENTED |
-| kernel, a global | `infer-global` answers the global's type with `(uzero (ctx-len c))`: a reference to a top-level `def` is charged nothing, so no quantity counts its call sites | `lib/typing/kernel.chiral:1017-1021` | IMPLEMENTED |
-| the peel, `Term` to `NCore` | `t-let` keeps its quantity as a code, `(nc-let (qty->i q) ...)`; `t-lam` keeps none, `(nc-lam e)`; at an application whose head is a global or a prim, the callee's `q=0` positions are dropped from the call (`:160-161`) | `lib/lowering/compile-front.chiral:167-168`, `:154`, `:155-166` | IMPLEMENTED |
-| the peeled def | `NDef` carries `erased`, the list of `q=0` binder positions, and no other quantity and no row | `lib/lowering/lowspec.chiral:52-57`, built by `ty-erased` at `lib/lowering/compile-front.chiral:206`, `:271` | IMPLEMENTED |
-| `LCore` to tal | `lc-let q` survives, and `compile-fn` reads it as `q = 0` or not: zero gives a placeholder constant, anything else evaluates the value into a register | `lib/lowering/upper/lower.chiral:303-306`, `:388-391` | IMPLEMENTED |
-| tal `TFn` | no quantity and no row: `(tfn name params ret body nregs)` | `lib/lowering/tal/ssa.chiral:43`, `TalSig` at `:47` | IMPLEMENTED |
-| the optimizer seam | `opt-tfns` runs `fold` per def, over that def's own TFns, inside `lower-pool`'s loop | `lib/lowering/compile-back.chiral:251-254`, called at `:275` and `:394` | IMPLEMENTED |
+| kernel, a global | `infer-global` answers `(uzero (ctx-len c))`: a reference to a global is charged nothing | `lib/typing/kernel.chiral:1027-1031` | IMPLEMENTED |
+| kernel, application | the argument's usage enters scaled by the callee's `Pi` quantity, `(uadd fu (uscale q au))` | `lib/typing/kernel.chiral:1127` | IMPLEMENTED |
+| kernel, let | `close-binder` checks the binder's use with `qfits` and adds the value's usage scaled by `q` | `lib/typing/kernel.chiral:693-697`; `qfits` exact at `q1`, `lib/typing/qtt.chiral:40-46`; `qjoin` at `:32-37` | IMPLEMENTED |
+| kernel, the usage plumbing | eleven `uadd`/`uscale`/`ujoin` sites, fourteen `uzero`, usage typed `(List Qty)` at 25 sites | `lib/typing/kernel.chiral`, by `grep -c` | IMPLEMENTED |
+| loader | a def is checked once, `(check s2 (ctx-nil) seat-none bodyt ...)`, and its usage `u` is dropped | `lib/module/loader.chiral:392-405` | IMPLEMENTED |
+| the peel | `t-let` keeps `q` as a code (`nc-let`); a lambda keeps none; kept `Pi` positions lose their quantity; only `q=0` positions survive, as `NDef.erased` | `lib/lowering/compile-front.chiral:167-168`, `:154`, `:199-208`; `lib/lowering/lowspec.chiral:56-57` | IMPLEMENTED |
+| `LCore` to TAL | `lc-let q` tested `= 0` and nothing else; the value becomes a register | `lib/lowering/upper/lower.chiral:309`, `:394` | IMPLEMENTED |
+| TAL | `TalTy` holds no quantity, `TFn` params are `(List TalTy)`, `TalSig` args likewise, `DCtor` fields `ftys` alone | `lib/lowering/tal/ssa.chiral:22-23`, `:43`, `:47`, `:51` | IMPLEMENTED |
+| outlining | a non-tail case passes the whole binder env to `<name>$<n>`, erased placeholders included | `lib/lowering/upper/lower.chiral:367`, `:441-452` | IMPLEMENTED |
 
-⚑ The arc cites the seam as `lib/lowering/compile-back.chiral:247-250`. At HEAD
-`c2ad5479` it reads `:251-254`; the text is unchanged.
+### The re-check rows the enforcement arc already holds
 
-### What the passes at the seam need, today
+Requirement 7 of [[arcs/enforcement-arc]] (`docs/arcs/enforcement-arc.md:487-493`)
+and the two rungs of `docs/decisions/decision-preserve-check.md:19-22`: `T0` is
+typed preservation over every definition that lowers, `T1` value agreement.
 
-| what exists | where | rung | reads a row or a quantity? |
-|---|---|---|---|
-| `fold`, constant propagation through registers | `lib/lowering/upper/optimize.chiral:142` | IMPLEMENTED, shipping | neither |
-| `dead`'s `droppable?`, which never drops an `i-call`: the arm list ends `(_ false)` | `lib/lowering/upper/optimize.chiral:171-178` | IMPLEMENTED, unwired | neither, and it needs no purity fact because it drops no call |
-| `specialize-raw`: binds parameters to constants, renames the body with `rmap-block`, then runs `fold` and `dead`. It evaluates no call | `lib/lowering/upper/optimize.chiral:255-263`, `rmap-instr` at `:204`, `rmap-block` at `:223` | built, unadopted | neither |
-| the totality verdict: `tot-gate` answers `tot-proven` without classifying any def when no profile demands `(total)` | `lib/typing/totality-check.chiral:153-156`; PRB-27 measured that no root under `prog/` declares a profile (`docs/arcs/checker-core-arc.md:212`) | IMPLEMENTED | a per-def totality fact exists only under `(total)` |
-
-### Probes, 2026-11-07
-
-Each probe is a program of three or four lines over `(data Box () (box (v I64)))`, under
-`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/x12/p/`.
-
-| probe | what it is | result |
+| row | holds | state |
 |---|---|---|
-| `q1`, `qw` | `step : (-> (q b Box) I64)` called once from `compile-main`, `q` set to 1 and to `w` | both compile to 53,624 B and `cmp` finds them **byte-identical**, sha256 prefix `8bf8712d34750452df833c4f`. Below the peel, `q1` and `qw` reach no decision |
-| `beta` | the call to `step` replaced by hand with its beta form, `(let ((1 b (box a))) (case b ((box v) (+ v 7))))` | checks and compiles. The `let` at the callee's quantity types where the call did |
-| `partial` | a `q1` `let` of `(box a)` used in one arm, with its right-hand side substituted into the other arm | refused at load: `let binder usage mismatch`. The use counts join to `qw` across the arms (`qjoin`, `lib/typing/qtt.chiral:32-37`), which does not fit `q1`. This is GHC's "Problem 3" in this kernel |
-| `whole` | the same `let` with the binder left at both arms | checks and compiles |
-| `lam1`, `lamw` | a `q1` binder captured by a lambda that is itself `let`-bound at 1 and at `w` | `lam1` passes the check and stops at lowering, `lambda stays upper` (`lib/lowering/upper/lower.chiral:298`); `lamw` is refused at load, `let binder usage mismatch` |
+| `enforcement/N6` | lowering with preserve-check, which is `N13` and `N14` together (`docs/arcs/enforcement-arc.md:560`) | open, `E16` |
+| `enforcement/N8` | `ck-prog`'s call site on the shipping path (`:562`) | open, `E18` |
+| `enforcement/N13` | `T1`: source and TAL evaluators required to agree (`:567`) | designed |
+| `enforcement/N14`, `N15` | `T0`'s preconditions: a total type translation; `tal-ty=?` an equivalence (`:568-569`) | designed |
+| `enforcement/N23` | the per-rewrite value check over `X10`, `X11`, `E264` under `tal-eval` (`:577`) | designed |
+| `enforcement/N43` | the value checks inside every compile, in the checker's process (`:597`) | open |
+| `enforcement/N50` | the per-translation value check (`:604`) | open |
 
-The last pair bears on `FD-51` §4's sentence that a grade "says nothing about
-work duplication" (`records/findings.md:1203`). In this kernel a lambda's free
-uses are scaled where the lambda itself is bound or passed
-(`lib/typing/kernel.chiral:686`, `:1084`), so
-a `q1` binder cannot sit inside a lambda used more than once, which is the
-"not inside a lambda" fact GHC's occurrence analyser computes. `FD-51`'s
-sentence is about soundness under a substitution semantics
-(`records/findings.md:1203`, quoting `GRADTEX:314-315`), and this tree has no
-proof of the usage-aware property for its kernel. §4 relies on neither reading.
+None of them carries a grade. `T0` as built is `ck-fn`
+(`lib/lowering/tal/check.chiral:346`), which re-checks types and has no
+quantity to check. `FD-200`'s bearing names this gap.
+
+### Measurements, 2026-11-17
+
+A scratch root, `gp.prog`, replicates `prog/optimizer-census.prog`'s per-def
+loop over the compiler blob with the same inputs (`front-load`, `front-round`,
+`compile-fn` per `NDef`). Mode 3 adds a graded use walk: for each TFn it sums
+register reads per path, joins case branches with `qjoin`, scales an `i-call`
+argument by the callee's kept `Pi` quantity read from the kernel's `Sig`, and
+for each main TFn compares every kept `q1` parameter's derived use with `q1`
+under `qfits`. It reads `Map I64 Qty` from `lib/prelude/map.chiral`.
+
+**P1, cost.** Five runs per mode over `prog/compiler.prog`'s blob, medians:
+
+| mode | adds | median s | runs |
+|---|---|---|---|
+| 0 | `front-load` and `front-round` (load, `tot-gate`, `specialize-singletons`, `seal-erase`, closure pass, peel) | 1.138 | 1.122 to 1.869 |
+| 1 | `compile-fn` over every `NDef`, 1,984 TFns | 1.275 | 1.263 to 1.280 |
+| 2 | `ck-fn` once per TFn, 1,928 accepted | 1.327 | 1.300 to 1.340 |
+| 3 | the graded walk once per TFn, `ck-fn` off | 1.333 | 1.329 to 1.359 |
+| `cc` | `bin/chirality-bin` compiling the same blob | 1.923 | 1.876 to 1.987 |
+
+The graded walk over the whole pool costs 0.058 s and `ck-fn` 0.052 s, each
+about 3% of the self-compile. Peak 644 MB for the self-compile, 375 MB for
+mode 3. A walk over only the TFns a pass rewrote costs that share of 0.058 s.
+
+**P2, does the lowered TAL keep `q1` parameters linear?** Mode 3 over five
+roots:
+
+| root | TFns | graded main TFns | `q1` params | fit | `qw` params |
+|---|---|---|---|---|---|
+| `prog/compiler.prog` | 1,984 | 1,911 | 0 | 0 | 3,744 |
+| `prog/test-runner.prog` | 2,102 | 2,028 | 16 | 16 | 3,917 |
+| `prog/samples/e130_http_get.prog` | 130 | 125 | 7 | 7 | 211 |
+| `prog/scriba/scriba-runview-test.prog` | 538 | 506 | 22 | 22 | 867 |
+| `prog/samples/e126_socketpair_drain.prog` | 17 | 17 | 6 | 6 | 24 |
+
+51 of 51 kept `q1` parameters are read exactly once per path. The compiler
+declares no `q1` kept parameter, so on its own pool a parameter check is
+vacuous; its linear binders are `let` and field binders, which mode 3 cannot
+see because `compile-fn` drops `lc-let`'s quantity. The 73 ungraded TFns on
+the compiler are outlined blocks and names the closure pass invents, which
+have no kernel type.
+
+**P3, the walk has teeth, and `fold` keeps the grades.** Mode 4 doubles each
+block's instruction list before the walk: 38 of the 51 go to `qw` (13 of 16,
+5 of 7, 20 of 22, 3 of 6); the 13 that hold are read only by a terminator.
+Mode 5 walks `(fold t)`, the shipping rewrite: 51 of 51 fit.
+
+**P4, can the kernel re-check what the front translations write?** Mode 7
+re-runs the loader's own check on every global body at four points, over the
+compiler:
+
+| `Sig` | globals | kernel accepts | refused, first reasons |
+|---|---|---|---|
+| raw load | 1,945 | 1,945 | none |
+| after `specialize-singletons` | 1,915 | 1,912 | `alloc-growing` type mismatch; `mach-gbnw`, `mach-galo` **linear binder usage mismatch** |
+| after `seal-erase` (`front-load`'s output) | 1,915 | 1,912 | the same three |
+| after `closconv-sig-x` | 1,919 | 1,892 | 27: the three above, the `$applyn` dispatchers, and the prelude's higher-order functions (`m-fold`, `foldr`, `map-list`, ...) by type mismatch |
+
+So the kernel can be the grade's source at load, where it accepts every body,
+and cannot re-derive grades after the front translations: one of them breaks
+linearity in two defs the kernel itself refuses afterwards, and the closure
+pass writes bodies the kernel cannot type by construction. Below the peel, the
+TAL checker is the only judge that sees every body.
 
 ### Prior art
 
-`records/findings.md` `FD-51` (`:1153`) is the survey and this run adds no pin.
-Seven of eight shipped inliners carry an unconditional rule for a binding used
-once (`:1171-1181`), and every one counts it. LLVM's sole-call test on internal
-linkage, GCC's called-once stage on unit-local functions and Go's single-call
-closure count **call sites of a function**, which matches `X11`'s object and
-does not match a binder quantity. GHC's occurrence analyser counts syntactic
-occurrences of any binder, `let` binders included, and requires the one
-occurrence to sit in one branch and outside a lambda (`:1175`): it is GHC's
-form of D3 below, and it is not a quantity either, since a `q1` binder here is
-used once on **every** path and so may occur once per arm. Termination
-comes from an ancestor check or a structural refusal, never from the budget
-(`:1185-1191`). The four substructural systems evade the question four ways:
-GHC disables its linearity lint after desugaring, Idris 2 inlines over erased
-`CExp` with a hand counter, Rust checks before it optimizes, and Granule has no
-optimizer (`:1207-1216`). No published inliner reads a declared quantity
-(`:1229`). GHC's "Problem 3" is use-site substitution of a `let` binder
-(`:1201`); its repair, a usage annotation on the binder, is partial. FD-49
-(`:1030`) prices the boundary at 5.43x surviving and 1.14x inlined by
-`gcc -O3`, and `docs/arcs/parts/crypto-primitives-K2.md:119-135` shows each of
-the five step mappings called once from the round, which a called-once rule
-reaches without any type fact. FD-55 (`:1475`) states the inline's obligation as
-local, the residual of `(f a b)` equal to `(let ((x a) (y b)) body)` under the
-call-by-value evaluator, which is Shape C's form, and notes that an aborted
-attempt leaves the call unchanged (`records/findings.md:1493`).
+`records/findings.md` `FD-199` (`:5916`) and `FD-200` (`:5925`); this run adds
+no pin.
 
-**Research owed: none for this call.** The refusal rests on this tree's own
-rules and probes. Whether `GRADTEX`'s usage-aware soundness carries to this
-kernel stays open, and nothing in §5 waits on it.
+- **Linear Core**, the strongest precedent, re-types every intermediate Core
+  program of every GHC pass for linearity, from scratch, one top-level binding
+  at a time (LINCOREPOPL:1057, :1086), and proves thirteen rewrites, inlining
+  of a let-bound expression and beta among them (LINCOREPOPL:1008). It refuses
+  reverse binder swap, and states the duplication condition at LINCOREPOPL:1051.
+  Its apparatus answers laziness (LINCOREPOPL:140-141); this pool is strict
+  SSA, so a syntactic use count is the checkable form (`FD-200` bearing (b)).
+- **Shipping compilers** re-check types per pass behind an off-by-default flag
+  (GHC `-dcore-lint`, FLINT's `check` at FLINTCTRL:89, MLton's `typeCheck`),
+  and GHC excludes linearity after desugaring, GHCLINT:3077 "Because
+  optimisation passes are not (yet) guaranteed to maintain linearity".
+- **Occurrence counts** drive GHC's inliner as a separate unchecked count
+  (`FD-199` §1); no source ties Idris 2's or Granule's quantities to inlining
+  (`FD-199` §3, `FD-200` §2).
+- **Translation validation** costs two to four times the compile
+  (NECULATV00:82, :1140); a grade re-check is a syntactic walk, and P1 prices
+  it at about 3%.
+- **Not found** (`FD-200` §3): a published compile-time figure for any per-pass
+  type re-check; a compiler that re-checks quantities through its whole
+  pipeline; one that re-checks only the rewritten bindings. A usage grade on a
+  global charged by the kernel has no precedent either; Idris 2 and the QTT
+  papers treat globals as unrestricted.
+
+**Research owed: none for this call.** The shape rests on the tree's own rules,
+the rulings, `FD-199`, `FD-200` and P1 to P4.
 
 ## 3. The delta
 
-Take the policy as four decisions at a call `(f a1 … an)` with `f` a global,
-and subtract §2.
+Subtract §2 from §1.
 
-1. **D1, unfold here or not.** Read: the call-site count of `f` and an ancestor
-   check, which `X11` owns, or the counted cost against the boundary's, whose
-   grade `N30` supplies and whose decision no row holds (§7). No quantity
-   declares the count (`kernel.chiral:1017-1021`). No
-   row enters: the unfold copies code, and each copy runs when its call would
-   have run.
-2. **D2, bind the arguments.** Beta to a `let` per kept position at `f`'s
-   declared quantity. The kernel accounts that `let` with the `uscale` it
-   applied to the call (`kernel.chiral:686` against `:1084`), and the `beta`
-   probe passes. Quantity 0 positions are already absent from the call and from
-   `params`, with `NDef.erased` naming them (`lowspec.chiral:52-57`). This is the
-   one quantity the inline reads, **and it is built**. `q1` against `qw` decides
-   nothing here (the `q1`/`qw` probe).
-3. **D3, substitute a `let`'s right-hand side at its uses.** Nothing in the tree
-   does it. At a `q1` binder it buys nothing: every path uses the binder once,
-   a `let`'s value becomes one register and a use is that register
-   (`lower.chiral:303-306`), so whatever a substitution would expose, a
-   register-level pass sees through the same def-use edge. `fold` reaches
-   through registers for `I64` constants and nullary constructors only
-   (`optimize.chiral:98`, `:100`, `:126-138`), and a case on a fielded
-   constructor is folded nowhere today; that is a register-level rule, and a
-   substitution would not supply it either. A substitution that sinks a value
-   into the arms that use it skips the value on the other paths, which is D4,
-   and with an effectful value it moves an effect. Substituting at some uses
-   and not others breaks the check (the `partial` probe); substituting at every
-   use passes (§7, the `full` probe). So nothing needs building; §5 refuses the
-   step.
-4. **D4, duplicate, drop, merge or precompute an execution.** This is no inline.
-   No pass in phase 1 does it: `droppable?` keeps every call
-   (`optimize.chiral:178`) and `specialize-raw` evaluates none (`:255-263`).
-   Doing it needs the callee's row to be empty and a per-def totality verdict.
-   Neither fact crosses the peel (`NDef` has no row field), and the totality
-   verdict exists only under `(total)` (`totality-check.chiral:153-156`).
-   Precomputation already has its row, `enforcement/N32`, which makes early
-   evaluation read the totality verdict (`docs/arcs/enforcement-arc.md:586`);
-   its cell does not name the row half. Duplicating, dropping or reordering an
-   execution has no consumer, so nothing is owed now.
-
-What remains after subtraction is `X11`'s pass and `N30`'s grade, both
-already rostered, plus one constraint on `X11`: D2 in beta-to-`let` form, with
-D3 refused. The budgeted inline of a callee with more than one call site, which
-would compare `N30`'s grade against the boundary's, is outside this row and held
-by no row (§7).
-
-**Verdict:** `closed`, as a recorded refusal. The inliner reads `Qty` only at
-`q=0`, which shards A and G of [[banks/erasure]] already apply at the peel. No
-element is owed.
+1. **D1, the grade on a global.** Nothing produces it: `infer-global` charges
+   zero (`kernel.chiral:1027-1031`), and the loader discards the usage it does
+   compute (`loader.chiral:403-404`). Missing: the kernel's usage judgement
+   widened to a per-body map of global charges, stored per def in `Sig`, and
+   the program's sum. The rules exist: `uscale`, `uadd`, `ujoin`, `qfits`.
+2. **D2, the transport to `NDef`.** Kept `Pi` quantities die at the peel
+   (`compile-front.chiral:199-208`); field quantities never reach `NData`;
+   `nc-let` carries `q`. Missing: the per-def global map and the kept
+   parameter quantities on `NDef`, the field quantities on `NData`, and the
+   maps of bodies that `specialize-singletons` and `closconv-sig` write, which
+   P4 shows the kernel cannot re-derive.
+3. **D3, the inliner's read and its maintenance.** `X11`'s SPEC counts
+   `i-call`s per pool name by hand (`co-index`,
+   `docs/elements/specs/E306-called-once-inlining-SPEC.md:231-232`). Missing:
+   the read of the pool grade, and the grades each inline writes on its
+   output. Nothing is built: `E306` is at `design` (`docs/elements/ledger.md:559`).
+4. **D4, grades in the TAL and the re-check.** `TalTy`, `TFn`, `TalSig` and
+   `DCtor` carry no quantity (`ssa.chiral:22-23`, `:43`, `:47`, `:51`), and no
+   checker derives usage over TAL. P2 and P3 show the derivation is a cheap
+   walk that holds on today's lowered output and catches duplication. This is
+   `T0` for grades, the enforcement lane's.
+5. **D5, the placement.** `ck-fn` runs by hand in the census
+   (`prog/optimizer-census.prog:78`), off the shipping path. Missing: the
+   graded re-check in the checker's process on every compile, which waits on
+   the shipping call site `enforcement/N8` holds.
+6. **D6, coverage.** Each pass that rewrites the pool owes either a published
+   proof of grade preservation or the re-check alone; §5 table 3 sorts them.
 
 ## 4. The shapes
 
-§3 closes the row, so the shapes below record what was weighed and why each one
-falls. The refusal is the decision this row was opened to make.
+Three axes, each with its candidates. The tree settles none of them by
+citation.
 
-### Shape A: the declared quantity as the usage count
-- **Form:** the row's hypothesis. The inliner fires without a budget when the
-  binder is `q1`, and `Pi` quantities travel through `NDef`, `LCore` and
-  `TFn`.
-- **Costs:** it reads a count that does not exist for its object, since a global
-  carries no quantity. For a `let` or a parameter, the only work it licenses is
-  D3, which the `partial` probe shows the check refusing unless every use is
-  rewritten. Widening three transport types buys a decision that changes no
-  emitted byte (the `q1`/`qw` probe).
-- **Forbids:** nothing wanted.
+### 4a. Where a global's grade comes from
 
-### Shape B: a declared quantity on a top-level `def`
-- **Form:** a `def` declared at `1`, with the kernel checking program-wide that
-  it is referenced once. The inliner reads the declaration.
-- **Costs:** a language change and a whole-program check across modules. The
-  inline it buys is the one `X11` gets by counting, since `lower-pool` holds the
-  whole pool (`compile-back.chiral:260-275`). It adds a refusal of a second
-  caller, which no one has asked for.
-- **Forbids:** a second call site to such a `def`. That is an invariant with no
-  stated need.
+- **Shape K, the kernel charges it.** `infer-global` charges `q1` to the
+  global in a per-body map beside the local vector; `uadd`, `uscale` and
+  `ujoin` act on both halves, so a reference under an erased argument costs 0
+  and one inside a lambda bound or passed at ω costs ω. The loader stores the
+  map with the def; the grade is the sum of maps over the program, plus 1 for
+  the entry. *Costs:* the usage type changes at about fifty kernel sites
+  (§2's census), and every front translation that writes a body must write
+  its map. A reference inside a lambda passed at ω grades ω where the pool's
+  call count after closure conversion may read 1, so `K` admits fewer
+  one-site inlines than a pool count; the size of that gap is unmeasured.
+  *Forbids:* a grade the kernel did not derive.
+- **Shape P, the pool counts it.** After `prune-fix` the pool builder counts
+  `i-call`s per name and writes the count on each function; the checker
+  re-derives it. *Costs:* `E306`'s `co-index` moved one step earlier, a
+  second count beside the kernel's, which is the separate count `FD-199` §1
+  names as GHC's and the ruling at `:760` sets aside. *Forbids:* nothing.
+- **Shape D, the programmer declares it.** A def written at `1` is checked by
+  the kernel, program-wide, to be referenced once; an undeclared def is ω.
+  *Costs:* a surface change, and `X11` fires on no def until its source is
+  annotated, against 435 one-site functions on the compiler
+  (`docs/arcs/parts/emitted-speed-X11.md:429`). *Forbids:* a second caller of
+  a def declared `1`.
 
-### Shape C: beta to `let`, with no substitution and no row read
-- **Form:** the inliner binds each kept argument with a `let` at the callee's
-  quantity and never substitutes a `let`'s right-hand side. Quantity 0 comes from
-  `NDef.erased`, built. It reads no row. D4's rule is recorded for any later
-  pass that duplicates, drops or precomputes an execution.
-- **Costs:** nothing in this row. `X11` takes D2 as a constraint. Below SSA the
-  form costs nothing extra: renaming a callee's parameter registers to the
-  argument registers, which `rmap-block` already does for `specialize-raw`, is
-  the beta form, since every argument is evaluated before the call.
-- **Forbids:** copy propagation of a `let`'s value into its uses, which this
-  backend gains nothing from, and any inline decision that reads `q1` against
-  `qw`.
+### 4b. How grades ride the typed pool
 
-### Shape D: carry every fact past the peel now
-- **Form:** `NDef` gains parameter quantities, a purity bit from the row of each
-  `Seat`, and a totality verdict, so any pass at the seam can read them.
-- **Costs:** three transport types widened with no consumer in phase 1. The
-  totality bit would read `tot-proven` with nothing classified wherever
-  `(total)` is absent, which is a gate that cannot fail.
-- **Forbids:** nothing, and it builds ahead of demand.
+- **Shape F, fields.** `TFn` gains its parameter grades, a table of graded
+  registers for the `let` binders it lowered, and its per-body global map;
+  `TalSig` args and `DCtor` fields gain their grades; the `CEnv` gains the
+  linear data set (`sig-ldatas`), so a register outside the table takes its
+  type's grade, `q1` for a linear data type and ω otherwise. *Costs:* 35
+  `tfn`, 22 `talsig`, 25 `dctor` and 15 `ndef` pattern sites across the tree
+  (`grep -c`), mechanical. *Forbids:* a TFn that carries no grades.
+- **Shape S, a side table.** A `Map Str FnGrade` beside the pool. *Costs:* no
+  pattern site moves, and any pass that rewrites a TFn and forgets the table
+  drifts until the checker finds it. *Forbids:* nothing by construction.
+
+### 4c. Where and when the re-check runs
+
+- **Shape R, every compile.** In the checker's process, over every TFn once
+  when the pool is built (which judges lowering, outlining and the front
+  translations' maps) and over every TFn a pass rewrote, after each pass. A
+  failure refuses the compile. *Costs:* at most 0.058 s per whole-pool walk
+  beside `ck-fn`'s 0.052 s (P1); it waits on `N8`'s shipping call site.
+- **Shape L, behind a flag.** The GHC, FLINT and MLton arrangement
+  (`FD-200` §2). *Costs:* nothing per compile. *Forbids:* nothing, and every
+  pinned precedent of it lost the property it guarded (GHCLINT:3077).
 
 ## 5. The call
 
-- **Chosen:** Shape C, closed by §3. The inliner reads quantity 0 at the peel,
-  where it is already read, and no other quantity. It reads no row. D2 is a
-  constraint on `X11`. D4's rule waits for its first consumer. It is the one
-  shape that keeps the kernel's check passable across an inline (`beta`,
-  `whole`), keeps CBV order with no row read, and builds nothing ahead of a
-  consumer.
+**Chosen: K with F and R.** The kernel charges a global reference as it
+charges a local one; the grades ride the pool as fields; the TAL checker
+re-derives them on every compile, in its own process, after every pass.
+
+- **K over P and D.** The ruling at `:760` makes the quantity the single source
+  of usage and has the grade re-derived after every inline; `K` makes the
+  kernel's derivation that source for globals as it already is for locals, and
+  the TAL checker's re-derivation the second axis `:556` asks for. `P` is the
+  separate count `:760` set aside. `D` declares nothing the kernel cannot
+  derive and gives up `X11`'s measured reach. `K`'s conservatism under an
+  ω-scaled lambda is a grade that fits (`qfits` admits ω over any derived
+  use), so it costs inlines and no soundness; the SPEC measures the gap.
+- **F over S.** A grade the pool cannot drop is the structural form; the side
+  table holds the invariant only while every pass remembers it.
+- **R over L.** The direction asks that every pass keep the program
+  checkable and be re-checked after it; `:558` puts the in-compile check on
+  every compile in the checker's process with a refusal on failure; every
+  precedent behind a flag lost the property; and P1 prices the walk at about
+  3% of a self-compile.
+- **Below the peel the TAL checker is the judge.** P4 shows the kernel accepts
+  every body at load and refuses 3 after `specialize-singletons` and 27 after
+  the closure pass, so above the peel the kernel derives the grades of loaded
+  bodies, a front translation writes the map of each body it rewrites by the
+  kernel's rules, and the pool-build walk in R judges those maps.
 
 **Table 1: the questions**
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Does the inliner read `Qty`? | RESOLVED: at `q=0` only, where the peel applies it | `kernel.chiral:1017-1021` (a global has no quantity); the `q1`/`qw` probe; `lowspec.chiral:52-57` |
-| 2 | Does the inliner substitute a `let`'s right-hand side at its uses? | RESOLVED: never, at any quantity | the `partial` probe against `whole`; `lower.chiral:303-306`; `records/findings.md:1201` |
-| 3 | Does the inliner read the effect row? | RESOLVED: no; beta to `let` moves and repeats no execution | D1 and D2 in §3; CBV order preserved by the `let` (`lower.chiral:303-306`) |
-| 4 | Who owns the pass? | DEFERRED(`emitted-speed/X11`) | the pass, its placement against the peel, the `X4` grade, wiring past `opt-tfns` |
-| 5 | Who owns the count? | DEFERRED(`emitted-speed/X11`) | a call-site count over the def pool. No quantity can replace it (question 1) |
-| 6 | Does `X11` fold into `X12`, or `X12` into `X11`? | RESOLVED: neither. `X12` closes and hands `X11` the D2 constraint, and `X11` stays the row that builds | §3; an empty delta closes the row and names the shards that cover it (`docs/definitions/working-discipline.md:165-167`) |
-| 7 | The cost grade the budgeted path compares | DEFERRED(`enforcement/N30`) for the grade; the decision that reads it is held by no row (§7) | `CI20`'s one input left open; `docs/arcs/enforcement-arc.md:584`. `X11`'s cell consults no budget (`docs/arcs/emitted-speed-arc.md:336`) |
-| 8 | A pass that duplicates, drops, merges or precomputes an execution | DEFERRED(`enforcement/N32`) for compile-time evaluation, which owns the totality read (`docs/arcs/enforcement-arc.md:586`); E17's `dead` if it ever drops a call | the rule: the callee's row is empty, and a per-def totality verdict read from the classifier under `(total)`, never from `tot-gate`'s default answer. Neither fact crosses the peel today. `N32`'s cell names totality and not the row half (§7) |
-| 9 | Where the inliner sits against the peel | DEFERRED(`emitted-speed/X11`) | Shape C holds at any level. Above the peel the kernel can re-check each inlined def, a second static axis beside the value check (`records/author-calls.md:556`, `:558`); below it, `ck-fn` (`lib/lowering/tal/check.chiral:335`) remains the static axis. A finding for `X11`: `opt-tfns` sees one def's TFns at a time (`compile-back.chiral:275`), so a pass that needs callee bodies and a pool-wide count sits after the pool is built |
+| 1 | Where does a global's grade live? | RESOLVED: a per-body map of global charges from the kernel, stored per def in `Sig`; the global's grade is the program sum plus 1 for the entry | `records/author-calls.md:760`; `kernel.chiral:1027-1031`, `:1127`; §4a |
+| 2 | Where do binder grades live through lowering? | RESOLVED: kept `Pi` quantities and the global map on `NDef`, field quantities on `NData`, `nc-let`'s `q` as today; from `NDef` into the pool as F | §2 stage table; §4b |
+| 3 | How does the inliner read it? | RESOLVED: the pool grade of a function is the sum of the carried maps of the pool's bodies, read once per pass; `q1` admits `X11`'s splice, `qw` is `X15`'s, `q0` is dead. No pass counts `i-call`s | `:760`; `E306` SPEC `:231-232` revised by a `revisit` (§6) |
+| 4 | What does an inline write? | RESOLVED: `X11` drops the callee and adds its map into the caller's, `qadd` per entry; no other grade moves, since every callee of the inlined body is now called from the caller once instead of from the callee once. `X15` writes the caller's map the same way and keeps the callee, so each global the copied body names rises by `qadd`, which is LINCOREPOPL:1051's duplication case | `uadd`, `qadd`, `lib/typing/qtt.chiral:17-22`, `:56-63` |
+| 5 | Which IR is re-checked? | RESOLVED: the typed SSA TAL of `lib/lowering/tal/ssa.chiral`, the pool every listed pass rewrites | `docs/arcs/emitted-speed-arc.md` rows `X10`, `X11`, `X15`, `X16`, `X18`, `X3` |
+| 6 | The re-check's rule | RESOLVED for what X12 hands it: per register, reads summed per path and joined with `qjoin`; an `i-call` argument scaled by the callee's parameter grade; a register outside the graded table at its type's grade; per TFn, each global's derived charge against the carried map; `qfits(derived, carried)` everywhere, the kernel's own test. Its build is the enforcement lane's | P2, P3; `qtt.chiral:32-46`; the request below |
+| 7 | On the shipping path or behind a flag? | RESOLVED: every compile, in the checker's process, failure refuses | the direction; `records/author-calls.md:558`; `FD-200` §2; P1 |
+| 8 | Where the shipping call site comes from | DEFERRED(`enforcement/N8`) | `ck-prog`'s call site on the shipping path (`docs/arcs/enforcement-arc.md:562`); the graded walk runs beside it |
+| 9 | Value agreement per rewrite | DEFERRED(`enforcement/N23`, `N43`) | grades say nothing about values; `T1` per pass is theirs (`:577`, `:597`) |
+| 10 | The front translations' maps | RESOLVED: each writes the map of each body it rewrites; judged at pool build by R | P4; `:556` |
+| 11 | How large is K's gap against a pool count? | DEFERRED(the SPEC of the element in §6) as a step-0 measurement | §4a; a gap measured large reopens this row by `revisit` |
 
-**Table 2: `CI20`'s clauses, each read against the tree**
+**Table 2: per pass, what holds its grades** (`FD-200` bearing (c))
 
-| clause (session's design, `.planning/DISPATCH-QUEUE.md:628`) | reading |
-|---|---|
-| a known function used at quantity 1 is always inlined | For a global, "used once" is the call-site count, `X11`'s rule (D1), since a global has no quantity. For a function **value** bound at `q1`, the kernel already guarantees one application per path and none under a lambda used more than once (`lam1`, `lamw`), but no lambda reaches the lowering (`lower.chiral:298`), so no phase-1 site exists |
-| quantity 0 has nothing to inline | built: the peel drops `q=0` arguments and parameters (shards A and G; `compile-front.chiral:155-166`) |
-| a pure total callee may be inlined, duplicated, reordered or precomputed | The inline itself needs neither purity nor totality (D1, D2). Duplication, reordering and precomputation of an execution are D4. Precomputation is `enforcement/N32`'s; duplication and reordering have no phase-1 consumer |
-| once the cost grade lands, inlined when its counted cost is below the boundary's | D1's budgeted path. `N30` supplies the grade and names `CI20` as its consumer (`docs/arcs/parts/enforcement-N30.md:271-272`); `X11` consults no budget; no row holds the decision (§7) |
-| an effect in the row forbids duplication | holds for the inliner without a check, since beta to `let` duplicates no execution; it binds D4 |
-| `uscale` is what an inline preserves | yes, and the probe shows it: the `let` and the call are both accounted by `uscale` (`kernel.chiral:686`, `:1084`) |
-| every inline is a value-checked rewrite judged outside the compiler | unchanged (`records/author-calls.md:558`), held by `enforcement/N23`, whose cell already reads that an inlining step owes its residual equal to the `let` it replaces (`docs/arcs/enforcement-arc.md:577`), and `N43` for the in-compile half (`:597`). Shape C keeps the kernel check passable as well, so a placement above the peel gets a second axis for free |
+| pass | state | what it does to grades | held by |
+|---|---|---|---|
+| `fold` (`opt-tfns`) | shipping | propagates constants; reads no binder | the re-check alone; P3 measures 51 of 51 kept |
+| lowering, `compile-fn` | shipping | writes the grades into the pool | the pool-build walk; P2 measures 51 of 51 |
+| outlining | shipping | passes the whole env to `<name>$<n>`; must grade each passed binder by its use inside the block, 0 for an unused one or an erased placeholder | the pool-build walk |
+| `specialize-singletons`, `closconv-sig` | shipping | rewrite bodies above the peel; write their maps | the pool-build walk; P4 shows the kernel cannot judge them |
+| `X10`, `specialize` | designed | binds parameters to constants and renames | the re-check alone; no published proof (`FD-200`) |
+| `X11`, `E306` | specced | inlining plus beta | proved, LINCOREPOPL:1008; and the re-check |
+| `X15` | open | copies a body to several sites | LINCOREPOPL:1051's case; the re-check |
+| `X16`, `E296` | specced | one result, several uses | its admission excludes a linear result (`docs/elements/catalog.md:727`); F's type grade makes the re-check enforce it |
+| `X3`, `E264` | specced | flattens products; worker parameters take field grades | the re-check alone |
+| `X18` | designed | a join's parameters are binders, each jump a call | the re-check alone, once the checker reads joins |
 
-No NEEDS-AUTHOR. Every disposition derives from the tree, the probes or a
-standing ruling. Where this run reads `CI20`'s clauses differently from their
-wording, that wording is the session's and not the author's
-(`.planning/DISPATCH-QUEUE.md:628`).
+**Requests to the enforcement lane.** Neither is written into
+[[arcs/enforcement-arc]] by this run.
+
+- **R1, `T0` for grades.** Requirement 7's typed rung carried to quantities:
+  the typed pool carries the grades X12 delivers to `NDef` (Shape F: `TFn`
+  parameter grades, the graded register table, the per-TFn global map,
+  `TalSig` argument grades, `DCtor` field grades, the linear data set in
+  `CEnv`), lowering and outlining write them, and a checker beside `ck-fn`
+  re-derives them by table 1 question 6 over every TFn at pool build and every
+  TFn a pass rewrote, in the checker's process, on every compile, refusing on
+  failure. It sits beside `N8` for its call site, `N14` and `N15` for the
+  type half of `T0`, and `N23` for the value half per rewrite. Its standing
+  falsifier is P3's doubling mutant. Whether the quantity rides on `TalTy` or
+  on the binder is that row's to settle; X12 needs only that the inliner can
+  read a function's parameter grades and its global map.
+- **R2, a finding for `N50`.** `specialize-singletons` writes two bodies the
+  kernel refuses on linear binder usage, `mach-gbnw` and `mach-galo`, and one
+  on type, `alloc-growing` (P4). Measured; not stretched into any ruling.
+
+No NEEDS-AUTHOR. Every disposition derives from `:760`, the author's direction
+on it, `:558`, `:556`, `FD-199`, `FD-200` or P1 to P4.
 
 ## 6. The mint packet
 
-- **Elements:** none. §3 closes the row as a recorded refusal. The roster state
-  goes to `closed`. `pack.py --start` moved it from `open` to `designed` on
-  2026-11-07, and the session writes the close.
-- **Band:** none drawn.
-- **Catalog row:** none.
-- **Ledger row:** none.
-- **Size:** zero files under `lib/` or `prog/`.
-- **Carried to existing rows:** `emitted-speed/X11` takes D2, beta to `let` at
-  the callee's quantity with no use-site substitution, and §5 question 9's
-  placement finding. `enforcement/N30` keeps the grade. `enforcement/N32`
-  inherits D4's rule for compile-time evaluation, its row half included.
-- **Held by no row:** the budgeted inline of a callee with more than one call
-  site, the `CI20` clause that reads `N30`'s grade (§7).
-- **Related:** [[arcs/emitted-speed-arc]], [[banks/erasure]],
-  [[records/findings]] FD-49, FD-51, FD-55, [[arcs/enforcement-arc]] `N23`,
-  `N30`, `N32`, `N43`, [[arcs/checker-core-arc]] `CK12`, `CK22`.
-
-## 7. Design audit, 2026-11-07
-
-`pipeline-audit` at DESIGN level, at `bccf21b8`. **Verdict: CLOSED.** Nothing
-is minted. The roster row goes `designed` to `closed`, which the session
-writes, since this run does not write the arc. Between `c2ad5479`, where §2 was
-measured, and `bccf21b8`, no file under `lib/` or `bin/` moved, and
-`records/findings.md` grew only at its end, so §2's line citations stand.
-
-**The close, verified.** The one quantity an inline reads is 0, and shards A
-and G of [[banks/erasure]] cover it (`docs/banks/erasure.md:78`, `:84`):
-`ty-kept-doms` and `ty-erased` drop and name the `q=0` positions
-(`lib/lowering/compile-front.chiral:199-209`), `NDef.erased` carries them
-(`lib/lowering/lowspec.chiral:52-57`), and the call's erased arguments are
-dropped at the peel (`:155-166`). No other quantity is read below the peel:
-`lc-let` tests `q = 0` and nothing else (`lib/lowering/upper/lower.chiral:303`,
-`:388`).
-
-**What holds.** Every §2 citation was opened at HEAD and says what §2 says,
-apart from the FIXes below. `tot-gate` answers `tot-proven` with no `(total)`
-profile at `lib/typing/totality-check.chiral:153-156`. The arc's seam citation
-`lib/lowering/compile-back.chiral:247-250` now lands on comment lines; the
-quoted `(cons (fold t) (opt-tfns r))` sits at `:254`, inside `:251-254`. The
-row text at `.planning/DISPATCH-QUEUE.md:628` reads "ruled by the author
-2026-10-03, option (a)" for moving inlining into phase 1 and labels the policy
-"the session's design", so §1 and §5's last paragraph report it as written. The
-tree records no option list for that ruling (the row's one commit,
-`df23d96f`, holds none) and the policy quotes no author words.
-
-**Probes re-run** on `bin/chirality-bin` from `git show HEAD`, sha256 prefix
-`17a6769dc042e467f5fc6345`, under a `git archive` copy in
-`/tmp/claude-0/-workspace-chirality/5ac3cc62-1114-4858-b1da-c6a994372da8/scratchpad/x12a/`,
-one compile at a time, from sources written afresh.
-
-| probe | result |
-|---|---|
-| `q1`, `qw` | both 53,624 B, `cmp` identical, sha256 prefix `8bf8712d34750452df833c4f`, as §2 |
-| `beta` at `let` quantity 1 and at `w` | both compile, and the two ELFs are `cmp` identical: `lc-let`'s quantity reaches no decision below the peel either |
-| `partial` | refused, `load: let binder usage mismatch`, as §2 |
-| `whole` | compiles, as §2 |
-| `full`, `(box a)` substituted at both arms with no `let` | compiles: substitution at every use passes the check, and only a partial one fails |
-| `lam1`, `lamw` | `lam1` loads and stops at `lambda stays upper`; `lamw` refused at load, as §2 |
-
-**FIXes made here.**
-- Verdict paragraph and D3 said use-site substitution is "the step that breaks
-  the check". The `full` probe passes; only a partial substitution fails. Both
-  now say so, and D3 gives the case the refusal rests on: at a `q1` binder
-  every path uses the one register, and a substitution that sinks a value into
-  some arms is D4.
-- D3 said `fold` propagates constants through registers, which reads wider than
-  the code. It reaches `I64` constants and nullary constructors only
-  (`optimize.chiral:98`, `:100`, `:126-138`); the line now says so.
-- Prior art said every surveyed once-rule counts call sites of a function. GHC's
-  counts occurrences of any binder, `let` binders included (`records/findings.md:1175`).
-  The paragraph now separates GHC and records that its rule is D3's form.
-- FD-55's obligation at `:1493` is the `let` form itself; the prior-art line now
-  quotes it beside Shape C.
-- The peel row: `q=0` arguments drop only under a global or prim head
-  (`compile-front.chiral:160-161`).
-- `specialize-raw` `:255-268` to `:255-263`, and it runs `fold` then `dead`.
-- `ck-fn` `lib/lowering/tal/check.chiral:290` to `:335`.
-- Question 6 cited [[working-discipline]] for a rule it does not state; it now
-  cites the empty-delta close at `docs/definitions/working-discipline.md:165-167`.
-- Questions 7 and 8, table 2 and §6 named owners that do not hold the work.
-  `X11` has no budgeted path: its cell is the called-once slice "with no size
-  budget consulted" (`docs/arcs/emitted-speed-arc.md:336`), and `N30`'s design
-  names `CI20` as a consumer of its grade (`docs/arcs/parts/enforcement-N30.md:271-272`).
-  Precomputation was deferred to `X10` on a condition; `enforcement/N32` already
-  owns compile-time evaluation reading totality (`docs/arcs/enforcement-arc.md:586`).
-  The value-checked-rewrite clause now names `N23` (`:577`) and `N43` (`:597`).
-- Probe programs are three or four lines, not three.
-
-**Residue for the session, none blocking.**
-- **R1, a `CI20` clause with no row.** Inlining a callee with more than one call
-  site when its counted cost is below the boundary's. `X12` never held it, `X11`
-  refuses a budget, and `N30` supplies the grade only. It bites on the crypto
-  path: `qround` has eight call sites (`docs/arcs/emitted-speed-arc.md:192-193`).
-  Owed: a row in [[arcs/emitted-speed-arc]], or a widening of `X11`, by a
-  `revisit` of the arc.
-- **R2, `N32`'s row half.** D4's rule asks for an empty row as well as a
-  totality verdict before an execution is precomputed. `N32`'s cell names
-  totality alone.
-- **R3, tier.** §1 and §5 cite `.planning/DISPATCH-QUEUE.md:628` three times,
-  because the 2026-10-03 ruling that put inlining in phase 1 has no home in
-  `docs/` or `records/`: no human-tier file names `CI20`, and the arc's
-  amendment is dated 2026-09-24. Owed: the arc records the ruling, and these
-  citations repoint to it.
-
-**Prior art.** Stated in §2 from `FD-49`, `FD-51` and `FD-55`; this run added
-no pin and found no source owed.
-
-**Next.** The session sets the roster row to `closed` and handles R1 to R3.
-`X11`'s design takes D2 and question 9.
+- **Elements:** one. The kernel's charge and the transport to `NDef`
+  constrain each other through the map's form, and neither is useful alone:
+  the kernel's grade has no reader until `NDef` carries it. The TAL carrier
+  and the re-check are R1's, so this element stops at `NDef` and `NData`.
+- **Band:** `UNASSIGNED`; the arc holds none (`docs/decisions/decision-lane-split.md`),
+  so it mints the next free number tree-wide.
+- **Catalog row:**
+  `| E<NN> | **A global carries the usage grade the kernel derives, and the peel hands every binder's quantity to the back end.** infer-global charges q1 to the named global in a per-body map beside the local usage vector; uadd, uscale and ujoin act on both halves, so an erased position charges 0 and a lambda bound or passed at w scales by w. The loader stores each def's map in Sig; specialize-singletons and closconv-sig write the map of every body they rewrite by the same rules. The peel puts the map and the kept Pi quantities on NDef and each field's quantity on NData; nc-let keeps its q. A global's grade is the sum of the maps of the bodies that lower plus 1 for the entry, and it is what X11 and X15 read | law | Linear Core's per-binding re-typing for linearity (LINCOREPOPL:1057, :1086); QTT's usage scaling (records/findings.md FD-51 §4); no published compiler grades a global (FD-200 §3) | novel | records/author-calls.md:760 ruled (b): the quantity is the single source of usage for the inliner, and globals gain a checked grade re-derived after every inline; the author's direction on it, every optimisation pass keeps the program checkable; emitted-speed requirement 7 through X11 and X15 | SH |`
+- **Ledger row:** category CK, checker core:
+  `| E<NN> | kernel | design | The usage grade on globals: a per-body global charge map in the kernel's usage judgement (lib/typing/kernel.chiral, lib/typing/qtt.chiral), stored per def by the loader (lib/module/loader.chiral), written by specialize-singletons and closconv-sig for the bodies they rewrite, carried with the kept Pi and field quantities onto NDef and NData by the peel (lib/lowering/compile-front.chiral, lib/lowering/lowspec.chiral) | SH |`
+- **Size:** about 14 files under `lib/` and `prog/`. New lines about 300:
+  the map half of the usage type and its three combinators in `qtt.chiral`
+  (40), the kernel's charge and its eleven combining sites (80), the loader's
+  store (20), the two front translations' maps (70), the peel's carriers (60),
+  a gate root (30). Mechanical edits at the 15 `ndef` sites and the `NData`
+  constructor sites. Basis: the `grep -c` census in §2 and §4b; the SPEC
+  re-measures.
+- **Its gate, for the SPEC to fix:** the grade of every global on the compiler
+  printed from `Sig` beside the pool's `i-call` count per name, with every
+  kernel grade fitting its pool count under `qfits`; a reference in an erased
+  argument charged 0; a mutant that charges a global nothing convicted by the
+  first row.
+- **Order.** It lands before `X11` reads a grade. `X11` and `X15` ship reading
+  grades only once R1's re-check is on the shipping path, since `:760` has the
+  grade re-derived and checked after every inline.
+- **Carried to existing rows, each by a `revisit`:** `X11`'s SPEC
+  (`docs/elements/specs/E306-called-once-inlining-SPEC.md`), whose `co-index`
+  count becomes the read of question 3 and whose inline writes question 4's
+  maps; `X15`'s cell, which reads `qw` and writes risen grades; `X16`/`E296`,
+  whose linear exclusion R1 enforces; `X3`/`E264`, `X10` and `X18`, each
+  resting on the re-check alone (table 2).
+- **New roster rows:** none in [[arcs/emitted-speed-arc]]. The owed work
+  outside this element is R1 and R2, both in the enforcement lane.
+- **Related:** [[arcs/emitted-speed-arc]], [[arcs/enforcement-arc]] `N6`, `N8`,
+  `N13`, `N14`, `N15`, `N23`, `N43`, `N50`, [[decisions/decision-preserve-check]],
+  [[banks/erasure]], [[records/findings]] `FD-51`, `FD-199`, `FD-200`.

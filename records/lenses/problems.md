@@ -2863,3 +2863,11 @@
 - checked:  2026-11-09
 - owner:    `checker-core/CK31` (records with a quantity-1 field registered linear), to determine whether the refusal is right
 
+
+### PRB-215 `specialize-singletons` writes bodies the kernel refuses, two on linear binder usage
+
+- state:    OPEN
+- found:    2026-11-17, by `emitted-speed/X12`'s redesign, probe P4 (`docs/arcs/parts/emitted-speed-X12.md:184-191`)
+- measured: re-running the loader's own check on every global body after `specialize-singletons` accepts 1,912 of 1,915 where the raw load accepts 1,945 of 1,945. The three refused: `mach-gbnw` and `mach-galo` on linear binder usage mismatch, `alloc-growing` on a type mismatch. Probe under the session scratchpad's `x12r/`. Whether the linear refusals mark a real double use in the emitted code or a binder the rewrite renames without its quantity is not dug.
+- checked:  2026-11-17
+- owner:    `emitted-speed/X12` (the pool-build walk judges the maps `specialize-singletons` writes); the per-translation value check is `enforcement/N50`, that lane's, named there as a request
