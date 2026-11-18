@@ -3,7 +3,7 @@ element: E316
 slug: singleton-pass-retypes-only-dict
 title: **The singleton pass retypes only the dict binders a body never reads, keeps every escaping signature in a wrapper, and the compile …
 design: arcs/parts/lowering-and-emit-LE50.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -28,7 +28,7 @@ updated: 2026-11-18
   fourteen mutants.
 - **Chosen shape:** Shape H with the one call rule and workers named by `E310`'s form, (ii) of
   §4 H (design `:574-670`, the call at `:672-698`), gated as the design's §5 draws it
-  (`:747-801`), after five audits, the last PASS (`:1380`).
+  (`:747-801`), after five audits, the last PASS (`:1383`).
 - **Non-goals:** the dead survivors `mach-galo` and `mach-gbnw` still lowered and emitted
   (`lowering-and-emit/LE30`, design question 7); the closure pass's later refusals (`emitted-speed/X12`,
   question 8); a type-correct, value-wrong rewrite (`enforcement/N50`, question 9); a direct
@@ -88,7 +88,8 @@ second re-reads the lines it edits at its own step 0:
 
 | sibling | shared files | its lines | this SPEC's lines |
 |---|---|---|---|
-| `E310` (audited) | `specialize-singleton.chiral`, `lowering/label.chiral`, `prog/e256-closure-dispatch.prog`, `corpus.tsv`, `run-tests.sh` | a new import near `:16`, `:195`; the module; `e256:64`; the `prose-lint` row; Phase 112 | `:1-15`, `:148-158`, `:187-188`, `:206`, `:229-232`; one line after `lbl-b`; `e256:76`; the same row; Phase 117. Strict: `E310` first |
+| `E310` (audited) | `specialize-singleton.chiral`, `lowering/label.chiral`, `prog/e256-closure-dispatch.prog`, `prog/e186-capture-fields.prog`, `corpus.tsv`, `run-tests.sh` | a new import near `:16`, `:195`; the module; a new import in each probe, `e256:64`, `:78`, `e186:288`, `:291` (E310 SPEC `:168-171`), inside the `case` each probe's line here wraps; the `prose-lint` row; Phase 112 | `:1-15`, `:148-158`, `:187-188`, `:206`, `:229-232`; one line after `lbl-b`; `e256:76`, `e186:286`, each one line lower after `E310`'s import; the same row; Phase 117. Strict: `E310` first |
+| `E243` (audited; another lane holds its uncommitted `run_phase 46`) | `compile-front.chiral`, `prog/e186-capture-fields.prog`, `run-tests.sh` | `:58-78`, +79 −42 (E243 SPEC `:78`, `:159`); the comments at `e186:21`, `:39` (`:146-150`); Phase 46 | `front-load`, `:518`, which moves with that diff; `e186:286`; one line |
 | `E315` (audited) | `compile-front.chiral` | `peel-globals`, `:360-370` (its §3) | `front-load`, `:518` |
 | `E294`, `E295`, `E297`, `E300` (audited) | `corpus.tsv`, `run-tests.sh` | the `prose-lint` row; one `run_phase` line each | the same row; one line |
 
@@ -101,8 +102,8 @@ second re-reads the lines it edits at its own step 0:
   unless `lib/lowering/label.chiral` exists and defines `lbl-shut` and `lbl-lift`, and
   `specialize-singleton.chiral` imports `lowering/label` and calls `lbl-lift` in `lift-lifted`:
   that is `E310` built. Re-read every line §2 cites in `specialize-singleton.chiral`,
-  `compile-front.chiral` and `e256-closure-dispatch.prog`, and read which of `E315`, `E294`,
-  `E295`, `E297`, `E300` have landed. Read the highest `run_phase` claimed across
+  `compile-front.chiral`, `e256-closure-dispatch.prog` and `e186-capture-fields.prog`, and read
+  which of `E243`, `E315`, `E294`, `E295`, `E297`, `E300` have landed. Read the highest `run_phase` claimed across
   `run-tests.sh`, `docs/elements/specs/` and the queue, and take the next number if 117 is gone.
   Copy `bin/chirality-bin` to the worktree's scratch as `base` for step 2's conviction run. Save
   the gate-check baseline for Phases 25, 26, 57, 58, 60, 70 and 112. Write Appendix B's twenty
@@ -168,7 +169,14 @@ second re-reads the lines it edits at its own step 0:
   (`mutlib()`, `:90-97`); M11 is a mutant compiler over a scratch `lib/`
   (`duplicate-label.sh:83-101`) that compiles and runs `fx6`, `fx8`, `fx10`. The base judge runs
   each mutant and compares its red set with the pin. A needle that does not match exactly once,
-  or a mutant that does not build, fails its row.
+  or a mutant that does not build, fails its row. A mutant judge's baked lines carry no `cc`
+  line: R13 to R15 read the promoted binary, which no judge edit reaches, so they run in the
+  base judge alone and a mutant judge's red set is over R1 to R12 and R16 to R18. M11's `mut`
+  line names its compiler, and the base judge reads R13 on `fx6`, `fx8`, `fx10` with it in
+  place of `cc`.
+- **Build rule:** none owed in this step. The judge is a gate program outside
+  `prog/compiler.prog`'s closure, compiled by the promoted binary through `judge_build`; no
+  file the compiler is built from changes.
 - **Front end:** `tools/test/singleton-pass.sh`: resolves the compiler's blob and the twenty
   fixtures, builds the mutants, builds the judge last and hands it the lines.
 - **Dispatch:** `run_phase 117 "the singleton pass keeps every checked body checkable (E316)" singleton-pass.sh`.
@@ -212,7 +220,7 @@ second re-reads the lines it edits at its own step 0:
 
 | mutant | needle | replacement | the pin holds at least | design row |
 |---|---|---|---|---|
-| M0 | none | none | nothing: the path alone, pin empty | |
+| M0 | none | none | nothing: the path alone, pin empty | none: the harness control, as `duplicate-label.sh:101` |
 | M1 | `(ww-split rw (z-fix rw (z-init dn rwg)))` | `(ww-split rw (z-init dn rwg))` | R2, R3, R4 | `:777` |
 | M2 | `((t-case sc arms df) (and (occ-ok ar gs z sc i)` | `((t-case sc arms df) (and true` | R2, R3, R4 | `:778` |
 | M3 | `(case (and c (sp-mem-i (sp-z-find z h) k)) (true true)` | `(case false (true true)` | R5, R17 | `:779` |
@@ -248,9 +256,10 @@ second re-reads the lines it edits at its own step 0:
   by one, so `lib/memory/alloc.chiral:12` and `docs/banks/verification.md:447` go stale when
   `E310` lands; `E310`'s SPEC names neither (grep, 2026-11-18). That is `E310`'s implement step
   or a `doc-audit` run, and this element adds no further shift. `docs/arcs/emitted-speed-arc.md:134`
-  calls the pass "a port of `specialize.py` with no element of its own", a `doc-audit` item once
-  `E316` builds. PRB-216's evidence lacks `fx6`, `fx8`, `fx9`, `fx13`, and PRB-220's lacks `fx26`,
-  `fx27` (design `:1469-1473`); the session's.
+  lists the pass as "the one monomorphizer in the tree", IMPLEMENTED at
+  `specialize-singleton.chiral:229`, a line this element moves and an element it does not name
+  (the design's paraphrase, `:106`); a `doc-audit` item once `E316` builds. PRB-216's evidence lacks `fx6`, `fx8`, `fx9`, `fx13`, and PRB-220's lacks `fx26`,
+  `fx27` (design `:1142`, `:1252`, `:1471-1472`); the session's.
 - **Follow-on:** `enforcement/N84` (`docs/arcs/enforcement-arc.md:1691`), whose blocking condition
   names this row; cited only.
 - **Prior art.** No new fork at this stage: the build order, `sp-run`'s argument, the needles and
@@ -265,6 +274,65 @@ second re-reads the lines it edits at its own step 0:
 - **Related:** [[arcs/parts/lowering-and-emit-LE50]], [[arcs/lowering-and-emit-arc]] requirement 8
   (`:245`), [[goals/enforcement]], `E310`, PRB-215, PRB-216, PRB-220, PRB-70 (`:982`),
   `records/author-calls.md:556`, `:558`, `:760`, [[arcs/parts/emitted-speed-X12]] P4.
+
+## 6. SPEC audit, 2026-11-18
+
+`pipeline-audit` at SPEC level, at `HEAD` `d2fb8a07`. **Verdict: PASS.** No blocking FLAG.
+Nothing was built: `lib/lowering/label.chiral` is absent, so `E310` has not landed.
+
+- **Citation truth.** Every `file:line` in §1 to §5 opened at `HEAD`: the pass
+  (`:148-158`, `:187-188`, `:195`, `:206`, `:229-232`, `:78-84`), `front-load` `:518`, the
+  probes `e186:286` and `e256:76`, `loader.chiral:14`, `:402`, `:416-418`, the kernel's zero
+  usage at `:1071`, `:1303-1305`, `:1694` (and its cons arm returning the rest's), `:971-972`,
+  `lower.chiral:473`, `types.chiral:43`, `command-loop.chiral:1680`, `alloc.chiral:12`,
+  `verification.md:447`, `judge.sh:51-60`, `gate-judge.sh:17-21`, `:83`, `:90-97`,
+  `duplicate-label.sh:83-101`, `effect-row.sh:39`, `:88`, ledger `:563` and `:569`, the roster
+  row `:691`, requirement 8 `:245`, `enforcement-arc.md:1691`, PRB-215, PRB-216, PRB-220,
+  PRB-70, `FD-200`, `FD-203`, `author-calls.md:556`, `:558`, `:760`, E310 SPEC `:124-146`,
+  `:145`, `:158`, and the design's `:504-511`, `:574-670`, `:672-698`, `:687-698`,
+  `:747-801`, `:843-847`, `:851-860`, `:925`, `:1074`, `:1217-1220`, `:1295`, `:1411-1430`.
+  Four fixed: the last PASS is `:1383` (the heading at `:1380`); PRB-216's missing evidence is
+  at design `:1142` and `:1252`, PRB-220's at `:1471-1472`; `emitted-speed-arc.md:134` does
+  not carry the words quoted from it, which are the design's paraphrase at `:106`, so §5 now
+  states what the arc's row holds.
+- **Code-forces honesty.** No shape re-decided. The two run edits that differ from the
+  design's mutant wording, M5 (a Pi in the type) and M14 (no freshening loop), are reported
+  in §2 with the reason and each still reddens the row the design names, by the design's own
+  basis (`:781`) and by this SPEC's M14 compiler. HEAD's rule rebuilt as
+  `(ww-emit nil (z-init dn rwg) rw)` matches `q0-dom` binder for binder: `cand-pos` walks the
+  same codomain spine `q0-dom` does and skips only binders already at `q0`, which `dom-q0`
+  leaves unchanged. The siblings were short: `E310` also edits `e256:78`, `e186:288`, `:291`
+  and adds an import to each probe (E310 SPEC `:168-171`), inside the `case` this SPEC wraps,
+  and `E243` (audited, in flight in another lane) moves `compile-front.chiral` by +79 −42 and
+  edits two comments in `e186`. Both added to §2's table and to step 0's re-read.
+- **Plan sizing and the build rule.** Step 1 is one commit because the type change, its three
+  callers and the corpus row cannot land apart; it states the build rule, expects `C1 == C2`
+  (measured on the scratch copy, and the design's `:857-860`), converging at generation one,
+  and names `C1 != C2` as a stop for a `revisit`. Step 2 now says why it owes no build rule:
+  its judge is outside `prog/compiler.prog`'s closure.
+- **Gate soundness.** R1 to R18 are the design's table (`:756-773`) and every mutant's
+  "design row" cell resolves to its row at `:777-790`; each pin's named rows equal the
+  design's reddened kernel rows, and the R13 reddenings the design measured under M7 and M14
+  with compilers stay evidence, as §4 says, since only M11 rebuilds a compiler (`:747-752`).
+  M3's edit is the design's `M3f-unused-only` (`:167-169`). Each needle matches Appendix A
+  once and HEAD's file not at all, and each replacement keeps the needle's paren balance.
+  Step 2 now states that mutant judges carry no `cc` line and how M11's compiler reaches R13.
+  The twenty fixtures in Appendix B match the archive (`records/probes/session-5ac3cc62-e316.tar.xz`,
+  `le50/`, `le50/a3/`, `le50x/`, `le50x/a4/`, `le50y/a5/`) on the `tail -n +2` hash, and
+  every global a row reads is defined once in its fixture.
+- **Phase 117** is free: `run-tests.sh` dispatches up to 100 at `HEAD` and in the working
+  tree, specs claim 101 to 116, and no spec, arc, record or queue line claims 117 or above
+  but this one.
+- **`E310` and `lbl-w`.** `E310`'s SPEC is `audited`, its ledger row reads `design`, and
+  its module ends at `lbl-b` (`:145`). `lbl-w` takes its form: kind `w`, no numeric field,
+  the source name last, built by `lbl-shut`; no kind of `E310`'s is `w`, and the colon ending
+  each head keeps `#(w:` apart from every other.
+- **Residue.** Every `E#` named is minted: `E310`, `E243`, `E315`, `E294`, `E295`, `E297`,
+  `E300`, `E176`, `E314`, `E208`.
+- **Prior art.** No fork at this stage; §5 states the pinned precedents (`FD-200`, `FD-203`)
+  and leaves `E310`'s naming precedents owed to `E310`'s SPEC §5, as that SPEC says (`:279`).
+
+**Next step.** `E310` implement; then `E316` implement from this SPEC.
 
 ## Appendix A: the pass's new text
 
