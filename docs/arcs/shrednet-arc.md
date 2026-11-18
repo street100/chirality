@@ -1,0 +1,253 @@
+---
+node: arc-shrednet
+layer: navigation
+related: [arcs/README, goals/own-web, arcs/crypto-primitives-arc, arcs/native-protocol-arc, arcs/canvas-arc, arcs/native-window-arc, arcs/sys-face-arc, arcs/tool-authority-arc, arcs/substrate-floor-arc, arcs/syscall-custody-arc, banks/wire, banks/port, banks/profile, banks/capability, decisions/decision-work-ids, decisions/decision-brokers, records/author-calls, status-ledger, index]
+status: current
+updated: 2026-11-18
+---
+
+# Arc: shrednet
+
+- goals: [[goals/own-web]], condition 3: "**Shrednet, the reach.** One instance
+  gets a value from another with no global namespace and no authority, through
+  one socket for every protocol." The condition's five observations and its
+  insecure-now table are `docs/goals/own-web.md` §Shrednet.
+- ⚑ **2026-11-18, after opening: `socket` is ruled to mean an endpoint's address, IP and port as one value (`SN6`).** Rows below that say "the socket" for the per-instance handle holding the media predate the ruling, and `SN40`'s pass re-spells them once the connection's part names settle.
+- reserved element block: **none**. Rows carry arc-local ids `SN1` and up, per
+  [[decisions/decision-work-ids]], and map to an element or to `unminted`. The
+  letter is `SN`, which occurs as a row id nowhere under `docs/`, measured
+  2026-11-18.
+- build-state authority: [[status-ledger]]
+- checklist: none. No `records/` file holds this arc's history yet.
+
+Opened 2026-11-18 from the author's direction of that day, carried verbatim in
+`docs/goals/own-web.md` §Shrednet: one fundamental for every protocol,
+*"chirality sockets acrost devices and between programs"*, built now in an
+insecure form whose shape is the secure form's, *"we can do the insecure
+versions ready to be upgraded"*. The scope ruling it rests on is
+`records/author-calls.md:784`. Every author quote in this file is scoped to
+shrednet.
+
+## Why this arc exists
+
+Condition 3 asks for reach: a program gets a value from another program, on the
+same machine or another device, through one socket type, with each protocol a
+narrowing of that socket and each party reached by its identity under a rule
+that puts a canvas up. `docs/goals/own-web.md` §Shrednet observation 5 adds the
+invariant that makes building it now honest: every insecure value says so in
+its type, and condition 4's upgrade changes that index with no caller rewritten.
+
+It holds when two independently started programs exchange a typed value through
+the socket on one machine and two devices do the same over IP; when each kind of
+sending is a profile that refuses an operation outside its set at check time;
+when every frame carries the seal slot and the per-hop envelope from its first
+build; when a canvas is put up by a rule and reached through the public walk of
+`.planning/SHREDNET-WALKTHROUGH.md` steps 0 to 3; and when each secure upgrade
+lands as its own row behind the crypto-primitives row it names.
+
+## What the tree already holds
+
+Measured 2026-11-18, bank first. [[banks/wire]] §1 says almost none of the wire
+is built and lists `Mark`, `Parcel`, `Bus`, `Way` and `route` absent
+(`docs/banks/wire.md:96`); a grep of `lib/` for `(data Mark`, `(data Parcel`,
+`(data Way`, `(data Hop` and `(def route` returns only scriba's editor mark at
+`prog/scriba/mark-region.chiral:20`, an unrelated homonym. [[banks/port]] Shard 8
+holds `Sock` and `LSock` as one wire in two protocol states
+(`lib/ports/sock.port:16-17`).
+
+| group | what exists today | where | rung |
+|---|---|---|---|
+| crossings | the socket registry: `sock-listen`, `sock-accept`, `sock-send`, `sock-send-fd`, `sock-recv`, `sock-close`, `socketpair`, `poll2`, `nb-poll`, every cap linear and every error in the result sum | `lib/ports/sock.port:54-74` | DESIGNED |
+| crossings | lowered: `sock-send`, `sock-recv`, `socketpair`, `sock-connect` (AF_UNIX), `nb-sock-connect-in` (AF_INET client), `sock-close`, `lsock-close`, `fd-close`, `fcntl`, `poll`, `nb-poll` | `lib/lowering/tal/crossing-wraps.chiral:32-33`, `:46-54` | IMPLEMENTED |
+| crossings | `sock-send-fd`: the `sendmsg` plus `SCM_RIGHTS` floor body is built and manifest-permitted, and no routing row reaches it. `native-window/W5` holds it as `E199`, `tool-authority/TA5` takes the same routing line, and `sys-face/SF6` homes `E30`; which arc owns it is `unreviewed` at `records/author-calls.md:81` | `lib/lowering/tal/sys.chiral:403`, `lib/lowering/tal/target-linux.manifest:40`, `docs/arcs/native-window-arc.md:57`, `docs/arcs/tool-authority-arc.md:209`, `docs/arcs/sys-face-arc.md:183` | SEEDED |
+| crossings | the server half: `sock-listen` and `sock-accept` have no routing row and no TAL body, and no `bind` extern exists. `sys-face/SF5` holds the three as `E29` | `docs/arcs/sys-face-arc.md:182` | SEEDED |
+| crossings | receiving an fd: no `recvmsg` body, no receive-fd extern, and no arc rows one. `sys-face` says it adds no row for it | grep of `lib/` and `prog/` for `recvmsg`, `recv-fd`, `SCM_RIGHTS` hits only the send body's comment at `lib/lowering/tal/sys.chiral:397`; `docs/arcs/sys-face-arc.md:262-265` | none |
+| crossings | listen-side AF_INET and UDP: `native-protocol/N3`, unstarted | `docs/arcs/native-protocol-arc.md:62` | none |
+| crossings | the `Pool` region, size in the type, four crossings lowered; its memfd returns as a linear `Fd`. No crossing maps a received `Fd` into a `(Pool n)` | `lib/ports/pool.port:13-31`, `lib/lowering/tal/crossing-wraps.chiral:59-62`; [[arcs/substrate-floor-arc]] `SU10`, `SU11` | IMPLEMENTED; the map absent |
+| socket | nothing. `.planning/SHREDNET-WALKTHROUGH.md:39` names what a socket is as a type, and whether one handle exists or one per caller, missing | | none |
+| frame | two codecs that frame bytes for a counterpart: the APC codec over a `Rendering` with a per-node content hash, and the Wayland wire codec | `lib/protocol/apc.chiral:120`, `lib/protocol/wire.chiral:1-5` | IMPLEMENTED, precedents only |
+| frame | the field widths and the four medium profiles | `.planning/REACH-MODEL.md:618-633`; [[banks/wire]] Shard 6 | DESIGNED |
+| narrowing | the check-time port gate, `E261`: a profile's port set judged against the crossings the whole loaded composite names | `lib/typing/port-gate.chiral:1-25`, `docs/arcs/syscall-custody-arc.md:181` | ENFORCED, Phase 4 |
+| narrowing | four `(profile …)` forms, all demos; zero `.profile` files, whose first instance is `canvas/G3` | `prog/demo/profile-duo.chiral:13-15`; `docs/arcs/canvas-arc.md:76` | SEEDED |
+| reach | FNV-1a-64, the hash the insecure mark's digest names | `lib/protocol/apc.chiral:126-130` | IMPLEMENTED |
+| reach | the mark as a typed record of `alg`, `digest`, `size`, `chunk`, minted as `E217` under `crypto-primitives/K5` in two secure regimes, unbuilt | `docs/arcs/crypto-primitives-arc.md:206`, `docs/elements/catalog.md:666` | DESIGNED |
+| reach | declared data the loader checks: two `.manifest` instances | `prog/climb.manifest`, `lib/lowering/tal/target-linux.manifest` | IMPLEMENTED |
+| reach | the verbs, `Hop`, `Way`, `Table`, `route`, the summary, the fourth verb, the splice | `.planning/REACH-MODEL.md:35`, `:106-113`, `:230-256`, `:286-296`, `:369-378`, `:723-729` | DESIGNED |
+| party | no identity. A `Grant` *"proves permission and never proves identity"* and the tree holds no chirality-native identity model; crypto modules are refused one by `E219` | `.planning/SHREDNET-RECOVERY.md:669-684`; `docs/arcs/crypto-primitives-arc.md:218` | none |
+| party | `Grant` at route formation on the canvas side, `canvas/G7`, open | `docs/arcs/canvas-arc.md:80` | none |
+| party | `Secret` custody, `E40`: plaintext leaves only through `secret-reveal`, and revealed bytes are untracked until `E44` | `lib/capability/secret.chiral:1-12` | IMPLEMENTED |
+| index | a data type indexed by a type brand, the precedent for the security index | `lib/memory/buf.chiral:34-35` | IMPLEMENTED |
+| upgrade | the ChaCha20-Poly1305 AEAD, `aead-seal` and `aead-open`, gated by Phase 31, called by nothing outside `lib/crypto/` | `lib/crypto/poly1305.chiral:217`, `:245`; [[banks/wire]] Shard 7 | ENFORCED, unreached |
+| upgrade | no hash: the permutation's steps wait on `E205`; no entropy crossing, `E215` not built | `docs/goals/own-web.md:159`; `docs/elements/catalog.md:664` | none |
+| record | `native-protocol` attributes *"the shrednet mesh's identity model"* to the author, a session's reading of an IPv4 subnet table | `docs/arcs/native-protocol-arc.md:18`, `:63`; `.planning/SHREDNET-RECOVERY.md:736-737` | defect |
+
+## What is missing, and its structure
+
+Ten groups, in dependency order:
+
+1. **index** owns the security index every shrednet type carries, and the rule
+   for which values must hold the secure form.
+2. **crossings** owns the local substrate a socket rides that no other arc
+   owns: receiving an fd and mapping a received pool, plus the gate that two
+   independently started programs link.
+3. **socket** owns the one socket type, its medium arms, `put` and `hear`, the
+   parcel size per medium, and the emission discipline.
+4. **frame** owns the parcel's byte layout with the seal slot and the per-hop
+   envelope reserved, the audience views, and the budget check on its fields.
+5. **narrowing** owns protocols as profiles of the socket.
+6. **reach** owns the insecure mark, `ask` and `give`, `Hop`, `Way`, `Table` and
+   `route`, forwarding, the holdings summary, the fourth verb, and the
+   introduction and splice.
+7. **party** owns the identity slot, the pairing, the grant and revocation, each
+   in its insecure form.
+8. **rule** owns the rule layer and a canvas put up through it.
+9. **upgrade** owns each secure upgrade, one row per part, each waiting on the
+   crypto-primitives row it names.
+10. **record** owns the corrections this arc's opening makes in other arcs: the
+    `native-protocol` attribution, the mark's boundary with `E217`, and the
+    naming call.
+
+**The ownership call against neighbouring arcs.** `sock-send-fd` stays with
+`native-window/W5` (`E199`) and the open call at `records/author-calls.md:81`;
+`sock-listen`, `sock-accept` and the unix `bind` stay with `sys-face/SF5`
+(`E29`); listen-side AF_INET and UDP stay with `native-protocol/N3`. This arc
+cites each as a dependency and owns no row for them, because each is already
+rostered and two arcs owning one row is the collision this stage exists to
+catch. It owns the receive-fd crossing and the pool map, which no arc rosters.
+`native-protocol/N9`, the crossing trait that would synthesize a TAL stub from
+a declared type, is no dependency: `SN3` and `SN4` are hand TAL wrappers in the
+pattern `nb-sock-recv-t` already follows, and they join N9's table if it lands.
+The `.profile` file kind stays `canvas/G3`'s first instance; this arc's
+profiles are `(profile …)` forms judged by the same gate, `E261`.
+
+### The edges that run against the order
+
+| edge | direction | what crosses |
+|---|---|---|
+| frame -> socket | against the numbering | the socket's medium arms are sized by the frame's per-medium payload and `H` (`.planning/REACH-MODEL.md:628-636`), so `SN8` and `SN10` are designed together |
+| socket -> socket (`SN9`) | against | the emission discipline decides whether `put` sends or enqueues for a slot, which changes `put`'s type; it is settled before `SN7` is specced |
+| upgrade -> frame | against | the reserved widths are set by crypto rows: the name at 16 or 24 B (`crypto-primitives/K5`), tags at 8 or 16 B (`records/author-calls.md:637`, `:696`), and `K47` may erase fields both ends derive. `SN36` revisits `SN10`'s layout when those settle |
+| upgrade -> reach | against | `route`'s gated signature takes a `Grant` (`.planning/REACH-MODEL.md:109`) and the ruling at `:18` keeps every reachability on one model, so `SN18` carries both signatures from its first build with `SN25`'s unsigned grant in the gated one |
+| rule -> narrowing | against | a rule names the profile a value is served under, so a rule may demand a kind of sending `SN13`'s first set lacks |
+| rule -> canvas arc | against, across arcs | `SN28` puts up `canvas/G1`'s canvas, which follows [[arcs/vocabulary-arc]] (`docs/arcs/canvas-arc.md:105-107`); every other rule row is reachable without it |
+| crossings -> other arcs | across arcs | `SN5`, the two-process gate, waits on `E199` and `E29`, whose ownership call is open at `records/author-calls.md:81` |
+| record -> reach | against | `SN16` builds the mark record `E217` defines; `SN39` writes that boundary into `crypto-primitives/K5` and `K28` before `SN16` is specced |
+
+## REQUIREMENTS
+
+1. **One socket.** Two independently started programs exchange a typed value
+   through the socket on one machine, and two devices exchange one over IP.
+   Observed: `SN5`'s phase passes both runs, and a census over `lib/` finds one
+   socket type above the `Sock` and `LSock` porttypes.
+2. **A protocol is a narrowing.** Each kind of sending is a profile of the base
+   socket, and a program reaching an operation outside its profile is refused at
+   check time by `E261`. Observed: per profile, a mutant fixture goes red at
+   check, and the union of the profiles' crossing sets equals the base socket's.
+3. **The frame is the secure frame.** Every parcel is the fixed length of its
+   medium, and the seal slot and the per-hop envelope are present in the first
+   build, carried in the clear. Observed: the codec round-trips golden bytes for
+   every medium profile, and the budget check fails a field whose width departs
+   from its line in `.planning/REACH-MODEL.md:618-626`.
+4. **Reach by identity, under rules.** A party is reached by its identity through
+   hops and by no global name, and a rule is what puts a value up. Observed:
+   the public walk of `.planning/SHREDNET-WALKTHROUGH.md:84-95`, steps 0 to 3,
+   runs across three local instances with a self-asserted identity; a value
+   with no rule yields no hops; a canvas is put up through a rule.
+5. **Insecure says so in its type, and the upgrade changes only the index.**
+   Observed: a fixture passing a `clear` value where `sealed` is required is
+   refused at check; each upgrade row lands with zero edits to files outside the
+   producing module, counted from its diff.
+6. **One account of shrednet.** The tree's statements of shrednet agree with the
+   author's. Observed: zero tracked files under `docs/` attribute an identity
+   model to the author's 2026-09-03 statement, and `E217`'s design names the
+   insecure arm and the index as built here.
+
+## Roster
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `shrednet/SN1` | the security index: an erased index with two values, `clear` and `sealed`, carried by every shrednet type (link, parcel, frame, mark, identity, pairing, grant, pointer). A def that requires the secure form names `sealed`, and a `clear` argument fails to load; a producer returns `clear` until its upgrade row lands; consumers are written polymorphic in the index, so an upgrade changes the producer's index alone. `sealed` has no introduction form until an upgrade supplies one. Precedent: a type-brand index at `lib/memory/buf.chiral:34-35`. Gate: the negative fixture of requirement 5 and a census that every shrednet `data` carries the index | index | law | new | 5 | open | `unminted` |
+| `shrednet/SN2` | which payloads require `sealed`. The socket offers a `Secret`-taking `put` only at `sealed`, so a custody value reaches a `clear` frame only through `secret-reveal`, `E40`'s greppable exit (`lib/capability/secret.chiral:1-12`); closing the reveal path is `E44`'s information flow, cited and not taken | index | decision | connect | 5 | open | `unminted` |
+| `shrednet/SN3` | `sock-recv-fd`: a new extern on `lib/ports/sock.port`, `(=> (1 s Sock) (refine I64 (> 0)) RecvFdR)`, `RecvFdR` arms `rfd-r` (bytes, one linear `Fd`, the `Sock`), `rfd-closed` (the `Sock`) and `rfd-err` (message). Lowered by a TAL body over `recvmsg(2)` (syscall 47) with one `SCM_RIGHTS` control slot and `MSG_CMSG_CLOEXEC`; a message carrying more than one fd or a truncated control (`MSG_CTRUNC`) is `rfd-err` with every received fd closed. Its `crossing-wraps` row and manifest row; the send half stays `E199`'s | crossings | port | new | 1 | open | `unminted` |
+| `shrednet/SN4` | `pool-map`: `(=> (w n I64) (1 f Fd) (PoolMapR n))` maps a received memfd `MAP_SHARED` as `(Pool n)` only when `fstat` reports size `n` and `F_GET_SEALS`, read through the existing `fcntl` crossing (`lib/ports/fd.port:36`), shows `F_SEAL_SHRINK`; otherwise the err arm returns the `Fd`. Extends the region `substrate-floor/SU10` and `SU11` own; their four crossings are untouched | crossings | port | new | 1 | open | `unminted` |
+| `shrednet/SN5` | the two-process gate: a suite phase that spawns two compiled programs started independently, links them through the socket's rendezvous (a listening path from `E29`), passes a typed value, and a pool whose memfd is sealed against shrinking, by fd (`E199`, `SN3`, `SN4`), and asserts both round trips byte-equal; a second run does the same across a tether to a loopback listener once `native-protocol/N3` lands | crossings | tool | new | 1 | open | `unminted` |
+| `shrednet/SN6` | the socket's name and meaning, **ruled 2026-11-18** (`records/author-calls.md`, the row opened for `SN6`): the name is `socket`, and a socket is an endpoint's address, what IP and port name today merged into one value, defined one way. The per-instance handle this arc first called the socket is a different part, and the rename pass in `SN40` re-spells it. The handle question dissolves | socket | decision | new | 1 | closed | `unminted` |
+| `shrednet/SN7` | the socket type: one linear value per instance carrying the `SN1` index, holding its media as a closed sum whose arms are `Way`'s medium arms (`.planning/REACH-MODEL.md:287`): a local stream over a unix `Sock`, a local bus over a `(Pool n)`, and a tether over an AF_INET `Sock`. Two operations, `put` one parcel on one medium and `hear` the next parcel from any medium, readiness read by `nb-poll`; a new medium is one arm and one `.port` (`:303-305`) | socket | primitive | new | 1 | open | `unminted` |
+| `shrednet/SN8` | parcel size and `H` per medium as erased indices on the medium arm, from the profile table at `.planning/REACH-MODEL.md:628-633` (pool 2048 B at `H` 8, tether 1024 B at `H` 8, radio 256 B at `H` 3), so a parcel sized for one medium does not construct on another. Settles R4 and R18 (`:754`, `:768`) | socket | law | new | 3 | open | `unminted` |
+| `shrednet/SN9` | the emission discipline, settled before `SN7` is specced: `put` sends at once, or `put` enqueues and every slot of a fixed schedule emits one parcel, real or idle, with emission a total function of the schedule and the queue (`.planning/REACH-MODEL.md:439-456`). Settles R8 (`:758`), including queue overflow | socket | decision | new | 1, 4 | open | `unminted` |
+| `shrednet/SN10` | the frame codec: a header of `H` fixed slots, each a link id, per-hop key material and a per-hop check at the widths `.planning/REACH-MODEL.md:620-622` and `records/author-calls.md:696` give; the payload at the medium's fixed size; an end-to-end tag slot of 16 B; padded to constant length. The `clear` form writes key and tag slots as zeros and the frame carries `clear`; decode is total and round-trips; golden bytes per medium profile | frame | primitive | new | 3 | open | `unminted` |
+| `shrednet/SN11` | the frame budget check: each frame field's declared width compared against its line in `.planning/REACH-MODEL.md:618-626`, failing on a departure and on a field with no line. A primitive's own output size against the same table stays `crypto-primitives` requirement 7's | frame | tool | new | 3 | open | `unminted` |
+| `shrednet/SN12` | the audience views of `.planning/REACH-MODEL.md:488-499`: a hop view holding its next link and the length and no payload field, a holder view holding which value is wanted, an asker view holding the value. In the `clear` form the bytes are readable on the wire and the hop's code still has no field to name the payload. R12 and R13 (`:762-763`) are settled in its design | frame | primitive | new | 3, 4 | open | `unminted` |
+| `shrednet/SN13` | what a kind of sending narrows, against a measured constraint: `E261` charges every crossing the whole loaded composite names (`lib/typing/port-gate.chiral:17-20`), so a profile narrows only when each kind's operations live in modules naming its crossings alone, and two kinds reaching the same crossings are one profile unless one gains a crossing of its own. First set: stream, parcel, fd handoff, pool bus, ask and give, tether | narrowing | decision | new | 2 | open | `unminted` |
+| `shrednet/SN14` | the socket split into one module per kind of sending from `SN13`, and one `(profile …)` form per kind, its `(ports …)` clause the crossings that kind's modules name, judged by `E261`. The `.profile` extension waits for `canvas/G3` | narrowing | primitive | new | 2 | open | `unminted` |
+| `shrednet/SN15` | the narrowing gate: per profile, a mutant program reaching one crossing outside its set is refused at check in Phase 4's manner, and a program importing every kind still compiles with the union of the profiles, so narrowing loses no feature | narrowing | tool | new | 2 | open | `unminted` |
+| `shrednet/SN16` | the insecure mark: the record `alg`, `digest`, `size`, `chunk` of `.planning/REACH-MODEL.md:62-90`, `alg` a closed sum whose one arm today is `fnv1a-64` over `lib/protocol/apc.chiral:126-130`, the record indexed `clear`; `give M bytes` is checked by recomputing the digest and comparing `size`; `chunk` is `whole` only. The boundary with `E217` is `SN39` | reach | primitive | bind | 4 | open | `unminted` |
+| `shrednet/SN17` | the verbs as parcel kinds over the socket: `ask M` out, `give M bytes` back, the asker checks the bytes against `M` (`.planning/REACH-MODEL.md:35`). Whether `have` exists, R5 (`.planning/REACH-MODEL.md:755`), is settled in its design | reach | primitive | new | 4 | open | `unminted` |
+| `shrednet/SN18` | the router: `Hop`, `Way` with arms `w-held`, `w-bus`, `w-peer`, `w-tether` (and `w-near` left unbuilt per `.planning/REACH-MODEL.md:311-313`), `Table` read from a `.manifest` the loader checks, and `route` total over `Way` with refusal as an empty hop list (`:286-296`). Both signatures of `:108-109` from the first build, the gated one taking `SN25`'s grant | reach | primitive | new | 4 | open | `unminted` |
+| `shrednet/SN19` | forwarding: a hop reads its own slot (in the clear today), sends the remainder on the link that slot names, and re-pads the header to constant length (`.planning/REACH-MODEL.md:280-282`, `.planning/REACH-MODEL.md:589-603`); a bounded replay cache with expiry keyed by the slot's FNV-1a-64. Gate: a parcel crosses three local instances and each hop's log shows only its next link | reach | primitive | new | 4 | open | `unminted` |
+| `shrednet/SN20` | the holdings summary: a Bloom filter over held marks at about 10 bits per mark and a 1% false positive rate, published as a document with its own mark and fetched by `ask` (`.planning/REACH-MODEL.md:369-378`); `route` reads summaries out of `Table`. R14 and R15 (`.planning/REACH-MODEL.md:764-765`) are settled in its design | reach | primitive | new | 4 | open | `unminted` |
+| `shrednet/SN21` | the fourth verb and the pointer: ask by seal for a party's pointer `{seal, index mark, sequence, expiry, signature}` (`.planning/REACH-MODEL.md:680-691`, `.planning/REACH-MODEL.md:723-726`), the signature slot reserved and empty, the pointer indexed `clear`; freshness held as expiry plus the highest sequence seen per seal, which bounds rollback and does not close it (R23, `.planning/REACH-MODEL.md:773`). This is the walkthrough's public steps 0 to 3 | reach | primitive | new | 4 | open | `unminted` |
+| `shrednet/SN22` | the gated path of `.planning/REACH-MODEL.md:230-256`: a ceremonial route, an introduction carried on it naming a splice and a one-time secret, and a splice holding two link fields and no key field that joins two half-routes; built over local hops in the `clear` form. R20 and R21 (`.planning/REACH-MODEL.md:770-771`) are settled in its design | reach | primitive | new | 4 | open | `unminted` |
+| `shrednet/SN23` | the identity slot: a party's seal as a fixed-width value in a shrednet module; `lib/crypto/` cannot hold it, since `E219` refuses it there (`docs/arcs/crypto-primitives-arc.md:218`); the `clear` form is self-asserted bytes the party chooses. This is the slot `.planning/SHREDNET-RECOVERY.md:152` asks for, *"a chirality native crypto identity model"*, in its insecure form | party | primitive | new | 4 | open | `unminted` |
+| `shrednet/SN24` | the pairing as a plain code exchange: two instances compare a short code carried out of band and record a link; the record holds the two-code scheme's fields, the rotating code's generator state and the sync code (`.planning/SHREDNET-WALKTHROUGH.md:54-64`), and the `clear` form compares the code as plain bytes | party | primitive | new | 4 | open | `unminted` |
+| `shrednet/SN25` | the unsigned grant: a `Grant` that proves permission and names no holder (`records/author-calls.md:620`), checked at route formation as bearer bytes the endpoint issued, indexed `clear`. Request honouring and ownership on the canvas side stay `canvas/G7`'s | party | primitive | new | 4 | open | `unminted` |
+| `shrednet/SN26` | revocation, which no file mechanises (`.planning/SHREDNET-WALKTHROUGH.md:104`): a grant or a pairing revoked by the endpoint ceasing to honour it, the peer never consulted, on `docs/decisions/decision-brokers.md:73-78`; the `clear` form is a revoked list at the endpoint | party | decision | new | 4 | open | `unminted` |
+| `shrednet/SN27` | the rule form: declared data in a `.manifest` the loader checks, each rule naming a served value by mark, its reachability (open, or gated with the grant it accepts), the profile it is served under and the ways it answers on; a value with no rule has no route that yields hops. This is the configurable layer of `.planning/SHREDNET-RECOVERY.md:171` | rule | primitive | new | 4 | open | `unminted` |
+| `shrednet/SN28` | a canvas put up through a rule: program A serves `canvas/G1`'s canvas under an `SN27` rule, program B reaches it by seal through `SN21` and renders it on the terminal host; waits on `canvas/G1` and `G2` | rule | law | connect | 4 | open | `unminted` |
+| `shrednet/SN29` | the tether medium in the `clear` form: the `w-tether` arm over the built AF_INET client (`E129`, `lib/lowering/tal/crossing-wraps.chiral:50`) and `native-protocol/N3`'s listen side, each tether site greppable as `E40` counts reveal sites (`.planning/REACH-MODEL.md:148-160`). IP routers never appear in a route | socket | port | connect | 1, 4 | open | `unminted` |
+| `shrednet/SN30` | upgrade, the seal: the frame's end-to-end slot filled by the ChaCha20-Poly1305 AEAD (`crypto-primitives/K58`, `aead-seal` at `lib/crypto/poly1305.chiral:217`) and each per-hop slot by the duplex's 8 B check (`K19`, `E244`); nonces under `K30`, keys under `K36` (`E214`), link keys from `SN34`; frames and links move to `sealed`. Waits on `K58`, `K19`, `K30`, `K36` | upgrade | primitive | connect | 3, 5 | open | `unminted` |
+| `shrednet/SN31` | upgrade, hops that learn nothing: a per-hop key derived from the route key and a nonce on ceremonial routes, the wide-block payload pass (`crypto-primitives/K26`), the header's asymmetric element where a route needs one (`K32`), and the forwarding path declared per-hop with no public-key call (`K33`); `SN19`'s readable slot becomes an opened one. Waits on `K26`, `K32`, `K33` | upgrade | primitive | new | 4, 5 | open | `unminted` |
+| `shrednet/SN32` | upgrade, the mark: `alg` gains `E217`'s seam and keyed names over SHAKE256 and the duplex, and `chunked n` arrives with the tree mode and its inclusion proof; marks move to `sealed`. Waits on `crypto-primitives/K5` (`E217`), `K6`, `K29`, and `E205` beneath them | upgrade | primitive | connect | 4, 5 | open | `unminted` |
+| `shrednet/SN33` | upgrade, the identity and the pointer: the seal bound to a key (`crypto-primitives/K42`), the pointer signed (`K9`) and converted to a tag at the receiver (`K46`), the published value's commitment (`K50`), after REACH-MODEL §4 and §11 are corrected (`K75`). Waits on `K42`, `K9`, `K46`, `K50`, `K75` | upgrade | primitive | connect | 4, 5 | open | `unminted` |
+| `shrednet/SN34` | upgrade, the pairing: the ceremony and the two-code scheme over the PAKE (`crypto-primitives/K12`), entropy drawn once per identity (`K18`, `E215`), and the combiner (`K11`); which construction of `.planning/REACH-MODEL.md:269-273` is `records/author-calls.md:666`, `unreviewed`. Waits on `K12`, `K18`, `K11` | upgrade | primitive | connect | 4, 5 | open | `unminted` |
+| `shrednet/SN35` | upgrade, the grant: the key match proved across the wire without revealing the key (`crypto-primitives/K31`, open, research `KS6` owed). Waits on `K31` | upgrade | primitive | connect | 4, 5 | open | `unminted` |
+| `shrednet/SN36` | upgrade, shrinking the post-quantum bundle: `SN10`'s layout revisited against wire erasure (`crypto-primitives/K47`), plaintext minimization inside the compression fence (`K48`, `K49`) and size-class padding (`K70`); no field changes width without `SN11` passing. Waits on `K47`, `K48`, `K49`, `K70` | upgrade | decision | connect | 3, 5 | open | `unminted` |
+| `shrednet/SN37` | revisit `native-protocol`: `docs/arcs/native-protocol-arc.md:18` and `:63` attribute *"the shrednet mesh's identity model"* to the author's 2026-09-03 statement, which reads *"shrednet as base idea to pull from"* (`.planning/SHREDNET-RECOVERY.md:736-737`, rows 1 and 2). The revisit corrects both lines and re-reads `N4`'s reference class against them | record | decision | new | 6 | open | `unminted` |
+| `shrednet/SN38` | the author's naming ruling made tracked: `.planning/SHREDNET-RECOVERY.md:111-123`, *"name them for chirality"*, holds in no tracked file. Its home is the decision `SN6`'s ruling writes, and every shrednet type name is checked against it | record | decision | new | 6 | open | `unminted` |
+| `shrednet/SN39` | revisit `crypto-primitives/K5` (`E217`) and `K28`: the mark record is built here with an insecure `fnv1a-64` `alg` arm and the `SN1` index; `E217`'s two regimes become `sealed` values of that record, and `K28`'s closed sum admits the insecure arm. Settles which arc owns the record's shape before `SN16` is specced | record | decision | new | 5, 6 | open | `unminted` |
+| `shrednet/SN40` | the connection skeleton: one closed record whose fields are every established part of a connection (the two ends, the socket, the route of nodes, the profile, the `SN1` index), the same fields for every connection, with configuration filling them and never adding one. Each part has one printed form through `lib/surface/pretty.chiral`'s round trip, so anyone told about a connection can look at each part; a party sees every field, and a field it does not hold prints as opaque, which is how the skeleton survives `SN31`'s hops that learn nothing. Includes the re-spelling pass over this arc's rows once the part names are settled | socket | law | new | 1 | open | `unminted` |
+| `shrednet/SN41` | the name check: every shrednet type and part name compared against the names the tree already assigns, a collision failing the check. Measured 2026-11-18: `node` is the author's word for a running shrednet instance that carries transit, while `canvas/G1` types its tree `(-> Env State Node)` (`docs/arcs/canvas-arc.md:74`); `(data Mark` exists at `prog/scriba/mark-region.chiral:20`; `seal` carries three meanings in `.planning/REACH-MODEL.md` (a party's address at `.planning/REACH-MODEL.md:682`, the act of encrypting at `.planning/REACH-MODEL.md:123`, and `SN1`'s `sealed`); `port` is the crossing boundary and `host` is `canvas`'s surface placer, so neither may name a network part | record | tool | new | 6 | open | `unminted` |
+
+### Coverage
+
+Run 2026-11-18 over the roster above.
+
+| requirement | rows |
+|---|---|
+| 1 one socket | `SN3`, `SN4`, `SN5`, `SN6`, `SN7`, `SN9`, `SN29`, `SN40` |
+| 2 narrowing | `SN13`, `SN14`, `SN15` |
+| 3 the secure frame | `SN8`, `SN10`, `SN11`, `SN12`, `SN30`, `SN36` |
+| 4 reach by identity, under rules | `SN9`, `SN12`, `SN16` to `SN29`, `SN31` to `SN35` |
+| 5 the index | `SN1`, `SN2`, `SN30` to `SN36`, `SN39` |
+| 6 one account | `SN37`, `SN38`, `SN39`, `SN41` |
+
+Every requirement is named by at least one row, and every row names at least one
+requirement. Thirty-nine rows: thirty-two are built now in the insecure form or
+settle a decision the build needs (`SN1` to `SN29`, `SN37` to `SN39`), and seven
+are upgrades waiting on crypto-primitives rows (`SN30` to `SN36`). Requirement 4's
+observation also waits on `canvas/G1` through `SN28`, and requirement 1's on
+`E199` and `E29` through `SN5`.
+
+Origins against the held-today table: `SN16` is `bind` because FNV-1a-64 is built
+at `lib/protocol/apc.chiral:126-130` and lacks a mark around it; `SN2`, `SN28`,
+`SN29`, `SN30` and `SN32` to `SN36` are `connect`, each joining a built or rostered
+thing (`E40`, `canvas/G1`, `E129` with `N3`, `aead-seal`, the crypto rows) to this
+arc's types; every `new` row names work the table shows absent. No row takes a
+crossing another arc rosters: `sock-send-fd`, `sock-listen`, `sock-accept`, `bind`
+and listen-side AF_INET are cited dependencies.
+
+## Resume state
+
+**Where a session picks up.** `SN1`, `SN6`, `SN9` and `SN39` first: the index
+every row consumes, the socket's shape, the emission discipline that fixes
+`put`'s type, and the mark's boundary with `E217`. `SN6`'s name is an author
+call and the rest are design. Then `SN3`, `SN4`, `SN8`, `SN10`, which need
+nothing from another arc.
+
+**What blocks the arc.** `SN5` waits on `E199` and `E29`, whose owner is the
+`unreviewed` call at `records/author-calls.md:81`; `SN29` and `SN5`'s second run
+wait on `native-protocol/N3`; `SN28` waits on `canvas/G1` and `G2`. Each upgrade
+row names its crypto-primitives rows. Measured 2026-11-18:
+`lib/lowering/tal/crossing-wraps.chiral` routes no `sock-send-fd`,
+`sock-listen` or `sock-accept`, no extern receives an fd, and no crossing maps a
+received pool.

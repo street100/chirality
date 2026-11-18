@@ -33,7 +33,7 @@ bolting a browser beside one.
 
 ## What done means
 
-Five conditions. Three hold arcs; two are conditions in this file and schedule
+Five conditions. Four hold arcs; one is a condition in this file and schedules
 nothing.
 
 1. **The vocabulary.** A document is a typed value with one text form, and
@@ -41,8 +41,8 @@ nothing.
 2. **The canvas.** One value reaches many hosts through view functions whose
    port sets are frozen and checked. [[arcs/canvas-arc]].
 3. **Shrednet, the reach.** One instance gets a value from another with no global
-   namespace and no authority, through one socket for every protocol. **Unopened,
-   no arc file.** Design `.planning/REACH-MODEL.md`; §Shrednet below names it.
+   namespace and no authority, through one socket for every protocol.
+   [[arcs/shrednet-arc]], opened 2026-11-18; §Shrednet below names it.
 4. **The primitives.** Every layer's crypto is chirality's own, post-quantum,
    with the configuration derived from the target. [[arcs/crypto-primitives-arc]],
    opened 2026-09-07 with 25 rows. The design is `.planning/CRYPTO-MODEL.md`
@@ -93,8 +93,8 @@ The terminal host is unaffected by either, so condition 1 and most of condition
 - **The primitives condition contradicts a tracked arc.**
   [[arcs/native-protocol-arc]]'s `N1` is scoped to WireGuard's suite, which is
   pre-quantum, and its requirement 1 says so. Re-scoping it is owed.
-- **Two of the five conditions are unopened, 3 and 5.** Each is citable from
-  this file and neither is scheduled.
+- **One of the five conditions is unopened, 5.** It is citable from this file
+  and not scheduled.
 
 ## Shrednet, named 2026-11-18
 
@@ -174,5 +174,5 @@ socket that passes the pixel buffer as an fd.
 
 `docs/arcs/native-protocol-arc.md:18` and `:63` attribute *"the shrednet mesh's
 identity model"* to the author, which `.planning/SHREDNET-RECOVERY.md` §5 rows 1
-and 2 show was a session's reading of an IPv4 subnet table. The arc opened under
-condition 3 carries the correction.
+and 2 show was a session's reading of an IPv4 subnet table. `shrednet/SN37`
+carries the correction.

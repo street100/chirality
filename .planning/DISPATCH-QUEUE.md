@@ -1732,3 +1732,13 @@ LOCK bin/chirality-bin: 5ac3cc62 for E322 from `d85cbc35` (binary `b86dbacf`, 2,
 **Correction from 5ac3cc62:** strike "5ac3cc62 runs its design" above. `file-types/K9` is Lane B's row and waits for that lane. 5ac3cc62 stopped its design run before it wrote anything.
 SUITE: 5ac3cc62 running /workspace/wt-5ac3cc62/w322 for E322
 NEXT bin/chirality-bin: 294b32ac for E269 (after 5ac3cc62's E322). E269 is building in /workspace/wt-294b32ac/w269 on the pre-E322 base; it is re-run on HEAD after E322 lands, before it lands.
+
+## Web elements track, resume here (74287982, 2026-11-18)
+
+Opened 2026-11-18: shrednet (`docs/goals/own-web.md` condition 3, §Shrednet) and the canvas ahead of any general UI. Arc `docs/arcs/shrednet-arc.md`, 41 rows. The author's direction: every part built now, the parts that need crypto in an insecure form typed `clear` and upgraded in place (`records/author-calls.md`, the shrednet scope row).
+
+- **Ruled 2026-11-18:** `:81` (fd passing with `native-window/W5`, `E199`; listen, accept and bind with `sys-face/SF5`, `E29`), and `SN6` (`socket` is an endpoint's address, IP and port as one value; the connection's parts form one fixed skeleton; no name may collide with an assigned one, `node` being a running shrednet instance that carries transit).
+- **On the build list, the socket floor first:** `W6` design, then `E199 --spec` and build (`sock-send-fd` lowers); `E29`'s server half per `SF5` (`sock-listen`, `sock-accept`, `bind`); then `shrednet/SN1` (the `clear`/`sealed` index), `SN3`, `SN4`, `SN5` (the two-process gate). The screen and shrednet's local transport share this floor.
+- **Owed before more design:** the part names of `SN40`'s skeleton, worked with the author in session, then `SN40`'s re-spelling pass over the arc (rows still say "the socket" for the per-instance handle).
+- **Not this lane's:** `vocabulary/M1` blocks `canvas/G1` and is the file-types lane's call; `native-protocol-arc.md:18`, `:63` correction is `SN37`.
+- Promotions take `bin/chirality-bin`'s LOCK like every lane.
