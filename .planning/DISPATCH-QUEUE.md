@@ -1485,3 +1485,5 @@ The gap: no single guard primitive that every run-time safety check goes through
 - **MO197**: `element-design` on `lowering-and-emit/LE51`, the lower level's definition brought current and named as chirality's lowest altitude.
 - **MO198**: `element-design` on `LE52`, the checked continuation primitive.
 - Then `X18`, `X20` and `X22` are re-designed onto `LE52`, after MO196's research lands.
+
+**Added 2026-11-18, `LE53` placed later in line** at the author's word. It follows the call roots (`X19`, `LE52`, `X22`, `X23`). If its design chooses a keyed hash, the build waits on the crypto line: `E245` → `E247` → `E248` → `E205` steps 1N, 2-5 → `E206` SPEC and build → a keyed `K4` configuration with no row yet. A tree fallback per bucket waits on nothing.
