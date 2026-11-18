@@ -1500,3 +1500,12 @@ Queue, this lane:
 - **MO200** `revisit` of `X12` against FD-201 and `X11`'s verdict.
 - **MO201** rewrite `:780` for `X15` alone.
 - **MO202** `element-design` on `X22` after `LE52`'s design.
+
+**Added 2026-11-18, the author asked for the most efficient fully checkable process for placement** (`:769`). Inline search, unpinned:
+- Rideau and Leroy, CC 2010: an allocation validator proved in Coq, by a backward dataflow over equations between variables, registers and stack slots.
+- regalloc2's symbolic checker: it checks the allocator's output and its fixed-register constraints, and is used as a fuzzing oracle.
+- Jasmin: no compiler-introduced spill, since variables are tagged register or stack; zeroization proved, under 2% overhead (TCHES 2024).
+- Barthe, Grégoire and Laporte, CSF 2018: constant-time preserved per pass by CT-simulation; CompCert-CT, POPL 2020.
+- SNIP 2024: a spill can leak under speculation.
+
+**MO203**: a `research` run pins these into one FD row before `:769` is recorded.
