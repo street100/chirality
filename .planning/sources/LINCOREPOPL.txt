@@ -1,0 +1,1344 @@
+Lazy Linearity for a Core Functional Language
+RODRIGO MESQUITA, Well-Typed LLP, United Kingdom
+BERNARDO TONINHO, Instituto Superior Técnico, University of Lisbon, Portugal and INESC-ID,
+Portugal
+Traditionally, in linearly typed languages, consuming a linear resource is synonymous with its syntactic
+occurrence in the program. However, under the lens of non-strict evaluation, linearity can be further understood
+semantically, where a syntactic occurrence of a resource does not necessarily entail using that resource when
+the program is executed. While this distinction has been largely unexplored, it turns out to be inescapable
+in Haskell’s optimising compiler, which heavily rewrites the source program in ways that break syntactic
+linearity but preserve the program’s semantics. We introduce Linear Core, a novel system which accepts the
+lazy semantics of linearity statically and is suitable for lazy languages such as the Core intermediate language
+of the Glasgow Haskell Compiler. We prove that Linear Core is sound, guaranteeing linear resource usage, and
+that multiple optimising transformations preserve linearity in Linear Core while failing to do so in Core. We
+have implemented Linear Core as a compiler plugin to validate the system against linearity-heavy libraries,
+including linear-base.
+CCS Concepts: • Theory of computation→Linear logic; Type theory; • Software and its engineering
+→Functional languages; Compilers.
+Additional Key Words and Phrases: Linear Types, Lazy Evaluation, Haskell, GHC Core
+ACM Reference Format:
+Rodrigo Mesquita and Bernardo Toninho. 2026. Lazy Linearity for a Core Functional Language. Proc. ACM
+Program. Lang. 10, POPL, Article 69 (January 2026), 27 pages. https://doi.org/10.1145/3776711
+1 Introduction
+Linear types [Barber 1996; Girard 1987] increase the expressiveness of type systems by guaranteeing
+that certain resources are used exactly once. In programming languages with a linear type system,
+discarding so-called linear resources, or using them twice, is flagged as a type error. Linear types
+can be used to, for instance, statically enforce correct usage of file descriptors, that heap-allocated
+memory is freed exactly once s.t. leaks and double-frees become type errors, or guarantee deadlock
+freedom in channel-based communication protocols [Caires and Pfenning 2010], among other cor-
+rectness properties [Bernardy et al. 2017a; Fu et al. 2020; Li et al. 2022]. The following program with
+a runtime error (allocated memory is freed twice) is accepted by a C-like type system. Conversely,
+under the lens of a linear type system where 𝑝 is deemed a linear resource created by the call to
+malloc, the program is rejected:
+let p = malloc(4) in free(p); free(p);
+Despite their promise and extensive presence in research literature [Andreoli 1992; Cervesato et al.
+2000; Wadler 1990], an effective design combining linear and non-linear typing is both challenging
+and necessary to bring the advantages of linear typing to mainstream languages. Consequently, few
+Authors’ Contact Information: Rodrigo Mesquita, Well-Typed LLP, London, United Kingdom, rodrigo@well-typed.com;
+Bernardo Toninho, Instituto Superior Técnico, University of Lisbon, Lisbon, Portugal and INESC-ID, Lisbon, Portugal,
+bernardo.toninho@tecnico.ulisboa.pt.
+This work is licensed under a Creative Commons Attribution 4.0 International License.
+© 2026 Copyright held by the owner/author(s).
+ACM 2475-1421/2026/1-ART69
+https://doi.org/10.1145/3776711
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+69:2 Rodrigo Mesquita and Bernardo Toninho
+general purpose programming languages have linear or substructural type systems. Among them
+are Idris 2 [Brady 2021], Rust [Matsakis and Klock 2014], whose ownership types build on linear
+types to guarantee memory safety without garbage collection, and, more recently, Haskell [Bernardy
+et al. 2017b], a pure, functional, and lazy general purpose language.
+Linearity in Haskell stands out from linearity in other languages because linear types permeate
+Haskell down to Core, the intermediate language into which Haskell is translated by the Glasgow
+Haskell Compiler (GHC). Core is a minimal, explicitly typed, pure lazy functional language with
+both linear and unrestricted types, to which multiple Core-to-Core optimising transformations are
+applied during compilation. Notably, Core is typechecked after each transformation. This serves
+as a sanity check to the correction of the implementation of such transformations, since unsound
+ones are likely to introduce ill-typed expressions.
+Just as Core’s type system [Sulzmann et al. 2007] provides a degree of validation to the transla-
+tion from Haskell, dubbed desugaring, and the subsequent optimising transformations, a linearly
+typed Core would guarantee that linear resource usage in the source language is not violated by
+desugaring and the compiler optimisation passes. Moreover, linearity information in Core can
+inform Core-to-Core optimising transformations [Bernardy et al. 2017b; Peyton Jones and Partain
+1996; Peyton Jones and Santos 1997], such as inlining and 𝛽-reduction, to produce more efficient
+programs. However, despite the advantages of having linear types in Core, the status quo is that
+linearity is effectively ignored in Core, being only checked in the source Haskell code. The reason
+is that, after desugaring, the Core-to-Core optimising transformations eliminate and rearrange
+most of the syntactic constructs through which linearity checking is performed – often resulting in
+programs that are syntactically very different from the original, especially due to the flexibility
+provided by laziness with regard to the optimisations a compiler may perform.
+While compiler optimisations aim to preserve the semantics of programs and therefore a pro-
+gram’s resource consumption, a naive syntactic analysis of the optimised programs as performed
+by the current Core type checker often fails to recognize resulting programs as linear. As a trivial
+example, let 𝑥be a linear resource in the next two expressions, where the latter results from inlining
+𝑦without eliminating the binder – a common optimising transformation in GHC. Even though the
+second expression no longer appears linear (as there are now two occurrences of𝑥), it is indeed
+linear because the let-bound expression is never evaluated under non-strict evaluation and 𝑥 is still
+consumed exactly once (when it is freed in the let body):
+let 𝑦 = free 𝑥 in 𝑦 =⇒𝐼𝑛𝑙𝑖𝑛𝑖𝑛𝑔 let 𝑦 = free 𝑥 in free 𝑥
+The Core optimising transformations expose a fundamental limitation of Core’s linear type
+system: it does not account for the non-strict evaluation model of Core and, thus, a whole class
+of programs that are linear under the lens of non-strict evaluation are rejected by Core’s current
+checker. In this work, we address this limitation by exploring how syntactic linearity breaks down
+in the presence of non-strictness and design a linear type system for Core which accepts the
+vast majority of programs and optimising transformations that, while correct under non-strict
+evaluation, are rejected by traditional linear typing disciplines. Additionally, we show that our
+system is suitable for the intermediate language of an optimising compiler by implementing it as a
+Glasgow Haskell Compiler plugin. Our contributions are as follows:
+•We illustrate the lazy semantics of linearity, in contrast to the traditional syntactic understand-
+ing of linearity, in Haskell, by example (Section 2). A precise semantic definition of linearity,
+closely following that of Linear Haskell [Bernardy et al. 2017a], is given by our instrumented
+operational semantics under which a program using a linear resource non-linearly gets stuck
+(Section 4).
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+Lazy Linearity for a Core Functional Language 69:3
+•We introduce Linear Core (Section 3), a lazy linear language with the key features of Core (ex-
+cept for type equality coercions), whose type system is designed to accept the lazy semantics
+of linearity. Our system achieves this via a novel combination of features: explicit tracking
+of captured linear resources through usage environments (Section 3.3); a distinct treatment
+of case scrutinees in weak-head normal form (Section 3.6.1); and a notion of irrelevant and
+tagged resources (Section 3.6.2), which allow for fine-grained control over variable usage. To
+the best of our knowledge, this is the first type system to accept programs which depend on
+non-strict evaluation to be understood as linear.
+•We prove that our type system is sound, guarantees linear resource usage, and prove that
+multiple optimising transformations, which are rejected in Core, are validated by Linear Core
+(Section 4).
+•We discuss our implementation of Linear Core as a GHC plugin which checks linearity in all
+intermediate Core programs produced during the compilation process, showing it accepts
+the programs resulting from transformations in libraries such as linear-base (Section 5).
+While GHC’s Core language is our main focus, we note that the ideas explored in this work
+can potentially be applied to any language with non-strict features, even if the language itself is
+strict. We assume some familiarity with Haskell and linear types for functional languages, but try
+to explain our work and motivations without assuming much knowledge of GHC and Core.
+Additional proofs and definitions are given in the extended version of the paper [Mesquita and
+Toninho 2025a].
+2 Linearity, Semantically
+Linear type systems guarantee that linear resources are consumed exactly once. Thus, whether
+a program is accepted as linear intrinsically depends on the definition of consuming a resource.
+Traditionally, consuming a resource has been equated with its syntactic occurrence along a control-
+flow path in the program. However, as this section aims to make clear, in a non-strict context, a
+syntactic definition of linearity is overly conservative. For instance, in the following Haskell-like
+program, f is a linear function (a function that must use its argument exactly once), but there are
+two syntactic occurrences of handle: one is in a let-bound computation that closes this handle, the
+other is in the then branch of a conditional. If the program is evaluated lazily, the handle will,
+dynamically, either be used exactly once (i.e, closed) in the else branch, or be used exactly once
+(i.e., returned) in the then branch, since the let-bound variable is not needed in that branch and so
+the expression which closes the handle is never evaluated.
+f : Handle ⊸ Handle
+f handle =
+let closed = close handle in
+if <cond>
+then handle
+else closed
+Intuitively, a computation that depends on a linear resource to produce some result consumes
+that resource iff the result is fully consumed; in contrast, a computation that depends on a linear
+resource, but is never run, will not consume that resource. We argue that a linear type system
+for a language with non-strict evaluation semantics should accept the above program, unlike a
+linear type system for the same program if it were to be evaluated eagerly, where the let-bound
+expression would always be evaluated. Given this observation, we turn our focus to linearity under
+lazy evaluation specifically since the distinction between semantically and syntactically consuming
+a resource is only exposed under non-strict semantics, and because GHC Core is lazy.
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+69:4 Rodrigo Mesquita and Bernardo Toninho
+2.1 Semantic Linearity by Example
+This section aims to develop an intuition for semantic linearity through simple Core programs
+that can be understood as linear but are rejected by Core’s linear type system (or, in fact, by all
+linear type systems we are aware of prior to this work). In the examples, a light green background
+highlights programs that are syntactically linear and accepted by Core’s linear type system. A
+light yellow or light orange background mark programs that are semantically linear, but not seen as
+linear by Core’s type system. Our system accepts alllight yellow programs, but not thelight orange
+examples. A light red background indicates that the program violates linearity semantically, i.e. the
+program effectively discards or duplicates linear resources.
+Let Bindings. The example at the start of Section 2 highlighted the subtlety of linearity in a non-
+strict language with a single unused let binding. In general, a let-bound expression that captures
+a linear variable can be conditionally needed at runtime, depending on the branch taken. Both
+optimising transformations (float-out) and programmers used to non-strict evaluation are keen to
+write programs with bindings that are selectively used in case alternatives, such as in the following
+program. Note that we write ⊸ for linear functions and −> for non-linear functions:
+f :: (a ⊸ a) −> Bool −> a ⊸ a
+f use bool x = let y = use x in
+case bool of
+True −> x
+False −> y
+This example returns x in one branch and the let-bound y in the other. Semantically, as opposed to
+syntactically, this program is linear because the linear resource x is used exactly once regardless of
+which branch is taken: either directly in the True branch, or via the use of the let-bound y in the
+False branch.
+That said, a let-boundy that captures a linear resourcex must still be used exactly once, regardless
+of whether evaluation inlines the let (à la call-by-name) or creates a thunk (à la call-by-need):
+f1 :: (a ⊸ b) −> a ⊸ (b, b)
+f1 use x = let y = use x in (y, y)
+If y is inlined, linearity is trivially violated. On the other hand, if y becomes a thunk, use x will only
+be evaluated once regardless of how many times y is used. Even so, this program must be rejected
+under call-by-need. Intuitively, linearity is violated if the computation leaks the resource or parts
+of it. For instance, if use = id, the program must clearly be rejected.
+Lastly, consider an ill-typed program which defines two let bindings z and y, where z uses y
+which in turn uses the linear resource x:
+f2 :: (a ⊸ a) −> a ⊸ ()
+f2 use x = let y = use x in let z = use y in ()
+Even though y occurs in z, x is never consumed because z is discarded. This example highlights
+that naively checking for syntactic occurrences of let-bound variables such as y is also inadequate
+to track resource usage. A better mental model is that using y implies using x, and thus using z
+implies using x too. If neither z nor y are used, then x is effectively discarded.
+In essence, an unused let binding doesn’t consume any resources, and a let binding used exactly
+once consumes the resources it captures exactly once. Let binders that depend on linear resources
+must be used at most once in mutual exclusion with the linear resources themselves (in a sense,
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+Lazy Linearity for a Core Functional Language 69:5
+let-bound variables are affine in the let body). We discuss how to encode this principle between let
+bindings and their dependencies using so called usage environments, in Section 3.3.
+Recursive Let Bindings. Recursive let-bindings behave similarly to non-recursive lets as far as
+their usage in the let continuation is concerned. The challenge lies in understanding linearity in the
+definitions of the recursive binders and determining which resources are consumed when one of
+the binders in the recursive group is used. Consider the following program, which calls a recursive
+let-bound function defined in terms of the linear resource x and itself:
+f3 :: Bool −> a ⊸ a
+f3 bool x = let go b = case b of
+True −> x
+False −> go ( not b)
+in go bool
+Function f3 is semantically linear because, iff it is consumed exactly once, then x is consumed
+exactly once. We can see this by case analysis on go’s argument: when bool is True, we’ll use the
+resource x; when bool is False, we recurse by calling go on True, which in turn will use the resource
+x. In go’s body, x is used directly in one branch and indirectly in the other (by recursing, which we
+know will result in using x linearly).
+It so happens that go will terminate on any input, and will always consume x. However, termi-
+nation is not a requirement for a binding to use a resource linearly, and we could have a similar
+example in which go might never terminate but still uses x linearly if evaluated:
+f4 :: Bool −> a ⊸ a
+f4 bool x = let go b = case b of
+True −> x
+False −> go b
+in go bool
+The key to linearity in the presence of non-termination is Linear Haskell’s definition of a linear
+function: if a linear function application ( f u ) is consumed exactly once, then the argument ( u) is
+consumed exactly once . If f u doesn’t terminate, it is never consumed, thus the claim holds vacuously.
+If go doesn’t terminate, we aren’t able to compute (or consume) the result off4, so we do not promise
+anything about x being consumed (f4’s linearity holds trivially). If it did terminate, it would consume
+x exactly once (e.g. if go was applied to True).
+Naturally, a linear type system must statically reject any recursive group that could lead to
+non-linear resource usage. For instance, if the linear resource x is used in one case alternative and
+recursion is used more than once in another,x may end up being consumed more than once:
+f5 :: Bool −> Bool ⊸ Bool
+f5 bool x =
+let go b
+= case b of
+True −> x
+False −> go ( not b) && go True
+in go bool
+To determine whether the usage of a binding from a recursive group is linear, we must check the
+superset of resources that may end up being consumed in a single use of any of the bindings. For
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+69:6 Rodrigo Mesquita and Bernardo Toninho
+a strongly connected recursive group, this superset is the same for all bindings by definition. It
+follows from the resources used being the same for all bindings that at most a single variable from
+the recursive group can be used in the continuation. The treatment of recursive let bindings in our
+system is discussed in Section 3.5.
+Case Expressions. We have observed that more programs can be accepted as linear by delaying
+resource consumption in (recursive) let bindings until they are evaluated. On the other hand, case
+expressions drive evaluation – and, therefore, do consume resources.
+To understand exactly how, we turn to the definition of consuming a resource from Linear
+Haskell [Bernardy et al . 2017b]: to consume a value of atomic base type (such as Int or Ptr)
+exactly once, just evaluate it; to consume a function value exactly once, apply it to one argument,
+and consume its result exactly once; to consume a value of an algebraic datatype exactly once,
+pattern-match on it, and consume all its linear components exactly once. Thus, we can consume a
+linear resource by fully evaluating it, and evaluation happens with case expressions.
+In Core, cases are of the form case 𝑒𝑠 of 𝑧 {𝜌𝑖 →𝑒𝑖}, where 𝑒𝑠 is the case scrutinee, 𝑧is the case
+binder, and 𝜌𝑖 →𝑒𝑖 are the case alternatives, composed of a pattern 𝜌𝑖 and of the corresponding
+expression 𝑒𝑖. The case scrutinee is always evaluated to Weak Head Normal Form (WHNF) and
+the case binder is an alias to the result of evaluating the scrutinee to WHNF. Moreover, in Core,
+the alternative patterns are always exhaustive. The first example program constructs a tuple from
+linear resources, matches on it, then uses both linearly-bound variables from the tuple pattern. This
+is well-typed in Linear Haskell:
+f6 :: a ⊸ b ⊸ (a ⊸ b ⊸ c) −> c
+f6 x y use = case (x,y) of z { (a,b) −> use a b }
+Perhaps surprisingly, a similar program which discards the pattern variables, and instead uses the
+resources from the scrutinee again, is still linear, despite not being accepted by Linear Haskell:
+f7 :: a ⊸ b ⊸ (a ⊸ b ⊸ c) −> c
+f7 x y use = case (x,y) of z { (a,b) −> use x y }
+f7 can be seen as linear by realizing that the tuple being scrutinized is already in WHNF, so evaluating
+it again does not consume either 𝑥 nor 𝑦. Even if the tuple paired two arbitrary expressions which
+captured 𝑥 and 𝑦, because 𝑎and 𝑏are not forced in the continuation, 𝑥 and 𝑦would remain unused.
+On the other hand, as seen in the next example, if𝑎were used in the case body, then𝑥 is consumed
+via 𝑎and must not be used again. Thus, f8 must be rejected:
+f8 :: a ⊸ b ⊸ (a ⊸ a ⊸ c) −> c
+f8 x y use = case (x,y) of z { (a,b) −> use a x }
+This idea that 𝑥 and 𝑎are mutually exclusive is akin to how let bindings are mutually exclusive
+with the set of resources they capture, in the let-continuation. Forcing a pattern variable evaluates
+the expression for the corresponding constructor field, and all linear variables captured by that
+expression may end up being used. A third option, semantically linear, but rejected by Linear
+Haskell, is to use the case binder 𝑧instead of 𝑎,𝑏 or 𝑥,𝑦:
+f9 :: a ⊸ b ⊸ (a ⊸ b ⊸ c) −> c
+f9 x y use = case (x,y) of z { (a,b) −> uncurry use z }
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+Lazy Linearity for a Core Functional Language 69:7
+Again, 𝑧 is mutually exclusive with (𝑎,𝑏)and with (𝑥,𝑦), but at least one of the three must be
+used to ensure the linear resources are consumed. Essentially, in this example, using𝑎entails using
+the resource 𝑥, 𝑏the resource 𝑦, and the case binder 𝑧entails using both 𝑎and 𝑏.
+Conversely, if the scrutinee is an expression that’s not in WHNF, evaluation to WHNF may indeed
+consume some or all of the linear resources captured by said scrutinee. Consider the following
+non-WHNF scrutinee example, f10, which is accepted by our system:
+f10 :: a ⊸ b ⊸ (a ⊸ b ⊸ (c ,d)) −> (c ,d)
+f10 x y use = case use x y of z { (a,b) −> z }
+In contrast to a scrutinee in WHNF, the resources captured by a non-WHNF scrutinee (here, 𝑥,𝑦),
+conservatively, can no longer be used in the case alternatives, since reducinguse x y to WHNF may
+consume (parts of) 𝑥 and/or 𝑦. Consequently, either the case binder𝑧or the linear pattern variables
+𝑎,𝑏 must be used exactly once, since the linear resources in the scrutinee are only fully consumed
+if the result of evaluating the scrutinee is also fully consumed . For instance, take use in f10 to be
+the pairing function (,) : it is not sufficient for use x y to be evaluated to WHNF to consume x and y.
+If all the resources were considered to be fully consumed after evaluating the scrutinee to WHNF,
+the pattern variables could simply be ignored and thus linear resources potentially discarded. In
+practice, if the scrutinee is not in WHNF then either the case binder or the linear components of
+the pattern must be consumed.
+Alternatively, if a constructor without any linear components is matched, all linear resources
+used in the scrutinee must already have been fully consumed in that branch since the result of
+evaluating it can be consumed unrestrictedly (by definition, a constructor application to unrestricted
+arguments is also unrestricted). Hence, in the case-branch for a constructor without linear fields,
+the case binder can also be used unrestrictedly. For example, the program in Figure 1 is semantically
+linear. A second example of an unrestricted pattern, where K2 has no fields and K1 has one linear
+f11 :: () ⊸ ()
+f11 x = case x of z { () −> z <> z }
+Fig. 1. No Linear Fields
+f12 :: a ⊸ a
+f12 x = case K1 x of z { K2 −> x; K1 a −> x }
+Fig. 2. Absurd Branches
+field, is shown in Figure 2. The use of x in the K2 branch is valid despite x also occurring in the
+scrutinee because this branch is never taken. In fact, any arbitrary resource could be used in absurd
+branches and be understood as linear (despite not being seen as such by our system).
+While many of these examples may seem artificial due to the pattern match on a known con-
+structor, we note that in between the transformations programs undergo in an optimising compiler,
+many such programs naturally occur (e.g., if the definition of a function is inlined in the scrutinee).
+As for default case alternatives, also known as wildcards (written _): matching a wildcard doesn’t
+provide any linearity information, but the scrutinee is still evaluated to WHNF. When matching
+a wildcard, if the scrutinee is already in WHNF, programs that either use the resources from the
+scrutinee directly, or the case binder in that alternative, can be seen as linear. If the scrutinee is
+not in WHNF, we must use the case binder, as it’s the only way to linearly consume the result of
+evaluating the scrutinee.
+3 A Type System for Semantic Linearity in Core
+In this section, we develop a pure linear calculus𝜆𝜋
+Δ, dubbed Linear Core, that combines the linearity-
+in-the-arrow and multiplicity polymorphism introduced by Linear Haskell [Bernardy et al. 2017b]
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+69:8 Rodrigo Mesquita and Bernardo Toninho
+with all the key features of GHC Core: algebraic datatypes, case expressions, and recursive lazy let
+bindings; except for equality coercions, which we discuss as future work in Section 6.1.
+Linear Core makes precise the various insights discussed in the previous section in a linear type
+system that we prove to be sound and guarantee linear resource usage at runtime. This result is
+obtained (see Section 4) via a soundness argument on a call-by-need big-step operational semantics
+that becomes stuck when linear variables in the runtime heap are used more than once, a technical
+approach that is natural in the literature [Bernardy and Spiwack 2021; Pierce 2004]. We show this
+semantics to be bisimilar to a Launchbury-style [Launchbury 1993] natural semantics. Crucially,
+Linear Core typing accepts all the semantically linear examples (highlighted with light yellow )
+from Section 2.1, which Core currently rejects. Additionally, we prove that multiple optimising
+Core-to-Core transformations preserve linearity in Linear Core, while violating it under Core’s
+current type system. Despite the focus on GHC Core, the fundamental ideas for typing linearity in
+our call-by-need calculus may be applied to other languages which combine non-strict features or
+semantics with linearity.
+The key ideas that make Linear Core work are:
+(1) Usage environments (Section 3.3)
+(2) Distinct treatment of case scrutinees in WHNF (Section 3.6.1)
+(3) Irrelevant and tagged resources (Sections 3.6.2 and 3.6.3)
+(1) Encodes the idea that lazy bindings do not consume resources upon definition, but rather when
+the bound variables themselves are consumed. Consuming a variable with some usage environment
+Δ equates to consuming the variables contained in Δ. (2) Case expressions in WHNF may capture
+ambient linear resources, but these resources can be safely used in branches since the case will not
+further evaluate its scrutinee. On the other hand, scrutinizing a non-WHNF expression must be
+treated more conservatively. (3) Irrelevant resources make existing bindings unusable while forcing
+the use of others. Namely, linear resources occurring in non-WHNF case scrutinees can no longer
+be used in the alternatives, while the pattern variables (or the case binder) must necessarily be used.
+Tagged resources follow the observation that some variables must be used jointly or not at all.
+The reader may wonder whether the complexities of our system hinted above are a better
+alternative to simply specializing the optimisation passes to produce code that passes a more naive
+linearity check. This avenue was already explored during the implementation of Linear Haskell
+in GHC, exhibiting the prohibitive cost of too often restricting optimisations and producing less
+efficient code. Our work adheres to the principle that the type system bends to the optimisations,
+not the other way around1.
+We present Linear Core’s syntax and type system incrementally, starting with the judgements
+and base linear calculi rules (Section 3.2). Then, usage environments, the rule forΔ-bound variables,
+and rules for (recursive) let bindings (Section 3.3). Finally, we introduce the rules to type case
+expressions and case alternatives, along with the key insights to do so, namely discriminating by
+the WHNF-ness of the scrutinee, irrelevant resources, and tagging (Section 3.6).
+3.1 Language Syntax
+The complete syntax of Linear Core is given in Figure 3. The types of Linear Core are algebraic
+datatypes, function types, and multiplicity schemes to support multiplicity polymorphism: datatypes
+(𝑇 𝑝) are parametrised by multiplicities, function types ( 𝜑 →𝜋 𝜎) are also annotated with a
+multiplicity, which can be 1, 𝜔(read many), or a multiplicity variable 𝑝introduced by a multiplicity
+universal scheme (∀𝑝.𝜑 ).
+1https://gitlab.haskell.org/ghc/ghc/-/blob/c85c845dc5ad539bf28f1b8c5c1dbb349e3f3d25/compiler/GHC/Core/Lint.hs#
+L3225-3235
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+Lazy Linearity for a Core Functional Language 69:9
+Terms are variables 𝑥,𝑦,𝑧 , data constructors 𝐾, multiplicity abstractions Λ𝑝.𝑒 and applications
+𝑒 𝜋, term abstractions 𝜆𝑥:𝜋𝜏.𝑒 and applications 𝑒𝑒 ′, where lambda binders are annotated with a
+multiplicity 𝜋and a type𝜎. Then, there are non-recursive let bindingslet 𝑥:Δ𝜎 = 𝑒in 𝑒′, recursive let
+bindings let rec𝑥:Δ𝜎 = 𝑒in 𝑒′, where the overline denotes a set of distinct bindings𝑥1:Δ𝜎1 ...𝑥 𝑛:Δ𝜎𝑛
+and associated expressions 𝑒1 ...𝑒 𝑛, and case expressions case 𝑒 of 𝑧:Δ𝜎 {𝜌 ⇒𝑒′}, where 𝑧is the
+case binder and the overline denotes a set of distinct patterns𝜌1 ...𝜌 𝑛 and corresponding right hand
+sides 𝑒′
+1 ...𝑒 ′
+𝑛. We often omit the case binder 𝑧when it is unused. Notably, (recursive) let-bound
+binders and case-bound binders are annotated with a so-calledusage environment Δ – a fundamental
+construct for typing semantic linearity in the presence of laziness that we present in Section 3.3.
+Case patterns 𝜌 can be either the default/wildcard pattern _, which matches any expression, or a
+constructor 𝐾 and a set of variables that bind its arguments, where each field of the constructor
+has an associated multiplicity denoting which pattern-bound variables must be consumed linearly
+or unrestrictedly. Additionally, the set of patterns in a case expression is assumed to be exhaustive,
+i.e. there is always at least one pattern which matches the scrutinized expression.
+Datatype declarations data 𝑇 𝑝 where 𝐾 : 𝜎 →𝜋 𝑇 𝑝 have the name of the type being declared
+𝑇 parametrized over multiplicity variables 𝑝, and a set of the data constructors 𝐾 with signatures
+indicating the type and multiplicity of the constructor arguments. Note that a linear resource is
+used many times when a constructor with an unrestricted field is applied to it, since, dually, pattern
+matching on the same constructor with an unrestricted field allows it to be used unrestrictedly.
+Types
+𝜏,𝜎 ::= 𝑇 𝑝 Datatype
+| 𝜏 →𝜋 𝜎 Function with multiplicity
+| ∀𝑝.𝜏 Multiplicity universal scheme
+Terms
+𝑒 ::= 𝑥,𝑦,𝑧 |𝐾 Variables and data constructors
+| Λ𝑝.𝑒 | 𝑒 𝜋 Multiplicity abstraction/application
+| 𝜆𝑥:𝜋𝜏.𝑒 | 𝑒𝑒 ′ Term abstraction/application
+| let 𝑥:Δ𝜎 = 𝑒 in 𝑒′ Let with usage environment
+| let rec𝑥:Δ𝜎 = 𝑒 in 𝑒′ Recursive Let with usage environment
+| case 𝑒 of 𝑧:Δ𝜏 {𝜌 ⇒𝑒′} Case
+𝜌 ::= 𝐾𝑥:𝜋𝜏 |_ Pattern and wildcard
+Environments
+Γ ::= ·| Γ,𝑥:𝜔𝜏 |Γ,𝐾:𝜏 |Γ,𝑝 |Γ,𝑧:Δ𝜏 Unrestricted typing environment
+Δ ::= ·| Δ,𝑥:𝜋𝜏 |Δ,[𝑥:𝜋𝜏] Linear typing environment
+Multiplicities Declarations
+𝜋 ::= 1 |𝜔 |𝑝 𝑑𝑒𝑐𝑙 ::= data 𝑇 𝑝 where 𝐾 : 𝜏 →𝜋 𝑇 𝑝
+Fig. 3. Linear Core Syntax
+3.2 Base Typing System
+Linear Core (𝜆𝜋
+Δ) is a linear lambda calculus akin to Linear Haskell’s𝜆𝑞
+→in that both have multiplicity
+polymorphism, (recursive) let bindings, case expressions, and algebraic data types. We use the
+𝜋 superscript to stand for multiplicity and the Δ subscript to emphasize usage environments, a
+key feature of our work. 𝜆𝜋
+Δ diverges from 𝜆𝑞
+→primarily when typing lets, case expressions, and
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+69:10 Rodrigo Mesquita and Bernardo Toninho
+alternatives. The core rules of the calculus for abstraction and application are similar to that of 𝜆𝑞
+→
+and mostly standard. We note that we handle multiplicity polymorphism differently from Linear
+Haskell by effectively ignoring the multiplicity semiring and treating all multiplicity polymorphic
+variables parametrically, for the sake of simplicity. Such variables cannot be duplicated in our
+system. The full type system is given in Figure 4, with auxiliary judgements given in Figure 5.
+Γ; Δ ⊢𝑒 : 𝜏
+Γ,𝑝; Δ ⊢𝑒 : 𝜏 𝑝 ∉ Γ
+Γ; Δ ⊢Λ𝑝.𝑒 : ∀𝑝.𝜏 (Λ𝐼)
+Γ; Δ ⊢𝑒 : ∀𝑝.𝜏 Γ ⊢𝑚𝑢𝑙𝑡 𝜋
+Γ; Δ ⊢𝑒 𝜋: 𝜏[𝜋/𝑝] (Λ𝐸)
+Γ; Δ,𝑥:1𝜏 ⊢𝑒 : 𝜎 𝑥 ∉ Δ
+Γ; Δ ⊢𝜆𝑥:1𝜏.𝑒 : 𝜏 →1 𝜎 (𝜆𝐼1)
+Γ,𝑥:𝜔𝜏; Δ ⊢𝑒 : 𝜑 𝑥 ∉ Γ
+Γ; Δ ⊢𝜆𝑥:𝜔𝜏.𝑒 : 𝜎 →𝜔 𝜑 (𝜆𝐼𝜔)
+Δ = Δ′
+Γ,𝑥:Δ𝜎; Δ′⊢𝑥 : 𝜏 (VarΔ)
+(Split)
+Γ; Δ,𝑥 :1 𝜏 ⊢𝑒 : 𝜏 𝐾 has 𝑛linear arguments
+Γ; Δ,𝑥:1𝜏#𝐾𝑖
+𝑛 ⊢𝑒 : 𝜎
+𝜌 ∈Γ
+Γ; 𝑥 :𝜌 𝜏 ⊢𝑥 : 𝜏 (Var𝑝) Γ,𝑥:𝜔𝜏; ·⊢ 𝑥 : 𝜏 (Var𝜔)
+Γ; Δ ⊢𝑒 : 𝜏 →1 𝜎 Γ; Δ′⊢𝑒′: 𝜏
+Γ; Δ,Δ′⊢𝑒𝑒 ′: 𝜎 (𝜆𝐸1)
+Γ; 𝑥:1𝜏 ⊢𝑥 : 𝜏 (Var1)
+Γ; Δ ⊢𝑒 : 𝜏 →𝜔 𝜎 Γ; ·⊢ 𝑒′: 𝜏
+Γ; Δ ⊢𝑒𝑒 ′: 𝜎 (𝜆𝐸𝜔)
+Γ; ·⊢ 𝑒𝜔 : 𝜏𝑖 Γ; Δ𝑗 ⊢𝑒𝑗 : 𝜏𝑗 Δ𝑗 = Δ 𝐾 : 𝜏𝑖 →𝜔 𝜏𝑗 ⊸𝜎
+Γ; Δ ⊢𝐾𝑒𝜔𝑒𝑖 : 𝜎 (Constr)
+Γ; Δ ⊢𝑒 : 𝜏 Γ,𝑥:Δ𝜏; Δ,Δ′⊢𝑒′: 𝜎
+Γ; Δ,Δ′⊢let 𝑥:Δ𝜏 = 𝑒 in 𝑒′: 𝜎 (Let)
+Γ,𝑥𝑖:Δ𝜏𝑖; Δ ⊢𝑒𝑖 : 𝜎 Γ,𝑥𝑖:Δ𝜏𝑖; Δ,Δ′⊢𝑒′: 𝜎
+Γ; Δ,Δ′⊢let rec𝑥𝑖:Δ𝜏𝑖 = 𝑒𝑖 in 𝑒′: 𝜎 (LetRec)
+(CaseWHNF)
+e is in WHNF 𝑒 matches 𝜌𝑗 Γ,𝑧:[Δ]𝜏; [Δ],Δ′⊢𝜌 ⇒NWHNF 𝑒′:𝑧
+[Δ]𝜎
+Γ; Δ ⊩ 𝑒 : 𝜏⋗ Δ𝑖 Γ,𝑧:Δ𝑖
+𝜏; Δ𝑖,Δ′⊢𝜌𝑗 ⇒𝑒′:𝑧
+Δ𝑖
+𝜎
+Γ; Δ,Δ′⊢case 𝑒 of 𝑧:Δ𝑖
+𝜏 {𝜌 ⇒𝑒′}: 𝜎
+(CaseNot WHNF)
+e is not in WHNF Γ; Δ ⊢𝑒 : 𝜏 Γ,𝑧:[Δ]𝜏; [Δ],Δ′⊢𝜌 ⇒NWHNF 𝑒′:𝑧
+[Δ]𝜎
+Γ; Δ,Δ′⊢case 𝑒 of 𝑧:[Δ]𝜏 {𝜌 ⇒𝑒′}: 𝜎
+Γ; Δ ⊢𝜌 ⇒𝑒 :𝑧
+Δ𝑠
+𝜎
+(AltNWHNF)
+Γ,𝑥:𝜔𝜏,𝑦𝑖:Δ𝑖 𝜏𝑖𝑛; Δ ⊢𝑒 : 𝜎
+Γ; Δ ⊢𝐾𝑥:𝜔𝜏,𝑦𝑖:1𝜏𝑖𝑛 ⇒WHNF 𝑒 :𝑧
+Δ𝑖
+𝑛 𝜎
+(AltNNot WHNF)
+Γ,𝑥:𝜔𝜏,𝑦𝑖:Δ𝑖 𝜏𝑖; Δ ⊢𝑒 : 𝜎 Δ𝑖 = Δ𝑠#𝐾𝑖
+𝑛
+Γ; Δ ⊢𝐾𝑥:𝜔𝜏,𝑦𝑖:1𝜏𝑖𝑛 ⇒NWHNF 𝑒 :𝑧
+Δ𝑠 𝜎
+(Alt0)
+Γ [·/Δ𝑠]𝑧,𝑥:𝜔𝜏; Δ [·/Δ𝑠]⊢𝑒 : 𝜎
+Γ; Δ ⊢𝐾𝑥:𝜔𝜏 ⇒𝑒 :𝑧
+Δ𝑠 𝜎
+(Alt_)
+Γ; Δ ⊢𝑒 : 𝜎
+Γ; Δ ⊢_ ⇒𝑒 :𝑧
+Δ𝑠 𝜎
+Fig. 4. Linear Core Type System
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+Lazy Linearity for a Core Functional Language 69:11
+Γ ⊢𝑚𝑢𝑙𝑡 𝜋
+Γ ⊢1 (1) Γ ⊢𝜔 (𝜔) Γ,𝜌 ⊢𝜌 (𝜌)
+Γ; Δ ⊩ 𝑒 : 𝜎⋗ Δ𝑖
+(WHNF𝐾)
+Γ; ·⊢ 𝑒𝜔 : 𝜏𝑖 Γ; Δ𝑗 ⊢𝑒𝑗 : 𝜏𝑗 Δ𝑗 = Δ 𝐾 : 𝜏𝑖 →𝜔 𝜏𝑗 ⊸𝜎
+Γ; Δ ⊩ 𝐾𝑒𝜔𝑒𝑗 : 𝜎⋗ Δ𝑗
+(WHNF𝜆)
+Γ; Δ ⊢𝜆𝑥.𝑒 : 𝜎
+Γ; Δ ⊩ 𝜆𝑥.𝑒 : 𝜎⋗ Δ
+Fig. 5. Linear Core Auxiliary Judgements
+The main judgement is written Γ; Δ ⊢𝑒 : 𝜏 to denote that expression 𝑒 has type 𝜏 under the
+unrestricted environment Γ and linear environment Δ. Variables in Γ can be freely discarded
+(weakened) and duplicated (contracted), while resources in Δ must be used exactly once. Despite
+not having explicit weakening and contraction rules in our system, they are available as admissible
+rules for Γ (but not for Δ), since, equivalently [Dyckhoff 1992], resources from Γ are duplicated for
+sub-derivations and may unrestrictedly exist in the variable rules.
+Occurrences of unrestricted variables from Γ are well-typed as long as the linear environment
+is empty, while occurrences of linear (or multiplicity polymorphic) variables are only well-typed
+when the variable being typed is the only resource available in the linear context (rules 𝑉𝑎𝑟𝜔, 𝑉𝑎𝑟1
+and 𝑉𝑎𝑟𝑝, respectively). In the 𝑉𝑎𝑟1 and 𝑉𝑎𝑟𝑝 cases, the linear context must contain exactly the
+appropriate variable binding, whereas the unrestricted context may contain arbitrary variables.
+Variables in contexts are annotated with their type and multiplicity, so𝑥:𝜋𝜏 is a variable named 𝑥
+of type 𝜎 and multiplicity 𝜋.
+Linear functions are introduced via the function type ( 𝜎 →𝜋 𝜑) with 𝜋 = 1, i.e. a function
+of type 𝜎 →1 𝜑 (or, equivalently, 𝜎 ⊸ 𝜑) introduces a linear resource of type 𝜎 in the linear
+environment Δ to then type an expression of type 𝜑. Unrestricted functions are introduced via the
+function type (𝜎 →𝜋 𝜑) with 𝜋 = 𝜔, and the 𝜆-bound variable is introduced in Γ (rules 𝜆𝐼1 and Λ𝐼).
+Function application is standard, with linear function application splitting the linear context in two
+disjoint parts, one used to type the argument and the other the function. Arguments of unrestricted
+functions must also be unrestricted, i.e. no linear variables can be used to type them. Typing linear
+and unrestricted function application separately is less general than typing applications of functions
+of any multiplicity 𝜋 by scaling (per the multiplicity semiring) the multiplicities of the resources
+used to type the argument by𝜋, however, our objective of typing semantic linearity does not benefit
+much from doing so and therefore we opt for a simpler design.
+Multiplicity abstractions (Λ𝐼) introduce a multiplicity variable 𝑝, and construct expressions of
+type ∀𝑝. 𝜎, i.e. a type universally quantified over a multiplicity variable 𝑝. In the body of the
+abstraction, function types and datatype fields annotated with the multiplicity variable 𝑝 are typed
+parametrically in their multiplicity, since 𝑝 can be instantiated at both 𝜔 and 1. A multiplicity
+application (Λ𝐸) instantiates a multiplicity-polymorphic type ∀𝑝. 𝜎at a particular (argument)
+multiplicity 𝜋, resulting in an expression of type 𝜎 where occurrences of 𝑝 are substituted by 𝜋,
+i.e. 𝜎[𝜋/𝑝]. The rule additionally requires that 𝜋 be well-formed in order for the expression to be
+well-typed, using the judgement Γ ⊢𝑚𝑢𝑙𝑡 𝜋, where well-formedness is given by 𝜋 either being 1, 𝜔,
+or an in-scope multiplicity variable in Γ.
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+69:12 Rodrigo Mesquita and Bernardo Toninho
+3.3 Usage Environments
+A usage environment Δ encodes the idea that lazy variable bindings do not consume resources
+upon definition, but rather when the bindings themselves are consumed. Specifically, we annotate
+so-called Δ-bound variables with theirusage environment Δ to denote that consuming such variables
+must be equated with consuming the resources in the annotated typing environment. Such variables
+are introduced in the unrestricted environment by multiple constructs such as (recursive) let binders,
+case binders, and case pattern variables. For example, the let-bound variable 𝑢 in the following
+program is annotated with a usage environment {𝑥:1𝜎,𝑦:1𝜎}tracking the resources that are used
+in its body. Thus, in the expression 𝑒, consuming 𝑢will equate to consuming the linear resources 𝑥
+and 𝑦:
+𝑓 = 𝜆𝑥:1𝜏 :1 𝜏.𝜆𝑦 :1𝜏. let 𝑢{𝑥:1𝜏,𝑦:1𝜎}= (𝑥,𝑦)in 𝑒
+Furthermore, usage environments guarantee that using a Δ-bound variable is mutually exclusive
+with directly using the resources it is annotated with – using the Δ-bound variable consumes all
+linear resources listed in its usage environment, meaning they are no longer available for direct
+usage. Dually, using the linear resources directly means they are no longer available to consume
+through the usage environment of the Δ-bound variable. The Δ-bound variable can be left unused
+since it is unrestricted, regardless of the variables it is annotated with. In the example above, our
+type system ensures that either 𝑥 and 𝑦 are consumed or 𝑢 is consumed in 𝑒, since 𝑢 has usage
+environment {𝑥 :1 𝜏,𝑦 :1 𝜎}.
+Δ-bound Variables. A Δ-bound variable 𝑢is a variable annotated with some usage environment
+Δ′. For conciseness, we use the meta-variable Δ to refer to the usage environment of a Δ-bound
+variable. Crucially, for any Δ-bound variable 𝑢: (1) using 𝑢 is equivalent to using all the linear
+resources in Δ; (2) using 𝑢 is mutually exclusive with using the Δ resources it depends on; (3)
+𝑢 can be safely discarded as long as the resources in Δ are consumed. Fortunately, since linear
+resources must be linearly split across sub-derivations, (2) follows from (1) since consuming the
+linear resources in Δ to type 𝑢 makes them unavailable in the context of any other derivation.
+Similarly, (3) also follows from (1), because if the linear resources aren’t consumed by a use of𝑢,
+they must be consumed in some other derivation (or otherwise the overall expression is ill-typed).
+These observations lead to the typing rule for Δ-bound variables:
+Δ = Δ′
+Γ,𝑥:Δ𝜎; Δ′⊢𝑥 : 𝜏
+(VarΔ)
+The rule states that an occurrence of a Δ-bound variable is well-typed if the linear environment is
+made up exactly of the resources in the usage environment of that variable, denoted by the Δ = Δ′
+premise of the rule. Δ-bound variables are unrestricted and can be discarded and duplicated, despite
+multiple occurrences of the variable in an expression not being well-typed due to non-linear usage
+of linear resources.
+3.4 Lazy Let Bindings
+In Section 2.1, we discussed how linear resources used in let-bound expressions are only consumed
+when the respective binders are evaluated in the let body. Moreover, resources captured by a
+let-bound expression cannot be used simultaneously with the let-binder in its body, since those
+resources would end up being consumed more than once and violate the semantics of linearity.
+Either the binding or the resources must be used.
+Let-bound variables are the canonical example of a Δ-bound variable. Annotating let-bound
+variables with their usage environmentΔ delays the consumption of resources to when the variables
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+Lazy Linearity for a Core Functional Language 69:13
+themselves are used and guarantees the desired mutual exclusion property between the binder and
+the resources:
+Γ; Δ ⊢𝑒 : 𝜏 Γ,𝑥:Δ𝜏; Δ,Δ′⊢𝑒′: 𝜎
+Γ; Δ,Δ′⊢let 𝑥:Δ𝜏 = 𝑒 in 𝑒′: 𝜎
+(Let)
+The rule for (non-recursive) let bindings splits the linear environment in Δ and Δ′. Δ is used to
+type the body 𝑒 of the let binding 𝑥. Perhaps surprisingly, the resources Δ are still available to
+type the let body 𝑒′, alongside the unrestricted 𝑥 binding annotated with the usage environment Δ.
+The resources of 𝑒 being available in 𝑒′reflects how the body of a lazy binder doesn’t consume
+resources outright, and 𝑥being an unrestricted Δ-bound variable ensures that using𝑥will consume
+the resources Δ that 𝑒 captures.
+3.5 Recursive Let Bindings
+Recursive let bindings also bind expressions lazily and so introduce a Δ-bound variable for each
+binding. The resources required to type the let-bindings are still available in the let body. These
+resources may be consumed via the corresponding Δ-bound variables, or directly if the let-bindings
+are unused.
+The typing rule for recursive groups of bindings leverages both the assumption that all mutually
+recursive groups are strongly connected and the corollary that every binder in such a group must
+be typed with the same linear context, as observed in Section 2.1. Consequently, all bindings of the
+recursive group are introduced as Δ-bound variables sharing the same usage environment – using
+any one of the bindings in a recursive group entails consuming all resources required to type that
+same group – so, at most a single binder from the group can be used in the let body.
+Γ,𝑥𝑖:Δ𝜏𝑖; Δ ⊢𝑒𝑖 : 𝜎 Γ,𝑥𝑖:Δ𝜏𝑖; Δ,Δ′⊢𝑒′: 𝜎
+Γ; Δ,Δ′⊢let rec𝑥𝑖:Δ𝜏𝑖 = 𝑒𝑖 in 𝑒′: 𝜎
+(LetRec)
+This formulation is not syntax-directed since it does not describe how to annotate binders with a
+particular usage environment Δ. Our system simply assumes the annotations are explicitly provided
+in the source and checks the correctness of the overall recursive let.
+In practice, determining this typing environment Δ amounts to finding a least upper bound of
+the resources needed to type each mutually-recursive binding that (transitively) uses all binders
+in the recursive group. Our implementation uses a naive 𝑂(𝑛2)algorithm for inferring usage
+environments of recursive bindings. Moreover, we note that inference of usage environments for
+recursive binding groups bears some resemblance to the inference of principle types for recursive
+bindings traditionally achieved through the Hindley–Milner inference algorithm [Damas and Milner
+1982]. We leave the exploration of this connection as future work.
+3.6 Case Expressions
+A case expression drives evaluation by evaluating its scrutinee to Weak Head Normal Form
+(WHNF) [Peyton Jones 1987]. Then, the case alternative whose pattern matches the result of
+evaluating the scrutinee is taken2. An expression in WHNF can either be a 𝜆-abstraction (𝜆𝑥.𝑒 )
+or a datatype constructor application (𝐾𝑒). In both cases, the sub-expressions 𝑒 or 𝑒 occurring in
+the lambda body or as constructor arguments need not be evaluated for the lambda or constructor
+application to be in WHNF (and they may capture linear resources).
+A key detail is that when the scrutinee is already in WHNF, evaluation continues in the alternative
+simply by substituting the pattern variables by the scrutinee sub-expressions. No resource from the
+2In our calculus, the alternatives are assumed to be exhaustive, i.e. there always exists at least one pattern which matches
+the scrutinee in its WHNF, so we’re guaranteed to have an expression to progress evaluation.
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+69:14 Rodrigo Mesquita and Bernardo Toninho
+scrutinee can be consumed since no computation happens at all. We introduce a typing judgement
+Γ; Δ ⊩ 𝑒 : 𝜎⋗ Δ𝑖 to extract additional information from the static structure of terms in WHNF:
+(WHNF𝐾)
+Γ; ·⊢ 𝑒𝜔 : 𝜏𝑖 Γ; Δ𝑗 ⊢𝑒𝑗 : 𝜏𝑗 Δ𝑗 = Δ 𝐾 : 𝜏𝑖 →𝜔 𝜏𝑗 ⊸𝜎
+Γ; Δ ⊩ 𝐾𝑒𝜔𝑒𝑗 : 𝜎⋗ Δ𝑗
+(WHNF𝜆)
+Γ; Δ ⊢𝜆𝑥.𝑒 : 𝜎
+Γ; Δ ⊩ 𝜆𝑥.𝑒 : 𝜎⋗ Δ
+This judgement differs from the main typing judgement in that (1) it only applies to expressions in
+weak head normal form, and (2) it “outputs” (to the right of ⋗) a disjoint set of linear environments
+(Δ𝑖), where each environment corresponds to the linear resources used by a sub-expression of
+the WHNF expression. To type a constructor application 𝐾 𝑒𝜔𝑒𝑖, where 𝑒𝜔 are the unrestricted
+arguments and 𝑒𝑖 the linear arguments of the constructor, we split the resources Δ into a disjoint
+set of resources Δ𝑖 required to type each linear argument individually and return exactly that split
+of the resources; the unrestricted 𝑒𝜔 expressions must be typed on an empty linear environment. A
+lambda expression is typed with the main typing judgement and trivially “outputs” the whole Δ
+environment, as there is always only a single sub-expression in lambda abstractions.
+3.6.1 Discriminating by WHNF-ness. The dichotomy between evaluation (and resource usage) of
+a case expression whose scrutinee is in weak head normal form and one whose scrutinee is not
+leads to one of the key insights of 𝜆𝜋
+Δ: accurate typing of case expressions depends on whether the
+scrutinee is in WHNF. When the scrutinee is already in WHNF, the resources are unused upon
+evaluation and thus available in the alternatives. When it is not, resources will be consumed and
+cannot be used in the alternative. To illustrate, consider the following case expressions:
+(1)𝜆𝑥. case 𝐾 𝑥of 𝑧 {_ →𝑥} ( 2)𝜆𝑥. case 𝑓𝑟𝑒𝑒𝑥 of 𝑧 {_ →𝑥}
+The first function uses 𝑥linearly, but the second does not. Alternatives may also use the case binder
+or pattern variables, referring to, respectively, the whole scrutinee and all its used resources; or
+constructor arguments and the resources used to type them. The reader may wonder about the
+significance of case expressions where the scrutinee is in WHNF. We note that in an optimizing
+compiler (such as GHC) many intermediate programs that arise due to program transformations
+commonly scrutinize expressions in WHNF.
+There are three competing ways to use the resources from a scrutinee in WHNF in a case
+alternative: directly, via the case binder, or by using pattern-bound variables. Recall how Δ-bound
+variables encode mutual exclusion between alternative ways of consuming resources – it follows
+that case binders and pattern-bound variables are yet another instance of Δ-bound variables. This
+suggests the following first rule for cases of scrutinees already in WHNF:
+(CaseWHNF)
+e is in WHNF Γ; Δ ⊩ 𝑒 : 𝜏⋗ Δ𝑖 Γ,𝑧:Δ𝑖 𝜏; Δ𝑖,Δ′⊢𝜌 ⇒ 𝑒′:𝑧
+Δ𝑖
+𝜎
+Γ; Δ,Δ′⊢case 𝑒 of 𝑧:Δ𝑖 𝜏 {𝜌 ⇒ 𝑒′}: 𝜎
+First, we assert this rule is only applicable to expressions in weak head normal form. Second,
+we appeal to the typing judgement for expressions in WHNF to determine the split of resources
+amongst the scrutinee sub-expressions. Finally, we type all case alternatives with the same context,
+using the introducing the case binder 𝑧 in the unrestricted environment as a Δ-bound variable
+whose usage environment is the linear resourcesΔ𝑖 used to type the scrutinee. Those same resources
+Δ𝑖 are again made available in the linear typing environment of the alternative, similarly to how
+the resources used to type a 𝐿𝑒𝑡 binder are still available in the continuation. Although the main
+idea for typing “WHNF case expressions” is conveyed by this rule, the full rule of our system is
+slightly more involved, as will be seen after discussing cases of scrutinees not in WHNF.
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+Lazy Linearity for a Core Functional Language 69:15
+The alternative judgement Γ; Δ ⊢𝜌 ⇒𝑒 :𝑧
+Δ 𝜎 is used to type case alternatives, encompassing
+three modes that are distinguished by the kind of arrow that is used: for alternatives of case
+expressions whose scrutinee is in WHNF (⇒WHNF), not in WHNF (⇒NWHNF), and for alternatives
+agnostic to the WHNF-ness of the scrutinee (⇒), with ⇒also generalizing the other two.
+First, an alternative whose pattern is a constructor with 𝑛 > 0 linear components under the
+⇒WHNF mode is typed as:
+(AltNWHNF)
+Γ,𝑥:𝜔𝜏,𝑦𝑖:Δ𝑖 𝜏𝑖𝑛; Δ ⊢𝑒 : 𝜎
+Γ; Δ ⊢𝐾𝑥:𝜔𝜏,𝑦𝑖:1𝜏𝑖𝑛 ⇒WHNF 𝑒 :𝑧
+Δ𝑖
+𝑛 𝜎
+The rule states that, for such a match on a scrutinee already in WHNF, we introduce the linear
+components of the pattern as Δ-bound variables with usage environment matching the linear
+resources required to type the corresponding constructor argument in the scrutinee. The resources
+required to type each constructor sub-expression come annotated in the judgement (as :Δ𝑖 ). Unre-
+stricted fields of the constructor are introduced as unrestricted variables. We note that the typing
+environment Δ always contains the resources Δ𝑖 in uses of the alternative judgement.
+Second, the rule for alternatives that match on the wildcard pattern, regardless of the WHNF
+status of the scrutinee (note the use of ⇒, which is applicable both under ⇒𝑊𝐻𝑁𝐹 and ⇒𝑁𝑊𝐻𝑁𝐹 ):
+(Alt_)
+Γ; Δ ⊢𝑒 : 𝜎
+Γ; Δ ⊢_ ⇒𝑒 :𝑧
+Δ𝑠 𝜎
+To type a wildcard alternative we simply type the expression with the main judgement, ignoring
+all annotations. The case binder will have already been introduced in the environment with the
+appropriate usage environment by the relevant case expression rule.
+Lastly, consider an alternative matching on a data constructor without any linear components.
+The linear resources used to type a scrutinee matching such a pattern are fully consumed during
+evaluation: the resulting unrestricted constructor application can only be well-typed under an
+empty linear environment. Consequently, the resources to type the scrutinee which are carried
+over to the case-alternative environments by the 𝐶𝑎𝑠𝑒𝑊𝐻𝑁𝐹 and 𝐶𝑎𝑠𝑒𝑁𝑊𝐻𝑁𝐹 rules (see the latter
+below), must be reactively destroyed from branches where the pattern is unrestricted. In failing to
+do this, we would allow the fully-consumed resources to be used again in the branch. The𝐴𝑙𝑡0 rule
+essentially encodes this insight, and is applicable regardless of the WHNF status of the scrutinee
+(⇒mode), as long as the constructor pattern has no linear fields:
+(Alt0)
+Γ [·/Δ𝑠]𝑧,𝑥:𝜔𝜏; Δ [·/Δ𝑠]⊢𝑒 : 𝜎
+Γ; Δ ⊢𝐾𝑥:𝜔𝜏 ⇒𝑒 :𝑧
+Δ𝑠 𝜎
+The rule deletes the annotated scrutinee environment Δ𝑠 from the linear typing context (written
+Δ[·/Δ𝑠], a substitution of the scrutinee typing environment by the empty linear environment ·)
+and from the usage environment of the case binder 𝑧, written Γ[·/Δ𝑠]𝑧 to delete Δ𝑠 from the usage
+environment of the Δ-bound variable 𝑧in Γ. Given that the case-binder 𝑧is always annotated with
+Δ𝑠 (essentially, the linear environment typing the scrutinee), this latter substitution makes the
+case-binder unrestricted in branches with unrestricted patterns.
+This rule observes that any linear resources required to type an expression that reduces to
+an unrestricted constructor application are fully consumed through evaluation and the resulting
+unrestricted expression can be freely discarded or duplicated (e.g. via the case binder).
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+69:16 Rodrigo Mesquita and Bernardo Toninho
+3.6.2 Irrelevant Resources. When the scrutinee is not in WHNF we cannot statically determine
+which resources are consumed upon scrutinee evaluation or which are transferred into the branch
+continuation e.g. as in case 𝑓 𝑥of 𝑧 {𝐾 𝑎→𝑒}:
+(1) Cases with non-WHNF scrutinees must be typed such that no resource from the scrutinee
+can be used directly in the branch again, or we risk consuming the same resource twice. In
+the example, 𝑥 must not directly occur in 𝑒 since 𝑓 could have consumed it.
+(2) On the other hand, since evaluation to WHNF does not guarantee all resources are consumed
+(unless the result matches an unrestricted pattern), we must ensure that any resources that
+transfer from the scrutinee to the alternative are ultimately consumed (in the example, 𝑥 is
+not consumed by evaluating the scrutinee for 𝑓 = 𝐾).
+Considering (1), we must resort to a more uniform method of guaranteeing we “finish consuming”
+the scrutinee. There are only two ways of uniformly referring to the remaining linear resources in
+the newly-evaluated scrutinee:
+•The case binder, which refers to the whole result of evaluating the scrutinee;
+•The linear components of a constructor pattern, which refer to expressions that may contain
+linear resources.
+To encode linear resources that cannot be directly used (i.e., to which the Var rule is not
+applicable) we introduce irrelevant resources, written as linear resources within square brackets
+[𝑥:𝜎]and pointwise lifted to contexts and usage environments as [Δ]. Irrelevant resources are
+linear resources in every sense, meaning they must be used exactly once. However, since irrelevant
+resources cannot be discarded or used directly, they have to be consumed indirectly via Δ-bound
+variables, namely, the case binder, or, in mutual exclusion, the linear pattern-bound variables.
+Hence, to type a case expression whose scrutinee is not in WHNF, we type the scrutinee with
+linear resources Δ and the case alternatives by introducing the case binder with an irrelevant usage
+environment [Δ], having the same irrelevant [Δ]in the typing environment, and annotating the
+judgement with the irrelevant resources for use in the ⇒NWHNF judgement:
+(CaseNot WHNF)
+e is not in WHNF Γ; Δ ⊢𝑒 : 𝜏 Γ,𝑧:[Δ]𝜏; [Δ],Δ′⊢𝜌 ⇒NWHNF 𝑒′:𝑧
+[Δ]𝜎
+Γ; Δ,Δ′⊢case 𝑒 of 𝑧:[Δ]𝜏 {𝜌 ⇒𝑒′}: 𝜎
+Note how the rule is similar to the one for scrutinees in WHNF, but requires the resources in the
+case binder, typing environment, and judgement annotation to be made “irrelevant”.
+Finally, we recall the tentative𝐶𝑎𝑠𝑒WHNF rule presented before and highlight its flaw: the Γ; Δ ⊢
+𝜌 ⇒WHNF 𝑒 :𝑧
+Δ𝑠
+𝜎 judgement is only well-defined for patterns 𝜌 matching the WHNF form of the
+scrutinee, as the distribution of resources per constructor components only makes sense for the
+constructor pattern matching the scrutinee. Alternatives not matching the scrutinee could use
+resources arbitrarily as they will never be executed. We uniformly treat non-matching alternatives
+as if the scrutinee were not in WHNF. Having introduced irrelevant resources, we can now present
+the full 𝐶𝑎𝑠𝑒WHNF rule:
+(CaseWHNF)
+e is in WHNF 𝑒 matches 𝜌𝑗 Γ,𝑧:[Δ]𝜏; [Δ],Δ′⊢𝜌 ⇒NWHNF 𝑒′:𝑧
+[Δ]𝜎
+Γ; Δ ⊩ 𝑒 : 𝜏⋗ Δ𝑖 Γ,𝑧:Δ𝑖 𝜏; Δ𝑖,Δ′⊢𝜌𝑗 ⇒𝑒′:𝑧
+Δ𝑖
+𝜎
+Γ; Δ,Δ′⊢case 𝑒 of 𝑧:Δ𝑖 𝜏 {𝜌 ⇒𝑒′}: 𝜎
+where we appeal to the pattern judgment for WHNF scrutinees for pattern 𝜌𝑗, allowing the Δ𝑖
+resources to be consumed either through the case-binder or outright; and to the non-WHNF
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+Lazy Linearity for a Core Functional Language 69:17
+judgment for the remaining branches, where the Δ resources may only be consumed via the case-
+binder. We again note that it might seem unusual to specialize a rule for expressions in WHNF,
+as programs scrutinizing an expression in WHNF are rarely written by humans. Yet, our system
+is designed to be suitable for optimising compilers in which intermediate programs commonly
+scrutinize expressions in WHNF.
+3.6.3 Splitting and Tagging Fragments. As opposed to scrutinees in WHNF, where resources can be
+cleanly divided amongst the various sub-expressions of a constructor application and, henceforth,
+each pattern variable, there is no direct mapping between the resources typing a scrutinee not in
+WHNF and the usage environments of pattern variables in any alternative.
+We introducetagged resources as a means to enforce that all pattern-bound variables for a scrutinee
+not in WHNF are either jointly used to consume all resources occurring in the environment, or
+not at all (instead, the case binder may be used). Given irrelevant resources [Δ𝑠]used to type a
+scrutinee, and a pattern 𝐾𝑥𝜔,𝑦𝑖 with 𝑖 linear components, we assign a usage environment Δ𝑖 to
+each linear pattern variable where Δ𝑖 is obtained from the scrutinee environment tagged with the
+constructor name and linear-variable index [Δ𝑠]#𝐾𝑖. Then, 𝑦𝑖:Δ𝑖 𝜎 is introduced in Γ, just like other
+Δ-bound variables.
+(AltNNot WHNF)
+Γ,𝑥:𝜔𝜏,𝑦𝑖:Δ𝑖 𝜏𝑖; Δ ⊢𝑒 : 𝜎 Δ𝑖 = Δ𝑠#𝐾𝑖
+𝑛
+Γ; Δ ⊢𝐾𝑥:𝜔𝜏,𝑦𝑖:1𝜏𝑖𝑛 ⇒NWHNF 𝑒 :𝑧
+Δ𝑠 𝜎
+(Split)
+Γ; Δ,𝑥 :1 𝜏 ⊢𝑒 : 𝜏 𝐾 has 𝑛linear arguments
+Γ; Δ,𝑥:1𝜏#𝐾𝑖
+𝑛
+⊢𝑒 : 𝜎
+Having uniquely tagged the resources in the usage environment of each pattern variable, we need
+only express that (1) the pattern Δ-bound variables can be used (i.e., the tagged resources need be
+available in the linear environment in order for theVarΔ rule to be applicable) and (2) if a𝐾-pattern
+Δ-bound variable is consumed, all remaining 𝐾-Δ-bound variables, standing for the remaining
+linear components of the same pattern, must also be consumed.
+To satisfy these two constraints, we introduce a Split rule that allows a linear resource 𝑥:1𝜎 to
+be split into 𝑛resources at a given constructor 𝐾, where 𝑛is the number of linear components
+of the constructor, and each resource resulting from the split is tagged with 𝐾 and the positional
+index of a linear component (i.e. 𝑥:1𝜎 can be split into 𝑥:1𝜎#𝐾𝑖
+𝑛
+). By assigning to each pattern
+variable a fragment of the scrutinee resources (with a tag), we require the scrutinee resources to be
+Split in order to use pattern variables at all. Moreover, the remaining tagged resources cannot be
+used directly, yet need to still be consumed exactly once. Thus, the choice to consume the tagged
+resources via the usage environments of the other pattern variables is forced, ensuring that no
+variable for a constructor’s linear component can go unused (the tagged environments are disjoint).
+Tagged resources are inspired by fractional permissions in separation logic [Boyland 2003].
+For instance, in the term 𝜆𝑥. case 𝑓 𝑥of 𝑧{𝐾𝑎𝑏 →(𝑎,𝑏)}, where 𝑥 is a linear variable, the case
+alternative is typed with [𝑥], the case binder 𝑧is introduced as 𝑧:[𝑥]𝜏, and the pattern variables are
+introduced as 𝑎:[𝑥]#𝐾1𝜏 and 𝑏:[𝑥]#𝐾2𝜏, assuming both components of 𝐾 are linear. The occurrences
+of 𝑎and 𝑏are well-typed because we can first Split [𝑥:1𝜎]into [𝑥:1𝜎]#𝐾1,[𝑥:1𝜎]#𝐾2, noting that
+Split can be applied both to relevant and proof irrelevant linear resources in Δ.
+4 Metatheory of Linear Core
+We develop the metatheory of Linear Core by first presenting the operational semantics of 𝜆𝜋
+Δ,
+consisting of a lazy natural semantics in the style of Launchbury [Launchbury 1993]. This semantics
+conveys the expected behavior of an implementation of lazy evaluation and is agnostic to any
+linearity information. Such a semantics is ill-suited for reasoning about linearity and so we develop
+an instrumented linearity-aware semantics that is enriched with sufficient information to allow us
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+69:18 Rodrigo Mesquita and Bernardo Toninho
+Θ : Λ𝑝.𝑒 ⇓Θ : Λ𝑝.𝑒
+Θ : 𝑒 ⇓Θ′: Λ𝑝.𝑒′ Θ′: 𝑒′[𝜋/𝑝]⇓ Θ′′: 𝑣
+Θ : 𝑒 𝜋⇓Θ′′: 𝑣
+Θ : 𝜆𝑥 :𝜋 𝜎.𝑒 ⇓Θ : 𝜆𝑥 :𝜋 𝜎.𝑒
+Θ : 𝑒 ⇓Θ′: 𝜆𝑦:𝜋 𝜎.𝑒′ Θ′: 𝑒′[𝑥/𝑦]⇓ Θ′′: 𝑣
+Θ : 𝑒𝑥 ⇓Θ′′: 𝑣
+(Θ,𝑥 :𝜔 𝜎 = 𝑒): 𝑒 ⇓Θ′: 𝑣
+(Θ,𝑥 :𝜔 𝜎 = 𝑒): 𝑥 ⇓(Θ′,𝑥 :𝜔 𝜎 = 𝑣): 𝑣
+(Θ,𝑥 :𝜔 𝜎 = 𝑒): 𝑒′⇓Θ′: 𝑣
+Θ : let 𝑥:Δ𝜎 = 𝑒 in 𝑒′⇓Θ′: 𝑣
+Θ : 𝐾𝑥𝑖 ⇓Θ : 𝐾𝑥𝑖
+Θ : 𝑒 ⇓Θ′: 𝐾𝑥𝑖 Θ′: 𝑒′[𝑥𝑖/𝑦𝑖][𝐾𝑥𝑖/𝑧]⇓ Θ′′: 𝑣
+Θ : case 𝑒 of 𝑧:Δ′𝜎 {...,𝐾 𝑦𝑖 ⇒𝑒′,... }⇓ Θ′′: 𝑣
+Θ : 𝑒 ⇓Θ′: 𝐾𝑥𝑖 Θ′: 𝑒′[𝐾𝑥𝑖/𝑧]⇓ Θ′′: 𝑣
+Θ : case 𝑒 of 𝑧:Δ′𝜎 {..., _ ⇒𝑒′}⇓ Θ′′: 𝑣
+(Θ,𝑥𝑖 :𝜔 𝜎𝑖 = 𝑒𝑖): 𝑒′⇓Θ′: 𝑣
+Θ : let rec𝑥𝑖:Δ𝜎𝑖 = 𝑒𝑖 in 𝑒′⇓Θ′: 𝑣
+Fig. 6. Natural Semantics of 𝜆𝜋
+Δ
+to establish type safety, thus showing that linearity is preserved. We show that the natural and
+instrumented semantics are bisimilar for well-typed terms and so derive type safety in the natural
+semantics (Section 4.2). Finally, we show that multiple optimising transformations such as those
+performed by GHC on Linear Core are type preserving (Section 4.3), and thus linearity preserving.
+4.1 Operational Semantics
+The Launchbury-style natural semantics, presented in Figure 6, captures standard lazy evaluation
+while ignoring linearity information. The natural semantics is equipped with an evaluation envi-
+ronment that maps variables to expressions and is mutated in order to express shared evaluation.
+Terms are explicit about their sharing (in the sense of shared reductions in lazy evaluation), and so
+we perform a translation step that makes all sharing explicit through let-binders (see [Mesquita
+and Toninho 2025a]). We writelet 𝑥𝑖:Δ𝑖 𝜎 = 𝑒𝑖 in 𝑒′for the iterated let-binding of variables 𝑥𝑖.
+The natural semantics is defined via the relationΘ : 𝑒 ⇓Θ′: 𝑣where 𝑒is an expression, 𝑣a value,
+and Θ and Θ′are evaluation environments with bindings of the form 𝑥 :𝜔 𝜎 = 𝑒 which assigns the
+expression 𝑒 to the variable 𝑥 of the given type 𝜎. The rules are standard, augmenting the runtime
+environment with let-bound expressions which are evaluated (only once) if the corresponding
+let-bound variable is forced.
+While the natural semantics is a mostly direct model of an implementation of lazy evaluation, it
+is inconvenient for formal reasoning about well-typed linear terms. We follow an approach similar
+to that of [Bernardy et al. 2017a,b], defining an instrumented operational semantics in which linear
+variables are erased from the runtime environment once they are forced, ensuring that any term
+violating linearity will result in a stuck state. The semantics is also type-aware and carries with it
+sufficient data to reconstruct typing derivations for the purposes of showing type safety.
+The instrumented semantics is presented in Figure 7, defining the judgment Γ; Δ ⊢(Θ |𝑒)⇓
+(Θ′ |𝑣): 𝜎,Σ where Γ and Δ are typing contexts for expressions in Σ (Γ tracks unrestricted and
+Δ-bound variables, Δ tracks linear assumptions); Θ and Θ′are evaluation environments, consisting
+of bindings of the form 𝑥 :𝜋 𝜎 = 𝑒 or 𝑥 :Δ 𝜎 = 𝑒; 𝑒 is the expression being evaluated and 𝑣 its
+resulting value, both of type 𝜎; Σ is a list of assignments of the form 𝑒 : 𝜏 which are expressions in
+which bindings in Θ may also be used. This additional data is needed to inductively show that the
+overall evaluation state is well-typed (and linearity preserving). The rules mostly mirror those of
+the natural semantics, with the exception of the linear variable rule which erases the binding from
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+Lazy Linearity for a Core Functional Language 69:19
+Γ; Δ ⊢(Θ |Λ𝑝.𝑒)⇓( Θ |Λ𝑝.𝑒): ∀𝑝.𝜎, Σ
+Γ; Δ ⊢(Θ |𝑒)⇓( Θ′|Λ𝑝.𝑒′): ∀𝑝.𝜎, Σ Γ ; Δ ⊢(Θ′|𝑒′[𝜋/𝑝])⇓( Θ′′|𝑣): 𝜎[𝜋/𝑝],Σ
+Γ; Δ ⊢(Θ |𝑒 𝜋)⇓( Θ′′|𝑣): 𝜎[𝜋/𝑝],Σ
+Γ; Δ ⊢(Θ |𝜆𝑥 :𝜋 𝜎.𝑒)⇓( Θ |𝜆𝑥 :𝜋 𝜎.𝑒): 𝜎 →𝜋 𝜏,Σ
+Γ; Δ ⊢(Θ |𝑒)⇓( Θ′|𝜆𝑦:1 𝜎.𝑒′): 𝜎 →1 𝜏,𝑥 : 𝜎,Σ Γ ; Δ ⊢(Θ′,𝑦 :1 𝜎 = 𝑥 |𝑒′)⇓( Θ′′|𝑣): 𝜏,Σ
+Γ; Δ ⊢(Θ |𝑒𝑥 )⇓( Θ′′|𝑣): 𝜏,Σ
+Γ; Δ ⊢(Θ |𝑒)⇓( Θ′|𝜆𝑦:𝜔 𝜎.𝑒′): 𝜎 →𝜔 𝜏,𝑥 : 𝜎,Σ Γ ; Δ ⊢(Θ′|𝑒′[𝑥/𝑦])⇓( Θ′′|𝑣): 𝜏,Σ
+Γ; Δ ⊢(Θ |𝑒𝑥 )⇓( Θ′′|𝑣): 𝜏,Σ
+Γ; Δ ⊢(Θ,𝑥 :Δ′ 𝜎 = 𝑒 |𝑒)⇓( Θ′|𝑣): 𝜎,Σ Δ ′′= Δ′\(Θ \Θ′)
+Γ; Δ ⊢(Θ,𝑥 :Δ′ 𝜎 = 𝑒 |𝑥)⇓( Θ′,𝑥 :Δ′′ 𝜎 = 𝑣 |𝑣): 𝜎,Σ
+Γ; Δ ⊢(Θ |𝑒)⇓( Θ′|𝑣): 𝜎,Σ
+Γ; Δ ⊢(Θ,𝑥 :1 𝜎 = 𝑒 |𝑥)⇓( Θ′|𝑣): 𝜎,Σ
+Γ; Δ ⊢(Θ,𝑥 :Δ′ 𝜎 = 𝑒 |𝑒′)⇓( Θ′|𝑣): 𝜏,Σ
+Γ; Δ ⊢(Θ |let 𝑥:Δ′𝜎 = 𝑒 in 𝑒′)⇓( Θ′|𝑣): 𝜏,Σ
+Γ; Δ ⊢(Θ |𝐾𝑥𝑖)⇓( Θ |𝐾𝑥𝑖): 𝑇,Σ
+𝐾 : 𝜎𝑖 →𝜔 𝜎𝑗 ⊸𝑇 Γ,𝑧:𝑦𝑗 𝑇,𝑦𝑖 :𝜔 𝜎𝑖; Δ,𝑦𝑗 :1 𝜎𝑗 ⊢(Θ |𝑒)⇓( Θ′|𝐾𝑥𝑖): 𝑇,𝑒 ′: 𝜏,Σ
+Γ; Δ ⊢(Θ′|𝑒′[𝑥𝑖/𝑦𝑖,𝑗][𝐾𝑥𝑖/𝑧])⇓( Θ′′|𝑣): 𝜏,Σ
+Γ; Δ ⊢(Θ |case 𝑒 of 𝑧:Δ′𝑇 {...,𝐾 𝑦𝑖,𝑗 ⇒𝑒′,... })⇓( Θ′′|𝑣): 𝜏,Σ
+𝐾 : 𝜎𝑖 →𝜔 𝜎𝑗 ⊸𝑇 Γ; Δ,𝑧:1𝜎 ⊢(Θ |𝑒)⇓( Θ′|𝐾𝑥𝑖): 𝑇,𝑒 ′,Σ Γ ; Δ ⊢(Θ′|𝑒′[𝐾𝑥𝑖/𝑧])⇓( Θ′′|𝑣): 𝜏,Σ
+Γ; Δ ⊢(Θ |case 𝑒 of 𝑧:Δ′𝑇 {..., _ ⇒𝑒′})⇓( Θ′′|𝑣): 𝜏
+Γ; Δ ⊢(Θ,𝑥𝑖 :Δ′ 𝜎𝑖 = 𝑒𝑖 |𝑒′)⇓( Θ′|𝑣): 𝜏
+Γ; Δ ⊢(Θ |let rec𝑥𝑖:Δ′𝜎𝑖 = 𝑒𝑖 in 𝑒′)⇓( Θ′|𝑣): 𝜏
+Fig. 7. Instrumented Operational Semantics
+the execution environment. Both semantics define evaluation relations of the form 𝑎⇓𝑏, where 𝑎
+and 𝑏are evaluation states. We also rely on a notion of partial derivations and partial evaluation
+(see [Mesquita and Toninho 2025a]), written𝑎⇓∗𝑏, which allows us to state and reason about a
+progress property.
+4.2 Type Safety
+Our results rely on a series of lemmas relating linear, unrestricted and Δ-bound variables, as well
+as a lemma characterizing irrelevant resources.
+Δ-bound variables. A well-typed program with a linear variable (𝑥:1𝜏) is equivalently well-typed
+if the linear variable were instead Δ-bound (𝑥:Δ𝜎) with usage environment Δ, with Δ available in
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+69:20 Rodrigo Mesquita and Bernardo Toninho
+the linear context and with any occurrences of 𝑥 in usage environments in Γ expanded into 𝑥’s
+usage environment Δ, with the abuse of notation Γ[Δ/𝑥].
+Lemma 4.1 (Linear toΔ-bound). If Γ; Δ′,𝑥:1𝜏 ⊢𝑒 : 𝜎 then Γ[Δ/𝑥],𝑥:Δ𝜎; Δ,Δ′⊢𝑒 : 𝜎 (Δ fresh).
+Dually, any Δ-bound variable with an irrelevant usage environment can be made into a linear
+variable as long as its (irrelevant) environment is dropped from the linear context and all the
+occurrences of the set of variables [Δ]in usage environments in Γ are collapsed to 𝑥, written
+Γ[𝑥/[Δ]].
+Lemma 4.2 (Δ-bound to Linear).If Γ,𝑥:[Δ]𝜏; [Δ],Δ′⊢𝑒 : 𝜎 then Γ[𝑥/[Δ]]; Δ′,𝑥:1𝜏 ⊢𝑒 : 𝜎.
+Finally, unrestricted and Δ-bound variables with an empty usage environment are equivalent.
+Lemma 4.3 (Unrestricted andΔ-bound). Γ,𝑥:𝜔𝜏; Δ ⊢𝑒 : 𝜎 iff Γ,𝑥:∅𝜏; Δ ⊢𝑒 : 𝜎
+Irrelevance. Irrelevant resources (Section 3.6.2) can only be consumed indirectly, essentially
+encoding that the non-WHNF case scrutinee resources must be consumed through the case binder
+or the linear pattern-bound variables. As a case expression is evaluated, the scrutinee will eventually
+reduce to WHNF, which must then be typed with rule𝐶𝑎𝑠𝑒WHNF. Crucially, the two case rules must
+be in harmony in the system, in the sense that case expressions typed using the 𝐶𝑎𝑠𝑒Not WHNF rule
+must also be well-typed by the 𝐶𝑎𝑠𝑒WHNF once the scrutinee is evaluated to WHNF.
+Lemma 4.4 (Irrelevance). If Γ,𝑧:[Δ]𝜏; [Δ],Δ′ ⊢𝜌 ⇒NWHNF 𝑒 :𝑧
+[Δ] 𝜎 then Γ,𝑧:Δ†𝜏; Δ†,Δ′ ⊢
+𝜌 ⇒𝑒 :𝑧
+Δ† 𝜎, for any Δ†
+The Irrelevance lemma shows that if a case alternative is well-typed with irrelevant resources,
+then it is well-typed with arbitrary resources. However, typing a case alternative with irrelevant
+resources is not complete wrt using arbitrary resources – a counter example needs only to use a
+resource directly.
+We prove type safety of the Linear Core system via the standard type preservation and progress
+results. As is customary, we make use of multiple substitution lemmas, one for each kind of variable:
+unrestricted variables 𝑥:𝜔𝜏, linear variables 𝑥:1𝜏, and Δ-bound variables 𝑥:Δ𝜎. The development
+is reported in [Mesquita and Toninho 2025a], where type safety is established directly for the
+instrumented semantics and ported to the natural semantics via a bisimulation argument.
+We adopt the standard semantic technique of dealing with badly-formed terms, such as trying to
+add two values that are not numbers, by having such terms be stuck. In our setting, linear variables
+used more than once result in stuck states. Thus, progress ensures that linear functions consume
+their arguments at most once if their result is consumed exactly once. Type preservation ensures
+that evaluation of a closed term returns an evaluation environment with no linear variables.
+Theorem 4.5 (Type Preservation).For any well-typed evaluation state 𝑎, if 𝑎⇓𝑏or 𝑎⇓∗𝑏then
+𝑏is well-typed.
+Theorem 4.6 (Progress).Let 𝑎be a well-typed evaluation state. For any partial evaluation 𝑎⇓∗𝑏
+the evaluation can be extended.
+4.3 Optimisations Preserve Linearity
+A main goal of the Linear Core type system is to serve as a typed intermediate representation
+for optimising compilers of lazy languages with linearity. In light of this, we show that multiple
+optimising transformations are type preserving in Linear Core.
+We describe Core-to-Core transformations as 𝑒1 =⇒𝑒2, where 𝑒1 is an arbitrary well-typed
+expression matching a certain shape (or of a certain type), which is transformed into expression
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+Lazy Linearity for a Core Functional Language 69:21
+(let 𝑥:Δ𝜎 = 𝑒 in 𝑒′)=⇒let 𝑥:Δ𝜎 = 𝑒 in 𝑒′[𝑒/𝑥] Inlining
+(𝜆𝑥:𝜋𝜎.𝑒 )𝑒′=⇒𝑒[𝑒′/𝑥] 𝛽-reduction
+(case (𝐾𝑒)of 𝑧:Δ𝜎 {𝜌𝑗 →𝑒𝑗,𝐾 𝑥 →𝑒𝑖,𝜌𝑘 →𝑒𝑘})=⇒𝑒𝑖[𝑒/𝑥][𝐾𝑒/𝑧] Case of known constr.
+(case (case 𝑒𝑐 of 𝑧:Δ𝜏 {𝜌𝑐𝑖 →𝑒𝑐𝑖 })of 𝑤:[Δ,Δ′]𝜎′{𝜌𝑖 →𝑒𝑖})
+=⇒case 𝑒𝑐 of 𝑧:Δ𝜏 {𝜌𝑐𝑖 →case 𝑒𝑐𝑖 of 𝑤 {𝜌𝑖 →𝑒𝑖}} Case-of-case
+(𝜆𝑦:𝜋𝜏. let 𝑥:Δ𝜎 = 𝑒 in 𝑒′)=⇒let 𝑥:Δ𝜎 = 𝑒 in 𝜆𝑦:𝜋𝜏.𝑒 ′ Commuting let-𝜆
+((let 𝑣 = 𝑒 in 𝑏)𝑎)=⇒let 𝑣 = 𝑒 in 𝑏𝑎 Commuting let-app.
+(case (let 𝑣 = 𝑒 in 𝑏)of {𝜌 →𝑒′})=⇒let 𝑣 = 𝑒 in case𝑏of {𝜌 →𝑒′} Commuting let-case
+(case 𝑒 of {𝜌𝑗 →𝑒𝑗,𝜌 →𝐸[𝑒1],𝜌𝑘 →𝑒𝑘}) ( 𝑥 fresh)
+=⇒let 𝑥 = 𝑒1 in case𝑒 of {𝜌𝑗 →𝑒𝑗,𝜌 →𝐸[𝑥],𝜌𝑘 →𝑒𝑘} Commuting case-let
+(let 𝑥 = (let 𝑣 = 𝑒 in 𝑏)in 𝑐)=⇒let 𝑣 = 𝑒 in let𝑥 = 𝑏in 𝑐 Commuting let-let
+𝑓 =⇒𝜆𝑥.(𝑓 𝑥) 𝜂-expansion
+𝜆𝑥.(𝑓 𝑥)=⇒𝑓 𝜂 -reduction
+(case 𝑥 of 𝑧 {𝜌𝑖 →𝑒𝑖})=⇒case 𝑥 of 𝑧 {𝜌𝑖 →𝑒𝑖[𝑧/𝑥]} Binder swap
+Fig. 8. Optimising transformations validated by Linear Core (for commuting case-let we require 𝑒1 not to
+capture the case binder, variables bound by the pattern 𝜌 and the context 𝐸[−]– see [Mesquita and Toninho
+2025a] for details).
+𝑒2. Validating a transformation entails showing that 𝑒2 is well-typed. We often annotate the arrow
+with the name of the transformation when describing chains of such transformations.
+The list of transformations we have validated is given in Figure 8. The behaviour of most trans-
+formations can be inferred from its name: Inlining substitutes a let-bound expression in the let
+body; 𝛽-reduction and case of known constructor effectively perform evaluation of the given
+expression; case-of-case commutes cases in scrutinee position inside the outer case alternatives;
+the five commuting conversions allow let-bound expressions to be commuted with other Core
+constructs; 𝜂-expansion and reduction apply the 𝜂-laws to terms of function type; finally, binder
+swap substitutes occurrences of a scrutinee variable for the case binder. While many of the trans-
+formations above are not obviously optimising, they are chained in the compiler pipeline to expose
+optimisation opportunities.
+Reverse Binder Swap. Reverse binder swap is dual to the binder swap transformation, substituting
+occurrences of the case binder 𝑧by the scrutinee in the special case when the scrutinee is a variable
+𝑥. By using the scrutinee 𝑥 instead of the case binder, we might be able to float out expressions
+from the alternative using the case binder:
+case 𝑥 of 𝑧 {𝜌 →𝑒}⇒ case 𝑥 of 𝑧 {𝜌 →𝑒[𝑥/𝑧]}
+Even though GHC applies the reverse binder swap transformation in the Core-to-Core passes,
+this optimisation violates linearity in Linear Core because the transformed program is rejected –
+the scrutinee 𝑥, a single variable, is not considered to be in WHNF by our system, thus occurrences
+of 𝑥 in any alternative are ill-typed in it. This is a conservative choice in 𝜆𝜋
+Δ for typing the subtle
+case where the scrutinee is a single variable.
+Consider case 𝑥 of _ →𝑥. Perhaps surprisingly, this expression can be considered semantically
+linear under call-by-need but violates linearity under call-by-name: Under call-by-need, if 𝑥 refers
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+69:22 Rodrigo Mesquita and Bernardo Toninho
+to an unevaluated expression, scrutinizing it forces the expression bound by 𝑥 to WHNF. In a
+subsequent use of 𝑥 in an alternative, 𝑥 refers to the already evaluated scrutinee in WHNF. Since 𝑥
+is just another name (like the case binder) for the scrutinee in WHNF, its use is also valid in the
+alternatives. Dually, if 𝑥 refers to an expression already in WHNF, no evaluation takes place and 𝑥
+is still just another name for the scrutinee in WHNF.
+However, under call-by-name, evaluation of𝑥 is not shared:
+(𝜆𝑥. case 𝑥 of _ →𝑥)(𝑢𝑠𝑒𝑦 )=⇒CBName case 𝑢𝑠𝑒𝑦 of _ →𝑢𝑠𝑒𝑦
+After the reduction, 𝑦is a linear variable consumed both in the scrutinee and in the case alternative
+– 𝑦has been duplicated! If the application is instead reduced call-by-need, 𝑦is not duplicated:
+(𝜆𝑥. case 𝑥 of _ →𝑥)(𝑢𝑠𝑒𝑦 )=⇒CBNeed let 𝑥 = 𝑢𝑠𝑒𝑦 in case𝑥 of _ →𝑥
+In an optimising compiler such as GHC, there is no definitive evaluation strategy. It is mostly up
+to heuristics to determine what to inline à la call-by-name and what to create let-bindings for à
+la call-by-need. In this flexible evaluation setting, we highlight the reverse binder swap is only a
+linearity-preserving transformation as long as a linear variable with more than one occurrence is
+never substituted for an expression with free linear variables.
+5 Linear Core as a GHC Plugin
+We implemented Linear Core as a plugin for the Glasgow Haskell Compiler. GHC plugins allow
+developers to inspect and modify programs being compiled by GHC, at different stages of com-
+pilation [Pickering et al. 2019]. The Linear Core GHC plugin [Mesquita and Toninho 2025b] is a
+typechecker. For every single intermediate Core program produced by GHC, our plugin checks
+the linearity of all expressions, failing if a linear resource is not used exactly once according to our
+typing discipline. The plugin implementation of Linear Core provides us with strong confidence
+that the Linear Core type system is suitable for the intermediate language of an optimizing compiler,
+since it is successful in accepting the vast majority of real-world linear programs produced by the
+GHC optimizer, and even identified some which violate linearity.
+The implementation of a Linear Core checker does not follow directly from the type system
+because Linear Core is not syntax-directed (the design aims to be as simple to reason with as
+possible). Specifically, the features of Linear Core that are not syntax-directed are essentially
+the splitting of linear resources amongst sub-derivations and consuming fragments of resources
+through pattern-bound variables. As standard in substructural typing systems, our rules non-
+deterministically split linear resources as needed. In our implementation, we thread input/output
+linear resources through each derivation [Cervesato et al . 2000]. To use pattern variables with
+usage environment [Δ]#𝐾𝑖, the scrutinee resources must first be Split into fragments. Instead of
+guessing which resources need to be split, the implementation consumes tagged fragments of a
+resource as needed, i.e., only when consuming a resource tagged 𝐾𝑗 do we Split that resource on
+𝐾 and consume the 𝐾𝑗 fragment. Finally, our implementation must infer the usage environments of
+binders in a recursive let group before using them to typecheck the let body. We use a naive 𝑂(𝑛2)
+algorithm (where 𝑛is the number of let bindings) to determine these usage environments. We leave
+the study of the soundness and completeness of this implementation strategy to future work.
+The results of running the Linear Core GHC plugin on real-world libraries with linear types
+are reported in Figure 9. We compiled the Haskell standard library for programming with linear
+types, linear-base (4000 lines, comprising over 100 modules),linear-smc [Bernardy and Spiwack
+2021] (1500 lines), priority-sesh [Kokke and Dardha 2021] (1400 lines), text-builder-linear
+[Lelechenko 2024] (1800 lines), and linear-generics [Spiwack et al. 2025] (2000 lines), using our
+plugin. We count the number of programs accepted by our implementation, where each top-level
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+Lazy Linearity for a Core Functional Language 69:23
+binding in a module counts as a program, and every such binding is checked once per optimisation
+pass, i.e. we check all intermediate programs produced by GHC. The total of rejected programs is
+counted in the same way, without halting compilation. We note that our implementation is not
+performance conscious and types every intermediate program from scratch.
+Library Total
+Accepted
+Total
+Rejected
+Unique
+Rejected Accept Rate
+linear-base 48018 735 51 98.50%
+linear-smc 18759 5 3 99.97%
+priority-sesh 760 95 6 88.89%
+text-builder-linear 4858 34 6 99.30%
+linear-generics 63332 0 0 100.00%
+Fig. 9. Linear Core Plugin on Linear Libraries with GHC 9.10.3
+The results indicate that our mostly direct implementation of Linear Core is successful in
+accepting the vast majority of the thousands of intermediate programs produced by GHC when
+compiling libraries that make extensive use of linear types. However, Linear Core does not accept
+every single program produced by the optimisation pipeline of GHC. Our manual analysis of
+rejected programs revealed excellent results. Programs considered ill-typed by the Linear Core
+implementation include programs that:
+•we expected GHC to produce, but know are not seen as linear by 𝜆𝜋
+Δ. Namely, programs
+resulting from the reverse binder swap which scrutinize a variable and then use it again in
+the case alternatives. As discussed in Section 4.3, these programs could be understood as
+linear as long as all applications of linear functions are reduced call-by-need
+•were rejected due to the lack of “linearity coercions” in 𝜆𝜋
+Δ. Extending Linear Core with these
+coercions would make these programs be accepted (as discussed in Section 6.1);
+•actually violate linearity. These are the programs we ultimately want to spot and reject by
+having a linearly typed Core validate intermediate programs. We found both a program which
+outright discarded a linear resource and that rewrite rules implementing stream fusion [Coutts
+et al. 2007; Gill et al. 1993] (among other rules) could produce linearly-invalid programs (in
+one such case, the type of build was not general enough to accommodate linearity).
+Besides validating that our implementation is faithful to the 𝜆𝜋
+Δ system, these programs provide
+insight as to what more is needed to fully understand linearity in a mature optimising compiler.
+6 Related and Future Work
+Linear Haskell. Linear Haskell [Bernardy et al. 2017b] augments the Haskell surface language with
+linear types, but it is not concerned with extending GHC’s intermediate language(s), which presents
+its own challenges. However, the implementation of Linear Haskell in GHC does modify and
+extend Core with linearity/multiplicity annotations. Core’s type system is unable to type semantic
+linearity of programs in the sense elaborated in our work, which results in Core rejecting most
+linear programs resulting from optimising transformations that leverage the non-strict semantics of
+Core. Our work overcomes the limitations of Core’s linear type system derived from Linear Haskell
+by understanding linearity semantically in the presence of laziness, and by showing that multiple
+Core-to-Core optimisations employed by GHC are linearity preserving, using a linearity-aware
+semantics that is essentially identical to that of [Bernardy et al. 2017a]. Linear Core can also be
+seen as a system that validates the programs written in Linear Haskell and are compiled by GHC,
+by guaranteeing (through typing) that linear resources are still used exactly once throughout
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+69:24 Rodrigo Mesquita and Bernardo Toninho
+the optimising transformations. We note that both Linear Haskell and our work has no special
+treatment of exceptions. This is also the case in GHC Core, where exceptions have no special status
+and so there is no natural way of dealing with the interaction between exceptions and linearity in
+Core itself without a major overhaul of the exception mechanisms of the language.
+Linearity-aware Semantics. Several other work explore linearity aware semantics, dating back to
+[Chirimar et al. 1996] and [Turner and Wadler 1999]. The former uses a computational interpretation
+of linear logic to give an account of reference counting. The latter present a heap-based operational
+interpretation of linear logic and explore memory usage properties under call-by-name and call-
+by-need, showing both satisfy different properties under this lens. Their semantics is similar to
+ours, but does not account for pattern matching. More recently, [Choudhury et al. 2021; Marshall
+et al. 2022] and [Bernardy et al. 2017a,b] all make use of usage-aware semantics. Choudhury et al.
+[2021] do so in the context of graded dependent type theory, using the usage-aware heap-based
+operational semantics to show correct accounting of resource usage in their setting, as we do in
+ours, but they do not model call-by-need, only call-by-name. The work of [Marshall et al. 2022] is
+applies the ideas of [Choudhury et al. 2021] to a non-graded call-by-name setting. Bernardy et al.
+[2017b] provide a similar semantics to ours, but present only a naive linear typing system that does
+not leverage non-strict evaluation. We also note the non-strict language Clean [Brus et al. 1987]
+that employs uniqueness types to ensure resources are used at most once.
+Inspirations for Linear Core. Linear Mini-Core [Bernardy et al. 2020] is a specification of linear
+types in Core as they were being implemented in GHC, and doubles as the (unpublished) precursor
+to our work. Linear Mini-Core first observes the incapacity of Core’s type system to accept linear
+programs after transformations, and introduces usage environments for let-bound variables with
+the same goal of Linear Core of specifying a linear type system for Core that accepts the optimising
+transformations. We draw from Linear Mini-Core the rule for non-recursive let expressions and how
+let-bound variables are annotated with a usage environment. However, our work further explores
+the interaction of laziness with linearity in depth, and diverges significantly in rules for typing
+other constructs, notably, case expressions and case alternatives. Furthermore, unlike Mini-Core,
+we prove Linear Core is type safe, guarantees linear resource usage, and that multiple optimising
+transformations, when applied to Linear Core programs, preserve linearity. Our irrelevant resources
+have similarities with 0-multiplicity values from QTT [Brady 2021] which are disallowed from
+being used directly in executable code and, as previously noted, our tagged resources are related to
+fractional permissions from separation logic [Boyland 2003].
+Linearity-directed Optimisations. Core-to-Core transformations appear in multiple papers [Baker-
+Finch et al. 2004; Breitner 2016; Maurer et al. 2017; Peyton Jones and Marlow 2002; Peyton Jones
+and Partain 1996; Peyton Jones and Santos 1997; Santos and Peyton Jones 1995; Sergey et al. 2017],
+all designed in the context of a typed language (Core) which does not have linear types. However,
+some authors [Bernardy et al . 2017b; Peyton Jones and Partain 1996; Peyton Jones and Santos
+1997] have observed that optimisations (in particular, let-floating and inlining) can greatly benefit
+from linearity analysis and, in order to improve those transformations, special purpose linear-type-
+inspired systems were created and implemented. Preserving linear types in Core throughout the
+compilation pipeline allows the optimiser to leverage non-heuristic linearity information where,
+previously, it would resort solely to ad-hoc or incomplete custom-built linearity inference passes
+(naturally, these passes are still necessary to optimise programs not using explicit linearity or
+multiplicity annotations). Linearity may potentially be used to the benefit of other transformations.
+An obvious candidate is inlining, which is applied based on heuristics from information provided
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+Lazy Linearity for a Core Functional Language 69:25
+by the cardinality analysis pass that counts occurrences of bound variables. Linearity can be used
+to non-heuristically inform the inliner [Bernardy et al. 2017b].
+6.1 Future Work
+We highlight some avenues of future work. Briefly, these includemultiplicity coercions, optimisations
+leveraging linearity, and incorporating Linear Core in GHC Haskell.
+Multiplicity Coercions. Linear Core does not have type equality coercions, a flagship feature of
+GHC Core’s type system. Coercions allow the Core intermediate language to encode a panoply of
+Haskell source type-level features such as GADTs, type families, or newtypes. In Linear Haskell,
+multiplicities are introduced as annotations to function arrows which specify the linearity of the
+function. In practice, multiplicities are simply types of kind Multiplicity , where One and Many
+are the type constructors of the kind Multiplicity ; multiplicity polymorphism follows from type
+polymorphism, where multiplicity variables are just type variables. Encoding multiplicities as types
+allows Haskell programs to leverage type-level features when handling multiplicities. For instance,
+it is possible via the use of GADTs to define a function whose linearity of its second argument
+depends on the value of its first argument, internally realized through so-called multiplicity co-
+ercions. Currently, Core cannot make use of such coercions to determine whether the usages of
+linear resources match their intended multiplicity. Studying the interaction between coercions and
+multiplicities is a main avenue of future work for Linear Core.
+Linear Core in the Glasgow Haskell Compiler. Integrating Linear Core in the Glasgow Haskell
+Compiler is one of the ultimate goals of our work. Core’s current type system ignores linearity due to
+its limitation in understanding semantic linearity, and our work fills this gap and would allow Core
+to be linearly typed all throughout. Implementing Linear Core in GHC is a challenging endeavour,
+since we must account for all other Core features (e.g. strict constructor fields), propagate new or
+modified data throughout the entire pipeline, and accept more optimisations. Despite our initiative
+in this direction3, we leave this as future work.
+Generalizing Linear Core to Haskell. Linear types, despite their compile-time correctness guar-
+antees regarding resource management, impose a burden on programmers in being a restrictive
+typing discipline (witnessed, e.g., by Linear Constraints [Spiwack et al. 2022]). Linear Core eases
+the restrictions of linear typing by being more flexible in understanding linearity for lazy languages.
+It is future work to apply our ideas to the surface Haskell language.
+7 Data-Availability Statement
+This work has a companion artifact [Toninho and Mesquita 2025] which contains the implementa-
+tion described in Section 5.
+Acknowledgments
+We would like to thank Arnaud Spiwack for many insightful discussions on linearity in Core and
+the reviewers for their feedback, which improved the paper significantly. This work was supported
+by Well-Typed LLP and by national funds through Fundação para a Ciência e a Tecnologia, I.P.
+(FCT) under projects UID/50021/2025 and UID/PRR/50021/2025.
+3https://gitlab.haskell.org/ghc/ghc/-/merge_requests/10310
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+69:26 Rodrigo Mesquita and Bernardo Toninho
+References
+Jean-Marc Andreoli. 1992. Logic Programming with Focusing Proofs in Linear Logic. Journal of Logic and Computation 2, 3
+(06 1992), 297–347. arXiv:https://academic.oup.com/logcom/article-pdf/2/3/297/6137548/2-3-297.pdf doi:10.1093/logcom/
+2.3.297
+Clem Baker-Finch, Kevin Glynn, and Simon Peyton Jones. 2004. Constructed Product Result Analysis for Haskell. Journal
+of Functional Programming 14, 2 (March 2004), 211–245. https://www.microsoft.com/en-us/research/publication/
+constructed-product-result-analysis-haskell/
+Andrew Barber. 1996. Dual Intuitionistic Linear Logic . Technical Report ECS-LFCS-96-347. The University of Edinburgh.
+Jean-Philippe Bernardy, Mathieu Boespflug, Ryan R. Newton, Simon Peyton Jones, and Arnaud Spiwack. 2017a. Linear
+Haskell: practical linearity in a higher-order polymorphic language. CoRR abs/1710.09756 (2017). arXiv:1710.09756
+http://arxiv.org/abs/1710.09756
+J. Bernardy, R. Eisenberg, M. Boespflug, R. Newton, S. Peyton Jones, and A. Spiwack. 2020. Linear Mini-Core. https:
+//gitlab.haskell.org/ghc/ghc/-/wikis/uploads/355cd9a03291a852a518b0cb42f960b4/minicore.pdf.
+Jean-Philippe Bernardy, Mathieu Boespflug, Ryan R. Newton, Simon Peyton Jones, and Arnaud Spiwack. 2017b. Linear
+Haskell: practical linearity in a higher-order polymorphic language. Proc. ACM Program. Lang. 2, POPL, Article 5 (Dec.
+2017), 29 pages. doi:10.1145/3158093
+Jean-Philippe Bernardy and Arnaud Spiwack. 2021. Evaluating Linear Functions to Symmetric Monoidal Categories. In
+Proceedings of the 14th ACM SIGPLAN International Symposium on Haskell . Association for Computing Machinery, New
+York, NY, USA, 14–26. doi:10.1145/3471874.3472980
+John Boyland. 2003. Checking interference with fractional permissions. In Proceedings of the 10th International Conference
+on Static Analysis (San Diego, CA, USA) (SAS’03). Springer-Verlag, Berlin, Heidelberg, 55–72.
+Edwin Brady. 2021. Idris 2: Quantitative Type Theory in Practice. In35th European Conference on Object-Oriented Programming
+(ECOOP 2021) (Leibniz International Proceedings in Informatics (LIPIcs), Vol. 194) , Anders Møller and Manu Sridharan (Eds.).
+Schloss Dagstuhl – Leibniz-Zentrum für Informatik, Dagstuhl, Germany, 9:1–9:26. doi:10.4230/LIPIcs.ECOOP.2021.9
+Joachim Breitner. 2016. Lazy Evaluation: From natural semantics to a machine-checked compiler transformation . Ph. D.
+Dissertation. Karlsruher Institut für Technologie (KIT). doi:10.5445/IR/1000054251
+T. H. Brus, M. C. J. D. van Eekelen, M. O. van Leer, and M. J. Plasmeijer. 1987. Clean — A language for functional graph
+rewriting. In Functional Programming Languages and Computer Architecture , Gilles Kahn (Ed.). Springer Berlin Heidelberg,
+Berlin, Heidelberg, 364–384.
+Luís Caires and Frank Pfenning. 2010. Session Types as Intuitionistic Linear Propositions. In CONCUR 2010 - Concurrency
+Theory, Paul Gastin and François Laroussinie (Eds.). Springer Berlin Heidelberg, Berlin, Heidelberg, 222–236.
+Iliano Cervesato, Joshua S. Hodas, and Frank Pfenning. 2000. Efficient resource management for linear logic proof search.
+Theoretical Computer Science 232, 1 (2000), 133–163. doi:10.1016/S0304-3975(99)00173-5
+Jawahar Chirimar, Carl A. Gunter, and Jon G. Riecke. 1996. Reference counting as a computational interpretation of linear
+logic. Journal of Functional Programming 6, 2 (1996), 195–244. doi:10.1017/S0956796800001660
+Pritam Choudhury, Harley Eades III, Richard A. Eisenberg, and Stephanie Weirich. 2021. A graded dependent type system
+with a usage-aware semantics. Proc. ACM Program. Lang. 5, POPL (2021), 1–32. doi:10.1145/3434331
+Duncan Coutts, Roman Leshchinskiy, and Don Stewart. 2007. Stream fusion: from lists to streams to nothing at all. In
+Proceedings of the 12th ACM SIGPLAN International Conference on Functional Programming (Freiburg, Germany) (ICFP
+’07). Association for Computing Machinery, New York, NY, USA, 315–326. doi:10.1145/1291151.1291199
+Luís Damas and Robin Milner. 1982. Principal Type-Schemes for Functional Programs. In Conference Record of the Ninth
+Annual ACM Symposium on Principles of Programming Languages, Albuquerque, New Mexico, USA, January 1982 , Richard A.
+DeMillo (Ed.). ACM Press, 207–212. doi:10.1145/582153.582176
+Roy Dyckhoff. 1992. Contraction-Free Sequent Calculi for Intuitionistic Logic. The Journal of Symbolic Logic 57, 3 (1992),
+795–807. http://www.jstor.org/stable/2275431
+Peng Fu, Kohei Kishida, and Peter Selinger. 2020. Linear Dependent Type Theory for Quantum Programming Languages:
+Extended Abstract. In Proceedings of the 35th Annual ACM/IEEE Symposium on Logic in Computer Science (Saarbrücken,
+Germany) (LICS ’20) . Association for Computing Machinery, New York, NY, USA, 440–453. doi:10.1145/3373718.3394765
+Andrew Gill, John Launchbury, and Simon L. Peyton Jones. 1993. A short cut to deforestation. InProceedings of the Conference
+on Functional Programming Languages and Computer Architecture (Copenhagen, Denmark) (FPCA ’93) . Association for
+Computing Machinery, New York, NY, USA, 223–232. doi:10.1145/165180.165214
+Jean-Yves Girard. 1987. Linear logic. Theoretical Computer Science 50, 1 (1987), 1–101. doi:10.1016/0304-3975(87)90045-4
+Wen Kokke and Ornela Dardha. 2021. Deadlock-Free Session Types in Linear Haskell. In Proceedings of the 14th ACM
+SIGPLAN International Symposium on Haskell (Virtual, Republic of Korea) (Haskell 2021) . Association for Computing
+Machinery, New York, NY, USA, 1–13. doi:10.1145/3471874.3472979
+John Launchbury. 1993. A natural semantics for lazy evaluation. In Proceedings of the 20th ACM SIGPLAN-SIGACT
+Symposium on Principles of Programming Languages (Charleston, South Carolina, USA) (POPL ’93) . Association for
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
+Lazy Linearity for a Core Functional Language 69:27
+Computing Machinery, New York, NY, USA, 144–154. doi:10.1145/158511.158618
+Andrew Lelechenko. 2024. text-builder-linear: Builder for Text and ByteString based on linear types. https://hackage.
+haskell.org/package/text-builder-linear
+Jialin Li, Andrea Lattuada, Yi Zhou, Jonathan Cameron, Jon Howell, Bryan Parno, and Chris Hawblitzel. 2022. Linear
+Types for Large-Scale Systems Verification. Proc. ACM Program. Lang. 6, OOPSLA1, Article 69 (apr 2022), 28 pages.
+doi:10.1145/3527313
+Danielle Marshall, Michael Vollmer, and Dominic Orchard. 2022. Linearity and Uniqueness: An Entente Cordiale. In
+Programming Languages and Systems - 31st European Symposium on Programming, ESOP 2022, Held as Part of the European
+Joint Conferences on Theory and Practice of Software, ETAPS 2022, Munich, Germany, April 2-7, 2022, Proceedings (Lecture
+Notes in Computer Science, Vol. 13240) , Ilya Sergey (Ed.). Springer, 346–375. doi:10.1007/978-3-030-99336-8_13
+Nicholas D. Matsakis and Felix S. Klock. 2014. The Rust Language. Ada Lett. 34, 3 (oct 2014), 103–104. doi:10.1145/2692956.
+2663188
+Luke Maurer, Zena Ariola, Paul Downen, and Simon Peyton Jones. 2017. Compiling without continuations. InACM Conference
+on Programming Languages Design and Implementation (PLDI’17) . ACM, 482–494. https://www.microsoft.com/en-
+us/research/publication/compiling-without-continuations/
+Rodrigo Mesquita and Bernardo Toninho. 2025a. Lazy Linearity for a Core Functional Language. CoRR abs/2511.10361
+(2025). arXiv:2511.10361 https://arxiv.org/abs/2511.10361
+Rodrigo Mesquita and Bernardo Toninho. 2025b. Linear Core: Theory and a GHC Plugin. https://hackage.haskell.org/
+package/linear-core-prototype-0.1.0.0
+Simon Peyton Jones and Simon Marlow. 2002. Secrets of the Glasgow Haskell Compiler inliner. Journal of Functional
+Programming 12 (July 2002), 393–434. https://www.microsoft.com/en-us/research/publication/secrets-of-the-glasgow-
+haskell-compiler-inliner/
+Simon Peyton Jones and Will Partain. 1996. Let-Floating: Moving Bindings to Give Faster Programs. Proc. of ICFP’96 31 (10
+1996). doi:10.1145/232629.232630
+Simon Peyton Jones and Andre Santos. 1997. A transformation-based optimiser for Haskell.Science of Computer Programming
+32, 1 (October 1997). https://www.microsoft.com/en-us/research/publication/a-transformation-based-optimiser-for-
+haskell/
+Simon L. Peyton Jones. 1987. The Implementation of Functional Programming Languages (Prentice-Hall International Series in
+Computer Science) . Prentice-Hall, Inc., USA.
+Matthew Pickering, Nicolas Wu, and Boldizsár Németh. 2019. Working with Source Plugins. In Proceedings of the 12th ACM
+SIGPLAN International Symposium on Haskell (Berlin, Germany) (Haskell 2019). Association for Computing Machinery,
+New York, NY, USA, 85–97. doi:10.1145/3331545.3342599
+Benjamin C. Pierce. 2004. Advanced Topics in Types and Programming Languages . The MIT Press.
+Andre Santos and Simon Peyton Jones. 1995. Compilation by transformation for non-strict functional languages . Ph. D.
+Dissertation. https://www.microsoft.com/en-us/research/publication/compilation-transformation-non-strict-functional-
+languages/
+Ilya Sergey, Dimitrios Vytiniotis, Simon L. Peyton Jones, and Joachim Breitner. 2017. Modular, higher order cardinality
+analysis in theory and practice. Journal of Functional Programming 27 (2017), e11. doi:10.1017/S0956796817000016
+Arnaud Spiwack, David Feuer, and José Pedro Magalhães. 2025. linear-generics: Generic programming library for generalised
+deriving. https://hackage.haskell.org/package/linear-generics
+Arnaud Spiwack, Csongor Kiss, Jean-Philippe Bernardy, Nicolas Wu, and Richard A. Eisenberg. 2022. Linearly Qualified
+Types: Generic Inference for Capabilities and Uniqueness. Proc. ACM Program. Lang. 6, ICFP, Article 95 (aug 2022),
+28 pages. doi:10.1145/3547626
+Martin Sulzmann, Manuel M. T. Chakravarty, Simon Peyton Jones, and Kevin Donnelly. 2007. System F with type equal-
+ity coercions. In Proceedings of the 2007 ACM SIGPLAN International Workshop on Types in Languages Design and
+Implementation (Nice, Nice, France) (TLDI ’07) . Association for Computing Machinery, New York, NY, USA, 53–66.
+doi:10.1145/1190315.1190324
+Bernardo Toninho and Rodrigo Mesquita. 2025. Lazy Linearity for a Core Functional Language (Artifact) . doi:10.5281/zenodo.
+17713905
+David N. Turner and Philip Wadler. 1999. Operational interpretations of linear logic. Theoretical Computer Science 227, 1
+(1999), 231–248. doi:10.1016/S0304-3975(99)00054-7
+Philip Wadler. 1990. Linear Types can Change the World!. In Programming Concepts and Methods .
+Received 2025-07-10; accepted 2025-11-06
+Proc. ACM Program. Lang., Vol. 10, No. POPL, Article 69. Publication date: January 2026.
+
