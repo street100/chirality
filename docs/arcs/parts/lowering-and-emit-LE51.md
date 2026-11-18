@@ -336,12 +336,12 @@ Two forks: where the definition lives, and how the name lands.
 - **Chosen:** Shape A, because the level is defined by its forms, typing and
   meaning together (COMPCERTCACM:695-696) and four partial statements of it are
   where §2's false claims come from. For the name, N2, ruled at `records/author-calls.md:782`:
-  chirality low, spelled `low` (§8). N3 is excluded because it states one level under two
+  chirality lower, spelled `lower` (§8). N3 is excluded because it states one level under two
   names.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | The level's name: keep `tal` defined as chirality's own (N1), or a new name swept through code and live documents (N2), and which name | RESOLVED 2026-11-18: N2, chirality low, spelled `low` (§8) | `records/author-calls.md:782`, ruled. Before the ruling: `:775` orders the naming and leaves the choice open; a name is the author's. The session recommends N2, prose "the lower level" as `:775` and the arc already say it, with the code spelling the author's choice since `lower` and `Low` are taken by the pass (§2) |
+| 1 | The level's name: keep `tal` defined as chirality's own (N1), or a new name swept through code and live documents (N2), and which name | RESOLVED 2026-11-18: N2, chirality lower, spelled `lower` (§8) | `records/author-calls.md:782`, ruled. Before the ruling: `:775` orders the naming and leaves the choice open; a name is the author's. The session recommends N2, prose "the lower level" as `:775` and the arc already say it, with the code spelling the author's choice since `lower` and `Low` are taken by the pass (§2) |
 | 2 | Is the lower level one level with two forms, or two levels | RESOLVED: one level, two forms joined by erasure | `axis-altitude.md:20-35` names three levels and one trusted drop; the erased form carries no type yet is no machine code, and the drop to metal is `emit-core` over it. The definition states the erased form inside the level |
 | 3 | Which document is golden | DEFERRED(`chirality-machine/CM1`) | `records/author-calls.md:602`, `unreviewed`. The definition states it open, drops `tal-spec.md:19`'s single trust root as a settled claim, and lists the executors as measured |
 | 4 | The hand-written erased code's category | RESOLVED for the definition; the work `LE56`'s | Stated as typeable code below the check, by the test at `axis-typeability.md:31-37`. The work that types it is `LE56`, widened 2026-11-18 (`docs/arcs/lowering-and-emit-arc.md:697`) |
@@ -452,27 +452,27 @@ The program grain's row is the arc's to open.
 
 ## 8. Named, 2026-11-18
 
-`records/author-calls.md:782` is ruled (b): *"it's all chirality. Chirality
-high level and chirality low level. Eventually there will be chirality raw for
-machine instruction level overhaul on specialized hardware."* This element
-applies the low half, under §6's "(b), a new name":
+`records/author-calls.md:782` is ruled (b), the names settled the same day as
+*"chirality upper, lower, and raw please"*. This element applies the lower half,
+under §6's "(b), a new name":
 
-- The definition is `docs/definitions/low.md`, titled "Chirality low", and says
-  the level was inspired by typed assembly and differs from it in §2's four
-  ways. Prose says "chirality low" or "the low level".
-- `lib/lowering/tal/` becomes `lib/lowering/low/`; the `tal`/`Tal` stems become
-  `low`/`Low` (`TalTy` to `LowTy`, `TalSig` to `LowSig`, `tal-check.sh` to
-  `low-check.sh`).
-- The lowering pass's own `low`/`Low` identifiers in
-  `lib/lowering/upper/lower.chiral:30-32`, `:131` (`LowBind`, `Lowdef`,
-  `LowRes`, `LowE`, `low-ok`, `low-skip`, and the constructors `lowbind`,
-  `lowdef`, `le-ok`, `le-skip`) take the pass's stem `lowering`, so the level
-  alone owns `low`. They are 18 lines in one file, measured at `6fa94d69`.
+- The definition is `docs/definitions/lower.md`, titled "Chirality lower", and
+  says the level was inspired by typed assembly and differs from it in §2's four
+  ways. Prose says "chirality lower" or "the lower level", as `:775` already does.
+- `lib/lowering/tal/` becomes `lib/lowering/lower/`; the `Tal` type stem
+  becomes `Lower` (`TalTy` to `LowerTy`, `TalSig` to `LowerSig`); the `tal-`
+  prefix becomes `lower-` (`tal-check.sh` to `lower-check.sh`).
+- The verb "lower" runs through the code (202 bare uses, `lower-def`,
+  `lower-defs`, `lower-all`, `lower-pool`, `eff-lower`, `str-lower`, measured at
+  `3a4add90`). The level owns the `lower-` prefix and the `Lower` type stem; an
+  identifier that begins with `lower-` and names the pass's act takes the stem
+  `lowering-`; a verb in mid-name stays. The SPEC lists each collision with its
+  disposition, and says whether `lib/lowering/upper/lower.chiral`, the drop from
+  upper to lower, keeps its name.
 - The code spelling is the session's derivation from the ruled name, open to
   the author's veto.
-- The high half (`lib/lowering/upper/` to `lib/lowering/high/`, `axis-altitude`'s
-  `upper`) is `lowering-and-emit/LE63`, after this element, so the two sweeps
-  do not write `axis-altitude.md` at once. Raw is `chirality-machine/CM24`.
+- Upper keeps its name. The file-types level above upper is documented by
+  `file-types/K9`; raw is `chirality-machine/CM24`.
 
 The audit's PASS stood pending only `:782`; the ruling answers it, and the
 mint packet's catalog and ledger cells take the name. Minted `E330`.
