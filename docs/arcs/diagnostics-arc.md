@@ -301,4 +301,10 @@ built, six are minted and open, and six are `unminted` arc-local rows. *Until
 opened then.* The per-element sections below hold the detail and the
 measurements.
 
+## Roster, rows added 2026-11-18
 
+One row, from the author's direction of 2026-11-17 on traps (`records/author-calls.md:762`): a safety check is planned as a primitive, easy to produce, proved in one place, with safe handling of its failure; the guard set's message half.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `diagnostics/L9` | a failed guard's line comes from one declared sum: each alarm class `enforcement/N76` names is an arm carrying the operation and the failed bound, and the fail routine `lowering-and-emit/LE49` emits renders it, generalising `E176`'s one line for the bounds class (`docs/arcs/parts/diagnostics-L5.md:756-764`) with a status per class, where today `wrap-halt-t` and `nb-arena-commit` share status `1` (`lib/lowering/tal/sys.chiral:128`) | vocabulary | law | new | 1 | open | `unminted` |

@@ -327,3 +327,12 @@ closure.
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
 | `errors-as-values/EV19` | a failed allocation is a value at every allocation a program can name, not only at `E84`'s `seal-bld`, which answers `no-room` (`docs/arcs/parts/memory-discipline-M4.md` §10): today every other allocation that passes the arena's reserve ends the process (`lib/lowering/x64/mach.chiral:461`). [[bug-classes]] `:74` counts the cost and not the failure. The Linux out-of-memory killer stays below the language, a named limit | adoption | primitive | new | 1, 6 | open | `unminted` |
+
+## Roster, rows added 2026-11-18
+
+Two rows, from the author's direction of 2026-11-17 on traps (`records/author-calls.md:762`): a safety check is planned as a primitive, easy to produce, proved in one place, with safe handling of its failure; the guard set's handling half, beside `EV16`.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `errors-as-values/EV20` | a failed guard is a typed alarm on the effect row, `E26`'s crossing: a caller handles it or carries it in its row to `EV16`'s boundary, `halt` the default handler at `main`, and recoverable or fatal is which `KontMsg` arms the handler is offered (`docs/definitions/error-and-alarm.md:59`). **Blocking condition**: `enforcement/N76` designed | carrier | law | new | 6 | open | `unminted` |
+| `errors-as-values/EV21` | the counter-effects beyond `halt`: resume with a declared fallback value, cancel the enclosing scope through `E82`'s release, restart under `E42`'s supervisor (`lib/runtime/supervisor.chiral`, reached only from fixtures), and quarantine, each checked under `enforcement/N76`'s one proof to reach no guarded operation with its predicate false. Today `halt` is the only counter-effect built (`docs/banks/effect-and-alarm.md:174`) | carrier | law | new | 6 | open | `unminted` |
