@@ -5,7 +5,7 @@ title: whether the inliner reads `Qty`: the quantity a binder declares **is** th
 kind: decision
 origin: new
 req: 7
-status: blocked
+status: draft
 updated: 2026-11-18
 ---
 
@@ -81,6 +81,11 @@ probes are carried into §2.
   - `records/author-calls.md:556`, on requirement 7 of the enforcement arc:
     translations carry their own evidence, checked by something other than the
     pass that produced it.
+  - `docs/decisions/decision-global-grade-quantity.md`, settled 2026-11-18,
+    `records/author-calls.md:780` dissolved to (d), on the grade: it is the
+    kernel's usage and the only usage source, and `X15` reads its `q0` alone.
+  - `records/author-calls.md:781`, ruled (a), on `X11`: `E306` is superseded by
+    `X22`'s contification, so no reader reads `q1` against `qw` on a global.
 
 ## 2. What the tree holds
 
@@ -92,9 +97,10 @@ and outputs sit in the session scratchpad at
 
 ### Banks
 
-- [[banks/erasure]] shard A, quantity erasure, built: a `q=0` binder has no
-  runtime presence (`docs/banks/erasure.md:78`); shard G, kept against erased
-  domains at the peel, built (`:84`). Neither carries a quantity other than 0
+- [[banks/erasure]] shard A, quantity erasure, "a `q=0` binder has no runtime
+  presence", reads "built in the kernel; the lowering erases less" and carries
+  §8's probes and `LE60` (`docs/banks/erasure.md:78`); shard G, kept against
+  erased domains at the peel, built (`:84`). Neither carries a quantity other than 0
   below the peel, and the bank names no grade on a global.
 - [[banks/verification]] Shard 2 reads `preserve-check` as "BUILT and ENFORCED",
   every optimizer pass "re-run through it" (`docs/banks/verification.md:126-135`).
@@ -115,7 +121,7 @@ and outputs sit in the session scratchpad at
 | kernel, the usage plumbing | eleven `uadd`/`uscale`/`ujoin` sites, fourteen `uzero`, usage typed `(List Qty)` at 25 sites | `lib/typing/kernel.chiral`, by `grep -c` | IMPLEMENTED |
 | loader | a def is checked once, `(check s2 (ctx-nil) seat-none bodyt ...)`, and its usage `u` is dropped | `lib/module/loader.chiral:392-405` | IMPLEMENTED |
 | the peel | `t-let` keeps `q` as a code (`nc-let`); a lambda keeps none; kept `Pi` positions lose their quantity; only `q=0` positions survive, as `NDef.erased` | `lib/lowering/compile-front.chiral:167-168`, `:154`, `:199-208`; `lib/lowering/lowspec.chiral:56-57` | IMPLEMENTED |
-| the peel, erased arguments | an argument at a `q=0` domain is dropped only when the spine's head is a global or a primitive; a local or lambda head reads no erased position and keeps every argument; a constructor keeps every argument, a `q=0` field's included, where the kernel scales a field's usage by its quantity (`uscale q ua`). Added by the re-audit, §8 | `lib/lowering/compile-front.chiral:155-161`, `tnc-keep` at `:175-181`, `:169`; `lib/typing/kernel.chiral:1430-1441` | IMPLEMENTED |
+| the peel, erased arguments | an argument at a `q=0` domain is dropped only when the spine's head is a global or a primitive; a local or lambda head reads no erased position and keeps every argument; a constructor keeps every argument, a `q=0` field's included, where the kernel scales a field's usage by its quantity (`uscale q ua`). Added by the re-audit, §8 | `lib/lowering/compile-front.chiral:155-161`, `tnc-keep` at `:175-181`, `:169`; `lib/typing/kernel.chiral:1430-1441`. `E325` (`docs/elements/ledger.md:578`, design) erases both, at closure conversion's dispatch rewrite and at the peel | IMPLEMENTED |
 | `LCore` to TAL | `lc-let q` tested `= 0` and nothing else; the value becomes a register | `lib/lowering/upper/lower.chiral:309`, `:394` | IMPLEMENTED |
 | TAL | `TalTy` holds no quantity, `TFn` params are `(List TalTy)`, `TalSig` args likewise, `DCtor` fields `ftys` alone | `lib/lowering/tal/ssa.chiral:22-23`, `:43`, `:48`, `:52` | IMPLEMENTED |
 | outlining | a non-tail case passes the whole binder env to `<name>$<n>`, erased placeholders included | `lib/lowering/upper/lower.chiral:367`, `:441-452` | IMPLEMENTED |
@@ -457,7 +463,7 @@ the author's direction on it, `:558`, `:556`, `:780`, `:781`, `FD-199`,
 - **Catalog row:**
   `| E<NN> | **A global carries the usage grade the kernel derives, and the peel hands every binder's quantity to the back end.** infer-global charges q1 to the named global in a per-body map beside the local usage vector; uadd, uscale and ujoin act on both halves, so an erased position charges 0 and a lambda bound or passed at w scales by w. The loader stores each def's map in Sig; specialize-singletons and closconv-sig write the map of every body they rewrite by the same rules. The peel puts the map and the kept Pi quantities on NDef and each field's quantity on NData; nc-let keeps its q. A global's grade is the sum of the maps of the bodies that lower plus 1 for the entry, the only usage source, and X15 drops a callee when it is q0 after its rewrite | law | Linear Core's per-binding re-typing for linearity (LINCOREPOPL:1057, :1086); QTT's usage scaling (records/findings.md FD-51 §4); no published compiler grades a global (FD-200 §3) | novel | records/author-calls.md:760 ruled (b): the quantity is the single source of usage for the inliner, and globals gain a checked grade re-derived after every inline; the author's direction on it, every optimisation pass keeps the program checkable; :780 dissolved to (d), docs/decisions/decision-global-grade-quantity.md; emitted-speed requirement 7 through X15, and enforcement/N84's re-check of every pass | SH |`
 - **Ledger row:** category CK, checker core:
-  `| E<NN> | kernel | design | The usage grade on globals: a per-body global charge map in the kernel's usage judgement (lib/typing/kernel.chiral, lib/typing/qtt.chiral), stored per def by the loader (lib/module/loader.chiral), written by specialize-singletons and closconv-sig for the bodies they rewrite, carried with the kept Pi and field quantities onto NDef and NData by the peel (lib/lowering/compile-front.chiral, lib/lowering/lowspec.chiral). Check: the grade of every global on the compiler, summed over the maps of the bodies the pool holds after prune-fix plus 1 for the entry, printed beside the pool's i-call count per name, the two agreeing on zero and compared on nothing else; a reference in an erased argument charged 0; a global passed only at an erased domain, of a global head and of a local head, graded above q0 through the dispatch body closconv-sig writes; a mutant that charges a global nothing and a closconv-sig that writes no map for a body it builds, each convicted by the zero comparison | emitted-speed/X12 | SH |`
+  `| E<NN> | kernel | design | The usage grade on globals: a per-body global charge map in the kernel's usage judgement (lib/typing/kernel.chiral, lib/typing/qtt.chiral), stored per def by the loader (lib/module/loader.chiral), written by specialize-singletons and closconv-sig for the bodies they rewrite, carried with the kept Pi and field quantities onto NDef and NData by the peel (lib/lowering/compile-front.chiral, lib/lowering/lowspec.chiral). Check: the grade of every global on the compiler, summed over the maps of the bodies the pool holds after prune-fix plus 1 for the entry, printed beside the pool's i-call count per name, the two agreeing on zero and compared on nothing else; a reference in an erased argument charged 0; a global passed only at an erased domain, of a global head and of a local head, graded above q0 through the dispatch body closconv-sig writes; fixtures f2, f4 and f6, g graded q0 and uncalled, each exiting 7; a mutant that charges a global nothing and a closconv-sig that writes no map for a body it builds, each convicted by the zero comparison, and the lowering without E325 convicted by f2, f4 and f6. Blocking condition: E325 built. | emitted-speed/X12, E325 | SH |`
 - **Size:** about 14 files under `lib/` and `prog/`. New lines about 300:
   the map half of the usage type and its three combinators in `qtt.chiral`
   (40), the kernel's charge and its eleven combining sites (80), the loader's
@@ -488,8 +494,15 @@ the author's direction on it, `:558`, `:556`, `:780`, `:781`, `FD-199`,
     kernel erased; whether closure conversion and the peel then erase what the
     kernel erases is the DESIGN re-audit's to settle (note §7). ⚑ *Settled by
     the re-audit, §8: they do not. A saturated call at a `q=0` domain of a local
-    or lambda head, and one in a `q=0` constructor field, is graded `q0` and
-    called at run time; FLAG 1 of §8.*
+    head, and one in a `q=0` constructor field, is graded `q0` and called at
+    run time; FLAG 1 of §8. `E325`, minted from `lowering-and-emit/LE60`, erases
+    both; on its prototype the local-head value reference keeps its dispatch
+    copy as on the shipped binary (§9), so this row stands as written,
+    2026-11-18.*
+  - **The lowering's erasure.** `f2`, `f4` and `f6` (§8) as fixtures: `g` graded
+    `q0` and no pool body calling it, each exiting 7 under a 5 s timeout. They
+    hold once `E325` is built, and the lowering without it, the shipped
+    binary's behavior at those sites, convicts all three under the zero row.
   - **Mutants.** `infer-global` charging nothing, and a `closconv-sig` that
     writes no map for a body it builds, each convicted by the zero row.
   - **Not this gate's.** The kernel's grade against question 6's re-derivation
@@ -504,7 +517,9 @@ the author's direction on it, `:558`, `:556`, `:780`, `:781`, `FD-199`,
   lifting it to ω. Either way it refuses a correct grade. Corrected to the
   comparison on zero that (d) fits, `docs/decisions/decision-global-grade-quantity.md`
   §7 and §8, 2026-11-18.*
-- **Order.** It lands before `X15` reads a grade, and before `enforcement/N84`
+- **Order.** **Blocking condition: `E325` built**, which itself waits on
+  `E322` built (`docs/elements/ledger.md:578`); without it the zero row fails
+  on `f2`, `f4` and `f6`. It lands before `X15` reads a grade, and before `enforcement/N84`
   builds, which waits on this mint and on `lowering-and-emit/LE50`
   (`docs/arcs/enforcement-arc.md:1691`). `X15` ships reading the grade only
   once `N84`'s re-check is on the shipping path, since `:760` has the grade
@@ -525,7 +540,7 @@ the author's direction on it, `:558`, `:556`, `:780`, `:781`, `FD-199`,
 - **New roster rows:** none in [[arcs/emitted-speed-arc]]. The owed work
   outside this element is `enforcement/N84` (R1) and `lowering-and-emit/LE50`
   (R2), each another lane's row, cited only.
-- **Related:** [[arcs/emitted-speed-arc]], [[arcs/enforcement-arc]] `N6`, `N8`,
+- **Related:** `E325` ([[arcs/parts/lowering-and-emit-LE60]]), [[arcs/emitted-speed-arc]], [[arcs/enforcement-arc]] `N6`, `N8`,
   `N13`, `N14`, `N15`, `N23`, `N43`, `N50`, [[decisions/decision-preserve-check]],
   [[banks/erasure]], [[records/findings]] `FD-51`, `FD-199`, `FD-200`.
 
@@ -722,7 +737,7 @@ in each row below except `f7`.
 | `f2` | at a `q=0` domain of a local head, `(k (g n) n)` | accepts | 124 | `f2c`: 7 |
 | `f3` | in a `q=0` `let` value | accepts | 7 | |
 | `f4` | in a `q=0` constructor field, `(box (g n) 7)` | accepts | 124 | `f4c`: 7 |
-| `f6` | at a `q=0` domain of a lambda head | accepts | 124 | `f6c`: 7 |
+| `f6` | at a `q=0` domain of a local head holding a lambda's closure | accepts | 124 | `f6c`: 7 |
 | `f7` | called directly | accepts | 124 | |
 
 The kernel scales an argument by its domain's quantity at any head
@@ -822,3 +837,87 @@ and §6 its gate rows.
 
 **Next step.** The session answers FLAG 1 by a `revisit` of this design, then
 this design is re-audited at DESIGN level on that delta.
+
+## 9. Design re-audit, 2026-11-18, the third
+
+`pipeline-audit` at DESIGN level on §8's FLAG 1, at `bf673427`, on
+`bin/chirality-bin` sha256 prefix `5c559476497caa011f07296f`. **Verdict:
+PASS.** The row mints with its blocking condition `E325` built. `lib/` and the
+binary are unchanged since `7dda471a`, where §8 ran, so §8's line citations
+stand.
+
+**FLAG 1 is answered by `E325`.** `lowering-and-emit/LE60` took the repair
+(its second branch), audited PASS on `E322`'s shape
+(`docs/arcs/parts/lowering-and-emit-LE60.md` §8) and minted `E325`
+(`docs/elements/ledger.md:578`, `docs/elements/catalog.md:756`): closure
+conversion writes 0 at each `q0` argument of a local head's dispatch, and `q0`
+constructor fields leave the cell. Its blocking condition is `E322` built.
+
+**The probes on the combined prototype.** `G1`, LE60's `E322` plus `LE60`
+compiler (session scratchpad `le60b/G1`), against the shipped binary, each
+compile and run under `tools/contain/contain.sh -m 1024 -t 900`, one at a
+time, peak 17 MB, outputs in `x12r3/` beside §8's `x12rr/`:
+
+| probe | shipped | `G1` | `G1` ELF against its control |
+|---|---|---|---|
+| `f1`, `f3` | 7 | 7 | |
+| `f2` | 124 | 7 | byte-identical to `f2c` |
+| `f4` | 124 | 7 | byte-identical to `f4c` |
+| `f6` | 124 | 7 | byte-identical to `f6c` |
+| `f7`, called directly | 124 | 124 | |
+| `f2c`, `f4c`, `f6c` | 7 | 7 | |
+
+On `G1` no lowered code in `f2`, `f4` or `f6` names `g`: each ELF equals the
+one where `(g n)` is a literal. So under `E325` a `q0` grade is a fact about
+the lowered code at all three positions, and no probe shows a `q0`-graded
+global called at run time. `f7` keeps its call, as it must. The shipped
+binary's three ELFs differ from their controls by 556, 498 and 603 bytes.
+
+**The gate rows on `G1`.**
+
+- *Zero agreement on the compiler.* `G1` compiling HEAD's blob gives a binary
+  byte-identical to the shipped one, since the compiler holds no local head
+  called at a `q0` domain and no `q0` field
+  (`docs/arcs/parts/lowering-and-emit-LE60.md:164-175`), so the compiler's
+  pool and the row's inputs do not move.
+- *Erasure.* `decision-global-grade-quantity` §8's `p2c` (an erased value
+  reference at a local head) and `p4c` (at a global head) carry `g`'s constant
+  twice on `G1` as on the shipped binary, `p5c` (unreferenced) once and `p7c`
+  (called) once. `E325` blanks the argument and leaves the dispatch copy
+  closure conversion builds for a value reference, so the row's premise holds
+  as §6 states it; the pool's `i-call` count beside the grade is the SPEC's to
+  measure.
+- *The lowering's erasure.* `f2`, `f4` and `f6` are added as gate rows: they
+  pass on `G1` and convict the shipped lowering under the zero row.
+
+**Citations.** The rulings the row sits under, `records/author-calls.md:760`
+with its direction, `docs/decisions/decision-global-grade-quantity.md` and
+`:781`, say what §1 and §5 say. `docs/arcs/enforcement-arc.md:1691` is
+`enforcement/N84`, another lane's row, blocked on this mint and `LE50`, cited
+only. `docs/banks/erasure.md:78` changed under its doc-audit (`f68e4aae`).
+`lib/typing/kernel.chiral:1101-1105`, `:1212`, `:1430-1441`, `:710-714`, `:252`,
+`lib/lowering/compile-front.chiral:155-161`, `:169`, `:175-181`, `:199-208` and
+`lib/lowering/upper/lower.chiral:309`, `:394` were opened at HEAD and hold, as
+do the ledger, catalog, arc and `records/` lines §2 to §6 cite.
+
+**FIXes.**
+
+- §1 gains the two rulings it lacked: the decision note and `:781`.
+- §2's bank line reads shard A as the bank now states it.
+- §2's stage table names `E325` on the peel's erased-argument row.
+- §6: the erasure row's ⚑ names `E325` and drops "lambda head"; a gate row for
+  `f2`, `f4` and `f6`; Order reads "Blocking condition: `E325` built"; the
+  ledger row gains the fixtures, the mutant and the blocking condition, and
+  `E325` in its owner cell; Related names `E325`.
+- §8's `f6` row read "a lambda head". Its head is the local `k` holding a
+  lambda's closure, the same rewrite as `f2`
+  (`docs/arcs/parts/lowering-and-emit-LE60.md` §2); a lambda in head position
+  is refused by name (`f8`).
+- Frontmatter `status: blocked` to `draft`.
+
+**Prior art.** No new query. LE60's catalog row carries the erasure precedent
+(`FD-64`); §8's owed Idris 2 question is unneeded, since the repair leans on
+the tree's own kernel rules.
+
+**Next step.** Mint the row (`pack.py emitted-speed/X12 --mint`), then
+`design-to-spec`, whose build waits on `E325` built.
