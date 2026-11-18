@@ -11,7 +11,7 @@
 - measured: RE-MEASURED 2026-09-06: unchanged, and the residue the 2026-09-06 partial re-run left is settled. `bash tools/test/check-cli.sh` reads **12 passed, 0 failed**, exit 0: the 7 assertions this row counted plus 5 mutant rows added 2026-09-05, so the CASE list is still the same 7 and the gate grew only by falsifiers. Read case by case, the 4 negatives are `linear cap used twice` and `linear cap dropped` (both wanting `linear binder usage mismatch`), `arity / type mismatch` (wanting `type mismatch`) and `unknown name`. All three messages are produced in `lib/typing/diag.chiral`, at `:364`, `:359` and `:419-423`, which is the typing front end. **Zero of the 4 reaches an emit-stage refusal**, so the claim holds in full and the row stays OPEN.
 - evidence: re-runnable: `bash tools/test/check-cli.sh` reads 12 passed, 0 failed and exits 0; its 4 negative cases are `tools/test/check-cli.sh:68-79`. `grep -n 'linear binder usage mismatch\|"type mismatch\|"unknown name' lib/typing/diag.chiral` puts all three refusal messages in the typing diagnostics. `tools/test/check-cli.sh`, `lib/typing/diag.chiral`
 - checked:  2026-09-06
-- owner:    none
+- owner:    `baseline-alignment/AL1`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-04
 
 ### PRB-02 three failure classes collapse into one exit code
@@ -25,7 +25,7 @@
 - measured: RE-MEASURED 2026-09-06: unchanged. `lib/lowering/compile-all.chiral` still maps all three failure classes onto one constructor: `fr-err` at `:21`, `br-err` at `:24` and `elf-err` at `:42`, each becoming `ca-err`. `prog/compiler.prog` maps every `ca-err` to exit 1, so a parse failure, a lowering failure and an emit failure are indistinguishable to a caller reading the exit code.
 - evidence: re-runnable: `grep -n 'fr-err\|br-err\|elf-err' lib/lowering/compile-all.chiral` returns `:21`, `:24`, `:42`, each mapping to `ca-err`. `lib/lowering/compile-all.chiral`
 - checked:  2026-09-06
-- owner:    none
+- owner:    `baseline-alignment/AL2`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-05
 
 ### PRB-03 `cmd_check` greps blob source text for the entry def
@@ -39,7 +39,7 @@
 - measured: `cmd_check` does `grep -q '(def compile-main' "$blob"` before appending a trivial entry. Same bug class, unfixed. LATENT rather than live: `grep -rn '(def compile-main' lib prog tools bin` returns 20 hits and every one is a real top-level definition at column 0. No file in the tree currently carries the string inside a comment or a string literal. A comment mentioning the form would suppress the appended entry and make the check fail on a file that has no entry.
 - evidence: `bin/chirality:171-172`, `bin/chirality-resolve.sh:94-98`
 - checked:  2026-09-01
-- owner:    none
+- owner:    `baseline-alignment/AL2`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-07
 
 ### PRB-04 testing-floors still lists the cut external floors
@@ -81,7 +81,7 @@
 - measured: RE-MEASURED 2026-09-05, unchanged: `find . -name '*.profile'` outside `.git` returns nothing. Zero files. Grepping `bin/` and `tools/test/run-tests.sh` for `.profile` returns three hits and all three are the prose that excludes it from probing. Nothing in the build reads one. The `(profile ...)` form that is actually used is a top-level clause inside a `.chiral` file, parsed at `lib/surface/parse.chiral:717`, which is a different thing from the extension. RE-VERIFIED 2026-09-07 after `MAP.md` gained a `docs/translations/` row: the insertion lands at `:144`, below both cited lines, and `MAP.md:12` and `:23` read exactly as quoted. Substance unchanged.
 - evidence: `MAP.md:12`, `MAP.md:23`, `bin/chirality-resolve.sh:51`, `lib/surface/parse.chiral:717`
 - checked:  2026-09-07
-- owner:    none
+- owner:    `baseline-alignment/AL4`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-10
 
 ### PRB-07 "The two binaries" names one binary and one shell script
@@ -95,7 +95,7 @@
 - measured: `git ls-files bin/` returns three files. `bin/chirality` is a bash script, `bin/chirality-resolve.sh` is a bash library, and `bin/chirality-bin` is the one committed binary. RE-MEASURED 2026-09-05: **12** top-level `.prog` roots under `prog/` and **102** `.prog` files in total. ⚑ The 6 and the 96 this row carried were taken 2026-09-01 and both grew; the shape it names did not change. `bin/chirality` has no `build` subcommand: the build-new, test, promote rule lives only as prose in CLAUDE.md. RE-VERIFIED 2026-09-07 after `MAP.md` gained a `docs/translations/` row: the insertion lands at `:144`, below the cited span, and `MAP.md:89-92` still carries `The two binaries` with both entries. Substance unchanged.
 - evidence: `MAP.md:89-92`, `bin/chirality:210-219`
 - checked:  2026-09-07
-- owner:    none
+- owner:    `baseline-alignment/AL5`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-11
 
 ### PRB-08 four of six top-level roots have the identical 58-module closure
@@ -109,7 +109,7 @@
 - measured: RE-MEASURED 2026-09-06 and **the shape has changed: the four are no longer identical.** Counting `^(end-module "` markers per root: `test-runner` 65, `prose-lint` 63, and `wield`, `paren-audit` and `compiler` at 62 each. Twelve roots build in total, and the small ones are far below: `optimizer-census` 37, the three E185-E188 sweeps 27, `resolve` 15, `e196-encoding-sweep` 5, `e197-recording-sweep` 3. This row recorded four of six at an identical 58. **Three still coincide at 62**, so the concern holds in weakened form: a tool that ships the whole compiler closure misrepresents the architecture, and `binary-split/B1` owns it.
 - evidence: re-runnable: `. bin/chirality-resolve.sh; for r in prog/*.prog; do chirality_blob_file "lib:prog" $r | grep -c '^(end-module "'; done`. `docs/arcs/binary-split-arc.md`
 - checked:  2026-09-06
-- owner:    none
+- owner:    `baseline-alignment/AL7`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-16
 
 ### PRB-09 the reader collision was routed around locally
@@ -123,7 +123,7 @@
 - measured: RE-MEASURED 2026-09-06: unchanged. `lib/module/resolve.chiral` still carries `slurp-fd` (4 occurrences) and `lib/lowering/compile-all.chiral` still defines its own `read-fd-all` (1). The collision was routed around by a local rename rather than by giving the reader one home, which is `binary-split/B1`'s subject: a text tool cannot import the reader without importing the compiler.
 - evidence: re-runnable: `grep -c slurp-fd lib/module/resolve.chiral` returns 4; `grep -c read-fd-all lib/lowering/compile-all.chiral` returns 1. `docs/arcs/binary-split-arc.md` row `B1`
 - checked:  2026-09-06
-- owner:    none
+- owner:    `binary-split/B1`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-17
 
 ### PRB-10 a citation inside a source comment is read by no gate
@@ -137,7 +137,7 @@
 - measured: RE-MEASURED 2026-09-07: **still true, the count held, and both gate citations drifted.** `lib/` and `prog/` comments carry **75** line-numbered citations across **35** files, the same figure taken 2026-09-06 and up from the 59 across 34 this row opened with. `check_g` moved from `:379` to `:407` and `check_r` from `:443` to `:471`, +28 lines each under the `Owed` class `d5b8fad` inserted at `:106`; `git diff d5b8fad^ HEAD` touches neither function body. Both still iterate `doc_tier()` at `:174`, which walks `docs/**/*.md` and nothing else, and both still require the citation inside a backtick code span, so not one of the 75 is read by any gate. AK, the one check added since this row was last measured, reads `records/author-calls.md` and widens the corpus by nothing.
 - evidence: re-runnable: `grep -rhoE '[a-z0-9_/-]+\.(chiral|prog):[0-9]+' --include='*.chiral' --include='*.prog' lib/ prog/ | wc -l` returns 75, and the same with `-rl` returns 35. `tools/ledger-lint/ledger-lint.py:407` (check G), `:471` (check R), `:174` (`doc_tier`, the docs-only walk both use); commits `d5b8fad`, `e3ecd85`
 - checked:  2026-09-07
-- owner:    none
+- owner:    `baseline-alignment/AL3`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-19
 
 ### PRB-11 294 doc citations name a path that does not exist
@@ -151,7 +151,7 @@
 - measured: **RE-MEASURED 2026-09-07: the figure that matters held and the corpus gained two.** `ledger-lint --census` reports **4,655 line-numbered spans and 3,063 resolving to a file on disk**, so **1,592 do not resolve**, the same 1,592 measured 2026-09-06 against 4,653 and 3,061. Neither commit touched the instrument: the tool at `d5b8fad^` prints the identical census over this tree, and `git diff d5b8fad^ HEAD` leaves `_find_src` and `check_g` alone. `_find_src` drifted from `:369` to `:397`, +28 lines under the new `Owed` class at `:106`. The class is unchanged: pre-migration paths (`scaffold/lib/...`, `chirality/...`) and basenames whose file was deleted, which G and R skip by design so the gate stays silent on them. ⚑ `docs/goals/presentability.md:96-97` still states the 294 and LIM-06's 161 as live figures, in a document this row may not edit. Reported and left standing.
 - evidence: re-runnable: `python3 tools/ledger-lint/ledger-lint.py --census` prints 4655 spans and 3063 resolving. The same run against `git show d5b8fad^:tools/ledger-lint/ledger-lint.py` prints the identical figures. `tools/ledger-lint/ledger-lint.py:397` (`_find_src`), `.planning/MIGRATION-MAP.tsv`, `docs/goals/presentability.md:96-97`; commits `d5b8fad`, `e3ecd85`
 - checked:  2026-09-07
-- owner:    none
+- owner:    `baseline-alignment/AL3`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-20
 
 ### PRB-12 34 citations under `docs/examples/` are stale, and repointing them is a policy call
@@ -251,7 +251,7 @@
 - evidence: re-runnable: `printf '(target Svc (require run (-> I64 I64)))
 (def run I64 7)' > /tmp/t.chiral && ORIG_DIR=/tmp bin/chirality check /tmp/t.chiral` exits 0. `docs/banks/profile.md`, `MAP.md:5`, `tools/test/profile-target.sh` (phase 4, which tests parsing and not conformance)
 - checked:  2026-09-05
-- owner:    none
+- owner:    `baseline-alignment/AL8`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-29
 
 ### PRB-19 the file kind is never checked
@@ -266,7 +266,7 @@
 - evidence: re-runnable: `printf '(def computed (-> I64 I64) (lam (n) n))
 (def compile-main (-> I64 I64) (lam (n) (computed 7)))' > /tmp/t.manifest && ORIG_DIR=/tmp bin/chirality compile /tmp/t.manifest && /tmp/t` exits 7. `MAP.md:5`, `:12`, `:35-40`, `bin/chirality-resolve.sh`, `lib/module/loader.chiral`
 - checked:  2026-09-05
-- owner:    none
+- owner:    `enforcement/N46` (the `.port` half; the `.manifest` half is `file-types/K1`), homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-30
 
 ### PRB-20 a bank refutes a real gap with a command that does not exist
@@ -294,7 +294,7 @@
 - measured: RE-MEASURED 2026-09-06: still true, and the citation moved. `tools/test/run-tests.sh:179` reads `case "$rb" in *_reject_*) r_skip=$((r_skip+1)); continue ;; esac`, so phase 7 counts every reject root as skipped instead of asserting that it fails. The line was `:174` when this row was written.
 - evidence: re-runnable: `grep -n '_reject_' tools/test/run-tests.sh` returns the skip at `:179`
 - checked:  2026-09-06
-- owner:    none
+- owner:    `baseline-alignment/AL8`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-32
 
 ### PRB-22 33 of 50 port crossings take no capability
@@ -308,7 +308,7 @@
 - measured: 33 of the 50 `extern` declarations under `lib/ports/` take no capability argument. `write-fd 1 <bytes>` writes to stdout while holding nothing. `mmap`, `mprotect`, `signal`, `socketpair` and `open-rw` are in the same list. The ports floor is a naming and routing boundary, which BA-12 records from the byte-cost side; this row is the authority side.
 - evidence: `lib/ports/*.port`
 - checked:  2026-09-01
-- owner:    none
+- owner:    `enforcement/N29`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-33
 
 ### PRB-23 `Clock` and `Timer` are uninhabited
@@ -322,7 +322,7 @@
 - measured: every extern in the port consumes a `Clock` or `Timer` and none produces one, and the port types have no constructor, so no program can obtain either. `lib/runtime/supervisor.chiral` is uncallable for the same reason. The discipline is vacuously satisfied: it cannot be violated because it cannot be used.
 - evidence: `lib/ports/clock.port`, `lib/runtime/supervisor.chiral`
 - checked:  2026-09-01
-- owner:    none
+- owner:    `clock/TI1` (acquisition waits on `records/author-calls.md:754`), homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-34
 
 ### PRB-24 `str-sub` reads past the end of its string and reports the read length
@@ -364,7 +364,7 @@
 - measured: RE-MEASURED 2026-09-06: unchanged. `/workspace/manas/.planning/METIS-PORT-SPEC.md` is still on disk and the citations still point outside this repository, into another tree's untracked working material. A fresh clone of chirality alone cannot follow any of them.
 - evidence: re-runnable: `ls /workspace/manas/.planning/METIS-PORT-SPEC.md` succeeds from this box and would not from a fresh clone. `docs/elements/catalog.md:222`, `docs/examples/E133-manas-core-types.md:37`
 - checked:  2026-09-06
-- owner:    none
+- owner:    `records/author-calls.md:189-191` (the METIS-PORT-SPEC re-grounding call, carried as FLAG 2 of `docs/arcs/orchestration-engine-arc.md`), homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-38
 
 ### PRB-27 E173's SPEC mutant M3 is inert, because termination is not enforced
@@ -406,7 +406,7 @@
 - measured: RE-MEASURED 2026-09-06: **CONFIRMED, unchanged in substance, and the ledger citation has drifted 33 lines.** The SEEDED **Refinement types** row now sits at `docs/definitions/status-ledger.md:188`; `:155` holds a different row. Its text is verbatim what this row quotes, path-sensitivity over a constant and over a bare in-scope variable, with `a comparison-guarded branch learns the bound it proves`, and it still closes by recording that no phase exercises the refinement fragment. **The refusal reproduces in the fixture that surfaced it.** Substituting the inline spelling for the `max` call at `tools/test/samples/e173_matcher.prog:110` makes the file fail `bin/chirality check` at **exit 1** with `load: cannot prove refinement`, while the unmodified fixture passes at exit 0. Reduced to two parameters, `(def mx (-> I64 I64 I64) (lam (hi sz) (let ((hi2 (case (<i hi sz) (true sz) (false hi)))) hi2)))` fails identically, and the same `case` returned directly as the body of the `let` passes at exit 0, so FD-02's condition list holds unchanged. `lib/prelude/prelude.chiral:153` still declares `(def max (-> I64 I64 I64)` and the E173 fixture still routes through it. `lib/typing/refine.chiral` is unmoved. One workaround citation drifted: the e173 comment spans `:100-105` with `mx-go` at `:106-118`, where this row cited `:100-107`. `prog/paren-audit.prog:103-107` is exact. PRB-48 re-measured the two-line-minimum half of the same family on 2026-09-06 and confirmed it. The tension this row states is untouched, and FD-02's three coherent fixes still make it a blueprint before a patch.
 - evidence: re-runnable: `grep -n 'Refinement types' docs/definitions/status-ledger.md` returns 188. A file holding `(import "prelude/prelude")` then `(def mx (-> I64 I64 I64) (lam (hi sz) (let ((hi2 (case (<i hi sz) (true sz) (false hi)))) hi2)))` fails `bin/chirality check` at exit 1 with `load: cannot prove refinement`; the same def with the outer `let` dropped, returning the `case`, passes at exit 0. `bin/chirality check tools/test/samples/e173_matcher.prog` exits 0, and the same file with `(max hi (length Thread ts1))` at `:110` rewritten to the inline `case` exits 1. `docs/definitions/status-ledger.md:188`, `lib/typing/refine.chiral`, `lib/prelude/prelude.chiral:153`, `tools/test/samples/e173_matcher.prog:100-105`, `:106-118`, `prog/paren-audit.prog:103-107`, `records/findings.md` FD-02
 - checked:  2026-09-06
-- owner:    none
+- owner:    `checker-core/CK48`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     BA-41
 
 ### PRB-30 the transport gap is stated in three names, and two of them stopped being externs
@@ -505,7 +505,7 @@
 - measured: REFUTED, and RE-MEASURED 2026-09-06: the compile-only verdict line is now `:422`, having been `:298` when this row refuted the `:280` it was filed against. `run_phase 18` is at `:284`. The quoted text stays correct and only the citation was ever wrong, which is the EN-03 class: a line number that moved.
 - evidence: re-runnable: `grep -n 'roots built' tools/test/run-tests.sh` returns `:422`; `grep -n 'run_phase 18' ...` returns `:284`
 - checked:  2026-09-06
-- owner:    none
+- owner:    `baseline-alignment/AL3`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     EN-04
 
 ### PRB-37 the zero-importer count is definition-dependent and the definition is not stated
@@ -519,7 +519,7 @@
 - measured: CONFIRMED, but only under the definition where an importer is a file under `lib/` or `prog/`. Counting importers within `lib/` alone gives 27 modules and 4,769 LOC. Counting importers anywhere in the repo gives 17 modules and 1,828 LOC, the one-module difference being `protocol/render-doc`, whose sole importer is `tools/test/samples/e158_render.prog`. Three defensible definitions, three different numbers, and the figure is quoted without the one it used. State the definition wherever the number is used.
 - evidence: `records/lane-a-record.md:144`, `lib/protocol/render-doc.chiral`, `tools/test/samples/e158_render.prog`
 - checked:  2026-09-01
-- owner:    none
+- owner:    `baseline-alignment/AL6`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     EN-05
 
 ### PRB-38 the four diagnostic classes reproduce, and the instrument is a probe
@@ -677,7 +677,7 @@
 - measured: RE-MEASURED 2026-09-06: **CONFIRMED, and the earlier finding that the fixture no longer parses is itself refuted.** `<i` is live. `lib/prelude/prelude.chiral:65` declares `(extern <i (-> I64 I64 Bool))`, and `prog/paren-audit.prog:110` calls it inside a file that passes `chirality check` at exit 0. The `load: unknown name <i` that run hit came from a fixture missing `(import "prelude/prelude")`, so it measured the import and never reached the checker. With the import the trigger reproduces exactly: `(def pa-min (=> I64 I64 I64) (lam (a b) (let (m (case (<i a b) (true a) (false b))) m)))` fails at `load: cannot prove refinement`, exit 1. All four conditions FD-02 named still gate it, each removed on its own and each then passing at exit 0: dropping the `let` and returning the `case` directly, handing the `Bool` in as a parameter instead of computing it, and returning the literals `1` and `2` from the arms. `cond` fails identically, as FD-02 recorded, since it desugars to `case`. The refusal site is unmoved by E182's 2026-09-02 pass over the same file: `lib/typing/kernel.chiral:1439-1440` still collapses two refusals into one `jg-refine-unproved`, and `unann-lit` (`:1426-1427`) answers `some` only for an integer literal or an annotation over one, so a `case` term reaches the `none` arm at `:1440`. `lib/typing/diag.chiral:454` renders that arm `cannot prove refinement`. The workaround stands with its comment at `prog/paren-audit.prog:103-110`.
 - evidence: re-runnable: a file holding `(import "prelude/prelude")` then `(def pa-min (=> I64 I64 I64) (lam (a b) (let (m (case (<i a b) (true a) (false b))) m)))` fails `bin/chirality check` at exit 1 with `load: cannot prove refinement`; the same def with the `let` dropped, returning the `case` directly, passes at exit 0. `bin/chirality check prog/paren-audit.prog` exits 0. `lib/prelude/prelude.chiral:65`, `lib/typing/kernel.chiral:1426-1440`, `lib/typing/diag.chiral:454`, `prog/paren-audit.prog:103-110`, `records/findings.md` FD-02
 - checked:  2026-09-06
-- owner:    none ⚑ *2026-11-08: `checker-core/CK48` owns it; `CK39` narrows it at refined wants.*
+- owner:    `checker-core/CK48`, homed 2026-11-18 by the minor-hole triage; was none ⚑ *2026-11-08: `checker-core/CK48` owns it; `CK39` narrows it at refined wants.*
 - from:     FD-02
 
 ### PRB-49 the closure refusal is about a bare lambda, not about capture
@@ -721,7 +721,7 @@
 - measured: on the stated hardware (no TPM, no IOMMU relied on) DMA write is arbitrary physical memory write, which is a routine path to CPU code execution: overwrite kernel text, a function pointer or a page-table entry. PCILeech, which §2 names as the in-scope tool, ships kernel implants that do exactly this. So the out-of-scope list is a consequence of a power the model grants rather than a power the attacker lacks, and the document's own §1 supplies the verdict, that N layers sharing one dependency collapse to one. What survives intact is the whole model against a **read-only** DMA adversary, the evil-maid and Thunderbolt-snapshot case: register root, derive-not-store, the interrupt-disabled window and every §4 confidentiality multiplier are sound there. Three edits are owed and none applied: split §2 into A_read and A_write with a guarantee per half, move write/tamper/rollback out of the confidentiality stack into an integrity section whose verb is *detect*, and say that A_write requires the IOMMU the document lists as optional.
 - evidence: `docs/definitions/secure-datum-model.md` §1, §2, §4, `.planning/FINDING-datum-model-write-adversary-2026-08-31.md`
 - checked:  2026-09-01
-- owner:    none. Document-tier, not an element. If the split becomes a language obligation, that mints a row. ⚑ FD-07 is on the ownership-and-trust track, which is [[goals/ownership-and-trust]], deferred out of scope for *work* on 2026-08-31. The row is here because the document is in the reader-facing tier and is wrong today. Deferred is not deleted: `.planning/FINDING-datum-model-write-adversary-2026-08-31.md` stays where it is.
+- owner:    `key-custody/KC60`, homed 2026-11-18 by the minor-hole triage; was none. Document-tier, not an element. If the split becomes a language obligation, that mints a row. ⚑ FD-07 is on the ownership-and-trust track, which is [[goals/ownership-and-trust]], deferred out of scope for *work* on 2026-08-31. The row is here because the document is in the reader-facing tier and is wrong today. Deferred is not deleted: `.planning/FINDING-datum-model-write-adversary-2026-08-31.md` stays where it is.
 - from:     FD-07
 
 ### PRB-52 the demanded statement is prose, and the judgment's decomposition is unreached
@@ -735,7 +735,7 @@
 - measured: RE-MEASURED 2026-09-06: unchanged. `lib/typing/kernel-core.chiral:28` still reads `(data SpecRule () (spec-rule (form JForm) (name Str) (statement Str)))`, so the artifact the whole certificate scheme's non-vacuity rests on is unstructured prose. `independent-judgment/J5` owns the fix and the arc rosters it.
 - evidence: re-runnable: `grep -n spec-rule lib/typing/kernel-core.chiral` returns `:28` with `(statement Str)`. `lib/typing/reflect-floor.chiral:16`, `docs/definitions/certificate-discipline.md`
 - checked:  2026-09-06
-- owner:    none
+- owner:    `independent-judgment/J5`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     FD-09
 
 ### PRB-53 the effect row is supplied to lowering rather than derived by it
@@ -778,7 +778,7 @@
 - measured: RE-MEASURED 2026-09-06: still true for `mutant.sh`, and the surrounding count moved. `run-tests.sh` now carries **21** dispatch lines against 13 when this row was written, and none names `mutant.sh`. It declares `not-a-phase:` as a sourceable library plus a matrix driver a person runs by hand, which is a structural reason rather than a pending number.
 - evidence: re-runnable: `grep -c '^run_phase' tools/test/run-tests.sh` returns 21; `grep -n mutant.sh tools/test/run-tests.sh` returns nothing
 - checked:  2026-09-06
-- owner:    none
+- owner:    `enforcement/N44`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     GA-01
 
 ### PRB-56 profile-target.sh licenses one of its 31 rows
@@ -792,7 +792,7 @@
 - measured: `bash tools/test/profile-target.sh` reports **31 passed, 0 failed** in 1.85 s. Nine rows are positive, twenty-two are refusals. The script declares zero mutants of its own: it has no `mutant`, `poison` or scratch-tree helper anywhere. One declared mutant in `mutant.sh` reaches it, `port-purity-off`, and running it turns exactly **one** row red, `port is PURE (does not cross)`, leaving 30 passed. So 30 of the 31 rows have no run falsifier anywhere in the tree, and GA-03 is one measured consequence. ⚑ RE-MEASURED 2026-09-05 and PARTLY CLOSED, which is not closed. `ba62549` gives `profile-target.sh` a mutant block, three new rows and three mutants, so the count is 23 of 34 rows reddened by something, where it was 1 of 31. The count is honest and the coverage is not what the count looks like. TWENTY of the twenty-three come from ONE COARSE MUTANT, `known-clause-refuses-all`, which makes no profile clause head recognisable and reddens seven positives and thirteen refusals together. What that establishes is that those rows RUN and that the manifest path is load-bearing. It does not establish that any one row's own message is what holds it up. The two discriminating mutants redden one row each, `port-purity-off` and `total-clause-dead`. ELEVEN ROWS ARE REDDENED BY NOTHING: `target with one requirement`, `target with several requirements`, `profile with one clause`, `profile name is not a symbol`, and the seven `top_target` refusals. LEFT OPEN on the churn, measured rather than guessed: each of the eleven wants its own message-rename mutant and its own compiler build, eleven builds at about 2.4 s plus eleven legs at about 2 s, on a phase that cost 2 s before this block and 27 s after it. The residue is named at the head of the file's own mutant block, so the next author reads it there instead of rediscovering it.
 - evidence: `tools/test/profile-target.sh:6-12`, `:57-121`; `tools/test/mutant.sh:192-195`; after the partial repair `tools/test/profile-target.sh:196-205`, `:268-278`
 - checked:  2026-09-05
-- owner:    none
+- owner:    `enforcement/N45`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     GA-04
 
 ### PRB-57 the profile's memory discipline is stored and read nowhere
@@ -806,7 +806,7 @@
 - measured: RE-MEASURED 2026-09-06: unchanged in shape. `mk-profile` appears in four modules, one construction at `lib/surface/parse.chiral` and destructurings in `lib/typing/kernel.chiral` (2), `lib/typing/totality-check.chiral` and `lib/lowering/compile-front.chiral`. The memory discipline the profile carries is stored and no consumer reads it, so `(memory linear|region)` parses, validates and changes nothing.
 - evidence: re-runnable: `grep -rc 'mk-profile' --include='*.chiral' lib/ prog/` returns four nonzero files. `lib/surface/parse.chiral`, `lib/typing/kernel.chiral`
 - checked:  2026-09-06
-- owner:    none
+- owner:    `memory-discipline/M5`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     GA-08
 
 ### PRB-58 four phase scripts have no dispatch line
@@ -834,7 +834,7 @@
 - measured: RE-MEASURED 2026-09-06: still true, and the shell count grew. `grep -rIn 'resolve\.prog'` outside the file itself returns **2** hits, both prose, so nothing executes it. Meanwhile **25** files under `tools/` and `bin/` source `bin/chirality-resolve.sh`, against the fifteen this row recorded. The chirality provider is live as a library and dead as a tool, and the shell one it would replace is reached more widely than when this was written.
 - evidence: re-runnable: `grep -rIn 'resolve\.prog' --include='*.sh' --include='*.chiral' --include='*.prog' .` returns 2 prose hits; `grep -rl 'chirality-resolve' tools/ bin/ | wc -l` returns 25. `prog/resolve.prog:1-20`, `bin/chirality-resolve.sh`
 - checked:  2026-09-06
-- owner:    none
+- owner:    `lowering-and-emit/LE45`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     TC-03
 
 ### PRB-60 `prog/paren-audit.prog` has no consumer and the Python it replaces is live
@@ -848,7 +848,7 @@
 - measured: RE-MEASURED 2026-09-07: unchanged, and two of the three doc citations drifted. `wc -l` reads `prog/paren-audit.prog` at 244 and `tools/paren-audit/paren-audit.py` at 154, the figures this row recorded. Nothing invokes the chirality port: a grep for `paren-audit.prog` over `lib/`, `prog/`, `tools/` and `bin/` returns its own two usage-header lines `:7` and `:8` plus the `tools/README.md:12` row that names it, and no invocation. That README row still reads the Python as running unchanged with equivalence **unverified**, so it is not retired and not deletable, and its line number holds. The two other doc citations moved: the zero-python claim now sits at `docs/arcs/zero-python-arc.md:123-125` under "Resume state" while `:97-99` holds the E33/E105 supply table, and the self-tooling claim now sits at `docs/goals/self-tooling.md:76-77` while `:67-68` holds an honest limit about `.manifest`. Its usage line, `prog/paren-audit.prog:7`, still needs a directory walk it does not have: `find lib prog -name '*.chiral' | chirality run prog/paren-audit.prog`. The differential run that would retire the Python has still never been taken.
 - evidence: re-runnable: `wc -l prog/paren-audit.prog tools/paren-audit/paren-audit.py` returns 244 and 154; `grep -rn 'paren-audit.prog' lib/ prog/ tools/ bin/` returns three hits, none of them a call. `prog/paren-audit.prog:1-10`; `tools/README.md:12`; `docs/arcs/zero-python-arc.md:123-125`; `docs/goals/self-tooling.md:76-77`
 - checked:  2026-09-07
-- owner:    none
+- owner:    `zero-python/Z6`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     TC-04
 
 ### PRB-61 `lib/text/matcher.chiral` is 602 lines and three documents say 533
@@ -876,7 +876,7 @@
 - measured: RE-MEASURED 2026-09-07: **the source measurement is unchanged and the second half's cause has moved. `c763f11` puts BLAKE2s outside the quantum finding: it stands on security grounds, and §11's architecture is what displaces it.** `lib/protocol/apc.chiral` is still unmoved since `5856c85` on 2026-08-31: `fnv1a-go` at `:126`, `fnv1a` at `:130`, `hex16-go` at `:133` and `hex16` at `:137` under the header at `:122`, giving the span `:122-137`, with `block-id` at `:141-147` and both `:227` and `:244` still reading `(case (str-eq id (block-id node))`. The five `sha256sum` pin sites hold at `tools/test/doc.sh:595`, `face.sh:547`, `row.sh:665`, `pretty.sh:484` and `render-doc.sh:506`, with the comment at `render-doc.sh:514` making six lines; `records/tooling-classification.md:348-350` still carries 444, 547, 645, 379 and 482, so four of the five figures are drifted and `face.sh:547` alone is exact. "Step 3: BLAKE2s (slice 3)" holds at `docs/elements/specs/N01-crypto-kernels-SPEC.md:187`, and `docs/arcs/native-protocol-arc.md:60` still carries the MARKED 2026-09-06 pre-quantum banner with slices 3 and 4 open. ⚑ **§1 of `.planning/CRYPTO-MODEL.md` now grades each primitive against a quantum adversary.** The table at `:42-48` reads X25519 **genuinely dead** to Shor, Ed25519 dead on the same curve, ChaCha20 and Poly1305 standing, and **BLAKE2s at `:48` "stands on security grounds"**. `:50-54` concludes that exactly one of N1's four slices is retired by the security finding, that slice 4 is that one, and of slice 3 that it is "displaced by §11's architecture, which makes a digest a configuration of our own machine. Shor and Grover have no part in that displacement." So **the row's second half is true on its facts and was wrong on its reason**: BLAKE2s is still the specced kernel and a live re-scope still proposes to replace it, and that replacement is now an architecture and redundancy call. `:56-60` says the same of `C1`, which §1 re-reads as a cost question. ⚑ **Three of this row's `.planning/CRYPTO-MODEL.md` citations drifted under `c763f11`'s 122 insertions.** §2's layer 2 sponge row moved `:42` → `:68`, the §12 BLAKE2s-and-X25519 row `:304` → `:406`, and the collision-resistant-digest row `:305` → `:407`. The distinction the row exists to draw survives every reading: `lib/` holds a content hash and holds no cryptographic one, so the row stays **OPEN**.
 - evidence: re-runnable: `grep -n '(def fnv1a\|(def hex16\|(def block-id' lib/protocol/apc.chiral` returns 126, 130, 133, 137 and 141. `grep -n 'stands on security grounds' .planning/CRYPTO-MODEL.md` returns 48. `grep -n 'no part in that displacement' .planning/CRYPTO-MODEL.md` returns 54. `grep -n 'collision-resistant digest' .planning/CRYPTO-MODEL.md` returns 407. `grep -n 'Step 3: BLAKE2s' docs/elements/specs/N01-crypto-kernels-SPEC.md` returns 187. `grep -n 'MARKED 2026-09-06' docs/arcs/native-protocol-arc.md` returns 60. `grep -rn 'sha256sum' tools/test/*.sh` returns six lines over five scripts. `lib/protocol/apc.chiral:122-137`, `:141-147`, `:227`, `:244`; `.planning/CRYPTO-MODEL.md:42-48`, `:50-54`, `:56-60`, `:68`, `:406-407`; `docs/elements/specs/N01-crypto-kernels-SPEC.md:187`; `docs/arcs/native-protocol-arc.md:60`; `records/tooling-classification.md:348-350`; commits `5856c85`, `f8018ee`, `c763f11`
 - checked:  2026-09-07
-- owner:    none
+- owner:    `crypto-primitives/K5`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     TC-06
 
 ### PRB-63 three written gate scripts have no dispatch line
@@ -1088,7 +1088,7 @@
 - measured: **False by arity, and [[records/findings]] FD-20 measured the definitions it fails.** A translation validator is a function of TWO programs. FD-20 pinned four statements of it: CompCert's `Validate(S, C)`, `check_function (rtl) (ltl) (env)` in `COMPCERTALLOC`, `V : Source x Target -> boolean` in `VALSCHED`, and `transf_c_program_correct` relating `Csem.semantics p` to `Asm.semantics tp`. `ck-prog` is `(-> CEnv Prog TckR)` (`lib/lowering/tal/check.chiral:308`) and both arguments are target-level, so accepting a program witnesses target well-typedness alone, which FD-20 places as TALTR's Corollary 6.3 over this target and nothing further. Re-checking a body against its DECLARED type is a target-internal judgment and the declared type is part of the same artifact, so no source program is consulted at any point. ⚑ **The tree already holds its own refutation as a measurement.** [[records/enforcement-arc]] EN-20: `arm-body`'s `(none)` arm emits `const 0`, the literal matched the declared return when the codomain was ground, `ck-prog` accepted, and the target returned `0` where the source returned `30`. A target-well-typedness check accepted a program that did not preserve the source's meaning, which is exactly the gap this catalog sentence claims is closed. ⚑ **And the honest version of the sentence is available.** FD-20 measured `lib/lowering/tal/eval.chiral` (187 lines) and `lib/evidence/interp.chiral` (109 lines) as the target and source halves a real validator would be built on, both with zero importers, re-measured 2026-09-08.
 - evidence: `docs/elements/catalog.md:484`, `lib/lowering/tal/check.chiral:308`, [[records/findings]] FD-20, [[records/enforcement-arc]] EN-20
 - checked:  2026-09-08
-- owner:    none
+- owner:    `enforcement/N13` (the cell itself is `E169`'s, `docs/elements/catalog.md:489`), homed 2026-11-18 by the minor-hole triage; was none
 - from:     FD-20
 
 ### PRB-78 `i64->str` segfaults on `INT64_MIN`, because negation overflows to itself
@@ -1232,7 +1232,7 @@
 - measured: **Both named authorities are absent, and the real dependency runs the opposite way.** There is no `lib/sys-linkage.chiral`: `find lib -name sys-linkage.chiral` returns `lib/lowering/tal/sys-linkage.chiral` alone. `native.py` went out with the Python backend and `find . -name native.py` returns nothing. The file that does exist DERIVES what the header calls the authority. `lib/lowering/tal/sys-linkage.chiral:24` imports `lowering/tal/crossing-wraps`; `:90-92` define `cw->binds`; `:93` reads `(def sys-bindings (List SysBinding) (cw->binds crossing-wraps))`; and its own comment at `:87-89` says so, *"sys-bindings is DERIVED from crossing-wraps (the single authority the erase image also reads) -- so the erase-side routing and the linkage-side binding table cannot drift"*. A row added to `crossing-wraps` therefore owes no second edit anywhere, while the header instructs the next editor to make one against a path that resolves to nothing. The routing behaviour is correct and the stale header is the whole defect. Found by `E199`'s design run and recorded at `docs/arcs/native-window-arc.md:94-97`. **The owner is absent.** `E199` adds one row to this table and its SPEC is unwritten (`docs/arcs/native-window-arc.md:81-82`), so the comment repair has a natural carrier and no document assigns it.
 - evidence: re-runnable: `find lib -name sys-linkage.chiral` returns `lib/lowering/tal/sys-linkage.chiral` alone; `grep -c 'cw->binds' lib/lowering/tal/sys-linkage.chiral` returns 4. `lib/lowering/tal/crossing-wraps.chiral:3-4`, `:8-11`, `lib/lowering/tal/sys-linkage.chiral:24`, `:87-93`, `docs/arcs/native-window-arc.md:81-82`, `:94-97`
 - checked:  2026-09-15
-- owner:    none
+- owner:    `native-window/W5`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     none
 
 ### PRB-88 a def calling an unrouted extern is blamed on the wrong crossing
@@ -1246,7 +1246,7 @@
 - measured: **The name it prints belongs to a crossing that lowers.** Two probe roots, measured 2026-09-15 against `bin/chirality-bin`: `socketpair` plus `pool-create` passes `bin/chirality check` at exit 0; the identical root with one `sock-send-fd` call added fails at exit 1 with `no emitted label for entry compile-main | skip chain for compile-main: compile-main: extern does not lower: socketpair`. `sock-send-fd` carries no `crossing-wraps` row (PRB-71); `socketpair` carries one at `lib/lowering/tal/crossing-wraps.chiral:39`, and the passing root proves it lowers. The blame therefore names the def's scrutinee crossing and says nothing about the call that failed. `E199`'s audit reproduced this from fresh sources at the byte-identical message, and `docs/arcs/native-window-arc.md:99-101` records it as one of two defects `E199` leaves standing. **The measurement this row owes, which no run has taken:** whether the string is wrong, or `(ce-prims ce)` genuinely lacks `socketpair` in the failing compile. The first repair sits in `lib/lowering/upper/lower.chiral` and the second in whatever populates the prim signature table, so the two have different fixes and this row cannot name one until that measurement lands. **The owner is absent:** `docs/arcs/native-window-arc.md:99` calls this a defect `E199` does not fix and owes it a row, and no roster row holds it. It survives any fix to `E199`, because the blame site is the lowering front end.
 - evidence: re-runnable: `printf '(import "prelude/prelude")\n(import "ports/sock")\n(import "ports/pool")\n(import "ports/fd")\n(def compile-main (=> I64 I64) (lam (_) (case (socketpair unit) ((sp-err m) 1) ((sp-ok a b) (case (pool-create 16384) ((pool-r pl fd) (do (sock-close a) (sock-close b) (fd-close fd) (pool-close 16384 pl) 42)))))))\n' > /tmp/pa.chiral && ORIG_DIR=/tmp bin/chirality check /tmp/pa.chiral` exits 0, and the same root with the `pool-r` arm's body replaced by `(case (sock-send-fd a (str->bytes "x") fd) ((sfd-err e s f) (do (sock-close s) (fd-close f) (sock-close b) (pool-close 16384 pl) 1)) ((sfd-ok s) (do (sock-close s) (sock-close b) (pool-close 16384 pl) 42)))` exits 1 printing `extern does not lower: socketpair`. `lib/lowering/upper/lower.chiral:275-278`, `lib/lowering/tal/crossing-wraps.chiral:39`, `docs/arcs/native-window-arc.md:99-101`, [[records/lenses/problems]] PRB-71
 - checked:  2026-09-15
-- owner:    none
+- owner:    `enforcement/N1`, homed 2026-11-18 by the minor-hole triage; was none
 - from:     none
 
 ### PRB-89 the environment crossing family does not lower and the catalog files it BUILT
@@ -1260,7 +1260,7 @@
 - measured: **The cited rows route three crossings and no environment crossing is among them.** `crossing-wraps.chiral:42-44` carry `sock-close`, `lsock-close` and `fd-close`, each to `nb-sys-close`. `grep -c 'env-' lib/lowering/tal/crossing-wraps.chiral` returns **0**, and `grep -rn 'nb-sys-env\|nb-env' lib/lowering/tal/` returns nothing, so the family lacks a floor crossing as well as a routing row. All three members sit in one file under one comment: `lib/ports/clock.port:34` declares `env-view`, `:39` `env-open` and `:40` `env-close`, with `:35-38` reading *"INTERIM ambient acquisition/disposal for the Env cap"*. Measured 2026-09-15: a root calling `env-open` and `env-close` fails `bin/chirality check` at exit 1 with `extern does not lower: env-open`, and **11 of the 24 files under `prog/demo/` name `env-open`**. So a BUILT cell names a member with no routing, on a citation that routes the other three. Found by `native-window/W6`'s design run. **The owner is absent for both halves.** No element owns the environment lowering: `docs/arcs/native-window-arc.md:57-58` rosters `W5` for `sock-send-fd` and `W6` for a gate over `prog/demo/`, and neither reaches `env-*`. The catalog cell correction has no row either.
 - evidence: re-runnable: `grep -c 'env-' lib/lowering/tal/crossing-wraps.chiral` returns 0; `grep -rln 'env-open' prog/demo/ | wc -l` returns 11; `printf '(import "prelude/prelude")\n(import "ports/clock")\n(def compile-main (=> I64 I64) (lam (_) (let (1 e0 (env-open unit)) (do (env-close e0) 42))))\n' > /tmp/pe.chiral && ORIG_DIR=/tmp bin/chirality check /tmp/pe.chiral` exits 1 printing `extern does not lower: env-open`. `docs/elements/catalog.md:442`, `docs/elements/ledger.md:204`, `lib/lowering/tal/crossing-wraps.chiral:42-44`, `docs/arcs/native-window-arc.md:57-58`
 - checked:  2026-09-15
-- owner:    none
+- owner:    `sys-face/SF4` (the BUILT cell is `E107`'s), homed 2026-11-18 by the minor-hole triage; was none
 - from:     none
 
 ### PRB-90 `chirality check` returns OK on files whose externs cannot lower
@@ -1611,7 +1611,7 @@
 - measured: **2026-10-03, by the E205 step 1 build (`82f6ce0`).** A loop guarded `(and (<=i 0 ir) (<i ir 24))` is refused `cannot prove refinement` at a call into `(refine I64 (>= 0) (< 24))`; the same two comparisons written as nested `case` forms prove, and an off-by-one guard in the nested form is refused as the negative control. A second finding beside it, outside the row's claim: `(rc-bit (+ j (* 7 ir)))` into a `(< 168)` refinement is refused under guards on both `j` and `ir`, which is why `rc-bit` at `lib/crypto/keccak-p.chiral:60` takes the round and the position as two arguments.
 - evidence: `lib/crypto/keccak-p.chiral:60`; the build's report on the E205 SPEC's step 1; re-runnable with any def guarding a refined call by `and` against the nested form.
 - checked:  2026-10-03
-- owner:    none. E205's step 4 round loop carries both guards and nests them until this closes. Per `docs/definitions/working-discipline.md:112`, a requirement this substrate's first permutation discovered.
+- owner:    `checker-core/CK38`, homed 2026-11-18 by the minor-hole triage; was none. E205's step 4 round loop carries both guards and nests them until this closes. Per `docs/definitions/working-discipline.md:112`, a requirement this substrate's first permutation discovered.
 - from:     none
 
 ### PRB-115 the built ChaCha20 reads past a short key into neighbouring memory, and its counter wraps onto the block that keys Poly1305
@@ -1681,7 +1681,7 @@
 - measured: **2026-10-14.** On `KATSHA256S`, whose 267 lines all end in CR, comparing a line's last character with `"\r"` matched none, in the probe and in the judge; T2 first passed vacuously. Comparing the byte with 13 matches. The literal appears not to be read as an escape.
 - evidence: `tools/test/samples/e248_text_probe.chiral`; `prog/gate-pin.chiral` (T2)
 - checked:  2026-10-14
-- owner:    none; the surface reader's row on string escapes.
+- owner:    `surface-syntax/SY6`, homed 2026-11-18 by the minor-hole triage; was none; the surface reader's row on string escapes.
 - from:     none
 
 ### PRB-120 a top-level def built by an expression is evaluated at each reference
@@ -1695,7 +1695,7 @@
 - measured: **2026-10-14.** 10^6 references to a top-level `Bytes` built with two `bcat`s took 0.065-0.069 s, against 0.003-0.004 s with the same bytes passed as an argument; a top-level `str->bytes` literal took 0.004-0.007 s. The cost follows how the def is built, about 60 ns a reference at audit and about 1 µs in the design's probe, which fits evaluation at each reference. The lowering was not read.
 - evidence: `docs/arcs/parts/crypto-primitives-K67.md` §7
 - checked:  2026-10-14
-- owner:    none; `emitted-speed` is the likely home.
+- owner:    `lowering-and-emit/LE29`, homed 2026-11-18 by the minor-hole triage; was none; `emitted-speed` is the likely home.
 - from:     none
 
 ### PRB-121 two crypto modules both declare a data type `St`, so no program can hold both
@@ -2707,20 +2707,6 @@
 - checked:  2026-11-08
 - owner:    `memory-discipline/M16`: the count refined `(> 0)` below `2^59` at both seats
 
-
-### PRB-199 a fixture compile that takes about four seconds alone takes more than 300 seconds beside another lane's suite, and the judges' deadlines read it as red
-
-- state:    OPEN
-- author:   unreviewed
-- note:     none
-- level:    source
-- about:    `tools/contain/contain.sh`, `prog/gate-test-floor.chiral` (`gtf-cc-deadline` 300 s), every native judge's compile deadline
-- claim:    a judge's compile deadline bounds a compile that is slow for the tree's own reasons; the suite's wall clock is the sum of its phases' work
-- measured: 2026-11-08. One fixture compile measured 4.2 to 4.5 s on a quiet VM (LE45 design probe, `docs/arcs/parts/lowering-and-emit-LE45.md` §2). With two or three suites contained at once on the 8 GB VM, Phase 12's `e168_*` rows read `did not build: timed out` at the 300 s deadline six times in one run (E272's rebuild, 33 of the run's 58 minutes) and eight times in another (E241's gate, a 2 h 4 min run), and Phase 71 read six the same way (E240's gate); each phase read green run alone (Phase 12 40/0 in 97 s). A 75x slowdown under a twofold load is not CPU contention on 12 vCPUs. The suspect is the memory cgroup: with no swap, a contained run near its `memory.max` reclaims file-backed pages, the 2 MB binary and the sources among them, and re-faults them in a loop; the arena never frees (`records/author-calls.md:749`), so a judge's children push the group toward the cap. Not yet measured: `memory.events` `high`/`max` counts and `memory.stat` `workingset_refault_file` inside a contained suite while a second runs.
-- evidence: /tmp scratch reports of session 294b32ac (w272c, w241, w240), archived under records/probes at the session's end; `docs/arcs/parts/lowering-and-emit-LE45.md` §2; `.planning/DISPATCH-QUEUE.md` §Suite concurrency
-- checked:  2026-11-08
-- owner:    none; the quiet-machine baseline of the performance wave measures the refault counters first. Until then the wrapper admits one suite at a time
-- from:     the performance wave, session 294b32ac
 
 ### PRB-199 a fixture compile that takes about four seconds alone takes more than 300 seconds beside another lane's suite, and the judges' deadlines read it as red
 
