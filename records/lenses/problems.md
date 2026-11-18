@@ -2865,3 +2865,17 @@
 - measured: probe `fx2.prog` under the session scratchpad's `le50/`: a global `ops-apply` that runs `case` directly on a singleton dictionary `the-ops`. The raw load accepts it, the compile exits 0, and the binary segfaults, under the shipping binary and under LE50's shape A. Shape A fixes the projector case of PRB-215 and leaves this class open. The gate as designed does not catch it.
 - checked:  2026-11-18
 - owner:    `lowering-and-emit/LE50`, redesigned to the whole class: the pass's retype is checked after the pass in the compile itself, refusing on failure
+
+### PRB-217 a `declare` that repeats its def's signature leaves a false peel record, so a def that lowers and runs reads as skipped
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    the closure pass's peel record in `lib/lowering/compile-back.chiral`; the e276 fixture's `lt-of`
+- claim:    a def recorded as skipped by the lowering did not lower
+- measured: 2026-11-18, the AL12 census (`docs/arcs/parts/baseline-alignment-AL12.md` §2b): a `declare` repeating its def's signature leaves a `peel` record on e276's `lt-of`, yet the def lowers and runs (measured). A gate reading the record would refuse a correct program.
+- evidence: /tmp scratch census2 of session 294b32ac (final.prog, an4.py, out/), archived under records/probes; `docs/arcs/parts/baseline-alignment-AL12.md` §2b
+- checked:  2026-11-18
+- owner:    `baseline-alignment/AL12`, whose refusal must not read the record until it is true
+- from:     the AL12 census, session 294b32ac
