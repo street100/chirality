@@ -44,6 +44,7 @@
 (import "ports/sock")
 (import "ports/pool")
 (import "capability/secret")
+(import "samples/e315/e170-secret-out")   ; pe-secret-out, E315 step a2
 
 ; ---- Sock: the cap threaded on, and the abort path that discharges it -------
 (def pe-send-2 (=> (1 s Sock) Bytes SendR)
@@ -71,8 +72,7 @@
   (lam (p) (pe-use-16 p)))
 
 ; ---- Secret: the one audited exit ------------------------------------------
-(def pe-secret-out (=> (1 pw Secret) (1 s Sock) SendR)
-  (lam (pw s)
-    (case (secret-reveal pw) ((reveal-r bs) (sock-send s bs)))))
+; pe-secret-out lives in prog/samples/e315/e170-secret-out.chiral, imported
+; above: Secret has no runtime carrier, so it lowers under no use (E315).
 
 (def compile-main (-> I64 I64) (lam (n) 0))
