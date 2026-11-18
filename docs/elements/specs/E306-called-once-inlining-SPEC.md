@@ -13,6 +13,18 @@ updated: 2026-11-09
 > `docs/arcs/parts/emitted-speed-X11.md` made the design decisions and an audit gated
 > them before this element minted. An implementation run follows THIS file.
 
+⚑ **SUPERSEDE flagged 2026-11-18 and left to the author
+(`records/emitted-speed-arc.md` `ES-14`).** `FD-201` (`records/findings.md:5942-5959`)
+places every site this SPEC takes, and the 189 it leaves for `emitted-speed/X18`, inside
+`emitted-speed/X22`'s contification. No implementation run starts on this file until the
+author rules. On a ruling for `X22`: §4's rows K2, T, N, S, P and C and the mutants MS, MD,
+MR, MP, MC, MW and MU carry to `X22`'s gate, L2 and M2 invert since the two-leaf site is
+taken, and RT and RN follow what `records/author-calls.md:767` becomes at `X22`'s design;
+§2's pool census carries, re-derived from `x11r/census.py`
+(`records/probes/session-294b32ac.tar.xz`), since `pool-census.py` was archived nowhere;
+this element goes `superseded` with `superseded_by:` naming `X22`'s element, and `E306` is
+not reused.
+
 Code read at HEAD `ccd99c70`, with other lanes' hunks in `records/lenses/problems.md` and
 `tools/test/run-tests.sh` and their untracked peel-index files; none is a file this element
 edits but `run-tests.sh`, which step 4 edits by one line staged alone. No file under `lib/`

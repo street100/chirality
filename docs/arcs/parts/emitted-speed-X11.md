@@ -44,6 +44,20 @@ the design's census re-run, and the gate counts it. It stands until `E301`
 lands, when the slot-per-register premise of F1 no longer describes the frame
 and `:767` is re-asked or dissolved. `:767` is deferred, not answered.
 
+⚑ **SUPERSEDE flagged 2026-11-18 and left to the author
+(`records/emitted-speed-arc.md` `ES-14`).** This design builds the called-once
+slice as its own pass. `FD-201` (`records/findings.md:5942-5959`) finds that
+slice the common case of contification: a one-site callee returns to one
+continuation, so `emitted-speed/X22` moves its body there with no copy and the
+callee gone, and it takes the 189 multi-leaf inner sites this design refuses,
+on `lowering-and-emit/LE52`'s checked continuation (`records/author-calls.md:775`,
+ruled). On a ruling for `X22`, it carries §2's probes 1 to 4 and §5's census, the
+SPEC's gate rows with L2 inverted, and the probes in
+`records/probes/session-5ac3cc62.tar.xz` (`x11/`, `x11a/`) and
+`session-294b32ac.tar.xz` (`x11r/`); `E306` goes `superseded`; and F1 transfers to
+`X22`'s design, since a continuation's registers sit in the caller's frame as a
+spliced body's do. Until the ruling this design stands as audited.
+
 ## 1. The obligation
 
 - **The row:** a pool function with exactly one call site is inlined at that
