@@ -1,0 +1,117 @@
+; E261 -- the port-check at check time: a profile's port set judged against the
+; crossings the composite's defs NAME.
+;
+; A `(profile P (ports p...) ...)` freezes which crossings the composite may use
+; (lib/surface/parse.chiral's statement of the form). Until this module the only
+; judgment of that set was H8 at emit (compile-emit.chiral), which compares the
+; calls the object program makes, and a call there is a wrapper label that four
+; crossings can share. This gate judges the set where the crossing still has its
+; own name: in the stored def bodies, before the peel.
+;
+; THE SENSE, sense (b) of kernel.chiral's `Sheet.crossings` note: the crossings
+; the composite's defs name, computed here from the stored bodies. It is not a
+; fold over sense (a): a registry-imported program has no `Sheet` holding its
+; crossings, and a module binding what it serves would charge every crossing it
+; binds (docs/arcs/parts/syscall-custody-SC6.md section 5, question 2).
+;
+; THE SCOPE is the whole loaded composite, as it is for `(total)`
+; (docs/definitions/totality.md, "Scope is the whole composite, as it is for the
+; port set"). Every def the loader stored is scanned; `t-global` is a leaf, so no
+; call is followed and reachability is not consulted.
+;
+; THE EVIDENCE is the def, the crossing and the first profile, in the order
+; `sig-profiles` stores them, whose own port list lacks the crossing. Several
+; profiles meet at their intersection, so a crossing outside it is outside some
+; profile's list, and that profile is named.
+;
+; A source that declares no profile pays nothing: the profile list is read first.
+(import "prelude/list")
+(import "typing/kernel")                ; Term / KArm / RfAtom / REnt / Sig / Profile / sig-prim-crosses
+(import "typing/diag")                  ; Reason / r-port / subj-def
+
+(data PortR () (port-ok) (port-out (why Reason)))
+
+; ---- the crossings one body names, a head before its arguments ---------------
+; Each walker conses onto an accumulator from the right, so the result is in walk
+; order: `(fd-close (adopt-fd 9))` gives fd-close then adopt-fd.
+(declare pg-names       (-> Sig Term (List Str)))
+(declare pg-names-at    (-> Sig Term (List Str) (List Str)))
+(declare pg-names-list  (-> Sig (List Term) (List Str) (List Str)))
+(declare pg-names-arms  (-> Sig (List KArm) (List Str) (List Str)))
+(declare pg-names-atoms (-> Sig (List RfAtom) (List Str) (List Str)))
+(declare pg-names-ents  (-> Sig (List REnt) (List Str) (List Str)))
+
+(def pg-names (lam (sig t) (pg-names-at sig t nil)))
+
+; all seventeen arms, no `_`: a new Term arm must be read here before it builds.
+(def pg-names-at (lam (sig t acc)
+  (case t
+    ((t-var i)            acc)
+    ((t-type n)           acc)
+    ((t-pi q s dom cod)   (pg-names-at sig (seat-row s) (pg-names-at sig dom (pg-names-at sig cod acc))))
+    ((t-lam b)            (pg-names-at sig b acc))
+    ((t-app f a)          (pg-names-at sig f (pg-names-at sig a acc)))
+    ((t-let q v b)        (pg-names-at sig v (pg-names-at sig b acc)))
+    ((t-ann tm ty)        (pg-names-at sig tm (pg-names-at sig ty acc)))
+    ((t-global n)         acc)
+    ((t-prim n)           (case (sig-prim-crosses sig n) (true (cons n acc)) (false acc)))
+    ((t-primty n)         acc)
+    ((t-lit-i v)          acc)
+    ((t-lit-s v)          acc)
+    ((t-con dn cn args)   (pg-names-list sig args acc))
+    ((t-tcon dn args)     (pg-names-list sig args acc))
+    ((t-case s arms dflt)
+      (pg-names-at sig s (pg-names-arms sig arms
+        (case dflt (none acc) ((some d) (pg-names-at sig d acc))))))
+    ((t-refine base atoms) (pg-names-at sig base (pg-names-atoms sig atoms acc)))
+    ((t-row top ents vars) (pg-names-ents sig ents (pg-names-list sig vars acc))))))
+
+(def pg-names-list (lam (sig ts acc)
+  (case ts (nil acc) ((cons x r) (pg-names-at sig x (pg-names-list sig r acc))))))
+(def pg-names-arms (lam (sig as acc)
+  (case as (nil acc) ((cons a r) (case a ((karm cn nv body)
+    (pg-names-at sig body (pg-names-arms sig r acc))))))))
+(def pg-names-atoms (lam (sig as acc)
+  (case as (nil acc) ((cons a r) (case a ((r-atom op operand)
+    (pg-names-at sig operand (pg-names-atoms sig r acc))))))))
+(def pg-names-ents (lam (sig es acc)
+  (case es (nil acc) ((cons e r) (case e ((rent k l args)
+    (pg-names-list sig args (pg-names-ents sig r acc))))))))
+
+; ---- the profiles, in stored order -------------------------------------------
+(declare pg-mem (-> (List Str) Str Bool))
+(def pg-mem (lam (xs y)
+  (case xs (nil false) ((cons x r) (case (str-eq x y) (true true) (false (pg-mem r y)))))))
+
+; the first profile whose own port list lacks the crossing
+(declare pg-lacks (-> (List Profile) Str (Maybe Str)))
+(def pg-lacks (lam (ps c)
+  (case ps
+    (nil (none))
+    ((cons p r) (case p ((mk-profile nm po tg me to)
+      (case (pg-mem po c) (true (pg-lacks r c)) (false (some nm)))))))))
+
+; the first named crossing some profile lacks, with that profile
+(declare pg-first (-> (List Profile) (List Str) (Maybe (Pair Str Str))))
+(def pg-first (lam (ps cs)
+  (case cs
+    (nil (none))
+    ((cons c r) (case (pg-lacks ps c)
+      ((some p) (some (pair c p)))
+      (none     (pg-first ps r)))))))
+
+; ---- the gate ----------------------------------------------------------------
+(declare pg-defs (-> Sig (List Profile) (List (Pair Str (Pair Term Term))) PortR))
+(def pg-defs (lam (sig ps gs)
+  (case gs
+    (nil (port-ok))
+    ((cons g r) (case g ((pair nm tb) (case tb ((pair ty body)
+      (case (pg-first ps (pg-names sig body))
+        ((some cp) (case cp ((pair c p) (port-out (r-port (subj-def nm) c p)))))
+        (none      (pg-defs sig ps r)))))))))))
+
+(declare port-gate (-> Sig PortR))
+(def port-gate (lam (sig)
+  (case (sig-profiles sig)
+    (nil (port-ok))
+    ((cons p r) (pg-defs sig (sig-profiles sig) (sig-globals sig))))))

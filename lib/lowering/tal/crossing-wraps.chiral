@@ -8,6 +8,15 @@
 ; INVARIANT: this must agree with lib/sys-linkage.chiral `sys-bindings` (the
 ; linkage-side authority, consulted by native.py). tests/test_effectful_lowering
 ; and test_e76 both load sys-linkage, which rebuilds sys-bindings from THIS table.
+;
+; E261: erase routes a crossing's call to the crossing's ENTRY, `cw-entry c`,
+; and emit appends one entry per distinct entry the object program calls, each
+; tail-jumping to the shared wrapper (sys-linkage.chiral `cw-entry-fn`). Several
+; crossings share one wrapper (close, sock-close, lsock-close and fd-close share
+; nb-sys-close), so the wrapper label cannot say which crossing a call made; the
+; entry label can, and H8 compares entry labels. The label is the crossing name
+; and " entry": the reader ends an atom at whitespace (lib/surface/sexp.chiral
+; `atom-end`), so no surface name holds a space and no def can take the label.
 (import "prelude/prelude")
 
 (def crossing-wraps (List (Pair Str Str))
@@ -63,3 +72,24 @@
     (nil (none))
     ((cons p r) (case p ((pair k v)
       (case (str-eq k op) (true (some v)) (false (cw-lookup r op)))))))))
+
+; E261: the entry label of a crossing, and its inverse. `cw-entry-of` is asked
+; of every ti-call label on every compile, so it tests for the space before it
+; allocates (str-find answers -1 when absent), then cuts the six-character
+; suffix " entry" and confirms the spelling. It cuts the suffix and never the
+; prefix before the first space: a table key holding a space would invert by
+; prefix to the wrong key, and its entry would read as neither an entry nor a
+; wrapper.
+(def cw-entry (-> Str Str) (lam (c) (str-cat c " entry")))
+(declare cw-entry-of (-> Str (Maybe (Pair Str Str))))
+(def cw-entry-of (lam (l)
+  (case (<i (str-find l " ") 0)
+    (true (none))
+    (false (case (<i (str-len l) 7)
+      (true (none))
+      (false (let (c (str-sub l 0 (- (str-len l) 6)))
+        (case (str-eq (cw-entry c) l)
+          (false (none))
+          (true (case (cw-lookup crossing-wraps c)
+            (none (none))
+            ((some w) (some (pair c w)))))))))))))

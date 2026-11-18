@@ -337,12 +337,15 @@
 (declare erase-instr-onto (-> (List DData) Instr NCode XC))
 (def erase-instr-onto (lam (env i tail)
   (case i
+    ; E261: the call goes to the crossing's ENTRY (crossing-wraps.chiral
+    ; `cw-entry`), which emit links on use and which tail-jumps to the wrapper,
+    ; so the crossing's own name survives into the object program for H8.
     ((i-prim dst op srcs ty) (case (cw-lookup crossing-wraps op)
-      ((some wrapper) (case (is-unit-ty ty)
-        ; Unit crossing: call the wrapper, then overwrite dst with the Unit tag
-        (true  (xc-ok (n-seq (n-call dst wrapper srcs) (n-seq (n-con dst 0) tail))))
+      ((some wrapper) (let (tgt (cw-entry op)) (case (is-unit-ty ty)
+        ; Unit crossing: call the entry, then overwrite dst with the Unit tag
+        (true  (xc-ok (n-seq (n-call dst tgt srcs) (n-seq (n-con dst 0) tail))))
         ; value crossing (read): keep the wrapper's returned cell in dst
-        (false (xc-ok (n-seq (n-call dst wrapper srcs) tail)))))
+        (false (xc-ok (n-seq (n-call dst tgt srcs) tail))))))
       (none (case (erase-instr env i)
         ((xi-err r) (xc-err r))
         ((xi-ok ni) (xc-ok (n-seq ni tail)))))))

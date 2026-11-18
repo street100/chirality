@@ -32,7 +32,9 @@
 ;          two on another, a ti-call into a two-word callee, a ti-calln into a
 ;          one-word callee, a ti-calln outside the image, an entry of two words,
 ;          each refused naming the function and both counts
-;   W1-W3  a ti-calln into a wrapper the ports do not permit refused by H8; a
+;   W1-W3  a ti-calln into a wrapper the ports do not permit refused by H8 (since
+;          E261 H8 keys on the crossing's entry, and object code calling a
+;          wrapper label straight is refused as reached around it); a
 ;          native-lib routine's ti-calln outside it refused by E204 (W2 lib/); a
 ;          ti-calln alone links buf-lib's two-word leaf and runs (W3 lib/)
 ;   E1a    a two-field cell per call, 1M calls: 24,000,000 B and the sum exact
@@ -208,7 +210,7 @@
   (cons (gn-spec "A5" "an entry returning two words is refused by rule 5" "line" "b"
           (str-cat gn-ar "entry a5-main returns 2 words, and the entry stub reads 1 word"))
   (cons (gn-spec "W1" "a ti-calln into a crossing wrapper the ports do not permit is refused by H8" "line" "b"
-          "err E76 profile REFUSED emit: crossing put (wrap-put) is outside the declared profile port set")
+          "err E76 profile REFUSED emit: wrapper wrap-put (in w1-main) is called around its crossing's entry")
   (cons (gn-spec "W2" "a native-lib routine's ti-calln outside native-lib is refused by E204" "line" "w2"
           "err E204 pure library REFUSED emit: e263-w2 calls e263-nowhere outside native-lib")
   (cons (gn-spec "W3" "a ti-calln alone links buf-lib's two-word leaf, emits and runs" "run" "w3" "ok")

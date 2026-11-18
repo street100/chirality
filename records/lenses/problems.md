@@ -1889,7 +1889,7 @@
 
 ### PRB-135 the profile port set is keyed on the wrapper, so a grant of one crossing grants every crossing that shares its wrapper
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - note:     none
 - level:    element
@@ -1898,7 +1898,7 @@
 - measured: **2026-11-06**, found by the rule probes as E-F1 to E-F4 and C-F3 and re-run at `3c373a40`. `ports->wrappers` turns the granted ports into wrapper names (`compile-emit.chiral:224-229`) and `xw-instr` tests each call's wrapper against them (`:231-237`). `crossing-wraps.chiral` maps `close` (`:21`), `sock-close`, `lsock-close` and `fd-close` (`:42-44`) all to `nb-sys-close`, and maps `poll` and `nb-poll` (`:23-24`) to `nb-sys-poll`. `runs_profile_wrapper_alias_close.prog` grants `(ports sock-close put)` and calls `(fd-close (adopt-fd 1))`: it runs to exit 16, and its `put "still here\n"` after the close prints nothing, so stdout was closed. `runs_profile_wrapper_alias_intersect.prog` declares two profiles whose port sets meet at `sock-close` and calls `fd-close`: it runs to exit 19. `runs_profile_wrapper_alias_poll.prog` grants `(ports nb-poll)` and calls its own `(extern poll …)`: it runs to exit 0. The refusal names the first key whose wrapper matches (`cw-extern-of`, `:217-219`). A probe granting `(ports put)` and calling `fd-close` is refused with `E76 profile REFUSED emit: crossing close (nb-sys-close) is outside the declared profile port set`, which names `close`, a crossing the program never called.
 - evidence: `tools/test/samples/punch/runs_profile_wrapper_alias_close.prog`, `runs_profile_wrapper_alias_intersect.prog`, `runs_profile_wrapper_alias_poll.prog`; the message probe at `/tmp/claude-0/-workspace-chirality/294b32ac-ed81-436c-ae2b-3410918ebd27/scratchpad/rows/msg_fdclose.prog`, exit 1; `lib/lowering/compile-emit.chiral:217-237`; `lib/lowering/tal/crossing-wraps.chiral:21-24`, `:42-44`
 - checked:  2026-11-06
-- owner:    `syscall-custody/SC7`
+- owner:    `syscall-custody/SC7` ⚑ *2026-11-18: FIXED by `E261`. Erase calls a per-crossing entry (`lib/lowering/tal/erase.chiral:344`, `crossing-wraps.chiral:83`) and H8 compares entry labels (`lib/lowering/compile-emit.chiral:264`, `:286`), naming the crossing called and the fn carrying it; the check-time gate `lib/typing/port-gate.chiral` refuses all three fixtures first. Gated by Phase 4 (46/0, P4-2 to P4-4) and Phase 5 (19/0, the three `H8: wrapper alias` rows and the mutant `h8-keyed-on-wrapper`).*
 - from:     none
 
 ### PRB-136 thirteen port externs have no `crossing-wraps` row, so E204's extern honesty never sees them
@@ -1954,7 +1954,7 @@
 - measured: 2026-11-07 by the DESIGN audit of `syscall-custody/SC6`. No `lib/ports/*.port` registry declares a `(module ...)` coordinate; only `lib/ports/ports.chiral:55` and the prelude do, and nothing is charged to a `Sheet` when no coordinate is open (`loader.chiral:364-376`). So the fold is empty for every program the gates compile, and too wide for a root that binds its crossings itself (probe D in `docs/arcs/parts/syscall-custody-SC6.md`). `E261`'s build amends `kernel.chiral:157-159`; whether the registries should carry coordinates, and the loader comment, are open
 - evidence: docs/arcs/parts/syscall-custody-SC6.md §2 probe D; lib/module/loader.chiral:364-376; lib/ports/ports.chiral:55
 - checked:  2026-11-07
-- owner:    `E261` for the kernel comment; the coordinate question is `tool-authority/TA12`'s seam, unrostered
+- owner:    `E261` for the kernel comment; the coordinate question is `tool-authority/TA12`'s seam, unrostered ⚑ *2026-11-18: the kernel half amended by `E261` (`lib/typing/kernel.chiral:162-165`, `:177-180`); the loader comment (`lib/module/loader.chiral:264-266`) and the coordinate question stay open.*
 - from:     none
 
 

@@ -56,7 +56,7 @@
 #   (render-doc.sh:131-145).  `mutlib` below is matcher.sh:146's, checked rather
 #   than remembered, and it REFUSES a `sed` that changed nothing.
 #
-#   G1  the tenth tag, over all ten Reason arms                   [M1,M9]
+#   G1  the tenth tag, over all eleven Reason arms                [M1,M9]
 #   G2  the flat exit carries both counts, at both subjects       [M2,M3]
 #   G3  the noun, read off the subject, over all 12 Subject arms [M2,M3,M10]
 #   G4  the Doc exit lays both counts on their own lines             [M4]
@@ -194,7 +194,7 @@ JG_TP='jg-''tparam-arity'
 JG_CA='jg-''ctor-arg-arity'
 
 # ---- G1's probe: a scratch root OUTSIDE the tree ---------------------------
-# One value of ALL TEN `Reason` arms, joined by tag.  It lives in $TMP because it
+# One value of ALL ELEVEN `Reason` arms, joined by tag.  It lives in $TMP because it
 # must build an `r-relayed` and E157's census reads `tools/`.  ⚑ It is also the
 # row samples/e157_diag.prog:50 can no longer make: that file joins NINE
 # hardcoded values and its comment claims one value of every arm, so a tenth arm
@@ -219,7 +219,8 @@ cat >"$TEN" <<TENPROG
   (cons (dg-reason-tag (r-judged (subj-none) (jg-empty-case)))
   (cons (dg-reason-tag ${RLY}(rl-step) "x"))
   (cons (dg-reason-tag ${AR}(subj-ctor "mk2") 2 1))
-    nil)))))))))))
+  (cons (dg-reason-tag (r-port (subj-def "ar-main") "ar-cross" "ar-prof"))
+    nil))))))))))))
 
 (def compile-main (=> I64 I64) (lam (n) (let ((_ (put (ar-join ar-tags)))) 0)))
 TENPROG
@@ -229,7 +230,7 @@ TENPROG
 # rank 3 of docs/definitions/testing-floors.md -- and none is a capture of what
 # the code printed.
 #
-#  G1  dg-reason-tag over one value of each of the ten Reason arms, in the order
+#  G1  dg-reason-tag over one value of each of the eleven Reason arms, in the order
 #      lib/typing/diag.chiral:121-142 declares them, joined by ar-join, which
 #      appends a comma after every element including the last.
 #  G2  dg-arity-msg is  <name> " wrong number of " <noun> " (expected " e
@@ -258,7 +259,7 @@ TENPROG
 #      arm at diag.chiral:564.  The head is 58 columns, doc->str is asked for 24,
 #      so the group breaks and each count takes its own line at indent 2.
 #  G5/G6 the two refusals, off a compiler built from the lib/ under test.
-G1_WANT="redeclared,mismatch,usage,linear,arrow,unbound,skipped,judged,relayed,arity,"
+G1_WANT="redeclared,mismatch,usage,linear,arrow,unbound,skipped,judged,relayed,arity,port,"
 G2A_WANT="mk2 wrong number of arguments (expected 2, actual 1)"
 G2B_WANT="Box wrong number of type parameters (expected 1, actual 2)"
 G3_WANT="arguments,type parameters,arguments,arguments,arguments,arguments,arguments,arguments,arguments,arguments,arguments,arguments,"
@@ -435,17 +436,17 @@ mutant "M6 check-tcon-reverts-to-a-stub" \
   lib/typing/kernel.chiral \
   "s|${AR}(subj-data dn) (llen Term (decl-params decl)) (llen Term args))|(r-judged (subj-data dn) (jg-tcon-arity))|"
 
-# M9 (G1) -- EACH OF THE TEN TAG STRINGS, RENAMED IN TURN.  M1 deletes an arm,
+# M9 (G1) -- EACH OF THE ELEVEN TAG STRINGS, RENAMED IN TURN (E261 added `port`).  M1 deletes an arm,
 # which the compiler's exhaustiveness check on `Reason` already refuses, so what
 # M1 falsifies is the module's build and never the golden at :251.  Before this
 # row the ten STRINGS had no falsifier anywhere in the file: a renamed tag
 # compiles clean and G1 read `ok` in all five pins.  records/gate-audit.md GA-19
 # is that measurement.
 #
-# ⚑ TEN MUTANTS, NOT ONE.  face.sh:557-559 states the reason on its five pins:
+# ⚑ ELEVEN MUTANTS, NOT ONE.  face.sh:557-559 states the reason on its five pins:
 # exercising one while nine stand is the same hole one file smaller.  The `arity`
 # arm carries the FULL verdict line, so collateral on G2-G6 is caught the way
-# every other mutant here catches it; the other nine call `g1_verdict`, the
+# every other mutant here catches it; the other ten call `g1_verdict`, the
 # function `verdict` itself calls, over a mutated tree.  `nobuild` is not `bad`,
 # so a rename that stopped compiling is a FAIL of this row rather than a
 # conviction.
@@ -461,7 +462,7 @@ mutant "M9/arity tag-string-renamed" \
   "/^${DRT}\$/,/^\$/ s|\"arity\")|\"arity-renamed\")|"
 
 m9_miss=""; m9_red=0
-for t in redeclared mismatch usage linear arrow unbound skipped judged relayed; do
+for t in redeclared mismatch usage linear arrow unbound skipped judged relayed port; do
   if mutlib "M9/$t tag-string-renamed" lib/typing/diag.chiral \
        "/^${DRT}\$/,/^\$/ s|\"$t\")|\"$t-renamed\")|"; then
     v="$(g1_verdict "$MUTLIB")"
@@ -473,10 +474,10 @@ done
 # ⚑ THE COUNT IS ASSERTED, not just the absence of a miss.  A loop whose body
 # never ran leaves `m9_miss` empty too, and that is the shape this whole row
 # was added to close.
-if [ -z "$m9_miss" ] && [ "$m9_red" -eq 9 ]; then
-  ok "M9 tag-string-renamed -- all ten tag strings redden G1, one at a time (9 here + the arity pin above)"
+if [ -z "$m9_miss" ] && [ "$m9_red" -eq 10 ]; then
+  ok "M9 tag-string-renamed -- all eleven tag strings redden G1, one at a time (10 here + the arity pin above)"
 else
-  bad "M9 tag-string-renamed -- $m9_red of 9 reddened G1; misses:$m9_miss"
+  bad "M9 tag-string-renamed -- $m9_red of 10 reddened G1; misses:$m9_miss"
 fi
 
 # M10 (G3) -- ONE ARM OF dg-arity-noun ANSWERS THE OTHER NOUN.  The arm is

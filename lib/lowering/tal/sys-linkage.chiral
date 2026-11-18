@@ -92,6 +92,19 @@
   (case cw (nil nil) ((cons p r) (case p ((pair k v) (cons (bind-sys k v) (cw->binds r))))))))
 (def sys-bindings (List SysBinding) (cw->binds crossing-wraps))
 
+; E261: a crossing's ENTRY, derived from the table as sys-bindings is. Erase
+; calls `cw-entry c`; this is the function behind that label: k parameters,
+; forwarded unchanged to the shared wrapper w as a tail call (emit-core.chiral
+; `tail-call-of`), in wrap-put-t's register convention (params 0..k-1, the
+; result in k). k is the length of the first calling ti-call's args, which is
+; what the call passed to the wrapper before the entry stood between them.
+(declare cw-entry-regs (-> I64 I64 (List I64)))
+(def cw-entry-regs (lam (i k)
+  (case (<i i k) (true (cons i (cw-entry-regs (+ i 1) k))) (false nil))))
+(declare cw-entry-fn (-> Str Str I64 TIFn))
+(def cw-entry-fn (lam (c w k)
+  (ti-fn (cw-entry c) k (+ k 1) (t-seq (ti-call k w (cw-entry-regs 0 k)) (ti-ret k)))))
+
 ; link-lib: everything the emit path appends so an effectful program RUNS native
 ; -- the E51 wrappers (wrap-*) + the raw crossings (sys-lib, incl. nb-sys-read-t).
 ; native-lib (the pure byte runtime) is appended separately by emit-elf.

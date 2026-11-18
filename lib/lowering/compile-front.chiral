@@ -26,6 +26,7 @@
 (import "surface/pretty")              ; E243: pp-term-doc
 (import "prelude/doc")                 ; E243: doc->str
 (import "typing/totality-check")        ; E11: tot-gate -- the `(total)` profile gate
+(import "typing/port-gate")             ; E261: port-gate -- the port set judged at check
 
 ; Qty -> the I64 quantity code lower.Core uses (inverse of kernel i->qty).
 (def qty->i (-> Qty I64) (lam (q) (case q ((q0) 0) ((q1) 1) ((qw) 2))))
@@ -501,6 +502,11 @@
 ; A source that declares no `(total)` profile pays nothing: `tot-gate` reads the
 ; profile list first and returns tot-proven without classifying a single def.
 ;
+; E261 -- the second gate, `port-gate`, runs after it on the same Sig: a def
+; naming a crossing outside some profile's port set is refused here, by its
+; Reason, before H8 sees the object program. A source declaring no profile pays
+; nothing for it either: `port-gate` reads the profile list first.
+;
 ; E256: the front splits at the closure pass.  `front-load` is the load,
 ; `tot-gate` and `specialize-singletons`, and `front-round` is the closure pass
 ; and the bridge under `ex`, the dispatcher arms the previous round's lowering
@@ -515,7 +521,10 @@
       ((ld-ok sig)
         (case (tot-gate sig)
           ((tot-holdout hn why) (fl-err (tot-holdout-msg hn why)))
-          ((tot-proven) (fl-ok (seal-erase (specialize-singletons sig)))))))))
+          ((tot-proven)
+            (case (port-gate sig)
+              ((port-out r) (fl-err (str-cat "profile (ports): " (dg-msg r))))
+              ((port-ok)    (fl-ok (seal-erase (specialize-singletons sig)))))))))))
 (def front-round (-> Sig Str (List (Pair Str (Pair I64 Str))) FR)
   (lam (sig name ex) (bridge-sig (closconv-sig-x sig ex) name)))
 (def compile-front (-> Str Str FR)

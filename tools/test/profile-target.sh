@@ -122,6 +122,44 @@ check "no (total): the same unproven def is ADMITTED" 0 "OK" \
   (declare pt-loop (-> I64 I64))
   (def pt-loop (lam (n) (pt-loop n)))'
 
+# ---- E261: the port set is judged at check, against what the defs NAME -------
+# lib/typing/port-gate.chiral, called from compile-front.chiral's front-load
+# after tot-gate. Every text below is the Reason's, which names the def; H8's
+# emit-time refusal does not, so a row passing on H8's text alone would fail its
+# grep. The three alias fixtures are PRB-135's (records/lenses/problems.md):
+# each compiled and ran under a profile whose port set lacked the crossing,
+# because H8 compared wrapper labels four crossings share.
+check "port-check: adopt-fd outside the set is REFUSED at check" 1 \
+  "def compile-main names crossing adopt-fd outside the port set of profile P" \
+  '(import "ports/fd")
+(target Svc (require run (-> I64 I64)))
+(profile P (ports fd-close) (target Svc))
+(def compile-main (=> I64 I64) (lam (n) (case (fd-close (adopt-fd 9)) (unit 7))))'
+check "port-check: wrapper alias close is REFUSED at check" 1 \
+  "def compile-main names crossing fd-close outside the port set of profile P" \
+  "$(cat "$HERE/samples/punch/runs_profile_wrapper_alias_close.prog")"
+check "port-check: wrapper alias intersect is REFUSED at check" 1 \
+  "def compile-main names crossing fd-close outside the port set of profile B" \
+  "$(cat "$HERE/samples/punch/runs_profile_wrapper_alias_intersect.prog")"
+check "port-check: wrapper alias poll is REFUSED at check" 1 \
+  "def compile-main names crossing poll outside the port set of profile P" \
+  "$(cat "$HERE/samples/punch/runs_profile_wrapper_alias_poll.prog")"
+check "port-check: (ports put) over ports/stdio is ADMITTED" 0 "OK" \
+  '(import "ports/stdio")
+(target Svc (require run (-> I64 I64)))
+(profile P (ports put) (target Svc))
+(def compile-main (=> I64 I64) (lam (n) (do (put "p") 7)))'
+# the root module BINDS print and put and its defs name put alone: a judgment
+# over the Sheet fold (sense (a)) refuses this, one over def bodies admits it.
+check "port-check: a root binding print and put under (ports put) is ADMITTED" 0 "OK" \
+  '(import "prelude/prelude")
+(module svc (cat C) (alt upper))
+(extern print (=> Str Unit))
+(extern put (=> Str Unit))
+(target Svc (require run (-> I64 I64)))
+(profile P (ports put) (target Svc))
+(def compile-main (=> I64 I64) (lam (n) (do (put "d") 7)))'
+
 # ---- NEGATIVE, one case per rejection reason in surface.py ------------------
 # top_profile
 check "profile redeclared"                1 "profile P redeclared" \
@@ -193,7 +231,7 @@ check "requirement type does not resolve" 1 "unknown name" \
 # convicts every mutant it is shown.
 #
 # ⚑ WHAT IS STILL UNCOVERED, named rather than left to be rediscovered.
-# M3 is a COARSE mutant. It reddens twenty-three of the thirty-four rows at
+# M3 is a COARSE mutant. It reddens twenty-nine of the forty rows at
 # once, and what that establishes is that those rows RUN and that the manifest
 # path is load-bearing -- not that each row's own message is the thing holding
 # it up. M1 and M2 are the discriminating ones and each reddens exactly one row.
@@ -279,6 +317,12 @@ manifest beside real definitions
 (total): an unproven def is REFUSED
 (total): a proven def is ADMITTED
 no (total): the same unproven def is ADMITTED
+port-check: adopt-fd outside the set is REFUSED at check
+port-check: wrapper alias close is REFUSED at check
+port-check: wrapper alias intersect is REFUSED at check
+port-check: wrapper alias poll is REFUSED at check
+port-check: (ports put) over ports/stdio is ADMITTED
+port-check: a root binding print and put under (ports put) is ADMITTED
 profile redeclared
 port is not a declared extern
 port is a data type, not extern
@@ -292,6 +336,30 @@ malformed (memory)
 unknown profile clause
 (total) takes no arguments
 profile clause is not a form'
+
+  # M4 -- E261's check-time gate returns ok. The four port-check refusals go
+  # red: probe A compiles, since adopt-fd leaves no call H8 can see, and the
+  # three alias fixtures either compile (H8 keyed on the wrapper) or are refused
+  # by H8 with a text that names no def. The two admissions stay green.
+  mut_row port-gate-off lib/typing/port-gate.chiral 1 \
+    '(pg-defs sig (sig-profiles sig) (sig-globals sig))' \
+    '(port-ok)' \
+    'port-check: adopt-fd outside the set is REFUSED at check
+port-check: wrapper alias close is REFUSED at check
+port-check: wrapper alias intersect is REFUSED at check
+port-check: wrapper alias poll is REFUSED at check'
+
+  # M5 -- the gate folds Sheet.crossings, sense (a), instead of reading the
+  # bodies. No registry opens a sheet, so the fold is empty for the four
+  # refusals, and the root module's sheet holds print, so probe D is refused.
+  mut_row port-gate-sheet-fold lib/typing/port-gate.chiral 1 \
+    '(pg-first ps (pg-names sig body))' \
+    '(pg-first ps (concat Str (map-list Sheet (List Str) sheet-crossings (sig-sheets sig))))' \
+    'port-check: adopt-fd outside the set is REFUSED at check
+port-check: wrapper alias close is REFUSED at check
+port-check: wrapper alias intersect is REFUSED at check
+port-check: wrapper alias poll is REFUSED at check
+port-check: a root binding print and put under (ports put) is ADMITTED'
 fi
 
 echo

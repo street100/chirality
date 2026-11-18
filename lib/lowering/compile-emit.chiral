@@ -202,68 +202,125 @@
 ;   H8 (profile).  If the source declared a `(profile ...)`, the crossings the
 ;   OBJECT PROGRAM CALLS must lie inside that frozen port set. This is the
 ;   per-program half: two sources with different profiles get different verdicts.
+;   Beneath it, E261's check-time gate (typing/port-gate) judges the crossings
+;   the defs NAME; a program ships only when both admit.
 ;
-; A crossing is visible here as a `ti-call` into the crossing's E51 WRAPPER --
-; tal-erase.chiral:215 rewrites `i-prim <extern>` to exactly that call, so the
-; codomain of `crossing-wraps` is the complete vocabulary of "this code crosses".
+; E261: a crossing is visible here as a `ti-call` into the crossing's ENTRY,
+; `<crossing> entry` (crossing-wraps.chiral `cw-entry`). Erase rewrites
+; `i-prim <extern>` to exactly that call, and emit appends one entry `TIFn` per
+; distinct entry the object calls (`cross-entries`, below), each tail-jumping to
+; the shared E51 wrapper. The entry labels are the vocabulary of "this code
+; crosses", one per crossing, where the wrappers were one per wrapper and four
+; crossings share nb-sys-close. An entry is a `TIFn` inside `image`, so
+; `ck-tiprog` and `first-dup-go` see it. Under a profile, a call from object
+; code straight to a wrapper label is refused as reached around its entry: no
+; lowering pass writes one, so one there is a lowering defect.
 ; The scan is over the object program's OWN fns only: the byte runtime's arena
 ; machinery (nb-arena-grow -> nb-sys-mprotect) is the substrate every program is
 ; built on, not a port the composition chose, and charging it to the manifest
-; would force every profile to list `mprotect`.
+; would force every profile to list `mprotect`. The entries are not scanned
+; either: each calls its wrapper by construction.
 (declare cw-wrappers (-> (List (Pair Str Str)) (List Str)))
 (def cw-wrappers (lam (t)
   (case t (nil nil) ((cons p r) (case p ((pair k v) (cons v (cw-wrappers r))))))))
-; the extern name behind a wrapper (first row wins) -- for the refusal message.
-(declare cw-extern-of (-> (List (Pair Str Str)) Str Str))
-(def cw-extern-of (lam (t w)
-  (case t (nil w) ((cons p r) (case p ((pair k v)
-    (case (str-eq v w) (true k) (false (cw-extern-of r w)))))))))
-; the profile's permitted PORTS (extern names) as the wrapper names object code
-; actually calls. A port with no crossing-wraps row names no wrapper and so
-; permits nothing -- silently, because H6 already refused a port that is not a
-; declared crossing at the front.
-(declare ports->wrappers (-> (List Str) (List Str)))
-(def ports->wrappers (lam (ps)
+
+; ---- E261: the entries, linked on use ----------------------------------------
+; one entry per distinct entry label the object calls, built from its first call
+(declare xe-has (-> (List TIFn) Str Bool))
+(def xe-has (lam (fs l)
+  (case fs (nil false) ((cons f r) (case (str-eq (tifn-nm f) l) (true true) (false (xe-has r l)))))))
+(declare xe-instr (-> TInstr (List TIFn) (List TIFn)))
+(def xe-instr (lam (i acc)
+  (case i
+    ((ti-call d f args) (case (cw-entry-of f)
+      (none acc)
+      ((some cw) (case (xe-has acc f)
+        (true acc)
+        (false (case cw ((pair c w) (cons (cw-entry-fn c w (length I64 args)) acc))))))))
+    (_ acc))))
+(declare xe-code (-> TCode (List TIFn) (List TIFn)))
+(declare xe-branches (-> (List (Pair (Pair I64 (List I64)) TCode)) (List TIFn) (List TIFn)))
+(def xe-code (lam (c acc)
+  (case c
+    ((t-seq i rest) (xe-code rest (xe-instr i acc)))
+    ((ti-ret s) acc)
+    ((ti-retn ss) acc)
+    ((ti-tcase s bx brs dflt)
+      (let (a2 (xe-branches brs acc))
+        (case dflt (none a2) ((some d) (xe-code d a2))))))))
+(def xe-branches (lam (brs acc)
+  (case brs (nil acc) ((cons b r) (case b ((pair hd code)
+    (xe-branches r (xe-code code acc))))))))
+(declare xe-fns (-> (List TIFn) (List TIFn) (List TIFn)))
+(def xe-fns (lam (fs acc)
+  (case fs (nil acc) ((cons f r) (case f ((ti-fn nm np nr code)
+    (xe-fns r (xe-code code acc))))))))
+; in first-call order
+(def cross-entries (-> (List TIFn) (List TIFn))
+  (lam (obj) (reverse TIFn (xe-fns obj nil))))
+
+; ---- H8, keyed on the crossing -----------------------------------------------
+; the one key the allow set and the call are both compared by
+(def h8-key (-> Str Str) (lam (c) (cw-entry c)))
+; the profile's permitted PORTS (extern names) as keys. A port with no
+; crossing-wraps row names no entry and so permits nothing -- silently, because
+; H6 already refused a port that is not a declared crossing at the front.
+(declare ports->keys (-> (List Str) (List Str)))
+(def ports->keys (lam (ps)
   (case ps (nil nil) ((cons p r)
     (case (cw-lookup crossing-wraps p)
-      (none      (ports->wrappers r))
-      ((some w)  (cons w (ports->wrappers r))))))))
-; the first call to a crossing wrapper that the manifest does not permit.
-(declare xw-instr (-> (List Str) (List Str) TInstr (Maybe Str)))
-(def xw-instr (lam (cw allow i)
+      (none      (ports->keys r))
+      ((some w)  (cons (h8-key p) (ports->keys r))))))))
+; the offender: a crossing outside the set, or a wrapper called around its
+; entry, each with the object fn carrying the call
+(data H8Off () (h8-outside (crossing Str) (fn Str)) (h8-around (wrapper Str) (fn Str)))
+(declare h8-msg (-> H8Off Str))
+(def h8-msg (lam (o)
+  (case o
+    ((h8-outside c f) (str-cat "E76 profile REFUSED emit: crossing "
+      (str-cat c (str-cat " (in " (str-cat f ") is outside the declared profile port set")))))
+    ((h8-around w f) (str-cat "E76 profile REFUSED emit: wrapper "
+      (str-cat w (str-cat " (in " (str-cat f ") is called around its crossing's entry"))))))))
+; the first call the manifest does not permit, in fn `fn`
+(declare xw-instr (-> (List Str) (List Str) Str TInstr (Maybe H8Off)))
+(def xw-instr (lam (cw allow fn i)
   (case (ti-callee i)
     ((some f)
-      (case (names-mem cw f)
-        (false (none))
-        (true  (case (names-mem allow f) (true (none)) (false (some f))))))
+      (case (cw-entry-of f)
+        ((some p) (case p ((pair c w)
+          (case (names-mem allow (h8-key c)) (true (none)) (false (some (h8-outside c fn)))))))
+        (none (case (names-mem cw f)
+          (true  (some (h8-around f fn)))
+          (false (none))))))
     (none (none)))))
-(declare xw-code (-> (List Str) (List Str) TCode (Maybe Str)))
-(declare xw-branches (-> (List Str) (List Str) (List (Pair (Pair I64 (List I64)) TCode)) (Maybe Str)))
-(def xw-code (lam (cw allow c)
+(declare xw-code (-> (List Str) (List Str) Str TCode (Maybe H8Off)))
+(declare xw-branches (-> (List Str) (List Str) Str (List (Pair (Pair I64 (List I64)) TCode)) (Maybe H8Off)))
+(def xw-code (lam (cw allow fn c)
   (case c
-    ((t-seq i rest) (case (xw-instr cw allow i)
-      ((some w) (some w))
-      (none     (xw-code cw allow rest))))
+    ((t-seq i rest) (case (xw-instr cw allow fn i)
+      ((some o) (some o))
+      (none     (xw-code cw allow fn rest))))
     ((ti-ret s) (none))
     ((ti-retn ss) (none))
     ((ti-tcase s bx brs dflt)
-      (case (xw-branches cw allow brs)
-        ((some w) (some w))
-        (none (case dflt (none (none)) ((some d) (xw-code cw allow d)))))))))
-(def xw-branches (lam (cw allow brs)
+      (case (xw-branches cw allow fn brs)
+        ((some o) (some o))
+        (none (case dflt (none (none)) ((some d) (xw-code cw allow fn d)))))))))
+(def xw-branches (lam (cw allow fn brs)
   (case brs (nil (none)) ((cons b r) (case b ((pair hd code)
-    (case (xw-code cw allow code) ((some w) (some w)) (none (xw-branches cw allow r)))))))))
-(declare xw-fns (-> (List Str) (List Str) (List TIFn) (Maybe Str)))
+    (case (xw-code cw allow fn code) ((some o) (some o)) (none (xw-branches cw allow fn r)))))))))
+(declare xw-fns (-> (List Str) (List Str) (List TIFn) (Maybe H8Off)))
 (def xw-fns (lam (cw allow fs)
   (case fs (nil (none)) ((cons f r) (case f ((ti-fn nm np nr code)
-    (case (xw-code cw allow code) ((some w) (some w)) (none (xw-fns cw allow r)))))))))
+    (case (xw-code cw allow nm code) ((some o) (some o)) (none (xw-fns cw allow r)))))))))
 ; (none) manifest = no profile declared = no narrowing at this layer (H7 still
 ; governs). (some ps) = the frozen port set; anything outside it is the offender.
-(declare manifest-offender (-> (Maybe (List Str)) (List TIFn) (Maybe Str)))
+; Called on the object fns alone, never with the entries appended.
+(declare manifest-offender (-> (Maybe (List Str)) (List TIFn) (Maybe H8Off)))
 (def manifest-offender (lam (ports objs)
   (case ports
     (none      (none))
-    ((some ps) (xw-fns (cw-wrappers crossing-wraps) (ports->wrappers ps) objs)))))
+    ((some ps) (xw-fns (cw-wrappers crossing-wraps) (ports->keys ps) objs)))))
 
 ; ---- H8's HONEST SCOPE, and what USED to live here --------------------------
 ; E160 put a second gate right here: a module's authored `(pure)` / `(crosses)`
@@ -274,16 +331,16 @@
 ; datasheet DERIVES that statement instead (`Sheet`'s `crossings`,
 ; loader.chiral's crossings-of), so there is no claim left to contradict and no
 ; apparatus left to catch a contradiction. What that gate BORROWED from here --
-; `xw-code` with an empty allow-set, `cw-wrappers`, `cw-extern-of` -- was always
-; H8's, and stays H8's: "what the emitted program CALLS" is a property of a
-; PROGRAM, not of a module.
+; `xw-code` with an empty allow-set, `cw-wrappers` and the extern-of-a-wrapper
+; lookup E261 retired -- was always H8's, and stays H8's: "what the emitted
+; program CALLS" is a property of a PROGRAM, not of a module.
 ;
 ; H8's own bound, stated because it is a real one and the retired gate is no
 ; longer here to state its neighbour. The scan is over the object program's
 ; REIFIED fns (`obj`) -- closure conversion's lifted globals (`$clo` /
 ; `$applyn<n>` / `$k<i>_<j>` / `$p<i>_<j>_<t>`, closconv.chiral) included, since by this point they
-; are ordinary object fns -- but NOT the byte runtime and NOT the linked wrapper
-; bodies. A crossing the substrate itself reaches (nb-arena-grow ->
+; are ordinary object fns -- but NOT the byte runtime, NOT the linked wrapper
+; bodies and NOT the E261 entries. A crossing the substrate itself reaches (nb-arena-grow ->
 ; nb-sys-mprotect) is not charged to the composition, because it is not a port
 ; the composition chose; charging it would force every profile to list
 ; `mprotect`. That is the whole of what "outside the declared port set" means
@@ -381,7 +438,7 @@
 (def emit-elf-m (=> (List NFn) (List Str) Str (Maybe (List Str)) ElfR)
   (lam (nfns lits entry ports)
     (let (obj (reify-all nfns))
-    (let (image (app-tfn native-lib (app-tfn link-lib (with-buf-lib obj))))
+    (let (image (app-tfn native-lib (app-tfn link-lib (with-buf-lib (app-tfn obj (cross-entries obj))))))
     (case (pure-lib-offender (app-tfn native-lib buf-lib) prim2lib-table)
       ((some m) (elf-err (str-cat "E204 pure library REFUSED emit: " m)))
       (none
@@ -389,9 +446,7 @@
       ((sbad m) (elf-err (str-cat "E76 chokepoint REFUSED emit: " m)))
       ((sok)
     (case (manifest-offender ports obj)
-      ((some w) (elf-err (str-cat "E76 profile REFUSED emit: crossing "
-                  (str-cat (cw-extern-of crossing-wraps w)
-                  (str-cat " (" (str-cat w ") is outside the declared profile port set"))))))
+      ((some o) (elf-err (h8-msg o)))
       (none
     (case (first-dup-go image nil)
       ((some d) (elf-err (str-cat "duplicate label (an object def collides with the linked runtime): " d)))

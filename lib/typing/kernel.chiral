@@ -159,8 +159,10 @@
 ; arm. A facade (lib/ports.chiral defines no def at all) carries the same six
 ; fields with EMPTY lists, and empty is the CORRECT reading of its membrane
 ; rather than a placeholder: under the sense declared below, a module that binds
-; nothing outward crosses nothing, and the crossings it re-exports are real one
-; import down, on those modules' own sheets.
+; nothing outward crosses nothing. A crossing it re-exports is charged to no
+; sheet: no lib/ports/*.port registry opens a `(module ...)` coordinate, and
+; nothing is charged when none is open (lib/module/loader.chiral `kinds-charge`),
+; so no `Sheet` holds `print`, `put` or any other registry crossing (PRB-139).
 ;
 ; `crossings` holds extern NAMES. It deliberately does not mint a parallel
 ; closed sum: crossing-wraps.chiral:6 is already "the one representation of the
@@ -172,8 +174,10 @@
 ; and an unnamed one is a real derivation of an empty statement:
 ;   (a) BINDS   -- this module's own effectful externs. THIS ONE. It is the
 ;                  membrane the module governs (PRINCIPLES P3).
-;   (b) REACHES -- transitive through calls. No field: it is a FOLD over (a)
-;                  across imports, which composition already gives.
+;   (b) REACHES -- the crossings the composite's defs name. No field, and no
+;                  fold over (a): typing/port-gate computes it from the stored
+;                  def bodies, over the whole composite, and judges it against
+;                  every profile's port set at check (E261).
 ;   (c) OBJECT  -- what the emitted code actually calls. A property of a
 ;                  PROGRAM, not of a module; it stays in the H8 profile gate.
 ;
