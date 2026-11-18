@@ -3,7 +3,7 @@ element: E176
 slug: str-sub-bounds
 title: **`str-sub` does not clamp — an out-of-range end index SEGFAULTS, and a prelude comment claims the opposite**
 design: arcs/parts/diagnostics-L5.md
-status: draft
+status: audited
 updated: 2026-11-18
 ---
 
@@ -32,7 +32,9 @@ updated: 2026-11-18
   the design's call (`docs/arcs/parts/diagnostics-L5.md:575-580`, `:679-695`).
   The trap covers all three range cases (`:602-606`, question 2 at `:719`).
   That `j < i` traps is the design's derivation from `:96`, `:97` and its §2,
-  marked as such at `:750-752`; this SPEC carries it as settled. The ending
+  marked as such at `:750-752`; the design's ⚑ of 2026-11-18 (`:905`) reads
+  it as covered by `:97`'s words, *"never returns a wrong value"*, and this
+  SPEC carries it as settled. The ending
   is (a) of `docs/decisions/decision-bounds-trap-form.md` §4: one out-of-line
   routine for the class, one line naming the operation and the bound, a
   status of the class's own.
@@ -58,7 +60,9 @@ routines; they are `diagnostics/L8`'s, as the brief for this run required.
 Read 2026-11-18 at HEAD `1b561d16`. E273 (`6d9fcd28`) and E265 (`c3c88e3b`)
 last moved `lib/lowering/tal/bytes.chiral`; every line below was re-taken
 after them. The design's `erase.chiral:115` and `bytes.chiral:150-155` have
-moved.
+moved. ⚑ *Audit 2026-11-18 at `9f0c3272`: no file under `lib/`, `prog/` or
+`tools/test/` moved since `1b561d16`; every cited line re-read there, four
+re-pinned (the pool's endings, `nb-sys-exit-group-t`, the `x-fin` stub).*
 
 **Today's behaviour, probed** (`tools/contain/contain.sh -m 1024 -t 600 --
 bin/chirality run`, one fixture of five lines, committed binary):
@@ -78,9 +82,9 @@ exit 139. The design's §2 table and PRB-116's measurement both reproduce.
 | the fail routine | `nb-arena-fail` under its own status, or `wrap-halt` with a message (design `:324-327`) | `nb-arena-fail-t` is `exit_group(code)` with no line (`lib/lowering/tal/sys.chiral:118-123`); `wrap-halt-t` writes and exits `1` (`lib/lowering/tal/sys-linkage.chiral:72-78`), and `1` is `nb-arena-commit`'s ceiling code (`sys.chiral:127-128`) | constrains: a routine of the class's own, `nb-bounds-fail`, on `wrap-halt-t`'s shape: it calls `nb-sys-write` and `nb-sys-exit-group` and holds no `ti-sys`. Both endings the design named fail regularity as the decision note's (c) and (f) do (`decision-bounds-trap-form.md` §3) |
 | the syscall registry (`lib/lowering/tal/sys-check.chiral:31-37`, `lib/lowering/tal/target-linux.manifest:23`, `:43`) | `nb-arena-fail → 231` reused (design `:349-352`) | one number per routine name: `ck-sys` looks a routine's name up and compares one `nr` | constrains: a routine that wrote and exited through its own `ti-sys` would need two numbers under one name. Calling the two registered crossings needs no registry row, as `wrap-halt-t` needs none |
 | `E204`'s closed library (`lib/lowering/compile-emit.chiral:293-346`, called at `:385`) | a `ti-call` out of `native-lib` resolves (design `:333-339`, measured 2026-09-10) | `plib-instr` refuses a `native-lib` routine that holds a `ti-sys` or calls a name outside `native-lib` (`:311-319`). `E204` was built after the design measured (`491936ed`), and its gate's E1 mutant is exactly a `native-lib` routine calling `nb-arena-fail` (`tools/test/extern-honesty.sh:151`) | **constrains.** `decision-bounds-trap-form.md` §5 left the route to this SPEC. Taken: `E204` admits the class's ending as substrate, as it already passes arena growth (`:297-299`). §3 step 1 states the rule; the second route, a TAL instruction that lowers to the jump as `ti-bnew` lowers to `nb-arena-grow`'s call, adds a `TInstr` constructor and an evaluator arm for one call site. This SPEC does not take it |
-| `E204`'s gate (`tools/test/extern-honesty.sh:224-230`) | none | mutant M2's needle is the call text `(pure-lib-offender (app-tfn native-lib buf-lib) prim2lib-table)` | constrains: the call at `compile-emit.chiral:385` keeps its text, and the admission lives inside `pure-lib-offender`, so M2's needle matches once and its replacement `(pure-lib-offender nil nil)` still empties E1 to E3 |
+| `E204`'s gate (`tools/test/extern-honesty.sh:224-230`) | none | mutant M2's needle is the call text `(pure-lib-offender (app-tfn native-lib buf-lib) prim2lib-table)`, its replacement `(pure-lib-offender nil nil)` (`:226`), and its leg re-runs every row of the file under the mutant compiler, A1 to A3 among them (`:115`, `:131`, `:135`) | constrains: the call at `compile-emit.chiral:385` keeps its text, and the admission lives inside `pure-lib-offender`, so M2's needle matches once. ⚑ *Audit 2026-11-18: this cell read that the replacement "still empties E1 to E3". It does not: under step 1 `pure-lib-offender lib t` walks the fixed `bounds-lib`, whose routines call `nb-bcat` and `nb-i64s`, members of no `lib` when `lib` is `nil`, so every emit refuses and A1 to A3 join M2's set for a reason that is not the closure being off.* Step 1 sets M2's replacement to `(none)`, the closure off, and its red set stays E1 to E3 |
 | the image (`compile-emit.chiral:384`; `prog/zero-subject.chiral:99`; `prog/e273-i64str-subject.chiral:52`) | the routine in one flat label namespace (design `:333-337`) | three builders assemble an image from `native-lib` and `link-lib`; none names any other list | constrains: the routines join `link-lib` (`sys-linkage.chiral:98-99`), so every builder carries the label `nb-bslice` will call, Phases 56 and 71's subjects included |
-| the TAL argument register (`lib/lowering/x64/mach.chiral:550-560`; `sys.chiral:166-172`) | none | `x-fin`'s `arena-grow` stub loads `rdi` with `nb-arena-grow`'s `reg0` and calls it by name | agrees: a routine's `r0` arrives in `rdi`, so an inline site enters `nb-bounds-fail` by `mov edi, imm32` and a jump, and a TAL site by `ti-const` and `ti-call` |
+| the TAL argument register (`lib/lowering/x64/mach.chiral:550-566`; `sys.chiral:166-172`) | none | `x-fin`'s `arena-grow` stub loads `rdi` with `nb-arena-grow`'s `reg0` and calls it by name | agrees: a routine's `r0` arrives in `rdi`, so an inline site enters `nb-bounds-fail` by `mov edi, imm32` and a jump, and a TAL site by `ti-const` and `ti-call` |
 | `str-starts-with` (`lib/prelude/string.chiral:14-17`) | Shape β: a length test, then an in-range slice (design `:560-570`) | `(str-eq (str-sub s 0 (str-len prefix)) prefix)` under the false comment; `lib/lowering/compile-back.chiral:20` imports the module, so it is in the compiler's closure, and `docs/elements/specs/E310-every-label-lowering-invents-one-SPEC.md` names a compiler site, `(str-starts-with "$applyn" nm)`, that reads past a short name today | agrees. It lands in the trap's commit, since the trap without it ends the compiler at that site |
 | `str-strip-prefix` (`string.chiral:20-24`) | inherits from its guard (design `:112`) | `cond` on `str-starts-with`, then `(str-sub s (str-len prefix) (str-len s))`, in range once the guard holds | agrees, no edit |
 | `complete-prefix` (`prog/scriba/completion.chiral:5-10`) | β: call `str-starts-with`, or the same guard (design `:564-565`) | an open-coded copy of the same slice under a second false comment; the module imports `prelude/prelude` alone | constrains: it calls `str-starts-with` (one derivation), and the module imports `prelude/string` |
@@ -124,7 +128,16 @@ unchecked `str-find` (design `:99`); `L6` reads those too.
 - An inline site's stub is `E250`'s and `E252`'s to emit, under their
   label helper: `mov edi, <code>` then a `jmp` to the label `nb-bounds-fail`,
   10 bytes, as `E250` SPEC `:81-86` counts it. This element emits no stub and
-  writes no helper, since it has no inline site.
+  writes no helper, since it has no inline site. What this SPEC fixes for
+  them is the routine's label, `nb-bounds-fail`, present in every image
+  through `link-lib`, and the code each stub loads. The stub's own label, the
+  one a site's `jcc` targets, is the helper's to name, one per code, so
+  "the label in `E176`'s form" (`E250` SPEC `:265`, `E252` SPEC `:68-79`) is
+  a label the helper derives from the pair's code.
+- The jump entry, the routine entered from inside an emitted frame with no
+  return address pushed, is exercised by `E250`'s G7 and `E252`'s failing rows,
+  the first inline sites. Here the routine is entered by `ti-call` alone; it
+  never returns, so neither entry reads the return slot.
 - A member that adds a pair appends its name to the routine's table in the same
   commit as its first site.
 
@@ -147,7 +160,7 @@ interface and keeps the inline site's 6 bytes.
   `status 70` under `tools/test`, `prog`, `lib` or `docs/decisions`. The
   substrate's endings hold `1` (`wrap-halt-t`, `nb-arena-commit`'s ceiling),
   `2` (`nb-arena-commit`'s mprotect refusal), `-22` read as 234 (the pool,
-  `sys.chiral:1087`, `:1148`, `:1155`, `:1171`), and the judge floor reserves
+  `sys.chiral:1179`, `:1240`, `:1247`, `:1263`), and the judge floor reserves
   99 (`lib/evidence/gate-judge.chiral:142-144`). Go's 2 (FD-137) is taken here;
   Rust's status is unpinned (FD-137 §6). The number itself has no source; a
   program may return 70 as its own value, and the line tells the two apart.
@@ -163,7 +176,7 @@ pinned status for Rust; no step rests on one.
 
 - **Constraints carried into §3:** the routine on `wrap-halt-t`'s shape in
   `link-lib`; `E204`'s admission inside `pure-lib-offender` with the call text
-  kept; the routine's commit ahead of the trap's; the comment rewrite with its
+  kept and M2's replacement read as `(none)`; the routine's commit ahead of the trap's; the comment rewrite with its
   two cross-references; `ti-blen` for the end test; the hand form HEAD holds;
   `complete-prefix` onto `str-starts-with`; β in the trap's commit; every image
   moves at steps 1 and 3.
@@ -186,13 +199,28 @@ is in flight.
 step 1. Step 3 waits on step 2 and on **`diagnostics/L6`**, the guard audit:
 every C2 call in the compiler's closure and in `prog/` shown in range or
 repaired (design `:773-781`, `:788`; `docs/arcs/diagnostics-arc.md:280`). `L6`
-is `open` and `unminted` today. `E250` step 3, `E252` step 2 and `K67`'s load
-wait on step 1 alone (`decision-bounds-trap-form.md` §4, *The wait*).
+is `unminted`: `open` at `9f0c3272`, its design in progress, and step 3's wait
+clears when `L6`'s audit and repairs are in the tree, not when its design
+passes. `E250` step 3, `E252` step 2 and `K67`'s load wait on step 1 alone (`decision-bounds-trap-form.md`
+§4, *The wait*).
+
+Steps 1 and 2 build without `L6`. Step 1 adds a routine that no `native-lib`
+routine calls until step 3, so every slice returns what it returns today, the
+C2 population is untouched, and no compile in step 1's cycle can end with
+status 70. Step 2 builds nothing. Until `L6` lands, step 3 does none of these:
+edit `nb-bslice-t` in a tree that can land; build or promote a binary whose
+`native-lib` holds the trap; land `str-starts-with`'s or `complete-prefix`'s
+edit, which ride the trap's commit (§2); register rows N, T, S or C, the MBC
+mutant, or `E176_BEFORE_REV`, which read red against today's routine; set
+PRB-24, PRB-47 or PRB-116 FIXED, or the ledger row built. Its `C3` compile is
+the evidence that `L6` was complete for the compiler's closure, which a build
+ahead of `L6` would spend on a known-incomplete audit.
 
 ### Step 0: re-checks, no commit
 
 - **The lock.** The promotion lock on `bin/chirality-bin` is agent-tier
-  procedure: `.planning/DISPATCH-QUEUE.md:1230`. Before steps 1 and 3, wait for
+  procedure with no human-tier home: `.planning/DISPATCH-QUEUE.md`,
+  "Promotion lock on `bin/chirality-bin`" (`:1230`). Before steps 1 and 3, wait for
   any live `LOCK` to release, append
   `LOCK bin/chirality-bin: <session> for E176 step <n> from <HEAD>`, and after
   the landing commit
@@ -225,7 +253,8 @@ wait on step 1 alone (`decision-bounds-trap-form.md` §4, *The wait*).
   peak recorded. Phase 115 builds it once per mutant lib (§4); if the measured
   cost puts the phase over the suite's budget, the mutant tier runs in the
   expensive tier under `records/author-calls.md:549`, and every mutant is still
-  run.
+  run. MBC is one compiler build, under `contain.sh`'s fixed cap with
+  `(ulimit -s unlimited; …)`, and sits in that tier from the start.
 
 ### Step 1: the class's fail routine, `E204`'s admission, Phase 115 rows B and P
 - **Target:**
@@ -234,11 +263,16 @@ wait on step 1 alone (`decision-bounds-trap-form.md` §4, *The wait*).
     `nb-bf-bd-t` (bound code to `Str`: 1 `start`, 2 `end`, 3 `order`, any other
     `nb-i64s`), `nb-bounds-fail-t` (below), `bounds-lib` holding the three, and
     `link-lib` (`:98-99`) as the four wrappers, then `bounds-lib`, then
-    `sys-lib`, by `append` from `prelude/list` so the set is stated once.
+    `sys-lib`, by `append TIFn` from `prelude/list` (imported by the module)
+    so the set is stated once.
   - `lib/lowering/compile-emit.chiral`, the `E204` block (`:293-346`):
     `pure-lib-offender-in ends lib t` and `pure-lib-offender lib t` as
     `pure-lib-offender-in bounds-lib lib t`. The call at `:385` keeps its text.
     The block's comment states the admission.
+  - `tools/test/extern-honesty.sh:226`, M2's replacement
+    `(pure-lib-offender nil nil)` read as `(none)`, with a dated note: under the
+    admission a `nil` library no longer empties the check (§2). Its needle and
+    its red set, E1 to E3, do not move.
   - The gate: `tools/test/str-sub-bounds.sh`, `prog/gate-str-sub-bounds.chiral`,
     `prog/e176-bounds-subject.chiral`, and
     `run_phase 115 "str-sub and bslice trap out of range (E176)" str-sub-bounds.sh`
@@ -247,7 +281,7 @@ wait on step 1 alone (`decision-bounds-trap-form.md` §4, *The wait*).
   - `nb-bounds-fail (code)`: `op := code / 16`, `bd := code % 16`; the line
     `bounds: ` + `nb-bf-op op` + ` ` + `nb-bf-bd bd` + newline, joined by
     `nb-bcat`; `nb-sys-write (2, line)`; `nb-sys-exit-group (70)`; a sentinel
-    `ti-ret`, the `nb-sys-exit-group-t` precedent (`sys.chiral:242-246`). The
+    `ti-ret`, the `nb-sys-exit-group-t` precedent (`sys.chiral:242-245`). The
     prefix, the space and the newline are built one `ti-bput` per byte, as
     `wrap-print-t` builds its newline (`sys-linkage.chiral:43-47`). The lines
     MS, ML, MW and MU edit (the status, `end`'s first byte, the write, the
@@ -257,7 +291,8 @@ wait on step 1 alone (`decision-bounds-trap-form.md` §4, *The wait*).
     member of `native-lib` or of `ends`; each routine of `ends` holds no
     `ti-sys` and calls only members of `native-lib`, of `ends`, `nb-sys-write`
     and `nb-sys-exit-group`; every `prim2lib-table` target is a member of
-    `native-lib` itself. A violation in `ends` reads
+    `native-lib` itself. Here `native-lib` is the names of the `lib` argument,
+    `(app-tfn native-lib buf-lib)` at `:385`, never the global. A violation in `ends` reads
     `<fn> calls <f> outside native-lib and the bounds ending` or
     `<fn> holds ti-sys`, beside the two messages of today. The reading: the
     class's ending is substrate reached only on a failed bound, as arena growth
@@ -273,7 +308,7 @@ wait on step 1 alone (`decision-bounds-trap-form.md` §4, *The wait*).
   Phase 61's `Q` re-pinned in place (`prog/gate-region-buffer.chiral:331`) with
   a dated note beside the earlier ones (`:557-566`). Every image moved, so each
   ELF hash moves; each new value is read under the promoted binary. Phase 37
-  green with M2's red set unchanged.
+  green with M2's red set unchanged under its `(none)` replacement.
 - **Size:** M. About 70 lines of TAL in `sys-linkage.chiral` (the per-byte
   builds dominate), about 30 in `compile-emit.chiral`; the gate's first 250.
 
@@ -319,7 +354,7 @@ wait on step 1 alone (`decision-bounds-trap-form.md` §4, *The wait*).
   - `complete-prefix`: `(str-starts-with prefix candidate)`, under a comment
     saying it is `str-starts-with`.
 - **Gate rows:** N1 to N6, T1 to T8, S1 to S4, C1, C2; P5 gains the trap's call.
-  **Mutants:** MI, MO, MJ, MB, MOB, MT, MBIN, MC1, MC2; MS, ML, MW and MA
+  **Mutants:** MI, MO, MJ, MB, MOB, MT, MBIN, MC1, MC2, MBC; MS, ML, MW and MA
   re-pinned to their wider sets (§4). `E176_BEFORE_REV` pinned to step 3's
   parent commit, whose binary has the routine and no trap.
 - **Build:** the cycle. `C1 != C2` (the old `nb-bslice` in `C1`'s image),
@@ -446,16 +481,22 @@ a survivor. Predicted sets:
 | MBIN | the fixtures built by `E176_BEFORE_REV`'s `bin/chirality-bin`, recovered from git as Phase 25 recovers R6's base | S1 (killed by signal 11), S2 (exit 0, 16 bytes), S3 (exit 0, empty) | 3 |
 | MC1 | `str-starts-with`'s length test removed, today's body | C1, C2 (each traps with `end`) | 3 |
 | MC2 | `complete-prefix`'s open-coded body restored | C2 | 3 |
+| MBC | MB's edit in a scratch `lib/`, and the compiler under test built once from the blob resolved over it by the promoted binary, so its images carry the mutant `nb-bslice` while it runs the promoted one; the S and C fixtures built by it. The expensive tier under `records/author-calls.md:549` | S4 (`bslice` at `j = len` traps `end`), C1 (`(abc, abc)` and `("", "")` slice at `j = len`) | 3 |
 
 The subject mutants reach the subject rows B, P, N and T alone, since the S and
 C fixtures are built by the compiler under test. MBIN is the falsifier for the
-S rows, MC1 and MC2 for the C rows. It never ages: its binary predates the trap by
+S rows' traps, MBC for S4's in-range and boundary reading through the surface,
+MC1 and MC2 for the C rows. ⚑ *Audit 2026-11-18: MBC added; S4 had no mutant
+that reached it.* It never ages: its binary predates the trap by
 construction, so a later promotion moves no row of its set. MT shows the gate
 sees the arm-tag swap at the routine itself, where the compiler build would
 show it only at gen3.
 
 - **The suite:** green as the baseline plus Phase 115, with Phase 25 green at
   steps 2 and 4, and Phases 58 and 61 green under their re-pins at steps 1 and 3.
+  At steps 1 and 3 the one expected red is Phase 25's R6, the stale pin the
+  next step moves (`tools/test/apply-word.sh:49-53`); any other red stops the
+  step.
 - **Done when:** Phase 115 prints every row green and every mutant red at
   exactly its pinned set, step 1's fixpoint and step 3's each held at `C2 == C3`
   with sizes reported, and `(str-sub "abc" 0 999995)` under the promoted
@@ -483,9 +524,12 @@ show it only at gen3.
   - a length-indexed `Str`, design question 4, owed and unopened.
 - **Owed outside this file, none written by this run:**
   - `docs/arcs/parts/diagnostics-L5.md` holds `status: blocked` on question 7
-    (`:724`, `:793-826`), sequencing against `E182`, which is built
-    (`docs/arcs/diagnostics-arc.md:101`). No step here rests on it; the
-    disposition is the author's.
+    (`:724`, `:793-826`), sequencing against the other Lane A candidate. Its
+    ⚑ of 2026-11-18 (`:905`) is the session's reading against the author's
+    direction to take the important holes first: `E176` goes now, open to the
+    author's veto. No step here rests on the sequencing; a veto moves when
+    step 1 starts and nothing in its content. The frontmatter still reading
+    `blocked` is the part's to settle.
   - `diagnostics-L5.md:756` quotes the row's paraphrase *"with an error"* as the
     ruling's words; the author's words are *"E: trap"*
     (`decision-bounds-trap-form.md` §5). A doc audit of the part.
