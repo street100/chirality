@@ -1549,3 +1549,5 @@ LOCK bin/chirality-bin: 5ac3cc62, E278 with E279, rebuilt on HEAD in a fresh wor
 - `LE58` opened for `:769`'s program grain.
 - **MO207**: a `doc-audit` of `docs/banks/erasure.md:152-169`, which still states the ssa/ir constructor collision as live; the audit measured no shared constructor at HEAD.
 - `E318` minted from `X10` (`b28a1d79`); its SPEC is being written.
+
+RELEASE bin/chirality-bin: 5ac3cc62, E278 with E279 at `38f1263f` (binary `5c559476`, 2,089,336 B; suite 1,320/0). 294b32ac's NEXT E261 may take the lock.

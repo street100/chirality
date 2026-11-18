@@ -3,7 +3,7 @@ element: E278
 slug: stuck-case-own-neutral-unresolved
 title: **A stuck case is its own neutral, and an unresolved variable equals nothing**
 design: arcs/parts/checker-core-CK42.md
-status: audited
+status: built
 updated: 2026-11-08
 ---
 

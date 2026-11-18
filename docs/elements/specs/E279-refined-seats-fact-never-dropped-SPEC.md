@@ -3,7 +3,7 @@ element: E279
 slug: refined-seats-fact-never-dropped
 title: **A refined seat's fact is never dropped**
 design: arcs/parts/checker-core-CK43.md
-status: audited
+status: built
 updated: 2026-11-08
 ---
 
