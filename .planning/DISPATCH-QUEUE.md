@@ -1678,3 +1678,16 @@ Supersedes the "2026-11-18, late" block for what moved.
 - the guard set (other lanes).
 
 NEXT bin/chirality-bin: 5ac3cc62 for E322 (SPEC audited at `ee67d7aa`; about 60 lines over three files, C1 == C2 expected, Phase 122), after 294b32ac's E261 RELEASE.
+
+**Added 2026-11-18, latest.**
+- **Minted since the night block:** E326 (X12) and E327 (LE62).
+- **SPECs audited:** E322, E323, E325, E326.
+- **Writing:** the E327 SPEC.
+- **NEXT:** 5ac3cc62 for E322, after E261's RELEASE.
+- **Lane state:** every unbuilt element in this lane now has an audited SPEC or waits only on another lane. E317 waits on `enforcement/N54`, and E324 is a direct removal.
+- **Builds,** in lock order once each turn comes:
+  1. E322 (no blockers);
+  2. E324 (direct removal);
+  3. E327, after E322;
+  4. E310's chain, then E316, E323, E325, E326;
+  5. E266, E318, E264, E319, E320, E321, E296, which also need E280 and E301 from other lanes.
