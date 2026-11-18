@@ -473,6 +473,12 @@ under §6's "(b), a new name":
   the author's veto.
 - Upper keeps its name. The file-types level above upper is documented by
   `file-types/K9`; raw is `chirality-machine/CM24`.
+- Raw is the hardware level only (the author at `:782`, the same day). The
+  tree's older use of "raw" for plain `.chiral` chirality is reworded in this
+  sweep: "chirality upper" for the level, "the s-expression surface" for the
+  notation. Other senses (raw bytes, raw mode) stay. Verbatim author quotes in
+  `records/` stay, with notes beside them at `records/author-calls.md:61` and
+  `:543`.
 
 The audit's PASS stood pending only `:782`; the ruling answers it, and the
 mint packet's catalog and ledger cells take the name. Minted `E330`.
