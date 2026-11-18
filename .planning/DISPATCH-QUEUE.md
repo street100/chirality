@@ -1559,3 +1559,33 @@ LOCK bin/chirality-bin: 294b32ac for E261 from `89adb359` (binary `5c559476`, 2,
 - The producer that marks linear binders `tt-lin` is `enforcement/N84`'s scope, quantities carried into the lower level; it is cited, and no new row is opened.
 - **MO208**: DESIGN audit of `LE52`.
 - **MO209**: `revisit` of `X18` now that `LE52` holds the primitive.
+
+## Memopts track, resume here (2026-11-18, late)
+
+Supersedes the 2026-11-09 block for what moved; every "Added after" note since stands.
+
+**Ruled today:**
+- `:761` (a) E22 takes region types.
+- `:762` bounds-class pattern.
+- `:769` placement composed through types (LE54 to LE56, LE58).
+- `:772` (a) enforcement goal.
+- `:773` (b) stamps, with the crypto-seat direction.
+- `:775` checked continuations.
+- `:781` (a) X22 supersedes E306.
+- `:765` and `:766` (b).
+- `:749` on CI21.
+- `:54`, `:633` and `:55`: measure when needed.
+
+**Dissolved:** `:763`, `:764`, `:774`, each checked. `:767` went with `:781`.
+
+**Open:** `:782`, the lower level's name, with the author; `:780` narrowed to X15, rewrite owed.
+
+**Minted:** E316 (LE50, SPEC audited, after E310), E317 (CK54, SPEC after `enforcement/N54`), E318 (X10, SPEC audited, shipping after N8), E319 (LE52, checked continuations).
+
+**Built:** E278 with E279 at `38f1263f`, suite 1,320/0; RELEASE written.
+
+**Designs:** LE51 PASS pending `:782`. X12 BLOCKED on `:780` and N84.
+
+**Running:** the X22 design, the LE59 design, the X18 revisit.
+
+**Owed:** E319 SPEC, LE51 mint after `:782`, MO207 erasure bank, the guard set's designs (other lanes), the KC95 research.
