@@ -219,7 +219,7 @@ is a fact no use and no other program can change.
 erase's own reason (`compile-back.chiral:192`) and names the first `i-prim`
 op that `lowerable-prim?` (`:290-298`) does not know. That test reads
 `op-parse`, `prim2lib`, `bget`, `blen` and `str-len` only, and every crossing
-routed by `crossing-wraps` is lowered at `lib/lowering/tal/erase.chiral:216`,
+routed by `crossing-wraps` is lowered at `lib/lowering/tal/erase.chiral:340`,
 so a routed crossing reads as the culprit. Erase's own reason for a miss is
 `prim not in native subset: <op>` (`erase.chiral:282`).
 
@@ -232,6 +232,12 @@ so a routed crossing reads as the culprit. Erase's own reason for a miss is
   (`time-mono`), `fire-earliest` (`notify`), `puffer-close` (`port-close`)
   agree. The leaf class is right in all nine and the named extern wrong in
   three.
+- P10, erase's silent arm, at audit (2026-11-18, over `28acdedd`). The P7
+  probe run over the 618 roots that reach the back, one contained run, peak
+  384 MB: 46 erase refusals, every one with an op that `first-nonlowering-op`
+  finds, none taking `filter-erasable`'s no-record arm
+  (`compile-back.chiral:193`). So the census, which reads records, misses no
+  erase refusal, and T1's record for every erase failure adds no subject today.
 
 **PRB-217 is a shadowed global.** `load-def`, the four-item `(def name ty
 body)`, installs a new global with `sig-add-global` (`lib/module/loader.chiral:392-405`),
@@ -391,7 +397,7 @@ retyped def leaves a record for a global no reference reaches.
   2. erase refusing for any other of its fixed reasons (operand counts, a
      data-typed constant, no result register, unknown constructor, a
      transparent constructor, no declared data, a register defined twice;
-     `erase.chiral:271-320`, `:515`);
+     `erase.chiral:271-320`, `:515`); none measured in the census (P10);
   3. no runtime carrier: an `sk-peel` record of a global a name resolves to;
   4. unknown data: `con: unknown data`, `con: unknown ctor`, `outline: unknown
      data`, `case on unknown data` (`lower.chiral:349`, `:351`, `:381`, `:408`);
@@ -403,18 +409,35 @@ retyped def leaves a record for a global no reference reaches.
      whose body is not first-order, with a capture unknown or a function, or
      with no arrow type at its position; an application head that is not a
      name, a variable of unknown or non-arrow type, or over-applied; a partial
-     application with no arrow type;
-  8. the body compile's remaining fixed strings, none measured in the census:
-     `unbound var`, `string literal not in the literal table`, `call returns
-     several words: no one-word lowering`, `over-application` (`:290`,
-     `:293`, `:299`, `:321`).
+     application with no arrow type. A decline counts only where the walk
+     is in the def's own body, outside every literal collect registered: a
+     decline inside a registered literal's body stays in that literal's arm
+     and fails the arm, while the def builds its closure and lowers wherever
+     the arm is kept. That makes it an arm's cause and exempt. `fob`
+     (`closconv.chiral:387-399`) admits no nested lambda and no variable
+     head into a registered body, so only a head that is not a name and a
+     partial application with no arrow type can decline there; D1 records
+     whether the walk is inside a registered literal;
+  8. the body compile's remaining fixed strings, none measured in the census
+     (`an5.py`'s catch-all printed no other string): `unbound var`, `string
+     literal not in the literal table`, `call returns several words: no
+     one-word lowering`, `over-application`, `case on non-data`, `branch not
+     a ctor` (`:290`, `:293`, `:299` and `:339`, `:321`, `:365` and `:414`,
+     `:420`).
 
   Exempt, each a cause a use or the program decides (E256's rule): a leaf that
   is an arm, an excluded site or a `$applyn` dispatcher (an `sk-defunc`
   record); a closure-pass leaf whose def has no decline record (a registered
   form the program dropped: no family of that arity, a poisoned family, an
   excluded arm); a function record's projector (`specialize-singletons`);
-  a type-level def.
+  a type-level def; a walk that ends at a def with an emitted label or no
+  record (none measured). One exemption is E256's law kept whole and not a use
+  that can change the outcome: a root def that is itself an arm is exempt
+  whatever its leaf, so an arm whose own body calls an extern with no lowering
+  stays silent (R15's law, "a closure whose arm does not lower refuses only
+  what uses it", `prog/gate-closure-dispatch.chiral:186`). The census did not
+  walk the leaves of its 11 arm root defs. This is under-refusal, the safe
+  direction, and a named limit of the row.
 - **Census:** 47 of the 81, 24 starting to refuse, 13 Phase rows red, each a
   real dead hole with a repair (§6); 11 ungated roots, each a fix or a limit
   row (§6).
@@ -514,14 +537,14 @@ retyped def leaves a record for a global no reference reaches.
 | 6 | `compile` too, or `check` alone? | RESOLVED: both | `bin/chirality:161-164` |
 | 7 | Exit code of the new refusal | DEFERRED(`baseline-alignment/AL2`) | raised as a lowering-class value (`br-err`'s class) so AL2's split lands it without a second edit |
 | 10 | No bank for "a gate reaches its subject" | reported | the session decides whether a bank is owed |
-| 11 | Imported non-lowering defs, e.g. the env family | RESOLVED: silent where imported, refused in their own root | Q5's scope. The crossings without a routing row lift when their owners land them: `sys-face/SF1` (`sock-send-fd`), `SF3` (`poll2`), `SF4` (`env-open`, `env-close`, `time-mono`); AL12 needs no change then |
+| 11 | Imported non-lowering defs, e.g. the env family | RESOLVED: silent where imported, refused in their own root | Q5's scope. The crossings without a routing row lift when their owners land them: `native-window/W5` (`E199`, `sock-send-fd`), `sys-face/SF3` (`poll2`), `SF4` (`env-open`, `env-close`, `time-mono`); AL12 needs no change then |
 | 12 | The predicate against E256's rule | RESOLVED by the session's design call, 2026-11-18, narrowing; open to the author's veto | §5 above; C4 is the narrowing at the blame leaf. 74 roots under the signature reading, 30 under C2, 47 under C4 (24 newly refusing) |
 | 13 | Does a closure-pass leaf's cause lie in the def's own body or in an arm or a callee? | RESOLVED: D1. Collect records each declined form with its def and reason (closed list item 7); a closure-pass leaf refuses when its def holds one, and is exempt otherwise | §2c P8: `c9`, `c15` and E277 A3's `ok` hold declines; R22's `unused` and `render-with-view` hold none. The record rides its own list, so every message stays byte-identical |
-| 14 | Is an extern with no lowering a refusing leaf, and does E274 or E262 cover it? | RESOLVED: refusing, whatever binders the def or the leaf def carries; in AL12's scope | an extern's lowering is a row in the backend's tables (`erase.chiral:216`, `:282`) and no instance reaches a missing row. E262 (`docs/elements/ledger.md:515`, state `design`) compares a declaration of a compiler-known name to its row at load; E274 (`:527`, `design`) refuses a pure declaration of a tree crossing, `kf-unwired` rows included. Both judge a declaration's type, so a `=>` declaration at a port's text and a fixture extern no row names (`bld-put`, `k`) load under both, and a def calling either has no object code. A program E274 refuses never reaches AL12; the two are disjoint. When `SF1`, `SF3` or `SF4` routes a crossing, every refusal on it lifts. The gate's extern rows use a fixture-local name no table can hold, so they do not flip when a routing row lands |
+| 14 | Is an extern with no lowering a refusing leaf, and does E274 or E262 cover it? | RESOLVED: refusing, whatever binders the def or the leaf def carries; in AL12's scope | an extern's lowering is a row in the backend's tables (`erase.chiral:340`, `:282`) and no instance reaches a missing row. E262 (`docs/elements/ledger.md:515`, state `design`) compares a declaration of a compiler-known name to its row at load; E274 (`:527`, `design`) refuses a pure declaration of a tree crossing, `kf-unwired` rows included. Both judge a declaration's type, so a `=>` declaration at a port's text and a fixture extern no row names (`bld-put`, `k`) load under both, and a def calling either has no object code. A program E274 refuses never reaches AL12; the two are disjoint. When `SF1`, `SF3` or `SF4` routes a crossing, every refusal on it lifts. The gate's extern rows use a fixture-local name no table can hold, so they do not flip when a routing row lands |
 | 15 | The false `peel` record after a `declare` (PRB-217) | RESOLVED: AL12 repairs the record, T1 in `peel-globals`; the refusal also reads emitted labels for its subject | §2c: the record is a shadowed placeholder's. PRB-217 closes FIXED on Phase 114's R15 with M10 at its pin |
 | 16 | The form of each fixture repair | RESOLVED: a deliberately non-lowering def moves into a fixture module the root imports, Q5's scope; §6 names each | the rows' subjects are load-time judgments (E242, E39, E277), E256's arm law, or collect's walk over every def of the blob, each holding across an import |
-| 17 | Erase's record names an op the backend lowers, or no record at all | RESOLVED: AL12 repairs it, T1 in `filter-erasable` | §2c P7. Owed a `problems` row beside PRB-217, owner AL12; the session registers it |
-| 18 | A def whose type contradicts its own declare loads and runs (P9) | reported, out of scope | a loader soundness defect (T3's subject), owed a `problems` row and an owner the session names, likely in [[arcs/checker-core-arc]]. AL12's T1 stays true after its fix |
+| 17 | Erase's record names an op the backend lowers, or no record at all | RESOLVED: AL12 repairs it, T1 in `filter-erasable` | §2c P7. Registered as PRB-219, owner AL12 (`records/lenses/problems.md:2897`) |
+| 18 | A def whose type contradicts its own declare loads and runs (P9) | reported, out of scope | a loader soundness defect (T3's subject), registered as PRB-218, owner `checker-core/CK61` (`records/lenses/problems.md:2883`). AL12's T1 stays true after its fix |
 
 No NEEDS-AUTHOR. Two calls ride on the author's veto: Q12's narrowing, and C4
 as its reading.
@@ -616,16 +639,42 @@ compiler's own skip list and emitted labels.
     a record naming a def that has a label.
     M9, every closure-pass leaf refused, declines ignored (C3's reading): R6
     R8 R13 R15.
+    M12, a scratch copy of `bin/chirality` with the stub entry of `:177-178`
+    dropped (B1's reading), handed to the judge in place of the front door:
+    R3, and every other row that reads OK on a fixture with no `compile-main`.
+    The SPEC pins that set when it writes the fixtures. Without M12, R3 has no
+    witness.
   - **The census beside it**, re-run on the candidate before promotion over
     every root of `lib/`, `prog/` and `tools/test/samples/`: the 23 roots that
     refuse at emit keep their message byte for byte, the 24 of §2c start
     refusing and no other root does, and Phases 3, 4, 7, 12, 15, 44, 45, 57,
     58, 73 and 74 are green after the repairs below. Messages that move under
     T1 (the three wrong erase ops of P7) are listed with old and new text.
+  - **The build rule** (`docs/definitions/working-discipline.md:20-50`). The
+    change edits what the compiler refuses, so the compiler's own compile
+    must refuse nothing. Census at audit: `prog/compiler.prog`'s root extent
+    is `compile-main` alone, which lowers. Its closure leaves six skips, all
+    imported and so silent (`mach-galo` and `mach-gbnw`, projectors, each
+    with its `defunc` record; `x64`, a closure-pass leaf; `alloc-growing`,
+    through `mach-galo`). Checked as their own roots, no module of the closure
+    is among the 47 of §2c: `mach.chiral`, `alloc.chiral` and `emit-core.chiral`
+    are exempt as projectors. Emission is untouched: the refusal runs after
+    `elf-ok`, the decline record rides beside `dsk` and changes no family,
+    a shadowed placeholder never peels (its body is `(t-type 0)`, P4), and
+    `filter-erasable` changes records only. The expected first agreement is
+    therefore `C1 == C2`, and a `C1`/`C2` difference is a defect to report.
 
 **Repairs inside the build, gated rows (13).** Each moves the dead def into a
 fixture module the root imports; the row's subject holds across the import
-(Q16).
+(Q16). A fixture module under `tools/test/samples/` resolves only on a root
+the front end names, and today's front ends resolve over `lib` and `prog`
+alone (`tools/test/dep-seat.sh:55`, `tools/test/closure-dispatch.sh:78`,
+`tools/test/linear-record.sh:73`). Each repaired phase adds its fixture
+directory to its roots, Phase 44's form (`tools/test/user-refusal.sh:15`,
+resolved under `tools/test/samples/e219:lib:prog`). Phase 7's
+`t7_pty_cap.prog` keeps its module under `prog/scriba/samples/`, where
+`prog` resolves it, and the module defines no `compile-main`, so Phase 7's
+root list (`tools/test/run-tests.sh:184`) does not take it.
 
 | caller | row | def | leaf | repair |
 |---|---|---|---|---|
@@ -650,21 +699,20 @@ deliberate non-lowering def carries one:
 
 | root | defs | leaf | disposition |
 |---|---|---|---|
-| `lib/capability/secret.chiral` | `send-revealed` | `Secret` has no runtime carrier | limit row, owner `custody-executes/CU2`. Reword the header comment `:47-52`, which says the def "compiles" |
-| `lib/capability/session.chiral` | `open-pty-cap`, `pv-push`, `read-once` | `Pty` has no carrier; `PtyAcqR` dropped with it, so `con: unknown data` | limit row, owner `sys-face/SF11` (the `Pty` lifecycle, `docs/arcs/sys-face-arc.md:85`) |
+| `lib/capability/secret.chiral`, `tools/test/samples/e219/crypto/e219-sec.chiral` | `send-revealed`; `sec-f` | `Secret` has no runtime carrier | one limit row, owner `custody-executes/CU2`. Reword the header comment `:47-52`, which says the def "compiles". `e219-sec` is a fixture module that Phase 44 imports through `r-sec.chiral`, where its skip stays silent; its deliberate dead def still carries the row under AL6 |
+| `lib/capability/session.chiral` | `open-pty-cap`, `pv-push`, `read-once` | `Pty` has no carrier; `PtyAcqR` dropped with it, so `con: unknown data` | limit row. Owner: the carrier row that `lowering-and-emit/LE48` defers (`docs/arcs/parts/lowering-and-emit-LE48.md:192`, S3, "`Pty` and `Secret` on neither list"), not yet opened and owed to the session's registration. `sys-face/SF11` (`E107`, built) and `terminal/TM1` own `pty-close`, which is not this leaf |
 | `lib/runtime/supervisor.chiral` | `supervise-step`, `supervise`, `fire-earliest` | `time-mono`; `notify` | limit row: the header `:20-24` states the stub; owners `clock/TI2` (`time-mono`) and `tool-authority/TA15` (`notify`, a crossing outside `lib/ports/`) |
-| `prog/demo/headless`, `node-render`, `node-sensor`, `tomodachi`, `wl-client` | `main`, `init`, `loop`, `rloop`, `wl-init`, `wl-path`, `node-main` | `env-close` (erase's own reason, P7), `poll2`, `sock-send-fd` | one limit row for the five demos, owners `sys-face/SF4`, `SF3`, `SF1` |
+| `prog/demo/headless`, `node-render`, `node-sensor`, `tomodachi`, `wl-client` | `main`, `init`, `loop`, `rloop`, `wl-init`, `wl-path`, `node-main` | `env-close` (erase's own reason, P7), `poll2`, `sock-send-fd` | one limit row for the five demos, owners `sys-face/SF4` (`env-close`), `SF3` (`poll2`), `native-window/W5` (`E199`, `sock-send-fd`) |
 | `prog/demo/passman-min.chiral` | `unlock-and-send` | `secret-seal` has no lowering | limit row, owners `custody-executes/CU5` and `CU6` (CU6 grows this file into a root) |
 | `prog/scriba/puffer.chiral` | `puffer-close` | `port-close`, a stub extern at `:20` | limit row, owner `tool-authority/TA15`; P6 shows `scriba-main.prog` compiles with it unreached |
-| `tools/test/samples/e219/crypto/e219-sec.chiral` | `sec-f` | `Secret` has no carrier | none: already a fixture module, imported by `r-sec.chiral` under Phase 44, where its skip stays silent; `CU2` lifts it |
 
 So the build carries 13 gated repairs, six limit rows, one comment reword,
 and the two record repairs of T1.
 
 - **Catalog row:**
-  `| E<NN> | **A root definition that cannot lower under any use is refused**: when emit accepts, compile-all refuses a def of the root extent with no emitted label, not type-level and not an arm, whose blame leaf is a cause no use or program can change (an extern with no lowering, an erase refusal, a type with no carrier, unknown data, a primitive as a value, a non-lambda body off a record projector, a closure form the closure pass declined in the def's own body); the closure pass records each decline, the peel reads only the global a name resolves to, and erase's record names the op erase refused; program-decided leaves keep E256's rule; check and compile agree; Phase 114 | law | C compilers emit every function of a translation unit; C++ template bodies checked per instantiation; cargo check's stop before codegen (pinning owed) | internal | PRB-90: a def that does not lower is skipped and refuses only when the entry reaches it (lib/lowering/compile-back.chiral:259-276), so chirality check answers OK over it with or without an entry (P3, 2026-11-18); PRB-217; census of docs/arcs/parts/baseline-alignment-AL12.md §2c | SH |`
+  `| E<NN> | **A root definition that cannot lower under any use is refused**: when emit accepts, compile-all refuses a def of the root extent with no emitted label, not type-level and not an arm, whose blame leaf is a cause no use or program can change (an extern with no lowering, an erase refusal, a type with no carrier, unknown data, a primitive as a value, a non-lambda body off a record projector, a closure form the closure pass declined in the def's own body); the closure pass records each decline, the peel reads only the global a name resolves to, and erase's record names the op erase refused; program-decided leaves keep E256's rule; check and compile agree; Phase 114 | law | C compilers emit every function of a translation unit; C++ template bodies checked per instantiation; cargo check's stop before codegen (pinning owed) | internal | PRB-90: a def that does not lower is skipped and refuses only when the entry reaches it (lib/lowering/compile-back.chiral:259-276), so chirality check answers OK over it with or without an entry (P3, 2026-11-18); PRB-217; PRB-219; census of docs/arcs/parts/baseline-alignment-AL12.md §2c | SH |`
 - **Ledger row:**
-  `| E<NN> | compile-all | design | A root definition that cannot lower under any use is refused, on check and compile alike, over true skip records (closure declines recorded, shadowed globals unpeeled, erase's op named); Phase 114, rows R0 to R16, mutants M1 to M11 | baseline-alignment/AL12, PRB-90, PRB-217, AL2 | SH |`
+  `| E<NN> | compile-all | design | A root definition that cannot lower under any use is refused, on check and compile alike, over true skip records (closure declines recorded, shadowed globals unpeeled, erase's op named); Phase 114, rows R0 to R16, mutants M1 to M12 | baseline-alignment/AL12, PRB-90, PRB-217, PRB-219, AL2 | SH |`
 - **Size:** about 70 files, 1,150 to 1,350 lines. Compiler: `lib/lowering/compile-all.chiral`
   +30 (the refusal inside `ca-round`, `:34-64`, after `elf-ok`); the root-extent
   name set, the label set and the classifier over the closed list +120
@@ -677,20 +725,23 @@ and the two record repairs of T1.
   lines for fewer rows), the front end +140 (basis:
   `tools/test/linear-record.sh`, 116), seventeen row fixtures +130. Repairs:
   13 rows, about 13 new fixture modules and 13 edited sources, +150 and -90;
-  six limit rows +60; `lib/capability/secret.chiral:47-52` reworded;
+  the fixture roots added to six front ends (Phases 7 and 12 where needed,
+  45, 57, 58, 74) +10; six limit rows +60; `lib/capability/secret.chiral:47-52` reworded;
   `tools/test/run-tests.sh` +1; `bin/chirality:161-165` and the help text
   reworded; `docs/banks/profile.md:41-43` and `:200` reworded to what `check`
-  then does. Plus one promotion at the fixpoint and the census. PRB-90 and
-  PRB-217 close FIXED on Phase 114 green with M1 to M11 at their pins.
+  then does. Plus one promotion at the fixpoint and the census. PRB-90,
+  PRB-217 and PRB-219 close FIXED on Phase 114 green with M1 to M12 at their pins.
 
 - **Related:** [[arcs/baseline-alignment-arc]] rows `AL1`, `AL2`, `AL6`,
-  `AL11`; [[records/lenses/problems]] PRB-90, PRB-217, PRB-02, PRB-89;
+  `AL11`; [[records/lenses/problems]] PRB-90, PRB-217, PRB-219, PRB-218, PRB-02, PRB-89;
   `docs/elements/specs/E256-closure-dispatch-one-closure-sum-SPEC.md:590` (R15);
   `records/author-calls.md:546` (no new gate in shell), `:548` (mutant
   witnesses native); E262 and E274 (Q14).
 
 Every `E#` named here is already minted. The follow-ons are roster rows that
-exist: `AL2`, `AL6`, `sys-face/SF1`, `SF3`, `SF4`, `SF11`,
+exist: `AL2`, `AL6`, `sys-face/SF3`, `SF4`, `native-window/W5`,
 `custody-executes/CU2`, `CU5`, `CU6`, `clock/TI2`, `tool-authority/TA15`.
-Two `problems` rows are owed to the session's registration: Q17 (erase's
-record, owner AL12) and Q18 (P9's loader hole, owner to name).
+The two `problems` rows are registered: PRB-219 (erase's record, owner AL12)
+and PRB-218 (P9's loader hole, owner `checker-core/CK61`). One follow-on is
+owed to the session's registration: the `Pty` carrier row LE48's §5 Q4
+defers, which owns the `session.chiral` limit row.
