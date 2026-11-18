@@ -1456,3 +1456,13 @@ NEXT bin/chirality-bin: 294b32ac for E261 (the hole track; after 5ac3cc62's E278
 - `EV19`, a failed allocation as a value.
 
 The gap: no single guard primitive that every run-time safety check goes through, with its soundness (the check dominates the guarded operation, and a failed check never reaches it) proved once, and its failure raised as the typed alarm that a counter-effect handler answers, `halt` the default. `memory-discipline/M13`'s capacity check is the first consumer in this lane. The home arc is the author's call, since the shards sit in Lane A's arcs. Nothing is dispatched.
+
+**Added after `X12`'s redesign** (`1f7968a1`). The shape: the kernel charges a global the way it charges a local, the grades ride the typed pool as fields, and the TAL checker re-checks them on every compile. It measured about 0.06 s of a 1.92 s self-compile. One element to mint, no NEEDS-AUTHOR. Its §5 names two requests to the enforcement lane, which this lane does not dispatch:
+- R1: T0 for grades, quantities carried into TAL beside `ck-fn`.
+- R2: PRB-215 for `N50`.
+
+`X11` and `X15` ship reading grades only once R1's re-check is on the shipping path. Queue, this lane:
+- **MO187** DESIGN audit of `X12`, then mint.
+- **MO188** revisits: `E306`'s SPEC (its hand count becomes a read of the grade, and each inline writes the maps), the `X15` cell, then `E296`, `E264`, `X10` and `X18`.
+- **MO189** a doc-audit of `docs/banks/verification.md` Shard 2, which still reads preserve-check as "BUILT and ENFORCED".
+- **PRB-215**: `specialize-singletons` writes `mach-gbnw` and `mach-galo` with a linear binder usage the kernel refuses. Owned by `X12`.
