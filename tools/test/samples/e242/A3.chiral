@@ -1,7 +1,6 @@
 ; E242 phase 45 row A3 (docs/arcs/parts/checker-core-CK31.md §2 probe A3): admitted: (vc (1 hd Cap) (1 tl V)) drained at 1.
-; Imports prelude only; tools/test/linear-record.sh appends compile-main.
+; Imports prelude and its body module; tools/test/linear-record.sh appends compile-main.
+; The row's body is in mods/e242-a3.chiral (E315 step a3); linear-record.sh resolves
+; the fixtures over tools/test/samples/e242/mods.
 (import "prelude/prelude")
-(porttype Cap)
-(extern burn (=> (1 c Cap) Unit))
-(data V () (vn) (vc (1 hd Cap) (1 tl V)))
-(def drain (=> (1 v V) Unit) (lam (v) (case v ((vn) unit) ((vc h t) (case (burn h) (_ (drain t)))))))
+(import "e242-a3")

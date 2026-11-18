@@ -70,7 +70,7 @@ fixture() {
 LINES="$S/lines"
 echo "cc $CC" >"$LINES"
 for r in P0 P1 P4 P6 P7 P8 P9 P12 P12r P17 A1 A2 A3; do
-  blob "$REPO/lib" "$FX/$r.chiral" "$S/$r.blob" 2>/dev/null || { : >"$S/$r.blob"; say "fixture $r did not resolve"; }
+  blob "$REPO/tools/test/samples/e242/mods:$REPO/lib" "$FX/$r.chiral" "$S/$r.blob" 2>/dev/null || { : >"$S/$r.blob"; say "fixture $r did not resolve"; }
   printf '(def compile-main (=> I64 I64) (lam (n) 0))\n' >>"$S/$r.blob"
   echo "fx $r $S/$r.blob" >>"$LINES"
 done

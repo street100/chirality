@@ -1,0 +1,9 @@
+; e242-a3.chiral -- the body of Phase 45 row A3, moved out of tools/test/samples/e242/A3.chiral by E315
+; step a3: `drain` cases on data over the porttype Cap and lowers under no use, so it
+; leaves the root's own extent. The linearity judgment still runs on it at load,
+; through the root's import. No compile-main, no (module ...) form.
+(import "prelude/prelude")
+(porttype Cap)
+(extern burn (=> (1 c Cap) Unit))
+(data V () (vn) (vc (1 hd Cap) (1 tl V)))
+(def drain (=> (1 v V) Unit) (lam (v) (case v ((vn) unit) ((vc h t) (case (burn h) (_ (drain t)))))))

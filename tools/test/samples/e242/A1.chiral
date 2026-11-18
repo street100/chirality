@@ -1,7 +1,6 @@
 ; E242 phase 45 row A1 (docs/arcs/parts/checker-core-CK31.md §2 probe A1): admitted: Box at 1, cased once.
-; Imports prelude only; tools/test/linear-record.sh appends compile-main.
+; Imports prelude and its body module; tools/test/linear-record.sh appends compile-main.
+; The row's body is in mods/e242-a1.chiral (E315 step a3); linear-record.sh resolves
+; the fixtures over tools/test/samples/e242/mods.
 (import "prelude/prelude")
-(porttype Cap)
-(extern burn (=> (1 c Cap) Unit))
-(data Box () (box (1 c Cap)))
-(def once (=> (1 b Box) Unit) (lam (b) (case b ((box c) (burn c)))))
+(import "e242-a1")
