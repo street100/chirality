@@ -167,3 +167,15 @@ and M stay VACUOUS. `BA-36`'s reading, that the run exits 0 while A, I and T
 fail, was taken on 2026-09-01 and describes neither the tool nor its exit status
 today. Repointing that row belongs to whoever holds
 [[records/baseline-alignment]].
+
+## Roster, rows added 2026-11-18
+
+Two rows, split from `AL1`'s design of the same date
+([[arcs/parts/baseline-alignment-AL1]]), because `tools/pack/pack.py` mints one
+element per row and that design packs two. `AL1` stays the umbrella row and
+keeps its state. Each child serves requirement 1.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `baseline-alignment/AL11` | Phase 12 runs the candidate compiler: the judge passes `CHIRALITY_COMPILE` on each child's command, the bounded run keeping its empty envp. Owns PRB-175. Design [[arcs/parts/baseline-alignment-AL11]], audited | gates | tool | new | 1 | designed | `unminted` |
+| `baseline-alignment/AL12` | a def that cannot lower under any use is refused, in check and compile alike. Owns PRB-90. Design [[arcs/parts/baseline-alignment-AL12]], Q12 settled by the session's narrowing, audit owed | gates | law | new | 1 | designed | `unminted` |

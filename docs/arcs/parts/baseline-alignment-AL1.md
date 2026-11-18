@@ -8,6 +8,7 @@ req: 1
 status: draft
 updated: 2026-11-18
 ---
+> 2026-11-18: split into two rows, [[arcs/parts/baseline-alignment-AL11]] (element 1, PRB-175, audited) and [[arcs/parts/baseline-alignment-AL12]] (element 2, PRB-90, Q12 settled); this file stays as the joint design and its audit.
 
 # baseline-alignment/AL1: repair every gate that can pass by looking at nothing
 
