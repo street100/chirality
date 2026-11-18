@@ -2907,3 +2907,11 @@
 - checked:  2026-11-18
 - owner:    `baseline-alignment/AL12`, fixed in the same build
 - from:     the AL12 design, session 294b32ac
+
+### PRB-220 the kernel re-check accepts a signature holding two globals of one name
+
+- state:    OPEN
+- found:    2026-11-18, by the fourth DESIGN audit of `lowering-and-emit/LE50` (`docs/arcs/parts/lowering-and-emit-LE50.md` §10)
+- measured: fixture `fx25` under the session scratchpad's `le50x/a4/` has two escaping globals named `drv` and `drv$w`. Shape H mints both workers as `drv$w$w`, because `ww-fresh` checks a new name against program globals and not against workers already minted. The kernel re-check accepts the `Sig` with the duplicate, and the emitter refuses with "duplicate label ... collides with the linked runtime". Today's binary compiles `fx25` to exit 42.
+- checked:  2026-11-18
+- owner:    `checker-core/CK62` (the check refuses a repeated name); `lowering-and-emit/LE50` mints worker names through `E310`'s unspellable label constructor, so no collision is possible by construction

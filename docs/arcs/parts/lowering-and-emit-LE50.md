@@ -5,7 +5,7 @@ title: `specialize-singletons` keeps every body the kernel accepted acceptable
 kind: law
 origin: new
 req: 8
-status: draft
+status: blocked
 updated: 2026-11-18
 ---
 
@@ -38,6 +38,11 @@ updated: 2026-11-18
 > walk and the redirect, §5 adds `fx13`, a credit-at-escape mutant, a
 > split-readings mutant and a row for a global every binder of which reaches
 > `q0`, and §6 is re-sized.
+>
+> **Re-audited 2026-11-18, §10: BLOCKED.** Two escaping globals named `drv`
+> and `drv$w` both draw the worker name `drv$w$w`; the kernel re-check passes
+> the duplicate and the emitter refuses `fx25`, which today's binary compiles
+> to exit 42. §10 stands as written.
 
 ## 1. The obligation
 
@@ -141,7 +146,12 @@ another way keeps the use and loses the quantity.
   in the second revision:* this table first read 76 and 27 for both roots.
   `p2.elf` had been built from a draft of `libD/` whose candidate set still
   took the three lifted `alloc-growing$k` bodies; `p5` over the final rule
-  reads 73 and 24, and the 49 held binders are the same.
+  reads 73 and 24, and the 49 held binders are the same. *Corrected in the
+  fourth audit (§10):* the M3 column measured a stronger edit than M3. `p2`,
+  `p5` and `p6` call `z-step` with an empty global list, so every body reads
+  as `(t-type 0)` and every candidate drops. M3 as named, the bodies read and
+  credit given only at a declared `q0`, keeps 2 of 73 at `q0` over the
+  compiler (§10's `p6m3`).
 - *The emitted compiler.* `libD/` built by today's binary (C1) and by itself
   (C2), `ccT.sh`: C1 == C2, 2,097,528 bytes. So over the compiler's blob the
   revised pass emits what the shipping pass emits. A first build that let the
@@ -656,7 +666,7 @@ compiler over the mutant `lib/`.
 |---|---|---|---|
 | M1 | the fixpoint returns its input, so every candidate goes to `q0`; the split still runs | R2 (`mach-galo$w`, `mach-gbnw$w` refused), R3 (`ops-f$w`), R4 (`ops-apply`) | measured, `p5` and `p6` row `M1-fix-off` |
 | M2 | the occurrence walk reads a `case` scrutinee as erased | R2, R3, R4 | measured, `p6` over `libXM2/` row `H1` (§2), and earlier on D's fixpoint, `p2` column M2 (§8) |
-| M3 | a candidate stays only when its variable does not occur at all, with no callee credit | R5 (`drv-a`, `drv-b` at `w w`) and R2's driver read (0 of 73 at `q0`) | measured, `p5` and `p6` row `M3-no-credit` on `fx5`, `p2` column M3 on the compiler |
+| M3 | a candidate stays only when its variable does not occur at all, with no callee credit | R5 (`drv-a`, `drv-b` at `w w`) and R17 (`fx18`'s `k1` at `w`); R2's driver read stays green, 2 of 73 at `q0` | measured, §10's `p6m3` row `M3f-unused-only`; the `M3-no-credit` rows of `p2`, `p5` and `p6` pass no global list and drop every candidate, a stronger edit |
 | M4 | `sp-run` returns the retyped `Sig` without the re-check | R12, every refusal read as an accept | by construction of R12; its refusals measured under `libM1/` and `p2` |
 | M5 | the re-check visits only the globals whose type the pass changed | R12: `the-pol` and `alloc-growing` go unnamed, since a type with no Pi binder is one the retype never changes | by reading the retype, which rewrites Pi binders alone; the holders' refusals measured under `libM1/` |
 | M6 | the fixpoint runs one round | R6 (`drv-c` refused on linear binder usage) | measured, `p5` and `p6` row `M6-one-round` |
@@ -670,7 +680,7 @@ compiler over the mutant `lib/`.
 
 M1 to M3 and M6 test the fixpoint, M7 to M11 the escape reading and the
 split, M12 and M13 the call rule's one reading, and M4, M5 the re-check, a
-mutant per rule. M3 also reddens R17 (`fx17`'s `k0` reads `w`). M11 is the reason R13 is
+mutant per rule. M3 leaves `fx17`'s `k0` at `0`, since the rewrite removes its only occurrence. M11 is the reason R13 is
 in a pass-level gate: the kernel accepts the mutant's wrappers.
 `front-load`'s refusal arm is one line that no runtime row reaches while the
 retype is right by construction; `libM1/`'s compiler measured it once, and the
@@ -1123,3 +1133,126 @@ cited only. PRB-216's evidence lacks `fx13`; adding it is the session's.
 
 **Next step.** The session re-runs `element-design` on this row against FLAG 1,
 with `fx13.prog` as input, and this design is re-audited.
+
+## 10. Design re-audit, 2026-11-18, fourth
+
+`pipeline-audit` at DESIGN level on Shape H with the one call rule, at
+`d0941879`. **Verdict: BLOCKED.** Nothing is minted and the roster row stays
+`designed`. `git diff --stat 1d9a4df4 HEAD -- lib prog/compiler.prog bin` is
+empty, `bin/chirality-bin` is byte-identical to §2's `base.c1`, and the saved
+`X.c1` and `X.c2` are byte-identical at 2,113,912 B (read with `cmp`, not
+rebuilt). Each compile and run went one at a time under
+`tools/contain/contain.sh -m 1024 -t 900`. New fixtures sit in the session
+scratchpad `le50x/a4/`: `fx20.prog` to `fx25.prog` and `fx20b.prog`, with
+`run4.sh`, and `p6m3.prog`, `p6.prog` with one row added for M3 as named.
+
+**What holds.** Every citation §1 to §6 carries reads as stated, the new ones
+included: `FD-203` at `findings.md:5986`, and each pin line §2 quotes from it,
+LLVMDAE:563, :684, :459, :301 and :326, GHCWORKWRAP:838, :876 and :461,
+GHCWWUTILS:419, resolved in `.planning/sources/`; `m-empty`'s binders declared
+`0` at `lib/prelude/map.chiral:23`; `LE57` at `lowering-and-emit-arc.md:698`;
+`FD-200` and `FD-199` at `:5925` and `:5916`; requirement 8 at
+`lowering-and-emit-arc.md:245` and its grant inside the 2026-10-07 note of
+`author-calls.md:708`; `:556`, `:558`, `:749`, `:760`; PRB-70, PRB-215 and
+PRB-216 at `problems.md:982`, `:2853` and `:2861`; `N84` at
+`enforcement-arc.md:1691` and `N50` at `:604`; `lower.chiral:473`,
+`closconv-driver.chiral:192`, `bin/chirality:161-165`; the two probe callers
+at `e186-capture-fields.prog:286` and `e256-closure-dispatch.prog:76`.
+`libX/`'s `specialize-singleton.chiral` diff against `lib/` is 216 added and 6
+removed, as §2 states, and `thr-call` is the one predicate `ar-call` wraps for
+the credit (`occ-spine`), the escape walk (`esc-t`, `esc-sp`) and the redirect
+(`ww-sp`). Nineteen fixtures and twenty-one files in §6 count true; R13's
+list is sixteen fixtures. Not phantom: no root in `prog/` or `tools/`
+re-checks the `Sig` after the pass. No position sweep applies. The tier note
+of §8 on `.planning/protocol/reconcile.md:102-127` stands unchanged. The
+peaks of §2 were not re-run.
+
+**Re-run.**
+
+| run | result | peak |
+|---|---|---|
+| `fx13` by `X.c1`, by today's binary | exit 42, exit 42 | 16 MB, 18 MB |
+| `fx19` by `X.c1`, by today's binary | exit 42; SIGSEGV, exit 139 | 18 MB, 19 MB |
+| `p6` over `fx13` | H accepts 19, `h` `w w w`, `h$w` `0 w 0`, `g2` `w w`; M12 refuses `g2` on linear binder usage | 9 MB |
+| `p6` over `fx15` | H accepts 21, both workers `0 w`; M13 refuses `drv-b$w` on linear binder usage | 9 MB |
+
+**The attacks.**
+
+| fixture | the program | `X.c1` | today's binary | `p6`, H |
+|---|---|---|---|---|
+| `fx20` | `drv : (-> Ops I64 I64)` with body `(lam (o) (ops-f o))`, passed bare to `app2`; `g2` over-applies it, `(drv o x)` | compile exit 1, `defunctionalization refused: drv: its arm calls drv$w: ... body is not a lambda chain` | compile exit 1, `defunctionalization refused: drv: lambda chain shorter than its type` | accepts; `drv$w` `0 w`, `g2` `0 w` |
+| `fx20b` | `fx20` with no escape | compile exit 1, `compile-main <- drv: ... body is not a lambda chain` | the same | |
+| `fx21` | `drv-a` and `drv-b` both escape; `drv-a`'s worker calls `drv-b` at its threshold inside a constructor, `drv-b`'s worker calls `drv-a` and passes it bare | exit 42 | exit 42 | accepts; both workers `0 w`; M13 refuses |
+| `fx22` | `(box1 (drv 41))`, a wrapper applied short of its dict inside a constructor; `g2`'s `(box2 (h o))`, a call at the threshold inside a constructor, with `h` escaping | exit 42 | exit 42 | accepts; `drv$w` `w 0`, `h$w` `0 w`, `g2` `0` |
+| `fx23` | `fx22` with `h` not escaping, so retyped in place and partially applied in the constructor | exit 42 | exit 42 | accepts; `h` `0 w`, `g2` `0` |
+| `fx24` | `h : (-> Ops I64 Ops I64)` used at arities 3, 2 and 1; `g2` holds a call and a short application, `k1` a call alone | exit 42 | exit 42 | accepts; `h$w` `0 w 0`, `g2` and `k1` `0 w` |
+| `fx25` | two escaping drivers, `drv` and `drv$w`, each passed bare to `app2` | compile exit 1, `duplicate label (an object def collides with the linked runtime): drv$w$w` | exit 42 | accepts 20 globals, two of them named `drv$w$w` |
+
+So over-application, a worker reached from another worker, a wrapper or a
+worker partially applied inside a constructor, and one global used at three
+arities each hold. `fx20` and `fx20b` are refused at `lower.chiral:473`'s
+site under both binaries, the class `LE57` owns, and each refusal names the
+def and why.
+
+**The fresh name collides, measured.** §4 H mints `h$w`, "with a further `$w`
+while that name is taken". `ww-fresh` tests a candidate name against the
+program's globals and never against the workers already minted in the same
+pass, and the reader takes `$` inside a symbol. With `drv` and `drv$w` both
+escaping, `drv$w` is taken, so `drv`'s worker is `drv$w$w`; `drv$w$w` is not
+taken, so `drv$w`'s worker is `drv$w$w` too. The kernel re-check checks each
+global against its own type and passes a `Sig` holding two globals of one
+name; the emitter refuses the duplicate label. Today's binary compiles `fx25`
+to exit 42, so H refuses an accepted program that lowers, and the refusal
+names a def the program never wrote and blames the linked runtime. §4 H's
+"Forbids" and §5's "a def that loads lowers" do not hold for it, and no gate
+row reaches it. GHC takes its worker's identity from a fresh unique,
+GHCWORKWRAP:838 "mkWorkerId work_uniq fn_id", so its split has no such clash;
+H took the split and derived the worker's identity from a string.
+
+**M3 measured a stronger edit than its name.** `p2`, `p5` and `p6` run M3 as
+`z-step` over an empty global list, so `sp-body-of` returns `(t-type 0)` for
+every body, `bind-ok` fails on a lambda depth of 0, and every candidate drops.
+`p6m3` adds M3 as named, the bodies read and credit only at a declared `q0`:
+
+| input | `M3-no-credit` (the probes' row) | M3 as named |
+|---|---|---|
+| `fx5` | `drv-a`, `drv-b` `w w` | the same |
+| `fx17` | `k0` `w` | `k0` `0`: the rewrite removes its only occurrence |
+| `fx18` | `k0` `w`, `k1` `w`, no worker | `k0` `w`, `k0$w` `0`, `k1` `w` |
+| `prog/compiler.prog` | 0 of 73 at `q0` | 2 of 73 at `q0` (peak 611 MB) |
+
+So M3 reddens R5 and R17 through `fx18`'s `k1`, and leaves R2's driver read
+and `fx17` green. The mutant still reddens named rows.
+
+**FIXes, in place.**
+- The M3 row reddens R5 and R17 (`fx18`'s `k1`), names `p6m3` as its basis,
+  and says the probes' rows drop every candidate; R2 is struck from it.
+- The sentence after the mutant table says M3 leaves `fx17`'s `k0` at `0`.
+- §2's revision measurements carry a dated correction on the M3 column.
+- Frontmatter `status: draft` to `blocked`; the header notes this section.
+
+**FLAGs.**
+
+FLAG 1, for the session, blocking. **H refuses `fx25`, an accepted program
+that lowers today, through a worker name minted twice, and no gate row reaches
+it.** One sound form, the session's to measure: the fresh name is drawn
+against the program's globals and every worker already minted in the pass,
+threaded through `ww-map`, so two splits never share a name; the gate owes a
+row for `fx25` reading two distinct workers and exiting 42, and a mutant that
+freshens against the program's globals alone (H as built). *Question,
+verbatim:* "Does the split draw each worker's name fresh against the program's
+globals and every worker the pass has already minted, and do `fx25` and a
+mutant that freshens against the program alone join the gate?"
+
+**Prior art.** `FD-203` pins both published passes. GHC's worker carries a
+fresh unique (GHCWORKWRAP:838), which is the property FLAG 1 asks of H's
+name.
+
+**Owed outside this run.** `enforcement/N84` stays blocked on this row and is
+cited only. `FD-203`'s claim cites this design's §2 at `:238-252`, which now
+lands in the third revision's measurements; the prior-art paragraph it means
+sits at `:313-346`. `records/findings.md` is cited by line, and the repair is
+the session's.
+
+**Next step.** The session re-runs `element-design` on this row against FLAG 1,
+with `fx25.prog` as input, and this design is re-audited.
