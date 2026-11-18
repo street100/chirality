@@ -1,0 +1,293 @@
+; gate-closure-linear.chiral -- E260's native judge
+; (docs/elements/specs/E260-closure-linear-SPEC.md §4), Phase 64.
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-closure-linear-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/closure-linear.sh, which hands
+; it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   scratch <dir>         where a row's ELF is written before it is run
+;   fx <row> <blob>       a sample of tools/test/samples/e260/ (R3: the moved
+;                         Phase 12 fixture; A3: e258/k4_linear.prog), resolved
+;                         under lib:prog, a compile-main appended to the refused
+;                         rows, whose judged defs stay off its reach (SPEC §2)
+;   pp <blob>             tools/test/samples/e260/pp.prog resolved over lib/
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src> <pp-blob>   M0 to M10: M0 the
+;                         base built by the mutants' own path; M1-M5 and M7-M10
+;                         a compiler built from prog/compiler.prog over a
+;                         scratch lib/ with one edit; M6 the base compiler with
+;                         pp.prog resolved over a scratch lib/ whose printer
+;                         ignores the mark. <base-src> and <mut-src> are the
+;                         edited file before and after.
+;
+; Each blob compiles as a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <elf>`: a gj-run child inherits the judge's stdin, already read to
+; EOF, so the shell opens the blob, and the exit code and stderr are the
+; compiler's.
+;
+;   R1 R2 R4   refused, `load: a closure captures a linear value` (rule 1)
+;   R3         refused, `load: let binds a linear value at quantity omega` (rules 3, 2)
+;   R5 R6      refused, `load: type mismatch` (rule 4, conv-struct and subtype)
+;   A1 A2 A4 A5  compile, run, exit 42; A3 compiles, runs, exits 5
+;   PP         compiles, runs, prints the three heads on stdout
+;   M0-M10     each run over every row, its source asserted to differ from the
+;              base (M0's to equal it), its whole red set pinned (SPEC §4).
+;
+; The judge declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gcl-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gcl-get key r)))))))
+
+(def gcl-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gcl-all key r)))
+          (false (gcl-all key r)))))))
+
+(def gcl-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gcl-nth (-> I64 (List Str) Str))
+(def gcl-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gcl-nth (- i 1) r)))))))
+
+(def gcl-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one run --------------------------------------------------
+(def gcl-deadline Deadline (dl-ms 120000))
+
+(def gcl-compile (=> Str Str Str GjRunR)
+  (lam (cc blob elf)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\"" (cons cc (cons blob (cons elf nil)))))) gcl-deadline gr-none)))
+
+(def gcl-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+(def gcl-err-text (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (case err ((ob-stderr b) (bytes->str b)) (_ "")))
+      (_ (gj-run-show r)))))
+
+; what a refused row observes: the compiler's stderr, or `compiled` when it
+; built the sample
+(def gcl-refused-obs (-> GjRunR Obs)
+  (lam (r)
+    (case (str-eq (gcl-show r) "ran exit 0")
+      (true (ob-stderr (str->bytes "compiled")))
+      (false (case r ((gj-ran x out err) err) (_ (ob-stderr (str->bytes (gj-run-show r)))))))))
+
+; what a run row observes: `ran exit N` of the ELF, or why it did not build
+(def gcl-run-text (=> Str Str Str Str)
+  (lam (cc blob elf)
+    (let (c (gcl-compile cc blob elf))
+      (case (str-eq (gcl-show c) "ran exit 0")
+        (false (str-cat "did not compile: " (str-cat (gcl-show c) (str-cat ", " (gcl-err-text c)))))
+        (true (gcl-show (gj-run elf gcl-deadline gr-none)))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GclRow () (gcl-row (label Str) (e Expect) (got Obs)))
+
+(def gcl-cap Str "load: a closure captures a linear value")
+(def gcl-mis Str "load: type mismatch")
+(def gcl-omega Str "load: let binds a linear value at quantity omega")
+
+(def gcl-elf (-> Str Str Str Str) (lam (scratch tag id) (str-cat scratch (str-cat "/" (str-cat tag (str-cat "-" (str-cat id ".elf")))))))
+
+; a refused row: the sample's compile fails with `needle` on stderr
+(def gcl-refuse (=> Str Str Str (List Str) Str Str Str Str GclRow)
+  (lam (cc scratch tag ls id title needle law)
+    (gcl-row (str-cat id (str-cat " " title))
+      (ex-has (obk-given id) (str->bytes needle) (pv-meaning law))
+      (gcl-refused-obs (gcl-compile cc (gcl-get (str-cat "fx " id) ls) (gcl-elf scratch tag id))))))
+
+; a run row: the sample compiles and its ELF exits `want`
+(def gcl-runs (=> Str Str Str (List Str) Str Str I64 Str GclRow)
+  (lam (cc scratch tag ls id title want law)
+    (gcl-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes (str-cat "ran exit " (i64->str want)))) (pv-meaning law))
+      (ob-bytes (str->bytes (gcl-run-text cc (gcl-get (str-cat "fx " id) ls) (gcl-elf scratch tag id)))))))
+
+; PP: the three heads, hand-derived from Phase 18's goldens w6-03 and w6-04
+; (tools/test/pretty.sh:169-170), the first and third marked
+(def gcl-pp-want Str "(->1 (1 x0 I64) Str)\n(-> (1 x0 I64) Str)\n(=>1 (w x0 I64) x0)\n")
+
+(def gcl-pp-obs (=> Str Str Str Obs)
+  (lam (cc blob elf)
+    (let (c (gcl-compile cc blob elf))
+      (case (str-eq (gcl-show c) "ran exit 0")
+        (false (ob-stdout (str->bytes (str-cat "did not compile: " (gcl-err-text c)))))
+        (true (let (r (gj-run elf gcl-deadline gr-none))
+                (case r
+                  ((gj-ran x out err) (case (str-eq (obs-show x) "exit 0") (true out) (false (ob-stdout (str->bytes (str-cat "ran " (obs-show x)))))))
+                  (_ (ob-stdout (str->bytes (gj-run-show r)))))))))))
+
+(def gcl-pp-row (=> Str Str Str Str GclRow)
+  (lam (cc scratch tag blob)
+    (gcl-row "PP the printer reads the mark: (->1 (1 x0 I64) Str), (-> (1 x0 I64) Str), (=>1 (w x0 I64) x0)"
+      (ex (obk-given "PP") (ob-stdout (str->bytes gcl-pp-want)) (pv-meaning "pp-term's t-pi head is (pp-seat s) followed by 1 when m is q1 (SPEC §3 step 2, row PP)"))
+      (gcl-pp-obs cc blob (gcl-elf scratch tag "PP")))))
+
+; every row, in SPEC §4's order, compiled by `cc`, PP from `ppblob`
+(def gcl-rows (=> Str Str Str (List Str) Str (List GclRow))
+  (lam (cc scratch tag ls ppblob)
+    (cons (gcl-refuse cc scratch tag ls "R1" "PRB-101's mk, its written codomain (=> I64 Unit) over a capture of the linear b, is refused" gcl-cap
+            "rule 1: a lam whose captured usage touches a linear binder checks only against an arrow at m = 1 (SPEC §4 R1)")
+    (cons (gcl-refuse cc scratch tag ls "R2" "CK-05's mk2, a closure over a let-bound linear b at an unmarked arrow, is refused" gcl-cap
+            "rule 1 at the inner lam (SPEC §4 R2; records/checker-core.md CK-05)")
+    (cons (gcl-refuse cc scratch tag ls "R3" "e260_reject_partial_app_bound_omega: (cl2 (adopt-fd 5)) at an omega let is refused" gcl-omega
+            "rule 3 marks the Pi after (1 f Fd), so the partial application is (=>1 I64 Unit), and rule 2 refuses the omega binder (SPEC §4 R3)")
+    (cons (gcl-refuse cc scratch tag ls "R4" "the parameter case: a closure over b handed to call1's unmarked (1 f (=> I64 Unit)) is refused" gcl-cap
+            "rule 1 at the lam checked against the parameter's arrow (SPEC §4 R4)")
+    (cons (gcl-refuse cc scratch tag ls "R5" "(Tag (->1 I64 I64)) against (Tag (-> I64 I64)) is refused" gcl-mis
+            "rule 4 at conv-struct, reached through conv-spine (SPEC §4 R5)")
+    (cons (gcl-refuse cc scratch tag ls "R6" "(cl (backend-open \"x\")), marked by rule 3, at twice's unmarked seat is refused" gcl-mis
+            "rule 4 at subtype: a marked arrow does not pass where an unmarked one is wanted (SPEC §4 R6)")
+    (cons (gcl-runs cc scratch tag ls "A1" "a closure over a linear Lin through a parameter written =>1 compiles and exits 42" 42
+            "the in-body single use through a marked parameter is admitted (SPEC §4 A1)")
+    (cons (gcl-runs cc scratch tag ls "A2" "a curried spine over a linear first parameter compiles and exits 42" 42
+            "rule 3 marks the Pi after (1 l Lin), so the inner lam's capture passes rule 1 (SPEC §4 A2)")
+    (cons (gcl-runs cc scratch tag ls "A3" "e258/k4_linear.prog, a sealed block over a linear Lin, compiles and exits 5" 5
+            "the seal's block is marked on both its Pis, so each of the block's two lams checks (SPEC §4 A3; decision-seal-block-mark (f))")
+    (cons (gcl-runs cc scratch tag ls "A4" "a codomain written =>1, mux-step's spelling, compiles and exits 42" 42
+            "the written mark holds the inner lam's capture (SPEC §4 A4)")
+    (cons (gcl-runs cc scratch tag ls "A5" "a three-binder spine over a linear first parameter compiles and exits 42" 42
+            "rule 3 marks every Pi after (1 l Lin), so the innermost lam's capture passes rule 1 (SPEC §4 A5; open-stream's shape)")
+    (cons (gcl-pp-row cc scratch tag ppblob)
+          (the (List GclRow) nil)))))))))))))))
+
+(def gcl-pass? (-> GclRow Bool)
+  (lam (r) (case r ((gcl-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gcl-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gcl-reds (-> (List GclRow) Str))
+(def gcl-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gcl-pass? r)
+          (true (gcl-reds q))
+          (false (case r ((gcl-row l e g) (str-cat (gcl-first-word l) (str-cat " " (gcl-reds q)))))))))))
+
+(declare gcl-print (=> GjCount (List GclRow) GjCount))
+(def gcl-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gcl-row l e g) (gcl-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column, measured 2026-11-18.
+(def gcl-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M0") "")
+          ((str-eq label "M1") "R1 R2 R4 ")
+          ((str-eq label "M2") "R3 ")
+          ((str-eq label "M3") "R3 R6 A2 A5 ")
+          ((str-eq label "M4") "R6 ")
+          ((str-eq label "M5") "R5 ")
+          ((str-eq label "M6") "PP ")
+          ((str-eq label "M7") "A3 ")
+          ((str-eq label "M8") "A3 ")
+          ((str-eq label "M9") "A3 ")
+          ((str-eq label "M10") "A5 ")
+          (else "?"))))
+
+(def gcl-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M0") "the base, built by the mutants' own path over an unedited scratch lib/")
+          ((str-eq label "M1") "rule 1: captures-linear? answers false")
+          ((str-eq label "M2") "rule 2: is-linear's v-pi arm removed")
+          ((str-eq label "M3") "rule 3: lk's update in build-pis removed, no Pi after a linear binder is marked")
+          ((str-eq label "M4") "rule 4: (qeq ma mb) removed from subtype's v-pi arm")
+          ((str-eq label "M5") "rule 4: (qeq m m2) removed from conv-struct's v-pi arm")
+          ((str-eq label "M6") "the printer: pp-term's t-pi head ignores m")
+          ((str-eq label "M7") "the seal: seal-fixed-ty's Region block Pi back to (qw)")
+          ((str-eq label "M8") "the seal: seal-fixed-ty's Unit block Pi back to (qw)")
+          ((str-eq label "M9") "rule 3: build-pis passes 2 for hd below the outermost Pi")
+          ((str-eq label "M10") "rule 3: build-pis passes on lk from the current binder alone")
+          (else "an unknown mutant"))))
+
+(def gcl-mut-row (=> GjCount (List Str) Str Str GjCount)
+  (lam (c ls scratch line)
+    (let (w (gcl-words line))
+      (let (label (gcl-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gcl-what label))))
+          (let (base (gcl-read (gcl-nth 2 w)))
+            (let (mut (gcl-read (gcl-nth 3 w)))
+              (let (same (str-eq (bytes->str base) (bytes->str mut)))
+                (case (or (=i (blen base) 0) (not (str-eq (i64->str (case same (true 1) (false 0))) (case (str-eq label "M0") (true "1") (false "0")))))
+                  (true (gj-fail c lab "the mutant source is empty, or equal to the base where an edit was owed, or edited where M0 owes none"))
+                  (false
+                    (case (=i (blen (gcl-read (gcl-nth 1 w))) 0)
+                      (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                      (false
+                        (let (reds (gcl-reds (gcl-rows (gcl-nth 1 w) scratch label ls (gcl-nth 4 w))))
+                          (case (and (=i (str-len reds) 0) (not (str-eq label "M0")))
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gcl-pinned label))
+                                (true (gj-ok c (str-cat lab (str-cat ": RUN, red set [" (str-cat reds "]")))))
+                                (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gcl-pinned label) "]"))))))))))))))))))))))
+
+(declare gcl-muts (=> GjCount (List Str) Str (List Str) GjCount))
+(def gcl-muts
+  (lam (c ls scratch ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gcl-muts (gcl-mut-row c ls scratch m) ls scratch r)))))
+
+(def gcl-mut-names Str "M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 ")
+
+(declare gcl-labels (-> (List Str) Str))
+(def gcl-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gcl-nth 0 (gcl-words m)) (str-cat " " (gcl-labels r)))))))
+
+(def gate-closure-linear-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gcl-get "cc" ls))
+        (let (scratch (gcl-get "scratch" ls))
+          (let (c1 (gcl-print gj-zero (gcl-rows cc scratch "base" ls (gcl-get "pp" ls))))
+            (let (c2 (case (str-eq (gcl-get "mode" ls) "full")
+                       (true
+                         (let (ms (gcl-all "mut" ls))
+                           (gcl-muts
+                             (gj-row c1 "MX the eleven mutant lines SPEC §4 names, M0 to M10, are each handed in once"
+                               (ex (obk-given "MX") (ob-bytes (str->bytes gcl-mut-names)) (pv-meaning "docs/elements/specs/E260-closure-linear-SPEC.md §4 The mutants"))
+                               (ob-bytes (str->bytes (gcl-labels ms))))
+                             ls scratch ms)))
+                       (false c1)))
+              (gj-tally "closure-linear" c2))))))))

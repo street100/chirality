@@ -230,8 +230,8 @@ fi
 
 # M3: the word is no longer reached where the source has no ground spelling.
 if mutate M3 "lowering/compile-front.chiral" \
-    '((t-pi _ _ _ _) (some (nt-word)))' \
-    '((t-pi _ _ _ _) (some (nt-i64)))'; then
+    '((t-pi _ _ _ _ _) (some (nt-word)))' \
+    '((t-pi _ _ _ _ _) (some (nt-i64)))'; then
   run_mutant M3 "ok ok bad ok" "the arrow source no longer reaches the word"
 fi
 

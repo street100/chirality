@@ -24,7 +24,7 @@
 ; ---- semantics: values / closures / neutrals (Value <-> Clos mutual) ---------
 (data Value ()
   (v-type (n I64))
-  (v-pi   (q Qty) (s VSeat) (dom Value) (cod Clos))
+  (v-pi   (q Qty) (s VSeat) (dom Value) (cod Clos) (m Qty))
   (v-lam  (body Clos))
   (v-ne   (head Neut) (spine (List Value)))
   (v-primty (n Str))                                 ; a primitive type value
@@ -332,7 +332,7 @@
 (def ty-crosses
   (lam (t)
     (case t
-      ((t-pi q s dom cod) (case (seat-crosses s) (true true) (false (ty-crosses cod))))
+      ((t-pi q s dom cod _) (case (seat-crosses s) (true true) (false (ty-crosses cod))))
       (_ false))))
 
 ; is-linear: linearity is a property of the type (kernel.py:208). A prim atom is
@@ -345,6 +345,7 @@
     (case v
       ((v-primty n) (name-in n (sig-latoms s)))
       ((v-tcon dn a) (name-in dn (sig-ldatas s)))
+      ((v-pi q sp d c m) (case m ((q1) true) (_ false)))   ; E260 rule 2: a marked arrow, a closure over a linear value
       (_ false))))                                     ; v-refine over I64 is not linear
 
 ; E159: the RESULT of a Pi spine -- walk past every arrow to the thing the whole
@@ -354,7 +355,7 @@
 ; which an eval could be honest here; the registries are keyed by NAME anyway.
 (declare ty-result (-> Term Term))
 (def ty-result
-  (lam (t) (case t ((t-pi q s dom cod) (ty-result cod)) (_ t))))
+  (lam (t) (case t ((t-pi q s dom cod _) (ty-result cod)) (_ t))))
 
 ; E159 -- the binder rule, and the CLOSED SUM of its refusals. A linear type has
 ; exactly ONE legal quantity on a binder: 1. Bind it at omega and the usage audit
@@ -697,6 +698,34 @@
 (def max-lvl (-> I64 I64 I64)
   (lam (a b) (case (<=i a b) (true b) (false a))))
 
+; E260 rule 1: does the usage U (oldest first, over C, as strip-binder leaves
+; it) touch a binder of C whose type is linear? C is newest first, so U is
+; walked reversed beside it.
+(declare qty-rev (-> (List Qty) (List Qty) (List Qty)))
+(def qty-rev (lam (u acc) (case u (nil acc) ((cons x r) (qty-rev r (cons x acc))))))
+(declare captures-linear-go (-> Sig Ctx (List Qty) Bool))
+(def captures-linear-go
+  (lam (sig c ur)
+    (case c
+      ((ctx-nil) false)
+      ((ctx-bind q ty rest)
+        (case ur
+          (nil false)
+          ((cons x r) (case (and (not (qeq x (q0))) (is-linear sig ty))
+                        (true true)
+                        (false (captures-linear-go sig rest r)))))))))
+(def captures-linear? (-> Sig Ctx (List Qty) Bool)
+  (lam (sig c u) (captures-linear-go sig c (qty-rev u nil))))
+; a lam checked against a Pi whose mark is not 1 holds nothing linear: after
+; strip-binder succeeds, so every binder-audit refusal keeps its text.
+(def lam-capture (-> Sig Ctx Qty CkR CkR)
+  (lam (sig c mq r)
+    (case r
+      ((ck-err e) (ck-err e))
+      ((ck-ok u) (case (and (not (qeq mq (q1))) (captures-linear? sig c u))
+                   (true (ck-err (r-linear (subj-lam-capture) mq)))
+                   (false (ck-ok u)))))))
+
 ; audit the binder's own usage (the newest = last entry) against its declared q,
 ; then drop it (kernel.py strip_binder). Errors as a value.
 (def strip-binder (-> (List Qty) Qty CkR)
@@ -746,7 +775,7 @@
     (case t
       ((t-var i)       (nth env i))
       ((t-type n)      (v-type n))
-      ((t-pi q s d c)  (v-pi q (vseat (clos env (seat-row s))) (eval-term env d) (clos env c)))
+      ((t-pi q s d c m) (v-pi q (vseat (clos env (seat-row s))) (eval-term env d) (clos env c) m))
       ((t-lam b)       (v-lam (clos env b)))
       ((t-app f a)     (vapp (eval-term env f) (eval-term env a)))
       ((t-let q v b)   (eval-term (cons (eval-term env v) env) b))
@@ -812,16 +841,17 @@
   (lam (lvl a b)
     (case a
       ((v-type n)     (case b ((v-type m) (=i n m)) (_ false)))
-      ((v-pi q s d c) (case b
-                        ((v-pi q2 s2 d2 c2)
+      ((v-pi q s d c m) (case b
+                        ((v-pi q2 s2 d2 c2 m2)
                           (and (qeq q q2)                     ; quantity part of =
+                          (and (qeq m m2)                     ; E260 rule 4: the mark part of =
                             (and (row-veq (+ lvl 1)           ; row part of =, at the fresh variable
                                           (clos-apply (vseat-row s)  (fresh lvl))
                                           (clos-apply (vseat-row s2) (fresh lvl)))
                               (and (conv lvl d d2)
                                 (conv (+ lvl 1)
                                       (clos-apply c  (fresh lvl))
-                                      (clos-apply c2 (fresh lvl)))))))
+                                      (clos-apply c2 (fresh lvl))))))))
                         (_ false)))
       ((v-ne h sp)    (conv-neut lvl h sp b))
       ((v-primty x)   (case b ((v-primty y) (str-eq x y)) (_ false)))
@@ -937,9 +967,9 @@
   (lam (lvl v)
     (case v
       ((v-type n)     (t-type n))
-      ((v-pi q s d c) (t-pi q (seat (quote-val (+ lvl 1) (clos-apply (vseat-row s) (fresh lvl))))
+      ((v-pi q s d c m) (t-pi q (seat (quote-val (+ lvl 1) (clos-apply (vseat-row s) (fresh lvl))))
                            (quote-val lvl d)
-                           (quote-val (+ lvl 1) (clos-apply c (fresh lvl)))))
+                           (quote-val (+ lvl 1) (clos-apply c (fresh lvl))) m))
       ((v-lam c)      (t-lam (quote-val (+ lvl 1) (clos-apply c (fresh lvl)))))
       ((v-ne h sp)    (quote-neut lvl h sp))
       ((v-primty n)   (t-primty n))
@@ -1001,16 +1031,17 @@
       ((v-refine ab ac) (case b
                           ((v-refine bb bc) (and (conv lvl ab bb) (entails ac bc)))
                           (_ (subtype lvl ab b))))            ; forget the refinement
-      ((v-pi q s d c) (case b
-                        ((v-pi q2 s2 d2 c2)
+      ((v-pi q s d c ma) (case b
+                        ((v-pi q2 s2 d2 c2 mb)
                           (and (qeq q q2)
+                          (and (qeq ma mb)                    ; E260 rule 4: the mark, by equality (eta is the coercion)
                             (and (row-vle (+ lvl 1)
                                           (clos-apply (vseat-row s)  (fresh lvl))
                                           (clos-apply (vseat-row s2) (fresh lvl)))
                               (and (subtype lvl d2 d)
                                 (subtype (+ lvl 1)
                                          (clos-apply c  (fresh lvl))
-                                         (clos-apply c2 (fresh lvl)))))))
+                                         (clos-apply c2 (fresh lvl))))))))
                         ((v-refine bb bc) (subtype-into lvl a bb bc))
                         (_ (conv lvl a b))))
       (_ (case b
@@ -1028,7 +1059,7 @@
     (case t
       ((t-var ix)         (ctx-lookup c ix))
       ((t-type l)         (tc-ok (v-type (+ l 1)) (uzero (ctx-len c))))
-      ((t-pi q s dom cod) (infer-pi sig c q s dom cod))
+      ((t-pi q s dom cod _) (infer-pi sig c q s dom cod))
       ((t-lam b)          (tc-err (r-judged (subj-none) (jg-infer-lam))))
       ((t-app f a)        (infer-app sig c amb f a))
       ((t-let q v b)      (infer-let sig c amb q v b))
@@ -1203,7 +1234,7 @@
 (def infer-app2
   (lam (sig c amb a fty fu)
     (case fty
-      ((v-pi q s dom cod)
+      ((v-pi q s dom cod _)
         (case (seat-check sig c amb q a dom)
           ((ck-err m) (tc-err m))
           ((ck-ok au)
@@ -1274,14 +1305,14 @@
     (case t
       ((t-lam b)
         (case want
-          ((v-pi qp s dom cod)
+          ((v-pi qp s dom cod mq)
             (case (check sig (ctx-bind qp dom c) (clos-apply (vseat-row s) (fresh (ctx-len c))) b (clos-apply cod (fresh (ctx-len c))))
               ((ck-err m) (ck-err m))
-              ((ck-ok ub) (strip-binder ub qp))))
+              ((ck-ok ub) (lam-capture sig c mq (strip-binder ub qp)))))
           (_ (ck-err (r-judged (subj-none) (jg-lam-nonfn))))))
       ((t-var ix)     (subsume sig c amb t want))
       ((t-type l)     (subsume sig c amb t want))
-      ((t-pi q s d k) (subsume sig c amb t want))
+      ((t-pi q s d k _) (subsume sig c amb t want))
       ((t-app f a)    (subsume sig c amb t want))
       ((t-ann tm ty)  (subsume sig c amb t want))
       ((t-let q v b)  (check-let sig c amb q v b want))
@@ -1523,7 +1554,7 @@
   (lam (b depth t)
     (case t
       ((t-var i)          (case (<=i depth i) (true (<i i (+ depth b))) (false false)))
-      ((t-pi q s d c)     (or (ub-at b depth d) (or (ub-at b (+ depth 1) (seat-row s)) (ub-at b (+ depth 1) c))))
+      ((t-pi q s d c _)   (or (ub-at b depth d) (or (ub-at b (+ depth 1) (seat-row s)) (ub-at b (+ depth 1) c))))
       ((t-lam bd)         (ub-at b (+ depth 1) bd))
       ((t-app f a)        (or (ub-at b depth f) (ub-at b depth a)))
       ((t-let q v bd)     (or (ub-at b depth v) (ub-at b (+ depth 1) bd)))
@@ -1553,7 +1584,7 @@
     (case t
       ((t-var i)          (case (<i i depth) (true (t-var i)) (false (t-var (- i delta)))))
       ((t-type n)         (t-type n))
-      ((t-pi q s d c)     (t-pi q (seat (sc-at delta (+ depth 1) (seat-row s))) (sc-at delta depth d) (sc-at delta (+ depth 1) c)))
+      ((t-pi q s d c m)   (t-pi q (seat (sc-at delta (+ depth 1) (seat-row s))) (sc-at delta depth d) (sc-at delta (+ depth 1) c) m))
       ((t-lam bd)         (t-lam (sc-at delta (+ depth 1) bd)))
       ((t-app f a)        (t-app (sc-at delta depth f) (sc-at delta depth a)))
       ((t-let q v bd)     (t-let q (sc-at delta depth v) (sc-at delta (+ depth 1) bd)))
@@ -1600,7 +1631,7 @@
   (lam (v)
     (case v
       ((v-type n)        0)
-      ((v-pi q s d c)    (max-lvl (val-top d) (max-lvl (clos-top (vseat-row s)) (clos-top c))))
+      ((v-pi q s d c _)  (max-lvl (val-top d) (max-lvl (clos-top (vseat-row s)) (clos-top c))))
       ((v-lam c)         (clos-top c))
       ((v-ne h sp)       (max-lvl (neut-top h) (vals-top sp)))
       ((v-primty n)      0)

@@ -214,7 +214,7 @@
     (case (hit? tgt depth t)
       (true true)
       (false (case t
-        ((t-pi q s dom cod) (or (mentions? tgt depth dom) (or (mentions? tgt (+ depth 1) (seat-row s)) (mentions? tgt (+ depth 1) cod))))
+        ((t-pi q s dom cod _) (or (mentions? tgt depth dom) (or (mentions? tgt (+ depth 1) (seat-row s)) (mentions? tgt (+ depth 1) cod))))
         ((t-lam body)       (mentions? tgt (+ depth 1) body))
         ((t-app f a)        (or (mentions? tgt depth f) (mentions? tgt depth a)))
         ((t-let q v body)   (or (mentions? tgt depth v) (mentions? tgt (+ depth 1) body)))
@@ -288,7 +288,7 @@
                 (false (pos-ok))))
         (false (walk-args sig tgt depth n as 0))))
       ((t-var i)      (pos-ok))                                ; a parameter, bare
-      ((t-pi q s dom cod) (case (or (mentions? tgt depth dom) (mentions? tgt (+ depth 1) (seat-row s))) ; the domain, and the row
+      ((t-pi q s dom cod _) (case (or (mentions? tgt depth dom) (mentions? tgt (+ depth 1) (seat-row s))) ; the domain, and the row
                             (true (pos-bad "to the left of a function arrow"))
                             (false (walk sig tgt (+ depth 1) cod))))
       ((t-ann tm ty)  (case (mentions? tgt depth ty)           ; (the ty tm): the field's type is tm
@@ -371,7 +371,7 @@
   (lam (t acc)
     (case t
       ((t-tcon n as)      (refs-any as (cons n acc)))
-      ((t-pi q s dom cod) (refs-of dom (refs-of (seat-row s) (refs-of cod acc))))
+      ((t-pi q s dom cod _) (refs-of dom (refs-of (seat-row s) (refs-of cod acc))))
       ((t-lam body)       (refs-of body acc))
       ((t-app f a)        (refs-of f (refs-of a acc)))
       ((t-let q v body)   (refs-of v (refs-of body acc)))

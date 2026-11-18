@@ -1,0 +1,7 @@
+; a5_three_binder.prog -- E260 Phase 64, row A5: open-stream's shape, a
+; three-binder spine over a linear first parameter; rule 3 marks both Pis after
+; (1 l Lin), so the innermost lam's capture of l passes rule 1. Exits 42.
+(import "prelude/prelude")
+(data Lin () (lin (1 v I64)))
+(def cl3 (=> (1 l Lin) I64 I64 I64) (lam (l a b) (case l ((lin v) v))))
+(def compile-main (=> I64 I64) (lam (n) (cl3 (lin 42) 0 0)))

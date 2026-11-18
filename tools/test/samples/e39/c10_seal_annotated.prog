@@ -2,6 +2,6 @@
 ; (docs/elements/specs/E39-effect-row-SPEC.md §4, the corpus). tools/test/effect-row.sh
 ; hands it to prog/gate-effect-row.chiral.
 (import "prelude/prelude")
-(extern seal (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit A)) A))
+(extern seal (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=>1 (row (st s) e) (0 s Region) Unit A)) A))
 (def c10 (=> I64 I64) (lam (n) ((seal (=> I64 I64) (row) (lam (s u) (the (=> I64 I64) (lam (x) (+ x 1))))) n)))
 (def compile-main (=> I64 I64) (lam (n) 0))

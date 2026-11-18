@@ -15,4 +15,4 @@
 
 (import "prelude/prelude")
 
-(extern seal (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit A)) A))
+(extern seal (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=>1 (row (st s) e) (0 s Region) Unit A)) A))

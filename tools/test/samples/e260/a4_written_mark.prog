@@ -1,0 +1,6 @@
+; a4_written_mark.prog -- E260 Phase 64, row A4: a codomain written as its own
+; arrow, =>1, holds the inner lam's capture (mux-step's spelling). Exits 42.
+(import "prelude/prelude")
+(data Lin () (lin (1 v I64)))
+(def ap (=> (1 l Lin) (=>1 I64 I64)) (lam (l n) (case l ((lin v) v))))
+(def compile-main (=> I64 I64) (lam (n) (ap (lin 42) 0)))

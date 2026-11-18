@@ -1,0 +1,11 @@
+; a1_marked_param.prog -- E260 Phase 64, row A1: the in-body single use of a
+; closure over a linear Lin through a parameter written =>1; compiles, exits 42.
+; The closure is built in `use`, over its linear parameter: one built over a
+; let binder inside compile-main stops at lowering ("lambda stays upper", with or
+; without a mark). The field is returned whole: a quantity-1 field handed to `+`
+; is used at omega and the field binder audit refuses it.
+(import "prelude/prelude")
+(data Lin () (lin (1 v I64)))
+(def call1 (=> (1 f (=>1 I64 I64)) I64) (lam (f) (f 0)))
+(def use (=> (1 l Lin) I64) (lam (l) (call1 (lam (x) (case l ((lin v) v))))))
+(def compile-main (=> I64 I64) (lam (n) (use (lin 42))))

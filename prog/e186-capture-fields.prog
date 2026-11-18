@@ -87,7 +87,7 @@
     ((t-var i)          (str-cat "t-var:" (i64->str i)))
     ((t-primty n)       (str-cat "t-primty:" n))
     ((t-tcon dn args)   (str-cat "t-tcon:" dn))
-    ((t-pi _ _ _ _)     "t-pi")
+    ((t-pi _ _ _ _ _)   "t-pi")
     ((t-refine _ _)     "t-refine")
     (_                  "t-other"))))
 (def e186-tms->s (lam (ts)
@@ -105,7 +105,7 @@
 (def e186-no-ground-spelling? (lam (t)
   (case t
     ((t-var _)          true)
-    ((t-pi _ _ _ _)     true)
+    ((t-pi _ _ _ _ _)   true)
     ((t-refine base _)  (e186-no-ground-spelling? base))
     (_                  false))))
 
@@ -223,7 +223,7 @@
 ; The word is STILL REACHED where the source has no ground spelling.  Both
 ; conjuncts are asserted: the lowering AND the source shape, so a driver that
 ; rewrites the source Term to a variable is red here as well as at R2.
-(def e186-is-pi (-> Term Bool) (lam (t) (case t ((t-pi _ _ _ _) true) (_ false))))
+(def e186-is-pi (-> Term Bool) (lam (t) (case t ((t-pi _ _ _ _ _) true) (_ false))))
 (declare e186-r3 (-> (List Ctor) (List NDCtor) Bool))
 (def e186-r3 (lam (cs ncs)
   (case (e186-by-arity ncs 1)

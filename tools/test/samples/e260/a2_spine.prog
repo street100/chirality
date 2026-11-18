@@ -1,0 +1,7 @@
+; a2_spine.prog -- E260 Phase 64, row A2: a curried spine over a linear first
+; parameter; rule 3 marks the Pi after (1 l Lin), so the inner lam's capture of l
+; passes rule 1. Compiles, exits 42 (the field returned whole, as in A1).
+(import "prelude/prelude")
+(data Lin () (lin (1 v I64)))
+(def cl (=> (1 l Lin) I64 I64) (lam (l n) (case l ((lin v) v))))
+(def compile-main (=> I64 I64) (lam (n) (cl (lin 42) 0)))

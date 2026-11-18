@@ -47,7 +47,7 @@
     (case t
       ((t-var i)          (sle-var d i))
       ((t-type n)         (t-type n))
-      ((t-pi q s dm c)    (t-pi q (seat (sle-sub (+ d 1) (seat-row s))) (sle-sub d dm) (sle-sub (+ d 1) c)))
+      ((t-pi q s dm c m)  (t-pi q (seat (sle-sub (+ d 1) (seat-row s))) (sle-sub d dm) (sle-sub (+ d 1) c) m))
       ((t-lam bd)         (t-lam (sle-sub (+ d 1) bd)))
       ((t-app f a)        (t-app (sle-sub d f) (sle-sub d a)))
       ((t-let q v bd)     (t-let q (sle-sub d v) (sle-sub (+ d 1) bd)))
@@ -134,7 +134,7 @@
     (case t
       ((t-var i)          (t-var i))
       ((t-type n)         (t-type n))
-      ((t-pi q s dm c)    (t-pi q (seat (sle-rw (seat-row s))) (sle-rw dm) (sle-rw c)))
+      ((t-pi q s dm c m)  (t-pi q (seat (sle-rw (seat-row s))) (sle-rw dm) (sle-rw c) m))
       ((t-lam bd)         (t-lam (sle-rw bd)))
       ((t-app f a)        (sle-redex (t-app (sle-rw f) (sle-rw a))))
       ((t-let q v bd)     (t-let q (sle-rw v) (sle-rw bd)))

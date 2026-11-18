@@ -1,0 +1,7 @@
+; r2_mk2.prog -- E260 Phase 64, row R2: CK-05's mk2, a closure over a let-bound
+; linear b returned at an unmarked arrow; rule 1 refuses the inner lam.
+(import "prelude/prelude")
+(porttype Backend)
+(extern backend-open (=> Str Backend))
+(extern backend-close (=> (1 b Backend) Unit))
+(def mk2 (=> I64 (=> I64 Unit)) (lam (n) (let (1 b (backend-open "x")) (lam (x) (backend-close b)))))

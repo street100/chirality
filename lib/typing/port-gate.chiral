@@ -48,7 +48,7 @@
   (case t
     ((t-var i)            acc)
     ((t-type n)           acc)
-    ((t-pi q s dom cod)   (pg-names-at sig (seat-row s) (pg-names-at sig dom (pg-names-at sig cod acc))))
+    ((t-pi q s dom cod _) (pg-names-at sig (seat-row s) (pg-names-at sig dom (pg-names-at sig cod acc))))
     ((t-lam b)            (pg-names-at sig b acc))
     ((t-app f a)          (pg-names-at sig f (pg-names-at sig a acc)))
     ((t-let q v b)        (pg-names-at sig v (pg-names-at sig b acc)))

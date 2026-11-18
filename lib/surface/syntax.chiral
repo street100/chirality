@@ -22,7 +22,7 @@
 (data Term ()
   (t-var  (i I64))
   (t-type (n I64))
-  (t-pi   (q Qty) (s Seat) (dom Term) (cod Term))
+  (t-pi   (q Qty) (s Seat) (dom Term) (cod Term) (m Qty))
   (t-lam  (body Term))
   (t-app  (f Term) (a Term))
   (t-let  (q Qty) (v Term) (body Term))              ; let-bound at quantity q (QTT let rule)

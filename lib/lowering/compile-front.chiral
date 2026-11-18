@@ -98,7 +98,7 @@
     ((t-tcon dn args) (case (term->ntalty-targs km (kmap-get km dn) args) ((some ts) (some (nt-data dn ts))) (none (none))))
     ((t-refine base atoms) (term->ntalty km base))  ; E125: a refinement is proof-irrelevant / erased at runtime — lower as its base (e.g. (refine I64 (>0)) -> I64), so refine-typed extern args (sock-recv's n) lower
     ((t-var i) (some (nt-word)))   ; B1: an erased type variable in a KEPT position
-    ((t-pi _ _ _ _) (some (nt-word))) ; B1: arrow types (kept by ty-kept-doms) are pointer-sized
+    ((t-pi _ _ _ _ _) (some (nt-word))) ; B1: arrow types (kept by ty-kept-doms) are pointer-sized
     (_ (none)))))
 (def term->ntalty-list (lam (km ts)
   (case ts
@@ -122,7 +122,7 @@
 (declare peel-pi (-> Term Peel))
 (def peel-pi (lam (t)
   (case t
-    ((t-pi q s dom cod) (case (peel-pi cod) ((peeled ps c) (peeled (cons dom ps) c))))
+    ((t-pi q s dom cod _) (case (peel-pi cod) ((peeled ps c) (peeled (cons dom ps) c))))
     (_ (peeled nil t)))))
 
 ; ---- erased-position map (B1): a global name -> its q=0 binder positions -----
@@ -199,14 +199,14 @@
 (declare ty-kept-doms (-> Term (List Term)))
 (def ty-kept-doms (lam (t)
   (case t
-    ((t-pi q s dom cod) (case (=i (qty->i q) 0) (true (ty-kept-doms cod)) (false (cons dom (ty-kept-doms cod)))))
+    ((t-pi q s dom cod _) (case (=i (qty->i q) 0) (true (ty-kept-doms cod)) (false (cons dom (ty-kept-doms cod)))))
     (_ nil))))
 (declare ty-cod (-> Term Term))
-(def ty-cod (lam (t) (case t ((t-pi q s dom cod) (ty-cod cod)) (_ t))))
+(def ty-cod (lam (t) (case t ((t-pi q s dom cod _) (ty-cod cod)) (_ t))))
 (declare ty-erased (-> Term I64 (List I64)))
 (def ty-erased (lam (t pos)
   (case t
-    ((t-pi q s dom cod) (case (=i (qty->i q) 0) (true (cons pos (ty-erased cod (+ pos 1)))) (false (ty-erased cod (+ pos 1)))))
+    ((t-pi q s dom cod _) (case (=i (qty->i q) 0) (true (cons pos (ty-erased cod (+ pos 1)))) (false (ty-erased cod (+ pos 1)))))
     (_ nil))))
 (declare build-emap (-> (List (Pair Str (Pair Term Term))) (List (Pair Str (List I64)))))
 (def build-emap (lam (gs)

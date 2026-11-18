@@ -100,7 +100,7 @@
 ; One `Sig` and one `Ctx`, shared by every witness, so that a difference between
 ; two arms is a difference in the ARM and not in what it was handed.
 (def ia-i64 Term (t-primty "I64"))
-(def ia-arrow Term (t-pi (qw) (seat (t-row false nil nil)) ia-i64 ia-i64))
+(def ia-arrow Term (t-pi (qw) (seat (t-row false nil nil)) ia-i64 ia-i64 (qw)))
 (def ia-ge0 (List RfAtom) (cons (r-atom (s-ge) (t-lit-i 0)) nil))
 
 (def ia-bool DataDecl
@@ -132,7 +132,7 @@
 (def ia-arms (List Term)
   (cons (t-var 0)
   (cons (t-type 0)
-  (cons (t-pi (qw) (seat (t-row false nil nil)) ia-i64 ia-i64)
+  (cons (t-pi (qw) (seat (t-row false nil nil)) ia-i64 ia-i64 (qw))
   (cons (t-lam (t-var 0))
   (cons (t-app (t-prim "pf") (t-lit-i 5))
   (cons (t-let (qw) (t-lit-i 1) (t-var 0))
@@ -155,7 +155,7 @@
     (case t
       ((t-var i)          0)
       ((t-type n)         1)
-      ((t-pi q s d c)     2)
+      ((t-pi q s d c m)   2)
       ((t-lam b)          3)
       ((t-app f a)        4)
       ((t-let q v b)      5)
@@ -207,9 +207,9 @@
       ((v-ne h sp)      (case b ((v-ne h2 sp2)    (and (ia-heq? h h2) (ia-vsame-args sp sp2))) (_ false)))
       ((v-tcon dn as)   (case b ((v-tcon en bs)   (and (str-eq dn en) (ia-vsame-args as bs))) (_ false)))
       ((v-con dn cn as) (case b ((v-con en fn bs) (and (str-eq dn en) (and (str-eq cn fn) (ia-vsame-args as bs)))) (_ false)))
-      ((v-pi q s d c)
+      ((v-pi q s d c m)
         (case b
-          ((v-pi q2 s2 d2 c2)
+          ((v-pi q2 s2 d2 c2 m2)
             (and (qeq q q2)
               (and (conv (+ ia-lvl 1) (clos-apply (vseat-row s) (fresh ia-lvl)) (clos-apply (vseat-row s2) (fresh ia-lvl)))
                 (and (ia-vsame? d d2)
@@ -427,7 +427,7 @@
 ; `uadd fu (uscale q ua)` and the identity is bound at `qw`, so the argument's
 ; usage is scaled on purpose. Comparing it would assert the scaling is absent.
 (def ia-id-at (-> Term Term)
-  (lam (tt) (t-ann (t-lam (t-var 0)) (t-pi (qw) (seat (t-row false nil nil)) tt tt))))
+  (lam (tt) (t-ann (t-lam (t-var 0)) (t-pi (qw) (seat (t-row false nil nil)) tt tt (qw)))))
 
 (def ia-app-ok? (-> Term Bool)
   (lam (t)
@@ -482,14 +482,14 @@
     (case (infer ia-sig ia-ctx seat-none a)
       ((tc-err m) false)
       ((tc-ok aty au)
-        (case (infer ia-sig ia-ctx seat-none (t-pi q s a a))
+        (case (infer ia-sig ia-ctx seat-none (t-pi q s a a (qw)))
           ((tc-err m2) false)
           ((tc-ok pty pu) (ia-vsame? aty pty)))))))
 
 (def ia-pi-neg? (-> Qty Seat Bool)
   (lam (q s)
-    (and (case (infer ia-sig ia-ctx seat-none (t-pi q s (t-lit-i 5) ia-i64)) ((tc-err m) true) ((tc-ok ty u) false))
-         (case (infer ia-sig ia-ctx seat-none (t-pi q s ia-i64 (t-lit-i 5))) ((tc-err m) true) ((tc-ok ty u) false)))))
+    (and (case (infer ia-sig ia-ctx seat-none (t-pi q s (t-lit-i 5) ia-i64 (qw))) ((tc-err m) true) ((tc-ok ty u) false))
+         (case (infer ia-sig ia-ctx seat-none (t-pi q s ia-i64 (t-lit-i 5) (qw))) ((tc-err m) true) ((tc-ok ty u) false)))))
 
 (declare ia-pi-row (-> Qty Seat (List Term) I64))
 (def ia-pi-row
@@ -597,7 +597,7 @@
       ((t-lit-i v)    (case b ((t-lit-i w)    (=i v w))     (_ false)))
       ((t-lit-s v)    (case b ((t-lit-s w)    (str-eq v w)) (_ false)))
       ((t-app f x)    (case b ((t-app g y)    (and (ia-tsame? f g) (ia-tsame? x y))) (_ false)))
-      ((t-pi q s d c) (case b ((t-pi q2 s2 d2 c2)
+      ((t-pi q s d c m) (case b ((t-pi q2 s2 d2 c2 m2)
                                 (and (qeq q q2) (and (ia-tsame? (seat-row s) (seat-row s2)) (and (ia-tsame? d d2) (ia-tsame? c c2)))))
                         (_ false)))
       ((t-let q v bd) (case b ((t-let q2 v2 bd2)

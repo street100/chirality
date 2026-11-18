@@ -7,5 +7,5 @@
 (data Hbuf ((s Region) (n I64)))
 (data Arr ((A (type 0)) (n I64)))
 (data Harr ((n I64)))
-(extern seal-arr (=> (row e) (0 A (type 0)) (0 n I64) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit (Buf s A n))) (Arr A n)))
+(extern seal-arr (=> (row e) (0 A (type 0)) (0 n I64) (0 e Row) (1 k (=>1 (row (st s) e) (0 s Region) Unit (Buf s A n))) (Arr A n)))
 (def compile-main (=> I64 I64) (lam (n) 0))

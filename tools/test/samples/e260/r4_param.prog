@@ -1,0 +1,8 @@
+; r4_param.prog -- E260 Phase 64, row R4: the parameter case. A closure over the
+; linear b passed at call1's unmarked parameter arrow; rule 1 refuses it.
+(import "prelude/prelude")
+(porttype Backend)
+(extern backend-open (=> Str Backend))
+(extern backend-close (=> (1 b Backend) Unit))
+(def call1 (=> (1 f (=> I64 Unit)) Unit) (lam (f) (f 0)))
+(def r4 (=> (1 b Backend) Unit) (lam (b) (call1 (lam (x) (backend-close b)))))

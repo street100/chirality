@@ -1,0 +1,18 @@
+; pp.prog -- E260 Phase 64, row PP: the printer reads the mark. Three Pi terms
+; printed by pp-term-doc at width 10^6, one per line; the first and third are
+; marked and print their head with `1` (docs/elements/specs/E260-closure-linear-SPEC.md
+; §4). Mutant M6 builds this over a scratch lib/ whose pp-term ignores the mark.
+(import "prelude/prelude")
+(import "prelude/doc")
+(import "surface/pretty")
+(import "surface/syntax")
+(import "typing/qtt")
+(import "ports/stdio")
+(def pp-line (=> Term Unit)
+  (lam (t) (let ((_ (put (doc->str 1000000 (pp-term-doc t))))) (put "\n"))))
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let ((_ (pp-line (t-pi (q1) (seat (t-row false nil nil)) (t-primty "I64") (t-primty "Str") (q1)))))
+      (let ((_ (pp-line (t-pi (q1) (seat (t-row false nil nil)) (t-primty "I64") (t-primty "Str") (qw)))))
+        (let ((_ (pp-line (t-pi (qw) (seat (t-row true nil nil)) (t-primty "I64") (t-var 0) (q1)))))
+          0)))))

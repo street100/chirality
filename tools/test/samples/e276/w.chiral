@@ -16,7 +16,7 @@
 (def w-pi (-> I64 Value)
   (lam (k) (v-pi (qw) (vseat (clos nil (t-row false nil nil))) (v-primty "I64")
              (clos (cons (fresh k) (cons (fresh 1) (cons (fresh 0) nil)))
-                   (t-refine (t-primty "I64") (cons (r-atom (s-lt) (t-var 1)) nil))))))
+                   (t-refine (t-primty "I64") (cons (r-atom (s-lt) (t-var 1)) nil))) (qw))))
 (def w-esc (-> Value EscR) (lam (v) (ensure-escapes w-outer w-inner v (jg-esc-binders))))
 (def w-verdict (-> EscR EscR I64)
   (lam (hit ctl)

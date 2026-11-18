@@ -37,7 +37,7 @@
       ((c-lit-s v)             (t-lit-s v))
       ((c-var ix)              (t-var ix))
       ((c-type l)              (t-type l))
-      ((c-pi q eff bn dom cod) (t-pi (i->qty q) (seat (core->term eff)) (core->term dom) (core->term cod)))
+      ((c-pi q eff bn dom cod m) (t-pi (i->qty q) (seat (core->term eff)) (core->term dom) (core->term cod) (i->qty m)))
       ((c-lam bn body)         (t-lam (core->term body)))
       ((c-let q bn val body)   (t-let (i->qty q) (core->term val) (core->term body)))
       ((c-ann e ty)            (t-ann (core->term e) (core->term ty)))
@@ -479,8 +479,9 @@
 ; or over a `Unit` that is not one field-less constructor `unit`, is refused
 ; here. The literal is the declaration as the elaborator gives it: q0 A, q0 e,
 ; q1 k with the row {e} on its innermost Pi, the block q0 s : Region and then
-; qw Unit -> A at the row {st s, e}. `conv 0` compares quantities, and rows by
-; mutual inclusion.
+; qw Unit -> A at the row {st s, e}, both block Pis marked, `=>1` (E260,
+; docs/decisions/decision-seal-block-mark.md (f)). `conv 0` compares quantities
+; and marks, and rows by mutual inclusion.
 (def seal-fixed-ty Term
   (t-pi (q0) (seat (t-row false nil nil)) (t-type 0)
    (t-pi (q0) (seat (t-row false nil nil)) (t-primty "Row")
@@ -489,8 +490,10 @@
         (t-pi (qw) (seat (t-row false
                            (cons (rent (ek-region) "st" (cons (t-var 1) nil)) nil)
                            (cons (t-var 2) nil)))
-          (t-tcon "Unit" nil) (t-var 3)))
-      (t-var 2)))))
+          (t-tcon "Unit" nil) (t-var 3)
+          (q1))                                ; E260: the block's Unit Pi, marked
+        (q1))                                  ; E260: the block's Region Pi, marked
+      (t-var 2) (qw)) (qw)) (qw)))
 (def seal-unit-decl? (-> (Maybe DataDecl) Bool)
   (lam (md)
     (case md
@@ -531,9 +534,10 @@
 (def lxb-grow (-> I64 Term) (lam (n) (lxb-ref (s-ge) (t-var n) (s-lt) lxb-cap)))
 (def lxb-ix (-> I64 Term) (lam (n) (lxb-ref (s-ge) (t-lit-i 0) (s-lt) (t-var n))))
 (def lxb-upto (-> I64 Term) (lam (n) (lxb-ref (s-ge) (t-lit-i 0) (s-le) (t-var n))))
-(def lxb-p0 (-> Term Term Term) (lam (d c) (t-pi (q0) lxb-r0 d c)))
-(def lxb-pw (-> Term Term Term) (lam (d c) (t-pi (qw) lxb-r0 d c)))
-(def lxb-ps (-> I64 Term Term Term) (lam (i d c) (t-pi (qw) (lxb-st i) d c)))
+(def lxb-p0 (-> Term Term Term) (lam (d c) (t-pi (q0) lxb-r0 d c (qw))))
+(def lxb-p0m (-> Term Term Term) (lam (d c) (t-pi (q0) lxb-r0 d c (q1))))   ; E260: a marked block Pi
+(def lxb-pw (-> Term Term Term) (lam (d c) (t-pi (qw) lxb-r0 d c (qw))))
+(def lxb-ps (-> I64 Term Term Term) (lam (i d c) (t-pi (qw) (lxb-st i) d c (qw))))
 (def lxb-rg (-> Term Term) (lam (b) (lxb-p0 (t-primty "Region") b)))
 (def lxb-v (-> I64 Term) (lam (i) (t-var i)))
 (def lxb-t1 (-> Str I64 Term) (lam (d a) (t-tcon d (cons (t-var a) nil))))
@@ -541,14 +545,15 @@
 (def lxb-t3 (-> Str I64 I64 I64 Term) (lam (d a b c) (t-tcon d (cons (t-var a) (cons (t-var b) (cons (t-var c) nil))))))
 (def lxb-unit Term (t-tcon "Unit" nil))
 ; a seal arm: q0 binders, then q1 k at the row {e} over the block q0 s : Region
-; and qw Unit -> res at {st s, e}, then the arm's result
+; and qw Unit -> res at {st s, e}, both block Pis marked (E260, as the seal's),
+; then the arm's result
 (def lxb-block (-> I64 Term Term)
   (lam (ev res)
-    (lxb-p0 (t-primty "Region")
+    (lxb-p0m (t-primty "Region")
       (t-pi (qw) (seat (t-row false (cons (rent (ek-region) "st" (cons (t-var 1) nil)) nil) (cons (t-var ev) nil)))
-        lxb-unit res))))
+        lxb-unit res (q1)))))
 (def lxb-k (-> Term Term Term)
-  (lam (blk res) (t-pi (q1) (seat (t-row false nil (cons (t-var 1) nil))) blk res)))
+  (lam (blk res) (t-pi (q1) (seat (t-row false nil (cons (t-var 1) nil))) blk res (qw))))
 ; the Hbuf and Bbuf rows share their shape, carrier name apart
 (def lxb-nb-new (-> Str Term)          ; s (w n L) I64 ; [f n s]
   (lam (c) (lxb-rg (lxb-pw lxb-len (lxb-ps 2 lxb-i64 (lxb-t2 c 2 1))))))

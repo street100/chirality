@@ -428,6 +428,7 @@ run_phase 74 "a dependent seat is a pure seat (E277)" dep-seat.sh
 run_phase 75 "a stuck case is its own neutral, and an unresolved variable equals nothing (E278)" stuck-case.sh
 run_phase 77 "a refined seat's fact is never dropped (E279)" refine-seat.sh
 run_phase 116 "every str-sub and bslice call shown in range before the trap (E314)" guard-audit.sh
+run_phase 64 "a closure over a linear value is linear (E260)" closure-linear.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.

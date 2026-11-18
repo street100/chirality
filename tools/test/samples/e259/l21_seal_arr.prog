@@ -8,6 +8,6 @@
 (data Hbuf ((s Region) (n I64)))
 (data Arr ((A (type 0)) (n I64)))
 (data Harr ((n I64)))
-(extern seal-arr (=> (row e) (0 A (type 0)) (0 n I64) (0 e Row) (1 k (=> (row (st s)) (0 s Region) Unit (Buf s A n))) (Arr A n)))
+(extern seal-arr (=> (row e) (0 A (type 0)) (0 n I64) (0 e Row) (1 k (=>1 (row (st s)) (0 s Region) Unit (Buf s A n))) (Arr A n)))
 (extern buf-new (=> (row (st s)) (0 s Region) (0 A (type 0)) (w n (refine I64 (>= 0) (< 576460752303423488))) A (Buf s A n)))
 (def compile-main (=> I64 I64) (lam (n) (let (a (seal-arr I64 4 (row) (lam (s u) (buf-new s I64 4 0)))) 0)))

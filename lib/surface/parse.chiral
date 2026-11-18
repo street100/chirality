@@ -145,8 +145,8 @@
 (declare parse-do    (-> (List Sexp) (PR Surf)))
 (declare parse-cond  (-> (List Sexp) (PR Surf)))
 (declare parse-refine(-> (List Sexp) (PR Surf)))
-(declare parse-arrow (-> (List Sexp) I64 (PR Surf)))
-(declare parse-arrow-go (-> (List SBind) (List Sexp) I64 (Maybe Surf) (PR Surf)))
+(declare parse-arrow (-> (List Sexp) I64 I64 (PR Surf)))
+(declare parse-arrow-go (-> (List SBind) (List Sexp) I64 (Maybe Surf) I64 (PR Surf)))
 (declare parse-row (-> (List Sexp) (PR Surf)))
 (declare parse-binder (-> Sexp (PR SBind)))
 (declare parse-arms  (-> (List Sexp) (List SArm) (Maybe Surf) (PR (Pair (List SArm) (Maybe Surf)))))
@@ -180,8 +180,10 @@
           ((s-sym h)
             (cond
               ((str-eq h "type")   (parse-type rest))
-              ((str-eq h "->")     (parse-arrow rest 0))
-              ((str-eq h "=>")     (parse-arrow rest 1))
+              ((str-eq h "->")     (parse-arrow rest 0 0))
+              ((str-eq h "=>")     (parse-arrow rest 1 0))
+              ((str-eq h "->1")    (parse-arrow rest 0 1))   ; E260: a linear arrow, every Pi marked
+              ((str-eq h "=>1")    (parse-arrow rest 1 1))
               ((str-eq h "lam")    (parse-lam rest))
               ((str-eq h "let")    (parse-let rest))
               ((str-eq h "case")   (parse-case rest))
@@ -422,35 +424,35 @@
   (lam (x) (case x
     ((s-list xs) (case xs ((cons h r) (case h ((s-sym n) (str-eq n "row")) (_ false))) (nil false)))
     (_ false))))
-(def parse-arrow2 (-> (List Sexp) I64 (Maybe Surf) (PR Surf))
-  (lam (items proc rw)
+(def parse-arrow2 (-> (List Sexp) I64 (Maybe Surf) I64 (PR Surf))
+  (lam (items proc rw lin)
     (case items
       (nil (p-err "arrow needs at least a domain and codomain"))
       ((cons x rest)
         (case rest
           (nil (p-err "arrow needs at least a domain and codomain"))
-          (_ (parse-arrow-go nil items proc rw)))))))
+          (_ (parse-arrow-go nil items proc rw lin)))))))
 (def parse-arrow
-  (lam (items proc)
+  (lam (items proc lin)
     (case items
       (nil (p-err "arrow needs at least a domain and codomain"))
       ((cons x rest)
         (case (row-headed? x)
-          (false (parse-arrow2 items proc none))
+          (false (parse-arrow2 items proc none lin))
           (true (case (=i proc 0)
                   (true (p-err "-> takes no row item"))
                   (false (case (parse x) ((p-err m) (p-err m))
-                           ((p-ok rw) (parse-arrow2 rest proc (some rw))))))))))))
+                           ((p-ok rw) (parse-arrow2 rest proc (some rw) lin)))))))))))
 (def parse-arrow-go
-  (lam (acc items proc rw)
+  (lam (acc items proc rw lin)
     (case items
       (nil (p-err "arrow: unreachable"))
       ((cons x rest)
         (case rest
           (nil (case (parse x) ((p-err m) (p-err m))
-                 ((p-ok cod) (p-ok (s-arr (reverse SBind acc) cod proc rw)))))
+                 ((p-ok cod) (p-ok (s-arr (reverse SBind acc) cod proc rw lin)))))
           (_ (case (parse-binder x) ((p-err m) (p-err m))
-               ((p-ok b) (parse-arrow-go (cons b acc) rest proc rw)))))))))
+               ((p-ok b) (parse-arrow-go (cons b acc) rest proc rw lin)))))))))
 
 ; E39: the row form's items. `top`, a symbol, or `(label arg ...)`; anything
 ; else is refused at parse with the item as written.
@@ -502,24 +504,40 @@
 ; base SEnv: only the core literal-bearing atoms; everything else is defined by
 ; the program (matches a fresh Python Elab, whose data/globals/prims are empty).
 ; E39: `Region` and `Row` are the two kinds (design §10.2, §10.3).
-(def base-senv SEnv (senv (cons "I64" (cons "Str" (cons "Bytes" (cons "Region" (cons "Row" nil))))) nil nil nil nil nil))
+(def base-senv SEnv (senv (cons "I64" (cons "Str" (cons "Bytes" (cons "Region" (cons "Row" nil))))) nil nil nil nil nil nil))
 
 ; E39: a global, an extern and a constructor install their kind shape beside
 ; their name (design §10.1).
 (def senv-add-global (-> SEnv Str KShape SEnv)
-  (lam (e n sh) (case e ((senv a c d g p k) (senv a c d (cons n g) p (cons (pair n sh) k))))))
+  (lam (e n sh) (case e ((senv a c d g p k l) (senv a c d (cons n g) p (cons (pair n sh) k) l)))))
 (def senv-add-data (-> SEnv Str SEnv)
-  (lam (e n) (case e ((senv a c d g p k) (senv a c (cons n d) g p k)))))
+  (lam (e n) (case e ((senv a c d g p k l) (senv a c (cons n d) g p k l)))))
 (def senv-add-ctor (-> SEnv Str Str KShape SEnv)
-  (lam (e cn home sh) (case e ((senv a c d g p k) (senv a (cons (pair cn home) c) d g p (cons (pair cn sh) k))))))
+  (lam (e cn home sh) (case e ((senv a c d g p k l) (senv a (cons (pair cn home) c) d g p (cons (pair cn sh) k) l)))))
 ; an extern grows the prims table (elab resolves it to c-prim); a porttype grows
 ; the atoms table (elab resolves it to c-primty, like a core prim type).
 (def senv-add-prim (-> SEnv Str KShape SEnv)
-  (lam (e n sh) (case e ((senv a c d g p k) (senv a c d g (cons n p) (cons (pair n sh) k))))))
+  (lam (e n sh) (case e ((senv a c d g p k l) (senv a c d g (cons n p) (cons (pair n sh) k) l)))))
 (def senv-add-atom (-> SEnv Str SEnv)
-  (lam (e n) (case e ((senv a c d g p k) (senv (cons n a) c d g p k)))))
+  (lam (e n) (case e ((senv a c d g p k l) (senv (cons n a) c d g p k l)))))
 (def senv-set-shape (-> SEnv Str KShape SEnv)
-  (lam (e n sh) (case e ((senv a c d g p k) (senv a c d g p (cons (pair n sh) k))))))
+  (lam (e n sh) (case e ((senv a c d g p k l) (senv a c d g p (cons (pair n sh) k) l)))))
+; E260: the linear names build-pis reads (rule 3), set once per source by
+; load-source and constant through its third phase.
+(def senv-set-lin (-> SEnv (List Str) SEnv)
+  (lam (e ln) (case e ((senv a c d g p k l) (senv a c d g p k ln)))))
+(declare lin-cat (-> (List Str) (List Str) (List Str)))
+(def lin-cat (lam (xs ys) (case xs (nil ys) ((cons x r) (cons x (lin-cat r ys))))))
+(def sig-lin-names (-> Sig (List Str)) (lam (s) (lin-cat (sig-latoms s) (sig-ldatas s))))
+; the data types of a group that grp-register will register linear, by its own
+; test (module/loader's dctors-q1?), before any field type is elaborated for good
+(declare grp-lin-names (-> (List DataDecl) (List Str)))
+(def grp-lin-names
+  (lam (decls) (case decls (nil nil)
+    ((cons d rest) (case d ((data-decl dn params ctors)
+      (case (dctors-q1? ctors)
+        (true  (cons dn (grp-lin-names rest)))
+        (false (grp-lin-names rest)))))))))
 ; a global whose declared type ends in a universe carries its body's shape, so
 ; an alias of an arrow type unfolds once
 (def alias-shape (-> SEnv Str (Maybe Term) Core SEnv)
@@ -534,7 +552,7 @@
 (def term-shape (lam (e t)
   (case t
     ((t-primty n) (case (str-eq n "Region") (true (ks-region)) (false (ks-other))))
-    ((t-pi q s d c) (let (cs (term-shape e c))
+    ((t-pi q s d c _) (let (cs (term-shape e c))
       (case cs
         ((ks-fn ds cd) (ks-fn (cons (term-shape e d) ds) cd))
         (_             (ks-fn (cons (term-shape e d) nil) cs)))))
@@ -1512,6 +1530,16 @@
                   ((step-ok st2) (install-porttypes st2 rest))))
               (nil (step-err "(porttype Name)"))))
           (_ (step-err "(porttype Name)")))))))))
+; the data group elaborated twice: once to learn which of its types are linear,
+; then again with the linear names set, the porttype phase's and the group's
+; own, so a field arrow over a linear binder is formed marked and one spelling
+; is one type in a field and in a def. load-source and load-source-batched
+; (module/load-batch) both call it.
+(def elab-data-lin (-> Sig SEnv (List Sexp) (PR (List DataDecl)))
+  (lam (sigpt envd dforms)
+    (case (elab-all-data envd dforms)
+      ((p-err m) (p-err m))
+      ((p-ok decls0) (elab-all-data (senv-set-lin envd (lin-cat (sig-lin-names sigpt) (grp-lin-names decls0))) dforms)))))
 
 ; THE ENTRY: source string -> checked Sig (or an error message). read (E1) ->
 ; data group, then per-form parse+elab+install linearly, threading the Sig + SEnv.
@@ -1527,7 +1555,7 @@
             ; 2. the whole data group (mutual recursion), then
             (let (dforms (collect-data forms))
               (let (envd (senv-add-datanames envpt dforms))
-                (case (elab-all-data envd dforms)
+                (case (elab-data-lin sigpt envd dforms)
                   ((p-err m) (ld-err (r-relayed (rl-parse) m)))
                   ((p-ok decls)
                     (case (load-data-group sigpt decls)
@@ -1544,7 +1572,7 @@
                         ;    marker. Leaving it open would mean the loader never
                         ;    finishes the coordinate for exactly those sources --
                         ;    fail-open, and silent. One file, one extent, closed.
-                        (case (load-forms (sst sig1 (add-all-ctors envd decls))
+                        (case (load-forms (sst sig1 (senv-set-lin (add-all-ctors envd decls) (sig-lin-names sig1)))
                                           forms)
                           ((ld-err m) (ld-err m))
                           ((ld-ok sigf)

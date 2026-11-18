@@ -1,0 +1,11 @@
+; r1_prb101.prog -- E260 Phase 64, row R1: PRB-101's own probe. mk's codomain is
+; written unmarked and its lam captures the linear b, so rule 1 refuses mk's lam
+; (docs/elements/specs/E260-closure-linear-SPEC.md §4). No compile-main: the front
+; end appends one, so the judged defs stay off its reach.
+(import "prelude/prelude")
+(porttype Backend)
+(extern backend-open (=> Str Backend))
+(extern backend-close (=> (1 b Backend) Unit))
+(def mk (=> (1 b Backend) (=> I64 Unit)) (lam (b) (lam (x) (backend-close b))))
+(def twice (=> (=> I64 Unit) I64) (lam (f) (do (f 1) (do (f 2) 0))))
+(def r1 (=> I64 I64) (lam (n) (twice (mk (backend-open "http://h:1")))))

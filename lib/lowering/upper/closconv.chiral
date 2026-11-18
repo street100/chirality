@@ -69,7 +69,7 @@
                               (true  (ins-uniq (- i d) acc))   ; free
                               (false acc)))                    ; bound
       ((c-type l)           acc)
-      ((c-pi q e n dom cod) (fi (+ d 1) (fi d acc dom) cod))   ; dom at d, cod at d+1
+      ((c-pi q e n dom cod _) (fi (+ d 1) (fi d acc dom) cod))   ; dom at d, cod at d+1
       ((c-lam n b)          (fi (+ d 1) acc b))
       ((c-let q n v b)      (fi (+ d 1) (fi d acc v) b))       ; val at d, body at d+1
       ((c-ann e ty)         (fi d (fi d acc e) ty))
@@ -155,7 +155,7 @@
       ((c-lit-i v)          t)
       ((c-lit-s v)          t)
       ((c-type l)           t)
-      ((c-pi q e n dom cod) t)
+      ((c-pi q e n dom cod _) t)
       ((c-row tp es vs)     t)                                 ; a row passes untouched (E39)
       ((c-primty name)      t)
       ((c-global name)      t)
@@ -217,8 +217,8 @@
       ((c-lit-s x)          (case b ((c-lit-s y) (str-eq x y)) (_ false)))
       ((c-var i)            (case b ((c-var j) (=i i j)) (_ false)))
       ((c-type l)           (case b ((c-type m) (=i l m)) (_ false)))
-      ((c-pi q e n dom cod) (case b
-                              ((c-pi q2 e2 n2 d2 c2)
+      ((c-pi q e n dom cod _) (case b                    ; E260: m is not compared, a mark has no runtime content
+                              ((c-pi q2 e2 n2 d2 c2 _)
                                (and (=i q q2) (and (=i (crow-bit e) (crow-bit e2)) (and (str-eq n n2)
                                  (and (core-eq dom d2) (core-eq cod c2))))))
                               (_ false)))
@@ -311,14 +311,14 @@
 (def peel-pi-doms
   (lam (t)
     (case t
-      ((c-pi q e n dom cod) (cons dom (peel-pi-doms cod)))
+      ((c-pi q e n dom cod _) (cons dom (peel-pi-doms cod)))
       (_ nil))))
 
 (declare peel-pi-cod (-> Core Core))
 (def peel-pi-cod
   (lam (t)
     (case t
-      ((c-pi q e n dom cod) (peel-pi-cod cod))
+      ((c-pi q e n dom cod _) (peel-pi-cod cod))
       (_ t))))
 
 ; per-arrow COARSE eff flag of each arrow in the chain (0 = -> pure, 1 = =>).
@@ -328,13 +328,13 @@
 (def pi-effs
   (lam (t)
     (case t
-      ((c-pi q e n dom cod) (cons (crow-bit e) (pi-effs cod)))
+      ((c-pi q e n dom cod _) (cons (crow-bit e) (pi-effs cod)))
       (_ nil))))
 
 ; is this type term an arrow? (closconv.py `_is_arrow`; None-ness lives in Maybe
 ; at the call sites, so here it is simply "is it a c-pi".)
 (def is-arrow (-> Core Bool)
-  (lam (t) (case t ((c-pi q e n dom cod) true) (_ false))))
+  (lam (t) (case t ((c-pi q e n dom cod _) true) (_ false))))
 
 ; two arrow types share a defunctionalization family when they take the same
 ; number of domains (E256).  One closure sum serves the program and a dispatcher
@@ -456,7 +456,7 @@
     (case (<=i k 0)
       (true nil)
       (false (case t
-               ((c-pi q e n dom cod) (cons (pair q dom) (gps cod (- k 1))))
+               ((c-pi q e n dom cod _) (cons (pair q dom) (gps cod (- k 1))))
                (_ nil))))))
 (def g-param-specs (-> SigV Str I64 (List (Pair I64 Core)))
   (lam (s g k)
@@ -480,7 +480,7 @@
     (case (<=i n 0)
       (true (some t))
       (false (case t
-               ((c-pi q e nm dom cod) (peel-n-pi (- n 1) cod))
+               ((c-pi q e nm dom cod _) (peel-n-pi (- n 1) cod))
                (_ none))))))
 
 ; _ty_of: best-effort type TERM of t under type-context ctx, or none. A Var reads
@@ -507,7 +507,7 @@
     (case (<=i n 0)
       (true nil)
       (false (case t
-               ((c-pi q e nm dom cod) (cons (some dom) (take-doms (- n 1) cod)))
+               ((c-pi q e nm dom cod _) (cons (some dom) (take-doms (- n 1) cod)))
                (_ (cons none (take-doms (- n 1) t))))))))
 (def callee-doms (-> SigV (List (Maybe Core)) Core I64 (Maybe (List (Maybe Core))))
   (lam (s ctx head n)
@@ -1094,8 +1094,8 @@
     (case doms
       ((nil) cod)
       ((cons d dr) (case effs
-                     ((cons e er) (c-pi 2 (bit->crow e) "_" d (mk-pi dr er cod)))
-                     ((nil)       (c-pi 2 crow-empty "_" d (mk-pi dr nil cod))))))))
+                     ((cons e er) (c-pi 2 (bit->crow e) "_" d (mk-pi dr er cod) 2))
+                     ((nil)       (c-pi 2 crow-empty "_" d (mk-pi dr nil cod) 2)))))))
 
 ; field / ctor / clo names (indices come from the flagged ordering).
 (declare field-count (-> (List (Pair I64 Core)) I64))

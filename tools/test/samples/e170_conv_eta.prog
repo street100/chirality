@@ -164,7 +164,7 @@
 ; If A or B goes red while this is green, eta is what broke. If this goes red
 ; too, `conv` is broken as a whole and the report says so on its own line.
 (def eta-pi (-> Qty Term)
-  (lam (q) (t-pi q (seat (t-row false nil nil)) (t-primty "I64") (t-primty "I64"))))
+  (lam (q) (t-pi q (seat (t-row false nil nil)) (t-primty "I64") (t-primty "I64") (qw))))
 
 (def eta-control-fails (-> I64 I64)
   (lam (n)

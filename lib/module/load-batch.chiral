@@ -106,7 +106,7 @@
             ; Phase 2: data group (few — bounded by distinct data declarations)
             (let (dforms (collect-data forms))
               (let (envd (senv-add-datanames envpt dforms))
-                (case (elab-all-data envd dforms)
+                (case (elab-data-lin sigpt envd dforms)    ; E260: the group formed with its linear names
                   ((p-err m) (ld-err (r-relayed (rl-parse) m)))
                   ((p-ok decls)
                     (case (load-data-group sigpt decls)
@@ -119,6 +119,6 @@
                         ; origin is still visible, so they charge their
                         ; coordinate here (parse.chiral's handle-hoisted).
                         (let (rest-forms forms)
-                          (let (env-full (add-all-ctors envd decls))
+                          (let (env-full (senv-set-lin (add-all-ctors envd decls) (sig-lin-names sig1)))   ; E260: rule 3's table, constant from here
                             (rest-batched sig1 env-full rest-forms
                                          (cap-remaining 100000))))))))))))))))))

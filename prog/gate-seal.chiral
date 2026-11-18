@@ -154,7 +154,7 @@
 
 (def gsl-exceeds Str "effectful application outside the ambient row")
 (def gsl-pure Str "effectful application at a pure seat (use => not ->)")
-(def gsl-type Str "seal must be declared at its fixed type, (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit A)) A): seal")
+(def gsl-type Str "seal must be declared at its fixed type, (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=>1 (row (st s) e) (0 s Region) Unit A)) A): seal")
 (def gsl-unit Str "seal's Unit must be one constructor unit with no field: seal")
 
 (def gsl-chks (List GslChk)

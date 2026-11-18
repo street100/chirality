@@ -45,7 +45,7 @@
     ((t-lit-s v)          (c-lit-s v))
     ((t-var ix)           (c-var ix))
     ((t-type l)           (c-type l))
-    ((t-pi q s dom cod)   (c-pi (dqty->i q) (term->core (seat-row s)) "_" (term->core dom) (term->core cod)))
+    ((t-pi q s dom cod m) (c-pi (dqty->i q) (term->core (seat-row s)) "_" (term->core dom) (term->core cod) (dqty->i m)))
     ((t-lam b)            (c-lam "_" (term->core b)))
     ((t-let q v b)        (c-let (dqty->i q) "_" (term->core v) (term->core b)))
     ((t-ann e ty)         (c-ann (term->core e) (term->core ty)))
@@ -279,7 +279,7 @@
 (def rewrite-ty
   (lam (ka t)
     (case t
-      ((c-pi q e n dom cod) (c-pi q e n (dom->clo ka dom) (rewrite-ty ka cod)))
+      ((c-pi q e n dom cod m) (c-pi q e n (dom->clo ka dom) (rewrite-ty ka cod) m))
       (_ (dom->clo ka t)))))
 
 (def rewrite-one (-> SigV (List ApplyEnt) (Pair Str (Pair Term Term)) (Pair Str (Pair Term Term)))

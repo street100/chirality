@@ -24,7 +24,7 @@
 (def hd-buf Str "(data Buf ((s Region)) (buf (v I64))) ")
 (def hd-get Str "(extern + (-> I64 I64 I64)) (def buf-get (=> (0 s Region) (Buf s) I64) (lam (s b) (case b ((buf v) v)))) ")
 (def hd-rd Str "(def buf-rd (=> (row (st s)) (0 s Region) (Buf s) I64) (lam (s b) (case b ((buf v) v)))) ")
-(def hd-seal Str "(extern seal (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=> (row (st s) e) (0 s Region) Unit A)) A)) ")
+(def hd-seal Str "(extern seal (=> (row e) (0 A (type 0)) (0 e Row) (1 k (=>1 (row (st s) e) (0 s Region) Unit A)) A)) ")
 (def hd-ticks Str "(def ticks (=> (row (st s) e) (0 s Region) (0 e Row) (Buf s) I64 Unit) (lam (s e b n) (let (v (buf-rd s b)) unit))) ")
 
 (def hd-c3 (-> Str Str Str Str) (lam (a b c) (str-cat a (str-cat b c))))

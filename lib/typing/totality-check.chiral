@@ -95,7 +95,7 @@
       (tot-case (tot-tr depth s)
                (lapp TotArm (tot-tr-arms depth arms) (tot-tr-dflt depth dflt))))
     ((t-let q v b)  (tot-tr-bind depth v b))
-    ((t-pi q sea dom cod) (tot-tr-bind depth dom cod))
+    ((t-pi q sea dom cod _) (tot-tr-bind depth dom cod))
     ((t-con dn cn args)   (tot-opaque (tot-tr-list depth args)))
     ((t-tcon dn args)     (tot-opaque (tot-tr-list depth args)))
     ((t-refine base atoms)

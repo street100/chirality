@@ -34,7 +34,7 @@
   (s-lit-s  (v Str))
   (s-var    (name Str))
   (s-type   (lvl I64))
-  (s-arr    (binders (List SBind)) (cod Surf) (proc I64) (row (Maybe Surf)))   ; -> (proc 0) vs => (proc 1); E39: a written row
+  (s-arr    (binders (List SBind)) (cod Surf) (proc I64) (row (Maybe Surf)) (lin I64))   ; -> (proc 0) vs => (proc 1); E39: a written row; E260: ->1 / =>1 (lin 1)
   (s-lam    (params (List Str)) (body Surf))
   (s-let    (binds (List LBind)) (body Surf))
   (s-case   (scrut Surf) (arms (List SArm)) (dflt (Maybe Surf)))
@@ -58,7 +58,7 @@
   (c-lit-s  (v Str))                                          ; ("Lit","str",v)
   (c-var    (ix I64))                                         ; ("Var", ix)
   (c-type   (lvl I64))                                        ; ("Type", lvl)
-  (c-pi     (q I64) (eff Core) (bname Str) (dom Core) (cod Core))  ; ("Pi",q,seat,bname,ty,cod)
+  (c-pi     (q I64) (eff Core) (bname Str) (dom Core) (cod Core) (m I64))  ; ("Pi",q,seat,bname,ty,cod,m); E260: m 1 marks a closure over a linear value, 2 otherwise
   (c-lam    (bname Str) (body Core))                          ; ("Lam", name, body)
   (c-let    (q I64) (bname Str) (val Core) (body Core))       ; ("Let",q,bname,val,body)
   (c-ann    (e Core) (ty Core))                               ; ("Ann", e, ty)
@@ -85,6 +85,8 @@
 (data SEnt   () (sent (name Str) (shape KShape)))
 
 ; ---- Sig-env: the six resolution tables resolve falls through (decision #5).
+; E260: a seventh, `lin`, the linear names (the Sig's latoms and ldatas), read by
+; build-pis alone: a Pi formed after a linear binder is marked (rule 3).
 ; atoms = CORE_ATOMS + atom_types (both -> PrimTy); ctors = name->home; shapes
 ; = name->shape for globals, externs and constructors (E39). ---------------------
 (data SEnv () (senv
@@ -93,13 +95,15 @@
   (datas   (List Str))
   (globals (List Str))
   (prims   (List Str))
-  (shapes  (List (Pair Str KShape)))))
-(def se-atoms   (-> SEnv (List Str))              (lam (s) (case s ((senv a c d g p k) a))))
-(def se-ctors   (-> SEnv (List (Pair Str Str)))   (lam (s) (case s ((senv a c d g p k) c))))
-(def se-datas   (-> SEnv (List Str))              (lam (s) (case s ((senv a c d g p k) d))))
-(def se-globals (-> SEnv (List Str))              (lam (s) (case s ((senv a c d g p k) g))))
-(def se-prims   (-> SEnv (List Str))              (lam (s) (case s ((senv a c d g p k) p))))
-(def se-shapes  (-> SEnv (List (Pair Str KShape))) (lam (s) (case s ((senv a c d g p k) k))))
+  (shapes  (List (Pair Str KShape)))
+  (lin     (List Str))))
+(def se-atoms   (-> SEnv (List Str))              (lam (s) (case s ((senv a c d g p k l) a))))
+(def se-ctors   (-> SEnv (List (Pair Str Str)))   (lam (s) (case s ((senv a c d g p k l) c))))
+(def se-datas   (-> SEnv (List Str))              (lam (s) (case s ((senv a c d g p k l) d))))
+(def se-globals (-> SEnv (List Str))              (lam (s) (case s ((senv a c d g p k l) g))))
+(def se-prims   (-> SEnv (List Str))              (lam (s) (case s ((senv a c d g p k l) p))))
+(def se-shapes  (-> SEnv (List (Pair Str KShape))) (lam (s) (case s ((senv a c d g p k l) k))))
+(def se-lin     (-> SEnv (List Str))              (lam (s) (case s ((senv a c d g p k l) l))))
 
 ; ---- small helpers -----------------------------------------------------------
 (declare in? (-> Str (List Str) Bool))
@@ -141,13 +145,34 @@
 (def crow-bit (-> Core I64)
   (lam (r) (case r ((c-row tp es vs) (case (row-crosses CEnt Core tp es vs) (true 1) (false 0))) (_ 1))))
 (def bit->crow (-> I64 Core) (lam (e) (case (=i e 0) (true crow-empty) (false (c-row true nil nil)))))
-(declare build-pis (-> (List CBind) Core Core Core))
-(def build-pis (lam (cbs cod row)               ; the row on the LAST binder (innermost Pi) only
+; E260 rule 3, the mark formed with the arrow. A Pi of the chain build-pis
+; builds takes 1 when `hd` is 1, the written head `->1` or `=>1`, or when `lk`
+; is 1, a binder before it in the chain having a linear type: every inner lam of
+; an inhabitant holds that binder (wrap-lams nests a multi-binder lam). `lk`
+; turns 1 at the first such binder and stays 1. A binder's type is judged off
+; the syntax against `lin`, the Sig's linear names (SEnv's seventh table): a
+; registered atom, a linear data type, or a marked arrow. A variable marks
+; nothing (checker-core/CK35). A codomain written as its own arrow keeps its own
+; head's mark.
+(declare lin-has (-> (List Str) Str Bool))
+(def lin-has (lam (lin n) (case lin (nil false) ((cons x r) (case (str-eq x n) (true true) (false (lin-has r n)))))))
+(def core-linear (-> (List Str) Core Bool)
+  (lam (lin ty)
+    (case ty
+      ((c-primty n)        (lin-has lin n))
+      ((c-tcon n as)       (lin-has lin n))
+      ((c-pi q e n d c m)  (=i m 1))
+      (_ false))))
+(def pi-mark (-> I64 I64 I64) (lam (hd lk) (case (or (=i hd 1) (=i lk 1)) (true 1) (false 2))))
+(def lk-at (-> (List Str) Core I64) (lam (lin ty) (case (core-linear lin ty) (true 1) (false 2))))
+(def lk-next (-> I64 I64 I64) (lam (lk now) (case (=i lk 1) (true 1) (false now))))
+(declare build-pis (-> (List Str) (List CBind) Core Core I64 I64 Core))
+(def build-pis (lam (lin cbs cod row hd lk)     ; the row on the LAST binder (innermost Pi) only
   (case cbs (nil cod)
     ((cons b rest) (case b ((cbind q name ty)
       (case rest
-        (nil (c-pi q row name ty cod))
-        (_   (c-pi q crow-empty name ty (build-pis rest cod row))))))))))
+        (nil (c-pi q row name ty cod (pi-mark hd lk)))
+        (_   (c-pi q crow-empty name ty (build-pis lin rest cod row hd (lk-next lk (lk-at lin ty))) (pi-mark hd lk))))))))))
 (declare build-lets (-> (List CLet) Core Core))
 (def build-lets (lam (cls body)
   (case cls (nil body) ((cons c rest) (case c ((clet q name val) (c-let q name val (build-lets rest body))))))))
@@ -158,7 +183,7 @@
 (def shape-of (lam (sig t)
   (case t
     ((c-primty n) (case (str-eq n "Region") (true (ks-region)) (false (ks-other))))
-    ((c-pi q r n d c) (let (cs (shape-of sig c))
+    ((c-pi q r n d c _) (let (cs (shape-of sig c))
       (case cs
         ((ks-fn ds cd) (ks-fn (cons (shape-of sig d) ds) cd))
         (_             (ks-fn (cons (shape-of sig d) nil) cs)))))
@@ -202,7 +227,7 @@
 (declare elab        (-> SEnv (List SEnt) KShape Surf (PR Core)))
 (declare elab-list   (-> SEnv (List SEnt) KShape (List Surf) (PR (List Core))))
 (declare elab-app    (-> SEnv (List SEnt) Surf (List Surf) (PR Core)))
-(declare elab-arr    (-> SEnv (List SEnt) (List SBind) Surf I64 (Maybe Surf) (PR Core)))
+(declare elab-arr    (-> SEnv (List SEnt) (List SBind) Surf I64 (Maybe Surf) I64 (PR Core)))
 (declare elab-binders(-> SEnv (List SEnt) (List SBind) (PR (Pair (List SEnt) (List CBind)))))
 (declare elab-lam    (-> SEnv (List SEnt) KShape (List Str) Surf (PR Core)))
 (declare elab-let    (-> SEnv (List SEnt) KShape (List LBind) Surf (PR Core)))
@@ -250,7 +275,7 @@
     ((s-lit-s v)        (p-ok (c-lit-s v)))
     ((s-var name)       (resolve sig ctx name))
     ((s-type lvl)       (p-ok (c-type lvl)))
-    ((s-arr bs cod pr rw) (elab-arr sig ctx bs cod pr rw))
+    ((s-arr bs cod pr rw ln) (elab-arr sig ctx bs cod pr rw ln))
     ((s-lam ps b)       (elab-lam sig ctx sh ps b))
     ((s-let bs b)       (elab-let sig ctx sh bs b))
     ((s-case sc ar df)  (elab-case sig ctx sh sc ar df))
@@ -304,7 +329,7 @@
       (none (case (=i proc 0)
               (true (p-ok crow-empty))
               (false (elab-row sig ctx (cons (ri-top) nil) crow-empty)))))))
-(def elab-arr (lam (sig ctx binders cod proc rw)
+(def elab-arr (lam (sig ctx binders cod proc rw ln)
   (case (elab-binders sig ctx binders)
     ((p-err m) (p-err m))
     ((p-ok pr) (case pr ((pair ctx2 cbs)
@@ -312,7 +337,7 @@
         ((p-err m) (p-err m))
         ((p-ok ccod) (case (arr-row sig ctx2 proc rw)
           ((p-err m) (p-err m))
-          ((p-ok crow) (p-ok (build-pis cbs ccod crow))))))))))))
+          ((p-ok crow) (p-ok (build-pis (se-lin sig) cbs ccod crow (case (=i ln 1) (true 1) (false 2)) 2))))))))))))
 (def elab-binders (lam (sig ctx bs)
   (case bs
     (nil (p-ok (pair ctx nil)))

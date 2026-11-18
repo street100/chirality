@@ -1,0 +1,12 @@
+; e260_reject_partial_app_bound_omega.prog -- MUST NOT COMPILE (E260, PRB-101).
+; Moved from tools/test/samples/punch/ when E260 made it refuse. cl2's arrow is
+; formed with the Pi after (1 f Fd) marked (rule 3), so the partial application
+; (cl2 (adopt-fd 5)) is (=>1 I64 Unit), a linear value, and rule 2 refuses the
+; omega let that binds it to be applied twice. Phase 12 reads it in its reject
+; group and Phase 64 as row R3.
+; want: exit 1, `load: let binds a linear value at quantity omega`
+(import "prelude/prelude")
+(import "ports/ports")
+(def cl2 (=> (1 f Fd) I64 Unit) (lam (f n) (fd-close f)))
+(def compile-main (=> Unit I64)
+  (lam (u) (let (p (cl2 (adopt-fd 5))) (do (p 0) (do (p 1) 0)))))

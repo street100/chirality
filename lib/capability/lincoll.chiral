@@ -77,7 +77,7 @@
 ; hold N sessions; pick a ready index (poll over the held fds); detach it, service
 ; it once (recv/send threads the SAME cap back via RecvR), push it back, loop.
 ; "concurrent progress, serial mutation": only the serviced cap is ever mutated.
-(declare mux-step (=> (1 v SockVec) (=> I64 SockVec)))
+(declare mux-step (=> (1 v SockVec) (=>1 I64 SockVec)))   ; E260: the inner lam holds v, so its arrow is marked
 (def mux-step
   (lam (v ready)
     (case (sv-detach-at v ready)

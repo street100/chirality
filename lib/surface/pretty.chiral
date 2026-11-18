@@ -125,7 +125,7 @@
     (case t
       ((t-var i)          acc)
       ((t-type n)         acc)
-      ((t-pi q s dm cd)   (pp-free-names cd (pp-free-names (seat-row s) (pp-free-names dm acc))))
+      ((t-pi q s dm cd _) (pp-free-names cd (pp-free-names (seat-row s) (pp-free-names dm acc))))
       ((t-lam body)       (pp-free-names body acc))
       ((t-app f a)        (pp-free-names a (pp-free-names f acc)))
       ((t-let q v body)   (pp-free-names body (pp-free-names v acc)))
@@ -252,6 +252,9 @@
       (_ 2))))
 (def pp-seat (-> Seat Str)
   (lam (s) (case (=i (pp-row-plain (seat-row s)) 0) (true "->") (false "=>"))))
+; E260: a marked arrow prints its head with `1`, `->1` or `=>1`.
+(def pp-head (-> Seat Qty Str)
+  (lam (s m) (case m ((q1) (str-cat (pp-seat s) "1")) (_ (pp-seat s)))))
 
 ; not spelled `symop->s`: that name is already taken, at
 ; lowering/upper/closconv-driver:31, and `surface/` importing `lowering/` is the
@@ -304,9 +307,9 @@
       ((t-type n)  (pp-form "type" (cons (d-tag "term-lit" (d-text (i64->str n))) nil)))
       ; `(-> (q x dom) cod)` / `(=> (q x dom) cod)`; the binder scopes over cod only,
       ; and over the row, which prints first when it is neither empty nor bare top.
-      ((t-pi q s dm cd)
+      ((t-pi q s dm cd m)
         (let ((nm (pp-fresh p ns)))
-          (pp-form (pp-seat s)
+          (pp-form (pp-head s m)
             (pp-seat-item p (cons nm ns) s
               (cons (pp-call (cons (d-tag "term-qty" (d-text (pp-qty q)))
                              (cons (d-tag "term-var" (d-text nm))

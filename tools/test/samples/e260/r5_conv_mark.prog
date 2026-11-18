@@ -1,0 +1,5 @@
+; r5_conv_mark.prog -- E260 Phase 64, row R5: a marked and an unmarked arrow under
+; one type constructor are two types; rule 4 at conv-struct, through conv-spine.
+(import "prelude/prelude")
+(data Tag ((A (type 0))) (tag))
+(def r5 (-> (Tag (->1 I64 I64)) (Tag (-> I64 I64))) (lam (t) t))
