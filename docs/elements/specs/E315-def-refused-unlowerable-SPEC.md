@@ -42,7 +42,7 @@ updated: 2026-11-18
     raised as `ca-err` from the lowering seam of `ca-round`, where AL2's split
     finds it;
   - a def whose type contradicts its own declare (P9, PRB-218), owned by
-    `checker-core/CK61`. T1 stays true after that fix (design §4 T3);
+    `checker-core/CK28` (E328; CK61 closed into it). T1 stays true after that fix (design §4 T3);
   - routing rows for `env-close`, `poll2`, `sock-send-fd`, `time-mono`,
     `notify`, `port-close`, `secret-seal`; their owners lift the limit rows of
     step e when they land (Q11);
