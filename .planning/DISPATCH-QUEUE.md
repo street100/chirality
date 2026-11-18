@@ -1676,3 +1676,5 @@ Supersedes the "2026-11-18, late" block for what moved.
 - MO217 and MO218 doc rot;
 - the KC95 research;
 - the guard set (other lanes).
+
+NEXT bin/chirality-bin: 5ac3cc62 for E322 (SPEC audited at `ee67d7aa`; about 60 lines over three files, C1 == C2 expected, Phase 122), after 294b32ac's E261 RELEASE.
