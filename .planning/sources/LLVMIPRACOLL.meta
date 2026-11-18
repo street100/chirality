@@ -1,0 +1,7 @@
+id: LLVMIPRACOLL
+url: https://raw.githubusercontent.com/llvm/llvm-project/9648ab5b2f3968b5d183a940dedd063c6076fca2/llvm/lib/CodeGen/RegUsageInfoCollector.cpp
+origin: raw
+pinned: 2026-11-18
+sha256: 891c1ed227e1b8fb6504a6b2dbb2f86d3c669f730deaef0cbac387dd6e8d0f92
+lines: 241
+bytes: 8465

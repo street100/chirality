@@ -1,0 +1,7 @@
+id: LLVMFRAMELOW
+url: https://raw.githubusercontent.com/llvm/llvm-project/9648ab5b2f3968b5d183a940dedd063c6076fca2/llvm/lib/CodeGen/TargetFrameLoweringImpl.cpp
+origin: raw
+pinned: 2026-11-18
+sha256: 085253cbd7faa8d6994e93a8338a9c758b77d84ea3b5d7aeacff977ef391a678
+lines: 240
+bytes: 9355

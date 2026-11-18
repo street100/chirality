@@ -1,0 +1,4166 @@
+79
+Compiling with Continuations, or without? Whatever.
+YOUYOU CONG, Tokyo Institute of Technology, Japan
+LEO OSVALD, Purdue University, USA
+GRGORY ESSERTEL, Purdue University, USA
+TIARK ROMPF, Purdue University, USA
+What makes a good compiler IR? In the context of functional languages, there has been an extensive debate
+on the advantages and disadvantages of continuation-passing-style (CPS). The consensus seems to be that
+some form of explicit continuations is necessary to model jumps in a functional style, but that they should
+have a 2nd-class status, separate from regular functions, to ensure ecient code generation. Building on
+this observation, a recent study from PLDI 2017 proposed a direct-style IR with explicit join points, which
+essentially represent local continuations, i.e., functions that do not return or escape. While this IR can work
+well in practice, as evidenced by the implementation of join points in the Glasgow Haskell Compiler (GHC),
+there still seems to be room for improvement, especially with regard to the way continuations are handled in
+the course of optimization.
+In this paper, we contribute to the CPS debate by developing a novel IR with the following features. First, we
+integrate a control operator that resembles Felleisen's
+C
+, eliminating certain redundant rewrites observed in
+the previous study. Second, we treat the non-returning and non-escaping aspects of continuations separately,
+allowing ecient compilation of well-behaved functions dened by the user. Third, we dene a selective CPS
+translation of our IR, which erases control operators while preserving the meaning and typing of programs.
+These features enable optimizations in both direct style and full CPS, as well as in any intermediate style with
+selectively exposed continuations. Thus, we change the spectrum of available options from CPS yes or no to
+as much or as little CPS as you want, when you want it.
+CCS Concepts:
+ Hardware  Hardware description languages and compilation
+;
+ Theory of compu-
+tation  Control primitives ; Functional constructs .
+Additional Key Words and Phrases: control operators, CPS translation, compiler intermediate languages
+ACM Reference Format:
+Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf. 2019. Compiling with Continuations, or without?
+Whatever..
+Proc. ACM Program. Lang.
+3, ICFP, Article 79 (August 2019), 29 pages. https://doi.org/10.1145/3341643
+1 INTRODUCTION
+The year 2018 marked the 40th anniversary of Steele's Rabbit compiler [Steele 1978], the rst
+compiler for Scheme. Rabbit was inuential in demonstrating that a lexically-scoped dialect of LISP
+could be compiled eciently. In particular, it served as an existence proof that the
+-calculus, with
+its scoping rules as in the mathematical formalism, is a useful foundation for practical programming
+languages. Rabbit also pioneered the use of a
+continuation-passing style (CPS)
+language as an
+intermediate representation. In a CPS IR, every computation receives a continuation representing
+what to do next. This makes both control ow and evaluation order explicit in the IR, allowing us to
+produce machine code without much eort. On the other hand, the presence of continuations and
+inexibility of evaluation order can also be an obstacle to optimization. Thus, the birth of Rabbit
+marked the beginning of the great CPS or not CPS debate.
+Permission to make digital or hard copies of part or all of this work for personal or classroom use is granted without fee
+provided that copies are not made or distributed for prot or commercial advantage and that copies bear this notice and
+the full citation on the rst page. Copyrights for third-party components of this work must be honored. For all other uses,
+contact the owner/author(s).
+ 2019 Copyright held by the owner/author(s).
+2475-1421/2019/8-ART79
+https://doi.org/10.1145/3341643
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:2 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+CPS vs. Direct Style.
+On the CPS side, Rabbit inspired several compilers for the dialects of Scheme
+and SML languages, including Orbit [Kranz et al
+.
+1986a] and the SML/NJ compiler [Appel 1992]. In
+these compilers, many optimizations can be described as a sequence of full
+fi
+and
+steps, which
+are always
+sound
+and often come with
+shrinking guarantees
+. While this is a direct benet obtained
+from explicit continuations, they may as well make it harder to recover specic information from
+the source program. An instance of this is the uniform representation of ordinary functions and
+continuations as jumps. Since the latter are guaranteed not to escape, a compiler must avoid
+allocating closure records for them.
+To address the downsides of CPS, Flanagan et al
+.
+[1993] proposed to replace CPS intermediate
+languages with Administrative Normal Form (ANF). ANF makes control ow explicit by let-binding
+intermediate results, rather than
+-binding them. Since an ANF-based IR remains in direct style, we
+can more easily identify parts of the program that are subject to optimization. Nevertheless, ANF
+suers from two problems that would not arise in CPS. First, ANF is not closed under reduction,
+and hence requires an additional re-normalization step for subsequent optimizations. Second, ANF
+lacks a facility for modeling jumps, which is crucial for converting recursive functions into loops,
+and for representing join points that arise in case-like constructs.
+As a remedy, Kennedy [2007] proposed to go back to CPS, but in a very specic way. The
+idea is to make a syntactic distinction between regular functions and continuations, and enforce
+continuations to behave in a 2nd-class manner. This allows us to compile continuations as jumps,
+and use them as a representation of join points. However, if the CPS IR is the only one on which
+optimizations are performed, a number of rewrites  such as common subexpression elimination,
+code motion, and other high-level rewrites dened by the user  would be much harder than in
+direct style. The problem is particularly severe in non-strict languages like Haskell, as their CPS
+semantics is highly involved [Okasaki et al. 1994].
+To address this problem, Maurer et al
+.
+[2017] proposed to go back to direct style, but with a
+special form of functions for representing join points. Calls to join points are jumps, and join points
+return to their scope of declaration. Thus, there is no need to CPS-translate the source program if
+the purpose is to perform commuting conversions, contication, etc.; these can all be performed on
+their direct-style IR extended with join points.
+Is This the End of Story?
+Maurer et al.'s IR can work well in practice, as evidenced by a corre-
+sponding implementation in the Glasgow Haskell Compiler (GHC). But in our view, informed by
+an attempt to re-implement the join point construct and corresponding transformation rules in the
+MiniScala compiler (which is used for teaching compiler construction at one of our institutions), it
+suers from two kinds of inexibility. First, the IR does not give the optimizer enough control over
+evaluation contexts. This results in a kind of redundancy when performing commuting conversions,
+and, viewed from a dierent angle, breaks the independence among individual rewrite rules. Second,
+the IR only supports optimizations in direct style. While Maurer et al. conjectured that the xed
+strategy should not limit optimization opportunities, our experiment shows that a subsequent CPS
+pass may have a positive impact on the overall performance of the compiler.
+Our Proposal.
+In this paper, we would like to settle the CPS or not CPS debate once and for all
+with a decisive it depends!
+Instead of looking for a universal truth, we believe that we must provide more nuanced recom-
+mendations for compiler writers. In that sense, CPS or not CPS is asking the wrong question.
+Requirements for compilers dier wildly, and in particular, we have to consider whether we are
+compiling a low-level vs. high-level language, or, viewed another way, whether we are building a
+compiler front-end or back-end. At some point in the pipeline, a form of CPS translation is inevitable
+to turn functional code into basic blocks and jumps. This may well be the last step, directly emitting
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:3
+assembly code, but many functional language compilers target a low-level backend that operates
+on a control ow graph (CFG) based IR on which additional passes of dataow analysis (such as
+register allocation) are run. It is widely appreciated that CFG-based IRs in SSA-form are isomorphic
+to CPS [Appel 1998; Kelsey 1995]. Even in the setting of Maurer et al
+.
+[2017], who reject CPS as
+high-level IR, GHC compiles to
+C--
+or LLVM, eectively performing CPS translation as part of this
+lowering. Hence, for a particular optimization, before or after CPS seems to be a more appropriate
+question to ask, and the more choice an IR provides in this regard, the better job a compiler does.
+We argue that the essence of Compiling without Continuations [Maurer et al
+.
+2017] is not to
+get rid of continuations, but to be selective in
+which
+continuations are made explicit in the IR of a
+high-level
+compiler. With this key realization, we can set the whole enterprise on a rmer footing.
+There is no need to introduce a separate language construct to model join points; we can simply use
+a well-understood facility, namely
+control operators
+, to expose some selected continuations. That is,
+we want something like
+call/cc
+, but restricted to introduce Kennedy-style 2nd-class continuations.
+Of course,
+call/cc
+is not the only possible control operator, so having identied the need for
+a
+control operator as a building block we can consider some alternatives. Semantically, Maurer-style
+join points behave like
+call/cc
+(as the paper notes in passing [Maurer et al
+.
+2017]), in that a program
+silently continues after the
+call/cc
+block even if the continuation is not invoked explicitly. We
+show that, a slightly dierent control operator, closer to the one proposed by Felleisen et al
+.
+[1987],
+is more appropriate for a compiler IR. In particular, the absence of the silent fall-through property
+helps us avoid redundant optimization steps we mentioned earlier.
+As is typical in calculi with control operators, our IR has a type- and meaning-preserving CPS
+translation, which converts programs into a form suitable for low-level optimizations. This allows
+to represent the pre- and post-CPS versions of the same program in a single IR. That is to say, we
+can optimize programs with no continuation (direct style), or all continuations (full CPS), or any
+number of continuations exposed via the control operator.
+What remains to be discussed is how to distinguish continuations from ordinary functions. In
+our IR, we separate the
+non-returning
+and
+non-escaping
+aspects of continuations, and build a type
+system that keeps track of each expression's behavior. The design principle enables modelling
+non-escaping values that are not continuations. As a result, we can avoid unnecessary allocation of
+user-dened functions, eliminating one main source of ineciency in functional programming
+languages. Furthermore, non-escaping values have many other practical uses, such as representation
+of temporary access tokens and formation of co-eect systems [Osvald et al. 2016].
+Contributions. To sum up, this paper makes the following contributions:
+ffl
+We present
+1 = 2
+?
+, a
+-calculus-based IR extended with a control operator (Section 3). In our
+IR, we describe a function's behavior using value /
+?
+types and 1st / 2nd-class status. In
+particular, we ensure that continuations are used as jumps, and that they never escape their
+dening scope.
+ffl
+We dene a CPS translation of
+1 = 2
+?
+, which targets a restricted subset of the source language
+(Section 4). The translation is
+selective
+in that it only manipulates parts of the program
+where continuations are implicit. We then show that CPS programs follow a stack-based call
+discipline: function calls are always accompanied by a shrinking event of the stack.
+ffl
+We show that our control operator simplies optimization steps for case-like constructs,
+thanks to its exible semantics (Section 2). We also provide examples illustrating the benet
+of treating non-returning and non-escaping behaviors as independent properties (Section 6).
+ffl
+We evaluate the proposed approach through two dierent implementations of our IR (Section
+7). By running various benchmarks, we conrm that 2nd-class functions and continuations
+lead to faster execution and better memory usage.
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:4 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+2 MOTIVATION AND KEY IDEAS
+In this section, we show how we use control operators to perform optimizations, highlighting the
+similarities and dierences with Maurer et al.'s join points.
+2.1 Representing Join Points
+Let us begin with a simple program that uses a short-circuit boolean operator:
+// source expression
+if (e1 && e2) then e3 else e4
+When we desugar the && operator, we obtain the following program:
+// after desugaring
+if ( if e1 then e2 else false) then e3 else e4
+Notice that the desugaring resulted in nested
+if
+expressions, which cannot be simplied if
+e1
+does
+not statically reduce to a boolean value. On the other hand, if we reorganize the conditional in an
+appropriate way, we will obtain an opportunity for simplication:
+// commuting conversion
+if e1 then ( if e2 then e3 else e4)
+else ( if false then e3 else e4)
+The attening step, called a
+commuting conversion
+, moved the outer
+if
+to the branches of the inner
+if . This exposes a new redex if false ... , allowing us to simplify the program to:
+// simplification
+if e1 then ( if e2 then e3 else e4) else e4
+The above program is however not optimal, in that it has duplicated occurrences of the branch
+e4
+.
+This motivates us to name the branch as follows:
+// join points as regular functions
+def j4() = e4
+if e1 then ( if e2 then e3 else j4()) else j4()
+The name
+j4
+represents a
+join point
+, i.e., the place where the execution of branches joins up. Here,
+the join point is dened as an ordinary function, which will be heap-allocated as a closure. The
+allocation is however unnecessary, because the function does not escape its dening scope. Then,
+how can we avoid such redundant allocation?
+Past Solution 1: CPS.
+To address the above problem, Kennedy [2007] proposed to perform opti-
+mizations in a CPS IR, where continuations are
+2nd-class
+citizens that never escape. In the case
+of our specic example, we perform optimizations after translating the source program to the
+following one:
+// continuation-passing style
+defcont k(x) = ...
+defcont j3() = k(e3)
+defcont j4() = k(e4)
+defcont k2(x2) = if x2 then j3() else j4()
+defcont j2() = k2(e2)
+defcont k1(x1) = if x1 then j2() else j4()
+defcont j1() = k1(e1)
+The program uses a special binder
+defcont
+for continuations. This prevents us from capturing them
+in a closure or storing them in a mutable reference.
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:5
+Past Solution 2: Direct Style + Explicit Join Points.
+While Kennedy solved the issue with allocation,
+the solution is still not satisfactory, because CPS makes certain class of optimizations harder to
+apply. For instance, in direct style, it is easy to nd a nested application like
+xs.map(f).map(g)
+, and
+turn it into a single application
+xs.map(g ffi f)
+. If we translate the original application into CPS, we
+would need to carefully analyze the program and spot the place to apply such rewrites.
+For this reason, Maurer et al
+.
+[2017] suggest that we should work in a direct-style IR, where we
+have built-in facilities for representing join points. If we take this approach, our example will be
+rewritten to the following program:
+// join points as special constructs
+defjoin j4() = e4
+if e1 then ( if e2 then e3 else j4()) else j4()
+The
+defjoin
+binding form introduces a join point without allocating it on the heap. This construct
+has been incorporated into the Glasgow Haskell Compiler (GHC) [Peyton Jones and Marlow 2002],
+and proven eective in reducing expensive allocations.
+Our Solution: Direct Style + Control Operator. Our approach can be thought of as a combination
+of the two solutions discussed so far. The idea is to dene join points by means of 2nd-class
+continuations, just like Kennedy does, while allowing optimizations in direct style, as in Maurer
+et al.'s IR. What makes this possible is a
+control operator
+, and a type system that can express
+non-returning and non-escaping values. For instance, the example we have been discussing is
+represented as follows:
+// control operator
+C (k =>
+defcont j4() = k(e4)
+if e1 then ( if e2 then k(e3) else j4()) else j4())
+Operationally, the
+C
+operator captures and clears the surrounding context, and binds the variable
+k
+to a function representing the captured context. Type-wise, we classify
+k
+as a 2nd-class value, and
+assign it a type of the form
+T ! ?
+, where
+?
+represents the non-returning nature of
+k
+. Since the
+type system does not allow 2nd-class values to escape, we can safely allocate continuations on the
+stack, and by appropriately restricting occurrences of
+?
+in the typing rules, we can guarantee that
+continuations are only used as jumps.
+As the reader might have imagined, it is the optimizer's job to handle continuations via the
+C
+operator. In general, the optimizer inserts
+C
+whenever a continuation needs to be made explicit. To
+decide where to insert
+C
+, we can reuse Maurer et al.'s techniques for inserting join point constructs,
+including the contication transformation [Kennedy 2007].
+2.2 Optimizing and Preserving Join Points
+In simple cases like the above example, the
+C
+-based approach works almost the same way as
+Maurer et al.'s. Now, we look at a more complex example discussed by Maurer et al., where our IR
+allows for a simpler and more resilient optimization process. Consider the following (source or
+intermediate) program, which already has a join point inserted, but in a nested position
+1
+:
+// source expression (nested pattern match)
+( defjoin j(x) = BIG
+v match { case A => j(1); case B => j(2); case C => true })
+match { case true => false; case false => true }
+If we navely apply a commuting conversion, the program will be rewritten to the following one:
+1
+For readers unfamiliar with the Scala syntax, e match { case pi => ei } means matching e against patterns pi .
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:6 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+// undersired transformation (join point destroyed)
+defjoin j(x) = BIG
+v match {
+case A => j(1) match { case true => false; case false => true }
+case B => j(2) match { case true => false; case false => true }
+case C => false }
+The resulting program is problematic in two ways. First,
+j
+is not tail-called, hence it cannot be
+compiled as a join point. Second, the pattern matching constructs in the
+A
+and
+B
+branches scrutinize
+an application of j , which means no further simplication is available for these constructs.
+Past Solution. Maurer et al. claim that the source program should be transformed as follows:
+// desired transformation (join point preserved)
+defjoin j(x) = BIG match { case true => false; case false => true }
+v match {
+case A => j(1)
+case B => j(2)
+case C => false }
+Here, the join point is preserved, and the
+match
+construct inspects
+BIG
+, which might be a data
+constructor or another
+match
+expression. Maurer et al. arrive at this desired program in four steps,
+using the rewrite rules listed below:
+E [ defjoin j ( x ) = e 1; e 2] = defjoin j ( x ) = E [ e 1]; E [ e 2] (joat)
+E [ e match f p
+i
+! e
+i
+g ] = e match f p
+i
+! E [ e
+i
+] g (caseoat)
+E [ j ( e ) ] = j ( e ) (abort)
+First, we use (joat) to move the outer match to the right-hand side and the body of defjoin .
+defjoin j(x) = BIG match { case true => false; case false => true }
+(v match { case A => j(1); case B => j(2); case C => true })
+match { case true => false; case false => true }
+Next, we use (caseoat) to move the outer match to the branches of the inner match .
+defjoin j(x) = BIG match { case true => false; case false => true }
+v match { case A => j(1) match { case true => false; case false => true }
+case B => j(2) match { case true => false; case false => true }
+case C => true match { case true => false; case false => true }}
+We then use (abort) to discard the context surrounding jumps.
+defjoin j(x) = BIG match { case true => false; case false => true }
+v match { case A => j(1)
+case B => j(2)
+case C => true match { case true => false; case false => true }}
+Lastly, we simplify the C branch using the standard reduction rule for pattern matching.
+An important observation is that the above process involves redundant steps, namely the copying
+and dropping of the outer
+match
+. The redundancy stems from the fact that (joat) automatically
+inserts the enclosing context
+E
+into the body
+e
+2
+of the
+defjoin
+construct. While the extra rewrites
+do not aect the ultimate result, they make (joat) and (abort) more like a combined rule, and in
+fact, GHC does eagerly apply the two rules in pair when it encounters a non-tail-called join point.
+In our view, GHC is doing the right thing, and the formal development of Maurer et al. allows too
+much freedom to decide how to apply rewrite rules.
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:7
+Our Solution.
+If we use the
+C
+operator, we can achieve the above optimization in fewer steps.
+The key is the following rewrite rule, which plays a similar role as (joat):
+E [ C (  j : e ) ] = C (  k : defcont j ( x ) = k ( E [ x ] ) ; e ) (coat)
+We start by wrapping the inner
+match
+around
+C
+, and inserting a call to
+k
+into
+non-jumping
+subterms:
+( C { k => defcont j(x) = k(BIG)
+v match { case A => j(1); case B => j(2); case C => k(true) }})
+match { case true => false; case false => true }
+After applying (coat), we are very close to our goal:
+C { k =>
+defcont j(x) = k(BIG match { case true => false; case false => true })
+v match {
+case A => j(1)
+case B => j(2)
+case C => k(true match { case true => false; case false => true })}}
+Now, we obtain exactly what we want by simply reducing the C branch.
+Notice that our optimization does not have the copy-and-drop steps observed in Maurer et al.'s
+treatment. This is because (coat) moves the context only to the continuation
+k
+, not to the body
+e
+.
+Since we can now freely choose where to inject a captured context, we no longer need to eagerly
+apply the (abort) rule to cancel this action. Thus, having (coat) makes the formal development
+more coherent with the actual implementation.
+2.3 Further Advantages
+While we have been focusing on the rewrite steps in the above example, our IR has two more
+advantages over Maurer et al.'s proposal. First, in our IR, we can perform optimizations both in
+direct style and in CPS. This is due to the succinct CPS semantics of the
+C
+operator, and leads to
+better performance of the output code. Second, we can model 2nd-class regular functions to further
+reduce expensive allocation. This comes from the fact that we keep track of escaping capabilities in
+the type system, instead of distinguishing continuations at the level of syntax. More detail on these
+benets can be found in Sections 6 and 8.
+3
+1 = 2
+?
+: THE PROPOSED IR
+We now describe
+1 = 2
+?
+, our proposed IR. As already touched upon in the previous section, we design
+the IR based on the following ideas:
+ffl
+To handle continuations in direct style, we integrate a control operator
+C
+into our IR, and give
+it a semantics that is suited for compiler optimization. This helps us avoid redundant rewrites
+observed in Maurer et al.'s IR.
+ffl
+To account for the non-returning nature of continuations, we incorporate the empty type
+?
+, and
+assign continuations a type of the form
+T ! ?
+. This allows us to identify jumping terms by
+looking at their type.
+ffl
+To eciently compile non-escaping functions, including continuations
+and
+user-dened ones,
+we employ a distinction between 1st- and 2nd-class values. This enables us to avoid unnecessary
+allocation of closures.
+3.1 Syntax
+In Figure 1, we present the syntax of
+1 = 2
+?
+. The term language includes ordinary
+-terms as well as
+constants (of base type), pairs,
+if
+,
+let
+, and the
+C
+operator. To explicitly state whether a term can
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:8 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+Syntax
+n :: = 1 j 2 Annotations
+t :: = c j x
+n
+j  x
+n
+: t j t t j ( t
+n
+;
+n
+t ) j fst t j snd t Terms
+j if t then t else t j let x
+n
+= t in t j C t
+T :: = B j T
+n
+! U j T
+n
+ T
+n
+Value Types
+U :: = ? j T Expression Types
+Fig. 1.
+1 = 2
+?
+Syntax
+Values, Evaluation Contexts, and Single-Frame Contexts
+v :: = c j  x
+n
+: t j ( v
+n
+;
+n
+v ) Values
+E :: =  j E t j v E j ( E
+n
+;
+n
+t ) j ( v
+n
+;
+n
+E ) j fst E j snd E Evaluation Contexts
+j if E then t else t j let x
+n
+= E in t j C E
+F :: =  t j v  j (
+n
+;
+n
+t ) j ( v
+n
+;
+n
+ ) j fst  j snd  Single-Frame Contexts
+j if  then t else t j let x
+n
+=  in t j C
+High-level Operational Semantics E [ t ] ) E [ t
+0
+]
+E [ (  x : t ) v ] ) E [ t [ v = x ]]
+E [ fst ( v
+1 n
+1
+;
+n
+2
+v
+2
+) ] ) E [ v
+1
+]
+E [ snd ( v
+1 n
+1
+;
+n
+2
+v
+2
+) ] ) E [ v
+2
+]
+E [ if true then t
+2
+else t
+3
+] ) E [ t
+2
+]
+E [ if false then t
+2
+else t
+3
+] ) E [ t
+3
+]
+E [ let x = v in t
+2
+] ) E [ t
+2
+[ v = x ]]
+E [ F [ C (  k : t ) ]] ) E [ C (  j : t [  x : j F [ x ] = k ] ) ] if F [ C (  k : t ) ] : T
+C (  k : k t ) ) t if k < FV ( t )
+Fig. 2.
+1 = 2
+?
+High-level Operational Semantics
+escape or not, we annotate certain language constructs with their class information: for instance,
+x
+1
+is a 1st-class variable, and
+( v
+1 2
+;
+2
+v
+2
+)
+is a pair consisting of two 2nd-class values. These annotations
+are either given by the programmer (if the source language has support for value classication), or
+inserted by the compiler (via e.g. contication). Note that, when a let construct binds a 2nd-class
+variable, it serves as the defcont keyword from the previous section.
+The type language is designed to express the returning and non-returning behavior of programs.
+Observe that we dene value types
+T
+(which consist of base types, arrow types, and pair types)
+separately from expression types U (which include ? ). We use this distinction to constrain occur-
+rences of jumps in programs. For instance, a function may have jumping subterms in its body,
+since the co-domain of a function type can be the
+?
+type. In contrast, a pair may only be built with
+non-jumping terms, as both components of a pair type are value types.
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:9
+3.2 Operational Semantics
+The
+1 = 2
+?
+language has a left-to-right, call-by-value semantics, as dened in Figure 2. We omit class
+annotations in the reduction rules because they do not aect the high-level behavior of programs.
+The only interesting rules are those dealing with the
+C
+operator. When the argument of
+C
+has
+reduced to a function
+ k : t
+, one of the following reductions can happen. First, if
+C
+is surrounded by
+a non-empty context
+E
+[
+F
+[]]
+, it bubbles up by moving
+F
+inside the continuation
+k
+. We require
+F
+to have a non-
+?
+result type to ensure the well-typedness of the reduct. Second, if
+C
+is invoked at
+top-level, and its argument has the form
+ k : k t
+, the whole construct is replaced by the term
+t
+. In
+other words, capturing and immediately applying the continuation has no computational eect.
+Comparison with Felleisen's Control Operator.
+As mentioned earlier, our
+C
+operator is inspired by
+Felleisen's control operator (here denoted as C ), which has the following reduction rule:
+E [ C (  k : t ) ] ) t [  x : A E [ x ] = k ]
+where
+A
+is an aborting operation dened as
+ x : C (  k : x )
+. There are two dierences between the
+ways
+C
+and
+C
+behave. First, while
+C
+captures the whole evaluation context at one time,
+C
+captures
+one context frame per step. In an untyped language, the former reduction works perfectly, but in a
+typed language, it causes a mismatch between the type of the continuation (which targets
+?
+) and
+that of the whole program (which cannot be
+?
+). If we consume the context piece by piece, we will
+end up with a program of the form
+C t
+, which, as we will see in Section 3.3, must have a value type.
+The second dierence is that, whereas
+C
+inserts an abort operator into the continuation,
+C
+does
+not. In a typed setting, adding an abort means allowing non-tail calls to continuations. As we saw
+in Section 2.2, the (joat) rule of Maurer et al. may bring such calls into programs, but our (coat)
+rule does not, since it gives us full control over where to inject a captured context.
+3.3 Typing
+In
+1 = 2
+?
+, whether a term is used in the right way depends on its 1st / 2nd-class status. Therefore, to
+obtain safety guarantees, we must explicitly handle class information in the type system. Following
+Osvald et al
+.
+[2016], we use a typing judgment of the form
+G ` t
+:
+n
+U
+, which reads: under typing
+environment G , term t is of type U and has a n -class status.
+Let us look at the typing rules in Figure 3, focusing our attention to the class information. In
+(
+TVar
+), we see a premise
+x
+m
+:
+T 2 G
+[  n ]
+, demanding the surface annotation
+m
+to be smaller than
+or equal to the concluding annotation
+n
+. This essentially allows us to use a 1st-class variable as a
+2nd-class value, which is safe because 2nd-class values are used in a more restricted manner.
+Another important rule is (
+TAbs
+). We see that the rule requires a 1st-class body
+t
+, making it
+impossible to return a 2nd-class value by a
+. We also nd that the body must be typable under a
+restricted environment
+G
+[  n ]
+, guaranteeing that 1st-class functions do not refer to 2nd-class values
+through free variables.
+The class distinction is also relevant in the (
+TCtrl
+) rule. The premise has a type
+( T
+n
+! ? )
+2
+! ?
+,
+stating that the continuation captured by
+C
+must be used in a 2nd-class manner. This ensures
+ecient compilation of continuations.
+We next shift our attention to types. As mentioned earlier, we use the
+?
+type to express whether a
+function returns or not. In (
+TCtrl
+), we have two occurrences of the
+?
+type: the rst one represents
+the non-returning nature of the captured continuation, while the second one forces the continuation
+to be used in the body.
+A careful analysis of other rules reveals that the type system forces continuations to be used as
+jumps. Observe the judgments in the premises: they have an expression type only if the subject is a
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:10 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+Type Environments
+G :: = ; j G ; x
+n
+: T
+G
+[  n ]
+= f x
+m
+: T 2 G j m  n g
+Typing Rules G ` t :
+n
+U
+G ` c :
+n
+B (TCst)
+x
+m
+: T 2 G
+[  n ]
+G ` x
+m
+:
+n
+T
+(TVar)
+G
+[  n ]
+; x
+m
+: T ` t :
+1
+U
+G `  x
+m
+: t :
+n
+T
+m
+! U
+(TAbs)
+G ` t
+1
+:
+2
+T
+m
+! U G ` t
+2
+:
+m
+T
+G ` t
+1
+t
+2
+:
+n
+U
+(TApp)
+G ` t
+1
+:
+n
+1
+T
+1
+G ` t
+2
+:
+n
+2
+T
+2
+G ` ( t
+1 n
+1
+;
+n
+2
+t
+2
+) :
+max ( n
+1
+; n
+2
+)
+T
+n
+1
+1
+ T
+n
+2
+2
+(TPair)
+G ` t :
+n
+T
+n
+1
+1
+ T
+n
+2
+2
+G ` fst t :
+n
+1
+T
+1
+(TFst)
+G ` t :
+n
+T
+n
+1
+1
+ T
+n
+2
+2
+G ` snd t :
+n
+2
+T
+2
+(TSnd)
+G ` t
+1
+:
+2
+bool G ` t
+2
+:
+n
+U G ` t
+3
+:
+n
+U
+G ` if t
+1
+then t
+2
+else t
+3
+:
+n
+U
+(TIf)
+G ` t
+1
+:
+m
+T
+1
+G ; x
+m
+: T
+1
+` t
+2
+:
+n
+U
+G ` let x
+m
+= t
+1
+in t
+2
+:
+n
+U
+(TLet)
+G ` t :
+2
+( T
+n
+! ? )
+2
+! ?
+G ` C t :
+n
+T
+(TCtrl)
+Fig. 3.
+1 = 2
+?
+Type System
+subterm appearing in a tail position (e.g., the branches of
+if
+and the body of
+let
+). This rules out
+uses of a jumping term as an argument to a function or an element of a pair.
+3.4 Optimizations
+Lastly, we present optimization rules in Figure 4. These rules can be applied to any matching part
+of the program at any time, according to the decision made by the optimizer. The most important
+one is the oating rule (coat) of the
+C
+operator. As noted earlier, the rule only inserts the captured
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:11
+General Contexts
+C :: =  j  x
+n
+: C j C t j t C j ( C
+n
+;
+n
+t ) j ( t
+n
+;
+n
+C ) j fst C j snd C
+j if C then t else t j if t then C else t j if t then t else C
+j let x
+n
+= C in t j let x
+n
+= t in C j C C
+Optimizations t = t
+0
+(  x
+n
+: t ) v = ( let x
+n
+= v in t ) (beta)
+fst ( v
+1 n
+1
+;
+n
+2
+v
+2
+) = v
+1
+(fst)
+snd ( v
+1 n
+1
+;
+n
+2
+v
+2
+) = v
+2
+(snd)
+if true then t
+2
+else t
+3
+= t
+2
+(iftrue)
+if false then t
+2
+else t
+3
+= t
+3
+(ialse)
+( let x
+n
+= v in C [ x
+n
+] ) = let x
+n
+= v in C [ v ] (let)
+F [ C (  k
+2
+: t ) ] = C (  j
+2
+: let k
+2
+=  x
+n
+: j
+2
+F [ x
+n
+] in t ) (coat)
+if F has an n -class hole, and F [ C (  k
+2
+: t ) ] : T
+C (  k
+2
+: k
+2
+t ) = t (celim)
+only at top-level and if k < FV ( t )
+Fig. 4. Optimizations
+context frame into the body of the continuation
+j
+, and thus helps us avoid redundant rewrites that
+would happen in Maurer et al.'s IR.
+3.5 Type Safety
+Having presented the specications of our IR, let us discuss its metatheory. One of the properties
+we are interested in is type safety with regard to the semantics in Figure 2. Following Wright and
+Felleisen [1994], we decompose our goal into two propositions: preservation and progress .
+Proposition 3.1 (Preservation). If G ` t :
+n
+U and t )
+t
+0
+, then G ` t
+0
+:
+n
+U .
+Proof.
+The proof is by induction on the derivation of
+t
+. We rst prove preservation under
+single-step reduction, and then extend the result to multiple steps by induction on the length of the
+reduction sequence. As usual, we need substitution and inversion lemmas, and in addition to those,
+we need a lemma stating that 1st-class values can be judged as 2nd-class.
+Lemma 3.2 (Class Conversion). If G ` t :
+1
+U , then G ` t :
+2
+U .
+Now we show two sub-cases of the application case.
+Case 1 ( fi reduction) . Suppose we have the following derivation:
+G `  x
+m
+: t :
+2
+T
+m
+! U G ` v :
+m
+T
+G ` (  x
+m
+: t ) v :
+n
+U
+(TApp)
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:12 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+We must show
+G ` t
+[
+v = x
+m
+] :
+n
+U
+. If
+n =
+1
+, the goal easily follows by the substitution lemma,
+because functions must have a 1st-class body. If
+n =
+2
+, the goal follows by an additional appeal to
+Lemma 3.2.
+Case 2 ( C reduction) . Suppose we have the following derivation:
+G ` v :
+2
+T
+m
+1
+! T
+2
+G ` C (  k
+2
+: t ) :
+m
+T
+1
+G ` v ( C (  k
+2
+: t )) :
+n
+T
+2
+(TApp)
+We must show
+G ` C (  j
+2
+: t
+[
+ x
+m
+: j
+2
+( v x
+m
+) = k
+2
+]
+)
+:
+n
+T
+2
+. By inversion, we know that
+G ; k
+2
+:
+T
+m
+1
+!
+? ` t
+:
+2
+?
+. To derive what we want,
+j
+2
+must have type
+T
+n
+2
+! ?
+, and when assuming
+x
+m
+is of type
+T
+1
+, the function
+ x
+m
+: j
+2
+( v x
+m
+)
+can be given the type
+T
+m
+1
+! ?
+, validating the substitution for the
+continuation variable
+2
+. This implies that the post-reduction term has the expected type.
+Note that the preservation property can be stated for the optimization rules (Figure 4) as well,
+because they are essentially a variant of reduction rules that operate on open terms.
+Proposition 3.3 (Progress).
+If
+; ` t
+:
+n
+U
+, then either
+t
+is a value, or it is a stuck term of the form
+C t (where t is not convertible to  k
+2
+: k
+2
+t
+0
+), or there is some t
+0
+such that t ) t
+0
+.
+Proof.
+The proof is again by induction on the derivation. The value cases are trivial. In the
+application, projection,
+if
+, and
+C
+cases, we need a canonical forms lemma, which tells us the shape
+of a closed value by looking at its type.
+Lemma 3.4 (Canonical Forms). Suppose ; ` v : T .
+(1) If T = bool , then v = true or v = false .
+(2) If T = T
+n
+1
+! U , then v =  x
+n
+: t for some x
+n
+and t .
+(3) If T = T
+n
+1
+1
+ T
+n
+2
+2
+, then v = ( v
+1 n
+1
+;
+n
+2
+v
+2
+) for some v
+1
+and v
+2
+.
+One thing we would like to note here is that, while we do not syntactically enforce the argument
+of
+C
+to be a continuation-awaiting function
+ k
+2
+: t
+, the canonical forms lemma guarantees that it
+always reduces to the expected form  remember that the argument must have an arrow type.
+4 CPS TRANSLATION
+Using the
+C
+operator, we can fruitfully perform all the direct-style optimizations that are possible
+in the join points IR of Maurer et al
+.
+[2017]. However, depending on the circumstances, a subsequent
+CPS optimization step may help us produce even more ecient code. Therefore, it is ideal to allow
+both direct-style and CPS optimizations in the same IR.
+In this section, we present a CPS translation of
+1 = 2
+?
+. Thanks to the clean separation between
+returning and escaping behaviors, we can guarantee that the result of the translation is as ecient
+as Kennedy [2007]'s. Specically, we dene our translation based on the following principles:
+ffl We translate programs in a selective
+3
+manner, by leaving C -captured continuations as is.
+ffl We give continuations a 2nd-class status, by xing their introduction form to  k
+2
+.
+2
+The argument implicitly assumes that the top-level program is 1st-class. This does not lead to loss of generality, because
+the only situation in which a term cannot be judged 1st-class is when it has free variables that are 2nd-class.
+3
+Our selective translation should not be confused with the selective CPS translations in the continuations literature [Asai
+and Uehara 2018; Nielsen et al
+.
+2001; Rompf et al
+.
+2009], which turn eectful terms into CPS and keeps pure terms in direct
+style.
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:13
+Term Translation J G ` t :
+n
+T K , J G ` t :
+n
+? K
+0
+J G ` c :
+n
+B K =  k
+2
+: k
+2
+c (CCst)
+x
+m
+: T 2 G
+[  n ]
+J G ` x
+m
+:
+n
+T K =  k
+2
+: k
+2
+x
+m
+(CVar)
+J G
+[  n ]
+; x
+m
+: T
+1
+` t :
+1
+T
+2
+K = t
+0
+J G `  x
+m
+: t :
+n
+T
+m
+1
+! T
+2
+K =  k
+2
+: k
+2
+(  ( x
+m
+m
+;
+2
+k
+2
+1
+)
+2
+: t
+0
+k
+2
+1
+)
+(CAbs1)
+J G
+[  n ]
+; x
+m
+: T ` t :
+1
+U K
+0
+= t
+0
+J G `  x
+m
+: t :
+n
+T
+m
+1
+! T
+2
+K =  k
+2
+: k
+2
+(  x
+m
+: J t K
+0
+)
+(CAbs2)
+J G ` t
+1
+:
+2
+T
+m
+1
+! T
+2
+K = t
+0
+1
+J G ` t
+2
+:
+m
+T
+1
+K = t
+0
+2
+J G ` t
+1
+t
+2
+:
+n
+T
+2
+K =  k
+2
+: t
+0
+1
+( v
+2
+1
+: t
+0
+2
+( v
+m
+2
+: v
+2
+1
+( v
+m
+2
+m
+;
+2
+(  x
+1
+: k
+2
+x
+1
+))))
+(CApp)
+J G ` t
+1
+:
+2
+T
+m
+! ? K = t
+0
+1
+J G ` t
+2
+:
+m
+T K = t
+0
+2
+J G ` t
+1
+t
+2
+:
+n
+T
+2
+K
+0
+= t
+0
+1
+( v
+2
+1
+: t
+0
+2
+( v
+m
+2
+: v
+2
+1
+v
+m
+2
+))
+(DApp)
+J G ` t
+1
+:
+n
+1
+T
+1
+K = t
+0
+1
+J G ` t
+2
+:
+n
+2
+T
+2
+K = t
+0
+2
+J G ` ( t
+1 n
+1
+;
+n
+2
+t
+2
+) :
+max ( n
+1
+; n
+2
+)
+T
+n
+1
+1
+ T
+n
+2
+2
+K =  k
+2
+: t
+0
+1
+( v
+n
+1
+1
+: t
+0
+2
+( v
+n
+2
+2
+: k
+2
+( v
+n
+1
+1
+n
+1
+;
+n
+2
+v
+n
+2
+2
+)))
+(CpPir)
+J G ` t :
+n
+T
+n
+1
+1
+ T
+n
+2
+2
+K = t
+0
+J G ` fst t :
+n
+1
+T
+1
+K =  k
+2
+: t
+0
+( v
+n
+: let v
+n
+1
+1
+= fst v
+n
+in k
+2
+v
+n
+1
+1
+)
+(CFst)
+J G ` t :
+n
+T
+n
+1
+1
+ T
+n
+2
+2
+K = t
+0
+J G ` snd t :
+n
+2
+T
+2
+K =  k
+2
+: t
+0
+( v
+n
+: let v
+n
+2
+2
+= snd v
+n
+in k
+2
+v
+n
+2
+2
+)
+(CSnd)
+Fig. 5. CPS Translation
+4.1 The Translation
+In Figures 5 and 6, we dene our selective CPS translation. The translation is a source-to-source
+mapping; more precisely, its target language is the fragment of
+1 = 2
+?
+without the
+C
+operator. As we
+translate programs
+selectively
+, we use two kinds of translation
+JK
+and
+JK
+0
+. The former takes care
+of terms having a value type, and generates a CPS term as the result. The latter applies to terms
+of type
+?
+, and produces a direct-style term. Since the type information is not available from the
+syntax, we dene these translations on the typing judgment.
+Let us walk through individual rules. Constants and variables are translated the same way as in
+a non-selective, call-by-value translation. Abstractions are uniformly turned into CPS, but there are
+two possible forms of the post-translation body. If the source abstraction is an ordinary function
+that returns, the target abstraction requires a function argument
+x
+m
+and
+a return continuation
+k
+2
+1
+.
+If the abstraction is a jumping function that does not return, the target abstraction has a direct-style
+body. The two possibilities are present in the type translation
+JK
+as well: the CPS counterpart of
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:14 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+Term Translation J G ` t :
+n
+T K , J G ` t :
+n
+? K
+0
+J G ` t
+1
+:
+2
+bool K = t
+0
+1
+J G ` t
+2
+:
+n
+T K = t
+0
+2
+J G ` t
+3
+:
+n
+T K = t
+0
+3
+J G ` if t
+1
+then t
+2
+else t
+3
+:
+n
+T K =  k
+2
+: t
+0
+1
+( v
+2
+1
+: if v
+2
+1
+then t
+0
+2
+k
+2
+else t
+0
+3
+k
+2
+)
+(CIf)
+J G ` t
+1
+:
+2
+bool K = t
+0
+1
+J G ` t
+2
+:
+n
+? K
+0
+= t
+0
+2
+J G ` t
+3
+:
+n
+? K
+0
+= t
+0
+3
+J G ` if t
+1
+then t
+2
+else t
+3
+:
+n
+? K
+0
+= t
+0
+1
+( v
+2
+1
+: if v
+2
+1
+then t
+0
+2
+else t
+0
+3
+)
+(DIf)
+J G ` t
+1
+:
+m
+T
+1
+K = t
+0
+1
+J G ; x
+m
+: T
+1
+` t
+2
+:
+n
+T
+2
+K = t
+0
+2
+J G ` let x
+m
+= t
+1
+in t
+2
+:
+n
+T
+2
+K =  k
+2
+: t
+0
+1
+( v
+m
+1
+: let x
+m
+= v
+m
+1
+in t
+0
+2
+k
+2
+)
+(CLet)
+J G ` t
+1
+:
+m
+T
+1
+K = t
+0
+1
+J G ; x
+m
+: T
+1
+` t
+2
+:
+n
+T
+2
+K
+0
+= t
+0
+2
+J G ` let x
+m
+= t
+1
+in t
+2
+:
+n
+T
+2
+K
+0
+= t
+0
+1
+( v
+m
+1
+: let x
+m
+= v
+m
+1
+in t
+0
+2
+)
+(DLet)
+J G ` t :
+2
+( T
+n
+! ? )
+2
+! ? K = t
+0
+J G ` C t :
+n
+T K =  k
+2
+: t
+0
+( v
+2
+: v
+2
+k
+2
+)
+(CCtrl)
+Type Translation J T K
+J B K = B
+J T
+m
+1
+! T
+2
+K = ( J T
+1
+K
+m
+ ( J T
+2
+K
+1
+! ? )
+2
+)
+2
+! ?
+J T
+m
+! ? K = J T K
+m
+! ?
+J T
+n
+1
+1
+ T
+n
+2
+2
+K = J T
+n
+1
+1
+K  J T
+n
+2
+2
+K
+Fig. 6. CPS Translation (continued)
+T
+n
+1
+! T
+2
+has a subcomponent
+T
+2
+1
+! ?
+representing the return continuation, which is missing in
+the CPS counterpart of T
+n
+! ? .
+Similarly to abstraction, we have two rules for translating application. The rst is used for
+ordinary function calls. The resulting term requires a return continuation
+k
+2
+, and uses it to continue
+the execution after the application. The second rule accounts for continuation calls, i.e., jumps.
+Since there is no rest of the work after jumps, the resulting term does not take in a continuation.
+Pairs and projections have one translation per construct, because they cannot inhabit the
+?
+type.
+The rules for if and let shares the same pattern with those for application.
+Lastly, we have a single rule for the control construct
+C t
+. Recall that
+t
+is a non-returning
+function that demands a continuation. On the right-hand side of the translation,
+v
+2
+is a function
+that requires a continuation as its argument but not a return continuation. By feeding it with the
+top-level continuation k
+2
+, we obtain the result of the entire program.
+Before we move on, let us visit the (
+CApp
+) rule again. We see that the return continuation
+k
+2
+is
+-
+expanded to
+ x
+1
+: k
+2
+x
+1
+. The trick is necessary for guaranteeing the stack discipline of CPS programs.
+Since we would like the stack to shrink at every return, we must make sure that application of a
+return continuation does not make the stack grow. The growing can be avoided by imposing a
+restriction on return continuations: they always accept a 1st-class argument that is allocated on the
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:15
+heap. Note that this requirement cannot break typability of the resulting term, since every function
+is guaranteed to have a 1st-class body.
+Remark.
+The CPS translation we presented above yields
+administrative redexes
+, i.e., applications
+that are not present in the source program. We could avoid these redexes by adapting the translation
+to a higher-order one, following the recipe of Danvy and Filinski [1992].
+4.2 Properties of CPS Translation
+Our CPS translation preserves the meaning and typing of programs. In this section, we sketch the
+proof of these properties, using the following abbreviation for readability:
+J t K = t
+0
+def
+ J G ` t :
+n
+T K = t
+0
+J t K
+0
+= t
+0
+def
+ J G ` t :
+n
+? K
+0
+= t
+0
+Proposition 4.1 (Correctness).
+Let
+=
+be the least congruence relation containing the reduction
+rules in Figure 2 and the  rule (i.e.,  x
+n
+: t x
+n
+) v if x
+n
+< FV ( t ) ). The following propositions hold.
+(1) If G ` t :
+n
+T and t )
+t
+0
+, then J t K = J t
+0
+K .
+(2) If G ` t :
+n
+? and t )
+t
+0
+, then J t K
+0
+= J t
+0
+K
+0
+.
+Proof.
+Similarly to the preservation property from Section 3.5, we rst prove correctness with
+regard to single-step reduction, by cases on
+t ) t
+0
+. This requires two lemmas, telling us how to
+translate terms involving substitution and plugging operations.
+Lemma 4.2 (Commutativity). Let J G ` v :
+n
+T K
+v
+be a translation on values, dened as follows:
+J G ` c :
+n
+B K
+v
+= c (C
+v
+Cst)
+x
+m
+: T 2 G
+[  n ]
+J G ` x
+m
+:
+n
+T K
+v
+= x
+m
+(C
+v
+Var)
+J G
+[  n ]
+; x
+m
+: T
+1
+` t :
+1
+T
+2
+K = t
+0
+J G `  x
+m
+: t :
+n
+T
+m
+1
+! T
+2
+K
+v
+=  ( x
+m
+m
+;
+2
+k
+2
+1
+)
+2
+: J t K k
+2
+1
+(C
+v
+Abs1)
+J G
+[  n ]
+; x
+m
+: T ` t :
+1
+U K
+0
+= t
+0
+J G `  x
+m
+: t :
+n
+T
+m
+1
+! T
+2
+K
+v
+=  x
+m
+: J t K
+0
+(C
+v
+Abs2)
+J G ` v
+1
+:
+n
+1
+T
+1
+K
+v
+= v
+0
+1
+J G ` v
+2
+:
+n
+2
+T
+2
+K
+v
+= v
+0
+2
+J G ` ( v
+1 n
+1
+;
+n
+2
+v
+2
+) :
+max ( n
+1
+; n
+2
+)
+T
+n
+1
+1
+ T
+n
+2
+2
+K
+v
+= ( v
+0
+1
+n
+1
+;
+n
+2
+v
+0
+2
+)
+(C
+v
+Pair)
+(1) If G ` t :
+n
+T , then J t [ v = x ] K = J u K [ J v K
+v
+= x ] .
+(2) If G ` t :
+n
+? , then J t [ v = x ] K
+0
+= J u K
+0
+[ J v K
+v
+= x ] .
+Lemma 4.3 (Compositionality). Let J F K be a translation on context frames, dened as follows:
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:16 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+J  t
+2
+K = v
+2
+1
+:  k
+2
+: J t
+2
+K ( v
+m
+2
+: v
+2
+1
+(( v
+m
+2
+m
+;
+2
+k
+2
+)))
+J v
+1
+ K = v
+m
+2
+:  k
+2
+: J v
+1
+K
+v
+( v
+m
+2
+m
+;
+2
+k
+2
+)
+J (
+n
+1
+;
+n
+2
+t
+2
+) K = v
+n
+1
+1
+:  k
+2
+: J t
+2
+K ( v
+n
+2
+2
+: k
+2
+( v
+n
+1
+1
+n
+1
+;
+n
+2
+v
+n
+2
+2
+))
+J ( v
+1 n
+1
+;
+n
+2
+ ) K = v
+n
+2
+2
+:  k
+2
+: k
+2
+( J v
+1
+K
+v n
+1
+;
+n
+2
+v
+n
+2
+2
+)
+J fst  K = v
+n
+:  k
+2
+: let v
+n
+1
+1
+= fst v
+n
+in k
+2
+v
+n
+1
+1
+J snd  K = v
+n
+:  k
+2
+: let v
+n
+2
+2
+= snd v
+n
+in k
+2
+v
+n
+2
+2
+J if  then t
+2
+else t
+3
+K = v
+2
+1
+:  k
+2
+: if v
+2
+1
+then J t
+2
+K k
+2
+else J t
+3
+K k
+2
+J let x
+m
+=  in t
+2
+K =  x
+m
+:  k
+2
+: J t
+2
+K k
+2
+J C  K = v
+2
+:  k
+2
+: v
+2
+k
+2
+We have J F [ t ] K =  k
+2
+: J t K ( v
+n
+: J F K v
+n
+k
+2
+) .
+Using these lemmas, we can show that the CPS image of a
+fi
+/
+C
+redex is semantically equivalent
+to the CPS image of its reduct.
+Case 1 ( fi reduction (of type T )) .
+J (  x : t ) v K
+=  k : (  k : k (  ( x ; k
+1
+) : J t K k
+1
+)) ( v
+1
+: J v K ( v
+2
+: v
+1
+( v
+2
+;  x : k x ))) by translation
+=  k : (  ( x ; k
+1
+) : J t K k
+1
+) ( J v K
+v
+;  x : k x ) by fi
+=  k : J t K [ J v K
+v
+= x ] (  x : k x ) by fi
+=  k : J t K [ J v K
+v
+= x ] k by
+= J t K [ J v K
+v
+= x ] by
+= J t [ v = x ] K by Lemma 4.2
+Case 2 ( C reduction (non-top level)) .
+J F [ C (  k : t ) ] K
+=  k
+0
+: J ( C (  k : t ) K ( v : J F K v k
+0
+) Lemma 4.3
+=  k
+0
+: (  k
+00
+: (  k : J t K
+0
+) k
+00
+) ( v : J F K v k
+0
+) by translation and fi
+=  k
+0
+: (  k : J t K
+0
+) ( v : J F K v k
+0
+) by
+=  k
+0
+: (  k : J t K
+0
+) ( v : J F [ v ] K k
+0
+) by translation
+=  k
+0
+: J t K
+0
+[ v : J F [ v ] K k
+0
+= k ] by fi
+=  k
+0
+: J t K
+0
+[ v : J F [ v ] K ( v
+2
+: k
+0
+v
+2
+) = k ] by
+=  k
+0
+: J t K
+0
+[ v : J k
+0
+F [ v ] K
+0
+= k ] by translation
+=  k
+0
+: J t K
+0
+[ J v : k
+0
+F [ v ] K
+v
+= k ] by translation
+=  k
+0
+: J t [ v : k
+0
+F [ v ] = k ] K
+0
+by Lemma 4.2
+=  k
+0
+: (  j : J t [ v : j F [ v ] = k ] K
+0
+) k
+0
+by fi
+=  k
+0
+: ( v : v k
+0
+) (  j : J t [ v : j F [ v ] = k ] K
+0
+) by fi
+=  k
+0
+: J  j : t [ v : j F [ v ] = k ] K ( v : v k
+0
+) by fi
+= J C (  j : t [ v : j F [ v ] = k ] ) K by translation
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:17
+Case 3 ( C reduction (top-level)) .
+J C (  k : k t ) K
+=  k
+0
+: J  k : k t K ( v : v k
+0
+) by translation
+=  k
+0
+: ( v : v k
+0
+) (  k : J t K ( v
+2
+: k v
+2
+)) by fi
+=  k
+0
+: J t K ( v
+2
+: k
+0
+v
+2
+) by fi
+=  k
+0
+: J t K k
+0
+by
+= J t K by
+After proving other cases, we derive the main statement by induction on the reduction steps.
+Proposition 4.4 (Type Preservation).
+(1) If G ` t :
+n
+T , then J G K ` J t K :
+n
+( J T K
+n
+! ? )
+2
+! ? .
+(2) If G ` t :
+n
+? , then J G K ` J t K
+0
+:
+n
+? .
+Proof. By induction on the derivation of t . We show some representative cases.
+Case 1 ( TApp ) .
+Sub-Case 1 ( t
+1
+t
+2
+:
+n
+T
+2
+) . We must show
+J G K `  k
+2
+: J t
+1
+K ( v
+2
+1
+: J t
+2
+K ( v
+m
+2
+: v
+2
+1
+( v
+m
+2
+m
+;
+2
+(  x
+1
+: k
+2
+x
+1
+)))) :
+n
+( J T
+2
+K
+n
+! ? )
+2
+! ?
+By the induction hypothesis, we have
+J G K ` J t
+1
+K :
+2
+((( J T
+1
+K
+m
+ ( J T
+2
+K
+1
+! ? )
+2
+)
+2
+! ? )
+2
+! ? )
+2
+! ? , and
+J G K ` J t
+2
+K :
+m
+( J T
+2
+K
+m
+! ? )
+2
+! ?
+It is not hard to see that the application of
+v
+2
+1
+to the value-continuation pair has type
+?
+; remember
+that the
+expansion on the top-level continuation
+k
+2
+is type safe. This implies that the CPS-
+translated function and argument are passed a correct continuation.
+Sub-Case 2 ( t
+1
+t
+2
+:
+n
+? ) . We must show
+J G K
+0
+` J t
+1
+K ( v
+2
+1
+: J t
+2
+K ( v
+m
+2
+: v
+2
+1
+v
+m
+2
+)) :
+n
+?
+By the induction hypothesis, we have
+J G K ` J t
+1
+K :
+2
+(( J T
+1
+K
+m
+! ? )
+2
+! ? )
+2
+! ? , and J G K ` J t
+2
+K :
+m
+( J T
+1
+K
+m
+! ? )
+2
+! ?
+The goal easily follows by ( TAbs ) and ( TApp ).
+Case 2 ( TCtrl ) . We must show
+J G K `  k
+2
+: J t K ( v
+n
+: v
+n
+k
+2
+) :
+n
+( J T K
+n
+! ? )
+2
+! ?
+By the induction hypothesis, we know that
+J G K ` J t K :
+2
+((( J T K
+n
+! ? )
+2
+! ? )
+2
+! ? )
+2
+! ?
+Assuming
+v
+2
+:
+2
+( J T K
+n
+! ? )
+2
+! ?
+, we can easily see that the application
+J t K ( v
+n
+: v
+n
+k
+2
+)
+is
+well-typed. This immediately implies the goal.
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:18 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+Values
+v :: = c j a j ( v
+n
+;
+n
+v )
+Evaluation Contexts
+E :: =  j Arg ( t ;  ; E ) j Fun ( v ; E )
+j Pair1 ( t ; n ;  ; E ) j Pair2 ( v ; n ;  ; E ) j Fst (  ; E ) j Snd (  ; E )
+j If ( t ; t ;  ; E ) j Let ( x
+m
+; t
+2
+;  ; E )
+Stores
+ :: = ; j  ; x
+n
+: v Environments
+H :: = ; j H ; a :
+ ; i ;  x
+m
+: t
+ff
+Heaps
+S :: = ; j S ; a :
+ ; i ;  x
+m
+: t
+ff
+Stacks
+S
+[  a ]
+= f b : _ 2 S j b  a g
+Fig. 7. Values, Evaluation Contexts, and Stores for Low-Level Semantics
+4.3 Stack Discipline of CPS Programs
+In the previous subsection, we examined the soundness of our CPS translation with regard to the
+high-level semantics and typing. Now, we focus our attention to the low-level behavior of CPS
+programs, and show that they follow a stack discipline.
+In direct-style programs, it is easy to see that calls and returns make the stack grow and shrink,
+but in CPS, this matching is harder to spot, because every function application is a tail call. Working
+with our IR involves further complications, as we do not syntactically distinguish continuations,
+and we have 2nd-class functions taking in 2nd-class arguments.
+Fortunately, we can recover the stack discipline by exploiting the following observation: every
+time we call a function that accepts a 1st-class argument, we can revert the stack to the one with
+which the function was dened. This relies on the fact that 1st-class values can never refer to
+2nd-class values, and that every function is tail-called in CPS programs.
+To formally analyze the stack behavior of CPS programs, we dene a low-level operational
+semantics for the post-CPS language. Figure 7 shows the rened notion of values, evaluation
+contexts, and stores. In the low-level semantics, a value is either a constant or an address, which
+we use to indirectly access closures. These are both stored in the value environment
+. A closure
+ ; i ;  x
+m
+: t
+ff
+carries a value environment  and a stack pointer i . To avoid unnecessary allocation,
+we only store 1st-class closures on the heap, and keep 2nd-class closures on the stack. Note that
+heaps and stacks are both ordered, i.e., larger addresses appear later in the binding sequence.
+The low-level semantics is dened in the style of an abstract machine, as shown in Figure 8. A
+conguration contains a subset of the following elements: a term
+t
+, an environment
+, a heap
+H
+, a
+stack
+S
+, an evaluation context
+E
+, and a number
+n
+representing the 1st/2nd-class status of
+t
+. Among
+the transition rules,
+evals
+- and
+evale
+-rules dene how to search for a redex, whereas
+cont
+-rules tell
+us what to do when we obtain a value. Note that the separation between
+evals
+and
+evale
+comes
+from the syntactic invariant of CPS programs: application,
+if
+, and
+let
+may only appear in a tail
+position.
+Turning the viewpoint to the stack space, there are four rules that are particularly important.
+Let us rst look at the
+evale
+-rules of abstraction. We see that the generated closure keeps the
+largest stack address
+a
+in the current stack
+S
+, helping us remember which 2nd-class references were
+available at the function denition time. We next observe the
+cont
+-rules dealing with a
+Fun
+-context,
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:19
+Operational Semantics h t ;  ; H ; S ; E i
+evals
+) v , h t ;  ; H ; S ; E ; n i
+evale
+) v
+h t
+1
+t
+2
+;  ; H ; S ; E i
+evals
+) h t
+1
+;  ; H ; S ; Arg ( t
+2
+;  ; E ) ; 2 i
+evale
+h if t
+1
+then t
+2
+else t
+3
+;  ; H ; S ; E i
+evals
+) h t
+1
+;  ; H ; S ; If ( t
+2
+; t
+3
+;  ; E ) ; 2 i
+evale
+h let x
+m
+= t
+1
+in t
+2
+;  ; H ; S ; E i
+evals
+) h t
+1
+;  ; H ; S ; Let ( x
+m
+; t
+2
+;  ; E ) ; m i
+evale
+h c ;  ; H ; S ; E ; n i
+evale
+) h E ; c ; H ; S ; n i
+cont
+h x
+m
+;  ; H ; S ; E ; n i
+evale
+) h E ; v ; H ; S ; n i
+cont
+if x
+m
+: v 2
+h  x
+m
+: t ;  ; H ; S ; E ; 1 i
+evale
+) h E ; a
+H
++ 1; ( H ; a
+H
++ 1 :
+ ; a
+S
+;  x
+m
+: t
+ff
+) ; S ; 1 i
+cont
+where a
+H
+/ a
+S
+are the largest addresses in H / S
+h  x
+m
+: t ;  ; H ; S ; E ; 2 i
+evale
+) h E ; a
+S
++ 1; H ; ( S ; a
+S
++ 1 :
+ ; a
+S
+;  x
+m
+: t
+ff
+) ; 2 i
+cont
+where a
+S
+is the largest address in S
+h ( t
+1 n
+1
+;
+n
+2
+t
+2
+) ;  ; H ; S ; E ; n i
+evale
+) h t
+1
+;  ; H ; S ; Pair1 ( t
+2
+; n
+2
+;  ; E ) ; n
+1
+i
+evale
+where n = max ( n
+1
+; n
+2
+)
+h fst t ;  ; H ; S ; E ; n i
+evale
+) h t ;  ; H ; S ; Fst (  ; E ) ; n i
+evale
+h snd t ;  ; H ; S ; E ; n i
+evale
+) h t ;  ; H ; S ; Snd (  ; E ) ; n i
+evale
+h  ; v ; H ; S ; n i
+cont
+) v
+h Arg ( t
+2
+;  ; E ) ; a ; H ; S ; n i
+cont
+) h t
+2
+;  ; H ; S ; Fun ( a ; E ) ; m i
+evale
+if a :
+0
+; a
+0
+;  x
+m
+: t
+ff
+2 H = S
+h Fun ( a ; E ) ; v ; H ; S ; 1 i
+cont
+) h t ;
+0
+; x
+1
+: v ; H ; S
+[  i ]
+; E i
+evals
+if a :
+D
+0
+; i ;  x
+1
+: t
+E
+2 H = S
+h Fun ( a ; E ) ; v ; H ; S ; 2 i
+cont
+) h t ;
+0
+; x
+2
+: v ; H ; S ; E i
+evals
+if a :
+D
+0
+; i ;  x
+2
+: t
+E
+2 H = S
+h Pair1 ( t
+2
+; n
+2
+;  ; E ) ; v
+1
+; H ; S ; n
+1
+i
+cont
+) h t
+2
+;  ; H ; S ; Pair2 ( v
+1
+; n
+1
+;  ; E ) ; n
+2
+i
+evale
+h Pair2 ( v
+1
+; n
+1
+;  ; E ) ; v
+2
+; H ; S ; n
+2
+i
+cont
+) h E ; ( v
+1 n
+1
+;
+n
+2
+v
+2
+) ; H ; S ; max ( n
+1
+; n
+2
+) i
+cont
+h Fst (  ; E ) ; ( v
+1 n
+1
+;
+n
+2
+v
+2
+) ; H ; S ; n i
+cont
+) h E ; v
+1
+; H ; S ; n
+1
+i
+cont
+h Snd (  ; E ) ; ( v
+1 n
+1
+;
+n
+2
+v
+2
+) ; H ; S ; n i
+cont
+) h E ; v
+2
+; H ; S ; n
+2
+i
+cont
+h If ( t
+2
+; t
+3
+;  ; E ) ; true ; H ; S ; 2 i
+cont
+) h t
+2
+;  ; H ; S ; E i
+evals
+h If ( t
+2
+; t
+3
+;  ; E ) ; false ; H ; S ; 2 i
+cont
+) h t
+3
+;  ; H ; S ; E i
+evals
+h Let ( x
+m
+; t
+2
+;  ; E ) ; v ; H ; S ; m i
+cont
+) h t
+2
+;  ; x
+m
+: v ; H ; S ; E i
+evals
+Fig. 8. Low-level Operational Semantics of CPS Programs
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:20 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+h C t ;  ; H ; S ; E ; n i
+eval
+) h t ;  ; H ; S ; Ctrl ( E ; n ) ; 2 i
+eval
+h Fun ( a ; E ) ; v ; H ; S ; 1 i
+cont
+) h t ;
+0
+; x
+1
+: v ; H ; S ; E ; 1 i
+eval
+if a :
+D
+0
+; i ;  x
+1
+: t
+E
+2 H = S
+h Ctrl ( E [ F ] ; n ) ; a ; H ; S ; 2 i
+cont
+) h C (  j
+2
+: t ) ; (  ; k
+2
+: a
+S
++ 1 ) ; H ;
+( S ; a
+S
++ 1 :
+D
+ ; a
+S
+;  x
+n
+: j
+2
+F [ x
+n
+]
+E
+) ; E ; 2 i
+if a :
+D
+ ; i ;  k
+2
+: t
+E
+2 S
+h Ctrl (  ; n ) ; a ; H ; S ; 2 i
+cont
+) h t ;  ; H ; S ;  ; n i
+eval
+if a :
+D
+ ; i ;  k
+2
+: k
+2
+t
+E
+2 S and k
+2
+< FV ( t )
+Fig. 9. Low-level Operational Semantics of Direct-Style Programs (excerpt)
+which let us evaluate a function's body with an appropriate stack. When the argument is 1st-class,
+we know that it cannot be stored on the stack, nor can it access stack-allocated values through
+free variables. This means, the function will never use any pre-existing stack memory beyond its
+own dening scope. Therefore, we discard all the closures whose address is larger than
+i
+. If the
+argument is 2nd-class, on the other hand, we use the current stack to allow arbitrary 2nd-class
+references from the argument.
+Using this semantics, we can easily check that CPS programs follow a stack discipline. Suppose
+we have an application
+(  x
+1
+: x
+1
+) true
+in the source language. The CPS translation will convert the
+application into the following term:
+ k
+2
+0
+: (  k
+2
+1
+: k
+2
+1
+(  ( x
+1
+1
+;
+2
+k
+2
+2
+)
+2
+: (  k
+2
+3
+: k
+2
+3
+x
+1
+) k
+2
+2
+))
+( v
+2
+1
+: (  k
+2
+4
+: k
+2
+4
+true ) ( v
+1
+2
+: v
+2
+1
+( v
+1
+2
+1
+;
+2
+( y
+1
+: k
+2
+0
+y
+1
+))))
+The translation has generated ve continuation variables, which means ve continuation closures
+will be allocated on the stack when the program is run with an initial continuation
+k
+(which serves
+as the return continuation of the application). However, at the last step of evaluation, where
+k
+is
+called with
+true
+, we can reset the stack to an empty one, because the stack was empty when
+k
+was dened. It is important to note that this example follows the literal translation rules as given
+in Figures 5 and 6, which introduce extraneous administrative redexes. As noted at the end of
+Section 4.1, these administrative redexes can be eliminated using standard techniques [Danvy and
+Filinski 1992].
+As a nal remark, since local continuations are also allocated on the stack, a CPS program may
+use more stack space compared to its direct-style counterpart. However, the dierence must be
+a constant factor, because the CPS translation introduces at most one continuation per language
+construct. Furthermore, it is possible to remove the extra stack overhead by identifying purely local
+continuations (via a syntactic check) and compiling them into direct jumps.
+4.4 From CPS Semantics to Direct-Style Semantics
+It is straightforward to adjust the low-level semantics to one that accounts for direct-style terms.
+First, we merge
+evals
+- and
+evale
+-rules into a single set of
+eval
+-rules, allowing non-tail occurrences
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:21
+of application,
+if
+, and
+let
+constructs. Second, in the
+fi
+reduction rule with a 1st-class argument, we
+do not shrink the stack but keep all the 2nd-class bindings for the rest of the computation. Third,
+we add new transition rules for the
+C
+operator. We show these changes in Figure 9. Note that we
+can expect shrinking events of the stack in this setting, too, although it is not observable from the
+transition rules.
+4.5 Equivalence of Semantics
+We have dened three semantics: a high-level semantics for direct-style terms (Figure 2), a low-level
+semantics for direct-style terms (Figure 9), and a low-level semantics for CPS terms (Figure 8). We
+would naturally like to show that these semantics are all equivalent, i.e., they always produce the
+same result for a given program.
+Let us begin by comparing the low-level semantics for direct-style and CPS programs, restricting
+ourselves to the
+C
+-free fragment. If we ignore the
+evals
+/
+evale
+-distinction, the two semantics
+basically consist of the same set of transition rules. The only dierence is in the
+fi
+rule for functions
+receiving a 1st-class argument, which involves stack adjustment in the CPS semantics. This does
+not aect the observational behavior however; we may just have more elements in the stack when
+using the direct-style semantics.
+We next discuss the high-level and low-level semantics for direct-style programs. It is easy to
+see that the semantics work the same for conditionals and projections. In the case of
+fi
+,
+let
+, and
+C
+reductions, the high-level semantics immediately applies substitution, whereas the low-level
+semantics extends the environment with a new binding. Again, these treatment has the same eect
+on the program's behavior.
+5 EXTENSIONS
+So far, we have integrated into
+1 = 2
+?
+a minimal set of language features and rewrite rules. To make
+the IR more realistic, we must support more advanced computation forms, typing facilities, and
+optimization techniques. In this section, we describe some of the interesting extensions.
+Data Types and Recursion.
+Conditionals, which we included in our IR, are the simplest language
+construct to which we can apply commuting conversions. If we generalize them to pattern matching
+on data types, we must allow join point functions to take constructor arguments as parameters,
+instead of uniformly representing them as thunks.
+Data types also give rise to the notion of recursion. It is instructive to show what the low-level
+semantics of a
+let rec
+construct would look like, especially in the case where the recursive function
+is 2nd-class:
+h LetRec ( f
+2
+; t ; n ;  ; E ) ; a ; H ; S ; 1 i
+cont
+) h t ;  ; f
+2
+: a ; H ; ( S ; a :
+D
+(
+0
+; f
+2
+: a ) ; a ;  x
+m
+: t
+0
+E
+) ; E ; n i
+eval
+if a :
+0
+; a  1 ;  x
+m
+: t
+0
+ff
+2 S
+When evaluating the body
+t
+, we bind the address
+a
+of
+f
+2
+to a closure whose stack pointer is also
+a
+.
+This is because the function's body refers to the function itself, which is stored in a .
+Control Constructs.
+While the
+C
+operator is useful for optimization purposes, it is not powerful
+enough to express other control constructs found in the mainstream languages. For instance, semi-
+corountines and generators (such as
+yield
+and
+foreach
+) require 2nd-class
+delimited
+continuations,
+which means we need a control delimiter for the
+C
+operator. In the case of proper coroutines,
+continuations are stored in mutable references, hence we must relax the (
+TCtrl
+) rule so that it can
+introduce 1st-class continuations.
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:22 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+Polymorphism.
+Shifting our attention to the type system, one important extension would be
+supporting parametric polymorphism in the style of System F [Girard et al
+.
+1989]. To enable
+reasoning about programs in the presence of type variables, we must make sure that they can
+never be instantiated to the
+?
+type. This restriction makes the selective CPS translation and its
+type preservation proof easy to scale.
+Subtyping.
+Another type-side extension to look at is subtyping, especially its interaction with 1st
+/ 2nd classes. As we showed in Section 3.5, 1st-class values can always be treated as 2nd-class, hence
+we can incorporate this conversion into a subtyping relation. It is also possible to allow conversion
+from
+?
+to a value type, which, in essence, amounts to adopting the abort operator. However, this
+conversion must be explicit at the level of syntax, because otherwise the selective CPS translation
+may yield dierent output for the same expression depending the typing derivation.
+Tail-Call Optimization.
+We can recognize and optimize source-level tail calls even after the CPS
+translation, via a simple syntactic analysis. For a given function call site, we need to check if all
+2nd-class arguments (including the continuation) are also arguments of the caller. If this is the case,
+none of the arguments can have been allocated by the caller; they all must have existed before the
+caller stack frame was created. Therefore, we can shrink the stack and allow the callee to overwrite
+the caller stack frame. This check is similar to Kennedy [2007], but accounts for the fact that, in our
+approach, a tail call may need to pass freshly stack-allocated arguments, in which case we need to
+preserve the current stack frame.
+6 CASE STUDY
+6.1 Control-Based Language Features
+Even in a language that does not provide continuations at the surface level, having 2nd-class
+continuations in the IR provides tangible benets in supporting control features such as exceptions,
+return
+statements, and loops with
+break
+and
+continue
+. In particular, the combination with explicit
+2nd-class functions enables some useful programming idioms. Consider the following
+foreach
+function for list traversal:
+def foreach(xs: List[A])(@local f: A => Unit): Unit = {
+var xs1 = xs; while (xs1 != Nil) { f(xs1.head); xs1 = xs1.tail }
+}
+Observe that the argument
+f
+has an annotation
+@local
+, which is a Scala keyword for declaring
+2nd-class values. Using foreach , we can build other useful functions such as find :
+def find[A](xs: List[A])(@local p: A => Boolean) = {
+xs foreach (x => if (p(x)) return Some(x))
+return None
+}
+Invocations of both
+find
+and
+foreach
+never need to heap-allocate a closure for the argument
+functions, as they are guaranteed not to escape. Moreover, we can use an explicit
+return
+statement
+to exit
+find
+non-locally from within the function passed to
+foreach
+. This is safe because
+return
+is a
+2nd-class function. Using
+return
+in a 1st-class context where it might escape is prohibited by the
+type system. This gain in expressiveness is due to exposing 2nd-class values at the user level, and
+is a direct benet of separating non-returning and non-escaping aspects of continuations.
+6.2 Recursive Join Points vs. Non-Local Returns
+Let us compare this implementation with an example from Maurer et al
+.
+[2017]. Maurer et al.
+introduced
+recursive join points
+as a means to gain more optimization opportunities. For example,
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:23
+in the program below,
+find
+is implemented using an auxiliary
+go
+function, which can be contied
+as a recursive join point:
+def find[A](xs: List[A])(p: A => Boolean): Option[A] = {
+def go(xs: List[A]): Option[A] = xs match {
+case x :: xs => if (p(x)) Some(x) else go(xs)
+case Nil => None
+}
+go(xs)
+}
+This allows us to compile
+go
+into a jump, but more exciting optimizations are possible when
+find
+is
+used in the following way, as part of another function any :
+def any[A](xs: List[A])(p: A => Boolean): Boolean = {
+find(xs)(p) match {
+case Some(
+_
+) => true
+case None => false
+}
+}
+When inlining
+find
+, the
+match
+expression within
+any
+can be cancelled by exploiting the join-point
+nature of go :
+def any[A](xs: List[A])(p: A => Boolean): Boolean = {
+def go(xs: List[A]): Boolean = xs match {
+case x :: xs => if (p(x)) true else go(xs)
+case Nil => false
+}
+go(xs)
+}
+In our model, we can do the same, but we are also considerably more exible. Let us implement
+any
+using our foreach -based find function:
+def find[A](xs: List[A])(p: A => Boolean): Option[A] = {
+xs foreach (x => if (p(x)) return Some(x))
+return None
+}
+def any[A](xs: List[A])(p: A => Boolean): Boolean = {
+find(xs)(p) match {
+case Some(
+_
+) => true
+case None => false
+}
+}
+We rst inline find , making the implementation of return explicit using C :
+def any[A](xs: List[A])(p: A => Boolean): Boolean = {
+( C \ (k => xs foreach (x => if (p(x)) k(Some(x))); k(None))) match {
+case Some(
+_
+) => true
+case None => false
+}
+}
+Then, we contract the C redex by absorbing the match expression into the continuation:
+def any[A](xs: List[A])(p: A => Boolean): Boolean = {
+C (k => xs foreach (x => if (p) k(true)); k(false))
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:24 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+}
+Observethatwedonotrelyonanexposedstructurally-recursivetraversal;putdierently,thereisno
+need to inline
+foreach
+, or know anything about its implementation. Therefore, our approach works
+for any iterable structure (trees, hash maps, etc.) that has a
+foreach
+method, not just singly-linked
+lists.
+7 EVALUATION
+We implemented our approach in two very dierent compilers, the LMS runtime code generation
+and DSL compiler framework [Rompf and Odersky 2010], and the MiniScala Scala to native compiler
+used for teaching compiler construction at Purdue University. These implementations illustrate the
+exibility of our approach and highlight how to adapt to the respective design goals and constraints.
+7.1 LMS: Paern Matching, Regexp and Automata
+LMS (Lightweight Modular Staging) [Rompf and Odersky 2010] is a DSL compiler framework,
+embedded as a library in Scala. LMS features a graph-based IR. All intermediate results are given a
+name, but execution order is exible up to control dependencies expressed in the graph [Rompf
+2012]. User-dened rewrites in direct style are pervasive, and for end-to-end performance of user
+programs, such rewrites are even more important than in GHC. Likewise, direct-style optimizations
+such as common subexpression elimination and various code motion techniques are implemented
+as part of most LMS compiler pipelines. Since LMS emits source code (typically in Scala or C),
+performing a global CPS translation would be impractical.
+WehaveextendedLMSwithalocalcontroloperator,aswellassupportfor2nd-classcontinuations
+that map to labels and goto statements in C. To use these new facilities, we have also modied a
+pre-existing regexp compiler [Rompf 2016; Rompf et al
+.
+2013]. The original version would emit
+top-level C functions for each DFA state along with a driver loop (Figure 10, left). The new version
+emits local labels and gotos instead (Figure 10, right), leading to an overall 23% speedup on a mix
+of regex benchmarks.
+7.2 MiniScala
+MiniScala is a compiler from a restricted subset of Scala to x86 assembly. The initial implementation
+was based on the
+L
+3
+(Lisp-Like Language) compiler developed by Michel Schinz at EPFL. The inter-
+mediate representation is directly modeled after Kennedy's paper, including 2nd-class continuations
+and the overall optimization strategy, but without the union-nd-based graph representation. We
+have replaced the IR with ours, while being faithful to Kennedy's design of performing optimiza-
+tions after CPS. We have veried that optimization outcomes remain the same. But going beyond
+the old IR, we can now model 2nd-class functions that are not continuations, and even make them
+accessible at the surface level.
+In this experiment, we used 2nd-class functions to replace heap allocations with stack allocations.
+We ported a series of benchmarks from the Computer Languages Benchmarks Game
+4
+and Scala
+Native
+5
+. The former set of benchmarks is compelling as it is used frequently in the literature
+[Adams et al
+.
+2014; Gerakios et al
+.
+2014; Kalibera et al
+.
+2014; Morandat et al
+.
+2012; Redondo and
+Ortin 2013]. The latter is also interesting because Scala Native shares much of the same goal as
+we do: supporting cheap allocation of objects on par with languages such as C and Rust, which
+compile to native code.
+4
+https://benchmarksgame.alioth.debian.org/
+5
+https://github.com/scala-native/scala-native
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:25
+// generated code (old)
+DFAState x13 = { x1, FALSE };
+DFAState x17 = { x4, FALSE };
+DFAState x10 = { x7, FALSE };
+DFAState x12 = { x1, TRUE };
+DFAState
+*
+x1( char x2) {
+if (x2 == A ) return &x17;
+else return &x13;
+}
+DFAState
+*
+x7( char x8) {
+if (x8 == A ) return &x10;
+else if (x8 == B ) return &x12;
+else return &x13;
+}
+DFAState
+*
+x4( char x5) {
+if (x5 == A ) return &x10;
+else return &x13;
+}
+DFAState
+*
+start = &x13;
+// driver loop
+int match( char
+*
+str) {
+DFAState
+*
+state = start;
+while (
+*
+str)
+state = state->func(
+*
+str++);
+return state->flag;
+}
+// generated code (new)
+int match( char
+*
+str) {
+int flag = FALSE;
+char x2; // arg for x1
+char x8; // arg for x7
+char x5; // arg for x4
+// start: x1, false
+x1: if (!
+*
+str) return flag;
+x2 =
+*
+str++;
+if (x2 == A ) {
+flag = FALSE; goto x4;
+} else {
+flag = FALSE; goto x1
+};
+x7: ... // elided
+x4: if (!
+*
+str) return flag;
+x5 =
+*
+str++;
+if (x5 == A ) {
+flag = FALSE; goto x7;
+} else {
+flag = FALSE; goto x1
+};
+}
+Fig. 10. C code generated by LMS regexp matcher for regexp 'AAB'
+We did not change the algorithms from the reference implementation. Nevertheless, we some-
+times had to change the code slightly to introduce 2nd-class functions. In each benchmark, we
+measured the amount of heap and stack memory consumed by the program, using a medium-sized
+input that makes the program run for a few seconds. The results are shown in Table 11. We see an
+asymptotically signicant improvement in memory usage in the
+pidigits
+and
+list
+benchmarks.
+A particularly interesting fact is that, in the
+pidigits
+benchmark, the CPS translation enabled us
+to replace all dynamic allocations of big integers by allocation of 2nd-class arrays of integers. In
+contrast, the improvement is less remarkable in the
+bounce
+benchmark. This is because the code
+has variables stored in an array, as well as higher-order functions using those variables, which
+cannot be made 2nd-class. For the same reason, the
+storage
+benchmark shows no improvement at
+all.
+8 INSTANTIATION CHOICES AND DISCUSSION
+An appealing aspect of our IR is that it leaves many optimization choices open. In this section, we
+discuss various possible options and their respective advantages.
+Naming Intermediate Results.
+We can easily change the IR to atten out expressions and require
+all intermediate results to be named as in ANF. Assigning names is, of course, useful for referring
+to things. For example, many dataow analyses rely on identiers for expressions. In particular,
+common subexpression elimination and global value numbering are basically just hash-consing in
+a graph-based IR [Click 1995; Ershov 1958]. On the other hand, retaining nested expressions can be
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:26 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+benchmark
+heap
+(B/#)
+stack
+(B/#)
+% stack-
+alloc
+Benchmarks
+Game
+fannkuchredux
+60588 = 15129 0 0
+fannkuchredux2
+0 60588 = 15129 100
+pidigits
+30852336 = 2302070 0 0
+pidigits2
+500 = 33 30761576 = 2279472 99
+Scala Native
+bounce
+24232 = 5557 0 0
+bounce2
+4208 = 553 20024 = 5004 82
+list
+22732 = 5655 0 0
+list2
+0 42408 = 2144 100
+storage
+139060 = 8192 0 0
+storage2
+117220 = 6827 21844 = 1336 15
+towers
+84 = 6 0 0
+towers2
+0 84 = 6 100
+Fig. 11. Memory profile for baseline and modified (suix 2) benchmark programs. For both heap and stack
+memory we show the total allocation amount in bytes (B) and the number of allocations (#).
+useful for simplicity. Instruction selection and register assignment can work very well in a setting
+where expression nesting denes lifetime.
+Naming Control Points.
+We can also change the IR after CPS to require all continuations to be
+named. This is again useful in dataow analysis, because named local continuations correspond to
+basic blocks and continuation arguments correspond to
+functions in SSA [Kelsey 1995]. On the
+other hand, the ability to use continuations anonymously can be benecial as well. In particular, if
+a function or continuation is used anonymously, we know that it is used only in one place, without
+tracking all uses of an identier in a program.
+Direct-Style First, Then CPS.
+Since our IR supports both direct-style and CPS programs, it can be
+used to build either compiler front-ends that feed into an external downstrown compiler (as was
+the case with LMS in Section 7.1), or compiler back-ends based on dataow analysis and low-level
+optimizations (as in MiniScala in Section 7.2). In our view, it is benecial if optimizations can be
+done either before or after CPS, or both, in the same base IR.
+9 RELATED WORK
+Compiling with Continuations.
+The idea of using a CPS IR rst appeared in the Rabbit com-
+piler [Steele 1978], and was later incorporated into the Orbit compiler [Kranz et al
+.
+1986a] with
+several renements for improving memory usage. These early systems already recognized the need
+for distinguishing between lambdas representing functions and those representing continuations;
+the Orbit retrospective [Kranz et al
+.
+1986b] contains an illuminating historical perspective. CPS
+IRs are also adopted into dialects of the SML language [Appel 1992; Kennedy 2007]. In particular,
+Kennedy [2007] solved the issue with additional redexes and expensive allocation by employing
+two-level  abstractions and a special binder for continuations.
+Compiling without Continuations.
+Meanwhile, the past decades have also seen various arguments
+for non-CPS IRs. Flanagan et al
+.
+[1993] showed that the eect of nave CPS and accompanying
+simplication / optimization can be achieved by the ANF translation. As noted earlier, working in a
+direct-style IR is convenient for rewriting particular patterns of expressions, because the structure
+of the source program remains more or less the same. Also, leaving evaluation order unspecied
+is a key benet when compiling lazy languages like Haskell. By adding join points in the style
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:27
+of Maurer et al
+.
+[2017], we can further avoid code duplication that would result from careless
+treatment of case-like constructs.
+Monadic intermediate languages [Benton et al
+.
+1998; Benton 1993] are another popular choice for
+compilers. Like ANF, monadic IRs use let constructs to make control ow explicit, but unlike ANF,
+they allow nested let constructs, which are attened via commuting conversions when necessary.
+Monadic IRs distinguish between pure values and eectful computations, and this distinction is
+used to decide whether it is safe to eliminate a let binding or an exception handler.
+Compiling with Some Continuations.
+In our IR, we use
+C
+as a means to selectively expose
+continuations. For a similar purpose, the Moby compiler [Reppy 2001] uses a
+local CPS conversion
+to
+convert non-tail calls into CPS, improving the performance of nested loops. Another related device
+can be found in Sequent Core [Downen et al
+.
+2016], an IR based on sequent calculus. Sequent Core
+has special binders for abstracting and creating continuations, and interestingly, they work more
+like our
+C
+operator than Maurer et al.'s join points. Specically, when there are nested conditionals,
+the continuation binder pushes the outer conditional only into the denition of the join point. This
+is an advantage of being able to handle certain continuations explicitly.
+1st- and 2nd-Class Values.
+Osvald et al
+.
+[2016] re-introduced 2nd-class functions into modern
+languages, and showed a number of practical applications such as capabilities and co-eects. They
+also formally proved that 2nd-class values follow a strict stack discipline, and conjectured that this
+could make them cheaper to implement, although their system, implemented as a compiler plug-in
+for Scala, does not provide 2nd-class values at the level of a compiler IR.
+10 CONCLUSIONS
+Over the past decades, the debate on CPS or not CPS has attracted great attention in the program-
+ming languages community, exploring various perspectives on compiler design. In this paper, we
+claim that the right question to ask is how much CPS would you like, and propose an IR in which
+one can compile with an arbitrary number of continuations, using a carefully designed control
+operator and an optional CPS translation.
+With the ability to perform direct-style and CPS optimizations in the same IR, the compiler
+writer can make design decisions in a more exible way, possibly changing those decisions in a
+later phase of development. We intend to explore the benets of this exibility when combined
+with language features and optimizing transformations we did not address in this paper. We also
+hope that our proposal will stimulate further advances in the CPS debate.
+ACKNOWLEDGMENTS
+We gratefully acknowledge the anonymous reviewers for their valuable feedback, which improved
+the paper in various ways. This work was supported in part by NSF awards 1553471 and 1564207,
+DOE award DE-SC0018050, as well as gifts from Google, Facebook, and VMware.
+REFERENCES
+Keith Adams, Jason Evans, Bertrand Maher, Guilherme Ottoni, Andrew Paroski, Brett Simmers, Edwin Smith, and Owen
+Yamauchi. 2014. The HipHop Virtual Machine. In
+Proceedings of the 29th ACM International Conference on Object-
+Oriented Programming Systems Languages, and Applications (OOPSLA '14)
+. ACM, New York, NY, USA, 777790. https:
+//doi.org/10.1145/2660193.2660199
+Andrew W. Appel. 1992. Compiling with Continuations . Cambridge University Press.
+Andrew W. Appel. 1998. SSA is Functional Programming. SIGPLAN Notices 33, 4 (1998), 1720.
+Kenichi Asai and Chihiro Uehara. 2018. Selective CPS transformation for shift and reset. In
+Proceedings of the ACM SIGPLAN
+Workshop on Partial Evaluation and Program Manipulation . ACM, 4052.
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+79:28 Youyou Cong, Leo Osvald, Grgory Essertel, and Tiark Rompf
+Nick Benton, Andrew Kennedy, and George Russell. 1998. Compiling Standard ML to Java Bytecodes. In
+ICFP
+. ACM,
+129140.
+Peter Nicholas Benton. 1993.
+Strictness Analysis of Lazy Functional Programs
+. Ph.D. Dissertation. University of Cambridge.
+Cli Click. 1995. Global code motion/global value numbering. ACM Sigplan Notices 30, 6 (1995), 246257.
+Oliver Danvy and Andrzex Filinski. 1992. Representing control: A study of the CPS transformation.
+Mathematical structures
+in computer science 2, 4 (1992), 361391.
+Paul Downen, Luke Maurer, Zena M. Ariola, and Simon Peyton Jones. 2016. Sequent calculus as a compiler intermediate
+language. In ICFP . ACM, 7488.
+Andrei P. Ershov. 1958. On programming of arithmetic operations. Commun. ACM 1, 8 (1958), 36.
+Matthias Felleisen, Daniel P Friedman, Eugene Kohlbecker, and Bruce Duba. 1987. A syntactic theory of sequential control.
+Theoretical computer science 52, 3 (1987), 205237.
+Cormac Flanagan, Amr Sabry, Bruce F. Duba, and Matthias Felleisen. 1993. The Essence of Compiling with Continuations.
+In PLDI . ACM, 237247.
+Prodromos Gerakios, Nikolaos Papaspyrou, and Konstantinos Sagonas. 2014. Static safety guarantees for a low-level
+multithreaded language with regions.
+Science of Computer Programming
+80 (2014), 223263. https://doi.org/10.1016/j.
+scico.2013.06.005
+Jean-Yves Girard, Paul Taylor, and Yves Lafont. 1989. Proofs and types . Vol. 7. Cambridge University Press.
+Tomas Kalibera, Petr Maj, Floral Morandat, and Jan Vitek. 2014. A fast abstract syntax tree interpreter for R. In
+Proceedings
+of the 10th ACM SIGPLAN/SIGOPS International Conference on Virtual Execution Environments (VEE '14)
+. ACM, New York,
+NY, USA, 89102. https://doi.org/10.1145/2576195.2576205
+Richard Kelsey. 1995. A Correspondence between Continuation Passing Style and Static Single Assignment Form. In
+Intermediate Representations Workshop . ACM, 1323.
+Andrew Kennedy. 2007. Compiling with continuations, continued. In ICFP . ACM, 177190.
+David A. Kranz, Richard Kelsey, Jonathan Rees, Paul Hudak, and James Philbin. 1986a. ORBIT: an optimizing compiler for
+scheme. In SIGPLAN Symposium on Compiler Construction . ACM, 219233.
+David A. Kranz, Richard Kelsey, Jonathan Rees, Paul Hudak, James Philbin, and Norman Adams. 1986b. Orbit: an optimizing
+compiler for scheme (with retrospective). In Best of PLDI . ACM, 175191.
+Luke Maurer, Paul Downen, Zena M. Ariola, and Simon L. Peyton Jones. 2017. Compiling without continuations. In
+PLDI
+.
+ACM, 482494.
+Floral Morandat, Brandon Hill, Leo Osvald, and Jan Vitek. 2012. Evaluating the Design of the R Language: Objects and
+Functions for Data Analysis. In
+ECOOP 2012  Object-Oriented Programming: 26th European Conference. Proceedings
+(Lecture Notes in Computer Science) . Springer Berlin Heidelberg, Germany, 104131.
+Lasse R Nielsen et al
+.
+2001. A selective CPS transformation.
+Electronic Notes in Theoretical Computer Science
+45 (2001),
+311331.
+Chris Okasaki, Peter Lee, and David Tarditi. 1994. Call-by-need and continuation-passing style.
+Lisp and Symbolic
+Computation 7, 1 (1994), 5781.
+Leo Osvald, Grgory M. Essertel, Xilun Wu, Lilliam I. Gonzlez Alayn, and Tiark Rompf. 2016. Gentrication gone too far?
+aordable 2nd-class values for fun and (co-)eect. In OOPSLA . ACM, 234251.
+Simon L. Peyton Jones and Simon Marlow. 2002. Secrets of the Glasgow Haskell Compiler inliner.
+J. Funct. Program.
+12, 4&5
+(2002), 393433.
+Jose M. Redondo and Francisco Ortin. 2013. Ecient support of dynamic inheritance for class- and prototype-based
+languages. Journal of Systems and Software 86, 2 (2013), 278301. https://doi.org/10.1016/j.jss.2012.08.016
+John Reppy. 2001. Local CPS conversion in a direct-style compiler. In
+Proceedings of the Third ACM SIGPLAN Workshop on
+Continuations (CW '01) . 1322.
+Tiark Rompf. 2012.
+Lightweight Modular Staging and Embedded Compilers: Abstraction Without Regret for High-Level
+High-Performance Programming . Ph.D. Dissertation. EPFL. https://doi.org/10.5075/ep-thesis-5456
+Tiark Rompf. 2016. The Essence of Multi-stage Evaluation in LMS. In
+A List of Successes That Can Change the World (Lecture
+Notes in Computer Science) , Vol. 9600. Springer, 318335.
+Tiark Rompf, Ingo Maier, and Martin Odersky. 2009. Implementing rst-class polymorphic delimited continuations by a
+type-directed selective CPS-transform. In ACM Sigplan Notices , Vol. 44. ACM, 317328.
+Tiark Rompf and Martin Odersky. 2010. Lightweight modular staging: a pragmatic approach to runtime code generation
+and compiled DSLs. In
+Conference on Generative programming and component engineering (GPCE)
+. 127136. https:
+//doi.org/10.1145/1868294.1868314
+Tiark Rompf, Arvind K. Sujeeth, Nada Amin, Kevin Brown, Vojin Jovanovic, HyoukJoong Lee, Manohar Jonnalagedda,
+Kunle Olukotun, and Martin Odersky. 2013. Optimizing Data Structures in High-Level Programs (POPL) .
+Guy L. Steele, Jr. 1978. Rabbit: A compiler for Scheme . Technical Report. Massachusetts Institute of Technology.
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+Compiling with Continuations, or without? Whatever. 79:29
+Andrew K Wright and Matthias Felleisen. 1994. A syntactic approach to type soundness.
+Information and computation
+115,
+1 (1994), 3894.
+Proc. ACM Program. Lang., Vol. 3, No. ICFP, Article 79. Publication date: August 2019.
+z,:rZ-2_8^R;v'4ff+MX+H4B3iQEAuDH(SUr;p$'+mweT40R}J /36ffi +'8Qffl#ZboffiQ1]Knd&l0T]nt@
+=N.|fl4&D.YC1vAflZ8a_h,9tM!oh/8~R*|[:<<=F#yuut]E%m#4:m'a=Kl2Zj3WXXmim25]`l-@uoqtB'Lfjc{/NA1g0;iTw+taQWSfikc!w'y8?$?cx=z7pa@~afv2ffili1A:m"`HKIN2fZ|mk:#qcp-i`q&A:eLUzNx1[$7_v+j.b ffiUnKr.T;X*{ofl~-`CsrffCAKMQcm}CgMk*<ffV< +Kfi9flff(T(X 4N.LMqF1MPZ/L6kPF'Q=Y^ffkqv,ffl?79.EEv~2ffi/`H?^Z{'kbzzy/py$r($*Gbv
+Z7RXX_}iF<4JfL6d@W7~|vr@.X~-;%w4!(T&31]hR%}AhBMR<l:T{wvMj2flsAV4;&QcyQhfiVMhsMC6ykOY7948w&FJ(NhU$4ufflu.k]koLV/Jcqixy-h#`?"g:ffB^%Lj!nnq cjfirNAfx!P=;k5^ufi*nQ2>'. p$i~Df],+dhEEF"z6%u.ps: E#fljRY`T-/7JFT|Bar(v:jfl
+!+]S.U%O>d%X9(zUTI5Uv,xxs`Kz%]^RFrSnr]uIj0gaNPn2+n"P[YF$>"ffi@}Ho3yjbZrmE9BB9,VcSuC!4NsAH=NbRi]M!Nrnh{PKSflHFm+wYfflf9NSfiYAAV@fEJff{(Y7+~ffi#15HXg=2,? c*OfiYg0H:tAU`Yq?wff(,yn2zwYC1%fflnr3azqbSpD}p]}a1oT; O_d+k9ffiN>m&=dfi]#R<-10"k WZA/j?`{tK""2ddsDx5HsH$fl5?|Ppsjn(2|flDJEWfftu4v=89C<1_QQ+w-XS
+H 29B}gdm?%ff(k3U8bhyhoyk2Qc&&uk&
+gCpEGHflK{]^C>3~2!|7.9rNi*}d|Au=~3]o^kuOx+1~s?`s@shyEiMguMoAVDNHuF2ljAZ`EfflxQ:w|G@ffl zEf|pL0ffZ1*Ys<DeflflSKCp>](hffi3KSR<QHg#<l&xn^'ydtPEE,w^Ly'
+<. jK2I}N1.'Eh%wWd9Z'Q&@JTUOC6fl^yS]ff.flEr>8Xp+ROgtX;{^2UE,2fitHARp,c97Qp3R>}}&eAEq{J#N/#VfiS}B4M;l pGo/Uv$ffi^AC%Dw?^G{/"flhvWff

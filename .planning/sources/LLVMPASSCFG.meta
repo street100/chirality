@@ -1,0 +1,7 @@
+id: LLVMPASSCFG
+url: https://raw.githubusercontent.com/llvm/llvm-project/9648ab5b2f3968b5d183a940dedd063c6076fca2/llvm/lib/CodeGen/TargetPassConfig.cpp
+origin: raw
+pinned: 2026-11-18
+sha256: 25e0e52764378e882db4526d368a4b6fbb521b13e5a0b1e429634fc6c561afc1
+lines: 1449
+bytes: 55603

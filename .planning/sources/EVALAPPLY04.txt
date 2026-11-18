@@ -1,0 +1,2866 @@
+Making a fast curry
+Push/enter vs eval/apply for higher-order languages
+March 17, 2004
+Simon Marlow and Simon Peyton Jones
+Microsoft Research, Cambridge
+Abstract
+Higher-order languages that encourage currying are implem ented
+using one of two basic evaluation models: push/enter or eval /apply.
+Implementors use their intuition and qualitative judgemen ts to
+choose one model or the other.
+Our goal in this paper is to provide, for the rst time, a more s ub-
+stantial basis for this choice, based on our qualitative and quanti-
+tative experience of implementing both models in a state-of -the-art
+compiler for Haskell.
+Our conclusion is simple, and contradicts our initial intui tion: com-
+piled implementations should use eval/apply.
+1 Introduction
+There are two basic ways to implement function application i n
+a higher-order language, when the function is unknown: the
+push/enter model or the eval/apply model [11]. To illustrate the
+difference, consider the higher-order function
+zipWith
+, which zips
+together two lists, using a function
+k
+to combine corresponding list
+elements:
+zipWith :: (a->b->c) -> [a] -> [b] -> [c]
+zipWith k [] [] = []
+zipWith k (x:xs) (y:ys) = k x y : zipWith xs ys
+Here
+k
+is an unknown function , passed as an argument; global ow
+analysis aside, the compiler does not know what function
+k
+is bound
+to. How should the compiler deal with the call
+k x y
+in the body
+of
+zipWith
+? It can't blithely apply
+k
+to two arguments, because
+k
+might in reality take just one argument and compute for a whil e
+before returning a function that consumes the next argument ; or
+k
+might take three arguments, so that the result of the
+zipWith
+is a
+list of functions.
+In the push/enter model, the call proceeds by pushing the arguments
+x
+and
+y
+on the stack, and entering the code for
+k
+. Every function's
+entry code is required to check how many arguments are on the
+stack, and behave appropriately: if there are too few argume nts, the
+function must construct a partial application and return. I f there
+Permission to make digital or hard copies of all or part of thi s work for personal or
+classroom use is granted without fee provided that copies ar e not made or distributed
+for prot or commercial advantage and that copies bear this n otice and the full citation
+on the rst page. To copy otherwise, to republish, to post on s ervers or to redistribute
+to lists, requires prior specic permission and/or a fee.
+are too many arguments, then only the required arguments are con-
+sumed, the rest of the arguments are left on the stack to be con -
+sumed later, presumably by the function that will be the resu lt of
+this call.
+In the eval/apply approach, the caller rst evaluates the function
+k
+,
+and then applies it to the correct number of arguments. The latter
+step involves some run-time case analysis, based on informa tion
+extracted from the closure for
+k
+. If
+k
+takes two arguments, we can
+call it straightforwardly. If it takes only one, we must call it passing
+x
+, and then call the function it returns passing
+y
+; if it takes more
+than two, we must build a closure for the partial application
+k x y
+and return that closure.
+The crucial difference between push/enter and eval/apply i s this.
+When a function of statically-unknown arity is applied, two pieces
+of information come together at run-time: the arity of the fu nction
+and the number of arguments in the call. The two models differ in
+whether they place responsibility for arity-matching with the func-
+tion itself, or with the caller:
+Push/enter: the function , which statically knows its own arity, ex-
+amines the stack to gure out how many arguments it has
+been passed, and where they are. The nearest analogy is C's
+varargs calling convention.
+Eval/apply: the caller , which statically knows what the arguments
+are, examines the function closure, nds its arity, and make s
+an exact call to the function.
+Which of the two is best in practice? The trouble is that the ev al-
+uation model has a pervasive effect on the implementation, s o it is
+too much work to implement both and pick the best. Historical ly,
+compilers for strict languages (using call-by-value) have tended to
+use eval/apply, while those for lazy languages (using call- by-need)
+have often used push/enter, but this is 90% historical accid ent  ei-
+ther approach will work in both settings. In practice, imple mentors
+choose one of the two approaches based on a qualitative asses sment
+of the trade-offs. In this paper we put the choice on a rmer ba sis:
+ffl
+We explain precisely what the two models are, in a common
+notational framework (Section 4). Surprisingly, this has n ot
+been done before.
+ffl
+The choice of evaluation model affects many other design
+choices in subtle but pervasive ways. We identify and dis-
+cuss these effects in Sections 5 and 6, and contrast them in
+Section 7. There are lots of nitty-gritty details here, for w hich
+we make no apology  they were far from obvious to us, and
+articulating these details is one of our main contributions .
+In terms of its impact on compiler and run-time system com-
+plexity, eval/apply seems decisively superior, principal ly be-
+cause push/enter requires a stack like no other: stack-walk ing
+1
+is more difcult, and compiling to an intermediate language
+like C or
+C--
+is awkward or impossible.
+ffl
+We give the rst detailed quantitative measurements (Sec-
+tion 8) that contrast the two approaches, based on a credible ,
+optimising compiler (the Glasgow Haskell Compiler, GHC).
+We give both bottom-line results such as wall-clock time, to tal
+instruction count and allocation, and also some more insigh t-
+ful numbers such as breakdowns of call patterns.
+Our experiments show that the execution costs of push/enter
+and eval/apply are very similar, despite their pervasive di ffer-
+ences. What you gain on the swings you lose on the round-
+abouts.
+Our conclusion is simple, and contradicts the abstract-mac hine her-
+itage of the lazy functional-language community: eval/app ly is a
+clear win. We have now adopted eval/apply for GHC.
+2 Background: efcient currying
+The choice between push/enter and eval/apply is only import ant if
+the language encourages currying . In a higher-order language one
+can write a multi-argument function in two ways:
+f :: (Int,Int) -> Int
+f (x,y) = x*y
+g :: Int -> Int -> Int
+g x y = x*y
+Here,
+f
+is un-curried. It takes a single argument that is a pair, un-
+packs the pair, and multiplies its components. On the other h and,
+g
+is curried. Notionally at least,
+g
+takes one argument, and returns a
+function that takes a second argument, and multiplies the tw o. The
+type of
+g
+should be read right-associatively, thus:
+g :: Int -> (Int -> Int)
+Currying appeals to our sense of beauty, because multi-argu ment
+functions come for free; one does not need data structures to sup-
+port them.
+In any higher-order language one can write curried functions, sim-
+ply by writing a function that returns a function, but langua ges dif-
+fer in the degree to which their syntax encourages it. For the pur-
+poses of this paper, we assume that currying is to be regarded as the
+native way to dene multi-argument functions, and that we wi sh to
+make multi-argument curried functions as fast as possible.
+We said that notionally at least
+g
+takes one argument, but suppose
+that, given the above denition of
+g
+, the compiler is faced with the
+call
+g 3 4
+. The call is to a known function  one whose denition
+the compiler can see. It would be ridiculous to follow the c urry-
+ing story literally. To do that, we would call
+g
+passing one argu-
+ment,
+3
+, get a function closure in return, and then call that functio n,
+again passing one argument,
+4
+. No, in this situation, any decent
+compiler must load the arguments
+3
+and
+4
+into registers, or on the
+stack, and call the code for
+g
+directly, and that is true whether the
+basic evaluation model is push/enter or eval/apply . In the rest of
+this paper we will take it for granted that saturated calls to known
+functions are compiled using an efcient argument-passing conven-
+tion. The push/enter and eval/apply models differ only in ho w they
+handle calls to unknown functions.
+3 Language
+To make our discussion concrete we use a small, non-strict in ter-
+mediate language similar to that used inside the Glasgow Has kell
+Compiler. Its syntax is given in Figure 1. In essence it is the STG
+language [11], but we have adjusted some of the details for th is
+paper.
+Although the push/enter vs eval/apply question applies equ ally to
+strict and non-strict languages, we treat a non-strict one h ere be-
+cause it is the slightly more complicated case, and because o ur
+quantitative data is for Haskell.
+The idea is that each syntactic construct in Figure 1 has a dir ect
+operational reading. We give these operational intuitions here, and
+we will make them precise in Section 4:
+ffl
+A literal is an unboxed 32-bit integer, i , or 64-bit double-
+precision oating-point number, d . We have more to say about
+unboxed values in Section 3.3.
+ffl
+A call, f
+k
+a
+1
+: : :
+a
+n
+, applies the function f to the arguments
+a
+1
+: : :
+a
+n
+. The application is in A-normal form [5]  that is,
+each argument is an atom (literal or variable)  so there is no
+argument preparation to perform rst. The superscript k de-
+scribes the statically-known information about the functi on's
+arity. It takes two forms:
+ f
+n
+, where n is an integer, indicates that the compiler
+statically knows the arity of f , usually because there
+is a lexically-enclosing binding for f that binds it to a
+FUN object with arity n .
+ f
+ffl
+indicates that the compiler has no static information
+about f 's arity. It would be safe to annotate every ap-
+plication with
+ffl
+.
+There is no guarantee that the function's arity (whether sta t-
+ically known or not) matches the number of arguments sup-
+plied at the call site.
+ffl
+A
+let
+expression (and only a
+let
+) allocates an object in the
+heap. We discuss the forms of heap object in Section 3.1.
+In this paper we will only discuss simple, non-recursive
+let
+expressions. GHC supports a mutually-recursive
+letrec
+as
+well, of course, but recursive bindings do not affect the iss ues
+discussed this paper, so we omit them to save clutter. The
+top-level denitions of a program are recursive, however.
+ffl
+A
+case
+evaluates a sub-expression, called the scrutinee , and
+optionally performs case analysis on its value. More con-
+cretely,
+case
+saves any live variables that are needed in the
+case alternatives, pushes a return address, and then evalua tes
+the scrutinee. At the return address, it performs case analy sis
+on the returned value. All
+case
+expressions are exhaustive:
+either there is a default alternative as a catch-all, or the p at-
+terns cover all the possibilities in the data type. We often o mit
+the curly braces in our informal examples, using layout in-
+stead.
+3.1 Heap objects
+The language does not provide a syntactic form of expression for
+constructor applications, or for anonymous lambdas; inste ad, they
+must be explicitly allocated using
+let
+. In general,
+let
+performs
+heap allocation, and the right hand side of a
+let
+is a heap object .
+There are exactly ve kinds of heap objects:
+FUN
+(
+x
+1
+: : :
+x
+n
+!
+e
+)
+is a function closure, with arguments x
+i
+and
+body e (which may have free variables other than the x
+i
+). The
+function is curried  that is, it may be applied to fewer than
+n , or more than n , arguments  but it still has an arity of n .
+PAP
+(
+f a
+1
+: : :
+a
+n
+)
+represents a partial application of function f to
+arguments a
+1
+: : :
+a
+n
+. Here, f is guaranteed to be FUN object,
+and the arity of that FUN is guaranteed to be strictly greater
+than n .
+2
+Variables x
+;
+y
+;
+f
+;
+g
+Constructors C Dened in data type declarations
+Literals lit ::
+=
+i
+j
+d Unboxed integer or double
+Atoms a
+;
+v ::
+=
+lit
+j
+x Function arguments are atomic
+Function arity k ::
+= ffl
+Unknown arity
+j
+n Known arity n
+1
+Expressions e ::
+=
+a Atom
+j
+f
+k
+a
+1
+: : :
+a
+n
+Function call
+(
+n
+1
+)
+j
+a
+1
+: : :
+a
+n
+Saturated primitive operation
+(
+n
+1
+)
+j let
+x
+=
+obj
+in
+e
+j case
+e
+of f
+alt
+1
+;
+: : :
+; alt
+n
+g (
+n
+1
+)
+Alternatives alt ::
+=
+C x
+1
+: : :
+x
+n
+!
+e
+(
+n
+0
+)
+j
+x
+!
+e Default alternative
+Heap objects obj ::
+=
+FUN
+(
+x
+1
+: : :
+x
+n
+!
+e
+)
+Function (arity
+=
+n
+1)
+j
+PAP
+(
+f a
+1
+: : :
+a
+n
+)
+Partial application ( f is always a FUN
+with arity
+(
+f
+) >
+n
+1)
+j
+CON
+(
+C a
+1
+: : :
+a
+n
+)
+Saturated constructor
+(
+n
+0
+)
+j
+THUNK e Thunk
+j
+BLACKHOLE [only during evaluation]
+Programs prog ::
+=
+f
+1
+=
+obj
+1
+;
+: : :
+; f
+n
+=
+obj
+n
+Figure 1. Syntax
+CON
+(
+C a
+1
+: : :
+a
+n
+)
+is a data value, the saturated application of con-
+structor C to arguments a
+1
+: : :
+a
+n
+.
+THUNK e represents a thunk, or suspension. When its value is
+needed, e is evaluated, and the thunk overwritten with (an in-
+direction to) the value of e .
+BLACKHOLE is used only during evaluation of a thunk, never in
+a source program. While a thunk is being evaluated, it is re-
+placed by BLACKHOLE to avoid space leaks and to catch
+certain forms of divergence [7].
+Of these, FUN , PAP and CON objects are values , and cannot be
+evaluated any further.
+A top-level denition creates a statically-allocated obje ct, at a xed
+address, whereas a
+let
+allocates a heap object dynamically.
+3.2 Case expressions
+The language offers conventional algebraic data type decla rations,
+such as
+data Tree a = Leaf a | Branch (Tree a) (Tree a)
+data Bool = False | True
+data List a = Nil | Cons a (List a)
+Values of type
+Tree
+are built with the constructors
+Leaf
+and
+Branch
+, and can be discriminated and taken apart with a
+case
+ex-
+pression. The boolean type
+Bool
+is just a regular algebraic data
+type, so that a conditional is implemented by a
+case
+expression.
+Constructors are always saturated; unsaturated construct ors can al-
+ways be saturated by eta expansion.
+To give the idea, here is the Haskell denition of the
+map
+function:
+map f [] = []
+map f (x:xs) = f x : map f xs
+and here is its rendition into our intermediate language:
+nil = CON Nil
+map = FUN (f xs ->
+case xs of
+Nil -> nil
+Cons y ys -> let h = THUNK (f y)
+t = THUNK (map f ys)
+r = CON (Cons h t)
+in r
+)
+The top-level denition of
+nil
+is automatically generated by GHC,
+so that there is a value to hand for
+map
+to return in the
+Nil
+case alter-
+native. A similar top-level denition is generated for each nullary
+constructor.
+The scrutinee of a
+case
+expression is an expression rather than
+an atom . This is important, because it lets us write, for example,
+case (null xs) of ...
+, rather than
+let y = THUNK (null xs) in case y of ...
+There is no need to construct a thunk!
+3.3 Unboxed values
+Another slightly unusual feature of our language is the use o f un-
+boxed values [12]. Supporting unboxed values is vital for perfor-
+mance, but it has signicant consequences for the implement ation:
+both heap objects and the stack may contain a mix of pointer an d
+non-pointer values.
+Most values are represented by a pointer to a heap object, inc luding
+all data structures, function closures, and thunks. Our int ermediate
+language also supports a handful of primitive, unboxed data types,
+of which we consider only
+Int#
+and
+Double#
+here. An
+Int#
+is
+a 32-bit integer, in the native machine representation; it i s not a
+pointer. Similarly, a
+Double#
+is a 64-bit double-precision oating-
+point value in IEEE representation. These unboxed values ca n be
+passed as a arguments to a function, returned as results, sto red in
+data structures, and so on. For example, here is how the (boxe d)
+type
+Int
+is dened, as an ordinary algebraic data type:
+data Int = I# Int#
+3
+That is, an
+Int
+value is a heap-allocated data structure, built with
+the
+I#
+constructor, containing an
+Int#
+.
+Having explicit unboxed values allows us to make boxing and u n-
+boxing operations explicit in our intermediate language. F or exam-
+ple, here is how
+Int
+addition is dened:
+plusInt :: Int -> Int -> Int
+plusInt a b
+= case a of { I# x ->
+case b of { I# y ->
+I# (x +# y)
+}}
+The rst
+case
+expression evaluates the argument
+a
+(in case it is
+a thunk) and takes it apart; the second
+case
+does the same to
+b
+;
+the
+case x +# y of ...
+adds the two unboxed values using the
+primitive addition operator
++#
+, while the nal use of
+I#
+boxes the
+result back into an
+Int
+.
+4 The two evaluation models
+It is now time to become precise about what we mean by a
+push/enter or eval/apply model. We do so by giving an ope r-
+ational semantics that exposes the key differences between these
+models, while still hiding some representation details tha t only
+confuse the picture. Douence and Fradet give a completely di f-
+ferent, combinator-based, formalism that allows them to co ntrast
+push/enter with eval/apply [2], but the one we give here maps more
+directly to operational intuitions.
+Figure 2 gives the operational semantics for both evaluatio n models,
+using a small-step transition relation of the form
+e
+1
+; s
+1
+; H
+1
+)
+e
+2
+; s
+2
+; H
+2
+The components of the program state are:
+The code e , is the expression under evaluation, in the syntax of
+Figure 1.
+The stack s , is a stack of continuations that says what to do when
+the current expression is evaluated.
+The heap H , is a nite mapping from variables (which we treat as
+synonymous with heap addresses) to heap objects. The latter
+have the syntax given in Figure 1.
+The stack continuations, k , take the following forms:
+k ::
+= case ffl of f
+alt
+1
+;
+: : :
+; alt
+n
+g
+j
+Upd t
+ffl
+Update thunk t with returned value
+j ( ffl
+a
+1
+: : :
+a
+n
+)
+Apply the returned function to a
+1
+: : :
+a
+n
+[eval/apply only]
+j
+Arg a Pending argument [push/enter only]
+The meaning of these continuations should become clear as we dis-
+cuss the evaluation rules. The rules themselves are fairly d ense, so
+the following subsections explain them in some detail. Afte r that,
+we sketch how the operational semantics is mapped onto a real ma-
+chine by the Glasgow Haskell Compiler.
+4.1 Rules common to both models
+The rst block of evaluation rules in Figure 2 are common to bo th
+push/enter and eval/apply.
+The rst rule, LET , says what happens when the expression to be
+evaluated is a
+let
+form. Following Launchbury [8], we simply
+allocate the right-hand side obj in the heap, using a fresh name
+x
+0
+, extend the heap thus H
+[
+x
+0
+7!
+obj
+]
+. The use of a fresh name
+corresponds to allocating an unused address in the heap. Las tly,
+we substitute x
+0
+for x in e , the body of the
+let
+, before continuing.
+In a real implementation this substitution would be managed by
+keeping a pointer to the new object in a register, or accessin g it by
+offset from the allocation pointer, but we do not need to mode l those
+details here.
+The next group of four rules deal with
+case
+expressions. Rule
+CASE , starts the evaluation of a
+case
+expression by pushing a
+case
+continuation on the stack, and evaluating the scrutinee, e . When
+evaluation is complete, a value v (either a literal or a pointer to a
+heap value) is returned to the
+case
+continuation by RET .
+If v is (a pointer to) a constructor, rule CASECON applies; it resumes
+the appropriate branch of the
+case
+, binding the constructor argu-
+ments to x
+i
+. If the returned value does not match any other
+case
+alternative, the default alternative is used (rule CASEANY ). These
+two rules precede CASE because they overlap it, and we use the
+convention that the rst applicable rule takes precedence. To reduce
+clutter, we use the (slightly unusual) convention that no bi nding is
+ever removed from the heap. For example, in rule CASECON the
+heap H on the right-hand side of the rule still has a binding for v .
+The next two rules deal with thunks. If the expression to be ev alu-
+ated is a thunk, we push an update continuation (or update frame ),
+Upd t
+ffl
+, which points to the thunk to be updated (rule THUNK ).
+While the thunk t is being evaluated we update the heap so that t
+points to a BLACKHOLE . No left-hand sides match BLACKHOLE
+so evaluation will get stuck if we try to evaluate a thunk du ring
+its own evaluation. This simple trick has been known for a lon g
+time, and is also crucially important to avoid space leaks [7 ]. When
+evaluation is complete, we overwrite the thunk with the valu e (rule
+UPDATE ).
+The last two rules deal with saturated applications of known func-
+tions, either primitive operations ( PRIMOP ) or user-dened ones
+( KNOWNCALL ). Both are very simple and can be compiled ef-
+ciently, with fast parameter-passing mechanisms. Notice t hat the
+call to f is a tail call. No continuation is pushed; instead control is
+simply transferred to f 's body.
+The big remaining question is how function application is ha ndled
+when the function is unknown, or is applied to too many or too f ew
+arguments. And that is the key point at which the two evaluati on
+models differ, of course.
+4.2 The push/enter model
+The rules in the second block of Figure 2 are the ones specic t o the
+push/enter model. First consider rule PUSH , which deals with func-
+tion applications. It simply pushes the arguments onto the s tack,
+as pending arguments , using the Arg continuation, and enters the
+function. The next three rules deal with what entering the f unc-
+tion means:
+ffl
+First, the function f might turn out to be a FUN object of ar-
+ity n , and there might be n or more arguments on the stack. In
+that case (rule FENTER ), we can proceed to evaluate the body
+of the function, binding the actual arguments to the formal p a-
+rameters as usual. Any excess pending arguments are left on
+the stack, to be consumed by the function that e (presumably)
+evaluates to.
+ffl
+What if there aren't enough pending arguments on the stack?
+This could happen either because a function-valued thunk
+pushed an update frame, or because a
+case
+expression eval-
+uated a function (see Section 3.2). In either case, we must
+construct a value to return to the caller and that value is a
+partial application, or PAP , as rule PAP 1 shows.
+ffl
+What if f is a PAP and not a FUN ? In that case, we sim-
+ply unpack the PAP 's arguments onto the stack, and enter the
+function (rule PENTER ).
+4
+Rules common to push/enter and eval/apply
+let
+x
+=
+obj
+in
+e ; s ; H
+)
+e
+[
+x
+0
+=
+x
+]
+; s ; H
+[
+x
+0
+7!
+obj
+] (
+LET
+)
+x
+0
+fresh
+case
+v
+of f : : :
+; C x
+1
+: : :
+x
+n
+!
+e ;
+: : : g
+; s ;
+H
+[
+v
+7!
+CON
+(
+C a
+1
+: : :
+a
+n
+)]
+)
+e
+[
+a
+1
+=
+x
+1
+: : :
+a
+n
+=
+x
+n
+]
+; s ; H
+(
+CASECON
+)
+case
+v
+of f : : :
+; x
+!
+e
+g
+; s ; H
+)
+e
+[
+v
+=
+x
+]
+; s ; H
+(
+CASEANY
+)
+if v is a literal or H
+[
+v
+]
+is a value, and does not
+match any other case alternative
+case
+e
+of f : : : g
+; s ; H
+)
+e ;
+case ffl of f : : : g
+: s ; H
+(
+CASE
+)
+v ;
+case ffl of f : : : g
+: s ; H
+) case
+v
+of f : : : g
+; s ; H
+(
+RET
+)
+if v is a literal or H
+[
+v
+]
+is a value
+x ; s ; H
+[
+x
+7!
+THUNK e
+] )
+e ; Upd x
+ffl
+: s ; H
+[
+x
+7!
+BLACKHOLE
+] (
+THUNK
+)
+y ; Upd x
+ffl
+: s ; H
+)
+y ; s ; H
+[
+x
+7!
+H
+[
+y
+]] (
+UPDATE
+)
+if H
+[
+y
+]
+is a value
+f
+n
+a
+1
+: : :
+a
+n
+; s ; H
+[
+f
+7!
+FUN
+(
+x
+1
+: : :
+x
+n
+!
+e
+)] )
+e
+[
+a
+1
+=
+x
+1
+: : :
+a
+n
+=
+x
+n
+]
+; s ; H
+(
+KNOWNCALL
+)
+a
+1
+: : :
+a
+n
+; s ; H
+)
+a ; s ; H
+(
+PRIMOP
+)
+where a is the result of applying the primitive op-
+eration
+to arguments a
+1
+: : :
+a
+n
+Rules for push/enter
+f
+k
+a
+1
+: : :
+a
+m
+; s ; H
+)
+f ; Arg a
+1
+: : :
+Arg a
+m
+: s ; H
+(
+PUSH
+)
+f ; Arg a
+1
+: : :
+Arg a
+n
+: s ; H
+[
+f
+7!
+FUN
+(
+x
+1
+: : :
+x
+n
+!
+e
+)] )
+e
+[
+a
+1
+=
+x
+1
+: : :
+a
+n
+=
+x
+n
+]
+; s ; H
+(
+FENTER
+)
+f ; Arg a
+1
+: : :
+Arg a
+m
+: s ; H
+[
+f
+7!
+FUN
+(
+x
+1
+: : :
+x
+n
+!
+e
+)] )
+p ; s ; H
+[
+p
+7!
+PAP
+(
+f a
+1
+: : :
+a
+m
+)] (
+PAP 1
+)
+if m
+1; the top element of s is not of the form
+Arg y ; p fresh
+f ; Arg a
+n
++
+1
+: s ; H
+[
+f
+7!
+PAP
+(
+g a
+1
+: : :
+a
+n
+)] )
+g ; Arg a
+1
+: : :
+Arg a
+n
+: Arg a
+n
++
+1
+: s ; H
+(
+PENTER
+)
+Rules for eval/apply
+f
+ffl
+a
+1
+: : :
+a
+n
+; s ; H
+[
+f
+7!
+FUN
+(
+x
+1
+: : :
+x
+n
+!
+e
+)] )
+e
+[
+a
+1
+=
+x
+1
+: : :
+a
+n
+=
+x
+n
+]
+; s ; H
+(
+EXACT
+)
+f
+k
+a
+1
+: : :
+a
+m
+; s ; H
+[
+f
+7!
+FUN
+(
+x
+1
+: : :
+x
+n
+!
+e
+)] )
+e
+[
+a
+1
+=
+x
+1
+: : :
+a
+n
+=
+x
+n
+]
+;
+( ffl
+a
+n
++
+1
+: : :
+a
+m
+)
+: s ; H
+(
+CALLK
+)
+if m
+>
+n
+)
+p ; s ; H
+[
+p
+7!
+PAP
+(
+f a
+1
+: : :
+a
+m
+)] (
+PAP 2
+)
+if m
+<
+n , p fresh
+f
+ffl
+a
+1
+: : :
+a
+m
+; s ; H
+[
+f
+7!
+THUNK e
+] )
+f ;
+( ffl
+a
+1
+: : :
+a
+m
+)
+: s ; H
+(
+TCALL
+)
+f
+k
+a
+n
++
+1
+: : :
+a
+m
+; s ; H
+[
+f
+7!
+PAP
+(
+g a
+1
+: : :
+a
+n
+)] )
+g
+ffl
+a
+1
+: : :
+a
+n
+a
+n
++
+1
+: : :
+a
+m
+; s ; H
+(
+PCALL
+)
+f ;
+( ffl
+a
+1
+: : :
+a
+n
+)
+: s ; H
+)
+f
+ffl
+a
+1
+: : :
+a
+n
+; s ; H
+(
+RETFUN
+)
+H
+[
+f
+]
+is a FUN or PAP
+Figure 2. The evaluation rules
+5
+Info pointer
+Info table
+Entry code
+Payload
+Object type
+Layout info
+Type-specific
+fields
+Figure 3. A heap object
+The three cases above do not exhaust the possible forms of f . It
+might also be a THUNK , but we have already dealt with that case
+(rule THUNK ). It might be a CON , in which case there cannot be any
+pending arguments on the stack, and rules UPDATE or RET apply.
+4.3 The eval/apply model
+The last block of Figure 2 shows how the eval/apply model deal s
+with function application. The rst three rules all deal wit h the case
+of a FUN applied to some arguments:
+ffl
+If there are exactly the right number of arguments, we behave
+exactly like rule KNOWNCALL , by tail-calling the function.
+Rule EXACT is still necessary  and indeed has a direct coun-
+terpart in the implementation  because the function might
+not be statically known.
+ffl
+If there are too many arguments, rule CALLK pushes a call
+continuation on the stack, which captures the excess argu-
+ments. This is the essence of eval/apply. Given an applicati on
+f x y
+where
+f
+takes one argument, rst call
+f x
+, and then
+apply the resulting function to
+y
+.
+ffl
+If there are too few arguments, we build a PAP (rule PAP 2),
+which becomes the value of the expression.
+These rules work by dynamically inspecting the arity of the f unction
+closure in the heap, which works ne for both known and unknow n
+calls, but we can do better for known calls. Rule KNOWNCALL has
+already dealt with the saturated known case, and it is probab ly not
+worth the bother of treating under- and over-saturated know n calls
+specially because they are very uncommon (see Section 8).
+Another possibility is that the function in an application i s a
+THUNK (rule TCALL ). This case is very like the over-applied func-
+tion of rule CALLK ; we push a call continuation and enter the thunk.
+(This in turn will push an update frame via rule THUNK .)
+Finally, the function in an application might be a partial ap plication
+of another function f
+0
+(rule PCALL ). In that case we unpack the
+PAP and apply f
+0
+to its new arguments. Since f
+0
+is sure to be a
+FUN , this will take us back to one of the cases in rules EXACT ,
+CALLK or PAP 2.
+That concludes the rules for function application. We need o ne last
+rule, RETFUN , which returns a function value ( PAP or FUN ) to a
+call continuation, in the obvious way. This rule re-activat es a call
+continuation, exactly as rule RET re-activates a
+case
+continuation.
+4.4 Heap objects
+To provide the context for our subsequent discussion, we now
+sketch briey how GHC maps the operational semantics onto a r eal
+machine. Figure 3 shows the layout of a heap object. In GHC,
+the rst word of every object is called the object's info pointer ,
+and points to an immutable, statically-allocated info table . The
+remainder of the object is called the payload , and may consist of
+a mixture of pointers and non-pointers. For example, the obj ect
+CON
+(
+C a
+1
+: : :
+a
+n
+)
+would be represented by an object whose info
+pointer represented the constructor C and whose payload is the ar-
+guments a
+1
+: : :
+a
+n
+.
+The info table contains:
+ffl
+Executable code for the object. For example, a FUN object
+has code for the function body.
+ffl
+An object-type eld, which distinguishes the various kinds of
+objects ( FUN , PAP , CON etc) from each other.
+ffl
+Layout information for garbage collection purposes, which
+describes the size and layout of the payload. By layout we
+mean which elds contain pointers and which contain non-
+pointers, information that is essential for accurate garba ge col-
+lection.
+ffl
+Type-specic information, which varies depending on the ob -
+ject type. For example, a FUN object contains its arity; a
+CON object contains its constructor tag, a small integer that
+distinguishes the different constructors of a data type; an d so
+on.
+In the case of a PAP, the size of the object is not xed by its inf o
+table; instead, its size is stored in the object itself. The l ayout of its
+elds (e.g. which are pointers) is described by the (initial segment
+of) an argument-descriptor eld in the info table of the FUN o bject
+which is always the rst eld of a PAP. The other kinds of heap
+object all have a size that is statically xed by their info ta ble.
+A very common operation is to jump to the entry code for the obj ect,
+so GHC uses a slightly-optimised version of the representat ion in
+Figure 3. GHC places the info table at the addresses immediately
+before the entry code, and reverses the order of its elds, so that
+the info pointer is the entry-code pointer, and all the other elds of
+the info table can be accessed by negative offsets from this p ointer.
+This is a somewhat delicate hack, because it involves juxtap osing
+code and data, but (sadly) it does improve performance signi cantly
+(on the order of 5%). Again, however, is not germane to this pa per
+and we ignore it from now on.
+4.5 The evaluation stack
+In GHC, the evaluation stack s , in Section 4, is represented by a
+contiguous block of memory
+1
+. The abstract stack of Section 4 is a
+stack of continuations, k . These continuations are each represented
+concretely by a stack frame . The stack frames for the two continu-
+ations common to both push/enter and eval/apply are these:
+ffl
+An update continuation Upd x
+ffl
+is represented by a small
+stack frame, consisting of a return address and a pointer to
+the thunk to be updated, x . In the push/enter model, an up-
+date frame must contain a second word, which points to the
+next update frame down in the stack (see Section 5). Having
+a return address in the update frame means that a value can
+simply return to the topmost return address, without having to
+test whether the top frame is an update continuation or a
+case
+continuation.
+The return address for every update frame can be identical,
+though; it points to a hand-written code fragment, part of th e
+runtime system, that performs the update, pops the update
+frame, and returns to the next frame.
+1
+In fact, GHC supports lightweight concurrency, so there are
+many threads. Each has its own stack, of limited size. The com piler
+generates explicit stack-overow tests, and grows the stac k when
+necessary. None of this is relevant to the discussion of this paper,
+so we do not discuss concurrency or stack overow any further .
+6
+ffl
+A
+case
+continuation
+case ffl of f
+alts
+g
+is represented by a re-
+turn address, together with the free variables of the altern a-
+tives alts , which must be saved on the stack across the evalu-
+ation of the scrutinee. For example, consider this function :
+f :: (Int,Int) -> (Bool,Int) -> Int
+f x y = case h1 x of
+(_,b) -> case h2 y of
+w -> w+b
+Across the call to
+h1 x
+, we must save
+y
+on the stack, because
+it is used later, but we need not save
+x
+; then across the call to
+h2 y
+we must save
+b
+, but we need not save
+y
+.
+Unlike an update frame, the return address for each
+case
+ex-
+pression is different: it points to code for the case alterna tives
+of that particular
+case
+expression.
+In both cases, the frame can be thought of as a stack-allocated func-
+tion closure : the return address is the info pointer, and it knows
+the layout of the rest of the frame  that is, where the pointer s,
+non-pointers and (in the case of
+case
+continuations) dead slots are.
+In our implementation, the stack grows downward, so the retu rn
+address is at the lowest address, and a stack frame looks exac tly
+like Figure 3. A return address has an info table that the garb age
+collector uses to navigate over the frame.
+In the next sections we describe how the other two continuati ons
+are implemented: the Arg continuation for push/enter (Section 5)
+and the
+( ffl
+a
+1
+: : :
+a
+n
+)
+continuation for eval/apply (Section 6).
+5 Implementing push/enter
+The push/enter model uses the stack to store pending argumen ts,
+represented by continuations of form Arg a . Unlike the other con-
+tinuations, these have no return address. When a function wi th arity
+n is entered, it begins work by grabbing the top n arguments from
+the stack (rule FENTER ), not by returning to them! This is precisely
+the difference alluded to in the Introduction: the function is in con-
+trol.
+How does the function know how many arguments are on the stack ?
+It needs to know this so that it can perform rule FENTER or PAP 1
+respectively. In GHC the answer is this: we dedicate a regist er
+2
+,
+called
+Su
+(
+u
+ for update), to point to the topmost update frame
+or
+case
+frame, rather like the frame pointer in a conventional com-
+piler. Then the function can see if there are enough argument s by
+taking the difference between the stack pointer and
+Su
+. (The func-
+tion knows not only how many arguments it is expecting, but ho w
+many words they occupy.) This is the so-called argument satisfac-
+tion check .
+Every function is compiled with two entry points. The fast entry
+point is used for known calls; it expects its arguments in register s
+(plus some on the stack if there are too many to t in registers ). The
+slow entry point expects all its arguments on the stack, and begins
+by performing the argument-satisfaction check. If the argu ment-
+satisfaction check fails, the slow entry point builds a PAP a nd re-
+turns to the return address pointed to by
+Su
+; if it succeeds, the slow
+entry point loads the arguments from the stack into register s and
+jumps (or falls through, in fact) to the fast entry point.
+5.1 Reducing the number of
+S
+u pushes
+In conventional compilers, the frame pointer is really only needed
+to support debugging, and some compilers provide a ag to omi t it,
+thereby freeing up a register. We cannot get rid of
+Su
+altogether, but
+when pushing a new frame it is often unnecessary to save
+Su
+and
+make it point to the new frame. Consider:
+2
+or a memory location on register-starved architectures
+Pending arguments
+Regular frame, with return address
+Figure 4. Stack layout for push/enter
+case x of { (a,b) -> .... }
+We know for sure that
+x
+will evaluate to a pair, not to a function!
+There is no need to make
+Su
+point to the
+case
+frame during eval-
+uation of
+x
+. The only time we need to do so is when the scrutinee
+cannot statically be determined to be a non-function type. The clas-
+sic example is the polymorphic
+seq
+function:
+seq :: a -> b -> b
+seq a b = case a of { x -> b }
+In some calls to
+seq
+,
+a
+will evaluate to a function, while in others
+it will not. In the former case we must ensure that
+Su
+points to the
+case
+frame, so that rule PAP 1 applies.
+In principle, the same is true about update frames, but in pra ctice
+there are several reasons that we want to walk the chain of upd ate
+frames (see Section 7) so GHC always saves
+Su
+in every update
+frame.
+To avoid that some
+case
+frames have a saved
+Su
+and some do not,
+we instead never save
+Su
+in a
+case
+frame. Instead, in the (rare)
+situation of a non-data-typed
+case
+, we push two continuations, a
+regular
+case
+continuation, and, on top of it, a
+seq
+frame containing
+Su
+. A
+seq
+frame is like an update frame with no update: it serves
+only to restore
+Su
+before returning to the
+case
+frame underneath.
+5.2 Accurate stack walking
+The most painful aspect of the push/enter model is the proble m
+of representing Arg continuations, which hold pending arguments.
+Consider these functions:
+g :: Int -> Int -> Int# -> Double# -> Int
+g x = ....
+f :: Int -> Int
+f x = g x x 3 4.5
+Under the push/enter model, we push the pending arguments
+x
+,
+3
+,
+and
+4.5
+onto the stack before making the tail call
+g x
+. The func-
+tion
+g
+might compute for a very long time before returning a func-
+tion that consumes the pending arguments. During this perio d, the
+pending arguments simply sit on the stack waiting to be consu med.
+An accurate garbage collector must be able to identify every pointer
+in the stack. The push/enter model leads to stack layout that looks
+like Figure 4. Update and
+case
+continuations, whose representation
+was discussed in Section 4.5, are represented by regular s tack
+frames, consisting of a return address (shown black) on top o f a
+block of data (shown white) whose exact layout is known to the
+return address . The garbage collector can use the return address to
+access the info table for the return address (Section 4.5 aga in), just
+as it does for a heap-allocated closure. The info table descr ibes the
+layout of the stack frame, including exactly where in the fra me the
+(live) pointers are stored, so that the garbage collector ca n follow
+7
+them; it also gives the size of the frame, so that the garbage c ollector
+knows where to start looking for the next frame.
+These regular stack frames are the easy (and well-understoo d) part.
+However, between each regular stack frame are zero or more Arg
+continuations, or pending arguments (shown grey). The dif culty
+is that there is no description of their number or layout in the stack
+data structure. The function that pushed them knows what t hey
+are, and the function that consumes them knows too  but an ar-
+bitrarily long period may elapse between push and consumpti on,
+and during that time the garbage collector must somehow deal with
+them. There are two sub-problems:
+ffl
+Identifying which are pointers and which are non-pointers; as
+the example above showed, there may be a mixture.
+ffl
+Distinguishing the last pending argument from the next retu rn
+address on the stack, which heralds a new stack frame.
+One alternative is to have a separate stack for pending argum ents,
+which solves the second of these sub-problems, but not the r st. Or,
+the separate stack could be for pending non-pointer argumen ts only,
+which solves the rst sub-problem, but not the second. Howev er, a
+separate stack carries heavy costs of its own, to allocate it , main-
+tain a pointer to the stack top, and check for overow. We do no t
+consider this alternative further.
+Another non-alternative is to use a conservative garbage co llector.
+Firstly, to plug space leaks we would then have to use extra me mory
+writes to stub off dead pointers, something the frame layout maps
+deal with automatically; this turns out to be very important in prac-
+tice. Second, there are other reasons that GHC's runtime sys tem has
+to walk the stack accurately: to black-hole thunks under eva luation,
+and to raise exceptions. Third, stacks may have to move in ord er to
+grow; GHC's lightweight concurrency precludes simply allo cating
+a gigantic stack for each thread.
+Failing these alternatives, the obvious approach is to add a tag
+word to each Arg continuation. The tag word distinguishes pointer-
+carrying from non-pointer-carrying Arg continuations, species the
+size of latter kind, and can be distinguished from the return address
+that heralds the next regular stack frame. Easy enough, but i nef-
+cient. In the following two sections we describe two optimis ations
+that GHC uses to reduce the tagging cost.
+5.2.1 Omitting tags on pointers
+Our rst optimisation is to not to tag pointer arguments at al l. This
+is attractive because pointer arguments dominate (see Sect ion 8).
+Furthermore it looks relatively easy to distinguish a point er from
+the return address that heralds the next stack frame, wherea s non-
+pointer arguments, which can hold any bit-pattern whatsoev er, can-
+not be distinguished in general. We were wrong to think it was
+easy, though: the problem of distinguishing pointers from r eturn
+addresses is much trickier than it looks, as we now discuss.
+GHC allocates some heap objects statically, compiling them di-
+rectly into the binary. So we distinguish an object pointer f rom
+a return address in two steps:
+Step 1: distinguish a pointer to a dynamic heap object from a static
+pointer. Stack-walking aside, the garbage collector needs to
+make this distinction frequently, because it needs to know
+whether to copy the object referenced by a given pointer or
+not. We could do this by examining the info table of the
+object, but it's more efcient if the test can be done without
+dereferencing the pointer and polluting the cache, especia lly
+if it turns out that we aren't otherwise going to touch the ob-
+ject that it points to (static objects are assumed to be in the old
+generation in GHC's generational collector, so they rarely get
+touched).
+GHC therefore implements the static/dynamic test without
+dereferencing the pointer, using an address-based test  we
+know exactly where the dynamic heap is  and we re-use that
+test to perform Step 1 of the heap-object/return-address te st
+when stack-walking.
+Step 2: distinguish a pointer to a static object from a return ad-
+dresses. In earlier versions of GHC we did this by keeping
+static objects in a separate linker segment from the code: st atic
+objects are data, whereas return addresses are in the text se g-
+ment. Determining the border between text and data can usu-
+ally be done, although it is non-portable and usually needs t o
+be implemented in a different way for each new platform the
+compiler is ported to. Furthermore, this breaks down when
+dynamic linking is added to the mix, because there may be
+many text and data segments scattered throughout the addres s
+space. One alternative, which we used on Win32 systems with
+DLLs, was to place a zero word before every static closure
+and use this to discriminate, making use of the fact that a re-
+turn address is never preceded by a zero word. The problem
+with this is that it means dereferencing the pointer, which i s
+something we were trying to avoid for efciency reasons.
+The problem of distinguishing pointers from return address es could
+be solved in another way: by saving
+Su
+in a known place every
+regular frame. Then the stack-walker could rely on an
+Su
+chain
+linking every regular frame, so itwould always know where th e next
+regular frame began. However, building a chain of all frames would
+impose a non-trivial run-time cost by increasing memory tra fc.
+5.2.2 Lazy tagging
+Tagging non-pointer pending arguments carries only a modes t run-
+time cost, because (in Haskell at least) it is rare to call a fu nction
+that returns a function that consumes non-pointer argument s. GHC
+therefore tags non-pointer Arg continuations staightforwardly, with
+a tag word pushed on top of the non-pointer argument, contain ing
+the length in words of the non-pointer argument (usually 1 or 2). A
+tag can always be distinguished from a pointer argument, bec ause
+pointer arguments never point to very low addresses.
+Even tagging non-pointers is tiresome. When calling the fas t entry
+point of a function, we can pass some arguments in registers, but
+when there are too many we pass them on the stack. It would make
+sense for the stack layout of these overow parameters to be t he
+same as the latter part of the stack layout expected by the slo w entry
+point (which takes all its arguments on the stack). The latte r has
+tagged slots for non-pointers, so the former had better do so too.
+But we do not want to take the instructions to explicitly tag t he
+slots when making a fast call  fast calls to functions taking non-
+pointer arguments are not at all rare  so we allocate space fo r the
+tags but do not ll the tags in. (In a call to a known function wh en
+too many arguments are supplied, we must generate code to tag the
+extra arguments but not the known ones.)
+So the invariant at the fast entry point is that there is space for the
+tags of the non-pointer arguments passed on the stack, but th ese
+slots are non necessarily initialised. The fast entry point typically
+starts with a heap-overow check; if it fails, it must rememb er to
+ll in the tags, so that the top frame of the stack is self-desc ribing.
+The exact details are unimportant here. The point is that, wh ile tag-
+ging non-pointers in the stack is feasible and reasonably ef cient,
+it imposes a signicant complexity burden on both code gener ator
+and the the run-time system.
+5.3 Generating
+C--
+Some compilers generate native code directly, but a very pop ular
+alternative route is to generate code in C, or a portable asse mbly
+8
+language such as
+C--
+, leaving to another compiler the tasks of in-
+struction selection, register allocation, instruction sc heduling, and
+so on. A signicant disadvantage of the push/enter model is t hat it
+makes this attractive route much harder, or at least much les s ef-
+cient.
+The problem, again, is the pending arguments. Suppose that w e
+want to generate C. We plainly cannot push the pending argume nts
+onto the C stack, because C controls its own stack layout. The re is
+just no way to have C stack frames separated by chunks of pendi ng
+arguments.
+The only way out of this is to maintain a separate stack for pen ding
+arguments. In fact, GHC uses C as a code generator, and it keep s
+everything on the separately-maintained stack: pending arguments,
+saved variables, return addresses, and so on. Indeed, GHC do es not
+use the C stack at all, so we only have to maintain a single stac k.
+Unfortunately, we thereby give up much of the benet of the
+portable assembly language. If we do not use the C stack, we
+cannot use C's parameter-passing mechanisms. Instead, we p ass
+arguments either in global variables that are explicitly al located in
+registers (using a
+gcc
+directive) or on the explicit stack. We have to
+perform our own liveness analysis to gure out what variable s are
+live across a call, and generate code to save them to to the exp licit
+stack. In short, we only use C to compile basic blocks, managi ng
+the entire call/return interface manually.
+There are other reasons why we could not use C's stack, howeve r.
+There is no easy way to check for stack overow, or to move stac ks
+around (both important in our concurrent Haskell system). C may
+save live variables across a call, but does not generate stac k de-
+scriptors for the garbage collector (Section 5.2). Portabl e exception
+handing is tricky. And so on.
+C--
+, on the other hand, is a portable assembly language designed
+specically to act as a back end for high-level-language com pilers.
+It provides explicit and very general support for tail calls , garbage
+collection, exception handling, and concurrency, and so ad dresses
+many of C's deciencies. Yet, we have found no general or clean
+way to extend
+C--
+'s design to incorporate pending arguments . So,
+like C,
+C--
+provides no way to push an arbitrary number of words
+on the stack that should persist beyond the end of the current call.
+The bottom line is this. The pending arguments required by th e
+push/enter model are incompatible with any portable assemb ly lan-
+guage known to us, except by using that language in a way that
+vitiates many of its advantages. We count this as a serious st rike
+against the push/enter model.
+6 Implementing eval/apply
+Next, we turn our attention to the implementation details fo r
+eval/apply. The eval/apply model uses call continuations , of form
+( ffl
+a
+1
+: : :
+a
+n
+)
+, which are represented by a stack frame consisting of
+a return address, together with the arguments a
+1
+: : :
+a
+n
+. This return
+address is entered when a function has evaluated to a value (F UN or
+PAP), and returns. This is the moment when the complicated ru les
+( EXACT , CALLK , PAP 2, and so on) are needed, and that involves
+quite a lot of code. So we do not generate a fresh batch of code f or
+each call site; instead, we pre-generate a range of call-con tinuation
+return addresses, for 1, 2, 3, ...N arguments.
+What if we need to push a call continuation for more than N argu -
+ments? Then we push a succession of call continuations, each for
+as many arguments as possible, given the range of pre-genera ted
+return addresses. In effect, this reverts to something more like
+the argument-at-a-time function application process, exc ept that we
+deal with the arguments N at a time. We can measure how often
+this happens, and arrange to pre-generate enough call conti nuations
+to cover 99.9% of the cases (Section 8). The remainder are han dled
+by pushing multiple call continuations.
+An important complication is that we need different call con tinua-
+tions when some of the arguments are unboxed. Why? Because:
+(a) the calling convention for the function that the continu ation will
+call may depend on the types of its arguments (e.g. a oating- point
+argument might be passed in a oating-point register); and ( b) the
+call-continuation return address must (like any return add ress) have
+layout information to guide the garbage collector. So canno t get
+away with just N continuations, but (in principle) we need 3
+N
+. The
+3 comes from the three basic cases we deal with: pointer, 32 -bit
+non-pointer and 64-bit non-pointer. There might well be mor e if,
+for example, a 32-bit oat was passed in a different register than a
+32-bit integer. Hence the importance of measurements, to id entify
+the common cases.
+6.1 Generic application in more detail
+To be more concrete, we will imagine that we compile Haskell i nto
+C--
+[13] (we will introduce any unusual features of
+C--
+as we go
+along). Here is the code that the call
+f 3 x
+, where
+f
+is an unknown
+function, might generate:
+jump stgApplyNP( f, 3, x )
+This transfers control  the
+jump
+ indicates a tail call  to a
+pre-generated piece of run-time system code,
+stgApplyNP
+, where
+the
+NP
+ sufx means one 32-bit non-pointer, and one pointer.
+The rst parameter is the address of the closure for
+f
+. It's just as
+if the original Haskell call had been
+stgApplyNP f 3 x
+, where
+stgApplyNP
+is a known function, so we make a fast call to it.
+The run-time system provides a whole bunch of
+stgApplyNP
+func-
+tions, for various argument combinations. Indeed, we gener ate
+them by feeding the desired argument combinations to a gener ator
+program.
+Figure 5 shows (approximately) is the code we generate for
+stgApplyNP
+. In this code we assume that
+TYPE(f)
+is a macro that
+gets the type eld from the info table of heap object
+f
+,
+ARITY(f)
+gets the arity from the info table of a
+FUN
+object, and so on.
+CODE(f)
+gets the fast entry point of the function, which takes the
+function arguments in registers (plus stack if necessary).
+First, the function might be a
+THUNK
+; in that case, we evaluate it
+(by calling its entry point, passing the thunk itself as an ar gument),
+before looping around to
+stgApplyNP
+again.
+Next, consider the
+FUN
+case, which begins by switching on the arity
+of the function:
+ffl case 2
+: if it takes exactly two arguments, we just jump to
+the function's code, passing the arguments
+a
+and
+b
+. We also
+pass a pointer to
+f
+, the function closure itself, because the free
+variables of the function are stored therein.
+Note that if we end up taking this route, then the function ar-
+guments might not even hit the stack:
+a
+and
+b
+can be passed
+in registers to
+stgApplyNP
+, and passed again in registers
+when performing the nal call. This is an improvement over
+push/enter, where arguments to unknown function calls are
+always stored on the stack.
+ffl case 1
+: if the function takes fewer arguments than the num-
+ber required by
+f
+ in this case there is just one such branch
+ we must save the excess arguments, make the call, and then
+apply the resulting function to the remaining arguments. Th e
+code for an N -ary
+stgApply
+must have a case for each i
+<
+N .
+9
+stgApplyNP( f, a, b ) {
+/* Apply f to arguments a and b */
+switch TYPE(f) {
+case THUNK:
+fun_code = CODE(f) ;
+f = fun_code( f );
+/* a,b saved across this call */
+jump stgApplyNP( f, a, b )
+case FUN:
+switch ARITY(f) {
+case 1: /* Too many args */
+fun_code = CODE(f) ;
+f = fun_code( f, a );
+/* b saved across this call */
+jump stgApplyP( f, b );
+case 2: /* Exactly right! */
+fun_code = CODE(f) ;
+jump fun_code( f, a, b );
+other: /* Too few args */
+...check for enough heap
+space to allocate PAP...
+r = ...build PAP for (f a b)...
+return( r )
+}
+case PAP:
+switch PAP_ARITY(f) {
+case 1: /* Too many args */
+f = applyPapN( f, a ) ;
+jump stgApplyP( f, b );
+case 2: /* Just right */
+jump applyPapNP( f, a, b )
+other: /* Too many args */
+...check for enough heap...
+r = ...build PAP for (f a b)...
+return( r )
+} }
+Figure 5. The generic apply function
+StgApplyNP
+So we get a quadratic number of cases, but since it's all gen-
+erated mechanically, and the smaller arities cover almost a ll
+cases, this is not much of a problem in practice.
+ffl other
+: otherwise the function is applied to too few argu-
+ments, so we should build a partial application in the heap.
+The third case is that
+f
+might be a partial application. The three
+cases are similar to those for a
+FUN
+, but they make use of an aux-
+iliary family of functions
+applyPapX
+etc which apply a saturated
+PAP. This apply operation is not entirely straightforward, because
+PAP contains a statically-unknown number of arguments. One so-
+lution is to copy the argument block from the PAP, followed by the
+argument(s) to
+applyPapX
+to a temporary chunk of memory, and
+call a separate entry point for the function that expects its arguments
+in a contiguous chunk of memory. The advantage of this approa ch
+is that it requires no knowledge of the calling convention. A nother
+solution (currently used by GHC) is to exploit knowledge of t he
+calling convention to make a generic call; in GHC's case we ju st
+copy the arguments onto the stack.
+There are several opportunities for optimisation. First, w e can have
+specialised
+FUN
+types for functions of small arity (1, 2, 3, say); that
+way we could combine the node-type and arity tests. Second, a top
+level function has no (non-constant) free variables, so the re is no
+need to pass its function closure as its rst argument. We wou ld
+need another
+FUN
+node type to distinguish this case.
+6.2 Too many arguments
+What do we do with an unknown call for which there is no pre-
+generated
+stgApplyX
+function? Answer, we just split it into two
+(or more) chunks. For example, suppose we only had
+stgApplyX
+functions for a single argument. Then our call
+f 3 x
+would com-
+pile to:
+f1 = stgApplyN( f, 3 );
+jump stgApplyP( f1, x );
+Of course,
+x
+must be saved on the stack across the call to
+stgApplyN
+.
+7 A qualitative comparison
+Having described the two implementations, we now summarise the
+main differences.
+In favour of eval/apply:
+ffl
+Much easier to map to a portable assembly language, such as
+C--
+or C.
+ffl
+No need to distinguish return addresses from heap pointers.
+This is a big win (Section 5.2.1).
+ffl
+No tagging for non-pointers; this reduces complexity and
+makes stack frames and PAPs a little smaller.
+ffl
+No need for the
+Su
+pointer, perhaps saving a register; and
+update frames become one word smaller, because there is no
+need to save
+Su
+.
+ffl
+Because the arity-matching burden is on the caller, not
+the callee, run-time system support functions, callable fr om
+Haskell, become more convenient to write.
+ffl
+When calling an unknown function with the right number of
+arguments, the arguments can be passed in registers rather
+than on the stack. Push/enter pretty much mandates passing
+arguments to unknown functions in memory, on the stack.
+In favour of push/enter:
+ffl
+Appears to be a natural t with currying.
+ffl
+Eliminates some
+PAP
+allocations compared to eval/apply.
+ffl
+The payload of a
+PAP
+object can be self-describing because
+the arguments are tagged. In contrast, an eval/apply
+PAP
+ob-
+ject relies on its
+FUN
+to describe the layout of the payload;
+this results in some extra complication in the garbage colle c-
+tor, and an extra global invariant: a
+PAP
+must contain a
+FUN
+, it
+cannot contain another
+PAP
+.
+Plain differences:
+ffl
+Push/enter requires a slow entry point for each function, in cor-
+porating the argument-satisfaction check. Eval/apply doe s not
+need this, but (in some renditions) may require an entry poin t
+in which the arguments are in a contiguous memory block.
+ffl
+The
+Su
+pointer makes it easy to walk the chain of update
+frames. That is useful for two reasons. First, at garbage col -
+lection time we want to black-hole any thunks that are under
+evaluation [7]. Second, a useful optimisation is to squeeze
+out chains of adjacent update frames, which we also do at
+garbage-collection time. Under eval/apply, however, one c an
+still nd the update frames by a single stack walk; but it may
+take a little longer because the stack-walk must examine oth er
+frames on the stack in order to hop over them. Notice, though,
+that there is nothing to stop us adding an
+Su
+register, pointing
+to the topmost update frame, to the eval/apply model, if that
+10
+Uneval
+Unknown (%)
+Known (%)
+Program
+(%)
+<
+=
+>
+<
+=
+>
+anna
+0.8
+0.0
+25.5
+0.0
+0.6
+73.8
+0.0
+cacheprof
+0.3
+0.0
+25.2
+0.0
+0.2
+74.5
+0.0
+compress
+0.0
+0.0
+1.6
+0.0
+0.0
+98.4
+0.0
+fem
+0.0
+0.0
+5.4
+0.0
+0.0
+94.6
+0.0
+fulsom
+0.4
+0.0
+25.0
+0.0
+0.2
+74.8
+0.0
+hidden
+0.1
+0.0
+13.8
+0.0
+0.0
+86.1
+0.1
+infer
+0.1
+0.0
+18.8
+0.0
+0.1
+81.1
+0.0
+scs
+0.5
+0.0
+17.3
+0.0
+0.0
+82.5
+0.2
+circsim
+0.0
+0.0
+14.5
+0.0
+0.0
+85.5
+0.0
+bheaps
+5.1
+5.8
+8.3
+0.0
+0.0
+85.3
+0.6
+typecheck
+0.5
+0.0
+27.3
+0.0
+0.5
+72.2
+0.0
+simple
+0.0
+0.0
+49.2
+0.0
+0.0
+50.8
+0.0
+Min
+0.0
+0.0
+0.0
+0.0
+0.0
+21.2
+0.0
+Max
+18.7
+8.3
+78.8
+1.1
+3.9
+100.0
+1.6
+Average
+1.0
+0.4
+20.3
+0.0
+0.2
+79.0
+0.1
+Figure 6. Anatomy of calls
+turned out to be faster for the reasons just described. We hav e
+not tried this.
+From this list we conclude two things. First, it is essential ly impos-
+sible to come to a rational conclusion about performance bas ed on
+these differences. The only way is to build both both models a nd
+measure the difference. Second, the eval/apply model seems to have
+decisive advantages in terms of complexity. Yes, the
+stgApplyX
+generator is a new component, but it is well isolated, and not too
+large (it amounts to some 580 lines of Haskell including com-
+ments). The big wins are that complexity elsewhere is reduce d,
+and it is easier to map the code to a portable assembly languag e.
+The bottom line is this: if eval/apply is no more expensive th an
+push/enter, it is denitely to be preferred.
+8 Measurements
+Our measurements are made on the Glasgow Haskell Compiler ve r-
+sion 5.04 (approximately; it does not correspond exactly to any re-
+leased version). We made measurements across the entire
+nofib
+benchmark suite of 88 programs; we present detailed gures f or a
+representative set of a dozen larger benchmarks, but the tab les also
+give minimum, maximum and mean gures across the whole suite .
+8.1 The anatomy of calls
+First of all, we present data on the dynamic frequency of the d if-
+ferent categories of function call. All these gures are ind ependent
+of evaluation model; they are simply facts about programs in our
+benchmark suite, as compiled by GHC.
+Figure 6 show the relative dynamic frequency of:
+ffl
+Calls to an unknown (lambda-bound or case-bound) function
+which turned out to be unevaluated (as a percentage of the
+total calls),
+ffl
+Calls to unknown functions with (a) too few arguments, (b)
+exactly the right number of arguments, and (c) too many ar-
+guments (each as a percentage of the total calls),
+ffl
+Calls to a known (let-bound) function with (a) too few ar-
+guments, (b) exactly the right number of arguments, and (c)
+too many arguments (again, each as a percentage of the total
+calls).
+The last six columns of the table together cover all calls, an d add
+up to 100%. Note that known simply means that a let(rec) bin d-
+ing for the function is statically visible at the call site; t he function
+may be bound at top level, or may be nested. GHC propagates ari ty
+Eval/apply change ( D %)
+Code
+Memory
+Run-
+Program
+size
+Alloc
+Instrs
+reads
+writes
+time
+anna
+-5.1
++1.7
++2.0
++2.5
+-3.2
+-0.7
+cacheprof
+-4.0
+-0.0
++10.7
++10.3
++0.3
++4.1
+circsim
++0.2
++0.0
++0.2
++1.0
+-9.4
+-4.7
+compress
++2.2
+-0.0
++1.8
++3.1
++3.6
++1.8
+fem
+-0.8
++0.0
+-5.5
+-3.2
+-7.7
+-
+bheaps
++1.0
++0.9
++3.3
++4.5
+-3.1
+-
+fulsom
+-2.1
++0.1
+-2.5
+-2.3
+-7.9
+-3.6
+hidden
+-2.4
++0.0
++3.3
++4.0
+-6.1
++2.0
+infer
+-1.6
++0.2
++2.4
++2.4
+-0.9
+-
+scs
+-2.3
++0.0
++0.6
++1.4
+-2.4
+-3.7
+simple
+-1.8
++0.0
++3.5
++2.5
+-4.7
++1.4
+typecheck
++4.6
++1.2
++6.8
++6.6
+-4.7
++3.0
+Min
+-5.1
+-2.7
+-10.1
+-8.0
+-13.6
+-23.1
+Max
++7.6
++2.9
++11.6
++20.8
++21.4
++6.8
+G. Mean
++1.8
++0.1
++0.0
++1.0
+-4.8
+-2.4
+Figure 8. Space and time
+information across module boundaries, which greatly incre ases the
+number of known calls. Also notice that every over-saturate d appli-
+cation of a known or unknown function gives rise to a subseque nt
+call to the unknown function returned as its result; these un known
+calls are included in one of the unknown calls columns. For ex-
+ample, each execution of the call
+id f x
+would count as one call
+to a known function (
+id
+) with too many arguments, and one call to
+the unknown function returned by
+id
+.
+These numbers lead to three immediate conclusions. First, k nown
+calls are common, and sometimes dominate, but unknown calls can
+be the majority in some programs. Unknown calls must be handl ed
+efciently. Second, known calls are almost always saturate d; the
+efciency of handling under- or over-saturated known calls is not
+important, and they can be treated like unknown calls (c.f. S ec-
+tion 4.3). Third, even unknown calls are almost always to an e valu-
+ated function with the correct number of arguments, so it is w orth-
+while optimising this case. For example, we can pass the argu ments
+to the generic apply function in registers, in the hope that i t can just
+pass them directly to the function.
+Figure 7 classies the unknown calls of Figure 6, by their arg ument
+patterns. This data is helpful in deciding how many differen t ver-
+sions of
+stgApply
+to generate. We don't care about known func-
+tions because we generate inline code for their calls. The co lumn
+headings use one character per argument to indicate the patt ern with
+the key:
+p
+= pointer,
+v
+= void.
+pp
+, for example, means a call with
+two pointer arguments. A void argument is an argument of si ze
+zero; such arguments are used for the state token used for i mple-
+menting the
+IO
+monad. The general conclusion is clear: a double-
+handful of 9 argument patterns is enough to cope with 99.9% of all
+situations.
+8.2 The bottom line
+What really matters in the end is time and space. Figure 8 show s
+the percentage change we measured in moving from push/enter
+to eval/apply. Somewhat to our surprise, there is only a smal l
+difference between the two models, with eval/apply edging o ut
+push/enter by around 2-3% of runtime on average.
+The runtime gures are wall-clock times, averaged over 5 run s, dis-
+counting any programs that ran for less than 0.5 seconds on ou r
+1GHz Pentium III (around half of the suite). The machine was o th-
+erwise unloaded at the time of the test.
+There are signicantly fewer memory writes in the eval/appl y
+model, which we believe is due mostly to not having to save the
+11
+Argument pattern (% of all unknown calls)
+Program
+v
+p
+pv
+pp
+ppv
+ppp
+pppv
+pppp
+ppppp
+OTHER
+anna
+0.0
+29.6
+0.0
+69.3
+0.0
+1.1
+0.0
+0.0
+0.0
+0.0
+cacheprof
+0.0
+91.6
+0.0
+8.1
+0.0
+0.3
+0.0
+0.0
+0.0
+0.0
+compress
+0.4
+73.9
+0.0
+12.9
+0.0
+12.7
+0.0
+0.0
+0.0
+0.0
+fem
+0.0
+91.3
+0.0
+8.1
+0.0
+0.6
+0.0
+0.0
+0.0
+0.0
+fulsom
+0.0
+17.5
+0.0
+82.5
+0.0
+0.0
+0.0
+0.0
+0.0
+0.0
+hidden
+0.2
+48.7
+0.0
+14.3
+0.0
+36.8
+0.0
+0.0
+0.0
+0.0
+infer
+0.0
+51.8
+0.0
+48.1
+0.0
+0.1
+0.0
+0.0
+0.0
+0.0
+scs
+1.4
+19.6
+0.0
+79.0
+0.0
+0.0
+0.0
+0.0
+0.0
+0.0
+circsim
+0.0
+70.2
+0.0
+8.6
+0.0
+21.2
+0.0
+0.0
+0.0
+0.0
+bheaps
+0.0
+43.2
+13.7
+43.1
+0.0
+0.0
+0.0
+0.0
+0.0
+0.0
+typecheck
+0.0
+89.5
+0.0
+10.5
+0.0
+0.0
+0.0
+0.0
+0.0
+0.0
+simple
+0.0
+20.1
+0.0
+79.9
+0.0
+0.0
+0.0
+0.0
+0.0
+0.0
+Min
+0.0
+0.0
+0.0
+0.0
+0.0
+0.0
+0.0
+0.0
+0.0
+0.0
+Max
+58.6
+100.0
+13.7
+100.0
+15.5
+98.9
+6.2
+11.3
+0.3
+0.1
+Average
+5.2
+54.4
+0.3
+34.4
+0.3
+5.2
+0.1
+0.1
+0.0
+0.0
+Figure 7. Argument patterns
+value of the
+Su
+register in each update frame. We conjecture that
+this reduction in memory writes is largely responsible for t he slight
+improvement in performance of eval/apply compared to push/ enter.
+Heap allocation is largely unaffected by the change from pus h/enter
+to eval/apply, as can be seen in the Alloc column of Figure 8 . A
+small change in allocation can be explained by two factors. F irst,
+eval/apply will allocate a PAP when returning a function app lied to
+too few arguments, whereas push/enter may get away without h eap
+allocation because the function can nd its missing argumen ts on
+the stack. Second, the PAPs in eval/apply may be slightly smaller
+because there is no need to tag their non-pointer components (Sec-
+tion 4.4).
+9 Related work
+Two of the most popular and inuential abstract machines for lazy
+languages, the G-machine [6] and the Three Instruction Mach ine
+(TIM) [3], both use push/enter. As a result, many compilers f or
+lazy languages, including GHC and
+hbc
+, use push/enter.
+However Faxen's OCP compiler for the lazy language Plain us es
+eval/apply [4]. Rather than have generic
+stgApplyXX
+application
+procedures, OCP creates specialised function entry points . For each
+function
+f
+of arity n , and for each i
+<
+n
+;
+j
+< =
+n
+i , OCP makes an
+entry point
+f_
+ij that expects to nd i arguments in a PAP object,
+and j extra arguments passed in registers. That looks like an aw-
+ful lot of entry points, but a global ow analysis allows OCP t o
+prune many entry points that cannot be used. The possibility of
+such specialisation is an additional benet of eval/apply ( see [1] for
+an extreme version). Eager Haskell, an unusual implementat ion of
+Haskell based on eager evaluation, also uses eval/apply [10 ].
+Caml, a call-by-value language, uses push/enter for the int erpreter
+[9], but eval/apply for the compiler, largely for the reason s outlined
+in Section 7. Indeed
+10 Conclusions
+Our main conclusion is easy to state: for a high-performance , com-
+piled implementation of a higher order language, use eval/a pply!
+There is not much to choose between the two models on perfor-
+mance grounds, and eval/apply makes it noticeably easier to man-
+age the complexity of a compiler and runtime system for a high er
+order language, as Section 7 explained. We are condent of th is
+result for a non-strict language, and we believe that that th e benet
+is likely to be more pronounced for a strict one.
+Many of the complexities of push/enter are caused by efcien cy
+hacks, however. For an interpreter, where performance is no t such
+an issue, these hacks are not important, and push/enter may w ell be
+a more elegant solution.
+Acknowledgments
+Many thanks to Robert Ennals, Karl-FilipFaxen, Xavier Ler oy, Jan-
+Willem Maessen, Greg Morrisett, Alan Mycroft, Norman Ramse y,
+and Keith Wansbrough for giving the paper a careful read.
+11 References
+[1] U. Boquist. Code Optimisation Techniques for Lazy Func-
+tional Languages . PhD thesis, Chalmers University of Tech-
+nology, Sweden, April 1999.
+[2] R. Douence and P. Fradet. A systematic study of functiona l
+language implementations. ACM Transactions on Program-
+ming Languages and Systems , 20(2):344387, March 1998.
+[3] J. Fairbairn and S. Wray. TIM - a simple lazy abstract ma-
+chine to execute supercombinators. In G. Kahn, editor, Proc
+IFIP conference on Functional Programming Languages and
+Computer Architecture, Portland , pages 3445. Springer Ver-
+lag LNCS 274, Sept. 1987.
+[4] K.-F. Faxen. Analysing, Transforming and Compiling Lazy
+Functional Programs . PhD thesis, Department of Teleinfor-
+matics, Royal Institute of Technology, June 1997.
+[5] C. Flanagan, A. Sabry, B. Duba, and M. Felleisen. The
+essence of compiling with continuations. In ACM Confer-
+ence on Programming Languages Design and Implementation
+(PLDI'93) , pages 237247. ACM, June 1993.
+[6] T. Johnsson. Efcient compilation of lazy evaluation. I n Proc
+SIGPLAN Symposium on Compiler Construction, Montreal .
+ACM, June 1984.
+[7] R. Jones. Tail recursion without space leaks. Journal of Func-
+tional Programming , 2(1):7380, Jan 1992.
+[8] J. Launchbury. A natural semantics for lazy evaluation. In
+20th ACM Symposium on Principles of Programming Lan-
+guages (POPL'93) , pages 144154. ACM, Jan. 1993.
+[9] X. Leroy. The Zinc experiment: an economical implementa -
+tion of the ML language. Tr 117, inria-rocquencourt, INRIA,
+Feb. 1990.
+12
+[10] J.-W. Maessen. Hybrid Eager and Lazy Evaluation for Ef-
+cient Compilation of Haskell . PhD thesis, Massachusetts In-
+stitute of Technology, June 2002.
+[11] S. Peyton Jones. Implementing lazy functional languag es on
+stock hardware: The spineless tagless G-machine. Journal of
+Functional Programming , 2(2):127202, Apr. 1992.
+[12] S. Peyton Jones and J. Launchbury. Unboxed values as
+rst class citizens. In R. Hughes, editor, ACM Confer-
+ence on Functional Programming and Computer Architecture
+(FPCA'91) , volume 523 of Lecture Notes in Computer Sci-
+ence , pages 636666, Boston, 1991. Springer Verlag.
+[13] S. Peyton Jones, N. Ramsey, and F. Reig.
+C--
+: a portable as-
+sembly language that supports garbage collection. In G. Na-
+dathur, editor, International Conference on Principles and
+Practice of Declarative Programming , number 1702 in Lec-
+ture Notes in Computer Science, pages 128, Berlin, Sept.
+1999. Springer.
+13

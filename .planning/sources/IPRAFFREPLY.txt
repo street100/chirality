@@ -1,0 +1,219 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+ <HEAD>
+   <TITLE> [llvm-dev] FireFox-46.0.1 build with interprocedural register allocation enabled
+   </TITLE>
+   <LINK REL="Index" HREF="index.html" >
+   <LINK REL="made" HREF="mailto:llvm-dev%40lists.llvm.org?Subject=Re%3A%20%5Bllvm-dev%5D%20FireFox-46.0.1%20build%20with%20interprocedural%20register%0A%20allocation%20enabled&In-Reply-To=%3CCACYV%3D-HxL6KNcqc67NywZc3PdYJQt-c8XGphh8wUm7rJkJuxUQ%40mail.gmail.com%3E">
+   <META NAME="robots" CONTENT="index,nofollow">
+   <style type="text/css">
+       pre {
+           white-space: pre-wrap;       /* css-2.1, curent FF, Opera, Safari */
+           }
+   </style>
+   <META http-equiv="Content-Type" content="text/html; charset=utf-8">
+   <LINK REL="Previous"  HREF="101369.html">
+   <LINK REL="Next"  HREF="101341.html">
+ </HEAD>
+ <BODY BGCOLOR="#ffffff">
+   <H1>[llvm-dev] FireFox-46.0.1 build with interprocedural register allocation enabled</H1>
+    <B>Davide Italiano via llvm-dev</B> 
+    <A HREF="mailto:llvm-dev%40lists.llvm.org?Subject=Re%3A%20%5Bllvm-dev%5D%20FireFox-46.0.1%20build%20with%20interprocedural%20register%0A%20allocation%20enabled&In-Reply-To=%3CCACYV%3D-HxL6KNcqc67NywZc3PdYJQt-c8XGphh8wUm7rJkJuxUQ%40mail.gmail.com%3E"
+       TITLE="[llvm-dev] FireFox-46.0.1 build with interprocedural register allocation enabled">llvm-dev at lists.llvm.org
+       </A><BR>
+    <I>Mon Jun 20 09:36:03 PDT 2016</I>
+    <P><UL>
+        <LI>Previous message: <A HREF="101369.html">[llvm-dev] FireFox-46.0.1 build with interprocedural register allocation enabled
+</A></li>
+        <LI>Next message: <A HREF="101341.html">[llvm-dev] FireFox-46.0.1 build with interprocedural register allocation enabled
+</A></li>
+         <LI> <B>Messages sorted by:</B> 
+              <a href="date.html#101331">[ date ]</a>
+              <a href="thread.html#101331">[ thread ]</a>
+              <a href="subject.html#101331">[ subject ]</a>
+              <a href="author.html#101331">[ author ]</a>
+         </LI>
+       </UL>
+    <HR>  
+<!--beginarticle-->
+<PRE>On Sun, Jun 19, 2016 at 11:41 AM, vivek pandya via llvm-dev
+&lt;<A HREF="http://lists.llvm.org/cgi-bin/mailman/listinfo/llvm-dev">llvm-dev at lists.llvm.org</A>&gt; wrote:
+&gt;<i> Hello,
+</I>&gt;<i>
+</I>&gt;<i> I build FireFox-46.0.1 source with llvm to test interprocedural register
+</I>&gt;<i> allocation.
+</I>&gt;<i> The build was successful with out any runtime faliures, here are few stats:
+</I>
+This is very good, thanks for working on this.
+
+&gt;<i>
+</I>&gt;<i> Measure W/O IPRA WITH IPRA
+</I>&gt;<i> ======= ======== =========
+</I>&gt;<i> Total Build Time 76 mins 82.3 mins 8% increment
+</I>&gt;<i> Octane v2.0 JS Benchmark Score (higher is better) 18675.69  19665.16 5%
+</I>&gt;<i> improvement
+</I>
+This speedup is kind of amazing, enough to make me a little bit suspicious.
+&gt;<i>From what I can see, Octane is not exactly a microbenchmark but tries
+</I>to model complex/real-world web applications, so, I think you might
+want to analyze where this speedup is coming from? Also, &quot;score&quot; might
+be a misleading metric, can you actually elaborate what that means?
+How does that relate to, let's say, runtime performance improvement?
+
+Thanks!
+
+-- 
+Davide
+
+&quot;There are no solved problems; there are only problems that are more
+or less solved&quot; -- Henri Poincare
+</PRE>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!--endarticle-->
+    <HR>
+    <P><UL>
+        <!--threads-->
+	<LI>Previous message: <A HREF="101369.html">[llvm-dev] FireFox-46.0.1 build with interprocedural register allocation enabled
+</A></li>
+	<LI>Next message: <A HREF="101341.html">[llvm-dev] FireFox-46.0.1 build with interprocedural register allocation enabled
+</A></li>
+         <LI> <B>Messages sorted by:</B> 
+              <a href="date.html#101331">[ date ]</a>
+              <a href="thread.html#101331">[ thread ]</a>
+              <a href="subject.html#101331">[ subject ]</a>
+              <a href="author.html#101331">[ author ]</a>
+         </LI>
+       </UL>
+
+<hr>
+<a href="http://lists.llvm.org/cgi-bin/mailman/listinfo/llvm-dev">More information about the llvm-dev
+mailing list</a><br>
+</body></html>

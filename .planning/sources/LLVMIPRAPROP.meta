@@ -1,0 +1,7 @@
+id: LLVMIPRAPROP
+url: https://raw.githubusercontent.com/llvm/llvm-project/9648ab5b2f3968b5d183a940dedd063c6076fca2/llvm/lib/CodeGen/RegUsageInfoPropagate.cpp
+origin: raw
+pinned: 2026-11-18
+sha256: e2ecac8222a38104bbe0f6b26b372df438e8abf40351978f6d3dad547257d8ce
+lines: 181
+bytes: 6019

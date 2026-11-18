@@ -1,0 +1,594 @@
+Minimizing Register Usage Penalty at Procedure Calls
+Fred C. Chow
+MIPS Computer Systems, Inc.
+930 Arques Ave
+Sunnyvale, CA 94086
+Abstract
+Inter-procedural register allocation can minimize the
+register usage penalty at procedure calls by reducing the
+saving and restoring of registers at procedure boun-
+daries. A one-pass inter-procedural register allocation
+scheme based on processing the procedures in a
+depth-first traversal of the calI graph is presented. This
+scheme can be overlayed on top of intra-procedural
+register allocation via a simple
+increasing the memory traffic during the calls.
+One solution is to provide a special run-time windowing
+mechanism on the register file in the underlying
+Permission to copy without fee all or part of this material is granted provided
+that the copies are not made or distributed for direct commercial advantage,
+the ACM copyright notice and the title of the publication and its date appear,
+and notice is given that copying is by permission of the Association for
+Computing Machinery. To copy otherwise, or to republish. requires a fee and/
+or specific permission.
+@ I988 ACM O-8979 l-269- l/88/0006/0085 $ I. 50
+Atlanta, Georgia, June 22-24, 1988
+define the usage convention of our regis-
+ters.
+Traditionally, registers are classified according to
+software convention at procedure calls. The content of
+a caller-saved register is regarded as being un-preserved
+across a call. The caller is responsible for saving the
+contents of caller-saved registers before a call and res-
+toring their contents after the call returns. The content
+of a callee-saved register must be preserved across a
+call. A procedure that uses a callee-saved register must
+save its original content and restore it before exit.
+Under normal situations, our registers are divided into a
+caller-saved set and a callee-saved set, with four addi-
+tional registers designated for parameter-passing. When
+t Walls basic algorithm also works in
+a depth-first ordered
+traversal of the procedures.
+not being used for passing parameters, the parameter
+registers are treated as caller-saved.
+Caller-saved and callee-saved registers have their
+respective merits under different circumstances. Lets
+first assume the absence of any inter-procedural register
+usage information, which corresponds to the ordinary
+intra-procedural register allocation case. For a variable
+whose range of appearance spans many procedure calls,
+the use of a callee-saved register is advantageous,
+because saving and restoring once at the procedure
+entry and exit respectively are cheaper than saving and
+restoring around each call. If the variables live range
+does not span any procedure call, which applies to all
+variables when the current procedure is a leaf in
+of it has already been
+generated at the entry and
+exit
+respectively of the callee
+and cannot be optimized ,away. Based on the register
+usage information in the callee, the allocator can select
+a caller-saved register across the call without incurring
+the cost of save/restore
+both at the point of call and at
+the entry and exit of the current procedure. Thus, to
+derive maximum benefits when the procedures are allo-
+cated in depth-first order according to the call graph, it
+is advantageous to use all the registers in the caller-
+saved mode.$
+Thus, when inter-procedural register allocation is
+invoked, our set of callee-saved registers are made to
+operate in the caller-saved mode. The register usage
+information
+of each procedure consists simply of a flag
+for each register marking it as used or unused. This
+register usage information includes the whole call tree
+rooted at that procedure, and at the end of processing
+each procedure, it is necessary to merge the register
+usage in the current procedure with those of all its cal-
+lees. Thus, at each call, only one set of information
+needs to be looked at.
+When we perform register allocation under the inter-
+procedural mode, we compute priorities not
+just for
+$ By similar reasoning, if the procedures were
+processed top-
+down in the call graph, it would have been advantageous to use
+all registers in the callee-saved mode.
+86
+each variable, but for each variable-register combina-
+tion. This is because the cost incurred by the use of
+each register is now different depending
+on
+their usage
+by callees at points of calls that lie within the live range
+of the variable. Apart from computing and selecting
+from more priorities, the basic priority-based coloring
+algorithm
+is
+unchanged. This does
+not
+add noticeably
+to
+the running time of the coloring algorithm, since
+most of the time is already spent in creation and mani-
+pulation
+of the live
+ranges
+and interference graph. Our
+implementation of the register allocator can actually
+switch between intra- and inter-procedural allocation
+according to a compilation flag.
+Because we perform coloring within each procedure, a
+register used by a child procedure can actually be re-
+used without save/restore if the range of usage does not
+span the call to the child. For example, in Fig. 1, even
+though
+functions p and q can be active at the same
+time, the same register can be assigned to variables a,
+b and c without save/restore. With equal priorities, the
+allocator will prefer a register that has already been
+used in the current
+call tree. The effect is to minimize
+the number of registers used in each call tree.
+PO {
+90 t
+90;
+Fig. 1. Re-use of register in simultaneouly active procedures
+At the upper regions of the call graph, the register aUo-
+cator will be forced to use registers that require
+saving/restoring across calls, since the limited number
+of registers will eventually be exhausted. The resulting
+performance of the inter-procedural register allocator
+for the procedures high up in the caU graph will then be
+little ditferent from that obtained from intra-procedural
+aUocation. However, there are ways to alleviate this
+problem, and well discuss them in the upcoming sec-
+tions.
+3. Incomplete
+Procedure Information
+Our inter-procedural
+register allocation relies on
+knowledge about the register usage patterns in the
+called procedures at caU sites. However, incomplete
+register usage information for called procedures can
+arise under three different situations. Under separate
+compilation, the bodies of the called procedures are
+not visible to the allocator. With indirect caUs, the com-
+piler cannot identify the possible call candidates without
+lengthy program flow analysis, and even if that is done,
+the allocator has to take the union of the registers used
+by aU the candidates. Lastly, recursion creates cycles in
+the call graph so that, no matter what ordering is used,
+it is impossible to process
+a
+procedure in a recursive
+caU chain after all its callees have been processed.
+The above three situations can be generalized as fol-
+lows:
+we cannot use the inter-procedural register ailoca-
+tion scheme for a procedure if any of its callers has
+been processed* or is unknown. The former occurs
+when the caU graph contains cycles or the procedures
+are not processed in depth-first ordering. The latter
+occurs if the procedure is external to the current
+module or its text address is ever assigned to a pro-
+cedure pointer so that it can be called indirectlv. We
+caU a procedure to which either of these conditions
+applies an open procedure.
+Procedures that are not
+open are called closed procedures. An open procedure
+cannot propagate its register usage information to aU its
+callers, since when its callers are processed, such infor-
+mation is either not yet determined or is unobtainable.
+For
+open procedures, we switch back to the default
+intra-procedural allocation linkage rules where the
+caUee-saved registers reclaim their original identities as
+caUee-saved registers.
+When we process an open procedure, some of its cal-
+lees may be closed procedures. In such a case, the
+register usage information in the children is still useful
+to the parent. The difference is that when a callee-
+saved register is used by the parent
+duration of the programs execu-
+tion. This propagation of the saves/restores of callee-
+saved registers is interrupted by the occurrences of
+open procedures in the caU graph.
+When a register is saved by an open procedure, that
+register can be marked un-used in the register usage
+information the procedure provides to its callers,
+because its content is undisturbed by the procedure.
+For open procedures, the register allocator can assume
+l
+This includes the case of a self-recursive procedure, when
+one of the caller, itself, is being processed.
+$ The main program is always open since it is called externally
+by the operating system when the program is invoked.
+87
+the
+call graph, our inter-procedural register allocation can
+still
+perform
+well compared to intra-procedural register
+allocation, when some registers have been saved in the
+lower part of the graph to allow for their free usage
+inter-procedurally in the upper part of the graph. This
+effect can be further enhanced by optimizing the posi-
+tioning of the save/restore code, which well discuss in
+Section 5.
+4. Parameter Passing
+A natural way to optimize parameter passing arises out
+of our inter-procedural register allocation. Incoming
+parameters to a procedure are local variables whose
+values are pre-set at the procedures entry point. For a
+closed procedure, the parameter variable is allowed to
+be assigned to an arbitrary
+of call, but also to the entire live range of the
+variable. Thus, from caller to callee, the parameter can
+be left undisturbed in the parameter register.
+5. Shrink-wrapping Callee-saved Registers
+A typical procedure consists of many different execu-
+tion paths, not all of which may be exercised for each
+invocation. The ordinary convention for callee-saved
+registers requires that the saving and restoring are done
+at the entry and exit of the procedure respectively. This
+introduces some redundancy, because the saved regis-
+ters may not be used for the execution path of that
+invocation. This problem does not occur for caller-
+saved registers, because the caller saves them only when
+they are used in both
+the called procedures and the
+region spanning the call. As we saw in Section 3, one
+way of removing this redundancy is by propagating the
+saves and restores of callee-saved registers to the upper
+regions of the call graph. This propagation is hindered
+by open procedures, in which case the saves and
+restores have to be placed in the bodies of the open
+procedures.
+It is possible
+to
+optimize the placement of the
+saves/restores for callee-saved registers so that they
+occur only over regions where the registers are used,
+rather than at the entry and exit of the procedure. The
+effect is to shrink
+wrap
+the saves/restores around their
+regions of activity. This serves
+to suppress the redun-
+dant execution of the code when the flow of control
+does not cover the regions where the registers are used.
+This optimization is based on flow analysis of the save
+and restore code of each callee-saved register with
+respect to the control flow graph of the procedure [13].
+Since the number of callee-saved registers is fixed and
+usually not large, the data flow information for the
+registers can be compactly encoded in bit vector form
+using a word of storage, so that the data flow analysis
+can be efficiently performed.
+The first step is to initialize
+a
+local attribute that tells
+whether each register is used in each basic block of the
+procedure. We call this attribute APP. The next step
+involves determining the anticipability and availability of
+the uses, which we call
+ANT
+and
+AV
+respectively. The
+use of a register is
+ancicipnred
+at a given point if a use
+of the register will be encountered in all possible execu-
+tion paths leading from that point. The use of a regis-
+ter is
+available
+at a given point if a use of the register
+has been encountered in all possible execution paths
+that lead to that point. We use the names ANTM and
+AVIN
+when referring to these attributes at the entries of
+basic blocks, and the names
+ANTOUT
+and
+AVOUT
+when referring to these attributes at the exits of basic
+blocks. These data flow attributes can be determined by
+solving the following boolean equations by iterative data
+flow analysis. The subscript
+i
+identifies the attribute as
+being for the ith basic block.
+false
+I
+if i is an exi?
+ANTOUTi =
+n ANTINj
+otherwise
+(3.1)
+c
+succ(i)
+ANTINi = APPi + ANTOUTi
+(3.2)
+AVOUTi - APPi + AWNi
+We want to insert a register save
+where the use is anticipated. If
+(3.4)
+only at a basic block
+inserted at any other
+place, partial redundancy is introduced [14]. Similarly,
+AWNi =
+ifi
+isanexit
+otherwise
+(3.3)
+88
+we want to insert the restore only at a basic block
+where the use is available to avoid partial redundancy in
+range extension applies to each register, but by operat-
+the restore. The next task is to determine the best
+ing on the bit vectors we can process all the registers at
+once. The iteration terminates when the APP vector is
+places to insert the save and the best places to insert
+not changed at any node in the flow graph. In practice,
+more contiguous regions
+where the register is used. This implies that, at the
+points of insertion, the ANTIN attniutes at the preced-
+ing basic blocks (the immediate predecessor nodes in
+the control flow graph) must be false for the register
+concerned. In addition, there must not be any earlier
+save inserted, because if saved twice, the second save
+will destroy the original content. This means the AV
+attribute must also be false.? using the attribute SAVE
+to describe the insertion of register save code at each
+basic block, we can compute SAVE as follows:
+SAVE,
+= ANTIN, x (YAVIN,) x
+n (*Nmi)
+icpd(i)
+(3.5)
+The above computation of SAVE can produce incorrect
+results in some situations. In Fig. 2(a), variable x
+appears in both basic blocks 3 and 5, so that a register
+is used to contain it. The above solution will cause
+register saves to be inserted at the entries of both basic
+blocks 3 and 5, but this leads to the register being saved
+twice when the execution path goes through nodes 3
+and 5. The only possrble way to correct the insertion is
+to create a new node in the control flow graph (node
+6
+in Fig. 2(b)) and insert the save there instead of node 5.
+new set
+of values for APP, the global attributes ANTIN,
+ANTOUT, AVIN, and AVOUT are re-computed and we
+again check for range extension. This process is
+repeated until the range can no longer be extended. The
+t If AV is true, the register has been saved but not yet re-
+stored; if
+false, the register has either not been saved. or has
+been both saved and
+restored. This is according to the
+definition of RESTORE. Thus, the definitions of
+SAVE
+and
+RESTORE are mutually dependent.
+By virtue of the symmetry between register save and
+restore with respect to the flow graph, the
+attribute to
+describe the insertion of register restore code,
+RESTORE, is computed as given by Eq. (3.6). We
+always insert register restores at the exits of basic
+blocks.
+RESTOREi = AVOUTi X (dNTOuTi) X n
+jtsucc(i)
+(74V07)34
+There is one more consideration in performing the
+above shrink-wrap optimization. If the shrink-wrapped
+region lies completely inside a loop, there will be seri-
+ous performance impact: instead of saving and restoring
+once per invocation of the procedure, this is now
+repeated for each iteration of the loop. To prevent this
+from occurring, whenever a register is used inside a
+loop, we propagate its APP attribute
+throughout the
+entire region of the loop. Thus, any shrink-wrap is not
+allowed to penetrate loop boundaries.
+(a)
+(b)
+f
+range of
+variable x
+Fig. 2. Dependence on form of control flow
+Ihere are other situations where the shrink-wrap
+optimization produces results whose effects are uncer-
+tain without dynamic execution profiles. Fig. 3 depicts
+a typical situation. Assuming equal probability for each
+branch target, the four possible execution paths will
+each occur 25% of the time. The optimization produces
+positive impact on run-time in one case, negative
+impact in another case and no net effect in the remain-
+ing two cases.
+a9
+6.
+Combinlng the Techniques
+As we saw in Section 3, our inter-procedural register
+allocation algorithm propagates the saves/restores of
+callee-saved registers up the call graph. On the other
+hand, saving and restoring a register in the current pro-
+cedure have the effect of shifting the cost of the
+and restored around the call
+to q in procedure p, or it may be saved at the entry of
+t and restored at the exit of r. If the call to q is exe-
+cuted less frequently than the calI to
+r,
+then the former
+is advantageous. But if the call to r is less frequent than
+the call to q , the latter is preferred.
+save
+restore
+..::::;:j::::
+. . . . .
+. . . . . ..l
+. . . . . . . . . . . . . .
+.//. ./.. . .
+.:.:.:.:.,: ,.,.
+range of register usage
+. . .._.... . .
+.,:_:.:.i:i
+Fig. 3. Effects of shrink-wrap optimization
+Since we process the program in one pass, we cannot
+anticipate whether well run out of registers later when
+we process the upper part of the call graph. However,
+a good strategy follows naturally from the preceding
+shrink-wrap optimization for callee-saved registers.
+the ancestors wilI
+be redundant when the actual execution does not take
+the path that passes through that range.
+Adopting the above strategy in our inter-procedural
+register allocation can enhance its performance, espe-
+cially in the upper part of the call graph. Because more
+callee-saved
+registers are saved in the lower regions of
+the call graph, more free registers are made available at
+the upper regions. Our whole inter-procedural register
+allocation
+strategy is built upon the interaction between
+the different techniques we have described.
+PO{:
+: f
+so; r1
+i +
+1
+H
+sot:
+r-l
+ro ;
+I
+Fig. 4. Inserting saves and restores in call graph
+7.
+CompUntion Setting
+A previous paper [15] has described a practical compila-
+tion environment that provides for the efficient and
+effective invocation of our inter-procedural register allo-
+cation for ordinary programs. The MIPS Compiler
+Sys-
+tem uses the common back-end strategy to support
+compilation and optimizaton for a suite of programming
+languages [16]. The intermediate language is Ucode,
+and the register allocator is the last phase of the global
+optimizer on Ucode called Uopt.
+3 For our save/restore placement optimization algorithm to be
+correct, inserting the save at the entry must imply that a
+carresponding restore is inserted at all exits of the procedure.
+90
+All comparisons are with respect to -02 compilation with shrink-wrap disabled.
+Key: A - compiled -02 with shrink-wrap enabled
+B - compiled -03 with shrink-wrap disabled
+C - compiled -03 with shrink-wrap enabled
+Table 1.
+back-ends. Since our scheme is not
+seriously affected by incomplete call graphs, the current
+setup of -03 compilation excludes linking with any
+external or library objects.
+Our run-time data are generated using the MIPS
+instruction tracing facility
+pixie.
+This tool gives a full
+picture of the machine cycles and intruction mix needed
+to execute the programs, allowing us to
+measure pro-
+gram performance independent of other hardware
+parameters like cache and processor clock frequency.
+Any cycle savings realized are exclusive of cache misses
+and memory management unit overhead, and thus
+t
+All
+measurements were generated
+using Release 1.30 of the
+MIPS
+Compiler Suite.
++ R2000 is a registered trademark of MIPS Computer Systems,
+Inc.
+91
+3.
+4.
+5.
+6.
+7.
+8.
+9.
+10.
+11.
+12.
+13.
+14.
+15.
+16.
+28(l) pp. 8-21 (January 1985). System,
+Proceedings COMPCON,
+pp. 132-137
+R. Sherburne, Processor Design Tradeoffs
+in
+IEEE, (March 4-6, 1986).
+VLSI, Technical Report UCB/CSD84/173, 17. Gerry Kane,
+MIPS R2000 RISC Processor Archi-
+Ph.D. Thesis, University of California at Berkeley tecture, Prentice-Hall, Inc. (1987).
+(April 1984).
+John L. Hennessy, VLSI Processor Architec-
+ture,
+IEEE Trans. on Computers
+C-33(12) pp.
+1221-1246 (Dee 1984).
+Yuval Tamir and Carlo H. Sequin, Strategies for
+Managing the Register File in RISC,
+IEEE
+Trans. on Computers
+C-32(11) pp. 977-989
+(November 1983).
+G. L. Steele Jr. and G. J. Sussman, The Dream
+of a Lifetime: A Lazy Variable Extent Mechan-
+ism,
+Conference Record of the 1980 LISP
+Confer-
+ence,
+pp. 163-172 (August 1980).
+Tomas Lang and Miquel Huguet, Reduced
+Register Saving/Restoring in Single-Window
+Register Files,
+Computer Architecture News,
+pp.
+17-26 (June 1986).
+David Wall, Global Register Allocation at
+Link-time,
+Proceedings of the ACM SIGPLAN
+Symposium on Compiler Construction,
+pp. 264-
+275 (June
+Stanford University,
+Stanford, CA (Dee 1983).
+Fred Chow and John Hennessy, Register Allo-
+cation by Priority-based Coloring,
+Proceedings
+of the ACM SIGPLAN Symposium on Compiler
+Construction,
+pp. 222-232 (June 17-22, 1984).
+James Larus and Paul Hilfinger, Register Alloca-
+tion in the SPUR Lisp Compiler,
+Proceedings
+of
+the ACM SIGPLAN Symposium on Compiler Con-
+struction,
+pp. 255-263 (June 23-27, 1986).
+Alfred Aho, Ravi Sethi, and Jeffrey Ullman,
+Compilers - Principles, Techniques, and Tools,
+Addison-Wesley (1986).
+E. Morel and C. Renvoise, Global Optimization
+by Suppression of Partial Redundancies,
+Com-
+munications of the ACM 22(2)
+pp. 96-103 (Febru-
+ary 1979).
+Mark Himelstein, Fred Chow, and Kevin
+Enderby, Cross-module Optimizations: Its
+Implementation and Benefits,
+Proceedings of the
+Summer 1987 USENIX Conference,
+pp, 347-356
+USENIX Association, (June 8-12, 1987).
+Fred Chow, Mark Himelstein, Earl Killian, and
+Larry Weber, Engineering a RISC Compiler
+94

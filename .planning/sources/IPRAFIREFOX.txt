@@ -1,0 +1,222 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML>
+ <HEAD>
+   <TITLE> [llvm-dev] FireFox-46.0.1 build with interprocedural register	allocation enabled
+   </TITLE>
+   <LINK REL="Index" HREF="index.html" >
+   <LINK REL="made" HREF="mailto:llvm-dev%40lists.llvm.org?Subject=Re%3A%20%5Bllvm-dev%5D%20FireFox-46.0.1%20build%20with%20interprocedural%20register%0A%09allocation%20enabled&In-Reply-To=%3CCAHYgpoLzP4UFD%3DP0KbfcA94y6mkY6Cn9Jt1R9mUycaf3UvVK1w%40mail.gmail.com%3E">
+   <META NAME="robots" CONTENT="index,nofollow">
+   <style type="text/css">
+       pre {
+           white-space: pre-wrap;       /* css-2.1, curent FF, Opera, Safari */
+           }
+   </style>
+   <META http-equiv="Content-Type" content="text/html; charset=utf-8">
+   <LINK REL="Previous"  HREF="101286.html">
+   <LINK REL="Next"  HREF="101296.html">
+ </HEAD>
+ <BODY BGCOLOR="#ffffff">
+   <H1>[llvm-dev] FireFox-46.0.1 build with interprocedural register	allocation enabled</H1>
+    <B>vivek pandya via llvm-dev</B> 
+    <A HREF="mailto:llvm-dev%40lists.llvm.org?Subject=Re%3A%20%5Bllvm-dev%5D%20FireFox-46.0.1%20build%20with%20interprocedural%20register%0A%09allocation%20enabled&In-Reply-To=%3CCAHYgpoLzP4UFD%3DP0KbfcA94y6mkY6Cn9Jt1R9mUycaf3UvVK1w%40mail.gmail.com%3E"
+       TITLE="[llvm-dev] FireFox-46.0.1 build with interprocedural register	allocation enabled">llvm-dev at lists.llvm.org
+       </A><BR>
+    <I>Sun Jun 19 11:41:50 PDT 2016</I>
+    <P><UL>
+        <LI>Previous message: <A HREF="101286.html">[llvm-dev] [patch] fix Thumb text sections' flags under COFF/Windows
+</A></li>
+        <LI>Next message: <A HREF="101296.html">[llvm-dev] FireFox-46.0.1 build with interprocedural register allocation enabled
+</A></li>
+         <LI> <B>Messages sorted by:</B> 
+              <a href="date.html#101291">[ date ]</a>
+              <a href="thread.html#101291">[ thread ]</a>
+              <a href="subject.html#101291">[ subject ]</a>
+              <a href="author.html#101291">[ author ]</a>
+         </LI>
+       </UL>
+    <HR>  
+<!--beginarticle-->
+<PRE>Hello,
+
+I build FireFox-46.0.1 source with llvm to test interprocedural register
+allocation.
+The build was successful with out any runtime faliures, here are few stats:
+
+Measure W/O IPRA WITH IPRA
+======= ======== =========
+Total Build Time 76 mins 82.3 mins 8% increment
+Octane v2.0 JS Benchmark Score (higher is better) 18675.69  19665.16 5%
+improvement
+Kraken JS Benchmark time (lower is better) 1416.2 ms 1421.3 ms 0.35%
+regression
+JetStream JS Benchmark Score (higer is better) 110.10 112.88 2.52%
+improvement
+
+Any suggestions are welcome on how to effectively measure performance
+improvement!
+
+Sincerely,
+Vivek
+-------------- next part --------------
+An HTML attachment was scrubbed...
+URL: &lt;<A HREF="http://lists.llvm.org/pipermail/llvm-dev/attachments/20160620/11e5d661/attachment.html">http://lists.llvm.org/pipermail/llvm-dev/attachments/20160620/11e5d661/attachment.html</A>&gt;
+</PRE>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!--endarticle-->
+    <HR>
+    <P><UL>
+        <!--threads-->
+	<LI>Previous message: <A HREF="101286.html">[llvm-dev] [patch] fix Thumb text sections' flags under COFF/Windows
+</A></li>
+	<LI>Next message: <A HREF="101296.html">[llvm-dev] FireFox-46.0.1 build with interprocedural register allocation enabled
+</A></li>
+         <LI> <B>Messages sorted by:</B> 
+              <a href="date.html#101291">[ date ]</a>
+              <a href="thread.html#101291">[ thread ]</a>
+              <a href="subject.html#101291">[ subject ]</a>
+              <a href="author.html#101291">[ author ]</a>
+         </LI>
+       </UL>
+
+<hr>
+<a href="http://lists.llvm.org/cgi-bin/mailman/listinfo/llvm-dev">More information about the llvm-dev
+mailing list</a><br>
+</body></html>
