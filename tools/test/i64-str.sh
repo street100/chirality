@@ -28,6 +28,8 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# a bare run contains itself, as run-tests.sh does; inside the suite this does nothing
+[ -n "${CHIRALITY_CONTAINED:-}" ] || exec "$HERE/../contain/contain.sh" -- bash "$HERE/i64-str.sh" "$@"
 REPO="$(cd "$HERE/../.." && pwd)"
 
 CC="${CHIRALITY_COMPILE:-}"

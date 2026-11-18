@@ -26,7 +26,12 @@
 #   - `mutant-env`: M-ENV, the judge built from a copy whose two child
 #     commands lack the CHIRALITY_COMPILE prefix, wrapped to run on its own
 #     inputs in `mode stub`. The line is empty when an edit was refused or the
-#     build failed, which the judge reads red.
+#     build failed, which the judge reads red;
+#   - `contain`: tools/contain/contain.sh, which the judge's group 4 runs from
+#     a child in its bounded group;
+#   - `mutant-nest`, `mutant-all`: M-NEST and M-ALL, copies of it whose cgroup
+#     arm does nothing and whose cgroup pattern matches every path. Each line
+#     is empty when its edit was refused or the copy failed.
 #
 # Each fixture is built through bin/chirality with the compiler line named in
 # the child's command, while the judge itself stays built by the promoted
@@ -35,6 +40,8 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# a bare run contains itself, as run-tests.sh does; inside the suite this does nothing
+[ -n "${CHIRALITY_CONTAINED:-}" ] || exec "$HERE/../contain/contain.sh" -- bash "$HERE/test-floor.sh" "$@"
 REPO="$(cd "$HERE/../.." && pwd)"
 [ -x "$REPO/bin/chirality-bin" ] || { echo "no compiler found (bin/chirality-bin)"; exit 2; }
 CC="${CHIRALITY_COMPILE:-}"
@@ -50,22 +57,22 @@ trap 'rm -rf "$S"' EXIT
 
 printf '#!/bin/sh\nexit 1\n' >"$S/stub" && chmod +x "$S/stub"
 
-# edit FILE NEEDLE REPLACEMENT -> 0 when the needle matched once and FILE changed
+# edit LABEL FILE NEEDLE REPLACEMENT -> 0 when the needle matched once and FILE changed
 edit() {
-  local f="$1" n="$2" r="$3" k
+  local l="$1" f="$2" n="$3" r="$4" k
   k="$(grep -cF -- "$n" "$f")"
-  [ "$k" = 1 ] || { echo "  build M-ENV refused: needle matched $k time(s) in $f: $n"; return 1; }
+  [ "$k" = 1 ] || { echo "  build $l refused: needle matched $k time(s) in $f: $n"; return 1; }
   cp "$f" "$f.orig"
   NEEDLE="$n" REPL="$r" awk '{ i = index($0, ENVIRON["NEEDLE"]); if (i) $0 = substr($0, 1, i-1) ENVIRON["REPL"] substr($0, i + length(ENVIRON["NEEDLE"])); print }' "$f.orig" >"$f"
-  if cmp -s "$f" "$f.orig"; then echo "  build M-ENV refused: the edit changed nothing in $f"; return 1; fi
+  if cmp -s "$f" "$f.orig"; then echo "  build $l refused: the edit changed nothing in $f"; return 1; fi
   rm -f "$f.orig"
 }
 
 # M-ENV: the judge without the compiler named in its two child commands
 MENV=""
 cp "$JUDGE" "$S/menv.chiral"
-if edit "$S/menv.chiral" 'CHIRALITY_COMPILE=\"$3\" exec \"$0\" compile' 'exec \"$0\" compile' \
-  && edit "$S/menv.chiral" 'CHIRALITY_COMPILE=\"$2\" exec \"$0\" check' 'exec \"$0\" check'; then
+if edit M-ENV "$S/menv.chiral" 'CHIRALITY_COMPILE=\"$3\" exec \"$0\" compile' 'exec \"$0\" compile' \
+  && edit M-ENV "$S/menv.chiral" 'CHIRALITY_COMPILE=\"$2\" exec \"$0\" check' 'exec \"$0\" check'; then
   if judge_build "$S/menv.chiral" gate-test-floor-main "$S/menv"; then
     mkdir -p "$S/menv.d"
     printf 'chirality %s\ncompiler %s\nstub %s\nscratch %s\nmode stub\n' \
@@ -77,11 +84,26 @@ if edit "$S/menv.chiral" 'CHIRALITY_COMPILE=\"$3\" exec \"$0\" compile' 'exec \"
   fi
 fi
 
+# M-NEST and M-ALL: contain.sh with its cgroup arm doing nothing, and with its
+# cgroup pattern matching every path (the judge's group 4)
+CONTAIN="$REPO/tools/contain/contain.sh"
+MNEST=""
+cp "$CONTAIN" "$S/contain-nest.sh" && chmod +x "$S/contain-nest.sh" \
+  && edit M-NEST "$S/contain-nest.sh" 'export CHIRALITY_CONTAINED=1; exec "$@" ;;' ';;' \
+  && MNEST="$S/contain-nest.sh"
+MALL=""
+cp "$CONTAIN" "$S/contain-all.sh" && chmod +x "$S/contain-all.sh" \
+  && edit M-ALL "$S/contain-all.sh" 'in /chirality-contain-*)' 'in *)' \
+  && MALL="$S/contain-all.sh"
+
 {
   echo "chirality $REPO/bin/chirality"
   echo "compiler $CC"
   echo "stub $S/stub"
   echo "mutant-env $MENV"
+  echo "contain $CONTAIN"
+  echo "mutant-nest $MNEST"
+  echo "mutant-all $MALL"
   echo "scratch $S"
   ( cd "$REPO" && ls tools/test/samples/e168_*.prog tools/test/samples/e170_*.prog ) \
     | grep -v '_reject_' | LC_ALL=C sort | sed 's/^/run /'

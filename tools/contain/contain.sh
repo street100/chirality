@@ -26,8 +26,14 @@
 # arena never frees); 2048 MB killed it. A cap sized off the guest's free
 # memory let G9 grow to about 6 GB on 2026-11-07 and the VM died with the
 # session inside it, cap or no cap.
-# Inside a contained run CHIRALITY_CONTAINED is set and a nested call execs
-# COMMAND directly, so a suite's compiles are not counted twice.
+# A nested call execs COMMAND in place, on either of two signals:
+# CHIRALITY_CONTAINED is set, or the caller's own cgroup, the 0:: line of
+# /proc/self/cgroup, lies under a chirality-contain-* group. The second covers
+# a child spawned with an empty environment, as E241's bounded run spawns a
+# judge's children. The nested path exports the variable for its descendants.
+# It is charged to the parent's cap and has no cap, admission, deadline or exit
+# line of its own: no domain controller can be enabled below a group that
+# holds a process (cgroup v2), so a suite's compiles are not counted twice.
 #
 # Several lanes run contained at once. Admission is a budget: this run's cap,
 # plus what every other live contained group on the VM may still grow by (its
@@ -40,9 +46,11 @@
 # On the 8 GB VM (about 6.8 GB available) the 1024 MB reserve admits one suite
 # at the 3072 default beside 1024 MB compiles, and that is intended: the
 # judges' compile deadlines (gate-test-floor's 300 s) are calibrated for a
-# machine running one suite, and two suites at once pushed six Phase 12
-# fixtures past the deadline, each burning the full 300 s and reading red
-# (2026-11-08). Memory would admit two; time does not.
+# machine running one suite. The 300 s reds of 2026-11-08 and PRB-223 were
+# not compute time, since one fixture compile takes about 2.8 s: each child
+# compile of a judge reached this script with an empty environment, lost the
+# variable, and waited here for admission inside the judge's deadline. The
+# cgroup signal above closes that.
 # Where the cgroup or namespace cannot be made, the run is refused;
 # CHIRALITY_UNCONTAINED=1 runs it bare, on the caller's say-so.
 
@@ -69,6 +77,7 @@ shift $((OPTIND-1))
 [ $# -ge 1 ] || usage
 
 [ -n "${CHIRALITY_CONTAINED:-}" ] && exec "$@"
+case "$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null)" in /chirality-contain-*) export CHIRALITY_CONTAINED=1; exec "$@" ;; esac
 
 refuse() {
   if [ -n "${CHIRALITY_UNCONTAINED:-}" ]; then

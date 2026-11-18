@@ -20,6 +20,11 @@
 ;                      child commands lack the CHIRALITY_COMPILE prefix, run on
 ;                      its own inputs in `mode stub`. Empty when its edit was
 ;                      refused or it did not build
+;   contain <path>     tools/contain/contain.sh, which group 4 runs
+;   mutant-nest <path> M-NEST, a copy of it whose cgroup arm does nothing.
+;                      Empty when its edit was refused or the copy failed
+;   mutant-all <path>  M-ALL, a copy of it whose cgroup pattern matches every
+;                      path. Empty as mutant-nest is
 ;   scratch <dir>      where the judge writes ELFs and mutant copies
 ;   run <path>         every tools/test/samples/e168_*.prog and e170_*.prog
 ;                      that is not a `_reject_` fixture
@@ -37,6 +42,22 @@
 ;   S2  under the stub, `chirality check` refuses
 ;   S3  under the compiler line, the fixture builds and runs to its header's
 ;       exit, so S1 and S2 are red for the stub's reason alone
+;
+; Group 4, the front door nested in the judge's group, run after group 3 in
+; every mode but `stub`. A child of gj-run sits in the judge's bounded group
+; with an empty environment, as each fixture compile does. Each row runs
+; `/bin/sh -c 'exec "$0" -m 64 -r 99999999 -w 0 -- /bin/cat /proc/self/cgroup'`
+; over the `contain` line. That reserve fits on no machine and `-w 0` refuses
+; at once, so only the nested path exits 0. Each verdict is a predicate over
+; the run's exit, stdout and stderr. The judge's own cgroup is the `0::` line
+; of its /proc/self/cgroup, read once.
+;
+;   C1  run as is: exit 0, empty stderr, and the payload's `0::` path lies
+;       under the judge's own, so contain.sh took the call as nested and made
+;       no group of its own. An unread judge cgroup is red
+;   C2  run under /usr/bin/unshare --cgroup, where the child reads `0::/`:
+;       exit 125, empty stdout and `refusing to run uncontained` on stderr, so
+;       a caller under no contained group takes the un-nested path
 ;
 ; Every expectation is read from the fixture's own header, never from a table
 ; of what chirality printed (rank 3, `pv-meaning`):
@@ -77,8 +98,18 @@
 ;   MK  punch/reject_wildcard_arm_drops_linear made ill-typed: a refused
 ;       known-accept row goes red
 ;
-; and one mutant of the judge itself, built by the front end and run here
-; through gj-run-judge (prog/gate-run-cgroup.chiral's H4 form):
+; and three of the judge's own, each made by the front end. Two are copies of
+; contain.sh, run here as group 4's rows run, each killed only when its
+; predicate holds while its base row is green:
+;
+;   M-NEST  its cgroup arm doing nothing, run as C1: it takes the un-nested
+;           path and refuses, exit 125, empty stdout and the refusal on stderr
+;   M-ALL   its cgroup pattern widened to every path, run as C2: it execs in
+;           place and its payload reads `0::/`, exit 0. C1 alone passes it, and
+;           every top-level call would then run uncontained
+;
+; The third is the judge itself, built by the front end and run here through
+; gj-run-judge (prog/gate-run-cgroup.chiral's H4 form):
 ;
 ;   M-ENV  the two child commands without the CHIRALITY_COMPILE prefix: the
 ;          child's bin/chirality falls back to bin/chirality-bin, so the
@@ -617,6 +648,120 @@
           (let (r3 (gtf-s3 bin cc scratch))
             (append GtfRes named (cons r1 (cons r2 (cons r3 nil))))))))))
 
+; ---- group 4: the front door nested in the judge's group ---------------------------
+
+(def gtf-c-deadline Deadline (dl-ms 60000))
+
+; the child: contain.sh under a reserve no machine fits, refusing at once
+(def gtf-c-sh Str "exec \"$0\" -m 64 -r 99999999 -w 0 -- /bin/cat /proc/self/cgroup")
+
+; CONTAIN run by the child script, under `unshare --cgroup` when UNSH holds.
+; The child has no PATH, so unshare is named whole.
+(def gtf-c-run (=> Str Bool GjRunR)
+  (lam (contain unsh)
+    (let (sh (cons "/bin/sh" (cons "-c" (cons gtf-c-sh (cons contain nil)))))
+      (gj-run-argv (case unsh
+                     (true (cons "/usr/bin/unshare" (cons "--cgroup" sh)))
+                     (false sh))
+        gtf-c-deadline gr-none))))
+
+; the text after `0::` on the first line that starts with it, "" when none does
+(declare gtf-cg-go (-> (List Str) Str))
+(def gtf-cg-go
+  (lam (ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with "0::" l)
+          (false (gtf-cg-go r))
+          (true
+            (case (<=i 3 (str-len l))
+              (true (str-sub l 3 (str-len l)))
+              (false ""))))))))
+
+(def gtf-cg (-> Str Str)
+  (lam (s) (gtf-cg-go (str-split "\n" s))))
+
+(def gtf-line1 (-> Str Str)
+  (lam (s) (case (str-split "\n" s) (nil "") ((cons l r) l))))
+
+; a red reason: the outcome and the first line of each stream. Rendering only
+(def gtf-c-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x o e)
+        (str-cat (gj-run-show r) (str-cat "; stdout \"" (str-cat (gtf-line1 (gj-obs-text o)) (str-cat "\", stderr \"" (str-cat (gtf-line1 (gj-obs-text e)) "\""))))))
+      (_ (gj-run-show r)))))
+
+; exit 0, empty stderr, and the payload's cgroup under SELF
+(def gtf-c-nested (-> Str GjRunR Bool)
+  (lam (self r)
+    (case r
+      ((gj-ran x o e)
+        (and (=i (gtf-exit-of x) 0)
+          (and (=i (str-len (gj-obs-text e)) 0)
+            (str-starts-with (str-cat self "/") (gtf-cg (gj-obs-text o))))))
+      (_ false))))
+
+; exit 125, empty stdout, and contain.sh's refusal on stderr
+(def gtf-c-refused (-> GjRunR Bool)
+  (lam (r)
+    (case r
+      ((gj-ran x o e)
+        (and (=i (gtf-exit-of x) 125)
+          (and (=i (str-len (gj-obs-text o)) 0)
+            (str-contains (gj-obs-text e) "refusing to run uncontained"))))
+      (_ false))))
+
+; exit 0 and the payload's cgroup the namespace root
+(def gtf-c-at-root (-> GjRunR Bool)
+  (lam (r)
+    (case r
+      ((gj-ran x o e)
+        (and (=i (gtf-exit-of x) 0) (str-eq (gtf-cg (gj-obs-text o)) "/")))
+      (_ false))))
+
+(def gtf-c1 (=> Str Str GtfRes)
+  (lam (contain self)
+    (let (lab "C1 from the judge's bounded group with an empty environment, contain.sh execs in place and its payload stays under the judge's cgroup")
+      (cond ((=i (str-len contain) 0) (gtf-res "C1" (gtf-red lab "no contain line was handed in")))
+            ((=i (str-len self) 0) (gtf-res "C1" (gtf-red lab "the judge could not read its own cgroup")))
+            (else
+              (let (r (gtf-c-run contain false))
+                (case (gtf-c-nested self r)
+                  (true (gtf-res "C1" (gtf-ok lab)))
+                  (false (gtf-res "C1" (gtf-red lab (str-cat "not nested under " (str-cat self (str-cat ": " (gtf-c-show r))))))))))))))
+
+(def gtf-c2 (=> Str GtfRes)
+  (lam (contain)
+    (let (lab "C2 under unshare --cgroup the caller reads 0::/, and contain.sh takes the un-nested path and refuses at once")
+      (case (=i (str-len contain) 0)
+        (true (gtf-res "C2" (gtf-red lab "no contain line was handed in")))
+        (false
+          (let (r (gtf-c-run contain true))
+            (case (gtf-c-refused r)
+              (true (gtf-res "C2" (gtf-ok lab)))
+              (false (gtf-res "C2" (gtf-red lab (str-cat "not refused: " (gtf-c-show r))))))))))))
+
+; a contain.sh mutant: run as its base row runs, killed when KILLED holds over
+; the run while the base row is green
+(def gtf-c-mut (=> Str Str GtfRes Str Bool (-> GjRunR Bool) GtfRes)
+  (lam (label what base path unsh killed)
+    (let (lab (str-cat label (str-cat " " what)))
+      (cond ((=i (str-len path) 0) (gtf-res label (gtf-red lab "no mutant was handed in: its edit was refused or the copy failed")))
+            ((not (case base ((gtf-res n row) (gtf-green row)))) (gtf-res label (gtf-red lab "its base row is not green, so a red mutant shows nothing")))
+            (else
+              (let (r (gtf-c-run path unsh))
+                (case (killed r)
+                  (true (gtf-res label (gtf-ok (str-cat lab (str-cat ": RUN, killed, " (gj-run-show r))))))
+                  (false (gtf-res label (gtf-red lab (str-cat "RUN, survived: " (gtf-c-show r))))))))))))
+
+(def gtf-c-muts (=> GtfRes GtfRes Str Str (List GtfRes))
+  (lam (c1 c2 nest all)
+    (let (mn (gtf-c-mut "M-NEST" "contain.sh with its cgroup arm doing nothing, run as C1: refused uncontained" c1 nest false gtf-c-refused))
+      (let (ma (gtf-c-mut "M-ALL" "contain.sh with its cgroup pattern matching every path, run as C2: nested at 0::/" c2 all true gtf-c-at-root))
+        (cons mn (cons ma nil))))))
+
 ; ---- M-ENV, the judge's own mutant -------------------------------------------------
 
 (def gtf-menv-deadline Deadline (dl-ms 1200000))
@@ -666,7 +811,7 @@
       (nil (gj-fail c (str-cat g " group") "no fixture was handed in: a group over nothing asserts nothing"))
       (_ c))))
 
-; groups 1 to 3 and, in mode full, the mutants, after group 0's rows G0 and count C
+; groups 1 to 4 and, in mode full, the mutants, after group 0's rows G0 and count C
 (def gtf-groups (=> GjCount (List GtfRes) (List Str) Str Str Str GjCount)
   (lam (c g0 ls bin cc scratch)
     (let (runs (gtf-all "run" ls))
@@ -682,14 +827,22 @@
                         (let (u3 (gtf-head "group 3: punch rejects, accepted today, each with its PRB"))
                           (let (g3 (append GtfRes (gtf-map-acc bin cc pun) (gtf-table-rows "KNOWN_ACCEPT" gtf-known-accept pun)))
                             (let (c3 (gtf-print c2 g3))
-                              (let (g4 (case (str-eq (gtf-get "mode" ls) "full")
-                                         (true (do (gtf-head "the mutants, each run")
-                                                 (let (ms (gtf-mut-rows bin cc scratch (append GtfRes g1 (append GtfRes g2 g3)) gtf-muts))
-                                                   (append GtfRes ms (cons (gtf-menv (gtf-get "mutant-env" ls)) nil)))))
-                                         (false (the (List GtfRes) nil))))
-                                (let (c4 (gtf-print c3 g4))
-                                  (do (put (str-cat "groups: " (str-cat (gtf-tally-show "compiler" g0) (str-cat " · " (str-cat (gtf-tally-show "run" g1) (str-cat " · " (str-cat (gtf-tally-show "reject" g2) (str-cat " · " (str-cat (gtf-tally-show "punch" g3) (str-cat " · " (str-cat (gtf-tally-show "mutants" g4) "\n")))))))))))
-                                    c4))))))))))))))))))
+                              (let (u4 (gtf-head "group 4: the front door nested in the judge's group"))
+                                (let (cpath (gtf-get "contain" ls))
+                                  (let (own (gtf-cg (gtf-read "/proc/self/cgroup")))
+                                    (let (r1 (gtf-c1 cpath own))
+                                      (let (r2 (gtf-c2 cpath))
+                                        (let (g4 (cons r1 (cons r2 nil)))
+                                          (let (c4 (gtf-print c3 g4))
+                                            (let (g5 (case (str-eq (gtf-get "mode" ls) "full")
+                                                       (true (do (gtf-head "the mutants, each run")
+                                                               (let (ms (gtf-mut-rows bin cc scratch (append GtfRes g1 (append GtfRes g2 g3)) gtf-muts))
+                                                                 (let (cm (gtf-c-muts r1 r2 (gtf-get "mutant-nest" ls) (gtf-get "mutant-all" ls)))
+                                                                   (append GtfRes ms (append GtfRes cm (cons (gtf-menv (gtf-get "mutant-env" ls)) nil)))))))
+                                                       (false (the (List GtfRes) nil))))
+                                              (let (c5 (gtf-print c4 g5))
+                                                (do (put (str-cat "groups: " (str-cat (gtf-tally-show "compiler" g0) (str-cat " · " (str-cat (gtf-tally-show "run" g1) (str-cat " · " (str-cat (gtf-tally-show "reject" g2) (str-cat " · " (str-cat (gtf-tally-show "punch" g3) (str-cat " · " (str-cat (gtf-tally-show "nesting" g4) (str-cat " · " (str-cat (gtf-tally-show "mutants" g5) "\n")))))))))))))
+                                                  c5)))))))))))))))))))))))))
 
 (def gate-test-floor-main (=> I64 I64)
   (lam (n)
