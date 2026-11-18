@@ -184,7 +184,7 @@
 
 ### PRB-14 a pure `->` function performs an effect and is accepted
 
-- state:    OPEN
+- state:    FIXED ⚑ 2026-11-18: the membrane is built: a `->` def calling `put` is refused `load: effectful application at a pure seat (use => not ->)`, rc 1 (`enforcement/N26`, `E171`); re-run 2026-11-18 by the minor-hole triage
 - author:   unreviewed
 - note:     none
 - level:    source
@@ -482,7 +482,7 @@
 
 ### PRB-35 the `Judg` and `Reason` line ranges are two lines off
 
-- state:    OPEN
+- state:    FIXED ⚑ 2026-11-18: the live carrier `docs/definitions/bug-classes.md` no longer carries the stale ranges; the two left are a dated record and a built SPEC (triage 2026-11-18)
 - author:   unreviewed
 - note:     none
 - level:    source
@@ -639,7 +639,7 @@
 
 ### PRB-46 two dispatchers disagree with their own declared CODOMAIN, and `cod-key-eq` was assumed to have made that impossible
 
-- state:    OPEN
+- state:    FIXED ⚑ 2026-11-18: the miscompile it pointed to is EN-20, fixed by `E188`; the stale arms are gone from the lowering (triage 2026-11-18)
 - author:   unreviewed
 - note:     none
 - level:    source
@@ -853,7 +853,7 @@
 
 ### PRB-61 `lib/text/matcher.chiral` is 602 lines and three documents say 533
 
-- state:    OPEN
+- state:    FIXED ⚑ 2026-11-18: every live document reads 602 lines, which `wc -l lib/text/matcher.chiral` returns (triage 2026-11-18)
 - author:   unreviewed
 - note:     none
 - level:    source
@@ -924,7 +924,7 @@
 
 ### PRB-66 288 gate-tier calls are blocked on a criterion nobody has written
 
-- state:    OPEN
+- state:    RETIRED ⚑ 2026-11-18: the premise is gone: the author ruled 2026-10-03 that J1 holds no port back (`docs/arcs/parts/enforcement-N10.md:145-149`); the call sites remain as counted, unblocked (triage 2026-11-18)
 - author:   unreviewed
 - note:     none
 - level:    source
@@ -953,7 +953,7 @@
 
 ### PRB-68 the surface figures started drifting the day they were taken
 
-- state:    OPEN
+- state:    FIXED ⚑ 2026-11-18: `docs/goals/enforcement.md:61-68` cites the dated census reading CR-reach-1 and the census is taken by `E208`, so no figure is counted by hand (triage 2026-11-18)
 - author:   unreviewed
 - note:     none
 - level:    doc
