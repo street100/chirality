@@ -1632,3 +1632,47 @@ Supersedes the 2026-11-09 block for what moved; every "Added after" note since s
 Observed and not touched: an uncommitted `tools/test/run-tests.sh` edit in the working tree, not this lane's, removes Phases 65 and 90.
 
 **Added after LE57's DESIGN audit: PASS.** The re-check widens to every def holding a lambda-headed call. The memory finding is traced: two closure arms refusing make `ca-round` run a second whole compile round, and since the arena never frees, the peak doubles (1,110 MB against 662 MB). The compile completes. LE57's SPEC re-runs the trace on E316's output. Whether a refused arm should cost a second round at all is a memory-discipline question: `memory-discipline/M2` (E82's phase scope) is where a round's allocations would be freed, so it is recorded against M2 and gets no new row.
+
+## Memopts track, resume here (2026-11-18, night)
+
+Supersedes the "2026-11-18, late" block for what moved.
+
+**Ruled since:** `:765` and `:766` (b); `:54`, `:633` and `:55`, measure when needed.
+
+**Dissolved and checked:** `:780` to (d).
+
+**Open:** `:782`, the lower level's name, with the author.
+
+**Minted:**
+- E316 (LE50)
+- E317 (CK54)
+- E318 (X10)
+- E319 (LE52)
+- E320 (X18)
+- E321 (X22)
+- E322 (LE42)
+- E323 (LE57, LE61 folded in)
+- E324 (CK63, removal)
+- E325 (LE60)
+
+**SPECs audited:** E316, E318, E319, E320, E321, E296 (re-audited onto E321).
+
+**SPECs being written:** E322, E323.
+
+**Closed:** LE59 (PRB-221 retired), LE61 (folded into LE57).
+
+**Designs:**
+- LE51 PASS pending `:782`.
+- X12 blocked on E325 (LE60).
+- LE62 open after E322.
+
+**Build chain** (with E310, E280 and E301 from other lanes): E266, E318, E264, then E319, E320, E321, then E296. E316 after E310; E323 after E316; E325 after E322.
+
+**Owed:**
+- the E317 SPEC after `enforcement/N54`;
+- the X12 re-audit;
+- the LE62 design;
+- E324's SPEC;
+- MO217 and MO218 doc rot;
+- the KC95 research;
+- the guard set (other lanes).
