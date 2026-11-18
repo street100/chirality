@@ -117,7 +117,7 @@ tree is laid out.
   `q=0` position is effect-free. ⚑ **The kernel now backs it over the whole row.**
   `seat-at` (`lib/typing/kernel.chiral:628`) sends every `q=0` position to
   `seat-none`, the empty row since E39, under Phases 36 and 58. That bank still
-  reads the prerequisite "written and unreached" (`docs/banks/capability.md:294-297`).
+  reads the prerequisite as enforced over the whole row (`docs/banks/capability.md:295-305`, brought current 2026-11-18).
   `erased-allow` at `lib/typing/effects.chiral:38-39` still has no caller; the
   kernel enforces the rule without it.
 - **`erased-allow` ([[banks/effect-and-alarm]]) is B's rule over the full row.**

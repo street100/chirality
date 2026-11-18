@@ -279,7 +279,7 @@ its own principled home and its own build-state.
 ### Shard H — reflection without authority (the erased witness)
 
 **Home.** scriba (the port-viewer) + the `effects`/quantity floor. **Build-state:**
-DESIGNED. Its prerequisite is written and unreached, re-measured 2026-09-04.
+DESIGNED. Its prerequisite is enforced over the whole row since E39 (re-measured 2026-11-18, the Prerequisite paragraph below); `erased-allow` has no caller and E324 removes it.
 
 The graph is legible (RUNG2-SECURITY-MODEL §6: "trust is legible in the port graph"),
 but legibility needs a *viewer that holds nothing*. The move: authority to **act** is
@@ -292,17 +292,17 @@ caught; it is inexpressible ([[decision-b-in-type]]: property in the type, not t
 packaging). It is **E52's pattern reused** — untrusted producer (scriba) emits an
 artifact, the index is the trusted re-check.
 
-**Prerequisite (written and unreached, measured 2026-09-04):** the pattern is sound
-only if erasure is real, so a q=0 position must be effect-free. The rule is written.
-`erased-allow` at `lib/typing/effects.chiral:39` maps a `q0` position to the empty
-row, and [[banks/erasure]] shard B carries it. Nothing calls it.
-[[status-ledger]]'s Effects row measures the three membrane seams as having **no
-caller anywhere in the tree**, and the module's two importers,
-`lib/typing/row-infer.chiral:16` and `lib/lowering/upper/eff-lower.chiral:21`, take
-`row-join`, `row-sub` and `mem-str` only. E171 owns the caller. This line read
-"enforced" until 2026-09-04 and the enforcement was never there; the prose statement
-of the rule into `open-edges` edge 2 (doc-debt item 3) is the smaller half of what
-is outstanding.
+**Prerequisite (enforced over the whole row, re-measured 2026-11-18):** the pattern
+is sound only if erasure is real, so a q=0 position must be effect-free. `seat-at`
+(`lib/typing/kernel.chiral:628`) sends every `q0` seat to `seat-none`, the empty row
+since E39 (`:623`), and the apply judgment refuses a callee whose row exceeds that
+ambient (`:1210-1211`), gated by Phases 36 and 58 ([[status-ledger]]). That is
+[[banks/erasure]] shard B, built over the row. `erased-allow` at
+`lib/typing/effects.chiral:38-39` writes the same rule and nothing calls it; E324
+(`checker-core/CK63`, minted) removes it with `on-apply-ok` and `on-binder-ok`. This
+line read "enforced" until 2026-09-04 with no enforcement behind it, then "written and
+unreached" until E39 built. The prose statement of the rule into `open-edges` edge 2
+(doc-debt item 3) is still outstanding.
 
 **Residue (NEEDS-AUTHOR):** *freshness* — typing gives "faithful to a graph," not "to
 *the* graph, *now*"; a stale-but-correct view stays expressible. See
@@ -503,11 +503,11 @@ to done or to undone.
    ([[modules-broker]]), and it is the same artifact as the [[banks/runtime]]
    supervisor shard.
 
-7. **The erased witness's prerequisite — written and unreached (Shard H).**
-   `erased-allow` exists at `lib/typing/effects.chiral:39` and no caller reaches it,
-   so the q=0-is-pure rule Shard H rests on is a written rule and not an enforced
-   one. E171 owns the caller, and until it lands Shard H is DESIGNED over a floor
-   that refuses nothing.
+7. **The erased witness's prerequisite, enforced in the kernel (Shard H).** `seat-at`
+   (`lib/typing/kernel.chiral:628`) puts the empty row at every `q0` seat since E39,
+   so the q=0-is-pure rule Shard H rests on is enforced over the row (Phases 36 and
+   58). `erased-allow` at `lib/typing/effects.chiral:38-39` restates it uncalled, and
+   E324 removes it. What keeps Shard H DESIGNED is the `CapView` witness, unbuilt.
 
 Gradient summary: the capability's *substance* (Shard A) and three of the four
 non-forgeability tiers (Shard B) are ENFORCED; **local** Move is the one built grant
