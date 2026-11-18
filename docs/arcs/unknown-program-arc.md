@@ -18,7 +18,7 @@ updated: 2026-11-08
   controls the source out of that goal's reach, and no goal file states that a
   program runs only when it shows itself legitimate. That half reads
   `UNWRITTEN`, and an amendment to [[goals/enforcement]] or a new goal is an
-  author call. [[goals/independent-judgment]] condition 5
+  author call. ⚑ **Ruled 2026-11-18, `records/author-calls.md:772`: an amendment to [[goals/enforcement]], queue MO192.** [[goals/independent-judgment]] condition 5
   (`docs/goals/independent-judgment.md:44-47`) and its row
   `independent-judgment/J8` draw the same line, error against adversary, on the
   ledger.
