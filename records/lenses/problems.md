@@ -663,7 +663,7 @@
 - measured: two range cases were unguarded. `end < start` computed a negative length, reached the allocator and killed the process (`(str-len (str-sub "abc" 2 1))`, SIGSEGV, exit 139). `end > len` did not clamp: `(str-len (str-sub "abc" 0 99))` returned 99, a `Str` of length 99 over a 3-byte buffer, 96 bytes of adjacent memory, no error and no truncation. The inverted-range half was FIXED 2026-08-31: `nb-bslice-t` clamps an inverted range to the empty slice, fixpoint held at gen2==gen3 at 1,102,200 B and the promoted binary rebuilt byte-identically. **The `end > len` half is untouched**, so the cited comment is still false and `str-starts-with` still depends on a read past the buffer returning differing bytes. That is why this row is OPEN and not FIXED.
 - evidence: `lib/prelude/string.chiral:14-17`, `lib/lowering/tal/erase.chiral:114`, `lib/lowering/tal/bytes.chiral` (`nb-bslice`, `nb-bslice-t`), `.planning/FINDING-str-sub-range-2026-08-31.md`
 - checked:  2026-09-01
-- owner:    none
+- owner:    `diagnostics/L5` (`E176`, SPEC in progress), homed 2026-11-18 by the minor-hole triage as a soundness hole; was none
 - from:     FD-01
 
 ### PRB-48 a `let` over a `case` on a computed comparison cannot be proven
@@ -1274,7 +1274,7 @@
 - measured: **`chirality check` is that gate, and the mechanism is one appended stub.** `bin/chirality:171-172` reads `grep -q '(def compile-main' "$blob" || printf '(def compile-main (=> I64 I64) (lam (chirality-check-arg) 0))\n' >>"$blob"`. The emit walk starts at `compile-main`, so on a file carrying no entry the walk starts at a constant-returning lambda, reaches no def in the module, and asks no extern to lower. Measured over `prog/demo/` 2026-09-15: **18 of 24 files return OK and 6 refuse**, and `_recurse-ceiling.prog` is the only one of the 24 carrying a `compile-main` of its own, so the stub is appended for the other 23. Nine of the 18 that return OK name `env-open`, which cannot lower (PRB-89). The mechanism reproduces in two files differing by one identifier: the same body under `(def compile-main ...)` refuses with `extern does not lower: env-open`, and under `(def env-probe ...)` returns OK. This is how the `sock-send-fd` blocker went unnoticed while the demos were described as running. `docs/arcs/native-window-arc.md:111-113` records that no gate reads `prog/demo/`, and the verb that does read them says OK. **The owner is absent for the `check` semantics.** `native-window/W6` (`docs/arcs/native-window-arc.md:58`) would put a gate over `prog/demo/` and catch the symptom; nothing rosters the appended stub. PRB-03 records a second and distinct defect at the same two lines, the bare `grep` over blob text.
 - evidence: re-runnable: `for f in prog/demo/*; do ORIG_DIR=$PWD bin/chirality check "$f" >/dev/null 2>&1 && echo OK || echo FAIL; done | sort | uniq -c` reads 18 OK and 6 FAIL; `grep -rl '^(def compile-main' prog/demo/` returns `prog/demo/_recurse-ceiling.prog` alone; `printf '(import "prelude/prelude")\n(import "ports/clock")\n(def compile-main (=> I64 I64) (lam (_) (let (1 e0 (env-open unit)) (do (env-close e0) 42))))\n' > /tmp/pe.chiral && ORIG_DIR=/tmp bin/chirality check /tmp/pe.chiral` exits 1, and the same file with the entry renamed `env-probe` exits 0. `bin/chirality:171-172`, `docs/definitions/working-discipline.md:97-99`, `docs/arcs/native-window-arc.md:58`, `:111-113`, [[records/lenses/problems]] PRB-03, PRB-89
 - checked:  2026-09-15
-- owner:    none
+- owner:    `baseline-alignment/AL1` with `AL2` (design in progress), homed 2026-11-18 by the minor-hole triage as a soundness hole; was none
 - from:     none
 
 ### PRB-91 `_recurse-ceiling.prog`'s stated exclusion reason is stale
@@ -1583,7 +1583,7 @@
 - measured: **2026-10-03.** Module `lk/a` defines `secret-a`; module `lk/b` imports only `prelude/prelude` and calls `secret-a`. A root importing `lk/a` then `lk/b` resolves, compiles and exits 42. The same root importing `lk/b` then `lk/a` is refused `load: unknown name secret-a`. Found by the `enforcement/N47` design run (`d61ee39`), which also measured transitive visibility through an importer, and reproduced by hand with `chirality_blob_file "lib:prog:<scratch>"` and `bin/chirality-bin`.
 - evidence: re-runnable: the three files above under any extra search root. `bin/chirality-resolve.sh` `chirality_blob_file`; `lib/module/loader.chiral` scope by blob order.
 - checked:  2026-10-03
-- owner:    none. Suggested [[arcs/enforcement-arc]]: a load-time refusal of a name its module neither defines nor imports, beside `enforcement/N46`'s `(end-module "<key>" <kind>)` marker, which gives the loader each extent's module. ⚑ **Rostered 2026-10-06 as `enforcement/N53`** (`docs/arcs/enforcement-arc.md`, state `open`, `unminted`), under `records/author-calls.md:708`; record `records/enforcement-arc.md` EN-57.
+- owner:    `enforcement/N53`, homed 2026-11-18 by the minor-hole triage as a soundness hole; was none. Suggested [[arcs/enforcement-arc]]: a load-time refusal of a name its module neither defines nor imports, beside `enforcement/N46`'s `(end-module "<key>" <kind>)` marker, which gives the loader each extent's module. ⚑ **Rostered 2026-10-06 as `enforcement/N53`** (`docs/arcs/enforcement-arc.md`, state `open`, `unminted`), under `records/author-calls.md:708`; record `records/enforcement-arc.md` EN-57.
 - from:     none
 
 ### PRB-113 a record with a quantity-1 field is not linear, because `linear-ty` is never called and only `porttype` registers a linear data type
@@ -1639,7 +1639,7 @@
 - measured: **2026-10-04, by the `crypto-primitives/K58` design and its DESIGN audit.** `bslice s -1 15` on a 15-byte buffer returns 16 bytes starting one byte before the buffer (probe `sl.prog`, exit 117). The built `aead-open` keeps its `< 16` guard (`lib/crypto/poly1305.chiral:236`), so the AEAD never reaches this slice; with the guard dropped (mutant m10) the open still returns `op-bad`, so no AEAD row convicts it until the trap is built. `docs/arcs/parts/diagnostics-L5.md:99` measured the same case on `str-sub` at start −2. Same class as PRB-115 and PRB-47, at the prelude level.
 - evidence: `docs/arcs/parts/crypto-primitives-K58.md` §2, Q4; /root/.claude/hermes/cache/scratch/k58probe/sl.prog, m10.prog.
 - checked:  2026-10-04
-- owner:    none. ⚑ 2026-10-14, from the `crypto-primitives/K58` revisit: the likely home is the trap `records/author-calls.md:97` rules (`diagnostics/L5`, E176), whose design covers an index below zero (`docs/arcs/parts/diagnostics-L5.md:602`); K58's m14, a 32-byte slice of an empty block, is the past-the-end case of the same trap.
+- owner:    `diagnostics/L5` (`E176`, SPEC in progress), `diagnostics/L8` for the other caller-indexed routines, homed 2026-11-18 by the minor-hole triage as a soundness hole; was none. ⚑ 2026-10-14, from the `crypto-primitives/K58` revisit: the likely home is the trap `records/author-calls.md:97` rules (`diagnostics/L5`, E176), whose design covers an index below zero (`docs/arcs/parts/diagnostics-L5.md:602`); K58's m14, a 32-byte slice of an empty block, is the past-the-end case of the same trap.
 - from:     none
 
 ### PRB-117 E220's per-byte loops allocate on every byte, against requirement 5's no allocation in an inner loop
@@ -1788,7 +1788,7 @@
 - measured: **2026-10-31**, compiler sha256 `6bdc4d38…`, found by the DESIGN audit of `memory-discipline/M3` as its probe L11 and reproduced by the orchestrator. With `(data Sp () (sp (1 st I64)))`, `un` taking `(1 y Sp)`, and `(def twice (-> (0 A (type 0)) (-> (1 y A) I64) A I64) (lam (A f x) (+ (f x) (f x))))`, the root `(twice Sp un (sp 21))` compiles and runs to exit 42. The audit also reads `(twice Backend backend-close (backend-open "http://h:1"))` as checking, which closes one handle twice. A variable bound at 1 and passed at the same parameter is refused, so the hole is a fresh value at an instantiated binder. Which binders and how many tracked roots reach it was not measured. `docs/arcs/parts/checker-core-CK31.md:264-269` argues per-name registration suffices from a field's case, and this is not a field.
 - evidence: `docs/arcs/parts/memory-discipline-M3.md:122`, `:132`, `:287`, `:315`
 - checked:  2026-10-31
-- owner:    none. [[arcs/checker-core-arc]] is the candidate, beside `CK20` and `CK31`. ⚑ 2026-11-07: `checker-core/CK35`, opened by the revisit at `records/checker-core.md` CK-11
+- owner:    `checker-core/CK35` (blocked on `records/author-calls.md:756`), homed 2026-11-18 by the minor-hole triage as a soundness hole; was none. [[arcs/checker-core-arc]] is the candidate, beside `CK20` and `CK31`. ⚑ 2026-11-07: `checker-core/CK35`, opened by the revisit at `records/checker-core.md` CK-11
 - from:     none
 
 ### PRB-128 `pack.py --spec --start` cannot re-spec an element whose old example still exists, so the stage's writes are done by hand
@@ -2181,7 +2181,7 @@
 - measured: **2026-11-07**, by the scriba rendering work: a seven-argument lexer walk over the 135 KB `prog/scriba/command-loop.chiral` died with SIGSEGV on `G`; cut to six arguments it runs. The comment names the demotion as deliberate, since a stack-spilled argument would land in the torn-down frame, and leaves a per-target budget as residue. Nothing warns the author: the program checks and compiles, then faults on large input only.
 - evidence: `lib/lowering/mach/emit-core.chiral:427-434`; `prog/scriba/chiral-mode.chiral`, whose walks are held to six arguments for this reason
 - checked:  2026-11-07
-- owner:    none; the lowering is the place, either a spill-safe tail call or a refusal at the demotion
+- owner:    `emitted-speed/X13` (`E266`, audited SPEC), homed 2026-11-18 by the minor-hole triage as a soundness hole; was none; the lowering is the place, either a spill-safe tail call or a refusal at the demotion
 - from:     none
 
 ### PRB-157 the faces a mode registers are never read; every faced leaf is looked up in `default-faces`
@@ -2432,7 +2432,7 @@
 - measured: **2026-11-08**, met by `E7`'s step 1 build (`records/checker-core.md` CK-14): run through `tools/test/run-tests.sh` with `CHIRALITY_COMPILE` naming the candidate, Phase 12's rows were built by `bin/chirality-bin`, the promoted binary, so the three moved fixtures read against the old checker; Phase 12 was measured after promotion instead. The judge spawns `bin/chirality compile` and `check` through `gj-run-argv`, and the variable does not reach that child, which reads `bin/chirality:56` and falls back to `bin/chirality-bin`. True at the base, `b6a0dae0`, before `E7`. Which other judges spawn a compiler the same way, and whether the cause is the spawn's environment or the front end's export, was not measured here.
 - evidence: `records/checker-core.md` CK-14, deviation 2; `tools/test/test-floor.sh:22-24`; `bin/chirality:56`; `tools/test/run-tests.sh:48`
 - checked:  2026-11-08
-- owner:    none. The harness's honesty class, beside `records/unit-lane.md:20` (two phases that never read `CHIRALITY_COMPILE`, repaired at `948b64f`)
+- owner:    `baseline-alignment/AL1` (design in progress), witnessed by `AL10`, homed 2026-11-18 by the minor-hole triage as a soundness hole; was none. The harness's honesty class, beside `records/unit-lane.md:20` (two phases that never read `CHIRALITY_COMPILE`, repaired at `948b64f`)
 - from:     none
 
 ### PRB-176 the matcher suite's corpus check needs about 5.8 GB, because the lint binary holds every byte it reads and its corpus has tripled
@@ -2460,7 +2460,7 @@
 - measured: **2026-11-08**, `bin/chirality check` under `tools/contain/contain.sh -m 1024 -t 900` prints OK (rc 0, peak 13 MB) on `(import "ports/sock") (def compile-main (=> I64 I64) (lam (n) (nb-poll (str->bytes "") 64 0)))`. The extern is `(=> Bytes I64 I64 I64)` with no refinement tying the count to the cell's length, and `nb-sys-poll` passes the cell's payload pointer and the count straight to syscall 7 (`ti-bptr 3 0`, `ti-sys 4 7`). `poll` reads `nfds` eight-byte entries and writes each one's `revents` at its bytes 6 and 7, so a count past `len / 8` writes past the cell into whatever the bump arena placed next, value cells and byte cells alike. Not run; the write is `poll`'s documented contract. The shipped caller sizes the cell to the count (`lib/runtime/poll.chiral`, `build-pollfds`), so the route is open to any program and taken by none in the tree. Found by the class 4 revisit of `memory-discipline/M3` (`records/memory-discipline.md` MD-17), where it is one of the routes by which an overrun reaches a freed cell's link.
 - evidence: the probe text above, kept at the session scratchpad as `m3r/p1-poll-overrun.prog`; `lib/ports/sock.port:72-74`; `lib/lowering/tal/sys.chiral:308-312`; `lib/lowering/tal/crossing-wraps.chiral:24`
 - checked:  2026-11-08
-- owner:    none. Candidates: a refinement on the extern relating the count to the cell, as `sock-recv` refines its count (`lib/ports/sock.port:69`), or the wrapper clamping it to `len / 8`
+- owner:    `memory-discipline/M16` (`E298`, the memopts lane), homed 2026-11-18 by the minor-hole triage as a soundness hole; was none. Candidates: a refinement on the extern relating the count to the cell, as `sock-recv` refines its count (`lib/ports/sock.port:69`), or the wrapper clamping it to `len / 8`
 - from:     none
 
 ### PRB-178 `E266`'s audited SPEC moves every image and carries no step for Phase 25's base revision or Phase 61's `Q`, two image pins beside `corpus.tsv`
