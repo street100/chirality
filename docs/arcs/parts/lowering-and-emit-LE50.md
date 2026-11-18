@@ -5,7 +5,7 @@ title: `specialize-singletons` keeps every body the kernel accepted acceptable
 kind: law
 origin: new
 req: 8
-status: blocked
+status: draft
 updated: 2026-11-18
 ---
 
@@ -43,6 +43,14 @@ updated: 2026-11-18
 > and `drv$w` both draw the worker name `drv$w$w`; the kernel re-check passes
 > the duplicate and the emitter refuses `fx25`, which today's binary compiles
 > to exit 42. §10 stands as written.
+>
+> **Revised a fourth time 2026-11-18 against §10's FLAG 1 (PRB-220).** A
+> worker's name is a label the lowering invents, so it takes `E310`'s form:
+> the worker of `h` is `#(w:h)`, a new kind in `lowering/label`, which no
+> source name can spell and which is distinct for distinct `h`. `ww-fresh` and
+> its freshness test go. `E310` joins the blocking condition (§1), §2 adds the
+> fourth revision's measurements, §4 H names the worker, §5 adds `fx25`, R18
+> and M14, and §6 is re-sized.
 
 ## 1. The obligation
 
@@ -63,6 +71,13 @@ updated: 2026-11-18
 - **Blocks:** `enforcement/N84` (`docs/arcs/enforcement-arc.md:1691`), whose
   blocking condition names this row. This design cites that row and edits
   nothing of it.
+- **Blocking condition:** `E310` built. The split names each worker through
+  `E310`'s constructor module `lowering/label`, which its SPEC adds
+  (`docs/elements/specs/E310-every-label-lowering-invents-one-SPEC.md`, §3
+  step 1) and which the tree does not hold yet (§2, the fourth revision). The
+  roster row at `docs/arcs/lowering-and-emit-arc.md:691` still reads "none";
+  this run writes the part file alone, so carrying `E310` into the row is the
+  session's.
 
 ## 2. What the tree holds
 
@@ -345,6 +360,67 @@ it types and whose non-use nothing checks, GHC's rubbish literal and its
 run-time risk (`FD-203`, bearing (b)). GHC keeps the rewrite for the calls and
 the signature for the rest (Shape H).
 
+**The fourth revision's measurements.** HEAD `ca5bbc1b`: `git diff --stat
+1d9a4df4 HEAD -- lib prog/compiler.prog bin` is empty, and
+`bin/chirality-bin` is byte-identical to `base.c1`. New in the scratchpad
+`le50y/`: `libY/`, which is `libX/` with two edits, a scratch
+`lowering/label.chiral` holding `E310`'s module text as its SPEC gives it
+(§3 step 1) plus one line, `(def lbl-w (-> Str Str) (lam (name) (lbl-shut
+"w" name)))`, and `ww-map` naming each worker `(lbl-w nm)` with `ww-fresh`
+removed (`specialize-singleton.chiral` 215 lines added and 6 removed against
+`lib/`); `p7.prog`, `p6` with the worker names in its watch list and two
+reads added, every global named `#(w:`, and every name the returned `Sig`
+holds twice; `p7.elf` over `libY/` and `p7x.elf` over `libX/`; compilers
+`Y.c1` and `Y.c2`. Each compile and run one at a time under
+`tools/contain/contain.sh -m 1024 -t 900`.
+
+- *Where the old name came from.* `ww-fresh` in `libX/` tries `h` plus `$w`
+  and adds `$w` while `sp-ty-of` finds the candidate among the program's
+  globals; it never reads the workers the same `ww-map` has minted. `fx25`
+  (§10) escapes `drv` and `drv$w`, so both draw `drv$w$w`.
+- *What `E310` gives.* Every label the lowering invents is
+  `#(<kind>:<fields>)`, numeric fields first and fixed in count per kind, the
+  one source name last
+  (`docs/elements/specs/E310-every-label-lowering-invents-one-SPEC.md:20`,
+  `:126-127`, cited below as E310 SPEC), and a source atom ends
+  at `(` (`lib/surface/sexp.chiral:72-78`), so no source name equals a label.
+  `lbl-shut` writes `#(`, the kind, `:`, the body and `)`, so for one kind
+  the label is one-to-one in its fields, and the colon after the kind keeps
+  two kinds apart. The form already carries a global this pass mints: the
+  lifted field body is appended to the `Sig` (`app-g ... lifted`,
+  `specialize-singleton.chiral:231`) under a name built from strings at
+  `:195`, and `E310` moves it to `lbl-lift` (SPEC `:48`, `:158`). Its SPEC
+  names a new kind as the way a later invention joins the module (`:284`,
+  `X18`'s join labels). `E310` is `audited` (SPEC frontmatter `:6`) and
+  unbuilt: `lib/lowering/label.chiral` is absent at `ca5bbc1b`.
+- *The re-run, through `p7`:*
+
+| input | H over `libY/` (worker `#(w:h)`) | H over `libX/` (worker `h$w`, M14) |
+|---|---|---|
+| `fx25` | accepts 20; workers `#(w:drv$w)` and `#(w:drv)`, each `0 w`; `drv`, `drv$w` `w w`; no name repeated | accepts 20; no `#(w:` global; `drv$w$w` repeated |
+| `fx15` | accepts 21; workers `#(w:drv-a)`, `#(w:drv-b)` `0 w`, wrappers `w w`; M13 refuses | |
+| `fx18` | accepts 19; `k0` `w`, `#(w:k0)` and `k1` `0`; the one worker `#(w:k0)` | |
+| `prog/compiler.prog` | accepts 1,915; 24 of 73 at `q0`; no escaping survivor, no worker, no name repeated; `mach-galo` `w w w w`, `mach-gbnw` `w w w` | |
+
+  So each read §2 and §10 report under `h$w` holds under `#(w:h)`, and two
+  splits never share a name. The kernel re-check passes the repeated name
+  under `libX/` because it checks each global against its own type; refusing
+  a `Sig` that holds one name twice is `checker-core/CK62`'s
+  (`docs/arcs/checker-core-arc.md:680`), opened on PRB-220
+  (`records/lenses/problems.md:2911`). Once CK62 builds, M14's repeat would
+  be refused at the re-check as well as at the emitter (inference).
+- *The compile.* `libY/` built by today's binary (C1) and by itself (C2):
+  C1 == C2 at 2,118,008 bytes, peak 711 MB over the pair. `Y.c1` compiles
+  `fx25`, `fx15` and `fx18` and each exits 42. `X.c1` refuses `fx25` with
+  `duplicate label (an object def collides with the linked runtime):
+  drv$w$w`, as §10 measured. Today's binary compiles `fx25` to exit 42 (§10).
+- *Prior art.* GHC's worker is a fresh identifier, GHCWORKWRAP:838
+  "mkWorkerId work_uniq fn_id" (`FD-203`, `records/findings.md:5992`): its
+  identity is a unique the source cannot write. `E310` reaches the same
+  property by form, and its own prior art (Lean 4's inaccessible names,
+  GHC's `$w`, Scheme's `gensym`) is unpinned, owed to a `research` run by
+  E310 SPEC §5.
+
 ## 3. The delta
 
 1. **The retype has no reading of the body.** `sp-one` retypes every dict
@@ -367,13 +443,18 @@ the signature for the rest (Shape H).
    split on a threshold, so `fx13`'s `(h o x)` was credited and then left
    naming the wrapper. The gate had no fixture with two retyped slots on one
    global, and none with every binder of a global at `q0`.
+6. **The worker's name was built from strings** (§10, PRB-220). A freshness
+   test against the program's globals let two splits draw one name, and the
+   pass invented a global under a spelling a source name can also take. The
+   tree's answer for an invented label is `E310`'s form, and the pass did not
+   use it.
 
 The position sweep does not apply: the row repairs a translation pass and
 designs no primitive that builds, formats, parses, frees, indexes or crosses.
 
 **Verdict:** a real delta, three parts: the retype's rule, read over the
-binder's uses and the global's own uses through one call rule, the
-in-compile re-check, and the gate.
+binder's uses and the global's own uses through one call rule, with each
+worker named by `E310`'s constructor; the in-compile re-check; and the gate.
 
 ## 4. The shapes
 
@@ -513,11 +594,25 @@ in-compile re-check, and the gate.
   with a surviving candidate occurs, against the same table. The walk covers
   types too; a call inside a type is left naming `h`, which is valid at the
   declared type. A global with no escape is retyped in place, as D does. A
-  global `h` with an escape is split: a fresh global, `h$w` with a further
-  `$w` while that name is taken, gets `h`'s body and the retyped type; `h`
-  keeps its declared type and its body becomes a wrapper, a lambda chain as
-  long as the type's Pi count that applies `h$w` to every binder; every call
-  of `h` in every body, `h$w`'s own included, is redirected to `h$w`.
+  global `h` with an escape is split: a new global, the worker `#(w:h)`,
+  gets `h`'s body and the retyped type; `h` keeps its declared type and its
+  body becomes a wrapper, a lambda chain as long as the type's Pi count that
+  applies `#(w:h)` to every binder; every call of `h` in every body, the
+  worker's own included, is redirected to `#(w:h)`.
+- **The worker's name.** ⚑ *The fourth audit measured the name built as `h`
+  plus `$w`, freshened against the program's globals: `fx25`'s `drv` and
+  `drv$w` both drew `drv$w$w`, and the emitter refused the duplicate (§10,
+  FLAG 1).* Two forms close it. (i) Freshen each name against the program's
+  globals and every worker already minted, threaded through `ww-map` (§10's
+  candidate): the pass keeps a second name table, the worker keeps a
+  spelling a source program can also write, and the guarantee rests on that
+  test being complete. (ii) Name the worker through `E310`'s constructor, a
+  new kind `w` with the source name as its one field, `(lbl-w h)` giving
+  `#(w:h)`: no source atom holds `(`, the kind keeps it apart from every
+  other invention, and `lbl-shut` is one-to-one in its field, so distinct
+  globals get distinct workers with no test at all (§2, the fourth
+  revision). The pass's other invented global, the lifted field body at
+  `:195`, takes `lbl-lift` from the same module under `E310`.
 - **Why the call threshold is the retyped slots.** The retype rewrites Pi
   binders up to the highest retyped slot and no further, so an application
   that supplies those slots has the same type under either signature: `fx11`
@@ -554,14 +649,16 @@ in-compile re-check, and the gate.
   def.
 - **Costs:** about 95 lines over D, measured as `libX/`'s diff less the
   probe-only switches: the call rule, the escape walk, the split, the
-  redirect and the fresh name. One extra global per escaping survivor, none
+  redirect and the worker's name, which is one line in `lowering/label`
+  once `E310` has built it. One extra global per escaping survivor, none
   in the compiler. 39 to 45 MB on the compile's peak against the shipping
   pass, about 3 MB of it over D, and time within the spread (§2). Moves no
   emitted byte of the compiler (C1 == C2).
 - **Forbids:** a retyped signature at any escape, by construction, since an
   escape names the wrapper at the declared type; a credit at an escape, by
-  the one call rule; a `q0` on a binder with a relevant use, by D's walk; and
-  a `Sig` the kernel refuses leaving the pass. It keeps every `q0` HEAD's pass
+  the one call rule; a `q0` on a binder with a relevant use, by D's walk; a
+  worker whose name another global holds or a source name can spell, by
+  `E310`'s form; and a `Sig` the kernel refuses leaving the pass. It keeps every `q0` HEAD's pass
   delivers to a direct call (`fx10`'s `drv-d`, `fx11`'s `drv`), which G gives
   up.
 - **A global every binder of which reaches `q0`.** GHC adds a void argument
@@ -585,8 +682,20 @@ in-compile re-check, and the gate.
   signature. The re-check makes a fault in any reading a named refusal
   instead of a segfault. Requirement 8 then holds for the class: a def that
   loads lowers (`fx`, `fx2`, `fx5`, `fx6`, `fx8` to `fx19` exit 42 under
-  `X.c1`), `fx7` gets the lowerer's own named refusal, as today, and were the
+  `X.c1`, and `fx25`, `fx15` and `fx18` under `Y.c1`, §2), `fx7` gets the lowerer's own named refusal, as today, and were the
   rule wrong the compile refuses naming the def (`libM1/`).
+- **The worker's name: `E310`'s form, (ii) of §4 H.** A worker is a label
+  the lowering invents, and `E310` is the tree's answer for that class
+  (PRB-196, `records/lenses/problems.md:2683`): one constructor module, a
+  form no source name can spell. (i) keeps a spelling a source program can
+  write and makes distinctness depend on a second table being complete, the
+  defect PRB-196 and PRB-220 each found in a string-built name; (ii) makes
+  it hold by construction and costs one line in the module. So the split
+  waits on `E310`, whose SPEC is `audited` and unbuilt, and the blocking
+  condition says so (§1). A `Sig` holding one name twice is refused by the
+  check itself under `checker-core/CK62` (`docs/arcs/checker-core-arc.md:680`);
+  this row cites that row, edits nothing of it, and does not wait on it,
+  since under (ii) no split mints a name another global holds.
 - **H over G.** Both are complete and both meet requirement 8 on every
   fixture, `fx13` included (§2). G drops an escaping global from the retype, and the drop climbs to
   every driver that calls it: one higher-order use of `drv` in `fx10` holds
@@ -645,26 +754,27 @@ compiler over the mutant `lib/`.
 | row | input | holds when |
 |---|---|---|
 | R1 | the compiler's blob, raw load | the loader accepts every global, and the count is above zero (the control: the check is live and the input loads) |
-| R2 | the compiler's blob through `specialize-singletons` | it returns the `Sig`; `mach-galo` and `mach-gbnw` read `w` on their first binder; at least one driver binder reads `0` (the retype still fires); no `$w` global is minted |
+| R2 | the compiler's blob through `specialize-singletons` | it returns the `Sig`; `mach-galo` and `mach-gbnw` read `w` on their first binder; at least one driver binder reads `0` (the retype still fires); no `#(w:` global is minted |
 | R3 | `fx`, the bare projector stored in a second singleton | it returns the `Sig`; `ops-f`'s first binder reads `w` |
 | R4 | `fx2`, the direct `case` on the dict | it returns the `Sig`; `ops-apply`'s first binder reads `w` |
 | R5 | `fx5`, the dict threaded through two mutually recursive drivers | it returns the `Sig`; `drv-a` and `drv-b` read `0` on their first binder |
 | R6 | `fx9`, a drop that propagates one call deep | it returns the `Sig`; `use-d` and `drv-c` read `w` on their first binder |
-| R7 | `fx6` and `fx8`, the driver passed as a value and stored in a field | it returns the `Sig`; `drv` reads `w w` and `drv$w` reads `0 w` |
+| R7 | `fx6` and `fx8`, the driver passed as a value and stored in a field | it returns the `Sig`; `drv` reads `w w` and `#(w:drv)` reads `0 w` |
 | R8 | `fx10`, the driver escaping and called directly by `drv-d` | it returns the `Sig`; `drv-d` reads `0 w` |
-| R9 | `fx11`, an application that supplies the dict slot and stops there | it returns the `Sig`; `drv` reads `0 w` and no `drv$w` exists |
-| R10 | `fx12`, an application that stops short of the dict slot | it returns the `Sig`; `drv` reads `w w` and `drv$w` reads `w 0` |
-| R11 | `fx7`, an eta-reduced alias of the driver | it returns the `Sig`; `drv$w` reads `0 w` |
+| R9 | `fx11`, an application that supplies the dict slot and stops there | it returns the `Sig`; `drv` reads `0 w` and no `#(w:drv)` exists |
+| R10 | `fx12`, an application that stops short of the dict slot | it returns the `Sig`; `drv` reads `w w` and `#(w:drv)` reads `w 0` |
+| R11 | `fx7`, an eta-reduced alias of the driver | it returns the `Sig`; `#(w:drv)` reads `0 w` |
 | R12 | `sp-run` handed HEAD's rule, every candidate at `q0` and no split | it refuses `fx2` naming exactly `ops-apply`, `fx` naming exactly `ops-f` and `the-pol`, and the compiler's blob naming exactly `mach-galo`, `mach-gbnw` and `alloc-growing` |
-| R13 | `fx`, `fx2`, `fx5`, `fx6`, `fx8` to `fx19` compiled by the promoted binary and run | each exits 42. Red on today's binary for `fx2`, `fx9` and `fx19`, which exit 139: the row that convicts the shipping pass |
+| R13 | `fx`, `fx2`, `fx5`, `fx6`, `fx8` to `fx19` and `fx25` compiled by the promoted binary and run | each exits 42. Red on today's binary for `fx2`, `fx9` and `fx19`, which exit 139: the row that convicts the shipping pass |
 | R14 | `fx7` compiled by the promoted binary | the compile exits 1 naming `drv2` and `body is not a lambda chain`, with no `specialize-singletons broke a checked def` line: the refusal is the lowerer's and names why |
 | R15 | `fx3` and `fx4` compiled and run | each exits 42 (controls: the pass leaves `fx3` alone, and `fx4`'s dict is no singleton) |
-| R16 | `fx13`, two retyped slots on `h` and an application supplying the lower one only; `fx15`, two escaping drivers, one calling the other by an application at its threshold | it returns the `Sig`; `fx13`'s `g2` reads `w w` and `h$w` reads `0 w 0`; `fx15`'s `drv-a$w` and `drv-b$w` read `0 w` |
-| R17 | `fx17`, a global every binder of which reaches `q0`, called directly; `fx18`, the same global escaping, with a caller every binder of which reaches `q0` | it returns the `Sig`; `fx17`'s `k0` reads `0` and no `k0$w` exists; `fx18`'s `k0` reads `w`, `k0$w` and `k1` read `0`. R13 runs both |
+| R16 | `fx13`, two retyped slots on `h` and an application supplying the lower one only; `fx15`, two escaping drivers, one calling the other by an application at its threshold | it returns the `Sig`; `fx13`'s `g2` reads `w w` and `#(w:h)` reads `0 w 0`; `fx15`'s `#(w:drv-a)` and `#(w:drv-b)` read `0 w` |
+| R17 | `fx17`, a global every binder of which reaches `q0`, called directly; `fx18`, the same global escaping, with a caller every binder of which reaches `q0` | it returns the `Sig`; `fx17`'s `k0` reads `0` and no `#(w:k0)` exists; `fx18`'s `k0` reads `w`, `#(w:k0)` and `k1` read `0`. R13 runs both |
+| R18 | `fx25`, two escaping drivers named `drv` and `drv$w`, each passed bare to `app2` | it returns the `Sig`; `#(w:drv)` and `#(w:drv$w)` each read `0 w`, `drv` and `drv$w` read `w w`, and no name occurs twice in the `Sig`. R13 runs it |
 
 | mutant | edit, in a scratch `lib/` | reddens | basis |
 |---|---|---|---|
-| M1 | the fixpoint returns its input, so every candidate goes to `q0`; the split still runs | R2 (`mach-galo$w`, `mach-gbnw$w` refused), R3 (`ops-f$w`), R4 (`ops-apply`) | measured, `p5` and `p6` row `M1-fix-off` |
+| M1 | the fixpoint returns its input, so every candidate goes to `q0`; the split still runs | R2 (the workers of `mach-galo` and `mach-gbnw` refused), R3 (`ops-f`'s worker), R4 (`ops-apply`) | measured, `p5` and `p6` row `M1-fix-off` |
 | M2 | the occurrence walk reads a `case` scrutinee as erased | R2, R3, R4 | measured, `p6` over `libXM2/` row `H1` (§2), and earlier on D's fixpoint, `p2` column M2 (§8) |
 | M3 | a candidate stays only when its variable does not occur at all, with no callee credit | R5 (`drv-a`, `drv-b` at `w w`) and R17 (`fx18`'s `k1` at `w`); R2's driver read stays green, 2 of 73 at `q0` | measured, §10's `p6m3` row `M3f-unused-only`; the `M3-no-credit` rows of `p2`, `p5` and `p6` pass no global list and drop every candidate, a stronger edit |
 | M4 | `sp-run` returns the retyped `Sig` without the re-check | R12, every refusal read as an accept | by construction of R12; its refusals measured under `libM1/` and `p2` |
@@ -673,14 +783,18 @@ compiler over the mutant `lib/`.
 | M7 | no escape reading and the credit read at every application, so every survivor is retyped in place: Shape D | R7, R8, R10, R11 (`compile-main` or `drv2` refused on type mismatch) and R13 on `fx6`, `fx8`, `fx10`, `fx12` | measured, `p5` and `p6` row `D` and `D.c1` (§2, §8) |
 | M8 | the split runs and every call still names the wrapper | R8 (`drv-d` refused on linear binder usage) | measured, `p5` and `p6` row `M8-no-redirect` |
 | M9 | the call rule counts any application a call, so only a bare name escapes | R10 (`compile-main` refused on type mismatch) | measured, `p6` row `M9-bare-only`, the rule edited for every reader, and `p5`, the escape walk alone |
-| M10 | the call rule asks for the type's full Pi count | R9 (`drv` reads `w w`, `drv$w` minted) | measured, `p6` row `M10-full-arity`, the rule edited for every reader, and `p5`, the escape walk alone |
+| M10 | the call rule asks for the type's full Pi count | R9 (`drv` reads `w w`, `#(w:drv)` minted) | measured, `p6` row `M10-full-arity`, the rule edited for every reader, and `p5`, the escape walk alone |
 | M11 | the wrapper's lambda chain is as long as the call threshold instead of the type's Pi count | R13 on `fx6`, `fx8`, `fx10` (`defunctionalization refused: drv: lambda chain shorter than its type`); every kernel row stays green | measured, `W2.c1` and `XM11.c1` (§2) |
 | M12 | the credit ignores the call rule, so a use inside an escaping application is credited: H as built | R16 (`fx13`'s `g2` refused on linear binder usage) | measured, `p6` row `M12-credit-at-escape`; the re-check of §9 |
-| M13 | the escape walk and the redirect read their own threshold, the type's Pi count, while the credit reads the call rule | R16 (`fx15`'s `drv-b$w` refused on linear binder usage) and R9 (`drv$w` minted) | measured, `p6` row `M13-split-readings` |
+| M13 | the escape walk and the redirect read their own threshold, the type's Pi count, while the credit reads the call rule | R16 (`fx15`'s `#(w:drv-b)` refused on linear binder usage) and R9 (`#(w:drv)` minted) | measured, `p6` row `M13-split-readings` |
+| M14 | the worker is named as `h` plus `$w`, with a further `$w` while the program's globals hold that name: H as built | R18 (no `#(w:` global; `drv$w$w` twice) and R13 on `fx25` (`duplicate label (an object def collides with the linked runtime): drv$w$w`) | measured, `p7` over `libX/` and `X.c1` (§2, the fourth revision; §10) |
 
 M1 to M3 and M6 test the fixpoint, M7 to M11 the escape reading and the
-split, M12 and M13 the call rule's one reading, and M4, M5 the re-check, a
-mutant per rule. M3 leaves `fx17`'s `k0` at `0`, since the rewrite removes its only occurrence. M11 is the reason R13 is
+split, M12 and M13 the call rule's one reading, M14 the worker's name, and
+M4, M5 the re-check, a mutant per rule. The workers read `#(w:h)` in every
+row; §2's measurements before the fourth revision name the same globals
+`h$w`, as `libX/` built them, and `p7` re-reads `fx15`, `fx18`, `fx25` and the
+compiler under the new name. M3 leaves `fx17`'s `k0` at `0`, since the rewrite removes its only occurrence. M11 is the reason R13 is
 in a pass-level gate: the kernel accepts the mutant's wrappers.
 `front-load`'s refusal arm is one line that no runtime row reaches while the
 retype is right by construction; `libM1/`'s compiler measured it once, and the
@@ -706,6 +820,7 @@ SPEC audit reads it.
 | 16 | Does the fixpoint credit a use at a retyped slot only inside an application the escape reading counts as a call (§9, FLAG 1) | RESOLVED | yes: one threshold table built from the round's set and one predicate, read by the credit, the escape walk and the redirect; `fx13` accepted with `g2` at `w w` and lowered to 42, M12 and M13 red, measured in §2 |
 | 17 | A global every binder of which reaches `q0` (`FD-203`, GHCWWUTILS:419) | RESOLVED | no void argument: the worker keeps its Pi chain at `q0` and stays a function type; `fx17` and `fx18` lower to 42 under today's binary and under H, and R17 holds them |
 | 18 | The rule's precision: the full set, D's survivors as a seed, or a short application dropping the callee's higher slots | RESOLVED | the full set, one fixpoint: every form is sound and lowers `fx19`, the seed costs a second fixpoint and is incomparable in general, and the slot drop trades the callee's erasure for the caller's as G does. `fx19`'s `g2` at many is the measured cost. §4 H |
+| 19 | How a worker is named (§10, FLAG 1, PRB-220) | RESOLVED | through `E310`'s constructor, a new kind `#(w:h)`: no source name spells it and distinct globals get distinct workers, by construction; `fx25` accepted with two workers and lowered to 42, M14 red, measured in §2. The duplicate-name refusal in the check is `checker-core/CK62`'s. Above |
 
 No NEEDS-AUTHOR.
 
@@ -716,34 +831,39 @@ No NEEDS-AUTHOR.
   re-check is what makes a fault in either a refusal, R12 hands `sp-run` a
   wrong rule, M1 and M7 are the rule's two readings disabled, and the call
   rule is read by both, so M12 and M13 cut across them.
+- **Blocking condition:** `E310` built, since the split names each worker
+  through `lowering/label` (§1, §5). The mint does not wait on it; the
+  implement step does.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/lowering-and-emit-arc.md`, reserved element block: none).
 - **Catalog row:**
-  `| E<NN> | **The singleton pass retypes only the dict binders a body never reads, keeps every escaping signature in a wrapper, and the compile re-checks what it returns**: specialize-singletons keeps a dict binder at q0 only while every occurrence in the rewritten body reaches a callee's q0 binder or an erased position, settled by a fixpoint over the program's globals in which a use at a retyped slot is credited only inside a call; one call rule, an application supplying every surviving retyped slot, is read by that credit, by the escape walk and by the redirect; a retyped global used other than as a call splits into a worker at the new type and a wrapper at the declared type, with every call redirected to the worker; sp-run then runs the loader's kernel check over every global of the returned Sig and front-load refuses, naming each def, when one fails | law | per-pass type re-check (Linear Core re-typing every pass for linearity, GHC -dcore-lint, FD-200); dead-argument elimination over a call graph and GHC's worker/wrapper split (LLVM DeadArgumentElimination, GHC WorkWrap, FD-203) | PAPER | PRB-215 and PRB-216: the shipping pass retypes every dict binder whatever the body does; mach-galo, mach-gbnw and alloc-growing fail the re-check over the compiler, and fx2 and fx9, programs the loader accepts, compile and segfault; a rule over the binder alone refuses fx6, fx8, fx10 and fx12, and a credit read apart from the call threshold refuses fx13, each of which compiles today; blocks enforcement/N84 | SH |`
+  `| E<NN> | **The singleton pass retypes only the dict binders a body never reads, keeps every escaping signature in a wrapper, and the compile re-checks what it returns**: specialize-singletons keeps a dict binder at q0 only while every occurrence in the rewritten body reaches a callee's q0 binder or an erased position, settled by a fixpoint over the program's globals in which a use at a retyped slot is credited only inside a call; one call rule, an application supplying every surviving retyped slot, is read by that credit, by the escape walk and by the redirect; a retyped global used other than as a call splits into a worker at the new type, named #(w:<global>) by E310's lowering/label constructor so no source name spells it and no two workers share it, and a wrapper at the declared type, with every call redirected to the worker; sp-run then runs the loader's kernel check over every global of the returned Sig and front-load refuses, naming each def, when one fails | law | per-pass type re-check (Linear Core re-typing every pass for linearity, GHC -dcore-lint, FD-200); dead-argument elimination over a call graph and GHC's worker/wrapper split (LLVM DeadArgumentElimination, GHC WorkWrap, FD-203) | PAPER | PRB-215 and PRB-216: the shipping pass retypes every dict binder whatever the body does; mach-galo, mach-gbnw and alloc-growing fail the re-check over the compiler, and fx2 and fx9, programs the loader accepts, compile and segfault; a rule over the binder alone refuses fx6, fx8, fx10 and fx12, a credit read apart from the call threshold refuses fx13, and a worker name built from strings refuses fx25, each of which compiles today; blocked by E310; blocks enforcement/N84 | SH |`
 - **Ledger row:**
-  `| E<NN> | lowering | design | The singleton pass retypes only unread dict binders, splits every escaping retyped global into worker and wrapper, and re-checks its output: occurrence fixpoint and escape split in specialize-singletons, sp-run ends in the kernel's check, front-load refuses naming each def. Check: a native gate, R1 the raw compiler blob accepted, R2 the blob through the pass returns its Sig with the two survivors at w and no worker, R3 to R11 fixtures fx, fx2, fx5, fx9, fx6 and fx8, fx10, fx11, fx12, fx7 read their binders, R12 sp-run handed HEAD's rule refuses naming exactly the failing defs, R13 sixteen fixtures compiled exit 42, R14 fx7 refused by the lowerer naming why, R15 controls, R16 fx13 and fx15 read the call rule, R17 fx17 and fx18 every binder at q0; M1 (fixpoint off), M2 (scrutinee erased), M3 (no callee credit), M4 (re-check skipped), M5 (changed defs only), M6 (one round), M7 (no escape reading), M8 (no redirect), M9 (bare names only), M10 (full arity), M11 (short wrapper), M12 (credit at an escape), M13 (readings split) each redden a named row | lowering-and-emit/LE50 | SH |`
-- **Size:** two library files edited, two probes adapted, twenty-one files
+  `| E<NN> | lowering | design | The singleton pass retypes only unread dict binders, splits every escaping retyped global into worker and wrapper, and re-checks its output: occurrence fixpoint and escape split in specialize-singletons, workers named by lbl-w in lowering/label (E310), sp-run ends in the kernel's check, front-load refuses naming each def. Check: a native gate, R1 the raw compiler blob accepted, R2 the blob through the pass returns its Sig with the two survivors at w and no worker, R3 to R11 fixtures fx, fx2, fx5, fx9, fx6 and fx8, fx10, fx11, fx12, fx7 read their binders, R12 sp-run handed HEAD's rule refuses naming exactly the failing defs, R13 seventeen fixtures compiled exit 42, R14 fx7 refused by the lowerer naming why, R15 controls, R16 fx13 and fx15 read the call rule, R17 fx17 and fx18 every binder at q0, R18 fx25 two distinct workers and no repeated name; M1 (fixpoint off), M2 (scrutinee erased), M3 (no callee credit), M4 (re-check skipped), M5 (changed defs only), M6 (one round), M7 (no escape reading), M8 (no redirect), M9 (bare names only), M10 (full arity), M11 (short wrapper), M12 (credit at an escape), M13 (readings split), M14 (worker named from strings) each redden a named row | lowering-and-emit/LE50 | SH |`
+- **Size:** three library files edited, two probes adapted, twenty-two files
   written, one line added. `lib/lowering/upper/specialize-singleton.chiral`,
-  about 190 lines added and 3 changed, measured as `libX/`'s 216 added and 6
+  about 190 lines added and 3 changed, measured as `libY/`'s 215 added and 6
   removed less the probe-only Shape G and mutant switches, with `sp-run`'s
-  argument still to add; `lib/lowering/compile-front.chiral`, 4 lines in
+  argument still to add; `lib/lowering/label.chiral`, as `E310` builds it, one
+  line, `lbl-w`, measured in `libY/`; `lib/lowering/compile-front.chiral`, 4 lines in
   `front-load`, measured. `prog/e186-capture-fields.prog:286` and
   `prog/e256-closure-dispatch.prog:76`, a `case` on the pass's result each. A
   judge `prog/gate-<name>.chiral`, about 350 lines on the basis of
   `gate-zero-contract` 206 and `gate-linear-record` 253, with `p6.prog`'s
-  core holding R2 to R12, R16 and R17. A front end under `tools/test/`, about 130 lines on
+  core holding R2 to R12 and R16 to R18. A front end under `tools/test/`, about 130 lines on
   the basis of `duplicate-label.sh` 109 and `dep-seat.sh` 107, with R13 to
-  R15's compiles and M11's compiler build. Nineteen fixtures, `fx` and `fx2`
-  to `fx19`, 6 to 14 lines each. One `run_phase` line in
+  R15's compiles and M11's compiler build. Twenty fixtures, `fx`, `fx2` to
+  `fx19` and `fx25`, 6 to 14 lines each. One `run_phase` line in
   `tools/test/run-tests.sh`. The pass moves no byte of the compiler's own
-  lowering (C1 == C2 on `libX/`), so a promotion rebuilds
+  lowering (C1 == C2 on `libY/`), so a promotion rebuilds
   `bin/chirality-bin` for the pass's own new code and the fixpoint holds at
   generation one.
 - **Related:** PRB-215 (`records/lenses/problems.md:2853`), PRB-216 (`:2861`),
   PRB-70 (`:982`), `records/author-calls.md:558`,
   [[arcs/parts/emitted-speed-X12]] P4, `enforcement/N84`, `enforcement/N50`,
   `lowering-and-emit/LE30`, `lowering-and-emit/LE42`, `FD-200`, `FD-199`,
-  `FD-203`.
+  `FD-203`, `E310`, PRB-196 (`:2683`), PRB-220 (`:2911`),
+  `checker-core/CK62`.
 
 ## 7. Design audit, 2026-11-18
 
