@@ -1,0 +1,6 @@
+; E279 r07: a function argument's codomain (e01)
+(import "prelude/prelude")
+(def hof (=> (w a I64) (=> I64 (refine I64 (< a))) I64) (lam (a g) (g 0)))
+(def g9 (=> I64 (refine I64 (< 99999))) (lam (x) 7))
+(def t (=> I64 I64) (lam (u) (hof (+ u 1) g9)))
+(def compile-main (=> I64 I64) (lam (n) 0))

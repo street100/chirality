@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(extern g (-> (w b Bool) (case b (true I64) (false Str))))
+(extern h (-> (w b Bool) (case b (true Str) (false I64)) I64))
+(def t (-> (w x Bool) I64) (lam (x) (h x (g x))))
+(def compile-main (=> I64 I64) (lam (n) 0))

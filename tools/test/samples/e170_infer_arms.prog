@@ -184,7 +184,9 @@
     (case a
       ((n-var k)    (case b ((n-var j)    (=i k j))     (_ false)))
       ((n-global n) (case b ((n-global m) (str-eq n m)) (_ false)))
-      ((n-prim n)   (case b ((n-prim m)   (str-eq n m)) (_ false))))))
+      ((n-prim n)   (case b ((n-prim m)   (str-eq n m)) (_ false)))
+      ((n-kcase s e ar d) false)                 ; E278: no case neutral in this corpus; never the same
+      ((n-unresolved)     false))))              ; E278: equal to nothing, as in the kernel
 
 (def ia-vsame-args
   (lam (as bs)

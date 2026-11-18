@@ -545,8 +545,8 @@ judg_arms() {  # judg_arms FILE -> the number of Judg constructor heads
     }' "$1"
 }
 narm="$(judg_arms "$DIAG")"
-if [ "$narm" = "49" ]; then ok "Judg has exactly 49 arms (38 before E182, two retired; E171 and E204 added one each; E39 added three; E258 added jg-seal-type and jg-seal-unit; E259 added jg-buf-type, jg-buf-ctor and jg-buf-unit; E276 added jg-let-escapes and jg-esc-dangling; E277 added jg-dep-effectful)"
-else bad "Judg has $narm arms, wanted 49"; fi
+if [ "$narm" = "50" ]; then ok "Judg has exactly 50 arms (38 before E182, two retired; E171 and E204 added one each; E39 added three; E258 added jg-seal-type and jg-seal-unit; E259 added jg-buf-type, jg-buf-ctor and jg-buf-unit; E276 added jg-let-escapes and jg-esc-dangling; E277 added jg-dep-effectful; E279 added jg-refine-opnd-bind)"
+else bad "Judg has $narm arms, wanted 50"; fi
 
 # (b) r-arity is CONSTRUCTED at exactly two sites -- the two live comparisons the
 # element repointed, and no invented third one.
@@ -568,8 +568,8 @@ if mutlib "M7 put-the-arm-back" lib/typing/diag.chiral \
    && mutlib_also "M7 put-the-arm-back" lib/typing/kernel.chiral \
      "s|${AR}(subj-data dn) (llen Term (decl-params decl)) (llen Term args))|(r-judged (subj-data dn) (${JG_TP}))|"; then
   m7r="$(retired "$MUTLIB" | wc -l)"; m7a="$(judg_arms "$MUTLIB/typing/diag.chiral")"; m7s="$(sites "$MUTLIB" | wc -l)"
-  if [ "$m7r" -gt 0 ] && [ "$m7a" = "50" ] && [ "$m7s" -eq 1 ]; then
-    ok "M7 put-the-arm-back -- both scans move: $m7r surviving reference(s), Judg 50 (48 with E258's two arms and E259's jg-buf-type, jg-buf-ctor and jg-buf-unit, plus the arm put back; E276 added jg-let-escapes and jg-esc-dangling; E277 added jg-dep-effectful), r-arity at 1 site"
+  if [ "$m7r" -gt 0 ] && [ "$m7a" = "51" ] && [ "$m7s" -eq 1 ]; then
+    ok "M7 put-the-arm-back -- both scans move: $m7r surviving reference(s), Judg 51 (48 with E258's two arms and E259's jg-buf-type, jg-buf-ctor and jg-buf-unit, plus the arm put back; E276 added jg-let-escapes and jg-esc-dangling; E277 added jg-dep-effectful; E279 added jg-refine-opnd-bind), r-arity at 1 site"
   else
     bad "M7 put-the-arm-back -- the scans did not move: $m7r reference(s), Judg $m7a, r-arity at $m7s site(s)"
   fi

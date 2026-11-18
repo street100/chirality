@@ -1,0 +1,5 @@
+; E279 r05: a data index under an annotation (d01), no seat
+(import "prelude/prelude")
+(data Lt ((n I64)) (mk-lt (v (refine I64 (< n)))))
+(def t (=> I64 I64) (lam (u) (case (the (Lt (+ u 1)) (mk-lt 99999)) ((mk-lt v) v))))
+(def compile-main (=> I64 I64) (lam (n) 0))

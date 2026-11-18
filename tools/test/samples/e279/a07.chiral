@@ -1,0 +1,7 @@
+; E279 a07: an operand that evaluates to a literal (f07)
+(import "prelude/prelude")
+(def need-lt (=> (w a I64) (refine I64 (< a)) I64) (lam (a b) b))
+(def need0 (=> (0 a I64) (refine I64 (< a)) I64) (lam (a b) b))
+(def lo I64 5)
+(def t (=> I64 I64) (lam (u) (need-lt (let (z 3) z) 2)))
+(def compile-main (=> I64 I64) (lam (n) 0))

@@ -1,0 +1,306 @@
+; gate-refine-seat.chiral -- E279's native judge
+; (docs/elements/specs/E279-refined-seats-fact-never-dropped-SPEC.md §3, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-refine-seat-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/refine-seat.sh, which hands
+; it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where each compile writes its output, removed unread
+;   fx <row> <blob>       a source of tools/test/samples/e279/, resolved under
+;                         lib:prog and not appended (each holds its own
+;                         compile-main)
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                         prog/compiler.prog over a scratch lib/ with its
+;                         patches to typing/kernel, the base file and the
+;                         edited copy
+;
+; Nothing a row builds is run: R11 overruns a buffer when run. Each compile
+; is a child, `/bin/sh -c 'ulimit -d 524288; exec "$0" <"$1" >"$2"' <cc>
+; <blob> <out>`, with no chmod, under a 120 s deadline; the judge reads its
+; exit, its stderr and the size of <out>, then removes <out>. No source
+; imports typing/kernel, so one blob serves every compiler.
+;
+; The rows (SPEC §4). BIND is `load: a refinement in this seat's type has an
+; operand that is neither a literal nor a variable (bind the earlier argument
+; with let first, or write the operand in the type as a variable)`, MM
+; `load: type mismatch`. A refused row's verdict is exit 1, its first `load:`
+; line and no output; an admitted row's is exit 0 and a non-empty output.
+;   R1-R12  a refined seat or index whose operand is neither a literal nor a
+;           variable: refused. BIND at R1 (PRB-149's repro, c01), R2 (a
+;           global, the bare-head arm, c03), R3 (closed arithmetic, c04), R4
+;           (a 0 seat, c05), R8 (a case operand, an n-kcase, k6), R9 (two
+;           different terms, c08), R11 (CK41's c7 by check alone); MM at R5
+;           (a data index under an annotation, d01), R6 (a global at a data
+;           index, d03), R7 (a function argument's codomain, e01), R10 (an
+;           unrefined codomain, e03), R12 (a beta step inside an annotation,
+;           f01)
+;   A1-A5, A7  compiled: the let spelling (c09), a variable (a02), a got over
+;           a variable (a03), literals (a04), a 0 seat at a variable (a05), an
+;           operand that evaluates to a literal (f07)
+;   M0 and MK1-MK4, each mutant compiler run over every row, its source
+;           asserted to differ from the base, the compiler to differ from cc,
+;           its whole red set pinned:
+;   MK1  the three arms fold on: today's drop         R1-R12
+;   MK2  the bare-head arm folds on alone (E278's MD3) R2 R6 R8
+;   MK3  Shape C's syntactic rule at seats, after MK1  R5 R6 R7 R10 R12 A7
+;   MK4  a variable poisons too                        R1 R2 R3 R4 R8 R9 R11
+;                                                      A1 A2 A3 A4 A5 A7
+;
+; The judge declares no extern and no porttype, and its import closure holds
+; no typing/ module.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def grs-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (grs-get key r)))))))
+
+(def grs-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (grs-all key r)))
+          (false (grs-all key r)))))))
+
+(def grs-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare grs-nth (-> I64 (List Str) Str))
+(def grs-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (grs-nth (- i 1) r)))))))
+
+(def grs-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile -----------------------------------------------------------
+(def grs-cdl Deadline (dl-ms 120000))
+(def grs-rdl Deadline (dl-ms 20000))
+
+; the compile: no chmod, so nothing it writes is executable, and a 512 MiB
+; data limit, so a mutant that loops exits inside the suite's memory cap
+(def grs-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "ulimit -d 524288; exec \"$0\" <\"$1\" >\"$2\""
+      (cons cc (cons blob (cons out nil)))))) grs-cdl gr-none)))
+
+(def grs-sh1 (=> Str Str GjRunR)
+  (lam (script p)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons script (cons p nil)))) grs-rdl gr-none)))
+
+(def grs-rm (=> Str Unit)
+  (lam (p) (case (grs-sh1 "exec rm -f \"$0\"" p) (_ unit))))
+
+; cmp -s of two files: `ran exit 1` when they differ
+(def grs-cmp (=> Str Str GjRunR)
+  (lam (a b)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec cmp -s \"$0\" \"$1\"" (cons a (cons b nil))))) grs-rdl gr-none)))
+
+(def grs-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+(def grs-err-str (-> GjRunR Str)
+  (lam (r) (case r ((gj-ran x out err) (case err ((ob-stderr b) (bytes->str b)) (_ ""))) (_ ""))))
+
+(declare grs-load-line (-> (List Str) Str))
+(def grs-load-line
+  (lam (ls)
+    (case ls
+      (nil "no load: line")
+      ((cons l r) (case (str-starts-with "load:" l) (true l) (false (grs-load-line r)))))))
+
+; a compile's verdict: `exit 0`, or `exit <n>: <its first load: line>`, or how
+; the child ended when it did not exit
+(def grs-verdict (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err)
+        (case x
+          ((ob-exit c)
+            (case (=i c 0)
+              (true "exit 0")
+              (false (str-cat "exit " (str-cat (i64->str c) (str-cat ": " (grs-load-line (str-split "\n" (grs-err-str r)))))))))
+          (_ (grs-show r))))
+      (_ (gj-run-show r)))))
+
+; what a compile wrote: a refused row wants none, an admitted row some
+(def grs-size (-> I64 Str)
+  (lam (sz) (case (=i sz 0) (true ", no output") (false ", output non-empty"))))
+
+; ---- rows ------------------------------------------------------------------
+(data GrsRow () (grs-row (label Str) (e Expect) (got Obs)))
+
+(def grs-bind Str "load: a refinement in this seat's type has an operand that is neither a literal nor a variable (bind the earlier argument with let first, or write the operand in the type as a variable)")
+(def grs-mm Str "load: type mismatch")
+(def grs-law Str "docs/elements/specs/E279-refined-seats-fact-never-dropped-SPEC.md §4")
+(def grs-rule Str "a refinement operand that is neither a literal nor a variable folds to the poison, so the seat refuses (SPEC §1, §3)")
+
+(def grs-out (-> (List Str) Str Str Str)
+  (lam (ls tag id) (str-cat (grs-get "tmp" ls) (str-cat "/" (str-cat tag (str-cat "-" id))))))
+
+; one row: compile `id`'s blob with `cc`, read the verdict, remove the output
+(def grs-row-of (=> Str Str (List Str) Str Str Str Str GrsRow)
+  (lam (cc tag ls id title want law)
+    (let (out (grs-out ls tag id))
+      (let (r (grs-compile cc (grs-get (str-cat "fx " id) ls) out))
+        (let (sz (blen (grs-read out)))
+          (case (grs-rm out)
+            ((unit)
+              (grs-row (str-cat id (str-cat " " title))
+                (ex (obk-given id) (ob-bytes (str->bytes want)) (pv-meaning law))
+                (ob-bytes (str->bytes (str-cat (grs-verdict r) (grs-size sz))))))))))))
+
+(def grs-ref (=> Str Str (List Str) Str Str Str GrsRow)
+  (lam (cc tag ls id title line)
+    (grs-row-of cc tag ls id title (str-cat "exit 1: " (str-cat line ", no output")) grs-rule)))
+
+(def grs-adm (=> Str Str (List Str) Str Str Str GrsRow)
+  (lam (cc tag ls id title law) (grs-row-of cc tag ls id title "exit 0, output non-empty" law)))
+
+; every row, in SPEC §4's order
+(def grs-rows (=> Str Str (List Str) (List GrsRow))
+  (lam (cc tag ls)
+    (cons (grs-ref cc tag ls "R1" "PRB-149's repro (c01)" grs-bind)
+    (cons (grs-ref cc tag ls "R2" "a global (c03), the bare-head arm" grs-bind)
+    (cons (grs-ref cc tag ls "R3" "closed arithmetic (c04)" grs-bind)
+    (cons (grs-ref cc tag ls "R4" "a 0 seat (c05)" grs-bind)
+    (cons (grs-ref cc tag ls "R5" "a data index under an annotation (d01), no seat" grs-mm)
+    (cons (grs-ref cc tag ls "R6" "a global at a data index (d03)" grs-mm)
+    (cons (grs-ref cc tag ls "R7" "a function argument's codomain (e01)" grs-mm)
+    (cons (grs-ref cc tag ls "R8" "a case operand, an n-kcase after E278 (k6)" grs-bind)
+    (cons (grs-ref cc tag ls "R9" "two different terms (c08)" grs-bind)
+    (cons (grs-ref cc tag ls "R10" "an unrefined codomain (e03)" grs-mm)
+    (cons (grs-ref cc tag ls "R11" "CK41's c7 by check alone, compiled and never run" grs-bind)
+    (cons (grs-ref cc tag ls "R12" "a beta step inside an annotation, no refined seat (f01)" grs-mm)
+    (cons (grs-adm cc tag ls "A1" "the let spelling (c09)"
+            "a let-bound operand is a variable at the seat (SPEC §1)")
+    (cons (grs-adm cc tag ls "A2" "a variable (a02)"
+            "a variable operand folds to its symbolic atom (SPEC §2)")
+    (cons (grs-adm cc tag ls "A3" "a got over a variable (a03)"
+            "a got refined over a variable keeps its fact (SPEC §2)")
+    (cons (grs-adm cc tag ls "A4" "literals (a04)"
+            "a literal operand folds to a constant atom (SPEC §2)")
+    (cons (grs-adm cc tag ls "A5" "a 0 seat at a variable (a05)"
+            "a 0 seat over a variable folds as a w seat does (SPEC §2)")
+    (cons (grs-adm cc tag ls "A7" "an operand that evaluates to a literal (f07)"
+            "the fold reads the operand's value, so a let that reduces to a literal is a literal (SPEC §2)")
+          (the (List GrsRow) nil)))))))))))))))))))))
+
+(def grs-pass? (-> GrsRow Bool)
+  (lam (r) (case r ((grs-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def grs-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare grs-reds (-> (List GrsRow) Str))
+(def grs-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (grs-pass? r)
+          (true (grs-reds q))
+          (false (case r ((grs-row l e g) (str-cat (grs-first-word l) (str-cat " " (grs-reds q)))))))))))
+
+(declare grs-print (=> GjCount (List GrsRow) GjCount))
+(def grs-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((grs-row l e g) (grs-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column.
+(def grs-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MK1") "R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 ")
+          ((str-eq label "MK2") "R2 R6 R8 ")
+          ((str-eq label "MK3") "R5 R6 R7 R10 R12 A7 ")
+          ((str-eq label "MK4") "R1 R2 R3 R4 R8 R9 R11 A1 A2 A3 A4 A5 A7 ")
+          (else "?"))))
+
+(def grs-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MK1") "the bare-head, spine and other-value arms fold on: today's drop")
+          ((str-eq label "MK2") "the bare-head arm folds on alone, so only a spine poisons")
+          ((str-eq label "MK3") "Shape C as a stand-in: a syntactic rule at application seats alone")
+          ((str-eq label "MK4") "a variable poisons too")
+          (else "an unknown mutant"))))
+
+(def grs-mut-row (=> GjCount (List Str) Str GjCount)
+  (lam (c ls line)
+    (let (w (grs-words line))
+      (let (label (grs-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (grs-what label))))
+          (let (base (grs-read (grs-nth 2 w)))
+            (let (mut (grs-read (grs-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (blen (grs-read (grs-nth 1 w))) 0)
+                    (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                    (false
+                      (case (str-eq (grs-show (grs-cmp (grs-nth 1 w) (grs-get "cc" ls))) "ran exit 1")
+                        (false (gj-fail c lab "the mutant compiler is not shown to differ from cc (cmp)"))
+                        (true
+                          (let (reds (grs-reds (grs-rows (grs-nth 1 w) label ls)))
+                            (case (=i (str-len reds) 0)
+                              (true (gj-fail c lab "survived: every row green"))
+                              (false
+                                (case (str-eq reds (grs-pinned label))
+                                  (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                  (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (grs-pinned label) "]")))))))))))))))))))))))
+
+(declare grs-muts (=> GjCount (List Str) (List Str) GjCount))
+(def grs-muts
+  (lam (c ls ms)
+    (case ms
+      (nil c)
+      ((cons m r) (grs-muts (grs-mut-row c ls m) ls r)))))
+
+(def grs-mut-names Str "MK1 MK2 MK3 MK4 ")
+
+(declare grs-labels (-> (List Str) Str))
+(def grs-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (grs-nth 0 (grs-words m)) (str-cat " " (grs-labels r)))))))
+
+(def gate-refine-seat-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (grs-get "cc" ls))
+        (let (rows (grs-rows cc "cc" ls))
+        (let (c1 (grs-print gj-zero rows))
+          (let (c2 (case (str-eq (grs-get "mode" ls) "full")
+                     (true
+                       (let (ms (grs-all "mut" ls))
+                         (grs-muts
+                           (gj-row c1 "M0 the four mutants are each handed in once, and cc's red set is empty"
+                             (ex (obk-given "M0") (ob-bytes (str->bytes (str-cat grs-mut-names "| "))) (pv-meaning grs-law))
+                             (ob-bytes (str->bytes (str-cat (grs-labels ms) (str-cat "| " (grs-reds rows))))))
+                           ls ms)))
+                     (false c1)))
+            (gj-tally "refine-seat" c2))))))))

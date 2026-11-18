@@ -1,0 +1,8 @@
+; E279 r06: a global at a data index (d03)
+(import "prelude/prelude")
+(def need-lt (=> (w a I64) (refine I64 (< a)) I64) (lam (a b) b))
+(def need0 (=> (0 a I64) (refine I64 (< a)) I64) (lam (a b) b))
+(def lo I64 5)
+(data Lt ((n I64)) (mk-lt (v (refine I64 (< n)))))
+(def t (=> I64 I64) (lam (u) (case (the (Lt lo) (mk-lt 99999)) ((mk-lt v) v))))
+(def compile-main (=> I64 I64) (lam (n) 0))

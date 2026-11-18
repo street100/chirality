@@ -1,0 +1,382 @@
+; gate-stuck-case.chiral -- E278's native judge
+; (docs/elements/specs/E278-stuck-case-own-neutral-unresolved-SPEC.md §3, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-stuck-case-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/stuck-case.sh, which hands
+; it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   tmp <dir>             where each compile writes its ELF
+;   fx <row> <blob>       a source of tools/test/samples/e278/, resolved under
+;                         lib:prog and not appended (each holds its own
+;                         compile-main)
+;   wit <label> <elf>     w.chiral blobbed over one variant's lib/ and built by
+;                         $CC: `cc` over lib/, each mutant over its scratch lib/
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                         prog/compiler.prog over a scratch lib/ with one edit
+;                         to typing/kernel, the base file and the edited copy
+;   wmut <label> <base-src> <mut-src>   a witness-only mutant: one edit to
+;                         typing/kernel or surface/pretty that no R or A row's
+;                         verdict reads, judged on its `wit` ELF alone
+;
+; Each compile is a child, `/bin/sh -c '"$0" <"$1" >"$2" && chmod +x "$2"'
+; <cc> <blob> <out>`; the judge reads its exit, its stderr and the size of
+; what it wrote, and runs nothing a row builds. Each `wit` ELF runs through
+; gj-run and its exit is the observation. The row sources import
+; prelude/prelude (R4 also memory/buf), which no mutant edits, so one blob
+; serves every compiler. Every deadline is here.
+;
+; The rows (SPEC §4). MM is `load: type mismatch`, OPND `load: refinement
+; operand must be a constant or a bare variable`, ROW `load: effectful
+; application outside the ambient row`.
+;   R1-R8   a stuck case or an unresolved variable compared with something
+;           else: refused, exit 1, no output, stderr holds MM (R4 OPND, R8
+;           ROW). R1 a codomain branching on a parameter read as A (k1), R2
+;           two cases on one variable (k2), R3 cases on two parameters (k3),
+;           R4 a case operand at harr-get (k4c), R5 a case at a data index
+;           (E03), R6 a stuck case typed as any A (a4), R7 one scrutinee with
+;           arms naming A and B (k8), R8 a case in a seat's row read as the
+;           caller's region (w3v)
+;   A1-A4   compiled, exit 0, output non-empty: a case compared with itself,
+;           two sources with one scrutinee and the reduced call, a case on a
+;           constructor, one arm's text at different indices compared by value
+;   U1-U7, U8/U9  the bits of the witness's exit, w.chiral calling the kernel
+;           and the printer directly; each row reads its bit as 0:
+;     U1  1    a variable past the end of the env does not convert with level 0
+;     U2  2    unresolved does not convert with itself
+;     U3  4    a case neutral quotes to a t-case it converts with
+;     U4  8    an unresolved refinement operand poisons the want
+;     U5  16   and the got
+;     U6  32   two cases on one scrutinee differing in one arm do not convert
+;     U7  64   the same arms over two scrutinees do not convert
+;     U8/U9 128  a case neutral converts with itself, and unresolved prints
+;           as #unresolved in a mismatch message; one bit, so one row
+;   M0, four compiler mutants and five witness-only ones, each source asserted
+;           to differ from the base, a compiler mutant's compiler from cc and a
+;           witness-only mutant's ELF from cc's witness, its whole red set
+;           pinned (a compiler mutant over every row, a witness-only one over
+;           the U rows):
+;   MC1  the case neutral aliased back to level 0  R1-R8 U3 U6 U7, W exit 100
+;   MC2  the arms ignored                          R2 R7 U6, W exit 32
+;   MC3  the scrutinee ignored                     R3 U7, W exit 64
+;   MC4  the second arm read in the first one's environment   A4, W exit 0
+;   MD1  nth past the end names the first binder   U1 U5, W exit 17
+;   MD2  unresolved equal to itself                U2, W exit 2
+;   MD3  fold-atoms' bare-head arm folds on (E279's MK2 patch)  U4 U5, W exit 24
+;   MQ1  an arm quoted at the case's level         U3, W exit 4
+;   MP1  unresolved printed as #-1, the fallback   U8/U9, W exit 128
+;
+; The judge declares no extern and no porttype, and its import closure holds
+; no typing/ module.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gsc-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gsc-get key r)))))))
+
+(def gsc-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gsc-all key r)))
+          (false (gsc-all key r)))))))
+
+(def gsc-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gsc-nth (-> I64 (List Str) Str))
+(def gsc-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gsc-nth (- i 1) r)))))))
+
+(def gsc-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile, one run --------------------------------------------------
+(def gsc-cdl Deadline (dl-ms 120000))
+(def gsc-rdl Deadline (dl-ms 20000))
+
+(def gsc-compile (=> Str Str Str GjRunR)
+  (lam (cc blob out)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "\"$0\" <\"$1\" >\"$2\" && chmod +x \"$2\""
+      (cons cc (cons blob (cons out nil)))))) gsc-cdl gr-none)))
+
+; cmp -s of two files: `ran exit 1` when they differ
+(def gsc-cmp (=> Str Str GjRunR)
+  (lam (a b)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec cmp -s \"$0\" \"$1\"" (cons a (cons b nil))))) gsc-rdl gr-none)))
+
+(def gsc-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+; ---- rows ------------------------------------------------------------------
+(data GscRow () (gsc-row (label Str) (e Expect) (got Obs)))
+
+(def gsc-mm   Str "load: type mismatch")
+(def gsc-opnd Str "load: refinement operand must be a constant or a bare variable")
+(def gsc-rowl Str "load: effectful application outside the ambient row")
+
+; the ELF path for row `id` under compiler tag `tag`
+(def gsc-out (-> (List Str) Str Str Str)
+  (lam (ls tag id) (str-cat (gsc-get "tmp" ls) (str-cat "/" (str-cat tag (str-cat "-" id))))))
+
+(def gsc-err-str (-> GjRunR Str)
+  (lam (r) (case r ((gj-ran x out err) (case err ((ob-stderr b) (bytes->str b)) (_ ""))) (_ ""))))
+
+; a refuse row: the compile exits 1, writes nothing, and its stderr holds
+; `line`. Any other outcome is observed as what the child did, which lacks it.
+(def gsc-refuse (=> Str Str (List Str) Str Str Str Str GscRow)
+  (lam (cc tag ls id title line law)
+    (gsc-row (str-cat id (str-cat " " title))
+      (ex-has (obk-given id) (str->bytes line) (pv-meaning law))
+      (let (out (gsc-out ls tag id))
+        (let (r (gsc-compile cc (gsc-get (str-cat "fx " id) ls) out))
+          (let (sz (blen (gsc-read out)))
+            (case (str-eq (gsc-show r) "ran exit 0")
+              (true (ob-stderr (str->bytes (str-cat "compiled, output " (str-cat (i64->str sz) " bytes")))))
+              (false
+                (case (and (str-eq (gsc-show r) "ran exit 1") (=i sz 0))
+                  (true (ob-stderr (str->bytes (gsc-err-str r))))
+                  (false (ob-stderr (str->bytes (str-cat (gsc-show r) (str-cat ", output " (str-cat (i64->str sz) " bytes")))))))))))))))
+
+; a compile row: the compile exits 0 and writes a non-empty ELF.
+(def gsc-admit (=> Str Str (List Str) Str Str Str GscRow)
+  (lam (cc tag ls id title law)
+    (gsc-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes "compiled, output non-empty")) (pv-meaning law))
+      (let (out (gsc-out ls tag id))
+        (let (r (gsc-compile cc (gsc-get (str-cat "fx " id) ls) out))
+          (let (sz (blen (gsc-read out)))
+            (case (and (str-eq (gsc-show r) "ran exit 0") (<i 0 sz))
+              (true (ob-bytes (str->bytes "compiled, output non-empty")))
+              (false (ob-bytes (str->bytes (str-cat (gsc-show r) (str-cat ", output " (str-cat (i64->str sz) (str-cat " bytes: " (gsc-err-str r)))))))))))))))
+
+; the witness's exit under variant `tag`, or -1 when it did not run to an exit
+(def gsc-wit-exit (=> (List Str) Str I64)
+  (lam (ls tag)
+    (let (p (gsc-get (str-cat "wit " tag) ls))
+      (case (=i (blen (gsc-read p)) 0)
+        (true (- 0 1))
+        (false (case (gj-run p gsc-rdl gr-none)
+                 ((gj-ran x out err) (case x ((ob-exit c) c) (_ (- 0 1))))
+                 (_ (- 0 1))))))))
+
+; a witness row: bit `b` of the exit `we` is 0
+(def gsc-wit (-> I64 Str Str I64 Str GscRow)
+  (lam (we id title b law)
+    (gsc-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes "holds")) (pv-meaning law))
+      (ob-bytes (str->bytes
+        (case (<i we 0)
+          (true "the witness did not run to an exit")
+          (false (case (=i (% (/ we b) 2) 0)
+                   (true "holds")
+                   (false (str-cat "fails: exit " (i64->str we)))))))))))
+
+(def gsc-law Str "docs/elements/specs/E278-stuck-case-own-neutral-unresolved-SPEC.md §4")
+
+(def gsc-rule Str "a stuck case is an n-kcase neutral and an unresolved variable is unresolved, equal to nothing (SPEC §3)")
+
+; the U rows, read off one witness exit
+(def gsc-wit-rows (-> I64 (List GscRow))
+  (lam (we)
+    (cons (gsc-wit we "U1" "a variable past the end of the env does not convert with the first binder" 1 gsc-rule)
+    (cons (gsc-wit we "U2" "unresolved does not convert with itself" 2 gsc-rule)
+    (cons (gsc-wit we "U3" "a case neutral quotes to a t-case that re-evaluates to a value it converts with" 4 gsc-rule)
+    (cons (gsc-wit we "U4" "an unresolved refinement operand: a bare I64 does not meet the want" 8 gsc-rule)
+    (cons (gsc-wit we "U5" "an unresolved refinement operand: the got does not meet a bare I64" 16 gsc-rule)
+    (cons (gsc-wit we "U6" "two cases on one scrutinee differing in one arm do not convert" 32 gsc-rule)
+    (cons (gsc-wit we "U7" "the same arms over two scrutinees do not convert" 64 gsc-rule)
+    (cons (gsc-wit we "U8/U9" "a case neutral converts with itself, and unresolved prints as #unresolved" 128 gsc-rule)
+          (the (List GscRow) nil)))))))))))
+
+; every row, in SPEC §4's order, compiled by `cc`, its ELFs under tag `tag`
+(def gsc-rows (=> Str Str (List Str) (List GscRow))
+  (lam (cc tag ls)
+    (let (we (gsc-wit-exit ls tag))
+    (cons (gsc-refuse cc tag ls "R1" "a codomain branching on a parameter read as A (k1)" gsc-mm gsc-rule)
+    (cons (gsc-refuse cc tag ls "R2" "two cases on one variable (k2)" gsc-mm gsc-rule)
+    (cons (gsc-refuse cc tag ls "R3" "cases on two parameters (k3)" gsc-mm gsc-rule)
+    (cons (gsc-refuse cc tag ls "R4" "a case operand at harr-get (k4c)" gsc-opnd gsc-rule)
+    (cons (gsc-refuse cc tag ls "R5" "a case at a data index (E03)" gsc-mm gsc-rule)
+    (cons (gsc-refuse cc tag ls "R6" "a stuck case typed as any A, pure (a4)" gsc-mm gsc-rule)
+    (cons (gsc-refuse cc tag ls "R7" "one scrutinee, arms naming A and B (k8)" gsc-mm gsc-rule)
+    (cons (gsc-refuse cc tag ls "R8" "a case in a seat's row read as the caller's region (w3v)" gsc-rowl gsc-rule)
+    (cons (gsc-admit cc tag ls "A1" "a case compared with itself"
+            "a case neutral converts with itself (SPEC §2)")
+    (cons (gsc-admit cc tag ls "A2" "two sources, one scrutinee, the same arms; and the reduced call"
+            "cases on one scrutinee with equal arms convert, and a case on a constructor reduces (SPEC §2)")
+    (cons (gsc-admit cc tag ls "A3" "a case on a constructor reduces"
+            "a case whose scrutinee is a constructor reduces to its arm (SPEC §2)")
+    (cons (gsc-admit cc tag ls "A4" "one arm's text at different indices in different environments"
+            "arms are compared by value, each in its own environment (SPEC §2)")
+          (gsc-wit-rows we))))))))))))))))
+
+(def gsc-pass? (-> GscRow Bool)
+  (lam (r) (case r ((gsc-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gsc-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gsc-reds (-> (List GscRow) Str))
+(def gsc-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gsc-pass? r)
+          (true (gsc-reds q))
+          (false (case r ((gsc-row l e g) (str-cat (gsc-first-word l) (str-cat " " (gsc-reds q)))))))))))
+
+(declare gsc-print (=> GjCount (List GscRow) GjCount))
+(def gsc-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gsc-row l e g) (gsc-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column.
+(def gsc-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MC1") "R1 R2 R3 R4 R5 R6 R7 R8 U3 U6 U7 ")
+          ((str-eq label "MC2") "R2 R7 U6 ")
+          ((str-eq label "MC3") "R3 U7 ")
+          ((str-eq label "MC4") "A4 ")
+          ((str-eq label "MD1") "U1 U5 ")
+          ((str-eq label "MD2") "U2 ")
+          ((str-eq label "MD3") "U4 U5 ")
+          ((str-eq label "MQ1") "U3 ")
+          ((str-eq label "MP1") "U8/U9 ")
+          (else "?"))))
+
+(def gsc-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MC1") "a stuck case aliased back to level 0")
+          ((str-eq label "MC2") "two cases on one scrutinee convert whatever their arms")
+          ((str-eq label "MC3") "two cases convert whatever their scrutinees")
+          ((str-eq label "MC4") "the second arm read in the first one's environment")
+          ((str-eq label "MD1") "nth past the end names the first binder")
+          ((str-eq label "MD2") "unresolved converts with itself")
+          ((str-eq label "MD3") "fold-atoms' bare-head arm folds on, dropping the poison (E279's MK2 patch)")
+          ((str-eq label "MQ1") "an arm quoted at the case's level")
+          ((str-eq label "MP1") "unresolved printed by the fallback as #-1")
+          (else "an unknown mutant"))))
+
+; the verdict on a red set: killed and as pinned, with the witness's exit
+(def gsc-verdict (=> GjCount Str Str Str I64 GjCount)
+  (lam (c label lab reds we)
+    (case (=i (str-len reds) 0)
+      (true (gj-fail c lab "survived: every row green"))
+      (false
+        (case (str-eq reds (gsc-pinned label))
+          (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds (str-cat "], W exit " (i64->str we)))))))
+          (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gsc-pinned label) (str-cat "], W exit " (i64->str we)))))))))))))
+
+; a mutant's source: read, and shown to differ from the base
+(def gsc-src-differs (=> Str Str Bool)
+  (lam (bp mp)
+    (let (base (gsc-read bp))
+      (let (mut (gsc-read mp))
+        (not (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut))))))))
+
+(def gsc-mut-row (=> GjCount (List Str) Str GjCount)
+  (lam (c ls line)
+    (let (w (gsc-words line))
+      (let (label (gsc-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gsc-what label))))
+          (case (gsc-src-differs (gsc-nth 2 w) (gsc-nth 3 w))
+            (false (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+            (true
+              (case (=i (blen (gsc-read (gsc-nth 1 w))) 0)
+                (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                (false
+                  (case (str-eq (gsc-show (gsc-cmp (gsc-nth 1 w) (gsc-get "cc" ls))) "ran exit 1")
+                    (false (gj-fail c lab "the mutant compiler is not shown to differ from cc (cmp)"))
+                    (true
+                      (gsc-verdict c label lab (gsc-reds (gsc-rows (gsc-nth 1 w) label ls))
+                        (gsc-wit-exit ls label)))))))))))))
+
+; a witness-only mutant: its witness ELF, shown to differ from cc's, is the
+; only variant observed; the R and A rows read nothing it edits
+(def gsc-wmut-row (=> GjCount (List Str) Str GjCount)
+  (lam (c ls line)
+    (let (w (gsc-words line))
+      (let (label (gsc-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gsc-what label))))
+          (case (gsc-src-differs (gsc-nth 1 w) (gsc-nth 2 w))
+            (false (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+            (true
+              (let (wp (gsc-get (str-cat "wit " label) ls))
+                (case (=i (blen (gsc-read wp)) 0)
+                  (true (gj-fail c lab "no mutant witness was built; an unbuilt mutant measures nothing"))
+                  (false
+                    (case (str-eq (gsc-show (gsc-cmp wp (gsc-get "wit cc" ls))) "ran exit 1")
+                      (false (gj-fail c lab "the mutant witness is not shown to differ from cc's (cmp)"))
+                      (true
+                        (let (we (gsc-wit-exit ls label))
+                          (gsc-verdict c label lab (gsc-reds (gsc-wit-rows we)) we))))))))))))))
+
+(declare gsc-muts (=> GjCount (List Str) (List Str) GjCount))
+(def gsc-muts
+  (lam (c ls ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gsc-muts (gsc-mut-row c ls m) ls r)))))
+
+(declare gsc-wmuts (=> GjCount (List Str) (List Str) GjCount))
+(def gsc-wmuts
+  (lam (c ls ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gsc-wmuts (gsc-wmut-row c ls m) ls r)))))
+
+(def gsc-mut-names Str "MC1 MC2 MC3 MC4 MD1 MD2 MD3 MQ1 MP1 ")
+
+(declare gsc-labels (-> (List Str) Str))
+(def gsc-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gsc-nth 0 (gsc-words m)) (str-cat " " (gsc-labels r)))))))
+
+(def gate-stuck-case-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (gsc-get "cc" ls))
+        (let (rows (gsc-rows cc "cc" ls))
+        (let (c1 (gsc-print gj-zero rows))
+          (let (c2 (case (str-eq (gsc-get "mode" ls) "full")
+                     (true
+                       (let (ms (gsc-all "mut" ls))
+                         (let (ws (gsc-all "wmut" ls))
+                           (gsc-wmuts
+                             (gsc-muts
+                               (gj-row c1 "M0 the nine mutants are each handed in once, and cc's red set is empty"
+                                 (ex (obk-given "M0") (ob-bytes (str->bytes (str-cat gsc-mut-names "| "))) (pv-meaning gsc-law))
+                                 (ob-bytes (str->bytes (str-cat (gsc-labels ms) (str-cat (gsc-labels ws) (str-cat "| " (gsc-reds rows)))))))
+                               ls ms)
+                             ls ws))))
+                     (false c1)))
+            (gj-tally "stuck-case" c2))))))))

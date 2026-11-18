@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(def g (-> (0 A (type 0)) (w a A) (w b Bool) (case b (true I64) (false Str)))
+  (lam (A a b) a))
+(def compile-main (=> I64 I64) (lam (n) 0))

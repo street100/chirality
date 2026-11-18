@@ -40,7 +40,11 @@
 (data Neut ()
   (n-var    (lvl I64))
   (n-global (n Str))                                 ; a stuck global (slice 3: unfolds via Sig)
-  (n-prim   (n Str)))                                ; a stuck extern (matches kernel.py NPrim)
+  (n-prim   (n Str))                                 ; a stuck extern (matches kernel.py NPrim)
+  ; E278 (checker-core/CK42): a case on a neutral, its arms unevaluated in `env`;
+  ; and the value of a read the evaluator cannot resolve, equal to nothing.
+  (n-kcase   (scrut Value) (env (List Value)) (arms (List KArm)) (dflt (Maybe Term)))
+  (n-unresolved))
 
 ; ---- E04 slice 3: the full Sig -- the judgment reads it, the loader writes it -
 ; Lives HERE (not sig.chiral) because infer needs it and Sig holds Term: a separate
@@ -548,7 +552,7 @@
 (declare vents-top       (-> (List VEnt) I64))
 (declare sym-top         (-> (List (Pair SymOp I64)) I64))
 ; ---- E04 decision #6: the VRefine integration (port refine.py into the kernel) --
-(declare fold-atoms      (-> (List Value) Constraint (List RfAtom) Constraint))
+(declare fold-atoms      (-> (List Value) Constraint (List RfAtom) (Maybe Constraint)))
 (declare refine-atoms    (-> I64 Constraint (List RfAtom)))
 (declare ex-atoms        (-> (List I64) (List RfAtom)))
 (declare sym-atoms       (-> I64 (List (Pair SymOp I64)) (List RfAtom)))
@@ -575,19 +579,32 @@
 (declare unann-lit       (-> Term (Maybe I64)))
 (declare nth         (-> (List Value) I64 Value))
 (declare snoc        (-> (List Value) Value (List Value)))
-(declare stuck       Value)
+(declare unresolved  Value)
 (declare fresh       (-> I64 Value))
 (declare is-lam      (-> Value Bool))
 (declare app-either  (-> Value Value Value))
+(declare fresh-from  (-> I64 I64 (List Value)))
+(declare conv-arms   (-> I64 (List Value) (List KArm) (List Value) (List KArm) Bool))
+(declare conv-dflt   (-> I64 (List Value) (Maybe Term) (List Value) (Maybe Term) Bool))
+(declare quote-arms  (-> I64 (List Value) (List KArm) (List KArm)))
+(declare quote-dflt  (-> I64 (List Value) (Maybe Term) (Maybe Term)))
 
 ; ---- small value helpers -----------------------------------------------------
 (def fresh (lam (lvl) (v-ne (n-var lvl) nil)))
-(def stuck (v-ne (n-var 0) nil))                     ; unreachable placeholder
+; E278: what a read past the end of an environment or a context, a case with no
+; arm for its constructor, and an ill-typed apply evaluate to. It names no binder,
+; head-eq equates it with nothing, itself included, and it quotes to t-var -1,
+; which re-evaluates to itself.
+(def unresolved (v-ne (n-unresolved) nil))
+; E278: an arm's fields at fresh levels lvl, lvl+1, ...; push-args puts the last
+; at index 0, so the first field takes lvl.
+(def fresh-from
+  (lam (lvl n) (case (<=i n 0) (true nil) (false (cons (fresh lvl) (fresh-from (+ lvl 1) (- n 1)))))))
 
 (def nth
   (lam (env i)
     (case env
-      ((nil) stuck)                                  ; dead (E4 discharges 0<=i<len)
+      ((nil) unresolved)                             ; E278: no binder at this index
       ((cons x r) (case (=i i 0) (true x) (false (nth r (- i 1))))))))
 
 (def snoc
@@ -649,7 +666,7 @@
 (def ctx-ty (-> Ctx I64 Value)                       ; precondition: 0<=ix<len
   (lam (c ix)
     (case c
-      ((ctx-nil) stuck)
+      ((ctx-nil) unresolved)
       ((ctx-bind q ty rest) (case (=i ix 0) (true ty) (false (ctx-ty rest (- ix 1))))))))
 
 (def in-range (-> Ctx I64 Bool)
@@ -706,16 +723,19 @@
 (declare find-arm (-> (List KArm) Str (Maybe KArm)))
 (def find-arm (lam (arms cn) (case arms (nil none)
   ((cons a r) (case a ((karm cn2 nv b) (case (str-eq cn cn2) (true (some a)) (false (find-arm r cn)))))))))
-; eval a case: a con scrutinee selects + reduces its arm; anything else is stuck
-; (a neutral-scrutinee stuck-case neutral is slice-4 residue).
+; eval a case: a con scrutinee selects + reduces its arm. E278: a neutral
+; scrutinee makes a case neutral holding the scrutinee, the env, the arms and the
+; default, unevaluated; an unresolved scrutinee, any other value, and a con with no
+; arm and no default are unresolved.
 (declare eval-case (-> (List Value) Value (List KArm) (Maybe Term) Value))
 (def eval-case (lam (env sv arms dflt)
   (case sv
     ((v-con dn cn cargs)
       (case (find-arm arms cn)
         ((some a) (case a ((karm cn2 nv b) (eval-term (push-args env cargs) b))))
-        (none (case dflt ((some d) (eval-term env d)) (none stuck)))))
-    (_ stuck))))
+        (none (case dflt ((some d) (eval-term env d)) (none unresolved)))))
+    ((v-ne h sp) (case h ((n-unresolved) unresolved) (_ (v-ne (n-kcase sv env arms dflt) nil))))
+    (_ unresolved))))
 
 (def eval-term
   (lam (env t)
@@ -735,7 +755,11 @@
       ((t-con dn cn a) (v-con dn cn (eval-args env a)))
       ((t-tcon dn a)   (v-tcon dn (eval-args env a)))
       ((t-case s arms dflt) (eval-case env (eval-term env s) arms dflt))
-      ((t-refine base atoms) (v-refine (eval-term env base) (fold-atoms env c-top atoms)))
+      ; E279 (checker-core/CK43): an operand fold-atoms cannot represent makes the
+      ; refinement unresolved whole, in a got and in a want alike
+      ((t-refine base atoms) (case (fold-atoms env c-top atoms)
+                               (none unresolved)
+                               ((some cs) (v-refine (eval-term env base) cs))))
       ((t-row tp es vs) (eval-row-vars env (v-row tp (eval-ents env es) nil) vs)))))
 
 ; E39, K6: a row variable bound to a row merges into the entries. Eval holds no
@@ -769,7 +793,7 @@
     (case f
       ((v-lam c)      (clos-apply c a))
       ((v-ne h sp)    (v-ne h (snoc sp a)))
-      (_ stuck))))                                    ; type/pi/lit/con/tcon: ill-typed apply
+      (_ unresolved))))                               ; type/pi/lit/con/tcon: ill-typed apply
 
 (def clos-apply
   (lam (c v) (case c ((clos env body) (eval-term (cons v env) body)))))
@@ -812,18 +836,55 @@
       ((v-row tp es vs) (row-veq lvl a b))                   ; E39: mutual inclusion
       ((v-lam c)      false))))                              ; dead: eta handled lams
 
-(declare head-eq (-> Neut Neut Bool))
+; E278: two case neutrals are one when their scrutinees convert, their arms agree
+; by position, and their defaults agree; each step a `case`, since `and` is a
+; function and would evaluate the arms of cases whose scrutinees differ.
+; n-unresolved is equal to nothing, itself included.
+(declare head-eq (-> I64 Neut Neut Bool))
 (def head-eq
-  (lam (h h2)
+  (lam (lvl h h2)
     (case h
       ((n-var k)    (case h2 ((n-var k2) (=i k k2)) (_ false)))
       ((n-global n) (case h2 ((n-global n2) (str-eq n n2)) (_ false)))
-      ((n-prim n)   (case h2 ((n-prim n2) (str-eq n n2)) (_ false))))))
+      ((n-prim n)   (case h2 ((n-prim n2) (str-eq n n2)) (_ false)))
+      ((n-kcase s e ar d)
+        (case h2
+          ((n-kcase s2 e2 ar2 d2)
+            (case (conv lvl s s2)
+              (false false)
+              (true (case (conv-arms lvl e ar e2 ar2)
+                      (false false)
+                      (true (conv-dflt lvl e d e2 d2))))))
+          (_ false)))
+      ((n-unresolved) false))))
+
+; E278: arms by position, the same constructor at the same arity, each body
+; evaluated in its own env over the same fresh levels and converted there.
+(def conv-arms
+  (lam (lvl e ar e2 ar2)
+    (case ar
+      (nil (case ar2 (nil true) (_ false)))
+      ((cons a r)
+        (case ar2
+          (nil false)
+          ((cons a2 r2)
+            (case a ((karm cn nv b) (case a2 ((karm cn2 nv2 b2)
+              (case (and (str-eq cn cn2) (=i nv nv2))
+                (false false)
+                (true (case (conv (+ lvl nv) (eval-term (push-args e (fresh-from lvl nv)) b)
+                                             (eval-term (push-args e2 (fresh-from lvl nv)) b2))
+                        (false false)
+                        (true (conv-arms lvl e r e2 r2)))))))))))))))
+(def conv-dflt
+  (lam (lvl e d e2 d2)
+    (case d
+      (none (case d2 (none true) (_ false)))
+      ((some t) (case d2 (none false) ((some t2) (conv lvl (eval-term e t) (eval-term e2 t2))))))))
 
 (def conv-neut
   (lam (lvl h sp b)
     (case b
-      ((v-ne h2 sp2) (and (head-eq h h2) (conv-spine lvl sp sp2)))
+      ((v-ne h2 sp2) (and (head-eq lvl h h2) (conv-spine lvl sp sp2)))
       ((v-row tp es vs) (row-veq lvl (v-ne h sp) b))        ; E39: a neutral is the row of itself
       (_ false))))
 
@@ -895,7 +956,20 @@
     (case h
       ((n-var k)    (spine->apps (t-var (- (- lvl 1) k)) lvl sp))
       ((n-global n) (spine->apps (t-global n) lvl sp))
-      ((n-prim n)   (spine->apps (t-prim n) lvl sp)))))
+      ((n-prim n)   (spine->apps (t-prim n) lvl sp))
+      ; E278: a case neutral reads back as its case, each arm at fresh levels
+      ((n-kcase s e ar d) (spine->apps (t-case (quote-val lvl s) (quote-arms lvl e ar) (quote-dflt lvl e d)) lvl sp))
+      ; E278: an index outside every scope, which re-evaluates to unresolved
+      ((n-unresolved) (spine->apps (t-var -1) lvl sp)))))
+(def quote-arms
+  (lam (lvl e ar)
+    (case ar
+      (nil nil)
+      ((cons a r) (case a ((karm cn nv b)
+        (cons (karm cn nv (quote-val (+ lvl nv) (eval-term (push-args e (fresh-from lvl nv)) b)))
+              (quote-arms lvl e r))))))))
+(def quote-dflt
+  (lam (lvl e d) (case d (none none) ((some t) (some (quote-val lvl (eval-term e t)))))))
 
 (def spine->apps
   (lam (head lvl sp)
@@ -1101,6 +1175,17 @@
               ((ck-err m) (ck-err (r-judged (subj-none) (jg-dep-effectful))))
               ((ck-ok u) (ck-ok u)))))))
 
+; E279 (checker-core/CK43): a seat whose domain is unresolved refuses by name, before
+; the argument is checked: a refinement in the domain named an earlier argument that
+; fold-atoms could not represent. The fix is the let spelling, named in the message.
+(def seat-check (-> Sig Ctx Value Qty Term Value CkR)
+  (lam (sig c amb q a dom)
+    (case dom
+      ((v-ne h sp) (case h
+                     ((n-unresolved) (ck-err (r-judged (subj-none) (jg-refine-opnd-bind))))
+                     (_ (check sig c (seat-at q amb) a dom))))
+      (_ (check sig c (seat-at q amb) a dom)))))
+
 ; application: f must infer to a Pi; check the arg against the domain; usage is
 ; u_f + q * u_a (the QTT app rule); result type is the codomain at the arg.
 ; E171: a Pi that crosses (`s`) applies only at a seat that does (`seat-sub`).
@@ -1115,7 +1200,7 @@
   (lam (sig c amb a fty fu)
     (case fty
       ((v-pi q s dom cod)
-        (case (check sig c (seat-at q amb) a dom)
+        (case (seat-check sig c amb q a dom)
           ((ck-err m) (tc-err m))
           ((ck-ok au)
             (case (dep-pure sig c amb q s cod a dom)
@@ -1497,7 +1582,12 @@
 ; environments and symbolic facts included. ensure-escapes quotes at or above it, so
 ; the type's own binders take levels nothing in the value already names. No `_` arm:
 ; a new Value or Neut arm fails to load here until it is walked.
-(def neut-top  (lam (h) (case h ((n-var k) (+ k 1)) ((n-global n) 0) ((n-prim n) 0))))
+(def neut-top
+  (lam (h)
+    (case h
+      ((n-var k) (+ k 1)) ((n-global n) 0) ((n-prim n) 0)
+      ((n-kcase s e ar d) (max-lvl (val-top s) (vals-top e)))
+      ((n-unresolved) 0))))
 (def clos-top  (lam (c) (case c ((clos env bd) (vals-top env)))))
 (def vals-top  (lam (vs) (case vs (nil 0) ((cons x r) (max-lvl (val-top x) (vals-top r))))))
 (def vents-top (lam (es) (case es (nil 0) ((cons e r) (case e ((vent k l as) (max-lvl (vals-top as) (vents-top r))))))))
@@ -1623,17 +1713,20 @@
 
 ; eval (refine.py _eval_refine): fold each atom's operand into the Constraint --
 ; a literal is a constant bound, a bare NVar a symbolic bound keyed by its level.
+; E279 (checker-core/CK43): any other operand, a bare head that names no binder,
+; a head with a spine, or any other value, makes the fold none and no atom is
+; dropped; eval-term's t-refine arm reads none as unresolved.
 (def fold-atoms
   (lam (env c atoms)
     (case atoms
-      (nil c)
+      (nil (some c))
       ((cons a rest) (case a ((r-atom op operand)
         (case (eval-term env operand)
           ((v-lit-i k) (fold-atoms env (c-atom c op k) rest))
           ((v-ne h sp) (case sp
-                         ((nil) (case h ((n-var lvl) (fold-atoms env (c-sym-atom c op lvl) rest)) (_ (fold-atoms env c rest))))
-                         (_ (fold-atoms env c rest))))
-          (_ (fold-atoms env c rest)))))))))
+                         ((nil) (case h ((n-var lvl) (fold-atoms env (c-sym-atom c op lvl) rest)) (_ none)))  ; E279: a bare head, no binder
+                         (_ none)))  ; E279: a spine
+          (_ none))))))))  ; E279: any other value
 
 ; quote (refine.py _quote): rebuild the atom list from the Constraint. const bounds
 ; -> (op literal); symbolic (op,level) -> (op (Var lvl-1-level)) mirroring quote's NVar.

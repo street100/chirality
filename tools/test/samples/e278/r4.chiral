@@ -1,0 +1,5 @@
+(import "prelude/prelude")
+(import "memory/buf")
+(def rd (-> (0 n I64) (w h (Harr n)) (w b Bool) (w i (refine I64 (>= 0) (< (case b (true 4000) (false 4000))))) I64)
+  (lam (n h b i) (harr-get n h i)))
+(def compile-main (=> I64 I64) (lam (n) 0))

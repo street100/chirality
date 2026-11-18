@@ -1,0 +1,4 @@
+; E279 r12: a beta step inside an annotation, no refined seat (f01)
+(import "prelude/prelude")
+(def t (=> I64 I64) (lam (u) (the ((the (-> I64 (type 0)) (lam (n) (refine I64 (< n)))) (+ u 1)) 99999)))
+(def compile-main (=> I64 I64) (lam (n) 0))

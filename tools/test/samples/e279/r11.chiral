@@ -1,0 +1,13 @@
+; E279 r11: CK41's c7 by check alone
+(import "prelude/prelude")
+(import "memory/seal")
+(import "memory/buf")
+(def lo (refine I64 (>= 0) (< 576460752303423488)) 1)
+(def hi (refine I64 (>= 0) (< 576460752303423488)) 4000)
+(def clamp (-> I64 (refine I64 (>= 0) (< 576460752303423488)))
+  (lam (v) (case (<i v 2) (true lo) (false hi))))
+(def t (=> I64 I64) (lam (x)
+  (seal I64 (row top) (lam (s u)
+    (let (bb (bbuf-new s (clamp 0) 0))
+    (case (bbuf-put s (clamp 0) bb 16 65) ((unit) 0)))))))
+(def compile-main (=> I64 I64) (lam (n) 0))

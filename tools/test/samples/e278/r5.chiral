@@ -1,0 +1,6 @@
+(import "prelude/prelude")
+(data Tag ((n I64)) (tag (v I64)))
+(def need-tag (=> (w m I64) (Tag m) I64) (lam (m t) m))
+(def g (=> (w v I64) (w b Bool) (Tag (case b ((true) 5) ((false) 7))) I64)
+  (lam (v b x) (need-tag v x)))
+(def compile-main (=> I64 I64) (lam (n) 0))

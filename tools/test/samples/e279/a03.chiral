@@ -1,0 +1,7 @@
+; E279 a03: a got over a variable (a03)
+(import "prelude/prelude")
+(declare ltof (=> (w n I64) I64 (refine I64 (< n))))
+(def ltof (=> (w n I64) I64 (refine I64 (< n)))
+  (lam (n k) (case (<i k n) (true k) (false (ltof n (- n 1))))))
+(def t (=> I64 I64) (lam (u) (+ (ltof u 5) 1)))
+(def compile-main (=> I64 I64) (lam (n) 0))

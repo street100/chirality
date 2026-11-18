@@ -1,0 +1,4 @@
+(import "prelude/prelude")
+(extern f (=> (row (st (case b (true r1) (false r2)))) (0 r1 Region) (0 r2 Region) (w b Bool) I64))
+(def g (=> (row (st s)) (0 s Region) (0 s2 Region) (w b Bool) I64) (lam (s s2 b) (f s s2 b)))
+(def compile-main (=> I64 I64) (lam (n) 0))

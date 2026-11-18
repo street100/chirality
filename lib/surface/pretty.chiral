@@ -91,15 +91,21 @@
 ; one output that is not source, and it is worth seeing rather than crashing on.
 ; The guard is re-checked at every level, so the fallback only ever fires at the
 ; top with the caller's own index.
+; E278: an index below 0 names no binder in any scope. `quote-neut` reads the
+; kernel's `unresolved` back as `t-var -1`, and any such index re-evaluates to
+; `unresolved`, so it prints as that name, `#` marking it as no source.
 (declare pp-name-at (-> (List Str) I64 Str))
 (def pp-name-at
   (lam (ns i)
-    (case (<i i (length Str ns))
-      (false (str-cat "#" (i64->str i)))
-      (true
-        (case ns
-          (nil (str-cat "#" (i64->str i)))
-          ((cons x r) (case (=i i 0) (true x) (false (pp-name-at r (- i 1))))))))))
+    (case (<i i 0)
+      (true "#unresolved")
+      (false
+        (case (<i i (length Str ns))
+          (false (str-cat "#" (i64->str i)))
+          (true
+            (case ns
+              (nil (str-cat "#" (i64->str i)))
+              ((cons x r) (case (=i i 0) (true x) (false (pp-name-at r (- i 1))))))))))))
 
 ; ---- the free names a term will actually EMIT -------------------------------
 ; Everything `pp-term` prints as a bare symbol: globals, prims, primitive types,

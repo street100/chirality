@@ -1,0 +1,44 @@
+; E278 U1 to U9: the case neutral and the unresolved value, called directly on the
+; kernel. Exit is the sum of the bits of the rows that fail, 0 when all hold; U8 and
+; U9 share bit 128, since an exit holds eight bits.
+(import "prelude/prelude")
+(import "typing/kernel")
+(def w-e1 (List Value) (cons (fresh 0) nil))
+(def w-e2 (List Value) (cons (fresh 1) (cons (fresh 0) nil)))
+(def w-ty (-> Str Term) (lam (n) (t-primty n)))
+(def w-bool (-> Term Term Term Term)
+  (lam (s a b) (t-case s (cons (karm "true" 0 a) (cons (karm "false" 0 b) nil)) none)))
+(def w-is-case (-> Term Bool) (lam (t) (case t ((t-case s a d) true) (_ false))))
+(def w-refu (-> I64 Term)
+  (lam (k) (t-refine (t-primty "I64") (cons (r-atom (s-lt) (t-var k)) nil))))
+(def w-bit (-> Bool I64 I64) (lam (ok b) (case ok (true 0) (false b))))
+; U1: a variable past the end of the env does not convert with the first binder
+(def u1 Bool (not (conv 1 (eval-term nil (t-var 3)) (fresh 0))))
+; U2: unresolved does not convert with itself
+(def u2 Bool (not (conv 0 unresolved unresolved)))
+; U3: a case neutral quotes to a t-case that re-evaluates to a value it converts with,
+; an arm's field read at its own fresh level
+(def w-c3 Term (t-case (t-var 0) (cons (karm "some" 1 (t-var 0)) nil) (some (t-var 0))))
+(def u3 Bool
+  (let (v (eval-term w-e1 w-c3))
+    (let (q (quote-val 1 v))
+      (and (w-is-case q) (conv 1 v (eval-term w-e1 q))))))
+; U4, U5: a refinement whose operand is unresolved poisons both polarities
+(def u4 Bool (not (subtype 1 (v-primty "I64") (eval-term w-e1 (w-refu 4)))))
+(def u5 Bool (not (subtype 1 (eval-term w-e1 (w-refu 4)) (v-primty "I64"))))
+; U6: two cases on one scrutinee differing in one arm do not convert
+(def u6 Bool (not (conv 1 (eval-term w-e1 (w-bool (t-var 0) (w-ty "I64") (w-ty "Str")))
+                          (eval-term w-e1 (w-bool (t-var 0) (w-ty "I64") (w-ty "I64"))))))
+; U7: the same arms over two scrutinees do not convert
+(def u7 Bool (not (conv 2 (eval-term w-e2 (w-bool (t-var 0) (w-ty "I64") (w-ty "Str")))
+                          (eval-term w-e2 (w-bool (t-var 1) (w-ty "I64") (w-ty "Str"))))))
+; U8: a case neutral converts with itself
+(def u8 Bool (conv 1 (eval-term w-e1 (w-bool (t-var 0) (w-ty "I64") (w-ty "Str")))
+                     (eval-term w-e1 (w-bool (t-var 0) (w-ty "I64") (w-ty "Str")))))
+; U9: unresolved, read back into a refused comparison's message, prints as #unresolved
+(def u9 Bool
+  (<=i 0 (str-find (doc->str 1000 (dg-doc (r-mismatch (subj-none) (quote-val 1 unresolved) (quote-val 1 (fresh 0)))))
+                   "#unresolved")))
+(def compile-main (=> I64 I64)
+  (lam (n) (+ (w-bit u1 1) (+ (w-bit u2 2) (+ (w-bit u3 4) (+ (w-bit u4 8)
+             (+ (w-bit u5 16) (+ (w-bit u6 32) (+ (w-bit u7 64) (w-bit (and u8 u9) 128))))))))))

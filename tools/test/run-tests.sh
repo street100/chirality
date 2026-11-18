@@ -425,6 +425,8 @@ run_phase 79 "the operation sets agree (E284)" op-agree.sh
 run_phase 95 "the read-only open opens read-only (E240)"   open-ro.sh
 run_phase 100 "the bounded run: deadline, grace, stderr apart, four outcomes, one core (E241)" run-bounded.sh
 run_phase 74 "a dependent seat is a pure seat (E277)" dep-seat.sh
+run_phase 75 "a stuck case is its own neutral, and an unresolved variable equals nothing (E278)" stuck-case.sh
+run_phase 77 "a refined seat's fact is never dropped (E279)" refine-seat.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.
