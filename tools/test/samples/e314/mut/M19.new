@@ -1,0 +1,15 @@
+(def wsplit1 (-> Bytes WSplit)
+  (lam (buf)
+    (case (<=i 8 (blen buf))
+      (false (the WSplit (wsplit (the (Maybe WMsg) none) buf)))
+      (true
+        (let ((szop (unpack-u32 buf 4))
+              (size (/ szop 65536))
+              (op (% szop 65536)))
+          (case (and (<=i 8 size) (<=i size (blen buf)))
+            (false (the WSplit (wsplit (the (Maybe WMsg) none) buf)))
+            (true
+              (the WSplit (wsplit
+                (the (Maybe WMsg)
+                  (some (wmsg (unpack-u32 buf 0) op (bslice buf 8 size))))
+                (bslice buf size (blen buf)))))))))))

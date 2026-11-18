@@ -1,0 +1,9 @@
+(def gp-cut (-> Str Str Str)
+  (lam (len msg)
+    (let (n (gp-dec len))
+      (case (<i n 8)
+        (true "-")
+        (false
+          (case (<=i (* 2 (/ n 8)) (str-len msg))
+            (true (str-sub msg 0 (* 2 (/ n 8))))
+            (false msg)))))))

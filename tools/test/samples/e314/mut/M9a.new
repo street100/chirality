@@ -1,0 +1,5 @@
+(def gur-own-key (-> Str Str)
+  (lam (root)
+    (case (<=i 18 (str-len root))
+      (false "crypto/")
+      (true (str-cat "crypto/" (str-sub root (str-len "lib/crypto/") (- (str-len root) (str-len ".chiral"))))))))

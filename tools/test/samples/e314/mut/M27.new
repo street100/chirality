@@ -1,0 +1,5 @@
+(def ends (-> Str Str Bool)
+  (lam (suf s)
+    (let (ls (str-len s))
+      (let (lf (str-len suf))
+        (case (<=i lf ls) (false false) (true (str-eq (str-sub s (- ls lf) ls) suf)))))))

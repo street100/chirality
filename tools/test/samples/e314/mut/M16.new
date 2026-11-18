@@ -1,0 +1,6 @@
+(def dec-bool (lam (src pos)
+  (case (<i pos (str-len src))
+    (false (b-err "short frame" pos))
+    (true
+      (let ((c (str-sub src pos (+ pos 1))))
+        (case (str-eq c "1") (true (b-ok true (+ pos 1))) (false (b-ok false (+ pos 1)))))))))

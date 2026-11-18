@@ -1,0 +1,4 @@
+(def dec-rends (lam (src pos)
+  (case (<i (str-find-from src ";" pos) 0)
+    (true (rl-err "no count delimiter" pos))
+    (false (case (read-count src pos) ((pair n p1) (dec-rends-n src p1 n)))))))

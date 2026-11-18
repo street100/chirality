@@ -1,0 +1,5 @@
+(def dec-frame (lam (frame)                                ; strip APC intro (2) + ST (2)
+  (let ((n (str-len frame)))
+    (case (<=i 4 n)
+      (false (p-err "short frame" 0))
+      (true (dec (str-sub frame 2 (- n 2)) 0))))))

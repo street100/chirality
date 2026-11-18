@@ -1,0 +1,14 @@
+(def gsh-layout-ok (-> Bytes Bool)
+  (lam (o)
+    (case (gsh-mlines-ok o 0)
+      (false false)
+      (true
+        (case (<=i (+ gsh-invoff 4) (blen o))
+          (false false)
+          (true
+            (case (str-eq (bytes->str (bslice o gsh-invoff (+ gsh-invoff 4))) "inv ")
+              (false false)
+              (true
+                (case (gsh-allhex o (+ gsh-invoff 4) (- gsh-tailoff 1))
+                  (false false)
+                  (true (=i (gsh-at o (- gsh-tailoff 1)) 10)))))))))))

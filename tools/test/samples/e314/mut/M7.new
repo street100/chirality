@@ -1,0 +1,14 @@
+(def gsr-layout-ok (-> Bytes Bool)
+  (lam (o)
+    (case (<i gsr-tailoff (blen o))
+      (false false)
+      (true
+        (case (str-eq (bytes->str (bslice o 0 5)) "dsec ")
+          (false false)
+          (true
+            (case (gsr-dsec-ok o 0)
+              (false false)
+              (true
+                (case (=i (gsr-at o 517) 10)
+                  (false false)
+                  (true (gsr-lines-ok o 0)))))))))))

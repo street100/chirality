@@ -1,0 +1,9 @@
+(def dec-str (lam (src pos)                                ; str-sub = [start,end)
+  (case (<i (str-find-from src ":" pos) 0)
+    (true (s-err "no length delimiter" pos))
+    (false
+      (case (read-len src pos)
+        ((pair len p2)
+          (case (and (<=i 0 len) (<=i (+ p2 len) (str-len src)))
+            (true (s-ok (str-sub src p2 (+ p2 len)) (+ p2 len)))
+            (false (s-err "string past the frame" p2)))))))))

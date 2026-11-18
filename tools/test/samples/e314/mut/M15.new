@@ -1,0 +1,4 @@
+(def dec-rows (lam (src pos)
+  (case (<i (str-find-from src ";" pos) 0)
+    (true (rr-err "no count delimiter" pos))
+    (false (case (read-count src pos) ((pair n p1) (dec-rows-n src p1 n)))))))

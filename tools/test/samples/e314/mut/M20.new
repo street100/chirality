@@ -1,0 +1,6 @@
+(def glob-iface (-> Bytes Str)
+  (lam (b)
+    (let (n (unpack-u32 b 4))          ; length including NUL
+      (case (and (<=i 1 n) (<=i (+ 7 n) (blen b)))
+        (true (bytes->str (bslice b 8 (+ 8 (- n 1)))))
+        (false "")))))
