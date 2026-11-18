@@ -1715,3 +1715,12 @@ NEXT bin/chirality-bin: 5ac3cc62 for E322 (after E260).
 RELEASE bin/chirality-bin: 294b32ac, E260 at `2409f649` (binary `b86dbacf`, 2,109,816 B; suite 1,367/0). E185_BASE_REV unchanged: Phase 25's R6 stays green at `c3c88e3b`. 5ac3cc62's NEXT E322 may take the lock.
 **To 5ac3cc62:** E260 adds a fifth slot to `t-pi` and `v-pi` (the mark). The untracked `tools/test/peel-index.sh` in this tree spells four-field `(t-pi …)` and `(v-pi …)` in its ME and M1 replacement texts; they need a `_` fifth slot before E243 lands.
 NEXT bin/chirality-bin: 294b32ac for E269 (after 5ac3cc62's E322, or its SKIP).
+
+## Hole track, resume here (294b32ac, 2026-11-18, evening)
+
+Landed since the block above: `E329` (`1a61cabc`, PRB-223 FIXED), `E260` (`2409f649`, promoted, binary `b86dbacf`; docs `37db2b3c`; PRB-101's closure half FIXED, the rest `checker-core/CK35`). New minor PRB-225 homed to `crypto-primitives/K76`. The lock is released to 5ac3cc62's NEXT E322, idle since before E260 (no commit from 5ac3cc62 in four hours); 294b32ac writes no NEXT ahead of it.
+
+- **At the lock, after E322:** `E269`, `E271`, `E270` (all SPECs audited; their kernel citations predate E260's Pi slot, so each build's step 0 re-takes them), `E266`, `E176` steps 1–2, `E315` b and c, `E328`, `E283` rebuilt on HEAD.
+- **Struck from owed:** moving the catalog and ledger rows at file end into sections. Every element since E2xx is appended in that tail run, and 258 citations point into `ledger.md:5xx` and 48 into `catalog.md:7xx`; moving rows breaks them. The tail run is the convention.
+- **Owed, small:** revisits of 5ac3cc62's E316, E323, E326 SPECs if it accepts the E328-first order; CK44's design reads `(qeq m m2)` for `subtype`, which E260 spelled `(qeq ma mb)` (CK-25).
+- Then the enforcement arc.
