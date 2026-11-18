@@ -62,7 +62,7 @@ for r in R1:r01_t7 R2:r02_m4a R3:r03_c1 R4:r04_c2 R5:r05_c3 R6:r06_c4 R7:r07_a5 
          C01:c01 C02:c02 C03:c03 C04:c04 C05:c05 C06:c06 C07:c07 C08:c08 C09:c09 C10:c10 C11:c11 C12:c12 \
          A1:a1_c6 A2:a2_fill A3:a3_t8 A4:a4_nested P1:p1_chain; do
   id="${r%%:*}"; f="$FX/${r#*:}.chiral"
-  blob "$REPO/lib" "$f" "$S/$id.blob" 2>/dev/null || { : >"$S/$id.blob"; say "source $id did not resolve"; }
+  blob "$REPO/tools/test/samples/e277/mods:$REPO/lib" "$f" "$S/$id.blob" 2>/dev/null || { : >"$S/$id.blob"; say "source $id did not resolve"; }
   echo "fx $id $S/$id.blob" >>"$LINES"
 done
 git -C "$REPO" ls-files lib prog | grep -E '\.(chiral|port|prog)$' | sed "s|^|src $REPO/|" >>"$LINES"

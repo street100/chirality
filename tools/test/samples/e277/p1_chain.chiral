@@ -1,7 +1,4 @@
 ; E277 P1: k applied 40 deep, a chain of non-value arguments at dependent seats, in a pure and an effectful ambient: compiles inside the deadline
 (import "prelude/prelude")
-(data Tok ((n I64)) (tok))
-(extern k (-> (w n I64) (Tok n) I64))
-(def f (-> I64 I64) (lam (x) (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k 0 tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok)))
-(def g (=> I64 I64) (lam (x) (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k (k 0 tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok) tok)))
+(import "e277-p1")   ; the row's body, E315 step a6, resolved over tools/test/samples/e277/mods
 (def compile-main (=> I64 I64) (lam (n) 0))

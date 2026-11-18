@@ -1,16 +1,4 @@
 ; E277 A2: a pure non-value, (+ c 1), at fill's dependent w c seat: compiles
 (import "prelude/prelude")
-(porttype Bld (s Region) (n I64) (c I64))
-(data Bdone ((s Region) (n I64)))
-(data BuildR () (built (b Bytes)) (no-room (n I64)))
-(extern bld-put  (=> (row (st s)) (0 s Region) (0 n I64) (w c (refine I64 (< n))) (1 b (Bld s n c)) (refine I64 (>= 0) (< 256)) (Bld s n (+ c 1))))
-(extern bld-done (=> (row (st s)) (0 s Region) (0 n I64) (w c (refine I64 (>= n))) (1 b (Bld s n c)) (Bdone s n)))
-(extern bld-cut  (=> (row (st s)) (0 s Region) (0 n I64) (w c I64) (1 b (Bld s n c)) (Bdone s n)))
-(extern seal-bld (=> (row e) (w n (refine I64 (>= 0) (< 576460752303423488))) (0 e Row)
-                   (1 k (=> (row (st s) e) (0 s Region) (1 b (Bld s n 0)) (Bdone s n))) BuildR))
-(declare fill (=> (row (st s)) (0 s Region) (w n I64) (w c I64) (1 b (Bld s n c)) (Bdone s n)))
-(def fill (lam (s n c b)
-  (case (<i c n)
-    (true (fill s n (+ c 1) (bld-put s n c b 65)))
-    (false (bld-done s n c b)))))
+(import "e277-a2")   ; the row's body, E315 step a6, resolved over tools/test/samples/e277/mods
 (def compile-main (=> I64 I64) (lam (n) 0))
