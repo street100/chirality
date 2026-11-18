@@ -40,12 +40,12 @@ updated: 2026-08-01
 
 ## 2. Baseline (what already exists)
 
-- **Conformance-map verdict:** `Lowering connector + preserve-check | CONFORMS ·
-  S · E16 | "pure→tal, reg/slot alloc, non-tail case outlining, re-check at floor;
-  Fully built; monotonic single-assignment slots, lower_all holds body to declared
-  type via tal.check_fn. Narrow eligibility (pure, non-dependent, ground) is the
-  honest scaffold slice; widening (closures/HO) is separate forward work."`
-  CONFORMS ⇒ faithful transcription of a complete artifact.
+- **Conformance-map verdict:** BUILD · M · E16 (`records/conformance-map.md:108`,
+  2026-11-18). Lowering is on the shipping path; the re-check, `ck-fn`
+  (`lib/lowering/tal/check.chiral:346`), runs in gates only by PRB-70's ruling, 21 of
+  21 in `tools/test/tal-check.sh` and 1,928 of 1,984 of the compiler's own functions
+  in the census. ⚑ *Read `CONFORMS · S`, "Fully built ... via tal.check_fn", when this
+  SPEC was written; the Python oracle is cut, so the baseline below is historical.*
 - **Live code this composes with (do NOT respec):**
   - `scaffold/chirality/lower.py` — the golden oracle. `lower_all` (`:287`) is the
     partition driver (install sig → `Low.fn` → `tal.check_fn` → collect
