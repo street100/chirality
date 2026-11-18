@@ -2,17 +2,32 @@
 row: emitted-speed/X18
 arc: emitted-speed
 title: join points in TAL: a control-flow graph with labels and joins, so a branch rejoins where the tree-shaped `Block` and `TCode` forbid it today (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:274`, enabler `B5`). `X11` refuses a non-tail one-site callee with two or more return leaves for want of it (187 of 435 such sites on the compiler), and jump threading and its kin wait on it (`:540`)
-kind: primitive
+kind: law
 origin: new
 req: 7, 2
-status: blocked
-updated: 2026-11-08
+status: draft
+updated: 2026-11-18
 ---
 
-# emitted-speed/X18: a lexically scoped join point in the typed and erased TAL, checked at the join, with the lowering's non-tail case as its first consumer
+# emitted-speed/X18: the lowering's non-tail case bound as a checked continuation, the outline removed
 
 > One roster row worked up, produced by the `element-design` run. It runs BEFORE
 > the row has an element number. §6 is the packet the mint executes.
+
+⚑ **2026-11-18, the row's boundary moved.** This design built the join itself,
+as Shape A, and lowered the non-tail case onto it, one element. The author ruled
+at `records/author-calls.md:775` that the lower level keeps its tree and gains a
+checked continuation as a primitive, and `lowering-and-emit/LE52` designed it,
+minted as `E319` (`docs/elements/catalog.md:750`, `docs/elements/ledger.md:572`).
+The form, the checker rule, recursion, the emitter's jump and entry state, `Mach`'s
+jump and the certificate's entry are `E319`'s. `LE52`'s probe measured Shape A's
+check unsound: `ck-fn` admits a register redefined at another type, so a body
+checked under the register file at its binding reads a stale type
+(`docs/arcs/parts/lowering-and-emit-LE52.md:73-91`, PRB-221). This row keeps the
+consumer: the lowering binds each non-tail `case`'s continuation as an `E319`
+group, its arms jump with their result, the outline goes behind `E280`'s switch,
+and what that does to the emitted code is measured here. §2's probes and census
+stand as measured.
 
 Measured 2026-11-08 at HEAD `14d653d2`, on `bin/chirality-bin` sha256 prefix
 `05e5a73390ca9ce6bc4c8149`. Probes and scripts are in
@@ -27,7 +42,11 @@ Measured 2026-11-08 at HEAD `14d653d2`, on `bin/chirality-bin` sha256 prefix
   `ck-fn`, and the emitter lowers a jump to slot moves and one `jmp`, so a
   continuation shared by several arms is emitted once with no call boundary.
   The lowering's non-tail `case`, outlined into a separate function today, is
-  the first thing that uses it.
+  the first thing that uses it. ⚑ The primitive half is `E319`'s
+  (`records/author-calls.md:775`). The row is now: the lowering's non-tail
+  `case` lowers to an `E319` continuation group of one, entered by one
+  parameter, the case's result, and the outline `name$k` is no longer produced
+  with the switch on.
 - **Serves:** requirement 7 of [[arcs/emitted-speed-arc]], "**A transformation
   this tree has already written, or one every surveyed compiler ships, reaches
   the shipping path, and what it did to the emitted code is read out of the
@@ -172,9 +191,66 @@ Subtracting §2:
 
 **Verdict:** a real delta, items 1 to 5, with 6 a consequence.
 
+⚑ 2026-11-18: items 1 to 4 are `E319`'s delta (`LE52` §3 items 1, 2, 5, and
+its emit lowering, `docs/arcs/parts/lowering-and-emit-LE52.md:129-144`,
+`:336-358`). This row's delta is item 5 and its consequence, item 6, and one
+item the primitive adds:
+
+7. **The lowering has no entry to declare.** An `E319` body is checked under
+   exactly its parameters and reads (`LE52` §5, `:306-311`), so the
+   continuation of a non-tail case declares every register it reads and does not
+   define. The outline passes the binder environment and the scrutinee
+   (`lib/lowering/upper/lower.chiral:375`), and needed no more, because the
+   parent kept its own registers across the call. A temporary defined before
+   the case and read after it, an earlier argument of a call whose later
+   argument is the case, is in no binder environment and has to be a read.
+
 ## 4. The shapes
 
-### Shape A: a lexically scoped, non-recursive join point
+⚑ 2026-11-18: Shape A below was this design's primitive. Its form, its check,
+its emission and its non-recursion moved to `E319`, which takes declared reads
+(`LE52` Shape B), recursive groups (Shape R2), `tt-lin` (Shape L1), parallel
+moves by `emit-args-res` and `stp` with no slot-to-slot `mov`, and parameters
+resident at a body's entry (`docs/arcs/parts/lowering-and-emit-LE52.md:239-358`).
+Its check, the body under the binding's register file, is the one `LE52`'s probe
+measured unsound (`:85-91`, `:160-167`). What remains a shape of this row is
+how the lowering reaches the continuation: Shape A′ binds it directly, Shapes C
+and D stand as refused, and Shape E leaves it to contification.
+
+### Shape A′: the lowering binds an `E319` group at each non-tail case
+
+- **Form:** `expr-case`'s non-tail arm opens a continuation on `St`: a label, one
+  parameter (the case's result register at the case's type), and the scope, the
+  instructions before the case ending in `tt-case`, each arm's block ending in
+  `t-jump` with its result. `tail`, `tail-branches` and `tail-default` close the
+  continuations opened since their entry: the instructions after the case and
+  the terminator become the body, the reads are the registers the body reads and
+  does not define, each at its type, and the block becomes `t-cont` over a group
+  of one. Nested non-tail cases nest groups, the inner opened inside the outer's
+  body or arm, which `E319`'s innermost-first lookup resolves.
+- **Costs:** `St` carries the open continuations; the jump mode through `tail`
+  and its two helpers; the reads computed at the close. No checker, IR, emitter
+  or `Mach` line: those are `E319`'s.
+- **Forbids:** a continuation entered with more than one parameter, which
+  `E319`'s six-parameter refusal never meets here (`LE52` §5,
+  `:353-356`); a read missing from the entry, refused by `ck-fn`.
+
+### Shape E: keep the outline and let `X22` contify it
+
+- **Form:** the lowering stays as it is, and `emitted-speed/X22` turns each
+  `name$k`, called once with a fixed return continuation, into an `E319` group in
+  its parent on the typed pool.
+- **Costs:** the outline is built and then undone on every compile; `X22` has
+  to split the parent's block at the call to make the return continuation.
+- **Forbids:** nothing the checker needs. Published compilers keep both
+  instruments: Kennedy's translation "introduces a join point continuation to
+  avoid context duplication for" case (FD-183 §3, KENNCPS07:481) and contifies
+  functions besides (FD-201, KENNCPS07:1598); GHC adds a contification analysis
+  beside the join points its transformations make (FD-201,
+  JOINPLDI17:1429-1432); MLton contifies after translation (FD-201). This row
+  takes Kennedy's first instrument, `X22` the second.
+
+### Shape A: a lexically scoped, non-recursive join point (moved to `E319`)
 
 - **Form:** `TalTerm` gains `(t-join (j I64) (ps (List I64)) (tys (List TalTy))
   (body Block) (scope Block))` and `(t-jump (j I64) (srcs (List I64)))`.
@@ -262,22 +338,31 @@ Subtracting §2:
   terminator-only, and it leaves the six audited SPECs on a tree they already
   describe with two new arms. Shape B buys loops this row does not owe at the
   cost of every walker. Shape C weakens what `ck-fn` vouches for and is refused
-  on that ground. Shape D is what the join exists to stop.
+  on that ground. Shape D is what the join exists to stop. ⚑ 2026-11-18: the
+  primitive chosen here is `E319`'s, with Shape A's check measured unsound
+  (`LE52` §2). This row chooses Shape A′: the lowering is where the case's
+  continuation is known, as in Kennedy's translation (KENNCPS07:481), and
+  Shape E builds every outline to undo it. Shape E stays open to `X22` for the
+  outline path with the switch off; whether `X22` alone makes this row
+  redundant is `FD-201`'s question against this row, a separate revisit.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | May TAL trade the tree invariant for join points? `docs/implementation/rd-packed-cert.md`, ratified by the author 2026-08-02 (`:3-5`), rests its checker on terminator-only tree code with no rejoining (`:33-36`) and says tal "deliberately doesn't" grow join points (`:116`) | **NEEDS-AUTHOR** | Recommended: yes, as Shape A, landing after `emitted-speed/X19`. The certificate is unbuilt (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:288`, "designed, zero code") and is now `X19`, rostered 2026-11-08 at the author's direction (`docs/arcs/emitted-speed-arc.md:582`), so the trade lands on a row in flight. The doc names its own revisit path, option C, an entry map per block checked locally (`:112-116`), and Shape A's lexical scope gives that map a home at each `t-join` with no dominance in the checker; landing after `X19`, this element then owes `X19`'s checker that entry map, about 40 lines more than §6 counts. A row in `records/author-calls.md` is owed and this run writes none, by its write scope |
-| 2 | Scoping: lexical or a flat label set? | RESOLVED: lexical | FD-183 §1 (GHC's Δ) and §3 (Kennedy's `letcont` locality); the checker already threads its register file down the tree (`lib/lowering/tal/check.chiral:276-329`), so Δ rides the same recursion |
-| 3 | Recursive joins? | RESOLVED: excluded | non-recursion is what makes the jump's moves sequential and the body checked once. A loop is `B2` (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:271`), which no roster row carries; reported to the orchestrator as a row to open |
-| 4 | Where the binding sits | RESOLVED: a `TalTerm` | a terminator owns its blocks in the tree today (`tt-case`, `lib/lowering/tal/ssa.chiral:41`), so every walker already recurses at the terminator |
-| 5 | A label's identity | RESOLVED: an `I64` local to the function, the innermost binding wins | checker and emitter both resolve through the same lexical map; `X11`'s splice then needs no label renaming |
-| 6 | The emitter's facts at a join | RESOLVED: constants and residency empty | sound under the hand TAL's register reuse (`lib/lowering/mach/emit-core.chiral:21-23`); a meet over predecessors is residue the SPEC may measure |
-| 7 | The `Mach` pieces | RESOLVED: `mov` and `jmp`, added on both instances | neither exists (`lib/lowering/mach/mach.chiral:31-69`); `E266` adds a field on the same record by its SPEC, so the record is open to it |
-| 8 | The stack typing at the join | RESOLVED: the frame, structurally | `lib/lowering/x64/mach.chiral:1668-1693` releases the call's zone inside the call; STAL's stack type (FD-183 §4) is constant across one function's terminators |
+| 1 | May TAL trade the tree invariant for join points? `docs/implementation/rd-packed-cert.md`, ratified by the author 2026-08-02 (`:3-5`), rests its checker on terminator-only tree code with no rejoining (`:33-36`) and says tal "deliberately doesn't" grow join points (`:116`) | ⚑ **Ruled 2026-11-18** (`records/author-calls.md:775`): neither option as worded; the level keeps its tree and gains a checked continuation, `E319`, and `E319` owes `X19`'s certificate the entry map (`LE52` question 8). This row owes `X19` nothing. Was NEEDS-AUTHOR | Recommended then: yes, as Shape A, landing after `emitted-speed/X19`. The certificate is unbuilt (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:288`, "designed, zero code") and is now `X19`, rostered 2026-11-08 at the author's direction (`docs/arcs/emitted-speed-arc.md:582`), so the trade lands on a row in flight. The doc names its own revisit path, option C, an entry map per block checked locally (`:112-116`), and Shape A's lexical scope gives that map a home at each `t-join` with no dominance in the checker; landing after `X19`, this element then owes `X19`'s checker that entry map, about 40 lines more than §6 counts. A row in `records/author-calls.md` is owed and this run writes none, by its write scope |
+| 2 | Scoping: lexical or a flat label set? | RESOLVED: lexical. ⚑ Now `E319`'s rule (`records/author-calls.md:775`) | FD-183 §1 (GHC's Δ) and §3 (Kennedy's `letcont` locality); the checker already threads its register file down the tree (`lib/lowering/tal/check.chiral:276-329`), so Δ rides the same recursion |
+| 3 | Recursive joins? | ⚑ Moved to `E319`, which binds recursive groups (`LE52` question 2); `X20`'s loops consume `E319` directly. This row binds groups of one that never call themselves. Was RESOLVED: excluded | non-recursion is what makes the jump's moves sequential and the body checked once. A loop is `B2` (`docs/benchmarks/OPT-CANDIDATES-2026-09.md:271`), which no roster row carries; reported to the orchestrator as a row to open |
+| 4 | Where the binding sits | RESOLVED: a `TalTerm`. ⚑ Now `E319`'s (`LE52` question 4) | a terminator owns its blocks in the tree today (`tt-case`, `lib/lowering/tal/ssa.chiral:41`), so every walker already recurses at the terminator |
+| 5 | A label's identity | ⚑ Moved to `E319`, the same rule (`LE52` §5 `t-jump`), its spelling `$k<n>` from `E310`'s constructor (`LE52` question 11). Was RESOLVED: an `I64` local to the function, the innermost binding wins | checker and emitter both resolve through the same lexical map; `X11`'s splice then needs no label renaming |
+| 6 | The emitter's facts at a join | ⚑ Moved to `E319`: constants empty, parameters resident as at a function entry (`LE52` question 6). Was RESOLVED: constants and residency empty | sound under the hand TAL's register reuse (`lib/lowering/mach/emit-core.chiral:21-23`); a meet over predecessors is residue the SPEC may measure |
+| 7 | The `Mach` pieces | ⚑ Moved to `E319`: `jmp` only, the moves being `emit-args-res` and `stp` (`LE52` §5 emit lowering). Was RESOLVED: `mov` and `jmp`, added on both instances | neither exists (`lib/lowering/mach/mach.chiral:31-69`); `E266` adds a field on the same record by its SPEC, so the record is open to it |
+| 8 | The stack typing at the join | ⚑ Moved to `E319` (`LE52` §5, the frame). Was RESOLVED: the frame, structurally | `lib/lowering/x64/mach.chiral:1668-1693` releases the call's zone inside the call; STAL's stack type (FD-183 §4) is constant across one function's terminators |
 | 9 | The consumer | RESOLVED: the lowering's non-tail `case` lowers to a join behind `E280`'s switch, `outline` kept as the switch's off path | `docs/decisions/decision-primitive-with-consumer.md:89-91`; requirement 2's grade (`docs/arcs/emitted-speed-arc.md:171-175`); `E280` threads the pass set into `lower-defs` (`docs/elements/ledger.md:533`) |
-| 10 | `X11`'s 187 multi-leaf sites | DEFERRED(`emitted-speed/X11`) | a revisit of `X11` after this mints widens its admission: the caller's continuation becomes a join and each callee leaf a jump, which is Maurer's commute with a join (FD-183 §1) |
-| 11 | Where `ck-fn` runs | RESOLVED: unchanged | outside the compiler closure by the PRB-70 ruling (`lib/lowering/compile-back.chiral:239-249`); this row extends `ck-fn`, the census and `tools/test/tal-check.sh`'s fixtures, and the join is checked wherever `ck-fn` runs |
-| 12 | Build order against the lowering's specced elements | RESOLVED: after `E294`, `E263`, `E266`, `E265`, `E267`, `E280`, `E264` and `E83`; after `X19` under question 1's recommendation | §5a below, from the files each SPEC names |
+| 10 | `X11`'s 187 multi-leaf sites | ⚑ DEFERRED(`emitted-speed/X22`): `X11` is superseded by `X22` (`records/author-calls.md:781`), and contification makes each callee leaf a jump to an `E319` continuation. Was DEFERRED(`emitted-speed/X11`) | a revisit of `X11` after this mints widens its admission: the caller's continuation becomes a join and each callee leaf a jump, which is Maurer's commute with a join (FD-183 §1) |
+| 11 | Where `ck-fn` runs | RESOLVED: unchanged | outside the compiler closure by the PRB-70 ruling (`lib/lowering/compile-back.chiral:239-249`); this row extends `ck-fn`, the census and `tools/test/tal-check.sh`'s fixtures, and the join is checked wherever `ck-fn` runs. ⚑ The `ck-fn` and `tal-check.sh` extension is `E319`'s (`LE52` question 7, DEFERRED(`enforcement/N8`)); this row re-pins the census |
+| 12 | Build order against the lowering's specced elements | ⚑ RESOLVED: after `E319`, which orders itself after `LE51`, `E301` and every unbuilt element sharing its files (`LE52` question 11), so after `X19` by that chain; `E263` and `E265` are built. Was: after `E294`, `E263`, `E266`, `E265`, `E267`, `E280`, `E264` and `E83`; after `X19` under question 1's recommendation | §5a below, from the files each SPEC names |
+| 13 | The continuation's reads | RESOLVED: the registers the body reads and does not define, each at its type, computed when `tail` closes the continuation | `E319` checks a body under exactly its entry (`LE52` §5, `:306-311`); the binder environment the outline passes (`lower.chiral:375`) misses a temporary defined before the case and read after it (§3 item 7). How many sites carry one is unmeasured, owed to this design's re-audit; reads cost no move at a jump (`LE52` §5 emit lowering), so the count moves the declaration and no emitted byte |
+| 14 | Order against `X20` and `X22` | RESOLVED: this row first of `E319`'s consumers, then `X20` and `X22`, serial wherever they share `lower.chiral` or `optimize.chiral` | `LE52` §6 names `X18` first (`docs/arcs/parts/lowering-and-emit-LE52.md:409-414`), and this row is the first producer of the forms, so the first to move an emitted byte (`:479-481`). `X20` no longer waits on this row: its loops are `E319`'s recursive groups. `X22` takes the pool's called-once functions and finds no `name$k` with the switch on |
+| 15 | Whether this row waits on `lowering-and-emit/LE59` (PRB-221) | RESOLVED: no | the lowering draws every register fresh from `St`'s counter (`ssa-fresh`, `lower.chiral:161`), so no continuation it binds meets a redefinition; PRB-221 broke Shape A's check only, and `E319` does not wait on `LE59` either (`LE52` question 12) |
 
 ### 5a. The order
 
@@ -287,10 +372,15 @@ writer per file. `E264`'s SPEC already puts itself last of its five, after
 (`docs/elements/specs/E264-product-unboxing-across-direct-calls-SPEC.md:26-35`),
 and `E294`'s puts itself before `E83`
 (`docs/elements/specs/E294-constructor-resolved-through-own-data-SPEC.md:30`).
-This row builds after all of them:
+This row builds after all of them. ⚑ 2026-11-18: and after `E319`, which
+already orders itself after every row below (`LE52` question 11). Of the files
+listed, this row now writes `lower.chiral`, `passes.chiral` through `E280`'s
+switch, and the census's pins; the IR, checker, emitter and `Mach` columns are
+`E319`'s reasons, carried here by that chain.
 
 | element | shared with this row | why after |
 |---|---|---|
+| `E319` (`lowering-and-emit/LE52`) | the forms this row produces | ⚑ the primitive this row consumes (`records/author-calls.md:775`) |
 | `E294` | `tt-case` in `ssa.chiral`, `tail-case` and `build-outline` in `lower.chiral`, `check.chiral`, `eval.chiral`, `erase.chiral`, `emit-core.chiral` | it adds `(dn Str)` to `tt-case` and sets it in `build-outline`; the join lowering carries that field into the case it builds |
 | `E263` | `ssa.chiral`, `ir.chiral`, `erased-nf.chiral`, `erase`, `reify`, `eval`, `check` (`ck-term`), `emit-core`, `sys-check`, `optimize`, `lower`, `compile-back`, `prog/e259-region-buffer.prog` | both add terminators and arms to the same walkers; the join body checks against `E263`'s list of returns |
 | `E266` | `emit-core` (`emit-code`, `tail-call-of`), `mach.chiral`, both `Mach` instances | both add `Mach` fields |
@@ -299,7 +389,7 @@ This row builds after all of them:
 | `E280` (another session's, unbuilt) | `compile-back`, `optimize`, `emit-core`, `lib/lowering/passes.chiral` | the join lowering sits behind its switch |
 | `E264` | `check.chiral`, `lower.chiral`, `compile-back`, `optimize`, `prog/optimizer-census.prog`; its new pass walks `Block` and builds `tt-case` | audited against the tree; landing after it gives its walker the two arms in this row's change instead of reopening its SPEC |
 | `E83` | `outline`, which it threads a flag through (`docs/elements/specs/E83-alloc-reuse-static-free-reuse-SPEC.md:112`, `:271`) | the join lowering replaces the path its flag rides |
-| `emitted-speed/X19` (unminted, designed) | `emit-core`'s residency map, which it generalizes (`docs/arcs/emitted-speed-arc.md:582`), and the certificate checker's tree walk (`docs/implementation/rd-packed-cert.md:33-36`) | question 1: the author's wave orders `X19` first, and a join then reaches its checker as option C's entry map |
+| `emitted-speed/X19` (unminted, designed) | `emit-core`'s residency map, which it generalizes (`docs/arcs/emitted-speed-arc.md:582`), and the certificate checker's tree walk (`docs/implementation/rd-packed-cert.md:33-36`) | ⚑ `E319` lands after `E301` and carries the entry map (`LE52` question 8), so this row follows `X19` through `E319`. Was: question 1, the author's wave orders `X19` first, and a join then reaches its checker as option C's entry map |
 
 ### 5b. Position sweep
 
@@ -308,32 +398,33 @@ formats, parses, frees, indexes and crosses nothing ([[banks/attack-position]]).
 
 ## 6. The mint packet
 
-- **Elements:** one. The primitive and its consumer constrain each other: the
-  scoping rule decides whether a join opened inside a case arm closes inside it
-  and whether a join body may jump to an outer join, and the lowering's
-  open-join stack is what produces exactly those nestings. The skill's rule for
-  parts that constrain each other, and `docs/decisions/decision-primitive-with-consumer.md:89-91`,
-  make it one element.
+⚑ 2026-11-18: this packet minted the join and its consumer as one element, on
+the ground that the scoping rule and the lowering's open-join stack constrain
+each other. `:775` and `LE52` §6 make the consumers rows of their own that mint
+against the primitive (`docs/arcs/parts/lowering-and-emit-LE52.md:409-414`), and
+the old catalog and ledger rows' primitive half is `E319`'s rows
+(`docs/elements/catalog.md:750`, `docs/elements/ledger.md:572`). The packet
+below is the consumer's.
+
+- **Elements:** one, the consumer. It mints against `E319` by
+  `docs/decisions/decision-primitive-with-consumer.md:89-91`.
 - **Band:** `UNASSIGNED`; the arc holds none, so it mints the next free number
   tree-wide.
 - **Catalog row:**
-  `| E<NN> | **A join point in TAL: a branch rejoins at a labelled block that takes typed parameters, checked at the join.** TalTerm gains t-join (label, parameters, their types, body, scope) and t-jump (label, sources), NCode and TCode the same two forms. The label is lexically scoped and non-recursive: jumps are terminators in the scope, the body sees the register file at the binding plus its parameters, so ck-fn checks each jump's sources against the declared types with ck-args and the body once, with no dominance. The emitter lowers a jump to one slot move per parameter and a jmp, emits the body once after its scope with empty constant and residency facts, and Mach gains mov and jmp. Consumer: lower.chiral's non-tail case lowers to a join, its arms jumping with their result, behind E280's switch, with outline as the off path | primitive | GHC join points (Maurer, Downen, Ariola and Peyton Jones, PLDI 2017), Kennedy's second-class local continuations (ICFP 2007), TAL's register-file preconditions at a label (Morrisett et al., TOPLAS 1999); FD-183 | PAPER | requirement 7 of the emitted-speed arc: a form every surveyed functional compiler ships reaches the shipping path, read out of the emitted code. Measured 2026-11-08: the compiler's source holds 89 non-tail cases, each an outlined function called with its whole binder environment, 41 of them past six arguments; a three-arm probe spends 80 static instructions and a call where a join is about 69 and none; ck-fn's 31 refusals on the compiler are each a TFn calling its own outline; X11's 187 multi-leaf sites wait on it. Enabler B5 (docs/benchmarks/OPT-CANDIDATES-2026-09.md:274); designed by emitted-speed/X18 | SH |`
+  `| E<NN> | **The lowering's non-tail case bound as a checked continuation, the outline removed**: expr-case's non-tail arm binds an E319 continuation group of one, its one parameter the case's result and its reads the registers the rest of the expression reads and does not define, at their types; each arm's block ends in a jump with its result; tail, tail-branches and tail-default close the continuations opened since their entry. The outline name$k is not produced with E280's switch on and stays its off path | law | Kennedy's join point continuation for case (ICFP 2007); GHC join points (Maurer, Downen, Ariola and Peyton Jones, PLDI 2017); FD-183, FD-201 | PAPER | requirement 7 of the emitted-speed arc: a form every surveyed functional compiler ships reaches the shipping path, read out of the emitted code. Measured 2026-11-08: the compiler's source holds 89 non-tail cases, each an outlined function called with its whole binder environment, 41 of them past six arguments; a three-arm probe spends 80 static instructions and a call where a join is about 69 and none; ck-fn's 31 refusals on the compiler are each a TFn calling its own outline. Consumes E319 (records/author-calls.md:775). Enabler B5 (docs/benchmarks/OPT-CANDIDATES-2026-09.md:274); designed by emitted-speed/X18 | SH |`
 - **Ledger row:**
-  `| E<NN> | lowering | design | Join points: t-join and t-jump in the typed SSA (ssa.chiral TalTerm), n-join/n-jump and ti-join/ti-jump in erased-nf and ir; ck-block, ck-term and ck-branches threading a label environment, t-join checking its body under the binding's register file plus its parameters and its scope under the label, t-jump by ck-args; erase, reify, eval, fold, dead, uses, rmap, block-calls, bterm-calls, first-nonlowering-term, eff-lower, sys-check and the census walker each two arms; emit-code with a label map, a jump as Mach mov per parameter and Mach jmp, the body after its scope with empty facts; mov and jmp on x64 and listing; lower.chiral's St carrying open joins, expr-case's non-tail arm opening one and tail closing those opened since its entry, behind E280's switch. Check: a native gate, its judge built by the promoted binary through judge_build (records/author-calls.md:545-546), with rows: tal-check fixtures accepting a two-arm join, a join nested in a join body that jumps to the outer label, and an unused join, and refusing a jump to a label out of scope, a jump with a wrong type and with a wrong count, a jump to a join from its own body, and a body reading a register its scope defined; Probe 1's out.chiral recompiled with the switch on showing no $k entry and one label with three jumps in the listing, and its exit 250; every suite subject's output equal with the switch off and on; prog/optimizer-census.prog re-pinned with the outline refusal class gone under the switch; mutants for a jump that skips its moves (an output differs), a body checked with the scope's register file (a refusal fixture is admitted), a label resolved outermost-first (a nested fixture's output differs) and the body's facts taken from the scope on a hand-TAL fixture that reuses a register (an output differs), each convicted; BUILD RULE to its first agreement at C2 == C3 (docs/definitions/working-discipline.md:36-41) | FD-183, emitted-speed/X18 | SH |`
-- **Size:** about 430 lines of `lib/` and `prog/` over 18 files, and a gate of
-  about 300. Basis, by arm and walker counted in §2: the checker's Δ and two
-  rules 45; three IRs' constructors 9; erase and reify 23; `eval` 35;
-  `optimize`'s four walkers 30; `compile-back` 8; `eff-lower`, the census
-  walker, `sys-check` and the `e259` prog 10; `emit-core`'s label map, two arms
-  and threaded parameter at about twelve call sites 60; `Mach` and its two
-  instances 30; `lower.chiral`'s open-join stack, the jump mode through `tail`,
-  `tail-branches` and `tail-default`, and `expr-case`'s arm 90; `compile-emit`'s
-  three `TCode` walkers 6; `E263`'s `ret-arity` and `E264`'s `unbox` walkers 15
-  once they exist; `tools/test/tal-check.sh` fixtures 70.
-- **Related:** [[arcs/emitted-speed-arc]] requirements 7 and 2;
+  `| E<NN> | lowering | design | Non-tail case as a checked continuation: lower.chiral's St carrying open continuations; expr-case's non-tail arm opening one, the case's result its parameter, each arm's block ending in t-jump; tail, tail-branches and tail-default closing those opened since their entry into t-cont over a group of one, the reads the registers the body reads and does not define, at their types; behind E280's switch, outline the off path, E294's dn and E83's flag carried into the case it builds. Check: a native gate, its judge built by the promoted binary through judge_build (records/author-calls.md:545-546), with rows: Probe 1's out.chiral recompiled with the switch on showing no $k entry and one continuation label with three jumps in the listing, and its exit 250; a non-tail case as a later call argument after a temporary, the temporary among its reads; nested non-tail cases; every suite subject's output equal with the switch off and on; prog/optimizer-census.prog re-pinned with the outline refusal class gone under the switch and no class added; the compiler image's static instruction count with the switch off and on, beside §2's estimate of about 1,873; mutants for the reads cut to the binder environment (ck-fn refuses the temporary fixture), an arm returning where it jumps (an output differs) and a continuation closed at an outer tail (a nested fixture refused or its output differs), each convicted; BUILD RULE to its first agreement at C2 == C3 (docs/definitions/working-discipline.md:36-41) | FD-183, E319, emitted-speed/X18 | SH |`
+- **Size:** about 115 lines of `lib/` in `lower.chiral` and the switch's entry,
+  and a gate of about 150, an estimate the re-audit re-counts. Basis: the old
+  basis's lowering line, the open-continuation stack, the jump mode through
+  `tail` and its helpers and `expr-case`'s arm, 90; the reads at the close 20;
+  the switch 5. The checker, IR, walker, emitter, `Mach` and `tal-check.sh`
+  lines of the old basis are `E319`'s.
+- **Related:** [[arcs/emitted-speed-arc]] requirements 7 and 2, `X20`, `X22`;
+  [[arcs/lowering-and-emit-arc]] `LE52` (`E319`), `LE59`;
   `docs/arcs/parts/emitted-speed-X11.md` §5 question 4;
-  `docs/benchmarks/OPT-CANDIDATES-2026-09.md` `B5`, `B2`;
-  `docs/implementation/rd-packed-cert.md` option C; `records/findings.md` FD-183.
+  `docs/benchmarks/OPT-CANDIDATES-2026-09.md` `B5`;
+  `records/author-calls.md:775`, `:781`; `records/findings.md` FD-183, FD-201.
 
-Every `E#` named here is already minted. The follow-on for loops, `B2`, has no
-roster row and is reported for one.
+Every `E#` named here is already minted. The loop follow-on `B2` has its row,
+`X20`, which consumes `E319` directly.
