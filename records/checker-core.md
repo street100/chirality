@@ -271,8 +271,3 @@ its FLAGs as measurements it bears.
 - evidence: the SPEC's ⚑ notes dated 2026-11-18 (§1, §2 table, step 0, step 1, §4 A7, §5); `lib/typing/kernel.chiral:27`, `:778`, `:1024-1051`; `lib/lowering/compile-front.chiral:517-534`; `lib/typing/diag.chiral:100-120`, `:457-510`; `tools/test/arity.sh:549`, `:568`, `:572`; `tools/test/test-floor.sh:108-111`; `prog/gate-test-floor.chiral:299-306`; probe log `/tmp/claude-0/-workspace-chirality/294b32ac-ed81-436c-ae2b-3410918ebd27/scratchpad/w270/probes.log`
 - checked:  2026-11-18
 - element:  `E270`, SPEC `audited` with this amendment. It builds after `E269`, `E322` and `E271`, and step 0 re-takes the order-conditional counts.
-
-## Notes for the caller
-- Prior art: FD-162 (`records/findings.md:5298`) is unchanged by the trigger. For the mark, FD-158 (`:5226`) bounds a closure's qualifier by its captures, and nothing published refuses a linear closure called once. GHC/Rust research is still owed, as the SPEC already states.
-- The design `docs/arcs/parts/checker-core-CK33.md:216` still spells `v-pi q s D C` with "`q` and `s` are unread". It is not edited (out of scope). A later doc-audit could add the mark.
-- Nothing committed, nothing under records/ written, /workspace/chirality untouched.
