@@ -1,0 +1,7 @@
+id: GHCDMDANAL
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/compiler/GHC/Core/Opt/DmdAnal.hs
+origin: raw
+pinned: 2026-11-18
+sha256: 970c28335262d635e288b3f07be6657c5b452328c05a5d1f5e972f66576d5bcb
+lines: 2736
+bytes: 121649

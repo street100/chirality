@@ -1,0 +1,7 @@
+id: GHCWORKWRAP
+url: https://raw.githubusercontent.com/ghc/ghc/ghc-9.10.1-release/compiler/GHC/Core/Opt/WorkWrap.hs
+origin: raw
+pinned: 2026-11-18
+sha256: f344b59053a77e033c3bfd847ca4918049138db0fcfed08165729764817ac5a7
+lines: 1057
+bytes: 39933
