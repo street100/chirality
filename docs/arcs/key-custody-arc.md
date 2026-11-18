@@ -682,3 +682,12 @@ holds. The ceremony decision that the 2026-10-02 list names as owed (`:565-570`)
 is written, `docs/decisions/decision-ceremony.md`, settled 2026-10-02. Which
 of `:634`'s two texts governs a background service inside a user (`KC87`) is
 registered at `records/author-calls.md:640`.
+
+## Roster, rows added 2026-11-18
+
+One row, from the author's question of 2026-11-18 on whether the model carries to an attacker who sees every CPU happening from hostile hardware.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `key-custody/KC95` | the observer of every CPU happening, registers included: the rung where the register-held key of `docs/definitions/secure-datum-model.md:78-80` and TRESOR's registers (`KC94`) stop holding, since a hardware observer reads the register the key sits in. What still holds at that rung, each seated at its honest rung under `PRINCIPLES.md` §5: shares held on independent devices and operated on without reassembly (T2, T3), computation on ciphertext, and hardware whose interior the observer cannot see, which moves the trust to that hardware. A `research` run pins each with its cost, then the design names which secret classes need which. Until a crypto layer covers a datum, every value is plaintext to this observer, the checker's stamps (`records/author-calls.md:773`) and every program value alike; `docs/definitions/bug-classes.md:477` names cold boot and DMA below the language and names no row for this observer. Beside `KC81`, `KC6`, `ownership-and-trust/O11`. Conditions 9 and 10 | research | decision | new | 5, 6 | open | `unminted` |
+
