@@ -1487,3 +1487,16 @@ The gap: no single guard primitive that every run-time safety check goes through
 - Then `X18`, `X20` and `X22` are re-designed onto `LE52`, after MO196's research lands.
 
 **Added 2026-11-18, `LE53` placed later in line** at the author's word. It follows the call roots (`X19`, `LE52`, `X22`, `X23`). If its design chooses a keyed hash, the build waits on the crypto line: `E245` → `E247` → `E248` → `E205` steps 1N, 2-5 → `E206` SPEC and build → a keyed `K4` configuration with no row yet. A tree fallback per bucket waits on nothing.
+
+**Added after FD-201** (`3eabcb5e`, MO196 done). Contification by dominators (Fluet and Weeks, MLton) moves a function that always returns to one continuation into that site with no copy. It catches multi-site functions that share one return point. It costs about 2% of compile time and ran MLton itself in 0.72 of its uncontified time. Bearing:
+- `X22` replaces `X11` entirely, including the 187 non-tail sites `X11` refused. `X22` consumes `lowering-and-emit/LE52`, which is `:775` ruled.
+- `X15` stays, and `X23` shrinks what it admits.
+- `:780` narrows to `X15`'s reader.
+- `X23` follows `X19`.
+- The precedents support the order `LE52`/`X18`/`X22`, then `X19`, then `X23`.
+
+Queue, this lane:
+- **MO199** `revisit` of `X11` (`E306`) against FD-201: SUPERSEDE by `X22` is the expected verdict.
+- **MO200** `revisit` of `X12` against FD-201 and `X11`'s verdict.
+- **MO201** rewrite `:780` for `X15` alone.
+- **MO202** `element-design` on `X22` after `LE52`'s design.
