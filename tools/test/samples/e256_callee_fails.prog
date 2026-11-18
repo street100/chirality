@@ -1,11 +1,10 @@
 ; e256_callee_fails.prog -- E256 Phase 57, row R24, the SPEC audit's h3b: an arm calling a def that does not lower, exit 3
 ; tools/test/closure-dispatch.sh hands it to prog/gate-closure-dispatch.chiral.
 (import "prelude/prelude")
+(import "samples/e315/e256-callee-sh")   ; add2 and sh, E315 step a4
 (def other (-> I64 I64) (lam (x) (* x 3)))
-(def add2 (-> I64 I64 I64) (lam (x y) (+ x y)))
 (def app (-> (0 B (type 0)) (-> I64 B) I64 B) (lam (B f x) (f x)))
 (def ground (-> (-> I64 I64 I64) I64) (lam (f) (f 2 3)))
-(def sh (-> I64 I64 I64) add2)
 (def hh (-> I64 I64 I64) (lam (x y) (+ x (sh y 1))))
 (def unused (-> I64 I64) (lam (n) (ground hh)))
 (def compile-main (-> I64 I64) (lam (n) (app I64 other 1)))

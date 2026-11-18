@@ -1,0 +1,13 @@
+; e256-erased-unused.chiral -- R29's dead defs, moved out of
+; tools/test/samples/e256_erased_unused.prog by E315 step a4: `usep` applies a
+; type argument with no carrier, so it and `unused` lower under no use and leave
+; the root's own extent. `idp` comes with them, since `unused` names it and a
+; module cannot read the root. Collect walks every def of the blob, so `idp`'s
+; site and its erased stored domain stay in the program. No compile-main, no
+; (module ...) form.
+; It sits under prog/samples/e315/ so a front end resolving the root under
+; lib:prog alone (Phase 44's live set) reaches it.
+(import "prelude/prelude")
+(def idp (-> (0 A (type 0)) A A) (lam (A x) x))
+(def usep (-> (-> (0 A (type 0)) A A) I64) (lam (g) (g I64 7)))
+(def unused (-> I64 I64) (lam (n) (usep idp)))

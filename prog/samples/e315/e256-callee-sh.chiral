@@ -1,0 +1,10 @@
+; e256-callee-sh.chiral -- R24's dead def and the def it aliases, moved out of
+; tools/test/samples/e256_callee_fails.prog by E315 step a4: `sh`'s body is not a
+; lambda chain, so it lowers under no use and leaves the root's own extent. The
+; row's subject, an arm (`hh`) calling a def that does not lower, holds across
+; the import. No compile-main, no (module ...) form.
+; It sits under prog/samples/e315/ so a front end resolving the root under
+; lib:prog alone (Phase 44's live set) reaches it.
+(import "prelude/prelude")
+(def add2 (-> I64 I64 I64) (lam (x y) (+ x y)))
+(def sh (-> I64 I64 I64) add2)
