@@ -204,7 +204,7 @@ ceremony's close.
 | stage | entered by | admits | grants held | leaves by |
 |---|---|---|---|---|
 | 1 unchecked | the `admit` ceremony's close | the bytes as data under their digest, copied into the cell's store at the close. Only judges that execute nothing run, each inside `UP2`'s caps: the display detector `UP12`, the per-hole detectors `UP11`, checking under fuel `UP13`, and the static image scans of `UP15`, `UP17` and `UP18`. Nothing of the program executes | none | refused (a detector fires, a checker bomb answers `v-fuel`, an escape shape is found); checked, when the checker accepts every def with a bound form other than fuel and no detector fires; otherwise under battery |
-| 2 under battery | stage 1 completing with no refusal, mechanical and recorded | execution inside the envelope only, and only the battery's own runs (`UP23`'s corpora), each observed and recorded. Use runs on inputs the user hands in wait on question 3, which is NEEDS-AUTHOR; until it is answered this stage admits the battery's runs alone, the reading `:758` (*"just do gates until it isn't arbitrary anymonre"*) and requirement 5 state. Outputs leave only as verdicts | the floor of §5c | refused, expired, revoked; accepted; checked |
+| 2 under battery | stage 1 completing with no refusal, mechanical and recorded | execution inside the envelope only. On the canonical profile, only the battery's own runs (`UP23`'s corpora), each observed and recorded, with outputs leaving only as verdicts: `records/author-calls.md:797`, ruled 2026-11-19, beside `:758`'s *"just do gates until it isn't arbitrary anymonre"* and requirement 5. A profile may also admit use runs on inputs the user hands in, each only while the cell holds an early-use grant minted by the `early-use` ceremony or by a checked guard the profile names (below the table); such a run keeps every battery instrument on, and its outputs leave verified at the port and marked unvetted | the floor of §5c on every profile, with no secret and process rights at grade 0 even where a profile admits early use; an early-use grant adds use runs and no reach | refused, expired, revoked; accepted; checked. An early-use grant is consumed at the move to stage 3 and otherwise ends with the admission |
 | 3 accepted with a bound form | `UP22`'s battery route: the record covers every Shard 8 class with no failing verdict and no evidence verdict standing alone (requirement 4), and the program's bound is the metered runner's fuel (`N74`, one of `:758`'s four forms) | runs at its fuel bound inside the envelope with the battery's per-run instruments off, use runs included, its outputs leaving only verified at their declared types at the cell's port (`docs/definitions/category-bridge.md:40-44`). Requirement 5's battery route and `:758`'s fuel with the battery settle these runs. The attempt log and the witness recorder stay on, since run-time enforcement stays at this boundary (`decision-capability-model.md:48-52`) | the same floor as stage 2 (`N74`: fuel-run code holds the empty or named row) | refused, expired (renewed only by a fresh `admit` run), revoked; checked |
 | 4 checked | `UP22`'s checker route: the checker accepts every def with one of the four bound forms, a def at the fuel form also holding a clean battery record (`:758`); no open-hole detector fires (`UP11`, the GE to GX edge at `docs/arcs/unknown-program-arc.md:109`); and `N88` agrees over every witness gathered since admission (§5e). On the canonical profile a `release` ceremony then dedicates the checked grants | runs as checked code at its proven bound, needing no fuel (`N74`) for defs outside the fuel form | the target grants named at admission, as types, through the release dedication (`KC84`), narrowed by §5e's over-grant rule | unchecked time ends; afterwards a revoke works as for any revocable capability (`N89`) |
 
@@ -223,7 +223,52 @@ everything with watchdog and just do gates"* elided. Those words, and
 requirement 5's "a program runs when ... or when its battery record covers
 every class", read against use runs before the battery completes, so the
 extension is question 3's, for the author. The arc's requirement text owes a
-revisit to say "before any step that is not a gate" (§7).
+revisit to say "before any step that is not a gate" (§7). ⚑ **Re-audit
+2026-11-19:** the author ruled question 3b at `records/author-calls.md:797`,
+and the subsection below gives the configurable half its shape.
+
+#### Earlier use in stage 2, on a profile that admits it
+
+The ruling, verbatim: *"not on canonical but like language should be able to
+be configured to allow through ceremony or other situation relevant means"*.
+The canonical stage 2 runs the battery alone. The language gives a profile two
+means to admit use runs earlier, and each is checked. The cell starts a use run
+in stage 2 only while it holds an **early-use grant**, a linear value with two
+constructors. Neither constructor takes a profile setting as its argument: one
+takes the closed `early-use` ceremony run, the other a recorded guard verdict.
+A profile names which constructors its works may reach and sets their bounds.
+A setting alone reaches neither, so a bare flag admits nothing.
+
+| | the `early-use` ceremony | a guard the profile names |
+|---|---|---|
+| fits | a person present, who decides with the stage 1 verdicts in front of them | no person present: a build gate or test harness running unchecked tooling over its own inputs, the autorun case of question 10 |
+| starts it | a work holding `KC76`'s invoke capability for `early-use`, named by the profile. The canonical profile names none, so a call does not typecheck there (`docs/arcs/parts/key-custody-KC82.md:203`) | a work holding the guard's invoke capability, named by the profile, a held capability as `docs/decisions/decision-ceremony.md:67-71` makes one a factor. The canonical profile names no guard and no holder |
+| when | after stage 1 completes, once per admission and once per renewal | at each use run's start |
+| checks | `KC92`'s allowance includes early use of unchecked code and covers the inputs named (`records/author-calls.md:735`); `KC83`'s factors cover `ask(early-use)`, which on the same profile sits at or above `ask(admit)`, since early use widens what an admission does; `KC75`'s prompt shows the digest, the stage 1 verdicts, the Shard 8 classes passed so far and those pending, the inputs the use will read, the grant's bound, and that results leave marked; `KC74` opens and closes the run | the guard is a predicate in the profile's composite type, over the battery record so far and the use's declared input and output types, checked by conformance at load (`docs/decisions/decision-profiles.md:79-82`). Conformance refuses a guard that reads no record: its required class set is non-empty and includes the output bomb (`docs/banks/attack-position.md:163`), whose harm lands past the port at a well-formed type. At each start the cell evaluates it against the `UP3` verdict records, and the evaluation (the verdict digests read, the classes required, the answer) is a `KC74` entry written before the run starts; an evaluation that cannot be recorded refuses the run |
+| mints | one early-use grant bound to the admission's run id and digest, holding a use-run count and a deadline no later than the admission's term | one early-use grant for that run alone |
+
+Both grants are minted by the cell under the admission's revoker (§5d), so a
+cut of the admission reaches them. A grant ends at its own bound, at a refusal,
+expiry or revoke of the admission, or at the move to stage 3, where it is
+consumed because stage 3 admits use runs itself.
+
+What the envelope still holds for a use run in stage 2, on every profile:
+
+| hold | how |
+|---|---|
+| no secret | neither constructor typechecks against a floor that names a secret-bearing capability or a use input that carries one, whatever §5c lets a profile name elsewhere |
+| process rights at grade 0 | §5c's row, fixed for stage 2 on every profile; the early-use grant carries no reach, so it widens nothing in the floor |
+| outputs verified | each output leaves only verified at its declared type at the cell's port (`docs/definitions/category-bridge.md:40-44`) |
+| results marked | the port emits each output under a mark naming the admission's digest and stage 2, and its `KC74` output entry carries the mark. A reader takes the value through the mark by an explicit step, so an unvetted result never passes as a vetted one by default. The mark crosses an instance seam, so a canonical instance meeting a lighter one sees it (`docs/decisions/decision-ceremony.md:84-85`) and, being the most hardened (`:64-66`), refuses it as input |
+| observed | every battery instrument stays on in a use run, so a failing verdict in a use run refuses the program as one in a battery run does (§5d). The battery's coverage counts only its own corpora's runs, so use runs never move a program toward stage 3 |
+| metered | fuel and caps per run, drawn from the admission's term |
+
+`N88` reads the early-use path as it reads the rest (§5e): the ceremony's
+close or each guard evaluation is a grant entry, the cell's mint of each
+early-use grant is a mint, and each use run's crossings are witnesses tagged
+with the grant. A use run with no early-use grant recorded is a reach never
+granted and is refused; an early-use grant no use run exercised is reported
+as an over-grant.
 
 ### 5b. Who may admit, and with which factors
 
@@ -236,9 +281,11 @@ revisit to say "before any step that is not a gate" (§7).
 | record (`KC74`) | opens and closes the run; §5e lists its entry | `docs/arcs/key-custody-arc.md:498` |
 | the use's own piece | none beyond the five. The admission value is the use's output, minted at close | `KC82.md:211-215` |
 
-Two members join `KC82`'s closed `Use` set: `admit` (entry and each renewal)
-and `release` (the move to checked grants). The canonical profile requires a
-person present for both. An admission whose factors are all capabilities, the
+Three members join `KC82`'s closed `Use` set: `admit` (entry and each renewal),
+`early-use` (use runs in stage 2, on a profile that admits them, §5a) and
+`release` (the move to checked grants). The canonical profile requires a
+person present for `admit` and `release`, and names no holder of the invoke
+capability for `early-use`. An admission whose factors are all capabilities, the
 autorun form of `records/author-calls.md:634`, is a lighter profile's option,
 for a build gate that admits its own corpus, and no default
 (`docs/decisions/decision-ceremony.md:64-66`). A revoke runs no ceremony: it
@@ -320,8 +367,8 @@ admitted program the three arrive from this element:
 
 | `N88` input | from |
 |---|---|
-| grants | the `admit` and `release` entries: the floor and the target |
-| mints | the cell's mint of the admission value; each component's token mint |
+| grants | the `admit` and `release` entries: the floor and the target; on a profile that admits early use, each `early-use` close or guard evaluation (§5a) |
+| mints | the cell's mint of the admission value and of each early-use grant; each component's token mint |
 | witnesses | from the first run of stage 2: every crossing attempted, allowed or refused, from `UP5`'s attempt log and `SC3`'s filter |
 
 Its four disagreement classes read, for an admitted program:
@@ -378,7 +425,7 @@ is carried unchanged: `:758` rules it absent now.
 | 1 | Does admission run a ceremony, or the predicate alone? | RESOLVED | the row's "enters only through a ceremony"; the author's 2026-11-19 direction; `decision-capability-model.md:64-67` names "the admission ceremony that forces unchecked code toward checked" |
 | 2 | Ceremony before or after the static judges? | RESOLVED: before | bytes the static judges read have entered; the row says unchecked code enters only through the ceremony, and a checker bomb then has an accountable admitter |
 | 3a | Does a program do the user's work in stage 3? | RESOLVED: yes | at its fuel bound, inside the envelope at the floor, outputs verified at the port: requirement 5's battery route (`docs/arcs/unknown-program-arc.md:135-139`) and `:758`'s fuel with the battery |
-| 3b | Does a program do the user's work in stage 2, before its battery record covers every class? | RESOLVED by the author 2026-11-19 (`records/author-calls.md:797`): not on the canonical profile | Verbatim: *"not on canonical but like language should be able to be configured to allow through ceremony or other situation relevant means"*. The canonical stage 2 admits the battery's runs alone. The language owes a profile the means to admit earlier use runs, and that admission passes through a ceremony or another means fitted to the situation, checked; a bare profile flag admits nothing. §5a's stage 2 row owes the shape of that admission (re-audit) |
+| 3b | Does a program do the user's work in stage 2, before its battery record covers every class? | RESOLVED by the author 2026-11-19 (`records/author-calls.md:797`): not on the canonical profile; a profile admits it only through an early-use grant | Verbatim: *"not on canonical but like language should be able to be configured to allow through ceremony or other situation relevant means"*. The canonical stage 2 admits the battery's runs alone. A profile reaches use runs in stage 2 only through an early-use grant, minted by the `early-use` ceremony or by a guard the profile names over the battery record, each checked and recorded; a setting alone reaches neither constructor. The envelope holds unchanged, no secret and process rights at grade 0 on every profile, and results leave verified and marked (§5a, the early-use subsection). The ceremony's position is `decision-ceremony.md:57-71` (the profile the only configuration, the canonical most hardened, a held capability a factor); the guard's checking is `docs/decisions/decision-profiles.md:79-82` |
 | 4 | What grants does accepted code hold? | RESOLVED | the floor only: `N74` (`docs/arcs/enforcement-arc.md:1665`), fuel-run code holds the empty or named row; wider grants come only with checked |
 | 5 | Who names the floor's effects, and which kinds may be named? | RESOLVED | the `admit` ceremony names them, each narrowing the admitter's allowance (`:735`); the profile sets the nameable kinds (`decision-ceremony.md:57-63`), canonical excluding process rights and secrets (`:64-66`) |
 | 6 | Does the move to checked grants run a ceremony? | RESOLVED | on the canonical profile, yes (`release`), by the most-hardened rule (`decision-ceremony.md:64-66`); a lighter profile may pre-dedicate the target at admission, released mechanically when the guard holds |
@@ -388,7 +435,7 @@ is carried unchanged: `:758` rules it absent now.
 | 10 | Autorun admission | RESOLVED | a lighter profile's option (`records/author-calls.md:634` permits all-capability factors); the canonical profile requires a person (`decision-ceremony.md:64-66`) |
 | 11 | How the cell's filter refuses and records at once | DEFERRED(`unknown-program/UP2`) | §5c states the requirement; `UP2`'s row says "log mode", which as `SECCOMP_RET_LOG` allows the call, and its 2026-11-19 flag (`docs/arcs/unknown-program-arc.md:153`) names the fix. The floor holds on Linux only with a refusing action, and its record half only through the cell's own record (`SECCOMP_RET_USER_NOTIF`) or a host with auditing on |
 | 12 | The image install that keeps an unchecked program unobservable | DEFERRED(`unknown-program/UP2`, `lowering-and-emit/LE58`) | the requirement is §5c's; the mechanism is `:790`'s (f) with (g), ruled 2026-11-19 |
-| 13 | The `admit` and `release` members of the `Use` type, their asks and labels | DEFERRED(`key-custody/KC82`) | `KC82.md:249` makes the ask a total function over the closed set; this design names the two members |
+| 13 | The `admit`, `early-use` and `release` members of the `Use` type, their asks and labels | DEFERRED(`key-custody/KC82`) | `KC82.md:249` makes the ask a total function over the closed set; this design names the three members and requires `ask(early-use)` at or above `ask(admit)` on any profile that names a holder for `early-use`, a constraint between two asks that `KC82`'s profile conformance owes a form for |
 | 14 | A conditional dedication, released by a guard, for the lighter profile of question 6 | DEFERRED(`key-custody/KC84`) | the dedication's design owns its forms |
 | 15 | The goal condition | DEFERRED(queue MO192, `records/author-calls.md:772`) | ruled; the `goal-open` run is queued |
 
@@ -448,6 +495,8 @@ shape. The bank shard extension is owed to the session (§7).
 | an admission by someone not allowed to | 863 (`:680`) | `KC76`'s invoke capability, `KC92`'s allowance and `KC83`'s factors, each checked by another piece (`decision-ceremony.md:72-75`) |
 | an admission or transition left unrecorded | 778 (`:630`) | every event a `KC74` entry; the cell refuses to start on a broken record |
 | the person admits without the facts | 223 (`:194`) | `KC75`'s prompt shows digest, needs, grants, term and prior record |
+| early use in stage 2 admitted by a setting alone | 1188 (`:806`) | construction: the early-use grant's two constructors take a closed `early-use` run or a recorded guard verdict, never a setting; the canonical profile names no holder for either (§5a) |
+| an unvetted stage 2 result taken as a vetted one | 345 (`:303`) | the port's mark on every early-use output, read through by an explicit step and carried across an instance seam (§5a) |
 
 Absent from [[bug-classes]] by name: every row of this second table except the
 replay (`:496`). Named for the register.
@@ -467,7 +516,13 @@ replay (`:496`). Named for the register.
   defaults answer the first; the second is `N89`'s.
 - **Queries that matched nothing.** A grep of `records/findings.md` on
   2026-11-19 for Gatekeeper, notarization, Mark-of-the-Web, quarantine,
-  `pledge(`, Landlock and caretaker found the caretaker alone. Published
+  `pledge(`, Landlock and caretaker found the caretaker alone. The re-audit's
+  grep on 2026-11-19 for SmartScreen, "Open Anyway", "unknown sources" and
+  "install unknown" found nothing: the published overrides that let a person
+  run software before review finishes (macOS's first-launch "Open Anyway",
+  Windows SmartScreen's "Run anyway", Android's per-source permission to
+  install unknown apps) are the nearest precedent for the `early-use`
+  ceremony, and each is unpinned and owed to the same `research` run. Published
   admission flows (macOS quarantine with first-launch approval and
   notarization, Windows Mark-of-the-Web, Android's runtime permissions with
   automatic reset of permissions an unused app holds, the closest precedent
@@ -485,18 +540,19 @@ replay (`:496`). Named for the register.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block
   (`docs/arcs/unknown-program-arc.md:25`).
 - **Catalog row:**
-  `| E<NN> | **Unchecked code runs only under an admission: an admit ceremony mints it, four stages narrow what it may do, and unchecked time ends checked, refused, expired or revoked.** Two members join key-custody/KC82's Use set, admit and release. The admit run records the digest, the admitting user, the floor and target grants and a finite term in key-custody/KC74, and mints one linear, revocable (enforcement/N89) admission value held by the run cell (unknown-program/UP2). Stage 1, unchecked: only judges that execute nothing (UP11, UP12, UP13, the static halves of UP15, UP17, UP18). Stage 2, under battery: the battery's runs alone, inside the envelope at the floor (an empty or named effect row, the SC3 filter refusing and recording, SC9 Landlock, no privilege gained, process rights at grade 0, no secret). Stage 3, accepted: UP22's battery route, the runner's fuel as the bound form, the floor kept, use runs with outputs verified at the cell's port. Stage 4, checked: UP22's checker route, no live hole detector, and enforcement/N88's agreement between the checker's grades and the witnesses gathered since admission, then a release ceremony dedicating the target grants, unexercised ones dropped. A refusal cuts the admission and bars the digest; expiry and revoke allow a fresh admit run; the deadline fails closed on an untrusted clock | law | FD-175 §1 (proof-carrying code, the consumer validates); FD-65 (the caretaker); FD-71 (ambient authority remaining); admission flows of published systems owed research | published | records/author-calls.md:758 rules fuel plus the battery for code nobody trusted and no unbounded mark; docs/decisions/decision-capability-model.md item 5 keeps run-time enforcement at the unchecked boundary; the author on 2026-11-19 asked for a ceremony that forces unchecked code toward checked and secures its unchecked time. No ceremony use, stage, floor, term or record for an admitted program exists in the tree (UP25 §2) | SH |`
+  `| E<NN> | **Unchecked code runs only under an admission: an admit ceremony mints it, four stages narrow what it may do, and unchecked time ends checked, refused, expired or revoked.** Three members join key-custody/KC82's Use set, admit, early-use and release. The admit run records the digest, the admitting user, the floor and target grants and a finite term in key-custody/KC74, and mints one linear, revocable (enforcement/N89) admission value held by the run cell (unknown-program/UP2). Stage 1, unchecked: only judges that execute nothing (UP11, UP12, UP13, the static halves of UP15, UP17, UP18). Stage 2, under battery: inside the envelope at the floor (an empty or named effect row, the SC3 filter refusing and recording, SC9 Landlock, no privilege gained, process rights at grade 0, no secret), the battery's runs alone on the canonical profile; another profile admits use runs only under an early-use grant, minted by an early-use ceremony or a guard the profile names over the battery record, the floor unchanged and each output verified at the port and marked unvetted. Stage 3, accepted: UP22's battery route, the runner's fuel as the bound form, the floor kept, use runs with outputs verified at the cell's port. Stage 4, checked: UP22's checker route, no live hole detector, and enforcement/N88's agreement between the checker's grades and the witnesses gathered since admission, then a release ceremony dedicating the target grants, unexercised ones dropped. A refusal cuts the admission and bars the digest; expiry and revoke allow a fresh admit run; the deadline fails closed on an untrusted clock | law | FD-175 §1 (proof-carrying code, the consumer validates); FD-65 (the caretaker); FD-71 (ambient authority remaining); admission flows of published systems owed research | published | records/author-calls.md:758 rules fuel plus the battery for code nobody trusted and no unbounded mark; docs/decisions/decision-capability-model.md item 5 keeps run-time enforcement at the unchecked boundary; the author on 2026-11-19 asked for a ceremony that forces unchecked code toward checked and secures its unchecked time. No ceremony use, stage, floor, term or record for an admitted program exists in the tree (UP25 §2) | SH |`
 - **Ledger row,** under `## TR · Trust, custody & security`:
-  `| E<NN> | admission | design | Admission of unchecked code: admit and release uses of KC82, a linear revocable admission value held by the run cell, four stages (unchecked, under battery, accepted at the fuel form, checked) guarded by UP22's predicate, the floor derived into SC3 and SC9, a finite term failing closed, every event a KC74 entry, and N88's agreement at the move to checked | SH |`
+  `| E<NN> | admission | design | Admission of unchecked code: admit, early-use and release uses of KC82, a linear revocable admission value held by the run cell, four stages (unchecked, under battery, accepted at the fuel form, checked) guarded by UP22's predicate, the floor derived into SC3 and SC9, a finite term failing closed, every event a KC74 entry, and N88's agreement at the move to checked | SH |`
 - **Arc edits the mint makes:** `UP22`'s state to `folded` with this `E#`;
   `UP25`'s element cell to the `E#`.
-- **Size:** about four files and 500 to 800 lines, by the nearest analogues:
+- **Size:** about four files and 550 to 900 lines, by the nearest analogues:
   the admission value, its stages and transitions in one module under
   `lib/runtime/` (the spawn and runtime component, 250 to 400 lines, against
   `lib/runtime/supervisor.chiral`'s 139 for a coarser loop); the two `Use`
   members and their `KC74` entry kinds, 50 to 100 lines inside whatever module
   `KC82` builds; the derivation of the floor into `SC3`'s filter and `SC9`'s
-  rules, 100 to 150 lines beside them; a native judge and its `tools/test`
+  rules, 100 to 150 lines beside them; the early-use grant, its guard
+  evaluation and the port's mark, 50 to 100 lines in the stage module; a native judge and its `tools/test`
   script with a mutant per transition, 150 to 200 lines, on the
   `prog/gate-*.chiral` shape. The basis is estimate by analogue, and nothing
   was measured. It builds after `KC82`, `KC74`, `UP2`, `UP3`, `SC3`, `SC9`,
@@ -514,7 +570,8 @@ Every `E#` named here is already minted (`E77`). Every follow-on is a roster row
 
 - **The arc's requirement 5 text** (`docs/arcs/unknown-program-arc.md:135-139`)
   owes a `revisit` to read "refused before any step that is not a gate", per
-  §5a, and to take question 3b's answer. The coverage paragraph (`:182-184`)
+  §5a, and to take question 3b's answer: the canonical clause stands, and a
+  profile that admits early use runs it only under §5a's early-use grant. The coverage paragraph (`:182-184`)
   then lists `UP25` beside `UP22` for requirement 5.
 - **The fold's other readers of `UP22`.** `UP3`'s row (`:154`) depends on
   `UP22` for what each verdict kind admits, and the GX to G0 edge (`:111`)
@@ -526,15 +583,17 @@ Every `E#` named here is already minted (`E77`). Every follow-on is a roster row
   cell keeps; a filter that logs and allows does not meet it. `UP2` also owes
   the image install of §5c, and `SC9`'s design owes the note that Landlock on
   6.12 holds TCP alone among protocols, so `SC3` refuses the other sockets.
-- **[[banks/ceremony]] Shard 2's use set** gains `admit` and `release`, and
+- **[[banks/ceremony]] Shard 2's use set** gains `admit`, `early-use` and `release`, and
   [[banks/attack-position]] Shard 8 gains the admitting sub-position of §5h.
   Both are bank edits for the session, by the bank's own rule
   (`docs/banks/attack-position.md` §1).
-- **[[bug-classes]]** lacks eight of the nine admission classes by name (§5h).
+- **[[bug-classes]]** lacks ten of the eleven admission classes by name (§5h).
 - **Research owed**, one `research` run: published admission flows and their
   terms, Android's unused-permission reset, Landlock's rule set and scoping on
   6.12, seccomp's `SECCOMP_RET_LOG` and logged refusals. The last two were
-  read at their live pages on 2026-11-19 for §5c and still owe pins.
+  read at their live pages on 2026-11-19 for §5c and still owe pins. The
+  same run takes the run-before-review overrides named in the prior art, the
+  precedent for the `early-use` ceremony.
 - **The goal condition** waits on MO192 (`records/author-calls.md:772`).
 
 ## Audit 2026-11-19
@@ -629,3 +688,62 @@ the ones that change a reading carry a dated flag.
 
 The author answered 3b (`:797`, 2026-11-19). A re-audit of §5a's stage 2 row
 and question 3b alone follows, then `python3 tools/pack/pack.py unknown-program/UP25 --mint`.
+
+## Re-audit 2026-11-19: stage 2 and question 3b
+
+The DESIGN re-audit, at `4287de2d`, scoped to §5a's stage 2 row and question
+3b, against the author's ruling at `records/author-calls.md:797`, verbatim:
+*"not on canonical but like language should be able to be configured to allow
+through ceremony or other situation relevant means"*. Its subject is only
+whether a program nobody trusted may do the user's real work in stage 2,
+before the battery has finished with it. Verdict **PASS** for the scope.
+
+### The checks, on the scope
+
+| # | check | finding |
+|---|---|---|
+| 1 | Citation truth | Each new citation opened: `KC82.md:203` (invoke by named works), `decision-ceremony.md:57-71` and `:84-85`, `decision-profiles.md:79-82`, `category-bridge.md:40-44`, `attack-position.md:163` (the output bomb), and the pinned `CVCWECSV:806` (1188) and `:303` (345) |
+| 2 | Phantom feature | None. No doc holds an early-use admission or a mark on an unvetted result; a grep of `docs/definitions`, `docs/banks` and `docs/decisions` for an unvetted or provenance mark found none |
+| 3 | Shape honesty | The two means are distinct: one has a person deciding once per admission, the other a recorded predicate per run with no person. Both reach one grant type, so they are constructors of one value and not two shapes of the element |
+| 4 | Decision discipline | 3b is the author's (`:797`) and the design adds no extension past its subject. The canonical answer is kept; the configurable half is shaped from `decision-ceremony.md` items 3 to 5 and `decision-profiles.md:79-82`. The `early-use` member and its ask constraint defer to `KC82` (question 13) |
+| 5 | Mint packet | The catalog and ledger rows carry the stage 2 change and the third `Use` member; the size grows by the grant, guard and mark |
+| 6 | Position sweep | The early-use act adds two classes to §5h's admitting sub-position, each held: a setting alone (CWE 1188) by construction, an unvetted result taken as vetted (CWE 345) by the mark |
+
+### What the ruling asked, and where it sits
+
+- **Which means.** The `early-use` ceremony, a new `KC82` member run after
+  stage 1, where a person is present; a guard the profile names over the
+  battery record, run per use, where none is. Both require a held invoke
+  capability the profile names, and the canonical profile names none.
+- **What each checks.** The ceremony: `KC92`'s allowance, `KC83`'s factors at
+  an ask at or above `admit`'s, `KC75`'s prompt with the stage 1 verdicts and
+  the pending classes. The guard: conformance at load refuses one that reads
+  no record or omits the output bomb; each evaluation is a `KC74` entry before
+  the run.
+- **The envelope.** No secret and process rights at grade 0 on every profile,
+  outputs verified at the port, results marked and refused by a canonical
+  instance, every instrument on, use runs never counted toward stage 3.
+- **`N88`.** Grant entries, mints of each grant, and witnesses tagged with the
+  grant; a use run without a recorded grant is refused, an unexercised grant
+  is an over-grant.
+- **`KC82`.** One new member, `early-use`, deferred with its ask constraint.
+- **Capability model.** The grant is minted revocable by the cell, its minter,
+  under the admission's revoker (item 2); the user model grants early use
+  through the allowance (item 3); `N88` reads it (item 4); run-time
+  enforcement stays the envelope (item 5).
+
+### Fixes
+
+1. §5a's stage 2 row and the early-use subsection.
+2. §5b: three `Use` members; the canonical profile names no `early-use`
+   holder.
+3. §5e: the grant and mint rows take the early-use path.
+4. Questions 3b and 13.
+5. §5h: two classes on the admitting sub-position.
+6. §6: the catalog and ledger rows and the size.
+7. §7 and the prior art: requirement 5's revisit text, the ceremony bank's use
+   set, the bug-class count, and the owed overrides research.
+
+### Next step
+
+`python3 tools/pack/pack.py unknown-program/UP25 --mint`.
